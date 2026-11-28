@@ -144,6 +144,7 @@ pub(crate) fn look(m: &Message, paints: &Paints, follow: &FollowLog, seen: &Seen
             prof.color.as_deref(),
         ),
         badge: None,
+        known: false,
     }
 }
 

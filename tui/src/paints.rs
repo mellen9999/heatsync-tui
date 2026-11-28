@@ -34,6 +34,9 @@ pub(crate) struct UserLook {
     pub(crate) color: Option<String>,
     /// the heatsync badge they picked to show (draws nothing for an unknown id).
     pub(crate) badge: Option<&'static heatsync_core::hsbadge::HsBadge>,
+    /// we hold a non-empty heatsync emote set for them: a heatsync user, as far as this
+    /// app can tell. it draws the flame, unless a badge stands in for it.
+    pub(crate) known: bool,
 }
 
 type Batch = (Vec<String>, Option<HashMap<String, UserLook>>);
@@ -218,7 +221,32 @@ fn fetch(ids: &[String]) -> Option<HashMap<String, UserLook>> {
     } else {
         http::cosmetics(&stv_ids)?
     };
-    Some(resolve(ids, &hs, &stv))
+    // only twitch lines wear the flame, so only twitch ids are asked about
+    let twitch: Vec<String> = ids.iter().filter(|i| twitch_id(i)).cloned().collect();
+    let sets = if twitch.is_empty() {
+        Value::Null
+    } else {
+        http::sender_sets(&twitch)?
+    };
+    let mut got = resolve(ids, &hs, &stv);
+    for (id, look) in got.iter_mut() {
+        look.known = has_set(&sets, id);
+    }
+    Some(got)
+}
+
+fn twitch_id(id: &str) -> bool {
+    !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// `/api/users/emotes/batch` body → does this twitch id hold any heatsync emote.
+/// the answer is keyed by what was sent (`twitch:<id>`); an id that doesn't
+/// resolve comes back `[]`.
+fn has_set(sets: &Value, id: &str) -> bool {
+    sets.get("sets")
+        .and_then(|s| s.get(format!("twitch:{id}")))
+        .and_then(Value::as_array)
+        .is_some_and(|rows| !rows.is_empty())
 }
 
 fn stv_known(id: &str) -> bool {
@@ -262,6 +290,7 @@ fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook>
                     paint,
                     color,
                     badge,
+                    known: false,
                 },
             )
         })
@@ -290,6 +319,16 @@ mod tests {
         assert_eq!(got["2"].paint.as_ref().unwrap().sample(0.0), [0, 255, 0]);
         assert_eq!(got["2"].color, None, "malformed color dropped");
         assert_eq!(got["3"], UserLook::default());
+    }
+
+    #[test]
+    fn a_held_emote_set_is_what_makes_a_chatter_known() {
+        let sets = json!({"sets": {"twitch:1": [{"name": "catJAM"}], "twitch:2": []}});
+        assert!(has_set(&sets, "1"));
+        assert!(!has_set(&sets, "2"), "an empty set is a stranger");
+        assert!(!has_set(&sets, "3"), "never answered is a stranger");
+        assert!(!has_set(&Value::Null, "1"));
+        assert!(twitch_id("123") && !twitch_id("kick_1") && !twitch_id("yt_UC1") && !twitch_id(""));
     }
 
     #[test]

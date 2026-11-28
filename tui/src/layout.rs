@@ -172,6 +172,16 @@ pub(crate) struct Look<'a> {
     pub(crate) big_rows: u16,
 }
 
+/// a known heatsync user on twitch, or you on any platform, with no picked
+/// badge: the site's, extension's and desktop's flame rule.
+fn wears_flame(m: &Message, look: &Look) -> bool {
+    let badged = look.user.is_some_and(|l| l.badge.is_some());
+    let known = m.platform == heatsync_core::Platform::Twitch
+        && look.user.is_some_and(|l| l.known);
+    let mine = look.me.iter().any(|n| n.eq_ignore_ascii_case(&m.user));
+    !badged && (known || mine)
+}
+
 /// one-cell role badge: black glyph on the role's color. same black-on-color
 /// scheme as the active tab — square, dense, no brackets.
 fn badge_span(b: Badge) -> Span<'static> {
@@ -611,6 +621,12 @@ fn layout_rows(
         b.prefix(badge_span(bd), 1);
     }
     if !m.badges.is_empty() {
+        b.prefix(Span::raw(" "), 1);
+    }
+    // the flame: the default heatsync mark. a picked badge takes its place (one
+    // heatsync mark per name), so it only shows without one.
+    if wears_flame(m, look) {
+        b.prefix(Span::raw("\u{1f525}"), 2);
         b.prefix(Span::raw(" "), 1);
     }
     name(&mut b, &m.user, user_color, paint);
@@ -1182,6 +1198,52 @@ mod wrap_tests {
         );
         assert!(flat(None).starts_with("bob: "));
         assert!(flat(Some(&UserLook::default())).starts_with("bob: "));
+    }
+
+    fn flat_row(m: &Message, user: Option<&UserLook>, me: &[String]) -> String {
+        let set = EmoteSet::new();
+        let look = Look {
+            user,
+            me,
+            ..Look::default()
+        };
+        let rows = layout_message(m, &set, EmoteMode::Text, 80, &look);
+        rows[0].line.spans.iter().map(|s| s.content.as_ref()).collect()
+    }
+
+    #[test]
+    fn a_known_heatsync_user_wears_the_flame_and_a_picked_badge_replaces_it() {
+        let mut m = msg("hi");
+        m.user = "bob".into();
+        let known = UserLook {
+            known: true,
+            ..Default::default()
+        };
+        assert!(flat_row(&m, Some(&known), &[]).starts_with("\u{1f525} bob: "));
+        // a stranger wears nothing, and so does a chatter nobody has looked up yet
+        assert!(flat_row(&m, Some(&UserLook::default()), &[]).starts_with("bob: "));
+        assert!(flat_row(&m, None, &[]).starts_with("bob: "));
+        // a badge takes the flame's place: one heatsync mark per name
+        let both = UserLook {
+            known: true,
+            badge: heatsync_core::hsbadge::by_id("ember"),
+            ..Default::default()
+        };
+        let row = flat_row(&m, Some(&both), &[]);
+        assert!(row.starts_with("bob ▲: "), "{row}");
+        assert!(!row.contains('\u{1f525}'));
+        // your own line counts as known before anything loads, and a badge still wins
+        let me = vec!["Bob".to_string()];
+        assert!(flat_row(&m, None, &me).starts_with("\u{1f525} bob: "));
+        let badged = UserLook {
+            badge: heatsync_core::hsbadge::by_id("ember"),
+            ..Default::default()
+        };
+        assert!(flat_row(&m, Some(&badged), &me).starts_with("bob ▲: "));
+        // the sender set is a twitch lookup: a kick line is only marked when it is yours
+        m.platform = Platform::Kick;
+        assert!(flat_row(&m, Some(&known), &[]).starts_with("bob: "));
+        assert!(flat_row(&m, None, &me).starts_with("\u{1f525} bob: "));
     }
 
     #[test]

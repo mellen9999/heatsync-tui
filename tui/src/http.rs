@@ -75,6 +75,14 @@ pub fn paints(ids: &[String]) -> Option<serde_json::Value> {
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
+/// `/api/users/emotes/batch` for twitch ids (<=50): each chatter's heatsync emote
+/// set, keyed `twitch:<id>`. `None` on any failure so the caller retries.
+pub fn sender_sets(ids: &[String]) -> Option<serde_json::Value> {
+    let ids: Vec<String> = ids.iter().map(|i| format!("twitch:{i}")).collect();
+    let url = format!("{BASE}/api/users/emotes/batch?ids={}", ids.join(","));
+    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+}
+
 /// `/api/cosmetics/batch`: 7tv paints for twitch ids and `kick_<id>`s (<=50).
 pub fn cosmetics(ids: &[String]) -> Option<serde_json::Value> {
     let url = format!("{BASE}/api/cosmetics/batch?ids={}", ids.join(","));
