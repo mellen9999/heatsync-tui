@@ -2,6 +2,21 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.5.2 - 2026-11-28
+
+`heatsync-core` moves to 0.5.2 with it.
+
+### emotes
+
+- a bttv or ffz modifier (`w!`, `h!`, `p!` and the rest) binds like the extension: to the next emote if one is ahead, else the last one. the modifier's own picture never shows
+- adding, removing, renaming, blocking and unblocking an emote say the same words as the site, the extension and the desktop app
+
+### chat
+
+- a heatsync user wears the 🔥 after their name; a badge they picked stands in for it, never both
+- a line you send shows `…` until the platform echoes it, `✗` with the reason if it was refused, and `?` if nothing came back after 20s
+- lines the app says about itself wear no platform mark
+
 ## 0.5.1 - 2026-11-26
 
 `heatsync-core` moves to 0.5.1 with it.
