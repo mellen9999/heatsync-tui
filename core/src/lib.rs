@@ -112,6 +112,8 @@ pub enum TagKind {
     /// feed: the row's heat number, in its heat tier's look (text unused —
     /// the number is read off `Message::heat` so updates land in place).
     Heat,
+    /// feed: a plain `*` on a post that was edited — the server sends `edited_at`.
+    Edited,
     Whisper,
     Dm,
 }

@@ -886,6 +886,10 @@ pub fn feed_row(v: &Value) -> Option<SpecialLine> {
         v.get("emote_refs").or_else(|| v.get("emoteRefs")),
         emote::RefKind::Pick,
     );
+    let mut tags = vec![role, Tag::new("", TagKind::Heat)];
+    if v.get("edited_at").is_some_and(|e| !e.is_null()) {
+        tags.push(Tag::new("*", TagKind::Edited));
+    }
     Some(SpecialLine {
         tab: TabKind::Feed,
         line: special_chat(
@@ -897,7 +901,7 @@ pub fn feed_row(v: &Value) -> Option<SpecialLine> {
             content,
             emotes,
         ),
-        tags: vec![role, Tag::new("", TagKind::Heat)],
+        tags,
         heat: v.get("heat").and_then(Value::as_f64).unwrap_or(0.0),
         peer: None,
     })
@@ -1893,6 +1897,18 @@ mod tests {
                                         // login stands in when there's no display name
         let l = special(r#"{"type":"whisper:new","from_twitch_login":"bob","content":"x"}"#);
         assert_eq!(l.line.user, "bob");
+    }
+
+    #[test]
+    fn feed_row_marks_an_edited_post() {
+        let row = |extra: &str| {
+            let raw = format!(r#"{{"base36_id":"a1","content":"hi","username":"u",{extra}"heat":1}}"#);
+            feed_row(&serde_json::from_str::<Value>(&raw).unwrap()).unwrap()
+        };
+        let kinds = |s: &SpecialLine| s.tags.iter().map(|t| t.kind).collect::<Vec<_>>();
+        assert!(kinds(&row(r#""edited_at":"2026-11-28T00:00:00Z","#)).contains(&TagKind::Edited));
+        assert!(!kinds(&row(r#""edited_at":null,"#)).contains(&TagKind::Edited));
+        assert!(!kinds(&row("")).contains(&TagKind::Edited));
     }
 
     #[test]

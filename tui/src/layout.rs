@@ -502,6 +502,7 @@ fn tag_look(t: &Tag, m: &Message) -> (String, Style) {
             format!("{:.0}", m.heat),
             palette::heat(heatsync_core::heat::Tier::of(m.heat)),
         ),
+        TagKind::Edited => (t.text.clone(), palette::TEXT),
         TagKind::Whisper => (t.text.clone(), Style::default().fg(Color::Magenta)),
         TagKind::Dm => (t.text.clone(), Style::default().fg(Color::Cyan)),
     }
