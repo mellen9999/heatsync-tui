@@ -460,6 +460,13 @@ fn name(b: &mut Rows, user: &str, color: Color, paint: Option<&Paint>) {
     }
 }
 
+/// whether this row wears the `[T]`/`[K]`/`[Y]` mark of the platform it happened on: only in a
+/// merged tab, and never for a line this app says about itself (a confirmation, a refusal) —
+/// that did not happen on a platform. the one place that decides.
+fn wears_mark(look: &Look, m: &Message) -> bool {
+    look.tag_platform && !m.extra.local
+}
+
 /// a line's leading label → its text and look. the ladder / hues are the
 /// ANSI-0-7 palette: heat numbers wear their tier, `[OP]` of a thread is
 /// magenta, whispers magenta, DMs cyan, mention origins dim.
@@ -554,7 +561,7 @@ fn layout_rows(
     }
     // merged tab: a `[T]`/`[K]`/`[Y]` tag in the platform's hue marks each
     // line's origin; wrapped rows hang under the text after it.
-    if look.tag_platform {
+    if wears_mark(look, m) {
         let tag = match m.platform {
             Platform::Twitch => "[T] ",
             Platform::Kick => "[K] ",
@@ -994,6 +1001,72 @@ mod wrap_tests {
         let rows = layout_message(&msg(&text), &set, EmoteMode::Text, 20, &Look::default());
         assert_eq!(rows.len(), MAX_MSG_ROWS);
         assert!(flat(&rows).last().unwrap().ends_with('…'));
+    }
+
+    #[test]
+    fn a_line_the_app_says_about_itself_wears_no_platform_mark_in_a_merged_tab() {
+        use heatsync_core::{Note, NoteKind};
+        let set = EmoteSet::new();
+        let merged = Look {
+            tag_platform: true,
+            ..Look::default()
+        };
+        for platform in [Platform::Twitch, Platform::Kick, Platform::Youtube] {
+            // short, and long enough to wrap: no mark, and nothing hangs under one
+            for text in [
+                "blocked MeN",
+                "couldn't unblock MeN — try again and again and again until it takes",
+            ] {
+                let mut m = msg("");
+                m.platform = platform;
+                m.user = String::new();
+                m.note = Some(Note {
+                    kind: NoteKind::Notice,
+                    what: text.into(),
+                });
+                m.extra.local = true;
+                let rows = layout_message(&m, &set, EmoteMode::Text, 24, &merged);
+                let plain = layout_message(&m, &set, EmoteMode::Text, 24, &Look::default());
+                assert_eq!(
+                    flat(&rows),
+                    flat(&plain),
+                    "{platform:?}: same as an unmerged tab"
+                );
+                assert!(
+                    !flat(&rows)
+                        .iter()
+                        .any(|r| r.contains("[T]") || r.contains("[K]") || r.contains("[Y]")),
+                    "{platform:?}: {:?}",
+                    flat(&rows)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn chat_and_real_events_in_the_same_merged_tab_still_wear_their_mark() {
+        use heatsync_core::{Note, NoteKind};
+        let set = EmoteSet::new();
+        let merged = Look {
+            tag_platform: true,
+            ..Look::default()
+        };
+        let mut chat = msg("hello");
+        chat.platform = Platform::Kick;
+        assert!(
+            flat(&layout_message(&chat, &set, EmoteMode::Text, 40, &merged))[0].starts_with("[K] ")
+        );
+        // a platform's own notice (an announcement, a sub) is the platform talking
+        let mut event = msg("");
+        event.user = String::new();
+        event.note = Some(Note {
+            kind: NoteKind::Notice,
+            what: "announcement".into(),
+        });
+        assert!(
+            flat(&layout_message(&event, &set, EmoteMode::Text, 40, &merged))[0]
+                .starts_with("[T] ")
+        );
     }
 
     #[test]

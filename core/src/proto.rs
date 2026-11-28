@@ -555,6 +555,7 @@ fn extra_of(m: &Value) -> Extra {
         highlight: flag("isHighlighted"),
         ts: 0,
         channel: String::new(),
+        local: false,
     }
 }
 

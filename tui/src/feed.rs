@@ -500,6 +500,34 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     got
 }
 
+/// a row this app says about itself (a confirmation, a refusal, a sender's complaint): a note in
+/// the tab that wears no platform mark (see `layout::wears_mark`). every client-voiced row is
+/// built here, so none can forget the flag.
+pub(crate) fn note_row(platform: Platform, text: &str) -> Message {
+    Message {
+        platform,
+        user: String::new(),
+        text: String::new(),
+        color: None,
+        badges: Vec::new(),
+        id: None,
+        gone: None,
+        reply_to: None,
+        note: Some(heatsync_core::Note {
+            kind: heatsync_core::NoteKind::Notice,
+            what: text.to_string(),
+        }),
+        extra: Extra {
+            local: true,
+            ..Extra::default()
+        },
+        emotes: None,
+        tags: Vec::new(),
+        heat: 0.0,
+        uid: None,
+    }
+}
+
 /// twitch sender feedback → a system line in the tab it belongs to (so a
 /// rejection stays in scrollback) and the status line (so it shows while
 /// composing). connection-wide notes have no tab: status only.
@@ -512,25 +540,7 @@ pub(crate) fn drain_twitch(app: &mut App) {
                 .iter_mut()
                 .find(|c| c.matches(Platform::Twitch, name))
             {
-                ch.system(Message {
-                    platform: Platform::Twitch,
-                    user: String::new(),
-                    text: String::new(),
-                    color: None,
-                    badges: Vec::new(),
-                    id: None,
-                    gone: None,
-                    reply_to: None,
-                    note: Some(heatsync_core::Note {
-                        kind: heatsync_core::NoteKind::Notice,
-                        what: n.text.clone(),
-                    }),
-                    extra: Default::default(),
-                    emotes: None,
-                    tags: Vec::new(),
-                    heat: 0.0,
-                    uid: None,
-                });
+                ch.system(note_row(Platform::Twitch, &n.text));
             }
         }
         app.status = Some(n.text);
@@ -575,25 +585,7 @@ pub(crate) fn drain_hs(app: &mut App) {
             .iter_mut()
             .find(|c| c.matches(n.platform, &n.channel))
         {
-            ch.system(Message {
-                platform: n.platform,
-                user: String::new(),
-                text: String::new(),
-                color: None,
-                badges: Vec::new(),
-                id: None,
-                gone: None,
-                reply_to: None,
-                note: Some(heatsync_core::Note {
-                    kind: heatsync_core::NoteKind::Notice,
-                    what: n.text.clone(),
-                }),
-                extra: Default::default(),
-                emotes: None,
-                tags: Vec::new(),
-                heat: 0.0,
-                uid: None,
-            });
+            ch.system(note_row(n.platform, &n.text));
         }
         app.status = Some(n.text);
     }
@@ -1025,5 +1017,50 @@ mod tests {
         a.refresh.seed(k.clone(), &route_set(), t);
         let tab = crate::emotesync::tab_set(&a.channels[KICK_TAB], &a.refresh, &a.globals);
         assert!(tab.get("kekHype").is_some() && tab.get("catJAM").is_some());
+    }
+
+    #[test]
+    fn what_the_app_says_about_itself_is_marked_local_and_chat_is_not() {
+        let mut a = crate::special::tests::app();
+        // heatsync's own words (a confirmation, a refusal)
+        a.hs_tx
+            .send(crate::hsauth::Note {
+                platform: Platform::Twitch,
+                channel: "xqc".into(),
+                text: "added MeN to slot 12".into(),
+                sent: false,
+                used: Vec::new(),
+                logged_out: false,
+            })
+            .unwrap();
+        drain_hs(&mut a);
+        let row = a.channels[0].messages.back().expect("the note row");
+        assert_eq!(
+            row.note.as_ref().map(|n| n.what.as_str()),
+            Some("added MeN to slot 12")
+        );
+        assert!(
+            row.extra.local,
+            "a heatsync note is the app talking, not the platform"
+        );
+        // the sender's feedback (a rejected send) is the app's words too
+        let (tx, rx) = channel();
+        a.twitch_notes = Some(rx);
+        tx.send(crate::twitch::Note {
+            channel: Some("xqc".into()),
+            text: "slow mode — please wait a moment".into(),
+        })
+        .unwrap();
+        drain_twitch(&mut a);
+        let row = a.channels[0].messages.back().expect("the note row");
+        assert!(
+            row.extra.local,
+            "a twitch sender note is the app talking too"
+        );
+        // a line that happened on the platform is not
+        let (mut a, tx) = live();
+        frame(&mut a, &tx, &kick_live("k9", "viewer", "hello"));
+        let row = a.channels[KICK_TAB].messages.back().expect("the chat row");
+        assert!(!row.extra.local);
     }
 }
