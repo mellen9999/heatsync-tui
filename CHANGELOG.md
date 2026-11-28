@@ -2,6 +2,12 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.5.3 - 2026-11-28
+
+### fixed
+
+- the AUR package builds again: one test read the README from outside the published crate, so `paru -S heatsync-tui` stopped at its check step
+
 ## 0.5.2 - 2026-11-28
 
 `heatsync-core` moves to 0.5.2 with it.

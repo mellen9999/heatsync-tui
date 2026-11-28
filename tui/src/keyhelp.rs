@@ -200,7 +200,12 @@ mod tests {
 
     #[test]
     fn the_readme_keys_line_names_every_key() {
-        let readme = include_str!("../../README.md");
+        // the repo's README sits above the crate; the published crate carries it at its own root
+        // (Cargo.toml readme = "../README.md"), so the AUR build's check() finds it there
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let readme = std::fs::read_to_string(dir.join("README.md"))
+            .or_else(|_| std::fs::read_to_string(dir.join("../README.md")))
+            .expect("README.md next to the crate or one level up");
         for (k, _) in NORMAL {
             let spelled = match *k {
                 "j k" => "`j`/`k`",

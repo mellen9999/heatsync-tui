@@ -1,6 +1,6 @@
 [package]
 name = "heatsync-tui"
-version = "0.5.2"
+version = "0.5.3"
 edition = "2021"
 description = "heat-sorted live multichat in the terminal — twitch, kick + youtube (read-only), real emotes, vim keys"
 license = "MIT"
