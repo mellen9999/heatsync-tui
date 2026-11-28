@@ -202,12 +202,10 @@ fn drawn(line: &str, gone: &[&str]) -> Verdict {
 }
 
 /// cases the terminal reads differently from the file, by name, with why. exact,
-/// so a quietly growing list fails.
-const READS_DIFFERENTLY: [&str; 1] = [
-    // a modifier binds to a picture the terminal can change; an emoji is a text cell it
-    // cannot, so `p!` stays a word on the line and the line stays normal
-    "a modifier beside an emoji is not counted",
-];
+/// so a quietly growing list fails. none: a modifier after an emoji is the
+/// emoji's (it leaves the line, as in the extension), though a text cell has no
+/// picture for it to change.
+const READS_DIFFERENTLY: [&str; 0] = [];
 
 #[test]
 fn the_terminals_drawing_path_agrees_on_every_line_it_can_say() {
@@ -248,5 +246,5 @@ fn the_terminals_drawing_path_agrees_on_every_line_it_can_say() {
         "terminal drawing: {said} lines agree, {} read differently",
         differ.len()
     );
-    assert_eq!(said, 48);
+    assert_eq!(said, 49);
 }

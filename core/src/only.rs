@@ -114,7 +114,7 @@ pub fn verdict_of(segs: &[Segment]) -> Verdict {
 /// defaults to it, or is followed by the emoji selector) with an optional skin
 /// tone, joined ones (zwj) and subdivision-flag tags. an approximation of the
 /// unicode emoji sequence, with no table of every sequence and no dependency.
-fn emoji_run(word: &str) -> Option<usize> {
+pub(crate) fn emoji_run(word: &str) -> Option<usize> {
     const VS16: char = '\u{FE0F}';
     const ZWJ: char = '\u{200D}';
     let skin = |c: &char| ('\u{1F3FB}'..='\u{1F3FF}').contains(c);

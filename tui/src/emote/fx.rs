@@ -22,7 +22,7 @@ const SPIN_DELAY_MS: u32 = 70;
 const SHAKE_FRAMES: usize = 6;
 const SHAKE_DELAY_MS: u32 = 40;
 
-/// apply one layer's effects (sorted, from the stack key) and tint to its
+/// apply one layer's effects (in the order typed, from the stack key) and tint to its
 /// frames: composed geometry first, then color, the hue tint, then motion.
 pub fn apply(
     frames: Vec<(RgbaImage, u32)>,

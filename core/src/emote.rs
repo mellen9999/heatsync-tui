@@ -526,9 +526,10 @@ impl EmoteSet {
     }
 }
 
-/// a pixel effect on an emote layer. BTTV prefix modifiers and FFZ effect
-/// words share this vocabulary; the render layer applies them in enum order
-/// (geometry → color → motion), so derived Ord IS the application order.
+/// a pixel effect on an emote layer. BTTV `w!`-style words and FFZ effect words
+/// share this vocabulary (the extension's HS_FX). the stretch, mirror and quarter
+/// turn add up whatever order they were typed in; the colour looks and the moves
+/// keep the order typed (see [`Layer`]); the render half is tui/src/emote/fx.rs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Effect {
     RotateL, // l!
@@ -537,16 +538,16 @@ pub enum Effect {
     FlipY,   // v! y! / ffzY
     Wide,    // w! / ffzW ffzWide — double width
     Tall,    // ffzTall — double height
-    Cursed,  // c! / ffzCursed — grayscale + darken
-    Hyper,   // ffzHyper — oversaturated + shake
-    Party,   // p! — saturated hue cycle
-    Rainbow, // ffzRainbow — hue cycle (animates even static emotes)
-    Shake,   // s! — jitter (animates even static emotes)
-    Bounce,  // ffzBounce
-    Jam,     // ffzJam — squash/stretch pulse
-    Slide,   // ffzSlide — in from the left
-    Arrive,  // ffzArrive — grow in
-    Leave,   // ffzLeave — shrink out
+    Cursed,  // c! / ffzCursed — grayscale, darker, hard contrast
+    Hyper,   // ffzHyper — burnt colour + a fast jitter
+    Party,   // p! — half sepia, more colour, the hue going round
+    Rainbow, // ffzRainbow — the hue going round
+    Shake,   // s! — jitter
+    Bounce,  // ffzBounce — squash on the bottom edge
+    Jam,     // ffzJam — a wobble
+    Slide,   // ffzSlide — side to side
+    Arrive,  // ffzArrive — grows in from the left
+    Leave,   // ffzLeave — shrinks off to the right
     Spin,    // ffzSpin
 }
 
@@ -571,15 +572,16 @@ const CODES: [(Effect, char); 17] = [
     (Effect::Spin, 'o'),
 ];
 
-/// a modifier word's meaning: a pixel effect, or `z!` (changes stacking only).
+/// a modifier word's meaning: an effect, or `z!` (betterttv's zero-space: the
+/// extension's overlay reads it as a modifier and draws nothing for it).
 #[derive(Clone, Copy)]
 enum Tok {
     Fx(Effect),
     Zero,
 }
 
-/// the shared word table, same as the extension's HS_MOD_TOKENS. a key ending
-/// in `!` is BTTV-shaped (binds forward); the rest are FFZ (bind backward).
+/// the shared word table, the extension's HS_MOD_TOKENS. a word whose second
+/// byte is `!` is BTTV-shaped (binds forward); the rest are FFZ (bind backward).
 const TOKENS: [(&str, Tok); 25] = [
     ("w!", Tok::Fx(Effect::Wide)),
     ("h!", Tok::Fx(Effect::FlipX)),
@@ -610,9 +612,10 @@ const TOKENS: [(&str, Tok); 25] = [
 
 /// scales clamp to ±this (extension HS_MOD_MAX_SCALE).
 const MAX_SCALE: i32 = 4;
-/// geometry repeats kept per layer — past this nothing changes (clamped) and
-/// keys stay bounded.
-const MAX_REPEAT: usize = 4;
+/// colour looks and moves kept per layer, in the order typed. past this a line
+/// changes nothing a reader could see (a ninth `c!` on the same emote), and the
+/// stack key stays bounded.
+const MAX_LOOKS: usize = 8;
 
 impl Effect {
     /// one-letter code used in stack keys.
@@ -624,9 +627,9 @@ impl Effect {
         CODES.iter().find(|(_, k)| *k == c).map(|c| c.0)
     }
 
-    /// geometry composes (scales multiply, rotations add) so repeats count;
-    /// everything else dedupes.
-    fn composes(self) -> bool {
+    /// the stretch, mirror and quarter turns: these add up ([`compose`]), the
+    /// order they were typed in does not matter.
+    pub fn is_geometry(self) -> bool {
         self <= Effect::Tall
     }
 
@@ -720,105 +723,105 @@ fn color_prefix(s: &str) -> Option<(u16, usize)> {
     None
 }
 
-/// what a modifier word contributes.
-#[derive(Clone, Debug, Default, PartialEq)]
-struct Mods {
-    fx: Vec<Effect>,
-    zero: bool,
-    hue: Option<u16>,
-}
-
-impl Mods {
-    fn is_empty(&self) -> bool {
-        self.fx.is_empty() && !self.zero && self.hue.is_none()
-    }
-
-    fn push_tok(&mut self, t: Tok) {
-        match t {
-            Tok::Fx(f) => self.fx.push(f),
-            Tok::Zero => self.zero = true,
-        }
-    }
-
-    /// fold later mods in; a later hue wins.
-    fn merge(&mut self, o: Mods) {
-        self.fx.extend(o.fx);
-        self.zero |= o.zero;
-        self.hue = o.hue.or(self.hue);
-    }
-}
-
-fn exact_tok(word: &str) -> Option<Tok> {
-    TOKENS.iter().find(|(k, _)| *k == word).map(|t| t.1)
-}
-
-/// longest token that starts `s`, optionally limited to BTTV-shaped (`!`) ones.
-fn tok_prefix(s: &str, bttv_only: bool) -> Option<(&'static str, Tok)> {
+/// longest table token that starts `s`.
+fn tok_prefix(s: &str) -> Option<(&'static str, Tok)> {
     TOKENS
         .iter()
-        .filter(|(k, _)| s.starts_with(k) && (!bttv_only || k.ends_with('!')))
+        .filter(|(k, _)| s.starts_with(k))
         .max_by_key(|(k, _)| k.len())
         .map(|t| (t.0, t.1))
 }
 
-/// peel a word made ENTIRELY of modifier tokens (`w!h!ffzX`, `w!c!#888h!`).
-fn peel_chain(word: &str) -> Option<Mods> {
-    let mut m = Mods::default();
+/// a modifier word, read: what it adds and which way it binds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ModWord {
+    /// the effects in the order typed (`z!` adds none).
+    pub fx: Vec<Effect>,
+    /// a `c!#hex` tint as a hue turn in degrees; the last one typed wins.
+    pub hue: Option<u16>,
+    /// BTTV-shaped (its second byte is `!`: `w!`, a tint, a chain led by one):
+    /// changes the emote after it first. FFZ words change the one before.
+    pub forward: bool,
+}
+
+/// a word read as modifiers (hsModClassify): a table token, a tint, or a chain
+/// of them with nothing left over (`w!h!ffzX`, `w!c!#888h!`). case is exact and
+/// there is no prefix guessing; None for an ordinary word.
+pub fn modifier(word: &str) -> Option<ModWord> {
+    let b = word.as_bytes();
+    if b.len() < 2 || !(b[1] == b'!' || word.starts_with("ffz")) {
+        return None;
+    }
+    let mut m = ModWord {
+        forward: b[1] == b'!',
+        ..ModWord::default()
+    };
     let mut rem = word;
     while !rem.is_empty() {
         if let Some((hue, n)) = color_prefix(rem) {
             m.hue = Some(hue);
             rem = &rem[n..];
-        } else if let Some((k, t)) = tok_prefix(rem, false) {
-            m.push_tok(t);
+        } else if let Some((k, t)) = tok_prefix(rem) {
+            if let Tok::Fx(f) = t {
+                m.fx.push(f);
+            }
             rem = &rem[k.len()..];
         } else {
             return None;
         }
     }
-    (!m.is_empty()).then_some(m)
+    Some(m)
 }
 
-/// a classified modifier word.
-struct Modifier {
-    mods: Mods,
-    /// binds to the NEXT emote first (BTTV-shaped), else the previous.
-    forward: bool,
-    /// a single table token / color (vs a peeled chain). only chains defer to
-    /// a real emote of the same name.
-    exact: bool,
+/// a word of a line, as the binding rule sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Word {
+    /// nothing there (two spaces in a row).
+    Gap,
+    Text,
+    Emote,
+    /// a picture a modifier typed after it changes but one before it never
+    /// reaches: an emoji, or a word with a modifier glued on (`Kappaw!`).
+    Picture,
+    /// a modifier word; `emote`: the room also has an emote of this name.
+    Mod {
+        emote: bool,
+    },
 }
 
-fn classify(word: &str) -> Option<Modifier> {
-    if let Some(t) = exact_tok(word) {
-        let mut mods = Mods::default();
-        mods.push_tok(t);
-        return Some(Modifier {
-            mods,
-            forward: word.ends_with('!'),
-            exact: true,
-        });
-    }
-    if let Some((hue, n)) = color_prefix(word) {
-        if n == word.len() {
-            let mods = Mods {
-                hue: Some(hue),
-                ..Mods::default()
-            };
-            // c!#hex is BTTV-shaped — forward first like its siblings.
-            return Some(Modifier {
-                mods,
-                forward: true,
-                exact: true,
-            });
+/// which emote each modifier word of a line changes: for word i, the index of
+/// that emote's word, or None when it stays as typed (a word, or the emote of
+/// its name). the extension's hsModSide: a BTTV-shaped word takes the emote
+/// after it, an FFZ word the emote before; the other side is the fallback. only
+/// modifiers may stand between a modifier and its emote: it never reaches over
+/// text. the rule is the site's emote-mods.vectors.json.
+pub fn bind(line: &[(Word, &str)]) -> Vec<Option<usize>> {
+    let mut out = vec![None; line.len()];
+    // the picture a word reaching back would change
+    let mut last = None;
+    for (i, &(kind, word)) in line.iter().enumerate() {
+        match kind {
+            Word::Gap => {}
+            Word::Text => last = None,
+            Word::Emote | Word::Picture => last = Some(i),
+            Word::Mod { emote } => {
+                let next = (i + 1..line.len())
+                    .find(|&j| !matches!(line[j].0, Word::Gap | Word::Mod { .. }))
+                    .filter(|&j| line[j].0 == Word::Emote);
+                let forward = word.as_bytes().get(1) == Some(&b'!');
+                out[i] = if forward {
+                    next.or(last)
+                } else {
+                    last.or(next)
+                };
+                // unbound, it is what was typed: the emote of its name, or a word
+                if out[i].is_none() {
+                    last = emote.then_some(i);
+                }
+            }
         }
     }
-    // chains mirror the extension: direction by the word's trailing `!`.
-    peel_chain(word).map(|mods| Modifier {
-        mods,
-        forward: word.ends_with('!'),
-        exact: false,
-    })
+    out
 }
 
 /// one drawable layer of a stack: an emote image plus ITS OWN effects — a
@@ -826,10 +829,38 @@ fn classify(word: &str) -> Option<Modifier> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
     pub url: String,
-    /// sorted (= application order); geometry may repeat, the rest dedupes.
+    /// the quarter turns, mirrors and stretches as they add up (the turn first,
+    /// then mirrors, then doublings), then the colour looks and moves in the
+    /// order typed, repeats kept, at most [`MAX_LOOKS`] of them.
     pub fx: Vec<Effect>,
     /// `c!#hex` tint as a hue-rotate in degrees.
     pub hue: Option<u16>,
+}
+
+/// `fx` as one layer keeps it: its geometry added up, then the rest as typed.
+fn canonical(fx: &[Effect]) -> Vec<Effect> {
+    let g = compose(fx);
+    // three quarter turns right are one left
+    let mut out = match g.rot / 90 {
+        3 => vec![Effect::RotateL],
+        n => vec![Effect::RotateR; n as usize],
+    };
+    if g.sx < 0 {
+        out.push(Effect::FlipX);
+    }
+    if g.sy < 0 {
+        out.push(Effect::FlipY);
+    }
+    let doublings = |s: i32| s.unsigned_abs().trailing_zeros() as usize;
+    out.extend(std::iter::repeat_n(Effect::Wide, doublings(g.sx)));
+    out.extend(std::iter::repeat_n(Effect::Tall, doublings(g.sy)));
+    out.extend(
+        fx.iter()
+            .copied()
+            .filter(|f| !f.is_geometry())
+            .take(MAX_LOOKS),
+    );
+    out
 }
 
 impl Layer {
@@ -841,24 +872,14 @@ impl Layer {
         }
     }
 
-    fn add_fx(&mut self, fx: Effect) {
-        if fx.composes() {
-            if self.fx.iter().filter(|e| **e == fx).count() >= MAX_REPEAT {
-                return;
-            }
-        } else if self.fx.contains(&fx) {
-            return;
-        }
-        let i = self.fx.partition_point(|e| *e <= fx);
-        self.fx.insert(i, fx);
-    }
-
-    fn apply(&mut self, m: &Mods) {
-        for &f in &m.fx {
-            self.add_fx(f);
-        }
-        if m.hue.is_some() {
-            self.hue = m.hue;
+    /// one more modifier word on this layer: its effects after the ones already
+    /// here, its tint (if any) over the one before.
+    fn apply(&mut self, fx: &[Effect], hue: Option<u16>) {
+        let mut all = std::mem::take(&mut self.fx);
+        all.extend_from_slice(fx);
+        self.fx = canonical(&all);
+        if hue.is_some() {
+            self.hue = hue;
         }
     }
 
@@ -881,9 +902,8 @@ impl Layer {
             Some((c, h)) => (c, h.parse::<u16>().ok().map(|h| h % 360)),
             None => (line, None),
         };
-        for f in codes.chars().filter_map(Effect::from_code) {
-            self.add_fx(f);
-        }
+        let fx: Vec<Effect> = codes.chars().filter_map(Effect::from_code).collect();
+        self.fx = canonical(&fx);
         self.hue = hue;
     }
 }
@@ -1136,79 +1156,75 @@ struct Resolved<'a> {
     emote: &'a Emote,
     /// stacks onto the previous emote instead of starting a new one.
     overlay: bool,
-    /// effects glued onto the word (`Kappaw!`, `w!Kappa`).
-    mods: Mods,
+    /// a modifier glued onto the word (`Kappaw!`, `Kappac!#888`).
+    glued: ModWord,
 }
 
-/// word → emote. a literal name always wins; then the 7tv `Name0` overlay
-/// convention (only when no emote is literally named `Name0`), then glued
-/// modifier suffixes (`Kappaw!`, `KappaffzX`, `Kappac!#888`, chains), then
-/// glued BTTV prefixes (`w!h!Kappa`).
+/// word → emote by the law: a literal name always wins, then the 7tv `Name0`
+/// overlay convention (only when no emote is literally named `Name0`).
 fn resolve<'a>(word: &str, look: &Lookup<'a>) -> Option<Resolved<'a>> {
-    // the word as typed, then minus a trailing 0 (the overlay reading) — the
-    // law's own two steps. a taken-down pick is plain text and nothing else.
-    if let Some(hit) = law::read_word(word, &look.ctx()) {
-        return hit.emote.map(|emote| Resolved {
-            emote,
-            overlay: hit.overlay,
-            mods: Mods::default(),
-        });
-    }
-    // every modifier spelling has a `!` or starts `ffz` — skip the peel scans
-    // for the (vast majority) plain words.
+    // a taken-down pick is plain text and nothing else.
+    let hit = law::read_word(word, &look.ctx())?;
+    hit.emote.map(|emote| Resolved {
+        emote,
+        overlay: hit.overlay,
+        glued: ModWord::default(),
+    })
+}
+
+/// a word that is no emote but an emote with one modifier glued on, the space
+/// eaten by whatever sent it (the extension's inline suffix): `Kappaw!`,
+/// `KappaffzX`, `Kappac!#888`. one table token (the longest that fits first)
+/// or one tint, never a chain, and the name before it is at least two letters
+/// and an emote by the law.
+fn glued<'a>(word: &str, look: &Lookup<'a>) -> Option<Resolved<'a>> {
+    // every modifier spelling has a `!` or an `ffz` — skip the scans for the
+    // (vast majority) plain words.
     if !word.contains('!') && !word.contains("ffz") {
         return None;
     }
-    // longest base first, at least two chars
-    for (i, _) in word.char_indices().rev() {
-        if i < 2 {
-            break;
+    let with = |base: &str, glued: ModWord| {
+        let e = look.get(base)?;
+        Some(Resolved {
+            emote: e,
+            overlay: e.zero_width,
+            glued,
+        })
+    };
+    let mut toks: Vec<&(&str, Tok)> = TOKENS.iter().collect();
+    toks.sort_by_key(|t| std::cmp::Reverse(t.0.len()));
+    for &&(k, t) in &toks {
+        let Some(base) = word.strip_suffix(k).filter(|b| b.chars().count() >= 2) else {
+            continue;
+        };
+        let fx = match t {
+            Tok::Fx(f) => vec![f],
+            Tok::Zero => Vec::new(),
+        };
+        if let Some(r) = with(
+            base,
+            ModWord {
+                fx,
+                ..ModWord::default()
+            },
+        ) {
+            return Some(r);
         }
+    }
+    // `name` + `c!` + an optional `#` + three or six hex digits, the shortest name first
+    for (i, _) in word.char_indices().skip(1) {
         let (base, rest) = word.split_at(i);
-        if let Some(mods) = peel_chain(rest) {
-            if let Some(e) = look.get(base) {
-                return Some(Resolved {
-                    emote: e,
-                    overlay: e.zero_width || mods.zero,
-                    mods,
-                });
-            }
-        }
-    }
-    let mut mods = Mods::default();
-    let mut rem = word;
-    while let Some((k, t)) = tok_prefix(rem, true).filter(|(k, _)| rem.len() > k.len()) {
-        mods.push_tok(t);
-        rem = &rem[k.len()..];
-    }
-    if rem.len() < word.len() {
-        if let Some(e) = look.get(rem) {
-            return Some(Resolved {
-                emote: e,
-                overlay: e.zero_width || mods.zero,
-                mods,
-            });
-        }
+        let Some((hue, _)) = color_prefix(rest).filter(|(_, n)| *n == rest.len()) else {
+            continue;
+        };
+        let tint = ModWord {
+            hue: Some(hue),
+            ..ModWord::default()
+        };
+        // the extension reads the first split whose tail is a whole tint, and only that one
+        return with(base, tint);
     }
     None
-}
-
-/// is the next non-modifier word an emote? modifiers in between are skipped so
-/// `c! ffzX Kappa` lands both on Kappa; a plain word stops the scan.
-fn emote_ahead(words: &[&str], from: usize, look: &Lookup<'_>) -> bool {
-    for w in &words[from.min(words.len())..] {
-        if is_modifier(w, look) {
-            continue;
-        }
-        return resolve(w, look).is_some();
-    }
-    false
-}
-
-/// a modifier word — unless it is exactly an emote's name (only chains yield
-/// to a same-named emote; the shared table tokens win, as in the extension).
-fn is_modifier(word: &str, look: &Lookup<'_>) -> bool {
-    classify(word).is_some_and(|c| c.exact || look.get(word).is_none())
 }
 
 /// the emotes a line names by their literal word (refs first, then the set) —
@@ -1228,21 +1244,33 @@ pub fn emotes_in(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Emote> {
     out
 }
 
-/// parse message text into text + emote-stack segments. handles:
-///   - zero-width emotes overlaying the preceding base (`GAMBA notL`) and the
-///     `Name0` overlay convention
-///   - BTTV modifiers (`w! h! v! z! c! l! r! p! s! x! y!`, `c!#hex`) binding
-///     FORWARD to the next emote, bare (`w! KEKW`) or attached (`w!KEKW`)
-///   - FFZ words (`ffzX ffzW ffzRainbow …`) binding BACKWARD to the last
-///     layer of the stack (an overlay, not the base)
-///   - the opposite direction as fallback when the canonical side has no emote
-///   - glued suffixes (`Kappaw!`, `KappaffzX`, `Kappac!#888`) and chains
-///     (`w!h!ffzX`)
+/// parse message text into text + emote-stack segments, the way the
+/// extension's overlay draws a line:
+///   - zero-width emotes overlay the preceding base (`GAMBA notL`), and so does
+///     the `Name0` overlay convention
+///   - modifier words change the emote [`bind`] names and leave the line:
+///     BTTV-shaped words (`w!`, `c!#hex`, a chain led by one) the next emote,
+///     FFZ words (`ffzX`) the last layer of the stack before them (an overlay,
+///     not the base), each falling back to the other side; never over text
+///   - an emoji takes a modifier typed after it (the word leaves the line; a
+///     text cell has no picture to change), and is never reached for ahead
+///   - a modifier glued onto an emote's name (`Kappaw!`, `Kappac!#888`)
 ///
-/// a modifier with no emote on either side stays literal text. adjacent text
-/// words coalesce single-spaced. input is assumed already sanitized.
+/// a modifier with no emote on either side is what was typed: the emote of that
+/// name (betterttv's own `p!` picture, a room's `ffzX`), else a word. adjacent
+/// text words coalesce single-spaced. input is assumed already sanitized.
 pub fn segments(content: &str, set: &EmoteSet) -> Vec<Segment> {
     segments_with(content, set, &EmoteSet::new())
+}
+
+/// a word of a line, read once.
+enum Read<'a> {
+    /// a modifier word, and the emote of its name if the line has one.
+    Mod(ModWord, Option<Resolved<'a>>),
+    Emote(Resolved<'a>),
+    Glued(Resolved<'a>),
+    Emoji,
+    Text,
 }
 
 /// [`segments`] with a per-message ref set that outranks `set` — see [`Lookup`].
@@ -1250,73 +1278,69 @@ pub fn segments_with(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Segm
     let view = LineView::new(refs);
     let look = Lookup { set, view: &view };
     let words: Vec<&str> = content.split_whitespace().collect();
+    let reads: Vec<Read> = words
+        .iter()
+        .map(|&w| {
+            if let Some(m) = modifier(w) {
+                Read::Mod(m, resolve(w, &look))
+            } else if let Some(r) = resolve(w, &look) {
+                Read::Emote(r)
+            } else if let Some(r) = glued(w, &look) {
+                Read::Glued(r)
+            } else if crate::only::emoji_run(w).is_some() {
+                Read::Emoji
+            } else {
+                Read::Text
+            }
+        })
+        .collect();
+    let kinds: Vec<(Word, &str)> = reads
+        .iter()
+        .zip(&words)
+        .map(|(r, &w)| {
+            let kind = match r {
+                Read::Mod(_, e) => Word::Mod { emote: e.is_some() },
+                Read::Emote(_) => Word::Emote,
+                Read::Glued(_) | Read::Emoji => Word::Picture,
+                Read::Text => Word::Text,
+            };
+            (kind, w)
+        })
+        .collect();
+    let to = bind(&kinds);
+
     let mut out: Vec<Segment> = Vec::new();
     let mut text = String::new();
-    // forward modifiers waiting for their emote, plus their literal words to
-    // restore if it never comes.
-    let mut pending = Mods::default();
-    let mut pending_words: Vec<&str> = Vec::new();
-
-    fn push_text(text: &mut String, w: &str) {
+    let push_text = |text: &mut String, w: &str| {
         if !text.is_empty() {
             text.push(' ');
         }
         text.push_str(w);
-    }
-
-    for (i, &word) in words.iter().enumerate() {
-        if let Some(c) = classify(word).filter(|c| c.exact || look.get(word).is_none()) {
-            let ahead = emote_ahead(&words, i + 1, &look);
-            // the stack this word could modify: nothing may sit between them.
-            let back = text.is_empty() && matches!(out.last(), Some(Segment::Stack(_)));
-            // a bare `z!` means "overlay the next emote" — nothing to give a
-            // previous one.
-            let back_ok = back && (!c.mods.fx.is_empty() || c.mods.hue.is_some());
-            let fwd = if c.forward { ahead } else { !back_ok && ahead };
-            if fwd {
-                pending.merge(c.mods);
-                pending_words.push(word);
+    };
+    for (i, (read, &word)) in reads.iter().zip(&words).enumerate() {
+        let r = match read {
+            // a bound modifier changed its emote: it is not on the line
+            Read::Mod(..) if to[i].is_some() => continue,
+            Read::Mod(_, Some(r)) | Read::Emote(r) | Read::Glued(r) => r,
+            Read::Mod(_, None) | Read::Emoji | Read::Text => {
+                push_text(&mut text, word);
                 continue;
             }
-            if back_ok {
-                if let Some(Segment::Stack(s)) = out.last_mut() {
-                    if let Some(l) = s.layers.last_mut() {
-                        l.apply(&c.mods);
-                        continue;
-                    }
-                }
-            }
-            // no emote either side — literal.
-            for w in pending_words.drain(..) {
-                push_text(&mut text, w);
-            }
-            pending = Mods::default();
-            push_text(&mut text, word);
-            continue;
-        }
-
-        let Some(r) = resolve(word, &look) else {
-            for w in pending_words.drain(..) {
-                push_text(&mut text, w);
-            }
-            pending = Mods::default();
-            push_text(&mut text, word);
-            continue;
         };
-        // a blocked emote is hidden outright: its word, and any modifiers
-        // waiting for it, vanish — the exact emote only, never the name.
+        // a blocked emote is hidden outright: its word, and the modifiers that
+        // changed it, vanish — the exact emote only, never the name.
         if crate::block::is_blocked(r.emote) {
-            pending = Mods::default();
-            pending_words.clear();
             continue;
         }
-        let mut mods = std::mem::take(&mut pending);
-        pending_words.clear();
-        mods.merge(r.mods);
-        let overlay = r.overlay || mods.zero;
         let mut layer = Layer::new(r.emote.url.clone());
-        layer.apply(&mods);
-        if overlay && text.is_empty() {
+        layer.apply(&r.glued.fx, r.glued.hue);
+        // the words bound to this one, in the order typed
+        for (k, _) in to.iter().enumerate().filter(|(_, t)| **t == Some(i)) {
+            if let Read::Mod(m, _) = &reads[k] {
+                layer.apply(&m.fx, m.hue);
+            }
+        }
+        if r.overlay && text.is_empty() {
             if let Some(Segment::Stack(s)) = out.last_mut() {
                 s.layers.push(layer);
                 continue;
@@ -1327,15 +1351,11 @@ pub fn segments_with(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Segm
         }
         out.push(Segment::Stack(Stack::new(&r.emote.name, layer)));
     }
-    for w in pending_words.drain(..) {
-        push_text(&mut text, w);
-    }
     if !text.is_empty() {
         out.push(Segment::Text(text));
     }
     out
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1826,9 +1846,8 @@ mod tests {
     #[test]
     fn bttv_binds_forward() {
         table(&[
-            ("w!KEKW", "KEKW[w]"),
             ("w! KEKW", "KEKW[w]"),
-            ("w!h!KEKW", "KEKW[xw]"), // sorted = application order
+            ("w!h! KEKW", "KEKW[xw]"), // the geometry as it adds up
             ("x! KEKW", "KEKW[x]"),
             ("y! KEKW", "KEKW[y]"),
             ("v! KEKW", "KEKW[y]"),
@@ -1901,27 +1920,42 @@ mod tests {
             ("KappaffzLeave", "Kappa[e]"),
             ("Kappac!#0f0", "Kappa[@120]"),
             ("Kappac!888", "Kappa[@0]"),
-            ("Kappaw!h!ffzX", "Kappa[xxw]"),
-            ("Kappaw!c!#00f", "Kappa[w@240]"),
             // an overlay with a glued modifier still overlays
             ("GAMBA notLw!", "GAMBA+notL[w]"),
+            // the name before it is two letters at least
+            ("Kw!", "'Kw!'"),
+            // a modifier typed after it adds on
+            ("Kappaw! ffzX", "Kappa[xw]"),
+            // it never counts as the emote a word before it waits for
+            ("c! Kappaw!", "'c!' Kappa[w]"),
+        ]);
+    }
+
+    /// the extension reads one token or one tint glued on, never a chain and
+    /// never one glued in front: those are words
+    #[test]
+    fn glued_chains_and_prefixes_are_words() {
+        table(&[
+            ("Kappaw!h!ffzX", "'Kappaw!h!ffzX'"),
+            ("Kappaw!c!#00f", "'Kappaw!c!#00f'"),
+            ("w!KEKW", "'w!KEKW'"),
+            ("w!h!KEKW", "'w!h!KEKW'"),
+            ("z!KEKW", "'z!KEKW'"),
         ]);
     }
 
     #[test]
-    fn glued_prefixes_still_work() {
-        table(&[("w!h!KEKW", "KEKW[xw]"), ("z!KEKW", "KEKW")]);
-    }
-
-    #[test]
-    fn chained_words_follow_the_trailing_bang() {
+    fn a_chain_goes_the_way_of_the_word_it_is_led_by() {
         table(&[
-            // ends in a letter → ffz-shaped → previous emote
-            ("Kappa w!h!ffzX", "Kappa[xxw]"),
-            ("Kappa Keepo w!h!ffzX", "Kappa Keepo[xxw]"),
-            // ends in `!` → bttv-shaped → next emote
+            // led by w! → bttv-shaped → the next emote, else the last
+            ("Kappa w!h!ffzX", "Kappa[w]"),
+            ("Kappa Keepo w!h!ffzX", "Kappa Keepo[w]"),
             ("Kappa w!h! Keepo", "Kappa Keepo[xw]"),
+            ("Kappa w!h!ffzX Keepo", "Kappa Keepo[w]"),
             ("w!c!#00fh! Kappa", "Kappa[xw@240]"),
+            // led by ffzX → ffz-shaped → the last emote, else the next
+            ("Kappa ffzXw! Keepo", "Kappa[xw] Keepo"),
+            ("ffzXw! Kappa", "Kappa[xw]"),
         ]);
     }
 
@@ -1944,9 +1978,16 @@ mod tests {
         // scales multiply and clamp to ±4, rotations add, effects dedupe
         table(&[
             ("w! w! KEKW", "KEKW[ww]"),
-            ("KEKW ffzRainbow ffzRainbow", "KEKW[R]"),
-            ("KEKW ffzHyper ffzHyper s!", "KEKW[Hs]"),
-            ("w!w!w!w!w!w!KEKW", "KEKW[wwww]"), // capped, keys stay bounded
+            ("w! w! w! KEKW", "KEKW[ww]"), // four times is the most
+            // colour looks and moves keep the order typed, repeats too
+            ("KEKW ffzRainbow ffzRainbow", "KEKW[RR]"),
+            ("KEKW ffzHyper ffzHyper s!", "KEKW[HHs]"),
+            ("KEKW c! p! ffzHyper", "KEKW[cpH]"),
+            ("KEKW p! c!", "KEKW[pc]"),
+            // five left turns are one: nothing is capped away
+            ("KEKW l! l! l! l! l!", "KEKW[l]"),
+            ("KEKW r! r! r!", "KEKW[l]"),
+            ("KEKW c!c!c!c!c!c!c!c!c!c!", "KEKW[cccccccc]"), // looks capped, keys stay bounded
         ]);
         let g = |fx: &[Effect]| compose(fx);
         assert_eq!((g(&[]).sx, g(&[]).sy, g(&[]).rot), (1, 1, 0));
@@ -1989,13 +2030,121 @@ mod tests {
         ]);
     }
 
+    /// the extension's tests/modifier-binding.test.js, case for case: every
+    /// real provider word through the drawing path
     #[test]
-    fn z_forces_overlay() {
+    fn each_provider_word_changes_the_emote_on_its_own_side() {
+        let code = |w: &str| {
+            let m = modifier(w).unwrap();
+            let mut l = Layer::new("");
+            l.apply(&m.fx, m.hue);
+            l.code_line().unwrap()[1..].to_string()
+        };
+        // exact set from api.betterttv.net/3/cached/emotes/global
+        for t in ["c!", "h!", "l!", "p!", "r!", "s!", "v!", "w!"] {
+            let want = format!("Kappa Keepo[{}]", code(t));
+            assert_eq!(show(&format!("Kappa {t} Keepo")), want, "{t}");
+        }
+        for t in [
+            "ffzX",
+            "ffzY",
+            "ffzW",
+            "ffzCursed",
+            "ffzHyper",
+            "ffzRainbow",
+            "ffzSpin",
+        ] {
+            let want = format!("Kappa[{}] Keepo", code(t));
+            assert_eq!(show(&format!("Kappa {t} Keepo")), want, "{t}");
+        }
+        // the colour word is betterttv-shaped: the emote after it
+        assert_eq!(show("Kappa c!#ff0000 Keepo"), "Kappa Keepo[@0]");
+    }
+
+    #[test]
+    fn the_other_side_is_only_the_fallback() {
         table(&[
-            ("GAMBA z!KEKW", "GAMBA+KEKW"),
-            ("GAMBA z! KEKW", "GAMBA+KEKW"),
-            ("GAMBA z!w!KEKW", "GAMBA+KEKW[w]"),
-            ("GAMBA z!", "GAMBA 'z!'"), // z! only looks forward
+            ("Kappa w! hello", "Kappa[w] 'hello'"),
+            ("hello ffzX Kappa", "'hello' Kappa[x]"),
+            // an emote on neither side: the word stays on the line, never swallowed
+            ("hello w! there", "'hello w! there'"),
+            ("WideBirdge ffzW", "'WideBirdge ffzW'"),
+            // the first plain word decides: nothing reaches over it for a distant emote
+            ("omg c! lol Kappa", "'omg c! lol' Kappa"),
+            // an ordinary word that only starts like a modifier is a word
+            ("Kappa ffzzz w!x", "Kappa 'ffzzz w!x'"),
+            // a forward chain carries its tint too
+            ("w!c!#ff0000 Kappa", "Kappa[w@0]"),
+        ]);
+    }
+
+    #[test]
+    fn a_kick_token_is_an_emote_ahead() {
+        let (text, refs) = kick_native("w! [emote:37226:KEKW] hello");
+        let got = show_with(&text, &cast(), &ref_set(&refs));
+        assert_eq!(got, "fullsize[w] 'hello'");
+    }
+
+    /// the bug mellen saw on the desktop: betterttv's globals hold a picture
+    /// named `p!` (its placeholder). after an emote the word is a modifier, so
+    /// the emote changes and the placeholder is never drawn
+    #[test]
+    fn okayge_p_is_a_party_okayge_never_the_placeholder() {
+        let room = EmoteSet::from_list([e("Okayge"), e("Keepo")]);
+        let mut set = EmoteSet::from_global_list([Emote {
+            provider: "bttv".into(),
+            ..e("p!")
+        }]);
+        set.merge(room);
+        let draw = |m: &str| show_with(m, &set, &EmoteSet::new());
+        assert_eq!(draw("Okayge p!"), "Okayge[p]");
+        assert_eq!(draw("p! Okayge"), "Okayge[p]");
+        assert_eq!(draw("Okayge p! Keepo"), "Okayge Keepo[p]");
+        // with no emote beside it, it is what was typed: betterttv's picture of that name
+        assert_eq!(draw("p!"), "p!");
+        assert_eq!(draw("hi p!"), "'hi' p!");
+        // drawn as its own emote, a word after it changes it
+        assert_eq!(draw("p! ffzX"), "p![x]");
+    }
+
+    #[test]
+    fn a_modifier_named_emote_is_that_emote_only_when_nothing_is_beside_it() {
+        let set = EmoteSet::from_list([e("ffzX"), e("ffzY"), e("Kappa")]);
+        let draw = |m: &str| show_with(m, &set, &EmoteSet::new());
+        assert_eq!(draw("ffzX"), "ffzX");
+        assert_eq!(draw("Kappa ffzX"), "Kappa[x]");
+        assert_eq!(draw("ffzX w!"), "ffzX[w]");
+        assert_eq!(draw("ffzX ffzY"), "ffzX[y]");
+        assert_eq!(draw("ffzX hi w!"), "ffzX 'hi w!'");
+    }
+
+    /// tests/emoji-modifiers.test.js and native-modifier-binding.test.js: an emoji
+    /// takes a word typed after it and is never reached for from before. the
+    /// word leaves the line; a text cell has no picture for the effect
+    #[test]
+    fn an_emoji_takes_a_modifier_after_it_and_is_never_reached_for() {
+        table(&[
+            ("😂 p!", "'😂'"),
+            ("😂 w! h!", "'😂'"),
+            ("w! 😂", "'w! 😂'"),
+            ("ffzX 😂", "'ffzX 😂'"),
+            // a betterttv word between an emoji and an emote takes the emote
+            ("😂 w! Kappa", "'😂' Kappa[w]"),
+            // text after the emoji closes it
+            ("😂 hi w!", "'😂 hi w!'"),
+        ]);
+    }
+
+    /// the extension's overlay reads `z!` as a modifier (it leaves the line) and
+    /// draws nothing for it: no overlay, no nudge
+    #[test]
+    fn z_binds_and_draws_nothing() {
+        table(&[
+            ("GAMBA z! KEKW", "GAMBA KEKW"),
+            ("GAMBA z!", "GAMBA"),
+            ("z! KEKW", "KEKW"),
+            ("GAMBA z!w! KEKW", "GAMBA KEKW[w]"),
+            ("z!", "'z!'"),
         ]);
     }
 
@@ -2087,7 +2236,7 @@ mod tests {
     #[test]
     fn key_roundtrips_through_split_key() {
         let set = cast();
-        let s = match &segments("w!GAMBA notL ffzCursed c!#0f0", &set)[0] {
+        let s = match &segments("w! GAMBA notL ffzCursed c!#0f0", &set)[0] {
             Segment::Stack(s) => s.clone(),
             _ => panic!(),
         };
