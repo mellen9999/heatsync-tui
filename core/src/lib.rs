@@ -302,6 +302,16 @@ impl Tint {
     }
 }
 
+/// where a line you just typed stands, until its own echo comes back and the real
+/// line takes its place. the site, the extension and the desktop app say the same
+/// three things: still going, gone out with no word back, or turned down (with why).
+#[derive(Clone, Debug, PartialEq)]
+pub enum SendMark {
+    Pending,
+    Unconfirmed,
+    Refused(String),
+}
+
 /// per-line extras that change how a chat line looks, grouped so a new face
 /// only has to carry one field.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -322,6 +332,8 @@ pub struct Extra {
     /// a line this app says about itself (a confirmation, a refusal), not something that
     /// happened on a platform: it wears no platform mark, in a merged tab or anywhere.
     pub local: bool,
+    /// set on the stand-in row for a line you sent, until its echo replaces it.
+    pub send: Option<SendMark>,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human

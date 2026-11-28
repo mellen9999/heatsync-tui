@@ -360,6 +360,13 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool) {
         channels[i].system(msg);
         return;
     }
+    // your own line coming back settles the stand-in typed a moment ago
+    if me.iter().any(|n| msg.user.eq_ignore_ascii_case(n)) {
+        if let Some(at) = crate::sendmark::claim(&channels[i], msg.platform, &chan, &msg.text) {
+            channels[i].messages[at] = msg;
+            return;
+        }
+    }
     channels[i].record(msg, now);
     let mention = pinged
         .then(|| channels[i].messages.back())
@@ -482,7 +489,12 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::Auth(ok) => special::auth(app, ok),
             ChatEvent::SendResult { ok, error } => {
                 if !ok {
-                    app.status = Some(format!("send failed: {}", error.unwrap_or_default()));
+                    let why = error.unwrap_or_default();
+                    if let Some(ch) = app.channels.get_mut(app.focus) {
+                        let p = ch.platform;
+                        crate::sendmark::refuse(ch, p, &why);
+                    }
+                    app.status = Some(format!("send failed: {why}"));
                 }
             }
         }
@@ -540,7 +552,9 @@ pub(crate) fn drain_twitch(app: &mut App) {
                 .iter_mut()
                 .find(|c| c.matches(Platform::Twitch, name))
             {
-                ch.system(note_row(Platform::Twitch, &n.text));
+                if !crate::sendmark::refuse(ch, Platform::Twitch, &n.text) {
+                    ch.system(note_row(Platform::Twitch, &n.text));
+                }
             }
         }
         app.status = Some(n.text);
@@ -589,7 +603,10 @@ pub(crate) fn drain_hs(app: &mut App) {
             .iter_mut()
             .find(|c| c.matches(n.platform, &n.channel))
         {
-            ch.system(note_row(n.platform, &n.text));
+            let said = n.is_send && crate::sendmark::refuse(ch, n.platform, &n.text);
+            if !said {
+                ch.system(note_row(n.platform, &n.text));
+            }
         }
         app.status = Some(n.text);
     }
@@ -630,6 +647,10 @@ pub(crate) fn tick_advance(app: &mut App) {
                 ch.cool(now);
             }
         }
+    }
+    let secs = crate::clock::now_secs();
+    for ch in channels.iter_mut() {
+        crate::sendmark::lapse(ch, secs);
     }
     if let Some(ch) = channels.get(*focus) {
         let from = ch.messages.len().saturating_sub(60);
@@ -698,6 +719,58 @@ mod tests {
         {"channel":"kripp","id":"k1","username":"a","content":"one"},
         {"channel":"kripp","id":"k2","username":"b","content":"two"},
         {"channel":"kripp","id":"k3","username":"a","content":"one"}]}"#;
+
+    #[test]
+    fn a_sent_line_is_pending_until_its_echo_replaces_it_and_a_refusal_says_why() {
+        use heatsync_core::SendMark;
+        let (mut a, tx) = live();
+        a.me.push("me".into());
+        let put = |a: &mut App, text: &str| {
+            let row = crate::sendmark::stand_in(Platform::Kick, "kripp", "me", text, 1);
+            a.channels[KICK_TAB].system(row);
+        };
+        put(&mut a, "hello");
+        assert_eq!(
+            a.channels[KICK_TAB].messages[0].extra.send,
+            Some(SendMark::Pending)
+        );
+        // someone else's line never settles it
+        frame(&mut a, &tx, &kick_live("k1", "other", "hello"));
+        assert_eq!(a.channels[KICK_TAB].messages.len(), 2);
+        assert_eq!(
+            a.channels[KICK_TAB].messages[0].extra.send,
+            Some(SendMark::Pending)
+        );
+        // your own echo takes the stand-in's place: one row, no mark
+        frame(&mut a, &tx, &kick_live("k2", "me", "hello"));
+        let rows = &a.channels[KICK_TAB].messages;
+        assert_eq!(rows.len(), 2, "replaced in place, not added");
+        assert_eq!(
+            (rows[0].id.as_deref(), rows[0].extra.send.clone()),
+            (Some("k2"), None)
+        );
+        // a refused send says why on its own row, and no second note row is added
+        put(&mut a, "again");
+        a.hs_tx
+            .send(crate::hsauth::Note {
+                platform: Platform::Kick,
+                channel: "kripp".into(),
+                text: "you are timed out".into(),
+                sent: false,
+                is_send: true,
+                used: Vec::new(),
+                logged_out: false,
+                undo: None,
+            })
+            .unwrap();
+        drain_hs(&mut a);
+        let rows = &a.channels[KICK_TAB].messages;
+        assert_eq!(rows.len(), 3);
+        assert_eq!(
+            rows[2].extra.send,
+            Some(SendMark::Refused("you are timed out".into()))
+        );
+    }
 
     #[test]
     fn a_resubscribes_replayed_kick_backlog_is_not_drawn_twice() {
@@ -1033,6 +1106,7 @@ mod tests {
                 channel: "xqc".into(),
                 text: "added MeN to slot 12".into(),
                 sent: false,
+                is_send: false,
                 used: Vec::new(),
                 logged_out: false,
                 undo: None,

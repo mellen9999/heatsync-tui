@@ -187,6 +187,7 @@ mod tests {
             channel: "forsen".into(),
             text: text.into(),
             sent,
+            is_send: false,
             used: Vec::new(),
             logged_out: false,
             undo: None,

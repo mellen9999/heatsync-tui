@@ -6,7 +6,7 @@ use heatsync_core::emote::{segments_with, EmoteSet, Segment};
 use heatsync_core::i18n::tr;
 use heatsync_core::only::{self, BIG_SCALE};
 use heatsync_core::paint::Paint;
-use heatsync_core::{Badge, Message, Platform, Tag, TagKind};
+use heatsync_core::{Badge, Message, Platform, SendMark, Tag, TagKind};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use std::time::Duration;
@@ -176,8 +176,7 @@ pub(crate) struct Look<'a> {
 /// badge: the site's, extension's and desktop's flame rule.
 fn wears_flame(m: &Message, look: &Look) -> bool {
     let badged = look.user.is_some_and(|l| l.badge.is_some());
-    let known = m.platform == heatsync_core::Platform::Twitch
-        && look.user.is_some_and(|l| l.known);
+    let known = m.platform == heatsync_core::Platform::Twitch && look.user.is_some_and(|l| l.known);
     let mine = look.me.iter().any(|n| n.eq_ignore_ascii_case(&m.user));
     !badged && (known || mine)
 }
@@ -658,6 +657,19 @@ fn layout_rows(
     // fill for, not a removed line; and only where there is a picture to enlarge
     let big = look.big_rows > 0 && !cut && m.gone.is_none() && mode.big_square_cells().is_some();
     layout_text_in(&mut b, &m.text, set, m.refs(), mode, hue, big);
+    match &m.extra.send {
+        Some(SendMark::Pending) => b.word("…", palette::DIM_TAG),
+        Some(SendMark::Unconfirmed) => b.word("?", palette::WARN),
+        Some(SendMark::Refused(why)) => {
+            for (i, w) in why.split(' ').filter(|w| !w.is_empty()).enumerate() {
+                b.word(if i == 0 { "✗" } else { w }, palette::SEND_REFUSED);
+                if i == 0 {
+                    b.word(w, palette::SEND_REFUSED);
+                }
+            }
+        }
+        None => {}
+    }
     if m.extra.first {
         b.word(
             &format!("◇ {}", tr("layout.first_message")),
@@ -1208,7 +1220,12 @@ mod wrap_tests {
             ..Look::default()
         };
         let rows = layout_message(m, &set, EmoteMode::Text, 80, &look);
-        rows[0].line.spans.iter().map(|s| s.content.as_ref()).collect()
+        rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect()
     }
 
     #[test]
@@ -1244,6 +1261,21 @@ mod wrap_tests {
         m.platform = Platform::Kick;
         assert!(flat_row(&m, Some(&known), &[]).starts_with("bob: "));
         assert!(flat_row(&m, None, &me).starts_with("\u{1f525} bob: "));
+    }
+
+    #[test]
+    fn a_line_you_just_sent_wears_its_mark_until_the_echo_replaces_it() {
+        use heatsync_core::SendMark;
+        let mut m = msg("hello");
+        m.user = "bob".into();
+        let row = |m: &Message| flat_row(m, None, &[]);
+        assert_eq!(row(&m), "bob: hello", "an ordinary line wears nothing");
+        m.extra.send = Some(SendMark::Pending);
+        assert_eq!(row(&m), "bob: hello …");
+        m.extra.send = Some(SendMark::Unconfirmed);
+        assert_eq!(row(&m), "bob: hello ?");
+        m.extra.send = Some(SendMark::Refused("slow mode: wait 30s".into()));
+        assert_eq!(row(&m), "bob: hello ✗ slow mode: wait 30s");
     }
 
     #[test]

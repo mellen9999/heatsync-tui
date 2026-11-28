@@ -556,6 +556,7 @@ fn extra_of(m: &Value) -> Extra {
         ts: 0,
         channel: String::new(),
         local: false,
+        send: None,
     }
 }
 

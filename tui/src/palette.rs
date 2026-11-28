@@ -19,6 +19,8 @@ pub const HEAD: Style = Style::new().fg(Color::White).add_modifier(Modifier::BOL
 pub const SEL: Style = Style::new().add_modifier(Modifier::REVERSED);
 pub const TAG: Style = Style::new().add_modifier(Modifier::REVERSED.union(Modifier::BOLD));
 /// status messages, errors, pending.
+/// a line you sent that the room turned down.
+pub const SEND_REFUSED: Style = Style::new().fg(Color::Red);
 pub const WARN: Style = Style::new().fg(Color::Yellow);
 pub const WARN_BOLD: Style = Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD);
 /// blue is text-on-black only, never a background: the ping bar and the

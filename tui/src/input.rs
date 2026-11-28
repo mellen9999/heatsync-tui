@@ -888,6 +888,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         (c.platform, c.name.clone())
     };
     let used = used_keys(app, &text);
+    let typed = text.clone();
     // kick draws its emotes only from its own token format, on every send path
     let text = if platform == Platform::Kick {
         kick_text(app, &name, &text)
@@ -899,6 +900,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             if let Some(client) = app.hs.clone() {
                 send_via_heatsync(app, client, platform, name.clone(), text, reply, used);
                 app.line.accept();
+                stand_in(app, platform, &name, &typed);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
             } else {
                 match &app.twitch_tx {
@@ -906,6 +908,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
                         // a dead sender (auth failed for good) must not look like a send.
                         if tx.send((name.clone(), text, reply)).is_ok() {
                             app.line.accept();
+                            stand_in(app, platform, &name, &typed);
                             record_use(app, &used);
                             app.status = Some(trf("input.status_sent", &[("name", &name)]));
                             crate::temp::sent(app, platform, &name);
@@ -922,10 +925,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             if let Some(client) = app.hs.clone() {
                 send_via_heatsync(app, client, platform, name.clone(), text, reply, used);
                 app.line.accept();
+                stand_in(app, platform, &name, &typed);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
             } else if let Some(ktx) = &app.kick_tx {
                 let _ = ktx.send((name.clone(), text, reply));
                 app.line.accept();
+                stand_in(app, platform, &name, &typed);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 crate::temp::sent(app, platform, &name);
@@ -936,6 +941,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
                     text,
                 });
                 app.line.accept();
+                stand_in(app, platform, &name, &typed);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
             } else {
@@ -954,6 +960,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
                     text,
                 });
                 app.line.accept();
+                stand_in(app, platform, &name, &typed);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
             }
@@ -961,6 +968,21 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         },
     }
     Flow::Continue
+}
+
+/// a line just went out: put its stand-in row in the focused tab, marked pending.
+fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str) {
+    let who = if platform == Platform::Kick {
+        app.me_kick.first()
+    } else {
+        app.me.first()
+    }
+    .cloned()
+    .unwrap_or_else(|| "you".into());
+    let row = crate::sendmark::stand_in(platform, name, &who, typed, crate::clock::now_secs());
+    if let Some(ch) = app.channels.get_mut(app.focus) {
+        ch.system(row);
+    }
 }
 
 /// the emote pictures a line is about to send, each once however many times
@@ -1563,7 +1585,7 @@ mod send_tests {
     }
 
     #[test]
-    fn a_heatsync_send_is_one_request_and_no_local_echo_waits_for_the_platforms() {
+    fn a_heatsync_send_is_one_request_and_a_pending_stand_in_waits_for_the_platforms_echo() {
         let (mut a, _rx) = app();
         let f = Fake::new(vec![Ok((200, json!({}))), Ok((200, json!({})))]);
         a.hs = Some(client(&f));
@@ -1573,10 +1595,10 @@ mod send_tests {
         let note = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
         assert!(note.sent);
         assert_eq!(f.seen.lock().unwrap().len(), 1);
-        assert_eq!(
-            a.channels[1].messages.len(),
-            rows,
-            "the line is drawn when the platform echoes it, not by us as well"
-        );
+        // the line itself is the platform's echo; until it lands only a pending stand-in stands
+        assert_eq!(a.channels[1].messages.len(), rows + 1);
+        let row = a.channels[1].messages.back().unwrap();
+        assert_eq!(row.text, "via heatsync");
+        assert_eq!(row.extra.send, Some(heatsync_core::SendMark::Pending));
     }
 }

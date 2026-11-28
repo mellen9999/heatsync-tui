@@ -782,6 +782,8 @@ pub struct Note {
     pub text: String,
     /// a chat send from a channel tab that landed (nothing to say, but it counts).
     pub sent: bool,
+    /// this note answers a chat send (clean or refused), not a mod action or a change.
+    pub is_send: bool,
     /// the emote pictures of a chat send that landed (what Tab learns from);
     /// empty for anything the server refused.
     pub used: Vec<String>,
@@ -835,6 +837,7 @@ where
         let _ = tx.send(Note {
             platform,
             channel,
+            is_send: send.is_some(),
             sent: send.is_some() && o.ok,
             used: if o.ok {
                 send.unwrap_or_default()
