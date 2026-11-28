@@ -571,6 +571,10 @@ pub(crate) fn drain_hs(app: &mut App) {
             app.hs = None; // the session file is already gone; stop using the dead login
             app.inventory.clear(); // and what it listed is not whoever signs in next's
         }
+        // the account would not take a block change made here: put it back before saying so
+        if let Some(u) = n.undo {
+            crate::blocks::undo(app, u);
+        }
         // a send that landed from a temp tab keeps it (the ext's auto-keep).
         if n.sent {
             crate::temp::sent(app, n.platform, &n.channel);
@@ -1031,6 +1035,7 @@ mod tests {
                 sent: false,
                 used: Vec::new(),
                 logged_out: false,
+                undo: None,
             })
             .unwrap();
         drain_hs(&mut a);

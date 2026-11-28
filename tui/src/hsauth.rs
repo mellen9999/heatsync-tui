@@ -338,6 +338,70 @@ pub struct Outcome {
     pub text: String,
 }
 
+/// why a call on your own emotes did not go through. the status is what the server answered
+/// (0 = nothing did), and what the user is told for it is `heatsync_core::notice::says`'s to
+/// decide, one answer for every app. `words` is the plain sentence this client used to give,
+/// for the calls the contract has no line for (the list, undo); `own` marks the sentences that
+/// are this terminal's alone and say more than the contract can (it lacks the account
+/// permission, the server has no such route): those are said as they are.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Refused {
+    pub status: u16,
+    pub words: String,
+    pub own: bool,
+    /// the saved login is dead: it is dropped, and the next try says to log in.
+    pub dead_login: bool,
+}
+
+impl Refused {
+    /// no answer came at all.
+    pub fn none(words: String) -> Refused {
+        Refused {
+            status: 0,
+            words,
+            own: false,
+            dead_login: false,
+        }
+    }
+
+    /// a sentence of this terminal's own, said as it is.
+    pub fn own(words: String) -> Refused {
+        Refused {
+            status: 0,
+            words,
+            own: true,
+            dead_login: false,
+        }
+    }
+
+    /// a non-2xx answer.
+    pub fn of(status: u16, v: &Value, base: &str) -> Refused {
+        if scope_note(v, "account").is_some() {
+            return Refused {
+                status,
+                ..Refused::own(tr("inventory.no_scope").into())
+            };
+        }
+        let err = v.get("error").and_then(Value::as_str).unwrap_or("");
+        // the router's own 404 (no such route) is `{"error":"not found","path":…}`:
+        // this server does not have the routes yet. a handler's 404 about a slot
+        // has its own words and no `path`.
+        if status == 404 && (err.is_empty() || v.get("path").is_some()) {
+            return Refused {
+                status,
+                ..Refused::own(tr("inventory.not_deployed").into())
+            };
+        }
+        let words = explain(status, v, base);
+        Refused {
+            status,
+            dead_login: is_logged_out(&words),
+            words,
+            own: false,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub enum ModAction {
     Ban,
@@ -465,9 +529,10 @@ impl Client {
         }
     }
 
-    /// file (or lift) one emote block on the account. an already-blocked /
-    /// already-gone answer is fine: the account says what we wanted.
-    pub fn set_emote_block(&self, key: &str, block: bool) -> Outcome {
+    /// file (or lift) one emote block on the account. Err says what the server answered (status 0
+    /// = nothing did); what that means for the user is `heatsync_core::notice::says`'s to decide:
+    /// an unblock of one it never had is an unblock that worked.
+    pub fn set_emote_block(&self, key: &str, block: bool) -> Result<(), Refused> {
         let r = if block {
             self.call(
                 "POST",
@@ -482,19 +547,9 @@ impl Client {
             )
         };
         match r {
-            Ok((200, _)) => Outcome {
-                ok: true,
-                text: String::new(),
-            },
-            Ok((404, _)) if !block => Outcome {
-                ok: true,
-                text: String::new(),
-            },
-            Ok((st, v)) => Outcome {
-                ok: false,
-                text: scope_note(&v, "account").unwrap_or_else(|| explain(st, &v, &self.base)),
-            },
-            Err(e) => Outcome { ok: false, text: e },
+            Ok((st, _)) if (200..300).contains(&st) => Ok(()),
+            Ok((st, v)) => Err(Refused::of(st, &v, &self.base)),
+            Err(e) => Err(Refused::none(e)),
         }
     }
 
@@ -710,6 +765,16 @@ pub fn load_client() -> Option<Client> {
     Some(c)
 }
 
+/// one emote block the account refused: the keys (with the names they were filed under) to put
+/// back the way they were, and which way that is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Undo {
+    /// true: the keys were blocked here and the account would not take them, so they come off.
+    /// false: they were unblocked here and the account kept them blocked, so they go back on.
+    pub was_block: bool,
+    pub keys: Vec<(String, String)>,
+}
+
 /// a finished send/mod call → the tab note the UI shows.
 pub struct Note {
     pub platform: Platform,
@@ -722,14 +787,21 @@ pub struct Note {
     pub used: Vec<String>,
     /// the saved login is dead: the UI stops using it.
     pub logged_out: bool,
+    /// the account refused a block change made here: the UI takes it back.
+    pub undo: Option<Undo>,
 }
+
+/// what a change to your own emotes came to: the words, whether the server called the saved login
+/// dead (the words no longer give that away: the line is the contract's, the same in every app),
+/// and the block changes the account refused, to be put back.
+pub type Said = (Outcome, bool, Option<Undo>);
 
 /// run `f` off the UI thread and post its words back as a note.
 pub fn spawn_note<F>(tx: Sender<Note>, platform: Platform, channel: String, f: F)
 where
     F: FnOnce() -> Outcome + Send + 'static,
 {
-    spawn(tx, platform, channel, None, f)
+    spawn(tx, platform, channel, None, move || (f(), false, None))
 }
 
 /// same, for a chat send: a clean outcome also flags the note `sent`.
@@ -737,16 +809,26 @@ pub fn spawn_send<F>(tx: Sender<Note>, platform: Platform, channel: String, used
 where
     F: FnOnce() -> Outcome + Send + 'static,
 {
-    spawn(tx, platform, channel, Some(used), f)
+    spawn(tx, platform, channel, Some(used), move || {
+        (f(), false, None)
+    })
+}
+
+/// same, for a change to your own emotes.
+pub fn spawn_emote<F>(tx: Sender<Note>, platform: Platform, channel: String, f: F)
+where
+    F: FnOnce() -> Said + Send + 'static,
+{
+    spawn(tx, platform, channel, None, f)
 }
 
 fn spawn<F>(tx: Sender<Note>, platform: Platform, channel: String, send: Option<Vec<String>>, f: F)
 where
-    F: FnOnce() -> Outcome + Send + 'static,
+    F: FnOnce() -> Said + Send + 'static,
 {
     std::thread::spawn(move || {
-        let o = f();
-        let logged_out = is_logged_out(&o.text);
+        let (o, dead, undo) = f();
+        let logged_out = dead || is_logged_out(&o.text);
         if logged_out {
             delete_session(); // a dead login must not linger on disk
         }
@@ -761,6 +843,7 @@ where
             },
             text: o.text,
             logged_out,
+            undo,
         });
     });
 }
@@ -838,13 +921,17 @@ mod tests {
             c.emote_blocks().unwrap(),
             vec!["aGk=".to_string(), "bare".to_string()]
         );
-        assert!(c.set_emote_block("a/b+c=", true).ok);
-        assert!(c.set_emote_block("a/b+c=", false).ok);
-        assert!(
-            c.set_emote_block("gone", false).ok,
+        assert!(c.set_emote_block("a/b+c=", true).is_ok());
+        assert!(c.set_emote_block("a/b+c=", false).is_ok());
+        // the server's answer comes back as it was; what it means is the contract's to say
+        let gone = c.set_emote_block("gone", false).unwrap_err();
+        assert_eq!(gone.status, 404);
+        assert_eq!(
+            heatsync_core::notice::says(heatsync_core::notice::Op::Unblock, gone.status),
+            heatsync_core::notice::Id::UnblockOk,
             "already unblocked is fine"
         );
-        assert!(!c.set_emote_block("bad", true).ok);
+        assert_eq!(c.set_emote_block("bad", true).unwrap_err().status, 400);
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/emote-blocks");
         assert_eq!(seen[1].0, "POST");

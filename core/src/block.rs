@@ -221,6 +221,12 @@ pub fn block(e: &Emote) -> bool {
     }
 }
 
+/// put a key back under the name it was filed under (an unblock the account refused). false
+/// when it is already there.
+pub fn restore(key: &str, name: &str) -> bool {
+    write(|b| b.add(key.to_string(), name))
+}
+
 /// the keys held for this exact emote.
 pub fn held(e: &Emote) -> Vec<String> {
     read(|b| b.held(e))

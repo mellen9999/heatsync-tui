@@ -6,9 +6,10 @@
 //! so a stale name can never remove the wrong slot.
 
 use crate::app::{App, Feed};
-use crate::hsauth::{self, explain, Client, Outcome};
+use crate::hsauth::{self, Client, Outcome, Refused};
 use heatsync_core::emote::Emote;
 use heatsync_core::i18n::{tr, trf};
+use heatsync_core::notice::{self, Id, Op};
 use heatsync_core::slash::EmoteOp;
 use serde_json::{json, Value};
 
@@ -132,59 +133,40 @@ pub fn add_body(e: &Emote) -> Value {
     b
 }
 
-/// server refusals that are codes, not words.
-fn plain(err: &str) -> Option<&'static str> {
-    match err {
-        "slot_limit_reached" => Some(tr("inventory.slots_full")),
-        _ => None,
-    }
-}
-
-/// a non-2xx answer → plain words. a missing `account` permission names the fix.
-fn refused(st: u16, v: &Value, base: &str) -> String {
-    if hsauth::scope_note(v, "account").is_some() {
-        return tr("inventory.no_scope").into();
-    }
-    let err = v.get("error").and_then(Value::as_str).unwrap_or("");
-    // the router's own 404 (no such route) is `{"error":"not found","path":…}`:
-    // this server does not have the routes yet. a handler's 404 about a slot
-    // has its own words and no `path`.
-    if st == 404 && (err.is_empty() || v.get("path").is_some()) {
-        return tr("inventory.not_deployed").into();
-    }
-    match plain(err) {
-        Some(w) => w.into(),
-        None => explain(st, v, base),
-    }
-}
-
 impl Client {
-    fn emote_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
-        match self.call(method, path, body)? {
-            (200, v) => Ok(v),
-            (st, v) => Err(refused(st, &v, self.base())),
+    /// a 2xx answer, or why not: what the server answered and the words for it.
+    fn emote_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, Refused> {
+        match self.call(method, path, body) {
+            Err(e) => Err(Refused::none(e)),
+            Ok((st, v)) if (200..300).contains(&st) => Ok(v),
+            Ok((st, v)) => Err(Refused::of(st, &v, self.base())),
         }
+    }
+
+    fn slots(&self) -> Result<Vec<Slot>, Refused> {
+        self.emote_call("GET", "/api/cli/emotes", None)
+            .map(|v| parse_slots(&v))
     }
 
     /// your inventory, by slot.
     pub fn emotes(&self) -> Result<Vec<Slot>, String> {
-        self.emote_call("GET", "/api/cli/emotes", None)
-            .map(|v| parse_slots(&v))
+        self.slots().map_err(|r| r.words)
     }
 
     /// your inventory as pictures (Tab's "yours" tier).
     pub fn my_emotes(&self) -> Result<Vec<Emote>, String> {
         self.emote_call("GET", "/api/cli/emotes", None)
             .map(|v| parse_own(&v, self.base()))
+            .map_err(|r| r.words)
     }
 
     /// add the emote as it is drawn: what the server did with it.
-    pub fn emote_add(&self, e: &Emote) -> Result<Added, String> {
+    fn emote_add(&self, e: &Emote) -> Result<Added, Refused> {
         let v = self.emote_call("POST", "/api/cli/emotes", Some(add_body(e)))?;
         Ok(added_from(&v, &e.name))
     }
 
-    pub fn emote_rename(&self, slot: u32, new: &str) -> Result<String, String> {
+    fn emote_rename(&self, slot: u32, new: &str) -> Result<String, Refused> {
         let v = self.emote_call(
             "PUT",
             &format!("/api/cli/emotes/{slot}/rename"),
@@ -193,14 +175,16 @@ impl Client {
         Ok(echoed(&v, new))
     }
 
-    pub fn emote_remove(&self, slot: u32) -> Result<(), String> {
+    fn emote_remove(&self, slot: u32) -> Result<(), Refused> {
         self.emote_call("DELETE", &format!("/api/cli/emotes/{slot}"), None)
             .map(drop)
     }
 
     /// undo the last change; what the server says it did, when it says.
     pub fn emote_undo(&self) -> Result<Option<String>, String> {
-        let v = self.emote_call("POST", "/api/cli/emotes/undo", None)?;
+        let v = self
+            .emote_call("POST", "/api/cli/emotes/undo", None)
+            .map_err(|r| r.words)?;
         Ok(v.get("action")
             .and_then(Value::as_str)
             .map(|a| a.chars().filter(|c| !c.is_control()).take(80).collect()))
@@ -212,6 +196,8 @@ impl Client {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Added {
     pub name: String,
+    /// the slot the server filed it in; None when the answer named none it could have stored.
+    pub slot: Option<u64>,
     pub replaced: Option<String>,
     pub already: bool,
 }
@@ -225,6 +211,10 @@ fn added_from(v: &Value, fallback: &str) -> Added {
     };
     Added {
         name: echoed(v, fallback),
+        slot: v
+            .get("slot")
+            .and_then(Value::as_u64)
+            .filter(|s| *s <= MAX_SLOT),
         replaced: v
             .get("evicted")
             .and_then(|e| e.get("name"))
@@ -261,61 +251,108 @@ fn failed(text: String) -> Outcome {
     Outcome { ok: false, text }
 }
 
+/// an answer that is not a 2xx, said the way every app says it (core `notice`): by its status.
+/// a remove of a slot that was already empty is a remove that worked. the sentences that are this
+/// terminal's alone (no account permission, a server without the routes) are said as they are.
+fn told(op: Op, name: &str, r: &Refused) -> Outcome {
+    if r.own {
+        return failed(r.words.clone());
+    }
+    let id = notice::says(op, r.status);
+    let text = notice::line(id, name, None);
+    Outcome {
+        ok: matches!(id, Id::RemoveOk),
+        text,
+    }
+}
+
 /// run one change against the account and say what happened. blocking: callers
 /// keep it off the UI thread. `add` is the emote the name draws as (None = the
 /// tab draws nothing by that name).
+#[cfg(test)]
 pub fn run_op(c: &Client, op: &EmoteOp, add: Option<&Emote>) -> Outcome {
-    match op {
+    run(c, op, add).0
+}
+
+/// `run_op`, and whether the server called the saved login dead (nothing in the words says: they
+/// are the contract's, the same in every app).
+pub fn run(c: &Client, op: &EmoteOp, add: Option<&Emote>) -> hsauth::Said {
+    let dead = |r: &Refused| r.dead_login;
+    let (o, dead) = match op {
         EmoteOp::Add(name) => match add {
-            None => failed(trf("inventory.add_no_emote", &[("name", name)])),
+            None => (
+                failed(trf("inventory.add_no_emote", &[("name", name)])),
+                false,
+            ),
             Some(e) => match c.emote_add(e) {
-                Ok(a) if a.already => done(trf("inventory.already_yours", &[("name", &a.name)])),
+                Ok(a) if a.already => (
+                    done(trf("inventory.already_yours", &[("name", &a.name)])),
+                    false,
+                ),
                 Ok(Added {
                     name,
+                    slot,
                     replaced: Some(old),
                     ..
-                }) => done(trf(
-                    "inventory.added_replaced",
-                    &[("name", &name), ("old", &old)],
-                )),
-                Ok(a) => done(trf("inventory.added", &[("name", &a.name)])),
-                Err(w) => failed(trf("inventory.add_failed", &[("name", name), ("why", &w)])),
+                }) => (
+                    done(trf(
+                        "inventory.added_replaced",
+                        &[
+                            ("added", &notice::line(Id::AddOk, &name, slot)),
+                            ("old", &old),
+                        ],
+                    )),
+                    false,
+                ),
+                Ok(a) => (done(notice::line(Id::AddOk, &a.name, a.slot)), false),
+                Err(r) => (told(Op::Add, name, &r), dead(&r)),
             },
         },
         EmoteOp::Rm(name) => {
-            let go = || -> Result<(), String> {
-                let rows = c.emotes()?;
+            let go = || -> Result<(), Refused> {
+                let rows = c.slots()?;
                 let slot = slot_of(&rows, name)
-                    .ok_or_else(|| trf("inventory.not_yours", &[("name", name)]))?;
+                    .ok_or_else(|| Refused::own(trf("inventory.not_yours", &[("name", name)])))?;
                 c.emote_remove(slot)
             };
             match go() {
-                Ok(()) => done(trf("inventory.removed", &[("name", name)])),
-                Err(w) => failed(trf("inventory.rm_failed", &[("name", name), ("why", &w)])),
+                Ok(()) => (done(notice::line(Id::RemoveOk, name, None)), false),
+                Err(r) => (told(Op::Remove, name, &r), dead(&r)),
             }
         }
         EmoteOp::Mv(old, new) => {
             if !valid_name(new) {
-                return failed(trf("inventory.bad_name", &[("name", new)]));
+                return (
+                    failed(trf("inventory.bad_name", &[("name", new)])),
+                    false,
+                    None,
+                );
             }
-            let go = || -> Result<String, String> {
-                let rows = c.emotes()?;
+            let go = || -> Result<String, Refused> {
+                let rows = c.slots()?;
                 let slot = slot_of(&rows, old)
-                    .ok_or_else(|| trf("inventory.not_yours", &[("name", old)]))?;
+                    .ok_or_else(|| Refused::own(trf("inventory.not_yours", &[("name", old)])))?;
                 c.emote_rename(slot, new)
             };
             match go() {
-                Ok(n) => done(trf("inventory.renamed", &[("old", old), ("new", &n)])),
-                Err(w) => failed(trf("inventory.mv_failed", &[("name", old), ("why", &w)])),
+                Ok(n) => (done(notice::line(Id::RenameOk, &n, None)), false),
+                Err(r) => (told(Op::Rename, new, &r), dead(&r)),
             }
         }
         EmoteOp::Undo => match c.emote_undo() {
-            Ok(Some(what)) if bulk(&what) => done(trf("inventory.undone_bulk", &[("what", &what)])),
-            Ok(Some(what)) => done(trf("inventory.undone", &[("what", &what)])),
-            Ok(None) => done(tr("inventory.undone_plain").into()),
-            Err(w) => failed(trf("inventory.undo_failed", &[("why", &w)])),
+            Ok(Some(what)) if bulk(&what) => (
+                done(trf("inventory.undone_bulk", &[("what", &what)])),
+                false,
+            ),
+            Ok(Some(what)) => (done(trf("inventory.undone", &[("what", &what)])), false),
+            Ok(None) => (done(tr("inventory.undone_plain").into()), false),
+            Err(w) => (
+                failed(trf("inventory.undo_failed", &[("why", &w)])),
+                hsauth::is_logged_out(&w),
+            ),
         },
-    }
+    };
+    (o, dead, None)
 }
 
 /// the login, when this run has one and is live (the demo never calls out).
@@ -372,8 +409,8 @@ pub(crate) fn emote_cmd(app: &mut App, op: EmoteOp) {
         _ => None,
     };
     let (platform, name) = (ch.platform, ch.name.clone());
-    hsauth::spawn_note(app.hs_tx.clone(), platform, name, move || {
-        run_op(&c, &op, drawn.as_ref())
+    hsauth::spawn_emote(app.hs_tx.clone(), platform, name, move || {
+        run(&c, &op, drawn.as_ref())
     });
 }
 
@@ -476,7 +513,7 @@ mod tests {
             o,
             Outcome {
                 ok: true,
-                text: "added catJAM to your emotes".into()
+                text: "added catJAM to slot 4".into()
             }
         );
         let s = seen(&f);
@@ -504,10 +541,20 @@ mod tests {
         assert!(o.ok);
         assert_eq!(
             o.text,
-            "added catJAM to your emotes (replaced oldone — your slots were full)"
+            "added catJAM to slot 4 (replaced oldone — your slots were full)"
         );
         // no eviction: the plain line
         let o = add_answer(json!({"success": true, "slot": 4, "name": "catJAM", "evicted": null}));
+        assert_eq!(o.text, "added catJAM to slot 4");
+    }
+
+    #[test]
+    fn an_add_answered_without_a_slot_still_says_it_was_added() {
+        let o = add_answer(json!({"success": true, "name": "catJAM"}));
+        assert!(o.ok);
+        assert_eq!(o.text, "added catJAM to your emotes");
+        // a slot nobody could have stored is no slot
+        let o = add_answer(json!({"success": true, "name": "catJAM", "slot": 999999}));
         assert_eq!(o.text, "added catJAM to your emotes");
     }
 
@@ -661,40 +708,39 @@ mod tests {
     }
 
     #[test]
-    fn every_add_refusal_is_plain_words() {
+    fn every_add_refusal_is_the_contracts_line_for_its_status() {
         for (st, body, want) in [
             (
                 409,
                 json!({"error": "emote name already in inventory", "slot": 3}),
-                "already in inventory",
+                "already have an emote named catJAM",
             ),
             (
                 403,
                 json!({"error": "slot_limit_reached", "max": 5000}),
-                "slots are full",
+                "emote slots full — remove some first",
+            ),
+            (
+                503,
+                json!({"error": "Moderation service unavailable, try again"}),
+                "moderation busy, try again",
             ),
             (
                 400,
                 json!({"error": "global emotes cannot be added to personal inventory"}),
-                "global emotes",
+                "couldn't add catJAM",
             ),
             (
                 400,
                 json!({"error": "emote URL must be from a known CDN"}),
-                "known CDN",
+                "couldn't add catJAM",
             ),
+            (429, json!({"error": "too many"}), "couldn't add catJAM"),
             (
-                403,
-                json!({"error": "x", "error_code": "scope_missing"}),
-                "tick account",
+                500,
+                json!({"error": "boom with internals"}),
+                "couldn't add catJAM",
             ),
-            (
-                401,
-                json!({"error": "x", "error_code": "cli_token_invalid"}),
-                "heatsync-tui login",
-            ),
-            (429, json!({"error": "too many"}), "too fast"),
-            (500, json!({"error": "boom with internals"}), "heatsync"),
         ] {
             let f = Fake::new(vec![Ok((st, body))]);
             let o = run_op(
@@ -703,27 +749,61 @@ mod tests {
                 Some(&emote("catJAM")),
             );
             assert!(!o.ok, "{st}");
-            assert!(
-                o.text.starts_with("couldn't add catJAM")
-                    || hsauth::is_logged_out(&o.text)
-                    || o.text.contains("login"),
-                "{}",
-                o.text
-            );
-            assert!(o.text.contains(want), "{st}: {}", o.text);
-            assert!(!o.text.contains("internals"), "{}", o.text);
+            assert_eq!(o.text, want, "{st}");
         }
+    }
+
+    #[test]
+    fn a_missing_permission_and_a_dead_login_keep_their_own_words() {
+        // this terminal lacks the account box: the fix is a command, not a retry
+        let f = Fake::new(vec![Ok((
+            403,
+            json!({"error": "x", "error_code": "scope_missing"}),
+        ))]);
+        let o = run_op(
+            &client(&f),
+            &EmoteOp::Add("catJAM".into()),
+            Some(&emote("catJAM")),
+        );
+        assert!(!o.ok && o.text.contains("tick account"), "{}", o.text);
+        // a dead login says what every app says, and the caller is told to drop it
+        let f = Fake::new(vec![Ok((
+            401,
+            json!({"error": "x", "error_code": "cli_token_invalid"}),
+        ))]);
+        let (o, dead, _) = run(
+            &client(&f),
+            &EmoteOp::Add("catJAM".into()),
+            Some(&emote("catJAM")),
+        );
+        assert!(!o.ok && dead);
+        assert_eq!(o.text, "log in to add emotes");
+        // any other 401 reads the same, but is not a reason to drop the login
+        let f = Fake::new(vec![Ok((401, json!({"error": "no"})))]);
+        let (o, dead, _) = run(
+            &client(&f),
+            &EmoteOp::Add("catJAM".into()),
+            Some(&emote("catJAM")),
+        );
+        assert_eq!((o.text.as_str(), dead), ("log in to add emotes", false));
+        // the other ops that need the login say the other login line
+        let f = Fake::new(vec![Ok((
+            401,
+            json!({"error": "x", "error_code": "cli_token_invalid"}),
+        ))]);
+        let (o, dead, _) = run(&client(&f), &EmoteOp::Rm("a".into()), None);
+        assert_eq!(
+            (o.text.as_str(), dead),
+            ("log in to manage inventory", true)
+        );
     }
 
     #[test]
     fn offline_is_said_not_swallowed() {
         let f = Fake::new(vec![Err("can't reach heatsync".into())]);
         let o = run_op(&client(&f), &EmoteOp::Add("a".into()), Some(&emote("a")));
-        assert!(
-            !o.ok && o.text.contains("can't reach heatsync"),
-            "{}",
-            o.text
-        );
+        assert!(!o.ok);
+        assert_eq!(o.text, "couldn't add a");
     }
 
     #[test]
@@ -733,10 +813,7 @@ mod tests {
             Ok((200, json!({"success": true, "slot": 7}))),
         ]);
         let o = run_op(&client(&f), &EmoteOp::Rm("kappa".into()), None);
-        assert_eq!(
-            o.text,
-            "removed kappa (/emote undo takes back the last change)"
-        );
+        assert_eq!(o.text, "removed kappa");
         let s = seen(&f);
         assert_eq!(
             (s[0].0.as_str(), s[0].1.as_str()),
@@ -761,20 +838,32 @@ mod tests {
     }
 
     #[test]
-    fn rm_reports_a_failed_delete_and_a_failed_list() {
+    fn rm_of_a_slot_already_empty_is_a_remove_that_worked() {
         let f = Fake::new(vec![
             Ok((200, list(&[(3, "a")]))),
             Ok((404, json!({"error": "Emote not found in slot"}))),
         ]);
         let o = run_op(&client(&f), &EmoteOp::Rm("a".into()), None);
-        assert!(
-            !o.ok && o.text.contains("couldn't remove a") && o.text.contains("not found"),
-            "{}",
-            o.text
-        );
+        assert!(o.ok, "{}", o.text);
+        assert_eq!(o.text, "removed a");
+    }
+
+    #[test]
+    fn rm_reports_a_failed_delete_and_a_failed_list() {
+        let f = Fake::new(vec![
+            Ok((200, list(&[(3, "a")]))),
+            Ok((500, json!({"error": "Failed to remove emote"}))),
+        ]);
+        let o = run_op(&client(&f), &EmoteOp::Rm("a".into()), None);
+        assert!(!o.ok);
+        assert_eq!(o.text, "remove failed: a");
         let f = Fake::new(vec![Ok((500, json!({})))]);
         let o = run_op(&client(&f), &EmoteOp::Rm("a".into()), None);
-        assert!(!o.ok && o.text.contains("couldn't remove a"), "{}", o.text);
+        assert!(!o.ok);
+        assert_eq!(o.text, "remove failed: a");
+        let f = Fake::new(vec![Err("can't reach heatsync".into())]);
+        let o = run_op(&client(&f), &EmoteOp::Rm("a".into()), None);
+        assert_eq!(o.text, "remove failed: a");
     }
 
     #[test]
@@ -784,7 +873,7 @@ mod tests {
             Ok((200, json!({"success": true, "slot": 5, "name": "New"}))),
         ]);
         let o = run_op(&client(&f), &EmoteOp::Mv("old".into(), "new".into()), None);
-        assert_eq!(o.text, "renamed old → New");
+        assert_eq!(o.text, "renamed to New");
         let s = seen(&f);
         assert_eq!(
             (s[1].0.as_str(), s[1].1.as_str()),
@@ -808,11 +897,21 @@ mod tests {
             Ok((409, json!({"error": "Name already used in another slot"}))),
         ]);
         let o = run_op(&client(&f), &EmoteOp::Mv("a".into(), "b".into()), None);
-        assert!(
-            !o.ok && o.text.contains("couldn't rename a") && o.text.contains("already used"),
-            "{}",
-            o.text
+        assert!(!o.ok);
+        assert_eq!(
+            o.text, "already have an emote named b",
+            "a name you hold is the add's own clash"
         );
+        let f = Fake::new(vec![
+            Ok((200, list(&[(5, "a")]))),
+            Ok((500, json!({"error": "boom"}))),
+        ]);
+        let o = run_op(&client(&f), &EmoteOp::Mv("a".into(), "b".into()), None);
+        assert!(!o.ok);
+        assert_eq!(o.text, "rename failed — try again");
+        let f = Fake::new(vec![Err("can't reach heatsync".into())]);
+        let o = run_op(&client(&f), &EmoteOp::Mv("a".into(), "b".into()), None);
+        assert_eq!(o.text, "rename failed — try again");
         let f = Fake::new(vec![Ok((200, list(&[])))]);
         let o = run_op(&client(&f), &EmoteOp::Mv("a".into(), "b".into()), None);
         assert!(

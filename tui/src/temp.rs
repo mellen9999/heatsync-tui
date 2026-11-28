@@ -189,6 +189,7 @@ mod tests {
             sent,
             used: Vec::new(),
             logged_out: false,
+            undo: None,
         };
         a.hs_tx.send(note(false, "nope")).unwrap();
         crate::feed::drain_hs(&mut a);
