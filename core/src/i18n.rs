@@ -270,6 +270,10 @@ mod tests {
     fn every_key_used_in_source_exists() {
         // scan both crates' sources for tr("…") / trf("…") literals
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        // a workspace check: the published crate is built alone, with no tui/ beside it
+        if !root.join("tui/src").is_dir() {
+            return;
+        }
         let known: BTreeSet<&str> = en().into_iter().map(|(k, _)| k).collect();
         let areas: BTreeSet<&str> = known.iter().filter_map(|k| k.split('.').next()).collect();
         let mut used = BTreeSet::new();
