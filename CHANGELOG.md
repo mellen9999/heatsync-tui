@@ -2,6 +2,14 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.6.1 - 2026-11-29
+
+`heatsync-core` moves to 0.6.1 with it.
+
+### sending
+
+- a merged tab with a platform you're not logged in to says so once, then leaves that platform out quietly instead of a refused line on every send; it comes back once you're logged in. a real refusal still shows on its line
+
 ## 0.6.0 - 2026-11-28
 
 `heatsync-core` moves to 0.6.0 with it.
