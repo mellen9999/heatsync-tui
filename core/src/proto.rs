@@ -1902,7 +1902,8 @@ mod tests {
     #[test]
     fn feed_row_marks_an_edited_post() {
         let row = |extra: &str| {
-            let raw = format!(r#"{{"base36_id":"a1","content":"hi","username":"u",{extra}"heat":1}}"#);
+            let raw =
+                format!(r#"{{"base36_id":"a1","content":"hi","username":"u",{extra}"heat":1}}"#);
             feed_row(&serde_json::from_str::<Value>(&raw).unwrap()).unwrap()
         };
         let kinds = |s: &SpecialLine| s.tags.iter().map(|t| t.kind).collect::<Vec<_>>();
