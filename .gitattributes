@@ -1,3 +1,7 @@
 # pinned vectors are hashed byte for byte: a windows checkout must not turn them into crlf
 core/tests/*.vectors.json -text
 core/tests/*.vectors.sha256 -text
+# tests read rust sources as text (keyhelp scans input.rs, palette scans itself): a windows
+# checkout must not turn them into crlf or the scans miss their "\n}\n" ends
+*.rs text eol=lf
+*.txt text eol=lf
