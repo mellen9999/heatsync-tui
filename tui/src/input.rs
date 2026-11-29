@@ -886,8 +886,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         app.line.accept();
         return Flow::Continue;
     }
-    let legs: Vec<(Platform, String)> = app.channels[app.focus]
-        .send_legs()
+    let legs: Vec<(Platform, String)> = legs_here(app, &app.channels[app.focus])
         .into_iter()
         .map(|(p, n)| (p, n.to_string()))
         .collect();
@@ -919,6 +918,22 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         app.solo = (legs.len() == 1).then(|| (legs[0].0, legs[0].1.clone(), typed));
     }
     Flow::Continue
+}
+
+/// the feeds a line typed in `ch` goes to: its send-to, less the ones a send found unlinked, while
+/// another feed is left to carry the line (all unlinked: it still goes, and says the one log-in line).
+pub(crate) fn legs_here<'a>(app: &App, ch: &'a heatsync_core::Channel) -> Vec<(Platform, &'a str)> {
+    let all = ch.send_legs();
+    let kept: Vec<(Platform, &str)> = all
+        .iter()
+        .copied()
+        .filter(|(p, _)| !app.unlinked.contains(p))
+        .collect();
+    if kept.is_empty() {
+        all
+    } else {
+        kept
+    }
 }
 
 /// ctrl-n steps a merged tab's send-to (all feeds, then each alone); alt-t / alt-k / alt-y flip one
@@ -1140,12 +1155,15 @@ fn send_via_heatsync(
         platform,
         name,
         used,
-        move || match client.send(platform, &chan, &text, reply.as_deref()) {
-            Ok(()) => hsauth::Outcome {
-                ok: true,
-                text: String::new(),
-            },
-            Err(e) => hsauth::Outcome { ok: false, text: e },
+        move || match client.send_told(platform, &chan, &text, reply.as_deref()) {
+            (Ok(()), _) => (
+                hsauth::Outcome {
+                    ok: true,
+                    text: String::new(),
+                },
+                false,
+            ),
+            (Err(e), link) => (hsauth::Outcome { ok: false, text: e }, link),
         },
     );
 }
@@ -1843,5 +1861,95 @@ mod send_tests {
         let row = a.channels[1].messages.back().unwrap();
         assert_eq!(row.text, "via heatsync");
         assert_eq!(row.extra.send, Some(heatsync_core::SendMark::Pending));
+    }
+
+    /// the heatsync answer for the kick leg of a send: the account is not linked there
+    fn kick_unlinked(a: &mut App) {
+        a.hs_tx
+            .send(crate::hsauth::Note {
+                platform: Platform::Kick,
+                channel: "xqc".into(),
+                text: "link your account on kick first".into(),
+                sent: false,
+                is_send: true,
+                used: Vec::new(),
+                logged_out: false,
+                undo: None,
+                link: true,
+            })
+            .unwrap();
+        crate::feed::drain_hs(a);
+    }
+
+    fn refused_rows(a: &App) -> usize {
+        a.channels[0]
+            .messages
+            .iter()
+            .filter(|m| matches!(m.extra.send, Some(heatsync_core::SendMark::Refused(_))))
+            .count()
+    }
+
+    #[test]
+    fn a_leg_with_no_link_is_said_once_then_skipped_and_the_account_answering_brings_it_back() {
+        let (mut a, rx, trx, _n) = merged();
+        enter(&mut a, "one", 1);
+        assert_eq!(chats(&rx).len(), 1, "kick is asked the first time");
+        kick_unlinked(&mut a);
+        assert_eq!(refused_rows(&a), 1, "the one line, with the link");
+        for w in ["two", "three"] {
+            enter(&mut a, w, 1);
+            kick_unlinked(&mut a);
+        }
+        assert!(chats(&rx).is_empty(), "kick sits the next sends out");
+        assert_eq!(trx.try_iter().count(), 3, "twitch posts every line");
+        assert_eq!(refused_rows(&a), 1, "still the one line, no row per send");
+        let tags: Vec<_> = legs_here(&a, &a.channels[0]).iter().map(|l| l.0).collect();
+        assert_eq!(tags, vec![Platform::Twitch], "the tag stops naming kick");
+        // the account answers: a login or a relink brings the leg back, no restart
+        let (ntx, nrx) = channel();
+        a.names_rx = nrx;
+        ntx.send(vec![(Platform::Kick, "mellen".into())]).unwrap();
+        crate::feed::drain_hs(&mut a);
+        enter(&mut a, "back", 1);
+        assert_eq!(chats(&rx).len(), 1, "kick is sent again");
+    }
+
+    #[test]
+    fn a_real_refusal_keeps_its_row_every_time_and_no_link_means_no_skip() {
+        let (mut a, _rx, _t, _n) = merged();
+        for w in ["one", "two"] {
+            enter(&mut a, w, 1);
+            a.hs_tx
+                .send(crate::hsauth::Note {
+                    platform: Platform::Kick,
+                    channel: "xqc".into(),
+                    text: "slow mode: wait 30s".into(),
+                    sent: false,
+                    is_send: true,
+                    used: Vec::new(),
+                    logged_out: false,
+                    undo: None,
+                    link: false,
+                })
+                .unwrap();
+            crate::feed::drain_hs(&mut a);
+        }
+        assert_eq!(refused_rows(&a), 2);
+        assert!(a.unlinked.is_empty());
+    }
+
+    #[test]
+    fn a_tab_with_no_other_feed_still_says_why_every_time() {
+        let (mut a, _rx, _t, _n) = merged();
+        press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT); // kick alone
+        for w in ["one", "two"] {
+            enter(&mut a, w, 1);
+            kick_unlinked(&mut a);
+        }
+        assert_eq!(
+            refused_rows(&a),
+            2,
+            "nothing else carries the line: it is blocked, loudly"
+        );
     }
 }

@@ -94,6 +94,20 @@ pub(crate) fn refuse(ch: &mut Channel, platform: Platform, why: &str) -> Option<
     Some(m.text.clone())
 }
 
+/// a leg that was skipped for want of a link: its stand-in goes, with no row in its place.
+pub(crate) fn retire(ch: &mut Channel, platform: Platform) -> bool {
+    let from = ch.messages.len().saturating_sub(WINDOW);
+    let Some(i) = (from..ch.messages.len()).find(|&i| {
+        let m = &ch.messages[i];
+        m.extra.send == Some(SendMark::Pending) && m.platform == platform
+    }) else {
+        return false;
+    };
+    ch.messages.remove(i);
+    ch.seq += 1;
+    true
+}
+
 /// pending sends past the timeout become unconfirmed. true when any changed.
 pub(crate) fn lapse(ch: &mut Channel, now: u64) -> bool {
     let from = ch.messages.len().saturating_sub(WINDOW);

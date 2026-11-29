@@ -644,7 +644,10 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             ch.name.clone()
         } else if ch.merged() {
             // a merged tab names the feeds the line goes to: xqc·tw+kk
-            let tags: Vec<&str> = ch.send_legs().iter().map(|l| l.0.tag()).collect();
+            let tags: Vec<&str> = crate::input::legs_here(app, ch)
+                .iter()
+                .map(|l| l.0.tag())
+                .collect();
             format!("{}·{}", ch.name, tags.join("+"))
         } else {
             format!("{}·{}", ch.name, ch.platform.tag())

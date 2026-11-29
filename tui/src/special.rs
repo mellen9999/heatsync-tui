@@ -648,6 +648,8 @@ pub(crate) mod tests {
             pick_inflight: false,
             special: State::with_log(mentions::Log::open(None)),
             solo: None,
+            unlinked: Default::default(),
+            link_told: Default::default(),
         }
     }
 

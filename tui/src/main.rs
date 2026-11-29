@@ -198,6 +198,8 @@ fn chat(args: &[String]) -> io::Result<()> {
             chat_body: Default::default(),
             special: special::State::new(false),
             solo: None,
+            unlinked: Default::default(),
+            link_told: Default::default(),
         }
     } else {
         let feed_open = cfg.special.contains(&TabKind::Feed);
@@ -406,6 +408,8 @@ fn build_live(
         chat_body: Default::default(),
         special: special::State::new(ws_cli),
         solo: None,
+        unlinked: Default::default(),
+        link_told: Default::default(),
     }
 }
 

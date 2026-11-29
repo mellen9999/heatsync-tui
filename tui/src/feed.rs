@@ -579,6 +579,8 @@ pub(crate) fn drain_hs(app: &mut App) {
         // changed one drops out, so a recycled name can't count as mine
         if !names.is_empty() {
             app.me_kick.clear();
+            // the account answered again: the feeds a send found unlinked are asked once more
+            app.unlinked.clear();
         }
         for (plat, n) in names {
             if plat == Platform::Kick {
@@ -604,8 +606,33 @@ pub(crate) fn drain_hs(app: &mut App) {
             // the server took the line: now its emotes count as used
             crate::input::record_use(app, &n.used);
         }
+        if n.sent {
+            app.unlinked.remove(&n.platform);
+        }
         if n.text.is_empty() {
             continue;
+        }
+        // the account is not linked there (or lapsed): a known state. said once per tab; while another
+        // feed carries the line it is left out of the next sends, and nothing is said again.
+        if n.is_send && n.link {
+            app.unlinked.insert(n.platform);
+            let told = !app.link_told.insert((n.platform, n.channel.to_lowercase()));
+            let others = app.channels.iter().any(|c| {
+                c.matches(n.platform, &n.channel)
+                    && c.send_legs()
+                        .iter()
+                        .any(|(p, _)| *p != n.platform && !app.unlinked.contains(p))
+            });
+            if told && others {
+                if let Some(ch) = app
+                    .channels
+                    .iter_mut()
+                    .find(|c| c.matches(n.platform, &n.channel))
+                {
+                    crate::sendmark::retire(ch, n.platform);
+                }
+                continue;
+            }
         }
         let mut back = None;
         if let Some(ch) = app
@@ -777,6 +804,7 @@ mod tests {
                 used: Vec::new(),
                 logged_out: false,
                 undo: None,
+                link: false,
             })
             .unwrap();
         drain_hs(&mut a);
@@ -1126,6 +1154,7 @@ mod tests {
                 used: Vec::new(),
                 logged_out: false,
                 undo: None,
+                link: false,
             })
             .unwrap();
         drain_hs(&mut a);

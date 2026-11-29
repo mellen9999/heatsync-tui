@@ -554,24 +554,27 @@ impl Client {
     }
 
     /// send chat through heatsync. Ok = posted (nothing to show), Err = words for the user.
-    pub fn send(
+    /// send a line through heatsync; and whether a refusal is the account's link (not linked, lapsed, no chat permission)
+    /// rather than this line being turned down: a known state, not a refusal of the words.
+    pub fn send_told(
         &self,
         platform: Platform,
         channel: &str,
         text: &str,
         reply: Option<&str>,
-    ) -> Result<(), String> {
+    ) -> (Result<(), String>, bool) {
         let path = match platform {
             Platform::Twitch => "/api/cli/twitch/send",
             Platform::Kick => "/api/cli/kick/send",
-            Platform::Youtube => return Err(tr("hsauth.err_youtube_send").into()),
+            Platform::Youtube => return (Err(tr("hsauth.err_youtube_send").into()), false),
         };
         match self.call("POST", path, Some(send_body(channel, text, reply))) {
-            Ok((200, _)) => Ok(()),
-            Ok((st, v)) => {
-                Err(scope_note(&v, "chat").unwrap_or_else(|| explain(st, &v, &self.base)))
-            }
-            Err(e) => Err(e),
+            Ok((200, _)) => (Ok(()), false),
+            Ok((st, v)) => (
+                Err(scope_note(&v, "chat").unwrap_or_else(|| explain(st, &v, &self.base))),
+                needs_link(&v),
+            ),
+            Err(e) => (Err(e), false),
         }
     }
 }
@@ -663,6 +666,14 @@ pub(crate) fn scope_note(v: &Value, what: &str) -> Option<String> {
         "mod" => tr("hsauth.scope_mod").to_string(),
         _ => tr("hsauth.scope_chat").to_string(),
     })
+}
+
+/// the answer says the account has to be linked, or linked again (not a refusal of this line).
+pub(crate) fn needs_link(v: &Value) -> bool {
+    matches!(
+        v.get("error_code").and_then(Value::as_str),
+        Some("not_linked" | "scope_missing" | "token_expired")
+    ) || v.get("relink_required").and_then(Value::as_bool) == Some(true)
 }
 
 /// a server error → one plain sentence, with the exact link when the fix is
@@ -791,6 +802,8 @@ pub struct Note {
     pub logged_out: bool,
     /// the account refused a block change made here: the UI takes it back.
     pub undo: Option<Undo>,
+    /// a send refused because the account is not linked there (or lapsed): said once, then skipped.
+    pub link: bool,
 }
 
 /// what a change to your own emotes came to: the words, whether the server called the saved login
@@ -803,16 +816,19 @@ pub fn spawn_note<F>(tx: Sender<Note>, platform: Platform, channel: String, f: F
 where
     F: FnOnce() -> Outcome + Send + 'static,
 {
-    spawn(tx, platform, channel, None, move || (f(), false, None))
+    spawn(tx, platform, channel, None, move || {
+        ((f(), false, None), false)
+    })
 }
 
 /// same, for a chat send: a clean outcome also flags the note `sent`.
 pub fn spawn_send<F>(tx: Sender<Note>, platform: Platform, channel: String, used: Vec<String>, f: F)
 where
-    F: FnOnce() -> Outcome + Send + 'static,
+    F: FnOnce() -> (Outcome, bool) + Send + 'static,
 {
     spawn(tx, platform, channel, Some(used), move || {
-        (f(), false, None)
+        let (o, link) = f();
+        ((o, false, None), link)
     })
 }
 
@@ -821,15 +837,15 @@ pub fn spawn_emote<F>(tx: Sender<Note>, platform: Platform, channel: String, f: 
 where
     F: FnOnce() -> Said + Send + 'static,
 {
-    spawn(tx, platform, channel, None, f)
+    spawn(tx, platform, channel, None, move || (f(), false))
 }
 
 fn spawn<F>(tx: Sender<Note>, platform: Platform, channel: String, send: Option<Vec<String>>, f: F)
 where
-    F: FnOnce() -> Said + Send + 'static,
+    F: FnOnce() -> (Said, bool) + Send + 'static,
 {
     std::thread::spawn(move || {
-        let (o, dead, undo) = f();
+        let ((o, dead, undo), link) = f();
         let logged_out = dead || is_logged_out(&o.text);
         if logged_out {
             delete_session(); // a dead login must not linger on disk
@@ -847,6 +863,7 @@ where
             text: o.text,
             logged_out,
             undo,
+            link,
         });
     });
 }
@@ -1215,10 +1232,10 @@ mod tests {
             Ok((400, json!({"error":"slow mode","error_code":"rejected"}))),
         ]);
         let c = client(&f);
-        assert!(c.send(Platform::Twitch, "chan", "hi", None).is_ok());
-        assert!(c.send(Platform::Kick, "chan", "hi", None).is_ok());
+        assert!(c.send_told(Platform::Twitch, "chan", "hi", None).0.is_ok());
+        assert!(c.send_told(Platform::Kick, "chan", "hi", None).0.is_ok());
         assert_eq!(
-            c.send(Platform::Twitch, "chan", "hi", None),
+            c.send_told(Platform::Twitch, "chan", "hi", None).0,
             Err("slow mode".into())
         );
         let seen = f.seen.lock().unwrap();
@@ -1239,7 +1256,8 @@ mod tests {
         let o = c.mod_action(Platform::Twitch, "c", "t", &ModAction::Ban);
         assert_eq!(o.text, "this terminal wasn't given mod permission — run `heatsync-tui login` again and tick mod");
         assert!(c
-            .send(Platform::Twitch, "c", "x", None)
+            .send_told(Platform::Twitch, "c", "x", None)
+            .0
             .unwrap_err()
             .contains("chat permission"));
     }
@@ -1254,7 +1272,7 @@ mod tests {
                 .text
         ));
         assert!(is_logged_out(
-            &c.send(Platform::Kick, "c", "x", None).unwrap_err()
+            &c.send_told(Platform::Kick, "c", "x", None).0.unwrap_err()
         ));
         assert!(is_logged_out(&c.me().unwrap_err()));
         // a platform refusal is NOT a dead login
