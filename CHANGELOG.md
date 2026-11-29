@@ -2,6 +2,14 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.7.0 - 2026-11-29
+
+`heatsync-core` moves to 0.7.0 with it.
+
+### emotes
+
+- a 7tv subscriber's personal emotes draw on their own twitch lines, over the room's emote of the same name. `E` turns them off and on (kept in your config); off sends nothing to 7tv. at most 500 chatters' sets are held, in memory only
+
 ## 0.6.1 - 2026-11-29
 
 `heatsync-core` moves to 0.6.1 with it.
