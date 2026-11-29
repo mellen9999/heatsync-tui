@@ -2,6 +2,24 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.6.0 - 2026-11-28
+
+`heatsync-core` moves to 0.6.0 with it.
+
+### sending
+
+- a merged tab sends your line to every platform it holds, not just the first. `ctrl+n` steps through all of them or one at a time, and `alt+t` / `alt+k` / `alt+y` flips twitch, kick or youtube in or out. the box tag shows where it goes
+- a reply goes only to the platform the line you answered came from
+- a line refused on a one-platform send comes back to the box, if you haven't typed anything since
+
+### emotes
+
+- tab offers each emote once: your saved copy of the room's emote no longer shows up a second time beside the room's
+
+### feed
+
+- an edited post carries a plain `*` after its tags
+
 ## 0.5.3 - 2026-11-28
 
 ### fixed
