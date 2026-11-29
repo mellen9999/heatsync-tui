@@ -296,6 +296,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool) {
         focus,
         me,
         paints,
+        personal,
         seen,
         big_lines,
         ..
@@ -320,6 +321,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool) {
     }
     let refs = (!l.emotes.is_empty())
         .then(|| std::sync::Arc::new(heatsync_core::emote::ref_set(&l.emotes)));
+    // a twitch chatter's own 7tv personal emotes, on their own line only
+    let refs = personal.attach(l.platform, l.uid.as_deref(), &l.content, refs);
     if i == *focus {
         let r = refs.as_deref().unwrap_or(EmoteSet::none());
         request_stacks(

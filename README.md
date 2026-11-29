@@ -51,7 +51,7 @@ heatsync-tui login                             # pair this terminal (see login)
 ```
 
 keys (press `?` in the app for this list): `j`/`k` (or `h`/`l`) switch channel · `enter` on the mentions tab: go to where the newest came from ·
-`i` compose · `o` pick a live channel (opens a temp tab, underlined) · `s` keep the temp tab · `m` manage · `x` close · `T` move tab bar · `v` message cursor (`j`/`k` `ctrl-d`/`ctrl-u` `g`/`G` move · `r` reply · `y` yank · `d` delete · `b` block an emote on the line · `esc` back) · `t` timestamps · `B` big emote-only lines · `P` hide the pinned message · `space` pause · `q` quit.
+`i` compose · `o` pick a live channel (opens a temp tab, underlined) · `s` keep the temp tab · `m` manage · `x` close · `T` move tab bar · `v` message cursor (`j`/`k` `ctrl-d`/`ctrl-u` `g`/`G` move · `r` reply · `y` yank · `d` delete · `b` block an emote on the line · `esc` back) · `t` timestamps · `B` big emote-only lines · `E` 7tv personal emotes · `P` hide the pinned message · `space` pause · `q` quit.
 open channels + tab-bar position persist in `~/.config/heatsync/config`.
 
 ## language
@@ -115,6 +115,8 @@ graphics, detected automatically — nothing to set:
 works inside tmux (it asks tmux for the outer terminal).
 
 a line of only emotes (up to 5) is drawn twice as big: 4 rows tall instead of 2. off by default: `B` turns it on and off, kept in `~/.config/heatsync/config` (`big_emote_lines=on`). it follows the site's rule (`core/tests/emote-only.vectors.json`) and never touches events, notices or any line with a fill.
+
+7tv personal emotes (the set a 7tv subscriber picked, which 7tv shows in any chat) draw on that chatter's own twitch lines and nowhere else, drawn like any other emote, and over the room's emote of the same name (the emote law). they are never offered in tab-complete or the picker. on by default: `E` turns them off and on, kept in `~/.config/heatsync/config` (`personal_emotes=off`); off sends nothing to 7tv. while on, the app asks twitch for each open channel's id and 7tv which chatters there have a personal set (`events.7tv.io`, by channel id) and for each set's emotes (`7tv.io`, by set id): never a chatter's id, never yours. at most 500 chatters' sets (2500 emotes) are held, in memory only.
 
 ## more
 

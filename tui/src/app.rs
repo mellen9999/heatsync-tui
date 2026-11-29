@@ -100,6 +100,8 @@ pub(crate) struct App {
     pub(crate) stamps: bool,
     /// a line of only emotes draws them twice as big (`B`, persisted).
     pub(crate) big_lines: bool,
+    /// 7tv personal emotes on the senders' own lines (`E`, persisted, on by default).
+    pub(crate) personal: crate::personal::Hub,
     // emote sets are fetched off-thread (a blocking HTTP call would freeze the
     // UI); results arrive here keyed by (platform, name) and merge in.
     pub(crate) emote_tx: Sender<(Platform, String, EmoteSet)>,

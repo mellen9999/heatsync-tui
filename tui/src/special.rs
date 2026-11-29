@@ -625,6 +625,7 @@ pub(crate) mod tests {
             usage_tx: channel().0,
             stamps: false,
             big_lines: false,
+            personal: Default::default(),
             streams: StreamEvents::new(),
             rooms: RoomModes::new(),
             seen: Default::default(),

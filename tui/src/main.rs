@@ -36,6 +36,7 @@ mod modcmd;
 mod net;
 mod paints;
 mod palette;
+mod personal;
 mod picker;
 mod refresh;
 mod sched;
@@ -44,6 +45,7 @@ mod sendmark;
 mod social;
 mod special;
 mod streamrow;
+mod stv;
 mod talk;
 mod temp;
 mod twitch;
@@ -175,6 +177,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             usage_tx: std::sync::mpsc::channel().0,
             stamps: cfg.timestamps,
             big_lines: cfg.big_lines,
+            personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
             emote_rx,
             hist_tx,
@@ -208,6 +211,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             cfg.tab_pos,
             cfg.timestamps,
             cfg.big_lines,
+            cfg.personal_emotes,
             cfg.channels,
             feed_open,
         )
@@ -249,6 +253,7 @@ fn build_live(
     tab_pos: TabPos,
     stamps: bool,
     big_lines: bool,
+    personal: bool,
     saved: Vec<Vec<Sub>>,
     feed_open: bool,
 ) -> App {
@@ -385,6 +390,7 @@ fn build_live(
         usage_tx: usagestore::spawn_writer(),
         stamps,
         big_lines,
+        personal: personal::Hub::new(personal),
         emote_tx,
         emote_rx,
         hist_tx,
@@ -439,6 +445,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         tab_pos: app.tab_pos,
         timestamps: app.stamps,
         big_lines: app.big_lines,
+        personal_emotes: app.personal.on(),
         channels,
         special,
         blocks: heatsync_core::block::list(),
@@ -656,6 +663,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
 
         if last.elapsed() >= tick {
             emotesync::pump(&mut app);
+            personal::pump(&mut app);
             if !app.paused {
                 tick_advance(&mut app);
             }

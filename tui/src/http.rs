@@ -24,7 +24,7 @@ fn platform_q(p: Platform) -> &'static str {
 /// one shared agent for the whole process — its connection pool reuses TLS
 /// sessions, so a burst of 30 emote fetches from one CDN pays one handshake,
 /// not thirty. thread-safe; the loader pool and emote-set threads all share it.
-fn agent() -> &'static ureq::Agent {
+pub(crate) fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     AGENT.get_or_init(|| {
         ureq::Agent::config_builder()
@@ -452,12 +452,7 @@ const MAX_GQL: u64 = 1 << 20;
 /// (stream start in unix seconds, game) if `login` is live on twitch right now.
 /// `None` when offline, unknown, or anything at all goes wrong.
 pub fn twitch_live(login: &str) -> Option<(u64, String)> {
-    let ok = !login.is_empty()
-        && login.len() <= 25
-        && login
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_');
-    if !ok {
+    if !plain_login(login) {
         return None;
     }
     let body = serde_json::json!({
@@ -475,6 +470,47 @@ pub fn twitch_live(login: &str) -> Option<(u64, String)> {
     let v: serde_json::Value =
         serde_json::from_reader(resp.into_body().into_reader().take(MAX_GQL)).ok()?;
     parse_live(&v)
+}
+
+/// a twitch login's numeric user id (the room id 7tv's event api speaks in),
+/// from the same public gql as [`twitch_live`]. `None` for an unknown login or
+/// anything at all going wrong.
+pub fn twitch_user_id(login: &str) -> Option<u64> {
+    if !plain_login(login) {
+        return None;
+    }
+    let body = serde_json::json!({
+        "query": "query($login:String!){user(login:$login){id}}",
+        "variables": { "login": login.to_lowercase() },
+    });
+    let resp = agent()
+        .post(GQL)
+        .header("Client-Id", GQL_CLIENT_ID)
+        .config()
+        .timeout_global(Some(Duration::from_secs(3)))
+        .build()
+        .send_json(body)
+        .ok()?;
+    let v: serde_json::Value =
+        serde_json::from_reader(resp.into_body().into_reader().take(MAX_GQL)).ok()?;
+    parse_user_id(&v)
+}
+
+fn plain_login(login: &str) -> bool {
+    !login.is_empty()
+        && login.len() <= 25
+        && login
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// gql answer → the user's id: a plain number string, never zero.
+fn parse_user_id(v: &serde_json::Value) -> Option<u64> {
+    let id = v.pointer("/data/user/id")?.as_str()?;
+    if id.is_empty() || id.len() > 20 || !id.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    id.parse().ok().filter(|&n| n > 0)
 }
 
 /// gql answer → (start, game) of a live stream.
@@ -836,6 +872,26 @@ mod tests {
             done(settle(Chan::Body(b, None), Some(vec![]), Some(&held))),
             Outcome::Changed(..)
         ));
+    }
+
+    #[test]
+    fn a_gql_user_id_is_a_plain_number_or_nothing() {
+        let id = |s: &str| parse_user_id(&serde_json::from_str(s).unwrap());
+        assert_eq!(id(r#"{"data":{"user":{"id":"12345"}}}"#), Some(12345));
+        for bad in [
+            r#"{"data":{"user":null}}"#,
+            r#"{"data":{"user":{"id":""}}}"#,
+            r#"{"data":{"user":{"id":"0"}}}"#,
+            r#"{"data":{"user":{"id":"12a"}}}"#,
+            r#"{"data":{"user":{"id":"-4"}}}"#,
+            r#"{"data":{"user":{"id":123456789012345678901}}}"#,
+            r#"{"data":{"user":{"id":"123456789012345678901"}}}"#,
+            r#"{}"#,
+        ] {
+            assert_eq!(id(bad), None, "{bad}");
+        }
+        assert!(plain_login("nl_kripp") && !plain_login("") && !plain_login("a/b"));
+        assert!(!plain_login(&"a".repeat(26)));
     }
 
     #[test]

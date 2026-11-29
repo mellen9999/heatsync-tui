@@ -57,6 +57,9 @@ pub struct Config {
     /// a chat line of only emotes draws them twice as big (`big_emote_lines=on`
     /// turns it on; off by default since 0.5.1, so only the on is written).
     pub big_lines: bool,
+    /// 7tv personal emotes on their owners' lines (`personal_emotes=off` turns
+    /// them off; on by default, so only the off is written).
+    pub personal_emotes: bool,
     /// open tabs, in order — restored on next launch (unless CLI args
     /// override). each tab is one or more `+`-merged (platform, channel) subs.
     pub channels: Vec<Vec<(Platform, String)>>,
@@ -226,34 +229,41 @@ pub fn load_auth() -> Auth {
 }
 
 pub fn load() -> Config {
+    parse(
+        &path()
+            .and_then(|p| fs::read_to_string(p).ok())
+            .unwrap_or_default(),
+    )
+}
+
+/// the config file's text as settings; anything unclear keeps its default.
+fn parse(text: &str) -> Config {
     let mut cfg = Config {
         tab_pos: TabPos::Top,
         timestamps: false,
         big_lines: false,
+        personal_emotes: true,
         channels: Vec::new(),
         special: Vec::new(),
         blocks: Vec::new(),
         lang: "auto".into(),
     };
-    if let Some(p) = path() {
-        if let Ok(text) = fs::read_to_string(&p) {
-            for line in text.lines() {
-                if let Some((k, v)) = line.split_once('=') {
-                    match k.trim() {
-                        "tab_pos" => {
-                            if let Some(tp) = TabPos::parse(v) {
-                                cfg.tab_pos = tp;
-                            }
-                        }
-                        "timestamps" => cfg.timestamps = matches!(v.trim(), "on" | "true" | "1"),
-                        "big_emote_lines" => cfg.big_lines = flag(v).unwrap_or(cfg.big_lines),
-                        "channels" => cfg.channels = parse_channels(v),
-                        "special" => cfg.special = parse_special(v),
-                        "block" => cfg.blocks.extend(parse_block(v)),
-                        "lang" => cfg.lang = v.trim().to_string(),
-                        _ => {}
+    for line in text.lines() {
+        if let Some((k, v)) = line.split_once('=') {
+            match k.trim() {
+                "tab_pos" => {
+                    if let Some(tp) = TabPos::parse(v) {
+                        cfg.tab_pos = tp;
                     }
                 }
+                "timestamps" => cfg.timestamps = matches!(v.trim(), "on" | "true" | "1"),
+                "big_emote_lines" => cfg.big_lines = flag(v).unwrap_or(cfg.big_lines),
+                "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
+                "channels" => cfg.channels = parse_channels(v),
+                "special" => cfg.special = parse_special(v),
+                "block" => cfg.blocks.extend(parse_block(v)),
+                "lang" => cfg.lang = v.trim().to_string(),
+                _ => {}
             }
         }
     }
@@ -342,6 +352,9 @@ pub fn save(cfg: &Config) {
         if cfg.big_lines {
             out.push_str("big_emote_lines=on\n");
         }
+        if !cfg.personal_emotes {
+            out.push_str("personal_emotes=off\n");
+        }
         if !cfg.channels.is_empty() {
             let joined = cfg
                 .channels
@@ -393,6 +406,18 @@ mod tests {
         for v in ["", "yes", "maybe"] {
             assert_eq!(flag(v), None, "{v:?}");
         }
+    }
+
+    #[test]
+    fn personal_emotes_are_on_unless_the_file_says_off() {
+        assert!(parse("").personal_emotes, "on by default, like the desktop");
+        assert!(!parse("personal_emotes=off\n").personal_emotes);
+        assert!(parse("personal_emotes=on\n").personal_emotes);
+        assert!(
+            parse("personal_emotes=maybe\n").personal_emotes,
+            "unclear keeps the default"
+        );
+        assert!(!parse("tab_pos=top\npersonal_emotes= off \nlang=de\n").personal_emotes);
     }
 
     #[test]
