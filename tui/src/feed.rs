@@ -491,8 +491,10 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 if !ok {
                     let why = error.unwrap_or_default();
                     if let Some(ch) = app.channels.get_mut(app.focus) {
-                        let p = ch.platform;
-                        crate::sendmark::refuse(ch, p, &why);
+                        let (p, name) = (ch.platform, ch.name.clone());
+                        if let Some(words) = crate::sendmark::refuse(ch, p, &why) {
+                            crate::input::give_back(app, p, &name, &words);
+                        }
                     }
                     app.status = Some(format!("send failed: {why}"));
                 }
@@ -545,16 +547,23 @@ pub(crate) fn note_row(platform: Platform, text: &str) -> Message {
 /// composing). connection-wide notes have no tab: status only.
 pub(crate) fn drain_twitch(app: &mut App) {
     let Some(rx) = &app.twitch_notes else { return };
-    while let Ok(n) = rx.try_recv() {
+    // taken out first: handing a refused line back needs the whole app
+    let notes: Vec<_> = rx.try_iter().collect();
+    for n in notes {
         if let Some(name) = &n.channel {
+            let mut back = None;
             if let Some(ch) = app
                 .channels
                 .iter_mut()
                 .find(|c| c.matches(Platform::Twitch, name))
             {
-                if !crate::sendmark::refuse(ch, Platform::Twitch, &n.text) {
-                    ch.system(note_row(Platform::Twitch, &n.text));
+                match crate::sendmark::refuse(ch, Platform::Twitch, &n.text) {
+                    Some(words) => back = Some(words),
+                    None => ch.system(note_row(Platform::Twitch, &n.text)),
                 }
+            }
+            if let Some(words) = back {
+                crate::input::give_back(app, Platform::Twitch, name, &words);
             }
         }
         app.status = Some(n.text);
@@ -598,15 +607,22 @@ pub(crate) fn drain_hs(app: &mut App) {
         if n.text.is_empty() {
             continue;
         }
+        let mut back = None;
         if let Some(ch) = app
             .channels
             .iter_mut()
             .find(|c| c.matches(n.platform, &n.channel))
         {
-            let said = n.is_send && crate::sendmark::refuse(ch, n.platform, &n.text);
-            if !said {
-                ch.system(note_row(n.platform, &n.text));
+            match n
+                .is_send
+                .then(|| crate::sendmark::refuse(ch, n.platform, &n.text))
+            {
+                Some(Some(words)) => back = Some(words),
+                _ => ch.system(note_row(n.platform, &n.text)),
             }
+        }
+        if let Some(words) = back {
+            crate::input::give_back(app, n.platform, &n.channel, &words);
         }
         app.status = Some(n.text);
     }

@@ -81,19 +81,17 @@ pub(crate) fn claim(ch: &Channel, platform: Platform, channel: &str, text: &str)
 }
 
 /// the room turned a send down: the oldest stand-in still pending there says why.
-/// false = there was none (the caller says it some other way).
-pub(crate) fn refuse(ch: &mut Channel, platform: Platform, why: &str) -> bool {
+/// the words of that line come back (they may belong in the box again); none = there was no
+/// such stand-in (the caller says it some other way).
+pub(crate) fn refuse(ch: &mut Channel, platform: Platform, why: &str) -> Option<String> {
     let from = ch.messages.len().saturating_sub(WINDOW);
-    let Some(m) = ch
+    let m = ch
         .messages
         .iter_mut()
         .skip(from)
-        .find(|m| m.extra.send == Some(SendMark::Pending) && m.platform == platform)
-    else {
-        return false;
-    };
+        .find(|m| m.extra.send == Some(SendMark::Pending) && m.platform == platform)?;
     m.extra.send = Some(SendMark::Refused(why.to_string()));
-    true
+    Some(m.text.clone())
 }
 
 /// pending sends past the timeout become unconfirmed. true when any changed.
@@ -149,14 +147,17 @@ mod tests {
     fn a_refused_line_stays_refused_and_is_never_claimed() {
         let mut ch = tab();
         sent(&mut ch, "hello", 0);
-        assert!(refuse(&mut ch, Platform::Twitch, "slow mode: wait 30s"));
+        assert_eq!(
+            refuse(&mut ch, Platform::Twitch, "slow mode: wait 30s").as_deref(),
+            Some("hello")
+        );
         assert_eq!(
             marks(&ch),
             vec![Some(SendMark::Refused("slow mode: wait 30s".into()))]
         );
         assert_eq!(claim(&ch, Platform::Twitch, "xqc", "hello"), None);
         assert!(
-            !refuse(&mut ch, Platform::Twitch, "again"),
+            refuse(&mut ch, Platform::Twitch, "again").is_none(),
             "nothing pending is left"
         );
     }

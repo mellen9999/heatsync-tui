@@ -138,6 +138,9 @@ pub(crate) struct App {
     pub(crate) seen: crate::streamrow::Seen,
     /// last-seen room modes per channel, for `slow mode 30s`-style notes.
     pub(crate) rooms: RoomModes,
+    /// the last line that went to one feed alone (platform, room, the words as typed): if that feed
+    /// turns it down, the words come back to the box. a line that went to several feeds is never here.
+    pub(crate) solo: Option<(Platform, String, String)>,
     /// mention log + feed backlog channel for the virtual tabs.
     pub(crate) special: crate::special::State,
 }

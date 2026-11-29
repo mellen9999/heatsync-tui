@@ -52,6 +52,9 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             if !matches!(k.code, KeyCode::Esc | KeyCode::Enter) {
                 app.status = None; // typing dismisses the last command's reply
             }
+            if send_to_key(app, &k) {
+                return Flow::Continue;
+            }
             // Keys core has no vocabulary for (F-keys, Insert) are dropped
             // rather than widening the editing model to carry them.
             let Some(ck) = key::to_core(k) else {
@@ -883,40 +886,130 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         app.line.accept();
         return Flow::Continue;
     }
-    let (platform, name) = {
-        let c = &app.channels[app.focus];
-        (c.platform, c.name.clone())
-    };
+    let legs: Vec<(Platform, String)> = app.channels[app.focus]
+        .send_legs()
+        .into_iter()
+        .map(|(p, n)| (p, n.to_string()))
+        .collect();
     let used = used_keys(app, &text);
     let typed = text.clone();
+    // a reply threads on its own platform only: the leg the answered line came from
+    let reply_on = reply.as_ref().and_then(|id| {
+        app.channels[app.focus]
+            .messages
+            .iter()
+            .rev()
+            .find(|m| m.id.as_deref() == Some(id.as_str()))
+            .map(|m| m.platform)
+    });
+    let mut went = 0;
+    for (i, (platform, name)) in legs.iter().enumerate() {
+        let leg_reply = reply.clone().filter(|_| match reply_on {
+            Some(p) => p == *platform,
+            None => i == 0,
+        });
+        // the pictures count once, however many feeds the line went to
+        let used = if went == 0 { used.clone() } else { Vec::new() };
+        if send_leg(app, *platform, name, &text, leg_reply, &typed, used) {
+            went += 1;
+        }
+    }
+    if went > 0 {
+        app.line.accept();
+        app.solo = (legs.len() == 1).then(|| (legs[0].0, legs[0].1.clone(), typed));
+    }
+    Flow::Continue
+}
+
+/// ctrl-n steps a merged tab's send-to (all feeds, then each alone); alt-t / alt-k / alt-y flip one
+/// feed in or out, never the last one out. true = the key was ours (a tab with one source passes it on).
+fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool {
+    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+    let alt = k.modifiers.contains(KeyModifiers::ALT);
+    let Some(ch) = app.channels.get_mut(app.focus).filter(|c| c.merged()) else {
+        return false;
+    };
+    match k.code {
+        KeyCode::Char('n') if ctrl => ch.cycle_send(),
+        KeyCode::Char(c @ ('t' | 'k' | 'y')) if alt && !ctrl => {
+            let p = match c {
+                't' => Platform::Twitch,
+                'k' => Platform::Kick,
+                _ => Platform::Youtube,
+            };
+            if !ch.subs().any(|s| s.0 == p) {
+                return false;
+            }
+            if !ch.toggle_send(p) {
+                app.status = Some(trf("input.status_send_last", &[("platform", p.tag())]));
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// the feed refused a line that never went out: when the words are the last solo send, the box is
+/// empty and you are still on that tab, they come back. newer text, or another tab, is left alone.
+pub(crate) fn give_back(app: &mut App, platform: Platform, chan: &str, words: &str) {
+    let Some((p, c, typed)) = app.solo.take_if(|(p, c, t)| {
+        *p == platform && c.eq_ignore_ascii_case(chan) && t.trim() == words.trim()
+    }) else {
+        return;
+    };
+    let here = app
+        .channels
+        .get(app.focus)
+        .is_some_and(|ch| ch.matches(p, &c));
+    if here && app.line.is_empty() {
+        app.line.replace_range(0, 0, &typed);
+    }
+}
+
+/// one feed's copy of a line goes out. true = it left (the box can clear); a missing login or a dead
+/// sender keeps the words in the box and says so.
+fn send_leg(
+    app: &mut App,
+    platform: Platform,
+    name: &str,
+    text: &str,
+    reply: Option<String>,
+    typed: &str,
+    used: Vec<String>,
+) -> bool {
+    let name = name.to_string();
     // kick draws its emotes only from its own token format, on every send path
     let text = if platform == Platform::Kick {
-        kick_text(app, &name, &text)
+        kick_text(app, &name, text)
     } else {
-        text
+        text.to_string()
     };
     match platform {
         Platform::Twitch => {
             if let Some(client) = app.hs.clone() {
                 send_via_heatsync(app, client, platform, name.clone(), text, reply, used);
-                app.line.accept();
-                stand_in(app, platform, &name, &typed);
+                stand_in(app, platform, &name, typed);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
+                true
             } else {
                 match &app.twitch_tx {
                     Some(tx) => {
                         // a dead sender (auth failed for good) must not look like a send.
                         if tx.send((name.clone(), text, reply)).is_ok() {
-                            app.line.accept();
-                            stand_in(app, platform, &name, &typed);
+                            stand_in(app, platform, &name, typed);
                             record_use(app, &used);
                             app.status = Some(trf("input.status_sent", &[("name", &name)]));
                             crate::temp::sent(app, platform, &name);
+                            true
                         } else {
                             app.status = Some(tr("input.status_twitch_stopped").into());
+                            false
                         }
                     }
-                    None => app.status = Some(tr("input.talk_no_login").into()),
+                    None => {
+                        app.status = Some(tr("input.talk_no_login").into());
+                        false
+                    }
                 }
             }
         }
@@ -924,33 +1017,35 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         Platform::Kick => {
             if let Some(client) = app.hs.clone() {
                 send_via_heatsync(app, client, platform, name.clone(), text, reply, used);
-                app.line.accept();
-                stand_in(app, platform, &name, &typed);
+                stand_in(app, platform, &name, typed);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
+                true
             } else if let Some(ktx) = &app.kick_tx {
                 let _ = ktx.send((name.clone(), text, reply));
-                app.line.accept();
-                stand_in(app, platform, &name, &typed);
+                stand_in(app, platform, &name, typed);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 crate::temp::sent(app, platform, &name);
+                true
             } else if let Some(out) = &app.out {
                 let _ = out.send(net::Outbound::Chat {
                     platform: Platform::Kick,
                     channel: name.clone(),
                     text,
                 });
-                app.line.accept();
-                stand_in(app, platform, &name, &typed);
+                stand_in(app, platform, &name, typed);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
+                true
             } else {
                 app.status = Some(tr("input.status_no_login_kick").into());
+                false
             }
         }
         // youtube sends only via the authenticated relay (extension path).
         Platform::Youtube if app.special.ws_cli => {
-            app.status = Some(tr("input.status_yt_needs_ext").into())
+            app.status = Some(tr("input.status_yt_needs_ext").into());
+            false
         }
         Platform::Youtube => match &app.out {
             Some(out) => {
@@ -959,15 +1054,17 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
                     channel: name.clone(),
                     text,
                 });
-                app.line.accept();
-                stand_in(app, platform, &name, &typed);
+                stand_in(app, platform, &name, typed);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
+                true
             }
-            None => app.status = Some(tr("input.status_no_send_path").into()),
+            None => {
+                app.status = Some(tr("input.status_no_send_path").into());
+                false
+            }
         },
     }
-    Flow::Continue
 }
 
 /// a line just went out: put its stand-in row in the focused tab, marked pending.
@@ -1280,7 +1377,7 @@ mod send_tests {
     use super::*;
     use crate::hsauth::testkit::{client, Fake};
     use serde_json::json;
-    use std::sync::mpsc::{channel, Receiver};
+    use std::sync::mpsc::{channel, Receiver, Sender};
     use std::time::{Duration, Instant};
 
     /// a live-mode app: tab 0 twitch xqc, 1 kick kripp, 2 youtube vid1, with the
@@ -1569,18 +1666,164 @@ mod send_tests {
         assert_eq!(krx.try_iter().count(), 1);
     }
 
-    #[test]
-    fn a_merged_tab_sends_to_its_primary_platform_only() {
+    /// a merged twitch+kick tab (xqc), twitch via its own sender, kick via the relay.
+    fn merged() -> (
+        App,
+        Receiver<net::Outbound>,
+        Receiver<crate::twitch::Send>,
+        Sender<crate::twitch::Note>,
+    ) {
         let (mut a, rx) = app();
         let (ttx, trx) = channel();
         a.twitch_tx = Some(ttx);
+        let (ntx, nrx) = channel();
+        a.twitch_notes = Some(nrx);
         a.channels[0].extra = vec![(Platform::Kick, "xqc".into())];
         a.focus = 0;
+        a.mode = InputMode::Insert;
+        (a, rx, trx, ntx)
+    }
+
+    fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
+        handle_key(a, crossterm::event::KeyEvent::new(code, m));
+    }
+
+    #[test]
+    fn a_merged_tab_sends_to_every_leg_until_you_pick() {
+        let (mut a, rx, trx, _n) = merged();
         enter(&mut a, "one line", 1);
         assert_eq!(trx.try_iter().count(), 1);
+        let got = chats(&rx);
+        assert_eq!(got.len(), 1, "the kick leg gets its own copy");
+        assert_eq!((got[0].0, got[0].2.as_str()), (Platform::Kick, "one line"));
+        assert!(a.line.is_empty(), "went out: the box is clear");
+    }
+
+    #[test]
+    fn alt_k_turns_the_kick_leg_off_and_the_line_goes_to_twitch_only() {
+        let (mut a, rx, trx, _n) = merged();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        assert_eq!(a.channels[0].send_legs().len(), 1);
+        enter(&mut a, "just twitch", 1);
+        assert_eq!(trx.try_iter().count(), 1);
+        assert!(chats(&rx).is_empty());
+        // alt-k again: kick is back
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        enter(&mut a, "both", 1);
+        assert_eq!(trx.try_iter().count(), 1);
+        assert_eq!(chats(&rx).len(), 1);
+    }
+
+    #[test]
+    fn the_last_feed_cannot_be_turned_off() {
+        let (mut a, _rx, _t, _n) = merged();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT);
+        assert_eq!(a.channels[0].send_legs(), vec![(Platform::Twitch, "xqc")]);
+        assert!(a.status.is_some(), "it says why");
+    }
+
+    #[test]
+    fn ctrl_n_steps_all_then_each_alone_then_all() {
+        let (mut a, _rx, _t, _n) = merged();
+        let legs =
+            |a: &App| -> Vec<Platform> { a.channels[0].send_legs().iter().map(|l| l.0).collect() };
+        press(&mut a, KeyCode::Char('n'), KeyModifiers::CONTROL);
+        assert_eq!(legs(&a), vec![Platform::Twitch]);
+        press(&mut a, KeyCode::Char('n'), KeyModifiers::CONTROL);
+        assert_eq!(legs(&a), vec![Platform::Kick]);
+        press(&mut a, KeyCode::Char('n'), KeyModifiers::CONTROL);
+        assert_eq!(legs(&a), vec![Platform::Twitch, Platform::Kick]);
+    }
+
+    #[test]
+    fn the_send_keys_do_nothing_on_a_tab_with_one_source() {
+        let (mut a, _rx, _t, _n) = merged();
+        a.channels[0].extra.clear();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        assert_eq!(a.channels[0].send_legs().len(), 1);
+        assert!(a.status.is_none());
+    }
+
+    #[test]
+    fn a_reply_goes_only_to_the_leg_of_the_line_it_answers() {
+        let (mut a, rx, trx, _n) = merged();
+        let mut m = a.channels[0].messages.back().cloned().unwrap_or_else(|| {
+            let mut m = crate::sendmark::stand_in(Platform::Kick, "xqc", "bob", "yo", 1);
+            m.extra.send = None;
+            m
+        });
+        m.id = Some("k-1".into());
+        m.platform = Platform::Kick;
+        m.user = "bob".into();
+        a.channels[0].messages.push_back(m);
+        a.reply = Some(("k-1".into(), "bob".into()));
+        enter(&mut a, "yo", 1);
+        let tw: Vec<_> = trx.try_iter().collect();
+        assert_eq!(tw.len(), 1);
+        assert!(tw[0].2.is_none(), "twitch cannot thread a kick line");
+        assert_eq!(chats(&rx).len(), 1);
+    }
+
+    fn refuse_twitch(a: &mut App, ntx: &Sender<crate::twitch::Note>, why: &str) {
+        ntx.send(crate::twitch::Note {
+            channel: Some("xqc".into()),
+            text: why.into(),
+        })
+        .unwrap();
+        crate::feed::drain_twitch(a);
+    }
+
+    #[test]
+    fn a_refused_solo_send_hands_its_words_back_to_an_empty_box() {
+        let (mut a, _rx, _t, ntx) = merged();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        enter(&mut a, "slow down text", 1);
+        assert!(a.line.is_empty());
+        refuse_twitch(&mut a, &ntx, "slow mode: wait 30s");
+        assert_eq!(a.line.text(), "slow down text");
+        assert!(a.status.as_deref().unwrap().contains("slow mode"));
+    }
+
+    #[test]
+    fn a_refusal_never_clobbers_what_you_typed_since() {
+        let (mut a, _rx, _t, ntx) = merged();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        enter(&mut a, "first", 1);
+        a.line.replace_range(0, 0, "typing the next one");
+        refuse_twitch(&mut a, &ntx, "slow mode: wait 30s");
+        assert_eq!(a.line.text(), "typing the next one");
+    }
+
+    #[test]
+    fn a_refusal_on_another_tab_hands_nothing_back() {
+        let (mut a, _rx, _t, ntx) = merged();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        enter(&mut a, "first", 1);
+        a.focus = 1;
+        refuse_twitch(&mut a, &ntx, "slow mode: wait 30s");
+        assert!(a.line.is_empty());
+    }
+
+    #[test]
+    fn a_line_that_went_to_two_feeds_is_not_handed_back_when_one_refuses() {
+        let (mut a, _rx, _t, ntx) = merged();
+        enter(&mut a, "to both", 1);
+        refuse_twitch(&mut a, &ntx, "slow mode: wait 30s");
+        assert!(a.line.is_empty(), "the kick leg went out: no second copy");
+    }
+
+    #[test]
+    fn a_refusal_that_matches_no_stand_in_hands_nothing_back() {
+        let (mut a, _rx, _t, ntx) = merged();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        enter(&mut a, "mine", 1);
+        refuse_twitch(&mut a, &ntx, "a");
+        a.line.accept();
+        refuse_twitch(&mut a, &ntx, "b");
         assert!(
-            chats(&rx).is_empty(),
-            "no second copy to the merged kick leg"
+            a.line.is_empty(),
+            "already handed back once; nothing pending"
         );
     }
 

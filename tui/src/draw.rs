@@ -642,6 +642,10 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         // a virtual tab has no platform, so it carries no ·tw.
         let target = if ch.kind.is_special() {
             ch.name.clone()
+        } else if ch.merged() {
+            // a merged tab names the feeds the line goes to: xqc·tw+kk
+            let tags: Vec<&str> = ch.send_legs().iter().map(|l| l.0.tag()).collect();
+            format!("{}·{}", ch.name, tags.join("+"))
         } else {
             format!("{}·{}", ch.name, ch.platform.tag())
         };
@@ -694,6 +698,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                     TabKind::Feed => tr("draw.hint_feed"),
                     TabKind::Whispers => tr("draw.hint_whispers"),
                     TabKind::Mentions => tr("draw.hint_mentions"),
+                    TabKind::Channel if ch.merged() => tr("draw.hint_merged"),
                     TabKind::Channel => tr("draw.hint_channel"),
                 };
                 spans.push(Span::styled(format!("   {hint}"), palette::DIM));

@@ -197,6 +197,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             view_h: std::cell::Cell::new(0),
             chat_body: Default::default(),
             special: special::State::new(false),
+            solo: None,
         }
     } else {
         let feed_open = cfg.special.contains(&TabKind::Feed);
@@ -404,6 +405,7 @@ fn build_live(
         view_h: std::cell::Cell::new(0),
         chat_body: Default::default(),
         special: special::State::new(ws_cli),
+        solo: None,
     }
 }
 

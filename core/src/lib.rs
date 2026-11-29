@@ -30,6 +30,7 @@ pub mod proto;
 pub mod room;
 pub mod sanitize;
 pub mod scroll;
+pub mod sendto;
 pub mod slash;
 pub mod social;
 pub mod streamev;
@@ -445,6 +446,8 @@ pub struct Channel {
     /// further sources merged into this tab (a `+`-joined channel). their
     /// lines interleave into the one ring in arrival order.
     pub extra: Vec<(Platform, String)>,
+    /// which of a merged tab's feeds a line goes to (every one until the person picks).
+    pub send: sendto::Targets,
     /// the unsaved "stream i'm looking at" tab: one slot, never persisted or
     /// shared, promoted to a saved tab by keeping it.
     pub temp: bool,
@@ -487,6 +490,7 @@ impl Channel {
             name: name.to_string(),
             platform,
             extra: Vec::new(),
+            send: sendto::Targets::default(),
             temp: false,
             heat: 0.0,
             last_ms: 0,
@@ -643,6 +647,32 @@ impl Channel {
     pub fn matches(&self, platform: Platform, name: &str) -> bool {
         self.subs()
             .any(|(p, n)| p == platform && n.eq_ignore_ascii_case(name))
+    }
+
+    /// the sources a line typed here goes to: every one, unless the person picked (`send`).
+    pub fn send_legs(&self) -> Vec<(Platform, &str)> {
+        let all: Vec<(Platform, &str)> = self.subs().collect();
+        let linked: Vec<Platform> = all.iter().map(|s| s.0).collect();
+        let on = self.send.resolve(&linked);
+        all.into_iter().filter(|s| on.contains(&s.0)).collect()
+    }
+
+    /// ctrl-n: all sources, then each alone, then all again.
+    pub fn cycle_send(&mut self) {
+        let linked: Vec<Platform> = self.subs().map(|s| s.0).collect();
+        self.send = self.send.cycled(&linked);
+    }
+
+    /// flip one source in or out of the send. false = it would leave none (or the tab has no such source).
+    pub fn toggle_send(&mut self, p: Platform) -> bool {
+        let linked: Vec<Platform> = self.subs().map(|s| s.0).collect();
+        match self.send.toggled(&linked, p) {
+            Some(t) => {
+                self.send = t;
+                true
+            }
+            None => false,
+        }
     }
 
     /// is this a merged (multi-source) tab?
