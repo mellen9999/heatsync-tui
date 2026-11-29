@@ -31,6 +31,8 @@ struct Em {
     name: String,
     zw: bool,
     pop: u64,
+    pic: Option<String>,
+    hash: Option<String>,
 }
 impl Pic for Em {
     fn provider(&self) -> &str {
@@ -47,6 +49,12 @@ impl Pic for Em {
     }
     fn pop(&self) -> u64 {
         self.pop
+    }
+    fn pic(&self) -> String {
+        self.pic.clone().unwrap_or_else(|| law::key_of(self))
+    }
+    fn hash(&self) -> Option<&str> {
+        self.hash.as_deref()
     }
 }
 
@@ -109,13 +117,16 @@ fn build_world(file: &Map<String, Value>, raw: &Map<String, Value>, rng: &mut Rn
     let mut alias_of: HashMap<String, String> = HashMap::new();
     for (alias, r) in obj(&file["emotes"], "emotes")? {
         let r = obj(r, alias)?;
-        known(r, &["p", "id", "name", "zw", "pop"], alias)?;
+        known(r, &["p", "id", "name", "zw", "pop", "pic", "hash"], alias)?;
+        let text = |k: &str| r.get(k).and_then(Value::as_str).map(String::from);
         let e = Em {
             p: r["p"].as_str().ok_or("emote without p")?.to_string(),
             id: r["id"].as_str().ok_or("emote without id")?.to_string(),
             name: r["name"].as_str().ok_or("emote without name")?.to_string(),
             zw: r.get("zw").and_then(Value::as_bool).unwrap_or(false),
             pop: r.get("pop").and_then(Value::as_u64).unwrap_or(0),
+            pic: text("pic"),
+            hash: text("hash"),
         };
         if let Some(other) = alias_of.insert(law::key_of(&e), alias.clone()) {
             return Err(format!("two aliases for one picture: {other} and {alias}"));
@@ -993,9 +1004,9 @@ fn the_terminals_drawing_path_agrees_with_the_law_on_every_read_case_it_can_say(
     }
     println!("terminal drawing: {said} read cases agree under every shuffle, {skipped} cases it cannot say (tokens, case fold, and the other jobs)");
     // exact, so a quietly shrinking set fails: 22 read cases agree, 5 of the 27
-    // read cases are skipped (3 token spans, 2 case fold), and the other 68
+    // read cases are skipped (3 token spans, 2 case fold), and the other 73
     // cases (session, offer, extend, browse) are not drawing
-    assert_eq!((said, skipped), (22, 73), "the drawing split moved");
+    assert_eq!((said, skipped), (22, 78), "the drawing split moved");
     assert!(
         failed.is_empty(),
         "{} case(s) differ:\n{}",

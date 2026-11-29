@@ -23,6 +23,8 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::mark::same_picture;
+
 pub const LAW_VERSION: u32 = 1;
 
 /// what the law needs to know about one emote. the picture is `provider:id`.
@@ -1199,6 +1201,10 @@ pub fn offer<'a, E: Pic>(
     for (i, c) in pool.iter().enumerate() {
         slots.entry(c.emote.name()).or_default().push(i);
     }
+    // one name, one picture, one candidate: a copy that shows the picture an earlier copy of its name does (your
+    // saved copy of the room's emote, kept at another address) is no second offer. the copy that stays is the one
+    // a typed word ships, in the first slot its name earned
+    let mut twin: HashSet<usize> = HashSet::new();
     let mut moves: Vec<(usize, usize, bool)> = Vec::new(); // (slot, from index, shadowed)
     for idx in slots.values() {
         if idx.len() < 2 {
@@ -1215,6 +1221,12 @@ pub fn offer<'a, E: Pic>(
             pool[copies[0]].copy == 0 && ctx.room.is_none_or(|r| r.platform != Platform::Kick);
         for (n, &slot) in idx.iter().enumerate() {
             moves.push((slot, copies[n], native && n > 0));
+            if copies[..n]
+                .iter()
+                .any(|&m| same_picture(pool[m].emote, pool[copies[n]].emote))
+            {
+                twin.insert(slot);
+            }
         }
     }
     let list: Vec<Candidate<E>> = {
@@ -1247,7 +1259,11 @@ pub fn offer<'a, E: Pic>(
             }
         }
         by_slot.sort_by_key(|(i, _)| *i);
-        by_slot.into_iter().map(|(_, c)| c).collect()
+        by_slot
+            .into_iter()
+            .filter(|(i, _)| !twin.contains(i))
+            .map(|(_, c)| c)
+            .collect()
     };
     // "emoji first" (the `:` list only): every emoji leads, then the emotes, each part in the order above
     let list = if ctx.emoji_first {
@@ -1275,11 +1291,22 @@ pub fn extend_offer<'a, E: Pic>(
     let n = (cursor + 1).max(0) as usize;
     let mut out: Vec<Candidate<E>> = prev.iter().take(n).copied().collect();
     let have: HashSet<String> = out.iter().map(|c| key_of(c.emote)).collect();
-    out.extend(
-        offer(typed, ctx, None)
-            .into_iter()
-            .filter(|c| !have.contains(&key_of(c.emote))),
-    );
+    // a picture the cursor already passed is not offered again when its other copy arrives (your saved copy
+    // under the cursor, then the room's set lands)
+    let mut passed: HashMap<&str, Vec<&E>> = HashMap::new();
+    for c in &out {
+        passed.entry(c.emote.name()).or_default().push(c.emote);
+    }
+    let fresh: Vec<Candidate<E>> = offer(typed, ctx, None)
+        .into_iter()
+        .filter(|c| {
+            !have.contains(&key_of(c.emote))
+                && !passed
+                    .get(c.emote.name())
+                    .is_some_and(|l| l.iter().any(|e| same_picture(*e, c.emote)))
+        })
+        .collect();
+    out.extend(fresh);
     match limit {
         Some(n) if n > 0 => out.truncate(n),
         _ => {}

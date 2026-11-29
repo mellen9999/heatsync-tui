@@ -1710,6 +1710,34 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_copy_of_the_rooms_own_picture_is_one_offer() {
+        // `hug` offered HUGG and hugahomie twice: the channel's copy and the one saved to your set are one
+        // picture (the same address), but a saved copy is filed under another provider and id
+        let set = EmoteSet::from_list([e("HUGG"), e("hugahomie")]);
+        let saved = |n: &str| Emote {
+            provider: "hs".into(),
+            id: format!("mine-{n}"),
+            ..e(n)
+        };
+        let mine = [saved("HUGG"), saved("hugahomie"), saved("hugme")];
+        let got = set.offer_with("hug", None, &mine);
+        // the room's copy of each, the name only you hold after them
+        assert_eq!(got.first, ["HUGG", "hugahomie"]);
+        assert_eq!(got.rest, ["hugme"]);
+        let own = law::build_own(&mine, &[], &[]);
+        let tiles = set.tiles("hug", &own, None);
+        let tiers: Vec<_> = tiles.iter().map(|c| (&*c.emote.name, c.tier)).collect();
+        assert_eq!(
+            tiers,
+            [
+                ("HUGG", law::Tier::Room),
+                ("hugahomie", law::Tier::Room),
+                ("hugme", law::Tier::Own)
+            ]
+        );
+    }
+
+    #[test]
     fn a_saved_copy_of_a_name_the_room_does_not_have_is_still_offered() {
         let (set, mine) = pogu_twice();
         let own = law::build_own(&mine, &[], &[]);

@@ -62,6 +62,13 @@
     "odd_ctor": { "p": "bttv", "id": "o2x", "name": "constructor" },
     "odd_tostr": { "p": "ffz", "id": "203", "name": "toString" },
     "emoji_cat": { "p": "emoji", "id": "1f431", "name": "cat" },
+    "hug_room_hugg": { "p": "7tv", "id": "hg1", "name": "HUGG" },
+    "hug_room_homie": { "p": "7tv", "id": "hg2", "name": "hugahomie" },
+    "hug_mine_hugg": { "p": "hs", "id": "mine-hugg", "name": "HUGG", "pic": "7tv:hg1" },
+    "hug_mine_homie": { "p": "hs", "id": "mine-homie", "name": "hugahomie", "pic": "7tv:hg2" },
+    "hug_mine_other": { "p": "hs", "id": "mine-other", "name": "hugahomie", "pic": "hs:somebody-elses" },
+    "hug_room_wave": { "p": "hs", "id": "hw1", "name": "WaveUp", "hash": "h-hw" },
+    "hug_mine_wave": { "p": "hs", "id": "hw2", "name": "WaveUp", "hash": "h-hw" },
     "emoji_smiley_cat": { "p": "emoji", "id": "1f63a", "name": "smiley_cat" }
   },
   "worlds": {
@@ -76,6 +83,7 @@
         "twitch:p": { "third": ["p_pepepls", "p_pepega"] },
         "twitch:q": { "third": ["q_pep"] },
         "twitch:cats": { "third": ["c_cat", "c_catjam", "c_catdance"] },
+        "twitch:hug": { "owner": ["hug_room_wave"], "third": ["hug_room_hugg", "hug_room_homie"] },
         "kick:x": { "third": ["x_kekw"], "native": ["x_kick_kekw", "x_kick_free"] },
         "youtube:y": { "third": ["y_kekw"] }
       },
@@ -88,6 +96,8 @@
         },
         "other": { "inventory": ["oth_kekw", "oth_wave"], "personal": ["oth_dance"] },
         "kicker": { "inventory": ["oth_kekw"], "native": { "kick": ["x_kick_kekw"] } },
+        "huggy": { "inventory": ["hug_mine_hugg", "hug_mine_homie", "hug_mine_wave"] },
+        "huggy_other": { "inventory": ["hug_mine_hugg", "hug_mine_other"] },
         "nobody": {}
       }
     }
@@ -328,6 +338,10 @@
       "prev": { "room": "twitch:loading" },
       "next": { "room": "twitch:a" },
       "expect": [{ "emote": "me_kekw", "tier": "own", "match": 0 }, { "emote": "a_ffz_kekw", "tier": "room", "match": 0 }, { "emote": "g_kekw", "tier": "global", "match": 0 }, { "emote": "g_kekw0", "tier": "global", "match": 1 }] },
+    { "kind": "extend", "name": "the room's set lands mid-cycle: the copy the cursor stands on is that picture, so the room's copy is not offered again", "world": "main", "who": "huggy", "typed": "hug", "cursor": 0,
+      "prev": { "room": "twitch:loading" },
+      "next": { "room": "twitch:hug" },
+      "expect": [{ "emote": "hug_mine_hugg", "tier": "own", "match": 1 }, { "emote": "hug_room_homie", "tier": "room", "match": 1 }] },
 
     { "kind": "browse", "name": "the picker with nothing typed: recents are pictures you can reach here; lists go most-used, then a-z", "world": "main", "room": "twitch:b", "who": "me",
       "recents": ["a_7tv_kekw", "b_kekw", "me_kekw", "b_kekw"], "usage": { "myEmote": 3 },
@@ -402,6 +416,14 @@
       "expect": [{ "emote": "emoji_cat", "tier": "emoji", "match": 0 }, { "emote": "emoji_smiley_cat", "tier": "emoji", "match": 2 }, { "emote": "c_cat", "tier": "room", "match": 0 }, { "emote": "c_catdance", "tier": "room", "match": 1 }, { "emote": "c_catjam", "tier": "room", "match": 1 }, { "emote": "me_catjam", "tier": "own", "match": 1 }] },
     { "kind": "offer", "name": "\"emoji first\": a favorite leads the emotes, never an emoji", "world": "main", "room": "twitch:cats", "who": "me", "typed": "cat",
       "emoji": ["emoji_smiley_cat", "emoji_cat"], "emojiFirst": true, "favorites": ["c_catdance"],
-      "expect": [{ "emote": "emoji_cat", "tier": "emoji", "match": 0 }, { "emote": "emoji_smiley_cat", "tier": "emoji", "match": 2 }, { "emote": "c_cat", "tier": "room", "match": 0 }, { "emote": "c_catdance", "tier": "room", "match": 1 }, { "emote": "c_catjam", "tier": "room", "match": 1 }, { "emote": "me_catjam", "tier": "own", "match": 1 }] }
+      "expect": [{ "emote": "emoji_cat", "tier": "emoji", "match": 0 }, { "emote": "emoji_smiley_cat", "tier": "emoji", "match": 2 }, { "emote": "c_cat", "tier": "room", "match": 0 }, { "emote": "c_catdance", "tier": "room", "match": 1 }, { "emote": "c_catjam", "tier": "room", "match": 1 }, { "emote": "me_catjam", "tier": "own", "match": 1 }] },
+    { "kind": "offer", "name": "your saved copy of the room's emote, kept at another address, is the same picture: offered once, as the room's", "world": "main", "room": "twitch:hug", "who": "huggy", "typed": "hug",
+      "expect": [{ "emote": "hug_room_hugg", "tier": "room", "match": 1 }, { "emote": "hug_room_homie", "tier": "room", "match": 1 }] },
+    { "kind": "offer", "name": "the same upload under two hosts is one picture: the room's copy is the one offered", "world": "main", "room": "twitch:hug", "who": "huggy", "typed": "waveup",
+      "expect": [{ "emote": "hug_room_wave", "tier": "room", "match": 0 }] },
+    { "kind": "offer", "name": "the same picture twice, the name pinned on your copy: the name keeps its lead and the room's copy stands in it", "world": "main", "room": "twitch:hug", "who": "huggy", "typed": "hug", "favorites": ["hug_mine_homie"],
+      "expect": [{ "emote": "hug_room_homie", "tier": "room", "match": 1 }, { "emote": "hug_room_hugg", "tier": "room", "match": 1 }] },
+    { "kind": "offer", "name": "another picture under the same name is still its own copy: the law lists it, the room's answer for the name is the client's to apply", "world": "main", "room": "twitch:hug", "who": "huggy_other", "typed": "hug",
+      "expect": [{ "emote": "hug_room_hugg", "tier": "room", "match": 1 }, { "emote": "hug_room_homie", "tier": "room", "match": 1 }, { "emote": "hug_mine_other", "tier": "own", "match": 1 }] }
   ]
 }
