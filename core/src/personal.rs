@@ -33,6 +33,21 @@ const MAX_LINE_WORDS: usize = 400;
 const TTL: Duration = Duration::from_secs(6 * 3600);
 const RETRY: Duration = Duration::from_secs(60);
 
+/// how long ago `t` was. tests age a stamp by adding to the clock instead of
+/// stamping in the past: an instant before boot can't exist on windows.
+#[cfg(not(test))]
+fn since(t: Instant) -> Duration {
+    t.elapsed()
+}
+#[cfg(test)]
+thread_local! {
+    static SKEW: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::ZERO) };
+}
+#[cfg(test)]
+fn since(t: Instant) -> Duration {
+    t.elapsed() + SKEW.with(|s| s.get())
+}
+
 /// what the net side tells us, already parsed and bounded by [`crate::entitle`].
 #[derive(Debug)]
 pub enum Ev {
@@ -136,7 +151,7 @@ impl Personal {
             let due = match e.ask {
                 Ask::Have(_) => false,
                 Ask::Need => true,
-                Ask::Asked(t) => t.elapsed() > RETRY,
+                Ask::Asked(t) => since(t) > RETRY,
             };
             if due {
                 e.ask = Ask::Asked(Instant::now());
@@ -256,7 +271,7 @@ impl Personal {
         }
         // heard again after its time: read again (what it held keeps drawing meanwhile)
         if let Some(e) = self.sets.get_mut(set) {
-            if matches!(e.ask, Ask::Have(t) if t.elapsed() > TTL) {
+            if matches!(e.ask, Ask::Have(t) if since(t) > TTL) {
                 e.ask = Ask::Need;
             }
         }
@@ -383,6 +398,7 @@ mod tests {
     }
 
     fn world(on: bool) -> Personal {
+        SKEW.with(|s| s.set(Duration::ZERO));
         Personal::new(on)
     }
 
@@ -440,8 +456,7 @@ mod tests {
         p.lookup(5, "z");
         assert!(p.take_wanted().is_empty(), "in flight");
         // no answer: asked again after the wait, not before
-        p.sets.get_mut("S1").unwrap().ask =
-            Ask::Asked(Instant::now() - RETRY - Duration::from_secs(1));
+        SKEW.with(|s| s.set(RETRY + Duration::from_secs(1)));
         p.lookup(5, "z");
         assert_eq!(p.take_wanted().len(), 1);
         // answered: not asked again
@@ -462,8 +477,7 @@ mod tests {
         p.apply(grant(&[5], "S1"));
         p.lookup(5, "x");
         assert!(p.take_wanted().is_empty(), "fresh: nothing to read");
-        p.sets.get_mut("S1").unwrap().ask =
-            Ask::Have(Instant::now() - TTL - Duration::from_secs(1));
+        SKEW.with(|s| s.set(TTL + Duration::from_secs(1)));
         p.apply(grant(&[5], "S1"));
         p.lookup(5, "x");
         assert_eq!(p.take_wanted().len(), 1);
