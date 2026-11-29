@@ -974,6 +974,21 @@ pub fn ref_set(refs: &[Emote]) -> EmoteSet {
     EmoteSet::from_list(refs.iter().cloned())
 }
 
+impl EmoteSet {
+    /// a line's ref set plus more refs (a sender's 7tv personal emotes, which
+    /// arrive after the line did). a name the line already carries keeps its
+    /// own ref, so what the sender's app shipped is never replaced.
+    pub fn with_refs(&self, extra: impl IntoIterator<Item = Emote>) -> EmoteSet {
+        let mut all: Vec<Emote> = self.owner.iter().chain(&self.channel).cloned().collect();
+        for e in extra {
+            if !all.iter().any(|o| o.name == e.name) {
+                all.push(e);
+            }
+        }
+        EmoteSet::from_list(all)
+    }
+}
+
 /// one per-message ref, or None when the name can't be a chat word or the url
 /// isn't a plain https link — this is the trust boundary for relay-supplied
 /// emotes (a url ends up fetched by the renderer).
@@ -1476,6 +1491,23 @@ mod tests {
         let room = EmoteSet::from_list([e("Pog")]);
         let refs = ref_set(&[sender("Pog")]);
         assert_eq!(show_with("Pog", &room, &refs), "Pog");
+    }
+
+    #[test]
+    fn a_personal_emote_added_to_a_line_draws_over_the_room_but_not_over_the_lines_own_pick() {
+        let room = EmoteSet::from_list([e("Pog")]);
+        let personal = || vec![picked("Pog", "personal"), picked("Kek", "personal")];
+        // arrives after the line did: the sender's own set beats the room
+        let line = ref_set(&[]).with_refs(personal());
+        assert_eq!(show_with("Pog", &room, &line), "personal");
+        // a pick the line shipped keeps its word, and adding twice changes nothing
+        let shipped = ref_set(&[picked("Pog", "shipped")]);
+        let line = shipped.with_refs(personal()).with_refs(personal());
+        assert_eq!(show_with("Pog", &room, &line), "shipped");
+        assert_eq!(show_with("Kek", &room, &line), "personal");
+        assert_eq!(line.len(), 2);
+        // a line with no refs of its own still works
+        assert_eq!(EmoteSet::none().with_refs([]).len(), 0);
     }
 
     #[test]
