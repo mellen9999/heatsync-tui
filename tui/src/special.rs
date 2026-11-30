@@ -45,6 +45,12 @@ pub(crate) struct State {
     pub(crate) social_rx: Receiver<Msg>,
     /// people `/w` and `/dm` can address: your threads, follows, live senders.
     pub(crate) contacts: Vec<Contact>,
+    /// who `/follow` and `f` followed this run (lowercase name, id): `/unfollow` takes the same
+    /// person back by the id it followed, not by looking the name up again.
+    pub(crate) followed: Vec<(String, String)>,
+    /// follows in flight (direction + id or name): a held key or a second try while one is out does
+    /// nothing. shared with the thread that clears it.
+    pub(crate) follow_busy: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     /// when the last push-driven refetches ran (see [`refetch_due`]).
     pub(crate) account_at: Option<Instant>,
     pub(crate) follows_at: Option<Instant>,
@@ -72,6 +78,8 @@ impl State {
             social_tx,
             social_rx,
             contacts: Vec::new(),
+            followed: Vec::new(),
+            follow_busy: Default::default(),
             account_at: None,
             follows_at: None,
         }

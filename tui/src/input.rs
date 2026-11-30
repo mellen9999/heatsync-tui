@@ -1527,7 +1527,11 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('d') => cursor_delete(app),
         KeyCode::Char('b') => cursor_block_emote(app),
         KeyCode::Char('o') => cursor_links(app),
-        KeyCode::Char('f') => cursor_follow(app),
+        // a held key repeats: only the press follows
+        KeyCode::Char('f') if k.kind != crossterm::event::KeyEventKind::Repeat => {
+            cursor_follow(app)
+        }
+        KeyCode::Char('f') => {}
         _ => {}
     }
     Flow::Continue
@@ -1822,16 +1826,20 @@ mod alt_tests {
     }
 
     #[test]
-    fn f_in_the_cursor_follows_the_sender_and_typing_an_f_never_does() {
+    fn f_in_the_cursor_follows_the_sender_and_typing_or_holding_an_f_never_does() {
         use crate::hsauth::testkit::{client, Fake};
+        use crossterm::event::{KeyEventKind, KeyEventState};
         let f = Fake::new(vec![Ok((200, serde_json::json!({})))]);
-        let mut a = cursor_on("hi");
-        a.feed = crate::app::Feed::Live {
-            rx: std::sync::mpsc::channel().1,
-            start: std::time::Instant::now(),
-            connected: true,
+        let live = |a: &mut App| {
+            a.feed = crate::app::Feed::Live {
+                rx: std::sync::mpsc::channel().1,
+                start: std::time::Instant::now(),
+                connected: true,
+            };
+            a.hs = Some(client(&f));
         };
-        a.hs = Some(client(&f));
+        let mut a = cursor_on("hi");
+        live(&mut a);
         // a line with no id: said, no call
         key(&mut a, KeyCode::Char('f'));
         assert_eq!(a.status.as_deref(), Some(tr("input.follow_noid")));
@@ -1841,22 +1849,27 @@ mod alt_tests {
         key(&mut a, KeyCode::Char('f'));
         assert_eq!(a.line.text(), "f");
         assert!(f.seen.lock().unwrap().is_empty());
-        // a line that carries an id
+        // a line that carries an id; a held key (repeat) sends nothing, the press does
         let mut b = cursor_on("hi");
         b.channels[0].messages[0].uid = Some("77".into());
-        b.feed = crate::app::Feed::Live {
-            rx: std::sync::mpsc::channel().1,
-            start: std::time::Instant::now(),
-            connected: true,
+        live(&mut b);
+        let rep = KeyEvent {
+            code: KeyCode::Char('f'),
+            modifiers: KeyModifiers::NONE,
+            kind: KeyEventKind::Repeat,
+            state: KeyEventState::NONE,
         };
-        b.hs = Some(client(&f));
+        handle_key(&mut b, rep);
+        assert!(f.seen.lock().unwrap().is_empty(), "a repeat never follows");
         key(&mut b, KeyCode::Char('f'));
         let m = b
             .special
             .social_rx
             .recv_timeout(std::time::Duration::from_secs(2))
             .expect("answered");
-        assert!(matches!(m, crate::social::Msg::Say(t) if t == "following amy"));
+        assert!(
+            matches!(m, crate::social::Msg::Followed { say, .. } if say == "following amy · undo: /unfollow amy")
+        );
         let seen = f.seen.lock().unwrap();
         assert_eq!(
             (seen[0].0.as_str(), seen[0].1.as_str()),

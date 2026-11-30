@@ -1,7 +1,12 @@
-//! follow and unfollow a person on heatsync: `/follow <name>`, `/unfollow <name>`, and `f` on a
-//! line in the message cursor. heatsync only: nothing is mirrored to twitch or kick. the call goes
+//! follow and unfollow a person on heatsync: `/follow <twitch login>`, `/unfollow <name>`, and `f` on
+//! a line in the message cursor. heatsync only: nothing is mirrored to twitch or kick. the call goes
 //! over the heatsync login like every other account call (see talk.rs) and its answer comes back
 //! as a line for the status bar.
+//!
+//! the one rule: never follow someone other than who is on screen. a line is followed by its own
+//! platform id (twitch's numbers, `kick_<id>`) and by nothing else: no id, or a platform the site
+//! cannot tie to an account (youtube), sends nothing. a typed name is looked up one way, as a twitch
+//! login, and the status line names the account the server says it followed.
 
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{Message, Platform};
@@ -10,57 +15,70 @@ use crate::app::App;
 use crate::social::{Followed, Msg};
 use crate::talk;
 
-/// who a follow is for, as far as the screen already knows.
+/// who a follow is for.
 struct Who {
+    /// what the status line calls them until the server says better.
     name: String,
-    /// the id the site knows them by, from a chat line they sent.
+    /// the id from the line they sent; None = look the typed name up.
     id: Option<String>,
     /// kick ids are checked against the name they were seen under.
     kick: Option<String>,
 }
 
-fn of_line(m: &Message) -> Who {
-    Who {
-        name: m.user.clone(),
-        id: m.uid.clone().filter(|u| !u.is_empty()),
-        kick: (m.platform == Platform::Kick).then(|| m.user.to_lowercase()),
-    }
-}
-
-/// the newest chat line anyone by this name sent that carries an id (twitch first: it is the
-/// platform the site's name lookup answers for).
-fn seen(app: &App, name: &str) -> Option<Who> {
-    let lines = || {
-        app.channels
-            .iter()
-            .flat_map(|c| c.messages.iter().rev())
-            .filter(|m| m.user.eq_ignore_ascii_case(name) && m.uid.is_some() && m.note.is_none())
+/// the id a line's own platform gives its sender: twitch digits, or `kick_<digits>`. anything else
+/// (youtube, no id, an id of another platform's shape) is not a person the site can be asked about.
+fn own_id(m: &Message) -> Option<String> {
+    let id = m.uid.as_deref()?;
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let ok = match m.platform {
+        Platform::Twitch => digits(id),
+        Platform::Kick => id.strip_prefix("kick_").is_some_and(digits),
+        Platform::Youtube => false,
     };
-    lines()
-        .find(|m| m.platform == Platform::Twitch)
-        .or_else(|| lines().next())
-        .map(of_line)
+    ok.then(|| id.to_string())
 }
 
-/// `/follow <name>` and `/unfollow <name>`.
+/// `/follow <name>` and `/unfollow <name>`. an unfollow takes back exactly who this run followed
+/// under that name; any other name is looked up like a follow's.
 pub(crate) fn by_name(app: &mut App, name: &str, on: bool) {
     let name = name.trim().trim_start_matches('@').to_string();
-    let who = seen(app, &name).unwrap_or(Who {
-        name,
-        id: None,
-        kick: None,
-    });
-    run(app, who, on);
+    let id = (!on)
+        .then(|| {
+            let key = name.to_lowercase();
+            app.special
+                .followed
+                .iter()
+                .find(|f| f.0 == key)
+                .map(|f| f.1.clone())
+        })
+        .flatten();
+    run(
+        app,
+        Who {
+            name,
+            id,
+            kick: None,
+        },
+        on,
+    );
 }
 
-/// `f` on a line: follow whoever sent it.
+/// `f` on a line: follow whoever sent it, by the id that line carries.
 pub(crate) fn line(app: &mut App, m: &Message) {
-    let who = of_line(m);
-    if who.id.is_none() || m.note.is_some() || m.user.is_empty() {
+    let Some(id) = own_id(m).filter(|_| m.note.is_none() && !m.user.is_empty()) else {
         app.status = Some(tr("input.follow_noid").into());
         return;
-    }
-    run(app, who, true);
+    };
+    let kick = (m.platform == Platform::Kick).then(|| m.user.to_lowercase());
+    run(
+        app,
+        Who {
+            name: m.user.clone(),
+            id: Some(id),
+            kick,
+        },
+        true,
+    );
 }
 
 fn run(app: &mut App, who: Who, on: bool) {
@@ -68,23 +86,55 @@ fn run(app: &mut App, who: Who, on: bool) {
         app.status = Some(tr("input.talk_no_login").into());
         return;
     };
+    // one request per person at a time: a held key or a second try while one is out does nothing
+    let busy = app.special.follow_busy.clone();
+    let key = format!(
+        "{on}:{}",
+        who.id.clone().unwrap_or_else(|| who.name.to_lowercase())
+    );
+    if !busy.lock().is_ok_and(|mut b| b.insert(key.clone())) {
+        return;
+    }
     talk::spawn(app, c, move |c| {
-        let id = match who.id {
-            Some(id) => id,
-            None => match c.follow_id(who.name.trim_start_matches('@')) {
-                Ok(Some(id)) => id,
-                Ok(None) => return Msg::Say(nobody(&who.name)),
-                Err(e) => return Msg::Say(e),
-            },
-        };
-        Msg::Say(match c.set_follow(&id, who.kick.as_deref(), on) {
-            Ok(Followed::On) => trf("input.follow_done", &[("name", &who.name)]),
-            Ok(Followed::Already) => trf("input.follow_already", &[("name", &who.name)]),
-            Ok(Followed::Off) => trf("input.follow_gone", &[("name", &who.name)]),
-            Ok(Followed::Nobody) => nobody(&who.name),
-            Err(e) => e,
-        })
+        let said = answer(c, who, on);
+        if let Ok(mut b) = busy.lock() {
+            b.remove(&key);
+        }
+        said
     });
+}
+
+fn answer(c: &crate::hsauth::Client, who: Who, on: bool) -> Msg {
+    let id = match who.id {
+        Some(id) => id,
+        None => match c.follow_id(&who.name) {
+            Ok(Some(id)) => id,
+            Ok(None) => return Msg::Say(nobody(&who.name)),
+            Err(e) => return Msg::Say(e),
+        },
+    };
+    let said = |key: &str, name: &str| trf(key, &[("name", name)]);
+    match c.set_follow(&id, who.kick.as_deref(), on) {
+        Ok(Followed::On(login)) => {
+            let name = login.unwrap_or(who.name);
+            Msg::Followed {
+                say: said("input.follow_done", &name),
+                name,
+                id,
+            }
+        }
+        Ok(Followed::Already) => Msg::Followed {
+            say: said("input.follow_already", &who.name),
+            name: who.name,
+            id,
+        },
+        Ok(Followed::Off) => Msg::Unfollowed {
+            say: said("input.follow_gone", &who.name),
+            id,
+        },
+        Ok(Followed::Nobody) => Msg::Say(nobody(&who.name)),
+        Err(e) => Msg::Say(e),
+    }
 }
 
 fn nobody(name: &str) -> String {
@@ -96,7 +146,6 @@ mod tests {
     use super::*;
     use crate::app::Feed;
     use crate::hsauth::testkit::{client, Fake};
-    use heatsync_core::{Tag, TagKind};
     use serde_json::json;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -124,8 +173,8 @@ mod tests {
         a.status.clone().unwrap_or_default()
     }
 
-    fn chat(a: &mut App, platform: Platform, user: &str, uid: Option<&str>) -> Message {
-        let m = Message {
+    fn chat(platform: Platform, user: &str, uid: Option<&str>) -> Message {
+        Message {
             platform,
             user: user.into(),
             text: "x".into(),
@@ -136,17 +185,14 @@ mod tests {
             gone: None,
             note: None,
             emotes: None,
-            tags: Vec::<Tag>::new(),
+            tags: Vec::new(),
             extra: Default::default(),
             uid: uid.map(str::to_string),
             heat: 0.0,
-        };
-        let _ = TagKind::Origin;
-        a.channels[0].deliver(m.clone());
-        m
+        }
     }
 
-    fn seen_calls(f: &Arc<Fake>) -> Vec<(String, String)> {
+    fn calls(f: &Arc<Fake>) -> Vec<(String, String)> {
         f.seen
             .lock()
             .unwrap()
@@ -155,77 +201,133 @@ mod tests {
             .collect()
     }
 
+    fn call(m: &str, path: &str) -> (String, String) {
+        (m.into(), format!("https://h.test{path}"))
+    }
+
     #[test]
-    fn a_name_is_looked_up_then_followed_and_the_answer_is_said() {
+    fn a_name_is_looked_up_as_a_twitch_login_and_the_status_names_who_the_server_followed() {
+        // the server's own account is on screen, so a wrong hit shows
         let f = Fake::new(vec![
             Ok((
                 200,
                 json!({"heatsync_user_id": "u_9", "display_name": "Bob"}),
             )),
-            Ok((200, json!({"success": true}))),
+            Ok((
+                200,
+                json!({"success": true, "target": {"twitch_username": "robert\x1b"}}),
+            )),
         ]);
         let mut a = live(&f);
         by_name(&mut a, "@bob", true);
-        assert_eq!(said(&mut a), "following bob");
+        assert_eq!(said(&mut a), "following robert · undo: /unfollow robert");
         assert_eq!(
-            seen_calls(&f),
+            calls(&f),
             [
-                (
-                    "GET".into(),
-                    "https://h.test/api/cli/users/lookup?login=bob&platform=twitch".into()
-                ),
-                ("POST".into(), "https://h.test/api/cli/follow/u_9".into()),
+                call("GET", "/api/cli/users/lookup?login=bob&platform=twitch"),
+                call("POST", "/api/cli/follow/u_9"),
             ]
         );
         assert_eq!(f.seen.lock().unwrap()[1].2.as_deref(), Some("hscli_SECRET"));
     }
 
     #[test]
-    fn a_person_with_no_account_is_followed_by_their_twitch_id() {
+    fn a_person_with_no_account_is_followed_by_their_twitch_id_and_typed_name_stands_in() {
         let f = Fake::new(vec![
             Ok((200, json!({"twitch_id": "4242"}))),
             Ok((200, json!({}))),
         ]);
         let mut a = live(&f);
         by_name(&mut a, "bob", true);
-        assert_eq!(said(&mut a), "following bob");
-        assert_eq!(seen_calls(&f)[1].1, "https://h.test/api/cli/follow/4242");
+        assert_eq!(said(&mut a), "following bob · undo: /unfollow bob");
+        assert_eq!(calls(&f)[1].1, "https://h.test/api/cli/follow/4242");
     }
 
     #[test]
-    fn a_line_already_seen_needs_no_lookup_and_unfollow_is_a_delete() {
-        let f = Fake::new(vec![Ok((200, json!({}))), Ok((200, json!({})))]);
+    fn unfollow_takes_back_exactly_who_was_followed_without_looking_the_name_up_again() {
+        let f = Fake::new(vec![
+            Ok((200, json!({}))),
+            Ok((200, json!({}))),
+            Ok((200, json!({"twitch_id": "5"}))),
+            Ok((200, json!({}))),
+        ]);
         let mut a = live(&f);
-        chat(&mut a, Platform::Twitch, "Bob", Some("77"));
-        by_name(&mut a, "bob", false);
-        assert_eq!(said(&mut a), "unfollowed Bob");
-        let m = chat(&mut a, Platform::Twitch, "Bob", Some("77"));
-        line(&mut a, &m);
-        assert_eq!(said(&mut a), "following Bob");
+        // followed from a kick line: only the line's own id is used
+        line(&mut a, &chat(Platform::Kick, "KickGuy", Some("kick_5")));
+        assert_eq!(said(&mut a), "following KickGuy · undo: /unfollow KickGuy");
+        by_name(&mut a, "kickguy", false);
+        assert_eq!(said(&mut a), "unfollowed kickguy");
         assert_eq!(
-            seen_calls(&f),
+            calls(&f),
             [
-                ("DELETE".into(), "https://h.test/api/cli/follow/77".into()),
-                ("POST".into(), "https://h.test/api/cli/follow/77".into()),
+                call("POST", "/api/cli/follow/kick_5?kickUsername=kickguy"),
+                call("DELETE", "/api/cli/follow/kick_5"),
             ]
         );
-    }
-
-    #[test]
-    fn a_kick_line_carries_the_name_the_site_checks_the_id_against() {
-        let f = Fake::new(vec![Ok((200, json!({})))]);
-        let mut a = live(&f);
-        let m = chat(&mut a, Platform::Kick, "KickGuy", Some("kick_5"));
-        line(&mut a, &m);
+        // forgotten now: the same name is looked up like any other
+        by_name(&mut a, "kickguy", false);
         said(&mut a);
         assert_eq!(
-            seen_calls(&f)[0].1,
-            "https://h.test/api/cli/follow/kick_5?kickUsername=kickguy"
+            calls(&f)[2].1,
+            "https://h.test/api/cli/users/lookup?login=kickguy&platform=twitch"
         );
     }
 
     #[test]
-    fn already_following_nobody_and_the_servers_no_are_said_plainly() {
+    fn a_line_is_followed_by_its_own_id_and_never_looked_up() {
+        let f = Fake::new(vec![Ok((200, json!({})))]);
+        let mut a = live(&f);
+        line(&mut a, &chat(Platform::Twitch, "Bob", Some("77")));
+        assert_eq!(said(&mut a), "following Bob · undo: /unfollow Bob");
+        assert_eq!(calls(&f), [call("POST", "/api/cli/follow/77")]);
+    }
+
+    #[test]
+    fn a_line_that_cannot_be_tied_to_an_account_sends_nothing() {
+        let f = Fake::new(vec![]);
+        let mut a = live(&f);
+        for m in [
+            chat(Platform::Youtube, "Yt", Some("yt_UCabc")),
+            chat(Platform::Youtube, "Yt", None),
+            chat(Platform::Twitch, "NoId", None),
+            chat(Platform::Twitch, "Odd", Some("kick_5")),
+            chat(Platform::Kick, "Odd", Some("77")),
+            chat(Platform::Twitch, "Odd", Some("77/../x")),
+            chat(Platform::Twitch, "", Some("77")),
+        ] {
+            a.status = None;
+            line(&mut a, &m);
+            assert_eq!(a.status.as_deref(), Some(tr("input.follow_noid")), "{m:?}");
+        }
+        assert!(calls(&f).is_empty());
+    }
+
+    #[test]
+    fn a_follow_in_flight_blocks_a_second_one_for_the_same_person_until_it_answers() {
+        let f = Fake::new(vec![Ok((200, json!({}))), Ok((200, json!({})))]);
+        let mut a = live(&f);
+        let m = chat(Platform::Twitch, "Bob", Some("88"));
+        a.special
+            .follow_busy
+            .lock()
+            .unwrap()
+            .insert("true:88".into());
+        line(&mut a, &m);
+        line(&mut a, &m);
+        assert!(calls(&f).is_empty(), "the first is still out");
+        a.special.follow_busy.lock().unwrap().clear();
+        line(&mut a, &m);
+        said(&mut a);
+        assert_eq!(calls(&f).len(), 1);
+        // it answered: the person is free to be followed (or unfollowed) again
+        assert!(a.special.follow_busy.lock().unwrap().is_empty());
+        line(&mut a, &m);
+        said(&mut a);
+        assert_eq!(calls(&f).len(), 2);
+    }
+
+    #[test]
+    fn already_nobody_and_the_servers_no_are_said_plainly() {
         let f = Fake::new(vec![
             Ok((409, json!({"error": "already following"}))),
             Ok((404, json!({"error": "user not found"}))),
@@ -240,41 +342,29 @@ mod tests {
             ("c", "cannot follow yourself[31m"),
             ("d", "too fast"),
         ] {
-            chat(&mut a, Platform::Twitch, name, Some("1"));
-            by_name(&mut a, name, true);
+            line(&mut a, &chat(Platform::Twitch, name, Some("1")));
             let got = said(&mut a);
             assert!(got.contains(want), "{name}: {got:?}");
             assert!(!got.contains('\x1b'));
         }
         // a dead login is the logged-out line, and the app drops it
-        chat(&mut a, Platform::Twitch, "e", Some("1"));
-        by_name(&mut a, "e", true);
-        assert!(hsauth_logged_out(&said(&mut a)));
+        line(&mut a, &chat(Platform::Twitch, "e", Some("1")));
+        assert!(crate::hsauth::is_logged_out(&said(&mut a)));
         assert!(a.hs.is_none());
     }
 
-    fn hsauth_logged_out(t: &str) -> bool {
-        crate::hsauth::is_logged_out(t)
-    }
-
     #[test]
-    fn no_login_and_no_id_and_no_such_person_are_said_without_a_call() {
+    fn no_login_and_no_such_person_are_said_and_an_odd_name_never_reaches_a_url() {
         let f = Fake::new(vec![Ok((404, json!({})))]);
         let mut a = live(&f);
         a.hs = None;
         by_name(&mut a, "bob", true);
         assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
         a.hs = Some(client(&f));
-        // a line with no id (a system line, a platform that sends none)
-        let m = chat(&mut a, Platform::Twitch, "Bob", None);
-        line(&mut a, &m);
-        assert_eq!(a.status.as_deref(), Some(tr("input.follow_noid")));
-        // a name the site does not know
         by_name(&mut a, "ghost", true);
         assert_eq!(said(&mut a), "no heatsync user ghost");
-        // an odd name never reaches a url
         by_name(&mut a, "a/../b", true);
         assert_eq!(said(&mut a), "no heatsync user a/../b");
-        assert_eq!(seen_calls(&f).len(), 1);
+        assert_eq!(calls(&f).len(), 1);
     }
 }

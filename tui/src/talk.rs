@@ -241,6 +241,16 @@ pub(crate) fn drain(app: &mut App) {
         match m {
             Msg::Say(t) if t.is_empty() => {}
             Msg::Sent(c) => learn(app, c),
+            Msg::Followed { name, id, say } => {
+                let key = name.to_lowercase();
+                app.special.followed.retain(|f| f.1 != id && f.0 != key);
+                app.special.followed.push((key, id));
+                app.status = Some(say);
+            }
+            Msg::Unfollowed { id, say } => {
+                app.special.followed.retain(|f| f.1 != id);
+                app.status = Some(say);
+            }
             Msg::Missing(why, draft) => {
                 app.status = Some(why);
                 if app.line.is_empty() {

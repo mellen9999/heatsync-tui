@@ -27,6 +27,18 @@ pub(crate) enum Msg {
     Sent(Contact),
     /// the name matched nobody: why, and the command to put back in the composer.
     Missing(String, String),
+    /// a follow went through (or was already so): remember who, so `/unfollow` undoes exactly this
+    /// person, and say it.
+    Followed {
+        name: String,
+        id: String,
+        say: String,
+    },
+    /// an unfollow went through: forget them.
+    Unfollowed {
+        id: String,
+        say: String,
+    },
     /// a line for the status bar (a send's outcome, or why a load failed).
     Say(String),
 }
@@ -34,11 +46,28 @@ pub(crate) enum Msg {
 /// what a follow or unfollow came to.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Followed {
-    On,
+    /// followed; the login the server says it followed (when it says one).
+    On(Option<String>),
     Already,
     Off,
     /// the server knows nobody by that id.
     Nobody,
+}
+
+/// the login the server reports for the account it just followed: what is on screen as who was
+/// really followed, never what was typed. control characters are dropped.
+fn followed_login(v: &Value) -> Option<String> {
+    let t = v.get("target")?;
+    ["twitch_username", "kick_username", "youtube_username"]
+        .iter()
+        .filter_map(|k| t.get(k).and_then(Value::as_str))
+        .map(|n| {
+            n.chars()
+                .filter(|c| !c.is_control())
+                .take(40)
+                .collect::<String>()
+        })
+        .find(|n| !n.is_empty())
 }
 
 /// an id the follow route takes: its own shape, checked before it goes into a path.
@@ -222,7 +251,7 @@ impl Client {
         }
         let (st, v) = self.call(if on { "POST" } else { "DELETE" }, &path, None)?;
         match (st, on) {
-            (200, true) => Ok(Followed::On),
+            (200, true) => Ok(Followed::On(followed_login(&v))),
             (200, false) => Ok(Followed::Off),
             // the site's own "already following" answer
             (409, true) => Ok(Followed::Already),
