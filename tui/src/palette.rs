@@ -200,7 +200,7 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Offline => ("○", s.fg(Color::White)),
         K::Category => ("→", s.fg(Color::Cyan)),
         K::Notice => ("»", s.fg(Color::Cyan)),
-        K::Spike => ("▲", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
+        K::Spike | K::Hype => ("▲", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
         K::Mod => ("×", s.fg(Color::Red)),
         K::Announce(t) => (
             "!",

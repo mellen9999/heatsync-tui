@@ -26,12 +26,12 @@ pub(crate) fn of(m: &Message, pinged: bool) -> Option<Fill> {
     if let Some(n) = &m.note {
         use NoteKind as K;
         return match n.kind {
-            K::Live | K::Offline | K::Category => Some(Fill::Olive),
-            K::Raid => Some(Fill::Purple),
+            K::Live | K::Offline | K::Category | K::Hype => Some(Fill::Olive),
+            K::Raid | K::Ritual => Some(Fill::Purple),
             K::Sub | K::Gift | K::Cheer | K::Streak | K::Milestone | K::Charity => Some(Fill::Navy),
             K::ModAnniv => Some(Fill::Green),
             K::Redeem | K::Announce(_) => Some(Fill::Teal),
-            K::Notice | K::Spike | K::Mod | K::Ritual | K::Mode => None,
+            K::Notice | K::Spike | K::Mod | K::Mode => None,
         };
     }
     if m.extra.first {
@@ -112,6 +112,17 @@ mod tests {
         first.extra.first = true;
         assert_eq!(of(&first, false), Some(Fill::Purple));
         assert_eq!(of(&msg(), false), None, "plain chat never gets a fill");
+    }
+
+    #[test]
+    fn a_new_chatters_ritual_is_purple_and_a_hype_train_is_olive() {
+        assert_eq!(of(&note(NoteKind::Ritual), false), Some(Fill::Purple));
+        assert_eq!(of(&note(NoteKind::Hype), false), Some(Fill::Olive));
+        assert_eq!(
+            of(&note(NoteKind::Spike), false),
+            None,
+            "a heat spike stays plain"
+        );
     }
 
     #[test]

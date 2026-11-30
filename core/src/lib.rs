@@ -296,8 +296,10 @@ pub enum NoteKind {
     Category,
     /// announcement or generic system notice.
     Notice,
-    /// heat spike / hype train — chat is going off.
+    /// heat spike — chat is going off.
     Spike,
+    /// a twitch hype train starting or ending.
+    Hype,
     /// moderation: ban / timeout / chat clear.
     Mod,
     /// a streamer announcement, tinted by the color they picked.

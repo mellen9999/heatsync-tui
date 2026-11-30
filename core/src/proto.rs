@@ -1309,7 +1309,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
             channel,
             String::new(),
             None,
-            NoteKind::Spike,
+            NoteKind::Hype,
             trf(
                 "proto.hype_start",
                 &[("level", &n("level").max(1).to_string())],
@@ -1321,7 +1321,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
             channel,
             String::new(),
             None,
-            NoteKind::Spike,
+            NoteKind::Hype,
             trf(
                 "proto.hype_end",
                 &[("level", &n("level").max(1).to_string())],
@@ -2821,6 +2821,17 @@ mod tests {
                 (Platform::Kick, "xqc".into())
             ])
         );
+    }
+
+    #[test]
+    fn hype_train_frames_are_hype_not_spike() {
+        for t in ["stream:hype-start", "stream:hype-end"] {
+            let raw = format!(r##"{{"type":"{t}","platform":"twitch","channel":"c"}}"##);
+            match parse(&raw) {
+                Event::Chat(l) => assert_eq!(l.note.unwrap().kind, NoteKind::Hype),
+                _ => panic!(),
+            }
+        }
     }
 
     #[test]

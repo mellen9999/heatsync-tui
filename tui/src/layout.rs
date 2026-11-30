@@ -541,6 +541,12 @@ fn layout_text_in(
         match seg {
             Segment::Text(t) => {
                 for w in t.split(' ') {
+                    if crate::linkstyle::is_link(w) {
+                        let st =
+                            crate::linkstyle::style(text_hue, b.cut, crate::zebra::console(mode));
+                        b.word(w, st);
+                        continue;
+                    }
                     match tags {
                         Some((p, tag)) => tagged_word(b, w, text_hue, p, tag),
                         None => b.word(w, text_hue),
@@ -1052,6 +1058,27 @@ mod wrap_tests {
             heat: 0.0,
             uid: None,
         }
+    }
+
+    #[test]
+    fn a_link_word_is_blue_and_underlined_and_the_rest_is_not() {
+        let set = EmoteSet::new();
+        let rows = layout_message(
+            &msg("see https://example.com/a ok"),
+            &set,
+            EmoteMode::Text,
+            60,
+            &Look::default(),
+        );
+        let sp = &rows[0].line.spans;
+        let link = sp
+            .iter()
+            .find(|s| s.content.contains("example.com"))
+            .unwrap();
+        assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
+        assert_ne!(link.style.fg, Some(Color::White));
+        let ok = sp.iter().find(|s| s.content.contains("ok")).unwrap();
+        assert!(!ok.style.add_modifier.contains(Modifier::UNDERLINED));
     }
 
     #[test]

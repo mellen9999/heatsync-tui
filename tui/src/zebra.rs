@@ -31,7 +31,7 @@ pub(crate) fn striped(m: &Message, me: &[String], on: bool) -> bool {
 }
 
 /// is this the linux console (text, or the framebuffer tier)?
-fn console(mode: EmoteMode) -> bool {
+pub(crate) fn console(mode: EmoteMode) -> bool {
     static TTY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     matches!(mode, EmoteMode::Fb(_))
         || *TTY.get_or_init(|| std::env::var("TERM").is_ok_and(|t| t == "linux"))

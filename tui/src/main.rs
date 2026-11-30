@@ -35,6 +35,7 @@ mod keyhelp;
 mod kick;
 mod lang;
 mod layout;
+mod linkstyle;
 mod mentions;
 mod modcmd;
 mod net;
