@@ -421,3 +421,5 @@ draw.h_scroll=rulla
 keys.scroll=rulla chatten en sida bakåt (pgdn framåt)
 keys.half=rulla en halv sida (ctrl+u bakåt, ctrl+d framåt)
 keys.edge=g: äldsta raden · G: tillbaka till live
+draw.h_read=läst
+keys.readline=r: till läst-linjen (den röda strecket där du slutade) · R: ta bort den

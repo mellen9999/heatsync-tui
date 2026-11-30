@@ -421,3 +421,5 @@ draw.h_scroll=scroll
 keys.scroll=scroll back a page (pgdn goes forward)
 keys.half=scroll half a page (ctrl+u back, ctrl+d forward)
 keys.edge=g: oldest line · G: back to live
+draw.h_read=read
+keys.readline=r: jump to the read line (the red rule where you stopped reading) · R: clear it

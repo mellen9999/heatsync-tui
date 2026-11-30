@@ -358,6 +358,15 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 }
             }
         }
+        // where reading stopped: one red rule between the last line read and the first new one
+        if n > 0 && ch.read == Some(scroll::abs_of(ch.seq, ch.messages.len(), end - 1 - n)) {
+            if used < cap {
+                plan.push(vec![crate::pager::read_rule(body.width)]);
+                used += 1;
+            } else {
+                break;
+            }
+        }
         let h: usize = rows.iter().map(|r| r.h as usize).sum();
         if used + h > cap {
             // the newest message alone can exceed the pane — keep its tail.
@@ -878,6 +887,14 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     // a temporary tab is the one thing that goes away unless you act: its key leads
     if app.channels.get(app.focus).is_some_and(|c| c.temp) {
         spans.extend(hint("s", "draw.h_keep"));
+    }
+    // a read line with new lines under it: its key
+    if app
+        .channels
+        .get(app.focus)
+        .is_some_and(|c| c.read.is_some_and(|a| a + 1 < c.seq && c.view.is_none()))
+    {
+        spans.extend(hint("r", "draw.h_read"));
     }
     for pair in [
         hint("jk", "draw.h_chan"),

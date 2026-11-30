@@ -528,6 +528,9 @@ pub struct Channel {
     /// scrolled back: the absolute number (see [`scroll`]) of the newest line in view.
     /// `None` = following live. new lines never move it.
     pub view: Option<u64>,
+    /// where reading stopped when the tab was last left: the absolute number of the newest
+    /// line read. lines after it are new.
+    pub read: Option<u64>,
     cap: usize,
     /// ids of the lines already drawn here — see [`Shown`].
     shown: Shown,
@@ -564,6 +567,7 @@ impl Channel {
             pin_dismissed: None,
             seq: 0,
             view: None,
+            read: None,
             cap,
             names: Default::default(),
             shown: Shown {
@@ -631,6 +635,14 @@ impl Channel {
         self.pin
             .as_ref()
             .filter(|p| self.pin_dismissed.as_deref() != Some(p.id.as_str()))
+    }
+
+    /// the tab is being left: the newest line is the last one read — unless the view is
+    /// scrolled back, then nothing newer was seen and the mark stays where it was.
+    pub fn mark_read(&mut self) {
+        if self.view.is_none() && !self.messages.is_empty() {
+            self.read = Some(self.seq - 1);
+        }
     }
 
     /// hide the current pin (a newer one will show again). false = none shown.

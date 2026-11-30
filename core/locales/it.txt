@@ -421,3 +421,5 @@ draw.h_scroll=scorri
 keys.scroll=scorri la chat indietro di una pagina (pgdn avanti)
 keys.half=scorri di mezza pagina (ctrl+u indietro, ctrl+d avanti)
 keys.edge=g: la riga più vecchia · G: torna al live
+draw.h_read=letto
+keys.readline=r: vai alla riga di lettura (la riga rossa dove ti eri fermato) · R: cancellala

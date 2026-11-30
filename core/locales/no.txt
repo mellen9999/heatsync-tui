@@ -421,3 +421,5 @@ draw.h_scroll=rull
 keys.scroll=rull chatten en side tilbake (pgdn fram)
 keys.half=rull en halv side (ctrl+u tilbake, ctrl+d fram)
 keys.edge=g: eldste linje · G: tilbake til live
+draw.h_read=lest
+keys.readline=r: til lest-linjen (den røde streken der du sluttet) · R: fjern den

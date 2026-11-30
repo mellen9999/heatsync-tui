@@ -421,3 +421,5 @@ draw.h_scroll=tatal
 keys.scroll=tatal sembang satu halaman ke belakang (pgdn ke depan)
 keys.half=tatal setengah halaman (ctrl+u ke belakang, ctrl+d ke depan)
 keys.edge=g: baris tertua · G: kembali ke langsung
+draw.h_read=dibaca
+keys.readline=r: lompat ke garisan baca (garisan merah tempat anda berhenti) · R: padam

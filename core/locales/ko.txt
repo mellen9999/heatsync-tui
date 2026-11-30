@@ -421,3 +421,5 @@ draw.h_scroll=스크롤
 keys.scroll=채팅을 한 페이지 뒤로 (pgdn 앞으로)
 keys.half=반 페이지 스크롤 (ctrl+u 뒤로, ctrl+d 앞으로)
 keys.edge=g: 가장 오래된 줄 · G: 실시간으로
+draw.h_read=읽음
+keys.readline=r: 읽은 위치 선으로 이동 (읽다 멈춘 곳의 빨간 선) · R: 지우기

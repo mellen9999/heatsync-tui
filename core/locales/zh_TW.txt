@@ -421,3 +421,5 @@ draw.h_scroll=捲動
 keys.scroll=聊天向後捲動一頁 (pgdn 向前)
 keys.half=捲動半頁 (ctrl+u 向後, ctrl+d 向前)
 keys.edge=g: 最早的一行 · G: 回到直播
+draw.h_read=已讀
+keys.readline=r: 跳到已讀線 (你停下閱讀處的紅線) · R: 清除

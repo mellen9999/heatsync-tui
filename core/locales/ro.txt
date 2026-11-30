@@ -421,3 +421,5 @@ draw.h_scroll=derulare
 keys.scroll=derulează chatul o pagină înapoi (pgdn înainte)
 keys.half=derulează o jumătate de pagină (ctrl+u înapoi, ctrl+d înainte)
 keys.edge=g: cea mai veche linie · G: înapoi la live
+draw.h_read=citit
+keys.readline=r: sari la linia de citit (linia roșie unde ai rămas) · R: șterge-o

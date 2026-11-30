@@ -23,7 +23,9 @@ pub(crate) enum Flow {
 /// normal mode) they walk the channel list the eye is looking at.
 pub(crate) fn handle_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let rev = app.line.history_rev();
+    let from = crate::pager::tab_id(app);
     let flow = handle_key_inner(app, k);
+    crate::pager::left(app, from);
     if app.line.history_rev() != rev {
         crate::config::save_history(app.line.history());
     }
@@ -173,6 +175,13 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::PageDown => scrollback(app, Step::Page(1)),
         KeyCode::Char('u') if ctrl => scrollback(app, Step::Half(-1)),
         KeyCode::Char('d') if ctrl => scrollback(app, Step::Half(1)),
+        KeyCode::Char('r') => scrollback(app, Step::ReadLine),
+        KeyCode::Char('R') => {
+            if let Some(ch) = app.channels.get_mut(app.focus) {
+                ch.read = None;
+            }
+            Flow::Continue
+        }
         KeyCode::Char('g') | KeyCode::Home => scrollback(app, Step::Top),
         KeyCode::Char('G') | KeyCode::End => scrollback(app, Step::Live),
         // j/l/down/right/tab → next channel; k/h/up/left/shift-tab → previous.

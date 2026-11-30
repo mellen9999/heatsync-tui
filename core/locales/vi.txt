@@ -421,3 +421,5 @@ draw.h_scroll=cuộn
 keys.scroll=cuộn chat ngược một trang (pgdn đi tới)
 keys.half=cuộn nửa trang (ctrl+u ngược, ctrl+d tới)
 keys.edge=g: dòng cũ nhất · G: về trực tiếp
+draw.h_read=đã đọc
+keys.readline=r: nhảy tới vạch đã đọc (vạch đỏ nơi bạn dừng lại) · R: xóa vạch

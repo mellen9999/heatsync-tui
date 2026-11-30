@@ -421,3 +421,5 @@ draw.h_scroll=kaydır
 keys.scroll=sohbeti bir sayfa geri kaydır (pgdn ileri)
 keys.half=yarım sayfa kaydır (ctrl+u geri, ctrl+d ileri)
 keys.edge=g: en eski satır · G: canlıya dön
+draw.h_read=okunan
+keys.readline=r: okundu çizgisine git (kaldığın yerdeki kırmızı çizgi) · R: temizle

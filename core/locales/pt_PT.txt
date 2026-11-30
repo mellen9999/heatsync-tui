@@ -421,3 +421,5 @@ draw.h_scroll=deslocar
 keys.scroll=recuar uma página no chat (pgdn avança)
 keys.half=deslocar meia página (ctrl+u atrás, ctrl+d à frente)
 keys.edge=g: linha mais antiga · G: voltar ao direto
+draw.h_read=lido
+keys.readline=r: ir para a linha de lido (a linha vermelha onde parou) · R: limpar

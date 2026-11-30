@@ -421,3 +421,5 @@ draw.h_scroll=przewiń
 keys.scroll=przewiń czat o stronę wstecz (pgdn do przodu)
 keys.half=przewiń o pół strony (ctrl+u wstecz, ctrl+d do przodu)
 keys.edge=g: najstarsza linia · G: z powrotem na żywo
+draw.h_read=przeczytane
+keys.readline=r: skocz do linii przeczytanych (czerwona linia, gdzie skończyłeś) · R: usuń ją

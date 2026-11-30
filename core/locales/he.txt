@@ -421,3 +421,5 @@ draw.h_scroll=גלילה
 keys.scroll=גלילת הצ'אט עמוד אחורה (pgdn קדימה)
 keys.half=גלילת חצי עמוד (ctrl+u אחורה, ctrl+d קדימה)
 keys.edge=g: השורה הישנה ביותר · G: חזרה לשידור חי
+draw.h_read=נקרא
+keys.readline=r: קפיצה לקו הקריאה (הקו האדום שבו עצרת) · R: מחיקה

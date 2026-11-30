@@ -20,6 +20,42 @@ pub(crate) enum Step {
     Top,
     /// back to live.
     Live,
+    /// the read line, a quarter of the way down the pane.
+    ReadLine,
+}
+
+/// which tab is on screen, by what names it (indexes shift when a tab closes).
+pub(crate) type TabId = Option<(heatsync_core::TabKind, String, heatsync_core::Platform)>;
+
+pub(crate) fn tab_id(app: &App) -> TabId {
+    let c = app.channels.get(app.focus)?;
+    Some((c.kind, c.name.clone(), c.platform))
+}
+
+/// the key may have left a tab: its last-read line goes under what was read.
+pub(crate) fn left(app: &mut App, from: TabId) {
+    if from.is_none() || from == tab_id(app) {
+        return;
+    }
+    if let Some(c) = app
+        .channels
+        .iter_mut()
+        .find(|c| Some((c.kind, c.name.clone(), c.platform)) == from)
+    {
+        c.mark_read();
+    }
+}
+
+/// the read line: a thin red rule across the pane.
+pub(crate) fn read_rule(width: u16) -> crate::layout::RowPlan {
+    crate::layout::RowPlan {
+        line: ratatui::text::Line::from(ratatui::text::Span::styled(
+            "─".repeat(usize::from(width)),
+            ratatui::style::Style::new().fg(ratatui::style::Color::Red),
+        )),
+        places: Vec::new(),
+        h: 1,
+    }
 }
 
 /// move the focused tab's view. a view that reaches the newest line is live again.
@@ -44,6 +80,11 @@ pub(crate) fn go(app: &mut App, step: Step) {
         Step::Top => floor,
         Step::Page(d) => here + d * (fit - 1),
         Step::Half(d) => here + d * (fit / 2).max(1),
+        Step::ReadLine => match ch.read.and_then(|a| scroll::index_of(ch.seq, len, a)) {
+            // nothing newer than it, or no line: nowhere to go
+            Some(i) if (i as i64) < last => i as i64 + fit * 3 / 4,
+            _ => return,
+        },
     }
     .clamp(floor, last);
     ch.view = (to < last).then(|| scroll::abs_of(ch.seq, len, to as usize));

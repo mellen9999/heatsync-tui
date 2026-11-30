@@ -421,3 +421,5 @@ draw.h_scroll=i-scroll
 keys.scroll=mag-scroll pabalik ng isang pahina sa chat (pgdn pasulong)
 keys.half=mag-scroll ng kalahating pahina (ctrl+u pabalik, ctrl+d pasulong)
 keys.edge=g: pinakamatandang linya · G: balik sa live
+draw.h_read=nabasa
+keys.readline=r: pumunta sa read line (ang pulang linya kung saan ka huminto) · R: alisin

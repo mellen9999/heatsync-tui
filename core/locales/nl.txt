@@ -421,3 +421,5 @@ draw.h_scroll=scrollen
 keys.scroll=chat een pagina terugscrollen (pgdn vooruit)
 keys.half=een halve pagina scrollen (ctrl+u terug, ctrl+d vooruit)
 keys.edge=g: oudste regel · G: terug naar live
+draw.h_read=gelezen
+keys.readline=r: naar de leeslijn (de rode lijn waar je stopte) · R: wissen

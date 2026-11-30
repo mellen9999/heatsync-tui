@@ -421,3 +421,5 @@ draw.h_scroll=desplazar
 keys.scroll=retroceder una página en el chat (pgdn avanza)
 keys.half=desplazar media página (ctrl+u atrás, ctrl+d adelante)
 keys.edge=g: la línea más antigua · G: volver al directo
+draw.h_read=leído
+keys.readline=r: ir a la línea de leído (la línea roja donde lo dejaste) · R: quitarla

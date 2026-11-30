@@ -421,3 +421,5 @@ draw.h_scroll=स्क्रॉल
 keys.scroll=चैट में एक पेज पीछे (pgdn आगे)
 keys.half=आधा पेज स्क्रॉल (ctrl+u पीछे, ctrl+d आगे)
 keys.edge=g: सबसे पुरानी पंक्ति · G: वापस लाइव
+draw.h_read=पढ़ा
+keys.readline=r: पढ़ी हुई रेखा पर जाएँ (लाल रेखा जहाँ आप रुके थे) · R: हटाएँ

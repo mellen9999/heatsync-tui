@@ -421,3 +421,5 @@ draw.h_scroll=posun
 keys.scroll=posun chatu o stranu späť (pgdn dopredu)
 keys.half=posun o pol strany (ctrl+u späť, ctrl+d dopredu)
 keys.edge=g: najstarší riadok · G: späť na živé
+draw.h_read=prečítané
+keys.readline=r: na čiaru prečítaného (červená čiara, kde si skončil) · R: zmazať

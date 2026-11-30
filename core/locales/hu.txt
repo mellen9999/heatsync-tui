@@ -421,3 +421,5 @@ draw.h_scroll=görgetés
 keys.scroll=a chat görgetése egy oldallal vissza (pgdn előre)
 keys.half=fél oldal görgetése (ctrl+u vissza, ctrl+d előre)
 keys.edge=g: a legrégebbi sor · G: vissza élőre
+draw.h_read=olvasott
+keys.readline=r: ugrás az olvasottsági vonalhoz (a piros vonal, ahol abbahagytad) · R: törlés

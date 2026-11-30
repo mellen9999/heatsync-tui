@@ -421,3 +421,5 @@ draw.h_scroll=rolar
 keys.scroll=rolar o chat uma página para trás (pgdn avança)
 keys.half=rolar meia página (ctrl+u para trás, ctrl+d para a frente)
 keys.edge=g: linha mais antiga · G: voltar ao vivo
+draw.h_read=lido
+keys.readline=r: ir para a linha de lido (a linha vermelha onde você parou) · R: limpar
