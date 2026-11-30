@@ -438,3 +438,8 @@ runs.one_banned=1 persoon verbannen
 runs.one_timed_out=1 persoon in timeout
 runs.one_timed_out_or_banned=1 persoon in timeout of verbannen
 keys.run=in de berichtencursor opent enter een samengevouwen reeks timeouts of bans (nogmaals = dicht)
+chain.footer=reactiethread · t of esc gaat terug · r reageert
+chain.no_thread=geen thread bij die regel
+chain.cant_thread=die regel kan geen thread worden
+draw.h_thread=thread
+keys.thread=in de berichtencursor opent t de antwoord-thread van de regel (t of esc gaat terug)

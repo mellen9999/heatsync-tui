@@ -676,6 +676,7 @@ pub(crate) mod tests {
             chat_body: Default::default(),
             page_fit: Default::default(),
             search: Default::default(),
+            thread: None,
             emote_tx,
             emote_rx,
             hist_tx,

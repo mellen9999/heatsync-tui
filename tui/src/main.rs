@@ -63,6 +63,7 @@ mod tablist;
 mod tagtests;
 mod talk;
 mod temp;
+mod thread;
 mod twitch;
 mod ytid;
 mod zebra;
@@ -225,6 +226,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             chat_body: Default::default(),
             page_fit: Default::default(),
             search: Default::default(),
+            thread: None,
             special: special::State::new(false),
             solo: None,
             unlinked: Default::default(),
@@ -458,6 +460,7 @@ fn build_live(
         chat_body: Default::default(),
         page_fit: Default::default(),
         search: Default::default(),
+        thread: None,
         special: special::State::new(ws_cli),
         solo: None,
         unlinked: Default::default(),

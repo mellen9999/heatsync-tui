@@ -9,6 +9,7 @@
 
 pub mod block;
 pub mod blockid;
+pub mod chain;
 pub mod clip;
 pub mod cmds;
 pub mod complete;
@@ -398,6 +399,9 @@ pub struct Extra {
     /// a person timed out or banned: this row stands for that, and joins the run above it
     /// (see [`runs`]).
     pub run: Option<Box<runs::Run>>,
+    /// the id of the line this one answers, and of the first line of its chain (see [`chain`]).
+    pub parent: String,
+    pub root: String,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human

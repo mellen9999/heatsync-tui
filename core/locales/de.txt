@@ -438,3 +438,8 @@ runs.one_banned=1 Person gebannt
 runs.one_timed_out=1 Person im Timeout
 runs.one_timed_out_or_banned=1 Person im Timeout oder gebannt
 keys.run=im nachrichtencursor öffnet enter eine zusammengefasste reihe von timeouts oder bans (nochmal = zu)
+chain.footer=antwort-thread · t oder esc geht zurück · r antwortet
+chain.no_thread=kein Thread bei dieser Zeile
+chain.cant_thread=diese Zeile hat keinen Thread
+draw.h_thread=thread
+keys.thread=im nachrichtencursor öffnet t den antwort-thread der zeile (t oder esc zurück)

@@ -382,6 +382,7 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             if app.search.on.is_some() {
                 crate::searchkeys::close(app);
             }
+            app.thread = None;
             Flow::Continue
         }
         _ => Flow::Continue,
@@ -1567,8 +1568,42 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         link_list_key(app, k.code);
         return Flow::Continue;
     }
+    // inside a thread the lines are the chain's: the cursor walks those, `t` / esc go back to the tab
+    if app.thread.is_some() {
+        match k.code {
+            KeyCode::Esc | KeyCode::Char('t') => {
+                app.thread = None;
+                return Flow::Continue;
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                crate::thread::step(app, 1);
+                return Flow::Continue;
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                crate::thread::step(app, -1);
+                return Flow::Continue;
+            }
+            KeyCode::Char('d') if ctrl => {
+                crate::thread::step(app, half);
+                return Flow::Continue;
+            }
+            KeyCode::Char('u') if ctrl => {
+                crate::thread::step(app, -half);
+                return Flow::Continue;
+            }
+            KeyCode::Char('g') | KeyCode::Home => {
+                crate::thread::step(app, i64::MIN);
+                return Flow::Continue;
+            }
+            _ => {}
+        }
+    }
     match k.code {
-        KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('G') => app.mode = InputMode::Normal,
+        KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('G') => {
+            app.thread = None;
+            app.mode = InputMode::Normal;
+        }
+        KeyCode::Char('t') => crate::thread::open(app),
         KeyCode::Char('d') if ctrl => mv(app, half),
         KeyCode::Char('u') if ctrl => mv(app, -half),
         KeyCode::Char('j') | KeyCode::Down => mv(app, 1),

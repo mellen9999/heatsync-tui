@@ -438,3 +438,8 @@ runs.one_banned=1 person bannet
 runs.one_timed_out=1 person fikk timeout
 runs.one_timed_out_or_banned=1 person fikk timeout eller ban
 keys.run=i meldingsmarkøren åpner enter en samlet rekke timeouts eller bans (igjen = lukker)
+chain.footer=svartråd · t eller esc går tilbake · r svarer
+chain.no_thread=ingen tråd på den linjen
+chain.cant_thread=den linjen kan ikke få tråd
+draw.h_thread=tråd
+keys.thread=i meldingsmarkøren åpner t linjens svartråd (t eller esc går tilbake)

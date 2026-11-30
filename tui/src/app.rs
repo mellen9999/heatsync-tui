@@ -149,6 +149,8 @@ pub(crate) struct App {
     pub(crate) reply: Option<(String, String)>,
     /// rows the chat pane had at the last draw — half a page for ctrl-d/u.
     pub(crate) view_h: std::cell::Cell<u16>,
+    /// the open reply thread: the root line's id (thread.rs).
+    pub(crate) thread: Option<String>,
     /// the chat search: what was typed, and where the view was before.
     pub(crate) search: crate::find::Search,
     /// whole messages the chat pane held at the last draw — one page for pgup/pgdn.

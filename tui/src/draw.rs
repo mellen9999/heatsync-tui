@@ -313,11 +313,17 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         ))
     };
     let find = app.search.on.as_ref();
+    let thread = crate::thread::ids(app);
     for (n, m) in ch
         .messages
         .range(..end)
         .rev()
         .filter(|m| find.is_none_or(|f| f.test(m)))
+        .filter(|m| {
+            thread
+                .as_ref()
+                .is_none_or(|t| m.id.as_deref().is_some_and(|i| t.contains(i)))
+        })
         .enumerate()
     {
         // a stream row names the streamer: colour + paint resolved here, every
@@ -373,6 +379,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         // where reading stopped: one red rule between the last line read and the first new one
         if n > 0
             && find.is_none()
+            && thread.is_none()
             && ch.read == Some(scroll::abs_of(ch.seq, ch.messages.len(), end - 1 - n))
         {
             if used < cap {
@@ -862,6 +869,17 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     };
     let mut spans = vec![Span::styled(" heatsync ", palette::TAG)];
     // message cursor: how much arrived while parked, and the keys that work here.
+    if app.mode == InputMode::Cursor && app.thread.is_some() {
+        spans.push(Span::styled(
+            format!(" {}", tr("chain.footer")),
+            palette::DIM_TAG,
+        ));
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
     if app.mode == InputMode::Cursor {
         if let Some(ch) = app.channels.get(app.focus) {
             let newer = scroll::newer(ch.seq, ch.messages.len(), app.cursor);
@@ -873,6 +891,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         for pair in [
             hint("jk", "draw.h_move"),
             hint("r", "draw.h_reply"),
+            hint("t", "draw.h_thread"),
             hint("y", "draw.h_yank"),
             hint("d", "draw.h_delete"),
             hint("b", "draw.h_block_emote"),
@@ -883,6 +902,16 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
         }
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
+    // a thread left open past the cursor: that, and the way out
+    if app.thread.is_some() && app.mode != InputMode::Search {
+        spans.push(Span::styled(
+            format!(" {}  ", tr("draw.h_thread")),
+            palette::DIM_TAG,
+        ));
+        spans.extend(hint("esc", "draw.h_clear"));
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
     }
