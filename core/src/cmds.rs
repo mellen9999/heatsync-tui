@@ -192,30 +192,35 @@ pub fn find(verb: &str) -> Option<&'static Spec> {
     TABLE.iter().find(|s| s.is(&v))
 }
 
-/// the commands the typed word (no slash) narrows to: a name that starts with it, then an alias that
-/// starts with it, then a name or alias that contains it. the empty word lists them all, in table order.
+/// the commands the typed word (no slash) narrows to, best first: the exact name, the exact alias,
+/// names that start with it, aliases that start with it, then names or aliases that contain it;
+/// alphabetical inside each step. the empty word lists them all, in table order.
 pub fn matching(word: &str) -> Vec<&'static Spec> {
     let w = word.to_lowercase();
-    let names = |s: &Spec| std::iter::once(s.name).chain(s.aliases.iter().copied());
-    let mut out: Vec<&Spec> = TABLE.iter().filter(|s| s.name.starts_with(&w)).collect();
-    for pass in 0..2 {
-        for s in TABLE {
-            if out.iter().any(|o| std::ptr::eq(*o, s)) {
-                continue;
-            }
-            let hit = names(s).any(|n| {
-                if pass == 0 {
-                    n.starts_with(&w)
-                } else {
-                    n.contains(&w)
-                }
-            });
-            if hit {
-                out.push(s);
-            }
-        }
+    if w.is_empty() {
+        return TABLE.iter().collect();
     }
-    out
+    let rank = |s: &Spec| -> Option<u8> {
+        if s.name == w {
+            Some(0)
+        } else if s.aliases.contains(&w.as_str()) {
+            Some(1)
+        } else if s.name.starts_with(&w) {
+            Some(2)
+        } else if s.aliases.iter().any(|a| a.starts_with(&w)) {
+            Some(3)
+        } else if s.name.contains(&w) || s.aliases.iter().any(|a| a.contains(&w)) {
+            Some(4)
+        } else {
+            None
+        }
+    };
+    let mut out: Vec<(u8, &Spec)> = TABLE
+        .iter()
+        .filter_map(|s| rank(s).map(|r| (r, s)))
+        .collect();
+    out.sort_by_key(|(r, s)| (*r, s.name));
+    out.into_iter().map(|(_, s)| s).collect()
 }
 
 #[cfg(test)]
@@ -257,9 +262,14 @@ mod tests {
     fn matching_puts_prefixes_first_then_contains() {
         let names = |w: &str| matching(w).iter().map(|s| s.name).collect::<Vec<_>>();
         assert_eq!(names("ti"), ["timeout", "mentions", "unban"]);
-        assert_eq!(names("un"), ["unblock", "unban"]);
+        assert_eq!(names("un"), ["unban", "unblock"]);
         assert_eq!(names("bl"), ["block", "blocked", "unblock"]);
         assert_eq!(names("exit"), ["quit"]);
+        // the exact name leads, then what it starts
+        assert_eq!(names("me")[0], "me");
+        assert_eq!(names("op")[0], "op");
+        assert_eq!(names("w")[0], "w");
+        assert_eq!(names("j")[0], "join", "an exact alias leads");
         assert_eq!(names("")[0], "join");
         assert!(names("zzz").is_empty());
     }

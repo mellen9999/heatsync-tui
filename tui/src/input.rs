@@ -775,9 +775,12 @@ fn close_channel(app: &mut App) {
 /// everything else (mod actions, /me) goes to the platform verbatim.
 fn send_focused(app: &mut App) -> Flow {
     let reply = app.reply.as_ref().map(|(id, _)| id.clone());
+    // only a line that goes out as chat takes the reply target with it; a command that sends
+    // nothing (`/help`, `/join`) leaves it where it was
+    let chat = matches!(slash::parse(&app.line.text()), slash::Cmd::Send(_));
     let flow = send_line(app, reply);
     // the line went (the composer emptied) — the reply went with it.
-    if app.line.is_empty() {
+    if chat && app.line.is_empty() {
         app.reply = None;
     }
     flow
@@ -2020,7 +2023,7 @@ mod send_tests {
         keys(&mut a, "/un");
         press(&mut a, KeyCode::Down, KeyModifiers::NONE);
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
-        assert_eq!(a.line.text(), "/unban ");
+        assert_eq!(a.line.text(), "/unblock ");
     }
 
     #[test]
@@ -2049,6 +2052,117 @@ mod send_tests {
         assert!(a.tab_pick.is_none());
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
         assert!(a.status.is_none(), "nothing ran");
+    }
+
+    #[test]
+    fn the_exact_name_is_the_pick_and_me_goes_out_as_it_always_did() {
+        // /op and /w pick themselves, not /open or /whispers
+        for (typed_text, want) in [("/op", "/op "), ("/w", "/w "), ("/j", "/join ")] {
+            let (mut a, rx, trx, _ntx) = merged();
+            keys(&mut a, typed_text);
+            press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+            assert_eq!(a.line.text(), want);
+            assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+        }
+        // a bare /me is the platform's line, as with the list closed
+        let (mut a, rx, trx, _ntx) = merged();
+        keys(&mut a, "/me");
+        assert!(rows(&a)[0].starts_with(" /me "), "{:?}", rows(&a));
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.line.is_empty());
+        assert_eq!((trx.try_iter().count(), rx.try_iter().count()), (1, 1));
+        // and /me hi goes as before
+        keys(&mut a, "/me hi");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(trx.try_iter().count(), 1);
+    }
+
+    #[test]
+    fn a_slash_that_is_not_followed_by_a_letter_is_text_and_opens_no_list() {
+        for line in ["/3", "/:)", "/ツ", "/ hello", "/3 apples"] {
+            let (mut a, _rx, trx, _ntx) = merged();
+            keys(&mut a, line);
+            assert!(a.tab_pick.is_none(), "{line} opened a list");
+            press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+            assert!(a.line.is_empty(), "{line} was not sent");
+            assert_eq!(trx.try_iter().count(), 1, "{line}");
+            assert!(a
+                .status
+                .as_deref()
+                .is_none_or(|s| !s.contains("not a command")));
+        }
+        // a letter word that is nothing refuses, even through /r/foo
+        let (mut a, _rx, trx, _ntx) = merged();
+        keys(&mut a, "/r/foo");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "/r/foo");
+        assert_eq!(trx.try_iter().count(), 0);
+    }
+
+    #[test]
+    fn a_command_that_sends_nothing_leaves_the_reply_target_alone() {
+        let (mut a, _rx, trx, _ntx) = merged();
+        a.reply = Some(("m1".into(), "bob".into()));
+        typed(&mut a, "/help");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.line.is_empty());
+        assert!(a.reply.is_some(), "/help took the reply target");
+        assert_eq!(trx.try_iter().count(), 0);
+        // a chat line still takes it
+        keys(&mut a, "hi");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.reply.is_none());
+    }
+
+    #[test]
+    fn case_and_trailing_spaces_do_not_stop_a_command() {
+        let (mut a, rx, trx, _ntx) = merged();
+        keys(&mut a, "/KEEP  ");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.line.is_empty(), "ran");
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+        keys(&mut a, "/KEEP");
+        assert!(a.tab_pick.is_some());
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.line.is_empty(), "ran with the list open too");
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+    }
+
+    #[test]
+    fn the_list_and_the_reply_target_and_the_tab_and_backspace() {
+        let (mut a, rx, trx, _ntx) = merged();
+        // a reply target set while the list opens survives the pick
+        a.reply = Some(("m1".into(), "bob".into()));
+        keys(&mut a, "/ti");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "/timeout ");
+        assert!(a.reply.is_some());
+        // backspace to an empty box closes it
+        typed(&mut a, "");
+        keys(&mut a, "/");
+        assert!(a.tab_pick.is_some());
+        press(&mut a, KeyCode::Backspace, KeyModifiers::NONE);
+        assert!(a.line.is_empty() && a.tab_pick.is_none());
+        // a tab switched under an open list closes it; nothing is sent, the draft stays
+        keys(&mut a, "/ti");
+        assert!(a.tab_pick.is_some());
+        a.focus = 1;
+        assert!(drop_stale_list(&mut a));
+        assert!(a.tab_pick.is_none());
+        assert_eq!(a.line.text(), "/ti");
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+    }
+
+    #[test]
+    fn the_list_draws_in_a_narrow_and_a_short_terminal() {
+        use ratatui::{backend::TestBackend, Terminal};
+        for (w, h) in [(20u16, 24u16), (80, 5), (20, 5), (1, 1)] {
+            let (mut a, _rx, _trx, _ntx) = merged();
+            keys(&mut a, "/");
+            assert!(a.tab_pick.is_some());
+            let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+            t.draw(|f| crate::draw::ui(f, &a)).unwrap();
+        }
     }
 
     #[test]

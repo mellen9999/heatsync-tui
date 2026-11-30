@@ -59,6 +59,7 @@ impl Pick {
             .unwrap_or("");
         let end = 1 + word.chars().count();
         if text.starts_with("//")
+            || !word.is_empty() && !word.starts_with(|c: char| c.is_ascii_alphabetic())
             || cursor > end
             || text.chars().nth(1).is_some_and(char::is_whitespace)
         {
@@ -94,7 +95,8 @@ impl Pick {
         let s = specs[self.sel];
         let typed = text.trim().to_lowercase();
         let alone = s.args.is_empty() || s.args.starts_with('[');
-        alone
+        // /me goes out as typed, so a bare `/me` is as complete as it gets
+        (alone || s.route == cmds::Route::Say)
             && std::iter::once(&s.name)
                 .chain(s.aliases)
                 .any(|n| typed == format!("/{n}"))

@@ -80,8 +80,9 @@ pub fn parse(input: &str) -> Cmd {
     let mut it = body.splitn(2, char::is_whitespace);
     let verb = it.next().unwrap_or_default().to_lowercase();
     let arg = it.next().map(str::trim).filter(|s| !s.is_empty());
-    if verb.is_empty() {
-        return Cmd::Send(line.to_string()); // a bare slash is just text
+    // a command word starts with a letter (the site's rule): `/`, `/ x`, `/:)`, `/3`, `/ツ` are text
+    if !verb.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return Cmd::Send(line.to_string());
     }
     let Some(spec) = crate::cmds::find(&verb) else {
         return Cmd::Unknown(format!("/{verb}"));
@@ -358,6 +359,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn only_a_slash_and_a_letter_is_a_command_word() {
+        for line in ["/", "/ text", "/:)", "/3", "/ツ", "/_x", "/?"] {
+            assert_eq!(parse(line), Cmd::Send(line.into()), "{line}");
+        }
+        // `/r/foo` is the word `r/foo`: no command, refused like the site's orphan slash
+        assert_eq!(parse("/r/foo"), Cmd::Unknown("/r/foo".into()));
     }
 
     #[test]
