@@ -415,4 +415,5 @@ send.fan_quiet=inget svar från {on}
 send.fan_refused=nekades på {on}: {why}
 send.fan_sent=skickat på {on}
 tab.temp=temp
+temp.bad=inte en kanal: {name}
 temp.opened=tillfällig flik · s behåller den

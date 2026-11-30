@@ -415,4 +415,5 @@ send.fan_quiet={on} से कोई जवाब नहीं
 send.fan_refused={on} ने मना किया: {why}
 send.fan_sent={on} पर भेजा गया
 tab.temp=अस्थायी
+temp.bad=चैनल नहीं: {name}
 temp.opened=अस्थायी टैब · s इसे रखता है

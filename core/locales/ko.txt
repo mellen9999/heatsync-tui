@@ -415,4 +415,5 @@ send.fan_quiet={on} 응답 없음
 send.fan_refused={on} 거부: {why}
 send.fan_sent={on}에 전송됨
 tab.temp=임시
+temp.bad=채널이 아님: {name}
 temp.opened=임시 탭 · s로 보관

@@ -15,16 +15,28 @@ fn find(app: &App) -> Option<usize> {
 /// look at a channel. a tab that already covers it (saved or temp) is just
 /// selected; otherwise it takes the temp slot, replacing any earlier temp.
 pub(crate) fn open(app: &mut App, tok: &str) {
-    let Some(sub) = parse_tab(tok).into_iter().next() else {
+    // every `+`-joined feed of the token, by the one parser the config's `channels=` uses. a token
+    // with a part that names nothing (`a+kick:`) is refused whole, never half-opened
+    let subs = parse_tab(tok);
+    let parts = tok
+        .split(|c: char| c == '+' || c.is_whitespace())
+        .filter(|s| !s.trim().is_empty())
+        .filter(|s| crate::parse_sub(s.trim()).1.is_empty())
+        .count();
+    if subs.is_empty() || parts > 0 {
+        app.status = Some(trf("temp.bad", &[("name", tok.trim())]));
         return;
-    };
-    let (platform, name) = sub.clone();
-    if let Some(i) = app.channels.iter().position(|c| c.matches(platform, &name)) {
+    }
+    if let Some(i) = app
+        .channels
+        .iter()
+        .position(|c| subs.iter().any(|(p, n)| c.matches(*p, n)))
+    {
         app.focus = i;
         return;
     }
     drop_temp(app);
-    input::add_tab(app, &[sub], true);
+    input::add_tab(app, &subs, true);
     // said once, as the tab opens: it goes away unless kept
     app.status = Some(tr("temp.opened").into());
 }

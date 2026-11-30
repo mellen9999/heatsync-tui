@@ -415,4 +415,5 @@ send.fan_quiet={on} 無回應
 send.fan_refused={on} 拒絕: {why}
 send.fan_sent=已傳送到 {on}
 tab.temp=暫時
+temp.bad=不是頻道: {name}
 temp.opened=暫時分頁 · s 保留

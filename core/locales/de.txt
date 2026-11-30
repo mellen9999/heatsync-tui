@@ -415,4 +415,5 @@ send.fan_quiet=keine antwort von {on}
 send.fan_refused=abgelehnt bei {on}: {why}
 send.fan_sent=gesendet an {on}
 tab.temp=temp
+temp.bad=kein kanal: {name}
 temp.opened=temporärer tab · s behält ihn

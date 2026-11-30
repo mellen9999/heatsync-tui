@@ -415,4 +415,5 @@ send.fan_quiet=brak odpowiedzi z {on}
 send.fan_refused=odrzucono na {on}: {why}
 send.fan_sent=wysłano na {on}
 tab.temp=tymcz.
+temp.bad=to nie kanał: {name}
 temp.opened=karta tymczasowa · s ją zachowuje

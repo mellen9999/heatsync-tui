@@ -415,4 +415,5 @@ send.fan_quiet=tak ada kabar dari {on}
 send.fan_refused=ditolak di {on}: {why}
 send.fan_sent=terkirim ke {on}
 tab.temp=sementara
+temp.bad=bukan kanal: {name}
 temp.opened=tab sementara · s menyimpannya

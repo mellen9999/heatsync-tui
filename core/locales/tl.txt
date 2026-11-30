@@ -415,4 +415,5 @@ send.fan_quiet=walang sagot mula sa {on}
 send.fan_refused=tinanggihan sa {on}: {why}
 send.fan_sent=naipadala sa {on}
 tab.temp=pansamantala
+temp.bad=hindi channel: {name}
 temp.opened=pansamantalang tab · s ang magpapanatili

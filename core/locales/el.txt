@@ -415,4 +415,5 @@ send.fan_quiet=καμία απάντηση από {on}
 send.fan_refused=απορρίφθηκε στο {on}: {why}
 send.fan_sent=στάλθηκε σε {on}
 tab.temp=προσωρ.
+temp.bad=δεν είναι κανάλι: {name}
 temp.opened=προσωρινή καρτέλα · το s την κρατά

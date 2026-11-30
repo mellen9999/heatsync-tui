@@ -415,4 +415,5 @@ send.fan_quiet=nincs válasz innen: {on}
 send.fan_refused=elutasítva itt: {on}: {why}
 send.fan_sent=elküldve: {on}
 tab.temp=ideigl.
+temp.bad=nem csatorna: {name}
 temp.opened=ideiglenes fül · s megtartja

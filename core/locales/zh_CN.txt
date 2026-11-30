@@ -415,4 +415,5 @@ send.fan_quiet={on} 无回应
 send.fan_refused={on} 拒绝: {why}
 send.fan_sent=已发送到 {on}
 tab.temp=临时
+temp.bad=不是频道: {name}
 temp.opened=临时标签 · s 保留

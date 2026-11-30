@@ -415,4 +415,5 @@ send.fan_quiet=intet svar fra {on}
 send.fan_refused=afvist på {on}: {why}
 send.fan_sent=sendt på {on}
 tab.temp=midl.
+temp.bad=ikke en kanal: {name}
 temp.opened=midlertidig fane · s beholder den

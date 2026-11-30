@@ -415,4 +415,5 @@ send.fan_quiet=немає відповіді від {on}
 send.fan_refused=відхилено в {on}: {why}
 send.fan_sent=надіслано в {on}
 tab.temp=тимч.
+temp.bad=не канал: {name}
 temp.opened=тимчасова вкладка · s зберігає її

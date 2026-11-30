@@ -66,3 +66,27 @@ fn opening_says_it_once_and_focusing_it_again_does_not() {
     crate::temp::open(&mut a, "forsen");
     assert_eq!(a.status, None, "already open: just focused");
 }
+
+#[test]
+fn a_merged_token_opens_one_temp_tab_with_every_feed_and_a_bad_one_opens_nothing() {
+    let mut a = app();
+    let tabs = a.channels.len();
+    crate::temp::open(&mut a, "forsen+kick:forsen2+yt:abcdefghijk");
+    assert_eq!(a.channels.len(), tabs + 1);
+    let ch = &a.channels[a.focus];
+    assert!(ch.temp && ch.merged());
+    assert_eq!(ch.subs().count(), 3);
+    assert_eq!(a.status.as_deref(), Some("temp tab · s keeps it"));
+    // a part that names nothing: refused with a line, nothing opened, the old temp tab kept
+    for bad in ["a+kick:", "kick:", "  "] {
+        a.status = None;
+        crate::temp::open(&mut a, bad);
+        assert_eq!(a.channels.len(), tabs + 1, "{bad:?}");
+        assert!(
+            a.status
+                .as_deref()
+                .is_some_and(|s| s.starts_with("not a channel")),
+            "{bad:?}"
+        );
+    }
+}

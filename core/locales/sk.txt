@@ -415,4 +415,5 @@ send.fan_quiet=bez odozvy z {on}
 send.fan_refused=odmietnuté na {on}: {why}
 send.fan_sent=odoslané na {on}
 tab.temp=dočasná
+temp.bad=nie je kanál: {name}
 temp.opened=dočasná karta · s ju uloží

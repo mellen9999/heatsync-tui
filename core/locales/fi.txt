@@ -415,4 +415,5 @@ send.fan_quiet=ei vastausta: {on}
 send.fan_refused=hylätty: {on}: {why}
 send.fan_sent=lähetetty: {on}
 tab.temp=väliaik.
+temp.bad=ei ole kanava: {name}
 temp.opened=väliaikainen välilehti · s säilyttää sen

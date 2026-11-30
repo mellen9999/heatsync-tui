@@ -415,4 +415,5 @@ send.fan_quiet=sin respuesta de {on}
 send.fan_refused=rechazado en {on}: {why}
 send.fan_sent=enviado a {on}
 tab.temp=temp
+temp.bad=no es un canal: {name}
 temp.opened=pestaña temporal · s la guarda

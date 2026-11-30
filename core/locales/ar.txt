@@ -415,4 +415,5 @@ send.fan_quiet=لا رد من {on}
 send.fan_refused=رُفض في {on}: {why}
 send.fan_sent=أُرسل إلى {on}
 tab.temp=مؤقت
+temp.bad=ليست قناة: {name}
 temp.opened=تبويب مؤقت · s يحفظه
