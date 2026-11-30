@@ -168,6 +168,7 @@ input.status_title_on=knipperende titel bij vermelding aan
 input.status_title_off=knipperende titel bij vermelding uit
 input.status_notify_on=meldingen bij vermelding aan
 input.status_notify_off=meldingen bij vermelding uit
+input.status_notify_tmux=meldingen aan — tmux heeft `set -g allow-passthrough on` nodig
 input.status_cant_delete=kan die regel niet verwijderen
 input.status_cant_reply=kan niet reageren op die regel
 input.status_copied=gekopieerd ({via}) {link}

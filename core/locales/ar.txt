@@ -168,6 +168,7 @@ input.status_title_on=وميض العنوان عند الإشارة مفعّل
 input.status_title_off=وميض العنوان عند الإشارة متوقف
 input.status_notify_on=إشعارات الإشارة مفعّلة
 input.status_notify_off=إشعارات الإشارة متوقفة
+input.status_notify_tmux=الإشعارات مفعّلة — tmux يحتاج `set -g allow-passthrough on`
 input.status_cant_delete=لا يمكن حذف هذا السطر
 input.status_cant_reply=لا يمكن الرد على هذا السطر
 input.status_copied=تم النسخ ({via}) {link}

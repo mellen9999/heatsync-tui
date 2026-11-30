@@ -168,6 +168,7 @@ input.status_title_on=titelblinken bei ping an
 input.status_title_off=titelblinken bei ping aus
 input.status_notify_on=ping-benachrichtigungen an
 input.status_notify_off=ping-benachrichtigungen aus
+input.status_notify_tmux=benachrichtigungen an — tmux braucht `set -g allow-passthrough on`
 input.status_cant_delete=diese zeile lässt sich nicht löschen
 input.status_cant_reply=auf diese zeile kann man nicht antworten
 input.status_copied=kopiert ({via}) {link}

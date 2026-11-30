@@ -168,6 +168,7 @@ input.status_title_on=anmada başlık yanıp sönmesi açık
 input.status_title_off=anmada başlık yanıp sönmesi kapalı
 input.status_notify_on=anma bildirimleri açık
 input.status_notify_off=anma bildirimleri kapalı
+input.status_notify_tmux=bildirimler açık — tmux için `set -g allow-passthrough on` gerekir
 input.status_cant_delete=bu satır silinemiyor
 input.status_cant_reply=bu satıra yanıt verilemiyor
 input.status_copied=kopyalandı ({via}) {link}

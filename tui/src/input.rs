@@ -300,14 +300,15 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Char('D') => {
             app.alerts.notify = !app.alerts.notify;
-            app.status = Some(
-                tr(if app.alerts.notify {
-                    "input.status_notify_on"
-                } else {
-                    "input.status_notify_off"
-                })
-                .into(),
-            );
+            let key = match (
+                app.alerts.notify,
+                app.alerts.notify && app.alerts.tmux_hint_due(),
+            ) {
+                (_, true) => "input.status_notify_tmux",
+                (true, _) => "input.status_notify_on",
+                (false, _) => "input.status_notify_off",
+            };
+            app.status = Some(tr(key).into());
             save_state(app);
             Flow::Continue
         }
@@ -1575,10 +1576,71 @@ mod alt_tests {
     use crossterm::event::KeyEvent;
 
     #[test]
+    fn a_w_d_typed_where_text_goes_type_the_letter_and_flip_nothing() {
+        use crate::app::InputMode as M;
+        use heatsync_core::Platform;
+        for (n, mode) in [
+            M::Insert,
+            M::Manage,
+            M::SlotPick,
+            M::SlotEdit(Platform::Twitch),
+            M::Pick,
+            M::Cursor,
+            M::Emotes,
+            M::Keys(0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            // a fresh app per key: a mode with nothing behind it (no picker open) falls back to
+            // normal on its first key, and the next letter would then be a real setting key
+            for c in ['A', 'W', 'D'] {
+                let mut a = crate::special::tests::app();
+                let before = (a.alerts.bell, a.alerts.title, a.alerts.notify);
+                a.mode = mode;
+                handle_key(&mut a, KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT));
+                assert_eq!(
+                    (a.alerts.bell, a.alerts.title, a.alerts.notify),
+                    before,
+                    "mode #{n} key {c}"
+                );
+            }
+        }
+        for mode in [M::Insert, M::SlotEdit(Platform::Twitch)] {
+            let mut a = crate::special::tests::app();
+            a.mode = mode;
+            for c in ['A', 'W', 'D'] {
+                handle_key(&mut a, KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT));
+            }
+            let typed = if mode == M::Insert {
+                a.line.text()
+            } else {
+                a.input.clone()
+            };
+            assert_eq!(typed, "AWD", "typed into the box");
+        }
+        // an open emote list closes and types, it does not toggle
+        let mut a = crate::special::tests::app();
+        a.mode = M::Insert;
+        a.tab_list = true;
+        for c in "ab".chars() {
+            handle_key(&mut a, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        }
+        handle_key(&mut a, KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        let before = (a.alerts.bell, a.alerts.title, a.alerts.notify);
+        handle_key(
+            &mut a,
+            KeyEvent::new(KeyCode::Char('A'), KeyModifiers::SHIFT),
+        );
+        assert_eq!((a.alerts.bell, a.alerts.title, a.alerts.notify), before);
+    }
+
+    #[test]
     fn a_w_d_set_the_ping_bell_title_and_notification_and_say_which() {
         use crate::alert::Bell;
         let mut a = crate::special::tests::app();
         let key = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT);
+        a.alerts.tmux = false;
         assert_eq!(a.alerts.bell, Bell::Away, "away by default");
         assert!(a.alerts.title && !a.alerts.notify, "notify is opt-in");
         handle_key(&mut a, key('A'));
@@ -1591,6 +1653,27 @@ mod alt_tests {
         handle_key(&mut a, key('D'));
         assert!(a.alerts.notify);
         assert_eq!(a.status.as_deref(), Some("ping notifications on"));
+    }
+
+    #[test]
+    fn d_inside_tmux_says_once_that_tmux_needs_passthrough() {
+        let mut a = crate::special::tests::app();
+        a.alerts.tmux = true;
+        let d = || KeyEvent::new(KeyCode::Char('D'), KeyModifiers::SHIFT);
+        handle_key(&mut a, d());
+        assert!(a.alerts.notify);
+        assert!(a
+            .status
+            .as_deref()
+            .unwrap()
+            .contains("allow-passthrough on"));
+        handle_key(&mut a, d());
+        handle_key(&mut a, d());
+        assert_eq!(
+            a.status.as_deref(),
+            Some("ping notifications on"),
+            "only the first time"
+        );
     }
 
     #[test]

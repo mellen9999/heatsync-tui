@@ -168,6 +168,7 @@ input.status_title_on=мигание заголовка при упоминан�
 input.status_title_off=мигание заголовка при упоминании выключено
 input.status_notify_on=уведомления об упоминании включены
 input.status_notify_off=уведомления об упоминании выключены
+input.status_notify_tmux=уведомления включены — tmux нужен `set -g allow-passthrough on`
 input.status_cant_delete=эту строку нельзя удалить
 input.status_cant_reply=на эту строку нельзя ответить
 input.status_copied=скопировано ({via}) {link}

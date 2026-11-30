@@ -168,6 +168,7 @@ input.status_title_on=メンション時のタイトル点滅 オン
 input.status_title_off=メンション時のタイトル点滅 オフ
 input.status_notify_on=メンション通知 オン
 input.status_notify_off=メンション通知 オフ
+input.status_notify_tmux=通知オン — tmux では `set -g allow-passthrough on` が必要です
 input.status_cant_delete=その行は削除できません
 input.status_cant_reply=その行には返信できません
 input.status_copied=コピーしました ({via}) {link}

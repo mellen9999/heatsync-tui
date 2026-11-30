@@ -168,6 +168,7 @@ input.status_title_on=nhấp nháy tiêu đề khi được nhắc đã bật
 input.status_title_off=nhấp nháy tiêu đề khi được nhắc đã tắt
 input.status_notify_on=thông báo khi được nhắc đã bật
 input.status_notify_off=thông báo khi được nhắc đã tắt
+input.status_notify_tmux=đã bật thông báo — tmux cần `set -g allow-passthrough on`
 input.status_cant_delete=không xóa được dòng đó
 input.status_cant_reply=không trả lời được dòng đó
 input.status_copied=đã sao chép ({via}) {link}

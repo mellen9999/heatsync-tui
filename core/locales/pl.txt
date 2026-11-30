@@ -168,6 +168,7 @@ input.status_title_on=miganie tytułu przy wzmiance włączone
 input.status_title_off=miganie tytułu przy wzmiance wyłączone
 input.status_notify_on=powiadomienia o wzmiance włączone
 input.status_notify_off=powiadomienia o wzmiance wyłączone
+input.status_notify_tmux=powiadomienia włączone — tmux potrzebuje `set -g allow-passthrough on`
 input.status_cant_delete=nie można usunąć tego wiersza
 input.status_cant_reply=nie można odpowiedzieć na ten wiersz
 input.status_copied=skopiowano ({via}) {link}

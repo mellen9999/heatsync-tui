@@ -232,8 +232,9 @@ pub fn parse(raw: &str) -> Event {
                 .unwrap_or_default();
             Event::Backfill(lines)
         }
-        // youtube arrives batched — live and replay share one frame type, so a
-        // batch is always a Backfill (the receiver records lines in order).
+        // youtube arrives batched, one frame type for live and replay. the server marks a
+        // subscribe's backlog `replay: true` (the site reads it the same way, `data.replay === true`):
+        // that is a Backfill. a frame without it is live, each line a Chat.
         "youtube:chat" => {
             let video = v.get("videoId").and_then(Value::as_str).unwrap_or("");
             let lines = v
@@ -241,7 +242,11 @@ pub fn parse(raw: &str) -> Event {
                 .and_then(Value::as_array)
                 .map(|arr| arr.iter().filter_map(|m| yt_line(m, video)).collect())
                 .unwrap_or_default();
-            Event::Backfill(lines)
+            if v.get("replay").and_then(Value::as_bool) == Some(true) {
+                Event::Backfill(lines)
+            } else {
+                Event::Batch(lines.into_iter().map(Event::Chat).collect())
+            }
         }
         "youtube:delete" => youtube_delete_event(&v),
         "kick-moderation" => kick_moderation_event(&v),
@@ -2249,8 +2254,27 @@ mod tests {
     }
 
     #[test]
+    fn a_youtube_frame_is_live_unless_the_server_marks_it_a_replay() {
+        let live = r#"{"type":"youtube:chat","videoId":"v","messages":[{"id":"a","user":"u","text":"hey @me"},{"id":"b","user":"w","text":"yo"}]}"#;
+        match parse(live) {
+            Event::Batch(es) => {
+                assert_eq!(es.len(), 2);
+                assert!(es.iter().all(|e| matches!(e, Event::Chat(_))));
+            }
+            e => panic!("expected live lines, got {e:?}"),
+        }
+        let replay = live.replace(r#""videoId":"v","#, r#""videoId":"v","replay":true,"#);
+        assert!(matches!(parse(&replay), Event::Backfill(l) if l.len() == 2));
+        let not_true = live.replace(r#""videoId":"v","#, r#""videoId":"v","replay":"yes","#);
+        assert!(
+            matches!(parse(&not_true), Event::Batch(_)),
+            "only a real true is a replay"
+        );
+    }
+
+    #[test]
     fn youtube_batch_parses_chat_superchat_and_membership() {
-        let raw = r##"{"type":"youtube:chat","videoId":"vid123abc","messages":[
+        let raw = r##"{"type":"youtube:chat","videoId":"vid123abc","replay":true,"messages":[
             {"user":"alice","text":"hi chat","color":"#ff0000"},
             {"type":"superchat","user":"bob","text":"take my money","amount":"$5.00"},
             {"type":"membership","user":"carl","text":"","systemMsg":"carl: Member for 2 months"},
@@ -2514,7 +2538,7 @@ mod tests {
             Event::Chat(l) => assert_eq!(l.id.as_deref(), Some("k-1")),
             e => panic!("{e:?}"),
         }
-        let raw = r##"{"type":"youtube:chat","videoId":"v","messages":[{"id":"y-9","user":"a","text":"x"}]}"##;
+        let raw = r##"{"type":"youtube:chat","videoId":"v","replay":true,"messages":[{"id":"y-9","user":"a","text":"x"}]}"##;
         match parse(raw) {
             Event::Backfill(l) => assert_eq!(l[0].id.as_deref(), Some("y-9")),
             e => panic!("{e:?}"),
@@ -2922,7 +2946,7 @@ mod tests {
             panic!()
         };
         assert_eq!(l.uid.as_deref(), Some("kick_99"));
-        let yt = r#"{"type":"youtube:chat","videoId":"v","messages":[
+        let yt = r#"{"type":"youtube:chat","videoId":"v","replay":true,"messages":[
             {"user":"u","text":"x","authorChannelId":"UCabc-1"}]}"#;
         let Event::Backfill(ls) = parse(yt) else {
             panic!()

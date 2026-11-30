@@ -130,7 +130,9 @@ a ping (a line that names you or replies to you, or a rule your account matched)
 - `W` title: while the window is not focused the title reads `(3) heatsync`, counting pings, and the old title comes back when you return (on by default, `mention_title=off`)
 - `D` notification: asks the terminal for a desktop notification, "name pinged you in #channel" plus the line, at most one every 3 seconds. off by default because not every terminal answers it: foot, ghostty and wezterm take `OSC 777`, iterm2 `OSC 9`, kitty `OSC 99`; one that doesn't just ignores it (`mention_notify=on`). a whisper or dm says only who it came from, never its words.
 
-"not focused" comes from the terminal's focus reports. a terminal that sends none never counts as away, so set the bell to always there; inside tmux add `set -g focus-events on`.
+"not focused" comes from the terminal's focus reports. a terminal that sends none never counts as away, so the away bell and the title flash stay quiet there: set the bell to always. inside tmux add `set -g focus-events on` for focus, and `set -g allow-passthrough on` for `D` (inside tmux the notification is sent through tmux's passthrough; the bell and title need nothing extra).
+
+the title flash asks the terminal to remember its title first and gives it back on focus and on quit. a terminal without a title stack ignores that, so there "(n) heatsync" stays as the title after you quit.
 
 ## more
 

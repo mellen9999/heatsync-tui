@@ -26,7 +26,8 @@ const TITLE_CAP: usize = 60;
 const BODY_CAP: usize = 140;
 const WHO_CAP: usize = 30;
 
-/// set while a title we pushed is still on the terminal's title stack.
+/// set once a title push has really been written (see [`wrote`]) and until its pop is: what the
+/// exit path may pop. a push still queued when the app quits was never written, so it never pops.
 static TITLE_PUSHED: AtomicBool = AtomicBool::new(false);
 
 /// when the bell rings.
@@ -119,6 +120,8 @@ pub struct Alerts {
     last_bell: Option<Instant>,
     last_note: Option<Instant>,
     style: Style,
+    pub(crate) tmux: bool,
+    told_tmux: bool,
     out: Vec<u8>,
 }
 
@@ -133,6 +136,8 @@ impl Default for Alerts {
             last_bell: None,
             last_note: None,
             style: Style::detect(),
+            tmux: std::env::var_os("TMUX").is_some(),
+            told_tmux: false,
             out: Vec::new(),
         }
     }
@@ -149,7 +154,11 @@ fn due(slot: &mut Option<Instant>, now: Instant, gap: Duration) -> bool {
 /// chat text made safe for the inside of an OSC: no control chars of any kind (ESC, BEL, newlines,
 /// C1 such as 0x9c), no bidi tricks, no `;` (it splits fields), trimmed and cut at `cap` chars.
 pub fn field(s: &str, cap: usize) -> String {
-    let clean = sanitize::clean(s).replace(';', ",");
+    let clean: String = sanitize::clean(s)
+        .chars()
+        .filter(|c| !is_invisible(*c))
+        .collect::<String>()
+        .replace(';', ",");
     let clean = clean.trim();
     if clean.chars().count() <= cap {
         return clean.to_string();
@@ -157,6 +166,28 @@ pub fn field(s: &str, cap: usize) -> String {
     let mut cut: String = clean.chars().take(cap.saturating_sub(1)).collect();
     cut.push('…');
     cut
+}
+
+/// characters that draw nothing or reorder text, which `sanitize::clean` leaves: arabic letter
+/// mark, word joiner and invisible operators, line and paragraph separators, soft hyphen, tags.
+fn is_invisible(c: char) -> bool {
+    matches!(c,
+        '\u{061c}' | '\u{2060}'..='\u{2064}' | '\u{2028}' | '\u{2029}' | '\u{00ad}'
+        | '\u{e0000}'..='\u{e007f}')
+}
+
+/// a sequence inside tmux's passthrough envelope: `ESC P tmux ;` + the sequence with every ESC
+/// doubled + `ESC \`. tmux hands the inside to the outer terminal. only a notification needs it.
+pub fn tmux_wrap(seq: &[u8]) -> Vec<u8> {
+    let mut out = b"\x1bPtmux;".to_vec();
+    for &b in seq {
+        out.push(b);
+        if b == 0x1b {
+            out.push(b);
+        }
+    }
+    out.extend_from_slice(b"\x1b\\");
+    out
 }
 
 /// one notification as one OSC, closed by ST (ESC \).
@@ -208,7 +239,6 @@ impl Alerts {
     fn put_title_back(&mut self) {
         if self.unseen > 0 {
             self.out.extend_from_slice(b"\x1b[23;2t");
-            TITLE_PUSHED.store(false, Ordering::SeqCst);
         }
         self.unseen = 0;
     }
@@ -230,7 +260,6 @@ impl Alerts {
             if self.unseen == 0 {
                 // remember the title it had: a terminal with a title stack gives it back
                 self.out.extend_from_slice(b"\x1b[22;2t");
-                TITLE_PUSHED.store(true, Ordering::SeqCst);
             }
             self.unseen = self.unseen.saturating_add(1);
             self.out.extend(set_title(self.unseen));
@@ -256,13 +285,31 @@ impl Alerts {
                     "",
                 ),
             };
-            self.out.extend(notify_seq(self.style, &title, body));
+            let seq = notify_seq(self.style, &title, body);
+            self.out
+                .extend(if self.tmux { tmux_wrap(&seq) } else { seq });
         }
     }
 
     /// everything queued, for the main loop to write.
     pub fn take(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.out)
+    }
+
+    /// `D` just switched notifications on: inside tmux, say once what tmux needs.
+    pub fn tmux_hint_due(&mut self) -> bool {
+        self.tmux && !std::mem::replace(&mut self.told_tmux, true)
+    }
+}
+
+/// the main loop wrote `bytes` to the terminal: now a title push is really there to pop.
+pub fn wrote(bytes: &[u8]) {
+    let at = |pat: &[u8]| bytes.windows(pat.len()).rposition(|w| w == pat);
+    match (at(b"\x1b[22;2t"), at(b"\x1b[23;2t")) {
+        (Some(p), Some(q)) => TITLE_PUSHED.store(p > q, Ordering::SeqCst),
+        (Some(_), None) => TITLE_PUSHED.store(true, Ordering::SeqCst),
+        (None, Some(_)) => TITLE_PUSHED.store(false, Ordering::SeqCst),
+        (None, None) => {}
     }
 }
 
@@ -276,6 +323,11 @@ pub fn restore_terminal() {
         let _ = o.write_all(b"\x1b[23;2t");
     }
     let _ = o.flush();
+}
+
+#[cfg(test)]
+fn pushed() -> bool {
+    TITLE_PUSHED.load(Ordering::SeqCst)
 }
 
 /// ask the terminal to report focus, and make sure a panic gives that (and a flashed title) back.
@@ -333,7 +385,7 @@ mod tests {
     }
 
     const ATTACK: &str =
-        "hi\x1b]0;pwned\x07\x1b\\\u{9c}\u{9d}x\u{85}\r\n\x1b]777;notify;evil;boo\x1b\\;;end";
+        "hi\x1b]0;pwned\x07\x1b\\\u{9c}\u{9d}x\u{85}\r\n\x1b]777;notify;evil;boo\x1b\\;;end\u{61c}\u{2060}\u{2064}\u{2028}\u{2029}\u{ad}\u{e0041}\u{e007f}";
 
     #[test]
     fn an_attack_line_cannot_end_the_notification_or_start_its_own() {
@@ -351,6 +403,7 @@ mod tests {
     #[test]
     fn an_attack_name_channel_and_line_through_a_real_ping_is_still_one_sequence() {
         let mut a = Alerts::from_config(Bell::Off, false, true);
+        a.tmux = false;
         a.focus(false);
         a.ping(
             Kind::Ping {
@@ -364,6 +417,74 @@ mod tests {
     }
 
     #[test]
+    fn invisible_and_reordering_chars_are_stripped() {
+        let s = "a\u{61c}b\u{2060}c\u{2064}d\u{2028}e\u{2029}f\u{ad}g\u{e0041}h";
+        assert_eq!(field(s, 50), "abcdefgh");
+    }
+
+    #[test]
+    fn in_tmux_a_notification_rides_one_passthrough_envelope_and_still_cannot_break_out() {
+        let seq = notify_seq(Style::Notify777, ATTACK, ATTACK);
+        let w = tmux_wrap(&seq);
+        let s = std::str::from_utf8(&w).unwrap();
+        assert!(s.starts_with("\x1bPtmux;"));
+        assert!(s.ends_with("\x1b\\"));
+        assert_eq!(s.matches("\x1bPtmux;").count(), 1, "one envelope");
+        // the inner sequence has two ESC (open, ST): both doubled, plus the envelope's two
+        assert_eq!(s.matches('\x1b').count(), 2 + 4);
+        let inner = &s["\x1bPtmux;".len()..s.len() - 2];
+        assert!(inner.starts_with("\x1b\x1b]777;"));
+        assert!(inner.ends_with("\x1b\x1b\\"));
+        // nothing from the chat text is an ESC: undoubled, the inside is one sequence
+        let undoubled = inner.replace("\x1b\x1b", "\x1b");
+        assert_one_osc(undoubled.as_bytes());
+        assert_eq!(tmux_wrap(b"\x1b"), b"\x1bPtmux;\x1b\x1b\x1b\\");
+    }
+
+    #[test]
+    fn only_the_notification_is_wrapped_in_tmux() {
+        let mut a = Alerts::from_config(Bell::Always, true, true);
+        a.tmux = true;
+        a.focus(false);
+        pinged(&mut a, 0);
+        let s = String::from_utf8(a.take()).unwrap();
+        assert!(s.starts_with('\u{7}'), "the bell is bare: {s:?}");
+        assert!(
+            s.contains("\x1b]2;(1) heatsync\x1b\\"),
+            "the title is bare: {s:?}"
+        );
+        assert_eq!(s.matches("\x1bPtmux;").count(), 1, "{s:?}");
+        a.tmux = false;
+        pinged(&mut a, 9000);
+        assert!(!String::from_utf8(a.take()).unwrap().contains("tmux;"));
+    }
+
+    #[test]
+    fn the_tmux_hint_is_due_once_and_only_in_tmux() {
+        let mut a = Alerts {
+            tmux: false,
+            ..Alerts::default()
+        };
+        assert!(!a.tmux_hint_due());
+        a.tmux = true;
+        assert!(a.tmux_hint_due());
+        assert!(!a.tmux_hint_due());
+    }
+
+    #[test]
+    fn a_title_push_that_was_never_written_is_never_popped() {
+        let mut a = Alerts::from_config(Bell::Off, true, false);
+        a.focus(false);
+        pinged(&mut a, 0);
+        assert!(!pushed(), "queued is not written");
+        wrote(&a.take());
+        assert!(pushed(), "written: the exit path may pop it");
+        a.focus(true);
+        wrote(&a.take());
+        assert!(!pushed(), "popped on focus");
+    }
+
+    #[test]
     fn a_long_line_is_cut() {
         let long = "x".repeat(5000);
         let s = String::from_utf8(notify_seq(Style::Text9, "t", &long)).unwrap();
@@ -373,6 +494,7 @@ mod tests {
     #[test]
     fn a_whispers_words_never_reach_the_notification() {
         let mut a = Alerts::from_config(Bell::Off, false, true);
+        a.tmux = false;
         a.focus(false);
         a.ping(Kind::Whisper { user: "bob" }, t(0));
         let s = String::from_utf8(a.take()).unwrap();

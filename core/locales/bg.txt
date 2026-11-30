@@ -168,6 +168,7 @@ input.status_title_on=мигането на заглавието при спом
 input.status_title_off=мигането на заглавието при споменаване е изключено
 input.status_notify_on=известията при споменаване са включени
 input.status_notify_off=известията при споменаване са изключени
+input.status_notify_tmux=известията са включени — tmux иска `set -g allow-passthrough on`
 input.status_cant_delete=този ред не може да се изтрие
 input.status_cant_reply=на този ред не може да се отговори
 input.status_copied=копирано ({via}) {link}

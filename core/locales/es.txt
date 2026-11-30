@@ -168,6 +168,7 @@ input.status_title_on=parpadeo del título al mencionarte activado
 input.status_title_off=parpadeo del título al mencionarte desactivado
 input.status_notify_on=avisos de escritorio al mencionarte activados
 input.status_notify_off=avisos de escritorio al mencionarte desactivados
+input.status_notify_tmux=avisos activados — tmux necesita `set -g allow-passthrough on`
 input.status_cant_delete=no se puede borrar esa línea
 input.status_cant_reply=no se puede responder a esa línea
 input.status_copied=copiado ({via}) {link}

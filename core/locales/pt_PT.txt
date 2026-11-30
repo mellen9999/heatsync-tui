@@ -168,6 +168,7 @@ input.status_title_on=título a piscar na menção ligado
 input.status_title_off=título a piscar na menção desligado
 input.status_notify_on=avisos de menção ligados
 input.status_notify_off=avisos de menção desligados
+input.status_notify_tmux=avisos ligados — o tmux precisa de `set -g allow-passthrough on`
 input.status_cant_delete=não dá para apagar essa linha
 input.status_cant_reply=não dá para responder a essa linha
 input.status_copied=copiado ({via}) {link}

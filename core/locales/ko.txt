@@ -168,6 +168,7 @@ input.status_title_on=멘션 시 제목 깜빡임 켬
 input.status_title_off=멘션 시 제목 깜빡임 끔
 input.status_notify_on=멘션 알림 켬
 input.status_notify_off=멘션 알림 끔
+input.status_notify_tmux=알림 켬 — tmux에는 `set -g allow-passthrough on` 이 필요합니다
 input.status_cant_delete=그 줄은 삭제할 수 없어요
 input.status_cant_reply=그 줄엔 답장할 수 없어요
 input.status_copied=복사됨 ({via}) {link}

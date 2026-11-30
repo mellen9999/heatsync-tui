@@ -168,6 +168,7 @@ input.status_title_on=blikání názvu při zmínce zapnuto
 input.status_title_off=blikání názvu při zmínce vypnuto
 input.status_notify_on=oznámení při zmínce zapnuta
 input.status_notify_off=oznámení při zmínce vypnuta
+input.status_notify_tmux=oznámení zapnuta — tmux potřebuje `set -g allow-passthrough on`
 input.status_cant_delete=ten řádek nejde smazat
 input.status_cant_reply=na ten řádek nejde odpovědět
 input.status_copied=zkopírováno ({via}) {link}

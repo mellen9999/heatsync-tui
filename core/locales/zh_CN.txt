@@ -168,6 +168,7 @@ input.status_title_on=提及时标题闪烁已开启
 input.status_title_off=提及时标题闪烁已关闭
 input.status_notify_on=提及通知已开启
 input.status_notify_off=提及通知已关闭
+input.status_notify_tmux=通知已开启 — tmux 需要 `set -g allow-passthrough on`
 input.status_cant_delete=无法删除该行
 input.status_cant_reply=无法回复该行
 input.status_copied=已复制 ({via}) {link}

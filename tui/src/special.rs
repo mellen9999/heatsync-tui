@@ -419,6 +419,11 @@ pub(crate) fn auth(app: &mut App, ok: bool) {
 pub(crate) fn event(app: &mut App, ev: ChatEvent) {
     match ev {
         ChatEvent::Special(s) => match s.tab {
+            // the server fires a rule match once, as the line is ingested live
+            // (server/lib/mention-evaluator.ts:408 evaluate, called from the live path of
+            // chat-archiver.ts only; its backfill entry deliberately never evaluates rules, and
+            // fireMatch :487 sends the push once). a subscribe or reconnect never re-sends one,
+            // so a match is live. a repeat of the same line inside DUP_WINDOW is dropped below.
             TabKind::Mentions => mention(
                 app,
                 Mention {
@@ -1025,6 +1030,21 @@ pub(crate) mod tests {
         );
         assert_eq!(a.channels[0].messages[0].tags[0].kind, TagKind::Dm);
         assert_eq!(a.channels[0].unread(), heatsync_core::Unread::Ping);
+    }
+
+    #[test]
+    fn a_rule_match_rings_and_a_repeat_of_the_same_line_rings_once() {
+        let mut a = app();
+        a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Always, false, false);
+        let hit = r##"{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"xqc",
+            "platform":"twitch","username":"bob","snippet":"hey look"}"##;
+        event(&mut a, ev(hit));
+        assert_eq!(a.alerts.take(), [7]);
+        event(&mut a, ev(hit));
+        assert!(
+            a.alerts.take().is_empty(),
+            "the same line again: no second bell"
+        );
     }
 
     #[test]

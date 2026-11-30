@@ -168,6 +168,7 @@ input.status_title_on=blinkende tittel ved varsel på
 input.status_title_off=blinkende tittel ved varsel av
 input.status_notify_on=varsler ved omtale på
 input.status_notify_off=varsler ved omtale av
+input.status_notify_tmux=varsler på — tmux trenger `set -g allow-passthrough on`
 input.status_cant_delete=kan ikke slette den linjen
 input.status_cant_reply=kan ikke svare på den linjen
 input.status_copied=kopiert ({via}) {link}

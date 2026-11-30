@@ -168,6 +168,7 @@ input.status_title_on=блимання заголовка при згадці в
 input.status_title_off=блимання заголовка при згадці вимкнено
 input.status_notify_on=сповіщення про згадку ввімкнено
 input.status_notify_off=сповіщення про згадку вимкнено
+input.status_notify_tmux=сповіщення ввімкнено — tmux потрібен `set -g allow-passthrough on`
 input.status_cant_delete=цей рядок не можна видалити
 input.status_cant_reply=на цей рядок не можна відповісти
 input.status_copied=скопійовано ({via}) {link}

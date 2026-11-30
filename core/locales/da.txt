@@ -168,6 +168,7 @@ input.status_title_on=blinkende titel ved ping slået til
 input.status_title_off=blinkende titel ved ping slået fra
 input.status_notify_on=notifikationer ved ping slået til
 input.status_notify_off=notifikationer ved ping slået fra
+input.status_notify_tmux=notifikationer slået til — tmux skal have `set -g allow-passthrough on`
 input.status_cant_delete=kan ikke slette den linje
 input.status_cant_reply=kan ikke svare på den linje
 input.status_copied=kopieret ({via}) {link}

@@ -168,6 +168,7 @@ input.status_title_on=ชื่อหน้าต่างกะพริบเ�
 input.status_title_off=ชื่อหน้าต่างกะพริบเมื่อถูกเมนชันปิด
 input.status_notify_on=การแจ้งเตือนเมื่อถูกเมนชันเปิด
 input.status_notify_off=การแจ้งเตือนเมื่อถูกเมนชันปิด
+input.status_notify_tmux=เปิดการแจ้งเตือนแล้ว — tmux ต้องใช้ `set -g allow-passthrough on`
 input.status_cant_delete=ลบบรรทัดนั้นไม่ได้
 input.status_cant_reply=ตอบบรรทัดนั้นไม่ได้
 input.status_copied=คัดลอกแล้ว ({via}) {link}

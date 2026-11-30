@@ -168,6 +168,7 @@ input.status_title_on=मेंशन पर शीर्षक चमकना 
 input.status_title_off=मेंशन पर शीर्षक चमकना बंद
 input.status_notify_on=मेंशन की सूचनाएँ चालू
 input.status_notify_off=मेंशन की सूचनाएँ बंद
+input.status_notify_tmux=सूचनाएँ चालू — tmux को `set -g allow-passthrough on` चाहिए
 input.status_cant_delete=वो line हटा नहीं सकते
 input.status_cant_reply=उस line पर reply नहीं कर सकते
 input.status_copied=कॉपी हुआ ({via}) {link}

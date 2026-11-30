@@ -854,6 +854,32 @@ mod tests {
     }
 
     #[test]
+    fn a_live_youtube_ping_rings_once_and_the_same_line_again_does_not() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        a.alerts.bell = crate::alert::Bell::Always;
+        let live = r#"{"type":"youtube:chat","videoId":"vid1","messages":[
+            {"id":"y9","user":"amy","text":"hey @me"}]}"#;
+        frame(&mut a, &tx, live);
+        assert_eq!(rung(&mut a), [7]);
+        frame(&mut a, &tx, live);
+        assert!(rung(&mut a).is_empty(), "one id, one ring");
+    }
+
+    #[test]
+    fn a_youtube_subscribe_or_reconnect_batch_full_of_pings_rings_zero() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        a.alerts.bell = crate::alert::Bell::Always;
+        let batch = r#"{"type":"youtube:chat","videoId":"vid1","replay":true,"messages":[
+            {"id":"r1","user":"amy","text":"hey @me"},{"id":"r2","user":"bob","text":"me me"}]}"#;
+        frame(&mut a, &tx, batch);
+        frame(&mut a, &tx, batch); // the reconnect's copy
+        assert_eq!(texts(&a, YT_TAB).len(), 2, "it still draws");
+        assert!(rung(&mut a).is_empty());
+    }
+
+    #[test]
     fn lines_that_do_not_ping_do_not_ring_and_neither_do_your_own() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];

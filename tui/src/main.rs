@@ -668,6 +668,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         let alerts = app.alerts.take();
         if !alerts.is_empty() {
             terminal.backend_mut().write_raw(&alerts)?;
+            alert::wrote(&alerts);
         }
         if intr::requested() {
             return Ok(());

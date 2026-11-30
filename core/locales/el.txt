@@ -168,6 +168,7 @@ input.status_title_on=η αναλαμπή τίτλου στην αναφορά �
 input.status_title_off=η αναλαμπή τίτλου στην αναφορά είναι κλειστή
 input.status_notify_on=οι ειδοποιήσεις αναφοράς είναι ανοιχτές
 input.status_notify_off=οι ειδοποιήσεις αναφοράς είναι κλειστές
+input.status_notify_tmux=οι ειδοποιήσεις είναι ανοιχτές — το tmux θέλει `set -g allow-passthrough on`
 input.status_cant_delete=δεν διαγράφεται αυτή η γραμμή
 input.status_cant_reply=δεν απαντιέται αυτή η γραμμή
 input.status_copied=αντιγράφηκε ({via}) {link}

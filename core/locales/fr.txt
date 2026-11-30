@@ -168,6 +168,7 @@ input.status_title_on=clignotement du titre à la mention activé
 input.status_title_off=clignotement du titre à la mention désactivé
 input.status_notify_on=notifications de mention activées
 input.status_notify_off=notifications de mention désactivées
+input.status_notify_tmux=notifications activées — tmux a besoin de `set -g allow-passthrough on`
 input.status_cant_delete=impossible de supprimer cette ligne
 input.status_cant_reply=impossible de répondre à cette ligne
 input.status_copied=copié ({via}) {link}

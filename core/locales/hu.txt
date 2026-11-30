@@ -168,6 +168,7 @@ input.status_title_on=címvillogás említéskor bekapcsolva
 input.status_title_off=címvillogás említéskor kikapcsolva
 input.status_notify_on=említés-értesítések bekapcsolva
 input.status_notify_off=említés-értesítések kikapcsolva
+input.status_notify_tmux=értesítések bekapcsolva — a tmux-nak kell a `set -g allow-passthrough on`
 input.status_cant_delete=ez a sor nem törölhető
 input.status_cant_reply=erre a sorra nem lehet válaszolni
 input.status_copied=másolva ({via}) {link}

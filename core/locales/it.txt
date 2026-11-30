@@ -168,6 +168,7 @@ input.status_title_on=lampeggio del titolo alla menzione attivo
 input.status_title_off=lampeggio del titolo alla menzione spento
 input.status_notify_on=notifiche di menzione attive
 input.status_notify_off=notifiche di menzione spente
+input.status_notify_tmux=notifiche attive — tmux ha bisogno di `set -g allow-passthrough on`
 input.status_cant_delete=impossibile eliminare quella riga
 input.status_cant_reply=impossibile rispondere a quella riga
 input.status_copied=copiato ({via}) {link}

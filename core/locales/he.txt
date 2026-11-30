@@ -168,6 +168,7 @@ input.status_title_on=הבהוב הכותרת בתיוג פועל
 input.status_title_off=הבהוב הכותרת בתיוג כבוי
 input.status_notify_on=התראות תיוג פועלות
 input.status_notify_off=התראות תיוג כבויות
+input.status_notify_tmux=ההתראות פועלות — tmux צריך `set -g allow-passthrough on`
 input.status_cant_delete=אי אפשר למחוק את השורה הזו
 input.status_cant_reply=אי אפשר להגיב לשורה הזו
 input.status_copied=הועתק ({via}) {link}

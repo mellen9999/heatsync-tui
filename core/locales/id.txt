@@ -168,6 +168,7 @@ input.status_title_on=kedip judul saat disebut aktif
 input.status_title_off=kedip judul saat disebut mati
 input.status_notify_on=notifikasi sebutan aktif
 input.status_notify_off=notifikasi sebutan mati
+input.status_notify_tmux=notifikasi aktif — tmux butuh `set -g allow-passthrough on`
 input.status_cant_delete=tidak bisa menghapus baris itu
 input.status_cant_reply=tidak bisa membalas baris itu
 input.status_copied=disalin ({via}) {link}

@@ -168,6 +168,7 @@ input.status_title_on=clipirea titlului la mențiune pornită
 input.status_title_off=clipirea titlului la mențiune oprită
 input.status_notify_on=notificările de mențiune pornite
 input.status_notify_off=notificările de mențiune oprite
+input.status_notify_tmux=notificările pornite — tmux are nevoie de `set -g allow-passthrough on`
 input.status_cant_delete=nu pot șterge rândul ăsta
 input.status_cant_reply=nu pot răspunde la rândul ăsta
 input.status_copied=copiat ({via}) {link}

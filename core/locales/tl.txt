@@ -168,6 +168,7 @@ input.status_title_on=bukas ang pagkislap ng pamagat sa banggit
 input.status_title_off=patay ang pagkislap ng pamagat sa banggit
 input.status_notify_on=bukas ang mga abiso ng banggit
 input.status_notify_off=patay ang mga abiso ng banggit
+input.status_notify_tmux=bukas ang mga abiso — kailangan ng tmux ang `set -g allow-passthrough on`
 input.status_cant_delete=hindi mabura ang linyang iyon
 input.status_cant_reply=hindi ma-reply-an ang linyang iyon
 input.status_copied=nakopya ({via}) {link}
