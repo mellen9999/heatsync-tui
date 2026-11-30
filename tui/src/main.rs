@@ -56,6 +56,7 @@ mod talk;
 mod temp;
 mod twitch;
 mod ytid;
+mod zebra;
 
 use std::io::{self, IsTerminal};
 use std::time::{Duration, Instant};
@@ -188,6 +189,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             twelve: cfg.twelve,
             big_lines: cfg.big_lines,
             badges: badgepics::BadgePics::new(cfg.badge_pics),
+            zebra: cfg.zebra,
             personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
             emote_rx,
@@ -233,6 +235,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     app.tab_list = cfg.tab_list;
     app.twelve = cfg.twelve;
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
+    app.zebra = cfg.zebra;
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
     special::restore(&mut app, &cfg.special);
@@ -416,6 +419,7 @@ fn build_live(
         twelve: false,
         big_lines,
         badges: badgepics::BadgePics::new(true),
+        zebra: true,
         personal: personal::Hub::new(personal),
         emote_tx,
         emote_rx,
@@ -475,6 +479,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         twelve: app.twelve,
         big_lines: app.big_lines,
         badge_pics: app.badges.on(),
+        zebra: app.zebra,
         tab_list: app.tab_list,
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,
@@ -615,7 +620,15 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             let App {
                 store, fb, emotes, ..
             } = &mut app;
-            request_stacks(store, fb, &emotes[focus], EmoteSet::none(), &text, false);
+            request_stacks(
+                store,
+                fb,
+                &emotes[focus],
+                EmoteSet::none(),
+                &text,
+                false,
+                false,
+            );
         }
         if dirty || emote_mode(&app).next_flip_in().is_some() {
             // snapshot the animation clock + reset the per-draw blit budget, so every

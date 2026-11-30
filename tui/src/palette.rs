@@ -87,6 +87,11 @@ impl Fill {
     }
 }
 
+/// the zebra stripe behind every other message, and the lighter gray the dim
+/// reply-context line wears on it.
+pub const STRIPE: Color = Color::Rgb(68, 68, 68);
+pub const READ_ON_STRIPE: Color = Color::Rgb(188, 188, 188);
+
 /// twitch's brand purple — a non-ansi color (see top).
 pub const TWITCH: Color = Color::Rgb(200, 168, 255);
 
@@ -222,6 +227,8 @@ mod tests {
             (0, 128, 0),     // green
             (0, 128, 128),   // teal
             (95, 0, 0),      // dim red
+            (68, 68, 68),    // zebra stripe
+            (188, 188, 188), // reply line on a stripe
         ];
         for c in [
             READ,
@@ -232,6 +239,8 @@ mod tests {
             FILL_GREEN,
             FILL_TEAL,
             FILL_RED,
+            STRIPE,
+            READ_ON_STRIPE,
         ] {
             let Color::Rgb(r, g, b) = c else {
                 panic!("{c:?}")

@@ -62,6 +62,9 @@ pub struct Config {
     /// a badge draws as its picture where the terminal can (`badges=pictures`, the default);
     /// `badges=letters` keeps the one-letter badges (only letters is written).
     pub badge_pics: bool,
+    /// every other message sits on a gray stripe (`zebra=off` turns it off; on by
+    /// default, so only the off is written).
+    pub zebra: bool,
     /// 7tv personal emotes on their owners' lines (`personal_emotes=off` turns
     /// them off; on by default, so only the off is written).
     pub personal_emotes: bool,
@@ -257,6 +260,7 @@ fn parse(text: &str) -> Config {
         twelve: false,
         big_lines: false,
         badge_pics: true,
+        zebra: true,
         personal_emotes: true,
         tab_list: false,
         mention_bell: crate::alert::Bell::Away,
@@ -289,6 +293,7 @@ fn parse(text: &str) -> Config {
                         _ => cfg.badge_pics,
                     }
                 }
+                "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "mention_bell" => {
@@ -394,6 +399,9 @@ pub fn save(cfg: &Config) {
         }
         if !cfg.badge_pics {
             out.push_str("badges=letters\n");
+        }
+        if !cfg.zebra {
+            out.push_str("zebra=off\n");
         }
         if cfg.tab_list {
             out.push_str("tab_opens_list=on\n");

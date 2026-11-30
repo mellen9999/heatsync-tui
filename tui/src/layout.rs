@@ -45,6 +45,15 @@ impl EmoteMode<'_> {
 
     /// [`Self::square_cells`] for a big emote. `None` in text mode, where there
     /// is nothing to enlarge.
+    /// do pictures here need their own copy to sit on a stripe (sixel, the console)?
+    pub(crate) fn needs_bg(&self) -> bool {
+        match self {
+            EmoteMode::Term(s) => s.flattens(),
+            EmoteMode::Fb(_) => true,
+            EmoteMode::Text => false,
+        }
+    }
+
     pub(crate) fn big_square_cells(&self) -> Option<u16> {
         match self {
             EmoteMode::Term(s) => Some(s.big_square_cells()),
@@ -181,6 +190,10 @@ pub(crate) struct Look<'a> {
     /// the pane's height, when big emote-only lines are on (0 = off): a big line
     /// has to fit in it, or it draws at the normal size.
     pub(crate) big_rows: u16,
+    /// `zebra=on`: every other message is on a stripe.
+    pub(crate) zebra: bool,
+    /// set by the layout itself for the message in hand: it sits on a stripe.
+    pub(crate) striped: bool,
     /// the tab's badge pictures; `None` = badges stay letters (the setting is off).
     pub(crate) badges: Option<crate::badgepics::BadgeView<'a>>,
 }
@@ -237,6 +250,8 @@ pub(crate) struct Rows {
     pub(crate) full: bool, // hit MAX_MSG_ROWS — stop consuming
     /// the row wears a fill: names sit on a black cutout.
     pub(crate) cut: bool,
+    /// its pictures are the copies flattened onto a stripe.
+    pub(crate) zebra: bool,
 }
 
 impl Rows {
@@ -255,6 +270,7 @@ impl Rows {
             big_miss: false,
             full: false,
             cut: false,
+            zebra: false,
         }
     }
 
@@ -343,6 +359,7 @@ impl Rows {
         }
         // a big line draws every emote from its own, larger image
         let key = if self.big { big_key(&s.key()) } else { s.key() };
+        let key = crate::zebra::picture_key(key, self.zebra);
         // a loaded emote knows its width; a loading one is laid out at the
         // provisional square footprint (doubled for w!/ffzW) so nothing
         // reflows when the image lands.
@@ -533,6 +550,8 @@ pub(crate) fn layout_message(
 ) -> Vec<RowPlan> {
     let pinged = mentions_any(&m.text, look.me) || replies_to_me(m.reply_to.as_deref(), look.me);
     let fill = crate::fill::of(m, pinged);
+    let striped = fill.is_none() && crate::zebra::striped(m, look.me, look.zebra);
+    let look = &Look { striped, ..*look };
     let (mut rows, retry) = layout_rows(m, set, mode, maxw, look, pinged, fill.is_some());
     if retry {
         let normal = Look {
@@ -543,6 +562,8 @@ pub(crate) fn layout_message(
     }
     if let Some(f) = fill {
         crate::fill::paint(&mut rows, f);
+    } else if striped {
+        crate::zebra::apply(&mut rows, crate::zebra::style(mode), m.reply_to.is_some());
     }
     rows
 }
@@ -569,6 +590,7 @@ fn layout_rows(
     let paint = look.user.and_then(|l| l.paint.as_ref());
     let mut b = Rows::new(maxw);
     b.cut = cut;
+    b.zebra = look.striped && mode.needs_bg();
     for t in &m.tags {
         let (text, style) = tag_look(t, m);
         let w = UnicodeWidthStr::width(text.as_str()) as u16;
@@ -731,7 +753,7 @@ fn strike(rows: &mut [RowPlan]) {
 }
 
 /// does this terminal take 24-bit color? decided once from `COLORTERM`.
-fn truecolor() -> bool {
+pub(crate) fn truecolor() -> bool {
     static TRUECOLOR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *TRUECOLOR.get_or_init(|| {
         std::env::var("COLORTERM")
@@ -1596,6 +1618,8 @@ mod big_tests {
         user: None,
         big_rows: 40,
         badges: None,
+        zebra: false,
+        striped: false,
     };
 
     fn plan(m: &Message, s: &EmoteStore, maxw: u16, look: &Look) -> Vec<RowPlan> {

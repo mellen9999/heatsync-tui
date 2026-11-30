@@ -2,8 +2,8 @@
 //! olive = stream events, purple = new people, navy = support, green = mod anniversaries, teal = channel
 //! points + the broadcaster's voice, red = aimed at you. the fill is the dim
 //! twin of the row's meaning; body text goes white and the name sits on a black
-//! cutout. there is no zebra striping in this tui, so a filled row has nothing
-//! to skip — it is simply never striped.
+//! cutout. a filled row is never zebra-striped (see zebra.rs): it keeps its turn in
+//! the pattern and wears its fill instead.
 
 use crate::palette;
 use crate::streamrow;

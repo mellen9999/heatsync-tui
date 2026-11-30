@@ -227,6 +227,7 @@ impl BadgePics {
         fb: &Option<FbEmotes>,
         ch: &Channel,
         m: &Message,
+        striped: bool,
     ) {
         if !self.on {
             return;
@@ -238,7 +239,8 @@ impl BadgePics {
             let Some(url) = self.url(m.platform, room, b) else {
                 continue;
             };
-            let key = badge_key(url);
+            let on = striped && store.as_ref().map_or(fb.is_some(), EmoteStore::flattens);
+            let key = crate::zebra::picture_key(badge_key(url), on);
             if let Some(s) = store {
                 s.request(&key);
             } else if let Some(f) = fb {
@@ -304,7 +306,7 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) {
         let key = look
             .badges
             .and_then(|v| v.url(m.platform, &bd))
-            .map(badge_key)
+            .map(|u| crate::zebra::picture_key(badge_key(u), b.zebra))
             .filter(|k| mode.cells(k) == Some(w));
         match key {
             Some(key) => {

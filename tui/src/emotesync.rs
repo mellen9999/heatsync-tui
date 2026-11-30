@@ -195,6 +195,8 @@ fn prefetch_focused(app: &mut App) {
         fb,
         focus,
         big_lines,
+        me,
+        zebra,
         ..
     } = app;
     if let Some(ch) = channels.get(*focus) {
@@ -207,6 +209,7 @@ fn prefetch_focused(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
+                crate::zebra::striped(m, me, *zebra),
             );
         }
     }

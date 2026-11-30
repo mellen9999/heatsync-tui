@@ -67,11 +67,27 @@ pub(crate) fn badge_key(url: &str) -> String {
 }
 
 pub(crate) fn is_badge_key(key: &str) -> bool {
-    key.ends_with(BADGE_TAG)
+    key.strip_suffix(ZEBRA_TAG)
+        .unwrap_or(key)
+        .ends_with(BADGE_TAG)
+}
+
+/// the cache key of a picture drawn on a zebra stripe: its own key plus a tag, so
+/// it is its own image, flattened onto the stripe colour instead of black. only
+/// the tiers that cannot blend alpha (sixel, the console) ever ask for one.
+const ZEBRA_TAG: &str = "\n\u{1}z";
+
+pub(crate) fn zebra_key(key: &str) -> String {
+    format!("{key}{ZEBRA_TAG}")
+}
+
+pub(crate) fn is_zebra_key(key: &str) -> bool {
+    key.ends_with(ZEBRA_TAG)
 }
 
 /// a cache key's own stack key and the rows it is drawn at.
 pub(crate) fn split_big(key: &str) -> (&str, u16) {
+    let key = key.strip_suffix(ZEBRA_TAG).unwrap_or(key);
     if let Some(k) = key.strip_suffix(BADGE_TAG) {
         return (k, BADGE_H);
     }
@@ -320,6 +336,12 @@ impl EmoteStore {
     /// [`Self::square_cells`] for a big emote, the width a decoded square one takes.
     pub fn big_square_cells(&self) -> u16 {
         self.big_square_w
+    }
+
+    /// does this tier flatten pictures onto black (sixel)? then a picture on a
+    /// stripe needs its own, flattened onto the stripe. kitty blends alpha itself.
+    pub fn flattens(&self) -> bool {
+        self.proto == ProtocolType::Sixel
     }
 
     /// the width every badge slot is, picture or letter.
@@ -896,11 +918,16 @@ pub(crate) fn fit_center(src: &RgbaImage, tw: u32, th: u32) -> RgbaImage {
 /// alpha-composite an rgba frame onto black (premultiply), making it opaque so
 /// sixel renders no transparent fringe and each animation frame fully overwrites.
 pub(crate) fn flatten_onto_black(img: &mut RgbaImage) {
+    flatten_onto(img, [0, 0, 0]);
+}
+
+/// the same, onto `bg`: a picture on a zebra stripe sits on the stripe, not in a black box.
+pub(crate) fn flatten_onto(img: &mut RgbaImage, bg: [u8; 3]) {
     for px in img.pixels_mut() {
         let a = px[3] as u16;
-        px[0] = (px[0] as u16 * a / 255) as u8;
-        px[1] = (px[1] as u16 * a / 255) as u8;
-        px[2] = (px[2] as u16 * a / 255) as u8;
+        for c in 0..3 {
+            px[c] = ((px[c] as u16 * a + bg[c] as u16 * (255 - a)) / 255) as u8;
+        }
         px[3] = 255;
     }
 }
@@ -1175,9 +1202,15 @@ pub fn composite_frames(key: &str, min_px: u32) -> Option<Vec<(RgbaImage, u32)>>
 /// normal block, or the big one: the CDN tier is picked for the pixels it needs,
 /// so a big emote stays sharp), then encode it. any failure → None.
 fn build(picker: &Picker, key: &str, flatten: bool, wrap: SixelWrap) -> Option<Built> {
+    let bg = if is_zebra_key(key) {
+        crate::zebra::STRIPE_PX
+    } else {
+        [0, 0, 0]
+    };
     let (key, rows) = split_big(key);
     let block_h = rows as u32 * picker.font_size().1.max(1) as u32;
-    encode(picker, composite_frames(key, block_h)?, rows, flatten, wrap)
+    let frames = composite_frames(key, block_h)?;
+    encode(picker, frames, rows, flatten.then_some(bg), wrap)
 }
 
 /// scale every frame to exactly its `rows`-tall cell block, share one palette
@@ -1188,7 +1221,7 @@ fn encode(
     picker: &Picker,
     frames: Vec<(RgbaImage, u32)>,
     rows: u16,
-    flatten: bool,
+    flatten: Option<[u8; 3]>,
     wrap: SixelWrap,
 ) -> Option<Built> {
     let (cw, ch) = picker.font_size();
@@ -1202,9 +1235,9 @@ fn encode(
     let (tw, th) = (w_cells as u32 * cw.max(1) as u32, block_h);
 
     let mut canvases: Vec<RgbaImage> = frames.iter().map(|(f, _)| fit_center(f, tw, th)).collect();
-    if flatten {
+    if let Some(bg) = flatten {
         for c in &mut canvases {
-            flatten_onto_black(c);
+            flatten_onto(c, bg);
         }
         // sixel dithers per image — without a shared palette the static parts of
         // an animation shimmer. see stabilize_palette.
@@ -1293,6 +1326,12 @@ impl EmoteStore {
         }
     }
 
+    /// the same store, on a tier that flattens pictures onto black (sixel).
+    pub(crate) fn test_flattening(mut self) -> Self {
+        self.proto = ProtocolType::Sixel;
+        self
+    }
+
     /// `key` is decoded for real: square frames, sixel-encoded at the rows the key
     /// asks for, on an 8x16 pixel cell grid, one frame per delay.
     pub(crate) fn test_ready_sixel(&mut self, key: &str, delays: &[u32]) {
@@ -1301,7 +1340,7 @@ impl EmoteStore {
             &test_picker(),
             test_frames(delays),
             rows,
-            true,
+            Some([0, 0, 0]),
             SixelWrap::Bare,
         )
         .expect("a flat square encodes");
@@ -1684,7 +1723,7 @@ mod tests {
                 &test_picker(),
                 test_frames(&delays),
                 rows,
-                true,
+                Some([0, 0, 0]),
                 SixelWrap::Bare,
             )
             .unwrap()

@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use super::fbpack::{pack_image, Format, PackedFrame};
 use super::render::{
-    aspect_for, composite_frames, fit_center, split_big, subsample, width_cells_in, MAX_FRAMES,
-    MIN_DELAY_MS,
+    aspect_for, composite_frames, fit_center, flatten_onto, is_zebra_key, split_big, subsample,
+    width_cells_in, MAX_FRAMES, MIN_DELAY_MS,
 };
 
 pub struct FbFrame {
@@ -49,6 +49,8 @@ pub fn loader(cw: u16, ch: u16, fmt: Format, jobs: Receiver<Job>, done: Sender<D
 
 fn build(cw: u16, ch: u16, fmt: &Format, key: &str) -> Option<Anim> {
     // a big emote's key says so: the same stack, drawn BIG_H rows tall
+    // on a stripe the picture is flattened onto the stripe's grey, as the console shows it
+    let stripe = is_zebra_key(key);
     let (key, rows) = split_big(key);
     let block_h = rows as u32 * ch.max(1) as u32;
     // key is one url or a '\n'-joined overlay stack — composite_frames
@@ -68,8 +70,12 @@ fn build(cw: u16, ch: u16, fmt: &Format, key: &str) -> Option<Anim> {
     for (canvas, delay_ms) in frames {
         let delay_ms = delay_ms.max(MIN_DELAY_MS);
         total_ms += delay_ms as u64;
+        let mut placed = fit_center(&canvas, tw, th);
+        if stripe {
+            flatten_onto(&mut placed, crate::zebra::CONSOLE_PX);
+        }
         out.push(FbFrame {
-            packed: Arc::new(pack_image(fmt, &fit_center(&canvas, tw, th))),
+            packed: Arc::new(pack_image(fmt, &placed)),
             delay_ms,
         });
     }

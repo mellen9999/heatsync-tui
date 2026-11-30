@@ -370,6 +370,10 @@ pub struct Extra {
     pub local: bool,
     /// set on the stand-in row for a line you sent, until its echo replaces it.
     pub send: Option<SendMark>,
+    /// which of the tab's alternating zebra stripes this line wears. stamped once,
+    /// when the line lands, from its neighbour — so it keeps its stripe as the
+    /// list scrolls, evicts or has history prepended.
+    pub stripe: bool,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human
@@ -553,13 +557,23 @@ impl Channel {
 
     /// append a line to a virtual tab: counts as unread, but keeps the row's
     /// own heat (a feed row's heat is the server's, not ours).
-    pub fn deliver(&mut self, msg: Message) {
+    pub fn deliver(&mut self, mut msg: Message) {
         if self.messages.len() == self.cap {
             self.messages.pop_front();
         }
+        self.stamp_tail(&mut msg);
         self.messages.push_back(msg);
         self.seq += 1;
         self.unread = self.unread.saturating_add(1);
+    }
+
+    /// the zebra stripe the next line at the end of the tab wears: the other one.
+    pub fn next_stripe(&self) -> bool {
+        self.messages.back().is_some_and(|m| !m.extra.stripe)
+    }
+
+    fn stamp_tail(&self, msg: &mut Message) {
+        msg.extra.stripe = self.next_stripe();
     }
 
     /// the tab's unread state.
@@ -609,10 +623,11 @@ impl Channel {
 
     /// add a client-side line (a send rejection, a connection notice): keeps the
     /// cap, but touches neither heat nor unread — it is not chat.
-    pub fn system(&mut self, msg: Message) {
+    pub fn system(&mut self, mut msg: Message) {
         if self.messages.len() == self.cap {
             self.messages.pop_front();
         }
+        self.stamp_tail(&mut msg);
         self.messages.push_back(msg);
         self.seq += 1;
     }
@@ -621,7 +636,7 @@ impl Channel {
     /// back-dated event, not news: no heat, no unread, no ping. it lands after
     /// the last line that is not newer than it. false = it would sit older than
     /// everything in a full ring, so it is dropped.
-    pub fn insert_by_ts(&mut self, msg: Message) -> bool {
+    pub fn insert_by_ts(&mut self, mut msg: Message) -> bool {
         let at = self
             .messages
             .iter()
@@ -632,8 +647,13 @@ impl Channel {
                 return false;
             }
             self.messages.pop_front();
+            msg.extra.stripe = at
+                .checked_sub(2)
+                .and_then(|i| self.messages.get(i))
+                .is_some_and(|m| !m.extra.stripe);
             self.messages.insert(at - 1, msg);
         } else {
+            msg.extra.stripe = at > 0 && !self.messages[at - 1].extra.stripe;
             self.messages.insert(at, msg);
         }
         true
@@ -751,6 +771,7 @@ impl Channel {
             if m.extra.channel.is_empty() {
                 m.extra.channel = channel.to_string();
             }
+            m.extra.stripe = self.messages.front().is_some_and(|f| !f.extra.stripe);
             self.messages.push_front(m);
         }
     }
@@ -764,6 +785,7 @@ impl Channel {
         if self.messages.len() == self.cap {
             self.messages.pop_front();
         }
+        self.stamp_tail(&mut msg);
         self.messages.push_back(msg);
         self.seq += 1;
         self.unread = self.unread.saturating_add(1);
@@ -798,6 +820,36 @@ mod channel_tests {
         );
         c.mark_seen();
         assert_eq!(c.unread(), Unread::None);
+    }
+
+    fn stripes(c: &Channel) -> Vec<bool> {
+        c.messages.iter().map(|m| m.extra.stripe).collect()
+    }
+
+    #[test]
+    fn stripes_alternate_and_survive_eviction_and_history() {
+        let mut c = Channel::new("x", Platform::Twitch, 4);
+        for i in 0..6 {
+            c.record(msg("a", &i.to_string()), i);
+        }
+        // the ring dropped two lines; the ones left keep the stripes they had
+        assert_eq!(stripes(&c), [false, true, false, true]);
+        let was: Vec<_> = c
+            .messages
+            .iter()
+            .map(|m| (m.text.clone(), m.extra.stripe))
+            .collect();
+        c.record(msg("a", "6"), 6);
+        assert_eq!(c.messages[0].text, "3");
+        assert_eq!(c.messages[0].extra.stripe, was[1].1, "no line flipped");
+        assert_eq!(*stripes(&c).last().unwrap(), !was[3].1);
+        // history lands before the oldest and keeps alternating
+        let mut c = Channel::new("x", Platform::Twitch, 8);
+        c.record(msg("a", "live"), 0);
+        c.backfill("x", vec![msg("h", "h1"), msg("h", "h2")]);
+        assert_eq!(stripes(&c), [false, true, false]);
+        c.system(msg("a", "sys"));
+        assert_eq!(stripes(&c), [false, true, false, true]);
     }
 
     #[test]

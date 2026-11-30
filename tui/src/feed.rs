@@ -108,6 +108,8 @@ pub(crate) fn drain_history(app: &mut App) {
         hist_rx,
         focus,
         big_lines,
+        me,
+        zebra,
         ..
     } = app;
     while let Ok(Hist {
@@ -149,6 +151,7 @@ pub(crate) fn drain_history(app: &mut App) {
                         m.refs(),
                         &m.text,
                         *big_lines,
+                        crate::zebra::striped(m, me, *zebra),
                     );
                 }
             }
@@ -170,6 +173,8 @@ pub(crate) fn drain_emotes(app: &mut App) {
         focus,
         refresh,
         big_lines,
+        me,
+        zebra,
         ..
     } = app;
     let mut dirty = false;
@@ -210,6 +215,7 @@ pub(crate) fn drain_emotes(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
+                crate::zebra::striped(m, me, *zebra),
             );
         }
     }
@@ -226,15 +232,19 @@ pub(crate) fn request_stacks(
     refs: &EmoteSet,
     text: &str,
     big: bool,
+    striped: bool,
 ) {
     // per-message refs can resolve emotes the channel set doesn't have.
     if set.is_empty() && refs.is_empty() {
         return;
     }
+    // on a stripe, the tiers that flatten onto a background load their own copy
+    let on = striped && store.as_ref().map_or(fb.is_some(), EmoteStore::flattens);
+    let key = |k: &str| crate::zebra::picture_key(k.to_string(), on);
     if let Some(s) = store {
-        each_stack(text, set, refs, big, |k| s.request(k));
+        each_stack(text, set, refs, big, |k| s.request(&key(k)));
     } else if let Some(f) = fb {
-        each_stack(text, set, refs, big, |k| f.request(k));
+        each_stack(text, set, refs, big, |k| f.request(&key(k)));
     }
 }
 
@@ -308,6 +318,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         personal,
         seen,
         big_lines,
+        zebra,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -341,6 +352,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
             r,
             &l.content,
             *big_lines,
+            // the stripe it is about to be stamped with: a filled line corrects at the next tick
+            *zebra && channels[i].next_stripe(),
         );
     }
     let pinged = l.note.is_none()
@@ -375,7 +388,10 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     // your own line coming back settles the stand-in typed a moment ago
     if me.iter().any(|n| msg.user.eq_ignore_ascii_case(n)) {
         if let Some(at) = crate::sendmark::claim(&channels[i], msg.platform, &chan, &msg.text) {
+            // the typed line's echo keeps the stand-in's stripe
+            let stripe = channels[i].messages[at].extra.stripe;
             channels[i].messages[at] = msg;
+            channels[i].messages[at].extra.stripe = stripe;
             return;
         }
     }
@@ -700,6 +716,8 @@ pub(crate) fn tick_advance(app: &mut App) {
         focus,
         big_lines,
         badges,
+        me,
+        zebra,
         ..
     } = app;
     match feed {
@@ -720,6 +738,7 @@ pub(crate) fn tick_advance(app: &mut App) {
     if let Some(ch) = channels.get(*focus) {
         let from = ch.messages.len().saturating_sub(60);
         for m in ch.messages.iter().skip(from) {
+            let striped = crate::zebra::striped(m, me, *zebra);
             request_stacks(
                 store,
                 fb,
@@ -727,8 +746,9 @@ pub(crate) fn tick_advance(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
+                striped,
             );
-            badges.request(store, fb, ch, m);
+            badges.request(store, fb, ch, m, striped);
         }
     }
     badges.sweep(store.is_some() || fb.is_some(), channels);

@@ -302,6 +302,8 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 twelve: app.twelve,
                 user: user.as_deref(),
                 big_rows: if app.big_lines { body.height } else { 0 },
+                zebra: app.zebra,
+                striped: false,
                 badges: app.badges.on().then_some(crate::badgepics::BadgeView {
                     pics: &app.badges,
                     ch,
@@ -310,6 +312,10 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         );
         if cursor_on && n == 0 {
             for r in rows.iter_mut() {
+                // the cursor's reverse wins over a stripe
+                if crate::zebra::is_stripe(&r.line.style) {
+                    r.line.style = Style::default();
+                }
                 for sp in r.line.spans.iter_mut() {
                     sp.style = sp.style.add_modifier(Modifier::REVERSED);
                 }
@@ -366,7 +372,7 @@ fn runs(
 /// draw one planned row: the text line on the bottom row of its block, then the
 /// reserved emote cells (image inline, or NBSP + framebuffer queue). shared by
 /// the chat body and the composer preview.
-fn draw_planned(
+pub(crate) fn draw_planned(
     f: &mut Frame,
     mode: EmoteMode,
     area: Rect,
@@ -375,6 +381,18 @@ fn draw_planned(
     places: &[Place],
     h: u16,
 ) {
+    // a stripe runs the pane's full width, over every row of the block
+    if crate::zebra::is_stripe(&line.style) {
+        f.buffer_mut().set_style(
+            Rect {
+                x: area.x,
+                y,
+                width: area.width,
+                height: h,
+            },
+            line.style,
+        );
+    }
     f.render_widget(
         Paragraph::new(line),
         Rect {
