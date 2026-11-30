@@ -182,6 +182,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             inv_busy: false,
             usage_tx: std::sync::mpsc::channel().0,
             stamps: cfg.timestamps,
+            twelve: cfg.twelve,
             big_lines: cfg.big_lines,
             personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
@@ -224,6 +225,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     };
     // virtual tabs pin left of whatever the channel args / config opened.
     app.tab_list = cfg.tab_list;
+    app.twelve = cfg.twelve;
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
     special::restore(&mut app, &cfg.special);
@@ -403,6 +405,7 @@ fn build_live(
         inv_busy: false,
         usage_tx: usagestore::spawn_writer(),
         stamps,
+        twelve: false,
         big_lines,
         personal: personal::Hub::new(personal),
         emote_tx,
@@ -458,6 +461,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
     config::Config {
         tab_pos: app.tab_pos,
         timestamps: app.stamps,
+        twelve: app.twelve,
         big_lines: app.big_lines,
         tab_list: app.tab_list,
         mention_bell: app.alerts.bell,

@@ -54,6 +54,8 @@ pub struct Config {
     pub tab_pos: TabPos,
     /// dim `HH:MM` before each chat line (`timestamps=on`).
     pub timestamps: bool,
+    /// the stamp reads `2:05pm` (`timestamp_format=12h`; `24h` is the default, so only 12h is written).
+    pub twelve: bool,
     /// a chat line of only emotes draws them twice as big (`big_emote_lines=on`
     /// turns it on; off by default since 0.5.1, so only the on is written).
     pub big_lines: bool,
@@ -249,6 +251,7 @@ fn parse(text: &str) -> Config {
     let mut cfg = Config {
         tab_pos: TabPos::Top,
         timestamps: false,
+        twelve: false,
         big_lines: false,
         personal_emotes: true,
         tab_list: false,
@@ -269,6 +272,11 @@ fn parse(text: &str) -> Config {
                     }
                 }
                 "timestamps" => cfg.timestamps = matches!(v.trim(), "on" | "true" | "1"),
+                "timestamp_format" => match v.trim() {
+                    "12h" => cfg.twelve = true,
+                    "24h" => cfg.twelve = false,
+                    _ => {}
+                },
                 "big_emote_lines" => cfg.big_lines = flag(v).unwrap_or(cfg.big_lines),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
@@ -367,6 +375,9 @@ pub fn save(cfg: &Config) {
         if cfg.timestamps {
             out.push_str("timestamps=on\n");
         }
+        if cfg.twelve {
+            out.push_str("timestamp_format=12h\n");
+        }
         if cfg.big_lines {
             out.push_str("big_emote_lines=on\n");
         }
@@ -411,6 +422,17 @@ pub fn save(cfg: &Config) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_timestamp_format_defaults_24h_and_reads_the_sites_two_values() {
+        assert!(!parse("").twelve);
+        assert!(parse("timestamp_format=12h\n").twelve);
+        assert!(!parse("timestamp_format=24h\n").twelve);
+        assert!(
+            !parse("timestamp_format=seconds\n").twelve,
+            "unknown keeps the default"
+        );
+    }
 
     #[test]
     fn tab_opens_list_reads_and_defaults_off() {

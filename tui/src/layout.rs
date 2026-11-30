@@ -165,6 +165,8 @@ pub(crate) struct Look<'a> {
     pub(crate) tag_platform: bool,
     /// dim `HH:MM` before each line.
     pub(crate) stamps: bool,
+    /// the stamp reads `2:05pm`, not `14:05` (`H`).
+    pub(crate) twelve: bool,
     /// the sender's heatsync name paint / picked color, once resolved.
     pub(crate) user: Option<&'a UserLook>,
     /// the pane's height, when big emote-only lines are on (0 = off): a big line
@@ -562,12 +564,13 @@ fn layout_rows(
         b.prefix(Span::styled(text, style), w);
         b.prefix(Span::raw(" "), 1);
     }
-    // dim `HH:MM` first when timestamps are on.
+    // dim `HH:MM` (or `2:05pm`) first when timestamps are on.
     let mut hang = 0;
     if look.stamps && m.extra.ts > 0 {
         let (h, mi) = crate::clock::hhmm(m.extra.ts);
-        b.prefix(Span::styled(format!("{h:02}:{mi:02} "), palette::STAMP), 6);
-        hang = 6;
+        let text = format!("{} ", crate::clock::label(h, mi, look.twelve));
+        hang = text.len() as u16;
+        b.prefix(Span::styled(text, palette::STAMP), hang);
     }
     // merged tab: a `[T]`/`[K]`/`[Y]` tag in the platform's hue marks each
     // line's origin; wrapped rows hang under the text after it.
@@ -977,6 +980,31 @@ mod wrap_tests {
             )),
             ["u: hi"]
         );
+    }
+
+    #[test]
+    fn a_12h_stamp_has_one_width_and_wrapped_rows_hang_under_the_text() {
+        let set = EmoteSet::default();
+        let look = Look {
+            stamps: true,
+            twelve: true,
+            ..Look::default()
+        };
+        let at = |h: u64| 1_700_000_000 - 1_700_000_000 % 86_400 + h * 3600;
+        let mut widths = std::collections::BTreeSet::new();
+        for h in [1, 9, 12, 13, 23] {
+            let mut m = msg("hi");
+            m.extra.ts = at(h);
+            let t = flat(&layout_message(&m, &set, EmoteMode::Text, 40, &look));
+            assert!(t[0].ends_with("m u: hi"), "{t:?}");
+            widths.insert(t[0].len());
+        }
+        assert_eq!(widths.len(), 1, "no hour shifts the text: {widths:?}");
+        let mut m = msg("one two three four five six");
+        m.extra.ts = at(13);
+        let rows = flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look));
+        assert!(rows.len() > 1);
+        assert!(rows[1].starts_with("        "), "hangs 8 cols: {rows:?}");
     }
 
     #[test]
@@ -1558,6 +1586,7 @@ mod big_tests {
         me: &[],
         tag_platform: false,
         stamps: false,
+        twelve: false,
         user: None,
         big_rows: 40,
     };

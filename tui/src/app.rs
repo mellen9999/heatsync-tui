@@ -104,6 +104,8 @@ pub(crate) struct App {
     pub(crate) usage_tx: Sender<crate::usagestore::Uses>,
     /// dim `HH:MM` before each line (`t`, persisted).
     pub(crate) stamps: bool,
+    /// the stamp reads `2:05pm`, not `14:05` (`H`, persisted, 24h by default).
+    pub(crate) twelve: bool,
     /// a line of only emotes draws them twice as big (`B`, persisted).
     pub(crate) big_lines: bool,
     /// 7tv personal emotes on the senders' own lines (`E`, persisted, on by default).

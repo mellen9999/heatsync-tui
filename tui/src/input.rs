@@ -239,6 +239,19 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             save_state(app);
             Flow::Continue
         }
+        KeyCode::Char('H') => {
+            app.twelve = !app.twelve;
+            app.status = Some(
+                tr(if app.twelve {
+                    "input.status_clock_12"
+                } else {
+                    "input.status_clock_24"
+                })
+                .into(),
+            );
+            save_state(app);
+            Flow::Continue
+        }
         KeyCode::Char('B') => {
             app.big_lines = !app.big_lines;
             app.status = Some(
@@ -1633,6 +1646,19 @@ mod alt_tests {
             KeyEvent::new(KeyCode::Char('A'), KeyModifiers::SHIFT),
         );
         assert_eq!((a.alerts.bell, a.alerts.title, a.alerts.notify), before);
+    }
+
+    #[test]
+    fn h_flips_the_clock_between_24h_and_12h_and_says_which() {
+        let mut a = crate::special::tests::app();
+        let h = || KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT);
+        assert!(!a.twelve, "24h by default, like the site");
+        handle_key(&mut a, h());
+        assert!(a.twelve);
+        assert_eq!(a.status.as_deref(), Some("clock: 12h"));
+        handle_key(&mut a, h());
+        assert!(!a.twelve);
+        assert_eq!(a.status.as_deref(), Some("clock: 24h"));
     }
 
     #[test]

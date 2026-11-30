@@ -649,6 +649,7 @@ pub(crate) mod tests {
             inv_busy: false,
             usage_tx: channel().0,
             stamps: false,
+            twelve: false,
             big_lines: false,
             personal: Default::default(),
             streams: StreamEvents::new(),

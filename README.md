@@ -51,7 +51,7 @@ heatsync-tui login                             # pair this terminal (see login)
 ```
 
 keys (press `?` in the app for this list): `j`/`k` (or `h`/`l`) switch channel · `enter` on the mentions tab: go to where the newest came from ·
-`i` compose · `o` pick a live channel (opens a temp tab, underlined) · `s` keep the temp tab · `m` manage · `x` close · `T` move tab bar · `v` message cursor (`j`/`k` `ctrl-d`/`ctrl-u` `g`/`G` move · `r` reply · `y` yank · `d` delete · `b` block an emote on the line · `esc` back) · `t` timestamps · `B` big emote-only lines · `E` 7tv personal emotes · `L` tab opens the emote list · `A` bell on a ping · `W` title flash on a ping · `D` desktop notification on a ping · `/` in the box lists the commands · `P` hide the pinned message · `space` pause · `q` quit.
+`i` compose · `o` pick a live channel (opens a temp tab, underlined) · `s` keep the temp tab · `m` manage · `x` close · `T` move tab bar · `v` message cursor (`j`/`k` `ctrl-d`/`ctrl-u` `g`/`G` move · `r` reply · `y` yank · `d` delete · `b` block an emote on the line · `esc` back) · `t` timestamps · `H` 24h or 12h clock · `B` big emote-only lines · `E` 7tv personal emotes · `L` tab opens the emote list · `A` bell on a ping · `W` title flash on a ping · `D` desktop notification on a ping · `/` in the box lists the commands · `P` hide the pinned message · `space` pause · `q` quit.
 open channels + tab-bar position persist in `~/.config/heatsync/config`.
 
 ## language
@@ -124,6 +124,8 @@ a line of only emotes (up to 5) is drawn twice as big: 4 rows tall instead of 2.
 alt-enter (in the box) sends the newest refused line again, to the feeds that refused it only: a leg that posted is never sent twice, a feed with no linked account is not tried.
 
 tab opens the emote list: off by default, `L` turns it on and off, kept in `~/.config/heatsync/config` (`tab_opens_list=on`). on, tab on a word of 2+ letters lists the matching emotes above the box instead of completing in place; arrows or tab move, enter picks, esc closes. a word nothing matches completes the old way.
+
+timestamps: `t` shows the time before each line, `H` picks how it reads: 24h (`14:05`, default) or 12h (`2:05pm`), the site's two choices, kept in `~/.config/heatsync/config` (`timestamp_format=12h`). every visible row redraws at once; the stamp is always the same width.
 
 a ping (a line that names you or replies to you, or a rule your account matched) can reach you outside the window. it only ever happens for a line that just arrived, never for the backlog a tab loads, and never for your own lines. kept in `~/.config/heatsync/config`:
 - `A` bell: away (default, rings the terminal bell once, at most one a second, only while the window is not focused) → always → off (`mention_bell=`)

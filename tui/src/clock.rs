@@ -31,6 +31,19 @@ pub(crate) fn hhmm(secs: u64) -> (u32, u32) {
     utc_hhmm(secs)
 }
 
+/// the clock as the site writes it (`timestampFormat`, client/utils/helpers.js formatClock): `14:05`,
+/// or `2:05pm` for 12h. the 12h hour is padded to two columns so a column of them lines up: the
+/// text is a fixed 5 columns (24h) or 7 (12h), never jittering with the hour.
+pub(crate) fn label(h: u32, m: u32, twelve: bool) -> String {
+    if twelve {
+        let ampm = if h >= 12 { "pm" } else { "am" };
+        let h12 = if h.is_multiple_of(12) { 12 } else { h % 12 };
+        format!("{h12:>2}:{m:02}{ampm}")
+    } else {
+        format!("{h:02}:{m:02}")
+    }
+}
+
 fn utc_hhmm(secs: u64) -> (u32, u32) {
     ((secs / 3600 % 24) as u32, (secs / 60 % 60) as u32)
 }
@@ -38,6 +51,20 @@ fn utc_hhmm(secs: u64) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_clock_reads_as_the_site_writes_it() {
+        // helpers.js formatClock: 24h `HH:MM`, 12h `h:mm` + am/pm, midnight and noon are 12
+        assert_eq!(label(14, 5, false), "14:05");
+        assert_eq!(label(0, 0, false), "00:00");
+        assert_eq!(label(14, 5, true).trim(), "2:05pm");
+        assert_eq!(label(0, 7, true).trim(), "12:07am");
+        assert_eq!(label(12, 0, true).trim(), "12:00pm");
+        assert_eq!(label(11, 59, true).trim(), "11:59am");
+        // every hour is the same width, so a column of stamps never jitters
+        assert!((0..24).all(|h| label(h, 9, true).len() == 7));
+        assert!((0..24).all(|h| label(h, 9, false).len() == 5));
+    }
 
     #[test]
     fn utc_fallback_reads_hour_and_minute() {
