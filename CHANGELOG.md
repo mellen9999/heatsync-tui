@@ -2,6 +2,20 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.8.0 - 2026-11-30
+
+`heatsync-core` moves to 0.8.0 with it.
+
+### sending
+
+- text past what the platform takes turns red in the box as you type: 500 characters on twitch and kick, 200 on youtube. a merged tab uses the tightest of its platforms
+- alt-enter in the box sends the newest refused line again, only to the platforms that refused it. a platform that already posted it is never sent twice, an older refused line with the same words is left alone, and a box holding the same words is emptied so enter can't post it again
+
+### emotes
+
+- `L` makes tab open the emote list above the box (off by default, kept in your config as `tab_opens_list=on`). tab or the arrows move, enter picks, esc closes. off, tab completes in place as before
+- when a streamer adds, renames or removes an emote on heatsync, their open tabs draw the change within seconds, no restart. before, it took up to 5 minutes or `/emotes`
+
 ## 0.7.0 - 2026-11-29
 
 `heatsync-core` moves to 0.7.0 with it.
