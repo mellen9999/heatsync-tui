@@ -28,6 +28,7 @@ pub mod links;
 pub mod mark;
 pub mod mock;
 pub mod namebook;
+pub mod namecolor;
 pub mod notice;
 pub mod only;
 pub mod paint;
