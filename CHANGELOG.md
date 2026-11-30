@@ -2,6 +2,29 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.9.0 - 2026-11-30
+
+`heatsync-core` moves to 0.9.0 with it.
+
+### commands
+
+- typing `/` at the start of the box lists the commands above the box, narrowing as you type (names and other names both match). tab or the arrows move, enter fills the command in, esc closes. enter on a whole command that needs nothing runs it in one press
+- `/help` prints every command into the tab, `/help <command>` explains one; both stay on your screen and are never sent
+- a `/word` that is not a command (`/vip bob`, `/xyz`) is refused with a line and stays in the box, instead of posting to chat as text. `//word` still sends it on purpose
+
+### pings
+
+- a ping rings the terminal bell, at most once a second. `A` picks when: only while the terminal is not focused (default), always, or off
+- while the terminal is not focused the window title reads `(3) heatsync`, counting pings, and the old title comes back when you return. `W` turns it off
+- `D` asks the terminal for a desktop notification on a ping: who and where, plus the line. off by default, because not every terminal answers it (foot, ghostty, wezterm, kitty and iterm2 do). a whisper's words are never put in it
+- only a line that just arrived counts. a backlog replayed when a tab opens or the connection comes back never rings
+- inside tmux: `set -g focus-events on` for the away bell and the title, `set -g allow-passthrough on` for `D`
+
+### links and time
+
+- `o` in the message cursor (`v`) lists the links of a line, each with the host it opens, and enter opens the one you pick in your browser. only `http` and `https` open, and a host with letters from another alphabet is refused, so a lookalike never opens
+- `H` switches the line stamps between 24h (`14:05`) and 12h (`2:05pm`)
+
 ## 0.8.0 - 2026-11-30
 
 `heatsync-core` moves to 0.8.0 with it.
