@@ -163,6 +163,7 @@ input.status_tablist_off=tab yerinde tamamlar
 input.status_tablist_on=tab emote listesini açar
 input.status_link_none=bu satırda bağlantı yok
 input.status_link_bad=web bağlantısı değil, yalnızca http ve https açılır
+input.status_link_idn=bu bağlantının sunucu adında başka bir alfabeden harfler var, bu yüzden açılmaz
 input.status_link_opening={host} açılıyor
 input.status_link_nobrowser=burada tarayıcı açılamıyor
 input.status_bell_off=anma zili kapalı

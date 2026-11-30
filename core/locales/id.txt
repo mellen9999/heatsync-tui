@@ -163,6 +163,7 @@ input.status_tablist_off=tab melengkapi di tempat
 input.status_tablist_on=tab membuka daftar emote
 input.status_link_none=tidak ada tautan di baris ini
 input.status_link_bad=bukan tautan web, hanya http dan https yang dibuka
+input.status_link_idn=host tautan ini punya huruf dari alfabet lain, jadi tidak dibuka
 input.status_link_opening=membuka {host}
 input.status_link_nobrowser=tidak bisa membuka browser di sini
 input.status_bell_off=bel sebutan mati

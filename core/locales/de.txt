@@ -163,6 +163,7 @@ input.status_tablist_off=tab ergänzt direkt
 input.status_tablist_on=tab öffnet die emote-liste
 input.status_link_none=kein link in dieser zeile
 input.status_link_bad=kein web-link, nur http und https öffnen
+input.status_link_idn=der host dieses links hat buchstaben aus einem anderen alphabet, darum wird er nicht geöffnet
 input.status_link_opening=öffne {host}
 input.status_link_nobrowser=hier lässt sich kein browser öffnen
 input.status_bell_off=ping-glocke aus

@@ -163,6 +163,7 @@ input.status_tablist_off=tab เติมคำตรงนั้น
 input.status_tablist_on=tab เปิดรายการอีโมต
 input.status_link_none=บรรทัดนี้ไม่มีลิงก์
 input.status_link_bad=ไม่ใช่ลิงก์เว็บ เปิดได้เฉพาะ http และ https
+input.status_link_idn=โฮสต์ของลิงก์นี้มีตัวอักษรจากอักษรอื่น จึงไม่เปิด
 input.status_link_opening=กำลังเปิด {host}
 input.status_link_nobrowser=เปิดเบราว์เซอร์ที่นี่ไม่ได้
 input.status_bell_off=กระดิ่งเมนชันปิด

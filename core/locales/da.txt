@@ -163,6 +163,7 @@ input.status_tablist_off=tab fuldfører på stedet
 input.status_tablist_on=tab åbner emote-listen
 input.status_link_none=intet link på denne linje
 input.status_link_bad=ikke et weblink, kun http og https åbner
+input.status_link_idn=linkets vært har bogstaver fra et andet alfabet, så det åbnes ikke
 input.status_link_opening=åbner {host}
 input.status_link_nobrowser=kan ikke åbne en browser her
 input.status_bell_off=ping-klokke slået fra

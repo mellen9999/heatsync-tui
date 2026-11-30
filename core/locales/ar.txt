@@ -163,6 +163,7 @@ input.status_tablist_off=tab يكمل في مكانه
 input.status_tablist_on=tab يفتح قائمة الإيموتات
 input.status_link_none=لا يوجد رابط في هذا السطر
 input.status_link_bad=ليس رابط ويب، يُفتح http وhttps فقط
+input.status_link_idn=عنوان هذا الرابط فيه حروف من أبجدية أخرى، لذا لا يُفتح
 input.status_link_opening=جارٍ فتح {host}
 input.status_link_nobrowser=لا يمكن فتح متصفح هنا
 input.status_bell_off=جرس الإشارة متوقف

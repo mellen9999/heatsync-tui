@@ -163,6 +163,7 @@ input.status_tablist_off=tab melengkapkan di tempat
 input.status_tablist_on=tab membuka senarai emote
 input.status_link_none=tiada pautan pada baris ini
 input.status_link_bad=bukan pautan web, hanya http dan https dibuka
+input.status_link_idn=hos pautan ini ada huruf daripada abjad lain, jadi tidak dibuka
 input.status_link_opening=membuka {host}
 input.status_link_nobrowser=tidak boleh membuka pelayar di sini
 input.status_bell_off=loceng sebutan mati

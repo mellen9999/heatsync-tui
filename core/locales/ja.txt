@@ -163,6 +163,7 @@ input.status_tablist_off=tab でその場で補完
 input.status_tablist_on=tab で emote 一覧を開く
 input.status_link_none=この行にリンクはありません
 input.status_link_bad=ウェブのリンクではありません。http と https だけ開けます
+input.status_link_idn=このリンクのホストには別の文字体系の文字が含まれるため、開きません
 input.status_link_opening={host} を開いています
 input.status_link_nobrowser=ここではブラウザを開けません
 input.status_bell_off=メンションのベル オフ

@@ -163,6 +163,7 @@ input.status_tablist_off=tab वहीं पूरा करता है
 input.status_tablist_on=tab इमोट सूची खोलता है
 input.status_link_none=इस लाइन में कोई लिंक नहीं
 input.status_link_bad=वेब लिंक नहीं है, सिर्फ़ http और https खुलते हैं
+input.status_link_idn=इस लिंक के होस्ट में दूसरी वर्णमाला के अक्षर हैं, इसलिए यह नहीं खुलता
 input.status_link_opening={host} खोल रहा हूँ
 input.status_link_nobrowser=यहाँ ब्राउज़र नहीं खुल सकता
 input.status_bell_off=मेंशन की घंटी बंद

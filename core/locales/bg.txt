@@ -163,6 +163,7 @@ input.status_tablist_off=tab допълва на място
 input.status_tablist_on=tab отваря списъка с емотикони
 input.status_link_none=няма връзка в този ред
 input.status_link_bad=не е уеб връзка, отварят се само http и https
+input.status_link_idn=хостът на тази връзка има букви от друга азбука, затова не се отваря
 input.status_link_opening=отварям {host}
 input.status_link_nobrowser=тук не може да се отвори браузър
 input.status_bell_off=звънецът при споменаване е изключен

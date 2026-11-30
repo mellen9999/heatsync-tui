@@ -163,6 +163,7 @@ input.status_tablist_off=tab fullfører på stedet
 input.status_tablist_on=tab åpner emote-listen
 input.status_link_none=ingen lenke på denne linjen
 input.status_link_bad=ikke en nettlenke, bare http og https åpnes
+input.status_link_idn=verten i lenken har bokstaver fra et annet alfabet, så den åpnes ikke
 input.status_link_opening=åpner {host}
 input.status_link_nobrowser=kan ikke åpne en nettleser her
 input.status_bell_off=varselklokke av

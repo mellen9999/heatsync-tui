@@ -705,6 +705,7 @@ dependencies = [
  "tungstenite",
  "unicode-width",
  "ureq",
+ "url",
 ]
 
 [[package]]

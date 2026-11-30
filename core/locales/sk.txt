@@ -163,6 +163,7 @@ input.status_tablist_off=tab dopĺňa na mieste
 input.status_tablist_on=tab otvára zoznam emotikon
 input.status_link_none=na tomto riadku nie je odkaz
 input.status_link_bad=nie je to webový odkaz, otvorí sa len http a https
+input.status_link_idn=host tohto odkazu má písmená z inej abecedy, preto sa neotvorí
 input.status_link_opening=otváram {host}
 input.status_link_nobrowser=tu sa nedá otvoriť prehliadač
 input.status_bell_off=zvonček zmienky vypnutý

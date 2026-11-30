@@ -1530,24 +1530,23 @@ fn cursor_links(app: &mut App) {
     };
     let found = heatsync_core::links::find(&text);
     let mut rows: Vec<(String, String)> = Vec::new();
+    let mut refusal = None;
     for l in &found {
-        if let Ok(t) = heatsync_core::links::target(&l.url) {
-            if !rows.iter().any(|r| r.1 == t.url) {
-                rows.push((t.host, t.url));
+        match crate::openurl::target(&l.url) {
+            Ok(t) if !rows.iter().any(|r| r.1 == t.url) => rows.push((t.host, t.url)),
+            Ok(_) => {}
+            Err(e) => {
+                refusal.get_or_insert(e);
             }
         }
     }
     app.tab_pick = crate::tablist::Pick::open_links(rows, &app.line.text(), app.focus);
-    if app.tab_pick.is_none() {
-        let key = if found.is_empty() {
-            "input.status_link_none"
-        } else {
-            "input.status_link_bad"
-        };
-        app.status = Some(tr(key).into());
-    } else {
-        app.status = None;
-    }
+    app.status = match (&app.tab_pick, refusal) {
+        (Some(_), _) => None,
+        // links were there but none may open: say why, in the refusal's own words
+        (None, Some(why)) => Some(why),
+        (None, None) => Some(tr("input.status_link_none").into()),
+    };
 }
 
 /// a key while the list of links is up: arrows, j/k or tab move, enter opens, esc closes.
@@ -1572,7 +1571,7 @@ fn link_list_key(app: &mut App, code: KeyCode) {
 
 /// open one link now: the host first in the status line, then the browser; a failure replaces it.
 pub(crate) fn open_link(app: &mut App, url: &str) {
-    let host = heatsync_core::links::target(url)
+    let host = crate::openurl::target(url)
         .map(|t| t.host)
         .unwrap_or_default();
     app.status = Some(trf("input.status_link_opening", &[("host", &host)]));
@@ -1807,16 +1806,22 @@ mod alt_tests {
     }
 
     #[test]
-    fn a_lookalike_host_is_listed_and_announced_in_its_ascii_form() {
+    fn a_lookalike_host_is_never_listed_as_the_real_one() {
         let mut a = cursor_on("https://\u{0430}pple.com/login");
         key(&mut a, KeyCode::Char('o'));
-        assert!(
-            rows(&a)[0].starts_with(" xn--pple-43d.com  "),
-            "{:?}",
-            rows(&a)
-        );
-        key(&mut a, KeyCode::Enter);
-        assert_eq!(a.status.as_deref(), Some("opening xn--pple-43d.com"));
+        for r in rows(&a) {
+            assert!(!r.contains("apple.com") || r.contains("xn--"), "{r:?}");
+        }
+        if a.tab_pick.is_some() {
+            assert!(rows(&a)[0].starts_with(" xn--"), "{:?}", rows(&a));
+        } else {
+            // refused: said in words, nothing to open
+            assert_eq!(
+                a.status.as_deref(),
+                Some("that link's host has letters from another alphabet, so it isn't opened")
+            );
+        }
+        assert!(crate::openurl::opened().is_empty());
     }
 
     #[test]

@@ -163,6 +163,7 @@ input.status_tablist_off=tab uzupełnia w miejscu
 input.status_tablist_on=tab otwiera listę emotek
 input.status_link_none=w tej linii nie ma linku
 input.status_link_bad=to nie link www, otwierają się tylko http i https
+input.status_link_idn=host tego linku ma litery z innego alfabetu, więc się nie otworzy
 input.status_link_opening=otwieram {host}
 input.status_link_nobrowser=tutaj nie da się otworzyć przeglądarki
 input.status_bell_off=dzwonek wzmianki wyłączony

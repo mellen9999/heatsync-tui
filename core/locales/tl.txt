@@ -163,6 +163,7 @@ input.status_tablist_off=kinukumpleto ng tab sa mismong lugar
 input.status_tablist_on=binubuksan ng tab ang listahan ng emote
 input.status_link_none=walang link sa linyang ito
 input.status_link_bad=hindi web link, http at https lang ang nabubuksan
+input.status_link_idn=may mga letra mula sa ibang alpabeto ang host ng link na ito, kaya hindi ito binubuksan
 input.status_link_opening=binubuksan ang {host}
 input.status_link_nobrowser=hindi makapagbukas ng browser dito
 input.status_bell_off=patay ang kampana ng banggit

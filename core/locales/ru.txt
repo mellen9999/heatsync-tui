@@ -163,6 +163,7 @@ input.status_tablist_off=tab дополняет на месте
 input.status_tablist_on=tab открывает список эмодзи
 input.status_link_none=в этой строке нет ссылки
 input.status_link_bad=это не веб-ссылка, открываются только http и https
+input.status_link_idn=в адресе этой ссылки есть буквы другого алфавита, поэтому она не открывается
 input.status_link_opening=открываю {host}
 input.status_link_nobrowser=здесь нельзя открыть браузер
 input.status_bell_off=звонок упоминания выключен

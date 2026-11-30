@@ -163,6 +163,7 @@ input.status_tablist_off=tab hoàn thành tại chỗ
 input.status_tablist_on=tab mở danh sách emote
 input.status_link_none=dòng này không có liên kết
 input.status_link_bad=không phải liên kết web, chỉ mở http và https
+input.status_link_idn=máy chủ của liên kết này có chữ cái từ bảng chữ khác nên không mở
 input.status_link_opening=đang mở {host}
 input.status_link_nobrowser=không mở được trình duyệt ở đây
 input.status_bell_off=chuông nhắc tên đã tắt

@@ -163,6 +163,7 @@ input.status_tablist_off=tab доповнює на місці
 input.status_tablist_on=tab відкриває список емодзі
 input.status_link_none=у цьому рядку немає посилання
 input.status_link_bad=це не веб-посилання, відкриваються лише http і https
+input.status_link_idn=в адресі цього посилання є літери іншого алфавіту, тому воно не відкривається
 input.status_link_opening=відкриваю {host}
 input.status_link_nobrowser=тут не можна відкрити браузер
 input.status_bell_off=дзвінок згадки вимкнено

@@ -1,13 +1,60 @@
-//! open a web link from chat in the system browser. the text is hostile: `heatsync_core::links::target`
-//! has already refused everything but plain http(s) (no control chars, no whitespace, bounded), and here
-//! the url is handed to the opener as ONE argument, never through a shell, with the opener's output
-//! thrown away so nothing it prints reaches the screen the chat owns.
+//! open a web link from chat in the system browser. the text is hostile, so it is never what reaches
+//! the opener: [`target`] parses it with the WHATWG url parser (the one browsers use: it resolves
+//! `user@host` tricks and backslashes, decodes a percent-encoded host, and writes a non-ascii host in
+//! its `xn--` form), refuses everything but http(s) with a host, and hands back the parser's own
+//! normalised url and host. that url goes to the opener as ONE argument, never through a shell, with
+//! the opener's output thrown away so nothing it prints reaches the screen the chat owns.
 
 #[cfg(not(test))]
 use std::process::{Command, Stdio};
 
 use heatsync_core::i18n::tr;
-use heatsync_core::links;
+
+const MAX: usize = 2048;
+
+/// a link that may open: the normalised url handed to the opener, and the host shown to the person.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub(crate) url: String,
+    pub(crate) host: String,
+}
+
+/// the check every open goes through. the Err is the plain line to show.
+pub(crate) fn target(raw: &str) -> Result<Target, String> {
+    let bad = || tr("input.status_link_bad").to_string();
+    // a control character or whitespace is never part of a link someone meant: refused, not repaired
+    // (the parser would silently drop a tab or newline)
+    if raw.len() > MAX || raw.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(bad());
+    }
+    let u = url::Url::parse(raw).map_err(|_| {
+        if non_ascii_host(raw) {
+            tr("input.status_link_idn").to_string()
+        } else {
+            bad()
+        }
+    })?;
+    if !matches!(u.scheme(), "http" | "https") || u.as_str().len() > MAX {
+        return Err(bad());
+    }
+    let host = u.host_str().filter(|h| !h.is_empty()).ok_or_else(bad)?;
+    Ok(Target {
+        host: host.to_string(),
+        url: u.as_str().to_string(),
+    })
+}
+
+/// the text between the scheme and the first `/ ? #` has a non-ascii letter. the url crate's idna
+/// backend in this build (idna_adapter 1.0.0, no unicode tables) cannot turn such a host into its
+/// `xn--` form and refuses it; that is said in its own words, not as "not a web link". with a real
+/// adapter the parse succeeds and the host shows as `xn--…` (see the lookalike test).
+fn non_ascii_host(raw: &str) -> bool {
+    let rest = raw.split_once(':').map_or("", |p| p.1);
+    let rest = rest.trim_start_matches(['/', '\\']);
+    rest.split(['/', '?', '#', '\\'])
+        .next()
+        .is_some_and(|h| !h.is_ascii())
+}
 
 /// the opener and its arguments: the url is the last and only argument that carries it.
 pub(crate) fn argv(url: &str) -> (&'static str, Vec<String>) {
@@ -53,8 +100,7 @@ pub(crate) fn opened() -> Vec<String> {
 
 /// open `url`; the Err is the plain line to show. nothing is copied or retried.
 pub(crate) fn open(url: &str) -> Result<(), String> {
-    let t = links::target(url).map_err(|_| tr("input.status_link_bad").to_string())?;
-    launch(&t.url)
+    launch(&target(url)?.url)
 }
 
 /// tests never start a program: they read what would have been opened.
@@ -87,6 +133,115 @@ fn launch(url: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn ok(raw: &str) -> (String, String) {
+        let t = target(raw).unwrap_or_else(|e| panic!("{raw:?} refused: {e}"));
+        (t.host, t.url)
+    }
+
+    fn refused(raw: &str) -> String {
+        target(raw).expect_err(&format!("{raw:?} should not open"))
+    }
+
+    #[test]
+    fn the_host_shown_is_the_one_a_browser_would_open() {
+        // userinfo is a login, never the host
+        assert_eq!(
+            ok("https://google.com@evil.example/p"),
+            (
+                "evil.example".into(),
+                "https://google.com@evil.example/p".into()
+            )
+        );
+        // a backslash ends the host, as in every browser: this opens evil.example, not good.com
+        assert_eq!(
+            ok("https://evil.example\\@good.com/"),
+            (
+                "evil.example".into(),
+                "https://evil.example/@good.com/".into()
+            )
+        );
+        // a trailing dot is kept, so it is seen
+        assert_eq!(ok("https://example.com./x").0, "example.com.");
+        // ip literals, written however, shown as the address that will be dialled
+        assert_eq!(ok("http://127.0.0.1:8080/x").0, "127.0.0.1");
+        assert_eq!(
+            ok("http://0x7f.1/"),
+            ("127.0.0.1".into(), "http://127.0.0.1/".into())
+        );
+        assert_eq!(ok("https://[::1]:3000/x").0, "[::1]");
+        // a percent-encoded host is decoded before it is shown
+        assert_eq!(
+            ok("https://%65vil.example/"),
+            ("evil.example".into(), "https://evil.example/".into())
+        );
+        // an upper-case scheme and host are normalised: the opener gets the parser's form
+        assert_eq!(
+            ok("HTTP://Heatsync.ORG/X"),
+            ("heatsync.org".into(), "http://heatsync.org/X".into())
+        );
+        // no slashes after the scheme: a browser reads it as a host, so it is shown as one
+        // three slashes: the same, the parser drops the empty one
+        assert_eq!(ok("https:///x.com/p").0, "x.com");
+        assert_eq!(
+            ok("https:evil.example"),
+            ("evil.example".into(), "https://evil.example/".into())
+        );
+    }
+
+    #[test]
+    fn what_is_not_a_plain_web_link_is_refused_in_plain_words() {
+        let bad = tr("input.status_link_bad").to_string();
+        for raw in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "vbscript:x",
+            "vscode://x",
+            "ftp://x.com/a",
+            "mailto:a@b.c",
+            "heatsync.org",
+            "--help",
+            "-h",
+            "",
+            "https://",
+            "https://a b",
+        ] {
+            assert_eq!(refused(raw), bad, "{raw:?}");
+        }
+        // a tab, a newline or any control character: refused, not quietly repaired
+        for raw in [
+            "https://a.com/x\ty",
+            "https://a.com/x\ny",
+            "https://a.com/x\ry",
+            "https://a.com/\x1b]0;x\x07",
+            "https://a.com/\u{9c}",
+            "https://a.com/\u{85}",
+        ] {
+            assert_eq!(refused(raw), bad, "{raw:?}");
+        }
+        // 3000 bytes
+        assert_eq!(refused(&format!("https://a.com/{}", "x".repeat(3000))), bad);
+        assert!(target(&format!("https://a.com/{}", "x".repeat(1900))).is_ok());
+    }
+
+    #[test]
+    fn a_lookalike_host_never_shows_as_the_real_one() {
+        // a cyrillic а in apple.com. this build's idna backend cannot write it as xn--pple-43d.com and
+        // the parse refuses it (said in its own words); with a full backend it would show as xn-- . what
+        // can never happen is a non-ascii host passing, or showing as apple.com
+        for raw in ["https://\u{0430}pple.com/login", "https://m\u{fc}nchen.de/"] {
+            match target(raw) {
+                Err(e) => assert_eq!(e, tr("input.status_link_idn"), "{raw:?}"),
+                Ok(t) => {
+                    assert!(t.host.is_ascii() && t.host.contains("xn--"), "{t:?}");
+                    assert!(t.url.is_ascii(), "{t:?}");
+                }
+            }
+        }
+        // a host already in xn-- form is shown as it is
+        assert_eq!(ok("https://xn--pple-43d.com/login").0, "xn--pple-43d.com");
+    }
 
     #[test]
     fn the_url_is_one_argument_whatever_it_holds() {

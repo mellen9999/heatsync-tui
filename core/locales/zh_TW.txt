@@ -163,6 +163,7 @@ input.status_tablist_off=tab 原地補全
 input.status_tablist_on=tab 開啟表情列表
 input.status_link_none=這一行沒有連結
 input.status_link_bad=不是網頁連結，只能開啟 http 和 https
+input.status_link_idn=此連結的主機名稱含有其他字母表的字元，所以不開啟
 input.status_link_opening=正在開啟 {host}
 input.status_link_nobrowser=這裡無法開啟瀏覽器
 input.status_bell_off=提及鈴聲已關閉

@@ -163,6 +163,7 @@ input.status_tablist_off=tab completa en el sitio
 input.status_tablist_on=tab abre la lista de emotes
 input.status_link_none=no hay enlace en esta línea
 input.status_link_bad=no es un enlace web, solo se abren http y https
+input.status_link_idn=el host de este enlace tiene letras de otro alfabeto, así que no se abre
 input.status_link_opening=abriendo {host}
 input.status_link_nobrowser=aquí no se puede abrir un navegador
 input.status_bell_off=campana de mención apagada

@@ -163,6 +163,7 @@ input.status_tablist_off=tab fyller i på plats
 input.status_tablist_on=tab öppnar emote-listan
 input.status_link_none=ingen länk på den här raden
 input.status_link_bad=inte en weblänk, bara http och https öppnas
+input.status_link_idn=länkens värd har bokstäver från ett annat alfabet, så den öppnas inte
 input.status_link_opening=öppnar {host}
 input.status_link_nobrowser=kan inte öppna en webbläsare här
 input.status_bell_off=omnämnandeklocka av
