@@ -970,8 +970,30 @@ fn resend_refused(app: &mut App) {
         app.status = Some(tr("input.status_resend_none").into());
         return;
     }
-    for (platform, name, text) in legs {
-        send_leg(app, platform, &name, &text, None, &text, Vec::new());
+    let words = legs[0].text.trim().to_string();
+    // the refused words may have been handed back to the box: they are going out again, so the box lets go
+    if app.line.text().trim() == words {
+        let n = app.line.text().chars().count();
+        app.line.replace_range(0, n, "");
+        app.solo = None;
+    }
+    let focus = app.focus;
+    for row in legs {
+        // a leg that could not be handed over keeps its ✗ row, so the line is never silently lost
+        let went = send_leg(
+            app,
+            row.platform,
+            &row.extra.channel,
+            &row.text,
+            None,
+            &row.text,
+            Vec::new(),
+        );
+        if !went {
+            if let Some(ch) = app.channels.get_mut(focus) {
+                ch.system(row);
+            }
+        }
     }
 }
 
@@ -1997,6 +2019,36 @@ mod send_tests {
         a.unlinked.insert(Platform::Twitch);
         press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
         assert_eq!((trx.try_iter().count(), refused_rows(&a)), (0, 1));
+    }
+
+    #[test]
+    fn a_leg_that_cannot_be_handed_over_keeps_its_refused_row() {
+        let (mut a, _rx, trx, ntx) = merged();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        enter(&mut a, "hi", 1);
+        refuse_twitch(&mut a, &ntx, "slow mode");
+        assert_eq!(refused_rows(&a), 1);
+        drop(trx); // the twitch sender is gone: the send cannot leave
+        press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
+        assert_eq!(refused_rows(&a), 1, "the line is not silently lost");
+    }
+
+    #[test]
+    fn alt_enter_empties_a_box_that_holds_the_very_words_it_sends_again() {
+        let (mut a, _rx, trx, ntx) = merged();
+        press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
+        enter(&mut a, "first", 1);
+        refuse_twitch(&mut a, &ntx, "slow mode");
+        assert_eq!(a.line.text(), "first", "handed back to the box");
+        let _ = trx.try_iter().count();
+        press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
+        assert_eq!(trx.try_iter().count(), 1);
+        assert!(a.line.is_empty(), "enter now cannot post it a second time");
+        // other words in the box are left alone
+        refuse_twitch(&mut a, &ntx, "again");
+        a.line.replace_range(0, 0, "something new");
+        press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
+        assert_eq!(a.line.text(), "something new");
     }
 
     #[test]

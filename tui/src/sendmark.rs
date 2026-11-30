@@ -109,12 +109,13 @@ pub(crate) fn retire(ch: &mut Channel, platform: Platform) -> bool {
 }
 
 /// alt-enter: the legs of the newest line that was turned down, taken out of the tab to be sent again
-/// (their ✗ rows go; each send puts a fresh stand-in). a leg whose platform is in `skip` (no linked
-/// account) is left alone. each is (platform, room, words).
+/// (their ✗ rows go; each send puts a fresh stand-in). one row per room, the newest: an older ✗ row of
+/// the same words stays, so a line is never posted twice to one room. a leg whose platform is in `skip`
+/// (no linked account) is left alone. the rows come back whole, to be put back if a leg cannot go.
 pub(crate) fn redo(
     ch: &mut Channel,
     skip: &std::collections::HashSet<Platform>,
-) -> Vec<(Platform, String, String)> {
+) -> Vec<Message> {
     let from = ch.messages.len().saturating_sub(WINDOW);
     let refused = |m: &Message| {
         matches!(m.extra.send, Some(SendMark::Refused(_))) && !skip.contains(&m.platform)
@@ -129,18 +130,23 @@ pub(crate) fn redo(
     else {
         return Vec::new();
     };
+    let mut seen: Vec<(Platform, String)> = Vec::new();
     let mut out = Vec::new();
-    let mut i = from;
-    while i < ch.messages.len() {
+    for i in (from..ch.messages.len()).rev() {
         let m = &ch.messages[i];
-        if refused(m) && m.text.trim() == words {
-            if let Some(gone) = ch.messages.remove(i) {
-                out.push((gone.platform, gone.extra.channel, gone.text));
-            }
-        } else {
-            i += 1;
+        if !(refused(m) && m.text.trim() == words) {
+            continue;
+        }
+        let room = (m.platform, m.extra.channel.to_ascii_lowercase());
+        if seen.contains(&room) {
+            continue;
+        }
+        seen.push(room);
+        if let Some(gone) = ch.messages.remove(i) {
+            out.push(gone);
         }
     }
+    out.reverse();
     ch.seq += 1;
     out
 }
@@ -229,7 +235,7 @@ mod tests {
         // the echo of the youtube leg landed: that leg is not refused
         ch.messages[4].extra.send = None;
         let got = redo(&mut ch, &none);
-        let mut who: Vec<_> = got.iter().map(|g| (g.0, g.2.as_str())).collect();
+        let mut who: Vec<_> = got.iter().map(|g| (g.platform, g.text.as_str())).collect();
         who.sort_by_key(|g| g.0.tag());
         assert_eq!(who, [(Platform::Kick, "new"), (Platform::Twitch, "new")]);
         assert_eq!(
@@ -240,6 +246,23 @@ mod tests {
         // nothing refused newer: the older line is next, and then nothing
         assert_eq!(redo(&mut ch, &none).len(), 2);
         assert!(redo(&mut ch, &none).is_empty());
+    }
+
+    #[test]
+    fn redo_sends_one_leg_per_room_and_leaves_an_older_refusal_of_the_same_words() {
+        let mut ch = tab();
+        for _ in 0..2 {
+            ch.system(stand_in(Platform::Twitch, "xqc", "me", "hi", 0));
+        }
+        for m in ch.messages.iter_mut() {
+            m.extra.send = Some(SendMark::Refused("slow mode".into()));
+        }
+        ch.messages[0].text = "hi ".into();
+        let got = redo(&mut ch, &Default::default());
+        assert_eq!(got.len(), 1, "one post, not two");
+        assert_eq!(got[0].text, "hi", "the newest");
+        assert_eq!(ch.messages.len(), 1);
+        assert_eq!(ch.messages[0].text, "hi ", "the older x row stays");
     }
 
     #[test]
