@@ -410,3 +410,7 @@ slash.help_also=még: {names}
 slash.unknown={cmd} nem parancs — a /help listázza őket
 alert.pinged={who} megemlített itt: {where}
 alert.whispered={who} suttogott neked
+send.fan_out=még úton: {on}
+send.fan_quiet=nincs válasz innen: {on}
+send.fan_refused=elutasítva itt: {on}: {why}
+send.fan_sent=elküldve: {on}

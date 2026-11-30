@@ -410,3 +410,7 @@ slash.help_also=وأيضاً: {names}
 slash.unknown={cmd} ليس أمراً — /help يعرض الأوامر
 alert.pinged={who} ذكرك في {where}
 alert.whispered={who} أرسل لك همسة
+send.fan_out=لم يصل إلى {on} بعد
+send.fan_quiet=لا رد من {on}
+send.fan_refused=رُفض في {on}: {why}
+send.fan_sent=أُرسل إلى {on}

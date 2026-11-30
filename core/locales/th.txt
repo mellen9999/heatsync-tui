@@ -410,3 +410,7 @@ slash.help_also=อีกชื่อ: {names}
 slash.unknown={cmd} ไม่ใช่คำสั่ง — /help แสดงรายการคำสั่ง
 alert.pinged={who} เมนชันคุณใน {where}
 alert.whispered={who} ส่งเสียงกระซิบถึงคุณ
+send.fan_out=ยังรอที่ {on}
+send.fan_quiet=ไม่มีการตอบกลับจาก {on}
+send.fan_refused={on} ปฏิเสธ: {why}
+send.fan_sent=ส่งไปที่ {on} แล้ว

@@ -348,6 +348,17 @@ pub enum SendMark {
     Refused(String),
 }
 
+/// one feed of a line sent to several: where it stands there. `mark` None = that
+/// feed echoed it. the row carries these while any feed has not answered or refused.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SendLeg {
+    pub platform: Platform,
+    pub channel: String,
+    /// the name the line posts under on this feed.
+    pub user: String,
+    pub mark: Option<SendMark>,
+}
+
 /// per-line extras that change how a chat line looks, grouped so a new face
 /// only has to carry one field.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -374,6 +385,11 @@ pub struct Extra {
     /// when the line lands, from its neighbour — so it keeps its stripe as the
     /// list scrolls, evicts or has history prepended.
     pub stripe: bool,
+    /// a line sent to several feeds is one row: its feeds, first leg first (twitch, else
+    /// kick, else youtube). empty = a single send, `send` alone says where it stands.
+    pub send_legs: Vec<SendLeg>,
+    /// which feeds a still-open send is waiting on, said under the mark (terse, translated).
+    pub send_note: String,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human

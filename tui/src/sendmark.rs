@@ -3,6 +3,7 @@
 //! a refusal turns it into the reason, and a send nobody echoed after 20 seconds says
 //! so. the site, the extension and the desktop app tell the same three things.
 
+use crate::sendfan as fan;
 use heatsync_core::{Channel, Extra, Message, Platform, SendMark};
 
 /// how long a send may go unechoed before it says so (the ext's PENDING_ECHO_TIMEOUT_MS).
@@ -42,7 +43,7 @@ pub(crate) fn stand_in(
 }
 
 /// the words as an echo reads them: no `/me `, no `@parent ` a reply puts in front.
-fn bare(t: &str) -> &str {
+pub(crate) fn bare(t: &str) -> &str {
     let t = t.trim();
     let t = t.strip_prefix("/me ").map_or(t, str::trim_start);
     match t.strip_prefix('@').and_then(|r| r.split_once(' ')) {
@@ -51,33 +52,98 @@ fn bare(t: &str) -> &str {
     }
 }
 
-fn open(m: &Message) -> bool {
+/// a place a line of yours may still be waiting: row `.0`, and `.1` = its feed when the row
+/// is a send to several (None = the row is a single send).
+type Slot = (usize, Option<usize>);
+
+/// every slot from row `from` on.
+fn slots(ch: &Channel, from: usize) -> impl Iterator<Item = Slot> + '_ {
+    ch.messages
+        .iter()
+        .enumerate()
+        .skip(from)
+        .flat_map(|(i, m)| {
+            let n = m.extra.send_legs.len();
+            (n == 0)
+                .then_some((i, None))
+                .into_iter()
+                .chain((0..n).map(move |k| (i, Some(k))))
+        })
+}
+
+fn mark_of(m: &Message, k: Option<usize>) -> Option<&SendMark> {
+    match k {
+        None => m.extra.send.as_ref(),
+        Some(k) => m.extra.send_legs[k].mark.as_ref(),
+    }
+}
+
+fn set_mark(m: &mut Message, k: Option<usize>, mark: SendMark) {
+    match k {
+        None => m.extra.send = Some(mark),
+        Some(k) => {
+            m.extra.send_legs[k].mark = Some(mark);
+            fan::refresh(m);
+        }
+    }
+}
+
+fn room_of(m: &Message, k: Option<usize>) -> (Platform, &str) {
+    match k {
+        None => (m.platform, m.extra.channel.as_str()),
+        Some(k) => (
+            m.extra.send_legs[k].platform,
+            m.extra.send_legs[k].channel.as_str(),
+        ),
+    }
+}
+
+fn open(m: &Message, k: Option<usize>) -> bool {
     matches!(
-        m.extra.send,
+        mark_of(m, k),
         Some(SendMark::Pending | SendMark::Unconfirmed)
     )
 }
 
-fn here(m: &Message, platform: Platform, channel: &str) -> bool {
-    m.platform == platform && m.extra.channel.eq_ignore_ascii_case(channel)
+fn pending(m: &Message, k: Option<usize>) -> bool {
+    mark_of(m, k) == Some(&SendMark::Pending)
 }
 
-/// the stand-in an echo of yours (`platform`, `channel`, `text`) settles: the one with
-/// the same words, else the oldest still open in that room. a refused one never is.
-pub(crate) fn claim(ch: &Channel, platform: Platform, channel: &str, text: &str) -> Option<usize> {
+/// the slot an echo of yours (`platform`, `channel`, `text`) settles: the one with the same
+/// words, else the oldest still open in that room. a refused one never is.
+pub(crate) fn claim(ch: &Channel, platform: Platform, channel: &str, text: &str) -> Option<Slot> {
     let from = ch.messages.len().saturating_sub(WINDOW);
     let rows = || {
-        ch.messages
-            .iter()
-            .enumerate()
-            .skip(from)
-            .filter(|(_, m)| open(m) && here(m, platform, channel))
+        slots(ch, from).filter(|&(i, k)| {
+            let m = &ch.messages[i];
+            let (p, c) = room_of(m, k);
+            open(m, k) && p == platform && c.eq_ignore_ascii_case(channel)
+        })
     };
     let want = bare(text);
     rows()
-        .find(|(_, m)| bare(&m.text) == want || m.text.trim() == text.trim())
+        .find(|&(i, _)| {
+            let t = &ch.messages[i].text;
+            bare(t) == want || t.trim() == text.trim()
+        })
         .or_else(|| rows().next())
-        .map(|(i, _)| i)
+}
+
+/// your own line came back from a feed: it settles the stand-in (or the feed's leg of the one
+/// row a send to several made) typed a moment ago. `Some` = nothing of yours was waiting for it.
+pub(crate) fn settle(ch: &mut Channel, msg: Message) -> Option<Message> {
+    let chan = msg.extra.channel.clone();
+    let Some((i, k)) = claim(ch, msg.platform, &chan, &msg.text) else {
+        return Some(msg);
+    };
+    // the echo keeps the stand-in's stripe
+    let stripe = ch.messages[i].extra.stripe;
+    match k {
+        None => ch.messages[i] = msg,
+        Some(k) => fan::land(&mut ch.messages[i], k, msg),
+    }
+    ch.messages[i].extra.stripe = stripe;
+    None
 }
 
 /// the room turned a send down: the oldest stand-in still pending there says why.
@@ -85,62 +151,96 @@ pub(crate) fn claim(ch: &Channel, platform: Platform, channel: &str, text: &str)
 /// such stand-in (the caller says it some other way).
 pub(crate) fn refuse(ch: &mut Channel, platform: Platform, why: &str) -> Option<String> {
     let from = ch.messages.len().saturating_sub(WINDOW);
-    let m = ch
-        .messages
-        .iter_mut()
-        .skip(from)
-        .find(|m| m.extra.send == Some(SendMark::Pending) && m.platform == platform)?;
-    m.extra.send = Some(SendMark::Refused(why.to_string()));
+    let (i, k) = slots(ch, from)
+        .find(|&(i, k)| pending(&ch.messages[i], k) && room_of(&ch.messages[i], k).0 == platform)?;
+    let m = &mut ch.messages[i];
+    set_mark(m, k, SendMark::Refused(why.to_string()));
     Some(m.text.clone())
 }
 
 /// a leg that was skipped for want of a link: its stand-in goes, with no row in its place.
 pub(crate) fn retire(ch: &mut Channel, platform: Platform) -> bool {
     let from = ch.messages.len().saturating_sub(WINDOW);
-    let Some(i) = (from..ch.messages.len()).find(|&i| {
-        let m = &ch.messages[i];
-        m.extra.send == Some(SendMark::Pending) && m.platform == platform
-    }) else {
+    let Some((i, k)) = slots(ch, from)
+        .find(|&(i, k)| pending(&ch.messages[i], k) && room_of(&ch.messages[i], k).0 == platform)
+    else {
         return false;
     };
-    ch.messages.remove(i);
+    let gone = match k {
+        None => true,
+        Some(k) => fan::drop_leg(&mut ch.messages[i], k),
+    };
+    if gone {
+        ch.messages.remove(i);
+    }
     ch.seq += 1;
     true
 }
 
-/// alt-enter: the legs of the newest line that was turned down, taken out of the tab to be sent again
-/// (their ✗ rows go; each send puts a fresh stand-in). one row per room, the newest: an older ✗ row of
-/// the same words stays, so a line is never posted twice to one room. a leg whose platform is in `skip`
-/// (no linked account) is left alone. the rows come back whole, to be put back if a leg cannot go.
-pub(crate) fn redo(ch: &mut Channel, skip: &std::collections::HashSet<Platform>) -> Vec<Message> {
+/// alt-enter: the legs of the newest line that was turned down, to be sent again. one leg per
+/// room, the newest: an older ✗ row of the same words stays, so a line is never posted twice
+/// to one room. a leg whose platform is in `skip` (no linked account) is left alone. a single
+/// send's ✗ row is taken out of the tab (its next send puts a fresh stand-in); a feed of a
+/// several-feed row stays in its row, out again (`absorb` takes the stand-in the send adds), and
+/// comes back as a one-leg row to say which. the rows come back whole, to be put back if a leg
+/// cannot go.
+pub(crate) fn redo(
+    ch: &mut Channel,
+    skip: &std::collections::HashSet<Platform>,
+    now: u64,
+) -> Vec<Message> {
     let from = ch.messages.len().saturating_sub(WINDOW);
-    let refused = |m: &Message| {
-        matches!(m.extra.send, Some(SendMark::Refused(_))) && !skip.contains(&m.platform)
+    let refused = |m: &Message, k: Option<usize>| {
+        matches!(mark_of(m, k), Some(SendMark::Refused(_))) && !skip.contains(&room_of(m, k).0)
     };
-    let Some(words) = ch
-        .messages
-        .iter()
-        .skip(from)
-        .rev()
-        .find(|m| refused(m))
-        .map(|m| m.text.trim().to_string())
+    let Some(words) = slots(ch, from)
+        .filter(|&(i, k)| refused(&ch.messages[i], k))
+        .last()
+        .map(|(i, _)| ch.messages[i].text.trim().to_string())
     else {
         return Vec::new();
     };
     let mut seen: Vec<(Platform, String)> = Vec::new();
-    let mut out = Vec::new();
-    for i in (from..ch.messages.len()).rev() {
+    let mut take: Vec<Slot> = Vec::new();
+    let mut all: Vec<Slot> = slots(ch, from).collect();
+    all.reverse();
+    for (i, k) in all {
         let m = &ch.messages[i];
-        if !(refused(m) && m.text.trim() == words) {
+        if !(refused(m, k) && m.text.trim() == words) {
             continue;
         }
-        let room = (m.platform, m.extra.channel.to_ascii_lowercase());
+        let (p, c) = room_of(m, k);
+        let room = (p, c.to_ascii_lowercase());
         if seen.contains(&room) {
             continue;
         }
         seen.push(room);
-        if let Some(gone) = ch.messages.remove(i) {
-            out.push(gone);
+        take.push((i, k));
+    }
+    // newest row first, so a removal never moves one still to come
+    let mut out = Vec::new();
+    for (i, k) in take {
+        match k {
+            None => {
+                if let Some(gone) = ch.messages.remove(i) {
+                    out.push(gone);
+                }
+            }
+            Some(k) => {
+                let row = &mut ch.messages[i];
+                let mut leg = row.clone();
+                leg.extra.send_legs = vec![row.extra.send_legs[k].clone()];
+                let (p, c, u) = {
+                    let l = &row.extra.send_legs[k];
+                    (l.platform, l.channel.clone(), l.user.clone())
+                };
+                (leg.platform, leg.extra.channel, leg.user) = (p, c, u);
+                leg.id = None;
+                row.extra.send_legs[k].mark = Some(SendMark::Pending);
+                row.extra.ts = now;
+                fan::refresh(row);
+                out.push(leg);
+            }
         }
     }
     out.reverse();
@@ -148,14 +248,61 @@ pub(crate) fn redo(ch: &mut Channel, skip: &std::collections::HashSet<Platform>)
     out
 }
 
+/// the send of a leg `redo` kept in its row went out: the stand-in that send put at the live end
+/// is not a second row, it goes.
+pub(crate) fn absorb(ch: &mut Channel, leg: &Message) {
+    let same = ch.messages.back().is_some_and(|m| {
+        m.extra.send == Some(SendMark::Pending)
+            && m.extra.send_legs.is_empty()
+            && m.platform == leg.platform
+            && m.text.trim() == leg.text.trim()
+    });
+    if same {
+        ch.messages.pop_back();
+        ch.seq += 1;
+    }
+}
+
+/// a leg `redo` kept in its row could not go: it says what it said before.
+pub(crate) fn restore(ch: &mut Channel, leg: &Message) {
+    let Some(l) = leg.extra.send_legs.first() else {
+        return;
+    };
+    let from = ch.messages.len().saturating_sub(WINDOW);
+    let Some((i, k)) = slots(ch, from).find(|&(i, k)| {
+        k.is_some()
+            && pending(&ch.messages[i], k)
+            && ch.messages[i].text.trim() == leg.text.trim()
+            && room_of(&ch.messages[i], k) == (l.platform, l.channel.as_str())
+    }) else {
+        return;
+    };
+    if let Some(mark) = l.mark.clone() {
+        set_mark(&mut ch.messages[i], k, mark);
+    }
+}
+
 /// pending sends past the timeout become unconfirmed. true when any changed.
 pub(crate) fn lapse(ch: &mut Channel, now: u64) -> bool {
     let from = ch.messages.len().saturating_sub(WINDOW);
     let mut any = false;
     for m in ch.messages.iter_mut().skip(from) {
-        if m.extra.send == Some(SendMark::Pending) && now.saturating_sub(m.extra.ts) >= TIMEOUT_SECS
-        {
+        if now.saturating_sub(m.extra.ts) < TIMEOUT_SECS {
+            continue;
+        }
+        if m.extra.send == Some(SendMark::Pending) {
             m.extra.send = Some(SendMark::Unconfirmed);
+            any = true;
+        }
+        let mut fanned = false;
+        for l in m.extra.send_legs.iter_mut() {
+            if l.mark == Some(SendMark::Pending) {
+                l.mark = Some(SendMark::Unconfirmed);
+                fanned = true;
+            }
+        }
+        if fanned {
+            fan::refresh(m);
             any = true;
         }
     }
@@ -183,16 +330,28 @@ mod tests {
         let mut ch = tab();
         sent(&mut ch, "first", 0);
         sent(&mut ch, "second", 1);
-        assert_eq!(claim(&ch, Platform::Twitch, "XQC", "second"), Some(1));
-        assert_eq!(claim(&ch, Platform::Twitch, "xqc", "@bob second"), Some(1));
-        assert_eq!(claim(&ch, Platform::Twitch, "xqc", "/me second"), Some(1));
+        assert_eq!(
+            claim(&ch, Platform::Twitch, "XQC", "second"),
+            Some((1, None))
+        );
+        assert_eq!(
+            claim(&ch, Platform::Twitch, "xqc", "@bob second"),
+            Some((1, None))
+        );
+        assert_eq!(
+            claim(&ch, Platform::Twitch, "xqc", "/me second"),
+            Some((1, None))
+        );
     }
 
     #[test]
     fn an_echo_with_other_words_settles_the_oldest_and_a_stranger_room_settles_nothing() {
         let mut ch = tab();
         sent(&mut ch, "hi [emote:1:KEKW]", 0);
-        assert_eq!(claim(&ch, Platform::Twitch, "xqc", "hi KEKW"), Some(0));
+        assert_eq!(
+            claim(&ch, Platform::Twitch, "xqc", "hi KEKW"),
+            Some((0, None))
+        );
         assert_eq!(claim(&ch, Platform::Kick, "xqc", "hi"), None);
         assert_eq!(claim(&ch, Platform::Twitch, "other", "hi"), None);
     }
@@ -231,7 +390,7 @@ mod tests {
         }
         // the echo of the youtube leg landed: that leg is not refused
         ch.messages[4].extra.send = None;
-        let got = redo(&mut ch, &none);
+        let got = redo(&mut ch, &none, 0);
         let mut who: Vec<_> = got.iter().map(|g| (g.platform, g.text.as_str())).collect();
         who.sort_by_key(|g| g.0.tag());
         assert_eq!(who, [(Platform::Kick, "new"), (Platform::Twitch, "new")]);
@@ -241,8 +400,8 @@ mod tests {
             "the old line's rows and the settled one stay"
         );
         // nothing refused newer: the older line is next, and then nothing
-        assert_eq!(redo(&mut ch, &none).len(), 2);
-        assert!(redo(&mut ch, &none).is_empty());
+        assert_eq!(redo(&mut ch, &none, 0).len(), 2);
+        assert!(redo(&mut ch, &none, 0).is_empty());
     }
 
     #[test]
@@ -255,7 +414,7 @@ mod tests {
             m.extra.send = Some(SendMark::Refused("slow mode".into()));
         }
         ch.messages[0].text = "hi ".into();
-        let got = redo(&mut ch, &Default::default());
+        let got = redo(&mut ch, &Default::default(), 0);
         assert_eq!(got.len(), 1, "one post, not two");
         assert_eq!(got[0].text, "hi", "the newest");
         assert_eq!(ch.messages.len(), 1);
@@ -268,7 +427,7 @@ mod tests {
         ch.system(stand_in(Platform::Kick, "xqc", "me", "hi", 0));
         ch.messages[0].extra.send = Some(SendMark::Refused("log in".into()));
         let skip = [Platform::Kick].into_iter().collect();
-        assert!(redo(&mut ch, &skip).is_empty());
+        assert!(redo(&mut ch, &skip, 0).is_empty());
         assert_eq!(ch.messages.len(), 1);
     }
 
@@ -280,6 +439,9 @@ mod tests {
         assert!(lapse(&mut ch, 100 + TIMEOUT_SECS));
         assert_eq!(marks(&ch), vec![Some(SendMark::Unconfirmed)]);
         assert!(!lapse(&mut ch, 999), "told once");
-        assert_eq!(claim(&ch, Platform::Twitch, "xqc", "hello"), Some(0));
+        assert_eq!(
+            claim(&ch, Platform::Twitch, "xqc", "hello"),
+            Some((0, None))
+        );
     }
 }

@@ -386,15 +386,14 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         return;
     }
     // your own line coming back settles the stand-in typed a moment ago
-    if me.iter().any(|n| msg.user.eq_ignore_ascii_case(n)) {
-        if let Some(at) = crate::sendmark::claim(&channels[i], msg.platform, &chan, &msg.text) {
-            // the typed line's echo keeps the stand-in's stripe
-            let stripe = channels[i].messages[at].extra.stripe;
-            channels[i].messages[at] = msg;
-            channels[i].messages[at].extra.stripe = stripe;
-            return;
+    let msg = if me.iter().any(|n| msg.user.eq_ignore_ascii_case(n)) {
+        match crate::sendmark::settle(&mut channels[i], msg) {
+            None => return,
+            Some(m) => m,
         }
-    }
+    } else {
+        msg
+    };
     channels[i].record(msg, now);
     let mention = pinged
         .then(|| channels[i].messages.back())

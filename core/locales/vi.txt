@@ -410,3 +410,7 @@ slash.help_also=còn: {names}
 slash.unknown={cmd} không phải lệnh — /help liệt kê các lệnh
 alert.pinged={who} đã nhắc đến bạn trong {where}
 alert.whispered={who} đã gửi cho bạn một lời thì thầm
+send.fan_out=còn chờ ở {on}
+send.fan_quiet=không có phản hồi từ {on}
+send.fan_refused=bị từ chối ở {on}: {why}
+send.fan_sent=đã gửi tới {on}

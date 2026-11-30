@@ -690,8 +690,17 @@ fn layout_rows(
     let big = look.big_rows > 0 && !cut && m.gone.is_none() && mode.big_square_cells().is_some();
     layout_text_in(&mut b, &m.text, set, m.refs(), mode, hue, big);
     match &m.extra.send {
-        Some(SendMark::Pending) => b.word("…", palette::DIM_TAG),
-        Some(SendMark::Unconfirmed) => b.word("?", palette::WARN),
+        Some(mark @ (SendMark::Pending | SendMark::Unconfirmed)) => {
+            let (glyph, hue) = if *mark == SendMark::Pending {
+                ("…", palette::DIM_TAG)
+            } else {
+                ("?", palette::WARN)
+            };
+            b.word(glyph, hue);
+            for w in m.extra.send_note.split(' ').filter(|w| !w.is_empty()) {
+                b.word(w, hue);
+            }
+        }
         Some(SendMark::Refused(why)) => {
             for (i, w) in why.split(' ').filter(|w| !w.is_empty()).enumerate() {
                 b.word(if i == 0 { "✗" } else { w }, palette::SEND_REFUSED);

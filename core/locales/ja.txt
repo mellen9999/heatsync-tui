@@ -410,3 +410,7 @@ slash.help_also=別名: {names}
 slash.unknown={cmd} はコマンドではありません — /help で一覧を表示
 alert.pinged={who} が {where} であなたにメンションしました
 alert.whispered={who} からささやきが届きました
+send.fan_out={on} はまだ
+send.fan_quiet={on} から応答なし
+send.fan_refused={on} が拒否: {why}
+send.fan_sent={on} に送信済み

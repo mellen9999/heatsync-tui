@@ -410,3 +410,7 @@ slash.help_also=ook: {names}
 slash.unknown={cmd} is geen commando — /help toont ze
 alert.pinged={who} noemde je in {where}
 alert.whispered={who} fluisterde je iets
+send.fan_out=nog onderweg naar {on}
+send.fan_quiet=geen antwoord van {on}
+send.fan_refused=geweigerd op {on}: {why}
+send.fan_sent=verstuurd naar {on}

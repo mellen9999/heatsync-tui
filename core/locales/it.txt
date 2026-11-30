@@ -410,3 +410,7 @@ slash.help_also=anche: {names}
 slash.unknown={cmd} non è un comando — /help li elenca
 alert.pinged={who} ti ha menzionato in {where}
 alert.whispered={who} ti ha mandato un sussurro
+send.fan_out=ancora in attesa su {on}
+send.fan_quiet=nessuna risposta da {on}
+send.fan_refused=rifiutato su {on}: {why}
+send.fan_sent=inviato su {on}

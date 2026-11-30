@@ -410,3 +410,7 @@ slash.help_also=ещё: {names}
 slash.unknown={cmd} — не команда, /help их перечисляет
 alert.pinged={who} упомянул тебя в {where}
 alert.whispered={who} прислал тебе шёпот
+send.fan_out=ещё не дошло до {on}
+send.fan_quiet=нет ответа от {on}
+send.fan_refused=отклонено в {on}: {why}
+send.fan_sent=отправлено в {on}

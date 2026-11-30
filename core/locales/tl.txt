@@ -410,3 +410,7 @@ slash.help_also=pati na rin: {names}
 slash.unknown=ang {cmd} ay hindi command — nililista ito ng /help
 alert.pinged=binanggit ka ni {who} sa {where}
 alert.whispered=nag-bulong sa iyo si {who}
+send.fan_out=hindi pa umaabot sa {on}
+send.fan_quiet=walang sagot mula sa {on}
+send.fan_refused=tinanggihan sa {on}: {why}
+send.fan_sent=naipadala sa {on}

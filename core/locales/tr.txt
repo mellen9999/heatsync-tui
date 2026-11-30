@@ -410,3 +410,7 @@ slash.help_also=ayrıca: {names}
 slash.unknown={cmd} bir komut değil — /help hepsini listeler
 alert.pinged={who} seni {where} içinde andı
 alert.whispered={who} sana fısıldadı
+send.fan_out={on} için hâlâ bekliyor
+send.fan_quiet={on} yanıt vermedi
+send.fan_refused={on} reddetti: {why}
+send.fan_sent={on} üzerinde gönderildi

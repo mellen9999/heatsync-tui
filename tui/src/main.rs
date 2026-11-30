@@ -46,6 +46,7 @@ mod picker;
 mod refresh;
 mod sched;
 mod scroll;
+mod sendfan;
 mod sendmark;
 mod social;
 mod special;

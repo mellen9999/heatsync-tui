@@ -410,3 +410,7 @@ slash.help_also=też: {names}
 slash.unknown={cmd} nie jest poleceniem — /help je wypisuje
 alert.pinged={who} wspomniał o tobie na {where}
 alert.whispered={who} wysłał ci szept
+send.fan_out=jeszcze czeka na {on}
+send.fan_quiet=brak odpowiedzi z {on}
+send.fan_refused=odrzucono na {on}: {why}
+send.fan_sent=wysłano na {on}

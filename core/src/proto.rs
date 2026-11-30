@@ -587,6 +587,8 @@ fn extra_of(m: &Value) -> Extra {
         local: false,
         send: None,
         stripe: false,
+        send_legs: Vec::new(),
+        send_note: String::new(),
     }
 }
 

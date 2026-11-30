@@ -410,3 +410,7 @@ slash.help_also=også: {names}
 slash.unknown={cmd} er ikke en kommando — /help viser dem
 alert.pinged={who} nævnte dig i {where}
 alert.whispered={who} sendte dig en hvisken
+send.fan_out=ude på {on}
+send.fan_quiet=intet svar fra {on}
+send.fan_refused=afvist på {on}: {why}
+send.fan_sent=sendt på {on}

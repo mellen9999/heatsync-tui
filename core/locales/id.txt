@@ -410,3 +410,7 @@ slash.help_also=juga: {names}
 slash.unknown={cmd} bukan perintah — /help menampilkannya
 alert.pinged={who} menyebutmu di {where}
 alert.whispered={who} mengirim bisikan untukmu
+send.fan_out=masih menunggu di {on}
+send.fan_quiet=tak ada kabar dari {on}
+send.fan_refused=ditolak di {on}: {why}
+send.fan_sent=terkirim ke {on}

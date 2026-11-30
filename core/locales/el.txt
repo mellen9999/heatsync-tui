@@ -410,3 +410,7 @@ slash.help_also=επίσης: {names}
 slash.unknown=το {cmd} δεν είναι εντολή — το /help τις εμφανίζει
 alert.pinged=ο/η {who} σε ανέφερε στο {where}
 alert.whispered=ο/η {who} σου έστειλε ψίθυρο
+send.fan_out=σε αναμονή στο {on}
+send.fan_quiet=καμία απάντηση από {on}
+send.fan_refused=απορρίφθηκε στο {on}: {why}
+send.fan_sent=στάλθηκε σε {on}

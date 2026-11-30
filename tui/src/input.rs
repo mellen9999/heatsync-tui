@@ -1023,6 +1023,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             went += 1;
         }
     }
+    if went > 1 {
+        let me = app.me.clone();
+        if let Some(ch) = app.channels.get_mut(app.focus) {
+            crate::sendfan::fold(ch, went, &me);
+        }
+    }
     if went > 0 {
         app.line.accept();
         app.solo = (legs.len() == 1).then(|| (legs[0].0, legs[0].1.clone(), typed));
@@ -1036,7 +1042,7 @@ fn resend_refused(app: &mut App) {
     let Some(ch) = app.channels.get_mut(app.focus) else {
         return;
     };
-    let legs = crate::sendmark::redo(ch, &app.unlinked);
+    let legs = crate::sendmark::redo(ch, &app.unlinked, crate::clock::now_secs());
     if legs.is_empty() {
         app.status = Some(tr("input.status_resend_none").into());
         return;
@@ -1060,9 +1066,14 @@ fn resend_refused(app: &mut App) {
             &row.text,
             Vec::new(),
         );
-        if !went {
-            if let Some(ch) = app.channels.get_mut(focus) {
-                ch.system(row);
+        let fan = !row.extra.send_legs.is_empty();
+        if let Some(ch) = app.channels.get_mut(focus) {
+            match (went, fan) {
+                // the leg is still in its row: the stand-in this send added is not a second one
+                (true, true) => crate::sendmark::absorb(ch, &row),
+                (false, true) => crate::sendmark::restore(ch, &row),
+                (false, false) => ch.system(row),
+                (true, false) => {}
             }
         }
     }
@@ -3082,3 +3093,7 @@ mod send_tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "sendfan_tests.rs"]
+mod sendfan_tests;

@@ -410,3 +410,7 @@ slash.help_also=別名：{names}
 slash.unknown={cmd} 不是指令 — /help 會列出所有指令
 alert.pinged={who} 在 {where} 提到了你
 alert.whispered={who} 傳了悄悄話給你
+send.fan_out={on} 仍未送達
+send.fan_quiet={on} 無回應
+send.fan_refused={on} 拒絕: {why}
+send.fan_sent=已傳送到 {on}

@@ -410,3 +410,7 @@ slash.help_also=גם: {names}
 slash.unknown={cmd} אינו פקודה — /help מציג אותן
 alert.pinged={who} תייג אותך ב-{where}
 alert.whispered={who} שלח לך לחישה
+send.fan_out=עדיין בדרך אל {on}
+send.fan_quiet=אין תשובה מ-{on}
+send.fan_refused=נדחה ב-{on}: {why}
+send.fan_sent=נשלח אל {on}

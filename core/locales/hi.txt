@@ -410,3 +410,7 @@ slash.help_also=अन्य नाम: {names}
 slash.unknown={cmd} कोई कमांड नहीं है — /help सब दिखाता है
 alert.pinged={who} ने {where} में आपको मेंशन किया
 alert.whispered={who} ने आपको फुसफुसाहट भेजी
+send.fan_out={on} पर अभी बाकी
+send.fan_quiet={on} से कोई जवाब नहीं
+send.fan_refused={on} ने मना किया: {why}
+send.fan_sent={on} पर भेजा गया
