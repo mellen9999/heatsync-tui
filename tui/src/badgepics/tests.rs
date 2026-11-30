@@ -45,7 +45,7 @@ fn twitch_picture_is_picked_by_set_and_version() {
     assert_eq!(m.url(Platform::Twitch, &badge("moderator", 1)), Some(MOD));
     // another tier of the same set is a different picture, or none: never the wrong one
     assert_eq!(m.url(Platform::Twitch, &badge("subscriber", 9)), None);
-    // a set we keep no id of has no key to look up
+    // a set the room's map doesn't carry stays a letter
     assert_eq!(m.url(Platform::Twitch, &badge("enchantedbigboi", 1)), None);
     // a url off twitch's cdn is never kept
     assert_eq!(m.url(Platform::Twitch, &badge("vip", 1)), None);
@@ -286,7 +286,6 @@ fn badges_that_can_never_have_a_picture_stay_one_cell() {
     for (platform, b) in [
         (Platform::Youtube, badge("moderator", 1)),
         (Platform::Kick, badge("moderator", 1)),
-        (Platform::Twitch, badge("enchantedbigboi", 1)),
     ] {
         let f = fixture(platform, None);
         let rows = lay_out(&f, &msg(platform, vec![b]), EmoteMode::Term(&s), true);
@@ -347,4 +346,41 @@ fn only_a_plain_room_name_is_ever_asked_for() {
     }
     assert!(on.rooms.is_empty());
     assert!(on.want(Platform::Kick, "Nl_Kripp-2"));
+}
+
+#[test]
+fn every_twitch_set_resolves_by_its_exact_wire_version() {
+    let url = |p: &str| format!("https://static-cdn.jtvnw.net/badges/v1/{p}/2");
+    let m = Map::twitch(&json!({"badges": {
+        "predictions/blue-1": url("blue1"),
+        "subscriber/3012": url("s3012"),
+        "raging-wolf-helm/1": url("wolf"),
+        "2026-game-badge/1": url("g26"),
+    }}));
+    let got = heatsync_core::proto::badges_from(Some(&json!(
+        "predictions/blue-1,subscriber/3012,raging-wolf-helm/1,2026-game-badge/1"
+    )));
+    let urls: Vec<_> = got.iter().map(|b| m.url(Platform::Twitch, b)).collect();
+    let want: Vec<_> = ["blue1", "s3012", "wolf", "g26"].map(url).to_vec();
+    assert_eq!(
+        urls,
+        want.iter().map(|u| Some(u.as_str())).collect::<Vec<_>>()
+    );
+    // a version the map lacks stays a letter
+    let pink = heatsync_core::proto::badges_from(Some(&json!("predictions/pink-2")));
+    assert_eq!(m.url(Platform::Twitch, &pink[0]), None);
+}
+
+#[test]
+fn an_unknown_twitch_set_holds_a_slot_with_its_letter() {
+    let f = fixture(Platform::Twitch, Some(twitch_map()));
+    let m = msg(Platform::Twitch, vec![badge("enchantedbigboi", 1)]);
+    let rows = lay_out(&f, &m, EmoteMode::Term(&store(&[])), true);
+    let text: String = rows[0]
+        .line
+        .spans
+        .iter()
+        .map(|s| s.content.as_ref())
+        .collect();
+    assert!(text.starts_with("E  u"), "{text:?}");
 }

@@ -56,8 +56,8 @@ impl Map {
             .and_then(Value::as_object)
             .into_iter()
             .flatten()
-            .filter(|(k, _)| k.len() <= 64)
-            .filter_map(|(k, u)| Some((k.clone(), u.as_str()?.to_string())))
+            .filter(|(k, _)| k.len() <= 129)
+            .filter_map(|(k, u)| Some((k.to_ascii_lowercase(), u.as_str()?.to_string())))
             .filter(|(_, u)| u.starts_with(TWITCH_CDN))
             .take(MAX_ENTRIES)
             .collect();
@@ -94,7 +94,7 @@ impl Map {
         match platform {
             Platform::Twitch if !b.set.is_empty() => self
                 .named
-                .get(&format!("{}/{}", b.set, b.ver))
+                .get(&format!("{}/{}", b.set, b.wire_ver))
                 .map(String::as_str),
             Platform::Kick if b.kind == BadgeKind::Subscriber && b.count >= 1 => self
                 .tiers
@@ -110,7 +110,7 @@ impl Map {
 /// can this badge ever have a picture? what decides whether it owns a wide slot.
 fn can_pic(platform: Platform, b: &Badge) -> bool {
     match platform {
-        Platform::Twitch => !b.set.is_empty(),
+        Platform::Twitch => !b.set.is_empty(), // every set: a picture, or its letter in the slot
         Platform::Kick => b.kind == BadgeKind::Subscriber,
         Platform::Youtube => false,
     }

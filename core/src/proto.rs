@@ -1544,10 +1544,19 @@ fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
 /// anything else → empty. public because the archive backfill reuses it.
 pub fn badges_from(v: Option<&Value>) -> Vec<Badge> {
     let mut out: Vec<Badge> = Vec::new();
-    let mut push = |name: &str, ver: u16, count: u16| {
+    let mut push = |name: &str, ver: u16, wire: &str, count: u16| {
         if let Some(b) = Badge::from_name(name, ver) {
-            let b = Badge { count, ..b };
-            if !out.iter().any(|e| e.kind == b.kind) {
+            let b = Badge {
+                count,
+                wire_ver: crate::intern::intern(wire),
+                ..b
+            };
+            // unknown sets share a letter, so they are told apart by set id
+            let same = |e: &Badge| {
+                e.kind == b.kind
+                    && (e.set == b.set || !matches!(b.kind, crate::BadgeKind::Other(_)))
+            };
+            if !out.iter().any(same) {
                 out.push(b);
             }
         }
@@ -1556,21 +1565,22 @@ pub fn badges_from(v: Option<&Value>) -> Vec<Badge> {
         Some(Value::String(s)) => {
             for part in s.split(',') {
                 let (name, ver) = part.split_once('/').unwrap_or((part, ""));
-                push(name.trim(), ver.trim().parse().unwrap_or(0), 0);
+                push(name.trim(), ver.trim().parse().unwrap_or(0), ver.trim(), 0);
             }
         }
         Some(Value::Array(arr)) => {
             for b in arr {
                 if let Some(name) = b.get("name").and_then(Value::as_str) {
-                    let ver = match b.get("version") {
-                        Some(Value::Number(n)) => n.as_u64().unwrap_or(0),
-                        Some(Value::String(s)) => s.parse().unwrap_or(0),
-                        _ => 0,
+                    let (ver, wire) = match b.get("version") {
+                        Some(Value::Number(n)) => (n.as_u64().unwrap_or(0), n.to_string()),
+                        Some(Value::String(s)) => (s.parse().unwrap_or(0), s.clone()),
+                        _ => (0, String::new()),
                     };
                     let count = b.get("count").and_then(Value::as_u64).unwrap_or(0);
                     push(
                         name,
                         ver.min(u16::MAX as u64) as u16,
+                        &wire,
                         count.min(u16::MAX as u64) as u16,
                     );
                 }

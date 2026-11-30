@@ -19,6 +19,7 @@ pub mod entitle;
 pub mod heat;
 pub mod hsbadge;
 pub mod i18n;
+pub mod intern;
 pub mod iso;
 pub mod key;
 pub mod law;
@@ -190,34 +191,13 @@ pub enum BadgeKind {
 pub struct Badge {
     pub kind: BadgeKind,
     pub ver: u16,
-    /// twitch's own set id when it is one we know ("subscriber", "bits-leader"…),
-    /// else "" — the key half of its picture in a channel's badge map.
+    /// twitch's own set id ("subscriber", "raging-wolf-helm"…), interned, "" when
+    /// it isn't a plain id — the key half of its picture in a channel's badge map.
     pub set: &'static str,
+    /// the version exactly as the wire sent it ("12", "blue-1"); `ver` is its number.
+    pub wire_ver: &'static str,
     pub count: u16,
 }
-
-/// the twitch badge sets we keep the id of — what a picture is looked up by.
-const SETS: &[&str] = &[
-    "broadcaster",
-    "moderator",
-    "vip",
-    "subscriber",
-    "founder",
-    "staff",
-    "admin",
-    "global_mod",
-    "partner",
-    "premium",
-    "turbo",
-    "bits",
-    "bits-leader",
-    "anonymous-cheerer",
-    "sub-gifter",
-    "sub-gift-leader",
-    "predictions",
-    "hype-train",
-    "artist-badge",
-];
 
 impl Badge {
     pub fn new(kind: BadgeKind) -> Badge {
@@ -225,6 +205,7 @@ impl Badge {
             kind,
             ver: 0,
             set: "",
+            wire_ver: "",
             count: 0,
         }
     }
@@ -255,11 +236,11 @@ impl Badge {
             "artist" | "artist-badge" => K::Artist,
             other => K::Other(other.chars().next().filter(|c| c.is_alphanumeric())?),
         };
-        let set = SETS.iter().find(|s| **s == lower).copied().unwrap_or("");
         Some(Badge {
             kind,
             ver,
-            set,
+            set: crate::intern::intern(&lower),
+            wire_ver: crate::intern::intern(&ver.to_string()),
             count: 0,
         })
     }
