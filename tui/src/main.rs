@@ -36,6 +36,7 @@ mod layout;
 mod mentions;
 mod modcmd;
 mod net;
+mod openurl;
 mod paints;
 mod palette;
 mod personal;

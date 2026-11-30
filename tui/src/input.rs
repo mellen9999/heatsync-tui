@@ -1500,6 +1500,11 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let half = i64::from((app.view_h.get() / 2).max(1));
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     let mv = |app: &mut App, d: i64| app.cursor = scroll::step(seq, len, app.cursor, d);
+    // the links of the line, while that list is up: it takes the keys
+    if app.tab_pick.as_ref().is_some_and(|p| p.is_links()) {
+        link_list_key(app, k.code);
+        return Flow::Continue;
+    }
     match k.code {
         KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('G') => app.mode = InputMode::Normal,
         KeyCode::Char('d') if ctrl => mv(app, half),
@@ -1511,9 +1516,69 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('y') => cursor_yank(app),
         KeyCode::Char('d') => cursor_delete(app),
         KeyCode::Char('b') => cursor_block_emote(app),
+        KeyCode::Char('o') => cursor_links(app),
         _ => {}
     }
     Flow::Continue
+}
+
+/// `o`: the links of the line under the cursor, listed with the host each opens (a lookalike shows in
+/// its `xn--` form) — enter opens the highlighted one, esc closes. none, or none that may open, says so.
+fn cursor_links(app: &mut App) {
+    let Some(text) = cursor_line(app).map(|m| m.text.clone()) else {
+        return;
+    };
+    let found = heatsync_core::links::find(&text);
+    let mut rows: Vec<(String, String)> = Vec::new();
+    for l in &found {
+        if let Ok(t) = heatsync_core::links::target(&l.url) {
+            if !rows.iter().any(|r| r.1 == t.url) {
+                rows.push((t.host, t.url));
+            }
+        }
+    }
+    app.tab_pick = crate::tablist::Pick::open_links(rows, &app.line.text(), app.focus);
+    if app.tab_pick.is_none() {
+        let key = if found.is_empty() {
+            "input.status_link_none"
+        } else {
+            "input.status_link_bad"
+        };
+        app.status = Some(tr(key).into());
+    } else {
+        app.status = None;
+    }
+}
+
+/// a key while the list of links is up: arrows, j/k or tab move, enter opens, esc closes.
+fn link_list_key(app: &mut App, code: KeyCode) {
+    let Some(p) = app.tab_pick.as_mut() else {
+        return;
+    };
+    match code {
+        KeyCode::Down | KeyCode::Tab | KeyCode::Char('j') => p.step(1),
+        KeyCode::Up | KeyCode::BackTab | KeyCode::Char('k') => p.step(-1),
+        KeyCode::Enter => {
+            let url = p.link().map(str::to_string);
+            app.tab_pick = None;
+            if let Some(url) = url {
+                open_link(app, &url);
+            }
+        }
+        KeyCode::Esc | KeyCode::Char('q') => app.tab_pick = None,
+        _ => {}
+    }
+}
+
+/// open one link now: the host first in the status line, then the browser; a failure replaces it.
+pub(crate) fn open_link(app: &mut App, url: &str) {
+    let host = heatsync_core::links::target(url)
+        .map(|t| t.host)
+        .unwrap_or_default();
+    app.status = Some(trf("input.status_link_opening", &[("host", &host)]));
+    if let Err(e) = crate::openurl::open(url) {
+        app.status = Some(e);
+    }
 }
 
 /// the line under the cursor.
@@ -1646,6 +1711,136 @@ mod alt_tests {
             KeyEvent::new(KeyCode::Char('A'), KeyModifiers::SHIFT),
         );
         assert_eq!((a.alerts.bell, a.alerts.title, a.alerts.notify), before);
+    }
+
+    /// an app in cursor mode on a line that says `text`.
+    fn cursor_on(text: &str) -> App {
+        let mut a = crate::special::tests::app();
+        a.channels[0].record(
+            Message {
+                platform: Platform::Twitch,
+                user: "amy".into(),
+                text: text.into(),
+                color: None,
+                badges: Vec::new(),
+                id: None,
+                gone: None,
+                reply_to: None,
+                note: None,
+                extra: Default::default(),
+                emotes: None,
+                tags: Vec::new(),
+                heat: 0.0,
+                uid: None,
+            },
+            0,
+        );
+        a.mode = InputMode::Cursor;
+        a.cursor = scroll::abs_of(a.channels[0].seq, 1, 0);
+        a
+    }
+
+    fn key(a: &mut App, c: KeyCode) {
+        handle_key(a, KeyEvent::new(c, KeyModifiers::NONE));
+    }
+
+    fn rows(a: &App) -> Vec<String> {
+        a.tab_pick
+            .as_ref()
+            .map(|p| {
+                p.lines(200)
+                    .iter()
+                    .map(|l| l.spans[0].content.to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn o_on_a_line_with_no_link_says_so_and_opens_nothing() {
+        let mut a = cursor_on("hello chat, no links here");
+        key(&mut a, KeyCode::Char('o'));
+        assert_eq!(a.status.as_deref(), Some("no link on this line"));
+        assert!(a.tab_pick.is_none());
+        assert!(crate::openurl::opened().is_empty());
+    }
+
+    #[test]
+    fn o_lists_the_host_first_and_enter_opens_only_what_was_picked() {
+        let mut a = cursor_on("look https://heatsync.org/emotes and also kick.com/xqc ok");
+        key(&mut a, KeyCode::Char('o'));
+        let r = rows(&a);
+        assert_eq!(r.len(), 2, "{r:?}");
+        assert!(
+            r[0].starts_with(" heatsync.org  https://heatsync.org/emotes"),
+            "{r:?}"
+        );
+        assert!(r[1].starts_with(" kick.com  https://kick.com/xqc"), "{r:?}");
+        assert!(crate::openurl::opened().is_empty(), "listing opens nothing");
+        key(&mut a, KeyCode::Char('j'));
+        key(&mut a, KeyCode::Enter);
+        assert_eq!(crate::openurl::opened(), ["https://kick.com/xqc"]);
+        assert_eq!(a.status.as_deref(), Some("opening kick.com"));
+        assert!(a.tab_pick.is_none());
+        assert!(a.mode == InputMode::Cursor, "the cursor stays where it was");
+    }
+
+    #[test]
+    fn esc_closes_the_list_without_opening_and_the_keys_belong_to_it_meanwhile() {
+        let mut a = cursor_on("https://a.com/x");
+        key(&mut a, KeyCode::Char('o'));
+        assert!(a.tab_pick.is_some());
+        key(&mut a, KeyCode::Char('d')); // the cursor's delete is not reachable while the list is up
+        key(&mut a, KeyCode::Esc);
+        assert!(a.tab_pick.is_none());
+        assert!(crate::openurl::opened().is_empty());
+        assert!(a.mode == InputMode::Cursor);
+    }
+
+    #[test]
+    fn a_link_wrapped_over_several_rows_still_opens_whole() {
+        let long = format!("https://example.com/{}", "a".repeat(300));
+        let mut a = cursor_on(&format!("see {long} now"));
+        key(&mut a, KeyCode::Char('o'));
+        key(&mut a, KeyCode::Enter);
+        assert_eq!(crate::openurl::opened(), [long]);
+    }
+
+    #[test]
+    fn a_lookalike_host_is_listed_and_announced_in_its_ascii_form() {
+        let mut a = cursor_on("https://\u{0430}pple.com/login");
+        key(&mut a, KeyCode::Char('o'));
+        assert!(
+            rows(&a)[0].starts_with(" xn--pple-43d.com  "),
+            "{:?}",
+            rows(&a)
+        );
+        key(&mut a, KeyCode::Enter);
+        assert_eq!(a.status.as_deref(), Some("opening xn--pple-43d.com"));
+    }
+
+    #[test]
+    fn a_hostile_link_is_refused_in_plain_words_and_never_opened() {
+        for text in [
+            "https://a.com/\u{9c}x",
+            "https://a.com/\x1b]0;x\x07",
+            "https://",
+        ] {
+            let mut a = cursor_on(text);
+            key(&mut a, KeyCode::Char('o'));
+            assert!(a.tab_pick.is_none(), "{text:?}");
+            assert!(crate::openurl::opened().is_empty(), "{text:?}");
+        }
+        let mut a = cursor_on("https://a.com/\u{9c}x");
+        key(&mut a, KeyCode::Char('o'));
+        assert_eq!(
+            a.status.as_deref(),
+            Some("not a web link, only http and https open")
+        );
+        // the opener refuses on its own too, whatever reaches it
+        assert!(crate::openurl::open("javascript:alert(1)").is_err());
+        assert!(crate::openurl::open("file:///etc/passwd").is_err());
+        assert!(crate::openurl::opened().is_empty());
     }
 
     #[test]

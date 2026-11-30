@@ -23,6 +23,8 @@ enum Src {
         /// the command behind each row
         specs: Vec<&'static cmds::Spec>,
     },
+    /// the links of one line, to pick which opens: (ascii host, url) per row.
+    Links(Vec<(String, String)>),
 }
 
 pub(crate) struct Pick {
@@ -86,6 +88,28 @@ impl Pick {
         })
     }
 
+    /// the links of one line. enter on a row opens that one: the host is shown first, in ascii.
+    pub fn open_links(rows: Vec<(String, String)>, text: &str, focus: usize) -> Option<Pick> {
+        (!rows.is_empty()).then(|| Pick {
+            src: Src::Links(rows),
+            sel: 0,
+            seen: (text.to_string(), focus),
+        })
+    }
+
+    /// the url of the highlighted row, when this is a list of links.
+    pub fn link(&self) -> Option<&str> {
+        match &self.src {
+            Src::Links(rows) => rows.get(self.sel).map(|r| r.1.as_str()),
+            _ => None,
+        }
+    }
+
+    /// the list of links, not emotes or commands.
+    pub fn is_links(&self) -> bool {
+        matches!(self.src, Src::Links(_))
+    }
+
     /// the box already holds the highlighted command whole (its name or an alias) and it needs no
     /// argument: nothing is left to complete, so enter should run it.
     pub fn runs_as_typed(&self, text: &str) -> bool {
@@ -111,6 +135,7 @@ impl Pick {
         match &self.src {
             Src::Emotes(c) => c.items().len(),
             Src::Cmds { rows, .. } => rows.len(),
+            Src::Links(rows) => rows.len(),
         }
     }
 
@@ -137,6 +162,8 @@ impl Pick {
                 (lo, hi, s.to_string())
             }
             Src::Cmds { span, rows, .. } => (span.0, span.1, rows[self.sel].0.clone()),
+            // a link is opened, never put into the box
+            Src::Links(_) => (0, 0, String::new()),
         }
     }
 
@@ -152,7 +179,7 @@ impl Pick {
         // commands line up in two columns: the usage, then what it does
         let col = match &self.src {
             Src::Cmds { rows, .. } => rows.iter().map(|r| r.1.width()).max().unwrap_or(0).min(34),
-            Src::Emotes(_) => 0,
+            Src::Emotes(_) | Src::Links(_) => 0,
         };
         (first..first + rows)
             .map(|i| {
@@ -163,6 +190,7 @@ impl Pick {
                 };
                 let text = match &self.src {
                     Src::Emotes(c) => format!(" {}", c.items()[i]),
+                    Src::Links(rows) => format!(" {}  {}", rows[i].0, rows[i].1),
                     Src::Cmds { rows, .. } => {
                         let (_, usage, desc) = &rows[i];
                         format!(
