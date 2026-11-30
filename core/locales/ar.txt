@@ -166,6 +166,7 @@ input.status_link_bad=ليس رابط ويب، يُفتح http وhttps فقط
 input.status_link_idn=عنوان هذا الرابط فيه حروف من أبجدية أخرى، لذا لا يُفتح
 input.status_link_opening=جارٍ فتح {host}
 input.status_link_nobrowser=لا يمكن فتح متصفح هنا
+input.status_link_failed={opener} لم يفتح الرابط
 input.status_bell_off=جرس الإشارة متوقف
 input.status_bell_away=جرس الإشارة يعمل عند ابتعاد النافذة
 input.status_bell_always=جرس الإشارة يعمل دائمًا

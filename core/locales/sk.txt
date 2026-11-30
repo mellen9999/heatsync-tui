@@ -166,6 +166,7 @@ input.status_link_bad=nie je to webový odkaz, otvorí sa len http a https
 input.status_link_idn=host tohto odkazu má písmená z inej abecedy, preto sa neotvorí
 input.status_link_opening=otváram {host}
 input.status_link_nobrowser=tu sa nedá otvoriť prehliadač
+input.status_link_failed={opener} neotvoril odkaz
 input.status_bell_off=zvonček zmienky vypnutý
 input.status_bell_away=zvonček zmienky zvoní, keď okno nie je aktívne
 input.status_bell_always=zvonček zmienky vždy zapnutý

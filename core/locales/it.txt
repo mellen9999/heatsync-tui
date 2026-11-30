@@ -166,6 +166,7 @@ input.status_link_bad=non è un link web, si aprono solo http e https
 input.status_link_idn=l'host di questo link ha lettere di un altro alfabeto, quindi non si apre
 input.status_link_opening=apro {host}
 input.status_link_nobrowser=qui non si può aprire un browser
+input.status_link_failed={opener} non ha aperto il link
 input.status_bell_off=campanello di menzione spento
 input.status_bell_away=il campanello di menzione suona quando la finestra non è attiva
 input.status_bell_always=campanello di menzione sempre acceso

@@ -166,6 +166,7 @@ input.status_link_bad=वेब लिंक नहीं है, सिर्�
 input.status_link_idn=इस लिंक के होस्ट में दूसरी वर्णमाला के अक्षर हैं, इसलिए यह नहीं खुलता
 input.status_link_opening={host} खोल रहा हूँ
 input.status_link_nobrowser=यहाँ ब्राउज़र नहीं खुल सकता
+input.status_link_failed={opener} ने लिंक नहीं खोला
 input.status_bell_off=मेंशन की घंटी बंद
 input.status_bell_away=विंडो सक्रिय न होने पर मेंशन की घंटी बजती है
 input.status_bell_always=मेंशन की घंटी हमेशा चालू

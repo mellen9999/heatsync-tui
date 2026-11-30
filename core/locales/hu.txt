@@ -166,6 +166,7 @@ input.status_link_bad=nem webes link, csak a http és a https nyílik meg
 input.status_link_idn=a link hostjában másik ábécé betűi vannak, ezért nem nyílik meg
 input.status_link_opening=megnyitás: {host}
 input.status_link_nobrowser=itt nem nyitható böngésző
+input.status_link_failed={opener} nem nyitotta meg a linket
 input.status_bell_off=említéscsengő kikapcsolva
 input.status_bell_away=az említéscsengő szól, ha az ablak nincs fókuszban
 input.status_bell_always=említéscsengő mindig bekapcsolva

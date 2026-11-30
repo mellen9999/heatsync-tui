@@ -166,6 +166,7 @@ input.status_link_bad=δεν είναι σύνδεσμος ιστού, ανοί�
 input.status_link_idn=ο κεντρικός υπολογιστής του συνδέσμου έχει γράμματα από άλλο αλφάβητο, γι' αυτό δεν ανοίγει
 input.status_link_opening=άνοιγμα {host}
 input.status_link_nobrowser=δεν μπορεί να ανοίξει πρόγραμμα περιήγησης εδώ
+input.status_link_failed=το {opener} δεν άνοιξε τον σύνδεσμο
 input.status_bell_off=το κουδούνι αναφοράς είναι κλειστό
 input.status_bell_away=το κουδούνι αναφοράς χτυπά όταν το παράθυρο δεν είναι ενεργό
 input.status_bell_always=το κουδούνι αναφοράς είναι πάντα ανοιχτό

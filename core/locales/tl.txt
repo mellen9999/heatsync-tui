@@ -166,6 +166,7 @@ input.status_link_bad=hindi web link, http at https lang ang nabubuksan
 input.status_link_idn=may mga letra mula sa ibang alpabeto ang host ng link na ito, kaya hindi ito binubuksan
 input.status_link_opening=binubuksan ang {host}
 input.status_link_nobrowser=hindi makapagbukas ng browser dito
+input.status_link_failed=hindi nabuksan ng {opener} ang link
 input.status_bell_off=patay ang kampana ng banggit
 input.status_bell_away=tumutunog ang kampana ng banggit kapag hindi aktibo ang window
 input.status_bell_always=laging bukas ang kampana ng banggit

@@ -166,6 +166,7 @@ input.status_link_bad=web bağlantısı değil, yalnızca http ve https açılı
 input.status_link_idn=bu bağlantının sunucu adında başka bir alfabeden harfler var, bu yüzden açılmaz
 input.status_link_opening={host} açılıyor
 input.status_link_nobrowser=burada tarayıcı açılamıyor
+input.status_link_failed={opener} bağlantıyı açmadı
 input.status_bell_off=anma zili kapalı
 input.status_bell_away=pencere etkin değilken anma zili çalar
 input.status_bell_always=anma zili her zaman açık

@@ -166,6 +166,7 @@ input.status_link_bad=це не веб-посилання, відкривают�
 input.status_link_idn=в адресі цього посилання є літери іншого алфавіту, тому воно не відкривається
 input.status_link_opening=відкриваю {host}
 input.status_link_nobrowser=тут не можна відкрити браузер
+input.status_link_failed={opener} не відкрив посилання
 input.status_bell_off=дзвінок згадки вимкнено
 input.status_bell_away=дзвінок згадки дзвонить, коли вікно не у фокусі
 input.status_bell_always=дзвінок згадки завжди ввімкнено

@@ -166,6 +166,7 @@ input.status_link_bad=ไม่ใช่ลิงก์เว็บ เปิด
 input.status_link_idn=โฮสต์ของลิงก์นี้มีตัวอักษรจากอักษรอื่น จึงไม่เปิด
 input.status_link_opening=กำลังเปิด {host}
 input.status_link_nobrowser=เปิดเบราว์เซอร์ที่นี่ไม่ได้
+input.status_link_failed={opener} เปิดลิงก์ไม่ได้
 input.status_bell_off=กระดิ่งเมนชันปิด
 input.status_bell_away=กระดิ่งเมนชันดังเมื่อหน้าต่างไม่ได้ใช้งาน
 input.status_bell_always=กระดิ่งเมนชันเปิดตลอด

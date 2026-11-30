@@ -134,6 +134,9 @@ pub(crate) struct App {
     /// pins fetched on join arrive here from their own threads.
     pub(crate) pin_tx: Sender<PinMsg>,
     pub(crate) pin_rx: Receiver<PinMsg>,
+    /// the name of a link opener that exited without success, from its reaping thread.
+    pub(crate) open_tx: Sender<String>,
+    pub(crate) open_rx: Receiver<String>,
     /// the message cursor's line, as an absolute sequence number (core::scroll).
     pub(crate) cursor: u64,
     /// the line being replied to: (message id, user). set by `r` in cursor mode.

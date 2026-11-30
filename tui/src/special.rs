@@ -658,6 +658,8 @@ pub(crate) mod tests {
             paints: crate::paints::Paints::new(),
             pin_tx: channel().0,
             pin_rx: channel().1,
+            open_tx: channel().0,
+            open_rx: channel().1,
             cursor: 0,
             reply: None,
             view_h: std::cell::Cell::new(0),

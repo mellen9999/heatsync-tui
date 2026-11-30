@@ -166,6 +166,7 @@ input.status_link_bad=不是网页链接，只能打开 http 和 https
 input.status_link_idn=此链接的主机名含有其他字母表的字符，所以不打开
 input.status_link_opening=正在打开 {host}
 input.status_link_nobrowser=这里无法打开浏览器
+input.status_link_failed={opener} 没有打开链接
 input.status_bell_off=提及铃声已关闭
 input.status_bell_away=窗口不在前台时响提及铃声
 input.status_bell_always=提及铃声始终开启

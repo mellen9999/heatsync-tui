@@ -166,6 +166,7 @@ input.status_link_bad=это не веб-ссылка, открываются т
 input.status_link_idn=в адресе этой ссылки есть буквы другого алфавита, поэтому она не открывается
 input.status_link_opening=открываю {host}
 input.status_link_nobrowser=здесь нельзя открыть браузер
+input.status_link_failed={opener} не открыл ссылку
 input.status_bell_off=звонок упоминания выключен
 input.status_bell_away=звонок упоминания звонит, когда окно не в фокусе
 input.status_bell_always=звонок упоминания всегда включён

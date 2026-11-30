@@ -166,6 +166,7 @@ input.status_link_bad=bukan pautan web, hanya http dan https dibuka
 input.status_link_idn=hos pautan ini ada huruf daripada abjad lain, jadi tidak dibuka
 input.status_link_opening=membuka {host}
 input.status_link_nobrowser=tidak boleh membuka pelayar di sini
+input.status_link_failed={opener} tidak membuka pautan
 input.status_bell_off=loceng sebutan mati
 input.status_bell_away=loceng sebutan berbunyi apabila tetingkap tidak aktif
 input.status_bell_always=loceng sebutan sentiasa hidup

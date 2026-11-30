@@ -166,6 +166,7 @@ input.status_link_bad=không phải liên kết web, chỉ mở http và https
 input.status_link_idn=máy chủ của liên kết này có chữ cái từ bảng chữ khác nên không mở
 input.status_link_opening=đang mở {host}
 input.status_link_nobrowser=không mở được trình duyệt ở đây
+input.status_link_failed={opener} không mở được liên kết
 input.status_bell_off=chuông nhắc tên đã tắt
 input.status_bell_away=chuông nhắc tên kêu khi cửa sổ không hoạt động
 input.status_bell_always=chuông nhắc tên luôn bật

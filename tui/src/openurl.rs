@@ -5,8 +5,8 @@
 //! normalised url and host. that url goes to the opener as ONE argument, never through a shell, with
 //! the opener's output thrown away so nothing it prints reaches the screen the chat owns.
 
-#[cfg(not(test))]
 use std::process::{Command, Stdio};
+use std::sync::mpsc::Sender;
 
 use heatsync_core::i18n::tr;
 
@@ -56,19 +56,59 @@ fn non_ascii_host(raw: &str) -> bool {
         .is_some_and(|h| !h.is_ascii())
 }
 
-/// the opener and its arguments: the url is the last and only argument that carries it.
-pub(crate) fn argv(url: &str) -> (&'static str, Vec<String>) {
-    if cfg!(target_os = "macos") {
-        ("open", vec![url.to_string()])
-    } else if cfg!(windows) {
+/// the systems an opener is chosen for. a plain value so every one is testable on any host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Os {
+    Linux,
+    Mac,
+    Windows,
+}
+
+impl Os {
+    #[cfg(not(test))]
+    fn here() -> Os {
+        if cfg!(target_os = "macos") {
+            Os::Mac
+        } else if cfg!(windows) {
+            Os::Windows
+        } else {
+            Os::Linux
+        }
+    }
+}
+
+/// the opener and its arguments for `os`: the url is the last and only argument that carries it, and
+/// no shell is ever named.
+pub(crate) fn argv_for(os: Os, url: &str) -> (&'static str, Vec<String>) {
+    match os {
+        Os::Mac => ("open", vec![url.to_string()]),
         // no `cmd /c start`: that reads the url through a shell and `&` would end it
-        (
+        Os::Windows => (
             "rundll32",
             vec!["url.dll,FileProtocolHandler".to_string(), url.to_string()],
-        )
-    } else {
-        ("xdg-open", vec![url.to_string()])
+        ),
+        Os::Linux => ("xdg-open", vec![url.to_string()]),
     }
+}
+
+/// start `prog` on `args` with its output thrown away, and reap it on its own thread. when it exits
+/// without success the program's name goes down `failed` so the ui can say the browser did not open.
+/// the Err is only a spawn that never started.
+fn run(prog: &str, args: &[String], failed: &Sender<String>) -> Result<(), ()> {
+    let mut child = Command::new(prog)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| ())?;
+    let (name, failed) = (prog.to_string(), failed.clone());
+    std::thread::spawn(move || {
+        if !child.wait().is_ok_and(|s| s.success()) {
+            let _ = failed.send(name);
+        }
+    });
+    Ok(())
 }
 
 /// a graphical session to open a browser in. only linux can know it is missing (an ssh login with no
@@ -99,35 +139,24 @@ pub(crate) fn opened() -> Vec<String> {
 }
 
 /// open `url`; the Err is the plain line to show. nothing is copied or retried.
-pub(crate) fn open(url: &str) -> Result<(), String> {
-    launch(&target(url)?.url)
+pub(crate) fn open(url: &str, failed: &Sender<String>) -> Result<(), String> {
+    launch(&target(url)?.url, failed)
 }
 
 /// tests never start a program: they read what would have been opened.
 #[cfg(test)]
-fn launch(url: &str) -> Result<(), String> {
+fn launch(url: &str, _failed: &Sender<String>) -> Result<(), String> {
     OPENED.with(|o| o.borrow_mut().push(url.to_string()));
     Ok(())
 }
 
 #[cfg(not(test))]
-fn launch(url: &str) -> Result<(), String> {
+fn launch(url: &str, failed: &Sender<String>) -> Result<(), String> {
     if !session_ok() {
         return Err(tr("input.status_link_nobrowser").into());
     }
-    let (prog, args) = argv(url);
-    let mut child = Command::new(prog)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| tr("input.status_link_nobrowser").to_string())?;
-    // reap it so it never lingers as a zombie
-    std::thread::spawn(move || {
-        let _ = child.wait();
-    });
-    Ok(())
+    let (prog, args) = argv_for(Os::here(), url);
+    run(prog, &args, failed).map_err(|_| tr("input.status_link_nobrowser").to_string())
 }
 
 #[cfg(test)]
@@ -245,22 +274,54 @@ mod tests {
 
     #[test]
     fn the_url_is_one_argument_whatever_it_holds() {
-        for url in [
+        let urls = [
             "https://a.com/x",
             "https://a.com/$(rm -rf ~)",
             "https://a.com/;touch${IFS}x",
             "https://a.com/`id`&&echo",
             "https://a.com/--help",
-        ] {
-            let (prog, args) = argv(url);
-            assert!(!prog.contains(' ') && !["sh", "bash", "cmd"].contains(&prog));
-            assert_eq!(
-                args.iter().filter(|a| a.contains("a.com")).count(),
-                1,
-                "{args:?}"
-            );
-            assert_eq!(args.last().map(String::as_str), Some(url));
+            "https://a.com/?a=1&b=2|c^d%PATH%\"q\"'r'%20s",
+        ];
+        let want = [
+            (Os::Linux, "xdg-open", 0),
+            (Os::Mac, "open", 0),
+            (Os::Windows, "rundll32", 1),
+        ];
+        for (os, prog, lead) in want {
+            for url in urls {
+                let (p, args) = argv_for(os, url);
+                assert_eq!(p, prog);
+                assert_eq!(args.len(), lead + 1, "{os:?} {args:?}");
+                assert_eq!(args.last().map(String::as_str), Some(url), "{os:?}");
+                assert!(args.iter().filter(|a| a.contains("a.com")).count() == 1);
+                for bad in ["cmd", "sh", "bash", "powershell", "start"] {
+                    assert_ne!(p, bad);
+                    assert!(args.iter().all(|a| a != bad), "{os:?} {args:?}");
+                }
+            }
         }
+        assert_eq!(
+            argv_for(Os::Windows, "https://a.com/").1[0],
+            "url.dll,FileProtocolHandler"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_opener_that_fails_is_reported_and_one_that_works_is_silent() {
+        use std::{sync::mpsc::channel, time::Duration};
+        let wait = Duration::from_secs(5);
+        let (tx, rx) = channel();
+        assert!(run("false", &[], &tx).is_ok());
+        assert_eq!(rx.recv_timeout(wait).as_deref(), Ok("false"));
+        // a program that is not there never started: the caller says so at once
+        assert!(run("heatsync-no-such-opener", &[], &tx).is_err());
+        assert!(rx.try_recv().is_err());
+        // success sends nothing; the channel closing (all senders gone) proves the thread finished
+        let (tx, rx) = channel();
+        assert!(run("true", &[], &tx).is_ok());
+        drop(tx);
+        assert!(rx.recv_timeout(wait).is_err());
     }
 
     #[test]
@@ -272,7 +333,10 @@ mod tests {
             "-h",
             "https://a.com/\x1b]0;x\x07",
         ] {
-            assert_eq!(open(bad), Err(tr("input.status_link_bad").to_string()));
+            assert_eq!(
+                open(bad, &std::sync::mpsc::channel().0),
+                Err(tr("input.status_link_bad").to_string())
+            );
         }
     }
 

@@ -166,6 +166,7 @@ input.status_link_bad=ikke en nettlenke, bare http og https åpnes
 input.status_link_idn=verten i lenken har bokstaver fra et annet alfabet, så den åpnes ikke
 input.status_link_opening=åpner {host}
 input.status_link_nobrowser=kan ikke åpne en nettleser her
+input.status_link_failed={opener} åpnet ikke lenken
 input.status_bell_off=varselklokke av
 input.status_bell_away=varselklokken ringer når vinduet er borte
 input.status_bell_always=varselklokke alltid på

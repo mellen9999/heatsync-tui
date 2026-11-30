@@ -166,6 +166,7 @@ input.status_link_bad=bukan tautan web, hanya http dan https yang dibuka
 input.status_link_idn=host tautan ini punya huruf dari alfabet lain, jadi tidak dibuka
 input.status_link_opening=membuka {host}
 input.status_link_nobrowser=tidak bisa membuka browser di sini
+input.status_link_failed={opener} tidak membuka tautan
 input.status_bell_off=bel sebutan mati
 input.status_bell_away=bel sebutan berbunyi saat jendela tidak aktif
 input.status_bell_always=bel sebutan selalu aktif

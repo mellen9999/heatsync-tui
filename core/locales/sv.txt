@@ -166,6 +166,7 @@ input.status_link_bad=inte en weblänk, bara http och https öppnas
 input.status_link_idn=länkens värd har bokstäver från ett annat alfabet, så den öppnas inte
 input.status_link_opening=öppnar {host}
 input.status_link_nobrowser=kan inte öppna en webbläsare här
+input.status_link_failed={opener} öppnade inte länken
 input.status_bell_off=omnämnandeklocka av
 input.status_bell_away=omnämnandeklockan ringer när fönstret inte är aktivt
 input.status_bell_always=omnämnandeklocka alltid på

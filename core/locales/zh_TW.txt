@@ -166,6 +166,7 @@ input.status_link_bad=不是網頁連結，只能開啟 http 和 https
 input.status_link_idn=此連結的主機名稱含有其他字母表的字元，所以不開啟
 input.status_link_opening=正在開啟 {host}
 input.status_link_nobrowser=這裡無法開啟瀏覽器
+input.status_link_failed={opener} 沒有開啟連結
 input.status_bell_off=提及鈴聲已關閉
 input.status_bell_away=視窗不在前景時響提及鈴聲
 input.status_bell_always=提及鈴聲一律開啟

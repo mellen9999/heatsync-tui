@@ -166,6 +166,7 @@ input.status_link_bad=ikke et weblink, kun http og https åbner
 input.status_link_idn=linkets vært har bogstaver fra et andet alfabet, så det åbnes ikke
 input.status_link_opening=åbner {host}
 input.status_link_nobrowser=kan ikke åbne en browser her
+input.status_link_failed={opener} åbnede ikke linket
 input.status_bell_off=ping-klokke slået fra
 input.status_bell_away=ping-klokke ringer, når vinduet er væk
 input.status_bell_always=ping-klokke altid slået til

@@ -166,6 +166,7 @@ input.status_link_bad=웹 링크가 아닙니다. http와 https만 열립니다
 input.status_link_idn=이 링크의 호스트에 다른 문자 체계의 글자가 있어 열지 않습니다
 input.status_link_opening={host} 여는 중
 input.status_link_nobrowser=여기서는 브라우저를 열 수 없습니다
+input.status_link_failed={opener}이(가) 링크를 열지 못했습니다
 input.status_bell_off=멘션 벨 끔
 input.status_bell_away=창이 비활성일 때만 멘션 벨 울림
 input.status_bell_always=멘션 벨 항상 켬

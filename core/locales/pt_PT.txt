@@ -166,6 +166,7 @@ input.status_link_bad=não é uma ligação web, só http e https abrem
 input.status_link_idn=o anfitrião desta ligação tem letras de outro alfabeto, por isso não abre
 input.status_link_opening=a abrir {host}
 input.status_link_nobrowser=não é possível abrir um navegador aqui
+input.status_link_failed={opener} não abriu a ligação
 input.status_bell_off=sino de menção desligado
 input.status_bell_away=o sino de menção toca quando a janela não está ativa
 input.status_bell_always=sino de menção sempre ligado

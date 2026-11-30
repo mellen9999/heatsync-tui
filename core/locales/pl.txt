@@ -166,6 +166,7 @@ input.status_link_bad=to nie link www, otwierają się tylko http i https
 input.status_link_idn=host tego linku ma litery z innego alfabetu, więc się nie otworzy
 input.status_link_opening=otwieram {host}
 input.status_link_nobrowser=tutaj nie da się otworzyć przeglądarki
+input.status_link_failed={opener} nie otworzył linku
 input.status_bell_off=dzwonek wzmianki wyłączony
 input.status_bell_away=dzwonek wzmianki dzwoni, gdy okno jest nieaktywne
 input.status_bell_always=dzwonek wzmianki zawsze włączony

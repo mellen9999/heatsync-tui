@@ -166,6 +166,7 @@ input.status_link_bad=pas un lien web, seuls http et https s'ouvrent
 input.status_link_idn=l'hôte de ce lien a des lettres d'un autre alphabet, il ne s'ouvre donc pas
 input.status_link_opening=ouverture de {host}
 input.status_link_nobrowser=impossible d'ouvrir un navigateur ici
+input.status_link_failed={opener} n'a pas ouvert le lien
 input.status_bell_off=cloche de mention désactivée
 input.status_bell_away=la cloche de mention sonne quand la fenêtre n'est pas active
 input.status_bell_always=cloche de mention toujours activée

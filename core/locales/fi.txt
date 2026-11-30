@@ -166,6 +166,7 @@ input.status_link_bad=ei verkkolinkki, vain http ja https aukeavat
 input.status_link_idn=linkin osoitteessa on toisen aakkoston kirjaimia, joten sitä ei avata
 input.status_link_opening=avataan {host}
 input.status_link_nobrowser=selainta ei voi avata täällä
+input.status_link_failed={opener} ei avannut linkkiä
 input.status_bell_off=maininnan kello pois päältä
 input.status_bell_away=maininnan kello soi, kun ikkuna ei ole aktiivinen
 input.status_bell_always=maininnan kello aina päällä

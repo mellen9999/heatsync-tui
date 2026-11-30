@@ -166,6 +166,7 @@ input.status_link_bad=ウェブのリンクではありません。http と http
 input.status_link_idn=このリンクのホストには別の文字体系の文字が含まれるため、開きません
 input.status_link_opening={host} を開いています
 input.status_link_nobrowser=ここではブラウザを開けません
+input.status_link_failed={opener} がリンクを開きませんでした
 input.status_bell_off=メンションのベル オフ
 input.status_bell_away=ウィンドウが非アクティブの間だけメンションのベルを鳴らす
 input.status_bell_always=メンションのベル 常にオン

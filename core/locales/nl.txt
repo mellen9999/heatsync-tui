@@ -166,6 +166,7 @@ input.status_link_bad=geen weblink, alleen http en https openen
 input.status_link_idn=de host van deze link heeft letters uit een ander alfabet, dus hij wordt niet geopend
 input.status_link_opening={host} openen
 input.status_link_nobrowser=hier kan geen browser openen
+input.status_link_failed={opener} opende de link niet
 input.status_bell_off=vermeldingsbel uit
 input.status_bell_away=vermeldingsbel gaat als het venster niet actief is
 input.status_bell_always=vermeldingsbel altijd aan

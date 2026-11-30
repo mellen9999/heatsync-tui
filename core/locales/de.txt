@@ -166,6 +166,7 @@ input.status_link_bad=kein web-link, nur http und https öffnen
 input.status_link_idn=der host dieses links hat buchstaben aus einem anderen alphabet, darum wird er nicht geöffnet
 input.status_link_opening=öffne {host}
 input.status_link_nobrowser=hier lässt sich kein browser öffnen
+input.status_link_failed={opener} hat den link nicht geöffnet
 input.status_bell_off=ping-glocke aus
 input.status_bell_away=ping-glocke läutet, wenn das fenster nicht aktiv ist
 input.status_bell_always=ping-glocke immer an

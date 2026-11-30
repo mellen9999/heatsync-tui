@@ -166,6 +166,7 @@ input.status_link_bad=не е уеб връзка, отварят се само 
 input.status_link_idn=хостът на тази връзка има букви от друга азбука, затова не се отваря
 input.status_link_opening=отварям {host}
 input.status_link_nobrowser=тук не може да се отвори браузър
+input.status_link_failed={opener} не отвори връзката
 input.status_bell_off=звънецът при споменаване е изключен
 input.status_bell_away=звънецът при споменаване звъни, когато прозорецът не е на фокус
 input.status_bell_always=звънецът при споменаване винаги е включен

@@ -1575,8 +1575,15 @@ pub(crate) fn open_link(app: &mut App, url: &str) {
         .map(|t| t.host)
         .unwrap_or_default();
     app.status = Some(trf("input.status_link_opening", &[("host", &host)]));
-    if let Err(e) = crate::openurl::open(url) {
+    if let Err(e) = crate::openurl::open(url, &app.open_tx) {
         app.status = Some(e);
+    }
+}
+
+/// an opener that exited without success (its thread said so): the opening line gives way to the truth.
+pub(crate) fn drain_open_fails(app: &mut App) {
+    while let Ok(opener) = app.open_rx.try_recv() {
+        app.status = Some(trf("input.status_link_failed", &[("opener", &opener)]));
     }
 }
 
@@ -1797,6 +1804,24 @@ mod alt_tests {
     }
 
     #[test]
+    fn an_opener_that_failed_replaces_the_opening_line() {
+        let mut a = cursor_on("https://a.com/x");
+        (a.open_tx, a.open_rx) = std::sync::mpsc::channel();
+        key(&mut a, KeyCode::Char('o'));
+        key(&mut a, KeyCode::Enter);
+        assert_eq!(a.status.as_deref(), Some("opening a.com"));
+        drain_open_fails(&mut a);
+        assert_eq!(
+            a.status.as_deref(),
+            Some("opening a.com"),
+            "success changes nothing"
+        );
+        a.open_tx.send("xdg-open".into()).unwrap();
+        drain_open_fails(&mut a);
+        assert_eq!(a.status.as_deref(), Some("xdg-open did not open the link"));
+    }
+
+    #[test]
     fn a_link_wrapped_over_several_rows_still_opens_whole() {
         let long = format!("https://example.com/{}", "a".repeat(300));
         let mut a = cursor_on(&format!("see {long} now"));
@@ -1843,8 +1868,10 @@ mod alt_tests {
             Some("not a web link, only http and https open")
         );
         // the opener refuses on its own too, whatever reaches it
-        assert!(crate::openurl::open("javascript:alert(1)").is_err());
-        assert!(crate::openurl::open("file:///etc/passwd").is_err());
+        assert!(
+            crate::openurl::open("javascript:alert(1)", &std::sync::mpsc::channel().0).is_err()
+        );
+        assert!(crate::openurl::open("file:///etc/passwd", &std::sync::mpsc::channel().0).is_err());
         assert!(crate::openurl::opened().is_empty());
     }
 

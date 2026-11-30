@@ -166,6 +166,7 @@ input.status_link_bad=nu e un link web, se deschid doar http și https
 input.status_link_idn=gazda acestui link are litere din alt alfabet, așa că nu se deschide
 input.status_link_opening=deschid {host}
 input.status_link_nobrowser=aici nu se poate deschide un browser
+input.status_link_failed={opener} nu a deschis linkul
 input.status_bell_off=clopoțelul de mențiune oprit
 input.status_bell_away=clopoțelul de mențiune sună când fereastra nu e activă
 input.status_bell_always=clopoțelul de mențiune mereu pornit

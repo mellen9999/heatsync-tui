@@ -166,6 +166,7 @@ input.status_link_bad=זה לא קישור אינטרנט, רק http ו-https נ
 input.status_link_idn=בכתובת הקישור יש אותיות מאלפבית אחר, ולכן הוא לא נפתח
 input.status_link_opening=פותח את {host}
 input.status_link_nobrowser=אי אפשר לפתוח כאן דפדפן
+input.status_link_failed={opener} לא פתח את הקישור
 input.status_bell_off=פעמון תיוג כבוי
 input.status_bell_away=פעמון התיוג מצלצל כשהחלון לא פעיל
 input.status_bell_always=פעמון תיוג תמיד פועל

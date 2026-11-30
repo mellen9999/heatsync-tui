@@ -203,6 +203,8 @@ fn chat(args: &[String]) -> io::Result<()> {
             paints: paints::Paints::new(),
             pin_tx: std::sync::mpsc::channel().0,
             pin_rx: std::sync::mpsc::channel().1,
+            open_tx: std::sync::mpsc::channel().0,
+            open_rx: std::sync::mpsc::channel().1,
             cursor: 0,
             reply: None,
             view_h: std::cell::Cell::new(0),
@@ -310,6 +312,7 @@ fn build_live(
     let (emote_tx, emote_rx) = std::sync::mpsc::channel();
     let (hist_tx, hist_rx) = std::sync::mpsc::channel();
     let (pin_tx, pin_rx) = std::sync::mpsc::channel();
+    let (open_tx, open_rx) = std::sync::mpsc::channel();
     let mut channels = Vec::new();
     let mut emotes = Vec::new();
     for tab in &tabs {
@@ -426,6 +429,8 @@ fn build_live(
         paints: paints::Paints::new(),
         pin_tx,
         pin_rx,
+        open_tx,
+        open_rx,
         cursor: 0,
         reply: None,
         view_h: std::cell::Cell::new(0),
@@ -559,6 +564,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         drain_emotes(&mut app);
         drain_history(&mut app);
         drain_pins(&mut app);
+        input::drain_open_fails(&mut app);
         drain_twitch(&mut app);
         drain_hs(&mut app);
         drain_picker(&mut app);

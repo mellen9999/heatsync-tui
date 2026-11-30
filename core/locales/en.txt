@@ -166,6 +166,7 @@ input.status_link_bad=not a web link, only http and https open
 input.status_link_idn=that link's host has letters from another alphabet, so it isn't opened
 input.status_link_opening=opening {host}
 input.status_link_nobrowser=can't open a browser here
+input.status_link_failed={opener} did not open the link
 input.status_bell_off=ping bell off
 input.status_bell_away=ping bell on while the window is away
 input.status_bell_always=ping bell always on
