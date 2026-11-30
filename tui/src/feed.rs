@@ -475,6 +475,9 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             | ChatEvent::FeedEdit { .. }) => specials.push(ev),
             ChatEvent::Account => special::account_changed(app),
             ChatEvent::Follows => talk::refresh_follows(app),
+            ChatEvent::EmoteChanged { keys, username } => {
+                crate::emotesync::owner_changed(app, &keys, &username)
+            }
             ChatEvent::Color { id, names, color } => {
                 app.paints.set_color(id.as_deref(), &names, &color)
             }

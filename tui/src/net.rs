@@ -114,6 +114,11 @@ pub enum ChatEvent {
     },
     /// the account's linked platforms / scopes moved.
     Account,
+    /// a streamer changed their emotes (see `Event::EmoteChanged`).
+    EmoteChanged {
+        keys: Vec<String>,
+        username: String,
+    },
     /// the follow list moved.
     Follows,
 }
@@ -149,6 +154,9 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
             tx.send(ChatEvent::FeedEdit { id, text, emotes }).is_ok()
         }
         Event::Account => tx.send(ChatEvent::Account).is_ok(),
+        Event::EmoteChanged { keys, username } => {
+            tx.send(ChatEvent::EmoteChanged { keys, username }).is_ok()
+        }
         Event::Follows => tx.send(ChatEvent::Follows).is_ok(),
         Event::FollowLive(v) => tx.send(ChatEvent::FollowLive(v)).is_ok(),
         Event::FollowHistory(h) => tx.send(ChatEvent::FollowHistory(h)).is_ok(),

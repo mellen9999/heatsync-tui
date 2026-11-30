@@ -151,6 +151,12 @@ pub enum Event {
     Account,
     /// `follows:changed`: the follow list moved — refetch it.
     Follows,
+    /// `emote:added` / `emote:removed` for a named account: the platform tokens that account
+    /// goes by (`senderKeys`, at most 30) and its name, lowercased.
+    EmoteChanged {
+        keys: Vec<String>,
+        username: String,
+    },
     Ignore,
 }
 
@@ -307,6 +313,24 @@ pub fn parse(raw: &str) -> Event {
         "message-edited" | "message-updated" => feed_edit(&v),
         "account:changed" => Event::Account,
         "follows:changed" => Event::Follows,
+        // a streamer changed their emotes: the frame names the account (a viewer's own change has no name)
+        "emote:added" | "emote:removed" => match v.get("username").and_then(Value::as_str) {
+            Some(name) if !name.is_empty() => Event::EmoteChanged {
+                keys: v
+                    .get("senderKeys")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .take(30)
+                            .map(String::from)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                username: name.to_ascii_lowercase(),
+            },
+            _ => Event::Ignore,
+        },
         _ => Event::Ignore,
     }
 }
@@ -1989,6 +2013,23 @@ mod tests {
             Event::FeedEdit { text, .. } => assert_eq!(text.chars().count(), MAX_EDIT_TEXT),
             e => panic!("expected edit, got {e:?}"),
         }
+    }
+
+    #[test]
+    fn a_streamers_emote_change_names_the_account_and_a_nameless_one_is_ignored() {
+        let keys: Vec<String> = (0..40).map(|i| format!("kick:k{i}")).collect();
+        let f = json!({"type": "emote:added", "username": "XQC", "senderKeys": keys});
+        match parse(&f.to_string()) {
+            Event::EmoteChanged { keys, username } => {
+                assert_eq!((keys.len(), keys[0].as_str(), username.as_str()), (30, "kick:k0", "xqc"));
+            }
+            e => panic!("{e:?}"),
+        }
+        assert_eq!(
+            parse(r#"{"type":"emote:removed","username":"a","senderKeys":[1,"twitch:7"]}"#),
+            Event::EmoteChanged { keys: vec!["twitch:7".into()], username: "a".into() }
+        );
+        assert_eq!(parse(r#"{"type":"emote:added","senderKeys":["twitch:7"]}"#), Event::Ignore);
     }
 
     #[test]

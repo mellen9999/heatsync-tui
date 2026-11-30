@@ -212,6 +212,41 @@ fn prefetch_focused(app: &mut App) {
     }
 }
 
+/// a burst of emote changes (a streamer filling slots) is gathered this long, then read once.
+const SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// is this room the channel of the account the server named? twitch and kick by the account's name
+/// (twitch ids are not learned here), kick also by its `kick:` token (an old `some_name` account lives
+/// at `some-name`), youtube by its channel id token.
+pub(crate) fn is_owner(k: &Key, keys: &[String], username: &str) -> bool {
+    let has = |t: String| keys.iter().any(|x| *x == t);
+    match k.0 {
+        Platform::Twitch => k.1 == username,
+        Platform::Kick => {
+            k.1 == username
+                || has(format!("kick:{}", k.1))
+                || (k.1.contains('-') && has(format!("kick:{}", k.1.replace('-', "_"))))
+        }
+        Platform::Youtube => has(format!("ytc:{}", k.1)),
+    }
+}
+
+/// a streamer changed their emotes: every open room that is their channel is read again after a short
+/// settle, and the tabs on it redraw when the answer lands. nothing said.
+pub(crate) fn owner_changed(app: &mut App, keys: &[String], username: &str) {
+    if !matches!(app.feed, Feed::Live { .. }) {
+        return;
+    }
+    let open = open_keys(app);
+    let now = Instant::now();
+    app.refresh.register(&open, now);
+    let mine: Vec<Key> = open
+        .into_iter()
+        .filter(|k| is_owner(k, keys, username))
+        .collect();
+    app.refresh.soon(&mine, now, SETTLE);
+}
+
 /// `/emotes refresh`: re-read the focused tab's rooms now.
 pub(crate) fn manual(app: &mut App) {
     let keys = app
@@ -291,6 +326,62 @@ mod tests {
         a.inv_tx = tx;
         a.inv_rx = rx;
         a
+    }
+
+    /// a frame off the wire through the real parse, forward and drain.
+    fn wire(a: &mut App, frame: &str) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        a.feed = Feed::Live {
+            rx,
+            start: Instant::now(),
+            connected: true,
+        };
+        assert!(crate::net::forward(heatsync_core::proto::parse(frame), &tx));
+        crate::feed::drain_feed(a);
+    }
+
+    fn due_soon(a: &mut App) -> Vec<Key> {
+        let open = open_keys(a);
+        let mut due: Vec<Key> = a
+            .refresh
+            .wanted(&open, Instant::now() + SETTLE + std::time::Duration::from_secs(1))
+            .into_iter()
+            .map(|d| d.0)
+            .collect();
+        due.sort_by_key(|k| k.1.clone());
+        due
+    }
+
+    #[test]
+    fn a_streamers_emote_change_reads_only_their_rooms_again_within_seconds() {
+        let f = crate::hsauth::testkit::Fake::new(vec![]);
+        let mut a = live_app_with(&f);
+        // xqc (twitch) and kripp (kick) are open; the account is xqc's
+        wire(&mut a, r#"{"type":"emote:added","username":"XQC","senderKeys":["twitch:71092938"]}"#);
+        assert_eq!(due_soon(&mut a), [crate::refresh::key(Platform::Twitch, "xqc")]);
+        // kripp's kick token names the other room
+        let f = crate::hsauth::testkit::Fake::new(vec![]);
+        let mut a = live_app_with(&f);
+        wire(&mut a, r#"{"type":"emote:removed","username":"someone","senderKeys":["kick:kripp"]}"#);
+        assert_eq!(due_soon(&mut a), [crate::refresh::key(Platform::Kick, "kripp")]);
+        // an account that is neither, and a viewer's own change (no name), read nothing
+        let f = crate::hsauth::testkit::Fake::new(vec![]);
+        let mut a = live_app_with(&f);
+        wire(&mut a, r#"{"type":"emote:added","username":"other","senderKeys":["twitch:1","kick:other"]}"#);
+        wire(&mut a, r#"{"type":"emote:added","senderKeys":["kick:kripp"]}"#);
+        assert!(due_soon(&mut a).is_empty());
+    }
+
+    #[test]
+    fn owners_are_matched_by_name_or_by_their_platform_token() {
+        let k = |p, n: &str| crate::refresh::key(p, n);
+        let keys = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(is_owner(&k(Platform::Twitch, "XQC"), &[], "xqc"));
+        assert!(!is_owner(&k(Platform::Twitch, "xqc"), &keys(&["twitch:1"]), "other"));
+        assert!(is_owner(&k(Platform::Kick, "some-name"), &keys(&["kick:some_name"]), "x"));
+        assert!(!is_owner(&k(Platform::Kick, "some-name"), &keys(&["kick:other"]), "x"));
+        assert!(is_owner(&k(Platform::Youtube, "UCabc"), &keys(&["ytc:UCabc"]), "x"));
+        assert!(!is_owner(&k(Platform::Youtube, "UCabc"), &keys(&["ytc:ucabc"]), "x"), "ids keep their case");
     }
 
     fn settle(a: &mut App) {

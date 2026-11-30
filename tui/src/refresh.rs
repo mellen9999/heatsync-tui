@@ -259,6 +259,19 @@ impl State {
         armed
     }
 
+    /// these rooms are read again `wait` from now, unless they are due sooner already: a burst of
+    /// changes ends in one read. quiet (no "refreshed" word). returns how many rooms are known.
+    pub fn soon(&mut self, keys: &[Key], now: Instant, wait: Duration) -> usize {
+        let mut armed = 0;
+        for k in keys {
+            if let Some(e) = self.entries.get_mut(k) {
+                e.due = e.due.min(now + wait);
+                armed += 1;
+            }
+        }
+        armed
+    }
+
     /// what to fetch now, given the rooms open right now. a room that is no
     /// longer open is forgotten (memory and requests both stop); a new one is
     /// registered with its first refresh a full period away. each returned key
@@ -545,6 +558,22 @@ mod tests {
         assert_eq!(st.wanted(&[k("xqc")], later).len(), 1);
         // in flight: asking again fetches nothing
         assert!(st.wanted(&[k("xqc")], later).is_empty());
+    }
+
+    #[test]
+    fn soon_pulls_a_room_in_and_never_pushes_one_back() {
+        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        assert!(st.wanted(&[k("xqc")], t0 + Duration::from_secs(5)).is_empty());
+        assert_eq!(st.soon(&[k("xqc"), k("nowhere")], t0, Duration::from_secs(2)), 1);
+        assert!(st.wanted(&[k("xqc")], t0 + Duration::from_secs(1)).is_empty(), "settling");
+        // changes that keep coming do not push the read out
+        st.soon(&[k("xqc")], t0 + Duration::from_secs(1), Duration::from_secs(2));
+        assert_eq!(st.wanted(&[k("xqc")], t0 + Duration::from_secs(3)).len(), 1);
+        // a room already due sooner keeps its time
+        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        st.force(&[k("xqc")], t0);
+        st.soon(&[k("xqc")], t0, Duration::from_secs(60));
+        assert_eq!(st.wanted(&[k("xqc")], t0).len(), 1);
     }
 
     #[test]
