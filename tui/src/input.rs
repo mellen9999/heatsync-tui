@@ -871,6 +871,16 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             }
             return Flow::Continue;
         }
+        slash::Cmd::Follow(who) => {
+            app.line.accept();
+            crate::follow::by_name(app, &who, true);
+            return Flow::Continue;
+        }
+        slash::Cmd::Unfollow(who) => {
+            app.line.accept();
+            crate::follow::by_name(app, &who, false);
+            return Flow::Continue;
+        }
         slash::Cmd::Op(t) => {
             if talk::post(app, &t, None) {
                 app.line.accept();
@@ -1517,9 +1527,17 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('d') => cursor_delete(app),
         KeyCode::Char('b') => cursor_block_emote(app),
         KeyCode::Char('o') => cursor_links(app),
+        KeyCode::Char('f') => cursor_follow(app),
         _ => {}
     }
     Flow::Continue
+}
+
+/// `f`: follow whoever sent the line under the cursor (`/unfollow` takes it back).
+fn cursor_follow(app: &mut App) {
+    if let Some(m) = cursor_line(app).cloned() {
+        crate::follow::line(app, &m);
+    }
 }
 
 /// `o`: the links of the line under the cursor, listed with the host each opens (a lookalike shows in
@@ -1801,6 +1819,54 @@ mod alt_tests {
         assert!(a.tab_pick.is_none());
         assert!(crate::openurl::opened().is_empty());
         assert!(a.mode == InputMode::Cursor);
+    }
+
+    #[test]
+    fn f_in_the_cursor_follows_the_sender_and_typing_an_f_never_does() {
+        use crate::hsauth::testkit::{client, Fake};
+        let f = Fake::new(
+            vec![serde_json::json!(200)]
+                .into_iter()
+                .map(|_| Ok((200, serde_json::json!({}))))
+                .collect(),
+        );
+        let mut a = cursor_on("hi");
+        a.feed = crate::app::Feed::Live {
+            rx: std::sync::mpsc::channel().1,
+            start: std::time::Instant::now(),
+            connected: true,
+        };
+        a.hs = Some(client(&f));
+        // a line with no id: said, no call
+        key(&mut a, KeyCode::Char('f'));
+        assert_eq!(a.status.as_deref(), Some(tr("input.follow_noid")));
+        assert!(f.seen.lock().unwrap().is_empty());
+        // typing: the f is a letter
+        a.mode = InputMode::Insert;
+        key(&mut a, KeyCode::Char('f'));
+        assert_eq!(a.line.text(), "f");
+        assert!(f.seen.lock().unwrap().is_empty());
+        // a line that carries an id
+        let mut b = cursor_on("hi");
+        b.channels[0].messages[0].uid = Some("77".into());
+        b.feed = crate::app::Feed::Live {
+            rx: std::sync::mpsc::channel().1,
+            start: std::time::Instant::now(),
+            connected: true,
+        };
+        b.hs = Some(client(&f));
+        key(&mut b, KeyCode::Char('f'));
+        let m = b
+            .special
+            .social_rx
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .expect("answered");
+        assert!(matches!(m, crate::social::Msg::Say(t) if t == "following amy"));
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(
+            (seen[0].0.as_str(), seen[0].1.as_str()),
+            ("POST", "https://h.test/api/cli/follow/77")
+        );
     }
 
     #[test]

@@ -31,6 +31,25 @@ pub(crate) enum Msg {
     Say(String),
 }
 
+/// what a follow or unfollow came to.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Followed {
+    On,
+    Already,
+    Off,
+    /// the server knows nobody by that id.
+    Nobody,
+}
+
+/// an id the follow route takes: its own shape, checked before it goes into a path.
+pub(crate) fn plain_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 50
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 /// an answer that is not 200 → plain words. `chat` = a send (needs the chat
 /// permission), otherwise a read (needs account).
 fn fail(base: &str, st: u16, v: &Value, chat: bool) -> String {
@@ -149,9 +168,9 @@ impl Client {
             .collect()
     }
 
-    /// who `login` is on twitch / heatsync. `Ok(None)` = unknown, or not a name
-    /// worth asking about (the login goes into a URL, so only plain names do).
-    pub(crate) fn lookup(&self, login: &str, dm: bool) -> Result<Option<Contact>, String> {
+    /// the answer to a lookup. `Ok(None)` = unknown, or not a name worth asking about (the login
+    /// goes into a URL, so only plain names do).
+    fn lookup_value(&self, login: &str) -> Result<Option<Value>, String> {
         let plain = !login.is_empty()
             && login.len() <= 25
             && login
@@ -165,9 +184,50 @@ impl Client {
             &format!("/api/cli/users/lookup?login={login}&platform=twitch"),
             None,
         )? {
-            (200, v) => Ok(social::lookup_contact(&v, login, dm)),
+            (200, v) => Ok(Some(v)),
             (404, _) => Ok(None),
             (st, v) => Err(fail(self.base(), st, &v, false)),
+        }
+    }
+
+    /// who `login` is on twitch / heatsync.
+    pub(crate) fn lookup(&self, login: &str, dm: bool) -> Result<Option<Contact>, String> {
+        Ok(self
+            .lookup_value(login)?
+            .and_then(|v| social::lookup_contact(&v, login, dm)))
+    }
+
+    /// the id `/follow` needs for a name nobody has shown us a chat line from.
+    pub(crate) fn follow_id(&self, login: &str) -> Result<Option<String>, String> {
+        Ok(self
+            .lookup_value(login)?
+            .and_then(|v| social::follow_id(&v)))
+    }
+
+    /// follow (or stop following) the person with this id, on heatsync only: nothing is mirrored to
+    /// twitch or kick. a kick id needs the name the site checks it against. the route keeps one rate
+    /// bucket for both directions.
+    pub(crate) fn set_follow(
+        &self,
+        id: &str,
+        kick_name: Option<&str>,
+        on: bool,
+    ) -> Result<Followed, String> {
+        if !plain_id(id) {
+            return Ok(Followed::Nobody);
+        }
+        let mut path = format!("/api/cli/follow/{id}");
+        if let Some(n) = kick_name.filter(|n| on && plain_id(n)) {
+            path.push_str(&format!("?kickUsername={n}"));
+        }
+        let (st, v) = self.call(if on { "POST" } else { "DELETE" }, &path, None)?;
+        match (st, on) {
+            (200, true) => Ok(Followed::On),
+            (200, false) => Ok(Followed::Off),
+            // the site's own "already following" answer
+            (409, true) => Ok(Followed::Already),
+            (404, _) => Ok(Followed::Nobody),
+            _ => Err(explain(st, &v, self.base())),
         }
     }
 

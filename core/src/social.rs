@@ -122,6 +122,12 @@ pub fn lookup_contact(v: &Value, login: &str, dm: bool) -> Option<Contact> {
     contact(field(v, "display_name"), login, id, dm)
 }
 
+/// the id `/follow` needs from a lookup answer: the heatsync account when there is one, else the
+/// twitch id (the site makes a placeholder account for it, so the follow is waiting when they join).
+pub fn follow_id(v: &Value) -> Option<String> {
+    str_or_num(v, &["heatsync_user_id"]).or_else(|| str_or_num(v, &["twitch_id"]))
+}
+
 /// `GET /api/cli/following`: the people you follow on heatsync — the only
 /// directory a terminal login can read, so it is how `/dm <user>` finds an id
 /// for someone you have not messaged yet.

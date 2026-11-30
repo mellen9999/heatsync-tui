@@ -15,7 +15,7 @@ use crate::special;
 use heatsync_core::i18n::{tr, trf};
 
 /// the login, when this run has one and is live (the demo never calls out).
-fn client(app: &App) -> Option<Client> {
+pub(crate) fn client(app: &App) -> Option<Client> {
     matches!(app.feed, Feed::Live { .. })
         .then(|| app.hs.clone())
         .flatten()
@@ -23,7 +23,7 @@ fn client(app: &App) -> Option<Client> {
 
 /// run `f` on its own thread; its answer lands in [`drain`]. a dead login
 /// wipes the saved session, as any other call would.
-fn spawn<F>(app: &App, c: Client, f: F)
+pub(crate) fn spawn<F>(app: &App, c: Client, f: F)
 where
     F: FnOnce(&Client) -> Msg + Send + 'static,
 {

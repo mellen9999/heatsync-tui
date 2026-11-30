@@ -129,6 +129,8 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c("dm", &[], "<user> <message>", "slash.d_dm", Talk, Ours),
+    c("follow", &[], "<user>", "slash.d_follow", Talk, Ours),
+    c("unfollow", &[], "<user>", "slash.d_unfollow", Talk, Ours),
     c("op", &[], "<text>", "slash.d_op", Talk, Ours),
     c("re", &[], "<text>", "slash.d_re", Talk, Ours),
     c("me", &[], "<text>", "slash.d_me", Talk, Say),
@@ -262,7 +264,7 @@ mod tests {
     fn matching_puts_prefixes_first_then_contains() {
         let names = |w: &str| matching(w).iter().map(|s| s.name).collect::<Vec<_>>();
         assert_eq!(names("ti"), ["timeout", "mentions", "unban"]);
-        assert_eq!(names("un"), ["unban", "unblock"]);
+        assert_eq!(names("un"), ["unban", "unblock", "unfollow"]);
         assert_eq!(names("bl"), ["block", "blocked", "unblock"]);
         assert_eq!(names("exit"), ["quit"]);
         // the exact name leads, then what it starts

@@ -35,6 +35,10 @@ pub enum Cmd {
     Whisper(String, String),
     /// `/dm <user> <text>` — a heatsync direct message.
     Dm(String, String),
+    /// `/follow <user>` — follow a person on heatsync.
+    Follow(String),
+    /// `/unfollow <user>` — stop.
+    Unfollow(String),
     /// `/op <text>` — post to the heatsync feed.
     Op(String),
     /// `/re <text>` — reply to the last OP you posted.
@@ -117,6 +121,18 @@ pub fn parse(input: &str) -> Cmd {
                 _ => Cmd::Whisper(to.into(), text.into()),
             }
         }
+        "follow" | "unfollow" => {
+            let who = arg.unwrap_or_default().trim_start_matches('@');
+            match (
+                spec.name == "follow",
+                who.is_empty() || who.contains(char::is_whitespace),
+            ) {
+                (true, true) => Cmd::Usage(crate::i18n::tr("slash.usage_follow")),
+                (false, true) => Cmd::Usage(crate::i18n::tr("slash.usage_unfollow")),
+                (true, _) => Cmd::Follow(who.into()),
+                _ => Cmd::Unfollow(who.into()),
+            }
+        }
         "block" => match arg {
             Some(a) => Cmd::Block(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_block")),
@@ -179,6 +195,22 @@ mod tests {
             Cmd::Join("kick:trainwreckstv".into())
         );
         assert_eq!(parse("  /join   hot  "), Cmd::Join("hot".into()));
+    }
+
+    #[test]
+    fn follow_and_unfollow_take_one_name() {
+        assert_eq!(parse("/follow bob"), Cmd::Follow("bob".into()));
+        assert_eq!(parse("/follow  @Bob "), Cmd::Follow("Bob".into()));
+        assert_eq!(parse("/unfollow bob"), Cmd::Unfollow("bob".into()));
+        for bad in [
+            "/follow",
+            "/follow @",
+            "/follow a b",
+            "/unfollow",
+            "/unfollow a b",
+        ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
     }
 
     #[test]

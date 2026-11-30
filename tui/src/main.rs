@@ -20,6 +20,7 @@ mod emotelist;
 mod emotesync;
 mod feed;
 mod fill;
+mod follow;
 mod followlog;
 mod held;
 mod helpcmd;
