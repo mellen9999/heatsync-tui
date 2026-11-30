@@ -45,12 +45,14 @@ pub enum Cmd {
     Op(String),
     /// `/re <text>` — reply to the last OP you posted.
     Re(String),
-    /// `/block <emote>` — hide that exact emote everywhere.
-    Block(String),
-    /// `/unblock <emote>` — bring it back.
-    Unblock(String),
-    /// `/blocked` — list what's hidden.
-    Blocked,
+    /// `/blockemote <emote>` — hide that exact emote everywhere.
+    BlockEmote(String),
+    /// `/unblockemote <emote>` — bring it back.
+    UnblockEmote(String),
+    /// `/blockedemotes` — list the emotes hidden.
+    BlockedEmotes,
+    /// `/mute /unmute /block /unblock /hide /unhide /mutes /blocks` — the people you silence.
+    People(People),
     /// `/emote add|rm|mv|undo` — manage your own heatsync emotes.
     Emote(EmoteOp),
     /// `/emotes` — list your own heatsync emotes.
@@ -69,6 +71,65 @@ pub enum Cmd {
     Send(String),
     /// a client command we recognise but that was typed without its argument.
     Usage(&'static str),
+    /// the same, with the command named in it.
+    UsageFor(String),
+}
+
+/// how long a `/mute` lasts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Len {
+    /// a day, like the desktop.
+    Default,
+    /// this many seconds.
+    For(u64),
+    Forever,
+}
+
+/// the commands about people, as the desktop app has them (`filtercmd`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum People {
+    Mute(String, Len),
+    Unmute(String),
+    /// toggles.
+    Block(String),
+    Unblock(String),
+    /// this tab only, until restart: hide (true) or bring back (false).
+    Hide(String, bool),
+    Mutes,
+    Blocks,
+}
+
+/// the people commands. a bad or missing name answers with the usage line.
+fn people(verb: &str, arg: Option<&str>) -> Cmd {
+    use crate::people::{login, span, MAX_SPAN};
+    let (first, tail) = arg
+        .map(|a| a.split_once(char::is_whitespace).unwrap_or((a, "")))
+        .unwrap_or(("", ""));
+    let usage = |cmd: &str| Cmd::UsageFor(crate::i18n::trf("people.usage_user", &[("cmd", cmd)]));
+    let who = login(first);
+    Cmd::People(match verb {
+        "mutes" => People::Mutes,
+        "blocks" => People::Blocks,
+        "mute" => match (who, tail.trim()) {
+            (None, _) => return Cmd::Usage(crate::i18n::tr("people.usage_mute")),
+            (Some(u), "") => People::Mute(u, Len::Default),
+            (Some(u), "perm" | "forever") => People::Mute(u, Len::Forever),
+            (Some(u), l) => match span(l).filter(|&s| s > 0 && s <= MAX_SPAN) {
+                Some(s) => People::Mute(u, Len::For(s)),
+                None => return Cmd::Usage(crate::i18n::tr("people.usage_mute")),
+            },
+        },
+        v => match who {
+            None => return usage(v),
+            Some(u) => match v {
+                "unmute" => People::Unmute(u),
+                "block" => People::Block(u),
+                "unblock" => People::Unblock(u),
+                "hide" => People::Hide(u, true),
+                _ => People::Hide(u, false),
+            },
+        },
+    })
 }
 
 /// parse one composer line. anything that isn't ours comes back as `Send`, so
@@ -138,15 +199,18 @@ pub fn parse(input: &str) -> Cmd {
                 _ => Cmd::Unfollow(who.into()),
             }
         }
-        "block" => match arg {
-            Some(a) => Cmd::Block(a.to_string()),
+        "blockemote" => match arg {
+            Some(a) => Cmd::BlockEmote(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_block")),
         },
-        "unblock" => match arg {
-            Some(a) => Cmd::Unblock(a.to_string()),
+        "unblockemote" => match arg {
+            Some(a) => Cmd::UnblockEmote(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_unblock")),
         },
-        "blocked" => Cmd::Blocked,
+        "blockedemotes" => Cmd::BlockedEmotes,
+        "mute" | "unmute" | "block" | "unblock" | "hide" | "unhide" | "mutes" | "blocks" => {
+            people(spec.name, arg)
+        }
         "emote" => emote_op(arg),
         "emotes" => match arg.map(str::to_lowercase).as_deref() {
             None => Cmd::Emotes,
@@ -214,17 +278,64 @@ mod tests {
             "/unfollow",
             "/unfollow a b",
         ] {
-            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+            assert!(
+                matches!(parse(bad), Cmd::Usage(_) | Cmd::UsageFor(_)),
+                "{bad}"
+            );
         }
     }
 
     #[test]
     fn emote_block_commands_are_ours() {
-        assert_eq!(parse("/block Kappa"), Cmd::Block("Kappa".into()));
-        assert_eq!(parse("/unblock  Kappa "), Cmd::Unblock("Kappa".into()));
-        assert_eq!(parse("/blocked"), Cmd::Blocked);
-        assert!(matches!(parse("/block"), Cmd::Usage(_)));
-        assert!(matches!(parse("/unblock"), Cmd::Usage(_)));
+        assert_eq!(parse("/blockemote Kappa"), Cmd::BlockEmote("Kappa".into()));
+        assert_eq!(
+            parse("/unblockemote  Kappa "),
+            Cmd::UnblockEmote("Kappa".into())
+        );
+        assert_eq!(parse("/blockedemotes"), Cmd::BlockedEmotes);
+        assert!(matches!(parse("/blockemote"), Cmd::Usage(_)));
+        assert!(matches!(parse("/unblockemote"), Cmd::Usage(_)));
+    }
+
+    #[test]
+    fn the_people_commands_read_like_the_desktops() {
+        let p = |l: &str| match parse(l) {
+            Cmd::People(p) => p,
+            c => panic!("{l}: {c:?}"),
+        };
+        assert_eq!(p("/mute @Bob"), People::Mute("bob".into(), Len::Default));
+        assert_eq!(
+            p("/mute bob 2h"),
+            People::Mute("bob".into(), Len::For(7200))
+        );
+        assert_eq!(
+            p("/mute bob perm"),
+            People::Mute("bob".into(), Len::Forever)
+        );
+        assert_eq!(p("/unmute bob"), People::Unmute("bob".into()));
+        assert_eq!(p("/block Troll"), People::Block("troll".into()));
+        assert_eq!(p("/unblock troll"), People::Unblock("troll".into()));
+        assert_eq!(p("/hide troll"), People::Hide("troll".into(), true));
+        assert_eq!(p("/unhide troll"), People::Hide("troll".into(), false));
+        assert_eq!(p("/mutes"), People::Mutes);
+        assert_eq!(p("/blocks"), People::Blocks);
+        for bad in [
+            "/mute",
+            "/mute bob sometime",
+            "/mute bob 9999d",
+            "/block",
+            "/hide b!",
+        ] {
+            assert!(
+                matches!(parse(bad), Cmd::Usage(_) | Cmd::UsageFor(_)),
+                "{bad}"
+            );
+        }
+        // the emote commands moved to their own words, and /block <emote> is a person now
+        assert!(matches!(
+            parse("/block Kappa"),
+            Cmd::People(People::Block(_))
+        ));
     }
 
     #[test]
@@ -268,7 +379,10 @@ mod tests {
             "/emote undo now",
             "/emote fly",
         ] {
-            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+            assert!(
+                matches!(parse(bad), Cmd::Usage(_) | Cmd::UsageFor(_)),
+                "{bad}"
+            );
         }
     }
 

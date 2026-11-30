@@ -3,10 +3,14 @@
 //! off by default; your own lines are never hidden; a notice or an event is never filtered. the verdict
 //! is kept on the line (`Extra::look`), so turning a switch off brings its lines back.
 
+use crate::people::People;
 use crate::{Channel, Message};
+use std::collections::HashSet;
 
 /// the line is not shown.
 pub const HIDDEN: u8 = 1;
+/// the sender is muted: the line stays (name, time), its words and pictures go.
+pub const MUTED: u8 = 2;
 
 /// the desktop's (and the extension's) list of well-known chat bots.
 const BOTS: [&str; 12] = [
@@ -101,15 +105,60 @@ impl Filters {
         0
     }
 
+    /// the whole verdict for one line: the people you silenced (blocked or hidden in this tab = gone, muted =
+    /// words stripped), then the switches. your own lines and notices are never touched.
+    pub fn look(
+        &self,
+        m: &Message,
+        ctx: &Ctx,
+        tab_hidden: &HashSet<String>,
+        last: &mut String,
+    ) -> u8 {
+        if m.note.is_some() || m.extra.local || m.extra.send.is_some() || m.user.is_empty() {
+            return 0;
+        }
+        let who = key(&m.user);
+        if ctx.me.iter().any(|n| key(n) == who) {
+            return 0;
+        }
+        if ctx.people.is_blocked(m.platform, &who) || tab_hidden.contains(&who) {
+            return HIDDEN;
+        }
+        let v = self.judge(m, ctx.me, last);
+        if v == 0 && ctx.people.is_muted(m.platform, &who, ctx.now) {
+            return MUTED;
+        }
+        v
+    }
+
     /// every line of the tab judged again, in order (a switch moved, a list changed).
-    pub fn rejudge(&self, ch: &mut Channel, me: &[String]) {
+    pub fn rejudge(&self, ch: &mut Channel, ctx: &Ctx) {
         let mut last = String::new();
         for m in ch.messages.iter_mut() {
-            m.extra.look = self.judge(m, me, &mut last);
+            m.extra.look = self.look(m, ctx, &ch.hidden_users, &mut last);
         }
         ch.last_text = last;
+        // who the tab has heard is who is shown: a hidden person's name goes back to plain text
+        ch.names = Default::default();
+        for m in ch.messages.iter().filter(|m| !hidden(m)) {
+            ch.names.note(m);
+        }
         ch.seq += 1;
     }
+}
+
+/// who you are and who you silenced, for one judging.
+pub struct Ctx<'a> {
+    /// your own names: never filtered.
+    pub me: &'a [String],
+    pub people: &'a People,
+    /// now, in ms (a timed mute ends).
+    pub now: i64,
+}
+
+/// is this line's sender muted (words stripped)?
+pub fn muted(m: &Message) -> bool {
+    m.extra.look & MUTED != 0
 }
 
 /// is this line hidden?
@@ -223,15 +272,105 @@ mod tests {
             ch.system(line(u, t));
         }
         let mut f = all();
-        f.rejudge(&mut ch, &[]);
+        f.rejudge(
+            &mut ch,
+            &Ctx {
+                me: &[],
+                people: &People::default(),
+                now: 0,
+            },
+        );
         let hid = |ch: &Channel| ch.messages.iter().map(hidden).collect::<Vec<_>>();
         assert_eq!(hid(&ch), [true, true, false, true]);
         f.bots = false;
-        f.rejudge(&mut ch, &[]);
+        f.rejudge(
+            &mut ch,
+            &Ctx {
+                me: &[],
+                people: &People::default(),
+                now: 0,
+            },
+        );
         assert_eq!(hid(&ch), [false, true, false, true]);
         f.dupes = false;
         f.cmds = false;
-        f.rejudge(&mut ch, &[]);
+        f.rejudge(
+            &mut ch,
+            &Ctx {
+                me: &[],
+                people: &People::default(),
+                now: 0,
+            },
+        );
         assert_eq!(hid(&ch), [false, false, false, false]);
+    }
+
+    fn ctx<'a>(me: &'a [String], people: &'a People, now: i64) -> Ctx<'a> {
+        Ctx { me, people, now }
+    }
+
+    fn look(f: &Filters, m: &Message, people: &People, now: i64, tab: &[&str]) -> u8 {
+        let hide: HashSet<String> = tab.iter().map(|s| s.to_string()).collect();
+        f.look(m, &ctx(&[], people, now), &hide, &mut String::new())
+    }
+
+    #[test]
+    fn a_blocked_person_is_gone_and_a_muted_one_loses_the_words() {
+        let f = Filters::default();
+        let mut p = People::default();
+        p.block("twitch:troll");
+        p.mute("twitch:amy", Some(100));
+        assert_eq!(look(&f, &line("Troll", "hi"), &p, 0, &[]), HIDDEN);
+        assert_eq!(look(&f, &line("amy", "hi"), &p, 50, &[]), MUTED);
+        assert_eq!(
+            look(&f, &line("amy", "hi"), &p, 100, &[]),
+            0,
+            "a mute that ran out"
+        );
+        assert_eq!(look(&f, &line("bob", "hi"), &p, 0, &[]), 0);
+    }
+
+    #[test]
+    fn hiding_in_one_tab_is_that_tabs_own() {
+        let f = Filters::default();
+        let p = People::default();
+        assert_eq!(look(&f, &line("Troll", "hi"), &p, 0, &["troll"]), HIDDEN);
+        assert_eq!(look(&f, &line("Troll", "hi"), &p, 0, &[]), 0);
+    }
+
+    #[test]
+    fn you_are_never_silenced_by_your_own_lists() {
+        let f = Filters::default();
+        let mut p = People::default();
+        p.block("me");
+        p.mute("me", None);
+        let me = ["Me".to_string()];
+        let none = HashSet::new();
+        let v = f.look(
+            &line("me", "hi"),
+            &ctx(&me, &p, 0),
+            &none,
+            &mut String::new(),
+        );
+        assert_eq!(v, 0);
+    }
+
+    #[test]
+    fn a_list_change_judges_the_lines_already_there_both_ways() {
+        let mut ch = Channel::new("x", Platform::Twitch, 50);
+        for u in ["troll", "amy"] {
+            ch.system(line(u, "yo"));
+        }
+        let f = Filters::default();
+        let mut p = People::default();
+        p.block("troll");
+        p.mute("amy", None);
+        f.rejudge(&mut ch, &ctx(&[], &p, 0));
+        assert_eq!(
+            ch.messages.iter().map(|m| m.extra.look).collect::<Vec<_>>(),
+            [HIDDEN, MUTED]
+        );
+        f.rejudge(&mut ch, &ctx(&[], &People::default(), 0));
+        assert!(ch.messages.iter().all(|m| m.extra.look == 0));
     }
 }

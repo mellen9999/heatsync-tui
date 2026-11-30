@@ -662,6 +662,7 @@ pub(crate) mod tests {
             badges: crate::badgepics::BadgePics::new(true),
             zebra: true,
             filters: Default::default(),
+            people: Default::default(),
             personal: Default::default(),
             streams: StreamEvents::new(),
             rooms: RoomModes::new(),

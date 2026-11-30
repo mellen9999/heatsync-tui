@@ -1,5 +1,5 @@
-//! per-emote blocks from the keyboard: `/block <emote>`, `/unblock <emote>`,
-//! `/blocked`, and `b` in the message cursor. hides the EXACT emote (keyed by
+//! per-emote blocks from the keyboard: `/blockemote <emote>`, `/unblockemote <emote>`,
+//! `/blockedemotes`, and `b` in the message cursor. hides the EXACT emote (keyed by
 //! its identity, see core's blockid module), never the name. kept in the config; when
 //! logged in the account is told too, so the extension and chatterino agree.
 
@@ -102,7 +102,7 @@ fn block_one(app: &mut App, e: &Emote) -> Option<String> {
     file(app, vec![(key, e.name.clone())], true, &e.name)
 }
 
-/// `/block <emote>`
+/// `/blockemote <emote>`
 pub(crate) fn block_cmd(app: &mut App, name: &str) {
     app.status = match resolve(app, name) {
         Some(e) => block_one(app, &e),
@@ -110,7 +110,7 @@ pub(crate) fn block_cmd(app: &mut App, name: &str) {
     };
 }
 
-/// `/unblock <emote>` — by the name it was blocked under, else by what the name
+/// `/unblockemote <emote>` — by the name it was blocked under, else by what the name
 /// means in this tab now.
 pub(crate) fn unblock_cmd(app: &mut App, name: &str) {
     let mut keys = block::keys_named(name);
@@ -134,7 +134,7 @@ pub(crate) fn unblock_cmd(app: &mut App, name: &str) {
     app.status = file(app, filed, false, name);
 }
 
-/// `/blocked`
+/// `/blockedemotes`
 pub(crate) fn list_cmd(app: &mut App) {
     app.status = Some(summary(&block::list()));
 }

@@ -33,6 +33,7 @@ pub mod namecolor;
 pub mod notice;
 pub mod only;
 pub mod paint;
+pub mod people;
 pub mod personal;
 pub mod proto;
 pub mod room;
@@ -535,6 +536,8 @@ pub struct Channel {
     pub names: namebook::NameBook,
     /// the words of the last line shown here, for hiding repeats (`filter`).
     pub last_text: String,
+    /// people hidden in this tab only (`/hide`, until restart), lowercase logins.
+    pub hidden_users: HashSet<String>,
 }
 
 /// what a tab has waiting, for its color: nothing, chat, a stream event, or a ping.
@@ -568,6 +571,7 @@ impl Channel {
             cap,
             names: Default::default(),
             last_text: String::new(),
+            hidden_users: HashSet::new(),
             shown: Shown {
                 cap: cap.saturating_mul(4),
                 ..Shown::default()
@@ -818,7 +822,10 @@ impl Channel {
         self.cool(now_ms);
         self.heat += heat::INCREMENT;
         msg.heat = self.heat;
-        self.names.note(&msg);
+        // a person the filters hide is not "heard": their name in someone else's line stays text
+        if !filter::hidden(&msg) {
+            self.names.note(&msg);
+        }
         if self.messages.len() == self.cap {
             self.messages.pop_front();
         }

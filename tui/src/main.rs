@@ -43,6 +43,7 @@ mod net;
 mod openurl;
 mod paints;
 mod palette;
+mod people;
 mod personal;
 mod picker;
 mod refresh;
@@ -197,6 +198,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             badges: badgepics::BadgePics::new(cfg.badge_pics),
             zebra: cfg.zebra,
             filters: cfg.filters(),
+            people: people::load(),
             personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
             emote_rx,
@@ -429,6 +431,7 @@ fn build_live(
         badges: badgepics::BadgePics::new(true),
         zebra: true,
         filters: Default::default(),
+        people: Default::default(),
         personal: personal::Hub::new(personal),
         emote_tx,
         emote_rx,
@@ -786,6 +789,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         if last.elapsed() >= tick {
             emotesync::pump(&mut app);
             personal::pump(&mut app);
+            people::tick(&mut app);
             if !app.paused {
                 tick_advance(&mut app);
             }

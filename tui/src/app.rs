@@ -112,6 +112,8 @@ pub(crate) struct App {
     pub(crate) zebra: bool,
     /// what the chat hides (bots, `!commands`, repeats; `hide_bots=` ... persisted, all off by default).
     pub(crate) filters: heatsync_core::filter::Filters,
+    /// the people you muted or blocked (`~/.config/heatsync/filters`).
+    pub(crate) people: heatsync_core::people::People,
     /// badge pictures by room, and whether they are on (`badges=`, persisted, pictures by default).
     pub(crate) badges: crate::badgepics::BadgePics,
     /// 7tv personal emotes on the senders' own lines (`E`, persisted, on by default).

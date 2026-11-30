@@ -21,17 +21,19 @@ pub enum Group {
     Talk,
     Emotes,
     Filters,
+    People,
     Mod,
     Help,
 }
 
 impl Group {
-    pub const ALL: [Group; 7] = [
+    pub const ALL: [Group; 8] = [
         Group::Channels,
         Group::Tabs,
         Group::Talk,
         Group::Emotes,
         Group::Filters,
+        Group::People,
         Group::Mod,
         Group::Help,
     ];
@@ -44,6 +46,7 @@ impl Group {
             Group::Talk => "slash.g_talk",
             Group::Emotes => "slash.g_emotes",
             Group::Filters => "slash.g_filters",
+            Group::People => "people.g_people",
             Group::Mod => "slash.g_mod",
             Group::Help => "slash.g_help",
         }
@@ -95,7 +98,7 @@ const fn c(
     }
 }
 
-use Group::{Channels, Emotes, Filters, Help, Mod, Tabs, Talk};
+use Group::{Channels, Emotes, Filters, Help, Mod, People, Tabs, Talk};
 use Route::{Ours, Say};
 
 pub const TABLE: &[Spec] = &[
@@ -149,23 +152,31 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c("emotes", &[], "[refresh]", "slash.d_emotes", Emotes, Ours),
+    c("blockemote", &[], "<emote>", "slash.d_block", Emotes, Ours),
     c(
-        "block",
-        &["blockemote"],
-        "<emote>",
-        "slash.d_block",
-        Emotes,
-        Ours,
-    ),
-    c(
-        "unblock",
-        &["unblockemote"],
+        "unblockemote",
+        &[],
         "<emote>",
         "slash.d_unblock",
         Emotes,
         Ours,
     ),
-    c("blocked", &["blocks"], "", "slash.d_blocked", Emotes, Ours),
+    c("blockedemotes", &[], "", "slash.d_blocked", Emotes, Ours),
+    c(
+        "mute",
+        &[],
+        "<user> [10m|2h|3d|perm]",
+        "people.d_mute",
+        People,
+        Ours,
+    ),
+    c("unmute", &[], "<user>", "people.d_unmute", People, Ours),
+    c("block", &[], "<user>", "people.d_block", People, Ours),
+    c("unblock", &[], "<user>", "people.d_unblock", People, Ours),
+    c("hide", &[], "<user>", "people.d_hide", People, Ours),
+    c("unhide", &[], "<user>", "people.d_unhide", People, Ours),
+    c("mutes", &[], "", "people.d_mutes", People, Ours),
+    c("blocks", &[], "", "people.d_blocks", People, Ours),
     c("ban", &[], "<user>", "slash.d_ban", Mod, Route::Mod),
     c(
         "unban",
@@ -270,8 +281,28 @@ mod tests {
     fn matching_puts_prefixes_first_then_contains() {
         let names = |w: &str| matching(w).iter().map(|s| s.name).collect::<Vec<_>>();
         assert_eq!(names("ti"), ["timeout", "mentions", "unban"]);
-        assert_eq!(names("un"), ["unban", "unblock", "unfollow"]);
-        assert_eq!(names("bl"), ["block", "blocked", "unblock"]);
+        assert_eq!(
+            names("un"),
+            [
+                "unban",
+                "unblock",
+                "unblockemote",
+                "unfollow",
+                "unhide",
+                "unmute"
+            ]
+        );
+        assert_eq!(
+            names("bl"),
+            [
+                "block",
+                "blockedemotes",
+                "blockemote",
+                "blocks",
+                "unblock",
+                "unblockemote"
+            ]
+        );
         assert_eq!(names("exit"), ["quit"]);
         // the exact name leads, then what it starts
         assert_eq!(names("me")[0], "me");

@@ -320,6 +320,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         big_lines,
         zebra,
         filters,
+        people,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -359,6 +360,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     }
     let pinged = l.note.is_none()
         && !me.iter().any(|n| l.user.eq_ignore_ascii_case(n))
+        // a person you blocked never pings; one you only hid or muted still does when aimed at you
+        && !people.is_blocked(l.platform, &heatsync_core::people::key(&l.user))
         && (mentions_any(&l.content, me) || replies_to_me(l.reply_to.as_deref(), me));
     let evented = l.stream.is_some();
     let chan = l.channel.clone();
@@ -396,7 +399,13 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         msg
     };
     let mut msg = msg;
-    msg.extra.look = filters.judge(&msg, me, &mut channels[i].last_text);
+    let ctx = heatsync_core::filter::Ctx {
+        me,
+        people,
+        now: crate::clock::now_ms(),
+    };
+    let ch = &mut channels[i];
+    msg.extra.look = filters.look(&msg, &ctx, &ch.hidden_users, &mut ch.last_text);
     channels[i].record(msg, now);
     let mention = pinged
         .then(|| channels[i].messages.back())

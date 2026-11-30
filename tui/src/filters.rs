@@ -22,8 +22,13 @@ pub(crate) fn toggle(app: &mut App, sw: Switch) {
 /// every tab judged again (a switch moved).
 pub(crate) fn refilter(app: &mut App) {
     let f = app.filters;
+    let ctx = filter::Ctx {
+        me: &app.me,
+        people: &app.people,
+        now: crate::clock::now_ms(),
+    };
     for ch in app.channels.iter_mut() {
-        f.rejudge(ch, &app.me);
+        f.rejudge(ch, &ctx);
     }
 }
 
@@ -53,12 +58,12 @@ pub(crate) fn step_cursor(app: &mut App, d: i64) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use heatsync_core::proto::Event;
     use heatsync_core::Unread;
 
-    fn say(app: &mut App, user: &str, text: &str) {
+    pub(crate) fn say(app: &mut App, user: &str, text: &str) {
         let raw = format!(
             r#"{{"type":"irc:message","channel":"xqc","message":{{"username":"{user}","displayName":"{user}","content":"{text}"}}}}"#
         );

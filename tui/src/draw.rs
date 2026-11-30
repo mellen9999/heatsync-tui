@@ -316,6 +316,19 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         .filter(|m| !heatsync_core::filter::hidden(m))
         .enumerate()
     {
+        // a muted sender's line keeps its name and time; the words and pictures go
+        let stripped;
+        let m = if heatsync_core::filter::muted(m) {
+            stripped = heatsync_core::Message {
+                text: String::new(),
+                emotes: None,
+                reply_to: None,
+                ..m.clone()
+            };
+            &stripped
+        } else {
+            m
+        };
         // a stream row names the streamer: colour + paint resolved here, every
         // frame, so a source that lands later restyles it.
         let user = if crate::streamrow::is_row(m) {

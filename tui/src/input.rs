@@ -893,12 +893,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             }
             return Flow::Continue;
         }
-        slash::Cmd::Block(n) => {
+        slash::Cmd::BlockEmote(n) => {
             app.line.accept();
             crate::blocks::block_cmd(app, &n);
             return Flow::Continue;
         }
-        slash::Cmd::Unblock(n) => {
+        slash::Cmd::UnblockEmote(n) => {
             app.line.accept();
             crate::blocks::unblock_cmd(app, &n);
             return Flow::Continue;
@@ -909,7 +909,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             save_state(app);
             return Flow::Continue;
         }
-        slash::Cmd::Blocked => {
+        slash::Cmd::People(c) => {
+            app.line.accept();
+            crate::people::run(app, c);
+            return Flow::Continue;
+        }
+        slash::Cmd::BlockedEmotes => {
             app.line.accept();
             crate::blocks::list_cmd(app);
             return Flow::Continue;
@@ -954,6 +959,10 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         slash::Cmd::Usage(u) => {
             // keep the draft so the channel can just be appended
             app.status = Some(u.into());
+            return Flow::Continue;
+        }
+        slash::Cmd::UsageFor(u) => {
+            app.status = Some(u);
             return Flow::Continue;
         }
         slash::Cmd::Send(t) => t,
@@ -2481,11 +2490,11 @@ mod send_tests {
         typed(&mut a, "");
         keys(&mut a, "/bl");
         let r = rows(&a);
+        assert!(r[0].starts_with(" /block "), "{r:?}");
         assert!(
-            r[0].starts_with(" /block ") && r[1].starts_with(" /blocked"),
-            "{r:?}"
+            r[4].starts_with(" /unblock ") && r[5].starts_with(" /unblockemote"),
+            "contains comes last: {r:?}"
         );
-        assert!(r[2].starts_with(" /unblock"), "contains comes last: {r:?}");
     }
 
     #[test]
@@ -2716,7 +2725,7 @@ mod send_tests {
         let n = notes(&a);
         assert!(n.contains(&tr("slash.g_mod").to_string()));
         assert!(n.iter().any(|r| r.contains("/join <channel>")));
-        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 7);
+        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 8);
         assert!(a.channels[0].messages.iter().all(|m| m.extra.local));
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
         typed(&mut a, "/help timeout");
