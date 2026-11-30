@@ -44,6 +44,7 @@ draw.h_chan=canal
 emotes.current=emotes are up to date
 emotes.nothing_to_refresh=nothing to refresh here
 emotes.refresh_failed=couldn't refresh emotes — emotes may be stale
+history.failed=couldn't load history for {name}
 emotes.refreshed=emotes refreshed
 emotes.refreshing=refreshing emotes…
 emotes.stale=emotes may be stale — can't reach heatsync, retrying (/emotes refresh tries now)

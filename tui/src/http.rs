@@ -337,6 +337,7 @@ pub struct ArchivePage {
 
 /// full-text search the archive.
 pub fn search(q: &str, channel: Option<&str>, limit: u32) -> Option<ArchivePage> {
+    let limit = limit.clamp(1, ARCHIVE_MAX);
     let mut url = format!("{BASE}/api/archive/search?limit={limit}&q={}", urlencode(q));
     if let Some(c) = channel {
         url.push_str(&format!("&channel={}", urlencode(c)));
@@ -371,43 +372,62 @@ pub fn feed_recent(want: usize) -> Vec<heatsync_core::proto::SpecialLine> {
     rows
 }
 
-/// a channel's log for a UTC date (YYYY-MM-DD).
+/// the most rows the archive hands out in one call. a bigger ask is refused whole (http 400),
+/// not trimmed, so every archive url is built through this.
+pub const ARCHIVE_MAX: u32 = 100;
+
+/// a channel's log between two instants, oldest first.
 pub fn channel_log(channel: &str, from: &str, to: &str, limit: u32) -> Option<ArchivePage> {
+    let limit = limit.clamp(1, ARCHIVE_MAX);
     let url =
         format!("{BASE}/api/archive/channel/{channel}/messages?from={from}&to={to}&limit={limit}");
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
-/// the last messages a channel saw, oldest first — scrollback seed for a fresh
-/// tab. the archive reads ascending, so we ask for a recent window and keep the
-/// tail, widening the window when a quiet channel comes back thin. rows are
-/// sanitized here — archive content crosses the same trust boundary live chat
-/// does.
-pub fn recent(channel: &str, platform: Platform, want: usize) -> Vec<heatsync_core::Message> {
-    let mut best: Vec<ArchiveMsg> = Vec::new();
-    for mins in [10u64, 60, 480] {
-        let from = iso_from_unix(unix_now().saturating_sub(mins * 60));
-        let to = iso_from_unix(unix_now());
-        let Some(page) = channel_log(channel, &from, &to, 200) else {
-            continue;
-        };
-        let rows: Vec<ArchiveMsg> = page
-            .results
-            .into_iter()
-            .filter(|r| r.platform == platform_q(platform))
-            .collect();
-        let enough = rows.len() >= want;
-        best = rows;
-        if enough {
-            break;
-        }
-    }
-    let skip = best.len().saturating_sub(want);
-    best.drain(..skip);
-    best.into_iter()
+/// where the newest `want` rows of one room on one platform are asked for: the archive
+/// search with no words, which answers newest first and filters by platform itself.
+fn newest_url(channel: &str, platform: Platform, want: usize) -> String {
+    let limit = u32::try_from(want)
+        .unwrap_or(ARCHIVE_MAX)
+        .clamp(1, ARCHIVE_MAX);
+    format!(
+        "{BASE}/api/archive/search?channel={}&platform={}&limit={limit}",
+        urlencode(&channel.to_lowercase()),
+        platform_q(platform)
+    )
+}
+
+/// a newest-first page as scrollback: this platform's rows only, oldest first, at most `want`,
+/// sanitized — archive content crosses the same trust boundary live chat does.
+fn scrollback(page: ArchivePage, platform: Platform, want: usize) -> Vec<heatsync_core::Message> {
+    let mut rows: Vec<heatsync_core::Message> = page
+        .results
+        .into_iter()
+        .filter(|r| r.platform == platform_q(platform))
+        .take(want)
         .map(|r| archived(platform, r))
         .filter(|m| !m.user.is_empty() || !m.text.is_empty())
-        .collect()
+        .collect();
+    rows.reverse();
+    rows
+}
+
+/// the last messages a room saw on one platform, oldest first — scrollback for a fresh tab.
+/// `None` = the archive could not be asked (the caller says so); an empty list = a room with
+/// no lines. one call: the room's newest rows, however long ago they were.
+pub fn recent(
+    channel: &str,
+    platform: Platform,
+    want: usize,
+) -> Option<Vec<heatsync_core::Message>> {
+    let page: ArchivePage = agent()
+        .get(&newest_url(channel, platform, want))
+        .call()
+        .ok()?
+        .body_mut()
+        .read_json()
+        .ok()?;
+    Some(scrollback(page, platform, want))
 }
 
 /// one archive row as a scrollback line. it keeps the platform's own message id
@@ -527,29 +547,6 @@ fn parse_live(v: &serde_json::Value) -> Option<(u64, String)> {
         .map(|g| heatsync_core::sanitize::clean(g).chars().take(80).collect())
         .unwrap_or_default();
     Some((start, game))
-}
-
-fn unix_now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
-/// unix seconds → `YYYY-MM-DDThh:mm:ssZ`. hand-rolled civil-date conversion
-/// (Hinnant's algorithm) — fifteen tested lines beat a date dependency.
-fn iso_from_unix(t: u64) -> String {
-    let (h, mi, s) = ((t % 86400) / 3600, (t % 3600) / 60, t % 60);
-    let z = (t / 86400) as i64 + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
 }
 
 /// hottest posts across the platform (these carry real heat).
@@ -1005,7 +1002,7 @@ mod tests {
         );
     }
 
-    use super::{archived, iso_from_unix, parse_live, twitch_live, ArchiveMsg};
+    use super::{archived, parse_live, twitch_live, ArchiveMsg};
     use heatsync_core::Platform;
 
     #[test]
@@ -1027,10 +1024,57 @@ mod tests {
     }
 
     #[test]
-    fn iso_conversion_hits_known_instants() {
-        assert_eq!(iso_from_unix(0), "1970-01-01T00:00:00Z");
-        assert_eq!(iso_from_unix(1_735_689_600), "2025-01-01T00:00:00Z");
-        assert_eq!(iso_from_unix(951_782_400), "2000-02-29T00:00:00Z"); // leap day
-        assert_eq!(iso_from_unix(1_787_697_045), "2026-08-25T22:30:45Z");
+    fn a_tabs_history_asks_for_the_newest_rows_of_its_platform_and_never_more_than_the_server_allows(
+    ) {
+        use super::{newest_url, ARCHIVE_MAX, BASE};
+        assert_eq!(
+            newest_url("NL_Kripp", Platform::Twitch, 60),
+            format!("{BASE}/api/archive/search?channel=nl_kripp&platform=twitch&limit=60")
+        );
+        // the server refuses a bigger ask whole (http 400): 200 used to leave every tab with no history
+        for want in [101, 200, 5000, usize::MAX] {
+            let url = newest_url("a", Platform::Kick, want);
+            assert!(
+                url.ends_with(&format!("&platform=kick&limit={ARCHIVE_MAX}")),
+                "{url}"
+            );
+        }
+        assert!(newest_url("a", Platform::Kick, 0).ends_with("&limit=1"));
+        assert!(!newest_url("a b&c", Platform::Kick, 5).contains(' '));
+        assert!(!newest_url("a b&c", Platform::Kick, 5).contains("b&c"));
+    }
+
+    #[test]
+    fn a_newest_first_page_becomes_scrollback_oldest_first_of_one_platform() {
+        use super::{scrollback, ArchivePage};
+        let page = |rows: &str| -> ArchivePage {
+            serde_json::from_str(&format!(r#"{{"results":[{rows}]}}"#)).unwrap()
+        };
+        let row = |p: &str, t: &str, at: u32| {
+            format!(
+                r#"{{"platform":"{p}","username":"u","message":"{t}","timestamp":"2026-11-30T10:00:{at:02}Z"}}"#
+            )
+        };
+        // newest first on the wire, a stray kick row in a twitch ask
+        let wire = [
+            row("twitch", "c", 30),
+            row("kick", "x", 25),
+            row("twitch", "b", 20),
+            row("twitch", "a", 10),
+        ]
+        .join(",");
+        let texts = |want| -> Vec<String> {
+            scrollback(page(&wire), Platform::Twitch, want)
+                .into_iter()
+                .map(|m| m.text)
+                .collect()
+        };
+        assert_eq!(
+            texts(60),
+            ["a", "b", "c"],
+            "oldest first, the other platform's row dropped"
+        );
+        assert_eq!(texts(2), ["b", "c"], "a short ask keeps the newest");
+        assert!(scrollback(page(""), Platform::Twitch, 60).is_empty());
     }
 }

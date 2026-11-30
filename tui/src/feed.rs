@@ -45,6 +45,8 @@ pub(crate) struct Hist {
     pub(crate) msgs: Vec<Message>,
     /// (unix seconds, game) — twitch only, and only while the stream is live.
     pub(crate) live: Option<(u64, String)>,
+    /// the archive could not be asked: the tab says so instead of opening silently empty.
+    pub(crate) failed: bool,
 }
 
 /// fetch a channel's recent archive tail on a detached thread — scrollback on
@@ -57,14 +59,17 @@ pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String)
             let n = name.clone();
             std::thread::spawn(move || http::twitch_live(&n))
         });
-        let msgs = http::recent(&name, platform, 60);
+        let got = http::recent(&name, platform, 60);
         let live = ask.and_then(|h| h.join().ok()).flatten();
-        if !msgs.is_empty() {
+        let failed = got.is_none();
+        let msgs = got.unwrap_or_default();
+        if failed || !msgs.is_empty() {
             let _ = tx.send(Hist {
                 platform,
                 name,
                 msgs,
                 live,
+                failed,
             });
         }
     });
@@ -110,6 +115,7 @@ pub(crate) fn drain_history(app: &mut App) {
         big_lines,
         me,
         zebra,
+        status,
         ..
     } = app;
     while let Ok(Hist {
@@ -117,8 +123,16 @@ pub(crate) fn drain_history(app: &mut App) {
         name,
         msgs,
         live,
+        failed,
     }) = hist_rx.try_recv()
     {
+        if failed {
+            *status = Some(heatsync_core::i18n::trf(
+                "history.failed",
+                &[("name", &name)],
+            ));
+            continue;
+        }
         if let Some(i) = channels.iter().position(|c| c.matches(platform, &name)) {
             // history reaches back to its oldest timed line; the stream-start
             // row goes in only when that is at or before the start.
@@ -1067,6 +1081,25 @@ mod tests {
     }
 
     #[test]
+    fn a_history_that_could_not_be_asked_says_so_and_adds_nothing() {
+        let (mut a, _tx) = live();
+        let before = texts(&a, KICK_TAB).len();
+        a.hist_tx
+            .send(Hist {
+                platform: Platform::Kick,
+                name: "kripp".into(),
+                msgs: Vec::new(),
+                live: None,
+                failed: true,
+            })
+            .unwrap();
+        drain_history(&mut a);
+        assert_eq!(texts(&a, KICK_TAB).len(), before);
+        let said = a.status.as_deref().unwrap_or_default();
+        assert!(said.contains("kripp"), "{said:?}");
+    }
+
+    #[test]
     fn history_and_live_in_either_order_draw_a_message_once() {
         let (mut a, tx) = live();
         // live first, then the history answer that overlaps it
@@ -1077,6 +1110,7 @@ mod tests {
                 name: "kripp".into(),
                 msgs: vec![archived("h1", "one"), archived("h2", "two")],
                 live: None,
+                failed: false,
             })
             .unwrap();
         drain_history(&mut a);
