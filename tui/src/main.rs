@@ -21,6 +21,7 @@ mod emotelist;
 mod emotesync;
 mod feed;
 mod fill;
+mod find;
 mod follow;
 mod followlog;
 mod held;
@@ -48,6 +49,7 @@ mod picker;
 mod refresh;
 mod sched;
 mod scroll;
+mod searchkeys;
 mod sendfan;
 mod sendmark;
 mod social;
@@ -221,6 +223,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             view_h: std::cell::Cell::new(0),
             chat_body: Default::default(),
             page_fit: Default::default(),
+            search: Default::default(),
             special: special::State::new(false),
             solo: None,
             unlinked: Default::default(),
@@ -453,6 +456,7 @@ fn build_live(
         view_h: std::cell::Cell::new(0),
         chat_body: Default::default(),
         page_fit: Default::default(),
+        search: Default::default(),
         special: special::State::new(ws_cli),
         solo: None,
         unlinked: Default::default(),

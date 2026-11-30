@@ -26,7 +26,7 @@ pub(crate) enum Feed {
 /// modes: switch channels in Normal, type a message in Insert, pick a live channel
 /// in Pick, or manage channels rover-style in Manage. SlotPick/SlotEdit
 /// are Manage sub-modes: pick one of the t/k/y source slots, then retype it.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum InputMode {
     Normal,
     Insert,
@@ -41,6 +41,8 @@ pub(crate) enum InputMode {
     Cursor,
     /// `/emotes`: your own heatsync emotes, a scrollable list.
     Emotes,
+    /// `/`: typing a search of the chat (find.rs).
+    Search,
     /// `?`: every key the chat view answers (keyhelp.rs), scrolled this far.
     Keys(usize),
 }
@@ -147,6 +149,8 @@ pub(crate) struct App {
     pub(crate) reply: Option<(String, String)>,
     /// rows the chat pane had at the last draw — half a page for ctrl-d/u.
     pub(crate) view_h: std::cell::Cell<u16>,
+    /// the chat search: what was typed, and where the view was before.
+    pub(crate) search: crate::find::Search,
     /// whole messages the chat pane held at the last draw — one page for pgup/pgdn.
     pub(crate) page_fit: std::cell::Cell<usize>,
     /// where the chat body sat in the last drawn frame (empty when none was drawn).

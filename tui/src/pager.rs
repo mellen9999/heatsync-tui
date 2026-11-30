@@ -37,6 +37,13 @@ pub(crate) fn left(app: &mut App, from: TabId) {
     if from.is_none() || from == tab_id(app) {
         return;
     }
+    // a search belongs to the tab it was opened in
+    if app.search.on.is_some() || app.mode == crate::app::InputMode::Search {
+        if app.mode == crate::app::InputMode::Search {
+            app.mode = crate::app::InputMode::Normal;
+        }
+        crate::searchkeys::restore(app, from.clone());
+    }
     if let Some(c) = app
         .channels
         .iter_mut()

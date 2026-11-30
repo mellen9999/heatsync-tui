@@ -675,6 +675,7 @@ pub(crate) mod tests {
             view_h: std::cell::Cell::new(0),
             chat_body: Default::default(),
             page_fit: Default::default(),
+            search: Default::default(),
             emote_tx,
             emote_rx,
             hist_tx,

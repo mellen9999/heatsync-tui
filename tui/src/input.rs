@@ -88,6 +88,7 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         InputMode::Pick => pick_key(app, k),
         InputMode::Emotes => emotes_key(app, k),
         InputMode::Keys(at) => keys_key(app, k, at),
+        InputMode::Search => crate::searchkeys::key(app, k),
         InputMode::Cursor => return cursor_key(app, k),
         // rover-style channel manager: j/k move, enter open, a add, x leave,
         // e edit slots, K/J reorder, esc back.
@@ -175,6 +176,18 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::PageDown => scrollback(app, Step::Page(1)),
         KeyCode::Char('u') if ctrl => scrollback(app, Step::Half(-1)),
         KeyCode::Char('d') if ctrl => scrollback(app, Step::Half(1)),
+        KeyCode::Char('/') => {
+            crate::searchkeys::open(app);
+            Flow::Continue
+        }
+        KeyCode::Char('n') => {
+            crate::searchkeys::step(app, 1);
+            Flow::Continue
+        }
+        KeyCode::Char('N') => {
+            crate::searchkeys::step(app, -1);
+            Flow::Continue
+        }
         KeyCode::Char('r') => scrollback(app, Step::ReadLine),
         KeyCode::Char('R') => {
             if let Some(ch) = app.channels.get_mut(app.focus) {
@@ -366,6 +379,9 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Esc => {
             app.status = None;
+            if app.search.on.is_some() {
+                crate::searchkeys::close(app);
+            }
             Flow::Continue
         }
         _ => Flow::Continue,

@@ -312,7 +312,14 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
             look.as_deref(),
         ))
     };
-    for (n, m) in ch.messages.range(..end).rev().enumerate() {
+    let find = app.search.on.as_ref();
+    for (n, m) in ch
+        .messages
+        .range(..end)
+        .rev()
+        .filter(|m| find.is_none_or(|f| f.test(m)))
+        .enumerate()
+    {
         // a stream row names the streamer: colour + paint resolved here, every
         // frame, so a source that lands later restyles it.
         let user = if crate::streamrow::is_row(m) {
@@ -347,6 +354,11 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 tagged: Some(&tagged),
             },
         );
+        if let Some(f) = find {
+            for r in rows.iter_mut() {
+                r.line.spans = f.light(std::mem::take(&mut r.line.spans));
+            }
+        }
         if cursor_on && n == 0 {
             for r in rows.iter_mut() {
                 // the cursor's reverse wins over a stripe
@@ -359,7 +371,10 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
             }
         }
         // where reading stopped: one red rule between the last line read and the first new one
-        if n > 0 && ch.read == Some(scroll::abs_of(ch.seq, ch.messages.len(), end - 1 - n)) {
+        if n > 0
+            && find.is_none()
+            && ch.read == Some(scroll::abs_of(ch.seq, ch.messages.len(), end - 1 - n))
+        {
             if used < cap {
                 plan.push(vec![crate::pager::read_rule(body.width)]);
                 used += 1;
@@ -595,6 +610,16 @@ fn heat_bar(heat: f64, width: usize) -> Line<'static> {
 
 /// one `key label` footer hint: brand-colored key, dim label. every hint bar
 /// shows exactly ONE key per action — aliases stay out of the footer.
+/// "3 found", "1 found" or "no match".
+fn found_text(n: usize, searching: bool) -> String {
+    match (searching, n) {
+        (false, _) => String::new(),
+        (true, 0) => tr("find.none").into(),
+        (true, 1) => tr("find.one").into(),
+        (true, n) => trf("find.found", &[("n", &n.to_string())]),
+    }
+}
+
 fn hint(k: &'static str, d: &'static str) -> [Span<'static>; 2] {
     [
         Span::styled(k, palette::HEAD),
@@ -855,6 +880,38 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
         }
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
+    // typing a search: the query with its block cursor, and how many lines match
+    if app.mode == InputMode::Search {
+        spans.push(Span::raw(" /"));
+        spans.push(Span::raw(app.search.query.clone()));
+        spans.push(Span::styled(
+            " ",
+            Style::new().add_modifier(Modifier::REVERSED),
+        ));
+        spans.push(Span::styled(
+            format!(
+                "  {}",
+                found_text(crate::searchkeys::found(app), app.search.on.is_some())
+            ),
+            palette::DIM_TAG,
+        ));
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
+    // a search kept: what it is, where n has got to, and its keys
+    if app.search.on.is_some() {
+        let note = if app.search.note.is_empty() {
+            found_text(crate::searchkeys::found(app), true)
+        } else {
+            app.search.note.clone()
+        };
+        spans.push(Span::raw(format!(" /{}  ", app.search.query)));
+        spans.push(Span::styled(format!("{note}  "), palette::DIM_TAG));
+        spans.extend(hint("n N", "draw.h_match"));
+        spans.extend(hint("esc", "draw.h_clear"));
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
     }
