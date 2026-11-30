@@ -35,6 +35,8 @@ const RECONNECT_SPREAD: Duration = Duration::from_secs(20);
 const FLAP_GAP: Duration = Duration::from_secs(60);
 /// the kick emotes remembered per room (see [`State::prove`]).
 pub const LEARN_CAP: usize = 256;
+/// a room an owner change pulls in is not read again sooner than this after its last read.
+const OWNER_COOLDOWN: Duration = Duration::from_secs(10);
 /// fetches in flight at once.
 const MAX_INFLIGHT: usize = 4;
 
@@ -265,7 +267,9 @@ impl State {
         let mut armed = 0;
         for k in keys {
             if let Some(e) = self.entries.get_mut(k) {
-                e.due = e.due.min(now + wait);
+                // a room read within the cooldown waits it out: one trailing read keeps the last change
+                let at = e.fresh.map_or(now + wait, |t| (now + wait).max(t + OWNER_COOLDOWN));
+                e.due = e.due.min(at);
                 armed += 1;
             }
         }
@@ -563,6 +567,7 @@ mod tests {
     #[test]
     fn soon_pulls_a_room_in_and_never_pushes_one_back() {
         let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        let t0 = t0 + Duration::from_secs(20); // past the cooldown
         assert!(st
             .wanted(&[k("xqc")], t0 + Duration::from_secs(5))
             .is_empty());
@@ -584,9 +589,30 @@ mod tests {
         assert_eq!(st.wanted(&[k("xqc")], t0 + Duration::from_secs(3)).len(), 1);
         // a room already due sooner keeps its time
         let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        let t0 = t0 + Duration::from_secs(20); // past the cooldown
         st.force(&[k("xqc")], t0);
         st.soon(&[k("xqc")], t0, Duration::from_secs(60));
         assert_eq!(st.wanted(&[k("xqc")], t0).len(), 1);
+    }
+
+    #[test]
+    fn a_stream_of_owner_changes_reads_once_now_and_once_trailing() {
+        let mut st = State::new();
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        st.register(&[k("xqc")], t0);
+        let mut reads = 0;
+        for s in 0..=40u64 {
+            // a frame every second for the first 4 seconds
+            if s < 5 {
+                st.soon(&[k("xqc")], at(s), Duration::from_secs(2));
+            }
+            for (key, _) in st.wanted(&[k("xqc")], at(s)) {
+                reads += 1;
+                st.apply(key, Outcome::Changed(set(&[("A", "1")]), None), at(s));
+            }
+        }
+        assert_eq!(reads, 2, "one read now, one trailing");
     }
 
     #[test]
