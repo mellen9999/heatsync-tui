@@ -65,6 +65,9 @@ pub struct Config {
     /// every other message sits on a gray stripe (`zebra=off` turns it off; on by
     /// default, so only the off is written).
     pub zebra: bool,
+    /// a dark name colour is lifted until it reads on the zebra stripe (`readable=off` turns it off;
+    /// on by default, like the desktop app, so only the off is written).
+    pub readable: bool,
     /// 7tv personal emotes on their owners' lines (`personal_emotes=off` turns
     /// them off; on by default, so only the off is written).
     pub personal_emotes: bool,
@@ -261,6 +264,7 @@ fn parse(text: &str) -> Config {
         big_lines: false,
         badge_pics: true,
         zebra: true,
+        readable: true,
         personal_emotes: true,
         tab_list: false,
         mention_bell: crate::alert::Bell::Away,
@@ -294,6 +298,7 @@ fn parse(text: &str) -> Config {
                     }
                 }
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
+                "readable" => cfg.readable = flag(v).unwrap_or(cfg.readable),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "mention_bell" => {
@@ -403,6 +408,9 @@ pub fn save(cfg: &Config) {
         if !cfg.zebra {
             out.push_str("zebra=off\n");
         }
+        if !cfg.readable {
+            out.push_str("readable=off\n");
+        }
         if cfg.tab_list {
             out.push_str("tab_opens_list=on\n");
         }
@@ -447,6 +455,9 @@ mod tests {
 
     #[test]
     fn the_timestamp_format_defaults_24h_and_reads_the_sites_two_values() {
+        assert!(parse("").readable, "on by default, like the desktop");
+        assert!(!parse("readable=off\n").readable);
+        assert!(parse("readable=maybe\n").readable);
         assert!(!parse("").twelve);
         assert!(parse("timestamp_format=12h\n").twelve);
         assert!(!parse("timestamp_format=24h\n").twelve);

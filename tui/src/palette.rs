@@ -9,6 +9,17 @@ use heatsync_core::heat::{Hue, Look, Tier};
 use heatsync_core::{Badge, BadgeKind, NoteKind, Platform, Tint, Unread};
 use ratatui::style::{Color, Modifier, Style};
 
+static READABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// dark name colours are lifted to read on the zebra stripe (`readable=off` in the config turns it off).
+pub fn readable() -> bool {
+    READABLE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn set_readable(on: bool) {
+    READABLE.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// secondary text.
 pub const DIM: Style = Style::new().fg(Color::White);
 /// body text: chat messages, the input line.

@@ -290,13 +290,21 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     } else {
         ch.messages.len()
     };
-    // a tagged name wears the colour that chatter's own row does (same lookup, same fallback)
+    // a tagged name wears the colour that chatter's own row does (same lookup, same rule); a
+    // stranger's tag takes the steady colour made from the name, and the real one once they speak
     let tagged = |p: Platform, name: &str, at: bool| {
-        let h = ch.names.find(p, name, at)?;
+        let Some(h) = ch.names.find(p, name, at) else {
+            return at.then(|| {
+                let look = app.paints.look_for(None, name, false);
+                crate::layout::name_color(p, name, None, look.as_deref())
+            });
+        };
         let look = app
             .paints
             .look_for(h.uid.as_deref(), &h.user, h.color.is_some());
         Some(crate::layout::name_color(
+            p,
+            &h.user,
             h.color.as_deref(),
             look.as_deref(),
         ))

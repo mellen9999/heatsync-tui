@@ -203,12 +203,28 @@ pub(crate) struct Look<'a> {
 /// (platform of the line, the name, whether it had an `@`) → that chatter's name colour.
 pub(crate) type Tagger<'a> = &'a dyn Fn(Platform, &str, bool) -> Option<Color>;
 
-/// the colour a chatter's name is drawn in: the chat's own, else the heatsync-picked one.
-/// the row's name and a tag of them in someone's text both read it here.
-pub(crate) fn name_color(chat: Option<&str>, picked: Option<&UserLook>) -> Color {
-    chat.or(picked.and_then(|l| l.color.as_deref()))
-        .and_then(parse_hex)
-        .unwrap_or(Color::White)
+/// the colour a chatter's name is drawn in, one rule for the row's name and every tag of them:
+/// the picked heatsync colour (not on twitch), else the line's own, else a steady colour made from
+/// the name (core `namecolor`, the site's rule), lifted to read on the zebra stripe unless the
+/// `readable` setting is off. the lift comes before any down-mapping to 256 colours.
+pub(crate) fn name_color(
+    platform: Platform,
+    user: &str,
+    chat: Option<&str>,
+    picked: Option<&UserLook>,
+) -> Color {
+    let rgb = heatsync_core::namecolor::resolve(
+        platform,
+        chat,
+        picked.and_then(|l| l.color.as_deref()),
+        user,
+    )
+    .unwrap_or(0xff_ff_ff);
+    rgb_color(if palette::readable() {
+        heatsync_core::namecolor::readable(rgb)
+    } else {
+        rgb
+    })
 }
 
 /// a known heatsync user on twitch, or you on any platform, with no picked
@@ -539,29 +555,43 @@ fn layout_text_in(
 /// a word of chat text: a name in it that this tab has heard wears that chatter's colour, the
 /// rest of the word and every other word stay as they were.
 fn tagged_word(b: &mut Rows, w: &str, hue: Style, p: Platform, tag: Tagger) {
-    let mut at = 0;
-    let mut parts: Vec<(&str, Style)> = Vec::new();
-    for f in heatsync_core::namebook::names(w) {
-        let Some(c) = tag(p, &w[f.name.clone()], f.at) else {
-            continue;
-        };
-        let mut style = hue.fg(c);
-        if b.cut {
-            style = crate::fill::cutout(style);
-        }
-        if f.full.start > at {
-            parts.push((&w[at..f.full.start], hue));
-        }
-        parts.push((&w[f.full.clone()], style));
-        at = f.full.end;
-    }
+    let parts = tagged_parts(w, hue, p, tag, b.cut);
     if parts.is_empty() {
         return b.word(w, hue);
     }
-    if at < w.len() {
-        parts.push((&w[at..], hue));
-    }
+    let parts: Vec<(&str, Style)> = parts.iter().map(|(t, s)| (*t, *s)).collect();
     b.word_parts(&parts);
+}
+
+/// `text` cut into runs: a name this tab can colour wears its colour, the rest keeps `hue`.
+/// empty = nothing in it to colour.
+fn tagged_parts<'a>(
+    text: &'a str,
+    hue: Style,
+    p: Platform,
+    tag: Tagger,
+    cut: bool,
+) -> Vec<(&'a str, Style)> {
+    let mut at = 0;
+    let mut parts = Vec::new();
+    for f in heatsync_core::namebook::names(text) {
+        let Some(c) = tag(p, &text[f.name.clone()], f.at) else {
+            continue;
+        };
+        let mut style = hue.fg(c);
+        if cut {
+            style = crate::fill::cutout(style);
+        }
+        if f.full.start > at {
+            parts.push((&text[at..f.full.start], hue));
+        }
+        parts.push((&text[f.full.clone()], style));
+        at = f.full.end;
+    }
+    if !parts.is_empty() && at < text.len() {
+        parts.push((&text[at..], hue));
+    }
+    parts
 }
 
 /// the bold username prefix. a paint colors it per character where the
@@ -678,7 +708,7 @@ fn layout_rows(
     cut: bool,
 ) -> (Vec<RowPlan>, bool) {
     // the chat color wins; a heatsync-picked one fills in for a user with none.
-    let user_color = name_color(m.color.as_deref(), look.user);
+    let user_color = name_color(m.platform, &m.user, m.color.as_deref(), look.user);
     let paint = look.user.and_then(|l| l.paint.as_ref());
     let mut b = Rows::new(maxw);
     b.cut = cut;
@@ -740,7 +770,18 @@ fn layout_rows(
         }
         if !m.text.is_empty() {
             b.word("·", palette::DIM);
-            layout_text(&mut b, &m.text, set, m.refs(), mode);
+            layout_text_in(
+                &mut b,
+                &m.text,
+                set,
+                m.refs(),
+                mode,
+                TextLook {
+                    hue: palette::TEXT,
+                    big: false,
+                    tags: look.tagged.map(|t| (m.platform, t)),
+                },
+            );
         }
         return (b.finish(), false);
     }
@@ -840,7 +881,7 @@ fn layout_rows(
         rows.insert(
             0,
             RowPlan {
-                line: Line::from(Span::styled(fit(ctx, maxw), palette::DIM_TAG)),
+                line: Line::from(reply_spans(fit(ctx, maxw), m.platform, look)),
                 places: Vec::new(),
                 h: 1,
             },
@@ -851,6 +892,21 @@ fn layout_rows(
     let tall: usize = rows.iter().map(|r| r.h as usize).sum();
     let retry = was_big && (missed || tall > look.big_rows as usize);
     (rows, retry)
+}
+
+/// the dim reply line; a name in it wears its colour like any other tag.
+fn reply_spans(ctx: String, p: Platform, look: &Look) -> Vec<Span<'static>> {
+    let parts = look
+        .tagged
+        .map(|t| tagged_parts(&ctx, palette::DIM_TAG, p, t, false))
+        .unwrap_or_default();
+    if parts.is_empty() {
+        return vec![Span::styled(ctx, palette::DIM_TAG)];
+    }
+    parts
+        .into_iter()
+        .map(|(t, s)| Span::styled(t.to_string(), s))
+        .collect()
 }
 
 /// a removed line: gray + crossed out, everything but its own `[tag]`.
@@ -878,6 +934,16 @@ pub(crate) fn truecolor() -> bool {
 /// else (linux vt, old xterms, DEC hardware) gets the nearest xterm-256 index —
 /// emitting 24-bit escapes at a terminal that can't parse them turns user
 /// colors into garbage instead of an approximation.
+/// a 24-bit colour as this terminal takes it: exact on truecolor, else the nearest of 256.
+pub(crate) fn rgb_color(rgb: u32) -> Color {
+    let (r, g, b) = ((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
+    if truecolor() {
+        Color::Rgb(r, g, b)
+    } else {
+        Color::Indexed(nearest_256(r, g, b))
+    }
+}
+
 fn parse_hex(hex: &str) -> Option<Color> {
     let h = hex.strip_prefix('#')?;
     if h.len() != 6 {

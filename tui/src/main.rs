@@ -240,6 +240,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     app.twelve = cfg.twelve;
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.zebra = cfg.zebra;
+    palette::set_readable(cfg.readable);
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
     special::restore(&mut app, &cfg.special);
@@ -484,6 +485,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         big_lines: app.big_lines,
         badge_pics: app.badges.on(),
         zebra: app.zebra,
+        readable: palette::readable(),
         tab_list: app.tab_list,
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,

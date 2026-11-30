@@ -3,8 +3,11 @@
 use crate::layout::{layout_message, Look, RowPlan, Tagger};
 use heatsync_core::emote::EmoteSet;
 use heatsync_core::namebook::NameBook;
+use heatsync_core::namecolor::{hashed, readable};
 use heatsync_core::{Message, Platform};
 use ratatui::style::Color;
+
+use crate::layout::{name_color, rgb_color};
 
 fn line(p: Platform, user: &str, color: Option<&str>, text: &str) -> Message {
     let mut m = crate::sendmark::stand_in(p, "xqc", user, text, 1);
@@ -16,28 +19,42 @@ fn line(p: Platform, user: &str, color: Option<&str>, text: &str) -> Message {
 fn book() -> NameBook {
     let mut b = NameBook::default();
     b.note(&line(Platform::Twitch, "Amy_T", Some("#ff0000"), "hi"));
+    b.note(&line(Platform::Twitch, "blue", Some("#0000ff"), "hi"));
+    b.note(&line(Platform::Twitch, "sleepy___", Some("#00ff00"), "hi"));
+    b.note(&line(Platform::Twitch, "ab_c", Some("#ffff00"), "hi"));
+    b.note(&line(Platform::Twitch, "a_bc", Some("#00ffff"), "hi"));
+    b.note(&line(Platform::Twitch, "what", Some("#ff00ff"), "hi"));
+    b.note(&line(Platform::Twitch, "ab", Some("#ff8800"), "hi"));
     b.note(&line(Platform::Kick, "bobby", Some("#00ff00"), "hi"));
     b
 }
 
-fn rows(text: &str, b: &NameBook, on: bool) -> Vec<RowPlan> {
-    let tag = |p: Platform, n: &str, at: bool| {
-        let h = b.find(p, n, at)?;
-        Some(crate::layout::name_color(h.color.as_deref(), None))
-    };
+/// the same closure the pane builds: a heard chatter's colour, a stranger's tag the steady one.
+fn tagger(b: &NameBook) -> impl Fn(Platform, &str, bool) -> Option<Color> + '_ {
+    move |p, n, at| match b.find(p, n, at) {
+        Some(h) => Some(name_color(p, &h.user, h.color.as_deref(), None)),
+        None => at.then(|| name_color(p, n, None, None)),
+    }
+}
+
+fn rows_in(m: &Message, b: &NameBook, on: bool) -> Vec<RowPlan> {
+    let tag = tagger(b);
     let tagger: Tagger = &tag;
     let look = Look {
         tagged: on.then_some(tagger),
         ..Look::default()
     };
-    let m = line(Platform::Twitch, "zed", None, text);
     layout_message(
-        &m,
+        m,
         &EmoteSet::new(),
         crate::layout::EmoteMode::Text,
-        24,
+        40,
         &look,
     )
+}
+
+fn rows(text: &str, b: &NameBook, on: bool) -> Vec<RowPlan> {
+    rows_in(&line(Platform::Twitch, "zed", None, text), b, on)
 }
 
 const PLAIN: Option<Color> = Some(Color::White);
@@ -55,47 +72,148 @@ fn flat(rows: &[RowPlan]) -> Vec<String> {
         .collect()
 }
 
+fn lifted(rgb: u32) -> Option<Color> {
+    Some(rgb_color(readable(rgb)))
+}
+
+fn hash(name: &str) -> Option<Color> {
+    lifted(hashed(name))
+}
+
 #[test]
 fn a_tagged_chatter_wears_their_colour_any_case_and_punctuation_stays_out() {
     let b = book();
     let r = rows("hey @AMY_t, you ok", &b, true);
-    assert_eq!(hue_of(&r, "@AMY_t"), Some(Color::Rgb(255, 0, 0)));
+    assert_eq!(hue_of(&r, "@AMY_t"), lifted(0xff0000));
     assert_eq!(hue_of(&r, ","), PLAIN, "the comma is plain text");
     let r = rows("(@amy_t?)", &b, true);
-    assert_eq!(hue_of(&r, "@amy_t"), Some(Color::Rgb(255, 0, 0)));
+    assert_eq!(hue_of(&r, "@amy_t"), lifted(0xff0000));
 }
 
 #[test]
-fn an_unheard_name_stays_plain() {
+fn a_stranger_is_tagged_in_their_steady_colour_and_a_bare_stranger_stays_plain() {
     let b = book();
-    let r = rows("hey @nobody and @amy_t", &b, true);
-    assert_eq!(hue_of(&r, "@nobody"), PLAIN);
-    assert_ne!(hue_of(&r, "@amy_t"), PLAIN);
+    let r = rows("hey @nobody and nobody", &b, true);
+    assert_eq!(hue_of(&r, "@nobody"), hash("nobody"));
+    assert_ne!(hue_of(&r, "@nobody"), PLAIN);
+    assert_eq!(hue_of(&r, "nobody"), PLAIN, "no @, never spoke: plain");
 }
 
 #[test]
-fn a_chatter_of_another_platform_is_not_this_lines_name() {
+fn the_sites_boundary_decides_what_a_tag_is() {
+    let b = book();
+    // an @ takes the name wherever it sits: after a letter, after punctuation
+    let r = rows("x@amy_t", &b, true);
+    assert!(r
+        .iter()
+        .flat_map(|r| &r.line.spans)
+        .any(|s| s.content == "@amy_t" && s.style.fg == lifted(0xff0000)));
+    // 25 characters is a name, 26 is not
+    let ok = format!("@{}", "a".repeat(25));
+    let long = format!("@{}", "a".repeat(26));
+    assert_eq!(hue_of(&rows(&ok, &b, true), &ok), hash(&"a".repeat(25)));
+    assert_eq!(hue_of(&rows(&long, &b, true), &long), PLAIN);
+    // a one-letter name is a tag too
+    assert_eq!(hue_of(&rows("@q", &b, true), "@q"), hash("q"));
+    // a dot ends the name
+    let r = rows("@amy_t.", &b, true);
+    assert!(r
+        .iter()
+        .flat_map(|r| &r.line.spans)
+        .any(|s| s.content == "@amy_t" && s.style.fg == lifted(0xff0000)));
+}
+
+#[test]
+fn a_tag_that_differs_only_by_underscores_means_the_one_chatter_it_fits() {
+    let b = book();
+    assert_eq!(
+        hue_of(&rows("@sleepy", &b, true), "@sleepy"),
+        lifted(0x00ff00)
+    );
+    // two chatters fit @abc: it stays exactly what was typed (a stranger's)
+    assert_eq!(hue_of(&rows("@abc", &b, true), "@abc"), hash("abc"));
+}
+
+#[test]
+fn a_tag_of_a_chatter_from_another_platform_is_a_stranger_here() {
     let b = book();
     let r = rows("@bobby", &b, true);
     assert_eq!(
         hue_of(&r, "@bobby"),
-        PLAIN,
+        hash("bobby"),
         "bobby spoke on kick; this line is twitch"
     );
 }
 
 #[test]
-fn a_bare_name_is_coloured_only_for_someone_who_spoke_and_not_an_everyday_word() {
-    let mut b = book();
-    b.note(&line(Platform::Twitch, "what", Some("#ffff00"), "x"));
-    let r = rows("amy_t what @what", &b, true);
-    assert_eq!(hue_of(&r, "amy_t"), Some(Color::Rgb(255, 0, 0)));
-    assert_eq!(hue_of(&r, "what"), PLAIN, "an everyday word");
+fn a_bare_name_is_coloured_only_for_someone_who_spoke_and_three_letters_long_with_no_stop_list() {
+    let b = book();
+    let r = rows("amy_t what ab @ab", &b, true);
+    assert_eq!(hue_of(&r, "amy_t"), lifted(0xff0000));
     assert_eq!(
-        hue_of(&r, "@what"),
-        Some(Color::Rgb(255, 255, 0)),
-        "with @ it is a tag"
+        hue_of(&r, "what"),
+        lifted(0xff00ff),
+        "the site has no stop list"
     );
+    assert_eq!(hue_of(&r, "ab"), PLAIN, "under 3 is never a bare name");
+    assert_eq!(hue_of(&r, "@ab"), lifted(0xff8800), "with an @ it is");
+}
+
+#[test]
+fn a_dark_colour_is_lifted_to_read_on_the_stripe_and_the_setting_is_the_desktops() {
+    let b = book();
+    let r = rows("@blue", &b, true);
+    let got = hue_of(&r, "@blue");
+    assert_eq!(got, lifted(0x0000ff));
+    assert_ne!(got, Some(rgb_color(0x0000ff)), "pure blue is lifted");
+}
+
+#[test]
+fn a_chatter_with_no_colour_wears_the_steady_one_and_picked_beats_native_off_twitch() {
+    let m = line(Platform::Twitch, "zed", None, "hello");
+    let r = rows_in(&m, &NameBook::default(), false);
+    assert_eq!(hue_of(&r, "zed"), hash("zed"));
+    let picked = crate::paints::UserLook {
+        color: Some("#445566".into()),
+        ..Default::default()
+    };
+    let k = Platform::Kick;
+    let t = Platform::Twitch;
+    assert_eq!(
+        name_color(k, "z", Some("#112233"), Some(&picked)),
+        lifted(0x445566).unwrap()
+    );
+    assert_eq!(
+        name_color(t, "z", Some("#112233"), Some(&picked)),
+        lifted(0x112233).unwrap()
+    );
+    assert_eq!(name_color(t, "z", None, Some(&picked)), hash("z").unwrap());
+}
+
+#[test]
+fn the_reply_line_and_event_text_colour_their_tags_too() {
+    let b = book();
+    let mut m = line(Platform::Twitch, "zed", None, "ok");
+    m.reply_to = Some("amy_t".into());
+    m.extra.reply_text = "see @blue".into();
+    let r = rows_in(&m, &b, true);
+    let first: Vec<_> = r[0].line.spans.iter().collect();
+    assert!(
+        first
+            .iter()
+            .any(|s| s.content == "@amy_t" && s.style.fg == lifted(0xff0000)),
+        "{first:?}"
+    );
+    assert!(first
+        .iter()
+        .any(|s| s.content == "@blue" && s.style.fg == lifted(0x0000ff)));
+    let mut ev = line(Platform::Twitch, "zed", None, "thanks @amy_t");
+    ev.note = Some(heatsync_core::Note {
+        kind: heatsync_core::NoteKind::Sub,
+        what: "subscribed".into(),
+    });
+    let r = rows_in(&ev, &b, true);
+    assert_eq!(hue_of(&r, "@amy_t"), lifted(0xff0000));
 }
 
 #[test]
