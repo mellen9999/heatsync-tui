@@ -25,7 +25,7 @@ pub enum Counter {
 const MAX: u32 = 999;
 
 impl Counter {
-    /// the `N` key's order.
+    /// the `#` key's order.
     pub fn next(self) -> Counter {
         match self {
             Counter::Off => Counter::Unread,
@@ -60,13 +60,14 @@ impl Counter {
         }
     }
 
-    /// the number for one tab, empty = none. `unread` = lines unseen, `heat` = the room's heat.
+    /// the number for one tab, empty = none (a cold tab shows nothing). `unread` = lines unseen,
+    /// `heat` = the room's heat.
     pub fn text(self, active: bool, unread: u32, heat: f64) -> String {
         let n = match self {
             Counter::Off => return String::new(),
             Counter::Unread if active => 0,
             Counter::Unread => unread,
-            Counter::Heat => return format!("{heat:.0}"),
+            Counter::Heat => heat.round() as u32,
         };
         match n {
             0 => String::new(),
@@ -171,6 +172,11 @@ mod tests {
     fn heat_is_todays_number_on_every_tab() {
         assert_eq!(Counter::Heat.text(true, 0, 12.4), "12");
         assert_eq!(Counter::Heat.text(false, 0, 12.6), "13");
+        assert_eq!(
+            Counter::Heat.text(false, 0, 0.3),
+            "",
+            "a cold tab shows nothing"
+        );
     }
 
     #[test]

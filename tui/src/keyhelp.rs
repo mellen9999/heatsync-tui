@@ -24,7 +24,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v", "keys.cursor"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),
-    ("N", "keys.tabnum"),
+    ("#", "keys.tabnum"),
     ("t", "keys.stamps"),
     ("H", "keys.clock"),
     ("B", "keys.big"),
