@@ -158,6 +158,7 @@ input.status_big_off=naka-off ang malalaking linyang emote lang
 input.status_big_on=naka-on ang malalaking linyang emote lang
 input.status_personal_off=personal na emote ng 7tv naka-off
 input.status_personal_on=personal na emote ng 7tv naka-on
+input.status_resend_none=walang ipapadalang muli
 input.status_tablist_off=kinukumpleto ng tab sa mismong lugar
 input.status_tablist_on=binubuksan ng tab ang listahan ng emote
 input.status_cant_delete=hindi mabura ang linyang iyon

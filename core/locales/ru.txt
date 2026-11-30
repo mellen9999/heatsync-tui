@@ -158,6 +158,7 @@ input.status_big_off=крупные строки из одних эмоутов 
 input.status_big_on=крупные строки из одних эмоутов вкл.
 input.status_personal_off=личные эмоуты 7tv выкл.
 input.status_personal_on=личные эмоуты 7tv вкл.
+input.status_resend_none=нечего отправлять повторно
 input.status_tablist_off=tab дополняет на месте
 input.status_tablist_on=tab открывает список эмодзи
 input.status_cant_delete=эту строку нельзя удалить

@@ -158,6 +158,7 @@ input.status_big_off=baris khusus emote ukuran besar mati
 input.status_big_on=baris khusus emote ukuran besar nyala
 input.status_personal_off=emote pribadi 7tv mati
 input.status_personal_on=emote pribadi 7tv nyala
+input.status_resend_none=tidak ada yang dikirim ulang
 input.status_tablist_off=tab melengkapi di tempat
 input.status_tablist_on=tab membuka daftar emote
 input.status_cant_delete=tidak bisa menghapus baris itu

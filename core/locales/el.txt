@@ -158,6 +158,7 @@ input.status_big_off=μεγάλες γραμμές μόνο με emote απεν�
 input.status_big_on=μεγάλες γραμμές μόνο με emote ενεργοποιημένες
 input.status_personal_off=προσωπικά emote του 7tv ανενεργά
 input.status_personal_on=προσωπικά emote του 7tv ενεργά
+input.status_resend_none=τίποτα για αποστολή ξανά
 input.status_tablist_off=το tab συμπληρώνει επιτόπου
 input.status_tablist_on=το tab ανοίγει τη λίστα emote
 input.status_cant_delete=δεν διαγράφεται αυτή η γραμμή

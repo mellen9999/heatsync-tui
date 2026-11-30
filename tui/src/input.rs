@@ -37,6 +37,11 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         // the composer is a vi line editor: it owns insert vs normal, and only
         // tells us when the line should be sent or put away.
         InputMode::Insert => {
+            // alt-enter sends the legs of the last refused line again
+            if k.code == KeyCode::Enter && k.modifiers.contains(KeyModifiers::ALT) {
+                resend_refused(app);
+                return Flow::Continue;
+            }
             // an open emote list takes its keys first; any other key closes it and types.
             if app.tab_pick.is_some() && list_key(app, k.code) {
                 return Flow::Continue;
@@ -952,6 +957,22 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         app.solo = (legs.len() == 1).then(|| (legs[0].0, legs[0].1.clone(), typed));
     }
     Flow::Continue
+}
+
+/// alt-enter: send again, to the feeds that refused it, the newest line a feed turned down. a feed with no
+/// linked account is not tried; the others of a merged send are never posted twice.
+fn resend_refused(app: &mut App) {
+    let Some(ch) = app.channels.get_mut(app.focus) else {
+        return;
+    };
+    let legs = crate::sendmark::redo(ch, &app.unlinked);
+    if legs.is_empty() {
+        app.status = Some(tr("input.status_resend_none").into());
+        return;
+    }
+    for (platform, name, text) in legs {
+        send_leg(app, platform, &name, &text, None, &text, Vec::new());
+    }
 }
 
 /// the feeds a line typed in `ch` goes to: its send-to, less the ones a send found unlinked, while
@@ -1942,6 +1963,30 @@ mod send_tests {
         })
         .unwrap();
         crate::feed::drain_twitch(a);
+    }
+
+    #[test]
+    fn alt_enter_sends_only_the_refused_leg_again_and_a_leg_with_no_link_is_not_tried() {
+        let (mut a, rx, trx, ntx) = merged();
+        enter(&mut a, "to both", 1);
+        assert_eq!((trx.try_iter().count(), chats(&rx).len()), (1, 1));
+        refuse_twitch(&mut a, &ntx, "slow mode: wait 30s");
+        assert_eq!(refused_rows(&a), 1);
+        // alt-enter: twitch only, its ✗ row is replaced by a fresh stand-in, kick is not posted twice
+        press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
+        let again: Vec<_> = trx.try_iter().collect();
+        assert_eq!((again.len(), again[0].0.as_str(), again[0].1.as_str()), (1, "xqc", "to both"));
+        assert!(chats(&rx).is_empty(), "the leg that posted is never sent twice");
+        assert_eq!(refused_rows(&a), 0);
+        // nothing refused left: it says so and sends nothing
+        press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
+        assert_eq!(a.status.as_deref(), Some(tr("input.status_resend_none")));
+        assert_eq!(trx.try_iter().count(), 0);
+        // a refused leg whose account is not linked is left alone
+        refuse_twitch(&mut a, &ntx, "again");
+        a.unlinked.insert(Platform::Twitch);
+        press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
+        assert_eq!((trx.try_iter().count(), refused_rows(&a)), (0, 1));
     }
 
     #[test]

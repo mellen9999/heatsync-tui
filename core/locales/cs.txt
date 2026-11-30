@@ -158,6 +158,7 @@ input.status_big_off=velké řádky jen s emote vypnuté
 input.status_big_on=velké řádky jen s emote zapnuté
 input.status_personal_off=osobní emote 7tv vypnuté
 input.status_personal_on=osobní emote 7tv zapnuté
+input.status_resend_none=není co poslat znovu
 input.status_tablist_off=tab doplňuje na místě
 input.status_tablist_on=tab otevírá seznam emotikon
 input.status_cant_delete=ten řádek nejde smazat

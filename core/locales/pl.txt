@@ -158,6 +158,7 @@ input.status_big_off=duże linie samych emotek wył.
 input.status_big_on=duże linie samych emotek wł.
 input.status_personal_off=osobiste emotki 7tv wył.
 input.status_personal_on=osobiste emotki 7tv wł.
+input.status_resend_none=nie ma czego wysłać ponownie
 input.status_tablist_off=tab uzupełnia w miejscu
 input.status_tablist_on=tab otwiera listę emotek
 input.status_cant_delete=nie można usunąć tego wiersza

@@ -158,6 +158,7 @@ input.status_big_off=đã tắt dòng chỉ có emote cỡ lớn
 input.status_big_on=đã bật dòng chỉ có emote cỡ lớn
 input.status_personal_off=emote riêng của 7tv tắt
 input.status_personal_on=emote riêng của 7tv bật
+input.status_resend_none=không có gì để gửi lại
 input.status_tablist_off=tab hoàn thành tại chỗ
 input.status_tablist_on=tab mở danh sách emote
 input.status_cant_delete=không xóa được dòng đó

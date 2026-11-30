@@ -118,6 +118,8 @@ a line of only emotes (up to 5) is drawn twice as big: 4 rows tall instead of 2.
 
 7tv personal emotes (the set a 7tv subscriber picked, which 7tv shows in any chat) draw on that chatter's own twitch lines and nowhere else, drawn like any other emote, and over the room's emote of the same name (the emote law). they are never offered in tab-complete or the picker. on by default: `E` turns them off and on, kept in `~/.config/heatsync/config` (`personal_emotes=off`); off sends nothing to 7tv. while on, the app asks twitch for each open channel's id and 7tv which chatters there have a personal set (`events.7tv.io`, by channel id) and for each set's emotes (`7tv.io`, by set id): never a chatter's id, never yours. at most 500 chatters' sets (2500 emotes) are held, in memory only.
 
+alt-enter (in the box) sends the newest refused line again, to the feeds that refused it only: a leg that posted is never sent twice, a feed with no linked account is not tried.
+
 tab opens the emote list: off by default, `L` turns it on and off, kept in `~/.config/heatsync/config` (`tab_opens_list=on`). on, tab on a word of 2+ letters lists the matching emotes above the box instead of completing in place; arrows or tab move, enter picks, esc closes. a word nothing matches completes the old way.
 
 ## more

@@ -158,6 +158,7 @@ input.status_big_off=שורות emote בלבד גדולות כבויות
 input.status_big_on=שורות emote בלבד גדולות פועלות
 input.status_personal_off=אימוטים אישיים של 7tv כבויים
 input.status_personal_on=אימוטים אישיים של 7tv פועלים
+input.status_resend_none=אין מה לשלוח שוב
 input.status_tablist_off=tab משלים במקום
 input.status_tablist_on=tab פותח את רשימת האימוטים
 input.status_cant_delete=אי אפשר למחוק את השורה הזו

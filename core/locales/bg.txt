@@ -158,6 +158,7 @@ input.status_big_off=големи редове само с емоут изкл.
 input.status_big_on=големи редове само с емоут вкл.
 input.status_personal_off=лични емоути на 7tv изкл.
 input.status_personal_on=лични емоути на 7tv вкл.
+input.status_resend_none=няма какво да се изпрати пак
 input.status_tablist_off=tab допълва на място
 input.status_tablist_on=tab отваря списъка с емотикони
 input.status_cant_delete=този ред не може да се изтрие

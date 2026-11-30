@@ -158,6 +158,7 @@ input.status_big_off=store linjer kun med emotes fra
 input.status_big_on=store linjer kun med emotes til
 input.status_personal_off=personlige 7tv-emotes fra
 input.status_personal_on=personlige 7tv-emotes til
+input.status_resend_none=intet at sende igen
 input.status_tablist_off=tab fuldfører på stedet
 input.status_tablist_on=tab åbner emote-listen
 input.status_cant_delete=kan ikke slette den linje

@@ -158,6 +158,7 @@ input.status_big_off=linhas grandes só de emotes desativadas
 input.status_big_on=linhas grandes só de emotes ativadas
 input.status_personal_off=emotes pessoais do 7tv desativados
 input.status_personal_on=emotes pessoais do 7tv ativados
+input.status_resend_none=nada para reenviar
 input.status_tablist_off=tab completa no local
 input.status_tablist_on=tab abre a lista de emotes
 input.status_cant_delete=não dá para apagar essa linha

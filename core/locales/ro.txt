@@ -158,6 +158,7 @@ input.status_big_off=rânduri mari doar cu emote oprite
 input.status_big_on=rânduri mari doar cu emote pornite
 input.status_personal_off=emote personale 7tv oprite
 input.status_personal_on=emote personale 7tv pornite
+input.status_resend_none=nimic de retrimis
 input.status_tablist_off=tab completează pe loc
 input.status_tablist_on=tab deschide lista de emote-uri
 input.status_cant_delete=nu pot șterge rândul ăsta

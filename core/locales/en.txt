@@ -158,6 +158,7 @@ input.status_big_off=big emote-only lines off
 input.status_big_on=big emote-only lines on
 input.status_personal_off=7tv personal emotes off
 input.status_personal_on=7tv personal emotes on
+input.status_resend_none=nothing to send again
 input.status_tablist_off=tab completes in place
 input.status_tablist_on=tab opens the emote list
 input.status_cant_delete=can't delete that line

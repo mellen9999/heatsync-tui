@@ -158,6 +158,7 @@ input.status_big_off=stora rader med bara emotes av
 input.status_big_on=stora rader med bara emotes på
 input.status_personal_off=personliga 7tv-emotes av
 input.status_personal_on=personliga 7tv-emotes på
+input.status_resend_none=inget att skicka igen
 input.status_tablist_off=tab fyller i på plats
 input.status_tablist_on=tab öppnar emote-listan
 input.status_cant_delete=kan inte ta bort den raden

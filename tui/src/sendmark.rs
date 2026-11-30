@@ -108,6 +108,43 @@ pub(crate) fn retire(ch: &mut Channel, platform: Platform) -> bool {
     true
 }
 
+/// alt-enter: the legs of the newest line that was turned down, taken out of the tab to be sent again
+/// (their ✗ rows go; each send puts a fresh stand-in). a leg whose platform is in `skip` (no linked
+/// account) is left alone. each is (platform, room, words).
+pub(crate) fn redo(
+    ch: &mut Channel,
+    skip: &std::collections::HashSet<Platform>,
+) -> Vec<(Platform, String, String)> {
+    let from = ch.messages.len().saturating_sub(WINDOW);
+    let refused = |m: &Message| {
+        matches!(m.extra.send, Some(SendMark::Refused(_))) && !skip.contains(&m.platform)
+    };
+    let Some(words) = ch
+        .messages
+        .iter()
+        .skip(from)
+        .rev()
+        .find(|m| refused(m))
+        .map(|m| m.text.trim().to_string())
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut i = from;
+    while i < ch.messages.len() {
+        let m = &ch.messages[i];
+        if refused(m) && m.text.trim() == words {
+            if let Some(gone) = ch.messages.remove(i) {
+                out.push((gone.platform, gone.extra.channel, gone.text));
+            }
+        } else {
+            i += 1;
+        }
+    }
+    ch.seq += 1;
+    out
+}
+
 /// pending sends past the timeout become unconfirmed. true when any changed.
 pub(crate) fn lapse(ch: &mut Channel, now: u64) -> bool {
     let from = ch.messages.len().saturating_sub(WINDOW);
@@ -174,6 +211,41 @@ mod tests {
             refuse(&mut ch, Platform::Twitch, "again").is_none(),
             "nothing pending is left"
         );
+    }
+
+    #[test]
+    fn redo_takes_the_newest_refused_lines_legs_and_only_those() {
+        let none = std::collections::HashSet::new();
+        let mut ch = tab();
+        let row = |p, t: &str| stand_in(p, "xqc", "me", t, 0);
+        ch.system(row(Platform::Twitch, "old"));
+        ch.system(row(Platform::Kick, "old"));
+        ch.system(row(Platform::Twitch, "new"));
+        ch.system(row(Platform::Kick, "new"));
+        ch.system(row(Platform::Youtube, "new"));
+        for m in ch.messages.iter_mut() {
+            m.extra.send = Some(SendMark::Refused("no".into()));
+        }
+        // the echo of the youtube leg landed: that leg is not refused
+        ch.messages[4].extra.send = None;
+        let got = redo(&mut ch, &none);
+        let mut who: Vec<_> = got.iter().map(|g| (g.0, g.2.as_str())).collect();
+        who.sort_by_key(|g| g.0.tag());
+        assert_eq!(who, [(Platform::Kick, "new"), (Platform::Twitch, "new")]);
+        assert_eq!(ch.messages.len(), 3, "the old line's rows and the settled one stay");
+        // nothing refused newer: the older line is next, and then nothing
+        assert_eq!(redo(&mut ch, &none).len(), 2);
+        assert!(redo(&mut ch, &none).is_empty());
+    }
+
+    #[test]
+    fn redo_leaves_a_leg_with_no_linked_account_alone() {
+        let mut ch = tab();
+        ch.system(stand_in(Platform::Kick, "xqc", "me", "hi", 0));
+        ch.messages[0].extra.send = Some(SendMark::Refused("log in".into()));
+        let skip = [Platform::Kick].into_iter().collect();
+        assert!(redo(&mut ch, &skip).is_empty());
+        assert_eq!(ch.messages.len(), 1);
     }
 
     #[test]

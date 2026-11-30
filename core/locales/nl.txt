@@ -158,6 +158,7 @@ input.status_big_off=grote regels met alleen emotes uit
 input.status_big_on=grote regels met alleen emotes aan
 input.status_personal_off=persoonlijke 7tv-emotes uit
 input.status_personal_on=persoonlijke 7tv-emotes aan
+input.status_resend_none=niets om opnieuw te sturen
 input.status_tablist_off=tab vult ter plekke aan
 input.status_tablist_on=tab opent de emotelijst
 input.status_cant_delete=kan die regel niet verwijderen

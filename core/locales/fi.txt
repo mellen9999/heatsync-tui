@@ -158,6 +158,7 @@ input.status_big_off=isot vain emoteja sisältävät rivit pois
 input.status_big_on=isot vain emoteja sisältävät rivit päällä
 input.status_personal_off=7tv:n omat emotet pois
 input.status_personal_on=7tv:n omat emotet päällä
+input.status_resend_none=ei mitään lähetettävää uudelleen
 input.status_tablist_off=tab täydentää paikallaan
 input.status_tablist_on=tab avaa emote-listan
 input.status_cant_delete=riviä ei voi poistaa

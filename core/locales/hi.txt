@@ -158,6 +158,7 @@ input.status_big_off=सिर्फ़ emote वाली बड़ी ला�
 input.status_big_on=सिर्फ़ emote वाली बड़ी लाइनें चालू
 input.status_personal_off=7tv के निजी emote बंद
 input.status_personal_on=7tv के निजी emote चालू
+input.status_resend_none=दोबारा भेजने को कुछ नहीं
 input.status_tablist_off=tab वहीं पूरा करता है
 input.status_tablist_on=tab इमोट सूची खोलता है
 input.status_cant_delete=वो line हटा नहीं सकते

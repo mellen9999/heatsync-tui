@@ -158,6 +158,7 @@ input.status_big_off=ปิดบรรทัด emote ล้วนขยาย�
 input.status_big_on=เปิดบรรทัด emote ล้วนขยายใหญ่
 input.status_personal_off=emote ส่วนตัวของ 7tv ปิด
 input.status_personal_on=emote ส่วนตัวของ 7tv เปิด
+input.status_resend_none=ไม่มีอะไรให้ส่งซ้ำ
 input.status_tablist_off=tab เติมคำตรงนั้น
 input.status_tablist_on=tab เปิดรายการอีโมต
 input.status_cant_delete=ลบบรรทัดนั้นไม่ได้

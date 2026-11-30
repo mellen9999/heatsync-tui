@@ -158,6 +158,7 @@ input.status_big_off=великі рядки лише з емоутів вимк
 input.status_big_on=великі рядки лише з емоутів увімк.
 input.status_personal_off=особисті емоути 7tv вимк.
 input.status_personal_on=особисті емоути 7tv увімк.
+input.status_resend_none=нічого надсилати повторно
 input.status_tablist_off=tab доповнює на місці
 input.status_tablist_on=tab відкриває список емодзі
 input.status_cant_delete=цей рядок не можна видалити

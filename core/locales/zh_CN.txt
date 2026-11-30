@@ -158,6 +158,7 @@ input.status_big_off=纯 emote 行放大已关闭
 input.status_big_on=纯 emote 行放大已开启
 input.status_personal_off=7tv 个人 emote 已关闭
 input.status_personal_on=7tv 个人 emote 已开启
+input.status_resend_none=没有要重发的内容
 input.status_tablist_off=tab 原地补全
 input.status_tablist_on=tab 打开表情列表
 input.status_cant_delete=无法删除该行
