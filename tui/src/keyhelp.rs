@@ -21,6 +21,9 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("s", "keys.keep"),
     ("x", "keys.close"),
     ("m", "keys.manage"),
+    ("pgup pgdn", "keys.scroll"),
+    ("ctrl+u ctrl+d", "keys.half"),
+    ("g G", "keys.edge"),
     ("v", "keys.cursor"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),
@@ -156,7 +159,10 @@ mod tests {
     fn listed() -> BTreeSet<String> {
         NORMAL
             .iter()
-            .flat_map(|(k, _)| k.split(' ').map(str::to_string))
+            .flat_map(|(k, _)| {
+                k.split(' ')
+                    .map(|p| p.trim_start_matches("ctrl+").to_string())
+            })
             .collect()
     }
 
@@ -193,6 +199,9 @@ mod tests {
                     "enter" => include_str!("./input.rs")
                         .contains("KeyCode::Enter => {\n            special::enter"),
                     "alt+1-9" => true,
+                    "pgup" => include_str!("./input.rs").contains("KeyCode::PageUp =>"),
+                    "pgdn" => include_str!("./input.rs").contains("KeyCode::PageDown =>"),
+                    p if p.starts_with("ctrl+") => handled.contains(&p.chars().last().unwrap()),
                     p if p.chars().count() == 1 => handled.contains(&p.chars().next().unwrap()),
                     other => panic!("unknown key spelling {other}"),
                 };

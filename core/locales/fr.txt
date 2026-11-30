@@ -417,3 +417,7 @@ send.fan_sent=envoyé sur {on}
 tab.temp=temp
 temp.bad=pas une chaîne : {name}
 temp.opened=onglet temporaire · s le garde
+draw.h_scroll=défiler
+keys.scroll=remonter d'une page dans le chat (pgdn redescend)
+keys.half=défiler d'une demi-page (ctrl+u remonte, ctrl+d descend)
+keys.edge=g: la ligne la plus ancienne · G: retour au direct

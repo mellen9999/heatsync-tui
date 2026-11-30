@@ -417,3 +417,7 @@ send.fan_sent=enviado para {on}
 tab.temp=temp
 temp.bad=não é um canal: {name}
 temp.opened=separador temporário · s mantém-no
+draw.h_scroll=deslocar
+keys.scroll=recuar uma página no chat (pgdn avança)
+keys.half=deslocar meia página (ctrl+u atrás, ctrl+d à frente)
+keys.edge=g: linha mais antiga · G: voltar ao direto

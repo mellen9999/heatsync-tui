@@ -417,3 +417,7 @@ send.fan_sent=أُرسل إلى {on}
 tab.temp=مؤقت
 temp.bad=ليست قناة: {name}
 temp.opened=تبويب مؤقت · s يحفظه
+draw.h_scroll=تمرير
+keys.scroll=تمرير الدردشة صفحة للخلف (pgdn للأمام)
+keys.half=تمرير نصف صفحة (ctrl+u للخلف، ctrl+d للأمام)
+keys.edge=g: أقدم سطر · G: العودة للمباشر

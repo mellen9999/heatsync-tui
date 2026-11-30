@@ -417,3 +417,7 @@ send.fan_sent=wysłano na {on}
 tab.temp=tymcz.
 temp.bad=to nie kanał: {name}
 temp.opened=karta tymczasowa · s ją zachowuje
+draw.h_scroll=przewiń
+keys.scroll=przewiń czat o stronę wstecz (pgdn do przodu)
+keys.half=przewiń o pół strony (ctrl+u wstecz, ctrl+d do przodu)
+keys.edge=g: najstarsza linia · G: z powrotem na żywo

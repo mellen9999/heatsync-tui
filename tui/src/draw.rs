@@ -287,6 +287,9 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     let cursor_on = app.mode == InputMode::Cursor;
     let end = if cursor_on {
         scroll::index_of(ch.seq, ch.messages.len(), app.cursor).map_or(0, |i| i + 1)
+    } else if let Some(at) = ch.view {
+        // scrolled back: the line parked on stays at the bottom while new ones land below it
+        scroll::index_of(ch.seq, ch.messages.len(), at).map_or(0, |i| i + 1)
     } else {
         ch.messages.len()
     };
@@ -378,6 +381,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         plan.push(rows);
     }
     plan.reverse();
+    app.page_fit.set(plan.len());
 
     let mut y = body.y + (cap - used) as u16; // bottom-anchor
     for rows in plan {
@@ -844,6 +848,18 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         }
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
+    }
+    // scrolled back: how many lines are waiting below, and the way down
+    if let Some(ch) = app.channels.get(app.focus).filter(|c| c.view.is_some()) {
+        let below = ch
+            .view
+            .map_or(0, |a| scroll::newer(ch.seq, ch.messages.len(), a));
+        spans.push(Span::styled(
+            format!(" {}  ", trf("draw.n_new", &[("n", &below.to_string())])),
+            palette::DIM_TAG,
+        ));
+        spans.extend(hint("pgup pgdn", "draw.h_scroll"));
+        spans.extend(hint("G", "draw.h_live"));
     }
     // a message (search miss, send error) takes the front of the line the way
     // vi's command line does — appended after the key hints it was simply

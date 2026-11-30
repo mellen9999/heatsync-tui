@@ -417,3 +417,7 @@ send.fan_sent=已傳送到 {on}
 tab.temp=暫時
 temp.bad=不是頻道: {name}
 temp.opened=暫時分頁 · s 保留
+draw.h_scroll=捲動
+keys.scroll=聊天向後捲動一頁 (pgdn 向前)
+keys.half=捲動半頁 (ctrl+u 向後, ctrl+d 向前)
+keys.edge=g: 最早的一行 · G: 回到直播

@@ -417,3 +417,7 @@ send.fan_sent=στάλθηκε σε {on}
 tab.temp=προσωρ.
 temp.bad=δεν είναι κανάλι: {name}
 temp.opened=προσωρινή καρτέλα · το s την κρατά
+draw.h_scroll=κύλιση
+keys.scroll=κύλιση της συνομιλίας μία σελίδα πίσω (pgdn μπροστά)
+keys.half=κύλιση μισής σελίδας (ctrl+u πίσω, ctrl+d μπροστά)
+keys.edge=g: παλαιότερη γραμμή · G: πίσω στο ζωντανό

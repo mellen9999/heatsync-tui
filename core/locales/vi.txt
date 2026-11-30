@@ -417,3 +417,7 @@ send.fan_sent=đã gửi tới {on}
 tab.temp=tạm
 temp.bad=không phải kênh: {name}
 temp.opened=tab tạm · s giữ lại
+draw.h_scroll=cuộn
+keys.scroll=cuộn chat ngược một trang (pgdn đi tới)
+keys.half=cuộn nửa trang (ctrl+u ngược, ctrl+d tới)
+keys.edge=g: dòng cũ nhất · G: về trực tiếp

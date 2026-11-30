@@ -417,3 +417,7 @@ send.fan_sent={on} पर भेजा गया
 tab.temp=अस्थायी
 temp.bad=चैनल नहीं: {name}
 temp.opened=अस्थायी टैब · s इसे रखता है
+draw.h_scroll=स्क्रॉल
+keys.scroll=चैट में एक पेज पीछे (pgdn आगे)
+keys.half=आधा पेज स्क्रॉल (ctrl+u पीछे, ctrl+d आगे)
+keys.edge=g: सबसे पुरानी पंक्ति · G: वापस लाइव

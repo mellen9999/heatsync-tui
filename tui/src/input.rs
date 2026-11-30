@@ -1,6 +1,7 @@
 use crate::app::{App, Feed, InputMode};
 use crate::feed::{spawn_emote_fetch, spawn_history, spawn_pin};
 use crate::net::Sub;
+use crate::pager::Step;
 use crate::{hsauth, key, modcmd, net, picker, special, talk};
 use crate::{parse_sub, parse_tab, save_state, yt_video_id};
 use crossterm::event::{KeyCode, KeyModifiers};
@@ -153,6 +154,11 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
 
 /// Normal mode: switch channels and enter the other modes. j/k and h/l (and
 /// arrows, tab/shift-tab) move between tabs; `v` starts the message cursor.
+fn scrollback(app: &mut App, step: Step) -> Flow {
+    crate::pager::go(app, step);
+    Flow::Continue
+}
+
 fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if let Some(i) = alt_tab_index(&k) {
         if i < app.channels.len() {
@@ -160,8 +166,15 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         return Flow::Continue;
     }
+    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     match k.code {
         KeyCode::Char('q') => Flow::Quit,
+        KeyCode::PageUp => scrollback(app, Step::Page(-1)),
+        KeyCode::PageDown => scrollback(app, Step::Page(1)),
+        KeyCode::Char('u') if ctrl => scrollback(app, Step::Half(-1)),
+        KeyCode::Char('d') if ctrl => scrollback(app, Step::Half(1)),
+        KeyCode::Char('g') | KeyCode::Home => scrollback(app, Step::Top),
+        KeyCode::Char('G') | KeyCode::End => scrollback(app, Step::Live),
         // j/l/down/right/tab → next channel; k/h/up/left/shift-tab → previous.
         KeyCode::Char('j') | KeyCode::Char('l') | KeyCode::Down | KeyCode::Right | KeyCode::Tab => {
             tab_and_continue(app, 1)
@@ -205,7 +218,10 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                 .get(app.focus)
                 .filter(|c| !c.messages.is_empty())
             {
-                app.cursor = scroll::abs_of(ch.seq, ch.messages.len(), ch.messages.len() - 1);
+                // from where the view is parked, else from the newest line
+                app.cursor = ch.view.unwrap_or_else(|| {
+                    scroll::abs_of(ch.seq, ch.messages.len(), ch.messages.len() - 1)
+                });
                 app.mode = InputMode::Cursor;
                 app.status = None;
             }

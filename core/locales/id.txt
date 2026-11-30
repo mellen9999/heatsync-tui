@@ -417,3 +417,7 @@ send.fan_sent=terkirim ke {on}
 tab.temp=sementara
 temp.bad=bukan kanal: {name}
 temp.opened=tab sementara · s menyimpannya
+draw.h_scroll=gulir
+keys.scroll=gulir chat mundur satu halaman (pgdn maju)
+keys.half=gulir setengah halaman (ctrl+u mundur, ctrl+d maju)
+keys.edge=g: baris terlama · G: kembali ke live

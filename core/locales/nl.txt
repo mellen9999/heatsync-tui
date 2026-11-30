@@ -417,3 +417,7 @@ send.fan_sent=verstuurd naar {on}
 tab.temp=tijd.
 temp.bad=geen kanaal: {name}
 temp.opened=tijdelijk tabblad · s bewaart het
+draw.h_scroll=scrollen
+keys.scroll=chat een pagina terugscrollen (pgdn vooruit)
+keys.half=een halve pagina scrollen (ctrl+u terug, ctrl+d vooruit)
+keys.edge=g: oudste regel · G: terug naar live

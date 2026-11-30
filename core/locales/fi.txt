@@ -417,3 +417,7 @@ send.fan_sent=lähetetty: {on}
 tab.temp=väliaik.
 temp.bad=ei ole kanava: {name}
 temp.opened=väliaikainen välilehti · s säilyttää sen
+draw.h_scroll=vieritä
+keys.scroll=selaa chattia sivu taaksepäin (pgdn eteenpäin)
+keys.half=vieritä puoli sivua (ctrl+u taakse, ctrl+d eteen)
+keys.edge=g: vanhin rivi · G: takaisin livenä

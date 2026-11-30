@@ -417,3 +417,7 @@ send.fan_sent=skickat på {on}
 tab.temp=temp
 temp.bad=inte en kanal: {name}
 temp.opened=tillfällig flik · s behåller den
+draw.h_scroll=rulla
+keys.scroll=rulla chatten en sida bakåt (pgdn framåt)
+keys.half=rulla en halv sida (ctrl+u bakåt, ctrl+d framåt)
+keys.edge=g: äldsta raden · G: tillbaka till live

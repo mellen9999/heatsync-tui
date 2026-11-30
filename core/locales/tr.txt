@@ -417,3 +417,7 @@ send.fan_sent={on} üzerinde gönderildi
 tab.temp=geçici
 temp.bad=kanal değil: {name}
 temp.opened=geçici sekme · s saklar
+draw.h_scroll=kaydır
+keys.scroll=sohbeti bir sayfa geri kaydır (pgdn ileri)
+keys.half=yarım sayfa kaydır (ctrl+u geri, ctrl+d ileri)
+keys.edge=g: en eski satır · G: canlıya dön

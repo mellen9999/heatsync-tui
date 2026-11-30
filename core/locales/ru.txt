@@ -417,3 +417,7 @@ send.fan_sent=отправлено в {on}
 tab.temp=врем.
 temp.bad=не канал: {name}
 temp.opened=временная вкладка · s сохраняет её
+draw.h_scroll=прокрутка
+keys.scroll=прокрутка чата на страницу назад (pgdn вперёд)
+keys.half=прокрутка на пол-страницы (ctrl+u назад, ctrl+d вперёд)
+keys.edge=g: самая старая строка · G: назад в эфир

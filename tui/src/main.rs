@@ -40,6 +40,7 @@ mod mentions;
 mod modcmd;
 mod net;
 mod openurl;
+mod pager;
 mod paints;
 mod palette;
 mod personal;
@@ -219,6 +220,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             reply: None,
             view_h: std::cell::Cell::new(0),
             chat_body: Default::default(),
+            page_fit: Default::default(),
             special: special::State::new(false),
             solo: None,
             unlinked: Default::default(),
@@ -450,6 +452,7 @@ fn build_live(
         reply: None,
         view_h: std::cell::Cell::new(0),
         chat_body: Default::default(),
+        page_fit: Default::default(),
         special: special::State::new(ws_cli),
         solo: None,
         unlinked: Default::default(),

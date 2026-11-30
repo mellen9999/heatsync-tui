@@ -417,3 +417,7 @@ send.fan_sent=gesendet an {on}
 tab.temp=temp
 temp.bad=kein kanal: {name}
 temp.opened=temporärer tab · s behält ihn
+draw.h_scroll=scrollen
+keys.scroll=im chat eine seite zurückblättern (pgdn vor)
+keys.half=eine halbe seite scrollen (ctrl+u zurück, ctrl+d vor)
+keys.edge=g: älteste zeile · G: zurück zu live

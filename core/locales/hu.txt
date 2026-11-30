@@ -417,3 +417,7 @@ send.fan_sent=elküldve: {on}
 tab.temp=ideigl.
 temp.bad=nem csatorna: {name}
 temp.opened=ideiglenes fül · s megtartja
+draw.h_scroll=görgetés
+keys.scroll=a chat görgetése egy oldallal vissza (pgdn előre)
+keys.half=fél oldal görgetése (ctrl+u vissza, ctrl+d előre)
+keys.edge=g: a legrégebbi sor · G: vissza élőre

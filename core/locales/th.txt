@@ -417,3 +417,7 @@ send.fan_sent=ส่งไปที่ {on} แล้ว
 tab.temp=ชั่วคราว
 temp.bad=ไม่ใช่ช่อง: {name}
 temp.opened=แท็บชั่วคราว · s เก็บไว้
+draw.h_scroll=เลื่อน
+keys.scroll=เลื่อนแชทย้อนกลับหนึ่งหน้า (pgdn ไปข้างหน้า)
+keys.half=เลื่อนครึ่งหน้า (ctrl+u ย้อนกลับ, ctrl+d ไปข้างหน้า)
+keys.edge=g: บรรทัดเก่าสุด · G: กลับไปสด

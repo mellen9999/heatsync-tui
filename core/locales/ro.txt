@@ -417,3 +417,7 @@ send.fan_sent=trimis pe {on}
 tab.temp=temp
 temp.bad=nu e un canal: {name}
 temp.opened=filă temporară · s o păstrează
+draw.h_scroll=derulare
+keys.scroll=derulează chatul o pagină înapoi (pgdn înainte)
+keys.half=derulează o jumătate de pagină (ctrl+u înapoi, ctrl+d înainte)
+keys.edge=g: cea mai veche linie · G: înapoi la live

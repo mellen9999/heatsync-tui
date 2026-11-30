@@ -417,3 +417,7 @@ send.fan_sent=נשלח אל {on}
 tab.temp=זמני
 temp.bad=לא ערוץ: {name}
 temp.opened=לשונית זמנית · s שומר אותה
+draw.h_scroll=גלילה
+keys.scroll=גלילת הצ'אט עמוד אחורה (pgdn קדימה)
+keys.half=גלילת חצי עמוד (ctrl+u אחורה, ctrl+d קדימה)
+keys.edge=g: השורה הישנה ביותר · G: חזרה לשידור חי

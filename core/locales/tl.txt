@@ -417,3 +417,7 @@ send.fan_sent=naipadala sa {on}
 tab.temp=pansamantala
 temp.bad=hindi channel: {name}
 temp.opened=pansamantalang tab · s ang magpapanatili
+draw.h_scroll=i-scroll
+keys.scroll=mag-scroll pabalik ng isang pahina sa chat (pgdn pasulong)
+keys.half=mag-scroll ng kalahating pahina (ctrl+u pabalik, ctrl+d pasulong)
+keys.edge=g: pinakamatandang linya · G: balik sa live

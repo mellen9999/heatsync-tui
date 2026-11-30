@@ -417,3 +417,7 @@ send.fan_sent=dihantar ke {on}
 tab.temp=sementara
 temp.bad=bukan saluran: {name}
 temp.opened=tab sementara · s menyimpannya
+draw.h_scroll=tatal
+keys.scroll=tatal sembang satu halaman ke belakang (pgdn ke depan)
+keys.half=tatal setengah halaman (ctrl+u ke belakang, ctrl+d ke depan)
+keys.edge=g: baris tertua · G: kembali ke langsung

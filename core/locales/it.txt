@@ -417,3 +417,7 @@ send.fan_sent=inviato su {on}
 tab.temp=temp
 temp.bad=non è un canale: {name}
 temp.opened=scheda temporanea · s la tiene
+draw.h_scroll=scorri
+keys.scroll=scorri la chat indietro di una pagina (pgdn avanti)
+keys.half=scorri di mezza pagina (ctrl+u indietro, ctrl+d avanti)
+keys.edge=g: la riga più vecchia · G: torna al live

@@ -525,6 +525,9 @@ pub struct Channel {
     /// lines ever appended at the live end — a monotonic clock for "how many
     /// arrived since", unaffected by the ring evicting old ones.
     pub seq: u64,
+    /// scrolled back: the absolute number (see [`scroll`]) of the newest line in view.
+    /// `None` = following live. new lines never move it.
+    pub view: Option<u64>,
     cap: usize,
     /// ids of the lines already drawn here — see [`Shown`].
     shown: Shown,
@@ -560,6 +563,7 @@ impl Channel {
             pin: None,
             pin_dismissed: None,
             seq: 0,
+            view: None,
             cap,
             names: Default::default(),
             shown: Shown {

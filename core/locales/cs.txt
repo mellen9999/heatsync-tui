@@ -417,3 +417,7 @@ send.fan_sent=odesláno na {on}
 tab.temp=dočasná
 temp.bad=není kanál: {name}
 temp.opened=dočasná karta · s ji uloží
+draw.h_scroll=posun
+keys.scroll=posun chatu o stránku zpět (pgdn vpřed)
+keys.half=posun o půl stránky (ctrl+u zpět, ctrl+d vpřed)
+keys.edge=g: nejstarší řádek · G: zpět na živě

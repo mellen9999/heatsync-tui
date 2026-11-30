@@ -417,3 +417,7 @@ send.fan_sent=已发送到 {on}
 tab.temp=临时
 temp.bad=不是频道: {name}
 temp.opened=临时标签 · s 保留
+draw.h_scroll=滚动
+keys.scroll=聊天向后滚动一页 (pgdn 向前)
+keys.half=滚动半页 (ctrl+u 向后, ctrl+d 向前)
+keys.edge=g: 最早的一行 · G: 回到直播

@@ -147,6 +147,8 @@ pub(crate) struct App {
     pub(crate) reply: Option<(String, String)>,
     /// rows the chat pane had at the last draw — half a page for ctrl-d/u.
     pub(crate) view_h: std::cell::Cell<u16>,
+    /// whole messages the chat pane held at the last draw — one page for pgup/pgdn.
+    pub(crate) page_fit: std::cell::Cell<usize>,
     /// where the chat body sat in the last drawn frame (empty when none was drawn).
     pub(crate) chat_body: std::cell::Cell<ratatui::layout::Rect>,
     /// stream-event pairing + anti-wall guards, between the feed and the tabs.

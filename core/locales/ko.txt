@@ -417,3 +417,7 @@ send.fan_sent={on}에 전송됨
 tab.temp=임시
 temp.bad=채널이 아님: {name}
 temp.opened=임시 탭 · s로 보관
+draw.h_scroll=스크롤
+keys.scroll=채팅을 한 페이지 뒤로 (pgdn 앞으로)
+keys.half=반 페이지 스크롤 (ctrl+u 뒤로, ctrl+d 앞으로)
+keys.edge=g: 가장 오래된 줄 · G: 실시간으로

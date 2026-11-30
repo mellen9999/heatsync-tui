@@ -417,3 +417,7 @@ send.fan_sent=изпратено в {on}
 tab.temp=врем.
 temp.bad=не е канал: {name}
 temp.opened=временен раздел · s го запазва
+draw.h_scroll=превъртане
+keys.scroll=превъртане на чата с една страница назад (pgdn напред)
+keys.half=превъртане на половин страница (ctrl+u назад, ctrl+d напред)
+keys.edge=g: най-старият ред · G: обратно към живо

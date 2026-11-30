@@ -417,3 +417,7 @@ send.fan_sent=sent on {on}
 tab.temp=temp
 temp.bad=not a channel: {name}
 temp.opened=temp tab · s keeps it
+draw.h_scroll=scroll
+keys.scroll=scroll back a page (pgdn goes forward)
+keys.half=scroll half a page (ctrl+u back, ctrl+d forward)
+keys.edge=g: oldest line · G: back to live
