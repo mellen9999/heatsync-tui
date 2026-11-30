@@ -346,11 +346,20 @@ impl Rows {
             }
         }
         if self.col + ww <= self.maxw {
-            let s = if self.at_row_start() {
+            // the gap before an underlined word is not underlined
+            let split = !self.at_row_start() && style.add_modifier.contains(Modifier::UNDERLINED);
+            let s = if self.at_row_start() || split {
                 w.to_string()
             } else {
                 format!(" {w}")
             };
+            if split {
+                self.spans.push(Span::styled(
+                    " ",
+                    style.remove_modifier(Modifier::UNDERLINED),
+                ));
+                self.col += 1;
+            }
             self.col += UnicodeWidthStr::width(s.as_str()) as u16;
             self.spans.push(Span::styled(s, style));
             return;
@@ -1077,6 +1086,13 @@ mod wrap_tests {
             .unwrap();
         assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
         assert_ne!(link.style.fg, Some(Color::White));
+        let gap = sp
+            .iter()
+            .position(|s| s.content.contains("example.com"))
+            .unwrap()
+            - 1;
+        assert_eq!(sp[gap].content, " ");
+        assert!(!sp[gap].style.add_modifier.contains(Modifier::UNDERLINED));
         let ok = sp.iter().find(|s| s.content.contains("ok")).unwrap();
         assert!(!ok.style.add_modifier.contains(Modifier::UNDERLINED));
     }
