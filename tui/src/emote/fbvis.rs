@@ -123,13 +123,41 @@ impl Host {
 impl Host {
     pub fn resync_mode(&self) {
         if let Host::Tmux { pane } = self {
-            let _ = tmux(&["send-keys", "-t", pane, "-X", "refresh-from-pane"]);
+            resync_on(&[], pane);
         }
     }
 }
 
+/// both names in one call, new first: tmux 3.8 calls it `refresh-now`, older
+/// ones `refresh-from-pane`, and a copy-mode command a tmux does not know is
+/// silently ignored — so sending both covers every tmux from 3.2 up.
+fn resync_on(base: &[&str], pane: &str) {
+    let _ = tmux_on(
+        base,
+        &[
+            "send-keys",
+            "-t",
+            pane,
+            "-X",
+            "refresh-now",
+            ";",
+            "send-keys",
+            "-t",
+            pane,
+            "-X",
+            "refresh-from-pane",
+        ],
+    );
+}
+
 fn tmux(args: &[&str]) -> Option<String> {
+    tmux_on(&[], args)
+}
+
+/// `base` picks the server (`-L name`); production leaves it empty.
+fn tmux_on(base: &[&str], args: &[&str]) -> Option<String> {
     let out = std::process::Command::new("tmux")
+        .args(base)
         .args(args)
         .output()
         .ok()?;
@@ -327,5 +355,71 @@ mod tests {
         assert!(!console_visible(Some("/dev/tty1"), Some("tty2")));
         assert!(!console_visible(None, Some("tty1")));
         assert!(!console_visible(Some("/dev/tty1"), None));
+    }
+
+    /// kills the private tmux server however the test ends.
+    struct Server(String);
+    impl Server {
+        fn run(&self, args: &[&str]) -> Option<String> {
+            tmux_on(&["-L", &self.0, "-f", "/dev/null"], args)
+        }
+    }
+    impl Drop for Server {
+        fn drop(&mut self) {
+            let _ = tmux_on(&["-L", &self.0], &["kill-server"]);
+        }
+    }
+
+    // a real tmux, private socket: copy mode shows a snapshot from entry, and the
+    // resync makes it show what the pane holds now. quiet pass without tmux.
+    #[test]
+    fn the_resync_makes_copy_mode_show_the_pane_as_it_is_now() {
+        if tmux(&["-V"]).is_none() {
+            return;
+        }
+        let name = format!(
+            "fbvis-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.subsec_nanos())
+        );
+        let srv = Server(name.clone());
+        srv.run(&["new-session", "-d", "-x", "60", "-y", "6", "cat"])
+            .expect("a private tmux server starts");
+        let ids = srv
+            .run(&["list-panes", "-a", "-F", "#{pane_id} #{pane_tty}"])
+            .expect("the pane is listed");
+        let (pane, tty) = ids.trim().split_once(' ').expect("id and tty");
+        let shows = |text: &str, mode: bool| {
+            let mut a = vec!["capture-pane", "-p", "-t", pane];
+            if mode {
+                a.push("-M");
+            }
+            srv.run(&a).is_some_and(|s| s.contains(text))
+        };
+        let wait = |ok: &dyn Fn() -> bool| {
+            for _ in 0..400 {
+                if ok() {
+                    return true;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            false
+        };
+        std::fs::write(tty, "AAAA").unwrap();
+        assert!(wait(&|| shows("AAAA", false)), "AAAA reached the pane");
+        srv.run(&["copy-mode", "-t", pane]).unwrap();
+        std::fs::write(tty, "\rBBBB").unwrap();
+        assert!(wait(&|| shows("BBBB", false)), "BBBB reached the pane");
+        assert!(shows("AAAA", true), "copy mode shows the entry snapshot");
+        let base = ["-L", name.as_str(), "-f", "/dev/null"];
+        assert!(
+            wait(&|| {
+                resync_on(&base, pane);
+                shows("BBBB", true)
+            }),
+            "copy mode shows the pane as it is now after the resync"
+        );
     }
 }
