@@ -560,7 +560,17 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
             ch.name,
             tags,
             ch.heat,
-            trf("draw.n_msg", &[("n", &ch.messages.len().to_string())]),
+            trf(
+                "draw.n_msg",
+                &[(
+                    "n",
+                    &ch.messages
+                        .iter()
+                        .filter(|m| !heatsync_core::filter::hidden(m))
+                        .count()
+                        .to_string()
+                )]
+            ),
         );
         let row = Rect {
             x: list.x,

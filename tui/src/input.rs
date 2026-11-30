@@ -325,21 +325,6 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             save_state(app);
             Flow::Continue
         }
-        KeyCode::Char('O') => {
-            crate::filters::toggle(app, heatsync_core::filter::Switch::Bots);
-            save_state(app);
-            Flow::Continue
-        }
-        KeyCode::Char('C') => {
-            crate::filters::toggle(app, heatsync_core::filter::Switch::Cmds);
-            save_state(app);
-            Flow::Continue
-        }
-        KeyCode::Char('R') => {
-            crate::filters::toggle(app, heatsync_core::filter::Switch::Dupes);
-            save_state(app);
-            Flow::Continue
-        }
         KeyCode::Char('T') => {
             app.tab_pos = app.tab_pos.next();
             save_state(app);
@@ -2704,6 +2689,22 @@ mod send_tests {
         assert!(a.line.is_empty(), "the line went");
         assert_eq!(trx.try_iter().count(), 1, "twitch got /me waves");
         assert_eq!(rx.try_iter().count(), 1, "and so did kick");
+    }
+
+    #[test]
+    fn the_hide_switches_are_slash_commands_with_no_key_of_their_own() {
+        let (mut a, rx, trx, _ntx) = merged();
+        typed(&mut a, "/hidebots");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.filters.bots && !a.filters.cmds);
+        typed(&mut a, "/hidebots");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(!a.filters.bots, "the same word turns it back off");
+        for c in ['O', 'C', 'R'] {
+            press(&mut a, KeyCode::Char(c), KeyModifiers::SHIFT);
+        }
+        assert!(!a.filters.bots && !a.filters.cmds && !a.filters.dupes);
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
     }
 
     #[test]
