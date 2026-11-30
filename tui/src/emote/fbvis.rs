@@ -17,6 +17,8 @@ pub enum Host {
 #[derive(Debug, PartialEq)]
 pub struct Reading {
     pub visible: bool,
+    /// not visible because the pane is in a tmux mode (copy mode).
+    pub in_mode: bool,
     pub origin: (u16, u16),
     pub tty: Option<String>,
 }
@@ -84,6 +86,7 @@ impl Host {
         match self {
             Host::Console => Some(Reading {
                 visible: console_visible(own_tty().as_deref(), vt.as_deref()),
+                in_mode: false,
                 origin: (0, 0),
                 tty: None,
             }),
@@ -110,6 +113,17 @@ impl Host {
     pub fn refresh(&self, tty: Option<&str>) {
         if let (Host::Tmux { .. }, Some(tty)) = (self, tty) {
             let _ = tmux(&["refresh-client", "-t", tty]);
+        }
+    }
+}
+
+/// ask tmux's copy mode to rebuild what it shows from the pane as it is now (it
+/// shows a snapshot taken at entry). best effort: a tmux too old for it, or a
+/// pane that left the mode already, is just a quiet no.
+impl Host {
+    pub fn resync_mode(&self) {
+        if let Host::Tmux { pane } = self {
+            let _ = tmux(&["send-keys", "-t", pane, "-X", "refresh-from-pane"]);
         }
     }
 }
@@ -180,6 +194,7 @@ pub fn judge(here: &Here, clients: &[Client], vt: Option<&str>) -> Reading {
     });
     Reading {
         visible: !covered && shown.is_some(),
+        in_mode: here.in_mode,
         origin: here.origin,
         tty: shown.map(|c| c.tty.clone()),
     }
@@ -252,10 +267,14 @@ mod tests {
     }
 
     #[test]
-    fn copy_mode_hides_us() {
+    fn copy_mode_hides_us_and_says_why() {
         let mut h = here();
         h.in_mode = true;
-        assert!(!judge(&h, &[lin("/dev/tty1", "@3")], Some("tty1")).visible);
+        let r = judge(&h, &[lin("/dev/tty1", "@3")], Some("tty1"));
+        assert!(!r.visible && r.in_mode);
+        // a tab switch is hidden but not for the mode
+        let r = judge(&here(), &[lin("/dev/tty1", "@7")], Some("tty1"));
+        assert!(!r.visible && !r.in_mode);
     }
 
     #[test]

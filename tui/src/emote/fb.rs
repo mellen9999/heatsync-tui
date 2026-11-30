@@ -7,7 +7,8 @@
 //! a frame goes: `tick` (is the console showing us?) → layout `push`es → `seal`
 //! the finished buffer (mark the cells the text layer must not touch) → `paint`
 //! pixels → the text is released. pixels first, and the text layer never writes
-//! a cell an emote owns, so there is no blank gap to flash.
+//! a cell an emote owns, so there is no blank gap to flash. at rest nothing is
+//! written at all.
 //!
 //! the whole thing is linux-only; on other platforms `open` returns None and the
 //! methods are no-ops, so the caller needs no cfg and the windows/mac .exe is
@@ -166,25 +167,15 @@ impl FbEmotes {
         let _ = queued;
     }
 
-    /// true on a tidy-up frame: the text goes out first and the pixels after.
-    /// every other frame paints first. ask BEFORE `paint`.
-    pub fn text_first(&self) -> bool {
-        #[cfg(target_os = "linux")]
-        {
-            self.inner.text_first()
-        }
-        #[cfg(not(target_os = "linux"))]
-        false
-    }
-
     /// put the sealed emotes on screen.
     pub fn paint(&self) {
         #[cfg(target_os = "linux")]
         self.inner.paint();
     }
 
-    /// after the text is out: after a shown or tidy-up frame, watch the pixels
-    /// closely for a moment and repair any a late redraw took.
+    /// after the text is out: after a shown frame, watch the pixels closely for
+    /// a moment and repair any a late redraw took; and, once on the edge into
+    /// tmux copy mode, have tmux rebuild its snapshot now that the cells are clean.
     pub fn finish(&self) {
         #[cfg(target_os = "linux")]
         self.inner.finish();
@@ -195,7 +186,6 @@ impl FbEmotes {
 mod linux {
     use std::cell::{Cell, RefCell};
     use std::collections::HashMap;
-    use std::hash::{DefaultHasher, Hash, Hasher};
     use std::sync::mpsc::{self, Receiver, Sender};
     use std::sync::Arc;
     use std::thread;
@@ -217,7 +207,7 @@ mod linux {
     /// how often the answer to "is the console showing us?" is re-read — a
     /// `tmux` fork is ~2ms, fine at this rate, far too much per animation frame.
     const ASK_EVERY: Duration = Duration::from_millis(250);
-    /// the close watch after a shown or tidy-up frame.
+    /// the close watch after a shown frame.
     const BURST_SPAN: Duration = Duration::from_millis(30);
     const BURST_STEP: Duration = Duration::from_micros(500);
 
@@ -296,7 +286,7 @@ mod linux {
                 asked_at: Cell::new(now),
                 ask_now: Cell::new(true),
                 tty: RefCell::new(None),
-                stage: RefCell::new(Stage::new(now)),
+                stage: RefCell::new(Stage::default()),
                 painter: RefCell::new(Painter::new(dev, fmt, meter)),
                 sealed: RefCell::new(Vec::new()),
                 cell_w,
@@ -374,6 +364,7 @@ mod linux {
                 // a failed question is "not visible": painting blind is the bug
                 let reading = self.host.read();
                 let seen = reading.as_ref().is_some_and(|r| r.visible);
+                let in_mode = reading.as_ref().is_some_and(|r| r.in_mode);
                 if let Some(r) = reading {
                     if seen {
                         *self.tty.borrow_mut() = r.tty;
@@ -388,7 +379,7 @@ mod linux {
                         }
                     }
                 }
-                match st.read(seen) {
+                match st.read(seen, in_mode) {
                     Edge::Shown => {
                         // the screen and the text model start clean, in step
                         t.clear = true;
@@ -409,9 +400,6 @@ mod linux {
                     Edge::Same => {}
                 }
             }
-            if st.settle_due(now) {
-                t.redraw = true;
-            }
             t
         }
 
@@ -422,28 +410,18 @@ mod linux {
         }
 
         pub fn seal(&self, queued: &[Placement], buf: &mut Buffer) {
-            let mut st = self.stage.borrow_mut();
-            let skip = !st.settling();
-            let mut sealed = Vec::new();
-            let mut h = DefaultHasher::new();
-            for p in queued.iter().filter(|p| p.paint) {
-                if claim(buf, p.col, p.row, p.w, p.h, skip) {
-                    (p.col, p.row, p.w, p.h, &p.url).hash(&mut h);
-                    sealed.push(Sealed {
-                        col: p.col,
-                        row: p.row,
-                        w: p.w,
-                        h: p.h,
-                        url: p.url.clone(),
-                    });
-                }
-            }
-            st.note_layout(h.finish(), sealed.len(), Instant::now());
+            let sealed = queued
+                .iter()
+                .filter(|p| p.paint && claim(buf, p.col, p.row, p.w, p.h, true))
+                .map(|p| Sealed {
+                    col: p.col,
+                    row: p.row,
+                    w: p.w,
+                    h: p.h,
+                    url: p.url.clone(),
+                })
+                .collect();
             *self.sealed.borrow_mut() = sealed;
-        }
-
-        pub fn text_first(&self) -> bool {
-            self.stage.borrow().settling()
         }
 
         pub fn paint(&self) {
@@ -476,12 +454,18 @@ mod linux {
             self.next_flip.set(soonest);
             let force = st.take_force();
             self.painter.borrow_mut().paint(&items, force);
-            st.painted();
         }
 
         pub fn finish(&self) {
-            if self.stage.borrow_mut().take_burst() {
+            let (burst, resync) = {
+                let mut st = self.stage.borrow_mut();
+                (st.take_burst(), st.take_resync())
+            };
+            if burst {
                 self.painter.borrow_mut().burst(BURST_SPAN, BURST_STEP);
+            }
+            if resync {
+                self.host.resync_mode();
             }
         }
     }

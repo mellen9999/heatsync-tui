@@ -657,23 +657,14 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                     .is_some_and(|st| st.shift_blits(s.top, s.h, s.k))
             });
             // console tier: pixels first, then the text — the text layer never
-            // touches a cell an emote owns, so nothing blanks between the two. a
-            // tidy-up frame is the exception: plain cells, text first, pixels after.
-            let late = app.fb.as_ref().is_some_and(|fb| fb.text_first());
-            if !late {
-                if let Some(fb) = &app.fb {
-                    fb.paint();
-                }
+            // touches a cell an emote owns, so nothing blanks between the two.
+            if let Some(fb) = &app.fb {
+                fb.paint();
             }
             let wrote = match plan {
                 Some((s, cells)) => terminal.backend_mut().scroll_then_paint(s, &cells),
                 None => terminal.backend_mut().release(),
             };
-            if late {
-                if let Some(fb) = &app.fb {
-                    fb.paint();
-                }
-            }
             // sixels go out after the text, inside the sync window: only the
             // placements that changed (see emote/blit.rs).
             let blit = match (area, &app.store) {
@@ -690,8 +681,8 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             // exponential moving average — one slow frame shouldn't throttle us, a
             // sustained slow terminal should.
             draw_cost = (draw_cost * 3 + drew_at.elapsed()) / 4;
-            // console tier: after a shown or tidy-up frame, watch the pixels closely
-            // for a moment and repair any a late redraw took.
+            // console tier: after a shown frame, watch the pixels closely for a
+            // moment and repair any a late redraw took.
             if let Some(fb) = &app.fb {
                 fb.finish();
             }

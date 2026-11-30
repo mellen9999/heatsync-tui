@@ -1,18 +1,13 @@
-//! when the console tier may paint, and when it should tidy up. pure state, no
-//! io and no clock of its own, so every rule here is testable.
-//!
-//! while no placement has moved for a while, one frame is drawn with the
-//! reserved cells as plain NBSP, so the terminal's own model (tmux's copy mode,
-//! the console's unblank) holds blanks and not old text fragments from under
-//! the skipped cells. the emotes are repainted right after it.
+//! when the console tier may paint. pure state, no io and no clock, so every rule
+//! here is testable. nothing is ever rewritten at rest: pixels are painted when a
+//! placement appears, moves or flips, and again only when a fresh answer to "is
+//! the console showing us?" finds them gone.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// placements allowed to skip their cells per frame — paints are pwrites of a
 /// few KB, so this only bounds a pathological frame.
 pub const DRAW_BUDGET: usize = 256;
-/// how long the layout must hold still before the tidy-up frame.
-pub const SETTLE_AFTER: Duration = Duration::from_millis(1500);
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Edge {
@@ -25,45 +20,37 @@ pub struct Stage {
     pub visible: bool,
     /// repaint every placement next paint, whatever we remember of the screen.
     force: bool,
-    /// this frame writes plain NBSP and the pixels go on AFTER the text.
-    settling: bool,
-    settled: bool,
-    /// a clear just wiped the model: the next layout starts clean, not stale.
-    fresh: bool,
-    placed: bool,
-    sig: u64,
-    moved_at: Instant,
     burst: bool,
+    /// we went hidden because the pane entered a tmux mode (copy mode): its
+    /// snapshot was taken from a model that holds stale text under our cells.
+    resync: bool,
     budget: usize,
 }
 
-impl Stage {
-    pub fn new(now: Instant) -> Stage {
+impl Default for Stage {
+    fn default() -> Stage {
         Stage {
             visible: false,
             force: false,
-            settling: false,
-            settled: true,
-            fresh: false,
-            placed: false,
-            sig: 0,
-            moved_at: now,
             burst: false,
+            resync: false,
             budget: DRAW_BUDGET,
         }
     }
+}
 
-    /// feed it the latest answer to "is the console showing us?".
-    pub fn read(&mut self, visible: bool) -> Edge {
+impl Stage {
+    /// feed it the latest answer to "is the console showing us?". `in_mode` says
+    /// the answer was no because the pane is in a tmux mode.
+    pub fn read(&mut self, visible: bool, in_mode: bool) -> Edge {
         let edge = match (self.visible, visible) {
             (false, true) => {
                 self.force = true;
                 self.burst = true;
-                self.fresh = true;
                 Edge::Shown
             }
             (true, false) => {
-                self.settling = false;
+                self.resync = in_mode;
                 Edge::Hidden
             }
             _ => Edge::Same,
@@ -75,7 +62,6 @@ impl Stage {
     /// repaint everything next paint (the pane moved, the screen was cleared).
     pub fn force_repaint(&mut self) {
         self.force = true;
-        self.fresh = true;
     }
 
     pub fn frame_start(&mut self) {
@@ -87,56 +73,20 @@ impl Stage {
         super::fbcells::admit(self.visible, ready, &mut self.budget)
     }
 
-    /// the finished frame's placements, as a hash of where each one sits. an
-    /// animation tick leaves it alone; a scroll, a new line, a resize change it.
-    pub fn note_layout(&mut self, sig: u64, placed: usize, now: Instant) {
-        self.placed = placed > 0;
-        if self.fresh {
-            self.fresh = false;
-            self.sig = sig;
-            self.moved_at = now;
-            self.settled = true;
-        } else if sig != self.sig {
-            self.sig = sig;
-            self.moved_at = now;
-            self.settled = false;
-        }
-    }
-
-    /// true once, when the layout has held still long enough to tidy up.
-    pub fn settle_due(&mut self, now: Instant) -> bool {
-        let due = self.visible
-            && self.placed
-            && !self.settled
-            && !self.settling
-            && now.saturating_duration_since(self.moved_at) >= SETTLE_AFTER;
-        if due {
-            self.settling = true;
-        }
-        due
-    }
-
-    pub fn settling(&self) -> bool {
-        self.settling
-    }
-
     /// whether this paint repaints everything; consumes the request.
     pub fn take_force(&mut self) -> bool {
-        std::mem::take(&mut self.force) || self.settling
+        std::mem::take(&mut self.force)
     }
 
-    /// a paint finished: a tidy-up frame is over and earns a close watch.
-    pub fn painted(&mut self) {
-        if self.settling {
-            self.settling = false;
-            self.settled = true;
-            self.burst = true;
-        }
-    }
-
-    /// true once after a shown or settle frame: watch the pixels closely now.
+    /// true once after a shown frame: watch the pixels closely now.
     pub fn take_burst(&mut self) -> bool {
         std::mem::take(&mut self.burst)
+    }
+
+    /// true once, on the edge into a tmux mode: ask tmux to rebuild the mode's
+    /// snapshot from the pane, now that our plain redraw has reached it.
+    pub fn take_resync(&mut self) -> bool {
+        std::mem::take(&mut self.resync)
     }
 
     /// ms until the soonest flip → how long the loop may sleep. hidden panes
@@ -150,38 +100,33 @@ impl Stage {
 mod tests {
     use super::*;
 
-    fn at(ms: u64, t0: Instant) -> Instant {
-        t0 + Duration::from_millis(ms)
-    }
-
     #[test]
     fn hidden_admits_nothing_and_schedules_no_wake() {
-        let t0 = Instant::now();
-        let mut s = Stage::new(t0);
+        let mut s = Stage::default();
         assert!(!s.admit(true));
         assert_eq!(s.flip_in(40), None);
-        s.read(true);
+        s.read(true, false);
         assert!(s.admit(true));
         assert_eq!(s.flip_in(40), Some(Duration::from_millis(40)));
         assert_eq!(s.flip_in(u64::MAX), None);
-        s.read(false);
+        s.read(false, false);
         assert!(!s.admit(true));
         assert_eq!(s.flip_in(40), None);
     }
 
     #[test]
     fn showing_and_hiding_are_reported_once() {
-        let mut s = Stage::new(Instant::now());
-        assert_eq!(s.read(false), Edge::Same);
-        assert_eq!(s.read(true), Edge::Shown);
-        assert_eq!(s.read(true), Edge::Same);
-        assert_eq!(s.read(false), Edge::Hidden);
+        let mut s = Stage::default();
+        assert_eq!(s.read(false, false), Edge::Same);
+        assert_eq!(s.read(true, false), Edge::Shown);
+        assert_eq!(s.read(true, false), Edge::Same);
+        assert_eq!(s.read(false, false), Edge::Hidden);
     }
 
     #[test]
     fn coming_back_repaints_everything_and_watches_closely() {
-        let mut s = Stage::new(Instant::now());
-        s.read(true);
+        let mut s = Stage::default();
+        s.read(true, false);
         assert!(s.take_force());
         assert!(!s.take_force());
         assert!(s.take_burst());
@@ -190,8 +135,8 @@ mod tests {
 
     #[test]
     fn the_budget_is_spent_at_admit_and_refilled_each_frame() {
-        let mut s = Stage::new(Instant::now());
-        s.read(true);
+        let mut s = Stage::default();
+        s.read(true, false);
         for _ in 0..DRAW_BUDGET {
             assert!(s.admit(true));
         }
@@ -201,64 +146,37 @@ mod tests {
     }
 
     #[test]
-    fn settle_fires_once_after_the_layout_holds_still() {
-        let t0 = Instant::now();
-        let mut s = Stage::new(t0);
-        s.read(true);
-        s.note_layout(1, 3, t0); // the shown frame: clean, nothing to tidy
-        assert!(!s.settle_due(at(5000, t0)));
-        s.note_layout(2, 3, at(100, t0)); // a line arrived
-        assert!(!s.settle_due(at(1000, t0)));
-        assert!(s.settle_due(at(1700, t0)));
-        assert!(s.settling());
-        assert!(s.take_force());
-        s.painted();
-        assert!(!s.settling());
-        assert!(s.take_burst());
-        assert!(!s.settle_due(at(9000, t0)));
+    fn the_copy_mode_resync_fires_once_on_the_mode_edge() {
+        let mut s = Stage::default();
+        s.read(true, false);
+        assert_eq!(s.read(false, true), Edge::Hidden);
+        assert!(s.take_resync());
+        assert!(!s.take_resync());
+        // already hidden: more answers, even still in the mode, never re-fire
+        assert_eq!(s.read(false, true), Edge::Same);
+        assert!(!s.take_resync());
     }
 
     #[test]
-    fn animation_ticks_neither_postpone_nor_repeat_the_settle() {
-        let t0 = Instant::now();
-        let mut s = Stage::new(t0);
-        s.read(true);
-        s.note_layout(1, 2, t0);
-        s.note_layout(2, 2, at(100, t0));
-        // an animation redraws the same layout every 50 ms
-        for k in 1..=40 {
-            s.note_layout(2, 2, at(100 + k * 50, t0));
-        }
-        assert!(s.settle_due(at(2100, t0)));
-        s.painted();
-        for k in 1..=200 {
-            s.note_layout(2, 2, at(2100 + k * 50, t0));
-            assert!(!s.settle_due(at(2100 + k * 50, t0)));
-        }
+    fn a_tab_switch_never_resyncs() {
+        let mut s = Stage::default();
+        s.read(true, false);
+        assert_eq!(s.read(false, false), Edge::Hidden);
+        assert!(!s.take_resync());
+        // coming back and leaving again by tab still doesn't
+        s.read(true, false);
+        s.read(false, false);
+        assert!(!s.take_resync());
     }
 
     #[test]
-    fn a_scroll_restarts_the_wait() {
-        let t0 = Instant::now();
-        let mut s = Stage::new(t0);
-        s.read(true);
-        s.note_layout(1, 2, t0);
-        s.note_layout(2, 2, at(100, t0));
-        s.note_layout(3, 2, at(1400, t0));
-        assert!(!s.settle_due(at(2000, t0)));
-        assert!(s.settle_due(at(2950, t0)));
-    }
-
-    #[test]
-    fn no_placements_means_nothing_to_settle_and_hidden_never_settles() {
-        let t0 = Instant::now();
-        let mut s = Stage::new(t0);
-        s.read(true);
-        s.note_layout(1, 2, t0);
-        s.note_layout(2, 0, at(10, t0));
-        assert!(!s.settle_due(at(5000, t0)));
-        s.note_layout(3, 1, at(20, t0));
-        s.read(false);
-        assert!(!s.settle_due(at(9000, t0)));
+    fn leaving_the_mode_and_entering_it_again_fires_again() {
+        let mut s = Stage::default();
+        s.read(true, false);
+        s.read(false, true);
+        assert!(s.take_resync());
+        s.read(true, false);
+        s.read(false, true);
+        assert!(s.take_resync());
     }
 }
