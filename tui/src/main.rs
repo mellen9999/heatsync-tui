@@ -47,6 +47,7 @@ mod palette;
 mod personal;
 mod picker;
 mod refresh;
+mod runrow;
 mod sched;
 mod scroll;
 mod searchkeys;

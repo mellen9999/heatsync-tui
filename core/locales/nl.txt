@@ -430,3 +430,11 @@ draw.h_match=resultaat
 draw.h_clear=wissen
 keys.find=zoek in deze chat: een woord, of @naam voor de regels van één persoon
 keys.findnext=tijdens een zoekopdracht: n volgende, N vorige, esc wist de zoekopdracht
+runs.and_more=en nog {n}
+runs.many_banned={n} mensen verbannen
+runs.many_timed_out={n} mensen in timeout
+runs.many_timed_out_or_banned={n} mensen in timeout of verbannen
+runs.one_banned=1 persoon verbannen
+runs.one_timed_out=1 persoon in timeout
+runs.one_timed_out_or_banned=1 persoon in timeout of verbannen
+keys.run=in de berichtencursor opent enter een samengevouwen reeks timeouts of bans (nogmaals = dicht)

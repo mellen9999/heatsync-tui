@@ -589,6 +589,7 @@ fn extra_of(m: &Value) -> Extra {
         stripe: false,
         send_legs: Vec::new(),
         send_note: String::new(),
+        run: None,
     }
 }
 
@@ -1025,7 +1026,7 @@ fn removal(platform: Platform, channel: String, target: String, secs: Option<u64
         };
         (label, Target::User(target.clone()))
     };
-    let line = note_line(
+    let mut line = note_line(
         platform,
         channel.clone(),
         target,
@@ -1038,6 +1039,14 @@ fn removal(platform: Platform, channel: String, target: String, secs: Option<u64
         },
         String::new(),
     );
+    // a person (not the whole chat): the row can fold into the run above it
+    if let (Some(l), Target::User(who)) = (line.as_mut(), &t) {
+        l.extra.run = Some(Box::new(crate::runs::Run::new(
+            who,
+            &format!("{who} {label}"),
+            secs.is_none(),
+        )));
+    }
     Event::Delete {
         line,
         del: Delete {

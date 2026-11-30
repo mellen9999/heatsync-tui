@@ -430,3 +430,11 @@ draw.h_match=treffer
 draw.h_clear=löschen
 keys.find=diesen chat durchsuchen: ein wort, oder @name für die zeilen einer person
 keys.findnext=bei einer suche: n nächster treffer, N vorheriger, esc beendet die suche
+runs.and_more=und {n} weitere
+runs.many_banned={n} Leute gebannt
+runs.many_timed_out={n} Leute im Timeout
+runs.many_timed_out_or_banned={n} Leute im Timeout oder gebannt
+runs.one_banned=1 Person gebannt
+runs.one_timed_out=1 Person im Timeout
+runs.one_timed_out_or_banned=1 Person im Timeout oder gebannt
+keys.run=im nachrichtencursor öffnet enter eine zusammengefasste reihe von timeouts oder bans (nochmal = zu)

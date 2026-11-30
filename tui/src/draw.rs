@@ -641,6 +641,9 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             Span::styled(format!(" {} ", tr("draw.mode_manage")), tag),
             Span::raw("  "),
         ];
+        if crate::runrow::on_run(app) {
+            spans.extend(hint("enter", "draw.h_open"));
+        }
         for pair in [
             hint("jk", "draw.h_move"),
             hint("enter", "draw.h_open"),

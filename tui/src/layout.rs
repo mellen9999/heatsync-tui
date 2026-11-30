@@ -323,7 +323,7 @@ impl Rows {
     }
 
     /// close the current visual row and open an indented continuation.
-    fn newline(&mut self) {
+    pub(crate) fn newline(&mut self) {
         let h = if self.has_stack { self.stack_h } else { 1 };
         self.rows.push(RowPlan {
             line: Line::from(std::mem::take(&mut self.spans)),
@@ -341,7 +341,7 @@ impl Rows {
 
     /// one word of styled text, wrapping first when it doesn't fit and
     /// hard-splitting anything wider than a whole row (urls).
-    fn word(&mut self, w: &str, style: Style) {
+    pub(crate) fn word(&mut self, w: &str, style: Style) {
         if self.full {
             return;
         }
@@ -784,6 +784,10 @@ fn layout_rows(
     }
     // an event line: glyph + actor + headline in the event's hue, then any
     // attached chat text (resub message, kicks message) laid out like chat.
+    if let Some(run) = m.extra.run.as_deref().filter(|r| r.many()) {
+        crate::runrow::lay(&mut b, run);
+        return (b.finish(), false);
+    }
     if let Some(n) = &m.note {
         let (glyph, hue) = palette::note(n.kind);
         b.prefix(Span::styled(glyph, hue), 1);

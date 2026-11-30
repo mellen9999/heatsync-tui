@@ -35,6 +35,7 @@ pub mod paint;
 pub mod personal;
 pub mod proto;
 pub mod room;
+pub mod runs;
 pub mod sanitize;
 pub mod scroll;
 pub mod sendto;
@@ -394,6 +395,9 @@ pub struct Extra {
     pub send_legs: Vec<SendLeg>,
     /// which feeds a still-open send is waiting on, said under the mark (terse, translated).
     pub send_note: String,
+    /// a person timed out or banned: this row stands for that, and joins the run above it
+    /// (see [`runs`]).
+    pub run: Option<Box<runs::Run>>,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human
@@ -663,6 +667,17 @@ impl Channel {
     /// add a client-side line (a send rejection, a connection notice): keeps the
     /// cap, but touches neither heat nor unread — it is not chat.
     pub fn system(&mut self, mut msg: Message) {
+        // a timeout or ban right under another folds into it: no new row
+        if let Some(inc) = msg.extra.run.as_deref() {
+            if let Some(run) = self
+                .messages
+                .back_mut()
+                .and_then(|l| l.extra.run.as_deref_mut())
+            {
+                run.add(inc);
+                return;
+            }
+        }
         self.names.note(&msg);
         if self.messages.len() == self.cap {
             self.messages.pop_front();

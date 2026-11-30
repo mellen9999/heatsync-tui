@@ -430,3 +430,11 @@ draw.h_match=träff
 draw.h_clear=rensa
 keys.find=sök i den här chatten: ett ord, eller @namn för en persons rader
 keys.findnext=under en sökning: n nästa, N föregående, esc rensar sökningen
+runs.and_more=och {n} till
+runs.many_banned={n} personer bannade
+runs.many_timed_out={n} personer fick timeout
+runs.many_timed_out_or_banned={n} personer fick timeout eller ban
+runs.one_banned=1 person bannad
+runs.one_timed_out=1 person fick timeout
+runs.one_timed_out_or_banned=1 person fick timeout eller ban
+keys.run=i meddelandemarkören öppnar enter en hopfälld rad av timeouts eller bans (igen = stänger)

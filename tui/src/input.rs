@@ -1574,6 +1574,9 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('j') | KeyCode::Down => mv(app, 1),
         KeyCode::Char('k') | KeyCode::Up => mv(app, -1),
         KeyCode::Char('g') | KeyCode::Home => mv(app, i64::MIN),
+        KeyCode::Enter => {
+            crate::runrow::toggle(app);
+        }
         KeyCode::Char('r') => cursor_reply(app),
         KeyCode::Char('y') => cursor_yank(app),
         KeyCode::Char('d') => cursor_delete(app),
