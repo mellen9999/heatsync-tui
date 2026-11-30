@@ -220,6 +220,14 @@ impl Alerts {
         }
     }
 
+    /// tests: no tmux, the default notification style, whatever the environment says.
+    #[cfg(test)]
+    pub(crate) fn plain(mut self) -> Alerts {
+        self.tmux = false;
+        self.style = Style::Notify777;
+        self
+    }
+
     /// the terminal window gained or lost focus.
     pub fn focus(&mut self, on: bool) {
         self.away = !on;
@@ -402,8 +410,7 @@ mod tests {
 
     #[test]
     fn an_attack_name_channel_and_line_through_a_real_ping_is_still_one_sequence() {
-        let mut a = Alerts::from_config(Bell::Off, false, true);
-        a.tmux = false;
+        let mut a = Alerts::from_config(Bell::Off, false, true).plain();
         a.focus(false);
         a.ping(
             Kind::Ping {
@@ -443,7 +450,7 @@ mod tests {
 
     #[test]
     fn only_the_notification_is_wrapped_in_tmux() {
-        let mut a = Alerts::from_config(Bell::Always, true, true);
+        let mut a = Alerts::from_config(Bell::Always, true, true).plain();
         a.tmux = true;
         a.focus(false);
         pinged(&mut a, 0);
@@ -461,10 +468,7 @@ mod tests {
 
     #[test]
     fn the_tmux_hint_is_due_once_and_only_in_tmux() {
-        let mut a = Alerts {
-            tmux: false,
-            ..Alerts::default()
-        };
+        let mut a = Alerts::default().plain();
         assert!(!a.tmux_hint_due());
         a.tmux = true;
         assert!(a.tmux_hint_due());
@@ -473,7 +477,7 @@ mod tests {
 
     #[test]
     fn a_title_push_that_was_never_written_is_never_popped() {
-        let mut a = Alerts::from_config(Bell::Off, true, false);
+        let mut a = Alerts::from_config(Bell::Off, true, false).plain();
         a.focus(false);
         pinged(&mut a, 0);
         assert!(!pushed(), "queued is not written");
@@ -493,8 +497,7 @@ mod tests {
 
     #[test]
     fn a_whispers_words_never_reach_the_notification() {
-        let mut a = Alerts::from_config(Bell::Off, false, true);
-        a.tmux = false;
+        let mut a = Alerts::from_config(Bell::Off, false, true).plain();
         a.focus(false);
         a.ping(Kind::Whisper { user: "bob" }, t(0));
         let s = String::from_utf8(a.take()).unwrap();
@@ -512,7 +515,7 @@ mod tests {
 
     #[test]
     fn the_bell_follows_focus_and_its_setting() {
-        let mut a = Alerts::from_config(Bell::Away, false, false);
+        let mut a = Alerts::from_config(Bell::Away, false, false).plain();
         pinged(&mut a, 0);
         assert!(a.take().is_empty(), "focused: no bell in away");
         a.focus(false);
@@ -529,7 +532,7 @@ mod tests {
 
     #[test]
     fn a_flood_of_pings_is_one_bell_a_second() {
-        let mut a = Alerts::from_config(Bell::Always, false, false);
+        let mut a = Alerts::from_config(Bell::Always, false, false).plain();
         for ms in (0..900).step_by(10) {
             pinged(&mut a, ms);
         }
@@ -540,7 +543,7 @@ mod tests {
 
     #[test]
     fn a_flood_of_pings_is_one_notification_per_gap() {
-        let mut a = Alerts::from_config(Bell::Off, false, true);
+        let mut a = Alerts::from_config(Bell::Off, false, true).plain();
         a.focus(false);
         for ms in (0..2900).step_by(100) {
             pinged(&mut a, ms);
@@ -554,7 +557,7 @@ mod tests {
 
     #[test]
     fn the_title_counts_while_away_and_comes_back_on_focus() {
-        let mut a = Alerts::from_config(Bell::Off, true, false);
+        let mut a = Alerts::from_config(Bell::Off, true, false).plain();
         pinged(&mut a, 0);
         assert!(a.take().is_empty(), "focused: the title is left alone");
         a.focus(false);
@@ -573,7 +576,7 @@ mod tests {
 
     #[test]
     fn nothing_is_queued_when_every_setting_is_off() {
-        let mut a = Alerts::from_config(Bell::Off, false, false);
+        let mut a = Alerts::from_config(Bell::Off, false, false).plain();
         a.focus(false);
         pinged(&mut a, 0);
         assert!(a.take().is_empty());

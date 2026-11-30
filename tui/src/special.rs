@@ -635,7 +635,7 @@ pub(crate) mod tests {
             manage_cursor: 0,
             completion: None,
             tab_list: false,
-            alerts: Default::default(),
+            alerts: crate::alert::Alerts::default().plain(),
             tab_pick: None,
             me: Vec::new(),
             me_kick: Vec::new(),
@@ -1035,7 +1035,8 @@ pub(crate) mod tests {
     #[test]
     fn a_rule_match_rings_and_a_repeat_of_the_same_line_rings_once() {
         let mut a = app();
-        a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Always, false, false);
+        a.alerts =
+            crate::alert::Alerts::from_config(crate::alert::Bell::Always, false, false).plain();
         let hit = r##"{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"xqc",
             "platform":"twitch","username":"bob","snippet":"hey look"}"##;
         event(&mut a, ev(hit));
@@ -1051,7 +1052,8 @@ pub(crate) mod tests {
     fn a_whisper_rings_and_notifies_without_its_words() {
         let mut a = app();
         open(&mut a, TabKind::Whispers);
-        a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Always, false, true);
+        a.alerts =
+            crate::alert::Alerts::from_config(crate::alert::Bell::Always, false, true).plain();
         a.alerts.focus(false);
         event(
             &mut a,

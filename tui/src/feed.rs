@@ -909,7 +909,7 @@ mod tests {
     fn a_ping_while_away_flashes_the_title_and_asks_for_a_notification() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
-        a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Off, true, true);
+        a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Off, true, true).plain();
         a.alerts.focus(false);
         frame(&mut a, &tx, &kick_live("w1", "amy", "hey me"));
         let out = String::from_utf8(rung(&mut a)).unwrap();
