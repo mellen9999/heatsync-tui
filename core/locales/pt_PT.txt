@@ -414,3 +414,5 @@ send.fan_out=ainda a caminho de {on}
 send.fan_quiet=sem resposta de {on}
 send.fan_refused=recusado em {on}: {why}
 send.fan_sent=enviado para {on}
+tab.temp=temp
+temp.opened=separador temporário · s mantém-no

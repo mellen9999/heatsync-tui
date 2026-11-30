@@ -414,3 +414,5 @@ send.fan_out=ještě čeká na {on}
 send.fan_quiet=bez odezvy z {on}
 send.fan_refused=odmítnuto na {on}: {why}
 send.fan_sent=odesláno na {on}
+tab.temp=dočasná
+temp.opened=dočasná karta · s ji uloží

@@ -414,3 +414,5 @@ send.fan_out=masih menunggu di {on}
 send.fan_quiet=tak ada kabar dari {on}
 send.fan_refused=ditolak di {on}: {why}
 send.fan_sent=terkirim ke {on}
+tab.temp=sementara
+temp.opened=tab sementara · s menyimpannya

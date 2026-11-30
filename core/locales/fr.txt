@@ -414,3 +414,5 @@ send.fan_out=en attente sur {on}
 send.fan_quiet=sans réponse de {on}
 send.fan_refused=refusé sur {on} : {why}
 send.fan_sent=envoyé sur {on}
+tab.temp=temp
+temp.opened=onglet temporaire · s le garde

@@ -414,3 +414,5 @@ send.fan_out=עדיין בדרך אל {on}
 send.fan_quiet=אין תשובה מ-{on}
 send.fan_refused=נדחה ב-{on}: {why}
 send.fan_sent=נשלח אל {on}
+tab.temp=זמני
+temp.opened=לשונית זמנית · s שומר אותה

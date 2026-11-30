@@ -414,3 +414,5 @@ send.fan_out=nog onderweg naar {on}
 send.fan_quiet=geen antwoord van {on}
 send.fan_refused=geweigerd op {on}: {why}
 send.fan_sent=verstuurd naar {on}
+tab.temp=tijd.
+temp.opened=tijdelijk tabblad · s bewaart het

@@ -414,3 +414,5 @@ send.fan_out={on} 아직 대기 중
 send.fan_quiet={on} 응답 없음
 send.fan_refused={on} 거부: {why}
 send.fan_sent={on}에 전송됨
+tab.temp=임시
+temp.opened=임시 탭 · s로 보관

@@ -414,3 +414,5 @@ send.fan_out={on} はまだ
 send.fan_quiet={on} から応答なし
 send.fan_refused={on} が拒否: {why}
 send.fan_sent={on} に送信済み
+tab.temp=一時
+temp.opened=一時タブ · s で保存

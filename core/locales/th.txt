@@ -414,3 +414,5 @@ send.fan_out=ยังรอที่ {on}
 send.fan_quiet=ไม่มีการตอบกลับจาก {on}
 send.fan_refused={on} ปฏิเสธ: {why}
 send.fan_sent=ส่งไปที่ {on} แล้ว
+tab.temp=ชั่วคราว
+temp.opened=แท็บชั่วคราว · s เก็บไว้

@@ -414,3 +414,5 @@ send.fan_out=còn chờ ở {on}
 send.fan_quiet=không có phản hồi từ {on}
 send.fan_refused=bị từ chối ở {on}: {why}
 send.fan_sent=đã gửi tới {on}
+tab.temp=tạm
+temp.opened=tab tạm · s giữ lại

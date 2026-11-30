@@ -414,3 +414,5 @@ send.fan_out=لم يصل إلى {on} بعد
 send.fan_quiet=لا رد من {on}
 send.fan_refused=رُفض في {on}: {why}
 send.fan_sent=أُرسل إلى {on}
+tab.temp=مؤقت
+temp.opened=تبويب مؤقت · s يحفظه

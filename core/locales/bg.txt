@@ -414,3 +414,5 @@ send.fan_out=още чака в {on}
 send.fan_quiet=няма отговор от {on}
 send.fan_refused=отказано в {on}: {why}
 send.fan_sent=изпратено в {on}
+tab.temp=врем.
+temp.opened=временен раздел · s го запазва

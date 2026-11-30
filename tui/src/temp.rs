@@ -25,6 +25,8 @@ pub(crate) fn open(app: &mut App, tok: &str) {
     }
     drop_temp(app);
     input::add_tab(app, &[sub], true);
+    // said once, as the tab opens: it goes away unless kept
+    app.status = Some(tr("temp.opened").into());
 }
 
 /// forget the temp tab (leave its channel, remove the tab). nothing is saved.

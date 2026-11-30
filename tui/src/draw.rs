@@ -191,40 +191,54 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
             if i as u16 >= area.height {
                 break;
             }
-            let label = fit(
-                if ch.kind.is_special() {
-                    format!(" {} ", ch.name)
-                } else {
-                    format!(" {}{} {:.0} ", ch.name, plus(ch), ch.heat)
-                },
-                area.width,
-            );
+            let style = tab_style(i, ch);
+            let spans = if ch.kind.is_special() {
+                vec![Span::styled(
+                    fit(format!(" {} ", ch.name), area.width),
+                    style,
+                )]
+            } else {
+                crate::tablabel::spans(
+                    &crate::tablabel::Label {
+                        name: &ch.name,
+                        mid: "",
+                        plus: &plus(ch),
+                        heat: ch.heat,
+                        temp: ch.temp,
+                    },
+                    Some(area.width),
+                    style,
+                    crate::tablabel::word_style(i == app.focus, style),
+                )
+            };
             let row = Rect {
                 x: area.x,
                 y: area.y + i as u16,
                 width: area.width,
                 height: 1,
             };
-            f.render_widget(
-                Paragraph::new(Line::from(Span::styled(label, tab_style(i, ch)))),
-                row,
-            );
+            f.render_widget(Paragraph::new(Line::from(spans)), row);
         }
     } else {
         let mut spans = Vec::new();
         for (i, ch) in app.channels.iter().enumerate() {
-            let label = if ch.kind.is_special() {
-                format!(" {} ", ch.name)
+            let style = tab_style(i, ch);
+            if ch.kind.is_special() {
+                spans.push(Span::styled(format!(" {} ", ch.name), style));
             } else {
-                format!(
-                    " {}·{}{} {:.0} ",
-                    ch.name,
-                    ch.platform.tag(),
-                    plus(ch),
-                    ch.heat
-                )
-            };
-            spans.push(Span::styled(label, tab_style(i, ch)));
+                spans.extend(crate::tablabel::spans(
+                    &crate::tablabel::Label {
+                        name: &ch.name,
+                        mid: &format!("·{}", ch.platform.tag()),
+                        plus: &plus(ch),
+                        heat: ch.heat,
+                        temp: ch.temp,
+                    },
+                    None,
+                    style,
+                    crate::tablabel::word_style(i == app.focus, style),
+                ));
+            }
             spans.push(Span::raw(" "));
         }
         f.render_widget(Paragraph::new(Line::from(spans)), area);
@@ -837,6 +851,10 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     // essentials only, one key per action — the full set fits a phone-width
     // terminal.
     spans.push(Span::raw("  "));
+    // a temporary tab is the one thing that goes away unless you act: its key leads
+    if app.channels.get(app.focus).is_some_and(|c| c.temp) {
+        spans.extend(hint("s", "draw.h_keep"));
+    }
     for pair in [
         hint("jk", "draw.h_chan"),
         hint("i", "draw.h_say"),
@@ -844,9 +862,6 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         hint("m", "draw.h_manage"),
     ] {
         spans.extend(pair);
-    }
-    if app.channels.get(app.focus).is_some_and(|c| c.temp) {
-        spans.extend(hint("s", "draw.h_keep"));
     }
     // every other key is one press away, named on the ? screen (keyhelp.rs)
     spans.extend(hint("?", "draw.h_keys"));
@@ -1098,3 +1113,7 @@ mod over_limit_tests {
         assert_eq!(red_cells(&a, 260).len(), 2);
     }
 }
+
+#[cfg(test)]
+#[path = "drawtemp_tests.rs"]
+mod drawtemp_tests;

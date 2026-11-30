@@ -414,3 +414,5 @@ send.fan_out=még úton: {on}
 send.fan_quiet=nincs válasz innen: {on}
 send.fan_refused=elutasítva itt: {on}: {why}
 send.fan_sent=elküldve: {on}
+tab.temp=ideigl.
+temp.opened=ideiglenes fül · s megtartja

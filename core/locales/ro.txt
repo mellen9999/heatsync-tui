@@ -414,3 +414,5 @@ send.fan_out=încă în așteptare pe {on}
 send.fan_quiet=niciun răspuns de la {on}
 send.fan_refused=refuzat pe {on}: {why}
 send.fan_sent=trimis pe {on}
+tab.temp=temp
+temp.opened=filă temporară · s o păstrează

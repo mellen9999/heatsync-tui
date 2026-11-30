@@ -414,3 +414,5 @@ send.fan_out={on} पर अभी बाकी
 send.fan_quiet={on} से कोई जवाब नहीं
 send.fan_refused={on} ने मना किया: {why}
 send.fan_sent={on} पर भेजा गया
+tab.temp=अस्थायी
+temp.opened=अस्थायी टैब · s इसे रखता है

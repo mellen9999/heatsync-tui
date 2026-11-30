@@ -414,3 +414,5 @@ send.fan_out=noch unterwegs zu {on}
 send.fan_quiet=keine antwort von {on}
 send.fan_refused=abgelehnt bei {on}: {why}
 send.fan_sent=gesendet an {on}
+tab.temp=temp
+temp.opened=temporärer tab · s behält ihn

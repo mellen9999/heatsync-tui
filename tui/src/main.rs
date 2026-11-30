@@ -52,6 +52,7 @@ mod social;
 mod special;
 mod streamrow;
 mod stv;
+mod tablabel;
 mod tablist;
 #[cfg(test)]
 mod tagtests;
