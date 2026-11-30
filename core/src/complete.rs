@@ -115,10 +115,21 @@ impl Completion {
             (Some(i), true) => (i + 1) % n,
             (Some(i), false) => (i + n - 1) % n,
         };
-        self.idx = Some(next);
+        self.choose(next)
+    }
+
+    /// put match `i` in the line (the list's pick): same span rule as `advance`.
+    pub fn choose(&mut self, i: usize) -> (usize, usize, &str) {
+        let i = i.min(self.items.len() - 1);
+        self.idx = Some(i);
         let (lo, hi) = (self.start, self.start + self.len);
-        self.len = self.items[next].chars().count();
-        (lo, hi, &self.items[next])
+        self.len = self.items[i].chars().count();
+        (lo, hi, &self.items[i])
+    }
+
+    /// every match, in the order tab walks them.
+    pub fn items(&self) -> &[String] {
+        &self.items
     }
 }
 

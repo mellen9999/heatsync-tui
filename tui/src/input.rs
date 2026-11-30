@@ -37,9 +37,16 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         // the composer is a vi line editor: it owns insert vs normal, and only
         // tells us when the line should be sent or put away.
         InputMode::Insert => {
+            // an open emote list takes its keys first; any other key closes it and types.
+            if app.tab_pick.is_some() && list_key(app, k.code) {
+                return Flow::Continue;
+            }
             // tab walks emote/username completion; any other key ends the walk.
             match k.code {
                 KeyCode::Tab => {
+                    if app.tab_list && open_tab_list(app) {
+                        return Flow::Continue;
+                    }
                     complete_step(app, 1);
                     return Flow::Continue;
                 }
@@ -233,6 +240,19 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                     "input.status_big_on"
                 } else {
                     "input.status_big_off"
+                })
+                .into(),
+            );
+            save_state(app);
+            Flow::Continue
+        }
+        KeyCode::Char('L') => {
+            app.tab_list = !app.tab_list;
+            app.status = Some(
+                tr(if app.tab_list {
+                    "input.status_tablist_on"
+                } else {
+                    "input.status_tablist_off"
                 })
                 .into(),
             );
@@ -1182,6 +1202,44 @@ fn send_via_heatsync(
     );
 }
 
+/// tab with the list setting on: the emotes matching the word under the cursor open above the box.
+/// false = no such word or nothing matches, and the tab completes the classic way.
+fn open_tab_list(app: &mut App) -> bool {
+    if app.line.mode() != edit::Mode::Insert {
+        return false;
+    }
+    let now = crate::clock::now_secs();
+    let text = app.line.text();
+    app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), |typed| {
+        app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory)
+    });
+    app.tab_pick.is_some()
+}
+
+/// a key while the emote list is open: tab / arrows move, enter picks, esc closes.
+/// false = not a list key — the list closes and the key goes on to type.
+fn list_key(app: &mut App, code: KeyCode) -> bool {
+    let Some(p) = app.tab_pick.as_mut() else {
+        return false;
+    };
+    match code {
+        KeyCode::Tab | KeyCode::Down => p.step(1),
+        KeyCode::BackTab | KeyCode::Up => p.step(-1),
+        KeyCode::Enter => {
+            if let Some(p) = app.tab_pick.take() {
+                let (lo, hi, name) = p.take();
+                app.line.replace_range(lo, hi, &name);
+            }
+        }
+        KeyCode::Esc => app.tab_pick = None,
+        _ => {
+            app.tab_pick = None;
+            return false;
+        }
+    }
+    true
+}
+
 /// one tab press: start or continue a completion walk over the focused
 /// channel's emote names and recent chatters. `dir` is 1 (tab) or -1 (s-tab).
 fn complete_step(app: &mut App, dir: i32) {
@@ -1731,6 +1789,73 @@ mod send_tests {
 
     fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
         handle_key(a, crossterm::event::KeyEvent::new(code, m));
+    }
+
+    fn typed(a: &mut App, text: &str) {
+        a.line.replace_range(0, a.line.text().chars().count(), text);
+    }
+
+    #[test]
+    fn tab_opens_the_emote_list_only_with_the_setting_on() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        // off: the classic tab completes in place and no list opens
+        typed(&mut a, "pog");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none());
+        assert_ne!(a.line.text(), "pog", "completed in place");
+        // on: the first tab opens the list and leaves the text alone
+        a.tab_list = true;
+        a.completion = None;
+        typed(&mut a, "pog");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "pog");
+        assert_eq!(a.tab_pick.as_ref().map(|p| p.height()), Some(3));
+        // tab and arrows move, wrapping; shift-tab / up go back
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        press(&mut a, KeyCode::Down, KeyModifiers::NONE);
+        assert_eq!(a.tab_pick.as_ref().map(|p| p.sel()), Some(2));
+        press(&mut a, KeyCode::Down, KeyModifiers::NONE);
+        assert_eq!(a.tab_pick.as_ref().map(|p| p.sel()), Some(0));
+        press(&mut a, KeyCode::Up, KeyModifiers::NONE);
+        assert_eq!(a.tab_pick.as_ref().map(|p| p.sel()), Some(2));
+        // enter inserts the pick (and sends nothing)
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none());
+        assert!(["PogU", "PogChamp", "MegaPog"].contains(&a.line.text().as_str()), "{}", a.line.text());
+        // esc closes and leaves the text; another key closes and types
+        typed(&mut a, "pog");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none());
+        assert_eq!(a.line.text(), "pog");
+        assert!(a.mode == InputMode::Insert);
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        press(&mut a, KeyCode::Char('z'), KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none());
+        assert_eq!(a.line.text(), "pogz");
+    }
+
+    #[test]
+    fn the_list_needs_two_letters_and_a_match() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        a.tab_list = true;
+        for word in ["p", "qqxx"] {
+            typed(&mut a, word);
+            press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+            assert!(a.tab_pick.is_none(), "{word}");
+        }
+    }
+
+    #[test]
+    fn capital_l_turns_the_list_off_and_on_and_says_which() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        a.mode = InputMode::Normal;
+        assert!(!a.tab_list, "off by default");
+        press(&mut a, KeyCode::Char('L'), KeyModifiers::SHIFT);
+        assert!(a.tab_list);
+        assert_eq!(a.status.as_deref(), Some(tr("input.status_tablist_on")));
+        press(&mut a, KeyCode::Char('L'), KeyModifiers::SHIFT);
+        assert!(!a.tab_list);
     }
 
     #[test]

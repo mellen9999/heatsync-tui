@@ -46,6 +46,7 @@ mod social;
 mod special;
 mod streamrow;
 mod stv;
+mod tablist;
 mod talk;
 mod temp;
 mod twitch;
@@ -164,6 +165,8 @@ fn chat(args: &[String]) -> io::Result<()> {
             tab_pos: cfg.tab_pos,
             manage_cursor: 0,
             completion: None,
+            tab_list: false,
+            tab_pick: None,
             me: Vec::new(),
             me_kick: Vec::new(),
             names_rx: std::sync::mpsc::channel().1,
@@ -217,6 +220,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         )
     };
     // virtual tabs pin left of whatever the channel args / config opened.
+    app.tab_list = cfg.tab_list;
     special::restore(&mut app, &cfg.special);
     if !mock_mode {
         blocks::pull(&app);
@@ -377,6 +381,8 @@ fn build_live(
         tab_pos,
         manage_cursor: 0,
         completion: None,
+            tab_list: false,
+            tab_pick: None,
         me,
         me_kick: Vec::new(),
         names_rx,
@@ -445,6 +451,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         tab_pos: app.tab_pos,
         timestamps: app.stamps,
         big_lines: app.big_lines,
+        tab_list: app.tab_list,
         personal_emotes: app.personal.on(),
         channels,
         special,

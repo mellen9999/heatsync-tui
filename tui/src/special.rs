@@ -612,6 +612,8 @@ pub(crate) mod tests {
             tab_pos: crate::config::TabPos::Top,
             manage_cursor: 0,
             completion: None,
+            tab_list: false,
+            tab_pick: None,
             me: Vec::new(),
             me_kick: Vec::new(),
             names_rx: channel().1,

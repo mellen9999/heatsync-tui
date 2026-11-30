@@ -78,6 +78,10 @@ pub(crate) struct App {
     pub(crate) manage_cursor: usize, // cursor in the Manage view
     /// a tab-completion walk in progress; any non-tab key ends it.
     pub(crate) completion: Option<Completion>,
+    /// tab opens the emote list instead of completing in place (`L`, persisted, off by default).
+    pub(crate) tab_list: bool,
+    /// the emote list above the box while it is open.
+    pub(crate) tab_pick: Option<crate::tablist::Pick>,
     /// my names (twitch login, kick login) for mention + reply-to-me pings.
     pub(crate) me: Vec<String>,
     /// my kick login alone: a kick line from this name is mine (it also sits in `me`).

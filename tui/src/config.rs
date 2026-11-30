@@ -60,6 +60,8 @@ pub struct Config {
     /// 7tv personal emotes on their owners' lines (`personal_emotes=off` turns
     /// them off; on by default, so only the off is written).
     pub personal_emotes: bool,
+    /// tab opens the emote list (`tab_opens_list=on`; off by default, so only the on is written).
+    pub tab_list: bool,
     /// open tabs, in order — restored on next launch (unless CLI args
     /// override). each tab is one or more `+`-merged (platform, channel) subs.
     pub channels: Vec<Vec<(Platform, String)>>,
@@ -243,6 +245,7 @@ fn parse(text: &str) -> Config {
         timestamps: false,
         big_lines: false,
         personal_emotes: true,
+        tab_list: false,
         channels: Vec::new(),
         special: Vec::new(),
         blocks: Vec::new(),
@@ -259,6 +262,7 @@ fn parse(text: &str) -> Config {
                 "timestamps" => cfg.timestamps = matches!(v.trim(), "on" | "true" | "1"),
                 "big_emote_lines" => cfg.big_lines = flag(v).unwrap_or(cfg.big_lines),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
+                "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "channels" => cfg.channels = parse_channels(v),
                 "special" => cfg.special = parse_special(v),
                 "block" => cfg.blocks.extend(parse_block(v)),
@@ -352,6 +356,9 @@ pub fn save(cfg: &Config) {
         if cfg.big_lines {
             out.push_str("big_emote_lines=on\n");
         }
+        if cfg.tab_list {
+            out.push_str("tab_opens_list=on\n");
+        }
         if !cfg.personal_emotes {
             out.push_str("personal_emotes=off\n");
         }
@@ -381,6 +388,13 @@ pub fn save(cfg: &Config) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tab_opens_list_reads_and_defaults_off() {
+        assert!(!parse("tab_pos=top\n").tab_list);
+        assert!(parse("tab_opens_list=on\n").tab_list);
+        assert!(!parse("tab_opens_list=off\n").tab_list);
+    }
 
     #[test]
     fn block_lines_round_trip_with_and_without_a_name() {

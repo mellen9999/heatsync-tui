@@ -41,12 +41,17 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // live preview row above the footer — the message as it will actually
     // render, images included. zero rows (and zero cost) otherwise.
     let preview_h = preview_height(app, mode);
-    let [main, preview, footer] = Layout::vertical([
+    let list_h = app.tab_pick.as_ref().map_or(0, |p| p.height());
+    let [main, preview, list, footer] = Layout::vertical([
         Constraint::Min(0),
         Constraint::Length(preview_h),
+        Constraint::Length(list_h),
         Constraint::Length(1),
     ])
     .areas(f.area());
+    if let Some(p) = &app.tab_pick {
+        f.render_widget(Paragraph::new(p.lines(list.width)), list);
+    }
     if preview_h > 0 {
         draw_preview(f, preview, app, mode);
     }
