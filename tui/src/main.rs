@@ -53,6 +53,8 @@ mod special;
 mod streamrow;
 mod stv;
 mod tablist;
+#[cfg(test)]
+mod tagtests;
 mod talk;
 mod temp;
 mod twitch;

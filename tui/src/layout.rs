@@ -196,6 +196,19 @@ pub(crate) struct Look<'a> {
     pub(crate) striped: bool,
     /// the tab's badge pictures; `None` = badges stay letters (the setting is off).
     pub(crate) badges: Option<crate::badgepics::BadgeView<'a>>,
+    /// the colour a tagged name wears: this tab's chatter of that name, or None = plain.
+    pub(crate) tagged: Option<Tagger<'a>>,
+}
+
+/// (platform of the line, the name, whether it had an `@`) → that chatter's name colour.
+pub(crate) type Tagger<'a> = &'a dyn Fn(Platform, &str, bool) -> Option<Color>;
+
+/// the colour a chatter's name is drawn in: the chat's own, else the heatsync-picked one.
+/// the row's name and a tag of them in someone's text both read it here.
+pub(crate) fn name_color(chat: Option<&str>, picked: Option<&UserLook>) -> Color {
+    chat.or(picked.and_then(|l| l.color.as_deref()))
+        .and_then(parse_hex)
+        .unwrap_or(Color::White)
 }
 
 /// a known heatsync user on twitch, or you on any platform, with no picked
@@ -351,6 +364,36 @@ impl Rows {
         }
     }
 
+    /// one word made of differently styled pieces (a line's tagged name): it wraps and splits
+    /// exactly as the same word in one style would, only the pieces keep their own look.
+    fn word_parts(&mut self, parts: &[(&str, Style)]) {
+        let whole: String = parts.iter().map(|p| p.0).collect();
+        if self.full {
+            return;
+        }
+        let ww = UnicodeWidthStr::width(whole.as_str()) as u16;
+        let lead = u16::from(!self.at_row_start());
+        if self.col + lead + ww > self.maxw && !self.at_row_start() {
+            self.newline();
+            if self.full {
+                return;
+            }
+        }
+        if self.col + ww > self.maxw {
+            // wider than a row: the plain splitter, in the word's own style
+            return self.word(&whole, parts[0].1);
+        }
+        for (i, (t, style)) in parts.iter().enumerate() {
+            let s = if i == 0 && !self.at_row_start() {
+                format!(" {t}")
+            } else {
+                t.to_string()
+            };
+            self.col += UnicodeWidthStr::width(s.as_str()) as u16;
+            self.spans.push(Span::styled(s, *style));
+        }
+    }
+
     /// one emote stack: reserve its cells (image or placeholder), wrapping
     /// when it doesn't fit; one too wide for any row falls back to its name.
     fn stack(&mut self, s: heatsync_core::emote::Stack, mode: EmoteMode) {
@@ -432,7 +475,26 @@ pub(crate) fn layout_text(
 ) {
     // message text is plain white — heat lives in the bar and tab numbers,
     // never in the reading surface.
-    layout_text_in(b, text, set, refs, mode, palette::TEXT, false);
+    layout_text_in(
+        b,
+        text,
+        set,
+        refs,
+        mode,
+        TextLook {
+            hue: palette::TEXT,
+            big: false,
+            tags: None,
+        },
+    );
+}
+
+/// how a run of chat text is drawn: its hue, whether a pictures-only line goes big, and (on a
+/// plain chat line) the colours of tagged names.
+struct TextLook<'a> {
+    hue: Style,
+    big: bool,
+    tags: Option<(Platform, Tagger<'a>)>,
 }
 
 /// `layout_text` in a given style (`/me` and highlighted lines). `big`: this is
@@ -444,9 +506,13 @@ fn layout_text_in(
     set: &EmoteSet,
     refs: &EmoteSet,
     mode: EmoteMode,
-    text_hue: Style,
-    big: bool,
+    look: TextLook,
 ) {
+    let TextLook {
+        hue: text_hue,
+        big,
+        tags,
+    } = look;
     let segs = segments_with(text, set, refs);
     if big && only::verdict_of(&segs).big {
         b.big = true;
@@ -459,12 +525,43 @@ fn layout_text_in(
         match seg {
             Segment::Text(t) => {
                 for w in t.split(' ') {
-                    b.word(w, text_hue);
+                    match tags {
+                        Some((p, tag)) => tagged_word(b, w, text_hue, p, tag),
+                        None => b.word(w, text_hue),
+                    }
                 }
             }
             Segment::Stack(s) => b.stack(s, mode),
         }
     }
+}
+
+/// a word of chat text: a name in it that this tab has heard wears that chatter's colour, the
+/// rest of the word and every other word stay as they were.
+fn tagged_word(b: &mut Rows, w: &str, hue: Style, p: Platform, tag: Tagger) {
+    let mut at = 0;
+    let mut parts: Vec<(&str, Style)> = Vec::new();
+    for f in heatsync_core::namebook::names(w) {
+        let Some(c) = tag(p, &w[f.name.clone()], f.at) else {
+            continue;
+        };
+        let mut style = hue.fg(c);
+        if b.cut {
+            style = crate::fill::cutout(style);
+        }
+        if f.full.start > at {
+            parts.push((&w[at..f.full.start], hue));
+        }
+        parts.push((&w[f.full.clone()], style));
+        at = f.full.end;
+    }
+    if parts.is_empty() {
+        return b.word(w, hue);
+    }
+    if at < w.len() {
+        parts.push((&w[at..], hue));
+    }
+    b.word_parts(&parts);
 }
 
 /// the bold username prefix. a paint colors it per character where the
@@ -581,12 +678,7 @@ fn layout_rows(
     cut: bool,
 ) -> (Vec<RowPlan>, bool) {
     // the chat color wins; a heatsync-picked one fills in for a user with none.
-    let user_color = m
-        .color
-        .as_deref()
-        .or(look.user.and_then(|l| l.color.as_deref()))
-        .and_then(parse_hex)
-        .unwrap_or(Color::White);
+    let user_color = name_color(m.color.as_deref(), look.user);
     let paint = look.user.and_then(|l| l.paint.as_ref());
     let mut b = Rows::new(maxw);
     b.cut = cut;
@@ -688,7 +780,18 @@ fn layout_rows(
     // a plain chat line only: not an event or notice, nothing the row wears a
     // fill for, not a removed line; and only where there is a picture to enlarge
     let big = look.big_rows > 0 && !cut && m.gone.is_none() && mode.big_square_cells().is_some();
-    layout_text_in(&mut b, &m.text, set, m.refs(), mode, hue, big);
+    layout_text_in(
+        &mut b,
+        &m.text,
+        set,
+        m.refs(),
+        mode,
+        TextLook {
+            hue,
+            big,
+            tags: look.tagged.map(|t| (m.platform, t)),
+        },
+    );
     match &m.extra.send {
         Some(mark @ (SendMark::Pending | SendMark::Unconfirmed)) => {
             let (glyph, hue) = if *mark == SendMark::Pending {
@@ -1629,6 +1732,7 @@ mod big_tests {
         badges: None,
         zebra: false,
         striped: false,
+        tagged: None,
     };
 
     fn plan(m: &Message, s: &EmoteStore, maxw: u16, look: &Look) -> Vec<RowPlan> {

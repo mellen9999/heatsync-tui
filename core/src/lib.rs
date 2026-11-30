@@ -27,6 +27,7 @@ pub mod layout;
 pub mod links;
 pub mod mark;
 pub mod mock;
+pub mod namebook;
 pub mod notice;
 pub mod only;
 pub mod paint;
@@ -524,6 +525,8 @@ pub struct Channel {
     cap: usize,
     /// ids of the lines already drawn here — see [`Shown`].
     shown: Shown,
+    /// who this tab has heard, for colouring a tagged name in a line.
+    pub names: namebook::NameBook,
 }
 
 /// what a tab has waiting, for its color: nothing, chat, a stream event, or a ping.
@@ -555,6 +558,7 @@ impl Channel {
             pin_dismissed: None,
             seq: 0,
             cap,
+            names: Default::default(),
             shown: Shown {
                 cap: cap.saturating_mul(4),
                 ..Shown::default()
@@ -640,6 +644,7 @@ impl Channel {
     /// add a client-side line (a send rejection, a connection notice): keeps the
     /// cap, but touches neither heat nor unread — it is not chat.
     pub fn system(&mut self, mut msg: Message) {
+        self.names.note(&msg);
         if self.messages.len() == self.cap {
             self.messages.pop_front();
         }
@@ -653,6 +658,7 @@ impl Channel {
     /// the last line that is not newer than it. false = it would sit older than
     /// everything in a full ring, so it is dropped.
     pub fn insert_by_ts(&mut self, mut msg: Message) -> bool {
+        self.names.note(&msg);
         let at = self
             .messages
             .iter()
@@ -798,6 +804,7 @@ impl Channel {
         self.cool(now_ms);
         self.heat += heat::INCREMENT;
         msg.heat = self.heat;
+        self.names.note(&msg);
         if self.messages.len() == self.cap {
             self.messages.pop_front();
         }

@@ -276,6 +276,17 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     } else {
         ch.messages.len()
     };
+    // a tagged name wears the colour that chatter's own row does (same lookup, same fallback)
+    let tagged = |p: Platform, name: &str, at: bool| {
+        let h = ch.names.find(p, name, at)?;
+        let look = app
+            .paints
+            .look_for(h.uid.as_deref(), &h.user, h.color.is_some());
+        Some(crate::layout::name_color(
+            h.color.as_deref(),
+            look.as_deref(),
+        ))
+    };
     for (n, m) in ch.messages.range(..end).rev().enumerate() {
         // a stream row names the streamer: colour + paint resolved here, every
         // frame, so a source that lands later restyles it.
@@ -308,6 +319,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                     pics: &app.badges,
                     ch,
                 }),
+                tagged: Some(&tagged),
             },
         );
         if cursor_on && n == 0 {
