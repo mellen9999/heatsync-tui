@@ -1,0 +1,312 @@
+//! is the console showing our pixels right now? painted pixels are only right
+//! while the foreground VT is the one our output goes to and, under tmux, a
+//! kernel-console client is showing OUR window with our pane on top and not in
+//! copy mode. everything else (a tab switch, a zoom, ctrl-alt-f2) and a paint
+//! lands on whatever IS on screen. the answer comes from asking, never from
+//! focus events — those only say "ask again now". a query that fails is "no".
+
+/// where the console grid we're drawing into lives: the bare kernel console,
+/// or a tmux pane on top of one.
+pub enum Host {
+    Console,
+    Tmux { pane: String },
+}
+
+/// one answer: is our pane's pixels on screen, where its top-left is, and which
+/// console client shows it (so a redraw can be asked of exactly that client).
+#[derive(Debug, PartialEq)]
+pub struct Reading {
+    pub visible: bool,
+    pub origin: (u16, u16),
+    pub tty: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Here {
+    pub window: String,
+    pub pane_active: bool,
+    pub zoomed: bool,
+    pub in_mode: bool,
+    pub origin: (u16, u16),
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Client {
+    pub tty: String,
+    pub term: String,
+    pub window: String,
+}
+
+const FMT_HERE: &str =
+    "#{window_id} #{pane_active} #{window_zoomed_flag} #{pane_in_mode} #{pane_left} #{pane_top}";
+const FMT_CLIENT: &str = "#{client_tty} #{client_termname} #{window_id}";
+
+impl Host {
+    pub fn detect() -> Option<Host> {
+        let term = std::env::var("TERM").unwrap_or_default();
+        if std::env::var_os("TMUX").is_some() {
+            // only when the ATTACHED CLIENT is a kernel console. a tmux
+            // session also reachable from foot/ssh answers something else,
+            // and blitting then would paint over whatever VT is up.
+            return match tmux(&["display", "-p", "#{client_termname}"])?.trim() {
+                "linux" => Some(Host::Tmux {
+                    pane: std::env::var("TMUX_PANE").unwrap_or_default(),
+                }),
+                _ => None,
+            };
+        }
+        // bare console: no multiplexer, and no compositor holding the scanout.
+        if term == "linux"
+            && std::env::var_os("WAYLAND_DISPLAY").is_none()
+            && std::env::var_os("DISPLAY").is_none()
+        {
+            return Some(Host::Console);
+        }
+        None
+    }
+
+    /// the whole console's cell grid (not the pane's).
+    pub fn grid(&self) -> Option<(u16, u16)> {
+        match self {
+            Host::Console => crossterm::terminal::size().ok(),
+            Host::Tmux { .. } => {
+                let out = tmux(&["display", "-p", "#{client_width} #{client_height}"])?;
+                let mut it = out.split_whitespace();
+                Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
+            }
+        }
+    }
+
+    /// ask now: one tmux invocation (~2ms) answers the pane's place AND who is
+    /// looking at it. None = the question failed, which callers treat as hidden.
+    pub fn read(&self) -> Option<Reading> {
+        let vt = active_vt();
+        match self {
+            Host::Console => Some(Reading {
+                visible: console_visible(own_tty().as_deref(), vt.as_deref()),
+                origin: (0, 0),
+                tty: None,
+            }),
+            Host::Tmux { pane } => {
+                let out = tmux(&[
+                    "display",
+                    "-p",
+                    "-t",
+                    pane,
+                    FMT_HERE,
+                    ";",
+                    "list-clients",
+                    "-F",
+                    FMT_CLIENT,
+                ])?;
+                let (here, clients) = parse(&out)?;
+                Some(judge(&here, &clients, vt.as_deref()))
+            }
+        }
+    }
+
+    /// make tmux rewrite that client's whole screen, wiping pixels painted in
+    /// the moments before we noticed the window had gone.
+    pub fn refresh(&self, tty: Option<&str>) {
+        if let (Host::Tmux { .. }, Some(tty)) = (self, tty) {
+            let _ = tmux(&["refresh-client", "-t", tty]);
+        }
+    }
+}
+
+fn tmux(args: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("tmux")
+        .args(args)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// the first line is our pane, every later line is one attached client.
+pub fn parse(out: &str) -> Option<(Here, Vec<Client>)> {
+    let mut lines = out.lines();
+    let here = parse_here(lines.next()?)?;
+    Some((here, lines.filter_map(parse_client).collect()))
+}
+
+pub fn parse_here(line: &str) -> Option<Here> {
+    let mut it = line.split_whitespace();
+    let window = it.next()?.to_string();
+    let flag = |s: &str| match s {
+        "1" => Some(true),
+        "0" => Some(false),
+        _ => None,
+    };
+    let pane_active = flag(it.next()?)?;
+    let zoomed = flag(it.next()?)?;
+    let in_mode = flag(it.next()?)?;
+    let origin = (it.next()?.parse().ok()?, it.next()?.parse().ok()?);
+    it.next().is_none().then_some(Here {
+        window,
+        pane_active,
+        zoomed,
+        in_mode,
+        origin,
+    })
+}
+
+/// a client with no terminal name (still attaching) has fewer fields and is skipped.
+pub fn parse_client(line: &str) -> Option<Client> {
+    let mut it = line.split_whitespace();
+    let c = Client {
+        tty: it.next()?.to_string(),
+        term: it.next()?.to_string(),
+        window: it.next()?.to_string(),
+    };
+    it.next().is_none().then_some(c)
+}
+
+/// "/dev/tty1" and "tty1" are the same console.
+fn short(tty: &str) -> &str {
+    tty.strip_prefix("/dev/").unwrap_or(tty)
+}
+
+/// the pixels are ours to paint only if a kernel-console client that is on the
+/// foreground VT shows our window, and our pane is the one on top in it.
+pub fn judge(here: &Here, clients: &[Client], vt: Option<&str>) -> Reading {
+    // a zoomed window shows only its active pane; copy mode is tmux's own screen
+    let covered = (here.zoomed && !here.pane_active) || here.in_mode;
+    let shown = clients.iter().find(|c| {
+        c.term == "linux"
+            && c.window == here.window
+            && vt.is_some_and(|vt| vt.trim() == short(&c.tty))
+    });
+    Reading {
+        visible: !covered && shown.is_some(),
+        origin: here.origin,
+        tty: shown.map(|c| c.tty.clone()),
+    }
+}
+
+/// bare console: our tty is the foreground VT.
+pub fn console_visible(own: Option<&str>, vt: Option<&str>) -> bool {
+    matches!((own, vt), (Some(o), Some(v)) if short(o) == v.trim())
+}
+
+/// the VT the kernel is showing, e.g. `tty1`.
+fn active_vt() -> Option<String> {
+    std::fs::read_to_string("/sys/class/tty/tty0/active")
+        .ok()
+        .map(|s| s.trim().to_string())
+}
+
+fn own_tty() -> Option<String> {
+    [1, 0, 2].into_iter().find_map(|fd| {
+        // SAFETY: ttyname returns null or a pointer to a static nul-terminated buffer
+        let p = unsafe { libc::ttyname(fd) };
+        if p.is_null() {
+            return None;
+        }
+        // SAFETY: non-null and nul-terminated per the call above
+        let s = unsafe { std::ffi::CStr::from_ptr(p) };
+        s.to_str().ok().map(str::to_string)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn here() -> Here {
+        parse_here("@3 1 0 0 12 4").unwrap()
+    }
+
+    fn lin(tty: &str, window: &str) -> Client {
+        Client {
+            tty: tty.into(),
+            term: "linux".into(),
+            window: window.into(),
+        }
+    }
+
+    #[test]
+    fn our_window_on_the_foreground_console_is_visible() {
+        let r = judge(&here(), &[lin("/dev/tty1", "@3")], Some("tty1"));
+        assert!(r.visible);
+        assert_eq!(r.origin, (12, 4));
+        assert_eq!(r.tty.as_deref(), Some("/dev/tty1"));
+    }
+
+    #[test]
+    fn another_window_on_screen_is_hidden() {
+        let r = judge(&here(), &[lin("/dev/tty1", "@7")], Some("tty1"));
+        assert!(!r.visible);
+    }
+
+    #[test]
+    fn a_zoomed_sibling_hides_us_but_a_zoomed_us_does_not() {
+        let mut h = here();
+        h.zoomed = true;
+        h.pane_active = false;
+        let c = [lin("/dev/tty1", "@3")];
+        assert!(!judge(&h, &c, Some("tty1")).visible);
+        h.pane_active = true;
+        assert!(judge(&h, &c, Some("tty1")).visible);
+    }
+
+    #[test]
+    fn copy_mode_hides_us() {
+        let mut h = here();
+        h.in_mode = true;
+        assert!(!judge(&h, &[lin("/dev/tty1", "@3")], Some("tty1")).visible);
+    }
+
+    #[test]
+    fn another_console_in_front_hides_us() {
+        let r = judge(&here(), &[lin("/dev/tty1", "@3")], Some("tty2\n"));
+        assert!(!r.visible);
+        assert!(!judge(&here(), &[lin("/dev/tty1", "@3")], None).visible);
+    }
+
+    #[test]
+    fn a_window_shown_only_to_a_non_console_client_is_hidden() {
+        let foot = Client {
+            tty: "/dev/pts/4".into(),
+            term: "foot".into(),
+            window: "@3".into(),
+        };
+        assert!(!judge(&here(), &[foot], Some("tty1")).visible);
+    }
+
+    #[test]
+    fn any_one_console_client_showing_us_is_enough() {
+        let c = [lin("/dev/tty2", "@9"), lin("/dev/tty1", "@3")];
+        let r = judge(&here(), &c, Some("tty1"));
+        assert!(r.visible);
+        assert_eq!(r.tty.as_deref(), Some("/dev/tty1"));
+    }
+
+    #[test]
+    fn a_whole_answer_splits_into_our_pane_and_each_client() {
+        let (h, c) = parse("@3 1 0 0 12 4\n/dev/tty1 linux @3\n/dev/pts/2 foot @8\n").unwrap();
+        assert_eq!(h, here());
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[1].term, "foot");
+    }
+
+    #[test]
+    fn a_failed_or_garbled_answer_is_nothing() {
+        assert!(parse("").is_none());
+        assert!(parse("@3 1 0 0 12\n").is_none());
+        assert!(parse("@3 yes 0 0 12 4\n").is_none());
+        assert!(parse("@3 1 0 0 12 4 9\n").is_none());
+        // a client still attaching has no termname: skipped, not misread
+        let (_, c) = parse("@3 1 0 0 0 0\n/dev/tty1 @3\n").unwrap();
+        assert!(c.is_empty());
+    }
+
+    #[test]
+    fn the_bare_console_is_visible_only_on_its_own_vt() {
+        assert!(console_visible(Some("/dev/tty1"), Some("tty1\n")));
+        assert!(!console_visible(Some("/dev/tty1"), Some("tty2")));
+        assert!(!console_visible(None, Some("tty1")));
+        assert!(!console_visible(Some("/dev/tty1"), None));
+    }
+}

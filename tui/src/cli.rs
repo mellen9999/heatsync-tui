@@ -902,7 +902,7 @@ pub fn diag(_args: &[String]) -> std::io::Result<()> {
                     v.blue.offset,
                     v.blue.length
                 );
-                println!("fb0 mmap len = {} bytes", fb.frame.len());
+                println!("fb0 size = {} bytes", fb.size());
                 if cols > 0 && rows > 0 {
                     println!(
                         "cell = {}x{} px",
@@ -938,29 +938,29 @@ pub fn diag(_args: &[String]) -> std::io::Result<()> {
 /// paint an orange 200x100 block at (100,100) straight to the framebuffer and
 /// hold it, so "did anything reach the screen" is answered by looking.
 #[cfg(target_os = "linux")]
-fn paint_test(
-    mut fb: crate::emote::fbdev::Framebuffer,
-    xres: u32,
-    yres: u32,
-    line_len: u32,
-    bpp: u32,
-) {
-    let (w, h) = (200u32.min(xres), 100u32.min(yres));
-    let buf = &mut fb.frame;
+fn paint_test(fb: crate::emote::fbdev::Framebuffer, xres: u32, yres: u32, line_len: u32, bpp: u32) {
+    use crate::emote::fbdev::Dev;
+    let (w, h) = (
+        200u32.min(xres.saturating_sub(100)),
+        100u32.min(yres.saturating_sub(100)),
+    );
+    // heatsync orange #ff8700, written little-endian for xrgb8888.
+    let px: Vec<u8> = [0x00u8, 0x87, 0xff, 0x00]
+        .iter()
+        .copied()
+        .cycle()
+        .take(bpp as usize)
+        .collect();
+    let row: Vec<u8> = px
+        .iter()
+        .copied()
+        .cycle()
+        .take((w * bpp) as usize)
+        .collect();
     for y in 100..(100 + h) {
-        for x in 100..(100 + w) {
-            let off = (y as usize) * line_len as usize + (x as usize) * bpp as usize;
-            if off + bpp as usize > buf.len() {
-                continue;
-            }
-            // heatsync orange #ff8700, written little-endian for xrgb8888.
-            for (i, b) in [0x00u8, 0x87, 0xff, 0x00]
-                .iter()
-                .take(bpp as usize)
-                .enumerate()
-            {
-                buf[off + i] = *b;
-            }
+        let off = y as u64 * line_len as u64 + 100 * bpp as u64;
+        if fb.write_at(&row, off).is_err() {
+            break;
         }
     }
     println!("painted an ORANGE block at px(100,100) size 200x100 — holding 5s");

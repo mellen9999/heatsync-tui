@@ -45,6 +45,6 @@ url = "2.5"
 ratatui-image = { version = "10", default-features = false, features = ["crossterm"] }
 
 # ctrl-c outside the chat ui (loading, login, one-shot commands) exits clean; on
-# linux also the bare-console framebuffer ioctl/mmap (emote/fbdev.rs).
+# linux also the bare-console framebuffer ioctl + pread/pwrite (emote/fbdev.rs).
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

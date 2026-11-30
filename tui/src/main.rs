@@ -592,6 +592,15 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             dirty = true;
         }
         dirty |= input::drop_stale_list(&mut app);
+        // console tier: ask whether the console is showing us before anything is
+        // drawn or painted. coming back (or a moved pane) starts from a clean screen.
+        if let Some(fb) = &app.fb {
+            let t = fb.tick();
+            if t.clear {
+                terminal.clear()?;
+            }
+            dirty |= t.redraw;
+        }
         pump_loads(&mut app);
         // composer preview: load images for emotes in the draft as it's typed
         // (idempotent per key — a cached emote costs a hash lookup).
@@ -623,7 +632,14 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             if sync {
                 crossterm::execute!(io::stdout(), crossterm::terminal::BeginSynchronizedUpdate)?;
             }
-            let drew = terminal.draw(|f| ui(f, &app));
+            let drew = terminal.draw(|f| {
+                ui(f, &app);
+                // console tier: keep the emotes whose cells survived the whole
+                // frame and mark them, so the text below never writes over them.
+                if let Some(fb) = &app.fb {
+                    fb.seal(f.buffer_mut());
+                }
+            });
             // the diff is held, not yet written. chat that is just last frame's
             // chat moved up is scrolled for real, so the terminal moves its own
             // pixels and only the new rows are written (see scroll.rs).
@@ -640,10 +656,24 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                     .as_ref()
                     .is_some_and(|st| st.shift_blits(s.top, s.h, s.k))
             });
+            // console tier: pixels first, then the text — the text layer never
+            // touches a cell an emote owns, so nothing blanks between the two. a
+            // tidy-up frame is the exception: plain cells, text first, pixels after.
+            let late = app.fb.as_ref().is_some_and(|fb| fb.text_first());
+            if !late {
+                if let Some(fb) = &app.fb {
+                    fb.paint();
+                }
+            }
             let wrote = match plan {
                 Some((s, cells)) => terminal.backend_mut().scroll_then_paint(s, &cells),
                 None => terminal.backend_mut().release(),
             };
+            if late {
+                if let Some(fb) = &app.fb {
+                    fb.paint();
+                }
+            }
             // sixels go out after the text, inside the sync window: only the
             // placements that changed (see emote/blit.rs).
             let blit = match (area, &app.store) {
@@ -660,10 +690,10 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             // exponential moving average — one slow frame shouldn't throttle us, a
             // sustained slow terminal should.
             draw_cost = (draw_cost * 3 + drew_at.elapsed()) / 4;
-            // console tier: paint emote pixels onto the reserved cells now that the
-            // text has flushed. terminal tiers draw inline during the frame above.
+            // console tier: after a shown or tidy-up frame, watch the pixels closely
+            // for a moment and repair any a late redraw took.
             if let Some(fb) = &app.fb {
-                fb.blit();
+                fb.finish();
             }
         }
 
@@ -702,8 +732,18 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                         return Ok(());
                     }
                 }
-                Event::FocusGained => app.alerts.focus(true),
-                Event::FocusLost => app.alerts.focus(false),
+                Event::FocusGained => {
+                    app.alerts.focus(true);
+                    if let Some(fb) = &app.fb {
+                        fb.ask();
+                    }
+                }
+                Event::FocusLost => {
+                    app.alerts.focus(false);
+                    if let Some(fb) = &app.fb {
+                        fb.ask();
+                    }
+                }
                 _ => {}
             }
         }

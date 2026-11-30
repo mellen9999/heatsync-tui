@@ -406,9 +406,11 @@ fn draw_planned(
                 // space, but DIFFERS from the space that scrolls in behind
                 // a departing emote. ratatui's diff then re-emits exactly
                 // those cells and the console itself erases the stale
-                // pixels before we blit. plain spaces diff as "unchanged",
-                // the console never repaints them, and old emote pixels
-                // smear across the screen during fast scroll.
+                // pixels. plain spaces diff as "unchanged", the console
+                // never repaints them, and old emote pixels smear across
+                // the screen during fast scroll. the painter marks the
+                // cells it will paint as skipped once the frame is
+                // finished (see emote/fbcells.rs).
                 fill_nbsp(
                     f,
                     Rect {
@@ -418,7 +420,7 @@ fn draw_planned(
                         height: h,
                     },
                 );
-                fb.push(x, y, &p.key);
+                fb.push(x, y, p.w, h, &p.key);
             }
             EmoteMode::Text => {}
         }
