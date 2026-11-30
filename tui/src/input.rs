@@ -72,8 +72,9 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             let Some(ck) = key::to_core(k) else {
                 return Flow::Continue;
             };
+            let before = app.line.text();
             match app.line.key(ck) {
-                edit::Act::Continue => {}
+                edit::Act::Continue => follow_cmd_list(app, before),
                 edit::Act::Send => return send_focused(app),
                 edit::Act::Leave => {
                     app.mode = InputMode::Normal;
@@ -873,6 +874,17 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             open_layout(app, &l);
             return Flow::Continue;
         }
+        slash::Cmd::Help(word) => {
+            if crate::helpcmd::run(app, word.as_deref()) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
+        slash::Cmd::Unknown(word) => {
+            // a `/word` that is no command would post as chat text: say so, keep the draft, send nothing
+            app.status = Some(crate::helpcmd::unknown(&word));
+            return Flow::Continue;
+        }
         slash::Cmd::Quit => return Flow::Quit,
         slash::Cmd::Usage(u) => {
             // keep the draft so the channel can just be appended
@@ -1278,6 +1290,11 @@ fn list_key(app: &mut App, code: KeyCode) -> bool {
     let Some(p) = app.tab_pick.as_mut() else {
         return false;
     };
+    // tab on the one command left picks it: there is nowhere else for tab to go
+    let code = match code {
+        KeyCode::Tab if p.single() && p.is_cmds() => KeyCode::Enter,
+        c => c,
+    };
     match code {
         KeyCode::Tab | KeyCode::Down => p.step(1),
         KeyCode::BackTab | KeyCode::Up => p.step(-1),
@@ -1294,6 +1311,29 @@ fn list_key(app: &mut App, code: KeyCode) -> bool {
         }
     }
     true
+}
+
+/// the command list follows the box: a `/word` at the start of the line opens it and narrows it as
+/// the word grows; a space, a cursor out of the word, or no match closes it. `before` is the text
+/// ahead of the key: a key that left the text alone (esc closed the list, an arrow) never reopens one.
+fn follow_cmd_list(app: &mut App, before: String) {
+    let text = app.line.text();
+    let open = app.tab_pick.as_ref().is_some_and(|p| p.is_cmds());
+    if text == before && !open {
+        return;
+    }
+    if app.line.mode() != edit::Mode::Insert {
+        if open {
+            app.tab_pick = None;
+        }
+        return;
+    }
+    match crate::tablist::Pick::open_cmds(&text, app.line.cursor(), app.focus) {
+        Some(p) if text != before || !open => app.tab_pick = Some(p),
+        Some(_) => {}
+        None if open => app.tab_pick = None,
+        None => {}
+    }
 }
 
 /// one tab press: start or continue a completion walk over the focused
@@ -1538,6 +1578,7 @@ mod send_tests {
     use serde_json::json;
     use std::sync::mpsc::{channel, Receiver, Sender};
     use std::time::{Duration, Instant};
+    const ROWS_MAX: usize = crate::tablist::ROWS;
 
     /// a live-mode app: tab 0 twitch xqc, 1 kick kripp, 2 youtube vid1, with the
     /// relay's outbound queue in hand to count what leaves.
@@ -1893,6 +1934,191 @@ mod send_tests {
         press(&mut a, KeyCode::Char('z'), KeyModifiers::NONE);
         assert!(a.tab_pick.is_none());
         assert_eq!(a.line.text(), "pogz");
+    }
+
+    /// the person types `text` a key at a time (the real path: the list follows each one).
+    fn keys(a: &mut App, text: &str) {
+        for c in text.chars() {
+            press(a, KeyCode::Char(c), KeyModifiers::NONE);
+        }
+    }
+
+    /// what the open list shows, one string per row.
+    fn rows(a: &App) -> Vec<String> {
+        a.tab_pick
+            .as_ref()
+            .map(|p| {
+                p.lines(120)
+                    .iter()
+                    .map(|l| l.spans[0].content.to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// the words of the local note rows in the focused tab.
+    fn notes(a: &App) -> Vec<String> {
+        a.channels[a.focus]
+            .messages
+            .iter()
+            .filter_map(|m| m.note.as_ref().map(|n| n.what.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn a_slash_opens_the_command_list_and_it_narrows_as_you_type() {
+        let (mut a, rx, trx, _ntx) = merged();
+        keys(&mut a, "/");
+        assert!(a.tab_pick.is_some(), "a slash at the start opens the list");
+        assert_eq!(rows(&a).len(), ROWS_MAX, "all of them, the window shows 8");
+        keys(&mut a, "ti");
+        let r = rows(&a);
+        assert!(r[0].contains("/timeout <user> [10m|1h] [reason]"), "{r:?}");
+        assert!(r[0].contains(tr("slash.d_timeout")), "{r:?}");
+        assert_eq!(r.len(), 3, "narrowed to what holds `ti`: {r:?}");
+        keys(&mut a, "x");
+        assert!(a.tab_pick.is_none(), "nothing matches: no list");
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+        // a slash that is not the first character opens nothing
+        typed(&mut a, "");
+        keys(&mut a, "hi /ti");
+        assert!(a.tab_pick.is_none());
+    }
+
+    #[test]
+    fn aliases_match_and_prefixes_come_before_contains() {
+        let (mut a, _rx, _trx, _ntx) = merged();
+        keys(&mut a, "/lea");
+        assert!(rows(&a)[0].starts_with(" /part"), "leave is part's alias");
+        typed(&mut a, "");
+        keys(&mut a, "/bl");
+        let r = rows(&a);
+        assert!(
+            r[0].starts_with(" /block ") && r[1].starts_with(" /blocked"),
+            "{r:?}"
+        );
+        assert!(r[2].starts_with(" /unblock"), "contains comes last: {r:?}");
+    }
+
+    #[test]
+    fn enter_on_the_list_fills_the_command_and_never_sends() {
+        let (mut a, rx, trx, _ntx) = merged();
+        keys(&mut a, "/ti");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "/timeout ");
+        assert!(a.tab_pick.is_none(), "the list closes on the pick");
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+        assert!(notes(&a).is_empty());
+        // arrows move, and enter takes the row under the pick
+        typed(&mut a, "");
+        keys(&mut a, "/un");
+        press(&mut a, KeyCode::Down, KeyModifiers::NONE);
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "/unban ");
+    }
+
+    #[test]
+    fn tab_picks_the_one_command_left_and_walks_when_there_are_more() {
+        let (mut a, _rx, _trx, _ntx) = merged();
+        keys(&mut a, "/ment");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "/mentions ");
+        typed(&mut a, "");
+        keys(&mut a, "/un");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.tab_pick.as_ref().map(|p| p.sel()), Some(1), "tab moves");
+        assert_eq!(a.line.text(), "/un");
+    }
+
+    #[test]
+    fn esc_closes_the_command_list_and_keeps_the_text() {
+        let (mut a, _rx, _trx, _ntx) = merged();
+        keys(&mut a, "/ti");
+        press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none());
+        assert_eq!(a.line.text(), "/ti");
+        assert!(
+            a.mode == InputMode::Insert,
+            "esc closed the list, not the box"
+        );
+        // moving the cursor does not bring it back; typing does
+        press(&mut a, KeyCode::Left, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none());
+        press(&mut a, KeyCode::End, KeyModifiers::NONE);
+        keys(&mut a, "m");
+        assert!(a.tab_pick.is_some());
+    }
+
+    #[test]
+    fn a_space_after_the_command_closes_the_list_and_enter_sends_as_before() {
+        let (mut a, rx, trx, _ntx) = merged();
+        keys(&mut a, "/me");
+        assert!(a.tab_pick.is_some());
+        keys(&mut a, " ");
+        assert!(a.tab_pick.is_none(), "a space after the name closes it");
+        keys(&mut a, "waves");
+        assert!(a.tab_pick.is_none());
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.line.is_empty(), "the line went");
+        assert_eq!(trx.try_iter().count(), 1, "twitch got /me waves");
+        assert_eq!(rx.try_iter().count(), 1, "and so did kick");
+    }
+
+    #[test]
+    fn help_prints_into_the_tab_as_local_rows_and_sends_nothing() {
+        let (mut a, rx, trx, _ntx) = merged();
+        typed(&mut a, "/help");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.line.is_empty());
+        let n = notes(&a);
+        assert!(n.contains(&tr("slash.g_mod").to_string()));
+        assert!(n.iter().any(|r| r.contains("/join <channel>")));
+        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 6);
+        assert!(a.channels[0].messages.iter().all(|m| m.extra.local));
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+        typed(&mut a, "/help timeout");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(
+            notes(&a).last().map(String::as_str),
+            Some("  silence someone for a while (default 10m)")
+        );
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+    }
+
+    #[test]
+    fn a_word_that_is_no_command_is_refused_and_the_text_stays() {
+        let (mut a, rx, trx, _ntx) = merged();
+        keys(&mut a, "/vip bob");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "/vip bob", "the draft stays in the box");
+        assert_eq!(
+            a.status.as_deref(),
+            Some("/vip is not a command — /help lists them")
+        );
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+        assert!(notes(&a).is_empty());
+        // `//` still sends a literal slash line
+        typed(&mut a, "//vip bob");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(trx.try_iter().count(), 1);
+    }
+
+    #[test]
+    fn the_table_and_the_composer_agree_on_the_mod_commands() {
+        use heatsync_core::cmds::{Route, TABLE};
+        for s in TABLE.iter().filter(|s| s.route == Route::Mod) {
+            for n in std::iter::once(&s.name).chain(s.aliases) {
+                assert!(
+                    modcmd::parse(&format!("/{n} bob"), |_| None).is_some(),
+                    "/{n} is a mod row the composer does not run"
+                );
+            }
+        }
+        // and the composer runs nothing the table does not list
+        for s in TABLE.iter().filter(|s| s.route != Route::Mod) {
+            assert!(modcmd::parse(&format!("/{} bob", s.name), |_| None).is_none());
+        }
+        assert!(modcmd::parse("/vip bob", |_| None).is_none());
     }
 
     #[test]

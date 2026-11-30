@@ -10,6 +10,7 @@
 pub mod block;
 pub mod blockid;
 pub mod clip;
+pub mod cmds;
 pub mod complete;
 pub mod dupe;
 pub mod edit;

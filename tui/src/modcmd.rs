@@ -25,14 +25,16 @@ pub fn parse(line: &str, last_id_of: impl Fn(&str) -> Option<String>) -> Option<
         return None; // `//x` is an escaped literal
     }
     let mut it = body.split_whitespace();
-    let verb = it.next()?.to_lowercase();
+    // the verb is a mod command only if the table says so (aliases resolve to the name)
+    let spec = heatsync_core::cmds::find(it.next()?)
+        .filter(|s| s.route == heatsync_core::cmds::Route::Mod)?;
     let first = it.next();
-    match verb.as_str() {
+    match spec.name {
         "ban" => Some(match first.and_then(login) {
             Some(u) => Parsed::Run(ModAction::Ban, u),
             None => Parsed::Usage(tr("input.usage_ban")),
         }),
-        "unban" | "untimeout" => Some(match first.and_then(login) {
+        "unban" => Some(match first.and_then(login) {
             Some(u) => Parsed::Run(ModAction::Unban, u),
             None => Parsed::Usage(tr("input.usage_unban")),
         }),

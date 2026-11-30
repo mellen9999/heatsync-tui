@@ -21,6 +21,7 @@ mod feed;
 mod fill;
 mod followlog;
 mod held;
+mod helpcmd;
 mod hsauth;
 mod http;
 mod input;

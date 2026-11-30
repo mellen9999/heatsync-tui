@@ -1,16 +1,30 @@
-//! tab opens the emote list (the `L` setting): with it on, tab on a word of 2+ letters lists the
-//! emotes that match above the box instead of completing in place. arrows / tab move, enter picks,
-//! esc closes — the same as the site's list, the extension's and the desktop app's.
+//! the list above the box, for two things: the emotes that match the word under the cursor (tab, with
+//! the `L` setting on), and the commands that match a `/word` at the start of the line (always).
+//! arrows / tab move, enter picks, esc closes — the same as the site's list, the extension's and the
+//! desktop app's.
 
 use crate::palette;
+use heatsync_core::cmds;
 use heatsync_core::complete::{Completion, Ranked};
+use heatsync_core::i18n::tr;
 use ratatui::text::{Line, Span};
+use unicode_width::UnicodeWidthStr;
 
 /// rows the list shows at most.
 pub(crate) const ROWS: usize = 8;
 
+/// what the list offers.
+enum Src {
+    Emotes(Completion),
+    /// the commands for the first word: the chars it spans, and what each row shows.
+    Cmds {
+        span: (usize, usize),
+        rows: Vec<(String, String, String)>,
+    },
+}
+
 pub(crate) struct Pick {
-    comp: Completion,
+    src: Src,
     sel: usize,
     /// the line and tab it was opened on: if either moves by anything but its own keys, it is stale.
     seen: (String, usize),
@@ -27,10 +41,62 @@ impl Pick {
     ) -> Option<Pick> {
         let comp = Completion::build(text, cursor, emotes, std::iter::empty())?;
         Some(Pick {
-            comp,
+            src: Src::Emotes(comp),
             sel: 0,
             seen: (text.to_string(), focus),
         })
+    }
+
+    /// the commands matching the `/word` the line starts with, while the cursor is still in that
+    /// word; None when the line is not that (a space after it, `//`, no match).
+    pub fn open_cmds(text: &str, cursor: usize, focus: usize) -> Option<Pick> {
+        let word = text
+            .strip_prefix('/')?
+            .split_whitespace()
+            .next()
+            .unwrap_or("");
+        let end = 1 + word.chars().count();
+        if text.starts_with("//")
+            || cursor > end
+            || text.chars().nth(1).is_some_and(char::is_whitespace)
+        {
+            return None;
+        }
+        let found = cmds::matching(word);
+        if found.is_empty() {
+            return None;
+        }
+        // the space the pick leaves behind is the one already there, if there is one
+        let hi = end + usize::from(text.chars().nth(end) == Some(' '));
+        let rows = found
+            .iter()
+            .map(|s| (format!("/{} ", s.name), s.usage(), tr(s.desc).to_string()))
+            .collect();
+        Some(Pick {
+            src: Src::Cmds {
+                span: (0, hi),
+                rows,
+            },
+            sel: 0,
+            seen: (text.to_string(), focus),
+        })
+    }
+
+    /// the list of commands, not emotes.
+    pub fn is_cmds(&self) -> bool {
+        matches!(self.src, Src::Cmds { .. })
+    }
+
+    fn len(&self) -> usize {
+        match &self.src {
+            Src::Emotes(c) => c.items().len(),
+            Src::Cmds { rows, .. } => rows.len(),
+        }
+    }
+
+    /// the pick of a list with one row is the only thing tab can mean.
+    pub fn single(&self) -> bool {
+        self.len() == 1
     }
 
     /// still the line and tab it was opened on.
@@ -39,38 +105,53 @@ impl Pick {
     }
 
     pub fn step(&mut self, dir: i32) {
-        let n = self.comp.items().len();
+        let n = self.len();
         self.sel = (self.sel + n).saturating_add_signed(dir as isize) % n;
     }
 
     /// the pick, as the span of the line to replace: (lo, hi, name).
-    pub fn take(mut self) -> (usize, usize, String) {
-        let (lo, hi, s) = self.comp.choose(self.sel);
-        (lo, hi, s.to_string())
+    pub fn take(self) -> (usize, usize, String) {
+        match self.src {
+            Src::Emotes(mut c) => {
+                let (lo, hi, s) = c.choose(self.sel);
+                (lo, hi, s.to_string())
+            }
+            Src::Cmds { span, rows } => (span.0, span.1, rows[self.sel].0.clone()),
+        }
     }
 
     /// rows the list takes above the box.
     pub fn height(&self) -> u16 {
-        self.comp.items().len().min(ROWS) as u16
+        self.len().min(ROWS) as u16
     }
 
     /// the visible rows, the pick reversed; the window follows it.
     pub fn lines(&self, w: u16) -> Vec<Line<'static>> {
-        let items = self.comp.items();
-        let rows = items.len().min(ROWS);
+        let rows = self.len().min(ROWS);
         let first = (self.sel + 1).saturating_sub(rows);
-        items
-            .iter()
-            .enumerate()
-            .skip(first)
-            .take(rows)
-            .map(|(i, name)| {
+        // commands line up in two columns: the usage, then what it does
+        let col = match &self.src {
+            Src::Cmds { rows, .. } => rows.iter().map(|r| r.1.width()).max().unwrap_or(0).min(34),
+            Src::Emotes(_) => 0,
+        };
+        (first..first + rows)
+            .map(|i| {
                 let st = if i == self.sel {
                     palette::SEL
                 } else {
                     palette::TEXT
                 };
-                let text: String = format!(" {name}").chars().take(w as usize).collect();
+                let text = match &self.src {
+                    Src::Emotes(c) => format!(" {}", c.items()[i]),
+                    Src::Cmds { rows, .. } => {
+                        let (_, usage, desc) = &rows[i];
+                        format!(
+                            " {usage}{}  {desc}",
+                            " ".repeat(col.saturating_sub(usage.width()))
+                        )
+                    }
+                };
+                let text: String = text.chars().take(w as usize).collect();
                 Line::from(Span::styled(text, st))
             })
             .collect()

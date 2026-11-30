@@ -51,7 +51,7 @@ heatsync-tui login                             # pair this terminal (see login)
 ```
 
 keys (press `?` in the app for this list): `j`/`k` (or `h`/`l`) switch channel · `enter` on the mentions tab: go to where the newest came from ·
-`i` compose · `o` pick a live channel (opens a temp tab, underlined) · `s` keep the temp tab · `m` manage · `x` close · `T` move tab bar · `v` message cursor (`j`/`k` `ctrl-d`/`ctrl-u` `g`/`G` move · `r` reply · `y` yank · `d` delete · `b` block an emote on the line · `esc` back) · `t` timestamps · `B` big emote-only lines · `E` 7tv personal emotes · `L` tab opens the emote list · `P` hide the pinned message · `space` pause · `q` quit.
+`i` compose · `o` pick a live channel (opens a temp tab, underlined) · `s` keep the temp tab · `m` manage · `x` close · `T` move tab bar · `v` message cursor (`j`/`k` `ctrl-d`/`ctrl-u` `g`/`G` move · `r` reply · `y` yank · `d` delete · `b` block an emote on the line · `esc` back) · `t` timestamps · `B` big emote-only lines · `E` 7tv personal emotes · `L` tab opens the emote list · `/` in the box lists the commands · `P` hide the pinned message · `space` pause · `q` quit.
 open channels + tab-bar position persist in `~/.config/heatsync/config`.
 
 ## language
@@ -89,6 +89,9 @@ open with `/mentions`, `/feed`, `/whispers` — they pin left and stay open next
 | feed | the live heatsync feed | type to post an OP · `r` on a row (cursor mode) replies to it |
 | whispers | twitch whispers + heatsync dms, history loads on open | `r` on a row fills in `/w <them> ` or `/dm <them> ` |
 
+- type `/` as the first thing in the box and the commands list above the box, narrowing as you type (`/ti` → `/timeout`; names and other names both match, names that start with it first). tab or the arrows move, `enter` fills the command and a space into the box (it never sends), `esc` closes and leaves your text; a space after the name closes it, and then `enter` sends as always. tab on the one command left picks it. every command shows, whether or not you can use it yet
+- `/help` prints every command into the tab you're in (only you see it, nothing is sent) · `/help <command>` prints that one's usage. a `/word` that isn't a command is refused with a line and stays in the box, so it never lands in chat as text: `//word` sends it on purpose. `/me <text>` goes out as typed
+- `/ban <user>` · `/unban <user>` · `/timeout <user> [10m|1h] [reason]` · `/delete <user|message-id>` run as real mod actions through heatsync (needs the `mod` permission)
 - `/open <channel>` look at a stream in the one temp tab (underlined, never saved, replaced by the next look); `/keep` or `s` saves it, and so does a send that lands. `/join` always saves
 - `/layout <heatsync.org/m/ link>` load a shared layout · `/sharelayout` (`/sl`) share yours
 - `/block <emote>` hide that exact emote (not every emote with the name) · `/unblock <emote>` · `/blocked` lists them. kept in `~/.config/heatsync/config`; logged in, your heatsync account gets them too, so the extension agrees. logged in it says `blocked <emote>` once the account has it, and if the account won't take it, it takes the change back and says `couldn't block <emote> — try again`

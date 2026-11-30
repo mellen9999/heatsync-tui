@@ -1,12 +1,9 @@
 //! slash commands typed in the composer, the way every chat client does it.
 //!
-//! the rule that matters: we only claim commands a CLIENT owns — joining,
-//! parting, quitting, and the heatsync-only /w /dm /op /re (twitch dropped
-//! chat-line whispers, so `/w` has nothing else to mean). everything else is the platform's (`/ban`, `/timeout`,
-//! `/me`, `/vip`, `/raid` …) and goes out verbatim, so moderating from here
-//! behaves exactly like typing into twitch or kick directly. claiming a name
-//! the platform also uses would silently break a mod action, which is why the
-//! list below is short and stays short.
+//! every command lives in `cmds::TABLE`; a verb is resolved through it and nowhere else. `/me` and
+//! the mod commands (`/ban /unban /timeout /delete`) come back as `Send` for the composer to route.
+//! a `/word` that is in no table row is `Unknown` and is never sent: twitch and kick post it as
+//! plain chat text, so `/vip bob` would land in the room as a line. `//x` sends a literal `/x`.
 
 /// one change to your own heatsync emotes: `/emote add|rm|mv|undo`.
 #[derive(Debug, PartialEq)]
@@ -58,6 +55,10 @@ pub enum Cmd {
     Share,
     /// `/layout <link>` — open the channels in a share link.
     Layout(String),
+    /// `/help` lists every command; `/help <command>` explains one.
+    Help(Option<String>),
+    /// a `/word` that is no command (`/xyz`, as typed): refused here, never sent.
+    Unknown(String),
     /// send these bytes to the platform as an ordinary message.
     Send(String),
     /// a client command we recognise but that was typed without its argument.
@@ -79,8 +80,17 @@ pub fn parse(input: &str) -> Cmd {
     let mut it = body.splitn(2, char::is_whitespace);
     let verb = it.next().unwrap_or_default().to_lowercase();
     let arg = it.next().map(str::trim).filter(|s| !s.is_empty());
-    match verb.as_str() {
-        "join" | "j" => match arg {
+    if verb.is_empty() {
+        return Cmd::Send(line.to_string()); // a bare slash is just text
+    }
+    let Some(spec) = crate::cmds::find(&verb) else {
+        return Cmd::Unknown(format!("/{verb}"));
+    };
+    if spec.route != crate::cmds::Route::Ours {
+        return Cmd::Send(line.to_string());
+    }
+    match spec.name {
+        "join" => match arg {
             Some(a) => Cmd::Join(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_join")),
         },
@@ -89,39 +99,39 @@ pub fn parse(input: &str) -> Cmd {
             None => Cmd::Usage(crate::i18n::tr("slash.usage_open")),
         },
         "keep" => Cmd::Keep,
-        "part" | "leave" | "close" => Cmd::Part(arg.map(str::to_string)),
-        "quit" | "q" | "exit" => Cmd::Quit,
-        "mentions" | "feed" | "whispers" => match crate::TabKind::parse(&verb) {
+        "part" => Cmd::Part(arg.map(str::to_string)),
+        "quit" => Cmd::Quit,
+        "mentions" | "feed" | "whispers" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
         },
-        "w" | "whisper" | "dm" => {
+        "w" | "dm" => {
             let mut p = arg.unwrap_or_default().splitn(2, char::is_whitespace);
             let to = p.next().unwrap_or_default();
             let text = p.next().map(str::trim).unwrap_or_default();
-            match (verb == "dm", to.is_empty() || text.is_empty()) {
-                (_, true) if verb == "dm" => Cmd::Usage(crate::i18n::tr("slash.usage_dm")),
-                (_, true) => Cmd::Usage(crate::i18n::tr("slash.usage_w")),
+            match (spec.name == "dm", to.is_empty() || text.is_empty()) {
+                (true, true) => Cmd::Usage(crate::i18n::tr("slash.usage_dm")),
+                (false, true) => Cmd::Usage(crate::i18n::tr("slash.usage_w")),
                 (true, _) => Cmd::Dm(to.into(), text.into()),
                 _ => Cmd::Whisper(to.into(), text.into()),
             }
         }
-        "block" | "blockemote" => match arg {
+        "block" => match arg {
             Some(a) => Cmd::Block(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_block")),
         },
-        "unblock" | "unblockemote" => match arg {
+        "unblock" => match arg {
             Some(a) => Cmd::Unblock(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_unblock")),
         },
-        "blocked" | "blocks" => Cmd::Blocked,
+        "blocked" => Cmd::Blocked,
         "emote" => emote_op(arg),
         "emotes" => match arg.map(str::to_lowercase).as_deref() {
             None => Cmd::Emotes,
             Some("refresh") => Cmd::EmotesRefresh,
             Some(_) => Cmd::Usage(crate::i18n::tr("slash.usage_emotes")),
         },
-        "sharelayout" | "sl" | "share" => Cmd::Share,
+        "sharelayout" => Cmd::Share,
         "layout" => match arg {
             Some(a) => Cmd::Layout(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_layout")),
@@ -134,8 +144,9 @@ pub fn parse(input: &str) -> Cmd {
             Some(a) => Cmd::Re(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_re")),
         },
-        // not ours — the platform's problem, and it must arrive untouched.
-        _ => Cmd::Send(line.to_string()),
+        "help" => Cmd::Help(arg.map(str::to_string)),
+        // a table row with no arm here is a bug the parity test names.
+        _ => Cmd::Unknown(format!("/{verb}")),
     }
 }
 
@@ -292,30 +303,67 @@ mod tests {
         assert_eq!(parse("/Quit"), Cmd::Quit);
     }
 
-    /// the one that must never regress: claiming a platform command would break
-    /// moderating from the TUI, silently.
+    /// `/me` and the mod commands reach the composer's own routing untouched.
     #[test]
-    fn platform_commands_pass_through_untouched() {
+    fn me_and_the_mod_commands_come_back_as_send() {
         for line in [
             "/ban someguy",
             "/timeout someguy 600 spam",
             "/me waves",
-            "/vip friend",
             "/unban someguy",
-            "/mod someguy",
+            "/delete someguy",
+        ] {
+            assert_eq!(parse(line), Cmd::Send(line.into()), "{line}");
+        }
+    }
+
+    /// a word that is no command is never handed on as chat text.
+    #[test]
+    fn a_word_that_is_no_command_is_refused_not_sent() {
+        for line in [
+            "/vip friend",
             "/raid xqc",
             "/clear",
             "/slow 30",
-            "/emoteonly",
-            "/followers 10m",
-            "/announce hello chat",
+            "/xyz",
+            "/Xyz hi",
         ] {
-            assert_eq!(
-                parse(line),
-                Cmd::Send(line.into()),
-                "{line} must reach the platform"
-            );
+            let want = format!("/{}", line[1..].split(' ').next().unwrap().to_lowercase());
+            assert_eq!(parse(line), Cmd::Unknown(want), "{line}");
         }
+    }
+
+    /// every row of the table parses as itself (by name and every alias), and none is `Unknown`
+    /// or sent when it is ours: a command in the table with no arm, or an arm with no row, fails here.
+    #[test]
+    fn every_table_row_is_dispatched_and_nothing_else_is() {
+        use crate::cmds::{Route, TABLE};
+        for s in TABLE {
+            for n in std::iter::once(&s.name).chain(s.aliases) {
+                for line in [
+                    format!("/{n}"),
+                    format!("/{n} a b c"),
+                    format!("/{}", n.to_uppercase()),
+                ] {
+                    match (s.route, parse(&line)) {
+                        (_, Cmd::Unknown(u)) => {
+                            panic!("{line} is in the table but dispatched as unknown {u}")
+                        }
+                        (Route::Ours, Cmd::Send(t)) => panic!("{line} is ours but was sent: {t}"),
+                        (Route::Mod | Route::Say, c) => {
+                            assert!(matches!(c, Cmd::Send(_)), "{line}: {c:?}")
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn help_takes_a_command_or_nothing() {
+        assert_eq!(parse("/help"), Cmd::Help(None));
+        assert_eq!(parse("/help  join "), Cmd::Help(Some("join".into())));
     }
 
     #[test]
