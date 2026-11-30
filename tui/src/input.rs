@@ -1287,9 +1287,15 @@ pub(crate) fn drop_stale_list(app: &mut App) -> bool {
 /// a key while the emote list is open: tab / arrows move, enter picks, esc closes.
 /// false = not a list key — the list closes and the key goes on to type.
 fn list_key(app: &mut App, code: KeyCode) -> bool {
+    let text = app.line.text();
     let Some(p) = app.tab_pick.as_mut() else {
         return false;
     };
+    // the box already is the command, whole: enter closes the list and sends as it does with none
+    if code == KeyCode::Enter && p.runs_as_typed(&text) {
+        app.tab_pick = None;
+        return false;
+    }
     // tab on the one command left picks it: there is nowhere else for tab to go
     let code = match code {
         KeyCode::Tab if p.single() && p.is_cmds() => KeyCode::Enter,
@@ -2018,6 +2024,34 @@ mod send_tests {
     }
 
     #[test]
+    fn enter_on_a_whole_command_that_needs_nothing_runs_it_in_one_press() {
+        let (mut a, rx, trx, _ntx) = merged();
+        keys(&mut a, "/mentions");
+        assert!(a.tab_pick.is_some());
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.line.is_empty(), "it ran, not just filled");
+        assert!(a.tab_pick.is_none());
+        assert_eq!(a.channels[a.focus].kind, heatsync_core::TabKind::Mentions);
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+        // an alias typed whole counts the same
+        let (mut a, _rx, _trx, _ntx) = merged();
+        keys(&mut a, "/exit");
+        let k = crossterm::event::KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+        assert!(handle_key(&mut a, k) == Flow::Quit);
+    }
+
+    #[test]
+    fn enter_on_a_whole_command_that_needs_an_argument_fills_a_space_and_keeps_the_box() {
+        let (mut a, rx, trx, _ntx) = merged();
+        keys(&mut a, "/join");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "/join ");
+        assert!(a.tab_pick.is_none());
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+        assert!(a.status.is_none(), "nothing ran");
+    }
+
+    #[test]
     fn tab_picks_the_one_command_left_and_walks_when_there_are_more() {
         let (mut a, _rx, _trx, _ntx) = merged();
         keys(&mut a, "/ment");
@@ -2080,7 +2114,7 @@ mod send_tests {
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(
             notes(&a).last().map(String::as_str),
-            Some("  silence someone for a while (default 10m)")
+            Some(format!("  {}", tr("slash.d_timeout")).as_str())
         );
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
     }

@@ -20,6 +20,8 @@ enum Src {
     Cmds {
         span: (usize, usize),
         rows: Vec<(String, String, String)>,
+        /// the command behind each row
+        specs: Vec<&'static cmds::Spec>,
     },
 }
 
@@ -76,10 +78,26 @@ impl Pick {
             src: Src::Cmds {
                 span: (0, hi),
                 rows,
+                specs: found,
             },
             sel: 0,
             seen: (text.to_string(), focus),
         })
+    }
+
+    /// the box already holds the highlighted command whole (its name or an alias) and it needs no
+    /// argument: nothing is left to complete, so enter should run it.
+    pub fn runs_as_typed(&self, text: &str) -> bool {
+        let Src::Cmds { specs, .. } = &self.src else {
+            return false;
+        };
+        let s = specs[self.sel];
+        let typed = text.trim().to_lowercase();
+        let alone = s.args.is_empty() || s.args.starts_with('[');
+        alone
+            && std::iter::once(&s.name)
+                .chain(s.aliases)
+                .any(|n| typed == format!("/{n}"))
     }
 
     /// the list of commands, not emotes.
@@ -116,7 +134,7 @@ impl Pick {
                 let (lo, hi, s) = c.choose(self.sel);
                 (lo, hi, s.to_string())
             }
-            Src::Cmds { span, rows } => (span.0, span.1, rows[self.sel].0.clone()),
+            Src::Cmds { span, rows, .. } => (span.0, span.1, rows[self.sel].0.clone()),
         }
     }
 
