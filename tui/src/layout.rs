@@ -310,6 +310,14 @@ impl Rows {
         self.row_start = self.col.min(self.maxw);
     }
 
+    /// a cutout never sits in a row's first column (it would touch the terminal's own
+    /// black and read as a notch in the bar): one cell of fill goes in first.
+    fn fill_gap(&mut self) {
+        if self.col == 0 {
+            self.prefix(Span::raw(" "), 1);
+        }
+    }
+
     fn at_row_start(&self) -> bool {
         self.col == self.row_start
     }
@@ -407,6 +415,9 @@ impl Rows {
         if self.col + ww > self.maxw {
             // wider than a row: the plain splitter, in the word's own style
             return self.word(&whole, parts[0].1);
+        }
+        if self.cut && parts[0].1.bg == Some(Color::Black) {
+            self.fill_gap();
         }
         for (i, (t, style)) in parts.iter().enumerate() {
             let s = if i == 0 && !self.at_row_start() {
@@ -614,6 +625,7 @@ fn tagged_parts<'a>(
 fn name(b: &mut Rows, user: &str, color: Color, paint: Option<&Paint>) {
     let mut bold = Style::default().add_modifier(Modifier::BOLD);
     if b.cut {
+        b.fill_gap();
         bold = crate::fill::cutout(bold);
     }
     let Some(p) = paint.filter(|_| truecolor()) else {
@@ -1070,6 +1082,41 @@ mod wrap_tests {
     }
 
     #[test]
+    fn a_cutout_never_sits_in_the_first_column() {
+        use heatsync_core::{Note, NoteKind};
+        let set = EmoteSet::new();
+        let mut m = msg("went offline");
+        m.user = "bob".into();
+        m.note = Some(Note {
+            kind: NoteKind::Offline,
+            what: "x".into(),
+        });
+        let rows = layout_message(&m, &set, EmoteMode::Text, 40, &Look::default());
+        let first = &rows[0].line.spans[0];
+        assert_ne!(first.style.bg, Some(Color::Black));
+        assert!(first.content.starts_with(' '));
+        let name = rows[0]
+            .line
+            .spans
+            .iter()
+            .find(|s| s.content == "bob")
+            .unwrap();
+        assert_eq!(name.style.bg, Some(Color::Black));
+        // a badge in front: nothing moves
+        m.note = None;
+        m.extra.first = true;
+        m.badges = vec![heatsync_core::Badge {
+            kind: heatsync_core::BadgeKind::Moderator,
+            ver: 0,
+            set: "",
+            wire_ver: "",
+            count: 0,
+        }];
+        let rows = layout_message(&m, &set, EmoteMode::Text, 40, &Look::default());
+        assert!(!flat(&rows)[0].starts_with(' '), "{:?}", flat(&rows));
+    }
+
+    #[test]
     fn a_link_word_is_blue_and_underlined_and_the_rest_is_not() {
         let set = EmoteSet::new();
         let rows = layout_message(
@@ -1183,8 +1230,8 @@ mod wrap_tests {
         m.extra.action = true;
         m.extra.highlight = true;
         let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
-        assert_eq!(flat(&rows), ["u: hello ◇ first message"]);
-        let body = &rows[0].line.spans[2];
+        assert_eq!(flat(&rows), [" u: hello ◇ first message"]);
+        let body = &rows[0].line.spans[3];
         assert!(body.style.add_modifier.contains(Modifier::ITALIC));
         assert!(body.style.add_modifier.contains(Modifier::REVERSED));
         // a reply to one of my names pings even without an @.
@@ -1196,7 +1243,7 @@ mod wrap_tests {
             ..Look::default()
         };
         let rows = layout_message(&r, &set, EmoteMode::Text, 60, &look);
-        assert!(flat(&rows)[1].starts_with("u▌ "));
+        assert!(flat(&rows)[1].starts_with(" u▌ "));
     }
 
     #[test]

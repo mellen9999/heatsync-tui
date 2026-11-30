@@ -257,3 +257,37 @@ fn events_and_this_apps_own_rows_teach_no_name() {
     b.note(&m);
     assert!(b.is_empty());
 }
+
+#[test]
+fn no_row_of_a_filled_line_starts_on_a_black_cutout() {
+    let b = book();
+    let tag = |p: Platform, n: &str, at: bool| {
+        let h = b.find(p, n, at)?;
+        Some(crate::layout::name_color(h.color.as_deref(), None))
+    };
+    let tagger: Tagger = &tag;
+    let look = Look {
+        tagged: Some(tagger),
+        ..Look::default()
+    };
+    let mut m = line(
+        Platform::Twitch,
+        "zed",
+        None,
+        "so many words here @Amy_T hi @Amy_T yo @Amy_T",
+    );
+    m.extra.first = true;
+    for w in [12, 16, 24] {
+        let rows = layout_message(
+            &m,
+            &EmoteSet::new(),
+            crate::layout::EmoteMode::Text,
+            w,
+            &look,
+        );
+        assert!(rows.len() > 1);
+        for r in &rows {
+            assert_ne!(r.line.spans[0].style.bg, Some(Color::Black));
+        }
+    }
+}
