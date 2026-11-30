@@ -263,7 +263,7 @@ fn no_row_of_a_filled_line_starts_on_a_black_cutout() {
     let b = book();
     let tag = |p: Platform, n: &str, at: bool| {
         let h = b.find(p, n, at)?;
-        Some(crate::layout::name_color(h.color.as_deref(), None))
+        Some(name_color(p, &h.user, h.color.as_deref(), None))
     };
     let tagger: Tagger = &tag;
     let look = Look {
