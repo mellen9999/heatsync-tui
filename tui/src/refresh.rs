@@ -268,7 +268,9 @@ impl State {
         for k in keys {
             if let Some(e) = self.entries.get_mut(k) {
                 // a room read within the cooldown waits it out: one trailing read keeps the last change
-                let at = e.fresh.map_or(now + wait, |t| (now + wait).max(t + OWNER_COOLDOWN));
+                let at = e
+                    .fresh
+                    .map_or(now + wait, |t| (now + wait).max(t + OWNER_COOLDOWN));
                 e.due = e.due.min(at);
                 armed += 1;
             }

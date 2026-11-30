@@ -26,7 +26,11 @@ impl Pick {
         emotes: impl FnOnce(&str) -> Ranked,
     ) -> Option<Pick> {
         let comp = Completion::build(text, cursor, emotes, std::iter::empty())?;
-        Some(Pick { comp, sel: 0, seen: (text.to_string(), focus) })
+        Some(Pick {
+            comp,
+            sel: 0,
+            seen: (text.to_string(), focus),
+        })
     }
 
     /// still the line and tab it was opened on.

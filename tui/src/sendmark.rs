@@ -112,10 +112,7 @@ pub(crate) fn retire(ch: &mut Channel, platform: Platform) -> bool {
 /// (their ✗ rows go; each send puts a fresh stand-in). one row per room, the newest: an older ✗ row of
 /// the same words stays, so a line is never posted twice to one room. a leg whose platform is in `skip`
 /// (no linked account) is left alone. the rows come back whole, to be put back if a leg cannot go.
-pub(crate) fn redo(
-    ch: &mut Channel,
-    skip: &std::collections::HashSet<Platform>,
-) -> Vec<Message> {
+pub(crate) fn redo(ch: &mut Channel, skip: &std::collections::HashSet<Platform>) -> Vec<Message> {
     let from = ch.messages.len().saturating_sub(WINDOW);
     let refused = |m: &Message| {
         matches!(m.extra.send, Some(SendMark::Refused(_))) && !skip.contains(&m.platform)

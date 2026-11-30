@@ -1901,7 +1901,10 @@ mod send_tests {
         a.tab_list = true;
         typed(&mut a, "pog");
         press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-        assert!(a.tab_pick.is_some() && !drop_stale_list(&mut a), "its own state is fresh");
+        assert!(
+            a.tab_pick.is_some() && !drop_stale_list(&mut a),
+            "its own state is fresh"
+        );
         // the text is replaced from outside (refused words handed back): the list goes, enter inserts nothing
         typed(&mut a, "something else");
         assert!(drop_stale_list(&mut a));
