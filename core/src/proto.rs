@@ -1544,8 +1544,9 @@ fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
 /// anything else → empty. public because the archive backfill reuses it.
 pub fn badges_from(v: Option<&Value>) -> Vec<Badge> {
     let mut out: Vec<Badge> = Vec::new();
-    let mut push = |name: &str, ver: u16| {
+    let mut push = |name: &str, ver: u16, count: u16| {
         if let Some(b) = Badge::from_name(name, ver) {
+            let b = Badge { count, ..b };
             if !out.iter().any(|e| e.kind == b.kind) {
                 out.push(b);
             }
@@ -1555,7 +1556,7 @@ pub fn badges_from(v: Option<&Value>) -> Vec<Badge> {
         Some(Value::String(s)) => {
             for part in s.split(',') {
                 let (name, ver) = part.split_once('/').unwrap_or((part, ""));
-                push(name.trim(), ver.trim().parse().unwrap_or(0));
+                push(name.trim(), ver.trim().parse().unwrap_or(0), 0);
             }
         }
         Some(Value::Array(arr)) => {
@@ -1566,7 +1567,12 @@ pub fn badges_from(v: Option<&Value>) -> Vec<Badge> {
                         Some(Value::String(s)) => s.parse().unwrap_or(0),
                         _ => 0,
                     };
-                    push(name, ver.min(u16::MAX as u64) as u16);
+                    let count = b.get("count").and_then(Value::as_u64).unwrap_or(0);
+                    push(
+                        name,
+                        ver.min(u16::MAX as u64) as u16,
+                        count.min(u16::MAX as u64) as u16,
+                    );
                 }
             }
         }

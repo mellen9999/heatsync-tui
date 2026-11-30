@@ -183,16 +183,50 @@ pub enum BadgeKind {
     Other(char),
 }
 
-/// a badge plus its version — for a subscriber, the months tier twitch sent.
+/// a badge plus what picks its picture: twitch's set id + version (a
+/// subscriber's version is its months tier), kick's count (a subscriber's is
+/// its months; 0 = the frame carried none).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Badge {
     pub kind: BadgeKind,
     pub ver: u16,
+    /// twitch's own set id when it is one we know ("subscriber", "bits-leader"…),
+    /// else "" — the key half of its picture in a channel's badge map.
+    pub set: &'static str,
+    pub count: u16,
 }
+
+/// the twitch badge sets we keep the id of — what a picture is looked up by.
+const SETS: &[&str] = &[
+    "broadcaster",
+    "moderator",
+    "vip",
+    "subscriber",
+    "founder",
+    "staff",
+    "admin",
+    "global_mod",
+    "partner",
+    "premium",
+    "turbo",
+    "bits",
+    "bits-leader",
+    "anonymous-cheerer",
+    "sub-gifter",
+    "sub-gift-leader",
+    "predictions",
+    "hype-train",
+    "artist-badge",
+];
 
 impl Badge {
     pub fn new(kind: BadgeKind) -> Badge {
-        Badge { kind, ver: 0 }
+        Badge {
+            kind,
+            ver: 0,
+            set: "",
+            count: 0,
+        }
     }
 
     /// a platform badge name (matched case-insensitively) + its version → our
@@ -221,7 +255,13 @@ impl Badge {
             "artist" | "artist-badge" => K::Artist,
             other => K::Other(other.chars().next().filter(|c| c.is_alphanumeric())?),
         };
-        Some(Badge { kind, ver })
+        let set = SETS.iter().find(|s| **s == lower).copied().unwrap_or("");
+        Some(Badge {
+            kind,
+            ver,
+            set,
+            count: 0,
+        })
     }
 
     /// single-cell glyph — badges must never widen a line by more than one
