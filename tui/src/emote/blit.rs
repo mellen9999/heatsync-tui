@@ -60,6 +60,7 @@ impl Blitter {
             }
         }
         self.last = next;
+        leaving.sort_by_key(|r| (r.y, r.x)); // the map's order is not stable
         Some(leaving)
     }
 
