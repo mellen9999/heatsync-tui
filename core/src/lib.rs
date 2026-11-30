@@ -599,6 +599,11 @@ impl Channel {
         msg.extra.stripe = self.next_stripe();
     }
 
+    /// lines not yet seen on this tab (a hidden line is not one).
+    pub fn unread_count(&self) -> u32 {
+        self.unread
+    }
+
     /// the tab's unread state.
     pub fn unread(&self) -> Unread {
         if self.pinged {

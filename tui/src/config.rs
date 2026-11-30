@@ -68,6 +68,8 @@ pub struct Config {
     /// a dark name colour is lifted until it reads on the zebra stripe (`readable=off` turns it off;
     /// on by default, like the desktop app, so only the off is written).
     pub readable: bool,
+    /// the number after a tab name (`tab_counter=unread|heat`; off by default, so only the others are written).
+    pub tab_counter: crate::tablabel::Counter,
     /// 7tv personal emotes on their owners' lines (`personal_emotes=off` turns
     /// them off; on by default, so only the off is written).
     pub personal_emotes: bool,
@@ -265,6 +267,7 @@ fn parse(text: &str) -> Config {
         badge_pics: true,
         zebra: true,
         readable: true,
+        tab_counter: Default::default(),
         personal_emotes: true,
         tab_list: false,
         mention_bell: crate::alert::Bell::Away,
@@ -298,6 +301,9 @@ fn parse(text: &str) -> Config {
                     }
                 }
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
+                "tab_counter" => {
+                    cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
+                }
                 "readable" => cfg.readable = flag(v).unwrap_or(cfg.readable),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
@@ -411,6 +417,9 @@ pub fn save(cfg: &Config) {
         if !cfg.readable {
             out.push_str("readable=off\n");
         }
+        if cfg.tab_counter != crate::tablabel::Counter::Off {
+            out.push_str(&format!("tab_counter={}\n", cfg.tab_counter.as_str()));
+        }
         if cfg.tab_list {
             out.push_str("tab_opens_list=on\n");
         }
@@ -452,6 +461,15 @@ pub fn save(cfg: &Config) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tab_number_is_off_by_default_and_reads_the_sites_three_values() {
+        use crate::tablabel::Counter;
+        assert_eq!(parse("").tab_counter, Counter::Off);
+        assert_eq!(parse("tab_counter=unread\n").tab_counter, Counter::Unread);
+        assert_eq!(parse("tab_counter=heat\n").tab_counter, Counter::Heat);
+        assert_eq!(parse("tab_counter=loud\n").tab_counter, Counter::Off);
+    }
 
     #[test]
     fn the_timestamp_format_defaults_24h_and_reads_the_sites_two_values() {

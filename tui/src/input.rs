@@ -325,6 +325,12 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             save_state(app);
             Flow::Continue
         }
+        KeyCode::Char('N') => {
+            app.tab_counter = app.tab_counter.next();
+            app.status = Some(tr(app.tab_counter.status_key()).into());
+            save_state(app);
+            Flow::Continue
+        }
         KeyCode::Char('T') => {
             app.tab_pos = app.tab_pos.next();
             save_state(app);

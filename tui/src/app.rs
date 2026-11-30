@@ -110,6 +110,8 @@ pub(crate) struct App {
     pub(crate) big_lines: bool,
     /// every other message on a gray stripe (`zebra=`, persisted, on by default).
     pub(crate) zebra: bool,
+    /// the number after a tab's name (`tab_counter=`, persisted, off by default).
+    pub(crate) tab_counter: crate::tablabel::Counter,
     /// badge pictures by room, and whether they are on (`badges=`, persisted, pictures by default).
     pub(crate) badges: crate::badgepics::BadgePics,
     /// 7tv personal emotes on the senders' own lines (`E`, persisted, on by default).

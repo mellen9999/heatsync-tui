@@ -203,7 +203,9 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                         name: &ch.name,
                         mid: "",
                         plus: &plus(ch),
-                        heat: ch.heat,
+                        count: &app
+                            .tab_counter
+                            .text(i == app.focus, ch.unread_count(), ch.heat),
                         temp: ch.temp,
                     },
                     Some(area.width),
@@ -231,7 +233,9 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                         name: &ch.name,
                         mid: &format!("·{}", ch.platform.tag()),
                         plus: &plus(ch),
-                        heat: ch.heat,
+                        count: &app
+                            .tab_counter
+                            .text(i == app.focus, ch.unread_count(), ch.heat),
                         temp: ch.temp,
                     },
                     None,
