@@ -1824,12 +1824,7 @@ mod alt_tests {
     #[test]
     fn f_in_the_cursor_follows_the_sender_and_typing_an_f_never_does() {
         use crate::hsauth::testkit::{client, Fake};
-        let f = Fake::new(
-            vec![serde_json::json!(200)]
-                .into_iter()
-                .map(|_| Ok((200, serde_json::json!({}))))
-                .collect(),
-        );
+        let f = Fake::new(vec![Ok((200, serde_json::json!({})))]);
         let mut a = cursor_on("hi");
         a.feed = crate::app::Feed::Live {
             rx: std::sync::mpsc::channel().1,
