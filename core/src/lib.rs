@@ -58,6 +58,14 @@ impl Platform {
             Platform::Youtube => "yt",
         }
     }
+
+    /// the most characters one line may carry there (the site's CHAT_MAX_LEN).
+    pub const fn max_chars(self) -> usize {
+        match self {
+            Platform::Twitch | Platform::Kick => 500,
+            Platform::Youtube => 200,
+        }
+    }
 }
 
 /// what a tab shows. special tabs are virtual — fed by the app, not by joining

@@ -20,6 +20,8 @@ pub const SEL: Style = Style::new().add_modifier(Modifier::REVERSED);
 pub const TAG: Style = Style::new().add_modifier(Modifier::REVERSED.union(Modifier::BOLD));
 /// status messages, errors, pending.
 /// a line you sent that the room turned down.
+/// text past what the platform takes (composer)
+pub const OVER: Style = Style::new().fg(Color::Red);
 pub const SEND_REFUSED: Style = Style::new().fg(Color::Red);
 pub const WARN: Style = Style::new().fg(Color::Yellow);
 pub const WARN_BOLD: Style = Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD);

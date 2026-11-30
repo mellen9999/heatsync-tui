@@ -12,7 +12,7 @@ use heatsync_core::scroll;
 use heatsync_core::TabKind;
 use heatsync_core::{Channel, Platform};
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::Modifier;
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
@@ -336,6 +336,16 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
             y += row.h;
         }
     }
+}
+
+/// `chars[range]` as spans: `base` up to char `over`, red from there on.
+fn runs(chars: &[char], range: std::ops::Range<usize>, over: usize, base: Style) -> Vec<Span<'static>> {
+    let cut = over.clamp(range.start, range.end);
+    [(range.start..cut, base), (cut..range.end, palette::OVER)]
+        .into_iter()
+        .filter(|(r, _)| !r.is_empty())
+        .map(|(r, st)| Span::styled(chars[r].iter().collect::<String>(), st))
+        .collect()
 }
 
 /// draw one planned row: the text line on the bottom row of its block, then the
@@ -678,11 +688,14 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             let at = app.line.cursor();
             let body = palette::TEXT;
             let block = palette::SEL;
-            let take = |r: std::ops::Range<usize>| -> String { chars[r].iter().collect() };
-            spans.push(Span::styled(take(0..at.min(chars.len())), body));
+            // past the platform's limit the words go red (site: composer char counter)
+            let legs: Vec<Platform> = crate::input::legs_here(app, ch).iter().map(|l| l.0).collect();
+            let over = heatsync_core::sendto::over_at(&app.line.text(), heatsync_core::sendto::limit(&legs))
+                .unwrap_or(chars.len());
+            spans.extend(runs(&chars, 0..at.min(chars.len()), over, body));
             if at < chars.len() {
-                spans.push(Span::styled(take(at..at + 1), block));
-                spans.push(Span::styled(take(at + 1..chars.len()), body));
+                spans.push(Span::styled(chars[at].to_string(), block));
+                spans.extend(runs(&chars, at + 1..chars.len(), over, body));
             } else {
                 spans.push(Span::styled(" ", block));
             }
@@ -916,5 +929,45 @@ mod big_draw_tests {
         // a word beside it: normal, and the line's text rides the block's bottom row
         let (cells, _) = draw("Kappa hi", 20);
         assert_eq!(norm(cells), norm(block(3..7, 0..2)));
+    }
+}
+
+#[cfg(test)]
+mod over_limit_tests {
+    use super::*;
+    use ratatui::backend::TestBackend;
+    use ratatui::style::Color;
+    use ratatui::Terminal;
+
+    /// the footer drawn for a typed line: the columns of every red cell.
+    fn red_cells(a: &App, w: u16) -> Vec<u16> {
+        let mut t = Terminal::new(TestBackend::new(w, 1)).unwrap();
+        t.draw(|f| draw_footer(f, f.area(), a, a.channels.len())).unwrap();
+        let buf = t.backend().buffer();
+        (0..w).filter(|&x| buf[(x, 0)].fg == Color::Red).collect()
+    }
+
+    fn typing(text: &str, focus: usize) -> App {
+        let mut a = crate::special::tests::app();
+        a.mode = InputMode::Insert;
+        a.focus = focus;
+        a.line.replace_range(0, 0, text);
+        a
+    }
+
+    #[test]
+    fn twitch_text_past_500_turns_red_and_the_rest_does_not() {
+        let a = typing(&"a".repeat(502), 0);
+        let reds = red_cells(&a, 560);
+        assert_eq!(reds.len(), 2, "{reds:?}");
+        assert!(red_cells(&typing(&"a".repeat(500), 0), 560).is_empty());
+    }
+
+    #[test]
+    fn the_tightest_feed_of_a_tab_sets_the_limit() {
+        let mut a = typing(&"a".repeat(202), 0);
+        let ch = &mut a.channels[0];
+        ch.extra.push((Platform::Youtube, "vid1".into()));
+        assert_eq!(red_cells(&a, 260).len(), 2);
     }
 }

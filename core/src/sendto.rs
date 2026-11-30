@@ -11,6 +11,17 @@ fn slot(p: Platform) -> usize {
     ALL.iter().position(|a| *a == p).unwrap_or(0)
 }
 
+/// the most characters the tightest of `legs` takes; no feed = the common 500.
+pub fn limit(legs: &[Platform]) -> usize {
+    legs.iter().map(|p| p.max_chars()).min().unwrap_or(500)
+}
+
+/// where, in characters (not bytes), a line crosses `limit`: everything from there on is too long.
+/// `None` = it all fits.
+pub fn over_at(text: &str, limit: usize) -> Option<usize> {
+    text.chars().nth(limit).map(|_| limit)
+}
+
 /// what a tab says about each platform: `Some(false)` off, `Some(true)` on, `None` untouched (on).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Targets([Option<bool>; 3]);
@@ -100,5 +111,17 @@ mod tests {
         let b = a.cycled(&l);
         assert_eq!(b.resolve(&l), vec![Kick]);
         assert_eq!(b.cycled(&l).resolve(&l), vec![Twitch, Kick]);
+    }
+
+    #[test]
+    fn the_cap_is_the_tightest_feed_and_counts_characters() {
+        assert_eq!(limit(&[Twitch, Kick]), 500);
+        assert_eq!(limit(&[Twitch, Youtube]), 200);
+        assert_eq!(limit(&[]), 500);
+        assert_eq!(over_at(&"a".repeat(500), 500), None);
+        assert_eq!(over_at(&"a".repeat(501), 500), Some(500));
+        // an emoji is one character however many bytes it takes
+        assert_eq!(over_at(&"😂".repeat(500), 500), None);
+        assert_eq!(over_at(&"😂".repeat(501), 500), Some(500));
     }
 }
