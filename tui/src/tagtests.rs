@@ -146,14 +146,20 @@ fn a_tag_of_a_chatter_from_another_platform_is_a_stranger_here() {
 }
 
 #[test]
-fn a_bare_name_is_coloured_only_for_someone_who_spoke_and_three_letters_long_with_no_stop_list() {
+fn a_bare_name_is_coloured_only_for_someone_who_spoke_three_letters_long_and_not_an_everyday_word()
+{
     let b = book();
     let r = rows("amy_t what ab @ab", &b, true);
     assert_eq!(hue_of(&r, "amy_t"), lifted(0xff0000));
     assert_eq!(
         hue_of(&r, "what"),
+        PLAIN,
+        "an everyday word, even from a chatter of that name"
+    );
+    assert_eq!(
+        hue_of(&rows("@what", &b, true), "@what"),
         lifted(0xff00ff),
-        "the site has no stop list"
+        "with an @ it is"
     );
     assert_eq!(hue_of(&r, "ab"), PLAIN, "under 3 is never a bare name");
     assert_eq!(hue_of(&r, "@ab"), lifted(0xff8800), "with an @ it is");

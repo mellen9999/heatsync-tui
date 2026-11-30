@@ -13,6 +13,29 @@ const CAP: usize = 2000;
 const BARE_MIN: usize = 3;
 const NAME_MAX: usize = 25;
 
+/// everyday words that are never a bare mention, even when someone with that name speaks (the desktop
+/// app's list; the site has none, so a chatter called `what` colours every "what" there). `@word`
+/// is unaffected.
+const STOP: &str = "the and you are for not but all any can has had her him his how its new now old see two way who did \
+let put say she too use man own why yes yet off got run set try war win act add age air bad big end few \
+that was with they this have from one were when what where whats which who whom while your yours yourself said there \
+their theirs them these those some such here huh hmm oof will other about out many then would make like into more \
+could than been being both people may down get come made over only just know take well very want because give most \
+also back after work first even need much right think thing things does don isn wasn didn doesn couldn wouldn \
+shouldn won ain dont cant wont thats hes shes youre theyre youve ive lets gonna wanna gotta kinda sorta before between \
+during through under until against having each \
+lol lmao lmfao omg wtf wth ngl tbh imo imho fyi idk ikr brb gtg yeah yea yep yup nah nope sure same true real fake \
+bruh bro dude guys chat mods mod stream streamer game good nice best worst cool damn holy actually literally basically \
+honestly seriously bot bots based cringe insane crazy sick wild huge small pog poggers kek lul ggs wow hey hello \
+thanks thank please sorry congrats welcome night morning today tomorrow yesterday time year years day days week hour \
+min sec guy girl kid dog cat food life love hate live dead lose lost play played playing watch watching look looks \
+looking seen saw tell told talk ask asked keep stop start help wait coming going went gone still again never always \
+ever maybe probably definitely absolutely";
+
+fn stop(lower: &str) -> bool {
+    STOP.split_ascii_whitespace().any(|w| w == lower)
+}
+
 /// a character the site's `\w` takes: ascii letters, digits, underscore.
 fn word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
@@ -111,11 +134,14 @@ impl NameBook {
         self.by.insert(key, heard);
     }
 
-    /// who `name` means in a line of `platform`: whoever of that name has spoken here; a tag (`at`)
-    /// also finds the one chatter it differs from only by underscores (`@sleepy` for `sleepy__`), as
+    /// who `name` means in a line of `platform`: whoever of that name has spoken here; a bare name is never an everyday
+    /// word; a tag (`at`) also finds the one chatter it differs from only by underscores (`@sleepy` for `sleepy__`), as
     /// the site does, and none when two chatters would both fit. unheard = None.
     pub fn find(&self, platform: Platform, name: &str, at: bool) -> Option<&Heard> {
         let lower = name.to_ascii_lowercase();
+        if !at && stop(&lower) {
+            return None;
+        }
         if let Some(h) = self.by.get(&(platform, lower.clone().into_boxed_str())) {
             return Some(h);
         }
