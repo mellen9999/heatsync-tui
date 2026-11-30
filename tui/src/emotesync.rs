@@ -219,7 +219,7 @@ const SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
 /// (twitch ids are not learned here), kick also by its `kick:` token (an old `some_name` account lives
 /// at `some-name`), youtube by its channel id token.
 pub(crate) fn is_owner(k: &Key, keys: &[String], username: &str) -> bool {
-    let has = |t: String| keys.iter().any(|x| *x == t);
+    let has = |t: String| keys.contains(&t);
     match k.0 {
         Platform::Twitch => k.1 == username,
         Platform::Kick => {
@@ -344,7 +344,10 @@ mod tests {
         let open = open_keys(a);
         let mut due: Vec<Key> = a
             .refresh
-            .wanted(&open, Instant::now() + SETTLE + std::time::Duration::from_secs(1))
+            .wanted(
+                &open,
+                Instant::now() + SETTLE + std::time::Duration::from_secs(1),
+            )
             .into_iter()
             .map(|d| d.0)
             .collect();
@@ -357,18 +360,36 @@ mod tests {
         let f = crate::hsauth::testkit::Fake::new(vec![]);
         let mut a = live_app_with(&f);
         // xqc (twitch) and kripp (kick) are open; the account is xqc's
-        wire(&mut a, r#"{"type":"emote:added","username":"XQC","senderKeys":["twitch:71092938"]}"#);
-        assert_eq!(due_soon(&mut a), [crate::refresh::key(Platform::Twitch, "xqc")]);
+        wire(
+            &mut a,
+            r#"{"type":"emote:added","username":"XQC","senderKeys":["twitch:71092938"]}"#,
+        );
+        assert_eq!(
+            due_soon(&mut a),
+            [crate::refresh::key(Platform::Twitch, "xqc")]
+        );
         // kripp's kick token names the other room
         let f = crate::hsauth::testkit::Fake::new(vec![]);
         let mut a = live_app_with(&f);
-        wire(&mut a, r#"{"type":"emote:removed","username":"someone","senderKeys":["kick:kripp"]}"#);
-        assert_eq!(due_soon(&mut a), [crate::refresh::key(Platform::Kick, "kripp")]);
+        wire(
+            &mut a,
+            r#"{"type":"emote:removed","username":"someone","senderKeys":["kick:kripp"]}"#,
+        );
+        assert_eq!(
+            due_soon(&mut a),
+            [crate::refresh::key(Platform::Kick, "kripp")]
+        );
         // an account that is neither, and a viewer's own change (no name), read nothing
         let f = crate::hsauth::testkit::Fake::new(vec![]);
         let mut a = live_app_with(&f);
-        wire(&mut a, r#"{"type":"emote:added","username":"other","senderKeys":["twitch:1","kick:other"]}"#);
-        wire(&mut a, r#"{"type":"emote:added","senderKeys":["kick:kripp"]}"#);
+        wire(
+            &mut a,
+            r#"{"type":"emote:added","username":"other","senderKeys":["twitch:1","kick:other"]}"#,
+        );
+        wire(
+            &mut a,
+            r#"{"type":"emote:added","senderKeys":["kick:kripp"]}"#,
+        );
         assert!(due_soon(&mut a).is_empty());
     }
 
@@ -377,11 +398,30 @@ mod tests {
         let k = |p, n: &str| crate::refresh::key(p, n);
         let keys = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert!(is_owner(&k(Platform::Twitch, "XQC"), &[], "xqc"));
-        assert!(!is_owner(&k(Platform::Twitch, "xqc"), &keys(&["twitch:1"]), "other"));
-        assert!(is_owner(&k(Platform::Kick, "some-name"), &keys(&["kick:some_name"]), "x"));
-        assert!(!is_owner(&k(Platform::Kick, "some-name"), &keys(&["kick:other"]), "x"));
-        assert!(is_owner(&k(Platform::Youtube, "UCabc"), &keys(&["ytc:UCabc"]), "x"));
-        assert!(!is_owner(&k(Platform::Youtube, "UCabc"), &keys(&["ytc:ucabc"]), "x"), "ids keep their case");
+        assert!(!is_owner(
+            &k(Platform::Twitch, "xqc"),
+            &keys(&["twitch:1"]),
+            "other"
+        ));
+        assert!(is_owner(
+            &k(Platform::Kick, "some-name"),
+            &keys(&["kick:some_name"]),
+            "x"
+        ));
+        assert!(!is_owner(
+            &k(Platform::Kick, "some-name"),
+            &keys(&["kick:other"]),
+            "x"
+        ));
+        assert!(is_owner(
+            &k(Platform::Youtube, "UCabc"),
+            &keys(&["ytc:UCabc"]),
+            "x"
+        ));
+        assert!(
+            !is_owner(&k(Platform::Youtube, "UCabc"), &keys(&["ytc:ucabc"]), "x"),
+            "ids keep their case"
+        );
     }
 
     fn settle(a: &mut App) {

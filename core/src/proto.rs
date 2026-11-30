@@ -2021,15 +2021,24 @@ mod tests {
         let f = json!({"type": "emote:added", "username": "XQC", "senderKeys": keys});
         match parse(&f.to_string()) {
             Event::EmoteChanged { keys, username } => {
-                assert_eq!((keys.len(), keys[0].as_str(), username.as_str()), (30, "kick:k0", "xqc"));
+                assert_eq!(
+                    (keys.len(), keys[0].as_str(), username.as_str()),
+                    (30, "kick:k0", "xqc")
+                );
             }
             e => panic!("{e:?}"),
         }
         assert_eq!(
             parse(r#"{"type":"emote:removed","username":"a","senderKeys":[1,"twitch:7"]}"#),
-            Event::EmoteChanged { keys: vec!["twitch:7".into()], username: "a".into() }
+            Event::EmoteChanged {
+                keys: vec!["twitch:7".into()],
+                username: "a".into()
+            }
         );
-        assert_eq!(parse(r#"{"type":"emote:added","senderKeys":["twitch:7"]}"#), Event::Ignore);
+        assert_eq!(
+            parse(r#"{"type":"emote:added","senderKeys":["twitch:7"]}"#),
+            Event::Ignore
+        );
     }
 
     #[test]

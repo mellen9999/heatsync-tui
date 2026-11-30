@@ -49,7 +49,11 @@ impl Pick {
             .skip(first)
             .take(rows)
             .map(|(i, name)| {
-                let st = if i == self.sel { palette::SEL } else { palette::TEXT };
+                let st = if i == self.sel {
+                    palette::SEL
+                } else {
+                    palette::TEXT
+                };
                 let text: String = format!(" {name}").chars().take(w as usize).collect();
                 Line::from(Span::styled(text, st))
             })
@@ -67,7 +71,10 @@ mod tests {
     use super::*;
 
     fn ranked(n: usize) -> Ranked {
-        Ranked { first: (0..n).map(|i| format!("pog{i:02}")).collect(), rest: Vec::new() }
+        Ranked {
+            first: (0..n).map(|i| format!("pog{i:02}")).collect(),
+            rest: Vec::new(),
+        }
     }
 
     #[test]

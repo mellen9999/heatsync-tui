@@ -232,7 +232,11 @@ mod tests {
         let mut who: Vec<_> = got.iter().map(|g| (g.0, g.2.as_str())).collect();
         who.sort_by_key(|g| g.0.tag());
         assert_eq!(who, [(Platform::Kick, "new"), (Platform::Twitch, "new")]);
-        assert_eq!(ch.messages.len(), 3, "the old line's rows and the settled one stay");
+        assert_eq!(
+            ch.messages.len(),
+            3,
+            "the old line's rows and the settled one stay"
+        );
         // nothing refused newer: the older line is next, and then nothing
         assert_eq!(redo(&mut ch, &none).len(), 2);
         assert!(redo(&mut ch, &none).is_empty());

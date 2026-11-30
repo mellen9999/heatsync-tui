@@ -563,11 +563,24 @@ mod tests {
     #[test]
     fn soon_pulls_a_room_in_and_never_pushes_one_back() {
         let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
-        assert!(st.wanted(&[k("xqc")], t0 + Duration::from_secs(5)).is_empty());
-        assert_eq!(st.soon(&[k("xqc"), k("nowhere")], t0, Duration::from_secs(2)), 1);
-        assert!(st.wanted(&[k("xqc")], t0 + Duration::from_secs(1)).is_empty(), "settling");
+        assert!(st
+            .wanted(&[k("xqc")], t0 + Duration::from_secs(5))
+            .is_empty());
+        assert_eq!(
+            st.soon(&[k("xqc"), k("nowhere")], t0, Duration::from_secs(2)),
+            1
+        );
+        assert!(
+            st.wanted(&[k("xqc")], t0 + Duration::from_secs(1))
+                .is_empty(),
+            "settling"
+        );
         // changes that keep coming do not push the read out
-        st.soon(&[k("xqc")], t0 + Duration::from_secs(1), Duration::from_secs(2));
+        st.soon(
+            &[k("xqc")],
+            t0 + Duration::from_secs(1),
+            Duration::from_secs(2),
+        );
         assert_eq!(st.wanted(&[k("xqc")], t0 + Duration::from_secs(3)).len(), 1);
         // a room already due sooner keeps its time
         let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));

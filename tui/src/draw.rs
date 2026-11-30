@@ -344,7 +344,12 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
 }
 
 /// `chars[range]` as spans: `base` up to char `over`, red from there on.
-fn runs(chars: &[char], range: std::ops::Range<usize>, over: usize, base: Style) -> Vec<Span<'static>> {
+fn runs(
+    chars: &[char],
+    range: std::ops::Range<usize>,
+    over: usize,
+    base: Style,
+) -> Vec<Span<'static>> {
     let cut = over.clamp(range.start, range.end);
     [(range.start..cut, base), (cut..range.end, palette::OVER)]
         .into_iter()
@@ -694,9 +699,15 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             let body = palette::TEXT;
             let block = palette::SEL;
             // past the platform's limit the words go red (site: composer char counter)
-            let legs: Vec<Platform> = crate::input::legs_here(app, ch).iter().map(|l| l.0).collect();
-            let over = heatsync_core::sendto::over_at(&app.line.text(), heatsync_core::sendto::limit(&legs))
-                .unwrap_or(chars.len());
+            let legs: Vec<Platform> = crate::input::legs_here(app, ch)
+                .iter()
+                .map(|l| l.0)
+                .collect();
+            let over = heatsync_core::sendto::over_at(
+                &app.line.text(),
+                heatsync_core::sendto::limit(&legs),
+            )
+            .unwrap_or(chars.len());
             spans.extend(runs(&chars, 0..at.min(chars.len()), over, body));
             if at < chars.len() {
                 spans.push(Span::styled(chars[at].to_string(), block));
@@ -947,7 +958,8 @@ mod over_limit_tests {
     /// the footer drawn for a typed line: the columns of every red cell.
     fn red_cells(a: &App, w: u16) -> Vec<u16> {
         let mut t = Terminal::new(TestBackend::new(w, 1)).unwrap();
-        t.draw(|f| draw_footer(f, f.area(), a, a.channels.len())).unwrap();
+        t.draw(|f| draw_footer(f, f.area(), a, a.channels.len()))
+            .unwrap();
         let buf = t.backend().buffer();
         (0..w).filter(|&x| buf[(x, 0)].fg == Color::Red).collect()
     }

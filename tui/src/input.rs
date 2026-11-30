@@ -1842,7 +1842,11 @@ mod send_tests {
         // enter inserts the pick (and sends nothing)
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert!(a.tab_pick.is_none());
-        assert!(["PogU", "PogChamp", "MegaPog"].contains(&a.line.text().as_str()), "{}", a.line.text());
+        assert!(
+            ["PogU", "PogChamp", "MegaPog"].contains(&a.line.text().as_str()),
+            "{}",
+            a.line.text()
+        );
         // esc closes and leaves the text; another key closes and types
         typed(&mut a, "pog");
         press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
@@ -1975,8 +1979,14 @@ mod send_tests {
         // alt-enter: twitch only, its ✗ row is replaced by a fresh stand-in, kick is not posted twice
         press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
         let again: Vec<_> = trx.try_iter().collect();
-        assert_eq!((again.len(), again[0].0.as_str(), again[0].1.as_str()), (1, "xqc", "to both"));
-        assert!(chats(&rx).is_empty(), "the leg that posted is never sent twice");
+        assert_eq!(
+            (again.len(), again[0].0.as_str(), again[0].1.as_str()),
+            (1, "xqc", "to both")
+        );
+        assert!(
+            chats(&rx).is_empty(),
+            "the leg that posted is never sent twice"
+        );
         assert_eq!(refused_rows(&a), 0);
         // nothing refused left: it says so and sends nothing
         press(&mut a, KeyCode::Enter, KeyModifiers::ALT);
