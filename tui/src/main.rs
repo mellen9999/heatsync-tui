@@ -656,10 +656,21 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                 Err(_) => (None, None),
             };
             let drew = drew.map(|_| ());
+            // images in the rows the scroll pushes out are overwritten first: a
+            // terminal carries a sixel past the region's top, it does not drop it.
+            let mut leaving = Vec::new();
             let plan = plan.filter(|(s, _)| {
-                app.store
+                match app
+                    .store
                     .as_ref()
-                    .is_some_and(|st| st.shift_blits(s.top, s.h, s.k))
+                    .and_then(|st| st.shift_blits(s.top, s.h, s.k))
+                {
+                    Some(l) => {
+                        leaving = l;
+                        true
+                    }
+                    None => false,
+                }
             });
             // console tier: pixels first, then the text — the text layer never
             // touches a cell an emote owns, so nothing blanks between the two.
@@ -667,7 +678,9 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                 fb.paint();
             }
             let wrote = match plan {
-                Some((s, cells)) => terminal.backend_mut().scroll_then_paint(s, &cells),
+                Some((s, cells)) => terminal
+                    .backend_mut()
+                    .scroll_then_paint(s, &cells, &leaving),
                 None => terminal.backend_mut().release(),
             };
             // sixels go out after the text, inside the sync window: only the

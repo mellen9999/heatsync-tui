@@ -37,25 +37,30 @@ impl Blitter {
         });
     }
 
-    /// the terminal scrolled rows `top..top+h` up by `k`: move what we know is on
-    /// screen with it. an image half scrolled off the top is forgotten (the
-    /// frame's diff rewrites its remaining rows). false (nothing changed) when
-    /// an image straddles the region's own edge — the caller then doesn't scroll.
-    pub fn shift_up(&mut self, top: u16, h: u16, k: u16) -> bool {
+    /// the terminal is about to scroll rows `top..top+h` up by `k`: move what we
+    /// know is on screen with it. a terminal does NOT drop a sixel that scrolls
+    /// past the region's top (foot carries it up into the rows above), so every
+    /// image in the rows that leave is returned: the caller must overwrite those
+    /// cells with text BEFORE the scroll. `None` (nothing changed) when an image
+    /// straddles the region's own edge — the caller then doesn't scroll.
+    pub fn shift_up(&mut self, top: u16, h: u16, k: u16) -> Option<Vec<Rect>> {
         let (end, cut) = (top + h, top + k);
+        let mut leaving = Vec::new();
         let mut next = HashMap::with_capacity(self.last.len());
         for (r, id) in &self.last {
             let (y0, y1) = (r.y, r.y + r.height);
             if y1 <= top || y0 >= end {
                 next.insert(*r, id.clone()); // untouched by the scroll
             } else if y0 < top || y1 > end {
-                return false; // straddles an edge of the region
+                return None; // straddles an edge of the region
             } else if y0 >= cut {
                 next.insert(Rect { y: y0 - k, ..*r }, id.clone());
-            } // else: scrolled off the top, gone
+            } else {
+                leaving.push(*r); // scrolls past the top: erased first, never "gone"
+            }
         }
         self.last = next;
-        true
+        Some(leaving)
     }
 
     /// the placements that must be written this frame. a rect whose emote and
@@ -134,7 +139,11 @@ mod tests {
             &[(r(1, 2), "k", 0), (r(1, 5), "j", 0), (r(1, 20), "f", 0)],
         );
         // region rows 2..12 scrolled up 3: k scrolls off, j lands on row 2
-        assert!(b.shift_up(2, 10, 3));
+        assert_eq!(
+            b.shift_up(2, 10, 3),
+            Some(vec![r(1, 2)]),
+            "k leaves: erased before the scroll"
+        );
         assert_eq!(
             frame(
                 &mut b,
@@ -146,12 +155,26 @@ mod tests {
         // half scrolled off: forgotten, so it is re-sent if it is still wanted
         let mut b = Blitter::default();
         frame(&mut b, A, &[(r(1, 3), "k", 0)]);
-        assert!(b.shift_up(2, 10, 2)); // rows 3..5 cross the cut at row 4
+        assert_eq!(b.shift_up(2, 10, 2), Some(vec![r(1, 3)])); // rows 3..5 cross the cut at row 4
         assert_eq!(frame(&mut b, A, &[(r(1, 1), "k", 0)]), 1);
         // an image across the region's own edge forbids scrolling
         let mut b = Blitter::default();
         frame(&mut b, A, &[(r(1, 1), "k", 0)]);
-        assert!(!b.shift_up(2, 10, 2));
+        assert_eq!(b.shift_up(2, 10, 2), None);
+        // a one-row badge: on the cut row it stays, above it it leaves, at the region's bottom it moves
+        let mut b = Blitter::default();
+        let badge = |y| Rect::new(0, y, 2, 1);
+        frame(
+            &mut b,
+            A,
+            &[(badge(2), "b", 0), (badge(3), "b", 0), (badge(11), "b", 0)],
+        );
+        assert_eq!(b.shift_up(2, 10, 2), Some(vec![badge(2), badge(3)]));
+        assert_eq!(
+            frame(&mut b, A, &[(badge(9), "b", 0)]),
+            0,
+            "the one at 11 moved to 9"
+        );
     }
 
     #[test]

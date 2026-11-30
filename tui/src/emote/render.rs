@@ -511,7 +511,7 @@ impl EmoteStore {
     }
 
     /// the terminal scrolled rows `top..top+h` up by `k` (see blit.rs).
-    pub fn shift_blits(&self, top: u16, h: u16, k: u16) -> bool {
+    pub fn shift_blits(&self, top: u16, h: u16, k: u16) -> Option<Vec<Rect>> {
         self.blit.borrow_mut().shift_up(top, h, k)
     }
 

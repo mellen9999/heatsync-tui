@@ -337,3 +337,14 @@ fn at_most_three_badges_a_name() {
         .collect();
     assert!(text.starts_with("M V S  u"), "{text:?}");
 }
+
+#[test]
+fn only_a_plain_room_name_is_ever_asked_for() {
+    let mut on = BadgePics::new(true);
+    for bad in ["", "a/b", "a b", "x?y=1", "../etc", "ü", &"a".repeat(65)] {
+        assert!(!on.want(Platform::Twitch, bad), "{bad:?}");
+        assert!(fetch(Platform::Twitch, bad).is_none(), "{bad:?}");
+    }
+    assert!(on.rooms.is_empty());
+    assert!(on.want(Platform::Kick, "Nl_Kripp-2"));
+}

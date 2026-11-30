@@ -44,8 +44,23 @@ impl HeldBackend {
         &mut self,
         shift: Shift,
         cells: &[(u16, u16, Cell)],
+        erase: &[ratatui::layout::Rect],
     ) -> io::Result<()> {
         self.held.clear();
+        // text over an image's cells is what makes a terminal drop it — and
+        // only that: a scroll alone carries a sixel out of the region.
+        write!(&mut self.inner, "\x1b[0m")?;
+        for r in erase {
+            for y in r.y..r.y + r.height {
+                write!(
+                    &mut self.inner,
+                    "\x1b[{};{}H{}",
+                    y + 1,
+                    r.x + 1,
+                    " ".repeat(r.width as usize)
+                )?;
+            }
+        }
         // reset first: the scroll fills new rows with the current background.
         // DECSTBM homes the cursor and the region is reset right after, so
         // nothing leaks into the cell writes that follow (each starts with a move).

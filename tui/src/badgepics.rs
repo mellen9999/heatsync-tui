@@ -151,7 +151,7 @@ impl BadgePics {
     /// for letters, for youtube, for a map still fresh, one already coming, one
     /// that failed a moment ago.
     pub(crate) fn want(&mut self, platform: Platform, name: &str) -> bool {
-        if !self.on || platform == Platform::Youtube {
+        if !self.on || platform == Platform::Youtube || !valid_room(name) {
             return false;
         }
         let key = (platform, name.to_ascii_lowercase());
@@ -266,7 +266,18 @@ impl<'a> BadgeView<'a> {
     }
 }
 
+/// a room name that may go into a url: `[a-z0-9_-]{1,64}` once lowercased.
+fn valid_room(name: &str) -> bool {
+    (1..=64).contains(&name.len())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+}
+
 fn fetch(platform: Platform, channel: &str) -> Option<Map> {
+    if !valid_room(channel) {
+        return None;
+    }
     let path = match platform {
         Platform::Twitch => "twitch",
         Platform::Kick => "kick",
