@@ -270,6 +270,11 @@ mod tests {
         assert_eq!(names("op")[0], "op");
         assert_eq!(names("w")[0], "w");
         assert_eq!(names("j")[0], "join", "an exact alias leads");
+        assert_eq!(
+            names("whisper")[0],
+            "w",
+            "an exact alias beats a longer name"
+        );
         assert_eq!(names("")[0], "join");
         assert!(names("zzz").is_empty());
     }
