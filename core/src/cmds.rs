@@ -20,16 +20,18 @@ pub enum Group {
     Tabs,
     Talk,
     Emotes,
+    Filters,
     Mod,
     Help,
 }
 
 impl Group {
-    pub const ALL: [Group; 6] = [
+    pub const ALL: [Group; 7] = [
         Group::Channels,
         Group::Tabs,
         Group::Talk,
         Group::Emotes,
+        Group::Filters,
         Group::Mod,
         Group::Help,
     ];
@@ -41,6 +43,7 @@ impl Group {
             Group::Tabs => "slash.g_tabs",
             Group::Talk => "slash.g_talk",
             Group::Emotes => "slash.g_emotes",
+            Group::Filters => "slash.g_filters",
             Group::Mod => "slash.g_mod",
             Group::Help => "slash.g_help",
         }
@@ -92,13 +95,16 @@ const fn c(
     }
 }
 
-use Group::{Channels, Emotes, Help, Mod, Tabs, Talk};
+use Group::{Channels, Emotes, Filters, Help, Mod, Tabs, Talk};
 use Route::{Ours, Say};
 
 pub const TABLE: &[Spec] = &[
     c("join", &["j"], "<channel>", "slash.d_join", Channels, Ours),
     c("open", &[], "<channel>", "slash.d_open", Channels, Ours),
     c("keep", &[], "", "slash.d_keep", Channels, Ours),
+    c("hidebots", &[], "", "slash.d_hidebots", Filters, Ours),
+    c("hidecmds", &[], "", "slash.d_hidecmds", Filters, Ours),
+    c("hidedupes", &[], "", "slash.d_hidedupes", Filters, Ours),
     c(
         "part",
         &["leave", "close"],

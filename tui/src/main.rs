@@ -21,6 +21,7 @@ mod emotelist;
 mod emotesync;
 mod feed;
 mod fill;
+mod filters;
 mod follow;
 mod followlog;
 mod held;
@@ -195,6 +196,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             big_lines: cfg.big_lines,
             badges: badgepics::BadgePics::new(cfg.badge_pics),
             zebra: cfg.zebra,
+            filters: cfg.filters(),
             personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
             emote_rx,
@@ -426,6 +428,7 @@ fn build_live(
         big_lines,
         badges: badgepics::BadgePics::new(true),
         zebra: true,
+        filters: Default::default(),
         personal: personal::Hub::new(personal),
         emote_tx,
         emote_rx,
@@ -487,6 +490,9 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         badge_pics: app.badges.on(),
         zebra: app.zebra,
         readable: palette::readable(),
+        hide_bots: app.filters.bots,
+        hide_cmds: app.filters.cmds,
+        hide_dupes: app.filters.dupes,
         tab_list: app.tab_list,
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,

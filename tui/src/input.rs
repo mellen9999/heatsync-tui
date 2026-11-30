@@ -325,6 +325,21 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             save_state(app);
             Flow::Continue
         }
+        KeyCode::Char('O') => {
+            crate::filters::toggle(app, heatsync_core::filter::Switch::Bots);
+            save_state(app);
+            Flow::Continue
+        }
+        KeyCode::Char('C') => {
+            crate::filters::toggle(app, heatsync_core::filter::Switch::Cmds);
+            save_state(app);
+            Flow::Continue
+        }
+        KeyCode::Char('R') => {
+            crate::filters::toggle(app, heatsync_core::filter::Switch::Dupes);
+            save_state(app);
+            Flow::Continue
+        }
         KeyCode::Char('T') => {
             app.tab_pos = app.tab_pos.next();
             save_state(app);
@@ -901,6 +916,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         slash::Cmd::Unblock(n) => {
             app.line.accept();
             crate::blocks::unblock_cmd(app, &n);
+            return Flow::Continue;
+        }
+        slash::Cmd::Filter(sw) => {
+            app.line.accept();
+            crate::filters::toggle(app, sw);
+            save_state(app);
             return Flow::Continue;
         }
         slash::Cmd::Blocked => {
@@ -1520,7 +1541,8 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let (seq, len) = (ch.seq, ch.messages.len());
     let half = i64::from((app.view_h.get() / 2).max(1));
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-    let mv = |app: &mut App, d: i64| app.cursor = scroll::step(seq, len, app.cursor, d);
+    let _ = (seq, len);
+    let mv = |app: &mut App, d: i64| crate::filters::step_cursor(app, d);
     // the links of the line, while that list is up: it takes the keys
     if app.tab_pick.as_ref().is_some_and(|p| p.is_links()) {
         link_list_key(app, k.code);
@@ -2693,7 +2715,7 @@ mod send_tests {
         let n = notes(&a);
         assert!(n.contains(&tr("slash.g_mod").to_string()));
         assert!(n.iter().any(|r| r.contains("/join <channel>")));
-        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 6);
+        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 7);
         assert!(a.channels[0].messages.iter().all(|m| m.extra.local));
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
         typed(&mut a, "/help timeout");

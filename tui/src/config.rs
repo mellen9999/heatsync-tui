@@ -68,6 +68,11 @@ pub struct Config {
     /// a dark name colour is lifted until it reads on the zebra stripe (`readable=off` turns it off;
     /// on by default, like the desktop app, so only the off is written).
     pub readable: bool,
+    /// hide known chat bots / `!commands` / repeated lines (`hide_bots=on`, ...; off by default, like
+    /// the desktop app, so only the on is written).
+    pub hide_bots: bool,
+    pub hide_cmds: bool,
+    pub hide_dupes: bool,
     /// 7tv personal emotes on their owners' lines (`personal_emotes=off` turns
     /// them off; on by default, so only the off is written).
     pub personal_emotes: bool,
@@ -88,6 +93,17 @@ pub struct Config {
     pub blocks: Vec<(String, String)>,
     /// ui language: `auto` (os locale) or one of the shipped codes.
     pub lang: String,
+}
+
+impl Config {
+    /// the chat filters this config turns on.
+    pub fn filters(&self) -> heatsync_core::filter::Filters {
+        heatsync_core::filter::Filters {
+            bots: self.hide_bots,
+            cmds: self.hide_cmds,
+            dupes: self.hide_dupes,
+        }
+    }
 }
 
 /// serialize a channel as `twitch:name` / `kick:name` / `yt:videoid`.
@@ -265,6 +281,9 @@ fn parse(text: &str) -> Config {
         badge_pics: true,
         zebra: true,
         readable: true,
+        hide_bots: false,
+        hide_cmds: false,
+        hide_dupes: false,
         personal_emotes: true,
         tab_list: false,
         mention_bell: crate::alert::Bell::Away,
@@ -299,6 +318,9 @@ fn parse(text: &str) -> Config {
                 }
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
                 "readable" => cfg.readable = flag(v).unwrap_or(cfg.readable),
+                "hide_bots" => cfg.hide_bots = flag(v).unwrap_or(cfg.hide_bots),
+                "hide_cmds" => cfg.hide_cmds = flag(v).unwrap_or(cfg.hide_cmds),
+                "hide_dupes" => cfg.hide_dupes = flag(v).unwrap_or(cfg.hide_dupes),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "mention_bell" => {
@@ -411,6 +433,15 @@ pub fn save(cfg: &Config) {
         if !cfg.readable {
             out.push_str("readable=off\n");
         }
+        for (on, key) in [
+            (cfg.hide_bots, "hide_bots"),
+            (cfg.hide_cmds, "hide_cmds"),
+            (cfg.hide_dupes, "hide_dupes"),
+        ] {
+            if on {
+                out.push_str(&format!("{key}=on\n"));
+            }
+        }
         if cfg.tab_list {
             out.push_str("tab_opens_list=on\n");
         }
@@ -452,6 +483,17 @@ pub fn save(cfg: &Config) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_hide_switches_default_off_and_round_trip() {
+        let f = parse("").filters();
+        assert!(
+            !f.bots && !f.cmds && !f.dupes,
+            "off by default, like the desktop"
+        );
+        let f = parse("hide_bots=on\nhide_dupes=on\nhide_cmds=maybe\n").filters();
+        assert!(f.bots && f.dupes && !f.cmds);
+    }
 
     #[test]
     fn the_timestamp_format_defaults_24h_and_reads_the_sites_two_values() {

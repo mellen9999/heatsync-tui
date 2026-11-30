@@ -309,7 +309,13 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
             look.as_deref(),
         ))
     };
-    for (n, m) in ch.messages.range(..end).rev().enumerate() {
+    for (n, m) in ch
+        .messages
+        .range(..end)
+        .rev()
+        .filter(|m| !heatsync_core::filter::hidden(m))
+        .enumerate()
+    {
         // a stream row names the streamer: colour + paint resolved here, every
         // frame, so a source that lands later restyles it.
         let user = if crate::streamrow::is_row(m) {

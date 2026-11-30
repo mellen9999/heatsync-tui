@@ -16,6 +16,7 @@ pub mod dupe;
 pub mod edit;
 pub mod emote;
 pub mod entitle;
+pub mod filter;
 pub mod heat;
 pub mod hsbadge;
 pub mod i18n;
@@ -394,6 +395,8 @@ pub struct Extra {
     pub send_legs: Vec<SendLeg>,
     /// which feeds a still-open send is waiting on, said under the mark (terse, translated).
     pub send_note: String,
+    /// what the filters decided about this line (`filter::HIDDEN`, ...); 0 = shown as it is.
+    pub look: u8,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human
@@ -530,6 +533,8 @@ pub struct Channel {
     shown: Shown,
     /// who this tab has heard, for colouring a tagged name in a line.
     pub names: namebook::NameBook,
+    /// the words of the last line shown here, for hiding repeats (`filter`).
+    pub last_text: String,
 }
 
 /// what a tab has waiting, for its color: nothing, chat, a stream event, or a ping.
@@ -562,6 +567,7 @@ impl Channel {
             seq: 0,
             cap,
             names: Default::default(),
+            last_text: String::new(),
             shown: Shown {
                 cap: cap.saturating_mul(4),
                 ..Shown::default()
@@ -592,7 +598,12 @@ impl Channel {
 
     /// the zebra stripe the next line at the end of the tab wears: the other one.
     pub fn next_stripe(&self) -> bool {
-        self.messages.back().is_some_and(|m| !m.extra.stripe)
+        // hidden lines are not drawn, so the stripe alternates over the shown ones
+        self.messages
+            .iter()
+            .rev()
+            .find(|m| !filter::hidden(m))
+            .is_some_and(|m| !m.extra.stripe)
     }
 
     fn stamp_tail(&self, msg: &mut Message) {
@@ -812,9 +823,13 @@ impl Channel {
             self.messages.pop_front();
         }
         self.stamp_tail(&mut msg);
+        let shown = !filter::hidden(&msg);
         self.messages.push_back(msg);
         self.seq += 1;
-        self.unread = self.unread.saturating_add(1);
+        // a line the filters hide is not news: it is not counted as unread
+        if shown {
+            self.unread = self.unread.saturating_add(1);
+        }
     }
 }
 

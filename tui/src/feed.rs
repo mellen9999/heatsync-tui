@@ -319,6 +319,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         seen,
         big_lines,
         zebra,
+        filters,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -394,6 +395,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     } else {
         msg
     };
+    let mut msg = msg;
+    msg.extra.look = filters.judge(&msg, me, &mut channels[i].last_text);
     channels[i].record(msg, now);
     let mention = pinged
         .then(|| channels[i].messages.back())

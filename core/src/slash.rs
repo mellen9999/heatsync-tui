@@ -26,6 +26,8 @@ pub enum Cmd {
     Open(String),
     /// `/keep` — promote the temp tab to a saved one.
     Keep,
+    /// `/hidebots` `/hidecmds` `/hidedupes` — flip a filter.
+    Filter(crate::filter::Switch),
     /// leave a named channel, or the focused one when `None`.
     Part(Option<String>),
     Quit,
@@ -104,6 +106,9 @@ pub fn parse(input: &str) -> Cmd {
             None => Cmd::Usage(crate::i18n::tr("slash.usage_open")),
         },
         "keep" => Cmd::Keep,
+        "hidebots" => Cmd::Filter(crate::filter::Switch::Bots),
+        "hidecmds" => Cmd::Filter(crate::filter::Switch::Cmds),
+        "hidedupes" => Cmd::Filter(crate::filter::Switch::Dupes),
         "part" => Cmd::Part(arg.map(str::to_string)),
         "quit" => Cmd::Quit,
         "mentions" | "feed" | "whispers" => match crate::TabKind::parse(spec.name) {
