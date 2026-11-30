@@ -241,13 +241,22 @@ pub(crate) fn request_stacks(
 /// land one line in its tab (if it has one): emote prefetch, the repeat-note
 /// guard, heat/unread, ping and stream-event flags.
 pub(crate) fn deliver(app: &mut App, l: ChatLine, now: u64) {
+    deliver_as(app, l, now, true)
+}
+
+/// a replayed line: drawn and flagged like any, but it is history, so it never rings.
+fn deliver_replayed(app: &mut App, l: ChatLine, now: u64) {
+    deliver_as(app, l, now, false)
+}
+
+fn deliver_as(app: &mut App, l: ChatLine, now: u64, live: bool) {
     if let Some(i) = app
         .channels
         .iter()
         .position(|c| c.matches(l.platform, &l.channel))
     {
         learn_kick(app, &l);
-        deliver_at(app, i, l, now, true);
+        deliver_at(app, i, l, now, true, live);
     }
 }
 
@@ -280,14 +289,14 @@ fn learn_kick(app: &mut App, l: &ChatLine) {
 fn fan_out(app: &mut App, l: &ChatLine, now: u64) {
     for i in 0..app.channels.len() {
         if app.channels[i].kind == heatsync_core::TabKind::Channel {
-            deliver_at(app, i, l.clone(), now, false);
+            deliver_at(app, i, l.clone(), now, false, false);
         }
     }
 }
 
 /// land `l` in tab `i`. `own` = the line belongs to this tab (it counts as chat
-/// activity); otherwise it is only shown.
-fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool) {
+/// activity); otherwise it is only shown. `live` = it just happened (a replay never rings).
+fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: bool) {
     let App {
         channels,
         emotes,
@@ -390,7 +399,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool) {
         channels[i].flag_event();
     }
     if let Some(m) = mention {
-        special::mention(app, m);
+        special::mention(app, m, live);
     }
 }
 
@@ -444,6 +453,11 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::Line(l) => {
                 for l in route(app, l, now) {
                     deliver(app, l, now);
+                }
+            }
+            ChatEvent::Replay(l) => {
+                for l in route(app, l, now) {
+                    deliver_replayed(app, l, now);
                 }
             }
             ChatEvent::FollowLive(live) => app.streams.seed_live(live),
@@ -820,6 +834,62 @@ mod tests {
             rows[2].extra.send,
             Some(SendMark::Refused("you are timed out".into()))
         );
+    }
+
+    fn rung(a: &mut App) -> Vec<u8> {
+        a.alerts.take()
+    }
+
+    #[test]
+    fn a_live_ping_rings_once_and_a_flood_of_them_rings_once_a_second() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        a.alerts.bell = crate::alert::Bell::Always;
+        frame(&mut a, &tx, &kick_live("p1", "amy", "hey me"));
+        assert_eq!(rung(&mut a), [7]);
+        for n in 0..50 {
+            frame(&mut a, &tx, &kick_live(&format!("f{n}"), "amy", "hey me"));
+        }
+        assert!(rung(&mut a).is_empty(), "inside the second: no second bell");
+    }
+
+    #[test]
+    fn lines_that_do_not_ping_do_not_ring_and_neither_do_your_own() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        a.alerts.bell = crate::alert::Bell::Always;
+        frame(&mut a, &tx, &kick_live("n1", "amy", "hello chat"));
+        frame(&mut a, &tx, &kick_live("n2", "me", "talking to me"));
+        assert!(rung(&mut a).is_empty());
+    }
+
+    #[test]
+    fn a_replayed_backlog_full_of_pings_never_rings() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        a.alerts.bell = crate::alert::Bell::Always;
+        let backlog = r#"{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[
+            {"channel":"kripp","id":"b1","username":"amy","content":"hey me"},
+            {"channel":"kripp","id":"b2","username":"bob","content":"me me me"},
+            {"channel":"kripp","id":"b3","username":"cat","content":"@me"}]}"#;
+        frame(&mut a, &tx, backlog);
+        assert_eq!(texts(&a, KICK_TAB).len(), 3, "the backlog still draws");
+        assert!(rung(&mut a).is_empty(), "history is not news");
+        frame(&mut a, &tx, &kick_live("live1", "amy", "hey me"));
+        assert_eq!(rung(&mut a), [7], "the next live one does");
+    }
+
+    #[test]
+    fn a_ping_while_away_flashes_the_title_and_asks_for_a_notification() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Off, true, true);
+        a.alerts.focus(false);
+        frame(&mut a, &tx, &kick_live("w1", "amy", "hey me"));
+        let out = String::from_utf8(rung(&mut a)).unwrap();
+        assert!(out.contains("(1) heatsync"), "{out:?}");
+        assert!(out.contains("amy pinged you in #kripp"), "{out:?}");
+        assert!(out.contains("hey me"), "{out:?}");
     }
 
     #[test]

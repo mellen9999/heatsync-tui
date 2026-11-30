@@ -492,7 +492,7 @@ pub fn probe(args: &[String]) -> std::io::Result<()> {
     let mut n = 0u32;
     while let Some(rem) = deadline.checked_duration_since(Instant::now()) {
         match rx.recv_timeout(rem) {
-            Ok(ChatEvent::Line(l)) => {
+            Ok(ChatEvent::Line(l) | ChatEvent::Replay(l)) => {
                 println!(
                     "[{}/{}] {}: {}",
                     plat_tag(l.platform),

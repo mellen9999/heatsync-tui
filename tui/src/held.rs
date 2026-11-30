@@ -25,6 +25,13 @@ impl HeldBackend {
         }
     }
 
+    /// bytes for the terminal that are not cells (bell, title, notification), written now on
+    /// the same writer the frames use. call between draws.
+    pub fn write_raw(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.inner.write_all(bytes)?;
+        Backend::flush(&mut self.inner)
+    }
+
     /// write the held diff exactly as ratatui produced it.
     pub fn release(&mut self) -> io::Result<()> {
         let held = std::mem::take(&mut self.held);

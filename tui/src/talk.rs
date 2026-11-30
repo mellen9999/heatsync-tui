@@ -593,7 +593,7 @@ mod tests {
             id: None,
             at: 100,
         };
-        special::mention(&mut a, local);
+        special::mention(&mut a, local, true);
         let hit = |user: &str, text: &str, id: &str| heatsync_core::social::Hit {
             id: Some(id.into()),
             platform: Platform::Twitch,

@@ -1,0 +1,468 @@
+//! what a ping does outside the chat: ring the terminal bell, flash the window title, ask for a
+//! desktop notification. the one decision "this line pings me" is made elsewhere (feed.rs, then
+//! `special::mention`); this only turns it into bytes for the terminal.
+//!
+//! the bytes are queued here and written by the main loop on the backend's own writer between
+//! draws (see `held.rs`), never from a thread or with a print. every word that goes into an escape
+//! sequence is chat text — hostile — so [`field`] strips every control char (ESC, BEL, C1 incl.
+//! 0x9c), the `;` that splits an OSC's fields, and caps the length: a line cannot end the
+//! sequence it rides in and start one of its own.
+//!
+//! focus comes from the terminal's focus reports (`CSI ? 1004`, read as crossterm focus events).
+//! a terminal or tmux that never sends them leaves the app thinking it is focused, so "only when
+//! away" stays quiet there — `A` set to always rings regardless.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::sanitize;
+
+/// at most one bell per this.
+const BELL_GAP: Duration = Duration::from_secs(1);
+/// at most one desktop notification per this: a ping flood must not become a notification flood.
+const NOTE_GAP: Duration = Duration::from_secs(3);
+const TITLE_CAP: usize = 60;
+const BODY_CAP: usize = 140;
+const WHO_CAP: usize = 30;
+
+/// set while a title we pushed is still on the terminal's title stack.
+static TITLE_PUSHED: AtomicBool = AtomicBool::new(false);
+
+/// when the bell rings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bell {
+    Off,
+    /// only while the terminal window is not the focused one.
+    Away,
+    Always,
+}
+
+impl Bell {
+    /// the `A` key's order.
+    pub fn next(self) -> Bell {
+        match self {
+            Bell::Away => Bell::Always,
+            Bell::Always => Bell::Off,
+            Bell::Off => Bell::Away,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Bell::Off => "off",
+            Bell::Away => "away",
+            Bell::Always => "always",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Bell> {
+        match s.trim() {
+            "off" => Some(Bell::Off),
+            "away" => Some(Bell::Away),
+            "always" => Some(Bell::Always),
+            _ => None,
+        }
+    }
+}
+
+/// which escape sequence this terminal takes for a desktop notification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Style {
+    /// `OSC 777;notify;title;body` — foot, ghostty, wezterm.
+    Notify777,
+    /// `OSC 9;text` — iterm2.
+    Text9,
+    /// `OSC 99;;text` — kitty.
+    Kitty99,
+}
+
+impl Style {
+    pub fn pick(kitty: bool, program: Option<&str>) -> Style {
+        if kitty {
+            Style::Kitty99
+        } else if program == Some("iTerm.app") {
+            Style::Text9
+        } else {
+            Style::Notify777
+        }
+    }
+
+    fn detect() -> Style {
+        Style::pick(
+            std::env::var_os("KITTY_WINDOW_ID").is_some(),
+            std::env::var("TERM_PROGRAM").ok().as_deref(),
+        )
+    }
+}
+
+/// what pinged.
+pub enum Kind<'a> {
+    /// a public line: who, which room, the words.
+    Ping {
+        user: &'a str,
+        channel: &'a str,
+        text: &'a str,
+    },
+    /// a whisper or dm: only who. its words never leave the app.
+    Whisper { user: &'a str },
+}
+
+pub struct Alerts {
+    pub bell: Bell,
+    pub title: bool,
+    pub notify: bool,
+    /// the terminal window is known to be unfocused.
+    away: bool,
+    /// pings since the window was last focused (the title's count).
+    unseen: u32,
+    last_bell: Option<Instant>,
+    last_note: Option<Instant>,
+    style: Style,
+    out: Vec<u8>,
+}
+
+impl Default for Alerts {
+    fn default() -> Self {
+        Alerts {
+            bell: Bell::Away,
+            title: true,
+            notify: false,
+            away: false,
+            unseen: 0,
+            last_bell: None,
+            last_note: None,
+            style: Style::detect(),
+            out: Vec::new(),
+        }
+    }
+}
+
+fn due(slot: &mut Option<Instant>, now: Instant, gap: Duration) -> bool {
+    if slot.is_some_and(|t| now.saturating_duration_since(t) < gap) {
+        return false;
+    }
+    *slot = Some(now);
+    true
+}
+
+/// chat text made safe for the inside of an OSC: no control chars of any kind (ESC, BEL, newlines,
+/// C1 such as 0x9c), no bidi tricks, no `;` (it splits fields), trimmed and cut at `cap` chars.
+pub fn field(s: &str, cap: usize) -> String {
+    let clean = sanitize::clean(s).replace(';', ",");
+    let clean = clean.trim();
+    if clean.chars().count() <= cap {
+        return clean.to_string();
+    }
+    let mut cut: String = clean.chars().take(cap.saturating_sub(1)).collect();
+    cut.push('…');
+    cut
+}
+
+/// one notification as one OSC, closed by ST (ESC \).
+pub fn notify_seq(style: Style, title: &str, body: &str) -> Vec<u8> {
+    let (title, body) = (field(title, TITLE_CAP), field(body, BODY_CAP));
+    let joined = if body.is_empty() {
+        title.clone()
+    } else {
+        format!("{title}: {body}")
+    };
+    match style {
+        Style::Notify777 => format!("\x1b]777;notify;{title};{body}\x1b\\"),
+        Style::Text9 => format!("\x1b]9;{joined}\x1b\\"),
+        Style::Kitty99 => format!("\x1b]99;;{joined}\x1b\\"),
+    }
+    .into_bytes()
+}
+
+fn set_title(n: u32) -> Vec<u8> {
+    format!("\x1b]2;({n}) heatsync\x1b\\").into_bytes()
+}
+
+impl Alerts {
+    pub fn from_config(bell: Bell, title: bool, notify: bool) -> Alerts {
+        Alerts {
+            bell,
+            title,
+            notify,
+            ..Alerts::default()
+        }
+    }
+
+    /// the terminal window gained or lost focus.
+    pub fn focus(&mut self, on: bool) {
+        self.away = !on;
+        if on {
+            self.put_title_back();
+        }
+    }
+
+    /// the `W` key: turning the flash off mid-flash gives the title back at once.
+    pub fn set_title_on(&mut self, on: bool) {
+        self.title = on;
+        if !on {
+            self.put_title_back();
+        }
+    }
+
+    fn put_title_back(&mut self) {
+        if self.unseen > 0 {
+            self.out.extend_from_slice(b"\x1b[23;2t");
+            TITLE_PUSHED.store(false, Ordering::SeqCst);
+        }
+        self.unseen = 0;
+    }
+
+    /// a live line pinged me (or a whisper came). queues what the settings ask for.
+    pub fn ping(&mut self, kind: Kind, now: Instant) {
+        let ring = match self.bell {
+            Bell::Off => false,
+            Bell::Away => self.away,
+            Bell::Always => true,
+        };
+        if ring && due(&mut self.last_bell, now, BELL_GAP) {
+            self.out.push(0x07);
+        }
+        if !self.away {
+            return;
+        }
+        if self.title {
+            if self.unseen == 0 {
+                // remember the title it had: a terminal with a title stack gives it back
+                self.out.extend_from_slice(b"\x1b[22;2t");
+                TITLE_PUSHED.store(true, Ordering::SeqCst);
+            }
+            self.unseen = self.unseen.saturating_add(1);
+            self.out.extend(set_title(self.unseen));
+        }
+        if self.notify && due(&mut self.last_note, now, NOTE_GAP) {
+            let (title, body) = match kind {
+                Kind::Ping {
+                    user,
+                    channel,
+                    text,
+                } => (
+                    trf(
+                        "alert.pinged",
+                        &[
+                            ("who", &field(user, WHO_CAP)),
+                            ("where", &format!("#{}", field(channel, WHO_CAP))),
+                        ],
+                    ),
+                    text,
+                ),
+                Kind::Whisper { user } => (
+                    trf("alert.whispered", &[("who", &field(user, WHO_CAP))]),
+                    "",
+                ),
+            };
+            self.out.extend(notify_seq(self.style, &title, body));
+        }
+    }
+
+    /// everything queued, for the main loop to write.
+    pub fn take(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.out)
+    }
+}
+
+/// the terminal stops reporting focus and gets its title back. runs on a normal exit and in the
+/// panic hook; safe to run twice.
+pub fn restore_terminal() {
+    use std::io::Write;
+    let mut o = std::io::stdout();
+    let _ = o.write_all(b"\x1b[?1004l");
+    if TITLE_PUSHED.swap(false, Ordering::SeqCst) {
+        let _ = o.write_all(b"\x1b[23;2t");
+    }
+    let _ = o.flush();
+}
+
+/// ask the terminal to report focus, and make sure a panic gives that (and a flashed title) back.
+pub fn enable_focus() {
+    let _ = crossterm::execute!(std::io::stdout(), crossterm::event::EnableFocusChange);
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        restore_terminal();
+        prev(info)
+    }));
+}
+
+/// the words `A` says for the new state.
+pub fn bell_status(b: Bell) -> &'static str {
+    tr(match b {
+        Bell::Off => "input.status_bell_off",
+        Bell::Away => "input.status_bell_away",
+        Bell::Always => "input.status_bell_always",
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn t(n: u64) -> Instant {
+        // a fixed base so gaps are exact
+        static BASE: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+        *BASE.get_or_init(Instant::now) + Duration::from_millis(n)
+    }
+
+    fn pinged(a: &mut Alerts, at: u64) {
+        a.ping(
+            Kind::Ping {
+                user: "amy",
+                channel: "xqc",
+                text: "hey you",
+            },
+            t(at),
+        );
+    }
+
+    /// the one OSC in `b`: starts `ESC ]`, ends `ESC \`, nothing in between that a terminal could
+    /// read as control.
+    fn assert_one_osc(b: &[u8]) {
+        let s = std::str::from_utf8(b).expect("utf8");
+        assert!(s.starts_with("\x1b]"), "{s:?}");
+        assert!(s.ends_with("\x1b\\"), "{s:?}");
+        assert_eq!(s.matches('\x1b').count(), 2, "one open, one close: {s:?}");
+        let inner = &s[2..s.len() - 2];
+        assert!(
+            !inner.chars().any(|c| c.is_control()),
+            "a control char inside: {s:?}"
+        );
+    }
+
+    const ATTACK: &str =
+        "hi\x1b]0;pwned\x07\x1b\\\u{9c}\u{9d}x\u{85}\r\n\x1b]777;notify;evil;boo\x1b\\;;end";
+
+    #[test]
+    fn an_attack_line_cannot_end_the_notification_or_start_its_own() {
+        for style in [Style::Notify777, Style::Text9, Style::Kitty99] {
+            let seq = notify_seq(style, ATTACK, ATTACK);
+            assert_one_osc(&seq);
+            let s = String::from_utf8(seq).unwrap();
+            assert!(!s.contains('\u{9c}') && !s.contains('\x07'), "{s:?}");
+        }
+        // 777 keeps exactly its three semicolons: no field the line added
+        let s = String::from_utf8(notify_seq(Style::Notify777, ATTACK, ATTACK)).unwrap();
+        assert_eq!(s.matches(';').count(), 3, "{s:?}");
+    }
+
+    #[test]
+    fn an_attack_name_channel_and_line_through_a_real_ping_is_still_one_sequence() {
+        let mut a = Alerts::from_config(Bell::Off, false, true);
+        a.focus(false);
+        a.ping(
+            Kind::Ping {
+                user: ATTACK,
+                channel: ATTACK,
+                text: ATTACK,
+            },
+            t(0),
+        );
+        assert_one_osc(&a.take());
+    }
+
+    #[test]
+    fn a_long_line_is_cut() {
+        let long = "x".repeat(5000);
+        let s = String::from_utf8(notify_seq(Style::Text9, "t", &long)).unwrap();
+        assert!(s.chars().count() < BODY_CAP + 40, "{}", s.len());
+    }
+
+    #[test]
+    fn a_whispers_words_never_reach_the_notification() {
+        let mut a = Alerts::from_config(Bell::Off, false, true);
+        a.focus(false);
+        a.ping(Kind::Whisper { user: "bob" }, t(0));
+        let s = String::from_utf8(a.take()).unwrap();
+        assert!(s.contains("bob"), "{s:?}");
+        assert_one_osc(s.as_bytes());
+    }
+
+    #[test]
+    fn the_style_follows_the_terminal() {
+        assert_eq!(Style::pick(true, None), Style::Kitty99);
+        assert_eq!(Style::pick(false, Some("iTerm.app")), Style::Text9);
+        assert_eq!(Style::pick(false, Some("WezTerm")), Style::Notify777);
+        assert_eq!(Style::pick(false, None), Style::Notify777);
+    }
+
+    #[test]
+    fn the_bell_follows_focus_and_its_setting() {
+        let mut a = Alerts::from_config(Bell::Away, false, false);
+        pinged(&mut a, 0);
+        assert!(a.take().is_empty(), "focused: no bell in away");
+        a.focus(false);
+        pinged(&mut a, 2000);
+        assert_eq!(a.take(), [7]);
+        a.bell = Bell::Off;
+        pinged(&mut a, 5000);
+        assert!(a.take().is_empty());
+        a.bell = Bell::Always;
+        a.focus(true);
+        pinged(&mut a, 9000);
+        assert_eq!(a.take(), [7], "always rings while focused");
+    }
+
+    #[test]
+    fn a_flood_of_pings_is_one_bell_a_second() {
+        let mut a = Alerts::from_config(Bell::Always, false, false);
+        for ms in (0..900).step_by(10) {
+            pinged(&mut a, ms);
+        }
+        assert_eq!(a.take(), [7]);
+        pinged(&mut a, 1000);
+        assert_eq!(a.take(), [7]);
+    }
+
+    #[test]
+    fn a_flood_of_pings_is_one_notification_per_gap() {
+        let mut a = Alerts::from_config(Bell::Off, false, true);
+        a.focus(false);
+        for ms in (0..2900).step_by(100) {
+            pinged(&mut a, ms);
+        }
+        let n = String::from_utf8(a.take())
+            .unwrap()
+            .matches("\x1b]777")
+            .count();
+        assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn the_title_counts_while_away_and_comes_back_on_focus() {
+        let mut a = Alerts::from_config(Bell::Off, true, false);
+        pinged(&mut a, 0);
+        assert!(a.take().is_empty(), "focused: the title is left alone");
+        a.focus(false);
+        pinged(&mut a, 10);
+        pinged(&mut a, 20);
+        let s = String::from_utf8(a.take()).unwrap();
+        assert!(s.starts_with("\x1b[22;2t"), "{s:?}");
+        assert!(s.contains("\x1b]2;(1) heatsync\x1b\\"), "{s:?}");
+        assert!(s.ends_with("\x1b]2;(2) heatsync\x1b\\"), "{s:?}");
+        assert_eq!(s.matches("22;2t").count(), 1, "pushed once");
+        a.focus(true);
+        assert_eq!(a.take(), b"\x1b[23;2t");
+        a.focus(true);
+        assert!(a.take().is_empty(), "nothing to give back twice");
+    }
+
+    #[test]
+    fn nothing_is_queued_when_every_setting_is_off() {
+        let mut a = Alerts::from_config(Bell::Off, false, false);
+        a.focus(false);
+        pinged(&mut a, 0);
+        assert!(a.take().is_empty());
+    }
+
+    #[test]
+    fn bell_settings_round_trip_and_cycle() {
+        for b in [Bell::Off, Bell::Away, Bell::Always] {
+            assert_eq!(Bell::parse(b.as_str()), Some(b));
+        }
+        assert_eq!(Bell::parse("loud"), None);
+        assert_eq!(Bell::Away.next().next().next(), Bell::Away);
+    }
+}

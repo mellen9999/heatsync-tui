@@ -5,6 +5,7 @@
 //! i composes, o joins, m manages, q quits. chat always follows live — there
 //! is no message cursor and no keyboard nav over messages.
 
+mod alert;
 mod app;
 mod usagestore;
 
@@ -167,6 +168,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             manage_cursor: 0,
             completion: None,
             tab_list: false,
+            alerts: Default::default(),
             tab_pick: None,
             me: Vec::new(),
             me_kick: Vec::new(),
@@ -222,6 +224,8 @@ fn chat(args: &[String]) -> io::Result<()> {
     };
     // virtual tabs pin left of whatever the channel args / config opened.
     app.tab_list = cfg.tab_list;
+    app.alerts =
+        alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
     special::restore(&mut app, &cfg.special);
     if !mock_mode {
         blocks::pull(&app);
@@ -233,10 +237,12 @@ fn chat(args: &[String]) -> io::Result<()> {
     // init() for raw mode, the alternate screen and the panic hook; the terminal
     // itself runs on the held backend (see held.rs).
     drop(ratatui::init());
+    alert::enable_focus();
     emote::decode::install_hook();
     let mut terminal = Terminal::new(held::HeldBackend::new())?;
     intr::tui_phase();
     let res = run(&mut terminal, app);
+    alert::restore_terminal();
     ratatui::restore();
     intr::plain_phase();
     if had_fb {
@@ -383,6 +389,7 @@ fn build_live(
         manage_cursor: 0,
         completion: None,
         tab_list: false,
+        alerts: Default::default(),
         tab_pick: None,
         me,
         me_kick: Vec::new(),
@@ -453,6 +460,9 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         timestamps: app.stamps,
         big_lines: app.big_lines,
         tab_list: app.tab_list,
+        mention_bell: app.alerts.bell,
+        mention_title: app.alerts.title,
+        mention_notify: app.alerts.notify,
         personal_emotes: app.personal.on(),
         channels,
         special,
@@ -654,19 +664,29 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         // wake often enough to pick up chat, but only to look: no draw unless
         // something arrived (see `dirty`).
         woke = false;
+        // what pings asked of the terminal (bell, title, notification), written between draws
+        let alerts = app.alerts.take();
+        if !alerts.is_empty() {
+            terminal.backend_mut().write_raw(&alerts)?;
+        }
         if intr::requested() {
             return Ok(());
         }
         if event::poll(wait.min(sched::POLL))? {
             woke = true;
-            if let Event::Key(k) = event::read()? {
-                gate.note_key(Instant::now());
-                dlog.key();
-                if matches!(k.kind, KeyEventKind::Press | KeyEventKind::Repeat)
-                    && handle_key(&mut app, k) == Flow::Quit
-                {
-                    return Ok(());
+            match event::read()? {
+                Event::Key(k) => {
+                    gate.note_key(Instant::now());
+                    dlog.key();
+                    if matches!(k.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+                        && handle_key(&mut app, k) == Flow::Quit
+                    {
+                        return Ok(());
+                    }
                 }
+                Event::FocusGained => app.alerts.focus(true),
+                Event::FocusLost => app.alerts.focus(false),
+                _ => {}
             }
         }
 

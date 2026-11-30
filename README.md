@@ -51,7 +51,7 @@ heatsync-tui login                             # pair this terminal (see login)
 ```
 
 keys (press `?` in the app for this list): `j`/`k` (or `h`/`l`) switch channel · `enter` on the mentions tab: go to where the newest came from ·
-`i` compose · `o` pick a live channel (opens a temp tab, underlined) · `s` keep the temp tab · `m` manage · `x` close · `T` move tab bar · `v` message cursor (`j`/`k` `ctrl-d`/`ctrl-u` `g`/`G` move · `r` reply · `y` yank · `d` delete · `b` block an emote on the line · `esc` back) · `t` timestamps · `B` big emote-only lines · `E` 7tv personal emotes · `L` tab opens the emote list · `/` in the box lists the commands · `P` hide the pinned message · `space` pause · `q` quit.
+`i` compose · `o` pick a live channel (opens a temp tab, underlined) · `s` keep the temp tab · `m` manage · `x` close · `T` move tab bar · `v` message cursor (`j`/`k` `ctrl-d`/`ctrl-u` `g`/`G` move · `r` reply · `y` yank · `d` delete · `b` block an emote on the line · `esc` back) · `t` timestamps · `B` big emote-only lines · `E` 7tv personal emotes · `L` tab opens the emote list · `A` bell on a ping · `W` title flash on a ping · `D` desktop notification on a ping · `/` in the box lists the commands · `P` hide the pinned message · `space` pause · `q` quit.
 open channels + tab-bar position persist in `~/.config/heatsync/config`.
 
 ## language
@@ -124,6 +124,13 @@ a line of only emotes (up to 5) is drawn twice as big: 4 rows tall instead of 2.
 alt-enter (in the box) sends the newest refused line again, to the feeds that refused it only: a leg that posted is never sent twice, a feed with no linked account is not tried.
 
 tab opens the emote list: off by default, `L` turns it on and off, kept in `~/.config/heatsync/config` (`tab_opens_list=on`). on, tab on a word of 2+ letters lists the matching emotes above the box instead of completing in place; arrows or tab move, enter picks, esc closes. a word nothing matches completes the old way.
+
+a ping (a line that names you or replies to you, or a rule your account matched) can reach you outside the window. it only ever happens for a line that just arrived, never for the backlog a tab loads, and never for your own lines. kept in `~/.config/heatsync/config`:
+- `A` bell: away (default, rings the terminal bell once, at most one a second, only while the window is not focused) → always → off (`mention_bell=`)
+- `W` title: while the window is not focused the title reads `(3) heatsync`, counting pings, and the old title comes back when you return (on by default, `mention_title=off`)
+- `D` notification: asks the terminal for a desktop notification, "name pinged you in #channel" plus the line, at most one every 3 seconds. off by default because not every terminal answers it: foot, ghostty and wezterm take `OSC 777`, iterm2 `OSC 9`, kitty `OSC 99`; one that doesn't just ignores it (`mention_notify=on`). a whisper or dm says only who it came from, never its words.
+
+"not focused" comes from the terminal's focus reports. a terminal that sends none never counts as away, so set the bell to always there; inside tmux add `set -g focus-events on`.
 
 ## more
 

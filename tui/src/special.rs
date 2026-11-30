@@ -339,7 +339,7 @@ fn same_mention(a: &Mention, b: &Mention) -> bool {
 
 /// a mention landed (a live ping, or a server rule match): always remembered,
 /// and shown + flagged when the tab is open. a repeat report is dropped.
-pub(crate) fn mention(app: &mut App, m: Mention) {
+pub(crate) fn mention(app: &mut App, m: Mention, live: bool) {
     let now = Instant::now();
     app.special
         .recent
@@ -356,6 +356,16 @@ pub(crate) fn mention(app: &mut App, m: Mention) {
         } else {
             ch.mark_seen();
         }
+    }
+    if live {
+        app.alerts.ping(
+            crate::alert::Kind::Ping {
+                user: &m.user,
+                channel: &m.channel,
+                text: &m.text,
+            },
+            now,
+        );
     }
     app.special.log.push(m);
 }
@@ -420,6 +430,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                     id: s.line.id,
                     at: crate::clock::now_secs() as i64,
                 },
+                true,
             ),
             TabKind::Feed | TabKind::Whispers => {
                 let tab = s.tab;
@@ -433,9 +444,15 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 if let Some(p) = s.peer.clone() {
                     talk::learn(app, p);
                 }
+                let who = s.line.user.clone();
                 let msg = special_msg(s);
                 let ch = &mut app.channels[i];
                 ch.deliver(msg);
+                if tab == TabKind::Whispers {
+                    app.alerts
+                        .ping(crate::alert::Kind::Whisper { user: &who }, Instant::now());
+                }
+                let ch = &mut app.channels[i];
                 if tab == TabKind::Whispers && app.focus != i {
                     ch.ping();
                 }
@@ -613,6 +630,7 @@ pub(crate) mod tests {
             manage_cursor: 0,
             completion: None,
             tab_list: false,
+            alerts: Default::default(),
             tab_pick: None,
             me: Vec::new(),
             me_kick: Vec::new(),
@@ -814,7 +832,7 @@ pub(crate) mod tests {
     #[test]
     fn mentions_are_logged_even_with_the_tab_closed_and_flag_it_when_open() {
         let mut a = app();
-        mention(&mut a, mention_of("xqc", "bob"));
+        mention(&mut a, mention_of("xqc", "bob"), true);
         assert_eq!(a.special.log.rows().count(), 1);
         // opening replays the log without marking it unread
         open(&mut a, TabKind::Mentions);
@@ -822,7 +840,7 @@ pub(crate) mod tests {
         assert_eq!(a.channels[0].unread(), heatsync_core::Unread::None);
         // a new one while another tab is focused pings the tab
         a.focus = 1;
-        mention(&mut a, mention_of("kripp", "al"));
+        mention(&mut a, mention_of("kripp", "al"), true);
         assert_eq!(a.channels[0].messages.len(), 2);
         assert_eq!(a.channels[0].unread(), heatsync_core::Unread::Ping);
         assert_eq!(a.special.log.rows().count(), 2);
@@ -836,25 +854,25 @@ pub(crate) mod tests {
         let mut live = mention_of("xqc", "Bob");
         live.text = "hey mellen look at this".into();
         live.id = Some("m1".into());
-        mention(&mut a, live);
+        mention(&mut a, live, true);
         let mut rule = mention_of("xqc", "bob");
         rule.text = "hey mellen look".into();
-        mention(&mut a, rule.clone());
+        mention(&mut a, rule.clone(), true);
         assert_eq!(a.channels[0].messages.len(), 1, "snippet dedupe");
         assert_eq!(a.special.log.rows().count(), 1);
         // same id wins even when the text differs
         let mut other = mention_of("kripp", "al");
         other.id = Some("m1".into());
-        mention(&mut a, other);
+        mention(&mut a, other, true);
         assert_eq!(a.channels[0].messages.len(), 1);
         // a different message from the same user is a new row
         let mut next = mention_of("xqc", "bob");
         next.text = "totally different".into();
-        mention(&mut a, next);
+        mention(&mut a, next, true);
         assert_eq!(a.channels[0].messages.len(), 2);
         // outside the window the same text counts again
         a.special.recent.clear();
-        mention(&mut a, rule);
+        mention(&mut a, rule, true);
         assert_eq!(a.channels[0].messages.len(), 3);
     }
 
@@ -930,12 +948,12 @@ pub(crate) mod tests {
         open(&mut a, TabKind::Mentions);
         enter(&mut a);
         assert_eq!(a.status.as_deref(), Some("no mentions yet"));
-        mention(&mut a, mention_of("kripp", "bob")); // twitch/kripp isn't open
+        mention(&mut a, mention_of("kripp", "bob"), true); // twitch/kripp isn't open
         a.focus = 0;
         enter(&mut a);
         assert_eq!(a.focus, 0);
         assert_eq!(a.status.as_deref(), Some("not open: kripp"));
-        mention(&mut a, mention_of("xqc", "al"));
+        mention(&mut a, mention_of("xqc", "al"), true);
         enter(&mut a);
         assert_eq!(a.channels[a.focus].name, "xqc");
         // Enter elsewhere does nothing
@@ -1007,6 +1025,22 @@ pub(crate) mod tests {
         );
         assert_eq!(a.channels[0].messages[0].tags[0].kind, TagKind::Dm);
         assert_eq!(a.channels[0].unread(), heatsync_core::Unread::Ping);
+    }
+
+    #[test]
+    fn a_whisper_rings_and_notifies_without_its_words() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Always, false, true);
+        a.alerts.focus(false);
+        event(
+            &mut a,
+            ev(r#"{"type":"whisper:new","from_display_name":"Bob","content":"secret plan"}"#),
+        );
+        let out = String::from_utf8(a.alerts.take()).unwrap();
+        assert!(out.starts_with('\u{7}'), "{out:?}");
+        assert!(out.contains("Bob sent you a whisper"), "{out:?}");
+        assert!(!out.contains("secret"), "{out:?}");
     }
 
     #[test]

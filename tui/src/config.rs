@@ -62,6 +62,12 @@ pub struct Config {
     pub personal_emotes: bool,
     /// tab opens the emote list (`tab_opens_list=on`; off by default, so only the on is written).
     pub tab_list: bool,
+    /// when a ping rings the terminal bell (`mention_bell=off|always`; away by default, so only the others are written).
+    pub mention_bell: crate::alert::Bell,
+    /// a ping flashes the window title while the window is away (`mention_title=off`; on by default).
+    pub mention_title: bool,
+    /// a ping asks the terminal for a desktop notification (`mention_notify=on`; off by default).
+    pub mention_notify: bool,
     /// open tabs, in order — restored on next launch (unless CLI args
     /// override). each tab is one or more `+`-merged (platform, channel) subs.
     pub channels: Vec<Vec<(Platform, String)>>,
@@ -246,6 +252,9 @@ fn parse(text: &str) -> Config {
         big_lines: false,
         personal_emotes: true,
         tab_list: false,
+        mention_bell: crate::alert::Bell::Away,
+        mention_title: true,
+        mention_notify: false,
         channels: Vec::new(),
         special: Vec::new(),
         blocks: Vec::new(),
@@ -263,6 +272,11 @@ fn parse(text: &str) -> Config {
                 "big_emote_lines" => cfg.big_lines = flag(v).unwrap_or(cfg.big_lines),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
+                "mention_bell" => {
+                    cfg.mention_bell = crate::alert::Bell::parse(v).unwrap_or(cfg.mention_bell)
+                }
+                "mention_title" => cfg.mention_title = flag(v).unwrap_or(cfg.mention_title),
+                "mention_notify" => cfg.mention_notify = flag(v).unwrap_or(cfg.mention_notify),
                 "channels" => cfg.channels = parse_channels(v),
                 "special" => cfg.special = parse_special(v),
                 "block" => cfg.blocks.extend(parse_block(v)),
@@ -359,6 +373,15 @@ pub fn save(cfg: &Config) {
         if cfg.tab_list {
             out.push_str("tab_opens_list=on\n");
         }
+        if cfg.mention_bell != crate::alert::Bell::Away {
+            out.push_str(&format!("mention_bell={}\n", cfg.mention_bell.as_str()));
+        }
+        if !cfg.mention_title {
+            out.push_str("mention_title=off\n");
+        }
+        if cfg.mention_notify {
+            out.push_str("mention_notify=on\n");
+        }
         if !cfg.personal_emotes {
             out.push_str("personal_emotes=off\n");
         }
@@ -394,6 +417,27 @@ mod tests {
         assert!(!parse("tab_pos=top\n").tab_list);
         assert!(parse("tab_opens_list=on\n").tab_list);
         assert!(!parse("tab_opens_list=off\n").tab_list);
+    }
+
+    #[test]
+    fn the_ping_settings_default_read_and_ignore_nonsense() {
+        use crate::alert::Bell;
+        let d = parse("");
+        assert_eq!(
+            (d.mention_bell, d.mention_title, d.mention_notify),
+            (Bell::Away, true, false)
+        );
+        let c = parse("mention_bell=always\nmention_title=off\nmention_notify=on\n");
+        assert_eq!(
+            (c.mention_bell, c.mention_title, c.mention_notify),
+            (Bell::Always, false, true)
+        );
+        assert_eq!(parse("mention_bell=off\n").mention_bell, Bell::Off);
+        let junk = parse("mention_bell=loud\nmention_title=maybe\nmention_notify=sure\n");
+        assert_eq!(
+            (junk.mention_bell, junk.mention_title, junk.mention_notify),
+            (Bell::Away, true, false)
+        );
     }
 
     #[test]

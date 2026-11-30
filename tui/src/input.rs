@@ -279,6 +279,38 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             save_state(app);
             Flow::Continue
         }
+        KeyCode::Char('A') => {
+            app.alerts.bell = app.alerts.bell.next();
+            app.status = Some(crate::alert::bell_status(app.alerts.bell).into());
+            save_state(app);
+            Flow::Continue
+        }
+        KeyCode::Char('W') => {
+            app.alerts.set_title_on(!app.alerts.title);
+            app.status = Some(
+                tr(if app.alerts.title {
+                    "input.status_title_on"
+                } else {
+                    "input.status_title_off"
+                })
+                .into(),
+            );
+            save_state(app);
+            Flow::Continue
+        }
+        KeyCode::Char('D') => {
+            app.alerts.notify = !app.alerts.notify;
+            app.status = Some(
+                tr(if app.alerts.notify {
+                    "input.status_notify_on"
+                } else {
+                    "input.status_notify_off"
+                })
+                .into(),
+            );
+            save_state(app);
+            Flow::Continue
+        }
         KeyCode::Char('T') => {
             app.tab_pos = app.tab_pos.next();
             save_state(app);
@@ -1541,6 +1573,25 @@ fn cursor_delete(app: &mut App) {
 mod alt_tests {
     use super::*;
     use crossterm::event::KeyEvent;
+
+    #[test]
+    fn a_w_d_set_the_ping_bell_title_and_notification_and_say_which() {
+        use crate::alert::Bell;
+        let mut a = crate::special::tests::app();
+        let key = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT);
+        assert_eq!(a.alerts.bell, Bell::Away, "away by default");
+        assert!(a.alerts.title && !a.alerts.notify, "notify is opt-in");
+        handle_key(&mut a, key('A'));
+        assert_eq!(a.alerts.bell, Bell::Always);
+        assert_eq!(a.status.as_deref(), Some("ping bell always on"));
+        handle_key(&mut a, key('A'));
+        assert_eq!(a.alerts.bell, Bell::Off);
+        handle_key(&mut a, key('W'));
+        assert!(!a.alerts.title);
+        handle_key(&mut a, key('D'));
+        assert!(a.alerts.notify);
+        assert_eq!(a.status.as_deref(), Some("ping notifications on"));
+    }
 
     #[test]
     fn e_turns_personal_emotes_off_and_on_and_says_which() {

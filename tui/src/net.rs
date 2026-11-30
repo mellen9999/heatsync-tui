@@ -70,6 +70,8 @@ pub fn spawn(subs: Vec<Sub>, token: Option<String>, feed: bool) -> (Receiver<Cha
 #[allow(clippy::large_enum_variant)]
 pub enum ChatEvent {
     Line(proto::ChatLine),
+    /// a line the server replays (a backlog on every subscribe): drawn like a line, never news.
+    Replay(proto::ChatLine),
     /// a mod removed lines (the mod-log note, if any, arrives as a Line).
     Delete(proto::Delete),
     /// followed channels already live at connect (the server's catch-up).
@@ -131,7 +133,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::Backfill(lines) => lines
             .into_iter()
             .filter(|l| StreamEvents::replay_keeps(l, None))
-            .all(|l| tx.send(ChatEvent::Line(l)).is_ok()),
+            .all(|l| tx.send(ChatEvent::Replay(l)).is_ok()),
         Event::Delete { line, del } => {
             line.is_none_or(|l| tx.send(ChatEvent::Line(l)).is_ok())
                 && tx.send(ChatEvent::Delete(del)).is_ok()
