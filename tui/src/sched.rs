@@ -17,6 +17,19 @@ pub const TYPING_HOLD: Duration = Duration::from_millis(1500);
 /// latency a line on a quiet channel can wait.
 pub const POLL: Duration = Duration::from_millis(50);
 
+/// synchronized output (DECSET 2026) holds presentation until a frame is whole,
+/// so its blits land at once instead of tearing. wanted everywhere EXCEPT:
+/// inside tmux with passthrough emotes (sixel/kitty), which tmux cannot see —
+/// it repaints the whole pane when the frame ends, over every image just drawn;
+/// and inside tmux on the console tier, where that same repaint rewrites every
+/// reserved cell and the kernel blanks the emote pixels under them.
+pub fn sync_wanted(tmux: bool, store_sync_ok: Option<bool>, console_tier: bool) -> bool {
+    if !tmux {
+        return true;
+    }
+    !console_tier && store_sync_ok.unwrap_or(true)
+}
+
 #[derive(Default)]
 pub struct ChatGate {
     last: Option<Instant>,
@@ -104,5 +117,27 @@ mod tests {
         g.note_key(at(t, 5));
         assert!(!g.due(at(t, 6)));
         assert!(g.typing(at(t, 6)));
+    }
+}
+
+#[cfg(test)]
+mod sync_tests {
+    use super::sync_wanted;
+
+    #[test]
+    fn the_console_tier_under_tmux_never_wraps_frames() {
+        assert!(!sync_wanted(true, None, true));
+    }
+
+    #[test]
+    fn everything_else_is_as_it_was() {
+        // no tmux: always on, whatever the tier
+        assert!(sync_wanted(false, None, true));
+        assert!(sync_wanted(false, Some(false), false));
+        // tmux + terminal graphics: only when tmux draws the sixel itself
+        assert!(sync_wanted(true, Some(true), false));
+        assert!(!sync_wanted(true, Some(false), false));
+        // tmux, no graphics at all
+        assert!(sync_wanted(true, None, false));
     }
 }

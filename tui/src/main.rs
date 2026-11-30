@@ -547,7 +547,12 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
     let mut last = Instant::now();
     // see the frame loop below: synchronized output is a win everywhere EXCEPT
     // inside tmux with passthrough emotes, where it costs us every emote on screen.
-    let sync = std::env::var_os("TMUX").is_none() || app.store.as_ref().is_none_or(|s| s.sync_ok());
+    let console_tier = app.store.is_none() && app.fb.is_some();
+    let sync = sched::sync_wanted(
+        std::env::var_os("TMUX").is_some(),
+        app.store.as_ref().map(|s| s.sync_ok()),
+        console_tier,
+    );
     // smoothed cost of one draw. animations run at their authored rate, but never
     // faster than the terminal can actually paint — if a draw starts costing real
     // time (a slow pty, a screenful of sixels), the cadence stretches to match
