@@ -1,0 +1,339 @@
+use super::*;
+use crate::emote::render::EmoteStore;
+use crate::layout::layout_message;
+use heatsync_core::emote::EmoteSet;
+use serde_json::json;
+
+const SUB12: &str = "https://static-cdn.jtvnw.net/badges/v1/sub12/2";
+const MOD: &str = "https://static-cdn.jtvnw.net/badges/v1/mod/2";
+
+fn twitch_map() -> Map {
+    Map::twitch(&json!({"badges": {
+        "subscriber/12": SUB12,
+        "moderator/1": MOD,
+        "vip/1": "https://evil.example/vip.png",
+    }}))
+}
+
+fn kick_map() -> Map {
+    Map::kick(&json!({"subscriber": [
+        {"months": 6, "url": "/b/kick/6"},
+        {"months": 1, "url": "/b/kick/1"},
+        {"months": 3, "url": "/b/kick/3"},
+        {"months": 9, "url": "https://evil.example/x.png"},
+    ]}))
+}
+
+fn badge(name: &str, ver: u16) -> Badge {
+    Badge::from_name(name, ver).unwrap()
+}
+
+fn kick_sub(count: u16) -> Badge {
+    Badge {
+        count,
+        ..badge("subscriber", 1)
+    }
+}
+
+#[test]
+fn twitch_picture_is_picked_by_set_and_version() {
+    let m = twitch_map();
+    assert_eq!(
+        m.url(Platform::Twitch, &badge("subscriber", 12)),
+        Some(SUB12)
+    );
+    assert_eq!(m.url(Platform::Twitch, &badge("moderator", 1)), Some(MOD));
+    // another tier of the same set is a different picture, or none: never the wrong one
+    assert_eq!(m.url(Platform::Twitch, &badge("subscriber", 9)), None);
+    // a set we keep no id of has no key to look up
+    assert_eq!(m.url(Platform::Twitch, &badge("enchantedbigboi", 1)), None);
+    // a url off twitch's cdn is never kept
+    assert_eq!(m.url(Platform::Twitch, &badge("vip", 1)), None);
+}
+
+#[test]
+fn kick_subscriber_takes_the_highest_tier_at_or_below_its_months() {
+    let m = kick_map();
+    let at = |n| {
+        m.url(Platform::Kick, &kick_sub(n))
+            .map(|u| u.rsplit('/').next().unwrap())
+    };
+    assert_eq!(at(1), Some("1"));
+    assert_eq!(at(2), Some("1"));
+    assert_eq!(at(5), Some("3"));
+    assert_eq!(at(6), Some("6"));
+    assert_eq!(at(200), Some("6"));
+    // no months sent: no tier is claimed
+    assert_eq!(at(0), None);
+    // only a subscriber has tiers; and a url off our mirror is never kept
+    assert_eq!(m.url(Platform::Kick, &badge("moderator", 1)), None);
+    assert_eq!(m.tiers.len(), 3);
+}
+
+#[test]
+fn the_kick_months_and_the_twitch_set_survive_the_wire() {
+    let kick = heatsync_core::proto::badges_from(Some(&json!([
+        {"name": "subscriber", "version": "1", "count": 7}
+    ])));
+    assert_eq!((kick[0].kind, kick[0].count), (BadgeKind::Subscriber, 7));
+    let tw = heatsync_core::proto::badges_from(Some(&json!("subscriber/12,bits-leader/100")));
+    assert_eq!((tw[0].set, tw[0].ver), ("subscriber", 12));
+    assert_eq!(tw[1].set, "bits-leader");
+}
+
+#[test]
+fn letters_ask_for_nothing_and_a_room_is_asked_once_per_ttl() {
+    let mut off = BadgePics::new(false);
+    assert!(!off.want(Platform::Twitch, "xqc"));
+    assert!(off.rooms.is_empty());
+
+    let mut on = BadgePics::new(true);
+    assert!(!on.want(Platform::Youtube, "vid"), "youtube has no map");
+    assert!(on.want(Platform::Twitch, "XQC"));
+    assert!(!on.want(Platform::Twitch, "xqc"), "already coming");
+    on.tx
+        .send((Platform::Twitch, "xqc".into(), Some(twitch_map())))
+        .unwrap();
+    on.pump();
+    assert!(!on.want(Platform::Twitch, "xqc"), "fresh");
+    on.rooms
+        .get_mut(&(Platform::Twitch, "xqc".into()))
+        .unwrap()
+        .at -= TTL;
+    assert!(on.want(Platform::Twitch, "xqc"), "stale after the ttl");
+    // a failed ask keeps the last good map and waits before trying again
+    on.tx.send((Platform::Twitch, "xqc".into(), None)).unwrap();
+    on.pump();
+    let room = &on.rooms[&(Platform::Twitch, "xqc".into())];
+    assert!(room.map.is_some() && !room.busy);
+    assert!(!on.want(Platform::Twitch, "xqc"));
+}
+
+#[test]
+fn no_graphics_tier_asks_for_nothing() {
+    let mut on = BadgePics::new(true);
+    let ch = Channel::new("xqc", Platform::Twitch, 10);
+    on.sweep(false, &[ch]);
+    assert!(on.rooms.is_empty());
+}
+
+#[test]
+fn rooms_kept_are_bounded() {
+    let mut on = BadgePics::new(true);
+    for i in 0..MAX_ROOMS + 10 {
+        let name = format!("c{i}");
+        if on.want(Platform::Twitch, &name) {
+            on.tx
+                .send((Platform::Twitch, name, Some(Map::default())))
+                .unwrap();
+            on.pump();
+        }
+    }
+    assert!(on.rooms.len() <= MAX_ROOMS);
+}
+
+fn msg(platform: Platform, badges: Vec<Badge>) -> Message {
+    Message {
+        platform,
+        user: "u".into(),
+        text: "hi".into(),
+        color: None,
+        badges,
+        id: None,
+        gone: None,
+        reply_to: None,
+        note: None,
+        extra: Default::default(),
+        emotes: None,
+        tags: Vec::new(),
+        heat: 0.0,
+        uid: None,
+    }
+}
+
+/// 8x16 cells: a badge slot is 2 cells.
+fn store(ready: &[&str]) -> EmoteStore {
+    let mut s = EmoteStore::test_store(8, 16);
+    for u in ready {
+        s.test_ready(&badge_key(u), 2, &[100]);
+    }
+    s
+}
+
+struct Fixture {
+    pics: BadgePics,
+    ch: Channel,
+}
+
+fn fixture(platform: Platform, map: Option<Map>) -> Fixture {
+    let mut pics = BadgePics::new(true);
+    let ch = Channel::new("room", platform, 10);
+    if let Some(m) = map {
+        pics.seed(platform, "room", m);
+    }
+    Fixture { pics, ch }
+}
+
+fn lay_out(
+    f: &Fixture,
+    m: &Message,
+    mode: EmoteMode,
+    pictures: bool,
+) -> Vec<crate::layout::RowPlan> {
+    let look = Look {
+        badges: pictures.then_some(BadgeView {
+            pics: &f.pics,
+            ch: &f.ch,
+        }),
+        ..Look::default()
+    };
+    layout_message(m, EmoteSet::none(), mode, 40, &look)
+}
+
+fn mod_sub() -> Vec<Badge> {
+    vec![badge("moderator", 1), badge("subscriber", 12)]
+}
+
+#[test]
+fn a_line_with_badge_pictures_is_exactly_as_tall_as_without() {
+    let f = fixture(Platform::Twitch, Some(twitch_map()));
+    let s = store(&[MOD, SUB12]);
+    let m = msg(Platform::Twitch, mod_sub());
+    let rows = lay_out(&f, &m, EmoteMode::Term(&s), true);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].h, 1, "a badge never makes a row taller");
+    let keys: Vec<_> = rows[0]
+        .places
+        .iter()
+        .map(|p| (p.col, p.w, p.key.as_str()))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            (0, 2, badge_key(MOD).as_str()),
+            (2, 2, badge_key(SUB12).as_str())
+        ]
+    );
+    let letters = lay_out(&f, &m, EmoteMode::Term(&s), false);
+    assert_eq!(letters[0].h, rows[0].h);
+}
+
+#[test]
+fn a_picture_landing_moves_nothing() {
+    let f = fixture(Platform::Twitch, Some(twitch_map()));
+    let m = msg(Platform::Twitch, mod_sub());
+    let wait = store(&[]); // the map is here, the images are not
+    let (a, b) = (
+        lay_out(&f, &m, EmoteMode::Term(&wait), true),
+        lay_out(&f, &m, EmoteMode::Term(&store(&[MOD, SUB12])), true),
+    );
+    assert!(a[0].places.is_empty() && b[0].places.len() == 2);
+    assert_eq!(a[0].line.width(), b[0].line.width());
+    // the same line before the map has landed at all, and when it never does
+    let none = fixture(Platform::Twitch, None);
+    let c = lay_out(&none, &m, EmoteMode::Term(&wait), true);
+    assert_eq!(c[0].line.width(), b[0].line.width());
+    // what follows the badges starts in the same column in every state
+    let tail = |r: &[crate::layout::RowPlan]| {
+        let t: String = r[0].line.spans.iter().map(|s| s.content.as_ref()).collect();
+        t.find('u').unwrap()
+    };
+    assert_eq!(tail(&a), tail(&b));
+    assert_eq!(tail(&c), tail(&b));
+}
+
+#[test]
+fn a_letter_waiting_for_its_picture_holds_the_whole_slot() {
+    let f = fixture(Platform::Twitch, None);
+    let m = msg(Platform::Twitch, vec![badge("moderator", 1)]);
+    let s = store(&[]);
+    let rows = lay_out(&f, &m, EmoteMode::Term(&s), true);
+    let text: String = rows[0]
+        .line
+        .spans
+        .iter()
+        .map(|s| s.content.as_ref())
+        .collect();
+    assert!(
+        text.starts_with("M  u"),
+        "{text:?}: letter, rest of the slot, a space"
+    );
+}
+
+#[test]
+fn letters_setting_and_text_tier_draw_one_cell_each_as_before() {
+    let f = fixture(Platform::Twitch, Some(twitch_map()));
+    let s = store(&[MOD, SUB12]);
+    let m = msg(Platform::Twitch, mod_sub());
+    for rows in [
+        lay_out(&f, &m, EmoteMode::Term(&s), false),
+        lay_out(&f, &m, EmoteMode::Text, true),
+    ] {
+        let text: String = rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect();
+        assert!(text.starts_with("MS u"), "{text:?}");
+        assert!(rows[0].places.is_empty());
+    }
+}
+
+#[test]
+fn badges_that_can_never_have_a_picture_stay_one_cell() {
+    let s = store(&[]);
+    for (platform, b) in [
+        (Platform::Youtube, badge("moderator", 1)),
+        (Platform::Kick, badge("moderator", 1)),
+        (Platform::Twitch, badge("enchantedbigboi", 1)),
+    ] {
+        let f = fixture(platform, None);
+        let rows = lay_out(&f, &msg(platform, vec![b]), EmoteMode::Term(&s), true);
+        let text: String = rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect();
+        assert!(text[1..].starts_with(" u"), "{platform:?}: {text:?}");
+    }
+}
+
+#[test]
+fn a_kick_subscriber_wears_the_tier_of_its_months() {
+    let f = fixture(Platform::Kick, Some(kick_map()));
+    let s = store(&[&format!("{BASE}/b/kick/3")]);
+    let rows = lay_out(
+        &f,
+        &msg(Platform::Kick, vec![kick_sub(5)]),
+        EmoteMode::Term(&s),
+        true,
+    );
+    assert_eq!(rows[0].places.len(), 1);
+    assert!(rows[0].places[0]
+        .key
+        .starts_with(&format!("{BASE}/b/kick/3")));
+}
+
+#[test]
+fn at_most_three_badges_a_name() {
+    let f = fixture(Platform::Twitch, None);
+    let many: Vec<Badge> = ["moderator", "vip", "subscriber", "founder", "staff"]
+        .iter()
+        .map(|n| badge(n, 1))
+        .collect();
+    let rows = lay_out(
+        &f,
+        &msg(Platform::Twitch, many),
+        EmoteMode::Term(&store(&[])),
+        true,
+    );
+    let text: String = rows[0]
+        .line
+        .spans
+        .iter()
+        .map(|s| s.content.as_ref())
+        .collect();
+    assert!(text.starts_with("M V S  u"), "{text:?}");
+}

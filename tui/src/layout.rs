@@ -53,6 +53,15 @@ impl EmoteMode<'_> {
         }
     }
 
+    /// the width every badge slot is while pictures can show; `None` in text mode.
+    pub(crate) fn badge_cells(&self) -> Option<u16> {
+        match self {
+            EmoteMode::Term(s) => Some(s.badge_cells()),
+            EmoteMode::Fb(f) => Some(f.badge_cells()),
+            EmoteMode::Text => None,
+        }
+    }
+
     /// how long until any loaded emote flips to its next frame.
     pub(crate) fn next_flip_in(&self) -> Option<Duration> {
         match self {
@@ -172,6 +181,8 @@ pub(crate) struct Look<'a> {
     /// the pane's height, when big emote-only lines are on (0 = off): a big line
     /// has to fit in it, or it draws at the normal size.
     pub(crate) big_rows: u16,
+    /// the tab's badge pictures; `None` = badges stay letters (the setting is off).
+    pub(crate) badges: Option<crate::badgepics::BadgeView<'a>>,
 }
 
 /// a known heatsync user on twitch, or you on any platform, with no picked
@@ -185,7 +196,7 @@ fn wears_flame(m: &Message, look: &Look) -> bool {
 
 /// one-cell role badge: black glyph on the role's color. same black-on-color
 /// scheme as the active tab — square, dense, no brackets.
-fn badge_span(b: Badge) -> Span<'static> {
+pub(crate) fn badge_span(b: Badge) -> Span<'static> {
     Span::styled(b.glyph().to_string(), palette::badge(b))
 }
 
@@ -620,12 +631,7 @@ fn layout_rows(
         return (b.finish(), false);
     }
     // role badges, capped — a badge wall must not eat the line.
-    for &bd in m.badges.iter().take(3) {
-        b.prefix(badge_span(bd), 1);
-    }
-    if !m.badges.is_empty() {
-        b.prefix(Span::raw(" "), 1);
-    }
+    crate::badgepics::lay(&mut b, m, look, mode);
     // the flame: the default heatsync mark. a picked badge takes its place (one
     // heatsync mark per name), so it only shows without one.
     if wears_flame(m, look) {
@@ -1589,6 +1595,7 @@ mod big_tests {
         twelve: false,
         user: None,
         big_rows: 40,
+        badges: None,
     };
 
     fn plan(m: &Message, s: &EmoteStore, maxw: u16, look: &Look) -> Vec<RowPlan> {

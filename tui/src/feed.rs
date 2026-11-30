@@ -679,6 +679,7 @@ pub(crate) fn drain_hs(app: &mut App) {
 /// screen the next frame, never parked until the tick).
 pub(crate) fn pump_loads(app: &mut App) {
     app.paints.pump();
+    app.badges.pump();
     if let Some(store) = &mut app.store {
         store.pump();
     } else if let Some(fb) = &mut app.fb {
@@ -698,6 +699,7 @@ pub(crate) fn tick_advance(app: &mut App) {
         fb,
         focus,
         big_lines,
+        badges,
         ..
     } = app;
     match feed {
@@ -726,8 +728,10 @@ pub(crate) fn tick_advance(app: &mut App) {
                 &m.text,
                 *big_lines,
             );
+            badges.request(store, fb, ch, m);
         }
     }
+    badges.sweep(store.is_some() || fb.is_some(), channels);
 }
 
 #[cfg(test)]

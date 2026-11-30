@@ -1,6 +1,6 @@
 use crate::app::{App, Feed, InputMode};
 use crate::config::TabPos;
-use crate::emote::render::EMOTE_H;
+use crate::emote::render::{is_badge_key, EMOTE_H};
 use crate::input::slot_of;
 use crate::layout::{fit, layout_message, layout_text, EmoteMode, Look, Place, RowPlan, Rows};
 use crate::palette;
@@ -302,6 +302,10 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 twelve: app.twelve,
                 user: user.as_deref(),
                 big_rows: if app.big_lines { body.height } else { 0 },
+                badges: app.badges.on().then_some(crate::badgepics::BadgeView {
+                    pics: &app.badges,
+                    ch,
+                }),
             },
         );
         if cursor_on && n == 0 {
@@ -382,6 +386,12 @@ fn draw_planned(
     );
     for p in places {
         let x = area.x + p.col;
+        // a badge is one row tall and sits on the text row, whatever the row's height
+        let (y, h) = if is_badge_key(&p.key) {
+            (y + h - 1, 1)
+        } else {
+            (y, h)
+        };
         match mode {
             EmoteMode::Term(store) => {
                 if let Some(proto) = store.frame(&p.key) {
@@ -948,6 +958,73 @@ mod big_draw_tests {
         // a word beside it: normal, and the line's text rides the block's bottom row
         let (cells, _) = draw("Kappa hi", 20);
         assert_eq!(norm(cells), norm(block(3..7, 0..2)));
+    }
+
+    #[test]
+    fn a_badge_picture_is_one_row_on_the_text_row_of_a_tall_line() {
+        use crate::badgepics::{BadgePics, BadgeView, Map};
+        let url = "https://static-cdn.jtvnw.net/badges/v1/mod/2";
+        let mut pics = BadgePics::new(true);
+        pics.seed(
+            Platform::Twitch,
+            "room",
+            Map::twitch(&serde_json::json!({"badges": {"moderator/1": url}})),
+        );
+        let ch = heatsync_core::Channel::new("room", Platform::Twitch, 10);
+        let kappa = Emote {
+            name: "Kappa".into(),
+            url: "u/Kappa".into(),
+            provider: "7tv".into(),
+            id: "Kappa".into(),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+        };
+        let set = EmoteSet::from_list([kappa]);
+        let mut store = crate::emote::render::EmoteStore::test_store(8, 16);
+        store.test_ready_sixel("u/Kappa", &[60]);
+        store.test_ready_sixel(&crate::emote::render::badge_key(url), &[60]);
+        store.begin_frame();
+        let mode = EmoteMode::Term(&store);
+        let look = Look {
+            badges: Some(BadgeView {
+                pics: &pics,
+                ch: &ch,
+            }),
+            ..Look::default()
+        };
+        let mut m = msg("Kappa hi");
+        m.badges = vec![heatsync_core::Badge::from_name("moderator", 1).unwrap()];
+        let rows = layout_message(&m, &set, mode, 40, &look);
+        assert_eq!(
+            rows[0].h, EMOTE_H,
+            "the emote makes the row 2 tall, the badge adds nothing"
+        );
+        let mut t = Terminal::new(TestBackend::new(40, 12)).unwrap();
+        t.draw(|f| {
+            let area = f.area();
+            draw_planned(
+                f,
+                mode,
+                area,
+                0,
+                rows[0].line.clone(),
+                &rows[0].places,
+                rows[0].h,
+            );
+        })
+        .unwrap();
+        let buf = t.backend().buffer();
+        let held = |x, y| buf[(x, y)].symbol() == "\u{a0}";
+        assert!(
+            held(0, 1) && held(1, 1),
+            "the badge holds its two cells on the text row"
+        );
+        assert!(!held(0, 0) && !held(1, 0), "and nothing above it");
+        let mut sent = Vec::new();
+        store.blit(Rect::new(0, 0, 40, 12), &mut sent).unwrap();
+        assert!(String::from_utf8_lossy(&sent).contains("\x1b[2;1H"));
     }
 }
 

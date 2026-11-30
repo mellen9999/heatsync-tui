@@ -109,6 +109,16 @@ impl FbEmotes {
         2
     }
 
+    /// the width every badge slot is, picture or letter.
+    pub fn badge_cells(&self) -> u16 {
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.badge_cells()
+        }
+        #[cfg(not(target_os = "linux"))]
+        2
+    }
+
     /// how long until the soonest-flipping emote on screen changes frame — the
     /// event loop sleeps exactly this long so animations run at their authored
     /// fps. None while the console is not showing us: nobody can see the flip.
@@ -202,7 +212,7 @@ mod linux {
     use crate::emote::fbpaint::{Item, Painter};
     use crate::emote::fbstage::{Edge, Stage};
     use crate::emote::fbvis::Host;
-    use crate::emote::render::{width_cells, width_cells_in, BIG_H};
+    use crate::emote::render::{width_cells, width_cells_in, BADGE_H, BIG_H};
 
     /// how often the answer to "is the console showing us?" is re-read — a
     /// `tmux` fork is ~2ms, fine at this rate, far too much per animation frame.
@@ -240,6 +250,7 @@ mod linux {
         start: Instant,
         square_w: u16,
         big_square_w: u16,
+        badge_w: u16,
         /// ms until the soonest flip among animations painted last — what the
         /// event loop sleeps on. off-screen animations schedule nothing.
         next_flip: Cell<u64>,
@@ -297,6 +308,7 @@ mod linux {
                 start: now,
                 square_w: width_cells(1.0, cw, ch),
                 big_square_w: width_cells_in(1.0, cw, ch, BIG_H),
+                badge_w: width_cells_in(1.0, cw, ch, BADGE_H),
                 next_flip: Cell::new(u64::MAX),
             })
         }
@@ -334,6 +346,10 @@ mod linux {
 
         pub fn big_square_cells(&self) -> u16 {
             self.big_square_w
+        }
+
+        pub fn badge_cells(&self) -> u16 {
+            self.badge_w
         }
 
         /// width in cells once built, else None (which is also the "not ready

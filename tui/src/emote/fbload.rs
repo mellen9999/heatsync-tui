@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use super::fbpack::{pack_image, Format, PackedFrame};
 use super::render::{
-    composite_frames, fit_center, split_big, subsample, width_cells_in, MAX_FRAMES, MIN_DELAY_MS,
+    aspect_for, composite_frames, fit_center, split_big, subsample, width_cells_in, MAX_FRAMES,
+    MIN_DELAY_MS,
 };
 
 pub struct FbFrame {
@@ -60,7 +61,7 @@ fn build(cw: u16, ch: u16, fmt: &Format, key: &str) -> Option<Anim> {
     // width from the emote's REAL aspect — the old code stretched every emote
     // onto a fixed 3x2 block, so square emotes came out squashed and wide ones
     // came out mangled.
-    let w_cells = width_cells_in(sw as f32 / sh as f32, cw, ch, rows);
+    let w_cells = width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows);
     let (tw, th) = (w_cells as u32 * cw.max(1) as u32, block_h);
     let mut out = Vec::with_capacity(frames.len());
     let mut total_ms = 0u64;

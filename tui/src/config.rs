@@ -59,6 +59,9 @@ pub struct Config {
     /// a chat line of only emotes draws them twice as big (`big_emote_lines=on`
     /// turns it on; off by default since 0.5.1, so only the on is written).
     pub big_lines: bool,
+    /// a badge draws as its picture where the terminal can (`badges=pictures`, the default);
+    /// `badges=letters` keeps the one-letter badges (only letters is written).
+    pub badge_pics: bool,
     /// 7tv personal emotes on their owners' lines (`personal_emotes=off` turns
     /// them off; on by default, so only the off is written).
     pub personal_emotes: bool,
@@ -253,6 +256,7 @@ fn parse(text: &str) -> Config {
         timestamps: false,
         twelve: false,
         big_lines: false,
+        badge_pics: true,
         personal_emotes: true,
         tab_list: false,
         mention_bell: crate::alert::Bell::Away,
@@ -278,6 +282,13 @@ fn parse(text: &str) -> Config {
                     _ => {}
                 },
                 "big_emote_lines" => cfg.big_lines = flag(v).unwrap_or(cfg.big_lines),
+                "badges" => {
+                    cfg.badge_pics = match v.trim() {
+                        "pictures" => true,
+                        "letters" => false,
+                        _ => cfg.badge_pics,
+                    }
+                }
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "mention_bell" => {
@@ -380,6 +391,9 @@ pub fn save(cfg: &Config) {
         }
         if cfg.big_lines {
             out.push_str("big_emote_lines=on\n");
+        }
+        if !cfg.badge_pics {
+            out.push_str("badges=letters\n");
         }
         if cfg.tab_list {
             out.push_str("tab_opens_list=on\n");

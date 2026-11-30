@@ -56,11 +56,38 @@ pub(crate) fn big_key(key: &str) -> String {
     format!("{key}{BIG_TAG}")
 }
 
+/// a name badge's picture height in cells: one text row, so a line never grows for it.
+pub const BADGE_H: u16 = 1;
+/// the cache key of a badge picture: its url plus a tag no url can hold. a
+/// badge is the same pipeline as an emote, built one row tall and always square.
+const BADGE_TAG: &str = "\n\u{1}badge";
+
+pub(crate) fn badge_key(url: &str) -> String {
+    format!("{url}{BADGE_TAG}")
+}
+
+pub(crate) fn is_badge_key(key: &str) -> bool {
+    key.ends_with(BADGE_TAG)
+}
+
 /// a cache key's own stack key and the rows it is drawn at.
 pub(crate) fn split_big(key: &str) -> (&str, u16) {
+    if let Some(k) = key.strip_suffix(BADGE_TAG) {
+        return (k, BADGE_H);
+    }
     match key.strip_suffix(BIG_TAG) {
         Some(k) => (k, BIG_H),
         None => (key, EMOTE_H),
+    }
+}
+
+/// the aspect a build lays its width out by: an emote's own, a badge's always
+/// square — every badge slot is the same width, so nothing waits on a decode.
+pub(crate) fn aspect_for(rows: u16, w: u32, h: u32) -> f32 {
+    if rows == BADGE_H {
+        1.0
+    } else {
+        w as f32 / h as f32
     }
 }
 /// frames kept per emote. longer animations are resampled onto this many slots
@@ -138,6 +165,8 @@ pub struct EmoteStore {
     square_w: u16,
     /// the same footprint for a big emote (4 rows tall).
     big_square_w: u16,
+    /// a badge picture's width: square on one row.
+    badge_w: u16,
     cache: HashMap<String, Entry>,
     jobs: Sender<Job>,
     done: Receiver<Done>,
@@ -200,6 +229,7 @@ impl EmoteStore {
         let (cw, ch) = picker.font_size();
         let square_w = width_cells(1.0, cw, ch);
         let big_square_w = width_cells_in(1.0, cw, ch, BIG_H);
+        let badge_w = width_cells_in(1.0, cw, ch, BADGE_H);
         let (jobs_tx, jobs_rx) = mpsc::channel::<Job>();
         let (done_tx, done_rx) = mpsc::channel::<Done>();
         // a small loader pool: fetch + decode + scale + encode off the render
@@ -265,6 +295,7 @@ impl EmoteStore {
             last_area: Cell::new(Rect::default()),
             square_w,
             big_square_w,
+            badge_w,
             cache: HashMap::new(),
             jobs: jobs_tx,
             done: done_rx,
@@ -289,6 +320,11 @@ impl EmoteStore {
     /// [`Self::square_cells`] for a big emote, the width a decoded square one takes.
     pub fn big_square_cells(&self) -> u16 {
         self.big_square_w
+    }
+
+    /// the width every badge slot is, picture or letter.
+    pub fn badge_cells(&self) -> u16 {
+        self.badge_w
     }
 
     /// can the terminal that is on screen RIGHT NOW display our frames?
@@ -1162,7 +1198,7 @@ fn encode(
     if sw == 0 || sh == 0 {
         return None;
     }
-    let w_cells = width_cells_in(sw as f32 / sh as f32, cw, ch, rows);
+    let w_cells = width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows);
     let (tw, th) = (w_cells as u32 * cw.max(1) as u32, block_h);
 
     let mut canvases: Vec<RgbaImage> = frames.iter().map(|(f, _)| fit_center(f, tw, th)).collect();
@@ -1242,6 +1278,7 @@ impl EmoteStore {
             last_area: Cell::new(Rect::default()),
             square_w: width_cells(1.0, cw, ch),
             big_square_w: width_cells_in(1.0, cw, ch, BIG_H),
+            badge_w: width_cells_in(1.0, cw, ch, BADGE_H),
             cache: HashMap::new(),
             jobs: mpsc::channel().0,
             done: mpsc::channel().1,

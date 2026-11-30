@@ -7,6 +7,7 @@
 
 mod alert;
 mod app;
+mod badgepics;
 mod usagestore;
 
 mod blocks;
@@ -186,6 +187,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             stamps: cfg.timestamps,
             twelve: cfg.twelve,
             big_lines: cfg.big_lines,
+            badges: badgepics::BadgePics::new(cfg.badge_pics),
             personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
             emote_rx,
@@ -230,6 +232,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     // virtual tabs pin left of whatever the channel args / config opened.
     app.tab_list = cfg.tab_list;
     app.twelve = cfg.twelve;
+    app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
     special::restore(&mut app, &cfg.special);
@@ -412,6 +415,7 @@ fn build_live(
         stamps,
         twelve: false,
         big_lines,
+        badges: badgepics::BadgePics::new(true),
         personal: personal::Hub::new(personal),
         emote_tx,
         emote_rx,
@@ -470,6 +474,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         timestamps: app.stamps,
         twelve: app.twelve,
         big_lines: app.big_lines,
+        badge_pics: app.badges.on(),
         tab_list: app.tab_list,
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,
