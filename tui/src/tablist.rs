@@ -12,14 +12,26 @@ pub(crate) const ROWS: usize = 8;
 pub(crate) struct Pick {
     comp: Completion,
     sel: usize,
+    /// the line and tab it was opened on: if either moves by anything but its own keys, it is stale.
+    seen: (String, usize),
 }
 
 impl Pick {
     /// the emotes matching the word before `cursor`; None when there is no such word or nothing matches
     /// (the tab then completes the classic way).
-    pub fn open(text: &str, cursor: usize, emotes: impl FnOnce(&str) -> Ranked) -> Option<Pick> {
+    pub fn open(
+        text: &str,
+        cursor: usize,
+        focus: usize,
+        emotes: impl FnOnce(&str) -> Ranked,
+    ) -> Option<Pick> {
         let comp = Completion::build(text, cursor, emotes, std::iter::empty())?;
-        Some(Pick { comp, sel: 0 })
+        Some(Pick { comp, sel: 0, seen: (text.to_string(), focus) })
+    }
+
+    /// still the line and tab it was opened on.
+    pub fn fresh(&self, text: &str, focus: usize) -> bool {
+        self.seen.1 == focus && self.seen.0 == text
     }
 
     pub fn step(&mut self, dir: i32) {
@@ -79,7 +91,7 @@ mod tests {
 
     #[test]
     fn the_window_follows_the_pick_and_the_pick_is_reversed() {
-        let mut p = Pick::open("pog", 3, |_| ranked(12)).unwrap();
+        let mut p = Pick::open("pog", 3, 0, |_| ranked(12)).unwrap();
         assert_eq!(p.height() as usize, ROWS);
         for _ in 0..10 {
             p.step(1);

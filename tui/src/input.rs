@@ -1253,10 +1253,23 @@ fn open_tab_list(app: &mut App) -> bool {
     }
     let now = crate::clock::now_secs();
     let text = app.line.text();
-    app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), |typed| {
+    app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed| {
         app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory)
     });
     app.tab_pick.is_some()
+}
+
+/// the emote list belongs to the line and tab it was opened on: when either changes some other way
+/// (refused words handed back, a tab switch) it closes. true = it was closed here.
+pub(crate) fn drop_stale_list(app: &mut App) -> bool {
+    let stale = app
+        .tab_pick
+        .as_ref()
+        .is_some_and(|p| !p.fresh(&app.line.text(), app.focus));
+    if stale {
+        app.tab_pick = None;
+    }
+    stale
 }
 
 /// a key while the emote list is open: tab / arrows move, enter picks, esc closes.
@@ -1880,6 +1893,25 @@ mod send_tests {
         press(&mut a, KeyCode::Char('z'), KeyModifiers::NONE);
         assert!(a.tab_pick.is_none());
         assert_eq!(a.line.text(), "pogz");
+    }
+
+    #[test]
+    fn a_list_left_open_closes_when_the_line_or_the_tab_changes_under_it() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        a.tab_list = true;
+        typed(&mut a, "pog");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_some() && !drop_stale_list(&mut a), "its own state is fresh");
+        // the text is replaced from outside (refused words handed back): the list goes, enter inserts nothing
+        typed(&mut a, "something else");
+        assert!(drop_stale_list(&mut a));
+        assert!(a.tab_pick.is_none());
+        // a tab switch
+        typed(&mut a, "pog");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_some());
+        a.focus = 1;
+        assert!(drop_stale_list(&mut a));
     }
 
     #[test]

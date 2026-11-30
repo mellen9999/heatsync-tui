@@ -563,6 +563,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             gate.mark(now);
             dirty = true;
         }
+        dirty |= input::drop_stale_list(&mut app);
         pump_loads(&mut app);
         // composer preview: load images for emotes in the draft as it's typed
         // (idempotent per key — a cached emote costs a hash lookup).
