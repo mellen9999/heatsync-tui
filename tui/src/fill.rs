@@ -8,7 +8,7 @@
 use crate::palette;
 use crate::streamrow;
 use heatsync_core::{Message, NoteKind};
-use ratatui::style::{Color, Style};
+use ratatui::style::{Color, Modifier, Style};
 
 pub(crate) use crate::palette::Fill;
 
@@ -41,11 +41,16 @@ pub(crate) fn of(m: &Message, pinged: bool) -> Option<Fill> {
 }
 
 /// paint every row of a laid-out line: background on the whole row, gray text
-/// lifted to white (body text is white on a fill).
-pub(crate) fn paint(rows: &mut [crate::layout::RowPlan], f: Fill) {
+/// lifted to white (body text is white on a fill). on the linux console every span
+/// is bold: fbcon draws bold as the bright colour, and the dim fill folds to a
+/// console colour that an unbright label (yellow on olive, cyan on teal) equals.
+pub(crate) fn paint(rows: &mut [crate::layout::RowPlan], f: Fill, console: bool) {
     for r in rows {
         r.line.style = r.line.style.bg(f.bg());
         for sp in &mut r.line.spans {
+            if console {
+                sp.style = sp.style.add_modifier(Modifier::BOLD);
+            }
             if sp.style.fg == Some(palette::READ) {
                 sp.style = sp.style.fg(Color::White);
             }
@@ -62,6 +67,7 @@ pub(crate) fn cutout(s: Style) -> Style {
 mod tests {
     use super::*;
     use heatsync_core::{Note, Platform};
+    use ratatui::text::Span;
 
     fn msg() -> Message {
         Message {
@@ -123,6 +129,78 @@ mod tests {
             None,
             "a heat spike stays plain"
         );
+    }
+
+    fn rows_of(spans: Vec<Span<'static>>) -> Vec<crate::layout::RowPlan> {
+        vec![crate::layout::RowPlan {
+            line: ratatui::text::Line::from(spans),
+            places: Vec::new(),
+            h: 1,
+        }]
+    }
+
+    #[test]
+    fn on_the_console_every_span_of_a_filled_row_is_bold_elsewhere_nothing_changes() {
+        let spans = || {
+            vec![
+                Span::styled("◆ switched to", Style::new().fg(Color::Yellow)),
+                Span::styled("◈", Style::new().fg(Color::Cyan)),
+                Span::raw("body"),
+            ]
+        };
+        let mut con = rows_of(spans());
+        paint(&mut con, Fill::Olive, true);
+        for sp in &con[0].line.spans {
+            assert!(sp.style.add_modifier.contains(Modifier::BOLD), "{sp:?}");
+        }
+        assert_eq!(con[0].line.spans[0].style.fg, Some(Color::Yellow));
+        let mut plain = rows_of(spans());
+        paint(&mut plain, Fill::Olive, false);
+        assert!(plain[0]
+            .line
+            .spans
+            .iter()
+            .all(|s| !s.style.add_modifier.contains(Modifier::BOLD)));
+    }
+
+    /// the linux console's 8 colours (0-7); bold fg is the bright twin (8-15).
+    const CONSOLE: [(u8, u8, u8); 8] = [
+        (0, 0, 0),
+        (170, 0, 0),
+        (0, 170, 0),
+        (170, 85, 0),
+        (0, 0, 170),
+        (170, 0, 170),
+        (0, 170, 170),
+        (170, 170, 170),
+    ];
+
+    fn console_index(c: (u8, u8, u8)) -> usize {
+        let d = |k: &(u8, u8, u8)| {
+            let sq = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
+            sq(k.0, c.0) + sq(k.1, c.1) + sq(k.2, c.2)
+        };
+        (0..8).min_by_key(|&i| d(&CONSOLE[i])).unwrap()
+    }
+
+    #[test]
+    fn an_unbright_label_equals_its_own_fill_on_the_console_and_bold_cannot() {
+        // olive folds to console 3 (brown), the same cell yellow (3) is: invisible.
+        // cyan (6) is the teal fill's fold. bold lifts the fg to 8+i, never equal.
+        assert_eq!(console_index((128, 128, 0)), 3);
+        assert_eq!(console_index((0, 128, 128)), 6);
+        for fill in [
+            (128, 128, 0),
+            (0, 128, 128),
+            (128, 0, 128),
+            (0, 0, 128),
+            (0, 128, 0),
+        ] {
+            assert!(
+                console_index(fill) < 8,
+                "a fill is a dim console colour, bold fg is 8+"
+            );
+        }
     }
 
     #[test]

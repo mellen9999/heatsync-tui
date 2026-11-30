@@ -715,7 +715,7 @@ pub(crate) fn layout_message(
         rows = layout_rows(m, set, mode, maxw, &normal, pinged, fill.is_some()).0;
     }
     if let Some(f) = fill {
-        crate::fill::paint(&mut rows, f);
+        crate::fill::paint(&mut rows, f, crate::zebra::console(mode));
     } else if striped {
         crate::zebra::apply(&mut rows, crate::zebra::style(mode), m.reply_to.is_some());
     }
