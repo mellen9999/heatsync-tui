@@ -249,7 +249,11 @@ pub(super) fn assert_settled(label: &str, buf: &Buffer, fill: bool) {
         // the last cell is the row's padding: the fill itself, and never black
         let w = buf.area.width as usize;
         for row in buf.content.chunks(w) {
-            assert_ne!(row[w - 1].bg, Color::Black, "{label}: the fill is black");
+            // black with blink is bright black: the console's one dark grey, a fill (the zebra's own)
+            assert!(
+                row[w - 1].bg != Color::Black || row[w - 1].modifier.contains(Modifier::SLOW_BLINK),
+                "{label}: the fill is black"
+            );
             assert_ne!(row[w - 1].bg, Color::Reset, "{label}: no fill");
         }
     }
@@ -267,9 +271,7 @@ fn every_filled_row_kind_reads_on_the_console_and_keeps_its_fill() {
             }
             let mut buf = draw(rows);
             settle(&mut buf);
-            // KNOWN GAP the law found: a white rule wears the zebra grey (#444444), the console has no dark
-            // grey background, so on it the highlight is the black default, no fill at all. text still reads.
-            assert_settled(label, &buf, label != "rule white");
+            assert_settled(label, &buf, true);
         }
     }
 }
@@ -324,6 +326,31 @@ fn the_zebra_stripe_and_default_text_are_left_as_they_are() {
     let mut after = plain.clone();
     settle(&mut after);
     assert_eq!(plain, after, "a blank default cell stays as it is");
+}
+
+#[test]
+fn a_dark_grey_backdrop_is_black_with_blink_and_its_text_still_reads() {
+    let mut buf = Buffer::empty(Rect::new(0, 0, 3, 1));
+    for c in &mut buf.content {
+        c.set_symbol("x").set_bg(Color::Rgb(0x44, 0x44, 0x44));
+    }
+    buf.content[0].set_fg(Color::Rgb(0x44, 0x44, 0x44));
+    buf.content[1].set_fg(Color::Rgb(255, 255, 255));
+    settle(&mut buf);
+    for c in &buf.content {
+        assert_eq!(c.bg, Color::Black);
+        assert!(c.modifier.contains(Modifier::SLOW_BLINK), "bright black");
+        assert_ne!(kernel(c).0, kernel(c).1, "text is not its own backdrop");
+    }
+    assert_eq!(kernel(&buf.content[1]), (15, 8));
+    // a light or mid grey stays the plain light grey, no blink
+    let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+    buf.content[0]
+        .set_symbol("x")
+        .set_bg(Color::Rgb(0xaa, 0xaa, 0xaa));
+    settle(&mut buf);
+    assert_eq!(buf.content[0].bg, Color::Gray);
+    assert!(!buf.content[0].modifier.contains(Modifier::SLOW_BLINK));
 }
 
 #[test]
