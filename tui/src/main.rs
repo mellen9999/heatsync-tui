@@ -150,6 +150,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     let chan_args: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     let cfg = config::load();
     heatsync_core::block::load(cfg.blocks.clone());
+    let filters = cfg.filters();
     let mut app = if mock_mode {
         let (hs_tx, hs_rx) = std::sync::mpsc::channel::<hsauth::Note>();
         let (emote_tx, emote_rx) = std::sync::mpsc::channel();
@@ -249,6 +250,8 @@ fn chat(args: &[String]) -> io::Result<()> {
     app.twelve = cfg.twelve;
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.zebra = cfg.zebra;
+    app.filters = filters;
+    app.people = people::load();
     app.rules = rulecmd::load(&app.people);
     palette::set_readable(cfg.readable);
     app.alerts =
