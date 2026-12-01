@@ -24,6 +24,7 @@ mod emotelist;
 mod emotesync;
 mod feed;
 mod fill;
+mod filters;
 mod find;
 mod follow;
 mod followlog;
@@ -42,14 +43,17 @@ mod layout;
 mod linkstyle;
 mod mentions;
 mod modcmd;
+mod mutesync;
 mod net;
 mod openurl;
 mod pager;
 mod paints;
 mod palette;
+mod people;
 mod personal;
 mod picker;
 mod refresh;
+mod rulecmd;
 mod runrow;
 mod sched;
 mod scroll;
@@ -68,6 +72,7 @@ mod talk;
 mod temp;
 mod thread;
 mod twitch;
+mod wire;
 mod ytid;
 mod zebra;
 
@@ -154,7 +159,6 @@ fn chat(args: &[String]) -> io::Result<()> {
     let chan_args: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     let cfg = config::load();
     heatsync_core::block::load(cfg.blocks.clone());
-    let tab_counter = cfg.tab_counter;
     let mut app = if mock_mode {
         let (hs_tx, hs_rx) = std::sync::mpsc::channel::<hsauth::Note>();
         let (emote_tx, emote_rx) = std::sync::mpsc::channel();
@@ -204,7 +208,11 @@ fn chat(args: &[String]) -> io::Result<()> {
             big_lines: cfg.big_lines,
             badges: badgepics::BadgePics::new(cfg.badge_pics),
             zebra: cfg.zebra,
-            tab_counter: cfg.tab_counter,
+            tab_counter: Default::default(),
+            filters: Default::default(),
+            people: Default::default(),
+            rules: Default::default(),
+            sync: mutesync::pipe(),
             personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
             emote_rx,
@@ -246,22 +254,16 @@ fn chat(args: &[String]) -> io::Result<()> {
             cfg.timestamps,
             cfg.big_lines,
             cfg.personal_emotes,
-            cfg.channels,
+            cfg.channels.clone(),
             feed_open,
         )
     };
     // virtual tabs pin left of whatever the channel args / config opened.
-    app.tab_list = cfg.tab_list;
-    app.twelve = cfg.twelve;
-    app.badges = badgepics::BadgePics::new(cfg.badge_pics);
-    app.zebra = cfg.zebra;
-    app.tab_counter = tab_counter;
-    palette::set_readable(cfg.readable);
-    app.alerts =
-        alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
+    wire::from_config(&mut app, &cfg, people::load());
     special::restore(&mut app, &cfg.special);
     if !mock_mode {
         blocks::pull(&app);
+        mutesync::pull(&app);
         app.line.set_history(config::load_history());
     }
 
@@ -442,6 +444,10 @@ fn build_live(
         badges: badgepics::BadgePics::new(true),
         zebra: true,
         tab_counter: Default::default(),
+        filters: Default::default(),
+        people: Default::default(),
+        rules: Default::default(),
+        sync: mutesync::pipe(),
         personal: personal::Hub::new(personal),
         emote_tx,
         emote_rx,
@@ -508,6 +514,9 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         zebra: app.zebra,
         tab_counter: app.tab_counter,
         readable: palette::readable(),
+        hide_bots: app.filters.bots,
+        hide_cmds: app.filters.cmds,
+        hide_dupes: app.filters.dupes,
         tab_list: app.tab_list,
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,
@@ -602,6 +611,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         input::drain_open_fails(&mut app);
         drain_twitch(&mut app);
         drain_hs(&mut app);
+        mutesync::drain(&mut app);
         drain_picker(&mut app);
         app.emote_list.drain();
         // the focused tab is on screen — whatever it holds is now seen.
@@ -787,6 +797,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         if last.elapsed() >= tick {
             emotesync::pump(&mut app);
             personal::pump(&mut app);
+            people::tick(&mut app);
             if !app.paused {
                 tick_advance(&mut app);
             }

@@ -333,6 +333,9 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         seen,
         big_lines,
         zebra,
+        filters,
+        people,
+        rules,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -372,6 +375,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     }
     let pinged = l.note.is_none()
         && !me.iter().any(|n| l.user.eq_ignore_ascii_case(n))
+        // a person you blocked never pings; one you only hid or muted still does when aimed at you
+        && !people.is_blocked(l.platform, &heatsync_core::people::key(&l.user))
         && (mentions_any(&l.content, me) || replies_to_me(l.reply_to.as_deref(), me));
     let evented = l.stream.is_some();
     let chan = l.channel.clone();
@@ -410,6 +415,15 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     } else {
         msg
     };
+    let mut msg = msg;
+    let ctx = heatsync_core::filter::Ctx {
+        me,
+        people,
+        rules,
+        now: crate::clock::now_ms(),
+    };
+    let ch = &mut channels[i];
+    msg.extra.look = filters.look(&msg, &ctx, &ch.hidden_users, &mut ch.last_text);
     if said.is_some() {
         // cold: no heat, no unread, no ping; the mentions list still hears of it
         let mention = pinged.then(|| Mention {
@@ -540,6 +554,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             | ChatEvent::FeedEdit { .. }) => specials.push(ev),
             ChatEvent::Account => special::account_changed(app),
             ChatEvent::Follows => talk::refresh_follows(app),
+            ChatEvent::Mute(m) => crate::mutesync::pushed(app, m),
             ChatEvent::EmoteChanged { keys, username } => {
                 crate::emotesync::owner_changed(app, &keys, &username)
             }

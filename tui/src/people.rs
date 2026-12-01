@@ -1,0 +1,370 @@
+//! the people you silence, in the app: `/mute /unmute /block /unblock /hide /unhide /mutes /blocks`,
+//! kept in `~/.config/heatsync/filters` (the desktop's file and line format). the rules are core's
+//! (`heatsync_core::people`); this is the file, the commands and the clock that ends a timed mute.
+
+use crate::app::App;
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::people::{self, People, DEFAULT_MUTE_MS};
+use heatsync_core::slash::{Len, People as Cmd};
+use std::path::PathBuf;
+
+/// a file bigger than this is not ours; it reads as empty.
+const MAX_FILE: u64 = 512 * 1024;
+
+fn path() -> Option<PathBuf> {
+    Some(crate::config::dir()?.join("filters"))
+}
+
+pub(crate) fn load() -> People {
+    let Some(p) = path() else {
+        return People::default();
+    };
+    if !std::fs::metadata(&p).is_ok_and(|m| m.is_file() && m.len() <= MAX_FILE) {
+        return People::default();
+    }
+    std::fs::read(&p).map_or_else(
+        |_| People::default(),
+        |b| People::parse(&String::from_utf8_lossy(&b)),
+    )
+}
+
+fn save(app: &App) {
+    if !matches!(app.feed, crate::app::Feed::Live { .. }) {
+        return;
+    }
+    if let Some(p) = path() {
+        let _ = crate::usagestore::write_atomic(&p, &app.people.render());
+    }
+}
+
+/// a change landed: keep it, then judge every tab again.
+pub(crate) fn changed(app: &mut App) {
+    save(app);
+    crate::filters::refilter(app);
+}
+
+/// the platform a typed name is met on: the tab's own. a tab with none (mentions, feed) keeps a bare
+/// name, which meets that person everywhere.
+fn scope(app: &App, who: &str) -> String {
+    let p = app
+        .channels
+        .get(app.focus)
+        .filter(|c| !c.kind.is_special())
+        .map(|c| c.platform);
+    people::ukey(p, who)
+}
+
+/// the length said short: `10m`, `2h`, `3d`.
+fn span_text(secs: i64) -> String {
+    match secs.max(0) {
+        s if s >= 86400 => format!("{}d", (s + 86399) / 86400),
+        s if s >= 3600 => format!("{}h", (s + 3599) / 3600),
+        s => format!("{}m", ((s + 59) / 60).max(1)),
+    }
+}
+
+pub(crate) fn run(app: &mut App, cmd: Cmd) {
+    let now = crate::clock::now_ms();
+    app.status = Some(match cmd {
+        Cmd::Mute(who, len) => {
+            let k = scope(app, &who);
+            let until = match len {
+                Len::Default => Some(now + DEFAULT_MUTE_MS),
+                Len::For(s) => Some(now + s as i64 * 1000),
+                Len::Forever => None,
+            };
+            if !app.people.mute(&k, until) {
+                return app.status = Some(tr("people.full").into());
+            }
+            changed(app);
+            crate::mutesync::push(app, crate::mutesync::Op::Add(k.clone(), until));
+            match until {
+                None => said("people.muted", &k),
+                Some(u) => trf(
+                    "people.muted_for",
+                    &[("name", &k), ("span", &span_text((u - now) / 1000))],
+                ),
+            }
+        }
+        Cmd::Unmute(who) => {
+            let k = scope(app, &who);
+            let was = app.people.unmute(&k);
+            if was {
+                changed(app);
+                crate::mutesync::push(app, crate::mutesync::Op::Remove(k.clone()));
+                // the account may hold the bare name too: lifting a platform's mute lifts it
+                let bare = people::split(&k).1;
+                if bare != k {
+                    crate::mutesync::push(app, crate::mutesync::Op::Remove(bare.to_owned()));
+                }
+            }
+            said(
+                if was {
+                    "people.unmuted"
+                } else {
+                    "people.not_muted"
+                },
+                &k,
+            )
+        }
+        Cmd::Block(who, typed) => {
+            let k = scope(app, &who);
+            // a second /block takes it back, like the desktop
+            if app.people.blocked(&k) {
+                app.people.unblock(&k);
+                changed(app);
+                said("people.unblocked", &k)
+            } else if app.people.block(&k) {
+                changed(app);
+                let mut said = said("people.blocked", &k);
+                if looks_like_emote(app, &who, &typed) {
+                    said.push(' ');
+                    said.push_str(&trf("people.emote_hint", &[("name", &typed)]));
+                }
+                said
+            } else {
+                tr("people.full").into()
+            }
+        }
+        Cmd::Unblock(who) => {
+            let k = scope(app, &who);
+            let was = app.people.unblock(&k);
+            if was {
+                changed(app);
+            }
+            said(
+                if was {
+                    "people.unblocked"
+                } else {
+                    "people.not_blocked"
+                },
+                &k,
+            )
+        }
+        Cmd::Hide(who, hide) => {
+            let k = people::key(&who);
+            let Some(ch) = app.channels.get_mut(app.focus) else {
+                return;
+            };
+            let did = if hide {
+                ch.hidden_users.insert(k.clone())
+            } else {
+                ch.hidden_users.remove(&k)
+            };
+            if did {
+                crate::filters::refilter(app);
+            }
+            trf(
+                match (did, hide) {
+                    (true, true) => "people.hid",
+                    (true, false) => "people.unhid",
+                    (false, true) => "people.already_hidden",
+                    (false, false) => "people.not_hidden",
+                },
+                &[("name", &k)],
+            )
+        }
+        Cmd::Mutes => list(
+            &app.people.mutes(),
+            "people.none_muted",
+            "people.list_muted",
+        ),
+        Cmd::Blocks => list(
+            &app.people.blocks(),
+            "people.none_blocked",
+            "people.list_blocked",
+        ),
+    });
+}
+
+/// `<typed>` is an emote loaded in this tab and nobody of that name has spoken here: the person may
+/// have meant the emote, so say how to block that.
+fn looks_like_emote(app: &App, who: &str, typed: &str) -> bool {
+    let Some(ch) = app.channels.get(app.focus) else {
+        return false;
+    };
+    let heard = ch.names.find(ch.platform, who, false).is_some();
+    !heard
+        && app
+            .emotes
+            .get(app.focus)
+            .is_some_and(|e| e.get(typed).is_some())
+}
+
+fn said(key: &str, name: &str) -> String {
+    trf(key, &[("name", name)])
+}
+
+fn list(names: &[String], none: &str, some: &str) -> String {
+    if names.is_empty() {
+        tr(none).into()
+    } else {
+        trf(some, &[("names", &names.join(", "))])
+    }
+}
+
+/// a timed mute that ran out stops muting: dropped, saved, every tab judged again. cheap enough for
+/// every tick (a handful of names).
+pub(crate) fn tick(app: &mut App) {
+    if app.people.prune(crate::clock::now_ms()) {
+        changed(app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::filters::tests::say;
+    use heatsync_core::filter::{hidden, muted};
+    use heatsync_core::slash::{parse, Cmd as Slash};
+    use heatsync_core::{Platform, Unread};
+
+    fn type_cmd(app: &mut App, line: &str) {
+        let Slash::People(c) = parse(line) else {
+            panic!("not a people command: {line}")
+        };
+        run(app, c);
+    }
+
+    fn looks(app: &App) -> Vec<(bool, bool)> {
+        app.channels[0]
+            .messages
+            .iter()
+            .map(|m| (hidden(m), muted(m)))
+            .collect()
+    }
+
+    #[test]
+    fn a_block_hides_their_lines_now_and_a_second_block_takes_it_back() {
+        let mut a = crate::special::tests::app();
+        say(&mut a, "troll", "hi");
+        say(&mut a, "amy", "yo");
+        type_cmd(&mut a, "/block Troll");
+        assert_eq!(looks(&a), [(true, false), (false, false)]);
+        assert!(
+            a.people.blocked("twitch:troll"),
+            "kept on the tab's platform"
+        );
+        say(&mut a, "troll", "again");
+        assert_eq!(looks(&a)[2], (true, false), "and the ones after it");
+        type_cmd(&mut a, "/block troll");
+        assert!(looks(&a).iter().all(|l| *l == (false, false)));
+    }
+
+    #[test]
+    fn a_mute_strips_the_words_for_a_while_then_lets_go() {
+        let mut a = crate::special::tests::app();
+        say(&mut a, "amy", "yo");
+        type_cmd(&mut a, "/mute amy 10m");
+        assert_eq!(looks(&a), [(false, true)]);
+        assert!(a.status.as_deref().is_some_and(|s| s.contains("10m")));
+        a.people
+            .mute("twitch:amy", Some(crate::clock::now_ms() - 1));
+        tick(&mut a);
+        assert_eq!(looks(&a), [(false, false)], "the mute ran out");
+        type_cmd(&mut a, "/mute amy");
+        type_cmd(&mut a, "/unmute amy");
+        assert_eq!(looks(&a), [(false, false)]);
+    }
+
+    #[test]
+    fn hide_is_this_tab_only_and_unhide_brings_them_back() {
+        let mut a = crate::special::tests::app();
+        say(&mut a, "troll", "hi");
+        type_cmd(&mut a, "/hide troll");
+        assert_eq!(looks(&a), [(true, false)]);
+        assert!(a.people.blocks().is_empty(), "not a block");
+        type_cmd(&mut a, "/unhide troll");
+        assert_eq!(looks(&a), [(false, false)]);
+    }
+
+    #[test]
+    fn a_blocked_person_never_pings_but_a_hidden_one_still_does() {
+        let mut a = crate::special::tests::app();
+        a.me = vec!["mellen".into()];
+        type_cmd(&mut a, "/block troll");
+        say(&mut a, "troll", "hey @mellen");
+        assert_eq!(a.channels[0].unread(), Unread::None);
+        type_cmd(&mut a, "/hide pal");
+        say(&mut a, "pal", "hey @mellen");
+        assert_eq!(a.channels[0].unread(), Unread::Ping);
+    }
+
+    #[test]
+    fn the_name_of_a_hidden_person_is_plain_text_in_someone_elses_line() {
+        let mut a = crate::special::tests::app();
+        say(&mut a, "troll", "hi");
+        assert!(a.channels[0]
+            .names
+            .find(Platform::Twitch, "troll", false)
+            .is_some());
+        type_cmd(&mut a, "/block troll");
+        assert!(a.channels[0]
+            .names
+            .find(Platform::Twitch, "troll", false)
+            .is_none());
+        say(&mut a, "troll", "still here");
+        assert!(a.channels[0]
+            .names
+            .find(Platform::Twitch, "troll", false)
+            .is_none());
+    }
+
+    #[test]
+    fn you_cannot_silence_yourself_and_the_lists_say_who() {
+        let mut a = crate::special::tests::app();
+        a.me = vec!["mellen".into()];
+        type_cmd(&mut a, "/block mellen");
+        say(&mut a, "mellen", "hi");
+        assert_eq!(looks(&a), [(false, false)]);
+        type_cmd(&mut a, "/mute bob");
+        type_cmd(&mut a, "/mutes");
+        assert!(a
+            .status
+            .as_deref()
+            .is_some_and(|s| s.contains("twitch:bob")));
+        type_cmd(&mut a, "/blocks");
+        assert!(a
+            .status
+            .as_deref()
+            .is_some_and(|s| s.contains("twitch:mellen")));
+    }
+
+    #[test]
+    fn blocking_a_name_that_is_an_emote_here_says_how_to_block_the_emote() {
+        let mut a = crate::special::tests::app();
+        let kappa = heatsync_core::emote::Emote {
+            name: "Kappa".into(),
+            url: String::new(),
+            provider: "7tv".into(),
+            id: "1".into(),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+        };
+        a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([kappa]).into();
+        type_cmd(&mut a, "/block Kappa");
+        let said = a.status.clone().unwrap_or_default();
+        assert!(
+            said.contains("/blockemote Kappa") && said.contains("blocked"),
+            "{said}"
+        );
+        // somebody of that name has spoken here: it is a person
+        type_cmd(&mut a, "/block kappa");
+        say(&mut a, "Kappa", "hi");
+        type_cmd(&mut a, "/block kappa");
+        assert!(!a.status.clone().unwrap_or_default().contains("/blockemote"));
+        // not an emote at all: no hint
+        type_cmd(&mut a, "/block troll");
+        assert!(!a.status.clone().unwrap_or_default().contains("/blockemote"));
+    }
+
+    #[test]
+    fn the_short_length_rounds_up() {
+        assert_eq!(span_text(600), "10m");
+        assert_eq!(span_text(7200), "2h");
+        assert_eq!(span_text(86400), "1d");
+        assert_eq!(span_text(5), "1m");
+    }
+}

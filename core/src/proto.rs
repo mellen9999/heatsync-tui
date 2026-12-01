@@ -159,6 +159,8 @@ pub enum Event {
     },
     /// `follows:changed`: the follow list moved — refetch it.
     Follows,
+    /// a mute made, lifted, ended or cleared on another device.
+    Mute(crate::people::Push),
     /// `emote:added` / `emote:removed` for a named account: the platform tokens that account
     /// goes by (`senderKeys`, at most 30) and its name, lowercased.
     EmoteChanged {
@@ -326,6 +328,9 @@ pub fn parse(raw: &str) -> Event {
         "message-edited" | "message-updated" => feed_edit(&v),
         "account:changed" => Event::Account,
         "follows:changed" => Event::Follows,
+        ty @ ("mute:added" | "mute:removed" | "mute:expired" | "mute:cleared") => {
+            crate::people::push_of(&v, ty).map_or(Event::Ignore, Event::Mute)
+        }
         // a streamer changed their emotes: the frame names the account (a viewer's own change has no name)
         "emote:added" | "emote:removed" => match v.get("username").and_then(Value::as_str) {
             Some(name) if !name.is_empty() => Event::EmoteChanged {
@@ -620,6 +625,7 @@ fn extra_of(m: &Value) -> Extra {
             .and_then(Value::as_str)
             .and_then(crate::chain::clean_id)
             .unwrap_or_default(),
+        look: 0,
     }
 }
 
@@ -2142,6 +2148,22 @@ mod tests {
         );
         assert_eq!(
             parse(r#"{"type":"emote:added","senderKeys":["twitch:7"]}"#),
+            Event::Ignore
+        );
+    }
+
+    #[test]
+    fn a_mute_push_is_read_and_a_junk_one_is_ignored() {
+        assert_eq!(
+            parse(r#"{"type":"mute:added","username":"Bob","platform":"kick"}"#),
+            Event::Mute(crate::people::Push::Added("kick:bob".into(), None))
+        );
+        assert_eq!(
+            parse(r#"{"type":"mute:cleared"}"#),
+            Event::Mute(crate::people::Push::Cleared)
+        );
+        assert_eq!(
+            parse(r#"{"type":"mute:added","username":7}"#),
             Event::Ignore
         );
     }

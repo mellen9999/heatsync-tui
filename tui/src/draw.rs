@@ -328,6 +328,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         .messages
         .range(..end)
         .rev()
+        .filter(|m| !heatsync_core::filter::hidden(m))
         .filter(|m| find.is_none_or(|f| f.test(m)))
         .filter(|m| {
             thread
@@ -336,6 +337,19 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         })
         .enumerate()
     {
+        // a muted sender's line keeps its name and time; the words and pictures go
+        let stripped;
+        let m = if heatsync_core::filter::muted(m) {
+            stripped = heatsync_core::Message {
+                text: String::new(),
+                emotes: None,
+                reply_to: None,
+                ..m.clone()
+            };
+            &stripped
+        } else {
+            m
+        };
         // a stream row names the streamer: colour + paint resolved here, every
         // frame, so a source that lands later restyles it.
         let user = if crate::streamrow::is_row(m) {
@@ -599,7 +613,17 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
             ch.name,
             tags,
             ch.heat,
-            trf("draw.n_msg", &[("n", &ch.messages.len().to_string())]),
+            trf(
+                "draw.n_msg",
+                &[(
+                    "n",
+                    &ch.messages
+                        .iter()
+                        .filter(|m| !heatsync_core::filter::hidden(m))
+                        .count()
+                        .to_string()
+                )]
+            ),
         );
         let row = Rect {
             x: list.x,

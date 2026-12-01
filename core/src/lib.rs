@@ -17,6 +17,7 @@ pub mod dupe;
 pub mod edit;
 pub mod emote;
 pub mod entitle;
+pub mod filter;
 pub mod heat;
 pub mod hsbadge;
 pub mod i18n;
@@ -33,9 +34,11 @@ pub mod namecolor;
 pub mod notice;
 pub mod only;
 pub mod paint;
+pub mod people;
 pub mod personal;
 pub mod proto;
 pub mod room;
+pub mod rules;
 pub mod runs;
 pub mod sanitize;
 pub mod scroll;
@@ -403,6 +406,8 @@ pub struct Extra {
     /// the id of the line this one answers, and of the first line of its chain (see [`chain`]).
     pub parent: String,
     pub root: String,
+    /// what the filters decided about this line (`filter::HIDDEN`, ...); 0 = shown as it is.
+    pub look: u8,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human
@@ -545,6 +550,10 @@ pub struct Channel {
     shown: Shown,
     /// who this tab has heard, for colouring a tagged name in a line.
     pub names: namebook::NameBook,
+    /// the words of the last line shown here, for hiding repeats (`filter`).
+    pub last_text: String,
+    /// people hidden in this tab only (`/hide`, until restart), lowercase logins.
+    pub hidden_users: HashSet<String>,
 }
 
 /// what a tab has waiting, for its color: nothing, chat, a stream event, or a ping.
@@ -579,6 +588,8 @@ impl Channel {
             read: None,
             cap,
             names: Default::default(),
+            last_text: String::new(),
+            hidden_users: HashSet::new(),
             shown: Shown {
                 cap: cap.saturating_mul(4),
                 ..Shown::default()
@@ -609,7 +620,12 @@ impl Channel {
 
     /// the zebra stripe the next line at the end of the tab wears: the other one.
     pub fn next_stripe(&self) -> bool {
-        self.messages.back().is_some_and(|m| !m.extra.stripe)
+        // hidden lines are not drawn, so the stripe alternates over the shown ones
+        self.messages
+            .iter()
+            .rev()
+            .find(|m| !filter::hidden(m))
+            .is_some_and(|m| !m.extra.stripe)
     }
 
     fn stamp_tail(&self, msg: &mut Message) {
@@ -883,8 +899,20 @@ impl Channel {
         } else {
             out[anchor].0.extra.stripe
         };
-        for (i, (m, _)) in out.iter_mut().enumerate() {
-            m.extra.stripe = keep ^ ((anchor.abs_diff(i)) % 2 == 1);
+        // the stripes alternate over the lines that are drawn: a hidden line takes no turn (it wears the
+        // stripe the next shown line will, as `next_stripe` hands it out)
+        let mut last_shown: Option<bool> = None;
+        for (m, _) in out.iter_mut() {
+            m.extra.stripe = last_shown.is_some_and(|s| !s);
+            if !filter::hidden(m) {
+                last_shown = Some(m.extra.stripe);
+            }
+        }
+        // anchored on the live end: flip the whole run when the anchor's stripe moved
+        if out[anchor].0.extra.stripe != keep {
+            for (m, _) in out.iter_mut() {
+                m.extra.stripe = !m.extra.stripe;
+            }
         }
         self.messages = out.into_iter().map(|(m, _)| m).collect();
     }
@@ -895,14 +923,21 @@ impl Channel {
         self.cool(now_ms);
         self.heat += heat::INCREMENT;
         msg.heat = self.heat;
-        self.names.note(&msg);
+        // a person the filters hide is not "heard": their name in someone else's line stays text
+        if !filter::hidden(&msg) {
+            self.names.note(&msg);
+        }
         if self.messages.len() == self.cap {
             self.messages.pop_front();
         }
         self.stamp_tail(&mut msg);
+        let shown = !filter::hidden(&msg);
         self.messages.push_back(msg);
         self.seq += 1;
-        self.unread = self.unread.saturating_add(1);
+        // a line the filters hide is not news: it is not counted as unread
+        if shown {
+            self.unread = self.unread.saturating_add(1);
+        }
     }
 }
 
@@ -1209,6 +1244,43 @@ mod channel_tests {
         let s = stripes(&c);
         assert!(s.windows(2).all(|w| w[0] != w[1]), "{s:?}");
         assert_eq!(*s.last().unwrap(), tail);
+    }
+
+    #[test]
+    fn a_hidden_line_takes_no_stripe_turn_inside_a_cold_merge_either() {
+        let hidden = |id: &str, ts: u64| {
+            let mut m = timed(id, ts);
+            m.extra.look = filter::HIDDEN;
+            m
+        };
+        let mut c = Channel::new("c", Platform::Twitch, 20);
+        c.record(timed("live1", 100), 1);
+        c.record(timed("live2", 101), 1);
+        let tail = c.messages.back().unwrap().extra.stripe;
+        c.backfill(
+            "c",
+            vec![
+                timed("a", 10),
+                hidden("h1", 15),
+                timed("b", 20),
+                hidden("h2", 25),
+                timed("d", 30),
+            ],
+        );
+        let shown: Vec<bool> = c
+            .messages
+            .iter()
+            .filter(|m| !filter::hidden(m))
+            .map(|m| m.extra.stripe)
+            .collect();
+        assert!(shown.windows(2).all(|w| w[0] != w[1]), "{shown:?}");
+        assert_eq!(
+            *shown.last().unwrap(),
+            tail,
+            "the live end keeps its stripe"
+        );
+        // and the next live line carries on from the last shown one
+        assert_eq!(c.next_stripe(), !tail);
     }
 
     #[test]

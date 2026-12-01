@@ -942,17 +942,28 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             }
             return Flow::Continue;
         }
-        slash::Cmd::Block(n) => {
+        slash::Cmd::BlockEmote(n) => {
             app.line.accept();
             crate::blocks::block_cmd(app, &n);
             return Flow::Continue;
         }
-        slash::Cmd::Unblock(n) => {
+        slash::Cmd::UnblockEmote(n) => {
             app.line.accept();
             crate::blocks::unblock_cmd(app, &n);
             return Flow::Continue;
         }
-        slash::Cmd::Blocked => {
+        slash::Cmd::Filter(sw) => {
+            app.line.accept();
+            crate::filters::toggle(app, sw);
+            save_state(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::People(c) => {
+            app.line.accept();
+            crate::people::run(app, c);
+            return Flow::Continue;
+        }
+        slash::Cmd::BlockedEmotes => {
             app.line.accept();
             crate::blocks::list_cmd(app);
             return Flow::Continue;
@@ -997,6 +1008,15 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         slash::Cmd::Usage(u) => {
             // keep the draft so the channel can just be appended
             app.status = Some(u.into());
+            return Flow::Continue;
+        }
+        slash::Cmd::Rule(c) => {
+            app.line.accept();
+            crate::rulecmd::run(app, c);
+            return Flow::Continue;
+        }
+        slash::Cmd::UsageFor(u) => {
+            app.status = Some(u);
             return Flow::Continue;
         }
         slash::Cmd::Send(t) => t,
@@ -1569,7 +1589,8 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let (seq, len) = (ch.seq, ch.messages.len());
     let half = i64::from((app.view_h.get() / 2).max(1));
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-    let mv = |app: &mut App, d: i64| app.cursor = scroll::step(seq, len, app.cursor, d);
+    let _ = (seq, len);
+    let mv = |app: &mut App, d: i64| crate::filters::step_cursor(app, d);
     // the links of the line, while that list is up: it takes the keys
     if app.tab_pick.as_ref().is_some_and(|p| p.is_links()) {
         link_list_key(app, k.code);
@@ -2563,11 +2584,11 @@ mod send_tests {
         typed(&mut a, "");
         keys(&mut a, "/bl");
         let r = rows(&a);
+        assert!(r[0].starts_with(" /block "), "{r:?}");
         assert!(
-            r[0].starts_with(" /block ") && r[1].starts_with(" /blocked"),
-            "{r:?}"
+            r[4].starts_with(" /unblock ") && r[5].starts_with(" /unblockemote"),
+            "contains comes last: {r:?}"
         );
-        assert!(r[2].starts_with(" /unblock"), "contains comes last: {r:?}");
     }
 
     #[test]
@@ -2774,6 +2795,22 @@ mod send_tests {
     }
 
     #[test]
+    fn the_hide_switches_are_slash_commands_with_no_key_of_their_own() {
+        let (mut a, rx, trx, _ntx) = merged();
+        typed(&mut a, "/hidebots");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.filters.bots && !a.filters.cmds);
+        typed(&mut a, "/hidebots");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(!a.filters.bots, "the same word turns it back off");
+        for c in ['O', 'C', 'R'] {
+            press(&mut a, KeyCode::Char(c), KeyModifiers::SHIFT);
+        }
+        assert!(!a.filters.bots && !a.filters.cmds && !a.filters.dupes);
+        assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
+    }
+
+    #[test]
     fn help_prints_into_the_tab_as_local_rows_and_sends_nothing() {
         let (mut a, rx, trx, _ntx) = merged();
         typed(&mut a, "/help");
@@ -2782,7 +2819,7 @@ mod send_tests {
         let n = notes(&a);
         assert!(n.contains(&tr("slash.g_mod").to_string()));
         assert!(n.iter().any(|r| r.contains("/join <channel>")));
-        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 6);
+        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 8);
         assert!(a.channels[0].messages.iter().all(|m| m.extra.local));
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
         typed(&mut a, "/help timeout");

@@ -116,6 +116,14 @@ pub(crate) struct App {
     pub(crate) zebra: bool,
     /// the number after a tab's name (`tab_counter=`, persisted, off by default).
     pub(crate) tab_counter: crate::tablabel::Counter,
+    /// what the chat hides (bots, `!commands`, repeats; `hide_bots=` ... persisted, all off by default).
+    pub(crate) filters: heatsync_core::filter::Filters,
+    /// the people you muted or blocked (`~/.config/heatsync/filters`).
+    pub(crate) people: heatsync_core::people::People,
+    /// what the account-sync threads say (mutes filed or read).
+    pub(crate) sync: crate::mutesync::Pipe,
+    /// the word rules (hide / highlight a phrase), kept in the same file.
+    pub(crate) rules: heatsync_core::rules::Rules,
     /// badge pictures by room, and whether they are on (`badges=`, persisted, pictures by default).
     pub(crate) badges: crate::badgepics::BadgePics,
     /// 7tv personal emotes on the senders' own lines (`E`, persisted, on by default).

@@ -20,6 +20,10 @@ pub(crate) fn of(m: &Message, pinged: bool) -> Option<Fill> {
     if pinged {
         return Some(Fill::Red);
     }
+    // a highlight rule: the dim twin of its colour (the for-you red above still wins)
+    if heatsync_core::filter::marked(m) {
+        return Some(Fill::of_ink(heatsync_core::filter::mark_ink(m.extra.look)));
+    }
     if streamrow::is_row(m) {
         return Some(Fill::Olive);
     }
@@ -209,6 +213,26 @@ mod tests {
         first.extra.first = true;
         assert_eq!(of(&first, true), Some(Fill::Red));
         assert_eq!(of(&msg(), true), Some(Fill::Red));
+    }
+
+    #[test]
+    fn a_highlight_rule_wears_the_dim_twin_of_its_colour_and_a_ping_still_wins() {
+        let mut m = msg();
+        assert_eq!(of(&m, false), None);
+        for (ink, fill) in [
+            (None, Fill::Teal),
+            (Some(0), Fill::Red),
+            (Some(1), Fill::Green),
+            (Some(2), Fill::Olive),
+            (Some(3), Fill::Navy),
+            (Some(4), Fill::Purple),
+            (Some(5), Fill::Teal),
+            (Some(6), Fill::Gray),
+        ] {
+            m.extra.look = heatsync_core::filter::MARKED | ink.map_or(0, |i| (i as u8 + 1) << 3);
+            assert_eq!(of(&m, false), Some(fill), "{ink:?}");
+        }
+        assert_eq!(of(&m, true), Some(Fill::Red), "for-you outranks a rule");
     }
 
     #[test]
