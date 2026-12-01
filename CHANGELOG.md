@@ -2,6 +2,14 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.11.1 - 2026-11-30
+
+`heatsync-core` moves to 0.11.1 with it (no change in it).
+
+### fixes
+
+- closing the terminal ends the program. in 0.11.0 a closed window, a killed pane or a dropped ssh left `heatsync-tui` running with nothing to draw on, using a full cpu core until it was killed by hand, and a plain `kill` did not stop it. if you ran 0.11.0, look for leftovers once: `pgrep -x heatsync-tui`, then `kill -9 <number>` for any that has no window
+
 ## 0.11.0 - 2026-11-30
 
 `heatsync-core` moves to 0.11.0 with it.
