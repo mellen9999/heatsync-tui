@@ -2,6 +2,15 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.13.1 - 2026-12-01
+
+`heatsync-core` moves to 0.13.1 with it.
+
+### fixes
+
+- the channel manager (`m`) and a left or right tab bar follow your cursor and your focused tab past the bottom of the pane. before, with more rooms than rows, the cursor or the open tab could sit out of sight
+- `--mock` has a room with a wide name and cjk, emoji, combining-mark and right-to-left lines, so a sweep sees them
+
 ## 0.13.0 - 2026-11-30
 
 `heatsync-core` moves to 0.13.0 with it.
