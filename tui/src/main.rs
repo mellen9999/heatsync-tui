@@ -44,6 +44,7 @@ mod lang;
 mod layout;
 mod linkstyle;
 mod mentions;
+mod mockimg;
 mod modcmd;
 mod mouse;
 mod mutesync;
@@ -167,15 +168,17 @@ fn chat(args: &[String]) -> io::Result<()> {
         let (emote_tx, emote_rx) = std::sync::mpsc::channel();
         let (hist_tx, hist_rx) = std::sync::mpsc::channel();
         let (pick_tx, pick_rx) = std::sync::mpsc::channel();
+        let mock_channels = {
+            let mut c = mock::channels();
+            mock::showcase(&mut c);
+            mock::scene(&mut c);
+            c
+        };
         App {
-            channels: {
-                let mut c = mock::channels();
-                mock::showcase(&mut c);
-                c
-            },
-            emotes: (0..mock::channels().len())
-                .map(|_| EmoteSet::new().into())
+            emotes: (0..mock_channels.len())
+                .map(|_| EmoteSet::from_list(mock::emotes()).into())
                 .collect(),
+            channels: mock_channels,
             globals: EmoteSet::new(),
             focus: 0,
             paused: false,
@@ -274,7 +277,18 @@ fn chat(args: &[String]) -> io::Result<()> {
         )
     };
     // virtual tabs pin left of whatever the channel args / config opened.
-    wire::from_config(&mut app, &cfg, people::load());
+    wire::from_config(
+        &mut app,
+        &cfg,
+        if mock_mode {
+            heatsync_core::people::People::parse(&mock::people_text())
+        } else {
+            people::load()
+        },
+    );
+    if mock_mode {
+        filters::refilter(&mut app);
+    }
     special::restore(&mut app, &cfg.special);
     if !mock_mode {
         blocks::pull(&app);
@@ -282,6 +296,14 @@ fn chat(args: &[String]) -> io::Result<()> {
         app.line.set_history(config::load_history());
     }
 
+    // the demo draws pictures where the terminal can (its own synthetic ones, see `mockimg`)
+    if mock_mode {
+        app.store = EmoteStore::new();
+        if app.store.is_none() {
+            let (cols, rows) = crossterm::terminal::size().unwrap_or((80, 24));
+            app.fb = FbEmotes::open(cols, rows);
+        }
+    }
     // must probe the terminal for graphics BEFORE raw mode / alt screen.
     let had_fb = app.fb.is_some();
     // init() for raw mode, the alternate screen and the panic hook; the terminal

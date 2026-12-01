@@ -69,6 +69,10 @@ const WORDS: &[&str] = &[
     "w!h!ffzX KEKW",
     "GAMBA notL ffzSpin",
     "c!#0f0 PogU ffzBounce",
+    // the mock's own pictures (see `emotes`), so chat shows emote rows too
+    "MockSquare",
+    "MockWide",
+    "MockSpin",
 ];
 
 /// per-channel baseline messages/tick — spreads channels across the ramp.
@@ -216,9 +220,9 @@ impl Driver {
             ch.cool(now);
             let spike = self.rng.unit() < 0.03;
             let mult = if spike { 6.0 } else { 1.0 };
-            let mut budget = self.activity.get(i).copied().unwrap_or(1.0) * mult;
+            let mut budget = self.activity.get(i).copied().unwrap_or(0.0) * mult;
             // rare inline events so the offline feed exercises note rendering.
-            if self.rng.unit() < 0.008 {
+            if i < SEEDS.len() && self.rng.unit() < 0.008 {
                 let user = self.rng.pick(USERS).to_string();
                 let (kind, what, text) = match (self.rng.unit() * 8.0) as u32 {
                     0 => (
@@ -319,4 +323,162 @@ impl Driver {
             }
         }
     }
+}
+
+fn plain(platform: Platform, user: &str, text: &str) -> Message {
+    Message {
+        platform,
+        user: user.to_string(),
+        text: text.to_string(),
+        color: None,
+        badges: Vec::new(),
+        id: None,
+        gone: None,
+        reply_to: None,
+        note: None,
+        extra: Default::default(),
+        emotes: None,
+        tags: Vec::new(),
+        heat: 0.0,
+        uid: None,
+    }
+}
+
+/// the pictures a `--mock` run draws: palette squares, one 3:1 wide, one with two frames. the urls
+/// are `mock:` and never leave the machine (the image loader answers them itself).
+pub fn emotes() -> Vec<crate::emote::Emote> {
+    [
+        ("MockSquare", "mock:sq:1", false),
+        ("MockWide", "mock:wide", false),
+        ("MockSpin", "mock:spin", true),
+        ("MockBlue", "mock:sq:3", false),
+    ]
+    .into_iter()
+    .map(|(name, url, animated)| crate::emote::Emote {
+        name: name.to_string(),
+        url: url.to_string(),
+        provider: "mock".to_string(),
+        id: String::new(),
+        animated,
+        zero_width: false,
+        global: false,
+        kind: Default::default(),
+    })
+    .collect()
+}
+
+/// the people and word rules a `--mock` run starts with, in the desktop's `filters` format: one muted
+/// person, a word rule of every colour and one that hides.
+pub fn people_text() -> String {
+    let colours = [
+        ("#ff0000", "ruleRed"),
+        ("#00ff00", "ruleGreen"),
+        ("#ffff00", "ruleYellow"),
+        ("#8888ff", "ruleBlue"),
+        ("#ff00ff", "ruleMagenta"),
+        ("#00ffff", "ruleCyan"),
+        ("#ffffff", "ruleWhite"),
+    ];
+    let mut rules: Vec<String> = colours
+        .iter()
+        .enumerate()
+        .map(|(i, (hex, word))| {
+            format!(
+                r#"{{"id":"m{i}","enabled":true,"scope":"all","action":"highlight","color":"{hex}","match":{{"type":"keyword","value":"{word}"}}}}"#
+            )
+        })
+        .collect();
+    rules.push(
+        r#"{"id":"h","enabled":true,"scope":"all","action":"hide","match":{"type":"keyword","value":"hideme"}}"#
+            .to_string(),
+    );
+    format!("mute twitch:mutedguy -\nrules [{}]\n", rules.join(","))
+}
+
+/// two more tabs after the demo set: `scene` (a twitch + kick merged tab holding every kind of row the
+/// terminal can draw: pictures, a thread, a folded run of timeouts, a muted line, a highlighted line,
+/// a line of every word-rule colour) and a youtube channel that is not live.
+pub fn scene(channels: &mut Vec<Channel>) {
+    use crate::{Note, NoteKind as K};
+    let mut sc = Channel::new("scene", Platform::Twitch, 200);
+    sc.extra.push((Platform::Kick, "scene".to_string()));
+    let tw = |u: &str, t: &str| plain(Platform::Twitch, u, t);
+    let kk = |u: &str, t: &str| plain(Platform::Kick, u, t);
+    let mut root = tw("asker", "does anyone know the song");
+    root.id = Some("t1".into());
+    let mut mid = tw("helper", "it is the one from the intro");
+    mid.id = Some("t2".into());
+    mid.reply_to = Some("asker".into());
+    mid.extra.reply_text = "does anyone know the song".into();
+    mid.extra.parent = "t1".into();
+    mid.extra.root = "t1".into();
+    let mut last = kk("asker", "thank you");
+    last.id = Some("t3".into());
+    last.reply_to = Some("helper".into());
+    last.extra.reply_text = "it is the one from the intro".into();
+    last.extra.parent = "t2".into();
+    last.extra.root = "t1".into();
+    let mut hl = tw("highlighter", "a highlighted line");
+    hl.extra.highlight = true;
+    let mut out = vec![
+        tw("emoter", "MockSquare"),
+        tw(
+            "emoter",
+            "a square then a wide MockSquare MockWide and a MockSpin",
+        ),
+        kk("emoter", "MockSpin"),
+        root,
+        mid,
+        last,
+        hl,
+        tw("mutedguy", "this line is muted so the words are gone"),
+        tw("ruler", "ruleRed"),
+        tw("ruler", "ruleGreen"),
+        tw("ruler", "ruleYellow"),
+        tw("ruler", "ruleBlue"),
+        tw("ruler", "ruleMagenta"),
+        tw("ruler", "ruleCyan"),
+        tw("ruler", "ruleWhite"),
+        tw("ruler", "hideme this line is hidden by a word rule"),
+        kk("kicker", "a line from the kick side of the tab"),
+    ];
+    for (who, secs) in [
+        ("troll1", Some(600)),
+        ("troll2", Some(60)),
+        ("troll3", None),
+    ] {
+        let label = match secs {
+            Some(s) => format!("timed out for {s}s"),
+            None => "banned".to_string(),
+        };
+        let mut m = tw(who, "");
+        m.note = Some(Note {
+            kind: K::Mod,
+            what: label.clone(),
+        });
+        m.extra.run = Some(Box::new(crate::runs::Run::new(
+            who,
+            &format!("{who} {label}"),
+            secs.is_none(),
+        )));
+        out.push(m);
+    }
+    out.push(tw("emoter", "after the run MockBlue"));
+    for m in out {
+        if m.extra.run.is_some() {
+            sc.system(m); // a timeout folds into the one above it
+        } else {
+            sc.record(m, 1);
+        }
+    }
+    channels.push(sc);
+
+    let mut yt = Channel::new("@lofigirl", Platform::Youtube, 200);
+    let mut off = plain(Platform::Youtube, "", "");
+    off.note = Some(Note {
+        kind: K::Offline,
+        what: crate::i18n::tr("proto.yt_not_live").to_string(),
+    });
+    yt.record(off, 1);
+    channels.push(yt);
 }

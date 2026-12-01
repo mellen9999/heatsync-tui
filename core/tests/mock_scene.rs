@@ -1,0 +1,79 @@
+//! `--mock` shows every kind of row the terminal can draw, so a sweep sees them with no network.
+
+use heatsync_core::emote::{segments, EmoteSet, Segment};
+use heatsync_core::people::People;
+use heatsync_core::rules::{Rules, Verdict};
+use heatsync_core::{chain, mock, Channel};
+
+fn scene() -> Channel {
+    let mut c = mock::channels();
+    mock::scene(&mut c);
+    c.into_iter()
+        .find(|c| c.name == "scene")
+        .expect("the scene tab")
+}
+
+#[test]
+fn the_scene_is_a_merged_tab_and_a_youtube_channel_that_is_not_live_follows_it() {
+    let mut c = mock::channels();
+    mock::scene(&mut c);
+    assert!(c.iter().find(|c| c.name == "scene").unwrap().merged());
+    let yt = c.last().unwrap();
+    assert_eq!(yt.name, "@lofigirl");
+    assert_eq!(yt.messages.len(), 1);
+    assert!(
+        yt.messages[0].note.is_some(),
+        "one line saying it is not live"
+    );
+}
+
+#[test]
+fn a_run_of_timeouts_is_one_folded_row() {
+    let c = scene();
+    let runs: Vec<_> = c
+        .messages
+        .iter()
+        .filter_map(|m| m.extra.run.as_deref())
+        .collect();
+    assert_eq!(runs.len(), 1);
+    assert!(runs[0].many());
+}
+
+#[test]
+fn the_thread_is_a_chain_of_three() {
+    let c = scene();
+    assert_eq!(chain::members(&c.messages, "t1").len(), 3);
+}
+
+#[test]
+fn the_pictures_are_in_the_demo_set_and_words_in_a_line_turn_into_them() {
+    let set = EmoteSet::from_list(mock::emotes());
+    let segs = segments("MockSquare MockWide MockSpin", &set);
+    let pics = segs
+        .iter()
+        .filter(|s| matches!(s, Segment::Stack(_)))
+        .count();
+    assert_eq!(pics, 3);
+}
+
+#[test]
+fn a_person_is_muted_and_every_colour_of_word_rule_lights_a_line() {
+    let p = People::parse(&mock::people_text());
+    assert!(p.muted("twitch:mutedguy", 1));
+    let rules = Rules::parse(p.rules_text()).expect("the rules read");
+    let c = scene();
+    let mut inks = std::collections::BTreeSet::new();
+    let mut hidden = 0;
+    for m in c.messages.iter().filter(|m| m.user == "ruler") {
+        let j = rules.judge(m);
+        match j.verdict {
+            Verdict::Mark => {
+                inks.insert(j.ink);
+            }
+            Verdict::Hide => hidden += 1,
+            Verdict::Pass => {}
+        }
+    }
+    assert_eq!(inks.len(), 7, "seven lines, seven colours: {inks:?}");
+    assert_eq!(hidden, 1, "one line a rule hides");
+}

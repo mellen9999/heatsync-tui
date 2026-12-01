@@ -215,3 +215,16 @@ fn only_a_twitch_line_asks_for_pronouns() {
     });
     assert_eq!(a.mode, InputMode::Card);
 }
+
+#[test]
+fn a_card_in_the_demo_answers_by_itself_without_the_network() {
+    let mut a = on_cursor();
+    press(&mut a, KeyCode::Char('c'));
+    pump(&mut a);
+    let c = a.card.as_ref().unwrap();
+    assert!(
+        matches!(c.load, Load::Got(_)),
+        "the demo's card is answered at once"
+    );
+    assert_eq!(c.pronouns.as_deref(), Some("they/them"));
+}

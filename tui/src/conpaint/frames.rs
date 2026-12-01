@@ -73,6 +73,20 @@ fn emotes(a: &mut App) {
     a.emotes[0] = EmoteSet::from_list([em("PogU"), em("PogO"), em("PogChamp")]).into();
 }
 
+/// the demo's `scene` tab as the focused one: a folded run, a muted line, a line of every word-rule colour.
+fn scene() -> App {
+    let mut a = app();
+    let mut c = Vec::new();
+    mock::scene(&mut c);
+    a.channels.push(c.remove(0));
+    a.emotes.push(heatsync_core::emote::EmoteSet::new().into());
+    a.people = heatsync_core::people::People::parse(&mock::people_text());
+    a.rules = crate::rulecmd::load(&a.people);
+    crate::filters::refilter(&mut a);
+    a.focus = a.channels.len() - 1;
+    a
+}
+
 #[test]
 fn every_row_kind_and_overlay_keeps_the_law_as_a_whole_frame() {
     let mut cases: Vec<(&str, App)> = Vec::new();
@@ -117,6 +131,16 @@ fn every_row_kind_and_overlay_keeps_the_law_as_a_whole_frame() {
     let mut a = busy();
     press(&mut a, KeyCode::Char('v'));
     cases.push(("cursor + read line", a));
+
+    cases.push(("scene: word rules, muted line, folded run", scene()));
+
+    let mut a = scene();
+    press(&mut a, KeyCode::Char('v'));
+    for _ in 0..3 {
+        press(&mut a, KeyCode::Char('k'));
+    }
+    press(&mut a, KeyCode::Enter);
+    cases.push(("scene: a folded run opened under the cursor", a));
 
     for (label, a) in &cases {
         assert_settled(label, &settled(a), false);

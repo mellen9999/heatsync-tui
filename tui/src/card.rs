@@ -318,9 +318,35 @@ fn ask(platform: Platform, user: String, room: Option<String>, uid: Option<u64>)
     rx
 }
 
+/// `--mock` never leaves the machine: a made-up card, answered at once.
+fn mock_ask(_: Platform, _: String, _: Option<String>, _: Option<u64>) -> Receiver<Got> {
+    let (tx, rx) = channel();
+    let v = json!({"profile": {
+        "twitch_created_at": "2019-03-01T00:00:00Z",
+        "twitch_broadcaster_type": "affiliate",
+        "stats": {"user_heat": 1200, "followers": 340},
+    }});
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let _ = tx.send(Got::Info(Some(parse(&v, now))));
+    let _ = tx.send(Got::Pronouns(Some("they/them".into())));
+    rx
+}
+
+/// how a card's questions are asked: over the network, or for the demo, not at all.
+fn asker(app: &App) -> fn(Platform, String, Option<String>, Option<u64>) -> Receiver<Got> {
+    if matches!(app.feed, crate::app::Feed::Mock(_)) {
+        mock_ask
+    } else {
+        ask
+    }
+}
+
 /// `c` in the message cursor: open the card of whoever said the line.
 pub(crate) fn open(app: &mut App) {
-    open_with(app, ask);
+    let start = asker(app);
+    open_with(app, start);
 }
 
 /// `/user <name>`: the card of a person by name, on this tab's platform (what a line of theirs says
@@ -337,7 +363,8 @@ pub(crate) fn open_named(app: &mut App, name: &str) {
 
 /// the card of a person on a given platform (a click on a name in a merged tab knows theirs).
 pub(crate) fn open_named_on(app: &mut App, platform: Platform, name: &str) {
-    open_named_with(app, platform, name, ask);
+    let start = asker(app);
+    open_named_with(app, platform, name, start);
 }
 
 pub(crate) fn open_named_with(

@@ -48,6 +48,7 @@ paru -S heatsync-tui
 heatsync-tui                                   # your saved channels (or a demo set)
 heatsync-tui xqc forsen kick:trainwreckstv     # pick channels (youtube: yt:@handle for a channel, yt:<video id> for one stream)
 heatsync-tui login                             # pair this terminal (see login)
+heatsync-tui --mock                            # offline demo: fake chat, plus a `scene` tab with every kind of row (pictures, a thread, a folded run, word rules, a muted line) and a youtube channel that is not live
 ```
 
 keys (press `?` in the app for this list): `j`/`k` (or `h`/`l`) switch channel · `enter` on the mentions tab: go to where the newest came from ·

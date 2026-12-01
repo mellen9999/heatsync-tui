@@ -290,6 +290,9 @@ fn owner_fetch(channel: &str, platform: Platform) -> Option<Vec<heatsync_core::e
 
 /// raw image bytes for an emote, capped so a hostile CDN can't balloon memory.
 pub fn image_bytes(url: &str) -> Option<Vec<u8>> {
+    if let Some(b) = crate::mockimg::bytes(url) {
+        return Some(b);
+    }
     let mut buf = Vec::new();
     agent()
         .get(url)

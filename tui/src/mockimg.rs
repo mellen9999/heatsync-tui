@@ -1,0 +1,72 @@
+//! the pictures of a `--mock` run: the urls `mock:sq:<0-6>` (a palette square), `mock:wide` (3:1) and
+//! `mock:spin` (two frames), made here, so a run with no network still shows emote rows. a url the live
+//! feed hands out is never `mock:`, so nothing outside `--mock` reaches this.
+
+use image::codecs::gif::GifEncoder;
+use image::{Delay, Frame, ImageFormat, Rgba, RgbaImage};
+use std::io::Cursor;
+
+/// the seven palette colours, as the app draws them.
+const INKS: [[u8; 3]; 7] = [
+    [255, 0, 0],
+    [0, 255, 0],
+    [255, 255, 0],
+    [136, 136, 255],
+    [255, 0, 255],
+    [0, 255, 255],
+    [255, 255, 255],
+];
+
+/// a solid block with a one-eighth white border, so a cut or a stretched picture shows.
+fn block(w: u32, h: u32, ink: [u8; 3]) -> RgbaImage {
+    let edge = (h / 8).max(1);
+    RgbaImage::from_fn(w, h, |x, y| {
+        let on = x < edge || y < edge || x >= w - edge || y >= h - edge;
+        let c = if on { [255, 255, 255] } else { ink };
+        Rgba([c[0], c[1], c[2], 255])
+    })
+}
+
+/// the bytes behind a `mock:` url; None for any other.
+pub(crate) fn bytes(url: &str) -> Option<Vec<u8>> {
+    let what = url.strip_prefix("mock:")?;
+    let mut out = Cursor::new(Vec::new());
+    if what == "spin" {
+        let mut enc = GifEncoder::new(&mut out);
+        for ink in [INKS[2], INKS[4]] {
+            let f = Frame::from_parts(block(64, 64, ink), 0, 0, Delay::from_numer_denom_ms(400, 1));
+            enc.encode_frame(f).ok()?;
+        }
+        drop(enc);
+        return Some(out.into_inner());
+    }
+    let img = match what.split_once(':') {
+        Some(("sq", n)) => block(64, 64, INKS[n.parse::<usize>().ok()? % INKS.len()]),
+        None if what == "wide" => block(192, 64, INKS[5]),
+        _ => return None,
+    };
+    img.write_to(&mut out, ImageFormat::Png).ok()?;
+    Some(out.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::emote::decode::decode;
+
+    #[test]
+    fn the_three_pictures_decode_to_a_square_a_wide_and_two_frames() {
+        let d = decode(&bytes("mock:sq:1").unwrap()).unwrap();
+        assert_eq!((d.width, d.height, d.frames.len()), (64, 64, 1));
+        let d = decode(&bytes("mock:wide").unwrap()).unwrap();
+        assert_eq!((d.width, d.height), (192, 64));
+        let d = decode(&bytes("mock:spin").unwrap()).unwrap();
+        assert_eq!(d.frames.len(), 2);
+    }
+
+    #[test]
+    fn a_url_off_the_network_is_not_ours() {
+        assert!(bytes("https://cdn.example/x.png").is_none());
+        assert!(bytes("mock:nope").is_none());
+    }
+}
