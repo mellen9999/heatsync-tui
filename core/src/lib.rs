@@ -784,16 +784,13 @@ impl Channel {
         }
     }
 
-    /// seed scrollback with archived history of `channel`: prepended
-    /// oldest-outward, skipping any message id already drawn (the live feed may
-    /// overlap the archive's tail), heat untouched — history is cold by
-    /// definition. `msgs` is chronological (oldest first); the cap still bounds
-    /// the buffer.
+    /// seed scrollback with archived history of `channel`, skipping any message id already drawn (the
+    /// live feed may overlap the archive's tail), heat untouched — history is cold by definition.
+    /// `msgs` is chronological (oldest first). it goes in at its place by time, whichever leg's
+    /// answer lands first; the cap keeps the newest lines.
     pub fn backfill(&mut self, channel: &str, msgs: Vec<Message>) {
-        for mut m in msgs.into_iter().rev() {
-            if self.messages.len() == self.cap {
-                break;
-            }
+        let mut cold = Vec::with_capacity(msgs.len());
+        for mut m in msgs {
             if !self.first_sight(m.platform, channel, m.id.as_deref()) {
                 continue;
             }
@@ -801,9 +798,59 @@ impl Channel {
             if m.extra.channel.is_empty() {
                 m.extra.channel = channel.to_string();
             }
-            m.extra.stripe = self.messages.front().is_some_and(|f| !f.extra.stripe);
-            self.messages.push_front(m);
+            cold.push(m);
         }
+        self.merge_cold(cold);
+    }
+
+    /// a replayed line that carries its own time: slotted in by it, cold (no heat, no unread, no ping).
+    pub fn place_cold(&mut self, msg: Message) {
+        self.names.note(&msg);
+        self.merge_cold(vec![msg]);
+    }
+
+    /// merge a chronological run of cold lines into the held ones by time (`extra.ts`). a line with no
+    /// time keeps its neighbours (it takes the time of the timed line before it); on a tie the cold
+    /// line goes first. over the cap the oldest go. stripes alternate again over the result, anchored
+    /// on the newest line that was already held (so the live end does not flicker).
+    fn merge_cold(&mut self, cold: Vec<Message>) {
+        if cold.is_empty() {
+            return;
+        }
+        let held: Vec<Message> = self.messages.drain(..).collect();
+        let (held_at, cold_at) = (carried(&held), carried(&cold));
+        let mut out: Vec<(Message, bool)> = Vec::with_capacity(held.len() + cold.len());
+        let (mut h, mut c) = (
+            held.into_iter().zip(held_at).peekable(),
+            cold.into_iter().zip(cold_at).peekable(),
+        );
+        loop {
+            let take_cold = match (h.peek(), c.peek()) {
+                (Some(x), Some(y)) => y.1 <= x.1,
+                (None, Some(_)) => true,
+                (Some(_), None) => false,
+                (None, None) => break,
+            };
+            if take_cold {
+                out.extend(c.next().map(|(m, _)| (m, true)));
+            } else {
+                out.extend(h.next().map(|(m, _)| (m, false)));
+            }
+        }
+        out.drain(..out.len().saturating_sub(self.cap));
+        let anchor = out
+            .iter()
+            .rposition(|(_, new)| !new)
+            .unwrap_or(out.len() - 1);
+        let keep = if out[anchor].1 {
+            false
+        } else {
+            out[anchor].0.extra.stripe
+        };
+        for (i, (m, _)) in out.iter_mut().enumerate() {
+            m.extra.stripe = keep ^ ((anchor.abs_diff(i)) % 2 == 1);
+        }
+        self.messages = out.into_iter().map(|(m, _)| m).collect();
     }
 
     /// record a message: decay to now, add one increment, snapshot heat onto
@@ -821,6 +868,19 @@ impl Channel {
         self.seq += 1;
         self.unread = self.unread.saturating_add(1);
     }
+}
+
+/// each line's time for ordering: its own, or the nearest timed line before it (0 before any).
+fn carried<'a>(msgs: impl IntoIterator<Item = &'a Message>) -> Vec<u64> {
+    let mut last = 0;
+    msgs.into_iter()
+        .map(|m| {
+            if m.extra.ts > 0 {
+                last = m.extra.ts;
+            }
+            last
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -1040,6 +1100,87 @@ mod channel_tests {
         assert_eq!(texts(&ch), ["b", "mid", "c"]);
         assert!(ch.insert_by_ts(at(40, "new")));
         assert_eq!(texts(&ch), ["mid", "c", "new"]);
+    }
+
+    fn timed(id: &str, ts: u64) -> Message {
+        Message {
+            id: Some(id.into()),
+            extra: Extra {
+                ts,
+                ..Default::default()
+            },
+            ..msg("u", id)
+        }
+    }
+
+    fn ids(c: &Channel) -> Vec<String> {
+        c.messages
+            .iter()
+            .map(|m| m.id.clone().unwrap_or_default())
+            .collect()
+    }
+
+    #[test]
+    fn two_legs_histories_end_in_time_order_whichever_answers_first() {
+        // kick's newest is old, twitch's is newer
+        let kick = || vec![timed("k1", 10), timed("k2", 20)];
+        let tw = || vec![timed("t1", 15), timed("t2", 30)];
+        let mut a = Channel::new("c", Platform::Twitch, 20);
+        a.backfill("kick", kick());
+        a.backfill("tw", tw());
+        let mut b = Channel::new("c", Platform::Twitch, 20);
+        b.backfill("tw", tw());
+        b.backfill("kick", kick());
+        assert_eq!(ids(&a), ["k1", "t1", "k2", "t2"]);
+        assert_eq!(ids(&a), ids(&b));
+        assert_eq!((a.heat, a.unread()), (0.0, Unread::None));
+    }
+
+    #[test]
+    fn a_replayed_backlog_older_than_the_tail_lands_above_it() {
+        let mut c = Channel::new("c", Platform::Twitch, 20);
+        c.record(timed("live", 100), 1);
+        c.place_cold(timed("old", 50));
+        c.place_cold(timed("newer", 120));
+        assert_eq!(ids(&c), ["old", "live", "newer"]);
+        assert_eq!(c.unread_count(), 1, "only the live line counted");
+    }
+
+    #[test]
+    fn history_and_replay_dedupe_against_each_other() {
+        let mut c = Channel::new("c", Platform::Twitch, 20);
+        c.backfill("c", vec![timed("a", 10), timed("b", 20)]);
+        c.backfill("c", vec![timed("b", 20), timed("c", 30)]);
+        assert_eq!(ids(&c), ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn over_the_cap_the_newest_lines_stay_whatever_the_order() {
+        let mut c = Channel::new("c", Platform::Twitch, 3);
+        c.backfill("c", vec![timed("a", 10), timed("b", 40)]);
+        c.backfill("c", vec![timed("z", 5), timed("x", 20), timed("y", 30)]);
+        assert_eq!(ids(&c), ["x", "y", "b"]);
+    }
+
+    #[test]
+    fn stripes_alternate_after_a_merge_and_the_live_end_keeps_its_own() {
+        let mut c = Channel::new("c", Platform::Twitch, 20);
+        c.record(timed("live1", 100), 1);
+        c.record(timed("live2", 101), 1);
+        let tail = c.messages.back().unwrap().extra.stripe;
+        c.backfill("c", vec![timed("a", 10), timed("b", 20), timed("c", 30)]);
+        c.backfill("c", vec![timed("d", 15), timed("e", 25)]);
+        let s = stripes(&c);
+        assert!(s.windows(2).all(|w| w[0] != w[1]), "{s:?}");
+        assert_eq!(*s.last().unwrap(), tail);
+    }
+
+    #[test]
+    fn a_line_with_no_time_keeps_its_neighbours() {
+        let mut c = Channel::new("c", Platform::Twitch, 20);
+        c.backfill("c", vec![timed("a", 10), timed("u", 0), timed("b", 30)]);
+        c.backfill("c", vec![timed("m", 20)]);
+        assert_eq!(ids(&c), ["a", "u", "m", "b"]);
     }
 
     fn with_id(user: &str, text: &str, id: &str) -> Message {

@@ -375,6 +375,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         && (mentions_any(&l.content, me) || replies_to_me(l.reply_to.as_deref(), me));
     let evented = l.stream.is_some();
     let chan = l.channel.clone();
+    // a replayed line that says when it was said goes in by that time, cold
+    let said = (!live && l.extra.ts > 0).then_some(l.extra.ts);
     let msg = Message {
         platform: l.platform,
         user: l.user,
@@ -386,7 +388,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         reply_to: l.reply_to,
         note: l.note,
         extra: Extra {
-            ts: crate::clock::now_secs(),
+            ts: said.unwrap_or_else(crate::clock::now_secs),
             channel: chan.clone(),
             ..l.extra
         },
@@ -408,6 +410,23 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     } else {
         msg
     };
+    if said.is_some() {
+        // cold: no heat, no unread, no ping; the mentions list still hears of it
+        let mention = pinged.then(|| Mention {
+            platform: msg.platform,
+            channel: chan,
+            user: msg.user.clone(),
+            color: msg.color.clone(),
+            text: msg.text.clone(),
+            id: msg.id.clone(),
+            at: msg.extra.ts as i64,
+        });
+        channels[i].place_cold(msg);
+        if let Some(m) = mention {
+            special::mention(app, m, live);
+        }
+        return;
+    }
     channels[i].record(msg, now);
     let mention = pinged
         .then(|| channels[i].messages.back())
@@ -819,6 +838,36 @@ mod tests {
         {"channel":"kripp","id":"k1","username":"a","content":"one"},
         {"channel":"kripp","id":"k2","username":"b","content":"two"},
         {"channel":"kripp","id":"k3","username":"a","content":"one"}]}"#;
+
+    #[test]
+    fn a_timed_replay_lands_by_its_time_cold_even_after_live_lines() {
+        let (mut a, tx) = live();
+        frame(&mut a, &tx, &kick_live("l1", "z", "live"));
+        let (heat, unread) = (
+            a.channels[KICK_TAB].heat,
+            a.channels[KICK_TAB].unread_count(),
+        );
+        let old = crate::clock::now_secs() * 1000 - 600_000;
+        frame(
+            &mut a,
+            &tx,
+            &format!(
+                r#"{{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[
+                {{"channel":"kripp","id":"r1","username":"a","content":"old one","timestamp":{old}}},
+                {{"channel":"kripp","id":"r2","username":"b","content":"old two","timestamp":{}}}]}}"#,
+                old + 1000
+            ),
+        );
+        assert_eq!(texts(&a, KICK_TAB), ["old one", "old two", "live"]);
+        assert_eq!(
+            (
+                a.channels[KICK_TAB].heat,
+                a.channels[KICK_TAB].unread_count()
+            ),
+            (heat, unread),
+            "cold: no heat, no unread"
+        );
+    }
 
     #[test]
     fn a_sent_line_is_pending_until_its_echo_replaces_it_and_a_refusal_says_why() {
