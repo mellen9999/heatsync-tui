@@ -45,6 +45,8 @@ pub(crate) enum InputMode {
     Search,
     /// `?`: every key the chat view answers (keyhelp.rs), scrolled this far.
     Keys(usize),
+    /// `c` in the message cursor: one person's card over the chat (card.rs).
+    Card,
 }
 
 /// a fetched pin for (platform, channel); `None` = the channel has none.
@@ -153,6 +155,8 @@ pub(crate) struct App {
     pub(crate) view_h: std::cell::Cell<u16>,
     /// the open reply thread: the root line's id (thread.rs).
     pub(crate) thread: Option<String>,
+    /// the open user card (card.rs).
+    pub(crate) card: Option<crate::card::Card>,
     /// the chat search: what was typed, and where the view was before.
     pub(crate) search: crate::find::Search,
     /// whole messages the chat pane held at the last draw — one page for pgup/pgdn.

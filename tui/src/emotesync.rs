@@ -18,21 +18,32 @@ pub(crate) fn keys_of(ch: &Channel, st: &refresh::State) -> Vec<Key> {
     ch.subs().filter_map(|(p, n)| room_key(p, n, st)).collect()
 }
 
+/// the video a youtube tab shows now: a video-id tab is its own, a handle's is what the
+/// server last resolved it to (none while it is not live).
+fn video_of<'a>(n: &'a str, st: &'a refresh::State) -> Option<&'a str> {
+    if heatsync_core::ytname::kind(n) == heatsync_core::ytname::Kind::Video {
+        return Some(n);
+    }
+    st.yt_video.get(&n.to_ascii_lowercase()).map(String::as_str)
+}
+
 fn room_key(p: Platform, n: &str, st: &refresh::State) -> Option<Key> {
     if p == Platform::Youtube {
-        return st.yt.id(n).map(|id| refresh::key(p, id));
+        return st.yt.id(video_of(n, st)?).map(|id| refresh::key(p, id));
     }
     Some(refresh::key(p, n))
 }
 
-/// every youtube video open in any tab, once.
+/// every youtube video open in any tab, once (a handle's is the one it shows now).
 fn open_videos(app: &App) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for ch in &app.channels {
         for (p, n) in ch.subs() {
-            if p == Platform::Youtube && crate::http::plain_video(n) && !out.iter().any(|v| v == n)
-            {
-                out.push(n.to_string());
+            let Some(v) = video_of(n, &app.refresh).filter(|_| p == Platform::Youtube) else {
+                continue;
+            };
+            if crate::http::plain_video(v) && !out.iter().any(|o| o == v) {
+                out.push(v.to_string());
             }
         }
     }
@@ -139,7 +150,7 @@ fn pump_youtube_ids(app: &mut App, now: Instant) {
         for i in 0..app.channels.len() {
             if app.channels[i]
                 .subs()
-                .any(|(p, n)| p == Platform::Youtube && n == v)
+                .any(|(p, n)| p == Platform::Youtube && video_of(n, &app.refresh) == Some(&v))
             {
                 app.emotes[i] = tab_set(&app.channels[i], &app.refresh, &app.globals);
             }
@@ -555,6 +566,51 @@ mod tests {
                 .map(|e| e.url.as_str()),
             Some("yt-pog")
         );
+    }
+
+    #[test]
+    fn a_handle_tab_loads_its_room_once_its_stream_is_known_and_again_for_the_next_one() {
+        let mut st = refresh::State::new();
+        let ch = Channel::new("@Mellen", Platform::Youtube, 10);
+        let globals = room("global-pog");
+        let yt = row(Platform::Youtube, "@Mellen");
+        let pog = |st: &refresh::State| {
+            tab_set(&ch, st, &globals)
+                .for_row(&yt)
+                .get("Pog")
+                .map(|e| e.url.clone())
+        };
+        // offline: no stream, no room, nothing to look up
+        assert!(keys_of(&ch, &st).is_empty());
+        assert_eq!(pog(&st).as_deref(), Some("global-pog"));
+        // the stream is known (the net thread's youtube:status), then its channel id
+        st.yt_video.insert("@mellen".into(), "vidAAAAAAAA".into());
+        assert!(keys_of(&ch, &st).is_empty(), "the id is not learned yet");
+        assert!(st.yt.learn("vidAAAAAAAA", UC));
+        let k = keys_of(&ch, &st);
+        assert_eq!(k, vec![(Platform::Youtube, UC.to_string())]);
+        st.seed(k[0].clone(), &room("yt-pog"), Instant::now());
+        assert_eq!(pog(&st).as_deref(), Some("yt-pog"));
+        // the next stream is a new video: looked up again, and the room follows it
+        st.yt_video.insert("@mellen".into(), "vidBBBBBBBB".into());
+        assert!(keys_of(&ch, &st).is_empty());
+        assert!(st.yt.learn("vidBBBBBBBB", UC));
+        assert_eq!(keys_of(&ch, &st).len(), 1);
+    }
+
+    #[test]
+    fn the_open_videos_include_a_handles_stream_and_a_video_tab_and_nothing_else() {
+        let mut a = crate::special::tests::app();
+        a.channels.clear();
+        a.channels
+            .push(Channel::new("@Mellen", Platform::Youtube, 10));
+        a.channels.push(Channel::new("@off", Platform::Youtube, 10));
+        a.channels
+            .push(Channel::new("vidCCCCCCCC", Platform::Youtube, 10));
+        a.refresh
+            .yt_video
+            .insert("@mellen".into(), "vidAAAAAAAA".into());
+        assert_eq!(open_videos(&a), ["vidAAAAAAAA", "vidCCCCCCCC"]);
     }
 
     #[test]

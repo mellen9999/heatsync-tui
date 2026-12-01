@@ -149,6 +149,14 @@ pub enum Event {
     },
     /// `account:changed`: linked platforms or scopes moved — re-ask who I am.
     Account,
+    /// `youtube:status` for the tab named `key`: the stream it resolved to (`video`, empty
+    /// when there is none) and the poller's `status`, with the line to show for it.
+    YtStatus {
+        key: String,
+        video: String,
+        status: String,
+        line: Option<ChatLine>,
+    },
     /// `follows:changed`: the follow list moved — refetch it.
     Follows,
     /// `emote:added` / `emote:removed` for a named account: the platform tokens that account
@@ -214,7 +222,7 @@ pub fn parse(raw: &str) -> Event {
         "kick-kicks-event" => kick_kicks_line(&v)
             .map(Event::Chat)
             .unwrap_or(Event::Ignore),
-        "youtube:status" => yt_status_line(&v).map(Event::Chat).unwrap_or(Event::Ignore),
+        "youtube:status" => yt_status(&v),
         "kick-chat-message" => v
             .get("data")
             .and_then(|d| line_from(d, Platform::Kick, d.get("channel")))
@@ -236,11 +244,11 @@ pub fn parse(raw: &str) -> Event {
         // subscribe's backlog `replay: true` (the site reads it the same way, `data.replay === true`):
         // that is a Backfill. a frame without it is live, each line a Chat.
         "youtube:chat" => {
-            let video = v.get("videoId").and_then(Value::as_str).unwrap_or("");
+            let video = yt_key(&v);
             let lines = v
                 .get("messages")
                 .and_then(Value::as_array)
-                .map(|arr| arr.iter().filter_map(|m| yt_line(m, video)).collect())
+                .map(|arr| arr.iter().filter_map(|m| yt_line(m, &video)).collect())
                 .unwrap_or_default();
             if v.get("replay").and_then(Value::as_bool) == Some(true) {
                 Event::Backfill(lines)
@@ -1093,7 +1101,7 @@ fn youtube_delete_event(v: &Value) -> Event {
             line: None,
             del: Delete {
                 platform: Platform::Youtube,
-                channel: field(v, "videoId"),
+                channel: yt_key(v),
                 target: Target::Msg(id.to_string()),
                 label: tr("proto.deleted").into(),
             },
@@ -1458,14 +1466,37 @@ fn kick_kicks_line(v: &Value) -> Option<ChatLine> {
     )
 }
 
-/// youtube poller status → connected (with the channel's actual name — the
-/// tab label is just a video id) / ended / error.
-fn yt_status_line(v: &Value) -> Option<ChatLine> {
-    let video = v.get("videoId").and_then(Value::as_str).unwrap_or("");
-    if video.is_empty() {
-        return None;
+/// the tab a youtube frame is for: the routing key we subscribed with (`channelId`, the
+/// video id or the lowercase `@handle` the tab is named), else the video it is about.
+fn yt_key(v: &Value) -> String {
+    let key = field(v, "channelId");
+    if key.is_empty() {
+        field(v, "videoId")
+    } else {
+        key
     }
-    let (kind, what, text) = match v.get("status").and_then(Value::as_str).unwrap_or("") {
+}
+
+/// `youtube:status`: what the tab shows (a line, when the status has words), and which
+/// video the tab's name resolved to — what a send or a part names (`ytlive`).
+fn yt_status(v: &Value) -> Event {
+    let key = yt_key(v);
+    let status = field(v, "status");
+    if key.is_empty() || status.is_empty() {
+        return Event::Ignore;
+    }
+    Event::YtStatus {
+        line: yt_status_line(v, &key, &status),
+        video: field(v, "videoId"),
+        status,
+        key,
+    }
+}
+
+/// youtube poller status → connected (with the channel's actual name — the
+/// tab label is just a video id or a handle) / ended / not live / chat off / error.
+fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
+    let (kind, what, text) = match status {
         "ended" => (
             NoteKind::Offline,
             tr("proto.stream_ended").to_string(),
@@ -1484,6 +1515,16 @@ fn yt_status_line(v: &Value) -> Option<ChatLine> {
             NoteKind::Notice,
             tr("proto.connection_error").to_string(),
             field(v, "error"),
+        ),
+        "not-live" => (
+            NoteKind::Offline,
+            tr("proto.yt_not_live").to_string(),
+            String::new(),
+        ),
+        "chat-off" => (
+            NoteKind::Notice,
+            tr("proto.yt_chat_off").to_string(),
+            String::new(),
         ),
         _ => return None,
     };
@@ -1638,14 +1679,23 @@ pub fn join(platform: Platform, channel: &str) -> Vec<String> {
         Platform::Kick => {
             vec![json!({ "type": "channel:join", "platform": "kick", "channel": channel })]
         }
-        Platform::Youtube => vec![json!({
-            "type": "youtube:subscribe",
-            "url": format!("https://www.youtube.com/watch?v={channel}"),
-        })],
+        // `channelId` is the routing key the server names back in this stream's frames — its
+        // pinned banner (`pin:set` / `pin:clear`) goes to nobody who did not send one. our key
+        // is the tab's name (a video id, or the lowercase `@handle`), so every frame lands in
+        // `Channel::matches`. a handle's url is resolved by the server to the stream live now.
+        Platform::Youtube => {
+            let (url, key) = crate::ytname::subscribe(channel);
+            vec![json!({ "type": "youtube:subscribe", "url": url, "channelId": key })]
+        }
     }
     .iter()
     .map(Value::to_string)
     .collect()
+}
+
+/// outbound: stop a youtube stream by its video id (what a handle's tab resolved to).
+pub fn part_video(video: &str) -> String {
+    json!({ "type": "youtube:unsubscribe", "videoId": video }).to_string()
 }
 
 /// outbound: unsubscribe.
@@ -2300,6 +2350,10 @@ mod tests {
         assert_eq!(yt.len(), 1);
         assert!(yt[0].contains("youtube:subscribe"));
         assert!(yt[0].contains("watch?v=dQw4w9WgXcQ"));
+        assert!(
+            yt[0].contains(r#""channelId":"dQw4w9WgXcQ""#),
+            "the server only sends a youtube pin to a subscriber that named its key"
+        );
         assert!(part(Platform::Youtube, "dQw4w9WgXcQ")[0].contains(r#""videoId":"dQw4w9WgXcQ""#));
     }
 
@@ -2967,7 +3021,16 @@ mod tests {
         let conn = r##"{"type":"youtube:status","videoId":"vid123abc","status":"connected",
             "channelName":"Northernlion","title":"the best stream"}"##;
         match parse(conn) {
-            Event::Chat(l) => {
+            Event::YtStatus {
+                line: Some(l),
+                video,
+                status,
+                key,
+            } => {
+                assert_eq!(
+                    (video.as_str(), status.as_str(), key.as_str()),
+                    ("vid123abc", "connected", "vid123abc")
+                );
                 assert_eq!(l.platform, Platform::Youtube);
                 assert_eq!(l.channel, "vid123abc");
                 let n = l.note.unwrap();
@@ -2979,13 +3042,92 @@ mod tests {
         }
         let ended = r#"{"type":"youtube:status","videoId":"vid123abc","status":"ended"}"#;
         match parse(ended) {
-            Event::Chat(l) => {
+            Event::YtStatus { line: Some(l), .. } => {
                 let n = l.note.unwrap();
                 assert_eq!(n.kind, NoteKind::Offline);
                 assert_eq!(n.what, "stream ended");
             }
             _ => panic!(),
         }
+    }
+
+    #[test]
+    fn a_handles_frames_come_back_under_its_key_not_its_video() {
+        // the tab is `@Mellen`; the server names back what it was subscribed with
+        let chat = r#"{"type":"youtube:chat","videoId":"vid123abc","channelId":"@mellen","messages":[{"id":"a","user":"u","text":"hi"}]}"#;
+        match parse(chat) {
+            Event::Batch(es) => match &es[0] {
+                Event::Chat(l) => assert_eq!(l.channel, "@mellen"),
+                e => panic!("{e:?}"),
+            },
+            e => panic!("{e:?}"),
+        }
+        let replay = chat.replace(r#""channelId""#, r#""replay":true,"channelId""#);
+        assert!(matches!(parse(&replay), Event::Backfill(l) if l[0].channel == "@mellen"));
+        let del = r#"{"type":"youtube:delete","videoId":"vid123abc","channelId":"@mellen","messageIds":["a"]}"#;
+        match parse(del) {
+            Event::Batch(es) => {
+                assert!(matches!(&es[0], Event::Delete { del, .. } if del.channel == "@mellen"))
+            }
+            e => panic!("{e:?}"),
+        }
+        let st = r#"{"type":"youtube:status","videoId":"vid123abc","channelId":"@mellen","status":"connected"}"#;
+        assert!(
+            matches!(parse(st), Event::YtStatus { key, video, .. } if key == "@mellen" && video == "vid123abc")
+        );
+    }
+
+    #[test]
+    fn a_handle_that_is_not_live_says_so_in_its_own_tab() {
+        let off = r#"{"type":"youtube:status","videoId":"","channelId":"@mellen","status":"not-live","error":"not live"}"#;
+        match parse(off) {
+            Event::YtStatus {
+                key,
+                video,
+                status,
+                line: Some(l),
+            } => {
+                assert_eq!(
+                    (key.as_str(), video.as_str(), status.as_str()),
+                    ("@mellen", "", "not-live")
+                );
+                assert_eq!(l.channel, "@mellen");
+                assert_eq!(l.note.unwrap().what, tr("proto.yt_not_live"));
+            }
+            e => panic!("{e:?}"),
+        }
+        let full =
+            r#"{"type":"youtube:status","videoId":"","channelId":"@mellen","status":"no-slot"}"#;
+        assert!(
+            matches!(parse(full), Event::YtStatus { line: None, .. }),
+            "no line, but the retry hears of it"
+        );
+        assert_eq!(
+            parse(r#"{"type":"youtube:status","status":"connected"}"#),
+            Event::Ignore
+        );
+    }
+
+    #[test]
+    fn a_handle_subscribes_by_its_live_page_and_leaves_by_the_video_it_resolved_to() {
+        let h = join(Platform::Youtube, "@Mellen");
+        assert_eq!(h.len(), 1);
+        assert!(
+            h[0].contains(r#""url":"https://www.youtube.com/@Mellen/live""#),
+            "{}",
+            h[0]
+        );
+        assert!(h[0].contains(r#""channelId":"@mellen""#), "{}", h[0]);
+        let uc = join(Platform::Youtube, "UCabcdefghijklmnopqrstuv");
+        assert!(
+            uc[0].contains("/channel/UCabcdefghijklmnopqrstuv/live"),
+            "{}",
+            uc[0]
+        );
+        assert_eq!(
+            part_video("vid123abc"),
+            r#"{"type":"youtube:unsubscribe","videoId":"vid123abc"}"#
+        );
     }
 
     #[test]

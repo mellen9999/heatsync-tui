@@ -30,6 +30,8 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v", "keys.cursor"),
     ("v enter", "keys.run"),
     ("v t", "keys.thread"),
+    ("v c", "keys.card"),
+    ("v Y L", "keys.copy"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),
     ("#", "keys.tabnum"),
@@ -205,6 +207,13 @@ mod tests {
                     "enter" => include_str!("./input.rs")
                         .contains("KeyCode::Enter => {\n            special::enter"),
                     "alt+1-9" => true,
+                    // the card key lives in the message cursor, spelled `v c`
+                    "c" => include_str!("./input.rs")
+                        .contains("KeyCode::Char('c') => crate::card::open(app)"),
+                    "Y" => include_str!("./input.rs")
+                        .contains("KeyCode::Char('Y') => crate::copyto::name(app)"),
+                    "L" => include_str!("./input.rs")
+                        .contains("KeyCode::Char('L') => crate::copyto::link_key(app)"),
                     "pgup" => include_str!("./input.rs").contains("KeyCode::PageUp =>"),
                     "pgdn" => include_str!("./input.rs").contains("KeyCode::PageDown =>"),
                     p if p.starts_with("ctrl+") => handled.contains(&p.chars().last().unwrap()),

@@ -176,7 +176,11 @@ fn parse_chan(s: &str) -> Option<(Platform, String)> {
     if let Some(r) = s.strip_prefix("kick:") {
         Some((Platform::Kick, r.trim().to_string()))
     } else if let Some(r) = s.strip_prefix("yt:").or_else(|| s.strip_prefix("youtube:")) {
-        Some((Platform::Youtube, r.trim().to_string()))
+        let r = r.trim();
+        Some((
+            Platform::Youtube,
+            heatsync_core::ytname::name(r).unwrap_or_else(|| r.to_string()),
+        ))
     } else if let Some(r) = s.strip_prefix("twitch:") {
         Some((Platform::Twitch, r.trim().to_string()))
     } else {
@@ -589,5 +593,14 @@ mod tests {
                 ],
             ]
         );
+    }
+
+    #[test]
+    fn a_saved_youtube_handle_stays_a_handle_and_a_bare_one_gets_its_at() {
+        let got = parse_channels("yt:@mellen,twitch:xqc+yt:mellen2 yt:4tDC0sKhTnA");
+        let yt = |n: &str| (Platform::Youtube, n.to_string());
+        assert_eq!(got[0], vec![yt("@mellen")]);
+        assert_eq!(got[1][1], yt("@mellen2"));
+        assert_eq!(got[1][2], yt("4tDC0sKhTnA"));
     }
 }

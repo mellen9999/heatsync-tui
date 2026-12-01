@@ -512,6 +512,9 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::FollowHistory(h) => special::follow_history(app, h),
             ChatEvent::FollowColors(c) => special::follow_colors(app, c),
             ChatEvent::Pin(p, c, pin) => set_pin(app, p, &c, pin),
+            ChatEvent::YtVideo { key, video } => {
+                app.refresh.yt_video.insert(key.to_ascii_lowercase(), video);
+            }
             ChatEvent::Room(c, r) => {
                 for l in app.rooms.update(&c, r) {
                     deliver(app, l, now);
@@ -728,6 +731,7 @@ pub(crate) fn drain_hs(app: &mut App) {
 pub(crate) fn pump_loads(app: &mut App) {
     app.paints.pump();
     app.badges.pump();
+    crate::card::pump(app);
     if let Some(store) = &mut app.store {
         store.pump();
     } else if let Some(fb) = &mut app.fb {
@@ -867,6 +871,34 @@ mod tests {
             (heat, unread),
             "cold: no heat, no unread"
         );
+    }
+
+    #[test]
+    fn a_youtube_pin_lands_in_the_youtube_tab_hides_for_you_and_clears_on_pin_clear() {
+        let (mut a, tx) = live();
+        // the key the server names back is the one the subscribe sent: the tab's name
+        let sub = &proto::join(Platform::Youtube, "vid1")[0];
+        assert!(sub.contains(r#""channelId":"vid1""#));
+        let set = r##"{"type":"pin:set","platform":"youtube","channel":"vid1","source":"youtube",
+            "pin":{"id":"p1","display_name":"host","content":"be kind in chat"}}"##;
+        frame(&mut a, &tx, set);
+        let p = a.channels[YT_TAB].visible_pin().expect("pinned");
+        assert_eq!(p.text, "be kind in chat");
+        assert!(a.channels[0].visible_pin().is_none(), "only that room");
+        // a merged tab holding the youtube leg shows it too
+        a.channels[0].extra = vec![(Platform::Youtube, "VID1".into())];
+        frame(&mut a, &tx, set);
+        assert!(a.channels[0].visible_pin().is_some());
+        // P hides it for you; there is no unpin
+        assert!(a.channels[YT_TAB].dismiss_pin());
+        assert!(a.channels[YT_TAB].visible_pin().is_none());
+        // the server clears it
+        frame(
+            &mut a,
+            &tx,
+            r#"{"type":"pin:clear","platform":"youtube","channel":"vid1","source":"youtube"}"#,
+        );
+        assert!(a.channels[0].visible_pin().is_none());
     }
 
     #[test]

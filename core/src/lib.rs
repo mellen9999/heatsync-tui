@@ -45,6 +45,7 @@ pub mod social;
 pub mod streamev;
 pub mod tabsets;
 pub mod usage;
+pub mod ytname;
 
 use std::collections::{HashSet, VecDeque};
 
@@ -53,7 +54,7 @@ use std::collections::{HashSet, VecDeque};
 pub enum Platform {
     Twitch,
     Kick,
-    /// youtube live chat — a "channel" here is a live VIDEO id, not a handle.
+    /// youtube live chat — a "channel" here is a live video id, an `@handle` or a `UC` channel id (`ytname`).
     Youtube,
 }
 

@@ -678,6 +678,7 @@ pub(crate) mod tests {
             page_fit: Default::default(),
             search: Default::default(),
             thread: None,
+            card: None,
             emote_tx,
             emote_rx,
             hist_tx,

@@ -3,7 +3,7 @@ use crate::feed::{spawn_emote_fetch, spawn_history, spawn_pin};
 use crate::net::Sub;
 use crate::pager::Step;
 use crate::{hsauth, key, modcmd, net, picker, special, talk};
-use crate::{parse_sub, parse_tab, save_state, yt_video_id};
+use crate::{parse_sub, parse_tab, save_state, yt_name};
 use crossterm::event::{KeyCode, KeyModifiers};
 use heatsync_core::complete::Completion;
 use heatsync_core::i18n::{tr, trf};
@@ -88,6 +88,7 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         InputMode::Pick => pick_key(app, k),
         InputMode::Emotes => emotes_key(app, k),
         InputMode::Keys(at) => keys_key(app, k, at),
+        InputMode::Card => crate::card::key(app, k),
         InputMode::Search => crate::searchkeys::key(app, k),
         InputMode::Cursor => return cursor_key(app, k),
         // rover-style channel manager: j/k move, enter open, a add, x leave,
@@ -699,9 +700,9 @@ fn slot_apply(app: &mut App, p: Platform) {
     if app.channels.is_empty() {
         return;
     }
-    // a pasted youtube url still means its video id, same as the join prompt.
+    // a pasted youtube url still means its video id or handle, same as the join prompt.
     let new = match p {
-        Platform::Youtube if !raw.is_empty() => yt_video_id(&raw),
+        Platform::Youtube if !raw.is_empty() => yt_name(&raw),
         _ => raw,
     };
     let i = app.manage_cursor.min(app.channels.len() - 1);
@@ -1610,6 +1611,9 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             app.mode = InputMode::Normal;
         }
         KeyCode::Char('t') => crate::thread::open(app),
+        KeyCode::Char('c') => crate::card::open(app),
+        KeyCode::Char('Y') => crate::copyto::name(app),
+        KeyCode::Char('L') => crate::copyto::link_key(app),
         KeyCode::Char('d') if ctrl => mv(app, half),
         KeyCode::Char('u') if ctrl => mv(app, -half),
         KeyCode::Char('j') | KeyCode::Down => mv(app, 1),
@@ -1706,7 +1710,7 @@ pub(crate) fn drain_open_fails(app: &mut App) {
 }
 
 /// the line under the cursor.
-fn cursor_line(app: &App) -> Option<&Message> {
+pub(crate) fn cursor_line(app: &App) -> Option<&Message> {
     let ch = app.channels.get(app.focus)?;
     let i = scroll::index_of(ch.seq, ch.messages.len(), app.cursor)?;
     ch.messages.get(i)
