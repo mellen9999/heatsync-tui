@@ -10,6 +10,16 @@ use std::sync::{Mutex, OnceLock};
 pub const CAP: usize = 4096;
 
 pub fn intern(s: &str) -> &'static str {
+    static SET: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+    let Ok(mut set) = SET.get_or_init(Default::default).lock() else {
+        return "";
+    };
+    keep(&mut set, s, CAP)
+}
+
+/// the rule, over any set: the process keeps one, a test brings its own (a test
+/// that filled the shared one to its cap starved every other test of it).
+fn keep(set: &mut HashSet<&'static str>, s: &str, cap: usize) -> &'static str {
     if !(1..=64).contains(&s.len())
         || !s
             .bytes()
@@ -17,15 +27,11 @@ pub fn intern(s: &str) -> &'static str {
     {
         return "";
     }
-    static SET: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
-    let Ok(mut set) = SET.get_or_init(Default::default).lock() else {
-        return "";
-    };
     let lower = s.to_ascii_lowercase();
     if let Some(k) = set.get(lower.as_str()) {
         return k;
     }
-    if set.len() >= CAP {
+    if set.len() >= cap {
         return "";
     }
     let k: &'static str = Box::leak(lower.into_boxed_str());
@@ -53,11 +59,13 @@ mod tests {
 
     #[test]
     fn the_cap_holds() {
-        for i in 0..CAP + 50 {
-            intern(&format!("capfill-{i}"));
+        // its own set: filling the shared one would leave "" for every other test
+        let mut set = HashSet::new();
+        for i in 0..8 {
+            assert_ne!(keep(&mut set, &format!("capfill-{i}"), 8), "");
         }
-        assert_eq!(intern("one-past-the-cap-xyz"), "");
+        assert_eq!(keep(&mut set, "one-past-the-cap", 8), "");
         // what is already kept still answers
-        assert_eq!(intern("capfill-0"), "capfill-0");
+        assert_eq!(keep(&mut set, "capfill-0", 8), "capfill-0");
     }
 }

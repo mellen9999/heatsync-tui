@@ -114,6 +114,77 @@ pub fn channels() -> Vec<Channel> {
         .collect()
 }
 
+/// one line of every kind that wears a fill, in the quietest (last) channel, so a
+/// `--mock` screen shows each notification once (the console colour audit reads it).
+pub fn showcase(channels: &mut [Channel]) {
+    use crate::{NoteKind as K, Tint};
+    let Some(ch) = channels.last_mut() else {
+        return;
+    };
+    let notes: [(K, &str); 20] = [
+        (K::Live, "went live — Just Chatting"),
+        (K::Offline, "went offline"),
+        (K::Category, "switched to Elden Ring"),
+        (K::Hype, "hype train level 2"),
+        (K::Raid, "12 raiders from a_streamer have joined!"),
+        (K::Ritual, "is new here"),
+        (
+            K::Sub,
+            "subscribed at Tier 1. They've subscribed for 14 months!",
+        ),
+        (K::Gift, "is gifting 5 Tier 1 Subs!"),
+        (K::Cheer, "cheered 100 bits"),
+        (K::Streak, "watched 5 streams in a row"),
+        (K::Milestone, "100 viewers"),
+        (K::Charity, "donated to a charity"),
+        (K::ModAnniv, "is a mod for a year"),
+        (K::Redeem, "redeemed Hydrate (500)"),
+        (K::Announce(Tint::Plain), "listen up"),
+        (K::Announce(Tint::Blue), "listen up"),
+        (K::Announce(Tint::Green), "listen up"),
+        (K::Announce(Tint::Yellow), "listen up"),
+        (K::Announce(Tint::Magenta), "listen up"),
+        (K::Mod, "was timed out"),
+    ];
+    let line = |user: &str, text: &str| Message {
+        platform: ch.platform,
+        user: user.to_string(),
+        text: text.to_string(),
+        color: None,
+        badges: Vec::new(),
+        id: None,
+        gone: None,
+        reply_to: None,
+        note: None,
+        extra: Default::default(),
+        emotes: None,
+        tags: Vec::new(),
+        heat: 0.0,
+        uid: None,
+    };
+    let mut all: Vec<Message> = notes
+        .iter()
+        .map(|(kind, what)| {
+            let mut m = line("someone", "and a typed line @someone https://example.org");
+            m.note = Some(crate::Note {
+                kind: *kind,
+                what: what.to_string(),
+            });
+            m
+        })
+        .collect();
+    let mut first = line("newbie", "hello chat");
+    first.extra.first = true;
+    let mut hl = line("highlighter", "a highlighted line");
+    hl.extra.highlight = true;
+    let mut gone = line("removed", "a line a mod removed");
+    gone.gone = Some("deleted".to_string());
+    all.extend([first, hl, gone, line("pinger", "hey mel look at this")]);
+    for m in all {
+        ch.record(m, 1);
+    }
+}
+
 /// drives the demo channels with a synthetic clock — no real time, no rand crate.
 pub struct Driver {
     rng: Rng,

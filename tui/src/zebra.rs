@@ -18,6 +18,7 @@ use ratatui::style::{Color, Modifier, Style};
 /// the stripe as pixels, for the pictures flattened onto it (sixel).
 pub(crate) const STRIPE_PX: [u8; 3] = [68, 68, 68];
 /// what the console really shows for the stripe: palette entry 8, left alone.
+#[cfg(target_os = "linux")]
 pub(crate) const CONSOLE_PX: [u8; 3] = [85, 85, 85];
 
 /// does this line sit on a stripe? it does when the setting is on, its stripe
