@@ -33,6 +33,12 @@ pub(crate) enum Load {
     Failed,
 }
 
+/// what a card's thread sends back: the facts, or the pronouns (asked apart, so a slow one never holds the other).
+pub(crate) enum Got {
+    Info(Option<Info>),
+    Pronouns(Option<Box<str>>),
+}
+
 pub(crate) struct Card {
     pub(crate) platform: Platform,
     pub(crate) user: String,
@@ -42,7 +48,9 @@ pub(crate) struct Card {
     /// the log link of the line the card was opened from, when it has one.
     pub(crate) link: Option<String>,
     pub(crate) load: Load,
-    rx: Receiver<Option<Info>>,
+    /// what they set on pronoundb (twitch only), once known.
+    pub(crate) pronouns: Option<Box<str>>,
+    rx: Receiver<Got>,
 }
 
 fn word(p: Platform) -> &'static str {
@@ -240,12 +248,55 @@ pub(crate) fn recent(ch: &Channel, platform: Platform, user: &str) -> Vec<String
     v
 }
 
-/// the card's one question, on a thread: twitch also names the channel (followage is per channel).
-fn ask(platform: Platform, user: String, room: Option<String>) -> Receiver<Option<Info>> {
+const MAX_SETS: usize = 3;
+const MAX_WORD: usize = 12;
+
+/// heatsync's own proxy for pronoundb: a twitch id never reaches a third party.
+fn pronouns_url(uid: u64) -> String {
+    format!(
+        "{}/api/pronouns?platform=twitch&ids={uid}",
+        crate::http::BASE
+    )
+}
+
+/// `{"pronouns": {"<uid>": ["he", "they"]}, "degraded": false}` → `he/they`. the answer is
+/// hostile: only short plain words are kept, at most three. none set, or the proxy could not
+/// find out (`degraded` true or missing), shows nothing — never a guess.
+pub(crate) fn pronouns_of(v: &Value, uid: u64) -> Option<Box<str>> {
+    if v.get("degraded").and_then(Value::as_bool) != Some(false) {
+        return None;
+    }
+    let words: Vec<String> = v
+        .get("pronouns")?
+        .get(uid.to_string())?
+        .as_array()?
+        .iter()
+        .take(MAX_SETS)
+        .filter_map(Value::as_str)
+        .filter(|w| (1..=MAX_WORD).contains(&w.len()) && w.bytes().all(|b| b.is_ascii_alphabetic()))
+        .map(str::to_ascii_lowercase)
+        .collect();
+    (!words.is_empty()).then(|| words.join("/").into())
+}
+
+/// the card's questions, each on its own thread: twitch also names the channel (followage is per
+/// channel) and asks for pronouns by the sender's twitch id.
+fn ask(platform: Platform, user: String, room: Option<String>, uid: Option<u64>) -> Receiver<Got> {
     let (tx, rx) = channel();
     // tests never reach the network: the sender is dropped, the answer never comes
     if cfg!(test) {
         return rx;
+    }
+    if let Some(uid) = uid.filter(|_| platform == Platform::Twitch) {
+        let tx = tx.clone();
+        std::thread::spawn(move || {
+            let v: Option<Value> = crate::http::agent()
+                .get(&pronouns_url(uid))
+                .call()
+                .ok()
+                .and_then(|mut r| r.body_mut().read_json().ok());
+            let _ = tx.send(Got::Pronouns(v.and_then(|v| pronouns_of(&v, uid))));
+        });
     }
     std::thread::spawn(move || {
         let mut body = json!({ "platform": word(platform), "login": user });
@@ -260,7 +311,7 @@ fn ask(platform: Platform, user: String, room: Option<String>) -> Receiver<Optio
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs() as i64);
-        let _ = tx.send(v.map(|v| parse(&v, now)));
+        let _ = tx.send(Got::Info(v.map(|v| parse(&v, now))));
     });
     rx
 }
@@ -272,7 +323,7 @@ pub(crate) fn open(app: &mut App) {
 
 pub(crate) fn open_with(
     app: &mut App,
-    start: impl FnOnce(Platform, String, Option<String>) -> Receiver<Option<Info>>,
+    start: impl FnOnce(Platform, String, Option<String>, Option<u64>) -> Receiver<Got>,
 ) {
     let Some(ch) = app.channels.get(app.focus) else {
         return;
@@ -289,13 +340,20 @@ pub(crate) fn open_with(
         .map(|(_, n)| n.to_string());
     let (platform, user) = (m.platform, m.user.clone());
     let link = crate::copyto::line_link(app);
+    // pronoundb knows twitch ids only
+    let uid = m
+        .uid
+        .as_deref()
+        .and_then(|u| u.parse::<u64>().ok())
+        .filter(|_| m.platform == Platform::Twitch);
     let card = Card {
         link,
         platform,
         badges: m.badges.clone(),
         recent: recent(ch, platform, &user),
         load: Load::Asking,
-        rx: start(platform, user.clone(), room),
+        pronouns: None,
+        rx: start(platform, user.clone(), room, uid),
         user,
     };
     app.card = Some(card);
@@ -306,8 +364,11 @@ pub(crate) fn open_with(
 /// merge a finished ask.
 pub(crate) fn pump(app: &mut App) {
     if let Some(c) = &mut app.card {
-        if let Ok(got) = c.rx.try_recv() {
-            c.load = got.map_or(Load::Failed, Load::Got);
+        while let Ok(got) = c.rx.try_recv() {
+            match got {
+                Got::Info(i) => c.load = i.map_or(Load::Failed, Load::Got),
+                Got::Pronouns(p) => c.pronouns = p,
+            }
         }
     }
 }
@@ -353,6 +414,12 @@ pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
             palette::TEXT.add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
         ),
         Span::styled(format!("  {}", word(c.platform)), palette::DIM),
+        Span::styled(
+            c.pronouns
+                .as_deref()
+                .map_or(String::new(), |p| format!("  {p}")),
+            palette::TEXT,
+        ),
     ])];
     if !c.badges.is_empty() {
         let mut s = vec![Span::raw(" ")];

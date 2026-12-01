@@ -10,6 +10,7 @@ const NOW: i64 = 1_796_000_000; // 2026-11-30
 fn say(a: &mut App, who: &str, text: &str) {
     let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", who, text, 1);
     m.extra.send = None;
+    m.uid = Some(if who == "bob" { "42" } else { "7" }.to_string());
     a.channels[0].record(m, 1);
 }
 
@@ -79,11 +80,12 @@ fn recent_is_their_last_plain_lines_in_this_tab_oldest_first() {
 fn c_opens_the_card_of_the_line_under_the_cursor_and_esc_goes_back_to_the_cursor() {
     let mut a = on_cursor();
     let (tx, rx) = channel();
-    open_with(&mut a, |p, u, room| {
+    open_with(&mut a, |p, u, room, uid| {
         assert_eq!(
             (p, u.as_str(), room.as_deref()),
             (Platform::Twitch, "bob", Some("xqc"))
         );
+        assert_eq!(uid, Some(42), "a twitch line carries its twitch id");
         rx
     });
     assert_eq!(a.mode, InputMode::Card);
@@ -91,15 +93,20 @@ fn c_opens_the_card_of_the_line_under_the_cursor_and_esc_goes_back_to_the_cursor
     assert!(s.contains("bob") && s.contains("bob line 7"), "{s}");
     assert!(!s.contains("alice line"), "{s}");
     assert!(s.contains(tr("card.looking_up")), "{s}");
-    tx.send(Some(parse(
+    tx.send(Got::Info(Some(parse(
         &json!({"profile": {"twitch_created_at": "2022-08-30T00:00:00Z"}}),
         NOW,
-    )))
+    ))))
     .unwrap();
+    tx.send(Got::Pronouns(Some("he/they".into()))).unwrap();
     pump(&mut a);
     let s = screen(&a).join("\n");
     assert!(
         s.contains("4y 3mo") && !s.contains(tr("card.looking_up")),
+        "{s}"
+    );
+    assert!(
+        s.lines().next().unwrap().contains("bob") && s.contains("he/they"),
         "{s}"
     );
     press(&mut a, KeyCode::Esc);
@@ -114,4 +121,69 @@ fn a_failed_ask_keeps_the_lines_and_the_c_key_is_wired() {
     a.card.as_mut().unwrap().load = Load::Failed;
     let s = screen(&a).join("\n");
     assert!(s.contains("bob line 7") && s.contains('—'), "{s}");
+}
+
+#[test]
+fn pronouns_are_a_few_short_plain_words_or_nothing() {
+    let got = |v: Value| pronouns_of(&v, 42).map(|p| p.to_string());
+    let ok = |sets: Value| json!({"degraded": false, "pronouns": {"42": sets}});
+    assert_eq!(got(ok(json!(["he", "they"]))).as_deref(), Some("he/they"));
+    assert_eq!(
+        got(ok(json!(["He", "SHE", "they", "it"]))).as_deref(),
+        Some("he/she/they"),
+        "three at most, lowercased"
+    );
+    assert_eq!(
+        got(ok(json!([
+            "he",
+            "<b>x</b>",
+            "waytoolongword!",
+            "",
+            7,
+            "a b"
+        ])))
+        .as_deref(),
+        Some("he")
+    );
+    assert_eq!(got(ok(json!(["<b>"]))), None);
+    assert_eq!(got(ok(json!([]))), None);
+    assert_eq!(
+        got(json!({"degraded": false, "pronouns": {}})),
+        None,
+        "they set none"
+    );
+    assert_eq!(
+        got(json!({"degraded": true, "pronouns": {"42": ["he"]}})),
+        None,
+        "could not find out is not an answer"
+    );
+    assert_eq!(
+        got(json!({"pronouns": {"42": ["he"]}})),
+        None,
+        "a missing flag is not trusted"
+    );
+    assert_eq!(got(Value::Null), None);
+    assert_eq!(
+        pronouns_url(42),
+        "https://heatsync.org/api/pronouns?platform=twitch&ids=42"
+    );
+}
+
+#[test]
+fn only_a_twitch_line_asks_for_pronouns() {
+    let mut a = app();
+    a.mode = InputMode::Normal;
+    a.focus = 0;
+    let mut m = crate::sendmark::stand_in(Platform::Kick, "xqc", "kim", "hey", 1);
+    m.extra.send = None;
+    m.uid = Some("kick_9".to_string());
+    a.channels[0].extra.push((Platform::Kick, "xqc".into()));
+    a.channels[0].record(m, 1);
+    press(&mut a, KeyCode::Char('v'));
+    let (_tx, rx) = channel();
+    open_with(&mut a, |p, _, _, uid| {
+        assert_eq!((p, uid), (Platform::Kick, None));
+        rx
+    });
+    assert_eq!(a.mode, InputMode::Card);
 }
