@@ -136,6 +136,15 @@ fn kernel(c: &ratatui::buffer::Cell) -> (usize, usize) {
         }
         named => eff(named, c.modifier.contains(Modifier::BOLD)),
     };
+    // build_attr: no glyphs for these, so the text colour becomes the underline
+    // (cyan) or italic (green) colour — italic wins — and the bright bit stays
+    let fg = if c.modifier.contains(Modifier::ITALIC) {
+        2 | (fg & 8)
+    } else if c.modifier.contains(Modifier::UNDERLINED) {
+        6 | (fg & 8)
+    } else {
+        fg
+    };
     let bg = match c.bg {
         Color::Rgb(r, g, b) => ansi(r & 0x80 != 0, g & 0x80 != 0, b & 0x80 != 0),
         Color::Reset => 0,
@@ -161,6 +170,10 @@ fn eff(c: Color, bold: bool) -> usize {
 /// truecolor or indexed any more — every colour is one it takes as written.
 fn assert_settled(label: &str, buf: &Buffer, fill: bool) {
     for (i, c) in buf.content.iter().enumerate() {
+        assert!(
+            !c.modifier.intersects(DROPPED),
+            "{label}: cell {i} still asks for an attribute the console cannot draw"
+        );
         assert!(
             matches!(c.fg, Color::Reset) || NAMED.contains(&c.fg),
             "{label}: cell {i} fg {:?} is left to the kernel",
@@ -310,4 +323,87 @@ fn unsettled_the_kernel_shows_a_label_on_its_own_fill_and_no_red_fill() {
         "no invisible cell left to prove the fold bites"
     );
     assert!(black_fill, "the dim red fill is black to the kernel");
+}
+
+fn one(symbol: &str, fg: Color, bg: Color, m: Modifier) -> ratatui::buffer::Cell {
+    let mut c = ratatui::buffer::Cell::default();
+    c.set_symbol(symbol).set_fg(fg).set_bg(bg);
+    c.modifier.insert(m);
+    c
+}
+
+fn settled(c: ratatui::buffer::Cell) -> ratatui::buffer::Cell {
+    let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+    buf.content[0] = c;
+    settle(&mut buf);
+    buf.content[0].clone()
+}
+
+/// the kernel shows text that matches its backdrop as nothing.
+fn reads(c: &ratatui::buffer::Cell) -> bool {
+    let (fg, bg) = kernel(c);
+    fg != bg
+}
+
+#[test]
+fn an_underlined_dark_label_on_the_teal_fill_is_not_the_underline_colour() {
+    let raw = one(
+        "x",
+        Color::Rgb(0, 128, 128),
+        crate::palette::FILL_TEAL,
+        Modifier::UNDERLINED,
+    );
+    assert!(!reads(&raw), "the kernel makes it cyan on cyan");
+    let c = settled(raw);
+    assert!(reads(&c) && !c.modifier.intersects(DROPPED), "{c:?}");
+    // a bright label stays bright and cyan, drawn as our colour
+    let bright = settled(one(
+        "x",
+        Color::White,
+        crate::palette::FILL_TEAL,
+        Modifier::UNDERLINED,
+    ));
+    assert_eq!(bright.fg, Color::LightCyan);
+}
+
+#[test]
+fn an_italic_line_on_the_green_fill_keeps_its_own_colour() {
+    let raw = one(
+        "x",
+        Color::Yellow,
+        crate::palette::FILL_GREEN,
+        Modifier::ITALIC,
+    );
+    assert!(!reads(&raw), "the kernel makes it green on green");
+    let c = settled(raw);
+    assert!(reads(&c), "{c:?}");
+    assert_eq!(c.fg, Color::Yellow, "no surprise green");
+}
+
+#[test]
+fn bold_in_a_reversed_cell_does_not_brighten_the_text_colour() {
+    let c = settled(one(
+        "x",
+        Color::Rgb(0, 128, 128),
+        Color::Rgb(0, 0, 128),
+        Modifier::REVERSED | Modifier::BOLD,
+    ));
+    assert!(!c.modifier.contains(Modifier::BOLD));
+    assert_eq!((c.bg, c.fg), (Color::Blue, Color::Cyan), "the plain hues");
+}
+
+#[test]
+fn a_reversed_cell_with_no_colour_gets_an_explicit_grey_backdrop() {
+    let c = settled(one("x", Color::Reset, Color::Reset, Modifier::REVERSED));
+    assert_eq!(c.fg, Color::Gray);
+}
+
+#[test]
+fn default_coloured_text_is_light_grey_out_loud_and_a_blank_stays_as_it_is() {
+    let c = settled(one("x", Color::Reset, Color::Reset, Modifier::empty()));
+    assert_eq!(c.fg, Color::Gray);
+    let blank = settled(one(" ", Color::Reset, Color::Reset, Modifier::empty()));
+    assert_eq!(blank.fg, Color::Reset);
+    let picture = settled(one("\u{a0}", Color::Reset, Color::Reset, Modifier::empty()));
+    assert_eq!(picture.fg, Color::Reset);
 }
