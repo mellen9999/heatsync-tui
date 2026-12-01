@@ -36,6 +36,7 @@ pub(crate) fn emote_mode(app: &App) -> EmoteMode<'_> {
 
 pub(crate) fn ui(f: &mut Frame, app: &App) {
     app.chat_body.set(Rect::default());
+    app.hits.borrow_mut().clear();
     let mode = emote_mode(app);
     // wysiwyg strip: while composing, a draft that resolves an emote gets a
     // live preview row above the footer — the message as it will actually
@@ -330,6 +331,8 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     // cursor. layout stops the moment the pane is full: nothing outside the
     // viewport is ever laid out or drawn.
     let mut plan: Vec<Vec<RowPlan>> = Vec::new();
+    // who each planned message is from, for the clicks (only kept while the mouse is on)
+    let mut whos: Vec<Option<(Platform, String)>> = Vec::new();
     let mut used = 0usize;
     // live: the newest line sits at the bottom. with the message cursor up, the
     // cursor's line does — only the lines from there up are ever laid out.
@@ -449,6 +452,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         {
             if used < cap {
                 plan.push(vec![crate::pager::read_rule(body.width)]);
+                whos.push(None);
                 used += 1;
             } else {
                 break;
@@ -469,23 +473,43 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                     .unwrap_or(0);
                 rows.drain(..keep_from);
                 used = rows.iter().map(|r| r.h as usize).sum();
+                whos.push(owner(app, m));
                 plan.push(rows);
             }
             break;
         }
         used += h;
+        whos.push(owner(app, m));
         plan.push(rows);
     }
     plan.reverse();
+    whos.reverse();
     app.page_fit.set(plan.len());
 
     let mut y = body.y + (cap - used) as u16; // bottom-anchor
-    for rows in plan {
+    for (rows, who) in plan.into_iter().zip(whos) {
+        if app.mouse {
+            let at: Vec<(u16, &Line)> = rows
+                .iter()
+                .scan(y, |y, r| {
+                    let text_row = *y + r.h - 1;
+                    *y += r.h;
+                    Some((text_row, &r.line))
+                })
+                .collect();
+            let who = who.as_ref().map(|(p, u)| (*p, u.as_str()));
+            app.hits.borrow_mut().extend(crate::mouse::marks(&at, who));
+        }
         for row in rows {
             draw_planned(f, mode, body, y, row.line, &row.places, row.h);
             y += row.h;
         }
     }
+}
+
+/// who a line is from, kept for a click on the name (none while the mouse is off, or for a line with no sender).
+fn owner(app: &App, m: &heatsync_core::Message) -> Option<(Platform, String)> {
+    (app.mouse && !m.user.is_empty()).then(|| (m.platform, m.user.clone()))
 }
 
 /// `chars[range]` as spans: `base` up to char `over`, red from there on.

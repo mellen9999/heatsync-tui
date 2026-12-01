@@ -327,6 +327,7 @@ pub fn restore_terminal() {
     use std::io::Write;
     let mut o = std::io::stdout();
     let _ = o.write_all(b"\x1b[?1004l");
+    let _ = o.write_all(crate::mouse::OFF.as_bytes());
     if TITLE_PUSHED.swap(false, Ordering::SeqCst) {
         let _ = o.write_all(b"\x1b[23;2t");
     }

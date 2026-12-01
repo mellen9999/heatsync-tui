@@ -62,6 +62,9 @@ pub struct Config {
     /// a badge draws as its picture where the terminal can (`badges=pictures`, the default);
     /// `badges=letters` keeps the one-letter badges (only letters is written).
     pub badge_pics: bool,
+    /// a click on a link or a name acts on it where the terminal reports clicks (`mouse=off` turns it
+    /// off; on by default, so only the off is written).
+    pub mouse: bool,
     /// every other message sits on a gray stripe (`zebra=off` turns it off; on by
     /// default, so only the off is written).
     pub zebra: bool,
@@ -286,6 +289,7 @@ pub(crate) fn parse(text: &str) -> Config {
         big_lines: false,
         badge_pics: true,
         zebra: true,
+        mouse: true,
         readable: true,
         tab_counter: Default::default(),
         hide_bots: false,
@@ -324,6 +328,7 @@ pub(crate) fn parse(text: &str) -> Config {
                     }
                 }
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
+                "mouse" => cfg.mouse = flag(v).unwrap_or(cfg.mouse),
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
@@ -440,6 +445,9 @@ pub fn save(cfg: &Config) {
         if !cfg.zebra {
             out.push_str("zebra=off\n");
         }
+        if !cfg.mouse {
+            out.push_str("mouse=off\n");
+        }
         if !cfg.readable {
             out.push_str("readable=off\n");
         }
@@ -515,6 +523,13 @@ mod tests {
         );
         let f = parse("hide_bots=on\nhide_dupes=on\nhide_cmds=maybe\n").filters();
         assert!(f.bots && f.dupes && !f.cmds);
+    }
+
+    #[test]
+    fn the_mouse_is_on_unless_the_config_says_off() {
+        assert!(parse("").mouse);
+        assert!(!parse("mouse=off\n").mouse);
+        assert!(parse("mouse=maybe\n").mouse, "unknown keeps the default");
     }
 
     #[test]

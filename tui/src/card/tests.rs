@@ -81,7 +81,7 @@ fn user_opens_a_card_by_name_and_esc_goes_back_to_the_box() {
     let mut a = on_cursor();
     a.mode = InputMode::Insert;
     let (_tx, rx) = channel();
-    open_named_with(&mut a, "@Bob", |p, u, room, uid| {
+    open_named_with(&mut a, Platform::Twitch, "@Bob", |p, u, room, uid| {
         assert_eq!(
             (p, u.as_str(), room.as_deref(), uid),
             (Platform::Twitch, "bob", Some("xqc"), Some(42)),
@@ -97,7 +97,7 @@ fn user_opens_a_card_by_name_and_esc_goes_back_to_the_box() {
     assert!(a.card.is_none());
     // a stranger no line of ours shows is asked for as typed
     let (_tx, rx) = channel();
-    open_named_with(&mut a, "Ghost", |_, u, _, uid| {
+    open_named_with(&mut a, Platform::Twitch, "Ghost", |_, u, _, uid| {
         assert_eq!((u.as_str(), uid), ("Ghost", None));
         rx
     });

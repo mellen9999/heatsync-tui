@@ -326,11 +326,23 @@ pub(crate) fn open(app: &mut App) {
 /// `/user <name>`: the card of a person by name, on this tab's platform (what a line of theirs says
 /// about their badges and id is used when this tab has one).
 pub(crate) fn open_named(app: &mut App, name: &str) {
-    open_named_with(app, name, ask);
+    let platform = app
+        .channels
+        .get(app.focus)
+        .map(|ch| ch.subs().next().map_or(ch.platform, |(p, _)| p));
+    if let Some(p) = platform {
+        open_named_on(app, p, name);
+    }
+}
+
+/// the card of a person on a given platform (a click on a name in a merged tab knows theirs).
+pub(crate) fn open_named_on(app: &mut App, platform: Platform, name: &str) {
+    open_named_with(app, platform, name, ask);
 }
 
 pub(crate) fn open_named_with(
     app: &mut App,
+    platform: Platform,
     name: &str,
     start: impl FnOnce(Platform, String, Option<String>, Option<u64>) -> Receiver<Got>,
 ) {
@@ -338,7 +350,6 @@ pub(crate) fn open_named_with(
         return;
     };
     let name = name.trim().trim_start_matches('@');
-    let platform = ch.subs().next().map_or(ch.platform, |(p, _)| p);
     let seen = ch
         .messages
         .iter()

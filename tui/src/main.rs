@@ -45,6 +45,7 @@ mod layout;
 mod linkstyle;
 mod mentions;
 mod modcmd;
+mod mouse;
 mod mutesync;
 mod net;
 mod openurl;
@@ -248,6 +249,9 @@ fn chat(args: &[String]) -> io::Result<()> {
             reply: None,
             view_h: std::cell::Cell::new(0),
             chat_body: Default::default(),
+            hits: Default::default(),
+            mouse: false,
+            mouse_pref: cfg.mouse,
             page_fit: Default::default(),
             search: Default::default(),
             thread: None,
@@ -284,6 +288,12 @@ fn chat(args: &[String]) -> io::Result<()> {
     // itself runs on the held backend (see held.rs).
     drop(ratatui::init());
     alert::enable_focus();
+    app.mouse = app.mouse_pref
+        && mouse::available(&std::env::var("TERM").unwrap_or_default(), app.fb.is_some());
+    if app.mouse {
+        let _ = io::Write::write_all(&mut io::stdout(), mouse::ON.as_bytes());
+        let _ = io::Write::flush(&mut io::stdout());
+    }
     emote::decode::install_hook();
     let mut terminal = Terminal::new(held::HeldBackend::new())?;
     intr::tui_phase();
@@ -484,6 +494,9 @@ fn build_live(
         reply: None,
         view_h: std::cell::Cell::new(0),
         chat_body: Default::default(),
+        hits: Default::default(),
+        mouse: false,
+        mouse_pref: true,
         page_fit: Default::default(),
         search: Default::default(),
         thread: None,
@@ -524,6 +537,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         big_lines: app.big_lines,
         badge_pics: app.badges.on(),
         zebra: app.zebra,
+        mouse: app.mouse_pref,
         tab_counter: app.tab_counter,
         readable: palette::readable(),
         hide_bots: app.filters.bots,
@@ -792,6 +806,16 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                         && handle_key(&mut app, k) == Flow::Quit
                     {
                         return Ok(());
+                    }
+                }
+                Event::Mouse(m) => {
+                    if let crossterm::event::MouseEventKind::Down(
+                        crossterm::event::MouseButton::Left,
+                    ) = m.kind
+                    {
+                        if m.modifiers.is_empty() {
+                            mouse::click(&mut app, m.column, m.row);
+                        }
                     }
                 }
                 Event::FocusGained => {
