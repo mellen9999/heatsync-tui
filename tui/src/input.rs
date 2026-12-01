@@ -1,6 +1,7 @@
 use crate::app::{App, Feed, InputMode};
 use crate::feed::{spawn_emote_fetch, spawn_history, spawn_pin};
 use crate::net::Sub;
+use crate::pager::Step;
 use crate::{hsauth, key, modcmd, net, picker, special, talk};
 use crate::{parse_sub, parse_tab, save_state, yt_video_id};
 use crossterm::event::{KeyCode, KeyModifiers};
@@ -22,7 +23,9 @@ pub(crate) enum Flow {
 /// normal mode) they walk the channel list the eye is looking at.
 pub(crate) fn handle_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let rev = app.line.history_rev();
+    let from = crate::pager::tab_id(app);
     let flow = handle_key_inner(app, k);
+    crate::pager::left(app, from);
     if app.line.history_rev() != rev {
         crate::config::save_history(app.line.history());
     }
@@ -85,6 +88,7 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         InputMode::Pick => pick_key(app, k),
         InputMode::Emotes => emotes_key(app, k),
         InputMode::Keys(at) => keys_key(app, k, at),
+        InputMode::Search => crate::searchkeys::key(app, k),
         InputMode::Cursor => return cursor_key(app, k),
         // rover-style channel manager: j/k move, enter open, a add, x leave,
         // e edit slots, K/J reorder, esc back.
@@ -153,6 +157,11 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
 
 /// Normal mode: switch channels and enter the other modes. j/k and h/l (and
 /// arrows, tab/shift-tab) move between tabs; `v` starts the message cursor.
+fn scrollback(app: &mut App, step: Step) -> Flow {
+    crate::pager::go(app, step);
+    Flow::Continue
+}
+
 fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if let Some(i) = alt_tab_index(&k) {
         if i < app.channels.len() {
@@ -160,8 +169,34 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         return Flow::Continue;
     }
+    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     match k.code {
         KeyCode::Char('q') => Flow::Quit,
+        KeyCode::PageUp => scrollback(app, Step::Page(-1)),
+        KeyCode::PageDown => scrollback(app, Step::Page(1)),
+        KeyCode::Char('u') if ctrl => scrollback(app, Step::Half(-1)),
+        KeyCode::Char('d') if ctrl => scrollback(app, Step::Half(1)),
+        KeyCode::Char('/') => {
+            crate::searchkeys::open(app);
+            Flow::Continue
+        }
+        KeyCode::Char('n') => {
+            crate::searchkeys::step(app, 1);
+            Flow::Continue
+        }
+        KeyCode::Char('N') => {
+            crate::searchkeys::step(app, -1);
+            Flow::Continue
+        }
+        KeyCode::Char('r') => scrollback(app, Step::ReadLine),
+        KeyCode::Char('R') => {
+            if let Some(ch) = app.channels.get_mut(app.focus) {
+                ch.read = None;
+            }
+            Flow::Continue
+        }
+        KeyCode::Char('g') | KeyCode::Home => scrollback(app, Step::Top),
+        KeyCode::Char('G') | KeyCode::End => scrollback(app, Step::Live),
         // j/l/down/right/tab → next channel; k/h/up/left/shift-tab → previous.
         KeyCode::Char('j') | KeyCode::Char('l') | KeyCode::Down | KeyCode::Right | KeyCode::Tab => {
             tab_and_continue(app, 1)
@@ -205,7 +240,10 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                 .get(app.focus)
                 .filter(|c| !c.messages.is_empty())
             {
-                app.cursor = scroll::abs_of(ch.seq, ch.messages.len(), ch.messages.len() - 1);
+                // from where the view is parked, else from the newest line
+                app.cursor = ch.view.unwrap_or_else(|| {
+                    scroll::abs_of(ch.seq, ch.messages.len(), ch.messages.len() - 1)
+                });
                 app.mode = InputMode::Cursor;
                 app.status = None;
             }
@@ -347,6 +385,10 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Esc => {
             app.status = None;
+            if app.search.on.is_some() {
+                crate::searchkeys::close(app);
+            }
+            app.thread = None;
             Flow::Continue
         }
         _ => Flow::Continue,
@@ -1532,13 +1574,50 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         link_list_key(app, k.code);
         return Flow::Continue;
     }
+    // inside a thread the lines are the chain's: the cursor walks those, `t` / esc go back to the tab
+    if app.thread.is_some() {
+        match k.code {
+            KeyCode::Esc | KeyCode::Char('t') => {
+                app.thread = None;
+                return Flow::Continue;
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                crate::thread::step(app, 1);
+                return Flow::Continue;
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                crate::thread::step(app, -1);
+                return Flow::Continue;
+            }
+            KeyCode::Char('d') if ctrl => {
+                crate::thread::step(app, half);
+                return Flow::Continue;
+            }
+            KeyCode::Char('u') if ctrl => {
+                crate::thread::step(app, -half);
+                return Flow::Continue;
+            }
+            KeyCode::Char('g') | KeyCode::Home => {
+                crate::thread::step(app, i64::MIN);
+                return Flow::Continue;
+            }
+            _ => {}
+        }
+    }
     match k.code {
-        KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('G') => app.mode = InputMode::Normal,
+        KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('G') => {
+            app.thread = None;
+            app.mode = InputMode::Normal;
+        }
+        KeyCode::Char('t') => crate::thread::open(app),
         KeyCode::Char('d') if ctrl => mv(app, half),
         KeyCode::Char('u') if ctrl => mv(app, -half),
         KeyCode::Char('j') | KeyCode::Down => mv(app, 1),
         KeyCode::Char('k') | KeyCode::Up => mv(app, -1),
         KeyCode::Char('g') | KeyCode::Home => mv(app, i64::MIN),
+        KeyCode::Enter => {
+            crate::runrow::toggle(app);
+        }
         KeyCode::Char('r') => cursor_reply(app),
         KeyCode::Char('y') => cursor_yank(app),
         KeyCode::Char('d') => cursor_delete(app),

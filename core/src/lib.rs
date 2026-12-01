@@ -9,6 +9,7 @@
 
 pub mod block;
 pub mod blockid;
+pub mod chain;
 pub mod clip;
 pub mod cmds;
 pub mod complete;
@@ -35,6 +36,7 @@ pub mod paint;
 pub mod personal;
 pub mod proto;
 pub mod room;
+pub mod runs;
 pub mod sanitize;
 pub mod scroll;
 pub mod sendto;
@@ -394,6 +396,12 @@ pub struct Extra {
     pub send_legs: Vec<SendLeg>,
     /// which feeds a still-open send is waiting on, said under the mark (terse, translated).
     pub send_note: String,
+    /// a person timed out or banned: this row stands for that, and joins the run above it
+    /// (see [`runs`]).
+    pub run: Option<Box<runs::Run>>,
+    /// the id of the line this one answers, and of the first line of its chain (see [`chain`]).
+    pub parent: String,
+    pub root: String,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human
@@ -525,6 +533,12 @@ pub struct Channel {
     /// lines ever appended at the live end — a monotonic clock for "how many
     /// arrived since", unaffected by the ring evicting old ones.
     pub seq: u64,
+    /// scrolled back: the absolute number (see [`scroll`]) of the newest line in view.
+    /// `None` = following live. new lines never move it.
+    pub view: Option<u64>,
+    /// where reading stopped when the tab was last left: the absolute number of the newest
+    /// line read. lines after it are new.
+    pub read: Option<u64>,
     cap: usize,
     /// ids of the lines already drawn here — see [`Shown`].
     shown: Shown,
@@ -560,6 +574,8 @@ impl Channel {
             pin: None,
             pin_dismissed: None,
             seq: 0,
+            view: None,
+            read: None,
             cap,
             names: Default::default(),
             shown: Shown {
@@ -634,6 +650,14 @@ impl Channel {
             .filter(|p| self.pin_dismissed.as_deref() != Some(p.id.as_str()))
     }
 
+    /// the tab is being left: the newest line is the last one read — unless the view is
+    /// scrolled back, then nothing newer was seen and the mark stays where it was.
+    pub fn mark_read(&mut self) {
+        if self.view.is_none() && !self.messages.is_empty() {
+            self.read = Some(self.seq - 1);
+        }
+    }
+
     /// hide the current pin (a newer one will show again). false = none shown.
     pub fn dismiss_pin(&mut self) -> bool {
         let id = self.visible_pin().map(|p| p.id.clone());
@@ -652,6 +676,17 @@ impl Channel {
     /// add a client-side line (a send rejection, a connection notice): keeps the
     /// cap, but touches neither heat nor unread — it is not chat.
     pub fn system(&mut self, mut msg: Message) {
+        // a timeout or ban right under another folds into it: no new row
+        if let Some(inc) = msg.extra.run.as_deref() {
+            if let Some(run) = self
+                .messages
+                .back_mut()
+                .and_then(|l| l.extra.run.as_deref_mut())
+            {
+                run.add(inc);
+                return;
+            }
+        }
         self.names.note(&msg);
         if self.messages.len() == self.cap {
             self.messages.pop_front();

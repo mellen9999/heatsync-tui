@@ -291,6 +291,9 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     let cursor_on = app.mode == InputMode::Cursor;
     let end = if cursor_on {
         scroll::index_of(ch.seq, ch.messages.len(), app.cursor).map_or(0, |i| i + 1)
+    } else if let Some(at) = ch.view {
+        // scrolled back: the line parked on stays at the bottom while new ones land below it
+        scroll::index_of(ch.seq, ch.messages.len(), at).map_or(0, |i| i + 1)
     } else {
         ch.messages.len()
     };
@@ -313,7 +316,20 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
             look.as_deref(),
         ))
     };
-    for (n, m) in ch.messages.range(..end).rev().enumerate() {
+    let find = app.search.on.as_ref();
+    let thread = crate::thread::ids(app);
+    for (n, m) in ch
+        .messages
+        .range(..end)
+        .rev()
+        .filter(|m| find.is_none_or(|f| f.test(m)))
+        .filter(|m| {
+            thread
+                .as_ref()
+                .is_none_or(|t| m.id.as_deref().is_some_and(|i| t.contains(i)))
+        })
+        .enumerate()
+    {
         // a stream row names the streamer: colour + paint resolved here, every
         // frame, so a source that lands later restyles it.
         let user = if crate::streamrow::is_row(m) {
@@ -348,6 +364,11 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 tagged: Some(&tagged),
             },
         );
+        if let Some(f) = find {
+            for r in rows.iter_mut() {
+                r.line.spans = f.light(std::mem::take(&mut r.line.spans));
+            }
+        }
         if cursor_on && n == 0 {
             for r in rows.iter_mut() {
                 // the cursor's reverse wins over a stripe
@@ -357,6 +378,19 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 for sp in r.line.spans.iter_mut() {
                     sp.style = sp.style.add_modifier(Modifier::REVERSED);
                 }
+            }
+        }
+        // where reading stopped: one red rule between the last line read and the first new one
+        if n > 0
+            && find.is_none()
+            && thread.is_none()
+            && ch.read == Some(scroll::abs_of(ch.seq, ch.messages.len(), end - 1 - n))
+        {
+            if used < cap {
+                plan.push(vec![crate::pager::read_rule(body.width)]);
+                used += 1;
+            } else {
+                break;
             }
         }
         let h: usize = rows.iter().map(|r| r.h as usize).sum();
@@ -382,6 +416,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         plan.push(rows);
     }
     plan.reverse();
+    app.page_fit.set(plan.len());
 
     let mut y = body.y + (cap - used) as u16; // bottom-anchor
     for rows in plan {
@@ -586,6 +621,16 @@ fn heat_bar(heat: f64, width: usize) -> Line<'static> {
 
 /// one `key label` footer hint: brand-colored key, dim label. every hint bar
 /// shows exactly ONE key per action — aliases stay out of the footer.
+/// "3 found", "1 found" or "no match".
+fn found_text(n: usize, searching: bool) -> String {
+    match (searching, n) {
+        (false, _) => String::new(),
+        (true, 0) => tr("find.none").into(),
+        (true, 1) => tr("find.one").into(),
+        (true, n) => trf("find.found", &[("n", &n.to_string())]),
+    }
+}
+
 fn hint(k: &'static str, d: &'static str) -> [Span<'static>; 2] {
     [
         Span::styled(k, palette::HEAD),
@@ -607,6 +652,9 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             Span::styled(format!(" {} ", tr("draw.mode_manage")), tag),
             Span::raw("  "),
         ];
+        if crate::runrow::on_run(app) {
+            spans.extend(hint("enter", "draw.h_open"));
+        }
         for pair in [
             hint("jk", "draw.h_move"),
             hint("enter", "draw.h_open"),
@@ -825,6 +873,17 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     };
     let mut spans = vec![Span::styled(" heatsync ", palette::TAG)];
     // message cursor: how much arrived while parked, and the keys that work here.
+    if app.mode == InputMode::Cursor && app.thread.is_some() {
+        spans.push(Span::styled(
+            format!(" {}", tr("chain.footer")),
+            palette::DIM_TAG,
+        ));
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
     if app.mode == InputMode::Cursor {
         if let Some(ch) = app.channels.get(app.focus) {
             let newer = scroll::newer(ch.seq, ch.messages.len(), app.cursor);
@@ -836,6 +895,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         for pair in [
             hint("jk", "draw.h_move"),
             hint("r", "draw.h_reply"),
+            hint("t", "draw.h_thread"),
             hint("y", "draw.h_yank"),
             hint("d", "draw.h_delete"),
             hint("b", "draw.h_block_emote"),
@@ -848,6 +908,60 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         }
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
+    }
+    // a thread left open past the cursor: that, and the way out
+    if app.thread.is_some() && app.mode != InputMode::Search {
+        spans.push(Span::styled(
+            format!(" {}  ", tr("draw.h_thread")),
+            palette::DIM_TAG,
+        ));
+        spans.extend(hint("esc", "draw.h_clear"));
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
+    // typing a search: the query with its block cursor, and how many lines match
+    if app.mode == InputMode::Search {
+        spans.push(Span::raw(" /"));
+        spans.push(Span::raw(app.search.query.clone()));
+        spans.push(Span::styled(
+            " ",
+            Style::new().add_modifier(Modifier::REVERSED),
+        ));
+        spans.push(Span::styled(
+            format!(
+                "  {}",
+                found_text(crate::searchkeys::found(app), app.search.on.is_some())
+            ),
+            palette::DIM_TAG,
+        ));
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
+    // a search kept: what it is, where n has got to, and its keys
+    if app.search.on.is_some() {
+        let note = if app.search.note.is_empty() {
+            found_text(crate::searchkeys::found(app), true)
+        } else {
+            app.search.note.clone()
+        };
+        spans.push(Span::raw(format!(" /{}  ", app.search.query)));
+        spans.push(Span::styled(format!("{note}  "), palette::DIM_TAG));
+        spans.extend(hint("n N", "draw.h_match"));
+        spans.extend(hint("esc", "draw.h_clear"));
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
+    // scrolled back: how many lines are waiting below, and the way down
+    if let Some(ch) = app.channels.get(app.focus).filter(|c| c.view.is_some()) {
+        let below = ch
+            .view
+            .map_or(0, |a| scroll::newer(ch.seq, ch.messages.len(), a));
+        spans.push(Span::styled(
+            format!(" {}  ", trf("draw.n_new", &[("n", &below.to_string())])),
+            palette::DIM_TAG,
+        ));
+        spans.extend(hint("pgup pgdn", "draw.h_scroll"));
+        spans.extend(hint("G", "draw.h_live"));
     }
     // a message (search miss, send error) takes the front of the line the way
     // vi's command line does — appended after the key hints it was simply
@@ -866,6 +980,14 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     // a temporary tab is the one thing that goes away unless you act: its key leads
     if app.channels.get(app.focus).is_some_and(|c| c.temp) {
         spans.extend(hint("s", "draw.h_keep"));
+    }
+    // a read line with new lines under it: its key
+    if app
+        .channels
+        .get(app.focus)
+        .is_some_and(|c| c.read.is_some_and(|a| a + 1 < c.seq && c.view.is_none()))
+    {
+        spans.extend(hint("r", "draw.h_read"));
     }
     for pair in [
         hint("jk", "draw.h_chan"),

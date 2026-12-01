@@ -599,6 +599,19 @@ fn extra_of(m: &Value) -> Extra {
         stripe: false,
         send_legs: Vec::new(),
         send_note: String::new(),
+        run: None,
+        parent: m
+            .get("replyTo")
+            .and_then(|r| r.get("messageId"))
+            .and_then(Value::as_str)
+            .and_then(crate::chain::clean_id)
+            .unwrap_or_default(),
+        root: m
+            .get("replyTo")
+            .and_then(|r| r.get("threadId"))
+            .and_then(Value::as_str)
+            .and_then(crate::chain::clean_id)
+            .unwrap_or_default(),
     }
 }
 
@@ -1035,7 +1048,7 @@ fn removal(platform: Platform, channel: String, target: String, secs: Option<u64
         };
         (label, Target::User(target.clone()))
     };
-    let line = note_line(
+    let mut line = note_line(
         platform,
         channel.clone(),
         target,
@@ -1048,6 +1061,14 @@ fn removal(platform: Platform, channel: String, target: String, secs: Option<u64
         },
         String::new(),
     );
+    // a person (not the whole chat): the row can fold into the run above it
+    if let (Some(l), Target::User(who)) = (line.as_mut(), &t) {
+        l.extra.run = Some(Box::new(crate::runs::Run::new(
+            who,
+            &format!("{who} {label}"),
+            secs.is_none(),
+        )));
+    }
     Event::Delete {
         line,
         del: Delete {
@@ -2841,6 +2862,29 @@ mod tests {
                 Event::Chat(l) => assert_eq!(l.note.unwrap().kind, NoteKind::Hype),
                 _ => panic!(),
             }
+        }
+    }
+
+    #[test]
+    fn a_reply_carries_its_parent_and_thread_ids_and_hostile_ids_are_dropped() {
+        let raw = r##"{"type":"irc:message","channel":"c","message":{"type":"privmsg",
+            "username":"bob","content":"hi","replyTo":{"username":"Tar","content":"x",
+            "messageId":"p-1","threadId":"r-0"}}}"##;
+        match parse(raw) {
+            Event::Chat(l) => assert_eq!(
+                (l.extra.parent.as_str(), l.extra.root.as_str()),
+                ("p-1", "r-0")
+            ),
+            _ => panic!(),
+        }
+        let bad = r##"{"type":"irc:message","channel":"c","message":{"type":"privmsg",
+            "username":"bob","content":"hi","replyTo":{"username":"Tar",
+            "messageId":"p\n1","threadId":""}}}"##;
+        match parse(bad) {
+            Event::Chat(l) => {
+                assert_eq!((l.extra.parent.as_str(), l.extra.root.as_str()), ("", ""))
+            }
+            _ => panic!(),
         }
     }
 
