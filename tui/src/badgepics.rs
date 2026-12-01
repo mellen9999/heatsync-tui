@@ -151,13 +151,20 @@ impl BadgePics {
     /// for letters, for youtube, for a map still fresh, one already coming, one
     /// that failed a moment ago.
     pub(crate) fn want(&mut self, platform: Platform, name: &str) -> bool {
+        self.want_at(platform, name, Instant::now())
+    }
+
+    /// [`Self::want`] at a given moment. a test asks "six hours from now": moving a
+    /// clock back that far is not possible on a machine that booted a minute ago
+    /// (windows counts from boot and panics below zero).
+    fn want_at(&mut self, platform: Platform, name: &str, now: Instant) -> bool {
         if !self.on || platform == Platform::Youtube || !valid_room(name) {
             return false;
         }
         let key = (platform, name.to_ascii_lowercase());
         if let Some(r) = self.rooms.get(&key) {
             let wait = if r.map.is_some() { TTL } else { RETRY };
-            if r.busy || r.at.elapsed() < wait {
+            if r.busy || now.saturating_duration_since(r.at) < wait {
                 return false;
             }
         }
@@ -174,7 +181,7 @@ impl BadgePics {
             };
         }
         let room = self.rooms.entry(key).or_insert(Room {
-            at: Instant::now(),
+            at: now,
             map: None,
             busy: false,
         });
