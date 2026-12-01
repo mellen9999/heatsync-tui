@@ -20,9 +20,26 @@ pub(crate) fn window(widths: &[usize], focus: usize, width: usize) -> (usize, us
     (start, reach(start).max((start + 1).min(n)))
 }
 
+/// the first row of a list of `len` rows shown in `height` rows with `focus` in view: the list stays
+/// put until the focus would fall off the bottom, then scrolls just enough (a vertical bar, the manage list).
+pub(crate) fn first(len: usize, focus: usize, height: usize) -> usize {
+    let focus = focus.min(len.saturating_sub(1));
+    (focus + 1).saturating_sub(height.max(1))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::window;
+    use super::{first, window};
+
+    #[test]
+    fn a_list_scrolls_only_as_far_as_the_focus_needs() {
+        assert_eq!(first(30, 3, 12), 0);
+        assert_eq!(first(30, 11, 12), 0);
+        assert_eq!(first(30, 25, 12), 14);
+        assert_eq!(first(30, 29, 12), 18);
+        assert_eq!(first(0, 0, 12), 0);
+        assert_eq!(first(5, 4, 0), 4);
+    }
 
     #[test]
     fn all_fit_means_no_marks() {

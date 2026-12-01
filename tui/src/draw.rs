@@ -230,8 +230,10 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
         }
     };
     if app.tab_pos.is_vertical() {
-        for (i, ch) in app.channels.iter().enumerate() {
-            if i as u16 >= area.height {
+        let top = crate::tabwin::first(app.channels.len(), app.focus, area.height as usize);
+        for (i, ch) in app.channels.iter().enumerate().skip(top) {
+            let row_y = (i - top) as u16;
+            if row_y >= area.height {
                 break;
             }
             let style = tab_style(i, ch);
@@ -256,7 +258,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
             };
             let row = Rect {
                 x: area.x,
-                y: area.y + i as u16,
+                y: area.y + row_y,
                 width: area.width,
                 height: 1,
             };
@@ -740,8 +742,10 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
 
     let names: Vec<String> = app.channels.iter().map(manage_name).collect();
     let name_w = names.iter().map(|n| n.width()).max().unwrap_or(0).min(24);
-    for (i, ch) in app.channels.iter().enumerate() {
-        if i as u16 >= list.height {
+    let top = crate::tabwin::first(app.channels.len(), app.manage_cursor, list.height as usize);
+    for (i, ch) in app.channels.iter().enumerate().skip(top) {
+        let row_y = (i - top) as u16;
+        if row_y >= list.height {
             break;
         }
         let sel = i == app.manage_cursor;
@@ -771,7 +775,7 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
         );
         let row = Rect {
             x: list.x,
-            y: list.y + i as u16,
+            y: list.y + row_y,
             width: list.width,
             height: 1,
         };
@@ -1609,3 +1613,49 @@ mod drawfoot_tests;
 #[cfg(test)]
 #[path = "drawfill_tests.rs"]
 mod drawfill_tests;
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::*;
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    fn many(n: usize) -> App {
+        let mut a = crate::special::tests::app();
+        a.channels = (0..n)
+            .map(|i| Channel::new(&format!("room{i:02}"), Platform::Twitch, 50))
+            .collect();
+        a
+    }
+
+    fn rows(t: &Terminal<TestBackend>) -> Vec<String> {
+        let b = t.backend().buffer();
+        (0..b.area.height)
+            .map(|y| (0..b.area.width).map(|x| b[(x, y)].symbol()).collect())
+            .collect()
+    }
+
+    #[test]
+    fn the_manage_cursor_row_is_always_on_screen() {
+        let mut a = many(30);
+        a.manage_cursor = 25;
+        let mut t = Terminal::new(TestBackend::new(60, 12)).unwrap();
+        t.draw(|f| draw_manage(f, f.area(), &a)).unwrap();
+        let r = rows(&t);
+        assert!(
+            r.iter().any(|l| l.contains('❯') && l.contains("room25")),
+            "{r:#?}"
+        );
+    }
+
+    #[test]
+    fn the_focused_vertical_tab_is_always_on_screen() {
+        let mut a = many(30);
+        a.tab_pos = TabPos::Left;
+        a.focus = 25;
+        let mut t = Terminal::new(TestBackend::new(20, 8)).unwrap();
+        t.draw(|f| draw_tabs(f, f.area(), &a)).unwrap();
+        let r = rows(&t);
+        assert!(r.iter().any(|l| l.contains("room25")), "{r:#?}");
+    }
+}
