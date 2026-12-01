@@ -225,3 +225,40 @@ fn the_stripe_style_is_a_stripe_and_nothing_else_is() {
     assert!(!is_stripe(&Style::new().bg(Color::Black)));
     assert!(!is_stripe(&Style::new().bg(palette::FILL_TEAL)));
 }
+
+#[test]
+fn a_red_row_is_never_on_the_stripe_a_green_one_is() {
+    use heatsync_core::runs::Run;
+    use heatsync_core::{Note, NoteKind};
+    let me = [];
+    let mut timeout = msg("", true);
+    timeout.note = Some(Note {
+        kind: NoteKind::Mod,
+        what: "timed out for 60s".into(),
+    });
+    assert!(
+        !striped(&timeout, &me, true),
+        "a single timeout line is red"
+    );
+    let mut banned = msg("", true);
+    banned.extra.run = Some(Box::new(Run::new("a", "a banned", true)));
+    banned
+        .extra
+        .run
+        .as_mut()
+        .unwrap()
+        .add(&Run::new("b", "b banned", true));
+    assert!(!striped(&banned, &me, true), "a run with a ban is red");
+    let mut timeouts = msg("", true);
+    timeouts.extra.run = Some(Box::new(Run::new("a", "a out", false)));
+    timeouts
+        .extra
+        .run
+        .as_mut()
+        .unwrap()
+        .add(&Run::new("b", "b out", false));
+    assert!(
+        striped(&timeouts, &me, true),
+        "all timeouts read green: they keep the stripe"
+    );
+}
