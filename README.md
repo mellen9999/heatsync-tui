@@ -84,13 +84,14 @@ run `heatsync-tui login` again any time to change the ticks. no login = read-onl
 
 ## tabs and commands
 
-open with `/mentions`, `/feed`, `/whispers` — they pin left and stay open next run.
+open with `/mentions`, `/feed`, `/whispers`, `/modlog` — they pin left and stay open next run.
 
 | tab | what it holds | how you talk |
 |-----|---------------|--------------|
 | mentions | everything that pinged you, plus what your heatsync mention rules caught while you were away | read-only · `enter` jumps to the source tab |
 | feed | the live heatsync feed | type to post an OP · `r` on a row (cursor mode) replies to it |
 | whispers | twitch whispers + heatsync dms, history loads on open | `r` on a row fills in `/w <them> ` or `/dm <them> ` |
+| modlog | the bans, timeouts, deletes and chat clears in your open twitch and kick rooms, newest at the bottom (who and how long; not which mod, not unbans) — kept for the run, not saved to disk | read-only · `enter` jumps to the room (in cursor mode: the room of the row under it) |
 
 - type `/` as the first thing in the box and the commands list above the box, narrowing as you type (`/ti` → `/timeout`; names and other names both match, names that start with it first). tab or the arrows move, `enter` fills the command and a space into the box when there is more to type (it never sends a half-typed command); a command that is already whole and needs nothing (`/mentions`) just runs, `esc` closes and leaves your text; a space after the name closes it, and then `enter` sends as always. tab on the one command left picks it. every command shows, whether or not you can use it yet
 - `/help` prints every command into the tab you're in (only you see it, nothing is sent) · `/help <command>` prints that one's usage. a `/word` that isn't a command is refused with a line and stays in the box, so it never lands in chat as text: `//word` sends it on purpose. `/me <text>` goes out as typed

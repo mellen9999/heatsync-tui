@@ -29,6 +29,8 @@ const FEED_BACKLOG: usize = 30;
 
 pub(crate) struct State {
     pub(crate) log: mentions::Log,
+    /// the mod log tab's actions this run (never persisted).
+    pub(crate) modlog: heatsync_core::modlog::Log,
     /// followed-channel stream events shown among the mentions (never persisted).
     pub(crate) follow: FollowLog,
     /// recent mentions + arrival time: a live ping and the server's rule match
@@ -71,6 +73,7 @@ impl State {
         let (social_tx, social_rx) = channel();
         State {
             log,
+            modlog: Default::default(),
             follow: FollowLog::default(),
             recent: Vec::new(),
             feed_tx,
@@ -199,7 +202,7 @@ pub(crate) fn follow_event(app: &mut App, l: &ChatLine) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn row(
+pub(crate) fn row(
     platform: Platform,
     user: &str,
     color: &Option<String>,
@@ -253,6 +256,12 @@ pub(crate) fn add(app: &mut App, kind: TabKind) -> usize {
         }
         ch.mark_seen(); // history isn't news
     }
+    if kind == TabKind::ModLog {
+        for m in crate::modtab::rows(&app.special.modlog) {
+            ch.deliver(m);
+        }
+        ch.mark_seen();
+    }
     app.channels.insert(at, ch);
     app.emotes.insert(at, app.globals.clone().into());
     if app.focus >= at && app.channels.len() > 1 {
@@ -265,7 +274,7 @@ pub(crate) fn add(app: &mut App, kind: TabKind) -> usize {
         TabKind::Feed => start_feed(app),
         TabKind::Whispers => talk::load_history(app),
         TabKind::Mentions => talk::load_hits(app),
-        TabKind::Channel => {}
+        TabKind::ModLog | TabKind::Channel => {}
     }
     at
 }
@@ -448,6 +457,8 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 },
                 true,
             ),
+            // the log is built here from the removals themselves, never sent
+            TabKind::ModLog => {}
             TabKind::Feed | TabKind::Whispers => {
                 let tab = s.tab;
                 let Some(i) = find(app, tab) else { return };
@@ -518,33 +529,25 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
     }
 }
 
-/// Enter on the mentions tab: jump to the tab the newest mention came from.
-/// (no message cursor yet, so "newest" is the whole selection.)
+/// Enter on the mentions or mod log tab: jump to the room the newest row came from.
 pub(crate) fn enter(app: &mut App) {
     let Some(ch) = app.channels.get(app.focus) else {
         return;
     };
-    if ch.kind != TabKind::Mentions {
+    let kind = ch.kind;
+    if !matches!(kind, TabKind::Mentions | TabKind::ModLog) {
         return;
     }
-    let Some(m) = ch.messages.back() else {
-        app.status = Some(tr("special.no_mentions").into());
+    let Some(m) = ch.messages.back().cloned() else {
+        let key = if kind == TabKind::ModLog {
+            "special.no_modlog"
+        } else {
+            "special.no_mentions"
+        };
+        app.status = Some(tr(key).into());
         return;
     };
-    let chan = m
-        .tags
-        .iter()
-        .find(|t| t.kind == TagKind::Origin)
-        .map(|t| t.text.trim_matches(|c| c == '[' || c == ']').to_string())
-        .unwrap_or_default();
-    match app
-        .channels
-        .iter()
-        .position(|c| c.matches(m.platform, &chan))
-    {
-        Some(i) => app.focus = i,
-        None => app.status = Some(trf("special.not_open", &[("chan", &chan)])),
-    }
+    crate::modtab::jump(app, &m);
 }
 
 /// text composed on a virtual tab. the feed takes posts (a reply when `r`

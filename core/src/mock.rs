@@ -427,6 +427,62 @@ pub fn predictions(now: i64) -> Vec<(String, crate::pred::Pred)> {
     ]
 }
 
+/// the mod log tab's demo rows, oldest first: every kind an action takes, in a twitch and a kick room.
+pub fn modlog(now: i64) -> Vec<crate::modlog::Act> {
+    let act = |ago: i64, platform, channel: &str, who: &str, label: String| crate::modlog::Act {
+        at: now - ago,
+        platform,
+        channel: channel.into(),
+        who: who.into(),
+        label,
+    };
+    let (tw, kk) = (Platform::Twitch, Platform::Kick);
+    vec![
+        act(
+            900,
+            tw,
+            "xqc",
+            "troll3",
+            crate::i18n::tr("proto.banned").into(),
+        ),
+        act(
+            600,
+            kk,
+            "scene",
+            "kicker",
+            crate::i18n::trf("proto.timed_out", &[("dur", "10m")]),
+        ),
+        act(
+            420,
+            tw,
+            "xqc",
+            "troll1",
+            crate::i18n::trf("proto.timed_out", &[("dur", "1m")]),
+        ),
+        act(
+            300,
+            tw,
+            "xqc",
+            "spammer",
+            crate::i18n::tr("proto.deleted").into(),
+        ),
+        act(
+            120,
+            kk,
+            "scene",
+            "kicker",
+            crate::i18n::tr("proto.banned").into(),
+        ),
+        act(
+            30,
+            tw,
+            "xqc",
+            "",
+            crate::i18n::tr("proto.chat_cleared").into(),
+        ),
+    ]
+}
+
 pub fn scene(channels: &mut Vec<Channel>) {
     use crate::{Note, NoteKind as K};
     let mut sc = Channel::new("scene", Platform::Twitch, 200);

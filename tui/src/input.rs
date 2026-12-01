@@ -7,7 +7,7 @@ use crate::{parse_sub, parse_tab, save_state, yt_name};
 use crossterm::event::{KeyCode, KeyModifiers};
 use heatsync_core::complete::Completion;
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::{clip, edit, layout, scroll, slash};
+use heatsync_core::{clip, edit, layout, scroll, slash, TabKind};
 use heatsync_core::{Channel, Message, Platform};
 use std::time::Instant;
 
@@ -1668,6 +1668,17 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('j') | KeyCode::Down => mv(app, 1),
         KeyCode::Char('k') | KeyCode::Up => mv(app, -1),
         KeyCode::Char('g') | KeyCode::Home => mv(app, i64::MIN),
+        // the mod log: Enter goes to the room of the row under the cursor; anywhere else it folds a run
+        KeyCode::Enter
+            if app
+                .channels
+                .get(app.focus)
+                .is_some_and(|c| c.kind == TabKind::ModLog) =>
+        {
+            if let Some(m) = cursor_line(app).cloned() {
+                crate::modtab::jump(app, &m);
+            }
+        }
         KeyCode::Enter => {
             crate::runrow::toggle(app);
         }

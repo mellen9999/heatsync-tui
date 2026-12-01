@@ -29,6 +29,7 @@ pub mod layout;
 pub mod links;
 pub mod mark;
 pub mod mock;
+pub mod modlog;
 pub mod namebook;
 pub mod namecolor;
 pub mod notice;
@@ -89,11 +90,17 @@ pub enum TabKind {
     Mentions,
     Feed,
     Whispers,
+    ModLog,
 }
 
 impl TabKind {
     /// every virtual tab, in pin order.
-    pub const SPECIAL: [TabKind; 3] = [TabKind::Mentions, TabKind::Feed, TabKind::Whispers];
+    pub const SPECIAL: [TabKind; 4] = [
+        TabKind::Mentions,
+        TabKind::Feed,
+        TabKind::Whispers,
+        TabKind::ModLog,
+    ];
 
     /// the tab's label and its config / slash-command name.
     pub fn name(self) -> &'static str {
@@ -102,6 +109,7 @@ impl TabKind {
             TabKind::Mentions => "mentions",
             TabKind::Feed => "feed",
             TabKind::Whispers => "whispers",
+            TabKind::ModLog => "modlog",
         }
     }
 
@@ -1498,6 +1506,8 @@ mod channel_tests {
         assert_eq!(TabKind::parse("xqc"), None);
         assert_eq!(TabKind::parse("channel"), None);
         assert!(TabKind::Mentions < TabKind::Feed && TabKind::Feed < TabKind::Whispers);
+        assert!(TabKind::Whispers < TabKind::ModLog);
+        assert_eq!(TabKind::parse("ModLog"), Some(TabKind::ModLog));
         assert!(!TabKind::Channel.is_special());
     }
 }

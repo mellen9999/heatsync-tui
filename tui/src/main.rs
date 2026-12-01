@@ -48,6 +48,7 @@ mod linkstyle;
 mod mentions;
 mod mockimg;
 mod modcmd;
+mod modtab;
 mod mouse;
 mod mutesync;
 mod net;
@@ -302,6 +303,9 @@ fn chat(args: &[String]) -> io::Result<()> {
         filters::refilter(&mut app);
     }
     special::restore(&mut app, &cfg.special);
+    if mock_mode {
+        modtab::seed_mock(&mut app);
+    }
     if !mock_mode {
         blocks::pull(&app);
         mutesync::pull(&app);

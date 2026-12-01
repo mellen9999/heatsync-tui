@@ -1057,7 +1057,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         let readonly = match (&app.feed, ch.kind, ch.platform) {
             (Feed::Mock(_), ..) => false,
             // mentions still takes slash commands.
-            (_, TabKind::Mentions, _) => false,
+            (_, TabKind::Mentions | TabKind::ModLog, _) => false,
             (_, TabKind::Feed | TabKind::Whispers, _) => !hs,
             (_, _, Platform::Twitch) => !hs && app.twitch_tx.is_none(),
             (_, _, Platform::Kick) => !hs && app.kick_tx.is_none() && app.out.is_none(),
@@ -1140,6 +1140,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                     TabKind::Feed => tr("draw.hint_feed"),
                     TabKind::Whispers => tr("draw.hint_whispers"),
                     TabKind::Mentions => tr("draw.hint_mentions"),
+                    TabKind::ModLog => tr("draw.hint_modlog"),
                     TabKind::Channel if ch.merged() => tr("draw.hint_merged"),
                     TabKind::Channel => tr("draw.hint_channel"),
                 };

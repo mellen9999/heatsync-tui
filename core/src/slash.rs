@@ -235,7 +235,7 @@ pub fn parse(input: &str) -> Cmd {
         "hidedupes" => Cmd::Filter(crate::filter::Switch::Dupes),
         "part" => Cmd::Part(arg.map(str::to_string)),
         "quit" => Cmd::Quit,
-        "mentions" | "feed" | "whispers" => match crate::TabKind::parse(spec.name) {
+        "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
         },
@@ -557,6 +557,7 @@ mod tests {
         assert_eq!(parse("/mentions"), Cmd::Tab(TabKind::Mentions));
         assert_eq!(parse("/feed"), Cmd::Tab(TabKind::Feed));
         assert_eq!(parse("/Whispers"), Cmd::Tab(TabKind::Whispers));
+        assert_eq!(parse("/modlog"), Cmd::Tab(TabKind::ModLog));
     }
 
     #[test]

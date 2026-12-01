@@ -128,6 +128,7 @@ pub const TABLE: &[Spec] = &[
     c("mentions", &[], "", "slash.d_mentions", Tabs, Ours),
     c("feed", &[], "", "slash.d_feed", Tabs, Ours),
     c("whispers", &[], "", "slash.d_whispers", Tabs, Ours),
+    c("modlog", &[], "", "slash.d_modlog", Tabs, Ours),
     c(
         "w",
         &["whisper"],

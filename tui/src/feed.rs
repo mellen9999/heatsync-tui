@@ -542,6 +542,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 }
             }
             ChatEvent::Delete(d) => {
+                crate::modtab::record(app, &d);
                 for c in app.channels.iter_mut() {
                     // youtube's frame names a video; an empty channel = any tab
                     // of that platform (the id still has to match a line).
