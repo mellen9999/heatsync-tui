@@ -1459,11 +1459,14 @@ fn list_key(app: &mut App, code: KeyCode) -> bool {
 }
 
 /// the command list follows the box: a `/word` at the start of the line opens it and narrows it as
-/// the word grows; a space, a cursor out of the word, or no match closes it. `before` is the text
+/// the word grows (so does the `:word` emote list, two letters in); a space, a cursor out of the word, or no match closes it. `before` is the text
 /// ahead of the key: a key that left the text alone (esc closed the list, an arrow) never reopens one.
 fn follow_cmd_list(app: &mut App, before: String) {
     let text = app.line.text();
-    let open = app.tab_pick.as_ref().is_some_and(|p| p.is_cmds());
+    let open = app
+        .tab_pick
+        .as_ref()
+        .is_some_and(|p| p.is_cmds() || p.is_colon());
     if text == before && !open {
         return;
     }
@@ -1473,7 +1476,14 @@ fn follow_cmd_list(app: &mut App, before: String) {
         }
         return;
     }
-    match crate::tablist::Pick::open_cmds(&text, app.line.cursor(), app.focus) {
+    let now = crate::clock::now_secs();
+    let found =
+        crate::tablist::Pick::open_cmds(&text, app.line.cursor(), app.focus).or_else(|| {
+            crate::tablist::Pick::open_colon(&text, app.line.cursor(), app.focus, |typed| {
+                app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory)
+            })
+        });
+    match found {
         Some(p) if text != before || !open => app.tab_pick = Some(p),
         Some(_) => {}
         None if open => app.tab_pick = None,
@@ -2777,6 +2787,61 @@ mod send_tests {
         press(&mut a, KeyCode::End, KeyModifiers::NONE);
         keys(&mut a, "m");
         assert!(a.tab_pick.is_some());
+    }
+
+    #[test]
+    fn a_colon_word_lists_the_rooms_emotes_and_enter_fills_the_name_over_the_colon() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        keys(&mut a, "hi :p");
+        assert!(a.tab_pick.is_none(), "one letter is too few");
+        keys(&mut a, "o");
+        let p = a.tab_pick.as_ref().expect("two letters open the list");
+        assert!(p.is_colon());
+        assert_eq!(rows(&a).len(), 3, "{:?}", rows(&a));
+        assert_eq!(rows(&a)[0].trim(), "PogU", "the room's own first");
+        press(&mut a, KeyCode::Down, KeyModifiers::NONE);
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none());
+        assert!(
+            a.line.text().starts_with("hi Pog") && !a.line.text().contains(':'),
+            "{:?}",
+            a.line.text()
+        );
+    }
+
+    #[test]
+    fn the_colon_list_narrows_as_it_is_typed_and_esc_closes_it_until_the_text_changes() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        keys(&mut a, ":po");
+        assert_eq!(rows(&a).len(), 3);
+        keys(&mut a, "gc");
+        assert_eq!(rows(&a).len(), 1, "{:?}", rows(&a));
+        press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none());
+        assert_eq!(a.line.text(), ":pogc");
+        assert!(
+            a.mode == InputMode::Insert,
+            "esc closed the list, not the box"
+        );
+        keys(&mut a, "h");
+        assert!(a.tab_pick.is_some(), "typing again brings it back");
+        keys(&mut a, "x");
+        assert!(a.tab_pick.is_none(), "nothing matches: no list");
+        keys(&mut a, " ");
+        assert!(a.tab_pick.is_none());
+    }
+
+    #[test]
+    fn a_slash_command_still_wins_over_a_colon_and_a_space_closes_the_colon_list() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        keys(&mut a, ":pog ");
+        assert!(a.tab_pick.is_none(), "a space ends the word");
+        typed(&mut a, "");
+        keys(&mut a, "/me");
+        assert!(a
+            .tab_pick
+            .as_ref()
+            .is_some_and(|p| p.is_cmds() && !p.is_colon()));
     }
 
     #[test]

@@ -30,6 +30,8 @@ enum Src {
 pub(crate) struct Pick {
     src: Src,
     sel: usize,
+    /// the `:word` list, which follows the box as it is typed (like the `/` command list).
+    colon: bool,
     /// the line and tab it was opened on: if either moves by anything but its own keys, it is stale.
     seen: (String, usize),
 }
@@ -47,6 +49,7 @@ impl Pick {
         Some(Pick {
             src: Src::Emotes(comp),
             sel: 0,
+            colon: false,
             seen: (text.to_string(), focus),
         })
     }
@@ -84,8 +87,39 @@ impl Pick {
                 specs: found,
             },
             sel: 0,
+            colon: false,
             seen: (text.to_string(), focus),
         })
+    }
+
+    /// the emotes for the `:word` that ends at the cursor (two letters or more): the pick replaces the
+    /// colon and the word. None when there is no such word or no emote matches.
+    pub fn open_colon(
+        text: &str,
+        cursor: usize,
+        focus: usize,
+        emotes: impl FnOnce(&str) -> Ranked,
+    ) -> Option<Pick> {
+        let (mark, word) = heatsync_core::complete::colon_word(text, cursor)?;
+        let r = emotes(&word);
+        let items: Vec<String> = r
+            .first
+            .into_iter()
+            .chain(r.rest)
+            .take(heatsync_core::complete::COLON_MAX)
+            .collect();
+        let comp = Completion::over(mark, cursor.min(text.chars().count()) - mark, items)?;
+        Some(Pick {
+            src: Src::Emotes(comp),
+            sel: 0,
+            colon: true,
+            seen: (text.to_string(), focus),
+        })
+    }
+
+    /// the `:word` list, which follows the box as it is typed.
+    pub fn is_colon(&self) -> bool {
+        self.colon
     }
 
     /// the links of one line. enter on a row opens that one: the host is shown first, in ascii.
@@ -93,6 +127,7 @@ impl Pick {
         (!rows.is_empty()).then(|| Pick {
             src: Src::Links(rows),
             sel: 0,
+            colon: false,
             seen: (text.to_string(), focus),
         })
     }

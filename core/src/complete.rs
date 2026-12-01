@@ -133,6 +133,36 @@ impl Completion {
     }
 }
 
+/// the most names the `:` list offers (the site's and the desktop's cap).
+pub const COLON_MAX: usize = 30;
+
+/// the `:word` the cursor ends: `:` then at least [`MIN_EMOTE`] letters, digits or `_`, the colon needn't
+/// start a word (like the site's list). returns the char index of the colon and the word after it.
+pub fn colon_word(text: &str, cursor: usize) -> Option<(usize, String)> {
+    let chars: Vec<char> = text.chars().collect();
+    let cursor = cursor.min(chars.len());
+    let run = chars[..cursor]
+        .iter()
+        .rev()
+        .take_while(|c| c.is_alphanumeric() || **c == '_')
+        .count();
+    let mark = cursor.checked_sub(run + 1)?;
+    (chars[mark] == ':' && run >= MIN_EMOTE)
+        .then(|| (mark, chars[mark + 1..cursor].iter().collect()))
+}
+
+impl Completion {
+    /// the `:` list's pick: `items` replace the `len` chars from `start` (the colon and its word).
+    pub fn over(start: usize, len: usize, items: Vec<String>) -> Option<Completion> {
+        (!items.is_empty()).then_some(Completion {
+            start,
+            len,
+            items,
+            idx: None,
+        })
+    }
+}
+
 /// usernames: by lowercase name; case twins both stay, the one spelled like
 /// the typed word leads, then plain byte order (HashMap order never leaks).
 fn twin_key(name: &str, typed: &str) -> (String, bool, String) {
@@ -177,6 +207,39 @@ mod tests {
         let mut c = run(set, &[], typed, typed.len()).unwrap();
         let n = c.items.len();
         (0..n).map(|_| c.advance(1).2.to_string()).collect()
+    }
+
+    #[test]
+    fn the_colon_word_needs_two_letters_and_may_sit_inside_a_word() {
+        let at = |s: &str| colon_word(s, s.chars().count());
+        assert_eq!(at("hi :ke"), Some((3, "ke".into())));
+        assert_eq!(at(":KEKW"), Some((0, "KEKW".into())));
+        assert_eq!(
+            at("12:30"),
+            Some((2, "30".into())),
+            "like the site: the colon needn't start a word"
+        );
+        assert_eq!(at("hi :k"), None);
+        assert_eq!(at("hi :"), None);
+        assert_eq!(at("https://x"), None);
+        assert_eq!(at("hi :ke "), None, "a space ends it");
+        assert_eq!(
+            colon_word("a :keb tail", 5),
+            Some((2, "ke".into())),
+            "only what is before the cursor"
+        );
+        assert_eq!(
+            colon_word("é :ké", 5),
+            Some((2, "ké".into())),
+            "chars, not bytes"
+        );
+    }
+
+    #[test]
+    fn the_colon_pick_replaces_the_colon_and_its_word() {
+        let mut c = Completion::over(3, 3, vec!["KEKW".into(), "kekHeim".into()]).unwrap();
+        assert_eq!(c.choose(1), (3, 6, "kekHeim"));
+        assert!(Completion::over(0, 0, vec![]).is_none());
     }
 
     #[test]
