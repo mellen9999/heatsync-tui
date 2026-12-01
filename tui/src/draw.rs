@@ -263,9 +263,10 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
             f.render_widget(Paragraph::new(Line::from(spans)), row);
         }
     } else {
-        let mut spans = Vec::new();
+        let mut tabs: Vec<Vec<Span>> = Vec::new();
         for (i, ch) in app.channels.iter().enumerate() {
             let style = tab_style(i, ch);
+            let mut spans = Vec::new();
             if ch.kind.is_special() {
                 spans.push(Span::styled(format!(" {} ", ch.name), style));
             } else {
@@ -283,6 +284,21 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                 ));
             }
             spans.push(Span::raw(" "));
+            tabs.push(spans);
+        }
+        // a bar longer than the row shows whole tabs around the focused one, `‹` / `›` at a cut end
+        let widths: Vec<usize> = tabs
+            .iter()
+            .map(|t| t.iter().map(|s| s.content.width()).sum())
+            .collect();
+        let (from, to) = crate::tabwin::window(&widths, app.focus, area.width as usize);
+        let mut spans = Vec::new();
+        if from > 0 {
+            spans.push(Span::styled("\u{2039}", palette::DIM));
+        }
+        spans.extend(tabs.drain(from..to).flatten());
+        if to < widths.len() {
+            spans.push(Span::styled("\u{203a}", palette::DIM));
         }
         f.render_widget(Paragraph::new(Line::from(spans)), area);
     }

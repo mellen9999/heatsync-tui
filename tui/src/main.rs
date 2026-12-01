@@ -81,6 +81,7 @@ mod streamrow;
 mod stv;
 mod tablabel;
 mod tablist;
+mod tabwin;
 #[cfg(test)]
 mod tagtests;
 mod talk;

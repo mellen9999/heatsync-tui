@@ -166,7 +166,40 @@ fn parked(cursor: u64) -> String {
 
 #[test]
 fn the_cursor_footer_counts_what_is_below_and_says_nothing_at_zero() {
-    assert!(parked(0).contains(&trf("draw.n_new", &[("n", "2")])), "{}", parked(0));
+    assert!(
+        parked(0).contains(&trf("draw.n_new", &[("n", "2")])),
+        "{}",
+        parked(0)
+    );
     let at_newest = parked(2);
-    assert!(!at_newest.contains(" new "), "no count at zero: {at_newest:?}");
+    assert!(
+        !at_newest.contains(" new "),
+        "no count at zero: {at_newest:?}"
+    );
+}
+
+fn bar(a: &App, w: u16) -> String {
+    let mut t = Terminal::new(TestBackend::new(w, 1)).unwrap();
+    t.draw(|f| draw_tabs(f, f.area(), a)).unwrap();
+    let b = t.backend().buffer();
+    (0..w).map(|x| b[(x, 0)].symbol()).collect()
+}
+
+#[test]
+fn a_tab_bar_longer_than_the_row_ends_in_a_mark_and_cuts_no_name() {
+    let mut a = app();
+    for n in ["alpha", "bravo", "charlie", "delta", "echo"] {
+        a.channels.push(Channel::new(n, Platform::Twitch, 5));
+        a.emotes.push(EmoteSet::new().into());
+    }
+    let r = bar(&a, 30);
+    assert!(r.trim_end().ends_with('\u{203a}'), "{r:?}");
+    assert!(!r.contains('\u{2039}'), "{r:?}");
+    // focus on the last tab: it is shown whole, with the left mark
+    a.focus = a.channels.len() - 1;
+    let r = bar(&a, 30);
+    assert!(r.starts_with('\u{2039}') && r.contains("echo"), "{r:?}");
+    // everything fits: no marks
+    let r = bar(&a, 200);
+    assert!(!r.contains('\u{2039}') && !r.contains('\u{203a}'), "{r:?}");
 }
