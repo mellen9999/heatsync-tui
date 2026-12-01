@@ -360,19 +360,16 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     };
     let find = app.search.on.as_ref();
     let thread = crate::thread::ids(app);
-    for (n, m) in ch
-        .messages
-        .range(..end)
-        .rev()
-        .filter(|m| !heatsync_core::filter::hidden(m))
-        .filter(|m| find.is_none_or(|f| f.test(m)))
-        .filter(|m| {
-            thread
+    // the lines this view shows at all: not hidden, a match while searching, in the chain in a thread
+    let shown = |m: &heatsync_core::Message| {
+        !heatsync_core::filter::hidden(m)
+            && find.is_none_or(|f| f.test(m))
+            && thread
                 .as_ref()
                 .is_none_or(|t| m.id.as_deref().is_some_and(|i| t.contains(i)))
-        })
-        .enumerate()
-    {
+    };
+    // one message as its rows; `cursor` = the message cursor sits on it
+    let rows_of = |m: &heatsync_core::Message, cursor: bool| -> Vec<RowPlan> {
         // a muted sender's line keeps its name and time; the words and pictures go
         let stripped;
         let m = if heatsync_core::filter::muted(m) {
@@ -425,7 +422,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 r.line.spans = f.light(std::mem::take(&mut r.line.spans));
             }
         }
-        if cursor_on && n == 0 {
+        if cursor {
             for r in rows.iter_mut() {
                 // the cursor's reverse wins over a stripe
                 if crate::zebra::is_stripe(&r.line.style) {
@@ -436,20 +433,52 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 }
             }
         }
-        // where reading stopped: one red rule between the last line read and the first new one
-        if n > 0
-            && find.is_none()
-            && thread.is_none()
-            && ch.read == Some(scroll::abs_of(ch.seq, ch.messages.len(), end - 1 - n))
-        {
-            if used < cap {
-                plan.push(vec![crate::pager::read_rule(body.width)]);
-                whos.push(None);
-                used += 1;
+        rows
+    };
+    // who a line is from, for the clicks; a muted line's words are gone, so are its links
+    let who_of = |m: &heatsync_core::Message| {
+        owner(app, m).map(|(p, u, t)| {
+            let text = if heatsync_core::filter::muted(m) {
+                String::new()
             } else {
+                t
+            };
+            (p, u, text)
+        })
+    };
+    // where reading stopped: one red rule under the last line read, when a newer line is on screen.
+    // by the line's own place in the tab, so a hidden line on either side never moves it.
+    let read_at = (find.is_none() && thread.is_none())
+        .then_some(ch.read)
+        .flatten()
+        .and_then(|a| scroll::index_of(ch.seq, ch.messages.len(), a));
+    let mut rule_open = read_at.is_some();
+    // the newest line planned so far and the one planned last, by their place in the tab
+    let mut newest: Option<usize> = None;
+    let mut last: Option<usize> = None;
+    let mut full = false;
+    for (i, m) in ch
+        .messages
+        .range(..end)
+        .enumerate()
+        .rev()
+        .filter(|(_, m)| shown(m))
+    {
+        // the first line at or before the mark: the rule goes under it when the line planned before
+        // it is newer than the mark
+        if rule_open && read_at.is_some_and(|r| i <= r && last.is_some_and(|n| n > r)) {
+            rule_open = false;
+            if used >= cap {
+                full = true;
                 break;
             }
+            plan.push(vec![crate::pager::read_rule(body.width)]);
+            whos.push(None);
+            used += 1;
         }
+        newest.get_or_insert(i);
+        last = Some(i);
+        let rows = rows_of(m, cursor_on && plan.is_empty());
         let h: usize = rows.iter().map(|r| r.h as usize).sum();
         if used + h > cap {
             // the message that crosses the top edge keeps its tail: the whole rows that fit, never a cut
@@ -462,14 +491,45 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                 plan.push(rows);
                 partial = true;
             }
+            full = true;
             break;
         }
         used += h;
-        whos.push(owner(app, m));
+        whos.push(who_of(m));
         plan.push(rows);
     }
     plan.reverse();
     whos.reverse();
+    // the cursor, a search hit or a thread near the oldest line: the lines above did not fill the
+    // pane, so the ones under it show too. a pane is never left half empty while lines exist.
+    if !full {
+        for (i, m) in ch
+            .messages
+            .range(end..)
+            .enumerate()
+            .map(|(k, m)| (end + k, m))
+            .filter(|(_, m)| shown(m))
+        {
+            let rows = rows_of(m, false);
+            let h: usize = rows.iter().map(|r| r.h as usize).sum();
+            // the mark is on the line above this one (the cursor's own, or one under it): the rule goes between
+            let rule =
+                rule_open && read_at.is_some_and(|r| i > r && newest.is_some_and(|n| n <= r));
+            if used + h + usize::from(rule) > cap {
+                break;
+            }
+            if rule {
+                rule_open = false;
+                plan.push(vec![crate::pager::read_rule(body.width)]);
+                whos.push(None);
+                used += 1;
+            }
+            used += h;
+            newest = Some(i);
+            whos.push(who_of(m));
+            plan.push(rows);
+        }
+    }
     // whole messages only: a page step must never skip the hidden head of the partial one
     app.page_fit.set((plan.len() - usize::from(partial)).max(1));
 
@@ -1510,3 +1570,7 @@ mod drawtop_tests;
 #[cfg(test)]
 #[path = "drawfoot_tests.rs"]
 mod drawfoot_tests;
+
+#[cfg(test)]
+#[path = "drawfill_tests.rs"]
+mod drawfill_tests;

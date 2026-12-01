@@ -81,7 +81,7 @@ fn the_keys_hint_is_the_last_to_go_and_a_status_line_is_never_dropped() {
 fn a_narrow_footer_still_names_the_keys_screen() {
     let a = app();
     let keys = tr("draw.h_keys");
-    assert!(row(&a, 400).contains(&keys));
+    assert!(row(&a, 400).contains(keys));
     for w in 50..=80 {
         let r = row(&a, w);
         assert!(r.contains(&format!("? {keys}")), "{w}: {r:?}");
