@@ -1,0 +1,148 @@
+//! the linux console's colours, settled by us. fbcon has 8 backgrounds and 16
+//! foregrounds, and a truecolor value is folded by the kernel itself — which also
+//! RESETS the bold we asked for (`max(r,g,b) > 0xaa` is bright, else normal) and
+//! drops a dim background to black (`r & 0x80`). so a dim purple name on the purple
+//! fill landed on the fill's own colour (invisible) and the dim red fill was black.
+//! one law, on the finished frame, console tier only: every colour becomes a named
+//! console colour chosen here (bright is a colour, not an attribute the kernel may
+//! drop), a fill keeps its hue, and text is never the colour of what it sits on.
+
+use ratatui::buffer::Buffer;
+use ratatui::style::{Color, Modifier};
+
+/// the console's default palette, index 0-15 (8-15 = the bright twins).
+const PALETTE: [(u8, u8, u8); 16] = [
+    (0, 0, 0),
+    (170, 0, 0),
+    (0, 170, 0),
+    (170, 85, 0),
+    (0, 0, 170),
+    (170, 0, 170),
+    (0, 170, 170),
+    (170, 170, 170),
+    (85, 85, 85),
+    (255, 85, 85),
+    (85, 255, 85),
+    (255, 255, 85),
+    (85, 85, 255),
+    (255, 85, 255),
+    (85, 255, 255),
+    (255, 255, 255),
+];
+
+/// the ratatui name that crossterm writes as exactly that console colour.
+const NAMED: [Color; 16] = [
+    Color::Black,
+    Color::Red,
+    Color::Green,
+    Color::Yellow,
+    Color::Blue,
+    Color::Magenta,
+    Color::Cyan,
+    Color::Gray,
+    Color::DarkGray,
+    Color::LightRed,
+    Color::LightGreen,
+    Color::LightYellow,
+    Color::LightBlue,
+    Color::LightMagenta,
+    Color::LightCyan,
+    Color::White,
+];
+
+/// the console colour (0-15) a colour means; None = the terminal's own default.
+fn index(c: Color) -> Option<usize> {
+    match c {
+        Color::Reset => None,
+        Color::Rgb(r, g, b) => Some(nearest(r, g, b, 16)),
+        Color::Indexed(n) if n < 16 => Some(n as usize),
+        Color::Indexed(n) => {
+            let (r, g, b) = xterm(n);
+            Some(nearest(r, g, b, 16))
+        }
+        named => Some(NAMED.iter().position(|n| *n == named).unwrap_or(7)),
+    }
+}
+
+fn xterm(n: u8) -> (u8, u8, u8) {
+    match n {
+        16..=231 => {
+            let k = |v: u8| if v == 0 { 0 } else { 55 + 40 * v };
+            let n = n - 16;
+            (k(n / 36), k(n / 6 % 6), k(n % 6))
+        }
+        _ => {
+            let v = 8 + 10 * (n - 232);
+            (v, v, v)
+        }
+    }
+}
+
+fn nearest(r: u8, g: u8, b: u8, of: usize) -> usize {
+    let d = |p: &(u8, u8, u8)| {
+        let sq = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
+        sq(p.0, r) + sq(p.1, g) + sq(p.2, b)
+    };
+    (0..of).min_by_key(|&i| d(&PALETTE[i])).unwrap_or(0)
+}
+
+/// a background: the console has the dark eight only (bright comes from blink).
+fn bg_index(c: Color) -> Option<usize> {
+    match c {
+        Color::Rgb(r, g, b) => Some(nearest(r, g, b, 8)),
+        other => index(other).map(|i| i & 7),
+    }
+}
+
+/// settle every cell of a finished frame.
+pub(crate) fn settle(buf: &mut Buffer) {
+    for cell in &mut buf.content {
+        if cell.modifier.contains(Modifier::REVERSED) {
+            settle_reversed(cell);
+            continue;
+        }
+        let bg = bg_index(cell.bg);
+        let bright_bg = cell.modifier.contains(Modifier::SLOW_BLINK);
+        let mut fg = index(cell.fg);
+        // bold is the bright twin on the console; say it as a colour instead
+        if cell.modifier.contains(Modifier::BOLD) {
+            fg = Some(fg.unwrap_or(7) | 8);
+            cell.modifier.remove(Modifier::BOLD);
+        }
+        if let (Some(f), Some(b)) = (fg, bg) {
+            let under = b + if bright_bg { 8 } else { 0 };
+            if f == under {
+                fg = Some(if under == 15 { 0 } else { 15 });
+            }
+        }
+        if let Some(b) = bg {
+            cell.bg = NAMED[b];
+        }
+        if let Some(f) = fg {
+            cell.fg = NAMED[f];
+        }
+    }
+}
+
+/// a reversed cell shows its bg as the text and its fg as the backdrop (a
+/// highlighted line, the cursor): both are named, and they never match.
+fn settle_reversed(cell: &mut ratatui::buffer::Cell) {
+    let text = bg_index(cell.bg);
+    let back = index(cell.fg).map(|i| i & 7);
+    if let (Some(t), Some(b)) = (text, back) {
+        if t == b {
+            cell.bg = NAMED[if b == 7 { 0 } else { 15 }];
+            cell.fg = NAMED[b];
+            return;
+        }
+    }
+    if let Some(t) = text {
+        cell.bg = NAMED[t];
+    }
+    if let Some(b) = back {
+        cell.fg = NAMED[b];
+    }
+}
+
+#[cfg(test)]
+mod tests;

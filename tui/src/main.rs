@@ -14,6 +14,7 @@ mod blocks;
 mod cli;
 mod clock;
 mod config;
+mod conpaint;
 mod draw;
 mod drawlog;
 mod emote;
@@ -153,7 +154,11 @@ fn chat(args: &[String]) -> io::Result<()> {
         let (hist_tx, hist_rx) = std::sync::mpsc::channel();
         let (pick_tx, pick_rx) = std::sync::mpsc::channel();
         App {
-            channels: mock::channels(),
+            channels: {
+                let mut c = mock::channels();
+                mock::showcase(&mut c);
+                c
+            },
             emotes: (0..mock::channels().len())
                 .map(|_| EmoteSet::new().into())
                 .collect(),
@@ -180,7 +185,11 @@ fn chat(args: &[String]) -> io::Result<()> {
             tab_list: false,
             alerts: Default::default(),
             tab_pick: None,
-            me: Vec::new(),
+            me: if mock_mode {
+                vec!["mel".to_string()]
+            } else {
+                Vec::new()
+            },
             me_kick: Vec::new(),
             names_rx: std::sync::mpsc::channel().1,
             names_tx: std::sync::mpsc::channel().0,
@@ -664,6 +673,10 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             }
             let drew = terminal.draw(|f| {
                 ui(f, &app);
+                // the console's colours are ours, never left to the kernel's fold
+                if zebra::console(emote_mode(&app)) {
+                    conpaint::settle(f.buffer_mut());
+                }
                 // console tier: keep the emotes whose cells survived the whole
                 // frame and mark them, so the text below never writes over them.
                 if let Some(fb) = &app.fb {
