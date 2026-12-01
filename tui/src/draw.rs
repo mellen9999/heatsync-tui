@@ -608,6 +608,7 @@ pub(crate) fn draw_planned(
     places: &[Place],
     h: u16,
 ) {
+    let plated = line.style == crate::plate::PLATE;
     // a row's own background (stripe, fill, the cursor's plate) runs the pane's full width, over every
     // row of the block
     if line.style.bg.is_some() {
@@ -651,7 +652,7 @@ pub(crate) fn draw_planned(
                         // NBSP cells diff like text; the sixel itself is queued
                         // and written once, after the text (see emote/blit.rs).
                         fill_nbsp(f, rect);
-                        store.queue_blit(rect, &p.key);
+                        store.queue_blit(rect, &p.key, plated);
                     } else {
                         f.render_widget(Image::new(proto), rect);
                     }

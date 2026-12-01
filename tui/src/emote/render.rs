@@ -538,9 +538,11 @@ impl EmoteStore {
     }
 
     /// queue the emote's current frame (the one `frame` just picked) at `rect`.
-    pub fn queue_blit(&self, rect: Rect, key: &str) {
+    pub fn queue_blit(&self, rect: Rect, key: &str, plated: bool) {
         if let Some(Entry::Ready(a)) = self.cache.get(key) {
-            self.blit.borrow_mut().push(rect, key, a.shown.get());
+            self.blit
+                .borrow_mut()
+                .push(rect, key, a.shown.get(), plated);
         }
     }
 

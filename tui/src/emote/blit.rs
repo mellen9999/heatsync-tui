@@ -14,6 +14,7 @@ pub struct Queued {
     pub rect: Rect,
     pub key: String,
     pub idx: usize,
+    plated: bool,
     /// same emote, same rect, only the animation frame advanced: the cells
     /// under it are untouched, so the frame can be painted in place.
     pub in_place: bool,
@@ -24,15 +25,19 @@ pub struct Blitter {
     area: Rect,
     queue: Vec<Queued>,
     /// what the terminal shows at each rect right now (emote key + frame).
-    last: HashMap<Rect, (String, usize)>,
+    last: HashMap<Rect, (String, usize, bool)>,
 }
 
 impl Blitter {
-    pub fn push(&mut self, rect: Rect, key: &str, idx: usize) {
+    /// `plated`: the cursor's plate is under the cells (see `plate`). the plate changes the
+    /// cells' colours, so ratatui rewrites them and the terminal erases the pixels over them:
+    /// a picture whose plate came or went is not what is on screen, even with the same key.
+    pub fn push(&mut self, rect: Rect, key: &str, idx: usize, plated: bool) {
         self.queue.push(Queued {
             rect,
             key: key.to_owned(),
             idx,
+            plated,
             in_place: false,
         });
     }
@@ -77,16 +82,17 @@ impl Blitter {
         let mut next = HashMap::with_capacity(self.queue.len());
         let mut emits = Vec::new();
         for q in std::mem::take(&mut self.queue) {
-            let ident = (q.key, q.idx);
+            let ident = (q.key, q.idx, q.plated);
             let prev = self.last.get(&q.rect);
             let same = prev == Some(&ident);
-            let in_place = prev.is_some_and(|p| p.0 == ident.0);
+            let in_place = prev.is_some_and(|p| p.0 == ident.0 && p.2 == ident.2);
             next.insert(q.rect, ident.clone());
             if !same {
                 emits.push(Queued {
                     rect: q.rect,
                     key: ident.0,
                     idx: ident.1,
+                    plated: ident.2,
                     in_place,
                 });
             }
@@ -108,14 +114,14 @@ mod tests {
 
     fn frame(b: &mut Blitter, area: Rect, ps: &[(Rect, &str, usize)]) -> usize {
         for (rect, key, idx) in ps {
-            b.push(*rect, key, *idx);
+            b.push(*rect, key, *idx, false);
         }
         b.take_emits(area).len()
     }
 
     fn in_place(b: &mut Blitter, ps: &[(Rect, &str, usize)]) -> Vec<bool> {
         for (rect, key, idx) in ps {
-            b.push(*rect, key, *idx);
+            b.push(*rect, key, *idx, false);
         }
         b.take_emits(A).iter().map(|q| q.in_place).collect()
     }
@@ -223,5 +229,26 @@ mod tests {
             frame(&mut b, Rect::new(0, 0, 90, 24), &[(r(1, 1), "k", 0)]),
             1
         );
+    }
+
+    #[test]
+    fn a_plate_coming_or_going_under_a_picture_emits_it_again() {
+        let mut b = Blitter::default();
+        let on = |b: &mut Blitter, plated| {
+            b.push(r(1, 1), "k", 0, plated);
+            b.take_emits(A)
+        };
+        assert_eq!(on(&mut b, false).len(), 1);
+        assert_eq!(on(&mut b, false).len(), 0);
+        // the cursor lands on the row: its cells are rewritten, so the pixels went with them
+        let e = on(&mut b, true);
+        assert_eq!(e.len(), 1);
+        assert!(
+            !e[0].in_place,
+            "the cells under it changed: not a frame advance"
+        );
+        assert_eq!(on(&mut b, true).len(), 0);
+        // …and leaves
+        assert_eq!(on(&mut b, false).len(), 1);
     }
 }
