@@ -154,6 +154,8 @@ pub(crate) struct App {
     /// pins fetched on join arrive here from their own threads.
     pub(crate) pin_tx: Sender<PinMsg>,
     pub(crate) pin_rx: Receiver<PinMsg>,
+    /// the focused twitch tab's prediction, shown as one row under the heat bar.
+    pub(crate) preds: crate::prednet::Preds,
     /// the name of a link opener that exited without success, from its reaping thread.
     pub(crate) open_tx: Sender<String>,
     pub(crate) open_rx: Receiver<String>,

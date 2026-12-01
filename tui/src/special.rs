@@ -678,6 +678,7 @@ pub(crate) mod tests {
             paints: crate::paints::Paints::new(),
             pin_tx: channel().0,
             pin_rx: channel().1,
+            preds: Default::default(),
             open_tx: channel().0,
             open_rx: channel().1,
             cursor: 0,

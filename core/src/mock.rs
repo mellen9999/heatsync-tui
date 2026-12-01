@@ -398,6 +398,35 @@ pub fn people_text() -> String {
 /// two more tabs after the demo set: `scene` (a twitch + kick merged tab holding every kind of row the
 /// terminal can draw: pictures, a thread, a folded run of timeouts, a muted line, a highlighted line,
 /// a line of every word-rule colour) and a youtube channel that is not live.
+/// the demo's predictions by twitch channel, each opened just now (`now` is unix seconds): one
+/// taking bets, one locked, one that just closed with a winner, one refunded.
+pub fn predictions(now: i64) -> Vec<(String, crate::pred::Pred)> {
+    use crate::pred::{Outcome, Pred, State};
+    let mk = |state, won: Option<usize>, ended: i64| Pred {
+        id: "mock".into(),
+        title: "will he clutch the next round?".into(),
+        state,
+        opened: now,
+        ended,
+        window: 1800,
+        outcomes: [("yes", 6200), ("no", 3800)]
+            .iter()
+            .enumerate()
+            .map(|(i, (t, p))| Outcome {
+                title: (*t).into(),
+                points: *p,
+                won: won == Some(i),
+            })
+            .collect(),
+    };
+    vec![
+        ("xqc".into(), mk(State::Active, None, 0)),
+        ("forsen".into(), mk(State::Locked, None, 0)),
+        ("hasanabi".into(), mk(State::Resolved, Some(0), now)),
+        ("scene".into(), mk(State::Canceled, None, now)),
+    ]
+}
+
 pub fn scene(channels: &mut Vec<Channel>) {
     use crate::{Note, NoteKind as K};
     let mut sc = Channel::new("scene", Platform::Twitch, 200);

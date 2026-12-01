@@ -539,6 +539,25 @@ pub fn twitch_login_of(id: &str) -> Option<String> {
     Some(v.get("login")?.as_str()?.to_string())
 }
 
+/// a channel's prediction off twitch's public gql: `None` when the answer was junk or anything
+/// went wrong (ask again later), `Some(None)` when there is nothing to show.
+pub fn twitch_prediction(login: &str, now: i64) -> Option<Option<heatsync_core::pred::Pred>> {
+    if !plain_login(login) {
+        return None;
+    }
+    let resp = agent()
+        .post(GQL)
+        .header("Client-Id", GQL_CLIENT_ID)
+        .config()
+        .timeout_global(Some(Duration::from_secs(5)))
+        .build()
+        .send_json(heatsync_core::pred::query(&login.to_lowercase()))
+        .ok()?;
+    let v: serde_json::Value =
+        serde_json::from_reader(resp.into_body().into_reader().take(MAX_GQL)).ok()?;
+    heatsync_core::pred::parse(&v, now)
+}
+
 fn plain_login(login: &str) -> bool {
     !login.is_empty()
         && login.len() <= 25

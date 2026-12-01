@@ -291,13 +291,16 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
 /// the active channel: a heat bar, then its chat. messages with a ready emote
 /// occupy EMOTE_H rows (text on the bottom row, emote painted across the block),
 /// so emotes render big without colliding with neighbouring lines. bottom-anchored.
-fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
+pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     let ch = &app.channels[app.focus];
     let set = &app.emotes[app.focus];
     let pin = ch.visible_pin();
-    let [barrow, pinrow, body] = Layout::vertical([
+    let pred = crate::prednet::login_of(ch)
+        .and_then(|l| app.preds.row(&l, crate::clock::now_secs() as i64));
+    let [barrow, pinrow, predrow, body] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(u16::from(pin.is_some())),
+        Constraint::Length(u16::from(pred.is_some())),
         Constraint::Min(0),
     ])
     .areas(area);
@@ -310,6 +313,12 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         f.render_widget(
             Paragraph::new(Line::from(Span::styled(line, palette::DIM_TAG))),
             pinrow,
+        );
+    }
+    if let Some(r) = pred {
+        f.render_widget(
+            Paragraph::new(crate::predrow::line(&r, predrow.width)),
+            predrow,
         );
     }
     if body.height == 0 || body.width == 0 {

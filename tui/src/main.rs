@@ -57,6 +57,10 @@ mod palette;
 mod people;
 mod personal;
 mod picker;
+mod prednet;
+mod predrow;
+#[cfg(test)]
+mod predtests;
 mod refresh;
 mod rulecmd;
 mod runrow;
@@ -249,6 +253,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             paints: paints::Paints::new(),
             pin_tx: std::sync::mpsc::channel().0,
             pin_rx: std::sync::mpsc::channel().1,
+            preds: prednet::Preds::seeded(mock::predictions(clock::now_secs() as i64)),
             open_tx: std::sync::mpsc::channel().0,
             open_rx: std::sync::mpsc::channel().1,
             cursor: 0,
@@ -516,6 +521,7 @@ fn build_live(
         paints: paints::Paints::new(),
         pin_tx,
         pin_rx,
+        preds: Default::default(),
         open_tx,
         open_rx,
         cursor: 0,
@@ -684,6 +690,9 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             gate.mark(now);
             dirty = true;
         }
+        dirty |= app
+            .preds
+            .tick(app.channels.get(app.focus), now, clock::now_secs() as i64);
         dirty |= input::drop_stale_list(&mut app);
         // console tier: ask whether the console is showing us before anything is
         // drawn or painted. coming back (or a moved pane) starts from a clean screen.

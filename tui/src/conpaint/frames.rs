@@ -134,6 +134,24 @@ fn every_row_kind_and_overlay_keeps_the_law_as_a_whole_frame() {
 
     cases.push(("scene: word rules, muted line, folded run", scene()));
 
+    // a prediction up (and a pin above it): the live one's clock, the locked word, the closed one
+    for (name, i) in [
+        ("prediction taking bets", 0),
+        ("prediction locked", 1),
+        ("prediction closed", 2),
+    ] {
+        let mut a = busy();
+        let now = crate::clock::now_secs() as i64;
+        let p = mock::predictions(now).remove(i).1;
+        a.preds = crate::prednet::Preds::seeded(vec![("xqc".into(), p)]);
+        a.channels[0].set_pin(Some(Pin {
+            id: "p".into(),
+            user: "mod".into(),
+            text: "read the rules".into(),
+        }));
+        cases.push((name, a));
+    }
+
     let mut a = scene();
     press(&mut a, KeyCode::Char('v'));
     for _ in 0..3 {

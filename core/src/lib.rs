@@ -36,6 +36,7 @@ pub mod only;
 pub mod paint;
 pub mod people;
 pub mod personal;
+pub mod pred;
 pub mod proto;
 pub mod room;
 pub mod rules;
