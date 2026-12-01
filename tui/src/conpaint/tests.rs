@@ -117,16 +117,21 @@ fn draw(rows: Vec<RowPlan>) -> Buffer {
 fn kernel(c: &ratatui::buffer::Cell) -> (usize, usize) {
     let ansi =
         |r: bool, g: bool, b: bool| usize::from(r) | usize::from(g) << 1 | usize::from(b) << 2;
-    let fg = match c.fg {
-        Color::Rgb(r, g, b) => {
-            let max = r.max(g).max(b);
-            let hue = ansi(r > max / 2, g > max / 2, b > max / 2);
-            if hue == 7 && max <= 0x55 {
-                8
-            } else {
-                hue + if max > 0xaa { 8 } else { 0 }
-            }
+    let fold_fg = |(r, g, b): (u8, u8, u8)| {
+        let max = r.max(g).max(b);
+        let hue = ansi(r > max / 2, g > max / 2, b > max / 2);
+        if hue == 7 && max <= 0x55 {
+            8
+        } else {
+            hue + if max > 0xaa { 8 } else { 0 }
         }
+    };
+    let fg = match c.fg {
+        Color::Rgb(r, g, b) => fold_fg((r, g, b)),
+        // a terminal with no COLORTERM gets the nearest of 256 (layout::rgb_color):
+        // the kernel turns that index back into rgb, then folds it the same way
+        Color::Indexed(n) if n >= 16 => fold_fg(from_256(n)),
+        Color::Indexed(n) => usize::from(n),
         Color::Reset => {
             7 + if c.modifier.contains(Modifier::BOLD) {
                 8
@@ -145,8 +150,11 @@ fn kernel(c: &ratatui::buffer::Cell) -> (usize, usize) {
     } else {
         fg
     };
+    let fold_bg = |(r, g, b): (u8, u8, u8)| ansi(r & 0x80 != 0, g & 0x80 != 0, b & 0x80 != 0);
     let bg = match c.bg {
-        Color::Rgb(r, g, b) => ansi(r & 0x80 != 0, g & 0x80 != 0, b & 0x80 != 0),
+        Color::Rgb(r, g, b) => fold_bg((r, g, b)),
+        Color::Indexed(n) if n >= 16 => fold_bg(from_256(n)),
+        Color::Indexed(n) => usize::from(n) & 7,
         Color::Reset => 0,
         named => eff(named, false) & 7,
     } + if c.modifier.contains(Modifier::SLOW_BLINK) {
@@ -155,6 +163,22 @@ fn kernel(c: &ratatui::buffer::Cell) -> (usize, usize) {
         0
     };
     (fg, bg)
+}
+
+/// vt.c rgb_from_256, for the cube and the grey ramp (16-255).
+fn from_256(n: u8) -> (u8, u8, u8) {
+    let i = u32::from(n);
+    if n < 232 {
+        let level = |v: u32| (v * 255 / 6) as u8;
+        (
+            level((i - 16) / 36),
+            level((i - 16) / 6 % 6),
+            level((i - 16) % 6),
+        )
+    } else {
+        let v = (i * 10 - 2312) as u8;
+        (v, v, v)
+    }
 }
 
 fn eff(c: Color, bold: bool) -> usize {
@@ -406,4 +430,68 @@ fn default_coloured_text_is_light_grey_out_loud_and_a_blank_stays_as_it_is() {
     assert_eq!(blank.fg, Color::Reset);
     let picture = settled(one("\u{a0}", Color::Reset, Color::Reset, Modifier::empty()));
     assert_eq!(picture.fg, Color::Reset);
+}
+
+/// a name's colour keeps its hue whichever way the terminal was handed it: exact
+/// rgb (COLORTERM says truecolor) or the nearest of 256 (a bare tty). plain
+/// nearest-colour maths sent these to grey, and bold made that white: the name
+/// looked like the words after it.
+#[test]
+fn a_name_keeps_its_hue_in_both_colour_modes() {
+    // (the colour, its nearest-of-256 index, what the console shows)
+    let names = [
+        (0xa675ff_u32, 141_u8, Color::LightBlue),
+        (0xe57373, 174, Color::LightRed),
+        (0x33d9b2, 79, Color::LightCyan),
+        (0xffd24d, 221, Color::LightYellow),
+        (0xd76bcb, 170, Color::LightMagenta),
+        (0x5fd75f, 77, Color::LightGreen),
+    ];
+    for (rgb, idx, want) in names {
+        let exact = Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
+        for (how, fg) in [("truecolor", exact), ("256", Color::Indexed(idx))] {
+            let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+            buf.content[0].set_symbol("a").set_fg(fg);
+            buf.content[0].modifier.insert(Modifier::BOLD);
+            settle(&mut buf);
+            assert_eq!(buf.content[0].fg, want, "#{rgb:06x} as {how}");
+        }
+    }
+}
+
+/// what has no hue stays on the grey ladder, and a fill keeps its hue.
+#[test]
+fn greys_stay_grey_and_fills_keep_their_hue() {
+    let fg = |c: Color| {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.content[0].set_symbol("a").set_fg(c);
+        settle(&mut buf);
+        buf.content[0].fg
+    };
+    assert_eq!(fg(Color::Rgb(255, 255, 255)), Color::White);
+    assert_eq!(fg(Color::Rgb(128, 128, 128)), Color::Gray);
+    assert_eq!(fg(Color::Rgb(68, 68, 68)), Color::DarkGray);
+    assert_eq!(fg(Color::Rgb(0, 0, 0)), Color::Black);
+    assert_eq!(
+        fg(Color::Rgb(136, 136, 255)),
+        Color::LightBlue,
+        "the link blue"
+    );
+    let bg = |c: Color| {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.content[0].set_bg(c);
+        settle(&mut buf);
+        buf.content[0].bg
+    };
+    assert_eq!(bg(Color::Rgb(128, 128, 0)), Color::Yellow);
+    assert_eq!(bg(Color::Rgb(128, 0, 128)), Color::Magenta);
+    assert_eq!(bg(Color::Rgb(0, 0, 128)), Color::Blue);
+    assert_eq!(bg(Color::Rgb(0, 128, 128)), Color::Cyan);
+    assert_eq!(bg(Color::Rgb(0x5f, 0, 0)), Color::Red);
+    assert_eq!(bg(Color::Rgb(0x87, 0, 0)), Color::Red);
+    assert_eq!(
+        bg(Color::Indexed(52)),
+        Color::Red,
+        "the dim red as a 256 index"
+    );
 }

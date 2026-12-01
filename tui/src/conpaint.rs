@@ -10,27 +10,8 @@
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 
-/// the console's default palette, index 0-15 (8-15 = the bright twins).
-const PALETTE: [(u8, u8, u8); 16] = [
-    (0, 0, 0),
-    (170, 0, 0),
-    (0, 170, 0),
-    (170, 85, 0),
-    (0, 0, 170),
-    (170, 0, 170),
-    (0, 170, 170),
-    (170, 170, 170),
-    (85, 85, 85),
-    (255, 85, 85),
-    (85, 255, 85),
-    (255, 255, 85),
-    (85, 85, 255),
-    (255, 85, 255),
-    (85, 255, 255),
-    (255, 255, 255),
-];
-
-/// the ratatui name that crossterm writes as exactly that console colour.
+/// the console's sixteen in its own order (8-15 = the bright twins): the ratatui
+/// name that crossterm writes as exactly that console colour.
 const NAMED: [Color; 16] = [
     Color::Black,
     Color::Red,
@@ -54,11 +35,11 @@ const NAMED: [Color; 16] = [
 fn index(c: Color) -> Option<usize> {
     match c {
         Color::Reset => None,
-        Color::Rgb(r, g, b) => Some(nearest(r, g, b, 16)),
+        Color::Rgb(r, g, b) => Some(fold(r, g, b)),
         Color::Indexed(n) if n < 16 => Some(n as usize),
         Color::Indexed(n) => {
             let (r, g, b) = xterm(n);
-            Some(nearest(r, g, b, 16))
+            Some(fold(r, g, b))
         }
         named => Some(NAMED.iter().position(|n| *n == named).unwrap_or(7)),
     }
@@ -78,20 +59,29 @@ fn xterm(n: u8) -> (u8, u8, u8) {
     }
 }
 
-fn nearest(r: u8, g: u8, b: u8, of: usize) -> usize {
-    let d = |p: &(u8, u8, u8)| {
-        let sq = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
-        sq(p.0, r) + sq(p.1, g) + sq(p.2, b)
-    };
-    (0..of).min_by_key(|&i| d(&PALETTE[i])).unwrap_or(0)
+/// a colour as one of the console's sixteen, hue first. the white in it is taken
+/// out before the hue is read, so a pale violet is blue: nearest-colour maths sent
+/// every mid-strength name colour to grey, and bold made that white, the colour of
+/// the words after the name. bright when its strongest channel is past 0xaa (the
+/// kernel's own line). a colour with next to no hue goes on the grey ladder.
+fn fold(r: u8, g: u8, b: u8) -> usize {
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let spread = max - min;
+    if u16::from(spread) * 8 < u16::from(max) || max == 0 {
+        return match max {
+            0 => 0,
+            1..=0x55 => 8,
+            0x56..=0xaa => 7,
+            _ => 15,
+        };
+    }
+    let on = |c: u8| usize::from(c - min > spread / 2);
+    (on(r) | on(g) << 1 | on(b) << 2) + if max > 0xaa { 8 } else { 0 }
 }
 
 /// a background: the console has the dark eight only (bright comes from blink).
 fn bg_index(c: Color) -> Option<usize> {
-    match c {
-        Color::Rgb(r, g, b) => Some(nearest(r, g, b, 8)),
-        other => index(other).map(|i| i & 7),
-    }
+    index(c).map(|i| i & 7)
 }
 
 /// the console cannot draw these, so the kernel swaps the text colour for them
