@@ -476,6 +476,11 @@ fn open_picker(app: &mut App) {
         return;
     }
     app.pick_inflight = true;
+    // the demo never touches the network: a fixed list answers at once
+    if matches!(app.feed, Feed::Mock(_)) {
+        let _ = app.pick_tx.send(picker::demo());
+        return;
+    }
     let mine: Vec<(Platform, String)> = app
         .channels
         .iter()
@@ -657,7 +662,7 @@ fn start_sub(app: &App, p: Platform, n: &str) {
             channel: n.to_string(),
         });
     }
-    if p != Platform::Youtube {
+    if p != Platform::Youtube && !matches!(app.feed, Feed::Mock(_)) {
         spawn_emote_fetch(&app.emote_tx, p, n.to_string());
         spawn_history(&app.hist_tx, p, n.to_string());
         spawn_pin(&app.pin_tx, p, n.to_string());
@@ -3302,6 +3307,9 @@ mod send_tests {
 #[cfg(test)]
 #[path = "heldtests.rs"]
 mod heldtests;
+#[cfg(test)]
+#[path = "mockofflinetests.rs"]
+mod mockofflinetests;
 #[cfg(test)]
 #[path = "sendfan_tests.rs"]
 mod sendfan_tests;

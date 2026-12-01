@@ -137,6 +137,34 @@ pub fn fetch(mine: &[(Platform, String)], hs: Option<&hsauth::Client>) -> Fetche
     assemble(top, live, following)
 }
 
+/// `--mock` is offline: the list is a fixed one, never the real live list.
+pub fn demo() -> Fetched {
+    let ls = |user: &str,
+              platform: &str,
+              viewers: u64,
+              category: &str,
+              title: &str|
+     -> http::LiveStream {
+        serde_json::from_value(serde_json::json!({
+            "username": user, "platform": platform, "viewerCount": viewers,
+            "category": category, "title": title,
+        }))
+        .expect("a canned stream")
+    };
+    let top = vec![
+        ls(
+            "mockstreamer",
+            "twitch",
+            12400,
+            "just chatting",
+            "a demo stream, nothing here is live",
+        ),
+        ls("xqc", "twitch", 9100, "games", "the demo list is fixed"),
+        ls("mockkicker", "kick", 3300, "irl", "offline demo"),
+    ];
+    assemble(Some(top), Some((vec!["xqc".into()], Vec::new())), None)
+}
+
 /// the three answers → one ordered list: following, your channels, top live.
 /// a stream shows once, in the first section that has it. no top answer is an
 /// error line (the list is useless without it); the other two just go missing.
