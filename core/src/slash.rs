@@ -22,7 +22,7 @@ pub enum EmoteOp {
 #[derive(Debug, PartialEq)]
 pub enum Cmd {
     Join(String),
-    /// `/open <channel>` — look at a stream in the one unsaved temp tab.
+    /// `/open <channel>` — add a channel as a tab (the same as `/join`).
     Open(String),
     /// `/hidebots` `/hidecmds` `/hidedupes` — flip a filter.
     Filter(crate::filter::Switch),
