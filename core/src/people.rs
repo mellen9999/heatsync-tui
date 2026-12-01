@@ -132,6 +132,28 @@ pub fn blocks_of(v: &serde_json::Value) -> Vec<String> {
         .collect()
 }
 
+/// a mute change the account pushed over the socket.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Push {
+    Added(String, Option<i64>),
+    Removed(String),
+    Cleared,
+}
+
+/// a `mute:added` / `mute:removed` / `mute:expired` / `mute:cleared` frame. frames are hostile input:
+/// a row that is not a plain bounded name is nothing. (a mute that has already ended is the caller's to skip.)
+pub fn push_of(v: &serde_json::Value, ty: &str) -> Option<Push> {
+    if ty == "mute:cleared" {
+        return Some(Push::Cleared);
+    }
+    let name = who(v)?;
+    match ty {
+        "mute:added" => Some(Push::Added(name, until_of(v))),
+        "mute:removed" | "mute:expired" => Some(Push::Removed(name)),
+        _ => None,
+    }
+}
+
 /// `90`, `30s`, `10m`, `2h`, `3d` → seconds.
 pub fn span(s: &str) -> Option<u64> {
     let s = s.trim().to_ascii_lowercase();
@@ -213,6 +235,13 @@ impl People {
     /// how many were new.
     pub fn merge_blocks(&mut self, theirs: Vec<String>) -> usize {
         theirs.iter().filter(|k| self.block(k)).count()
+    }
+
+    /// every mute gone (blocks stay).
+    pub fn clear_mutes(&mut self) -> bool {
+        let had = !self.mutes.is_empty();
+        self.mutes.clear();
+        had
     }
 
     /// drop mutes that ran out. true = something changed.
@@ -362,6 +391,38 @@ mod tests {
             p.mute(&format!("u{i}"), None);
         }
         assert_eq!((p.blocks().len(), p.mutes().len()), (MAX_NAMES, MAX_NAMES));
+    }
+
+    #[test]
+    fn pushed_mute_frames_are_read_bounded_and_the_dead_ones_ignored() {
+        use serde_json::json;
+        assert_eq!(
+            push_of(
+                &json!({"username": "Bob", "platform": "kick"}),
+                "mute:added"
+            ),
+            Some(Push::Added("kick:bob".into(), None))
+        );
+        assert_eq!(
+            push_of(
+                &json!({"username": "bob", "expires_at": "2026-10-30T22:26:51.099Z"}),
+                "mute:added"
+            ),
+            Some(Push::Added("bob".into(), Some(1793399211000)))
+        );
+        for ty in ["mute:removed", "mute:expired"] {
+            assert_eq!(
+                push_of(&json!({"username": "bob"}), ty),
+                Some(Push::Removed("bob".into()))
+            );
+        }
+        assert_eq!(push_of(&json!({}), "mute:cleared"), Some(Push::Cleared));
+        assert_eq!(push_of(&json!({"username": 5}), "mute:added"), None);
+        assert_eq!(
+            push_of(&json!({"username": "x".repeat(65)}), "mute:added"),
+            None
+        );
+        assert_eq!(push_of(&json!({"username": "bob"}), "mute:other"), None);
     }
 
     #[test]

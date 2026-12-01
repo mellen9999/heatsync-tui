@@ -518,6 +518,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             | ChatEvent::FeedEdit { .. }) => specials.push(ev),
             ChatEvent::Account => special::account_changed(app),
             ChatEvent::Follows => talk::refresh_follows(app),
+            ChatEvent::Mute(m) => crate::mutesync::pushed(app, m),
             ChatEvent::EmoteChanged { keys, username } => {
                 crate::emotesync::owner_changed(app, &keys, &username)
             }

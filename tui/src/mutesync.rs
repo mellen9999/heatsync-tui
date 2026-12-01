@@ -141,6 +141,21 @@ pub(crate) fn push(app: &App, op: Op) {
     }
 }
 
+/// a mute another device made, lifted or cleared, pushed over the socket: applied to the local list
+/// without filing it back. only a logged-in socket carries these, so a logged-out run never sees one.
+pub(crate) fn pushed(app: &mut App, m: people::Push) {
+    use people::Push;
+    let now = crate::clock::now_ms();
+    let moved = match m {
+        Push::Added(k, until) => until.is_none_or(|u| u > now) && app.people.mute(&k, until),
+        Push::Removed(k) => app.people.unmute(&k),
+        Push::Cleared => app.people.clear_mutes(),
+    };
+    if moved {
+        crate::people::changed(app);
+    }
+}
+
 /// what the sync threads said, taken in by the main loop.
 pub(crate) fn drain(app: &mut App) {
     while let Ok(m) = app.sync.1.try_recv() {
@@ -324,6 +339,29 @@ mod tests {
             assert!(a.status.is_none(), "{st}: {:?}", a.status);
             assert!(a.people.blocks().is_empty());
         }
+    }
+
+    #[test]
+    fn a_mute_pushed_from_another_device_lands_without_a_restart_and_is_not_filed_back() {
+        use heatsync_core::people::Push;
+        let f = Fake::new(vec![]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        pushed(&mut a, Push::Added("kick:bob".into(), None));
+        assert!(a.people.muted("kick:bob", crate::clock::now_ms()));
+        pushed(&mut a, Push::Added("old".into(), Some(1)));
+        assert!(
+            !a.people.muted("old", 0),
+            "one that already ended is nothing"
+        );
+        pushed(&mut a, Push::Removed("kick:bob".into()));
+        assert!(!a.people.muted("kick:bob", crate::clock::now_ms()));
+        a.people.mute("x", None);
+        a.people.block("keepme");
+        pushed(&mut a, Push::Cleared);
+        assert!(a.people.mutes().is_empty() && a.people.blocked("keepme"));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(f.seen.lock().unwrap().is_empty(), "nothing sent back");
     }
 
     #[test]
