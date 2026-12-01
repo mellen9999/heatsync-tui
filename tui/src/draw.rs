@@ -772,6 +772,10 @@ fn manage_name(ch: &Channel) -> String {
         .map(|(p, _)| p.tag())
         .collect::<Vec<_>>()
         .join("+");
+    // a tab with no source (whispers, mentions, feed) is just its name, no dangling dot
+    if tags.is_empty() {
+        return ch.name.clone();
+    }
     format!("{}·{tags}", ch.name)
 }
 

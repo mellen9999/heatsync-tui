@@ -143,3 +143,12 @@ fn the_manage_list_lines_its_columns_up() {
     assert!(cols.len() >= 2, "{rows:?}");
     assert!(cols.windows(2).all(|w| w[0] == w[1]), "{cols:?} {rows:?}");
 }
+
+#[test]
+fn a_tab_with_no_source_is_just_its_name_in_manage() {
+    let special = heatsync_core::Channel::special(heatsync_core::TabKind::Whispers, 8);
+    assert_eq!(manage_name(&special), special.name);
+    assert!(!manage_name(&special).ends_with('·'));
+    let a = app();
+    assert_eq!(manage_name(&a.channels[0]), "xqc·tw");
+}
