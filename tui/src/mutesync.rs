@@ -2,8 +2,8 @@
 //! keep): read once at startup and folded into the local list, and every `/mute` and `/unmute` made
 //! here filed there while you are logged in. logged out, or offline, the local file is the whole truth.
 //! the account never takes anything away from the local list, and a change that cannot be filed is
-//! said once and stays in the local list. (blocks are not here: the account's block route is the
-//! site's own session route, not one a terminal login can reach.)
+//! said once and stays in the local list. the account's blocks are read at startup the same way (a
+//! block made here stays on this machine: the account's block list is read-only for a terminal login).
 
 use crate::app::App;
 use crate::hsauth::{self, Client};
@@ -17,6 +17,8 @@ use std::time::Duration;
 pub(crate) enum Msg {
     /// the account's mutes, to fold in.
     Pulled(Vec<(String, Option<i64>)>),
+    /// the account's blocked people, to fold in.
+    PulledBlocks(Vec<String>),
     /// words for the status line.
     Said(String),
     /// the saved login is dead.
@@ -100,20 +102,30 @@ fn say_failed(op: &Op, why: &str, out: &Sender<Msg>) {
     )));
 }
 
-/// at startup, when logged in: read the account's mutes. offline or logged out, the saved list applies.
+/// at startup, when logged in: read the account's mutes and blocks. offline or logged out, the saved
+/// lists apply.
 pub(crate) fn pull(app: &App) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
-    std::thread::spawn(move || match client.mutes() {
-        Ok(m) => {
-            let _ = out.send(Msg::Pulled(m));
-        }
-        Err(why) => {
+    std::thread::spawn(move || {
+        let fail = |why: String| {
             if hsauth::is_logged_out(&why) {
                 hsauth::delete_session();
                 let _ = out.send(Msg::LoggedOut);
             }
             let _ = out.send(Msg::Said(trf("people.sync_pull_failed", &[("why", &why)])));
+        };
+        match client.mutes() {
+            Ok(m) => {
+                let _ = out.send(Msg::Pulled(m));
+            }
+            Err(why) => return fail(why),
+        }
+        match client.blocks() {
+            Ok(b) => {
+                let _ = out.send(Msg::PulledBlocks(b));
+            }
+            Err(why) => fail(why),
         }
     });
 }
@@ -135,6 +147,11 @@ pub(crate) fn drain(app: &mut App) {
         match m {
             Msg::Pulled(m) => {
                 if app.people.merge_mutes(m, crate::clock::now_ms()) > 0 {
+                    crate::people::changed(app);
+                }
+            }
+            Msg::PulledBlocks(b) => {
+                if app.people.merge_blocks(b) > 0 {
                     crate::people::changed(app);
                 }
             }
@@ -267,6 +284,46 @@ mod tests {
         pull(&a);
         until(&mut a, |a| a.people.muted("kick:bob", 0));
         assert!(a.people.muted("twitch:mine", 0));
+    }
+
+    #[test]
+    fn the_accounts_blocks_are_folded_in_and_nothing_local_goes() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"mutes": []}))),
+            Ok((
+                200,
+                json!({"blocked_users": [{"id": "1", "username": "Troll", "platform": "kick"}]}),
+            )),
+        ]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        a.people.block("twitch:mine");
+        pull(&a);
+        until(&mut a, |a| a.people.blocked("kick:troll"));
+        assert!(a.people.blocked("twitch:mine"));
+        assert_eq!(f.seen.lock().unwrap()[1].1, "https://h.test/api/cli/blocks");
+    }
+
+    #[test]
+    fn an_older_server_has_no_blocks_and_that_is_not_an_error_line() {
+        for st in [404, 403] {
+            let f = Fake::new(vec![
+                Ok((200, json!({"mutes": []}))),
+                Ok((st, json!({"error": "nope"}))),
+            ]);
+            let mut a = crate::special::tests::app();
+            a.hs = Some(client(&f));
+            pull(&a);
+            let t = Instant::now();
+            while f.seen.lock().unwrap().len() < 2 {
+                assert!(t.elapsed() < Duration::from_secs(5));
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            std::thread::sleep(Duration::from_millis(50));
+            drain(&mut a);
+            assert!(a.status.is_none(), "{st}: {:?}", a.status);
+            assert!(a.people.blocks().is_empty());
+        }
     }
 
     #[test]

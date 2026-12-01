@@ -518,6 +518,16 @@ impl Client {
         }
     }
 
+    /// the account's blocked people. an older server, or a login that may not read them, has none: that
+    /// is an empty list, never an error.
+    pub fn blocks(&self) -> Result<Vec<String>, String> {
+        match self.call("GET", "/api/cli/blocks", None)? {
+            (200, v) => Ok(heatsync_core::people::blocks_of(&v)),
+            (403 | 404, _) => Ok(Vec::new()),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
     /// file a mute on the account (`until` in ms, None = for good). Err(retry, words): `retry` = worth
     /// another go (nothing answered, busy, a server hiccup).
     pub fn set_mute(&self, key: &str, until: Option<i64>) -> Result<(), (bool, String)> {

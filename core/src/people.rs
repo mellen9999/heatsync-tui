@@ -88,6 +88,16 @@ pub fn parts(key: &str) -> (&str, Option<&'static str>) {
     (n, p.map(name_of))
 }
 
+/// one account row's person as the lists keep one (`twitch:bob`, bare when the row names no platform).
+fn who(e: &serde_json::Value) -> Option<String> {
+    let name = e.get("username")?.as_str()?;
+    let p = e
+        .get("platform")
+        .and_then(serde_json::Value::as_str)
+        .and_then(platform_of);
+    (!name.trim().is_empty() && name.len() <= 64).then(|| ukey(p, name))
+}
+
 /// the account's mutes (`{"mutes":[{username, platform, expires_at}]}`, or a bare array) as the lists
 /// keep a person, with when it ends in ms.
 pub fn mutes_of(v: &serde_json::Value) -> Vec<(String, Option<i64>)> {
@@ -98,19 +108,27 @@ pub fn mutes_of(v: &serde_json::Value) -> Vec<(String, Option<i64>)> {
         .map_or(&[][..], Vec::as_slice);
     rows.iter()
         .take(MAX_NAMES)
-        .filter_map(|e| {
-            let name = e.get("username")?.as_str()?;
-            let p = e
-                .get("platform")
-                .and_then(serde_json::Value::as_str)
-                .and_then(platform_of);
-            let until = e
-                .get("expires_at")
-                .and_then(serde_json::Value::as_str)
-                .and_then(crate::iso::parse)
-                .map(|s| s * 1000);
-            (!name.trim().is_empty() && name.len() <= 64).then(|| (ukey(p, name), until))
-        })
+        .filter_map(|e| Some((who(e)?, until_of(e))))
+        .collect()
+}
+
+/// when a mute row ends, in ms (None = for good).
+fn until_of(e: &serde_json::Value) -> Option<i64> {
+    e.get("expires_at")
+        .and_then(serde_json::Value::as_str)
+        .and_then(crate::iso::parse)
+        .map(|s| s * 1000)
+}
+
+/// the account's blocks (`{"blocked_users":[{username, platform}]}`): a row with a platform is that
+/// platform's, one without meets everyone. rows that are not a name are dropped.
+pub fn blocks_of(v: &serde_json::Value) -> Vec<String> {
+    v.get("blocked_users")
+        .and_then(serde_json::Value::as_array)
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .take(MAX_NAMES)
+        .filter_map(who)
         .collect()
 }
 
@@ -189,6 +207,12 @@ impl People {
             }
         }
         n
+    }
+
+    /// the account's blocks folded into ours (nothing is ever removed because the account lacks it).
+    /// how many were new.
+    pub fn merge_blocks(&mut self, theirs: Vec<String>) -> usize {
+        theirs.iter().filter(|k| self.block(k)).count()
     }
 
     /// drop mutes that ran out. true = something changed.
@@ -338,6 +362,21 @@ mod tests {
             p.mute(&format!("u{i}"), None);
         }
         assert_eq!((p.blocks().len(), p.mutes().len()), (MAX_NAMES, MAX_NAMES));
+    }
+
+    #[test]
+    fn the_accounts_blocks_read_by_platform_and_fold_in_without_removing_anything() {
+        let v = serde_json::json!({"blocked_users": [
+            {"id": "1", "username": "Troll", "platform": "twitch", "display_name": "T"},
+            {"username": "Pest", "platform": null},
+            {"id": "2"}, {"username": "  "}]});
+        assert_eq!(blocks_of(&v), vec!["twitch:troll", "pest"]);
+        assert!(blocks_of(&serde_json::json!({"x": 1})).is_empty());
+        let mut p = People::default();
+        p.block("mine");
+        assert_eq!(p.merge_blocks(blocks_of(&v)), 2);
+        assert_eq!(p.merge_blocks(blocks_of(&v)), 0);
+        assert!(p.blocked("mine") && p.blocked("twitch:troll") && p.blocked("pest"));
     }
 
     #[test]
