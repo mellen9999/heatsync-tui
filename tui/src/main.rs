@@ -59,6 +59,7 @@ mod palette;
 mod people;
 mod personal;
 mod picker;
+mod plate;
 mod prednet;
 mod predrow;
 #[cfg(test)]

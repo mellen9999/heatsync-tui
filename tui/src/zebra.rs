@@ -52,7 +52,8 @@ pub(crate) fn style(mode: EmoteMode) -> Style {
     }
 }
 
-/// is this row style a stripe?
+/// is this row style a stripe? (what the tests read: the draw gives any row background its width)
+#[cfg(test)]
 pub(crate) fn is_stripe(s: &Style) -> bool {
     s.bg == Some(palette::STRIPE)
         || s.bg == Some(Color::Indexed(238))

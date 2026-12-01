@@ -432,15 +432,7 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
             }
         }
         if cursor {
-            for r in rows.iter_mut() {
-                // the cursor's reverse wins over a stripe
-                if crate::zebra::is_stripe(&r.line.style) {
-                    r.line.style = Style::default();
-                }
-                for sp in r.line.spans.iter_mut() {
-                    sp.style = sp.style.add_modifier(Modifier::REVERSED);
-                }
-            }
+            crate::plate::lay(&mut rows);
         }
         rows
     };
