@@ -429,7 +429,7 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
             &Look {
                 me: &app.me,
                 tag_platform: ch.merged(),
-                stamps: app.stamps,
+                stamps: app.stamps || ch.kind == TabKind::ModLog,
                 twelve: app.twelve,
                 user: user.as_deref(),
                 big_rows: if app.big_lines { body.height } else { 0 },

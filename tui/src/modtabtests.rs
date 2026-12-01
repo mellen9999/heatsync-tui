@@ -224,3 +224,46 @@ fn enter_in_the_cursor_goes_to_the_room_of_the_row_under_it() {
     assert_eq!(a.channels[a.focus].name, "kripp");
     assert!(a.mode == InputMode::Normal);
 }
+
+fn drawn(a: &App) -> String {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+    let mut t = Terminal::new(TestBackend::new(80, 6)).unwrap();
+    t.draw(|f| crate::draw::draw_active(f, f.area(), a, crate::layout::EmoteMode::Text))
+        .unwrap();
+    let b = t.backend().buffer();
+    (0..6)
+        .map(|y| (0..80).map(|x| b[(x, y)].symbol()).collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn every_row_shows_its_clock_time_whatever_the_timestamps_setting() {
+    let mut a = app();
+    special::add(&mut a, TabKind::ModLog);
+    record(
+        &mut a,
+        &del(
+            Platform::Twitch,
+            "xqc",
+            Target::User("troll".into()),
+            "banned",
+        ),
+    );
+    a.focus = special::find(&a, TabKind::ModLog).unwrap();
+    a.stamps = false;
+    let (h, m) = crate::clock::hhmm(crate::clock::now_secs());
+    for twelve in [false, true] {
+        a.twelve = twelve;
+        let want = crate::clock::label(h, m, twelve);
+        assert!(drawn(&a).contains(&want), "{want} in\n{}", drawn(&a));
+    }
+    // a chat tab with the setting off shows none
+    a.focus = a.channels.iter().position(|c| c.name == "xqc").unwrap();
+    a.twelve = false;
+    let mut line = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", "hi", 1);
+    line.extra.ts = crate::clock::now_secs();
+    a.channels[a.focus].deliver(line);
+    assert!(!drawn(&a).contains(&crate::clock::label(h, m, false)));
+}
