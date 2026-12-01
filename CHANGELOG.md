@@ -2,6 +2,14 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.13.2 - 2026-12-01
+
+`heatsync-core` moves to 0.13.2 with it.
+
+### fixes
+
+- on the bare linux console the heatsync flame next to a name was a grey block, because a console font has no emoji. there it is now a black `H` on yellow in the same three cells, so a line does not move. every other terminal keeps the flame
+
 ## 0.13.1 - 2026-12-01
 
 `heatsync-core` moves to 0.13.1 with it.
