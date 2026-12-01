@@ -39,6 +39,7 @@ mod layout;
 mod linkstyle;
 mod mentions;
 mod modcmd;
+mod mutesync;
 mod net;
 mod openurl;
 mod paints;
@@ -201,6 +202,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             filters: cfg.filters(),
             people: people::load(),
             rules: Default::default(),
+            sync: mutesync::pipe(),
             personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
             emote_rx,
@@ -254,6 +256,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     special::restore(&mut app, &cfg.special);
     if !mock_mode {
         blocks::pull(&app);
+        mutesync::pull(&app);
         app.line.set_history(config::load_history());
     }
 
@@ -436,6 +439,7 @@ fn build_live(
         filters: Default::default(),
         people: Default::default(),
         rules: Default::default(),
+        sync: mutesync::pipe(),
         personal: personal::Hub::new(personal),
         emote_tx,
         emote_rx,
@@ -603,6 +607,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         input::drain_open_fails(&mut app);
         drain_twitch(&mut app);
         drain_hs(&mut app);
+        mutesync::drain(&mut app);
         drain_picker(&mut app);
         app.emote_list.drain();
         // the focused tab is on screen — whatever it holds is now seen.

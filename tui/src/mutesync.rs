@@ -1,0 +1,281 @@
+//! your mutes on your heatsync account (`/api/cli/mutes`, the same list the desktop app and the site
+//! keep): read once at startup and folded into the local list, and every `/mute` and `/unmute` made
+//! here filed there while you are logged in. logged out, or offline, the local file is the whole truth.
+//! the account never takes anything away from the local list, and a change that cannot be filed is
+//! said once and stays in the local list. (blocks are not here: the account's block route is the
+//! site's own session route, not one a terminal login can reach.)
+
+use crate::app::App;
+use crate::hsauth::{self, Client};
+use heatsync_core::i18n::trf;
+use heatsync_core::people;
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::OnceLock;
+use std::time::Duration;
+
+/// what a sync thread tells the app.
+pub(crate) enum Msg {
+    /// the account's mutes, to fold in.
+    Pulled(Vec<(String, Option<i64>)>),
+    /// words for the status line.
+    Said(String),
+    /// the saved login is dead.
+    LoggedOut,
+}
+
+pub(crate) type Pipe = (Sender<Msg>, Receiver<Msg>);
+
+pub(crate) fn pipe() -> Pipe {
+    channel()
+}
+
+/// a change to file.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Op {
+    Add(String, Option<i64>),
+    Remove(String),
+}
+
+/// tries per change before it is said.
+const TRIES: u32 = 3;
+
+fn wait(n: u32) -> Duration {
+    if cfg!(test) {
+        Duration::ZERO
+    } else {
+        Duration::from_secs(u64::from(n) * 2)
+    }
+}
+
+type Job = (Client, Op, Sender<Msg>);
+
+/// one worker files the changes in the order they were made (an unmute racing the mute before it would
+/// leave the account wrong, and the next start would mute them again).
+fn queue() -> &'static Sender<Job> {
+    static Q: OnceLock<Sender<Job>> = OnceLock::new();
+    Q.get_or_init(|| {
+        let (tx, rx) = channel::<Job>();
+        std::thread::spawn(move || {
+            while let Ok((client, op, out)) = rx.recv() {
+                // one change that blows up must not stop the ones behind it
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    file(&client, &op, &out)
+                }));
+            }
+        });
+        tx
+    })
+}
+
+fn file(client: &Client, op: &Op, out: &Sender<Msg>) {
+    let mut tries = 0;
+    loop {
+        let r = match op {
+            Op::Add(k, until) => client.set_mute(k, *until),
+            Op::Remove(k) => client.del_mute(k),
+        };
+        match r {
+            Ok(()) => return,
+            Err((retry, why)) => {
+                tries += 1;
+                if !retry || tries >= TRIES {
+                    say_failed(op, &why, out);
+                    return;
+                }
+                std::thread::sleep(wait(tries));
+            }
+        }
+    }
+}
+
+fn say_failed(op: &Op, why: &str, out: &Sender<Msg>) {
+    let (Op::Add(k, _) | Op::Remove(k)) = op;
+    if hsauth::is_logged_out(why) {
+        hsauth::delete_session();
+        let _ = out.send(Msg::LoggedOut);
+    }
+    let _ = out.send(Msg::Said(trf(
+        "people.sync_failed",
+        &[("name", k), ("why", why)],
+    )));
+}
+
+/// at startup, when logged in: read the account's mutes. offline or logged out, the saved list applies.
+pub(crate) fn pull(app: &App) {
+    let Some(client) = app.hs.clone() else { return };
+    let out = app.sync.0.clone();
+    std::thread::spawn(move || match client.mutes() {
+        Ok(m) => {
+            let _ = out.send(Msg::Pulled(m));
+        }
+        Err(why) => {
+            if hsauth::is_logged_out(&why) {
+                hsauth::delete_session();
+                let _ = out.send(Msg::LoggedOut);
+            }
+            let _ = out.send(Msg::Said(trf("people.sync_pull_failed", &[("why", &why)])));
+        }
+    });
+}
+
+/// a mute or unmute made here goes to the account too, if it is logged in and the server takes the name.
+pub(crate) fn push(app: &App, op: Op) {
+    let (Op::Add(k, _) | Op::Remove(k)) = &op;
+    if !people::syncable(k) {
+        return;
+    }
+    if let Some(client) = app.hs.clone() {
+        let _ = queue().send((client, op, app.sync.0.clone()));
+    }
+}
+
+/// what the sync threads said, taken in by the main loop.
+pub(crate) fn drain(app: &mut App) {
+    while let Ok(m) = app.sync.1.try_recv() {
+        match m {
+            Msg::Pulled(m) => {
+                if app.people.merge_mutes(m, crate::clock::now_ms()) > 0 {
+                    crate::people::changed(app);
+                }
+            }
+            Msg::Said(s) => app.status = Some(s),
+            Msg::LoggedOut => app.hs = None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hsauth::testkit::{client, Fake};
+    use heatsync_core::slash::{parse, Cmd};
+    use serde_json::json;
+    use std::time::Instant;
+
+    fn run(app: &mut App, line: &str) {
+        let Cmd::People(c) = parse(line) else {
+            panic!("{line}")
+        };
+        crate::people::run(app, c);
+    }
+
+    /// the main loop's drain, until `done`.
+    fn until(app: &mut App, done: impl Fn(&App) -> bool) {
+        let t = Instant::now();
+        while !done(app) {
+            drain(app);
+            assert!(t.elapsed() < Duration::from_secs(5), "never settled");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn logged_in_a_mute_and_an_unmute_go_to_the_account_in_order() {
+        let ok = || Ok((200, json!({"ok": true})));
+        let f = Fake::new(vec![ok(), ok(), ok()]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        run(&mut a, "/mute bob 10m");
+        run(&mut a, "/unmute bob");
+        let t = Instant::now();
+        while f.seen.lock().unwrap().len() < 3 {
+            assert!(t.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].0, "POST");
+        assert_eq!(seen[0].1, "https://h.test/api/cli/mutes");
+        let body = seen[0].3.clone().unwrap();
+        assert_eq!(body["username"], "bob");
+        assert_eq!(body["platform"], "twitch");
+        assert!(body["expires_at"]
+            .as_str()
+            .is_some_and(|s| s.ends_with('Z')));
+        assert_eq!(seen[1].0, "DELETE");
+        assert_eq!(
+            seen[1].1,
+            "https://h.test/api/cli/mutes/bob?platform=twitch"
+        );
+        assert_eq!(
+            seen[2].1, "https://h.test/api/cli/mutes/bob",
+            "and the bare name the account may hold"
+        );
+        assert_eq!(seen[0].2.as_deref(), Some("hscli_SECRET"));
+    }
+
+    #[test]
+    fn logged_out_nothing_is_sent_and_the_local_list_is_the_truth() {
+        let mut a = crate::special::tests::app();
+        run(&mut a, "/mute bob");
+        assert!(a.people.muted("twitch:bob", crate::clock::now_ms()));
+        assert!(a.status.as_deref().is_some_and(|s| s.contains("muted")));
+    }
+
+    #[test]
+    fn a_name_the_server_would_refuse_stays_local() {
+        let f = Fake::new(vec![]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        run(&mut a, "/mute bob.x");
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(f.seen.lock().unwrap().is_empty());
+        assert!(a.people.muted("twitch:bob.x", crate::clock::now_ms()));
+    }
+
+    #[test]
+    fn a_refused_or_unreachable_filing_is_said_and_the_local_mute_stays() {
+        let f = Fake::new(vec![
+            Err("offline".into()),
+            Err("offline".into()),
+            Err("offline".into()),
+        ]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        run(&mut a, "/mute bob");
+        until(&mut a, |a| {
+            a.status
+                .as_deref()
+                .is_some_and(|s| s.contains("heatsync account"))
+        });
+        assert_eq!(f.seen.lock().unwrap().len(), 3, "tried three times");
+        assert!(
+            a.people.muted("twitch:bob", crate::clock::now_ms()),
+            "never lost"
+        );
+        // a refusal that will not change is not tried again
+        let f = Fake::new(vec![Ok((400, json!({"error": "invalid"})))]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        run(&mut a, "/mute amy");
+        until(&mut a, |a| {
+            a.status
+                .as_deref()
+                .is_some_and(|s| s.contains("heatsync account"))
+        });
+        assert_eq!(f.seen.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_accounts_mutes_are_folded_in_at_startup_and_nothing_local_goes() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"mutes": [{"username": "Bob", "platform": "kick", "expires_at": null}]}),
+        ))]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        a.people.mute("twitch:mine", None);
+        pull(&a);
+        until(&mut a, |a| a.people.muted("kick:bob", 0));
+        assert!(a.people.muted("twitch:mine", 0));
+    }
+
+    #[test]
+    fn a_failed_pull_is_said_and_changes_nothing() {
+        let f = Fake::new(vec![Ok((500, json!({"error": "boom"})))]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        pull(&a);
+        until(&mut a, |a| a.status.is_some());
+        assert!(a.people.mutes().is_empty());
+    }
+}

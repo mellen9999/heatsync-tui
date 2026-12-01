@@ -510,6 +510,52 @@ impl Client {
         }
     }
 
+    /// the account's mutes (`/api/cli/mutes`), as the lists keep a person.
+    pub fn mutes(&self) -> Result<Vec<(String, Option<i64>)>, String> {
+        match self.call("GET", "/api/cli/mutes", None)? {
+            (200, v) => Ok(heatsync_core::people::mutes_of(&v)),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
+    /// file a mute on the account (`until` in ms, None = for good). Err(retry, words): `retry` = worth
+    /// another go (nothing answered, busy, a server hiccup).
+    pub fn set_mute(&self, key: &str, until: Option<i64>) -> Result<(), (bool, String)> {
+        let (user, platform) = heatsync_core::people::parts(key);
+        let body = json!({
+            "username": user,
+            "platform": platform,
+            "expires_at": until.map(heatsync_core::iso::format),
+            "reason": null,
+        });
+        self.mute_answer(self.call("POST", "/api/cli/mutes", Some(body)), false)
+    }
+
+    /// lift a mute on the account. one it never had is one lifted.
+    pub fn del_mute(&self, key: &str) -> Result<(), (bool, String)> {
+        let (user, platform) = heatsync_core::people::parts(key);
+        let path = match platform {
+            Some(p) => format!("/api/cli/mutes/{}?platform={p}", pct(user)),
+            None => format!("/api/cli/mutes/{}", pct(user)),
+        };
+        self.mute_answer(self.call("DELETE", &path, None), true)
+    }
+
+    fn mute_answer(
+        &self,
+        r: Result<(u16, Value), String>,
+        gone_is_done: bool,
+    ) -> Result<(), (bool, String)> {
+        match r {
+            Ok((st, _)) if (200..300).contains(&st) || (st == 404 && gone_is_done) => Ok(()),
+            Ok((st, v)) => Err((
+                matches!(st, 408 | 425 | 429 | 500..),
+                explain(st, &v, &self.base),
+            )),
+            Err(e) => Err((true, e)),
+        }
+    }
+
     /// the account's blocked-emote keys (`/api/cli/emote-blocks`).
     pub fn emote_blocks(&self) -> Result<Vec<String>, String> {
         match self.call("GET", "/api/cli/emote-blocks", None)? {

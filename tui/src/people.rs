@@ -77,6 +77,7 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
                 return app.status = Some(tr("people.full").into());
             }
             changed(app);
+            crate::mutesync::push(app, crate::mutesync::Op::Add(k.clone(), until));
             match until {
                 None => said("people.muted", &k),
                 Some(u) => trf(
@@ -90,6 +91,12 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
             let was = app.people.unmute(&k);
             if was {
                 changed(app);
+                crate::mutesync::push(app, crate::mutesync::Op::Remove(k.clone()));
+                // the account may hold the bare name too: lifting a platform's mute lifts it
+                let bare = people::split(&k).1;
+                if bare != k {
+                    crate::mutesync::push(app, crate::mutesync::Op::Remove(bare.to_owned()));
+                }
             }
             said(
                 if was {
@@ -339,7 +346,10 @@ mod tests {
         a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([kappa]).into();
         type_cmd(&mut a, "/block Kappa");
         let said = a.status.clone().unwrap_or_default();
-        assert!(said.contains("/blockemote Kappa") && said.contains("blocked"), "{said}");
+        assert!(
+            said.contains("/blockemote Kappa") && said.contains("blocked"),
+            "{said}"
+        );
         // somebody of that name has spoken here: it is a person
         type_cmd(&mut a, "/block kappa");
         say(&mut a, "Kappa", "hi");

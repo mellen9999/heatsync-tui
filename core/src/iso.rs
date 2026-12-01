@@ -27,3 +27,39 @@ pub fn parse(s: &str) -> Option<i64> {
     let days = era * 146097 + doe - 719468;
     Some(days * 86400 + hh * 3600 + mm * 60 + ss)
 }
+
+/// unix milliseconds as the server writes them: `2026-10-30T22:26:51.099Z`.
+pub fn format(ms: i64) -> String {
+    let (secs, rem) = (ms.div_euclid(1000), ms.rem_euclid(1000));
+    let days = secs.div_euclid(86400);
+    let t = secs.rem_euclid(86400);
+    // civil from days (Howard Hinnant)
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{rem:03}Z",
+        t / 3600,
+        t % 3600 / 60,
+        t % 60
+    )
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::*;
+
+    #[test]
+    fn what_is_written_reads_back() {
+        for ms in [0, 1793399211099, 951782400000, 1709164799999] {
+            assert_eq!(parse(&format(ms)), Some(ms.div_euclid(1000)));
+        }
+        assert_eq!(format(1793399211099), "2026-10-30T22:26:51.099Z");
+    }
+}

@@ -664,6 +664,7 @@ pub(crate) mod tests {
             filters: Default::default(),
             people: Default::default(),
             rules: Default::default(),
+            sync: crate::mutesync::pipe(),
             personal: Default::default(),
             streams: StreamEvents::new(),
             rooms: RoomModes::new(),

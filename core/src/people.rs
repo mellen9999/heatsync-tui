@@ -73,6 +73,47 @@ pub fn split(k: &str) -> (Option<Platform>, &str) {
     }
 }
 
+/// the server takes a mute of a name of `[A-Za-z0-9_-]`, up to 32; anything else stays on this machine.
+pub fn syncable(key: &str) -> bool {
+    let n = split(key).1;
+    !n.is_empty()
+        && n.len() <= 32
+        && n.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+}
+
+/// a key as the server wants it: the name, and the platform it is for (None = every platform).
+pub fn parts(key: &str) -> (&str, Option<&'static str>) {
+    let (p, n) = split(key);
+    (n, p.map(name_of))
+}
+
+/// the account's mutes (`{"mutes":[{username, platform, expires_at}]}`, or a bare array) as the lists
+/// keep a person, with when it ends in ms.
+pub fn mutes_of(v: &serde_json::Value) -> Vec<(String, Option<i64>)> {
+    let rows = v
+        .get("mutes")
+        .unwrap_or(v)
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    rows.iter()
+        .take(MAX_NAMES)
+        .filter_map(|e| {
+            let name = e.get("username")?.as_str()?;
+            let p = e
+                .get("platform")
+                .and_then(serde_json::Value::as_str)
+                .and_then(platform_of);
+            let until = e
+                .get("expires_at")
+                .and_then(serde_json::Value::as_str)
+                .and_then(crate::iso::parse)
+                .map(|s| s * 1000);
+            (!name.trim().is_empty() && name.len() <= 64).then(|| (ukey(p, name), until))
+        })
+        .collect()
+}
+
 /// `90`, `30s`, `10m`, `2h`, `3d` → seconds.
 pub fn span(s: &str) -> Option<u64> {
     let s = s.trim().to_ascii_lowercase();
@@ -136,6 +177,18 @@ impl People {
         let bare = split(&k).0.is_some().then(|| split(&k).1.to_owned());
         let gone = self.mutes.remove(&k).is_some();
         bare.is_some_and(|b| self.mutes.remove(&b).is_some()) || gone
+    }
+
+    /// the account's mutes folded into ours: one we already hold (or that has already ended) is left as it
+    /// is, nothing here is ever removed because the account lacks it. how many were new.
+    pub fn merge_mutes(&mut self, theirs: Vec<(String, Option<i64>)>, now: i64) -> usize {
+        let mut n = 0;
+        for (k, until) in theirs {
+            if until.is_none_or(|u| u > now) && !self.muted(&k, now) && self.mute(&k, until) {
+                n += 1;
+            }
+        }
+        n
     }
 
     /// drop mutes that ran out. true = something changed.
@@ -285,6 +338,40 @@ mod tests {
             p.mute(&format!("u{i}"), None);
         }
         assert_eq!((p.blocks().len(), p.mutes().len()), (MAX_NAMES, MAX_NAMES));
+    }
+
+    #[test]
+    fn the_accounts_mutes_read_and_fold_in_without_removing_anything() {
+        let v = serde_json::json!({"mutes": [
+            {"username": "Bob", "platform": "kick", "expires_at": "2026-10-30T22:26:51.099Z"},
+            {"username": "al", "platform": null, "expires_at": null},
+            {"x": 1}]});
+        let got = mutes_of(&v);
+        assert_eq!(
+            got,
+            vec![
+                ("kick:bob".into(), Some(1793399211000)),
+                ("al".into(), None)
+            ]
+        );
+        assert_eq!(mutes_of(&serde_json::json!([{"username": "z"}])).len(), 1);
+        let mut p = People::default();
+        p.mute("mine", None);
+        p.mute("al", Some(i64::MAX));
+        assert_eq!(
+            p.merge_mutes(got.clone(), 1793399211000 - 1),
+            1,
+            "al is already held"
+        );
+        assert!(p.muted("kick:bob", 0) && p.muted("mine", 0));
+        assert_eq!(
+            People::default().merge_mutes(got, 1793399211000 + 1),
+            1,
+            "an ended mute is not taken"
+        );
+        assert!(syncable("twitch:ok_name-1") && !syncable("a b") && !syncable(&"x".repeat(33)));
+        assert_eq!(parts("kick:bob"), ("bob", Some("kick")));
+        assert_eq!(parts("bob"), ("bob", None));
     }
 
     #[test]
