@@ -734,12 +734,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         // play at their authored fps instead of a fixed cadence — and it means a
         // text-only or all-static view never wakes up early at all.
         let tick_left = tick.saturating_sub(last.elapsed());
-        let wait = match emote_mode(&app).next_flip_in() {
-            // keep the pty at most ~half busy: never schedule the next frame
-            // sooner than twice what the last draws actually cost.
-            Some(flip) => flip.max(draw_cost * 2).min(tick_left),
-            None => tick_left,
-        };
+        let wait = sched::wait_for(emote_mode(&app).next_flip_in(), draw_cost, tick_left);
         // wake often enough to pick up chat, but only to look: no draw unless
         // something arrived (see `dirty`).
         woke = false;

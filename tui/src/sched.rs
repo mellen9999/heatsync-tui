@@ -17,6 +17,22 @@ pub const TYPING_HOLD: Duration = Duration::from_millis(1500);
 /// latency a line on a quiet channel can wait.
 pub const POLL: Duration = Duration::from_millis(50);
 
+/// the fastest the loop repaints for animations (~30fps), whatever the pictures
+/// ask: every animation flips on its own clock, so with dozens on screen the
+/// soonest flip is always about now and the loop would spin at thousands of
+/// draws a second.
+pub const FRAME_CAP: Duration = Duration::from_millis(33);
+
+/// how long the loop sleeps: until the soonest flip, but never under the frame
+/// cap or twice what the last draws cost (keeps the pty at most ~half busy), and
+/// never past the data tick. no animation on screen: just the tick.
+pub fn wait_for(flip: Option<Duration>, draw_cost: Duration, tick_left: Duration) -> Duration {
+    match flip {
+        Some(flip) => flip.max(draw_cost * 2).max(FRAME_CAP).min(tick_left),
+        None => tick_left,
+    }
+}
+
 /// synchronized output (DECSET 2026) holds presentation until a frame is whole,
 /// so its blits land at once instead of tearing. wanted everywhere EXCEPT:
 /// inside tmux with passthrough emotes (sixel/kitty), which tmux cannot see —
@@ -72,6 +88,22 @@ mod tests {
 
     fn at(base: Instant, ms: u64) -> Instant {
         base + Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn a_swarm_of_animations_never_wakes_the_loop_faster_than_the_cap() {
+        let tick = Duration::from_millis(200);
+        let ms = Duration::from_millis;
+        for flip in [0, 1, 5, 20] {
+            let w = wait_for(Some(ms(flip)), Duration::ZERO, tick);
+            assert!(w >= FRAME_CAP, "flip {flip}ms woke at {w:?}");
+        }
+        // a slow flip still waits its time, a slow draw still stretches it
+        assert_eq!(wait_for(Some(ms(100)), Duration::ZERO, tick), ms(100));
+        assert_eq!(wait_for(Some(ms(1)), ms(30), tick), ms(60));
+        // the data tick is never overslept; nothing animating sleeps to the tick
+        assert_eq!(wait_for(Some(ms(100)), Duration::ZERO, ms(40)), ms(40));
+        assert_eq!(wait_for(None, Duration::ZERO, tick), tick);
     }
 
     #[test]
