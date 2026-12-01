@@ -50,7 +50,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     ])
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
-        f.render_widget(Paragraph::new(p.lines(list.width)), list);
+        draw_pick(f, list, p, &app.emotes[app.focus], mode);
     }
     if preview_h > 0 {
         draw_preview(f, preview, app, mode);
@@ -131,6 +131,47 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     draw_tabs(f, tabs, app);
     draw_active(f, chat, app, mode);
     draw_footer(f, footer, app, app.channels.len());
+}
+
+/// the list above the box. the `:` emote list wears each emote's picture (one row tall, like a badge) in
+/// a slot kept blank until it is ready; any other list, or a text-only terminal, is just its rows.
+fn draw_pick(f: &mut Frame, area: Rect, p: &crate::tablist::Pick, set: &EmoteSet, mode: EmoteMode) {
+    let pic = if p.is_colon() {
+        mode.badge_cells()
+    } else {
+        None
+    };
+    f.render_widget(
+        Paragraph::new(p.lines_with(area.width, pic.unwrap_or(0))),
+        area,
+    );
+    let Some(w) = pic else {
+        return;
+    };
+    let (first, rows) = p.window();
+    for (n, name) in p.colon_names().iter().skip(first).take(rows).enumerate() {
+        let Some(e) = set.get(name) else {
+            continue;
+        };
+        let key = crate::emote::render::badge_key(&e.url);
+        if mode.cells(&key) != Some(w) {
+            continue;
+        }
+        let row = Rect {
+            y: area.y + n as u16,
+            height: 1,
+            ..area
+        };
+        draw_planned(
+            f,
+            mode,
+            row,
+            row.y,
+            Line::default(),
+            &[Place { col: 1, w, key }],
+            1,
+        );
+    }
 }
 
 /// rows the composer preview needs: EMOTE_H when the draft resolves at least
@@ -1186,6 +1227,57 @@ mod big_draw_tests {
         // a word beside it: normal, and the line's text rides the block's bottom row
         let (cells, _) = draw("Kappa hi", 20);
         assert_eq!(norm(cells), norm(block(3..7, 0..2)));
+    }
+
+    #[test]
+    fn the_colon_list_draws_a_ready_picture_in_a_slot_kept_blank_for_the_rest() {
+        let em = |n: &str| Emote {
+            name: n.into(),
+            url: format!("u/{n}"),
+            provider: "7tv".into(),
+            id: n.into(),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+        };
+        let set = EmoteSet::from_list([em("PogU"), em("PogO")]);
+        let mut store = crate::emote::render::EmoteStore::test_store(8, 16);
+        store.test_ready_sixel(&crate::emote::render::badge_key("u/PogU"), &[60]);
+        store.begin_frame();
+        let mode = EmoteMode::Term(&store);
+        let p =
+            crate::tablist::Pick::open_colon(":po", 3, 0, |_| heatsync_core::complete::Ranked {
+                first: vec!["PogU".into(), "PogO".into()],
+                rest: Vec::new(),
+            })
+            .unwrap();
+        let mut t = Terminal::new(TestBackend::new(30, 4)).unwrap();
+        t.draw(|f| draw_pick(f, Rect::new(0, 0, 30, 2), &p, &set, mode))
+            .unwrap();
+        let buf = t.backend().buffer();
+        let row = |y: u16| (0..30).map(|x| buf[(x, y)].symbol()).collect::<String>();
+        let w = mode.badge_cells().unwrap() as usize;
+        assert!(
+            row(0).trim_end().ends_with("PogU") && row(1).trim_end().ends_with("PogO"),
+            "{:?}",
+            (row(0), row(1))
+        );
+        let at = |y: u16, n: &str| row(y).find(n).map(|b| row(y)[..b].chars().count());
+        assert_eq!(
+            at(0, "PogU"),
+            Some(1 + w),
+            "both rows keep the slot, so the names line up"
+        );
+        assert_eq!(at(0, "PogU"), at(1, "PogO"));
+        assert!(
+            (1..=w as u16).all(|x| buf[(x, 0)].symbol() == "\u{a0}"),
+            "the ready picture holds its cells"
+        );
+        assert!(
+            (1..=w as u16).all(|x| buf[(x, 1)].symbol() == " "),
+            "no picture yet: blank, not a hole"
+        );
     }
 
     #[test]

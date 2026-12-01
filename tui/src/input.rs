@@ -1484,10 +1484,28 @@ fn follow_cmd_list(app: &mut App, before: String) {
             })
         });
     match found {
-        Some(p) if text != before || !open => app.tab_pick = Some(p),
+        Some(p) if text != before || !open => {
+            request_colon_pics(app, &p);
+            app.tab_pick = Some(p)
+        }
         Some(_) => {}
         None if open => app.tab_pick = None,
         None => {}
+    }
+}
+
+/// ask the image loader for the pictures a fresh `:` list wears (a picture in a row is one badge-sized image).
+fn request_colon_pics(app: &mut App, p: &crate::tablist::Pick) {
+    for name in p.colon_names() {
+        let Some(e) = app.emotes[app.focus].get(name) else {
+            continue;
+        };
+        let key = crate::emote::render::badge_key(&e.url);
+        if let Some(s) = &mut app.store {
+            s.request(&key);
+        } else if let Some(f) = &app.fb {
+            f.request(&key);
+        }
     }
 }
 

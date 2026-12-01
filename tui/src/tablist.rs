@@ -117,6 +117,20 @@ impl Pick {
         })
     }
 
+    /// the emote names of the `:` list, in row order (empty for any other list).
+    pub fn colon_names(&self) -> &[String] {
+        match &self.src {
+            Src::Emotes(c) if self.colon => c.items(),
+            _ => &[],
+        }
+    }
+
+    /// the index of the first visible row, and how many rows show.
+    pub fn window(&self) -> (usize, usize) {
+        let rows = self.len().min(ROWS);
+        ((self.sel + 1).saturating_sub(rows), rows)
+    }
+
     /// the `:word` list, which follows the box as it is typed.
     pub fn is_colon(&self) -> bool {
         self.colon
@@ -208,9 +222,16 @@ impl Pick {
     }
 
     /// the visible rows, the pick reversed; the window follows it.
+    #[cfg(test)]
     pub fn lines(&self, w: u16) -> Vec<Line<'static>> {
-        let rows = self.len().min(ROWS);
-        let first = (self.sel + 1).saturating_sub(rows);
+        self.lines_with(w, 0)
+    }
+
+    /// [`Self::lines`] with `pic` cells kept blank before each emote name, for its picture. the gap is
+    /// there picture or no picture, so a row never moves when one lands.
+    pub fn lines_with(&self, w: u16, pic: u16) -> Vec<Line<'static>> {
+        let (first, rows) = self.window();
+        let gap = " ".repeat(if self.colon { pic as usize } else { 0 });
         // commands line up in two columns: the usage, then what it does
         let col = match &self.src {
             Src::Cmds { rows, .. } => rows.iter().map(|r| r.1.width()).max().unwrap_or(0).min(34),
@@ -224,7 +245,7 @@ impl Pick {
                     palette::TEXT
                 };
                 let text = match &self.src {
-                    Src::Emotes(c) => format!(" {}", c.items()[i]),
+                    Src::Emotes(c) => format!(" {gap}{}", c.items()[i]),
                     Src::Links(rows) => format!(" {}  {}", rows[i].0, rows[i].1),
                     Src::Cmds { rows, .. } => {
                         let (_, usage, desc) = &rows[i];
