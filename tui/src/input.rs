@@ -3322,5 +3322,8 @@ mod heldtests;
 #[path = "mockofflinetests.rs"]
 mod mockofflinetests;
 #[cfg(test)]
+#[path = "modcmdtests.rs"]
+mod modcmdtests;
+#[cfg(test)]
 #[path = "sendfan_tests.rs"]
 mod sendfan_tests;
