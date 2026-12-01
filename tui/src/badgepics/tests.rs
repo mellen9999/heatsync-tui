@@ -96,11 +96,11 @@ fn letters_ask_for_nothing_and_a_room_is_asked_once_per_ttl() {
         .unwrap();
     on.pump();
     assert!(!on.want(Platform::Twitch, "xqc"), "fresh");
-    on.rooms
-        .get_mut(&(Platform::Twitch, "xqc".into()))
-        .unwrap()
-        .at -= TTL;
-    assert!(on.want(Platform::Twitch, "xqc"), "stale after the ttl");
+    let later = Instant::now() + TTL;
+    assert!(
+        on.want_at(Platform::Twitch, "xqc", later),
+        "stale after the ttl"
+    );
     // a failed ask keeps the last good map and waits before trying again
     on.tx.send((Platform::Twitch, "xqc".into(), None)).unwrap();
     on.pump();
