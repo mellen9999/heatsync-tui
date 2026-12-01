@@ -551,3 +551,4 @@ pred.refunded=rimborsato
 pred.vs=vs
 pred.winner={title} ✓ vincitore
 send.held_through=un mod ha lasciato passare il tuo messaggio
+send.held_lapsed=non pubblicato: nessun mod l'ha lasciato passare in tempo

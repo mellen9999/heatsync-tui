@@ -551,3 +551,4 @@ pred.refunded=palautettu
 pred.vs=vs
 pred.winner={title} ✓ voittaja
 send.held_through=moderaattori päästi viestisi läpi
+send.held_lapsed=ei julkaistu: moderaattori ei päästänyt sitä läpi ajoissa

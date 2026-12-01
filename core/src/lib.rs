@@ -357,7 +357,7 @@ impl Tint {
 pub enum SendMark {
     Pending,
     /// automod is holding it for a mod: it may still post, so it is not a refusal and not
-    /// handed back to the box (twitch auto-denies a hold after an hour: see `sendmark::lapse`).
+    /// handed back to the box (see `sendmark::lapse` for when it is given up on).
     Held,
     Unconfirmed,
     Refused(String),

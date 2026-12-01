@@ -551,3 +551,4 @@ pred.refunded=възстановено
 pred.vs=срещу
 pred.winner={title} ✓ победител
 send.held_through=модератор пусна съобщението ти
+send.held_lapsed=не е публикувано: модератор не го пусна навреме

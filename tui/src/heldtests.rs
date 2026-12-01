@@ -1,6 +1,6 @@
 //! a line automod holds is held, not refused: it stays marked, the words stay out of the box
 //! (it may still post, and sending it again would post it twice), a mod letting it through
-//! says so, and an hour of nothing says it was not let through.
+//! says so, and ten minutes of nothing says it was not posted.
 
 use super::*;
 use heatsync_core::i18n::tr;
@@ -106,7 +106,7 @@ fn a_plain_echo_says_nothing_of_automod() {
 }
 
 #[test]
-fn an_hour_of_nothing_means_it_was_denied_and_a_short_wait_does_not() {
+fn ten_minutes_of_nothing_means_it_was_not_posted_and_a_short_wait_does_not() {
     let (mut a, tx, _trx) = solo();
     note(&mut a, &tx, "msg_rejected");
     let at = a.channels[0].messages[0].extra.ts;
@@ -125,9 +125,7 @@ fn an_hour_of_nothing_means_it_was_denied_and_a_short_wait_does_not() {
     ));
     assert_eq!(
         mark(&a),
-        Some(SendMark::Refused(
-            tr("input.notice_msg_rejected_mandatory").into()
-        ))
+        Some(SendMark::Refused(tr("send.held_lapsed").into()))
     );
 }
 

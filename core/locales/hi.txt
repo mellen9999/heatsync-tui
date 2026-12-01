@@ -551,3 +551,4 @@ pred.refunded=वापस किया गया
 pred.vs=बनाम
 pred.winner={title} ✓ विजेता
 send.held_through=एक मॉड ने आपका संदेश जाने दिया
+send.held_lapsed=पोस्ट नहीं हुआ: समय पर किसी मॉड ने जाने नहीं दिया

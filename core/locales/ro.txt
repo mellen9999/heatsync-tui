@@ -551,3 +551,4 @@ pred.refunded=rambursat
 pred.vs=vs
 pred.winner={title} ✓ câștigător
 send.held_through=un moderator ți-a lăsat mesajul să treacă
+send.held_lapsed=nepostat: niciun moderator nu l-a lăsat să treacă la timp

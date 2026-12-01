@@ -551,3 +551,4 @@ pred.refunded=возвращено
 pred.vs=vs
 pred.winner={title} ✓ победитель
 send.held_through=модератор пропустил твоё сообщение
+send.held_lapsed=не опубликовано: ни один модератор не пропустил вовремя

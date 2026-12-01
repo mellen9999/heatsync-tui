@@ -551,3 +551,4 @@ pred.refunded=refundert
 pred.vs=mot
 pred.winner={title} ✓ vinner
 send.held_through=en moderator slapp meldingen din gjennom
+send.held_lapsed=ikke postet: ingen moderator slapp den gjennom i tide

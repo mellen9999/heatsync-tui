@@ -551,3 +551,4 @@ pred.refunded=مُسترد
 pred.vs=ضد
 pred.winner={title} ✓ الفائز
 send.held_through=سمح مشرف برسالتك
+send.held_lapsed=لم تُنشر: لم يسمح بها أي مشرف في الوقت المناسب

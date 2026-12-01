@@ -551,3 +551,4 @@ pred.refunded=คืนแล้ว
 pred.vs=vs
 pred.winner={title} ✓ ชนะ
 send.held_through=ม็อดอนุมัติข้อความของคุณแล้ว
+send.held_lapsed=ไม่ได้โพสต์: ไม่มีม็อดอนุมัติทันเวลา

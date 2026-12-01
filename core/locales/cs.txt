@@ -551,3 +551,4 @@ pred.refunded=vráceno
 pred.vs=vs
 pred.winner={title} ✓ vítěz
 send.held_through=moderátor tvou zprávu pustil dál
+send.held_lapsed=nepublikováno: žádný moderátor to včas nepustil

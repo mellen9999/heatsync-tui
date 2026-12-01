@@ -551,3 +551,4 @@ pred.refunded=הוחזר
 pred.vs=נגד
 pred.winner={title} ✓ מנצח
 send.held_through=מנהל אישר את ההודעה שלך
+send.held_lapsed=לא פורסם: אף מנהל לא אישר בזמן

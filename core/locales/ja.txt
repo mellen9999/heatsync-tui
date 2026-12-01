@@ -551,3 +551,4 @@ pred.refunded=返金済み
 pred.vs=vs
 pred.winner={title} ✓ 勝者
 send.held_through=モデレーターがメッセージを通しました
+send.held_lapsed=投稿されませんでした: 時間内にモデレーターが通しませんでした

@@ -551,3 +551,4 @@ pred.refunded=naibalik
 pred.vs=vs
 pred.winner={title} ✓ panalo
 send.held_through=pinayagan ng isang mod ang mensahe mo
+send.held_lapsed=hindi na-post: walang mod na pumayag sa tamang oras

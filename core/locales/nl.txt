@@ -551,3 +551,4 @@ pred.refunded=teruggestort
 pred.vs=vs
 pred.winner={title} ✓ winnaar
 send.held_through=een mod heeft je bericht doorgelaten
+send.held_lapsed=niet geplaatst: geen mod heeft het op tijd doorgelaten

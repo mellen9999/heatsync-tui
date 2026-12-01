@@ -551,3 +551,4 @@ pred.refunded=đã hoàn
 pred.vs=vs
 pred.winner={title} ✓ thắng
 send.held_through=một mod đã cho tin nhắn của bạn qua
+send.held_lapsed=chưa được đăng: không mod nào cho qua kịp lúc

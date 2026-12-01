@@ -551,3 +551,4 @@ pred.refunded=iade edildi
 pred.vs=vs
 pred.winner={title} ✓ kazanan
 send.held_through=bir mod mesajını geçirdi
+send.held_lapsed=gönderilmedi: hiçbir mod zamanında geçirmedi

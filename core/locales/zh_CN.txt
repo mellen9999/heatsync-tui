@@ -551,3 +551,4 @@ pred.refunded=已退款
 pred.vs=对
 pred.winner={title} ✓ 获胜
 send.held_through=管理员放行了你的消息
+send.held_lapsed=未发布: 没有管理员及时放行

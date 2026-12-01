@@ -551,3 +551,4 @@ pred.refunded=επιστράφηκε
 pred.vs=vs
 pred.winner={title} ✓ νικητής
 send.held_through=ένας διαχειριστής άφησε το μήνυμά σου να περάσει
+send.held_lapsed=δεν δημοσιεύτηκε: κανένας διαχειριστής δεν το επέτρεψε εγκαίρως

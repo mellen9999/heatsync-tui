@@ -551,3 +551,4 @@ pred.refunded=dipulangkan
 pred.vs=lwn
 pred.winner={title} ✓ pemenang
 send.held_through=moderator meluluskan mesej anda
+send.held_lapsed=tidak disiarkan: tiada moderator meluluskannya tepat pada masanya

@@ -551,3 +551,4 @@ pred.refunded=visszatérítve
 pred.vs=vs
 pred.winner={title} ✓ győztes
 send.held_through=egy moderátor átengedte az üzenetedet
+send.held_lapsed=nem jelent meg: egy moderátor sem engedte át időben

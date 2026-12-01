@@ -9,8 +9,10 @@ use heatsync_core::{Channel, Extra, Message, Platform, SendMark};
 
 /// how long a send may go unechoed before it says so (the ext's PENDING_ECHO_TIMEOUT_MS).
 pub(crate) const TIMEOUT_SECS: u64 = 20;
-/// twitch auto-denies a line automod holds an hour after it holds it.
-pub(crate) const HOLD_SECS: u64 = 3600;
+/// a held line is given up on after this long (seconds). twitch sends nothing when a hold lapses
+/// and documents no duration; clients assume about 5 minutes, so this is twice that: a late
+/// allow is never mislabelled.
+pub(crate) const HOLD_SECS: u64 = 600;
 /// a stand-in is always near the live end: look no further back than this.
 const WINDOW: usize = 64;
 
@@ -307,15 +309,15 @@ pub(crate) fn restore(ch: &mut Channel, leg: &Message) {
     }
 }
 
-/// pending sends past the timeout become unconfirmed; a line automod held for an hour was
-/// denied (twitch says nothing, it just never posts). true when any changed.
+/// pending sends past the timeout become unconfirmed; a line automod held this long was
+/// not posted (twitch says nothing; the row only claims what we know). true when any changed.
 pub(crate) fn lapse(ch: &mut Channel, now: u64) -> bool {
     let from = ch.messages.len().saturating_sub(WINDOW);
     let mut any = false;
     for m in ch.messages.iter_mut().skip(from) {
         let age = now.saturating_sub(m.extra.ts);
         if age >= HOLD_SECS {
-            let denied = || SendMark::Refused(tr("input.notice_msg_rejected_mandatory").into());
+            let denied = || SendMark::Refused(tr("send.held_lapsed").into());
             if m.extra.send == Some(SendMark::Held) {
                 m.extra.send = Some(denied());
                 any = true;

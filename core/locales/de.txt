@@ -551,3 +551,4 @@ pred.refunded=erstattet
 pred.vs=vs
 pred.winner={title} ✓ Gewinner
 send.held_through=ein mod hat deine nachricht durchgelassen
+send.held_lapsed=nicht gepostet: kein mod hat sie rechtzeitig durchgelassen

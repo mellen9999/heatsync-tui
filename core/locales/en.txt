@@ -551,3 +551,4 @@ pred.refunded=refunded
 pred.vs=vs
 pred.winner={title} ✓ winner
 send.held_through=a mod let your message through
+send.held_lapsed=not posted: no mod let it through in time

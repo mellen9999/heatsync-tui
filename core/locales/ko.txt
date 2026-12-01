@@ -551,3 +551,4 @@ pred.refunded=환불됨
 pred.vs=vs
 pred.winner={title} ✓ 승리
 send.held_through=모더레이터가 메시지를 통과시켰어요
+send.held_lapsed=게시되지 않았어요: 시간 안에 모더레이터가 통과시키지 않았어요
