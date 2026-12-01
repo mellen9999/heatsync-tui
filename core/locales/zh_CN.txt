@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync：emote = {tier}
 input.main_no_tty=heatsync-tui：不是终端 — 聊天界面需要交互式 tty。\n请直接运行，或使用输出到 stdout 的子命令：\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=文字（无终端图形）
-input.main_usage=heatsync-tui — 终端里按热度排序的实时 multichat\n\n用法：\n    heatsync-tui [CHANNEL...]        在这些频道上打开聊天界面\n                                     (name、kick:name、yt:videoid 或 youtube 网址)\n    heatsync-tui <SUBCOMMAND>\n\n子命令：\n    log        打印最近的消息\n    search     搜索聊天存档\n    hot, top   当前最热闹的频道\n    login      用 heatsync 登录（聊天 + mod，twitch 和 kick）\n    login kick 同样的登录，附带 kick 关联方法\n    logout     退出登录并清除登录信息\n    lang       显示或设置语言 (auto, de, ja, …)\n    status     当前登录的账号及其权限\n    probe      检查频道是否可连接\n    diag       导出诊断信息\n    render-test  绘制 emote/paint 测试图案\n\n选项：\n    --mock     使用模拟数据运行，无需网络\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — 终端里按热度排序的实时 multichat\n\n用法：\n    heatsync-tui [CHANNEL...]        在这些频道上打开聊天界面\n                                     (name、kick:name、yt:@handle, yt:videoid 或 youtube 网址)\n    heatsync-tui <SUBCOMMAND>\n\n子命令：\n    log        打印最近的消息\n    search     搜索聊天存档\n    hot, top   当前最热闹的频道\n    login      用 heatsync 登录（聊天 + mod，twitch 和 kick）\n    login kick 同样的登录，附带 kick 关联方法\n    logout     退出登录并清除登录信息\n    lang       显示或设置语言 (auto, de, ja, …)\n    status     当前登录的账号及其权限\n    probe      检查频道是否可连接\n    diag       导出诊断信息\n    render-test  绘制 emote/paint 测试图案\n\n选项：\n    --mock     使用模拟数据运行，无需网络\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=你已被此频道封禁
 input.notice_msg_channel_blocked=频道屏蔽了消息
 input.notice_msg_channel_suspended=频道已被暂停
@@ -443,3 +443,5 @@ chain.no_thread=该消息没有帖子串
 chain.cant_thread=该消息无法生成帖子串
 draw.h_thread=主题串
 keys.thread=在消息光标中，t 打开该行的回复主题串 (t 或 esc 返回)
+proto.yt_not_live=youtube: 当前未直播
+proto.yt_chat_off=youtube: 聊天已关闭

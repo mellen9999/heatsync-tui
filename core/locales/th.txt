@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: ไม่ใช่ terminal — UI แชทต้องใช้ tty แบบโต้ตอบ\nรันตรง ๆ หรือใช้ subcommand ที่เขียนออก stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=ข้อความ (ไม่มีกราฟิก terminal)
-input.main_usage=heatsync-tui — multichat สดเรียงตามความฮอตใน terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        เปิด UI แชทบนช่องเหล่านั้น\n                                     (name, kick:name, yt:videoid หรือ url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        แสดงข้อความล่าสุด\n    search     ค้นหาในคลังแชท\n    hot, top   ช่องที่คึกคักที่สุดตอนนี้\n    login      เข้าสู่ระบบด้วย heatsync (แชท + mod, twitch และ kick)\n    login kick login เดียวกัน พร้อมวิธีเชื่อม kick\n    logout     ออกจากระบบและลืม login\n    lang       ดูหรือตั้งภาษา (auto, de, ja, …)\n    status     ใครเข้าสู่ระบบอยู่และทำอะไรได้บ้าง\n    probe      เช็กว่าช่องเข้าถึงได้\n    diag       ดัมพ์ข้อมูลวินิจฉัย\n    render-test  วาดลายทดสอบ emote/paint\n\nOPTIONS:\n    --mock     รันกับ feed จำลอง ไม่ใช้เครือข่าย\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — multichat สดเรียงตามความฮอตใน terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        เปิด UI แชทบนช่องเหล่านั้น\n                                     (name, kick:name, yt:@handle, yt:videoid หรือ url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        แสดงข้อความล่าสุด\n    search     ค้นหาในคลังแชท\n    hot, top   ช่องที่คึกคักที่สุดตอนนี้\n    login      เข้าสู่ระบบด้วย heatsync (แชท + mod, twitch และ kick)\n    login kick login เดียวกัน พร้อมวิธีเชื่อม kick\n    logout     ออกจากระบบและลืม login\n    lang       ดูหรือตั้งภาษา (auto, de, ja, …)\n    status     ใครเข้าสู่ระบบอยู่และทำอะไรได้บ้าง\n    probe      เช็กว่าช่องเข้าถึงได้\n    diag       ดัมพ์ข้อมูลวินิจฉัย\n    render-test  วาดลายทดสอบ emote/paint\n\nOPTIONS:\n    --mock     รันกับ feed จำลอง ไม่ใช้เครือข่าย\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=คุณถูกแบนจากช่องนี้
 input.notice_msg_channel_blocked=ช่องนี้บล็อกข้อความ
 input.notice_msg_channel_suspended=ช่องนี้ถูกระงับ
@@ -443,3 +443,5 @@ chain.no_thread=ข้อความนั้นไม่มีเธรด
 chain.cant_thread=ข้อความนั้นทำเธรดไม่ได้
 draw.h_thread=เธรด
 keys.thread=ในเคอร์เซอร์ข้อความ t เปิดเธรดตอบกลับของบรรทัด (t หรือ esc เพื่อย้อนกลับ)
+proto.yt_not_live=youtube: ตอนนี้ไม่ได้ไลฟ์
+proto.yt_chat_off=youtube: ปิดแชท

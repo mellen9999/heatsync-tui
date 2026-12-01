@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: ターミナルではありません — チャット UI には対話型の tty が必要です。\n直接実行するか、stdout に出力するサブコマンドを使ってください:\n\n{usage}
 input.main_tier_fb=フレームバッファ
 input.main_tier_text=テキスト (ターミナルグラフィックなし)
-input.main_usage=heatsync-tui — heat 順のライブ multichat をターミナルで\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        指定チャンネルでチャット UI を開く\n                                     (name, kick:name, yt:videoid または youtube の url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        最近のメッセージを表示\n    search     チャットアーカイブを検索\n    hot, top   今いちばん賑わうチャンネル\n    login      heatsync でログイン (チャット + mod、twitch と kick)\n    login kick 同じログイン、kick の連携手順つき\n    logout     ログアウトしてログイン情報を消す\n    lang       言語を表示/設定 (auto, de, ja, …)\n    status     ログイン中のユーザーとできること\n    probe      チャンネルに届くか確認\n    diag       診断情報を出力\n    render-test  emote/ペイントのテストパターンを描画\n\nOPTIONS:\n    --mock     ネットワークなしの疑似フィードで実行\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — heat 順のライブ multichat をターミナルで\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        指定チャンネルでチャット UI を開く\n                                     (name, kick:name, yt:@handle, yt:videoid または youtube の url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        最近のメッセージを表示\n    search     チャットアーカイブを検索\n    hot, top   今いちばん賑わうチャンネル\n    login      heatsync でログイン (チャット + mod、twitch と kick)\n    login kick 同じログイン、kick の連携手順つき\n    logout     ログアウトしてログイン情報を消す\n    lang       言語を表示/設定 (auto, de, ja, …)\n    status     ログイン中のユーザーとできること\n    probe      チャンネルに届くか確認\n    diag       診断情報を出力\n    render-test  emote/ペイントのテストパターンを描画\n\nOPTIONS:\n    --mock     ネットワークなしの疑似フィードで実行\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=このチャンネルから ban されています
 input.notice_msg_channel_blocked=チャンネルがメッセージをブロック中
 input.notice_msg_channel_suspended=チャンネルは停止中
@@ -443,3 +443,5 @@ chain.no_thread=その行にスレッドなし
 chain.cant_thread=その行はスレッド化できません
 draw.h_thread=スレッド
 keys.thread=メッセージカーソルで t を押すとその行の返信スレッドを開く (t か esc で戻る)
+proto.yt_not_live=youtube: 現在配信中ではありません
+proto.yt_chat_off=youtube: チャットはオフです

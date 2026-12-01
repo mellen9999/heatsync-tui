@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: bukan terminal — antarmuka chat butuh tty interaktif.\nJalankan langsung, atau pakai subperintah yang menulis ke stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=teks (tanpa grafis terminal)
-input.main_usage=heatsync-tui — multichat langsung berurutan keramaian, di terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        buka antarmuka chat di channel tersebut\n                                     (name, kick:name, yt:videoid atau url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        tampilkan pesan terbaru\n    search     cari di arsip chat\n    hot, top   channel paling ramai sekarang\n    login      login dengan heatsync (chat + mod, twitch dan kick)\n    login kick login yang sama, dengan cara menghubungkan kick\n    logout     logout dan lupakan login\n    lang       tampilkan atau atur bahasa (auto, de, ja, …)\n    status     siapa yang login dan apa yang bisa dilakukan\n    probe      cek apakah channel terjangkau\n    diag       tampilkan diagnostik\n    render-test  gambar pola uji emote/paint\n\nOPTIONS:\n    --mock     jalan dengan feed sintetis, tanpa jaringan\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — multichat langsung berurutan keramaian, di terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        buka antarmuka chat di channel tersebut\n                                     (name, kick:name, yt:@handle, yt:videoid atau url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        tampilkan pesan terbaru\n    search     cari di arsip chat\n    hot, top   channel paling ramai sekarang\n    login      login dengan heatsync (chat + mod, twitch dan kick)\n    login kick login yang sama, dengan cara menghubungkan kick\n    logout     logout dan lupakan login\n    lang       tampilkan atau atur bahasa (auto, de, ja, …)\n    status     siapa yang login dan apa yang bisa dilakukan\n    probe      cek apakah channel terjangkau\n    diag       tampilkan diagnostik\n    render-test  gambar pola uji emote/paint\n\nOPTIONS:\n    --mock     jalan dengan feed sintetis, tanpa jaringan\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=kamu diban dari channel ini
 input.notice_msg_channel_blocked=channel memblokir pesan
 input.notice_msg_channel_suspended=channel disuspend
@@ -443,3 +443,5 @@ chain.no_thread=tidak ada thread di baris itu
 chain.cant_thread=baris itu tidak bisa dijadikan thread
 draw.h_thread=utas
 keys.thread=di kursor pesan, t membuka utas balasan baris itu (t atau esc kembali)
+proto.yt_not_live=youtube: tidak sedang live
+proto.yt_chat_off=youtube: chat dimatikan

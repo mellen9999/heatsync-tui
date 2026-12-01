@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotet = {tier}
 input.main_no_tty=heatsync-tui: ei terminaali — chat-ui tarvitsee interaktiivisen ttyn.\nAja se suoraan tai käytä alikomentoa, joka kirjoittaa stdoutiin:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=teksti (ei terminaaligrafiikkaa)
-input.main_usage=heatsync-tui — kuumuusjärjestetty live-multichat terminaalissa\n\nKÄYTTÖ:\n    heatsync-tui [KANAVA...]         avaa chat-ui näillä kanavilla\n                                     (nimi, kick:nimi, yt:videoid tai youtube-url)\n    heatsync-tui <ALIKOMENTO>\n\nALIKOMENNOT:\n    log        tulosta viimeisimmät viestit\n    search     hae chat-arkistosta\n    hot, top   vilkkaimmat kanavat juuri nyt\n    login      kirjaudu heatsyncillä (chat + mod, twitch ja kick)\n    login kick sama kirjautuminen, ohjeella kickin yhdistämiseen\n    logout     kirjaudu ulos ja unohda kirjautuminen\n    lang       näytä tai aseta kieli (auto, de, ja, …)\n    status     kuka on kirjautunut ja mitä hän voi\n    probe      tarkista, että kanava tavoitetaan\n    diag       tulosta diagnostiikka\n    render-test  piirrä emote/paint-testikuvio\n\nVALITSIMET:\n    --mock     aja synteettisellä syötteellä, ilman verkkoa\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — kuumuusjärjestetty live-multichat terminaalissa\n\nKÄYTTÖ:\n    heatsync-tui [KANAVA...]         avaa chat-ui näillä kanavilla\n                                     (nimi, kick:nimi, yt:@handle, yt:videoid tai youtube-url)\n    heatsync-tui <ALIKOMENTO>\n\nALIKOMENNOT:\n    log        tulosta viimeisimmät viestit\n    search     hae chat-arkistosta\n    hot, top   vilkkaimmat kanavat juuri nyt\n    login      kirjaudu heatsyncillä (chat + mod, twitch ja kick)\n    login kick sama kirjautuminen, ohjeella kickin yhdistämiseen\n    logout     kirjaudu ulos ja unohda kirjautuminen\n    lang       näytä tai aseta kieli (auto, de, ja, …)\n    status     kuka on kirjautunut ja mitä hän voi\n    probe      tarkista, että kanava tavoitetaan\n    diag       tulosta diagnostiikka\n    render-test  piirrä emote/paint-testikuvio\n\nVALITSIMET:\n    --mock     aja synteettisellä syötteellä, ilman verkkoa\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=sinut on bannattu tältä kanavalta
 input.notice_msg_channel_blocked=kanava estää viestit
 input.notice_msg_channel_suspended=kanava on jäädytetty
@@ -443,3 +443,5 @@ chain.no_thread=tuolla rivillä ei ole ketjua
 chain.cant_thread=tuosta rivistä ei voi tehdä ketjua
 draw.h_thread=ketju
 keys.thread=viestikursorissa t avaa rivin vastausketjun (t tai esc takaisin)
+proto.yt_not_live=youtube: ei livenä juuri nyt
+proto.yt_chat_off=youtube: chat on pois päältä

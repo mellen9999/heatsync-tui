@@ -107,6 +107,8 @@ pub struct State {
     look: Instant,
     /// each open youtube tab's channel id, learned from the site.
     pub yt: crate::ytid::YtIds,
+    /// the video each open youtube handle tab shows right now (lowercase name → video id).
+    pub yt_video: HashMap<String, String>,
 }
 
 impl State {
@@ -120,6 +122,7 @@ impl State {
             was_down: false,
             look: Instant::now(),
             yt: crate::ytid::YtIds::new(),
+            yt_video: HashMap::new(),
             seed: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(1, |d| d.as_nanos() as u64 | 1),

@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync：emote = {tier}
 input.main_no_tty=heatsync-tui：不是終端機 — 聊天介面需要互動式 tty。\n請直接執行，或使用輸出到 stdout 的子命令：\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=文字（無終端機圖形）
-input.main_usage=heatsync-tui — 終端機裡依熱度排序的即時 multichat\n\n用法：\n    heatsync-tui [CHANNEL...]        在這些頻道上開啟聊天介面\n                                     (name、kick:name、yt:videoid 或 youtube 網址)\n    heatsync-tui <SUBCOMMAND>\n\n子命令：\n    log        列印最近的訊息\n    search     搜尋聊天存檔\n    hot, top   目前最熱鬧的頻道\n    login      用 heatsync 登入（聊天 + mod，twitch 和 kick）\n    login kick 同樣的登入，附帶 kick 連結方法\n    logout     登出並清除登入資訊\n    lang       顯示或設定語言 (auto, de, ja, …)\n    status     目前登入的帳號及其權限\n    probe      檢查頻道是否可連線\n    diag       匯出診斷資訊\n    render-test  繪製 emote/paint 測試圖樣\n\n選項：\n    --mock     使用模擬資料執行，無需網路\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — 終端機裡依熱度排序的即時 multichat\n\n用法：\n    heatsync-tui [CHANNEL...]        在這些頻道上開啟聊天介面\n                                     (name、kick:name、yt:@handle, yt:videoid 或 youtube 網址)\n    heatsync-tui <SUBCOMMAND>\n\n子命令：\n    log        列印最近的訊息\n    search     搜尋聊天存檔\n    hot, top   目前最熱鬧的頻道\n    login      用 heatsync 登入（聊天 + mod，twitch 和 kick）\n    login kick 同樣的登入，附帶 kick 連結方法\n    logout     登出並清除登入資訊\n    lang       顯示或設定語言 (auto, de, ja, …)\n    status     目前登入的帳號及其權限\n    probe      檢查頻道是否可連線\n    diag       匯出診斷資訊\n    render-test  繪製 emote/paint 測試圖樣\n\n選項：\n    --mock     使用模擬資料執行，無需網路\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=你已被此頻道封禁
 input.notice_msg_channel_blocked=頻道封鎖了訊息
 input.notice_msg_channel_suspended=頻道已被停權
@@ -443,3 +443,5 @@ chain.no_thread=該行沒有貼文串
 chain.cant_thread=該行無法建立貼文串
 draw.h_thread=主題串
 keys.thread=在訊息游標中，t 開啟該行的回覆主題串 (t 或 esc 返回)
+proto.yt_not_live=youtube: 目前未開播
+proto.yt_chat_off=youtube: 聊天已關閉

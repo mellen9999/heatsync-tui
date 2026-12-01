@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: inte en terminal — chatt-UI:t behöver en interaktiv tty.\nKör det direkt, eller använd ett underkommando som skriver till stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=text (ingen terminalgrafik)
-input.main_usage=heatsync-tui — värmesorterad live multichatt i terminalen\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        öppna chatt-UI:t på de kanalerna\n                                     (name, kick:name, yt:videoid eller en youtube-url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        skriv ut senaste meddelanden\n    search     sök i chattarkivet\n    hot, top   mest aktiva kanaler just nu\n    login      logga in med heatsync (chatt + mod, twitch och kick)\n    login kick samma inloggning, med hur man kopplar kick\n    logout     logga ut och glöm inloggningen\n    lang       visa eller ställ in språket (auto, de, ja, …)\n    status     vem som är inloggad och vad de kan\n    probe      kolla att en kanal går att nå\n    diag       dumpa diagnostik\n    render-test  rita emote/paint-testmönstret\n\nOPTIONS:\n    --mock     kör mot ett syntetiskt flöde, utan nätverk\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — värmesorterad live multichatt i terminalen\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        öppna chatt-UI:t på de kanalerna\n                                     (name, kick:name, yt:@handle, yt:videoid eller en youtube-url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        skriv ut senaste meddelanden\n    search     sök i chattarkivet\n    hot, top   mest aktiva kanaler just nu\n    login      logga in med heatsync (chatt + mod, twitch och kick)\n    login kick samma inloggning, med hur man kopplar kick\n    logout     logga ut och glöm inloggningen\n    lang       visa eller ställ in språket (auto, de, ja, …)\n    status     vem som är inloggad och vad de kan\n    probe      kolla att en kanal går att nå\n    diag       dumpa diagnostik\n    render-test  rita emote/paint-testmönstret\n\nOPTIONS:\n    --mock     kör mot ett syntetiskt flöde, utan nätverk\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=du är bannad från den här kanalen
 input.notice_msg_channel_blocked=kanalen blockerar meddelanden
 input.notice_msg_channel_suspended=kanalen är avstängd
@@ -443,3 +443,5 @@ chain.no_thread=ingen tråd på den raden
 chain.cant_thread=den raden kan inte bli en tråd
 draw.h_thread=tråd
 keys.thread=i meddelandemarkören öppnar t radens svarstråd (t eller esc går tillbaka)
+proto.yt_not_live=youtube: inte live just nu
+proto.yt_chat_off=youtube: chatten är av

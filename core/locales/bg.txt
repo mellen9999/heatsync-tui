@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: емоути = {tier}
 input.main_no_tty=heatsync-tui: не е терминал — чат интерфейсът иска интерактивен tty.\nПусни го директно или ползвай подкоманда, която пише в stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=текст (без терминална графика)
-input.main_usage=heatsync-tui — мултичат на живо, подреден по жега, в терминала\n\nУПОТРЕБА:\n    heatsync-tui [КАНАЛ...]          отваря чата с тези канали\n                                     (име, kick:име, yt:videoid или youtube url)\n    heatsync-tui <ПОДКОМАНДА>\n\nПОДКОМАНДИ:\n    log        покажи последни съобщения\n    search     търси в чат архива\n    hot, top   най-натоварените канали сега\n    login      вход с heatsync (чат + мод, twitch и kick)\n    login kick същият вход, с насоки за свързване на kick\n    logout     изход и забравяне на входа\n    lang       покажи или задай езика (auto, de, ja, …)\n    status     кой е влязъл и какво може\n    probe      провери дали каналът е достъпен\n    diag       изкарай диагностика\n    render-test  нарисувай тестовия образец за емоути/бои\n\nОПЦИИ:\n    --mock     работи със синтетичен поток, без мрежа\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — мултичат на живо, подреден по жега, в терминала\n\nУПОТРЕБА:\n    heatsync-tui [КАНАЛ...]          отваря чата с тези канали\n                                     (име, kick:име, yt:@handle, yt:videoid или youtube url)\n    heatsync-tui <ПОДКОМАНДА>\n\nПОДКОМАНДИ:\n    log        покажи последни съобщения\n    search     търси в чат архива\n    hot, top   най-натоварените канали сега\n    login      вход с heatsync (чат + мод, twitch и kick)\n    login kick същият вход, с насоки за свързване на kick\n    logout     изход и забравяне на входа\n    lang       покажи или задай езика (auto, de, ja, …)\n    status     кой е влязъл и какво може\n    probe      провери дали каналът е достъпен\n    diag       изкарай диагностика\n    render-test  нарисувай тестовия образец за емоути/бои\n\nОПЦИИ:\n    --mock     работи със синтетичен поток, без мрежа\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=баннат си от този канал
 input.notice_msg_channel_blocked=каналът блокира съобщения
 input.notice_msg_channel_suspended=каналът е спрян
@@ -443,3 +443,5 @@ chain.no_thread=този ред няма нишка
 chain.cant_thread=този ред не може да става нишка
 draw.h_thread=нишка
 keys.thread=в курсора на съобщения t отваря нишката на реда (t или esc — назад)
+proto.yt_not_live=youtube: не е на живо в момента
+proto.yt_chat_off=youtube: чатът е изключен

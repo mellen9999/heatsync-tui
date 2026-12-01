@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: 터미널이 아니에요 — 채팅 UI 는 대화형 tty 가 필요해요.\n직접 실행하거나 stdout 으로 출력하는 하위 명령을 쓰세요:\n\n{usage}
 input.main_tier_fb=프레임버퍼
 input.main_tier_text=텍스트 (터미널 그래픽 없음)
-input.main_usage=heatsync-tui — heat 순으로 정렬된 라이브 multichat, 터미널에서\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        해당 채널로 채팅 UI 열기\n                                     (name, kick:name, yt:videoid 또는 youtube url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        최근 메시지 출력\n    search     채팅 아카이브 검색\n    hot, top   지금 가장 바쁜 채널\n    login      heatsync 로 로그인 (채팅 + mod, twitch 와 kick)\n    login kick 같은 로그인, kick 연결 방법 포함\n    logout     로그아웃하고 로그인 정보 삭제\n    lang       언어 보기/설정 (auto, de, ja, …)\n    status     로그인한 사람과 할 수 있는 것\n    probe      채널에 연결되는지 확인\n    diag       진단 정보 출력\n    render-test  emote/페인트 테스트 패턴 그리기\n\nOPTIONS:\n    --mock     네트워크 없이 가짜 피드로 실행\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — heat 순으로 정렬된 라이브 multichat, 터미널에서\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        해당 채널로 채팅 UI 열기\n                                     (name, kick:name, yt:@handle, yt:videoid 또는 youtube url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        최근 메시지 출력\n    search     채팅 아카이브 검색\n    hot, top   지금 가장 바쁜 채널\n    login      heatsync 로 로그인 (채팅 + mod, twitch 와 kick)\n    login kick 같은 로그인, kick 연결 방법 포함\n    logout     로그아웃하고 로그인 정보 삭제\n    lang       언어 보기/설정 (auto, de, ja, …)\n    status     로그인한 사람과 할 수 있는 것\n    probe      채널에 연결되는지 확인\n    diag       진단 정보 출력\n    render-test  emote/페인트 테스트 패턴 그리기\n\nOPTIONS:\n    --mock     네트워크 없이 가짜 피드로 실행\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=이 채널에서 ban 됐어요
 input.notice_msg_channel_blocked=채널이 메시지를 막고 있어요
 input.notice_msg_channel_suspended=채널이 정지됐어요
@@ -443,3 +443,5 @@ chain.no_thread=그 줄에 스레드 없음
 chain.cant_thread=그 줄은 스레드로 볼 수 없음
 draw.h_thread=스레드
 keys.thread=메시지 커서에서 t 로 그 줄의 답글 스레드 열기 (t 또는 esc 로 돌아가기)
+proto.yt_not_live=youtube: 지금 라이브 아님
+proto.yt_chat_off=youtube: 채팅이 꺼져 있어요

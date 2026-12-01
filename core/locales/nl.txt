@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: geen terminal — de chat-ui heeft een interactieve tty nodig.\nStart het direct, of gebruik een subcommando dat naar stdout schrijft:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=tekst (geen terminalgrafiek)
-input.main_usage=heatsync-tui — op hitte gesorteerde live multichat in de terminal\n\nGEBRUIK:\n    heatsync-tui [KANAAL...]         open de chat-ui op die kanalen\n                                     (naam, kick:naam, yt:videoid of een youtube-url)\n    heatsync-tui <SUBCOMMANDO>\n\nSUBCOMMANDO'S:\n    log        toon recente berichten\n    search     doorzoek het chatarchief\n    hot, top   drukste kanalen nu\n    login      inloggen met heatsync (chat + mod, twitch en kick)\n    login kick dezelfde login, met uitleg om kick te koppelen\n    logout     uitloggen en de login vergeten\n    lang       taal tonen of instellen (auto, de, ja, …)\n    status     wie is ingelogd en wat die kan\n    probe      check of een kanaal bereikbaar is\n    diag       diagnose uitvoeren\n    render-test  teken het emote/paint-testpatroon\n\nOPTIES:\n    --mock     draai op een synthetische feed, zonder netwerk\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — op hitte gesorteerde live multichat in de terminal\n\nGEBRUIK:\n    heatsync-tui [KANAAL...]         open de chat-ui op die kanalen\n                                     (naam, kick:naam, yt:@handle, yt:videoid of een youtube-url)\n    heatsync-tui <SUBCOMMANDO>\n\nSUBCOMMANDO'S:\n    log        toon recente berichten\n    search     doorzoek het chatarchief\n    hot, top   drukste kanalen nu\n    login      inloggen met heatsync (chat + mod, twitch en kick)\n    login kick dezelfde login, met uitleg om kick te koppelen\n    logout     uitloggen en de login vergeten\n    lang       taal tonen of instellen (auto, de, ja, …)\n    status     wie is ingelogd en wat die kan\n    probe      check of een kanaal bereikbaar is\n    diag       diagnose uitvoeren\n    render-test  teken het emote/paint-testpatroon\n\nOPTIES:\n    --mock     draai op een synthetische feed, zonder netwerk\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=je bent gebanned in dit kanaal
 input.notice_msg_channel_blocked=kanaal blokkeert berichten
 input.notice_msg_channel_suspended=kanaal is geschorst
@@ -443,3 +443,5 @@ chain.no_thread=geen thread bij die regel
 chain.cant_thread=die regel kan geen thread worden
 draw.h_thread=thread
 keys.thread=in de berichtencursor opent t de antwoord-thread van de regel (t of esc gaat terug)
+proto.yt_not_live=youtube: nu niet live
+proto.yt_chat_off=youtube: chat staat uit

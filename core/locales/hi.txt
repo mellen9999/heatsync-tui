@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: terminal नहीं है — चैट UI को interactive tty चाहिए।\nसीधे चलाओ, या stdout पर लिखने वाला subcommand इस्तेमाल करो:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=टेक्स्ट (terminal graphics नहीं)
-input.main_usage=heatsync-tui — terminal में heat के हिसाब से live multichat\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        इन चैनलों पर चैट UI खोलो\n                                     (name, kick:name, yt:videoid या youtube url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        हाल के मैसेज छापो\n    search     चैट archive में खोजो\n    hot, top   अभी सबसे व्यस्त चैनल\n    login      heatsync से login (चैट + mod, twitch और kick)\n    login kick वही login, kick लिंक करने के तरीके के साथ\n    logout     logout करो और login भूल जाओ\n    lang       भाषा देखो या सेट करो (auto, de, ja, …)\n    status     कौन login है और क्या कर सकता है\n    probe      जाँचो कि चैनल तक पहुँच है\n    diag       diagnostics निकालो\n    render-test  emote/paint test pattern बनाओ\n\nOPTIONS:\n    --mock     नकली feed पर चलाओ, नेटवर्क नहीं\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — terminal में heat के हिसाब से live multichat\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        इन चैनलों पर चैट UI खोलो\n                                     (name, kick:name, yt:@handle, yt:videoid या youtube url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        हाल के मैसेज छापो\n    search     चैट archive में खोजो\n    hot, top   अभी सबसे व्यस्त चैनल\n    login      heatsync से login (चैट + mod, twitch और kick)\n    login kick वही login, kick लिंक करने के तरीके के साथ\n    logout     logout करो और login भूल जाओ\n    lang       भाषा देखो या सेट करो (auto, de, ja, …)\n    status     कौन login है और क्या कर सकता है\n    probe      जाँचो कि चैनल तक पहुँच है\n    diag       diagnostics निकालो\n    render-test  emote/paint test pattern बनाओ\n\nOPTIONS:\n    --mock     नकली feed पर चलाओ, नेटवर्क नहीं\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=तुम इस चैनल से banned हो
 input.notice_msg_channel_blocked=चैनल मैसेज ब्लॉक कर रहा है
 input.notice_msg_channel_suspended=चैनल suspend है
@@ -443,3 +443,5 @@ chain.no_thread=उस लाइन पर कोई थ्रेड नही�
 chain.cant_thread=उस लाइन का थ्रेड नहीं बन सकता
 draw.h_thread=थ्रेड
 keys.thread=संदेश कर्सर में, t पंक्ति का उत्तर थ्रेड खोलता है (t या esc से वापस)
+proto.yt_not_live=youtube: अभी लाइव नहीं
+proto.yt_chat_off=youtube: चैट बंद है

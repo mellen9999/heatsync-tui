@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: není terminál — chat UI potřebuje interaktivní tty.\nSpusť ho přímo, nebo použij podpříkaz, který píše na stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=text (bez terminálové grafiky)
-input.main_usage=heatsync-tui — živý multichat řazený podle žáru v terminálu\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        otevře chat UI s těmito kanály\n                                     (name, kick:name, yt:videoid nebo youtube url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        vypíše poslední zprávy\n    search     hledá v archivu chatu\n    hot, top   nejživější kanály právě teď\n    login      přihlášení přes heatsync (chat + mod, twitch a kick)\n    login kick stejné přihlášení, s návodem k propojení kicku\n    logout     odhlásí a zapomene přihlášení\n    lang       ukáže nebo nastaví jazyk (auto, de, ja, …)\n    status     kdo je přihlášen a co smí\n    probe      ověří, že je kanál dostupný\n    diag       vypíše diagnostiku\n    render-test  nakreslí testovací vzor emote/paint\n\nOPTIONS:\n    --mock     běží na syntetickém feedu, bez sítě\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — živý multichat řazený podle žáru v terminálu\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        otevře chat UI s těmito kanály\n                                     (name, kick:name, yt:@handle, yt:videoid nebo youtube url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        vypíše poslední zprávy\n    search     hledá v archivu chatu\n    hot, top   nejživější kanály právě teď\n    login      přihlášení přes heatsync (chat + mod, twitch a kick)\n    login kick stejné přihlášení, s návodem k propojení kicku\n    logout     odhlásí a zapomene přihlášení\n    lang       ukáže nebo nastaví jazyk (auto, de, ja, …)\n    status     kdo je přihlášen a co smí\n    probe      ověří, že je kanál dostupný\n    diag       vypíše diagnostiku\n    render-test  nakreslí testovací vzor emote/paint\n\nOPTIONS:\n    --mock     běží na syntetickém feedu, bez sítě\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=máš v tomto kanálu ban
 input.notice_msg_channel_blocked=kanál blokuje zprávy
 input.notice_msg_channel_suspended=kanál je pozastaven
@@ -443,3 +443,5 @@ chain.no_thread=tento řádek nemá vlákno
 chain.cant_thread=z tohoto řádku nejde vlákno
 draw.h_thread=vlákno
 keys.thread=v kurzoru zpráv t otevře vlákno řádku (t nebo esc zpět)
+proto.yt_not_live=youtube: teď není živě
+proto.yt_chat_off=youtube: chat je vypnutý

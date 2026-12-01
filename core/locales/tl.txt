@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: hindi terminal — kailangan ng chat UI ng interactive tty.\nPatakbuhin nang direkta, o gumamit ng subcommand na sumusulat sa stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=text (walang terminal graphics)
-input.main_usage=heatsync-tui — live multichat na nakaayos ayon sa init, sa terminal\n\nGAMIT:\n    heatsync-tui [CHANNEL...]        buksan ang chat UI sa mga channel na iyon\n                                     (name, kick:name, yt:videoid o youtube url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        ipakita ang mga kamakailang mensahe\n    search     maghanap sa chat archive\n    hot, top   pinakaabalang mga channel ngayon\n    login      mag-login gamit ang heatsync (chat + mod, twitch at kick)\n    login kick parehong login, may gabay sa pag-link ng kick\n    logout     mag-logout at kalimutan ang login\n    lang       ipakita o itakda ang wika (auto, de, ja, …)\n    status     sino ang naka-login at ano ang kaya nila\n    probe      tingnan kung maaabot ang isang channel\n    diag       i-dump ang diagnostics\n    render-test  iguhit ang test pattern ng emote/paint\n\nOPTIONS:\n    --mock     tumakbo sa synthetic feed, walang network\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — live multichat na nakaayos ayon sa init, sa terminal\n\nGAMIT:\n    heatsync-tui [CHANNEL...]        buksan ang chat UI sa mga channel na iyon\n                                     (name, kick:name, yt:@handle, yt:videoid o youtube url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        ipakita ang mga kamakailang mensahe\n    search     maghanap sa chat archive\n    hot, top   pinakaabalang mga channel ngayon\n    login      mag-login gamit ang heatsync (chat + mod, twitch at kick)\n    login kick parehong login, may gabay sa pag-link ng kick\n    logout     mag-logout at kalimutan ang login\n    lang       ipakita o itakda ang wika (auto, de, ja, …)\n    status     sino ang naka-login at ano ang kaya nila\n    probe      tingnan kung maaabot ang isang channel\n    diag       i-dump ang diagnostics\n    render-test  iguhit ang test pattern ng emote/paint\n\nOPTIONS:\n    --mock     tumakbo sa synthetic feed, walang network\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=naka-ban ka sa channel na ito
 input.notice_msg_channel_blocked=bina-block ng channel ang mga mensahe
 input.notice_msg_channel_suspended=suspendido ang channel
@@ -443,3 +443,5 @@ chain.no_thread=walang thread sa linyang iyon
 chain.cant_thread=hindi ma-thread ang linyang iyon
 draw.h_thread=thread
 keys.thread=sa message cursor, binubuksan ng t ang reply thread ng linya (t o esc para bumalik)
+proto.yt_not_live=youtube: hindi live ngayon
+proto.yt_chat_off=youtube: patay ang chat

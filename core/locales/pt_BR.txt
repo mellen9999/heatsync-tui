@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: não é um terminal — a interface de chat precisa de um tty interativo.\nRode direto, ou use um subcomando que escreve no stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=texto (sem gráficos no terminal)
-input.main_usage=heatsync-tui — multichat ao vivo ordenado por calor, no terminal\n\nUSO:\n    heatsync-tui [CANAL...]          abre o chat nesses canais\n                                     (nome, kick:nome, yt:videoid ou uma url do youtube)\n    heatsync-tui <SUBCOMANDO>\n\nSUBCOMANDOS:\n    log        mostra mensagens recentes\n    search     busca no arquivo do chat\n    hot, top   canais mais movimentados agora\n    login      entra com o heatsync (chat + mod, twitch e kick)\n    login kick mesmo login, com como vincular a kick\n    logout     sai e esquece o login\n    lang       mostra ou define o idioma (auto, de, ja, …)\n    status     quem está logado e o que pode fazer\n    probe      verifica se um canal está acessível\n    diag       despeja diagnósticos\n    render-test  desenha o padrão de teste de emotes/paints\n\nOPÇÕES:\n    --mock     usa um feed sintético, sem rede\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — multichat ao vivo ordenado por calor, no terminal\n\nUSO:\n    heatsync-tui [CANAL...]          abre o chat nesses canais\n                                     (nome, kick:nome, yt:@handle, yt:videoid ou uma url do youtube)\n    heatsync-tui <SUBCOMANDO>\n\nSUBCOMANDOS:\n    log        mostra mensagens recentes\n    search     busca no arquivo do chat\n    hot, top   canais mais movimentados agora\n    login      entra com o heatsync (chat + mod, twitch e kick)\n    login kick mesmo login, com como vincular a kick\n    logout     sai e esquece o login\n    lang       mostra ou define o idioma (auto, de, ja, …)\n    status     quem está logado e o que pode fazer\n    probe      verifica se um canal está acessível\n    diag       despeja diagnósticos\n    render-test  desenha o padrão de teste de emotes/paints\n\nOPÇÕES:\n    --mock     usa um feed sintético, sem rede\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=você está banido deste canal
 input.notice_msg_channel_blocked=o canal está bloqueando mensagens
 input.notice_msg_channel_suspended=o canal está suspenso
@@ -443,3 +443,5 @@ chain.no_thread=sem thread nessa linha
 chain.cant_thread=essa linha não pode virar thread
 draw.h_thread=tópico
 keys.thread=no cursor de mensagens, t abre o tópico de respostas da linha (t ou esc volta)
+proto.yt_not_live=youtube: não está ao vivo agora
+proto.yt_chat_off=youtube: o chat está desligado

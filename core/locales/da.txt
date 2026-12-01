@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: ikke en terminal — chat-UI'et kræver en interaktiv tty.\nKør det direkte, eller brug en underkommando, der skriver til stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=tekst (ingen terminalgrafik)
-input.main_usage=heatsync-tui — varmesorteret live multichat i terminalen\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        åbn chat-UI'et på disse kanaler\n                                     (name, kick:name, yt:videoid eller en youtube-url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        print seneste beskeder\n    search     søg i chatarkivet\n    hot, top   travleste kanaler lige nu\n    login      log ind med heatsync (chat + mod, twitch og kick)\n    login kick samme login, med hvordan man forbinder kick\n    logout     log ud og glem loginet\n    lang       vis eller sæt sproget (auto, de, ja, …)\n    status     hvem der er logget ind og hvad de kan\n    probe      tjek at en kanal kan nås\n    diag       dump diagnostik\n    render-test  tegn emote/paint-testmønstret\n\nOPTIONS:\n    --mock     kør mod en syntetisk feed, uden netværk\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — varmesorteret live multichat i terminalen\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        åbn chat-UI'et på disse kanaler\n                                     (name, kick:name, yt:@handle, yt:videoid eller en youtube-url)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        print seneste beskeder\n    search     søg i chatarkivet\n    hot, top   travleste kanaler lige nu\n    login      log ind med heatsync (chat + mod, twitch og kick)\n    login kick samme login, med hvordan man forbinder kick\n    logout     log ud og glem loginet\n    lang       vis eller sæt sproget (auto, de, ja, …)\n    status     hvem der er logget ind og hvad de kan\n    probe      tjek at en kanal kan nås\n    diag       dump diagnostik\n    render-test  tegn emote/paint-testmønstret\n\nOPTIONS:\n    --mock     kør mod en syntetisk feed, uden netværk\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=du er bannet fra denne kanal
 input.notice_msg_channel_blocked=kanalen blokerer beskeder
 input.notice_msg_channel_suspended=kanalen er suspenderet
@@ -443,3 +443,5 @@ chain.no_thread=ingen tråd på den linje
 chain.cant_thread=den linje kan ikke blive en tråd
 draw.h_thread=tråd
 keys.thread=i beskedmarkøren åbner t linjens tråd (t eller esc går tilbage)
+proto.yt_not_live=youtube: ikke live lige nu
+proto.yt_chat_off=youtube: chatten er slået fra

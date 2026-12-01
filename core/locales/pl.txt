@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotki = {tier}
 input.main_no_tty=heatsync-tui: to nie terminal — czat UI wymaga interaktywnego tty.\nUruchom go bezpośrednio albo użyj podkomendy piszącej na stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=tekst (bez grafiki terminala)
-input.main_usage=heatsync-tui — multichat na żywo sortowany wg żaru, w terminalu\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        otwiera czat UI na tych kanałach\n                                     (name, kick:name, yt:videoid lub url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        wypisuje ostatnie wiadomości\n    search     przeszukuje archiwum czatu\n    hot, top   najgorętsze kanały teraz\n    login      logowanie przez heatsync (czat + mod, twitch i kick)\n    login kick to samo logowanie, z instrukcją łączenia kicka\n    logout     wylogowuje i zapomina logowanie\n    lang       pokazuje lub ustawia język (auto, de, ja, …)\n    status     kto jest zalogowany i co może\n    probe      sprawdza, czy kanał jest osiągalny\n    diag       zrzuca diagnostykę\n    render-test  rysuje wzór testowy emotek/paint\n\nOPTIONS:\n    --mock     działa na sztucznym feedzie, bez sieci\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — multichat na żywo sortowany wg żaru, w terminalu\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        otwiera czat UI na tych kanałach\n                                     (name, kick:name, yt:@handle, yt:videoid lub url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        wypisuje ostatnie wiadomości\n    search     przeszukuje archiwum czatu\n    hot, top   najgorętsze kanały teraz\n    login      logowanie przez heatsync (czat + mod, twitch i kick)\n    login kick to samo logowanie, z instrukcją łączenia kicka\n    logout     wylogowuje i zapomina logowanie\n    lang       pokazuje lub ustawia język (auto, de, ja, …)\n    status     kto jest zalogowany i co może\n    probe      sprawdza, czy kanał jest osiągalny\n    diag       zrzuca diagnostykę\n    render-test  rysuje wzór testowy emotek/paint\n\nOPTIONS:\n    --mock     działa na sztucznym feedzie, bez sieci\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=masz bana na tym kanale
 input.notice_msg_channel_blocked=kanał blokuje wiadomości
 input.notice_msg_channel_suspended=kanał jest zawieszony
@@ -443,3 +443,5 @@ chain.no_thread=brak wątku przy tej linii
 chain.cant_thread=tej linii nie da się wątkować
 draw.h_thread=wątek
 keys.thread=w kursorze wiadomości t otwiera wątek odpowiedzi do wiersza (t lub esc wraca)
+proto.yt_not_live=youtube: teraz nie na żywo
+proto.yt_chat_off=youtube: czat jest wyłączony

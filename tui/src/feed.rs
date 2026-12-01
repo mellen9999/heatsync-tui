@@ -479,6 +479,9 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::FollowHistory(h) => special::follow_history(app, h),
             ChatEvent::FollowColors(c) => special::follow_colors(app, c),
             ChatEvent::Pin(p, c, pin) => set_pin(app, p, &c, pin),
+            ChatEvent::YtVideo { key, video } => {
+                app.refresh.yt_video.insert(key.to_ascii_lowercase(), video);
+            }
             ChatEvent::Room(c, r) => {
                 for l in app.rooms.update(&c, r) {
                     deliver(app, l, now);

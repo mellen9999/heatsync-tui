@@ -3,7 +3,7 @@ use crate::feed::{spawn_emote_fetch, spawn_history, spawn_pin};
 use crate::net::Sub;
 use crate::pager::Step;
 use crate::{hsauth, key, modcmd, net, picker, special, talk};
-use crate::{parse_sub, parse_tab, save_state, yt_video_id};
+use crate::{parse_sub, parse_tab, save_state, yt_name};
 use crossterm::event::{KeyCode, KeyModifiers};
 use heatsync_core::complete::Completion;
 use heatsync_core::i18n::{tr, trf};
@@ -693,9 +693,9 @@ fn slot_apply(app: &mut App, p: Platform) {
     if app.channels.is_empty() {
         return;
     }
-    // a pasted youtube url still means its video id, same as the join prompt.
+    // a pasted youtube url still means its video id or handle, same as the join prompt.
     let new = match p {
-        Platform::Youtube if !raw.is_empty() => yt_video_id(&raw),
+        Platform::Youtube if !raw.is_empty() => yt_name(&raw),
         _ => raw,
     };
     let i = app.manage_cursor.min(app.channels.len() - 1);

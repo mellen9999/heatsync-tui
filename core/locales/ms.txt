@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: bukan terminal — UI sembang perlukan tty interaktif.\nJalankan terus, atau guna subarahan yang menulis ke stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=teks (tiada grafik terminal)
-input.main_usage=heatsync-tui — multichat live disusun ikut heat dalam terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        buka UI sembang pada saluran itu\n                                     (name, kick:name, yt:videoid atau url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        cetak mesej terkini\n    search     cari dalam arkib sembang\n    hot, top   saluran paling sibuk sekarang\n    login      log masuk dengan heatsync (sembang + mod, twitch dan kick)\n    login kick log masuk sama, dengan cara pautkan kick\n    logout     log keluar dan lupakan log masuk\n    lang       papar atau tetapkan bahasa (auto, de, ja, …)\n    status     siapa yang log masuk dan apa boleh dibuat\n    probe      semak saluran boleh dicapai\n    diag       longgok diagnostik\n    render-test  lukis corak ujian emote/paint\n\nOPTIONS:\n    --mock     jalan dengan suapan tiruan, tanpa rangkaian\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — multichat live disusun ikut heat dalam terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        buka UI sembang pada saluran itu\n                                     (name, kick:name, yt:@handle, yt:videoid atau url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        cetak mesej terkini\n    search     cari dalam arkib sembang\n    hot, top   saluran paling sibuk sekarang\n    login      log masuk dengan heatsync (sembang + mod, twitch dan kick)\n    login kick log masuk sama, dengan cara pautkan kick\n    logout     log keluar dan lupakan log masuk\n    lang       papar atau tetapkan bahasa (auto, de, ja, …)\n    status     siapa yang log masuk dan apa boleh dibuat\n    probe      semak saluran boleh dicapai\n    diag       longgok diagnostik\n    render-test  lukis corak ujian emote/paint\n\nOPTIONS:\n    --mock     jalan dengan suapan tiruan, tanpa rangkaian\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=anda di-ban dari saluran ini
 input.notice_msg_channel_blocked=saluran menyekat mesej
 input.notice_msg_channel_suspended=saluran digantung
@@ -443,3 +443,5 @@ chain.no_thread=tiada thread pada baris itu
 chain.cant_thread=baris itu tak boleh dijadikan thread
 draw.h_thread=utas
 keys.thread=dalam kursor mesej, t membuka utas balasan baris itu (t atau esc untuk kembali)
+proto.yt_not_live=youtube: tidak live sekarang
+proto.yt_chat_off=youtube: sembang dimatikan

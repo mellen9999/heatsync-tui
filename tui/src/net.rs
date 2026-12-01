@@ -82,6 +82,11 @@ pub enum ChatEvent {
     FollowColors(Vec<(String, String)>),
     /// a channel pin was set / cleared.
     Pin(Platform, String, Option<heatsync_core::Pin>),
+    /// a youtube handle tab's stream resolved to this video (its emote room hangs off it).
+    YtVideo {
+        key: String,
+        video: String,
+    },
     /// a twitch channel's chat modes (roomstate).
     Room(String, proto::RoomState),
     /// a mention hit, whisper, DM or feed row for a virtual tab.
@@ -165,6 +170,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::FollowColors(c) => tx.send(ChatEvent::FollowColors(c)).is_ok(),
         Event::Pin(p, c, pin) => tx.send(ChatEvent::Pin(p, c, pin)).is_ok(),
         Event::Room(c, r) => tx.send(ChatEvent::Room(c, r)).is_ok(),
+        Event::YtStatus { line, .. } => line.is_none_or(|l| tx.send(ChatEvent::Line(l)).is_ok()),
         Event::Pong | Event::Ignore => true,
     }
 }
@@ -240,6 +246,7 @@ fn session(
             .ok()
     });
     let mut last_hb = Instant::now();
+    let mut live = crate::ytlive::YtLive::default();
     loop {
         // wake at the queue's cadence while frames wait, idle cadence otherwise.
         if fast == queue.is_empty() {
@@ -254,6 +261,33 @@ fn session(
                 if let Some(f) = frame_log.as_mut() {
                     log_frame(f, t.as_str(), &ev);
                 }
+                // a handle's status line shows once per change, and its video is remembered
+                let ev = match ev {
+                    proto::Event::YtStatus {
+                        key,
+                        video,
+                        status,
+                        line,
+                    } => {
+                        let show = live.note(&key, &video, &status, Instant::now());
+                        if status == "connected"
+                            && !video.is_empty()
+                            && heatsync_core::ytname::kind(&key)
+                                != heatsync_core::ytname::Kind::Video
+                            && tx
+                                .send(ChatEvent::YtVideo {
+                                    key: key.clone(),
+                                    video: video.clone(),
+                                })
+                                .is_err()
+                        {
+                            return SessionEnd::ReceiverGone;
+                        }
+                        line.filter(|_| show)
+                            .map_or(proto::Event::Ignore, proto::Event::Chat)
+                    }
+                    other => other,
+                };
                 if !forward(ev, tx) {
                     return SessionEnd::ReceiverGone;
                 }
@@ -297,11 +331,17 @@ fn session(
                     channel,
                     text,
                 } => {
+                    // a handle sends to the stream it is showing now; none = nobody to hear it
+                    let Some(video) = live.video(&channel) else {
+                        let error = Some(heatsync_core::i18n::tr("proto.yt_not_live").to_string());
+                        if tx.send(ChatEvent::SendResult { ok: false, error }).is_err() {
+                            return SessionEnd::ReceiverGone;
+                        }
+                        continue;
+                    };
                     *req += 1;
                     if ws
-                        .send(WsMsg::Text(
-                            proto::send_youtube(&channel, &text, *req).into(),
-                        ))
+                        .send(WsMsg::Text(proto::send_youtube(video, &text, *req).into()))
                         .is_err()
                     {
                         return SessionEnd::Dropped;
@@ -321,7 +361,14 @@ fn session(
                 }
                 Outbound::Part { platform, channel } => {
                     subs.retain(|(p, c)| !(*p == platform && c == &channel));
-                    proto::part(platform, &channel)
+                    if platform == Platform::Youtube {
+                        live.leave(&channel)
+                            .map(|v| proto::part_video(&v))
+                            .into_iter()
+                            .collect()
+                    } else {
+                        proto::part(platform, &channel)
+                    }
                 }
                 Outbound::Feed(on) => {
                     *feed = on;
@@ -333,6 +380,16 @@ fn session(
                 }
             };
             queue.extend(frames);
+        }
+
+        // a handle that is not live is asked again now and then: it lights up by itself
+        let open: Vec<&str> = subs
+            .iter()
+            .filter(|(p, _)| *p == Platform::Youtube)
+            .map(|(_, c)| c.as_str())
+            .collect();
+        if let Some(name) = live.due(&open, Instant::now()) {
+            queue.extend(proto::join(Platform::Youtube, &name));
         }
 
         if last_frame.elapsed() >= FRAME_GAP {

@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: эмоуты = {tier}
 input.main_no_tty=heatsync-tui: это не терминал — чату нужен интерактивный tty.\nЗапусти напрямую или используй подкоманду, которая пишет в stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=текст (без графики терминала)
-input.main_usage=heatsync-tui — мультичат вживую, отсортированный по жару, в терминале\n\nИСПОЛЬЗОВАНИЕ:\n    heatsync-tui [КАНАЛ...]          открыть чат на этих каналах\n                                     (имя, kick:имя, yt:videoid или youtube url)\n    heatsync-tui <ПОДКОМАНДА>\n\nПОДКОМАНДЫ:\n    log        показать последние сообщения\n    search     искать в архиве чата\n    hot, top   самые активные каналы сейчас\n    login      войти через heatsync (чат + мод, twitch и kick)\n    login kick тот же вход, с подсказкой как привязать kick\n    logout     выйти и забыть вход\n    lang       показать или задать язык (auto, de, ja, …)\n    status     кто вошёл и что может\n    probe      проверить доступность канала\n    diag       вывести диагностику\n    render-test  нарисовать тестовую сетку эмоутов/красок\n\nОПЦИИ:\n    --mock     работать на синтетической ленте, без сети\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — мультичат вживую, отсортированный по жару, в терминале\n\nИСПОЛЬЗОВАНИЕ:\n    heatsync-tui [КАНАЛ...]          открыть чат на этих каналах\n                                     (имя, kick:имя, yt:@handle, yt:videoid или youtube url)\n    heatsync-tui <ПОДКОМАНДА>\n\nПОДКОМАНДЫ:\n    log        показать последние сообщения\n    search     искать в архиве чата\n    hot, top   самые активные каналы сейчас\n    login      войти через heatsync (чат + мод, twitch и kick)\n    login kick тот же вход, с подсказкой как привязать kick\n    logout     выйти и забыть вход\n    lang       показать или задать язык (auto, de, ja, …)\n    status     кто вошёл и что может\n    probe      проверить доступность канала\n    diag       вывести диагностику\n    render-test  нарисовать тестовую сетку эмоутов/красок\n\nОПЦИИ:\n    --mock     работать на синтетической ленте, без сети\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=ты забанен в этом канале
 input.notice_msg_channel_blocked=канал блокирует сообщения
 input.notice_msg_channel_suspended=канал приостановлен
@@ -443,3 +443,5 @@ chain.no_thread=у этой строки нет треда
 chain.cant_thread=эту строку нельзя развернуть в тред
 draw.h_thread=ветка
 keys.thread=в курсоре сообщений t открывает ветку ответов строки (t или esc — назад)
+proto.yt_not_live=youtube: сейчас не в эфире
+proto.yt_chat_off=youtube: чат выключен

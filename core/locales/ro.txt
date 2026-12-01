@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: nu e terminal — interfața de chat cere un tty interactiv.\nRulează-l direct sau folosește o subcomandă care scrie în stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=text (fără grafică în terminal)
-input.main_usage=heatsync-tui — multichat live sortat după căldură, în terminal\n\nFOLOSIRE:\n    heatsync-tui [CHANNEL...]        deschide interfața de chat pe aceste canale\n                                     (nume, kick:nume, yt:videoid sau url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMENZI:\n    log        afișează mesajele recente\n    search     caută în arhiva de chat\n    hot, top   cele mai active canale acum\n    login      autentificare cu heatsync (chat + mod, twitch și kick)\n    login kick aceeași autentificare, cu pașii pentru kick\n    logout     deconectare și uitarea autentificării\n    lang       arată sau setează limba (auto, de, ja, …)\n    status     cine e autentificat și ce poate face\n    probe      verifică dacă un canal e accesibil\n    diag       afișează diagnosticele\n    render-test  desenează modelul de test emote/paint\n\nOPȚIUNI:\n    --mock     rulează pe un feed sintetic, fără rețea\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — multichat live sortat după căldură, în terminal\n\nFOLOSIRE:\n    heatsync-tui [CHANNEL...]        deschide interfața de chat pe aceste canale\n                                     (nume, kick:nume, yt:@handle, yt:videoid sau url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMENZI:\n    log        afișează mesajele recente\n    search     caută în arhiva de chat\n    hot, top   cele mai active canale acum\n    login      autentificare cu heatsync (chat + mod, twitch și kick)\n    login kick aceeași autentificare, cu pașii pentru kick\n    logout     deconectare și uitarea autentificării\n    lang       arată sau setează limba (auto, de, ja, …)\n    status     cine e autentificat și ce poate face\n    probe      verifică dacă un canal e accesibil\n    diag       afișează diagnosticele\n    render-test  desenează modelul de test emote/paint\n\nOPȚIUNI:\n    --mock     rulează pe un feed sintetic, fără rețea\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=ești banat de pe acest canal
 input.notice_msg_channel_blocked=canalul blochează mesajele
 input.notice_msg_channel_suspended=canalul e suspendat
@@ -443,3 +443,5 @@ chain.no_thread=niciun thread pe linia aceea
 chain.cant_thread=linia aceea nu poate avea thread
 draw.h_thread=fir
 keys.thread=în cursorul de mesaje, t deschide firul de răspunsuri al liniei (t sau esc înapoi)
+proto.yt_not_live=youtube: nu e live acum
+proto.yt_chat_off=youtube: chatul e oprit

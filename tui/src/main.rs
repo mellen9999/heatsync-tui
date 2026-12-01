@@ -9,6 +9,7 @@ mod alert;
 mod app;
 mod badgepics;
 mod usagestore;
+mod ytlive;
 
 mod blocks;
 mod cli;
@@ -539,9 +540,9 @@ pub(crate) fn parse_sub(tok: &str) -> Sub {
         .strip_prefix("yt:")
         .or_else(|| tok.strip_prefix("youtube:"))
     {
-        (Platform::Youtube, yt_video_id(rest))
+        (Platform::Youtube, yt_name(rest))
     } else if tok.contains("youtube.com") || tok.contains("youtu.be") {
-        (Platform::Youtube, yt_video_id(tok))
+        (Platform::Youtube, yt_name(tok))
     } else if let Some(rest) = tok.strip_prefix("twitch:") {
         (Platform::Twitch, rest.to_string())
     } else {
@@ -549,20 +550,11 @@ pub(crate) fn parse_sub(tok: &str) -> Sub {
     }
 }
 
-/// pull the live VIDEO id out of whatever the user pasted: a bare id, a
-/// `watch?v=` url, `youtu.be/id`, or `/live/id`. youtube chat subscribes by
-/// video id — a handle url can't be resolved client-side, so the id is the
-/// canonical channel name.
-pub(crate) fn yt_video_id(tok: &str) -> String {
-    let tail = tok
-        .split_once("v=")
-        .map(|(_, t)| t)
-        .or_else(|| tok.split_once("youtu.be/").map(|(_, t)| t))
-        .or_else(|| tok.split_once("/live/").map(|(_, t)| t))
-        .unwrap_or(tok);
-    tail.chars()
-        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-        .collect()
+/// the youtube tab name for whatever was typed or pasted: a live video id, an `@handle`
+/// (a handle url, or a bare handle, gets its `@`) or a `UC` channel id; empty = not one.
+/// see `heatsync_core::ytname` for the rules.
+pub(crate) fn yt_name(tok: &str) -> String {
+    heatsync_core::ytname::name(tok).unwrap_or_default()
 }
 
 fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<()> {
@@ -829,6 +821,28 @@ mod spec_tests {
         assert_eq!(
             parse_tab("  nl_kripp  +  kick:nl_kripp "),
             want[..2].to_vec()
+        );
+    }
+
+    #[test]
+    fn a_youtube_handle_is_a_tab_name_in_args_urls_and_merged_tabs() {
+        let yt = |n: &str| (Platform::Youtube, n.to_string());
+        assert_eq!(parse_sub("yt:@mellen"), yt("@mellen"));
+        assert_eq!(parse_sub("yt:mellen"), yt("@mellen"));
+        assert_eq!(parse_sub("youtube:@Mellen"), yt("@Mellen"));
+        assert_eq!(
+            parse_sub("https://www.youtube.com/@mellen/live"),
+            yt("@mellen")
+        );
+        assert_eq!(
+            parse_sub("yt:4tDC0sKhTnA"),
+            yt("4tDC0sKhTnA"),
+            "an 11-character word stays a video id"
+        );
+        assert_eq!(parse_sub("yt:@4tDC0sKhTnA"), yt("@4tDC0sKhTnA"));
+        assert_eq!(
+            parse_tab("nl_kripp+yt:@nl_kripp"),
+            vec![(Platform::Twitch, "nl_kripp".to_string()), yt("@nl_kripp")]
         );
     }
 }

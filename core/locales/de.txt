@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: kein terminal — die chat-ui braucht ein interaktives tty.\nStarte es direkt, oder nutz einen unterbefehl, der auf stdout schreibt:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=text (keine terminal-grafik)
-input.main_usage=heatsync-tui — nach hitze sortierter live-multichat im terminal\n\nNUTZUNG:\n    heatsync-tui [KANAL...]          chat-ui mit diesen kanälen öffnen\n                                     (name, kick:name, yt:videoid oder eine youtube-url)\n    heatsync-tui <BEFEHL>\n\nBEFEHLE:\n    log        letzte nachrichten ausgeben\n    search     chat-archiv durchsuchen\n    hot, top   aktivste kanäle gerade\n    login      mit heatsync einloggen (chat + mod, twitch und kick)\n    login kick gleicher login, mit anleitung zum kick-verknüpfen\n    logout     ausloggen und login vergessen\n    lang       sprache zeigen oder setzen (auto, de, ja, …)\n    status     wer eingeloggt ist und was er darf\n    probe      prüfen, ob ein kanal erreichbar ist\n    diag       diagnose ausgeben\n    render-test  emote/paint-testmuster zeichnen\n\nOPTIONEN:\n    --mock     mit synthetischem feed, ohne netz\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — nach hitze sortierter live-multichat im terminal\n\nNUTZUNG:\n    heatsync-tui [KANAL...]          chat-ui mit diesen kanälen öffnen\n                                     (name, kick:name, yt:@handle, yt:videoid oder eine youtube-url)\n    heatsync-tui <BEFEHL>\n\nBEFEHLE:\n    log        letzte nachrichten ausgeben\n    search     chat-archiv durchsuchen\n    hot, top   aktivste kanäle gerade\n    login      mit heatsync einloggen (chat + mod, twitch und kick)\n    login kick gleicher login, mit anleitung zum kick-verknüpfen\n    logout     ausloggen und login vergessen\n    lang       sprache zeigen oder setzen (auto, de, ja, …)\n    status     wer eingeloggt ist und was er darf\n    probe      prüfen, ob ein kanal erreichbar ist\n    diag       diagnose ausgeben\n    render-test  emote/paint-testmuster zeichnen\n\nOPTIONEN:\n    --mock     mit synthetischem feed, ohne netz\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=du bist in diesem kanal gebannt
 input.notice_msg_channel_blocked=kanal blockiert nachrichten
 input.notice_msg_channel_suspended=kanal ist gesperrt
@@ -443,3 +443,5 @@ chain.no_thread=kein Thread bei dieser Zeile
 chain.cant_thread=diese Zeile hat keinen Thread
 draw.h_thread=thread
 keys.thread=im nachrichtencursor öffnet t den antwort-thread der zeile (t oder esc zurück)
+proto.yt_not_live=youtube: gerade nicht live
+proto.yt_chat_off=youtube: Chat ist aus

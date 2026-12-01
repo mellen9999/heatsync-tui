@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: không phải terminal — giao diện chat cần tty tương tác.\nChạy trực tiếp, hoặc dùng subcommand ghi ra stdout:\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=chữ (không có đồ họa terminal)
-input.main_usage=heatsync-tui — multichat trực tiếp xếp theo độ hot ngay trong terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        mở giao diện chat với các kênh đó\n                                     (name, kick:name, yt:videoid hoặc url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        in tin nhắn gần đây\n    search     tìm trong kho chat\n    hot, top   kênh sôi động nhất lúc này\n    login      đăng nhập bằng heatsync (chat + mod, twitch và kick)\n    login kick login như trên, kèm cách liên kết kick\n    logout     đăng xuất và quên login\n    lang       xem hoặc đặt ngôn ngữ (auto, de, ja, …)\n    status     ai đang đăng nhập và làm được gì\n    probe      kiểm tra kênh có truy cập được không\n    diag       xuất thông tin chẩn đoán\n    render-test  vẽ mẫu thử emote/paint\n\nOPTIONS:\n    --mock     chạy với feed giả, không dùng mạng\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — multichat trực tiếp xếp theo độ hot ngay trong terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        mở giao diện chat với các kênh đó\n                                     (name, kick:name, yt:@handle, yt:videoid hoặc url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        in tin nhắn gần đây\n    search     tìm trong kho chat\n    hot, top   kênh sôi động nhất lúc này\n    login      đăng nhập bằng heatsync (chat + mod, twitch và kick)\n    login kick login như trên, kèm cách liên kết kick\n    logout     đăng xuất và quên login\n    lang       xem hoặc đặt ngôn ngữ (auto, de, ja, …)\n    status     ai đang đăng nhập và làm được gì\n    probe      kiểm tra kênh có truy cập được không\n    diag       xuất thông tin chẩn đoán\n    render-test  vẽ mẫu thử emote/paint\n\nOPTIONS:\n    --mock     chạy với feed giả, không dùng mạng\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=bạn bị ban khỏi kênh này
 input.notice_msg_channel_blocked=kênh đang chặn tin nhắn
 input.notice_msg_channel_suspended=kênh đã bị đình chỉ
@@ -443,3 +443,5 @@ chain.no_thread=dòng đó không có chuỗi
 chain.cant_thread=dòng đó không thể tạo chuỗi
 draw.h_thread=chuỗi
 keys.thread=trong con trỏ tin nhắn, t mở chuỗi trả lời của dòng (t hoặc esc để quay lại)
+proto.yt_not_live=youtube: hiện không live
+proto.yt_chat_off=youtube: chat đang tắt

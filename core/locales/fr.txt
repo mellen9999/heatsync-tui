@@ -131,7 +131,7 @@ input.main_emotes_tier=heatsync : emotes = {tier}
 input.main_no_tty=heatsync-tui : pas un terminal — l'interface de chat demande un tty interactif.\nLance-le directement, ou utilise une sous-commande qui écrit sur stdout :\n\n{usage}
 input.main_tier_fb=framebuffer
 input.main_tier_text=texte (sans graphiques terminal)
-input.main_usage=heatsync-tui — multichat en direct trié par activité, dans le terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        ouvre l'interface de chat sur ces chaînes\n                                     (name, kick:name, yt:videoid ou une url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        affiche les messages récents\n    search     cherche dans l'archive du chat\n    hot, top   chaînes les plus actives en ce moment\n    login      connexion avec heatsync (chat + mod, twitch et kick)\n    login kick même connexion, avec comment lier kick\n    logout     déconnecte et oublie la connexion\n    lang       affiche ou change la langue (auto, de, ja, …)\n    status     qui est connecté et ce qu'il peut faire\n    probe      vérifie qu'une chaîne est joignable\n    diag       affiche les diagnostics\n    render-test  dessine la mire de test emotes/paint\n\nOPTIONS:\n    --mock     utilise un flux synthétique, sans réseau\n    -h, --help\n    -V, --version\n
+input.main_usage=heatsync-tui — multichat en direct trié par activité, dans le terminal\n\nUSAGE:\n    heatsync-tui [CHANNEL...]        ouvre l'interface de chat sur ces chaînes\n                                     (name, kick:name, yt:@handle, yt:videoid ou une url youtube)\n    heatsync-tui <SUBCOMMAND>\n\nSUBCOMMANDS:\n    log        affiche les messages récents\n    search     cherche dans l'archive du chat\n    hot, top   chaînes les plus actives en ce moment\n    login      connexion avec heatsync (chat + mod, twitch et kick)\n    login kick même connexion, avec comment lier kick\n    logout     déconnecte et oublie la connexion\n    lang       affiche ou change la langue (auto, de, ja, …)\n    status     qui est connecté et ce qu'il peut faire\n    probe      vérifie qu'une chaîne est joignable\n    diag       affiche les diagnostics\n    render-test  dessine la mire de test emotes/paint\n\nOPTIONS:\n    --mock     utilise un flux synthétique, sans réseau\n    -h, --help\n    -V, --version\n
 input.notice_msg_banned=tu es banni de cette chaîne
 input.notice_msg_channel_blocked=la chaîne bloque les messages
 input.notice_msg_channel_suspended=la chaîne est suspendue
@@ -443,3 +443,5 @@ chain.no_thread=aucun fil sur cette ligne
 chain.cant_thread=cette ligne ne peut pas former un fil
 draw.h_thread=fil
 keys.thread=dans le curseur de messages, t ouvre le fil de réponses de la ligne (t ou échap pour revenir)
+proto.yt_not_live=youtube: pas en direct actuellement
+proto.yt_chat_off=youtube: le chat est désactivé
