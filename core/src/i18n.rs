@@ -241,6 +241,24 @@ mod tests {
         }
     }
 
+    /// a key written twice gives one of its two meanings to both places that ask
+    /// for it: `keys.title` was the help header AND the W row's text.
+    #[test]
+    fn no_locale_defines_a_key_twice() {
+        // read the files as written: the parsed map has already kept only one
+        for (lc, src) in LOCALES.iter().zip(FILES) {
+            let mut seen = BTreeSet::new();
+            let twice: Vec<&str> = src
+                .lines()
+                .filter(|l| !l.starts_with('#'))
+                .filter_map(|l| l.split_once('='))
+                .map(|(k, _)| k.trim())
+                .filter(|k| !seen.insert(*k))
+                .collect();
+            assert!(twice.is_empty(), "{lc} defines twice: {twice:?}");
+        }
+    }
+
     #[test]
     fn placeholder_sets_match_english() {
         let base: HashMap<&str, &str> = en().into_iter().collect();
