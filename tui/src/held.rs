@@ -15,6 +15,9 @@ type Held = Vec<(u16, u16, Cell)>;
 pub struct HeldBackend {
     inner: CrosstermBackend<Stdout>,
     held: Held,
+    /// where we last put the cursor: ratatui asks before a clear, and asking the
+    /// terminal can time out (a late reply from tmux) — it is never asked.
+    cursor: Position,
 }
 
 impl HeldBackend {
@@ -22,6 +25,7 @@ impl HeldBackend {
         Self {
             inner: CrosstermBackend::new(io::stdout()),
             held: Vec::new(),
+            cursor: Position::ORIGIN,
         }
     }
 
@@ -104,11 +108,14 @@ impl Backend for HeldBackend {
     }
 
     fn get_cursor_position(&mut self) -> io::Result<Position> {
-        self.inner.get_cursor_position()
+        Ok(self.cursor)
     }
 
     fn set_cursor_position<P: Into<Position>>(&mut self, position: P) -> io::Result<()> {
-        self.inner.set_cursor_position(position)
+        let position = position.into();
+        self.inner.set_cursor_position(position)?;
+        self.cursor = position;
+        Ok(())
     }
 
     fn clear(&mut self) -> io::Result<()> {
@@ -129,5 +136,20 @@ impl Backend for HeldBackend {
 
     fn flush(&mut self) -> io::Result<()> {
         Backend::flush(&mut self.inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// a clear asks where the cursor is; that answer comes from what we set, never
+    /// from the terminal, whose late reply used to end the app.
+    #[test]
+    fn the_cursor_position_is_remembered_not_asked() {
+        let mut b = HeldBackend::new();
+        assert_eq!(b.get_cursor_position().unwrap(), Position::ORIGIN);
+        b.set_cursor_position(Position::new(3, 4)).unwrap();
+        assert_eq!(b.get_cursor_position().unwrap(), Position::new(3, 4));
     }
 }
