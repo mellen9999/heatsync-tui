@@ -71,6 +71,8 @@ pub enum Cmd {
     Send(String),
     /// a client command we recognise but that was typed without its argument.
     Usage(&'static str),
+    /// `/rule ...` — the word rules.
+    Rule(RuleCmd),
     /// the same, with the command named in it.
     UsageFor(String),
 }
@@ -83,6 +85,66 @@ pub enum Len {
     /// this many seconds.
     For(u64),
     Forever,
+}
+
+/// the word rules, as the desktop's `/rule` has them (the keyword kind of it).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RuleCmd {
+    List,
+    /// action (`hide` | `highlight`), the colour word if one was given, the phrase.
+    Add(String, Option<String>, String),
+    Del(String),
+    Enable(String, bool),
+    Shift(String, bool),
+}
+
+/// `/rule` and what follows it.
+fn rule(arg: Option<&str>) -> Cmd {
+    use crate::rules::INKS;
+    let usage = || Cmd::Usage(crate::i18n::tr("rule.usage"));
+    let (verb, tail) = arg
+        .map(|a| a.split_once(char::is_whitespace).unwrap_or((a, "")))
+        .unwrap_or(("", ""));
+    let tail = tail.trim();
+    let one = || (!tail.is_empty() && !tail.contains(char::is_whitespace)).then(|| tail.to_owned());
+    let key = |f: &dyn Fn(String) -> RuleCmd| one().map_or_else(usage, |k| Cmd::Rule(f(k)));
+    match verb.to_lowercase().as_str() {
+        "" | "list" if tail.is_empty() => Cmd::Rule(RuleCmd::List),
+        "add" => {
+            let (action, rest) = tail.split_once(char::is_whitespace).unwrap_or((tail, ""));
+            let action = action.to_lowercase();
+            if !matches!(action.as_str(), "hide" | "highlight") {
+                return usage();
+            }
+            let mut rest = rest.trim();
+            // the desktop names a kind first; only the word kind is here
+            let (w, after) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+            match w.to_lowercase().as_str() {
+                "keyword" if !after.trim().is_empty() => rest = after.trim(),
+                "regex" | "user" | "badge" | "msgtype" | "expr" if !after.trim().is_empty() => {
+                    return Cmd::Usage(crate::i18n::tr("rule.only_words"))
+                }
+                _ => {}
+            }
+            // a highlight may open with its colour, when a phrase follows it
+            let (w, after) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+            let ink = INKS
+                .iter()
+                .find(|c| c.0 == w.to_lowercase())
+                .filter(|_| action == "highlight" && !after.trim().is_empty());
+            match ink {
+                Some(c) => Cmd::Rule(RuleCmd::Add(action, Some(c.0.into()), after.trim().into())),
+                None if rest.is_empty() => usage(),
+                None => Cmd::Rule(RuleCmd::Add(action, None, rest.into())),
+            }
+        }
+        "del" | "rm" | "remove" => key(&RuleCmd::Del),
+        "on" => key(&|k| RuleCmd::Enable(k, true)),
+        "off" => key(&|k| RuleCmd::Enable(k, false)),
+        "up" => key(&|k| RuleCmd::Shift(k, true)),
+        "down" => key(&|k| RuleCmd::Shift(k, false)),
+        _ => usage(),
+    }
 }
 
 /// the commands about people, as the desktop app has them (`filtercmd`).
@@ -208,6 +270,7 @@ pub fn parse(input: &str) -> Cmd {
             None => Cmd::Usage(crate::i18n::tr("slash.usage_unblock")),
         },
         "blockedemotes" => Cmd::BlockedEmotes,
+        "rule" => rule(arg),
         "mute" | "unmute" | "block" | "unblock" | "hide" | "unhide" | "mutes" | "blocks" => {
             people(spec.name, arg)
         }
@@ -295,6 +358,61 @@ mod tests {
         assert_eq!(parse("/blockedemotes"), Cmd::BlockedEmotes);
         assert!(matches!(parse("/blockemote"), Cmd::Usage(_)));
         assert!(matches!(parse("/unblockemote"), Cmd::Usage(_)));
+    }
+
+    #[test]
+    fn the_rule_command_reads_like_the_desktops_for_words() {
+        let r = |l: &str| match parse(l) {
+            Cmd::Rule(r) => r,
+            c => panic!("{l}: {c:?}"),
+        };
+        let add =
+            |a: &str, c: Option<&str>, p: &str| RuleCmd::Add(a.into(), c.map(Into::into), p.into());
+        assert_eq!(r("/rule"), RuleCmd::List);
+        assert_eq!(r("/rule list"), RuleCmd::List);
+        assert_eq!(
+            r("/rule add hide big spoiler"),
+            add("hide", None, "big spoiler")
+        );
+        assert_eq!(
+            r("/rule ADD Hide keyword spoilers"),
+            add("hide", None, "spoilers")
+        );
+        assert_eq!(
+            r("/rule add highlight gg wp"),
+            add("highlight", None, "gg wp")
+        );
+        assert_eq!(
+            r("/rule add highlight red gg wp"),
+            add("highlight", Some("red"), "gg wp")
+        );
+        assert_eq!(
+            r("/rule add highlight red"),
+            add("highlight", None, "red"),
+            "a colour alone is the word"
+        );
+        assert_eq!(
+            r("/rule add hide red flag"),
+            add("hide", None, "red flag"),
+            "a hide has no colour"
+        );
+        assert_eq!(r("/rule del 2"), RuleCmd::Del("2".into()));
+        assert_eq!(r("/rule off 1"), RuleCmd::Enable("1".into(), false));
+        assert_eq!(r("/rule on abc"), RuleCmd::Enable("abc".into(), true));
+        assert_eq!(r("/rule up 3"), RuleCmd::Shift("3".into(), true));
+        assert_eq!(r("/rule down 3"), RuleCmd::Shift("3".into(), false));
+        for bad in [
+            "/rule add",
+            "/rule add hide",
+            "/rule add shout x",
+            "/rule add hide regex x+",
+            "/rule del",
+            "/rule del 1 2",
+            "/rule frob",
+            "/rule list x",
+        ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
     }
 
     #[test]

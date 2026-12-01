@@ -152,6 +152,14 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c("emotes", &[], "[refresh]", "slash.d_emotes", Emotes, Ours),
+    c(
+        "rule",
+        &[],
+        "add hide|highlight [color] <word>",
+        "rule.d_rule",
+        Filters,
+        Ours,
+    ),
     c("blockemote", &[], "<emote>", "slash.d_block", Emotes, Ours),
     c(
         "unblockemote",

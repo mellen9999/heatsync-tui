@@ -663,6 +663,7 @@ pub(crate) mod tests {
             zebra: true,
             filters: Default::default(),
             people: Default::default(),
+            rules: Default::default(),
             personal: Default::default(),
             streams: StreamEvents::new(),
             rooms: RoomModes::new(),

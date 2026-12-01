@@ -19,6 +19,8 @@ pub struct People {
     mutes: BTreeMap<String, Option<i64>>,
     /// lines of the file that are not ours (rules, bans reasons...), written back untouched.
     keep: Vec<String>,
+    /// the `rules` line: the word rules as JSON (see `rules`), kept and written back as it is.
+    rules: String,
 }
 
 fn name_of(p: Platform) -> &'static str {
@@ -158,6 +160,15 @@ impl People {
         bare.is_some_and(|b| self.blocks.remove(&b)) || gone
     }
 
+    /// the word rules as the file holds them (JSON), empty = none.
+    pub fn rules_text(&self) -> &str {
+        &self.rules
+    }
+
+    pub fn set_rules_text(&mut self, t: String) {
+        self.rules = t;
+    }
+
     pub fn blocks(&self) -> Vec<String> {
         self.blocks.iter().cloned().collect()
     }
@@ -173,6 +184,7 @@ impl People {
             let (kind, rest) = l.split_once(' ').unwrap_or((l, ""));
             match kind {
                 "block" | "sblock" => _ = p.block(rest),
+                "rules" => p.rules = rest.trim().to_owned(),
                 "mute" | "smute" => {
                     let (name, until) = rest.rsplit_once(' ').unwrap_or((rest, "-"));
                     p.mute(name, until.parse().ok());
@@ -189,6 +201,9 @@ impl People {
         for l in &self.keep {
             s.push_str(l);
             s.push('\n');
+        }
+        if !self.rules.is_empty() {
+            s.push_str(&format!("rules {}\n", self.rules));
         }
         for b in &self.blocks {
             s.push_str(&format!("block {b}\n"));
@@ -254,7 +269,8 @@ mod tests {
         p.block("twitch:troll");
         p.mute("kick:bob", Some(5));
         p.mute("al", None);
-        let text = format!("rules [1]\n{}", p.render());
+        p.set_rules_text("[]".into());
+        let text = format!("hide spoilers\n{}", p.render());
         let q = People::parse(&text);
         assert_eq!(q.render(), text);
         assert!(q.blocked("twitch:troll") && q.muted("al", 0) && q.muted("kick:bob", 4));

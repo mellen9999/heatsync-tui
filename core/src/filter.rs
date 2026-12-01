@@ -4,6 +4,7 @@
 //! is kept on the line (`Extra::look`), so turning a switch off brings its lines back.
 
 use crate::people::People;
+use crate::rules::{Rules, Verdict};
 use crate::{Channel, Message};
 use std::collections::HashSet;
 
@@ -11,6 +12,11 @@ use std::collections::HashSet;
 pub const HIDDEN: u8 = 1;
 /// the sender is muted: the line stays (name, time), its words and pictures go.
 pub const MUTED: u8 = 2;
+/// a highlight rule matched the line.
+pub const MARKED: u8 = 4;
+/// a highlight's colour rides in the next three bits: 1 + its place in `rules::INKS` (0 = the plain highlight).
+const INK_SHIFT: u32 = 3;
+const INK_MASK: u8 = 7 << INK_SHIFT;
 
 /// the desktop's (and the extension's) list of well-known chat bots.
 const BOTS: [&str; 12] = [
@@ -79,8 +85,25 @@ impl Filters {
         }
     }
 
-    /// the verdict for one said line. `last` = the words of the line before it that was shown, for
-    /// repeats (kept by the caller, per tab, and moved on here).
+    /// the bots and `!commands` switches: is this line one of those?
+    fn quiet(&self, m: &Message, who: &str) -> bool {
+        (self.bots && BOTS.contains(&who)) || (self.cmds && m.text.starts_with('!'))
+    }
+
+    /// the repeats switch: this line says what the one before it that was shown said. `last` moves on.
+    fn repeat(&self, m: &Message, last: &mut String) -> bool {
+        if !self.dupes || m.text.is_empty() {
+            return false;
+        }
+        if *last == m.text {
+            return true;
+        }
+        last.clone_from(&m.text);
+        false
+    }
+
+    /// the verdict of the three switches alone for one said line. `last` = the words of the line before
+    /// it that was shown, for repeats (kept by the caller, per tab, and moved on here).
     pub fn judge(&self, m: &Message, me: &[String], last: &mut String) -> u8 {
         // notices, events, and what this app says about itself are never filtered
         if m.note.is_some() || m.extra.local || m.extra.send.is_some() || m.user.is_empty() {
@@ -90,23 +113,15 @@ impl Filters {
         if me.iter().any(|n| key(n) == who) {
             return 0;
         }
-        if self.bots && BOTS.contains(&who.as_str()) {
+        if self.quiet(m, &who) || self.repeat(m, last) {
             return HIDDEN;
-        }
-        if self.cmds && m.text.starts_with('!') {
-            return HIDDEN;
-        }
-        if self.dupes && !m.text.is_empty() {
-            if *last == m.text {
-                return HIDDEN;
-            }
-            last.clone_from(&m.text);
         }
         0
     }
 
-    /// the whole verdict for one line: the people you silenced (blocked or hidden in this tab = gone, muted =
-    /// words stripped), then the switches. your own lines and notices are never touched.
+    /// the whole verdict for one line, in the desktop's order: a blocked person or one hidden in this tab, the
+    /// bots and `!commands` switches, a hide rule, repeats, a muted sender, then a highlight rule. your own
+    /// lines are never hidden or muted (a highlight still lights them); notices are never touched.
     pub fn look(
         &self,
         m: &Message,
@@ -118,15 +133,27 @@ impl Filters {
             return 0;
         }
         let who = key(&m.user);
-        if ctx.me.iter().any(|n| key(n) == who) {
-            return 0;
-        }
-        if ctx.people.is_blocked(m.platform, &who) || tab_hidden.contains(&who) {
+        let me = ctx.me.iter().any(|n| key(n) == who);
+        let ruled = if ctx.rules.is_empty() {
+            Default::default()
+        } else {
+            ctx.rules.judge(m)
+        };
+        if !me
+            && (ctx.people.is_blocked(m.platform, &who)
+                || tab_hidden.contains(&who)
+                || self.quiet(m, &who)
+                || ruled.verdict == Verdict::Hide
+                || self.repeat(m, last))
+        {
             return HIDDEN;
         }
-        let v = self.judge(m, ctx.me, last);
-        if v == 0 && ctx.people.is_muted(m.platform, &who, ctx.now) {
-            return MUTED;
+        let mut v = 0;
+        if !me && ctx.people.is_muted(m.platform, &who, ctx.now) {
+            v |= MUTED;
+        }
+        if ruled.verdict == Verdict::Mark {
+            v |= MARKED | ruled.ink.map_or(0, |i| (i as u8 + 1) << INK_SHIFT);
         }
         v
     }
@@ -152,8 +179,22 @@ pub struct Ctx<'a> {
     /// your own names: never filtered.
     pub me: &'a [String],
     pub people: &'a People,
+    pub rules: &'a Rules,
     /// now, in ms (a timed mute ends).
     pub now: i64,
+}
+
+/// the colour of a highlighted line: an index into `rules::INKS`, None = the plain highlight.
+pub fn mark_ink(look: u8) -> Option<usize> {
+    if look & MARKED == 0 {
+        return None;
+    }
+    usize::from((look & INK_MASK) >> INK_SHIFT).checked_sub(1)
+}
+
+/// is this line highlighted by a rule?
+pub fn marked(m: &Message) -> bool {
+    m.extra.look & MARKED != 0
 }
 
 /// is this line's sender muted (words stripped)?
@@ -277,6 +318,7 @@ mod tests {
             &Ctx {
                 me: &[],
                 people: &People::default(),
+                rules: Rules::none(),
                 now: 0,
             },
         );
@@ -288,6 +330,7 @@ mod tests {
             &Ctx {
                 me: &[],
                 people: &People::default(),
+                rules: Rules::none(),
                 now: 0,
             },
         );
@@ -299,6 +342,7 @@ mod tests {
             &Ctx {
                 me: &[],
                 people: &People::default(),
+                rules: Rules::none(),
                 now: 0,
             },
         );
@@ -306,7 +350,12 @@ mod tests {
     }
 
     fn ctx<'a>(me: &'a [String], people: &'a People, now: i64) -> Ctx<'a> {
-        Ctx { me, people, now }
+        Ctx {
+            me,
+            people,
+            rules: Rules::none(),
+            now,
+        }
     }
 
     fn look(f: &Filters, m: &Message, people: &People, now: i64, tab: &[&str]) -> u8 {

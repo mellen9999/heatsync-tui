@@ -25,6 +25,7 @@ pub(crate) fn refilter(app: &mut App) {
     let ctx = filter::Ctx {
         me: &app.me,
         people: &app.people,
+        rules: &app.rules,
         now: crate::clock::now_ms(),
     };
     for ch in app.channels.iter_mut() {

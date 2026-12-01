@@ -114,6 +114,8 @@ pub(crate) struct App {
     pub(crate) filters: heatsync_core::filter::Filters,
     /// the people you muted or blocked (`~/.config/heatsync/filters`).
     pub(crate) people: heatsync_core::people::People,
+    /// the word rules (hide / highlight a phrase), kept in the same file.
+    pub(crate) rules: heatsync_core::rules::Rules,
     /// badge pictures by room, and whether they are on (`badges=`, persisted, pictures by default).
     pub(crate) badges: crate::badgepics::BadgePics,
     /// 7tv personal emotes on the senders' own lines (`E`, persisted, on by default).

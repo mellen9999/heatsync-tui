@@ -37,6 +37,7 @@ pub mod people;
 pub mod personal;
 pub mod proto;
 pub mod room;
+pub mod rules;
 pub mod sanitize;
 pub mod scroll;
 pub mod sendto;

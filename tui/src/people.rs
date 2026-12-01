@@ -38,7 +38,7 @@ fn save(app: &App) {
 }
 
 /// a change landed: keep it, then judge every tab again.
-fn changed(app: &mut App) {
+pub(crate) fn changed(app: &mut App) {
     save(app);
     crate::filters::refilter(app);
 }

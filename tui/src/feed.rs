@@ -321,6 +321,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         zebra,
         filters,
         people,
+        rules,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -402,6 +403,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     let ctx = heatsync_core::filter::Ctx {
         me,
         people,
+        rules,
         now: crate::clock::now_ms(),
     };
     let ch = &mut channels[i];

@@ -47,6 +47,7 @@ mod people;
 mod personal;
 mod picker;
 mod refresh;
+mod rulecmd;
 mod sched;
 mod scroll;
 mod sendfan;
@@ -199,6 +200,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             zebra: cfg.zebra,
             filters: cfg.filters(),
             people: people::load(),
+            rules: Default::default(),
             personal: personal::Hub::new(cfg.personal_emotes),
             emote_tx,
             emote_rx,
@@ -245,6 +247,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     app.twelve = cfg.twelve;
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.zebra = cfg.zebra;
+    app.rules = rulecmd::load(&app.people);
     palette::set_readable(cfg.readable);
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
@@ -432,6 +435,7 @@ fn build_live(
         zebra: true,
         filters: Default::default(),
         people: Default::default(),
+        rules: Default::default(),
         personal: personal::Hub::new(personal),
         emote_tx,
         emote_rx,

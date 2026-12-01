@@ -76,6 +76,8 @@ pub enum Fill {
     Green,
     Teal,
     Red,
+    /// a rule's white: the zebra gray.
+    Gray,
 }
 
 pub const FILL_OLIVE: Color = Color::Rgb(128, 128, 0);
@@ -86,6 +88,20 @@ pub const FILL_TEAL: Color = Color::Rgb(0, 128, 128);
 pub const FILL_RED: Color = Color::Rgb(95, 0, 0);
 
 impl Fill {
+    /// the fill a highlight rule wears: the dim twin of its colour (an index into `rules::INKS`),
+    /// teal when it has none. red is the one dim red the palette has.
+    pub fn of_ink(ink: Option<usize>) -> Fill {
+        match ink {
+            Some(0) => Fill::Red,
+            Some(1) => Fill::Green,
+            Some(2) => Fill::Olive,
+            Some(3) => Fill::Navy,
+            Some(4) => Fill::Purple,
+            Some(6) => Fill::Gray,
+            _ => Fill::Teal,
+        }
+    }
+
     pub fn bg(self) -> Color {
         match self {
             Fill::Olive => FILL_OLIVE,
@@ -94,6 +110,7 @@ impl Fill {
             Fill::Green => FILL_GREEN,
             Fill::Teal => FILL_TEAL,
             Fill::Red => FILL_RED,
+            Fill::Gray => STRIPE,
         }
     }
 }
