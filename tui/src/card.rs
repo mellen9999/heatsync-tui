@@ -1,0 +1,390 @@
+//! who is this (desktop: app/card.rs): `c` on the line under the message cursor opens that
+//! person's card over the chat: name, badges, how old their account is, how long they have
+//! followed this channel, what the archive has seen of them, and their last lines in this tab.
+//! the facts come from `POST /api/card` (asked once, anonymous, on a thread); a name that has no
+//! heatsync account says so, a failed ask shows a dash and the lines still show. esc / q / c go
+//! back to the cursor.
+
+use std::sync::mpsc::{channel, Receiver};
+
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::{iso, Badge, Channel, Platform};
+use ratatui::style::Modifier;
+use ratatui::text::{Line, Span};
+use serde_json::{json, Value};
+
+use crate::app::{App, InputMode};
+use crate::palette;
+
+/// recent lines kept for the card.
+const RECENT: usize = 6;
+
+/// what `/api/card` said, as rows of (label, value), the order the desktop shows them in.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Info {
+    /// false = no heatsync account behind this name.
+    pub(crate) registered: bool,
+    pub(crate) rows: Vec<(&'static str, String)>,
+}
+
+pub(crate) enum Load {
+    Asking,
+    Got(Info),
+    Failed,
+}
+
+pub(crate) struct Card {
+    pub(crate) platform: Platform,
+    pub(crate) user: String,
+    pub(crate) badges: Vec<Badge>,
+    /// their last lines in this tab, oldest first.
+    pub(crate) recent: Vec<String>,
+    pub(crate) load: Load,
+    rx: Receiver<Option<Info>>,
+}
+
+fn word(p: Platform) -> &'static str {
+    match p {
+        Platform::Twitch => "twitch",
+        Platform::Kick => "kick",
+        Platform::Youtube => "youtube",
+    }
+}
+
+/// "4y 3mo", "2mo 5d", "3d", "5h", "just now" — `then` / `now` in unix seconds.
+pub(crate) fn ago(now: i64, then: i64) -> String {
+    let secs = (now - then).max(0);
+    let days = secs / 86_400;
+    let (y, rest) = (days / 365, days % 365);
+    let (mo, d) = (rest / 30, rest % 30);
+    let n = |v: i64| v.to_string();
+    match (y, mo, d) {
+        (0, 0, 0) => match secs / 3600 {
+            0 => tr("card.ago_now").into(),
+            h => trf("card.ago_h", &[("n", &n(h))]),
+        },
+        (0, 0, d) => trf("card.ago_d", &[("d", &n(d))]),
+        (0, mo, d) if mo < 6 && d > 0 => trf("card.ago_mo_d", &[("mo", &n(mo)), ("d", &n(d))]),
+        (0, mo, _) => trf("card.ago_mo", &[("mo", &n(mo))]),
+        (y, 0, _) => trf("card.ago_y", &[("y", &n(y))]),
+        (y, mo, _) => trf("card.ago_y_mo", &[("y", &n(y)), ("mo", &n(mo))]),
+    }
+}
+
+fn count(n: u64) -> String {
+    match n {
+        n if n >= 1_000_000 => format!("{:.1}m", n as f64 / 1e6),
+        n if n >= 10_000 => format!("{}k", n / 1000),
+        n if n >= 1000 => format!("{:.1}k", n as f64 / 1e3),
+        n => n.to_string(),
+    }
+}
+
+fn num(v: &Value, path: &str) -> u64 {
+    v.pointer(path)
+        .and_then(|x| x.as_u64().or_else(|| x.as_f64().map(|f| f.max(0.0) as u64)))
+        .unwrap_or(0)
+}
+
+fn text<'a>(v: &'a Value, path: &str) -> Option<&'a str> {
+    v.pointer(path)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+}
+
+fn flag(v: &Value, k: &str) -> bool {
+    v.get(k).and_then(Value::as_bool) == Some(true)
+}
+
+/// the earliest of several iso dates.
+fn earliest(v: &Value, paths: &[&str]) -> Option<i64> {
+    paths
+        .iter()
+        .filter_map(|p| text(v, p))
+        .filter_map(iso::parse)
+        .min()
+}
+
+/// `/api/card`'s answer as rows. every part may be missing and then shows nothing; "not
+/// following" is only ever said when the server said so. `now` is unix seconds.
+pub(crate) fn parse(v: &Value, now: i64) -> Info {
+    let mut rows: Vec<(&'static str, String)> = Vec::new();
+    let profile = v.get("profile").filter(|p| p.is_object());
+    let anonymous = profile.is_some_and(|p| flag(p, "is_anonymous"));
+    let real = profile.filter(|_| !anonymous);
+    if let Some(p) = real {
+        // the oldest account across platforms
+        let born = ["/twitch_created_at", "/kick_created_at"]
+            .iter()
+            .filter_map(|k| text(p, k))
+            .filter_map(iso::parse)
+            .min();
+        if let Some(b) = born {
+            rows.push(("age", ago(now, b)));
+        }
+        match text(p, "/twitch_broadcaster_type") {
+            Some("partner") => rows.push(("type", tr("card.type_partner").into())),
+            Some("affiliate") => rows.push(("type", tr("card.type_affiliate").into())),
+            _ => match text(p, "/role") {
+                Some("admin") => rows.push(("type", tr("card.type_admin").into())),
+                Some("staff") => rows.push(("type", tr("card.type_staff").into())),
+                _ => {}
+            },
+        }
+        for (label, n) in [
+            ("heat", num(p, "/stats/user_heat")),
+            (
+                "posts",
+                num(p, "/stats/op_count") + num(p, "/stats/mop_count") + num(p, "/stats/re_count"),
+            ),
+            (
+                "followers",
+                [
+                    num(p, "/stats/followers"),
+                    num(p, "/twitch_followers"),
+                    num(p, "/kick_followers"),
+                ]
+                .into_iter()
+                .max()
+                .unwrap_or(0),
+            ),
+            (
+                "following",
+                [
+                    num(p, "/stats/following"),
+                    num(p, "/twitch_following_count"),
+                    num(p, "/kick_following_count"),
+                ]
+                .into_iter()
+                .max()
+                .unwrap_or(0),
+            ),
+        ] {
+            if n > 0 {
+                rows.push((label, count(n)));
+            }
+        }
+        if let Some(r) = p.get("relationship").filter(|r| r.is_object()) {
+            let follows_you = flag(r, "followsYou") || flag(r, "profileFollowsViewerOnTwitch");
+            let you_follow =
+                flag(r, "isFollowing") || flag(r, "followsOnTwitch") || flag(r, "followsOnKick");
+            let since = |a: &[&str]| {
+                earliest(r, a)
+                    .map(|t| format!(" {}", ago(now, t)))
+                    .unwrap_or_default()
+            };
+            if follows_you && you_follow {
+                let s = since(&["/followsYouSince", "/followedAt"]);
+                rows.push(("rel", trf("card.mutual", &[("since", &s)])));
+            } else if you_follow {
+                let s = since(&[
+                    "/followedAt",
+                    "/followsOnTwitchSince",
+                    "/followsOnKickSince",
+                ]);
+                rows.push(("you", trf("card.follow", &[("since", &s)])));
+            } else if follows_you {
+                let s = since(&["/followsYouSince", "/profileFollowsViewerOnTwitchSince"]);
+                rows.push(("they", trf("card.follow_you", &[("since", &s)])));
+            }
+            if flag(r, "subscribesToYou") || flag(r, "profileSubbedToViewerOnTwitch") {
+                let s = since(&["/subscribesToYouSince", "/profileTwitchSubSince"]);
+                rows.push(("they", trf("card.sub_to_you", &[("since", &s)])));
+            }
+        }
+    }
+    // this channel's followage: only a real answer counts
+    if let Some(f) = v
+        .get("followage")
+        .filter(|f| f.is_object() && f.get("degraded").and_then(Value::as_bool) != Some(true))
+    {
+        match text(f, "/followedAt").and_then(iso::parse) {
+            Some(t) => rows.push(("ch_follow", ago(now, t))),
+            None => rows.push(("ch_follow", tr("card.no").into())),
+        }
+    }
+    let seen = num(v, "/corpus/messages");
+    if seen > 0 {
+        let since = text(v, "/corpus/firstDay").and_then(|d| iso::parse(&format!("{d}T00:00:00Z")));
+        rows.push((
+            "seen",
+            match since {
+                Some(t) => trf(
+                    "card.seen_over",
+                    &[("n", &count(seen)), ("ago", &ago(now, t))],
+                ),
+                None => trf("card.seen", &[("n", &count(seen))]),
+            },
+        ));
+    }
+    Info {
+        registered: real.is_some(),
+        rows,
+    }
+}
+
+/// their last lines in this tab (plain chat only), oldest first, at most [`RECENT`].
+pub(crate) fn recent(ch: &Channel, platform: Platform, user: &str) -> Vec<String> {
+    let mut v: Vec<String> = ch
+        .messages
+        .iter()
+        .rev()
+        .filter(|m| m.platform == platform && m.user.eq_ignore_ascii_case(user))
+        .filter(|m| m.note.is_none() && m.gone.is_none() && !m.text.is_empty())
+        .take(RECENT)
+        .map(|m| m.text.clone())
+        .collect();
+    v.reverse();
+    v
+}
+
+/// the card's one question, on a thread: twitch also names the channel (followage is per channel).
+fn ask(platform: Platform, user: String, room: Option<String>) -> Receiver<Option<Info>> {
+    let (tx, rx) = channel();
+    // tests never reach the network: the sender is dropped, the answer never comes
+    if cfg!(test) {
+        return rx;
+    }
+    std::thread::spawn(move || {
+        let mut body = json!({ "platform": word(platform), "login": user });
+        if let Some(c) = room.filter(|_| platform == Platform::Twitch) {
+            body["channel"] = json!(c);
+        }
+        let v: Option<Value> = crate::http::agent()
+            .post(&format!("{}/api/card", crate::http::BASE))
+            .send_json(&body)
+            .ok()
+            .and_then(|mut r| r.body_mut().read_json().ok());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs() as i64);
+        let _ = tx.send(v.map(|v| parse(&v, now)));
+    });
+    rx
+}
+
+/// `c` in the message cursor: open the card of whoever said the line.
+pub(crate) fn open(app: &mut App) {
+    open_with(app, ask);
+}
+
+pub(crate) fn open_with(
+    app: &mut App,
+    start: impl FnOnce(Platform, String, Option<String>) -> Receiver<Option<Info>>,
+) {
+    let Some(ch) = app.channels.get(app.focus) else {
+        return;
+    };
+    let Some(m) = crate::input::cursor_line(app) else {
+        return;
+    };
+    if m.user.is_empty() {
+        return;
+    }
+    let room = ch
+        .subs()
+        .find(|(p, _)| *p == m.platform)
+        .map(|(_, n)| n.to_string());
+    let (platform, user) = (m.platform, m.user.clone());
+    let card = Card {
+        platform,
+        badges: m.badges.clone(),
+        recent: recent(ch, platform, &user),
+        load: Load::Asking,
+        rx: start(platform, user.clone(), room),
+        user,
+    };
+    app.card = Some(card);
+    app.mode = InputMode::Card;
+    app.status = None;
+}
+
+/// merge a finished ask.
+pub(crate) fn pump(app: &mut App) {
+    if let Some(c) = &mut app.card {
+        if let Ok(got) = c.rx.try_recv() {
+            c.load = got.map_or(Load::Failed, Load::Got);
+        }
+    }
+}
+
+/// keys while the card is up.
+pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
+    use crossterm::event::KeyCode;
+    if matches!(k.code, KeyCode::Esc | KeyCode::Char('q' | 'c')) {
+        app.card = None;
+        app.mode = InputMode::Cursor;
+    }
+}
+
+fn label(key: &str) -> &'static str {
+    match key {
+        "age" => tr("card.row_age"),
+        "type" => tr("card.row_type"),
+        "heat" => tr("card.row_heat"),
+        "posts" => tr("card.row_posts"),
+        "followers" => tr("card.row_followers"),
+        "following" => tr("card.row_following"),
+        "rel" => tr("card.row_rel"),
+        "you" => tr("card.row_you"),
+        "they" => tr("card.row_they"),
+        "ch_follow" => tr("card.row_ch_follow"),
+        "seen" => tr("card.row_seen"),
+        _ => "",
+    }
+}
+
+/// the card as lines, `width` columns wide.
+pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
+    let w = usize::from(width).saturating_sub(2).max(8);
+    let mut out = vec![Line::from(vec![
+        Span::raw(" "),
+        Span::styled(
+            c.user.clone(),
+            palette::TEXT.add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+        ),
+        Span::styled(format!("  {}", word(c.platform)), palette::DIM),
+    ])];
+    if !c.badges.is_empty() {
+        let mut s = vec![Span::raw(" ")];
+        s.extend(c.badges.iter().map(|&b| crate::layout::badge_span(b)));
+        out.push(Line::from(s));
+    }
+    out.push(Line::raw(""));
+    let mut fact = |k: &str, v: String| {
+        out.push(Line::from(vec![
+            Span::styled(format!(" {:<11}", label(k)), palette::DIM),
+            Span::styled(v, palette::TEXT),
+        ]));
+    };
+    match &c.load {
+        Load::Asking => fact("", tr("card.looking_up").into()),
+        Load::Failed => fact("", "—".into()),
+        Load::Got(i) => {
+            if !i.registered {
+                fact("", tr("card.not_registered").into());
+            }
+            for (k, v) in &i.rows {
+                fact(k, v.clone());
+            }
+        }
+    }
+    if !c.recent.is_empty() {
+        out.push(Line::raw(""));
+        out.push(Line::styled(
+            format!(" {}", tr("card.recent")),
+            palette::DIM,
+        ));
+        for t in &c.recent {
+            let t: String = t.chars().take(w).collect();
+            out.push(Line::from(vec![
+                Span::raw(" "),
+                Span::styled(t, palette::TEXT),
+            ]));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

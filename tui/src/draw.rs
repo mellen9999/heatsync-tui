@@ -72,6 +72,12 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         return;
     }
 
+    if let (InputMode::Card, Some(c)) = (app.mode, &app.card) {
+        f.render_widget(Paragraph::new(crate::card::lines(c, main.width)), main);
+        draw_footer(f, footer, app, app.channels.len());
+        return;
+    }
+
     if let (InputMode::Emotes, Some(l)) = (app.mode, &app.emote_list.open) {
         f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
         draw_footer(f, footer, app, app.channels.len());
@@ -721,6 +727,15 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
     }
+    if app.mode == InputMode::Card {
+        let mut spans = vec![
+            Span::styled(format!(" {} ", tr("card.title")), tag),
+            Span::raw("  "),
+        ];
+        spans.extend(hint("esc", "draw.h_close"));
+        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        return;
+    }
     if app.mode == InputMode::Emotes {
         let mut spans = vec![
             Span::styled(format!(" {} ", tr("draw.mode_emotes")), tag),
@@ -892,6 +907,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             hint("jk", "draw.h_move"),
             hint("r", "draw.h_reply"),
             hint("t", "draw.h_thread"),
+            hint("c", "draw.h_card"),
             hint("y", "draw.h_yank"),
             hint("d", "draw.h_delete"),
             hint("b", "draw.h_block_emote"),

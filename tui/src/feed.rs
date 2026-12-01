@@ -698,6 +698,7 @@ pub(crate) fn drain_hs(app: &mut App) {
 pub(crate) fn pump_loads(app: &mut App) {
     app.paints.pump();
     app.badges.pump();
+    crate::card::pump(app);
     if let Some(store) = &mut app.store {
         store.pump();
     } else if let Some(fb) = &mut app.fb {

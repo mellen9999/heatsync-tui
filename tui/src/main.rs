@@ -8,6 +8,7 @@
 mod alert;
 mod app;
 mod badgepics;
+mod card;
 mod usagestore;
 mod ytlive;
 
@@ -228,6 +229,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             page_fit: Default::default(),
             search: Default::default(),
             thread: None,
+            card: None,
             special: special::State::new(false),
             solo: None,
             unlinked: Default::default(),
@@ -462,6 +464,7 @@ fn build_live(
         page_fit: Default::default(),
         search: Default::default(),
         thread: None,
+        card: None,
         special: special::State::new(ws_cli),
         solo: None,
         unlinked: Default::default(),
