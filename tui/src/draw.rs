@@ -749,8 +749,9 @@ fn logged_out_live(app: &App) -> bool {
     app.hs.is_none() && matches!(app.feed, Feed::Live { .. })
 }
 
-/// a footer line whose hints that do not fit are dropped whole, last first — never a hint cut mid-word.
-/// a hint is a bold key then its dim label ending in two spaces (see `hint`).
+/// a footer line that does not fit loses whole hints, last first — never a hint cut mid-word. `?` is
+/// the last hint to go (it is the door to every other key), and what is not a hint (a status line, a
+/// name being typed) is never dropped. a hint is a key then its dim label ending in two spaces (`hint`).
 fn put(f: &mut Frame, area: Rect, spans: Vec<Span<'static>>) {
     f.render_widget(
         Paragraph::new(Line::from(trim_hints(spans, area.width))),
@@ -758,23 +759,25 @@ fn put(f: &mut Frame, area: Rect, spans: Vec<Span<'static>>) {
     );
 }
 
-fn trim_hints(spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
-    let mut used = 0usize;
-    let mut cut = None;
-    for (i, sp) in spans.iter().enumerate() {
-        used += sp.content.width();
-        if used > width as usize {
-            break;
-        }
-        if sp.style == palette::DIM && sp.content.ends_with("  ") {
-            cut = Some(i + 1);
-        }
+fn trim_hints(mut spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
+    let wide = |v: &[Span]| v.iter().map(|s| s.content.width()).sum::<usize>();
+    while wide(&spans) > width as usize {
+        let labels: Vec<usize> = (1..spans.len())
+            .filter(|&i| {
+                spans[i].style == palette::DIM
+                    && spans[i].content.ends_with("  ")
+                    && spans[i - 1].style == palette::HEAD
+            })
+            .collect();
+        let pick = labels
+            .iter()
+            .rev()
+            .find(|&&i| spans[i - 1].content != "?")
+            .or(labels.last());
+        let Some(&i) = pick else { break };
+        spans.drain(i - 1..=i);
     }
-    let total: usize = spans.iter().map(|s| s.content.width()).sum();
-    match cut {
-        Some(n) if total > width as usize => spans.into_iter().take(n).collect(),
-        _ => spans,
-    }
+    spans
 }
 
 /// the composer line scrolled so the cursor cell stays on screen: when the draft runs past the edge,

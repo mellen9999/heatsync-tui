@@ -47,8 +47,45 @@ fn trim_hints_keeps_what_fits_and_nothing_cut() {
     let text = |v: Vec<Span>| v.iter().map(|s| s.content.to_string()).collect::<String>();
     assert_eq!(text(trim_hints(line.clone(), 40)), " tag a one  b two  ");
     assert_eq!(text(trim_hints(line.clone(), 14)), " tag a one  ");
-    // not even one hint fits: left as is, the edge clips it
-    assert_eq!(text(trim_hints(line, 7)), " tag a one  b two  ");
+    // not even one hint fits: every hint goes, what is not a hint stays
+    assert_eq!(text(trim_hints(line, 7)), " tag ");
+}
+
+#[test]
+fn the_keys_hint_is_the_last_to_go_and_a_status_line_is_never_dropped() {
+    let sp = |t: &'static str, s| Span::styled(t, s);
+    let line = vec![
+        sp("a", palette::HEAD),
+        sp(" one  ", palette::DIM),
+        sp("?", palette::HEAD),
+        sp(" keys  ", palette::DIM),
+        sp("q", palette::HEAD),
+        sp(" quit  ", palette::DIM),
+        sp("  not a channel", palette::WARN),
+    ];
+    let text = |v: Vec<Span>| v.iter().map(|s| s.content.to_string()).collect::<String>();
+    // q goes first, then the other keys; ? and the status stay
+    assert_eq!(
+        text(trim_hints(line.clone(), 37)),
+        "a one  ? keys    not a channel"
+    );
+    assert_eq!(
+        text(trim_hints(line.clone(), 26)),
+        "? keys    not a channel"
+    );
+    // only the status fits
+    assert_eq!(text(trim_hints(line, 16)), "  not a channel");
+}
+
+#[test]
+fn a_narrow_footer_still_names_the_keys_screen() {
+    let a = app();
+    let keys = tr("draw.h_keys");
+    assert!(row(&a, 400).contains(&keys));
+    for w in 50..=80 {
+        let r = row(&a, w);
+        assert!(r.contains(&format!("? {keys}")), "{w}: {r:?}");
+    }
 }
 
 #[test]
