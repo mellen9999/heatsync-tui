@@ -323,6 +323,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     let mut plan: Vec<Vec<RowPlan>> = Vec::new();
     // who each planned message is from, for the clicks (only kept while the mouse is on)
     let mut whos: Vec<Option<(Platform, String, String)>> = Vec::new();
+    let mut partial = false;
     let mut used = 0usize;
     // live: the newest line sits at the bottom. with the message cursor up, the
     // cursor's line does — only the lines from there up are ever laid out.
@@ -450,21 +451,15 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
         }
         let h: usize = rows.iter().map(|r| r.h as usize).sum();
         if used + h > cap {
-            // the newest message alone can exceed the pane — keep its tail.
-            if used == 0 {
-                let mut acc = 0usize;
-                let keep_from = rows
-                    .iter()
-                    .rposition(|r| {
-                        acc += r.h as usize;
-                        acc > cap
-                    })
-                    .map(|i| i + 1)
-                    .unwrap_or(0);
-                rows.drain(..keep_from);
-                used = rows.iter().map(|r| r.h as usize).sum();
-                whos.push(owner(app, m));
+            // the message that crosses the top edge keeps its tail: the whole rows that fit, never a cut
+            // picture row. it is not a whole message, so a page step never counts it, and it has no name
+            // or links to click (its head is not on screen).
+            let rows = tail(rows, cap - used);
+            if !rows.is_empty() {
+                used += rows.iter().map(|r| r.h as usize).sum::<usize>();
+                whos.push(None);
                 plan.push(rows);
+                partial = true;
             }
             break;
         }
@@ -474,7 +469,8 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     }
     plan.reverse();
     whos.reverse();
-    app.page_fit.set(plan.len());
+    // whole messages only: a page step must never skip the hidden head of the partial one
+    app.page_fit.set((plan.len() - usize::from(partial)).max(1));
 
     let mut y = body.y + (cap - used) as u16; // bottom-anchor
     for (rows, who) in plan.into_iter().zip(whos) {
@@ -499,6 +495,22 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
             y += row.h;
         }
     }
+}
+
+/// the last rows of a message that fit in `room` cells: whole planned rows only, so a picture row is
+/// never cut. empty when not even the last row fits.
+fn tail(rows: Vec<RowPlan>, room: usize) -> Vec<RowPlan> {
+    let mut acc = 0usize;
+    let mut keep = 0usize;
+    for r in rows.iter().rev() {
+        if acc + r.h as usize > room {
+            break;
+        }
+        acc += r.h as usize;
+        keep += 1;
+    }
+    let from = rows.len() - keep;
+    rows.into_iter().skip(from).collect()
 }
 
 /// who a line is from and what it says, kept for the clicks on its name and links (none while the mouse is off).
@@ -1398,3 +1410,7 @@ mod over_limit_tests {
         assert_eq!(red_cells(&a, 260).len(), 2);
     }
 }
+
+#[cfg(test)]
+#[path = "drawtop_tests.rs"]
+mod drawtop_tests;
