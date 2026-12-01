@@ -109,3 +109,14 @@ fn the_demo_feed_never_puts_chat_in_a_virtual_tab() {
         "real rooms still talk"
     );
 }
+
+#[test]
+fn the_mock_has_a_room_with_a_wide_name_and_wide_lines() {
+    let mut c = mock::channels();
+    mock::scene(&mut c);
+    let w = c
+        .iter()
+        .find(|c| c.name == "配信者のへや")
+        .expect("the wide room");
+    assert_eq!(w.messages.len(), 4);
+}

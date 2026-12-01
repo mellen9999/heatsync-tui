@@ -579,6 +579,18 @@ pub fn scene(channels: &mut Vec<Channel>) {
     }
     channels.push(sc);
 
+    // a room with a wide name and wide lines: cjk, emoji (zwj, skin tone, flag), combining marks, rtl
+    let mut wide = Channel::new("配信者のへや", Platform::Twitch, 200);
+    for (who, text) in [
+        ("日本語ユーザー", "こんにちは世界 これは全角の行です"),
+        ("emoji", "👨‍👩‍👧‍👦 👍🏽 🇯🇵 🏳️‍🌈 done"),
+        ("marks", "e\u{301} cafe\u{301} ñ a\u{308}"),
+        ("rtl", "مرحبا بالعالم שלום"),
+    ] {
+        wide.record(plain(Platform::Twitch, who, text), 1);
+    }
+    channels.push(wide);
+
     let mut yt = Channel::new("@lofigirl", Platform::Youtube, 200);
     let mut off = plain(Platform::Youtube, "", "");
     off.note = Some(Note {
