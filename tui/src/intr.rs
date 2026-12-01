@@ -4,6 +4,11 @@
 //! status 130. the handler turns that into a quiet exit 0 instead. a SIGINT
 //! that arrives from outside while the ui is up (`kill -INT`) only sets a flag
 //! the draw loop polls, so the terminal is always restored by the normal path.
+//!
+//! the flag alone is not enough. when the terminal goes away (a closed window, a dropped ssh) the key
+//! reader spins on the dead tty and never hands control back to the loop that reads the flag, so the
+//! process would stay alive at a full core with nobody watching. every signal that sets the flag also
+//! arms an alarm: a normal exit is long gone before it fires, a stuck one is ended by it.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -13,6 +18,17 @@ const TUI: u8 = 2;
 const SEEN: u8 = 3;
 
 static STATE: AtomicU8 = AtomicU8::new(PLAIN);
+
+/// seconds the loop gets to leave by itself once a signal asked it to.
+#[cfg(unix)]
+const GRACE: libc::c_uint = 2;
+
+/// async-signal-safe: note the request and start the clock on it.
+#[cfg(unix)]
+fn ask() {
+    STATE.store(SEEN, Ordering::SeqCst);
+    unsafe { libc::alarm(GRACE) };
+}
 
 /// what to say when ctrl-c lands (None = nothing).
 #[cfg(any(unix, test))]
@@ -28,7 +44,7 @@ extern "C" fn on_sigint(_: libc::c_int) {
     // async-signal-safe only: atomics, write, _exit.
     let st = STATE.load(Ordering::SeqCst);
     if st == TUI || st == SEEN {
-        STATE.store(SEEN, Ordering::SeqCst);
+        ask();
         return;
     }
     if let Some(m) = message(st) {
@@ -43,7 +59,7 @@ extern "C" fn on_sigint(_: libc::c_int) {
 extern "C" fn on_term(sig: libc::c_int) {
     let st = STATE.load(Ordering::SeqCst);
     if st == TUI || st == SEEN {
-        STATE.store(SEEN, Ordering::SeqCst);
+        ask();
         return;
     }
     unsafe {
@@ -66,8 +82,14 @@ pub fn login_phase() {
     STATE.store(LOGIN, Ordering::SeqCst);
 }
 
+/// the ui is down (or never came up): signals act as usual again, and a clock a signal started is
+/// stopped so it cannot cut the rest of a normal exit short.
 pub fn plain_phase() {
     STATE.store(PLAIN, Ordering::SeqCst);
+    #[cfg(unix)]
+    unsafe {
+        libc::alarm(0);
+    }
 }
 
 pub fn tui_phase() {

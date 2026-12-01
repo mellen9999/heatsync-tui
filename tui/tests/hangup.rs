@@ -1,0 +1,148 @@
+//! the program ends when its terminal goes away, and a `kill` on a live terminal still leaves through
+//! the normal exit. both run the real binary on a real pty: the first is the bug where a closed window
+//! left the process alive at a full core (the key reader spins on a dead tty and never returns to the
+//! loop that reads the exit flag).
+#![cfg(unix)]
+
+use std::fs::File;
+use std::io::Read;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// a pty pair, 80x24. the master is close-on-exec: a copy inherited by the child would keep the
+/// terminal "open" after the test closes its end.
+fn pty() -> (OwnedFd, OwnedFd) {
+    let (mut master, mut slave) = (0, 0);
+    let rc = unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            std::ptr::null_mut(),
+            std::ptr::null_mut::<libc::termios>(),
+            std::ptr::null_mut::<libc::winsize>(),
+        )
+    };
+    assert_eq!(rc, 0, "openpty: {}", std::io::Error::last_os_error());
+    assert_eq!(
+        unsafe { libc::fcntl(master, libc::F_SETFD, libc::FD_CLOEXEC) },
+        0
+    );
+    let size = libc::winsize {
+        ws_row: 24,
+        ws_col: 80,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    assert_eq!(
+        unsafe { libc::ioctl(master, libc::TIOCSWINSZ as _, &size) },
+        0
+    );
+    unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) }
+}
+
+/// the offline demo, started the way a terminal starts a program: its own session, the pty as its
+/// terminal. config and cache go to a scratch folder so the test never reads or writes a real one.
+fn start(slave: OwnedFd, tag: &str) -> Child {
+    let home = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(tag);
+    std::fs::create_dir_all(&home).unwrap();
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_heatsync-tui"));
+    cmd.arg("--mock")
+        .env("TERM", "xterm-256color")
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_CACHE_HOME", home.join("cache"))
+        .env("XDG_DATA_HOME", home.join("data"))
+        .env_remove("TMUX")
+        .stdin(Stdio::from(slave.try_clone().unwrap()))
+        .stdout(Stdio::from(slave.try_clone().unwrap()))
+        .stderr(Stdio::from(slave));
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY as _, 0) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    cmd.spawn().expect("start heatsync-tui --mock")
+}
+
+/// read what the program writes for `span`, so it never blocks on a full pty and the test can see
+/// that the ui came up.
+fn drain(master: &OwnedFd, span: Duration) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut file = File::from(master.try_clone().unwrap());
+    let end = Instant::now() + span;
+    let mut buf = [0u8; 8192];
+    while Instant::now() < end {
+        let mut fd = libc::pollfd {
+            fd: master.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        if unsafe { libc::poll(&mut fd, 1, 50) } > 0 {
+            match file.read(&mut buf) {
+                Ok(n) if n > 0 => out.extend_from_slice(&buf[..n]),
+                _ => break,
+            }
+        }
+    }
+    out
+}
+
+/// true once the child is gone; waits at most `span`.
+fn gone_within(child: &mut Child, span: Duration) -> bool {
+    let end = Instant::now() + span;
+    while Instant::now() < end {
+        if child.try_wait().unwrap().is_some() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
+
+fn has(hay: &[u8], needle: &[u8]) -> bool {
+    hay.windows(needle.len()).any(|w| w == needle)
+}
+
+#[test]
+fn a_closed_terminal_ends_the_program() {
+    let (master, slave) = pty();
+    let mut child = start(slave, "hangup-closed");
+    let seen = drain(&master, Duration::from_millis(1500));
+    assert!(
+        has(&seen, b"\x1b[?1049h"),
+        "the ui never came up: {} bytes",
+        seen.len()
+    );
+    drop(master);
+    let gone = gone_within(&mut child, Duration::from_secs(6));
+    if !gone {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    assert!(gone, "still running 6s after its terminal closed");
+}
+
+#[test]
+fn a_kill_on_a_live_terminal_leaves_through_the_normal_exit() {
+    let (master, slave) = pty();
+    let mut child = start(slave, "hangup-kill");
+    let seen = drain(&master, Duration::from_millis(1500));
+    assert!(has(&seen, b"\x1b[?1049h"), "the ui never came up");
+    unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
+    let after = drain(&master, Duration::from_millis(1500));
+    let gone = gone_within(&mut child, Duration::from_secs(2));
+    if !gone {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    assert!(gone, "still running after SIGTERM");
+    assert!(
+        has(&after, b"\x1b[?1049l"),
+        "the alternate screen was not given back"
+    );
+}
