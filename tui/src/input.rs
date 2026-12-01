@@ -1606,6 +1606,8 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Char('t') => crate::thread::open(app),
         KeyCode::Char('c') => crate::card::open(app),
+        KeyCode::Char('Y') => crate::copyto::name(app),
+        KeyCode::Char('L') => crate::copyto::link_key(app),
         KeyCode::Char('d') if ctrl => mv(app, half),
         KeyCode::Char('u') if ctrl => mv(app, -half),
         KeyCode::Char('j') | KeyCode::Down => mv(app, 1),

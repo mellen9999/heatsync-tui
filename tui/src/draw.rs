@@ -732,7 +732,16 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             Span::styled(format!(" {} ", tr("card.title")), tag),
             Span::raw("  "),
         ];
-        spans.extend(hint("esc", "draw.h_close"));
+        for pair in [
+            hint("y", "draw.h_copy_name"),
+            hint("l", "draw.h_copy_link"),
+            hint("esc", "draw.h_close"),
+        ] {
+            spans.extend(pair);
+        }
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
     }

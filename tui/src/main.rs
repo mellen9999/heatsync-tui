@@ -9,6 +9,7 @@ mod alert;
 mod app;
 mod badgepics;
 mod card;
+mod copyto;
 mod usagestore;
 mod ytlive;
 

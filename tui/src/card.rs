@@ -39,6 +39,8 @@ pub(crate) struct Card {
     pub(crate) badges: Vec<Badge>,
     /// their last lines in this tab, oldest first.
     pub(crate) recent: Vec<String>,
+    /// the log link of the line the card was opened from, when it has one.
+    pub(crate) link: Option<String>,
     pub(crate) load: Load,
     rx: Receiver<Option<Info>>,
 }
@@ -286,7 +288,9 @@ pub(crate) fn open_with(
         .find(|(p, _)| *p == m.platform)
         .map(|(_, n)| n.to_string());
     let (platform, user) = (m.platform, m.user.clone());
+    let link = crate::copyto::line_link(app);
     let card = Card {
+        link,
         platform,
         badges: m.badges.clone(),
         recent: recent(ch, platform, &user),
@@ -311,9 +315,14 @@ pub(crate) fn pump(app: &mut App) {
 /// keys while the card is up.
 pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
     use crossterm::event::KeyCode;
-    if matches!(k.code, KeyCode::Esc | KeyCode::Char('q' | 'c')) {
-        app.card = None;
-        app.mode = InputMode::Cursor;
+    match k.code {
+        KeyCode::Esc | KeyCode::Char('q' | 'c') => {
+            app.card = None;
+            app.mode = InputMode::Cursor;
+        }
+        KeyCode::Char('y') => crate::copyto::put_card_name(app),
+        KeyCode::Char('l') => crate::copyto::put_card_link(app),
+        _ => {}
     }
 }
 
