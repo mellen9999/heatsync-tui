@@ -101,8 +101,14 @@ pub(crate) fn settle(buf: &mut Buffer) {
             settle_reversed(cell);
             continue;
         }
+        // the console's one dark grey background is black + blink (bright black): what the zebra stripe
+        // already is. a grey that folds to it is written that way instead of dropping to plain black
+        let dark_grey = index(cell.bg) == Some(8);
         let bg = bg_index(cell.bg);
-        let bright_bg = cell.modifier.contains(Modifier::SLOW_BLINK);
+        let bright_bg = dark_grey || cell.modifier.contains(Modifier::SLOW_BLINK);
+        if dark_grey {
+            cell.modifier.insert(Modifier::SLOW_BLINK);
+        }
         let mut fg = index(cell.fg);
         // default-coloured text keeps whatever intensity was drawn before it (a
         // colour reset does not reset it), so it is said out loud: light grey
