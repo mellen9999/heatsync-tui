@@ -2,6 +2,28 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.12.0 - 2026-11-30
+
+`heatsync-core` moves to 0.12.0 with it.
+
+### stream extras
+
+- a twitch prediction is one row under the heat bar while bets are open or locked on the tab you are on: `prediction title · yes 62% vs no 38%` with the clock (or `locked`) at the right edge, then who won (or `refunded`) for 5 minutes. read only, the desktop app's words. polls are not shown: twitch has no public way to read them without a moderator login
+- a line from the other channel of a twitch shared chat wears `[shared:otherchan]` before the name, the site's words (`[shared]` until the name is known). it shows on event rows today and on chat lines once the server sends the room
+- when automod holds a line of yours for a mod, the row says `… automod is checking your message` and stays, instead of looking refused. your words are not put back in the box (it may still post, and a resend would post it twice). a mod letting it through says so on the status line; ten minutes of nothing says it was not posted because no mod let it through in time
+
+### the cursor and fills
+
+- the line under the message cursor is one white plate with black text on every row it takes, edge to edge: the mark, the name, the reply line, a wrapped row, an opened run. pictures stay pictures
+- a filled row (a highlight, a sub, a raid, a first message) now runs to the right edge on every row, the way the grey stripe does, not just as far as its text
+- a red timeout or ban row is never on the grey stripe, where red does not read
+
+### fixes
+
+- a picture on the line under the cursor no longer comes out half cut: it is drawn again when the cursor lands on or leaves its row
+- the channel list says `whispers`, not `whispers·`
+- `--mock` shows every kind of row the tui draws (pictures, a thread, a folded run, word rules, a muted line, a merged tab, a youtube channel not live) and stays offline: the user card and the `o` list are canned
+
 ## 0.11.1 - 2026-11-30
 
 `heatsync-core` moves to 0.11.1 with it (no change in it).
