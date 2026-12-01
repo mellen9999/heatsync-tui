@@ -37,11 +37,28 @@ extern "C" fn on_sigint(_: libc::c_int) {
     unsafe { libc::_exit(0) };
 }
 
+/// SIGTERM and SIGHUP (a `kill`, a closed pane): while the ui is up they only set the same flag, so the
+/// loop ends through the normal exit and gives the terminal back. any other time they do what they always did.
+#[cfg(unix)]
+extern "C" fn on_term(sig: libc::c_int) {
+    let st = STATE.load(Ordering::SeqCst);
+    if st == TUI || st == SEEN {
+        STATE.store(SEEN, Ordering::SeqCst);
+        return;
+    }
+    unsafe {
+        libc::signal(sig, libc::SIG_DFL);
+        libc::raise(sig);
+    }
+}
+
 /// call once at startup.
 pub fn install() {
     #[cfg(unix)]
     unsafe {
         libc::signal(libc::SIGINT, on_sigint as *const () as usize);
+        libc::signal(libc::SIGTERM, on_term as *const () as usize);
+        libc::signal(libc::SIGHUP, on_term as *const () as usize);
     }
 }
 
@@ -70,6 +87,18 @@ mod tests {
     fn only_login_speaks() {
         assert!(message(LOGIN).is_some_and(|m| m.starts_with(b"\nlogin")));
         assert!(message(PLAIN).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tui_sigterm_and_sighup_set_the_same_flag_so_the_exit_is_the_normal_one() {
+        for sig in [libc::SIGTERM, libc::SIGHUP] {
+            tui_phase();
+            assert!(!requested());
+            on_term(sig);
+            assert!(requested(), "signal {sig}");
+            plain_phase();
+        }
     }
 
     #[cfg(unix)]

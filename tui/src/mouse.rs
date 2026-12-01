@@ -27,6 +27,11 @@ pub(crate) struct Hit {
     pub(crate) what: What,
 }
 
+/// is the mouse asked for this run: only when the config opted in, and the terminal can.
+pub(crate) fn wanted(pref: bool, term: &str, console: bool) -> bool {
+    pref && available(term, console)
+}
+
 /// does this terminal report clicks at all? a real terminal, not the console or a dumb one.
 pub(crate) fn available(term: &str, console: bool) -> bool {
     !console && !matches!(term, "" | "linux" | "dumb")

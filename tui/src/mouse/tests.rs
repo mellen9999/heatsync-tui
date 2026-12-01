@@ -77,6 +77,26 @@ fn with_the_mouse_off_nothing_is_recorded_and_a_list_or_card_swallows_no_click()
 }
 
 #[test]
+fn it_is_not_asked_for_unless_opted_in_and_exactly_two_modes_go_on_and_off() {
+    assert!(
+        !wanted(false, "xterm-256color", false),
+        "off by default: no bytes at start"
+    );
+    assert!(wanted(true, "xterm-256color", false));
+    assert!(!wanted(true, "linux", false));
+    assert_eq!(
+        ON, "\x1b[?1000h\x1b[?1006h",
+        "press and release, sgr: nothing else"
+    );
+    assert_eq!(OFF, "\x1b[?1006l\x1b[?1000l");
+    // the restore every exit path writes turns both off, and the panic hook shares it
+    let mut out = Vec::new();
+    crate::alert::restore_terminal_to(&mut out);
+    let s = String::from_utf8(out).unwrap();
+    assert!(s.contains(OFF), "{s:?}");
+}
+
+#[test]
 fn the_console_and_dumb_terminals_are_never_asked() {
     assert!(available("xterm-256color", false));
     assert!(available("foot", false));

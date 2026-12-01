@@ -288,8 +288,11 @@ fn chat(args: &[String]) -> io::Result<()> {
     // itself runs on the held backend (see held.rs).
     drop(ratatui::init());
     alert::enable_focus();
-    app.mouse = app.mouse_pref
-        && mouse::available(&std::env::var("TERM").unwrap_or_default(), app.fb.is_some());
+    app.mouse = mouse::wanted(
+        app.mouse_pref,
+        &std::env::var("TERM").unwrap_or_default(),
+        app.fb.is_some(),
+    );
     if app.mouse {
         let _ = io::Write::write_all(&mut io::stdout(), mouse::ON.as_bytes());
         let _ = io::Write::flush(&mut io::stdout());
@@ -496,7 +499,7 @@ fn build_live(
         chat_body: Default::default(),
         hits: Default::default(),
         mouse: false,
-        mouse_pref: true,
+        mouse_pref: false,
         page_fit: Default::default(),
         search: Default::default(),
         thread: None,

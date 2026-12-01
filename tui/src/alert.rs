@@ -326,12 +326,17 @@ pub fn wrote(bytes: &[u8]) {
 pub fn restore_terminal() {
     use std::io::Write;
     let mut o = std::io::stdout();
+    restore_terminal_to(&mut o);
+    let _ = o.flush();
+}
+
+/// the bytes `restore_terminal` writes: focus reporting off, the mouse off, the title back.
+pub(crate) fn restore_terminal_to(o: &mut impl std::io::Write) {
     let _ = o.write_all(b"\x1b[?1004l");
     let _ = o.write_all(crate::mouse::OFF.as_bytes());
     if TITLE_PUSHED.swap(false, Ordering::SeqCst) {
         let _ = o.write_all(b"\x1b[23;2t");
     }
-    let _ = o.flush();
 }
 
 #[cfg(test)]

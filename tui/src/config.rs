@@ -62,8 +62,8 @@ pub struct Config {
     /// a badge draws as its picture where the terminal can (`badges=pictures`, the default);
     /// `badges=letters` keeps the one-letter badges (only letters is written).
     pub badge_pics: bool,
-    /// a click on a link or a name acts on it where the terminal reports clicks (`mouse=off` turns it
-    /// off; on by default, so only the off is written).
+    /// a click on a link or a name acts on it where the terminal reports clicks (`mouse=on` opts in; off by
+    /// default, because asking for clicks stops a plain drag selecting text, so only the on is written).
     pub mouse: bool,
     /// every other message sits on a gray stripe (`zebra=off` turns it off; on by
     /// default, so only the off is written).
@@ -289,7 +289,7 @@ pub(crate) fn parse(text: &str) -> Config {
         big_lines: false,
         badge_pics: true,
         zebra: true,
-        mouse: true,
+        mouse: false,
         readable: true,
         tab_counter: Default::default(),
         hide_bots: false,
@@ -445,8 +445,8 @@ pub fn save(cfg: &Config) {
         if !cfg.zebra {
             out.push_str("zebra=off\n");
         }
-        if !cfg.mouse {
-            out.push_str("mouse=off\n");
+        if cfg.mouse {
+            out.push_str("mouse=on\n");
         }
         if !cfg.readable {
             out.push_str("readable=off\n");
@@ -526,10 +526,14 @@ mod tests {
     }
 
     #[test]
-    fn the_mouse_is_on_unless_the_config_says_off() {
-        assert!(parse("").mouse);
+    fn the_mouse_is_off_unless_the_config_says_on() {
+        assert!(
+            !parse("").mouse,
+            "an upgrade never changes how selecting works"
+        );
+        assert!(parse("mouse=on\n").mouse);
         assert!(!parse("mouse=off\n").mouse);
-        assert!(parse("mouse=maybe\n").mouse, "unknown keeps the default");
+        assert!(!parse("mouse=maybe\n").mouse, "unknown keeps the default");
     }
 
     #[test]
