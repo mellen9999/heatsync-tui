@@ -103,6 +103,28 @@ fn a_draft_longer_than_the_row_scrolls_so_the_end_and_the_cursor_show() {
 }
 
 #[test]
+fn the_cursor_moved_back_into_a_long_draft_keeps_the_end_in_view() {
+    use heatsync_core::key::{KeyCode, KeyEvent};
+    let mut a = app();
+    a.mode = InputMode::Insert;
+    let draft = format!("{} THE-END", "word ".repeat(30));
+    a.line.replace_range(0, 0, &draft);
+    for _ in 0..10 {
+        a.line.key(KeyEvent::bare(KeyCode::Left));
+    }
+    // the cursor is still inside what the row showed: nothing scrolls, the text after it stays
+    let r = row(&a, 40);
+    assert!(r.trim_end().ends_with("THE-END"), "{r:?}");
+    // far back: the row follows the cursor and keeps a little of what comes before it
+    for _ in 0..120 {
+        a.line.key(KeyEvent::bare(KeyCode::Left));
+    }
+    let r = row(&a, 40);
+    assert!(!r.contains("THE-END"), "{r:?}");
+    assert!(r.contains("word word"), "{r:?}");
+}
+
+#[test]
 fn the_manage_list_lines_its_columns_up() {
     let mut a = app();
     a.mode = InputMode::Manage;

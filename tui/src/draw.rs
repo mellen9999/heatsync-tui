@@ -840,19 +840,26 @@ fn trim_hints(mut spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
     spans
 }
 
-/// the composer line scrolled so the cursor cell stays on screen: when the draft runs past the edge,
-/// cells come off the front of the typed text (spans from `from`), the cursor span is at `at`.
+/// the composer line scrolled so the cursor cell stays on screen. a draft that runs past the edge shows
+/// its end; with the cursor moved back into it the end stays put until the cursor would leave the left
+/// side, then the text follows it, a few cells of what comes before kept in view. cells come off the
+/// front of the typed text only (spans from `from`); the cursor span is at `at`.
+const LEFT_OF_CURSOR: usize = 4;
+
 fn keep_cursor(
     spans: Vec<Span<'static>>,
     from: usize,
     at: usize,
     width: u16,
 ) -> Vec<Span<'static>> {
-    let end: usize = spans[..=at.min(spans.len() - 1)]
-        .iter()
-        .map(|s| s.content.width())
-        .sum();
-    let mut cut = end.saturating_sub(width as usize);
+    let wide = |v: &[Span]| v.iter().map(|s| s.content.width()).sum::<usize>();
+    let total = wide(&spans);
+    if total <= width as usize || spans.is_empty() {
+        return spans;
+    }
+    // cells of the draft in front of the cursor: the most that may come off
+    let before = wide(&spans[from.min(at)..at.min(spans.len())]);
+    let mut cut = (total - width as usize).min(before.saturating_sub(LEFT_OF_CURSOR));
     if cut == 0 {
         return spans;
     }
