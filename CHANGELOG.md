@@ -2,6 +2,26 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.13.0 - 2026-11-30
+
+`heatsync-core` moves to 0.13.0 with it.
+
+### the mod log
+
+- `/modlog` opens a tab with every ban, timeout, delete and chat clear in the twitch and kick rooms you have open: who, what, how long, with the clock time on each row (whatever `t` is set to). newest at the bottom, `j`/`k` and pgup/pgdn like any tab, `enter` goes to that row's room
+- it lives for the session: a room keeps its newest 500, nothing is saved to disk. it does not show which mod did it, and not unbans: twitch does not send either to a plain chat connection
+- it never keeps what a deleted line said, only who it was from
+
+### moderating
+
+- `/ban`, `/unban`, `/timeout` and `/delete` run on twitch as before. on kick and youtube they say plainly that mod tools are not in the terminal yet and send nothing
+
+### fixes
+
+- the tab bar keeps the focused tab in view: when the tabs run past the edge it shows whole tabs around yours with `‹` and `›` at a cut end. before, a focused tab past the edge could not be seen
+- the footer says nothing about new lines when there are none (it read `-- 0 new --`)
+- `--mock` no longer pours chat into the whispers tab, and opens a mod log tab with every kind of action
+
 ## 0.12.0 - 2026-11-30
 
 `heatsync-core` moves to 0.12.0 with it.
