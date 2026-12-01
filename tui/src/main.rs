@@ -26,6 +26,8 @@ mod emotelist;
 mod emotesync;
 mod feed;
 mod fill;
+#[cfg(test)]
+mod filltests;
 mod filters;
 mod find;
 mod follow;

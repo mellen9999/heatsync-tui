@@ -616,8 +616,9 @@ pub(crate) fn draw_planned(
     places: &[Place],
     h: u16,
 ) {
-    // a stripe runs the pane's full width, over every row of the block
-    if crate::zebra::is_stripe(&line.style) {
+    // a row's own background (stripe, fill, the cursor's plate) runs the pane's full width, over every
+    // row of the block
+    if line.style.bg.is_some() {
         f.buffer_mut().set_style(
             Rect {
                 x: area.x,
