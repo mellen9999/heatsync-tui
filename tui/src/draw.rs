@@ -17,6 +17,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use ratatui_image::Image;
+use unicode_width::UnicodeWidthStr;
 
 /// width of the tab column when the bar is vertical (left/right).
 const TAB_COL_W: u16 = 16;
@@ -658,6 +659,8 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
         return;
     }
 
+    let names: Vec<String> = app.channels.iter().map(manage_name).collect();
+    let name_w = names.iter().map(|n| n.width()).max().unwrap_or(0).min(24);
     for (i, ch) in app.channels.iter().enumerate() {
         if i as u16 >= list.height {
             break;
@@ -670,15 +673,10 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
         };
         let cursor = if sel { "❯" } else { " " };
         let active = if i == app.focus { "●" } else { " " };
-        let tags = ch
-            .subs()
-            .map(|(p, _)| p.tag())
-            .collect::<Vec<_>>()
-            .join("+");
+        let name = &names[i];
         let label = format!(
-            " {cursor} {active} {}·{}   {:>6.0}   {}",
-            ch.name,
-            tags,
+            " {cursor} {active} {name}{}   {:>6.0}   {}",
+            " ".repeat(name_w.saturating_sub(name.width())),
             ch.heat,
             trf(
                 "draw.n_msg",
@@ -703,6 +701,16 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
             row,
         );
     }
+}
+
+/// `name·tags` for the manage list; the columns after it line up on the longest.
+fn manage_name(ch: &Channel) -> String {
+    let tags = ch
+        .subs()
+        .map(|(p, _)| p.tag())
+        .collect::<Vec<_>>()
+        .join("+");
+    format!("{}·{tags}", ch.name)
 }
 
 fn heat_bar(heat: f64, width: usize) -> Line<'static> {
@@ -741,6 +749,80 @@ fn logged_out_live(app: &App) -> bool {
     app.hs.is_none() && matches!(app.feed, Feed::Live { .. })
 }
 
+/// a footer line whose hints that do not fit are dropped whole, last first — never a hint cut mid-word.
+/// a hint is a bold key then its dim label ending in two spaces (see `hint`).
+fn put(f: &mut Frame, area: Rect, spans: Vec<Span<'static>>) {
+    f.render_widget(
+        Paragraph::new(Line::from(trim_hints(spans, area.width))),
+        area,
+    );
+}
+
+fn trim_hints(spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
+    let mut used = 0usize;
+    let mut cut = None;
+    for (i, sp) in spans.iter().enumerate() {
+        used += sp.content.width();
+        if used > width as usize {
+            break;
+        }
+        if sp.style == palette::DIM && sp.content.ends_with("  ") {
+            cut = Some(i + 1);
+        }
+    }
+    let total: usize = spans.iter().map(|s| s.content.width()).sum();
+    match cut {
+        Some(n) if total > width as usize => spans.into_iter().take(n).collect(),
+        _ => spans,
+    }
+}
+
+/// the composer line scrolled so the cursor cell stays on screen: when the draft runs past the edge,
+/// cells come off the front of the typed text (spans from `from`), the cursor span is at `at`.
+fn keep_cursor(
+    spans: Vec<Span<'static>>,
+    from: usize,
+    at: usize,
+    width: u16,
+) -> Vec<Span<'static>> {
+    let end: usize = spans[..=at.min(spans.len() - 1)]
+        .iter()
+        .map(|s| s.content.width())
+        .sum();
+    let mut cut = end.saturating_sub(width as usize);
+    if cut == 0 {
+        return spans;
+    }
+    let mut out = Vec::with_capacity(spans.len());
+    for (i, sp) in spans.into_iter().enumerate() {
+        if i < from || i >= at || cut == 0 {
+            out.push(sp);
+            continue;
+        }
+        let w = sp.content.width();
+        if w <= cut {
+            cut -= w;
+            continue;
+        }
+        let mut kept = String::new();
+        let mut skipped = 0usize;
+        for c in sp.content.chars() {
+            let cw = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+            if skipped < cut {
+                skipped += cw;
+                if skipped > cut {
+                    kept.push(' ');
+                }
+            } else {
+                kept.push(c);
+            }
+        }
+        cut = 0;
+        out.push(Span::styled(kept, sp.style));
+    }
+    out
+}
+
 fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     let tag = palette::TAG;
     // Manage mode → rover-style key hints.
@@ -766,7 +848,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!(" {msg}"), palette::WARN));
         }
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     // SlotPick → show the cursor row's three slots, pick one with t/k/y.
@@ -793,7 +875,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             }
         }
         spans.extend(hint("esc", "draw.h_back"));
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     // SlotEdit → type the slot's new name, join-prompt style.
@@ -808,7 +890,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             Span::styled("\u{2588}", palette::TEXT),
             Span::styled(format!("   {}", tr("draw.slot_edit_hint")), palette::DIM),
         ];
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     if matches!(app.mode, InputMode::Keys(_)) {
@@ -819,7 +901,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         for pair in [hint("jk", "draw.h_move"), hint("esc", "draw.h_close")] {
             spans.extend(pair);
         }
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     if app.mode == InputMode::Card {
@@ -837,7 +919,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
         }
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     if app.mode == InputMode::Emotes {
@@ -852,7 +934,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         ] {
             spans.extend(pair);
         }
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     if app.mode == InputMode::Pick {
@@ -869,7 +951,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         ] {
             spans.extend(pair);
         }
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     // Insert mode → the message composer for the focused channel.
@@ -918,6 +1000,8 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         if let Some((_, user)) = &app.reply {
             spans.push(Span::styled(format!("↪@{user} "), palette::DIM_TAG));
         }
+        let body_from = spans.len();
+        let mut cursor_at = None;
         // the warning stands in for an empty line only — whatever is typed
         // (a /join, a /w) always stays visible.
         if readonly && app.line.text().is_empty() {
@@ -941,6 +1025,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             )
             .unwrap_or(chars.len());
             spans.extend(runs(&chars, 0..at.min(chars.len()), over, body));
+            cursor_at = Some(spans.len());
             if at < chars.len() {
                 spans.push(Span::styled(chars[at].to_string(), block));
                 spans.extend(runs(&chars, at + 1..chars.len(), over, body));
@@ -973,6 +1058,10 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                 ));
             }
         }
+        let spans = match cursor_at {
+            Some(c) => keep_cursor(spans, body_from, c, area.width),
+            None => spans,
+        };
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
     }
@@ -996,7 +1085,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
         }
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     if app.mode == InputMode::Cursor {
@@ -1022,7 +1111,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
         }
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     // a thread left open past the cursor: that, and the way out
@@ -1032,7 +1121,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             palette::DIM_TAG,
         ));
         spans.extend(hint("esc", "draw.h_clear"));
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     // typing a search: the query with its block cursor, and how many lines match
@@ -1050,7 +1139,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             ),
             palette::DIM_TAG,
         ));
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     // a search kept: what it is, where n has got to, and its keys
@@ -1064,7 +1153,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         spans.push(Span::styled(format!("{note}  "), palette::DIM_TAG));
         spans.extend(hint("n N", "draw.h_match"));
         spans.extend(hint("esc", "draw.h_clear"));
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
+        put(f, area, spans);
         return;
     }
     // scrolled back: how many lines are waiting below, and the way down
@@ -1126,7 +1215,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         ),
         palette::DIM,
     ));
-    f.render_widget(Paragraph::new(Line::from(spans)), area);
+    put(f, area, spans);
 }
 
 #[cfg(test)]
@@ -1414,3 +1503,7 @@ mod over_limit_tests {
 #[cfg(test)]
 #[path = "drawtop_tests.rs"]
 mod drawtop_tests;
+
+#[cfg(test)]
+#[path = "drawfoot_tests.rs"]
+mod drawfoot_tests;
