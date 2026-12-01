@@ -550,3 +550,4 @@ pred.ended=bitti
 pred.refunded=iade edildi
 pred.vs=vs
 pred.winner={title} ✓ kazanan
+send.held_through=bir mod mesajını geçirdi

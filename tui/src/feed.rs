@@ -328,6 +328,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         fb,
         focus,
         me,
+        status,
         paints,
         personal,
         seen,
@@ -408,8 +409,14 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     }
     // your own line coming back settles the stand-in typed a moment ago
     let msg = if me.iter().any(|n| msg.user.eq_ignore_ascii_case(n)) {
+        let held = crate::sendmark::held_for(&channels[i], msg.platform, &chan, &msg.text);
         match crate::sendmark::settle(&mut channels[i], msg) {
-            None => return,
+            None => {
+                if held {
+                    *status = Some(heatsync_core::i18n::tr("send.held_through").into());
+                }
+                return;
+            }
             Some(m) => m,
         }
     } else {
@@ -643,9 +650,13 @@ pub(crate) fn drain_twitch(app: &mut App) {
                 .iter_mut()
                 .find(|c| c.matches(Platform::Twitch, name))
             {
-                match crate::sendmark::refuse(ch, Platform::Twitch, &n.text) {
-                    Some(words) => back = Some(words),
-                    None => ch.system(note_row(Platform::Twitch, &n.text)),
+                // automod holding a line is not a refusal: it stays, marked, and may still post
+                let held = n.held && crate::sendmark::hold(ch, Platform::Twitch);
+                if !held {
+                    match crate::sendmark::refuse(ch, Platform::Twitch, &n.text) {
+                        Some(words) => back = Some(words),
+                        None => ch.system(note_row(Platform::Twitch, &n.text)),
+                    }
                 }
             }
             if let Some(words) = back {
@@ -1426,6 +1437,7 @@ mod tests {
         tx.send(crate::twitch::Note {
             channel: Some("xqc".into()),
             text: "slow mode — please wait a moment".into(),
+            held: false,
         })
         .unwrap();
         drain_twitch(&mut a);

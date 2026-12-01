@@ -550,3 +550,4 @@ pred.ended=selesai
 pred.refunded=dikembalikan
 pred.vs=vs
 pred.winner={title} ✓ pemenang
+send.held_through=moderator meloloskan pesanmu

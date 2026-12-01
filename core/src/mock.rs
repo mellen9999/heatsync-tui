@@ -455,6 +455,12 @@ pub fn scene(channels: &mut Vec<Channel>) {
     crate::sharedroom::named("900000000000000010", "otherchan");
     let mut asking = tw("guest", "and one from a room still being asked");
     asking.extra.shared = "900000000000000011".into();
+    // a line of yours automod is holding for a mod (stamped now: an hour on, it would read denied)
+    let mut held = tw("you", "this line is held by automod");
+    held.extra.send = Some(crate::SendMark::Held);
+    held.extra.ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
     let mut out = vec![
         tw("emoter", "MockSquare"),
         tw(
@@ -478,6 +484,7 @@ pub fn scene(channels: &mut Vec<Channel>) {
         kk("kicker", "a line from the kick side of the tab"),
         shared,
         asking,
+        held,
     ];
     for (who, secs) in [
         ("troll1", Some(600)),

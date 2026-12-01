@@ -550,3 +550,4 @@ pred.ended=vége
 pred.refunded=visszatérítve
 pred.vs=vs
 pred.winner={title} ✓ győztes
+send.held_through=egy moderátor átengedte az üzenetedet

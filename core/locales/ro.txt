@@ -550,3 +550,4 @@ pred.ended=încheiat
 pred.refunded=rambursat
 pred.vs=vs
 pred.winner={title} ✓ câștigător
+send.held_through=un moderator ți-a lăsat mesajul să treacă

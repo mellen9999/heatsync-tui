@@ -550,3 +550,4 @@ pred.ended=終了
 pred.refunded=返金済み
 pred.vs=vs
 pred.winner={title} ✓ 勝者
+send.held_through=モデレーターがメッセージを通しました

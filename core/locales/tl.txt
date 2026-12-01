@@ -550,3 +550,4 @@ pred.ended=tapos na
 pred.refunded=naibalik
 pred.vs=vs
 pred.winner={title} ✓ panalo
+send.held_through=pinayagan ng isang mod ang mensahe mo

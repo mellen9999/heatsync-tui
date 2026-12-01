@@ -880,6 +880,17 @@ fn layout_rows(
                 b.word(w, hue);
             }
         }
+        Some(SendMark::Held) => {
+            b.word("…", palette::WARN);
+            let said = if m.extra.send_note.is_empty() {
+                tr("input.notice_msg_rejected")
+            } else {
+                m.extra.send_note.as_str()
+            };
+            for w in said.split(' ').filter(|w| !w.is_empty()) {
+                b.word(w, palette::WARN);
+            }
+        }
         Some(SendMark::Refused(why)) => {
             for (i, w) in why.split(' ').filter(|w| !w.is_empty()).enumerate() {
                 b.word(if i == 0 { "✗" } else { w }, palette::SEND_REFUSED);
@@ -1614,6 +1625,12 @@ mod wrap_tests {
         assert_eq!(row(&m), "bob: hello ?");
         m.extra.send = Some(SendMark::Refused("slow mode: wait 30s".into()));
         assert_eq!(row(&m), "bob: hello ✗ slow mode: wait 30s");
+        // automod holding it: the line says so, in the warning hue, and is not a ✗
+        m.extra.send = Some(SendMark::Held);
+        assert_eq!(
+            row(&m),
+            format!("bob: hello … {}", tr("input.notice_msg_rejected"))
+        );
     }
 
     #[test]

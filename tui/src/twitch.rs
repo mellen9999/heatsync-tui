@@ -27,6 +27,8 @@ pub type Send = (String, String, Option<String>);
 pub struct Note {
     pub channel: Option<String>,
     pub text: String,
+    /// automod is holding a line of yours for a mod (`msg_rejected`): it may still post.
+    pub held: bool,
 }
 
 /// twitch NOTICE msg-id → plain words. the list mirrors the extension's
@@ -80,7 +82,11 @@ pub fn classify_notice(line: &str) -> Option<Note> {
         }
         None => return None,
     };
-    Some(Note { channel, text })
+    Some(Note {
+        channel,
+        text,
+        held: id == Some("msg_rejected"),
+    })
 }
 
 /// a line twitch itself sent (`:tmi.twitch.tv <rest>`), tags dropped: never a
@@ -174,11 +180,13 @@ fn run(user: String, oauth: String, rx: Receiver<Send>, notes: Sender<Note>) {
                 let _ = notes.send(Note {
                     channel: None,
                     text: tr("input.twitch_auth_failed").into(),
+                    held: false,
                 });
                 for (chan, _, _) in gate.fail() {
                     let _ = notes.send(Note {
                         channel: Some(chan.to_lowercase()),
                         text: tr("input.twitch_not_sent").into(),
+                        held: false,
                     });
                 }
                 // anything typed from now on is refused the same way.
@@ -186,6 +194,7 @@ fn run(user: String, oauth: String, rx: Receiver<Send>, notes: Sender<Note>) {
                     let _ = notes.send(Note {
                         channel: Some(chan.to_lowercase()),
                         text: tr("input.twitch_not_sent").into(),
+                        held: false,
                     });
                 }
                 return;
@@ -383,9 +392,20 @@ mod tests {
             classify_notice(l),
             Some(Note {
                 channel: Some("streamer".into()),
-                text: "you are banned from this channel".into()
+                text: "you are banned from this channel".into(),
+                held: false,
             })
         );
+    }
+
+    #[test]
+    fn only_automod_holding_a_line_is_held_a_block_is_a_refusal() {
+        let held = |id: &str| {
+            classify_notice(&format!("@msg-id={id} :tmi.twitch.tv NOTICE #c :x")).map(|n| n.held)
+        };
+        assert_eq!(held("msg_rejected"), Some(true));
+        assert_eq!(held("msg_rejected_mandatory"), Some(false));
+        assert_eq!(held("msg_slowmode"), Some(false));
     }
 
     #[test]

@@ -550,3 +550,4 @@ pred.ended=завершено
 pred.refunded=возвращено
 pred.vs=vs
 pred.winner={title} ✓ победитель
+send.held_through=модератор пропустил твоё сообщение

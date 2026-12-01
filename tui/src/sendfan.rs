@@ -43,6 +43,7 @@ pub(crate) fn refresh(m: &mut Message) {
     };
     let done = of(&|k| k.is_none());
     let pending = of(&|k| matches!(k, Some(SendMark::Pending)));
+    let held = of(&|k| matches!(k, Some(SendMark::Held)));
     let quiet = of(&|k| matches!(k, Some(SendMark::Unconfirmed)));
     let refused = of(&|k| matches!(k, Some(SendMark::Refused(_))));
     let (send, note) = if !refused.is_empty() {
@@ -58,7 +59,7 @@ pub(crate) fn refresh(m: &mut Message) {
                 ));
             }
         }
-        let open: Vec<&SendLeg> = pending.iter().chain(&quiet).copied().collect();
+        let open: Vec<&SendLeg> = pending.iter().chain(&held).chain(&quiet).copied().collect();
         if !open.is_empty() {
             parts.push(trf("send.fan_out", &[("on", &tags(&open))]));
         }
@@ -66,6 +67,13 @@ pub(crate) fn refresh(m: &mut Message) {
     } else if !pending.is_empty() {
         let on = tags(&pending);
         (SendMark::Pending, trf("send.fan_out", &[("on", &on)]))
+    } else if !held.is_empty() {
+        let on = tags(&held);
+        let note = format!(
+            "{on}: {}",
+            heatsync_core::i18n::tr("input.notice_msg_rejected")
+        );
+        (SendMark::Held, note)
     } else {
         let on = tags(&quiet);
         (SendMark::Unconfirmed, trf("send.fan_quiet", &[("on", &on)]))

@@ -550,3 +550,4 @@ pred.ended=skončené
 pred.refunded=vrátené
 pred.vs=vs
 pred.winner={title} ✓ víťaz
+send.held_through=moderátor tvoju správu pustil ďalej

@@ -550,3 +550,4 @@ pred.ended=đã kết thúc
 pred.refunded=đã hoàn
 pred.vs=vs
 pred.winner={title} ✓ thắng
+send.held_through=một mod đã cho tin nhắn của bạn qua

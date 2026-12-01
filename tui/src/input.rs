@@ -3071,6 +3071,7 @@ mod send_tests {
         ntx.send(crate::twitch::Note {
             channel: Some("xqc".into()),
             text: why.into(),
+            held: false,
         })
         .unwrap();
         crate::feed::drain_twitch(a);
@@ -3298,6 +3299,9 @@ mod send_tests {
     }
 }
 
+#[cfg(test)]
+#[path = "heldtests.rs"]
+mod heldtests;
 #[cfg(test)]
 #[path = "sendfan_tests.rs"]
 mod sendfan_tests;

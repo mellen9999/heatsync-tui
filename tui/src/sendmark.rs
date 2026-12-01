@@ -4,10 +4,13 @@
 //! so. the site, the extension and the desktop app tell the same three things.
 
 use crate::sendfan as fan;
+use heatsync_core::i18n::tr;
 use heatsync_core::{Channel, Extra, Message, Platform, SendMark};
 
 /// how long a send may go unechoed before it says so (the ext's PENDING_ECHO_TIMEOUT_MS).
 pub(crate) const TIMEOUT_SECS: u64 = 20;
+/// twitch auto-denies a line automod holds an hour after it holds it.
+pub(crate) const HOLD_SECS: u64 = 3600;
 /// a stand-in is always near the live end: look no further back than this.
 const WINDOW: usize = 64;
 
@@ -101,7 +104,7 @@ fn room_of(m: &Message, k: Option<usize>) -> (Platform, &str) {
 fn open(m: &Message, k: Option<usize>) -> bool {
     matches!(
         mark_of(m, k),
-        Some(SendMark::Pending | SendMark::Unconfirmed)
+        Some(SendMark::Pending | SendMark::Held | SendMark::Unconfirmed)
     )
 }
 
@@ -156,6 +159,28 @@ pub(crate) fn refuse(ch: &mut Channel, platform: Platform, why: &str) -> Option<
     let m = &mut ch.messages[i];
     set_mark(m, k, SendMark::Refused(why.to_string()));
     Some(m.text.clone())
+}
+
+/// automod is holding a line of yours: the oldest stand-in still pending on `platform` says so
+/// and stays, open, for the room's echo to settle if a mod lets it through. unlike a refusal
+/// the words do not go back to the box: the line may still post, and sending it again would
+/// post it twice. false = there was no such stand-in.
+pub(crate) fn hold(ch: &mut Channel, platform: Platform) -> bool {
+    let from = ch.messages.len().saturating_sub(WINDOW);
+    let Some((i, k)) = slots(ch, from)
+        .find(|&(i, k)| pending(&ch.messages[i], k) && room_of(&ch.messages[i], k).0 == platform)
+    else {
+        return false;
+    };
+    set_mark(&mut ch.messages[i], k, SendMark::Held);
+    true
+}
+
+/// would this echo settle a line automod was holding? asked before `settle`, which takes the
+/// mark away: it is how "a mod let it through" is known.
+pub(crate) fn held_for(ch: &Channel, platform: Platform, channel: &str, text: &str) -> bool {
+    claim(ch, platform, channel, text)
+        .is_some_and(|(i, k)| mark_of(&ch.messages[i], k) == Some(&SendMark::Held))
 }
 
 /// a leg that was skipped for want of a link: its stand-in goes, with no row in its place.
@@ -282,12 +307,32 @@ pub(crate) fn restore(ch: &mut Channel, leg: &Message) {
     }
 }
 
-/// pending sends past the timeout become unconfirmed. true when any changed.
+/// pending sends past the timeout become unconfirmed; a line automod held for an hour was
+/// denied (twitch says nothing, it just never posts). true when any changed.
 pub(crate) fn lapse(ch: &mut Channel, now: u64) -> bool {
     let from = ch.messages.len().saturating_sub(WINDOW);
     let mut any = false;
     for m in ch.messages.iter_mut().skip(from) {
-        if now.saturating_sub(m.extra.ts) < TIMEOUT_SECS {
+        let age = now.saturating_sub(m.extra.ts);
+        if age >= HOLD_SECS {
+            let denied = || SendMark::Refused(tr("input.notice_msg_rejected_mandatory").into());
+            if m.extra.send == Some(SendMark::Held) {
+                m.extra.send = Some(denied());
+                any = true;
+            }
+            let mut fanned = false;
+            for l in m.extra.send_legs.iter_mut() {
+                if l.mark == Some(SendMark::Held) {
+                    l.mark = Some(denied());
+                    fanned = true;
+                }
+            }
+            if fanned {
+                fan::refresh(m);
+                any = true;
+            }
+        }
+        if age < TIMEOUT_SECS {
             continue;
         }
         if m.extra.send == Some(SendMark::Pending) {

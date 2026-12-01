@@ -550,3 +550,4 @@ pred.ended=slut
 pred.refunded=refunderet
 pred.vs=vs
 pred.winner={title} ✓ vinder
+send.held_through=en moderator lod din besked igennem

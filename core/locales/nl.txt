@@ -550,3 +550,4 @@ pred.ended=afgelopen
 pred.refunded=teruggestort
 pred.vs=vs
 pred.winner={title} ✓ winnaar
+send.held_through=een mod heeft je bericht doorgelaten

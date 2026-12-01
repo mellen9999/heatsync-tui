@@ -550,3 +550,4 @@ pred.ended=avslutad
 pred.refunded=återbetald
 pred.vs=mot
 pred.winner={title} ✓ vinnare
+send.held_through=en moderator släppte igenom ditt meddelande

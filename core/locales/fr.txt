@@ -550,3 +550,4 @@ pred.ended=terminé
 pred.refunded=remboursé
 pred.vs=vs
 pred.winner={title} ✓ gagnant
+send.held_through=un modo a laissé passer ton message

@@ -550,3 +550,4 @@ pred.ended=τελείωσε
 pred.refunded=επιστράφηκε
 pred.vs=vs
 pred.winner={title} ✓ νικητής
+send.held_through=ένας διαχειριστής άφησε το μήνυμά σου να περάσει

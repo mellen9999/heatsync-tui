@@ -550,3 +550,4 @@ pred.ended=已結束
 pred.refunded=已退款
 pred.vs=對
 pred.winner={title} ✓ 獲勝
+send.held_through=管理員放行了你的訊息
