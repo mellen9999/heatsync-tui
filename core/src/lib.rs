@@ -628,6 +628,16 @@ impl Channel {
             .is_some_and(|m| !m.extra.stripe)
     }
 
+    /// the stripe a line wears when it goes in at `at`: the other one from the last SHOWN line
+    /// before it (a hidden line takes no turn — the one rule `next_stripe` and the cold merge use).
+    fn stripe_before(&self, at: usize) -> bool {
+        self.messages
+            .range(..at)
+            .rev()
+            .find(|m| !filter::hidden(m))
+            .is_some_and(|m| !m.extra.stripe)
+    }
+
     fn stamp_tail(&self, msg: &mut Message) {
         msg.extra.stripe = self.next_stripe();
     }
@@ -729,13 +739,10 @@ impl Channel {
                 return false;
             }
             self.messages.pop_front();
-            msg.extra.stripe = at
-                .checked_sub(2)
-                .and_then(|i| self.messages.get(i))
-                .is_some_and(|m| !m.extra.stripe);
+            msg.extra.stripe = self.stripe_before(at - 1);
             self.messages.insert(at - 1, msg);
         } else {
-            msg.extra.stripe = at > 0 && !self.messages[at - 1].extra.stripe;
+            msg.extra.stripe = self.stripe_before(at);
             self.messages.insert(at, msg);
         }
         true
@@ -1281,6 +1288,38 @@ mod channel_tests {
         );
         // and the next live line carries on from the last shown one
         assert_eq!(c.next_stripe(), !tail);
+    }
+
+    #[test]
+    fn a_timed_insert_stripes_over_the_shown_lines_too() {
+        let hidden = |id: &str, ts: u64| {
+            let mut m = timed(id, ts);
+            m.extra.look = filter::HIDDEN;
+            m
+        };
+        let mut c = Channel::new("c", Platform::Twitch, 20);
+        c.record(timed("a", 10), 1);
+        c.record(hidden("h", 20), 1);
+        c.record(timed("z", 100), 1);
+        let a = c.messages[0].extra.stripe;
+        // lands after the hidden line: the other stripe from `a`, the last shown line before it
+        assert!(c.insert_by_ts(timed("m", 30)));
+        let m = c.messages.iter().find(|m| m.text == "m").unwrap();
+        assert_eq!(m.extra.stripe, !a, "the hidden line took no turn");
+        // and in a full ring the same rule holds
+        let mut f = Channel::new("f", Platform::Twitch, 3);
+        f.record(timed("a", 10), 1);
+        f.record(hidden("h", 20), 1);
+        f.record(timed("z", 100), 1);
+        assert!(f.insert_by_ts(timed("m", 30)));
+        let m = f.messages.iter().find(|m| m.text == "m").unwrap();
+        let prior = f
+            .messages
+            .iter()
+            .take_while(|x| x.text != "m")
+            .filter(|x| !filter::hidden(x))
+            .last();
+        assert_eq!(m.extra.stripe, prior.is_some_and(|p| !p.extra.stripe));
     }
 
     #[test]
