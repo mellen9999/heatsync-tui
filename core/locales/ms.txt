@@ -544,3 +544,7 @@ draw.h_copy_name=salin nama
 draw.h_copy_link=salin pautan
 copy.no_link=baris ini tiada pautan log
 keys.copy=dalam kursor mesej, Y menyalin nama penghantar, L pautan log baris (pada kad: y dan l)
+slash.d_r=jawab whisper atau dm terakhir
+slash.d_user=kad mereka
+slash.usage_user=guna: /user <nama>
+slash.usage_r=guna: /r <message>

@@ -82,6 +82,16 @@ pub(crate) fn learn(app: &mut App, c: Contact) {
     }
 }
 
+/// `/r <text>`: answer whoever whispered or dm'd last this run, by the same route they used. false = nobody
+/// has yet (the status line says how to start one).
+pub(crate) fn reply(app: &mut App, text: &str) -> bool {
+    let Some(c) = app.special.last_from.clone() else {
+        app.status = Some(tr("special.say_who").into());
+        return false;
+    };
+    direct(app, c.dm, &c.login, text)
+}
+
 /// who `who` is: someone we have a thread with, or (whispers only) anyone
 /// whose chat line we have seen — those carry their twitch id.
 fn find(app: &App, dm: bool, who: &str) -> Option<Contact> {
@@ -371,6 +381,48 @@ mod tests {
         assert_eq!(
             reply_prefill(&msg("two words", Tag::new("[whisper]", TagKind::Whisper))),
             None
+        );
+    }
+
+    #[test]
+    fn r_answers_who_wrote_last_by_the_same_route_and_with_nobody_says_how_to_start() {
+        let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        let mut a = live(&f);
+        assert!(!reply(&mut a, "hi"), "nobody has written yet");
+        assert_eq!(a.status.as_deref(), Some(tr("special.say_who")));
+        assert!(f.seen.lock().unwrap().is_empty(), "nothing was sent");
+        let bob = Contact {
+            name: "Bob".into(),
+            login: "bob".into(),
+            id: "42".into(),
+            dm: false,
+        };
+        learn(&mut a, bob.clone()); // what the arriving whisper did
+        a.special.last_from = Some(bob);
+        assert!(reply(&mut a, "hi bob"));
+        assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "42"));
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].1, "https://h.test/api/cli/twitch/whisper");
+        assert_eq!(
+            seen[0].3,
+            Some(json!({"to_user_id": "42", "message": "hi bob"}))
+        );
+    }
+
+    #[test]
+    fn a_whisper_arriving_is_who_r_answers() {
+        let f = Fake::new(vec![]);
+        let mut a = live(&f);
+        special::open(&mut a, TabKind::Whispers);
+        let heatsync_core::proto::Event::Special(s) = heatsync_core::proto::parse(
+            r#"{"type":"whisper:new","from_display_name":"Bob","from_twitch_id":"42","from_twitch_login":"bob","content":"x"}"#,
+        ) else {
+            panic!("a whisper is a special line");
+        };
+        special::event(&mut a, crate::net::ChatEvent::Special(s));
+        assert_eq!(
+            a.special.last_from.as_ref().map(|c| c.login.as_str()),
+            Some("bob")
         );
     }
 

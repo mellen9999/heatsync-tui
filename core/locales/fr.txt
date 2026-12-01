@@ -544,3 +544,7 @@ draw.h_copy_name=copier le nom
 draw.h_copy_link=copier le lien
 copy.no_link=pas de lien d'archive pour cette ligne
 keys.copy=dans le curseur de messages, Y copie le nom de l'auteur, L le lien d'archive de la ligne (sur la carte : y et l)
+slash.d_r=répondre au dernier chuchotement ou dm
+slash.d_user=sa carte
+slash.usage_user=usage : /user <nom>
+slash.usage_r=usage : /r <message>

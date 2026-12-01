@@ -544,3 +544,7 @@ draw.h_copy_name=копирай името
 draw.h_copy_link=копирай линка
 copy.no_link=няма линк към архива за този ред
 keys.copy=в курсора за съобщения Y копира името на автора, L линка към реда в архива (в картата: y и l)
+slash.d_r=отговори на последния whisper или dm
+slash.d_user=тяхната карта
+slash.usage_user=употреба: /user <name>
+slash.usage_r=употреба: /r <съобщение>

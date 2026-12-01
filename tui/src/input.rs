@@ -914,6 +914,17 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             }
             return Flow::Continue;
         }
+        slash::Cmd::Reply(t) => {
+            if talk::reply(app, &t) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
+        slash::Cmd::User(who) => {
+            app.line.accept();
+            crate::card::open_named(app, &who);
+            return Flow::Continue;
+        }
         slash::Cmd::Dm(to, t) => {
             if talk::direct(app, true, &to, &t) {
                 app.line.accept();

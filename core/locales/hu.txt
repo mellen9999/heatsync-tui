@@ -544,3 +544,7 @@ draw.h_copy_name=név másolása
 draw.h_copy_link=link másolása
 copy.no_link=ennek a sornak nincs naplólinkje
 keys.copy=az üzenetkurzorban az Y a küldő nevét, az L a sor naplólinkjét másolja (a kártyán: y és l)
+slash.d_r=válasz az utolsó whisperre vagy dm-re
+slash.d_user=a kártyájuk
+slash.usage_user=használat: /user <név>
+slash.usage_r=használat: /r <üzenet>

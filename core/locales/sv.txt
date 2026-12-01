@@ -544,3 +544,7 @@ draw.h_copy_name=kopiera namn
 draw.h_copy_link=kopiera länk
 copy.no_link=ingen loggländ för den här raden
 keys.copy=i meddelandemarkören kopierar Y avsändarens namn, L radens loggländ (på kortet: y och l)
+slash.d_r=svara på senaste viskning eller dm
+slash.d_user=deras kort
+slash.usage_user=använd: /user <name>
+slash.usage_r=användning: /r <message>

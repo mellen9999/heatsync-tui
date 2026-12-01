@@ -45,6 +45,8 @@ pub(crate) struct State {
     pub(crate) social_rx: Receiver<Msg>,
     /// people `/w` and `/dm` can address: your threads, follows, live senders.
     pub(crate) contacts: Vec<Contact>,
+    /// who whispered or dm'd last this run: `/r` answers them.
+    pub(crate) last_from: Option<Contact>,
     /// who `/follow` and `f` followed this run (lowercase name, id): `/unfollow` takes the same
     /// person back by the id it followed, not by looking the name up again.
     pub(crate) followed: Vec<(String, String)>,
@@ -78,6 +80,7 @@ impl State {
             social_tx,
             social_rx,
             contacts: Vec::new(),
+            last_from: None,
             followed: Vec::new(),
             follow_busy: Default::default(),
             account_at: None,
@@ -455,6 +458,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                     return; // already in the backlog
                 }
                 if let Some(p) = s.peer.clone() {
+                    app.special.last_from = Some(p.clone());
                     talk::learn(app, p);
                 }
                 let who = s.line.user.clone();

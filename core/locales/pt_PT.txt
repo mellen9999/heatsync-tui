@@ -544,3 +544,7 @@ draw.h_copy_name=copiar nome
 draw.h_copy_link=copiar ligação
 copy.no_link=esta linha não tem ligação de registo
 keys.copy=no cursor de mensagens, Y copia o nome de quem escreveu e L a ligação de registo da linha (no cartão: y e l)
+slash.d_r=responder ao último sussurro ou dm
+slash.d_user=o cartão deles
+slash.usage_user=uso: /user <nome>
+slash.usage_r=uso: /r <mensagem>

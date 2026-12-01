@@ -544,3 +544,7 @@ draw.h_copy_name=คัดลอกชื่อ
 draw.h_copy_link=คัดลอกลิงก์
 copy.no_link=บรรทัดนี้ไม่มีลิงก์บันทึก
 keys.copy=ในเคอร์เซอร์ข้อความ Y คัดลอกชื่อผู้ส่ง L คัดลอกลิงก์บันทึกของบรรทัด (บนการ์ด: y และ l)
+slash.d_r=ตอบกระซิบหรือ dm ล่าสุด
+slash.d_user=การ์ดของเขา
+slash.usage_user=วิธีใช้: /user <name>
+slash.usage_r=วิธีใช้: /r <message>

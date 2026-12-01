@@ -544,3 +544,7 @@ draw.h_copy_name=kopírovat jméno
 draw.h_copy_link=kopírovat odkaz
 copy.no_link=tento řádek nemá odkaz do archivu
 keys.copy=v kurzoru zpráv Y zkopíruje jméno odesílatele, L odkaz na řádek v archivu (na kartě: y a l)
+slash.d_r=odpovědět na poslední whisper nebo dm
+slash.d_user=jejich karta
+slash.usage_user=použití: /user <name>
+slash.usage_r=použití: /r <message>

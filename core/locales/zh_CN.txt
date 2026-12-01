@@ -544,3 +544,7 @@ draw.h_copy_name=复制名称
 draw.h_copy_link=复制链接
 copy.no_link=这一行没有日志链接
 keys.copy=在消息光标中,Y 复制发送者名字,L 复制该行的日志链接 (名片上:y 和 l)
+slash.d_r=回复最近的悄悄话或私信
+slash.d_user=对方的卡片
+slash.usage_user=用法：/user <name>
+slash.usage_r=用法：/r <message>

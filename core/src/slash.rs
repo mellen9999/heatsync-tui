@@ -37,6 +37,10 @@ pub enum Cmd {
     Whisper(String, String),
     /// `/dm <user> <text>` — a heatsync direct message.
     Dm(String, String),
+    /// `/r <text>` — answer whoever whispered or dm'd you last.
+    Reply(String),
+    /// `/user <name>` — open that person's card.
+    User(String),
     /// `/follow <user>` — follow a person on heatsync.
     Follow(String),
     /// `/unfollow <user>` — stop.
@@ -249,6 +253,16 @@ pub fn parse(input: &str) -> Cmd {
                 _ => Cmd::Whisper(to.into(), text.into()),
             }
         }
+        "r" => match arg {
+            Some(a) => Cmd::Reply(a.to_string()),
+            None => Cmd::Usage(crate::i18n::tr("slash.usage_r")),
+        },
+        "user" => match arg.map(|a| a.trim_start_matches('@')) {
+            Some(a) if !a.is_empty() && !a.contains(char::is_whitespace) => {
+                Cmd::User(a.to_string())
+            }
+            _ => Cmd::Usage(crate::i18n::tr("slash.usage_user")),
+        },
         "follow" | "unfollow" => {
             let who = arg.unwrap_or_default().trim_start_matches('@');
             match (
@@ -327,6 +341,16 @@ mod tests {
             Cmd::Join("kick:trainwreckstv".into())
         );
         assert_eq!(parse("  /join   hot  "), Cmd::Join("hot".into()));
+    }
+
+    #[test]
+    fn r_answers_the_last_whisper_and_user_opens_a_card() {
+        assert_eq!(parse("/r hi there"), Cmd::Reply("hi there".into()));
+        assert!(matches!(parse("/r"), Cmd::Usage(_)));
+        assert_eq!(parse("/user @Bob"), Cmd::User("Bob".into()));
+        assert_eq!(parse("/u bob"), Cmd::User("bob".into()));
+        assert!(matches!(parse("/user"), Cmd::Usage(_)));
+        assert!(matches!(parse("/user two words"), Cmd::Usage(_)));
     }
 
     #[test]

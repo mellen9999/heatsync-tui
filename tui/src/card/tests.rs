@@ -77,6 +77,34 @@ fn recent_is_their_last_plain_lines_in_this_tab_oldest_first() {
 }
 
 #[test]
+fn user_opens_a_card_by_name_and_esc_goes_back_to_the_box() {
+    let mut a = on_cursor();
+    a.mode = InputMode::Insert;
+    let (_tx, rx) = channel();
+    open_named_with(&mut a, "@Bob", |p, u, room, uid| {
+        assert_eq!(
+            (p, u.as_str(), room.as_deref(), uid),
+            (Platform::Twitch, "bob", Some("xqc"), Some(42)),
+            "a name seen in this tab keeps its own spelling and id"
+        );
+        rx
+    });
+    assert_eq!(a.mode, InputMode::Card);
+    let s = screen(&a).join("\n");
+    assert!(s.contains("bob line 7") && !s.contains("alice line"), "{s}");
+    press(&mut a, KeyCode::Esc);
+    assert_eq!(a.mode, InputMode::Insert, "back where it came from");
+    assert!(a.card.is_none());
+    // a stranger no line of ours shows is asked for as typed
+    let (_tx, rx) = channel();
+    open_named_with(&mut a, "Ghost", |_, u, _, uid| {
+        assert_eq!((u.as_str(), uid), ("Ghost", None));
+        rx
+    });
+    assert!(a.card.is_some());
+}
+
+#[test]
 fn c_opens_the_card_of_the_line_under_the_cursor_and_esc_goes_back_to_the_cursor() {
     let mut a = on_cursor();
     let (tx, rx) = channel();

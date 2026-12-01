@@ -544,3 +544,7 @@ draw.h_copy_name=名前をコピー
 draw.h_copy_link=リンクをコピー
 copy.no_link=この行にはログのリンクがありません
 keys.copy=メッセージカーソルで Y は送信者名、L は行のログリンクをコピー (カードでは y と l)
+slash.d_r=直近の whisper か dm に返信
+slash.d_user=そのカード
+slash.usage_user=使い方: /user <name>
+slash.usage_r=使い方: /r <message>

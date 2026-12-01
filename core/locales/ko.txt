@@ -544,3 +544,7 @@ draw.h_copy_name=이름 복사
 draw.h_copy_link=링크 복사
 copy.no_link=이 줄에는 로그 링크가 없습니다
 keys.copy=메시지 커서에서 Y 는 보낸 사람 이름을, L 은 줄의 로그 링크를 복사 (카드에서는 y 와 l)
+slash.d_r=마지막 whisper 또는 dm에 답장
+slash.d_user=그 사람의 카드
+slash.usage_user=사용법: /user <name>
+slash.usage_r=사용법: /r <message>

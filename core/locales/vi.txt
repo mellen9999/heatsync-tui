@@ -544,3 +544,7 @@ draw.h_copy_name=sao chép tên
 draw.h_copy_link=sao chép liên kết
 copy.no_link=dòng này không có liên kết nhật ký
 keys.copy=trong con trỏ tin nhắn, Y sao chép tên người gửi, L liên kết nhật ký của dòng (trên thẻ: y và l)
+slash.d_r=trả lời whisper hoặc dm gần nhất
+slash.d_user=thẻ của họ
+slash.usage_user=cách dùng: /user <name>
+slash.usage_r=cách dùng: /r <message>

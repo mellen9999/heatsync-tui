@@ -544,3 +544,7 @@ draw.h_copy_name=copia nome
 draw.h_copy_link=copia link
 copy.no_link=questa riga non ha un link all'archivio
 keys.copy=nel cursore dei messaggi, Y copia il nome di chi ha scritto, L il link all'archivio della riga (sulla scheda: y e l)
+slash.d_r=rispondi all'ultimo whisper o dm
+slash.d_user=la loro scheda
+slash.usage_user=uso: /user <nome>
+slash.usage_r=uso: /r <messaggio>

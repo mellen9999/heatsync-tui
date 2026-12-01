@@ -50,6 +50,8 @@ pub(crate) struct Card {
     pub(crate) load: Load,
     /// what they set on pronoundb (twitch only), once known.
     pub(crate) pronouns: Option<Box<str>>,
+    /// the mode the card came from, and goes back to.
+    back: InputMode,
     rx: Receiver<Got>,
 }
 
@@ -321,6 +323,52 @@ pub(crate) fn open(app: &mut App) {
     open_with(app, ask);
 }
 
+/// `/user <name>`: the card of a person by name, on this tab's platform (what a line of theirs says
+/// about their badges and id is used when this tab has one).
+pub(crate) fn open_named(app: &mut App, name: &str) {
+    open_named_with(app, name, ask);
+}
+
+pub(crate) fn open_named_with(
+    app: &mut App,
+    name: &str,
+    start: impl FnOnce(Platform, String, Option<String>, Option<u64>) -> Receiver<Got>,
+) {
+    let Some(ch) = app.channels.get(app.focus) else {
+        return;
+    };
+    let name = name.trim().trim_start_matches('@');
+    let platform = ch.subs().next().map_or(ch.platform, |(p, _)| p);
+    let seen = ch
+        .messages
+        .iter()
+        .rev()
+        .find(|m| m.platform == platform && m.user.eq_ignore_ascii_case(name));
+    let user = seen.map_or_else(|| name.to_string(), |m| m.user.clone());
+    let room = ch
+        .subs()
+        .find(|(p, _)| *p == platform)
+        .map(|(_, n)| n.to_string());
+    let uid = seen
+        .and_then(|m| m.uid.as_deref())
+        .and_then(|u| u.parse::<u64>().ok())
+        .filter(|_| platform == Platform::Twitch);
+    let card = Card {
+        link: None,
+        platform,
+        badges: seen.map(|m| m.badges.clone()).unwrap_or_default(),
+        recent: recent(ch, platform, &user),
+        load: Load::Asking,
+        pronouns: None,
+        back: app.mode,
+        rx: start(platform, user.clone(), room, uid),
+        user,
+    };
+    app.card = Some(card);
+    app.mode = InputMode::Card;
+    app.status = None;
+}
+
 pub(crate) fn open_with(
     app: &mut App,
     start: impl FnOnce(Platform, String, Option<String>, Option<u64>) -> Receiver<Got>,
@@ -353,6 +401,7 @@ pub(crate) fn open_with(
         recent: recent(ch, platform, &user),
         load: Load::Asking,
         pronouns: None,
+        back: app.mode,
         rx: start(platform, user.clone(), room, uid),
         user,
     };
@@ -378,8 +427,7 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
     use crossterm::event::KeyCode;
     match k.code {
         KeyCode::Esc | KeyCode::Char('q' | 'c') => {
-            app.card = None;
-            app.mode = InputMode::Cursor;
+            app.mode = app.card.take().map_or(InputMode::Cursor, |c| c.back);
         }
         KeyCode::Char('y') => crate::copyto::put_card_name(app),
         KeyCode::Char('l') => crate::copyto::put_card_link(app),

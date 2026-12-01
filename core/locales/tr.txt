@@ -544,3 +544,7 @@ draw.h_copy_name=adı kopyala
 draw.h_copy_link=bağlantıyı kopyala
 copy.no_link=bu satırın günlük bağlantısı yok
 keys.copy=mesaj imlecinde Y gönderenin adını, L satırın günlük bağlantısını kopyalar (kartta: y ve l)
+slash.d_r=son fısıltıyı veya dm'i yanıtla
+slash.d_user=kartı
+slash.usage_user=kullanım: /user <ad>
+slash.usage_r=kullanım: /r <message>

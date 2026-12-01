@@ -544,3 +544,7 @@ draw.h_copy_name=namen kopieren
 draw.h_copy_link=link kopieren
 copy.no_link=kein log-link für diese zeile
 keys.copy=im nachrichten-cursor kopiert Y den namen des absenders, L den log-link der zeile (auf der karte: y und l)
+slash.d_r=auf das letzte Flüstern oder die letzte DM antworten
+slash.d_user=ihre Karte
+slash.usage_user=nutzung: /user <name>
+slash.usage_r=nutzung: /r <nachricht>

@@ -544,3 +544,7 @@ draw.h_copy_name=نسخ الاسم
 draw.h_copy_link=نسخ الرابط
 copy.no_link=لا رابط سجل لهذا السطر
 keys.copy=في مؤشر الرسائل، Y ينسخ اسم المرسل وL رابط سجل السطر (على البطاقة: y وl)
+slash.d_r=الرد على آخر همسة أو رسالة خاصة
+slash.d_user=بطاقته
+slash.usage_user=الاستخدام: /user <name>
+slash.usage_r=الاستخدام: /r <message>

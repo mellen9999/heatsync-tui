@@ -138,6 +138,8 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c("dm", &[], "<user> <message>", "slash.d_dm", Talk, Ours),
+    c("r", &[], "<message>", "slash.d_r", Talk, Ours),
+    c("user", &["u"], "<name>", "slash.d_user", People, Ours),
     c("follow", &[], "<user>", "slash.d_follow", Talk, Ours),
     c("unfollow", &[], "<user>", "slash.d_unfollow", Talk, Ours),
     c("op", &[], "<text>", "slash.d_op", Talk, Ours),

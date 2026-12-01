@@ -544,3 +544,7 @@ draw.h_copy_name=kopyahin ang pangalan
 draw.h_copy_link=kopyahin ang link
 copy.no_link=walang log link ang linyang ito
 keys.copy=sa message cursor, kinokopya ng Y ang pangalan ng nagpadala, ng L ang log link ng linya (sa card: y at l)
+slash.d_r=sagutin ang huling whisper o dm
+slash.d_user=card nila
+slash.usage_user=gamit: /user <pangalan>
+slash.usage_r=gamit: /r <message>

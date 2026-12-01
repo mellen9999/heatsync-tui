@@ -544,3 +544,7 @@ draw.h_copy_name=copy name
 draw.h_copy_link=copy link
 copy.no_link=no log link for this line
 keys.copy=in the message cursor, Y copies the sender's name, L the line's log link (on the card: y and l)
+slash.d_r=answer the last whisper or dm
+slash.d_user=their card
+slash.usage_user=usage: /user <name>
+slash.usage_r=usage: /r <message>

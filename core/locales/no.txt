@@ -544,3 +544,7 @@ draw.h_copy_name=kopier navn
 draw.h_copy_link=kopier lenke
 copy.no_link=ingen loggkobling for denne linjen
 keys.copy=i meldingsmarkøren kopierer Y avsenderens navn, L linjens loggkobling (på kortet: y og l)
+slash.d_r=svar på siste whisper eller dm
+slash.d_user=kortet deres
+slash.usage_user=bruk: /user <navn>
+slash.usage_r=bruk: /r <message>

@@ -544,3 +544,7 @@ draw.h_copy_name=העתק שם
 draw.h_copy_link=העתק קישור
 copy.no_link=אין קישור ארכיון לשורה הזו
 keys.copy=בסמן ההודעות, Y מעתיק את שם השולח ו-L את קישור הארכיון של השורה (בכרטיס: y ו-l)
+slash.d_r=ענה ל-whisper או DM האחרון
+slash.d_user=הכרטיס שלהם
+slash.usage_user=שימוש: /user <שם>
+slash.usage_r=שימוש: /r <message>

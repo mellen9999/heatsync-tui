@@ -544,3 +544,7 @@ draw.h_copy_name=नाम कॉपी करो
 draw.h_copy_link=लिंक कॉपी करें
 copy.no_link=इस पंक्ति का कोई लॉग लिंक नहीं है
 keys.copy=संदेश कर्सर में Y भेजने वाले का नाम और L पंक्ति का लॉग लिंक कॉपी करता है (कार्ड पर: y और l)
+slash.d_r=आख़िरी whisper या dm का जवाब दो
+slash.d_user=उनका कार्ड
+slash.usage_user=उपयोग: /user <नाम>
+slash.usage_r=उपयोग: /r <message>

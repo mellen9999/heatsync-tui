@@ -544,3 +544,7 @@ draw.h_copy_name=kopírovať meno
 draw.h_copy_link=kopírovať odkaz
 copy.no_link=tento riadok nemá odkaz do archívu
 keys.copy=v kurzore správ Y skopíruje meno odosielateľa, L odkaz na riadok v archíve (na karte: y a l)
+slash.d_r=odpovedať na posledný šepot alebo dm
+slash.d_user=ich karta
+slash.usage_user=použitie: /user <meno>
+slash.usage_r=použitie: /r <message>

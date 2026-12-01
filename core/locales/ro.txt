@@ -544,3 +544,7 @@ draw.h_copy_name=copiază numele
 draw.h_copy_link=copiază linkul
 copy.no_link=această linie nu are link în arhivă
 keys.copy=în cursorul de mesaje, Y copiază numele expeditorului, L linkul din arhivă al liniei (pe card: y și l)
+slash.d_r=răspunde ultimului whisper sau dm
+slash.d_user=cardul lui
+slash.usage_user=folosire: /user <nume>
+slash.usage_r=folosire: /r <mesaj>
