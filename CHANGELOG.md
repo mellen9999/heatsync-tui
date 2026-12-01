@@ -2,6 +2,14 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.10.1 - 2026-11-30
+
+`heatsync-core` moves to 0.10.1 with it (no change in it).
+
+### the linux console
+
+- names keep their colour on a bare console. 0.10.0 picked each console colour by plain distance, which sends most name colours to grey, and a bold grey is white: on a console without 24-bit colour most names looked like the words after them. the hue is read first now, so a violet name is blue and a salmon one is red, the same in both colour modes
+
 ## 0.10.0 - 2026-11-30
 
 `heatsync-core` moves to 0.10.0 with it.
