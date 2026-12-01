@@ -227,6 +227,18 @@ pub(crate) fn name_color(
     })
 }
 
+/// the flame's slot: 2 cells + a space, whatever fills it. a 256-glyph console font has no
+/// flame (it draws a grey block), so there the [H] mark stands in: same width, a line never moves.
+fn flame_slot(b: &mut Rows, console: bool) {
+    if console {
+        b.prefix(Span::styled("H", palette::HS_MARK_CONSOLE), 1);
+        b.prefix(Span::raw(" "), 1);
+    } else {
+        b.prefix(Span::raw("\u{1f525}"), 2);
+    }
+    b.prefix(Span::raw(" "), 1);
+}
+
 /// a known heatsync user on twitch, or you on any platform, with no picked
 /// badge: the site's, extension's and desktop's flame rule.
 fn wears_flame(m: &Message, look: &Look) -> bool {
@@ -827,8 +839,7 @@ fn layout_rows(
     // the flame: the default heatsync mark. a picked badge takes its place (one
     // heatsync mark per name), so it only shows without one.
     if wears_flame(m, look) {
-        b.prefix(Span::raw("\u{1f525}"), 2);
-        b.prefix(Span::raw(" "), 1);
+        flame_slot(&mut b, crate::zebra::console(mode));
     }
     name(&mut b, &m.user, user_color, paint);
     // the heatsync badge they picked, right after the name.
@@ -1575,6 +1586,27 @@ mod wrap_tests {
             .iter()
             .map(|s| s.content.as_ref())
             .collect()
+    }
+
+    #[test]
+    fn the_console_flame_slot_is_an_h_mark_of_the_same_width() {
+        let slot = |console| {
+            let mut b = Rows::new(80);
+            flame_slot(&mut b, console);
+            let text: String = b.spans.iter().map(|s| s.content.to_string()).collect();
+            (b.col, text, b.spans)
+        };
+        let (cw, ct, cs) = slot(true);
+        let (ew, et, _) = slot(false);
+        assert_eq!((cw, ew), (3, 3), "no reflow");
+        assert!(!ct.contains('\u{1f525}') && ct.starts_with("H "), "{ct:?}");
+        assert_eq!(UnicodeWidthStr::width(ct.as_str()), 3);
+        assert_eq!(et, "\u{1f525} ");
+        // black on yellow, indexed colours only: no 24-bit path on the console
+        assert_eq!(
+            (cs[0].style.fg, cs[0].style.bg),
+            (Some(Color::Black), Some(Color::Yellow))
+        );
     }
 
     #[test]

@@ -197,6 +197,13 @@ pub fn badge(b: Badge) -> Style {
     }
 }
 
+/// the [H] mark on the bare console: black on yellow, the nearest of its 8 colours to the
+/// brand orange (no 24-bit path there).
+pub const HS_MARK_CONSOLE: Style = Style::new()
+    .fg(Color::Black)
+    .bg(Color::Yellow)
+    .add_modifier(Modifier::BOLD);
+
 /// a picked heatsync badge: its glyph in its ansi hue.
 pub fn hs_badge(b: &heatsync_core::hsbadge::HsBadge) -> Style {
     Style::new().fg(color(b.hue))
