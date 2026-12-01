@@ -2,6 +2,59 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.11.0 - 2026-11-30
+
+`heatsync-core` moves to 0.11.0 with it.
+
+### quiet the noise
+
+- `/hidebots` `/hidecmds` `/hidedupes` hide known bots, `!commands` and repeated lines. each again to undo; off by default (`hide_bots=on` `hide_cmds=on` `hide_dupes=on` in the config)
+- people, same words as the desktop app: `/mute <user> [10m|2h|3d|perm]` strips their words for a while (the line, name and time stay), `/block <user>` removes them, `/hide <user>` hides them in this tab until you restart; `/unmute` `/unblock` `/unhide` undo, `/mutes` and `/blocks` list. kept in `~/.config/heatsync/filters`, the desktop app's file. your own lines are never touched
+- logged in, your mutes follow your heatsync account: read at start, filed on every `/mute` and `/unmute`, and a mute made on another device lands while you chat. your account's blocks are read at start too
+- word rules: `/rule add hide <word or phrase>` takes matching lines away, `/rule add highlight [colour] <word or phrase>` lights the line. `/rule` lists them, `/rule del|on|off|up|down <number>` edits. same file and format as the desktop app
+- the emote commands moved to make room: `/blockemote`, `/unblockemote`, `/blockedemotes` (were `/block`, `/unblock`, `/blocked`)
+
+### move around
+
+- scroll back without the cursor: `pgup` `pgdn` a page, `ctrl+u` `ctrl+d` half a page, `g` the oldest line, `G` back to live. the footer counts the lines below
+- a read line: a red rule where you stopped reading when you left the tab. `r` jumps to it, `R` clears it
+- search the chat: `/` opens it (a word, or `@name`), the tab narrows to the matches, `n` `N` walk them, `esc` puts the view back
+- a run of timeouts and bans folds into one row (`▸ 5 people timed out`); `enter` in the message cursor opens it
+- `t` in the message cursor opens a reply's thread: the chain's lines only, new replies joining
+
+### who is this
+
+- `c` in the message cursor opens the sender's card: account age, how long they follow the channel, badges, how many lines the archive has, their last lines in this tab, and twitch pronouns beside the name. `/user <name>` (or `/u`) opens it from the box
+- `Y` copies the sender's name and `L` the line's log link; `y` and `l` do the same on the card
+
+### the box
+
+- `:` lists emotes as you type, the room's own first, each with its picture where the terminal can show pictures. same keys as the `/` list
+- a draft is kept per tab: parked when you leave, back when you return
+- `/r <msg>` answers whoever whispered or dm'd you last
+
+### the mouse
+
+- off by default. `mouse=on` in the config: a click on a link opens it and a click on a name opens that person's card, where the terminal reports clicks. only press and release are asked for, never motion or drag. while it is on, hold shift to select text with a drag. the linux console is never asked
+
+### youtube
+
+- a youtube tab can be a channel: `yt:@handle` (or a channel url) follows the channel past one stream, says once when it is not live, asks again by itself and lights up when the next stream starts. `yt:<video id>` is still that one stream
+- a youtube stream's pinned message reaches its tab
+
+### fixes
+
+- a `kill` or a closed pane gives the terminal back the way it found it
+- a long message crossing the top of the pane shows its last rows instead of leaving blank rows there
+- with the message cursor on the oldest lines the pane stays full: the lines under the cursor show, instead of one line in an empty pane
+- a narrow terminal no longer cuts a footer hint mid-word: whole hints drop, `? keys` last, and a status line is never the one dropped
+- a draft longer than the box scrolls with the cursor instead of running off the edge
+- the columns of the manage list line up whatever the names' lengths
+
+### tabs
+
+- no more temporary tabs. `o` and `/open` open a tab that stays until you close it with `x`. before, a tab opened that way was a "temp" one: it went away on quit unless you pressed `s`, and opening a second one closed the first. `s` and `/keep` are gone
+
 ## 0.10.1 - 2026-11-30
 
 `heatsync-core` moves to 0.10.1 with it (no change in it).
