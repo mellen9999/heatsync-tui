@@ -85,3 +85,29 @@ fn the_console_and_dumb_terminals_are_never_asked() {
     assert!(!available("", false));
     assert!(!available("dumb", false));
 }
+
+#[test]
+fn a_click_while_typing_never_loses_the_draft() {
+    let mut a = chat();
+    a.mode = InputMode::Insert;
+    a.line.replace_range(0, 0, "half a message");
+    let (x, y) = where_is(&a, |h| matches!(&h.what, What::Name(_, u) if u == "bob"));
+    click(&mut a, x, y);
+    assert_eq!(a.mode, InputMode::Card);
+    assert_eq!(
+        a.line.text(),
+        "half a message",
+        "the box is untouched under the card"
+    );
+    handle_key(&mut a, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert_eq!(a.mode, InputMode::Insert, "back in the box");
+    assert_eq!(a.line.text(), "half a message");
+    let (x, y) = where_is(&a, |h| matches!(h.what, What::Link(_)));
+    click(&mut a, x, y);
+    assert_eq!(
+        a.line.text(),
+        "half a message",
+        "a link click leaves it too"
+    );
+    assert_eq!(a.mode, InputMode::Insert);
+}
