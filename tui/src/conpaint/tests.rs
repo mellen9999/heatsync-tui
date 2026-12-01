@@ -192,7 +192,7 @@ fn eff(c: Color, bold: bool) -> usize {
 
 /// the kernel's fold of what is left after settling: nothing, because nothing is
 /// truecolor or indexed any more — every colour is one it takes as written.
-fn assert_settled(label: &str, buf: &Buffer, fill: bool) {
+pub(super) fn assert_settled(label: &str, buf: &Buffer, fill: bool) {
     for (i, c) in buf.content.iter().enumerate() {
         assert!(
             !c.modifier.intersects(DROPPED),

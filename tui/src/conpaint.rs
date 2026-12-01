@@ -159,4 +159,6 @@ fn settle_reversed(cell: &mut ratatui::buffer::Cell) {
 }
 
 #[cfg(test)]
+mod frames;
+#[cfg(test)]
 mod tests;
