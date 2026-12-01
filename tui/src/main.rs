@@ -64,6 +64,7 @@ mod tagtests;
 mod talk;
 mod temp;
 mod twitch;
+mod wire;
 mod ytid;
 mod zebra;
 
@@ -150,7 +151,6 @@ fn chat(args: &[String]) -> io::Result<()> {
     let chan_args: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     let cfg = config::load();
     heatsync_core::block::load(cfg.blocks.clone());
-    let filters = cfg.filters();
     let mut app = if mock_mode {
         let (hs_tx, hs_rx) = std::sync::mpsc::channel::<hsauth::Note>();
         let (emote_tx, emote_rx) = std::sync::mpsc::channel();
@@ -200,8 +200,8 @@ fn chat(args: &[String]) -> io::Result<()> {
             big_lines: cfg.big_lines,
             badges: badgepics::BadgePics::new(cfg.badge_pics),
             zebra: cfg.zebra,
-            filters: cfg.filters(),
-            people: people::load(),
+            filters: Default::default(),
+            people: Default::default(),
             rules: Default::default(),
             sync: mutesync::pipe(),
             personal: personal::Hub::new(cfg.personal_emotes),
@@ -241,18 +241,12 @@ fn chat(args: &[String]) -> io::Result<()> {
             cfg.timestamps,
             cfg.big_lines,
             cfg.personal_emotes,
-            cfg.channels,
+            cfg.channels.clone(),
             feed_open,
         )
     };
     // virtual tabs pin left of whatever the channel args / config opened.
-    app.tab_list = cfg.tab_list;
-    app.twelve = cfg.twelve;
-    app.badges = badgepics::BadgePics::new(cfg.badge_pics);
-    app.zebra = cfg.zebra;
-    app.filters = filters;
-    app.people = people::load();
-    app.rules = rulecmd::load(&app.people);
+    wire::from_config(&mut app, &cfg, people::load());
     palette::set_readable(cfg.readable);
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);

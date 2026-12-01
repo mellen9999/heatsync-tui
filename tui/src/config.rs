@@ -272,7 +272,7 @@ pub fn load() -> Config {
 }
 
 /// the config file's text as settings; anything unclear keeps its default.
-fn parse(text: &str) -> Config {
+pub(crate) fn parse(text: &str) -> Config {
     let mut cfg = Config {
         tab_pos: TabPos::Top,
         timestamps: false,
