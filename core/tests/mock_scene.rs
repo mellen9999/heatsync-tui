@@ -90,3 +90,22 @@ fn the_scene_has_a_named_and_an_unnamed_shared_copy() {
         .collect();
     assert_eq!(tags, ["[shared:otherchan]", "[shared]"]);
 }
+
+#[test]
+fn the_demo_feed_never_puts_chat_in_a_virtual_tab() {
+    use heatsync_core::TabKind;
+    let mut chans = vec![
+        Channel::special(TabKind::ModLog, 50),
+        Channel::special(TabKind::Whispers, 50),
+    ];
+    chans.extend(mock::channels());
+    let mut d = mock::Driver::new();
+    for _ in 0..200 {
+        d.tick(&mut chans);
+    }
+    assert!(chans[0].messages.is_empty() && chans[1].messages.is_empty());
+    assert!(
+        chans[2..].iter().any(|c| !c.messages.is_empty()),
+        "real rooms still talk"
+    );
+}

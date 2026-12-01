@@ -216,7 +216,13 @@ impl Driver {
     pub fn tick(&mut self, channels: &mut [Channel]) {
         self.clock_ms += 350;
         let now = self.clock_ms;
-        for (i, ch) in channels.iter_mut().enumerate() {
+        // the virtual tabs (whispers, the mod log) hold what the app puts in them, never chat: the
+        // seeds are counted over the real channels alone
+        for (i, ch) in channels
+            .iter_mut()
+            .filter(|c| !c.kind.is_special())
+            .enumerate()
+        {
             ch.cool(now);
             let spike = self.rng.unit() < 0.03;
             let mult = if spike { 6.0 } else { 1.0 };
