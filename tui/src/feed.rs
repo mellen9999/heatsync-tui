@@ -807,6 +807,34 @@ mod tests {
         {"channel":"kripp","id":"k3","username":"a","content":"one"}]}"#;
 
     #[test]
+    fn a_youtube_pin_lands_in_the_youtube_tab_hides_for_you_and_clears_on_pin_clear() {
+        let (mut a, tx) = live();
+        // the key the server names back is the one the subscribe sent: the tab's name
+        let sub = &proto::join(Platform::Youtube, "vid1")[0];
+        assert!(sub.contains(r#""channelId":"vid1""#));
+        let set = r##"{"type":"pin:set","platform":"youtube","channel":"vid1","source":"youtube",
+            "pin":{"id":"p1","display_name":"host","content":"be kind in chat"}}"##;
+        frame(&mut a, &tx, set);
+        let p = a.channels[YT_TAB].visible_pin().expect("pinned");
+        assert_eq!(p.text, "be kind in chat");
+        assert!(a.channels[0].visible_pin().is_none(), "only that room");
+        // a merged tab holding the youtube leg shows it too
+        a.channels[0].extra = vec![(Platform::Youtube, "VID1".into())];
+        frame(&mut a, &tx, set);
+        assert!(a.channels[0].visible_pin().is_some());
+        // P hides it for you; there is no unpin
+        assert!(a.channels[YT_TAB].dismiss_pin());
+        assert!(a.channels[YT_TAB].visible_pin().is_none());
+        // the server clears it
+        frame(
+            &mut a,
+            &tx,
+            r#"{"type":"pin:clear","platform":"youtube","channel":"vid1","source":"youtube"}"#,
+        );
+        assert!(a.channels[0].visible_pin().is_none());
+    }
+
+    #[test]
     fn a_sent_line_is_pending_until_its_echo_replaces_it_and_a_refusal_says_why() {
         use heatsync_core::SendMark;
         let (mut a, tx) = live();

@@ -1628,9 +1628,13 @@ pub fn join(platform: Platform, channel: &str) -> Vec<String> {
         Platform::Kick => {
             vec![json!({ "type": "channel:join", "platform": "kick", "channel": channel })]
         }
+        // `channelId` is the routing key the server names back in this stream's frames — its
+        // pinned banner (`pin:set` / `pin:clear`) goes to nobody who did not send one. our key
+        // is the tab's name (the video id), so the pin lands in `Channel::matches`.
         Platform::Youtube => vec![json!({
             "type": "youtube:subscribe",
             "url": format!("https://www.youtube.com/watch?v={channel}"),
+            "channelId": channel,
         })],
     }
     .iter()
@@ -2290,6 +2294,10 @@ mod tests {
         assert_eq!(yt.len(), 1);
         assert!(yt[0].contains("youtube:subscribe"));
         assert!(yt[0].contains("watch?v=dQw4w9WgXcQ"));
+        assert!(
+            yt[0].contains(r#""channelId":"dQw4w9WgXcQ""#),
+            "the server only sends a youtube pin to a subscriber that named its key"
+        );
         assert!(part(Platform::Youtube, "dQw4w9WgXcQ")[0].contains(r#""videoId":"dQw4w9WgXcQ""#));
     }
 
