@@ -1168,10 +1168,12 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     if app.mode == InputMode::Cursor {
         if let Some(ch) = app.channels.get(app.focus) {
             let newer = scroll::newer(ch.seq, ch.messages.len(), app.cursor);
-            spans.push(Span::styled(
-                format!(" {}  ", trf("draw.n_new", &[("n", &newer.to_string())])),
-                palette::DIM_TAG,
-            ));
+            if newer > 0 {
+                spans.push(Span::styled(
+                    format!(" {}  ", trf("draw.n_new", &[("n", &newer.to_string())])),
+                    palette::DIM_TAG,
+                ));
+            }
         }
         for pair in [
             hint("jk", "draw.h_move"),
@@ -1238,10 +1240,12 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         let below = ch
             .view
             .map_or(0, |a| scroll::newer(ch.seq, ch.messages.len(), a));
-        spans.push(Span::styled(
-            format!(" {}  ", trf("draw.n_new", &[("n", &below.to_string())])),
-            palette::DIM_TAG,
-        ));
+        if below > 0 {
+            spans.push(Span::styled(
+                format!(" {}  ", trf("draw.n_new", &[("n", &below.to_string())])),
+                palette::DIM_TAG,
+            ));
+        }
         spans.extend(hint("pgup pgdn", "draw.h_scroll"));
         spans.extend(hint("G", "draw.h_live"));
     }

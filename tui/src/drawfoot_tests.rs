@@ -152,3 +152,21 @@ fn a_tab_with_no_source_is_just_its_name_in_manage() {
     let a = app();
     assert_eq!(manage_name(&a.channels[0]), "xqc·tw");
 }
+
+fn parked(cursor: u64) -> String {
+    let mut a = app();
+    for i in 0..3 {
+        let m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", &format!("line {i}"), i);
+        a.channels[0].deliver(m);
+    }
+    a.mode = InputMode::Cursor;
+    a.cursor = cursor;
+    row(&a, 120)
+}
+
+#[test]
+fn the_cursor_footer_counts_what_is_below_and_says_nothing_at_zero() {
+    assert!(parked(0).contains(&trf("draw.n_new", &[("n", "2")])), "{}", parked(0));
+    let at_newest = parked(2);
+    assert!(!at_newest.contains(" new "), "no count at zero: {at_newest:?}");
+}
