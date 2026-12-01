@@ -104,7 +104,6 @@ use Route::{Ours, Say};
 pub const TABLE: &[Spec] = &[
     c("join", &["j"], "<channel>", "slash.d_join", Channels, Ours),
     c("open", &[], "<channel>", "slash.d_open", Channels, Ours),
-    c("keep", &[], "", "slash.d_keep", Channels, Ours),
     c("hidebots", &[], "", "slash.d_hidebots", Filters, Ours),
     c("hidecmds", &[], "", "slash.d_hidecmds", Filters, Ours),
     c("hidedupes", &[], "", "slash.d_hidedupes", Filters, Ours),

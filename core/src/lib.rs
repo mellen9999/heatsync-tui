@@ -519,9 +519,6 @@ pub struct Channel {
     pub extra: Vec<(Platform, String)>,
     /// which of a merged tab's feeds a line goes to (every one until the person picks).
     pub send: sendto::Targets,
-    /// the unsaved "stream i'm looking at" tab: one slot, never persisted or
-    /// shared, promoted to a saved tab by keeping it.
-    pub temp: bool,
     pub heat: f64,
     /// wall-clock ms of the last heat update — decay is computed against it.
     pub last_ms: u64,
@@ -574,7 +571,6 @@ impl Channel {
             platform,
             extra: Vec::new(),
             send: sendto::Targets::default(),
-            temp: false,
             heat: 0.0,
             last_ms: 0,
             messages: VecDeque::with_capacity(cap),

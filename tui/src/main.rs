@@ -48,6 +48,7 @@ mod modcmd;
 mod mouse;
 mod mutesync;
 mod net;
+mod openchan;
 mod openurl;
 mod pager;
 mod paints;
@@ -72,7 +73,6 @@ mod tablist;
 #[cfg(test)]
 mod tagtests;
 mod talk;
-mod temp;
 mod thread;
 mod twitch;
 mod wire;
@@ -519,12 +519,12 @@ pub(crate) fn save_state(app: &App) {
     config::save(&persisted(app));
 }
 
-/// what goes to disk. the temp tab is filtered here, at the only door.
+/// what goes to disk: every real tab, the virtual ones are not saved.
 pub(crate) fn persisted(app: &App) -> config::Config {
     let channels = app
         .channels
         .iter()
-        .filter(|c| !c.kind.is_special() && !c.temp)
+        .filter(|c| !c.kind.is_special())
         .map(|c| c.subs().map(|(p, n)| (p, n.to_string())).collect())
         .collect();
     let special = app

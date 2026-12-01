@@ -686,9 +686,7 @@ pub(crate) fn drain_hs(app: &mut App) {
         if let Some(u) = n.undo {
             crate::blocks::undo(app, u);
         }
-        // a send that landed from a temp tab keeps it (the ext's auto-keep).
         if n.sent {
-            crate::temp::sent(app, n.platform, &n.channel);
             // the server took the line: now its emotes count as used
             crate::input::record_use(app, &n.used);
         }

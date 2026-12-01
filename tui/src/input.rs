@@ -226,10 +226,6 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             close_channel(app);
             Flow::Continue
         }
-        KeyCode::Char('s') => {
-            crate::temp::keep(app);
-            Flow::Continue
-        }
         KeyCode::Char('m') => {
             app.mode = InputMode::Manage;
             app.manage_cursor = app.focus;
@@ -519,8 +515,7 @@ fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
         picker::Action::Join(spec) => {
             app.picker = None;
             app.mode = InputMode::Normal;
-            // picking a stream is looking at it: the temp tab, not a save.
-            crate::temp::open(app, &spec);
+            crate::openchan::open(app, &spec);
         }
         picker::Action::Merge(spec) => {
             app.picker = None;
@@ -542,9 +537,8 @@ fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
     }
 }
 
-/// open (or focus, if already open) a SAVED tab by `name` / `kick:name` /
-/// `yt:id`, or a `+`-joined merge of several. an explicit add: it persists, and
-/// a temp tab it lands on is kept.
+/// open (or focus, if already open) a tab by `name` / `kick:name` /
+/// `yt:id`, or a `+`-joined merge of several. an explicit add: it persists.
 pub(crate) fn open_channel(app: &mut App, tok: &str) {
     let subs = parse_tab(tok);
     let Some((platform, name)) = subs.first().cloned() else {
@@ -562,23 +556,21 @@ pub(crate) fn open_channel(app: &mut App, tok: &str) {
             start_sub(app, *p, n);
         }
         app.channels[i].extra.extend(fresh);
-        app.channels[i].temp = false; // an explicit add keeps a temp tab
         app.focus = i;
         save_state(app);
         return;
     }
-    add_tab(app, &subs, false);
+    add_tab(app, &subs);
     save_state(app);
 }
 
 /// join `subs` as a new tab at the end and focus it. the one place a tab is born.
-pub(crate) fn add_tab(app: &mut App, subs: &[Sub], temp: bool) {
+pub(crate) fn add_tab(app: &mut App, subs: &[Sub]) {
     let Some((platform, name)) = subs.first() else {
         return;
     };
     let mut ch = Channel::new(name, *platform, 200);
     ch.extra = subs[1..].to_vec();
-    ch.temp = temp;
     for (p, n) in ch.subs() {
         start_sub(app, p, n);
     }
@@ -595,7 +587,6 @@ fn share_layout(app: &mut App) {
     let tabs: Vec<layout::Tab> = app
         .channels
         .iter()
-        .filter(|c| !c.temp) // the temp tab is never shared
         .map(|c| {
             let mut t = layout::Tab::default();
             for (p, n) in c.subs() {
@@ -890,12 +881,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         }
         slash::Cmd::Open(ch) => {
             app.line.accept();
-            crate::temp::open(app, &ch);
-            return Flow::Continue;
-        }
-        slash::Cmd::Keep => {
-            app.line.accept();
-            crate::temp::keep(app);
+            crate::openchan::open(app, &ch);
             return Flow::Continue;
         }
         slash::Cmd::Part(which) => {
@@ -1253,7 +1239,6 @@ fn send_leg(
                             stand_in(app, platform, &name, typed);
                             record_use(app, &used);
                             app.status = Some(trf("input.status_sent", &[("name", &name)]));
-                            crate::temp::sent(app, platform, &name);
                             true
                         } else {
                             app.status = Some(tr("input.status_twitch_stopped").into());
@@ -1279,7 +1264,6 @@ fn send_leg(
                 stand_in(app, platform, &name, typed);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
-                crate::temp::sent(app, platform, &name);
                 true
             } else if let Some(out) = &app.out {
                 let _ = out.send(net::Outbound::Chat {
@@ -2738,11 +2722,11 @@ mod send_tests {
     #[test]
     fn case_and_trailing_spaces_do_not_stop_a_command() {
         let (mut a, rx, trx, _ntx) = merged();
-        keys(&mut a, "/KEEP  ");
+        keys(&mut a, "/MENTIONS  ");
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert!(a.line.is_empty(), "ran");
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
-        keys(&mut a, "/KEEP");
+        keys(&mut a, "/MENTIONS");
         assert!(a.tab_pick.is_some());
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert!(a.line.is_empty(), "ran with the list open too");

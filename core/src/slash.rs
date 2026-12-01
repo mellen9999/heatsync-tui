@@ -24,8 +24,6 @@ pub enum Cmd {
     Join(String),
     /// `/open <channel>` — look at a stream in the one unsaved temp tab.
     Open(String),
-    /// `/keep` — promote the temp tab to a saved one.
-    Keep,
     /// `/hidebots` `/hidecmds` `/hidedupes` — flip a filter.
     Filter(crate::filter::Switch),
     /// leave a named channel, or the focused one when `None`.
@@ -232,7 +230,6 @@ pub fn parse(input: &str) -> Cmd {
             Some(a) => Cmd::Open(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_open")),
         },
-        "keep" => Cmd::Keep,
         "hidebots" => Cmd::Filter(crate::filter::Switch::Bots),
         "hidecmds" => Cmd::Filter(crate::filter::Switch::Cmds),
         "hidedupes" => Cmd::Filter(crate::filter::Switch::Dupes),
@@ -532,11 +529,11 @@ mod tests {
     }
 
     #[test]
-    fn open_and_keep_are_ours() {
+    fn open_is_ours_and_keep_is_gone() {
         assert_eq!(parse("/open xqc"), Cmd::Open("xqc".into()));
         assert_eq!(parse("/open kick:abc"), Cmd::Open("kick:abc".into()));
         assert!(matches!(parse("/open"), Cmd::Usage(_)));
-        assert_eq!(parse("/keep"), Cmd::Keep);
+        assert!(matches!(parse("/keep"), Cmd::Unknown(_)));
     }
 
     #[test]

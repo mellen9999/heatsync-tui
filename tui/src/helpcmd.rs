@@ -92,7 +92,7 @@ mod tests {
         assert!(r[2].contains("/j"));
         // by an alias too, and with no other names there is no third row
         assert_eq!(rows(Some("leave")).unwrap()[0], "/part [channel]");
-        assert_eq!(rows(Some("keep")).unwrap().len(), 2);
+        assert_eq!(rows(Some("mentions")).unwrap().len(), 2);
     }
 
     #[test]

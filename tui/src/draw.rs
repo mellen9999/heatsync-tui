@@ -213,16 +213,10 @@ fn draw_preview(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
 /// the channel tab bar — horizontal row (top/bottom) or vertical list (left/right).
 pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
     let tab_style = |i: usize, ch: &Channel| {
-        let base = if i == app.focus {
+        if i == app.focus {
             palette::TAG
         } else {
             palette::tab(ch.unread())
-        };
-        // the temp tab is underlined: a look, not a save.
-        if ch.temp {
-            base.add_modifier(Modifier::UNDERLINED)
-        } else {
-            base
         }
     };
 
@@ -254,11 +248,9 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                         count: &app
                             .tab_counter
                             .text(i == app.focus, ch.unread_count(), ch.heat),
-                        temp: ch.temp,
                     },
                     Some(area.width),
                     style,
-                    crate::tablabel::word_style(i == app.focus, style),
                 )
             };
             let row = Rect {
@@ -284,11 +276,9 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                         count: &app
                             .tab_counter
                             .text(i == app.focus, ch.unread_count(), ch.heat),
-                        temp: ch.temp,
                     },
                     None,
                     style,
-                    crate::tablabel::word_style(i == app.focus, style),
                 ));
             }
             spans.push(Span::raw(" "));
@@ -665,11 +655,6 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
             palette::TAG
         } else {
             palette::heat(Tier::of(ch.heat))
-        };
-        let style = if ch.temp {
-            style.add_modifier(Modifier::UNDERLINED)
-        } else {
-            style
         };
         let cursor = if sel { "❯" } else { " " };
         let active = if i == app.focus { "●" } else { " " };
@@ -1096,10 +1081,6 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     // essentials only, one key per action — the full set fits a phone-width
     // terminal.
     spans.push(Span::raw("  "));
-    // a temporary tab is the one thing that goes away unless you act: its key leads
-    if app.channels.get(app.focus).is_some_and(|c| c.temp) {
-        spans.extend(hint("s", "draw.h_keep"));
-    }
     // a read line with new lines under it: its key
     if app
         .channels
@@ -1417,7 +1398,3 @@ mod over_limit_tests {
         assert_eq!(red_cells(&a, 260).len(), 2);
     }
 }
-
-#[cfg(test)]
-#[path = "drawtemp_tests.rs"]
-mod drawtemp_tests;
