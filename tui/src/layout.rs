@@ -839,15 +839,13 @@ fn layout_rows(
         },
         2,
     );
-    // /me: the user's color, italic. a highlighted line is reverse-video.
+    // /me: the user's color, italic. a highlighted line is marked by its teal fill alone (fill.rs):
+    // reversed on top of the fill it read teal on a white band, not white on teal like every other fill.
     let mut hue = palette::TEXT;
     if m.extra.action {
         hue = Style::default()
             .fg(user_color)
             .add_modifier(Modifier::ITALIC);
-    }
-    if m.extra.highlight {
-        hue = hue.add_modifier(Modifier::REVERSED);
     }
     // a plain chat line only: not an event or notice, nothing the row wears a
     // fill for, not a removed line; and only where there is a picture to enlarge
@@ -1227,7 +1225,7 @@ mod wrap_tests {
     }
 
     #[test]
-    fn first_message_tag_action_italic_highlight_reverse_and_ping_on_reply() {
+    fn first_message_tag_action_italic_highlight_not_reversed_and_ping_on_reply() {
         let set = EmoteSet::default();
         let mut m = msg("hello");
         m.extra.first = true;
@@ -1237,7 +1235,12 @@ mod wrap_tests {
         assert_eq!(flat(&rows), [" u: hello ◇ first message"]);
         let body = &rows[0].line.spans[3];
         assert!(body.style.add_modifier.contains(Modifier::ITALIC));
-        assert!(body.style.add_modifier.contains(Modifier::REVERSED));
+        // the fill marks a highlighted line; its words are never reversed on top of it
+        assert!(rows[0]
+            .line
+            .spans
+            .iter()
+            .all(|s| !s.style.add_modifier.contains(Modifier::REVERSED)));
         // a reply to one of my names pings even without an @.
         let me = vec!["Tar".to_string()];
         let mut r = msg("no");

@@ -379,7 +379,7 @@ pub struct Extra {
     pub action: bool,
     /// the user's first message in this channel.
     pub first: bool,
-    /// redeemed "highlight my message" — rendered reverse-video.
+    /// redeemed "highlight my message" — the row wears the teal fill.
     pub highlight: bool,
     /// wall-clock seconds when the line landed (0 = unknown) — for `HH:MM`.
     pub ts: u64,

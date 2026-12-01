@@ -50,6 +50,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - a narrow terminal no longer cuts a footer hint mid-word: whole hints drop, `? keys` last, and a status line is never the one dropped
 - a draft longer than the box scrolls with the cursor instead of running off the edge
 - the columns of the manage list line up whatever the names' lengths
+- a "highlight my message" line is white on its teal row, like every other filled row; it was drawn reversed on top of the fill, teal words on a white band
 
 ### tabs
 
