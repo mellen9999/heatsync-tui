@@ -23,7 +23,7 @@ pub(crate) fn run(app: &mut App, cmd: RuleCmd) {
         RuleCmd::List => {
             let rows = app
                 .rules
-                .describe(&tr("rule.state_off"), &tr("rule.state_other"));
+                .describe(tr("rule.state_off"), tr("rule.state_other"));
             app.status = Some(if rows.is_empty() {
                 tr("rule.none").into()
             } else {
