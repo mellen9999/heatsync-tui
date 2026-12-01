@@ -519,6 +519,26 @@ pub fn twitch_user_id(login: &str) -> Option<u64> {
     parse_user_id(&v)
 }
 
+/// the twitch login of a room id (`/api/resolve/twitch-id`): the other channel of a shared
+/// chat. `None` for an unknown id or anything at all going wrong.
+pub fn twitch_login_of(id: &str) -> Option<String> {
+    let id = heatsync_core::sharedroom::clean_id(id);
+    if id.is_empty() {
+        return None;
+    }
+    let v: serde_json::Value = agent()
+        .get(&format!("{BASE}/api/resolve/twitch-id/{id}"))
+        .config()
+        .timeout_global(Some(Duration::from_secs(3)))
+        .build()
+        .call()
+        .ok()?
+        .body_mut()
+        .read_json()
+        .ok()?;
+    Some(v.get("login")?.as_str()?.to_string())
+}
+
 fn plain_login(login: &str) -> bool {
     !login.is_empty()
         && login.len() <= 25

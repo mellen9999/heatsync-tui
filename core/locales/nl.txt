@@ -541,3 +541,5 @@ slash.d_r=antwoord op de laatste whisper of dm
 slash.d_user=hun kaart
 slash.usage_user=gebruik: /user <naam>
 slash.usage_r=gebruik: /r <bericht>
+proto.shared=[gedeeld]
+proto.shared_from=[gedeeld:{login}]

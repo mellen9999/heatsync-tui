@@ -541,3 +541,5 @@ slash.d_r=直近の whisper か dm に返信
 slash.d_user=そのカード
 slash.usage_user=使い方: /user <name>
 slash.usage_r=使い方: /r <message>
+proto.shared=[共有]
+proto.shared_from=[共有:{login}]

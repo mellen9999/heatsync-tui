@@ -77,3 +77,16 @@ fn a_person_is_muted_and_every_colour_of_word_rule_lights_a_line() {
     assert_eq!(inks.len(), 7, "seven lines, seven colours: {inks:?}");
     assert_eq!(hidden, 1, "one line a rule hides");
 }
+
+#[test]
+fn the_scene_has_a_named_and_an_unnamed_shared_copy() {
+    use heatsync_core::sharedroom;
+    let sc = scene();
+    let tags: Vec<_> = sc
+        .messages
+        .iter()
+        .filter(|m| !m.extra.shared.is_empty())
+        .map(|m| sharedroom::label(&m.extra.shared))
+        .collect();
+    assert_eq!(tags, ["[shared:otherchan]", "[shared]"]);
+}

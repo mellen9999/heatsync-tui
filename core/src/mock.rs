@@ -420,6 +420,12 @@ pub fn scene(channels: &mut Vec<Channel>) {
     last.extra.root = "t1".into();
     let mut hl = tw("highlighter", "a highlighted line");
     hl.extra.highlight = true;
+    // two copies out of a shared chat: one whose room the server has named, one still asking
+    let mut shared = tw("guest", "a line from the other channel of a shared chat");
+    shared.extra.shared = "900000000000000010".into();
+    crate::sharedroom::named("900000000000000010", "otherchan");
+    let mut asking = tw("guest", "and one from a room still being asked");
+    asking.extra.shared = "900000000000000011".into();
     let mut out = vec![
         tw("emoter", "MockSquare"),
         tw(
@@ -441,6 +447,8 @@ pub fn scene(channels: &mut Vec<Channel>) {
         tw("ruler", "ruleWhite"),
         tw("ruler", "hideme this line is hidden by a word rule"),
         kk("kicker", "a line from the kick side of the tab"),
+        shared,
+        asking,
     ];
     for (who, secs) in [
         ("troll1", Some(600)),

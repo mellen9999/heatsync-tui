@@ -541,3 +541,5 @@ slash.d_r=відповісти на останній шепіт чи dm
 slash.d_user=їхня картка
 slash.usage_user=використання: /user <name>
 slash.usage_r=використання: /r <повідомлення>
+proto.shared=[поділено]
+proto.shared_from=[спільний:{login}]

@@ -541,3 +541,5 @@ slash.d_r=odpovedať na posledný šepot alebo dm
 slash.d_user=ich karta
 slash.usage_user=použitie: /user <meno>
 slash.usage_r=použitie: /r <message>
+proto.shared=[zdieľané]
+proto.shared_from=[zdieľané:{login}]

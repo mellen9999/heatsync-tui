@@ -541,3 +541,5 @@ slash.d_r=son fısıltıyı veya dm'i yanıtla
 slash.d_user=kartı
 slash.usage_user=kullanım: /user <ad>
 slash.usage_r=kullanım: /r <message>
+proto.shared=[paylaşıldı]
+proto.shared_from=[paylaşılan:{login}]

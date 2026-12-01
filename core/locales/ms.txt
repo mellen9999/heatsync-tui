@@ -541,3 +541,5 @@ slash.d_r=jawab whisper atau dm terakhir
 slash.d_user=kad mereka
 slash.usage_user=guna: /user <nama>
 slash.usage_r=guna: /r <message>
+proto.shared=[dikongsi]
+proto.shared_from=[dikongsi:{login}]

@@ -65,6 +65,9 @@ mod scroll;
 mod searchkeys;
 mod sendfan;
 mod sendmark;
+mod sharedname;
+#[cfg(test)]
+mod sharedtests;
 mod social;
 mod special;
 mod streamrow;

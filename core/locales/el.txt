@@ -541,3 +541,5 @@ slash.d_r=απάντηση στο τελευταίο whisper ή dm
 slash.d_user=η κάρτα τους
 slash.usage_user=χρήση: /user <name>
 slash.usage_r=χρήση: /r <μήνυμα>
+proto.shared=[κοινοποιήθηκε]
+proto.shared_from=[κοινόχρηστο:{login}]

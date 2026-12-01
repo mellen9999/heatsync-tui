@@ -541,3 +541,5 @@ slash.d_r=svar på siste whisper eller dm
 slash.d_user=kortet deres
 slash.usage_user=bruk: /user <navn>
 slash.usage_r=bruk: /r <message>
+proto.shared=[delt]
+proto.shared_from=[delt:{login}]

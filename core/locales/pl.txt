@@ -541,3 +541,5 @@ slash.d_r=odpowiedz na ostatni whisper lub dm
 slash.d_user=ich karta
 slash.usage_user=użycie: /user <nick>
 slash.usage_r=użycie: /r <message>
+proto.shared=[udostępnione]
+proto.shared_from=[udostępnione:{login}]

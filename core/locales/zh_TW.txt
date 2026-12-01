@@ -541,3 +541,5 @@ slash.d_r=回覆最後一則私語或私訊
 slash.d_user=其卡片
 slash.usage_user=用法：/user <name>
 slash.usage_r=用法：/r <message>
+proto.shared=[已分享]
+proto.shared_from=[共享:{login}]

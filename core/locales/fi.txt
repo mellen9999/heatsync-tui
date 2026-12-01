@@ -541,3 +541,5 @@ slash.d_r=vastaa viimeisimpään whisperiin tai DM:ään
 slash.d_user=heidän korttinsa
 slash.usage_user=käyttö: /user <nimi>
 slash.usage_r=käyttö: /r <viesti>
+proto.shared=[jaettu]
+proto.shared_from=[jaettu:{login}]

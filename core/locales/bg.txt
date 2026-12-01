@@ -541,3 +541,5 @@ slash.d_r=отговори на последния whisper или dm
 slash.d_user=тяхната карта
 slash.usage_user=употреба: /user <name>
 slash.usage_r=употреба: /r <съобщение>
+proto.shared=[споделено]
+proto.shared_from=[споделено:{login}]

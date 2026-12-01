@@ -541,3 +541,5 @@ slash.d_r=ответить на последний шёпот или лс
 slash.d_user=карточка человека
 slash.usage_user=использование: /user <name>
 slash.usage_r=использование: /r <сообщение>
+proto.shared=[поделились]
+proto.shared_from=[общий:{login}]

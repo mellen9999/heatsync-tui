@@ -541,3 +541,5 @@ slash.d_r=jawab whisper atau dm terakhir
 slash.d_user=kartu mereka
 slash.usage_user=pakai: /user <nama>
 slash.usage_r=pemakaian: /r <pesan>
+proto.shared=[dibagikan]
+proto.shared_from=[dibagikan:{login}]

@@ -541,3 +541,5 @@ slash.d_r=ตอบกระซิบหรือ dm ล่าสุด
 slash.d_user=การ์ดของเขา
 slash.usage_user=วิธีใช้: /user <name>
 slash.usage_r=วิธีใช้: /r <message>
+proto.shared=[แชร์แล้ว]
+proto.shared_from=[แชร์:{login}]

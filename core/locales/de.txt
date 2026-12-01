@@ -541,3 +541,5 @@ slash.d_r=auf das letzte Flüstern oder die letzte DM antworten
 slash.d_user=ihre Karte
 slash.usage_user=nutzung: /user <name>
 slash.usage_r=nutzung: /r <nachricht>
+proto.shared=[geteilt]
+proto.shared_from=[geteilt:{login}]

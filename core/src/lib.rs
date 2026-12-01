@@ -43,6 +43,7 @@ pub mod runs;
 pub mod sanitize;
 pub mod scroll;
 pub mod sendto;
+pub mod sharedroom;
 pub mod slash;
 pub mod social;
 pub mod streamev;
@@ -408,6 +409,9 @@ pub struct Extra {
     pub root: String,
     /// what the filters decided about this line (`filter::HIDDEN`, ...); 0 = shown as it is.
     pub look: u8,
+    /// the id of the other channel's room when this line is its shared-chat copy (see
+    /// [`sharedroom`]); empty on a line that is this room's own.
+    pub shared: String,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human

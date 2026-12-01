@@ -541,3 +541,5 @@ slash.d_r=마지막 whisper 또는 dm에 답장
 slash.d_user=그 사람의 카드
 slash.usage_user=사용법: /user <name>
 slash.usage_r=사용법: /r <message>
+proto.shared=[공유됨]
+proto.shared_from=[공유:{login}]

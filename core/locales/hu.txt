@@ -541,3 +541,5 @@ slash.d_r=válasz az utolsó whisperre vagy dm-re
 slash.d_user=a kártyájuk
 slash.usage_user=használat: /user <név>
 slash.usage_r=használat: /r <üzenet>
+proto.shared=[megosztva]
+proto.shared_from=[megosztott:{login}]

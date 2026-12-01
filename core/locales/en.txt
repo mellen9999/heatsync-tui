@@ -541,3 +541,5 @@ slash.d_r=answer the last whisper or dm
 slash.d_user=their card
 slash.usage_user=usage: /user <name>
 slash.usage_r=usage: /r <message>
+proto.shared=[shared]
+proto.shared_from=[shared:{login}]

@@ -626,7 +626,17 @@ fn extra_of(m: &Value) -> Extra {
             .and_then(crate::chain::clean_id)
             .unwrap_or_default(),
         look: 0,
+        shared: shared_of(m),
     }
+}
+
+/// the room a shared-chat copy came from (`sharedFrom.roomId`), empty on the room's own line.
+fn shared_of(m: &Value) -> String {
+    m.get("sharedFrom")
+        .and_then(|r| r.get("roomId"))
+        .and_then(Value::as_str)
+        .map(crate::sharedroom::clean_id)
+        .unwrap_or_default()
 }
 
 /// sanitized string field, empty when absent.
@@ -737,8 +747,14 @@ fn usernotice_line(m: &Value, channel: Option<&Value>) -> Option<ChatLine> {
     let color = color_of(m);
     // the notice's own id: the relay sends a usernotice once from irc and once
     // from eventsub, and this is how a tab knows the two are one.
-    note_line(Platform::Twitch, channel, user, color, kind, what, text)
-        .map(|l| ChatLine { id: id_of(m), ..l })
+    note_line(Platform::Twitch, channel, user, color, kind, what, text).map(|l| ChatLine {
+        id: id_of(m),
+        extra: Extra {
+            shared: shared_of(m),
+            ..l.extra
+        },
+        ..l
+    })
 }
 
 /// a pin object (`pin:set`'s `pin`, or `/api/pin`'s) → [`Pin`]; none without text.
@@ -2255,6 +2271,35 @@ mod tests {
         match parse(raw) {
             Event::Chat(l) => assert_eq!(l.reply_to.as_deref(), Some("target")),
             _ => panic!("expected chat"),
+        }
+    }
+
+    #[test]
+    fn a_shared_chat_copy_carries_its_source_room_on_chat_and_on_notices() {
+        let chat = r#"{"type":"irc:message","channel":"c","message":{"username":"u",
+            "content":"hi","sharedFrom":{"roomId":"12345"}}}"#;
+        let note = r#"{"type":"irc:message","channel":"c","message":{"type":"usernotice",
+            "subType":"resub","username":"u","systemMessage":"u subscribed",
+            "sharedFrom":{"roomId":"12345"}}}"#;
+        for raw in [chat, note] {
+            match parse(raw) {
+                Event::Chat(l) => assert_eq!(l.extra.shared, "12345", "{raw}"),
+                _ => panic!("expected chat"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_source_room_that_is_not_an_id_is_dropped() {
+        for bad in ["\"abc\"", "\"12 34\"", "99", "\"\""] {
+            let raw = format!(
+                r#"{{"type":"irc:message","channel":"c","message":{{"username":"u",
+                "content":"hi","sharedFrom":{{"roomId":{bad}}}}}}}"#
+            );
+            match parse(&raw) {
+                Event::Chat(l) => assert_eq!(l.extra.shared, "", "{bad}"),
+                _ => panic!("expected chat"),
+            }
         }
     }
 

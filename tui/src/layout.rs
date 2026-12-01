@@ -765,6 +765,12 @@ fn layout_rows(
         b.prefix(Span::styled(tag, palette::platform(m.platform)), 4);
         hang += 4;
     }
+    // a copy from the other channel of a shared chat says where it is from (first row only).
+    if !m.extra.shared.is_empty() {
+        let text = format!("{} ", heatsync_core::sharedroom::label(&m.extra.shared));
+        let w = UnicodeWidthStr::width(text.as_str()) as u16;
+        b.prefix(Span::styled(text, palette::TEXT), w);
+    }
     if hang > 0 {
         b.indent = hang.min(b.maxw - 1);
     }

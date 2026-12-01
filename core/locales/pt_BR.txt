@@ -541,3 +541,5 @@ slash.d_r=responder ao último sussurro ou dm
 slash.d_user=o cartão da pessoa
 slash.usage_user=uso: /user <nome>
 slash.usage_r=uso: /r <mensagem>
+proto.shared=[compartilhado]
+proto.shared_from=[compartilhado:{login}]

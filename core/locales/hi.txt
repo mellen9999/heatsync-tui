@@ -541,3 +541,5 @@ slash.d_r=आख़िरी whisper या dm का जवाब दो
 slash.d_user=उनका कार्ड
 slash.usage_user=उपयोग: /user <नाम>
 slash.usage_r=उपयोग: /r <message>
+proto.shared=[शेयर किया]
+proto.shared_from=[साझा:{login}]

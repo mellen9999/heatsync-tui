@@ -541,3 +541,5 @@ slash.d_r=răspunde ultimului whisper sau dm
 slash.d_user=cardul lui
 slash.usage_user=folosire: /user <nume>
 slash.usage_r=folosire: /r <mesaj>
+proto.shared=[distribuit]
+proto.shared_from=[partajat:{login}]

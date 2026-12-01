@@ -541,3 +541,5 @@ slash.d_r=ענה ל-whisper או DM האחרון
 slash.d_user=הכרטיס שלהם
 slash.usage_user=שימוש: /user <שם>
 slash.usage_r=שימוש: /r <message>
+proto.shared=[שותף]
+proto.shared_from=[משותף:{login}]

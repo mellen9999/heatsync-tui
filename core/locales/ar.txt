@@ -541,3 +541,5 @@ slash.d_r=الرد على آخر همسة أو رسالة خاصة
 slash.d_user=بطاقته
 slash.usage_user=الاستخدام: /user <name>
 slash.usage_r=الاستخدام: /r <message>
+proto.shared=[مشارَك]
+proto.shared_from=[مشترك:{login}]

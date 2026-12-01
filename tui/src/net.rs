@@ -135,7 +135,10 @@ pub enum ChatEvent {
 /// hand one parsed frame upward. false = the receiver is gone.
 pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
     match ev {
-        Event::Chat(l) => tx.send(ChatEvent::Line(l)).is_ok(),
+        Event::Chat(l) => {
+            crate::sharedname::learn(&l.extra.shared);
+            tx.send(ChatEvent::Line(l)).is_ok()
+        }
         // a went-live never replays from a backfill (it was shown when it happened).
         Event::Backfill(lines) => lines
             .into_iter()

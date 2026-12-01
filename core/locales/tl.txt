@@ -541,3 +541,5 @@ slash.d_r=sagutin ang huling whisper o dm
 slash.d_user=card nila
 slash.usage_user=gamit: /user <pangalan>
 slash.usage_r=gamit: /r <message>
+proto.shared=[ibinahagi]
+proto.shared_from=[ibinahagi:{login}]

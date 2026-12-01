@@ -541,3 +541,5 @@ slash.d_r=odpovědět na poslední whisper nebo dm
 slash.d_user=jejich karta
 slash.usage_user=použití: /user <name>
 slash.usage_r=použití: /r <message>
+proto.shared=[sdíleno]
+proto.shared_from=[sdíleno:{login}]

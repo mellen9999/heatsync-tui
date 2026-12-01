@@ -541,3 +541,5 @@ slash.d_r=svara på senaste viskning eller dm
 slash.d_user=deras kort
 slash.usage_user=använd: /user <name>
 slash.usage_r=användning: /r <message>
+proto.shared=[delat]
+proto.shared_from=[delad:{login}]
