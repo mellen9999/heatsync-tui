@@ -332,7 +332,7 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     // viewport is ever laid out or drawn.
     let mut plan: Vec<Vec<RowPlan>> = Vec::new();
     // who each planned message is from, for the clicks (only kept while the mouse is on)
-    let mut whos: Vec<Option<(Platform, String)>> = Vec::new();
+    let mut whos: Vec<Option<(Platform, String, String)>> = Vec::new();
     let mut used = 0usize;
     // live: the newest line sits at the bottom. with the message cursor up, the
     // cursor's line does — only the lines from there up are ever laid out.
@@ -497,8 +497,12 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
                     Some((text_row, &r.line))
                 })
                 .collect();
-            let who = who.as_ref().map(|(p, u)| (*p, u.as_str()));
-            app.hits.borrow_mut().extend(crate::mouse::marks(&at, who));
+            if let Some((p, u, text)) = who.as_ref() {
+                let named = (!u.is_empty()).then_some((*p, u.as_str()));
+                app.hits
+                    .borrow_mut()
+                    .extend(crate::mouse::marks(&at, named, text));
+            }
         }
         for row in rows {
             draw_planned(f, mode, body, y, row.line, &row.places, row.h);
@@ -507,9 +511,10 @@ fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
     }
 }
 
-/// who a line is from, kept for a click on the name (none while the mouse is off, or for a line with no sender).
-fn owner(app: &App, m: &heatsync_core::Message) -> Option<(Platform, String)> {
-    (app.mouse && !m.user.is_empty()).then(|| (m.platform, m.user.clone()))
+/// who a line is from and what it says, kept for the clicks on its name and links (none while the mouse is off).
+fn owner(app: &App, m: &heatsync_core::Message) -> Option<(Platform, String, String)> {
+    app.mouse
+        .then(|| (m.platform, m.user.clone(), m.text.clone()))
 }
 
 /// `chars[range]` as spans: `base` up to char `over`, red from there on.

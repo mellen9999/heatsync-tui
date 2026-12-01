@@ -131,3 +131,63 @@ fn a_click_while_typing_never_loses_the_draft() {
     );
     assert_eq!(a.mode, InputMode::Insert);
 }
+
+fn link_hits(a: &App) -> Vec<(u16, u16, u16, String)> {
+    drawn(a);
+    a.hits
+        .borrow()
+        .iter()
+        .filter_map(|h| match &h.what {
+            What::Link(u) => Some((h.y, h.x0, h.x1, u.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_link_wrapped_over_two_rows_opens_the_whole_url_from_either_row() {
+    let mut a = app();
+    a.focus = 0;
+    a.mouse = true;
+    a.mode = InputMode::Normal;
+    let url = format!("https://example.org/{}", "a-long-path/".repeat(8));
+    say(&mut a, "alice", &format!("see {url} now"));
+    let hits = link_hits(&a);
+    assert_eq!(hits.len(), 2, "the url sits on two rows: {hits:?}");
+    assert_ne!(hits[0].0, hits[1].0);
+    assert!(
+        hits.iter().all(|h| h.3 == url),
+        "both carry the whole url: {hits:?}"
+    );
+    for (y, x0, _, _) in &hits {
+        click(&mut a, *x0, *y);
+    }
+    assert_eq!(
+        crate::openurl::opened(),
+        [url.clone(), url],
+        "row 1 and row 2 each open it all"
+    );
+}
+
+#[test]
+fn two_links_on_one_line_each_open_their_own() {
+    let mut a = chat();
+    a.channels[0].messages.clear();
+    say(
+        &mut a,
+        "alice",
+        "first https://one.example.org/a then https://two.example.org/b end",
+    );
+    let hits = link_hits(&a);
+    assert_eq!(hits.len(), 2, "{hits:?}");
+    assert_eq!(hits[0].3, "https://one.example.org/a");
+    assert_eq!(hits[1].3, "https://two.example.org/b");
+    let before = crate::openurl::opened().len();
+    click(&mut a, hits[1].1, hits[1].0);
+    click(&mut a, hits[0].1, hits[0].0);
+    let o = crate::openurl::opened();
+    assert_eq!(
+        &o[before..],
+        ["https://two.example.org/b", "https://one.example.org/a"]
+    );
+}

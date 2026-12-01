@@ -1,6 +1,7 @@
 //! the mouse, only where the terminal reports clicks: a click on a link opens it, a click on a name opens
 //! that person's card. nothing else listens. the terminal is asked for button press and release in the
-//! plain form and nothing more (no motion, no drag), so shift-drag still selects text the way it always did.
+//! plain form and nothing more (no motion, no drag). it is opt-in (`mouse=on`) because while it is on a plain
+//! drag stops selecting text: the terminal hands presses to the app, and shift-drag selects instead.
 //! the bare linux console has no mouse and is never asked.
 
 use crate::app::{App, InputMode};
@@ -14,7 +15,7 @@ pub(crate) const ON: &str = "\x1b[?1000h\x1b[?1006h";
 pub(crate) const OFF: &str = "\x1b[?1006l\x1b[?1000l";
 
 pub(crate) enum What {
-    /// the word that is a link, as drawn.
+    /// the whole url of the link, however many rows it wraps onto.
     Link(String),
     Name(Platform, String),
 }
@@ -38,13 +39,18 @@ pub(crate) fn available(term: &str, console: bool) -> bool {
 }
 
 /// the clickable stretches of one message's rows. `rows` are its text lines top to bottom with the screen
-/// row each sits on; the name is looked for on the first, links on every one.
+/// row each sits on; `text` is the whole message. the finder runs once over the whole text, so a link that
+/// wraps onto a second row is one link: every row it sits on carries its full url. the name is looked for
+/// on the first row.
 pub(crate) fn marks(
     rows: &[(u16, &ratatui::text::Line<'_>)],
     who: Option<(Platform, &str)>,
+    text: &str,
 ) -> Vec<Hit> {
     let mut out = Vec::new();
     let mut named = false;
+    // every underlined fragment, in reading order: (row, x0, x1, its words)
+    let mut frags: Vec<(u16, u16, u16, &str)> = Vec::new();
     for (n, (y, line)) in rows.iter().enumerate() {
         let mut x = 0u16;
         let spans: Vec<(u16, &str, bool)> = line
@@ -53,23 +59,21 @@ pub(crate) fn marks(
             .map(|s| {
                 let at = x;
                 x = x.saturating_add(UnicodeWidthStr::width(s.content.as_ref()) as u16);
-                let link = s.style.add_modifier.contains(Modifier::UNDERLINED)
-                    && !s.style.add_modifier.contains(Modifier::REVERSED)
-                    && crate::linkstyle::is_link(s.content.trim());
-                (at, s.content.as_ref(), link)
+                let under = s.style.add_modifier.contains(Modifier::UNDERLINED)
+                    && !s.style.add_modifier.contains(Modifier::REVERSED);
+                (at, s.content.as_ref(), under)
             })
             .collect();
-        for (i, (at, text, link)) in spans.iter().enumerate() {
-            if *link {
-                let lead = text.len() - text.trim_start().len();
-                let w = UnicodeWidthStr::width(text.trim()) as u16;
-                let x0 = at + UnicodeWidthStr::width(&text[..lead]) as u16;
-                out.push(Hit {
-                    y: *y,
+        for (i, (at, t, under)) in spans.iter().enumerate() {
+            if *under && !t.trim().is_empty() {
+                let lead = t.len() - t.trim_start().len();
+                let x0 = at + UnicodeWidthStr::width(&t[..lead]) as u16;
+                frags.push((
+                    *y,
                     x0,
-                    x1: x0 + w,
-                    what: What::Link(text.trim().to_string()),
-                });
+                    x0 + UnicodeWidthStr::width(t.trim()) as u16,
+                    t.trim(),
+                ));
             } else if n == 0 && !named {
                 let Some((p, user)) = who else { continue };
                 // a painted name is several spans; the first run of them that spells it is the name
@@ -93,6 +97,38 @@ pub(crate) fn marks(
             }
         }
     }
+    if frags.is_empty() {
+        return out;
+    }
+    // the links of the whole line, as the `o` list finds them; each is laid out as one or more fragments
+    let links = heatsync_core::links::find(text);
+    let (mut k, mut off) = (0usize, 0usize);
+    for (y, x0, x1, word) in frags {
+        let body = |l: &heatsync_core::links::Link| text.get(l.range.clone()).unwrap_or("");
+        if off == 0 {
+            // a new link starts here: the next one whose words begin with this fragment
+            match (k..links.len()).find(|&j| body(&links[j]).starts_with(word)) {
+                Some(j) => k = j,
+                None => continue,
+            }
+        }
+        let Some(link) = links.get(k) else { continue };
+        if !body(link)[off..].starts_with(word) {
+            off = 0; // not the rest of that link: drop it, this fragment is no link
+            continue;
+        }
+        off += word.len();
+        if off >= body(link).len() {
+            off = 0;
+            k += 1;
+        }
+        out.push(Hit {
+            y,
+            x0,
+            x1,
+            what: What::Link(link.url.clone()),
+        });
+    }
     out
 }
 
@@ -113,11 +149,7 @@ pub(crate) fn click(app: &mut App, col: u16, row: u16) {
         })
     });
     match hit {
-        Some(What::Link(word)) => {
-            if let Some(l) = heatsync_core::links::find(&word).into_iter().next() {
-                crate::input::open_link(app, &l.url);
-            }
-        }
+        Some(What::Link(url)) => crate::input::open_link(app, &url),
         Some(What::Name(p, user)) => crate::card::open_named_on(app, p, &user),
         None => {}
     }
