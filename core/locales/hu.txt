@@ -425,6 +425,7 @@ people.d_mutes=kik vannak elnémítva
 people.d_unblock=személy tiltásának feloldása
 people.d_unhide=elrejtett személy visszahozása ide
 people.d_unmute=elnémított személy újra mutatása
+people.emote_hint=· az emote-hoz: /blockemote {name}
 people.full=ez a lista tele van
 people.g_people=emberek
 people.hid={name} elrejtve ebben a lapban

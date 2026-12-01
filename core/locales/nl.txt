@@ -425,6 +425,7 @@ people.d_mutes=toon wie gedempt is
 people.d_unblock=iemand deblokkeren
 people.d_unhide=verborgen persoon hier terughalen
 people.d_unmute=gedempte persoon weer tonen
+people.emote_hint=· voor de emote: /blockemote {name}
 people.full=die lijst is vol
 people.g_people=mensen
 people.hid={name} verborgen in dit tabblad

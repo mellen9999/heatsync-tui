@@ -425,6 +425,7 @@ people.d_mutes=list who is muted
 people.d_unblock=unblock a person
 people.d_unhide=bring a hidden person back here
 people.d_unmute=show a muted person again
+people.emote_hint=· for the emote: /blockemote {name}
 people.full=that list is full
 people.g_people=people
 people.hid=hid {name} in this tab

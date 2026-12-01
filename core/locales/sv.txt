@@ -425,6 +425,7 @@ people.d_mutes=visa vem som är tystad
 people.d_unblock=avblockera en person
 people.d_unhide=hämta tillbaka en dold person hit
 people.d_unmute=visa en tystad person igen
+people.emote_hint=· för emoten: /blockemote {name}
 people.full=listan är full
 people.g_people=personer
 people.hid={name} dold i den här fliken

@@ -425,6 +425,7 @@ people.d_mutes=عرض من تم كتمه
 people.d_unblock=إلغاء حظر شخص
 people.d_unhide=إعادة شخص مخفي إلى هنا
 people.d_unmute=إظهار شخص مكتوم من جديد
+people.emote_hint=· للإيموجي: /blockemote {name}
 people.full=القائمة ممتلئة
 people.g_people=الأشخاص
 people.hid=تم إخفاء {name} في هذا التبويب

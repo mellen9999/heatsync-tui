@@ -425,6 +425,7 @@ people.d_mutes=ilista kung sino ang naka-mute
 people.d_unblock=i-unblock ang isang tao
 people.d_unhide=ibalik dito ang nakatagong tao
 people.d_unmute=ipakita ulit ang na-mute
+people.emote_hint=· para sa emote: /blockemote {name}
 people.full=puno na ang listahang iyon
 people.g_people=mga tao
 people.hid=itinago si {name} sa tab na ito

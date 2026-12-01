@@ -425,6 +425,7 @@ people.d_mutes=tampilkan siapa yang dibisukan
 people.d_unblock=buka blokir seseorang
 people.d_unhide=bawa kembali orang tersembunyi ke sini
 people.d_unmute=tampilkan lagi orang yang dibisukan
+people.emote_hint=· untuk emote: /blockemote {name}
 people.full=daftar itu penuh
 people.g_people=orang
 people.hid={name} disembunyikan di tab ini

@@ -425,6 +425,7 @@ people.d_mutes=pokaż, kto jest wyciszony
 people.d_unblock=odblokuj osobę
 people.d_unhide=przywróć tu ukrytą osobę
 people.d_unmute=pokaż znów wyciszoną osobę
+people.emote_hint=· dla emotki: /blockemote {name}
 people.full=ta lista jest pełna
 people.g_people=osoby
 people.hid=ukryto {name} w tej karcie

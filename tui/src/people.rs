@@ -100,7 +100,7 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
                 &k,
             )
         }
-        Cmd::Block(who) => {
+        Cmd::Block(who, typed) => {
             let k = scope(app, &who);
             // a second /block takes it back, like the desktop
             if app.people.blocked(&k) {
@@ -109,7 +109,12 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
                 said("people.unblocked", &k)
             } else if app.people.block(&k) {
                 changed(app);
-                said("people.blocked", &k)
+                let mut said = said("people.blocked", &k);
+                if looks_like_emote(app, &who, &typed) {
+                    said.push(' ');
+                    said.push_str(&trf("people.emote_hint", &[("name", &typed)]));
+                }
+                said
             } else {
                 tr("people.full").into()
             }
@@ -163,6 +168,20 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
             "people.list_blocked",
         ),
     });
+}
+
+/// `<typed>` is an emote loaded in this tab and nobody of that name has spoken here: the person may
+/// have meant the emote, so say how to block that.
+fn looks_like_emote(app: &App, who: &str, typed: &str) -> bool {
+    let Some(ch) = app.channels.get(app.focus) else {
+        return false;
+    };
+    let heard = ch.names.find(ch.platform, who, false).is_some();
+    !heard
+        && app
+            .emotes
+            .get(app.focus)
+            .is_some_and(|e| e.get(typed).is_some())
 }
 
 fn said(key: &str, name: &str) -> String {
@@ -302,6 +321,33 @@ mod tests {
             .status
             .as_deref()
             .is_some_and(|s| s.contains("twitch:mellen")));
+    }
+
+    #[test]
+    fn blocking_a_name_that_is_an_emote_here_says_how_to_block_the_emote() {
+        let mut a = crate::special::tests::app();
+        let kappa = heatsync_core::emote::Emote {
+            name: "Kappa".into(),
+            url: String::new(),
+            provider: "7tv".into(),
+            id: "1".into(),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+        };
+        a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([kappa]).into();
+        type_cmd(&mut a, "/block Kappa");
+        let said = a.status.clone().unwrap_or_default();
+        assert!(said.contains("/blockemote Kappa") && said.contains("blocked"), "{said}");
+        // somebody of that name has spoken here: it is a person
+        type_cmd(&mut a, "/block kappa");
+        say(&mut a, "Kappa", "hi");
+        type_cmd(&mut a, "/block kappa");
+        assert!(!a.status.clone().unwrap_or_default().contains("/blockemote"));
+        // not an emote at all: no hint
+        type_cmd(&mut a, "/block troll");
+        assert!(!a.status.clone().unwrap_or_default().contains("/blockemote"));
     }
 
     #[test]

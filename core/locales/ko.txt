@@ -425,6 +425,7 @@ people.d_mutes=음소거한 사람 보기
 people.d_unblock=사람 차단 해제
 people.d_unhide=숨긴 사람을 여기로 되돌리기
 people.d_unmute=음소거한 사람 다시 보이기
+people.emote_hint=· 이모트라면: /blockemote {name}
 people.full=그 목록이 가득 찼어요
 people.g_people=사람
 people.hid=이 탭에서 {name} 숨김

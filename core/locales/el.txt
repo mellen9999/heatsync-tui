@@ -425,6 +425,7 @@ people.d_mutes=ποιοι είναι σε σίγαση
 people.d_unblock=άρση αποκλεισμού ατόμου
 people.d_unhide=επαναφορά κρυμμένου ατόμου εδώ
 people.d_unmute=εμφάνιση ξανά κάποιου σε σίγαση
+people.emote_hint=· για το emote: /blockemote {name}
 people.full=η λίστα είναι γεμάτη
 people.g_people=άτομα
 people.hid={name} κρύφτηκε σε αυτήν την καρτέλα

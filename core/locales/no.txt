@@ -425,6 +425,7 @@ people.d_mutes=vis hvem som er dempet
 people.d_unblock=opphev blokkering av en person
 people.d_unhide=hent tilbake en skjult person hit
 people.d_unmute=vis en dempet person igjen
+people.emote_hint=· for emoten: /blockemote {name}
 people.full=listen er full
 people.g_people=personer
 people.hid={name} skjult i denne fanen

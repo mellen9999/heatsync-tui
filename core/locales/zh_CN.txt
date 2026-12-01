@@ -425,6 +425,7 @@ people.d_mutes=列出被静音的人
 people.d_unblock=取消屏蔽某人
 people.d_unhide=把隐藏的人带回这里
 people.d_unmute=重新显示被静音的人
+people.emote_hint=· 若是表情: /blockemote {name}
 people.full=那个列表已满
 people.g_people=人
 people.hid=已在此标签页隐藏 {name}

@@ -425,6 +425,7 @@ people.d_mutes=senarai siapa yang disenyapkan
 people.d_unblock=nyahsekat seseorang
 people.d_unhide=bawa balik orang tersembunyi ke sini
 people.d_unmute=tunjuk semula orang yang disenyapkan
+people.emote_hint=· untuk emote: /blockemote {name}
 people.full=senarai itu penuh
 people.g_people=orang
 people.hid={name} disembunyikan di tab ini

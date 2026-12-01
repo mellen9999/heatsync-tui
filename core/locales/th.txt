@@ -425,6 +425,7 @@ people.d_mutes=ดูว่าใครถูกปิดเสียง
 people.d_unblock=เลิกบล็อกคน
 people.d_unhide=เอาคนที่ซ่อนกลับมาที่นี่
 people.d_unmute=แสดงคนที่ปิดเสียงอีกครั้ง
+people.emote_hint=· สำหรับอีโมต: /blockemote {name}
 people.full=รายการนั้นเต็มแล้ว
 people.g_people=ผู้คน
 people.hid=ซ่อน {name} ในแท็บนี้แล้ว

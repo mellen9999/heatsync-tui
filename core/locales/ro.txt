@@ -425,6 +425,7 @@ people.d_mutes=arată cine e redus la tăcere
 people.d_unblock=deblochează o persoană
 people.d_unhide=adu înapoi aici o persoană ascunsă
 people.d_unmute=arată din nou o persoană redusă la tăcere
+people.emote_hint=· pentru emote: /blockemote {name}
 people.full=lista e plină
 people.g_people=persoane
 people.hid={name} ascuns în această filă

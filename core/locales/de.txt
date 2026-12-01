@@ -425,6 +425,7 @@ people.d_mutes=zeigen, wer stumm ist
 people.d_unblock=person entblocken
 people.d_unhide=ausgeblendete person hier zurückholen
 people.d_unmute=stumme person wieder zeigen
+people.emote_hint=· für das emote: /blockemote {name}
 people.full=die liste ist voll
 people.g_people=personen
 people.hid={name} in diesem tab ausgeblendet

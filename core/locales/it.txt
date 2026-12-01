@@ -425,6 +425,7 @@ people.d_mutes=elenca chi è silenziato
 people.d_unblock=sblocca una persona
 people.d_unhide=riporta qui una persona nascosta
 people.d_unmute=mostra di nuovo una persona silenziata
+people.emote_hint=· per l’emote: /blockemote {name}
 people.full=la lista è piena
 people.g_people=persone
 people.hid={name} nascosto in questa scheda

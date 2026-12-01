@@ -425,6 +425,7 @@ people.d_mutes=xem ai đang bị tắt tiếng
 people.d_unblock=bỏ chặn một người
 people.d_unhide=đưa người bị ẩn trở lại đây
 people.d_unmute=hiện lại người bị tắt tiếng
+people.emote_hint=· cho emote: /blockemote {name}
 people.full=danh sách đó đã đầy
 people.g_people=người
 people.hid=đã ẩn {name} trong tab này

@@ -425,6 +425,7 @@ people.d_mutes=ukázať, kto je stlmený
 people.d_unblock=odblokovať človeka
 people.d_unhide=vrátiť sem skrytého človeka
 people.d_unmute=znova ukázať stlmeného človeka
+people.emote_hint=· pre emote: /blockemote {name}
 people.full=ten zoznam je plný
 people.g_people=ľudia
 people.hid={name} skrytý v tejto karte

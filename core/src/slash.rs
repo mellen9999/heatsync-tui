@@ -152,8 +152,8 @@ fn rule(arg: Option<&str>) -> Cmd {
 pub enum People {
     Mute(String, Len),
     Unmute(String),
-    /// toggles.
-    Block(String),
+    /// toggles. the name as typed too (an emote name keeps its case).
+    Block(String, String),
     Unblock(String),
     /// this tab only, until restart: hide (true) or bring back (false).
     Hide(String, bool),
@@ -185,7 +185,7 @@ fn people(verb: &str, arg: Option<&str>) -> Cmd {
             None => return usage(v),
             Some(u) => match v {
                 "unmute" => People::Unmute(u),
-                "block" => People::Block(u),
+                "block" => People::Block(u, first.trim_start_matches('@').to_owned()),
                 "unblock" => People::Unblock(u),
                 "hide" => People::Hide(u, true),
                 _ => People::Hide(u, false),
@@ -431,7 +431,10 @@ mod tests {
             People::Mute("bob".into(), Len::Forever)
         );
         assert_eq!(p("/unmute bob"), People::Unmute("bob".into()));
-        assert_eq!(p("/block Troll"), People::Block("troll".into()));
+        assert_eq!(
+            p("/block Troll"),
+            People::Block("troll".into(), "Troll".into())
+        );
         assert_eq!(p("/unblock troll"), People::Unblock("troll".into()));
         assert_eq!(p("/hide troll"), People::Hide("troll".into(), true));
         assert_eq!(p("/unhide troll"), People::Hide("troll".into(), false));
@@ -452,7 +455,7 @@ mod tests {
         // the emote commands moved to their own words, and /block <emote> is a person now
         assert!(matches!(
             parse("/block Kappa"),
-            Cmd::People(People::Block(_))
+            Cmd::People(People::Block(..))
         ));
     }
 

@@ -425,6 +425,7 @@ people.d_mutes=kimlerin susturulduğunu göster
 people.d_unblock=kişinin engelini kaldır
 people.d_unhide=gizlenen kişiyi buraya geri getir
 people.d_unmute=susturulan kişiyi yeniden göster
+people.emote_hint=· emote için: /blockemote {name}
 people.full=bu liste dolu
 people.g_people=kişiler
 people.hid={name} bu sekmede gizlendi

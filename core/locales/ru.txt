@@ -425,6 +425,7 @@ people.d_mutes=показать, кто заглушён
 people.d_unblock=разблокировать человека
 people.d_unhide=вернуть сюда скрытого человека
 people.d_unmute=снова показать заглушённого
+people.emote_hint=· для эмоута: /blockemote {name}
 people.full=этот список полон
 people.g_people=люди
 people.hid={name} скрыт в этой вкладке

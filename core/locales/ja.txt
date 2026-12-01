@@ -425,6 +425,7 @@ people.d_mutes=ミュート中の人を表示
 people.d_unblock=ブロックを解除
 people.d_unhide=隠した人をここに戻す
 people.d_unmute=ミュートした人をもう一度表示
+people.emote_hint=· エモートなら: /blockemote {name}
 people.full=そのリストはいっぱいです
 people.g_people=人
 people.hid={name} をこのタブで隠した

@@ -425,6 +425,7 @@ people.d_mutes=देखें कौन म्यूट है
 people.d_unblock=किसी को अनब्लॉक करें
 people.d_unhide=छिपे व्यक्ति को यहाँ वापस लाएँ
 people.d_unmute=म्यूट किए व्यक्ति को फिर दिखाएँ
+people.emote_hint=· इमोट के लिए: /blockemote {name}
 people.full=वह सूची भरी है
 people.g_people=लोग
 people.hid={name} को इस टैब में छिपाया

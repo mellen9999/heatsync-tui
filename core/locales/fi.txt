@@ -425,6 +425,7 @@ people.d_mutes=näytä ketkä on mykistetty
 people.d_unblock=poista henkilön esto
 people.d_unhide=tuo piilotettu henkilö takaisin tänne
 people.d_unmute=näytä mykistetty henkilö taas
+people.emote_hint=· emotelle: /blockemote {name}
 people.full=lista on täynnä
 people.g_people=ihmiset
 people.hid={name} piilotettu tässä välilehdessä
