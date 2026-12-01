@@ -67,6 +67,8 @@ pub(crate) struct App {
     pub(crate) input: String,
     /// the composer: a vi line editor with its own insert/normal modes.
     pub(crate) line: edit::Line,
+    /// what was typed in the tabs not on screen.
+    pub(crate) drafts: crate::drafts::Drafts,
     pub(crate) status: Option<String>, // transient one-line notice (send errors, etc.)
     pub(crate) out: Option<net::Tx>,   // outbound channel to the live WS thread
     pub(crate) twitch_tx: Option<std::sync::mpsc::Sender<twitch::Send>>, // direct twitch sender

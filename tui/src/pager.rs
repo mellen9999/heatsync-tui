@@ -38,6 +38,7 @@ pub(crate) fn left(app: &mut App, from: TabId) {
         return;
     }
     app.thread = None;
+    crate::drafts::swap(app, from.clone());
     // a search belongs to the tab it was opened in
     if app.search.on.is_some() || app.mode == crate::app::InputMode::Search {
         if app.mode == crate::app::InputMode::Search {

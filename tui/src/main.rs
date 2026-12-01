@@ -18,6 +18,7 @@ mod cli;
 mod clock;
 mod config;
 mod conpaint;
+mod drafts;
 mod draw;
 mod drawlog;
 mod emote;
@@ -183,6 +184,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             mode: InputMode::Normal,
             input: String::new(),
             line: edit::Line::default(),
+            drafts: Default::default(),
             status: None,
             out: None,
             twitch_tx: None,
@@ -422,6 +424,7 @@ fn build_live(
         mode: InputMode::Normal,
         input: String::new(),
         line: edit::Line::default(),
+        drafts: Default::default(),
         status: None,
         out: Some(out),
         twitch_tx,

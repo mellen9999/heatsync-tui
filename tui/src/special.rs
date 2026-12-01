@@ -631,6 +631,7 @@ pub(crate) mod tests {
             mode: InputMode::Normal,
             input: String::new(),
             line: edit::Line::default(),
+            drafts: Default::default(),
             status: None,
             out: None,
             twitch_tx: None,
