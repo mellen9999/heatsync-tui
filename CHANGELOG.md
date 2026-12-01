@@ -2,6 +2,46 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.10.0 - 2026-11-30
+
+`heatsync-core` moves to 0.10.0 with it.
+
+### how a line looks
+
+- badges draw as their pictures, one row tall, wherever the terminal can show pictures (kitty, sixel, the linux console). twitch: every badge set of the room, the right subscriber tier included. kick: the subscriber tier your months earn. until a picture is ready its letter sits in the same space, so a line never moves. `badges=letters` keeps the letters and asks for nothing
+- every other message sits on a gray stripe, pictures included. a message keeps its stripe as chat scrolls. `zebra=off` turns it off
+- every name has a colour: a chatter who never picked one gets a steady colour made from the name, the same one the site and the desktop app show
+- dark name colours are lifted until they read on black and on a stripe. `readable=off` keeps the raw colour
+- a name tagged in chat text wears that chatter's colour: any `@name`, and a bare name of someone who has spoken in the tab (everyday words never count). the reply line and event text too
+- links in chat are blue and underlined (white on a filled row)
+- a new chatter's first-message ritual row is purple, hype train rows are olive, like the site
+- on a filled row the name's black box never touches the left edge
+
+### sending
+
+- a line sent to several feeds of a merged tab is one row, with where each feed stands on it (`… out on kk`, `✗ refused on kk: slow mode`), instead of one row per feed
+
+### tabs
+
+- a temporary tab says `temp` on its label, `s keep` comes first in the footer, and opening one says so
+- `o a+kick:b` and `/open a+kick:b` open one merged temp tab with every feed; a name that is not a channel is refused with a line
+- the number after a tab name is now a setting, off by default like the site and the desktop app: `tab_counter=unread` counts new lines, `tab_counter=heat` shows how busy the room is, `#` switches between them. a tab with nothing new shows no number
+
+### the linux console
+
+- emotes no longer flash when a line arrives, and are no longer painted over other tmux windows, a zoomed pane or copy mode: pictures are drawn only while the pane is really on screen
+- notification rows read again: a raid, sub or first-message row could show as an empty coloured bar (its name and words were the bar's own colour), and the red row for a line that names you had no red at all. every colour on the console is now one of its own sixteen, chosen by the tui, and text is never the colour of what it sits on
+- stripes use the console's bright background; pictures on a stripe sit on the same gray
+
+### fixes
+
+- a tab opens with its recent chat again, twitch and youtube included. the tui asked the server for more rows than it gives, was refused, and said nothing; it now asks within the limit, and a history that could not be loaded says so
+- a merged tab's history is in time order whichever feed answers first; before, the feed that answered last sat on top, so the newest lines could be scrolled out of sight. a replayed backlog (kick) lands at its real time too, not at "now"
+- animated pictures repaint at most 30 times a second however many move
+- a late answer from the terminal can no longer end the app
+- the `?` help title says `keys` again and the `W` row has its own words; one text was written twice, so both showed the same line
+- sixel pictures no longer smear over the tab bar when chat scrolls (foot)
+
 ## 0.9.0 - 2026-11-30
 
 `heatsync-core` moves to 0.9.0 with it.
