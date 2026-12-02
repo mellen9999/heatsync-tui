@@ -221,13 +221,16 @@ impl State {
     }
 
     /// the socket state: a reconnect after a drop refreshes everything open.
-    pub fn socket(&mut self, up: bool, now: Instant) {
+    /// true = the socket just came back after a drop.
+    pub fn socket(&mut self, up: bool, now: Instant) -> bool {
         if !up {
             self.was_down = true;
         } else if self.was_down {
             self.was_down = false;
             self.force_all(now, true);
+            return true;
         }
+        false
     }
 
     /// make every open room due. `spread` staggers them (a reconnect); the hand
@@ -639,14 +642,14 @@ mod tests {
         let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
         // first connect, and a connect that never followed a drop: nothing
         let t1 = t0 + FLAP_GAP * 2;
-        st.socket(true, t1);
+        assert!(!st.socket(true, t1));
         assert!(st.wanted(&[k("xqc")], t1).is_empty());
         st.socket(false, t1);
-        st.socket(true, t1);
+        assert!(st.socket(true, t1), "back after a drop is a reconnect");
         assert!(st.wanted(&[k("xqc")], t1 + RECONNECT_SPREAD).len() == 1);
         // a second up without a drop in between does it again? no
         st.apply(k("xqc"), Outcome::NotModified, t1);
-        st.socket(true, t1);
+        assert!(!st.socket(true, t1));
         assert!(st.wanted(&[k("xqc")], t1 + RECONNECT_SPREAD).is_empty());
     }
 

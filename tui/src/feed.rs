@@ -79,6 +79,48 @@ pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String)
     });
 }
 
+/// the rooms the open tabs read, each once (a room open in two tabs is one), at most 50.
+fn open_rooms(channels: &[heatsync_core::Channel]) -> Vec<(Platform, String)> {
+    let mut rooms: Vec<(Platform, String)> = Vec::new();
+    for c in channels
+        .iter()
+        .filter(|c| c.kind == heatsync_core::TabKind::Channel)
+    {
+        for (p, n) in c.subs() {
+            let room = (p, n.to_ascii_lowercase());
+            if !rooms.contains(&room) && rooms.len() < 50 {
+                rooms.push(room);
+            }
+        }
+    }
+    rooms
+}
+
+/// every open room's origins, asked again once each.
+fn reseed_origins(app: &App) {
+    for (platform, name) in open_rooms(&app.channels) {
+        spawn_origins(&app.hist_tx, platform, name);
+    }
+}
+
+/// fetch a room's origins on a detached thread, handed over as a history with no lines.
+fn spawn_origins(tx: &Sender<Hist>, platform: Platform, name: String) {
+    let tx = tx.clone();
+    std::thread::spawn(move || {
+        let origins = http::origins(platform, &name);
+        if !origins.is_empty() {
+            let _ = tx.send(Hist {
+                platform,
+                name,
+                msgs: Vec::new(),
+                live: None,
+                failed: false,
+                origins,
+            });
+        }
+    });
+}
+
 /// fetch a channel's pin on a detached thread; a channel with none sends nothing.
 pub(crate) fn spawn_pin(tx: &Sender<PinMsg>, platform: Platform, name: String) {
     let tx = tx.clone();
@@ -157,8 +199,10 @@ pub(crate) fn drain_history(app: &mut App) {
             });
             channels[i].backfill(&name, msgs.collect());
             // then what the server says went out through heatsync folds them
-            for (id, sid) in &origins {
-                channels[i].filed(platform, id, sid);
+            for c in channels.iter_mut().filter(|c| c.matches(platform, &name)) {
+                for (id, sid) in &origins {
+                    c.filed(platform, id, sid);
+                }
             }
             if let Some((start, game)) = live {
                 crate::streamrow::start_row(
@@ -624,11 +668,14 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 if let Feed::Live { connected, .. } = &mut app.feed {
                     *connected = matches!(ev, ChatEvent::Connected);
                 }
-                // a reconnect re-reads every open room (spread out, see refresh.rs)
-                app.refresh.socket(
+                // a reconnect re-reads every open room (spread out, see refresh.rs), and asks again
+                // which of their lines went out through heatsync: the pushes of the gap were missed
+                if app.refresh.socket(
                     matches!(ev, ChatEvent::Connected),
                     std::time::Instant::now(),
-                );
+                ) {
+                    reseed_origins(app);
+                }
             }
             ChatEvent::Auth(ok) => special::auth(app, ok),
             ChatEvent::SendResult { ok, error } => {
@@ -1293,6 +1340,23 @@ mod tests {
         assert_eq!(texts(&a, KICK_TAB).len(), before);
         let said = a.status.as_deref().unwrap_or_default();
         assert!(said.contains("kripp"), "{said:?}");
+    }
+
+    #[test]
+    fn a_reconnect_asks_each_open_room_once() {
+        let (mut a, _tx) = live();
+        a.channels[0].extra = vec![(Platform::Kick, "KRIPP".into())];
+        let rooms = open_rooms(&a.channels);
+        let kick = rooms
+            .iter()
+            .filter(|r| **r == (Platform::Kick, "kripp".to_string()))
+            .count();
+        assert_eq!(
+            kick, 1,
+            "kripp is open in two tabs and asked once: {rooms:?}"
+        );
+        assert!(rooms.contains(&(Platform::Twitch, "xqc".into())));
+        assert!(rooms.contains(&(Platform::Youtube, "vid1".into())));
     }
 
     #[test]
