@@ -461,6 +461,7 @@ impl EmoteSet {
             suggest_own: true,
             favorites: &[],
             emoji_first: false,
+            emoji_exact: false,
             season,
         };
         // the box a tab press writes in: this room, no draft picks, nothing of

@@ -315,10 +315,11 @@ struct Surroundings {
     suggest_own: bool,
     favorites: Vec<Em>,
     emoji_first: bool,
+    emoji_exact: bool,
     season: Option<Season>,
 }
 
-const OFFER_PART: [&str; 10] = [
+const OFFER_PART: [&str; 11] = [
     "room",
     "catalog",
     "emoji",
@@ -328,6 +329,7 @@ const OFFER_PART: [&str; 10] = [
     "suggestOwn",
     "favorites",
     "emojiFirst",
+    "emojiExact",
     "season",
 ];
 
@@ -365,6 +367,10 @@ impl Surroundings {
                 .get("emojiFirst")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            emoji_exact: part
+                .get("emojiExact")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             season: season_of(part.get("season"))?,
         })
     }
@@ -392,6 +398,7 @@ fn offer_ctx<'a>(
         suggest_own: s.suggest_own,
         favorites: &s.favorites,
         emoji_first: s.emoji_first,
+        emoji_exact: s.emoji_exact,
         season: s.season,
     })
 }
@@ -438,6 +445,7 @@ const KNOWN_KIND: [(&str, &[&str]); 5] = [
             "suggestOwn",
             "favorites",
             "emojiFirst",
+            "emojiExact",
             "season",
             "limit",
             "expect",
@@ -1036,9 +1044,9 @@ fn the_terminals_drawing_path_agrees_with_the_law_on_every_read_case_it_can_say(
     }
     println!("terminal drawing: {said} read cases agree under every shuffle, {skipped} cases it cannot say (tokens, case fold, and the other jobs)");
     // exact, so a quietly shrinking set fails: 22 read cases agree, 5 of the 27
-    // read cases are skipped (3 token spans, 2 case fold), and the other 80
+    // read cases are skipped (3 token spans, 2 case fold), and the other 86
     // cases (session, offer, extend, browse) are not drawing
-    assert_eq!((said, skipped), (22, 85), "the drawing split moved");
+    assert_eq!((said, skipped), (22, 91), "the drawing split moved");
     assert!(
         failed.is_empty(),
         "{} case(s) differ:\n{}",
