@@ -45,6 +45,7 @@ pub mod runs;
 pub mod sanitize;
 pub mod scroll;
 pub mod seasons;
+pub mod sendfold;
 pub mod sendto;
 pub mod sharedroom;
 pub mod slash;
@@ -425,6 +426,16 @@ pub struct Extra {
     /// the id of the other channel's room when this line is its shared-chat copy (see
     /// [`sharedroom`]); empty on a line that is this room's own.
     pub shared: String,
+    /// the line is a heatsync send: the feeds that have answered it (see [`sendfold`]).
+    pub sent: Option<sendfold::Sent>,
+    /// when the platform says it was said, in ms (0 = unknown).
+    pub said_ms: u64,
+    /// the line is under one of your own names.
+    pub mine: bool,
+    /// the send id the copy carries on the wire (a youtube poll tag), if any.
+    pub sid: String,
+    /// the client nonce twitch echoed on the copy, if any.
+    pub nonce: String,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human
@@ -562,6 +573,8 @@ pub struct Channel {
     cap: usize,
     /// ids of the lines already drawn here — see [`Shown`].
     shown: Shown,
+    /// what this tab was told about sends (see [`sendfold`]).
+    fold: sendfold::Book,
     /// who this tab has heard, for colouring a tagged name in a line.
     pub names: namebook::NameBook,
     /// the words of the last line shown here, for hiding repeats (`filter`).
@@ -603,6 +616,7 @@ impl Channel {
             names: Default::default(),
             last_text: String::new(),
             hidden_users: HashSet::new(),
+            fold: Default::default(),
             shown: Shown {
                 cap: cap.saturating_mul(4),
                 ..Shown::default()
@@ -649,6 +663,37 @@ impl Channel {
             .rev()
             .find(|m| !filter::hidden(m))
             .is_some_and(|m| !m.extra.stripe)
+    }
+
+    /// a copy of a send can land after a line that was said later (a youtube poll trails): the
+    /// newest line goes back to where its own time puts it, near the live end, and the stripes
+    /// alternate again from there. a line with no time stays where it landed.
+    fn by_said(&mut self, said: u64) {
+        const NEAR: usize = 64;
+        if said == 0 {
+            return;
+        }
+        let last = self.messages.len() - 1;
+        let mut at = last;
+        while at > 0 && last - at < NEAR && self.messages[at - 1].extra.said_ms > said {
+            at -= 1;
+        }
+        if at == last {
+            return;
+        }
+        if let Some(m) = self.messages.pop_back() {
+            self.messages.insert(at, m);
+        }
+        let mut last_shown = at.checked_sub(1).and_then(|i| {
+            let m = &self.messages[i];
+            (!filter::hidden(m)).then_some(m.extra.stripe)
+        });
+        for m in self.messages.iter_mut().skip(at) {
+            m.extra.stripe = last_shown.is_some_and(|s| !s);
+            if !filter::hidden(m) {
+                last_shown = Some(m.extra.stripe);
+            }
+        }
     }
 
     fn stamp_tail(&self, msg: &mut Message) {
@@ -952,8 +997,10 @@ impl Channel {
         }
         self.stamp_tail(&mut msg);
         let shown = !filter::hidden(&msg);
+        let said = msg.extra.said_ms;
         self.messages.push_back(msg);
         self.seq += 1;
+        self.by_said(said);
         // a line the filters hide is not news: it is not counted as unread
         if shown {
             self.unread = self.unread.saturating_add(1);
@@ -966,8 +1013,11 @@ fn carried<'a>(msgs: impl IntoIterator<Item = &'a Message>) -> Vec<u64> {
     let mut last = 0;
     msgs.into_iter()
         .map(|m| {
-            if m.extra.ts > 0 {
-                last = m.extra.ts;
+            // ms when the platform said when (copies of one send land within a second), else seconds
+            if m.extra.said_ms > 0 {
+                last = m.extra.said_ms;
+            } else if m.extra.ts > 0 {
+                last = m.extra.ts * 1000;
             }
             last
         })

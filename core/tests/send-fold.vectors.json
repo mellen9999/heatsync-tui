@@ -1,0 +1,3071 @@
+{
+  "version": 1,
+  "about": "one send from any client is ONE row on every client, for every viewer, on twitch + kick + youtube (docs/send-fold.md). every client runs every case against its own channel buffer. a case is a room, a viewer and a timeline of normalized inputs; the expected rows are what the viewer sees at the end (and at every `look` step).\n\nroom: the platforms the tab carries (twitch, kick, youtube).\nwho: sender = the device that pressed send (it mints the send id and draws a placeholder); other-device = the same account on another device (no placeholder, never minted the id); viewer = a signed-in stranger; anon = logged out.\naccount: merged (default: a different login on every platform) or plain (the same login everywhere).\nsteps: in time order, `at` = ms after the send was pressed when THIS device hears it.\n  place [send, words]: the sender's local placeholder (sender only).\n  echo [leg, send, by, sid, said, words]: one platform's copy of a line. `said` = the platform's own timestamp (default `at`). `sid`: the copy carries the send id on the wire: a twitch client-nonce (only the minting device can read it) or the poller's tag on a youtube line; kick never carries one. by = me (default) | stranger.\n  origin [leg, send, by]: the chat:origin announcement the server sends once it has posted that leg, naming the send id.\n  tag [send, by, words]: the cross-device origin tag the account's other devices get for the twitch leg.\n  seed [send, by, sees]: this device asks the server which of its rows are heatsync sends and is answered with the legs in `sees` (plus every leg announced by origin before).\n  history [rows]: a backfill of twitch and kick lines (each row: leg, send, by, sid, said, words). replay [rows]: youtube's backlog or a reconnect replay.\n  look [rows]: a checkpoint: the rows right now.\nsend: which send (1 default, 2 = a second send; its ids and send id differ). words: the text (default \"hi\"; two lines with the same words are the point of some cases).\nrows: top to bottom as drawn. mark = H (a heatsync send, drawn once) | T | K | Y (a line that is only one platform's). legs = the platforms the row stands for (an unanswered placeholder stands for none). who = whose name it shows: me = a login of the sending account, stranger = someone else. words only when a case has several texts.\nlaws pinned: one send = one row in every arrival order; a leg that carries the send id folds at any distance while the row is on screen; an untagged own copy folds only inside 30s with exactly one open send, or when an origin names it; a stranger's same words never fold into ours; the same line delivered again (reconnect, replay, history) is never a new row. adapting a client: map each of its own ingestion paths to the input kind that sits where it sits (a twitch irc line = echo twitch, a kick webhook/ws line = echo kick, a youtube poll line = echo youtube, the ws frame chat:origin = origin, a history fetch = history, the youtube backlog = replay), run the cases, compare rows by mark, legs and who. a kind, field, persona or value a runner does not know is a failure, never a skip.",
+  "cases": [
+    {
+      "name": "sender · TK · TK · tagged, origin after each echo",
+      "room": ["twitch","kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TK · TK · tagged, origin after each echo",
+      "room": ["twitch","kick"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TK · TK · tagged, origin after each echo",
+      "room": ["twitch","kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "anon · TK · TK · tagged, origin after each echo",
+      "room": ["twitch","kick"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "sender · TK · TK · the origin lands before its echo",
+      "room": ["twitch","kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"twitch"},
+        {"at":450,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":700,"in":"origin","leg":"kick"},
+        {"at":750,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TK · TK · the origin lands before its echo",
+      "room": ["twitch","kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"twitch"},
+        {"at":450,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":700,"in":"origin","leg":"kick"},
+        {"at":750,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "sender · TK · TK · cold tab, nothing tags a leg",
+      "room": ["twitch","kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TK · TK · untagged copies stay separate lines",
+      "room": ["twitch","kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"}]
+    },
+    {
+      "name": "sender · TK · KT · tagged, origin after each echo",
+      "room": ["twitch","kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TK · KT · tagged, origin after each echo",
+      "room": ["twitch","kick"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TK · KT · tagged, origin after each echo",
+      "room": ["twitch","kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "anon · TK · KT · tagged, origin after each echo",
+      "room": ["twitch","kick"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "sender · TK · KT · the origin lands before its echo",
+      "room": ["twitch","kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"kick"},
+        {"at":450,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"origin","leg":"twitch"},
+        {"at":750,"in":"echo","leg":"twitch","said":100,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TK · KT · the origin lands before its echo",
+      "room": ["twitch","kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"kick"},
+        {"at":450,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"origin","leg":"twitch"},
+        {"at":750,"in":"echo","leg":"twitch","said":100,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "sender · TK · KT · cold tab, nothing tags a leg",
+      "room": ["twitch","kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TK · KT · untagged copies stay separate lines",
+      "room": ["twitch","kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · TY · tagged, origin after each echo",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TY · TY · tagged, origin after each echo",
+      "room": ["twitch","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · TY · tagged, origin after each echo",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · TY · TY · tagged, origin after each echo",
+      "room": ["twitch","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · TY · the origin lands before its echo",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"twitch"},
+        {"at":450,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":700,"in":"origin","leg":"youtube"},
+        {"at":750,"in":"echo","leg":"youtube","said":300,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · TY · the origin lands before its echo",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"twitch"},
+        {"at":450,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":700,"in":"origin","leg":"youtube"},
+        {"at":750,"in":"echo","leg":"youtube","said":300,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · TY · cold tab, nothing tags a leg",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · TY · untagged copies stay separate lines",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · YT · tagged, origin after each echo",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TY · YT · tagged, origin after each echo",
+      "room": ["twitch","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · YT · tagged, origin after each echo",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · TY · YT · tagged, origin after each echo",
+      "room": ["twitch","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · YT · the origin lands before its echo",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"youtube"},
+        {"at":450,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":700,"in":"origin","leg":"twitch"},
+        {"at":750,"in":"echo","leg":"twitch","said":100,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · YT · the origin lands before its echo",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"youtube"},
+        {"at":450,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":700,"in":"origin","leg":"twitch"},
+        {"at":750,"in":"echo","leg":"twitch","said":100,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · YT · cold tab, nothing tags a leg",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · YT · untagged copies stay separate lines",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · KY · tagged, origin after each echo",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · KY · KY · tagged, origin after each echo",
+      "room": ["kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · KY · tagged, origin after each echo",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · KY · KY · tagged, origin after each echo",
+      "room": ["kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · KY · the origin lands before its echo",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"kick"},
+        {"at":450,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"origin","leg":"youtube"},
+        {"at":750,"in":"echo","leg":"youtube","said":300,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · KY · the origin lands before its echo",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"kick"},
+        {"at":450,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"origin","leg":"youtube"},
+        {"at":750,"in":"echo","leg":"youtube","said":300,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · KY · cold tab, nothing tags a leg",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · KY · untagged copies stay separate lines",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · YK · tagged, origin after each echo",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · KY · YK · tagged, origin after each echo",
+      "room": ["kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · YK · tagged, origin after each echo",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · KY · YK · tagged, origin after each echo",
+      "room": ["kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · YK · the origin lands before its echo",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"youtube"},
+        {"at":450,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":700,"in":"origin","leg":"kick"},
+        {"at":750,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · YK · the origin lands before its echo",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"youtube"},
+        {"at":450,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":700,"in":"origin","leg":"kick"},
+        {"at":750,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · YK · cold tab, nothing tags a leg",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · YK · untagged copies stay separate lines",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · TKY · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TKY · TKY · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · TKY · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · TKY · TKY · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · TKY · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"twitch"},
+        {"at":450,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":700,"in":"origin","leg":"kick"},
+        {"at":750,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"origin","leg":"youtube"},
+        {"at":1050,"in":"echo","leg":"youtube","said":300,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · TKY · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"twitch"},
+        {"at":450,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":700,"in":"origin","leg":"kick"},
+        {"at":750,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"origin","leg":"youtube"},
+        {"at":1050,"in":"echo","leg":"youtube","said":300,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · TKY · cold tab, nothing tags a leg",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · TKY · untagged copies stay separate lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · TYK · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"},
+        {"at":1000,"in":"echo","leg":"kick","said":200},
+        {"at":1050,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TKY · TYK · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"},
+        {"at":1000,"in":"echo","leg":"kick","said":200},
+        {"at":1050,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · TYK · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"},
+        {"at":1000,"in":"echo","leg":"kick","said":200},
+        {"at":1050,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · TKY · TYK · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"},
+        {"at":1000,"in":"echo","leg":"kick","said":200},
+        {"at":1050,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · TYK · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"twitch"},
+        {"at":450,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":700,"in":"origin","leg":"youtube"},
+        {"at":750,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1000,"in":"origin","leg":"kick"},
+        {"at":1050,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · TYK · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"twitch"},
+        {"at":450,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":700,"in":"origin","leg":"youtube"},
+        {"at":750,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1000,"in":"origin","leg":"kick"},
+        {"at":1050,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · TYK · cold tab, nothing tags a leg",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"youtube","said":300},
+        {"at":1000,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · TYK · untagged copies stay separate lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"youtube","said":300},
+        {"at":1000,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · KTY · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TKY · KTY · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · KTY · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · TKY · KTY · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · KTY · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"kick"},
+        {"at":450,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"origin","leg":"twitch"},
+        {"at":750,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1000,"in":"origin","leg":"youtube"},
+        {"at":1050,"in":"echo","leg":"youtube","said":300,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · KTY · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"kick"},
+        {"at":450,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"origin","leg":"twitch"},
+        {"at":750,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1000,"in":"origin","leg":"youtube"},
+        {"at":1050,"in":"echo","leg":"youtube","said":300,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · KTY · cold tab, nothing tags a leg",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"twitch","said":100},
+        {"at":1000,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · KTY · untagged copies stay separate lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"twitch","said":100},
+        {"at":1000,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · KYT · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"},
+        {"at":1000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1050,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TKY · KYT · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"},
+        {"at":1000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1050,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · KYT · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"},
+        {"at":1000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1050,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · TKY · KYT · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"},
+        {"at":700,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":750,"in":"origin","leg":"youtube"},
+        {"at":1000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1050,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · KYT · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"kick"},
+        {"at":450,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"origin","leg":"youtube"},
+        {"at":750,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1000,"in":"origin","leg":"twitch"},
+        {"at":1050,"in":"echo","leg":"twitch","said":100,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · KYT · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"kick"},
+        {"at":450,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"origin","leg":"youtube"},
+        {"at":750,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1000,"in":"origin","leg":"twitch"},
+        {"at":1050,"in":"echo","leg":"twitch","said":100,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · KYT · cold tab, nothing tags a leg",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"youtube","said":300},
+        {"at":1000,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · KYT · untagged copies stay separate lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"youtube","said":300},
+        {"at":1000,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · YTK · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"},
+        {"at":1000,"in":"echo","leg":"kick","said":200},
+        {"at":1050,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TKY · YTK · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"},
+        {"at":1000,"in":"echo","leg":"kick","said":200},
+        {"at":1050,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · YTK · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"},
+        {"at":1000,"in":"echo","leg":"kick","said":200},
+        {"at":1050,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · TKY · YTK · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":750,"in":"origin","leg":"twitch"},
+        {"at":1000,"in":"echo","leg":"kick","said":200},
+        {"at":1050,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · YTK · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"youtube"},
+        {"at":450,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":700,"in":"origin","leg":"twitch"},
+        {"at":750,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1000,"in":"origin","leg":"kick"},
+        {"at":1050,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · YTK · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"youtube"},
+        {"at":450,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":700,"in":"origin","leg":"twitch"},
+        {"at":750,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1000,"in":"origin","leg":"kick"},
+        {"at":1050,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · YTK · cold tab, nothing tags a leg",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"twitch","said":100},
+        {"at":1000,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · YTK · untagged copies stay separate lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"twitch","said":100},
+        {"at":1000,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · YKT · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1050,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · TKY · YKT · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1050,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · YKT · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1050,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · TKY · YKT · tagged, origin after each echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":1050,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · YKT · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"origin","leg":"youtube"},
+        {"at":450,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":700,"in":"origin","leg":"kick"},
+        {"at":750,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"origin","leg":"twitch"},
+        {"at":1050,"in":"echo","leg":"twitch","said":100,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · YKT · the origin lands before its echo",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"origin","leg":"youtube"},
+        {"at":450,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":700,"in":"origin","leg":"kick"},
+        {"at":750,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"origin","leg":"twitch"},
+        {"at":1050,"in":"echo","leg":"twitch","said":100,"sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TKY · YKT · cold tab, nothing tags a leg",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TKY · YKT · untagged copies stay separate lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 2s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":2000,"in":"echo","leg":"youtube","sid":true},
+        {"at":2050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 2s behind · untagged, origin names it",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":2000,"in":"echo","leg":"youtube"},
+        {"at":2050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 2s behind · tagged, the origin frame never came",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":2000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 2s behind · untagged, no origin",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":2000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · youtube 2s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":2000,"in":"echo","leg":"youtube","sid":true},
+        {"at":2050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 6s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":6000,"in":"echo","leg":"youtube","sid":true},
+        {"at":6050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 6s behind · untagged, origin names it",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":6000,"in":"echo","leg":"youtube"},
+        {"at":6050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 6s behind · tagged, the origin frame never came",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":6000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 6s behind · untagged, no origin",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":6000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · youtube 6s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":6000,"in":"echo","leg":"youtube","sid":true},
+        {"at":6050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 30s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":30000,"in":"echo","leg":"youtube","sid":true},
+        {"at":30050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 30s behind · untagged, origin names it",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":30000,"in":"echo","leg":"youtube"},
+        {"at":30050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 30s behind · tagged, the origin frame never came",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":30000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 30s behind · untagged, no origin",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":30000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · youtube 30s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":30000,"in":"echo","leg":"youtube","sid":true},
+        {"at":30050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 70s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":70000,"in":"echo","leg":"youtube","sid":true},
+        {"at":70050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 70s behind · untagged, origin names it",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":70000,"in":"echo","leg":"youtube"},
+        {"at":70050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 70s behind · tagged, the origin frame never came",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":70000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 70s behind · untagged, no origin",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":70000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · youtube 70s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":70000,"in":"echo","leg":"youtube","sid":true},
+        {"at":70050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 540s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":540000,"in":"echo","leg":"youtube","sid":true},
+        {"at":540050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 540s behind · untagged, origin names it",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":540000,"in":"echo","leg":"youtube"},
+        {"at":540050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 540s behind · tagged, the origin frame never came",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":540000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 540s behind · untagged, no origin",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":540000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · youtube 540s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":540000,"in":"echo","leg":"youtube","sid":true},
+        {"at":540050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 660s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":660000,"in":"echo","leg":"youtube","sid":true},
+        {"at":660050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 660s behind · untagged, origin names it",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":660000,"in":"echo","leg":"youtube"},
+        {"at":660050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 660s behind · tagged, the origin frame never came",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":660000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 660s behind · untagged, no origin",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":660000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · youtube 660s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":660000,"in":"echo","leg":"youtube","sid":true},
+        {"at":660050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 10800s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":10800000,"in":"echo","leg":"youtube","sid":true},
+        {"at":10800050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 10800s behind · untagged, origin names it",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":10800000,"in":"echo","leg":"youtube"},
+        {"at":10800050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 10800s behind · tagged, the origin frame never came",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":10800000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · TY · youtube 10800s behind · untagged, no origin",
+      "room": ["twitch","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":10800000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TY · youtube 10800s behind · tagged",
+      "room": ["twitch","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":150,"in":"origin","leg":"twitch"},
+        {"at":10800000,"in":"echo","leg":"youtube","sid":true},
+        {"at":10800050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 2s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":2000,"in":"echo","leg":"youtube","sid":true},
+        {"at":2050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 2s behind · untagged, origin names it",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":2000,"in":"echo","leg":"youtube"},
+        {"at":2050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 2s behind · tagged, the origin frame never came",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":2000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 2s behind · untagged, no origin",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":2000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · youtube 2s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":2000,"in":"echo","leg":"youtube","sid":true},
+        {"at":2050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 6s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":6000,"in":"echo","leg":"youtube","sid":true},
+        {"at":6050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 6s behind · untagged, origin names it",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":6000,"in":"echo","leg":"youtube"},
+        {"at":6050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 6s behind · tagged, the origin frame never came",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":6000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 6s behind · untagged, no origin",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":6000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · youtube 6s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":6000,"in":"echo","leg":"youtube","sid":true},
+        {"at":6050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 30s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":30000,"in":"echo","leg":"youtube","sid":true},
+        {"at":30050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 30s behind · untagged, origin names it",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":30000,"in":"echo","leg":"youtube"},
+        {"at":30050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 30s behind · tagged, the origin frame never came",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":30000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 30s behind · untagged, no origin",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":30000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · youtube 30s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":30000,"in":"echo","leg":"youtube","sid":true},
+        {"at":30050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 70s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":70000,"in":"echo","leg":"youtube","sid":true},
+        {"at":70050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 70s behind · untagged, origin names it",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":70000,"in":"echo","leg":"youtube"},
+        {"at":70050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 70s behind · tagged, the origin frame never came",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":70000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 70s behind · untagged, no origin",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":70000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · youtube 70s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":70000,"in":"echo","leg":"youtube","sid":true},
+        {"at":70050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 540s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":540000,"in":"echo","leg":"youtube","sid":true},
+        {"at":540050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 540s behind · untagged, origin names it",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":540000,"in":"echo","leg":"youtube"},
+        {"at":540050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 540s behind · tagged, the origin frame never came",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":540000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 540s behind · untagged, no origin",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":540000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · youtube 540s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":540000,"in":"echo","leg":"youtube","sid":true},
+        {"at":540050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 660s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":660000,"in":"echo","leg":"youtube","sid":true},
+        {"at":660050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 660s behind · untagged, origin names it",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":660000,"in":"echo","leg":"youtube"},
+        {"at":660050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 660s behind · tagged, the origin frame never came",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":660000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 660s behind · untagged, no origin",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":660000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · youtube 660s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":660000,"in":"echo","leg":"youtube","sid":true},
+        {"at":660050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 10800s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":10800000,"in":"echo","leg":"youtube","sid":true},
+        {"at":10800050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 10800s behind · untagged, origin names it",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":10800000,"in":"echo","leg":"youtube"},
+        {"at":10800050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 10800s behind · tagged, the origin frame never came",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":10800000,"in":"echo","leg":"youtube","sid":true}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · KY · youtube 10800s behind · untagged, no origin",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":10800000,"in":"echo","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · KY · youtube 10800s behind · tagged",
+      "room": ["kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":100,"in":"echo","leg":"kick","said":200},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":10800000,"in":"echo","leg":"youtube","sid":true},
+        {"at":10800050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · twk · two sends with the same words, one after the other",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","sid":true,"send":1},
+        {"at":450,"in":"origin","leg":"twitch","send":1},
+        {"at":700,"in":"echo","leg":"kick","send":1},
+        {"at":750,"in":"origin","leg":"kick","send":1},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"send":1},
+        {"at":1050,"in":"origin","leg":"youtube","send":1},
+        {"at":40000,"in":"place","send":2},
+        {"at":40400,"in":"echo","leg":"twitch","sid":true,"send":2},
+        {"at":40450,"in":"origin","leg":"twitch","send":2},
+        {"at":40700,"in":"echo","leg":"kick","send":2},
+        {"at":40750,"in":"origin","leg":"kick","send":2},
+        {"at":41000,"in":"echo","leg":"youtube","sid":true,"send":2},
+        {"at":41050,"in":"origin","leg":"youtube","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"},{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · twk · two sends with the same words, their legs interleaved",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":10,"in":"place","send":2},
+        {"at":400,"in":"echo","leg":"twitch","sid":true,"send":1},
+        {"at":450,"in":"origin","leg":"twitch","send":1},
+        {"at":500,"in":"echo","leg":"twitch","sid":true,"send":2},
+        {"at":550,"in":"origin","leg":"twitch","send":2},
+        {"at":700,"in":"echo","leg":"kick","send":1},
+        {"at":750,"in":"origin","leg":"kick","send":1},
+        {"at":800,"in":"echo","leg":"kick","send":2},
+        {"at":850,"in":"origin","leg":"kick","send":2},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"send":1},
+        {"at":1050,"in":"origin","leg":"youtube","send":1},
+        {"at":1100,"in":"echo","leg":"youtube","sid":true,"send":2},
+        {"at":1150,"in":"origin","leg":"youtube","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"},{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · two sends with the same words, one after the other",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","sid":true,"send":1},
+        {"at":450,"in":"origin","leg":"twitch","send":1},
+        {"at":700,"in":"echo","leg":"kick","send":1},
+        {"at":750,"in":"origin","leg":"kick","send":1},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"send":1},
+        {"at":1050,"in":"origin","leg":"youtube","send":1},
+        {"at":40400,"in":"echo","leg":"twitch","sid":true,"send":2},
+        {"at":40450,"in":"origin","leg":"twitch","send":2},
+        {"at":40700,"in":"echo","leg":"kick","send":2},
+        {"at":40750,"in":"origin","leg":"kick","send":2},
+        {"at":41000,"in":"echo","leg":"youtube","sid":true,"send":2},
+        {"at":41050,"in":"origin","leg":"youtube","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"},{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · two sends with the same words, their legs interleaved",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","sid":true,"send":1},
+        {"at":450,"in":"origin","leg":"twitch","send":1},
+        {"at":500,"in":"echo","leg":"twitch","sid":true,"send":2},
+        {"at":550,"in":"origin","leg":"twitch","send":2},
+        {"at":700,"in":"echo","leg":"kick","send":1},
+        {"at":750,"in":"origin","leg":"kick","send":1},
+        {"at":800,"in":"echo","leg":"kick","send":2},
+        {"at":850,"in":"origin","leg":"kick","send":2},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"send":1},
+        {"at":1050,"in":"origin","leg":"youtube","send":1},
+        {"at":1100,"in":"echo","leg":"youtube","sid":true,"send":2},
+        {"at":1150,"in":"origin","leg":"youtube","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"},{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · two sends with the same words, one after the other",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","sid":true,"send":1},
+        {"at":450,"in":"origin","leg":"twitch","send":1},
+        {"at":700,"in":"echo","leg":"kick","send":1},
+        {"at":750,"in":"origin","leg":"kick","send":1},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"send":1},
+        {"at":1050,"in":"origin","leg":"youtube","send":1},
+        {"at":40400,"in":"echo","leg":"twitch","sid":true,"send":2},
+        {"at":40450,"in":"origin","leg":"twitch","send":2},
+        {"at":40700,"in":"echo","leg":"kick","send":2},
+        {"at":40750,"in":"origin","leg":"kick","send":2},
+        {"at":41000,"in":"echo","leg":"youtube","sid":true,"send":2},
+        {"at":41050,"in":"origin","leg":"youtube","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"},{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · two sends with the same words, their legs interleaved",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","sid":true,"send":1},
+        {"at":450,"in":"origin","leg":"twitch","send":1},
+        {"at":500,"in":"echo","leg":"twitch","sid":true,"send":2},
+        {"at":550,"in":"origin","leg":"twitch","send":2},
+        {"at":700,"in":"echo","leg":"kick","send":1},
+        {"at":750,"in":"origin","leg":"kick","send":1},
+        {"at":800,"in":"echo","leg":"kick","send":2},
+        {"at":850,"in":"origin","leg":"kick","send":2},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"send":1},
+        {"at":1050,"in":"origin","leg":"youtube","send":1},
+        {"at":1100,"in":"echo","leg":"youtube","sid":true,"send":2},
+        {"at":1150,"in":"origin","leg":"youtube","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"},{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · ky · two quick sends with the same words (kick and youtube allow it)",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick"},
+        {"at":150,"in":"origin","leg":"kick"},
+        {"at":600,"in":"echo","leg":"youtube","sid":true},
+        {"at":650,"in":"origin","leg":"youtube"},
+        {"at":3000,"in":"place","send":2},
+        {"at":3100,"in":"echo","leg":"kick","send":2},
+        {"at":3150,"in":"origin","leg":"kick","send":2},
+        {"at":3600,"in":"echo","leg":"youtube","sid":true,"send":2},
+        {"at":3650,"in":"origin","leg":"youtube","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"},{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · ky · two quick sends with the same words, nothing tags a leg",
+      "room": ["kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":100,"in":"echo","leg":"kick"},
+        {"at":600,"in":"echo","leg":"youtube"},
+        {"at":3000,"in":"place","send":2},
+        {"at":3100,"in":"echo","leg":"kick","send":2},
+        {"at":3600,"in":"echo","leg":"youtube","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick","youtube"],"who":"me"},{"mark":"H","legs":["kick","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · twk · a stranger says the same words on every platform meanwhile",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":390,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":690,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":990,"in":"echo","leg":"youtube","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"},{"mark":"T","legs":["twitch"],"who":"stranger"},{"mark":"K","legs":["kick"],"who":"stranger"},{"mark":"Y","legs":["youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · twk · a stranger says the same words on every platform meanwhile",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":390,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":690,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":990,"in":"echo","leg":"youtube","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"},{"mark":"T","legs":["twitch"],"who":"stranger"},{"mark":"K","legs":["kick"],"who":"stranger"},{"mark":"Y","legs":["youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · twk · TKY · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":1050,"in":"origin","leg":"youtube","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "anon · twk · TKY · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":1050,"in":"origin","leg":"youtube","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "other-device · twk · TKY · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":1050,"in":"origin","leg":"youtube","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · twk · TYK · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":700,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"kick","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "anon · twk · TYK · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":700,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"kick","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "other-device · twk · TYK · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":700,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"kick","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · twk · KTY · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":450,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":750,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":1050,"in":"origin","leg":"youtube","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "anon · twk · KTY · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":450,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":750,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":1050,"in":"origin","leg":"youtube","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "other-device · twk · KTY · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":450,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":750,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":1050,"in":"origin","leg":"youtube","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · twk · KYT · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":450,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"twitch","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "anon · twk · KYT · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":450,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"twitch","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "other-device · twk · KYT · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":450,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"twitch","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · twk · YTK · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":700,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":750,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"kick","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "anon · twk · YTK · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":700,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":750,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"kick","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "other-device · twk · YTK · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":700,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":750,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"kick","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · twk · YKT · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"twitch","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "anon · twk · YKT · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"twitch","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "other-device · twk · YKT · someone else's simulcast send folds",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":1000,"in":"echo","leg":"twitch","by":"stranger"},
+        {"at":1050,"in":"origin","leg":"twitch","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "sender · T alone · one send is one row",
+      "room": ["twitch"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"me"}]
+    },
+    {
+      "name": "sender · T alone · cold tab, nothing tags it",
+      "room": ["twitch"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"me"}]
+    },
+    {
+      "name": "sender · T alone · nothing came back yet, the placeholder stands",
+      "room": ["twitch"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"}
+      ],
+      "rows": [{"mark":"H","legs":[],"who":"me"}]
+    },
+    {
+      "name": "other-device · T alone · the line is the sender's, announced",
+      "room": ["twitch"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"me"}]
+    },
+    {
+      "name": "viewer · T alone · a line nobody announced stays the platform's",
+      "room": ["twitch"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"stranger"}]
+    },
+    {
+      "name": "sender · K alone · one send is one row",
+      "room": ["kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick"],"who":"me"}]
+    },
+    {
+      "name": "sender · K alone · cold tab, nothing tags it",
+      "room": ["kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"H","legs":["kick"],"who":"me"}]
+    },
+    {
+      "name": "sender · K alone · nothing came back yet, the placeholder stands",
+      "room": ["kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"}
+      ],
+      "rows": [{"mark":"H","legs":[],"who":"me"}]
+    },
+    {
+      "name": "other-device · K alone · the line is the sender's, announced",
+      "room": ["kick"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":450,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick"],"who":"me"}]
+    },
+    {
+      "name": "viewer · K alone · a line nobody announced stays the platform's",
+      "room": ["kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200,"by":"stranger"}
+      ],
+      "rows": [{"mark":"K","legs":["kick"],"who":"stranger"}]
+    },
+    {
+      "name": "sender · Y alone · one send is one row",
+      "room": ["youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · Y alone · cold tab, nothing tags it",
+      "room": ["youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"H","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · Y alone · nothing came back yet, the placeholder stands",
+      "room": ["youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"}
+      ],
+      "rows": [{"mark":"H","legs":[],"who":"me"}]
+    },
+    {
+      "name": "other-device · Y alone · the line is the sender's, announced",
+      "room": ["youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":450,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · Y alone · a line nobody announced stays the platform's",
+      "room": ["youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300,"by":"stranger"}
+      ],
+      "rows": [{"mark":"Y","legs":["youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "sender · twk · youtube never lands: the row keeps the two legs it has",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":800,"in":"origin","leg":"youtube"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "sender · twk · only the youtube line is late past the end of the test, the rest is one row",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "sender · twk · the row grows leg by leg, never doubles",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":1,"in":"look","rows":[{"mark":"H","legs":[],"who":"me"}]},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":460,"in":"look","rows":[{"mark":"H","legs":["twitch"],"who":"me"}]},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":760,"in":"look","rows":[{"mark":"H","legs":["kick","twitch"],"who":"me"}]},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"},
+        {"at":1060,"in":"look","rows":[{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · the row grows leg by leg, never doubles",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":460,"in":"look","rows":[{"mark":"H","legs":["twitch"],"who":"stranger"}]},
+        {"at":700,"in":"echo","leg":"kick","said":200,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"},
+        {"at":760,"in":"look","rows":[{"mark":"H","legs":["kick","twitch"],"who":"stranger"}]},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true,"by":"stranger"},
+        {"at":1050,"in":"origin","leg":"youtube","by":"stranger"},
+        {"at":1060,"in":"look","rows":[{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "sender · twk · the same lines again (a reconnect) are not new rows",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"},
+        {"at":60000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":60100,"in":"echo","leg":"kick","said":200},
+        {"at":60200,"in":"replay","rows":[{"leg":"youtube","sid":true,"said":300}]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · twk · a history batch of the same lines is not new rows",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"},
+        {"at":60000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":60100,"in":"replay","rows":[{"leg":"youtube","said":300}]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · the same lines again (a reconnect) are not new rows",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"},
+        {"at":60000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":60100,"in":"echo","leg":"kick","said":200},
+        {"at":60200,"in":"replay","rows":[{"leg":"youtube","sid":true,"said":300}]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · a history batch of the same lines is not new rows",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"},
+        {"at":60000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":60100,"in":"replay","rows":[{"leg":"youtube","said":300}]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · the same lines again (a reconnect) are not new rows",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"},
+        {"at":60000,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":60100,"in":"echo","leg":"kick","said":200},
+        {"at":60200,"in":"replay","rows":[{"leg":"youtube","sid":true,"said":300}]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · a history batch of the same lines is not new rows",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"},
+        {"at":1000,"in":"echo","leg":"youtube","said":300,"sid":true},
+        {"at":1050,"in":"origin","leg":"youtube"},
+        {"at":60000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":60100,"in":"replay","rows":[{"leg":"youtube","said":300}]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · a tab opened later: the server's origins fold the history into one row",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":1000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":1100,"in":"replay","rows":[{"leg":"youtube","said":300}]},
+        {"at":1200,"in":"seed","sees":["twitch","kick","youtube"]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · a tab opened later, nothing filed: the history stays three lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":1000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":1100,"in":"replay","rows":[{"leg":"youtube","said":300}]},
+        {"at":1200,"in":"seed","sees":[]}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · a tab opened later: the server's origins fold the history into one row",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":1000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":1100,"in":"replay","rows":[{"leg":"youtube","said":300}]},
+        {"at":1200,"in":"seed","sees":["twitch","kick","youtube"]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · a tab opened later, nothing filed: the history stays three lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":1000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":1100,"in":"replay","rows":[{"leg":"youtube","said":300}]},
+        {"at":1200,"in":"seed","sees":[]}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · twk · a tab opened later: the server's origins fold the history into one row",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":1000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":1100,"in":"replay","rows":[{"leg":"youtube","said":300}]},
+        {"at":1200,"in":"seed","sees":["twitch","kick","youtube"]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "anon · twk · a tab opened later, nothing filed: the history stays three lines",
+      "room": ["twitch","kick","youtube"],
+      "who": "anon",
+      "steps": [
+        {"at":1000,"in":"history","rows":[{"leg":"twitch","said":100},{"leg":"kick","said":200}]},
+        {"at":1100,"in":"replay","rows":[{"leg":"youtube","said":300}]},
+        {"at":1200,"in":"seed","sees":[]}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · twk · the answer from the server comes after the echoes, the row stays one",
+      "room": ["twitch","kick","youtube"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"youtube","said":300},
+        {"at":2000,"in":"seed","sees":["twitch","kick","youtube"]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · the answer from the server comes after the echoes: they fold",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"youtube","said":300},
+        {"at":2000,"in":"seed","sees":["twitch","kick","youtube"]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch","youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · the answer from the server only knows two of three legs yet",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"youtube","said":300},
+        {"at":2000,"in":"seed","sees":["twitch","kick"]}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "viewer · twk · the cross-device tag alone names no leg",
+      "room": ["twitch","kick","youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":450,"in":"tag"}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"}]
+    },
+    {
+      "name": "other-device · tk · the cross-device tag then the echoes: one row",
+      "room": ["twitch","kick"],
+      "who": "other-device",
+      "steps": [
+        {"at":0,"in":"tag"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · TKY · cold tab, nothing says they are one send yet",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · TYK · cold tab, nothing says they are one send yet",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100},
+        {"at":700,"in":"echo","leg":"youtube","said":300},
+        {"at":1000,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · KTY · cold tab, nothing says they are one send yet",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"twitch","said":100},
+        {"at":1000,"in":"echo","leg":"youtube","said":300}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · KYT · cold tab, nothing says they are one send yet",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":200},
+        {"at":700,"in":"echo","leg":"youtube","said":300},
+        {"at":1000,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · YTK · cold tab, nothing says they are one send yet",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"twitch","said":100},
+        {"at":1000,"in":"echo","leg":"kick","said":200}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "other-device · twk · YKT · cold tab, nothing says they are one send yet",
+      "room": ["twitch","kick","youtube"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":300},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":1000,"in":"echo","leg":"twitch","said":100}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"me"},{"mark":"Y","legs":["youtube"],"who":"me"}]
+    },
+    {
+      "name": "sender · tk · a stranger says the same words on kick between our two legs (tagged)",
+      "room": ["twitch","kick"],
+      "who": "sender",
+      "steps": [
+        {"at":0,"in":"place"},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch"},
+        {"at":500,"in":"echo","leg":"kick","by":"stranger"},
+        {"at":700,"in":"echo","leg":"kick","said":200},
+        {"at":750,"in":"origin","leg":"kick"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"me"},{"mark":"K","legs":["kick"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · tk · a stranger says the same words on kick between a simulcast`s two legs (tagged)",
+      "room": ["twitch","kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":500,"in":"echo","leg":"kick","send":2,"by":"stranger","words":"hi"},
+        {"at":700,"in":"echo","leg":"kick","said":200,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"stranger"},{"mark":"K","legs":["kick"],"who":"stranger"}]
+    }
+  ]
+}

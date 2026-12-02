@@ -627,6 +627,7 @@ fn extra_of(m: &Value) -> Extra {
             .unwrap_or_default(),
         look: 0,
         shared: shared_of(m),
+        ..Extra::default()
     }
 }
 
