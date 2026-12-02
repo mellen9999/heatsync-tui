@@ -651,6 +651,8 @@ pub(crate) mod tests {
             manage_cursor: 0,
             completion: None,
             tab_list: false,
+            holiday_first: false,
+            month: crate::clock::month_now,
             alerts: crate::alert::Alerts::default().plain(),
             tab_pick: None,
             me: Vec::new(),

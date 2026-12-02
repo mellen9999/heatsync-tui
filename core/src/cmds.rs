@@ -107,6 +107,7 @@ pub const TABLE: &[Spec] = &[
     c("hidebots", &[], "", "slash.d_hidebots", Filters, Ours),
     c("hidecmds", &[], "", "slash.d_hidecmds", Filters, Ours),
     c("hidedupes", &[], "", "slash.d_hidedupes", Filters, Ours),
+    c("holiday", &[], "", "slash.d_holiday", Emotes, Ours),
     c(
         "part",
         &["leave", "close"],

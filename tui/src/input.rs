@@ -954,6 +954,20 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::blocks::unblock_cmd(app, &n);
             return Flow::Continue;
         }
+        slash::Cmd::Holiday => {
+            app.line.accept();
+            app.holiday_first = !app.holiday_first;
+            app.status = Some(
+                tr(if app.holiday_first {
+                    "input.status_holiday_on"
+                } else {
+                    "input.status_holiday_off"
+                })
+                .into(),
+            );
+            save_state(app);
+            return Flow::Continue;
+        }
         slash::Cmd::Filter(sw) => {
             app.line.accept();
             crate::filters::toggle(app, sw);
@@ -1403,9 +1417,10 @@ fn open_tab_list(app: &mut App) -> bool {
         return false;
     }
     let now = crate::clock::now_secs();
+    let season = app.season();
     let text = app.line.text();
     app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed| {
-        app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory)
+        app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory, season)
     });
     app.tab_pick.is_some()
 }
@@ -1477,10 +1492,16 @@ fn follow_cmd_list(app: &mut App, before: String) {
         return;
     }
     let now = crate::clock::now_secs();
+    let season = app.season();
     let found =
         crate::tablist::Pick::open_cmds(&text, app.line.cursor(), app.focus).or_else(|| {
             crate::tablist::Pick::open_colon(&text, app.line.cursor(), app.focus, |typed| {
-                app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory)
+                app.emotes[app.focus].offer_with(
+                    typed,
+                    Some((&app.usage, now)),
+                    &app.inventory,
+                    season,
+                )
             })
         });
     match found {
@@ -1533,11 +1554,17 @@ fn complete_step(app: &mut App, dir: i32) {
         }
         let text = app.line.text();
         let now = crate::clock::now_secs();
+        let season = app.season();
         app.completion = Completion::build(
             &text,
             app.line.cursor(),
             |typed| {
-                app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory)
+                app.emotes[app.focus].offer_with(
+                    typed,
+                    Some((&app.usage, now)),
+                    &app.inventory,
+                    season,
+                )
             },
             users.into_iter(),
         );
@@ -2258,6 +2285,7 @@ mod send_tests {
             zero_width: false,
             global: false,
             kind: Default::default(),
+            season: None,
         }
     }
 
@@ -2293,6 +2321,63 @@ mod send_tests {
         let out = a.line.text();
         a.line.replace_range(0, out.chars().count(), "");
         out
+    }
+
+    fn xmas_app() -> App {
+        let (mut a, _saved, _rx) = pog_app(0);
+        a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([
+            em7("PogU"),
+            em7("PogXmas"),
+            em7("PogMega"),
+        ])
+        .into();
+        a.mode = InputMode::Normal;
+        a
+    }
+
+    fn typed_tab(a: &mut App) -> String {
+        a.mode = InputMode::Insert;
+        a.line
+            .replace_range(0, a.line.text().chars().count(), "pog");
+        a.completion = None;
+        press(a, KeyCode::Tab, KeyModifiers::NONE);
+        a.line.text()
+    }
+
+    #[test]
+    fn the_holiday_command_turns_it_on_and_off_and_says_which() {
+        let mut a = xmas_app();
+        a.mode = InputMode::Insert;
+        assert!(!a.holiday_first, "off by default");
+        typed(&mut a, "/holiday");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(a.holiday_first);
+        assert_eq!(a.status.as_deref(), Some(tr("input.status_holiday_on")));
+        typed(&mut a, "/holiday");
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert!(!a.holiday_first);
+        assert_eq!(a.status.as_deref(), Some(tr("input.status_holiday_off")));
+        press(&mut a, KeyCode::Char('O'), KeyModifiers::SHIFT);
+        assert!(!a.holiday_first, "no key of its own");
+    }
+
+    #[test]
+    fn tab_leads_a_christmas_emote_only_with_the_setting_on_in_december() {
+        let mut a = xmas_app();
+        a.month = || 12;
+        assert_eq!(typed_tab(&mut a), "PogU", "setting off: the usual first");
+        let mut a = xmas_app();
+        a.holiday_first = true;
+        a.month = || 12;
+        assert_eq!(
+            typed_tab(&mut a),
+            "PogXmas",
+            "on in december: christmas leads"
+        );
+        let mut a = xmas_app();
+        a.holiday_first = true;
+        a.month = || 6;
+        assert_eq!(typed_tab(&mut a), "PogU", "on in june: nothing changes");
     }
 
     #[test]
@@ -2378,6 +2463,7 @@ mod send_tests {
             zero_width: false,
             global: false,
             kind: Default::default(),
+            season: None,
         };
         let k = crate::refresh::key(Platform::Kick, "kripp");
         a.refresh.prove(&k, &e);

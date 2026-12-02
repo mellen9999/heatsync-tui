@@ -8,6 +8,7 @@ use heatsync_core::people::People;
 
 pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.tab_list = cfg.tab_list;
+    app.holiday_first = cfg.holiday_first;
     app.twelve = cfg.twelve;
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.zebra = cfg.zebra;

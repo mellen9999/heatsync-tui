@@ -1,7 +1,18 @@
 {
-  "version": 1,
+  "version": 2,
   "about": "the emote law as data. every client runs every case against its own code. offsets ('cp') count characters (code points), end exclusive. every list in a world is shuffled by the runner: an answer may never depend on load order. a runner that meets a kind or a field it does not know must fail, never skip.",
   "emotes": {
+    "s_pepe": { "p": "7tv", "id": "s1", "name": "Pepe" },
+    "s_pepe_happy": { "p": "7tv", "id": "s2", "name": "PepeHappy" },
+    "s_pepe_xmas": { "p": "7tv", "id": "s3", "name": "PepeXmas" },
+    "s_xmas_pepe": { "p": "7tv", "id": "s4", "name": "XmasPepe" },
+    "s_pepe_spooky": { "p": "7tv", "id": "s5", "name": "PepeSpooky" },
+    "s_pepe_ghost": { "p": "7tv", "id": "s6", "name": "PepeGhost", "season": "halloween" },
+    "s_pepe_twitch": { "p": "7tv", "id": "s7", "name": "PepeTwitch" },
+    "s_pepe_switch": { "p": "7tv", "id": "s8", "name": "pepeSwitch" },
+    "s_pepe_santa": { "p": "7tv", "id": "s9", "name": "PepeSantaHat" },
+    "s_pepe_bttv_xmas": { "p": "bttv", "id": "s10", "name": "pepexmas" },
+    "s_pepe_plain": { "p": "7tv", "id": "s11", "name": "PepeSad", "season": "christmas" },
     "a_ffz_kekw": { "p": "ffz", "id": "101", "name": "KEKW" },
     "a_7tv_kekw": { "p": "7tv", "id": "a1", "name": "KEKW" },
     "a_bttv_kekw": { "p": "bttv", "id": "b1", "name": "KEKW" },
@@ -79,7 +90,8 @@
         "twitch:c": { "owner": ["c_owner_kekw"], "third": ["c_7tv_kekw"] },
         "twitch:t": { "third": ["t_abx_1", "t_abx_2", "t_abx_3"] },
         "twitch:odd": { "third": ["odd_proto", "odd_ctor", "odd_tostr"] },
-        "twitch:loading": { "loaded": false },
+      "twitch:season": { "third": ["s_pepe", "s_pepe_happy", "s_pepe_xmas", "s_xmas_pepe", "s_pepe_spooky", "s_pepe_ghost", "s_pepe_twitch", "s_pepe_switch", "s_pepe_santa", "s_pepe_bttv_xmas", "s_pepe_plain"] },
+      "twitch:loading": { "loaded": false },
         "twitch:p": { "third": ["p_pepepls", "p_pepega"] },
         "twitch:q": { "third": ["q_pep"] },
         "twitch:cats": { "third": ["c_cat", "c_catjam", "c_catdance"] },
@@ -424,6 +436,13 @@
     { "kind": "offer", "name": "the same picture twice, the name pinned on your copy: the name keeps its lead and the room's copy stands in it", "world": "main", "room": "twitch:hug", "who": "huggy", "typed": "hug", "favorites": ["hug_mine_homie"],
       "expect": [{ "emote": "hug_room_homie", "tier": "room", "match": 1 }, { "emote": "hug_room_hugg", "tier": "room", "match": 1 }] },
     { "kind": "offer", "name": "another picture under the same name is still its own copy: the law lists it, the room's answer for the name is the client's to apply", "world": "main", "room": "twitch:hug", "who": "huggy_other", "typed": "hug",
-      "expect": [{ "emote": "hug_room_hugg", "tier": "room", "match": 1 }, { "emote": "hug_room_homie", "tier": "room", "match": 1 }, { "emote": "hug_mine_other", "tier": "own", "match": 1 }] }
+      "expect": [{ "emote": "hug_room_hugg", "tier": "room", "match": 1 }, { "emote": "hug_room_homie", "tier": "room", "match": 1 }, { "emote": "hug_mine_other", "tier": "own", "match": 1 }] },
+    {"kind": "offer", "name": "holiday emotes first off: no season in force gives the same list as before", "world": "main", "room": "twitch:season", "who": "nobody", "typed": "pe", "expect": [{"emote": "s_pepe", "tier": "room", "match": 1}, {"emote": "s_pepe_plain", "tier": "room", "match": 1}, {"emote": "s_pepe_xmas", "tier": "room", "match": 1}, {"emote": "s_pepe_bttv_xmas", "tier": "room", "match": 1}, {"emote": "s_pepe_ghost", "tier": "room", "match": 1}, {"emote": "s_pepe_happy", "tier": "room", "match": 1}, {"emote": "s_pepe_spooky", "tier": "room", "match": 1}, {"emote": "s_pepe_twitch", "tier": "room", "match": 1}, {"emote": "s_pepe_switch", "tier": "room", "match": 1}, {"emote": "s_pepe_santa", "tier": "room", "match": 1}, {"emote": "s_xmas_pepe", "tier": "room", "match": 2}]},
+    {"kind": "offer", "name": "december with the setting on: a christmas name, a 7tv christmas tag and a name that ends in xmas lead inside their match bucket; the word-start one stays behind the starts-with ones", "world": "main", "room": "twitch:season", "who": "nobody", "typed": "pe", "season": "christmas", "expect": [{"emote": "s_pepe_plain", "tier": "room", "match": 1}, {"emote": "s_pepe_xmas", "tier": "room", "match": 1}, {"emote": "s_pepe_bttv_xmas", "tier": "room", "match": 1}, {"emote": "s_pepe_santa", "tier": "room", "match": 1}, {"emote": "s_pepe", "tier": "room", "match": 1}, {"emote": "s_pepe_ghost", "tier": "room", "match": 1}, {"emote": "s_pepe_happy", "tier": "room", "match": 1}, {"emote": "s_pepe_spooky", "tier": "room", "match": 1}, {"emote": "s_pepe_twitch", "tier": "room", "match": 1}, {"emote": "s_pepe_switch", "tier": "room", "match": 1}, {"emote": "s_xmas_pepe", "tier": "room", "match": 2}]},
+    {"kind": "offer", "name": "a season never lifts the exact name: it stays first, the season leads the rest of its bucket", "world": "main", "room": "twitch:season", "who": "nobody", "typed": "pepe", "season": "christmas", "expect": [{"emote": "s_pepe", "tier": "room", "match": 0}, {"emote": "s_pepe_plain", "tier": "room", "match": 1}, {"emote": "s_pepe_xmas", "tier": "room", "match": 1}, {"emote": "s_pepe_bttv_xmas", "tier": "room", "match": 1}, {"emote": "s_pepe_santa", "tier": "room", "match": 1}, {"emote": "s_pepe_ghost", "tier": "room", "match": 1}, {"emote": "s_pepe_happy", "tier": "room", "match": 1}, {"emote": "s_pepe_spooky", "tier": "room", "match": 1}, {"emote": "s_pepe_twitch", "tier": "room", "match": 1}, {"emote": "s_pepe_switch", "tier": "room", "match": 1}, {"emote": "s_xmas_pepe", "tier": "room", "match": 2}]},
+    {"kind": "offer", "name": "october: halloween names and a 7tv halloween tag lead; twitch and switch end in witch and are not halloween; christmas names get no lift", "world": "main", "room": "twitch:season", "who": "nobody", "typed": "pe", "season": "halloween", "expect": [{"emote": "s_pepe_ghost", "tier": "room", "match": 1}, {"emote": "s_pepe_spooky", "tier": "room", "match": 1}, {"emote": "s_pepe", "tier": "room", "match": 1}, {"emote": "s_pepe_plain", "tier": "room", "match": 1}, {"emote": "s_pepe_xmas", "tier": "room", "match": 1}, {"emote": "s_pepe_bttv_xmas", "tier": "room", "match": 1}, {"emote": "s_pepe_happy", "tier": "room", "match": 1}, {"emote": "s_pepe_twitch", "tier": "room", "match": 1}, {"emote": "s_pepe_switch", "tier": "room", "match": 1}, {"emote": "s_pepe_santa", "tier": "room", "match": 1}, {"emote": "s_xmas_pepe", "tier": "room", "match": 2}]},
+    {"kind": "browse", "name": "the picker with nothing typed and no season: most used, then a-z, as before", "world": "main", "room": "twitch:season", "who": "nobody", "recents": [], "expect": {"favorite": [], "recent": [], "room": ["s_pepe", "s_pepe_ghost", "s_pepe_happy", "s_pepe_plain", "s_pepe_santa", "s_pepe_spooky", "s_pepe_switch", "s_pepe_twitch", "s_pepe_xmas", "s_pepe_bttv_xmas", "s_xmas_pepe"], "own": [], "global": ["g_hs_wave", "g_kappa", "g_kekw", "g_kekw0", "g_poggers"]}},
+    {"kind": "browse", "name": "the picker in december: christmas emotes lead their section, the rest keep their order", "world": "main", "room": "twitch:season", "who": "nobody", "recents": [], "season": "christmas", "expect": {"favorite": [], "recent": [], "room": ["s_pepe_plain", "s_pepe_santa", "s_pepe_xmas", "s_pepe_bttv_xmas", "s_xmas_pepe", "s_pepe", "s_pepe_ghost", "s_pepe_happy", "s_pepe_spooky", "s_pepe_switch", "s_pepe_twitch"], "own": [], "global": ["g_hs_wave", "g_kappa", "g_kekw", "g_kekw0", "g_poggers"]}},
+    {"kind": "browse", "name": "the picker in october: halloween emotes lead their section", "world": "main", "room": "twitch:season", "who": "nobody", "recents": [], "season": "halloween", "expect": {"favorite": [], "recent": [], "room": ["s_pepe_ghost", "s_pepe_spooky", "s_pepe", "s_pepe_happy", "s_pepe_plain", "s_pepe_santa", "s_pepe_switch", "s_pepe_twitch", "s_pepe_xmas", "s_pepe_bttv_xmas", "s_xmas_pepe"], "own": [], "global": ["g_hs_wave", "g_kappa", "g_kekw", "g_kekw0", "g_poggers"]}}
   ]
 }

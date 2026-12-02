@@ -435,6 +435,7 @@ mod tests {
             zero_width: false,
             global: false,
             kind: Default::default(),
+            season: None,
         }
     }
 
@@ -701,6 +702,7 @@ mod tests {
             zero_width: false,
             global: false,
             kind: Default::default(),
+            season: None,
         }
     }
 

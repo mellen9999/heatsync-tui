@@ -342,6 +342,7 @@ mod tests {
             zero_width: false,
             global: false,
             kind: Default::default(),
+            season: None,
         };
         a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([kappa]).into();
         type_cmd(&mut a, "/block Kappa");

@@ -26,6 +26,8 @@ pub enum Cmd {
     Open(String),
     /// `/hidebots` `/hidecmds` `/hidedupes` — flip a filter.
     Filter(crate::filter::Switch),
+    /// `/holiday` — holiday emotes first, on or off.
+    Holiday,
     /// leave a named channel, or the focused one when `None`.
     Part(Option<String>),
     Quit,
@@ -233,6 +235,7 @@ pub fn parse(input: &str) -> Cmd {
         "hidebots" => Cmd::Filter(crate::filter::Switch::Bots),
         "hidecmds" => Cmd::Filter(crate::filter::Switch::Cmds),
         "hidedupes" => Cmd::Filter(crate::filter::Switch::Dupes),
+        "holiday" => Cmd::Holiday,
         "part" => Cmd::Part(arg.map(str::to_string)),
         "quit" => Cmd::Quit,
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {

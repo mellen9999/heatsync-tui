@@ -101,6 +101,7 @@ pub fn parse_own(v: &Value, base: &str) -> Vec<Emote> {
                     .unwrap_or(false),
                 global: false,
                 kind: Default::default(),
+                season: None,
             })
         })
         .collect()
@@ -429,6 +430,7 @@ mod tests {
             zero_width: false,
             global: false,
             kind: Default::default(),
+            season: None,
         }
     }
 

@@ -44,6 +44,7 @@ pub mod rules;
 pub mod runs;
 pub mod sanitize;
 pub mod scroll;
+pub mod seasons;
 pub mod sendto;
 pub mod sharedroom;
 pub mod slash;

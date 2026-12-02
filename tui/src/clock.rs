@@ -38,6 +38,37 @@ pub(crate) fn hhmm(secs: u64) -> (u32, u32) {
     utc_hhmm(secs)
 }
 
+/// the local month, 1-12.
+#[cfg(unix)]
+pub(crate) fn month_now() -> u32 {
+    let secs = now_secs();
+    let t = secs as _;
+    // SAFETY: localtime_r writes only into the zeroed tm we hand it.
+    let tm = unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&t, &mut tm).is_null() {
+            return utc_month(secs);
+        }
+        tm
+    };
+    (tm.tm_mon as u32 % 12) + 1
+}
+
+#[cfg(not(unix))]
+pub(crate) fn month_now() -> u32 {
+    utc_month(now_secs())
+}
+
+/// month 1-12 of a unix timestamp in utc.
+fn utc_month(secs: u64) -> u32 {
+    let z = (secs / 86400) as i64 + 719_468;
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    (if mp < 10 { mp + 3 } else { mp - 9 }) as u32
+}
+
 /// the clock as the site writes it (`timestampFormat`, client/utils/helpers.js formatClock): `14:05`,
 /// or `2:05pm` for 12h. the 12h hour is padded to two columns so a column of them lines up: the
 /// text is a fixed 5 columns (24h) or 7 (12h), never jittering with the hour.

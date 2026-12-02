@@ -1815,6 +1815,7 @@ mod stack_tests {
             zero_width: zw,
             global: false,
             kind: Default::default(),
+            season: None,
         }
     }
 
@@ -1896,6 +1897,7 @@ mod big_tests {
             zero_width: zw,
             global: false,
             kind: Default::default(),
+            season: None,
         }
     }
 

@@ -14,6 +14,7 @@ use heatsync_core::emote::{self, Emote, EmoteSet, RefKind, Segment};
 use heatsync_core::law::{
     self, Index, OfferCtx, Own, Pic, Platform, Ref, Room, RoomLists, SendCtx, Token,
 };
+use heatsync_core::seasons::Season;
 use heatsync_core::tabsets::TabSets;
 use heatsync_core::Platform as TabPlatform;
 use serde_json::{json, Map, Value};
@@ -21,6 +22,19 @@ use std::collections::{HashMap, HashSet};
 
 const FILE: &str = include_str!("emote-law.vectors.json");
 const SHUFFLES: [u32; 5] = [1, 7, 1337, 90210, 424242];
+
+/// a `season` field: absent or null is none; anything but a known season fails
+fn season_of(v: Option<&Value>) -> Res<Option<Season>> {
+    match v {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => match s.as_str() {
+            "christmas" => Ok(Some(Season::Christmas)),
+            "halloween" => Ok(Some(Season::Halloween)),
+            _ => Err(format!("unknown season: {s}")),
+        },
+        Some(_) => Err("season must be a string".into()),
+    }
+}
 
 // ── the world ──
 
@@ -33,6 +47,7 @@ struct Em {
     pop: u64,
     pic: Option<String>,
     hash: Option<String>,
+    season: Option<Season>,
 }
 impl Pic for Em {
     fn provider(&self) -> &str {
@@ -55,6 +70,9 @@ impl Pic for Em {
     }
     fn hash(&self) -> Option<&str> {
         self.hash.as_deref()
+    }
+    fn season(&self) -> Option<Season> {
+        self.season
     }
 }
 
@@ -117,7 +135,11 @@ fn build_world(file: &Map<String, Value>, raw: &Map<String, Value>, rng: &mut Rn
     let mut alias_of: HashMap<String, String> = HashMap::new();
     for (alias, r) in obj(&file["emotes"], "emotes")? {
         let r = obj(r, alias)?;
-        known(r, &["p", "id", "name", "zw", "pop", "pic", "hash"], alias)?;
+        known(
+            r,
+            &["p", "id", "name", "zw", "pop", "pic", "hash", "season"],
+            alias,
+        )?;
         let text = |k: &str| r.get(k).and_then(Value::as_str).map(String::from);
         let e = Em {
             p: r["p"].as_str().ok_or("emote without p")?.to_string(),
@@ -127,6 +149,7 @@ fn build_world(file: &Map<String, Value>, raw: &Map<String, Value>, rng: &mut Rn
             pop: r.get("pop").and_then(Value::as_u64).unwrap_or(0),
             pic: text("pic"),
             hash: text("hash"),
+            season: season_of(r.get("season"))?,
         };
         if let Some(other) = alias_of.insert(law::key_of(&e), alias.clone()) {
             return Err(format!("two aliases for one picture: {other} and {alias}"));
@@ -292,9 +315,10 @@ struct Surroundings {
     suggest_own: bool,
     favorites: Vec<Em>,
     emoji_first: bool,
+    season: Option<Season>,
 }
 
-const OFFER_PART: [&str; 9] = [
+const OFFER_PART: [&str; 10] = [
     "room",
     "catalog",
     "emoji",
@@ -304,6 +328,7 @@ const OFFER_PART: [&str; 9] = [
     "suggestOwn",
     "favorites",
     "emojiFirst",
+    "season",
 ];
 
 impl Surroundings {
@@ -340,6 +365,7 @@ impl Surroundings {
                 .get("emojiFirst")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            season: season_of(part.get("season"))?,
         })
     }
 }
@@ -366,6 +392,7 @@ fn offer_ctx<'a>(
         suggest_own: s.suggest_own,
         favorites: &s.favorites,
         emoji_first: s.emoji_first,
+        season: s.season,
     })
 }
 
@@ -411,6 +438,7 @@ const KNOWN_KIND: [(&str, &[&str]); 5] = [
             "suggestOwn",
             "favorites",
             "emojiFirst",
+            "season",
             "limit",
             "expect",
         ],
@@ -434,6 +462,7 @@ const KNOWN_KIND: [(&str, &[&str]); 5] = [
             "blocked",
             "suggestOwn",
             "favorites",
+            "season",
             "expect",
         ],
     ),
@@ -807,6 +836,8 @@ fn refuses_a_case_it_does_not_understand_instead_of_skipping_it() {
     let err = |c: Value| run(&f, &c, 1).unwrap_err();
     assert!(err(json!({ "kind": "rank", "name": "x", "world": "main" }))
         .contains("not one this runner understands"));
+    assert!(err(json!({ "kind": "offer", "name": "x", "world": "main", "room": null, "who": "me", "typed": "a", "seasn": "christmas", "expect": [] })).contains("field \"seasn\""));
+    assert!(err(json!({ "kind": "offer", "name": "x", "world": "main", "room": null, "who": "me", "typed": "a", "season": "easter", "expect": [] })).contains("unknown season"));
     assert!(err(json!({ "kind": "read", "name": "x", "world": "main", "room": null, "sender": null, "text": "a", "viewer": "me", "expect": [] })).contains("field \"viewer\""));
     assert!(err(json!({ "kind": "session", "name": "x", "world": "main", "who": "me", "steps": [{ "text": "a", "extra": 1, "expect": {} }] })).contains("field \"extra\""));
     assert!(err(json!({ "kind": "session", "name": "x", "world": "main", "who": "me", "steps": [{ "text": "a", "expect": { "colour": 1 } }] })).contains("field \"colour\""));
@@ -835,6 +866,7 @@ fn tui_emote(w: &World, alias: &str, kind: RefKind) -> Res<Emote> {
         zero_width: e.zw,
         global: false,
         kind,
+        season: e.season,
     })
 }
 
@@ -1004,9 +1036,9 @@ fn the_terminals_drawing_path_agrees_with_the_law_on_every_read_case_it_can_say(
     }
     println!("terminal drawing: {said} read cases agree under every shuffle, {skipped} cases it cannot say (tokens, case fold, and the other jobs)");
     // exact, so a quietly shrinking set fails: 22 read cases agree, 5 of the 27
-    // read cases are skipped (3 token spans, 2 case fold), and the other 73
+    // read cases are skipped (3 token spans, 2 case fold), and the other 80
     // cases (session, offer, extend, browse) are not drawing
-    assert_eq!((said, skipped), (22, 78), "the drawing split moved");
+    assert_eq!((said, skipped), (22, 85), "the drawing split moved");
     assert!(
         failed.is_empty(),
         "{} case(s) differ:\n{}",

@@ -83,6 +83,8 @@ pub struct Config {
     pub personal_emotes: bool,
     /// tab opens the emote list (`tab_opens_list=on`; off by default, so only the on is written).
     pub tab_list: bool,
+    /// halloween and christmas emotes lead the list in october and december (`holiday_emotes_first=on`; off by default, so only the on is written).
+    pub holiday_first: bool,
     /// when a ping rings the terminal bell (`mention_bell=off|always`; away by default, so only the others are written).
     pub mention_bell: crate::alert::Bell,
     /// a ping flashes the window title while the window is away (`mention_title=off`; on by default).
@@ -297,6 +299,7 @@ pub(crate) fn parse(text: &str) -> Config {
         hide_dupes: false,
         personal_emotes: true,
         tab_list: false,
+        holiday_first: false,
         mention_bell: crate::alert::Bell::Away,
         mention_title: true,
         mention_notify: false,
@@ -338,6 +341,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "hide_dupes" => cfg.hide_dupes = flag(v).unwrap_or(cfg.hide_dupes),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
+                "holiday_emotes_first" => cfg.holiday_first = flag(v).unwrap_or(cfg.holiday_first),
                 "mention_bell" => {
                     cfg.mention_bell = crate::alert::Bell::parse(v).unwrap_or(cfg.mention_bell)
                 }
@@ -466,6 +470,9 @@ pub fn save(cfg: &Config) {
         if cfg.tab_list {
             out.push_str("tab_opens_list=on\n");
         }
+        if cfg.holiday_first {
+            out.push_str("holiday_emotes_first=on\n");
+        }
         if cfg.mention_bell != crate::alert::Bell::Away {
             out.push_str(&format!("mention_bell={}\n", cfg.mention_bell.as_str()));
         }
@@ -548,6 +555,14 @@ mod tests {
             !parse("timestamp_format=seconds\n").twelve,
             "unknown keeps the default"
         );
+    }
+
+    #[test]
+    fn holiday_emotes_first_reads_and_defaults_off() {
+        assert!(!parse("tab_pos=top\n").holiday_first);
+        assert!(parse("holiday_emotes_first=on\n").holiday_first);
+        assert!(!parse("holiday_emotes_first=off\n").holiday_first);
+        assert!(!parse("holiday_emotes_first=maybe\n").holiday_first);
     }
 
     #[test]

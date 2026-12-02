@@ -1240,6 +1240,7 @@ mod tests {
                 zero_width: false,
                 global: false,
                 kind: Default::default(),
+                season: None,
             }])
         };
         for (p, n) in order {

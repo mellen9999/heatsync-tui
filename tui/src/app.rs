@@ -86,6 +86,10 @@ pub(crate) struct App {
     pub(crate) completion: Option<Completion>,
     /// tab opens the emote list instead of completing in place (`L`, persisted, off by default).
     pub(crate) tab_list: bool,
+    /// holiday emotes lead the list in october and december (`O`, persisted, off by default).
+    pub(crate) holiday_first: bool,
+    /// the local month 1-12; a field so a test can set the date.
+    pub(crate) month: fn() -> u32,
     /// what a ping does outside the screen: bell, title, notification (`A` `W` `D`, persisted).
     pub(crate) alerts: crate::alert::Alerts,
     /// the emote list above the box while it is open.
@@ -196,4 +200,11 @@ pub(crate) struct App {
     pub(crate) link_told: std::collections::HashSet<(Platform, String)>,
     /// mention log + feed backlog channel for the virtual tabs.
     pub(crate) special: crate::special::State,
+}
+
+impl App {
+    /// the season the emote list leads with: only with the setting on and the local month in one.
+    pub(crate) fn season(&self) -> Option<heatsync_core::seasons::Season> {
+        heatsync_core::seasons::active(self.holiday_first, (self.month)())
+    }
 }

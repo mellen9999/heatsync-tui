@@ -181,6 +181,7 @@ fn room(emotes: &[&str]) -> EmoteSet {
         zero_width: *n == "Rain0",
         global: false,
         kind: Default::default(),
+        season: None,
     }))
 }
 

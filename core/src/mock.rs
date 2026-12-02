@@ -369,6 +369,7 @@ pub fn emotes() -> Vec<crate::emote::Emote> {
         zero_width: false,
         global: false,
         kind: Default::default(),
+        season: None,
     })
     .collect()
 }

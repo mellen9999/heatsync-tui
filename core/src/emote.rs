@@ -32,6 +32,9 @@ pub struct Emote {
     /// emotes are the default kind and it means nothing for them. never serialized.
     #[serde(skip)]
     pub kind: RefKind,
+    /// the season a 7tv uploader tagged it with. absent = untagged.
+    #[serde(default)]
+    pub season: Option<crate::seasons::Season>,
 }
 
 /// what a line's own emote ref is. the law reads them in different tiers.
@@ -92,6 +95,9 @@ impl crate::law::Pic for Emote {
         picture_of(&self.url)
     }
     /// one of our own uploads is its hash under any host. an upload's id is its hash.
+    fn season(&self) -> Option<crate::seasons::Season> {
+        self.season
+    }
     fn hash(&self) -> Option<&str> {
         matches!(
             self.provider.as_str(),
@@ -264,6 +270,7 @@ pub fn owner_list(v: &serde_json::Value, base: &str) -> Vec<Emote> {
                 zero_width: false,
                 global: false,
                 kind: Default::default(),
+                season: None,
             })
         })
         .collect()
@@ -392,7 +399,7 @@ impl EmoteSet {
     /// rest. inside each, starts-with, word-start, inside, then shorter, then
     /// a-z. blocked emotes are left out.
     pub fn offer(&self, typed: &str) -> Ranked {
-        self.offer_with(typed, None, &[])
+        self.offer_with(typed, None, &[], None)
     }
 
     /// [`offer`] with this person's own usage (`(usage, now)`): a name they use
@@ -405,6 +412,7 @@ impl EmoteSet {
         typed: &str,
         usage: Option<(&crate::usage::Usage, u64)>,
         mine: &[Emote],
+        season: Option<crate::seasons::Season>,
     ) -> Ranked {
         let own = law::build_own(mine, &[], &[]);
         let used = |name: &str| -> f64 {
@@ -415,7 +423,7 @@ impl EmoteSet {
         };
         let usage_fn: &dyn Fn(&str) -> f64 = &used;
         let mut out = Ranked::default();
-        for c in self.tiles(typed, &own, usage.map(|_| usage_fn)) {
+        for c in self.tiles(typed, &own, usage.map(|_| usage_fn), season) {
             // the people go after what leads: the exact name, a used name that
             // starts with the typed word, and the room's own emotes
             let jumped = c.matched == law::BUCKET_PREFIX && used(&c.emote.name) > 0.0;
@@ -439,6 +447,7 @@ impl EmoteSet {
         typed: &str,
         own: &'a Own<Emote>,
         usage: Option<&'a dyn Fn(&str) -> f64>,
+        season: Option<crate::seasons::Season>,
     ) -> Vec<law::Candidate<'a, Emote>> {
         let ctx = law::OfferCtx {
             room: Some(&self.room),
@@ -452,6 +461,7 @@ impl EmoteSet {
             suggest_own: true,
             favorites: &[],
             emoji_first: false,
+            season,
         };
         // the box a tab press writes in: this room, no draft picks, nothing of
         // the platform's own to send (a tab word is typed text)
@@ -1009,6 +1019,7 @@ pub fn msg_ref(name: &str, url: &str, provider: &str, zero_width: bool) -> Optio
         zero_width,
         global: false,
         kind: Default::default(),
+        season: None,
     })
 }
 
@@ -1375,6 +1386,49 @@ pub fn segments_with(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Segm
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_season_the_server_sends_is_read_and_absent_means_none() {
+        let json = r#"{"emotes":[
+            {"name":"PepeSad","url":"u","provider":"7tv","id":"a","season":"christmas"},
+            {"name":"Pepe","url":"u","provider":"7tv","id":"b"},
+            {"name":"Boo","url":"u","provider":"7tv","id":"c","season":null}]}"#;
+        let resp: EmoteSetResponse = serde_json::from_str(json).unwrap();
+        let got: Vec<_> = resp.emotes.iter().map(|e| e.season).collect();
+        assert_eq!(got, [Some(crate::seasons::Season::Christmas), None, None]);
+    }
+
+    #[test]
+    fn a_season_leads_inside_the_bucket_and_off_changes_nothing() {
+        use crate::seasons::Season;
+        let mut tagged = e("PepeSad");
+        tagged.season = Some(Season::Christmas);
+        let set = EmoteSet::from_list([
+            e("Pepe"),
+            e("PepeHappy"),
+            e("PepeXmas"),
+            e("pepexmas"),
+            tagged,
+        ]);
+        let off = set.offer_with("pe", None, &[], None).first;
+        assert_eq!(off, set.offer("pe").first, "no season = today's list");
+        let dec = set
+            .offer_with("pe", None, &[], Some(Season::Christmas))
+            .first;
+        assert_eq!(
+            dec,
+            ["PepeSad", "PepeXmas", "pepexmas", "Pepe", "PepeHappy"],
+            "the tag and the name rule lead; the rest keep their order"
+        );
+        let oct = set
+            .offer_with("pe", None, &[], Some(Season::Halloween))
+            .first;
+        assert_eq!(oct, off, "another season lifts nothing here");
+        let exact = set
+            .offer_with("pepe", None, &[], Some(Season::Christmas))
+            .first;
+        assert_eq!(exact[0], "Pepe", "the exact name stays first");
+    }
+
     fn e(name: &str) -> Emote {
         Emote {
             name: name.into(),
@@ -1385,6 +1439,7 @@ mod tests {
             zero_width: false,
             global: false,
             kind: Default::default(),
+            season: None,
         }
     }
 
@@ -1668,7 +1723,7 @@ mod tests {
             u.note("7tv:MegaPog", 10); // heavily used, but `pog` only sits inside it
         }
         u.note("7tv:PogChamp", 10); // lightly used, and `pog` starts it
-        let got = set.offer_with("pog", Some((&u, 10)), &[]);
+        let got = set.offer_with("pog", Some((&u, 10)), &[], None);
         // the used one that starts with `pog` leads the room; MegaPog stays behind it
         assert_eq!(got.first, ["PogChamp", "PogU"]);
         assert_eq!(got.rest, ["MegaPog"]);
@@ -1687,7 +1742,7 @@ mod tests {
         };
         let mut set = EmoteSet::from_list([e("PogU")]);
         set.merge(EmoteSet::from_global_list([e("PogChamp")]));
-        let got = set.offer_with("pog", None, &[mine("PogMine"), mine("PogU")]);
+        let got = set.offer_with("pog", None, &[mine("PogMine"), mine("PogU")], None);
         // the room leads; yours then sit ahead of the globals, in the law's order
         assert_eq!(got.first[0], "PogU");
         let rest: Vec<&str> = got.rest.iter().map(String::as_str).collect();
@@ -1716,7 +1771,7 @@ mod tests {
     fn tab_offers_one_tile_per_name_and_it_is_the_picture_the_room_sends() {
         let (set, mine) = pogu_twice();
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogu", &own, None);
+        let tiles = set.tiles("pogu", &own, None, None);
         // the room answers `PogU` with its own: the saved copy is no tile
         assert_eq!(
             tiles.len(),
@@ -1727,7 +1782,7 @@ mod tests {
         assert_eq!(tiles[0].tier, law::Tier::Room);
         assert_eq!(tiles[0].emote.url, "https://cdn/PogU.webp");
         // and the offer holds each name once, not once per picture
-        let got = set.offer_with("pog", None, &mine);
+        let got = set.offer_with("pog", None, &mine, None);
         let mut names: Vec<&str> = got
             .first
             .iter()
@@ -1752,12 +1807,12 @@ mod tests {
             ..e(n)
         };
         let mine = [saved("HUGG"), saved("hugahomie"), saved("hugme")];
-        let got = set.offer_with("hug", None, &mine);
+        let got = set.offer_with("hug", None, &mine, None);
         // the room's copy of each, the name only you hold after them
         assert_eq!(got.first, ["HUGG", "hugahomie"]);
         assert_eq!(got.rest, ["hugme"]);
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("hug", &own, None);
+        let tiles = set.tiles("hug", &own, None, None);
         let tiers: Vec<_> = tiles.iter().map(|c| (&*c.emote.name, c.tier)).collect();
         assert_eq!(
             tiers,
@@ -1773,7 +1828,7 @@ mod tests {
     fn a_saved_copy_of_a_name_the_room_does_not_have_is_still_offered() {
         let (set, mine) = pogu_twice();
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogmine", &own, None);
+        let tiles = set.tiles("pogmine", &own, None, None);
         assert_eq!(tiles.len(), 1);
         assert_eq!(tiles[0].tier, law::Tier::Own);
     }
@@ -1789,7 +1844,7 @@ mod tests {
             ..e("Pogo")
         }];
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogo", &own, None);
+        let tiles = set.tiles("pogo", &own, None, None);
         assert_eq!(tiles.len(), 1);
         assert_eq!(tiles[0].tier, law::Tier::Own);
     }
@@ -1797,7 +1852,7 @@ mod tests {
     #[test]
     fn the_seam_between_what_leads_and_the_rest_follows_what_is_left() {
         let (set, mine) = pogu_twice();
-        let got = set.offer_with("pog", None, &mine);
+        let got = set.offer_with("pog", None, &mine, None);
         // the room's PogU leads; what was dropped leaves no hole in either side
         assert_eq!(got.first, ["PogU"]);
         assert!(got.rest.iter().all(|n| n != "PogU"), "{got:?}");
@@ -1812,7 +1867,7 @@ mod tests {
         u.note("7tv:PogChamp", 10);
         // another emote that is now called PogChamp is not the one that was used
         let set = pog_world("a-different-id");
-        let got = set.offer_with("pog", Some((&u, 10)), &[]);
+        let got = set.offer_with("pog", Some((&u, 10)), &[], None);
         assert_eq!(got.first, ["PogU"]);
     }
 
@@ -1827,7 +1882,7 @@ mod tests {
         let day = 86_400;
         let mut both = u.clone();
         both.note("7tv:PogU", 90 * day);
-        let got = set.offer_with("pog", Some((&both, 90 * day)), &[]);
+        let got = set.offer_with("pog", Some((&both, 90 * day)), &[], None);
         assert_eq!(got.first[0], "PogU");
     }
 

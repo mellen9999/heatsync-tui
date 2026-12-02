@@ -24,8 +24,9 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::mark::same_picture;
+use crate::seasons::{is_seasonal, Season};
 
-pub const LAW_VERSION: u32 = 1;
+pub const LAW_VERSION: u32 = 2;
 
 /// what the law needs to know about one emote. the picture is `provider:id`.
 pub trait Pic {
@@ -48,6 +49,10 @@ pub trait Pic {
     /// one of our own uploads is the same picture under any host: its hash.
     /// only `mark` reads it.
     fn hash(&self) -> Option<&str> {
+        None
+    }
+    /// the season a 7tv uploader tagged it with; none = untagged (the name rule still applies)
+    fn season(&self) -> Option<Season> {
         None
     }
 }
@@ -929,6 +934,8 @@ pub struct OfferCtx<'a, E> {
     pub favorites: &'a [E],
     /// the `:` list's own setting: every emoji ahead of every emote. Tab and the picker never set it
     pub emoji_first: bool,
+    /// the season in force (the app reads its local month; the law never reads a clock): its emotes lead their bucket. none = no change
+    pub season: Option<Season>,
 }
 impl<E> Clone for OfferCtx<'_, E> {
     fn clone(&self) -> Self {
@@ -944,6 +951,7 @@ impl<E> Clone for OfferCtx<'_, E> {
             suggest_own: self.suggest_own,
             favorites: self.favorites,
             emoji_first: self.emoji_first,
+            season: self.season,
         }
     }
 }
@@ -974,6 +982,8 @@ struct Cand<'a, E> {
     len16: usize,
     /// place in the person's favorites
     pin: Option<usize>,
+    /// 0 = belongs to the season in force, 1 = anything else (always 1 with no season)
+    sea: u8,
 }
 
 fn sorted_values<E: Pic>(idx: &Index<E>) -> Vec<&E> {
@@ -1022,6 +1032,10 @@ fn gather<'a, E: Pic>(ctx: &OfferCtx<'a, E>, q: Option<&str>) -> Vec<Cand<'a, E>
                 continue;
             }
             let pin = pins.get(&key).copied();
+            let sea = u8::from(
+                !ctx.season
+                    .is_some_and(|s| e.season() == Some(s) || is_seasonal(e.name(), s)),
+            );
             out.push(Cand {
                 emote: e,
                 key,
@@ -1032,6 +1046,7 @@ fn gather<'a, E: Pic>(ctx: &OfferCtx<'a, E>, q: Option<&str>) -> Vec<Cand<'a, E>
                 pop: 0,
                 len16: utf16_len(e.name()),
                 pin,
+                sea,
             });
         }
     };
@@ -1190,6 +1205,7 @@ pub fn offer<'a, E: Pic>(
             _ => a
                 .matched
                 .cmp(&b.matched)
+                .then_with(|| a.sea.cmp(&b.sea))
                 .then_with(|| (a.emote.name() != typed).cmp(&(b.emote.name() != typed)))
                 .then_with(|| total(b.used, a.used))
                 .then_with(|| b.pop.cmp(&a.pop))
@@ -1334,7 +1350,9 @@ pub fn browse<'a, E: Pic>(ctx: &OfferCtx<'a, E>, recents: &[String]) -> Browse<'
     let all = gather(&ctx, None);
     let used = |c: &Cand<E>| ctx.usage.map_or(0.0, |f| f(c.emote.name()));
     let order = |a: &Cand<E>, b: &Cand<E>| {
-        total(used(b), used(a))
+        a.sea
+            .cmp(&b.sea)
+            .then_with(|| total(used(b), used(a)))
             .then_with(|| {
                 cmp_cp(
                     &a.emote.name().to_lowercase(),
