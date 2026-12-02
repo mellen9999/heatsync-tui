@@ -2,6 +2,20 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.14.0 - 2026-12-01
+
+`heatsync-core` moves to 0.14.0 with it.
+
+### new
+
+- `/holiday` turns on holiday emotes first: in october and december, halloween and christmas emotes lead tab's list. the name you typed still comes first, and a word always shows as the same emote. off by default; `/holiday` again turns it off
+
+### fixes
+
+- one line sent to twitch, kick and youtube from any heatsync app is one row here, not one per platform. a youtube copy that comes in late joins its row too
+- a line you send from here is one row on every other heatsync app and for everyone watching: each send carries one tag on every platform
+- a tab you open later shows a past send as one row, and so does a room after the connection comes back
+
 ## 0.13.2 - 2026-12-01
 
 `heatsync-core` moves to 0.13.2 with it.
