@@ -12,14 +12,15 @@ mod common;
 use common::{known, obj, sha256, strs, Res, Rng};
 use heatsync_core::law::{self, Index, Own, Pic, Platform, Room, RoomLists, SendCtx};
 use heatsync_core::mark::{self, Kind, Mark, TileSays};
+use heatsync_core::seasons::Season;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 
 const FILE: &str = include_str!("emote-mark.vectors.json");
 const SHUFFLES: [u32; 5] = [1, 7, 1337, 90210, 424242];
 
-const CASE: [&str; 10] = [
-    "kind", "name", "world", "room", "legs", "who", "tile", "tier", "fold", "expect",
+const CASE: [&str; 11] = [
+    "kind", "name", "world", "room", "legs", "who", "tile", "tier", "fold", "season", "expect",
 ];
 const EXPECT: [&str; 5] = ["offered", "mark", "kind", "as", "tier"];
 const KINDS: [&str; 1] = ["tile"];
@@ -35,8 +36,26 @@ struct Em {
     pop: u64,
     pic: Option<String>,
     hash: Option<String>,
+    season: Option<Season>,
 }
+
+/// a `season` field: absent or null is none; anything but a known season fails
+fn season_of(v: Option<&Value>) -> Res<Option<Season>> {
+    match v {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => match s.as_str() {
+            "christmas" => Ok(Some(Season::Christmas)),
+            "halloween" => Ok(Some(Season::Halloween)),
+            _ => Err(format!("unknown season: {s}")),
+        },
+        Some(_) => Err("season must be a string".into()),
+    }
+}
+
 impl Pic for Em {
+    fn season(&self) -> Option<Season> {
+        self.season
+    }
     fn provider(&self) -> &str {
         &self.p
     }
@@ -97,7 +116,11 @@ fn build_world(file: &Map<String, Value>, raw: &Map<String, Value>, rng: &mut Rn
     let mut seen: HashMap<String, String> = HashMap::new();
     for (alias, r) in obj(&file["emotes"], "emotes")? {
         let r = obj(r, alias)?;
-        known(r, &["p", "id", "name", "zw", "pop", "pic", "hash"], alias)?;
+        known(
+            r,
+            &["p", "id", "name", "zw", "pop", "pic", "hash", "season"],
+            alias,
+        )?;
         let text = |k: &str| r.get(k).and_then(Value::as_str).map(String::from);
         let e = Em {
             p: text("p").ok_or("emote without p")?,
@@ -107,6 +130,7 @@ fn build_world(file: &Map<String, Value>, raw: &Map<String, Value>, rng: &mut Rn
             pop: r.get("pop").and_then(Value::as_u64).unwrap_or(0),
             pic: text("pic"),
             hash: text("hash"),
+            season: season_of(r.get("season"))?,
         };
         if let Some(other) = seen.insert(law::key_of(&e), alias.clone()) {
             return Err(format!("two aliases for one picture: {other} and {alias}"));
@@ -234,6 +258,7 @@ fn run(file: &Map<String, Value>, c: &Value, seed: u32) -> Res<Value> {
         globals: &w.globals,
         picks: None,
         fold: c.get("fold").and_then(Value::as_bool).unwrap_or(false),
+        season: season_of(c.get("season"))?,
     };
     let tile = w.emote(
         c.get("tile")
@@ -383,6 +408,7 @@ fn a_pick_in_the_box_never_changes_the_answer() {
         globals: &w.globals,
         picks: None,
         fold: false,
+        season: None,
     };
     let picks: Index<Em> = HashMap::from([(tile.name.clone(), tile.clone())]);
     let with = SendCtx {
@@ -455,6 +481,7 @@ fn em(id: &str, pic: Option<&str>, hash: Option<&str>) -> Em {
         pop: 0,
         pic: pic.map(String::from),
         hash: hash.map(String::from),
+        season: None,
     }
 }
 

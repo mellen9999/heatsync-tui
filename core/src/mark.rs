@@ -1,7 +1,7 @@
 //! who sees a tile's picture if you send it from this room — the one answer
 //! behind a tile's corner mark and whether the tile is offered at all.
 //!
-//! a port of the site's `shared/emote-mark.ts` (MARK_VERSION 1). the contract is
+//! a port of the site's `shared/emote-mark.ts` (MARK_VERSION 2). the contract is
 //! `core/tests/emote-mark.vectors.json`, vendored byte for byte from the site;
 //! `core/tests/emote_mark_vectors.rs` runs every case against this file.
 //!
@@ -17,9 +17,9 @@
 //!
 //! pure: no clock, no io, no state. it reads the law's own send context.
 
-use crate::law::{send_word, Pic, Room, SendCtx, SendFrom, SendHit};
+use crate::law::{seasonal_copy, send_word, Pic, Room, SendCtx, SendFrom, SendHit};
 
-pub const MARK_VERSION: u32 = 1;
+pub const MARK_VERSION: u32 = 2;
 
 /// the corner letter. `Plain` = everyone sees it, so there is no letter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +240,11 @@ pub fn tile_says<E: Pic>(ctx: &SendCtx<E>, e: &E, tier: &str) -> TileSays {
     };
     let hit = answer(ctx, e);
     let same = hit.as_ref().is_some_and(|h| same_picture(h.emote, e));
+    // the season's own picture of a word (a santa-hat KEKW) is a tile even where the room answers the word with
+    // another: it is picked as a pin, so heatsync users see it and everyone else sees the room's own
+    if hit.is_some() && !same && seasonal_copy(e, ctx.season) {
+        return TileSays::of(true, tier, audience(e.provider(), Some("catalog")));
+    }
     let (mut says, at) = match &hit {
         Some(h) if same => {
             let at = sits(h.from, tier);
@@ -266,7 +271,8 @@ pub fn tile_says<E: Pic>(ctx: &SendCtx<E>, e: &E, tier: &str) -> TileSays {
 /// (or has none). the same answer as [`tile_says`]`.offered`, without the mark
 /// and the words, for a list that only needs to know what to leave out.
 pub fn offered<E: Pic>(ctx: &SendCtx<E>, e: &E) -> bool {
-    silent(canon(e.provider())) || answer(ctx, e).is_none_or(|h| same_picture(h.emote, e))
+    silent(canon(e.provider()))
+        || answer(ctx, e).is_none_or(|h| same_picture(h.emote, e) || seasonal_copy(e, ctx.season))
 }
 
 /// the room's answer for the tile's word: what typing it sends. picks are never

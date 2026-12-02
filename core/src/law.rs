@@ -1,6 +1,6 @@
 //! the emote law — the one answer to "which emote is this word".
 //!
-//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 4). the contract is
+//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 5). the contract is
 //! `core/tests/emote-law.vectors.json`, vendored byte for byte from the site;
 //! `core/tests/emote_law_vectors.rs` runs every case against this file.
 //!
@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::mark::same_picture;
 use crate::seasons::{is_season_twin, is_seasonal, Season};
 
-pub const LAW_VERSION: u32 = 4;
+pub const LAW_VERSION: u32 = 5;
 
 /// what the law needs to know about one emote. the picture is `provider:id`.
 pub trait Pic {
@@ -571,6 +571,8 @@ pub struct SendCtx<'a, E> {
     /// picks made in this draft only (tab, picker, chip), one per name. gone once sent.
     pub picks: Option<&'a Index<E>>,
     pub fold: bool,
+    /// the season in force. read by the tile mark alone (`mark.rs`): a send never reads it
+    pub season: Option<Season>,
 }
 impl<E> Clone for SendCtx<'_, E> {
     fn clone(&self) -> Self {
@@ -581,6 +583,7 @@ impl<E> Clone for SendCtx<'_, E> {
             globals: self.globals,
             picks: self.picks,
             fold: self.fold,
+            season: self.season,
         }
     }
 }
@@ -938,7 +941,13 @@ pub struct OfferCtx<'a, E> {
     pub emoji_exact: bool,
     /// the season in force (the app reads its local month; the law never reads a clock): its emotes lead their bucket. none = no change
     pub season: Option<Season>,
+    /// with `season` set: the season's own picture of a name, fetched (a 7tv emote of that exact name its uploader tagged
+    /// with a season word), or none. the app answers from what it has fetched; the law never waits for one. it stands in
+    /// the offer right before the plain copy of its name (behind a seasonal copy this room, yours or the globals hold),
+    /// and never changes what typing the word sends
+    pub variants: Option<&'a VariantFn<'a, E>>,
 }
+pub type VariantFn<'a, E> = dyn Fn(&str) -> Option<&'a E> + 'a;
 impl<E> Clone for OfferCtx<'_, E> {
     fn clone(&self) -> Self {
         OfferCtx {
@@ -955,8 +964,14 @@ impl<E> Clone for OfferCtx<'_, E> {
             emoji_first: self.emoji_first,
             emoji_exact: self.emoji_exact,
             season: self.season,
+            variants: self.variants,
         }
     }
+}
+
+/// a copy of the season in force: by its 7tv tag or by its name
+pub fn seasonal_copy<E: Pic>(e: &E, season: Option<Season>) -> bool {
+    season.is_some_and(|s| e.season() == Some(s) || is_seasonal(e.name(), s))
 }
 
 pub struct Candidate<'a, E> {
@@ -989,6 +1004,12 @@ struct Cand<'a, E> {
     sea: u8,
     /// the season's own version of the typed word (`pepeXmas` for `pepe`): leads group 0
     season_twin: bool,
+    /// a copy of the season in force
+    alt: bool,
+    /// the tier rank it sorts by: a fetched picture takes the best rank among the copies of its name
+    rank: u8,
+    /// a fetched picture of the season
+    variant: bool,
 }
 
 fn sorted_values<E: Pic>(idx: &Index<E>) -> Vec<&E> {
@@ -1037,10 +1058,8 @@ fn gather<'a, E: Pic>(ctx: &OfferCtx<'a, E>, q: Option<&str>) -> Vec<Cand<'a, E>
                 continue;
             }
             let pin = pins.get(&key).copied();
-            let sea = u8::from(
-                !ctx.season
-                    .is_some_and(|s| e.season() == Some(s) || is_seasonal(e.name(), s)),
-            );
+            let alt = seasonal_copy(e, ctx.season);
+            let sea = u8::from(!alt);
             out.push(Cand {
                 emote: e,
                 key,
@@ -1053,6 +1072,9 @@ fn gather<'a, E: Pic>(ctx: &OfferCtx<'a, E>, q: Option<&str>) -> Vec<Cand<'a, E>
                 pin,
                 sea,
                 season_twin: false,
+                alt,
+                rank: tier.rank(),
+                variant: false,
             });
         }
     };
@@ -1122,6 +1144,52 @@ fn gather<'a, E: Pic>(ctx: &OfferCtx<'a, E>, q: Option<&str>) -> Vec<Cand<'a, E>
     let mut list: Vec<&E> = best.into_values().collect();
     list.sort_by(|a, b| cmp_cp(a.name(), b.name()));
     add(list, Tier::Catalog, 5, false, &mut out);
+    // the season's picture of a name sits beside the name's other copies, never in place of one: a name already
+    // showing that picture (the room's own 7tv copy) needs none
+    if let (Some(_), Some(variants)) = (ctx.season, ctx.variants) {
+        let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (i, c) in out.iter().enumerate() {
+            by_name.entry(c.emote.name()).or_default().push(i);
+        }
+        let mut names: Vec<&str> = by_name.keys().copied().collect();
+        names.sort_by(|a, b| cmp_cp(a, b));
+        let mut extra: Vec<Cand<'a, E>> = Vec::new();
+        for name in names {
+            let Some(v) = variants(name) else { continue };
+            let key = key_of(v);
+            let copies = &by_name[name];
+            let matched = match q {
+                Some(q) => match_bucket(v.name(), q),
+                None => BUCKET_NONE,
+            };
+            if v.name() != name
+                || (q.is_some() && matched == BUCKET_NONE)
+                || seen.borrow().contains(&key)
+                || blocked(&key)
+                || copies.iter().any(|&i| same_picture(out[i].emote, v))
+            {
+                continue;
+            }
+            seen.borrow_mut().insert(key.clone());
+            extra.push(Cand {
+                emote: v,
+                key,
+                tier: Tier::Catalog,
+                matched,
+                copy: 5,
+                used: 0.0,
+                pop: 0,
+                len16: utf16_len(v.name()),
+                pin: None,
+                sea: 0,
+                season_twin: false,
+                alt: true,
+                rank: copies.iter().map(|&i| out[i].rank).min().unwrap_or(0),
+                variant: true,
+            });
+        }
+        out.extend(extra);
+    }
     add(ctx.emoji.iter().collect(), Tier::Emoji, 6, false, &mut out);
     out
 }
@@ -1151,7 +1219,8 @@ pub fn offer<'a, E: Pic>(
         c.season_twin = ctx.season.is_some_and(|s| {
             c.tier != Tier::Emoji
                 && c.matched != BUCKET_NONE
-                && is_season_twin(c.emote.name(), typed, s)
+                && (is_season_twin(c.emote.name(), typed, s)
+                    || (c.alt && c.emote.name().to_lowercase() == q))
         });
         c.used = ctx.usage.map_or(0.0, |f| f(c.emote.name())).max(0.0);
         let lower = c.emote.name().to_lowercase();
@@ -1186,13 +1255,14 @@ pub fn offer<'a, E: Pic>(
         } else if (c.used > 0.0 || c.pin.is_some()) && c.matched <= BUCKET_PREFIX {
             1
         } else {
-            2 + c.tier.rank()
+            2 + c.rank
         }
     };
     let tail = |a: &Cand<E>, b: &Cand<E>| {
         a.len16
             .cmp(&b.len16)
             .then_with(|| cmp_cp(a.emote.name(), b.emote.name()))
+            .then_with(|| (!a.variant).cmp(&!b.variant))
             .then_with(|| a.copy.cmp(&b.copy))
             .then_with(|| cmp_cp(&a.key, &b.key))
     };
@@ -1221,7 +1291,7 @@ pub fn offer<'a, E: Pic>(
                 .unwrap_or(usize::MAX)
                 .cmp(&b.pin.unwrap_or(usize::MAX))
                 .then_with(|| total(b.used, a.used))
-                .then_with(|| a.tier.rank().cmp(&b.tier.rank()))
+                .then_with(|| a.rank.cmp(&b.rank))
                 .then_with(|| b.pop.cmp(&a.pop))
                 .then_with(|| tail(a, b)),
             9 => b.pop.cmp(&a.pop).then_with(|| tail(a, b)),
@@ -1250,20 +1320,26 @@ pub fn offer<'a, E: Pic>(
         if idx.len() < 2 {
             continue;
         }
-        let mut copies: Vec<usize> = idx.clone();
+        // the season's copies of a name keep the slots they earned: they lead the plain copies, whatever their send order
+        let free: Vec<usize> = idx.iter().copied().filter(|&i| !pool[i].alt).collect();
+        let mut copies: Vec<usize> = free.clone();
         copies.sort_by(|&a, &b| {
             pool[a]
                 .copy
                 .cmp(&pool[b].copy)
                 .then_with(|| cmp_cp(&pool[a].key, &pool[b].key))
         });
-        let native =
-            pool[copies[0]].copy == 0 && ctx.room.is_none_or(|r| r.platform != Platform::Kick);
-        for (n, &slot) in idx.iter().enumerate() {
+        let native = copies.first().is_some_and(|&c| pool[c].copy == 0)
+            && ctx.room.is_none_or(|r| r.platform != Platform::Kick);
+        let mut from: HashMap<usize, usize> = idx.iter().map(|&i| (i, i)).collect();
+        for (n, &slot) in free.iter().enumerate() {
+            from.insert(slot, copies[n]);
             moves.push((slot, copies[n], native && n > 0));
-            if copies[..n]
+        }
+        for (n, &slot) in idx.iter().enumerate() {
+            if idx[..n]
                 .iter()
-                .any(|&m| same_picture(pool[m].emote, pool[copies[n]].emote))
+                .any(|j| same_picture(pool[from[j]].emote, pool[from[&slot]].emote))
             {
                 twin.insert(slot);
             }
@@ -1397,6 +1473,21 @@ pub fn browse<'a, E: Pic>(ctx: &OfferCtx<'a, E>, recents: &[String]) -> Browse<'
         l.sort_by(|a, b| order(a, b));
         l.into_iter().map(&plain).collect::<Vec<_>>()
     };
+    let (mut room, mut own, mut global) = (of(Tier::Room), of(Tier::Own), of(Tier::Global));
+    // the season's picture of a name (the only catalog copies in here) stands right before the first plain copy of its name
+    let mut fetched: Vec<&Cand<E>> = all.iter().filter(|c| c.tier == Tier::Catalog).collect();
+    fetched.sort_by(|a, b| order(a, b));
+    for v in fetched {
+        for section in [&mut room, &mut own, &mut global] {
+            if let Some(at) = section
+                .iter()
+                .position(|c| c.emote.name() == v.emote.name())
+            {
+                section.insert(at, plain(v));
+                break;
+            }
+        }
+    }
     let mut seen: HashSet<&str> = HashSet::new();
     let mut recent = Vec::new();
     for k in recents {
@@ -1429,8 +1520,8 @@ pub fn browse<'a, E: Pic>(ctx: &OfferCtx<'a, E>, recents: &[String]) -> Browse<'
     Browse {
         favorite,
         recent,
-        room: of(Tier::Room),
-        own: of(Tier::Own),
-        global: of(Tier::Global),
+        room,
+        own,
+        global,
     }
 }

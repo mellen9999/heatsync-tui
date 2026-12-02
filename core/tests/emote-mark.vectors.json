@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "about": "who sees a picker tile's picture if you send it from this room, and whether the tile is offered at all (shared/emote-mark.ts, docs/emote-law.md offer + tile mark). every client runs every case against its own code. a world is the law's: rooms, globals and people, every list shuffled by the runner. a tile is an emote and the tier it sits in (where the law's offer found it). `pic` is the picture a copy shows when it is another's (a saved copy of a 7tv or twitch emote has its own id and the picture's `pic`); `hash` makes two uploads of ours one picture. expect: offered = the room does not answer the tile's word with another picture; mark = the one corner letter ('' none); kind = everyone | ext | heatsync; as = whose picture it goes out as (hs when only heatsync users see it); tier = where what it ships sits (the room's, yours, a global, not loaded here), the tile's own when the word has no answer. a runner that meets a kind or a field it does not know must fail, never skip.",
   "emotes": {
     "susge_7tv": { "p": "7tv", "id": "S1", "name": "SusgeBinoculars" },
@@ -10,6 +10,7 @@
     "clash_7tv": { "p": "7tv", "id": "C1", "name": "Clash" },
     "clash_mine": { "p": "hs", "id": "mine-clash", "name": "Clash" },
     "clash_search": { "p": "7tv", "id": "C2", "name": "Clash" },
+    "clash_xmas": { "p": "7tv", "id": "C3", "name": "Clash", "season": "christmas" },
     "mine_only": { "p": "hs", "id": "mine-only", "name": "MineOnly" },
     "ffz_room": { "p": "ffz", "id": "F1", "name": "FfzWave" },
     "owner_wave": { "p": "hs", "id": "ow1", "name": "OwnerWave", "hash": "h-ow" },
@@ -118,6 +119,10 @@
     { "kind": "tile", "name": "a youtube channel emote in a youtube room: Y", "world": "mark", "room": "youtube:yy", "who": "me", "tile": "yt_chan", "tier": "room", "expect": { "offered": true, "mark": "Y", "kind": "everyone", "as": "youtube", "tier": "room" } },
     { "kind": "tile", "name": "a youtube emote in a twitch room goes out as a picture: H", "world": "mark", "room": "twitch:plain", "who": "me", "tile": "yt_chan", "tier": "room", "expect": { "offered": true, "mark": "H", "kind": "heatsync", "as": "hs", "tier": "room" } },
     { "kind": "tile", "name": "an emoji in a room: everyone, no mark", "world": "mark", "room": "twitch:nl_kripp", "who": "me", "tile": "emoji_cat", "tier": "emoji", "expect": { "offered": true, "mark": "", "kind": "everyone", "as": "emoji", "tier": "emoji" } },
-    { "kind": "tile", "name": "a chatter in a room: everyone, no mark", "world": "mark", "room": "twitch:nl_kripp", "who": "me", "tile": "chatter_bob", "tier": "people", "expect": { "offered": true, "mark": "", "kind": "everyone", "as": "chatter", "tier": "people" } }
+    { "kind": "tile", "name": "a chatter in a room: everyone, no mark", "world": "mark", "room": "twitch:nl_kripp", "who": "me", "tile": "chatter_bob", "tier": "people", "expect": { "offered": true, "mark": "", "kind": "everyone", "as": "chatter", "tier": "people" } },
+    { "kind": "tile", "name": "december: the christmas picture of a word the room answers with another is a tile, sent as a pin (heatsync users only)", "world": "mark", "room": "twitch:nl_kripp", "who": "me", "season": "christmas", "tile": "clash_xmas", "tier": "catalog", "expect": { "offered": true, "mark": "H", "kind": "heatsync", "as": "hs", "tier": "catalog" } },
+    { "kind": "tile", "name": "no season in force: the same christmas picture is not a tile, the room answers the word with its own", "world": "mark", "room": "twitch:nl_kripp", "who": "me", "tile": "clash_xmas", "tier": "catalog", "expect": { "offered": false, "mark": "H", "kind": "heatsync", "as": "hs", "tier": "catalog" } },
+    { "kind": "tile", "name": "december: a picture that is not christmas still is not a tile where the room answers its word with another", "world": "mark", "room": "twitch:nl_kripp", "who": "me", "season": "christmas", "tile": "clash_search", "tier": "catalog", "expect": { "offered": false, "mark": "H", "kind": "heatsync", "as": "hs", "tier": "catalog" } },
+    { "kind": "tile", "name": "october: a christmas picture is not that season's, so it is not a tile", "world": "mark", "room": "twitch:nl_kripp", "who": "me", "season": "halloween", "tile": "clash_xmas", "tier": "catalog", "expect": { "offered": false, "mark": "H", "kind": "heatsync", "as": "hs", "tier": "catalog" } }
   ]
 }

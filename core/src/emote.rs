@@ -463,6 +463,7 @@ impl EmoteSet {
             emoji_first: false,
             emoji_exact: false,
             season,
+            variants: None,
         };
         // the box a tab press writes in: this room, no draft picks, nothing of
         // the platform's own to send (a tab word is typed text)
@@ -473,6 +474,8 @@ impl EmoteSet {
             globals: &self.globals,
             picks: None,
             fold: false,
+            // a tab word is typed text: the room's own copy is what it sends, so no tile is a pin
+            season: None,
         };
         law::offer(typed, &ctx, None)
             .into_iter()
@@ -516,6 +519,7 @@ impl EmoteSet {
             globals: &self.globals,
             picks: None,
             fold: false,
+            season: None,
         };
         law::send_line(text, &ctx)
             .wire
