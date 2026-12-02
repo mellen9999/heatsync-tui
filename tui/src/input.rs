@@ -1250,7 +1250,15 @@ fn send_leg(
     match platform {
         Platform::Twitch => {
             if let Some(client) = app.hs.clone() {
-                send_via_heatsync(app, client, platform, name.clone(), text, reply, used);
+                send_via_heatsync(
+                    app,
+                    client,
+                    platform,
+                    name.clone(),
+                    text,
+                    (reply, sid.to_string()),
+                    used,
+                );
                 stand_in(app, platform, &name, typed, sid);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
@@ -1278,7 +1286,15 @@ fn send_leg(
         // heatsync login first; then a kick token the user supplied; then the ext relay.
         Platform::Kick => {
             if let Some(client) = app.hs.clone() {
-                send_via_heatsync(app, client, platform, name.clone(), text, reply, used);
+                send_via_heatsync(
+                    app,
+                    client,
+                    platform,
+                    name.clone(),
+                    text,
+                    (reply, sid.to_string()),
+                    used,
+                );
                 stand_in(app, platform, &name, typed, sid);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
@@ -1397,7 +1413,7 @@ fn send_via_heatsync(
     platform: Platform,
     name: String,
     text: String,
-    reply: Option<String>,
+    (reply, sid): (Option<String>, String),
     used: Vec<String>,
 ) {
     let chan = name.clone();
@@ -1406,7 +1422,7 @@ fn send_via_heatsync(
         platform,
         name,
         used,
-        move || match client.send_told(platform, &chan, &text, reply.as_deref()) {
+        move || match client.send_told(platform, &chan, &text, reply.as_deref(), &sid) {
             (Ok(()), _) => (
                 hsauth::Outcome {
                     ok: true,

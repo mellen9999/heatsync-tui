@@ -618,13 +618,14 @@ impl Client {
         channel: &str,
         text: &str,
         reply: Option<&str>,
+        send_id: &str,
     ) -> (Result<(), String>, bool) {
         let path = match platform {
             Platform::Twitch => "/api/cli/twitch/send",
             Platform::Kick => "/api/cli/kick/send",
             Platform::Youtube => return (Err(tr("hsauth.err_youtube_send").into()), false),
         };
-        match self.call("POST", path, Some(send_body(channel, text, reply))) {
+        match self.call("POST", path, Some(send_body(channel, text, reply, send_id))) {
             Ok((200, _)) => (Ok(()), false),
             Ok((st, v)) => (
                 Err(scope_note(&v, "chat").unwrap_or_else(|| explain(st, &v, &self.base))),
@@ -651,8 +652,13 @@ fn pct(s: &str) -> String {
 }
 
 /// the send request body; a reply names its parent message.
-fn send_body(channel: &str, text: &str, reply: Option<&str>) -> Value {
+fn send_body(channel: &str, text: &str, reply: Option<&str>, send_id: &str) -> Value {
     let mut b = json!({ "channel": channel, "text": text });
+    // the send's id: the server files the posted message under it, so every app folds the
+    // copies of this send into one row
+    if !send_id.is_empty() {
+        b["send_id"] = json!(send_id);
+    }
     if let Some(r) = reply.filter(|r| !r.is_empty()) {
         b["reply_to_message_id"] = json!(r);
     }
@@ -1195,13 +1201,22 @@ mod tests {
     }
 
     #[test]
+    fn send_body_carries_the_send_id_when_there_is_one() {
+        assert_eq!(
+            send_body("c", "hi", None, "tui-1")["send_id"],
+            json!("tui-1")
+        );
+        assert!(send_body("c", "hi", None, "").get("send_id").is_none());
+    }
+
+    #[test]
     fn send_body_names_the_parent_only_on_a_reply() {
         assert_eq!(
-            send_body("c", "hi", None),
+            send_body("c", "hi", None, ""),
             json!({"channel":"c","text":"hi"})
         );
         assert_eq!(
-            send_body("c", "hi", Some("m1")),
+            send_body("c", "hi", Some("m1"), ""),
             json!({"channel":"c","text":"hi","reply_to_message_id":"m1"})
         );
     }
@@ -1288,10 +1303,16 @@ mod tests {
             Ok((400, json!({"error":"slow mode","error_code":"rejected"}))),
         ]);
         let c = client(&f);
-        assert!(c.send_told(Platform::Twitch, "chan", "hi", None).0.is_ok());
-        assert!(c.send_told(Platform::Kick, "chan", "hi", None).0.is_ok());
+        assert!(c
+            .send_told(Platform::Twitch, "chan", "hi", None, "")
+            .0
+            .is_ok());
+        assert!(c
+            .send_told(Platform::Kick, "chan", "hi", None, "")
+            .0
+            .is_ok());
         assert_eq!(
-            c.send_told(Platform::Twitch, "chan", "hi", None).0,
+            c.send_told(Platform::Twitch, "chan", "hi", None, "").0,
             Err("slow mode".into())
         );
         let seen = f.seen.lock().unwrap();
@@ -1312,7 +1333,7 @@ mod tests {
         let o = c.mod_action(Platform::Twitch, "c", "t", &ModAction::Ban);
         assert_eq!(o.text, "this terminal wasn't given mod permission — run `heatsync-tui login` again and tick mod");
         assert!(c
-            .send_told(Platform::Twitch, "c", "x", None)
+            .send_told(Platform::Twitch, "c", "x", None, "")
             .0
             .unwrap_err()
             .contains("chat permission"));
@@ -1328,7 +1349,9 @@ mod tests {
                 .text
         ));
         assert!(is_logged_out(
-            &c.send_told(Platform::Kick, "c", "x", None).0.unwrap_err()
+            &c.send_told(Platform::Kick, "c", "x", None, "")
+                .0
+                .unwrap_err()
         ));
         assert!(is_logged_out(&c.me().unwrap_err()));
         // a platform refusal is NOT a dead login
