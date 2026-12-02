@@ -1853,26 +1853,38 @@ pub fn authenticate(token: &str) -> String {
 /// outbound: post a message to a kick channel (relayed via the user's extension).
 /// text is 1–500 chars server-side; `req` correlates the result frame.
 /// note: twitch has NO send path — the relay ingests twitch read-only.
-pub fn send_kick(channel: &str, text: &str, req: u64) -> String {
-    json!({
-        "type": "chat:send_kick",
-        "channel": channel,
-        "text": text,
-        "reqId": req.to_string(),
-    })
-    .to_string()
+pub fn send_kick(channel: &str, text: &str, req: u64, send_id: &str) -> String {
+    with_send_id(
+        json!({
+            "type": "chat:send_kick",
+            "channel": channel,
+            "text": text,
+            "reqId": req.to_string(),
+        }),
+        send_id,
+    )
+}
+
+/// the send's id rides on the frame, so the server files each posted leg under it.
+fn with_send_id(mut f: Value, send_id: &str) -> String {
+    if !send_id.is_empty() {
+        f["sendId"] = json!(send_id);
+    }
+    f.to_string()
 }
 
 /// outbound: post to a youtube live chat (relayed via the user's extension).
 /// text is 1–200 chars server-side; requires an authenticated session.
-pub fn send_youtube(video: &str, text: &str, req: u64) -> String {
-    json!({
-        "type": "chat:send_youtube",
-        "videoId": video,
-        "text": text,
-        "reqId": req.to_string(),
-    })
-    .to_string()
+pub fn send_youtube(video: &str, text: &str, req: u64, send_id: &str) -> String {
+    with_send_id(
+        json!({
+            "type": "chat:send_youtube",
+            "videoId": video,
+            "text": text,
+            "reqId": req.to_string(),
+        }),
+        send_id,
+    )
 }
 
 #[cfg(test)]
@@ -3372,8 +3384,19 @@ mod tests {
     }
 
     #[test]
+    fn the_send_frames_carry_the_send_id_only_when_there_is_one() {
+        for f in [
+            send_kick("c", "hi", 1, "tui-1"),
+            send_youtube("v", "hi", 1, "tui-1"),
+        ] {
+            assert!(f.contains(r#""sendId":"tui-1""#), "{f}");
+        }
+        assert!(!send_kick("c", "hi", 1, "").contains("sendId"));
+    }
+
+    #[test]
     fn send_youtube_frame_shape() {
-        let f = send_youtube("vid123abc", "hi", 7);
+        let f = send_youtube("vid123abc", "hi", 7, "");
         assert!(f.contains(r#""type":"chat:send_youtube""#));
         assert!(f.contains(r#""videoId":"vid123abc""#));
         assert!(f.contains(r#""reqId":"7""#));

@@ -37,6 +37,8 @@ pub enum Outbound {
         platform: Platform,
         channel: String,
         text: String,
+        /// the send's id, one per typed line (empty = none).
+        send_id: String,
     },
     Join {
         platform: Platform,
@@ -340,10 +342,13 @@ fn session(
                     platform: Platform::Kick,
                     channel,
                     text,
+                    send_id,
                 } => {
                     *req += 1;
                     if ws
-                        .send(WsMsg::Text(proto::send_kick(&channel, &text, *req).into()))
+                        .send(WsMsg::Text(
+                            proto::send_kick(&channel, &text, *req, &send_id).into(),
+                        ))
                         .is_err()
                     {
                         return SessionEnd::Dropped;
@@ -354,6 +359,7 @@ fn session(
                     platform: Platform::Youtube,
                     channel,
                     text,
+                    send_id,
                 } => {
                     // a handle sends to the stream it is showing now; none = nobody to hear it
                     let Some(video) = live.video(&channel) else {
@@ -365,7 +371,9 @@ fn session(
                     };
                     *req += 1;
                     if ws
-                        .send(WsMsg::Text(proto::send_youtube(video, &text, *req).into()))
+                        .send(WsMsg::Text(
+                            proto::send_youtube(video, &text, *req, &send_id).into(),
+                        ))
                         .is_err()
                     {
                         return SessionEnd::Dropped;

@@ -1293,6 +1293,7 @@ fn send_leg(
                     platform: Platform::Kick,
                     channel: name.clone(),
                     text,
+                    send_id: sid.into(),
                 });
                 stand_in(app, platform, &name, typed, sid);
                 record_use(app, &used);
@@ -1314,6 +1315,7 @@ fn send_leg(
                     platform: Platform::Youtube,
                     channel: name.clone(),
                     text,
+                    send_id: sid.into(),
                 });
                 stand_in(app, platform, &name, typed, sid);
                 record_use(app, &used);
@@ -2276,6 +2278,7 @@ mod send_tests {
                     platform,
                     channel,
                     text,
+                    ..
                 } => Some((platform, channel, text)),
                 _ => None,
             })
@@ -2490,6 +2493,30 @@ mod send_tests {
                 "[emote:37226:KEKW] hi [emote:37226:KEKW]".to_string()
             )]
         );
+    }
+
+    #[test]
+    fn each_typed_line_goes_out_under_its_own_send_id_the_stand_in_wears_too() {
+        let (mut a, rx) = app();
+        a.focus = 1; // kick
+        enter(&mut a, "one", 1);
+        enter(&mut a, "two", 1);
+        let ids: Vec<String> = rx
+            .try_iter()
+            .filter_map(|o| match o {
+                net::Outbound::Chat { send_id, .. } => Some(send_id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ids.len(), 2);
+        assert!(ids.iter().all(|i| !i.is_empty()));
+        assert_ne!(ids[0], ids[1], "two lines are two sends");
+        let rows: Vec<_> = a.channels[1]
+            .messages
+            .iter()
+            .filter_map(|m| m.extra.sent.as_ref().map(|s| s.id.clone()))
+            .collect();
+        assert_eq!(rows, ids, "the stand-in rows carry the ids that went out");
     }
 
     #[test]
