@@ -76,40 +76,95 @@ pub fn active(on: bool, month: u32) -> Option<Season> {
     }
 }
 
+/// does the word at `pos` sit at a word edge: the start, after a non-letter, a camelCase hump, or the end (unless start-only)
+fn at_edge(name: &[char], lower: &[char], word: &[char], word_str: &str, pos: usize) -> bool {
+    let prev = if pos == 0 { None } else { Some(name[pos - 1]) };
+    if prev.is_none_or(|c| !c.is_alphabetic()) {
+        return true;
+    }
+    if name[pos].is_uppercase() && prev.is_some_and(char::is_lowercase) {
+        return true;
+    }
+    pos + word.len() == lower.len() && !START_ONLY.contains(&word_str)
+}
+
+fn positions(lower: &[char], w: &[char]) -> Vec<usize> {
+    if w.is_empty() || lower.len() < w.len() {
+        return Vec::new();
+    }
+    (0..=(lower.len() - w.len()))
+        .filter(|&pos| lower[pos..pos + w.len()] == w[..])
+        .collect()
+}
+
 fn has_word(name: &[char], lower: &[char], word: &str) -> bool {
     let w: Vec<char> = word.chars().collect();
-    if w.is_empty() || lower.len() < w.len() {
-        return false;
+    positions(lower, &w)
+        .into_iter()
+        .any(|pos| at_edge(name, lower, &w, word, pos))
+}
+
+/// the name's characters and its lowercase, read the same way everywhere
+fn spell(name: &str) -> (Vec<char>, Vec<char>) {
+    let chars: Vec<char> = name.chars().collect();
+    // lowercasing can change a name's length (rare): then the spelling is read from the lowercase form
+    let lower: Vec<char> = name.to_lowercase().chars().collect();
+    if chars.len() == lower.len() {
+        (chars, lower)
+    } else {
+        (lower.clone(), lower)
     }
-    for pos in 0..=(lower.len() - w.len()) {
-        if lower[pos..pos + w.len()] != w[..] {
-            continue;
-        }
-        let prev = if pos == 0 { None } else { Some(name[pos - 1]) };
-        if prev.is_none_or(|c| !c.is_alphabetic()) {
-            return true;
-        }
-        if name[pos].is_uppercase() && prev.is_some_and(char::is_lowercase) {
-            return true;
-        }
-        if pos + w.len() == lower.len() && !START_ONLY.contains(&word) {
-            return true;
-        }
-    }
-    false
 }
 
 /// does this name belong to this season by the name rule
 pub fn is_seasonal(name: &str, season: Season) -> bool {
-    let chars: Vec<char> = name.chars().collect();
-    // lowercasing can change a name's length (rare): then the spelling is read from the lowercase form
-    let lower: Vec<char> = name.to_lowercase().chars().collect();
-    let spelled = if chars.len() == lower.len() {
-        &chars
-    } else {
-        &lower
-    };
-    season.words().iter().any(|w| has_word(spelled, &lower, w))
+    let (spelled, lower) = spell(name);
+    season.words().iter().any(|w| has_word(&spelled, &lower, w))
+}
+
+/// is `name` the season's own version of the word `typed`: seasonal, and with one season word taken out at
+/// the edge the name rule matched it (and the `_`/`-` left at that seam) it spells `typed`, any case.
+/// `pepeXmas`, `XmasPepe`, `pepe_santa`, `pepexmas` are christmas twins of `pepe`; `pepeHatXmas` is not
+/// (what is left is `pepeHat`), and neither is `pepe` (not seasonal) or a name that is only the season word
+pub fn is_season_twin(name: &str, typed: &str, season: Season) -> bool {
+    let want: Vec<char> = typed.to_lowercase().chars().collect();
+    if want.is_empty() {
+        return false;
+    }
+    let (spelled, lower) = spell(name);
+    let seam = |c: &char| *c == '_' || *c == '-';
+    for word in season.words() {
+        let w: Vec<char> = word.chars().collect();
+        for pos in positions(&lower, &w) {
+            if !at_edge(&spelled, &lower, &w, word, pos) {
+                continue;
+            }
+            let left = spelled[..pos]
+                .iter()
+                .rposition(|c| !seam(c))
+                .map_or(0, |i| i + 1);
+            let right = spelled[pos + w.len()..]
+                .iter()
+                .position(|c| !seam(c))
+                .map_or(spelled.len(), |i| pos + w.len() + i);
+            let rest: Vec<char> = spelled[..left]
+                .iter()
+                .chain(&spelled[right..])
+                .copied()
+                .collect();
+            if !rest.is_empty()
+                && rest
+                    .iter()
+                    .collect::<String>()
+                    .to_lowercase()
+                    .chars()
+                    .eq(want.iter().copied())
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// the first season whose word a 7tv tag IS, or none: anything else in the tags is no season
@@ -188,6 +243,50 @@ mod tests {
     fn a_word_buried_mid_lowercase_is_a_miss() {
         assert!(!is_seasonal("pepesantahat", Christmas));
         assert!(!is_seasonal("pleasantly", Christmas));
+    }
+
+    #[test]
+    fn the_christmas_version_of_a_word_is_its_twin() {
+        for n in [
+            "pepeXmas",
+            "XmasPepe",
+            "pepe_santa",
+            "pepexmas",
+            "PEPEXMAS",
+            "Pepe-Xmas",
+            "xmas_pepe",
+        ] {
+            assert!(is_season_twin(n, "pepe", Christmas), "{n}");
+        }
+        assert!(is_season_twin("peepoChristmas", "peepo", Christmas));
+        assert!(is_season_twin("pepeXmas", "PEPE", Christmas));
+    }
+
+    #[test]
+    fn not_a_twin_when_more_is_left_or_nothing() {
+        assert!(!is_season_twin("pepeHatXmas", "pepe", Christmas));
+        assert!(!is_season_twin("PepeSantaHat", "pepe", Christmas));
+        assert!(!is_season_twin("pepe", "pepe", Christmas));
+        assert!(!is_season_twin("peepoXmas", "pepe", Christmas));
+        assert!(!is_season_twin("Santa", "santa", Christmas));
+        assert!(!is_season_twin("Santa", "", Christmas));
+        assert!(!is_season_twin("pepeXmas", "", Christmas));
+        assert!(!is_season_twin("xmas_", "", Christmas));
+    }
+
+    #[test]
+    fn a_word_buried_mid_lowercase_is_no_twin() {
+        assert!(!is_season_twin("pepesantahat", "pepehat", Christmas));
+    }
+
+    #[test]
+    fn witch_twins_only_at_a_start_or_hump() {
+        assert!(is_season_twin("witchPepe", "pepe", Halloween));
+        assert!(is_season_twin("pepeWitch", "pepe", Halloween));
+        assert!(!is_season_twin("pepewitch", "pepe", Halloween));
+        assert!(!is_season_twin("twitch", "twi", Halloween));
+        assert!(is_season_twin("pepeSpooky", "pepe", Halloween));
+        assert!(!is_season_twin("pepeSpooky", "pepe", Christmas));
     }
 
     #[test]

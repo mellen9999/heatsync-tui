@@ -2,6 +2,12 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## unreleased
+
+### new
+
+- `/holiday` now leads with the holiday version of the name you typed, e.g. pepeXmas for pepe in december
+
 ## 0.14.0 - 2026-12-01
 
 `heatsync-core` moves to 0.14.0 with it.

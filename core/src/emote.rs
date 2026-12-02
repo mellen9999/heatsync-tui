@@ -1427,7 +1427,13 @@ mod tests {
         let exact = set
             .offer_with("pepe", None, &[], Some(Season::Christmas))
             .first;
-        assert_eq!(exact[0], "Pepe", "the exact name stays first");
+        assert_eq!(
+            exact[..3],
+            ["PepeXmas", "pepexmas", "Pepe"],
+            "the season's twins of the word lead the exact name"
+        );
+        let plain = set.offer_with("pepe", None, &[], None).first;
+        assert_eq!(plain[0], "Pepe", "no season: the exact name stays first");
     }
 
     fn e(name: &str) -> Emote {
