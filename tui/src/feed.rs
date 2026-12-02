@@ -1300,7 +1300,7 @@ mod tests {
         let (mut a, _tx) = live();
         a.channels[0].extra = vec![(Platform::Kick, "kripp".into())];
         a.me.push("zed".into());
-        let mut line = |p: Platform, name: &str, id: &str, ts: u64| {
+        let line = |p: Platform, name: &str, id: &str, ts: u64| {
             let mut m = archived(id, "yo");
             (m.platform, m.user, m.extra.ts) = (p, "zed".into(), ts);
             a.hist_tx
