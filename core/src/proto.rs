@@ -167,6 +167,19 @@ pub enum Event {
         keys: Vec<String>,
         username: String,
     },
+    /// `chat:origin`: the server posted one leg of a heatsync send and files platform message
+    /// `id` under send `sid` (see [`crate::sendfold`]).
+    Origin {
+        platform: Platform,
+        id: String,
+        sid: String,
+    },
+    /// `chat:origin_broadcast`: another device of this account sent `text` as send `sid`.
+    Announce {
+        sid: String,
+        text: String,
+        at_ms: u64,
+    },
     Ignore,
 }
 
@@ -326,6 +339,8 @@ pub fn parse(raw: &str) -> Event {
                 .unwrap_or_default(),
         ),
         "message-edited" | "message-updated" => feed_edit(&v),
+        "chat:origin" => origin_event(&v),
+        "chat:origin_broadcast" => announce_event(&v),
         "account:changed" => Event::Account,
         "follows:changed" => Event::Follows,
         ty @ ("mute:added" | "mute:removed" | "mute:expired" | "mute:cleared") => {
@@ -595,6 +610,56 @@ fn wire_secs(m: &Value) -> u64 {
     }
 }
 
+/// the same time in ms, only when the wire gave ms (0 = no time, or seconds only).
+fn wire_ms(m: &Value) -> u64 {
+    let t = m.get("timestamp").and_then(Value::as_u64).unwrap_or(0);
+    if t > 100_000_000_000 {
+        t
+    } else {
+        0
+    }
+}
+
+/// a send id off the wire: what the server mints are short plain tokens.
+fn send_id(v: &Value, key: &str) -> String {
+    let s = v.get(key).and_then(Value::as_str).unwrap_or("");
+    if s.len() <= 64
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        s.to_string()
+    } else {
+        String::new()
+    }
+}
+
+fn origin_event(v: &Value) -> Event {
+    let platform = v
+        .get("platform")
+        .and_then(Value::as_str)
+        .and_then(|p| match p {
+            "twitch" => Some(Platform::Twitch),
+            "kick" => Some(Platform::Kick),
+            "youtube" => Some(Platform::Youtube),
+            _ => None,
+        });
+    let id = field(v, "messageId");
+    let sid = send_id(v, "sendId");
+    match platform {
+        Some(platform) if !id.is_empty() && !sid.is_empty() => Event::Origin { platform, id, sid },
+        _ => Event::Ignore,
+    }
+}
+
+fn announce_event(v: &Value) -> Event {
+    let sid = send_id(v, "sendId");
+    let text = field(v, "text");
+    match v.get("ts").and_then(Value::as_u64) {
+        Some(at_ms) if !sid.is_empty() && !text.is_empty() => Event::Announce { sid, text, at_ms },
+        _ => Event::Ignore,
+    }
+}
+
 fn extra_of(m: &Value) -> Extra {
     let flag = |k: &str| m.get(k).and_then(Value::as_bool).unwrap_or(false);
     Extra {
@@ -606,6 +671,8 @@ fn extra_of(m: &Value) -> Extra {
         first: flag("isFirstMsg"),
         highlight: flag("isHighlighted"),
         ts: wire_secs(m),
+        said_ms: wire_ms(m),
+        sid: send_id(m, "_sendId"),
         channel: String::new(),
         local: false,
         send: None,
@@ -1625,7 +1692,11 @@ fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
         badges: Vec::new(),
         reply_to: None,
         note,
-        extra: Extra::default(),
+        extra: Extra {
+            said_ms: wire_ms(m),
+            sid: send_id(m, "_sendId"),
+            ..Extra::default()
+        },
         stream: None,
         content,
         uid: m
@@ -1788,6 +1859,54 @@ pub fn send_youtube(video: &str, text: &str, req: u64) -> String {
 mod tests {
     use super::*;
     use crate::BadgeKind;
+
+    #[test]
+    fn the_servers_word_about_a_send_parses() {
+        assert_eq!(
+            parse(
+                r#"{"type":"chat:origin","origin":"heatsync","platform":"kick","channel":"c","messageId":"m1","sendId":"s-1"}"#
+            ),
+            Event::Origin {
+                platform: Platform::Kick,
+                id: "m1".into(),
+                sid: "s-1".into()
+            }
+        );
+        assert_eq!(
+            parse(
+                r#"{"type":"chat:origin_broadcast","text":"hi","channel":"c","sendId":"s-1","ts":5}"#
+            ),
+            Event::Announce {
+                sid: "s-1".into(),
+                text: "hi".into(),
+                at_ms: 5
+            }
+        );
+        // a frame missing its id, or naming a platform we do not read, says nothing
+        for raw in [
+            r#"{"type":"chat:origin","platform":"kick","messageId":"m1"}"#,
+            r#"{"type":"chat:origin","platform":"tiktok","messageId":"m1","sendId":"s"}"#,
+            r#"{"type":"chat:origin","platform":"kick","messageId":"m1","sendId":"bad id!"}"#,
+            r#"{"type":"chat:origin_broadcast","text":"hi"}"#,
+        ] {
+            assert_eq!(parse(raw), Event::Ignore, "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_youtube_line_carries_its_send_tag_and_time() {
+        let raw = r#"{"type":"youtube:chat","videoId":"v","messages":[{"id":"y1","user":"u","text":"x","timestamp":1700000000123,"_sendId":"s-9"}]}"#;
+        let Event::Batch(es) = parse(raw) else {
+            panic!("batch")
+        };
+        let Event::Chat(l) = &es[0] else {
+            panic!("chat")
+        };
+        assert_eq!(
+            (l.extra.sid.as_str(), l.extra.said_ms),
+            ("s-9", 1_700_000_000_123)
+        );
+    }
 
     #[test]
     fn parses_twitch_message() {
