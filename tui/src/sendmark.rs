@@ -16,6 +16,19 @@ pub(crate) const HOLD_SECS: u64 = 600;
 /// a stand-in is always near the live end: look no further back than this.
 const WINDOW: usize = 64;
 
+/// a fresh send id for one submit: every feed the line goes to carries it, and the server files
+/// each posted leg under it. what the server takes: 1-64 of letters, digits and dashes.
+pub(crate) fn mint() -> String {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    format!(
+        "tui-{:x}-{:x}-{:x}",
+        crate::clock::now_ms().unsigned_abs(),
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
 /// the stand-in row for `text`, sent to `channel` on `platform` as `user`.
 pub(crate) fn stand_in(
     platform: Platform,
@@ -366,6 +379,35 @@ pub(crate) fn lapse(ch: &mut Channel, now: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stand_in_carrying_the_send_id_takes_a_copy_that_names_it_at_any_distance() {
+        let mut ch = Channel::new("x", Platform::Twitch, 100);
+        let mut row = stand_in(Platform::Twitch, "x", "me", "hi", 1);
+        row.extra.sent.as_mut().unwrap().id = "tui-1".into();
+        ch.system(row);
+        // a youtube poll line an hour later, tagged by the poller, with different words' time
+        let mut copy = stand_in(Platform::Youtube, "x", "me", "hi", 3600);
+        (copy.extra.send, copy.extra.sent) = (None, None);
+        copy.extra.sid = "tui-1".into();
+        assert!(ch.meet(copy).is_none(), "folded into the stand-in's row");
+        assert_eq!(ch.messages.len(), 1);
+        let legs = &ch.messages[0].extra.sent.as_ref().unwrap().legs;
+        assert_eq!(legs, &[Platform::Youtube]);
+    }
+
+    #[test]
+    fn a_minted_send_id_is_one_the_server_takes_and_never_repeats() {
+        let (a, b) = (mint(), mint());
+        assert_ne!(a, b);
+        for id in [&a, &b] {
+            assert!((1..=64).contains(&id.len()), "{id}");
+            assert!(
+                id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'),
+                "{id}"
+            );
+        }
+    }
 
     fn tab() -> Channel {
         Channel::new("xqc", Platform::Twitch, 100)

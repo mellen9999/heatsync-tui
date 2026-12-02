@@ -1097,6 +1097,8 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             .map(|m| m.platform)
     });
     let mut went = 0;
+    // one send, one id: every feed it goes to carries it
+    let sid = crate::sendmark::mint();
     for (i, (platform, name)) in legs.iter().enumerate() {
         let leg_reply = reply.clone().filter(|_| match reply_on {
             Some(p) => p == *platform,
@@ -1104,7 +1106,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         });
         // the pictures count once, however many feeds the line went to
         let used = if went == 0 { used.clone() } else { Vec::new() };
-        if send_leg(app, *platform, name, &text, leg_reply, &typed, used) {
+        if send_leg(app, *platform, name, &text, leg_reply, (&typed, &sid), used) {
             went += 1;
         }
     }
@@ -1148,7 +1150,7 @@ fn resend_refused(app: &mut App) {
             &row.extra.channel,
             &row.text,
             None,
-            &row.text,
+            (&row.text, &crate::sendmark::mint()),
             Vec::new(),
         );
         let fan = !row.extra.send_legs.is_empty();
@@ -1233,9 +1235,11 @@ fn send_leg(
     name: &str,
     text: &str,
     reply: Option<String>,
-    typed: &str,
+    row: (&str, &str),
     used: Vec<String>,
 ) -> bool {
+    // the words as typed (the stand-in shows them) and the send's id
+    let (typed, sid) = row;
     let name = name.to_string();
     // kick draws its emotes only from its own token format, on every send path
     let text = if platform == Platform::Kick {
@@ -1247,7 +1251,7 @@ fn send_leg(
         Platform::Twitch => {
             if let Some(client) = app.hs.clone() {
                 send_via_heatsync(app, client, platform, name.clone(), text, reply, used);
-                stand_in(app, platform, &name, typed);
+                stand_in(app, platform, &name, typed, sid);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else {
@@ -1255,7 +1259,7 @@ fn send_leg(
                     Some(tx) => {
                         // a dead sender (auth failed for good) must not look like a send.
                         if tx.send((name.clone(), text, reply)).is_ok() {
-                            stand_in(app, platform, &name, typed);
+                            stand_in(app, platform, &name, typed, sid);
                             record_use(app, &used);
                             app.status = Some(trf("input.status_sent", &[("name", &name)]));
                             true
@@ -1275,12 +1279,12 @@ fn send_leg(
         Platform::Kick => {
             if let Some(client) = app.hs.clone() {
                 send_via_heatsync(app, client, platform, name.clone(), text, reply, used);
-                stand_in(app, platform, &name, typed);
+                stand_in(app, platform, &name, typed, sid);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(ktx) = &app.kick_tx {
                 let _ = ktx.send((name.clone(), text, reply));
-                stand_in(app, platform, &name, typed);
+                stand_in(app, platform, &name, typed, sid);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
@@ -1290,7 +1294,7 @@ fn send_leg(
                     channel: name.clone(),
                     text,
                 });
-                stand_in(app, platform, &name, typed);
+                stand_in(app, platform, &name, typed, sid);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
@@ -1311,7 +1315,7 @@ fn send_leg(
                     channel: name.clone(),
                     text,
                 });
-                stand_in(app, platform, &name, typed);
+                stand_in(app, platform, &name, typed, sid);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
@@ -1325,7 +1329,7 @@ fn send_leg(
 }
 
 /// a line just went out: put its stand-in row in the focused tab, marked pending.
-fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str) {
+fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &str) {
     let who = if platform == Platform::Kick {
         app.me_kick.first()
     } else {
@@ -1333,7 +1337,10 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str) {
     }
     .cloned()
     .unwrap_or_else(|| "you".into());
-    let row = crate::sendmark::stand_in(platform, name, &who, typed, crate::clock::now_secs());
+    let mut row = crate::sendmark::stand_in(platform, name, &who, typed, crate::clock::now_secs());
+    if let Some(sent) = row.extra.sent.as_mut() {
+        sent.id = sid.into();
+    }
     if let Some(ch) = app.channels.get_mut(app.focus) {
         ch.system(row);
     }
