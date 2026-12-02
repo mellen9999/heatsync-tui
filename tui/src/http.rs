@@ -433,6 +433,21 @@ pub fn recent(
     Some(scrollback(page, platform, want))
 }
 
+/// which of a room's lines went out through heatsync, each with its send id (`/api/chat/origins`):
+/// what folds a tab's history into one row per send. a room that cannot be asked has none.
+pub fn origins(platform: Platform, channel: &str) -> Vec<(String, String)> {
+    let got: Option<serde_json::Value> = agent()
+        .get(&format!("{BASE}/api/chat/origins"))
+        .query("platform", platform_q(platform))
+        .query("channel", channel.to_lowercase())
+        .query("limit", "500")
+        .call()
+        .ok()
+        .and_then(|mut r| r.body_mut().read_json().ok());
+    got.map(|v| heatsync_core::proto::origins_from(&v))
+        .unwrap_or_default()
+}
+
 /// one archive row as a scrollback line. it keeps the platform's own message id
 /// (when the row has one): that id is how history and the live copy of one
 /// message are told apart from two messages with the same words.

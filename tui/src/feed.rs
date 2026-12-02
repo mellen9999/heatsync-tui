@@ -47,6 +47,8 @@ pub(crate) struct Hist {
     pub(crate) live: Option<(u64, String)>,
     /// the archive could not be asked: the tab says so instead of opening silently empty.
     pub(crate) failed: bool,
+    /// the room's heatsync sends: (platform message id, send id).
+    pub(crate) origins: Vec<(String, String)>,
 }
 
 /// fetch a channel's recent archive tail on a detached thread — scrollback on
@@ -60,16 +62,18 @@ pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String)
             std::thread::spawn(move || http::twitch_live(&n))
         });
         let got = http::recent(&name, platform, 60);
+        let origins = http::origins(platform, &name);
         let live = ask.and_then(|h| h.join().ok()).flatten();
         let failed = got.is_none();
         let msgs = got.unwrap_or_default();
-        if failed || !msgs.is_empty() {
+        if failed || !msgs.is_empty() || !origins.is_empty() {
             let _ = tx.send(Hist {
                 platform,
                 name,
                 msgs,
                 live,
                 failed,
+                origins,
             });
         }
     });
@@ -124,6 +128,7 @@ pub(crate) fn drain_history(app: &mut App) {
         msgs,
         live,
         failed,
+        origins,
     }) = hist_rx.try_recv()
     {
         if failed {
@@ -142,7 +147,19 @@ pub(crate) fn drain_history(app: &mut App) {
                 .filter(|t| *t > 0)
                 .min()
                 .unwrap_or(0);
-            channels[i].backfill(&name, msgs);
+            // its own lines are yours; its time is what orders it among the copies of a send
+            let msgs = msgs.into_iter().map(|mut m| {
+                m.extra.mine = me.iter().any(|n| m.user.eq_ignore_ascii_case(n));
+                if m.extra.said_ms == 0 {
+                    m.extra.said_ms = m.extra.ts * 1000;
+                }
+                m
+            });
+            channels[i].backfill(&name, msgs.collect());
+            // then what the server says went out through heatsync folds them
+            for (id, sid) in &origins {
+                channels[i].filed(platform, id, sid);
+            }
             if let Some((start, game)) = live {
                 crate::streamrow::start_row(
                     &mut channels[i],
@@ -1269,12 +1286,40 @@ mod tests {
                 msgs: Vec::new(),
                 live: None,
                 failed: true,
+                origins: Vec::new(),
             })
             .unwrap();
         drain_history(&mut a);
         assert_eq!(texts(&a, KICK_TAB).len(), before);
         let said = a.status.as_deref().unwrap_or_default();
         assert!(said.contains("kripp"), "{said:?}");
+    }
+
+    #[test]
+    fn a_tab_opened_later_folds_its_history_by_what_the_server_filed() {
+        let (mut a, _tx) = live();
+        a.channels[0].extra = vec![(Platform::Kick, "kripp".into())];
+        a.me.push("zed".into());
+        let mut line = |p: Platform, name: &str, id: &str, ts: u64| {
+            let mut m = archived(id, "yo");
+            (m.platform, m.user, m.extra.ts) = (p, "zed".into(), ts);
+            a.hist_tx
+                .send(Hist {
+                    platform: p,
+                    name: name.into(),
+                    msgs: vec![m],
+                    live: None,
+                    failed: false,
+                    origins: vec![("t1".into(), "s-1".into()), ("k1".into(), "s-1".into())],
+                })
+                .unwrap();
+        };
+        line(Platform::Twitch, "xqc", "t1", 1_700_000_000);
+        line(Platform::Kick, "kripp", "k1", 1_700_000_001);
+        drain_history(&mut a);
+        let rows = &a.channels[0].messages;
+        assert_eq!(rows.len(), 1, "two feeds' history of one send is one row");
+        assert_eq!(rows[0].extra.sent.as_ref().map(|s| s.legs.len()), Some(2));
     }
 
     #[test]
@@ -1289,6 +1334,7 @@ mod tests {
                 msgs: vec![archived("h1", "one"), archived("h2", "two")],
                 live: None,
                 failed: false,
+                origins: Vec::new(),
             })
             .unwrap();
         drain_history(&mut a);

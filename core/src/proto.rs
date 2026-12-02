@@ -633,6 +633,26 @@ fn send_id(v: &Value, key: &str) -> String {
     }
 }
 
+/// the server's answer to `GET /api/chat/origins`: which platform messages went out through
+/// heatsync, each with the send it belongs to. a row naming no send says nothing a fold can
+/// use and is left out; the list is bounded so a hostile answer cannot flood the book.
+pub fn origins_from(v: &Value) -> Vec<(String, String)> {
+    v.get("origins")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter(|o| o.get("origin").and_then(Value::as_str) == Some("heatsync"))
+                .filter_map(|o| {
+                    let id = field(o, "message_id");
+                    let sid = send_id(o, "send_id");
+                    (!id.is_empty() && !sid.is_empty()).then_some((id, sid))
+                })
+                .take(500)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn origin_event(v: &Value) -> Event {
     let platform = v
         .get("platform")
@@ -1891,6 +1911,18 @@ mod tests {
         ] {
             assert_eq!(parse(raw), Event::Ignore, "{raw}");
         }
+    }
+
+    #[test]
+    fn the_origins_answer_keeps_heatsync_rows_that_name_a_send() {
+        let v: Value = serde_json::from_str(
+            r#"{"origins":[{"message_id":"a","origin":"heatsync","send_id":"s"},
+            {"message_id":"b","origin":"other","send_id":"s"},
+            {"message_id":"c","origin":"heatsync"},{"origin":"heatsync","send_id":"s"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(origins_from(&v), [("a".to_string(), "s".to_string())]);
+        assert!(origins_from(&Value::Null).is_empty());
     }
 
     #[test]
