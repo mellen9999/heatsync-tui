@@ -114,7 +114,8 @@ fn absorb(row: &mut Message, copy: &Message) {
             sent.copies.push(t);
         }
     }
-    if row.id.is_none() {
+    // the row's own id is its own platform's; another feed's copy is kept in `copies` only
+    if row.id.is_none() && row.platform == copy.platform {
         row.id = copy.id.clone();
         row.uid = copy.uid.clone();
     }
@@ -132,8 +133,12 @@ fn absorb(row: &mut Message, copy: &Message) {
     }
 }
 
-/// a plain row becomes the send `sid`.
+/// a plain row becomes the send `sid`; a send the server had not named yet learns its id.
 fn promote(row: &mut Message, sid: &str) {
+    if let Some(sent) = row.extra.sent.as_mut() {
+        sent.id = sid.into();
+        return;
+    }
     let leg = row.platform;
     let copy = self::copy(row);
     row.extra.sent = Some(Sent {
@@ -141,6 +146,26 @@ fn promote(row: &mut Message, sid: &str) {
         legs: vec![leg],
         copies: copy.into_iter().collect(),
     });
+}
+
+/// feed `copy`, a platform's echo of the send `row` stands for, into it.
+pub fn join(row: &mut Message, copy: &Message) {
+    absorb(row, copy);
+}
+
+/// `echo` takes the place of the stand-in `old`: it keeps being the send, now with this feed's
+/// leg answered.
+pub fn took(old: Option<Sent>, echo: &mut Message) {
+    let Some(mut sent) = old else { return };
+    if !sent.legs.contains(&echo.platform) {
+        sent.legs.push(echo.platform);
+    }
+    if let Some(c) = copy(echo) {
+        if !sent.copies.contains(&c) {
+            sent.copies.push(c);
+        }
+    }
+    echo.extra.sent = Some(sent);
 }
 
 impl Channel {

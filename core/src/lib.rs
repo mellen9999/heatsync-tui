@@ -915,7 +915,9 @@ impl Channel {
             if m.extra.channel.is_empty() {
                 m.extra.channel = channel.to_string();
             }
-            cold.push(m);
+            if let Some(m) = self.meet(m) {
+                cold.push(m);
+            }
         }
         self.merge_cold(cold);
     }

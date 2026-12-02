@@ -380,6 +380,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         && !people.is_blocked(l.platform, &heatsync_core::people::key(&l.user))
         && (mentions_any(&l.content, me) || replies_to_me(l.reply_to.as_deref(), me));
     let evented = l.stream.is_some();
+    let mine = l.note.is_none() && me.iter().any(|n| l.user.eq_ignore_ascii_case(n));
     let chan = l.channel.clone();
     // a replayed line that says when it was said goes in by that time, cold
     let said = (!live && l.extra.ts > 0).then_some(l.extra.ts);
@@ -396,6 +397,13 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         extra: Extra {
             ts: said.unwrap_or_else(crate::clock::now_secs),
             channel: chan.clone(),
+            mine,
+            // when the platform did not say, the line was said as it arrived
+            said_ms: if l.extra.said_ms > 0 {
+                l.extra.said_ms
+            } else {
+                crate::clock::now_ms().unsigned_abs()
+            },
             ..l.extra
         },
         emotes: refs,
@@ -422,7 +430,6 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     } else {
         msg
     };
-    let mut msg = msg;
     let ctx = heatsync_core::filter::Ctx {
         me,
         people,
@@ -430,6 +437,13 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         now: crate::clock::now_ms(),
     };
     let ch = &mut channels[i];
+    // a copy of a line already drawn (another feed's, or another device's) joins its row
+    let met = if msg.note.is_none() {
+        ch.meet(msg)
+    } else {
+        Some(msg)
+    };
+    let Some(mut msg) = met else { return };
     msg.extra.look = filters.look(&msg, &ctx, &ch.hidden_users, &mut ch.last_text);
     if said.is_some() {
         // cold: no heat, no unread, no ping; the mentions list still hears of it
@@ -527,6 +541,25 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::Replay(l) => {
                 for l in route(app, l, now) {
                     deliver_replayed(app, l, now);
+                }
+            }
+            ChatEvent::Origin { platform, id, sid } => {
+                // an id names one message anywhere: every tab that reads the platform hears it
+                for c in app
+                    .channels
+                    .iter_mut()
+                    .filter(|c| c.subs().any(|(p, _)| p == platform))
+                {
+                    c.filed(platform, &id, &sid);
+                }
+            }
+            ChatEvent::Announce { sid, text, at_ms } => {
+                for c in app
+                    .channels
+                    .iter_mut()
+                    .filter(|c| c.kind == heatsync_core::TabKind::Channel)
+                {
+                    c.announce(&sid, &text, at_ms);
                 }
             }
             ChatEvent::FollowLive(live) => app.streams.seed_live(live),
@@ -896,6 +929,45 @@ mod tests {
             (heat, unread),
             "cold: no heat, no unread"
         );
+    }
+
+    #[test]
+    fn one_send_posted_elsewhere_is_one_row_however_its_copies_and_the_servers_word_arrive() {
+        let (mut a, tx) = live();
+        a.channels[0].extra = vec![
+            (Platform::Kick, "kripp".into()),
+            (Platform::Youtube, "vid1".into()),
+        ];
+        let sid = "s-1";
+        // the youtube copy carries the poller's tag, the kick copy nothing, the server names kick's
+        frame(
+            &mut a,
+            &tx,
+            r#"{"type":"youtube:chat","videoId":"vid1","messages":[{"id":"y9","user":"zed","text":"yo","timestamp":1700000002000,"_sendId":"s-1"}]}"#,
+        );
+        frame(&mut a, &tx, &kick_live("k9", "zed", "yo"));
+        assert_eq!(
+            a.channels[0].messages.len(),
+            2,
+            "two copies, not yet one send"
+        );
+        frame(
+            &mut a,
+            &tx,
+            &format!(
+                r#"{{"type":"chat:origin","origin":"heatsync","platform":"kick","channel":"kripp","messageId":"k9","sendId":"{sid}"}}"#
+            ),
+        );
+        let rows = &a.channels[0].messages;
+        assert_eq!(rows.len(), 1, "the server's word folds them");
+        let legs = &rows[0].extra.sent.as_ref().expect("a heatsync send").legs;
+        assert_eq!(legs.len(), 2);
+        // the same lines again (a reconnect) are not new rows
+        frame(&mut a, &tx, &kick_live("k9", "zed", "yo"));
+        assert_eq!(a.channels[0].messages.len(), 1);
+        // a stranger's line with the same words is a line of its own
+        frame(&mut a, &tx, &kick_live("k10", "other", "yo"));
+        assert_eq!(a.channels[0].messages.len(), 2);
     }
 
     #[test]

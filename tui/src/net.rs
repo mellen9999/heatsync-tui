@@ -70,6 +70,18 @@ pub fn spawn(subs: Vec<Sub>, token: Option<String>, feed: bool) -> (Receiver<Cha
 #[allow(clippy::large_enum_variant)]
 pub enum ChatEvent {
     Line(proto::ChatLine),
+    /// the server filed a platform message under a heatsync send (see `heatsync_core::sendfold`).
+    Origin {
+        platform: Platform,
+        id: String,
+        sid: String,
+    },
+    /// another device of this account sent these words as a heatsync send.
+    Announce {
+        sid: String,
+        text: String,
+        at_ms: u64,
+    },
     /// a line the server replays (a backlog on every subscribe): drawn like a line, never news.
     Replay(proto::ChatLine),
     /// a mod removed lines (the mod-log note, if any, arrives as a Line).
@@ -164,6 +176,12 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::Cosmetic(ids) => tx.send(ChatEvent::Cosmetic(ids)).is_ok(),
         Event::FeedEdit { id, text, emotes } => {
             tx.send(ChatEvent::FeedEdit { id, text, emotes }).is_ok()
+        }
+        Event::Origin { platform, id, sid } => {
+            tx.send(ChatEvent::Origin { platform, id, sid }).is_ok()
+        }
+        Event::Announce { sid, text, at_ms } => {
+            tx.send(ChatEvent::Announce { sid, text, at_ms }).is_ok()
         }
         Event::Account => tx.send(ChatEvent::Account).is_ok(),
         Event::EmoteChanged { keys, username } => {

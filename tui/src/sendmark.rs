@@ -38,6 +38,9 @@ pub(crate) fn stand_in(
             ts: now,
             channel: channel.to_string(),
             send: Some(SendMark::Pending),
+            sent: Some(heatsync_core::sendfold::Sent::default()),
+            mine: true,
+            said_ms: now.saturating_mul(1000),
             ..Extra::default()
         },
         emotes: None,
@@ -144,7 +147,11 @@ pub(crate) fn settle(ch: &mut Channel, msg: Message) -> Option<Message> {
     // the echo keeps the stand-in's stripe
     let stripe = ch.messages[i].extra.stripe;
     match k {
-        None => ch.messages[i] = msg,
+        None => {
+            let mut msg = msg;
+            heatsync_core::sendfold::took(ch.messages[i].extra.sent.take(), &mut msg);
+            ch.messages[i] = msg;
+        }
         Some(k) => fan::land(&mut ch.messages[i], k, msg),
     }
     ch.messages[i].extra.stripe = stripe;

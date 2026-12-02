@@ -85,14 +85,17 @@ pub(crate) fn refresh(m: &mut Message) {
 /// feed `k`'s echo `msg` lands on the fan row `row`. the first leg's echo is the real line
 /// (its id, badges, colour, emotes) and takes the row's place; another feed's only settles
 /// its leg.
-pub(crate) fn land(row: &mut Message, k: usize, msg: Message) {
+pub(crate) fn land(row: &mut Message, k: usize, mut msg: Message) {
     row.extra.send_legs[k].mark = None;
     if k == 0 {
         let legs = std::mem::take(&mut row.extra.send_legs);
         let sent = row.extra.ts;
+        heatsync_core::sendfold::took(row.extra.sent.take(), &mut msg);
         *row = msg;
         row.extra.send_legs = legs;
         row.extra.ts = sent;
+    } else {
+        heatsync_core::sendfold::join(row, &msg);
     }
     refresh(row);
 }
