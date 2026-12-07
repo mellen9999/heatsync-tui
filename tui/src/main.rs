@@ -146,7 +146,18 @@ fn main() -> io::Result<()> {
         // terminal — which is what a fresh `cargo install` looks like when you
         // check what you just installed.
         Some("--version") | Some("-V") => {
-            println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+            // a person at a terminal sees `beta` after it, reversed; a pipe (the release check, a bug
+            // report script) gets the bare line it always did
+            let beta = if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+                " \x1b[7m beta \x1b[0m"
+            } else {
+                ""
+            };
+            println!(
+                "{} {}{beta}",
+                env!("CARGO_PKG_NAME"),
+                env!("CARGO_PKG_VERSION")
+            );
             return Ok(());
         }
         Some("--help") | Some("-h") | Some("help") => {
