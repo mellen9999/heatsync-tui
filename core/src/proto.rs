@@ -685,7 +685,7 @@ fn extra_of(m: &Value) -> Extra {
     Extra {
         reply_text: m
             .get("replyTo")
-            .map(|r| field(r, "content"))
+            .map(|r| crate::dupe::strip(&field(r, "content")).to_string())
             .unwrap_or_default(),
         action: flag("isAction"),
         first: flag("isFirstMsg"),
@@ -1655,7 +1655,7 @@ fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
 /// "$5.00", passed through as-is).
 fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
     let mut user = field(m, "user");
-    let content = field(m, "text");
+    let content = crate::dupe::strip(&field(m, "text")).to_string();
     let amount = field(m, "amount");
     let note = match m.get("type").and_then(Value::as_str).unwrap_or("message") {
         "superchat" => Some(Note {
@@ -1935,6 +1935,49 @@ mod tests {
         .unwrap();
         assert_eq!(origins_from(&v), [("a".to_string(), "s".to_string())]);
         assert!(origins_from(&Value::Null).is_empty());
+    }
+
+    // a signed-out sender's emote ticket (dupe.rs) never reaches a line, on any platform, in the quote of a reply either
+    #[test]
+    fn a_ticket_comes_off_every_platforms_line_and_the_reply_quote() {
+        use serde_json::json;
+        let tk = " \u{E0100}\u{E0133}\u{E0169}";
+        let twitch = json!({"type": "irc:message", "channel": "c", "message": {"username": "u", "displayName": "U",
+            "content": format!("okayga{tk}"),
+            "replyTo": {"username": "Tar", "content": format!("hey{tk}"), "messageId": "m1"}}});
+        let kick = json!({"type": "kick-chat-message", "data": {"channel": "c", "username": "u",
+            "content": format!("gg{tk} \u{E0000}")}});
+        let yt = json!({"type": "youtube:chat", "videoId": "v",
+            "messages": [{"id": "y1", "user": "u", "text": format!("gg{tk}")}]});
+        let line = |v: &serde_json::Value| match parse(&v.to_string()) {
+            Event::Chat(l) => l,
+            Event::Batch(es) => match es.into_iter().next() {
+                Some(Event::Chat(l)) => l,
+                e => panic!("{e:?}"),
+            },
+            e => panic!("{e:?}"),
+        };
+        let l = line(&twitch);
+        assert_eq!(
+            (l.content.as_str(), l.extra.reply_text.as_str()),
+            ("okayga", "hey")
+        );
+        assert_eq!(
+            line(&kick).content,
+            "gg",
+            "the ticket and the bypass char: both gone"
+        );
+        assert_eq!(line(&yt).content, "gg");
+        for v in [&twitch, &kick, &yt] {
+            let l = line(v);
+            assert!(
+                !l.content
+                    .chars()
+                    .any(|c| ('\u{E0000}'..='\u{E01EF}').contains(&c)),
+                "nothing invisible reaches the screen: {:?}",
+                l.content
+            );
+        }
     }
 
     #[test]

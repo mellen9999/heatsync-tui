@@ -461,7 +461,7 @@ fn archived(platform: Platform, r: ArchiveMsg) -> heatsync_core::Message {
         } else {
             user
         },
-        text: sanitize::clean(&r.message),
+        text: heatsync_core::dupe::strip(&sanitize::clean(&r.message)).to_string(),
         color: None,
         badges: badges_from(r.badges.as_ref()),
         id: r.message_id.filter(|i| !i.is_empty() && i.len() <= 128),
@@ -1079,6 +1079,15 @@ mod tests {
         assert_eq!(id(r#","message_id":"""#), None);
         let long = format!(r#","message_id":"{}""#, "x".repeat(129));
         assert_eq!(id(&long), None);
+    }
+
+    #[test]
+    fn an_archive_row_loses_an_emote_ticket_it_still_carries() {
+        let row: ArchiveMsg = serde_json::from_str(
+            r#"{"platform":"twitch","username":"a","message":"okayga \udb40\udd00\udb40\udd33\udb40\udd69","timestamp":"2026-11-03T10:00:00Z"}"#,
+        )
+        .unwrap();
+        assert_eq!(archived(Platform::Twitch, row).text, "okayga");
     }
 
     #[test]

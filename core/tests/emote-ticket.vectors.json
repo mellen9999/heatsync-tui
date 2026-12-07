@@ -1,0 +1,146 @@
+{
+  "about": [
+    "the emote ticket: a signed-out sender files their picks with the server and the line carries back the number it got,",
+    "as a space and three variation selectors from U+E0100-U+E01EF on its end (twitch keeps at most three after one char,",
+    "kick keeps them, browsers draw them as nothing; youtube not yet proven). n = (a*240 + b)*240 + c for selectors a b c.",
+    "wire order: [\\x01ACTION ]text[ TICKET][ U+E0000][\\x01]. strip: what every client does to every line it reads, for every",
+    "platform, before showing, copying, quoting, searching or matching it. put: what a sender does to a wire. every case runs on every client."
+  ],
+  "space": 13824000,
+  "strip": [
+    {
+      "name": "a plain line",
+      "wire": "hello chat",
+      "text": "hello chat",
+      "ticket": null
+    },
+    {
+      "name": "the smallest ticket",
+      "wire": "hello 󠄀󠄀󠄀",
+      "text": "hello",
+      "ticket": 0
+    },
+    {
+      "name": "the largest ticket",
+      "wire": "KEKW 󠇯󠇯󠇯",
+      "text": "KEKW",
+      "ticket": 13823999
+    },
+    {
+      "name": "a ticket in the middle of its range",
+      "wire": "gachiW in the chat 󠅷󠇯󠇯",
+      "text": "gachiW in the chat",
+      "ticket": 6911999
+    },
+    {
+      "name": "a ticket then the dup-bypass char with its space",
+      "wire": "okayga 󠄀󠄳󠅩 󠀀",
+      "text": "okayga",
+      "ticket": 12345
+    },
+    {
+      "name": "a ticket then a bare dup-bypass char",
+      "wire": "okayga 󠄀󠄳󠅩󠀀",
+      "text": "okayga",
+      "ticket": 12345
+    },
+    {
+      "name": "a /me with a ticket",
+      "wire": "\u0001ACTION waves 󠄀󠄀󠅍\u0001",
+      "text": "\u0001ACTION waves\u0001",
+      "ticket": 77
+    },
+    {
+      "name": "a /me with a ticket and the dup-bypass char",
+      "wire": "\u0001ACTION waves 󠄀󠄀󠅍 󠀀\u0001",
+      "text": "\u0001ACTION waves\u0001",
+      "ticket": 77
+    },
+    {
+      "name": "the dup-bypass char alone",
+      "wire": "same line again 󠀀",
+      "text": "same line again",
+      "ticket": null
+    },
+    {
+      "name": "two selectors are not a ticket",
+      "wire": "hi 󠄀󠄁",
+      "text": "hi 󠄀󠄁",
+      "ticket": null
+    },
+    {
+      "name": "four selectors are not a ticket",
+      "wire": "hi 󠄀󠄁󠄂󠄃",
+      "text": "hi 󠄀󠄁󠄂󠄃",
+      "ticket": null
+    },
+    {
+      "name": "three selectors with no space before them are not a ticket",
+      "wire": "hi󠄀󠄁󠄂",
+      "text": "hi󠄀󠄁󠄂",
+      "ticket": null
+    },
+    {
+      "name": "a ticket that is not at the end is left alone",
+      "wire": "hi 󠄀󠄀󠄅 there",
+      "text": "hi 󠄀󠄀󠄅 there",
+      "ticket": null
+    },
+    {
+      "name": "an emoji with its own selector is left alone",
+      "wire": "love it ❤️",
+      "text": "love it ❤️",
+      "ticket": null
+    },
+    {
+      "name": "a cjk character with its ideographic selector is left alone",
+      "wire": "葛󠄀",
+      "text": "葛󠄀",
+      "ticket": null
+    },
+    {
+      "name": "an empty line",
+      "wire": "",
+      "text": "",
+      "ticket": null
+    }
+  ],
+  "put": [
+    {
+      "name": "a plain line",
+      "wire": "hello chat",
+      "ticket": 0,
+      "want": "hello chat 󠄀󠄀󠄀"
+    },
+    {
+      "name": "before the dup-bypass char with its space",
+      "wire": "okayga 󠀀",
+      "ticket": 12345,
+      "want": "okayga 󠄀󠄳󠅩 󠀀"
+    },
+    {
+      "name": "before a bare dup-bypass char",
+      "wire": "okayga󠀀",
+      "ticket": 12345,
+      "want": "okayga 󠄀󠄳󠅩󠀀"
+    },
+    {
+      "name": "inside the /me wrapper",
+      "wire": "\u0001ACTION waves\u0001",
+      "ticket": 13823999,
+      "want": "\u0001ACTION waves 󠇯󠇯󠇯\u0001"
+    },
+    {
+      "name": "inside the /me wrapper, before the dup-bypass char",
+      "wire": "\u0001ACTION waves 󠀀\u0001",
+      "ticket": 240,
+      "want": "\u0001ACTION waves 󠄀󠄁󠄀 󠀀\u0001"
+    },
+    {
+      "name": "a kick wire with an emote token",
+      "wire": "[emote:37226:KEKW] gg",
+      "ticket": 57600,
+      "want": "[emote:37226:KEKW] gg 󠄁󠄀󠄀"
+    }
+  ]
+}
