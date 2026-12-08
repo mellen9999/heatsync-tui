@@ -2180,8 +2180,10 @@ mod alt_tests {
         let mut a = crate::special::tests::app();
         let key = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT);
         a.alerts.tmux = false;
-        assert_eq!(a.alerts.bell, Bell::Away, "away by default");
+        assert_eq!(a.alerts.bell, Bell::Off, "silent by default");
         assert!(a.alerts.title && !a.alerts.notify, "notify is opt-in");
+        handle_key(&mut a, key('A'));
+        assert_eq!(a.alerts.bell, Bell::Away);
         handle_key(&mut a, key('A'));
         assert_eq!(a.alerts.bell, Bell::Always);
         assert_eq!(a.status.as_deref(), Some("ping bell always on"));

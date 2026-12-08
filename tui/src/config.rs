@@ -85,7 +85,7 @@ pub struct Config {
     pub tab_list: bool,
     /// halloween and christmas emotes lead the list in october and december (`holiday_emotes_first=on`; off by default, so only the on is written).
     pub holiday_first: bool,
-    /// when a ping rings the terminal bell (`mention_bell=off|always`; away by default, so only the others are written).
+    /// when a ping rings the terminal bell (`mention_bell=away|always`; off by default, like twitch, 7tv and ffz, so only the others are written).
     pub mention_bell: crate::alert::Bell,
     /// a ping flashes the window title while the window is away (`mention_title=off`; on by default).
     pub mention_title: bool,
@@ -300,7 +300,7 @@ pub(crate) fn parse(text: &str) -> Config {
         personal_emotes: true,
         tab_list: false,
         holiday_first: false,
-        mention_bell: crate::alert::Bell::Away,
+        mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         mention_notify: false,
         channels: Vec::new(),
@@ -473,7 +473,7 @@ pub fn save(cfg: &Config) {
         if cfg.holiday_first {
             out.push_str("holiday_emotes_first=on\n");
         }
-        if cfg.mention_bell != crate::alert::Bell::Away {
+        if cfg.mention_bell != crate::alert::Bell::Off {
             out.push_str(&format!("mention_bell={}\n", cfg.mention_bell.as_str()));
         }
         if !cfg.mention_title {
@@ -598,7 +598,8 @@ mod tests {
         let d = parse("");
         assert_eq!(
             (d.mention_bell, d.mention_title, d.mention_notify),
-            (Bell::Away, true, false)
+            (Bell::Off, true, false),
+            "no bell until someone turns it on, like twitch, 7tv and ffz"
         );
         let c = parse("mention_bell=always\nmention_title=off\nmention_notify=on\n");
         assert_eq!(
@@ -606,10 +607,11 @@ mod tests {
             (Bell::Always, false, true)
         );
         assert_eq!(parse("mention_bell=off\n").mention_bell, Bell::Off);
+        assert_eq!(parse("mention_bell=away\n").mention_bell, Bell::Away);
         let junk = parse("mention_bell=loud\nmention_title=maybe\nmention_notify=sure\n");
         assert_eq!(
             (junk.mention_bell, junk.mention_title, junk.mention_notify),
-            (Bell::Away, true, false)
+            (Bell::Off, true, false)
         );
     }
 

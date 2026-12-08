@@ -153,7 +153,7 @@ links: in the message cursor (`v`), `o` lists the links of the line, each with t
 timestamps: `t` shows the time before each line, `H` picks how it reads: 24h (`14:05`, default) or 12h (`2:05pm`), the site's two choices, kept in `~/.config/heatsync/config` (`timestamp_format=12h`). every visible row redraws at once; the stamp is always the same width.
 
 a ping (a line that names you or replies to you, or a rule your account matched) can reach you outside the window. it only ever happens for a line that just arrived, never for the backlog a tab loads, and never for your own lines. kept in `~/.config/heatsync/config`:
-- `A` bell: away (default, rings the terminal bell once, at most one a second, only while the window is not focused) → always → off (`mention_bell=`)
+- `A` bell: off (default, like twitch, 7tv and ffz) → away (rings the terminal bell once, at most one a second, only while the window is not focused) → always (`mention_bell=`)
 - `W` title: while the window is not focused the title reads `(3) heatsync`, counting pings, and the old title comes back when you return (on by default, `mention_title=off`)
 - `D` notification: asks the terminal for a desktop notification, "name pinged you in #channel" plus the line, at most one every 3 seconds. off by default because not every terminal answers it: foot, ghostty and wezterm take `OSC 777`, iterm2 `OSC 9`, kitty `OSC 99`; one that doesn't just ignores it (`mention_notify=on`). a whisper or dm says only who it came from, never its words.
 

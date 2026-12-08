@@ -128,7 +128,7 @@ pub struct Alerts {
 impl Default for Alerts {
     fn default() -> Self {
         Alerts {
-            bell: Bell::Away,
+            bell: Bell::Off,
             title: true,
             notify: false,
             away: false,
