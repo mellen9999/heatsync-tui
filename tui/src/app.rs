@@ -118,7 +118,7 @@ pub(crate) struct App {
     pub(crate) twelve: bool,
     /// a line of only emotes draws them twice as big (`B`, persisted).
     pub(crate) big_lines: bool,
-    /// every other message on a gray stripe (`zebra=`, persisted, on by default).
+    /// every other message on a gray stripe (`zebra=`, persisted, off by default).
     pub(crate) zebra: bool,
     /// the number after a tab's name (`tab_counter=`, persisted, off by default).
     pub(crate) tab_counter: crate::tablabel::Counter,

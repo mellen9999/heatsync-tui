@@ -30,7 +30,7 @@ mod tests {
     #[test]
     fn every_setting_and_the_people_file_reach_the_app() {
         let cfg = crate::config::parse(
-            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=off\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\n",
+            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\n",
         );
         let people = People::parse(
             "block twitch:troll\nmute kick:pest -\nrules [{\"id\":\"a\",\"enabled\":true,\"scope\":\"all\",\"action\":\"hide\",\"match\":{\"type\":\"keyword\",\"value\":\"spoiler\"}}]\n",
@@ -39,7 +39,7 @@ mod tests {
         // what the live builder leaves
         a.filters = Default::default();
         a.people = Default::default();
-        a.zebra = true;
+        a.zebra = false;
         a.tab_counter = Default::default();
         a.alerts = Default::default();
         // the one global: knock it down, and the config's `readable` (on by default) must put it back
@@ -53,7 +53,7 @@ mod tests {
             "the alert switches reached the app"
         );
         assert!(a.filters.bots && a.filters.cmds && a.filters.dupes);
-        assert!(!a.zebra && a.tab_list && a.twelve);
+        assert!(a.zebra && a.tab_list && a.twelve);
         assert!(a.people.blocked("twitch:troll"));
         assert!(a.people.muted("kick:pest", 0));
         assert!(!a.rules.is_empty(), "the word rule reached the app");

@@ -65,8 +65,8 @@ pub struct Config {
     /// a click on a link or a name acts on it where the terminal reports clicks (`mouse=on` opts in; off by
     /// default, because asking for clicks stops a plain drag selecting text, so only the on is written).
     pub mouse: bool,
-    /// every other message sits on a gray stripe (`zebra=off` turns it off; on by
-    /// default, so only the off is written).
+    /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
+    /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
     /// a dark name colour is lifted until it reads on the zebra stripe (`readable=off` turns it off;
     /// on by default, like the desktop app, so only the off is written).
@@ -290,7 +290,7 @@ pub(crate) fn parse(text: &str) -> Config {
         twelve: false,
         big_lines: false,
         badge_pics: true,
-        zebra: true,
+        zebra: false,
         mouse: false,
         readable: true,
         tab_counter: Default::default(),
@@ -446,8 +446,8 @@ pub fn save(cfg: &Config) {
         if !cfg.badge_pics {
             out.push_str("badges=letters\n");
         }
-        if !cfg.zebra {
-            out.push_str("zebra=off\n");
+        if cfg.zebra {
+            out.push_str("zebra=on\n");
         }
         if cfg.mouse {
             out.push_str("mouse=on\n");
@@ -519,6 +519,26 @@ mod tests {
         assert_eq!(parse("tab_counter=unread\n").tab_counter, Counter::Unread);
         assert_eq!(parse("tab_counter=heat\n").tab_counter, Counter::Heat);
         assert_eq!(parse("tab_counter=loud\n").tab_counter, Counter::Off);
+    }
+
+    #[test]
+    fn the_stripe_is_off_unless_the_config_says_on() {
+        assert!(
+            !parse("").zebra,
+            "chat reads like twitch, 7tv and ffz out of the box"
+        );
+        assert!(
+            parse("zebra=on\n").zebra,
+            "a stripe someone turned on is theirs to keep"
+        );
+        assert!(
+            !parse("zebra=off\n").zebra,
+            "an old config that turned it off still reads off"
+        );
+        assert!(
+            !parse("zebra=maybe\n").zebra,
+            "no word at all leaves the default"
+        );
     }
 
     #[test]

@@ -670,7 +670,7 @@ pub(crate) mod tests {
             twelve: false,
             big_lines: false,
             badges: crate::badgepics::BadgePics::new(true),
-            zebra: true,
+            zebra: false,
             tab_counter: Default::default(),
             filters: Default::default(),
             people: Default::default(),

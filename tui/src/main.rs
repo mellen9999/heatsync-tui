@@ -520,7 +520,7 @@ fn build_live(
         twelve: false,
         big_lines,
         badges: badgepics::BadgePics::new(true),
-        zebra: true,
+        zebra: false,
         tab_counter: Default::default(),
         filters: Default::default(),
         people: Default::default(),
