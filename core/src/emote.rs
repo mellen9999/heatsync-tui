@@ -156,7 +156,8 @@ pub fn picture_of(url: &str) -> String {
 /// the /api/channel/:c/emotes envelope (only the bits we need).
 #[derive(Debug, Deserialize)]
 pub struct EmoteSetResponse {
-    #[serde(default)]
+    /// flagged rows never get this far: [`crate::cw`] drops them as the answer is read.
+    #[serde(default, deserialize_with = "crate::cw::emotes")]
     pub emotes: Vec<Emote>,
     /// the server could not reach a provider and sent what it had: the list is
     /// missing that provider's emotes, so it must not replace a good set.
@@ -243,13 +244,14 @@ fn owner_sig(rows: &[Emote]) -> Vec<(String, String)> {
 }
 
 /// the channel owner's own heatsync emotes (`/api/emotes/user/<channel>`) →
-/// emotes. lenient per row: a row with no name or url is dropped, a missing
+/// emotes. lenient per row: a flagged row, or one with no name or url, is dropped, a missing
 /// provider is an upload, a root-relative url is anchored on `base`.
 pub fn owner_list(v: &serde_json::Value, base: &str) -> Vec<Emote> {
     let Some(rows) = v.get("emotes").and_then(|e| e.as_array()) else {
         return Vec::new();
     };
     rows.iter()
+        .filter(|r| !crate::cw::flagged(r))
         .filter_map(|r| {
             let s = |k: &str| r.get(k).and_then(|x| x.as_str()).filter(|x| !x.is_empty());
             let name = s("name")?;

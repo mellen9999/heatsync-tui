@@ -63,13 +63,14 @@ pub fn parse_slots(v: &Value) -> Vec<Slot> {
 }
 
 /// `GET /api/cli/emotes` → the emotes as pictures, for Tab. a row with no usable
-/// name or no https / root-relative url is dropped; the list is capped.
+/// name or no https / root-relative url is dropped, and so is a content-flagged one (core::cw); the list is capped.
 pub fn parse_own(v: &Value, base: &str) -> Vec<Emote> {
     v.get("emotes")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .take(MAX_ROWS)
+        .filter(|r| !heatsync_core::cw::flagged(r))
         .filter_map(|r| {
             let s = |k: &str| r.get(k).and_then(Value::as_str).filter(|x| !x.is_empty());
             let name: String = s("custom_name")
@@ -647,6 +648,17 @@ mod tests {
             ("https://h.test/uploads/e/mine.webp", "hs")
         );
         assert!(parse_own(&json!({}), "x").is_empty());
+        // your own flagged emote is not drawn or offered either: no opt-in is read here
+        let v = json!({"emotes": [
+            {"custom_name": "Raw", "url": "https://c/1.webp", "nsfw_flagged": true},
+            {"custom_name": "Cats", "url": "https://c/2.webp", "mod_flagged_categories": ["gore"]},
+            {"custom_name": "Wire", "url": "https://c/3.webp", "cw_cats": ["sexual"]},
+            {"custom_name": "Fine", "url": "https://c/4.webp", "nsfw_flagged": false, "mod_flagged_categories": []}]});
+        let got = parse_own(&v, "https://h.test");
+        assert_eq!(
+            got.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+            ["Fine"]
+        );
         assert!(parse_own(&json!({"emotes": 5}), "x").is_empty());
     }
 

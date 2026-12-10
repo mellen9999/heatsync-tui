@@ -68,6 +68,13 @@ pub fn global_emotes() -> Option<EmoteSet> {
     Some(EmoteSet::from_global_list(resp.emotes))
 }
 
+/// `/api/emote-flags?p=7tv`: which of these 7tv emote ids heatsync flags (`{flags, gone}`, clean ids
+/// absent). `None` on any failure, a 503 `flags_unavailable` included: the caller then draws none of them.
+pub fn emote_flags(ids: &[&str]) -> Option<serde_json::Value> {
+    let url = format!("{BASE}/api/emote-flags?p=7tv&ids={}", ids.join(","));
+    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+}
+
 /// `/api/paints` for a batch of paint-space ids (<=50): heatsync paint specs
 /// and picked name colors. `None` on any failure so the caller retries.
 pub fn paints(ids: &[String]) -> Option<serde_json::Value> {

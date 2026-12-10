@@ -14,6 +14,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use heatsync_core::cw;
 use heatsync_core::emote::Emote;
 use heatsync_core::entitle;
 use heatsync_core::personal::Ev;
@@ -332,11 +333,22 @@ fn set(id: &str) -> Option<Vec<Emote>> {
                 .limit(MAX_BODY)
                 .read_json()
                 .ok()?;
-            entitle::set_emotes(&v, id)
+            entitle::set_emotes(&v, id).and_then(clear)
         }
         Err(ureq::Error::StatusCode(404)) => Some(Vec::new()),
         Err(_) => None,
     }
+}
+
+/// the set minus what heatsync flags (`/api/emote-flags`, the one batched read of its scan and its
+/// moderation). no answer = no set: nothing of it is held or drawn until the read works.
+fn clear(emotes: Vec<Emote>) -> Option<Vec<Emote>> {
+    let ids = cw::ask_ids(&emotes);
+    if ids.is_empty() {
+        return Some(Vec::new());
+    }
+    let answer = http::emote_flags(&ids)?;
+    cw::clear(emotes, &answer)
 }
 
 #[cfg(test)]

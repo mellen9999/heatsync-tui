@@ -468,8 +468,14 @@ fn refs_from(v: Option<&Value>, kind: emote::RefKind) -> Vec<Emote> {
     map.iter()
         .take(MAX_REFS)
         .filter_map(|(name, r)| {
+            // a flagged ref is a stub whatever else it carries: never a picture (core::cw)
             let url = match r.get("url").and_then(Value::as_str) {
-                Some(u) if r.get("gone").and_then(Value::as_bool) != Some(true) => u,
+                Some(u)
+                    if r.get("gone").and_then(Value::as_bool) != Some(true)
+                        && !crate::cw::flagged(r) =>
+                {
+                    u
+                }
                 _ if kind == emote::RefKind::Pick => return Emote::gone(name),
                 _ => return None,
             };
@@ -2125,6 +2131,36 @@ mod tests {
             l.emotes.iter().find(|e| e.name == "Pog").unwrap().url,
             "https://cdn.hs/p.webp"
         );
+    }
+
+    #[test]
+    fn a_flagged_ref_is_never_a_picture_even_with_a_url() {
+        let l = chat(
+            r##"{"type":"irc:message","channel":"c","message":{"username":"u","content":"A B C D Ok",
+            "emote_refs":{"A":{"url":"https://cdn.hs/a.webp","cw_cats":["sexual"]},
+                          "B":{"url":"https://cdn.hs/b.webp","nsfw":true}},
+            "hsEmotes":{"C":{"url":"https://cdn.hs/c.webp","cw_cats":["gore"]},
+                        "D":{"url":"https://cdn.hs/d.webp","cw":"hate"},
+                        "Ok":{"url":"https://cdn.hs/o.webp","cw_cats":[]}}}}"##,
+        );
+        let kind = |n: &str| l.emotes.iter().find(|e| e.name == n).map(|e| e.kind);
+        assert_eq!(
+            kind("A"),
+            Some(emote::RefKind::Gone),
+            "a flagged pick is a taken-down one"
+        );
+        assert_eq!(kind("B"), Some(emote::RefKind::Gone));
+        assert_eq!(kind("C"), None);
+        assert_eq!(kind("D"), None);
+        assert_eq!(
+            kind("Ok"),
+            Some(emote::RefKind::Sender),
+            "an unflagged ref draws as before"
+        );
+        assert!(l
+            .emotes
+            .iter()
+            .all(|e| !e.url.is_empty() || e.kind == emote::RefKind::Gone));
     }
 
     #[test]

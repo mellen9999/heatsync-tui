@@ -13,6 +13,7 @@ pub mod chain;
 pub mod clip;
 pub mod cmds;
 pub mod complete;
+pub mod cw;
 pub mod dupe;
 pub mod edit;
 pub mod emote;

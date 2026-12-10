@@ -75,6 +75,10 @@ pub fn event(kind: &str, body: &Value) -> Option<Ev> {
 /// 256 on its data.
 fn emote_of(v: &Value) -> Option<Emote> {
     let id = v.get("id")?.as_str().filter(|i| valid_id(i))?;
+    // 7tv's own flag: a flagged emote never reaches the line (heatsync's flags are asked next, in the reader)
+    if crate::cw::stv_flagged(v) {
+        return None;
+    }
     let name = v.get("name")?.as_str()?;
     let flag = |o: Option<&Value>| o.and_then(|f| f.as_u64()).unwrap_or(0);
     let data = v.get("data");
@@ -221,6 +225,18 @@ mod tests {
         let got = set_emotes(&json!({"id": "S1", "emotes": rows}), "S1").unwrap();
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].name, "Ok");
+        // 7tv's own sexual flag keeps an emote out of the set
+        let mut lewd = row("A2", "Lewd");
+        lewd["data"]["flags"] = json!(1 << 16);
+        let got = set_emotes(
+            &json!({"id": "S1", "emotes": [lewd, row("A3", "Fine")]}),
+            "S1",
+        )
+        .unwrap();
+        assert_eq!(
+            got.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+            ["Fine"]
+        );
         // a url in the payload is never used
         let mut r = row("A1", "Kek");
         r["data"]["host"]["url"] = json!("//evil.example/x");
