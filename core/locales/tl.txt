@@ -542,6 +542,7 @@ draw.h_card=user card
 keys.card=sa message cursor, binubuksan ng c ang card ng nagpadala (c o esc para bumalik)
 proto.yt_not_live=youtube: hindi live ngayon
 proto.yt_chat_off=youtube: patay ang chat
+proto.yt_upcoming=youtube: hindi pa live, bukas ang chat
 copy.name=nakopya ang pangalan
 copy.link=nakopya ang link
 draw.h_copy_name=kopyahin ang pangalan

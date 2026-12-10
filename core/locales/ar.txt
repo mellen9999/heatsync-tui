@@ -542,6 +542,7 @@ draw.h_card=بطاقة المستخدم
 keys.card=في مؤشر الرسائل، c يفتح بطاقة المرسل (c أو esc للعودة)
 proto.yt_not_live=youtube: لا بث مباشر الآن
 proto.yt_chat_off=youtube: الدردشة متوقفة
+proto.yt_upcoming=youtube: لم يبدأ البث بعد، الدردشة مفتوحة
 copy.name=تم نسخ الاسم
 copy.link=تم نسخ الرابط
 draw.h_copy_name=نسخ الاسم

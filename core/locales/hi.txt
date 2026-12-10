@@ -542,6 +542,7 @@ draw.h_card=यूज़र कार्ड
 keys.card=संदेश कर्सर में c भेजने वाले का कार्ड खोलता है (c या esc से वापस)
 proto.yt_not_live=youtube: अभी लाइव नहीं
 proto.yt_chat_off=youtube: चैट बंद है
+proto.yt_upcoming=youtube: अभी लाइव नहीं हुआ, चैट खुली है
 copy.name=नाम कॉपी हुआ
 copy.link=लिंक कॉपी हुआ
 draw.h_copy_name=नाम कॉपी करो

@@ -1637,6 +1637,12 @@ fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
             tr("proto.yt_chat_off").to_string(),
             String::new(),
         ),
+        // chat is connected, the broadcast has not started
+        "upcoming" => (
+            NoteKind::Notice,
+            tr("proto.yt_upcoming").to_string(),
+            String::new(),
+        ),
         _ => return None,
     };
     note_line(
@@ -3380,6 +3386,19 @@ mod tests {
                 );
                 assert_eq!(l.channel, "@mellen");
                 assert_eq!(l.note.unwrap().what, tr("proto.yt_not_live"));
+            }
+            e => panic!("{e:?}"),
+        }
+        let wait = r#"{"type":"youtube:status","videoId":"vid123abc","channelId":"@mellen","status":"upcoming"}"#;
+        match parse(wait) {
+            Event::YtStatus {
+                video,
+                status,
+                line: Some(l),
+                ..
+            } => {
+                assert_eq!((video.as_str(), status.as_str()), ("vid123abc", "upcoming"));
+                assert_eq!(l.note.unwrap().what, tr("proto.yt_upcoming"));
             }
             e => panic!("{e:?}"),
         }

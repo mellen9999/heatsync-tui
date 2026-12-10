@@ -542,6 +542,7 @@ draw.h_card=felhasználói kártya
 keys.card=az üzenetkurzorban a c megnyitja a küldő kártyáját (c vagy esc visszalép)
 proto.yt_not_live=youtube: most nem él
 proto.yt_chat_off=youtube: a chat ki van kapcsolva
+proto.yt_upcoming=youtube: még nem él, a chat nyitva van
 copy.name=név másolva
 copy.link=link másolva
 draw.h_copy_name=név másolása

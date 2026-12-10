@@ -542,6 +542,7 @@ draw.h_card=유저 카드
 keys.card=메시지 커서에서 c 는 보낸 사람의 카드를 연다 (c 또는 esc 로 돌아감)
 proto.yt_not_live=youtube: 지금 라이브 아님
 proto.yt_chat_off=youtube: 채팅이 꺼져 있어요
+proto.yt_upcoming=youtube: 아직 라이브 전, 채팅은 열려 있음
 copy.name=이름 복사됨
 copy.link=링크 복사됨
 draw.h_copy_name=이름 복사

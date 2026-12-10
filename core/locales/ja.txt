@@ -542,6 +542,7 @@ draw.h_card=ユーザーカード
 keys.card=メッセージカーソルで c を押すと送信者のカードを開く (c か esc で戻る)
 proto.yt_not_live=youtube: 現在配信中ではありません
 proto.yt_chat_off=youtube: チャットはオフです
+proto.yt_upcoming=youtube: まだ配信前、チャットは開いています
 copy.name=名前をコピーした
 copy.link=リンクをコピーした
 draw.h_copy_name=名前をコピー

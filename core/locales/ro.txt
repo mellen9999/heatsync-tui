@@ -542,6 +542,7 @@ draw.h_card=cardul utilizatorului
 keys.card=în cursorul de mesaje, c deschide cardul expeditorului (c sau esc înapoi)
 proto.yt_not_live=youtube: nu e live acum
 proto.yt_chat_off=youtube: chatul e oprit
+proto.yt_upcoming=youtube: încă nu e live, chatul este deschis
 copy.name=nume copiat
 copy.link=link copiat
 draw.h_copy_name=copiază numele

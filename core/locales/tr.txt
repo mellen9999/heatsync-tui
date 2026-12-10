@@ -542,6 +542,7 @@ draw.h_card=kullanıcı kartı
 keys.card=mesaj imlecinde c gönderenin kartını açar (c veya esc geri döner)
 proto.yt_not_live=youtube: şu an canlı değil
 proto.yt_chat_off=youtube: sohbet kapalı
+proto.yt_upcoming=youtube: henüz canlı değil, sohbet açık
 copy.name=ad kopyalandı
 copy.link=link kopyalandı
 draw.h_copy_name=adı kopyala

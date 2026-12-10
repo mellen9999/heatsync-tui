@@ -542,6 +542,7 @@ draw.h_card=käyttäjäkortti
 keys.card=viestikursorissa c avaa lähettäjän kortin (c tai esc palaa)
 proto.yt_not_live=youtube: ei livenä juuri nyt
 proto.yt_chat_off=youtube: chat on pois päältä
+proto.yt_upcoming=youtube: ei vielä livenä, chat on auki
 copy.name=nimi kopioitu
 copy.link=linkki kopioitu
 draw.h_copy_name=kopioi nimi

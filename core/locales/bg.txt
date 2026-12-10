@@ -542,6 +542,7 @@ draw.h_card=карта на потребителя
 keys.card=в курсора за съобщения c отваря картата на автора (c или esc връща)
 proto.yt_not_live=youtube: не е на живо в момента
 proto.yt_chat_off=youtube: чатът е изключен
+proto.yt_upcoming=youtube: още не е на живо, чатът е отворен
 copy.name=името е копирано
 copy.link=линкът е копиран
 draw.h_copy_name=копирай името

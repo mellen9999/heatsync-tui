@@ -542,6 +542,7 @@ draw.h_card=karta uživatele
 keys.card=v kurzoru zpráv c otevře kartu odesílatele (c nebo esc zpět)
 proto.yt_not_live=youtube: teď není živě
 proto.yt_chat_off=youtube: chat je vypnutý
+proto.yt_upcoming=youtube: ještě není živě, chat je otevřený
 copy.name=jméno zkopírováno
 copy.link=odkaz zkopírován
 draw.h_copy_name=kopírovat jméno

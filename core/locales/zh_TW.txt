@@ -542,6 +542,7 @@ draw.h_card=使用者卡片
 keys.card=在訊息游標中,c 開啟發送者的名片 (c 或 esc 返回)
 proto.yt_not_live=youtube: 目前未開播
 proto.yt_chat_off=youtube: 聊天已關閉
+proto.yt_upcoming=youtube: 尚未開播，聊天室已開放
 copy.name=已複製名稱
 copy.link=已複製連結
 draw.h_copy_name=複製名稱

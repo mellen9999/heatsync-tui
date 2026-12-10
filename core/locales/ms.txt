@@ -542,6 +542,7 @@ draw.h_card=kad pengguna
 keys.card=dalam kursor mesej, c membuka kad penghantar (c atau esc kembali)
 proto.yt_not_live=youtube: tidak live sekarang
 proto.yt_chat_off=youtube: sembang dimatikan
+proto.yt_upcoming=youtube: belum live, sembang dibuka
 copy.name=nama disalin
 copy.link=pautan disalin
 draw.h_copy_name=salin nama

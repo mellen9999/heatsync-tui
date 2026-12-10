@@ -542,6 +542,7 @@ draw.h_card=användarkort
 keys.card=i meddelandemarkören öppnar c avsändarens kort (c eller esc går tillbaka)
 proto.yt_not_live=youtube: inte live just nu
 proto.yt_chat_off=youtube: chatten är av
+proto.yt_upcoming=youtube: inte live än, chatten är öppen
 copy.name=namn kopierat
 copy.link=länk kopierad
 draw.h_copy_name=kopiera namn

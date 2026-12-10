@@ -542,6 +542,7 @@ draw.h_card=כרטיס משתמש
 keys.card=בסמן ההודעות, c פותח את כרטיס השולח (c או esc חוזר)
 proto.yt_not_live=youtube: לא בלייב כרגע
 proto.yt_chat_off=youtube: הצ׳אט כבוי
+proto.yt_upcoming=youtube: עוד לא בלייב, הצ'אט פתוח
 copy.name=השם הועתק
 copy.link=הקישור הועתק
 draw.h_copy_name=העתק שם

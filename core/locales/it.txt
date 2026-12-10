@@ -542,6 +542,7 @@ draw.h_card=scheda utente
 keys.card=nel cursore dei messaggi, c apre la scheda di chi ha scritto (c o esc torna)
 proto.yt_not_live=youtube: non live ora
 proto.yt_chat_off=youtube: la chat è spenta
+proto.yt_upcoming=youtube: non ancora live, la chat è aperta
 copy.name=nome copiato
 copy.link=link copiato
 draw.h_copy_name=copia nome

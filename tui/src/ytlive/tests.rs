@@ -109,3 +109,18 @@ fn a_tab_that_closed_is_not_asked_for() {
     y.note("@off", "", "not-live", now);
     assert_eq!(y.due(&[], now + RETRY), None);
 }
+
+#[test]
+fn a_waiting_room_is_a_chat_the_tab_is_in_and_is_not_asked_again() {
+    let (mut y, now) = (YtLive::default(), t0());
+    // youtube's scheduled broadcast: chat open, not started. a send names its video, and the tab is
+    // not "waiting for a stream": connected comes by itself when the show starts
+    assert!(y.note("@mellen", "vid12345678", "upcoming", now));
+    assert_eq!(y.video("@mellen"), Some("vid12345678"));
+    assert_eq!(y.due(&["@mellen"], now + SLOW * 2), None);
+    assert!(
+        y.note("@mellen", "vid12345678", "connected", now),
+        "the start is a change"
+    );
+    assert_eq!(y.video("@mellen"), Some("vid12345678"));
+}

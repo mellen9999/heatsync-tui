@@ -542,6 +542,7 @@ draw.h_card=gebruikerskaart
 keys.card=in de berichtcursor opent c de kaart van de afzender (c of esc gaat terug)
 proto.yt_not_live=youtube: nu niet live
 proto.yt_chat_off=youtube: chat staat uit
+proto.yt_upcoming=youtube: nog niet live, de chat is open
 copy.name=naam gekopieerd
 copy.link=link gekopieerd
 draw.h_copy_name=naam kopiëren

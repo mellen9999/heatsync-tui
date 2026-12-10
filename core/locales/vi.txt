@@ -542,6 +542,7 @@ draw.h_card=thẻ người dùng
 keys.card=trong con trỏ tin nhắn, c mở thẻ người gửi (c hoặc esc để quay lại)
 proto.yt_not_live=youtube: hiện không live
 proto.yt_chat_off=youtube: chat đang tắt
+proto.yt_upcoming=youtube: chưa live, chat đang mở
 copy.name=đã sao chép tên
 copy.link=đã sao chép liên kết
 draw.h_copy_name=sao chép tên

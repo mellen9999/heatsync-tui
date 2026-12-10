@@ -542,6 +542,7 @@ draw.h_card=การ์ดผู้ใช้
 keys.card=ในเคอร์เซอร์ข้อความ c เปิดการ์ดของผู้ส่ง (c หรือ esc เพื่อย้อนกลับ)
 proto.yt_not_live=youtube: ตอนนี้ไม่ได้ไลฟ์
 proto.yt_chat_off=youtube: ปิดแชท
+proto.yt_upcoming=youtube: ยังไม่ไลฟ์ แชทเปิดอยู่
 copy.name=คัดลอกชื่อแล้ว
 copy.link=คัดลอกลิงก์แล้ว
 draw.h_copy_name=คัดลอกชื่อ

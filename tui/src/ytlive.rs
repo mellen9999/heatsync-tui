@@ -62,7 +62,9 @@ impl YtLive {
         if !self.by.contains_key(&k) && self.by.len() >= MAX {
             return true;
         }
-        let video = (!video.is_empty() && status == "connected").then(|| video.to_string());
+        // an upcoming broadcast's waiting room is a chat the tab is in: a send or a leave names its video
+        let video = (!video.is_empty() && matches!(status, "connected" | "upcoming"))
+            .then(|| video.to_string());
         let same = self.by.get(&k).is_some_and(|s| s.status == status);
         let misses = match self.by.get(&k) {
             _ if video.is_some() => 0,

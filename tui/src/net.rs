@@ -296,7 +296,7 @@ fn session(
                         line,
                     } => {
                         let show = live.note(&key, &video, &status, Instant::now());
-                        if status == "connected"
+                        if matches!(status.as_str(), "connected" | "upcoming")
                             && !video.is_empty()
                             && heatsync_core::ytname::kind(&key)
                                 != heatsync_core::ytname::Kind::Video

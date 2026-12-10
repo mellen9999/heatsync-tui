@@ -542,6 +542,7 @@ draw.h_card=tarjeta de usuario
 keys.card=en el cursor de mensajes, c abre la tarjeta del autor (c o esc vuelve)
 proto.yt_not_live=youtube: no está en vivo ahora
 proto.yt_chat_off=youtube: el chat está apagado
+proto.yt_upcoming=youtube: aún no está en vivo, el chat está abierto
 copy.name=nombre copiado
 copy.link=enlace copiado
 draw.h_copy_name=copiar nombre

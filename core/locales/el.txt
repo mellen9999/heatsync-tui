@@ -542,6 +542,7 @@ draw.h_card=κάρτα χρήστη
 keys.card=στον κέρσορα μηνυμάτων το c ανοίγει την κάρτα του αποστολέα (c ή esc πίσω)
 proto.yt_not_live=youtube: δεν είναι live τώρα
 proto.yt_chat_off=youtube: το chat είναι κλειστό
+proto.yt_upcoming=youtube: δεν είναι ακόμα live, το chat είναι ανοιχτό
 copy.name=το όνομα αντιγράφηκε
 copy.link=ο σύνδεσμος αντιγράφηκε
 draw.h_copy_name=αντιγραφή ονόματος
