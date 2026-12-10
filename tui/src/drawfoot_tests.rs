@@ -203,3 +203,42 @@ fn a_tab_bar_longer_than_the_row_ends_in_a_mark_and_cuts_no_name() {
     let r = bar(&a, 200);
     assert!(!r.contains('\u{2039}') && !r.contains('\u{203a}'), "{r:?}");
 }
+
+#[test]
+fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at() {
+    const UC: &str = "UC8yh-UI81uUteMDSOwQyx1g";
+    let mut a = app();
+    a.channels.clear();
+    a.emotes.clear();
+    let mut merged = Channel::new("mix", Platform::Twitch, 5);
+    merged.extra = vec![
+        (Platform::Kick, "other".into()),
+        (Platform::Youtube, "@mixyt".into()),
+    ];
+    for ch in [
+        Channel::new("forsen", Platform::Twitch, 5),
+        Channel::new("slug", Platform::Kick, 5),
+        Channel::new("@drdisrespect", Platform::Youtube, 5),
+        Channel::new(UC, Platform::Youtube, 5),
+        merged,
+    ] {
+        a.channels.push(ch);
+        a.emotes.push(EmoteSet::new().into());
+    }
+    let r = bar(&a, 200);
+    for want in [
+        " forsen·tw ",
+        " slug·kk ",
+        " drdisrespect·yt ",
+        &format!(" {UC}·yt "),
+        " mix·tw+2 ",
+    ] {
+        assert!(r.contains(want), "{want:?} in {r:?}");
+    }
+    assert!(
+        !r.contains('@') && !r.contains("kick:") && !r.contains("yt:"),
+        "{r:?}"
+    );
+    // the feed's own key keeps its `@`: it is what subscribes and what is saved
+    assert_eq!(a.channels[2].name, "@drdisrespect");
+}

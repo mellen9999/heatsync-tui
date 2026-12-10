@@ -239,13 +239,13 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
             let style = tab_style(i, ch);
             let spans = if ch.kind.is_special() {
                 vec![Span::styled(
-                    fit(format!(" {} ", ch.name), area.width),
+                    fit(format!(" {} ", ch.label()), area.width),
                     style,
                 )]
             } else {
                 crate::tablabel::spans(
                     &crate::tablabel::Label {
-                        name: &ch.name,
+                        name: ch.label(),
                         mid: "",
                         plus: &plus(ch),
                         count: &app
@@ -270,11 +270,11 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
             let style = tab_style(i, ch);
             let mut spans = Vec::new();
             if ch.kind.is_special() {
-                spans.push(Span::styled(format!(" {} ", ch.name), style));
+                spans.push(Span::styled(format!(" {} ", ch.label()), style));
             } else {
                 spans.extend(crate::tablabel::spans(
                     &crate::tablabel::Label {
-                        name: &ch.name,
+                        name: ch.label(),
                         mid: &format!("·{}", ch.platform.tag()),
                         plus: &plus(ch),
                         count: &app
@@ -795,9 +795,9 @@ fn manage_name(ch: &Channel) -> String {
         .join("+");
     // a tab with no source (whispers, mentions, feed) is just its name, no dangling dot
     if tags.is_empty() {
-        return ch.name.clone();
+        return ch.label().to_owned();
     }
-    format!("{}·{tags}", ch.name)
+    format!("{}·{tags}", ch.label())
 }
 
 fn heat_bar(heat: f64, width: usize) -> Line<'static> {
@@ -1072,16 +1072,16 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         let normal = app.line.mode() == edit::Mode::Normal;
         // a virtual tab has no platform, so it carries no ·tw.
         let target = if ch.kind.is_special() {
-            ch.name.clone()
+            ch.label().to_owned()
         } else if ch.merged() {
             // a merged tab names the feeds the line goes to: xqc·tw+kk
             let tags: Vec<&str> = crate::input::legs_here(app, ch)
                 .iter()
                 .map(|l| l.0.tag())
                 .collect();
-            format!("{}·{}", ch.name, tags.join("+"))
+            format!("{}·{}", ch.label(), tags.join("+"))
         } else {
-            format!("{}·{}", ch.name, ch.platform.tag())
+            format!("{}·{}", ch.label(), ch.platform.tag())
         };
         let prompt = if normal {
             format!(" {target} {} ", tr("draw.normal"))

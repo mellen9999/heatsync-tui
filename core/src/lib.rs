@@ -875,6 +875,12 @@ impl Channel {
         }
     }
 
+    /// what the tab is called on screen: the name without a youtube handle's `@`. the name itself stays
+    /// the feed's key (subscribe, save); the platform is the `·yt` mark beside it, never a prefix.
+    pub fn label(&self) -> &str {
+        self.name.trim_start_matches('@')
+    }
+
     /// is this a merged (multi-source) tab?
     pub fn merged(&self) -> bool {
         !self.extra.is_empty()
