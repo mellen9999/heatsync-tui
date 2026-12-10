@@ -1,0 +1,127 @@
+//! colour depth, settled on the finished frame (the console tier has `conpaint` instead).
+//! the palette's exact rgb (stripe, fills, read gray, twitch) is only sent as 24-bit on a
+//! truecolor terminal; anywhere else it becomes the nearest xterm-256 index, because a
+//! terminal that can't parse `38;2` turns the escape into garbage. one pass, one place.
+
+use crate::layout::nearest_256;
+use ratatui::buffer::Buffer;
+use ratatui::style::Color;
+
+fn lower(c: Color) -> Color {
+    if let Color::Rgb(r, g, b) = c {
+        Color::Indexed(nearest_256(r, g, b))
+    } else {
+        c
+    }
+}
+
+/// a frame as this terminal takes it: untouched on truecolor, else every rgb lowered.
+pub(crate) fn settle(buf: &mut Buffer, truecolor: bool) {
+    if truecolor {
+        return;
+    }
+    for cell in &mut buf.content {
+        cell.fg = lower(cell.fg);
+        cell.bg = lower(cell.bg);
+        cell.underline_color = lower(cell.underline_color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::palette;
+    use ratatui::layout::Rect;
+    use ratatui::style::Style;
+
+    /// every non-ansi colour the palette names, as fg and as bg.
+    fn frame() -> Buffer {
+        let all = [
+            palette::READ,
+            palette::TWITCH,
+            palette::FILL_OLIVE,
+            palette::FILL_PURPLE,
+            palette::FILL_NAVY,
+            palette::FILL_GREEN,
+            palette::FILL_TEAL,
+            palette::FILL_RED,
+            palette::STRIPE,
+            palette::READ_ON_STRIPE,
+        ];
+        let mut buf = Buffer::empty(Rect::new(0, 0, all.len() as u16, 1));
+        for (i, c) in all.iter().enumerate() {
+            buf.set_style(Rect::new(i as u16, 0, 1, 1), Style::new().fg(*c).bg(*c));
+        }
+        buf
+    }
+
+    #[test]
+    fn truecolor_keeps_the_exact_rgb() {
+        let (mut got, want) = (frame(), frame());
+        settle(&mut got, true);
+        assert_eq!(got, want);
+        assert!(matches!(got.content[0].fg, Color::Rgb(128, 128, 128)));
+    }
+
+    #[test]
+    fn a_256_terminal_never_gets_a_24_bit_escape() {
+        let mut buf = frame();
+        settle(&mut buf, false);
+        for c in &buf.content {
+            assert!(matches!(c.fg, Color::Indexed(_)), "{:?}", c.fg);
+            assert!(matches!(c.bg, Color::Indexed(_)), "{:?}", c.bg);
+        }
+        // the stripe is 238, the one zebra.rs already writes for non-truecolor
+        assert_eq!(buf.content[8].bg, Color::Indexed(238));
+        assert_eq!(buf.content[0].fg, Color::Indexed(244));
+    }
+
+    #[test]
+    fn ansi_names_are_left_alone() {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.set_style(
+            Rect::new(0, 0, 1, 1),
+            Style::new().fg(Color::Red).bg(Color::Indexed(5)),
+        );
+        settle(&mut buf, false);
+        assert_eq!(buf.content[0].fg, Color::Red);
+        assert_eq!(buf.content[0].bg, Color::Indexed(5));
+    }
+
+    /// raw `Color::Rgb(` in non-test code lives only where it is lowered or folded:
+    /// palette (the consts), layout (name and paint colours, already gated), conpaint (the
+    /// console fold). a new one anywhere else would bypass the depth gate's claim.
+    #[test]
+    fn no_raw_rgb_outside_the_gated_files() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut stack = vec![dir];
+        let mut seen = Vec::new();
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                    continue;
+                }
+                let name = p.file_name().unwrap().to_string_lossy().into_owned();
+                if !name.ends_with(".rs") || name.contains("tests") {
+                    continue;
+                }
+                let src = std::fs::read_to_string(&p).unwrap();
+                let code = src.split("#[cfg(test)]").next().unwrap();
+                if code.contains("Color::Rgb(")
+                    && !matches!(
+                        name.trim_end_matches(".rs"),
+                        "palette" | "layout" | "conpaint" | "depth"
+                    )
+                {
+                    seen.push(name);
+                }
+            }
+        }
+        assert!(
+            seen.is_empty(),
+            "raw Color::Rgb( outside the gated files: {seen:?}"
+        );
+    }
+}

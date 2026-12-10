@@ -12,8 +12,8 @@ const PALETTE: [u32; 15] = [
     0xd76bcb, 0xff6e9c, 0xff8fc0, 0xe57373, 0xf0a23a, 0x7bc46c,
 ];
 
-/// the zebra stripe a name must stay readable on.
-const STRIPE: u32 = 0x44_44_44;
+/// the zebra stripe a name must stay readable on — the one value every client's stripe is made from.
+pub const STRIPE: u32 = 0x44_44_44;
 
 /// a name's own steady colour: djb2 over the lowercased name's utf-16 units, `Math.abs(h) % 15`.
 pub fn hashed(name: &str) -> u32 {

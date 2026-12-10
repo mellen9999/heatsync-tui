@@ -1,10 +1,13 @@
 //! the one place colors live: the 8 ansi names (so the user's terminal palette
-//! rules) plus vt320 attributes. nothing else in the tui names a color.
+//! rules) plus vt320 attributes. the exact rgb consts below are only ever drawn as
+//! truecolor on a truecolor terminal: `depth::settle` lowers every other frame to the
+//! nearest xterm-256 (the console tier has its own fold in `conpaint`).
 //! non-ansi colors allowed, exactly these and no others (a test pins the list):
 //! the twitch marker, the read-tab gray, a future [H] marker, and the brand's
 //! six dim row fills (olive, purple, navy, green, teal, dim red) — solid backgrounds
 //! for notification rows, never text colors.
 
+use crate::zebra::STRIPE_PX;
 use heatsync_core::heat::{Hue, Look, Tier};
 use heatsync_core::{Badge, BadgeKind, NoteKind, Platform, Tint, Unread};
 use ratatui::style::{Color, Modifier, Style};
@@ -117,7 +120,7 @@ impl Fill {
 
 /// the zebra stripe behind every other message, and the lighter gray the dim
 /// reply-context line wears on it.
-pub const STRIPE: Color = Color::Rgb(68, 68, 68);
+pub const STRIPE: Color = Color::Rgb(STRIPE_PX[0], STRIPE_PX[1], STRIPE_PX[2]);
 pub const READ_ON_STRIPE: Color = Color::Rgb(188, 188, 188);
 
 /// twitch's brand purple — a non-ansi color (see top).

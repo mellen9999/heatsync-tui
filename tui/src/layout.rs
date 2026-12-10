@@ -1027,7 +1027,7 @@ fn parse_hex(hex: &str) -> Option<Color> {
 
 /// nearest xterm-256 index for an rgb triple: best of the 6×6×6 color cube
 /// (16–231) and the gray ramp (232–255).
-fn nearest_256(r: u8, g: u8, b: u8) -> u8 {
+pub(crate) fn nearest_256(r: u8, g: u8, b: u8) -> u8 {
     // cube levels are 0,95,135,175,215,255
     let q = |v: u8| -> u8 {
         if v < 48 {

@@ -18,6 +18,7 @@ mod cli;
 mod clock;
 mod config;
 mod conpaint;
+mod depth;
 mod drafts;
 mod draw;
 mod drawlog;
@@ -771,6 +772,8 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                 // the console's colours are ours, never left to the kernel's fold
                 if zebra::console(emote_mode(&app)) {
                     conpaint::settle(f.buffer_mut());
+                } else {
+                    depth::settle(f.buffer_mut(), layout::truecolor());
                 }
                 // console tier: keep the emotes whose cells survived the whole
                 // frame and mark them, so the text below never writes over them.

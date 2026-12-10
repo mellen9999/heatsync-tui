@@ -16,7 +16,10 @@ use heatsync_core::Message;
 use ratatui::style::{Color, Modifier, Style};
 
 /// the stripe as pixels, for the pictures flattened onto it (sixel).
-pub(crate) const STRIPE_PX: [u8; 3] = [68, 68, 68];
+pub(crate) const STRIPE_PX: [u8; 3] = {
+    let s = heatsync_core::namecolor::STRIPE;
+    [(s >> 16) as u8, (s >> 8) as u8, s as u8]
+};
 /// what the console really shows for the stripe: palette entry 8, left alone.
 #[cfg(target_os = "linux")]
 pub(crate) const CONSOLE_PX: [u8; 3] = [85, 85, 85];
