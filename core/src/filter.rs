@@ -17,6 +17,9 @@ pub const MARKED: u8 = 4;
 /// a highlight's colour rides in the next three bits: 1 + its place in `rules::INKS` (0 = the plain highlight).
 const INK_SHIFT: u32 = 3;
 const INK_MASK: u8 = 7 << INK_SHIFT;
+/// the sender never pings you (blocked, or on your no-pings list): the line shows, but no mention
+/// highlight, rule highlight, bell, notification or mentions row comes of it. the one gate for all of them.
+pub const PINGLESS: u8 = 64;
 
 /// the desktop's (and the extension's) list of well-known chat bots.
 const BOTS: [&str; 12] = [
@@ -139,6 +142,11 @@ impl Filters {
         } else {
             ctx.rules.judge(m)
         };
+        let pingless = if !me && ctx.people.quiet_pings(m.platform, &who) {
+            PINGLESS
+        } else {
+            0
+        };
         if !me
             && (ctx.people.is_blocked(m.platform, &who)
                 || tab_hidden.contains(&who)
@@ -146,13 +154,13 @@ impl Filters {
                 || ruled.verdict == Verdict::Hide
                 || self.repeat(m, last))
         {
-            return HIDDEN;
+            return HIDDEN | pingless;
         }
-        let mut v = 0;
+        let mut v = pingless;
         if !me && ctx.people.is_muted(m.platform, &who, ctx.now) {
             v |= MUTED;
         }
-        if ruled.verdict == Verdict::Mark {
+        if ruled.verdict == Verdict::Mark && pingless == 0 {
             v |= MARKED | ruled.ink.map_or(0, |i| (i as u8 + 1) << INK_SHIFT);
         }
         v
@@ -190,6 +198,11 @@ pub fn mark_ink(look: u8) -> Option<usize> {
         return None;
     }
     usize::from((look & INK_MASK) >> INK_SHIFT).checked_sub(1)
+}
+
+/// may this line ping you at all? false for a sender you blocked or put on the no-pings list.
+pub fn may_ping(m: &Message) -> bool {
+    m.extra.look & PINGLESS == 0
 }
 
 /// is this line highlighted by a rule?
@@ -369,7 +382,10 @@ mod tests {
         let mut p = People::default();
         p.block("twitch:troll");
         p.mute("twitch:amy", Some(100));
-        assert_eq!(look(&f, &line("Troll", "hi"), &p, 0, &[]), HIDDEN);
+        assert_eq!(
+            look(&f, &line("Troll", "hi"), &p, 0, &[]),
+            HIDDEN | PINGLESS
+        );
         assert_eq!(look(&f, &line("amy", "hi"), &p, 50, &[]), MUTED);
         assert_eq!(
             look(&f, &line("amy", "hi"), &p, 100, &[]),
@@ -377,6 +393,49 @@ mod tests {
             "a mute that ran out"
         );
         assert_eq!(look(&f, &line("bob", "hi"), &p, 0, &[]), 0);
+    }
+
+    #[test]
+    fn a_noping_person_shows_whole_and_never_pings_or_lights_a_rule() {
+        let f = Filters::default();
+        let mut p = People::default();
+        p.noping("twitch:amy");
+        let mut rules = Rules::default();
+        rules.add("1".into(), "highlight", None, "gg").unwrap();
+        let ctx = Ctx {
+            me: &[],
+            people: &p,
+            rules: &rules,
+            now: 0,
+        };
+        let judge =
+            |u: &str, t: &str| f.look(&line(u, t), &ctx, &HashSet::new(), &mut String::new());
+        assert_eq!(judge("amy", "gg"), PINGLESS, "shown, not lit, not muted");
+        assert_eq!(
+            judge("bob", "gg") & MARKED,
+            MARKED,
+            "everyone else still lights"
+        );
+        assert_eq!(judge("amy", "hi"), PINGLESS);
+        let mut shown = line("amy", "hi");
+        shown.extra.look = PINGLESS;
+        assert!(!may_ping(&shown) && may_ping(&line("amy", "hi")));
+        // on one platform only
+        let mut kick = line("amy", "hi");
+        kick.platform = Platform::Kick;
+        assert_eq!(f.look(&kick, &ctx, &HashSet::new(), &mut String::new()), 0);
+        // never on yourself
+        let me = ["Amy".to_string()];
+        let own = Ctx { me: &me, ..ctx };
+        assert_eq!(
+            f.look(
+                &line("amy", "hi"),
+                &own,
+                &HashSet::new(),
+                &mut String::new()
+            ),
+            0
+        );
     }
 
     #[test]
@@ -417,7 +476,7 @@ mod tests {
         f.rejudge(&mut ch, &ctx(&[], &p, 0));
         assert_eq!(
             ch.messages.iter().map(|m| m.extra.look).collect::<Vec<_>>(),
-            [HIDDEN, MUTED]
+            [HIDDEN | PINGLESS, MUTED]
         );
         f.rejudge(&mut ch, &ctx(&[], &People::default(), 0));
         assert!(ch.messages.iter().all(|m| m.extra.look == 0));

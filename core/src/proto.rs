@@ -343,7 +343,8 @@ pub fn parse(raw: &str) -> Event {
         "chat:origin_broadcast" => announce_event(&v),
         "account:changed" => Event::Account,
         "follows:changed" => Event::Follows,
-        ty @ ("mute:added" | "mute:removed" | "mute:expired" | "mute:cleared") => {
+        ty @ ("mute:added" | "mute:removed" | "mute:expired" | "mute:cleared"
+        | "pingignore:added" | "pingignore:removed") => {
             crate::people::push_of(&v, ty).map_or(Event::Ignore, Event::Mute)
         }
         // a streamer changed their emotes: the frame names the account (a viewer's own change has no name)
@@ -2387,6 +2388,18 @@ mod tests {
         );
         assert_eq!(
             parse(r#"{"type":"mute:added","username":7}"#),
+            Event::Ignore
+        );
+        assert_eq!(
+            parse(r#"{"type":"pingignore:added","username":"Bob","platform":"twitch"}"#),
+            Event::Mute(crate::people::Push::PingOff("twitch:bob".into()))
+        );
+        assert_eq!(
+            parse(r#"{"type":"pingignore:removed","username":"bob","platform":"twitch"}"#),
+            Event::Mute(crate::people::Push::PingOn("twitch:bob".into()))
+        );
+        assert_eq!(
+            parse(r#"{"type":"pingignore:added","username":"bob"}"#),
             Event::Ignore
         );
     }

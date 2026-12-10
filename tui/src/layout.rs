@@ -174,6 +174,15 @@ pub(crate) fn replies_to_me(reply_to: Option<&str>, me: &[String]) -> bool {
     reply_to.is_some_and(|r| me.iter().any(|n| n.eq_ignore_ascii_case(r)))
 }
 
+/// the one gate every ping goes through (the highlight, the bar, the unread mark, the bell and
+/// notification, the mentions row): does this line ping me? it must name me or answer me, and its
+/// sender must be allowed to ping at all (not blocked, not on the no-pings list). the sender's say is
+/// the look the filters put on the line, so a list change reaches the lines already on screen.
+pub(crate) fn pings_me(m: &heatsync_core::Message, me: &[String]) -> bool {
+    heatsync_core::filter::may_ping(m)
+        && (mentions_any(&m.text, me) || replies_to_me(m.reply_to.as_deref(), me))
+}
+
 /// how a message is laid out beyond its own fields.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Look<'a> {
@@ -714,7 +723,7 @@ pub(crate) fn layout_message(
     maxw: u16,
     look: &Look,
 ) -> Vec<RowPlan> {
-    let pinged = mentions_any(&m.text, look.me) || replies_to_me(m.reply_to.as_deref(), look.me);
+    let pinged = pings_me(m, look.me);
     let fill = crate::fill::of(m, pinged);
     let striped = fill.is_none() && crate::zebra::striped(m, look.me, look.zebra);
     let look = &Look { striped, ..*look };

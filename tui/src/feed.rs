@@ -2,7 +2,7 @@ use crate::app::{App, Feed, PinMsg};
 use crate::emote::fb::FbEmotes;
 use crate::emote::render::EmoteStore;
 use crate::http;
-use crate::layout::{each_stack, mentions_any, replies_to_me};
+use crate::layout::each_stack;
 use crate::mentions::Mention;
 use crate::net::ChatEvent;
 use crate::special;
@@ -435,11 +435,6 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
             *zebra && channels[i].next_stripe(),
         );
     }
-    let pinged = l.note.is_none()
-        && !me.iter().any(|n| l.user.eq_ignore_ascii_case(n))
-        // a person you blocked never pings; one you only hid or muted still does when aimed at you
-        && !people.is_blocked(l.platform, &heatsync_core::people::key(&l.user))
-        && (mentions_any(&l.content, me) || replies_to_me(l.reply_to.as_deref(), me));
     let evented = l.stream.is_some();
     let mine = l.note.is_none() && me.iter().any(|n| l.user.eq_ignore_ascii_case(n));
     let chan = l.channel.clone();
@@ -506,6 +501,9 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     };
     let Some(mut msg) = met else { return };
     msg.extra.look = filters.look(&msg, &ctx, &ch.hidden_users, &mut ch.last_text);
+    // aimed at you, and from someone allowed to ping you (blocked and no-pings people are not; one you
+    // only hid or muted still pings when aimed at you). the same gate the row is drawn by.
+    let pinged = msg.note.is_none() && !msg.extra.mine && crate::layout::pings_me(&msg, ctx.me);
     if said.is_some() {
         // cold: no heat, no unread, no ping; the mentions list still hears of it
         let mention = pinged.then(|| Mention {

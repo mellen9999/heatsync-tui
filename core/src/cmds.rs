@@ -187,6 +187,8 @@ pub const TABLE: &[Spec] = &[
     c("hide", &[], "<user>", "people.d_hide", People, Ours),
     c("unhide", &[], "<user>", "people.d_unhide", People, Ours),
     c("mutes", &[], "", "people.d_mutes", People, Ours),
+    c("nopings", &[], "[user]", "people.d_nopings", People, Ours),
+    c("pings", &[], "<user>", "people.d_pings", People, Ours),
     c("blocks", &[], "", "people.d_blocks", People, Ours),
     c("ban", &[], "<user>", "slash.d_ban", Mod, Route::Mod),
     c(

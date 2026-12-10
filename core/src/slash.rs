@@ -55,7 +55,7 @@ pub enum Cmd {
     UnblockEmote(String),
     /// `/blockedemotes` — list the emotes hidden.
     BlockedEmotes,
-    /// `/mute /unmute /block /unblock /hide /unhide /mutes /blocks` — the people you silence.
+    /// `/mute /unmute /block /unblock /hide /unhide /mutes /blocks /nopings /pings` — the people you silence.
     People(People),
     /// `/emote add|rm|mv|undo` — manage your own heatsync emotes.
     Emote(EmoteOp),
@@ -163,6 +163,13 @@ pub enum People {
     Hide(String, bool),
     Mutes,
     Blocks,
+    /// `/nopings <user>`: their lines never ping you. the name is a `platform:login` key when one was
+    /// typed, else bare (the tab's platform is put on it).
+    NoPing(String),
+    /// `/pings <user>`: they may ping you again.
+    Ping(String),
+    /// `/nopings` alone: who is on the list.
+    NoPings,
 }
 
 /// the people commands. a bad or missing name answers with the usage line.
@@ -176,6 +183,26 @@ fn people(verb: &str, arg: Option<&str>) -> Cmd {
     Cmd::People(match verb {
         "mutes" => People::Mutes,
         "blocks" => People::Blocks,
+        "nopings" | "pings" => {
+            if first.is_empty() && verb == "nopings" {
+                return Cmd::People(People::NoPings);
+            }
+            // `twitch:bob` names the platform; a bare name takes the tab's
+            let typed = first.to_lowercase();
+            let (p, n) = crate::people::split(&typed);
+            let Some(k) = login(n).map(|n| crate::people::ukey(p, &n)) else {
+                return if verb == "pings" {
+                    usage(verb)
+                } else {
+                    Cmd::Usage(crate::i18n::tr("people.usage_noping"))
+                };
+            };
+            return Cmd::People(if verb == "pings" {
+                People::Ping(k)
+            } else {
+                People::NoPing(k)
+            });
+        }
         "mute" => match (who, tail.trim()) {
             (None, _) => return Cmd::Usage(crate::i18n::tr("people.usage_mute")),
             (Some(u), "") => People::Mute(u, Len::Default),
@@ -285,9 +312,8 @@ pub fn parse(input: &str) -> Cmd {
         },
         "blockedemotes" => Cmd::BlockedEmotes,
         "rule" => rule(arg),
-        "mute" | "unmute" | "block" | "unblock" | "hide" | "unhide" | "mutes" | "blocks" => {
-            people(spec.name, arg)
-        }
+        "mute" | "unmute" | "block" | "unblock" | "hide" | "unhide" | "mutes" | "blocks"
+        | "nopings" | "pings" => people(spec.name, arg),
         "emote" => emote_op(arg),
         "emotes" => match arg.map(str::to_lowercase).as_deref() {
             None => Cmd::Emotes,
@@ -464,6 +490,22 @@ mod tests {
         assert_eq!(p("/unhide troll"), People::Hide("troll".into(), false));
         assert_eq!(p("/mutes"), People::Mutes);
         assert_eq!(p("/blocks"), People::Blocks);
+        assert_eq!(p("/nopings @Bob"), People::NoPing("bob".into()));
+        assert_eq!(p("/pings bob"), People::Ping("bob".into()));
+        assert_eq!(p("/nopings"), People::NoPings);
+        assert_eq!(p("/nopings Kick:Bob"), People::NoPing("kick:bob".into()));
+        assert_eq!(p("/pings yt:bob"), People::Ping("youtube:bob".into()));
+        for bad in [
+            "/pings",
+            "/nopings nope:bob",
+            "/pings twitch:",
+            "/nopings b!d",
+        ] {
+            assert!(
+                matches!(parse(bad), Cmd::Usage(_) | Cmd::UsageFor(_)),
+                "{bad}"
+            );
+        }
         for bad in [
             "/mute",
             "/mute bob sometime",

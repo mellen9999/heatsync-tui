@@ -1,7 +1,7 @@
 //! the people you silenced: blocked (their lines are gone), muted (the line stays, the words go,
-//! for a while or for good). one law for the tui, kept the way the desktop app keeps it: a person
+//! for a while or for good), no-pings (the line stays whole, it just never pings you). one law for the tui, kept the way the desktop app keeps it: a person
 //! is `twitch:bob` (met on one platform) or a bare `bob` (everywhere), and the file is the desktop's
-//! `filters` file: `block <key>` and `mute <key> <ms-or-->` lines, every other line kept as it is.
+//! `filters` file: `block <key>`, `mute <key> <ms-or-->` and `noping <key>` lines, every other line kept as it is.
 
 use crate::Platform;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +17,8 @@ const MAX_NAMES: usize = 5000;
 pub struct People {
     blocks: BTreeSet<String>,
     mutes: BTreeMap<String, Option<i64>>,
+    /// people whose lines never ping you: always `platform:login`, one login on one platform.
+    nopings: BTreeSet<String>,
     /// lines of the file that are not ours (rules, bans reasons...), written back untouched.
     keep: Vec<String>,
     /// the `rules` line: the word rules as JSON (see `rules`), kept and written back as it is.
@@ -132,19 +134,45 @@ pub fn blocks_of(v: &serde_json::Value) -> Vec<String> {
         .collect()
 }
 
+/// the account's no-pings list (`{"ignores":[{username, platform}]}`): one login on one platform, so a row
+/// with no known platform is dropped, as is anything that is not a plain name.
+pub fn nopings_of(v: &serde_json::Value) -> Vec<String> {
+    v.get("ignores")
+        .and_then(serde_json::Value::as_array)
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .take(MAX_NAMES)
+        .filter_map(noping_key)
+        .collect()
+}
+
+/// one no-pings row as the list keeps it (`twitch:bob`). a row that names no platform is nothing.
+fn noping_key(e: &serde_json::Value) -> Option<String> {
+    let k = who(e)?;
+    (split(&k).0.is_some() && login(split(&k).1).is_some()).then_some(k)
+}
+
 /// a mute change the account pushed over the socket.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Push {
     Added(String, Option<i64>),
     Removed(String),
     Cleared,
+    /// a no-pings entry added or lifted on another device (`pingignore:added` / `pingignore:removed`).
+    PingOff(String),
+    PingOn(String),
 }
 
-/// a `mute:added` / `mute:removed` / `mute:expired` / `mute:cleared` frame. frames are hostile input:
+/// a `mute:added` / `mute:removed` / `mute:expired` / `mute:cleared` / `pingignore:added` / `pingignore:removed` frame. frames are hostile input:
 /// a row that is not a plain bounded name is nothing. (a mute that has already ended is the caller's to skip.)
 pub fn push_of(v: &serde_json::Value, ty: &str) -> Option<Push> {
     if ty == "mute:cleared" {
         return Some(Push::Cleared);
+    }
+    match ty {
+        "pingignore:added" => return noping_key(v).map(Push::PingOff),
+        "pingignore:removed" => return noping_key(v).map(Push::PingOn),
+        _ => {}
     }
     let name = who(v)?;
     match ty {
@@ -190,6 +218,22 @@ impl People {
 
     pub fn is_blocked(&self, p: Platform, login: &str) -> bool {
         !self.blocks.is_empty() && self.blocked(&ukey(Some(p), login))
+    }
+
+    /// a person met on `p` whose lines never ping you.
+    pub fn is_noping(&self, p: Platform, login: &str) -> bool {
+        !self.nopings.is_empty() && self.nopings.contains(&ukey(Some(p), login))
+    }
+
+    /// is this `platform:login` key on the no-pings list?
+    pub fn is_noping_key(&self, k: &str) -> bool {
+        self.nopings.contains(&key(k))
+    }
+
+    /// the one question every ping asks first: may a line from this person ping you? no for someone you
+    /// blocked and for someone on the no-pings list. (their lines may still show.)
+    pub fn quiet_pings(&self, p: Platform, login: &str) -> bool {
+        self.is_blocked(p, login) || self.is_noping(p, login)
     }
 
     /// when the soonest timed mute ends, so the view can be redone then.
@@ -266,6 +310,37 @@ impl People {
         bare.is_some_and(|b| self.blocks.remove(&b)) || gone
     }
 
+    /// no pings from `who`, a `platform:login` key. false = not a platform key, or the list is full.
+    /// (one already on the list is true.)
+    pub fn noping(&mut self, who: &str) -> bool {
+        let k = key(who);
+        split(&k).0.is_some()
+            && login(split(&k).1).is_some()
+            && (self.nopings.len() < MAX_NAMES || self.nopings.contains(&k))
+            && {
+                self.nopings.insert(k);
+                true
+            }
+    }
+
+    /// pings from `who` count again. true = they were on the list.
+    pub fn ping(&mut self, who: &str) -> bool {
+        self.nopings.remove(&key(who))
+    }
+
+    /// the account's no-pings folded into ours (nothing is ever removed because the account lacks it).
+    /// how many were new.
+    pub fn merge_nopings(&mut self, theirs: Vec<String>) -> usize {
+        theirs
+            .iter()
+            .filter(|k| !self.nopings.contains(*k) && self.noping(k))
+            .count()
+    }
+
+    pub fn nopings(&self) -> Vec<String> {
+        self.nopings.iter().cloned().collect()
+    }
+
     /// the word rules as the file holds them (JSON), empty = none.
     pub fn rules_text(&self) -> &str {
         &self.rules
@@ -291,6 +366,7 @@ impl People {
             match kind {
                 "block" | "sblock" => _ = p.block(rest),
                 "rules" => p.rules = rest.trim().to_owned(),
+                "noping" => _ = p.noping(rest),
                 "mute" | "smute" => {
                     let (name, until) = rest.rsplit_once(' ').unwrap_or((rest, "-"));
                     p.mute(name, until.parse().ok());
@@ -313,6 +389,9 @@ impl People {
         }
         for b in &self.blocks {
             s.push_str(&format!("block {b}\n"));
+        }
+        for k in &self.nopings {
+            s.push_str(&format!("noping {k}\n"));
         }
         for (name, until) in &self.mutes {
             match until {
@@ -472,6 +551,89 @@ mod tests {
         assert!(syncable("twitch:ok_name-1") && !syncable("a b") && !syncable(&"x".repeat(33)));
         assert_eq!(parts("kick:bob"), ("bob", Some("kick")));
         assert_eq!(parts("bob"), ("bob", None));
+    }
+
+    #[test]
+    fn a_noping_is_one_login_on_one_platform_and_a_block_is_quiet_too() {
+        let mut p = People::default();
+        assert!(!p.noping("bob"), "a bare name is not a platform's person");
+        assert!(!p.noping("twitch:a b"));
+        assert!(p.noping("Twitch:Bob") && p.noping("twitch:bob"));
+        assert!(p.is_noping(Platform::Twitch, "BOB"));
+        assert!(
+            !p.is_noping(Platform::Kick, "bob"),
+            "only the platform it was set on"
+        );
+        assert!(!p.quiet_pings(Platform::Kick, "bob"));
+        assert!(p.quiet_pings(Platform::Twitch, "bob"));
+        p.block("troll");
+        assert!(p.quiet_pings(Platform::Kick, "troll") && !p.is_noping(Platform::Kick, "troll"));
+        assert!(p.ping("twitch:bob") && !p.ping("twitch:bob"));
+        assert!(!p.quiet_pings(Platform::Twitch, "bob"));
+    }
+
+    #[test]
+    fn nopings_round_trip_the_file_and_are_bounded() {
+        let mut p = People::default();
+        p.noping("kick:amy");
+        p.mute("al", None);
+        let q = People::parse(&format!("hide x\n{}", p.render()));
+        assert!(q.is_noping(Platform::Kick, "amy") && q.muted("al", 0));
+        assert_eq!(q.nopings(), ["kick:amy"]);
+        assert!(People::parse("noping bob\nnoping \n").nopings().is_empty());
+        let mut p = People::default();
+        for i in 0..MAX_NAMES + 10 {
+            p.noping(&format!("twitch:u{i}"));
+        }
+        assert_eq!(p.nopings().len(), MAX_NAMES);
+        assert!(!p.noping("twitch:one-more") && p.noping("twitch:u0"));
+    }
+
+    #[test]
+    fn the_accounts_nopings_read_by_platform_and_fold_in_without_removing_anything() {
+        use serde_json::json;
+        let v = json!({"ignores": [
+            {"username": "Bob", "platform": "twitch"},
+            {"username": "amy", "platform": "yt"},
+            {"username": "nowhere", "platform": null},
+            {"username": "a b", "platform": "kick"},
+            {"x": 1}]});
+        assert_eq!(nopings_of(&v), vec!["twitch:bob", "youtube:amy"]);
+        assert!(nopings_of(&json!({"ignores": 5})).is_empty());
+        let mut p = People::default();
+        p.noping("kick:mine");
+        assert_eq!(p.merge_nopings(nopings_of(&v)), 2);
+        assert_eq!(p.merge_nopings(nopings_of(&v)), 0);
+        assert!(p.is_noping(Platform::Kick, "mine") && p.is_noping(Platform::Youtube, "amy"));
+    }
+
+    #[test]
+    fn pushed_noping_frames_are_read_and_bounded() {
+        use serde_json::json;
+        let f = |ty, v| push_of(&v, ty);
+        assert_eq!(
+            f(
+                "pingignore:added",
+                json!({"username": "Bob", "platform": "kick"})
+            ),
+            Some(Push::PingOff("kick:bob".into()))
+        );
+        assert_eq!(
+            f(
+                "pingignore:removed",
+                json!({"username": "bob", "platform": "kick"})
+            ),
+            Some(Push::PingOn("kick:bob".into()))
+        );
+        assert_eq!(f("pingignore:added", json!({"username": "bob"})), None);
+        assert_eq!(
+            f(
+                "pingignore:added",
+                json!({"username": "x".repeat(65), "platform": "kick"})
+            ),
+            None
+        );
+        assert_eq!(f("pingignore:added", json!({"username": 7})), None);
     }
 
     #[test]

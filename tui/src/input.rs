@@ -3045,6 +3045,11 @@ mod send_tests {
     #[test]
     fn help_prints_into_the_tab_as_local_rows_and_sends_nothing() {
         let (mut a, rx, trx, _ntx) = merged();
+        // the fixture's tab keeps 50 rows and /help is longer than that: a real tab keeps 200
+        let ch = &a.channels[0];
+        let mut roomy = heatsync_core::Channel::new(&ch.name, ch.platform, 200);
+        roomy.extra.clone_from(&ch.extra);
+        a.channels[0] = roomy;
         typed(&mut a, "/help");
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert!(a.line.is_empty());

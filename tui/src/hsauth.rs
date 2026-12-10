@@ -566,6 +566,36 @@ impl Client {
         }
     }
 
+    /// the account's no-pings list (`/api/cli/ping-ignores`). a server that does not have it yet has none:
+    /// that is an empty list, never an error.
+    pub fn nopings(&self) -> Result<Vec<String>, String> {
+        match self.call("GET", "/api/cli/ping-ignores", None)? {
+            (200, v) => Ok(heatsync_core::people::nopings_of(&v)),
+            (403 | 404, _) => Ok(Vec::new()),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
+    /// file "no pings from" a `platform:login` on the account. Err(retry, words) like `set_mute`.
+    pub fn set_noping(&self, key: &str) -> Result<(), (bool, String)> {
+        let (user, platform) = heatsync_core::people::parts(key);
+        let body = json!({ "username": user, "platform": platform });
+        self.mute_answer(
+            self.call("POST", "/api/cli/ping-ignores", Some(body)),
+            false,
+        )
+    }
+
+    /// lift it again. one the account never had is one lifted.
+    pub fn del_noping(&self, key: &str) -> Result<(), (bool, String)> {
+        let (user, platform) = heatsync_core::people::parts(key);
+        let path = match platform {
+            Some(p) => format!("/api/cli/ping-ignores/{}?platform={p}", pct(user)),
+            None => format!("/api/cli/ping-ignores/{}", pct(user)),
+        };
+        self.mute_answer(self.call("DELETE", &path, None), true)
+    }
+
     /// the account's blocked-emote keys (`/api/cli/emote-blocks`).
     pub fn emote_blocks(&self) -> Result<Vec<String>, String> {
         match self.call("GET", "/api/cli/emote-blocks", None)? {
@@ -985,6 +1015,50 @@ pub(crate) mod testkit {
 mod tests {
     use super::testkit::{client, Fake};
     use super::*;
+
+    #[test]
+    fn nopings_list_post_and_delete_speak_the_ping_ignores_api() {
+        let ok = || Ok((200, json!({"ok": true})));
+        let f = Fake::new(vec![
+            Ok((
+                200,
+                json!({"ignores": [{"username": "Bob", "platform": "kick"}]}),
+            )),
+            ok(),
+            ok(),
+            Ok((404, json!({"error": "nope"}))),
+            Ok((404, json!({"error": "nope"}))),
+            Ok((
+                409,
+                json!({"error": "list full", "error_code": "list_full"}),
+            )),
+        ]);
+        let c = client(&f);
+        assert_eq!(c.nopings().unwrap(), ["kick:bob"]);
+        assert!(c.set_noping("twitch:bob").is_ok());
+        assert!(c.del_noping("twitch:bob").is_ok());
+        assert_eq!(
+            c.nopings().unwrap(),
+            Vec::<String>::new(),
+            "an older server has none"
+        );
+        assert!(c.del_noping("twitch:bob").is_ok(), "gone is done");
+        let (retry, why) = c.set_noping("twitch:bob").unwrap_err();
+        assert!(!retry && why.contains("list full"), "{why}");
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].1, "https://h.test/api/cli/ping-ignores");
+        assert_eq!(seen[1].0, "POST");
+        assert_eq!(
+            seen[1].3.clone().unwrap(),
+            json!({"username": "bob", "platform": "twitch"})
+        );
+        assert_eq!(seen[2].0, "DELETE");
+        assert_eq!(
+            seen[2].1,
+            "https://h.test/api/cli/ping-ignores/bob?platform=twitch"
+        );
+        assert_eq!(seen[1].2.as_deref(), Some("hscli_SECRET"));
+    }
 
     #[test]
     fn emote_blocks_list_posts_and_deletes_with_an_encoded_key() {

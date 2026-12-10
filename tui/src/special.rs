@@ -360,6 +360,10 @@ fn same_mention(a: &Mention, b: &Mention) -> bool {
 /// a mention landed (a live ping, or a server rule match): always remembered,
 /// and shown + flagged when the tab is open. a repeat report is dropped.
 pub(crate) fn mention(app: &mut App, m: Mention, live: bool) {
+    // a server rule match too: someone you blocked or put on no-pings never lands here, rings, or notifies
+    if silenced(app, &m) {
+        return;
+    }
     let now = Instant::now();
     app.special
         .recent
@@ -388,6 +392,12 @@ pub(crate) fn mention(app: &mut App, m: Mention, live: bool) {
         );
     }
     app.special.log.push(m);
+}
+
+/// may this person not ping you (blocked, or on the no-pings list)?
+fn silenced(app: &App, m: &Mention) -> bool {
+    app.people
+        .quiet_pings(m.platform, &heatsync_core::people::key(&m.user))
 }
 
 /// least gap between two refetches the same push may cause — a hostile or
@@ -589,6 +599,9 @@ pub(crate) fn backfill_whispers(app: &mut App, rows: Vec<Row>) {
 pub(crate) fn backfill_mentions(app: &mut App, hits: Vec<Mention>) {
     let mut fresh: Vec<Mention> = Vec::new();
     for m in hits {
+        if silenced(app, &m) {
+            continue;
+        }
         let held = app
             .special
             .log
@@ -1001,6 +1014,38 @@ pub(crate) mod tests {
         let at = a.focus;
         enter(&mut a);
         assert_eq!(a.focus, at);
+    }
+
+    #[test]
+    fn a_server_rule_match_from_a_noping_or_blocked_person_is_dropped_everywhere() {
+        let mut a = app();
+        open(&mut a, TabKind::Mentions);
+        a.people.noping("twitch:amy");
+        a.people.block("twitch:troll");
+        a.alerts.bell = crate::alert::Bell::Always;
+        for who in ["amy", "troll"] {
+            let raw = format!(
+                r##"{{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"xqc",
+            "platform":"twitch","username":"{who}","snippet":"yo","url":"u"}}"##
+            );
+            event(&mut a, ev(&raw));
+        }
+        assert_eq!(a.channels[0].messages.len(), 0, "no row in the tab");
+        assert_eq!(a.special.log.rows().count(), 0, "none kept");
+        assert!(a.alerts.take().is_empty(), "no bell");
+        // a history fill leaves them out too, and keeps everyone else
+        backfill_mentions(
+            &mut a,
+            vec![mention_of("xqc", "amy"), mention_of("xqc", "bob")],
+        );
+        assert_eq!(
+            a.special
+                .log
+                .rows()
+                .map(|m| m.user.as_str())
+                .collect::<Vec<_>>(),
+            ["bob"]
+        );
     }
 
     #[test]

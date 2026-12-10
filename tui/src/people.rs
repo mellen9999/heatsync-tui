@@ -1,4 +1,5 @@
-//! the people you silence, in the app: `/mute /unmute /block /unblock /hide /unhide /mutes /blocks`,
+//! the people you silence, in the app: `/mute /unmute /block /unblock /hide /unhide /mutes /blocks`
+//! and `/nopings /pings` (their lines show, they just never ping you),
 //! kept in `~/.config/heatsync/filters` (the desktop's file and line format). the rules are core's
 //! (`heatsync_core::people`); this is the file, the commands and the clock that ends a timed mute.
 
@@ -164,6 +165,43 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
                 &[("name", &k)],
             )
         }
+        Cmd::NoPing(who) => {
+            // a name with no platform (typed in the mentions or feed tab) cannot be one login on one platform
+            let k = scope(app, &who);
+            if people::split(&k).0.is_none() {
+                return app.status = Some(tr("people.usage_noping").into());
+            }
+            let held = app.people.is_noping_key(&k);
+            if !held && !app.people.noping(&k) {
+                return app.status = Some(tr("people.full").into());
+            }
+            if !held {
+                changed(app);
+                crate::mutesync::push(app, crate::mutesync::Op::PingOff(k.clone()));
+            }
+            said("people.nopinged", &k)
+        }
+        Cmd::Ping(who) => {
+            let k = scope(app, &who);
+            let was = app.people.ping(&k);
+            if was {
+                changed(app);
+                crate::mutesync::push(app, crate::mutesync::Op::PingOn(k.clone()));
+            }
+            said(
+                if was {
+                    "people.pinged_again"
+                } else {
+                    "people.not_nopinged"
+                },
+                &k,
+            )
+        }
+        Cmd::NoPings => list(
+            &app.people.nopings(),
+            "people.none_noping",
+            "people.list_noping",
+        ),
         Cmd::Mutes => list(
             &app.people.mutes(),
             "people.none_muted",
@@ -359,6 +397,108 @@ mod tests {
         // not an emote at all: no hint
         type_cmd(&mut a, "/block troll");
         assert!(!a.status.clone().unwrap_or_default().contains("/blockemote"));
+    }
+
+    fn pings(a: &App, i: usize) -> bool {
+        crate::layout::pings_me(&a.channels[0].messages[i], &a.me)
+    }
+
+    #[test]
+    fn a_noping_person_still_shows_but_never_pings_by_any_road() {
+        let mut a = crate::special::tests::app();
+        a.me = vec!["mellen".into()];
+        a.alerts.bell = crate::alert::Bell::Always;
+        type_cmd(&mut a, "/nopings Amy");
+        assert!(a
+            .status
+            .as_deref()
+            .is_some_and(|s| s.contains("twitch:amy")));
+        // a mention, and a reply to me
+        say(&mut a, "amy", "hey @mellen");
+        let raw = r#"{"type":"irc:message","channel":"xqc","message":{"username":"amy","displayName":"amy","content":"yes","replyTo":{"username":"mellen"}}}"#;
+        let heatsync_core::proto::Event::Chat(l) = heatsync_core::proto::parse(raw) else {
+            panic!("not a chat line")
+        };
+        assert!(l.reply_to.is_some(), "the fixture is a reply");
+        crate::feed::deliver(&mut a, l, 2);
+        let m = &a.channels[0].messages;
+        assert_eq!(m.len(), 2, "both lines still show");
+        assert!(m.iter().all(|m| !hidden(m) && !muted(m)));
+        assert_eq!(a.channels[0].unread(), Unread::Chat, "no ping mark");
+        assert!(
+            !pings(&a, 0) && !pings(&a, 1),
+            "no highlight, bar or stripe change"
+        );
+        assert!(a.alerts.take().is_empty(), "no bell");
+        assert_eq!(a.special.log.rows().count(), 0, "never a mentions row");
+        // the same words from someone else still ping, and ring
+        say(&mut a, "bob", "hey @mellen");
+        assert_eq!(a.channels[0].unread(), Unread::Ping);
+        assert!(pings(&a, 2));
+        assert!(!a.alerts.take().is_empty());
+        assert_eq!(a.special.log.rows().count(), 1);
+    }
+
+    #[test]
+    fn a_noping_reaches_the_lines_already_on_screen_and_pings_undoes_it() {
+        let mut a = crate::special::tests::app();
+        a.me = vec!["mellen".into()];
+        say(&mut a, "amy", "hey @mellen");
+        assert!(pings(&a, 0));
+        type_cmd(&mut a, "/nopings amy");
+        assert!(!pings(&a, 0));
+        type_cmd(&mut a, "/pings amy");
+        assert!(pings(&a, 0));
+        assert!(a.status.as_deref().is_some_and(|s| s.contains("can ping")));
+        type_cmd(&mut a, "/pings amy");
+        assert!(a.status.as_deref().is_some_and(|s| s.contains("isn't on")));
+    }
+
+    #[test]
+    fn a_noping_does_not_light_a_highlight_rule() {
+        let mut a = crate::special::tests::app();
+        a.rules.add("1".into(), "highlight", None, "gg").unwrap();
+        type_cmd(&mut a, "/nopings amy");
+        say(&mut a, "amy", "gg");
+        say(&mut a, "bob", "gg");
+        let m = &a.channels[0].messages;
+        assert!(!heatsync_core::filter::marked(&m[0]));
+        assert!(heatsync_core::filter::marked(&m[1]));
+    }
+
+    #[test]
+    fn a_noping_is_for_the_tabs_platform_unless_one_is_typed() {
+        let mut a = crate::special::tests::app();
+        type_cmd(&mut a, "/nopings amy");
+        type_cmd(&mut a, "/nopings yt:Bob");
+        a.focus = 1;
+        type_cmd(&mut a, "/nopings cat");
+        assert_eq!(
+            a.people.nopings(),
+            ["kick:cat", "twitch:amy", "youtube:bob"]
+        );
+        type_cmd(&mut a, "/nopings");
+        let s = a.status.clone().unwrap_or_default();
+        assert!(s.contains("kick:cat") && s.contains("twitch:amy"), "{s}");
+        type_cmd(&mut a, "/pings twitch:amy");
+        assert!(!a.people.is_noping(Platform::Twitch, "amy"));
+        // in a tab with no platform of its own a bare name has nowhere to live
+        let mut ch = heatsync_core::Channel::special(heatsync_core::TabKind::Mentions, 10);
+        ch.platform = Platform::Twitch;
+        a.channels.push(ch);
+        a.focus = a.channels.len() - 1;
+        type_cmd(&mut a, "/nopings dan");
+        assert!(a.status.as_deref().is_some_and(|s| s.contains("usage")));
+        assert!(!a.people.is_noping(Platform::Twitch, "dan"));
+        type_cmd(&mut a, "/nopings kick:dan");
+        assert!(a.people.is_noping(Platform::Kick, "dan"));
+    }
+
+    #[test]
+    fn the_nopings_list_says_when_it_is_empty() {
+        let mut a = crate::special::tests::app();
+        type_cmd(&mut a, "/nopings");
+        assert!(a.status.as_deref().is_some_and(|s| s.contains("nobody")));
     }
 
     #[test]

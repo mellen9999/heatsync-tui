@@ -1,7 +1,8 @@
 //! your mutes on your heatsync account (`/api/cli/mutes`, the same list the desktop app and the site
 //! keep): read once at startup and folded into the local list, and every `/mute` and `/unmute` made
 //! here filed there while you are logged in. logged out, or offline, the local file is the whole truth.
-//! the account never takes anything away from the local list, and a change that cannot be filed is
+//! your no-pings (`/api/cli/ping-ignores`) ride the same worker and the same rules, and an older
+//! server without them is not an error. the account never takes anything away from the local list, and a change that cannot be filed is
 //! said once and stays in the local list. the account's blocks are read at startup the same way (a
 //! block made here stays on this machine: the account's block list is read-only for a terminal login).
 
@@ -19,6 +20,8 @@ pub(crate) enum Msg {
     Pulled(Vec<(String, Option<i64>)>),
     /// the account's blocked people, to fold in.
     PulledBlocks(Vec<String>),
+    /// the account's no-pings people, to fold in.
+    PulledNoPings(Vec<String>),
     /// words for the status line.
     Said(String),
     /// the saved login is dead.
@@ -36,6 +39,9 @@ pub(crate) fn pipe() -> Pipe {
 pub(crate) enum Op {
     Add(String, Option<i64>),
     Remove(String),
+    /// no pings from this `platform:login`, and its undoing.
+    PingOff(String),
+    PingOn(String),
 }
 
 /// tries per change before it is said.
@@ -75,6 +81,8 @@ fn file(client: &Client, op: &Op, out: &Sender<Msg>) {
         let r = match op {
             Op::Add(k, until) => client.set_mute(k, *until),
             Op::Remove(k) => client.del_mute(k),
+            Op::PingOff(k) => client.set_noping(k),
+            Op::PingOn(k) => client.del_noping(k),
         };
         match r {
             Ok(()) => return,
@@ -91,7 +99,7 @@ fn file(client: &Client, op: &Op, out: &Sender<Msg>) {
 }
 
 fn say_failed(op: &Op, why: &str, out: &Sender<Msg>) {
-    let (Op::Add(k, _) | Op::Remove(k)) = op;
+    let (Op::Add(k, _) | Op::Remove(k) | Op::PingOff(k) | Op::PingOn(k)) = op;
     if hsauth::is_logged_out(why) {
         hsauth::delete_session();
         let _ = out.send(Msg::LoggedOut);
@@ -125,14 +133,26 @@ pub(crate) fn pull(app: &App) {
             Ok(b) => {
                 let _ = out.send(Msg::PulledBlocks(b));
             }
-            Err(why) => fail(why),
+            Err(why) => return fail(why),
+        }
+        // no-pings: quiet on anything but a dead login (an older server has none, and a hiccup is
+        // not worth a line: the local list is the truth either way)
+        match client.nopings() {
+            Ok(n) => {
+                let _ = out.send(Msg::PulledNoPings(n));
+            }
+            Err(why) if hsauth::is_logged_out(&why) => {
+                hsauth::delete_session();
+                let _ = out.send(Msg::LoggedOut);
+            }
+            Err(_) => {}
         }
     });
 }
 
 /// a mute or unmute made here goes to the account too, if it is logged in and the server takes the name.
 pub(crate) fn push(app: &App, op: Op) {
-    let (Op::Add(k, _) | Op::Remove(k)) = &op;
+    let (Op::Add(k, _) | Op::Remove(k) | Op::PingOff(k) | Op::PingOn(k)) = &op;
     if !people::syncable(k) {
         return;
     }
@@ -150,6 +170,8 @@ pub(crate) fn pushed(app: &mut App, m: people::Push) {
         Push::Added(k, until) => until.is_none_or(|u| u > now) && app.people.mute(&k, until),
         Push::Removed(k) => app.people.unmute(&k),
         Push::Cleared => app.people.clear_mutes(),
+        Push::PingOff(k) => app.people.noping(&k),
+        Push::PingOn(k) => app.people.ping(&k),
     };
     if moved {
         crate::people::changed(app);
@@ -167,6 +189,11 @@ pub(crate) fn drain(app: &mut App) {
             }
             Msg::PulledBlocks(b) => {
                 if app.people.merge_blocks(b) > 0 {
+                    crate::people::changed(app);
+                }
+            }
+            Msg::PulledNoPings(n) => {
+                if app.people.merge_nopings(n) > 0 {
                     crate::people::changed(app);
                 }
             }
@@ -289,10 +316,14 @@ mod tests {
 
     #[test]
     fn the_accounts_mutes_are_folded_in_at_startup_and_nothing_local_goes() {
-        let f = Fake::new(vec![Ok((
-            200,
-            json!({"mutes": [{"username": "Bob", "platform": "kick", "expires_at": null}]}),
-        ))]);
+        let f = Fake::new(vec![
+            Ok((
+                200,
+                json!({"mutes": [{"username": "Bob", "platform": "kick", "expires_at": null}]}),
+            )),
+            Ok((200, json!({"blocked_users": []}))),
+            Ok((200, json!({"ignores": []}))),
+        ]);
         let mut a = crate::special::tests::app();
         a.hs = Some(client(&f));
         a.people.mute("twitch:mine", None);
@@ -309,6 +340,7 @@ mod tests {
                 200,
                 json!({"blocked_users": [{"id": "1", "username": "Troll", "platform": "kick"}]}),
             )),
+            Ok((200, json!({"ignores": []}))),
         ]);
         let mut a = crate::special::tests::app();
         a.hs = Some(client(&f));
@@ -325,20 +357,137 @@ mod tests {
             let f = Fake::new(vec![
                 Ok((200, json!({"mutes": []}))),
                 Ok((st, json!({"error": "nope"}))),
+                Ok((st, json!({"error": "nope"}))),
             ]);
             let mut a = crate::special::tests::app();
             a.hs = Some(client(&f));
             pull(&a);
             let t = Instant::now();
-            while f.seen.lock().unwrap().len() < 2 {
+            while f.seen.lock().unwrap().len() < 3 {
                 assert!(t.elapsed() < Duration::from_secs(5));
                 std::thread::sleep(Duration::from_millis(2));
             }
             std::thread::sleep(Duration::from_millis(50));
             drain(&mut a);
             assert!(a.status.is_none(), "{st}: {:?}", a.status);
-            assert!(a.people.blocks().is_empty());
+            assert!(a.people.blocks().is_empty() && a.people.nopings().is_empty());
         }
+    }
+
+    fn wait_for(f: &std::sync::Arc<Fake>, n: usize) {
+        let t = Instant::now();
+        while f.seen.lock().unwrap().len() < n {
+            assert!(t.elapsed() < Duration::from_secs(5), "never filed");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn logged_in_a_noping_and_its_undoing_go_to_the_account_in_order() {
+        let ok = || {
+            Ok((
+                200,
+                json!({"ok": true, "username": "bob", "platform": "twitch"}),
+            ))
+        };
+        let f = Fake::new(vec![ok(), ok()]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        run(&mut a, "/nopings bob");
+        run(&mut a, "/nopings bob");
+        run(&mut a, "/pings bob");
+        wait_for(&f, 2);
+        std::thread::sleep(Duration::from_millis(50));
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(
+            seen.len(),
+            2,
+            "a second /nopings of the same person files nothing"
+        );
+        assert_eq!(
+            (seen[0].0.as_str(), seen[0].1.as_str()),
+            ("POST", "https://h.test/api/cli/ping-ignores")
+        );
+        assert_eq!(
+            seen[0].3.clone().unwrap(),
+            json!({"username": "bob", "platform": "twitch"})
+        );
+        assert_eq!(seen[1].0, "DELETE");
+        assert_eq!(
+            seen[1].1,
+            "https://h.test/api/cli/ping-ignores/bob?platform=twitch"
+        );
+        assert_eq!(seen[0].2.as_deref(), Some("hscli_SECRET"));
+    }
+
+    #[test]
+    fn logged_out_a_noping_is_local_and_a_name_the_server_would_refuse_stays_local() {
+        let mut a = crate::special::tests::app();
+        run(&mut a, "/nopings bob");
+        assert!(a.people.is_noping(heatsync_core::Platform::Twitch, "bob"));
+        let f = Fake::new(vec![]);
+        a.hs = Some(client(&f));
+        run(&mut a, "/nopings bob.x");
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(f.seen.lock().unwrap().is_empty());
+        assert!(a.people.is_noping(heatsync_core::Platform::Twitch, "bob.x"));
+    }
+
+    #[test]
+    fn a_full_account_list_is_said_and_the_local_noping_stays() {
+        let f = Fake::new(vec![Ok((
+            409,
+            json!({"error": "your no-pings list is full", "error_code": "list_full"}),
+        ))]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        run(&mut a, "/nopings bob");
+        until(&mut a, |a| {
+            a.status
+                .as_deref()
+                .is_some_and(|s| s.contains("heatsync account"))
+        });
+        assert_eq!(f.seen.lock().unwrap().len(), 1, "a refusal is not retried");
+        assert!(a.people.is_noping(heatsync_core::Platform::Twitch, "bob"));
+    }
+
+    #[test]
+    fn the_accounts_nopings_are_folded_in_at_startup_and_nothing_local_goes() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"mutes": []}))),
+            Ok((200, json!({"blocked_users": []}))),
+            Ok((
+                200,
+                json!({"ignores": [{"username": "Bob", "platform": "kick"}]}),
+            )),
+        ]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        a.people.noping("twitch:mine");
+        pull(&a);
+        until(&mut a, |a| {
+            a.people.is_noping(heatsync_core::Platform::Kick, "bob")
+        });
+        assert!(a.people.is_noping(heatsync_core::Platform::Twitch, "mine"));
+        assert_eq!(
+            f.seen.lock().unwrap()[2].1,
+            "https://h.test/api/cli/ping-ignores"
+        );
+    }
+
+    #[test]
+    fn a_noping_pushed_from_another_device_lands_and_is_not_filed_back() {
+        use heatsync_core::people::Push;
+        use heatsync_core::Platform;
+        let f = Fake::new(vec![]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        pushed(&mut a, Push::PingOff("kick:bob".into()));
+        assert!(a.people.is_noping(Platform::Kick, "bob"));
+        pushed(&mut a, Push::PingOn("kick:bob".into()));
+        assert!(!a.people.is_noping(Platform::Kick, "bob"));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(f.seen.lock().unwrap().is_empty(), "nothing sent back");
     }
 
     #[test]

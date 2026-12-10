@@ -10,7 +10,7 @@
 //! differently.
 
 use crate::emote::render::zebra_key;
-use crate::layout::{mentions_any, replies_to_me, truecolor, EmoteMode, RowPlan};
+use crate::layout::{pings_me, truecolor, EmoteMode, RowPlan};
 use crate::palette;
 use heatsync_core::Message;
 use ratatui::style::{Color, Modifier, Style};
@@ -25,10 +25,7 @@ pub(crate) const CONSOLE_PX: [u8; 3] = [85, 85, 85];
 /// turn has come, and it wears no solid fill (a notification, a ping, a first
 /// message): a filled row keeps its turn but is not striped.
 pub(crate) fn striped(m: &Message, me: &[String], on: bool) -> bool {
-    on && m.extra.stripe && !red_row(m) && {
-        let pinged = mentions_any(&m.text, me) || replies_to_me(m.reply_to.as_deref(), me);
-        crate::fill::of(m, pinged).is_none()
-    }
+    on && m.extra.stripe && !red_row(m) && { crate::fill::of(m, pings_me(m, me)).is_none() }
 }
 
 /// a row drawn in red (a timeout or ban line, a run with a ban in it) is not striped: red on
