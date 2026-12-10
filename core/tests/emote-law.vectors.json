@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "about": "the emote law as data. every client runs every case against its own code. offsets ('cp') count characters (code points), end exclusive. every list in a world is shuffled by the runner: an answer may never depend on load order. a runner that meets a kind or a field it does not know must fail, never skip.",
   "emotes": {
     "s_pepe": { "p": "7tv", "id": "s1", "name": "Pepe" },
@@ -37,6 +37,8 @@
     "x_kekw": { "p": "7tv", "id": "x1", "name": "KEKW" },
     "x_kick_kekw": { "p": "kick", "id": "900", "name": "KEKW" },
     "x_kick_free": { "p": "kick", "id": "901", "name": "kickFree" },
+    "z_kick_free": { "p": "kick", "id": "911", "name": "kickFree" },
+    "z_kick_only": { "p": "kick", "id": "912", "name": "zOnly" },
     "k_hype": { "p": "kick", "id": "77", "name": "hypeE" },
     "y_kekw": { "p": "7tv", "id": "y1", "name": "KEKW" },
     "t_abx_1": { "p": "7tv", "id": "t1", "name": "abX" },
@@ -122,6 +124,7 @@
         "twitch:cats": { "third": ["c_cat", "c_catjam", "c_catdance"] },
         "twitch:hug": { "owner": ["hug_room_wave"], "third": ["hug_room_hugg", "hug_room_homie"] },
         "kick:x": { "third": ["x_kekw"], "native": ["x_kick_kekw", "x_kick_free"] },
+        "kick:z": { "native": ["z_kick_free", "z_kick_only"] },
         "youtube:y": { "third": ["y_kekw"] }
       },
       "globals": ["g_kekw", "g_bttv_kekw", "g_kekw0", "g_kappa", "tw_kappa", "g_poggers", "g_hs_wave"],
@@ -272,6 +275,12 @@
       { "room": "twitch:a", "legs": ["twitch:a", "kick:x", "youtube:y"], "text": "KEKW hypeE",
         "expect": { "from": { "KEKW": "room" }, "refs": { "KEKW": "a_ffz_kekw" }, "tokens": [], "wire": { "twitch": "KEKW hypeE", "kick": "KEKW [emote:77:hypeE]", "youtube": "KEKW hypeE" },
           "chips": [{ "word": "KEKW", "emote": "a_ffz_kekw", "overlay": false }] } }
+    ] },
+    { "kind": "session", "name": "one send to two channels of one platform builds a text per channel: a word the line answered in the first room stays bare on the other, and a word only the other room knows is that room's token; the first leg's text is the platform's", "world": "main", "who": "me", "steps": [
+      { "room": "kick:x", "legs": ["kick:x", "kick:z"], "text": "kickFree zOnly",
+        "expect": { "from": { "kickFree": "room", "zOnly": null }, "refs": {}, "tokens": [{ "cp": [0, 8], "emote": "x_kick_free" }], "wire": { "kick": "[emote:901:kickFree] zOnly" },
+          "legWire": { "kick:x": "[emote:901:kickFree] zOnly", "kick:z": "kickFree [emote:912:zOnly]" },
+          "chips": [{ "word": "kickFree", "emote": "x_kick_free", "overlay": false }] } }
     ] },
     { "kind": "session", "name": "on kick alone, kick's own emote you can use is what a typed word sends", "world": "main", "who": "kicker", "steps": [
       { "room": "kick:x", "text": "KEKW",

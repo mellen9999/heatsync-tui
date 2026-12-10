@@ -505,7 +505,15 @@ const STEP: [&str; 8] = [
     "textRepeat",
     "expect",
 ];
-const STEP_EXPECT: [&str; 6] = ["from", "refs", "tokens", "wire", "wireIsText", "chips"];
+const STEP_EXPECT: [&str; 7] = [
+    "from",
+    "refs",
+    "tokens",
+    "wire",
+    "legWire",
+    "wireIsText",
+    "chips",
+];
 
 fn str_of<'a>(c: &'a Map<String, Value>, k: &str) -> Option<&'a str> {
     c.get(k).and_then(Value::as_str)
@@ -630,6 +638,18 @@ fn run(file: &Map<String, Value>, c: &Value, seed: u32) -> Res<Value> {
                                 .wire
                                 .iter()
                                 .map(|(p, t)| (p.as_str().to_string(), json!(t)))
+                                .collect(),
+                        ),
+                    );
+                }
+                if expect.contains_key("legWire") {
+                    got.insert(
+                        "legWire".into(),
+                        Value::Object(
+                            shipped
+                                .leg_wire
+                                .iter()
+                                .map(|(id, t)| (id.clone(), json!(t)))
                                 .collect(),
                         ),
                     );
@@ -1070,9 +1090,9 @@ fn the_terminals_drawing_path_agrees_with_the_law_on_every_read_case_it_can_say(
     }
     println!("terminal drawing: {said} read cases agree under every shuffle, {skipped} cases it cannot say (tokens, case fold, and the other jobs)");
     // exact, so a quietly shrinking set fails: 22 read cases agree, 5 of the 27
-    // read cases are skipped (3 token spans, 2 case fold), and the other 104
+    // read cases are skipped (3 token spans, 2 case fold), and the other 105
     // cases (session, offer, extend, browse) are not drawing
-    assert_eq!((said, skipped), (22, 109), "the drawing split moved");
+    assert_eq!((said, skipped), (22, 110), "the drawing split moved");
     assert!(
         failed.is_empty(),
         "{} case(s) differ:\n{}",

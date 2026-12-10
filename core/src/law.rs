@@ -1,6 +1,6 @@
 //! the emote law — the one answer to "which emote is this word".
 //!
-//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 5). the contract is
+//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 6). the contract is
 //! `core/tests/emote-law.vectors.json`, vendored byte for byte from the site;
 //! `core/tests/emote_law_vectors.rs` runs every case against this file.
 //!
@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::mark::same_picture;
 use crate::seasons::{is_season_twin, is_seasonal, Season};
 
-pub const LAW_VERSION: u32 = 5;
+pub const LAW_VERSION: u32 = 6;
 
 /// what the law needs to know about one emote. the picture is `provider:id`.
 pub trait Pic {
@@ -659,8 +659,12 @@ pub struct Shipped<'a, E> {
     pub refs: HashMap<String, Ref<'a, E>>,
     /// spans the platform will mark itself — the echo draws them before the platform's answer arrives
     pub tokens: Vec<Token<'a, E>>,
-    /// the text each platform receives
+    /// the text each platform receives: the first leg of that platform's
     pub wire: BTreeMap<Platform, String>,
+    /// the text each leg receives, filed under `platform:channel`. a tab can hold several channels of one
+    /// platform and each is its own room (kick's emote tokens differ by room), so a send to two kick channels
+    /// builds two texts; `wire[platform]` is the first of them
+    pub leg_wire: BTreeMap<String, String>,
     /// what the composer shows; equal to what your own row draws
     pub chips: Vec<Drawn<'a, E>>,
 }
@@ -729,28 +733,34 @@ fn chips_of<'a, E: Pic>(
     read_line(text, tokens, &rc)
 }
 
-fn wire_of<E: Pic>(text: &str, ctx: &SendCtx<E>) -> BTreeMap<Platform, String> {
+fn wire_of<E: Pic>(
+    text: &str,
+    ctx: &SendCtx<E>,
+) -> (BTreeMap<Platform, String>, BTreeMap<String, String>) {
     let mut wire = BTreeMap::new();
+    let mut leg_wire = BTreeMap::new();
     let legs: Vec<&Room<E>> = if !ctx.legs.is_empty() {
         ctx.legs.to_vec()
     } else {
         ctx.room.into_iter().collect()
     };
     for leg in legs {
-        wire.entry(leg.platform).or_insert_with(|| {
-            if leg.platform == Platform::Kick {
-                kick_wire(text, leg, ctx)
-            } else {
-                text.to_string()
-            }
-        });
+        let out = if leg.platform == Platform::Kick {
+            kick_wire(text, leg, ctx)
+        } else {
+            text.to_string()
+        };
+        leg_wire
+            .entry(format!("{}:{}", leg.platform.as_str(), leg.channel))
+            .or_insert_with(|| out.clone());
+        wire.entry(leg.platform).or_insert(out);
     }
-    wire
+    (wire, leg_wire)
 }
 
 /// one draft in, everything the send needs out. the chip, the shipped ref and your own row are this one answer.
 pub fn send_line<'a, E: Pic>(text: &str, ctx: &SendCtx<'a, E>) -> Shipped<'a, E> {
-    let wire = wire_of(text, ctx);
+    let (wire, leg_wire) = wire_of(text, ctx);
     // kick got plain words (nothing of its own in the line, or it would not fit): nothing is marked there, so nothing is kick's to answer
     let marked = !(ctx.room.is_some_and(|r| r.platform == Platform::Kick)
         && wire.get(&Platform::Kick).is_some_and(|w| w == text));
@@ -777,6 +787,7 @@ pub fn send_line<'a, E: Pic>(text: &str, ctx: &SendCtx<'a, E>) -> Shipped<'a, E>
         refs,
         tokens,
         wire,
+        leg_wire,
         chips,
     }
 }
@@ -831,6 +842,7 @@ pub fn edit_line<'a, E: Pic>(
         refs,
         tokens,
         wire: fresh.wire,
+        leg_wire: fresh.leg_wire,
         chips,
     }
 }
