@@ -1,0 +1,1010 @@
+//! a platform login that lives on this machine only (`heatsync-tui login twitch|kick`): no heatsync
+//! account. heatsync.org hands the terminal the platform's own token once, at the end of the pairing, and
+//! forgets it; from then on this machine posts straight to twitch / kick and heatsync only ever sees the
+//! renewal (`/api/cli/platform/refresh`). this file is the whole life of that token: how it is read off the
+//! pairing, kept (`tokens.rs`), checked against twitch every hour (twitch's rule for apps), renewed shortly
+//! before it ends and once after the platform turns it down, and dropped, in plain words, when it can no
+//! longer be renewed. nothing here ever prints or logs a token.
+
+use std::io;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::Platform;
+use serde_json::{json, Value};
+
+use crate::hsauth::{self, Transport};
+use crate::tokens;
+
+/// renew this long before the token ends.
+pub const REFRESH_AHEAD_SECS: i64 = 600;
+/// twitch wants an app to validate its token every hour.
+pub const VALIDATE_EVERY: Duration = Duration::from_secs(3600);
+/// never look more often than this, however close the end is.
+const MIN_WAIT: Duration = Duration::from_secs(60);
+
+const TWITCH_VALIDATE: &str = "https://id.twitch.tv/oauth2/validate";
+const TWITCH_REVOKE: &str = "https://id.twitch.tv/oauth2/revoke";
+
+// ---- what is held ---------------------------------------------------------
+
+/// one platform login: who it is, the token, how to renew it, when it ends (ISO, or empty when unknown).
+/// Debug is hand-written so a stray `{:?}` can never print a token.
+#[derive(Clone, PartialEq)]
+pub struct Held {
+    pub user: String,
+    pub access: String,
+    pub refresh: Option<String>,
+    pub expires: String,
+}
+
+impl std::fmt::Debug for Held {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Held")
+            .field("user", &self.user)
+            .field("access", &"[REDACTED]")
+            .field("refresh", &self.refresh.as_ref().map(|_| "[REDACTED]"))
+            .field("expires", &self.expires)
+            .finish()
+    }
+}
+
+/// the file keys of one platform's login: (user, token, refresh, expires).
+fn keys(p: Platform) -> [&'static str; 4] {
+    match p {
+        Platform::Kick => ["kick_user", "kick_token", "kick_refresh", "kick_expires"],
+        _ => [
+            "twitch_user",
+            "twitch_oauth",
+            "twitch_refresh",
+            "twitch_expires",
+        ],
+    }
+}
+
+/// a login made by hand or by the environment: nothing to renew, nothing to drop.
+pub fn plain(user: &str, access: &str) -> Held {
+    Held {
+        user: user.to_string(),
+        access: access.to_string(),
+        refresh: None,
+        expires: String::new(),
+    }
+}
+
+/// the login the config makes for twitch: a name and a token. one with a refresh token was made by `login`
+/// and is kept up to date; one without was pasted and is used as it is.
+pub fn twitch_of(a: &crate::config::Auth) -> Option<Arc<Source>> {
+    let (user, token) = (a.twitch_user.clone()?, a.twitch_oauth.clone()?);
+    Some(Source::standard(
+        Platform::Twitch,
+        held_for(
+            &user,
+            &token,
+            a.twitch_refresh.clone(),
+            a.twitch_expires.clone(),
+        ),
+    ))
+}
+
+/// the same for kick (kick's name is only known to a login made here).
+pub fn kick_of(a: &crate::config::Auth) -> Option<Arc<Source>> {
+    let token = a.kick_token.clone()?;
+    let user = a.kick_user.clone().unwrap_or_default();
+    Some(Source::standard(
+        Platform::Kick,
+        held_for(
+            &user,
+            &token,
+            a.kick_refresh.clone(),
+            a.kick_expires.clone(),
+        ),
+    ))
+}
+
+fn held_for(user: &str, access: &str, refresh: Option<String>, expires: Option<String>) -> Held {
+    Held {
+        refresh,
+        expires: expires.unwrap_or_default(),
+        ..plain(user, access)
+    }
+}
+
+/// the login the token file holds for `p`, when it holds one.
+pub fn held_of(p: Platform, file: &std::collections::HashMap<String, String>) -> Option<Held> {
+    let [u, a, r, e] = keys(p);
+    Some(Held {
+        user: file.get(u).cloned().unwrap_or_default(),
+        access: file.get(a)?.clone(),
+        refresh: file.get(r).cloned(),
+        expires: file.get(e).cloned().unwrap_or_default(),
+    })
+}
+
+/// where a login is kept. a trait so the logic runs against a folder of its own in tests.
+pub trait Store: Send + Sync {
+    fn save(&self, p: Platform, h: &Held) -> io::Result<()>;
+    fn forget(&self, p: Platform) -> io::Result<()>;
+    fn load(&self, p: Platform) -> Option<Held>;
+}
+
+/// the token file (`tokens.rs`).
+pub struct FileStore(pub PathBuf);
+
+impl FileStore {
+    /// the file in the config folder, when there is one.
+    pub fn standard() -> Option<FileStore> {
+        tokens::path().map(FileStore)
+    }
+}
+
+impl Store for FileStore {
+    fn save(&self, p: Platform, h: &Held) -> io::Result<()> {
+        let [u, a, r, e] = keys(p);
+        let exp = (!h.expires.is_empty()).then_some(h.expires.as_str());
+        tokens::update_at(
+            &self.0,
+            &[
+                (u, (!h.user.is_empty()).then_some(h.user.as_str())),
+                (a, Some(&h.access)),
+                (r, h.refresh.as_deref()),
+                (e, exp),
+            ],
+        )
+    }
+
+    fn forget(&self, p: Platform) -> io::Result<()> {
+        let [u, a, r, e] = keys(p);
+        tokens::update_at(&self.0, &[(u, None), (a, None), (r, None), (e, None)])
+    }
+
+    fn load(&self, p: Platform) -> Option<Held> {
+        held_of(p, &tokens::read_at(&self.0)?)
+    }
+}
+
+// ---- the pairing's answer -------------------------------------------------
+
+/// a login the pairing delivered.
+#[derive(Debug, PartialEq)]
+pub struct Granted {
+    pub platform: Platform,
+    pub held: Held,
+    pub user_id: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Wait {
+    Pending,
+    SlowDown,
+    Granted(Granted),
+    Failed(String),
+}
+
+/// `/api/cli/pair/poll` for a platform login: pending, slow down, expired, or the grant (delivered once).
+pub fn poll(t: &dyn Transport, base: &str, device_code: &str, want: Platform) -> Wait {
+    match t.call(
+        "POST",
+        &format!("{base}/api/cli/pair/poll"),
+        None,
+        Some(&json!({ "device_code": device_code })),
+    ) {
+        Ok((st, v)) => parse_poll(want, st, &v, base),
+        Err(e) => Wait::Failed(e),
+    }
+}
+
+pub fn parse_poll(want: Platform, st: u16, v: &Value, base: &str) -> Wait {
+    let code = v.get("error_code").and_then(Value::as_str);
+    match (st, v.get("status").and_then(Value::as_str), code) {
+        (200, Some("pending"), _) => Wait::Pending,
+        (429, _, _) | (_, _, Some("slow_down")) => Wait::SlowDown,
+        (410, _, _) | (_, _, Some("expired")) => Wait::Failed(tr("hsauth.err_code_expired").into()),
+        (200, Some("grant"), _) => match granted(want, v.get("grant")) {
+            Some(g) => Wait::Granted(g),
+            None => Wait::Failed(tr("hsauth.err_odd_answer_login").into()),
+        },
+        _ => Wait::Failed(hsauth::explain(st, v, base)),
+    }
+}
+
+/// the grant's own fields, or `None` for anything that is not exactly the login that was asked for.
+fn granted(want: Platform, g: Option<&Value>) -> Option<Granted> {
+    let g = g?;
+    let s = |k: &str| g.get(k).and_then(Value::as_str).map(str::trim);
+    if s("platform")? != want.id() {
+        return None;
+    }
+    let word = |v: Option<&str>| v.filter(|v| tokens::clean(v)).map(str::to_string);
+    let expires = s("expires_at")
+        .filter(|e| hsauth::parse_iso(e).is_some())
+        .unwrap_or("");
+    Some(Granted {
+        platform: want,
+        held: Held {
+            user: word(s("login")).unwrap_or_default().to_lowercase(),
+            access: word(s("access_token"))?,
+            refresh: word(s("refresh_token")),
+            expires: expires.to_string(),
+        },
+        user_id: word(s("user_id")).unwrap_or_default(),
+    })
+}
+
+// ---- the calls ------------------------------------------------------------
+
+#[derive(Debug, PartialEq)]
+pub enum Refreshed {
+    Fresh {
+        access: String,
+        refresh: Option<String>,
+        expires: String,
+    },
+    /// the platform will not renew it: the login is over.
+    Refused,
+    /// no answer, or not one that says so: nothing is decided.
+    Down,
+}
+
+pub fn parse_refresh(st: u16, v: &Value) -> Refreshed {
+    let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::trim);
+    match st {
+        200 | 201 => match s("access_token").filter(|a| tokens::clean(a)) {
+            Some(access) => Refreshed::Fresh {
+                access: access.to_string(),
+                refresh: s("refresh_token")
+                    .filter(|r| tokens::clean(r))
+                    .map(str::to_string),
+                expires: s("expires_at")
+                    .filter(|e| hsauth::parse_iso(e).is_some())
+                    .unwrap_or("")
+                    .to_string(),
+            },
+            None => Refreshed::Down,
+        },
+        // only the platform's own refusal ends a login; any other 401 is not that
+        401 if s("error_code") == Some("refresh_refused") => Refreshed::Refused,
+        _ => Refreshed::Down,
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Check {
+    Valid { login: String, client_id: String },
+    Invalid,
+    Down,
+}
+
+/// the outside world, so the life of a login can be tested without any of it.
+pub trait Net: Send + Sync {
+    fn refresh(&self, p: Platform, refresh_token: &str) -> Refreshed;
+    fn validate(&self, token: &str) -> Check;
+    fn revoke(&self, client_id: &str, token: &str) -> bool;
+}
+
+/// the real calls: the renewal goes to heatsync.org, the check and the revoke to twitch.
+pub struct Live;
+
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(10)))
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .http_status_as_error(false)
+        .user_agent("Mozilla/5.0 (heatsync-tui/0.1; +https://heatsync.org)")
+        .build()
+        .into()
+}
+
+/// `POST /api/cli/platform/refresh` for `p`: no heatsync login rides along, only the refresh token.
+fn ask_refresh(t: &dyn Transport, base: &str, p: Platform, refresh_token: &str) -> Refreshed {
+    match t.call(
+        "POST",
+        &format!("{base}/api/cli/platform/refresh"),
+        None,
+        Some(&json!({ "platform": p.id(), "refresh_token": refresh_token })),
+    ) {
+        Ok((st, v)) => parse_refresh(st, &v),
+        Err(_) => Refreshed::Down,
+    }
+}
+
+impl Net for Live {
+    fn refresh(&self, p: Platform, refresh_token: &str) -> Refreshed {
+        match hsauth::base_url() {
+            Ok(base) => ask_refresh(&hsauth::UreqTransport, &base, p, refresh_token),
+            Err(_) => Refreshed::Down,
+        }
+    }
+
+    fn validate(&self, token: &str) -> Check {
+        let Ok(mut r) = agent()
+            .get(TWITCH_VALIDATE)
+            .header("Authorization", &format!("OAuth {token}"))
+            .call()
+        else {
+            return Check::Down;
+        };
+        match r.status().as_u16() {
+            200 => {
+                let v: Value = r.body_mut().read_json().unwrap_or(Value::Null);
+                let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+                Check::Valid {
+                    login: s("login"),
+                    client_id: s("client_id"),
+                }
+            }
+            401 => Check::Invalid,
+            _ => Check::Down,
+        }
+    }
+
+    fn revoke(&self, client_id: &str, token: &str) -> bool {
+        agent()
+            .post(TWITCH_REVOKE)
+            .send_form([("client_id", client_id), ("token", token)])
+            .is_ok_and(|r| r.status().as_u16() == 200)
+    }
+}
+
+/// forget a twitch login at twitch too. the app's client id is not kept anywhere: twitch's own answer to
+/// the check names it. false = twitch could not be reached or no longer knows the token (so the person
+/// is told where to end it by hand).
+pub fn revoke_twitch(net: &dyn Net, token: &str) -> bool {
+    match net.validate(token) {
+        Check::Valid { client_id, .. } if !client_id.is_empty() => net.revoke(&client_id, token),
+        _ => false,
+    }
+}
+
+// ---- the life of one login ------------------------------------------------
+
+/// pure: is it time to renew? an end we do not know is never "due" (a refusal still renews).
+pub fn due(expires: &str, now: i64) -> bool {
+    hsauth::parse_iso(expires).is_some_and(|e| e - now <= REFRESH_AHEAD_SECS)
+}
+
+/// pure: how long the watcher sleeps — an hour, or less when the token ends sooner.
+pub fn wait_for(expires: &str, now: i64) -> Duration {
+    match hsauth::parse_iso(expires) {
+        Some(e) => {
+            let until = u64::try_from(e - now - REFRESH_AHEAD_SECS).unwrap_or(0);
+            Duration::from_secs(until).clamp(MIN_WAIT, VALIDATE_EVERY)
+        }
+        None => VALIDATE_EVERY,
+    }
+}
+
+/// what a look at the login came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fate {
+    /// nothing to do.
+    Fine,
+    /// a new token is in hand (and kept).
+    Renewed,
+    /// the platform will not renew it: forgotten here, the person logs in again.
+    Dropped,
+    /// could not reach anyone: nothing is decided, try again later.
+    Offline,
+    /// a token with no refresh (pasted by hand, or from the environment): nothing can be done for it.
+    Unmanaged,
+}
+
+/// one platform login, shared by the thread that sends with it and the one that watches it.
+pub struct Source {
+    platform: Platform,
+    held: Mutex<Held>,
+    net: Arc<dyn Net>,
+    store: Option<Box<dyn Store>>,
+    gone: AtomicBool,
+}
+
+impl Source {
+    pub fn new(
+        platform: Platform,
+        held: Held,
+        net: Arc<dyn Net>,
+        store: Option<Box<dyn Store>>,
+    ) -> Arc<Source> {
+        Arc::new(Source {
+            platform,
+            held: Mutex::new(held),
+            net,
+            store,
+            gone: AtomicBool::new(false),
+        })
+    }
+
+    /// a login on disk, renewed over the real network.
+    pub fn standard(platform: Platform, held: Held) -> Arc<Source> {
+        Source::new(
+            platform,
+            held,
+            Arc::new(Live),
+            FileStore::standard().map(|s| Box::new(s) as Box<dyn Store>),
+        )
+    }
+
+    fn held(&self) -> std::sync::MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// (name, token) to sign in with right now.
+    pub fn creds(&self) -> (String, String) {
+        let h = self.held();
+        (h.user.clone(), h.access.clone())
+    }
+
+    pub fn user(&self) -> String {
+        self.held().user.clone()
+    }
+
+    /// this login came from a pairing and can be renewed — and so is the kind that carries an emote ticket.
+    pub fn managed(&self) -> bool {
+        self.held().refresh.is_some()
+    }
+
+    /// the login was dropped: there is nothing left to send with.
+    pub fn is_gone(&self) -> bool {
+        self.gone.load(Ordering::SeqCst)
+    }
+
+    pub fn platform(&self) -> Platform {
+        self.platform
+    }
+
+    /// renew when it is time (or the end is near). call before using the token.
+    pub fn ensure(&self, now: i64) -> Fate {
+        let mut h = self.held();
+        if h.refresh.is_none() {
+            return Fate::Unmanaged;
+        }
+        if !due(&h.expires, now) {
+            return Fate::Fine;
+        }
+        self.renew(&mut h)
+    }
+
+    /// the platform turned `used` down. renews once; a token that is no longer `used` was already renewed
+    /// (by the watcher, or by another copy of the terminal), so there is nothing more to ask.
+    pub fn refused(&self, used: &str) -> Fate {
+        let mut h = self.held();
+        if h.refresh.is_none() {
+            return Fate::Unmanaged;
+        }
+        if h.access != used {
+            return Fate::Renewed;
+        }
+        self.renew(&mut h)
+    }
+
+    /// twitch's hourly check (and a renewal when the end is near). kick has no such check: its token is
+    /// found out by a send, and `refused` takes it from there.
+    pub fn check(&self, now: i64) -> Fate {
+        match self.ensure(now) {
+            Fate::Dropped => return Fate::Dropped,
+            Fate::Unmanaged => return Fate::Unmanaged,
+            _ => {}
+        }
+        let (_, token) = self.creds();
+        match self.net.validate(&token) {
+            Check::Valid { .. } => Fate::Fine,
+            Check::Invalid => self.refused(&token),
+            Check::Down => Fate::Offline,
+        }
+    }
+
+    fn renew(&self, h: &mut Held) -> Fate {
+        let Some(rt) = h.refresh.clone() else {
+            return Fate::Unmanaged;
+        };
+        match self.net.refresh(self.platform, &rt) {
+            Refreshed::Fresh {
+                access,
+                refresh,
+                expires,
+            } => {
+                h.access = access;
+                // a renewal that names no new refresh token keeps the one that worked
+                if refresh.is_some() {
+                    h.refresh = refresh;
+                }
+                h.expires = expires;
+                // not kept = the next start renews from the old file: it still works once, then asks to log in again
+                if let Some(s) = &self.store {
+                    let _ = s.save(self.platform, h);
+                }
+                Fate::Renewed
+            }
+            Refreshed::Refused => {
+                // a refresh token is spent by using it: another copy of the terminal may have won the race
+                if let Some(other) = self
+                    .store
+                    .as_ref()
+                    .and_then(|s| s.load(self.platform))
+                    .filter(|o| o.access != h.access && o.refresh.is_some())
+                {
+                    *h = other;
+                    return Fate::Renewed;
+                }
+                if let Some(s) = &self.store {
+                    let _ = s.forget(self.platform);
+                }
+                h.refresh = None;
+                self.gone.store(true, Ordering::SeqCst);
+                Fate::Dropped
+            }
+            Refreshed::Down => Fate::Offline,
+        }
+    }
+}
+
+/// the sentence for a login that ended.
+pub fn log_in_again(p: Platform) -> String {
+    trf("grant.log_in_again", &[("platform", p.id())])
+}
+
+/// twitch's hourly look at the login on its own thread: start now, then every hour (sooner when the token
+/// ends sooner). a login that ends says so on `say` and the thread stops. it also stops when nobody listens.
+pub fn watch_twitch(src: Arc<Source>, say: Sender<crate::twitch::Note>) {
+    if !src.managed() {
+        return;
+    }
+    std::thread::spawn(move || loop {
+        let now = crate::clock::now_secs() as i64;
+        if src.check(now) == Fate::Dropped {
+            let _ = say.send(crate::twitch::Note {
+                channel: None,
+                text: log_in_again(src.platform()),
+                held: false,
+            });
+            return;
+        }
+        let exp = src.held().expires.clone();
+        std::thread::sleep(wait_for(&exp, crate::clock::now_secs() as i64));
+    });
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::config;
+    use std::sync::Mutex;
+
+    /// scripted answers; every call is recorded (what was asked, never a secret in the name).
+    #[derive(Default)]
+    pub(crate) struct FakeNet {
+        pub refreshes: Mutex<Vec<Refreshed>>,
+        pub checks: Mutex<Vec<Check>>,
+        pub revokes: Mutex<Vec<bool>>,
+        pub calls: Mutex<Vec<String>>,
+    }
+
+    impl Net for FakeNet {
+        fn refresh(&self, p: Platform, rt: &str) -> Refreshed {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("refresh {} {rt}", p.id()));
+            self.refreshes.lock().unwrap().remove(0)
+        }
+        fn validate(&self, token: &str) -> Check {
+            self.calls.lock().unwrap().push(format!("validate {token}"));
+            self.checks.lock().unwrap().remove(0)
+        }
+        fn revoke(&self, client_id: &str, token: &str) -> bool {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("revoke {client_id} {token}"));
+            self.revokes.lock().unwrap().remove(0)
+        }
+    }
+
+    pub(crate) fn fresh(access: &str) -> Refreshed {
+        Refreshed::Fresh {
+            access: access.into(),
+            refresh: Some(format!("{access}-r")),
+            expires: "2026-12-12T00:00:00.000Z".into(),
+        }
+    }
+
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("hs-grant-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d.join("token")
+    }
+
+    const END: &str = "2026-12-11T20:00:00.000Z";
+
+    fn end() -> i64 {
+        hsauth::parse_iso(END).unwrap()
+    }
+
+    fn held(expires: &str) -> Held {
+        Held {
+            user: "amy".into(),
+            access: "A1".into(),
+            refresh: Some("R1".into()),
+            expires: expires.into(),
+        }
+    }
+
+    fn src(p: &std::path::Path, h: Held, net: &Arc<FakeNet>) -> Arc<Source> {
+        let store = FileStore(p.to_path_buf());
+        store.save(Platform::Twitch, &h).unwrap();
+        Source::new(Platform::Twitch, h, net.clone(), Some(Box::new(store)))
+    }
+
+    #[test]
+    fn renewing_is_due_ten_minutes_before_the_end_and_never_for_an_unknown_end() {
+        let e = end();
+        assert!(!due(END, e - 601));
+        assert!(due(END, e - 600));
+        assert!(due(END, e - 5));
+        assert!(due(END, e + 3600), "an ended token is overdue");
+        assert!(!due("", e), "no end known: a refusal will say");
+        assert!(!due("soon", e));
+    }
+
+    #[test]
+    fn the_watcher_looks_hourly_and_sooner_only_when_the_end_is_sooner() {
+        let e = end();
+        assert_eq!(wait_for(END, e - 86_400), VALIDATE_EVERY);
+        assert_eq!(wait_for(END, e - 600 - 1800), Duration::from_secs(1800));
+        assert_eq!(wait_for(END, e - 10), MIN_WAIT, "never a tight loop");
+        assert_eq!(wait_for(END, e + 99), MIN_WAIT);
+        assert_eq!(wait_for("", e), VALIDATE_EVERY);
+    }
+
+    #[test]
+    fn a_grant_is_read_off_the_pairing_poll() {
+        let v = json!({"status":"grant","grant":{
+            "platform":"twitch","access_token":"AT","refresh_token":"RT",
+            "expires_at":"2026-12-11T20:00:00.000Z","login":"AmyTV","user_id":"123"}});
+        let Wait::Granted(g) = parse_poll(Platform::Twitch, 200, &v, "https://h.test") else {
+            panic!("a grant")
+        };
+        assert_eq!(g.platform, Platform::Twitch);
+        assert_eq!(g.user_id, "123");
+        assert_eq!(
+            g.held.user, "amytv",
+            "the login is lower case, as chat names are"
+        );
+        assert_eq!(g.held.access, "AT");
+        assert_eq!(g.held.refresh.as_deref(), Some("RT"));
+        assert_eq!(g.held.expires, END);
+        assert!(!format!("{g:?}").contains("AT\""), "a token never prints");
+        assert!(!format!("{g:?}").contains("RT\""));
+    }
+
+    #[test]
+    fn every_other_poll_answer_means_what_it_says() {
+        let b = "https://h.test";
+        let w = |st, v: Value| parse_poll(Platform::Twitch, st, &v, b);
+        assert_eq!(w(200, json!({"status":"pending"})), Wait::Pending);
+        assert_eq!(w(429, json!({"error_code":"slow_down"})), Wait::SlowDown);
+        assert_eq!(
+            w(410, json!({"error_code":"expired"})),
+            Wait::Failed(tr("hsauth.err_code_expired").into())
+        );
+        // the grant is for the platform that was asked for, and a plain heatsync login is not it
+        let kick = json!({"status":"grant","grant":{"platform":"kick","access_token":"AT"}});
+        assert!(matches!(w(200, kick), Wait::Failed(_)));
+        let plain = json!({"status":"approved","token":"hscli_x"});
+        assert!(matches!(w(200, plain), Wait::Failed(_)));
+        for bad in [
+            json!({"status":"grant"}),
+            json!({"status":"grant","grant":{"platform":"twitch"}}),
+            json!({"status":"grant","grant":{"platform":"twitch","access_token":"a b"}}),
+            json!({"status":"grant","grant":{"platform":"twitch","access_token":"x\ny"}}),
+        ] {
+            assert!(matches!(w(200, bad), Wait::Failed(_)));
+        }
+        assert!(matches!(w(500, json!({})), Wait::Failed(_)));
+    }
+
+    #[test]
+    fn a_grant_with_no_refresh_or_end_is_still_a_login() {
+        let v =
+            json!({"status":"grant","grant":{"platform":"kick","access_token":"AT","login":"bob"}});
+        let Wait::Granted(g) = parse_poll(Platform::Kick, 200, &v, "https://h.test") else {
+            panic!("a grant")
+        };
+        assert_eq!((g.held.refresh, g.held.expires.as_str()), (None, ""));
+    }
+
+    #[test]
+    fn the_poll_asks_with_the_device_code_and_nothing_else() {
+        let f = hsauth::testkit::Fake::new(vec![Ok((200, json!({"status":"pending"})))]);
+        assert_eq!(
+            poll(&*f, "https://h.test", "DEV", Platform::Kick),
+            Wait::Pending
+        );
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].1, "https://h.test/api/cli/pair/poll");
+        assert_eq!(seen[0].2, None, "no heatsync login rides along");
+        assert_eq!(seen[0].3, Some(json!({"device_code":"DEV"})));
+    }
+
+    #[test]
+    fn a_renewal_answer_is_fresh_refused_or_nothing_decided() {
+        let ok = json!({"access_token":"N","refresh_token":"NR","expires_at":END});
+        assert_eq!(
+            parse_refresh(200, &ok),
+            Refreshed::Fresh {
+                access: "N".into(),
+                refresh: Some("NR".into()),
+                expires: END.into()
+            }
+        );
+        assert_eq!(
+            parse_refresh(401, &json!({"error_code":"refresh_refused"})),
+            Refreshed::Refused
+        );
+        for (st, v) in [
+            (401, json!({})),
+            (401, json!({"error_code":"something_else"})),
+            (500, json!({})),
+            (429, json!({})),
+            (200, json!({})),
+            (200, json!({"access_token":"a b"})),
+        ] {
+            assert_eq!(parse_refresh(st, &v), Refreshed::Down, "{st} {v}");
+        }
+    }
+
+    #[test]
+    fn the_request_for_a_renewal_names_the_platform_and_the_refresh_token_only() {
+        let f = hsauth::testkit::Fake::new(vec![
+            Ok((200, json!({"access_token":"N","refresh_token":"NR"}))),
+            Ok((401, json!({"error_code":"refresh_refused"}))),
+            Err("offline".into()),
+        ]);
+        let go = || ask_refresh(&*f, "https://h.test", Platform::Kick, "RT");
+        assert!(matches!(go(), Refreshed::Fresh { .. }));
+        assert_eq!(go(), Refreshed::Refused);
+        assert_eq!(go(), Refreshed::Down);
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].0, "POST");
+        assert_eq!(seen[0].1, "https://h.test/api/cli/platform/refresh");
+        assert_eq!(
+            seen[0].2, None,
+            "no bearer: the refresh token is the credential"
+        );
+        assert_eq!(
+            seen[0].3,
+            Some(json!({"platform":"kick","refresh_token":"RT"}))
+        );
+    }
+
+    #[test]
+    fn a_login_near_its_end_is_renewed_before_it_is_used_and_kept() {
+        let p = dir("ensure");
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(fresh("A2"));
+        let s = src(&p, held(END), &net);
+        assert_eq!(s.ensure(end() - 100), Fate::Renewed);
+        assert_eq!(s.creds(), ("amy".into(), "A2".into()));
+        assert_eq!(*net.calls.lock().unwrap(), vec!["refresh twitch R1"]);
+        let f = FileStore(p.clone()).load(Platform::Twitch).unwrap();
+        assert_eq!(
+            (f.access.as_str(), f.refresh.as_deref()),
+            ("A2", Some("A2-r"))
+        );
+        assert_eq!(f.expires, "2026-12-12T00:00:00.000Z");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_login_with_time_left_is_not_asked_about() {
+        let p = dir("early");
+        let net = Arc::new(FakeNet::default());
+        let s = src(&p, held(END), &net);
+        assert_eq!(s.ensure(end() - 7200), Fate::Fine);
+        assert!(net.calls.lock().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_pasted_token_is_left_alone_whatever_happens() {
+        let net = Arc::new(FakeNet::default());
+        let s = Source::new(Platform::Twitch, plain("amy", "PASTED"), net.clone(), None);
+        assert!(!s.managed());
+        assert_eq!(s.ensure(i64::MAX / 2), Fate::Unmanaged);
+        assert_eq!(s.refused("PASTED"), Fate::Unmanaged);
+        assert_eq!(s.check(0), Fate::Unmanaged);
+        assert!(
+            net.calls.lock().unwrap().is_empty(),
+            "no call is made for it"
+        );
+        assert!(!s.is_gone());
+    }
+
+    #[test]
+    fn a_refusal_renews_once_and_a_second_look_at_the_old_token_asks_nothing() {
+        let p = dir("refused");
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(fresh("A2"));
+        let s = src(&p, held(""), &net);
+        assert_eq!(s.refused("A1"), Fate::Renewed);
+        // the connection that was refused with A1 and the watcher both ask: only one renewal happens
+        assert_eq!(s.refused("A1"), Fate::Renewed);
+        assert_eq!(net.calls.lock().unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_platform_that_refuses_the_renewal_ends_the_login_and_the_file_forgets_it() {
+        let p = dir("drop");
+        std::fs::write(&p, "admin_token=ADM\n").unwrap();
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(Refreshed::Refused);
+        let s = src(&p, held(""), &net);
+        assert_eq!(s.refused("A1"), Fate::Dropped);
+        assert!(s.is_gone() && !s.managed());
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert_eq!(
+            text, "admin_token=ADM\n",
+            "only this login goes, the rest stays"
+        );
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn another_copy_that_renewed_first_is_taken_up_instead_of_dropping_the_login() {
+        let p = dir("race");
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(Refreshed::Refused);
+        let s = src(&p, held(""), &net);
+        // the other terminal won: the file now holds a newer pair
+        FileStore(p.clone())
+            .save(
+                Platform::Twitch,
+                &Held {
+                    access: "A9".into(),
+                    refresh: Some("R9".into()),
+                    ..held("")
+                },
+            )
+            .unwrap();
+        assert_eq!(s.refused("A1"), Fate::Renewed);
+        assert_eq!(s.creds().1, "A9");
+        assert!(!s.is_gone());
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn no_answer_decides_nothing_and_keeps_the_login() {
+        let p = dir("offline");
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(Refreshed::Down);
+        let s = src(&p, held(""), &net);
+        assert_eq!(s.refused("A1"), Fate::Offline);
+        assert!(!s.is_gone() && s.managed());
+        assert!(FileStore(p.clone()).load(Platform::Twitch).is_some());
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn the_hourly_check_renews_a_token_twitch_no_longer_knows() {
+        let p = dir("check");
+        let net = Arc::new(FakeNet::default());
+        net.checks.lock().unwrap().push(Check::Invalid);
+        net.refreshes.lock().unwrap().push(fresh("A2"));
+        let s = src(&p, held(END), &net);
+        assert_eq!(s.check(end() - 86_400), Fate::Renewed);
+        assert_eq!(
+            *net.calls.lock().unwrap(),
+            vec!["validate A1", "refresh twitch R1"]
+        );
+        // a valid token, and a check that could not be made, change nothing
+        net.checks.lock().unwrap().push(Check::Valid {
+            login: "amy".into(),
+            client_id: "C".into(),
+        });
+        assert_eq!(s.check(end() - 86_400), Fate::Fine);
+        net.checks.lock().unwrap().push(Check::Down);
+        assert_eq!(s.check(end() - 86_400), Fate::Offline);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn the_hourly_check_that_ends_the_login_says_dropped() {
+        let p = dir("checkdrop");
+        let net = Arc::new(FakeNet::default());
+        net.checks.lock().unwrap().push(Check::Invalid);
+        net.refreshes.lock().unwrap().push(Refreshed::Refused);
+        let s = src(&p, held(END), &net);
+        assert_eq!(s.check(end() - 86_400), Fate::Dropped);
+        assert_eq!(
+            log_in_again(Platform::Twitch),
+            "your twitch login ended — log in again: heatsync-tui login twitch"
+        );
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_login_is_revoked_at_twitch_by_the_client_id_twitch_names() {
+        let net = FakeNet::default();
+        net.checks.lock().unwrap().push(Check::Valid {
+            login: "amy".into(),
+            client_id: "CID".into(),
+        });
+        net.revokes.lock().unwrap().push(true);
+        assert!(revoke_twitch(&net, "A1"));
+        assert_eq!(
+            *net.calls.lock().unwrap(),
+            vec!["validate A1", "revoke CID A1"]
+        );
+        // a token twitch no longer knows has nothing to revoke
+        net.checks.lock().unwrap().push(Check::Invalid);
+        assert!(!revoke_twitch(&net, "A1"));
+        net.checks.lock().unwrap().push(Check::Down);
+        assert!(!revoke_twitch(&net, "A1"));
+        assert_eq!(
+            net.calls.lock().unwrap().len(),
+            4,
+            "no revoke without a client id"
+        );
+    }
+
+    #[test]
+    fn the_file_store_round_trips_and_forgets_one_platform_only() {
+        let p = dir("store");
+        let st = FileStore(p.clone());
+        let tw = held(END);
+        let kick = Held {
+            user: "bob".into(),
+            access: "K1".into(),
+            refresh: None,
+            expires: String::new(),
+        };
+        st.save(Platform::Twitch, &tw).unwrap();
+        st.save(Platform::Kick, &kick).unwrap();
+        assert_eq!(st.load(Platform::Twitch), Some(tw));
+        assert_eq!(st.load(Platform::Kick), Some(kick));
+        st.forget(Platform::Twitch).unwrap();
+        assert_eq!(st.load(Platform::Twitch), None);
+        assert!(st.load(Platform::Kick).is_some(), "the other login stays");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_login_made_here_is_kept_up_and_a_pasted_token_is_used_as_it_is() {
+        let a = config::auth_of(
+            &[
+                ("twitch_user", "amy"),
+                ("twitch_oauth", "T"),
+                ("twitch_refresh", "R"),
+                ("twitch_expires", END),
+                ("kick_token", "K"),
+            ]
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+            [None, None, None, None],
+        );
+        let tw = twitch_of(&a).unwrap();
+        assert!(tw.managed());
+        assert_eq!(tw.creds(), ("amy".into(), "T".into()));
+        let kick = kick_of(&a).unwrap();
+        assert!(!kick.managed(), "no refresh token, nothing to keep up");
+        assert_eq!(kick.creds(), (String::new(), "K".into()));
+        // twitch needs both a name and a token
+        let none = config::auth_of(&Default::default(), [None, Some("T".into()), None, None]);
+        assert!(twitch_of(&none).is_none() && kick_of(&none).is_none());
+    }
+
+    #[test]
+    fn a_token_never_shows_in_debug() {
+        let h = format!("{:?}", held(END));
+        assert!(!h.contains("A1") && !h.contains("R1"), "{h}");
+        assert!(h.contains("REDACTED") && h.contains("amy"));
+    }
+}

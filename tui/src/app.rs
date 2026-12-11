@@ -86,6 +86,8 @@ pub(crate) struct App {
     // what the sender has to say back: NOTICE rejections, auth failure.
     pub(crate) twitch_notes: Option<Receiver<twitch::Note>>,
     pub(crate) kick_tx: Option<std::sync::mpsc::Sender<kick::Send>>, // direct kick sender
+    // what the kick sender has to say back: a line kick would not take, a login that ended.
+    pub(crate) kick_notes: Option<Receiver<twitch::Note>>,
     /// the heatsync login: sends and mod actions go through heatsync.org with it.
     pub(crate) hs: Option<hsauth::Client>,
     /// finished sends / mod actions come back here, from their own threads.

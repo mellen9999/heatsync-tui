@@ -36,6 +36,7 @@ mod filters;
 mod find;
 mod follow;
 mod followlog;
+mod grant;
 mod held;
 mod helpcmd;
 mod hsauth;
@@ -67,6 +68,7 @@ mod people;
 mod personal;
 mod picker;
 mod plate;
+mod platlogin;
 mod prednet;
 mod predrow;
 #[cfg(test)]
@@ -98,6 +100,7 @@ mod tabwin;
 mod tagtests;
 mod talk;
 mod thread;
+mod tokens;
 mod twitch;
 mod wire;
 mod ytid;
@@ -141,16 +144,35 @@ fn main() -> io::Result<()> {
         Some("status") => return cli::status(),
         Some("lang") => return lang::run(&args[1..]),
         Some("login") => {
+            let which = match platlogin::target(args.get(1).map(String::as_str)) {
+                Ok(w) => w,
+                Err(word) => {
+                    eprintln!("{}", platlogin::what(&word));
+                    std::process::exit(2);
+                }
+            };
             intr::login_phase();
             // an interactive login drops you into the chat, same as plain `hs`
-            let opened = cli::login(args.get(1).map(String::as_str) == Some("kick"))?;
+            let opened = match which {
+                Some(p) => platlogin::login(p)?,
+                None => cli::login()?,
+            };
             intr::plain_phase();
             if !opened {
                 return Ok(());
             }
             return chat(&[]);
         }
-        Some("logout") => return cli::logout(),
+        Some("logout") => {
+            return match platlogin::target(args.get(1).map(String::as_str)) {
+                Ok(Some(p)) => platlogin::logout(p),
+                Ok(None) => cli::logout(),
+                Err(word) => {
+                    eprintln!("{}", platlogin::what(&word));
+                    std::process::exit(2);
+                }
+            }
+        }
         // The two flags every installed binary is asked first. Without them
         // `heatsync-tui --version` fell through to the TUI, tried to connect to
         // three channels, and then panicked out of ratatui because there was no
@@ -228,6 +250,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             twitch_tx: None,
             twitch_notes: None,
             kick_tx: None,
+            kick_notes: None,
             hs: None,
             hs_tx,
             hs_notes: hs_rx,
@@ -463,14 +486,26 @@ fn build_live(
     // direct-to-platform sending if the user supplied their own platform tokens.
     let auth = config::load_auth();
     let me: Vec<String> = auth.twitch_user.iter().cloned().collect();
-    let kick_tx = auth.kick_token.clone().map(kick::spawn);
-    let (twitch_tx, twitch_notes) = match (auth.twitch_user, auth.twitch_oauth) {
-        (Some(u), Some(o)) => {
-            let (tx, notes) = twitch::spawn(u, o);
-            (Some(tx), Some(notes))
-        }
-        _ => (None, None),
-    };
+    // a login made with `login twitch|kick` carries its renewal; each sender says what went wrong on its own channel
+    let (twitch_note_tx, twitch_notes) = std::sync::mpsc::channel();
+    let (kick_note_tx, kick_notes) = std::sync::mpsc::channel();
+    let twitch_tx = grant::twitch_of(&auth).map(|src| {
+        grant::watch_twitch(src.clone(), twitch_note_tx.clone());
+        twitch::spawn(src, twitch_note_tx)
+    });
+    let kick_src = grant::kick_of(&auth);
+    // kick's own name, for a login made here: so your lines and the pings that name you read as yours
+    let me_kick: Vec<String> = kick_src
+        .iter()
+        .map(|s| s.user())
+        .filter(|u| !u.is_empty())
+        .collect();
+    let kick_tx = kick_src.map(|src| kick::spawn(src, kick_note_tx));
+    let me: Vec<String> = me.into_iter().chain(me_kick.iter().cloned()).collect();
+    let (twitch_notes, kick_notes) = (
+        twitch_tx.is_some().then_some(twitch_notes),
+        kick_tx.is_some().then_some(kick_notes),
+    );
     spawn_global_emotes(&emote_tx);
     let (hs_tx, hs_rx) = std::sync::mpsc::channel::<hsauth::Note>();
     let (pick_tx, pick_rx) = std::sync::mpsc::channel();
@@ -507,6 +542,7 @@ fn build_live(
         twitch_tx,
         twitch_notes,
         kick_tx,
+        kick_notes,
         hs,
         hs_tx,
         hs_notes: hs_rx,
@@ -519,7 +555,7 @@ fn build_live(
         alerts: Default::default(),
         tab_pick: None,
         me,
-        me_kick: Vec::new(),
+        me_kick,
         names_rx,
         names_tx,
         usage: usagestore::load(),

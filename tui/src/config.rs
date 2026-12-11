@@ -276,14 +276,20 @@ fn parse_chan(s: &str) -> Option<(Platform, String)> {
     }
 }
 
-/// optional own-token fallbacks for sending without a heatsync login: twitch
-/// direct IRC (TWITCH_USER / TWITCH_OAUTH, or ~/.config/heatsync/token) and a
-/// kick token (KICK_TOKEN). `heatsync-tui login` is the way in; these stay for
-/// people who already have them.
+/// the platform logins this machine sends with, when the person has no heatsync login: the ones
+/// `heatsync-tui login twitch|kick` leaves in ~/.config/heatsync/token (`tokens.rs`), or tokens they pasted
+/// there or set in TWITCH_USER / TWITCH_OAUTH / KICK_TOKEN (the environment wins).
 pub struct Auth {
     pub twitch_user: Option<String>,
     pub twitch_oauth: Option<String>,
+    /// how the twitch token is renewed, and when it ends (ISO). only set when the token came from the
+    /// file: a token set in the environment is the person's own and is never renewed or dropped.
+    pub twitch_refresh: Option<String>,
+    pub twitch_expires: Option<String>,
+    pub kick_user: Option<String>,
     pub kick_token: Option<String>,
+    pub kick_refresh: Option<String>,
+    pub kick_expires: Option<String>,
     /// admin session JWT for `heatsync status` (mellen's own account only).
     pub admin_token: Option<String>,
 }
@@ -299,45 +305,57 @@ fn path() -> Option<PathBuf> {
     Some(dir()?.join("config"))
 }
 
-fn token_path() -> Option<PathBuf> {
-    Some(dir()?.join("token"))
+fn env(k: &str) -> Option<String> {
+    std::env::var(k).ok().filter(|s| !s.is_empty())
 }
 
-/// load twitch creds: env wins, then the token file. oauth `oauth:`/`#` prefixes
+/// load the platform creds: env wins, then the token file. oauth `oauth:`/`#` prefixes
 /// are stripped so the user can paste whatever a generator gives them.
 pub fn load_auth() -> Auth {
-    let mut user = std::env::var("TWITCH_USER").ok().filter(|s| !s.is_empty());
-    let mut oauth = std::env::var("TWITCH_OAUTH").ok().filter(|s| !s.is_empty());
-    let mut kick = std::env::var("KICK_TOKEN").ok().filter(|s| !s.is_empty());
-    let mut admin = std::env::var("HEATSYNC_ADMIN_TOKEN")
-        .ok()
-        .filter(|s| !s.is_empty());
-    if let Some(p) = token_path() {
-        if let Ok(text) = fs::read_to_string(&p) {
-            for line in text.lines() {
-                if let Some((k, v)) = line.split_once('=') {
-                    let v = v.trim().to_string();
-                    match k.trim() {
-                        "twitch_user" if user.is_none() && !v.is_empty() => user = Some(v),
-                        "twitch_oauth" if oauth.is_none() && !v.is_empty() => oauth = Some(v),
-                        "kick_token" if kick.is_none() && !v.is_empty() => kick = Some(v),
-                        "admin_token" if admin.is_none() && !v.is_empty() => admin = Some(v),
-                        _ => {}
-                    }
-                }
-            }
-        }
-    }
-    let oauth = oauth.map(|o| {
-        o.trim_start_matches("oauth:")
-            .trim_start_matches('#')
-            .to_string()
-    });
+    let file = crate::tokens::path()
+        .and_then(|p| crate::tokens::read_at(&p))
+        .unwrap_or_default();
+    auth_of(
+        &file,
+        [
+            env("TWITCH_USER"),
+            env("TWITCH_OAUTH"),
+            env("KICK_TOKEN"),
+            env("HEATSYNC_ADMIN_TOKEN"),
+        ],
+    )
+}
+
+/// the creds the file and the environment (`[twitch_user, twitch_oauth, kick_token, admin]`) make.
+pub(crate) fn auth_of(
+    file: &std::collections::HashMap<String, String>,
+    env: [Option<String>; 4],
+) -> Auth {
+    let f = |k: &str| file.get(k).cloned();
+    let [e_user, e_oauth, e_kick, e_admin] = env;
+    // a refresh token belongs to the token it was issued with: it rides along only when that token is the file's
+    let (twitch_oauth, tw_file) = match e_oauth {
+        Some(o) => (Some(o), false),
+        None => (f("twitch_oauth"), true),
+    };
+    let (kick_token, kick_file) = match e_kick {
+        Some(k) => (Some(k), false),
+        None => (f("kick_token"), true),
+    };
     Auth {
-        twitch_user: user,
-        twitch_oauth: oauth,
-        kick_token: kick,
-        admin_token: admin,
+        twitch_user: e_user.or_else(|| f("twitch_user")),
+        twitch_oauth: twitch_oauth.map(|o| {
+            o.trim_start_matches("oauth:")
+                .trim_start_matches('#')
+                .to_string()
+        }),
+        twitch_refresh: f("twitch_refresh").filter(|_| tw_file),
+        twitch_expires: f("twitch_expires").filter(|_| tw_file),
+        kick_user: f("kick_user").filter(|_| kick_file),
+        kick_token,
+        kick_refresh: f("kick_refresh").filter(|_| kick_file),
+        kick_expires: f("kick_expires").filter(|_| kick_file),
+        admin_token: e_admin.or_else(|| f("admin_token")),
     }
 }
 
@@ -616,6 +634,86 @@ pub(crate) fn render(cfg: &Config) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn file(lines: &[(&str, &str)]) -> std::collections::HashMap<String, String> {
+        lines
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn a_login_made_here_reads_back_with_how_to_renew_it() {
+        let a = auth_of(
+            &file(&[
+                ("twitch_user", "amy"),
+                ("twitch_oauth", "oauth:TOK"),
+                ("twitch_refresh", "R"),
+                ("twitch_expires", "2026-12-11T20:00:00.000Z"),
+                ("kick_user", "bob"),
+                ("kick_token", "K"),
+                ("kick_refresh", "KR"),
+                ("kick_expires", "2026-12-11T21:00:00.000Z"),
+            ]),
+            [None, None, None, None],
+        );
+        assert_eq!(a.twitch_user.as_deref(), Some("amy"));
+        assert_eq!(
+            a.twitch_oauth.as_deref(),
+            Some("TOK"),
+            "the prefix comes off"
+        );
+        assert_eq!(a.twitch_refresh.as_deref(), Some("R"));
+        assert_eq!(
+            a.twitch_expires.as_deref(),
+            Some("2026-12-11T20:00:00.000Z")
+        );
+        assert_eq!(a.kick_user.as_deref(), Some("bob"));
+        assert_eq!(a.kick_token.as_deref(), Some("K"));
+        assert_eq!(a.kick_refresh.as_deref(), Some("KR"));
+        assert_eq!(a.kick_expires.as_deref(), Some("2026-12-11T21:00:00.000Z"));
+    }
+
+    #[test]
+    fn a_token_from_the_environment_wins_and_is_never_renewed() {
+        let f = file(&[
+            ("twitch_user", "amy"),
+            ("twitch_oauth", "FILE"),
+            ("twitch_refresh", "R"),
+            ("twitch_expires", "2026-12-11T20:00:00.000Z"),
+            ("kick_token", "KFILE"),
+            ("kick_refresh", "KR"),
+            ("admin_token", "ADM"),
+        ]);
+        let a = auth_of(
+            &f,
+            [
+                Some("envamy".into()),
+                Some("#ENV".into()),
+                Some("KENV".into()),
+                Some("ENVADM".into()),
+            ],
+        );
+        assert_eq!(a.twitch_user.as_deref(), Some("envamy"));
+        assert_eq!(a.twitch_oauth.as_deref(), Some("ENV"));
+        assert_eq!(a.kick_token.as_deref(), Some("KENV"));
+        assert_eq!(a.admin_token.as_deref(), Some("ENVADM"));
+        assert_eq!(
+            (&a.twitch_refresh, &a.twitch_expires, &a.kick_refresh),
+            (&None, &None, &None),
+            "a refresh token belongs to the token it was issued with"
+        );
+    }
+
+    #[test]
+    fn a_hand_pasted_token_has_nothing_to_renew() {
+        let a = auth_of(
+            &file(&[("twitch_user", "amy"), ("twitch_oauth", "PASTED")]),
+            [None, None, None, None],
+        );
+        assert_eq!(a.twitch_oauth.as_deref(), Some("PASTED"));
+        assert!(a.twitch_refresh.is_none() && a.kick_token.is_none());
+    }
 
     #[test]
     fn the_tab_number_is_off_by_default_and_reads_the_sites_three_values() {

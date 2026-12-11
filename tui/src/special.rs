@@ -676,6 +676,7 @@ pub(crate) mod tests {
             twitch_tx: None,
             twitch_notes: None,
             kick_tx: None,
+            kick_notes: None,
             hs: None,
             hs_tx,
             hs_notes,

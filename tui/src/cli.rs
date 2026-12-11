@@ -12,6 +12,7 @@ use crate::config;
 use crate::hsauth;
 use crate::http;
 use crate::net::{self, ChatEvent};
+use crate::platlogin;
 
 /// split a `kick:name` / `twitch:name` / `name` token into (platform, name).
 fn split_channel(tok: &str) -> (Platform, &str) {
@@ -113,24 +114,16 @@ pub fn hot(args: &[String]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// `heatsync-tui login [kick]` — log in with heatsync. prints a code, opens the
+/// `heatsync-tui login` — log in with heatsync. prints a code, opens the
 /// approve page, waits for the click, keeps one revocable token at 0600.
-pub fn login(kick: bool) -> std::io::Result<bool> {
-    let base = match hsauth::base_url() {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("{e}");
-            std::process::exit(1);
-        }
+pub fn login() -> std::io::Result<bool> {
+    let fail = |e: String| -> ! {
+        eprintln!("{e}");
+        std::process::exit(1)
     };
+    let base = hsauth::base_url().unwrap_or_else(|e| fail(e));
     let t = hsauth::UreqTransport;
-    let pair = match hsauth::pair_start(&t, &base) {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("{e}");
-            std::process::exit(1);
-        }
-    };
+    let pair = hsauth::pair_start(&t, &base, None).unwrap_or_else(|e| fail(e));
     println!("{}\n", tr("cli.login_title"));
     println!("  {}", trf("cli.login_step1", &[("url", &pair.url)]));
     println!("  {}", tr("cli.login_step2"));
@@ -141,35 +134,27 @@ pub fn login(kick: bool) -> std::io::Result<bool> {
     open_browser(&pair.url);
     println!("{}", tr("cli.login_waiting"));
 
-    let mut interval = pair.interval;
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(pair.expires_in);
-    let session = loop {
-        std::thread::sleep(std::time::Duration::from_secs(interval));
-        if std::time::Instant::now() > deadline {
-            eprintln!("{}", tr("cli.code_expired"));
-            std::process::exit(1);
-        }
-        match hsauth::poll_once(&t, &base, &pair.device_code) {
-            hsauth::Poll::Pending => {}
-            hsauth::Poll::SlowDown => interval = (interval + 2).min(30),
-            hsauth::Poll::Approved(s) => break s,
-            hsauth::Poll::Failed(e) => {
-                eprintln!("{e}");
-                std::process::exit(1);
-            }
-        }
-    };
+    let session = platlogin::wait(
+        pair.interval,
+        pair.expires_in,
+        || match hsauth::poll_once(&t, &base, &pair.device_code) {
+            hsauth::Poll::Pending => platlogin::Step::Pending,
+            hsauth::Poll::SlowDown => platlogin::Step::SlowDown,
+            hsauth::Poll::Approved(s) => platlogin::Step::Done(s),
+            hsauth::Poll::Failed(e) => platlogin::Step::Failed(e),
+        },
+        std::thread::sleep,
+    )
+    .unwrap_or_else(|e| fail(e));
     if let Err(e) = hsauth::save_session(&session) {
-        eprintln!("{}", trf("cli.save_failed", &[("err", &e.to_string())]));
-        std::process::exit(1);
+        fail(trf("cli.save_failed", &[("err", &e.to_string())]));
     }
     let client = hsauth::Client::new(&session, std::sync::Arc::new(hsauth::UreqTransport));
-    let tty = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+    let tty = at_a_terminal();
     let stdin = std::io::stdin();
     Ok(finish_login(
         &client,
         &base,
-        kick,
         tty,
         &mut stdin.lock(),
         &mut open_browser,
@@ -181,7 +166,6 @@ pub fn login(kick: bool) -> std::io::Result<bool> {
 fn finish_login(
     client: &hsauth::Client,
     base: &str,
-    kick: bool,
     tty: bool,
     input: &mut dyn BufRead,
     open: &mut dyn FnMut(&str),
@@ -193,12 +177,9 @@ fn finish_login(
     match &me {
         Ok(me) => {
             if !tty {
-                print_me(me, base, kick, false);
+                print_me(me, base, false);
             }
             offer_scopes(&missing_scopes(me, base), tty, input, open);
-            if tty && kick {
-                print_kick(me, base, true);
-            }
             if tty {
                 println!(
                     "{}",
@@ -275,8 +256,13 @@ fn offer_scopes(
     }
 }
 
+/// a person is at both ends (not a pipe or a script): the chat may open, a question may be asked.
+pub(crate) fn at_a_terminal() -> bool {
+    std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
+}
+
 /// best effort: only if a launcher exists. the url is already printed.
-fn open_browser(url: &str) {
+pub(crate) fn open_browser(url: &str) {
     let launcher = if cfg!(target_os = "macos") {
         "open"
     } else {
@@ -290,7 +276,7 @@ fn open_browser(url: &str) {
 }
 
 /// who is logged in and what each platform lets them do. never the token.
-fn print_me(me: &serde_json::Value, base: &str, want_kick: bool, link_hints: bool) {
+fn print_me(me: &serde_json::Value, base: &str, link_hints: bool) {
     let s = |v: &serde_json::Value| v.as_str().map(str::to_string);
     println!("  {}   {}", tr("cli.lbl_account"), account_name(me));
     let scopes: Vec<String> = me["scopes"]
@@ -340,24 +326,21 @@ fn print_me(me: &serde_json::Value, base: &str, want_kick: bool, link_hints: boo
             )
         );
     }
-    print_kick(me, base, want_kick);
+    print_kick(me, base);
 }
 
-fn print_kick(me: &serde_json::Value, base: &str, want_kick: bool) {
-    let s = |v: &serde_json::Value| v.as_str().map(str::to_string);
+fn print_kick(me: &serde_json::Value, base: &str) {
     let k = &me["kick"];
     if k["linked"].as_bool() == Some(true) {
-        println!("  kick      {}", s(&k["login"]).unwrap_or_default());
-    } else if want_kick {
+        println!("  kick      {}", k["login"].as_str().unwrap_or_default());
+    } else {
         println!(
             "  kick      {}",
             trf(
-                "cli.kick_unlinked_want",
+                "cli.kick_unlinked",
                 &[("url", &format!("{base}/api/auth/kick/login"))]
             )
         );
-    } else {
-        println!("  kick      {}", tr("cli.kick_unlinked"));
     }
 }
 
@@ -381,6 +364,31 @@ pub fn logout() -> std::io::Result<()> {
     Ok(())
 }
 
+/// one line per platform this machine can send to without a heatsync login: who, never the token.
+fn platform_lines(auth: &config::Auth) -> Vec<String> {
+    let line = |plat: &str, name: &Option<String>, token: &Option<String>| {
+        token.as_ref().map(|_| {
+            trf(
+                "cli.status_platform",
+                &[
+                    ("platform", plat),
+                    (
+                        "name",
+                        name.as_deref().filter(|n| !n.is_empty()).unwrap_or("?"),
+                    ),
+                ],
+            )
+        })
+    };
+    [
+        line("twitch", &auth.twitch_user, &auth.twitch_oauth),
+        line("kick", &auth.kick_user, &auth.kick_token),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 const ADMIN_EXPIRED: &str =
     "admin glance: admin token expired (~/.config/heatsync/token) — skip or refresh it";
 
@@ -392,13 +400,16 @@ pub fn status() -> std::io::Result<()> {
         eprintln!("{e}");
         std::process::exit(1);
     });
+    let auth = config::load_auth();
+    let platforms = platform_lines(&auth);
     match hsauth::load_session() {
+        None if !platforms.is_empty() => {}
         None => println!("{}", tr("cli.not_logged_in_run")),
         Some(s) => {
             let client = hsauth::Client::new(&s, std::sync::Arc::new(hsauth::UreqTransport));
             println!("{}", trf("cli.logged_in_to", &[("base", &s.base)]));
             match client.me() {
-                Ok(me) => print_me(&me, &base, false, true),
+                Ok(me) => print_me(&me, &base, true),
                 Err(e) => {
                     if hsauth::is_logged_out(&e) {
                         hsauth::delete_session();
@@ -409,7 +420,9 @@ pub fn status() -> std::io::Result<()> {
             }
         }
     }
-    let auth = config::load_auth();
+    for l in &platforms {
+        println!("  {l}");
+    }
     let Some(token) = auth.admin_token else {
         return Ok(());
     };
@@ -1003,12 +1016,39 @@ mod tests {
         let go = finish_login(
             &client(me_v),
             "https://h.test",
-            false,
             tty,
             &mut answer.as_bytes(),
             &mut |u| opened.push(u.to_string()),
         );
         (go, opened)
+    }
+
+    #[test]
+    fn status_names_each_platform_login_and_never_a_token() {
+        let auth = config::auth_of(
+            &[
+                ("twitch_user", "amy"),
+                ("twitch_oauth", "SECRET1"),
+                ("kick_token", "SECRET2"),
+            ]
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+            [None, None, None, None],
+        );
+        let lines = platform_lines(&auth);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains("twitch") && lines[0].contains("amy"));
+        assert!(
+            lines[1].contains("kick") && lines[1].contains('?'),
+            "no name kept: a question mark"
+        );
+        assert!(!lines.join("").contains("SECRET"));
+        assert!(platform_lines(&config::auth_of(
+            &Default::default(),
+            [None, None, None, None]
+        ))
+        .is_empty());
     }
 
     #[test]

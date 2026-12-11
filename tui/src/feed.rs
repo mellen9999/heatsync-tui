@@ -736,28 +736,33 @@ pub(crate) fn note_row(platform: Platform, text: &str) -> Message {
 /// rejection stays in scrollback) and the status line (so it shows while
 /// composing). connection-wide notes have no tab: status only.
 pub(crate) fn drain_twitch(app: &mut App) {
-    let Some(rx) = &app.twitch_notes else { return };
+    drain_notes(app, Platform::Twitch);
+    drain_notes(app, Platform::Kick);
+}
+
+fn drain_notes(app: &mut App, platform: Platform) {
+    let rx = match platform {
+        Platform::Kick => &app.kick_notes,
+        _ => &app.twitch_notes,
+    };
+    let Some(rx) = rx else { return };
     // taken out first: handing a refused line back needs the whole app
     let notes: Vec<_> = rx.try_iter().collect();
     for n in notes {
         if let Some(name) = &n.channel {
             let mut back = None;
-            if let Some(ch) = app
-                .channels
-                .iter_mut()
-                .find(|c| c.matches(Platform::Twitch, name))
-            {
+            if let Some(ch) = app.channels.iter_mut().find(|c| c.matches(platform, name)) {
                 // automod holding a line is not a refusal: it stays, marked, and may still post
-                let held = n.held && crate::sendmark::hold(ch, Platform::Twitch);
+                let held = n.held && crate::sendmark::hold(ch, platform);
                 if !held {
-                    match crate::sendmark::refuse(ch, Platform::Twitch, &n.text) {
+                    match crate::sendmark::refuse(ch, platform, &n.text) {
                         Some(words) => back = Some(words),
-                        None => ch.system(note_row(Platform::Twitch, &n.text)),
+                        None => ch.system(note_row(platform, &n.text)),
                     }
                 }
             }
             if let Some(words) = back {
-                crate::input::give_back(app, Platform::Twitch, name, &words);
+                crate::input::give_back(app, platform, name, &words);
             }
         }
         app.status = Some(n.text);

@@ -237,12 +237,14 @@ pub struct Pair {
     pub expires_in: u64,
 }
 
-pub fn pair_start(t: &dyn Transport, base: &str) -> Result<Pair, String> {
+/// `grant` = a platform login with no heatsync account (`login twitch|kick`): the approval hands this
+/// terminal that platform's own token instead of a heatsync one.
+pub fn pair_start(t: &dyn Transport, base: &str, grant: Option<Platform>) -> Result<Pair, String> {
     let (st, v) = t.call(
         "POST",
         &format!("{base}/api/cli/pair/start"),
         None,
-        Some(&json!({ "label": label() })),
+        Some(&pair_body(&label(), grant)),
     )?;
     if st != 200 {
         return Err(explain(st, &v, base));
@@ -261,6 +263,13 @@ pub fn pair_start(t: &dyn Transport, base: &str) -> Result<Pair, String> {
             .clamp(1, 30),
         expires_in: v.get("expires_in").and_then(Value::as_u64).unwrap_or(600),
     })
+}
+
+fn pair_body(label: &str, grant: Option<Platform>) -> Value {
+    match grant {
+        Some(p) => json!({ "label": label, "grant": p.id() }),
+        None => json!({ "label": label }),
+    }
 }
 
 /// what shows on the approve page so you can tell it is YOUR terminal.
@@ -1227,12 +1236,30 @@ mod tests {
             200,
             json!({"device_code":"dev","user_code":"ABCD-EFGH","verification_uri":"https://h.test/cli","interval":999,"expires_in":600}),
         ))]);
-        let p = pair_start(f.as_ref(), "https://h.test").unwrap();
+        let p = pair_start(f.as_ref(), "https://h.test", None).unwrap();
         assert_eq!(p.user_code, "ABCD-EFGH");
         assert_eq!(p.interval, 30);
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/pair/start");
         assert_eq!(seen[0].2, None); // no credentials on the start call
+        assert_eq!(seen[0].3.as_ref().unwrap().get("grant"), None);
+    }
+
+    #[test]
+    fn a_platform_login_asks_for_its_platform_and_nothing_else_changes() {
+        for (p, word) in [(Platform::Twitch, "twitch"), (Platform::Kick, "kick")] {
+            let f = Fake::new(vec![Ok((
+                200,
+                json!({"device_code":"d","user_code":"U","interval":3,"expires_in":600}),
+            ))]);
+            pair_start(f.as_ref(), "https://h.test", Some(p)).unwrap();
+            let seen = f.seen.lock().unwrap();
+            let body = seen[0].3.clone().unwrap();
+            assert_eq!(body["grant"], word);
+            assert!(body["label"].as_str().unwrap().starts_with("heatsync-tui"));
+            assert_eq!(body.as_object().unwrap().len(), 2);
+            assert_eq!(seen[0].2, None, "a platform login starts signed out");
+        }
     }
 
     #[test]

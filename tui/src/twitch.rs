@@ -7,10 +7,15 @@ use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
 use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
 use heatsync_core::i18n::{tr, trf};
+use heatsync_core::Platform;
+
+use crate::clock;
+use crate::grant::{self, Fate, Source};
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::Message as WsMsg;
 
@@ -157,49 +162,82 @@ impl Gate {
     }
 }
 
-/// spawn the twitch sender. returns the send handle plus a note channel — auth
-/// failures and twitch NOTICE rejections (followers-only, banned, slow mode…)
-/// surface there instead of vanishing. the thread runs until the handle drops.
-pub fn spawn(user: String, oauth: String) -> (Sender<Send>, Receiver<Note>) {
+/// spawn the twitch sender. its notes — auth failures and twitch NOTICE rejections (followers-only, banned,
+/// slow mode…) — go to `notes` instead of vanishing. the thread runs until the handle drops. `src` is the
+/// login: renewed before it ends and once after twitch turns it down (`grant.rs`).
+pub fn spawn(src: Arc<Source>, notes: Sender<Note>) -> Sender<Send> {
     let (tx, rx) = mpsc::channel();
-    let (note_tx, note_rx) = mpsc::channel();
-    thread::spawn(move || run(user, oauth, rx, note_tx));
-    (tx, note_rx)
+    thread::spawn(move || run(src, rx, notes));
+    tx
 }
 
-fn run(user: String, oauth: String, rx: Receiver<Send>, notes: Sender<Note>) {
+fn say(notes: &Sender<Note>, channel: Option<String>, text: &str) {
+    let _ = notes.send(Note {
+        channel,
+        text: text.into(),
+        held: false,
+    });
+}
+
+fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
     let mut backoff = Duration::from_secs(1);
     let mut gate = Gate::default();
+    // twitch turned the token down once and a fresh one is being tried: a second refusal is final
+    let mut renewed = false;
     loop {
         gate.close();
-        match session(&user, &oauth, &rx, &notes, &mut gate) {
+        // a token near its end is renewed before it is used; a login that cannot be renewed is over
+        let ended = src.ensure(clock::now_secs() as i64) == Fate::Dropped;
+        let (user, oauth) = src.creds();
+        let end = if ended {
+            End::AuthFailed
+        } else {
+            session(&user, &oauth, &rx, &notes, &mut gate)
+        };
+        match end {
             End::Closed => return, // app dropped the sender
             End::AuthFailed => {
+                if !ended && !renewed {
+                    renewed = true;
+                    match src.refused(&oauth) {
+                        Fate::Renewed => continue,
+                        // heatsync could not be reached to renew it: nothing is decided, ask again shortly
+                        Fate::Offline => {
+                            renewed = false;
+                            thread::sleep(backoff);
+                            backoff = (backoff * 2).min(Duration::from_secs(15));
+                            continue;
+                        }
+                        _ => {}
+                    }
+                }
                 // permanent — reconnecting with the same token just loops.
                 // fail loud: the connection, then every send that never left.
-                let _ = notes.send(Note {
-                    channel: None,
-                    text: tr("input.twitch_auth_failed").into(),
-                    held: false,
-                });
+                let words = if src.is_gone() {
+                    grant::log_in_again(Platform::Twitch)
+                } else {
+                    tr("input.twitch_auth_failed").to_string()
+                };
+                say(&notes, None, &words);
                 for (chan, _, _) in gate.fail() {
-                    let _ = notes.send(Note {
-                        channel: Some(chan.to_lowercase()),
-                        text: tr("input.twitch_not_sent").into(),
-                        held: false,
-                    });
+                    say(
+                        &notes,
+                        Some(chan.to_lowercase()),
+                        tr("input.twitch_not_sent"),
+                    );
                 }
                 // anything typed from now on is refused the same way.
                 while let Ok((chan, _, _)) = rx.recv() {
-                    let _ = notes.send(Note {
-                        channel: Some(chan.to_lowercase()),
-                        text: tr("input.twitch_not_sent").into(),
-                        held: false,
-                    });
+                    say(
+                        &notes,
+                        Some(chan.to_lowercase()),
+                        tr("input.twitch_not_sent"),
+                    );
                 }
                 return;
             }
             End::Dropped => {
+                renewed = false;
                 thread::sleep(backoff);
                 backoff = (backoff * 2).min(Duration::from_secs(15));
             }
