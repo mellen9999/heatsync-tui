@@ -1,6 +1,6 @@
 //! the emote law — the one answer to "which emote is this word".
 //!
-//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 6). the contract is
+//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 7). the contract is
 //! `core/tests/emote-law.vectors.json`, vendored byte for byte from the site;
 //! `core/tests/emote_law_vectors.rs` runs every case against this file.
 //!
@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::mark::same_picture;
 use crate::seasons::{is_season_twin, is_seasonal, Season};
 
-pub const LAW_VERSION: u32 = 6;
+pub const LAW_VERSION: u32 = 7;
 
 /// what the law needs to know about one emote. the picture is `provider:id`.
 pub trait Pic {
@@ -615,6 +615,9 @@ pub fn send_word<'a, E: Pic>(word: &str, ctx: &SendCtx<'a, E>) -> Option<SendHit
     resolve(word, ctx, true)
 }
 
+/// a platform's own emote: only the platform can show it, and only to someone it lets use it
+const PLATFORM_PROVIDERS: [&str; 3] = ["twitch", "kick", "youtube"];
+
 fn resolve<'a, E: Pic>(word: &str, ctx: &SendCtx<'a, E>, native: bool) -> Option<SendHit<'a, E>> {
     let room = ctx.room;
     let auto = room.is_some_and(|r| r.platform != Platform::Kick);
@@ -629,7 +632,13 @@ fn resolve<'a, E: Pic>(word: &str, ctx: &SendCtx<'a, E>, native: bool) -> Option
         if let (Some(n), true) = (nat, auto) {
             return Some((n, SendFrom::Native));
         }
-        if let Some(e) = pick(ctx.picks, w, f) {
+        // a platform's emote you cannot use is no pick, whatever put it in the draft (a click on someone else's
+        // twitch emote): the platform sends that word as text, and so does your own line
+        let held = pick(ctx.picks, w, f).filter(|e| {
+            !PLATFORM_PROVIDERS.contains(&e.provider())
+                || nat.is_some_and(|n| crate::mark::same_picture(*e, n))
+        });
+        if let Some(e) = held {
             return Some((e, SendFrom::Pick));
         }
         if let Some(n) = nat {

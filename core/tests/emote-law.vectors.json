@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "about": "the emote law as data. every client runs every case against its own code. offsets ('cp') count characters (code points), end exclusive. every list in a world is shuffled by the runner: an answer may never depend on load order. a runner that meets a kind or a field it does not know must fail, never skip.",
   "emotes": {
     "s_pepe": { "p": "7tv", "id": "s1", "name": "Pepe" },
@@ -58,6 +58,7 @@
     "g_poggers": { "p": "7tv", "id": "g5", "name": "POGGERS" },
     "g_hs_wave": { "p": "hs", "id": "g6", "name": "heatWave" },
     "tw_kappa": { "p": "twitch", "id": "25", "name": "Kappa" },
+    "tw_seen": { "p": "twitch", "id": "u1", "name": "KappaUncommon" },
     "tw_sub": { "p": "twitch", "id": "s1", "name": "streamerLove" },
     "oth_kekw": { "p": "hs", "id": "t1", "name": "KEKW" },
     "oth_wave": { "p": "hs", "id": "t2", "name": "waveHi" },
@@ -520,5 +521,24 @@
       { "room": "twitch:hol", "picks": { "KEKW": "h_kekw_v" }, "text": "KEKW",
         "expect": { "refs": { "KEKW": "h_kekw_v" }, "tokens": [], "wire": { "twitch": "KEKW" }, "chips": [{ "word": "KEKW", "emote": "h_kekw_v", "overlay": false }] } }
     ] }
+    ,
+    { "kind": "session", "name": "a twitch emote you cannot use is text on your own line, even as this message's pick (a click on someone else's emote): the platform would send it as text", "world": "main", "who": "me", "steps": [
+      { "room": "twitch:a", "picks": { "KappaUncommon": "tw_seen" }, "text": "KappaUncommon hi",
+        "expect": { "from": { "KappaUncommon": null }, "refs": {}, "tokens": [], "wire": { "twitch": "KappaUncommon hi" }, "chips": [] } },
+      { "room": "twitch:a", "picks": { "KappaUncommon": "tw_seen", "streamerLove": "tw_sub" }, "text": "KappaUncommon streamerLove",
+        "expect": { "from": { "KappaUncommon": null, "streamerLove": "native" }, "refs": {}, "tokens": [{ "cp": [14, 26], "emote": "tw_sub" }], "wire": { "twitch": "KappaUncommon streamerLove" },
+          "chips": [{ "word": "streamerLove", "emote": "tw_sub", "overlay": false }] } }
+    ] },
+    { "kind": "session", "name": "a twitch emote is never a pick in a room that is not twitch's, nor where there is no room", "world": "main", "who": "me", "steps": [
+      { "room": "kick:x", "picks": { "KappaUncommon": "tw_seen" }, "text": "KappaUncommon",
+        "expect": { "from": { "KappaUncommon": null }, "refs": {}, "tokens": [], "wire": { "kick": "KappaUncommon" }, "chips": [] } },
+      { "room": null, "picks": { "KappaUncommon": "tw_seen" }, "text": "KappaUncommon",
+        "expect": { "from": { "KappaUncommon": null }, "refs": {}, "tokens": [], "wire": {}, "chips": [] } }
+    ] },
+    { "kind": "read", "name": "your own line before twitch answers: a twitch word nobody tagged is text", "world": "main", "room": "twitch:a", "sender": "me", "text": "KappaUncommon hi",
+      "expect": [] },
+    { "kind": "read", "name": "your own line once twitch answers with the tag: the tagged word is twitch's emote", "world": "main", "room": "twitch:a", "sender": "me", "text": "KappaUncommon hi",
+      "tokens": [{ "cp": [0, 13], "emote": "tw_seen" }],
+      "expect": [{ "word": "KappaUncommon", "emote": "tw_seen", "from": "token", "overlay": false }] }
   ]
 }
