@@ -1155,7 +1155,7 @@ fn send_leg(
                         }
                     }
                     None => {
-                        app.status = Some(tr("input.talk_no_login").into());
+                        app.status = Some(tr("input.status_no_login_twitch").into());
                         false
                     }
                 }
@@ -2567,6 +2567,24 @@ mod send_tests {
         a.focus = 1;
         enter(&mut a, "hi kick", 2);
         assert_eq!(krx.try_iter().count(), 1);
+    }
+
+    #[test]
+    fn a_send_with_no_login_of_any_kind_says_which_login_to_make_and_that_no_account_is_needed() {
+        let (mut a, _rx) = app();
+        a.out = None;
+        a.hs = None;
+        a.focus = 0; // twitch
+        enter(&mut a, "hi", 2);
+        assert_eq!(
+            a.status.as_deref(),
+            Some(tr("input.status_no_login_twitch"))
+        );
+        assert!(tr("input.status_no_login_twitch").contains("login twitch"));
+        a.focus = 1; // kick
+        enter(&mut a, "hi", 2);
+        assert_eq!(a.status.as_deref(), Some(tr("input.status_no_login_kick")));
+        assert!(tr("input.status_no_login_kick").contains("login kick"));
     }
 
     #[test]

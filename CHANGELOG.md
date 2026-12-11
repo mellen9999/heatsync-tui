@@ -2,6 +2,20 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## unreleased
+
+### new
+
+- send chat with no heatsync account. `heatsync-tui login twitch` (or `kick`) shows a code, you sign in with the platform on any device, and the login stays on this machine. your lines go straight to the platform, and the login is renewed before it ends. `logout twitch` (or `kick`) forgets it
+- a send with no heatsync login carries your emote picks, so other heatsync apps draw them on your line and your name wears the heatsync mark. if that can't be arranged in a moment, the line goes out plain
+- hiding a followed channel's events works signed out, kept on this machine
+- a kick line that kick turns down says so, instead of vanishing
+
+### changed
+
+- `login kick` is now the no-account kick login. the account login is plain `login`, and `status` names the platform logins too
+- the footer and the send errors say which login to make, and that no account is needed
+
 ## 0.15.1 - 2026-12-11
 
 `heatsync-core` moves to 0.15.1 with it.

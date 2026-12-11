@@ -46,6 +46,7 @@ paru -S heatsync-tui
 ```
 heatsync-tui                                   # your saved channels (or a demo set)
 heatsync-tui xqc forsen kick:trainwreckstv     # pick channels (youtube: yt:@handle or yt:<video id>)
+heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
 heatsync-tui login                             # pair this terminal with your heatsync account
 heatsync-tui --mock                            # offline demo: fake chat, no network
 ```
@@ -66,21 +67,29 @@ press `?` in the app for every key and `/help` for every command.
 
 ## login
 
-`heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600). on the approve page you tick what the terminal may do:
+two logins. have one, both or neither. neither = read-only.
+
+**no account.** `heatsync-tui login twitch` (or `kick`) shows a code. open heatsync.org/cli on any device, sign in with twitch (or kick), type the code. now you can send chat.
+
+- the login stays on this machine (`~/.config/heatsync/token`, mode 0600)
+- your lines go straight from here to the platform
+- heatsync.org only helps you sign in and renews the login. when you send it also gets your emote picks, so other heatsync apps draw them on your line
+- `heatsync-tui logout twitch` forgets it here and ends it at twitch
+
+**heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
+it adds what needs an account: mod tools, dms and whispers, your settings, follows and blocks synced. on the approve page you tick what the terminal may do:
 
 - chat — always on
 - **mod** — ban, timeout, delete
 - **account** — your dms, whispers and mention hits
 
-run it again any time to change the ticks.
-
-no login = read-only. with one you can send on twitch and kick; youtube stays read-only.
+run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube stays read-only either way.
 
 ## privacy
 
 - reading chat needs no account.
 - no analytics, no telemetry. it only talks to heatsync.org, the chat platforms and the emote providers' image servers.
-- the token stays on this machine, readable by you only. revoke it any time on heatsync.org. more: [heatsync.org/legal/privacy](https://heatsync.org/legal/privacy).
+- a login stays on this machine, readable by you only. end it with `logout`, or revoke an account login any time on heatsync.org. more: [heatsync.org/legal/privacy](https://heatsync.org/legal/privacy).
 
 ## build
 

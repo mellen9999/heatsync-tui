@@ -843,8 +843,13 @@ fn hint(k: &'static str, d: &'static str) -> [Span<'static>; 2] {
 
 /// live feed, no heatsync login: sends and mod tools won't work. the demo feed
 /// never needs one.
+/// nothing to send with: no heatsync login and no platform login on this machine either. a person who can
+/// send needs no reminder.
 fn logged_out_live(app: &App) -> bool {
-    app.hs.is_none() && matches!(app.feed, Feed::Live { .. })
+    app.hs.is_none()
+        && app.twitch_tx.is_none()
+        && app.kick_tx.is_none()
+        && matches!(app.feed, Feed::Live { .. })
 }
 
 /// a footer line that does not fit loses whole hints, last first — never a hint cut mid-word. `?` is
@@ -1698,5 +1703,35 @@ mod scroll_tests {
         t.draw(|f| draw_tabs(f, f.area(), &a)).unwrap();
         let r = rows(&t);
         assert!(r.iter().any(|l| l.contains("room25")), "{r:#?}");
+    }
+}
+
+#[cfg(test)]
+mod hint_tests {
+    use super::*;
+
+    fn live() -> App {
+        let mut a = crate::special::tests::app();
+        a.hs = None;
+        a.feed = Feed::Live {
+            rx: std::sync::mpsc::channel().1,
+            start: std::time::Instant::now(),
+            connected: true,
+        };
+        a
+    }
+
+    #[test]
+    fn the_log_in_hint_is_for_a_person_who_cannot_send_yet_and_says_no_account_is_needed() {
+        let mut a = live();
+        assert!(logged_out_live(&a));
+        assert!(tr("draw.not_logged_in").contains("hs login twitch|kick"));
+        let (tx, _rx) = std::sync::mpsc::channel();
+        a.twitch_tx = Some(tx);
+        assert!(!logged_out_live(&a), "a twitch login here can send");
+        a.twitch_tx = None;
+        let (tx, _rx) = std::sync::mpsc::channel();
+        a.kick_tx = Some(tx);
+        assert!(!logged_out_live(&a), "so can a kick login");
     }
 }
