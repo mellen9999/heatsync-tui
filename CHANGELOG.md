@@ -2,6 +2,15 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.15.1 - 2026-12-11
+
+`heatsync-core` moves to 0.15.1 with it.
+
+### fixes
+
+- a twitch emote you don't own stays plain text on your own line, the way twitch sends it
+- the readme is down to the core: the full key and command lists live in the app
+
 ## 0.15.0 - 2026-12-10
 
 `heatsync-core` moves to 0.15.0 with it.
