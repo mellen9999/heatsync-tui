@@ -7,6 +7,7 @@ use crate::{alert, badgepics, palette, rulecmd};
 use heatsync_core::people::People;
 
 pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
+    app.special.acct.pinned = cfg.pinned.clone();
     app.tab_list = cfg.tab_list;
     app.holiday_first = cfg.holiday_first;
     app.twelve = cfg.twelve;

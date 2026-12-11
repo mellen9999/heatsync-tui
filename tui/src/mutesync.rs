@@ -25,6 +25,8 @@ pub(crate) enum Msg {
     PulledBlocks(Vec<String>),
     /// the account's no-pings people, to fold in.
     PulledNoPings(Vec<String>),
+    /// the account's synced settings the terminal has an equal of, by config key.
+    PulledSettings(Vec<(&'static str, bool)>),
     /// words for the status line.
     Said(String),
     /// the saved login is dead.
@@ -183,6 +185,17 @@ fn pull_owing(app: &App, owed: Vec<Op>) {
             }
             Err(_) => {}
         }
+        // the account's settings: same rules, an older server has none and says nothing about it
+        match client.settings() {
+            Ok(set) if !set.is_empty() => {
+                let _ = out.send(Msg::PulledSettings(set));
+            }
+            Err(why) if hsauth::is_logged_out(&why) => {
+                hsauth::delete_session();
+                let _ = out.send(Msg::LoggedOut);
+            }
+            _ => {}
+        }
     });
 }
 
@@ -238,6 +251,7 @@ pub(crate) fn drain(app: &mut App) {
                     crate::people::changed(app);
                 }
             }
+            Msg::PulledSettings(set) => crate::acctset::apply(app, set),
             Msg::Said(s) => app.status = Some(s),
             Msg::LoggedOut => app.hs = None,
         }

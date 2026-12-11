@@ -62,6 +62,8 @@ pub(crate) struct State {
     /// when the last push-driven refetches ran (see [`refetch_due`]).
     pub(crate) account_at: Option<Instant>,
     pub(crate) follows_at: Option<Instant>,
+    /// the account's synced settings this run (see `acctset`).
+    pub(crate) acct: crate::acctset::State,
 }
 
 impl State {
@@ -94,6 +96,7 @@ impl State {
             follow_busy: Default::default(),
             account_at: None,
             follows_at: None,
+            acct: Default::default(),
         }
     }
 }
@@ -129,6 +132,8 @@ fn follow_msg(f: &FollowLog, r: &FollowRow) -> Message {
         None,
         None,
     );
+    // the room it is about, for the row's own actions (`h` hides this channel's events)
+    m.extra.channel = r.channel.clone();
     m.note = Some(Note {
         kind: r.kind,
         what: r.what.clone(),
@@ -158,6 +163,13 @@ fn rebuild(app: &mut App) {
         }
         ch.mark_seen();
         app.channels[i] = ch;
+    }
+}
+
+/// a channel's event lines are hidden on the account: the ones held leave the tab too.
+pub(crate) fn drop_follow_events(app: &mut App, platform: Platform, channel: &str) {
+    if app.special.follow.drop_channel(platform, channel) {
+        rebuild(app);
     }
 }
 

@@ -1664,6 +1664,7 @@ fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('d') => cursor_delete(app),
         KeyCode::Char('b') => cursor_block_emote(app),
         KeyCode::Char('o') => cursor_links(app),
+        KeyCode::Char('h') => crate::eventhide::run(app),
         // a held key repeats: only the press follows
         KeyCode::Char('f') if k.kind != crossterm::event::KeyEventKind::Repeat => {
             cursor_follow(app)

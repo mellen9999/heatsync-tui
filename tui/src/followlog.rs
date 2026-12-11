@@ -76,6 +76,14 @@ impl FollowLog {
         true
     }
 
+    /// forget every row of one channel (its events are hidden now). true = something went.
+    pub fn drop_channel(&mut self, platform: Platform, channel: &str) -> bool {
+        let n = self.rows.len();
+        self.rows
+            .retain(|r| !(r.platform == platform && r.channel.eq_ignore_ascii_case(channel)));
+        self.rows.len() != n
+    }
+
     /// fold in a colour map. true = something changed.
     pub fn set_colors(&mut self, colors: Vec<(String, String)>) -> bool {
         let mut changed = false;
@@ -162,6 +170,21 @@ mod tests {
             shape(&l, &ms),
             ["m0", "f100", "m150", "f200", "m250", "f300", "m400"]
         );
+    }
+
+    #[test]
+    fn a_hidden_channel_loses_its_rows_and_only_its_own() {
+        let mut l = FollowLog::default();
+        for (c, at) in [("Cyr", 1_000), ("cyr", 9_000), ("other", 2_000)] {
+            l.add(row(c, "went live", at));
+        }
+        assert!(l.drop_channel(Platform::Twitch, "CYR"));
+        assert_eq!(l.rows.len(), 1);
+        assert!(
+            !l.drop_channel(Platform::Kick, "other"),
+            "another platform's room is not it"
+        );
+        assert!(!l.drop_channel(Platform::Twitch, "nobody"));
     }
 
     #[test]

@@ -596,6 +596,33 @@ impl Client {
         self.mute_answer(self.call("DELETE", &path, None), true)
     }
 
+    /// the account's synced settings the terminal has an equal of (`/api/cli/settings`, read-only). a server
+    /// that does not have the route yet, or a login that may not read it, has none: that is nothing to
+    /// apply, never an error.
+    pub fn settings(&self) -> Result<Vec<(&'static str, bool)>, String> {
+        match self.call("GET", "/api/cli/settings", None)? {
+            (200, v) => Ok(crate::acctset::read(&v)),
+            (403 | 404, _) => Ok(Vec::new()),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
+    /// stop a followed channel's went-live / game / offline lines on the account (`/api/cli/follow-events/hide`);
+    /// the server applies the one edit rule, so nothing here knows the list. Err = (status, words): status
+    /// 404 is a server that does not have the route yet, 0 is no answer at all.
+    pub fn hide_follow_events(
+        &self,
+        platform: Platform,
+        channel: &str,
+    ) -> Result<(), (u16, String)> {
+        let body = json!({ "platform": platform.id(), "channel": channel });
+        match self.call("POST", "/api/cli/follow-events/hide", Some(body)) {
+            Ok((st, _)) if (200..300).contains(&st) => Ok(()),
+            Ok((st, v)) => Err((st, explain(st, &v, &self.base))),
+            Err(e) => Err((0, e)),
+        }
+    }
+
     /// the account's blocked-emote keys (`/api/cli/emote-blocks`).
     pub fn emote_blocks(&self) -> Result<Vec<String>, String> {
         match self.call("GET", "/api/cli/emote-blocks", None)? {

@@ -5,6 +5,7 @@
 //! i composes, o joins, m manages, q quits. chat always follows live — there
 //! is no message cursor and no keyboard nav over messages.
 
+mod acctset;
 mod alert;
 mod anon;
 mod app;
@@ -26,6 +27,7 @@ mod drawlog;
 mod emote;
 mod emotelist;
 mod emotesync;
+mod eventhide;
 mod feed;
 mod fill;
 #[cfg(test)]
@@ -596,7 +598,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         .map(|c| c.kind)
         .filter(|k| k.is_special())
         .collect();
-    config::Config {
+    let mut cfg = config::Config {
         tab_pos: app.tab_pos,
         timestamps: app.stamps,
         twelve: app.twelve,
@@ -625,7 +627,10 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         special,
         blocks: heatsync_core::block::list(),
         lang: config::lang_setting(),
-    }
+        pinned: Vec::new(),
+    };
+    acctset::for_disk(&app.special.acct, &mut cfg);
+    cfg
 }
 
 /// one tab spec: `+`-joined subs merge into a single interleaved tab

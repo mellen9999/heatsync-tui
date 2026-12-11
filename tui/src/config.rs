@@ -104,9 +104,51 @@ pub struct Config {
     pub blocks: Vec<(String, String)>,
     /// ui language: `auto` (os locale) or one of the shipped codes.
     pub lang: String,
+    /// the keys of `acctset::MAP` this file names: its own word, which the account's settings never move.
+    pub pinned: Vec<String>,
 }
 
 impl Config {
+    /// the value of a key of `acctset::MAP`.
+    pub(crate) fn flag(&self, key: &str) -> Option<bool> {
+        Some(match key {
+            "timestamps" => self.timestamps,
+            "timestamp_format" => self.twelve,
+            "big_emote_lines" => self.big_lines,
+            "zebra" => self.zebra,
+            "hide_bots" => self.hide_bots,
+            "hide_cmds" => self.hide_cmds,
+            "hide_dupes" => self.hide_dupes,
+            "personal_emotes" => self.personal_emotes,
+            "tab_opens_list" => self.tab_list,
+            "holiday_emotes_first" => self.holiday_first,
+            _ => return None,
+        })
+    }
+
+    pub(crate) fn set_flag(&mut self, key: &str, on: bool) {
+        match key {
+            "timestamps" => self.timestamps = on,
+            "timestamp_format" => self.twelve = on,
+            "big_emote_lines" => self.big_lines = on,
+            "zebra" => self.zebra = on,
+            "hide_bots" => self.hide_bots = on,
+            "hide_cmds" => self.hide_cmds = on,
+            "hide_dupes" => self.hide_dupes = on,
+            "personal_emotes" => self.personal_emotes = on,
+            "tab_opens_list" => self.tab_list = on,
+            "holiday_emotes_first" => self.holiday_first = on,
+            _ => {}
+        }
+    }
+
+    /// this machine's call on `key`: written out in full from now on.
+    pub(crate) fn pin(&mut self, key: &str) {
+        if !self.pinned.iter().any(|p| p == key) {
+            self.pinned.push(key.into());
+        }
+    }
+
     /// the chat filters this config turns on.
     pub fn filters(&self) -> heatsync_core::filter::Filters {
         heatsync_core::filter::Filters {
@@ -334,9 +376,20 @@ pub(crate) fn parse(text: &str) -> Config {
         special: Vec::new(),
         blocks: Vec::new(),
         lang: "auto".into(),
+        pinned: Vec::new(),
     };
     for line in text.lines() {
         if let Some((k, v)) = line.split_once('=') {
+            if let Some((key, _)) = crate::acctset::MAP.iter().find(|m| m.0 == k.trim()) {
+                let valid = if *key == "timestamp_format" {
+                    matches!(v.trim(), "12h" | "24h")
+                } else {
+                    flag(v).is_some()
+                };
+                if valid && !cfg.pinned.iter().any(|p| p == key) {
+                    cfg.pinned.push((*key).into());
+                }
+            }
             match k.trim() {
                 "tab_pos" => {
                     if let Some(tp) = TabPos::parse(v) {
@@ -459,88 +512,105 @@ pub fn save(cfg: &Config) {
         if let Some(dir) = p.parent() {
             let _ = fs::create_dir_all(dir);
         }
-        let mut out = format!("tab_pos={}\n", cfg.tab_pos.as_str());
-        if !cfg.lang.is_empty() && cfg.lang != "auto" {
-            out.push_str(&format!("lang={}\n", cfg.lang));
-        }
-        if cfg.timestamps {
-            out.push_str("timestamps=on\n");
-        }
-        if cfg.twelve {
-            out.push_str("timestamp_format=12h\n");
-        }
-        if cfg.big_lines {
-            out.push_str("big_emote_lines=on\n");
-        }
-        if !cfg.badge_pics {
-            out.push_str("badges=letters\n");
-        }
-        if cfg.zebra {
-            out.push_str("zebra=on\n");
-        }
-        if cfg.mouse {
-            out.push_str("mouse=on\n");
-        }
-        if !cfg.readable {
-            out.push_str("readable=off\n");
-        }
-        if cfg.tab_counter != crate::tablabel::Counter::Off {
-            out.push_str(&format!("tab_counter={}\n", cfg.tab_counter.as_str()));
-        }
-        for (on, key) in [
-            (cfg.hide_bots, "hide_bots"),
-            (cfg.hide_cmds, "hide_cmds"),
-            (cfg.hide_dupes, "hide_dupes"),
-        ] {
-            if on {
-                out.push_str(&format!("{key}=on\n"));
-            }
-        }
-        if cfg.tab_list {
-            out.push_str("tab_opens_list=on\n");
-        }
-        if cfg.holiday_first {
-            out.push_str("holiday_emotes_first=on\n");
-        }
-        if cfg.mention_bell != crate::alert::Bell::Off {
-            out.push_str(&format!("mention_bell={}\n", cfg.mention_bell.as_str()));
-        }
-        if !cfg.mention_title {
-            out.push_str("mention_title=off\n");
-        }
-        if cfg.mention_notify {
-            out.push_str("mention_notify=on\n");
-        }
-        if cfg.streamer {
-            out.push_str("streamer=on\n");
-        }
-        if !cfg.quiet_tabs.is_empty() {
-            out.push_str(&format!("quiet_tabs={}\n", cfg.quiet_tabs.join(",")));
-        }
-        if !cfg.personal_emotes {
-            out.push_str("personal_emotes=off\n");
-        }
-        if !cfg.channels.is_empty() {
-            let joined = cfg
-                .channels
-                .iter()
-                .map(|tab| {
-                    tab.iter()
-                        .map(|(p, n)| chan_str(*p, n))
-                        .collect::<Vec<_>>()
-                        .join("+")
-                })
-                .collect::<Vec<_>>()
-                .join(",");
-            out.push_str(&format!("channels={joined}\n"));
-        }
-        if !cfg.special.is_empty() {
-            let names: Vec<&str> = cfg.special.iter().map(|k| k.name()).collect();
-            out.push_str(&format!("special={}\n", names.join(",")));
-        }
-        out.push_str(&block_lines(&cfg.blocks));
-        let _ = fs::write(&p, out);
+        let _ = fs::write(&p, render(cfg));
     }
+}
+
+/// the config file's text. only what differs from the default is written, except the keys the file pins
+/// (`pinned`): those are written in full, so an off stays an off the account can not turn on.
+pub(crate) fn render(cfg: &Config) -> String {
+    let mut out = format!("tab_pos={}\n", cfg.tab_pos.as_str());
+    if !cfg.lang.is_empty() && cfg.lang != "auto" {
+        out.push_str(&format!("lang={}\n", cfg.lang));
+    }
+    if cfg.timestamps {
+        out.push_str("timestamps=on\n");
+    }
+    if cfg.twelve {
+        out.push_str("timestamp_format=12h\n");
+    }
+    if cfg.big_lines {
+        out.push_str("big_emote_lines=on\n");
+    }
+    if !cfg.badge_pics {
+        out.push_str("badges=letters\n");
+    }
+    if cfg.zebra {
+        out.push_str("zebra=on\n");
+    }
+    if cfg.mouse {
+        out.push_str("mouse=on\n");
+    }
+    if !cfg.readable {
+        out.push_str("readable=off\n");
+    }
+    if cfg.tab_counter != crate::tablabel::Counter::Off {
+        out.push_str(&format!("tab_counter={}\n", cfg.tab_counter.as_str()));
+    }
+    for (on, key) in [
+        (cfg.hide_bots, "hide_bots"),
+        (cfg.hide_cmds, "hide_cmds"),
+        (cfg.hide_dupes, "hide_dupes"),
+    ] {
+        if on {
+            out.push_str(&format!("{key}=on\n"));
+        }
+    }
+    if cfg.tab_list {
+        out.push_str("tab_opens_list=on\n");
+    }
+    if cfg.holiday_first {
+        out.push_str("holiday_emotes_first=on\n");
+    }
+    if cfg.mention_bell != crate::alert::Bell::Off {
+        out.push_str(&format!("mention_bell={}\n", cfg.mention_bell.as_str()));
+    }
+    if !cfg.mention_title {
+        out.push_str("mention_title=off\n");
+    }
+    if cfg.mention_notify {
+        out.push_str("mention_notify=on\n");
+    }
+    if cfg.streamer {
+        out.push_str("streamer=on\n");
+    }
+    if !cfg.quiet_tabs.is_empty() {
+        out.push_str(&format!("quiet_tabs={}\n", cfg.quiet_tabs.join(",")));
+    }
+    if !cfg.personal_emotes {
+        out.push_str("personal_emotes=off\n");
+    }
+    if !cfg.channels.is_empty() {
+        let joined = cfg
+            .channels
+            .iter()
+            .map(|tab| {
+                tab.iter()
+                    .map(|(p, n)| chan_str(*p, n))
+                    .collect::<Vec<_>>()
+                    .join("+")
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        out.push_str(&format!("channels={joined}\n"));
+    }
+    if !cfg.special.is_empty() {
+        let names: Vec<&str> = cfg.special.iter().map(|k| k.name()).collect();
+        out.push_str(&format!("special={}\n", names.join(",")));
+    }
+    out.push_str(&block_lines(&cfg.blocks));
+    for key in &cfg.pinned {
+        if cfg.flag(key) == Some(crate::acctset::default_of(key)) {
+            let on = crate::acctset::default_of(key);
+            let word = match (key.as_str(), on) {
+                ("timestamp_format", _) => "24h",
+                (_, true) => "on",
+                (_, false) => "off",
+            };
+            out.push_str(&format!("{key}={word}\n"));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

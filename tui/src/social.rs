@@ -4,6 +4,7 @@
 
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::social::{self, Contact, Hit, Row};
+use heatsync_core::Platform;
 use serde_json::Value;
 
 use crate::hsauth::{explain, Client};
@@ -46,6 +47,11 @@ pub(crate) enum Msg {
     },
     /// these local follows are on the account now (or never could be): off the device list.
     LocalMoved(Vec<String>),
+    /// the server hid this followed channel's event lines: they leave the mentions tab.
+    EventsHidden {
+        platform: Platform,
+        channel: String,
+    },
     /// a line for the status bar (a send's outcome, or why a load failed).
     Say(String),
 }
