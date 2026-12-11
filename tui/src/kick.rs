@@ -66,7 +66,7 @@ fn say(notes: &Sender<Note>, slug: &str, text: &str) {
 
 fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
     let mut ids: HashMap<String, u64> = HashMap::new();
-    let mut stamper = Stamper::new(src.managed());
+    let mut stamper = Stamper::new(src.made_here());
     while let Ok((slug, text, reply, tag)) = rx.recv() {
         if src.is_gone() {
             say(&notes, &slug, &grant::log_in_again(Platform::Kick));

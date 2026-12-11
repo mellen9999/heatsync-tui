@@ -184,7 +184,7 @@ fn say(notes: &Sender<Note>, channel: Option<String>, text: &str) {
 }
 
 fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
-    let mut stamper = Stamper::new(src.managed());
+    let mut stamper = Stamper::new(src.made_here());
     let mut backoff = Duration::from_secs(1);
     let mut gate = Gate::default();
     // twitch turned the token down once and a fresh one is being tried: a second refusal is final

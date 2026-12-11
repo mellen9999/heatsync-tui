@@ -448,6 +448,13 @@ impl Source {
         self.held().refresh.is_some()
     }
 
+    /// the login came from `login` here (it has a renewal or a known end), not a pasted token or env var.
+    /// a platform that sent no refresh token still counts: it just cannot be renewed, only logged in again.
+    pub fn made_here(&self) -> bool {
+        let h = self.held();
+        h.refresh.is_some() || !h.expires.is_empty()
+    }
+
     /// the login was dropped: there is nothing left to send with.
     pub fn is_gone(&self) -> bool {
         self.gone.load(Ordering::SeqCst)
@@ -995,6 +1002,8 @@ pub(crate) mod tests {
         assert_eq!(tw.creds(), ("amy".into(), "T".into()));
         let kick = kick_of(&a).unwrap();
         assert!(!kick.managed(), "no refresh token, nothing to keep up");
+        assert!(!kick.made_here(), "a pasted token is not a login made here");
+        assert!(tw.made_here());
         assert_eq!(kick.creds(), (String::new(), "K".into()));
         // twitch needs both a name and a token
         let none = config::auth_of(&Default::default(), [None, Some("T".into()), None, None]);
