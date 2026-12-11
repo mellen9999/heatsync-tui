@@ -244,15 +244,17 @@ fn owner_sig(rows: &[Emote]) -> Vec<(String, String)> {
 }
 
 /// the channel owner's own heatsync emotes (`/api/emotes/user/<channel>`) →
-/// emotes. lenient per row: a flagged row, or one with no name or url, is dropped, a missing
+/// emotes. lenient per row: a flagged row becomes a hidden placeholder, one with no name or url is dropped, a missing
 /// provider is an upload, a root-relative url is anchored on `base`.
 pub fn owner_list(v: &serde_json::Value, base: &str) -> Vec<Emote> {
     let Some(rows) = v.get("emotes").and_then(|e| e.as_array()) else {
         return Vec::new();
     };
     rows.iter()
-        .filter(|r| !crate::cw::flagged(r))
         .filter_map(|r| {
+            if crate::cw::flagged(r) {
+                return crate::cw::hidden(r);
+            }
             let s = |k: &str| r.get(k).and_then(|x| x.as_str()).filter(|x| !x.is_empty());
             let name = s("name")?;
             let url = s("url")?;
@@ -382,18 +384,32 @@ impl EmoteSet {
     }
 
     /// the emote a word means in this set: the room's, else a global.
+    /// a flagged emote holds its word: the answer is none, and a flagged room emote never lets the
+    /// global of that name through in its place (core::cw).
     pub fn get(&self, name: &str) -> Option<&Emote> {
-        self.room.names.get(name).or_else(|| self.globals.get(name))
+        match self.room.names.get(name) {
+            Some(e) => shown(e),
+            None => self.global_get(name),
+        }
+    }
+
+    /// the word is a flagged emote's here (the room's, else a global's): no tile may carry it.
+    fn held_back(&self, name: &str) -> bool {
+        self.room
+            .names
+            .get(name)
+            .or_else(|| self.globals.get(name))
+            .is_some_and(|e| e.kind == RefKind::Gone)
     }
 
     /// the room's own emote of this name (never a global).
     pub fn room_get(&self, name: &str) -> Option<&Emote> {
-        self.room.names.get(name)
+        self.room.names.get(name).and_then(shown)
     }
 
     /// the pooled global of this name (never the room's).
     pub fn global_get(&self, name: &str) -> Option<&Emote> {
-        self.globals.get(name)
+        self.globals.get(name).and_then(shown)
     }
 
     /// what tab offers for `typed`, in the law's order: the exact name and the
@@ -481,7 +497,11 @@ impl EmoteSet {
         };
         law::offer(typed, &ctx, None)
             .into_iter()
-            .filter(|c| !crate::block::is_blocked(c.emote) && crate::mark::offered(&send, c.emote))
+            .filter(|c| {
+                !crate::block::is_blocked(c.emote)
+                    && !self.held_back(&c.emote.name)
+                    && crate::mark::offered(&send, c.emote)
+            })
             .collect()
     }
 
@@ -1180,7 +1200,9 @@ impl<'a> Lookup<'a> {
     /// one exact spelling (no overlay reading): what the modifier scans and the
     /// block keys ask. a taken-down pick has no emote to give.
     fn get(&self, name: &str) -> Option<&'a Emote> {
-        law::read_exact(name, &self.ctx(), false).and_then(|(e, _)| e)
+        law::read_exact(name, &self.ctx(), false)
+            .and_then(|(e, _)| e)
+            .and_then(shown)
     }
 }
 
@@ -1198,7 +1220,7 @@ struct Resolved<'a> {
 fn resolve<'a>(word: &str, look: &Lookup<'a>) -> Option<Resolved<'a>> {
     // a taken-down pick is plain text and nothing else.
     let hit = law::read_word(word, &look.ctx())?;
-    hit.emote.map(|emote| Resolved {
+    hit.emote.and_then(shown).map(|emote| Resolved {
         emote,
         overlay: hit.overlay,
         glued: ModWord::default(),
@@ -1258,6 +1280,11 @@ fn glued<'a>(word: &str, look: &Lookup<'a>) -> Option<Resolved<'a>> {
         return with(base, tint);
     }
     None
+}
+
+/// an emote to draw: a hidden placeholder ([`crate::cw::hidden`], a taken-down pick) is a word held, not a picture.
+fn shown(e: &Emote) -> Option<&Emote> {
+    (e.kind != RefKind::Gone).then_some(e)
 }
 
 /// the emotes a line names by their literal word (refs first, then the set) —

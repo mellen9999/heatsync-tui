@@ -2,9 +2,12 @@
 //!
 //! the site, the extension and the desktop app hide a flagged emote unless the viewer opted that
 //! category in (`viewer_show_*`). this terminal has no settings path to read an opt-in from, so
-//! every category is hidden: a flagged emote is dropped where it enters (an api row, a message
-//! ref, a personal set), so nothing downstream (the picture fetch, tab, the picker) ever holds
-//! it, and its word stays plain text.
+//! every category is hidden. a flagged emote enters as a hidden placeholder ([`hidden`]): its name,
+//! provider and id (so the law ranks it where it would have ranked) and NO address, so there is no
+//! picture to fetch and nothing for tab or the picker to offer. it still owns its word: under the
+//! emote law a typed word in a room means the ROOM's emote, so a flagged room emote leaves the word
+//! plain text and never lets a same-named global draw in its place (the site and the extension draw
+//! a box there; text is this terminal's box).
 //!
 //! fail closed: a row says it is flagged in any spelling the server or 7tv uses, with any
 //! non-empty value. an emote the flag lookup cannot label (the lookup failed, answered something
@@ -53,14 +56,29 @@ pub fn stv_flagged(emote: &Value) -> bool {
         .is_some_and(|f| f & STV_SEXUAL != 0)
 }
 
-/// `deserialize_with` for an api list of emotes: flagged rows are dropped before they become an
-/// [`Emote`]; a row that is not an emote at all still fails the whole answer.
+/// the placeholder for a flagged api row: it keeps the row's name, provider and id and nothing to
+/// draw. `None` when the row has no usable name (then there is no word to hold).
+pub fn hidden(row: &Value) -> Option<Emote> {
+    let s = |k: &str| row.get(k).and_then(Value::as_str).unwrap_or_default();
+    let mut e = Emote::gone(s("name"))?;
+    e.provider = crate::sanitize::clean(s("provider"));
+    e.id = s("id").chars().take(200).collect();
+    Some(e)
+}
+
+/// `deserialize_with` for an api list of emotes: a flagged row becomes its [`hidden`] placeholder
+/// before it can become an [`Emote`] with an address; a row that is not an emote at all still
+/// fails the whole answer.
 pub fn emotes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Emote>, D::Error> {
-    Vec::<Value>::deserialize(d)?
-        .into_iter()
-        .filter(|r| !flagged(r))
-        .map(|r| serde_json::from_value(r).map_err(D::Error::custom))
-        .collect()
+    let mut out = Vec::new();
+    for r in Vec::<Value>::deserialize(d)? {
+        if flagged(&r) {
+            out.extend(hidden(&r));
+        } else {
+            out.push(serde_json::from_value(r).map_err(D::Error::custom)?);
+        }
+    }
+    Ok(out)
 }
 
 /// an id `/api/emote-flags` can be asked about (its own rule: 8-32 letters and digits).
@@ -78,9 +96,9 @@ pub fn ask_ids(emotes: &[Emote]) -> Vec<&str> {
         .collect()
 }
 
-/// the emotes a `/api/emote-flags` answer leaves clean. an emote it flags or lists as gone, one it
-/// was never asked about (an id it cannot take, past the 100), and the whole list when the answer
-/// is not the `{flags, gone}` shape: all out. `None` = no usable answer, so the caller holds nothing.
+/// the emotes a `/api/emote-flags` answer leaves clean. one it flags or lists as gone, or was never
+/// asked about (an id it cannot take, past the 100), becomes a hidden pick: its word is plain text.
+/// a list the answer does not cover in the `{flags, gone}` shape is `None`: the caller holds nothing.
 pub fn clear(emotes: Vec<Emote>, answer: &Value) -> Option<Vec<Emote>> {
     let flags = answer.get("flags")?.as_object()?;
     let gone = answer.get("gone")?.as_array()?;
@@ -89,12 +107,17 @@ pub fn clear(emotes: Vec<Emote>, answer: &Value) -> Option<Vec<Emote>> {
     Some(
         emotes
             .into_iter()
-            .filter(|e| {
-                if !askable(&e.id) || seen >= asked {
-                    return false;
+            .filter_map(|e| {
+                let asked_of = askable(&e.id) && seen < asked;
+                seen += usize::from(asked_of);
+                let clean = asked_of
+                    && !flags.contains_key(&e.id)
+                    && !gone.iter().any(|g| g.as_str() == Some(&e.id));
+                if clean {
+                    Some(e)
+                } else {
+                    Emote::gone(&e.name)
                 }
-                seen += 1;
-                !flags.contains_key(&e.id) && !gone.iter().any(|g| g.as_str() == Some(&e.id))
             })
             .collect(),
     )
@@ -103,7 +126,7 @@ pub fn clear(emotes: Vec<Emote>, answer: &Value) -> Option<Vec<Emote>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::emote::{segments, EmoteSet, EmoteSetResponse, Segment};
+    use crate::emote::{segments, EmoteSet, EmoteSetResponse, RefKind, Segment};
     use serde_json::json;
 
     const BAD: &str = "01BADBADBAD";
@@ -195,10 +218,10 @@ mod tests {
                 {"name": "Spicy2", "url": "/uploads/e/c.webp", "hash": "c", "nsfw": true}]}),
             "https://x.invalid",
         );
-        assert_eq!(
-            owner.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
-            ["Mine"]
-        );
+        let shown: Vec<_> = owner.iter().filter(|e| e.kind != RefKind::Gone).collect();
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0].name, "Mine");
+        assert_eq!(owner.len(), 3, "the other two hold their words, hidden");
     }
 
     fn stv(id: &str, flags: u64) -> Value {
@@ -229,8 +252,12 @@ mod tests {
         .unwrap()
     }
 
-    fn names(v: &[Emote]) -> Vec<&str> {
+    fn names<'a>(v: &[&'a Emote]) -> Vec<&'a str> {
         v.iter().map(|e| e.name.as_str()).collect()
+    }
+
+    fn visible(v: Vec<Emote>) -> usize {
+        v.iter().filter(|e| e.kind != RefKind::Gone).count()
     }
 
     #[test]
@@ -241,7 +268,14 @@ mod tests {
             mine("01CLEANCLEAN"),
         ];
         let said = json!({"flags": {"01FLAGGEDXX": {"cw_cats": ["sexual"], "nsfw": true}}, "gone": ["01GONEGONEX"]});
-        assert_eq!(names(&clear(set, &said).unwrap()), ["n01CLEANCLEAN"]);
+        let got = clear(set, &said).unwrap();
+        let shown: Vec<&Emote> = got.iter().filter(|e| e.kind != RefKind::Gone).collect();
+        assert_eq!(names(&shown), ["n01CLEANCLEAN"]);
+        assert_eq!(
+            got.len(),
+            3,
+            "the flagged and the gone keep their words as hidden picks"
+        );
     }
 
     #[test]
@@ -262,7 +296,7 @@ mod tests {
         }
         let said = json!({"flags": {}, "gone": []});
         assert_eq!(
-            clear(set(), &said).unwrap().len(),
+            visible(clear(set(), &said).unwrap()),
             1,
             "a real all-clear keeps it"
         );
@@ -271,12 +305,58 @@ mod tests {
         odd.id = "x".into();
         let mut empty = mine("01CLEANCLEAN");
         empty.id.clear();
-        assert!(clear(vec![odd, empty], &said).unwrap().is_empty());
+        assert_eq!(visible(clear(vec![odd, empty], &said).unwrap()), 0);
         // and so is one past the 100 a request can carry
         let many: Vec<Emote> = (0..101)
             .map(|i| mine(&format!("01ABCDEFGH{i:03}")))
             .collect();
         assert_eq!(ask_ids(&many).len(), 100);
-        assert_eq!(clear(many, &said).unwrap().len(), 100);
+        assert_eq!(visible(clear(many, &said).unwrap()), 100);
+    }
+
+    #[test]
+    fn a_flagged_room_emote_holds_its_word_and_no_global_takes_it() {
+        let global = EmoteSet::from_global_list(
+            answer(vec![
+                row("Foo", "01GLOBALGLOB", json!({})),
+                row("Bar", "01BARBARBAR", json!({})),
+            ])
+            .emotes,
+        );
+        let mut set = EmoteSet::from_list(
+            answer(vec![
+                row("Foo", BAD, json!({"cw_cats": ["sexual"]})),
+                row("Fob", OK, json!({})),
+            ])
+            .emotes,
+        );
+        set.merge(global);
+        assert!(set.get("Foo").is_none(), "not the room's, not the global's");
+        assert!(!drawn(&set, "Foo"), "plain text");
+        assert!(drawn(&set, "Bar") && drawn(&set, "Fob"), "the rest draws");
+        let r = set.offer("fo");
+        let offered: Vec<_> = r.first.into_iter().chain(r.rest).collect();
+        assert_eq!(offered, ["Fob"], "tab offers neither copy of Foo");
+        assert!(set.room_get("Foo").is_none());
+        // the same through the owner tier
+        let owner = crate::emote::owner_list(
+            &json!({"emotes": [{"name": "Foo", "url": "/u/a.webp", "hash": "a", "nsfw": true}]}),
+            "https://x.invalid",
+        );
+        let set = EmoteSet::from_parts(owner, answer(vec![row("Foo", OK, json!({}))]).emotes);
+        assert!(
+            set.get("Foo").is_none(),
+            "an owner's flagged emote holds the word too"
+        );
+        // a clean emote that outranks the flagged one in the room still wins the word
+        let mut ffz = row("Foo", OK, json!({}));
+        ffz["provider"] = json!("ffz");
+        let both = EmoteSet::from_list(
+            answer(vec![row("Foo", BAD, json!({"cw_cats": ["gore"]})), ffz]).emotes,
+        );
+        assert!(
+            drawn(&both, "Foo"),
+            "the law ranks it as it would have ranked unflagged"
+        );
     }
 }

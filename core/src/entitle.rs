@@ -75,11 +75,11 @@ pub fn event(kind: &str, body: &Value) -> Option<Ev> {
 /// 256 on its data.
 fn emote_of(v: &Value) -> Option<Emote> {
     let id = v.get("id")?.as_str().filter(|i| valid_id(i))?;
-    // 7tv's own flag: a flagged emote never reaches the line (heatsync's flags are asked next, in the reader)
-    if crate::cw::stv_flagged(v) {
-        return None;
-    }
     let name = v.get("name")?.as_str()?;
+    // 7tv's own flag: a hidden pick, its word plain text (heatsync's flags are asked next, in the reader)
+    if crate::cw::stv_flagged(v) {
+        return Emote::gone(name);
+    }
     let flag = |o: Option<&Value>| o.and_then(|f| f.as_u64()).unwrap_or(0);
     let data = v.get("data");
     let zero = flag(v.get("flags")) & 1 != 0 || flag(data.and_then(|d| d.get("flags"))) & 256 != 0;
@@ -234,8 +234,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            got.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
-            ["Fine"]
+            got.iter()
+                .map(|e| (e.name.as_str(), e.kind == crate::emote::RefKind::Gone))
+                .collect::<Vec<_>>(),
+            [("Lewd", true), ("Fine", false)],
+            "a hidden pick keeps the word plain text"
         );
         // a url in the payload is never used
         let mut r = row("A1", "Kek");
