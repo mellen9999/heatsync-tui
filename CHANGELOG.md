@@ -2,6 +2,39 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.15.0 - 2026-12-10
+
+`heatsync-core` moves to 0.15.0 with it.
+
+### new
+
+- a tab holds up to six channels, several of one platform. share links carry them (`t2:`, `k2:`), a row wears `[T2]` for the second twitch room, and a mod action acts in the room the row came from
+- follow, mute and the feed work signed out. follows are kept on this machine and move to your account when you log in, and changes made signed out are noted for the account. `/op` and `/re` post as anonymous
+- `Q` or `/quiet` mutes pings for one tab, `S` or `/streamer` turns on streamer mode
+- `/nopings` and `/pings`: a person's lines still show but never ping you, synced with your account
+- `h` on a followed channel's event line hides that channel's events
+- your account's settings are read at login. read-only: the config file still wins
+- a youtube room that has not gone live yet is a chat the tab is in, with its own status line
+- a merged tab sends to one feed until you choose more, `ctrl+n` steps it, and a reply goes where its line came from
+- a line pings you on a whole-word name in any script, with or without the `@`
+- filter rules read regex, user, badge, message-type and expression rules, with channel scope, notify and sound
+- the send limit counts kick by grapheme and byte, and turns red there
+- the about screen says beta
+
+### changed
+
+- the ping bell is off by default, like twitch, 7tv and ffz. `A` turns it to away or always
+- the stripe is off by default. `zebra=on` turns it on
+- a line you send reads dim until every feed has answered
+- a youtube tab reads its handle without the `@`, and the `·yt` mark says the platform
+
+### fixes
+
+- a flagged emote never draws or completes, and the word stays plain text. a flagged room emote holds its word, so a same-named global emote never draws in its place. when the flag status is unknown, the emote stays hidden
+- emote tickets come off every line, including replies and history, so a word shows as the same emote everywhere
+- colours are lowered to xterm-256 on terminals without truecolor
+- updated dependencies for rustsec advisories 2026-0649, 2026-0650, 2026-0659, 2026-0592 and 2026-0594
+
 ## 0.14.1 - 2026-12-02
 
 ### new
