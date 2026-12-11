@@ -14,7 +14,7 @@ const WORDS: &str = "hello automod";
 fn solo() -> (
     App,
     Sender<crate::twitch::Note>,
-    Receiver<crate::twitch::Send>,
+    Receiver<crate::twitch::Ask>,
 ) {
     let mut a = crate::special::tests::app();
     a.feed = Feed::Live {

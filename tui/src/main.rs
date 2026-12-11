@@ -100,6 +100,7 @@ mod tabwin;
 mod tagtests;
 mod talk;
 mod thread;
+mod ticket;
 mod tokens;
 mod twitch;
 mod wire;

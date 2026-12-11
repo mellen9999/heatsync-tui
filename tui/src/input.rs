@@ -1143,7 +1143,8 @@ fn send_leg(
                 match &app.twitch_tx {
                     Some(tx) => {
                         // a dead sender (auth failed for good) must not look like a send.
-                        if tx.send((name.clone(), text, reply)).is_ok() {
+                        let tag = crate::ticket::picks(&app.emotes[app.focus], typed);
+                        if tx.send((name.clone(), text, reply, Some(tag))).is_ok() {
                             stand_in(app, platform, &name, typed, sid);
                             record_use(app, &used);
                             app.status = Some(trf("input.status_sent", &[("name", &name)]));
@@ -1176,7 +1177,8 @@ fn send_leg(
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(ktx) = &app.kick_tx {
-                let _ = ktx.send((name.clone(), text, reply));
+                let tag = crate::ticket::picks(&app.emotes[app.focus], typed);
+                let _ = ktx.send((name.clone(), text, reply, Some(tag)));
                 stand_in(app, platform, &name, typed, sid);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
@@ -2567,11 +2569,28 @@ mod send_tests {
         assert_eq!(krx.try_iter().count(), 1);
     }
 
+    #[test]
+    fn a_direct_send_carries_its_picks_for_a_ticket_and_only_the_picks() {
+        let (mut a, _rx) = app();
+        a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([em7("PogU")]).into();
+        let (ttx, trx) = channel();
+        a.twitch_tx = Some(ttx);
+        a.focus = 0;
+        enter(&mut a, "PogU hello PogU", 2);
+        let sent = trx.try_recv().unwrap();
+        assert_eq!(sent.1, "PogU hello PogU", "the words go as typed");
+        let tag = sent.3.expect("a direct send carries a tag");
+        assert_eq!(tag.refs.len(), 1);
+        assert_eq!(tag.refs["PogU"]["p"], "7tv");
+        enter(&mut a, "no emotes here", 2);
+        assert!(trx.try_recv().unwrap().3.unwrap().refs.is_empty());
+    }
+
     /// a merged twitch+kick tab (xqc), twitch via its own sender, kick via the relay.
     fn merged() -> (
         App,
         Receiver<net::Outbound>,
-        Receiver<crate::twitch::Send>,
+        Receiver<crate::twitch::Ask>,
         Sender<crate::twitch::Note>,
     ) {
         let (mut a, rx) = app();

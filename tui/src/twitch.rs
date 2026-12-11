@@ -16,6 +16,7 @@ use heatsync_core::Platform;
 
 use crate::clock;
 use crate::grant::{self, Fate, Source};
+use crate::ticket::{Stamper, Tag};
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::Message as WsMsg;
 
@@ -25,6 +26,9 @@ const READ_TIMEOUT: Duration = Duration::from_millis(400);
 /// (channel, text) to post.
 /// (channel, text, reply-parent message id).
 pub type Send = (String, String, Option<String>);
+
+/// what the app hands the sender: a line to post, and the picks it carries for a ticket (`ticket.rs`).
+pub type Ask = (String, String, Option<String>, Option<Tag>);
 
 /// something the sender wants the user to see. `channel` is the tab it belongs
 /// to (lowercase, no #); None = about the connection as a whole.
@@ -165,7 +169,7 @@ impl Gate {
 /// spawn the twitch sender. its notes — auth failures and twitch NOTICE rejections (followers-only, banned,
 /// slow mode…) — go to `notes` instead of vanishing. the thread runs until the handle drops. `src` is the
 /// login: renewed before it ends and once after twitch turns it down (`grant.rs`).
-pub fn spawn(src: Arc<Source>, notes: Sender<Note>) -> Sender<Send> {
+pub fn spawn(src: Arc<Source>, notes: Sender<Note>) -> Sender<Ask> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || run(src, rx, notes));
     tx
@@ -179,7 +183,8 @@ fn say(notes: &Sender<Note>, channel: Option<String>, text: &str) {
     });
 }
 
-fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
+fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
+    let mut stamper = Stamper::new(src.managed());
     let mut backoff = Duration::from_secs(1);
     let mut gate = Gate::default();
     // twitch turned the token down once and a fresh one is being tried: a second refusal is final
@@ -192,7 +197,7 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
         let end = if ended {
             End::AuthFailed
         } else {
-            session(&user, &oauth, &rx, &notes, &mut gate)
+            session(&user, &oauth, &rx, &notes, &mut gate, &mut stamper)
         };
         match end {
             End::Closed => return, // app dropped the sender
@@ -227,7 +232,7 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
                     );
                 }
                 // anything typed from now on is refused the same way.
-                while let Ok((chan, _, _)) = rx.recv() {
+                while let Ok((chan, ..)) = rx.recv() {
                     say(
                         &notes,
                         Some(chan.to_lowercase()),
@@ -254,9 +259,10 @@ enum End {
 fn session(
     user: &str,
     oauth: &str,
-    rx: &Receiver<Send>,
+    rx: &Receiver<Ask>,
     notes: &Sender<Note>,
     gate: &mut Gate,
+    stamper: &mut Stamper,
 ) -> End {
     let mut ws = match tungstenite::connect(IRC_URL) {
         Ok((ws, _)) => ws,
@@ -324,8 +330,10 @@ fn session(
         // drain queued sends — the gate holds them until the welcome lands.
         loop {
             match rx.try_recv() {
-                Ok(send) => {
-                    if let Some((chan, text, reply)) = gate.submit(send) {
+                Ok((chan, text, reply, tag)) => {
+                    // the ticket is asked for here, in line: sends keep their order, and the wait is capped
+                    let text = stamper.stamp(Platform::Twitch, user, text, tag.as_ref());
+                    if let Some((chan, text, reply)) = gate.submit((chan, text, reply)) {
                         if post(
                             &mut ws,
                             &mut joined,

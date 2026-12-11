@@ -82,7 +82,7 @@ pub(crate) struct App {
     pub(crate) drafts: crate::drafts::Drafts,
     pub(crate) status: Option<String>, // transient one-line notice (send errors, etc.)
     pub(crate) out: Option<net::Tx>,   // outbound channel to the live WS thread
-    pub(crate) twitch_tx: Option<std::sync::mpsc::Sender<twitch::Send>>, // direct twitch sender
+    pub(crate) twitch_tx: Option<std::sync::mpsc::Sender<twitch::Ask>>, // direct twitch sender
     // what the sender has to say back: NOTICE rejections, auth failure.
     pub(crate) twitch_notes: Option<Receiver<twitch::Note>>,
     pub(crate) kick_tx: Option<std::sync::mpsc::Sender<kick::Send>>, // direct kick sender

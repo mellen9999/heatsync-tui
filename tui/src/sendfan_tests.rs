@@ -8,7 +8,7 @@ use std::time::Instant;
 
 const WORDS: &str = "test Kappa";
 
-fn merged() -> (App, Receiver<net::Outbound>, Receiver<crate::twitch::Send>) {
+fn merged() -> (App, Receiver<net::Outbound>, Receiver<crate::twitch::Ask>) {
     let mut a = crate::special::tests::app();
     a.feed = Feed::Live {
         rx: channel().1,

@@ -15,12 +15,13 @@ use serde_json::{json, Value};
 
 use crate::clock;
 use crate::grant::{self, Fate, Source};
+use crate::ticket::{Stamper, Tag};
 use crate::twitch::Note;
 
 const API: &str = "https://api.kick.com/public/v1";
 
-/// (channel slug, text, reply-parent message id) to post.
-pub type Send = (String, String, Option<String>);
+/// (channel slug, text, reply-parent message id, the picks a ticket carries) to post.
+pub type Send = (String, String, Option<String>, Option<Tag>);
 
 /// spawn the kick sender; runs until the handle is dropped. a line kick would not take is said on `notes`
 /// (the tab it was typed in), never dropped quietly.
@@ -65,7 +66,8 @@ fn say(notes: &Sender<Note>, slug: &str, text: &str) {
 
 fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
     let mut ids: HashMap<String, u64> = HashMap::new();
-    while let Ok((slug, text, reply)) = rx.recv() {
+    let mut stamper = Stamper::new(src.managed());
+    while let Ok((slug, text, reply, tag)) = rx.recv() {
         if src.is_gone() {
             say(&notes, &slug, &grant::log_in_again(Platform::Kick));
             continue;
@@ -75,6 +77,9 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
             say(&notes, &slug, &grant::log_in_again(Platform::Kick));
             continue;
         }
+        // the ticket is asked for here, in line: sends keep their order, and the wait is capped
+        let who = src.user();
+        let text = stamper.stamp(Platform::Kick, &who, text, tag.as_ref());
         let mut result = attempt(&src.creds().1, &mut ids, &slug, &text, reply.as_deref());
         if result == Err(Fail::Refused) {
             // kick turned the token down: renew once and try the line again

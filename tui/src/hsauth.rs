@@ -192,10 +192,25 @@ impl Transport for UreqTransport {
         bearer: Option<&str>,
         body: Option<&Value>,
     ) -> Result<(u16, Value), String> {
+        Timed(Duration::from_secs(15)).call(method, url, bearer, body)
+    }
+}
+
+/// the same calls with a wait of its own, for the ones that must never hold a send up.
+pub struct Timed(pub Duration);
+
+impl Transport for Timed {
+    fn call(
+        &self,
+        method: &str,
+        url: &str,
+        bearer: Option<&str>,
+        body: Option<&Value>,
+    ) -> Result<(u16, Value), String> {
         // no redirects: an api answer that bounces elsewhere is wrong, and the
         // token must never follow it to another host.
         let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(15)))
+            .timeout_global(Some(self.0))
             .max_redirects(0)
             .max_redirects_will_error(false)
             .http_status_as_error(false)
