@@ -4,7 +4,7 @@
 //! (move the tab bar) lived in the readme and nowhere a person would look. this
 //! table is the one place a key's meaning is written: the `?` screen draws it,
 //! and the tests below fail when `normal_key` handles a key the table doesn't
-//! name, or when the readme's keys line leaves one out.
+//! name. the readme names only a few keys; `readme_claims` checks those exist.
 
 use crate::palette;
 use heatsync_core::i18n::tr;
@@ -227,29 +227,6 @@ mod tests {
                     "the ? list names `{part}` but normal_key does not answer it"
                 );
             }
-        }
-    }
-
-    #[test]
-    fn the_readme_keys_line_names_every_key() {
-        // the repo's README sits above the crate; the published crate carries it at its own root
-        // (Cargo.toml readme = "../README.md"), so the AUR build's check() finds it there
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let readme = std::fs::read_to_string(dir.join("README.md"))
-            .or_else(|_| std::fs::read_to_string(dir.join("../README.md")))
-            .expect("README.md next to the crate or one level up");
-        for (k, _) in NORMAL {
-            let spelled = match *k {
-                "j k" => "`j`/`k`",
-                "alt+1-9" => "`alt+1`..`alt+9`",
-                other => other,
-            };
-            let needle = if spelled.starts_with('`') {
-                spelled.to_string()
-            } else {
-                format!("`{spelled}`")
-            };
-            assert!(readme.contains(&needle), "README.md never names {needle}");
         }
     }
 

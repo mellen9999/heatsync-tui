@@ -72,6 +72,8 @@ mod predrow;
 #[cfg(test)]
 mod predtests;
 mod quiet;
+#[cfg(test)]
+mod readme_claims;
 mod refresh;
 mod rulecmd;
 mod runrow;
