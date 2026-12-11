@@ -242,6 +242,15 @@ fn flame_slot(b: &mut Rows, console: bool) {
     b.prefix(Span::raw(" "), 1);
 }
 
+/// a line of yours still waiting on a feed: its own mark, or any leg of a fan-out, is pending.
+fn sending(m: &Message) -> bool {
+    m.extra.send == Some(SendMark::Pending)
+        || m.extra
+            .send_legs
+            .iter()
+            .any(|l| l.mark == Some(SendMark::Pending))
+}
+
 /// a known heatsync user on twitch, or you on any platform, with no picked
 /// badge: the site's, extension's and desktop's flame rule.
 fn wears_flame(m: &Message, look: &Look) -> bool {
@@ -866,6 +875,11 @@ fn layout_rows(
         hue = Style::default()
             .fg(user_color)
             .add_modifier(Modifier::ITALIC);
+    }
+    // a line you just sent reads dim until every feed it went to has answered (the site's rule);
+    // a held, refused or unconfirmed leg has answered, in its own words after the line
+    if sending(m) {
+        hue = hue.patch(palette::DIM_TAG);
     }
     // a plain chat line only: not an event or notice, nothing the row wears a
     // fill for, not a removed line; and only where there is a picture to enlarge
@@ -1666,6 +1680,43 @@ mod wrap_tests {
             row(&m),
             format!("bob: hello … {}", tr("input.notice_msg_rejected"))
         );
+    }
+
+    #[test]
+    fn a_line_you_sent_reads_dim_only_while_a_feed_has_not_answered() {
+        use heatsync_core::{SendLeg, SendMark};
+        let mut m = msg("hello");
+        m.user = "bob".into();
+        let hue_of_hello = |m: &Message| {
+            first_span(m, None)
+                .iter()
+                .find(|s| s.content.as_ref() == "hello")
+                .map(|s| s.style.fg)
+                .expect("the words are drawn")
+        };
+        assert_eq!(hue_of_hello(&m), palette::TEXT.fg, "an ordinary line");
+        m.extra.send = Some(SendMark::Pending);
+        assert_eq!(hue_of_hello(&m), palette::DIM_TAG.fg, "waiting");
+        for done in [
+            SendMark::Unconfirmed,
+            SendMark::Held,
+            SendMark::Refused("no".into()),
+        ] {
+            m.extra.send = Some(done);
+            assert_eq!(hue_of_hello(&m), palette::TEXT.fg, "answered");
+        }
+        // a fan-out reads dim until the last feed has answered
+        m.extra.send = None;
+        let leg = |mark| SendLeg {
+            platform: Platform::Twitch,
+            channel: "a".into(),
+            user: "bob".into(),
+            mark,
+        };
+        m.extra.send_legs = vec![leg(None), leg(Some(SendMark::Pending))];
+        assert_eq!(hue_of_hello(&m), palette::DIM_TAG.fg);
+        m.extra.send_legs = vec![leg(None), leg(Some(SendMark::Refused("no".into())))];
+        assert_eq!(hue_of_hello(&m), palette::TEXT.fg);
     }
 
     #[test]

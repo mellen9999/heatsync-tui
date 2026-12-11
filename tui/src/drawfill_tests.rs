@@ -113,3 +113,35 @@ fn the_read_line_shows_under_the_cursor_when_the_pane_fills_downward() {
     assert!(rows[at + 1].contains("line3."), "{rows:?}");
     assert!(rows[7].contains("line6."), "{rows:?}");
 }
+
+#[test]
+fn streamer_mode_holds_back_whisper_words_and_keeps_who_sent_them() {
+    let mut a = fed(0);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "amy", "the secret words", 1);
+    m.extra.send = None;
+    m.tags.push(heatsync_core::Tag::new(
+        "whisper",
+        heatsync_core::TagKind::Whisper,
+    ));
+    a.channels[0].record(m, 1);
+    let mut plain = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", "open chat words", 2);
+    plain.extra.send = None;
+    a.channels[0].record(plain, 2);
+    let shown = |a: &App| body(a, 4).join("\n");
+    let before = shown(&a);
+    assert!(before.contains("the secret words"), "{before}");
+    a.alerts.streamer = true;
+    let after = shown(&a);
+    assert!(!after.contains("secret"), "{after}");
+    assert!(after.contains("amy"), "who stays: {after}");
+    // the pane is 30 wide, so the held words may wrap: look for the first of them
+    let first = tr("special.streamer_held")
+        .split(' ')
+        .next()
+        .unwrap_or_default();
+    assert!(after.contains(first), "{after}");
+    assert!(
+        after.contains("open chat words"),
+        "public chat is untouched: {after}"
+    );
+}

@@ -91,6 +91,10 @@ pub struct Config {
     pub mention_title: bool,
     /// a ping asks the terminal for a desktop notification (`mention_notify=on`; off by default).
     pub mention_notify: bool,
+    /// streamer mode (`streamer=on`; off by default, this machine only).
+    pub streamer: bool,
+    /// tabs whose pings are muted (`quiet_tabs=twitch:a,kick:b`, the first source of each).
+    pub quiet_tabs: Vec<String>,
     /// open tabs, in order — restored on next launch (unless CLI args
     /// override). each tab is one or more `+`-merged (platform, channel) subs.
     pub channels: Vec<Vec<(Platform, String)>>,
@@ -111,6 +115,27 @@ impl Config {
             dupes: self.hide_dupes,
         }
     }
+}
+
+/// the tabs named in `quiet_tabs`: each tab is its `platform:channel` sources joined by `+`, nothing a
+/// path or a line could carry.
+fn parse_quiet(v: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for k in v.split(',').map(|k| k.trim().to_lowercase()) {
+        let ok = !k.is_empty()
+            && k.len() <= 400
+            && k.split('+').all(|s| {
+                s.split_once(':').is_some_and(|(p, n)| {
+                    matches!(p, "twitch" | "kick" | "youtube")
+                        && !n.is_empty()
+                        && !n.chars().any(|c| c.is_control() || c.is_whitespace())
+                })
+            });
+        if ok && !out.contains(&k) && out.len() < 200 {
+            out.push(k);
+        }
+    }
+    out
 }
 
 /// serialize a channel as `twitch:name` / `kick:name` / `yt:videoid`.
@@ -303,6 +328,8 @@ pub(crate) fn parse(text: &str) -> Config {
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         mention_notify: false,
+        streamer: false,
+        quiet_tabs: Vec::new(),
         channels: Vec::new(),
         special: Vec::new(),
         blocks: Vec::new(),
@@ -347,6 +374,8 @@ pub(crate) fn parse(text: &str) -> Config {
                 }
                 "mention_title" => cfg.mention_title = flag(v).unwrap_or(cfg.mention_title),
                 "mention_notify" => cfg.mention_notify = flag(v).unwrap_or(cfg.mention_notify),
+                "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
+                "quiet_tabs" => cfg.quiet_tabs = parse_quiet(v),
                 "channels" => cfg.channels = parse_channels(v),
                 "special" => cfg.special = parse_special(v),
                 "block" => cfg.blocks.extend(parse_block(v)),
@@ -481,6 +510,12 @@ pub fn save(cfg: &Config) {
         }
         if cfg.mention_notify {
             out.push_str("mention_notify=on\n");
+        }
+        if cfg.streamer {
+            out.push_str("streamer=on\n");
+        }
+        if !cfg.quiet_tabs.is_empty() {
+            out.push_str(&format!("quiet_tabs={}\n", cfg.quiet_tabs.join(",")));
         }
         if !cfg.personal_emotes {
             out.push_str("personal_emotes=off\n");
@@ -700,5 +735,20 @@ mod tests {
         assert_eq!(got[0], vec![yt("@mellen")]);
         assert_eq!(got[1][1], yt("@mellen2"));
         assert_eq!(got[1][2], yt("4tDC0sKhTnA"));
+    }
+
+    #[test]
+    fn streamer_mode_and_quiet_tabs_are_read_and_a_bad_name_is_dropped() {
+        let c = parse("");
+        assert!(!c.streamer && c.quiet_tabs.is_empty(), "off by default");
+        let c = parse(
+            "streamer=on\nquiet_tabs=Twitch:Amy, kick:b+twitch:c ,nope:x,twitch:,twitch:a b,twitch:amy,\n",
+        );
+        assert!(c.streamer);
+        assert_eq!(c.quiet_tabs, ["twitch:amy", "kick:b+twitch:c"]);
+        assert!(
+            !parse("streamer=maybe\n").streamer,
+            "unknown keeps the default"
+        );
     }
 }

@@ -113,6 +113,11 @@ pub struct Alerts {
     pub bell: Bell,
     pub title: bool,
     pub notify: bool,
+    /// streamer mode (`S`, persisted, this machine only): a ping makes no sound and a notification says
+    /// who and where but never the words; whisper and dm words are held back where they are drawn.
+    pub streamer: bool,
+    /// tabs whose pings are muted (`Q`, persisted): `platform:channel` of the tab's first source.
+    pub quiet: std::collections::HashSet<String>,
     /// the terminal window is known to be unfocused.
     away: bool,
     /// pings since the window was last focused (the title's count).
@@ -131,6 +136,8 @@ impl Default for Alerts {
             bell: Bell::Off,
             title: true,
             notify: false,
+            streamer: false,
+            quiet: Default::default(),
             away: false,
             unseen: 0,
             last_bell: None,
@@ -257,7 +264,7 @@ impl Alerts {
             Bell::Off => false,
             Bell::Away => self.away,
             Bell::Always => true,
-        };
+        } && !self.streamer;
         if ring && due(&mut self.last_bell, now, BELL_GAP) {
             self.out.push(0x07);
         }
@@ -286,7 +293,7 @@ impl Alerts {
                             ("where", &format!("#{}", field(channel, WHO_CAP))),
                         ],
                     ),
-                    text,
+                    if self.streamer { "" } else { text },
                 ),
                 Kind::Whisper { user } => (
                     trf("alert.whispered", &[("who", &field(user, WHO_CAP))]),

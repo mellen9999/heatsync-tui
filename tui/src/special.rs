@@ -387,7 +387,8 @@ pub(crate) fn mention(app: &mut App, m: Mention, live: bool) {
             ch.mark_seen();
         }
     }
-    if live {
+    // a muted tab still lights its row and lands the line in the list: only the noise stays out
+    if live && !crate::quiet::tab_quiet(app, m.platform, &m.channel) {
         app.alerts.ping(
             crate::alert::Kind::Ping {
                 user: &m.user,
@@ -1052,6 +1053,27 @@ pub(crate) mod tests {
                 .collect::<Vec<_>>(),
             ["bob"]
         );
+    }
+
+    #[test]
+    fn a_muted_tab_lights_its_row_and_lands_the_mention_but_rings_nothing() {
+        let mut a = app();
+        open(&mut a, TabKind::Mentions);
+        a.alerts.bell = crate::alert::Bell::Always;
+        a.alerts.quiet.insert("twitch:xqc".into());
+        mention(&mut a, mention_of("xqc", "bob"), true);
+        assert_eq!(a.special.log.rows().count(), 1, "kept");
+        assert!(a
+            .channels
+            .iter()
+            .any(|c| c.kind == TabKind::Mentions && !c.messages.is_empty()));
+        assert!(a.alerts.take().is_empty(), "no bell, flash or notification");
+        // the tab loud again: the next one rings
+        a.alerts.quiet.clear();
+        let mut other = mention_of("xqc", "amy");
+        other.text = "something else".into();
+        mention(&mut a, other, true);
+        assert!(a.alerts.take().contains(&0x07));
     }
 
     #[test]

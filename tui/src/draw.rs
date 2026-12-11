@@ -410,6 +410,14 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
         } else {
             m
         };
+        // streamer mode: a whisper or dm keeps who and when, the words are held back
+        let held;
+        let m = if app.alerts.streamer && crate::quiet::private(m) {
+            held = crate::quiet::held(m);
+            &held
+        } else {
+            m
+        };
         // a stream row names the streamer: colour + paint resolved here, every
         // frame, so a source that lands later restyles it.
         let user = if crate::streamrow::is_row(m) {

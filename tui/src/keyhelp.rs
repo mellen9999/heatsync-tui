@@ -42,6 +42,8 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("A", "keys.bell"),
     ("W", "keys.flash"),
     ("D", "keys.notify"),
+    ("Q", "keys.quiet"),
+    ("S", "keys.streamer"),
     ("P", "keys.pin"),
     ("space", "keys.pause"),
     ("?", "keys.keys"),

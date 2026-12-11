@@ -69,6 +69,7 @@ mod prednet;
 mod predrow;
 #[cfg(test)]
 mod predtests;
+mod quiet;
 mod refresh;
 mod rulecmd;
 mod runrow;
@@ -611,6 +612,12 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,
         mention_notify: app.alerts.notify,
+        streamer: app.alerts.streamer,
+        quiet_tabs: {
+            let mut q: Vec<String> = app.alerts.quiet.iter().cloned().collect();
+            q.sort();
+            q
+        },
         personal_emotes: app.personal.on(),
         channels,
         special,

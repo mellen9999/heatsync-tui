@@ -300,6 +300,14 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             save_state(app);
             Flow::Continue
         }
+        KeyCode::Char('Q') => {
+            crate::quiet::toggle_tab(app);
+            Flow::Continue
+        }
+        KeyCode::Char('S') => {
+            crate::quiet::toggle_streamer(app);
+            Flow::Continue
+        }
         KeyCode::Char('L') => {
             app.tab_list = !app.tab_list;
             app.status = Some(
@@ -966,6 +974,16 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
                 .into(),
             );
             save_state(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::Quiet => {
+            app.line.accept();
+            crate::quiet::toggle_tab(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::Streamer => {
+            app.line.accept();
+            crate::quiet::toggle_streamer(app);
             return Flow::Continue;
         }
         slash::Cmd::Filter(sw) => {

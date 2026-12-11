@@ -28,6 +28,10 @@ pub enum Cmd {
     Filter(crate::filter::Switch),
     /// `/holiday` — holiday emotes first, on or off.
     Holiday,
+    /// `/quiet` — this tab's pings: no bell, title flash or notification (the row and the mentions list stay).
+    Quiet,
+    /// `/streamer` — hold back whisper and dm words and what a ping says, on or off.
+    Streamer,
     /// leave a named channel, or the focused one when `None`.
     Part(Option<String>),
     Quit,
@@ -263,6 +267,8 @@ pub fn parse(input: &str) -> Cmd {
         "hidecmds" => Cmd::Filter(crate::filter::Switch::Cmds),
         "hidedupes" => Cmd::Filter(crate::filter::Switch::Dupes),
         "holiday" => Cmd::Holiday,
+        "quiet" => Cmd::Quiet,
+        "streamer" => Cmd::Streamer,
         "part" => Cmd::Part(arg.map(str::to_string)),
         "quit" => Cmd::Quit,
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
