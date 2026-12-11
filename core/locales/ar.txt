@@ -101,6 +101,7 @@ draw.to_join_one=للانضمام إلى واحدة
 hsauth.err_bad_addr={s} ليس عنوانًا صالحًا
 hsauth.err_code_expired=انتهت صلاحية الرمز — أعد تسجيل الدخول
 grant.log_in_again=انتهى دخولك إلى {platform} — سجّل الدخول من جديد: heatsync-tui login {platform}
+grant.not_saved=تعذّر حفظ دخولك المجدَّد إلى {platform} — قد تحتاج إلى تسجيل الدخول مجددًا في المرة القادمة: {reason}
 hsauth.err_denied=heatsync رفض ({status})
 hsauth.err_http_plain={s} يستخدم http العادي — سيعبر تسجيل دخولك الشبكة دون تشفير. استخدم https.
 hsauth.err_kick_mod=أدوات mod غير متاحة على kick بعد — استخدم kick.com لذلك

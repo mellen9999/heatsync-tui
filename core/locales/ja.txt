@@ -101,6 +101,7 @@ draw.to_join_one=で参加
 hsauth.err_bad_addr={s} は使えないアドレスです
 hsauth.err_code_expired=コードの期限が切れました — もう一度ログインしてください
 grant.log_in_again={platform} のログインが終了しました — もう一度ログイン: heatsync-tui login {platform}
+grant.not_saved=更新した {platform} のログインを保存できませんでした — 次回、もう一度ログインが必要かもしれません: {reason}
 hsauth.err_denied=heatsync に拒否されました ({status})
 hsauth.err_http_plain={s} は平文の http です — ログイン情報が暗号化されずに流れます。https を使ってください。
 hsauth.err_kick_mod=kick の mod ツールはまだ未対応 — kick.com で操作してください

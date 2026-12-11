@@ -101,6 +101,7 @@ draw.to_join_one=để vào một kênh
 hsauth.err_bad_addr={s} không phải địa chỉ dùng được
 hsauth.err_code_expired=mã đó đã hết hạn — chạy lại login
 grant.log_in_again=đăng nhập {platform} của bạn đã hết hạn — đăng nhập lại: heatsync-tui login {platform}
+grant.not_saved=không lưu được đăng nhập {platform} đã gia hạn — lần sau bạn có thể phải đăng nhập lại: {reason}
 hsauth.err_denied=heatsync từ chối ({status})
 hsauth.err_http_plain={s} là http thường — login của bạn sẽ đi qua mạng không mã hóa. dùng https.
 hsauth.err_kick_mod=kick chưa có công cụ mod — dùng kick.com cho việc đó

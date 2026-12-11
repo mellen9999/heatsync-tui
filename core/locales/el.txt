@@ -101,6 +101,7 @@ draw.to_join_one=για να μπεις σε ένα
 hsauth.err_bad_addr=το {s} δεν είναι έγκυρη διεύθυνση
 hsauth.err_code_expired=ο κωδικός έληξε — ξανατρέξε τη σύνδεση
 grant.log_in_again=η σύνδεσή σου στο {platform} έληξε — συνδέσου ξανά: heatsync-tui login {platform}
+grant.not_saved=δεν αποθηκεύτηκε η ανανεωμένη σύνδεσή σου στο {platform} — ίσως χρειαστεί να συνδεθείς ξανά την επόμενη φορά: {reason}
 hsauth.err_denied=το heatsync είπε όχι ({status})
 hsauth.err_http_plain=το {s} είναι απλό http — η σύνδεσή σου θα περνούσε αρρύπτογράφητη από το δίκτυο. χρησιμοποίησε https.
 hsauth.err_kick_mod=τα εργαλεία mod δεν υπάρχουν ακόμα στο kick — χρησιμοποίησε το kick.com

@@ -493,6 +493,7 @@ fn build_live(
     let (twitch_note_tx, twitch_notes) = std::sync::mpsc::channel();
     let (kick_note_tx, kick_notes) = std::sync::mpsc::channel();
     let twitch_tx = grant::twitch_of(&auth).map(|src| {
+        src.speak_to(twitch_note_tx.clone());
         grant::watch_twitch(src.clone(), twitch_note_tx.clone());
         twitch::spawn(src, twitch_note_tx)
     });
@@ -503,7 +504,10 @@ fn build_live(
         .map(|s| s.user())
         .filter(|u| !u.is_empty())
         .collect();
-    let kick_tx = kick_src.map(|src| kick::spawn(src, kick_note_tx));
+    let kick_tx = kick_src.map(|src| {
+        src.speak_to(kick_note_tx.clone());
+        kick::spawn(src, kick_note_tx)
+    });
     let me: Vec<String> = me.into_iter().chain(me_kick.iter().cloned()).collect();
     let (twitch_notes, kick_notes) = (
         twitch_tx.is_some().then_some(twitch_notes),

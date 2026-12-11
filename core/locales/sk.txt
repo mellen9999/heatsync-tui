@@ -101,6 +101,7 @@ draw.to_join_one=na pripojenie jedného
 hsauth.err_bad_addr={s} nie je použiteľná adresa
 hsauth.err_code_expired=ten kód vypršal — spusti prihlásenie znova
 grant.log_in_again=tvoje prihlásenie k {platform} skončilo — prihlás sa znova: heatsync-tui login {platform}
+grant.not_saved=nepodarilo sa uložiť obnovené prihlásenie k {platform} — nabudúce sa možno budeš musieť prihlásiť znova: {reason}
 hsauth.err_denied=heatsync odmietol ({status})
 hsauth.err_http_plain={s} je obyčajné http — prihlásenie by išlo sieťou nešifrovane. použi https.
 hsauth.err_kick_mod=nástroje modov na kicku zatiaľ nie sú — použi kick.com

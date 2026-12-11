@@ -101,6 +101,7 @@ draw.to_join_one=чтобы зайти в один
 hsauth.err_bad_addr={s} — непригодный адрес
 hsauth.err_code_expired=код истёк — запусти вход заново
 grant.log_in_again=твой вход в {platform} закончился — войди снова: heatsync-tui login {platform}
+grant.not_saved=не удалось сохранить обновлённый вход в {platform} — в следующий раз, возможно, придётся войти снова: {reason}
 hsauth.err_denied=heatsync отказал ({status})
 hsauth.err_http_plain={s} — обычный http, твой вход пошёл бы по сети без шифрования. используй https.
 hsauth.err_kick_mod=мод-инструментов в kick пока нет — для этого используй kick.com

@@ -101,6 +101,7 @@ draw.to_join_one=כדי להצטרף לאחד
 hsauth.err_bad_addr={s} אינה כתובת תקינה
 hsauth.err_code_expired=הקוד פג תוקף — הרץ שוב את ההתחברות
 grant.log_in_again=ההתחברות שלך ל-{platform} הסתיימה — התחבר שוב: heatsync-tui login {platform}
+grant.not_saved=לא ניתן היה לשמור את ההתחברות המחודשת שלך ל-{platform} — ייתכן שתצטרך להתחבר שוב בפעם הבאה: {reason}
 hsauth.err_denied=heatsync סירב ({status})
 hsauth.err_http_plain={s} הוא http רגיל — ההתחברות שלך תעבור ברשת בלי הצפנה. השתמש ב-https.
 hsauth.err_kick_mod=כלי mod עדיין לא זמינים ב-kick — השתמש ב-kick.com

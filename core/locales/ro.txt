@@ -101,6 +101,7 @@ draw.to_join_one=ca să intri pe unul
 hsauth.err_bad_addr={s} nu e o adresă utilizabilă
 hsauth.err_code_expired=codul a expirat — rulează din nou autentificarea
 grant.log_in_again=autentificarea ta {platform} a expirat — autentifică-te din nou: heatsync-tui login {platform}
+grant.not_saved=nu am putut salva autentificarea reînnoită la {platform} — poate va trebui să te autentifici din nou data viitoare: {reason}
 hsauth.err_denied=heatsync a zis nu ({status})
 hsauth.err_http_plain={s} e http simplu — autentificarea ta ar trece necriptată prin rețea. folosește https.
 hsauth.err_kick_mod=uneltele de mod nu sunt încă pe kick — folosește kick.com pentru asta

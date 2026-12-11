@@ -401,6 +401,8 @@ pub struct Source {
     net: Arc<dyn Net>,
     store: Option<Box<dyn Store>>,
     gone: AtomicBool,
+    /// where a thing worth saying goes (the sender's status line); set once at start.
+    say: Mutex<Option<Sender<crate::twitch::Note>>>,
 }
 
 impl Source {
@@ -416,6 +418,7 @@ impl Source {
             net,
             store,
             gone: AtomicBool::new(false),
+            say: Mutex::new(None),
         })
     }
 
@@ -427,6 +430,37 @@ impl Source {
             Arc::new(Live),
             FileStore::standard().map(|s| Box::new(s) as Box<dyn Store>),
         )
+    }
+
+    /// where this login's own news goes: a renewed token that could not be kept.
+    pub fn speak_to(&self, say: Sender<crate::twitch::Note>) {
+        *self.say.lock().unwrap_or_else(|e| e.into_inner()) = Some(say);
+    }
+
+    fn tell(&self, text: String) {
+        let say = self.say.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(tx) = say.as_ref() {
+            let _ = tx.send(crate::twitch::Note {
+                channel: None,
+                text,
+                held: false,
+            });
+        }
+    }
+
+    /// keep the renewed login. a renewal spends the old refresh token, so a write that fails is tried once
+    /// more, and a second failure is said out loud: the next start would have nothing that works.
+    fn keep(&self, h: &Held) {
+        let Some(s) = &self.store else { return };
+        if s.save(self.platform, h).is_ok() {
+            return;
+        }
+        if let Err(e) = s.save(self.platform, h) {
+            self.tell(trf(
+                "grant.not_saved",
+                &[("platform", self.platform.id()), ("reason", &e.to_string())],
+            ));
+        }
     }
 
     fn held(&self) -> std::sync::MutexGuard<'_, Held> {
@@ -521,10 +555,7 @@ impl Source {
                     h.refresh = refresh;
                 }
                 h.expires = expires;
-                // not kept = the next start renews from the old file: it still works once, then asks to log in again
-                if let Some(s) = &self.store {
-                    let _ = s.save(self.platform, h);
-                }
+                self.keep(h);
                 Fate::Renewed
             }
             Refreshed::Refused => {
@@ -805,6 +836,86 @@ pub(crate) mod tests {
             ("A2", Some("A2-r"))
         );
         assert_eq!(f.expires, "2026-12-12T00:00:00.000Z");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    /// a store whose first `fails` writes fail, then writes land in `FileStore`.
+    struct Flaky {
+        fails: Mutex<u32>,
+        inner: FileStore,
+    }
+
+    impl Store for Flaky {
+        fn save(&self, p: Platform, h: &Held) -> io::Result<()> {
+            let mut n = self.fails.lock().unwrap();
+            if *n > 0 {
+                *n -= 1;
+                return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+            }
+            self.inner.save(p, h)
+        }
+        fn load(&self, p: Platform) -> Option<Held> {
+            self.inner.load(p)
+        }
+        fn forget(&self, p: Platform) -> io::Result<()> {
+            self.inner.forget(p)
+        }
+    }
+
+    fn flaky(
+        name: &str,
+        fails: u32,
+    ) -> (
+        PathBuf,
+        Arc<Source>,
+        std::sync::mpsc::Receiver<crate::twitch::Note>,
+    ) {
+        let p = dir(name);
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(Refreshed::Fresh {
+            access: "A2".into(),
+            refresh: Some("R2".into()),
+            expires: "2026-12-12T00:00:00.000Z".into(),
+        });
+        FileStore(p.clone())
+            .save(Platform::Twitch, &held(END))
+            .unwrap();
+        let store = Flaky {
+            fails: Mutex::new(fails),
+            inner: FileStore(p.clone()),
+        };
+        let s = Source::new(Platform::Twitch, held(END), net, Some(Box::new(store)));
+        let (tx, rx) = std::sync::mpsc::channel();
+        s.speak_to(tx);
+        (p, s, rx)
+    }
+
+    #[test]
+    fn a_save_that_fails_once_is_tried_again_and_nothing_is_said() {
+        let (p, s, rx) = flaky("save-once", 1);
+        assert_eq!(s.ensure(end() - 100), Fate::Renewed);
+        assert!(rx.try_recv().is_err(), "the second write landed");
+        let f = FileStore(p.clone()).load(Platform::Twitch).unwrap();
+        assert_eq!(f.refresh.as_deref(), Some("R2"));
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_save_that_fails_twice_says_so_once_in_plain_words() {
+        let (p, s, rx) = flaky("save-twice", 2);
+        assert_eq!(s.ensure(end() - 100), Fate::Renewed);
+        let n = rx.try_recv().expect("a line about the lost save");
+        assert_eq!(n.channel, None);
+        assert!(!n.held);
+        assert!(n.text.contains("twitch"), "{}", n.text);
+        assert!(
+            n.text.contains("Permission denied") || n.text.contains("permission denied"),
+            "{}",
+            n.text
+        );
+        assert!(rx.try_recv().is_err(), "one line, not a stream");
+        // this run still works with the renewed token
+        assert_eq!(s.creds().1, "A2");
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 

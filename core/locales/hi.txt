@@ -101,6 +101,7 @@ draw.to_join_one=एक में जुड़ने के लिए
 hsauth.err_bad_addr={s} काम का address नहीं है
 hsauth.err_code_expired=वो कोड expire हो गया — login फिर से चलाओ
 grant.log_in_again=तुम्हारा {platform} login खत्म हो गया — फिर login करो: heatsync-tui login {platform}
+grant.not_saved=आपका नवीनीकृत {platform} लॉगिन सहेजा नहीं जा सका — अगली बार आपको फिर से लॉग इन करना पड़ सकता है: {reason}
 hsauth.err_denied=heatsync ने मना किया ({status})
 hsauth.err_http_plain={s} सादा http है — तुम्हारा login नेटवर्क पर बिना encryption के जाएगा। https इस्तेमाल करो।
 hsauth.err_kick_mod=kick पर mod tools अभी नहीं हैं — उसके लिए kick.com इस्तेमाल करो

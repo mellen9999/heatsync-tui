@@ -101,6 +101,7 @@ draw.to_join_one=for å joine en
 hsauth.err_bad_addr={s} er ikke en brukbar adresse
 hsauth.err_code_expired=koden har utløpt — kjør innloggingen på nytt
 grant.log_in_again={platform}-innloggingen din er utløpt — logg inn igjen: heatsync-tui login {platform}
+grant.not_saved=kunne ikke lagre den fornyede {platform}-innloggingen din — du må kanskje logge inn på nytt neste gang: {reason}
 hsauth.err_denied=heatsync sa nei ({status})
 hsauth.err_http_plain={s} er vanlig http — innloggingen din ville gått ukryptert over nettverket. bruk https.
 hsauth.err_kick_mod=mod-verktøy finnes ikke på kick ennå — bruk kick.com til det

@@ -101,6 +101,7 @@ draw.to_join_one=egyhez való csatlakozáshoz
 hsauth.err_bad_addr=a(z) {s} nem használható cím
 hsauth.err_code_expired=a kód lejárt — futtasd újra a bejelentkezést
 grant.log_in_again=a {platform}-belépésed lejárt — lépj be újra: heatsync-tui login {platform}
+grant.not_saved=a megújított {platform}-bejelentkezést nem sikerült elmenteni — lehet, hogy legközelebb újra be kell jelentkezned: {reason}
 hsauth.err_denied=a heatsync nemet mondott ({status})
 hsauth.err_http_plain={s} sima http — a bejelentkezésed titkosítatlanul menne át a hálózaton. használj https-t.
 hsauth.err_kick_mod=a mod eszközök még nincsenek a kicken — használd hozzá a kick.com-ot

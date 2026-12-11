@@ -101,6 +101,7 @@ draw.to_join_one=pour en rejoindre une
 hsauth.err_bad_addr={s} n'est pas une adresse utilisable
 hsauth.err_code_expired=ce code a expiré — relance la connexion
 grant.log_in_again=ta connexion {platform} est terminée — reconnecte-toi : heatsync-tui login {platform}
+grant.not_saved=impossible d'enregistrer ta connexion {platform} renouvelée — tu devras peut-être te reconnecter la prochaine fois : {reason}
 hsauth.err_denied=heatsync a refusé ({status})
 hsauth.err_http_plain={s} est en http simple — ta connexion passerait non chiffrée sur le réseau. utilise https.
 hsauth.err_kick_mod=les outils de mod ne sont pas encore sur kick — utilise kick.com pour ça

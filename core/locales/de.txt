@@ -101,6 +101,7 @@ draw.to_join_one=um einen beizutreten
 hsauth.err_bad_addr={s} ist keine brauchbare adresse
 hsauth.err_code_expired=der code ist abgelaufen — starte den login neu
 grant.log_in_again=dein {platform}-login ist abgelaufen — log dich neu ein: heatsync-tui login {platform}
+grant.not_saved=dein erneuerter {platform}-login ließ sich nicht speichern — beim nächsten Mal musst du dich eventuell neu einloggen: {reason}
 hsauth.err_denied=heatsync hat abgelehnt ({status})
 hsauth.err_http_plain={s} ist plain http — dein login würde unverschlüsselt durchs netz gehen. nimm https.
 hsauth.err_kick_mod=mod-tools gibt's auf kick noch nicht — nutz dafür kick.com

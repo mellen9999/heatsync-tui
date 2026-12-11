@@ -101,6 +101,7 @@ draw.to_join_one=以加入頻道
 hsauth.err_bad_addr={s} 不是可用的位址
 hsauth.err_code_expired=驗證碼已過期 — 請重新執行登入
 grant.log_in_again=你的 {platform} 登入已結束 — 請重新登入：heatsync-tui login {platform}
+grant.not_saved=無法儲存你續期後的 {platform} 登入 — 下次可能需要重新登入：{reason}
 hsauth.err_denied=heatsync 拒絕了請求（{status}）
 hsauth.err_http_plain={s} 是一般 http — 你的登入資訊會未加密地經過網路。請使用 https。
 hsauth.err_kick_mod=kick 暫不支援 mod 工具 — 請到 kick.com 操作

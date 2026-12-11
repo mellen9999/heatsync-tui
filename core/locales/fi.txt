@@ -101,6 +101,7 @@ draw.to_join_one=liittyäksesi yhteen
 hsauth.err_bad_addr={s} ei ole käyttökelpoinen osoite
 hsauth.err_code_expired=koodi vanhentui — aja kirjautuminen uudelleen
 grant.log_in_again={platform}-kirjautumisesi päättyi — kirjaudu uudelleen: heatsync-tui login {platform}
+grant.not_saved=uusittua {platform}-kirjautumista ei voitu tallentaa — saatat joutua kirjautumaan uudelleen ensi kerralla: {reason}
 hsauth.err_denied=heatsync sanoi ei ({status})
 hsauth.err_http_plain={s} on pelkkä http — kirjautumisesi kulkisi verkossa salaamattomana. käytä https:ää.
 hsauth.err_kick_mod=mod-työkaluja ei ole vielä kickissä — käytä siihen kick.comia

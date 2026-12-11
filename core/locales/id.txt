@@ -101,6 +101,7 @@ draw.to_join_one=untuk bergabung
 hsauth.err_bad_addr={s} bukan alamat yang bisa dipakai
 hsauth.err_code_expired=kode kedaluwarsa — ulangi login
 grant.log_in_again=login {platform} kamu berakhir — login lagi: heatsync-tui login {platform}
+grant.not_saved=login {platform} yang diperbarui tidak bisa disimpan — kamu mungkin perlu login lagi lain kali: {reason}
 hsauth.err_denied=heatsync menolak ({status})
 hsauth.err_http_plain={s} memakai http biasa — login kamu akan lewat jaringan tanpa enkripsi. pakai https.
 hsauth.err_kick_mod=alat mod belum ada di kick — pakai kick.com untuk itu

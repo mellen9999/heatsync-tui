@@ -101,6 +101,7 @@ draw.to_join_one=aby dołączyć do jednego
 hsauth.err_bad_addr={s} nie jest użytecznym adresem
 hsauth.err_code_expired=ten kod wygasł — uruchom logowanie ponownie
 grant.log_in_again=twoje logowanie do {platform} wygasło — zaloguj się ponownie: heatsync-tui login {platform}
+grant.not_saved=nie udało się zapisać odnowionego logowania do {platform} — następnym razem możesz musieć zalogować się ponownie: {reason}
 hsauth.err_denied=heatsync odmówił ({status})
 hsauth.err_http_plain={s} to zwykłe http — logowanie szłoby siecią bez szyfrowania. użyj https.
 hsauth.err_kick_mod=narzędzi moda na kicku jeszcze nie ma — użyj kick.com

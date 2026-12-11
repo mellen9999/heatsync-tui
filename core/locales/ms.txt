@@ -101,6 +101,7 @@ draw.to_join_one=untuk sertai satu
 hsauth.err_bad_addr={s} bukan alamat yang boleh digunakan
 hsauth.err_code_expired=kod tamat tempoh — jalankan log masuk semula
 grant.log_in_again=log masuk {platform} anda telah tamat — log masuk semula: heatsync-tui login {platform}
+grant.not_saved=log masuk {platform} yang diperbaharui tidak dapat disimpan — anda mungkin perlu log masuk semula lain kali: {reason}
 hsauth.err_denied=heatsync tolak ({status})
 hsauth.err_http_plain={s} ialah http biasa — log masuk anda akan melalui rangkaian tanpa penyulitan. guna https.
 hsauth.err_kick_mod=alat mod belum ada di kick — guna kick.com untuk itu

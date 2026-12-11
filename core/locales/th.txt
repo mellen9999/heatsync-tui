@@ -101,6 +101,7 @@ draw.to_join_one=เพื่อเข้าร่วมหนึ่งช่อ
 hsauth.err_bad_addr={s} ไม่ใช่ที่อยู่ที่ใช้ได้
 hsauth.err_code_expired=รหัสนั้นหมดอายุแล้ว — รัน login ใหม่อีกครั้ง
 grant.log_in_again=การเข้าสู่ระบบ {platform} ของคุณหมดอายุ — เข้าสู่ระบบใหม่: heatsync-tui login {platform}
+grant.not_saved=บันทึกการเข้าสู่ระบบ {platform} ที่ต่ออายุแล้วไม่ได้ — ครั้งหน้าคุณอาจต้องเข้าสู่ระบบใหม่: {reason}
 hsauth.err_denied=heatsync ปฏิเสธ ({status})
 hsauth.err_http_plain={s} เป็น http ธรรมดา — login ของคุณจะวิ่งบนเครือข่ายแบบไม่เข้ารหัส ใช้ https
 hsauth.err_kick_mod=kick ยังไม่มีเครื่องมือ mod — ใช้ kick.com แทน
