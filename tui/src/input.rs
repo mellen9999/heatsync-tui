@@ -1081,29 +1081,44 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         app.line.accept();
         return Flow::Continue;
     }
-    let legs: Vec<(Platform, String)> = legs_here(app, &app.channels[app.focus])
-        .into_iter()
-        .map(|(p, n)| (p, n.to_string()))
-        .collect();
+    // a reply goes to the channel of the line it answers (and, with one channel per platform, to the legs
+    // chosen too): where that line came from picks the legs, and only that leg carries the reply
+    let answered = reply
+        .as_deref()
+        .and_then(|id| answered_from(&app.channels[app.focus], id));
+    let legs: Vec<(Platform, String)> = legs_here(
+        app,
+        &app.channels[app.focus],
+        answered.as_ref().map(|(p, c)| (*p, c.as_str())),
+    )
+    .into_iter()
+    .map(|(p, n)| (p, n.to_string()))
+    .collect();
+    let reply_on = answered;
     let used = used_keys(app, &text);
-    let typed = text.clone();
-    // a reply threads on its own platform only: the leg the answered line came from
-    let reply_on = reply.as_ref().and_then(|id| {
-        app.channels[app.focus]
-            .messages
-            .iter()
-            .rev()
-            .find(|m| m.id.as_deref() == Some(id.as_str()))
-            .map(|m| m.platform)
-    });
     let mut went = 0;
     // one send, one id: every feed it goes to carries it
     let sid = crate::sendmark::mint();
+    // the leg that threads the reply: the answered line's own channel (its platform when the line names no room)
+    let threads = |i: usize, platform: Platform, name: &str| match &reply_on {
+        Some((p, c)) => *p == platform && (c.is_empty() || c.eq_ignore_ascii_case(name)),
+        None => i == 0,
+    };
+    // the answered leg could not be sent on and another carries the line: the reply cannot thread there
+    // (its id belongs to its own platform), so the line says whom it answers instead
+    let named = match (&reply, &reply_on) {
+        (Some(_), Some(_)) if !legs.iter().enumerate().any(|(i, (p, n))| threads(i, *p, n)) => {
+            app.reply.as_ref().map(|(_, user)| format!("@{user} "))
+        }
+        _ => None,
+    };
+    let text = match &named {
+        Some(at) => format!("{at}{text}"),
+        None => text,
+    };
+    let typed = text.clone();
     for (i, (platform, name)) in legs.iter().enumerate() {
-        let leg_reply = reply.clone().filter(|_| match reply_on {
-            Some(p) => p == *platform,
-            None => i == 0,
-        });
+        let leg_reply = reply.clone().filter(|_| threads(i, *platform, name));
         // the pictures count once, however many feeds the line went to
         let used = if went == 0 { used.clone() } else { Vec::new() };
         if send_leg(app, *platform, name, &text, leg_reply, (&typed, &sid), used) {
@@ -1166,42 +1181,58 @@ fn resend_refused(app: &mut App) {
     }
 }
 
-/// the feeds a line typed in `ch` goes to: its send-to, less the ones a send found unlinked, while
-/// another feed is left to carry the line (all unlinked: it still goes, and says the one log-in line).
-pub(crate) fn legs_here<'a>(app: &App, ch: &'a heatsync_core::Channel) -> Vec<(Platform, &'a str)> {
-    let all = ch.send_legs();
-    let kept: Vec<(Platform, &str)> = all
+/// where the line with message id `id` came from: its platform and room (empty when the line names none).
+pub(crate) fn answered_from(ch: &heatsync_core::Channel, id: &str) -> Option<(Platform, String)> {
+    ch.messages
         .iter()
-        .copied()
-        .filter(|(p, _)| !app.unlinked.contains(p))
-        .collect();
-    if kept.is_empty() {
-        all
-    } else {
-        kept
-    }
+        .rev()
+        .find(|m| m.id.as_deref() == Some(id))
+        .map(|m| (m.platform, m.extra.channel.clone()))
 }
 
-/// ctrl-n steps a merged tab's send-to (all feeds, then each alone); alt-t / alt-k / alt-y flip one
-/// feed in or out, never the last one out. true = the key was ours (a tab with one source passes it on).
+/// the sources a line typed in `ch` goes to (`heatsync_core::sendto`): the tab's choice or its one default
+/// channel, a source a send found unlinked sitting out while another carries the line (all unlinked: it still
+/// goes, and says the one log-in line). `reply` = where the line being answered came from.
+pub(crate) fn legs_here<'a>(
+    app: &App,
+    ch: &'a heatsync_core::Channel,
+    reply: Option<(Platform, &str)>,
+) -> Vec<(Platform, &'a str)> {
+    let skip: Vec<Platform> = app.unlinked.iter().copied().collect();
+    ch.send_legs(&skip, &|p, n| app.streams.is_live(p, n), reply)
+}
+
+/// ctrl-n steps a merged tab's send to the next source; alt-t / alt-k / alt-y flip one platform's first
+/// source in or out, never the last one out. true = the key was ours (a tab with one source passes it on).
 fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool {
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     let alt = k.modifiers.contains(KeyModifiers::ALT);
+    let skip: Vec<Platform> = app.unlinked.iter().copied().collect();
+    let streams = &app.streams;
+    let live = |p: Platform, n: &str| streams.is_live(p, n);
     let Some(ch) = app.channels.get_mut(app.focus).filter(|c| c.merged()) else {
         return false;
     };
     match k.code {
-        KeyCode::Char('n') if ctrl => ch.cycle_send(),
+        KeyCode::Char('n') if ctrl => {
+            ch.step_send(&skip, &live);
+        }
         KeyCode::Char(c @ ('t' | 'k' | 'y')) if alt && !ctrl => {
             let p = match c {
                 't' => Platform::Twitch,
                 'k' => Platform::Kick,
                 _ => Platform::Youtube,
             };
-            if !ch.subs().any(|s| s.0 == p) {
+            let Some(leg) = ch
+                .legs()
+                .into_iter()
+                .find(|l| l.platform == p)
+                .map(|l| l.id)
+            else {
                 return false;
-            }
-            if !ch.toggle_send(p) {
+            };
+            let now = ch.send_legs(&skip, &live, None).iter().any(|s| s.0 == p);
+            if !ch.toggle_send(&leg, !now, &skip, &live) {
                 app.status = Some(trf("input.status_send_last", &[("platform", p.tag())]));
             }
         }
@@ -2647,9 +2678,20 @@ mod send_tests {
         let (ntx, nrx) = channel();
         a.twitch_notes = Some(nrx);
         a.channels[0].extra = vec![(Platform::Kick, "xqc".into())];
+        // the send is to both feeds (an untouched tab sends to one: see `an_untouched_tab_sends_to_its_one_channel`)
+        assert!(a.channels[0].toggle_send("kick", true, &[], &|_, _| false));
         a.focus = 0;
         a.mode = InputMode::Insert;
         (a, rx, trx, ntx)
+    }
+
+    /// where the tab's first channel's line goes now, as platforms.
+    fn goes_to(a: &App) -> Vec<Platform> {
+        a.channels[0]
+            .send_legs(&[], &|_, _| false, None)
+            .iter()
+            .map(|l| l.0)
+            .collect()
     }
 
     fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
@@ -3164,7 +3206,7 @@ mod send_tests {
     fn alt_k_turns_the_kick_leg_off_and_the_line_goes_to_twitch_only() {
         let (mut a, rx, trx, _n) = merged();
         press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
-        assert_eq!(a.channels[0].send_legs().len(), 1);
+        assert_eq!(goes_to(&a), vec![Platform::Twitch]);
         enter(&mut a, "just twitch", 1);
         assert_eq!(trx.try_iter().count(), 1);
         assert!(chats(&rx).is_empty());
@@ -3180,21 +3222,39 @@ mod send_tests {
         let (mut a, _rx, _t, _n) = merged();
         press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
         press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT);
-        assert_eq!(a.channels[0].send_legs(), vec![(Platform::Twitch, "xqc")]);
+        assert_eq!(goes_to(&a), vec![Platform::Twitch]);
         assert!(a.status.is_some(), "it says why");
     }
 
     #[test]
-    fn ctrl_n_steps_all_then_each_alone_then_all() {
+    fn an_untouched_tab_sends_to_its_one_channel() {
+        let (mut a, rx, trx, _n) = merged();
+        a.channels[0].send = Default::default();
+        assert_eq!(goes_to(&a), vec![Platform::Twitch]);
+        enter(&mut a, "one place", 1);
+        assert_eq!(trx.try_iter().count(), 1);
+        assert!(chats(&rx).is_empty(), "kick was never asked");
+    }
+
+    #[test]
+    fn an_untouched_tab_whose_kick_stream_is_the_live_one_sends_to_kick() {
         let (mut a, _rx, _t, _n) = merged();
-        let legs =
-            |a: &App| -> Vec<Platform> { a.channels[0].send_legs().iter().map(|l| l.0).collect() };
+        a.channels[0].send = Default::default();
+        a.streams.seed_live([(Platform::Kick, "xqc".to_string())]);
+        let live = |p: Platform, n: &str| a.streams.is_live(p, n);
+        let ch = &a.channels[0];
+        let to: Vec<_> = ch.send_legs(&[], &live, None).iter().map(|l| l.0).collect();
+        assert_eq!(to, vec![Platform::Kick]);
+    }
+
+    #[test]
+    fn ctrl_n_steps_the_send_to_the_next_channel_and_wraps() {
+        let (mut a, _rx, _t, _n) = merged();
+        a.channels[0].send = Default::default();
         press(&mut a, KeyCode::Char('n'), KeyModifiers::CONTROL);
-        assert_eq!(legs(&a), vec![Platform::Twitch]);
+        assert_eq!(goes_to(&a), vec![Platform::Kick]);
         press(&mut a, KeyCode::Char('n'), KeyModifiers::CONTROL);
-        assert_eq!(legs(&a), vec![Platform::Kick]);
-        press(&mut a, KeyCode::Char('n'), KeyModifiers::CONTROL);
-        assert_eq!(legs(&a), vec![Platform::Twitch, Platform::Kick]);
+        assert_eq!(goes_to(&a), vec![Platform::Twitch]);
     }
 
     #[test]
@@ -3202,7 +3262,7 @@ mod send_tests {
         let (mut a, _rx, _t, _n) = merged();
         a.channels[0].extra.clear();
         press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);
-        assert_eq!(a.channels[0].send_legs().len(), 1);
+        assert_eq!(goes_to(&a).len(), 1);
         assert!(a.status.is_none());
     }
 
@@ -3407,7 +3467,10 @@ mod send_tests {
         assert!(chats(&rx).is_empty(), "kick sits the next sends out");
         assert_eq!(trx.try_iter().count(), 3, "twitch posts every line");
         assert_eq!(refused_rows(&a), 1, "still the one line, no row per send");
-        let tags: Vec<_> = legs_here(&a, &a.channels[0]).iter().map(|l| l.0).collect();
+        let tags: Vec<_> = legs_here(&a, &a.channels[0], None)
+            .iter()
+            .map(|l| l.0)
+            .collect();
         assert_eq!(tags, vec![Platform::Twitch], "the tag stops naming kick");
         // the account answers: a login or a relink brings the leg back, no restart
         let (ntx, nrx) = channel();

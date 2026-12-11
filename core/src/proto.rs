@@ -696,6 +696,10 @@ fn extra_of(m: &Value) -> Extra {
             .unwrap_or_default(),
         action: flag("isAction"),
         first: flag("isFirstMsg"),
+        bits: m
+            .get("bits")
+            .and_then(Value::as_u64)
+            .map_or(0, |b| b.min(u64::from(u32::MAX)) as u32),
         highlight: flag("isHighlighted"),
         ts: wire_secs(m),
         said_ms: wire_ms(m),

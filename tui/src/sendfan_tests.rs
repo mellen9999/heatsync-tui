@@ -20,6 +20,8 @@ fn merged() -> (App, Receiver<net::Outbound>, Receiver<crate::twitch::Send>) {
     let (ttx, trx) = channel();
     a.twitch_tx = Some(ttx);
     a.channels[0].extra = vec![(Platform::Kick, "xqc".into())];
+    // the send is to both feeds (an untouched tab sends to one)
+    assert!(a.channels[0].toggle_send("kick", true, &[], &|_, _| false));
     a.focus = 0;
     a.mode = InputMode::Insert;
     a.me = vec!["me_tw".into(), "me_kk".into()];

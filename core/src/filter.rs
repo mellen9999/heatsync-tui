@@ -20,6 +20,9 @@ const INK_MASK: u8 = 7 << INK_SHIFT;
 /// the sender never pings you (blocked, or on your no-pings list): the line shows, but no mention
 /// highlight, rule highlight, bell, notification or mentions row comes of it. the one gate for all of them.
 pub const PINGLESS: u8 = 64;
+/// a highlight rule that asks to notify, or carries a sound, matched the line: it pings like a mention
+/// (the mentions row, the bell, the notification), unless the sender is on the no-pings list.
+pub const NOTIFY: u8 = 128;
 
 /// the desktop's (and the extension's) list of well-known chat bots.
 const BOTS: [&str; 12] = [
@@ -129,6 +132,7 @@ impl Filters {
         &self,
         m: &Message,
         ctx: &Ctx,
+        chan: &str,
         tab_hidden: &HashSet<String>,
         last: &mut String,
     ) -> u8 {
@@ -140,7 +144,7 @@ impl Filters {
         let ruled = if ctx.rules.is_empty() {
             Default::default()
         } else {
-            ctx.rules.judge(m)
+            ctx.rules.judge(m, chan)
         };
         let pingless = if !me && ctx.people.quiet_pings(m.platform, &who) {
             PINGLESS
@@ -162,6 +166,10 @@ impl Filters {
         }
         if ruled.verdict == Verdict::Mark && pingless == 0 {
             v |= MARKED | ruled.ink.map_or(0, |i| (i as u8 + 1) << INK_SHIFT);
+            // a terminal has one sound, the bell: a rule that has one wants to be heard, like one that notifies
+            if ruled.notify || ruled.sound.is_some() || ruled.custom {
+                v |= NOTIFY;
+            }
         }
         v
     }
@@ -169,8 +177,9 @@ impl Filters {
     /// every line of the tab judged again, in order (a switch moved, a list changed).
     pub fn rejudge(&self, ch: &mut Channel, ctx: &Ctx) {
         let mut last = String::new();
+        let chan = ch.rule_id();
         for m in ch.messages.iter_mut() {
-            m.extra.look = self.look(m, ctx, &ch.hidden_users, &mut last);
+            m.extra.look = self.look(m, ctx, &chan, &ch.hidden_users, &mut last);
         }
         ch.last_text = last;
         // who the tab has heard is who is shown: a hidden person's name goes back to plain text
@@ -203,6 +212,11 @@ pub fn mark_ink(look: u8) -> Option<usize> {
 /// may this line ping you at all? false for a sender you blocked or put on the no-pings list.
 pub fn may_ping(m: &Message) -> bool {
     m.extra.look & PINGLESS == 0
+}
+
+/// did a highlight rule ask that this line ping you (notify, or a sound)?
+pub fn notifies(m: &Message) -> bool {
+    m.extra.look & NOTIFY != 0
 }
 
 /// is this line highlighted by a rule?
@@ -373,7 +387,7 @@ mod tests {
 
     fn look(f: &Filters, m: &Message, people: &People, now: i64, tab: &[&str]) -> u8 {
         let hide: HashSet<String> = tab.iter().map(|s| s.to_string()).collect();
-        f.look(m, &ctx(&[], people, now), &hide, &mut String::new())
+        f.look(m, &ctx(&[], people, now), "", &hide, &mut String::new())
     }
 
     #[test]
@@ -409,7 +423,7 @@ mod tests {
             now: 0,
         };
         let judge =
-            |u: &str, t: &str| f.look(&line(u, t), &ctx, &HashSet::new(), &mut String::new());
+            |u: &str, t: &str| f.look(&line(u, t), &ctx, "", &HashSet::new(), &mut String::new());
         assert_eq!(judge("amy", "gg"), PINGLESS, "shown, not lit, not muted");
         assert_eq!(
             judge("bob", "gg") & MARKED,
@@ -423,7 +437,10 @@ mod tests {
         // on one platform only
         let mut kick = line("amy", "hi");
         kick.platform = Platform::Kick;
-        assert_eq!(f.look(&kick, &ctx, &HashSet::new(), &mut String::new()), 0);
+        assert_eq!(
+            f.look(&kick, &ctx, "", &HashSet::new(), &mut String::new()),
+            0
+        );
         // never on yourself
         let me = ["Amy".to_string()];
         let own = Ctx { me: &me, ..ctx };
@@ -431,11 +448,44 @@ mod tests {
             f.look(
                 &line("amy", "hi"),
                 &own,
+                "",
                 &HashSet::new(),
                 &mut String::new()
             ),
             0
         );
+    }
+
+    #[test]
+    fn a_highlight_that_notifies_pings_unless_the_sender_is_on_no_pings() {
+        let f = Filters::default();
+        let mut people = People::default();
+        let mut rules = Rules::default();
+        rules.add("n".into(), "highlight", None, "gg").unwrap();
+        let mut raw: serde_json::Value = serde_json::from_str(&rules.json()).unwrap();
+        raw[0]["notify"] = serde_json::json!(true);
+        let rules = Rules::parse(&raw.to_string()).unwrap();
+        let me: Vec<String> = Vec::new();
+        let look = |p: &People, who: &str| {
+            let ctx = Ctx {
+                me: &me,
+                people: p,
+                rules: &rules,
+                now: 0,
+            };
+            f.look(
+                &line(who, "gg wp"),
+                &ctx,
+                "",
+                &HashSet::new(),
+                &mut String::new(),
+            )
+        };
+        let v = look(&people, "amy");
+        assert!(v & MARKED != 0 && v & NOTIFY != 0);
+        assert!(people.noping("twitch:amy"));
+        let v = look(&people, "amy");
+        assert_eq!(v & (MARKED | NOTIFY), 0, "a no-pings person lights nothing");
     }
 
     #[test]
@@ -457,6 +507,7 @@ mod tests {
         let v = f.look(
             &line("me", "hi"),
             &ctx(&me, &p, 0),
+            "",
             &none,
             &mut String::new(),
         );

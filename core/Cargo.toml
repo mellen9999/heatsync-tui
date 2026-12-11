@@ -15,3 +15,7 @@ readme = "README.md"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# a kick line costs its grapheme clusters (send limits); pure rust, no data files
+unicode-segmentation = "1"
+# the rules engine: a regex rule and a `regex:` expression term. linear time, bounded size, the desktop app's feature set
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl", "perf-dfa", "perf-onepass"] }

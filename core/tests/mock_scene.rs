@@ -65,7 +65,7 @@ fn a_person_is_muted_and_every_colour_of_word_rule_lights_a_line() {
     let mut inks = std::collections::BTreeSet::new();
     let mut hidden = 0;
     for m in c.messages.iter().filter(|m| m.user == "ruler") {
-        let j = rules.judge(m);
+        let j = rules.judge(m, "");
         match j.verdict {
             Verdict::Mark => {
                 inks.insert(j.ink);

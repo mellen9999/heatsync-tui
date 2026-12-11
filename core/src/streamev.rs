@@ -53,6 +53,12 @@ impl StreamEvents {
         }
     }
 
+    /// is this channel live as far as this run knows: it went live (or was live when we connected) and has
+    /// not gone offline since.
+    pub fn is_live(&self, platform: Platform, channel: &str) -> bool {
+        self.seen.contains(&(platform, channel.to_lowercase()))
+    }
+
     /// one live line. returns what to show now (zero or one line).
     pub fn push(&mut self, line: ChatLine, now_ms: u64) -> Vec<ChatLine> {
         let Some(ev) = line.stream.clone() else {

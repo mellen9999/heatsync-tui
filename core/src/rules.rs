@@ -1,11 +1,23 @@
-//! word rules: hide a line or light it up when it holds a word or phrase. the desktop app's rules list,
-//! the keyword kind of it (`model/rules.rs`): the list is kept as the `rules` line of the filters file, a
-//! JSON array in the desktop's shape, so the two apps can share the file. a rule of another kind
-//! (regex, user, badge, expression, one scoped to a channel) is kept as it came and never applied here.
-//! a line meets the rules in order: the first hide wins outright, otherwise the first highlight lights it.
+//! the per-rule hide / highlight engine, the setting `chatFilterRules` of the site, the extension and the
+//! desktop app (`shared/filter-rules.vectors.json`, run by `core/tests/filter_rules_vectors.rs`). the list
+//! is the `rules` line of the filters file, a JSON array in the desktop's shape, so the apps share the
+//! file: a rule is kept exactly as it came (what this app does not read survives a round trip, and one it
+//! cannot read stays in the list) and each is compiled once.
+//!
+//! a line meets the rules in order: rules for every channel first, then the channel's own; the first hide
+//! wins outright, otherwise the first highlight lights the line (its colour and sound), and any matching
+//! highlight can ask to notify. a rule is a keyword (a whole word or phrase), a regex, a user, a badge, a
+//! message type or a boolean expression of those. a rule scoped to a channel applies only to lines of the
+//! tab with that id (the tab's twitch name, else its kick slug).
+
+mod expr;
+mod pat;
 
 use crate::Message;
+use expr::{bare, has_badge, Node, Ty};
+use pat::{safe_regex, scan, word_at, Pat};
 use serde_json::{json, Value};
+use std::cell::OnceCell;
 
 /// the whole list is no bigger than this (the desktop's limit), and no longer than this many rules.
 pub const MAX_JSON: usize = 32 * 1024;
@@ -33,27 +45,118 @@ pub enum Verdict {
     Mark,
 }
 
+/// the sounds a rule can name (the extension's presets). a terminal has one: the bell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sound {
+    Ping,
+    Blip,
+    Knock,
+    Chime,
+}
+
+impl Sound {
+    pub fn parse(name: &str) -> Option<Sound> {
+        match name {
+            "ping" => Some(Sound::Ping),
+            "blip" => Some(Sound::Blip),
+            "knock" => Some(Sound::Knock),
+            "chime" => Some(Sound::Chime),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Sound::Ping => "ping",
+            Sound::Blip => "blip",
+            Sound::Knock => "knock",
+            Sound::Chime => "chime",
+        }
+    }
+}
+
 /// what the rules say of a line: the verdict and, for a highlight, its colour (an index into `INKS`;
-/// None = a colour that is not one of the seven, which reads as the plain highlight).
+/// `None` = a colour that is not one of the seven, which reads as the plain highlight), its sound and
+/// whether it asks to notify. `custom`: its sound is a file of yours (a terminal has none: it rings the
+/// bell). `volume`: its own 0..100, `None` = follow the shared volume.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Judged {
     pub verdict: Verdict,
     pub ink: Option<usize>,
+    pub sound: Option<Sound>,
+    pub custom: bool,
+    pub volume: Option<u8>,
+    pub notify: bool,
+}
+
+/// a line as the rules look at it: the whole body (a keyword and `contains` read all of it), its first
+/// `SCAN` characters for a regex, and lowercased once if anything needs it.
+pub struct Line<'a> {
+    pub(crate) m: &'a Message,
+    text: &'a str,
+    pub(crate) head: &'a str,
+    low: OnceCell<String>,
+}
+
+impl<'a> Line<'a> {
+    pub fn new(m: &'a Message) -> Self {
+        Line {
+            m,
+            text: &m.text,
+            head: scan(&m.text),
+            low: OnceCell::new(),
+        }
+    }
+
+    pub(crate) fn low(&self) -> &str {
+        self.low.get_or_init(|| self.text.to_lowercase())
+    }
+}
+
+#[derive(Clone, Debug)]
+enum Test {
+    /// a whole word or phrase, between spaces / punctuation / the line's ends.
+    Keyword {
+        val: String,
+        cs: bool,
+    },
+    Re(Pat),
+    Expr(Node),
+    User {
+        val: String,
+        cs: bool,
+    },
+    Badge(String),
+    Type(Option<Ty>),
+}
+
+/// where a rule applies.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Scope {
+    All,
+    /// a channel tab's id, lowercased.
+    Chan(Box<str>),
+    /// a scope that is not text: names no channel, so it applies nowhere.
+    Nowhere,
 }
 
 #[derive(Clone, Debug)]
 struct Compiled {
     hide: bool,
+    scope: Scope,
     ink: Option<usize>,
-    val: String,
-    cs: bool,
+    sound: Option<Sound>,
+    custom: bool,
+    volume: Option<u8>,
+    notify: bool,
+    test: Test,
 }
 
 #[derive(Clone, Debug)]
 struct Rule {
     /// the rule exactly as the file holds it, so what this app does not use survives a round trip.
     raw: Value,
-    /// None = off, or not a word rule for every channel: kept, never applied.
+    /// None = off, or one the extension would drop too (no id, unknown type, bad expression): kept, never applied.
     c: Option<Compiled>,
 }
 
@@ -62,28 +165,7 @@ pub struct Rules {
     list: Vec<Rule>,
 }
 
-/// what a word is made of, for a keyword's edges: letters, digits, the underscore and combining marks.
-fn is_word(c: char) -> bool {
-    c.is_alphanumeric()
-        || c == '_'
-        || matches!(c, '\u{300}'..='\u{36f}' | '\u{1ab0}'..='\u{1aff}' | '\u{1dc0}'..='\u{1dff}' | '\u{20d0}'..='\u{20ff}' | '\u{fe20}'..='\u{fe2f}')
-}
-
-/// a keyword is a whole word: on a side where it is itself a word character it may not run on into
-/// another, so "here" is in "(here)" and "here-ish" and not in "there" or "hereby". a keyword that
-/// starts or ends with a mark or an emoji needs no edge on that side (the desktop's rule).
-fn word_at(text: &str, val: &str) -> bool {
-    let (pre, post) = (
-        val.chars().next().is_some_and(is_word),
-        val.chars().next_back().is_some_and(is_word),
-    );
-    text.match_indices(val).any(|(i, _)| {
-        (!pre || !text[..i].chars().next_back().is_some_and(is_word))
-            && (!post || !text[i + val.len()..].chars().next().is_some_and(is_word))
-    })
-}
-
-/// js truthiness, for the fields the desktop tests with `!x`.
+/// js truthiness, for the fields the extension tests with `!x`.
 fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
@@ -123,31 +205,93 @@ fn compile(raw: &Value) -> Option<Compiled> {
     }
     let m = o.get("match")?.as_object()?;
     let (ty, val) = (m.get("type")?.as_str()?, m.get("value")?.as_str()?.trim());
-    if ty != "keyword" || val.is_empty() {
+    if val.is_empty() {
         return None;
-    }
-    // a rule for one channel is the desktop's; here every rule is for every channel
-    match o.get("scope") {
-        v if !truthy(v) => {}
-        Some(Value::String(s)) if s == "all" => {}
-        _ => return None,
     }
     let hide = match o.get("action")?.as_str()? {
         "hide" => true,
         "highlight" => false,
         _ => return None,
     };
+    let scope = match o.get("scope") {
+        v if !truthy(v) => Scope::All,
+        Some(Value::String(s)) if s == "all" => Scope::All,
+        Some(Value::String(s)) => Scope::Chan(s.to_lowercase().into()),
+        _ => Scope::Nowhere,
+    };
     let cs = truthy(m.get("caseSensitive"));
+    let lower = |s: &str| if cs { s.to_owned() } else { s.to_lowercase() };
+    let test = match ty {
+        "keyword" => Test::Keyword {
+            val: lower(val),
+            cs,
+        },
+        "regex" => Test::Re(safe_regex(val, !cs)?),
+        "expr" => Test::Expr(expr::parse(val)?),
+        "user" => Test::User {
+            val: bare(&lower(val)).to_owned(),
+            cs,
+        },
+        "badge" => Test::Badge(val.to_lowercase()),
+        "msgtype" => Test::Type(Ty::parse(&val.to_lowercase(), false)),
+        _ => return None,
+    };
+    // a hide rule has neither colour nor sound (the extension reads them off highlights only)
+    let ink = if hide { None } else { ink_of(o.get("color")) };
+    let named = if hide {
+        None
+    } else {
+        o.get("sound").and_then(Value::as_str)
+    };
+    let (sound, custom) = (named.and_then(Sound::parse), named == Some("custom"));
+    // 0..100 whole numbers; absent or junk follows the shared volume, and only a rule that has a sound has one
+    let volume = (sound.is_some() || custom)
+        .then(|| {
+            o.get("soundVolume")
+                .and_then(Value::as_f64)
+                .filter(|v| v.is_finite())
+        })
+        .flatten()
+        .map(|v| v.round().clamp(0.0, 100.0) as u8);
+    let notify = !hide && o.get("notify") == Some(&Value::Bool(true));
     Some(Compiled {
         hide,
-        ink: if hide { None } else { ink_of(o.get("color")) },
-        val: if cs {
-            val.to_owned()
-        } else {
-            val.to_lowercase()
-        },
-        cs,
+        scope,
+        ink,
+        sound,
+        custom,
+        volume,
+        notify,
+        test,
     })
+}
+
+impl Compiled {
+    fn applies(&self, chan: &str) -> bool {
+        match &self.scope {
+            Scope::All => true,
+            Scope::Chan(c) => !chan.is_empty() && chan.eq_ignore_ascii_case(c),
+            Scope::Nowhere => false,
+        }
+    }
+
+    fn hits(&self, l: &Line) -> bool {
+        match &self.test {
+            Test::Keyword { val, cs } => word_at(if *cs { l.text } else { l.low() }, val),
+            Test::Re(re) => re.is_match(l.head),
+            Test::Expr(n) => n.eval(l),
+            Test::User { val, cs } => {
+                !l.m.user.is_empty()
+                    && if *cs {
+                        bare(&l.m.user) == val
+                    } else {
+                        bare(&l.m.user).to_lowercase() == *val
+                    }
+            }
+            Test::Badge(v) => has_badge(l.m, v),
+            Test::Type(t) => t.is_some_and(|t| t.holds(l.m)),
+        }
+    }
 }
 
 static NONE: Rules = Rules { list: Vec::new() };
@@ -198,31 +342,34 @@ impl Rules {
         Value::Array(self.list.iter().map(|r| r.raw.clone()).collect()).to_string()
     }
 
-    /// the verdict on one line: the first hide wins, else the first highlight (whose colour it keeps).
-    pub fn judge(&self, m: &Message) -> Judged {
-        let mut low: Option<String> = None;
-        let mut first = None;
-        for c in self.list.iter().filter_map(|r| r.c.as_ref()) {
-            let hit = if c.cs {
-                word_at(&m.text, &c.val)
-            } else {
-                word_at(low.get_or_insert_with(|| m.text.to_lowercase()), &c.val)
-            };
-            if !hit {
-                continue;
-            }
+    /// the verdict on one line in the tab `chan` ("" = none): rules for every channel go before a
+    /// channel's own, the first hide wins, else the first highlight (whose colour and sound it keeps; any
+    /// matching highlight can ask to notify).
+    pub fn judge(&self, m: &Message, chan: &str) -> Judged {
+        let l = Line::new(m);
+        let live = || self.list.iter().filter_map(|r| r.c.as_ref());
+        let all = live().filter(|c| c.scope == Scope::All);
+        let own = live().filter(|c| c.scope != Scope::All);
+        let mut first: Option<&Compiled> = None;
+        let mut notify = false;
+        for c in all.chain(own).filter(|c| c.applies(chan) && c.hits(&l)) {
             if c.hide {
                 return Judged {
                     verdict: Verdict::Hide,
-                    ink: None,
+                    ..Judged::default()
                 };
             }
-            first.get_or_insert(c.ink);
+            notify |= c.notify;
+            first.get_or_insert(c);
         }
         match first {
-            Some(ink) => Judged {
+            Some(c) => Judged {
                 verdict: Verdict::Mark,
-                ink,
+                ink: c.ink,
+                sound: c.sound,
+                custom: c.custom,
+                volume: c.volume,
+                notify,
             },
             None => Judged::default(),
         }
@@ -382,20 +529,23 @@ mod tests {
     fn a_keyword_is_a_whole_word_or_phrase_in_any_case() {
         let r = rules(&[rule("hide", "spoiler alert", json!({}))]);
         assert_eq!(
-            r.judge(&line("SPOILER ALERT: he dies")).verdict,
+            r.judge(&line("SPOILER ALERT: he dies"), "").verdict,
             Verdict::Hide
         );
-        assert_eq!(r.judge(&line("a spoiler alerts")).verdict, Verdict::Pass);
+        assert_eq!(
+            r.judge(&line("a spoiler alerts"), "").verdict,
+            Verdict::Pass
+        );
         let r = rules(&[rule("hide", "here", json!({}))]);
-        assert_eq!(r.judge(&line("(here)")).verdict, Verdict::Hide);
-        assert_eq!(r.judge(&line("there hereby")).verdict, Verdict::Pass);
+        assert_eq!(r.judge(&line("(here)"), "").verdict, Verdict::Hide);
+        assert_eq!(r.judge(&line("there hereby"), "").verdict, Verdict::Pass);
         let cs = rules(&[rule(
             "hide",
             "GG",
             json!({"match": {"type": "keyword", "value": "GG", "caseSensitive": true}}),
         )]);
-        assert_eq!(cs.judge(&line("gg")).verdict, Verdict::Pass);
-        assert_eq!(cs.judge(&line("GG")).verdict, Verdict::Hide);
+        assert_eq!(cs.judge(&line("gg"), "").verdict, Verdict::Pass);
+        assert_eq!(cs.judge(&line("GG"), "").verdict, Verdict::Hide);
     }
 
     #[test]
@@ -405,21 +555,21 @@ mod tests {
             rule("highlight", "gg", json!({"color": "#00ff00"})),
             rule("hide", "boo", json!({})),
         ]);
-        let j = r.judge(&line("gg wp"));
+        let j = r.judge(&line("gg wp"), "");
         assert_eq!((j.verdict, j.ink), (Verdict::Mark, Some(0)));
         assert_eq!(
-            r.judge(&line("gg boo")).verdict,
+            r.judge(&line("gg boo"), "").verdict,
             Verdict::Hide,
             "a hide beats a highlight anywhere in the list"
         );
-        assert_eq!(r.judge(&line("hello")).verdict, Verdict::Pass);
+        assert_eq!(r.judge(&line("hello"), "").verdict, Verdict::Pass);
     }
 
     #[test]
     fn a_colour_is_the_nearest_of_the_seven_and_too_dark_is_none() {
         let near = |hex: &str| {
             let r = rules(&[rule("highlight", "a", json!({"color": hex}))]);
-            r.judge(&line("a")).ink
+            r.judge(&line("a"), "").ink
         };
         assert_eq!(near("#f00"), Some(0));
         assert_eq!(near("#ffcc00"), Some(2), "orange reads as yellow");
@@ -428,20 +578,73 @@ mod tests {
     }
 
     #[test]
-    fn what_this_app_does_not_apply_is_kept_as_it_came() {
+    fn a_rule_the_app_does_not_apply_is_kept_as_it_came() {
         let text = r#"[{"id":"a","enabled":true,"scope":"all","action":"hide","match":{"type":"regex","value":"x+"},"extra":1},
             {"id":"b","enabled":true,"scope":"somechan","action":"hide","match":{"type":"keyword","value":"yo"}},
-            {"id":"c","enabled":false,"scope":"all","action":"hide","match":{"type":"keyword","value":"yo"}}]"#;
+            {"id":"c","enabled":false,"scope":"all","action":"hide","match":{"type":"keyword","value":"yo"}},
+            {"id":"d","enabled":true,"scope":"all","action":"hide","match":{"type":"expr","value":"user:"}}]"#;
         let r = Rules::parse(text).unwrap();
-        for t in ["xxx", "yo"] {
-            assert_eq!(r.judge(&line(t)).verdict, Verdict::Pass, "{t}");
-        }
+        assert_eq!(
+            r.judge(&line("xxx"), "").verdict,
+            Verdict::Hide,
+            "a regex applies"
+        );
+        // the channel's own rule, only in its tab; a disabled rule and a malformed expression never
+        assert_eq!(r.judge(&line("yo"), "").verdict, Verdict::Pass);
+        assert_eq!(r.judge(&line("yo"), "other").verdict, Verdict::Pass);
+        assert_eq!(r.judge(&line("yo"), "SomeChan").verdict, Verdict::Hide);
         assert_eq!(Rules::parse(&r.json()).unwrap().json(), r.json());
         assert!(
             r.json().contains(r#""extra":1"#),
             "a field it never reads survives"
         );
-        assert_eq!(r.describe("off", "elsewhere").len(), 3);
+        assert_eq!(r.describe("off", "elsewhere").len(), 4);
+        assert!(r.describe("off", "elsewhere")[3].ends_with("(elsewhere)"));
+    }
+
+    #[test]
+    fn a_channel_rule_goes_after_the_every_channel_ones() {
+        let r = rules(&[
+            rule(
+                "highlight",
+                "gg",
+                json!({"scope": "forsen", "color": "#00ff00"}),
+            ),
+            rule("highlight", "gg", json!({"color": "#ff0000"})),
+        ]);
+        assert_eq!(
+            r.judge(&line("gg"), "forsen").ink,
+            Some(0),
+            "the global one first"
+        );
+        assert_eq!(r.judge(&line("gg"), "xqc").ink, Some(0));
+        let r = rules(&[
+            rule(
+                "highlight",
+                "gg",
+                json!({"scope": "forsen", "color": "#00ff00"}),
+            ),
+            rule("hide", "gg", json!({"scope": "forsen"})),
+        ]);
+        assert_eq!(r.judge(&line("gg"), "forsen").verdict, Verdict::Hide);
+    }
+
+    #[test]
+    fn a_highlight_that_notifies_or_has_a_sound_says_so() {
+        let r = rules(&[
+            rule(
+                "highlight",
+                "gg",
+                json!({"sound": "chime", "soundVolume": 40}),
+            ),
+            rule("highlight", "wp", json!({"notify": true})),
+        ]);
+        let j = r.judge(&line("gg wp"), "");
+        assert_eq!(
+            (j.sound, j.volume, j.notify),
+            (Some(Sound::Chime), Some(40), true)
+        );
+        assert_eq!(r.judge(&line("wp"), "").sound, None);
     }
 
     #[test]
@@ -450,7 +653,7 @@ mod tests {
         r.add("one".into(), "hide", None, "spoilers").unwrap();
         r.add("two".into(), "highlight", Some("cyan"), "gg wp")
             .unwrap();
-        assert_eq!(r.judge(&line("gg wp")).ink, Some(5));
+        assert_eq!(r.judge(&line("gg wp"), "").ink, Some(5));
         assert_eq!(
             r.add("t".into(), "hide", None, "  ").unwrap_err(),
             "rule.usage"
@@ -458,9 +661,9 @@ mod tests {
         assert!(r.shift("2", true));
         assert_eq!(r.describe("off", "x")[0], "1 highlight cyan gg wp");
         assert!(r.enable("one", false));
-        assert_eq!(r.judge(&line("spoilers")).verdict, Verdict::Pass);
+        assert_eq!(r.judge(&line("spoilers"), "").verdict, Verdict::Pass);
         assert!(r.enable("one", true));
-        assert_eq!(r.judge(&line("spoilers")).verdict, Verdict::Hide);
+        assert_eq!(r.judge(&line("spoilers"), "").verdict, Verdict::Hide);
         assert!(r.remove("two") && !r.remove("9"));
         assert_eq!(r.len(), 1);
     }

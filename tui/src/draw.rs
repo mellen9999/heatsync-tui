@@ -1074,11 +1074,16 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         let target = if ch.kind.is_special() {
             ch.label().to_owned()
         } else if ch.merged() {
-            // a merged tab names the feeds the line goes to: xqc·tw+kk
-            let tags: Vec<&str> = crate::input::legs_here(app, ch)
-                .iter()
-                .map(|l| l.0.tag())
-                .collect();
+            // a merged tab names the feeds the line goes to: xqc·tw+kk (a reply goes where its line came from)
+            let from = app
+                .reply
+                .as_ref()
+                .and_then(|(id, _)| crate::input::answered_from(ch, id));
+            let tags: Vec<&str> =
+                crate::input::legs_here(app, ch, from.as_ref().map(|(p, c)| (*p, c.as_str())))
+                    .iter()
+                    .map(|l| l.0.tag())
+                    .collect();
             format!("{}·{}", ch.label(), tags.join("+"))
         } else {
             format!("{}·{}", ch.label(), ch.platform.tag())
@@ -1112,15 +1117,12 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             let body = palette::TEXT;
             let block = palette::SEL;
             // past the platform's limit the words go red (site: composer char counter)
-            let legs: Vec<Platform> = crate::input::legs_here(app, ch)
+            let legs: Vec<Platform> = crate::input::legs_here(app, ch, None)
                 .iter()
                 .map(|l| l.0)
                 .collect();
-            let over = heatsync_core::sendto::over_at(
-                &app.line.text(),
-                heatsync_core::sendto::limit(&legs),
-            )
-            .unwrap_or(chars.len());
+            let over =
+                heatsync_core::sendto::over_at(&app.line.text(), &legs).unwrap_or(chars.len());
             spans.extend(runs(&chars, 0..at.min(chars.len()), over, body));
             cursor_at = Some(spans.len());
             if at < chars.len() {
@@ -1599,9 +1601,19 @@ mod over_limit_tests {
     #[test]
     fn the_tightest_feed_of_a_tab_sets_the_limit() {
         let mut a = typing(&"a".repeat(202), 0);
-        let ch = &mut a.channels[0];
-        ch.extra.push((Platform::Youtube, "vid1".into()));
+        a.channels[0].extra.push((Platform::Youtube, "vid1".into()));
+        // an untouched tab sends to its first channel only: youtube's 200 is not in the way yet
+        assert!(red_cells(&a, 260).is_empty());
+        assert!(a.channels[0].toggle_send("youtube", true, &[], &|_, _| false));
         assert_eq!(red_cells(&a, 260).len(), 2);
+        // kick's 2048 bytes: eighty-two families are over, eighty-one are not (500 graphemes, 2025 bytes)
+        let kick = |n: usize| {
+            let mut k = typing(&"👨‍👩‍👧‍👦".repeat(n), 0);
+            k.channels[0] = Channel::new("xqc", Platform::Kick, 10);
+            k
+        };
+        assert!(!red_cells(&kick(82), 700).is_empty());
+        assert!(red_cells(&kick(81), 700).is_empty());
     }
 }
 

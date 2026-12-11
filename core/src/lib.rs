@@ -25,10 +25,13 @@ pub mod i18n;
 pub mod intern;
 pub mod iso;
 pub mod key;
+pub mod kickleg;
 pub mod law;
 pub mod layout;
 pub mod links;
 pub mod mark;
+pub mod mention;
+mod mentionjoins;
 pub mod mock;
 pub mod modlog;
 pub mod namebook;
@@ -73,6 +76,15 @@ impl Platform {
             Platform::Twitch => "tw",
             Platform::Kick => "kk",
             Platform::Youtube => "yt",
+        }
+    }
+
+    /// the platform's name as the site writes it in a tab entry and a leg id.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Platform::Twitch => "twitch",
+            Platform::Kick => "kick",
+            Platform::Youtube => "youtube",
         }
     }
 
@@ -395,6 +407,8 @@ pub struct Extra {
     pub action: bool,
     /// the user's first message in this channel.
     pub first: bool,
+    /// the bits a cheer carried (0 = not a cheer): what a `cheer` or `bits >` rule reads.
+    pub bits: u32,
     /// redeemed "highlight my message" — the row wears the teal fill.
     pub highlight: bool,
     /// wall-clock seconds when the line landed (0 = unknown) — for `HH:MM`.
@@ -546,7 +560,7 @@ pub struct Channel {
     /// further sources merged into this tab (a `+`-joined channel). their
     /// lines interleave into the one ring in arrival order.
     pub extra: Vec<(Platform, String)>,
-    /// which of a merged tab's feeds a line goes to (every one until the person picks).
+    /// which of the tab's sources a line goes to (one, until the person chooses more).
     pub send: sendto::Targets,
     pub heat: f64,
     /// wall-clock ms of the last heat update — decay is computed against it.
@@ -850,24 +864,104 @@ impl Channel {
             .any(|(p, n)| p == platform && n.eq_ignore_ascii_case(name))
     }
 
-    /// the sources a line typed here goes to: every one, unless the person picked (`send`).
-    pub fn send_legs(&self) -> Vec<(Platform, &str)> {
-        let all: Vec<(Platform, &str)> = self.subs().collect();
-        let linked: Vec<Platform> = all.iter().map(|s| s.0).collect();
-        let on = self.send.resolve(&linked);
-        all.into_iter().filter(|s| on.contains(&s.0)).collect()
+    /// the id a rule scoped to a channel names this tab by (the extension's tab id): its twitch name, else
+    /// its kick slug, else its own name; lowercase.
+    pub fn rule_id(&self) -> String {
+        let of = |p| self.subs().find(|s| s.0 == p).map(|s| s.1.to_lowercase());
+        of(Platform::Twitch)
+            .or_else(|| of(Platform::Kick))
+            .unwrap_or_else(|| self.name.to_lowercase())
     }
 
-    /// ctrl-n: all sources, then each alone, then all again.
-    pub fn cycle_send(&mut self) {
-        let linked: Vec<Platform> = self.subs().map(|s| s.0).collect();
-        self.send = self.send.cycled(&linked);
+    /// the tab's sources as the send rule names them: a platform's first source is its primary (its id is
+    /// the platform), any later one of the same platform is an extra (`platform:name`). in the tab's order:
+    /// the primaries as twitch, kick, youtube, then the extras as written.
+    pub fn legs(&self) -> Vec<sendto::Leg<'_>> {
+        let (mut primaries, mut extras): (Vec<sendto::Leg>, Vec<sendto::Leg>) = (vec![], vec![]);
+        for (platform, name) in self.subs() {
+            let first = !primaries.iter().any(|l| l.platform == platform);
+            let leg = sendto::Leg {
+                id: if first {
+                    platform.id().to_string()
+                } else {
+                    sendto::leg_key(platform, name)
+                },
+                platform,
+                name,
+            };
+            if first {
+                primaries.push(leg);
+            } else {
+                extras.push(leg);
+            }
+        }
+        primaries.sort_by_key(|l| sendto::ORDER.iter().position(|o| *o == l.platform.id()));
+        primaries.extend(extras);
+        primaries
+    }
+
+    /// the sources a line typed here goes to: the tab's choice, or its one default channel (`sendto`).
+    /// `skip` = platforms this account cannot send on, `live` = sources whose stream is live now,
+    /// `reply` = the source of the line being answered (platform, room).
+    pub fn send_legs(
+        &self,
+        skip: &[Platform],
+        live: &dyn Fn(Platform, &str) -> bool,
+        reply: Option<(Platform, &str)>,
+    ) -> Vec<(Platform, &str)> {
+        let legs = self.legs();
+        let linked: Vec<&str> = legs.iter().map(|l| l.id.as_str()).collect();
+        let skip: Vec<&str> = skip.iter().map(|p| p.id()).collect();
+        let live: Vec<&str> = legs
+            .iter()
+            .filter(|l| live(l.platform, l.name))
+            .map(|l| l.id.as_str())
+            .collect();
+        let reply = reply.and_then(|r| sendto::leg_of(&legs, r));
+        let on = self.send.resolve(&linked, &skip, &live, reply);
+        legs.iter()
+            .filter(|l| on.contains(&l.id))
+            .map(|l| (l.platform, l.name))
+            .collect()
+    }
+
+    /// the key that steps the send to the next source: it becomes the only one chosen. false = the tab
+    /// has nowhere else to step (one source, or every other one cannot be sent on).
+    pub fn step_send(&mut self, skip: &[Platform], live: &dyn Fn(Platform, &str) -> bool) -> bool {
+        let legs = self.legs();
+        let linked: Vec<&str> = legs.iter().map(|l| l.id.as_str()).collect();
+        let skip: Vec<&str> = skip.iter().map(|p| p.id()).collect();
+        let live: Vec<&str> = legs
+            .iter()
+            .filter(|l| live(l.platform, l.name))
+            .map(|l| l.id.as_str())
+            .collect();
+        match self.send.next_leg(&linked, &skip, &live) {
+            Some(next) => {
+                self.send = sendto::Targets::only(&linked, &next);
+                true
+            }
+            None => false,
+        }
     }
 
     /// flip one source in or out of the send. false = it would leave none (or the tab has no such source).
-    pub fn toggle_send(&mut self, p: Platform) -> bool {
-        let linked: Vec<Platform> = self.subs().map(|s| s.0).collect();
-        match self.send.toggled(&linked, p) {
+    pub fn toggle_send(
+        &mut self,
+        leg: &str,
+        on: bool,
+        skip: &[Platform],
+        live: &dyn Fn(Platform, &str) -> bool,
+    ) -> bool {
+        let legs = self.legs();
+        let linked: Vec<&str> = legs.iter().map(|l| l.id.as_str()).collect();
+        let skip: Vec<&str> = skip.iter().map(|p| p.id()).collect();
+        let live: Vec<&str> = legs
+            .iter()
+            .filter(|l| live(l.platform, l.name))
+            .map(|l| l.id.as_str())
+            .collect();
+        match self.send.toggled(&linked, &skip, &live, leg, on) {
             Some(t) => {
                 self.send = t;
                 true

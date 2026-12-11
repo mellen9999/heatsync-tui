@@ -154,19 +154,10 @@ pub(crate) struct Place {
     pub(crate) key: String,
 }
 
-/// does `text` address `me` — as a word, with or without a leading `@` and
-/// trailing punctuation ("@Mellen," pings mellen).
-pub(crate) fn mentions(text: &str, me: &str) -> bool {
-    text.split_whitespace().any(|w| {
-        w.trim_start_matches('@')
-            .trim_end_matches(|c: char| !c.is_alphanumeric() && c != '_')
-            .eq_ignore_ascii_case(me)
-    })
-}
-
-/// does `text` address any of my names (twitch + kick logins).
+/// does `text` address any of my names (twitch + kick logins): the site's whole-word rule
+/// (`heatsync_core::mention`), so "@Mellen," and "(mellen)" ping and "mellens" does not.
 pub(crate) fn mentions_any(text: &str, me: &[String]) -> bool {
-    me.iter().any(|n| mentions(text, n))
+    heatsync_core::mention::names_any(text, me)
 }
 
 /// is `reply_to` (the display name a line answers) one of my names?
@@ -175,12 +166,15 @@ pub(crate) fn replies_to_me(reply_to: Option<&str>, me: &[String]) -> bool {
 }
 
 /// the one gate every ping goes through (the highlight, the bar, the unread mark, the bell and
-/// notification, the mentions row): does this line ping me? it must name me or answer me, and its
-/// sender must be allowed to ping at all (not blocked, not on the no-pings list). the sender's say is
-/// the look the filters put on the line, so a list change reaches the lines already on screen.
+/// notification, the mentions row): does this line ping me? it must name me, answer me, or match a
+/// highlight rule that notifies, and its sender must be allowed to ping at all (not blocked, not on the
+/// no-pings list). the sender's say is the look the filters put on the line, so a list change reaches
+/// the lines already on screen.
 pub(crate) fn pings_me(m: &heatsync_core::Message, me: &[String]) -> bool {
     heatsync_core::filter::may_ping(m)
-        && (mentions_any(&m.text, me) || replies_to_me(m.reply_to.as_deref(), me))
+        && (mentions_any(&m.text, me)
+            || replies_to_me(m.reply_to.as_deref(), me)
+            || heatsync_core::filter::notifies(m))
 }
 
 /// how a message is laid out beyond its own fields.
