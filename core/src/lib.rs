@@ -29,6 +29,7 @@ pub mod kickleg;
 pub mod law;
 pub mod layout;
 pub mod links;
+pub mod localfollows;
 pub mod mark;
 pub mod mention;
 mod mentionjoins;

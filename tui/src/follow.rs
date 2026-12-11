@@ -11,7 +11,9 @@
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{Message, Platform};
 
-use crate::app::App;
+use crate::anon::Anon;
+use crate::app::{App, Feed};
+use crate::localfollow;
 use crate::social::{Followed, Msg};
 use crate::talk;
 
@@ -83,8 +85,7 @@ pub(crate) fn line(app: &mut App, m: &Message) {
 
 fn run(app: &mut App, who: Who, on: bool) {
     let Some(c) = talk::client(app) else {
-        app.status = Some(tr("input.talk_no_login").into());
-        return;
+        return signed_out(app, who, on);
     };
     // one request per person at a time: a held key or a second try while one is out does nothing
     let busy = app.special.follow_busy.clone();
@@ -101,6 +102,59 @@ fn run(app: &mut App, who: Who, on: bool) {
             b.remove(&key);
         }
         said
+    });
+}
+
+/// no login: the follow is kept on this machine and moves to the account at the next logged-in start.
+/// a line carries its own id; a typed name is looked up on the site's public lookup. an unfollow takes
+/// back what is on this machine's list, by the id of the line or the name it was followed under.
+fn signed_out(app: &mut App, who: Who, on: bool) {
+    if !matches!(app.feed, Feed::Live { .. }) {
+        app.status = Some(tr("input.talk_no_login").into());
+        return;
+    }
+    let said = |key: &str, name: &str| trf(key, &[("name", name)]);
+    if !on {
+        let id = who
+            .id
+            .clone()
+            .or_else(|| localfollow::named(app, &who.name).map(|e| e.id));
+        app.status = Some(match id {
+            Some(id) if localfollow::forget(app, &id) => said("input.follow_gone", &who.name),
+            _ => tr("input.follow_noid").into(),
+        });
+        return;
+    }
+    if let Some(id) = who.id {
+        app.status = Some(localfollow::follow(app, &id, &who.name));
+        return;
+    }
+    let anon = match Anon::new(app.special.public.clone()) {
+        Ok(a) => a,
+        Err(e) => {
+            app.status = Some(e);
+            return;
+        }
+    };
+    let busy = app.special.follow_busy.clone();
+    let key = format!("local:{}", who.name.to_lowercase());
+    if !busy.lock().is_ok_and(|mut b| b.insert(key.clone())) {
+        return;
+    }
+    let tx = app.special.social_tx.clone();
+    std::thread::spawn(move || {
+        let m = match anon.lookup(&who.name) {
+            Ok(Some((id, name))) => Msg::LocalFollow {
+                id,
+                name: if name.is_empty() { who.name } else { name },
+            },
+            Ok(None) => Msg::Say(nobody(&who.name)),
+            Err(e) => Msg::Say(e),
+        };
+        if let Ok(mut b) = busy.lock() {
+            b.remove(&key);
+        }
+        let _ = tx.send(m);
     });
 }
 
@@ -357,14 +411,116 @@ mod tests {
     fn no_login_and_no_such_person_are_said_and_an_odd_name_never_reaches_a_url() {
         let f = Fake::new(vec![Ok((404, json!({})))]);
         let mut a = live(&f);
-        a.hs = None;
-        by_name(&mut a, "bob", true);
-        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
         a.hs = Some(client(&f));
         by_name(&mut a, "ghost", true);
         assert_eq!(said(&mut a), "no heatsync user ghost");
         by_name(&mut a, "a/../b", true);
         assert_eq!(said(&mut a), "no heatsync user a/../b");
         assert_eq!(calls(&f).len(), 1);
+    }
+    /// the app with no login whose public calls answer from `f`.
+    fn signed_out(f: &Arc<Fake>) -> App {
+        let mut a = live(f);
+        a.hs = None;
+        a.special.public = f.clone();
+        a
+    }
+
+    /// the one answer the lookup thread sends, through the same drain the app uses.
+    fn looked_up(a: &mut App) -> String {
+        said(a)
+    }
+
+    #[test]
+    fn the_demo_has_nobody_to_follow_with() {
+        let f = Fake::new(vec![]);
+        let mut a = crate::special::tests::app();
+        a.special.public = f.clone();
+        by_name(&mut a, "bob", true);
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+        assert!(f.seen.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn signed_out_a_line_is_followed_on_this_machine_by_its_own_id() {
+        let f = Fake::new(vec![]);
+        let mut a = signed_out(&f);
+        line(&mut a, &chat(Platform::Twitch, "Amy", Some("123")));
+        assert_eq!(
+            a.status.as_deref(),
+            Some(trf("input.follow_local", &[("name", "Amy")]).as_str())
+        );
+        assert!(a.special.local_follows.has("123"));
+        line(&mut a, &chat(Platform::Kick, "Bob", Some("kick_77")));
+        assert!(a.special.local_follows.has("kick_77"));
+        // the same person twice says so, and a youtube line has no id to follow
+        line(&mut a, &chat(Platform::Twitch, "Amy", Some("123")));
+        assert_eq!(
+            a.status.as_deref(),
+            Some(trf("input.follow_already", &[("name", "Amy")]).as_str())
+        );
+        line(&mut a, &chat(Platform::Youtube, "Yan", Some("UCx")));
+        assert_eq!(a.status.as_deref(), Some(tr("input.follow_noid")));
+        assert_eq!(a.special.local_follows.len(), 2);
+        assert!(f.seen.lock().unwrap().is_empty(), "no call, no token");
+    }
+
+    #[test]
+    fn signed_out_a_typed_name_is_looked_up_publicly_with_no_token() {
+        let f = Fake::new(vec![
+            Ok((
+                200,
+                json!({"userId": "555", "displayName": "Cat", "username": "cat"}),
+            )),
+            Ok((404, json!({"error": "User not found"}))),
+        ]);
+        let mut a = signed_out(&f);
+        by_name(&mut a, "@cat", true);
+        assert_eq!(
+            looked_up(&mut a),
+            trf("input.follow_local", &[("name", "Cat")])
+        );
+        assert!(a.special.local_follows.has("555"));
+        by_name(&mut a, "ghost", true);
+        assert_eq!(looked_up(&mut a), "no heatsync user ghost");
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].1, "https://heatsync.org/api/lookup/twitch/cat");
+        assert!(seen.iter().all(|s| s.2.is_none()), "never a bearer");
+    }
+
+    #[test]
+    fn signed_out_an_unfollow_takes_back_what_this_machine_holds() {
+        let f = Fake::new(vec![]);
+        let mut a = signed_out(&f);
+        a.special.local_follows.add("123", "Amy");
+        by_name(&mut a, "AMY", false);
+        assert_eq!(
+            a.status.as_deref(),
+            Some(trf("input.follow_gone", &[("name", "AMY")]).as_str())
+        );
+        assert!(a.special.local_follows.is_empty());
+        by_name(&mut a, "amy", false);
+        assert_eq!(a.status.as_deref(), Some(tr("input.follow_noid")));
+        // a line's own id works too
+        a.special.local_follows.add("9", "Zed");
+        line(&mut a, &chat(Platform::Twitch, "Zed", Some("9")));
+        assert_eq!(
+            a.special.local_follows.len(),
+            1,
+            "f follows, never unfollows"
+        );
+    }
+
+    #[test]
+    fn a_follow_on_the_account_takes_the_device_entry_with_it() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"success": true, "target": {"twitch_username": "amy"}}),
+        ))]);
+        let mut a = live(&f);
+        a.special.local_follows.add("123", "Amy");
+        line(&mut a, &chat(Platform::Twitch, "Amy", Some("123")));
+        said(&mut a);
+        assert!(a.special.local_follows.is_empty());
     }
 }

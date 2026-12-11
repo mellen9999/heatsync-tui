@@ -52,6 +52,10 @@ pub(crate) struct State {
     /// who `/follow` and `f` followed this run (lowercase name, id): `/unfollow` takes the same
     /// person back by the id it followed, not by looking the name up again.
     pub(crate) followed: Vec<(String, String)>,
+    /// follows made with no login, kept on this machine until the account can take them.
+    pub(crate) local_follows: heatsync_core::localfollows::Follows,
+    /// how this run talks to heatsync with no login (the lookup and the anonymous post).
+    pub(crate) public: std::sync::Arc<dyn crate::hsauth::Transport>,
     /// follows in flight (direction + id or name): a held key or a second try while one is out does
     /// nothing. shared with the thread that clears it.
     pub(crate) follow_busy: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
@@ -85,6 +89,8 @@ impl State {
             contacts: Vec::new(),
             last_from: None,
             followed: Vec::new(),
+            local_follows: Default::default(),
+            public: std::sync::Arc::new(crate::hsauth::UreqTransport),
             follow_busy: Default::default(),
             account_at: None,
             follows_at: None,

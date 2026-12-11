@@ -5,11 +5,14 @@
 //! server without them is not an error. the account never takes anything away from the local list, and a change that cannot be filed is
 //! said once and stays in the local list. the account's blocks are read at startup the same way (a
 //! block made here stays on this machine: the account's block list is read-only for a terminal login).
+//! a mute or no-ping made with no login is noted (`outbox`) and filed on the account at the next start
+//! that has one, ahead of reading the account's lists.
 
 use crate::app::App;
 use crate::hsauth::{self, Client};
 use heatsync_core::i18n::trf;
 use heatsync_core::people;
+use std::collections::HashSet;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -113,8 +116,39 @@ fn say_failed(op: &Op, why: &str, out: &Sender<Msg>) {
 /// at startup, when logged in: read the account's mutes and blocks. offline or logged out, the saved
 /// lists apply.
 pub(crate) fn pull(app: &App) {
+    if app.hs.is_some() {
+        pull_owing(app, crate::outbox::take());
+    }
+}
+
+/// what the account has not been told yet, as the sets of names a pulled list must not bring back: a
+/// mute or no-ping lifted while there was no login is lifted for good, whatever the account still holds.
+fn lifted(owed: &[Op]) -> (HashSet<String>, HashSet<String>) {
+    let (mut mutes, mut pings) = (HashSet::new(), HashSet::new());
+    for op in owed {
+        match op {
+            Op::Remove(k) => mutes.insert(k.clone()),
+            Op::PingOn(k) => pings.insert(k.clone()),
+            _ => false,
+        };
+    }
+    (mutes, pings)
+}
+
+/// `pull`, after filing `owed` (changes made with no login) in order through the same worker as every
+/// later change, so nothing made since can be overtaken.
+fn pull_owing(app: &App, owed: Vec<Op>) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
+    let (lift_mutes, lift_pings) = lifted(&owed);
+    let now = crate::clock::now_ms();
+    for op in owed {
+        // a mute that ran out while nobody was logged in has nothing left to say
+        if matches!(op, Op::Add(_, Some(u)) if u <= now) {
+            continue;
+        }
+        let _ = queue().send((client.clone(), op, out.clone()));
+    }
     std::thread::spawn(move || {
         let fail = |why: String| {
             if hsauth::is_logged_out(&why) {
@@ -124,7 +158,8 @@ pub(crate) fn pull(app: &App) {
             let _ = out.send(Msg::Said(trf("people.sync_pull_failed", &[("why", &why)])));
         };
         match client.mutes() {
-            Ok(m) => {
+            Ok(mut m) => {
+                m.retain(|(k, _)| !lift_mutes.contains(k));
                 let _ = out.send(Msg::Pulled(m));
             }
             Err(why) => return fail(why),
@@ -138,7 +173,8 @@ pub(crate) fn pull(app: &App) {
         // no-pings: quiet on anything but a dead login (an older server has none, and a hiccup is
         // not worth a line: the local list is the truth either way)
         match client.nopings() {
-            Ok(n) => {
+            Ok(mut n) => {
+                n.retain(|k| !lift_pings.contains(k));
                 let _ = out.send(Msg::PulledNoPings(n));
             }
             Err(why) if hsauth::is_logged_out(&why) => {
@@ -156,8 +192,13 @@ pub(crate) fn push(app: &App, op: Op) {
     if !people::syncable(k) {
         return;
     }
-    if let Some(client) = app.hs.clone() {
-        let _ = queue().send((client, op, app.sync.0.clone()));
+    match app.hs.clone() {
+        Some(client) => {
+            let _ = queue().send((client, op, app.sync.0.clone()));
+        }
+        // no login: the account hears of it at the next start that has one
+        None if matches!(app.feed, crate::app::Feed::Live { .. }) => crate::outbox::note(op),
+        None => {}
     }
 }
 
@@ -327,7 +368,7 @@ mod tests {
         let mut a = crate::special::tests::app();
         a.hs = Some(client(&f));
         a.people.mute("twitch:mine", None);
-        pull(&a);
+        pull_owing(&a, Vec::new());
         until(&mut a, |a| a.people.muted("kick:bob", 0));
         assert!(a.people.muted("twitch:mine", 0));
     }
@@ -345,7 +386,7 @@ mod tests {
         let mut a = crate::special::tests::app();
         a.hs = Some(client(&f));
         a.people.block("twitch:mine");
-        pull(&a);
+        pull_owing(&a, Vec::new());
         until(&mut a, |a| a.people.blocked("kick:troll"));
         assert!(a.people.blocked("twitch:mine"));
         assert_eq!(f.seen.lock().unwrap()[1].1, "https://h.test/api/cli/blocks");
@@ -361,7 +402,7 @@ mod tests {
             ]);
             let mut a = crate::special::tests::app();
             a.hs = Some(client(&f));
-            pull(&a);
+            pull_owing(&a, Vec::new());
             let t = Instant::now();
             while f.seen.lock().unwrap().len() < 3 {
                 assert!(t.elapsed() < Duration::from_secs(5));
@@ -464,7 +505,7 @@ mod tests {
         let mut a = crate::special::tests::app();
         a.hs = Some(client(&f));
         a.people.noping("twitch:mine");
-        pull(&a);
+        pull_owing(&a, Vec::new());
         until(&mut a, |a| {
             a.people.is_noping(heatsync_core::Platform::Kick, "bob")
         });
@@ -518,8 +559,102 @@ mod tests {
         let f = Fake::new(vec![Ok((500, json!({"error": "boom"})))]);
         let mut a = crate::special::tests::app();
         a.hs = Some(client(&f));
-        pull(&a);
+        pull_owing(&a, Vec::new());
         until(&mut a, |a| a.status.is_some());
         assert!(a.people.mutes().is_empty());
+    }
+    /// an account that answers by what is asked, not by the order: the filing worker and the pull
+    /// thread call it at the same time.
+    struct Account {
+        seen: std::sync::Mutex<Vec<(String, String)>>,
+    }
+
+    impl hsauth::Transport for Account {
+        fn call(
+            &self,
+            method: &str,
+            url: &str,
+            _: Option<&str>,
+            _: Option<&serde_json::Value>,
+        ) -> Result<(u16, serde_json::Value), String> {
+            self.seen.lock().unwrap().push((
+                method.into(),
+                url.trim_start_matches("https://h.test").into(),
+            ));
+            Ok(match (method, url.trim_start_matches("https://h.test")) {
+                ("GET", "/api/cli/mutes") => (
+                    200,
+                    json!({"mutes": [
+                        {"username": "bob", "platform": "twitch", "expires_at": null},
+                        {"username": "cy", "platform": "twitch", "expires_at": null}
+                    ]}),
+                ),
+                ("GET", "/api/cli/blocks") => (200, json!({"blocked_users": []})),
+                ("GET", "/api/cli/ping-ignores") => (
+                    200,
+                    json!({"ignores": [{"username": "dee", "platform": "twitch"}]}),
+                ),
+                _ => (200, json!({"ok": true})),
+            })
+        }
+    }
+
+    #[test]
+    fn what_was_changed_with_no_login_is_filed_first_and_the_accounts_list_cannot_undo_it() {
+        let acct = std::sync::Arc::new(Account {
+            seen: Default::default(),
+        });
+        let mut a = crate::special::tests::app();
+        a.hs = Some(hsauth::Client::new(
+            &hsauth::Session::new(
+                "hscli_SECRET".into(),
+                "https://h.test".into(),
+                String::new(),
+            ),
+            acct.clone(),
+        ));
+        let now = crate::clock::now_ms();
+        let owed = vec![
+            // lifted here, still held there
+            Op::Remove("twitch:bob".into()),
+            Op::PingOn("twitch:dee".into()),
+            // made here
+            Op::Add("twitch:amy".into(), None),
+            Op::PingOff("kick:eve".into()),
+            // ran out while there was no login: nothing to say
+            Op::Add("twitch:old".into(), Some(now - 1000)),
+        ];
+        pull_owing(&a, owed);
+        until(&mut a, |a| {
+            a.people.muted("twitch:cy", crate::clock::now_ms())
+        });
+        // the account's other mute came in; the one lifted here did not come back
+        assert!(!a.people.muted("twitch:bob", crate::clock::now_ms()));
+        let t = Instant::now();
+        while acct.seen.lock().unwrap().len() < 7 {
+            assert!(t.elapsed() < Duration::from_secs(5), "{:?}", acct.seen);
+            drain(&mut a);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        drain(&mut a);
+        assert!(!a.people.is_noping(heatsync_core::Platform::Twitch, "dee"));
+        let seen = acct.seen.lock().unwrap();
+        let filed: Vec<_> = seen.iter().filter(|s| s.0 != "GET").collect();
+        assert_eq!(
+            filed,
+            vec![
+                &(
+                    "DELETE".to_string(),
+                    "/api/cli/mutes/bob?platform=twitch".to_string()
+                ),
+                &(
+                    "DELETE".to_string(),
+                    "/api/cli/ping-ignores/dee?platform=twitch".to_string()
+                ),
+                &("POST".to_string(), "/api/cli/mutes".to_string()),
+                &("POST".to_string(), "/api/cli/ping-ignores".to_string()),
+            ],
+            "in the order they were made, and the ended one never"
+        );
     }
 }

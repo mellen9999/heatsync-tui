@@ -128,6 +128,46 @@ pub fn follow_id(v: &Value) -> Option<String> {
     str_or_num(v, &["heatsync_user_id"]).or_else(|| str_or_num(v, &["twitch_id"]))
 }
 
+/// who the site's public lookup (`GET /api/lookup/twitch/<login>`, no login needed) found: the id a
+/// follow takes (a heatsync account's, else the twitch id of a person who has none yet) and the name to
+/// call them. control characters are dropped from the name.
+pub fn public_lookup(v: &Value) -> Option<(String, String)> {
+    let id = str_or_num(v, &["userId"])?;
+    let name = ["displayName", "twitchUsername", "username"]
+        .iter()
+        .map(|k| field(v, k))
+        .map(|n| {
+            n.chars()
+                .filter(|c| !c.is_control())
+                .take(40)
+                .collect::<String>()
+        })
+        .find(|n| !n.is_empty())
+        .unwrap_or_default();
+    Some((id, name))
+}
+
+/// a wait in seconds as a person reads it: `45s`, `3m` (the site's `waitWords`).
+pub fn wait_words(secs: f64) -> String {
+    let s = if secs.is_finite() {
+        secs.ceil().max(1.0)
+    } else {
+        1.0
+    } as u64;
+    if s < 90 {
+        format!("{s}s")
+    } else {
+        format!("{}m", s.div_ceil(60))
+    }
+}
+
+/// the 429 a post with no account gets when it comes too fast: how long to wait, in words. None for any
+/// other answer.
+pub fn anon_wait(v: &Value) -> Option<String> {
+    (v.get("code").and_then(Value::as_str) == Some("anon_slow_down"))
+        .then(|| wait_words(v.get("resetIn").and_then(Value::as_f64).unwrap_or(0.0)))
+}
+
 /// `GET /api/cli/following`: the people you follow on heatsync — the only
 /// directory a terminal login can read, so it is how `/dm <user>` finds an id
 /// for someone you have not messaged yet.
@@ -289,6 +329,39 @@ pub fn resolve<'a>(contacts: &'a [Contact], dm: bool, who: &str) -> Option<&'a C
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_public_lookup_gives_the_id_and_a_clean_name() {
+        let v = json!({"userId": "123", "username": "amy", "displayName": "Amy\u{7}", "twitchUsername": "amy"});
+        assert_eq!(public_lookup(&v), Some(("123".into(), "Amy".into())));
+        let shadow = json!({"userId": 456, "username": "bob"});
+        assert_eq!(public_lookup(&shadow), Some(("456".into(), "bob".into())));
+        assert_eq!(public_lookup(&json!({"error": "User not found"})), None);
+        assert_eq!(public_lookup(&json!({"userId": ""})), None);
+    }
+
+    #[test]
+    fn waits_read_like_the_sites() {
+        assert_eq!(wait_words(0.0), "1s");
+        assert_eq!(wait_words(44.2), "45s");
+        assert_eq!(wait_words(89.0), "89s");
+        assert_eq!(wait_words(90.0), "2m");
+        assert_eq!(wait_words(f64::NAN), "1s");
+        assert_eq!(wait_words(-5.0), "1s");
+    }
+
+    #[test]
+    fn only_the_anon_wall_is_a_wait() {
+        assert_eq!(
+            anon_wait(&json!({"error": "x", "code": "anon_slow_down", "resetIn": 9})),
+            Some("9s".into())
+        );
+        assert_eq!(
+            anon_wait(&json!({"error": "Rate limit", "resetIn": 9})),
+            None
+        );
+        assert_eq!(anon_wait(&json!({})), None);
+    }
 
     fn wc() -> Contact {
         Contact {

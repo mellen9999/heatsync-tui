@@ -6,6 +6,7 @@
 //! is no message cursor and no keyboard nav over messages.
 
 mod alert;
+mod anon;
 mod app;
 mod badgepics;
 mod card;
@@ -46,6 +47,7 @@ mod kick;
 mod lang;
 mod layout;
 mod linkstyle;
+mod localfollow;
 mod mentions;
 mod mockimg;
 mod modcmd;
@@ -55,6 +57,7 @@ mod mutesync;
 mod net;
 mod openchan;
 mod openurl;
+mod outbox;
 mod pager;
 mod paints;
 mod palette;
@@ -321,8 +324,10 @@ fn chat(args: &[String]) -> io::Result<()> {
         modtab::seed_mock(&mut app);
     }
     if !mock_mode {
+        app.special.local_follows = localfollow::load();
         blocks::pull(&app);
         mutesync::pull(&app);
+        localfollow::merge(&app);
         app.line.set_history(config::load_history());
     }
 

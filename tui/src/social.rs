@@ -39,6 +39,13 @@ pub(crate) enum Msg {
         id: String,
         say: String,
     },
+    /// a person looked up with no login, to follow on this machine.
+    LocalFollow {
+        id: String,
+        name: String,
+    },
+    /// these local follows are on the account now (or never could be): off the device list.
+    LocalMoved(Vec<String>),
     /// a line for the status bar (a send's outcome, or why a load failed).
     Say(String),
 }
@@ -71,12 +78,15 @@ fn followed_login(v: &Value) -> Option<String> {
 }
 
 /// an id the follow route takes: its own shape, checked before it goes into a path.
-pub(crate) fn plain_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 50
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+pub(crate) use heatsync_core::localfollows::plain_id;
+
+/// the follow route's path. a kick id also names the person (the site cannot look a kick id up).
+fn follow_path(id: &str, kick_name: Option<&str>, on: bool) -> String {
+    let mut path = format!("/api/cli/follow/{id}");
+    if let Some(n) = kick_name.filter(|n| on && plain_id(n)) {
+        path.push_str(&format!("?kickUsername={n}"));
+    }
+    path
 }
 
 /// an answer that is not 200 → plain words. `chat` = a send (needs the chat
@@ -245,10 +255,7 @@ impl Client {
         if !plain_id(id) {
             return Ok(Followed::Nobody);
         }
-        let mut path = format!("/api/cli/follow/{id}");
-        if let Some(n) = kick_name.filter(|n| on && plain_id(n)) {
-            path.push_str(&format!("?kickUsername={n}"));
-        }
+        let path = follow_path(id, kick_name, on);
         let (st, v) = self.call(if on { "POST" } else { "DELETE" }, &path, None)?;
         match (st, on) {
             (200, true) => Ok(Followed::On(followed_login(&v))),
@@ -258,6 +265,16 @@ impl Client {
             (404, _) => Ok(Followed::Nobody),
             _ => Err(explain(st, &v, self.base())),
         }
+    }
+
+    /// follow this person for the move of a device list: only the answer's status matters (0 = nothing
+    /// answered), see `localfollows::verdict`.
+    pub(crate) fn follow_status(&self, id: &str, kick_name: Option<&str>) -> u16 {
+        if !plain_id(id) {
+            return 400;
+        }
+        self.call("POST", &follow_path(id, kick_name, true), None)
+            .map_or(0, |r| r.0)
     }
 
     /// what your mention rules caught (the server keeps hits while you're away).

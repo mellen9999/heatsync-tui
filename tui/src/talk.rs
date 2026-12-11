@@ -7,6 +7,7 @@
 use heatsync_core::social::{self, Contact};
 use heatsync_core::{Message, Platform, TabKind, TagKind};
 
+use crate::anon::Anon;
 use crate::app::{App, Feed};
 use crate::hsauth::{self, Client};
 use crate::mentions::Mention;
@@ -177,8 +178,7 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
 /// a feed post: `reply` is the base36 id being answered. true = it went.
 pub(crate) fn post(app: &mut App, text: &str, reply: Option<String>) -> bool {
     let Some(c) = client(app) else {
-        app.status = Some(tr("input.talk_no_login").into());
-        return false;
+        return post_anon(app, text, reply);
     };
     app.status = Some(if reply.is_some() {
         tr("input.talk_replied").into()
@@ -191,6 +191,31 @@ pub(crate) fn post(app: &mut App, text: &str, reply: Option<String>) -> bool {
             Ok(()) => Msg::Say(String::new()),
             Err(e) => Msg::Say(e),
         }
+    });
+    true
+}
+
+/// a feed post with no login: the site takes it as Anonymous, paced per address, and the status line
+/// says so, so nobody posts without a name by accident (a login that ended is a login that is gone).
+fn post_anon(app: &mut App, text: &str, reply: Option<String>) -> bool {
+    if !matches!(app.feed, Feed::Live { .. }) {
+        app.status = Some(tr("input.talk_no_login").into());
+        return false;
+    }
+    let anon = match Anon::new(app.special.public.clone()) {
+        Ok(a) => a,
+        Err(e) => {
+            app.status = Some(e);
+            return false;
+        }
+    };
+    app.status = Some(tr("input.talk_posted_anon").into());
+    let (text, tx) = (text.to_string(), app.special.social_tx.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(Msg::Say(match anon.feed_post(&text, reply.as_deref()) {
+            Ok(()) => String::new(),
+            Err(e) => e,
+        }));
     });
     true
 }
@@ -252,15 +277,22 @@ pub(crate) fn drain(app: &mut App) {
             Msg::Say(t) if t.is_empty() => {}
             Msg::Sent(c) => learn(app, c),
             Msg::Followed { name, id, say } => {
+                // on the account now: it has no business on the device list too
+                crate::localfollow::forget(app, &id);
                 let key = name.to_lowercase();
                 app.special.followed.retain(|f| f.1 != id && f.0 != key);
                 app.special.followed.push((key, id));
                 app.status = Some(say);
             }
             Msg::Unfollowed { id, say } => {
+                crate::localfollow::forget(app, &id);
                 app.special.followed.retain(|f| f.1 != id);
                 app.status = Some(say);
             }
+            Msg::LocalFollow { id, name } => {
+                app.status = Some(crate::localfollow::follow(app, &id, &name));
+            }
+            Msg::LocalMoved(gone) => crate::localfollow::moved(app, gone),
             Msg::Missing(why, draft) => {
                 app.status = Some(why);
                 if app.line.is_empty() {
@@ -684,5 +716,68 @@ mod tests {
         drain(&mut a);
         assert_eq!(a.channels[i].messages.len(), 2);
         assert_eq!(a.special.log.rows().count(), 2);
+    }
+    /// a live app with no login whose public calls answer from `f`.
+    fn signed_out(f: &Arc<Fake>) -> App {
+        let mut a = live(f);
+        a.hs = None;
+        a.special.public = f.clone();
+        a
+    }
+
+    #[test]
+    fn signed_out_a_post_goes_anonymously_with_no_token_and_says_so() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"success": true}))),
+            Ok((200, json!({}))),
+        ]);
+        let mut a = signed_out(&f);
+        assert!(post(&mut a, "gm", None));
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_posted_anon")));
+        answer(&a);
+        assert!(re_to(&mut a, "same", "abc12"));
+        answer(&a);
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].1, "https://heatsync.org/api/messages");
+        assert!(seen.iter().all(|s| s.2.is_none()), "never a bearer");
+        assert_eq!(seen[0].3, Some(json!({"content": "gm"})));
+        assert_eq!(
+            seen[1].3,
+            Some(json!({"content": "same", "reply_to": "abc12"}))
+        );
+    }
+
+    fn re_to(a: &mut App, text: &str, id: &str) -> bool {
+        post(a, text, Some(id.into()))
+    }
+
+    #[test]
+    fn signed_out_the_sites_pace_says_how_long_to_wait() {
+        let f = Fake::new(vec![Ok((
+            429,
+            json!({"error": "slow", "code": "anon_slow_down", "resetIn": 7}),
+        ))]);
+        let mut a = signed_out(&f);
+        assert!(post(&mut a, "gm", None));
+        let m = answer(&a);
+        a.special.social_tx.send(m).unwrap();
+        drain(&mut a);
+        let said = a.status.clone().unwrap_or_default();
+        assert!(said.contains("7s"), "{said}");
+        assert!(a.hs.is_none(), "a pace is not a dead login");
+    }
+
+    #[test]
+    fn signed_in_a_post_never_goes_the_anonymous_way() {
+        let f = Fake::new(vec![Ok((200, json!({})))]);
+        let mut a = live(&f);
+        a.special.public = Fake::new(vec![]);
+        assert!(post(&mut a, "gm", None));
+        answer(&a);
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_posted")));
+        assert_eq!(
+            f.seen.lock().unwrap()[0].1,
+            "https://h.test/api/cli/messages"
+        );
     }
 }
