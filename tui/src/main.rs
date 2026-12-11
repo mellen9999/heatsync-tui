@@ -51,6 +51,7 @@ mod lang;
 mod layout;
 mod linkstyle;
 mod localfollow;
+mod localhide;
 mod mentions;
 mod mockimg;
 mod modcmd;
@@ -356,6 +357,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     }
     if !mock_mode {
         app.special.local_follows = localfollow::load();
+        app.special.local_hidden = localhide::load();
         blocks::pull(&app);
         mutesync::pull(&app);
         localfollow::merge(&app);

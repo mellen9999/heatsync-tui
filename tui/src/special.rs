@@ -54,6 +54,8 @@ pub(crate) struct State {
     pub(crate) followed: Vec<(String, String)>,
     /// follows made with no login, kept on this machine until the account can take them.
     pub(crate) local_follows: heatsync_core::localfollows::Follows,
+    /// channels whose event lines are hidden with no login, kept on this machine (`localhide`).
+    pub(crate) local_hidden: crate::localhide::Hidden,
     /// how this run talks to heatsync with no login (the lookup and the anonymous post).
     pub(crate) public: std::sync::Arc<dyn crate::hsauth::Transport>,
     /// follows in flight (direction + id or name): a held key or a second try while one is out does
@@ -92,6 +94,7 @@ impl State {
             last_from: None,
             followed: Vec::new(),
             local_follows: Default::default(),
+            local_hidden: Default::default(),
             public: std::sync::Arc::new(crate::hsauth::UreqTransport),
             follow_busy: Default::default(),
             account_at: None,
@@ -180,6 +183,9 @@ pub(crate) fn follow_history(app: &mut App, events: Vec<(ChatLine, u64)>) {
     let mut fresh = false;
     for (l, ms) in events {
         if let Some(r) = FollowRow::of(&l, (ms / 1000) as i64) {
+            if crate::eventhide::is_hidden_here(app, r.platform, &r.channel) {
+                continue;
+            }
             fresh |= app.special.follow.add(r);
         }
     }
@@ -201,6 +207,9 @@ pub(crate) fn follow_event(app: &mut App, l: &ChatLine) {
     let Some(r) = FollowRow::of(l, crate::clock::now_secs() as i64) else {
         return;
     };
+    if crate::eventhide::is_hidden_here(app, r.platform, &r.channel) {
+        return;
+    }
     let live = r.kind == heatsync_core::NoteKind::Live;
     if !app.special.follow.add(r.clone()) {
         return;
@@ -950,7 +959,7 @@ pub(crate) mod tests {
         assert_eq!(a.channels[0].messages.len(), 3);
     }
 
-    fn follow_ev(chan: &str, what: &str, at_ms: u64) -> (ChatLine, u64) {
+    pub(crate) fn follow_ev(chan: &str, what: &str, at_ms: u64) -> (ChatLine, u64) {
         let raw = format!(
             r##"{{"type":"follow:history","events":[{{"type":"follow:stream:online","platform":"twitch","channel":"{chan}","game":"{what}","color":"#ff0000","time":{at_ms}}}]}}"##
         );

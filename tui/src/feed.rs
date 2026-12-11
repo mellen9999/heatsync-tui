@@ -562,6 +562,10 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
             return Vec::new();
         }
     }
+    // a channel hidden on this machine (no login) says nothing: no row, no status flash
+    if follow && crate::eventhide::is_hidden_here(app, l.platform, &l.channel) {
+        return Vec::new();
+    }
     let out = app.streams.push(l, now);
     if follow {
         for l in &out {
