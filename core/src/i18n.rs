@@ -60,10 +60,44 @@ const FILES: [&str; 34] = [
 
 type Map = HashMap<&'static str, Cow<'static, str>>;
 
+/// what the program was run as, when that is not `heatsync-tui` (the AUR package also installs it as `hs`).
+static PROG: OnceLock<String> = OnceLock::new();
+const PROG_DEFAULT: &str = "heatsync-tui";
+
 static CATS: [OnceLock<Map>; 34] = [const { OnceLock::new() }; 34];
 static CUR: AtomicUsize = AtomicUsize::new(EN);
 
+/// the name to print in a login command: the file stem of how the program was started, as one clean word
+/// (letters, digits, `.` `_` `-`), else `heatsync-tui`. `arg0` is argv[0].
+pub fn program_name(arg0: &str) -> String {
+    let stem = std::path::Path::new(arg0)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    let clean = !stem.is_empty()
+        && stem.len() <= 40
+        && stem
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+    if clean { stem } else { PROG_DEFAULT }.to_string()
+}
+
+/// call once at start, before any text is looked up: every `heatsync-tui login …` the catalogs print then
+/// reads with the name the program was run as. later calls change nothing.
+pub fn set_program(arg0: &str) {
+    let _ = PROG.set(program_name(arg0));
+}
+
+/// `heatsync-tui login` in a value → `<prog> login`.
+fn rename(v: Cow<'static, str>, prog: &str) -> Cow<'static, str> {
+    if prog == PROG_DEFAULT || !v.contains("heatsync-tui login") {
+        return v;
+    }
+    Cow::Owned(v.replace("heatsync-tui login", &format!("{prog} login")))
+}
+
 fn parse(src: &'static str) -> Map {
+    let prog = PROG.get().map(String::as_str).unwrap_or(PROG_DEFAULT);
     let mut m = Map::new();
     for line in src.lines() {
         if line.starts_with('#') {
@@ -77,7 +111,7 @@ fn parse(src: &'static str) -> Map {
         } else {
             Cow::Borrowed(v)
         };
-        m.insert(k.trim(), v);
+        m.insert(k.trim(), rename(v, prog));
     }
     m
 }
@@ -221,6 +255,27 @@ pub fn detect(get: impl Fn(&str) -> Option<String>) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_login_command_reads_with_the_name_the_program_was_run_as() {
+        assert_eq!(program_name("/usr/bin/hs"), "hs");
+        assert_eq!(program_name("heatsync-tui"), "heatsync-tui");
+        assert_eq!(program_name(r"C:\bin\heatsync-tui.exe"), "heatsync-tui");
+        assert_eq!(program_name("./target/debug/heatsync-tui"), "heatsync-tui");
+        // anything that is not one clean word falls back
+        assert_eq!(program_name(""), "heatsync-tui");
+        assert_eq!(program_name("a b"), "heatsync-tui");
+        assert_eq!(program_name("`x`"), "heatsync-tui");
+        assert_eq!(program_name("{platform}"), "heatsync-tui");
+        assert_eq!(program_name(&"a".repeat(41)), "heatsync-tui");
+        let v = Cow::Borrowed("run `heatsync-tui login` again; heatsync-tui — a chat");
+        assert_eq!(
+            rename(v.clone(), "hs"),
+            "run `hs login` again; heatsync-tui — a chat",
+            "only the login command is renamed"
+        );
+        assert_eq!(rename(v.clone(), "heatsync-tui"), v);
+    }
+
     use super::*;
     use std::collections::BTreeSet;
 

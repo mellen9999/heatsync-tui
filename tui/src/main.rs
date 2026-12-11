@@ -133,6 +133,8 @@ use net::Sub;
 use ratatui::Terminal;
 
 fn main() -> io::Result<()> {
+    // before any text is looked up: a login command prints under the name the program was run as
+    heatsync_core::i18n::set_program(&std::env::args().next().unwrap_or_default());
     config::init_lang();
     intr::install();
     let args: Vec<String> = std::env::args().skip(1).collect();

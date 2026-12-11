@@ -8,7 +8,8 @@ what changed in each release, newest first. the release workflow copies the sect
 
 - send chat with no heatsync account. `heatsync-tui login twitch` (or `kick`) shows a code, you sign in with the platform on any device, and the login stays on this machine. your lines go straight to the platform, and the login is renewed before it ends. `logout twitch` (or `kick`) forgets it
 - a send with no heatsync login carries your emote picks, so other heatsync apps draw them on your line and your name wears the heatsync mark. if that can't be arranged in a moment, the line goes out plain
-- hiding a followed channel's events works signed out, kept on this machine
+- hiding a followed channel's events works signed out, kept on this machine; `h` in that channel's chat tab brings them back, and the next heatsync login moves the list to your account
+- a login command in a message reads with the name you ran the program as (`hs login`, `heatsync-tui login`)
 - a kick line that kick turns down says so, instead of vanishing
 
 ### changed

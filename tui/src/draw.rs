@@ -1725,7 +1725,7 @@ mod hint_tests {
     fn the_log_in_hint_is_for_a_person_who_cannot_send_yet_and_says_no_account_is_needed() {
         let mut a = live();
         assert!(logged_out_live(&a));
-        assert!(tr("draw.not_logged_in").contains("hs login twitch|kick"));
+        assert!(tr("draw.not_logged_in").contains("heatsync-tui login twitch|kick"));
         let (tx, _rx) = std::sync::mpsc::channel();
         a.twitch_tx = Some(tx);
         assert!(!logged_out_live(&a), "a twitch login here can send");

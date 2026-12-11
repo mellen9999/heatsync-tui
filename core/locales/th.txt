@@ -90,7 +90,7 @@ draw.no_channels_press=ไม่มีช่อง — กด
 draw.n_open=เปิดอยู่ {n}
 draw.normal=NORMAL
 draw.normal_hint=kj ประวัติ  esc ออก
-draw.not_logged_in=ยังไม่ได้เข้าสู่ระบบ — กด q แล้ว `hs login twitch|kick` · ไม่ต้องมีบัญชี heatsync
+draw.not_logged_in=ยังไม่ได้เข้าสู่ระบบ — กด q แล้ว `heatsync-tui login twitch|kick` · ไม่ต้องมีบัญชี heatsync
 draw.paused=PAUSED
 draw.readonly=อ่านอย่างเดียว — ไม่มี send token · esc
 draw.slot_edit_hint=enter ใช้ · ว่าง = ล้าง · esc กลับ

@@ -90,7 +90,7 @@ draw.no_channels_press=tiada saluran — tekan
 draw.n_open={n} dibuka
 draw.normal=NORMAL
 draw.normal_hint=kj sejarah  esc keluar
-draw.not_logged_in=belum log masuk — q kemudian `hs login twitch|kick` · tidak perlu akaun heatsync
+draw.not_logged_in=belum log masuk — q kemudian `heatsync-tui login twitch|kick` · tidak perlu akaun heatsync
 draw.paused=PAUSED
 draw.readonly=baca sahaja — tiada token hantar · esc
 draw.slot_edit_hint=enter guna · kosong = padam · esc balik
