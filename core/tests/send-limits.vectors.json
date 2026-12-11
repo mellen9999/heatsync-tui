@@ -1,0 +1,201 @@
+{
+  "about": [
+    "how long a chat line is against each platform cap, one rule for every app. cost is in the cap own units: twitch and youtube are plain length (ascii cases only: apps differ on how they count an emoji there),",
+    "kick counts grapheme clusters and its 2048 utf-8 byte ceiling is folded in as bytes*500/2048 rounded up, so cost > 500 means too long on kick for either reason.",
+    "text = parts, each s repeated n times. tooLong = cost is past the platform cap (twitch 500, kick 500, youtube 200)."
+  ],
+  "cases": [
+    {
+      "name": "kick: 500 ascii is at the cap",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "a",
+          "n": 500
+        }
+      ],
+      "cost": 500,
+      "tooLong": false
+    },
+    {
+      "name": "kick: 501 ascii is over",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "a",
+          "n": 501
+        }
+      ],
+      "cost": 501,
+      "tooLong": true
+    },
+    {
+      "name": "kick: 400 emoji (800 utf-16 units, 1600 bytes) fit",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "😀",
+          "n": 400
+        }
+      ],
+      "cost": 400,
+      "tooLong": false
+    },
+    {
+      "name": "kick: 500 emoji (1000 utf-16 units, 2000 bytes) fit both limits",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "😀",
+          "n": 500
+        }
+      ],
+      "cost": 500,
+      "tooLong": false
+    },
+    {
+      "name": "kick: 501 emoji are over the grapheme cap",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "😀",
+          "n": 501
+        }
+      ],
+      "cost": 501,
+      "tooLong": true
+    },
+    {
+      "name": "kick: 81 zwj families (25 bytes each, 2025) fit",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "👨‍👩‍👧‍👦",
+          "n": 81
+        }
+      ],
+      "cost": 495,
+      "tooLong": false
+    },
+    {
+      "name": "kick: 82 zwj families are 82 graphemes but 2050 bytes, over the byte cap only",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "👨‍👩‍👧‍👦",
+          "n": 82
+        }
+      ],
+      "cost": 501,
+      "tooLong": true
+    },
+    {
+      "name": "kick: 300 zwj families are far over the byte cap",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "👨‍👩‍👧‍👦",
+          "n": 300
+        }
+      ],
+      "cost": 1832,
+      "tooLong": true
+    },
+    {
+      "name": "kick: 500 cjk chars (1500 bytes) fit",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "漢",
+          "n": 500
+        }
+      ],
+      "cost": 500,
+      "tooLong": false
+    },
+    {
+      "name": "kick: 501 cjk chars are over the grapheme cap",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "漢",
+          "n": 501
+        }
+      ],
+      "cost": 501,
+      "tooLong": true
+    },
+    {
+      "name": "kick: 500 letters with a combining accent are 500 graphemes",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "é",
+          "n": 500
+        }
+      ],
+      "cost": 500,
+      "tooLong": false
+    },
+    {
+      "name": "kick: 250 flags (8 bytes each, 2000) fit",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "🇯🇵",
+          "n": 250
+        }
+      ],
+      "cost": 489,
+      "tooLong": false
+    },
+    {
+      "name": "kick: 257 flags are 2056 bytes, over the byte cap only",
+      "platform": "kick",
+      "parts": [
+        {
+          "s": "🇯🇵",
+          "n": 257
+        }
+      ],
+      "cost": 502,
+      "tooLong": true
+    },
+    {
+      "name": "twitch: 500 ascii fit",
+      "platform": "twitch",
+      "parts": [
+        {
+          "s": "a",
+          "n": 500
+        }
+      ],
+      "cost": 500,
+      "tooLong": false
+    },
+    {
+      "name": "youtube: 200 fit",
+      "platform": "youtube",
+      "parts": [
+        {
+          "s": "a",
+          "n": 200
+        }
+      ],
+      "cost": 200,
+      "tooLong": false
+    },
+    {
+      "name": "youtube: 201 are over",
+      "platform": "youtube",
+      "parts": [
+        {
+          "s": "a",
+          "n": 201
+        }
+      ],
+      "cost": 201,
+      "tooLong": true
+    }
+  ]
+}

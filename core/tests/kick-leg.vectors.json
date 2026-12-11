@@ -1,0 +1,106 @@
+{
+  "about": [
+    "a tab's kick leg nobody typed (shared by every app, 12-09). guessed = the kick leg carries the twitch name and kickExplicit is absent.",
+    "a guessed leg stays only if that kick channel is a streamer: /api/live/info's `streamer` (live, has streamed, or verified). present leg: dropped",
+    "on a conclusive false only, kept when kick did not say. proposed leg (adopt): taken on a true only. typed legs and legs with their own",
+    "name are never judged. want = keep | drop."
+  ],
+  "cases": [
+    {
+      "name": "a guessed leg on a parked name is dropped",
+      "entry": {
+        "twitch": "nl_kripp",
+        "kick": "nl_kripp"
+      },
+      "streamer": false,
+      "want": "drop"
+    },
+    {
+      "name": "a guessed leg on a streamer is kept",
+      "entry": {
+        "twitch": "nl_kripp",
+        "kick": "nl_kripp"
+      },
+      "streamer": true,
+      "want": "keep"
+    },
+    {
+      "name": "a guessed leg is kept when kick did not say",
+      "entry": {
+        "twitch": "nl_kripp",
+        "kick": "nl_kripp"
+      },
+      "want": "keep"
+    },
+    {
+      "name": "a typed leg on a parked name is kept",
+      "entry": {
+        "twitch": "nl_kripp",
+        "kick": "nl_kripp",
+        "kickExplicit": true
+      },
+      "streamer": false,
+      "want": "keep"
+    },
+    {
+      "name": "a leg with its own name (a linked account) is kept",
+      "entry": {
+        "twitch": "kripp",
+        "kick": "nl_kripp"
+      },
+      "streamer": false,
+      "want": "keep"
+    },
+    {
+      "name": "the same name in another case is still the guess",
+      "entry": {
+        "twitch": "NL_Kripp",
+        "kick": "nl_kripp"
+      },
+      "streamer": false,
+      "want": "drop"
+    },
+    {
+      "name": "a kick-only tab has nothing guessed",
+      "entry": {
+        "kick": "nl_kripp"
+      },
+      "streamer": false,
+      "want": "keep"
+    },
+    {
+      "name": "a twitch-only tab has no kick leg to drop",
+      "entry": {
+        "twitch": "nl_kripp"
+      },
+      "streamer": false,
+      "want": "keep"
+    },
+    {
+      "name": "proposing a leg: a streamer is taken",
+      "entry": {
+        "twitch": "xqc"
+      },
+      "streamer": true,
+      "adopt": true,
+      "want": "keep"
+    },
+    {
+      "name": "proposing a leg: a parked name is not",
+      "entry": {
+        "twitch": "nl_kripp"
+      },
+      "streamer": false,
+      "adopt": true,
+      "want": "drop"
+    },
+    {
+      "name": "proposing a leg: a maybe is not",
+      "entry": {
+        "twitch": "nl_kripp"
+      },
+      "adopt": true,
+      "want": "drop"
+    }
+  ]
+}
