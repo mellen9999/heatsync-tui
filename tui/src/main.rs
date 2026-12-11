@@ -361,6 +361,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         blocks::pull(&app);
         mutesync::pull(&app);
         localfollow::merge(&app);
+        eventhide::merge(&app);
         app.line.set_history(config::load_history());
     }
 

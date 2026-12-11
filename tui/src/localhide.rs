@@ -39,6 +39,19 @@ impl Hidden {
         }
     }
 
+    /// true = it was hidden and is not now.
+    pub fn remove(&mut self, platform: Platform, channel: &str) -> bool {
+        clean(channel).is_some_and(|c| self.set.remove(&(platform.id(), c)))
+    }
+
+    /// every hidden channel, in the file's order.
+    pub fn list(&self) -> Vec<(Platform, String)> {
+        self.set
+            .iter()
+            .filter_map(|(p, c)| Platform::from_id(p).map(|p| (p, c.clone())))
+            .collect()
+    }
+
     pub fn parse(text: &str) -> Hidden {
         let mut h = Hidden::default();
         for line in text.lines() {
@@ -85,10 +98,15 @@ pub fn write_at(p: &Path, h: &Hidden) -> std::io::Result<()> {
     crate::usagestore::write_atomic(p, &h.render())
 }
 
-/// the list, kept (the real file only on a live run; the caller says which).
+/// the list, kept (the real file only on a live run; the caller says which). an empty list removes the
+/// file, so a person who hides nothing leaves nothing behind.
 pub fn save(h: &Hidden) {
     if let Some(p) = path() {
-        let _ = write_at(&p, h);
+        if h.set.is_empty() {
+            let _ = std::fs::remove_file(&p);
+        } else {
+            let _ = write_at(&p, h);
+        }
     }
 }
 
@@ -110,6 +128,20 @@ mod tests {
         assert!(!h.add(Platform::Twitch, "has space"));
         assert!(!h.add(Platform::Twitch, ""));
         assert!(!h.has(Platform::Twitch, ""));
+    }
+
+    #[test]
+    fn a_channel_can_be_taken_back_and_the_list_names_what_is_left() {
+        let mut h = Hidden::default();
+        h.add(Platform::Twitch, "amy");
+        h.add(Platform::Kick, "bob");
+        assert!(
+            !h.remove(Platform::Kick, "amy"),
+            "kick's amy was never hidden"
+        );
+        assert!(h.remove(Platform::Twitch, "AMY"));
+        assert!(!h.remove(Platform::Twitch, "amy"));
+        assert_eq!(h.list(), vec![(Platform::Kick, "bob".to_string())]);
     }
 
     #[test]

@@ -47,6 +47,8 @@ pub(crate) enum Msg {
     },
     /// these local follows are on the account now (or never could be): off the device list.
     LocalMoved(Vec<String>),
+    /// these locally hidden channels are hidden on the account now (or never could be): off the device list.
+    HiddenMoved(Vec<(Platform, String)>),
     /// the server hid this followed channel's event lines: they leave the mentions tab.
     EventsHidden {
         platform: Platform,

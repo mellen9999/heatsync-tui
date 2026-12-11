@@ -293,6 +293,7 @@ pub(crate) fn drain(app: &mut App) {
                 app.status = Some(crate::localfollow::follow(app, &id, &name));
             }
             Msg::LocalMoved(gone) => crate::localfollow::moved(app, gone),
+            Msg::HiddenMoved(gone) => crate::eventhide::moved(app, gone),
             Msg::EventsHidden { platform, channel } => {
                 crate::eventhide::hidden(app, platform, &channel)
             }
