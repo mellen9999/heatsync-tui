@@ -161,3 +161,31 @@ fn one_feed_held_among_several_names_that_feed_and_is_not_a_refusal() {
         format!("tw: {}", tr("input.notice_msg_rejected"))
     );
 }
+
+#[test]
+fn two_feeds_on_one_platform_are_named_by_room_in_the_row_note() {
+    use heatsync_core::SendLeg;
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "me_tw", WORDS, 1);
+    let leg = |p, room: &str, mark| SendLeg {
+        platform: p,
+        channel: room.into(),
+        user: "me".into(),
+        mark,
+    };
+    m.extra.send_legs = vec![
+        leg(Platform::Twitch, "xqc", Some(SendMark::Pending)),
+        leg(Platform::Twitch, "poke", Some(SendMark::Pending)),
+        leg(Platform::Kick, "xqc", None),
+    ];
+    crate::sendfan::refresh(&mut m);
+    assert_eq!(m.extra.send_note, "out on tw:xqc+tw:poke");
+    m.extra.send_legs[1].mark = Some(SendMark::Refused("slow mode".into()));
+    crate::sendfan::refresh(&mut m);
+    let Some(SendMark::Refused(why)) = &m.extra.send else {
+        panic!("a refusal")
+    };
+    assert!(
+        why.contains("tw:poke") && !why.contains("tw refused"),
+        "{why}"
+    );
+}

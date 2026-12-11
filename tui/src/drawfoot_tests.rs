@@ -242,3 +242,20 @@ fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at()
     // the feed's own key keeps its `@`: it is what subscribes and what is saved
     assert_eq!(a.channels[2].name, "@drdisrespect");
 }
+
+#[test]
+fn the_box_tag_numbers_a_platform_the_tab_holds_twice_and_names_where_the_line_goes() {
+    let mut a = app();
+    a.channels[0].extra = vec![(Platform::Twitch, "poke".into())];
+    a.mode = InputMode::Insert;
+    // an untouched tab sends to its one channel: the first
+    assert!(row(&a, 80).contains("xqc·tw1 "), "{}", row(&a, 80));
+    // both on: both named
+    assert!(a.channels[0].toggle_send("twitch:poke", true, &[], &|_, _| false));
+    assert!(row(&a, 80).contains("xqc·tw1+tw2 "), "{}", row(&a, 80));
+    // a lone channel of its platform stays bare
+    let mut b = app();
+    b.channels[0].extra = vec![(Platform::Kick, "xqc".into())];
+    b.mode = InputMode::Insert;
+    assert!(row(&b, 80).contains("xqc·tw "), "{}", row(&b, 80));
+}

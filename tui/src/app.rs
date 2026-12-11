@@ -23,18 +23,29 @@ pub(crate) enum Feed {
     },
 }
 
+/// which channel of a tab a slot edit works on.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Slot {
+    /// the first channel of a platform (`t` `k` `y`): retype it, or add one when the tab has none.
+    Of(Platform),
+    /// the channel at this place in the tab (0 = the primary): retype it, empty takes it out.
+    At(usize),
+    /// one more channel, typed like the join prompt.
+    New,
+}
+
 /// modes: switch channels in Normal, type a message in Insert, pick a live channel
 /// in Pick, or manage channels rover-style in Manage. SlotPick/SlotEdit
-/// are Manage sub-modes: pick one of the t/k/y source slots, then retype it.
+/// are Manage sub-modes: pick one of a tab's channels (t/k/y, a number, or `+`), then retype it.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum InputMode {
     Normal,
     Insert,
     Manage,
-    /// e pressed in Manage — waiting for t/k/y to choose which slot to edit.
+    /// e pressed in Manage — waiting for t/k/y, a number or `+` to choose which channel to edit.
     SlotPick,
-    /// typing a new name for one platform slot of the row under the cursor.
-    SlotEdit(Platform),
+    /// typing a new name for one channel of the row under the cursor, or a new channel to add.
+    SlotEdit(Slot),
     /// the live-channel picker (`o`).
     Pick,
     /// the message cursor (`v`): move through scrollback, reply, yank, delete.

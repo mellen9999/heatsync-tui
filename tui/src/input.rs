@@ -3,11 +3,11 @@ use crate::feed::{spawn_emote_fetch, spawn_history, spawn_pin};
 use crate::net::Sub;
 use crate::pager::Step;
 use crate::{hsauth, key, modcmd, net, picker, special, talk};
-use crate::{parse_sub, parse_tab, save_state, yt_name};
+use crate::{parse_sub, save_state};
 use crossterm::event::{KeyCode, KeyModifiers};
 use heatsync_core::complete::Completion;
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::{clip, edit, layout, scroll, slash, TabKind};
+use heatsync_core::{clip, edit, scroll, slash, TabKind};
 use heatsync_core::{Channel, Message, Platform};
 use std::time::Instant;
 
@@ -130,27 +130,10 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                 _ => {}
             }
         }
-        // which of the row's t/k/y source slots to edit.
-        InputMode::SlotPick => match k.code {
-            KeyCode::Esc | KeyCode::Char('q') => app.mode = InputMode::Manage,
-            KeyCode::Char('t') => slot_open(app, Platform::Twitch),
-            KeyCode::Char('k') => slot_open(app, Platform::Kick),
-            KeyCode::Char('y') => slot_open(app, Platform::Youtube),
-            _ => {}
-        },
+        // which of the row's source slots to edit, or `+` for another channel.
+        InputMode::SlotPick => crate::slots::pick_key(app, k),
         // retype one slot's name; enter applies, empty clears, esc backs out.
-        InputMode::SlotEdit(p) => match k.code {
-            KeyCode::Esc => {
-                app.mode = InputMode::SlotPick;
-                app.input.clear();
-            }
-            KeyCode::Enter => slot_apply(app, p),
-            KeyCode::Backspace => {
-                app.input.pop();
-            }
-            KeyCode::Char(c) => app.input.push(c),
-            _ => {}
-        },
+        InputMode::SlotEdit(slot) => crate::slots::edit_key(app, k, slot),
         InputMode::Normal => return normal_key(app, k),
     }
     Flow::Continue
@@ -553,7 +536,7 @@ fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
 /// open (or focus, if already open) a tab by `name` / `kick:name` /
 /// `yt:id`, or a `+`-joined merge of several. an explicit add: it persists.
 pub(crate) fn open_channel(app: &mut App, tok: &str) {
-    let subs = parse_tab(tok);
+    let (subs, mut full) = crate::parse_tab_capped(tok);
     let Some((platform, name)) = subs.first().cloned() else {
         return;
     };
@@ -561,19 +544,34 @@ pub(crate) fn open_channel(app: &mut App, tok: &str) {
     // doesn't have yet merge into it — `kick:a` open, then `kick:a+yt:x`
     // typed, and the existing tab becomes the merge instead of a dead focus.
     if let Some(i) = app.channels.iter().position(|c| c.matches(platform, &name)) {
-        let fresh: Vec<Sub> = subs
+        let mut held: Vec<Platform> = app.channels[i].subs().map(|(p, _)| p).collect();
+        let mut fresh: Vec<Sub> = Vec::new();
+        for (p, n) in subs
             .into_iter()
             .filter(|(p, n)| !app.channels[i].matches(*p, n))
-            .collect();
+        {
+            if heatsync_core::tablegs::room_for(&held, p) {
+                held.push(p);
+                fresh.push((p, n));
+            } else if full.is_none() {
+                full = Some(crate::tab_full(&held, p));
+            }
+        }
         for (p, n) in &fresh {
             start_sub(app, *p, n);
         }
         app.channels[i].extra.extend(fresh);
         app.focus = i;
+        if full.is_some() {
+            app.status = full;
+        }
         save_state(app);
         return;
     }
     add_tab(app, &subs);
+    if full.is_some() {
+        app.status = full;
+    }
     save_state(app);
 }
 
@@ -593,77 +591,9 @@ pub(crate) fn add_tab(app: &mut App, subs: &[Sub]) {
     app.focus = app.channels.len() - 1;
 }
 
-/// `/share`: copy the open channels as a heatsync.org/m/ link and show it.
-/// youtube legs are left out: here they are live video ids, the link wants
-/// handles or channel ids.
-fn share_layout(app: &mut App) {
-    let tabs: Vec<layout::Tab> = app
-        .channels
-        .iter()
-        .map(|c| {
-            let mut t = layout::Tab::default();
-            for (p, n) in c.subs() {
-                let n = Some(n.to_ascii_lowercase());
-                match p {
-                    Platform::Twitch => t.twitch = t.twitch.take().or(n),
-                    Platform::Kick => t.kick = t.kick.take().or(n),
-                    Platform::Youtube => {}
-                }
-            }
-            t
-        })
-        .collect();
-    let l = layout::build(&tabs);
-    if l.is_empty() {
-        app.status = Some(tr("input.status_share_none").into());
-        return;
-    }
-    let link = format!("https://heatsync.org/m/{l}");
-    app.status = Some(match clip::copy(&link) {
-        Ok(via) => trf("input.status_copied", &[("via", via), ("link", &link)]),
-        Err(e) => format!("{e} — {link}"),
-    });
-}
-
-/// `/layout <link>`: open every channel in a share link. a tab with several
-/// platforms becomes one merged tab; already-open ones just focus/merge.
-fn open_layout(app: &mut App, link: &str) {
-    let tabs = layout::parse(link);
-    if tabs.is_empty() {
-        app.status = Some(tr("input.status_layout_empty").into());
-        return;
-    }
-    let mut yt = 0;
-    let mut opened = 0;
-    for t in &tabs {
-        let mut specs: Vec<String> = Vec::new();
-        if let Some(n) = &t.twitch {
-            specs.push(n.clone());
-        }
-        if let Some(n) = &t.kick {
-            specs.push(format!("kick:{n}"));
-        }
-        if t.youtube.is_some() {
-            yt += 1;
-        }
-        if !specs.is_empty() {
-            open_channel(app, &specs.join("+"));
-            opened += 1;
-        }
-    }
-    app.status = Some(match (opened, yt) {
-        (0, _) => tr("input.status_layout_yt_only").into(),
-        (n, 0) => trf("input.status_layout_opened", &[("n", &n.to_string())]),
-        (n, y) => trf(
-            "input.status_layout_skipped",
-            &[("n", &n.to_string()), ("y", &y.to_string())],
-        ),
-    });
-}
-
 /// subscribe one source over the live WS and start its emote + history fetches
 /// (shared by open, merge-upgrade, and slot edits).
-fn start_sub(app: &App, p: Platform, n: &str) {
+pub(crate) fn start_sub(app: &App, p: Platform, n: &str) {
     if let Some(out) = &app.out {
         let _ = out.send(net::Outbound::Join {
             platform: p,
@@ -675,109 +605,6 @@ fn start_sub(app: &App, p: Platform, n: &str) {
         spawn_history(&app.hist_tx, p, n.to_string());
         spawn_pin(&app.pin_tx, p, n.to_string());
     }
-}
-
-/// the first source of platform `p` feeding `ch` — what the t/k/y slot shows.
-pub(crate) fn slot_of(ch: &Channel, p: Platform) -> Option<String> {
-    ch.subs().find(|(q, _)| *q == p).map(|(_, n)| n.to_string())
-}
-
-/// begin editing one platform slot of the row under the Manage cursor,
-/// prefilled with its current name so a tweak doesn't mean retyping.
-fn slot_open(app: &mut App, p: Platform) {
-    if app.channels.is_empty() {
-        app.mode = InputMode::Manage;
-        return;
-    }
-    let i = app.manage_cursor.min(app.channels.len() - 1);
-    app.input = slot_of(&app.channels[i], p).unwrap_or_default();
-    app.mode = InputMode::SlotEdit(p);
-}
-
-/// apply a slot edit: empty input clears the slot, a new name swaps the
-/// subscription in place, a name on an empty slot merges it in. the last
-/// remaining source can't be cleared — that's what x (leave) is for.
-fn slot_apply(app: &mut App, p: Platform) {
-    let raw = app.input.trim().to_string();
-    app.input.clear();
-    app.mode = InputMode::Manage;
-    if app.channels.is_empty() {
-        return;
-    }
-    // a pasted youtube url still means its video id or handle, same as the join prompt.
-    let new = match p {
-        Platform::Youtube if !raw.is_empty() => yt_name(&raw),
-        _ => raw,
-    };
-    let i = app.manage_cursor.min(app.channels.len() - 1);
-    let old = slot_of(&app.channels[i], p);
-    if old.as_deref().is_some_and(|o| o.eq_ignore_ascii_case(&new)) {
-        return; // unchanged
-    }
-    if new.is_empty() {
-        let Some(old) = old else { return };
-        let ch = &mut app.channels[i];
-        if ch.extra.is_empty() {
-            app.status = Some(tr("input.status_last_source").to_string());
-            return;
-        }
-        if ch.platform == p {
-            // clearing the primary promotes the next source to lead the tab.
-            let (np, nn) = ch.extra.remove(0);
-            ch.platform = np;
-            ch.name = nn;
-        } else if let Some(j) = ch.extra.iter().position(|(q, _)| *q == p) {
-            ch.extra.remove(j);
-        }
-        if let Some(out) = &app.out {
-            let _ = out.send(net::Outbound::Part {
-                platform: p,
-                channel: old,
-            });
-        }
-        save_state(app);
-        return;
-    }
-    // duplicate guards: same source twice in one tab, or open in another tab
-    // (inbound lines route to the first matching tab — a dupe would shadow it).
-    if app.channels[i].matches(p, &new) {
-        app.status = Some(trf(
-            "input.status_dup_here",
-            &[("src", &format!("{}:{new}", p.tag()))],
-        ));
-        return;
-    }
-    if app
-        .channels
-        .iter()
-        .enumerate()
-        .any(|(j, c)| j != i && c.matches(p, &new))
-    {
-        app.status = Some(trf(
-            "input.status_dup_other",
-            &[("src", &format!("{}:{new}", p.tag()))],
-        ));
-        return;
-    }
-    match old {
-        Some(old) => {
-            if let Some(out) = &app.out {
-                let _ = out.send(net::Outbound::Part {
-                    platform: p,
-                    channel: old,
-                });
-            }
-            let ch = &mut app.channels[i];
-            if ch.platform == p {
-                ch.name = new.clone();
-            } else if let Some(j) = ch.extra.iter().position(|(q, _)| *q == p) {
-                ch.extra[j].1 = new.clone();
-            }
-        }
-        None => app.channels[i].extra.push((p, new.clone())),
-    }
-    start_sub(app, p, &new);
-    save_state(app);
 }
 
 /// leave the channel under the Manage cursor.
@@ -1019,12 +846,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         }
         slash::Cmd::Share => {
             app.line.accept();
-            share_layout(app);
+            crate::tablink::share(app);
             return Flow::Continue;
         }
         slash::Cmd::Layout(l) => {
             app.line.accept();
-            open_layout(app, &l);
+            crate::tablink::open(app, &l);
             return Flow::Continue;
         }
         slash::Cmd::Help(word) => {
@@ -1068,7 +895,8 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     }
     // /ban /unban /timeout /delete: twitch no longer runs these as chat text,
     // so they go through heatsync as real mod actions.
-    if let Some(p) = modcmd::parse(&text, |u| last_id_of(app, u)) {
+    let room = mod_room(app, None).ok();
+    if let Some(p) = modcmd::parse(&text, |u| last_id_of(app, u, room.as_ref())) {
         run_mod(app, p);
         return Flow::Continue;
     }
@@ -1655,8 +1483,46 @@ fn run_mod(app: &mut App, parsed: modcmd::Parsed) {
     run_mod_from(app, parsed, true)
 }
 
-/// `from_composer`: the action was typed in the composer, so a start clears it.
+/// `from_composer`: the action was typed in the composer, so a start clears it. it acts in the channel the line
+/// would be sent to; one run from a row (`run_mod_in`) acts in the channel the row was said in.
 fn run_mod_from(app: &mut App, parsed: modcmd::Parsed, from_composer: bool) {
+    run_mod_in(app, parsed, from_composer, None)
+}
+
+/// where a mod action acts. `row` = the room a row was said in (a mod action on that line acts there, never in
+/// the tab's lead channel). none = typed in the box: the one channel the line would go to, and with several on
+/// there is no one to pick, so it asks for one.
+fn mod_room(app: &App, row: Option<&(Platform, String)>) -> Result<(Platform, String), String> {
+    if let Some(r) = row {
+        return Ok(r.clone());
+    }
+    let Some(ch) = app.channels.get(app.focus) else {
+        return Err(String::new());
+    };
+    if !ch.merged() {
+        return Ok((ch.platform, ch.name.clone()));
+    }
+    match legs_here(app, ch, None)[..] {
+        [(p, n)] => Ok((p, n.to_string())),
+        _ => Err(tr("input.status_mod_many").to_string()),
+    }
+}
+
+/// the room a row was said in: its own, or (a line that names none, history) its platform's first channel here.
+fn row_room(ch: &heatsync_core::Channel, m: &Message) -> Option<(Platform, String)> {
+    let room = match m.extra.channel.as_str() {
+        "" => crate::slots::slot_of(ch, m.platform)?,
+        r => r.to_string(),
+    };
+    Some((m.platform, room))
+}
+
+fn run_mod_in(
+    app: &mut App,
+    parsed: modcmd::Parsed,
+    from_composer: bool,
+    row: Option<(Platform, String)>,
+) {
     let (action, target) = match parsed {
         modcmd::Parsed::Usage(u) => {
             app.status = Some(u.into()); // keep the draft so it can be fixed
@@ -1664,14 +1530,17 @@ fn run_mod_from(app: &mut App, parsed: modcmd::Parsed, from_composer: bool) {
         }
         modcmd::Parsed::Run(a, t) => (a, t),
     };
-    let (platform, name) = {
-        let c = &app.channels[app.focus];
-        (c.platform, c.name.clone())
-    };
     if matches!(app.feed, Feed::Mock(_)) {
         app.status = Some(tr("input.status_demo_mod").into());
         return;
     }
+    let (platform, name) = match mod_room(app, row.as_ref()) {
+        Ok(r) => r,
+        Err(why) => {
+            app.status = Some(why);
+            return;
+        }
+    };
     match platform {
         Platform::Twitch => {}
         Platform::Kick => {
@@ -1697,13 +1566,20 @@ fn run_mod_from(app: &mut App, parsed: modcmd::Parsed, from_composer: bool) {
     });
 }
 
-/// the newest message id this user has in the focused tab (for `/delete <user>`).
-fn last_id_of(app: &App, user: &str) -> Option<String> {
+/// the newest message id this user has in the focused tab (for `/delete <user>`), in the room the action acts
+/// in when the tab names one.
+fn last_id_of(app: &App, user: &str, room: Option<&(Platform, String)>) -> Option<String> {
     app.channels
         .get(app.focus)?
         .messages
         .iter()
         .rev()
+        .filter(|m| {
+            room.is_none_or(|(p, r)| {
+                m.platform == *p
+                    && (m.extra.channel.is_empty() || m.extra.channel.eq_ignore_ascii_case(r))
+            })
+        })
         .find(|m| m.user.eq_ignore_ascii_case(user) && m.id.is_some())
         .and_then(|m| m.id.clone())
 }
@@ -1927,11 +1803,15 @@ fn cursor_yank(app: &mut App) {
 
 /// `d`: delete the line (a mod action) — only when it has an id.
 fn cursor_delete(app: &mut App) {
-    match cursor_line(app).and_then(|m| m.id.clone()) {
-        Some(id) => run_mod_from(
+    // the line's own room: a delete never lands in some other channel of the tab
+    let line = cursor_line(app)
+        .and_then(|m| Some((m.id.clone()?, row_room(app.channels.get(app.focus)?, m)?)));
+    match line {
+        Some((id, room)) => run_mod_in(
             app,
             modcmd::Parsed::Run(hsauth::ModAction::Delete, id),
             false,
+            Some(room),
         ),
         None => app.status = Some(tr("input.status_cant_delete").into()),
     }
@@ -1950,7 +1830,7 @@ mod alt_tests {
             M::Insert,
             M::Manage,
             M::SlotPick,
-            M::SlotEdit(Platform::Twitch),
+            M::SlotEdit(crate::app::Slot::Of(Platform::Twitch)),
             M::Pick,
             M::Cursor,
             M::Emotes,
@@ -1973,7 +1853,10 @@ mod alt_tests {
                 );
             }
         }
-        for mode in [M::Insert, M::SlotEdit(Platform::Twitch)] {
+        for mode in [
+            M::Insert,
+            M::SlotEdit(crate::app::Slot::Of(Platform::Twitch)),
+        ] {
             let mut a = crate::special::tests::app();
             a.mode = mode;
             for c in ['A', 'W', 'D'] {

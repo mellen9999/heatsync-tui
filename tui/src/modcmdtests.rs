@@ -138,3 +138,134 @@ fn the_demo_never_sends_a_mod_action() {
     );
     assert_eq!(a.status.as_deref(), Some(tr("input.status_demo_mod")));
 }
+
+/// a live tab `room` on twitch with a second twitch channel and a kick one, a login on `fake`.
+fn crowd(fake: &std::sync::Arc<Fake>) -> App {
+    let mut a = live(Platform::Twitch, Some(fake));
+    let ch = a.focus;
+    a.channels[ch].extra = vec![
+        (Platform::Twitch, "other".into()),
+        (Platform::Kick, "kk".into()),
+    ];
+    a
+}
+
+fn said(platform: Platform, room: &str) -> heatsync_core::Message {
+    let mut m = heatsync_core::Message {
+        platform,
+        user: String::new(),
+        text: String::new(),
+        color: None,
+        badges: Vec::new(),
+        reply_to: None,
+        id: Some(ID.into()),
+        gone: None,
+        note: None,
+        emotes: None,
+        tags: Vec::new(),
+        extra: Default::default(),
+        uid: None,
+        heat: 0.0,
+    };
+    m.extra.channel = room.into();
+    m
+}
+
+#[test]
+fn a_delete_on_a_row_acts_in_the_room_that_row_was_said_in() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = crowd(&f);
+    let ch = &a.channels[a.focus];
+    let room = row_room(ch, &said(Platform::Twitch, "other"));
+    run_mod_in(
+        &mut a,
+        modcmd::Parsed::Run(ModAction::Delete, ID.into()),
+        false,
+        room,
+    );
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    let seen = f.seen.lock().unwrap();
+    assert_eq!(
+        seen[0].3.as_ref().unwrap()["channel"],
+        "other",
+        "not the tab's lead room"
+    );
+}
+
+#[test]
+fn a_row_that_names_no_room_is_its_platforms_first_channel_here() {
+    let f = Fake::new(vec![]);
+    let a = crowd(&f);
+    let ch = &a.channels[a.focus];
+    assert_eq!(
+        row_room(ch, &said(Platform::Twitch, "")),
+        Some((Platform::Twitch, "room".into()))
+    );
+    assert_eq!(
+        row_room(ch, &said(Platform::Kick, "")),
+        Some((Platform::Kick, "kk".into()))
+    );
+    assert_eq!(row_room(ch, &said(Platform::Youtube, "")), None);
+}
+
+#[test]
+fn a_delete_on_a_kick_row_never_runs_in_the_twitch_room() {
+    // no replies queued: a request would panic the fake
+    let f = Fake::new(vec![]);
+    let mut a = crowd(&f);
+    let room = row_room(&a.channels[a.focus], &said(Platform::Kick, "kk"));
+    run_mod_in(
+        &mut a,
+        modcmd::Parsed::Run(ModAction::Delete, ID.into()),
+        false,
+        room,
+    );
+    assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_kick")));
+    assert!(f.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_typed_ban_acts_where_the_line_would_go_and_asks_for_one_when_it_would_go_to_several() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = crowd(&f);
+    // an untouched tab sends to its one channel: the ban is there
+    run_mod_from(
+        &mut a,
+        modcmd::Parsed::Run(ModAction::Ban, "troll".into()),
+        true,
+    );
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert_eq!(
+        f.seen.lock().unwrap()[0].3.as_ref().unwrap()["channel"],
+        "room"
+    );
+    // the line goes to two channels: no request, one plain line
+    let ch = a.focus;
+    assert!(a.channels[ch].toggle_send("twitch:other", true, &[], &|_, _| false));
+    run_mod_from(
+        &mut a,
+        modcmd::Parsed::Run(ModAction::Ban, "troll".into()),
+        true,
+    );
+    assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_many")));
+    assert_eq!(f.seen.lock().unwrap().len(), 1, "no second request");
+}
+
+#[test]
+fn a_typed_delete_by_name_finds_that_users_line_in_the_room_it_acts_in() {
+    let f = Fake::new(vec![]);
+    let mut a = crowd(&f);
+    let ch = a.focus;
+    for (room, id) in [("room", "id-room"), ("other", "id-other")] {
+        let mut m = said(Platform::Twitch, room);
+        m.user = "troll".into();
+        m.id = Some(id.into());
+        a.channels[ch].record(m, 1);
+    }
+    let here = (Platform::Twitch, "room".to_string());
+    assert_eq!(
+        last_id_of(&a, "troll", Some(&here)).as_deref(),
+        Some("id-room")
+    );
+    assert_eq!(last_id_of(&a, "troll", None).as_deref(), Some("id-other"));
+}

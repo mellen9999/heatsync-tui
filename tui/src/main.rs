@@ -81,11 +81,13 @@ mod sendmark;
 mod sharedname;
 #[cfg(test)]
 mod sharedtests;
+mod slots;
 mod social;
 mod special;
 mod streamrow;
 mod stv;
 mod tablabel;
+mod tablink;
 mod tablist;
 mod tabwin;
 #[cfg(test)]
@@ -631,6 +633,12 @@ pub(crate) fn persisted(app: &App) -> config::Config {
 /// names never contain spaces, so `a kick:a` typed in the join prompt means
 /// the same merge.
 pub(crate) fn parse_tab(tok: &str) -> Vec<Sub> {
+    parse_tab_capped(tok).0
+}
+
+/// `parse_tab`, and the words for the first source left out for the cap a tab holds (`tablegs`: six
+/// channels, two of them youtube). the first ones typed stay.
+pub(crate) fn parse_tab_capped(tok: &str) -> (Vec<Sub>, Option<String>) {
     let mut subs: Vec<Sub> = Vec::new();
     for part in tok
         .split(|c: char| c == '+' || c.is_whitespace())
@@ -645,7 +653,31 @@ pub(crate) fn parse_tab(tok: &str) -> Vec<Sub> {
             subs.push(s);
         }
     }
-    subs
+    let mut held: Vec<Platform> = Vec::new();
+    let mut refused = None;
+    subs.retain(|(p, _)| {
+        let fits = heatsync_core::tablegs::room_for(&held, *p);
+        if fits {
+            held.push(*p);
+        } else if refused.is_none() {
+            refused = Some(tab_full(&held, *p));
+        }
+        fits
+    });
+    (subs, refused)
+}
+
+/// the words for a source a full tab turned away: the tab holds six channels, two of them youtube.
+pub(crate) fn tab_full(held: &[Platform], refused: Platform) -> String {
+    use heatsync_core::tablegs::{MAX_LEGS, MAX_YOUTUBE_LEGS};
+    if held.len() < MAX_LEGS && refused == Platform::Youtube {
+        trf(
+            "input.status_tab_yt_full",
+            &[("n", &MAX_YOUTUBE_LEGS.to_string())],
+        )
+    } else {
+        trf("input.status_tab_full", &[("n", &MAX_LEGS.to_string())])
+    }
 }
 
 pub(crate) fn parse_sub(tok: &str) -> Sub {
@@ -953,6 +985,29 @@ mod spec_tests {
             parse_tab("  nl_kripp  +  kick:nl_kripp "),
             want[..2].to_vec()
         );
+    }
+
+    #[test]
+    fn a_tab_holds_six_channels_two_of_them_youtube_and_says_so() {
+        let (subs, said) = parse_tab_capped("a+b+c+d+e+f");
+        assert_eq!((subs.len(), said), (6, None));
+        let (subs, said) = parse_tab_capped("a+b+c+d+e+f+g");
+        assert_eq!(subs.len(), 6);
+        assert!(said.is_some_and(|w| w.contains('6')), "the cap is named");
+        let (subs, said) = parse_tab_capped("a+yt:@x+yt:@y+yt:@z+kick:k");
+        let platforms: Vec<_> = subs.iter().map(|s| s.0).collect();
+        assert_eq!(
+            platforms,
+            [
+                Platform::Twitch,
+                Platform::Youtube,
+                Platform::Youtube,
+                Platform::Kick
+            ]
+        );
+        assert!(said.is_some_and(|w| w.contains('2')), "two youtube at most");
+        // the same channel twice is one
+        assert_eq!(parse_tab("a+A+a").len(), 1);
     }
 
     #[test]

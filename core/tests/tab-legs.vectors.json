@@ -1,0 +1,994 @@
+{
+  "about": [
+    "the channels a chat tab holds, one rule for every app (phase 0 of multi-channel tabs). a synced tab entry has the primary legs twitch, kick, youtube",
+    "and may carry more: an ordered array of extra legs, each an object with exactly one key of twitch | kick | youtube, valued like that platform's primary.",
+    "legs = the ordered leg keys of an entry (primaries in twitch, kick, youtube order, then more as written); a key is platform:normalized, a login lowercased,",
+    "a youtube handle as @lowercase, a channel id as is. an extra equal to a primary or an earlier extra, a malformed item and anything past the caps (6 legs, 2 youtube) is dropped.",
+    "clean = the canonical more a writer sends (always an array). link = the extra segments of a /m/ link (t2:x k2:x y2:x; the digit counts that platform's legs, 2 = its second).",
+    "code = which platform a link code names as an extra's, value = a link value as read (blank = not a leg). layouts = a link and the tabs it opens, in synced shape (primaries as the link carries them).",
+    "old = what a parser that only knows t, k and y opens from the same link (it reads three segments a tab and skips the codes it does not know)."
+  ],
+  "legs": [
+    {
+      "name": "a tab with no extras is its primaries in twitch, kick, youtube order",
+      "entry": {
+        "youtube": "lofigirl",
+        "kick": "b",
+        "twitch": "a"
+      },
+      "want": [
+        "twitch:a",
+        "kick:b",
+        "youtube:@lofigirl"
+      ]
+    },
+    {
+      "name": "extras follow the primaries in the order written",
+      "entry": {
+        "twitch": "a",
+        "kick": "b",
+        "more": [
+          {
+            "kick": "c"
+          },
+          {
+            "twitch": "d"
+          },
+          {
+            "kick": "e"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:b",
+        "kick:c",
+        "twitch:d",
+        "kick:e"
+      ]
+    },
+    {
+      "name": "a login is compared lowercased and trimmed",
+      "entry": {
+        "twitch": "Xqc",
+        "more": [
+          {
+            "twitch": " XQC "
+          },
+          {
+            "twitch": "forsen"
+          }
+        ]
+      },
+      "want": [
+        "twitch:xqc",
+        "twitch:forsen"
+      ]
+    },
+    {
+      "name": "an extra equal to a primary is dropped",
+      "entry": {
+        "twitch": "a",
+        "kick": "b",
+        "more": [
+          {
+            "kick": "B"
+          },
+          {
+            "twitch": "a"
+          },
+          {
+            "kick": "c"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:b",
+        "kick:c"
+      ]
+    },
+    {
+      "name": "an extra equal to an earlier extra is dropped",
+      "entry": {
+        "kick": "b",
+        "more": [
+          {
+            "twitch": "x"
+          },
+          {
+            "twitch": "X"
+          },
+          {
+            "kick": "y"
+          },
+          {
+            "kick": "y"
+          }
+        ]
+      },
+      "want": [
+        "kick:b",
+        "twitch:x",
+        "kick:y"
+      ]
+    },
+    {
+      "name": "the same name on two platforms is two legs",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "kick": "a"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:a"
+      ]
+    },
+    {
+      "name": "an extra with no primary of its platform is a leg",
+      "entry": {
+        "kick": "b",
+        "more": [
+          {
+            "twitch": "a"
+          }
+        ]
+      },
+      "want": [
+        "kick:b",
+        "twitch:a"
+      ]
+    },
+    {
+      "name": "a youtube handle, an @handle and a live url are one channel",
+      "entry": {
+        "youtube": "lofigirl",
+        "more": [
+          {
+            "youtube": "@LofiGirl"
+          },
+          {
+            "youtube": "https://www.youtube.com/@lofigirl/live"
+          }
+        ]
+      },
+      "want": [
+        "youtube:@lofigirl"
+      ]
+    },
+    {
+      "name": "a youtube channel id is compared as it is, case sensitive",
+      "entry": {
+        "youtube": "UCSJ4gkVC6NrvII8umztf0Ow",
+        "more": [
+          {
+            "youtube": "ucsj4gkvc6nrvii8umztf0ow"
+          },
+          {
+            "youtube": "https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live"
+          }
+        ]
+      },
+      "want": [
+        "youtube:UCSJ4gkVC6NrvII8umztf0Ow",
+        "youtube:@ucsj4gkvc6nrvii8umztf0ow"
+      ]
+    },
+    {
+      "name": "a youtube extra equal to the primary by handle in a url is dropped",
+      "entry": {
+        "youtube": "https://www.youtube.com/@lofigirl/live",
+        "more": [
+          {
+            "youtube": "lofigirl"
+          },
+          {
+            "youtube": "other"
+          }
+        ]
+      },
+      "want": [
+        "youtube:@lofigirl",
+        "youtube:@other"
+      ]
+    },
+    {
+      "name": "at most 2 youtube legs, primary included",
+      "entry": {
+        "youtube": "a",
+        "more": [
+          {
+            "youtube": "b"
+          },
+          {
+            "youtube": "c"
+          },
+          {
+            "twitch": "t"
+          }
+        ]
+      },
+      "want": [
+        "youtube:@a",
+        "youtube:@b",
+        "twitch:t"
+      ]
+    },
+    {
+      "name": "a tab with 6 legs takes no more",
+      "entry": {
+        "twitch": "a",
+        "kick": "b",
+        "more": [
+          {
+            "twitch": "c"
+          },
+          {
+            "twitch": "d"
+          },
+          {
+            "kick": "e"
+          },
+          {
+            "kick": "f"
+          },
+          {
+            "kick": "g"
+          },
+          {
+            "twitch": "h"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:b",
+        "twitch:c",
+        "twitch:d",
+        "kick:e",
+        "kick:f"
+      ]
+    },
+    {
+      "name": "a dropped repeat does not use up a slot",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "twitch": "a"
+          },
+          {
+            "twitch": "a"
+          },
+          {
+            "kick": "b"
+          },
+          {
+            "kick": "c"
+          },
+          {
+            "kick": "d"
+          },
+          {
+            "kick": "e"
+          },
+          {
+            "kick": "f"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:b",
+        "kick:c",
+        "kick:d",
+        "kick:e",
+        "kick:f"
+      ]
+    },
+    {
+      "name": "an item with two keys is malformed",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "twitch": "b",
+            "kick": "c"
+          },
+          {
+            "kick": "d"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:d"
+      ]
+    },
+    {
+      "name": "an item with no key, an unknown platform or a non-string value is malformed",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {},
+          {
+            "mixer": "x"
+          },
+          {
+            "twitch": 7
+          },
+          {
+            "twitch": null
+          },
+          {
+            "kick": {
+              "x": 1
+            }
+          },
+          {
+            "kick": "ok"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:ok"
+      ]
+    },
+    {
+      "name": "an item that is not an object is malformed",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          "b",
+          3,
+          null,
+          [
+            "twitch",
+            "c"
+          ],
+          {
+            "kick": "ok"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:ok"
+      ]
+    },
+    {
+      "name": "a value that is not shaped like its platform is malformed",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "twitch": "@x"
+          },
+          {
+            "twitch": "x-y"
+          },
+          {
+            "twitch": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "kick": "has space"
+          },
+          {
+            "youtube": "a b"
+          },
+          {
+            "youtube": "https://example.com/@x"
+          },
+          {
+            "kick": "x-y"
+          }
+        ]
+      },
+      "want": [
+        "twitch:a",
+        "kick:x-y"
+      ]
+    },
+    {
+      "name": "more that is not an array is no extras",
+      "entry": {
+        "twitch": "a",
+        "more": {
+          "kick": "b"
+        }
+      },
+      "want": [
+        "twitch:a"
+      ]
+    },
+    {
+      "name": "an extra with no primary at all is still a leg",
+      "entry": {
+        "more": [
+          {
+            "kick": "b"
+          }
+        ]
+      },
+      "want": [
+        "kick:b"
+      ]
+    }
+  ],
+  "clean": [
+    {
+      "name": "no extras is an empty array",
+      "entry": {
+        "twitch": "a"
+      },
+      "want": []
+    },
+    {
+      "name": "extras as they are, logins lowercased",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "kick": "B"
+          },
+          {
+            "twitch": "C"
+          }
+        ]
+      },
+      "want": [
+        {
+          "kick": "b"
+        },
+        {
+          "twitch": "c"
+        }
+      ]
+    },
+    {
+      "name": "repeats, malformed items and the cap are trimmed",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "twitch": "A"
+          },
+          {
+            "kick": "b",
+            "twitch": "x"
+          },
+          {
+            "kick": "c"
+          },
+          {
+            "kick": "c"
+          },
+          {
+            "kick": "d"
+          },
+          {
+            "kick": "e"
+          },
+          {
+            "kick": "f"
+          },
+          {
+            "kick": "g"
+          }
+        ]
+      },
+      "want": [
+        {
+          "kick": "c"
+        },
+        {
+          "kick": "d"
+        },
+        {
+          "kick": "e"
+        },
+        {
+          "kick": "f"
+        },
+        {
+          "kick": "g"
+        }
+      ]
+    },
+    {
+      "name": "a youtube extra keeps its spelling, the id its case",
+      "entry": {
+        "kick": "k",
+        "more": [
+          {
+            "youtube": "UCSJ4gkVC6NrvII8umztf0Ow"
+          },
+          {
+            "youtube": "@LofiGirl"
+          },
+          {
+            "youtube": "third"
+          }
+        ]
+      },
+      "want": [
+        {
+          "youtube": "UCSJ4gkVC6NrvII8umztf0Ow"
+        },
+        {
+          "youtube": "@LofiGirl"
+        }
+      ]
+    },
+    {
+      "name": "an extra that repeats the primary youtube in another spelling is dropped",
+      "entry": {
+        "youtube": "lofigirl",
+        "more": [
+          {
+            "youtube": "https://www.youtube.com/@LofiGirl"
+          },
+          {
+            "youtube": "UCSJ4gkVC6NrvII8umztf0Ow"
+          }
+        ]
+      },
+      "want": [
+        {
+          "youtube": "UCSJ4gkVC6NrvII8umztf0Ow"
+        }
+      ]
+    },
+    {
+      "name": "more that is not an array is none",
+      "entry": {
+        "twitch": "a",
+        "more": "b"
+      },
+      "want": []
+    }
+  ],
+  "link": [
+    {
+      "name": "no extras adds no segments",
+      "entry": {
+        "twitch": "a",
+        "kick": "b"
+      },
+      "segs": []
+    },
+    {
+      "name": "extras count per platform from 2, in the order written",
+      "entry": {
+        "twitch": "a",
+        "kick": "b",
+        "more": [
+          {
+            "twitch": "c"
+          },
+          {
+            "kick": "d"
+          },
+          {
+            "twitch": "e"
+          },
+          {
+            "kick": "f"
+          }
+        ]
+      },
+      "segs": [
+        "t2:c",
+        "k2:d",
+        "t3:e",
+        "k3:f"
+      ]
+    },
+    {
+      "name": "an extra of a platform the tab has no primary on still counts from 2",
+      "entry": {
+        "kick": "b",
+        "more": [
+          {
+            "twitch": "c"
+          }
+        ]
+      },
+      "segs": [
+        "t2:c"
+      ]
+    },
+    {
+      "name": "a youtube extra is a bare lowercase handle, or the id inside a channel url",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "youtube": "@LofiGirl"
+          },
+          {
+            "youtube": "https://www.youtube.com/channel/UCSJ4gkVC6NrvII8umztf0Ow/live"
+          }
+        ]
+      },
+      "segs": [
+        "y2:lofigirl",
+        "y3:UCSJ4gkVC6NrvII8umztf0Ow"
+      ]
+    },
+    {
+      "name": "a youtube id extra rides exact",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "youtube": "UCSJ4gkVC6NrvII8umztf0Ow"
+          }
+        ]
+      },
+      "segs": [
+        "y2:UCSJ4gkVC6NrvII8umztf0Ow"
+      ]
+    },
+    {
+      "name": "an extra the link cannot hold is left out and the numbering closes up",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "youtube": "https://www.youtube.com/watch?v=abc"
+          },
+          {
+            "kick": "b"
+          },
+          {
+            "youtube": "lofi"
+          }
+        ]
+      },
+      "segs": [
+        "k2:b",
+        "y2:lofi"
+      ]
+    },
+    {
+      "name": "a repeat of a primary is not written",
+      "entry": {
+        "twitch": "a",
+        "more": [
+          {
+            "twitch": "A"
+          },
+          {
+            "twitch": "b"
+          }
+        ]
+      },
+      "segs": [
+        "t2:b"
+      ]
+    }
+  ],
+  "code": [
+    {
+      "code": "t",
+      "want": null
+    },
+    {
+      "code": "k",
+      "want": null
+    },
+    {
+      "code": "y",
+      "want": null
+    },
+    {
+      "code": "t2",
+      "want": "twitch"
+    },
+    {
+      "code": "t9",
+      "want": "twitch"
+    },
+    {
+      "code": "k2",
+      "want": "kick"
+    },
+    {
+      "code": "k5",
+      "want": "kick"
+    },
+    {
+      "code": "y2",
+      "want": "youtube"
+    },
+    {
+      "code": "t1",
+      "want": null
+    },
+    {
+      "code": "t0",
+      "want": null
+    },
+    {
+      "code": "t10",
+      "want": null
+    },
+    {
+      "code": "x2",
+      "want": null
+    },
+    {
+      "code": "T2",
+      "want": null
+    },
+    {
+      "code": "",
+      "want": null
+    },
+    {
+      "code": "t2x",
+      "want": null
+    },
+    {
+      "code": "2",
+      "want": null
+    }
+  ],
+  "value": [
+    {
+      "platform": "twitch",
+      "raw": "XQC",
+      "want": "xqc"
+    },
+    {
+      "platform": "twitch",
+      "raw": "@xqc",
+      "want": "xqc"
+    },
+    {
+      "platform": "twitch",
+      "raw": "x-qc",
+      "want": "x-qc"
+    },
+    {
+      "platform": "twitch",
+      "raw": "a b",
+      "want": ""
+    },
+    {
+      "platform": "twitch",
+      "raw": "",
+      "want": ""
+    },
+    {
+      "platform": "kick",
+      "raw": "Some_One",
+      "want": "some_one"
+    },
+    {
+      "platform": "youtube",
+      "raw": "@LofiGirl",
+      "want": "lofigirl"
+    },
+    {
+      "platform": "youtube",
+      "raw": "UCSJ4gkVC6NrvII8umztf0Ow",
+      "want": "UCSJ4gkVC6NrvII8umztf0Ow"
+    },
+    {
+      "platform": "youtube",
+      "raw": "ucsj4gkvc6nrvii8umztf0ow",
+      "want": "ucsj4gkvc6nrvii8umztf0ow"
+    },
+    {
+      "platform": "youtube",
+      "raw": "lofi.girl",
+      "want": "lofi.girl"
+    },
+    {
+      "platform": "youtube",
+      "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "want": ""
+    },
+    {
+      "platform": "youtube",
+      "raw": "https://x/y",
+      "want": ""
+    }
+  ],
+  "layouts": [
+    {
+      "name": "a link with no extras opens the primaries",
+      "layout": "t:a,k:b",
+      "want": [
+        {
+          "twitch": "a",
+          "kick": "b"
+        }
+      ]
+    },
+    {
+      "name": "extras follow the primaries",
+      "layout": "t:a,k:b,t2:c,k2:d",
+      "want": [
+        {
+          "twitch": "a",
+          "kick": "b",
+          "more": [
+            {
+              "twitch": "c"
+            },
+            {
+              "kick": "d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a youtube extra is a handle or an id",
+      "layout": "t:a,y2:Lofi,y3:UCSJ4gkVC6NrvII8umztf0Ow",
+      "want": [
+        {
+          "twitch": "a",
+          "more": [
+            {
+              "youtube": "lofi"
+            },
+            {
+              "youtube": "UCSJ4gkVC6NrvII8umztf0Ow"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a second youtube leg of three is past the cap",
+      "layout": "y:a,y2:b,y3:c",
+      "want": [
+        {
+          "youtube": "a",
+          "more": [
+            {
+              "youtube": "b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a malformed extra is skipped",
+      "layout": "t:a,t2:no way,k2:ok",
+      "want": [
+        {
+          "twitch": "a",
+          "more": [
+            {
+              "kick": "ok"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an extra that repeats a primary is skipped",
+      "layout": "t:a,t2:A,t3:b",
+      "want": [
+        {
+          "twitch": "a",
+          "more": [
+            {
+              "twitch": "b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "extras past the six-leg cap are skipped",
+      "layout": "t:a,k:b,t2:c,t3:d,k2:e,k3:f,k4:g",
+      "want": [
+        {
+          "twitch": "a",
+          "kick": "b",
+          "more": [
+            {
+              "twitch": "c"
+            },
+            {
+              "twitch": "d"
+            },
+            {
+              "kick": "e"
+            },
+            {
+              "kick": "f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tabs with the same primaries and other extras are two tabs",
+      "layout": "t:a,t2:b+t:a,t2:c",
+      "want": [
+        {
+          "twitch": "a",
+          "more": [
+            {
+              "twitch": "b"
+            }
+          ]
+        },
+        {
+          "twitch": "a",
+          "more": [
+            {
+              "twitch": "c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an unknown code is skipped",
+      "layout": "t:a,q2:b,k:c",
+      "want": [
+        {
+          "twitch": "a",
+          "kick": "c"
+        }
+      ]
+    }
+  ],
+  "old": [
+    {
+      "name": "an old parser reads only the primaries of a tab that has extras",
+      "layout": "t:a,k:b,t2:c,k2:d",
+      "old": [
+        {
+          "twitch": "a",
+          "kick": "b"
+        }
+      ]
+    },
+    {
+      "name": "an old parser reads all three primaries and skips the extras after them",
+      "layout": "t:a,k:b,y:lofi,t2:c,y2:d",
+      "old": [
+        {
+          "twitch": "a",
+          "kick": "b",
+          "youtube": "lofi"
+        }
+      ]
+    },
+    {
+      "name": "an old parser keeps a single primary",
+      "layout": "k:b,t2:c,t3:d",
+      "old": [
+        {
+          "kick": "b"
+        }
+      ]
+    },
+    {
+      "name": "an old parser reads every tab of a link the same way",
+      "layout": "t:a,t2:b+k:c,k2:d,k3:e",
+      "old": [
+        {
+          "twitch": "a"
+        },
+        {
+          "kick": "c"
+        }
+      ]
+    }
+  ]
+}

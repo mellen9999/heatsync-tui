@@ -201,7 +201,13 @@ pub(crate) struct Look<'a> {
     pub(crate) badges: Option<crate::badgepics::BadgeView<'a>>,
     /// the colour a tagged name wears: this tab's chatter of that name, or None = plain.
     pub(crate) tagged: Option<Tagger<'a>>,
+    /// a row's channel (platform, room) → its number among that platform's in the tab, when the tab holds
+    /// two or more: the `[T2]` mark. None = no numbers (a lone channel of a platform wears none).
+    pub(crate) leg: Option<LegNo<'a>>,
 }
+
+/// (platform of the line, the room it was said in) → the channel's number among that platform's in the tab.
+pub(crate) type LegNo<'a> = &'a dyn Fn(Platform, &str) -> Option<usize>;
 
 /// (platform of the line, the name, whether it had an `@`) → that chatter's name colour.
 pub(crate) type Tagger<'a> = &'a dyn Fn(Platform, &str, bool) -> Option<Color>;
@@ -781,13 +787,15 @@ fn layout_rows(
     // merged tab: a `[T]`/`[K]`/`[Y]` tag in the platform's hue marks each
     // line's origin; wrapped rows hang under the text after it.
     if wears_mark(look, m) {
-        let tag = match m.platform {
-            Platform::Twitch => "[T] ",
-            Platform::Kick => "[K] ",
-            Platform::Youtube => "[Y] ",
-        };
-        b.prefix(Span::styled(tag, palette::platform(m.platform)), 4);
-        hang += 4;
+        let n = look
+            .leg
+            .and_then(|f| f(m.platform, &m.extra.channel))
+            .map(|n| n.to_string())
+            .unwrap_or_default();
+        let tag = format!("[{}{n}] ", m.platform.letter());
+        let w = tag.len() as u16;
+        b.prefix(Span::styled(tag, palette::platform(m.platform)), w);
+        hang += w;
     }
     // a copy from the other channel of a shared chat says where it is from (first row only).
     if !m.extra.shared.is_empty() {
@@ -1496,6 +1504,43 @@ mod wrap_tests {
         assert!(flat(&one)[0].starts_with("u"));
     }
 
+    #[test]
+    fn a_tab_with_two_channels_of_a_platform_numbers_their_marks() {
+        let set = EmoteSet::new();
+        // the tab holds two twitch channels and one kick: only twitch rows wear a number
+        let n = |p: Platform, room: &str| {
+            (p == Platform::Twitch).then(|| if room == "poke" { 2 } else { 1 })
+        };
+        let look = Look {
+            tag_platform: true,
+            leg: Some(&n),
+            ..Look::default()
+        };
+        let mut m = msg(&"word ".repeat(30));
+        m.platform = Platform::Twitch;
+        m.extra.channel = "poke".into();
+        let f = flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look));
+        assert!(f[0].starts_with("[T2] u"), "{}", f[0]);
+        assert!(
+            f[1].starts_with("     ") && !f[1].starts_with("      "),
+            "wrapped rows hang under the longer mark: {:?}",
+            f[1]
+        );
+        m.extra.channel = "xqc".into();
+        assert!(
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[T1] u")
+        );
+        // a line that names no room is the platform's first channel
+        m.extra.channel.clear();
+        assert!(
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[T1] u")
+        );
+        m.platform = Platform::Kick;
+        assert!(
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[K] u")
+        );
+    }
+
     fn first_span(m: &Message, user: Option<&UserLook>) -> Vec<Span<'static>> {
         let set = EmoteSet::new();
         let look = Look {
@@ -1997,6 +2042,7 @@ mod big_tests {
     }
 
     const ON: Look<'static> = Look {
+        leg: None,
         me: &[],
         tag_platform: false,
         stamps: false,

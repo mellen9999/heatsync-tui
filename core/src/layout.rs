@@ -2,10 +2,14 @@
 //!
 //!   layout := tab ('+' tab)*      tabs, one chat column each (8 max)
 //!   tab    := pc (',' pc)*        simulcast: platforms merged into one tab
-//!   pc     := ('t'|'k'|'y') ':' name
+//!   pc     := ('t'|'k'|'y') ':' name            the tab's own channels
+//!           | ('t'|'k'|'y') ('2'..'9') ':' name   an extra channel (`tablegs`), after the own ones
 //!
 //! mirrors server/lib/multichat-layout.ts. parsing is total: junk is dropped,
 //! never an error. an over-long layout parses to nothing, like the site.
+
+use crate::tablegs;
+use crate::Platform;
 
 pub const MAX_TABS: usize = 8;
 pub const MAX_LEN: usize = 400;
@@ -16,11 +20,25 @@ pub struct Tab {
     pub kick: Option<String>,
     /// bare handle (no `@`) or a `UC…` channel id.
     pub youtube: Option<String>,
+    /// the extra channels, in order (cleaned like `tablegs::clean_more`: no repeats, within the caps).
+    pub more: Vec<(Platform, String)>,
 }
 
 impl Tab {
     fn is_empty(&self) -> bool {
         self.twitch.is_none() && self.kick.is_none() && self.youtube.is_none()
+    }
+
+    /// the tab as `tablegs` reads it, with `more` as the extras to judge.
+    fn entry<'a>(&'a self, more: &'a [(Platform, String)]) -> tablegs::Entry<'a> {
+        tablegs::Entry {
+            primary: [
+                self.twitch.as_deref(),
+                self.kick.as_deref(),
+                self.youtube.as_deref(),
+            ],
+            more,
+        }
     }
 }
 
@@ -64,13 +82,23 @@ pub fn parse(input: &str) -> Vec<Tab> {
     let mut tabs: Vec<Tab> = Vec::new();
     for tab_str in layout.split('+').take(MAX_TABS) {
         let mut tab = Tab::default();
-        for seg in tab_str.split(',').take(3) {
-            let Some((code, rest)) = seg.split_once(':') else {
+        let mut extras: Vec<(Platform, String)> = Vec::new();
+        for seg in tab_str.split(',').take(tablegs::MAX_LEGS) {
+            let Some((code, rest)) = seg.split_once(':').filter(|(c, _)| !c.is_empty()) else {
                 continue;
             };
-            let exact = rest.trim().trim_start_matches('@');
+            let exact = rest.trim();
+            let exact = exact.strip_prefix('@').unwrap_or(exact);
             let low = exact.to_ascii_lowercase();
-            match code.trim().to_ascii_lowercase().as_str() {
+            let code = code.trim().to_ascii_lowercase();
+            if let Some(p) = tablegs::extra_code_platform(&code) {
+                let v = tablegs::link_value(p, exact);
+                if !v.is_empty() {
+                    extras.push((p, v));
+                }
+                continue;
+            }
+            match code.as_str() {
                 "t" if name_ok(&low) => tab.twitch = Some(low),
                 "k" if name_ok(&low) => tab.kick = Some(low),
                 "y" if uc_id_ok(exact) => tab.youtube = Some(exact.to_string()),
@@ -78,7 +106,11 @@ pub fn parse(input: &str) -> Vec<Tab> {
                 _ => {}
             }
         }
-        if !tab.is_empty() && !tabs.contains(&tab) {
+        if tab.is_empty() {
+            continue;
+        }
+        tab.more = tablegs::clean_more(&tab.entry(&extras));
+        if !tabs.contains(&tab) {
             tabs.push(tab);
         }
     }
@@ -86,19 +118,25 @@ pub fn parse(input: &str) -> Vec<Tab> {
 }
 
 fn one(t: &Tab) -> String {
-    let mut segs: Vec<String> = Vec::new();
-    if let Some(n) = t.twitch.as_deref().filter(|n| name_ok(n)) {
-        segs.push(format!("t:{n}"));
-    }
-    if let Some(n) = t.kick.as_deref().filter(|n| name_ok(n)) {
-        segs.push(format!("k:{n}"));
-    }
-    if let Some(n) = t
+    let twitch = t.twitch.as_deref().filter(|n| name_ok(n));
+    let kick = t.kick.as_deref().filter(|n| name_ok(n));
+    let youtube = t
         .youtube
         .as_deref()
-        .filter(|n| yt_handle_ok(n) || uc_id_ok(n))
-    {
-        segs.push(format!("y:{n}"));
+        .filter(|n| yt_handle_ok(n) || uc_id_ok(n));
+    let mut segs: Vec<String> = Vec::new();
+    for (code, n) in [("t", twitch), ("k", kick), ("y", youtube)] {
+        if let Some(n) = n {
+            segs.push(format!("{code}:{n}"));
+        }
+    }
+    // extras only follow a tab that has an own channel
+    if !segs.is_empty() {
+        let own = tablegs::Entry {
+            primary: [twitch, kick, youtube],
+            more: &t.more,
+        };
+        segs.extend(tablegs::extra_link_segments(&own));
     }
     segs.join(",")
 }
@@ -128,6 +166,7 @@ mod tests {
             twitch: o(tw),
             kick: o(ki),
             youtube: o(yt),
+            more: Vec::new(),
         }
     }
 
@@ -138,6 +177,29 @@ mod tests {
         assert_eq!(tabs.len(), 3);
         assert_eq!(tabs[0], t("xqc", "xqc", "lofigirl"));
         assert_eq!(build(&tabs), l);
+    }
+
+    #[test]
+    fn extras_ride_after_the_own_channels_and_round_trip() {
+        let l = "t:a,k:b,t2:c,k2:d+t:solo";
+        let tabs = parse(l);
+        assert_eq!(tabs.len(), 2);
+        assert_eq!(
+            tabs[0].more,
+            vec![(Platform::Twitch, "c".into()), (Platform::Kick, "d".into())]
+        );
+        assert!(tabs[1].more.is_empty());
+        assert_eq!(build(&tabs), l);
+    }
+
+    #[test]
+    fn an_extra_with_no_own_channel_opens_nothing_and_never_writes_alone() {
+        assert!(parse("t2:a").is_empty());
+        let only_extra = Tab {
+            more: vec![(Platform::Twitch, "a".into())],
+            ..Tab::default()
+        };
+        assert_eq!(build(&[only_extra]), "");
     }
 
     #[test]

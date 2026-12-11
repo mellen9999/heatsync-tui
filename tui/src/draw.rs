@@ -1,9 +1,9 @@
-use crate::app::{App, Feed, InputMode};
+use crate::app::{App, Feed, InputMode, Slot};
 use crate::config::TabPos;
 use crate::emote::render::{is_badge_key, EMOTE_H};
-use crate::input::slot_of;
 use crate::layout::{fit, layout_message, layout_text, EmoteMode, Look, Place, RowPlan, Rows};
 use crate::palette;
+use crate::slots::slot_of;
 use heatsync_core::edit;
 use heatsync_core::emote::{segments, EmoteSet, Segment};
 use heatsync_core::heat::Tier;
@@ -366,6 +366,8 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
     } else {
         ch.messages.len()
     };
+    // the number of a row's channel among its platform's in this tab: `[T2]` (a lone channel wears none)
+    let leg_no = |p: Platform, room: &str| ch.leg_no(p, room);
     // a tagged name wears the colour that chatter's own row does (same lookup, same rule); a
     // stranger's tag takes the steady colour made from the name, and the real one once they speak
     let tagged = |p: Platform, name: &str, at: bool| {
@@ -439,6 +441,7 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
             &Look {
                 me: &app.me,
                 tag_platform: ch.merged(),
+                leg: Some(&leg_no),
                 stamps: app.stamps || ch.kind == TabKind::ModLog,
                 twelve: app.twelve,
                 user: user.as_deref(),
@@ -956,45 +959,60 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         put(f, area, spans);
         return;
     }
-    // SlotPick → show the cursor row's three slots, pick one with t/k/y.
+    // SlotPick → the cursor row's channels, numbered; t/k/y add one on a platform it has none on, + adds another.
     if app.mode == InputMode::SlotPick {
         let mut spans = vec![
             Span::styled(format!(" {} ", tr("draw.mode_edit")), tag),
             Span::raw("  "),
         ];
         if let Some(ch) = app.channels.get(app.manage_cursor) {
+            for (n, (p, name)) in ch.subs().enumerate() {
+                spans.push(Span::styled((n + 1).to_string(), palette::HEAD));
+                spans.push(Span::styled(
+                    format!(" {}:{name}  ", ch.leg_tag(p, name)),
+                    palette::DIM,
+                ));
+            }
             for (key, p) in [
                 ("t", Platform::Twitch),
                 ("k", Platform::Kick),
                 ("y", Platform::Youtube),
             ] {
-                spans.push(Span::styled(key, palette::HEAD));
-                spans.push(Span::styled(
-                    format!(
-                        " {}:{}  ",
-                        p.tag(),
-                        slot_of(ch, p).unwrap_or_else(|| "—".to_string())
-                    ),
-                    palette::DIM,
-                ));
+                if slot_of(ch, p).is_none() {
+                    spans.push(Span::styled(key, palette::HEAD));
+                    spans.push(Span::styled(format!(" {}:—  ", p.tag()), palette::DIM));
+                }
             }
+            spans.extend(hint("+", "draw.h_add"));
         }
         spans.extend(hint("esc", "draw.h_back"));
         put(f, area, spans);
         return;
     }
     // SlotEdit → type the slot's new name, join-prompt style.
-    if let InputMode::SlotEdit(p) = app.mode {
-        let spans = vec![
-            Span::styled(
-                format!(" {} ", trf("draw.edit_slot", &[("tag", p.tag())])),
-                tag,
-            ),
+    if let InputMode::SlotEdit(slot) = app.mode {
+        let on = app.channels.get(app.manage_cursor);
+        let title = match slot {
+            Slot::New => tr("draw.add_slot").to_string(),
+            Slot::Of(p) => trf("draw.edit_slot", &[("tag", p.tag())]),
+            Slot::At(at) => {
+                let leg = on.and_then(|c| c.source(at).map(|(p, n)| c.leg_tag(p, &n)));
+                trf("draw.edit_slot", &[("tag", leg.as_deref().unwrap_or(""))])
+            }
+        };
+        let mut spans = vec![
+            Span::styled(format!(" {title} "), tag),
             Span::styled(" ❯ ", palette::TEXT),
             Span::styled(app.input.clone(), palette::TEXT),
             Span::styled("\u{2588}", palette::TEXT),
-            Span::styled(format!("   {}", tr("draw.slot_edit_hint")), palette::DIM),
+            Span::raw("   "),
         ];
+        if slot == Slot::New {
+            spans.extend(hint("enter", "draw.h_add"));
+            spans.extend(hint("esc", "draw.h_back"));
+        } else {
+            spans.push(Span::styled(tr("draw.slot_edit_hint"), palette::DIM));
+        }
         put(f, area, spans);
         return;
     }
@@ -1087,10 +1105,10 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                 .reply
                 .as_ref()
                 .and_then(|(id, _)| crate::input::answered_from(ch, id));
-            let tags: Vec<&str> =
+            let tags: Vec<String> =
                 crate::input::legs_here(app, ch, from.as_ref().map(|(p, c)| (*p, c.as_str())))
                     .iter()
-                    .map(|l| l.0.tag())
+                    .map(|l| ch.leg_tag(l.0, l.1))
                     .collect();
             format!("{}·{}", ch.label(), tags.join("+"))
         } else {

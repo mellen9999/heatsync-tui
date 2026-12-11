@@ -56,6 +56,7 @@ pub mod sharedroom;
 pub mod slash;
 pub mod social;
 pub mod streamev;
+pub mod tablegs;
 pub mod tabsets;
 pub mod usage;
 pub mod ytname;
@@ -86,6 +87,16 @@ impl Platform {
             Platform::Twitch => "twitch",
             Platform::Kick => "kick",
             Platform::Youtube => "youtube",
+        }
+    }
+
+    /// the platform a tab entry or leg id names (`twitch`, `kick`, `youtube`).
+    pub fn from_id(id: &str) -> Option<Platform> {
+        match id {
+            "twitch" => Some(Platform::Twitch),
+            "kick" => Some(Platform::Kick),
+            "youtube" => Some(Platform::Youtube),
+            _ => None,
         }
     }
 
@@ -859,6 +870,73 @@ impl Channel {
             .chain(self.extra.iter().map(|(p, n)| (*p, n.as_str())))
     }
 
+    /// the number of the source `name` among this tab's sources of `platform`, 1 for the first (the primary
+    /// one): the tile's number (`[T2]`). None when the tab holds one source of that platform (a lone channel
+    /// wears no number). a line that names no room is the platform's first source.
+    pub fn leg_no(&self, platform: Platform, name: &str) -> Option<usize> {
+        let of: Vec<&str> = self
+            .subs()
+            .filter(|(p, _)| *p == platform)
+            .map(|(_, n)| n)
+            .collect();
+        if of.len() < 2 {
+            return None;
+        }
+        if name.is_empty() {
+            return Some(1);
+        }
+        of.iter()
+            .position(|n| n.eq_ignore_ascii_case(name))
+            .map(|i| i + 1)
+    }
+
+    /// a source's short mark: `tw`, or `tw2` when the tab holds two or more of that platform.
+    pub fn leg_tag(&self, platform: Platform, name: &str) -> String {
+        match self.leg_no(platform, name) {
+            Some(n) => format!("{}{n}", platform.tag()),
+            None => platform.tag().to_string(),
+        }
+    }
+
+    /// can this tab take one more source on `platform` (`tablegs`: six in all, two of them youtube).
+    pub fn room_for(&self, platform: Platform) -> bool {
+        let have: Vec<Platform> = self.subs().map(|(p, _)| p).collect();
+        tablegs::room_for(&have, platform)
+    }
+
+    /// the source at `at` (0 = the primary, then the extras in order) as (platform, name).
+    pub fn source(&self, at: usize) -> Option<(Platform, String)> {
+        self.subs().nth(at).map(|(p, n)| (p, n.to_string()))
+    }
+
+    /// retype the source at `at`: same platform, a new name, same place in the tab.
+    pub fn rename_source(&mut self, at: usize, name: &str) {
+        match at {
+            0 => self.name = name.to_string(),
+            i => {
+                if let Some(e) = self.extra.get_mut(i - 1) {
+                    e.1 = name.to_string();
+                }
+            }
+        }
+    }
+
+    /// take the source at `at` out. the last source stays (that is leaving the tab, not editing it), and
+    /// taking the primary out promotes the first extra to lead. returns what left.
+    pub fn remove_source(&mut self, at: usize) -> Option<(Platform, String)> {
+        if self.extra.is_empty() || at > self.extra.len() {
+            return None;
+        }
+        if at == 0 {
+            let (np, nn) = self.extra.remove(0);
+            let gone = (self.platform, std::mem::replace(&mut self.name, nn));
+            self.platform = np;
+            Some(gone)
+        } else {
+            Some(self.extra.remove(at - 1))
+        }
+    }
+
     /// does a line for (platform, channel) belong to this tab?
     pub fn matches(&self, platform: Platform, name: &str) -> bool {
         self.subs()
@@ -1131,6 +1209,62 @@ fn carried<'a>(msgs: impl IntoIterator<Item = &'a Message>) -> Vec<u64> {
 #[cfg(test)]
 mod channel_tests {
     use super::*;
+
+    fn crowd() -> Channel {
+        let mut c = Channel::new("xqc", Platform::Twitch, 8);
+        c.extra = vec![
+            (Platform::Kick, "xqc".into()),
+            (Platform::Twitch, "poke".into()),
+        ];
+        c
+    }
+
+    #[test]
+    fn a_platform_with_two_channels_numbers_them_and_a_lone_one_wears_none() {
+        let c = crowd();
+        assert_eq!(c.leg_no(Platform::Twitch, "xqc"), Some(1));
+        assert_eq!(c.leg_no(Platform::Twitch, "POKE"), Some(2));
+        assert_eq!(
+            c.leg_no(Platform::Twitch, ""),
+            Some(1),
+            "no room = the first"
+        );
+        assert_eq!(c.leg_no(Platform::Twitch, "nope"), None);
+        assert_eq!(c.leg_no(Platform::Kick, "xqc"), None, "one kick channel");
+        assert_eq!(c.leg_tag(Platform::Twitch, "poke"), "tw2");
+        assert_eq!(c.leg_tag(Platform::Kick, "xqc"), "kk");
+    }
+
+    #[test]
+    fn a_tab_takes_a_channel_only_while_it_has_room() {
+        let mut c = crowd();
+        assert!(c.room_for(Platform::Twitch));
+        c.extra.extend([
+            (Platform::Youtube, "@a".into()),
+            (Platform::Youtube, "@b".into()),
+        ]);
+        assert!(!c.room_for(Platform::Youtube), "two youtube already");
+        assert!(c.room_for(Platform::Kick));
+        c.extra.push((Platform::Kick, "yy".into()));
+        assert_eq!(c.subs().count(), 6);
+        assert!(!c.room_for(Platform::Twitch), "six is a full tab");
+    }
+
+    #[test]
+    fn a_channel_leaves_a_tab_by_place_and_the_next_one_leads_when_the_first_goes() {
+        let mut c = crowd();
+        assert_eq!(c.remove_source(2), Some((Platform::Twitch, "poke".into())));
+        assert_eq!(c.remove_source(5), None, "no such place");
+        assert_eq!(c.remove_source(0), Some((Platform::Twitch, "xqc".into())));
+        assert_eq!((c.platform, c.name.as_str()), (Platform::Kick, "xqc"));
+        assert_eq!(c.remove_source(0), None, "the last one stays");
+        c.extra.push((Platform::Twitch, "a".into()));
+        c.rename_source(1, "b");
+        c.rename_source(0, "k");
+        assert_eq!(c.source(0), Some((Platform::Kick, "k".into())));
+        assert_eq!(c.source(1), Some((Platform::Twitch, "b".into())));
+        assert_eq!(c.source(2), None);
+    }
 
     #[test]
     fn unread_goes_none_chat_ping_and_clears_when_seen() {

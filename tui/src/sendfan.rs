@@ -21,9 +21,19 @@ fn rank(p: Platform) -> u8 {
     }
 }
 
-fn tags(legs: &[&SendLeg]) -> String {
+/// a leg's short name on a row: its platform (`tw`), or with its room (`tw:poke`) when two legs of this send
+/// are on the same platform, so a note never says "tw" of two.
+fn named(l: &SendLeg, all: &[SendLeg]) -> String {
+    if all.iter().filter(|o| o.platform == l.platform).count() > 1 {
+        format!("{}:{}", l.platform.tag(), l.channel)
+    } else {
+        l.platform.tag().to_string()
+    }
+}
+
+fn tags(legs: &[&SendLeg], all: &[SendLeg]) -> String {
     legs.iter()
-        .map(|l| l.platform.tag())
+        .map(|l| named(l, all))
         .collect::<Vec<_>>()
         .join("+")
 }
@@ -49,33 +59,33 @@ pub(crate) fn refresh(m: &mut Message) {
     let (send, note) = if !refused.is_empty() {
         let mut parts = Vec::new();
         if !done.is_empty() {
-            parts.push(trf("send.fan_sent", &[("on", &tags(&done))]));
+            parts.push(trf("send.fan_sent", &[("on", &tags(&done, legs))]));
         }
         for l in &refused {
             if let Some(SendMark::Refused(why)) = &l.mark {
                 parts.push(trf(
                     "send.fan_refused",
-                    &[("on", l.platform.tag()), ("why", why)],
+                    &[("on", &named(l, legs)), ("why", why)],
                 ));
             }
         }
         let open: Vec<&SendLeg> = pending.iter().chain(&held).chain(&quiet).copied().collect();
         if !open.is_empty() {
-            parts.push(trf("send.fan_out", &[("on", &tags(&open))]));
+            parts.push(trf("send.fan_out", &[("on", &tags(&open, legs))]));
         }
         (SendMark::Refused(parts.join(" · ")), String::new())
     } else if !pending.is_empty() {
-        let on = tags(&pending);
+        let on = tags(&pending, legs);
         (SendMark::Pending, trf("send.fan_out", &[("on", &on)]))
     } else if !held.is_empty() {
-        let on = tags(&held);
+        let on = tags(&held, legs);
         let note = format!(
             "{on}: {}",
             heatsync_core::i18n::tr("input.notice_msg_rejected")
         );
         (SendMark::Held, note)
     } else {
-        let on = tags(&quiet);
+        let on = tags(&quiet, legs);
         (SendMark::Unconfirmed, trf("send.fan_quiet", &[("on", &on)]))
     };
     m.extra.send = Some(send);
