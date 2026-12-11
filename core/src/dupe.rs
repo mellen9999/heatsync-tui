@@ -17,7 +17,7 @@ pub fn bypass(text: &str, last_wire: Option<&str>) -> String {
 
 /// the emote ticket (shared/emote-ticket.ts): a signed-out sender's picks, filed with heatsync, ride their
 /// line as a space and three variation selectors from U+E0100..U+E01EF at its very end, before the bypass
-/// char. nobody sees them; this app does not look the pictures up, it only never shows the marks.
+/// char. nobody sees them; this app never shows the marks, and puts one on a send made with no heatsync login (`with_ticket`).
 const SEL_BASE: u32 = 0xE0100;
 const SEL_RADIX: u32 = 240;
 
@@ -26,6 +26,60 @@ fn selector(c: char) -> Option<u32> {
     (SEL_BASE..SEL_BASE + SEL_RADIX)
         .contains(&n)
         .then(|| n - SEL_BASE)
+}
+
+/// how many tickets there are (shared/emote-ticket.ts TICKET_SPACE).
+pub const TICKET_SPACE: u32 = SEL_RADIX * SEL_RADIX * SEL_RADIX;
+
+/// the three chars (with their space) for ticket `n`; `None` past the space.
+pub fn encode_ticket(n: u32) -> Option<String> {
+    if n >= TICKET_SPACE {
+        return None;
+    }
+    let radix = SEL_RADIX;
+    let sel = |d: u32| char::from_u32(SEL_BASE + d).unwrap_or(TAG);
+    Some(format!(
+        " {}{}{}",
+        sel(n / radix / radix),
+        sel(n / radix % radix),
+        sel(n % radix)
+    ))
+}
+
+/// the number a ticket id names (base 36, lower case, one to five digits), or `None` when it is no ticket.
+pub fn parse_ticket_id(id: &str) -> Option<u32> {
+    if id.is_empty()
+        || id.len() > 5
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b.is_ascii_lowercase())
+    {
+        return None;
+    }
+    let n = u32::from_str_radix(id, 36).ok()?;
+    (n < TICKET_SPACE).then_some(n)
+}
+
+/// `wire` with ticket `n` where it belongs: before a bypass char, inside a /me wrapper. a number past the
+/// space leaves the line as it was.
+pub fn with_ticket(wire: &str, n: u32) -> String {
+    let Some(t) = encode_ticket(n) else {
+        return wire.to_string();
+    };
+    let action = wire.starts_with('\u{1}') && wire.ends_with('\u{1}');
+    let mut s = if action {
+        &wire[..wire.len() - 1]
+    } else {
+        wire
+    };
+    let mut dup = "";
+    if s.ends_with(SUFFIX) {
+        dup = SUFFIX;
+    } else if s.ends_with(TAG) {
+        dup = "\u{E0000}";
+    }
+    s = &s[..s.len() - dup.len()];
+    format!("{s}{t}{dup}{}", if action { "\u{1}" } else { "" })
 }
 
 /// the ticket at the very end of `s` (a space and three selectors): where it starts, and its number.

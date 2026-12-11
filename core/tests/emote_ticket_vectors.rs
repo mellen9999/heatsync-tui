@@ -2,12 +2,13 @@
 //! sender's line ends in (a space and three variation selectors, before the bypass char, inside a /me wrapper).
 //!
 //! the file is the site's contract, vendored byte for byte (scripts/sync-emote-ticket-vectors.sh). every `strip`
-//! case runs: what every client does to every line it reads. the terminal never sends a ticket (it does not look
-//! the pictures up either), so the file's `put` cases, the sender's half, are the extension's and the site's to run;
-//! this runner checks they are all still there and still well formed, so a file that grew a new section is noticed.
+//! case runs: what every client does to every line it reads. every `put` case runs too: what the terminal does to
+//! a line it sends with no heatsync login (`with_ticket`), and the strip takes it back apart.
 //! a field this runner does not know is a failure, never a skip.
 
-use heatsync_core::dupe::{strip, strip_marks, strip_wire};
+use heatsync_core::dupe::{
+    encode_ticket, parse_ticket_id, strip, strip_marks, strip_wire, with_ticket, TICKET_SPACE,
+};
 use serde_json::Value;
 
 mod common;
@@ -69,11 +70,45 @@ fn every_strip_case_reads_the_same() {
 }
 
 #[test]
-fn every_put_case_is_a_wire_the_strip_takes_back_apart() {
+fn every_put_case_is_what_with_ticket_makes_and_the_strip_takes_back_apart() {
     let v = file();
-    for c in v["put"].as_array().expect("put is a list") {
+    let cases = v["put"].as_array().expect("put is a list");
+    assert!(cases.len() >= 6, "the file shrank");
+    for c in cases {
+        for k in c.as_object().unwrap().keys() {
+            assert!(
+                ["name", "wire", "ticket", "want"].contains(&k.as_str()),
+                "a field this runner does not know: {k}"
+            );
+        }
         let name = c["name"].as_str().unwrap();
-        let (_, ticket) = strip_wire(c["want"].as_str().unwrap());
-        assert_eq!(ticket.map(u64::from), c["ticket"].as_u64(), "{name}");
+        let wire = c["wire"].as_str().unwrap();
+        let n = u32::try_from(c["ticket"].as_u64().unwrap()).unwrap();
+        let want = c["want"].as_str().unwrap();
+        assert_eq!(with_ticket(wire, n), want, "{name}: put");
+        let (_, ticket) = strip_wire(want);
+        assert_eq!(ticket, Some(n), "{name}: strip");
+        // and the line a person typed comes back out of it
+        let sent = with_ticket(wire, n);
+        let (text, _) = strip_wire(&sent);
+        assert_eq!(text, strip_wire(wire).0, "{name}: round trip");
+    }
+}
+
+#[test]
+fn the_space_is_the_files_and_a_number_past_it_is_no_ticket() {
+    assert_eq!(u64::from(TICKET_SPACE), file()["space"].as_u64().unwrap());
+    assert_eq!(encode_ticket(TICKET_SPACE), None);
+    assert!(encode_ticket(TICKET_SPACE - 1).is_some());
+    assert_eq!(with_ticket("hi", TICKET_SPACE), "hi");
+}
+
+#[test]
+fn a_ticket_id_is_base_36_lower_case_one_to_five_digits_inside_the_space() {
+    assert_eq!(parse_ticket_id("0"), Some(0));
+    assert_eq!(parse_ticket_id("9ix"), Some(12345));
+    assert_eq!(parse_ticket_id("zzzzz"), None, "past the space");
+    for bad in ["", "ABC", "a-b", "abcdef", " a", "é"] {
+        assert_eq!(parse_ticket_id(bad), None, "{bad:?}");
     }
 }
