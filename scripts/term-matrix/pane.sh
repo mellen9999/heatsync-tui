@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # what runs inside the terminal: diag, then the app in a recorder so the bytes it writes can be counted
-# usage: pane.sh <tag> <pics|names|force> <none|on|off>
+# usage: pane.sh <tag> <pics|names|bare|force|own> <none|on|off|scr>   (scr = passthrough on, tmux's TERM the old screen-256color)
 set -u
 tag=$1 mode=$2 tm=$3
 d=/work/$tag
 inner="heatsync-tui diag > $d/diag.txt 2>&1; script -qefc 'heatsync-tui --mock' $d/bytes.log"
 if [ "$mode" = names ]; then
-  # same terminal, same scene, but the terminal's own name is hidden so the app sees an unknown one
+  # same terminal, same scene, pictures switched off in the config file: the baseline every other row is read against
+  mkdir -p "$d/cfg/heatsync" && echo emotes=names > "$d/cfg/heatsync/config"
+  inner="env XDG_CONFIG_HOME=$d/cfg sh -c \"$inner\""
+fi
+if [ "$mode" = bare ]; then
+  # same terminal, but its own name is hidden and TERM says plain xterm: only what it answers when asked can show it draws pictures
   inner="env -u KITTY_WINDOW_ID -u TERM_PROGRAM -u WEZTERM_EXECUTABLE -u VTE_VERSION -u GHOSTTY_RESOURCES_DIR -u ITERM_SESSION_ID TERM=xterm-256color sh -c \"$inner\""
 fi
 if [ "$mode" = force ]; then
@@ -18,4 +23,10 @@ if [ "$tm" = none ]; then
 fi
 # the app turns passthrough on for its own pane whatever the config says: note what the pane holds a few
 # seconds in, and what the terminal around tmux answered
-exec tmux -f /dev/null new-session "tmux set -g allow-passthrough $tm; (sleep 6; tmux show -pv allow-passthrough > $d/pane-passthrough.txt; tmux display -p \"#{client_termname}|#{client_termtype}|#{client_termfeatures}\" > $d/tmux-client.txt) & $inner; tmux kill-server"
+conf=$d/tmux.conf pass=$tm
+: > "$conf"
+if [ "$tm" = scr ]; then
+  pass=on
+  echo 'set -g default-terminal screen-256color' > "$conf"
+fi
+exec tmux -f "$conf" new-session "tmux set -g allow-passthrough $pass; (sleep 6; tmux show -pv allow-passthrough > $d/pane-passthrough.txt; tmux display -p \"#{client_termname}|#{client_termtype}|#{client_termfeatures}\" > $d/tmux-client.txt) & $inner; tmux show -pv allow-passthrough > $d/pane-after.txt; tmux kill-server"
