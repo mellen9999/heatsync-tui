@@ -21,7 +21,13 @@ pub(crate) fn settle(buf: &mut Buffer, truecolor: bool) {
         return;
     }
     for cell in &mut buf.content {
-        cell.fg = lower(cell.fg);
+        // a kitty picture's cell carries the picture's id in its colour: exact, whatever the terminal
+        if !cell
+            .symbol()
+            .starts_with(crate::emote::kittycells::PLACEHOLDER)
+        {
+            cell.fg = lower(cell.fg);
+        }
         cell.bg = lower(cell.bg);
         cell.underline_color = lower(cell.underline_color);
     }
@@ -64,6 +70,19 @@ mod tests {
     }
 
     #[test]
+    fn a_kitty_picture_keeps_its_exact_id_colour_on_a_256_terminal() {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 2, 1));
+        buf.cell_mut((0, 0))
+            .unwrap()
+            .set_symbol("\u{10EEEE}\u{305}\u{305}\u{305}")
+            .set_fg(Color::Rgb(12, 34, 56));
+        buf.cell_mut((1, 0)).unwrap().set_fg(Color::Rgb(12, 34, 56));
+        settle(&mut buf, false);
+        assert_eq!(buf.content[0].fg, Color::Rgb(12, 34, 56));
+        assert!(matches!(buf.content[1].fg, Color::Indexed(_)));
+    }
+
+    #[test]
     fn a_256_terminal_never_gets_a_24_bit_escape() {
         let mut buf = frame();
         settle(&mut buf, false);
@@ -90,7 +109,8 @@ mod tests {
 
     /// raw `Color::Rgb(` in non-test code lives only where it is lowered or folded:
     /// palette (the consts), layout (name and paint colours, already gated), conpaint (the
-    /// console fold). a new one anywhere else would bypass the depth gate's claim.
+    /// console fold), kittycells (a picture's id, exact on purpose: `settle` leaves it alone). a new one
+    /// anywhere else would bypass the depth gate's claim.
     #[test]
     fn no_raw_rgb_outside_the_gated_files() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -112,7 +132,7 @@ mod tests {
                 if code.contains("Color::Rgb(")
                     && !matches!(
                         name.trim_end_matches(".rs"),
-                        "palette" | "layout" | "conpaint" | "depth"
+                        "palette" | "layout" | "conpaint" | "depth" | "kittycells"
                     )
                 {
                     seen.push(name);

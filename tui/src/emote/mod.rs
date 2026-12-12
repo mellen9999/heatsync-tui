@@ -21,4 +21,5 @@ pub mod fbstage;
 #[cfg(target_os = "linux")]
 pub mod fbvis;
 pub mod fx;
+pub mod kittycells;
 pub mod render;

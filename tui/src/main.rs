@@ -924,6 +924,12 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             if let Some(fb) = &app.fb {
                 fb.paint();
             }
+            // kitty uploads go first: the cells that name a picture are about to arrive
+            if let Some(store) = &app.store {
+                for up in store.take_uploads() {
+                    terminal.backend_mut().write_raw(up.as_bytes())?;
+                }
+            }
             let wrote = match plan {
                 Some((s, cells)) => terminal
                     .backend_mut()

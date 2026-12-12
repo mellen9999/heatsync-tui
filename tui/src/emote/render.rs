@@ -26,6 +26,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::blit::Blitter;
+use super::kittycells::KittyPic;
 use image::imageops::FilterType;
 use image::{DynamicImage, RgbaImage};
 use ratatui::layout::Rect;
@@ -123,8 +124,21 @@ pub(crate) const MIN_DELAY_MS: u32 = 20;
 /// colors in the shared per-emote palette. under sixel's 256 with headroom.
 const PALETTE_COLORS: u32 = 200;
 
+/// how a picture gets onto the screen (see `EmoteStore::pic_kind`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PicKind {
+    /// sixel: NBSP cells, the picture written after the text (blit.rs).
+    Blit,
+    /// kitty: placeholder cells in the buffer, the upload beside the frame.
+    Cells,
+    /// anything else goes through ratatui-image's own widget.
+    Widget,
+}
+
 struct FrameProto {
     proto: Protocol,
+    /// kitty tier: this frame as placeholder cells + its upload (see kittycells). `proto` is not drawn then.
+    kitty: Option<KittyPic>,
     delay_ms: u32,
 }
 
@@ -204,6 +218,8 @@ pub struct EmoteStore {
     live_frames: usize,
     /// sixel placements queued by this draw (see blit.rs).
     blit: RefCell<Blitter>,
+    /// kitty uploads this draw needs the terminal to have before the frame's cells arrive.
+    uploads: RefCell<Vec<String>>,
 }
 
 impl EmoteStore {
@@ -323,6 +339,7 @@ impl EmoteStore {
             frame_mark: Cell::new(0),
             live_frames: 0,
             blit: RefCell::new(Blitter::default()),
+            uploads: RefCell::new(Vec::new()),
         })
     }
 
@@ -518,11 +535,39 @@ impl EmoteStore {
         Some(&a.frames[idx].proto)
     }
 
-    /// is this emote's current frame a sixel? those skip the widget path: draw
-    /// reserves NBSP cells and queues the image for `blit` instead.
-    pub fn is_sixel(&self, key: &str) -> bool {
-        matches!(self.cache.get(key), Some(Entry::Ready(a))
-            if matches!(a.frames[a.shown.get().min(a.frames.len() - 1)].proto, Protocol::Sixel(_)))
+    /// how the current frame of this emote reaches the screen.
+    pub fn pic_kind(&self, key: &str) -> PicKind {
+        let Some(Entry::Ready(a)) = self.cache.get(key) else {
+            return PicKind::Widget;
+        };
+        let f = &a.frames[a.shown.get().min(a.frames.len() - 1)];
+        match (&f.kitty, &f.proto) {
+            (Some(_), _) => PicKind::Cells,
+            (None, Protocol::Sixel(_)) => PicKind::Blit,
+            _ => PicKind::Widget,
+        }
+    }
+
+    /// kitty tier: fill `rect` with the current frame's placeholder cells, and queue its upload if the
+    /// terminal has not had it yet. false when this emote has no kitty frame.
+    pub fn paint_cells(&self, key: &str, buf: &mut ratatui::buffer::Buffer, rect: Rect) -> bool {
+        let Some(Entry::Ready(a)) = self.cache.get(key) else {
+            return false;
+        };
+        let Some(pic) = &a.frames[a.shown.get().min(a.frames.len() - 1)].kitty else {
+            return false;
+        };
+        if let Some(up) = pic.take_transmit() {
+            self.uploads.borrow_mut().push(up.to_owned());
+        }
+        pic.paint(buf, rect);
+        true
+    }
+
+    /// the kitty uploads the draw just made needs, to be written BEFORE the frame's cells: a
+    /// placeholder for a picture the terminal does not hold yet draws nothing until the next redraw.
+    pub fn take_uploads(&self) -> Vec<String> {
+        std::mem::take(&mut *self.uploads.borrow_mut())
     }
 
     /// can rows of this pane be scrolled for real? sixel only, and only where
@@ -1261,9 +1306,17 @@ fn encode(
             SixelWrap::Native => unwrap_tmux_passthrough(&mut proto),
             SixelWrap::Bare => {}
         }
+        let kitty = match picker.protocol_type() {
+            ProtocolType::Kitty => Some(KittyPic::from_protocol(&proto, w_cells, rows)?),
+            _ => None,
+        };
         let delay_ms = (*delay_ms).max(MIN_DELAY_MS);
         total_ms += delay_ms as u64;
-        out.push(FrameProto { proto, delay_ms });
+        out.push(FrameProto {
+            proto,
+            kitty,
+            delay_ms,
+        });
     }
     if out.is_empty() {
         None
@@ -1325,6 +1378,7 @@ impl EmoteStore {
             frame_mark: Cell::new(0),
             live_frames: 0,
             blit: RefCell::new(Blitter::default()),
+            uploads: RefCell::new(Vec::new()),
         }
     }
 
@@ -1365,6 +1419,7 @@ impl EmoteStore {
             .iter()
             .map(|&delay_ms| FrameProto {
                 proto: Protocol::Halfblocks(Default::default()),
+                kitty: None,
                 delay_ms,
             })
             .collect::<Vec<_>>();
@@ -1694,6 +1749,7 @@ mod tests {
             .iter()
             .map(|&delay_ms| FrameProto {
                 proto: Protocol::Halfblocks(Default::default()),
+                kitty: None,
                 delay_ms,
             })
             .collect()

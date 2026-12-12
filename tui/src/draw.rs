@@ -1,6 +1,6 @@
 use crate::app::{App, Feed, InputMode, Slot};
 use crate::config::TabPos;
-use crate::emote::render::{is_badge_key, EMOTE_H};
+use crate::emote::render::{is_badge_key, PicKind, EMOTE_H};
 use crate::layout::{fit, layout_message, layout_text, EmoteMode, Look, Place, RowPlan, Rows};
 use crate::palette;
 use crate::slots::slot_of;
@@ -677,13 +677,19 @@ pub(crate) fn draw_planned(
                         width: p.w,
                         height: h,
                     };
-                    if store.is_sixel(&p.key) {
-                        // NBSP cells diff like text; the sixel itself is queued
-                        // and written once, after the text (see emote/blit.rs).
-                        fill_nbsp(f, rect);
-                        store.queue_blit(rect, &p.key, plated);
-                    } else {
-                        f.render_widget(Image::new(proto), rect);
+                    match store.pic_kind(&p.key) {
+                        PicKind::Blit => {
+                            // NBSP cells diff like text; the sixel itself is queued
+                            // and written once, after the text (see emote/blit.rs).
+                            fill_nbsp(f, rect);
+                            store.queue_blit(rect, &p.key, plated);
+                        }
+                        // one-column placeholder cells: they diff like text too, so the
+                        // cells around a picture are never skipped (emote/kittycells.rs)
+                        PicKind::Cells => {
+                            store.paint_cells(&p.key, f.buffer_mut(), rect);
+                        }
+                        PicKind::Widget => f.render_widget(Image::new(proto), rect),
                     }
                 }
             }
