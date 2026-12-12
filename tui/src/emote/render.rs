@@ -26,6 +26,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::blit::Blitter;
+use super::da1;
 use super::kittycells::KittyPic;
 use image::imageops::FilterType;
 use image::{DynamicImage, RgbaImage};
@@ -232,10 +233,10 @@ impl EmoteStore {
     /// steals our keypresses → a hang. env-gating sidesteps that entirely: any
     /// terminal we can't positively identify as graphics-capable gets text mode.
     pub fn new() -> Option<EmoteStore> {
-        // build a Picker for the terminal's inline-graphics protocol. inside tmux
         if super::switch::names_only() {
             return None;
         }
+        // build a Picker for the terminal's inline-graphics protocol. inside tmux
         // we must NOT run the stdio capability query: its reader thread lingers on
         // stdin and steals keypresses (dead keyboard). instead we learn the OUTER
         // terminal from tmux and the cell pixel size from an ioctl — both stdin-
@@ -250,7 +251,7 @@ impl EmoteStore {
             p.set_protocol_type(proto);
             p
         } else {
-            if !graphics_capable_env() {
+            if !graphics_capable_env() && !terminal_says_sixel() {
                 return None;
             }
             let mut p = Picker::from_query_stdio().ok()?;
@@ -740,13 +741,13 @@ fn tmux_outer_protocol_now() -> Option<Option<(ProtocolType, bool)>> {
 fn outer_protocol(termname: &str, termtype: &str, features: &str) -> Option<(ProtocolType, bool)> {
     let is = |n: &str| termname.contains(n) || termtype.contains(n);
     let native = features.split(',').any(|f| f == "sixel");
+    // contour is left out of the sixel list on purpose: a sixel that came around tmux lands at its own
+    // cursor, the status row (measured: pictures drawn over the bar), and a tmux that draws it itself
+    // is unproven
     // prefer kitty (flicker-free, in-place image updates) wherever the outer
     // terminal supports it; sixel only where that's the terminal's best option.
     if is("kitty") || is("ghostty") {
         Some((ProtocolType::Kitty, false))
-    // contour is left out of the sixel list on purpose: a sixel that came around tmux lands at its own
-    // cursor, the status row (measured: pictures drawn over the bar), and a tmux that draws it itself
-    // is unproven
     } else if is("wezterm") {
         // wezterm draws iterm2 images; its kitty support has no unicode placeholders
         Some((ProtocolType::Iterm2, false))
@@ -931,6 +932,60 @@ fn erase_block(w: u16, h: u16) -> String {
     }
     out.push_str("\x1b8"); // DECRC — restore cursor
     out
+}
+
+/// a terminal the environment cannot name, but called xterm: it is asked what it draws (device
+/// attributes), and only one that says sixel gets pictures. st, vte and alacritty answer without it and
+/// keep the names; a terminal that does not answer within the wait keeps them too.
+fn terminal_says_sixel() -> bool {
+    let term = std::env::var("TERM").unwrap_or_default();
+    da1::worth_asking(&term) && da1::ask_stdio(DA1_WAIT) == da1::Ask::Sixel
+}
+
+/// how long a terminal gets to answer the device-attributes question (slow ssh links still make it).
+const DA1_WAIT: Duration = Duration::from_millis(500);
+
+/// what `diag` prints about terminal pictures: the choice the app would make and the reason, in the same
+/// order it decides. asks the terminal (device attributes) only where the app would.
+pub fn tier_report() -> Vec<String> {
+    let term = std::env::var("TERM").unwrap_or_default();
+    if super::switch::names_only() {
+        return vec![
+            "pictures are OFF: the config file has emotes=names".into(),
+            "(to turn them on again, delete that line or set emotes=pictures)".into(),
+        ];
+    }
+    if std::env::var_os("TMUX").is_some() {
+        return vec![match tmux_outer_protocol_now() {
+            None => "tmux: no client to ask, so no pictures yet".into(),
+            Some(None) => {
+                "tmux: the terminal around it is not one that draws pictures here: names".into()
+            }
+            Some(Some((p, _))) => format!("tmux: the terminal around it draws {p:?}: pictures"),
+        }];
+    }
+    if graphics_capable_env() {
+        return vec![format!(
+            "TERM={term} names a terminal that draws pictures: pictures"
+        )];
+    }
+    if da1::worth_asking(&term) {
+        return vec![match da1::ask_stdio(DA1_WAIT) {
+            da1::Ask::Sixel => format!(
+                "TERM={term} says nothing, but the terminal answers that it draws sixel: pictures"
+            ),
+            da1::Ask::NoSixel => {
+                format!("TERM={term}: the terminal answers that it does not draw sixel: names")
+            }
+            da1::Ask::Silent => format!(
+                "TERM={term}: the terminal did not answer in {}ms: names",
+                DA1_WAIT.as_millis()
+            ),
+        }];
+    }
+    vec![format!(
+        "TERM={term} is not a terminal that draws pictures: names"
+    )]
 }
 
 /// can the terminal draw kitty pictures through unicode placeholders, the only kind this app uses?
@@ -1643,6 +1698,8 @@ mod tests {
             outer_protocol("foot", "foot(1.20.0)", "sixel"),
             Some((ProtocolType::Sixel, true))
         );
+        // contour draws sixel bare, but through tmux its pictures land in the status row: names
+        assert_eq!(outer_protocol("contour", "contour 0.7.0", "RGB"), None);
         assert_eq!(
             outer_protocol("xterm-256color", "contour 0.7.0", "RGB"),
             None
@@ -1701,8 +1758,6 @@ mod tests {
             }
         }
         out
-        // contour draws sixel bare, but through tmux its pictures land in the status row: names
-        assert_eq!(outer_protocol("contour", "contour 0.7.0", "RGB"), None);
     }
 
     /// native tmux sixel: the wrapper is gone, the sixel is intact and

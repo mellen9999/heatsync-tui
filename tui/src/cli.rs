@@ -941,6 +941,10 @@ pub fn diag(_args: &[String]) -> std::io::Result<()> {
         }
         println!("   (falls back to the terminal-graphics tier, else text)");
     }
+    println!("--- terminal pictures ---");
+    for line in crate::emote::render::tier_report() {
+        println!("{line}");
+    }
     Ok(())
 }
 

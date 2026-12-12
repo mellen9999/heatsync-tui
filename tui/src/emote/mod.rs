@@ -2,6 +2,7 @@
 //! the terminal-graphics tier ladder (native / sixel / half-block / text).
 
 pub mod blit;
+pub mod da1;
 pub mod decode;
 pub mod fb;
 #[cfg(target_os = "linux")]
