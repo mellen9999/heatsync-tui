@@ -209,6 +209,15 @@ fn main() -> io::Result<()> {
 
 /// the chat ui, for plain `hs` and for the end of an interactive `hs login`.
 fn chat(args: &[String]) -> io::Result<()> {
+    // the last thing on every way out (an error included): the tmux pane gets its setting back once the
+    // terminal is whole. declared first, so it is dropped last. safe to run twice.
+    struct TmuxBack;
+    impl Drop for TmuxBack {
+        fn drop(&mut self) {
+            emote::tmuxpass::restore();
+        }
+    }
+    let _tmux_back = TmuxBack;
     // Starting the TUI needs a terminal. Say so plainly instead of panicking
     // out of ratatui's init with `Os { code: 6 }`, which is what a pipe, a cron
     // job or a CI step would otherwise get.
@@ -406,7 +415,14 @@ fn chat(args: &[String]) -> io::Result<()> {
         let _ = io::Write::flush(&mut io::stdout());
     }
     emote::decode::install_hook();
-    let mut terminal = Terminal::new(held::HeldBackend::new())?;
+    let mut terminal = match Terminal::new(held::HeldBackend::new()) {
+        Ok(t) => t,
+        Err(e) => {
+            alert::restore_terminal();
+            ratatui::restore();
+            return Err(e);
+        }
+    };
     intr::tui_phase();
     let res = run(&mut terminal, app);
     alert::restore_terminal();
@@ -420,8 +436,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         print!("\x1b[2J\x1b[H");
         let _ = io::stdout().flush();
     }
-    // last: the terminal is whole again before tmux is asked anything (and tmux only gets a moment)
-    emote::tmuxpass::restore();
+    // the guard above asks tmux last: the terminal is whole again before tmux is asked anything
     res
 }
 
