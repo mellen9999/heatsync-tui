@@ -1090,9 +1090,9 @@ fn the_terminals_drawing_path_agrees_with_the_law_on_every_read_case_it_can_say(
     }
     println!("terminal drawing: {said} read cases agree under every shuffle, {skipped} cases it cannot say (tokens, case fold, and the other jobs)");
     // exact, so a quietly shrinking set fails: 23 read cases agree, 6 of the 29
-    // read cases are skipped (4 token spans, 2 case fold), and the other 107
+    // read cases are skipped (4 token spans, 2 case fold), and the other 111
     // cases (session, offer, extend, browse) are not drawing
-    assert_eq!((said, skipped), (23, 113), "the drawing split moved");
+    assert_eq!((said, skipped), (23, 117), "the drawing split moved");
     assert!(
         failed.is_empty(),
         "{} case(s) differ:\n{}",

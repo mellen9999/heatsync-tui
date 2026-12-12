@@ -539,6 +539,36 @@
       "expect": [] },
     { "kind": "read", "name": "your own line once twitch answers with the tag: the tagged word is twitch's emote", "world": "main", "room": "twitch:a", "sender": "me", "text": "KappaUncommon hi",
       "tokens": [{ "cp": [0, 13], "emote": "tw_seen" }],
-      "expect": [{ "word": "KappaUncommon", "emote": "tw_seen", "from": "token", "overlay": false }] }
+      "expect": [{ "word": "KappaUncommon", "emote": "tw_seen", "from": "token", "overlay": false }] },
+    { "kind": "browse", "name": "no room (dm, post, reply): the picker has favorites, recents you can reach, yours and globals, and no room section",
+      "world": "main", "room": null, "who": "me",
+      "recents": ["g_poggers", "b_kekw", "me_kekw", "a_7tv_kekw"], "favorites": ["a_pogu", "b_kekw"], "usage": {},
+      "expect": { "favorite": [{ "emote": "a_pogu", "tier": "catalog" }, { "emote": "b_kekw", "tier": "catalog" }], "recent": ["g_poggers", "me_kekw"], "room": [],
+        "own": ["me_catjam", "me_kekw", "me_megapog", "me_mine", "me_pog", "me_twin_a"], "global": ["g_hs_wave", "g_kappa", "g_kekw", "g_kekw0", "g_poggers"] } },
+    { "kind": "session", "name": "no room: a 7tv emote picked from search ships as a ref and is drawn; typed the next message it is text again",
+      "world": "main", "who": "me",
+      "steps": [
+        { "room": null, "picks": { "PogU": "a_pogu" }, "text": "PogU KEKW",
+          "expect": { "from": { "PogU": "pick", "KEKW": "own" }, "refs": { "PogU": "a_pogu", "KEKW": "me_kekw" }, "tokens": [], "wire": {},
+            "chips": [{ "word": "PogU", "emote": "a_pogu", "overlay": false }, { "word": "KEKW", "emote": "me_kekw", "overlay": false }] } },
+        { "room": null, "text": "PogU",
+          "expect": { "from": { "PogU": null }, "refs": {}, "tokens": [], "wire": {}, "chips": [] } }
+      ] },
+    { "kind": "session", "name": "no room: a 7tv pick spelled name0 is an overlay on the emote before it, and ships under the name without the 0",
+      "world": "main", "who": "me",
+      "steps": [
+        { "room": null, "picks": { "PogU": "a_pogu" }, "text": "KEKW PogU0",
+          "expect": { "refs": { "KEKW": "me_kekw", "PogU": "a_pogu" }, "tokens": [], "wire": {},
+            "chips": [{ "word": "KEKW", "emote": "me_kekw", "overlay": false }, { "word": "PogU0", "emote": "a_pogu", "overlay": true }] } }
+      ] },
+    { "kind": "session", "name": "no room: a channel emote typed and never picked is text, a recent or a favorite of it is not a pick; in its own room the same words draw",
+      "world": "main", "who": "me",
+      "steps": [
+        { "room": null, "text": "SCATTER CopyCat",
+          "expect": { "from": { "SCATTER": null, "CopyCat": null }, "refs": {}, "tokens": [], "wire": {}, "chips": [] } },
+        { "room": "twitch:a", "text": "SCATTER CopyCat",
+          "expect": { "from": { "SCATTER": "room", "CopyCat": "room" }, "refs": { "SCATTER": "a_scatter", "CopyCat": "a_copycat" }, "tokens": [], "wire": { "twitch": "SCATTER CopyCat" },
+            "chips": [{ "word": "SCATTER", "emote": "a_scatter", "overlay": false }, { "word": "CopyCat", "emote": "a_copycat", "overlay": false }] } }
+      ] }
   ]
 }
