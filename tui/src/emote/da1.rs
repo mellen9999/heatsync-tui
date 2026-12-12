@@ -53,6 +53,11 @@ static ARMED: std::sync::atomic::AtomicPtr<libc::termios> =
 #[cfg(unix)]
 static ARMED_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
 
+/// the saved settings are process-wide and the signal handlers (also run directly by tests) read them:
+/// a test that asks, or that runs a handler, holds this so the two never meet
+#[cfg(test)]
+pub(crate) static QUESTION: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// async-signal-safe (atomics and tcsetattr only): give the terminal its settings back if a question
 /// is out. called first by the signal handlers.
 #[cfg(unix)]
@@ -98,7 +103,8 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
             return Ask::NotATerminal;
         }
         let q = b"\x1b[c";
-        let sent = libc::write(out, q.as_ptr().cast(), q.len()) == q.len() as isize;
+        let sent =
+            retry(|| libc::write(out, q.as_ptr().cast(), q.len()) as isize) == q.len() as isize;
         let mut reply: Vec<u8> = Vec::new();
         let mut verdict = Ask::Silent;
         let deadline = Instant::now() + wait;
@@ -134,9 +140,20 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
             }
         }
         // TCSAFLUSH: back to how it was, and anything not yet read is dropped
-        libc::tcsetattr(input, libc::TCSAFLUSH, &saved);
+        retry(|| libc::tcsetattr(input, libc::TCSAFLUSH, &saved) as isize);
         ARMED.store(std::ptr::null_mut(), Ordering::SeqCst);
         verdict
+    }
+}
+
+/// a call that a signal cut short (-1 with EINTR) is made again; any other result is its answer.
+#[cfg(unix)]
+fn retry(mut call: impl FnMut() -> isize) -> isize {
+    loop {
+        let r = call();
+        if r >= 0 || !interrupted() {
+            return r;
+        }
     }
 }
 
@@ -188,8 +205,7 @@ mod tests {
         use super::*;
         use std::time::{Duration, Instant};
 
-        /// the question's saved settings are process-wide (a signal handler reads them): one test at a time
-        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        use super::super::QUESTION as ONE;
 
         /// a terminal's two ends: what the app holds (slave) and what the "terminal" holds (master)
         fn pair() -> (i32, i32) {
@@ -289,6 +305,24 @@ mod tests {
             }
         }
 
+        /// the question is really out: the asking thread has armed the settings and switched the terminal
+        /// (a loaded machine can start it late), and a moment more for it to reach its wait
+        fn until_asking(fd: i32) {
+            let at = Instant::now();
+            // armed, and the terminal really is in its question mode (a thread that is armed but not yet
+            // switched would lose an answer that lands in line mode)
+            while ARMED.load(std::sync::atomic::Ordering::SeqCst).is_null()
+                || lflag(fd) & libc::ICANON != 0
+            {
+                assert!(
+                    at.elapsed() < Duration::from_secs(5),
+                    "the question never went out"
+                );
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            std::thread::sleep(Duration::from_millis(150));
+        }
+
         /// ask on a thread that nobody answers, so the terminal is mid-question while the test looks at it
         fn asking(s: i32, wait: Duration) -> std::thread::JoinHandle<Ask> {
             std::thread::spawn(move || ask(s, s, wait))
@@ -299,8 +333,8 @@ mod tests {
             let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
             let (m, s) = pair();
             let before = lflag(s);
-            let t = asking(s, Duration::from_millis(400));
-            std::thread::sleep(Duration::from_millis(150));
+            let t = asking(s, Duration::from_millis(600));
+            until_asking(s);
             let during = lflag(s);
             assert_ne!(during & libc::ISIG, 0, "ctrl-c still ends the program");
             assert_eq!(
@@ -318,8 +352,8 @@ mod tests {
             let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
             let (m, s) = pair();
             let before = lflag(s);
-            let t = asking(s, Duration::from_millis(600));
-            std::thread::sleep(Duration::from_millis(150));
+            let t = asking(s, Duration::from_millis(900));
+            until_asking(s);
             assert_ne!(lflag(s), before, "the question is out");
             restore_if_asking(); // what the SIGINT/SIGTERM handlers run first
             assert_eq!(
@@ -343,8 +377,8 @@ mod tests {
                 libc::sigaction(libc::SIGUSR1, &sa, std::ptr::null_mut());
             }
             let (m, s) = pair();
-            let t = asking(s, Duration::from_secs(3));
-            std::thread::sleep(Duration::from_millis(200));
+            let t = asking(s, Duration::from_secs(5));
+            until_asking(s);
             // SAFETY: the thread is alive: it is waiting on its answer
             unsafe { libc::pthread_kill(t.as_pthread_t(), libc::SIGUSR1) };
             std::thread::sleep(Duration::from_millis(100));

@@ -116,6 +116,9 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn tui_sigterm_and_sighup_set_the_same_flag_so_the_exit_is_the_normal_one() {
+        let _q = crate::emote::da1::QUESTION
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         for sig in [libc::SIGTERM, libc::SIGHUP] {
             tui_phase();
             assert!(!requested());
@@ -128,6 +131,9 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn tui_sigint_sets_flag_not_exit() {
+        let _q = crate::emote::da1::QUESTION
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         tui_phase();
         assert!(!requested());
         on_sigint(2);
