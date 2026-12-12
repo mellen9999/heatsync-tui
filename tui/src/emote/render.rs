@@ -250,7 +250,13 @@ impl EmoteStore {
             if !graphics_capable_env() {
                 return None;
             }
-            Picker::from_query_stdio().ok()?
+            let mut p = Picker::from_query_stdio().ok()?;
+            // contour answers the kitty query but draws no unicode placeholders (a row of empty
+            // boxes); its sixel is the picture it can draw
+            if p.protocol_type() == ProtocolType::Kitty && !kitty_placeholders_ok() {
+                p.set_protocol_type(ProtocolType::Sixel);
+            }
+            p
         };
         let proto = picker.protocol_type();
         // a terminal that only offers halfblocks renders emotes as blocky mush;
@@ -923,6 +929,12 @@ fn erase_block(w: u16, h: u16) -> String {
     }
     out.push_str("\x1b8"); // DECRC — restore cursor
     out
+}
+
+/// can the terminal draw kitty pictures through unicode placeholders, the only kind this app uses?
+/// contour speaks the kitty protocol without them.
+fn kitty_placeholders_ok() -> bool {
+    !std::env::var("TERM").is_ok_and(|t| t.contains("contour"))
 }
 
 /// heuristic: is this terminal known to support (and answer a query for) an
