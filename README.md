@@ -51,6 +51,19 @@ cargo binstall heatsync-tui
 paru -S heatsync-tui
 ```
 
+**homebrew** (macos and linux, builds it for you):
+
+```sh
+brew install mellen9999/heatsync/heatsync-tui
+```
+
+**scoop** (windows):
+
+```powershell
+scoop bucket add heatsync https://github.com/mellen9999/scoop-heatsync
+scoop install heatsync-tui
+```
+
 ## run
 
 ```
