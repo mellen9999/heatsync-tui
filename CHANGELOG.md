@@ -24,6 +24,17 @@ what changed in each release, newest first. the release workflow copies the sect
 ### fixes
 
 - in a sixel terminal like foot, typing an emote while chat scrolled left pieces of its preview picture up the chat. a scroll now wipes and redraws every picture outside the scrolled rows
+- on windows the settings, the heatsync login and the platform logins now save: the folder is found through `%APPDATA%` when powershell or cmd set no `HOME`
+
+### security
+
+- a login renewed in one terminal can no longer undo a logout or an account switch made in another: the renewal only saves over the login it replaces, and a logout stays logged out
+- two terminals renewing at once take turns writing the token file, so a used-up refresh token is never saved back
+- `logout kick` now ends the login at kick, not only on this machine, and says "logged out here" with where to end it by hand when kick can't be reached (it never says logged out when it could not)
+- a login's renewal token only ever goes to the server that issued it, whatever `HEATSYNC_URL` says later. a login saved before this counts as heatsync.org
+- `login twitch` and `login kick` ask "is that you? [y/N]" with the name that came back before saving, so someone who types your code first can't put their account into your terminal. a no ends that login at the platform and saves nothing. with no keyboard attached nothing is asked
+- a clock running ahead no longer renews on every send: a token's end is counted from when the answer arrived, and a login is renewed on the clock at most once a minute
+- line breaks and other control characters are taken out of what is sent to twitch, so pasted text can't start a second command on the connection
 
 ## 0.15.1 - 2026-12-11
 
