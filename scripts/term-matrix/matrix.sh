@@ -12,6 +12,8 @@ for t in "$@"; do
   [ "$t" = kitty ] && modes+=("pics term")
   # a stripe behind a picture: the sixel terminals, where the picture has to let it show
   case " xterm mlterm foot contour " in *" $t "*) modes+=("zebra none") ;; esac
+  # no 24-bit colour: the picture's background is a 256-colour index too (foot sets COLORTERM itself, the harness hides it)
+  case " xterm foot " in *" $t "*) modes+=("lowcolour none") ;; esac
   # a light theme (white bg, black text): how a picture's edge looks off a dark background
   case " xterm foot " in *" $t "*) modes+=("light none") ;; esac
   for m in "${modes[@]}"; do

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # runs inside the container, as the plain user: one terminal, one mode, pictures taken and counted
-# usage: shot.sh <terminal> <pics|names|bare|zebra|light|force|own> <none|on|off|scr>   → a line in /work/results.tsv
+# usage: shot.sh <terminal> <pics|names|bare|zebra|lowcolour|light|force|own> <none|on|off|scr>   → a line in /work/results.tsv
 set -u
 term=$1 mode=$2 tm=${3:-none}
 tag=$term-$mode-$tm
@@ -68,6 +68,7 @@ kitty=$(grep -a -o -P '\x1b_G' "$d/bytes.log" 2>/dev/null | wc -l)
 sixel=$(grep -a -o -P '\x1bP[0-9;]*q' "$d/bytes.log" 2>/dev/null | wc -l)
 iterm=$(grep -a -o -P '\x1b\]1337;File' "$d/bytes.log" 2>/dev/null | wc -l)
 wrap=$(grep -a -o -P '\x1bPtmux;' "$d/bytes.log" 2>/dev/null | wc -l)
+bg24=$(grep -a -o -P '\x1b\[48;2;' "$d/bytes.log" 2>/dev/null | wc -l)
 case $term in
   kitty) ver=$(kitty --version | awk '{print $2}') ;;
   ghostty) ver=$(ghostty --version | awk '/^Ghostty/ {print $2}') ;;
@@ -82,5 +83,5 @@ case $term in
   *) ver=$("$term" --version 2>&1 | head -1) ;;
 esac
 [ "$tm" = none ] || ver="$ver + $(tmux -V)"
-printf '%s\t%s\t%s\t%s\tkitty=%s sixel=%s iterm2=%s tmuxwrap=%s\tinks=%s\tcolours=%s\tanim_px=%s\n' \
-  "$term" "$ver" "$mode" "$tm" "$kitty" "$sixel" "$iterm" "$wrap" "$inks" "$colours" "$anim" | tee -a /work/results.tsv
+printf '%s\t%s\t%s\t%s\tkitty=%s sixel=%s iterm2=%s tmuxwrap=%s bg24=%s\tinks=%s\tcolours=%s\tanim_px=%s\n' \
+  "$term" "$ver" "$mode" "$tm" "$kitty" "$sixel" "$iterm" "$wrap" "$bg24" "$inks" "$colours" "$anim" | tee -a /work/results.tsv
