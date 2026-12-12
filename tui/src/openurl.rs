@@ -94,6 +94,8 @@ pub(crate) fn argv_for(os: Os, url: &str) -> (&'static str, Vec<String>) {
 /// start `prog` on `args` with its output thrown away, and reap it on its own thread. when it exits
 /// without success the program's name goes down `failed` so the ui can say the browser did not open.
 /// the Err is only a spawn that never started.
+// the tests that start a real program are unix only, and tests never launch one: unused in a windows test build
+#[cfg_attr(all(test, not(unix)), allow(dead_code))]
 fn run(prog: &str, args: &[String], failed: &Sender<String>) -> Result<(), ()> {
     let mut child = Command::new(prog)
         .args(args)
