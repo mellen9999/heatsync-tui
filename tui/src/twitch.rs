@@ -355,9 +355,18 @@ fn session(
     }
 }
 
-/// one PRIVMSG line; a reply carries the parent's id as a client tag.
+/// one PRIVMSG line; a reply carries the parent's id as a client tag. IRC ends a command at CR or LF, so a
+/// line break in what a person typed or pasted (or in a channel name or reply id) would start a second
+/// command on this login's connection: every control character is taken out of the text first.
 fn privmsg(chan: &str, text: &str, reply: Option<&str>) -> String {
-    match reply.filter(|id| !id.is_empty() && !id.contains([' ', ';', '\r', '\n'])) {
+    let text: String = text.chars().filter(|c| !c.is_control()).collect();
+    let chan: String = chan
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .collect();
+    match reply.filter(|id| {
+        !id.is_empty() && !id.contains([' ', ';']) && !id.chars().any(char::is_control)
+    }) {
         Some(id) => format!("@reply-parent-msg-id={id} PRIVMSG #{chan} :{text}\r\n"),
         None => format!("PRIVMSG #{chan} :{text}\r\n"),
     }
@@ -372,7 +381,11 @@ fn post(
     text: &str,
     reply: Option<&str>,
 ) -> Result<(), ()> {
-    let chan = channel.to_lowercase();
+    let chan: String = channel
+        .to_lowercase()
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .collect();
     if joined.insert(chan.clone())
         && ws
             .send(WsMsg::Text(format!("JOIN #{chan}\r\n").into()))
@@ -514,6 +527,28 @@ mod tests {
                 "{bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_line_break_or_any_control_in_the_text_never_starts_a_second_command() {
+        assert_eq!(
+            privmsg("c", "hi\r\nPART #c\nQUIT\r", None),
+            "PRIVMSG #c :hiPART #cQUIT\r\n"
+        );
+        let all_c0: String = (0u8..32)
+            .map(char::from)
+            .chain(['\x7f', '\u{85}'])
+            .collect();
+        let line = privmsg("c", &format!("a{all_c0}b"), None);
+        assert_eq!(line, "PRIVMSG #c :ab\r\n");
+        assert_eq!(line.matches("\r\n").count(), 1, "one command, ending once");
+        // the text is otherwise as typed
+        assert_eq!(privmsg("c", "hé 🔥 :)", None), "PRIVMSG #c :hé 🔥 :)\r\n");
+        // a channel name or a reply id cannot carry one either
+        assert_eq!(
+            privmsg("c\r\nQUIT", "hi", Some("a\x07b")),
+            "PRIVMSG #cQUIT :hi\r\n"
+        );
     }
 
     #[test]
