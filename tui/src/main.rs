@@ -53,6 +53,7 @@ mod linkstyle;
 mod localfollow;
 mod localhide;
 mod mentions;
+mod mockart;
 mod mockimg;
 mod modcmd;
 mod modtab;
@@ -220,6 +221,8 @@ fn chat(args: &[String]) -> io::Result<()> {
     }
 
     let mock_mode = args.iter().any(|a| a == "--mock");
+    // `--mock scene` adds the test tabs (every kind of row the terminal draws) after the demo's
+    let mock_scene = mock_mode && args.iter().any(|a| a == "scene");
     let chan_args: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     let cfg = config::load();
     heatsync_core::block::load(cfg.blocks.clone());
@@ -230,13 +233,20 @@ fn chat(args: &[String]) -> io::Result<()> {
         let (pick_tx, pick_rx) = std::sync::mpsc::channel();
         let mock_channels = {
             let mut c = mock::channels();
-            mock::showcase(&mut c);
-            mock::scene(&mut c);
+            if mock_scene {
+                mock::showcase(&mut c);
+                mock::scene(&mut c);
+            }
             c
+        };
+        let mock_set = if mock_scene {
+            mock::scene_emotes()
+        } else {
+            mock::emotes()
         };
         App {
             emotes: (0..mock_channels.len())
-                .map(|_| EmoteSet::from_list(mock::emotes()).into())
+                .map(|_| EmoteSet::from_list(mock_set.clone()).into())
                 .collect(),
             channels: mock_channels,
             globals: EmoteSet::new(),
@@ -267,7 +277,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             alerts: Default::default(),
             tab_pick: None,
             me: if mock_mode {
-                vec!["mel".to_string()]
+                vec![mock::VIEWER.to_string()]
             } else {
                 Vec::new()
             },
@@ -344,17 +354,21 @@ fn chat(args: &[String]) -> io::Result<()> {
     wire::from_config(
         &mut app,
         &cfg,
-        if mock_mode {
+        if mock_scene {
             heatsync_core::people::People::parse(&mock::people_text())
+        } else if mock_mode {
+            Default::default()
         } else {
             people::load()
         },
     );
-    if mock_mode {
+    if mock_scene {
         filters::refilter(&mut app);
     }
-    special::restore(&mut app, &cfg.special);
-    if mock_mode {
+    // the demo opens its own tabs and no others: a saved config must not add a feed or a log to it
+    if !mock_mode {
+        special::restore(&mut app, &cfg.special);
+    } else if mock_scene {
         modtab::seed_mock(&mut app);
     }
     if !mock_mode {

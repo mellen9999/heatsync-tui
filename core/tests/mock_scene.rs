@@ -19,7 +19,7 @@ fn the_scene_is_a_merged_tab_and_a_youtube_channel_that_is_not_live_follows_it()
     mock::scene(&mut c);
     assert!(c.iter().find(|c| c.name == "scene").unwrap().merged());
     let yt = c.last().unwrap();
-    assert_eq!(yt.name, "@lofigirl");
+    assert_eq!(yt.name, "@quietlofi");
     assert_eq!(yt.messages.len(), 1);
     assert!(
         yt.messages[0].note.is_some(),
@@ -47,7 +47,7 @@ fn the_thread_is_a_chain_of_three() {
 
 #[test]
 fn the_pictures_are_in_the_demo_set_and_words_in_a_line_turn_into_them() {
-    let set = EmoteSet::from_list(mock::emotes());
+    let set = EmoteSet::from_list(mock::scene_emotes());
     let segs = segments("MockSquare MockWide MockSpin", &set);
     let pics = segs
         .iter()

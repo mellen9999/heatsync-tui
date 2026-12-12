@@ -34,6 +34,7 @@ pub mod mark;
 pub mod mention;
 mod mentionjoins;
 pub mod mock;
+mod mockchat;
 pub mod modlog;
 pub mod namebook;
 pub mod namecolor;

@@ -3,119 +3,16 @@
 //! advanced each tick. heat emerges from the same decaying-counter model the
 //! live feed uses, so the mock and the real thing behave identically.
 
+pub use crate::mockchat::VIEWER;
+use crate::mockchat::{self, plain, Rng, ROOMS};
 use crate::{Channel, Message, Platform};
 
-struct Rng(u64);
-impl Rng {
-    fn next(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        self.0 = x;
-        x
-    }
-    fn below(&mut self, n: u64) -> u64 {
-        self.next() % n.max(1)
-    }
-    fn pick<'a, T>(&mut self, xs: &'a [T]) -> &'a T {
-        &xs[self.below(xs.len() as u64) as usize]
-    }
-    fn unit(&mut self) -> f64 {
-        (self.next() >> 11) as f64 / (1u64 << 53) as f64
-    }
-}
-
-const USERS: &[&str] = &[
-    "forsen",
-    "nymn",
-    "pajlada",
-    "supibot",
-    "mel",
-    "kkona",
-    "wide",
-    "peeposit",
-    "gigachad",
-    "monkas",
-    "widepeepo",
-    "hasanabi",
-    "vedal",
-    "neuro",
-    "anon",
-];
-
-const WORDS: &[&str] = &[
-    "GAMBA",
-    "OMEGALUL",
-    "Sadge",
-    "PepeLaugh",
-    "gigachad moment",
-    "actual clip",
-    "no way",
-    "chat is this real",
-    "COPIUM",
-    "based",
-    "ratio",
-    "Nerd",
-    "KEKW",
-    "this is peak",
-    "mods asleep",
-    "PogU",
-    "sptvJAM",
-    "Aware",
-    // modifier / overlay grammar, for any demo set that carries these names
-    "Kappa RainTime w!",
-    "KEKW ffzW ffzRainbow",
-    "w!h!ffzX KEKW",
-    "GAMBA notL ffzSpin",
-    "c!#0f0 PogU ffzBounce",
-    // the mock's own pictures (see `emotes`), so chat shows emote rows too
-    "MockSquare",
-    "MockWide",
-    "MockSpin",
-];
-
-/// per-channel baseline messages/tick — spreads channels across the ramp.
-struct Seed {
-    name: &'static str,
-    platform: Platform,
-    activity: f64,
-}
-
-const SEEDS: &[Seed] = &[
-    Seed {
-        name: "xqc",
-        platform: Platform::Twitch,
-        activity: 7.0,
-    },
-    Seed {
-        name: "forsen",
-        platform: Platform::Twitch,
-        activity: 2.5,
-    },
-    Seed {
-        name: "hasanabi",
-        platform: Platform::Twitch,
-        activity: 1.0,
-    },
-    Seed {
-        name: "trainwreckstv",
-        platform: Platform::Kick,
-        activity: 11.0,
-    },
-    Seed {
-        name: "adin",
-        platform: Platform::Kick,
-        activity: 0.4,
-    },
-];
-
-/// the demo channel set — same shape the live feed produces.
+/// the demo channel set: three rooms already talking. the first is one tab of the same room on
+/// twitch, kick and youtube; the second a twitch room; the third a kick room.
 pub fn channels() -> Vec<Channel> {
-    SEEDS
-        .iter()
-        .map(|s| Channel::new(s.name, s.platform, 200))
-        .collect()
+    let mut c = mockchat::channels();
+    mockchat::backlog(&mut c);
+    c
 }
 
 /// one line of every kind that wears a fill, in the quietest (last) channel, so a
@@ -193,7 +90,6 @@ pub fn showcase(channels: &mut [Channel]) {
 pub struct Driver {
     rng: Rng,
     clock_ms: u64,
-    activity: Vec<f64>,
 }
 
 impl Default for Driver {
@@ -206,124 +102,39 @@ impl Driver {
     pub fn new() -> Driver {
         Driver {
             rng: Rng(0x9E3779B97F4A7C15),
-            clock_ms: 1,
-            activity: SEEDS.iter().map(|s| s.activity).collect(),
+            clock_ms: mockchat::CLOCK_START,
         }
     }
 
-    /// one 350ms tick: advance the clock, cool every channel, then emit a
-    /// poisson-ish burst per channel scaled by its activity (rare 6× spikes).
+    /// one 350ms tick: advance the clock, cool every channel, then say a few lines in each room,
+    /// scaled by how busy it is (now and then a small burst), and once in a while an event.
     pub fn tick(&mut self, channels: &mut [Channel]) {
         self.clock_ms += 350;
         let now = self.clock_ms;
         // the virtual tabs (whispers, the mod log) hold what the app puts in them, never chat: the
-        // seeds are counted over the real channels alone
+        // rooms are counted over the real channels alone, and the test scene's extra tabs stay quiet
         for (i, ch) in channels
             .iter_mut()
             .filter(|c| !c.kind.is_special())
             .enumerate()
         {
             ch.cool(now);
-            let spike = self.rng.unit() < 0.03;
-            let mult = if spike { 6.0 } else { 1.0 };
-            let mut budget = self.activity.get(i).copied().unwrap_or(0.0) * mult;
-            // rare inline events so the offline feed exercises note rendering.
-            if i < SEEDS.len() && self.rng.unit() < 0.008 {
-                let user = self.rng.pick(USERS).to_string();
-                let (kind, what, text) = match (self.rng.unit() * 8.0) as u32 {
-                    0 => (
-                        crate::NoteKind::Sub,
-                        "subscribed at Tier 1. They've subscribed for 14 months!",
-                        "still here Pog",
-                    ),
-                    1 => (crate::NoteKind::Gift, "is gifting 5 Tier 1 Subs!", ""),
-                    2 => (crate::NoteKind::Raid, "12 raiders have joined!", ""),
-                    3 => (crate::NoteKind::Redeem, "redeemed Hydrate (500)", ""),
-                    4 => (crate::NoteKind::Live, "went live — Just Chatting", ""),
-                    5 => (crate::NoteKind::Category, "switched to Elden Ring", ""),
-                    6 => (crate::NoteKind::Offline, "went offline", ""),
-                    _ => (crate::NoteKind::Cheer, "cheered 100 bits", "gg"),
-                };
-                ch.record(
-                    Message {
-                        platform: ch.platform,
-                        user: match kind {
-                            crate::NoteKind::Raid => String::new(),
-                            // stream rows name the streamer, like the live feed's
-                            crate::NoteKind::Live
-                            | crate::NoteKind::Category
-                            | crate::NoteKind::Offline => ch.name.to_lowercase(),
-                            _ => user,
-                        },
-                        text: text.to_string(),
-                        color: None,
-                        badges: Vec::new(),
-                        id: None,
-                        gone: None,
-                        reply_to: None,
-                        note: Some(crate::Note {
-                            kind,
-                            what: what.to_string(),
-                        }),
-                        extra: Default::default(),
-                        emotes: None,
-                        tags: Vec::new(),
-                        heat: 0.0,
-                        uid: None,
-                    },
-                    now,
-                );
-                if matches!(
-                    kind,
-                    crate::NoteKind::Live | crate::NoteKind::Category | crate::NoteKind::Offline
-                ) {
-                    ch.flag_event();
-                }
+            let Some(room) = ROOMS.get(i) else { continue };
+            let burst = if self.rng.unit() < 0.03 { 3.0 } else { 1.0 };
+            let mut budget = room.activity * burst;
+            if self.rng.unit() < 0.006 {
+                let p = ch.platform;
+                let m = mockchat::event(&mut self.rng, p, false);
+                ch.record(m, now);
             }
             while budget > 0.0 {
                 if self.rng.unit() < budget.min(1.0) {
-                    let user = self.rng.pick(USERS).to_string();
-                    let text = self.rng.pick(WORDS).to_string();
-                    // sprinkle role badges so the offline feed exercises the
-                    // same chrome the live one does.
-                    let badges = match self.rng.unit() {
-                        r if r < 0.03 => vec![crate::Badge::new(crate::BadgeKind::Moderator)],
-                        r if r < 0.05 => vec![crate::Badge::new(crate::BadgeKind::Vip)],
-                        r if r < 0.12 => vec![crate::Badge::new(crate::BadgeKind::Subscriber)],
-                        _ => Vec::new(),
+                    let m = if self.rng.unit() < 0.03 {
+                        mockchat::to_viewer(&mut self.rng, ch)
+                    } else {
+                        mockchat::line(&mut self.rng, room, None, ch)
                     };
-                    // a few replies, /me lines and first messages so the demo
-                    // shows the richer chrome too.
-                    let roll = self.rng.unit();
-                    let reply_to = (roll < 0.04).then(|| self.rng.pick(USERS).to_string());
-                    let extra = crate::Extra {
-                        reply_text: reply_to
-                            .as_ref()
-                            .map(|_| "wait is that actually true".to_string())
-                            .unwrap_or_default(),
-                        action: (0.04..0.06).contains(&roll),
-                        first: (0.06..0.07).contains(&roll),
-                        ..Default::default()
-                    };
-                    ch.record(
-                        Message {
-                            platform: ch.platform,
-                            user,
-                            text,
-                            color: None,
-                            badges,
-                            id: None,
-                            gone: None,
-                            reply_to,
-                            note: None,
-                            extra,
-                            emotes: None,
-                            tags: Vec::new(),
-                            heat: 0.0,
-                            uid: None,
-                        },
-                        now,
-                    );
+                    ch.record(m, now);
                 }
                 budget -= 1.0;
             }
@@ -331,47 +142,44 @@ impl Driver {
     }
 }
 
-fn plain(platform: Platform, user: &str, text: &str) -> Message {
-    Message {
-        platform,
-        user: user.to_string(),
-        text: text.to_string(),
-        color: None,
-        badges: Vec::new(),
-        id: None,
-        gone: None,
-        reply_to: None,
-        note: None,
-        extra: Default::default(),
-        emotes: None,
-        tags: Vec::new(),
-        heat: 0.0,
-        uid: None,
-    }
-}
-
-/// the pictures a `--mock` run draws: palette squares, one 3:1 wide, one with two frames. the urls
-/// are `mock:` and never leave the machine (the image loader answers them itself).
-pub fn emotes() -> Vec<crate::emote::Emote> {
-    [
-        ("MockSquare", "mock:sq:1", false),
-        ("MockWide", "mock:wide", false),
-        ("MockSpin", "mock:spin", true),
-        ("MockBlue", "mock:sq:3", false),
-    ]
-    .into_iter()
-    .map(|(name, url, animated)| crate::emote::Emote {
+fn emote(name: &str, url: &str, animated: bool, provider: &str) -> crate::emote::Emote {
+    crate::emote::Emote {
         name: name.to_string(),
         url: url.to_string(),
-        provider: "mock".to_string(),
+        provider: provider.to_string(),
         id: String::new(),
         animated,
         zero_width: false,
         global: false,
         kind: Default::default(),
         season: None,
-    })
-    .collect()
+    }
+}
+
+/// the pictures a `--mock` run draws: ten small ones the app makes itself (`hsSmile`, `hsFire`, …),
+/// three of them moving. the urls are `mock:` and never leave the machine (the image loader answers
+/// them itself).
+pub fn emotes() -> Vec<crate::emote::Emote> {
+    mockchat::EMOTES
+        .iter()
+        .map(|(name, animated)| emote(name, &format!("mock:{name}"), *animated, "heatsync"))
+        .collect()
+}
+
+/// the test scene's set: the demo's, and palette squares, a 3:1 wide one and one with two frames.
+pub fn scene_emotes() -> Vec<crate::emote::Emote> {
+    let mut all = emotes();
+    all.extend(
+        [
+            ("MockSquare", "mock:sq:1", false),
+            ("MockWide", "mock:wide", false),
+            ("MockSpin", "mock:spin", true),
+            ("MockBlue", "mock:sq:3", false),
+        ]
+        .into_iter()
+        .map(|(name, url, animated)| emote(name, url, animated, "mock")),
+    );
+    all
 }
 
 /// the people and word rules a `--mock` run starts with, in the desktop's `filters` format: one muted
@@ -402,16 +210,13 @@ pub fn people_text() -> String {
     format!("mute twitch:mutedguy -\nrules [{}]\n", rules.join(","))
 }
 
-/// two more tabs after the demo set: `scene` (a twitch + kick merged tab holding every kind of row the
-/// terminal can draw: pictures, a thread, a folded run of timeouts, a muted line, a highlighted line,
-/// a line of every word-rule colour) and a youtube channel that is not live.
 /// the demo's predictions by twitch channel, each opened just now (`now` is unix seconds): one
 /// taking bets, one locked, one that just closed with a winner, one refunded.
 pub fn predictions(now: i64) -> Vec<(String, crate::pred::Pred)> {
     use crate::pred::{Outcome, Pred, State};
     let mk = |state, won: Option<usize>, ended: i64| Pred {
         id: "mock".into(),
-        title: "will he clutch the next round?".into(),
+        title: "will the next round be clean?".into(),
         state,
         opened: now,
         ended,
@@ -427,9 +232,9 @@ pub fn predictions(now: i64) -> Vec<(String, crate::pred::Pred)> {
             .collect(),
     };
     vec![
-        ("xqc".into(), mk(State::Active, None, 0)),
-        ("forsen".into(), mk(State::Locked, None, 0)),
-        ("hasanabi".into(), mk(State::Resolved, Some(0), now)),
+        ("nightshift".into(), mk(State::Active, None, 0)),
+        ("emberfall".into(), mk(State::Locked, None, 0)),
+        ("mossgrove".into(), mk(State::Resolved, Some(0), now)),
         ("scene".into(), mk(State::Canceled, None, now)),
     ]
 }
@@ -448,7 +253,7 @@ pub fn modlog(now: i64) -> Vec<crate::modlog::Act> {
         act(
             900,
             tw,
-            "xqc",
+            "pixelpond",
             "troll3",
             crate::i18n::tr("proto.banned").into(),
         ),
@@ -462,14 +267,14 @@ pub fn modlog(now: i64) -> Vec<crate::modlog::Act> {
         act(
             420,
             tw,
-            "xqc",
+            "pixelpond",
             "troll1",
             crate::i18n::trf("proto.timed_out", &[("dur", "1m")]),
         ),
         act(
             300,
             tw,
-            "xqc",
+            "pixelpond",
             "spammer",
             crate::i18n::tr("proto.deleted").into(),
         ),
@@ -483,13 +288,17 @@ pub fn modlog(now: i64) -> Vec<crate::modlog::Act> {
         act(
             30,
             tw,
-            "xqc",
+            "pixelpond",
             "",
             crate::i18n::tr("proto.chat_cleared").into(),
         ),
     ]
 }
 
+/// three more tabs for `--mock scene`, the test fixture a stranger never sees: `scene` (a twitch + kick
+/// merged tab holding every kind of row the terminal can draw: pictures, a thread, a folded run of
+/// timeouts, a muted line, a highlighted line, a line of every word-rule colour), a room with wide
+/// names and lines, and a youtube channel that is not live.
 pub fn scene(channels: &mut Vec<Channel>) {
     use crate::{Note, NoteKind as K};
     let mut sc = Channel::new("scene", Platform::Twitch, 200);
@@ -592,7 +401,7 @@ pub fn scene(channels: &mut Vec<Channel>) {
     }
     channels.push(wide);
 
-    let mut yt = Channel::new("@lofigirl", Platform::Youtube, 200);
+    let mut yt = Channel::new("@quietlofi", Platform::Youtube, 200);
     let mut off = plain(Platform::Youtube, "", "");
     off.note = Some(Note {
         kind: K::Offline,

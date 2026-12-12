@@ -908,7 +908,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         ch.record(
             Message {
                 platform: ch.platform,
-                user: "you".into(),
+                user: heatsync_core::mock::VIEWER.into(),
                 text,
                 color: Some("#ff8700".into()),
                 badges: Vec::new(),

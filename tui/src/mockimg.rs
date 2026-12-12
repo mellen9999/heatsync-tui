@@ -1,6 +1,7 @@
-//! the pictures of a `--mock` run: the urls `mock:sq:<0-6>` (a palette square), `mock:wide` (3:1) and
-//! `mock:spin` (two frames), made here, so a run with no network still shows emote rows. a url the live
-//! feed hands out is never `mock:`, so nothing outside `--mock` reaches this.
+//! the pictures of a `--mock` run, made here so a run with no network still shows emote rows: the demo's
+//! own art by name (`mock:hsFire`, see `mockart`), and for the test scene `mock:sq:<0-6>` (a palette
+//! square), `mock:wide` (3:1) and `mock:spin` (two frames). a url the live feed hands out is never
+//! `mock:`, so nothing outside `--mock` reaches this.
 
 use image::codecs::gif::GifEncoder;
 use image::{Delay, Frame, ImageFormat, Rgba, RgbaImage};
@@ -31,6 +32,19 @@ fn block(w: u32, h: u32, ink: [u8; 3]) -> RgbaImage {
 pub(crate) fn bytes(url: &str) -> Option<Vec<u8>> {
     let what = url.strip_prefix("mock:")?;
     let mut out = Cursor::new(Vec::new());
+    if let Some((frames, ms)) = crate::mockart::art(what) {
+        if let [one] = &frames[..] {
+            one.write_to(&mut out, ImageFormat::Png).ok()?;
+        } else {
+            let mut enc = GifEncoder::new(&mut out);
+            for img in frames {
+                let f = Frame::from_parts(img, 0, 0, Delay::from_numer_denom_ms(ms, 1));
+                enc.encode_frame(f).ok()?;
+            }
+            drop(enc);
+        }
+        return Some(out.into_inner());
+    }
     if what == "spin" {
         let mut enc = GifEncoder::new(&mut out);
         for ink in [INKS[2], INKS[4]] {
@@ -62,6 +76,39 @@ mod tests {
         assert_eq!((d.width, d.height), (192, 64));
         let d = decode(&bytes("mock:spin").unwrap()).unwrap();
         assert_eq!(d.frames.len(), 2);
+    }
+
+    #[test]
+    fn every_demo_emote_is_a_picture_and_the_moving_ones_move() {
+        let mut moving = 0;
+        for e in heatsync_core::mock::emotes() {
+            let d = decode(&bytes(&e.url).unwrap_or_else(|| panic!("{} has no picture", e.name)))
+                .unwrap_or_else(|_| panic!("{} does not decode", e.name));
+            assert_eq!((d.width, d.height), (64, 64), "{}", e.name);
+            assert_eq!(d.frames.len() > 1, e.animated, "{}", e.name);
+            moving += usize::from(e.animated);
+            let drawn = d.frames[0].img.pixels().filter(|p| p.0[3] == 255).count();
+            assert!(
+                (600..3600).contains(&drawn),
+                "{} draws {drawn} of 4096 pixels",
+                e.name
+            );
+            for f in &d.frames {
+                assert!(f.img.pixels().all(|p| p.0[3] == 0 || p.0[3] == 255));
+            }
+        }
+        assert_eq!(moving, 3);
+    }
+
+    #[test]
+    fn a_moving_demo_emote_differs_between_its_frames() {
+        for name in ["hsFire", "hsWave", "hsParty"] {
+            let d = decode(&bytes(&format!("mock:{name}")).unwrap()).unwrap();
+            assert!(
+                d.frames.windows(2).all(|w| w[0].img != w[1].img),
+                "{name} repeats a frame"
+            );
+        }
     }
 
     #[test]
