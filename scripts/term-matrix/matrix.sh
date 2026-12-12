@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# runs inside the container, as the plain user: every terminal given, in every mode, one at a time
+# usage: matrix.sh <terminal>…    (the tmux runs are only for the terminals the app knows to draw for inside tmux)
+set -u
+here=$(dirname "$(readlink -f "$0")")
+for t in "$@"; do
+  modes=("pics none" "names none")
+  case " kitty ghostty wezterm contour mlterm " in *" $t "*) modes+=("pics on" "pics off") ;; esac
+  # the same terminal told it is a sixel one, for those that name nothing the app knows
+  case " xterm contour mlterm st gnome-terminal " in *" $t "*) modes+=("force none") ;; esac
+  [ "$t" = mlterm ] && modes+=("own none" "own on")
+  for m in "${modes[@]}"; do
+    set -- $m
+    "$here/shot.sh" "$t" "$1" "$2" || echo "matrix: $t $m failed" >&2
+  done
+done
