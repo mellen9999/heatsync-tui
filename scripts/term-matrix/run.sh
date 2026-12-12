@@ -38,6 +38,9 @@ if ! docker inspect "$name" >/dev/null 2>&1; then
   docker run -d --name "$name" --network host --cpus 4 -v "$here:/harness:ro" -v "$out:/work" \
     archlinux:latest sleep infinity >/dev/null
 fi
+# the /work mount is fixed when the container is made: results land there, so read from there
+mounted=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/work"}}{{.Source}}{{end}}{{end}}' "$name")
+[ "$mounted" = "$out" ] || { say "container already writes results to $mounted (run.sh clean to move it)"; out=$mounted; }
 docker start "$name" >/dev/null
 docker exec "$name" test -e /var/lib/term-matrix-ready || {
   say "installing the terminals (first run only)"
