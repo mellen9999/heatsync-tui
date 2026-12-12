@@ -1,5 +1,9 @@
 # heatsync tui
 
+![the offline demo: three rooms, one of them twitch, kick and youtube in a single tab, with emotes drawn as pictures](https://raw.githubusercontent.com/mellen9999/heatsync-tui/main/docs/hero.webp)
+
+the offline demo, `heatsync-tui --mock`
+
 live multichat in the terminal — twitch, kick and youtube (read-only), real emotes, vim keys. it follows your terminal's colour scheme: that is its theme.
 
 ## install
@@ -35,6 +39,12 @@ run it from powershell or windows terminal, not by double-clicking. the exe isn'
 cargo install heatsync-tui
 ```
 
+**cargo binstall** (the prebuilt binary, no compiler needed):
+
+```sh
+cargo binstall heatsync-tui
+```
+
 **arch** (builds it for you, also installs the short name `hs`):
 
 ```sh
@@ -52,6 +62,20 @@ heatsync-tui --mock                            # offline demo: fake chat, no net
 ```
 
 your open channels and settings persist in `~/.config/heatsync/config`. it speaks the site's languages and follows your system's; `heatsync-tui lang` shows and sets it.
+
+## where emotes draw as pictures
+
+| terminal | emotes |
+|---|---|
+| foot | pictures (sixel) |
+| kitty, ghostty | pictures (kitty graphics), by protocol, not tested here |
+| wezterm, iterm2, mintty | pictures (iterm2 images), by protocol, not tested here |
+| mlterm, contour, st, vte ones like gnome terminal | pictures (sixel) when the terminal says it draws sixel, by protocol, not tested here |
+| tmux | pictures if the terminal around it is kitty, ghostty, wezterm, foot, mlterm or contour, and your tmux config has `set -g allow-passthrough on`; by protocol, not tested here |
+| the linux console, with no desktop running | pictures drawn straight to the screen. your user must be able to open `/dev/fb0` (on most systems that is the `video` group) |
+| any other terminal | names, each emote stays a word on the line |
+
+no pictures on the linux console? `heatsync-tui diag` says whether it is on and why not. `heatsync-tui --mock` shows what your terminal does, with no network.
 
 ## keys
 

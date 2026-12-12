@@ -12,6 +12,9 @@ what changed in each release, newest first. the release workflow copies the sect
 - a login command in a message reads with the name you ran the program as (`hs login`, `heatsync-tui login`)
 - a kick line that kick turns down says so, instead of vanishing
 
+- `heatsync-tui --mock` is a demo worth opening: three invented rooms (one tab merging the same room on twitch, kick and youtube), a pool of invented people, everyday chat that keeps coming, a sub and a raid now and then, and ten small emotes the program draws itself (three of them move). a line you type shows as yours with your emotes drawn, and nothing is sent. it makes no network connection. `--mock scene` adds the test tabs the old demo opened with
+- `cargo binstall heatsync-tui` fetches the prebuilt binary for linux (glibc, musl, arm64) and windows
+
 ### changed
 
 - `login kick` is now the no-account kick login. the account login is plain `login`, and `status` names the platform logins too

@@ -13,7 +13,7 @@ cargo fmt
 cargo clippy --workspace -- -D warnings
 ```
 
-run it: `cargo run --release -p heatsync-tui -- xqc`
+run it: `cargo run --release -p heatsync-tui -- xqc` · the offline demo: `-- --mock` (`-- --mock scene` adds the test tabs: every kind of row the terminal draws)
 
 a picture of the real app, headless (needs `dwl foot grim libwebp wlr-randr`; nothing shows on your screen, no login of yours is read): `scripts/shot.sh out.webp --wait 25 -- xqc+kick:xqc`
 `--size WxH`, `--crop` (terminal only), `--keys jjj` (type keys first, needs wtype), `--home DIR` (a prepared config) are optional; everything it starts is stopped on exit

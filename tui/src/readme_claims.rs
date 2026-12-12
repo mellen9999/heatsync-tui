@@ -239,6 +239,30 @@ fn relative_links_point_at_files_that_exist() {
     }
 }
 
+/// pictures are linked by their address on github (relative links break on crates.io), so the
+/// check that the file is there looks it up in the repo. the published crate carries no `docs/`.
+#[test]
+fn the_pictures_the_readme_shows_are_in_the_repo() {
+    const RAW: &str = "https://raw.githubusercontent.com/mellen9999/heatsync-tui/main/";
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    if dir.join("README.md").exists() {
+        return;
+    }
+    let root = dir.parent().expect("crate dir has a parent");
+    let mut seen = 0;
+    for (n, l) in prose(&readme()) {
+        for t in links(l).into_iter().filter(|t| t.starts_with(RAW)) {
+            seen += 1;
+            let file = &t[RAW.len()..];
+            assert!(
+                root.join(file).exists(),
+                "README.md:{n} shows {t}, which is not in the repo"
+            );
+        }
+    }
+    assert!(seen >= 1, "the readme shows no picture: the scan is blind");
+}
+
 #[test]
 fn the_scanners_see_what_they_should() {
     assert!(volatile("v9.9.9 is out").is_some());
