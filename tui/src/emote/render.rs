@@ -691,7 +691,7 @@ fn cell_pixels() -> Option<(u16, u16)> {
 
 /// inside tmux, ask tmux for the attached client's terminal (the OUTER emulator,
 /// which tmux masks behind TERM=tmux-256color) and map it to a forced graphics
-/// protocol: kitty for kitty/ghostty, iterm2 for wezterm, sixel for foot/mlterm/contour.
+/// protocol: kitty for kitty/ghostty, iterm2 for wezterm, sixel for foot/mlterm.
 /// None → the outer terminal isn't a known graphics-capable one → text tier.
 /// this is how we get inline emotes in tmux without a stdin-stealing query.
 fn tmux_outer_protocol() -> Option<(ProtocolType, bool)> {
@@ -741,14 +741,13 @@ fn outer_protocol(termname: &str, termtype: &str, features: &str) -> Option<(Pro
     // terminal supports it; sixel only where that's the terminal's best option.
     if is("kitty") || is("ghostty") {
         Some((ProtocolType::Kitty, false))
+    // contour is left out of the sixel list on purpose: a sixel that came around tmux lands at its own
+    // cursor, the status row (measured: pictures drawn over the bar), and a tmux that draws it itself
+    // is unproven
     } else if is("wezterm") {
         // wezterm draws iterm2 images; its kitty support has no unicode placeholders
         Some((ProtocolType::Iterm2, false))
-    } else if termname.starts_with("foot")
-        || termtype.starts_with("foot")
-        || is("mlterm")
-        || is("contour")
-    {
+    } else if termname.starts_with("foot") || termtype.starts_with("foot") || is("mlterm") {
         Some((ProtocolType::Sixel, native))
     } else {
         None
@@ -1642,8 +1641,8 @@ mod tests {
             Some((ProtocolType::Sixel, true))
         );
         assert_eq!(
-            outer_protocol("contour", "contour 0.7.0", "RGB"),
-            Some((ProtocolType::Sixel, false))
+            outer_protocol("xterm-256color", "contour 0.7.0", "RGB"),
+            None
         );
         // anything else: names
         assert_eq!(outer_protocol("xterm-256color", "xterm(414)", "256"), None);
@@ -1699,6 +1698,8 @@ mod tests {
             }
         }
         out
+        // contour draws sixel bare, but through tmux its pictures land in the status row: names
+        assert_eq!(outer_protocol("contour", "contour 0.7.0", "RGB"), None);
     }
 
     /// native tmux sixel: the wrapper is gone, the sixel is intact and
