@@ -682,7 +682,11 @@ pub(crate) fn draw_planned(
                             // NBSP cells diff like text; the sixel itself is queued
                             // and written once, after the text (see emote/blit.rs).
                             fill_nbsp(f, rect);
-                            let bg = f.buffer_mut()[(rect.x, rect.y)].bg;
+                            // the colour the cell will have once the frame is settled (a 256-colour terminal never sees 24-bit)
+                            let bg = crate::depth::lowered(
+                                f.buffer_mut()[(rect.x, rect.y)].bg,
+                                crate::layout::truecolor(),
+                            );
                             store.queue_blit(rect, &p.key, plated, bg);
                         }
                         // one-column placeholder cells: they diff like text too, so the

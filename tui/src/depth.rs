@@ -15,6 +15,16 @@ fn lower(c: Color) -> Color {
     }
 }
 
+/// one colour as `settle` will leave it: for what is written outside the frame's cells (a picture's
+/// background), which must be the very colour the cell around it ends up with.
+pub(crate) fn lowered(c: Color, truecolor: bool) -> Color {
+    if truecolor {
+        c
+    } else {
+        lower(c)
+    }
+}
+
 /// a frame as this terminal takes it: untouched on truecolor, else every rgb lowered.
 pub(crate) fn settle(buf: &mut Buffer, truecolor: bool) {
     if truecolor {
@@ -93,6 +103,17 @@ mod tests {
         // the stripe is 238, the one zebra.rs already writes for non-truecolor
         assert_eq!(buf.content[8].bg, Color::Indexed(238));
         assert_eq!(buf.content[0].fg, Color::Indexed(244));
+    }
+
+    #[test]
+    fn a_colour_written_outside_the_cells_is_lowered_the_way_the_cells_are() {
+        let c = Color::Rgb(95, 0, 0);
+        assert_eq!(lowered(c, true), c);
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.set_style(Rect::new(0, 0, 1, 1), Style::new().bg(c));
+        settle(&mut buf, false);
+        assert_eq!(lowered(c, false), buf.content[0].bg);
+        assert!(matches!(lowered(c, false), Color::Indexed(_)));
     }
 
     #[test]
