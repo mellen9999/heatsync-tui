@@ -60,7 +60,7 @@ pub(crate) const ROOMS: [Room; 3] = [
             (Platform::Kick, 3),
             (Platform::Youtube, 2),
         ],
-        activity: 0.5,
+        activity: 0.7,
         own: &[
             "the ducks are back hsLol",
             "that lily pad is perfect",
@@ -87,7 +87,7 @@ pub(crate) const ROOMS: [Room; 3] = [
     Room {
         name: "nightshift",
         legs: &[(Platform::Twitch, 1)],
-        activity: 0.3,
+        activity: 0.35,
         own: &[
             "3am gang checking in hsWave",
             "the lo-fi is so good tonight",
@@ -114,7 +114,7 @@ pub(crate) const ROOMS: [Room; 3] = [
     Room {
         name: "kettle",
         legs: &[(Platform::Kick, 1)],
-        activity: 0.2,
+        activity: 0.25,
         own: &[
             "that tea looks amazing",
             "how long does it steep?",
