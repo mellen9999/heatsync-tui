@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # runs inside the container, as the plain user: one terminal, one mode, pictures taken and counted
-# usage: shot.sh <terminal> <pics|names|bare|zebra|force|own> <none|on|off|scr>   → a line in /work/results.tsv
+# usage: shot.sh <terminal> <pics|names|bare|zebra|light|force|own> <none|on|off|scr>   → a line in /work/results.tsv
 set -u
 term=$1 mode=$2 tm=${3:-none}
 tag=$term-$mode-$tm

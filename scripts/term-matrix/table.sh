@@ -14,6 +14,7 @@ awk -F'\t' '
       anim = f[8]; sub(/^anim_px=/, "", anim)
       d = ink - base[f[1]]
       if (f[3] == "names") pic = "- (baseline " ink ")"
+      else if (f[3] == "light") pic = "look (white bg: not comparable)"
       else pic = (d >= 300 ? "yes" : "no") " (" (d >= 0 ? "+" : "") d ")"
       print f[1] "\t" f[2] "\t" f[3] "\t" f[4] "\t" f[5] "\t" pic "\t" anim
     }

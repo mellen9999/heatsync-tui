@@ -4,7 +4,11 @@
 set -eu
 t=$1; shift
 # foot is wayland: shot.sh has the compositor up and WAYLAND_DISPLAY set
-[ "$t" = foot ] && exec foot -e "$@"
+if [ "$t" = foot ]; then
+  # light mode: a white terminal with black text, to see how a picture's edge sits on a light theme
+  [ "${MODE:-}" = light ] && exec foot -o colors-dark.background=ffffff -o colors-dark.foreground=000000 -e "$@"
+  exec foot -e "$@"
+fi
 export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 XDG_RUNTIME_DIR=/run/user/1000
 unset WAYLAND_DISPLAY
 case $t in
@@ -16,7 +20,8 @@ case $t in
            --config 'initial_rows=44' --config 'font_size=11' --config 'enable_tab_bar=false' \
            --config 'window_close_confirmation="NeverPrompt"' start --always-new-process -- "$@" ;;
   contour) export QT_QPA_PLATFORM=xcb; exec contour platform xcb early-exit-threshold 0 "$@" ;;
-  xterm) exec xterm -bg black -fg white -ti vt340 -xrm 'XTerm*numColorRegisters: 256' -geometry 150x44 -fa DejaVuSansMono -fs 11 -e "$@" ;;
+  xterm) bg=black fg=white; [ "${MODE:-}" = light ] && bg=white fg=black
+         exec xterm -bg $bg -fg $fg -ti vt340 -xrm 'XTerm*numColorRegisters: 256' -geometry 150x44 -fa DejaVuSansMono -fs 11 -e "$@" ;;
   # mlterm calls itself xterm unless told otherwise; "own" mode tells it
   mlterm) y=xterm; [ "${MODE:-}" = own ] && y=mlterm; exec mlterm -y "$y" -b black -f white -g 100x44 -e "$@" ;;
   st) exec st -g 150x44 -e "$@" ;;

@@ -12,6 +12,8 @@ for t in "$@"; do
   [ "$t" = kitty ] && modes+=("pics term")
   # a stripe behind a picture: the sixel terminals, where the picture has to let it show
   case " xterm mlterm foot contour " in *" $t "*) modes+=("zebra none") ;; esac
+  # a light theme (white bg, black text): how a picture's edge looks off a dark background
+  case " xterm foot " in *" $t "*) modes+=("light none") ;; esac
   for m in "${modes[@]}"; do
     set -- $m
     "$here/shot.sh" "$t" "$1" "$2" || echo "matrix: $t $m failed" >&2

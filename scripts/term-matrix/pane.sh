@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # what runs inside the terminal: diag, then the app in a recorder so the bytes it writes can be counted
-# usage: pane.sh <tag> <pics|names|bare|zebra|force|own> <none|on|off|scr|term>   (scr = passthrough on, tmux's TERM the old screen-256color; term = a SIGTERM ends the app mid-run)
+# usage: pane.sh <tag> <pics|names|bare|zebra|light|force|own> <none|on|off|scr|term>   (scr = passthrough on, tmux's TERM the old screen-256color; term = a SIGTERM ends the app mid-run)
 set -u
 tag=$1 mode=$2 tm=$3
 d=/work/$tag
