@@ -70,21 +70,99 @@ pub fn rewrite(text: &str, updates: &[(&str, Option<&str>)]) -> String {
     out
 }
 
-/// set / remove keys in the file at `p`. a value that is not one clean token is refused before
-/// anything is written (a stray newline would otherwise plant a key).
-pub fn update_at(p: &Path, updates: &[(&str, Option<&str>)]) -> io::Result<()> {
+/// one change to the file at a time, in this process (the gate) and across terminals (an advisory lock on
+/// a sibling file: the token file itself is replaced by a rename, so a lock on it would not outlive a write).
+/// held only for a read-decide-write, never across a network call. a filesystem with no locks falls back to
+/// the gate alone.
+struct Lock {
+    _gate: std::sync::MutexGuard<'static, ()>,
+    _file: Option<std::fs::File>,
+}
+
+fn lock(p: &Path) -> io::Result<Lock> {
+    static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let gate = GATE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600);
+    }
+    let f = o.open(p.with_extension("lock"))?;
+    let file = match f.lock() {
+        Ok(()) => Some(f),
+        Err(e) if e.kind() == io::ErrorKind::Unsupported => None,
+        Err(e) => return Err(e),
+    };
+    Ok(Lock {
+        _gate: gate,
+        _file: file,
+    })
+}
+
+fn read_text(p: &Path) -> io::Result<String> {
+    match std::fs::read_to_string(p) {
+        Ok(t) => Ok(t),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(e),
+    }
+}
+
+fn check(updates: &[(&str, Option<&str>)]) -> io::Result<()> {
     if updates.iter().any(|(_, v)| v.is_some_and(|v| !clean(v))) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "a token that is not one clean word",
         ));
     }
-    let text = match std::fs::read_to_string(p) {
-        Ok(t) => t,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(e),
-    };
-    crate::usagestore::write_atomic(p, &rewrite(&text, updates))
+    Ok(())
+}
+
+/// set / remove keys in the file at `p`. a value that is not one clean token is refused before
+/// anything is written (a stray newline would otherwise plant a key).
+pub fn update_at(p: &Path, updates: &[(&str, Option<&str>)]) -> io::Result<()> {
+    check(updates)?;
+    let _lock = lock(p)?;
+    crate::usagestore::write_atomic(p, &rewrite(&read_text(p)?, updates))
+}
+
+/// what a change that only holds while the file still says what the caller last saw came to.
+#[derive(Debug, PartialEq)]
+pub enum Swap {
+    /// the file still held `old`: the change is written.
+    Done,
+    /// the key is gone (a logout in another terminal, or no file): nothing is written.
+    Gone,
+    /// the key holds something else (another terminal renewed or logged in again): nothing is written, and
+    /// this is what the file holds now.
+    Other(HashMap<String, String>),
+}
+
+/// `updates`, but only when `key` in the file still equals `old`. read, decide and write happen under one
+/// lock, so two renewals at once cannot write each other's spent token back over a newer login, and a
+/// renewal never brings back a login that was logged out meanwhile.
+pub fn swap_at(
+    p: &Path,
+    key: &str,
+    old: &str,
+    updates: &[(&str, Option<&str>)],
+) -> io::Result<Swap> {
+    check(updates)?;
+    let _lock = lock(p)?;
+    let text = read_text(p)?;
+    let now = parse(&text);
+    match now.get(key) {
+        None => Ok(Swap::Gone),
+        Some(v) if v != old => Ok(Swap::Other(now)),
+        Some(_) => {
+            crate::usagestore::write_atomic(p, &rewrite(&text, updates))?;
+            Ok(Swap::Done)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -164,9 +242,11 @@ mod tests {
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
+        let mut left = left;
+        left.sort();
         assert_eq!(
             left,
-            vec!["token".to_string()],
+            vec!["token".to_string(), "token.lock".to_string()],
             "no temp file is left behind"
         );
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
@@ -201,6 +281,108 @@ mod tests {
             "twitch_oauth=GOOD\n",
             "the file is as it was"
         );
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_swap_writes_only_while_the_file_still_holds_the_old_token() {
+        let p = tmp("swap");
+        std::fs::write(&p, "admin_token=ADM\ntwitch_oauth=A1\ntwitch_refresh=R1\n").unwrap();
+        let up = [("twitch_oauth", Some("A2")), ("twitch_refresh", Some("R2"))];
+        assert_eq!(swap_at(&p, "twitch_oauth", "A1", &up).unwrap(), Swap::Done);
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            "admin_token=ADM\ntwitch_oauth=A2\ntwitch_refresh=R2\n"
+        );
+        // another terminal moved on: this one's pair is spent and must not go back
+        let up = [("twitch_oauth", Some("A3")), ("twitch_refresh", Some("R3"))];
+        let Swap::Other(now) = swap_at(&p, "twitch_oauth", "A1", &up).unwrap() else {
+            panic!("a different token")
+        };
+        assert_eq!(now.get("twitch_oauth").map(String::as_str), Some("A2"));
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            "admin_token=ADM\ntwitch_oauth=A2\ntwitch_refresh=R2\n",
+            "nothing written"
+        );
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_swap_over_a_logout_brings_nothing_back() {
+        let p = tmp("swap-gone");
+        let up = [("kick_token", Some("K2"))];
+        // no file at all, and a file without the login
+        assert_eq!(swap_at(&p, "kick_token", "K1", &up).unwrap(), Swap::Gone);
+        std::fs::write(&p, "admin_token=ADM\n").unwrap();
+        assert_eq!(swap_at(&p, "kick_token", "K1", &up).unwrap(), Swap::Gone);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "admin_token=ADM\n");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn many_writers_at_once_lose_nothing_and_leave_one_whole_file() {
+        let p = tmp("many");
+        std::fs::write(&p, "n=0\n").unwrap();
+        let hands: Vec<_> = (0..8)
+            .map(|i| {
+                let p = p.clone();
+                std::thread::spawn(move || {
+                    for j in 0..10 {
+                        update_at(&p, &[(&format!("k{i}_{j}"), Some("v"))]).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for h in hands {
+            h.join().unwrap();
+        }
+        let m = read_at(&p).unwrap();
+        assert_eq!(m.len(), 81, "every write is there: {}", m.len());
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn two_renewals_at_once_write_one_pair_and_the_loser_sees_it() {
+        let p = tmp("race");
+        std::fs::write(&p, "twitch_oauth=A1\n").unwrap();
+        let hands: Vec<_> = (0..8)
+            .map(|i| {
+                let p = p.clone();
+                std::thread::spawn(move || {
+                    let a = format!("N{i}");
+                    swap_at(&p, "twitch_oauth", "A1", &[("twitch_oauth", Some(&a))]).unwrap()
+                })
+            })
+            .collect();
+        let done = hands
+            .into_iter()
+            .map(|h| h.join().unwrap())
+            .filter(|s| *s == Swap::Done)
+            .count();
+        assert_eq!(done, 1, "exactly one renewal lands");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_write_waits_for_another_terminals_lock_on_the_file() {
+        let p = tmp("xproc");
+        std::fs::write(&p, "a=1\n").unwrap();
+        // another terminal holds the lock (its own open file, not this process's gate)
+        let other = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(p.with_extension("lock"))
+            .unwrap();
+        other.lock().unwrap();
+        let q = p.clone();
+        let h = std::thread::spawn(move || update_at(&q, &[("a", Some("2"))]).unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "a=1\n", "it waits");
+        drop(other);
+        h.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "a=2\n");
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 }

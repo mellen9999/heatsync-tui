@@ -130,6 +130,21 @@ pub trait Store: Send + Sync {
     fn save(&self, p: Platform, h: &Held) -> io::Result<()>;
     fn forget(&self, p: Platform) -> io::Result<()>;
     fn load(&self, p: Platform) -> Option<Held>;
+    /// keep `h` over the login whose token was `old`, only if that is still what is stored.
+    fn replace(&self, p: Platform, old: &str, h: &Held) -> io::Result<Kept>;
+    /// forget the login whose token was `old`, only if that is still what is stored.
+    fn forget_if(&self, p: Platform, old: &str) -> io::Result<Kept>;
+}
+
+/// what a change to a stored login that only holds while it is still the one this copy last saw came to.
+#[derive(Debug, PartialEq)]
+pub enum Kept {
+    /// done.
+    Done,
+    /// the login is no longer stored (logged out in another terminal): nothing was written.
+    LoggedOut,
+    /// another terminal stored a different login: nothing was written, and this is it.
+    Other(Held),
 }
 
 /// the token file (`tokens.rs`).
@@ -164,6 +179,42 @@ impl Store for FileStore {
 
     fn load(&self, p: Platform) -> Option<Held> {
         held_of(p, &tokens::read_at(&self.0)?)
+    }
+
+    fn replace(&self, p: Platform, old: &str, h: &Held) -> io::Result<Kept> {
+        let [u, a, r, e] = keys(p);
+        let exp = (!h.expires.is_empty()).then_some(h.expires.as_str());
+        let swap = tokens::swap_at(
+            &self.0,
+            a,
+            old,
+            &[
+                (u, (!h.user.is_empty()).then_some(h.user.as_str())),
+                (a, Some(&h.access)),
+                (r, h.refresh.as_deref()),
+                (e, exp),
+            ],
+        )?;
+        Ok(kept(p, swap))
+    }
+
+    fn forget_if(&self, p: Platform, old: &str) -> io::Result<Kept> {
+        let [u, a, r, e] = keys(p);
+        let swap = tokens::swap_at(
+            &self.0,
+            a,
+            old,
+            &[(u, None), (a, None), (r, None), (e, None)],
+        )?;
+        Ok(kept(p, swap))
+    }
+}
+
+fn kept(p: Platform, swap: tokens::Swap) -> Kept {
+    match swap {
+        tokens::Swap::Done => Kept::Done,
+        tokens::Swap::Gone => Kept::LoggedOut,
+        tokens::Swap::Other(file) => held_of(p, &file).map_or(Kept::LoggedOut, Kept::Other),
     }
 }
 
@@ -448,19 +499,35 @@ impl Source {
         }
     }
 
-    /// keep the renewed login. a renewal spends the old refresh token, so a write that fails is tried once
-    /// more, and a second failure is said out loud: the next start would have nothing that works.
-    fn keep(&self, h: &Held) {
-        let Some(s) = &self.store else { return };
-        if s.save(self.platform, h).is_ok() {
-            return;
+    /// keep the renewed login over the one with token `old`. a renewal spends the old refresh token, so a
+    /// write that fails is tried once more, and a second failure is said out loud: the next start would have
+    /// nothing that works. the file is only written while it still holds `old`: a logout or another login
+    /// made in another terminal meanwhile is respected, never written over.
+    fn keep(&self, old: &str, h: &Held) -> Kept {
+        let Some(s) = &self.store else {
+            return Kept::Done;
+        };
+        let mut done = s.replace(self.platform, old, h);
+        if done.is_err() {
+            done = s.replace(self.platform, old, h);
         }
-        if let Err(e) = s.save(self.platform, h) {
-            self.tell(trf(
-                "grant.not_saved",
-                &[("platform", self.platform.id()), ("reason", &e.to_string())],
-            ));
+        match done {
+            Ok(k) => k,
+            Err(e) => {
+                self.tell(trf(
+                    "grant.not_saved",
+                    &[("platform", self.platform.id()), ("reason", &e.to_string())],
+                ));
+                Kept::Done
+            }
         }
+    }
+
+    /// the login is over here: nothing to send with, nothing to renew.
+    fn drop_login(&self, h: &mut Held) -> Fate {
+        h.refresh = None;
+        self.gone.store(true, Ordering::SeqCst);
+        Fate::Dropped
     }
 
     fn held(&self) -> std::sync::MutexGuard<'_, Held> {
@@ -549,32 +616,40 @@ impl Source {
                 refresh,
                 expires,
             } => {
-                h.access = access;
+                let mut next = h.clone();
+                next.access = access;
                 // a renewal that names no new refresh token keeps the one that worked
                 if refresh.is_some() {
-                    h.refresh = refresh;
+                    next.refresh = refresh;
                 }
-                h.expires = expires;
-                self.keep(h);
-                Fate::Renewed
+                next.expires = expires;
+                match self.keep(&h.access, &next) {
+                    Kept::Done => {
+                        *h = next;
+                        Fate::Renewed
+                    }
+                    // logged out in another terminal while this one renewed: stay logged out
+                    Kept::LoggedOut => self.drop_login(h),
+                    // another terminal logged in again (or renewed first): use what it stored
+                    Kept::Other(other) => {
+                        *h = other;
+                        Fate::Renewed
+                    }
+                }
             }
             Refreshed::Refused => {
                 // a refresh token is spent by using it: another copy of the terminal may have won the race
-                if let Some(other) = self
-                    .store
-                    .as_ref()
-                    .and_then(|s| s.load(self.platform))
-                    .filter(|o| o.access != h.access && o.refresh.is_some())
-                {
-                    *h = other;
-                    return Fate::Renewed;
+                let ended = match &self.store {
+                    Some(s) => s.forget_if(self.platform, &h.access),
+                    None => Ok(Kept::Done),
+                };
+                match ended {
+                    Ok(Kept::Other(other)) => {
+                        *h = other;
+                        Fate::Renewed
+                    }
+                    _ => self.drop_login(h),
                 }
-                if let Some(s) = &self.store {
-                    let _ = s.forget(self.platform);
-                }
-                h.refresh = None;
-                self.gone.store(true, Ordering::SeqCst);
-                Fate::Dropped
             }
             Refreshed::Down => Fate::Offline,
         }
@@ -854,6 +929,17 @@ pub(crate) mod tests {
             }
             self.inner.save(p, h)
         }
+        fn replace(&self, p: Platform, old: &str, h: &Held) -> io::Result<Kept> {
+            let mut n = self.fails.lock().unwrap();
+            if *n > 0 {
+                *n -= 1;
+                return Err(io::Error::from(io::ErrorKind::PermissionDenied));
+            }
+            self.inner.replace(p, old, h)
+        }
+        fn forget_if(&self, p: Platform, old: &str) -> io::Result<Kept> {
+            self.inner.forget_if(p, old)
+        }
         fn load(&self, p: Platform) -> Option<Held> {
             self.inner.load(p)
         }
@@ -994,6 +1080,85 @@ pub(crate) mod tests {
         assert_eq!(s.refused("A1"), Fate::Renewed);
         assert_eq!(s.creds().1, "A9");
         assert!(!s.is_gone());
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_renewal_never_brings_back_a_login_that_was_logged_out_meanwhile() {
+        let p = dir("m1-out");
+        std::fs::write(&p, "admin_token=ADM\n").unwrap();
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(fresh("A2"));
+        // this terminal still holds the login; another one logged out (the keys are gone from the file)
+        let s = Source::new(
+            Platform::Twitch,
+            held(END),
+            net,
+            Some(Box::new(FileStore(p.clone()))),
+        );
+        let (tx, rx) = std::sync::mpsc::channel();
+        s.speak_to(tx);
+        assert_eq!(s.ensure(end() - 100), Fate::Dropped);
+        assert!(s.is_gone() && !s.managed(), "the login here is dropped");
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            "admin_token=ADM\n",
+            "the file is not written over the logout"
+        );
+        assert!(
+            rx.try_recv().is_err(),
+            "the sender says it, once, on Dropped"
+        );
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_renewal_never_writes_over_another_login_made_meanwhile_and_adopts_it() {
+        let p = dir("m1-other");
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(fresh("A2"));
+        let s = src(&p, held(END), &net);
+        // another terminal switched account
+        let theirs = Held {
+            user: "bob".into(),
+            access: "B1".into(),
+            refresh: Some("BR1".into()),
+            expires: END.into(),
+        };
+        FileStore(p.clone())
+            .save(Platform::Twitch, &theirs)
+            .unwrap();
+        assert_eq!(s.ensure(end() - 100), Fate::Renewed);
+        assert_eq!(s.creds(), ("bob".into(), "B1".into()), "this one adopts it");
+        assert_eq!(FileStore(p.clone()).load(Platform::Twitch), Some(theirs));
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_refusal_over_a_logout_or_a_switch_forgets_nothing_it_does_not_own() {
+        let p = dir("m1-refused");
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(Refreshed::Refused);
+        let s = src(&p, held(""), &net);
+        let theirs = Held {
+            user: "bob".into(),
+            access: "B1".into(),
+            refresh: None,
+            expires: String::new(),
+        };
+        FileStore(p.clone())
+            .save(Platform::Twitch, &theirs)
+            .unwrap();
+        assert_eq!(
+            s.refused("A1"),
+            Fate::Renewed,
+            "a pasted token is theirs now"
+        );
+        assert_eq!(s.creds().1, "B1");
+        assert_eq!(
+            FileStore(p.clone()).load(Platform::Twitch),
+            Some(theirs.clone())
+        );
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 
