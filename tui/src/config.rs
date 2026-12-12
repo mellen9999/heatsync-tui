@@ -297,10 +297,30 @@ pub struct Auth {
     pub admin_token: Option<String>,
 }
 
+/// the one folder everything this program keeps lives in (settings, the heatsync session, platform logins,
+/// usage, filters): `$XDG_CONFIG_HOME/heatsync`, else `~/.config/heatsync`, and on windows, where HOME is
+/// not set by powershell or cmd, `%APPDATA%\heatsync`.
 pub fn dir() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    let var = |k: &str| std::env::var_os(k);
+    dir_in(
+        var("XDG_CONFIG_HOME"),
+        var("HOME"),
+        var("APPDATA"),
+        cfg!(windows),
+    )
+}
+
+fn dir_in(
+    xdg: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+    appdata: Option<std::ffi::OsString>,
+    windows: bool,
+) -> Option<PathBuf> {
+    // an empty value is no value (a relative folder named "heatsync" in wherever it was run is never wanted)
+    let set = |v: Option<std::ffi::OsString>| v.filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = set(xdg)
+        .or_else(|| set(home).map(|h| h.join(".config")))
+        .or_else(|| set(appdata).filter(|_| windows))?;
     Some(base.join("heatsync"))
 }
 
@@ -677,6 +697,36 @@ mod tests {
         assert_eq!(a.kick_token.as_deref(), Some("K"));
         assert_eq!(a.kick_refresh.as_deref(), Some("KR"));
         assert_eq!(a.kick_expires.as_deref(), Some("2026-12-11T21:00:00.000Z"));
+    }
+
+    #[test]
+    fn the_config_folder_is_found_with_no_home_on_windows_and_never_made_up() {
+        let os = |s: &str| Some(std::ffi::OsString::from(s));
+        let appdata = os("C:\\Users\\amy\\AppData\\Roaming");
+        // powershell and cmd set no HOME: %APPDATA% carries it
+        assert_eq!(
+            dir_in(None, None, appdata.clone(), true),
+            Some(PathBuf::from("C:\\Users\\amy\\AppData\\Roaming").join("heatsync"))
+        );
+        // anywhere HOME works it still wins (a git-bash shell keeps what 0.15 wrote there)
+        assert_eq!(
+            dir_in(None, os("/home/amy"), appdata.clone(), true),
+            Some(PathBuf::from("/home/amy/.config/heatsync"))
+        );
+        assert_eq!(
+            dir_in(os("/x"), os("/home/amy"), appdata.clone(), true),
+            Some(PathBuf::from("/x/heatsync")),
+            "XDG_CONFIG_HOME first"
+        );
+        // not windows: APPDATA means nothing, and no home is no folder (never a made-up one)
+        assert_eq!(dir_in(None, None, appdata.clone(), false), None);
+        assert_eq!(dir_in(None, None, None, true), None);
+        // an empty value is not a value
+        assert_eq!(dir_in(os(""), os(""), os(""), true), None);
+        assert_eq!(
+            dir_in(os(""), None, appdata, true),
+            Some(PathBuf::from("C:\\Users\\amy\\AppData\\Roaming").join("heatsync"))
+        );
     }
 
     #[test]
