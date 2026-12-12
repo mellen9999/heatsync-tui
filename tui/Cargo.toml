@@ -20,6 +20,25 @@ readme = "../README.md"
 name = "heatsync-tui"
 path = "src/main.rs"
 
+# `cargo binstall heatsync-tui`: the release carries one bare binary per target (no archive), named
+# by hand in release.yml, so each target names its own file. a target with no file below tries the
+# last line's name, which does not exist, so binstall builds from source there instead.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }"
+pkg-fmt = "bin"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-x86_64-linux"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-x86_64-linux-musl"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-aarch64-linux"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-x86_64-windows.exe"
+
 [dependencies]
 # crates.io rejects a bare `path` dep — the version is what it publishes against.
 heatsync-core = { path = "../core", version = "0.15.1" }
