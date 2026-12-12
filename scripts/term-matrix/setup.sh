@@ -8,6 +8,8 @@ pacman -Syu --noconfirm
 pacman -S --noconfirm --needed xorg-server-xvfb imagemagick xdotool tmux mesa ttf-dejavu util-linux dbus \
   kitty ghostty wezterm contour xterm gnome-terminal alacritty foot sway grim wtype \
   git base-devel m17n-lib libutempter gtk3 intltool librsvg ncurses libxft
+# sway ships with a file capability a container does not grant, and then will not start
+setcap -r /usr/bin/sway 2>/dev/null || true
 id tm >/dev/null 2>&1 || useradd -m -u 1000 tm
 install -d -o tm -m 700 /run/user/1000
 dbus-uuidgen --ensure
