@@ -233,6 +233,9 @@ impl EmoteStore {
     /// terminal we can't positively identify as graphics-capable gets text mode.
     pub fn new() -> Option<EmoteStore> {
         // build a Picker for the terminal's inline-graphics protocol. inside tmux
+        if super::switch::names_only() {
+            return None;
+        }
         // we must NOT run the stdio capability query: its reader thread lingers on
         // stdin and steals keypresses (dead keyboard). instead we learn the OUTER
         // terminal from tmux and the cell pixel size from an ioctl — both stdin-

@@ -225,6 +225,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     let mock_scene = mock_mode && args.iter().any(|a| a == "scene");
     let chan_args: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     let cfg = config::load();
+    emote::switch::set_names(cfg.emotes_names);
     heatsync_core::block::load(cfg.blocks.clone());
     let mut app = if mock_mode {
         let (hs_tx, hs_rx) = std::sync::mpsc::channel::<hsauth::Note>();
@@ -666,6 +667,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         twelve: app.twelve,
         big_lines: app.big_lines,
         badge_pics: app.badges.on(),
+        emotes_names: emote::switch::names_only(),
         zebra: app.zebra,
         mouse: app.mouse_pref,
         tab_counter: app.tab_counter,

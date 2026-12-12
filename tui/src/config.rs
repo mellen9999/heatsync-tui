@@ -62,6 +62,9 @@ pub struct Config {
     /// a badge draws as its picture where the terminal can (`badges=pictures`, the default);
     /// `badges=letters` keeps the one-letter badges (only letters is written).
     pub badge_pics: bool,
+    /// every emote stays a word on the line, whatever the terminal can draw (`emotes=names`; pictures is
+    /// the default, so only names is written).
+    pub emotes_names: bool,
     /// a click on a link or a name acts on it where the terminal reports clicks (`mouse=on` opts in; off by
     /// default, because asking for clicks stops a plain drag selecting text, so only the on is written).
     pub mouse: bool,
@@ -400,6 +403,7 @@ pub(crate) fn parse(text: &str) -> Config {
         twelve: false,
         big_lines: false,
         badge_pics: true,
+        emotes_names: false,
         zebra: false,
         mouse: false,
         readable: true,
@@ -451,6 +455,13 @@ pub(crate) fn parse(text: &str) -> Config {
                         "pictures" => true,
                         "letters" => false,
                         _ => cfg.badge_pics,
+                    }
+                }
+                "emotes" => {
+                    cfg.emotes_names = match v.trim() {
+                        "names" => true,
+                        "pictures" => false,
+                        _ => cfg.emotes_names,
                     }
                 }
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
@@ -577,6 +588,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.badge_pics {
         out.push_str("badges=letters\n");
+    }
+    if cfg.emotes_names {
+        out.push_str("emotes=names\n");
     }
     if cfg.zebra {
         out.push_str("zebra=on\n");
@@ -826,6 +840,24 @@ mod tests {
         );
         let f = parse("hide_bots=on\nhide_dupes=on\nhide_cmds=maybe\n").filters();
         assert!(f.bots && f.dupes && !f.cmds);
+    }
+
+    #[test]
+    fn emotes_names_is_off_by_default_and_survives_a_save() {
+        assert!(!parse("").emotes_names, "pictures where the terminal can");
+        assert!(parse("emotes=names\n").emotes_names);
+        assert!(!parse("emotes=names\nemotes=pictures\n").emotes_names);
+        assert!(
+            parse("emotes=maybe\n").emotes_names == parse("").emotes_names,
+            "unknown keeps the default"
+        );
+        assert!(
+            !render(&parse("")).contains("emotes="),
+            "default is not written"
+        );
+        let saved = render(&parse("emotes=names\n"));
+        assert!(saved.contains("emotes=names\n"));
+        assert!(parse(&saved).emotes_names, "a save keeps the switch");
     }
 
     #[test]

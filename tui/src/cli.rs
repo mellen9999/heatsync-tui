@@ -824,6 +824,7 @@ fn encode_all(
 /// pick and WHY the others were rejected, then (on a usable console) paints a
 /// test rectangle straight to /dev/fb0 so scanout can be confirmed by eye.
 pub fn diag(_args: &[String]) -> std::io::Result<()> {
+    crate::emote::switch::set_names(crate::config::load().emotes_names);
     let env = |k: &str| std::env::var(k).unwrap_or_else(|_| "<unset>".into());
     println!(
         "TERM={}  TMUX={}  WAYLAND_DISPLAY={}  DISPLAY={}",
@@ -854,6 +855,9 @@ pub fn diag(_args: &[String]) -> std::io::Result<()> {
 
     println!("--- tier decision ---");
     let mut reasons: Vec<String> = Vec::new();
+    if crate::emote::switch::names_only() {
+        reasons.push("emotes=names in the config file".into());
+    }
     if std::env::var_os("TMUX").is_some() {
         let client = std::process::Command::new("tmux")
             .args(["display", "-p", "#{client_termname}"])

@@ -51,6 +51,9 @@ impl FbEmotes {
     /// open the framebuffer sized to the current cell grid, or None if this
     /// isn't a usable Linux console (wrong platform, no /dev/fb0, no perms).
     pub fn open(_cols: u16, _rows: u16) -> Option<FbEmotes> {
+        if super::switch::names_only() {
+            return None;
+        }
         #[cfg(target_os = "linux")]
         {
             let inner = linux::Inner::open(_cols, _rows)?;
