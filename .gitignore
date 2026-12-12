@@ -3,3 +3,5 @@
 /packaging/aur/pkg
 /packaging/aur/*.crate
 /packaging/aur/*.tar.*
+/CLAUDE.md
+/.claude/
