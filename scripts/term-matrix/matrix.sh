@@ -10,6 +10,8 @@ for t in "$@"; do
   case " xterm contour mlterm st gnome-terminal " in *" $t "*) modes+=("force none") ;; esac
   [ "$t" = mlterm ] && modes+=("own none" "own on")
   [ "$t" = kitty ] && modes+=("pics term")
+  # a stripe behind a picture: the sixel terminals, where the picture has to let it show
+  case " xterm mlterm foot contour " in *" $t "*) modes+=("zebra none") ;; esac
   for m in "${modes[@]}"; do
     set -- $m
     "$here/shot.sh" "$t" "$1" "$2" || echo "matrix: $t $m failed" >&2

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # what runs inside the terminal: diag, then the app in a recorder so the bytes it writes can be counted
-# usage: pane.sh <tag> <pics|names|bare|force|own> <none|on|off|scr|term>   (scr = passthrough on, tmux's TERM the old screen-256color; term = a SIGTERM ends the app mid-run)
+# usage: pane.sh <tag> <pics|names|bare|zebra|force|own> <none|on|off|scr|term>   (scr = passthrough on, tmux's TERM the old screen-256color; term = a SIGTERM ends the app mid-run)
 set -u
 tag=$1 mode=$2 tm=$3
 d=/work/$tag
@@ -8,6 +8,11 @@ inner="script -qec heatsync-tui\\ diag $d/diag.txt; script -qefc 'heatsync-tui -
 if [ "$mode" = names ]; then
   # same terminal, same scene, pictures switched off in the config file: the baseline every other row is read against
   mkdir -p "$d/cfg/heatsync" && echo emotes=names > "$d/cfg/heatsync/config"
+  inner="env XDG_CONFIG_HOME=$d/cfg sh -c \"$inner\""
+fi
+if [ "$mode" = zebra ]; then
+  # pictures on, every other message on a gray stripe: what shows behind a picture on a stripe
+  mkdir -p "$d/cfg/heatsync" && echo zebra=on > "$d/cfg/heatsync/config"
   inner="env XDG_CONFIG_HOME=$d/cfg sh -c \"$inner\""
 fi
 if [ "$mode" = bare ]; then
