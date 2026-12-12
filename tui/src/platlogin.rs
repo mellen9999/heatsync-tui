@@ -80,11 +80,17 @@ pub fn login(p: Platform) -> std::io::Result<bool> {
     println!("  {}", trf("cli.login_step1", &[("url", &pair.url)]));
     println!(
         "  {}",
-        trf("cli.login_platform_step2", &[("platform", plat)])
+        trf("cli.login_platform_step2", &[("code", &pair.user_code)])
     );
     println!(
         "  {}\n",
-        trf("cli.login_step3", &[("code", &pair.user_code)])
+        trf("cli.login_platform_step3", &[("platform", plat)])
+    );
+    // the address is heatsync's and the platform names heatsync as the app that asks: said up front,
+    // or it reads as a heatsync login (it did, to the first person who ran it)
+    println!(
+        "{}\n",
+        trf("cli.login_platform_note", &[("platform", plat)])
     );
     crate::cli::open_browser(&pair.url);
     println!("{}", tr("cli.login_waiting"));
