@@ -33,7 +33,8 @@ const KICK_REVOKE: &str = "https://id.kick.com/oauth/revoke";
 
 // ---- what is held ---------------------------------------------------------
 
-/// one platform login: who it is, the token, how to renew it, when it ends (ISO, or empty when unknown).
+/// one platform login: who it is, the token, how to renew it, when it ends (ISO, or empty when unknown),
+/// and the server that issued it (empty = heatsync.org: a login saved before this was kept has none).
 /// Debug is hand-written so a stray `{:?}` can never print a token.
 #[derive(Clone, PartialEq)]
 pub struct Held {
@@ -41,6 +42,18 @@ pub struct Held {
     pub access: String,
     pub refresh: Option<String>,
     pub expires: String,
+    pub base: String,
+}
+
+impl Held {
+    /// the one server the refresh token may go to.
+    pub fn origin(&self) -> &str {
+        if self.base.is_empty() {
+            hsauth::DEFAULT_BASE
+        } else {
+            &self.base
+        }
+    }
 }
 
 impl std::fmt::Debug for Held {
@@ -50,19 +63,27 @@ impl std::fmt::Debug for Held {
             .field("access", &"[REDACTED]")
             .field("refresh", &self.refresh.as_ref().map(|_| "[REDACTED]"))
             .field("expires", &self.expires)
+            .field("base", &self.base)
             .finish()
     }
 }
 
-/// the file keys of one platform's login: (user, token, refresh, expires).
-fn keys(p: Platform) -> [&'static str; 4] {
+/// the file keys of one platform's login: (user, token, refresh, expires, base).
+fn keys(p: Platform) -> [&'static str; 5] {
     match p {
-        Platform::Kick => ["kick_user", "kick_token", "kick_refresh", "kick_expires"],
+        Platform::Kick => [
+            "kick_user",
+            "kick_token",
+            "kick_refresh",
+            "kick_expires",
+            "kick_base",
+        ],
         _ => [
             "twitch_user",
             "twitch_oauth",
             "twitch_refresh",
             "twitch_expires",
+            "twitch_base",
         ],
     }
 }
@@ -74,6 +95,7 @@ pub fn plain(user: &str, access: &str) -> Held {
         access: access.to_string(),
         refresh: None,
         expires: String::new(),
+        base: String::new(),
     }
 }
 
@@ -88,6 +110,7 @@ pub fn twitch_of(a: &crate::config::Auth) -> Option<Arc<Source>> {
             &token,
             a.twitch_refresh.clone(),
             a.twitch_expires.clone(),
+            a.twitch_base.clone(),
         ),
     ))
 }
@@ -103,26 +126,35 @@ pub fn kick_of(a: &crate::config::Auth) -> Option<Arc<Source>> {
             &token,
             a.kick_refresh.clone(),
             a.kick_expires.clone(),
+            a.kick_base.clone(),
         ),
     ))
 }
 
-fn held_for(user: &str, access: &str, refresh: Option<String>, expires: Option<String>) -> Held {
+fn held_for(
+    user: &str,
+    access: &str,
+    refresh: Option<String>,
+    expires: Option<String>,
+    base: Option<String>,
+) -> Held {
     Held {
         refresh,
         expires: expires.unwrap_or_default(),
+        base: base.unwrap_or_default(),
         ..plain(user, access)
     }
 }
 
 /// the login the token file holds for `p`, when it holds one.
 pub fn held_of(p: Platform, file: &std::collections::HashMap<String, String>) -> Option<Held> {
-    let [u, a, r, e] = keys(p);
+    let [u, a, r, e, b] = keys(p);
     Some(Held {
         user: file.get(u).cloned().unwrap_or_default(),
         access: file.get(a)?.clone(),
         refresh: file.get(r).cloned(),
         expires: file.get(e).cloned().unwrap_or_default(),
+        base: file.get(b).cloned().unwrap_or_default(),
     })
 }
 
@@ -160,22 +192,11 @@ impl FileStore {
 
 impl Store for FileStore {
     fn save(&self, p: Platform, h: &Held) -> io::Result<()> {
-        let [u, a, r, e] = keys(p);
-        let exp = (!h.expires.is_empty()).then_some(h.expires.as_str());
-        tokens::update_at(
-            &self.0,
-            &[
-                (u, (!h.user.is_empty()).then_some(h.user.as_str())),
-                (a, Some(&h.access)),
-                (r, h.refresh.as_deref()),
-                (e, exp),
-            ],
-        )
+        tokens::update_at(&self.0, &fields(p, h))
     }
 
     fn forget(&self, p: Platform) -> io::Result<()> {
-        let [u, a, r, e] = keys(p);
-        tokens::update_at(&self.0, &[(u, None), (a, None), (r, None), (e, None)])
+        tokens::update_at(&self.0, &gone(p))
     }
 
     fn load(&self, p: Platform) -> Option<Held> {
@@ -183,32 +204,34 @@ impl Store for FileStore {
     }
 
     fn replace(&self, p: Platform, old: &str, h: &Held) -> io::Result<Kept> {
-        let [u, a, r, e] = keys(p);
-        let exp = (!h.expires.is_empty()).then_some(h.expires.as_str());
-        let swap = tokens::swap_at(
-            &self.0,
-            a,
-            old,
-            &[
-                (u, (!h.user.is_empty()).then_some(h.user.as_str())),
-                (a, Some(&h.access)),
-                (r, h.refresh.as_deref()),
-                (e, exp),
-            ],
-        )?;
+        let swap = tokens::swap_at(&self.0, keys(p)[1], old, &fields(p, h))?;
         Ok(kept(p, swap))
     }
 
     fn forget_if(&self, p: Platform, old: &str) -> io::Result<Kept> {
-        let [u, a, r, e] = keys(p);
-        let swap = tokens::swap_at(
-            &self.0,
-            a,
-            old,
-            &[(u, None), (a, None), (r, None), (e, None)],
-        )?;
+        let swap = tokens::swap_at(&self.0, keys(p)[1], old, &gone(p))?;
         Ok(kept(p, swap))
     }
+}
+
+/// the file lines of a login: an empty field is a line left out.
+fn fields(p: Platform, h: &Held) -> [(&'static str, Option<&str>); 5] {
+    let [u, a, r, e, b] = keys(p);
+    fn some(s: &str) -> Option<&str> {
+        (!s.is_empty()).then_some(s)
+    }
+    [
+        (u, some(&h.user)),
+        (a, Some(&h.access)),
+        (r, h.refresh.as_deref()),
+        (e, some(&h.expires)),
+        (b, some(&h.base)),
+    ]
+}
+
+/// the same lines, all removed.
+fn gone(p: Platform) -> [(&'static str, Option<&'static str>); 5] {
+    keys(p).map(|k| (k, None))
 }
 
 fn kept(p: Platform, swap: tokens::Swap) -> Kept {
@@ -256,7 +279,7 @@ pub fn parse_poll(want: Platform, st: u16, v: &Value, base: &str) -> Wait {
         (200, Some("pending"), _) => Wait::Pending,
         (429, _, _) | (_, _, Some("slow_down")) => Wait::SlowDown,
         (410, _, _) | (_, _, Some("expired")) => Wait::Failed(tr("hsauth.err_code_expired").into()),
-        (200, Some("grant"), _) => match granted(want, v.get("grant")) {
+        (200, Some("grant"), _) => match granted(want, v.get("grant"), base) {
             Some(g) => Wait::Granted(g),
             None => Wait::Failed(tr("hsauth.err_odd_answer_login").into()),
         },
@@ -264,8 +287,8 @@ pub fn parse_poll(want: Platform, st: u16, v: &Value, base: &str) -> Wait {
     }
 }
 
-/// the grant's own fields, or `None` for anything that is not exactly the login that was asked for.
-fn granted(want: Platform, g: Option<&Value>) -> Option<Granted> {
+/// the grant's own fields (and `base`, the server that handed it over), or `None` for anything that is not exactly the login that was asked for.
+fn granted(want: Platform, g: Option<&Value>, base: &str) -> Option<Granted> {
     let g = g?;
     let s = |k: &str| g.get(k).and_then(Value::as_str).map(str::trim);
     if s("platform")? != want.id() {
@@ -282,6 +305,7 @@ fn granted(want: Platform, g: Option<&Value>) -> Option<Granted> {
             access: word(s("access_token"))?,
             refresh: word(s("refresh_token")),
             expires: expires.to_string(),
+            base: base.to_string(),
         },
         user_id: word(s("user_id")).unwrap_or_default(),
     })
@@ -333,7 +357,8 @@ pub enum Check {
 
 /// the outside world, so the life of a login can be tested without any of it.
 pub trait Net: Send + Sync {
-    fn refresh(&self, p: Platform, refresh_token: &str) -> Refreshed;
+    /// renew against `base`, the server that issued the login: never the one the environment names now.
+    fn refresh(&self, p: Platform, base: &str, refresh_token: &str) -> Refreshed;
     fn validate(&self, token: &str) -> Check;
     fn revoke(&self, client_id: &str, token: &str) -> bool;
     /// end one kick token at kick (`hint` is `access_token` or `refresh_token`). true = kick took it.
@@ -368,8 +393,9 @@ fn ask_refresh(t: &dyn Transport, base: &str, p: Platform, refresh_token: &str) 
 }
 
 impl Net for Live {
-    fn refresh(&self, p: Platform, refresh_token: &str) -> Refreshed {
-        match hsauth::base_url() {
+    fn refresh(&self, p: Platform, base: &str, refresh_token: &str) -> Refreshed {
+        // the address came off disk: held to the same rule as one typed in (https, or http to this machine)
+        match hsauth::clean_base(base) {
             Ok(base) => ask_refresh(&hsauth::UreqTransport, &base, p, refresh_token),
             Err(_) => Refreshed::Down,
         }
@@ -636,7 +662,7 @@ impl Source {
         let Some(rt) = h.refresh.clone() else {
             return Fate::Unmanaged;
         };
-        match self.net.refresh(self.platform, &rt) {
+        match self.net.refresh(self.platform, h.origin(), &rt) {
             Refreshed::Fresh {
                 access,
                 refresh,
@@ -721,11 +747,13 @@ pub(crate) mod tests {
         pub checks: Mutex<Vec<Check>>,
         pub revokes: Mutex<Vec<bool>>,
         pub kick_revokes: Mutex<Vec<bool>>,
+        pub bases: Mutex<Vec<String>>,
         pub calls: Mutex<Vec<String>>,
     }
 
     impl Net for FakeNet {
-        fn refresh(&self, p: Platform, rt: &str) -> Refreshed {
+        fn refresh(&self, p: Platform, base: &str, rt: &str) -> Refreshed {
+            self.bases.lock().unwrap().push(base.to_string());
             self.calls
                 .lock()
                 .unwrap()
@@ -779,6 +807,7 @@ pub(crate) mod tests {
             access: "A1".into(),
             refresh: Some("R1".into()),
             expires: expires.into(),
+            base: String::new(),
         }
     }
 
@@ -826,6 +855,7 @@ pub(crate) mod tests {
         assert_eq!(g.held.access, "AT");
         assert_eq!(g.held.refresh.as_deref(), Some("RT"));
         assert_eq!(g.held.expires, END);
+        assert_eq!(g.held.base, "https://h.test", "the server that issued it");
         assert!(!format!("{g:?}").contains("AT\""), "a token never prints");
         assert!(!format!("{g:?}").contains("RT\""));
     }
@@ -1158,6 +1188,7 @@ pub(crate) mod tests {
             access: "B1".into(),
             refresh: Some("BR1".into()),
             expires: END.into(),
+            base: String::new(),
         };
         FileStore(p.clone())
             .save(Platform::Twitch, &theirs)
@@ -1179,6 +1210,7 @@ pub(crate) mod tests {
             access: "B1".into(),
             refresh: None,
             expires: String::new(),
+            base: String::new(),
         };
         FileStore(p.clone())
             .save(Platform::Twitch, &theirs)
@@ -1272,6 +1304,72 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_renewal_goes_to_the_server_that_issued_the_login_whatever_the_environment_says() {
+        let p = dir("l1");
+        let net = Arc::new(FakeNet::default());
+        net.refreshes.lock().unwrap().push(fresh("A2"));
+        net.refreshes.lock().unwrap().push(fresh("A3"));
+        let dev = Held {
+            base: "http://localhost:3000".into(),
+            ..held(END)
+        };
+        let s = src(&p, dev, &net);
+        assert_eq!(s.ensure(end() - 100), Fate::Renewed);
+        // a login saved before the address was kept has none: heatsync.org
+        let old = src(&dir("l1-old"), held(END), &net);
+        assert_eq!(old.ensure(end() - 100), Fate::Renewed);
+        assert_eq!(
+            *net.bases.lock().unwrap(),
+            vec!["http://localhost:3000", "https://heatsync.org"]
+        );
+        // and the address stays with the login across a renewal
+        let f = FileStore(p.clone()).load(Platform::Twitch).unwrap();
+        assert_eq!(f.base, "http://localhost:3000");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn an_address_that_is_not_one_a_person_could_type_never_gets_a_refresh_token() {
+        for bad in [
+            "http://evil.example",
+            "ftp://x",
+            "https://u@evil.example",
+            "",
+        ] {
+            assert_eq!(
+                Live.refresh(Platform::Twitch, bad, "RT"),
+                Refreshed::Down,
+                "{bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_address_is_kept_in_the_file_and_a_file_without_one_means_heatsync_org() {
+        let p = dir("l1-file");
+        let st = FileStore(p.clone());
+        let h = Held {
+            base: "https://staging.example".into(),
+            ..held(END)
+        };
+        st.save(Platform::Kick, &h).unwrap();
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(
+            text.contains("kick_base=https://staging.example\n"),
+            "{text}"
+        );
+        assert_eq!(st.load(Platform::Kick), Some(h));
+        std::fs::write(&p, "twitch_user=amy\ntwitch_oauth=A1\ntwitch_refresh=R1\n").unwrap();
+        let old = st.load(Platform::Twitch).unwrap();
+        assert_eq!(old.base, "");
+        assert_eq!(old.origin(), "https://heatsync.org");
+        // a login with no address writes no line for it
+        st.save(Platform::Twitch, &held(END)).unwrap();
+        assert!(!std::fs::read_to_string(&p).unwrap().contains("twitch_base"));
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
     fn a_kick_login_is_ended_at_kick_both_tokens_refresh_first() {
         let net = FakeNet::default();
         net.kick_revokes.lock().unwrap().extend([true, true]);
@@ -1305,6 +1403,7 @@ pub(crate) mod tests {
             access: "K1".into(),
             refresh: None,
             expires: String::new(),
+            base: String::new(),
         };
         st.save(Platform::Twitch, &tw).unwrap();
         st.save(Platform::Kick, &kick).unwrap();

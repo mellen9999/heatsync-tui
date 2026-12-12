@@ -286,10 +286,13 @@ pub struct Auth {
     /// file: a token set in the environment is the person's own and is never renewed or dropped.
     pub twitch_refresh: Option<String>,
     pub twitch_expires: Option<String>,
+    /// the server that issued the login (and so the only one its refresh token may go to).
+    pub twitch_base: Option<String>,
     pub kick_user: Option<String>,
     pub kick_token: Option<String>,
     pub kick_refresh: Option<String>,
     pub kick_expires: Option<String>,
+    pub kick_base: Option<String>,
     /// admin session JWT for `heatsync status` (mellen's own account only).
     pub admin_token: Option<String>,
 }
@@ -351,10 +354,12 @@ pub(crate) fn auth_of(
         }),
         twitch_refresh: f("twitch_refresh").filter(|_| tw_file),
         twitch_expires: f("twitch_expires").filter(|_| tw_file),
+        twitch_base: f("twitch_base").filter(|_| tw_file),
         kick_user: f("kick_user").filter(|_| kick_file),
         kick_token,
         kick_refresh: f("kick_refresh").filter(|_| kick_file),
         kick_expires: f("kick_expires").filter(|_| kick_file),
+        kick_base: f("kick_base").filter(|_| kick_file),
         admin_token: e_admin.or_else(|| f("admin_token")),
     }
 }
@@ -672,6 +677,24 @@ mod tests {
         assert_eq!(a.kick_token.as_deref(), Some("K"));
         assert_eq!(a.kick_refresh.as_deref(), Some("KR"));
         assert_eq!(a.kick_expires.as_deref(), Some("2026-12-11T21:00:00.000Z"));
+    }
+
+    #[test]
+    fn the_server_that_issued_a_login_rides_with_it_and_only_with_the_files_token() {
+        let file: std::collections::HashMap<String, String> = [
+            ("twitch_oauth", "T"),
+            ("twitch_base", "https://a.example"),
+            ("kick_token", "K"),
+            ("kick_base", "https://b.example"),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let a = auth_of(&file, [None, None, None, None]);
+        assert_eq!(a.twitch_base.as_deref(), Some("https://a.example"));
+        assert_eq!(a.kick_base.as_deref(), Some("https://b.example"));
+        let e = auth_of(&file, [None, Some("ENV".into()), Some("ENVK".into()), None]);
+        assert_eq!((e.twitch_base, e.kick_base), (None, None));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! `~/.config/heatsync/token` — the platform logins that live on this machine only (`key=value` lines:
-//! twitch_user, twitch_oauth, twitch_refresh, twitch_expires, kick_user, kick_token, kick_refresh,
-//! kick_expires, and the admin glance's admin_token). `heatsync-tui login twitch|kick` writes it; people
+//! twitch_user, twitch_oauth, twitch_refresh, twitch_expires, twitch_base (the server that issued it), kick_user, kick_token, kick_refresh,
+//! kick_expires, kick_base, and the admin glance's admin_token). `heatsync-tui login twitch|kick` writes it; people
 //! who paste their own tokens write it by hand. a change rewrites the whole file through a temp file made
 //! 0600 from the start and renamed over the old one, so it is never half written and never readable by
 //! anyone else, and every line this code does not own (comments, other keys) comes through as it was.

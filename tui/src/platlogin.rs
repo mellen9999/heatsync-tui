@@ -189,6 +189,7 @@ mod tests {
             access: "A1".into(),
             refresh: refresh.map(str::to_string),
             expires: expires.into(),
+            base: String::new(),
         }
     }
 
