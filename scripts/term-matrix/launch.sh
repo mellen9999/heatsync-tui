@@ -3,6 +3,8 @@
 # usage: launch.sh <terminal> cmd args…
 set -eu
 t=$1; shift
+# foot is wayland: shot.sh has the compositor up and WAYLAND_DISPLAY set
+[ "$t" = foot ] && exec foot -e "$@"
 export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 XDG_RUNTIME_DIR=/run/user/1000
 unset WAYLAND_DISPLAY
 case $t in

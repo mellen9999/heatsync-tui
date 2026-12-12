@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # what runs inside the terminal: diag, then the app in a recorder so the bytes it writes can be counted
-# usage: pane.sh <tag> <pics|names|bare|force|own> <none|on|off|scr>   (scr = passthrough on, tmux's TERM the old screen-256color)
+# usage: pane.sh <tag> <pics|names|bare|force|own> <none|on|off|scr|term>   (scr = passthrough on, tmux's TERM the old screen-256color; term = a SIGTERM ends the app mid-run)
 set -u
 tag=$1 mode=$2 tm=$3
 d=/work/$tag
@@ -24,6 +24,11 @@ fi
 # the app turns passthrough on for its own pane whatever the config says: note what the pane holds a few
 # seconds in, and what the terminal around tmux answered
 conf=$d/tmux.conf pass=$tm
+if [ "$tm" = term ]; then
+  pass=on
+  # the app is told to end from outside, as a kill or a closed pane would: the pane must still get its option back
+  (sleep 9; pkill -TERM -x heatsync-tui) &
+fi
 : > "$conf"
 if [ "$tm" = scr ]; then
   pass=on

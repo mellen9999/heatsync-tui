@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # runs inside the container, as the plain user: one terminal, one mode, pictures taken and counted
-# usage: shot.sh <terminal> <pics|names|force|own> <none|on|off>   → a line in /work/results.tsv
+# usage: shot.sh <terminal> <pics|names|bare|force|own> <none|on|off|scr>   → a line in /work/results.tsv
 set -u
 term=$1 mode=$2 tm=${3:-none}
 tag=$term-$mode-$tm
@@ -8,8 +8,15 @@ d=/work/$tag; rm -rf "$d"; mkdir -p "$d"
 export DISPLAY=:99 XDG_RUNTIME_DIR=/run/user/1000
 here=$(dirname "$(readlink -f "$0")")
 
-pgrep -x Xvfb >/dev/null || { Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 & sleep 2; }
-xdotool mousemove 5 5
+# foot only speaks wayland: a headless sway stands in for the display (wl.sh), keys go by wtype, shots by grim
+wl=; [ "$term" = foot ] && wl=1
+if [ -n "$wl" ]; then
+  . "$here/wl.sh"; wl_up
+else
+  pgrep -x Xvfb >/dev/null || { Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 & sleep 2; }
+  xdotool mousemove 5 5
+fi
+key() { if [ -n "$wl" ]; then wtype -k "$1"; else xdotool key "$1"; fi; }
 
 MODE=$mode nice -n 10 timeout 120 "$here/launch.sh" "$term" "$here/pane.sh" "$tag" "$mode" "$tm" >"$d/term.log" 2>&1 &
 tpid=$!
@@ -23,18 +30,23 @@ win() {
     [ $((WIDTH * HEIGHT)) -gt "$best" ] && best=$((WIDTH * HEIGHT)) && echo "$WIDTH $HEIGHT $X $Y $id"
   done | tail -1
 }
-for _ in $(seq 40); do sleep 1; g=$(win); [ -n "$g" ] && [ "${g%% *}" -gt 300 ] && break; done
-set -- $g; W=${1:-0} H=${2:-0} X=${3:-0} Y=${4:-0}
-xdotool windowfocus "${5:-0}" 2>/dev/null
+if [ -n "$wl" ]; then
+  sleep 3; W=1600 H=1000 X=0 Y=0
+else
+  for _ in $(seq 40); do sleep 1; g=$(win); [ -n "$g" ] && [ "${g%% *}" -gt 300 ] && break; done
+  set -- $g; W=${1:-0} H=${2:-0} X=${3:-0} Y=${4:-0}
+  xdotool windowfocus "${5:-0}" 2>/dev/null
+fi
 sleep 12                                    # the app connects to nothing, fills from the mock feed
-xdotool mousemove $((X + W / 2)) $((Y + H / 2))
-snap() { import -window root -crop "${W}x${H}+${X}+${Y}" +repage "$d/$1.png"; }
+[ -n "$wl" ] || xdotool mousemove $((X + W / 2)) $((Y + H / 2))
+snap() { if [ -n "$wl" ]; then grim "$d/$1.png"; else import -window root -crop "${W}x${H}+${X}+${Y}" +repage "$d/$1.png"; fi; }
 snap live
-xdotool key Prior; sleep 1                  # page up: the chat stops following new lines
+key Prior; sleep 1                  # page up: the chat stops following new lines
 snap a; sleep 0.4; snap b; sleep 0.4; snap c; sleep 0.7; snap d
-xdotool key End; sleep 1.5; snap bottom     # back to the live end: nothing stale may stay behind
-xdotool key q; sleep 1
+key End; sleep 1.5; snap bottom     # back to the live end: nothing stale may stay behind
+key q; sleep 1
 kill "$tpid" 2>/dev/null; sleep 1
+[ -z "$wl" ] || wl_down
 
 # numbers: the chat part of the window (not the tab bar or the key line)
 cy=$((H * 8 / 100)); ch=$((H * 84 / 100))
@@ -64,6 +76,7 @@ case $term in
   xterm) ver=$(xterm -version | awk '{print $1 $2}') ;;
   st) ver=$(st -v 2>&1 | head -1) ;;
   mlterm) ver=$(mlterm --version 2>&1 | head -1 | awk "{print \$3}") ;;
+  foot) ver=$(foot --version | awk '{print $3}') ;;
   alacritty) ver=$(alacritty --version | awk "{print \$2}") ;;
   gnome-terminal) ver=$(gnome-terminal --version 2>/dev/null | sed -n 's/.*Terminal \([0-9.]*\) using VTE \([0-9.]*\).*/\1 (vte \2)/p') ;;
   *) ver=$("$term" --version 2>&1 | head -1) ;;

@@ -3,7 +3,7 @@
 # container (host network, no window on your desktop), the demo is run in it, and the screen is photographed
 # and counted. one command, prints a table; the shots stay in the output folder.
 #   scripts/term-matrix/run.sh [-b BINARY] [-o OUTDIR] [terminal…]
-#   terminals: kitty ghostty wezterm contour xterm mlterm st gnome-terminal alacritty (default: all)
+#   terminals: kitty ghostty wezterm contour xterm mlterm foot st gnome-terminal alacritty (default: all)
 #   binary:    $HEATSYNC_TUI, else target/release/heatsync-tui, else heatsync-tui on the path
 #   outdir:    ~/.cache/heatsync-term-matrix
 #   run.sh clean   removes the container (not the shots)
@@ -28,7 +28,7 @@ if [ -z "$bin" ]; then
   done
 fi
 [ -n "$bin" ] && [ -x "$bin" ] || die "no binary: give -b PATH or set HEATSYNC_TUI"
-terms=("$@"); [ ${#terms[@]} -gt 0 ] || terms=(kitty ghostty wezterm contour xterm mlterm st gnome-terminal alacritty)
+terms=("$@"); [ ${#terms[@]} -gt 0 ] || terms=(kitty ghostty wezterm contour xterm mlterm foot st gnome-terminal alacritty)
 command -v docker >/dev/null || die "docker is needed"
 
 mkdir -p "$out"; chmod 777 "$out"

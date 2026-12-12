@@ -5,10 +5,11 @@ set -u
 here=$(dirname "$(readlink -f "$0")")
 for t in "$@"; do
   modes=("pics none" "names none" "bare none")
-  case " kitty ghostty wezterm contour mlterm " in *" $t "*) modes+=("pics on" "pics off" "pics scr") ;; esac
+  case " kitty ghostty wezterm contour mlterm foot " in *" $t "*) modes+=("pics on" "pics off" "pics scr") ;; esac
   # the same terminal told it is a sixel one, for those that name nothing the app knows
   case " xterm contour mlterm st gnome-terminal " in *" $t "*) modes+=("force none") ;; esac
   [ "$t" = mlterm ] && modes+=("own none" "own on")
+  [ "$t" = kitty ] && modes+=("pics term")
   for m in "${modes[@]}"; do
     set -- $m
     "$here/shot.sh" "$t" "$1" "$2" || echo "matrix: $t $m failed" >&2
