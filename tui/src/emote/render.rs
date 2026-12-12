@@ -616,12 +616,30 @@ impl EmoteStore {
                 continue;
             };
             if let Protocol::ITerm2(i) = &f.proto {
-                // an iterm2 picture is placed at the cursor like a sixel
-                crossterm::queue!(
-                    out,
-                    crossterm::cursor::MoveTo(q.rect.x, q.rect.y),
-                    crossterm::style::Print(&i.data)
-                )?;
+                if self.tmux {
+                    // tmux cannot see it: it goes around tmux to the outer terminal, which
+                    // puts it at ITS cursor, so the frame carries its own absolute position.
+                    // no offset means the pane is not the one on screen: nothing to draw into
+                    let o = off.or_else(|| {
+                        let o = pane_offset();
+                        if let Some((x, y)) = o {
+                            self.pane_off
+                                .store(u32::from(x) << 16 | u32::from(y), Ordering::Relaxed);
+                        }
+                        o
+                    });
+                    if let Some(o) = o {
+                        let w = passthrough_at(&i.data, o, (q.rect.x, q.rect.y));
+                        crossterm::queue!(out, crossterm::style::Print(w))?;
+                    }
+                } else {
+                    // an iterm2 picture is placed at the cursor like a sixel
+                    crossterm::queue!(
+                        out,
+                        crossterm::cursor::MoveTo(q.rect.x, q.rect.y),
+                        crossterm::style::Print(&i.data)
+                    )?;
+                }
             } else if let Protocol::Sixel(s) = &f.proto {
                 // under tmux-native sixel a fresh image over tmux's stored one
                 // makes tmux delete and repaint it — a flash per animation
@@ -667,7 +685,7 @@ fn cell_pixels() -> Option<(u16, u16)> {
 
 /// inside tmux, ask tmux for the attached client's terminal (the OUTER emulator,
 /// which tmux masks behind TERM=tmux-256color) and map it to a forced graphics
-/// protocol: kitty for kitty/ghostty, sixel for foot/wezterm/mlterm/contour.
+/// protocol: kitty for kitty/ghostty, iterm2 for wezterm, sixel for foot/mlterm/contour.
 /// None → the outer terminal isn't a known graphics-capable one → text tier.
 /// this is how we get inline emotes in tmux without a stdin-stealing query.
 fn tmux_outer_protocol() -> Option<(ProtocolType, bool)> {
@@ -688,7 +706,7 @@ fn tmux_outer_protocol_now() -> Option<Option<(ProtocolType, bool)>> {
         .args([
             "display-message",
             "-p",
-            "#{client_termname}|#{client_termfeatures}",
+            "#{client_termname}|#{client_termtype}|#{client_termfeatures}",
         ])
         .output()
         .ok()?;
@@ -696,19 +714,39 @@ fn tmux_outer_protocol_now() -> Option<Option<(ProtocolType, bool)>> {
         return None;
     }
     let text = String::from_utf8_lossy(&out.stdout).trim().to_lowercase();
-    let (term, feats) = text.split_once('|').unwrap_or((&text, ""));
-    let native = feats.split(',').any(|f| f == "sixel");
+    let mut f = text.splitn(3, '|');
+    let (term, kind, feats) = (
+        f.next().unwrap_or(""),
+        f.next().unwrap_or(""),
+        f.next().unwrap_or(""),
+    );
+    Some(outer_protocol(term, kind, feats))
+}
+
+/// the protocol for the terminal around tmux. `termtype` is what the terminal answered when tmux asked
+/// it who it is (xterm's version query: "kitty(0.51.1)", "ghostty 1.4.0", "WezTerm 2026…") and is the one
+/// signal that survives tmux: `termname` is the outer TERM, and wezterm's is plain xterm-256color unless
+/// its terminfo is installed. each is looked at, either one naming a terminal is enough.
+/// the bool is "tmux draws sixel itself" (see above).
+fn outer_protocol(termname: &str, termtype: &str, features: &str) -> Option<(ProtocolType, bool)> {
+    let is = |n: &str| termname.contains(n) || termtype.contains(n);
+    let native = features.split(',').any(|f| f == "sixel");
     // prefer kitty (flicker-free, in-place image updates) wherever the outer
     // terminal supports it; sixel only where that's the terminal's best option.
-    Some(
-        if term.contains("kitty") || term.contains("ghostty") || term.contains("wezterm") {
-            Some((ProtocolType::Kitty, false))
-        } else if term.starts_with("foot") || term.contains("mlterm") || term.contains("contour") {
-            Some((ProtocolType::Sixel, native))
-        } else {
-            None
-        },
-    )
+    if is("kitty") || is("ghostty") {
+        Some((ProtocolType::Kitty, false))
+    } else if is("wezterm") {
+        // wezterm draws iterm2 images; its kitty support has no unicode placeholders
+        Some((ProtocolType::Iterm2, false))
+    } else if termname.starts_with("foot")
+        || termtype.starts_with("foot")
+        || is("mlterm")
+        || is("contour")
+    {
+        Some((ProtocolType::Sixel, native))
+    } else {
+        None
+    }
 }
 
 /// how a frame's sixel reaches the outer terminal.
@@ -752,12 +790,18 @@ fn unwrap_tmux_passthrough(proto: &mut Protocol) {
 /// an iterm2 picture without the cell clear ratatui-image puts in front of it. that clear walks the
 /// cursor down and up again (which clamps at the bottom row and lands the picture a row high), and the
 /// cells under the picture are already blank: `draw` fills them with NBSP, which the diff writes over
-/// whatever was there. only the plain (not tmux-wrapped) shape is peeled, anything else is left alone.
+/// whatever was there. inside tmux the wrapper comes off too. any other shape is left alone.
 fn peel_iterm2_clear(proto: &mut Protocol) {
     let Protocol::ITerm2(i) = proto else {
         return;
     };
     if i.is_tmux {
+        // `ESC P tmux ; <clear> ESC ESC ] 1337 ; File=... BEL ESC \`: the bare escape is what sits
+        // between the doubled ESC and the BEL. it is wrapped again, at an absolute cell, on its way out
+        let found = i.data.find("\x1b\x1b]1337;File=").zip(i.data.rfind('\x07'));
+        if let Some((at, end)) = found {
+            i.data = i.data[at + 1..=end].to_owned();
+        }
         return;
     }
     if let Some(at) = i.data.find("\x1b]1337;File=") {
@@ -848,6 +892,12 @@ fn parse_pane_offset(s: &str) -> Option<(u16, u16)> {
 /// is doubled so tmux forwards the sixel intact.
 fn passthrough_in_place(native: &str, off: (u16, u16), at: (u16, u16)) -> String {
     let sixel = native.find("\x1bP").map_or(native, |i| &native[i..]);
+    passthrough_at(sixel, off, at)
+}
+
+/// any picture escape (`ESC ... `, not wrapped) as tmux passthrough at the absolute outer cell of
+/// pane cell `at`: save the outer cursor, move, paint, restore, every ESC doubled.
+fn passthrough_at(sixel: &str, off: (u16, u16), at: (u16, u16)) -> String {
     let payload = format!(
         "\x1b7\x1b[{};{}H{sixel}\x1b8",
         off.1 + at.1 + 1,
@@ -1485,11 +1535,18 @@ mod tests {
         peel_iterm2_clear(&mut p);
         let Protocol::ITerm2(i) = &p else { panic!() };
         assert_eq!(i.data, image);
-        let wrapped = format!("\x1bPtmux;\x1b\x1b[3X{image}\x1b\\");
+        // inside tmux: the passthrough wrapper and the clear come off, the bare picture stays
+        let wrapped = format!("\x1bPtmux;\x1b\x1b[3X\x1b{image}\x1b\\");
         let mut t = iterm2_frame(&wrapped, true);
         peel_iterm2_clear(&mut t);
         let Protocol::ITerm2(i) = &t else { panic!() };
-        assert_eq!(i.data, wrapped);
+        assert_eq!(i.data, image);
+        // a shape that is not the expected one is left alone
+        let odd = "\x1bPtmux;something else\x1b\\";
+        let mut o = iterm2_frame(odd, true);
+        peel_iterm2_clear(&mut o);
+        let Protocol::ITerm2(i) = &o else { panic!() };
+        assert_eq!(i.data, odd);
     }
 
     #[test]
@@ -1515,6 +1572,70 @@ mod tests {
         let mut again = Vec::new();
         s.blit(area, &mut again).unwrap();
         assert!(again.is_empty());
+    }
+
+    #[test]
+    fn an_iterm2_picture_in_tmux_goes_round_tmux_to_its_absolute_cell() {
+        let mut s = EmoteStore::test_store(8, 16);
+        s.tmux = true;
+        // pane at outer column 29, row 1
+        s.pane_off.store(29 << 16 | 1, Ordering::Relaxed);
+        s.last_area.set(Rect::new(0, 0, 40, 10)); // a size change would forget the offset
+        s.test_ready("u/Pic", 3, &[100]);
+        let Some(Entry::Ready(a)) = s.cache.get_mut("u/Pic") else {
+            panic!()
+        };
+        a.frames[0].proto = iterm2_frame("\x1b]1337;File=inline=1:AAAA\x07", true);
+        s.queue_blit(Rect::new(5, 3, 3, 2), "u/Pic", false);
+        let mut out = Vec::new();
+        s.blit(Rect::new(0, 0, 40, 10), &mut out).unwrap();
+        // outer row 1+3+1 = 5, column 29+5+1 = 35; every ESC doubled
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "\x1bPtmux;\x1b\x1b7\x1b\x1b[5;35H\x1b\x1b]1337;File=inline=1:AAAA\x07\x1b\x1b8\x1b\\"
+        );
+    }
+
+    #[test]
+    fn the_terminal_around_tmux_is_named_by_what_it_answered_not_only_by_its_term() {
+        // wezterm's TERM is xterm-256color: only its own answer names it
+        assert_eq!(
+            outer_protocol(
+                "xterm-256color",
+                "wezterm 20260716-195552-76b606ec",
+                "256,sixel"
+            ),
+            Some((ProtocolType::Iterm2, false))
+        );
+        assert_eq!(
+            outer_protocol("xterm-kitty", "kitty(0.51.1)", "RGB"),
+            Some((ProtocolType::Kitty, false))
+        );
+        assert_eq!(
+            outer_protocol("xterm-ghostty", "ghostty 1.4.0-arch2", ""),
+            Some((ProtocolType::Kitty, false))
+        );
+        // an old tmux that never asked: the TERM still names kitty and ghostty
+        assert_eq!(
+            outer_protocol("xterm-kitty", "", ""),
+            Some((ProtocolType::Kitty, false))
+        );
+        assert_eq!(
+            outer_protocol("wezterm", "", ""),
+            Some((ProtocolType::Iterm2, false))
+        );
+        // sixel terminals: tmux's own sixel is passed on
+        assert_eq!(
+            outer_protocol("foot", "foot(1.20.0)", "sixel"),
+            Some((ProtocolType::Sixel, true))
+        );
+        assert_eq!(
+            outer_protocol("contour", "contour 0.7.0", "RGB"),
+            Some((ProtocolType::Sixel, false))
+        );
+        // anything else: names
+        assert_eq!(outer_protocol("xterm-256color", "xterm(414)", "256"), None);
+        assert_eq!(outer_protocol("alacritty", "", ""), None);
     }
 
     #[test]
