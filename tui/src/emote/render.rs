@@ -253,10 +253,17 @@ impl EmoteStore {
             p.set_protocol_type(proto);
             p
         } else {
-            if !graphics_capable_env() && !terminal_says_sixel() {
+            // a terminal the environment names is trusted for whatever it then answers; one that only
+            // said "sixel" when asked is trusted for sixel and nothing else (wezterm and contour also
+            // answer the kitty query, and draw no unicode placeholders)
+            let asked = !graphics_capable_env();
+            if asked && !terminal_says_sixel() {
                 return None;
             }
             let mut p = Picker::from_query_stdio().ok()?;
+            if !answer_is_trusted(asked, p.protocol_type()) {
+                return None;
+            }
             // contour answers the kitty query but draws no unicode placeholders (a row of empty
             // boxes); its sixel is the picture it can draw
             if p.protocol_type() == ProtocolType::Kitty && !kitty_placeholders_ok() {
@@ -942,6 +949,13 @@ fn erase_block(w: u16, h: u16) -> String {
 fn terminal_says_sixel() -> bool {
     let term = std::env::var("TERM").unwrap_or_default();
     da1::worth_asking(&term) && da1::ask_stdio(DA1_WAIT) == da1::Ask::Sixel
+}
+
+/// a terminal the environment named is trusted for what it answers. one that was only asked is trusted
+/// for sixel alone: wezterm and contour answer the kitty query too, and a kitty picture on them is a row
+/// of empty boxes.
+fn answer_is_trusted(asked: bool, proto: ProtocolType) -> bool {
+    !asked || proto == ProtocolType::Sixel
 }
 
 /// how long a terminal gets to answer the device-attributes question (slow ssh links still make it).
@@ -1709,6 +1723,24 @@ mod tests {
         // anything else: names
         assert_eq!(outer_protocol("xterm-256color", "xterm(414)", "256"), None);
         assert_eq!(outer_protocol("alacritty", "", ""), None);
+    }
+
+    #[test]
+    fn a_terminal_that_was_only_asked_is_trusted_for_sixel_alone() {
+        assert!(answer_is_trusted(true, ProtocolType::Sixel));
+        assert!(!answer_is_trusted(true, ProtocolType::Kitty));
+        assert!(!answer_is_trusted(true, ProtocolType::Iterm2));
+        assert!(!answer_is_trusted(true, ProtocolType::Halfblocks));
+        for p in [
+            ProtocolType::Kitty,
+            ProtocolType::Iterm2,
+            ProtocolType::Sixel,
+        ] {
+            assert!(
+                answer_is_trusted(false, p),
+                "a named terminal keeps what it answers"
+            );
+        }
     }
 
     #[test]
