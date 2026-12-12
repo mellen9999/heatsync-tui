@@ -662,14 +662,17 @@ impl EmoteStore {
                 // passthrough lands at the OUTER cursor, so it carries its own
                 // absolute position; with the pane offset unknown (stale after
                 // a resize, pane hidden) the frame goes native instead.
-                let wrapped = off
-                    .filter(|_| q.in_place && self.tmux && self.native)
-                    .map(|o| passthrough_in_place(&s.data, o, (q.rect.x, q.rect.y)));
                 // the picture's transparent pixels show the cells' colour, and the erase in front
                 // of it paints with the colour that is set: so the cells' own colour is set for it
                 let on = bg_sgr(q.bg);
+                let wrapped = off
+                    .filter(|_| q.in_place && self.tmux && self.native)
+                    .map(|o| {
+                        let size = (q.rect.width, q.rect.height);
+                        passthrough_in_place(&s.data, o, (q.rect.x, q.rect.y), size, &on)
+                    });
                 if let Some(w) = &wrapped {
-                    crossterm::queue!(out, crossterm::style::Print(under_colour(w, &on)))?;
+                    crossterm::queue!(out, crossterm::style::Print(w))?;
                 } else {
                     crossterm::queue!(
                         out,
@@ -899,15 +902,30 @@ fn parse_pane_offset(s: &str) -> Option<(u16, u16)> {
     visible.then_some((left, top + status))
 }
 
-/// a native-mode sixel (erase block + plain sixel) as tmux passthrough: the
-/// erase is dropped (the cells are already blank, the opaque frame covers the
-/// old one). tmux forwards the payload to the outer terminal at the OUTER
-/// cursor, so it saves that cursor, jumps to the absolute cell (pane offset +
-/// rect, 1-based), paints, and restores — all inside the passthrough. every ESC
-/// is doubled so tmux forwards the sixel intact.
-fn passthrough_in_place(native: &str, off: (u16, u16), at: (u16, u16)) -> String {
+/// a native-mode sixel as tmux passthrough, for a frame that replaces the one before it in place.
+/// tmux forwards the payload to the outer terminal at the OUTER cursor, so it saves that cursor,
+/// jumps to the absolute cell (pane offset + rect, 1-based), sets the cells' colour, blanks the block,
+/// paints, and restores — all inside the passthrough, every ESC doubled so tmux forwards it intact.
+/// the block is blanked each frame: a sixel with see-through pixels leaves what is under them, so
+/// without it the last frame's pixels would stay wherever this frame is clear (a trail). the blank is
+/// by absolute position, not the native erase: that one saves the cursor too, and the save does not nest.
+fn passthrough_in_place(
+    native: &str,
+    off: (u16, u16),
+    at: (u16, u16),
+    size: (u16, u16),
+    set: &str,
+) -> String {
     let sixel = native.find("\x1bP").map_or(native, |i| &native[i..]);
-    passthrough_at(sixel, off, at)
+    let cell = |row: u16| format!("\x1b[{};{}H", off.1 + at.1 + row + 1, off.0 + at.0 + 1);
+    let mut body = String::from(set);
+    for row in 0..size.1 {
+        body.push_str(&format!("{}\x1b[{}X", cell(row), size.0));
+    }
+    body.push_str(&cell(0));
+    body.push_str(sixel);
+    body.push_str("\x1b[0m");
+    passthrough_at(&body, off, at)
 }
 
 /// any picture escape (`ESC ... `, not wrapped) as tmux passthrough at the absolute outer cell of
@@ -1147,6 +1165,13 @@ pub(crate) fn width_cells_in(aspect: f32, cw: u16, ch: u16, rows: u16) -> u16 {
 /// resizing of its own and the cell footprint is deterministic), and the image is
 /// centred rather than shoved into the top-left with dead space below it.
 pub(crate) fn fit_center(src: &RgbaImage, tw: u32, th: u32) -> RgbaImage {
+    fit_center_in(src, tw, th, false)
+}
+
+/// `straight`: the scaling weighs colour by how opaque each pixel is, so an edge pixel keeps the
+/// emote's own colour. a plain resize mixes in the colour of the see-through pixels beside it
+/// (usually black), which draws a dark ring round a picture on any bright background.
+pub(crate) fn fit_center_in(src: &RgbaImage, tw: u32, th: u32, straight: bool) -> RgbaImage {
     let (sw, sh) = src.dimensions();
     let mut canvas = RgbaImage::new(tw.max(1), th.max(1));
     if sw == 0 || sh == 0 {
@@ -1165,6 +1190,8 @@ pub(crate) fn fit_center(src: &RgbaImage, tw: u32, th: u32) -> RgbaImage {
     };
     let scaled = if (nw, nh) == (sw, sh) {
         src.clone()
+    } else if straight {
+        resize_straight(src, nw, nh, filter)
     } else {
         image::imageops::resize(src, nw, nh, filter)
     };
@@ -1178,6 +1205,28 @@ pub(crate) fn fit_center(src: &RgbaImage, tw: u32, th: u32) -> RgbaImage {
     canvas
 }
 
+/// a resize in premultiplied colour, handed back as straight colour (see `fit_center_in`).
+fn resize_straight(src: &RgbaImage, nw: u32, nh: u32, filter: FilterType) -> RgbaImage {
+    let mut pre = src.clone();
+    for px in pre.pixels_mut() {
+        let a = px[3] as u16;
+        for c in 0..3 {
+            px[c] = ((px[c] as u16 * a + 127) / 255) as u8;
+        }
+    }
+    let mut out = image::imageops::resize(&pre, nw, nh, filter);
+    for px in out.pixels_mut() {
+        let a = px[3] as u32;
+        if a == 0 {
+            continue;
+        }
+        for c in 0..3 {
+            px[c] = ((px[c] as u32 * 255 + a / 2) / a).min(255) as u8;
+        }
+    }
+    out
+}
+
 /// alpha-composite an rgba frame onto black (premultiply), making it opaque so
 /// sixel renders no transparent fringe and each animation frame fully overwrites.
 pub(crate) fn flatten_onto_black(img: &mut RgbaImage) {
@@ -1186,18 +1235,16 @@ pub(crate) fn flatten_onto_black(img: &mut RgbaImage) {
 
 /// a sixel picture keeps its see-through pixels: the terminal leaves them alone (P2=1), so the cells'
 /// own colour (a row's fill, a stripe, the terminal's own theme) shows through. a sixel pixel is on or
-/// off, so a pixel more than half see-through is off, and one less is blended onto black and on.
+/// off, so a pixel more than half see-through is off and the rest are on, in their own colour (the
+/// picture was scaled in straight colour, so an edge is no darker than the emote: no fringe on a light
+/// background, and nothing here depends on what is behind the picture).
 pub(crate) fn cut_out(img: &mut RgbaImage) {
     for px in img.pixels_mut() {
         if px[3] < 128 {
             *px = image::Rgba([0, 0, 0, 0]);
-            continue;
+        } else {
+            px[3] = 255;
         }
-        let a = px[3] as u16;
-        for c in 0..3 {
-            px[c] = (px[c] as u16 * a / 255) as u8;
-        }
-        px[3] = 255;
     }
 }
 
@@ -1508,7 +1555,10 @@ fn encode(
     let w_cells = width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows);
     let (tw, th) = (w_cells as u32 * cw.max(1) as u32, block_h);
 
-    let mut canvases: Vec<RgbaImage> = frames.iter().map(|(f, _)| fit_center(f, tw, th)).collect();
+    let mut canvases: Vec<RgbaImage> = frames
+        .iter()
+        .map(|(f, _)| fit_center_in(f, tw, th, cut))
+        .collect();
     if cut {
         for c in &mut canvases {
             cut_out(c);
@@ -1828,14 +1878,18 @@ mod tests {
     }
 
     #[test]
-    fn in_place_frame_is_absolute_doubled_passthrough_without_the_erase() {
+    fn an_in_place_frame_blanks_its_block_by_absolute_position_inside_the_passthrough() {
         let native = format!("{}\x1bPq#0;2;0;0;0~\x1b\\", super::erase_block(2, 2));
-        // pane at outer col 29, row 1 (top status); emote at pane cell (3, 4)
-        let got = super::passthrough_in_place(&native, (29, 1), (3, 4));
+        // pane at outer col 29, row 1 (top status); emote at pane cell (3, 4), 2 cells wide, 2 tall
+        let got = super::passthrough_in_place(&native, (29, 1), (3, 4), (2, 2), "\x1b[44m");
+        let want = "\x1b7\x1b[6;33H\x1b[44m\x1b[6;33H\x1b[2X\x1b[7;33H\x1b[2X\x1b[6;33H\x1bPq#0;2;0;0;0~\x1b\\\x1b[0m\x1b8";
         assert_eq!(
             got,
-            "\x1bPtmux;\x1b\x1b7\x1b\x1b[6;33H\x1b\x1bPq#0;2;0;0;0~\x1b\x1b\\\x1b\x1b8\x1b\\"
+            format!("\x1bPtmux;{}\x1b\\", want.replace('\x1b', "\x1b\x1b"))
         );
+        // one save, one restore: the outer cursor ends where it began
+        assert_eq!(want.matches("\x1b7").count(), 1);
+        assert_eq!(want.matches("\x1b8").count(), 1);
     }
 
     #[test]
@@ -1994,17 +2048,79 @@ mod tests {
     }
 
     #[test]
-    fn a_sixel_keeps_its_see_through_pixels_off_and_blends_the_edge_onto_black() {
+    fn a_sixel_keeps_its_see_through_pixels_off_and_the_edge_in_its_own_colour() {
         let mut img = RgbaImage::new(3, 1);
         img.put_pixel(0, 0, image::Rgba([200, 10, 10, 0])); // clear: off
         img.put_pixel(1, 0, image::Rgba([200, 100, 50, 127])); // under half: off
-        img.put_pixel(2, 0, image::Rgba([200, 100, 50, 128])); // half or more: on, onto black
+        img.put_pixel(2, 0, image::Rgba([200, 100, 50, 128])); // half or more: on, same colour
         cut_out(&mut img);
         assert_eq!(img.get_pixel(0, 0).0[3], 0);
         assert_eq!(img.get_pixel(1, 0).0[3], 0);
-        let px = img.get_pixel(2, 0).0;
-        assert_eq!(px[3], 255);
-        assert_eq!(px[..3], [100, 50, 25]);
+        assert_eq!(img.get_pixel(2, 0).0, [200, 100, 50, 255]);
+    }
+
+    /// a yellow disc whose rim is half see-through, over see-through black: the usual shape of a
+    /// downloaded emote
+    fn soft_disc(n: u32) -> RgbaImage {
+        let mut img = RgbaImage::new(n, n);
+        let c = n as f32 / 2.0;
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            let d = ((x as f32 + 0.5 - c).powi(2) + (y as f32 + 0.5 - c).powi(2)).sqrt();
+            let a = ((c - d) / 3.0).clamp(0.0, 1.0);
+            *px = if a > 0.0 {
+                image::Rgba([240, 190, 40, (a * 255.0) as u8])
+            } else {
+                image::Rgba([0, 0, 0, 0])
+            };
+        }
+        img
+    }
+
+    #[test]
+    fn a_scaled_edge_keeps_the_emotes_colour_so_no_dark_ring_on_a_light_theme() {
+        let mut out = fit_center_in(&soft_disc(96), 24, 24, true);
+        // a plain resize darkens the rim: its colour is mixed with the see-through black
+        let plain = fit_center_in(&soft_disc(96), 24, 24, false);
+        let rim = |img: &RgbaImage| {
+            img.pixels()
+                .filter(|p| p[3] >= 128 && p[3] < 250)
+                .map(|p| p[0] as u32)
+                .min()
+        };
+        let straight_rim = rim(&out).expect("a rim");
+        assert!(straight_rim >= 235, "rim red {straight_rim}");
+        assert!(
+            rim(&plain).is_some_and(|r| r < straight_rim),
+            "the old rim was darker"
+        );
+        cut_out(&mut out);
+        let darkest = out.pixels().filter(|p| p[3] == 255).map(|p| p[0]).min();
+        assert!(darkest.is_some_and(|d| d >= 235), "{darkest:?}");
+    }
+
+    #[test]
+    fn a_transparent_pixel_stays_undrawn_through_the_encoder() {
+        // a frame with a clear corner: the encoder leaves it undrawn (P2=1, no colour set for it)
+        let (cw, ch) = test_picker().font_size();
+        let (w, h) = (cw as u32 * 3, ch as u32 * 2);
+        let mut clear = RgbaImage::from_pixel(w, h, image::Rgba([200, 30, 30, 255]));
+        for y in 0..h / 2 {
+            for x in 0..w / 2 {
+                clear.put_pixel(x, y, image::Rgba([0, 0, 0, 0]));
+            }
+        }
+        let opaque = RgbaImage::from_pixel(w, h, image::Rgba([200, 30, 30, 255]));
+        let data = |img: RgbaImage| {
+            let b = encode(&test_picker(), vec![(img, 100)], 2, true, SixelWrap::Bare).unwrap();
+            let Protocol::Sixel(s) = &b.frames[0].proto else {
+                panic!("sixel")
+            };
+            s.data.clone()
+        };
+        let (c, o) = (data(clear), data(opaque));
+        // `?` is a sixel column with nothing set: the clear corner is a run of those, the opaque one has none
+        assert!(c.contains("!12?"), "{c:?}");
+        assert!(!o.contains('?'), "{o:?}");
     }
 
     #[test]
