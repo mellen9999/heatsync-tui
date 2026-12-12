@@ -129,7 +129,10 @@ mod tests {
         for y in 1..3 {
             for x in 2..6 {
                 assert_eq!(buf[(x, y)].symbol().width(), 1, "cell {x},{y}");
-                assert!(!buf[(x, y)].skip);
+                assert_eq!(
+                    buf[(x, y)].diff_option,
+                    ratatui::buffer::CellDiffOption::None
+                );
             }
         }
         // the cells around it are untouched

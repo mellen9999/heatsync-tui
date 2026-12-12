@@ -16,5 +16,6 @@ fi
 if [ "$tm" = none ]; then
   exec sh -c "$inner"
 fi
-# the app turns passthrough on for its own pane whatever the config says: note what the pane holds a few seconds in
+# the app turns passthrough on for its own pane whatever the config says: note what the pane holds a few
+# seconds in, and what the terminal around tmux answered
 exec tmux -f /dev/null new-session "tmux set -g allow-passthrough $tm; (sleep 6; tmux show -pv allow-passthrough > $d/pane-passthrough.txt; tmux display -p \"#{client_termname}|#{client_termtype}|#{client_termfeatures}\" > $d/tmux-client.txt) & $inner; tmux kill-server"
