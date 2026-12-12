@@ -543,7 +543,7 @@ impl EmoteStore {
         let f = &a.frames[a.shown.get().min(a.frames.len() - 1)];
         match (&f.kitty, &f.proto) {
             (Some(_), _) => PicKind::Cells,
-            (None, Protocol::Sixel(_)) => PicKind::Blit,
+            (None, Protocol::Sixel(_) | Protocol::ITerm2(_)) => PicKind::Blit,
             _ => PicKind::Widget,
         }
     }
@@ -615,7 +615,14 @@ impl EmoteStore {
             let Some(f) = a.frames.get(q.idx) else {
                 continue;
             };
-            if let Protocol::Sixel(s) = &f.proto {
+            if let Protocol::ITerm2(i) = &f.proto {
+                // an iterm2 picture is placed at the cursor like a sixel
+                crossterm::queue!(
+                    out,
+                    crossterm::cursor::MoveTo(q.rect.x, q.rect.y),
+                    crossterm::style::Print(&i.data)
+                )?;
+            } else if let Protocol::Sixel(s) = &f.proto {
                 // under tmux-native sixel a fresh image over tmux's stored one
                 // makes tmux delete and repaint it — a flash per animation
                 // frame. frames that only replace the previous one in place go
@@ -740,6 +747,22 @@ fn unwrap_tmux_passthrough(proto: &mut Protocol) {
     };
     s.data = format!("{}{sixel}", erase_block(s.area.width, s.area.height));
     s.is_tmux = false;
+}
+
+/// an iterm2 picture without the cell clear ratatui-image puts in front of it. that clear walks the
+/// cursor down and up again (which clamps at the bottom row and lands the picture a row high), and the
+/// cells under the picture are already blank: `draw` fills them with NBSP, which the diff writes over
+/// whatever was there. only the plain (not tmux-wrapped) shape is peeled, anything else is left alone.
+fn peel_iterm2_clear(proto: &mut Protocol) {
+    let Protocol::ITerm2(i) = proto else {
+        return;
+    };
+    if i.is_tmux {
+        return;
+    }
+    if let Some(at) = i.data.find("\x1b]1337;File=") {
+        i.data.drain(..at);
+    }
 }
 
 /// re-escape ratatui-image's tmux passthrough wrapper. THIS is the flicker.
@@ -1301,6 +1324,7 @@ fn encode(
         let mut proto = picker
             .new_protocol(DynamicImage::ImageRgba8(canvas), size, Resize::Fit(None))
             .ok()?;
+        peel_iterm2_clear(&mut proto);
         match wrap {
             SixelWrap::Passthrough => fix_tmux_passthrough(&mut proto),
             SixelWrap::Native => unwrap_tmux_passthrough(&mut proto),
@@ -1440,6 +1464,59 @@ impl EmoteStore {
 
 #[cfg(test)]
 mod tests {
+    /// an iterm2 frame as ratatui-image builds it (cell clear, then the image) or without the clear.
+    fn iterm2_frame(data: &str, is_tmux: bool) -> Protocol {
+        Protocol::ITerm2(ratatui_image::protocol::iterm2::Iterm2 {
+            data: data.to_owned(),
+            area: Rect::new(0, 0, 3, 2),
+            is_tmux,
+        })
+    }
+
+    #[test]
+    fn an_iterm2_picture_loses_the_cell_clear_and_nothing_else() {
+        let image =
+            "\x1b]1337;File=inline=1;size=4;width=24px;height=32px;doNotMoveCursor=1:AAAA\x07";
+        let mut p = iterm2_frame(&format!("\x1b[3X\x1b[B\x1b[3X\x1b[2A{image}"), false);
+        peel_iterm2_clear(&mut p);
+        let Protocol::ITerm2(i) = &p else { panic!() };
+        assert_eq!(i.data, image);
+        // already bare: unchanged. wrapped for tmux: left alone.
+        peel_iterm2_clear(&mut p);
+        let Protocol::ITerm2(i) = &p else { panic!() };
+        assert_eq!(i.data, image);
+        let wrapped = format!("\x1bPtmux;\x1b\x1b[3X{image}\x1b\\");
+        let mut t = iterm2_frame(&wrapped, true);
+        peel_iterm2_clear(&mut t);
+        let Protocol::ITerm2(i) = &t else { panic!() };
+        assert_eq!(i.data, wrapped);
+    }
+
+    #[test]
+    fn an_iterm2_picture_is_queued_and_written_at_its_cell_after_the_text() {
+        let mut s = EmoteStore::test_store(8, 16);
+        s.test_ready("u/Pic", 3, &[100]);
+        let Some(Entry::Ready(a)) = s.cache.get_mut("u/Pic") else {
+            panic!()
+        };
+        a.frames[0].proto = iterm2_frame("\x1b]1337;File=inline=1:AAAA\x07", false);
+        assert_eq!(s.pic_kind("u/Pic"), PicKind::Blit);
+        let area = Rect::new(0, 0, 40, 10);
+        s.queue_blit(Rect::new(5, 3, 3, 2), "u/Pic", false);
+        let mut out = Vec::new();
+        s.blit(area, &mut out).unwrap();
+        // 1-based cursor move to column 6, row 4, then the picture
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "\x1b[4;6H\x1b]1337;File=inline=1:AAAA\x07"
+        );
+        // the same picture at the same cell the next frame: not written again
+        s.queue_blit(Rect::new(5, 3, 3, 2), "u/Pic", false);
+        let mut again = Vec::new();
+        s.blit(area, &mut again).unwrap();
+        assert!(again.is_empty());
+    }
+
     #[test]
     fn in_place_frame_is_absolute_doubled_passthrough_without_the_erase() {
         let native = format!("{}\x1bPq#0;2;0;0;0~\x1b\\", super::erase_block(2, 2));
