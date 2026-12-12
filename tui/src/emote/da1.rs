@@ -102,6 +102,10 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
             ARMED.store(std::ptr::null_mut(), Ordering::SeqCst);
             return Ask::NotATerminal;
         }
+        // ctrl-z and ctrl-\ are ignored for the wait (process-wide: any thread may be the one the
+        // kernel picks) and the app's own handling is put back with the terminal: a stop or a core
+        // dump mid-question would leave the terminal quiet, with echo off
+        let held = hold_job_signals();
         let q = b"\x1b[c";
         let sent =
             retry(|| libc::write(out, q.as_ptr().cast(), q.len()) as isize) == q.len() as isize;
@@ -142,9 +146,38 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
         // TCSAFLUSH: back to how it was, and anything not yet read is dropped
         retry(|| libc::tcsetattr(input, libc::TCSAFLUSH, &saved) as isize);
         ARMED.store(std::ptr::null_mut(), Ordering::SeqCst);
+        release_job_signals(held);
         verdict
     }
 }
+
+/// ignore SIGTSTP and SIGQUIT, returning what they were.
+#[cfg(unix)]
+unsafe fn hold_job_signals() -> [libc::sigaction; 2] {
+    // SAFETY: plain sigaction calls with zeroed (valid) structs
+    unsafe {
+        let mut old: [libc::sigaction; 2] = std::mem::zeroed();
+        let mut ign: libc::sigaction = std::mem::zeroed();
+        ign.sa_sigaction = libc::SIG_IGN;
+        for (i, sig) in JOB_SIGNALS.iter().enumerate() {
+            libc::sigaction(*sig, &ign, &mut old[i]);
+        }
+        old
+    }
+}
+
+#[cfg(unix)]
+unsafe fn release_job_signals(old: [libc::sigaction; 2]) {
+    // SAFETY: puts back exactly what hold_job_signals read
+    unsafe {
+        for (i, sig) in JOB_SIGNALS.iter().enumerate() {
+            libc::sigaction(*sig, &old[i], std::ptr::null_mut());
+        }
+    }
+}
+
+#[cfg(unix)]
+const JOB_SIGNALS: [libc::c_int; 2] = [libc::SIGTSTP, libc::SIGQUIT];
 
 /// a call that a signal cut short (-1 with EINTR) is made again; any other result is its answer.
 #[cfg(unix)]
@@ -344,6 +377,44 @@ mod tests {
             );
             assert_eq!(t.join().unwrap(), Ask::Silent);
             assert_eq!(lflag(s), before, "and all back after");
+            close(m, s);
+        }
+
+        fn disposition(sig: i32) -> usize {
+            // SAFETY: reads the current handler only
+            unsafe {
+                let mut cur: libc::sigaction = std::mem::zeroed();
+                libc::sigaction(sig, std::ptr::null(), &mut cur);
+                cur.sa_sigaction
+            }
+        }
+
+        #[test]
+        fn ctrl_z_and_ctrl_backslash_are_ignored_for_the_wait_and_put_back_after() {
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+            extern "C" fn mine(_: libc::c_int) {}
+            // SAFETY: handlers of this test process, set back below
+            let before = unsafe {
+                let mut sa: libc::sigaction = std::mem::zeroed();
+                sa.sa_sigaction = mine as *const () as usize;
+                let mut old: libc::sigaction = std::mem::zeroed();
+                libc::sigaction(libc::SIGTSTP, &sa, &mut old);
+                libc::sigaction(libc::SIGQUIT, &sa, std::ptr::null_mut());
+                old
+            };
+            let (m, s) = pair();
+            let t = asking(s, Duration::from_millis(600));
+            until_asking(s);
+            assert_eq!(disposition(libc::SIGTSTP), libc::SIG_IGN);
+            assert_eq!(disposition(libc::SIGQUIT), libc::SIG_IGN);
+            t.join().unwrap();
+            assert_eq!(disposition(libc::SIGTSTP), mine as *const () as usize);
+            assert_eq!(disposition(libc::SIGQUIT), mine as *const () as usize);
+            // SAFETY: put back what the test found
+            unsafe {
+                libc::sigaction(libc::SIGTSTP, &before, std::ptr::null_mut());
+                libc::sigaction(libc::SIGQUIT, &before, std::ptr::null_mut());
+            }
             close(m, s);
         }
 
