@@ -261,18 +261,10 @@ pub(crate) fn at_a_terminal() -> bool {
     std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
 }
 
-/// best effort: only if a launcher exists. the url is already printed.
+/// best effort, and never in the way: the url is already printed. one opener for the whole program
+/// (openurl.rs): nothing starts without a graphical session, and what starts never gets the terminal.
 pub(crate) fn open_browser(url: &str) {
-    let launcher = if cfg!(target_os = "macos") {
-        "open"
-    } else {
-        "xdg-open"
-    };
-    let _ = std::process::Command::new(launcher)
-        .arg(url)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+    crate::openurl::open_quietly(url);
 }
 
 /// who is logged in and what each platform lets them do. never the token.

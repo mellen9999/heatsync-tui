@@ -97,13 +97,17 @@ pub(crate) fn argv_for(os: Os, url: &str) -> (&'static str, Vec<String>) {
 // the tests that start a real program are unix only, and tests never launch one: unused in a windows test build
 #[cfg_attr(all(test, not(unix)), allow(dead_code))]
 fn run(prog: &str, args: &[String], failed: &Sender<String>) -> Result<(), ()> {
-    let mut child = Command::new(prog)
-        .args(args)
+    let mut cmd = Command::new(prog);
+    cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| ())?;
+        .stderr(Stdio::null());
+    // its own process group: whatever the opener turns out to be (xdg-open falls back to links, lynx
+    // or w3m), it is not the terminal's foreground program, so it can neither read the keys nor
+    // change how the terminal behaves
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    let mut child = cmd.spawn().map_err(|_| ())?;
     let (name, failed) = (prog.to_string(), failed.clone());
     std::thread::spawn(move || {
         if !child.wait().is_ok_and(|s| s.success()) {
@@ -143,6 +147,15 @@ pub(crate) fn opened() -> Vec<String> {
 /// open `url`; the Err is the plain line to show. nothing is copied or retried.
 pub(crate) fn open(url: &str, failed: &Sender<String>) -> Result<(), String> {
     launch(&target(url)?.url, failed)
+}
+
+/// the login's "open the page for me": the same opener and the same rules as a link in chat, and
+/// nothing to say when it does not open, because the address is already printed. with no graphical
+/// session (an ssh login, a bare tty) nothing is started at all: there `xdg-open` picks a text
+/// browser, which took over the terminal the login was about to ask its question in.
+pub(crate) fn open_quietly(url: &str) {
+    let (failed, _nobody) = std::sync::mpsc::channel();
+    let _ = open(url, &failed);
 }
 
 /// tests never start a program: they read what would have been opened.
@@ -306,6 +319,50 @@ mod tests {
             argv_for(Os::Windows, "https://a.com/").1[0],
             "url.dll,FileProtocolHandler"
         );
+    }
+
+    // 12-12: over ssh `login twitch` started xdg-open, which started links in the login's own terminal:
+    // it took the keys and left the terminal raw, so "is that you? [y/N]" could not be answered
+    #[cfg(unix)]
+    #[test]
+    fn the_opener_is_never_the_terminals_foreground_program() {
+        let dir = std::env::temp_dir().join(format!("hs-opener-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("pgid");
+        let (tx, _rx) = std::sync::mpsc::channel();
+        // the child writes its own pid and its process group: they are the same only for a group leader
+        let script = format!("echo $$ $(ps -o pgid= -p $$) > '{}'", out.to_string_lossy());
+        assert!(run("sh", &["-c".to_string(), script], &tx).is_ok());
+        let mut said = String::new();
+        for _ in 0..200 {
+            said = std::fs::read_to_string(&out).unwrap_or_default();
+            if said.split_whitespace().count() == 2 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut it = said.split_whitespace();
+        let (pid, pgid) = (it.next(), it.next());
+        assert!(pid.is_some(), "the opener never ran: {said:?}");
+        assert_eq!(pid, pgid, "the opener shares the terminal's process group");
+        let ours = std::process::Command::new("ps")
+            .args(["-o", "pgid=", "-p", &std::process::id().to_string()])
+            .output()
+            .unwrap();
+        assert_ne!(
+            pgid,
+            Some(String::from_utf8_lossy(&ours.stdout).trim()),
+            "the opener is in this program's own group"
+        );
+    }
+
+    #[test]
+    fn the_logins_open_goes_through_the_same_check_as_a_link() {
+        open_quietly("https://heatsync.org/cli");
+        open_quietly("javascript:alert(1)");
+        open_quietly("not a link");
+        assert_eq!(opened(), vec!["https://heatsync.org/cli".to_string()]);
     }
 
     #[cfg(unix)]
