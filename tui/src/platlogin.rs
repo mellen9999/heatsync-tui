@@ -4,6 +4,7 @@
 //! ~/.config/heatsync/token at 0600 and this machine posts straight to the platform with it (`grant.rs`).
 //! the pairing loop is the same one the heatsync login runs (`wait`).
 
+use std::io::{BufRead, IsTerminal, Write};
 use std::time::Duration;
 
 use heatsync_core::i18n::{tr, trf};
@@ -102,6 +103,20 @@ pub fn login(p: Platform) -> std::io::Result<bool> {
     let Some(store) = FileStore::standard() else {
         fail(trf("cli.save_failed", &[("err", "no config dir")]))
     };
+    // whoever types the code first gets their own login into this terminal: a person at the keyboard
+    // is asked whose it is before anything is kept
+    let verdict = confirm(
+        &grant::Live,
+        std::io::stdin().is_terminal(),
+        &mut std::io::stdin().lock(),
+        &mut std::io::stdout(),
+        p,
+        &got.held,
+    );
+    if let Verdict::NotYou(line) = verdict {
+        println!("{line}");
+        std::process::exit(1);
+    }
     if let Err(e) = store.save(p, &got.held) {
         fail(trf("cli.save_failed", &[("err", &e.to_string())]));
     }
@@ -118,6 +133,66 @@ pub fn login(p: Platform) -> std::io::Result<bool> {
         )
     );
     Ok(crate::cli::at_a_terminal())
+}
+
+/// what the person said about the login that came back.
+#[derive(Debug, PartialEq)]
+pub enum Verdict {
+    /// theirs (or nobody was asked): keep it.
+    Keep,
+    /// not theirs: it is already ended at the platform when it could be, nothing is kept, and this is what
+    /// to tell them (including how to try again).
+    NotYou(String),
+}
+
+/// at a keyboard (`ask`), print whose login came back and wait for a y. anything but y/yes, a closed
+/// input, or an input that cannot be read is a no. a no ends that login at the platform (it is someone
+/// else's, and this terminal must not be left holding it) and keeps nothing. with nobody at a keyboard
+/// nothing is asked: the name is printed by the caller, as it always was.
+fn confirm(
+    net: &dyn grant::Net,
+    ask: bool,
+    input: &mut dyn BufRead,
+    out: &mut dyn Write,
+    p: Platform,
+    held: &grant::Held,
+) -> Verdict {
+    if !ask {
+        return Verdict::Keep;
+    }
+    let plat = p.id();
+    let name: String = if held.user.is_empty() {
+        "?".into()
+    } else {
+        held.user.chars().take(40).collect()
+    };
+    let _ = write!(
+        out,
+        "{} ",
+        trf(
+            "cli.platform_confirm",
+            &[("platform", plat), ("name", &name)]
+        )
+    );
+    let _ = out.flush();
+    let mut line = String::new();
+    let said = input.read_line(&mut line).is_ok()
+        && matches!(line.trim().to_lowercase().as_str(), "y" | "yes");
+    if said {
+        return Verdict::Keep;
+    }
+    let ended = match p {
+        Platform::Kick => grant::revoke_kick(net, held),
+        _ => grant::revoke_twitch(net, &held.access),
+    };
+    Verdict::NotYou(if ended {
+        trf("cli.platform_not_you", &[("platform", plat)])
+    } else {
+        trf(
+            "cli.platform_not_you_local",
+            &[("platform", plat), ("where", where_to_end(p))],
+        )
+    })
 }
 
 /// `logout twitch|kick`: forget the token here, and end it at twitch when this machine made it.
@@ -191,6 +266,101 @@ mod tests {
             expires: expires.into(),
             base: String::new(),
         }
+    }
+
+    fn ask(net: &grant::tests::FakeNet, p: Platform, said: &str, out: &mut Vec<u8>) -> Verdict {
+        confirm(
+            net,
+            true,
+            &mut said.as_bytes(),
+            out,
+            p,
+            &held(Some("R1"), ""),
+        )
+    }
+
+    #[test]
+    fn a_yes_keeps_the_login_and_the_question_names_who_and_where() {
+        for yes in ["y\n", "Y\n", " yes \n"] {
+            let net = grant::tests::FakeNet::default();
+            let mut out = vec![];
+            assert_eq!(ask(&net, Platform::Twitch, yes, &mut out), Verdict::Keep);
+            let said = String::from_utf8(out).unwrap();
+            assert!(
+                said.contains("amy") && said.contains("twitch") && said.contains("[y/N]"),
+                "{said}"
+            );
+            assert!(net.calls.lock().unwrap().is_empty(), "nothing is ended");
+        }
+    }
+
+    #[test]
+    fn anything_but_a_yes_ends_the_login_at_the_platform_and_keeps_nothing() {
+        // enter alone, n, no, a closed input: all no
+        for no in ["\n", "n\n", "no\n", "yy\n", ""] {
+            let net = grant::tests::FakeNet::default();
+            net.checks.lock().unwrap().push(grant::Check::Valid {
+                login: "amy".into(),
+                client_id: "CID".into(),
+            });
+            net.revokes.lock().unwrap().push(true);
+            let Verdict::NotYou(line) = ask(&net, Platform::Twitch, no, &mut vec![]) else {
+                panic!("{no:?} is a no")
+            };
+            assert_eq!(
+                *net.calls.lock().unwrap(),
+                vec!["validate A1", "revoke CID A1"],
+                "ended at twitch"
+            );
+            assert!(
+                line.contains("heatsync-tui login twitch"),
+                "how to try again: {line}"
+            );
+            assert!(!line.contains('✓'));
+        }
+        let net = grant::tests::FakeNet::default();
+        net.kick_revokes.lock().unwrap().extend([true, true]);
+        assert!(matches!(
+            ask(&net, Platform::Kick, "n\n", &mut vec![]),
+            Verdict::NotYou(_)
+        ));
+        assert_eq!(
+            *net.calls.lock().unwrap(),
+            vec![
+                "revoke_kick refresh_token R1",
+                "revoke_kick access_token A1"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_no_the_platform_did_not_take_says_where_to_end_it_by_hand() {
+        let net = grant::tests::FakeNet::default();
+        net.kick_revokes.lock().unwrap().extend([false, false]);
+        let Verdict::NotYou(line) = ask(&net, Platform::Kick, "n\n", &mut vec![]) else {
+            panic!("a no")
+        };
+        assert!(
+            line.contains("kick.com") && line.contains("heatsync-tui login kick"),
+            "{line}"
+        );
+        assert!(!line.contains('{'), "{line}");
+    }
+
+    #[test]
+    fn nobody_at_the_keyboard_is_not_asked_and_the_login_is_kept() {
+        let net = grant::tests::FakeNet::default();
+        let mut out = vec![];
+        let v = confirm(
+            &net,
+            false,
+            &mut "".as_bytes(),
+            &mut out,
+            Platform::Twitch,
+            &held(Some("R1"), ""),
+        );
+        assert_eq!(v, Verdict::Keep);
+        assert!(out.is_empty() && net.calls.lock().unwrap().is_empty());
     }
 
     #[test]
