@@ -1,7 +1,8 @@
 //! the program ends when its terminal goes away, and a `kill` on a live terminal still leaves through
 //! the normal exit. both run the real binary on a real pty: the first is the bug where a closed window
 //! left the process alive at a full core (the key reader spins on a dead tty and never returns to the
-//! loop that reads the exit flag).
+//! loop that reads the exit flag). the same pty rig proves the offline demo makes no network use: it runs
+//! inside an empty network namespace (linux, where `unshare -rn` is allowed) and has to come up and stay up.
 #![cfg(unix)]
 
 use std::fs::File;
@@ -45,9 +46,22 @@ fn pty() -> (OwnedFd, OwnedFd) {
 /// the offline demo, started the way a terminal starts a program: its own session, the pty as its
 /// terminal. config and cache go to a scratch folder so the test never reads or writes a real one.
 fn start(slave: OwnedFd, tag: &str) -> Child {
+    start_in(slave, tag, &[])
+}
+
+/// the same, behind `wrap` (a command that runs the rest of its line, like `unshare -rn`).
+fn start_in(slave: OwnedFd, tag: &str, wrap: &[&str]) -> Child {
     let home = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(tag);
     std::fs::create_dir_all(&home).unwrap();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_heatsync-tui"));
+    let bin = env!("CARGO_BIN_EXE_heatsync-tui");
+    let mut cmd = match wrap.split_first() {
+        Some((first, rest)) => {
+            let mut c = Command::new(first);
+            c.args(rest).arg(bin);
+            c
+        }
+        None => Command::new(bin),
+    };
     cmd.arg("--mock")
         .env("TERM", "xterm-256color")
         .env("HOME", &home)
@@ -145,4 +159,30 @@ fn a_kill_on_a_live_terminal_leaves_through_the_normal_exit() {
         has(&after, b"\x1b[?1049l"),
         "the alternate screen was not given back"
     );
+}
+
+/// `--mock` is offline: in a namespace with no network (not even a loopback that is up) it starts,
+/// draws its rooms and stays up. skipped where the machine does not allow a user namespace.
+#[test]
+#[cfg(target_os = "linux")]
+fn the_demo_starts_and_stays_up_with_no_network_at_all() {
+    let allowed = Command::new("unshare")
+        .args(["-rn", "true"])
+        .status()
+        .is_ok_and(|s| s.success());
+    if !allowed {
+        eprintln!("skipped: `unshare -rn` is not allowed here");
+        return;
+    }
+    let (master, slave) = pty();
+    let mut child = start_in(slave, "offline-demo", &["unshare", "-rn"]);
+    let seen = drain(&master, Duration::from_secs(4));
+    let alive = child.try_wait().unwrap().is_none();
+    let _ = child.kill();
+    let _ = child.wait();
+    assert!(alive, "the demo stopped without a network");
+    assert!(has(&seen, b"\x1b[?1049h"), "the ui never came up");
+    for room in ["pixelpond", "nightshift", "kettle"] {
+        assert!(has(&seen, room.as_bytes()), "{room} was never drawn");
+    }
 }
