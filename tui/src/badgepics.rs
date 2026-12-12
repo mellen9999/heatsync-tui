@@ -246,7 +246,7 @@ impl BadgePics {
             let Some(url) = self.url(m.platform, room, b) else {
                 continue;
             };
-            let on = striped && store.as_ref().map_or(fb.is_some(), EmoteStore::flattens);
+            let on = striped && store.is_none() && fb.is_some();
             let key = crate::zebra::picture_key(badge_key(url), on);
             if let Some(s) = store {
                 s.request(&key);

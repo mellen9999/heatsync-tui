@@ -45,10 +45,11 @@ impl EmoteMode<'_> {
 
     /// [`Self::square_cells`] for a big emote. `None` in text mode, where there
     /// is nothing to enlarge.
-    /// do pictures here need their own copy to sit on a stripe (sixel, the console)?
+    /// do pictures here need their own copy to sit on a stripe (the console)?
     pub(crate) fn needs_bg(&self) -> bool {
         match self {
-            EmoteMode::Term(s) => s.flattens(),
+            // a sixel picture lets the cell's colour show through itself (emote/render.rs `cut_out`)
+            EmoteMode::Term(_) => false,
             EmoteMode::Fb(_) => true,
             EmoteMode::Text => false,
         }

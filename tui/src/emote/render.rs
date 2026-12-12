@@ -374,12 +374,6 @@ impl EmoteStore {
         self.big_square_w
     }
 
-    /// does this tier flatten pictures onto black (sixel)? then a picture on a
-    /// stripe needs its own, flattened onto the stripe. kitty blends alpha itself.
-    pub fn flattens(&self) -> bool {
-        self.proto == ProtocolType::Sixel
-    }
-
     /// the width every badge slot is, picture or letter.
     pub fn badge_cells(&self) -> u16 {
         self.badge_w
@@ -602,11 +596,11 @@ impl EmoteStore {
     }
 
     /// queue the emote's current frame (the one `frame` just picked) at `rect`.
-    pub fn queue_blit(&self, rect: Rect, key: &str, plated: bool) {
+    pub fn queue_blit(&self, rect: Rect, key: &str, plated: bool, bg: ratatui::style::Color) {
         if let Some(Entry::Ready(a)) = self.cache.get(key) {
             self.blit
                 .borrow_mut()
-                .push(rect, key, a.shown.get(), plated);
+                .push_on(rect, key, a.shown.get(), plated, bg);
         }
     }
 
@@ -671,13 +665,16 @@ impl EmoteStore {
                 let wrapped = off
                     .filter(|_| q.in_place && self.tmux && self.native)
                     .map(|o| passthrough_in_place(&s.data, o, (q.rect.x, q.rect.y)));
+                // the picture's transparent pixels show the cells' colour, and the erase in front
+                // of it paints with the colour that is set: so the cells' own colour is set for it
+                let on = bg_sgr(q.bg);
                 if let Some(w) = &wrapped {
-                    crossterm::queue!(out, crossterm::style::Print(w))?;
+                    crossterm::queue!(out, crossterm::style::Print(under_colour(w, &on)))?;
                 } else {
                     crossterm::queue!(
                         out,
                         crossterm::cursor::MoveTo(q.rect.x, q.rect.y),
-                        crossterm::style::Print(&s.data)
+                        crossterm::style::Print(under_colour(&s.data, &on))
                     )?;
                 }
             }
@@ -924,6 +921,51 @@ fn passthrough_at(sixel: &str, off: (u16, u16), at: (u16, u16)) -> String {
     format!("\x1bPtmux;{}\x1b\\", payload.replace('\x1b', "\x1b\x1b"))
 }
 
+/// the escape that sets a background colour (`Reset` = the terminal's own).
+fn bg_sgr(c: ratatui::style::Color) -> String {
+    use ratatui::style::Color::*;
+    let n = match c {
+        Reset => return "\x1b[49m".into(),
+        Rgb(r, g, b) => return format!("\x1b[48;2;{r};{g};{b}m"),
+        Indexed(i) => return format!("\x1b[48;5;{i}m"),
+        Black => 40,
+        Red => 41,
+        Green => 42,
+        Yellow => 43,
+        Blue => 44,
+        Magenta => 45,
+        Cyan => 46,
+        Gray => 47,
+        DarkGray => 100,
+        LightRed => 101,
+        LightGreen => 102,
+        LightYellow => 103,
+        LightBlue => 104,
+        LightMagenta => 105,
+        LightCyan => 106,
+        White => 107,
+    };
+    format!("\x1b[{n}m")
+}
+
+/// `data` (an erase, then a sixel) with the cells' colour set around it. a tmux passthrough wrapper
+/// carries its escapes doubled, so the colour goes inside it, or it would set tmux's colour, not the
+/// terminal's.
+fn under_colour(data: &str, set: &str) -> String {
+    const OFF: &str = "\x1b[0m";
+    match data
+        .strip_prefix("\x1bPtmux;")
+        .and_then(|d| d.strip_suffix("\x1b\\"))
+    {
+        Some(body) => format!(
+            "\x1bPtmux;{}{body}{}\x1b\\",
+            set.replace('\x1b', "\x1b\x1b"),
+            OFF.replace('\x1b', "\x1b\x1b")
+        ),
+        None => format!("{set}{data}{OFF}"),
+    }
+}
+
 /// blank a `w`x`h` cell block at the cursor and leave the cursor exactly where
 /// it started. DECSC/DECRC rather than cursor-up: at the bottom of the screen a
 /// cursor-down is clamped and the matching cursor-up would land a row high,
@@ -1142,6 +1184,23 @@ pub(crate) fn flatten_onto_black(img: &mut RgbaImage) {
     flatten_onto(img, [0, 0, 0]);
 }
 
+/// a sixel picture keeps its see-through pixels: the terminal leaves them alone (P2=1), so the cells'
+/// own colour (a row's fill, a stripe, the terminal's own theme) shows through. a sixel pixel is on or
+/// off, so a pixel more than half see-through is off, and one less is blended onto black and on.
+pub(crate) fn cut_out(img: &mut RgbaImage) {
+    for px in img.pixels_mut() {
+        if px[3] < 128 {
+            *px = image::Rgba([0, 0, 0, 0]);
+            continue;
+        }
+        let a = px[3] as u16;
+        for c in 0..3 {
+            px[c] = (px[c] as u16 * a / 255) as u8;
+        }
+        px[3] = 255;
+    }
+}
+
 /// the same, onto `bg`: a picture on a zebra stripe sits on the stripe, not in a black box.
 pub(crate) fn flatten_onto(img: &mut RgbaImage, bg: [u8; 3]) {
     for px in img.pixels_mut() {
@@ -1321,9 +1380,8 @@ pub(crate) fn subsample(frames: Vec<(RgbaImage, u32)>, max: usize) -> Vec<(RgbaI
 }
 
 fn loader(picker: Picker, jobs: Arc<Mutex<Receiver<Job>>>, done: Sender<Done>, wrap: SixelWrap) {
-    // sixel drops the alpha channel (to_rgb8) so a transparent pixel falls back to
-    // its raw rgb — often a colored fringe or box. flatten onto black first so
-    // emotes sit cleanly on a dark terminal. kitty/iterm2 keep true transparency.
+    // a sixel pixel is on or off: the see-through ones are cut out so the cell's own colour shows
+    // (see `cut_out`). kitty and iterm2 blend alpha themselves.
     let flatten = picker.protocol_type() == ProtocolType::Sixel;
     loop {
         // hold the lock only while receiving: the holder blocks on recv, takes
@@ -1422,16 +1480,11 @@ pub fn composite_frames(key: &str, min_px: u32) -> Option<Vec<(RgbaImage, u32)>>
 /// composite a stack (see [`composite_frames`]) at the size its key asks for (the
 /// normal block, or the big one: the CDN tier is picked for the pixels it needs,
 /// so a big emote stays sharp), then encode it. any failure → None.
-fn build(picker: &Picker, key: &str, flatten: bool, wrap: SixelWrap) -> Option<Built> {
-    let bg = if is_zebra_key(key) {
-        crate::zebra::STRIPE_PX
-    } else {
-        [0, 0, 0]
-    };
+fn build(picker: &Picker, key: &str, cut: bool, wrap: SixelWrap) -> Option<Built> {
     let (key, rows) = split_big(key);
     let block_h = rows as u32 * picker.font_size().1.max(1) as u32;
     let frames = composite_frames(key, block_h)?;
-    encode(picker, frames, rows, flatten.then_some(bg), wrap)
+    encode(picker, frames, rows, cut, wrap)
 }
 
 /// scale every frame to exactly its `rows`-tall cell block, share one palette
@@ -1442,7 +1495,7 @@ fn encode(
     picker: &Picker,
     frames: Vec<(RgbaImage, u32)>,
     rows: u16,
-    flatten: Option<[u8; 3]>,
+    cut: bool,
     wrap: SixelWrap,
 ) -> Option<Built> {
     let (cw, ch) = picker.font_size();
@@ -1456,9 +1509,9 @@ fn encode(
     let (tw, th) = (w_cells as u32 * cw.max(1) as u32, block_h);
 
     let mut canvases: Vec<RgbaImage> = frames.iter().map(|(f, _)| fit_center(f, tw, th)).collect();
-    if let Some(bg) = flatten {
+    if cut {
         for c in &mut canvases {
-            flatten_onto(c, bg);
+            cut_out(c);
         }
         // sixel dithers per image — without a shared palette the static parts of
         // an animation shimmer. see stabilize_palette.
@@ -1557,7 +1610,7 @@ impl EmoteStore {
         }
     }
 
-    /// the same store, on a tier that flattens pictures onto black (sixel).
+    /// the same store, on the sixel tier.
     pub(crate) fn test_flattening(mut self) -> Self {
         self.proto = ProtocolType::Sixel;
         self
@@ -1571,7 +1624,7 @@ impl EmoteStore {
             &test_picker(),
             test_frames(delays),
             rows,
-            Some([0, 0, 0]),
+            true,
             SixelWrap::Bare,
         )
         .expect("a flat square encodes");
@@ -1660,7 +1713,12 @@ mod tests {
         a.frames[0].proto = iterm2_frame("\x1b]1337;File=inline=1:AAAA\x07", false);
         assert_eq!(s.pic_kind("u/Pic"), PicKind::Blit);
         let area = Rect::new(0, 0, 40, 10);
-        s.queue_blit(Rect::new(5, 3, 3, 2), "u/Pic", false);
+        s.queue_blit(
+            Rect::new(5, 3, 3, 2),
+            "u/Pic",
+            false,
+            ratatui::style::Color::Reset,
+        );
         let mut out = Vec::new();
         s.blit(area, &mut out).unwrap();
         // 1-based cursor move to column 6, row 4, then the picture
@@ -1669,7 +1727,12 @@ mod tests {
             "\x1b[4;6H\x1b]1337;File=inline=1:AAAA\x07"
         );
         // the same picture at the same cell the next frame: not written again
-        s.queue_blit(Rect::new(5, 3, 3, 2), "u/Pic", false);
+        s.queue_blit(
+            Rect::new(5, 3, 3, 2),
+            "u/Pic",
+            false,
+            ratatui::style::Color::Reset,
+        );
         let mut again = Vec::new();
         s.blit(area, &mut again).unwrap();
         assert!(again.is_empty());
@@ -1687,7 +1750,12 @@ mod tests {
             panic!()
         };
         a.frames[0].proto = iterm2_frame("\x1b]1337;File=inline=1:AAAA\x07", true);
-        s.queue_blit(Rect::new(5, 3, 3, 2), "u/Pic", false);
+        s.queue_blit(
+            Rect::new(5, 3, 3, 2),
+            "u/Pic",
+            false,
+            ratatui::style::Color::Reset,
+        );
         let mut out = Vec::new();
         s.blit(Rect::new(0, 0, 40, 10), &mut out).unwrap();
         // outer row 1+3+1 = 5, column 29+5+1 = 35; every ESC doubled
@@ -1925,6 +1993,57 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_sixel_keeps_its_see_through_pixels_off_and_blends_the_edge_onto_black() {
+        let mut img = RgbaImage::new(3, 1);
+        img.put_pixel(0, 0, image::Rgba([200, 10, 10, 0])); // clear: off
+        img.put_pixel(1, 0, image::Rgba([200, 100, 50, 127])); // under half: off
+        img.put_pixel(2, 0, image::Rgba([200, 100, 50, 128])); // half or more: on, onto black
+        cut_out(&mut img);
+        assert_eq!(img.get_pixel(0, 0).0[3], 0);
+        assert_eq!(img.get_pixel(1, 0).0[3], 0);
+        let px = img.get_pixel(2, 0).0;
+        assert_eq!(px[3], 255);
+        assert_eq!(px[..3], [100, 50, 25]);
+    }
+
+    #[test]
+    fn an_encoded_sixel_is_the_transparent_kind() {
+        // P2=1: what is not drawn keeps the cell's colour. a P2=0 sixel paints its whole box
+        let built = encode(
+            &test_picker(),
+            test_frames(&[100]),
+            EMOTE_H,
+            true,
+            SixelWrap::Bare,
+        )
+        .unwrap();
+        let Protocol::Sixel(s) = &built.frames[0].proto else {
+            panic!("sixel")
+        };
+        let at = s.data.find("\x1bP").expect("a sixel");
+        let head = s.data[at + 2..].split('q').next().unwrap();
+        assert!(s.data.contains(";1;0q"), "P2=1 in {head:?}");
+    }
+
+    #[test]
+    fn the_cells_colour_is_set_around_an_erase_and_a_sixel() {
+        use ratatui::style::Color;
+        assert_eq!(bg_sgr(Color::Reset), "\x1b[49m");
+        assert_eq!(bg_sgr(Color::Rgb(95, 0, 0)), "\x1b[48;2;95;0;0m");
+        assert_eq!(bg_sgr(Color::Indexed(52)), "\x1b[48;5;52m");
+        assert_eq!(bg_sgr(Color::Blue), "\x1b[44m");
+        assert_eq!(bg_sgr(Color::DarkGray), "\x1b[100m");
+        let bare = under_colour("\x1b7\x1b[2X\x1b8\x1bPq~\x1b\\", "\x1b[44m");
+        assert_eq!(bare, "\x1b[44m\x1b7\x1b[2X\x1b8\x1bPq~\x1b\\\x1b[0m");
+        // inside tmux's wrapper the colour rides doubled, or it would set tmux's own
+        let wrapped = under_colour("\x1bPtmux;\x1b\x1b7\x1b\x1b8\x1b\\", "\x1b[44m");
+        assert_eq!(
+            wrapped,
+            "\x1bPtmux;\x1b\x1b[44m\x1b\x1b7\x1b\x1b8\x1b\x1b[0m\x1b\\"
+        );
+    }
+
     /// the erase must cover every row of the block and put the cursor back
     /// where it was, or the sixel paints at the wrong place.
     #[test]
@@ -2100,7 +2219,7 @@ mod tests {
                 &test_picker(),
                 test_frames(&delays),
                 rows,
-                Some([0, 0, 0]),
+                true,
                 SixelWrap::Bare,
             )
             .unwrap()

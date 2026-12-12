@@ -7,6 +7,7 @@
 //! written.
 
 use ratatui::layout::Rect;
+use ratatui::style::Color;
 use std::collections::HashMap;
 
 /// an image to put at `rect`: which emote, and which animation frame of it.
@@ -15,6 +16,8 @@ pub struct Queued {
     pub key: String,
     pub idx: usize,
     plated: bool,
+    /// the colour of the cells under the picture: a sixel's transparent pixels show it
+    pub bg: Color,
     /// same emote, same rect, only the animation frame advanced: the cells
     /// under it are untouched, so the frame can be painted in place.
     pub in_place: bool,
@@ -25,19 +28,27 @@ pub struct Blitter {
     area: Rect,
     queue: Vec<Queued>,
     /// what the terminal shows at each rect right now (emote key + frame).
-    last: HashMap<Rect, (String, usize, bool)>,
+    last: HashMap<Rect, (String, usize, bool, Color)>,
 }
 
 impl Blitter {
     /// `plated`: the cursor's plate is under the cells (see `plate`). the plate changes the
     /// cells' colours, so ratatui rewrites them and the terminal erases the pixels over them:
     /// a picture whose plate came or went is not what is on screen, even with the same key.
+    #[cfg(test)]
     pub fn push(&mut self, rect: Rect, key: &str, idx: usize, plated: bool) {
+        self.push_on(rect, key, idx, plated, Color::Reset);
+    }
+
+    /// [`Self::push`], with the colour of the cells the picture sits on. a cell colour that changed
+    /// under the same picture is a picture that must be written again: its transparent pixels show it.
+    pub fn push_on(&mut self, rect: Rect, key: &str, idx: usize, plated: bool, bg: Color) {
         self.queue.push(Queued {
             rect,
             key: key.to_owned(),
             idx,
             plated,
+            bg,
             in_place: false,
         });
     }
@@ -88,7 +99,7 @@ impl Blitter {
         let mut next = HashMap::with_capacity(self.queue.len());
         let mut emits = Vec::new();
         for q in std::mem::take(&mut self.queue) {
-            let ident = (q.key, q.idx, q.plated);
+            let ident = (q.key, q.idx, q.plated, q.bg);
             let prev = self.last.get(&q.rect);
             let same = prev == Some(&ident);
             let in_place = prev.is_some_and(|p| p.0 == ident.0 && p.2 == ident.2);
@@ -99,6 +110,7 @@ impl Blitter {
                     key: ident.0,
                     idx: ident.1,
                     plated: ident.2,
+                    bg: ident.3,
                     in_place,
                 });
             }
@@ -130,6 +142,23 @@ mod tests {
             b.push(*rect, key, *idx, false);
         }
         b.take_emits(A).iter().map(|q| q.in_place).collect()
+    }
+
+    #[test]
+    fn a_picture_whose_cells_changed_colour_is_written_again() {
+        let mut b = Blitter::default();
+        let (red, blue) = (Color::Rgb(95, 0, 0), Color::Blue);
+        let mut frame = |bg| {
+            b.push_on(r(1, 1), "k", 0, false, bg);
+            b.take_emits(A).len()
+        };
+        assert_eq!(frame(red), 1, "first time");
+        assert_eq!(frame(red), 0, "nothing changed");
+        assert_eq!(
+            frame(blue),
+            1,
+            "its transparent pixels show another colour now"
+        );
     }
 
     #[test]

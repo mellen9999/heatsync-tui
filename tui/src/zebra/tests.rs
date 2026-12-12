@@ -165,21 +165,18 @@ fn zebra_off_draws_the_same_cells_whatever_the_stripe_bit() {
 }
 
 #[test]
-fn on_a_flattening_tier_a_picture_on_a_stripe_is_its_own_copy() {
+fn a_sixel_picture_on_a_stripe_needs_no_copy_of_its_own() {
+    // its see-through pixels let the stripe show, so one picture serves every row
     let mut store = EmoteStore::test_store(8, 16).test_flattening();
-    let plain = "u/Kappa".to_string();
-    store.test_ready(&plain, 4, &[100]);
-    let mode = EmoteMode::Term(&store);
-    // the stripe copy is not here yet: the name holds its place, no black box
-    let rows = layout_message(&msg("Kappa", true), &kappa(), mode, 40, &look(true));
-    assert!(rows[0].places.is_empty());
-    store.test_ready(&zebra_key(&plain), 4, &[100]);
-    let mode = EmoteMode::Term(&store);
-    let rows = layout_message(&msg("Kappa", true), &kappa(), mode, 40, &look(true));
-    assert_eq!(rows[0].places[0].key, zebra_key(&plain));
-    // an unstriped line still uses the black one
-    let rows = layout_message(&msg("Kappa", false), &kappa(), mode, 40, &look(true));
-    assert_eq!(rows[0].places[0].key, plain);
+    store.test_ready("u/Kappa", 4, &[100]);
+    let rows = layout_message(
+        &msg("Kappa", true),
+        &kappa(),
+        EmoteMode::Term(&store),
+        40,
+        &look(true),
+    );
+    assert_eq!(rows[0].places[0].key, "u/Kappa");
 }
 
 #[test]

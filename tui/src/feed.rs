@@ -314,7 +314,7 @@ pub(crate) fn request_stacks(
         return;
     }
     // on a stripe, the tiers that flatten onto a background load their own copy
-    let on = striped && store.as_ref().map_or(fb.is_some(), EmoteStore::flattens);
+    let on = striped && store.is_none() && fb.is_some();
     let key = |k: &str| crate::zebra::picture_key(k.to_string(), on);
     if let Some(s) = store {
         each_stack(text, set, refs, big, |k| s.request(&key(k)));

@@ -682,7 +682,8 @@ pub(crate) fn draw_planned(
                             // NBSP cells diff like text; the sixel itself is queued
                             // and written once, after the text (see emote/blit.rs).
                             fill_nbsp(f, rect);
-                            store.queue_blit(rect, &p.key, plated);
+                            let bg = f.buffer_mut()[(rect.x, rect.y)].bg;
+                            store.queue_blit(rect, &p.key, plated, bg);
                         }
                         // one-column placeholder cells: they diff like text too, so the
                         // cells around a picture are never skipped (emote/kittycells.rs)
