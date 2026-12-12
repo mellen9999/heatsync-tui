@@ -44,11 +44,37 @@ pub fn ask_stdio(_wait: std::time::Duration) -> Ask {
     Ask::NotATerminal
 }
 
-/// write the query to `out`, read the answer from `input` for at most `wait`. the input is held raw for
-/// the wait and restored after, with whatever is still unread dropped, so a late or stray byte is never
-/// read as a key. a fd that is not a terminal is left alone.
+/// the terminal's settings as they were, kept for a signal that lands while the question is out: the
+/// handler puts them back before it ends the program, so a ctrl-c in that window never leaves the
+/// terminal without echo. null when nothing is being asked.
+#[cfg(unix)]
+static ARMED: std::sync::atomic::AtomicPtr<libc::termios> =
+    std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+#[cfg(unix)]
+static ARMED_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+
+/// async-signal-safe (atomics and tcsetattr only): give the terminal its settings back if a question
+/// is out. called first by the signal handlers.
+#[cfg(unix)]
+pub fn restore_if_asking() {
+    use std::sync::atomic::Ordering;
+    let t = ARMED.load(Ordering::SeqCst);
+    if !t.is_null() {
+        // SAFETY: the pointer is a leaked box that is never freed or written again once armed
+        unsafe { libc::tcsetattr(ARMED_FD.load(Ordering::SeqCst), libc::TCSAFLUSH, t) };
+    }
+}
+
+#[cfg(not(unix))]
+pub fn restore_if_asking() {}
+
+/// write the query to `out`, read the answer from `input` for at most `wait`. only echo and line mode are
+/// off for the wait (signals stay on: a ctrl-c ends the program, and the handler puts the settings back
+/// first), and they are restored after with whatever is still unread dropped, so a late or stray byte is
+/// never read as a key. a fd that is not a terminal is left alone.
 #[cfg(unix)]
 pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
+    use std::sync::atomic::Ordering;
     use std::time::Instant;
     // SAFETY: plain libc calls on fds the caller owns; termios is plain data, filled by tcgetattr
     unsafe {
@@ -59,11 +85,16 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
         if libc::tcgetattr(input, &mut saved) != 0 {
             return Ask::NotATerminal;
         }
-        let mut raw = saved;
-        libc::cfmakeraw(&mut raw);
-        raw.c_cc[libc::VMIN] = 0;
-        raw.c_cc[libc::VTIME] = 0;
-        if libc::tcsetattr(input, libc::TCSANOW, &raw) != 0 {
+        let mut quiet = saved;
+        quiet.c_lflag &= !(libc::ICANON | libc::ECHO);
+        quiet.c_cc[libc::VMIN] = 0;
+        quiet.c_cc[libc::VTIME] = 0;
+        // armed before the settings change, so there is never a moment the handler cannot undo
+        let keep = Box::into_raw(Box::new(saved));
+        ARMED_FD.store(input, Ordering::SeqCst);
+        ARMED.store(keep, Ordering::SeqCst);
+        if libc::tcsetattr(input, libc::TCSANOW, &quiet) != 0 {
+            ARMED.store(std::ptr::null_mut(), Ordering::SeqCst);
             return Ask::NotATerminal;
         }
         let q = b"\x1b[c";
@@ -82,11 +113,18 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
                 revents: 0,
             };
             let ms = left.as_millis().clamp(1, i32::MAX as u128) as i32;
-            if libc::poll(&mut p, 1, ms) <= 0 {
+            let ready = libc::poll(&mut p, 1, ms);
+            if ready < 0 && interrupted() {
+                continue; // a signal that did not end us: the wait goes on until the deadline
+            }
+            if ready <= 0 {
                 break;
             }
             let mut buf = [0u8; 64];
             let n = libc::read(input, buf.as_mut_ptr().cast(), buf.len());
+            if n < 0 && interrupted() {
+                continue;
+            }
             if n <= 0 {
                 break;
             }
@@ -97,8 +135,14 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
         }
         // TCSAFLUSH: back to how it was, and anything not yet read is dropped
         libc::tcsetattr(input, libc::TCSAFLUSH, &saved);
+        ARMED.store(std::ptr::null_mut(), Ordering::SeqCst);
         verdict
     }
+}
+
+#[cfg(unix)]
+fn interrupted() -> bool {
+    std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
 }
 
 #[cfg(test)]
@@ -143,6 +187,9 @@ mod tests {
     mod pty {
         use super::*;
         use std::time::{Duration, Instant};
+
+        /// the question's saved settings are process-wide (a signal handler reads them): one test at a time
+        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
         /// a terminal's two ends: what the app holds (slave) and what the "terminal" holds (master)
         fn pair() -> (i32, i32) {
@@ -196,6 +243,7 @@ mod tests {
 
         #[test]
         fn a_sixel_terminal_is_heard_and_leaves_nothing_behind() {
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
             let (m, s) = pair();
             // a stray byte typed ahead rides along with the answer
             let t = terminal(m, b"\x1b[?62;4;22cxyz");
@@ -207,6 +255,7 @@ mod tests {
 
         #[test]
         fn a_terminal_without_sixel_says_so() {
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
             let (m, s) = pair();
             let t = terminal(m, b"\x1b[?6c");
             assert_eq!(ask(s, s, Duration::from_secs(2)), Ask::NoSixel);
@@ -216,6 +265,7 @@ mod tests {
 
         #[test]
         fn a_silent_terminal_is_given_up_on_in_time() {
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
             let (m, s) = pair();
             let t = terminal(m, b"");
             let at = Instant::now();
@@ -230,8 +280,89 @@ mod tests {
             close(m, s);
         }
 
+        fn lflag(fd: i32) -> libc::tcflag_t {
+            // SAFETY: tcgetattr fills plain data
+            unsafe {
+                let mut t: libc::termios = std::mem::zeroed();
+                libc::tcgetattr(fd, &mut t);
+                t.c_lflag
+            }
+        }
+
+        /// ask on a thread that nobody answers, so the terminal is mid-question while the test looks at it
+        fn asking(s: i32, wait: Duration) -> std::thread::JoinHandle<Ask> {
+            std::thread::spawn(move || ask(s, s, wait))
+        }
+
+        #[test]
+        fn signals_stay_on_and_echo_is_off_while_the_question_is_out() {
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+            let (m, s) = pair();
+            let before = lflag(s);
+            let t = asking(s, Duration::from_millis(400));
+            std::thread::sleep(Duration::from_millis(150));
+            let during = lflag(s);
+            assert_ne!(during & libc::ISIG, 0, "ctrl-c still ends the program");
+            assert_eq!(
+                during & (libc::ICANON | libc::ECHO),
+                0,
+                "echo and line mode off"
+            );
+            assert_eq!(t.join().unwrap(), Ask::Silent);
+            assert_eq!(lflag(s), before, "and all back after");
+            close(m, s);
+        }
+
+        #[test]
+        fn a_signal_handler_gives_the_settings_back_mid_question() {
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+            let (m, s) = pair();
+            let before = lflag(s);
+            let t = asking(s, Duration::from_millis(600));
+            std::thread::sleep(Duration::from_millis(150));
+            assert_ne!(lflag(s), before, "the question is out");
+            restore_if_asking(); // what the SIGINT/SIGTERM handlers run first
+            assert_eq!(
+                lflag(s),
+                before,
+                "a ctrl-c here leaves the terminal as it was"
+            );
+            t.join().unwrap();
+            close(m, s);
+        }
+
+        #[test]
+        fn an_interrupted_wait_goes_on_to_the_answer() {
+            use std::os::unix::thread::JoinHandleExt;
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+            extern "C" fn nop(_: libc::c_int) {}
+            // SAFETY: a no-op handler without SA_RESTART, so poll really returns EINTR
+            unsafe {
+                let mut sa: libc::sigaction = std::mem::zeroed();
+                sa.sa_sigaction = nop as *const () as usize;
+                libc::sigaction(libc::SIGUSR1, &sa, std::ptr::null_mut());
+            }
+            let (m, s) = pair();
+            let t = asking(s, Duration::from_secs(3));
+            std::thread::sleep(Duration::from_millis(200));
+            // SAFETY: the thread is alive: it is waiting on its answer
+            unsafe { libc::pthread_kill(t.as_pthread_t(), libc::SIGUSR1) };
+            std::thread::sleep(Duration::from_millis(100));
+            // the terminal answers only now, after the interruption
+            let q = b"\x1b[?62;4c";
+            // SAFETY: the master is open until close()
+            unsafe { libc::write(m, q.as_ptr().cast(), q.len()) };
+            assert_eq!(
+                t.join().unwrap(),
+                Ask::Sixel,
+                "the signal did not end the wait"
+            );
+            close(m, s);
+        }
+
         #[test]
         fn what_is_not_a_terminal_is_never_asked() {
+            let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
             let mut fds = [0i32; 2];
             // SAFETY: pipe fills two fds this test closes itself
             unsafe { libc::pipe(fds.as_mut_ptr()) };

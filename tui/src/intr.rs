@@ -41,6 +41,7 @@ fn message(state: u8) -> Option<&'static [u8]> {
 
 #[cfg(unix)]
 extern "C" fn on_sigint(_: libc::c_int) {
+    crate::emote::da1::restore_if_asking();
     // async-signal-safe only: atomics, write, _exit.
     let st = STATE.load(Ordering::SeqCst);
     if st == TUI || st == SEEN {
@@ -57,6 +58,7 @@ extern "C" fn on_sigint(_: libc::c_int) {
 /// loop ends through the normal exit and gives the terminal back. any other time they do what they always did.
 #[cfg(unix)]
 extern "C" fn on_term(sig: libc::c_int) {
+    crate::emote::da1::restore_if_asking();
     let st = STATE.load(Ordering::SeqCst);
     if st == TUI || st == SEEN {
         ask();
