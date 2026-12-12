@@ -15,6 +15,9 @@ cargo clippy --workspace -- -D warnings
 
 run it: `cargo run --release -p heatsync-tui -- xqc`
 
+a picture of the real app, headless (needs `dwl foot grim libwebp wlr-randr`; nothing shows on your screen, no login of yours is read): `scripts/shot.sh out.webp --wait 25 -- xqc+kick:xqc`
+`--size WxH`, `--crop` (terminal only), `--home DIR` (a prepared config) are optional; everything it starts is stopped on exit
+
 
 ci runs `cargo fmt --check`, the clippy and test lines above on linux, windows and macos for every pull request.
 
