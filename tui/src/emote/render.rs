@@ -997,6 +997,9 @@ pub fn tier_report() -> Vec<String> {
                 "TERM={term}: the terminal did not answer in {}ms: names",
                 DA1_WAIT.as_millis()
             ),
+            da1::Ask::NotATerminal => format!(
+                "TERM={term}: this output is not a terminal, so it was not asked (run diag in the terminal itself)"
+            ),
         }];
     }
     vec![format!(

@@ -4,7 +4,7 @@
 set -u
 tag=$1 mode=$2 tm=$3
 d=/work/$tag
-inner="heatsync-tui diag > $d/diag.txt 2>&1; script -qefc 'heatsync-tui --mock' $d/bytes.log"
+inner="script -qec heatsync-tui\\ diag $d/diag.txt; script -qefc 'heatsync-tui --mock' $d/bytes.log"
 if [ "$mode" = names ]; then
   # same terminal, same scene, pictures switched off in the config file: the baseline every other row is read against
   mkdir -p "$d/cfg/heatsync" && echo emotes=names > "$d/cfg/heatsync/config"

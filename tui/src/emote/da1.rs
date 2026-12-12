@@ -13,8 +13,10 @@ pub enum Ask {
     Sixel,
     /// it answered, and sixel is not in the list
     NoSixel,
-    /// no answer in time, or this is not a terminal we may ask
+    /// no answer in time
     Silent,
+    /// stdin or stdout is not a terminal (a pipe, a file): nothing was asked
+    NotATerminal,
 }
 
 /// the reply's verdict once it is complete (`ESC [ ? 62 ; 4 ; 22 c`): `None` while more is still to come.
@@ -31,7 +33,7 @@ pub fn worth_asking(term: &str) -> bool {
     term.starts_with("xterm") || term.starts_with("vt3") || term.starts_with("vt4")
 }
 
-/// ask the terminal on stdin/stdout. [`Ask::Silent`] when either is not a terminal.
+/// ask the terminal on stdin/stdout. [`Ask::NotATerminal`] when either is not one.
 #[cfg(unix)]
 pub fn ask_stdio(wait: std::time::Duration) -> Ask {
     ask(libc::STDIN_FILENO, libc::STDOUT_FILENO, wait)
@@ -39,7 +41,7 @@ pub fn ask_stdio(wait: std::time::Duration) -> Ask {
 
 #[cfg(not(unix))]
 pub fn ask_stdio(_wait: std::time::Duration) -> Ask {
-    Ask::Silent
+    Ask::NotATerminal
 }
 
 /// write the query to `out`, read the answer from `input` for at most `wait`. the input is held raw for
@@ -51,18 +53,18 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
     // SAFETY: plain libc calls on fds the caller owns; termios is plain data, filled by tcgetattr
     unsafe {
         if libc::isatty(input) == 0 || libc::isatty(out) == 0 {
-            return Ask::Silent;
+            return Ask::NotATerminal;
         }
         let mut saved: libc::termios = std::mem::zeroed();
         if libc::tcgetattr(input, &mut saved) != 0 {
-            return Ask::Silent;
+            return Ask::NotATerminal;
         }
         let mut raw = saved;
         libc::cfmakeraw(&mut raw);
         raw.c_cc[libc::VMIN] = 0;
         raw.c_cc[libc::VTIME] = 0;
         if libc::tcsetattr(input, libc::TCSANOW, &raw) != 0 {
-            return Ask::Silent;
+            return Ask::NotATerminal;
         }
         let q = b"\x1b[c";
         let sent = libc::write(out, q.as_ptr().cast(), q.len()) == q.len() as isize;
@@ -234,7 +236,10 @@ mod tests {
             // SAFETY: pipe fills two fds this test closes itself
             unsafe { libc::pipe(fds.as_mut_ptr()) };
             let at = Instant::now();
-            assert_eq!(ask(fds[0], fds[1], Duration::from_secs(5)), Ask::Silent);
+            assert_eq!(
+                ask(fds[0], fds[1], Duration::from_secs(5)),
+                Ask::NotATerminal
+            );
             assert!(at.elapsed() < Duration::from_millis(100), "no wait at all");
             assert_eq!(waiting(fds[0]), 0, "and nothing was written to it");
             close(fds[0], fds[1]);
