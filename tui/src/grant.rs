@@ -29,6 +29,7 @@ const MIN_WAIT: Duration = Duration::from_secs(60);
 
 const TWITCH_VALIDATE: &str = "https://id.twitch.tv/oauth2/validate";
 const TWITCH_REVOKE: &str = "https://id.twitch.tv/oauth2/revoke";
+const KICK_REVOKE: &str = "https://id.kick.com/oauth/revoke";
 
 // ---- what is held ---------------------------------------------------------
 
@@ -335,6 +336,8 @@ pub trait Net: Send + Sync {
     fn refresh(&self, p: Platform, refresh_token: &str) -> Refreshed;
     fn validate(&self, token: &str) -> Check;
     fn revoke(&self, client_id: &str, token: &str) -> bool;
+    /// end one kick token at kick (`hint` is `access_token` or `refresh_token`). true = kick took it.
+    fn revoke_kick(&self, token: &str, hint: &str) -> bool;
 }
 
 /// the real calls: the renewal goes to heatsync.org, the check and the revoke to twitch.
@@ -400,6 +403,29 @@ impl Net for Live {
             .send_form([("client_id", client_id), ("token", token)])
             .is_ok_and(|r| r.status().as_u16() == 200)
     }
+
+    /// kick's own revoke takes the token and what kind it is as query params; the same two ride in the
+    /// body too, which is how the standard (and the site's own call) sends them. kick answers 200 for any
+    /// token it is asked to forget, so only a 200 is a success.
+    fn revoke_kick(&self, token: &str, hint: &str) -> bool {
+        agent()
+            .post(KICK_REVOKE)
+            .query("token", token)
+            .query("token_hint_type", hint)
+            .send_form([("token", token), ("token_hint_type", hint)])
+            .is_ok_and(|r| r.status().as_u16() == 200)
+    }
+}
+
+/// end a kick login at kick: the refresh token first (it can mint more), then the access token. true only
+/// when kick took every token this login holds.
+pub fn revoke_kick(net: &dyn Net, h: &Held) -> bool {
+    let refresh = h
+        .refresh
+        .as_deref()
+        .is_none_or(|r| net.revoke_kick(r, "refresh_token"));
+    let access = net.revoke_kick(&h.access, "access_token");
+    refresh && access
 }
 
 /// forget a twitch login at twitch too. the app's client id is not kept anywhere: twitch's own answer to
@@ -694,6 +720,7 @@ pub(crate) mod tests {
         pub refreshes: Mutex<Vec<Refreshed>>,
         pub checks: Mutex<Vec<Check>>,
         pub revokes: Mutex<Vec<bool>>,
+        pub kick_revokes: Mutex<Vec<bool>>,
         pub calls: Mutex<Vec<String>>,
     }
 
@@ -715,6 +742,13 @@ pub(crate) mod tests {
                 .unwrap()
                 .push(format!("revoke {client_id} {token}"));
             self.revokes.lock().unwrap().remove(0)
+        }
+        fn revoke_kick(&self, token: &str, hint: &str) -> bool {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("revoke_kick {hint} {token}"));
+            self.kick_revokes.lock().unwrap().remove(0)
         }
     }
 
@@ -1235,6 +1269,30 @@ pub(crate) mod tests {
             4,
             "no revoke without a client id"
         );
+    }
+
+    #[test]
+    fn a_kick_login_is_ended_at_kick_both_tokens_refresh_first() {
+        let net = FakeNet::default();
+        net.kick_revokes.lock().unwrap().extend([true, true]);
+        assert!(revoke_kick(&net, &held(END)));
+        assert_eq!(
+            *net.calls.lock().unwrap(),
+            vec![
+                "revoke_kick refresh_token R1",
+                "revoke_kick access_token A1"
+            ]
+        );
+        // either one that kick does not take is a failure, and the other is still tried
+        net.kick_revokes.lock().unwrap().extend([false, true]);
+        assert!(!revoke_kick(&net, &held(END)));
+        net.kick_revokes.lock().unwrap().extend([true, false]);
+        assert!(!revoke_kick(&net, &held(END)));
+        assert_eq!(net.calls.lock().unwrap().len(), 6, "both tried every time");
+        // a login with no refresh token has only the one to end
+        net.kick_revokes.lock().unwrap().push(true);
+        assert!(revoke_kick(&net, &plain("amy", "A1")));
+        assert_eq!(net.calls.lock().unwrap().len(), 7);
     }
 
     #[test]

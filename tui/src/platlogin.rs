@@ -137,10 +137,7 @@ pub fn logout(p: Platform) -> std::io::Result<()> {
         );
         return Ok(());
     };
-    // only a login this terminal made is ended at the platform: a token a person pasted may be in use elsewhere
-    let ended = p != Platform::Twitch
-        || held.refresh.is_none()
-        || grant::revoke_twitch(&grant::Live, &held.access);
+    let ended = end_at_platform(&grant::Live, p, &held);
     if store.forget(p).is_err() {
         eprintln!("{}", tr("cli.delete_failed"));
         std::process::exit(1);
@@ -148,15 +145,90 @@ pub fn logout(p: Platform) -> std::io::Result<()> {
     if ended {
         println!("{}", trf("cli.platform_logged_out", &[("platform", plat)]));
     } else {
-        println!("{}", tr("cli.platform_logged_out_local"));
+        println!(
+            "{}",
+            trf(
+                "cli.platform_logged_out_local",
+                &[("platform", plat), ("where", where_to_end(p))]
+            )
+        );
     }
     Ok(())
+}
+
+/// where a person ends a login by hand when the platform could not be reached.
+fn where_to_end(p: Platform) -> &'static str {
+    match p {
+        Platform::Kick => "kick.com",
+        _ => "twitch.tv/settings/connections",
+    }
+}
+
+/// end the login at the platform. only a login this terminal made is ended there (a token a person pasted
+/// may be in use elsewhere, so it is only forgotten here, which counts as done). false = the platform could
+/// not be reached or would not take it: the login is still removed here and the person is told where to end
+/// it by hand, never "logged out" as if it were over.
+fn end_at_platform(net: &dyn grant::Net, p: Platform, held: &grant::Held) -> bool {
+    if held.refresh.is_none() && held.expires.is_empty() {
+        return true;
+    }
+    match p {
+        Platform::Kick => grant::revoke_kick(net, held),
+        _ => grant::revoke_twitch(net, &held.access),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::{Cell, RefCell};
+
+    fn held(refresh: Option<&str>, expires: &str) -> grant::Held {
+        grant::Held {
+            user: "amy".into(),
+            access: "A1".into(),
+            refresh: refresh.map(str::to_string),
+            expires: expires.into(),
+        }
+    }
+
+    #[test]
+    fn logging_out_of_kick_ends_the_login_at_kick_and_says_so_only_when_kick_took_it() {
+        let net = grant::tests::FakeNet::default();
+        net.kick_revokes.lock().unwrap().extend([true, true]);
+        assert!(end_at_platform(&net, Platform::Kick, &held(Some("R1"), "")));
+        assert_eq!(
+            *net.calls.lock().unwrap(),
+            vec![
+                "revoke_kick refresh_token R1",
+                "revoke_kick access_token A1"
+            ]
+        );
+        // kick could not be reached: not "logged out", the local-only line instead
+        net.kick_revokes.lock().unwrap().extend([false, false]);
+        assert!(!end_at_platform(
+            &net,
+            Platform::Kick,
+            &held(Some("R1"), "")
+        ));
+        let line = trf(
+            "cli.platform_logged_out_local",
+            &[
+                ("platform", "kick"),
+                ("where", where_to_end(Platform::Kick)),
+            ],
+        );
+        assert!(line.contains("kick") && line.contains("kick.com"), "{line}");
+        assert!(!line.contains('✓') && !line.contains('{'), "{line}");
+    }
+
+    #[test]
+    fn a_pasted_token_is_only_forgotten_here_and_nothing_is_asked_of_the_platform() {
+        let net = grant::tests::FakeNet::default();
+        assert!(end_at_platform(&net, Platform::Kick, &held(None, "")));
+        assert!(end_at_platform(&net, Platform::Twitch, &held(None, "")));
+        assert!(net.calls.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn the_word_after_login_picks_the_account_or_a_platform() {
