@@ -387,6 +387,22 @@ pub(crate) fn auth_of(
     }
 }
 
+/// the value of an `emotes=` line this version does not understand (a typo like `name`): `diag` says so,
+/// because the picture setting then stays on and nothing else would tell.
+pub fn unknown_emotes_value(text: &str) -> Option<String> {
+    text.lines()
+        .filter_map(|l| l.split_once('='))
+        .filter(|(k, _)| k.trim() == "emotes")
+        .map(|(_, v)| v.trim())
+        .find(|v| !matches!(*v, "names" | "pictures"))
+        .map(String::from)
+}
+
+/// [`unknown_emotes_value`] for the config file as it is now.
+pub fn unknown_emotes_value_now() -> Option<String> {
+    unknown_emotes_value(&path().and_then(|p| fs::read_to_string(p).ok())?)
+}
+
 pub fn load() -> Config {
     parse(
         &path()
@@ -858,6 +874,19 @@ mod tests {
         let saved = render(&parse("emotes=names\n"));
         assert!(saved.contains("emotes=names\n"));
         assert!(parse(&saved).emotes_names, "a save keeps the switch");
+    }
+
+    #[test]
+    fn a_misspelt_emotes_value_is_found_for_diag() {
+        assert_eq!(unknown_emotes_value("emotes=name\n"), Some("name".into()));
+        assert_eq!(
+            unknown_emotes_value("zebra=on\nemotes= off \n"),
+            Some("off".into())
+        );
+        assert_eq!(unknown_emotes_value("emotes=names\n"), None);
+        assert_eq!(unknown_emotes_value("emotes=pictures\n"), None);
+        assert_eq!(unknown_emotes_value("zebra=on\n"), None);
+        assert_eq!(unknown_emotes_value(""), None);
     }
 
     #[test]

@@ -971,6 +971,19 @@ pub fn tier_report() -> Vec<String> {
             "(to turn them on again, delete that line or set emotes=pictures)".into(),
         ];
     }
+    if let Some(bad) = crate::config::unknown_emotes_value_now() {
+        // not understood, so pictures stay on: say it before the rest of the verdict
+        let mut lines = vec![format!(
+            "the config file has emotes={bad}, which is not understood: use emotes=names or emotes=pictures"
+        )];
+        lines.extend(tier_choice(&term));
+        return lines;
+    }
+    tier_choice(&term)
+}
+
+/// the picture decision for this terminal (see [`tier_report`]).
+fn tier_choice(term: &str) -> Vec<String> {
     if std::env::var_os("TMUX").is_some() {
         return vec![match tmux_outer_protocol_now() {
             None => "tmux: no client to ask, so no pictures yet".into(),
@@ -985,7 +998,7 @@ pub fn tier_report() -> Vec<String> {
             "TERM={term} names a terminal that draws pictures: pictures"
         )];
     }
-    if da1::worth_asking(&term) {
+    if da1::worth_asking(term) {
         return vec![match da1::ask_stdio(DA1_WAIT) {
             da1::Ask::Sixel => format!(
                 "TERM={term} says nothing, but the terminal answers that it draws sixel: pictures"
