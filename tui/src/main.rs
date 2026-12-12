@@ -420,6 +420,8 @@ fn chat(args: &[String]) -> io::Result<()> {
         print!("\x1b[2J\x1b[H");
         let _ = io::stdout().flush();
     }
+    // last: the terminal is whole again before tmux is asked anything (and tmux only gets a moment)
+    emote::tmuxpass::restore();
     res
 }
 

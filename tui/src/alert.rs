@@ -328,12 +328,10 @@ pub fn wrote(bytes: &[u8]) {
     }
 }
 
-/// the terminal stops reporting focus and gets its title back, and tmux's passthrough goes back to how
-/// the pane had it. runs on a normal exit and in the
+/// the terminal stops reporting focus and gets its title back. runs on a normal exit and in the
 /// panic hook; safe to run twice.
 pub fn restore_terminal() {
     use std::io::Write;
-    crate::emote::tmuxpass::restore();
     let mut o = std::io::stdout();
     restore_terminal_to(&mut o);
     let _ = o.flush();
@@ -359,7 +357,9 @@ pub fn enable_focus() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         restore_terminal();
-        prev(info)
+        prev(info);
+        // last: the terminal is whole again before tmux is asked anything
+        crate::emote::tmuxpass::restore();
     }));
 }
 

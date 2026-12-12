@@ -3,47 +3,79 @@
 //! that pane would keep it after the app is gone. the value the pane had is noted before the library
 //! runs and put back on exit: unset again if the pane had none of its own.
 
+use std::io::Read;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
-/// what the pane's own option was before: `Some(None)` = it had none (it followed the server's).
+/// what the pane's own option was before: `Some(None)` = it had none (it followed the server's). left
+/// empty when tmux could not be asked, so nothing is ever put back from a guess.
 static WAS: Mutex<Option<Option<String>>> = Mutex::new(None);
+/// noted once, before the library changes the option: a later call would read the changed value
+static NOTED: AtomicBool = AtomicBool::new(false);
+
+/// how long tmux gets to answer: quitting never waits on a stuck server for longer than this.
+const WAIT: Duration = Duration::from_millis(400);
 
 fn pane() -> Option<String> {
     std::env::var("TMUX_PANE").ok().filter(|p| !p.is_empty())
 }
 
-fn tmux(args: &[&str]) -> Option<String> {
-    let out = Command::new("tmux")
+/// run a program with a deadline: `None` when it fails, cannot start, or is still running at the
+/// deadline (it is killed by its own pid then).
+fn run_bounded(program: &str, args: &[&str], wait: Duration) -> Option<String> {
+    let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|o| o.status.success())?;
-    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        .spawn()
+        .ok()?;
+    let deadline = Instant::now() + wait;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(5)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    let mut out = String::new();
+    child.stdout.take()?.read_to_string(&mut out).ok()?;
+    status.success().then(|| out.trim().to_string())
 }
 
-/// this pane's own value of the option (`None` = no value of its own).
-fn pane_value(pane: &str) -> Option<String> {
-    tmux(&["show-options", "-p", "-v", "-t", pane, "allow-passthrough"]).filter(|v| !v.is_empty())
+fn tmux(args: &[&str]) -> Option<String> {
+    run_bounded("tmux", args, WAIT)
 }
 
-/// note the pane's value, once, before the library changes it. nothing outside tmux.
+/// this pane's own value of the option: `None` = tmux did not answer, `Some(None)` = the pane has no
+/// value of its own, `Some(Some(v))` = it has.
+fn pane_value(pane: &str) -> Option<Option<String>> {
+    let v = tmux(&["show-options", "-p", "-v", "-t", pane, "allow-passthrough"])?;
+    Some(Some(v).filter(|v| !v.is_empty()))
+}
+
+/// note the pane's value, once, before the library changes it. nothing outside tmux, and nothing noted
+/// when tmux could not be asked (then nothing is put back either).
 pub fn remember() {
     let Some(p) = pane() else { return };
-    if std::env::var_os("TMUX").is_none() {
+    if std::env::var_os("TMUX").is_none() || NOTED.swap(true, Ordering::SeqCst) {
         return;
     }
-    let mut was = WAS.lock().unwrap_or_else(|e| e.into_inner());
-    if was.is_none() {
-        *was = Some(pane_value(&p));
+    if let Some(v) = pane_value(&p) {
+        *WAS.lock().unwrap_or_else(|e| e.into_inner()) = Some(v);
     }
 }
 
-/// the tmux arguments that put the pane back, or `None` when it already is how it was.
-fn undo(pane: &str, was: &Option<String>, now: &Option<String>) -> Option<Vec<String>> {
-    if was == now {
+/// the tmux arguments that put the pane back, or `None` when it already is how it was. `now` is what the
+/// pane holds (`None` = could not be read: put it back anyway, it is the same value or an unset).
+fn undo(pane: &str, was: &Option<String>, now: &Option<Option<String>>) -> Option<Vec<String>> {
+    if now.as_ref() == Some(was) {
         return None;
     }
     let mut a: Vec<String> = ["set-option", "-p", "-t", pane].map(String::from).to_vec();
@@ -60,7 +92,8 @@ fn undo(pane: &str, was: &Option<String>, now: &Option<String>) -> Option<Vec<St
     Some(a)
 }
 
-/// put the pane's option back. runs on a normal exit and in the panic hook; safe to run twice.
+/// put the pane's option back. the very last thing an exit does, after the terminal is whole again;
+/// bounded, and safe to run twice.
 pub fn restore() {
     let Some(p) = pane() else { return };
     let Some(was) = WAS.lock().unwrap_or_else(|e| e.into_inner()).take() else {
@@ -82,7 +115,7 @@ mod tests {
 
     #[test]
     fn a_pane_that_had_none_is_unset_again() {
-        let a = undo("%3", &None, &s("on")).unwrap();
+        let a = undo("%3", &None, &Some(s("on"))).unwrap();
         assert_eq!(
             a,
             ["set-option", "-p", "-t", "%3", "-u", "allow-passthrough"]
@@ -91,7 +124,7 @@ mod tests {
 
     #[test]
     fn a_pane_that_had_a_value_gets_it_back() {
-        let a = undo("%3", &s("all"), &s("on")).unwrap();
+        let a = undo("%3", &s("all"), &Some(s("on"))).unwrap();
         assert_eq!(
             a,
             ["set-option", "-p", "-t", "%3", "allow-passthrough", "all"]
@@ -100,7 +133,45 @@ mod tests {
 
     #[test]
     fn a_pane_already_as_it_was_is_left_alone() {
-        assert_eq!(undo("%3", &s("on"), &s("on")), None);
-        assert_eq!(undo("%3", &None, &None), None);
+        assert_eq!(undo("%3", &s("on"), &Some(s("on"))), None);
+        assert_eq!(undo("%3", &None, &Some(None)), None);
+    }
+
+    #[test]
+    fn a_pane_that_cannot_be_read_is_put_back_to_what_was_noted() {
+        assert!(undo("%3", &None, &None).is_some());
+    }
+
+    #[test]
+    fn a_tmux_that_did_not_answer_at_the_start_puts_nothing_back() {
+        // nothing noted: restore finds no value and does not touch the pane
+        *WAS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        restore();
+        assert!(WAS.lock().unwrap_or_else(|e| e.into_inner()).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stuck_program_is_given_up_on_and_killed() {
+        let at = Instant::now();
+        assert_eq!(
+            run_bounded("sleep", &["5"], Duration::from_millis(150)),
+            None
+        );
+        assert!(at.elapsed() < Duration::from_secs(2), "{:?}", at.elapsed());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_answer_in_time_is_read_and_a_failure_or_missing_program_is_none() {
+        assert_eq!(
+            run_bounded("echo", &["hi"], Duration::from_secs(2)),
+            s("hi")
+        );
+        assert_eq!(run_bounded("false", &[], Duration::from_secs(2)), None);
+        assert_eq!(
+            run_bounded("no-such-program-here", &[], Duration::from_secs(2)),
+            None
+        );
     }
 }
