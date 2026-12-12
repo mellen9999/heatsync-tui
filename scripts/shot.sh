@@ -2,9 +2,10 @@
 # a picture of the real app, headless: a private wayland compositor (dwl, no screen needed), foot (draws the
 # emote pictures with sixel) and grim, so nothing appears on the screen you are working at and focus is never
 # taken. the app runs with a throwaway config dir, so no login of yours is read.
-#   scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--home DIR] [--crop] -- <heatsync-tui args…>
+#   scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] -- <heatsync-tui args…>
 #   --size   the picture in pixels (default 1280x720)
 #   --wait   seconds the app gets to connect and fill the chat before the picture (default 20)
+#   --keys   keys typed into the app after the wait, one at a time (needs wtype), e.g. jjj to step three tabs
 #   --home   use this prepared config dir (a login, settings) instead of an empty one
 #   --crop   cut off the compositor's own bar and border, so only the terminal is left
 #   binary: $HEATSYNC_TUI, else target/release, target/debug, else heatsync-tui on PATH
@@ -14,23 +15,26 @@ set -euo pipefail
 say() { printf 'shot: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
 
-out="" size="1280x720" wait=20 home="" crop=0
+out="" size="1280x720" wait=20 home="" crop=0 keys=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --size) size="${2:?--size needs WxH}"; shift 2 ;;
     --wait) wait="${2:?--wait needs seconds}"; shift 2 ;;
+    --keys) keys="${2:?--keys needs the keys to type}"; shift 2 ;;
     --home) home="${2:?--home needs a directory}"; shift 2 ;;
     --crop) crop=1; shift ;;
     --) shift; break ;;
-    -*) die "unknown option $1 — usage: scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--home DIR] [--crop] -- <heatsync-tui args…>" ;;
+    -*) die "unknown option $1 — usage: scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] -- <heatsync-tui args…>" ;;
     *) [ -z "$out" ] || die "one output file only"; out="$1"; shift ;;
   esac
 done
-[ -n "$out" ] || die "usage: scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--home DIR] [--crop] -- <heatsync-tui args…>"
+[ -n "$out" ] || die "usage: scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] -- <heatsync-tui args…>"
 case "$size" in [0-9]*x[0-9]*) ;; *) die "--size wants WxH in pixels, like 1280x720" ;; esac
 case "$wait" in ''|*[!0-9]*) die "--wait wants whole seconds" ;; esac
 [ -z "$home" ] || [ -d "$home" ] || die "--home $home is not a directory"
 
+[ -z "$keys" ] || command -v wtype >/dev/null || die "missing wtype — install it with: paru -S wtype"
+case "$keys" in *[!A-Za-z0-9]*) die "--keys takes letters and digits only" ;; esac
 [ "$crop" = 0 ] || command -v magick >/dev/null || die "missing magick — install it with: paru -S imagemagick"
 # the app's arguments go through the compositor's own shell: only plain channel words may pass
 for a in "$@"; do
@@ -103,6 +107,13 @@ wlr-randr --output "$output" --custom-mode "$size" >/dev/null 2>&1 || say "could
 sleep "$wait"
 kill -0 "$dwl_pid" 2>/dev/null || die "the compositor stopped before the picture"
 pgrep -P "$dwl_pid" >/dev/null || die "the terminal closed before the picture — did the app exit? (try its arguments by hand)"
+
+for ((i = 0; i < ${#keys}; i++)); do
+  wtype "${keys:i:1}"
+  sleep 0.3
+done
+[ -z "$keys" ] || sleep 2
+pgrep -P "$dwl_pid" >/dev/null || die "the app closed after the keys — one of them quit it?"
 
 grim "$work/shot.png"
 if [ "$crop" = 1 ]; then
