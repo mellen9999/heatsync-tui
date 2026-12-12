@@ -2,7 +2,7 @@
 
 ![the offline demo: three rooms, one of them twitch, kick and youtube in a single tab, with emotes drawn as pictures](https://raw.githubusercontent.com/mellen9999/heatsync-tui/main/docs/hero.webp)
 
-the offline demo, `heatsync-tui --mock`
+the offline demo, `heatsync-tui --mock` · [a short loop of it](https://raw.githubusercontent.com/mellen9999/heatsync-tui/main/docs/demo.webp)
 
 live multichat in the terminal — twitch, kick and youtube (read-only), real emotes, vim keys. it follows your terminal's colour scheme: that is its theme.
 
