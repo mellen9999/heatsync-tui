@@ -2,12 +2,13 @@
 # a picture of the real app, headless: a private wayland compositor (dwl, no screen needed), foot (draws the
 # emote pictures with sixel) and grim, so nothing appears on the screen you are working at and focus is never
 # taken. the app runs with a throwaway config dir, so no login of yours is read.
-#   scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] -- <heatsync-tui args…>
+#   scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] [--frames N] -- <heatsync-tui args…>
 #   --size   the picture in pixels (default 1280x720)
 #   --wait   seconds the app gets to connect and fill the chat before the picture (default 20)
 #   --keys   keys typed into the app after the wait, one at a time (needs wtype), e.g. jjj to step three tabs
 #   --home   use this prepared config dir (a login, settings) instead of an empty one
 #   --crop   cut off the compositor's own bar and border, so only the terminal is left
+#   --frames take this many pictures one after the other instead of one, and write a looping animated webp (needs img2webp)
 #   binary: $HEATSYNC_TUI, else target/release, target/debug, else heatsync-tui on PATH
 # everything it starts is stopped on the way out, also on an error or ctrl-c.
 set -euo pipefail
@@ -15,7 +16,7 @@ set -euo pipefail
 say() { printf 'shot: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
 
-out="" size="1280x720" wait=20 home="" crop=0 keys=""
+out="" size="1280x720" wait=20 home="" crop=0 keys="" frames=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --size) size="${2:?--size needs WxH}"; shift 2 ;;
@@ -23,14 +24,17 @@ while [ $# -gt 0 ]; do
     --keys) keys="${2:?--keys needs the keys to type}"; shift 2 ;;
     --home) home="${2:?--home needs a directory}"; shift 2 ;;
     --crop) crop=1; shift ;;
+    --frames) frames="${2:?--frames needs a number}"; shift 2 ;;
     --) shift; break ;;
-    -*) die "unknown option $1 — usage: scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] -- <heatsync-tui args…>" ;;
+    -*) die "unknown option $1 — usage: scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] [--frames N] -- <heatsync-tui args…>" ;;
     *) [ -z "$out" ] || die "one output file only"; out="$1"; shift ;;
   esac
 done
-[ -n "$out" ] || die "usage: scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] -- <heatsync-tui args…>"
+[ -n "$out" ] || die "usage: scripts/shot.sh <out.webp> [--size WxH] [--wait SECONDS] [--keys KEYS] [--home DIR] [--crop] [--frames N] -- <heatsync-tui args…>"
 case "$size" in [0-9]*x[0-9]*) ;; *) die "--size wants WxH in pixels, like 1280x720" ;; esac
 case "$wait" in ''|*[!0-9]*) die "--wait wants whole seconds" ;; esac
+case "$frames" in ''|*[!0-9]*|0) die "--frames wants a whole number, 1 or more" ;; esac
+[ "$frames" = 1 ] || command -v img2webp >/dev/null || die "missing img2webp — install it with: paru -S libwebp"
 [ -z "$home" ] || [ -d "$home" ] || die "--home $home is not a directory"
 
 [ -z "$keys" ] || command -v wtype >/dev/null || die "missing wtype — install it with: paru -S wtype"
@@ -115,12 +119,28 @@ done
 [ -z "$keys" ] || sleep 2
 pgrep -P "$dwl_pid" >/dev/null || die "the app closed after the keys — one of them quit it?"
 
-grim "$work/shot.png"
-if [ "$crop" = 1 ]; then
+crop_to() {
   # dwl's bar is the top row and its border four pixels around the window; the picture keeps only the terminal
-  w="$(magick identify -format '%w' "$work/shot.png")"
-  h="$(magick identify -format '%h' "$work/shot.png")"
-  magick "$work/shot.png" -crop "$((w - 8))x$((h - 26))+4+22" +repage "$work/shot.png"
+  local w h
+  w="$(magick identify -format '%w' "$1")"
+  h="$(magick identify -format '%h' "$1")"
+  magick "$1" -crop "$((w - 8))x$((h - 26))+4+22" +repage "$1"
+}
+
+if [ "$frames" = 1 ]; then
+  grim "$work/shot.png"
+  [ "$crop" = 0 ] || crop_to "$work/shot.png"
+  cwebp -quiet -q 90 -m 6 "$work/shot.png" -o "$out"
+else
+  started="$(date +%s%N)"
+  for i in $(seq 1 "$frames"); do
+    grim "$work/f$(printf %04d "$i").png"
+  done
+  # the pictures took as long as they took: each is shown for the average gap, so the loop plays at real speed
+  gap="$(( ($(date +%s%N) - started) / 1000000 / frames ))"
+  if [ "$crop" = 1 ]; then
+    for f in "$work"/f*.png; do crop_to "$f"; done
+  fi
+  img2webp -loop 0 -lossy -q 70 -d "$gap" "$work"/f*.png -o "$out" >/dev/null
 fi
-cwebp -quiet -q 90 -m 6 "$work/shot.png" -o "$out"
 say "wrote $out ($(wc -c <"$out") bytes)"
