@@ -268,18 +268,18 @@ pub fn poll(t: &dyn Transport, base: &str, device_code: &str, want: Platform) ->
         None,
         Some(&json!({ "device_code": device_code })),
     ) {
-        Ok((st, v)) => parse_poll(want, st, &v, base),
+        Ok((st, v)) => parse_poll(want, st, &v, base, now()),
         Err(e) => Wait::Failed(e),
     }
 }
 
-pub fn parse_poll(want: Platform, st: u16, v: &Value, base: &str) -> Wait {
+pub fn parse_poll(want: Platform, st: u16, v: &Value, base: &str, now: i64) -> Wait {
     let code = v.get("error_code").and_then(Value::as_str);
     match (st, v.get("status").and_then(Value::as_str), code) {
         (200, Some("pending"), _) => Wait::Pending,
         (429, _, _) | (_, _, Some("slow_down")) => Wait::SlowDown,
         (410, _, _) | (_, _, Some("expired")) => Wait::Failed(tr("hsauth.err_code_expired").into()),
-        (200, Some("grant"), _) => match granted(want, v.get("grant"), base) {
+        (200, Some("grant"), _) => match granted(want, v.get("grant"), base, now) {
             Some(g) => Wait::Granted(g),
             None => Wait::Failed(tr("hsauth.err_odd_answer_login").into()),
         },
@@ -288,23 +288,21 @@ pub fn parse_poll(want: Platform, st: u16, v: &Value, base: &str) -> Wait {
 }
 
 /// the grant's own fields (and `base`, the server that handed it over), or `None` for anything that is not exactly the login that was asked for.
-fn granted(want: Platform, g: Option<&Value>, base: &str) -> Option<Granted> {
+fn granted(want: Platform, g: Option<&Value>, base: &str, now: i64) -> Option<Granted> {
     let g = g?;
     let s = |k: &str| g.get(k).and_then(Value::as_str).map(str::trim);
     if s("platform")? != want.id() {
         return None;
     }
     let word = |v: Option<&str>| v.filter(|v| tokens::clean(v)).map(str::to_string);
-    let expires = s("expires_at")
-        .filter(|e| hsauth::parse_iso(e).is_some())
-        .unwrap_or("");
+    let expires = end_of(g, now);
     Some(Granted {
         platform: want,
         held: Held {
             user: word(s("login")).unwrap_or_default().to_lowercase(),
             access: word(s("access_token"))?,
             refresh: word(s("refresh_token")),
-            expires: expires.to_string(),
+            expires,
             base: base.to_string(),
         },
         user_id: word(s("user_id")).unwrap_or_default(),
@@ -326,7 +324,32 @@ pub enum Refreshed {
     Down,
 }
 
-pub fn parse_refresh(st: u16, v: &Value) -> Refreshed {
+/// the time now, as the answers are stamped with it.
+fn now() -> i64 {
+    crate::clock::now_secs() as i64
+}
+
+/// when a token an answer carried ends (ISO, or empty when it did not say). `expires_in` (seconds from the
+/// answer) is counted from `now`, the moment the answer arrived, so a clock that is wrong cannot make a fresh
+/// token look ended; without it the server's own `expires_at` stands.
+fn end_of(v: &Value, now: i64) -> String {
+    const TEN_YEARS: i64 = 315_360_000;
+    let left = v
+        .get("expires_in")
+        .and_then(Value::as_i64)
+        .filter(|n| (1..=TEN_YEARS).contains(n));
+    if let Some(n) = left {
+        return heatsync_core::iso::format((now + n) * 1000);
+    }
+    v.get("expires_at")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|e| hsauth::parse_iso(e).is_some())
+        .unwrap_or("")
+        .to_string()
+}
+
+pub fn parse_refresh(st: u16, v: &Value, now: i64) -> Refreshed {
     let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::trim);
     match st {
         200 | 201 => match s("access_token").filter(|a| tokens::clean(a)) {
@@ -335,10 +358,7 @@ pub fn parse_refresh(st: u16, v: &Value) -> Refreshed {
                 refresh: s("refresh_token")
                     .filter(|r| tokens::clean(r))
                     .map(str::to_string),
-                expires: s("expires_at")
-                    .filter(|e| hsauth::parse_iso(e).is_some())
-                    .unwrap_or("")
-                    .to_string(),
+                expires: end_of(v, now),
             },
             None => Refreshed::Down,
         },
@@ -387,7 +407,7 @@ fn ask_refresh(t: &dyn Transport, base: &str, p: Platform, refresh_token: &str) 
         None,
         Some(&json!({ "platform": p.id(), "refresh_token": refresh_token })),
     ) {
-        Ok((st, v)) => parse_refresh(st, &v),
+        Ok((st, v)) => parse_refresh(st, &v, now()),
         Err(_) => Refreshed::Down,
     }
 }
@@ -504,6 +524,8 @@ pub struct Source {
     net: Arc<dyn Net>,
     store: Option<Box<dyn Store>>,
     gone: AtomicBool,
+    /// when this copy last asked for a renewal because the clock said it was due: never twice within `MIN_WAIT`.
+    last_try: Mutex<Option<std::time::Instant>>,
     /// where a thing worth saying goes (the sender's status line); set once at start.
     say: Mutex<Option<Sender<crate::twitch::Note>>>,
 }
@@ -521,6 +543,7 @@ impl Source {
             net,
             store,
             gone: AtomicBool::new(false),
+            last_try: Mutex::new(None),
             say: Mutex::new(None),
         })
     }
@@ -625,6 +648,14 @@ impl Source {
         }
         if !due(&h.expires, now) {
             return Fate::Fine;
+        }
+        // a clock that runs ahead of the platform's makes every token look due: ask at most once a minute
+        {
+            let mut last = self.last_try.lock().unwrap_or_else(|e| e.into_inner());
+            if last.is_some_and(|t| t.elapsed() < MIN_WAIT) {
+                return Fate::Fine;
+            }
+            *last = Some(std::time::Instant::now());
         }
         self.renew(&mut h)
     }
@@ -843,7 +874,7 @@ pub(crate) mod tests {
         let v = json!({"status":"grant","grant":{
             "platform":"twitch","access_token":"AT","refresh_token":"RT",
             "expires_at":"2026-12-11T20:00:00.000Z","login":"AmyTV","user_id":"123"}});
-        let Wait::Granted(g) = parse_poll(Platform::Twitch, 200, &v, "https://h.test") else {
+        let Wait::Granted(g) = parse_poll(Platform::Twitch, 200, &v, "https://h.test", 0) else {
             panic!("a grant")
         };
         assert_eq!(g.platform, Platform::Twitch);
@@ -863,7 +894,7 @@ pub(crate) mod tests {
     #[test]
     fn every_other_poll_answer_means_what_it_says() {
         let b = "https://h.test";
-        let w = |st, v: Value| parse_poll(Platform::Twitch, st, &v, b);
+        let w = |st, v: Value| parse_poll(Platform::Twitch, st, &v, b, 0);
         assert_eq!(w(200, json!({"status":"pending"})), Wait::Pending);
         assert_eq!(w(429, json!({"error_code":"slow_down"})), Wait::SlowDown);
         assert_eq!(
@@ -890,7 +921,7 @@ pub(crate) mod tests {
     fn a_grant_with_no_refresh_or_end_is_still_a_login() {
         let v =
             json!({"status":"grant","grant":{"platform":"kick","access_token":"AT","login":"bob"}});
-        let Wait::Granted(g) = parse_poll(Platform::Kick, 200, &v, "https://h.test") else {
+        let Wait::Granted(g) = parse_poll(Platform::Kick, 200, &v, "https://h.test", 0) else {
             panic!("a grant")
         };
         assert_eq!((g.held.refresh, g.held.expires.as_str()), (None, ""));
@@ -913,7 +944,7 @@ pub(crate) mod tests {
     fn a_renewal_answer_is_fresh_refused_or_nothing_decided() {
         let ok = json!({"access_token":"N","refresh_token":"NR","expires_at":END});
         assert_eq!(
-            parse_refresh(200, &ok),
+            parse_refresh(200, &ok, 0),
             Refreshed::Fresh {
                 access: "N".into(),
                 refresh: Some("NR".into()),
@@ -921,7 +952,7 @@ pub(crate) mod tests {
             }
         );
         assert_eq!(
-            parse_refresh(401, &json!({"error_code":"refresh_refused"})),
+            parse_refresh(401, &json!({"error_code":"refresh_refused"}), 0),
             Refreshed::Refused
         );
         for (st, v) in [
@@ -932,7 +963,7 @@ pub(crate) mod tests {
             (200, json!({})),
             (200, json!({"access_token":"a b"})),
         ] {
-            assert_eq!(parse_refresh(st, &v), Refreshed::Down, "{st} {v}");
+            assert_eq!(parse_refresh(st, &v, 0), Refreshed::Down, "{st} {v}");
         }
     }
 
@@ -1301,6 +1332,64 @@ pub(crate) mod tests {
             4,
             "no revoke without a client id"
         );
+    }
+
+    #[test]
+    fn a_token_ends_expires_in_seconds_after_the_answer_arrived_whatever_the_clock_says() {
+        // this machine's clock is two hours ahead of the platform's: expires_at looks ended already
+        let now = end() + 7200;
+        let both = json!({"access_token":"N","expires_at":END,"expires_in":3600});
+        let Refreshed::Fresh { expires, .. } = parse_refresh(200, &both, now) else {
+            panic!("fresh")
+        };
+        assert!(!due(&expires, now), "an hour from when it came: {expires}");
+        assert!(
+            due(&expires, now + 3600 - 599),
+            "and due ten minutes before that"
+        );
+        assert_eq!(hsauth::parse_iso(&expires), Some(now + 3600));
+        // no expires_in (an older server): the server's own end stands
+        let old = json!({"access_token":"N","expires_at":END});
+        let Refreshed::Fresh { expires, .. } = parse_refresh(200, &old, now) else {
+            panic!("fresh")
+        };
+        assert_eq!(expires, END);
+        // a nonsense expires_in is no expires_in
+        for bad in [json!(0), json!(-5), json!("3600"), json!(1e12), json!(null)] {
+            let v = json!({"access_token":"N","expires_at":END,"expires_in":bad});
+            let Refreshed::Fresh { expires, .. } = parse_refresh(200, &v, now) else {
+                panic!("fresh")
+            };
+            assert_eq!(expires, END, "{bad}");
+        }
+        // the grant is counted the same way
+        let g = json!({"status":"grant","grant":{"platform":"twitch","access_token":"AT",
+            "expires_at":END,"expires_in":14400}});
+        let Wait::Granted(g) = parse_poll(Platform::Twitch, 200, &g, "https://h.test", now) else {
+            panic!("a grant")
+        };
+        assert_eq!(hsauth::parse_iso(&g.held.expires), Some(now + 14400));
+    }
+
+    #[test]
+    fn a_clock_that_runs_ahead_renews_once_a_minute_not_on_every_send() {
+        let p = dir("l6-gate");
+        let net = Arc::new(FakeNet::default());
+        // the platform keeps answering with an end this machine's clock thinks is past
+        for n in 2..6 {
+            net.refreshes.lock().unwrap().push(fresh(&format!("A{n}")));
+        }
+        let s = src(&p, held(END), &net);
+        let ahead = end() + 7200;
+        assert_eq!(s.ensure(ahead), Fate::Renewed);
+        for _ in 0..20 {
+            assert_eq!(s.ensure(ahead), Fate::Fine, "not again inside the minute");
+        }
+        assert_eq!(net.calls.lock().unwrap().len(), 1);
+        // a platform that turned the token down is still renewed at once
+        assert_eq!(s.refused("A2"), Fate::Renewed);
+        assert_eq!(net.calls.lock().unwrap().len(), 2);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
 
     #[test]
