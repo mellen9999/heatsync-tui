@@ -105,6 +105,9 @@ pub fn login(p: Platform) -> std::io::Result<bool> {
     };
     // whoever types the code first gets their own login into this terminal: a person at the keyboard
     // is asked whose it is before anything is kept
+    if std::io::stdin().is_terminal() {
+        forget_typed_ahead(0);
+    }
     let verdict = confirm(
         &grant::Live,
         std::io::stdin().is_terminal(),
@@ -144,6 +147,21 @@ pub enum Verdict {
     /// to tell them (including how to try again).
     NotYou(String),
 }
+
+/// keys pressed before the question is on screen are no answer to it. an enter hit while waiting would
+/// read as "no" and end the login the person just made; a `y` typed early would keep a login whose name
+/// they never saw. whatever the terminal already holds is dropped before asking. not a terminal: nothing
+/// happens (the call fails and that is fine).
+#[cfg(unix)]
+fn forget_typed_ahead(fd: i32) {
+    // SAFETY: tcflush only discards input the terminal has not handed over yet; on an fd that is not
+    // a terminal it returns an error and changes nothing
+    unsafe { libc::tcflush(fd, libc::TCIFLUSH) };
+}
+
+/// windows keeps what was typed ahead: its console has no such call in what this program links.
+#[cfg(not(unix))]
+fn forget_typed_ahead(_fd: i32) {}
 
 /// at a keyboard (`ask`), print whose login came back and wait for a y. anything but y/yes, a closed
 /// input, or an input that cannot be read is a no. a no ends that login at the platform (it is someone
@@ -345,6 +363,48 @@ mod tests {
             "{line}"
         );
         assert!(!line.contains('{'), "{line}");
+    }
+
+    // 12-12: keys that reached the terminal before "is that you?" were read as the answer, and the
+    // login just made was ended
+    #[cfg(unix)]
+    #[test]
+    fn what_was_typed_before_the_question_is_not_its_answer() {
+        let (mut master, mut slave) = (0, 0);
+        // SAFETY: plain libc calls on fds this test opens and closes itself
+        unsafe {
+            assert_eq!(
+                libc::openpty(
+                    &mut master,
+                    &mut slave,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut()
+                ),
+                0
+            );
+            let early = b"\ny\n";
+            assert_eq!(
+                libc::write(master, early.as_ptr().cast(), early.len()),
+                early.len() as isize
+            );
+            // the line discipline needs a moment to hand the bytes to the reading side
+            let mut waiting = 0;
+            for _ in 0..200 {
+                libc::ioctl(slave, libc::FIONREAD, &mut waiting);
+                if waiting > 0 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert!(waiting > 0, "the typed-ahead keys never arrived");
+            forget_typed_ahead(slave);
+            let mut left = -1;
+            libc::ioctl(slave, libc::FIONREAD, &mut left);
+            libc::close(master);
+            libc::close(slave);
+            assert_eq!(left, 0, "keys typed before the question are still there");
+        }
     }
 
     #[test]

@@ -27,6 +27,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - on windows the settings, the heatsync login and the platform logins now save: the folder is found through `%APPDATA%` when powershell or cmd set no `HOME`
 - `login` over ssh or on a bare tty no longer starts a browser: with no graphical session the opener picked a text browser, which took the keys in the terminal the login was asking its question in. the address is printed either way, and whatever opens it is never handed the terminal
 - on windows `login` opens the browser, as a link in chat already did
+- `login twitch` / `login kick`: keys pressed while it waited are no longer read as the answer to "is that you?" (an early enter said no and ended the new login)
 
 ### security
 
