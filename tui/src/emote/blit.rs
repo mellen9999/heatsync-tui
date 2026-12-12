@@ -44,8 +44,9 @@ impl Blitter {
 
     /// the terminal is about to scroll rows `top..top+h` up by `k`: move what we
     /// know is on screen with it. a terminal does NOT drop a sixel that scrolls
-    /// past the region's top (foot carries it up into the rows above), so every
-    /// image in the rows that leave is returned: the caller must overwrite those
+    /// past the region's top (foot carries it up into the rows above), and does
+    /// not leave one outside the region alone either, so every image in the rows
+    /// that leave, and every image outside the region, is returned: the caller must overwrite those
     /// cells with text BEFORE the scroll. `None` (nothing changed) when an image
     /// straddles the region's own edge — the caller then doesn't scroll.
     pub fn shift_up(&mut self, top: u16, h: u16, k: u16) -> Option<Vec<Rect>> {
@@ -55,7 +56,12 @@ impl Blitter {
         for (r, id) in &self.last {
             let (y0, y1) = (r.y, r.y + r.height);
             if y1 <= top || y0 >= end {
-                next.insert(*r, id.clone()); // untouched by the scroll
+                // outside the region (the composer's preview strip, a bar): a terminal's partial
+                // scroll drags such a sixel along or cuts it in two (foot leaves a half behind
+                // and carries the other half up the chat on every scroll). it goes the same way
+                // as one that scrolls out: wiped before the scroll, forgotten, so a frame that
+                // still wants it writes it again afterwards, in the same synchronized update
+                leaving.push(*r);
             } else if y0 < top || y1 > end {
                 return None; // straddles an edge of the region
             } else if y0 >= cut {
@@ -145,10 +151,11 @@ mod tests {
             A,
             &[(r(1, 2), "k", 0), (r(1, 5), "j", 0), (r(1, 20), "f", 0)],
         );
-        // region rows 2..12 scrolled up 3: k scrolls off, j lands on row 2
+        // region rows 2..12 scrolled up 3: k scrolls off, j lands on row 2, f is outside and is
+        // wiped too (written again below)
         assert_eq!(
             b.shift_up(2, 10, 3),
-            Some(vec![r(1, 2)]),
+            Some(vec![r(1, 2), r(1, 20)]),
             "k leaves: erased before the scroll"
         );
         assert_eq!(
@@ -157,7 +164,7 @@ mod tests {
                 A,
                 &[(r(1, 2), "j", 0), (r(1, 20), "f", 0), (r(1, 9), "n", 0)]
             ),
-            1, // only the new image at the bottom is written
+            2, // the new image at the bottom, and f again
         );
         // half scrolled off: forgotten, so it is re-sent if it is still wanted
         let mut b = Blitter::default();
@@ -181,6 +188,32 @@ mod tests {
             frame(&mut b, A, &[(badge(9), "b", 0)]),
             0,
             "the one at 11 moved to 9"
+        );
+    }
+
+    /// the composer's preview strip sits under the chat body: typing an emote shows it there, and
+    /// every scroll of the chat above must leave no copy of it behind or take half of it along.
+    #[test]
+    fn a_picture_below_the_scrolled_region_is_wiped_and_written_again_never_left() {
+        let strip = Rect::new(3, 20, 2, 2);
+        let mut b = Blitter::default();
+        frame(&mut b, A, &[(r(1, 5), "chat", 0), (strip, "heart", 0)]);
+        // the chat scrolls by one: the strip is not in it, and still not left to the terminal
+        let wipe = b.shift_up(2, 18, 1).expect("the scroll goes ahead");
+        assert!(wipe.contains(&strip), "wiped before the scroll: {wipe:?}");
+        assert_eq!(
+            frame(&mut b, A, &[(r(1, 4), "chat", 0), (strip, "heart", 0)]),
+            1,
+            "written once more, nothing else"
+        );
+        // the emote is deleted from the draft: nothing of it is remembered as on screen
+        let wipe = b.shift_up(2, 18, 1).expect("the scroll goes ahead");
+        assert!(wipe.contains(&strip));
+        assert_eq!(frame(&mut b, A, &[(r(1, 3), "chat", 0)]), 0);
+        assert_eq!(
+            b.shift_up(2, 18, 1),
+            Some(vec![]),
+            "the strip is gone from the table, the chat row moved up: no placement is left outside the live rows"
         );
     }
 
