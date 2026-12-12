@@ -25,3 +25,4 @@ pub mod fx;
 pub mod kittycells;
 pub mod render;
 pub mod switch;
+pub mod tmuxpass;

@@ -243,6 +243,8 @@ impl EmoteStore {
         // free — and force the matching protocol. from_fontsize still reads the
         // env-detected is_tmux, so output is wrapped in tmux passthrough and
         // reaches the outer terminal intact.
+        // the library switches tmux's passthrough on for this pane; note what it was, to put it back
+        super::tmuxpass::remember();
         let picker = if std::env::var_os("TMUX").is_some() {
             let (proto, _) = tmux_outer_protocol()?;
             // deprecated upstream, but the only constructor that never queries stdin (see above)
