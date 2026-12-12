@@ -12,7 +12,7 @@ License: MIT
 LicenseUrl: https://github.com/mellen9999/heatsync-tui/blob/HEAD/LICENSE
 ShortDescription: Twitch, Kick and YouTube live chat in the terminal, with real emotes and vim keys.
 Description: |-
-  Live chat from Twitch, Kick and YouTube in tabs in one terminal. It reads without an account; log in with heatsync to send on Twitch and Kick (YouTube is read-only).
+  Live chat from Twitch, Kick and YouTube in tabs in one terminal. It reads without an account; sign in with Twitch or Kick alone to send, no heatsync account needed (YouTube is read-only).
   7TV, BetterTTV, FrankerFaceZ and heatsync emotes are drawn as images where the terminal can show them (sixel or kitty graphics). Vim keys throughout.
 Moniker: heatsync-tui
 Tags:
