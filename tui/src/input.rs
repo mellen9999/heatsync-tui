@@ -2374,12 +2374,18 @@ mod send_tests {
         let got = saved.try_recv().expect("the send that went");
         // three of one word are one picture, once
         assert_eq!(got.len(), 1);
-        assert!((walk_score(&a) - 1.0).abs() < 1e-9, "{}", walk_score(&a));
+        assert!(near(walk_score(&a), 1.0), "{}", walk_score(&a));
         assert!(saved.try_recv().is_err());
     }
 
     fn walk_score(a: &App) -> f64 {
         a.usage.score("7tv:PogChamp", crate::clock::now_secs())
+    }
+
+    /// one use reads as one. a use fades by the second, so a test that crosses a second between the
+    /// send and the read sees a hair under 1.0 (macos ci, 12-12): near enough is one, never zero or two.
+    fn near(score: f64, want: f64) -> bool {
+        (score - want).abs() < 1e-3
     }
 
     #[test]
@@ -2402,7 +2408,8 @@ mod send_tests {
             // handed to the server, not yet counted: the answer decides
             assert!(a.usage.is_empty());
             let t0 = Instant::now();
-            while t0.elapsed() < Duration::from_secs(2) && a.usage.is_empty() == ok {
+            // the answer comes from another thread: a loaded runner gets time, a quick one leaves at once
+            while t0.elapsed() < Duration::from_secs(10) && a.usage.is_empty() == ok {
                 crate::feed::drain_hs(&mut a);
                 if !ok && t0.elapsed() > Duration::from_millis(300) {
                     break;
@@ -2410,7 +2417,11 @@ mod send_tests {
                 std::thread::sleep(Duration::from_millis(5));
             }
             crate::feed::drain_hs(&mut a);
-            assert!((walk_score(&a) - want).abs() < 1e-9, "ok={ok}");
+            assert!(
+                near(walk_score(&a), want),
+                "ok={ok} score={}",
+                walk_score(&a)
+            );
             assert_eq!(saved.try_recv().is_ok(), ok);
         }
     }
