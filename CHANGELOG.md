@@ -2,7 +2,9 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
-## unreleased
+## 0.16.0 - 2026-12-12
+
+`heatsync-core` moves to 0.16.0 with it.
 
 ### new
 
@@ -11,7 +13,6 @@ what changed in each release, newest first. the release workflow copies the sect
 - hiding a followed channel's events works signed out, kept on this machine; `h` in that channel's chat tab brings them back, and the next heatsync login moves the list to your account
 - a login command in a message reads with the name you ran the program as (`hs login`, `heatsync-tui login`)
 - a kick line that kick turns down says so, instead of vanishing
-
 - `heatsync-tui --mock` is a demo worth opening: three invented rooms (one tab merging the same room on twitch, kick and youtube), a pool of invented people, everyday chat that keeps coming, a sub and a raid now and then, and ten small emotes the program draws itself (three of them move). a line you type shows as yours with your emotes drawn, and nothing is sent. it makes no network connection. `--mock scene` adds the test tabs the old demo opened with
 - `cargo binstall heatsync-tui` fetches the prebuilt binary for linux (glibc, musl, arm64) and windows
 
@@ -19,6 +20,10 @@ what changed in each release, newest first. the release workflow copies the sect
 
 - `login kick` is now the no-account kick login. the account login is plain `login`, and `status` names the platform logins too
 - the footer and the send errors say which login to make, and that no account is needed
+
+### fixes
+
+- in a sixel terminal like foot, typing an emote while chat scrolled left pieces of its preview picture up the chat. a scroll now wipes and redraws every picture outside the scrolled rows
 
 ## 0.15.1 - 2026-12-11
 

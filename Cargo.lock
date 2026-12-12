@@ -683,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "heatsync-core"
-version = "0.15.1"
+version = "0.16.0"
 dependencies = [
  "regex",
  "serde",
@@ -693,7 +693,7 @@ dependencies = [
 
 [[package]]
 name = "heatsync-tui"
-version = "0.15.1"
+version = "0.16.0"
 dependencies = [
  "color_quant",
  "crossterm",
