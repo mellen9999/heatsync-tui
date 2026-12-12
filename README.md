@@ -1,6 +1,6 @@
 # heatsync tui
 
-heat-sorted live multichat in the terminal — twitch, kick and youtube (read-only), real emotes, vim keys. it follows your terminal's colour scheme: that is its theme.
+live multichat in the terminal — twitch, kick and youtube (read-only), real emotes, vim keys. it follows your terminal's colour scheme: that is its theme.
 
 ## install
 

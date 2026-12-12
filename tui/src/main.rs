@@ -1,4 +1,4 @@
-//! heatsync tui — heat-sorted live multichat. `heatsync [channels…]` opens the
+//! heatsync tui — live multichat. `heatsync [channels…]` opens the
 //! grid (default demo set); `--mock` runs the offline synthetic feed; `log`,
 //! `search`, `hot` are headless corpus subcommands.
 //! keys: j/k and h/l (or arrows, tab/shift-tab) change channel, space pauses,

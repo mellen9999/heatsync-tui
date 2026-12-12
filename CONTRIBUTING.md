@@ -1,6 +1,6 @@
 # contributing
 
-heatsync-tui is heat-sorted live multichat in the terminal: twitch, kick and youtube, real emotes, vim keys. this repo is a cargo workspace: `core` (protocol, heat, emotes, editing, vi keys) and `tui` (the terminal app). the desktop client is [heatsync-chat](https://github.com/mellen9999/heatsync-chat).
+heatsync-tui is live multichat in the terminal: twitch, kick and youtube, real emotes, vim keys. this repo is a cargo workspace: `core` (protocol, heat, emotes, editing, vi keys) and `tui` (the terminal app). the desktop client is [heatsync-chat](https://github.com/mellen9999/heatsync-chat).
 
 ## build and test
 
