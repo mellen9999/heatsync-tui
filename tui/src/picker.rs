@@ -89,7 +89,13 @@ fn entry_of(s: &http::LiveStream) -> Option<Entry> {
         .unwrap_or(&s.username)
         .to_lowercase();
     let name = match platform {
-        Platform::Youtube => s.video_id.clone().filter(|v| !v.is_empty())?,
+        // a youtube row joins its video; one with none joins its channel, which the server
+        // resolves to the stream live on it now
+        Platform::Youtube => s.video_id.clone().filter(|v| !v.is_empty()).or_else(|| {
+            s.channel_id
+                .clone()
+                .filter(|c| heatsync_core::ytname::channel_id(c))
+        })?,
         _ if login.is_empty() => return None,
         _ => login,
     };
@@ -599,6 +605,32 @@ mod tests {
             "username": user, "platform": platform, "viewerCount": v, "category": "c", "title": "t",
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn a_youtube_row_joins_its_video_else_its_channel_else_is_left_out() {
+        let yt = |extra: serde_json::Value| {
+            let mut v =
+                serde_json::json!({"username": "u", "platform": "youtube", "viewerCount": 1});
+            v.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            entry_of(&serde_json::from_value(v).unwrap()).map(|e| e.name)
+        };
+        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        assert_eq!(
+            yt(serde_json::json!({"videoId": "EnqVvJ6PExE", "channelId": uc})).as_deref(),
+            Some("EnqVvJ6PExE")
+        );
+        assert_eq!(
+            yt(serde_json::json!({"videoId": "", "channelId": uc})).as_deref(),
+            Some(uc)
+        );
+        assert_eq!(
+            yt(serde_json::json!({"videoId": "", "channelId": "nope"})),
+            None
+        );
+        assert_eq!(yt(serde_json::json!({})), None);
     }
 
     #[test]

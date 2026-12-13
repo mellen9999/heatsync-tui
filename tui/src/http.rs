@@ -709,6 +709,9 @@ pub struct LiveStream {
     pub viewer_count: u64,
     #[serde(default)]
     pub video_id: Option<String>,
+    /// youtube: the channel (`UC…`), joinable when the row has no video id.
+    #[serde(default)]
+    pub channel_id: Option<String>,
     #[serde(default)]
     pub platform_usernames: std::collections::HashMap<String, String>,
 }
