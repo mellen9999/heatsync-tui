@@ -13,6 +13,7 @@
 pub mod block;
 pub mod blockid;
 pub mod chain;
+pub mod chanurl;
 pub mod clip;
 pub mod cmds;
 pub mod complete;

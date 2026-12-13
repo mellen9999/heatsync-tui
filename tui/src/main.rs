@@ -815,6 +815,8 @@ pub(crate) fn parse_sub(tok: &str) -> Sub {
         (Platform::Youtube, yt_name(rest))
     } else if tok.contains("youtube.com") || tok.contains("youtu.be") {
         (Platform::Youtube, yt_name(tok))
+    } else if let Some(pasted) = heatsync_core::chanurl::channel(tok) {
+        pasted
     } else if let Some(rest) = tok.strip_prefix("twitch:") {
         (Platform::Twitch, rest.to_string())
     } else {
@@ -1170,6 +1172,21 @@ mod spec_tests {
         assert!(said.is_some_and(|w| w.contains('2')), "two youtube at most");
         // the same channel twice is one
         assert_eq!(parse_tab("a+A+a").len(), 1);
+    }
+
+    #[test]
+    fn a_pasted_twitch_or_kick_address_opens_its_channel_and_merges() {
+        assert_eq!(
+            parse_sub("https://www.twitch.tv/xQc"),
+            (Platform::Twitch, "xqc".to_string())
+        );
+        assert_eq!(
+            parse_tab("https://www.twitch.tv/xqc+https://kick.com/xqc"),
+            vec![
+                (Platform::Twitch, "xqc".to_string()),
+                (Platform::Kick, "xqc".to_string())
+            ]
+        );
     }
 
     #[test]
