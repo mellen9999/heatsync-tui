@@ -57,18 +57,23 @@ static ARMED_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::ne
 
 /// the saved settings are process-wide and the signal handlers (also run directly by tests) read them:
 /// a test that asks, or that runs a handler, holds this so the two never meet
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) static QUESTION: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// async-signal-safe (atomics and tcsetattr only): give the terminal its settings back if a question
-/// is out. called first by the signal handlers.
+/// async-signal-safe (atomics, tcsetattr and tcflush only): give the terminal its settings back if a
+/// question is out. called first by the signal handlers.
 #[cfg(unix)]
 pub fn restore_if_asking() {
     use std::sync::atomic::Ordering;
     let t = ARMED.load(Ordering::SeqCst);
     if !t.is_null() {
+        let fd = ARMED_FD.load(Ordering::SeqCst);
+        // TCSANOW, never a drain: a terminal that is not reading what we wrote must not hold the exit
         // SAFETY: the pointer is a leaked box that is never freed or written again once armed
-        unsafe { libc::tcsetattr(ARMED_FD.load(Ordering::SeqCst), libc::TCSAFLUSH, t) };
+        unsafe {
+            libc::tcsetattr(fd, libc::TCSANOW, t);
+            libc::tcflush(fd, libc::TCIFLUSH);
+        }
     }
 }
 
@@ -142,8 +147,11 @@ pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
                 verdict = if sixel { Ask::Sixel } else { Ask::NoSixel };
             }
         }
-        // TCSAFLUSH: back to how it was, and anything not yet read is dropped
-        retry(|| libc::tcsetattr(input, libc::TCSAFLUSH, &saved) as isize);
+        // back to how it was, then anything not yet read is dropped. never TCSAFLUSH: it first waits
+        // for our query to be read, and a terminal that is not reading (or a mac pty nobody drains)
+        // would hold the program there with no deadline
+        retry(|| libc::tcsetattr(input, libc::TCSANOW, &saved) as isize);
+        retry(|| libc::tcflush(input, libc::TCIFLUSH) as isize);
         ARMED.store(std::ptr::null_mut(), Ordering::SeqCst);
         release_job_signals(held);
         verdict
