@@ -963,7 +963,12 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                 Some((s, cells)) => terminal
                     .backend_mut()
                     .scroll_then_paint(s, &cells, &leaving),
-                None => terminal.backend_mut().release(),
+                None => {
+                    if let Some(store) = &app.store {
+                        store.rows_written(terminal.backend().held_rows());
+                    }
+                    terminal.backend_mut().release()
+                }
             };
             // sixels go out after the text: only the placements that changed (see
             // emote/blit.rs). inside the sync window, or just after it inside tmux.

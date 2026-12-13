@@ -398,8 +398,8 @@ impl EmoteStore {
     }
 
     /// is it safe to wrap frames in synchronized output? bare terminals: yes.
-    /// tmux repaints the whole pane when a sync frame ends, which wipes passthrough
-    /// images tmux can't see — but images tmux owns survive its own repaint.
+    /// tmux repaints the rows a sync frame wrote when it ends, which wipes passthrough
+    /// images tmux can't see. images tmux owns are written again (see `rows_written`).
     pub fn sync_ok(&self) -> bool {
         !self.tmux || self.native
     }
@@ -604,6 +604,15 @@ impl EmoteStore {
     /// the terminal scrolled rows `top..top+h` up by `k` (see blit.rs).
     pub fn shift_blits(&self, top: u16, h: u16, k: u16) -> Option<Vec<Rect>> {
         self.blit.borrow_mut().shift_up(top, h, k)
+    }
+
+    /// the rows this frame writes text into. only tmux keeping the sixel itself redraws such a row
+    /// whole at the end of the frame, wiping every picture on it (see Blitter::rows_redrawn); a
+    /// bare terminal erases just the cells written, and passthrough runs without the frame.
+    pub fn rows_written(&self, rows: Vec<u16>) {
+        if self.tmux && self.native {
+            self.blit.borrow_mut().rows_redrawn(rows);
+        }
     }
 
     /// queue the emote's current frame (the one `frame` just picked) at `rect`.

@@ -29,6 +29,8 @@ pub struct Blitter {
     queue: Vec<Queued>,
     /// what the terminal shows at each rect right now (emote key + frame).
     last: HashMap<Rect, (String, usize, bool, Color)>,
+    /// rows the terminal redraws whole this frame, top to bottom (see `rows_redrawn`).
+    redrawn: Vec<u16>,
 }
 
 impl Blitter {
@@ -86,6 +88,16 @@ impl Blitter {
         Some(leaving)
     }
 
+    /// the rows this frame writes text into, when the terminal redraws such a row whole: tmux
+    /// ends a synchronized frame by repainting every row the frame touched from its own grid,
+    /// so the outer terminal loses the pixels on that row while tmux, still holding the
+    /// picture, never draws it again. a picture on such a row is written again, in place.
+    pub fn rows_redrawn(&mut self, mut rows: Vec<u16>) {
+        rows.sort_unstable();
+        rows.dedup();
+        self.redrawn = rows;
+    }
+
     /// the placements that must be written this frame. a rect whose emote and
     /// frame match what is already on screen is skipped: its NBSP cells did not
     /// change, so ratatui left the pixels alone. anything not queued this frame
@@ -96,12 +108,17 @@ impl Blitter {
             self.area = area;
             self.last.clear();
         }
+        let redrawn = std::mem::take(&mut self.redrawn);
+        let wiped = |r: &Rect| {
+            let i = redrawn.partition_point(|&y| y < r.y);
+            redrawn.get(i).is_some_and(|&y| y < r.y + r.height)
+        };
         let mut next = HashMap::with_capacity(self.queue.len());
         let mut emits = Vec::new();
         for q in std::mem::take(&mut self.queue) {
             let ident = (q.key, q.idx, q.plated, q.bg);
             let prev = self.last.get(&q.rect);
-            let same = prev == Some(&ident);
+            let same = prev == Some(&ident) && !wiped(&q.rect);
             let in_place = prev.is_some_and(|p| p.0 == ident.0 && p.2 == ident.2);
             next.insert(q.rect, ident.clone());
             if !same {
@@ -244,6 +261,32 @@ mod tests {
             Some(vec![]),
             "the strip is gone from the table, the chat row moved up: no placement is left outside the live rows"
         );
+    }
+
+    #[test]
+    fn a_picture_on_a_row_the_terminal_redrew_is_written_again_in_place() {
+        let mut b = Blitter::default();
+        let ps = [(r(1, 4), "k", 0), (r(9, 8), "p", 0)];
+        assert_eq!(frame(&mut b, A, &ps), 2);
+        b.rows_redrawn(vec![5, 12, 5]);
+        assert_eq!(
+            in_place(&mut b, &ps),
+            vec![true],
+            "only the one on row 5, and in place"
+        );
+        b.rows_redrawn(vec![3, 6, 10]);
+        assert_eq!(
+            frame(&mut b, A, &ps),
+            0,
+            "rows beside the pictures wipe nothing"
+        );
+        assert_eq!(
+            frame(&mut b, A, &ps),
+            0,
+            "a redraw counts for its own frame only"
+        );
+        b.rows_redrawn(vec![9]);
+        assert_eq!(frame(&mut b, A, &ps), 1, "the bottom row of a picture");
     }
 
     #[test]

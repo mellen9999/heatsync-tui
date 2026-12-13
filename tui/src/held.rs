@@ -36,6 +36,11 @@ impl HeldBackend {
         Backend::flush(&mut self.inner)
     }
 
+    /// the rows the held diff writes into.
+    pub fn held_rows(&self) -> Vec<u16> {
+        self.held.iter().map(|(_, y, _)| *y).collect()
+    }
+
     /// write the held diff exactly as ratatui produced it.
     pub fn release(&mut self) -> io::Result<()> {
         let held = std::mem::take(&mut self.held);
