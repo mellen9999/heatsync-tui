@@ -41,7 +41,7 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
     let Some(date) = date else {
         // the room's newest lines, oldest first; they can span days, so each carries its date. a bare
         // name is read on twitch, then on kick when twitch has none, as the dated form takes either
-        let bare = !channel.contains(':');
+        let bare = !channel.contains(':') && heatsync_core::chanurl::channel(channel).is_none();
         let ask = |p: Platform| {
             http::newest(name, p, 100).map(|page| {
                 let rows: Vec<http::ArchiveMsg> = page
@@ -94,11 +94,17 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
 }
 
 /// one printed row. a reader that went away (`| head`, or powershell's `select -first`, where there
-/// is no sigpipe) ends the command quietly instead of a panic about the pipe.
+/// is no sigpipe) ends the command quietly instead of a panic about the pipe; any other failure (a
+/// full disk) says so and fails, so a script never takes a cut list for a whole one.
 fn row(line: &str) {
     use std::io::Write;
-    if writeln!(std::io::stdout(), "{line}").is_err() {
-        std::process::exit(0);
+    match writeln!(std::io::stdout(), "{line}") {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => std::process::exit(0),
+        Err(e) => {
+            eprintln!("heatsync-tui: {e}");
+            std::process::exit(1);
+        }
     }
 }
 

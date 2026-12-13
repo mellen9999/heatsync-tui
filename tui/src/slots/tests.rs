@@ -175,3 +175,48 @@ fn a_number_the_tab_has_no_channel_for_opens_nothing() {
     pick_key(&mut a, KeyEvent::from(KeyCode::Char('4')));
     assert_eq!(a.mode, InputMode::SlotPick);
 }
+
+#[test]
+fn a_slot_takes_its_platforms_name_or_address_and_refuses_anything_else() {
+    let tw = |r: &str| slot_name(Platform::Twitch, r);
+    assert_eq!(tw("forsen").as_deref(), Some("forsen"));
+    assert_eq!(tw("#forsen").as_deref(), Some("forsen"));
+    assert_eq!(tw("twitch:forsen").as_deref(), Some("forsen"));
+    assert_eq!(
+        tw("https://www.twitch.tv/forsen?x=a+b").as_deref(),
+        Some("forsen")
+    );
+    for bad in [
+        "xqchttps://www.twitch.tv/forsen",
+        "https://kick.com/xqc",
+        "xqc!",
+        "twitch.tv/directory",
+    ] {
+        assert_eq!(tw(bad), None, "{bad}");
+    }
+    assert_eq!(
+        slot_name(Platform::Kick, "https://kick.com/xqc").as_deref(),
+        Some("xqc")
+    );
+    assert_eq!(
+        slot_name(Platform::Kick, "kick:a-b").as_deref(),
+        Some("a-b")
+    );
+    assert_eq!(slot_name(Platform::Youtube, "not a video!"), None);
+}
+
+#[test]
+fn a_renamed_slot_takes_a_pasted_address_and_refuses_what_is_no_channel() {
+    let (mut a, rx) = rig();
+    sent(&rx);
+    a.input = "https://www.twitch.tv/forsen".into();
+    apply(&mut a, Slot::Of(Platform::Twitch));
+    assert_eq!(names(&a), ["tw:forsen"]);
+    a.input = "forsenhttps://www.twitch.tv/xqc".into();
+    apply(&mut a, Slot::Of(Platform::Twitch));
+    assert_eq!(names(&a), ["tw:forsen"], "the tab is unchanged");
+    assert!(a
+        .status
+        .as_deref()
+        .is_some_and(|s| s.contains("forsenhttps")));
+}

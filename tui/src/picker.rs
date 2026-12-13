@@ -307,7 +307,7 @@ pub fn looks_like_spec(s: &str) -> bool {
 }
 
 /// a twitch, kick or youtube channel or stream address.
-fn is_address(t: &str) -> bool {
+pub(crate) fn is_address(t: &str) -> bool {
     heatsync_core::chanurl::channel(t).is_some()
         || ((t.contains("youtube.com") || t.contains("youtu.be"))
             && heatsync_core::ytname::name(t).is_some())

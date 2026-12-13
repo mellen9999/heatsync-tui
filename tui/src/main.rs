@@ -772,11 +772,8 @@ pub(crate) fn parse_tab(tok: &str) -> Vec<Sub> {
 /// channels, two of them youtube). the first ones typed stay.
 pub(crate) fn parse_tab_capped(tok: &str) -> (Vec<Sub>, Option<String>) {
     let mut subs: Vec<Sub> = Vec::new();
-    for part in tok
-        .split(|c: char| c == '+' || c.is_whitespace())
-        .filter(|s| !s.trim().is_empty())
-    {
-        let s = parse_sub(part.trim());
+    for part in spec_parts(tok) {
+        let s = parse_sub(part);
         if !s.1.is_empty()
             && !subs
                 .iter()
@@ -814,13 +811,26 @@ pub(crate) fn tab_full(held: &[Platform], refused: Platform) -> String {
 
 /// the first `+`-joined part of a tab spec that names no channel, as typed. `None` = every part does.
 pub(crate) fn bad_part(tok: &str) -> Option<&str> {
-    tok.split(|c: char| c == '+' || c.is_whitespace())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .find(|s| {
-            let (p, n) = parse_sub(s);
-            n.is_empty() || !heatsync_core::tablegs::value_ok(p, &n)
-        })
+    spec_parts(tok).find(|s| {
+        let (p, n) = parse_sub(s);
+        n.is_empty() || !heatsync_core::tablegs::value_ok(p, &n)
+    })
+}
+
+/// the channels of a tab spec, split on `+` and spaces; a pasted address stays whole, so a `+` in
+/// its query (`twitch.tv/xqc?x=a+b`) is no second channel.
+fn spec_parts(tok: &str) -> impl Iterator<Item = &str> {
+    tok.split_whitespace().flat_map(|w| {
+        let whole = heatsync_core::chanurl::channel(w).is_some()
+            || ((w.contains("youtube.com") || w.contains("youtu.be"))
+                && heatsync_core::ytname::name(w).is_some());
+        let parts: Vec<&str> = if whole {
+            vec![w]
+        } else {
+            w.split('+').collect()
+        };
+        parts.into_iter().filter(|s| !s.is_empty())
+    })
 }
 
 pub(crate) fn parse_sub(tok: &str) -> Sub {
@@ -1204,6 +1214,19 @@ mod spec_tests {
         assert_eq!(bad_part("#xqc"), None);
         assert_eq!(parse_sub("#xqc"), (Platform::Twitch, "xqc".to_string()));
         assert_eq!(bad_part("xqc+xqc!"), Some("xqc!"));
+        // a `+` in an address's query is no second channel; between addresses it still joins them
+        assert_eq!(
+            parse_tab("https://www.twitch.tv/xqc?x=a+b"),
+            vec![(Platform::Twitch, "xqc".to_string())]
+        );
+        assert_eq!(bad_part("https://www.twitch.tv/xqc?x=a+b!"), None);
+        assert_eq!(
+            parse_tab("https://twitch.tv/xqc+kick:xqc"),
+            vec![
+                (Platform::Twitch, "xqc".to_string()),
+                (Platform::Kick, "xqc".to_string())
+            ]
+        );
         // a twitch address that only mentions youtube is the twitch channel
         assert_eq!(
             parse_sub("https://www.twitch.tv/xqc?ref=youtube.com"),

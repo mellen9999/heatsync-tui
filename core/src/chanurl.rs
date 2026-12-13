@@ -29,8 +29,8 @@ pub fn channel(tok: &str) -> Option<(Platform, String)> {
     };
     let mut parts = path.split(['/', '?', '#']).filter(|s| !s.is_empty());
     let mut name = parts.next()?;
-    // a popout chat page names its channel one step in: twitch.tv/popout/xqc/chat
-    if name.eq_ignore_ascii_case("popout") {
+    // a popout or embedded chat page names its channel one step in: twitch.tv/popout/xqc/chat
+    if name.eq_ignore_ascii_case("popout") || name.eq_ignore_ascii_case("embed") {
         name = parts.next()?;
     }
     let name = name.to_ascii_lowercase();
@@ -66,6 +66,20 @@ const TWITCH_PAGES: &[&str] = &[
     "following",
     "moderator",
     "u",
+    "team",
+    "dashboard",
+    "legal",
+    "bits",
+    "broadcast",
+    "creatorcamp",
+    "partners",
+    "privacy",
+    "terms",
+    "user",
+    "event",
+    "events",
+    "collections",
+    "help",
 ];
 const KICK_PAGES: &[&str] = &[
     "categories",
@@ -101,6 +115,10 @@ mod tests {
         );
         assert_eq!(channel("http://kick.com/train-wreck"), kk("train-wreck"));
         assert_eq!(channel("https://kick.com/popout/xqc/chat"), kk("xqc"));
+        assert_eq!(
+            channel("https://www.twitch.tv/embed/xqc/chat?parent=example.com"),
+            tw("xqc")
+        );
         assert_eq!(channel("www.kick.com/xqc#chat"), kk("xqc"));
     }
 
@@ -119,6 +137,8 @@ mod tests {
             "https://www.twitch.tv/directory/game/Chess",
             "twitch.tv/videos/123",
             "https://kick.com/categories/irl",
+            "https://www.twitch.tv/team/pgl",
+            "twitch.tv/dashboard",
         ] {
             assert_eq!(channel(t), None, "{t}");
         }

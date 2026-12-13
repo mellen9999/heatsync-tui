@@ -79,7 +79,15 @@ pub(crate) fn paste(app: &mut App, text: &str) {
                 p.cursor = 0;
             }
         }
-        InputMode::SlotEdit(_) => app.input.push_str(flat.trim()),
+        // a pasted address names the whole channel: it replaces the name being edited
+        InputMode::SlotEdit(_) => {
+            let t = flat.trim();
+            if crate::picker::is_address(t) {
+                app.input = t.to_string();
+            } else {
+                app.input.push_str(t);
+            }
+        }
         _ => {}
     }
 }
@@ -2320,6 +2328,17 @@ mod send_tests {
             a.picker.as_ref().unwrap().filter,
             "https://www.twitch.tv/xqc"
         );
+    }
+
+    #[test]
+    fn a_channel_address_pasted_over_a_name_being_renamed_replaces_it() {
+        let mut a = crate::special::tests::app();
+        a.mode = InputMode::SlotEdit(crate::app::Slot::Of(heatsync_core::Platform::Twitch));
+        a.input = "xqc".into();
+        paste(&mut a, "https://www.twitch.tv/forsen\n");
+        assert_eq!(a.input, "https://www.twitch.tv/forsen");
+        paste(&mut a, "x");
+        assert_eq!(a.input, "https://www.twitch.tv/forsenx", "a word adds on");
     }
 
     #[test]

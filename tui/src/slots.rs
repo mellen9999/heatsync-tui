@@ -81,6 +81,25 @@ fn part(app: &App, platform: Platform, channel: String) {
     }
 }
 
+/// what typed or pasted text names in a slot of platform `p`: a name, `#name`, `kick:name`, or that
+/// platform's channel address. `None` = no channel of `p` (another platform's address, `xqc!`).
+fn slot_name(p: Platform, raw: &str) -> Option<String> {
+    if p == Platform::Youtube {
+        return Some(yt_name(raw)).filter(|n| !n.is_empty());
+    }
+    let n = match heatsync_core::chanurl::channel(raw) {
+        Some((q, n)) => (q == p).then_some(n)?,
+        None => {
+            let n = raw
+                .strip_prefix(p.id())
+                .and_then(|r| r.strip_prefix(':'))
+                .unwrap_or(raw);
+            n.strip_prefix('#').unwrap_or(n).to_string()
+        }
+    };
+    heatsync_core::tablegs::value_ok(p, &n).then_some(n)
+}
+
 /// apply a slot edit: empty input takes the channel out, a new name swaps the
 /// subscription in place, a name on an empty slot (or `+`) adds it. the last
 /// remaining channel can't be taken out — that's what x (leave) is for.
@@ -105,8 +124,14 @@ fn apply(app: &mut App, slot: Slot) {
     // join prompt's whole grammar (`kick:name`, `yt:name`)
     let new = match slot {
         Slot::New => parse_sub(&raw).1,
-        _ if p == Platform::Youtube && !raw.is_empty() => yt_name(&raw),
-        _ => raw.clone(),
+        _ if raw.is_empty() => String::new(),
+        _ => match slot_name(p, &raw) {
+            Some(n) => n,
+            None => {
+                app.status = Some(trf("open.bad", &[("name", &raw)]));
+                return;
+            }
+        },
     };
     if new.is_empty() {
         let Some(at) = at else {

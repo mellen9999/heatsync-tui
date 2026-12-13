@@ -116,6 +116,10 @@ impl Paints {
         }
         self.present.insert(id.to_string());
         self.present_order.push_back(id.to_string());
+        // a cached look is marked once here, so drawing it never copies it
+        if let Some(l) = self.known.get_mut(id) {
+            l.known = true;
+        }
     }
 
     /// what to draw a line's name with: the cached look for its sender id,
@@ -129,12 +133,6 @@ impl Paints {
     ) -> Option<Cow<'_, UserLook>> {
         let vouched = !self.present.is_empty() && uid.is_some_and(|u| self.present.contains(u));
         if let Some(l) = uid.and_then(|u| self.known.get(u)) {
-            if vouched && !l.known {
-                return Some(Cow::Owned(UserLook {
-                    known: true,
-                    ..l.clone()
-                }));
-            }
             return Some(Cow::Borrowed(l));
         }
         let color = if has_color || self.names.is_empty() {
@@ -231,7 +229,8 @@ impl Paints {
         });
     }
 
-    fn store(&mut self, id: String, look: UserLook) {
+    fn store(&mut self, id: String, mut look: UserLook) {
+        look.known |= self.present.contains(&id);
         if self.known.insert(id.clone(), look).is_none() {
             self.order.push_back(id);
         }
@@ -402,9 +401,15 @@ mod tests {
             p.vouch(&format!("x{i}"));
         }
         assert!(p.present.len() <= PRESENT_CAP && p.present_order.len() <= PRESENT_CAP);
+        // the list keeps its size; a look marked while it was on it keeps the mark
         assert!(
-            !p.look_for(Some("9"), "a", true).unwrap().known,
+            p.look_for(Some("x0"), "c", true).is_none(),
             "the oldest went first"
+        );
+        assert!(p.look_for(Some("9"), "a", true).unwrap().known);
+        assert!(
+            matches!(p.look_for(Some("9"), "a", true), Some(Cow::Borrowed(_))),
+            "never copied"
         );
     }
 
