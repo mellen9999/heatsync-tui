@@ -199,12 +199,18 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         return Flow::Continue;
     }
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+    let alt = k.modifiers.contains(KeyModifiers::ALT);
+    // the keys with ctrl are the ones the key list shows (ctrl-u, ctrl-d, below); every other letter is
+    // the plain key, so ctrl-x never closes the tab and ctrl-l never flips the list. ctrl and alt together
+    // is how windows reports AltGr, which types characters, so that pair still counts as typing one.
+    let chord = ctrl != alt || k.modifiers.contains(KeyModifiers::SUPER);
     match k.code {
+        KeyCode::Char('u') if ctrl && !alt => scrollback(app, Step::Half(-1)),
+        KeyCode::Char('d') if ctrl && !alt => scrollback(app, Step::Half(1)),
+        KeyCode::Char(_) if chord => Flow::Continue,
         KeyCode::Char('q') => Flow::Quit,
         KeyCode::PageUp => scrollback(app, Step::Page(-1)),
         KeyCode::PageDown => scrollback(app, Step::Page(1)),
-        KeyCode::Char('u') if ctrl => scrollback(app, Step::Half(-1)),
-        KeyCode::Char('d') if ctrl => scrollback(app, Step::Half(1)),
         KeyCode::Char('/') => {
             crate::searchkeys::open(app);
             Flow::Continue
@@ -2311,6 +2317,49 @@ mod send_tests {
         a.mode = InputMode::Insert;
         paste(&mut a, &"a".repeat(PASTE_MAX * 3));
         assert_eq!(a.line.text().chars().count(), PASTE_MAX);
+    }
+
+    fn chord(a: &mut App, c: char, m: KeyModifiers) -> Flow {
+        handle_key(a, crossterm::event::KeyEvent::new(KeyCode::Char(c), m))
+    }
+
+    /// the key list is the truth: ctrl-u and ctrl-d are listed, ctrl or alt on any other letter is not a
+    /// binding, so it does nothing (ctrl-x used to close the tab, ctrl-q to quit, ctrl-l to flip the list).
+    #[test]
+    fn a_letter_with_ctrl_or_alt_is_not_the_plain_key() {
+        let (mut a, _rx) = app();
+        a.mode = InputMode::Normal;
+        let n = a.channels.len();
+        let (stamps, list, counter) = (a.stamps, a.tab_list, a.tab_counter);
+        for m in [KeyModifiers::CONTROL, KeyModifiers::ALT] {
+            for c in "xlqtoamvQSLETHBAWD#/?npPgG ".chars() {
+                assert!(chord(&mut a, c, m) == Flow::Continue, "{c} with {m:?}");
+                assert_eq!(a.mode, InputMode::Normal, "{c} with {m:?} changed the mode");
+            }
+        }
+        assert_eq!(a.channels.len(), n, "ctrl-x did not close a tab");
+        assert_eq!((a.stamps, a.tab_list), (stamps, list));
+        assert!(a.tab_counter == counter);
+        assert!(!a.paused);
+        // the plain keys still work, and so do the two listed with ctrl
+        chord(&mut a, 'L', KeyModifiers::SHIFT);
+        assert_ne!(a.tab_list, list, "shift is just a capital");
+        assert!(chord(&mut a, 'q', KeyModifiers::NONE) == Flow::Quit);
+        let at = a.focus;
+        chord(&mut a, 'd', KeyModifiers::CONTROL);
+        chord(&mut a, 'u', KeyModifiers::CONTROL);
+        assert_eq!(a.focus, at, "half pages scroll, they do not change tabs");
+        assert_eq!(a.mode, InputMode::Normal);
+    }
+
+    /// windows reports AltGr as ctrl+alt: a character typed that way is still typed.
+    #[test]
+    fn altgr_still_types_the_character() {
+        let (mut a, _rx) = app();
+        a.mode = InputMode::Normal;
+        let before = a.tab_counter;
+        chord(&mut a, '#', KeyModifiers::CONTROL | KeyModifiers::ALT);
+        assert!(a.tab_counter != before);
     }
 
     /// a test never touches the person's real settings folder: a sent line is kept in the test folder
