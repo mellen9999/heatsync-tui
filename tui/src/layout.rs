@@ -876,9 +876,12 @@ fn layout_rows(
     // role badges, capped — a badge wall must not eat the line.
     crate::badgepics::lay(&mut b, m, look, mode);
     // the flame: the default heatsync mark. a picked badge takes its place (one
-    // heatsync mark per name), so it only shows without one.
+    // heatsync mark per name), so it only shows without one. it sits right against
+    // the badges, one run with them: the one gap is before the name.
     if wears_flame(m, look) {
         flame_slot(&mut b, crate::zebra::console(mode));
+    } else if !m.badges.is_empty() {
+        b.prefix(Span::raw(" "), 1);
     }
     name(&mut b, &m.user, user_color, paint);
     // the heatsync badge they picked, right after the name.
@@ -1723,6 +1726,19 @@ mod wrap_tests {
         m.platform = Platform::Kick;
         assert!(flat_row(&m, Some(&known), &[]).starts_with("bob: "));
         assert!(flat_row(&m, None, &me).starts_with("\u{1f525} bob: "));
+    }
+
+    #[test]
+    fn the_flame_sits_against_the_badges_with_one_gap_before_the_name() {
+        let mut m = msg("hi");
+        m.user = "bob".into();
+        m.badges = heatsync_core::proto::badges_from(Some(&serde_json::json!(
+            [{"name":"broadcaster","version":"1"},{"name":"subscriber","version":"0"}]
+        )));
+        let me = vec!["bob".to_string()];
+        assert_eq!(flat_row(&m, None, &me), "BS\u{1f525} bob: hi");
+        // no flame: the badges keep their own gap
+        assert_eq!(flat_row(&m, None, &[]), "BS bob: hi");
     }
 
     #[test]

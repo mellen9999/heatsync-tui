@@ -328,9 +328,6 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) {
             }
         }
     }
-    if !m.badges.is_empty() {
-        b.prefix(Span::raw(" "), 1);
-    }
 }
 
 #[cfg(test)]
