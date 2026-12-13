@@ -143,7 +143,7 @@ input.blocks_none=rien de bloqué — /blockemote <emote>, ou b sur un message e
 input.blocks_none_left=plus d'emote à bloquer sur cette ligne
 input.blocks_not_blocked={name} n'est pas bloqué — /blockedemotes les liste
 input.blocks_too_long=impossible de bloquer {name} (son adresse est trop longue)
-input.main_connecting=heatsync : récupération des emotes + connexion à {n} chaînes…
+input.main_connecting=heatsync : récupération des emotes + connexion…
 input.main_emote_hint=→ pour les emotes en image, lance dans un terminal graphique : foot (linux), windows terminal (win), wezterm (tous) — sinon les noms s'affichent en texte
 input.main_emotes_tier=heatsync : emotes = {tier}
 input.main_no_tty=heatsync-tui : pas un terminal — l'interface de chat demande un tty interactif.\nLance-le directement, ou utilise une sous-commande qui écrit sur stdout :\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel} : événements masqués
 input.hide_events_done_here={channel} : lignes d’événements masquées · v h dans son onglet de chat les ramène
 input.hide_events_undone={channel} : lignes d’événements de retour
 input.hide_events_moved={n} chaînes masquées déplacées vers ton compte
+input.hide_events_moved_one={n} chaîne masquée déplacée vers ton compte
 input.hide_events_not_yet=ce serveur heatsync ne peut pas encore masquer d'événements
 input.hide_events_no_row=pas une ligne d'événement d'une chaîne suivie
 input.talk_no_user_twitch=aucun utilisateur twitch {to}

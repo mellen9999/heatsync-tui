@@ -143,7 +143,7 @@ input.blocks_none=engelli yok — /blockemote <emote> ya da imleç modunda mesaj
 input.blocks_none_left=bu satırda engellenecek emote kalmadı
 input.blocks_not_blocked={name} engelli değil — /blockedemotes hepsini listeler
 input.blocks_too_long={name} engellenemiyor (adresi çok uzun)
-input.main_connecting=heatsync: emote'lar alınıyor + {n} kanala bağlanılıyor…
+input.main_connecting=heatsync: emote'lar alınıyor + bağlanılıyor…
 input.main_emote_hint=→ emote'ları görsel görmek için grafik destekli terminalde çalıştır: foot (linux), windows terminal (win), wezterm (hepsi) — yoksa adlar yazı olarak görünür
 input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: terminal değil — sohbet arayüzü etkileşimli bir tty ister.\nDoğrudan çalıştır ya da stdout'a yazan bir alt komut kullan:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: olaylar gizlendi
 input.hide_events_done_here={channel}: olay satırları gizlendi · sohbet sekmesinde v h onları geri getirir
 input.hide_events_undone={channel}: olay satırları geri geldi
 input.hide_events_moved={n} gizli kanal hesabına taşındı
+input.hide_events_moved_one={n} gizli kanal hesabına taşındı
 input.hide_events_not_yet=bu heatsync sunucusu henüz olayları gizleyemiyor
 input.hide_events_no_row=takip edilen bir kanalın olay satırı değil
 input.talk_no_user_twitch={to} adında twitch kullanıcısı yok

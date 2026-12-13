@@ -143,7 +143,7 @@ input.blocks_none=nincs tiltás — /blockemote <emote>, vagy b egy üzeneten ku
 input.blocks_none_left=nincs több tiltható emote ebben a sorban
 input.blocks_not_blocked={name} nincs tiltva — a /blockedemotes kilistázza őket
 input.blocks_too_long={name} nem tiltható (a címe túl hosszú)
-input.main_connecting=heatsync: emotek letöltése + csatlakozás {n} csatornához…
+input.main_connecting=heatsync: emotek letöltése + csatlakozás…
 input.main_emote_hint=→ képes emotekhez grafikus terminál kell: foot (linux), windows terminal (win), wezterm (bármi) — különben a nevek szövegként látszanak
 input.main_emotes_tier=heatsync: emotek = {tier}
 input.main_no_tty=heatsync-tui: nem terminál — a chat felülethez interaktív tty kell.\nFuttasd közvetlenül, vagy használj olyan alparancsot, ami stdoutra ír:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: események elrejtve
 input.hide_events_done_here={channel}: az eseménysorok el vannak rejtve · a csevegőlapján a v h visszahozza őket
 input.hide_events_undone={channel}: az eseménysorok visszatértek
 input.hide_events_moved={n} rejtett csatorna átkerült a fiókodba
+input.hide_events_moved_one={n} rejtett csatorna átkerült a fiókodba
 input.hide_events_not_yet=ez a heatsync-szerver még nem tud eseményeket elrejteni
 input.hide_events_no_row=nem egy követett csatorna eseménysora
 input.talk_no_user_twitch=nincs ilyen twitch felhasználó: {to}

@@ -509,10 +509,7 @@ fn build_live(
     };
     let tabs: Vec<Vec<Sub>> = tabs.into_iter().filter(|t| !t.is_empty()).collect();
 
-    eprintln!(
-        "{}",
-        trf("input.main_connecting", &[("n", &tabs.len().to_string())])
-    );
+    eprintln!("{}", tr("input.main_connecting"));
     // pick the emote tier now, while we're still a normal terminal:
     //   1. a graphics-capable emulator (sixel/kitty) → EmoteStore
     //   2. else a bare Linux console with /dev/fb0 → framebuffer tier

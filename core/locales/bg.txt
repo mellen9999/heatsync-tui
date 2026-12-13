@@ -143,7 +143,7 @@ input.blocks_none=нищо не е блокирано — /blockemote <емоу�
 input.blocks_none_left=няма още емоут за блокиране на този ред
 input.blocks_not_blocked={name} не е блокиран — /blockedemotes ги показва
 input.blocks_too_long={name} не може да се блокира (адресът му е твърде дълъг)
-input.main_connecting=heatsync: взимам емоути + свързвам {n} канала…
+input.main_connecting=heatsync: взимам емоути + свързвам се…
 input.main_emote_hint=→ за картинни емоути пусни в графичен терминал: foot (linux), windows terminal (win), wezterm (всички) — иначе имената са текст
 input.main_emotes_tier=heatsync: емоути = {tier}
 input.main_no_tty=heatsync-tui: не е терминал — чат интерфейсът иска интерактивен tty.\nПусни го директно или ползвай подкоманда, която пише в stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: събитията са скрити
 input.hide_events_done_here={channel}: редовете със събития са скрити · v h в чат таба му ги връща
 input.hide_events_undone={channel}: редовете със събития са обратно
 input.hide_events_moved={n} скрити канала преместени в акаунта ти
+input.hide_events_moved_one={n} скрит канал преместен в акаунта ти
 input.hide_events_not_yet=този heatsync сървър още не може да скрива събития
 input.hide_events_no_row=това не е събитие от следван канал
 input.talk_no_user_twitch=няма twitch потребител {to}

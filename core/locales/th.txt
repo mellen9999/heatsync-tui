@@ -143,7 +143,7 @@ input.blocks_none=ยังไม่ได้บล็อกอะไร — /bl
 input.blocks_none_left=ไม่เหลือ emote ให้บล็อกในบรรทัดนั้น
 input.blocks_not_blocked=ไม่ได้บล็อก {name} — /blockedemotes แสดงรายการ
 input.blocks_too_long=บล็อก {name} ไม่ได้ (ที่อยู่ยาวเกินไป)
-input.main_connecting=heatsync: กำลังโหลด emotes + เชื่อมต่อ {n} ช่อง…
+input.main_connecting=heatsync: กำลังโหลด emotes + เชื่อมต่อ…
 input.main_emote_hint=→ ถ้าจะดู emote เป็นรูป ให้รันใน terminal ที่แสดงกราฟิกได้: foot (linux), windows terminal (win), wezterm (ทุกระบบ) — ไม่งั้นจะแสดงเป็นชื่อ
 input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: ไม่ใช่ terminal — UI แชทต้องใช้ tty แบบโต้ตอบ\nรันตรง ๆ หรือใช้ subcommand ที่เขียนออก stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: ซ่อนเหตุการณ์แล�
 input.hide_events_done_here={channel}: ซ่อนบรรทัดเหตุการณ์แล้ว · กด v h ในแท็บแชตของช่องเพื่อเอากลับมา
 input.hide_events_undone={channel}: บรรทัดเหตุการณ์กลับมาแล้ว
 input.hide_events_moved=ย้ายช่องที่ซ่อน {n} ช่องไปยังบัญชีของคุณแล้ว
+input.hide_events_moved_one=ย้ายช่องที่ซ่อน {n} ช่องไปยังบัญชีของคุณแล้ว
 input.hide_events_not_yet=เซิร์ฟเวอร์ heatsync นี้ยังซ่อนเหตุการณ์ไม่ได้
 input.hide_events_no_row=ไม่ใช่บรรทัดเหตุการณ์ของช่องที่ติดตาม
 input.talk_no_user_twitch=ไม่พบผู้ใช้ twitch {to}

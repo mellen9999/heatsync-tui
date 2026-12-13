@@ -107,7 +107,12 @@ pub(crate) fn moved(app: &mut App, gone: Vec<(Platform, String)>) {
         .count();
     if n > 0 {
         crate::localhide::save(&app.special.local_hidden);
-        app.status = Some(trf("input.hide_events_moved", &[("n", &n.to_string())]));
+        let key = if n == 1 {
+            "input.hide_events_moved_one"
+        } else {
+            "input.hide_events_moved"
+        };
+        app.status = Some(trf(key, &[("n", &n.to_string())]));
     }
 }
 
@@ -287,6 +292,23 @@ mod tests {
         assert!(seen
             .iter()
             .all(|s| s.0 == "POST" && s.2.as_deref() == Some("hscli_SECRET")));
+    }
+
+    #[test]
+    fn one_moved_channel_is_said_in_the_singular() {
+        let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        let mut a = logged_in(&f, &[(Platform::Twitch, "amy")]);
+        merge(&a);
+        answered(&mut a);
+        assert!(a.special.local_hidden.list().is_empty());
+        assert_eq!(
+            a.status.as_deref(),
+            Some(trf("input.hide_events_moved_one", &[("n", "1")]).as_str())
+        );
+        assert_eq!(
+            a.status.as_deref(),
+            Some("1 hidden channel moved to your account")
+        );
     }
 
     #[test]

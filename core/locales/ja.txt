@@ -143,7 +143,7 @@ input.blocks_none=ブロックなし — /blockemote <emote>、またはカー�
 input.blocks_none_left=その行にブロックできる emote はもうありません
 input.blocks_not_blocked={name} はブロックされていません — /blockedemotes で一覧
 input.blocks_too_long={name} はブロックできません (アドレスが長すぎます)
-input.main_connecting=heatsync: emote を取得して {n} チャンネルに接続中…
+input.main_connecting=heatsync: emote を取得して接続中…
 input.main_emote_hint=→ 画像 emote はグラフィック対応ターミナルで: foot (linux)、windows terminal (win)、wezterm (全OS) — それ以外は名前を文字で表示
 input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: ターミナルではありません — チャット UI には対話型の tty が必要です。\n直接実行するか、stdout に出力するサブコマンドを使ってください:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: イベントを非表示にしました
 input.hide_events_done_here={channel}: イベント行を非表示にしました · チャットタブで v h を押すと戻ります
 input.hide_events_undone={channel}: イベント行を戻しました
 input.hide_events_moved=非表示の {n} チャンネルをアカウントへ移しました
+input.hide_events_moved_one=非表示の {n} チャンネルをアカウントへ移しました
 input.hide_events_not_yet=このheatsyncサーバーはまだイベントを非表示にできません
 input.hide_events_no_row=フォロー中チャンネルのイベント行ではありません
 input.talk_no_user_twitch=twitch ユーザー {to} は見つかりません

@@ -143,7 +143,7 @@ input.blocks_none=ничего не заблокировано — /blockemote <
 input.blocks_none_left=в этой строке больше нет эмоутов для блока
 input.blocks_not_blocked={name} не заблокирован — /blockedemotes покажет список
 input.blocks_too_long=нельзя заблокировать {name} (адрес слишком длинный)
-input.main_connecting=heatsync: загружаю эмоуты + подключаюсь к {n} каналам…
+input.main_connecting=heatsync: загружаю эмоуты + подключаюсь…
 input.main_emote_hint=→ для картинок-эмоутов запусти в графическом терминале: foot (linux), windows terminal (win), wezterm (любая ос) — иначе имена будут текстом
 input.main_emotes_tier=heatsync: эмоуты = {tier}
 input.main_no_tty=heatsync-tui: это не терминал — чату нужен интерактивный tty.\nЗапусти напрямую или используй подкоманду, которая пишет в stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: события скрыты
 input.hide_events_done_here={channel}: строки событий скрыты · v h во вкладке его чата вернёт их
 input.hide_events_undone={channel}: строки событий снова видны
 input.hide_events_moved={n} скрытых каналов перенесено в твой аккаунт
+input.hide_events_moved_one={n} скрытый канал перенесён в твой аккаунт
 input.hide_events_not_yet=этот сервер heatsync пока не умеет скрывать события
 input.hide_events_no_row=это не строка события отслеживаемого канала
 input.talk_no_user_twitch=нет пользователя twitch {to}

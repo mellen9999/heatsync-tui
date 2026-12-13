@@ -143,7 +143,7 @@ input.blocks_none=niets geblokkeerd — /blockemote <emote>, of b op een bericht
 input.blocks_none_left=geen emote meer om te blokkeren op die regel
 input.blocks_not_blocked={name} is niet geblokkeerd — /blockedemotes toont ze
 input.blocks_too_long=kan {name} niet blokkeren (het adres is te lang)
-input.main_connecting=heatsync: emotes ophalen + verbinden met {n} kanalen…
+input.main_connecting=heatsync: emotes ophalen + verbinden…
 input.main_emote_hint=→ voor beeld-emotes start je in een grafische terminal: foot (linux), windows terminal (win), wezterm (alle) — anders staan namen als tekst
 input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: geen terminal — de chat-ui heeft een interactieve tty nodig.\nStart het direct, of gebruik een subcommando dat naar stdout schrijft:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: gebeurtenissen verborgen
 input.hide_events_done_here={channel}: gebeurtenisregels verborgen · v h in het chattabblad haalt ze terug
 input.hide_events_undone={channel}: gebeurtenisregels terug
 input.hide_events_moved={n} verborgen kanalen verplaatst naar je account
+input.hide_events_moved_one={n} verborgen kanaal verplaatst naar je account
 input.hide_events_not_yet=deze heatsync-server kan nog geen gebeurtenissen verbergen
 input.hide_events_no_row=geen gebeurtenisregel van een gevolgd kanaal
 input.talk_no_user_twitch=geen twitch-gebruiker {to}

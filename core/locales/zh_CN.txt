@@ -143,7 +143,7 @@ input.blocks_none=没有屏蔽项 — /blockemote <emote>，或在光标模式�
 input.blocks_none_left=该行没有可屏蔽的 emote 了
 input.blocks_not_blocked={name} 未被屏蔽 — /blockedemotes 可列出
 input.blocks_too_long=无法屏蔽 {name}（地址太长）
-input.main_connecting=heatsync：正在获取 emote 并连接 {n} 个频道…
+input.main_connecting=heatsync：正在获取 emote 并连接…
 input.main_emote_hint=→ 要显示图片 emote，请在支持图形的终端中运行：foot (linux)、windows terminal (win)、wezterm（任意系统）— 否则只显示名称文字
 input.main_emotes_tier=heatsync：emote = {tier}
 input.main_no_tty=heatsync-tui：不是终端 — 聊天界面需要交互式 tty。\n请直接运行，或使用输出到 stdout 的子命令：\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}：已隐藏事件
 input.hide_events_done_here={channel}：事件行已隐藏 · 在其聊天标签页按 v h 可恢复
 input.hide_events_undone={channel}：事件行已恢复
 input.hide_events_moved=已将 {n} 个隐藏频道移到你的账号
+input.hide_events_moved_one=已将 {n} 个隐藏频道移到你的账号
 input.hide_events_not_yet=此 heatsync 服务器暂不支持隐藏事件
 input.hide_events_no_row=这不是已关注频道的事件行
 input.talk_no_user_twitch=没有 twitch 用户 {to}

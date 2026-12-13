@@ -143,7 +143,7 @@ input.blocks_none=שום דבר לא חסום — /blockemote <emote>, או b ע
 input.blocks_none_left=לא נשאר emote לחסימה בשורה הזו
 input.blocks_not_blocked={name} לא חסום — /blockedemotes מציג אותם
 input.blocks_too_long=אי אפשר לחסום את {name} (הכתובת שלו ארוכה מדי)
-input.main_connecting=heatsync: מביא emotes + מתחבר ל-{n} ערוצים…
+input.main_connecting=heatsync: מביא emotes + מתחבר…
 input.main_emote_hint=→ להצגת emotes כתמונות, הרץ בטרמינל גרפי: foot (linux), windows terminal (win), wezterm (הכול) — אחרת השמות יוצגו כטקסט
 input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: זה לא טרמינל — ממשק הצ'אט צריך tty אינטראקטיבי.\nהרץ אותו ישירות, או השתמש בתת-פקודה שכותבת ל-stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: האירועים הוסתרו
 input.hide_events_done_here={channel}: שורות האירועים הוסתרו · v h בלשונית הצ׳אט שלו מחזיר אותן
 input.hide_events_undone={channel}: שורות האירועים חזרו
 input.hide_events_moved={n} ערוצים מוסתרים הועברו לחשבון שלך
+input.hide_events_moved_one={n} ערוץ מוסתר הועבר לחשבון שלך
 input.hide_events_not_yet=שרת heatsync הזה עדיין לא יכול להסתיר אירועים
 input.hide_events_no_row=זו לא שורת אירוע של ערוץ במעקב
 input.talk_no_user_twitch=אין משתמש twitch בשם {to}

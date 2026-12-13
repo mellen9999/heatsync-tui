@@ -143,7 +143,7 @@ input.blocks_none=nic není blokováno — /blockemote <emote>, nebo b na zpráv
 input.blocks_none_left=na tom řádku už není co blokovat
 input.blocks_not_blocked={name} není blokován — /blockedemotes je vypíše
 input.blocks_too_long={name} nejde blokovat (adresa je moc dlouhá)
-input.main_connecting=heatsync: stahuji emotes + připojuji {n} kanálů…
+input.main_connecting=heatsync: stahuji emotes + připojuji se…
 input.main_emote_hint=→ pro obrázkové emotes spusť v grafickém terminálu: foot (linux), windows terminal (win), wezterm (kdekoli) — jinak se názvy zobrazí jako text
 input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: není terminál — chat UI potřebuje interaktivní tty.\nSpusť ho přímo, nebo použij podpříkaz, který píše na stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: události skryty
 input.hide_events_done_here={channel}: řádky událostí skryty · v h v jeho chatovací kartě je vrátí
 input.hide_events_undone={channel}: řádky událostí jsou zpět
 input.hide_events_moved={n} skrytých kanálů přesunuto do tvého účtu
+input.hide_events_moved_one={n} skrytý kanál přesunut do tvého účtu
 input.hide_events_not_yet=tento server heatsync zatím neumí skrývat události
 input.hide_events_no_row=to není událost sledovaného kanálu
 input.talk_no_user_twitch=žádný twitch uživatel {to}

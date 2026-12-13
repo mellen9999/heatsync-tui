@@ -143,7 +143,7 @@ input.blocks_none=nimic blocat — /blockemote <emote>, sau b pe un mesaj în mo
 input.blocks_none_left=nu a rămas niciun emote de blocat pe rândul ăsta
 input.blocks_not_blocked={name} nu e blocat — /blockedemotes le listează
 input.blocks_too_long=nu pot bloca {name} (adresa lui e prea lungă)
-input.main_connecting=heatsync: descarc emote-urile + mă conectez la {n} canale…
+input.main_connecting=heatsync: descarc emote-urile + mă conectez…
 input.main_emote_hint=→ pentru emote-uri imagine, rulează într-un terminal grafic: foot (linux), windows terminal (win), wezterm (oricare) — altfel numele apar ca text
 input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: nu e terminal — interfața de chat cere un tty interactiv.\nRulează-l direct sau folosește o subcomandă care scrie în stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: evenimente ascunse
 input.hide_events_done_here={channel}: liniile de evenimente ascunse · v h în fila lui de chat le readuce
 input.hide_events_undone={channel}: liniile de evenimente au revenit
 input.hide_events_moved={n} canale ascunse mutate în contul tău
+input.hide_events_moved_one={n} canal ascuns mutat în contul tău
 input.hide_events_not_yet=acest server heatsync nu poate ascunde încă evenimente
 input.hide_events_no_row=nu este o linie de eveniment a unui canal urmărit
 input.talk_no_user_twitch=niciun utilizator twitch {to}

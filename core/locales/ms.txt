@@ -143,7 +143,7 @@ input.blocks_none=tiada yang disekat — /blockemote <emote>, atau b pada mesej 
 input.blocks_none_left=tiada emote lagi untuk disekat pada baris itu
 input.blocks_not_blocked={name} tidak disekat — /blockedemotes senaraikannya
 input.blocks_too_long=tak dapat sekat {name} (alamatnya terlalu panjang)
-input.main_connecting=heatsync: ambil emote + sambung ke {n} saluran…
+input.main_connecting=heatsync: ambil emote + menyambung…
 input.main_emote_hint=→ untuk emote imej, jalankan dalam terminal grafik: foot (linux), windows terminal (win), wezterm (semua) — jika tak, nama dipaparkan sebagai teks
 input.main_emotes_tier=heatsync: emote = {tier}
 input.main_no_tty=heatsync-tui: bukan terminal — UI sembang perlukan tty interaktif.\nJalankan terus, atau guna subarahan yang menulis ke stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: acara disembunyikan
 input.hide_events_done_here={channel}: baris acara disembunyikan · v h dalam tab sembangnya memulihkannya
 input.hide_events_undone={channel}: baris acara kembali
 input.hide_events_moved={n} saluran tersembunyi dipindahkan ke akaun anda
+input.hide_events_moved_one={n} saluran tersembunyi dipindahkan ke akaun anda
 input.hide_events_not_yet=pelayan heatsync ini belum boleh menyembunyikan acara
 input.hide_events_no_row=bukan baris acara saluran yang diikuti
 input.talk_no_user_twitch=tiada pengguna twitch {to}

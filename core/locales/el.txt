@@ -143,7 +143,7 @@ input.blocks_none=τίποτα μπλοκαρισμένο — /blockemote <emote
 input.blocks_none_left=δεν έμεινε emote για μπλοκ σε αυτή τη γραμμή
 input.blocks_not_blocked=το {name} δεν είναι μπλοκαρισμένο — το /blockedemotes τα δείχνει
 input.blocks_too_long=δεν μπλοκάρεται το {name} (η διεύθυνσή του είναι πολύ μεγάλη)
-input.main_connecting=heatsync: λήψη emotes + σύνδεση σε {n} κανάλια…
+input.main_connecting=heatsync: λήψη emotes + σύνδεση…
 input.main_emote_hint=→ για emotes-εικόνες, τρέξε σε τερματικό γραφικών: foot (linux), windows terminal (win), wezterm (όλα) — αλλιώς τα ονόματα φαίνονται ως κείμενο
 input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: δεν είναι τερματικό — το περιβάλλον συνομιλίας θέλει διαδραστικό tty.\nτρέξ' το απευθείας, ή χρησιμοποίησε υποεντολή που γράφει στο stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: τα γεγονότα αποκρύφθηκαν
 input.hide_events_done_here={channel}: οι γραμμές συμβάντων κρύφτηκαν · v h στην καρτέλα συνομιλίας τις επαναφέρει
 input.hide_events_undone={channel}: οι γραμμές συμβάντων επανήλθαν
 input.hide_events_moved={n} κρυμμένα κανάλια μεταφέρθηκαν στον λογαριασμό σου
+input.hide_events_moved_one={n} κρυμμένο κανάλι μεταφέρθηκε στον λογαριασμό σου
 input.hide_events_not_yet=αυτός ο διακομιστής heatsync δεν μπορεί ακόμα να κρύψει γεγονότα
 input.hide_events_no_row=δεν είναι γραμμή γεγονότος ακολουθούμενου καναλιού
 input.talk_no_user_twitch=δεν υπάρχει χρήστης twitch {to}

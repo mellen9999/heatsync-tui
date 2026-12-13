@@ -143,7 +143,7 @@ input.blocks_none=沒有封鎖項目 — /blockemote <emote>，或在游標模�
 input.blocks_none_left=該行沒有可封鎖的 emote 了
 input.blocks_not_blocked={name} 未被封鎖 — /blockedemotes 可列出
 input.blocks_too_long=無法封鎖 {name}（位址太長）
-input.main_connecting=heatsync：正在取得 emote 並連線 {n} 個頻道…
+input.main_connecting=heatsync：正在取得 emote 並連線…
 input.main_emote_hint=→ 要顯示圖片 emote，請在支援圖形的終端機中執行：foot (linux)、windows terminal (win)、wezterm（任何系統）— 否則只顯示名稱文字
 input.main_emotes_tier=heatsync：emote = {tier}
 input.main_no_tty=heatsync-tui：不是終端機 — 聊天介面需要互動式 tty。\n請直接執行，或使用輸出到 stdout 的子命令：\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}：已隱藏事件
 input.hide_events_done_here={channel}：事件列已隱藏 · 在其聊天分頁按 v h 可恢復
 input.hide_events_undone={channel}：事件列已恢復
 input.hide_events_moved=已將 {n} 個隱藏頻道移到你的帳號
+input.hide_events_moved_one=已將 {n} 個隱藏頻道移到你的帳號
 input.hide_events_not_yet=此 heatsync 伺服器暫不支援隱藏事件
 input.hide_events_no_row=這不是已追蹤頻道的事件行
 input.talk_no_user_twitch=沒有 twitch 使用者 {to}

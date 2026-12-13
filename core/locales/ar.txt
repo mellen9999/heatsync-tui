@@ -143,7 +143,7 @@ input.blocks_none=لا شيء محظور — /blockemote <emote>، أو b على
 input.blocks_none_left=لا emote متبقٍ للحظر في هذا السطر
 input.blocks_not_blocked={name} غير محظور — /blockedemotes يعرضها
 input.blocks_too_long=لا يمكن حظر {name} (عنوانه طويل جدًا)
-input.main_connecting=heatsync: جارٍ جلب emotes + الاتصال بـ {n} قناة…
+input.main_connecting=heatsync: جارٍ جلب emotes + الاتصال…
 input.main_emote_hint=→ لعرض emotes كصور، شغّل في طرفية رسومية: foot (linux)، windows terminal (win)، wezterm (أي نظام) — وإلا تظهر الأسماء نصًا
 input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: ليست طرفية — واجهة الدردشة تحتاج tty تفاعليًا.\nشغّله مباشرة، أو استخدم أمرًا فرعيًا يكتب إلى stdout:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: تم إخفاء أحداث القناة
 input.hide_events_done_here={channel}: أُخفيت أسطر الأحداث · اضغط v h في تبويب دردشتها لإعادتها
 input.hide_events_undone={channel}: عادت أسطر الأحداث
 input.hide_events_moved=نُقلت {n} قنوات مخفية إلى حسابك
+input.hide_events_moved_one=نُقلت {n} قناة مخفية إلى حسابك
 input.hide_events_not_yet=خادم heatsync هذا لا يدعم إخفاء الأحداث بعد
 input.hide_events_no_row=هذا ليس سطر حدث من قناة متابَعة
 input.talk_no_user_twitch=لا مستخدم twitch باسم {to}

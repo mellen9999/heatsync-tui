@@ -143,7 +143,7 @@ input.blocks_none=ei mitään estettynä — /blockemote <emote>, tai b viestill
 input.blocks_none_left=tällä rivillä ei ole enää estettävää emotea
 input.blocks_not_blocked={name} ei ole estetty — /blockedemotes listaa ne
 input.blocks_too_long=kohdetta {name} ei voi estää (osoite on liian pitkä)
-input.main_connecting=heatsync: haetaan emotet + yhdistetään {n} kanavaan…
+input.main_connecting=heatsync: haetaan emotet + yhdistetään…
 input.main_emote_hint=→ kuva-emotet vaativat grafiikkaterminaalin: foot (linux), windows terminal (win), wezterm (kaikki) — muuten nimet näkyvät tekstinä
 input.main_emotes_tier=heatsync: emotet = {tier}
 input.main_no_tty=heatsync-tui: ei terminaali — chat-ui tarvitsee interaktiivisen ttyn.\nAja se suoraan tai käytä alikomentoa, joka kirjoittaa stdoutiin:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: tapahtumat piilotettu
 input.hide_events_done_here={channel}: tapahtumarivit piilotettu · v h sen chat-välilehdellä palauttaa ne
 input.hide_events_undone={channel}: tapahtumarivit takaisin
 input.hide_events_moved={n} piilotettua kanavaa siirretty tilillesi
+input.hide_events_moved_one={n} piilotettu kanava siirretty tilillesi
 input.hide_events_not_yet=tämä heatsync-palvelin ei vielä osaa piilottaa tapahtumia
 input.hide_events_no_row=ei seuratun kanavan tapahtumarivi
 input.talk_no_user_twitch=ei twitch-käyttäjää {to}

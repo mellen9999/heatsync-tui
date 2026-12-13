@@ -143,7 +143,7 @@ input.blocks_none=कुछ ब्लॉक नहीं — /blockemote <emote>
 input.blocks_none_left=उस line में ब्लॉक करने को कोई emote नहीं बचा
 input.blocks_not_blocked={name} ब्लॉक नहीं है — /blockedemotes से सूची देखो
 input.blocks_too_long={name} ब्लॉक नहीं कर सकते (address बहुत लंबा है)
-input.main_connecting=heatsync: emotes ला रहे हैं + {n} चैनलों से जुड़ रहे हैं…
+input.main_connecting=heatsync: emotes ला रहे हैं + जुड़ रहे हैं…
 input.main_emote_hint=→ image emotes के लिए graphics terminal में चलाओ: foot (linux), windows terminal (win), wezterm (कोई भी) — वरना नाम टेक्स्ट में दिखेंगे
 input.main_emotes_tier=heatsync: emotes = {tier}
 input.main_no_tty=heatsync-tui: terminal नहीं है — चैट UI को interactive tty चाहिए।\nसीधे चलाओ, या stdout पर लिखने वाला subcommand इस्तेमाल करो:\n\n{usage}
@@ -249,6 +249,7 @@ input.hide_events_done={channel}: इवेंट छिपाए गए
 input.hide_events_done_here={channel}: इवेंट लाइनें छिपाई गईं · इसके चैट टैब में v h उन्हें वापस लाता है
 input.hide_events_undone={channel}: इवेंट लाइनें वापस
 input.hide_events_moved={n} छिपे चैनल आपके खाते में भेजे गए
+input.hide_events_moved_one={n} छिपा चैनल आपके खाते में भेजा गया
 input.hide_events_not_yet=यह heatsync सर्वर अभी इवेंट छिपा नहीं सकता
 input.hide_events_no_row=यह फ़ॉलो किए गए चैनल की इवेंट लाइन नहीं है
 input.talk_no_user_twitch=twitch यूज़र {to} नहीं मिला
