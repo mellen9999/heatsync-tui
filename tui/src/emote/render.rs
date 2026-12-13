@@ -119,6 +119,9 @@ pub(crate) const MAX_FRAMES: usize = 120;
 /// total encoded frames held across all emotes; the LRU trims past this. also
 /// caps how many image ids live in a kitty terminal at once.
 const MAX_LIVE_FRAMES: usize = 6000;
+/// and their bytes: a frame is ~7KB on an everyday font, but grows with the cell (a big font on a 4k
+/// screen makes it several times that), so the frame count alone would let memory run to 100s of MB.
+const MAX_LIVE_BYTES: usize = 48 << 20;
 /// picture fetchers: downloads at once, about what a browser opens to one host. the cpu half of a
 /// load runs on a few builders apart (see `EmoteStore::new`).
 pub(crate) const LOADERS: usize = 8;
@@ -159,6 +162,22 @@ struct Anim {
     shown: Cell<usize>,
     /// LRU stamp, bumped whenever the draw path touches this emote.
     used: Cell<u64>,
+    /// what its frames hold, encoded (see `frame_bytes`).
+    bytes: usize,
+}
+
+/// what one encoded frame holds in memory: the escape the terminal is sent.
+fn frame_bytes(f: &FrameProto) -> usize {
+    match (&f.kitty, &f.proto) {
+        (Some(k), _) => k.bytes(),
+        (None, Protocol::Sixel(s)) => s.data.len(),
+        (None, Protocol::ITerm2(i)) => i.data.len(),
+        // half blocks: a few bytes a cell
+        (None, p) => {
+            let a = p.area();
+            usize::from(a.width) * usize::from(a.height) * 32
+        }
+    }
 }
 
 enum Entry {
@@ -232,6 +251,7 @@ pub struct EmoteStore {
     /// visible emote is exactly the name↔image flicker we removed).
     frame_mark: Cell<u64>,
     live_frames: usize,
+    live_bytes: usize,
     /// sixel placements queued by this draw (see blit.rs).
     blit: RefCell<Blitter>,
     /// kitty uploads this draw needs the terminal to have before the frame's cells arrive.
@@ -380,6 +400,7 @@ impl EmoteStore {
             lru: Cell::new(0),
             frame_mark: Cell::new(0),
             live_frames: 0,
+            live_bytes: 0,
             blit: RefCell::new(Blitter::default()),
             uploads: RefCell::new(Vec::new()),
         })
@@ -483,19 +504,24 @@ impl EmoteStore {
             };
             let entry = match d.built {
                 Some(b) if !b.frames.is_empty() => {
+                    let bytes = b.frames.iter().map(frame_bytes).sum();
                     self.live_frames += b.frames.len();
+                    self.live_bytes += bytes;
                     Entry::Ready(Anim {
                         frames: b.frames,
                         w_cells: b.w_cells,
                         total_ms: b.total_ms,
                         shown: Cell::new(0),
                         used: Cell::new(stamp),
+                        bytes,
                     })
                 }
                 _ => Entry::Failed(super::retry::Failed::again(fails, now)),
             };
             if let Some(Entry::Ready(old)) = self.cache.insert(d.key, entry) {
-                self.live_frames -= old.frames.len(); // a re-request replacing itself
+                // a re-request replacing itself
+                self.live_frames -= old.frames.len();
+                self.live_bytes -= old.bytes;
             }
             loaded = true;
         }
@@ -511,8 +537,12 @@ impl EmoteStore {
     /// a reload of something the user is looking at, which flashes its name
     /// while the image rebuilds. the soft cap can therefore be exceeded by at
     /// most one screenful.
+    fn over(&self) -> bool {
+        self.live_frames > MAX_LIVE_FRAMES || self.live_bytes > MAX_LIVE_BYTES
+    }
+
     fn evict(&mut self) {
-        if self.live_frames <= MAX_LIVE_FRAMES {
+        if !self.over() {
             return;
         }
         let mark = self.frame_mark.get();
@@ -526,11 +556,12 @@ impl EmoteStore {
             .collect();
         aged.sort_unstable_by_key(|(used, _)| *used);
         for (_, key) in aged {
-            if self.live_frames <= MAX_LIVE_FRAMES {
+            if !self.over() {
                 break;
             }
             if let Some(Entry::Ready(a)) = self.cache.remove(&key) {
                 self.live_frames -= a.frames.len();
+                self.live_bytes -= a.bytes;
             }
         }
     }
@@ -1728,7 +1759,13 @@ fn encode(
             SixelWrap::Bare => {}
         }
         let kitty = match picker.protocol_type() {
-            ProtocolType::Kitty => Some(KittyPic::from_protocol(&proto, w_cells, rows)?),
+            ProtocolType::Kitty => {
+                let k = KittyPic::from_protocol(&proto, w_cells, rows)?;
+                // the cells draw it from here on: the crate's own copy of the upload would only
+                // double what the frame holds
+                proto = Protocol::Halfblocks(Default::default());
+                Some(k)
+            }
             _ => None,
         };
         let delay_ms = (*delay_ms).max(MIN_DELAY_MS);
@@ -1798,6 +1835,7 @@ impl EmoteStore {
             lru: Cell::new(0),
             frame_mark: Cell::new(0),
             live_frames: 0,
+            live_bytes: 0,
             blit: RefCell::new(Blitter::default()),
             uploads: RefCell::new(Vec::new()),
         }
@@ -1829,7 +1867,9 @@ impl EmoteStore {
             SixelWrap::Bare,
         )
         .expect("a flat square encodes");
+        let bytes = built.frames.iter().map(frame_bytes).sum();
         self.live_frames += built.frames.len();
+        self.live_bytes += bytes;
         self.cache.insert(
             key.to_string(),
             Entry::Ready(Anim {
@@ -1838,6 +1878,7 @@ impl EmoteStore {
                 total_ms: built.total_ms,
                 shown: Cell::new(0),
                 used: Cell::new(0),
+                bytes,
             }),
         );
     }
@@ -1853,7 +1894,9 @@ impl EmoteStore {
             })
             .collect::<Vec<_>>();
         let total_ms = delays.iter().map(|d| (*d).max(MIN_DELAY_MS) as u64).sum();
+        let bytes = frames.iter().map(frame_bytes).sum();
         self.live_frames += frames.len();
+        self.live_bytes += bytes;
         self.cache.insert(
             key.to_string(),
             Entry::Ready(Anim {
@@ -1862,6 +1905,7 @@ impl EmoteStore {
                 total_ms,
                 shown: Cell::new(0),
                 used: Cell::new(0),
+                bytes,
             }),
         );
     }
@@ -2722,6 +2766,53 @@ mod tests {
     }
 
     // ---- cdn size tiers --------------------------------------------------
+
+    #[test]
+    fn held_pictures_are_bounded_by_their_bytes_and_the_ones_on_screen_stay() {
+        let mut s = EmoteStore::test_store(8, 16);
+        let third = MAX_LIVE_BYTES / 3 + 1;
+        for (k, used) in [("a", 1), ("b", 2), ("c", 3), ("d", 10)] {
+            s.test_ready(k, 2, &[100]);
+            if let Some(Entry::Ready(a)) = s.cache.get_mut(k) {
+                a.bytes = third;
+                a.used.set(used);
+            }
+        }
+        s.live_bytes = 4 * third;
+        // "d" was drawn in the last frame
+        s.frame_mark.set(5);
+        s.evict();
+        assert!(s.live_bytes <= MAX_LIVE_BYTES);
+        let held = |s: &EmoteStore, k: &str| s.cache.contains_key(k);
+        assert!(!held(&s, "a") && !held(&s, "b"), "the oldest go first");
+        assert!(held(&s, "c") && held(&s, "d"));
+        // over the budget with everything on screen: nothing is taken from under the viewer
+        s.live_bytes = 4 * third;
+        s.frame_mark.set(0);
+        s.evict();
+        assert!(held(&s, "c") && held(&s, "d"));
+    }
+
+    #[test]
+    fn a_kitty_frame_holds_its_upload_once() {
+        #[allow(deprecated)]
+        let mut p = Picker::from_fontsize((8, 16));
+        p.set_protocol_type(ProtocolType::Kitty);
+        let built = encode(
+            &p,
+            test_frames(&[100, 100]),
+            EMOTE_H,
+            false,
+            SixelWrap::Bare,
+        )
+        .expect("a kitty frame");
+        for f in &built.frames {
+            let k = f.kitty.as_ref().expect("its cells");
+            assert!(k.bytes() > 0);
+            assert!(matches!(f.proto, Protocol::Halfblocks(_)), "no second copy");
+            assert_eq!(frame_bytes(f), k.bytes());
+        }
+    }
 
     #[test]
     fn a_picture_that_failed_to_load_is_asked_for_again_after_a_wait() {

@@ -40,6 +40,11 @@ pub struct KittyPic {
 impl KittyPic {
     /// take the upload and the id out of what ratatui-image wrote for this frame, once, when it is
     /// built. `None` when the shape is not the one expected (the picture then falls back to the name).
+    /// what it holds in memory: its upload.
+    pub fn bytes(&self) -> usize {
+        self.transmit.len()
+    }
+
     pub fn from_protocol(proto: &Protocol, cols: u16, rows: u16) -> Option<KittyPic> {
         if cols == 0
             || rows == 0
