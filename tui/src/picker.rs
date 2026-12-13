@@ -104,27 +104,72 @@ pub(crate) fn entry_of(s: &http::LiveStream) -> Option<Entry> {
         _ if !heatsync_core::tablegs::value_ok(platform, &login) => return None,
         _ => login,
     };
-    let info = match (s.category.is_empty(), s.title.is_empty()) {
-        (false, false) => format!("{} · {}", s.category, s.title),
-        (false, true) => s.category.clone(),
+    // youtube's api hands its titles and names html-escaped (`&amp;`); they read as written
+    let title = match platform {
+        Platform::Youtube => unescape(&s.title),
         _ => s.title.clone(),
+    };
+    let info = match (s.category.is_empty(), title.is_empty()) {
+        (false, false) => format!("{} · {}", s.category, title),
+        (false, true) => s.category.clone(),
+        _ => title,
     };
     // the shown words come from the platforms: one line, no control or bidi characters
     let one_line = |t: &str| sanitize::clean(&t.split_whitespace().collect::<Vec<_>>().join(" "));
     let shown = match platform {
         // a youtube row's username is its lowercased channel id; the channel's own name reads
-        Platform::Youtube if !s.display_name.trim().is_empty() => &s.display_name,
-        _ if s.username.is_empty() => &s.platform,
-        _ => &s.username,
+        Platform::Youtube if !s.display_name.trim().is_empty() => unescape(&s.display_name),
+        _ if s.username.is_empty() => s.platform.clone(),
+        _ => s.username.clone(),
     };
     Some(Entry {
         section: Section::Top,
         platform,
         name,
-        display: one_line(shown),
+        display: one_line(&shown),
         viewers: Some(s.viewer_count),
         info: one_line(&info),
     })
+}
+
+/// html's character references as text, in one pass (`&amp;lt;` is `&lt;`, never `<`); one that
+/// names no character stays as it was.
+fn unescape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let named = rest.find(';').filter(|&end| end <= 10).and_then(|end| {
+            let c = match &rest[1..end] {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('\u{22}'), // a double quote, spelled so i18n's key scan keeps its quotes paired
+                "apos" => Some('\''),
+                n => n
+                    .strip_prefix("#x")
+                    .or_else(|| n.strip_prefix("#X"))
+                    .map(|h| u32::from_str_radix(h, 16))
+                    .or_else(|| n.strip_prefix('#').map(str::parse))
+                    .and_then(Result::ok)
+                    .and_then(char::from_u32),
+            }?;
+            Some((c, end))
+        });
+        match named {
+            Some((c, end)) => {
+                out.push(c);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// blocking — run it on a thread. `mine` is every twitch/kick source in the
@@ -766,6 +811,39 @@ mod tests {
             Action::Join(s) => assert_eq!(s, "yt:VID123"),
             _ => panic!("expected join"),
         }
+    }
+
+    #[test]
+    fn a_youtube_title_reads_as_written_not_html_escaped() {
+        assert_eq!(
+            unescape("live score &amp; commentary"),
+            "live score & commentary"
+        );
+        assert_eq!(
+            unescape("it&#39;s &quot;on&quot; &lt;3 &#x1F525;"),
+            "it's \u{22}on\u{22} <3 🔥"
+        );
+        assert_eq!(unescape("&amp;lt; once"), "&lt; once");
+        for kept in [
+            "a & b",
+            "&",
+            "&;",
+            "&nbspx;",
+            "&#xZZ;",
+            "&#1114112;",
+            "&amp",
+            "&verylongname;",
+        ] {
+            assert_eq!(unescape(kept), kept);
+        }
+        let row = |platform: &str| {
+            let v = serde_json::json!({"platform": platform, "username": "somechannel",
+                "videoId": "dQw4w9WgXcQ", "title": "q&amp;a &#27;[31m", "viewerCount": 5});
+            entry_of(&serde_json::from_value(v).unwrap()).unwrap().info
+        };
+        // decoded, and what the decoding made is cleaned like any other word
+        assert_eq!(row("youtube"), "q&a [31m");
+        assert_eq!(row("twitch"), "q&amp;a &#27;[31m");
     }
 
     #[test]

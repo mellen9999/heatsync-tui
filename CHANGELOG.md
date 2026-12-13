@@ -34,6 +34,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - a badge with no picture in that channel shows its letter without an empty gap after it
 - an emote keeps the space before it instead of touching the word it follows
 - signed out on a narrow terminal, the footer keeps `? keys` and the connection dot: the "not logged in" note gets shorter instead, never cutting the login command in half
+- youtube stream titles and channel names in the `o` list and `top` read as written: `q&a`, not `q&amp;a`
 - a name or title cut short in the `o` list or `top` always ends in `…`, also beside a wide character or an accent, and never runs a column past the edge
 - the line left above your prompt after quitting no longer says "connecting to 1 channels" (or 0 on a first run); one hidden channel moved to your account is said as one
 
