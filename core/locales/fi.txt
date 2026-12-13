@@ -22,6 +22,7 @@ cli.login_what=en tunne sanaa "{word}" — käytä twitch tai kick, tai ei mitä
 cli.no_account_tools=ei whispereitä, dm:iä tai mainintoja — aja `heatsync-tui login` uudelleen ja valitse tili
 cli.no_logs=ei lokeja kanavalle {name} päivältä {date}
 cli.no_matches=ei osumia haulle {query}
+cli.no_matches_since=ei osumia haulle {query} {date} lähtien
 cli.no_mod_tools=ei mod-työkaluja — aja `heatsync-tui login` uudelleen ja valitse mod
 cli.nothing_hot=ei mitään kuumaa viimeiseen {hours} h aikana
 cli.not_logged_in=ei kirjautunut

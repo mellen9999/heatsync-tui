@@ -22,6 +22,7 @@ cli.login_what=не знаю "{word}" — укажи twitch или kick, а дл
 cli.no_account_tools=нет шёпотов, лички и упоминаний — запусти `heatsync-tui login` снова и отметь аккаунт
 cli.no_logs=нет логов для {name} за {date}
 cli.no_matches=нет совпадений для {query}
+cli.no_matches_since=нет совпадений для {query} с {date}
 cli.no_mod_tools=нет мод-инструментов — запусти `heatsync-tui login` снова и отметь мод
 cli.nothing_hot=ничего горячего за последние {hours}ч
 cli.not_logged_in=не выполнен вход

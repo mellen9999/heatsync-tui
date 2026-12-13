@@ -22,6 +22,7 @@ cli.login_what=δεν ξέρω το "{word}" — χρησιμοποίησε twit
 cli.no_account_tools=χωρίς whispers, dms ή αναφορές — τρέξε ξανά `heatsync-tui login` και τσέκαρε account
 cli.no_logs=δεν υπάρχουν logs για {name} στις {date}
 cli.no_matches=κανένα αποτέλεσμα για {query}
+cli.no_matches_since=κανένα αποτέλεσμα για {query} από {date}
 cli.no_mod_tools=χωρίς εργαλεία mod — τρέξε ξανά `heatsync-tui login` και τσέκαρε mod
 cli.nothing_hot=τίποτα δημοφιλές στις τελευταίες {hours}ω
 cli.not_logged_in=δεν έχεις συνδεθεί

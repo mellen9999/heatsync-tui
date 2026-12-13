@@ -6,6 +6,7 @@ use std::io::{BufRead, IsTerminal, Write};
 use std::time::{Duration, Instant};
 
 use heatsync_core::i18n::{tr, trf};
+use heatsync_core::sanitize::clean;
 use heatsync_core::Platform;
 
 use crate::config;
@@ -48,8 +49,7 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
     match http::channel_log(name, &from, &to, 100) {
         Some(page) if page.results.iter().any(|m| mine(&m)) => {
             for m in page.results.iter().filter(mine) {
-                let who = m.display_name.as_deref().unwrap_or(&m.username);
-                println!("{}  {}: {}", short_ts(&m.timestamp), who, m.message);
+                println!("{}", log_row(m));
             }
         }
         Some(_) => eprintln!("{}", trf("cli.no_logs", &[("name", name), ("date", date)])),
@@ -59,6 +59,43 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+// a printed row goes straight to the terminal and every word in it is the archive's: one clean
+// pass over the whole row, so no escape sequence a chatter typed reaches the terminal
+
+fn log_row(m: &http::ArchiveMsg) -> String {
+    let who = m.display_name.as_deref().unwrap_or(&m.username);
+    clean(&format!(
+        "{}  {}: {}",
+        short_ts(&m.timestamp),
+        who,
+        m.message
+    ))
+}
+
+/// a search spans days, so its rows carry the date as well as the time.
+fn search_row(m: &http::ArchiveMsg) -> String {
+    let who = m.display_name.as_deref().unwrap_or(&m.username);
+    let day = m.timestamp.get(..10).filter(|d| is_date(d));
+    clean(&format!(
+        "{}{}  [{}/{}] {}: {}",
+        day.map(|d| format!("{d} ")).unwrap_or_default(),
+        short_ts(&m.timestamp),
+        m.platform,
+        m.channel,
+        who,
+        m.message
+    ))
+}
+
+fn hot_row(m: &http::HotMsg) -> String {
+    let who = m.display_name.as_deref().unwrap_or(&m.username);
+    let subj = m.subject.as_deref().unwrap_or("");
+    clean(&format!(
+        "{:>6.0}  (peak {:>6.0})  {}: {} {}",
+        m.heat, m.max_heat, who, m.content, subj
+    ))
 }
 
 /// `2026-12-12`: four digits, two, two.
@@ -84,27 +121,121 @@ pub fn search(args: &[String]) -> std::io::Result<()> {
         }
     };
     let channel = args.get(1).map(|s| split_channel(s).1);
-    match http::search(q, channel, 50) {
-        Some(page) if !page.results.is_empty() => {
-            for m in &page.results {
-                let who = m.display_name.as_deref().unwrap_or(&m.username);
-                println!(
-                    "{}  [{}/{}] {}: {}",
-                    short_ts(&m.timestamp),
-                    m.platform,
-                    m.channel,
-                    who,
-                    m.message
-                );
-            }
+    let query = format!("{q:?}");
+    // each page takes the archive a few seconds: on a terminal the oldest day looked at so far
+    // stands on one line that the next row or the answer replaces
+    let tty = std::io::stderr().is_terminal();
+    let waiting = std::cell::Cell::new(false);
+    let clear = || {
+        if waiting.replace(false) {
+            eprint!("\r\x1b[K");
         }
-        Some(_) => eprintln!("{}", trf("cli.no_matches", &[("query", &format!("{q:?}"))])),
-        None => {
+    };
+    let walked = walk_search(
+        |limit, cursor| http::search(q, channel, limit, cursor),
+        |m| {
+            clear();
+            println!("{}", search_row(m));
+        },
+        |since| {
+            if tty {
+                eprint!("\r\x1b[K{since} …");
+                waiting.set(true);
+            }
+        },
+    );
+    clear();
+    match walked {
+        Walked::Found => {}
+        Walked::Nothing { since: Some(date) } => eprintln!(
+            "{}",
+            trf(
+                "cli.no_matches_since",
+                &[("query", &query), ("date", &date)]
+            )
+        ),
+        Walked::Nothing { since: None } => {
+            eprintln!("{}", trf("cli.no_matches", &[("query", &query)]))
+        }
+        Walked::Failed => {
             eprintln!("{}", tr("cli.request_failed"));
             std::process::exit(1);
         }
     }
     Ok(())
+}
+
+/// the most rows a search prints.
+const SEARCH_ROWS: u32 = 50;
+/// the most pages one search asks for: the archive allows 30 searches at once, then one every 2s
+const SEARCH_PAGES: usize = 12;
+/// a cursor past this is not one the archive hands out
+const CURSOR_MAX: usize = 200;
+
+#[derive(Debug, PartialEq)]
+enum Walked {
+    Found,
+    /// nothing, with the oldest day looked at when the walk stopped before the archive ran out
+    Nothing {
+        since: Option<String>,
+    },
+    Failed,
+}
+
+/// the archive answers a search a stretch of days at a time, newest first, with a cursor for the
+/// rest. one page can hold nothing while older days hold the word, so the walk follows the cursor
+/// until the rows fill, the archive runs out, or the page budget is spent. rows are handed to
+/// `each` as they come, so a slow walk prints as it goes.
+fn walk_search(
+    mut ask: impl FnMut(u32, Option<&str>) -> Option<http::ArchivePage>,
+    mut each: impl FnMut(&http::ArchiveMsg),
+    mut looked: impl FnMut(&str),
+) -> Walked {
+    let mut cursor: Option<String> = None;
+    let mut shown = 0u32;
+    let mut since = None;
+    for page_no in 0..SEARCH_PAGES {
+        let Some(page) = ask(SEARCH_ROWS - shown, cursor.as_deref()) else {
+            return match (shown, page_no) {
+                (0, 0) => Walked::Failed,
+                (0, _) => Walked::Nothing { since },
+                _ => Walked::Found,
+            };
+        };
+        for m in page.results.iter().take((SEARCH_ROWS - shown) as usize) {
+            each(m);
+            shown += 1;
+        }
+        let from = page.coverage.and_then(|c| c.scanned_from);
+        if let Some(d) = from
+            .as_deref()
+            .and_then(|f| f.get(..10))
+            .filter(|d| is_date(d))
+        {
+            looked(d);
+            since = Some(d.to_string());
+        }
+        match page.next_cursor {
+            // the archive has no more: "nothing" is the whole answer
+            None => {
+                since = None;
+                break;
+            }
+            Some(next)
+                if shown < SEARCH_ROWS
+                    && next.len() <= CURSOR_MAX
+                    && cursor.as_deref() != Some(next.as_str()) =>
+            {
+                cursor = Some(next)
+            }
+            Some(_) => break,
+        }
+    }
+    if shown > 0 {
+        Walked::Found
+    } else {
+        Walked::Nothing { since }
+    }
 }
 
 /// `heatsync hot [hours]` — hottest posts, with real heat scores.
@@ -115,12 +246,7 @@ pub fn hot(args: &[String]) -> std::io::Result<()> {
     match http::hot(25, hours) {
         Some(page) if !page.hot().is_empty() => {
             for m in page.hot() {
-                let who = m.display_name.as_deref().unwrap_or(&m.username);
-                let subj = m.subject.as_deref().unwrap_or("");
-                println!(
-                    "{:>6.0}  (peak {:>6.0})  {}: {} {}",
-                    m.heat, m.max_heat, who, m.content, subj
-                );
+                println!("{}", hot_row(m));
             }
         }
         Some(_) => eprintln!(
@@ -219,7 +345,7 @@ fn finish_login(
 }
 
 fn account_name(me: &serde_json::Value) -> String {
-    let s = |v: &serde_json::Value| v.as_str().map(str::to_string);
+    let s = |v: &serde_json::Value| v.as_str().map(clean);
     s(&me["user"]["display_name"])
         .or_else(|| s(&me["user"]["username"]))
         .unwrap_or_else(|| "?".into())
@@ -290,7 +416,8 @@ pub(crate) fn open_browser(url: &str) {
 
 /// who is logged in and what each platform lets them do. never the token.
 fn print_me(me: &serde_json::Value, base: &str, link_hints: bool) {
-    let s = |v: &serde_json::Value| v.as_str().map(str::to_string);
+    // the server's words reach the terminal: no control characters in them
+    let s = |v: &serde_json::Value| v.as_str().map(clean);
     println!("  {}   {}", tr("cli.lbl_account"), account_name(me));
     let scopes: Vec<String> = me["scopes"]
         .as_array()
@@ -345,7 +472,10 @@ fn print_me(me: &serde_json::Value, base: &str, link_hints: bool) {
 fn print_kick(me: &serde_json::Value, base: &str) {
     let k = &me["kick"];
     if k["linked"].as_bool() == Some(true) {
-        println!("  kick      {}", k["login"].as_str().unwrap_or_default());
+        println!(
+            "  kick      {}",
+            clean(k["login"].as_str().unwrap_or_default())
+        );
     } else {
         println!(
             "  kick      {}",
@@ -1024,6 +1154,143 @@ fn paint_test(fb: crate::emote::fbdev::Framebuffer, xres: u32, yres: u32, line_l
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn page(rows: usize, next: Option<&str>, from: Option<&str>) -> http::ArchivePage {
+        let row = serde_json::json!({"platform": "twitch", "channel": "c", "username": "u",
+            "message": "m", "timestamp": "2026-12-12T10:20:30Z"});
+        serde_json::from_value(serde_json::json!({
+            "results": vec![row; rows], "next_cursor": next,
+            "coverage": {"scannedFrom": from},
+        }))
+        .unwrap()
+    }
+
+    /// pages answered in order; the cursors and limits asked with, and the rows printed
+    fn walk(pages: Vec<Option<http::ArchivePage>>) -> (Walked, Vec<(u32, Option<String>)>, usize) {
+        let mut pages = pages.into_iter();
+        let mut asked = Vec::new();
+        let mut printed = 0;
+        let w = walk_search(
+            |limit, cursor| {
+                asked.push((limit, cursor.map(str::to_string)));
+                pages.next().flatten()
+            },
+            |_| printed += 1,
+            |_| {},
+        );
+        (w, asked, printed)
+    }
+
+    #[test]
+    fn a_search_reads_on_past_empty_days_until_it_finds_the_word() {
+        let (w, asked, printed) = walk(vec![
+            Some(page(0, Some("2026-12-12|0"), Some("2026-12-13"))),
+            Some(page(0, Some("2026-12-11|0"), None)),
+            Some(page(2, Some("2026-12-05|0"), Some("2026-12-06"))),
+            Some(page(1, None, Some("2026-12-01"))),
+        ]);
+        assert_eq!(w, Walked::Found);
+        assert_eq!(printed, 3);
+        assert_eq!(
+            asked,
+            vec![
+                (50, None),
+                (50, Some("2026-12-12|0".into())),
+                (50, Some("2026-12-11|0".into())),
+                (48, Some("2026-12-05|0".into())),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_search_stops_when_full_when_the_archive_ends_or_when_its_pages_are_spent() {
+        // full: the rest is not asked for
+        let (w, asked, printed) = walk(vec![
+            Some(page(60, Some("x"), None)),
+            Some(page(5, None, None)),
+        ]);
+        assert_eq!((w, asked.len(), printed), (Walked::Found, 1, 50));
+        // the archive ran out: a plain "no matches"
+        let (w, ..) = walk(vec![
+            Some(page(0, Some("a"), Some("2026-12-10"))),
+            Some(page(0, None, None)),
+        ]);
+        assert_eq!(w, Walked::Nothing { since: None });
+        // the budget ran out: "no matches since" the oldest day looked at
+        let many = (0..20)
+            .map(|i| {
+                Some(page(
+                    0,
+                    Some(&format!("c{i}")),
+                    Some(&format!("2026-11-{:02}", 28 - i)),
+                ))
+            })
+            .collect();
+        let (w, asked, _) = walk(many);
+        assert_eq!(asked.len(), SEARCH_PAGES);
+        assert_eq!(
+            w,
+            Walked::Nothing {
+                since: Some("2026-11-17".into())
+            }
+        );
+        // a cursor handed back unchanged is not asked for twice
+        let (_, asked, _) = walk(vec![
+            Some(page(0, Some("same"), None)),
+            Some(page(0, Some("same"), None)),
+        ]);
+        assert_eq!(asked.len(), 2);
+    }
+
+    #[test]
+    fn a_search_that_cannot_reach_the_archive_says_so_and_a_later_failure_keeps_what_it_found() {
+        assert_eq!(walk(vec![None]).0, Walked::Failed);
+        assert_eq!(
+            walk(vec![Some(page(1, Some("a"), None)), None]).0,
+            Walked::Found
+        );
+        assert_eq!(
+            walk(vec![Some(page(0, Some("a"), Some("2026-12-13"))), None]).0,
+            Walked::Nothing {
+                since: Some("2026-12-13".into())
+            }
+        );
+        // a date that is not one is not printed
+        assert_eq!(
+            walk(vec![
+                Some(page(0, Some("a"), Some("\u{1b}[2J-12-13"))),
+                None
+            ])
+            .0,
+            Walked::Nothing { since: None }
+        );
+    }
+
+    #[test]
+    fn a_printed_row_carries_no_escape_sequence_a_chatter_typed() {
+        let evil = "hi\u{1b}]52;c;cm0gLXJm\u{7}\u{1b}[2J\u{9b}31m\u{202e}there\nnext";
+        let row: serde_json::Value = serde_json::json!({
+            "platform": "twitch", "channel": "xqc\u{1b}[31m", "username": "a\u{1b}[5mb",
+            "message": evil, "timestamp": "2026-12-12T10:20:30Z",
+        });
+        let m: http::ArchiveMsg = serde_json::from_value(row).unwrap();
+        let hot: http::HotMsg = serde_json::from_value(serde_json::json!({
+            "content": evil, "username": "a", "display_name": "b\u{7}", "subject": "\u{1b}c",
+            "heat": 1.0, "max_heat": 2.0,
+        }))
+        .unwrap();
+        for out in [log_row(&m), search_row(&m), hot_row(&hot)] {
+            assert!(
+                !out.chars().any(|c| c.is_control() || c == '\u{202e}'),
+                "{out:?}"
+            );
+            assert!(out.contains("hi]52;c;cm0gLXJm[2J31mtherenext"), "{out:?}");
+        }
+        assert_eq!(
+            log_row(&m),
+            "10:20:30  a[5mb: hi]52;c;cm0gLXJm[2J31mtherenext"
+        );
+    }
 
     #[test]
     fn a_server_timestamp_never_panics_the_clock_cut() {

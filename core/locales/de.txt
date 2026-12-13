@@ -22,6 +22,7 @@ cli.login_what="{word}" kenne ich nicht — nimm twitch oder kick, oder nichts f
 cli.no_account_tools=keine whispers, dms oder erwähnungen — führ `heatsync-tui login` nochmal aus und hak konto an
 cli.no_logs=keine logs für {name} am {date}
 cli.no_matches=keine treffer für {query}
+cli.no_matches_since=keine treffer für {query} seit {date}
 cli.no_mod_tools=keine mod-tools — führ `heatsync-tui login` nochmal aus und hak mod an
 cli.nothing_hot=nichts los in den letzten {hours} h
 cli.not_logged_in=nicht eingeloggt

@@ -22,6 +22,7 @@ cli.login_what=不認識 "{word}" — 請用 twitch 或 kick；heatsync 帳號�
 cli.no_account_tools=沒有私訊、dm 或提及紀錄 — 請重新執行 `heatsync-tui login` 並勾選 account
 cli.no_logs={name} 在 {date} 沒有紀錄
 cli.no_matches=沒有符合 {query} 的結果
+cli.no_matches_since=自 {date} 以來沒有符合 {query} 的結果
 cli.no_mod_tools=沒有 mod 工具 — 請重新執行 `heatsync-tui login` 並勾選 mod
 cli.nothing_hot=過去 {hours} 小時沒有熱門內容
 cli.not_logged_in=未登入

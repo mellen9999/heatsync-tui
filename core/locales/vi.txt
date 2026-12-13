@@ -22,6 +22,7 @@ cli.login_what=không biết "{word}" — dùng twitch hoặc kick, hoặc để
 cli.no_account_tools=không có whispers, dms hay mention — chạy lại `heatsync-tui login` và tick account
 cli.no_logs=không có log của {name} ngày {date}
 cli.no_matches=không có kết quả cho {query}
+cli.no_matches_since=không có kết quả cho {query} từ {date}
 cli.no_mod_tools=không có công cụ mod — chạy lại `heatsync-tui login` và tick mod
 cli.nothing_hot=không có gì hot trong {hours} giờ qua
 cli.not_logged_in=chưa đăng nhập

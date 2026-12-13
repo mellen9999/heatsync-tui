@@ -18,6 +18,8 @@ what changed in each release, newest first. the release workflow copies the sect
 - kick: the chat history a tab opens with shows its emotes as pictures, not as `[emote:…]` codes, and a reply's quote or a pinned message names them instead of showing the code
 - the `o` list keeps a youtube stream the site knows only by its channel: picking it joins whatever that channel has live, and shows the channel's name instead of its id
 - the `o` list shows stream titles and names without control or text-direction characters
+- `search` reads on past days that hold no match instead of stopping at the first one, so a word said last week is found; on a terminal it shows how far back it has looked, and its rows carry the date
+- `log`, `search` and `hot` print chat text without the control characters a chatter could type into it
 - youtube: a tab opened by video or channel id is labelled with the channel's name once the stream says it, and "connected" shows once with the name and title (not a bare line and then a second one); a new title on the same stream updates that line. a tab opened by @handle no longer drops the line that names the stream
 - a picture that failed to load (a network blip, a laptop waking) is asked for again after 20 seconds, then 2 and 10 minutes, instead of staying a word for the whole session, and the global emotes are asked for again when the first ask finds none
 - a `kill` or a closed window in the moment the app takes the screen no longer leaves the terminal raw and on the other screen

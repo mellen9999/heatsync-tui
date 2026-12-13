@@ -22,6 +22,7 @@ cli.login_what=tidak kenal "{word}" — guna twitch atau kick, atau kosongkan un
 cli.no_account_tools=tiada whispers, dm atau mention — jalankan `heatsync-tui login` semula dan tandakan akaun
 cli.no_logs=tiada log untuk {name} pada {date}
 cli.no_matches=tiada padanan untuk {query}
+cli.no_matches_since=tiada padanan untuk {query} sejak {date}
 cli.no_mod_tools=tiada alat mod — jalankan `heatsync-tui login` semula dan tandakan mod
 cli.nothing_hot=tiada yang hangat dalam {hours}j lepas
 cli.not_logged_in=belum log masuk

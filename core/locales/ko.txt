@@ -22,6 +22,7 @@ cli.login_what="{word}" 를 모르겠어요 — twitch 또는 kick, heatsync 계
 cli.no_account_tools=whisper, dm, 멘션 기록 없음 — `heatsync-tui login` 을 다시 실행하고 계정 체크
 cli.no_logs={name} 의 {date} 로그 없음
 cli.no_matches={query} 결과 없음
+cli.no_matches_since={date} 이후 {query} 결과 없음
 cli.no_mod_tools=mod 도구 없음 — `heatsync-tui login` 을 다시 실행하고 mod 체크
 cli.nothing_hot=최근 {hours}시간 동안 핫한 것 없음
 cli.not_logged_in=로그인 안 됨

@@ -22,6 +22,7 @@ cli.login_what=nem ismerem: "{word}" — használd a twitch vagy kick szót, vag
 cli.no_account_tools=nincs whisper, dm vagy említés — futtasd újra: `heatsync-tui login`, és pipáld be: account
 cli.no_logs=nincs napló ({name}, {date})
 cli.no_matches=nincs találat erre: {query}
+cli.no_matches_since=nincs találat erre: {query} ({date} óta)
 cli.no_mod_tools=nincsenek mod eszközök — futtasd újra: `heatsync-tui login`, és pipáld be: mod
 cli.nothing_hot=nincs sláger az elmúlt {hours} órában
 cli.not_logged_in=nem vagy bejelentkezve

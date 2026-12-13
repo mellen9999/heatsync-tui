@@ -22,6 +22,7 @@ cli.login_what=не познавам "{word}" — ползвай twitch или k
 cli.no_account_tools=няма шепоти, лични съобщения и споменавания — пусни `heatsync-tui login` пак и отбележи акаунт
 cli.no_logs=няма логове за {name} от {date}
 cli.no_matches=няма резултати за {query}
+cli.no_matches_since=няма резултати за {query} от {date} насам
 cli.no_mod_tools=няма мод инструменти — пусни `heatsync-tui login` пак и отбележи мод
 cli.nothing_hot=нищо горещо през последните {hours}ч
 cli.not_logged_in=не си влязъл

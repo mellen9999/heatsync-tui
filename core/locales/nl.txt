@@ -22,6 +22,7 @@ cli.login_what="{word}" ken ik niet — gebruik twitch of kick, of niets voor je
 cli.no_account_tools=geen whispers, dms of vermeldingen — voer `heatsync-tui login` opnieuw uit en vink account aan
 cli.no_logs=geen logs voor {name} op {date}
 cli.no_matches=geen treffers voor {query}
+cli.no_matches_since=geen treffers voor {query} sinds {date}
 cli.no_mod_tools=geen mod-tools — voer `heatsync-tui login` opnieuw uit en vink mod aan
 cli.nothing_hot=niets heet in de laatste {hours} u
 cli.not_logged_in=niet ingelogd

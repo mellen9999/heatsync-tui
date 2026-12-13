@@ -22,6 +22,7 @@ cli.login_what=no conozco "{word}" — usa twitch o kick, o nada para tu cuenta 
 cli.no_account_tools=sin susurros, dms ni menciones — ejecuta `heatsync-tui login` otra vez y marca account
 cli.no_logs=sin logs de {name} el {date}
 cli.no_matches=sin resultados para {query}
+cli.no_matches_since=sin resultados para {query} desde el {date}
 cli.no_mod_tools=sin herramientas de mod — ejecuta `heatsync-tui login` otra vez y marca mod
 cli.nothing_hot=nada caliente en las últimas {hours}h
 cli.not_logged_in=sin sesión

@@ -22,6 +22,7 @@ cli.login_what=hindi ko kilala ang "{word}" — gamitin ang twitch o kick, o wal
 cli.no_account_tools=walang whispers, dms o mention hits — patakbuhin ulit ang `heatsync-tui login` at lagyan ng tsek ang account
 cli.no_logs=walang logs para kay {name} noong {date}
 cli.no_matches=walang tugma para sa {query}
+cli.no_matches_since=walang tugma para sa {query} mula {date}
 cli.no_mod_tools=walang mod tools — patakbuhin ulit ang `heatsync-tui login` at lagyan ng tsek ang mod
 cli.nothing_hot=walang mainit sa nakaraang {hours}h
 cli.not_logged_in=hindi naka-login

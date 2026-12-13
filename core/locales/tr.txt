@@ -22,6 +22,7 @@ cli.login_what="{word}" diye bir şey bilmiyorum — twitch ya da kick yaz, heat
 cli.no_account_tools=fısıltı, dm ya da bahsetme yok — `heatsync-tui login` komutunu yeniden çalıştırıp account'u işaretle
 cli.no_logs={name} için {date} tarihinde kayıt yok
 cli.no_matches={query} için sonuç yok
+cli.no_matches_since={date} tarihinden beri {query} için sonuç yok
 cli.no_mod_tools=mod araçları yok — `heatsync-tui login` komutunu yeniden çalıştırıp mod'u işaretle
 cli.nothing_hot=son {hours} saatte öne çıkan yok
 cli.not_logged_in=giriş yapılmadı

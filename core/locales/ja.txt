@@ -22,6 +22,7 @@ cli.login_what="{word}" は分かりません — twitch か kick を指定、he
 cli.no_account_tools=whisper・dm・メンション履歴は使えません — `heatsync-tui login` をもう一度実行して アカウント にチェック
 cli.no_logs={name} の {date} のログはありません
 cli.no_matches={query} に一致なし
+cli.no_matches_since={date} 以降 {query} に一致なし
 cli.no_mod_tools=mod ツールなし — `heatsync-tui login` をもう一度実行して mod にチェック
 cli.nothing_hot=過去 {hours} 時間に盛り上がりなし
 cli.not_logged_in=未ログイン

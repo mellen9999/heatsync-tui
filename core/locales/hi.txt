@@ -22,6 +22,7 @@ cli.login_what="{word}" समझ नहीं आया — twitch या kick 
 cli.no_account_tools=whispers, dms या mention hits नहीं — `heatsync-tui login` फिर से चलाओ और account टिक करो
 cli.no_logs={date} को {name} के लिए कोई logs नहीं
 cli.no_matches={query} के लिए कुछ नहीं मिला
+cli.no_matches_since={date} से {query} के लिए कुछ नहीं मिला
 cli.no_mod_tools=mod tools नहीं — `heatsync-tui login` फिर से चलाओ और mod टिक करो
 cli.nothing_hot=पिछले {hours} घंटे में कुछ hot नहीं
 cli.not_logged_in=login नहीं है

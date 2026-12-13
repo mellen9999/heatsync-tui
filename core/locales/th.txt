@@ -22,6 +22,7 @@ cli.login_what=ไม่รู้จัก "{word}" — ใช้ twitch หร�
 cli.no_account_tools=ไม่มี whispers, dms หรือ mention — รัน `heatsync-tui login` อีกครั้งแล้วติ๊ก account
 cli.no_logs=ไม่มี log ของ {name} ในวันที่ {date}
 cli.no_matches=ไม่พบ {query}
+cli.no_matches_since=ไม่พบ {query} ตั้งแต่ {date}
 cli.no_mod_tools=ไม่มีเครื่องมือ mod — รัน `heatsync-tui login` อีกครั้งแล้วติ๊ก mod
 cli.nothing_hot=ไม่มีอะไรฮอตใน {hours} ชม. ที่ผ่านมา
 cli.not_logged_in=ยังไม่ได้เข้าสู่ระบบ

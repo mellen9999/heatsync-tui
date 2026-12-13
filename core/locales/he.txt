@@ -22,6 +22,7 @@ cli.login_what=לא מכיר "{word}" — השתמש ב-twitch או ב-kick, א�
 cli.no_account_tools=אין whispers, dms או אזכורים — הרץ שוב `heatsync-tui login` וסמן account
 cli.no_logs=אין לוגים של {name} ב-{date}
 cli.no_matches=אין תוצאות עבור {query}
+cli.no_matches_since=אין תוצאות עבור {query} מאז {date}
 cli.no_mod_tools=אין כלי mod — הרץ שוב `heatsync-tui login` וסמן mod
 cli.nothing_hot=אין משהו חם ב-{hours} השעות האחרונות
 cli.not_logged_in=לא מחובר

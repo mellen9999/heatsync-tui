@@ -22,6 +22,7 @@ cli.login_what=känner inte till "{word}" — använd twitch eller kick, eller i
 cli.no_account_tools=inga whispers, dm eller omnämnanden — kör `heatsync-tui login` igen och kryssa i account
 cli.no_logs=inga loggar för {name} den {date}
 cli.no_matches=inga träffar för {query}
+cli.no_matches_since=inga träffar för {query} sedan {date}
 cli.no_mod_tools=inga mod-verktyg — kör `heatsync-tui login` igen och kryssa i mod
 cli.nothing_hot=inget hett de senaste {hours} h
 cli.not_logged_in=inte inloggad

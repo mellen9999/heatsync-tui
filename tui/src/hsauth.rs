@@ -872,9 +872,14 @@ pub fn explain(status: u16, v: &Value, base: &str) -> String {
             Some("whispers") => tr("hsauth.link_whispers"),
             _ => tr("hsauth.link_account"),
         };
+        // the platform and pack are the server's words, printed: no control characters
+        let (platform, url) = (
+            heatsync_core::sanitize::clean(platform),
+            heatsync_core::sanitize::clean(&url),
+        );
         return trf(
             "hsauth.err_link_first",
-            &[("what", what), ("platform", platform), ("url", &url)],
+            &[("what", what), ("platform", &platform), ("url", &url)],
         );
     }
     match status {

@@ -380,14 +380,34 @@ pub struct ArchiveMsg {
 pub struct ArchivePage {
     #[serde(default)]
     pub results: Vec<ArchiveMsg>,
+    /// a search: where the next stretch of days starts; none = the archive has no more
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    #[serde(default)]
+    pub coverage: Option<Coverage>,
 }
 
-/// full-text search the archive.
-pub fn search(q: &str, channel: Option<&str>, limit: u32) -> Option<ArchivePage> {
+/// how far back a search page looked.
+#[derive(Debug, Deserialize)]
+pub struct Coverage {
+    #[serde(default, rename = "scannedFrom")]
+    pub scanned_from: Option<String>,
+}
+
+/// full-text search the archive: one stretch of days, newest first, from `cursor` when given.
+pub fn search(
+    q: &str,
+    channel: Option<&str>,
+    limit: u32,
+    cursor: Option<&str>,
+) -> Option<ArchivePage> {
     let limit = limit.clamp(1, ARCHIVE_MAX);
     let mut url = format!("{BASE}/api/archive/search?limit={limit}&q={}", urlencode(q));
     if let Some(c) = channel {
         url.push_str(&format!("&channel={}", urlencode(c)));
+    }
+    if let Some(c) = cursor {
+        url.push_str(&format!("&cursor={}", urlencode(c)));
     }
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }

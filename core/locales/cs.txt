@@ -22,6 +22,7 @@ cli.login_what=neznám "{word}" — použij twitch nebo kick, případně nic pr
 cli.no_account_tools=žádné whispery, dm ani zmínky — spusť `heatsync-tui login` znovu a zaškrtni account
 cli.no_logs=žádné logy pro {name} za {date}
 cli.no_matches=nic nenalezeno pro {query}
+cli.no_matches_since=nic nenalezeno pro {query} od {date}
 cli.no_mod_tools=žádné mod nástroje — spusť `heatsync-tui login` znovu a zaškrtni mod
 cli.nothing_hot=nic žhavého za posledních {hours} h
 cli.not_logged_in=nepřihlášen

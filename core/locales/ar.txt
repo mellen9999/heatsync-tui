@@ -22,6 +22,7 @@ cli.login_what=لا أعرف "{word}" — استخدم twitch أو kick، أو �
 cli.no_account_tools=لا whispers ولا dms ولا إشارات — شغّل `heatsync-tui login` مجددًا وفعّل account
 cli.no_logs=لا سجلات لـ {name} في {date}
 cli.no_matches=لا نتائج لـ {query}
+cli.no_matches_since=لا نتائج لـ {query} منذ {date}
 cli.no_mod_tools=لا أدوات mod — شغّل `heatsync-tui login` مجددًا وفعّل mod
 cli.nothing_hot=لا شيء رائج في آخر {hours} ساعة
 cli.not_logged_in=لم يتم تسجيل الدخول
