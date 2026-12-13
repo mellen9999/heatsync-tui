@@ -183,6 +183,21 @@ pub(crate) fn refuse(ch: &mut Channel, platform: Platform, why: &str) -> Option<
     Some(m.text.clone())
 }
 
+/// the server turned down a line it relays (kick, youtube) and did not say which: the oldest stand-in
+/// still pending for one of those rooms says why. its room and words come back (the words may belong
+/// in the box again); none = nothing of that kind was pending in this tab.
+pub(crate) fn refuse_relayed(ch: &mut Channel, why: &str) -> Option<(Platform, String, String)> {
+    let from = ch.messages.len().saturating_sub(WINDOW);
+    let (i, k) = slots(ch, from).find(|&(i, k)| {
+        pending(&ch.messages[i], k) && room_of(&ch.messages[i], k).0 != Platform::Twitch
+    })?;
+    let (p, c) = room_of(&ch.messages[i], k);
+    let room = (p, c.to_string());
+    let m = &mut ch.messages[i];
+    set_mark(m, k, SendMark::Refused(why.to_string()));
+    Some((room.0, room.1, m.text.clone()))
+}
+
 /// automod is holding a line of yours: the oldest stand-in still pending on `platform` says so
 /// and stays, open, for the room's echo to settle if a mod lets it through. unlike a refusal
 /// the words do not go back to the box: the line may still post, and sending it again would
@@ -466,6 +481,27 @@ mod tests {
             refuse(&mut ch, Platform::Twitch, "again").is_none(),
             "nothing pending is left"
         );
+    }
+
+    #[test]
+    fn a_relayed_refusal_finds_the_kick_or_youtube_stand_in_by_its_own_room() {
+        let mut ch = tab();
+        ch.system(stand_in(Platform::Twitch, "xqc", "me", "to twitch", 0));
+        ch.system(stand_in(Platform::Kick, "kripp", "me", "to kick", 1));
+        let got = refuse_relayed(&mut ch, "slow mode");
+        assert_eq!(
+            got,
+            Some((Platform::Kick, "kripp".into(), "to kick".into())),
+            "twitch is not relayed: the kick line is the one"
+        );
+        assert_eq!(
+            marks(&ch),
+            vec![
+                Some(SendMark::Pending),
+                Some(SendMark::Refused("slow mode".into()))
+            ]
+        );
+        assert!(refuse_relayed(&mut ch, "again").is_none());
     }
 
     #[test]

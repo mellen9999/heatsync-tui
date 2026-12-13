@@ -684,12 +684,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::SendResult { ok, error } => {
                 if !ok {
                     let why = error.unwrap_or_default();
-                    if let Some(ch) = app.channels.get_mut(app.focus) {
-                        let (p, name) = (ch.platform, ch.name.clone());
-                        if let Some(words) = crate::sendmark::refuse(ch, p, &why) {
-                            crate::input::give_back(app, p, &name, &words);
-                        }
-                    }
+                    refuse_relayed(app, &why);
                     app.status = Some(format!("send failed: {why}"));
                 }
             }
@@ -706,6 +701,22 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     special::drain_backlog(app);
     talk::drain(app);
     got
+}
+
+/// the server said a relayed send (kick, youtube) did not go and named no room: it is the oldest
+/// such line still waiting, in the tab being looked at first and then any other. that tab's stand-in
+/// turns into the reason, and its words come back to the box if that tab is where the person is.
+fn refuse_relayed(app: &mut App, why: &str) {
+    let n = app.channels.len();
+    for i in (0..n).map(|d| (app.focus + d) % n.max(1)) {
+        let Some(ch) = app.channels.get_mut(i) else {
+            return;
+        };
+        if let Some((p, name, words)) = crate::sendmark::refuse_relayed(ch, why) {
+            crate::input::give_back(app, p, &name, &words);
+            return;
+        }
+    }
 }
 
 /// a row this app says about itself (a confirmation, a refusal, a sender's complaint): a note in
@@ -961,6 +972,40 @@ mod tests {
 
     const KICK_TAB: usize = 1;
     const YT_TAB: usize = 2;
+
+    /// a refusal that names no room lands on the tab that has the kick line waiting, not on whichever
+    /// tab happens to be in front.
+    #[test]
+    fn a_refused_kick_send_lands_on_its_own_tab_not_the_focused_one() {
+        let (mut a, tx) = live();
+        a.channels[KICK_TAB].system(crate::sendmark::stand_in(
+            Platform::Kick,
+            "kripp",
+            "me",
+            "to kick",
+            1,
+        ));
+        a.focus = 0; // the person moved on to xqc
+        tx.send(ChatEvent::SendResult {
+            ok: false,
+            error: Some("slow mode".into()),
+        })
+        .unwrap();
+        drain_feed(&mut a);
+        let mark = a.channels[KICK_TAB]
+            .messages
+            .back()
+            .and_then(|m| m.extra.send.clone());
+        assert_eq!(
+            mark,
+            Some(heatsync_core::SendMark::Refused("slow mode".into()))
+        );
+        assert!(a.channels[0]
+            .messages
+            .iter()
+            .all(|m| m.extra.send.is_none()));
+        assert_eq!(a.status.as_deref(), Some("send failed: slow mode"));
+    }
 
     fn kick_live(id: &str, user: &str, text: &str) -> String {
         format!(
