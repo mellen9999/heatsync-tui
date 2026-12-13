@@ -411,7 +411,7 @@ pub(crate) fn emote_cmd(app: &mut App, op: EmoteOp) {
         _ => None,
     };
     let (platform, name) = (ch.platform, ch.name.clone());
-    hsauth::spawn_emote(app.hs_tx.clone(), platform, name, move || {
+    hsauth::spawn_emote(&c.clone(), app.hs_tx.clone(), platform, name, move || {
         run(&c, &op, drawn.as_ref())
     });
 }

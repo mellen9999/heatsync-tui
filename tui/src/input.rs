@@ -1346,6 +1346,7 @@ fn send_via_heatsync(
 ) {
     let chan = name.clone();
     hsauth::spawn_send(
+        &client.clone(),
         app.hs_tx.clone(),
         platform,
         name,
@@ -1612,9 +1613,13 @@ fn run_mod_in(
     }
     app.status = Some(tr("input.status_working").into());
     let chan = name.clone();
-    hsauth::spawn_note(app.hs_tx.clone(), platform, name, move || {
-        client.mod_action(platform, &chan, &target, &action)
-    });
+    hsauth::spawn_note(
+        &client.clone(),
+        app.hs_tx.clone(),
+        platform,
+        name,
+        move || client.mod_action(platform, &chan, &target, &action),
+    );
 }
 
 /// the newest message id this user has in the focused tab (for `/delete <user>`), in the room the action acts

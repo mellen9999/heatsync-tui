@@ -425,7 +425,7 @@ pub fn status() -> std::io::Result<()> {
                 Ok(me) => print_me(&me, &base, true),
                 Err(e) => {
                     if hsauth::is_logged_out(&e) {
-                        hsauth::delete_session();
+                        client.forget();
                     }
                     println!("  {e}");
                     std::process::exit(1);

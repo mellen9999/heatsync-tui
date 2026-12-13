@@ -65,9 +65,13 @@ fn settle(
 fn file(app: &mut App, keys: Vec<(String, String)>, on: bool, name: &str) -> Option<String> {
     if let (Some(client), Some(ch)) = (app.hs.clone(), app.channels.get(app.focus)) {
         let name = name.to_string();
-        hsauth::spawn_emote(app.hs_tx.clone(), ch.platform, ch.name.clone(), move || {
-            settle(&client, keys, on, &name)
-        });
+        hsauth::spawn_emote(
+            &client.clone(),
+            app.hs_tx.clone(),
+            ch.platform,
+            ch.name.clone(),
+            move || settle(&client, keys, on, &name),
+        );
         return None;
     }
     let id = if on { Id::BlockOk } else { Id::UnblockOk };

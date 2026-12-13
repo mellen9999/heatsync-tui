@@ -972,43 +972,58 @@ pub struct Note {
 pub type Said = (Outcome, bool, Option<Undo>);
 
 /// run `f` off the UI thread and post its words back as a note.
-pub fn spawn_note<F>(tx: Sender<Note>, platform: Platform, channel: String, f: F)
+pub fn spawn_note<F>(who: &Client, tx: Sender<Note>, platform: Platform, channel: String, f: F)
 where
     F: FnOnce() -> Outcome + Send + 'static,
 {
-    spawn(tx, platform, channel, None, move || {
+    spawn(who, tx, platform, channel, None, move || {
         ((f(), false, None), false)
     })
 }
 
 /// same, for a chat send: a clean outcome also flags the note `sent`.
-pub fn spawn_send<F>(tx: Sender<Note>, platform: Platform, channel: String, used: Vec<String>, f: F)
-where
+pub fn spawn_send<F>(
+    who: &Client,
+    tx: Sender<Note>,
+    platform: Platform,
+    channel: String,
+    used: Vec<String>,
+    f: F,
+) where
     F: FnOnce() -> (Outcome, bool) + Send + 'static,
 {
-    spawn(tx, platform, channel, Some(used), move || {
+    spawn(who, tx, platform, channel, Some(used), move || {
         let (o, link) = f();
         ((o, false, None), link)
     })
 }
 
 /// same, for a change to your own emotes.
-pub fn spawn_emote<F>(tx: Sender<Note>, platform: Platform, channel: String, f: F)
+pub fn spawn_emote<F>(who: &Client, tx: Sender<Note>, platform: Platform, channel: String, f: F)
 where
     F: FnOnce() -> Said + Send + 'static,
 {
-    spawn(tx, platform, channel, None, move || (f(), false))
+    spawn(who, tx, platform, channel, None, move || (f(), false))
 }
 
-fn spawn<F>(tx: Sender<Note>, platform: Platform, channel: String, send: Option<Vec<String>>, f: F)
-where
+/// `who` is the login the call is made with: when the server calls it dead, that login's file goes, and
+/// only if the file still holds it (another terminal may have renewed and saved a live one since).
+fn spawn<F>(
+    who: &Client,
+    tx: Sender<Note>,
+    platform: Platform,
+    channel: String,
+    send: Option<Vec<String>>,
+    f: F,
+) where
     F: FnOnce() -> (Said, bool) + Send + 'static,
 {
+    let who = who.clone();
     std::thread::spawn(move || {
         let ((o, dead, undo), link) = f();
         let logged_out = dead || is_logged_out(&o.text);
         if logged_out {
-            delete_session(); // a dead login must not linger on disk
+            who.forget(); // a dead login must not linger on disk
         }
         let _ = tx.send(Note {
             platform,
@@ -1614,5 +1629,33 @@ mod tests {
         ] {
             assert!(clean_base(no).is_err(), "{no}");
         }
+    }
+    /// a call that comes back "logged out" through `spawn_note`, made by a login whose token is `mine`,
+    /// while the saved file holds `saved`: true if the file is still there afterwards.
+    fn file_survives(mine: &str, saved: &str) -> bool {
+        let at = session_path().unwrap();
+        let on_disk = |t: &str| Session::new(t.into(), "https://h.test".into(), String::new());
+        save_session_at(&at, &on_disk(saved)).unwrap();
+        let who = Client::new(&on_disk(mine), Fake::new(vec![]));
+        let (tx, rx) = std::sync::mpsc::channel();
+        spawn_note(&who, tx, Platform::Twitch, "x".into(), || Outcome {
+            ok: false,
+            text: format!("{} log in again", logged_out_prefix()),
+        });
+        let note = rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the call answers");
+        assert!(note.logged_out, "{}", note.text);
+        let kept = at.exists();
+        let _ = fs::remove_file(&at);
+        kept
+    }
+
+    #[test]
+    fn a_dead_login_on_a_thread_deletes_its_own_file_and_only_that() {
+        // the file holds the token that was turned down: it goes
+        assert!(!file_survives("hscli_ROUND2_A", "hscli_ROUND2_A"));
+        // another terminal renewed and saved a live one meanwhile: it stays
+        assert!(file_survives("hscli_ROUND2_B", "hscli_ROUND2_C"));
     }
 }

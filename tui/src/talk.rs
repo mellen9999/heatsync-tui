@@ -33,7 +33,7 @@ where
         let m = f(&c);
         if let Msg::Say(t) | Msg::Missing(t, _) = &m {
             if hsauth::is_logged_out(t) {
-                hsauth::delete_session();
+                c.forget();
             }
         }
         let _ = tx.send(m);
