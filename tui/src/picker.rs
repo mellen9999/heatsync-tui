@@ -403,21 +403,26 @@ pub fn compact(n: u64) -> String {
     }
 }
 
+/// `s` in at most `w` columns: whole when it fits, else cut with `…` in the last column. the cut
+/// counts each character on its own (an emoji sequence as its parts), so it never runs past `w`.
 pub(crate) fn clip(s: &str, w: usize) -> String {
+    let width = |c: char| UnicodeWidthChar::width(c).unwrap_or(0);
+    if unicode_width::UnicodeWidthStr::width(s) <= w {
+        return s.to_string();
+    }
+    if w == 0 {
+        return String::new();
+    }
     let mut out = String::new();
     let mut used = 0;
     for c in s.chars() {
-        let cw = UnicodeWidthChar::width(c).unwrap_or(0);
-        if used + cw > w {
-            if used >= w && w > 0 {
-                out.pop();
-                out.push('…');
-            }
+        if used + width(c) > w - 1 {
             break;
         }
         out.push(c);
-        used += cw;
+        used += width(c);
     }
+    out.push('…');
     out
 }
 
@@ -760,6 +765,32 @@ mod tests {
         match p.key(k(KeyCode::Enter)) {
             Action::Join(s) => assert_eq!(s, "yt:VID123"),
             _ => panic!("expected join"),
+        }
+    }
+
+    #[test]
+    fn clip_never_passes_its_width_and_marks_every_cut() {
+        let w = |s: &str| unicode_width::UnicodeWidthStr::width(s);
+        assert_eq!(clip("abc", 3), "abc");
+        assert_eq!(clip("abcd", 3), "ab…");
+        assert_eq!(clip("abcd", 0), "");
+        assert_eq!(clip("abcd", 1), "…");
+        // a wide character that would straddle the last column
+        assert_eq!(clip("ab日本", 4), "ab…");
+        assert_eq!(clip("a日本", 4), "a日…");
+        // a mark on the last letter that fits stays on it
+        assert_eq!(clip("ae\u{301}xyz", 3), "ae\u{301}…");
+        for s in [
+            "日本語のテキスト",
+            "e\u{301}e\u{301}e\u{301}e\u{301}",
+            "👍🏽👍🏽👍🏽",
+            "abcdef",
+        ] {
+            for n in 0..12 {
+                let c = clip(s, n);
+                assert!(w(&c) <= n, "{s:?} at {n}: {c:?}");
+                assert_eq!(c == s, w(s) <= n, "{s:?} at {n}: {c:?}");
+            }
         }
     }
 
