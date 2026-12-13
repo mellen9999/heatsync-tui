@@ -1,11 +1,14 @@
 //! heatsync-core — the brain. protocol types, heat ramp, emote resolution, ws
-//! parsing, mock feed, and the editing model. no terminal, no async, no i/o
-//! (clocks and keystrokes are passed in). every client is a thin face over this.
+//! parsing, mock feed, and the editing model. no terminal and no async. the one
+//! thing it reaches out for is the clipboard (`clip` runs a helper and, failing
+//! that, writes an OSC 52 to stdout); the one clock it reads itself is
+//! `personal`'s, for how stale a chatter's emote set is — every other time is
+//! passed in, and so are keystrokes. every client is a thin face over this.
 //!
-//! The editing half (`key`, `edit`, `vi`, `slash`, `clip`) lived in the tui
-//! until a second face needed it. None of it ever touched the terminal except
-//! for crossterm's key type, which `key` now replaces — a face maps its own
-//! keystrokes into `key::KeyEvent` and gets the same editor.
+//! The editing half (`key`, `edit`, `slash`) lived in the tui until a second
+//! face needed it. None of it ever touched the terminal except for crossterm's
+//! key type, which `key` now replaces — a face maps its own keystrokes into
+//! `key::KeyEvent` and gets the same editor.
 
 pub mod block;
 pub mod blockid;
@@ -203,7 +206,6 @@ impl Platform {
     }
 }
 
-/// a user role badge, normalized across platforms. twitch sends
 /// what a badge is, normalized across platforms. twitch sends
 /// `"broadcaster/1,moderator/1"`, kick sends `[{name, version}]` — both parse
 /// into this one vocabulary (the extension's BADGE_SHORT set). a badge we
@@ -393,7 +395,7 @@ impl Tint {
 pub enum SendMark {
     Pending,
     /// automod is holding it for a mod: it may still post, so it is not a refusal and not
-    /// handed back to the box (see `sendmark::lapse` for when it is given up on).
+    /// handed back to the box (the app gives up on it after a while).
     Held,
     Unconfirmed,
     Refused(String),

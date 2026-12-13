@@ -73,7 +73,7 @@ pub enum Cmd {
     Layout(String),
     /// `/help` lists every command; `/help <command>` explains one.
     Help(Option<String>),
-    /// a `/word` that is no command (`/xyz`, as typed): refused here, never sent.
+    /// a `/word` that is no command (`/xyz`, lowercased): refused here, never sent.
     Unknown(String),
     /// send these bytes to the platform as an ordinary message.
     Send(String),

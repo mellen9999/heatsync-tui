@@ -1,4 +1,4 @@
-//! deterministic mock feed — proves the aesthetic before the relay WS exists.
+//! deterministic mock feed — a feed to draw and demo with, no network.
 //! no rand crate, no real clock: a seeded xorshift + a synthetic ms clock
 //! advanced each tick. heat emerges from the same decaying-counter model the
 //! live feed uses, so the mock and the real thing behave identically.

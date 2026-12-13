@@ -1,6 +1,6 @@
 //! emote resolution. same order as the extension: a channel's set is
-//! ffz > 7tv > bttv (the server's /api/channel/:c/emotes list puts the winner
-//! LAST, so from_list is last-wins), globals are 7tv > bttv > ffz > twitch
+//! ffz > 7tv > bttv (the law ranks every collision, so the order the server's
+//! list comes in never matters), globals are 7tv > bttv > ffz > twitch
 //! (from_global_list ranks them), and a twitch/kick token always beats a
 //! same-name set emote. message text is word-matched against the result.
 //! modifiers (BTTV `w!`-style prefixes / FFZ `ffzX`-style effect words) are

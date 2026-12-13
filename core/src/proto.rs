@@ -554,8 +554,14 @@ fn msg_emotes(m: &Value, platform: Platform, content: &str) -> (String, Vec<Emot
 fn color_of(m: &Value) -> Option<String> {
     m.get("color")
         .and_then(Value::as_str)
-        .filter(|s| s.starts_with('#') && (s.len() == 7 || s.len() == 4))
-        .map(|s| s.to_string())
+        .and_then(hex_color)
+        .map(str::to_string)
+}
+
+/// `s` when it is `#rgb` or `#rrggbb` with real hex digits — three or six, never `#zzzzzz`.
+pub(crate) fn hex_color(s: &str) -> Option<&str> {
+    let digits = s.strip_prefix('#')?;
+    (matches!(digits.len(), 3 | 6) && digits.bytes().all(|b| b.is_ascii_hexdigit())).then_some(s)
 }
 
 /// a `#rrggbb` string.
@@ -1005,7 +1011,7 @@ fn whisper_event(v: &Value, tab: TabKind) -> Event {
     let color = v
         .get("from_color")
         .and_then(Value::as_str)
-        .filter(|s| s.starts_with('#') && (s.len() == 7 || s.len() == 4))
+        .and_then(hex_color)
         .map(str::to_string);
     let peer = if is_dm {
         str_or_num(v, &["from_user_id"])
@@ -1908,6 +1914,24 @@ pub fn send_youtube(video: &str, text: &str, req: u64, send_id: &str) -> String 
 mod tests {
     use super::*;
     use crate::BadgeKind;
+
+    #[test]
+    fn a_user_color_is_hex_digits_three_or_six() {
+        for ok in ["#fff", "#FF00aa", "#123456"] {
+            assert_eq!(hex_color(ok), Some(ok));
+        }
+        for bad in [
+            "#zzzzzz", "#ééé", "#ffff", "#fffff", "ff00aa", "#", "", "#ff 00aa",
+        ] {
+            assert_eq!(hex_color(bad), None, "{bad}");
+        }
+        let v = json!({"color": "#zzzzzz"});
+        assert_eq!(color_of(&v), None);
+        assert_eq!(
+            color_of(&json!({"color": "#1a2b3c"})).as_deref(),
+            Some("#1a2b3c")
+        );
+    }
 
     #[test]
     fn the_servers_word_about_a_send_parses() {

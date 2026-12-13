@@ -129,8 +129,10 @@ impl Personal {
     }
 
     /// `word` as `user` owns it, for a line they sent. the owner is the only
-    /// key: nobody else's line asks this. a set without content (or past its
-    /// time) is queued to be read ([`Personal::take_wanted`]).
+    /// key: nobody else's line asks this. a set with no content yet (or whose
+    /// last ask went unanswered) is queued to be read ([`Personal::take_wanted`]);
+    /// one that has content is never re-read from here — it is read again only
+    /// when its owner is announced again after its time.
     pub fn lookup(&mut self, user: u64, word: &str) -> Option<&Emote> {
         let Self {
             on,

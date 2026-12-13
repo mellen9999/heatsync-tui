@@ -194,7 +194,7 @@ fn at(m: &Value) -> i64 {
 fn color(m: &Value) -> Option<String> {
     m.get("from_color")
         .and_then(Value::as_str)
-        .filter(|s| s.starts_with('#') && (s.len() == 7 || s.len() == 4))
+        .and_then(crate::proto::hex_color)
         .map(str::to_string)
 }
 
