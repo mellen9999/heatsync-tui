@@ -260,6 +260,16 @@ fn chat(args: &[String]) -> io::Result<()> {
     // `--mock scene` adds the test tabs (every kind of row the terminal draws) after the demo's
     let mock_scene = mock_mode && args.iter().any(|a| a == "scene");
     let chan_args: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
+    // a name that can be no channel (a typo like `xqc!`, another site's address) is said and nothing
+    // opens, before the screen is taken; the demo's own words (`scene`) are not channels
+    if let Some(bad) = chan_args
+        .iter()
+        .find_map(|a| bad_part(a))
+        .filter(|_| !mock_mode)
+    {
+        eprintln!("{}", trf("open.bad", &[("name", bad)]));
+        std::process::exit(2);
+    }
     let cfg = config::load();
     // the demo reads the saved settings above and then lives in a throwaway folder: nothing it does
     // (history, mutes, logins) can reach the real files
@@ -805,6 +815,17 @@ pub(crate) fn tab_full(held: &[Platform], refused: Platform) -> String {
     }
 }
 
+/// the first `+`-joined part of a tab spec that names no channel, as typed. `None` = every part does.
+pub(crate) fn bad_part(tok: &str) -> Option<&str> {
+    tok.split(|c: char| c == '+' || c.is_whitespace())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .find(|s| {
+            let (p, n) = parse_sub(s);
+            n.is_empty() || !heatsync_core::tablegs::value_ok(p, &n)
+        })
+}
+
 pub(crate) fn parse_sub(tok: &str) -> Sub {
     if let Some(rest) = tok.strip_prefix("kick:") {
         (Platform::Kick, rest.to_string())
@@ -818,10 +839,15 @@ pub(crate) fn parse_sub(tok: &str) -> Sub {
     } else if let Some(pasted) = heatsync_core::chanurl::channel(tok) {
         pasted
     } else if let Some(rest) = tok.strip_prefix("twitch:") {
-        (Platform::Twitch, rest.to_string())
+        (Platform::Twitch, irc_name(rest))
     } else {
-        (Platform::Twitch, tok.to_string())
+        (Platform::Twitch, irc_name(tok))
     }
+}
+
+/// a twitch name as irc writes it, `#xqc`, is the channel `xqc`.
+fn irc_name(tok: &str) -> String {
+    tok.strip_prefix('#').unwrap_or(tok).to_string()
 }
 
 /// the youtube tab name for whatever was typed or pasted: a live video id, an `@handle`
@@ -1172,6 +1198,21 @@ mod spec_tests {
         assert!(said.is_some_and(|w| w.contains('2')), "two youtube at most");
         // the same channel twice is one
         assert_eq!(parse_tab("a+A+a").len(), 1);
+    }
+
+    #[test]
+    fn a_part_that_names_no_channel_is_found_and_an_irc_name_is_one() {
+        assert_eq!(bad_part("xqc+kick:train-wreck+yt:@pgl"), None);
+        assert_eq!(bad_part("xqc+https://www.twitch.tv/forsen"), None);
+        assert_eq!(bad_part("#xqc"), None);
+        assert_eq!(parse_sub("#xqc"), (Platform::Twitch, "xqc".to_string()));
+        assert_eq!(bad_part("xqc+xqc!"), Some("xqc!"));
+        assert_eq!(
+            bad_part("https://example.com/xqc"),
+            Some("https://example.com/xqc")
+        );
+        assert_eq!(bad_part("kick:"), Some("kick:"));
+        assert_eq!(bad_part("xqc yt:!!"), Some("yt:!!"));
     }
 
     #[test]

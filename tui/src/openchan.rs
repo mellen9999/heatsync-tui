@@ -3,17 +3,13 @@
 //! selected. a token with a part that names nothing is refused whole, never half-opened.
 
 use crate::app::App;
-use crate::{input, parse_sub, parse_tab};
+use crate::{bad_part, input, parse_tab};
 use heatsync_core::i18n::trf;
 
 pub(crate) fn open(app: &mut App, tok: &str) {
     // every `+`-joined feed of the token (the config's `channels=` is read by config::parse_channels, which also checks it)
     let subs = parse_tab(tok);
-    let unnamed = tok
-        .split(|c: char| c == '+' || c.is_whitespace())
-        .filter(|s| !s.trim().is_empty())
-        .any(|s| parse_sub(s.trim()).1.is_empty());
-    if subs.is_empty() || unnamed {
+    if subs.is_empty() || bad_part(tok).is_some() {
         app.status = Some(trf("open.bad", &[("name", tok.trim())]));
         return;
     }

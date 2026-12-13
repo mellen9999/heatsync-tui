@@ -26,6 +26,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - `log`, `search` and `hot` print chat text without the control characters a chatter could type into it
 - `log`, `search`, `top` and the other printing commands end quietly when piped into something that stops reading (`| head`), instead of printing a panic about a broken pipe
 - `log <channel>` with no date prints the channel's newest lines
+- a channel name that can be no channel (`xqc!`, another site's address) is refused with "not a channel" instead of opening a tab that never fills; `#xqc`, as irc writes it, is `xqc`
 - youtube: a tab opened by video or channel id is labelled with the channel's name once the stream says it, and "connected" shows once with the name and title (not a bare line and then a second one); a new title on the same stream updates that line. a tab opened by @handle no longer drops the line that names the stream
 - a picture that failed to load (a network blip, a laptop waking) is asked for again after 20 seconds, then 2 and 10 minutes, instead of staying a word for the whole session, and the global emotes are asked for again when the first ask finds none
 - a `kill` or a closed window in the moment the app takes the screen no longer leaves the terminal raw and on the other screen
