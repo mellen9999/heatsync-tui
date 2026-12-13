@@ -90,14 +90,19 @@ fn log_row(m: &http::ArchiveMsg) -> String {
         "{}  {}: {}",
         short_ts(&m.timestamp),
         who,
-        m.message
+        heatsync_core::dupe::strip(&m.message)
     ))
 }
 
 /// the newest lines of a room can span days, so each carries its date as well as the time.
 fn dated_row(m: &http::ArchiveMsg) -> String {
     let who = m.display_name.as_deref().unwrap_or(&m.username);
-    clean(&format!("{}  {}: {}", stamp(&m.timestamp), who, m.message))
+    clean(&format!(
+        "{}  {}: {}",
+        stamp(&m.timestamp),
+        who,
+        heatsync_core::dupe::strip(&m.message)
+    ))
 }
 
 /// `2026-12-13 10:20:30` from the archive's instant; the date is left out when it is not one.
@@ -119,7 +124,7 @@ fn search_row(m: &http::ArchiveMsg) -> String {
         m.platform,
         m.channel,
         who,
-        m.message
+        heatsync_core::dupe::strip(&m.message)
     ))
 }
 
@@ -1445,6 +1450,12 @@ mod tests {
             dated_row(&m),
             "2026-12-12 10:20:30  a[5mb: hi]52;c;cm0gLXJm[2J31mtherenext"
         );
+        // the suffix a sender's app adds to repeat a line is not part of what they said
+        let again: http::ArchiveMsg = serde_json::from_value(serde_json::json!({
+            "username": "u", "message": "same again \u{e0000}", "timestamp": "2026-12-12T10:20:30Z",
+        }))
+        .unwrap();
+        assert_eq!(log_row(&again), "10:20:30  u: same again");
     }
 
     #[test]
