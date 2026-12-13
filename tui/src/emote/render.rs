@@ -47,9 +47,13 @@ use ratatui_image::protocol::Protocol;
 pub use super::build::composite_frames;
 pub use super::detect::tier_report;
 pub(crate) use super::pixels::{
-    fit_center, flatten_onto, flatten_onto_black, frame_in, stabilize_palette, subsample,
-    width_cells, width_cells_in,
+    fit_center, flatten_onto_black, stabilize_palette, width_cells, width_cells_in,
 };
+// the console framebuffer (linux only) and the zebra tests
+#[cfg(any(target_os = "linux", test))]
+pub(crate) use super::pixels::flatten_onto;
+#[cfg(target_os = "linux")]
+pub(crate) use super::pixels::{frame_in, subsample};
 // what the unit tests below reach by name, `super::` paths in them included
 #[cfg(test)]
 use super::{build::*, decode, detect::*, pixels::*, wrap::*};
