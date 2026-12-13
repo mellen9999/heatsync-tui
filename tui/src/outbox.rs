@@ -86,11 +86,14 @@ fn read(p: &Path) -> Vec<Op> {
 fn note_at(p: &Path, op: Op) {
     // one reader or writer of the file at a time: the start-up flush runs on a thread, and another terminal
     // may be noting a change of its own (`tokens::lock` is the lock the login files use)
-    let Ok(_g) = crate::tokens::lock(p) else {
-        return;
+    let _g = match crate::tokens::lock(p) {
+        Ok(g) => g,
+        Err(e) => return crate::config::save_failed("unsent", &e),
     };
     let ops = fold(read(p), op);
-    let _ = crate::usagestore::write_atomic(p, &render(&ops));
+    if let Err(e) = crate::usagestore::write_atomic(p, &render(&ops)) {
+        crate::config::save_failed("unsent", &e);
+    }
 }
 
 fn take_at(p: &Path) -> Vec<Op> {
@@ -206,5 +209,19 @@ mod tests {
         }
         assert_eq!(ops.len(), MAX_OPS);
         assert_eq!(ops[0], add("twitch:u10", None));
+    }
+    /// a path that cannot be written: its folder is a file.
+    fn unwritable(tag: &str) -> std::path::PathBuf {
+        let f = std::env::temp_dir().join(format!("hs-unwritable-{tag}-{}", std::process::id()));
+        std::fs::write(&f, "x").unwrap();
+        f.join("list")
+    }
+
+    #[test]
+    fn a_change_that_could_not_be_noted_is_told() {
+        let _ = crate::config::take_note();
+        note_at(&unwritable("outbox"), add("twitch:amy", None));
+        let said = crate::config::take_note().expect("the failed write is said");
+        assert!(said.contains("unsent"), "{said}");
     }
 }

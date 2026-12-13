@@ -102,11 +102,17 @@ pub fn write_at(p: &Path, h: &Hidden) -> std::io::Result<()> {
 /// file, so a person who hides nothing leaves nothing behind.
 pub fn save(h: &Hidden) {
     if let Some(p) = path() {
-        if h.set.is_empty() {
-            let _ = std::fs::remove_file(&p);
-        } else {
-            let _ = write_at(&p, h);
-        }
+        keep_at(&p, h);
+    }
+}
+
+/// the list at `p`: an empty one removes the file; a write that fails is told to the person (the choice is
+/// only on this run's list until it is kept).
+fn keep_at(p: &Path, h: &Hidden) {
+    if h.set.is_empty() {
+        let _ = std::fs::remove_file(p);
+    } else if let Err(e) = write_at(p, h) {
+        crate::config::save_failed("hidden-events", &e);
     }
 }
 
@@ -193,5 +199,21 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&d);
+    }
+    /// a path that cannot be written: its folder is a file.
+    fn unwritable(tag: &str) -> std::path::PathBuf {
+        let f = std::env::temp_dir().join(format!("hs-unwritable-{tag}-{}", std::process::id()));
+        std::fs::write(&f, "x").unwrap();
+        f.join("list")
+    }
+
+    #[test]
+    fn a_hidden_channel_that_could_not_be_kept_is_told() {
+        let mut h = Hidden::default();
+        h.add(Platform::Twitch, "amy");
+        let _ = crate::config::take_note();
+        keep_at(&unwritable("hidden"), &h);
+        let said = crate::config::take_note().expect("the failed write is said");
+        assert!(said.contains("hidden-events"), "{said}");
     }
 }

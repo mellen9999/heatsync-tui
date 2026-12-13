@@ -43,11 +43,16 @@ fn save(app: &App) {
         return;
     }
     let Some(p) = path() else { return };
-    let f = &app.special.local_follows;
+    keep_at(&p, &app.special.local_follows);
+}
+
+/// the list at `p`: an empty one removes the file; a write that fails is told to the person (the follow is
+/// only on this run's list until it is kept).
+fn keep_at(p: &Path, f: &Follows) {
     if f.is_empty() {
-        let _ = std::fs::remove_file(&p);
-    } else {
-        let _ = crate::usagestore::write_atomic(&p, &f.render());
+        let _ = std::fs::remove_file(p);
+    } else if let Err(e) = crate::usagestore::write_atomic(p, &f.render()) {
+        crate::config::save_failed("follows", &e);
     }
 }
 
@@ -239,5 +244,21 @@ mod tests {
         assert_eq!(follow(&mut a, "a/b", "x"), tr("input.follow_noid"));
         assert!(forget(&mut a, "123"));
         assert!(!forget(&mut a, "123"));
+    }
+    /// a path that cannot be written: its folder is a file.
+    fn unwritable(tag: &str) -> std::path::PathBuf {
+        let f = std::env::temp_dir().join(format!("hs-unwritable-{tag}-{}", std::process::id()));
+        std::fs::write(&f, "x").unwrap();
+        f.join("list")
+    }
+
+    #[test]
+    fn a_follow_that_could_not_be_kept_is_told() {
+        let mut f = Follows::default();
+        f.add("1234", "amy");
+        let _ = crate::config::take_note();
+        keep_at(&unwritable("follows"), &f);
+        let said = crate::config::take_note().expect("the failed write is said");
+        assert!(said.contains("follows"), "{said}");
     }
 }
