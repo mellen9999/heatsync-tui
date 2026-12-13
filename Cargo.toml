@@ -4,7 +4,9 @@ members = ["core", "tui"]
 
 [profile.release]
 lto = true
-opt-level = "z"
+# 3, not "z": on a busy chat in tmux the app spends less than half the cpu (measured side by side:
+# 155-171 ticks a minute against 380-426), for a binary 2.4MB bigger. cpu is battery and heat on a laptop
+opt-level = 3
 strip = true
 codegen-units = 1
 # unwind (+373KB): emote decode runs under catch_unwind so a hostile image becomes
