@@ -913,16 +913,41 @@ pub fn my_names(me: &Value) -> Vec<(Platform, String)> {
         .collect()
 }
 
+/// how long the start waits on the renewal of a token near its end: past it the current token is kept and
+/// the renewal is tried again at the next launch, so a slow server never holds the terminal's start up.
+const ROTATE_WAIT: Duration = Duration::from_secs(4);
+
 /// the signed-in client for the TUI, if a login exists. renews the token when it
 /// is close to expiring; if the server says it's dead, tells the user once.
 pub fn load_client() -> Option<Client> {
     let s = load_session()?;
-    let t: Arc<dyn Transport> = Arc::new(UreqTransport);
-    let c = Client::new(&s, t.clone());
-    if needs_rotation(&s.expires_at, now_secs()) {
-        match c.rotate() {
+    start_client(
+        &s,
+        Arc::new(UreqTransport),
+        Arc::new(Timed(ROTATE_WAIT)),
+        now_secs(),
+        &|n| {
+            if let Err(e) = save_session(n) {
+                config::save_failed("session", &e);
+            }
+        },
+    )
+}
+
+/// `load_client` with its parts given: `t` carries the client's calls, `quick` the renewal asked at the start,
+/// `keep` stores a renewed session.
+fn start_client(
+    s: &Session,
+    t: Arc<dyn Transport>,
+    quick: Arc<dyn Transport>,
+    now: i64,
+    keep: &dyn Fn(&Session),
+) -> Option<Client> {
+    let c = Client::new(s, t.clone());
+    if needs_rotation(&s.expires_at, now) {
+        match Client::new(s, quick).rotate() {
             Ok(n) => {
-                let _ = save_session(&n);
+                keep(&n);
                 return Some(Client::new(&n, t));
             }
             Err(e) if is_logged_out(&e) => {
@@ -930,7 +955,7 @@ pub fn load_client() -> Option<Client> {
                 eprintln!("heatsync: {e}");
                 return None;
             }
-            Err(_) => {} // offline right now: keep the current token, try next launch
+            Err(_) => {} // offline or slow right now: keep the current token, try next launch
         }
     }
     Some(c)
@@ -1657,5 +1682,39 @@ mod tests {
         assert!(!file_survives("hscli_ROUND2_A", "hscli_ROUND2_A"));
         // another terminal renewed and saved a live one meanwhile: it stays
         assert!(file_survives("hscli_ROUND2_B", "hscli_ROUND2_C"));
+    }
+    #[test]
+    fn the_start_asks_its_renewal_on_the_short_wait_and_a_miss_keeps_the_token() {
+        let near = "2026-12-12T00:00:00.000Z";
+        let session = Session::new("hscli_START".into(), "https://h.test".into(), near.into());
+        let now = parse_iso(near).unwrap();
+        assert!(needs_rotation(near, now));
+        assert!(
+            ROTATE_WAIT < Duration::from_secs(15),
+            "shorter than a call's own wait"
+        );
+        // the renewal goes through `quick`, never the slow transport; the new token is kept and used
+        let (slow, quick) = (
+            Fake::new(vec![]),
+            Fake::new(vec![Ok((200, json!({"token": "hscli_NEW"})))]),
+        );
+        let kept = std::sync::Mutex::new(None);
+        let c = start_client(&session, slow.clone(), quick.clone(), now, &|n| {
+            *kept.lock().unwrap() = Some(n.clone());
+        })
+        .expect("a client");
+        assert_eq!(quick.seen.lock().unwrap().len(), 1);
+        assert_eq!(
+            quick.seen.lock().unwrap()[0].1,
+            "https://h.test/api/cli/rotate"
+        );
+        assert!(slow.seen.lock().unwrap().is_empty());
+        assert_eq!(kept.lock().unwrap().as_ref().unwrap().token, "hscli_NEW");
+        assert_eq!(c.socket_token(), None, "a test server is not the home one");
+        // a renewal that does not answer in time: the client starts on the token it has
+        let (slow, quick) = (Fake::new(vec![]), Fake::new(vec![Err("offline".into())]));
+        let c = start_client(&session, slow, quick, now, &|_| panic!("nothing to keep"))
+            .expect("a client");
+        assert_eq!(c.token, "hscli_START");
     }
 }
