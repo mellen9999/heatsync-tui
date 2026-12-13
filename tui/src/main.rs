@@ -965,7 +965,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                     .scroll_then_paint(s, &cells, &leaving),
                 None => {
                     if let Some(store) = &app.store {
-                        store.rows_written(terminal.backend().held_rows());
+                        store.cells_written(&terminal.backend().held_cells());
                     }
                     terminal.backend_mut().release()
                 }

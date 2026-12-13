@@ -36,9 +36,9 @@ impl HeldBackend {
         Backend::flush(&mut self.inner)
     }
 
-    /// the rows the held diff writes into.
-    pub fn held_rows(&self) -> Vec<u16> {
-        self.held.iter().map(|(_, y, _)| *y).collect()
+    /// the cells the held diff writes, as (column, row).
+    pub fn held_cells(&self) -> Vec<(u16, u16)> {
+        self.held.iter().map(|(x, y, _)| (*x, *y)).collect()
     }
 
     /// write the held diff exactly as ratatui produced it.

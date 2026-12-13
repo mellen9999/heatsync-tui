@@ -29,8 +29,8 @@ pub struct Blitter {
     queue: Vec<Queued>,
     /// what the terminal shows at each rect right now (emote key + frame).
     last: HashMap<Rect, (String, usize, bool, Color)>,
-    /// rows the terminal redraws whole this frame, top to bottom (see `rows_redrawn`).
-    redrawn: Vec<u16>,
+    /// the cells this frame writes, as (row, column), in order (see `written`).
+    written: Vec<(u16, u16)>,
 }
 
 impl Blitter {
@@ -88,14 +88,16 @@ impl Blitter {
         Some(leaving)
     }
 
-    /// the rows this frame writes text into, when the terminal redraws such a row whole: tmux
-    /// ends a synchronized frame by repainting every row the frame touched from its own grid,
-    /// so the outer terminal loses the pixels on that row while tmux, still holding the
-    /// picture, never draws it again. a picture on such a row is written again, in place.
-    pub fn rows_redrawn(&mut self, mut rows: Vec<u16>) {
-        rows.sort_unstable();
-        rows.dedup();
-        self.redrawn = rows;
+    /// the cells this frame writes, as (column, row), where tmux keeps the pictures: tmux ends a
+    /// synchronized frame by repainting every row the frame touched from its own grid, so the
+    /// outer terminal loses the pixels on that row while tmux, still holding the picture, never
+    /// draws it again. a picture on such a row is written again, around tmux. one whose own
+    /// cells were written is gone from tmux too (text over a picture deletes it): it goes to tmux
+    /// again, never around it, or tmux's next repaint of the pane leaves a hole.
+    pub fn written(&mut self, cells: &[(u16, u16)]) {
+        self.written = cells.iter().map(|&(x, y)| (y, x)).collect();
+        self.written.sort_unstable();
+        self.written.dedup();
     }
 
     /// the placements that must be written this frame. a rect whose emote and
@@ -108,18 +110,22 @@ impl Blitter {
             self.area = area;
             self.last.clear();
         }
-        let redrawn = std::mem::take(&mut self.redrawn);
-        let wiped = |r: &Rect| {
-            let i = redrawn.partition_point(|&y| y < r.y);
-            redrawn.get(i).is_some_and(|&y| y < r.y + r.height)
+        let written = std::mem::take(&mut self.written);
+        // the first cell written at or after (row y, column x)
+        let from = |y: u16, x: u16| written.get(written.partition_point(|&c| c < (y, x)));
+        let row_hit = |r: &Rect| from(r.y, 0).is_some_and(|&(y, _)| y < r.y + r.height);
+        let cell_hit = |r: &Rect| {
+            (r.y..r.y + r.height)
+                .any(|y| from(y, r.x).is_some_and(|&(cy, cx)| cy == y && cx < r.x + r.width))
         };
         let mut next = HashMap::with_capacity(self.queue.len());
         let mut emits = Vec::new();
         for q in std::mem::take(&mut self.queue) {
             let ident = (q.key, q.idx, q.plated, q.bg);
             let prev = self.last.get(&q.rect);
-            let same = prev == Some(&ident) && !wiped(&q.rect);
-            let in_place = prev.is_some_and(|p| p.0 == ident.0 && p.2 == ident.2);
+            let same = prev == Some(&ident) && !row_hit(&q.rect);
+            let in_place =
+                prev.is_some_and(|p| p.0 == ident.0 && p.2 == ident.2) && !cell_hit(&q.rect);
             next.insert(q.rect, ident.clone());
             if !same {
                 emits.push(Queued {
@@ -268,13 +274,13 @@ mod tests {
         let mut b = Blitter::default();
         let ps = [(r(1, 4), "k", 0), (r(9, 8), "p", 0)];
         assert_eq!(frame(&mut b, A, &ps), 2);
-        b.rows_redrawn(vec![5, 12, 5]);
+        b.written(&[(30, 5), (0, 12), (31, 5)]);
         assert_eq!(
             in_place(&mut b, &ps),
             vec![true],
             "only the one on row 5, and in place"
         );
-        b.rows_redrawn(vec![3, 6, 10]);
+        b.written(&[(0, 3), (0, 6), (0, 10)]);
         assert_eq!(
             frame(&mut b, A, &ps),
             0,
@@ -285,8 +291,25 @@ mod tests {
             0,
             "a redraw counts for its own frame only"
         );
-        b.rows_redrawn(vec![9]);
+        b.written(&[(70, 9)]);
         assert_eq!(frame(&mut b, A, &ps), 1, "the bottom row of a picture");
+    }
+
+    #[test]
+    fn a_picture_whose_own_cells_were_written_goes_to_tmux_again_not_around_it() {
+        let mut b = Blitter::default();
+        let k = [(r(4, 4), "k", 0)];
+        assert_eq!(frame(&mut b, A, &k), 1);
+        for (cell, inside) in [
+            ((5, 5), true),
+            ((4, 4), true),
+            ((3, 4), false),
+            ((6, 4), false),
+            ((5, 6), false),
+        ] {
+            b.written(&[(0, 4), cell, (0, 5)]);
+            assert_eq!(in_place(&mut b, &k), vec![!inside], "{cell:?}");
+        }
     }
 
     #[test]
