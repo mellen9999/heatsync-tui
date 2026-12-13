@@ -1726,6 +1726,14 @@ impl EmoteStore {
         self
     }
 
+    /// the same store, inside tmux that keeps the sixel itself.
+    pub(crate) fn test_in_tmux(mut self) -> Self {
+        self.proto = ProtocolType::Sixel;
+        self.tmux = true;
+        self.native = true;
+        self
+    }
+
     /// `key` is decoded for real: square frames, sixel-encoded at the rows the key
     /// asks for, on an 8x16 pixel cell grid, one frame per delay.
     pub(crate) fn test_ready_sixel(&mut self, key: &str, delays: &[u32]) {

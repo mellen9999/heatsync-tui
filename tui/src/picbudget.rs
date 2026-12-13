@@ -1,10 +1,10 @@
-//! how many pictures the chat may hold at once. tmux keeps at most 20 sixel pictures, every pane
+//! how many pictures a frame may hold at once. tmux keeps at most 20 sixel pictures, every pane
 //! together (its MAX_IMAGE_COUNT), and forgets the oldest past that: its next repaint leaves them
-//! as holes. so inside tmux the newest lines get the pictures, an older line shows its emotes as
-//! words, and badges are letters (two a line would eat the 20 by themselves).
+//! as holes. so inside tmux the draft being typed takes its pictures first, the newest lines get
+//! the rest, an older line shows its emotes as words, and badges are letters (two a line would eat the 20 by themselves).
 
-/// pictures the chat may hold inside tmux: under tmux's 20, with room for the composer preview
-/// and a picture in another pane.
+/// pictures one frame may hold inside tmux, the composer preview and the `:` list first, then the
+/// chat: under tmux's 20, with room for a picture in another pane.
 pub(crate) const TMUX: usize = 16;
 
 /// what is left of a pane's pictures as its lines are laid out, newest first. `None` = no cap.
@@ -13,6 +13,11 @@ pub(crate) struct Budget(Option<usize>);
 impl Budget {
     pub(crate) fn new(cap: Option<usize>) -> Self {
         Budget(cap)
+    }
+
+    /// are pictures counted here at all (inside tmux).
+    pub(crate) fn counted(&self) -> bool {
+        self.0.is_some()
     }
 
     /// may the next line be laid out with pictures at all.
@@ -32,6 +37,19 @@ impl Budget {
         }
         *left -= n;
         true
+    }
+
+    /// pictures that are not a chat line (the composer preview, the `:` list): taken when they
+    /// fit, else nothing is taken and the chat keeps the room.
+    pub(crate) fn claim(&mut self, n: usize) -> bool {
+        match self.0.as_mut() {
+            Some(left) if n > *left => false,
+            Some(left) => {
+                *left -= n;
+                true
+            }
+            None => true,
+        }
     }
 }
 
@@ -59,5 +77,14 @@ mod tests {
             !b.open(),
             "an older line with one picture does not slip in after a miss"
         );
+    }
+
+    #[test]
+    fn a_claim_that_does_not_fit_leaves_the_room_to_the_chat() {
+        let mut b = Budget::new(Some(5));
+        assert!(!b.claim(6), "the preview does not fit");
+        assert!(b.open() && b.claim(3), "and took nothing");
+        assert!(b.take(2) && !b.open(), "the chat gets what is left");
+        assert!(Budget::new(None).claim(1000));
     }
 }

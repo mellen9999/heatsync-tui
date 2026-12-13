@@ -3,6 +3,7 @@ use crate::config::TabPos;
 use crate::emote::render::{is_badge_key, PicKind, EMOTE_H};
 use crate::layout::{fit, layout_message, layout_text, EmoteMode, Look, Place, RowPlan, Rows};
 use crate::palette;
+use crate::picbudget::Budget;
 use crate::slots::slot_of;
 use heatsync_core::edit;
 use heatsync_core::emote::{segments, EmoteSet, Segment};
@@ -35,11 +36,16 @@ pub(crate) fn emote_mode(app: &App) -> EmoteMode<'_> {
     }
 }
 
+/// the frame's pictures, counted only inside tmux, which keeps them itself (see picbudget.rs).
+fn budget(mode: EmoteMode) -> Budget {
+    Budget::new(match mode {
+        EmoteMode::Term(s) => s.picture_cap(),
+        _ => None,
+    })
+}
+
 /// a line's rows with its pictures when the budget has room for them all, else as words.
-fn pictured(
-    budget: &mut crate::picbudget::Budget,
-    lay: impl Fn(bool) -> Vec<RowPlan>,
-) -> Vec<RowPlan> {
+fn pictured(budget: &mut Budget, lay: impl Fn(bool) -> Vec<RowPlan>) -> Vec<RowPlan> {
     if !budget.open() {
         return lay(false);
     }
@@ -55,10 +61,14 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     app.chat_body.set(Rect::default());
     app.hits.borrow_mut().clear();
     let mode = emote_mode(app);
+    // inside tmux one cap counts every picture on screen: what is being typed takes its pictures
+    // first (the preview, then the `:` list), the chat the rest
+    let mut budget = budget(mode);
     // wysiwyg strip: while composing, a draft that resolves an emote gets a
     // live preview row above the footer — the message as it will actually
     // render, images included. zero rows (and zero cost) otherwise.
-    let preview_h = preview_height(app, mode);
+    let preview_row = preview_row(app, mode, f.area().width, &mut budget);
+    let preview_h = if preview_row.is_some() { EMOTE_H } else { 0 };
     let list_h = app.tab_pick.as_ref().map_or(0, |p| p.height());
     let [main, preview, list, footer] = Layout::vertical([
         Constraint::Min(0),
@@ -68,10 +78,10 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     ])
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
-        draw_pick(f, list, p, &app.emotes[app.focus], mode);
+        draw_pick(f, list, p, &app.emotes[app.focus], mode, &mut budget);
     }
-    if preview_h > 0 {
-        draw_preview(f, preview, app, mode);
+    if let Some(row) = preview_row {
+        draw_planned(f, mode, preview, preview.y, row.line, &row.places, EMOTE_H);
     }
 
     if let (InputMode::Pick, Some(p)) = (app.mode, &app.picker) {
@@ -147,18 +157,24 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     };
 
     draw_tabs(f, tabs, app);
-    draw_active(f, chat, app, mode);
+    draw_active_with(f, chat, app, mode, budget);
     draw_footer(f, footer, app, app.channels.len());
 }
 
 /// the list above the box. the `:` emote list wears each emote's picture (one row tall, like a badge) in
-/// a slot kept blank until it is ready; any other list, or a text-only terminal, is just its rows.
-fn draw_pick(f: &mut Frame, area: Rect, p: &crate::tablist::Pick, set: &EmoteSet, mode: EmoteMode) {
-    let pic = if p.is_colon() {
-        mode.badge_cells()
-    } else {
-        None
-    };
+/// a slot kept blank until it is ready; any other list, a text-only terminal, or a list the picture
+/// budget has no room for, is just its rows.
+fn draw_pick(
+    f: &mut Frame,
+    area: Rect,
+    p: &crate::tablist::Pick,
+    set: &EmoteSet,
+    mode: EmoteMode,
+    budget: &mut Budget,
+) {
+    let pic = mode
+        .badge_cells()
+        .filter(|_| p.is_colon() && budget.claim(p.window().1));
     f.render_widget(
         Paragraph::new(p.lines_with(area.width, pic.unwrap_or(0))),
         area,
@@ -192,39 +208,31 @@ fn draw_pick(f: &mut Frame, area: Rect, p: &crate::tablist::Pick, set: &EmoteSet
     }
 }
 
-/// rows the composer preview needs: EMOTE_H when the draft resolves at least
-/// one emote on a graphics tier, else 0 (plain text needs no preview — the
-/// composer already IS the text).
-fn preview_height(app: &App, mode: EmoteMode) -> u16 {
+/// the draft as it will render, when it resolves at least one emote on a graphics tier and its
+/// pictures fit the budget: the same layout path as a real chat row (its first visual row; the
+/// preview strip is one emote-row tall). plain text needs no preview: the composer already IS the text.
+fn preview_row(app: &App, mode: EmoteMode, width: u16, budget: &mut Budget) -> Option<RowPlan> {
     if app.mode != InputMode::Insert || app.channels.is_empty() || mode.square_cells().is_none() {
-        return 0;
+        return None;
     }
     let text = app.line.text();
     if text.is_empty() {
-        return 0;
+        return None;
     }
     let set = &app.emotes[app.focus];
-    if segments(&text, set)
+    if !segments(&text, set)
         .iter()
         .any(|s| matches!(s, Segment::Stack(_)))
     {
-        EMOTE_H
-    } else {
-        0
+        return None;
     }
-}
-
-/// the draft as it will render — same layout path as a real chat row (first
-/// visual row; the preview strip is one emote-row tall).
-fn draw_preview(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
-    let set = &app.emotes[app.focus];
-    let mut b = Rows::new(area.width);
+    let mut b = Rows::new(width);
     b.prefix(Span::styled(" ❯ ", palette::TEXT), 3);
-    let text = app.line.text();
     layout_text(&mut b, &text, set, EmoteSet::none(), mode);
-    if let Some(row) = b.finish().into_iter().next() {
-        draw_planned(f, mode, area, area.y, row.line, &row.places, EMOTE_H);
-    }
+    b.finish()
+        .into_iter()
+        .next()
+        .filter(|row| budget.claim(row.places.len()))
 }
 
 /// the channel tab bar — horizontal row (top/bottom) or vertical list (left/right).
@@ -322,10 +330,17 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
     }
 }
 
+/// [`draw_active_with`] with the whole picture budget: the chat alone, as the tests draw it.
+#[cfg(test)]
+pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
+    draw_active_with(f, area, app, mode, budget(mode));
+}
+
 /// the active channel: a heat bar, then its chat. messages with a ready emote
 /// occupy EMOTE_H rows (text on the bottom row, emote painted across the block),
 /// so emotes render big without colliding with neighbouring lines. bottom-anchored.
-pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode) {
+/// `budget`: the pictures the frame has left for it.
+fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut budget: Budget) {
     let ch = &app.channels[app.focus];
     let set = &app.emotes[app.focus];
     let pin = ch.visible_pin();
@@ -413,12 +428,8 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
                 .as_ref()
                 .is_none_or(|t| m.id.as_deref().is_some_and(|i| t.contains(i)))
     };
-    // inside tmux the pictures are counted: the newest lines get them (see picbudget.rs)
-    let cap_pics = match mode {
-        EmoteMode::Term(s) => s.picture_cap(),
-        _ => None,
-    };
-    let mut budget = crate::picbudget::Budget::new(cap_pics);
+    // inside tmux the pictures are counted: the newest lines get them, badges are letters (see picbudget.rs)
+    let counted = budget.counted();
     // one message as its rows; `cursor` = the message cursor sits on it, `pics` = it may have pictures
     let rows_of = |m: &heatsync_core::Message, cursor: bool, pics: bool| -> Vec<RowPlan> {
         // a muted sender's line keeps its name and time; the words and pictures go
@@ -470,12 +481,10 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
                 big_rows: if app.big_lines { body.height } else { 0 },
                 zebra: app.zebra,
                 striped: false,
-                badges: (app.badges.on() && cap_pics.is_none()).then_some(
-                    crate::badgepics::BadgeView {
-                        pics: &app.badges,
-                        ch,
-                    },
-                ),
+                badges: (app.badges.on() && !counted).then_some(crate::badgepics::BadgeView {
+                    pics: &app.badges,
+                    ch,
+                }),
                 tagged: Some(&tagged),
             },
         );
@@ -1539,7 +1548,7 @@ mod big_draw_tests {
             })
             .unwrap();
         let mut t = Terminal::new(TestBackend::new(30, 4)).unwrap();
-        t.draw(|f| draw_pick(f, Rect::new(0, 0, 30, 2), &p, &set, mode))
+        t.draw(|f| draw_pick(f, Rect::new(0, 0, 30, 2), &p, &set, mode, &mut budget(mode)))
             .unwrap();
         let buf = t.backend().buffer();
         let row = |y: u16| (0..30).map(|x| buf[(x, y)].symbol()).collect::<String>();
@@ -1689,6 +1698,10 @@ mod over_limit_tests {
 #[cfg(test)]
 #[path = "drawtop_tests.rs"]
 mod drawtop_tests;
+
+#[cfg(test)]
+#[path = "drawbudget_tests.rs"]
+mod drawbudget_tests;
 
 #[cfg(test)]
 #[path = "drawfoot_tests.rs"]
