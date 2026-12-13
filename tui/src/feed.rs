@@ -1121,9 +1121,9 @@ mod tests {
             else {
                 panic!("{raw}")
             };
-            let was = match connected.judge(&key, &status, &video, &owner, &title) {
-                crate::ytnamed::Said::Line => None,
-                crate::ytnamed::Said::Named { was } => Some(was),
+            let (was, owner, title) = match connected.judge(&key, &status, &video, &owner, &title) {
+                crate::ytnamed::Said::Line => (None, owner, title),
+                crate::ytnamed::Said::Named { was, owner, title } => (Some(was), owner, title),
                 crate::ytnamed::Said::Nothing => return,
             };
             let named = crate::ytnamed::Named {
@@ -1147,6 +1147,11 @@ mod tests {
         assert_eq!(ch.messages.back().unwrap().text, "games day 2");
         hear(&mut a, &status("games day 2"));
         assert_eq!(a.channels[YT_TAB].messages.len(), before + 1);
+        // one that comes back without its title keeps the line's
+        hear(&mut a, &status(""));
+        let ch = &a.channels[YT_TAB];
+        assert_eq!(ch.messages.len(), before + 1);
+        assert_eq!(ch.messages.back().unwrap().text, "games day 2");
     }
 
     #[test]

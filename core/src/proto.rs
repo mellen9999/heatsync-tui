@@ -513,9 +513,10 @@ fn refs_from(v: Option<&Value>, kind: emote::RefKind) -> Vec<Emote> {
 
 /// an emote ticket's answer (`GET /api/emote-tickets/<id>`: `{refs: {name: {p, id, url, z?, a?}}}`): the
 /// sender's picks, which outrank the room's copy of a word as any pick does. a withdrawn one stays a gone
-/// pick, so its word is plain text.
-pub fn ticket_refs(body: &Value) -> Vec<Emote> {
-    refs_from(body.get("refs"), emote::RefKind::Pick)
+/// pick, so its word is plain text. `None` for a body that is not a ticket's (no `refs` object).
+pub fn ticket_refs(body: &Value) -> Option<Vec<Emote>> {
+    let refs = body.get("refs").filter(|r| r.is_object())?;
+    Some(refs_from(Some(refs), emote::RefKind::Pick))
 }
 
 /// an archive row's record of the twitch emotes its line carried (`emote_refs`: `{"twitch": {name:
@@ -2177,7 +2178,7 @@ mod tests {
             "two words":{"p":"7tv","id":"2","url":"https://cdn.heatsync.org/e/2.webp"}}}"#,
         )
         .unwrap();
-        let refs = ticket_refs(&body);
+        let refs = ticket_refs(&body).unwrap();
         let by = |n: &str| refs.iter().find(|e| e.name == n);
         let pog = by("Pog").unwrap();
         assert_eq!(
@@ -2188,8 +2189,13 @@ mod tests {
         assert!(by("notL").unwrap().zero_width);
         assert_eq!(by("Old").unwrap().kind, emote::RefKind::Gone);
         assert!(by("Bad").is_none() && by("two words").is_none());
-        assert!(ticket_refs(&serde_json::json!({"error": "not_found"})).is_empty());
-        assert!(ticket_refs(&serde_json::json!({"refs": [1, 2]})).is_empty());
+        // a hello holds none; a body that is not a ticket's is no answer at all
+        assert_eq!(
+            ticket_refs(&serde_json::json!({"refs": {}})),
+            Some(Vec::new())
+        );
+        assert!(ticket_refs(&serde_json::json!({"error": "not_found"})).is_none());
+        assert!(ticket_refs(&serde_json::json!({"refs": [1, 2]})).is_none());
     }
 
     #[test]

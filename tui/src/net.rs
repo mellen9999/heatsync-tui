@@ -315,10 +315,10 @@ fn session(
                         // a `connected` is told once, and told better when the name comes after: it
                         // goes the relabelling way, which also labels the tab with the channel's name
                         let said = connected.judge(&key, &status, &video, &owner, &title);
-                        let named = match said {
-                            Said::Line if status == "connected" => Some(None),
-                            Said::Named { was } => Some(Some(was)),
-                            Said::Line | Said::Nothing => None,
+                        let (named, owner, title) = match said {
+                            Said::Line if status == "connected" => (Some(None), owner, title),
+                            Said::Named { was, owner, title } => (Some(Some(was)), owner, title),
+                            Said::Line | Said::Nothing => (None, owner, title),
                         };
                         let show = show && status != "connected";
                         if matches!(status.as_str(), "connected" | "upcoming")

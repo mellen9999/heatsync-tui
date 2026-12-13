@@ -24,8 +24,13 @@ pub(crate) enum Said {
     /// show its line.
     Line,
     /// the last `connected` with what it lacked, or a new title on the same video: relabel, no new
-    /// line. `was` is the channel name the last one gave (empty: none).
-    Named { was: String },
+    /// line. `was` is the channel name the last one gave (empty: none); `owner` and `title` are
+    /// what is known now, a field this one left out kept from the last.
+    Named {
+        was: String,
+        owner: String,
+        title: String,
+    },
     /// the last `connected` again: nothing.
     Nothing,
 }
@@ -58,23 +63,30 @@ impl Connected {
         if !self.by.contains_key(&k) && self.by.len() >= MAX {
             return Said::Line;
         }
-        let now: Heard = (video.to_string(), owner.to_string(), title.to_string());
-        let Some((v, o, t)) = self.by.insert(k, now.clone()) else {
+        let heard: Heard = (video.to_string(), owner.to_string(), title.to_string());
+        let Some((v, o, t)) = self.by.get(&k).cloned() else {
+            self.by.insert(k, heard);
             return Said::Line;
         };
-        if (&v, &o, &t) == (&now.0, &now.1, &now.2) {
+        let differ = |was: &str, is: &str| !was.is_empty() && !is.is_empty() && was != is;
+        // another video, another channel name, or another title where no video says it is the same
+        // stream: another stream on the tab
+        let blind = v.is_empty() && video.is_empty();
+        if differ(&v, video) || differ(&o, owner) || (blind && differ(&t, title)) {
+            self.by.insert(k, heard);
+            return Said::Line;
+        }
+        // the same stream: what this one leaves out, the last one said
+        let keep = |is: &str, was: &str| if is.is_empty() { was } else { is }.to_string();
+        let now: Heard = (keep(video, &v), keep(owner, &o), keep(title, &t));
+        if now == (v, o.clone(), t) {
             return Said::Nothing;
         }
-        let same = |was: &str, is: &str| was.is_empty() || was == is;
-        let other_video = !v.is_empty() && !now.0.is_empty() && v != now.0;
-        // what it said before still holds and this one only adds to it, or the same video renamed
-        let adds = same(&o, &now.1) && same(&t, &now.2);
-        let retitled = !v.is_empty() && v == now.0 && same(&o, &now.1);
-        if !other_video && (adds || retitled) {
-            Said::Named { was: o }
-        } else {
-            // another video, name or title: another stream on the tab
-            Said::Line
+        self.by.insert(k, now.clone());
+        Said::Named {
+            was: o,
+            owner: now.1,
+            title: now.2,
         }
     }
 
@@ -154,7 +166,15 @@ mod tests {
     #[test]
     fn a_connected_that_adds_the_name_relabels_and_a_repeat_says_nothing() {
         let mut c = Connected::default();
-        let named = |was: &str| Said::Named { was: was.into() };
+        let told = |was: &str, owner: &str, title: &str| Said::Named {
+            was: was.into(),
+            owner: owner.into(),
+            title: title.into(),
+        };
+        let named = |was: &str| match was {
+            "" => told("", "Peanut", "games"),
+            _ => told(was, "Peanut", "games 2"),
+        };
         assert_eq!(c.judge("vid", "connected", "vid", "", ""), Said::Line);
         assert_eq!(
             c.judge("VID", "connected", "vid", "Peanut", "games"),
@@ -169,6 +189,22 @@ mod tests {
             c.judge("vid", "connected", "vid", "Peanut", "games 2"),
             named("Peanut")
         );
+        // one that leaves the title or the name out takes nothing away
+        assert_eq!(
+            c.judge("vid", "connected", "vid", "Peanut", ""),
+            Said::Nothing
+        );
+        assert_eq!(c.judge("vid", "connected", "vid", "", ""), Said::Nothing);
+        assert_eq!(
+            c.judge("vid", "connected", "", "", "games 2"),
+            Said::Nothing
+        );
+        // another channel name is another stream
+        assert_eq!(c.judge("vid", "connected", "vid", "Other", "x"), Said::Line);
+        assert_eq!(
+            c.judge("vid", "connected", "vid", "Peanut", "games 2"),
+            Said::Line
+        );
         // as is the one after it went away
         assert_eq!(c.judge("vid", "ended", "vid", "", ""), Said::Line);
         assert_eq!(
@@ -177,7 +213,10 @@ mod tests {
         );
         // a name with no title, then the title
         assert_eq!(c.judge("@h", "connected", "v1", "H", ""), Said::Line);
-        assert_eq!(c.judge("@h", "connected", "v1", "H", "t"), named("H"));
+        assert_eq!(
+            c.judge("@h", "connected", "v1", "H", "t"),
+            told("H", "H", "t")
+        );
         // another video on a handle is another stream, and so is another title where the video is not known
         assert_eq!(c.judge("@h", "connected", "v2", "H", "t"), Said::Line);
         assert_eq!(c.judge("@g", "connected", "", "G", "a"), Said::Line);

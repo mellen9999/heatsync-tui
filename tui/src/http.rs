@@ -92,7 +92,7 @@ pub fn ticket_refs(base: &str, n: u32) -> Option<Vec<heatsync_core::emote::Emote
         .limit(64 * 1024)
         .read_json()
         .ok()?;
-    Some(heatsync_core::proto::ticket_refs(&v))
+    heatsync_core::proto::ticket_refs(&v)
 }
 
 /// `/api/emote-flags?p=7tv`: which of these 7tv emote ids heatsync flags (`{flags, gone}`, clean ids

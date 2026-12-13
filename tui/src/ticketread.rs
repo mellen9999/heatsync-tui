@@ -18,6 +18,8 @@ use crate::paints::Paints;
 const CAP: usize = 512;
 /// numbers waiting to be asked: past it a line stays plain, and the next line with its number asks.
 const WAITING: usize = 64;
+/// asks out at once: past it a number waits its turn, so a flood of made-up numbers costs a trickle.
+const ASKING: usize = 8;
 /// a miss (an unknown number, a network blip) is asked again after this: the sender files before it sends.
 const MISS: Duration = Duration::from_secs(30);
 /// an ask never answered is made again after this.
@@ -44,6 +46,8 @@ pub(crate) struct Tickets {
     /// the order `held` was filled in, oldest first, for eviction.
     order: VecDeque<u32>,
     want: Vec<u32>,
+    /// asks sent and not answered yet.
+    asking: usize,
     link: Option<Link>,
     /// no server to ask (a bad `HEATSYNC_URL`, no thread): lines stay as they came.
     off: bool,
@@ -134,6 +138,7 @@ impl Tickets {
             return fresh;
         };
         let got: Vec<Answer> = link.answers.try_iter().collect();
+        self.asking = self.asking.saturating_sub(got.len());
         for (n, picks) in got {
             // only an ask still held is answered: an evicted one would grow the store past its cap
             if !matches!(self.held.get(&n), Some(Held::Asked(_))) {
@@ -148,13 +153,16 @@ impl Tickets {
                 None => self.hold(n, Held::Missed(now)),
             }
         }
-        for n in std::mem::take(&mut self.want) {
+        let room = ASKING.saturating_sub(self.asking).min(self.want.len());
+        for n in self.want.drain(..room).collect::<Vec<_>>() {
             self.hold(n, Held::Asked(now));
+            self.asking += 1;
             if let Some(link) = &self.link {
                 if link.ask.send(n).is_err() {
                     // the thread is gone: nothing more is asked
                     self.link = None;
                     self.off = true;
+                    self.want.clear();
                 }
             }
         }
@@ -263,6 +271,28 @@ mod tests {
     }
 
     #[test]
+    fn a_few_asks_are_out_at_once_and_the_rest_wait_their_turn() {
+        let (mut t, asks, tell) = wired();
+        let now = Instant::now();
+        for n in 0..20 {
+            t.attach(Some(n), None, now);
+        }
+        t.step(now);
+        let first: Vec<u32> = asks.try_iter().collect();
+        assert_eq!(first.len(), ASKING);
+        t.step(now);
+        assert!(
+            asks.try_recv().is_err(),
+            "none more until some are answered"
+        );
+        for n in &first[..3] {
+            tell.send((*n, None)).unwrap();
+        }
+        t.step(now);
+        assert_eq!(asks.try_iter().count(), 3);
+    }
+
+    #[test]
     fn the_store_and_its_queue_are_bounded() {
         let (mut t, asks, tell) = wired();
         let now = Instant::now();
@@ -270,19 +300,23 @@ mod tests {
             t.attach(Some(n), None, now);
         }
         assert_eq!(t.want.len(), WAITING);
-        for round in 0..20u32 {
-            for n in 0..WAITING as u32 {
-                t.attach(Some(round * 100 + n), None, now);
-            }
+        // every ask answered as a miss, far past what the store holds
+        for n in 0..(2 * CAP as u32) {
+            t.attach(Some(n), None, now);
             t.step(now);
+            for asked in asks.try_iter() {
+                tell.send((asked, None)).unwrap();
+            }
         }
+        t.step(now);
         assert!(t.held.len() <= CAP && t.order.len() <= CAP);
         // an answer to an evicted ask is not held
-        let evicted = (0..2000).find(|n| !t.held.contains_key(n)).unwrap();
+        let evicted = (0..2000)
+            .find(|n| !t.held.contains_key(n) && !t.want.contains(n))
+            .unwrap();
         tell.send((evicted, Some(vec![pick("Pog")]))).unwrap();
         assert!(!t.step(now).contains_key(&evicted));
         assert!(!t.held.contains_key(&evicted));
-        drop(asks);
     }
 
     fn line(text: &str, ticket: Option<u32>) -> heatsync_core::Message {
