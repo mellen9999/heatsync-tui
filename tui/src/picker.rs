@@ -145,7 +145,7 @@ fn unescape(s: &str) -> String {
                 "amp" => Some('&'),
                 "lt" => Some('<'),
                 "gt" => Some('>'),
-                "quot" => Some('\u{22}'), // a double quote, spelled so i18n's key scan keeps its quotes paired
+                "quot" => Some('"'),
                 "apos" => Some('\''),
                 n => n
                     .strip_prefix("#x")
@@ -821,7 +821,7 @@ mod tests {
         );
         assert_eq!(
             unescape("it&#39;s &quot;on&quot; &lt;3 &#x1F525;"),
-            "it's \u{22}on\u{22} <3 🔥"
+            "it's \"on\" <3 🔥"
         );
         assert_eq!(unescape("&amp;lt; once"), "&lt; once");
         for kept in [

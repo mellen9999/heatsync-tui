@@ -339,6 +339,70 @@ mod tests {
         }
     }
 
+    /// the text of every string literal in rust source: escapes, char literals (`'"'`), raw strings
+    /// and comments are read as rust reads them, so a quote inside one never shifts the rest.
+    fn literals(src: &str) -> Vec<&str> {
+        let b = src.as_bytes();
+        let (mut out, mut i) = (Vec::new(), 0);
+        while i < b.len() {
+            match b[i] {
+                b'/' if b.get(i + 1) == Some(&b'/') => {
+                    i = src[i..].find('\n').map_or(b.len(), |n| i + n);
+                }
+                b'/' if b.get(i + 1) == Some(&b'*') => {
+                    i = src[i + 2..].find("*/").map_or(b.len(), |n| i + n + 4);
+                }
+                // a char literal; a lone `'` is a lifetime
+                b'\'' if b.get(i + 1) == Some(&b'\\') => {
+                    i = src[i + 2..].find('\'').map_or(b.len(), |n| i + n + 3);
+                }
+                b'\'' => {
+                    let mut cs = src[i + 1..].char_indices().skip(1);
+                    i += match cs.next() {
+                        Some((n, '\'')) => n + 2,
+                        _ => 1,
+                    };
+                }
+                b'r' if matches!(b.get(i + 1), Some(b'"' | b'#'))
+                    && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')) =>
+                {
+                    let hashes = b[i + 1..].iter().take_while(|&&c| c == b'#').count();
+                    let open = i + 1 + hashes;
+                    if b.get(open) != Some(&b'"') {
+                        i += 1;
+                        continue;
+                    }
+                    let close = format!("\"{}", "#".repeat(hashes));
+                    let end = src[open + 1..]
+                        .find(&close)
+                        .map_or(b.len(), |n| open + 1 + n);
+                    out.push(&src[open + 1..end]);
+                    i = end + close.len();
+                }
+                b'"' => {
+                    let mut j = i + 1;
+                    while j < b.len() && b[j] != b'"' {
+                        j += if b[j] == b'\\' { 2 } else { 1 };
+                    }
+                    out.push(&src[i + 1..j.min(b.len())]);
+                    i = j + 1;
+                }
+                _ => i += 1,
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn literals_reads_strings_as_rust_does() {
+        let src = r##"a("x.y"); b('"'); c("q \"d.e\" r"); // "not.this"
+            let s = r#"raw "k.l""#; fn f<'a>(_: &'a str) {} g('\''); i('…'); h("m.n"); /* "no.pe" */"##;
+        assert_eq!(
+            literals(src),
+            vec!["x.y", "q \\\"d.e\\\" r", "raw \"k.l\"", "m.n"]
+        );
+    }
+
     #[test]
     fn every_key_used_in_source_exists() {
         // scan both crates' sources for tr("…") / trf("…") literals
@@ -359,7 +423,7 @@ mod tests {
                 let src = std::fs::read_to_string(&p).unwrap();
                 // every quoted `area.name` literal whose area is a catalog area —
                 // catches keys passed bare to helpers (`hint("jk", "draw.h_move")`)
-                for part in src.split('"').skip(1).step_by(2) {
+                for part in literals(&src) {
                     let Some((area, name)) = part.split_once('.') else {
                         continue;
                     };
