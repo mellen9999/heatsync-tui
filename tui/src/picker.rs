@@ -261,6 +261,13 @@ pub fn looks_like_spec(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "_-:./=?&%+".contains(c))
 }
 
+/// a twitch, kick or youtube channel or stream address.
+fn is_address(t: &str) -> bool {
+    heatsync_core::chanurl::channel(t).is_some()
+        || ((t.contains("youtube.com") || t.contains("youtu.be"))
+            && heatsync_core::ytname::name(t).is_some())
+}
+
 pub enum Action {
     None,
     Close,
@@ -323,13 +330,15 @@ impl Picker {
         self.visible().get(self.cursor).map(|e| e.spec())
     }
 
-    /// what enter joins: the highlighted row, else the typed text if it can be
-    /// a channel spec.
+    /// what enter joins: a pasted channel address, else the highlighted row, else the typed text if
+    /// it can be a channel spec. an address names its channel even when a stream title holds it too.
     fn target(&self) -> Option<String> {
-        self.selected().or_else(|| {
-            let t = self.filter.trim();
-            looks_like_spec(t).then(|| t.to_string())
-        })
+        let t = self.filter.trim();
+        if is_address(t) {
+            return Some(t.to_string());
+        }
+        self.selected()
+            .or_else(|| looks_like_spec(t).then(|| t.to_string()))
     }
 
     fn step(&mut self, delta: isize) -> Action {
@@ -751,6 +760,19 @@ mod tests {
         match p.key(k(KeyCode::Enter)) {
             Action::Join(s) => assert_eq!(s, "yt:VID123"),
             _ => panic!("expected join"),
+        }
+    }
+
+    #[test]
+    fn a_pasted_address_joins_its_channel_even_when_a_title_holds_it() {
+        let mut f = demo();
+        f.entries[0].info = "follow me at https://www.twitch.tv/xqc".into();
+        let mut p = Picker::new(Some(f), false);
+        p.filter = "https://www.twitch.tv/xqc".into();
+        assert_eq!(p.visible().len(), 1, "the title matches");
+        match p.key(k(KeyCode::Enter)) {
+            Action::Join(s) => assert_eq!(s, "https://www.twitch.tv/xqc"),
+            _ => panic!("expected the address joined"),
         }
     }
 

@@ -834,10 +834,10 @@ pub(crate) fn parse_sub(tok: &str) -> Sub {
         .or_else(|| tok.strip_prefix("youtube:"))
     {
         (Platform::Youtube, yt_name(rest))
-    } else if tok.contains("youtube.com") || tok.contains("youtu.be") {
-        (Platform::Youtube, yt_name(tok))
     } else if let Some(pasted) = heatsync_core::chanurl::channel(tok) {
         pasted
+    } else if tok.contains("youtube.com") || tok.contains("youtu.be") {
+        (Platform::Youtube, yt_name(tok))
     } else if let Some(rest) = tok.strip_prefix("twitch:") {
         (Platform::Twitch, irc_name(rest))
     } else {
@@ -1207,6 +1207,11 @@ mod spec_tests {
         assert_eq!(bad_part("#xqc"), None);
         assert_eq!(parse_sub("#xqc"), (Platform::Twitch, "xqc".to_string()));
         assert_eq!(bad_part("xqc+xqc!"), Some("xqc!"));
+        // a twitch address that only mentions youtube is the twitch channel
+        assert_eq!(
+            parse_sub("https://www.twitch.tv/xqc?ref=youtube.com"),
+            (Platform::Twitch, "xqc".to_string())
+        );
         assert_eq!(
             bad_part("https://example.com/xqc"),
             Some("https://example.com/xqc")

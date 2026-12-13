@@ -34,8 +34,55 @@ pub fn channel(tok: &str) -> Option<(Platform, String)> {
         name = parts.next()?;
     }
     let name = name.to_ascii_lowercase();
-    crate::tablegs::value_ok(platform, &name).then_some((platform, name))
+    let page = match platform {
+        Platform::Twitch => TWITCH_PAGES.contains(&name.as_str()),
+        _ => KICK_PAGES.contains(&name.as_str()),
+    };
+    (!page && crate::tablegs::value_ok(platform, &name)).then_some((platform, name))
 }
+
+/// the site's own pages, which sit where a channel's name would: `twitch.tv/directory` is no channel.
+const TWITCH_PAGES: &[&str] = &[
+    "directory",
+    "videos",
+    "clips",
+    "downloads",
+    "settings",
+    "search",
+    "subscriptions",
+    "inventory",
+    "wallet",
+    "drops",
+    "friends",
+    "messages",
+    "turbo",
+    "jobs",
+    "p",
+    "store",
+    "prime",
+    "login",
+    "signup",
+    "logout",
+    "following",
+    "moderator",
+    "u",
+];
+const KICK_PAGES: &[&str] = &[
+    "categories",
+    "browse",
+    "search",
+    "following",
+    "dashboard",
+    "video",
+    "clips",
+    "settings",
+    "terms-of-service",
+    "privacy-policy",
+    "community-guidelines",
+    "login",
+    "signup",
+    "subscriptions",
+];
 
 #[cfg(test)]
 mod tests {
@@ -69,6 +116,9 @@ mod tests {
             "https://www.youtube.com/@pgl",
             "https://twitch.tv/x%20q",
             "https://kick.com/a\u{1b}b",
+            "https://www.twitch.tv/directory/game/Chess",
+            "twitch.tv/videos/123",
+            "https://kick.com/categories/irl",
         ] {
             assert_eq!(channel(t), None, "{t}");
         }

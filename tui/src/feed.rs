@@ -65,16 +65,16 @@ pub(crate) struct Hist {
     pub(crate) origins: Vec<(String, String)>,
 }
 
-/// fetch a channel's recent archive tail on a detached thread — scrollback on
-/// open instead of an empty pane waiting for the feed to warm up. the room's
-/// heatsync sends and a twitch channel's stream start are asked for alongside,
-/// so none waits on another.
-/// the archive holds a room by its twitch or kick name, and a youtube one by its channel id: a youtube
-/// tab opened by video or @handle has no name the archive knows, so it asks for none.
+/// the archive holds a room by its twitch or kick name, and a youtube one by its channel id (in any
+/// case): a youtube tab opened by video or @handle has no name the archive knows, so it asks for none.
 pub(crate) fn has_history(platform: Platform, name: &str) -> bool {
     platform != Platform::Youtube || heatsync_core::ytname::channel_id(name)
 }
 
+/// fetch a channel's recent archive tail on a detached thread — scrollback on
+/// open instead of an empty pane waiting for the feed to warm up. the room's
+/// heatsync sends and a twitch channel's stream start are asked for alongside,
+/// so none waits on another.
 pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String) {
     let tx = tx.clone();
     std::thread::spawn(move || {

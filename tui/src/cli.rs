@@ -15,17 +15,10 @@ use crate::http;
 use crate::net::{self, ChatEvent};
 use crate::platlogin;
 
-/// split a `kick:name` / `twitch:name` / `name` token, or a pasted channel address, into (platform, name).
+/// a channel token read as the chat reads it (`name`, `kick:name`, `#name`, a pasted address):
+/// (platform, name). a bare name is twitch's.
 fn split_channel(tok: &str) -> (Platform, String) {
-    if let Some(pasted) = heatsync_core::chanurl::channel(tok) {
-        pasted
-    } else if let Some(rest) = tok.strip_prefix("kick:") {
-        (Platform::Kick, rest.to_string())
-    } else if let Some(rest) = tok.strip_prefix("twitch:") {
-        (Platform::Twitch, rest.to_string())
-    } else {
-        (Platform::Twitch, tok.to_string())
-    }
+    crate::parse_sub(tok)
 }
 
 /// `heatsync log <channel> [YYYY-MM-DD]`: a day's first lines, or with no date the newest ones.
@@ -46,10 +39,26 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
         std::process::exit(2);
     }
     let Some(date) = date else {
-        // the room's newest lines, oldest first; they can span days, so each carries its date
-        match http::newest(name, plat, 100) {
-            Some(page) if !page.results.is_empty() => {
-                for m in page.results.iter().rev() {
+        // the room's newest lines, oldest first; they can span days, so each carries its date. a bare
+        // name is read on twitch, then on kick when twitch has none, as the dated form takes either
+        let bare = !channel.contains(':');
+        let ask = |p: Platform| {
+            http::newest(name, p, 100).map(|page| {
+                let rows: Vec<http::ArchiveMsg> = page
+                    .results
+                    .into_iter()
+                    .filter(|m| m.platform.eq_ignore_ascii_case(p.id()))
+                    .collect();
+                rows
+            })
+        };
+        let got = match ask(plat) {
+            Some(rows) if rows.is_empty() && bare => ask(Platform::Kick),
+            got => got,
+        };
+        match got {
+            Some(rows) if !rows.is_empty() => {
+                for m in rows.iter().rev() {
                     println!("{}", dated_row(m));
                 }
             }
@@ -743,6 +752,10 @@ pub fn probe(args: &[String]) -> std::io::Result<()> {
     let subs = if args.is_empty() {
         vec![(Platform::Twitch, "xqc".to_string())]
     } else {
+        if let Some(bad) = args.iter().find_map(|a| crate::bad_part(a)) {
+            eprintln!("{}", trf("open.bad", &[("name", bad)]));
+            std::process::exit(2);
+        }
         args.iter().map(|a| split_channel(a)).collect()
     };
     eprintln!("probing {} channel(s) for 8s…", subs.len());
