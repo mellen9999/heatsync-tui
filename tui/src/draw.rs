@@ -1766,6 +1766,10 @@ mod drawtop_tests;
 mod drawbudget_tests;
 
 #[cfg(test)]
+#[path = "sizes_tests.rs"]
+mod sizes_tests;
+
+#[cfg(test)]
 #[path = "drawfoot_tests.rs"]
 mod drawfoot_tests;
 
