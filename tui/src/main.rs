@@ -409,6 +409,9 @@ fn chat(args: &[String]) -> io::Result<()> {
     }
     // must probe the terminal for graphics BEFORE raw mode / alt screen.
     let had_fb = app.fb.is_some();
+    // a kill from here on only asks the loop to end, so the terminal is always given back: set
+    // before the screen is taken, or a signal in between leaves the shell raw and on the alt screen.
+    intr::tui_phase();
     // init() for raw mode, the alternate screen and the panic hook; the terminal
     // itself runs on the held backend (see held.rs).
     drop(ratatui::init());
@@ -428,10 +431,10 @@ fn chat(args: &[String]) -> io::Result<()> {
         Err(e) => {
             alert::restore_terminal();
             ratatui::restore();
+            intr::plain_phase();
             return Err(e);
         }
     };
-    intr::tui_phase();
     let res = run(&mut terminal, app);
     alert::restore_terminal();
     ratatui::restore();

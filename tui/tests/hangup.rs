@@ -86,11 +86,17 @@ fn start_in(slave: OwnedFd, tag: &str, wrap: &[&str]) -> Child {
 /// read what the program writes for `span`, so it never blocks on a full pty and the test can see
 /// that the ui came up.
 fn drain(master: &OwnedFd, span: Duration) -> Vec<u8> {
+    drain_until(master, span, |_| false)
+}
+
+/// the same, ending early once `done` holds for what was read: a loaded machine (a build beside the
+/// tests) gets the whole `span` to start the program, an idle one does not wait it out.
+fn drain_until(master: &OwnedFd, span: Duration, done: impl Fn(&[u8]) -> bool) -> Vec<u8> {
     let mut out = Vec::new();
     let mut file = File::from(master.try_clone().unwrap());
     let end = Instant::now() + span;
     let mut buf = [0u8; 8192];
-    while Instant::now() < end {
+    while Instant::now() < end && !done(&out) {
         let mut fd = libc::pollfd {
             fd: master.as_raw_fd(),
             events: libc::POLLIN,
@@ -118,6 +124,11 @@ fn gone_within(child: &mut Child, span: Duration) -> bool {
     false
 }
 
+/// the program takes over the screen: its ui is up.
+const ALT_ON: &[u8] = b"\x1b[?1049h";
+/// how long the program may take to come up, or to leave, on a busy machine.
+const UP: Duration = Duration::from_secs(15);
+
 fn has(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
 }
@@ -126,9 +137,9 @@ fn has(hay: &[u8], needle: &[u8]) -> bool {
 fn a_closed_terminal_ends_the_program() {
     let (master, slave) = pty();
     let mut child = start(slave, "hangup-closed");
-    let seen = drain(&master, Duration::from_millis(1500));
+    let seen = drain_until(&master, UP, |s| has(s, ALT_ON));
     assert!(
-        has(&seen, b"\x1b[?1049h"),
+        has(&seen, ALT_ON),
         "the ui never came up: {} bytes",
         seen.len()
     );
@@ -145,11 +156,11 @@ fn a_closed_terminal_ends_the_program() {
 fn a_kill_on_a_live_terminal_leaves_through_the_normal_exit() {
     let (master, slave) = pty();
     let mut child = start(slave, "hangup-kill");
-    let seen = drain(&master, Duration::from_millis(1500));
-    assert!(has(&seen, b"\x1b[?1049h"), "the ui never came up");
+    let seen = drain_until(&master, UP, |s| has(s, ALT_ON));
+    assert!(has(&seen, ALT_ON), "the ui never came up");
     unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
-    let after = drain(&master, Duration::from_millis(1500));
-    let gone = gone_within(&mut child, Duration::from_secs(2));
+    let after = drain_until(&master, UP, |s| has(s, b"\x1b[?1049l"));
+    let gone = gone_within(&mut child, Duration::from_secs(6));
     if !gone {
         let _ = child.kill();
         let _ = child.wait();
@@ -176,13 +187,16 @@ fn the_demo_starts_and_stays_up_with_no_network_at_all() {
     }
     let (master, slave) = pty();
     let mut child = start_in(slave, "offline-demo", &["unshare", "-rn"]);
-    let seen = drain(&master, Duration::from_secs(4));
+    let rooms = ["pixelpond", "nightshift", "kettle"];
+    let mut seen = drain_until(&master, UP, |s| rooms.iter().all(|r| has(s, r.as_bytes())));
+    // and it stays up a while after
+    seen.extend(drain(&master, Duration::from_secs(2)));
     let alive = child.try_wait().unwrap().is_none();
     let _ = child.kill();
     let _ = child.wait();
     assert!(alive, "the demo stopped without a network");
-    assert!(has(&seen, b"\x1b[?1049h"), "the ui never came up");
-    for room in ["pixelpond", "nightshift", "kettle"] {
+    assert!(has(&seen, ALT_ON), "the ui never came up");
+    for room in rooms {
         assert!(has(&seen, room.as_bytes()), "{room} was never drawn");
     }
 }
