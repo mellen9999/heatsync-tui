@@ -554,12 +554,15 @@ fn short_ts(ts: &str) -> &str {
 /// a link planted at a guessable name is never written through (and there is no /tmp on windows).
 fn render_dir() -> std::io::Result<std::path::PathBuf> {
     let d = std::env::temp_dir().join(format!("hs-render-test-{}", std::process::id()));
-    let mut b = std::fs::DirBuilder::new();
     #[cfg(unix)]
-    {
+    let b = {
         use std::os::unix::fs::DirBuilderExt;
+        let mut b = std::fs::DirBuilder::new();
         b.mode(0o700);
-    }
+        b
+    };
+    #[cfg(not(unix))]
+    let b = std::fs::DirBuilder::new();
     b.create(&d)?;
     Ok(d)
 }
