@@ -94,10 +94,11 @@ impl crate::law::Pic for Emote {
         }
         picture_of(&self.url)
     }
-    /// one of our own uploads is its hash under any host. an upload's id is its hash.
+    /// the season this emote is drawn for, if it is one of the seasonal ones.
     fn season(&self) -> Option<crate::seasons::Season> {
         self.season
     }
+    /// one of our own uploads is its hash under any host. an upload's id is its hash.
     fn hash(&self) -> Option<&str> {
         matches!(
             self.provider.as_str(),
@@ -2195,7 +2196,7 @@ mod tests {
 
     #[test]
     fn composition_per_hscomposeall() {
-        // scales multiply and clamp to ±4, rotations add, effects dedupe
+        // scales multiply and clamp to ±4, rotations add, looks keep repeats (up to MAX_LOOKS)
         table(&[
             ("w! w! KEKW", "KEKW[ww]"),
             ("w! w! w! KEKW", "KEKW[ww]"), // four times is the most

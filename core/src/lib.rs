@@ -1,9 +1,9 @@
 //! heatsync-core — the brain. protocol types, heat ramp, emote resolution, ws
 //! parsing, mock feed, and the editing model. no terminal and no async. the one
 //! thing it reaches out for is the clipboard (`clip` runs a helper and, failing
-//! that, writes an OSC 52 to stdout); the one clock it reads itself is
-//! `personal`'s, for how stale a chatter's emote set is — every other time is
-//! passed in, and so are keystrokes. every client is a thin face over this.
+//! that, writes an OSC 52 to stdout); the clocks it reads itself are
+//! `personal`'s, for how stale a chatter's emote set is, and the mock feed's
+//! stamp on its demo lines — every other time is passed in, and so are keystrokes. every client is a thin face over this.
 //!
 //! The editing half (`key`, `edit`, `slash`) lived in the tui until a second
 //! face needed it. None of it ever touched the terminal except for crossterm's

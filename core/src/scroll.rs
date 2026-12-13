@@ -90,7 +90,6 @@ mod tests {
     fn newer_counts_lines_below_the_cursor() {
         assert_eq!(newer(105, 5, 104), 0);
         assert_eq!(newer(105, 5, 100), 4);
-        // parked at 102 while 3 more arrive (ring evicts 3)
         // parked at 102 while 3 more arrive: 103..108 held, 102 evicted → oldest
         assert_eq!(newer(108, 5, 102), 4);
         assert_eq!(newer(108, 5, 105), 2);

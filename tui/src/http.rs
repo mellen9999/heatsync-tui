@@ -1,5 +1,6 @@
-//! blocking HTTP against the public HeatSync API (no auth). emote sets + image
-//! bytes for the TUI, and the archive/corpus reads for the CLI subcommands.
+//! blocking HTTP: the public heatsync api (emote sets, image bytes, the archive and
+//! corpus reads for the CLI subcommands), twitch's public gql, and the admin status
+//! reads (bearer token).
 
 use std::io::Read;
 use std::sync::OnceLock;
@@ -619,7 +620,7 @@ fn archived(platform: Platform, r: ArchiveMsg) -> heatsync_core::Message {
 }
 
 /// twitch's public web gql, the same one the heatsync desktop app's /status
-/// asks: no login, 3s at most, answer capped.
+/// asks: no login, 3s at most (5s for a prediction), answer capped.
 const GQL: &str = "https://gql.twitch.tv/gql";
 const GQL_CLIENT_ID: &str = "kimne78kx3ncx6brgo4mv6wki5h1ko";
 const MAX_GQL: u64 = 1 << 20;

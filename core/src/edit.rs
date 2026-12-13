@@ -6,7 +6,7 @@
 //! emoji and CJK, and byte offsets would put motions and deletes half-way
 //! through a glyph; at composer length the extra allocation is irrelevant.
 //!
-//! no rendering and no app state here — main.rs asks what a key did and draws
+//! no rendering and no app state here — the tui's input.rs asks what a key did and draws
 //! the result, which is what lets every motion below be tested directly.
 
 use crate::key::{KeyCode, KeyEvent, KeyModifiers};

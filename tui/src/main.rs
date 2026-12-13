@@ -710,7 +710,7 @@ pub(crate) fn save_state(app: &App) {
     config::save(&persisted(app));
 }
 
-/// what goes to disk: every real tab, the virtual ones are not saved.
+/// what goes to disk: every real tab, and which virtual tabs are open (by kind, never their rows).
 pub(crate) fn persisted(app: &App) -> config::Config {
     let channels = app
         .channels
@@ -866,10 +866,10 @@ pub(crate) fn yt_name(tok: &str) -> String {
 
 fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<()> {
     // data cadence: pull chat + decay heat every `tick`. draw cadence: while an
-    // animated emote is on the store, redraw every `anim_frame` (~20fps) so the
-    // animation is smooth — ratatui diffs the buffer, so an idle frame re-emits
-    // nothing and only the changed emote cells cost anything. text-only / static
-    // views stay lazy (redraw only on the tick or a keypress).
+    // animated emote is on screen, wake at its next frame flip (`sched::wait_for`,
+    // at most ~30fps) — ratatui diffs the buffer, so only the changed emote cells
+    // cost anything. text-only / static views stay lazy (redraw only on the tick,
+    // new chat or a keypress).
     let tick = Duration::from_millis(200);
     let mut sweep = feed::Sweep::default();
     let mut last = Instant::now();

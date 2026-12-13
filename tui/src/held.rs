@@ -1,7 +1,7 @@
 //! a crossterm backend that holds ratatui's diff instead of writing it, so the
 //! caller can decide how it reaches the terminal: as-is, or after a real
 //! terminal scroll that already moved the pixels and text (see scroll.rs).
-//! everything but `draw` is passed straight through.
+//! everything but `draw` and the cursor position (remembered, never asked) is passed straight through.
 
 use ratatui::backend::{Backend, ClearType, CrosstermBackend, WindowSize};
 use ratatui::buffer::Cell;

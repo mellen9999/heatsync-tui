@@ -2,9 +2,9 @@
 //! to a composited emote stack's RGBA frames before scaling/encoding. core
 //! parses the grammar ([`Effect`]); this is the render half.
 //!
-//! each layer of a stack carries its own effects, applied in enum order
-//! (geometry → color → motion — core already sorted them), with geometry
-//! composed (scales multiply, rotations add). rainbow, shake and the ffz motion
+//! each layer of a stack carries its own effects: geometry is composed first
+//! (scales multiply, rotations add), then the colour looks and the moves, each
+//! in the order typed. rainbow, shake and the ffz motion
 //! effects ANIMATE a static emote: they synthesize a short loop first, then
 //! treat it like any animation — the rest of the pipeline (subsample, palette
 //! share, per-frame encode) is unchanged.

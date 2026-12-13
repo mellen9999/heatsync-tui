@@ -19,7 +19,7 @@ pub struct People {
     mutes: BTreeMap<String, Option<i64>>,
     /// people whose lines never ping you: always `platform:login`, one login on one platform.
     nopings: BTreeSet<String>,
-    /// lines of the file that are not ours (rules, bans reasons...), written back untouched.
+    /// lines of the file that are not ours (unknown kinds, a mute whose time does not read), written back untouched.
     keep: Vec<String>,
     /// the `rules` line: the word rules as JSON (see `rules`), kept and written back as it is.
     rules: String,

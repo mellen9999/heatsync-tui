@@ -1311,7 +1311,7 @@ mod tests {
         assert_eq!(flag("on"), Some(true));
         assert_eq!(flag(" off "), Some(false));
         assert_eq!((flag("1"), flag("0")), (Some(true), Some(false)));
-        // big emote lines keep their default (on) for anything unclear
+        // anything else is no answer: callers keep their own default
         for v in ["", "yes", "maybe"] {
             assert_eq!(flag(v), None, "{v:?}");
         }

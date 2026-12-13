@@ -45,7 +45,7 @@ pub const PING: Style = Style::new().fg(Color::Blue).add_modifier(Modifier::BOLD
 pub const TRACK: Style = Style::new().fg(Color::Blue);
 pub const LIVE: Style = Style::new().fg(Color::Green);
 
-/// a tab with nothing unread: the extension's #808080 — the third allowed rgb.
+/// a tab with nothing unread: the extension's #808080, the read gray.
 pub const READ: Color = Color::Rgb(128, 128, 128);
 
 /// reply context + `◇ first message`: the #808080 dim the thread line uses.

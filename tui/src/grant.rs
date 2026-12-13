@@ -638,7 +638,7 @@ impl Source {
         self.held().user.clone()
     }
 
-    /// this login came from a pairing and can be renewed — and so is the kind that carries an emote ticket.
+    /// this login came from a pairing and can be renewed (it has a refresh token).
     pub fn managed(&self) -> bool {
         self.held().refresh.is_some()
     }

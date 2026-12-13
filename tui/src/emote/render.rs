@@ -942,7 +942,7 @@ fn peel_iterm2_clear(proto: &mut Protocol) {
 /// passthrough is `ESC Ptmux;` + payload + `ESC \`, and every ESC inside the
 /// payload must be DOUBLED — tmux halves them again and forwards the result to
 /// the outer terminal, ending the sequence at the first undoubled `ESC \`.
-/// ratatui-image 8.1.1 only doubles the sixel's LEADING escape; the `ESC \`
+/// ratatui-image only doubles the sixel's LEADING escape; the `ESC \`
 /// that terminates the sixel itself is left single. so tmux ends the
 /// passthrough on the sixel's own terminator and forwards a sixel with NO
 /// string terminator. foot then sits in sixel-parsing state consuming whatever

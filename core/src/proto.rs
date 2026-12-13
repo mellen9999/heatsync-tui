@@ -208,7 +208,7 @@ pub fn parse(raw: &str) -> Event {
     match v.get("type").and_then(Value::as_str).unwrap_or("") {
         // the irc:message frame multiplexes every twitch IRC record type —
         // chat, usernotice (subs/gifts/raids/announcements), moderation.
-        // roomstate/clearmsg are state we don't surface as lines.
+        // clearmsg, clearchat and roomstate are delete / room events, never lines.
         "irc:message" if is_irc(&v, "clearmsg") => clearmsg_event(&v),
         "irc:message" if is_irc(&v, "clearchat") => clearchat_event(&v),
         "irc:message" if is_irc(&v, "roomstate") => roomstate_event(&v),
@@ -671,7 +671,6 @@ fn uid_of(m: &Value, platform: Platform) -> Option<String> {
     }
 }
 
-/// reply snippet + action / first / highlight flags off a message object.
 /// when the server says a line was said (`timestamp`, ms; seconds are read too), in seconds. 0 = no time.
 fn wire_secs(m: &Value) -> u64 {
     let t = m.get("timestamp").and_then(Value::as_u64).unwrap_or(0);
@@ -752,6 +751,7 @@ fn announce_event(v: &Value) -> Event {
     }
 }
 
+/// reply snippet + action / first / highlight flags off a message object.
 fn extra_of(m: &Value) -> Extra {
     let flag = |k: &str| m.get(k).and_then(Value::as_bool).unwrap_or(false);
     Extra {
@@ -1886,8 +1886,9 @@ pub fn badges_from(v: Option<&Value>) -> Vec<Badge> {
     out
 }
 
-/// outbound: subscribe to a channel's live chat. youtube subscribes by watch
-/// url (the server resolves it); our channel name IS the video id.
+/// outbound: subscribe to a channel's live chat. youtube subscribes by page url
+/// (watch, @handle/live or channel/live; the server resolves it): a youtube tab is
+/// named by its video id, @handle or channel id.
 /// twitch needs BOTH: `irc:join` for chat, `channel:join` for the room the
 /// server pushes stream:online/offline/update/raid/redeem into.
 pub fn join(platform: Platform, channel: &str) -> Vec<String> {

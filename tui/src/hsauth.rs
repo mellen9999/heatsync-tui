@@ -722,8 +722,7 @@ impl Client {
         }
     }
 
-    /// send chat through heatsync. Ok = posted (nothing to show), Err = words for the user.
-    /// send a line through heatsync; and whether a refusal is the account's link (not linked, lapsed, no chat permission)
+    /// send a line through heatsync (Ok = posted, Err = words for the user); and whether a refusal is the account's link (not linked, lapsed, no chat permission)
     /// rather than this line being turned down: a known state, not a refusal of the words.
     pub fn send_told(
         &self,

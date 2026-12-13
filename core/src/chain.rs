@@ -49,7 +49,7 @@ fn joins(m: &Message, root: &str, ids: &HashSet<String>) -> bool {
         && (id(m) == root || r == root || (!p.is_empty() && (p == root || ids.contains(p))))
 }
 
-/// what `t` found on a line.
+/// what `open` found on a line.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Found {
     /// the line has no id, or is not in the buffer.
@@ -75,7 +75,7 @@ pub fn open(buf: &VecDeque<Message>, pick: &str) -> Found {
     Found::Root(root)
 }
 
-/// the ids of every line in the chain `root`, found in one pass, oldest first.
+/// the ids of every line in the chain `root`, found in one pass over the buffer.
 pub fn members(buf: &VecDeque<Message>, root: &str) -> HashSet<String> {
     let mut ids: HashSet<String> = HashSet::new();
     for m in buf {

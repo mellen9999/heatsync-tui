@@ -1,6 +1,6 @@
 //! name paints + heatsync profile colors, resolved off-thread and cached.
-//! `want` is called once per incoming line (cheap, deduped); `pump` runs on the
-//! tick, merges finished batches and starts the next one. drawing only ever
+//! `want` is called once per incoming line (cheap, deduped); `pump` runs on
+//! every wake, merges finished batches and starts the next one. drawing only ever
 //! reads the cache — it never waits on the network.
 
 use std::borrow::Cow;
@@ -28,7 +28,7 @@ const RETRY: Duration = Duration::from_secs(30);
 /// minimum spacing of batches, so a busy channel is a trickle, not a stream.
 const SPACING: Duration = Duration::from_millis(500);
 
-/// what we know about one chatter. `None`/`None` is a cached "nothing set".
+/// what we know about one chatter. the `Default` (all empty, not known) is a cached "nothing set".
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct UserLook {
     pub(crate) paint: Option<Paint>,

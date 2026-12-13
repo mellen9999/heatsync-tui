@@ -376,9 +376,9 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
 
     let cap = body.height as usize;
     // plan visible messages newest-first, honouring per-message height (wrapped
-    // rows + emote rows). chat always follows live — no scrollback, no message
-    // cursor. layout stops the moment the pane is full: nothing outside the
-    // viewport is ever laid out or drawn.
+    // rows + emote rows). the view ends at the live tail, the message cursor or
+    // the scrollback position. layout stops the moment the pane is full: nothing
+    // outside the viewport is ever laid out or drawn.
     let mut plan: Vec<Vec<RowPlan>> = Vec::new();
     // who each planned message is from, for the clicks (only kept while the mouse is on)
     let mut whos: Vec<Option<(Platform, String, String)>> = Vec::new();

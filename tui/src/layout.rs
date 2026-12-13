@@ -286,7 +286,7 @@ fn cols(s: &str) -> u16 {
 }
 
 /// one visual row of a laid-out message: its text line, its reserved emote
-/// slots, and its height (EMOTE_H when it holds an image, else 1).
+/// slots, and its height (EMOTE_H, or BIG_H on a big line, when it holds an image; else 1).
 pub(crate) struct RowPlan {
     pub(crate) line: Line<'static>,
     pub(crate) places: Vec<Place>,

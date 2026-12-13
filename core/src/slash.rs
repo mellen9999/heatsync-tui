@@ -35,7 +35,7 @@ pub enum Cmd {
     /// leave a named channel, or the focused one when `None`.
     Part(Option<String>),
     Quit,
-    /// open (or focus) a virtual tab: `/mentions`, `/feed`, `/whispers`.
+    /// open (or focus) a virtual tab: `/mentions`, `/feed`, `/whispers`, `/modlog`.
     Tab(crate::TabKind),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
     Whisper(String, String),
