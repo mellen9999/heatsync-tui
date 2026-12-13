@@ -9,6 +9,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - changing a setting in the app edits only that line of your config: your comments, blank lines, order, and keys this version doesn't know stay as you wrote them
 - inside tmux an emote no longer disappears when a line next to it changes
 - inside tmux the emotes you are typing (the preview and the `:` list) share tmux's picture limit with the chat, so older chat pictures don't drop out while you type
+- kick: the chat history a tab opens with shows its emotes as pictures, not as `[emote:…]` codes, and a reply's quote or a pinned message names them instead of showing the code
 - a badge with no picture in that channel shows its letter without an empty gap after it
 - an emote keeps the space before it instead of touching the word it follows
 - signed out on a narrow terminal, the footer keeps `? keys` and the connection dot: the "not logged in" note gets shorter instead, never cutting the login command in half

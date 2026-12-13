@@ -505,7 +505,7 @@ pub struct Message {
     pub uid: Option<String>,
     pub extra: Extra,
     /// this line's own emote refs (see [`emote::segments_with`]), built once
-    /// when the line lands; None for lines that carry none (history, system).
+    /// when the line lands; None for lines that carry none (system, twitch history).
     pub emotes: Option<std::sync::Arc<emote::EmoteSet>>,
     /// leading labels (mention origin, feed `[OP]`, `[whisper]`…); empty on
     /// ordinary chat.

@@ -63,7 +63,7 @@ pub fn pin(platform: Platform, channel: &str) -> Option<heatsync_core::Pin> {
         .body_mut()
         .read_json()
         .ok()?;
-    heatsync_core::proto::pin_from(v.get("pin")?)
+    heatsync_core::proto::pin_from(v.get("pin")?, platform)
 }
 
 /// the pooled global emote set (/api/emotes): twitch globals + event-unlocked
@@ -490,8 +490,14 @@ pub fn origins(platform: Platform, channel: &str) -> Vec<(String, String)> {
 /// (when the row has one): that id is how history and the live copy of one
 /// message are told apart from two messages with the same words.
 fn archived(platform: Platform, r: ArchiveMsg) -> heatsync_core::Message {
-    use heatsync_core::{proto::badges_from, sanitize};
+    use heatsync_core::{emote, proto::badges_from, sanitize};
     let user = sanitize::clean(r.display_name.as_deref().unwrap_or(&r.username));
+    let text = heatsync_core::dupe::strip(&sanitize::clean(&r.message)).to_string();
+    // kick writes its emotes into the words as `[emote:id:name]`: read as the live line is
+    let (text, refs) = match platform {
+        Platform::Kick => emote::kick_native(&text),
+        _ => (text, Vec::new()),
+    };
     heatsync_core::Message {
         platform,
         user: if user.is_empty() {
@@ -499,7 +505,7 @@ fn archived(platform: Platform, r: ArchiveMsg) -> heatsync_core::Message {
         } else {
             user
         },
-        text: heatsync_core::dupe::strip(&sanitize::clean(&r.message)).to_string(),
+        text,
         color: None,
         badges: badges_from(r.badges.as_ref()),
         id: r.message_id.filter(|i| !i.is_empty() && i.len() <= 128),
@@ -512,7 +518,7 @@ fn archived(platform: Platform, r: ArchiveMsg) -> heatsync_core::Message {
             ts: heatsync_core::iso::parse(&r.timestamp).map_or(0, |t| t.max(0) as u64),
             ..Default::default()
         },
-        emotes: None,
+        emotes: (!refs.is_empty()).then(|| std::sync::Arc::new(emote::ref_set(&refs))),
         tags: Vec::new(),
         heat: 0.0,
         uid: None,
@@ -1127,6 +1133,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(archived(Platform::Twitch, row).text, "okayga");
+    }
+
+    #[test]
+    fn a_kick_archive_row_draws_its_emote_tokens_as_emotes_as_its_live_line_does() {
+        let row = |platform: &str| -> ArchiveMsg {
+            serde_json::from_str(&format!(
+                r#"{{"platform":"{platform}","username":"a","message":"gg[emote:4148074:HYPERCLAP] ok","timestamp":"2026-11-03T10:00:00Z"}}"#
+            ))
+            .unwrap()
+        };
+        let m = archived(Platform::Kick, row("kick"));
+        assert_eq!(m.text, "gg HYPERCLAP ok");
+        let e = m
+            .refs()
+            .get("HYPERCLAP")
+            .expect("the token's emote rides on the line");
+        assert_eq!(e.url, "https://files.kick.com/emotes/4148074/fullsize");
+        // a twitch chatter typing the token gets it as typed, as live
+        let t = archived(Platform::Twitch, row("twitch"));
+        assert_eq!(t.text, "gg[emote:4148074:HYPERCLAP] ok");
+        assert!(t.refs().is_empty());
     }
 
     #[test]

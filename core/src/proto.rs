@@ -433,6 +433,7 @@ fn line_from(m: &Value, platform: Platform, channel: Option<&Value>) -> Option<C
     } else {
         None
     };
+    let base = extra_of(m);
     Some(ChatLine {
         platform,
         channel,
@@ -447,7 +448,14 @@ fn line_from(m: &Value, platform: Platform, channel: Option<&Value>) -> Option<C
             .map(sanitize::clean)
             .filter(|s| !s.is_empty()),
         note,
-        extra: extra_of(m),
+        extra: Extra {
+            // kick quotes a line's emotes as tokens too: they read as names there
+            reply_text: match platform {
+                Platform::Kick => emote::kick_native(&base.reply_text).0,
+                _ => base.reply_text,
+            },
+            ..base
+        },
         stream: None,
         content,
         uid: uid_of(m, platform),
@@ -863,7 +871,7 @@ fn usernotice_line(m: &Value, channel: Option<&Value>) -> Option<ChatLine> {
 }
 
 /// a pin object (`pin:set`'s `pin`, or `/api/pin`'s) → [`Pin`]; none without text.
-pub fn pin_from(p: &Value) -> Option<Pin> {
+pub fn pin_from(p: &Value, platform: Platform) -> Option<Pin> {
     let user = {
         let d = field(p, "display_name");
         if d.is_empty() {
@@ -873,6 +881,11 @@ pub fn pin_from(p: &Value) -> Option<Pin> {
         }
     };
     let text = field(p, "content");
+    // kick pins its emotes as `[emote:id:name]` tokens: they read as names, as on the line
+    let text = match platform {
+        Platform::Kick => emote::kick_native(&text).0,
+        _ => text,
+    };
     (!text.is_empty()).then(|| Pin {
         id: field(p, "id"),
         user,
@@ -897,7 +910,7 @@ fn pin_event(v: &Value) -> Event {
         return Event::Ignore;
     }
     match v.get("type").and_then(Value::as_str) {
-        Some("pin:set") => match v.get("pin").and_then(pin_from) {
+        Some("pin:set") => match v.get("pin").and_then(|pin| pin_from(pin, p)) {
             Some(pin) => Event::Pin(p, ch, Some(pin)),
             None => Event::Ignore,
         },
@@ -1978,6 +1991,27 @@ mod tests {
         assert!(origins_from(&Value::Null).is_empty());
     }
 
+    // kick writes a quoted line's emotes as `[emote:id:name]` too: the quote reads them as names, as the line does
+    #[test]
+    fn a_kick_reply_quotes_its_emotes_by_name() {
+        let quote = |kind: &str, wrap: &str| {
+            let raw = wrap.replace(
+                "{}",
+                r#""channel":"c","username":"u","content":"hi","replyTo":{"username":"t","content":"gg[emote:4148074:HYPERCLAP]","messageId":"m1"}"#,
+            );
+            match parse(&format!(r#"{{"type":"{kind}",{raw}}}"#)) {
+                Event::Chat(l) => l.extra.reply_text,
+                e => panic!("{e:?}"),
+            }
+        };
+        assert_eq!(quote("kick-chat-message", r#""data":{{}}"#), "gg HYPERCLAP");
+        // a twitch chatter typing the token is quoted as typed
+        assert_eq!(
+            quote("irc:message", r#""message":{{}}"#),
+            "gg[emote:4148074:HYPERCLAP]"
+        );
+    }
+
     // a signed-out sender's emote ticket (dupe.rs) never reaches a line, on any platform, in the quote of a reply either
     #[test]
     fn a_ticket_comes_off_every_platforms_line_and_the_reply_quote() {
@@ -2655,7 +2689,17 @@ mod tests {
             assert_eq!(parse(bad), Event::Ignore, "{bad}");
         }
         let anon = serde_json::json!({"id":"i","username":"bob","content":"hey\u{1b}[2J"});
-        assert_eq!(pin_from(&anon).unwrap().text, "hey[2J");
+        assert_eq!(pin_from(&anon, Platform::Twitch).unwrap().text, "hey[2J");
+        let emote =
+            serde_json::json!({"id":"i","username":"bob","content":"gg [emote:4148074:HYPERCLAP]"});
+        assert_eq!(
+            pin_from(&emote, Platform::Kick).unwrap().text,
+            "gg HYPERCLAP"
+        );
+        assert_eq!(
+            pin_from(&emote, Platform::Twitch).unwrap().text,
+            "gg [emote:4148074:HYPERCLAP]"
+        );
     }
 
     #[test]
