@@ -804,7 +804,7 @@ fn unwrap_tmux_passthrough(proto: &mut Protocol) {
     let Some(sixel) = peel_tmux(&s.data) else {
         return;
     };
-    s.data = format!("{}{sixel}", erase_block(s.area.width, s.area.height));
+    s.data = format!("{}{sixel}", blank_block(s.area.width, s.area.height));
     s.is_tmux = false;
 }
 
@@ -1028,6 +1028,26 @@ fn erase_block(w: u16, h: u16) -> String {
         }
     }
     out.push_str("\x1b8"); // DECRC — restore cursor
+    out
+}
+
+/// `erase_block` for a picture tmux keeps in its own grid: spaces, not an erase. tmux drops every
+/// picture on a row an erase touches (ECH frees the whole line's images), so a badge's erase took
+/// the badge beside it and an emote's took the line's badges; a space frees only the picture under
+/// it. each row starts from the saved cursor, so a block at the right edge never lands a cell off.
+fn blank_block(w: u16, h: u16) -> String {
+    if w == 0 || h == 0 {
+        return String::new();
+    }
+    let row = " ".repeat(usize::from(w));
+    let mut out = String::from("\x1b7");
+    for r in 0..h {
+        if r > 0 {
+            out.push_str(&format!("\x1b8\x1b[{r}B"));
+        }
+        out.push_str(&row);
+    }
+    out.push_str("\x1b8");
     out
 }
 
@@ -2002,8 +2022,33 @@ mod tests {
         assert!(!s.data.contains("tmux;"));
         assert_eq!(
             s.data,
-            format!("{}{}", erase_block(2, 2), bare_sixel(&plain.data))
+            format!("{}{}", blank_block(2, 2), bare_sixel(&plain.data))
         );
+    }
+
+    /// tmux frees every picture on a row that an erase or line edit touches: the blank in front of a
+    /// picture tmux keeps must be plain spaces, or the badge before it on the row is gone.
+    #[test]
+    fn a_picture_tmux_keeps_is_blanked_with_spaces_not_an_erase() {
+        assert_eq!(blank_block(2, 1), "\x1b7  \x1b8");
+        assert_eq!(
+            blank_block(3, 3),
+            "\x1b7   \x1b8\x1b[1B   \x1b8\x1b[2B   \x1b8"
+        );
+        assert_eq!(blank_block(0, 2), "");
+        assert_eq!(blank_block(2, 0), "");
+        // no ECH, ED, EL, ICH, DCH, IL or DL: each one frees the row's pictures in tmux
+        let b = blank_block(4, 2);
+        for edit in ["X", "J", "K", "@", "P", "L", "M"] {
+            assert!(!has_csi(&b, edit), "{edit} in {b:?}");
+        }
+    }
+
+    fn has_csi(s: &str, fin: &str) -> bool {
+        s.split("\x1b[").skip(1).any(|t| {
+            t.trim_start_matches(|c: char| c.is_ascii_digit() || c == ';')
+                .starts_with(fin)
+        })
     }
 
     /// the whole bug in one assertion: what tmux hands the outer terminal must
