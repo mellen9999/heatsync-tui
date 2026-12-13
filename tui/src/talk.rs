@@ -31,7 +31,7 @@ where
     let tx = app.special.social_tx.clone();
     std::thread::spawn(move || {
         let m = f(&c);
-        if let Msg::Say(t) = &m {
+        if let Msg::Say(t) | Msg::Missing(t, _) = &m {
             if hsauth::is_logged_out(t) {
                 hsauth::delete_session();
             }
@@ -122,7 +122,7 @@ fn find(app: &App, dm: bool, who: &str) -> Option<Contact> {
 }
 
 /// `/w` and `/dm`. a name we don't know yet is looked up first (and
-/// remembered); if that finds nobody the text goes back in the composer.
+/// remembered); if that finds nobody, or the send fails, the text goes back in the composer.
 /// true = the line was taken (the composer clears).
 pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
     let Some(c) = client(app) else {
@@ -143,6 +143,7 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
         to.trim().trim_start_matches('@').to_string(),
         text.to_string(),
     );
+    let draft = format!("/{} {to} {text}", if dm { "dm" } else { "w" });
     spawn(app, c, move |c| {
         let who = match known {
             Some(w) => w,
@@ -154,12 +155,9 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
                     } else {
                         "input.talk_no_user_twitch"
                     };
-                    return Msg::Missing(
-                        trf(key, &[("to", &to)]),
-                        format!("/{} {to} {text}", if dm { "dm" } else { "w" }),
-                    );
+                    return Msg::Missing(trf(key, &[("to", &to)]), draft);
                 }
-                Err(e) => return Msg::Say(e),
+                Err(e) => return Msg::Missing(e, draft),
             },
         };
         let r = if who.dm {
@@ -169,7 +167,7 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
         };
         match r {
             Ok(()) => Msg::Sent(who),
-            Err(e) => Msg::Say(e),
+            Err(e) => Msg::Missing(e, draft),
         }
     });
     true
@@ -189,7 +187,8 @@ pub(crate) fn post(app: &mut App, text: &str, reply: Option<String>) -> bool {
     spawn(app, c, move |c| {
         match c.feed_post(&text, reply.as_deref()) {
             Ok(()) => Msg::Say(String::new()),
-            Err(e) => Msg::Say(e),
+            // the post did not go: the words come back
+            Err(e) => Msg::Missing(e, text),
         }
     });
     true
@@ -212,10 +211,10 @@ fn post_anon(app: &mut App, text: &str, reply: Option<String>) -> bool {
     app.status = Some(tr("input.talk_posted_anon").into());
     let (text, tx) = (text.to_string(), app.special.social_tx.clone());
     std::thread::spawn(move || {
-        let _ = tx.send(Msg::Say(match anon.feed_post(&text, reply.as_deref()) {
-            Ok(()) => String::new(),
-            Err(e) => e,
-        }));
+        let _ = tx.send(match anon.feed_post(&text, reply.as_deref()) {
+            Ok(()) => Msg::Say(String::new()),
+            Err(e) => Msg::Missing(e, text),
+        });
     });
     true
 }
@@ -298,6 +297,9 @@ pub(crate) fn drain(app: &mut App) {
                 crate::eventhide::hidden(app, platform, &channel)
             }
             Msg::Missing(why, draft) => {
+                if hsauth::is_logged_out(&why) {
+                    app.hs = None;
+                }
                 app.status = Some(why);
                 if app.line.is_empty() {
                     app.line.replace_range(0, 0, &draft);
@@ -550,10 +552,11 @@ mod tests {
             },
         );
         assert!(direct(&mut a, true, "cat", "yo"));
-        let Msg::Say(t) = answer(&a) else {
-            panic!("say")
+        let Msg::Missing(t, draft) = answer(&a) else {
+            panic!("a refusal gives the words back")
         };
         assert!(t.contains("accept the terms"));
+        assert_eq!(draft, "/dm cat yo");
         assert_eq!(
             f.seen.lock().unwrap()[0].3,
             Some(json!({"toUserId": "u_12", "content": "yo"}))
@@ -574,6 +577,48 @@ mod tests {
             seen[1].3,
             Some(json!({"content": "same", "reply_to": "abc12"}))
         );
+    }
+
+    /// a post or a whisper that fails comes back into the box with what was typed, and the reason says why.
+    #[test]
+    fn a_post_or_a_whisper_that_fails_gives_the_words_back() {
+        let boom = || Ok((500, json!({"error": "boom"})));
+        let f = Fake::new(vec![boom(), boom()]);
+        let mut a = live(&f);
+        assert!(post(&mut a, "gm all", None), "taken: the box clears");
+        let m = answer(&a);
+        assert!(matches!(&m, Msg::Missing(_, d) if d == "gm all"));
+        a.special.social_tx.send(m).unwrap();
+        drain(&mut a);
+        assert_eq!(a.line.text(), "gm all", "the words are back");
+        assert!(a.status.is_some());
+
+        a.line.reset();
+        learn(
+            &mut a,
+            Contact {
+                name: "Bob".into(),
+                login: "bob".into(),
+                id: "42".into(),
+                dm: false,
+            },
+        );
+        assert!(direct(&mut a, false, "bob", "hi there"));
+        let m = answer(&a);
+        assert!(matches!(&m, Msg::Missing(_, d) if d == "/w bob hi there"));
+        a.special.social_tx.send(m).unwrap();
+        drain(&mut a);
+        assert_eq!(a.line.text(), "/w bob hi there");
+
+        // what the person has typed since is never overwritten
+        a.line.reset();
+        a.line.replace_range(0, 0, "something else");
+        a.special
+            .social_tx
+            .send(Msg::Missing("no".into(), "old words".into()))
+            .unwrap();
+        drain(&mut a);
+        assert_eq!(a.line.text(), "something else");
     }
 
     #[test]
