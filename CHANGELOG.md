@@ -28,6 +28,7 @@ what changed in each release, newest first. the release workflow copies the sect
 
 - about half the cpu on a busy chat: names are looked up instead of searched, and the release build is optimized for speed (the binary is 2.4MB bigger). a quiet chat with a moving emote now costs only the emote's frames
 - the pictures kept in memory are capped at 48MB as well as by count, so a big font on a big screen can't run memory into the hundreds of MB; on kitty and ghostty each picture is held once instead of twice
+- about a third less memory over a long run on linux: the threads that fetch and decode pictures share two heaps, and their big buffers go back to the system when freed
 - emote pictures and badges show up about twice as fast when a chat opens: eight downloads run at once instead of four, the ones at the bottom of the screen go first, and the decoding still uses at most four cores
 
 ## 0.18.2 - 2026-12-12

@@ -39,6 +39,7 @@ mod find;
 mod follow;
 mod followlog;
 mod grant;
+mod heap;
 mod held;
 mod helpcmd;
 mod hsauth;
@@ -138,6 +139,7 @@ use net::Sub;
 use ratatui::Terminal;
 
 fn main() -> io::Result<()> {
+    heap::tame();
     // before any text is looked up: a login command prints under the name the program was run as
     heatsync_core::i18n::set_program(&std::env::args().next().unwrap_or_default());
     config::init_lang();
