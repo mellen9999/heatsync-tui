@@ -2,6 +2,17 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.18.2 - 2026-12-12
+
+`heatsync-core` moves to 0.18.2 with it (one new locale key only).
+
+### fixes
+
+- a follow, a hidden channel or a noted mute that could not be saved says so
+- a kick line that timed out may still have gone through: it stays in the chat and the status bar says so, instead of "not sent" and the words coming back for a double post
+- start-up no longer waits on a slow heatsync renewal: after 4 seconds it goes on with the login it has and renews next time
+- a login turned down on one thread forgets only its own file, never a newer login another terminal saved; reading the login never waits on a renewal, and two at once ask once
+
 ## 0.18.1 - 2026-12-12
 
 `heatsync-core` moves to 0.18.1 with it (new locale keys only).
@@ -19,10 +30,6 @@ what changed in each release, newest first. the release workflow copies the sect
 - stepping through a thread whose first line has scrolled away no longer crashes; a rebuilt mentions tab keeps the cursor on a real line
 - `log` checks its channel and date and keeps to the platform you asked for; the last days of a year no longer read as "1y 12mo"
 - tests and `--mock` never touch your real settings folder; the demo keeps no history
-- a follow, a hidden channel or a noted mute that could not be saved says so
-- a kick line that timed out may still have gone through: it stays in the chat and the status bar says so, instead of "not sent" and the words coming back for a double post
-- start-up no longer waits on a slow heatsync renewal: after 4 seconds it goes on with the login it has and renews next time
-- a login turned down on one thread forgets only its own file, never a newer login another terminal saved; reading the login never waits on a renewal, and two at once ask once
 
 ## 0.18.0 - 2026-12-12
 
