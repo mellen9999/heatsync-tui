@@ -25,7 +25,8 @@ pub const CAP: usize = 5000;
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-fn b64(bytes: &[u8]) -> String {
+/// standard base64 (the one the terminal clipboard and the block keys share).
+pub(crate) fn b64(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for c in bytes.chunks(3) {
         let n = (u32::from(c[0]) << 16)
@@ -287,6 +288,7 @@ mod tests {
         assert_eq!(b64(b"fo"), "Zm8=");
         assert_eq!(b64(b"foo"), "Zm9v");
         assert_eq!(b64(b"foobar"), "Zm9vYmFy");
+        assert_eq!(b64("héllo".as_bytes()), "aMOpbGxv", "bytes, not chars");
         let u = "https://cdn.7tv.app/emote/01AAA/2x.webp";
         assert_eq!(
             legacy_key_of_url(u).unwrap(),
