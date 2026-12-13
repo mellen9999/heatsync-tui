@@ -72,7 +72,7 @@ fn queue() -> &'static Sender<Job> {
             while let Ok((client, op, out)) = rx.recv() {
                 // one change that blows up must not stop the ones behind it
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    file(&client, &op, &out)
+                    file(&client, &op, &out, &mut crate::outbox::note)
                 }));
             }
         });
@@ -80,7 +80,7 @@ fn queue() -> &'static Sender<Job> {
     })
 }
 
-fn file(client: &Client, op: &Op, out: &Sender<Msg>) {
+fn file(client: &Client, op: &Op, out: &Sender<Msg>, keep: &mut dyn FnMut(Op)) {
     let mut tries = 0;
     loop {
         let r = match op {
@@ -94,7 +94,12 @@ fn file(client: &Client, op: &Op, out: &Sender<Msg>) {
             Err((retry, why)) => {
                 tries += 1;
                 if !retry || tries >= TRIES {
-                    say_failed(op, &why, out);
+                    // a change the account could not take now is not forgotten: the next logged-in start files it
+                    // again. one it refused for good (not a hiccup, not a dead login) never will take it.
+                    if retry || hsauth::is_logged_out(&why) {
+                        keep(op.clone());
+                    }
+                    say_failed(client, op, &why, out);
                     return;
                 }
                 std::thread::sleep(wait(tries));
@@ -103,10 +108,10 @@ fn file(client: &Client, op: &Op, out: &Sender<Msg>) {
     }
 }
 
-fn say_failed(op: &Op, why: &str, out: &Sender<Msg>) {
+fn say_failed(client: &Client, op: &Op, why: &str, out: &Sender<Msg>) {
     let (Op::Add(k, _) | Op::Remove(k) | Op::PingOff(k) | Op::PingOn(k)) = op;
     if hsauth::is_logged_out(why) {
-        hsauth::delete_session();
+        client.forget();
         let _ = out.send(Msg::LoggedOut);
     }
     let _ = out.send(Msg::Said(trf(
@@ -154,7 +159,7 @@ fn pull_owing(app: &App, owed: Vec<Op>) {
     std::thread::spawn(move || {
         let fail = |why: String| {
             if hsauth::is_logged_out(&why) {
-                hsauth::delete_session();
+                client.forget();
                 let _ = out.send(Msg::LoggedOut);
             }
             let _ = out.send(Msg::Said(trf("people.sync_pull_failed", &[("why", &why)])));
@@ -180,7 +185,7 @@ fn pull_owing(app: &App, owed: Vec<Op>) {
                 let _ = out.send(Msg::PulledNoPings(n));
             }
             Err(why) if hsauth::is_logged_out(&why) => {
-                hsauth::delete_session();
+                client.forget();
                 let _ = out.send(Msg::LoggedOut);
             }
             Err(_) => {}
@@ -191,7 +196,7 @@ fn pull_owing(app: &App, owed: Vec<Op>) {
                 let _ = out.send(Msg::PulledSettings(set));
             }
             Err(why) if hsauth::is_logged_out(&why) => {
-                hsauth::delete_session();
+                client.forget();
                 let _ = out.send(Msg::LoggedOut);
             }
             _ => {}
@@ -670,5 +675,40 @@ mod tests {
             ],
             "in the order they were made, and the ended one never"
         );
+    }
+    /// one op filed through `file` against `replies`: what it kept for the next start, and what was said.
+    fn filed(
+        op: &Op,
+        replies: Vec<Result<(u16, serde_json::Value), String>>,
+    ) -> (Vec<Op>, Vec<Msg>) {
+        let f = Fake::new(replies);
+        let (tx, rx) = channel();
+        let mut kept = Vec::new();
+        file(&client(&f), op, &tx, &mut |o| kept.push(o));
+        (kept, rx.try_iter().collect())
+    }
+
+    #[test]
+    fn a_change_the_account_could_not_take_is_kept_for_the_next_start() {
+        let op = Op::Remove("twitch:bob".into());
+        let down = || Err("offline".to_string());
+        // three tries, then it is said and kept, not dropped
+        let (kept, said) = filed(&op, vec![down(), down(), down()]);
+        assert_eq!(kept, [op.clone()]);
+        assert!(said.iter().any(|m| matches!(m, Msg::Said(_))));
+        // one that went through is not kept
+        let (kept, _) = filed(&op, vec![down(), Ok((200, json!({"ok": true})))]);
+        assert!(kept.is_empty());
+    }
+
+    #[test]
+    fn a_change_the_account_refused_for_good_is_not_kept_forever() {
+        let op = Op::Add("twitch:bob".into(), None);
+        let (kept, said) = filed(&op, vec![Ok((400, json!({"error": "bad name"})))]);
+        assert!(
+            kept.is_empty(),
+            "it would only be refused again at every start"
+        );
+        assert!(said.iter().any(|m| matches!(m, Msg::Said(_))));
     }
 }

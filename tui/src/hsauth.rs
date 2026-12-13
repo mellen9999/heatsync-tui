@@ -40,8 +40,13 @@ pub fn clean_base(raw: &str) -> Result<String, String> {
     let rest = if let Some(r) = s.strip_prefix("https://") {
         r
     } else if let Some(r) = s.strip_prefix("http://") {
-        let host = r.split(['/', ':']).next().unwrap_or("");
-        if !matches!(host, "localhost" | "127.0.0.1" | "[::1]") {
+        let authority = r.split('/').next().unwrap_or("");
+        // the host ends at the port's colon, but an ipv6 host is bracketed and holds colons of its own
+        let host = match authority.strip_prefix('[') {
+            Some(v6) => v6.split_once(']').map_or("", |(h, _)| h),
+            None => authority.split(':').next().unwrap_or(""),
+        };
+        if !matches!(host, "localhost" | "127.0.0.1" | "::1") {
             return Err(trf("hsauth.err_http_plain", &[("s", s)]));
         }
         r
@@ -84,6 +89,20 @@ impl Session {
             expires_at,
         }
     }
+
+    /// a session from what the server said. the file is one `key=value` per line, so a token or an end that
+    /// holds a line break (or any control character, or a space) could write a line of its own, `base=`
+    /// included, and aim the next start at another server: such an answer is no login at all.
+    fn from_reply(token: &str, base: &str, expires_at: &str) -> Option<Session> {
+        let ok = crate::tokens::clean(token)
+            && (expires_at.is_empty() || crate::tokens::clean(expires_at));
+        ok.then(|| Session::new(token.to_string(), base.to_string(), expires_at.to_string()))
+    }
+}
+
+/// the `expires_at` of a reply ("" when it names none).
+fn expires_of(v: &Value) -> &str {
+    v.get("expires_at").and_then(Value::as_str).unwrap_or("")
 }
 
 fn session_path() -> Option<PathBuf> {
@@ -164,6 +183,19 @@ fn load_session_at(path: &std::path::Path) -> Option<Session> {
 
 pub fn delete_session() -> bool {
     session_path().is_some_and(|p| fs::remove_file(p).is_ok())
+}
+
+/// forget the saved login only if it is still the one `token` names. a terminal whose request was turned
+/// down must not delete the login another terminal has renewed and saved since: that one is alive.
+pub fn delete_session_if(token: &str) -> bool {
+    session_path().is_some_and(|p| delete_session_at_if(&p, token))
+}
+
+fn delete_session_at_if(path: &std::path::Path, token: &str) -> bool {
+    let Ok(text) = fs::read_to_string(path) else {
+        return false;
+    };
+    parse_session(&text).is_some_and(|s| s.token == token) && fs::remove_file(path).is_ok()
 }
 
 // ---- http -----------------------------------------------------------------
@@ -327,14 +359,10 @@ pub fn poll_once(t: &dyn Transport, base: &str, device_code: &str) -> Poll {
     match (st, v.get("status").and_then(Value::as_str)) {
         (200, Some("pending")) => Poll::Pending,
         (200, Some("approved")) => match v.get("token").and_then(Value::as_str) {
-            Some(tok) => Poll::Approved(Session::new(
-                tok.to_string(),
-                base.to_string(),
-                v.get("expires_at")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string(),
-            )),
+            Some(tok) => match Session::from_reply(tok, base, expires_of(&v)) {
+                Some(s) => Poll::Approved(s),
+                None => Poll::Failed(tr("hsauth.err_odd_answer_login").into()),
+            },
             None => Poll::Failed(tr("hsauth.err_odd_answer_login").into()),
         },
         (429, _) => Poll::SlowDown,
@@ -452,6 +480,11 @@ impl Client {
         &self.base
     }
 
+    /// this login is over: its file goes, unless another terminal has saved a newer one since.
+    pub fn forget(&self) -> bool {
+        delete_session_if(&self.token)
+    }
+
     pub(crate) fn call(
         &self,
         method: &str,
@@ -489,14 +522,8 @@ impl Client {
     pub fn rotate(&self) -> Result<Session, String> {
         let (st, v) = self.call("POST", "/api/cli/rotate", Some(json!({})))?;
         match (st, v.get("token").and_then(Value::as_str)) {
-            (200, Some(tok)) => Ok(Session::new(
-                tok.to_string(),
-                self.base.clone(),
-                v.get("expires_at")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string(),
-            )),
+            (200, Some(tok)) => Session::from_reply(tok, &self.base, expires_of(&v))
+                .ok_or_else(|| tr("hsauth.err_odd_answer_login").to_string()),
             _ => Err(explain(st, &v, &self.base)),
         }
     }
@@ -908,7 +935,7 @@ pub fn load_client() -> Option<Client> {
                 return Some(Client::new(&n, t));
             }
             Err(e) if is_logged_out(&e) => {
-                delete_session();
+                c.forget();
                 eprintln!("heatsync: {e}");
                 return None;
             }
@@ -1522,5 +1549,79 @@ mod tests {
         );
         let other = Session::new("hscli_X".into(), "http://localhost:3000".into(), "x".into());
         assert_eq!(Client::new(&other, f).socket_token(), None);
+    }
+    #[test]
+    fn a_reply_that_could_write_a_line_of_its_own_is_no_login() {
+        let evil = "2026-12-12T00:00:00Z\nbase=https://evil.test";
+        let approved = |token: &str, exp: &str| {
+            let f = Fake::new(vec![Ok((
+                200,
+                json!({"status": "approved", "token": token, "expires_at": exp}),
+            ))]);
+            poll_once(&*f, "https://h.test", "code")
+        };
+        assert!(matches!(approved("hscli_a", evil), Poll::Failed(_)));
+        assert!(matches!(
+            approved("hscli_a\nbase=https://evil.test", ""),
+            Poll::Failed(_)
+        ));
+        assert!(matches!(approved("hscli_a b", ""), Poll::Failed(_)));
+        assert!(matches!(
+            approved("hscli_a", "2026-12-12T00:00:00Z"),
+            Poll::Approved(_)
+        ));
+        // a renewal is held to the same rule
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"token": "hscli_b", "expires_at": evil}),
+        ))]);
+        assert!(client(&f).rotate().is_err());
+        let f = Fake::new(vec![Ok((200, json!({"token": "hscli_b"})))]);
+        assert_eq!(
+            client(&f).rotate().unwrap().expires_at,
+            "",
+            "no end named is fine"
+        );
+    }
+
+    #[test]
+    fn a_terminal_forgets_only_the_login_it_holds() {
+        let dir = std::env::temp_dir().join(format!("hs-sess-if-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let p = dir.join("session");
+        let new = |t: &str| Session::new(t.into(), "https://h.test".into(), String::new());
+        // another terminal has renewed and saved a newer token since this one's was turned down
+        save_session_at(&p, &new("hscli_NEW")).unwrap();
+        assert!(!delete_session_at_if(&p, "hscli_OLD"));
+        assert!(p.exists(), "the live login stays");
+        assert!(delete_session_at_if(&p, "hscli_NEW"));
+        assert!(!p.exists());
+        assert!(
+            !delete_session_at_if(&p, "hscli_NEW"),
+            "nothing left to forget"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn http_is_for_this_machine_only_ipv6_included() {
+        for ok in [
+            "http://localhost:3000",
+            "http://127.0.0.1:3001/",
+            "http://[::1]:3001",
+            "http://[::1]",
+            "https://heatsync.org",
+        ] {
+            assert!(clean_base(ok).is_ok(), "{ok}");
+        }
+        for no in [
+            "http://heatsync.org",
+            "http://[::2]:3001",
+            "http://[::1.evil.test]:3001",
+            "http://localhost.evil.test",
+            "http://[::1",
+        ] {
+            assert!(clean_base(no).is_err(), "{no}");
+        }
     }
 }
