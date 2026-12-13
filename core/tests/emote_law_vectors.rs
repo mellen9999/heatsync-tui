@@ -1100,3 +1100,109 @@ fn the_terminals_drawing_path_agrees_with_the_law_on_every_read_case_it_can_say(
         failed.join("\n")
     );
 }
+
+/// hostile pieces a chat line can hold: multi-byte and joined emoji, marks that change a word's
+/// length when folded, spaces the law reads as spaces, controls, long runs.
+const ODD: [&str; 22] = [
+    "é",
+    "𝕏",
+    "👍🏽",
+    "👨‍👩‍👧",
+    "\u{200d}",
+    "\u{301}",
+    "\u{e0001}",
+    "\u{feff}",
+    ":",
+    "::",
+    " ",
+    "\t",
+    "\n",
+    "\u{3000}",
+    "\u{a0}",
+    "İ",
+    "ß",
+    "ﬃ",
+    "Σ",
+    "\u{10ffff}",
+    "@",
+    "https://x.y/",
+];
+
+fn bend_text(r: &mut Rng, s: &str, words: &[String]) -> String {
+    let mut chars: Vec<char> = s.chars().collect();
+    let pick = |r: &mut Rng, n: usize| (r.next() * n as f64) as usize % n.max(1);
+    for _ in 0..1 + pick(r, 4) {
+        let at = pick(r, chars.len() + 1);
+        match pick(r, 6) {
+            0 | 1 => {
+                let piece = ODD[pick(r, ODD.len())];
+                chars.splice(at..at, piece.chars());
+            }
+            2 => {
+                let w = &words[pick(r, words.len())];
+                chars.splice(at..at, w.chars());
+            }
+            3 => {
+                let to = (at + pick(r, 6)).min(chars.len());
+                chars.drain(at..to);
+            }
+            4 if chars.len() < 2000 => {
+                let copy = chars.clone();
+                chars.extend(copy);
+            }
+            _ => chars.insert(at, ODD[pick(r, ODD.len())].chars().next().unwrap()),
+        }
+    }
+    chars.into_iter().collect()
+}
+
+fn bend_case(r: &mut Rng, v: &mut Value, words: &[String]) {
+    match v {
+        Value::Object(m) => {
+            for (k, x) in m.iter_mut() {
+                match (k.as_str(), &mut *x) {
+                    ("text" | "typed", Value::String(s)) => *s = bend_text(r, s, words),
+                    ("cp" | "cursor", _) if r.next() < 0.3 => {
+                        let n = (r.next() * 40.0) as u64;
+                        match x {
+                            Value::Array(a) => a.iter_mut().for_each(|c| *c = json!(n)),
+                            c => *c = json!(n),
+                        }
+                    }
+                    (_, x) => bend_case(r, x, words),
+                }
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(|x| bend_case(r, x, words)),
+        _ => {}
+    }
+}
+
+/// every line is hostile: a case's text bent by multi-byte, folded and joined characters, emote
+/// names glued on, spans that point past the line, is read or refused, never a panic.
+#[test]
+fn a_bent_line_is_read_never_a_panic() {
+    let f = file();
+    let cases = f["cases"].as_array().unwrap();
+    let mut words: Vec<String> = cases
+        .iter()
+        .filter_map(|c| c["text"].as_str().or(c["typed"].as_str()))
+        .flat_map(|t| t.split(' ').map(str::to_string))
+        .filter(|w| !w.is_empty())
+        .collect();
+    words.sort();
+    words.dedup();
+    let rounds: usize = std::env::var("LINE_FUZZ_ROUNDS")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(4);
+    let mut r = Rng(9);
+    for c in cases {
+        for _ in 0..rounds {
+            let mut bent = c.clone();
+            bend_case(&mut r, &mut bent, &words);
+            let caught = std::panic::catch_unwind(|| run(&f, &bent, 1));
+            assert!(caught.is_ok(), "this case panics the law: {bent}");
+        }
+    }
+}
