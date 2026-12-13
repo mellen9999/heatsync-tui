@@ -404,6 +404,12 @@ impl EmoteStore {
         !self.tmux || self.native
     }
 
+    /// how many pictures the chat may hold at once: capped only where tmux keeps the sixel itself
+    /// (see picbudget.rs). passthrough pictures are the outer terminal's, which has no such cap.
+    pub fn picture_cap(&self) -> Option<usize> {
+        (self.tmux && self.native).then_some(crate::picbudget::TMUX)
+    }
+
     /// a short label for the detected graphics protocol (startup tier readout).
     pub fn tier_label(&self) -> &'static str {
         match self.proto {

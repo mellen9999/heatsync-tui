@@ -35,6 +35,22 @@ pub(crate) fn emote_mode(app: &App) -> EmoteMode<'_> {
     }
 }
 
+/// a line's rows with its pictures when the budget has room for them all, else as words.
+fn pictured(
+    budget: &mut crate::picbudget::Budget,
+    lay: impl Fn(bool) -> Vec<RowPlan>,
+) -> Vec<RowPlan> {
+    if !budget.open() {
+        return lay(false);
+    }
+    let rows = lay(true);
+    if budget.take(rows.iter().map(|r| r.places.len()).sum()) {
+        rows
+    } else {
+        lay(false)
+    }
+}
+
 pub(crate) fn ui(f: &mut Frame, app: &App) {
     app.chat_body.set(Rect::default());
     app.hits.borrow_mut().clear();
@@ -397,8 +413,14 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
                 .as_ref()
                 .is_none_or(|t| m.id.as_deref().is_some_and(|i| t.contains(i)))
     };
-    // one message as its rows; `cursor` = the message cursor sits on it
-    let rows_of = |m: &heatsync_core::Message, cursor: bool| -> Vec<RowPlan> {
+    // inside tmux the pictures are counted: the newest lines get them (see picbudget.rs)
+    let cap_pics = match mode {
+        EmoteMode::Term(s) => s.picture_cap(),
+        _ => None,
+    };
+    let mut budget = crate::picbudget::Budget::new(cap_pics);
+    // one message as its rows; `cursor` = the message cursor sits on it, `pics` = it may have pictures
+    let rows_of = |m: &heatsync_core::Message, cursor: bool, pics: bool| -> Vec<RowPlan> {
         // a muted sender's line keeps its name and time; the words and pictures go
         let stripped;
         let m = if heatsync_core::filter::muted(m) {
@@ -436,7 +458,7 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
         let mut rows = layout_message(
             m,
             set.for_row(m),
-            mode,
+            if pics { mode } else { EmoteMode::Text },
             body.width,
             &Look {
                 me: &app.me,
@@ -448,10 +470,12 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
                 big_rows: if app.big_lines { body.height } else { 0 },
                 zebra: app.zebra,
                 striped: false,
-                badges: app.badges.on().then_some(crate::badgepics::BadgeView {
-                    pics: &app.badges,
-                    ch,
-                }),
+                badges: (app.badges.on() && cap_pics.is_none()).then_some(
+                    crate::badgepics::BadgeView {
+                        pics: &app.badges,
+                        ch,
+                    },
+                ),
                 tagged: Some(&tagged),
             },
         );
@@ -508,7 +532,9 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
         }
         newest.get_or_insert(i);
         last = Some(i);
-        let rows = rows_of(m, cursor_on && plan.is_empty());
+        let rows = pictured(&mut budget, |pics| {
+            rows_of(m, cursor_on && plan.is_empty(), pics)
+        });
         let h: usize = rows.iter().map(|r| r.h as usize).sum();
         if used + h > cap {
             // the message that crosses the top edge keeps its tail: the whole rows that fit, never a cut
@@ -540,7 +566,7 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
             .map(|(k, m)| (end + k, m))
             .filter(|(_, m)| shown(m))
         {
-            let rows = rows_of(m, false);
+            let rows = pictured(&mut budget, |pics| rows_of(m, false, pics));
             let h: usize = rows.iter().map(|r| r.h as usize).sum();
             // the mark is on the line above this one (the cursor's own, or one under it): the rule goes between
             let rule =

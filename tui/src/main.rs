@@ -69,6 +69,7 @@ mod paints;
 mod palette;
 mod people;
 mod personal;
+mod picbudget;
 mod picker;
 mod plate;
 mod platlogin;
