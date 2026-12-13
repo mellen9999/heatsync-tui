@@ -23,7 +23,7 @@ heatsync-tui --version
 - curl says "error: 404"? there is no build for that machine, use cargo
 - old distro or alpine? end the url with `heatsync-tui-x86_64-linux-musl` for the static build
 - a mac with apple silicon? end the url with `heatsync-tui-aarch64-macos`
-- update: run the same commands again
+- update: `heatsync-tui update` (the footer says when a new version is out)
 
 **windows** (64-bit): open powershell in the folder you want it in.
 
@@ -32,7 +32,7 @@ curl.exe -fL -o heatsync-tui.exe https://github.com/mellen9999/heatsync-tui/rele
 .\heatsync-tui.exe --version
 ```
 
-run it from powershell or windows terminal, not by double-clicking. the exe isn't code-signed: if a browser download makes windows say "protected your pc", click more info, then run anyway. every release has a `SHA256SUMS` to check the file against.
+run it from powershell or windows terminal, not by double-clicking. the exe isn't code-signed: if a browser download makes windows say "protected your pc", click more info, then run anyway. every release has a `SHA256SUMS` to check the file against. update: `.\heatsync-tui.exe update`
 
 **cargo** (needs [rust](https://rustup.rs) and a c compiler):
 
@@ -134,6 +134,7 @@ run it again any time to change the ticks. with an account login, sends go throu
 
 - reading chat needs no account.
 - no analytics, no telemetry. it only talks to heatsync.org, the chat platforms and the emote providers' image servers.
+- a downloaded copy asks heatsync.org once a day for the newest version number and sends nothing else (`update_check=off` in the config stops it). `update` downloads from github and checks the file against the release's `SHA256SUMS`. a copy from a package manager never asks.
 - a login stays on this machine, readable by you only. end it with `logout`, or revoke an account login any time on heatsync.org. more: [heatsync.org/legal/privacy](https://heatsync.org/legal/privacy).
 
 ## build

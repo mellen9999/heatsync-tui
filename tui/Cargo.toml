@@ -57,6 +57,8 @@ color_quant = "1.1"
 # rustls, no async runtime, no native-tls C dep — keeps the .exe clean.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 ureq = { version = "3", default-features = false, features = ["rustls", "json", "gzip"] }
+# sha256 of a downloaded update against the release's SHA256SUMS. already in the tree via rustls.
+ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 unicode-width = "0.2"

@@ -911,14 +911,16 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
     app.paints.pump();
     app.badges.pump();
     crate::card::pump(app);
-    if let Some(store) = &mut app.store {
+    let news = app.update.pump();
+    let pics = if let Some(store) = &mut app.store {
         store.pump()
     } else if let Some(fb) = &mut app.fb {
         fb.pump();
         false
     } else {
         false
-    }
+    };
+    pics || news
 }
 
 /// when the focused tab's last lines were last asked for their pictures. a line asks once as it

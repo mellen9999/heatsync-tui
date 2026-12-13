@@ -910,7 +910,7 @@ fn put(f: &mut Frame, area: Rect, spans: Vec<Span<'static>>) {
 /// a footer too narrow for its essentials once every other hint is gone (see `trim_hints`) gives up,
 /// in this order: the note's aside, the state's words (its coloured dot stays), the rest of the note
 /// part by part, the note. `?` stays to the last. a note's parts end at " · " and " — ", so a command
-/// in it is never cut in two. `note` is the passive line (not logged in), `state` the words after the
+/// in it is never cut in two. `note` is the passive line (a newer version, not logged in), `state` the words after the
 /// dot, the last span.
 fn fit_footer(
     mut spans: Vec<Span<'static>>,
@@ -1415,13 +1415,19 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     if let Some(msg) = &app.status {
         spans.push(Span::styled(format!("  {msg}"), palette::WARN));
     }
-    let note = (app.status.is_none() && logged_out_live(app)).then(|| {
-        spans.push(Span::styled(
-            format!("  {}", tr("draw.not_logged_in")),
-            palette::DIM,
-        ));
-        spans.len() - 1
-    });
+    // the passive word under a message: a newer version first (it is news), else how to log in
+    let note = app
+        .status
+        .is_none()
+        .then(|| match app.update.newer() {
+            Some(v) => Some(trf("draw.update_out", &[("version", v)])),
+            None => logged_out_live(app).then(|| tr("draw.not_logged_in").to_owned()),
+        })
+        .flatten()
+        .map(|t| {
+            spans.push(Span::styled(format!("  {t}"), palette::DIM));
+            spans.len() - 1
+        });
     // essentials only, one key per action — the full set fits a phone-width
     // terminal.
     spans.push(Span::raw("  "));

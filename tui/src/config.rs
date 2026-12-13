@@ -71,6 +71,9 @@ pub struct Config {
     /// a click on a link or a name acts on it where the terminal reports clicks (`mouse=on` opts in; off by
     /// default, because asking for clicks stops a plain drag selecting text, so only the on is written).
     pub mouse: bool,
+    /// a downloaded copy asks heatsync.org once a day for the newest version (`update_check=off` stops
+    /// it; on is the default, so only the off is written). copies a package manager installed never ask.
+    pub update_check: bool,
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
@@ -594,6 +597,7 @@ pub(crate) fn parse(text: &str) -> Config {
         emotes_names: false,
         zebra: false,
         mouse: false,
+        update_check: true,
         readable: true,
         tab_counter: Default::default(),
         hide_bots: false,
@@ -654,6 +658,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 }
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
                 "mouse" => cfg.mouse = flag(v).unwrap_or(cfg.mouse),
+                "update_check" => cfg.update_check = flag(v).unwrap_or(cfg.update_check),
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
@@ -878,6 +883,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.mouse {
         out.push_str("mouse=on\n");
+    }
+    if !cfg.update_check {
+        out.push_str("update_check=off\n");
     }
     if !cfg.readable {
         out.push_str("readable=off\n");
@@ -1237,6 +1245,11 @@ mod tests {
         assert!(parse("mouse=on\n").mouse);
         assert!(!parse("mouse=off\n").mouse);
         assert!(!parse("mouse=maybe\n").mouse, "unknown keeps the default");
+        assert!(
+            parse("").update_check,
+            "a downloaded copy asks unless told not to"
+        );
+        assert!(!parse("update_check=off\n").update_check);
     }
 
     #[test]

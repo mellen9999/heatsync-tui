@@ -733,6 +733,7 @@ pub(crate) mod tests {
             preds: Default::default(),
             open_tx: channel().0,
             open_rx: channel().1,
+            update: Default::default(),
             cursor: 0,
             reply: None,
             view_h: std::cell::Cell::new(0),

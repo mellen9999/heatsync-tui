@@ -178,6 +178,8 @@ pub(crate) struct App {
     /// the name of a link opener that exited without success, from its reaping thread.
     pub(crate) open_tx: Sender<String>,
     pub(crate) open_rx: Receiver<String>,
+    /// a newer version is out (a downloaded copy only): the footer says so.
+    pub(crate) update: crate::update::Note,
     /// the message cursor's line, as an absolute sequence number (core::scroll).
     pub(crate) cursor: u64,
     /// the line being replied to: (message id, user). set by `r` in cursor mode.

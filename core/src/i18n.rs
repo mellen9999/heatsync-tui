@@ -82,18 +82,25 @@ pub fn program_name(arg0: &str) -> String {
     if clean { stem } else { PROG_DEFAULT }.to_string()
 }
 
-/// call once at start, before any text is looked up: every `heatsync-tui login …` the catalogs print then
+/// call once at start, before any text is looked up: every `heatsync-tui login`/`update` the catalogs print then
 /// reads with the name the program was run as. later calls change nothing.
 pub fn set_program(arg0: &str) {
     let _ = PROG.set(program_name(arg0));
 }
 
-/// `heatsync-tui login` in a value → `<prog> login`.
+/// the commands a catalog tells people to type: `heatsync-tui login` in a value → `<prog> login`.
+const TYPED: [&str; 2] = ["login", "update"];
+
 fn rename(v: Cow<'static, str>, prog: &str) -> Cow<'static, str> {
-    if prog == PROG_DEFAULT || !v.contains("heatsync-tui login") {
+    let typed = |c: &str| format!("heatsync-tui {c}");
+    if prog == PROG_DEFAULT || !TYPED.iter().any(|c| v.contains(&typed(c))) {
         return v;
     }
-    Cow::Owned(v.replace("heatsync-tui login", &format!("{prog} login")))
+    let mut s = v.into_owned();
+    for c in TYPED {
+        s = s.replace(&typed(c), &format!("{prog} {c}"));
+    }
+    Cow::Owned(s)
 }
 
 fn parse(src: &'static str) -> Map {
@@ -274,6 +281,10 @@ mod tests {
             "only the login command is renamed"
         );
         assert_eq!(rename(v.clone(), "heatsync-tui"), v);
+        assert_eq!(
+            rename(Cow::Borrowed("0.20.0 is out · heatsync-tui update"), "hs"),
+            "0.20.0 is out · hs update"
+        );
     }
 
     use super::*;

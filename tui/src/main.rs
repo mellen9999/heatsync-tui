@@ -12,6 +12,7 @@ mod app;
 mod badgepics;
 mod card;
 mod copyto;
+mod update;
 mod usagestore;
 mod ytlive;
 mod ytnamed;
@@ -144,6 +145,7 @@ fn main() -> io::Result<()> {
     heatsync_core::i18n::set_program(&std::env::args().next().unwrap_or_default());
     config::init_lang();
     intr::install();
+    update::sweep();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let first = args.first().map(String::as_str);
     let prints = [
@@ -156,6 +158,7 @@ fn main() -> io::Result<()> {
         "render-test",
         "status",
         "lang",
+        "update",
         "--version",
         "-V",
         "--help",
@@ -175,6 +178,7 @@ fn main() -> io::Result<()> {
         Some("render-test") => return cli::render_test(&args[1..]),
         Some("status") => return cli::status(),
         Some("lang") => return lang::run(&args[1..]),
+        Some("update") => return update::run(),
         Some("login") => {
             let which = match platlogin::target(args.get(1).map(String::as_str)) {
                 Ok(w) => w,
@@ -373,6 +377,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             preds: prednet::Preds::seeded(mock::predictions(clock::now_secs() as i64)),
             open_tx: std::sync::mpsc::channel().0,
             open_rx: std::sync::mpsc::channel().1,
+            update: Default::default(),
             cursor: 0,
             reply: None,
             view_h: std::cell::Cell::new(0),
@@ -430,6 +435,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         localfollow::merge(&app);
         eventhide::merge(&app);
         app.line.set_history(config::load_history());
+        app.update = update::Note::start(cfg.update_check);
     }
 
     // the demo draws pictures where the terminal can (its own synthetic ones, see `mockimg`)
@@ -684,6 +690,7 @@ fn build_live(
         preds: Default::default(),
         open_tx,
         open_rx,
+        update: Default::default(),
         cursor: 0,
         reply: None,
         view_h: std::cell::Cell::new(0),
@@ -733,6 +740,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         emotes_names: emote::switch::names_only(),
         zebra: app.zebra,
         mouse: app.mouse_pref,
+        update_check: app.update.on,
         tab_counter: app.tab_counter,
         readable: palette::readable(),
         hide_bots: app.filters.bots,

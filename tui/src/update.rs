@@ -1,0 +1,549 @@
+//! a downloaded copy keeps itself current. once a day at most it asks heatsync.org for the newest
+//! version (`/api/tui/latest`, nothing about you is sent) and the footer says when one is out;
+//! `heatsync-tui update` fetches that release's file for this machine, checks it against the
+//! release's own SHA256SUMS and the version it says it is, then swaps it in. a copy a package manager
+//! installed (aur, brew, scoop, winget, cargo) never asks: its manager updates it, and `update` says how.
+
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::time::Duration;
+
+use heatsync_core::i18n::trf;
+
+/// where the release files live; `HEATSYNC_RELEASES` points a test at a local server instead.
+const RELEASES: &str = "https://github.com/mellen9999/heatsync-tui/releases/download";
+/// a day between asks: a new release is news for a day, not a minute.
+const EVERY_SECS: u64 = 24 * 3600;
+/// the answer is `{"version":"x.y.z"}`: anything longer is not it.
+const MAX_ANSWER: u64 = 256;
+/// SHA256SUMS lists a handful of files.
+const MAX_SUMS: u64 = 64 * 1024;
+/// the biggest release file is ~15MB; four times that is no build of ours.
+const MAX_FILE: u64 = 64 * 1024 * 1024;
+
+/// how this copy got here, from where it sits.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Kind {
+    /// a file someone downloaded (the README's first way): it updates itself
+    Downloaded,
+    /// built here from the source (`target/release`, `target/debug`)
+    Source,
+    /// the system's package manager (`/usr/bin`, nix): the aur on arch
+    System,
+    Brew,
+    Scoop,
+    Winget,
+    Cargo,
+}
+
+impl Kind {
+    /// the command that updates a copy its manager owns. `None` for a downloaded copy.
+    pub(crate) fn command(self) -> Option<&'static str> {
+        Some(match self {
+            Kind::Downloaded => return None,
+            Kind::Source => "git pull && cargo build --release",
+            Kind::System => "paru -Syu heatsync-tui",
+            Kind::Brew => "brew upgrade heatsync-tui",
+            Kind::Scoop => "scoop update heatsync-tui",
+            Kind::Winget => "winget upgrade HeatSync.TUI",
+            Kind::Cargo => "cargo install heatsync-tui",
+        })
+    }
+}
+
+/// what installed the program at `exe` (its real path, links followed). `cargo_home` is `$CARGO_HOME`.
+pub(crate) fn kind_of(exe: &str, cargo_home: Option<&str>) -> Kind {
+    let cargo_home = cargo_home.filter(|h| !h.trim().is_empty());
+    let p = exe.replace('\\', "/").to_lowercase();
+    let under = |dir: &str| {
+        let d = dir.replace('\\', "/").to_lowercase();
+        let d = d.trim_end_matches('/');
+        !d.is_empty() && p.starts_with(&format!("{d}/"))
+    };
+    if p.contains("/target/release/") || p.contains("/target/debug/") {
+        Kind::Source
+    } else if p.contains("/cellar/") || under("/opt/homebrew") || under("/home/linuxbrew") {
+        Kind::Brew
+    } else if p.contains("/scoop/apps/") {
+        Kind::Scoop
+    } else if p.contains("/microsoft/winget/") {
+        Kind::Winget
+    } else if p.contains("/.cargo/bin/")
+        || cargo_home.is_some_and(|h| under(&format!("{}/bin", h.trim_end_matches(['/', '\\']))))
+    {
+        Kind::Cargo
+    } else if (under("/usr") && !under("/usr/local")) || under("/nix/store") {
+        Kind::System
+    } else {
+        Kind::Downloaded
+    }
+}
+
+/// this copy's kind.
+pub(crate) fn this_kind() -> Kind {
+    let Some(exe) = this_exe() else {
+        return Kind::Downloaded;
+    };
+    let home = std::env::var("CARGO_HOME").ok();
+    kind_of(&exe.to_string_lossy(), home.as_deref())
+}
+
+fn this_exe() -> Option<PathBuf> {
+    let p = std::env::current_exe().ok()?;
+    Some(std::fs::canonicalize(&p).unwrap_or(p))
+}
+
+/// the release file built for this machine, named as the release workflow names it.
+pub(crate) fn asset() -> Option<&'static str> {
+    if cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_env = "musl"
+    )) {
+        Some("heatsync-tui-x86_64-linux-musl")
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        Some("heatsync-tui-x86_64-linux")
+    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        Some("heatsync-tui-aarch64-linux")
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Some("heatsync-tui-aarch64-macos")
+    } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+        Some("heatsync-tui-x86_64-windows.exe")
+    } else {
+        None
+    }
+}
+
+/// a version as the site says it: dotted numbers only (`0.19.0`), at most 32 characters.
+pub(crate) fn clean_version(s: &str) -> Option<&str> {
+    let ok = !s.is_empty()
+        && s.len() <= 32
+        && s.split('.').count() >= 2
+        && s.split('.')
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    ok.then_some(s)
+}
+
+fn parts(v: &str) -> Option<Vec<u64>> {
+    clean_version(v)?
+        .split('.')
+        .map(|p| p.parse().ok())
+        .collect()
+}
+
+/// `latest` is a later version than `have`, number by number (0.9 < 0.10). anything that is not a
+/// plain version is never newer.
+pub(crate) fn newer(latest: &str, have: &str) -> bool {
+    let (Some(l), Some(h)) = (parts(latest), parts(have)) else {
+        return false;
+    };
+    let n = l.len().max(h.len());
+    let at = |v: &[u64], i: usize| v.get(i).copied().unwrap_or(0);
+    (0..n)
+        .map(|i| at(&l, i).cmp(&at(&h, i)))
+        .find(|o| o.is_ne())
+        .is_some_and(|o| o.is_gt())
+}
+
+/// the version out of the site's answer, or `None` for anything that is not exactly one.
+pub(crate) fn read_answer(body: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    clean_version(v.get("version")?.as_str()?).map(str::to_owned)
+}
+
+/// what the last ask found, kept in `~/.config/heatsync/update`.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Seen {
+    pub(crate) checked: u64,
+    pub(crate) latest: Option<String>,
+}
+
+impl Seen {
+    pub(crate) fn parse(text: &str) -> Seen {
+        let mut s = Seen::default();
+        for l in text.lines() {
+            match l.split_once('=') {
+                Some(("checked", v)) => s.checked = v.trim().parse().unwrap_or(0),
+                Some(("latest", v)) => s.latest = clean_version(v.trim()).map(str::to_owned),
+                _ => {}
+            }
+        }
+        s
+    }
+
+    pub(crate) fn text(&self) -> String {
+        let mut t = format!("checked={}\n", self.checked);
+        if let Some(l) = &self.latest {
+            t.push_str(&format!("latest={l}\n"));
+        }
+        t
+    }
+
+    /// asked within the last day (a clock that went back counts as asked, so it never spins).
+    pub(crate) fn fresh(&self, now: u64) -> bool {
+        self.checked > 0 && now.saturating_sub(self.checked) < EVERY_SECS
+    }
+}
+
+fn seen_path() -> Option<PathBuf> {
+    crate::config::dir().map(|d| d.join("update"))
+}
+
+fn load_seen() -> Seen {
+    seen_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|t| Seen::parse(&t))
+        .unwrap_or_default()
+}
+
+fn save_seen(s: &Seen) {
+    if let Some(p) = seen_path() {
+        let _ = crate::usagestore::write_atomic(&p, &s.text());
+    }
+}
+
+/// where the files come from: `HEATSYNC_RELEASES` (plain http only to this machine, as `HEATSYNC_URL`)
+/// or github.
+fn releases() -> Result<String, String> {
+    match std::env::var("HEATSYNC_RELEASES") {
+        Ok(v) if !v.trim().is_empty() => crate::hsauth::clean_base(&v),
+        _ => Ok(RELEASES.to_owned()),
+    }
+}
+
+/// the newest version heatsync.org knows, or `None` for any failure (offline, a 404, a bent answer).
+fn ask(wait: Duration) -> Option<String> {
+    let base = crate::hsauth::base_url().ok()?;
+    let mut resp = crate::http::agent()
+        .get(&format!("{base}/api/tui/latest"))
+        .config()
+        .timeout_global(Some(wait))
+        .build()
+        .call()
+        .ok()?;
+    let body = resp
+        .body_mut()
+        .with_config()
+        .limit(MAX_ANSWER)
+        .read_to_string()
+        .ok()?;
+    read_answer(&body)
+}
+
+/// the footer's word that a newer version is out: filled once, from the day's one ask.
+pub(crate) struct Note {
+    /// the `update_check` setting, kept so a save writes it back as it was
+    pub(crate) on: bool,
+    rx: Option<Receiver<Option<String>>>,
+    newer: Option<String>,
+}
+
+impl Default for Note {
+    fn default() -> Note {
+        Note {
+            on: true,
+            rx: None,
+            newer: None,
+        }
+    }
+}
+
+impl Note {
+    /// start the day's ask, for a downloaded copy with the check on. a fresh answer from earlier
+    /// today is used as it is, with no ask.
+    pub(crate) fn start(on: bool) -> Note {
+        let quiet = Note {
+            on,
+            ..Note::default()
+        };
+        if !on || this_kind() != Kind::Downloaded || asset().is_none() {
+            return quiet;
+        }
+        let seen = load_seen();
+        let have = env!("CARGO_PKG_VERSION");
+        if seen.fresh(crate::clock::now_secs()) {
+            let newer = seen.latest.filter(|l| newer(l, have));
+            return Note { newer, ..quiet };
+        }
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let latest = ask(Duration::from_secs(3));
+            // an answer or not, the day's ask is spent: offline is not a reason to ask every start
+            let latest = latest.or(seen.latest);
+            save_seen(&Seen {
+                checked: crate::clock::now_secs(),
+                latest: latest.clone(),
+            });
+            let _ = tx.send(latest.filter(|l| newer(l, have)));
+        });
+        Note {
+            rx: Some(rx),
+            ..quiet
+        }
+    }
+
+    /// take the ask's answer when it has come. true = the footer has something new to say.
+    pub(crate) fn pump(&mut self) -> bool {
+        let Some(rx) = &self.rx else {
+            return false;
+        };
+        match rx.try_recv() {
+            Ok(v) => {
+                self.rx = None;
+                self.newer = v;
+                self.newer.is_some()
+            }
+            Err(mpsc::TryRecvError::Empty) => false,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.rx = None;
+                false
+            }
+        }
+    }
+
+    /// the newer version, when one is out.
+    pub(crate) fn newer(&self) -> Option<&str> {
+        self.newer.as_deref()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with(v: &str) -> Note {
+        Note {
+            newer: Some(v.to_owned()),
+            ..Note::default()
+        }
+    }
+}
+
+/// what an update can leave beside the program: the old exe on windows (a running exe can only be
+/// moved aside) and a download a kill cut short. both are gone at the next start.
+pub(crate) fn sweep() {
+    if let Some(exe) = this_exe() {
+        let _ = std::fs::remove_file(old_beside(&exe));
+        let _ = std::fs::remove_file(temp_beside(&exe));
+    }
+}
+
+fn old_beside(exe: &Path) -> PathBuf {
+    let mut s = exe.as_os_str().to_owned();
+    s.push(".old");
+    PathBuf::from(s)
+}
+
+/// `heatsync-tui update`.
+pub fn run() -> std::io::Result<()> {
+    let have = env!("CARGO_PKG_VERSION");
+    let kind = this_kind();
+    if let Some(cmd) = kind.command() {
+        let key = if kind == Kind::System {
+            "cli.update_system"
+        } else {
+            "cli.update_managed"
+        };
+        println!("{}", trf(key, &[("cmd", cmd)]));
+        return Ok(());
+    }
+    let Some(asset) = asset() else {
+        println!(
+            "{}",
+            trf(
+                "cli.update_no_build",
+                &[("cmd", "cargo install heatsync-tui")]
+            )
+        );
+        std::process::exit(1);
+    };
+    let Some(latest) = ask(Duration::from_secs(10)) else {
+        eprintln!(
+            "{}",
+            trf("cli.update_no_answer", &[("cmd", &manual_line(asset))])
+        );
+        std::process::exit(1);
+    };
+    save_seen(&Seen {
+        checked: crate::clock::now_secs(),
+        latest: Some(latest.clone()),
+    });
+    if !newer(&latest, have) {
+        println!("{}", trf("cli.update_newest", &[("version", have)]));
+        return Ok(());
+    }
+    let Some(exe) = this_exe() else {
+        eprintln!(
+            "{}",
+            trf("cli.update_failed", &[("why", "no path to this program")])
+        );
+        std::process::exit(1);
+    };
+    println!(
+        "{}",
+        trf(
+            "cli.update_getting",
+            &[("version", &latest), ("have", have)]
+        )
+    );
+    match releases().and_then(|base| replace(&exe, &base, &latest, asset)) {
+        Ok(()) => {
+            println!("{}", trf("cli.update_done", &[("version", &latest)]));
+            Ok(())
+        }
+        Err(why) => {
+            eprintln!("{}", trf("cli.update_failed", &[("why", &why)]));
+            std::process::exit(1);
+        }
+    }
+}
+
+/// the README's download line for this file, for when the site can't be asked.
+fn manual_line(asset: &str) -> String {
+    format!("https://github.com/mellen9999/heatsync-tui/releases/latest/download/{asset}")
+}
+
+/// fetch `version`'s `asset` from `base`, check it, and put it where `exe` is. any failure leaves
+/// `exe` exactly as it was. Err = the reason, in words.
+pub(crate) fn replace(exe: &Path, base: &str, version: &str, asset: &str) -> Result<(), String> {
+    let url = |f: &str| format!("{base}/v{version}/{f}");
+    let sums = get(&url("SHA256SUMS"), MAX_SUMS)?;
+    let want = sum_for(&String::from_utf8_lossy(&sums), asset)
+        .ok_or_else(|| format!("the release lists no {asset}"))?;
+    let new = temp_beside(exe);
+    let done = fetch_to(&url(asset), &new)
+        .and_then(|got| {
+            if got == want {
+                Ok(())
+            } else {
+                Err(format!("{asset} doesn't match the release's SHA256SUMS"))
+            }
+        })
+        .and_then(|()| runs_as(&new, version))
+        .and_then(|()| swap(exe, &new));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done
+}
+
+/// the sha256 SHA256SUMS lists for `file` (`<hex>  <name>` lines), lowercase.
+pub(crate) fn sum_for(sums: &str, file: &str) -> Option<String> {
+    sums.lines().find_map(|l| {
+        let mut it = l.split_whitespace();
+        let (sum, name) = (it.next()?, it.next()?);
+        let name = name.trim_start_matches('*');
+        (name == file && sum.len() == 64 && sum.bytes().all(|b| b.is_ascii_hexdigit()))
+            .then(|| sum.to_ascii_lowercase())
+    })
+}
+
+/// the download lands beside the program, so the swap is a rename on one disk.
+fn temp_beside(exe: &Path) -> PathBuf {
+    let name = ".heatsync-tui-update";
+    exe.parent()
+        .map_or_else(|| PathBuf::from(name), |d| d.join(name))
+}
+
+fn get(url: &str, cap: u64) -> Result<Vec<u8>, String> {
+    let mut resp = crate::http::agent()
+        .get(url)
+        .call()
+        .map_err(|e| format!("can't fetch {url}: {e}"))?;
+    resp.body_mut()
+        .with_config()
+        .limit(cap)
+        .read_to_vec()
+        .map_err(|e| format!("can't read {url}: {e}"))
+}
+
+/// stream `url` into a new file at `to`, returning its sha256 (lowercase hex).
+fn fetch_to(url: &str, to: &Path) -> Result<String, String> {
+    // the shared agent gives a request 12s; ~15MB on a slow line needs minutes
+    let resp = crate::http::agent()
+        .get(url)
+        .config()
+        .timeout_global(Some(Duration::from_secs(600)))
+        .build()
+        .call()
+        .map_err(|e| format!("can't fetch {url}: {e}"))?;
+    let mut body = resp.into_body().into_reader().take(MAX_FILE + 1);
+    let mut out = std::fs::File::create(to)
+        .map_err(|e| format!("can't write beside this program ({}): {e}", dir_of(to)))?;
+    let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut buf = vec![0u8; 64 * 1024];
+    let mut total = 0u64;
+    loop {
+        let n = body
+            .read(&mut buf)
+            .map_err(|e| format!("the download broke off: {e}"))?;
+        if n == 0 {
+            break;
+        }
+        total += n as u64;
+        if total > MAX_FILE {
+            return Err("the download is far bigger than any build".into());
+        }
+        ctx.update(&buf[..n]);
+        out.write_all(&buf[..n])
+            .map_err(|e| format!("can't write the download: {e}"))?;
+    }
+    out.sync_all()
+        .map_err(|e| format!("can't write the download: {e}"))?;
+    Ok(hex(ctx.finish().as_ref()))
+}
+
+pub(crate) fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn dir_of(p: &Path) -> String {
+    p.parent()
+        .map_or_else(|| ".".into(), |d| d.display().to_string())
+}
+
+/// the new file runs here and says it is `version`.
+fn runs_as(new: &Path, version: &str) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(new, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| format!("can't make the download runnable: {e}"))?;
+    }
+    let out = std::process::Command::new(new)
+        .arg("--version")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| format!("the download doesn't run here: {e}"))?;
+    let said = String::from_utf8_lossy(&out.stdout);
+    let says = said.split_whitespace().nth(1).unwrap_or("");
+    if out.status.success() && says == version {
+        Ok(())
+    } else {
+        Err(format!(
+            "the download says it is {:?}, not {version}",
+            said.trim()
+        ))
+    }
+}
+
+/// put `new` where `exe` is. unix: one rename, so the path holds the old file or the new one, never
+/// half of either. windows can't replace a running exe, but can move it aside: it becomes `.old` (gone
+/// at the next start), and is moved back if the new one can't take its place.
+pub(crate) fn swap(exe: &Path, new: &Path) -> Result<(), String> {
+    let fail =
+        |e: std::io::Error| format!("can't put the new file in place ({}): {e}", exe.display());
+    if cfg!(windows) {
+        let old = old_beside(exe);
+        let _ = std::fs::remove_file(&old);
+        std::fs::rename(exe, &old).map_err(fail)?;
+        if let Err(e) = std::fs::rename(new, exe) {
+            let _ = std::fs::rename(&old, exe);
+            return Err(fail(e));
+        }
+        Ok(())
+    } else {
+        std::fs::rename(new, exe).map_err(fail)
+    }
+}
+
+#[cfg(test)]
+#[path = "update_tests.rs"]
+mod tests;

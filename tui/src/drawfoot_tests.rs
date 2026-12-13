@@ -297,3 +297,31 @@ fn a_logged_out_footer_shortens_its_note_before_it_loses_the_keys_screen() {
     );
     assert_eq!(parts(60), (false, false, false), "then the command");
 }
+
+#[test]
+fn a_newer_version_is_the_footers_note_and_a_narrow_one_keeps_the_version() {
+    let mut a = app();
+    a.feed = Feed::Live {
+        rx: std::sync::mpsc::channel().1,
+        start: std::time::Instant::now(),
+        connected: true,
+    };
+    a.update = crate::update::Note::with("9.9.9");
+    let r = row(&a, 160);
+    assert!(r.contains("9.9.9 is out · heatsync-tui update"), "{r:?}");
+    assert!(!r.contains("not logged in"), "one note at a time: {r:?}");
+    for w in 50..=160u16 {
+        let r = row(&a, w);
+        assert!(r.contains("9.9.9 is out"), "{w}: {r:?}");
+        assert!(!r.contains('…'), "{w}: never a cut command: {r:?}");
+    }
+    assert!(
+        !row(&a, 60).contains("heatsync-tui update"),
+        "the command goes first"
+    );
+    a.status = Some("couldn't send".into());
+    assert!(
+        !row(&a, 160).contains("is out"),
+        "a message comes before it"
+    );
+}
