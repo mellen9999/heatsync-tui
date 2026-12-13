@@ -4,8 +4,9 @@
 #                                    latest. downloads the exe, checks it against the release's own SHA256SUMS,
 #                                    writes the version, date and hash. publishes nothing
 #   sh packaging/winget.sh pr        open the pull request on microsoft/winget-pkgs with what is committed in
-#                                    packaging/winget, from your fork of it (made if missing). the only step that
-#                                    leaves this machine. the first one waits on the microsoft CLA: one comment on it
+#                                    packaging/winget, from your fork of it (made if missing), and close your older
+#                                    ones for the package that still wait. the only step that leaves this machine.
+#                                    the first one waits on the microsoft CLA: one comment on it
 # after a release is on github:  sh packaging/winget.sh, look at the diff and commit it, then sh packaging/winget.sh pr
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -146,14 +147,21 @@ pr() {
     '{message: $m, tree: $t, parents: [$p], author: {name: $n, email: $e}}' | gh api "repos/$fork/git/commits" --input - --jq .sha)
   gh api "repos/$fork/git/refs" -f ref="refs/heads/$branch" -f sha="$commit" >/dev/null || fail "can't make branch $branch on $fork (left from an earlier try? delete it there first)"
   echo "opening the pull request on $up as $me"
-  gh pr create --repo "$up" --base master --head "$me:$branch" --title "$title" --body "## 📖 Description
+  url=$(gh pr create --repo "$up" --base master --head "$me:$branch" --title "$title" --body "## 📖 Description
 
 $title: the portable windows exe from https://github.com/$repo/releases/tag/v$ver, its hash checked against that release's SHA256SUMS.
 
 ## 📦 Manifest Checklist
 
 - [x] Checked that there aren't other open pull requests for the same manifest update/change
-- [x] This PR only modifies one (1) manifest"
+- [x] This PR only modifies one (1) manifest") || fail "couldn't open the pull request (the branch $branch is on $fork)"
+  echo "$url"
+  # an older version still waiting would ship the old exe if a moderator took it: it is closed, pointing here
+  gh pr list --repo "$up" --state open --author "$me" --search "$id version in:title" --json number,title \
+    --jq ".[] | select(.title | endswith(\" $ver\") | not) | .number" | while read -r old; do
+    gh pr close "$old" --repo "$up" --comment "superseded by $url (the same package at $ver)" >/dev/null \
+      && echo "closed #$old: superseded" || echo "couldn't close #$old: close it by hand, pointing at $url" >&2
+  done
 }
 
 case "${1:-}" in

@@ -52,7 +52,7 @@ cargo binstall heatsync-tui
 paru -S heatsync-tui
 ```
 
-**homebrew** (macos and linux, builds it for you):
+**homebrew** (macos and linux; apple silicon gets the ready-made binary, elsewhere it builds it for you):
 
 ```sh
 brew install mellen9999/heatsync/heatsync-tui
