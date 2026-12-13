@@ -1,6 +1,6 @@
 //! the settings kept between runs: `~/.config/heatsync/config` (KEY=value lines — the open tabs, the tab
 //! bar, the switches, blocked emotes), its sibling history file, and the one folder they live in. hand-parsed,
-//! no toml dep. a file that cannot be read as text is left exactly as it is, never read as empty and never
+//! no toml dep. a save edits the file in place (a person's comments, order and unknown keys stay); a file that cannot be read as text is left exactly as it is, never read as empty and never
 //! saved over.
 
 use std::fs;
@@ -762,7 +762,93 @@ fn save_at(p: &Path, cfg: &Config) {
     if matches!(read_text(p), Read::Kept) {
         return keep_note("config");
     }
-    write_file(p, "config", &render(cfg));
+    let text = match read_text(p) {
+        Read::Text(old) => edit_in_place(&old, cfg),
+        _ => render(cfg),
+    };
+    write_file(p, "config", &text);
+}
+
+/// the setting lines `render` writes, in its order (the `block=` lines are handled apart).
+fn pairs_of(cfg: &Config) -> Vec<(String, String)> {
+    render(cfg)
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .filter(|(k, _)| *k != "block")
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+/// the file as the person left it, with only the settings that changed edited: a changed key has its
+/// line (the last one — it is the one that counts) made `key=value`, a key back at its default has its
+/// lines taken out, a key that was not there is added at the end, and every other byte stays: comments,
+/// blank lines, order, keys this version does not know, the line endings. the blocked emotes are
+/// rewritten as a set (at the end) only when they changed. if the result would not read back as exactly
+/// these settings (a key written twice in a way the reader does not take the last of), the whole file is
+/// written fresh instead: what is saved is always what was meant.
+pub(crate) fn edit_in_place(old: &str, cfg: &Config) -> String {
+    let before = parse(old);
+    let (was, now) = (pairs_of(&before), pairs_of(cfg));
+    let eol = if old.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = old.split_inclusive('\n').map(String::from).collect();
+    let key_of = |l: &str| l.split_once('=').map(|(k, _)| k.trim().to_string());
+    let value_of = |pairs: &[(String, String)], k: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(pk, _)| pk == k)
+            .map(|(_, v)| v.clone())
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut keys: Vec<&str> = was.iter().chain(&now).map(|(k, _)| k.as_str()).collect();
+    keys.retain(|k| seen.insert(*k));
+    for k in keys {
+        let (a, b) = (value_of(&was, k), value_of(&now, k));
+        if a == b {
+            continue;
+        }
+        let at: Vec<usize> = (0..lines.len())
+            .filter(|&i| key_of(&lines[i]).as_deref() == Some(k))
+            .collect();
+        match b {
+            Some(v) => match at.last() {
+                Some(&i) => {
+                    let end = lines[i].len() - lines[i].trim_end_matches(['\r', '\n']).len();
+                    let tail = lines[i][lines[i].len() - end..].to_string();
+                    lines[i] = format!("{k}={v}{tail}");
+                }
+                None => push_line(&mut lines, format!("{k}={v}"), eol),
+            },
+            None => {
+                for &i in at.iter().rev() {
+                    lines.remove(i);
+                }
+            }
+        }
+    }
+    if before.blocks != cfg.blocks {
+        lines.retain(|l| key_of(l).as_deref() != Some("block"));
+        for l in block_lines(&cfg.blocks).lines() {
+            push_line(&mut lines, l.to_string(), eol);
+        }
+    }
+    let out: String = lines.concat();
+    let back = parse(&out);
+    if pairs_of(&back) == now && back.blocks == cfg.blocks {
+        out
+    } else {
+        render(cfg)
+    }
+}
+
+/// `line` after the last one, which gets its line ending first if it had none.
+fn push_line(lines: &mut Vec<String>, line: String, eol: &str) {
+    if let Some(last) = lines.last_mut() {
+        if !last.ends_with('\n') {
+            last.push_str(eol);
+        }
+    }
+    lines.push(format!("{line}{eol}"));
 }
 
 /// the config file's text. only what differs from the default is written, except the keys the file pins
@@ -1313,6 +1399,111 @@ mod tests {
             ("noname".into(), String::new()),
         ]);
         assert_eq!(out, "block=good two lines\nblock=noname \n");
+    }
+
+    const HAND: &str = "# my settings — keep out\nmention_notify=on   \nfuture_key=a=b # from a newer version\n\ntab_pos=left\n  \nstreamer=on\n#mouse=on\nblock=aaa One\n";
+
+    fn changed(f: impl FnOnce(&mut Config)) -> String {
+        let mut c = parse(HAND);
+        f(&mut c);
+        edit_in_place(HAND, &c)
+    }
+
+    #[test]
+    fn a_setting_changes_one_line_and_everything_the_person_wrote_stays() {
+        // a key that was not there is added at the end
+        assert_eq!(changed(|c| c.mouse = true), format!("{HAND}mouse=on\n"));
+        // a key at a new value changes in place, keeping its position
+        assert_eq!(
+            changed(|c| c.tab_pos = TabPos::Right),
+            HAND.replace("tab_pos=left", "tab_pos=right")
+        );
+        // a key back at its default leaves: its line only
+        assert_eq!(
+            changed(|c| c.streamer = false),
+            HAND.replace("streamer=on\n", "")
+        );
+        // nothing changed: the same bytes (a comment, odd spacing, an unknown key, a #mouse line)
+        assert_eq!(changed(|_| {}), HAND);
+    }
+
+    #[test]
+    fn a_value_with_an_equals_or_a_hash_round_trips() {
+        let out = changed(|c| c.lang = "x=y#z w".into());
+        assert!(out.ends_with("lang=x=y#z w\n"), "{out:?}");
+        assert!(out.starts_with("# my settings"));
+        assert_eq!(parse(&out).lang, "x=y#z w");
+        let back = edit_in_place(&out, &parse(HAND));
+        assert!(!back.contains("lang="), "back at auto: the line goes");
+    }
+
+    #[test]
+    fn a_crlf_file_stays_crlf_and_a_missing_last_newline_is_mended_only_to_add() {
+        let crlf = "# c\r\ntab_pos=left\r\nzebra=on\r\n";
+        let mut c = parse(crlf);
+        c.tab_pos = TabPos::Bottom;
+        c.mouse = true;
+        let out = edit_in_place(crlf, &c);
+        assert_eq!(out, "# c\r\ntab_pos=bottom\r\nzebra=on\r\nmouse=on\r\n");
+        let bare = "tab_pos=left\nzebra=on";
+        let mut c = parse(bare);
+        assert_eq!(
+            edit_in_place(bare, &c),
+            bare,
+            "unchanged: not even a newline added"
+        );
+        c.mouse = true;
+        assert_eq!(
+            edit_in_place(bare, &c),
+            "tab_pos=left\nzebra=on\nmouse=on\n"
+        );
+    }
+
+    #[test]
+    fn a_key_written_twice_is_edited_where_it_counts() {
+        // the later valid one wins; a later invalid one does not count
+        let two = "streamer=off\nstreamer=on\nstreamer=maybe\n";
+        let mut c = parse(two);
+        assert!(c.streamer);
+        c.streamer = false;
+        let out = edit_in_place(two, &c);
+        assert!(!parse(&out).streamer);
+        assert!(!out.contains("streamer=on"), "{out:?}");
+        // and what is written always reads back as what was meant
+        c.streamer = true;
+        assert!(parse(&edit_in_place(&out, &c)).streamer);
+        // a key the account pins stays written when it goes back to its default
+        let pinned = "timestamps=on\n";
+        let mut c = parse(pinned);
+        c.timestamps = false;
+        assert_eq!(edit_in_place(pinned, &c), "timestamps=off\n");
+    }
+
+    #[test]
+    fn blocked_emotes_are_left_alone_until_they_change() {
+        let c = parse(HAND);
+        assert_eq!(edit_in_place(HAND, &c), HAND);
+        let mut c = parse(HAND);
+        c.blocks.push(("bbb".into(), "Two".into()));
+        let out = edit_in_place(HAND, &c);
+        assert!(out.starts_with("# my settings"));
+        assert!(out.ends_with("block=aaa One\nblock=bbb Two\n"), "{out:?}");
+        assert_eq!(parse(&out).blocks, c.blocks);
+    }
+
+    #[test]
+    fn saving_edits_the_file_on_disk_in_place() {
+        let d = scratch("inplace");
+        let p = d.join("config");
+        fs::write(&p, HAND).unwrap();
+        let mut c = parse(HAND);
+        c.big_lines = true;
+        save_at(&p, &c);
+        assert_eq!(
+            fs::read_to_string(&p).unwrap(),
+            format!("{HAND}big_emote_lines=on\n")
+        );
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
