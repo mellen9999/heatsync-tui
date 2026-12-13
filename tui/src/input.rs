@@ -33,6 +33,50 @@ pub(crate) fn handle_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     flow
 }
 
+/// the longest paste taken: a chat line is a few hundred characters, so a page of text pasted by
+/// mistake lands as its first part instead of a wall.
+const PASTE_MAX: usize = 2000;
+
+/// text pasted into the terminal (bracketed paste, so it arrives whole and not as keystrokes). it goes
+/// into the box as text: line breaks and tabs become one space, other control characters go, nothing is
+/// sent and no key in it does anything. only the composer and the search box take text; anywhere else
+/// a paste is dropped, never read as commands.
+pub(crate) fn paste(app: &mut App, text: &str) {
+    let mut flat = String::new();
+    for c in text.chars().take(PASTE_MAX) {
+        match c {
+            '\n' | '\r' | '\t' => {
+                if !flat.ends_with(' ') {
+                    flat.push(' ');
+                }
+            }
+            c if c.is_control() => {}
+            c => flat.push(c),
+        }
+    }
+    if flat.is_empty() {
+        return;
+    }
+    match app.mode {
+        InputMode::Insert => {
+            let at = app.line.cursor();
+            app.line.replace_range(at, at, &flat);
+            app.completion = None;
+            app.tab_pick = None;
+            app.status = None;
+        }
+        InputMode::Search => {
+            let mut q = app.search.query.clone();
+            q.push_str(&flat);
+            app.search.set(&q);
+            if let Some(ch) = app.channels.get_mut(app.focus) {
+                ch.view = None;
+            }
+        }
+        _ => {}
+    }
+}
+
 fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c') {
         return Flow::Quit;
@@ -2229,6 +2273,44 @@ mod send_tests {
             a,
             crossterm::event::KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
         );
+    }
+
+    #[test]
+    fn a_multi_line_paste_lands_in_the_box_and_sends_nothing() {
+        let (mut a, rx) = app();
+        a.mode = InputMode::Insert;
+        a.line.replace_range(0, 0, "hi ");
+        paste(&mut a, "line one\r\nline two\n\tthree\u{7}\n");
+        assert_eq!(a.line.text(), "hi line one line two three ");
+        assert_eq!(a.mode, InputMode::Insert);
+        assert!(rx.try_recv().is_err(), "a paste never sends");
+        assert!(a.completion.is_none(), "a tab in a paste is no completion");
+        // the cursor is after what was pasted, so typing goes on from there
+        paste(&mut a, "x");
+        assert!(a.line.text().ends_with("three x"));
+    }
+
+    #[test]
+    fn a_paste_where_there_is_no_text_box_does_nothing() {
+        let (mut a, rx) = app();
+        let n = a.channels.len();
+        a.mode = InputMode::Normal;
+        paste(&mut a, "x\nq\ndd\nQ");
+        assert_eq!(a.channels.len(), n, "no key in it was read as a command");
+        assert_eq!(a.mode, InputMode::Normal);
+        assert!(a.line.is_empty());
+        assert!(rx.try_recv().is_err());
+        a.mode = InputMode::Search;
+        paste(&mut a, "foo\nbar");
+        assert_eq!(a.search.query, "foo bar");
+    }
+
+    #[test]
+    fn a_huge_paste_is_cut_at_the_cap() {
+        let (mut a, _rx) = app();
+        a.mode = InputMode::Insert;
+        paste(&mut a, &"a".repeat(PASTE_MAX * 3));
+        assert_eq!(a.line.text().chars().count(), PASTE_MAX);
     }
 
     /// a test never touches the person's real settings folder: a sent line is kept in the test folder

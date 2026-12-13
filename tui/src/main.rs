@@ -1021,6 +1021,10 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                         return Ok(());
                     }
                 }
+                Event::Paste(text) => {
+                    gate.note_key(Instant::now());
+                    input::paste(&mut app, &text);
+                }
                 Event::Mouse(m) => {
                     if let crossterm::event::MouseEventKind::Down(
                         crossterm::event::MouseButton::Left,

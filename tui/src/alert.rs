@@ -337,9 +337,10 @@ pub fn restore_terminal() {
     let _ = o.flush();
 }
 
-/// the bytes `restore_terminal` writes: focus reporting off, the mouse off, the title back.
+/// the bytes `restore_terminal` writes: focus reporting and bracketed paste off, the mouse off, the title back.
 pub(crate) fn restore_terminal_to(o: &mut impl std::io::Write) {
     let _ = o.write_all(b"\x1b[?1004l");
+    let _ = o.write_all(b"\x1b[?2004l");
     let _ = o.write_all(crate::mouse::OFF.as_bytes());
     if TITLE_PUSHED.swap(false, Ordering::SeqCst) {
         let _ = o.write_all(b"\x1b[23;2t");
@@ -351,9 +352,13 @@ fn pushed() -> bool {
     TITLE_PUSHED.load(Ordering::SeqCst)
 }
 
-/// ask the terminal to report focus, and make sure a panic gives that (and a flashed title) back.
+/// ask the terminal to report focus and to hand over a paste whole, and make sure a panic gives that (and a flashed title) back.
 pub fn enable_focus() {
-    let _ = crossterm::execute!(std::io::stdout(), crossterm::event::EnableFocusChange);
+    let _ = crossterm::execute!(
+        std::io::stdout(),
+        crossterm::event::EnableFocusChange,
+        crossterm::event::EnableBracketedPaste
+    );
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         restore_terminal();
@@ -375,6 +380,15 @@ pub fn bell_status(b: Bell) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_terminal_gets_paste_and_focus_reports_back_on_the_way_out() {
+        let mut o = Vec::new();
+        restore_terminal_to(&mut o);
+        let out = String::from_utf8(o).unwrap();
+        assert!(out.contains("\x1b[?1004l"), "focus reports off");
+        assert!(out.contains("\x1b[?2004l"), "bracketed paste off");
+    }
 
     fn t(n: u64) -> Instant {
         // a fixed base so gaps are exact
