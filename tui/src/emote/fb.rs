@@ -216,6 +216,7 @@ mod linux {
     use crate::emote::fbstage::{Edge, Stage};
     use crate::emote::fbvis::Host;
     use crate::emote::render::{width_cells, width_cells_in, BADGE_H, BIG_H};
+    use crate::emote::retry::Failed;
 
     /// how often the answer to "is the console showing us?" is re-read — a
     /// `tmux` fork is ~2ms, fine at this rate, far too much per animation frame.
@@ -316,12 +317,20 @@ mod linux {
             })
         }
 
+        /// load `url` unless it is loaded or loading; one that failed loads again once its wait is
+        /// over (see `retry`).
         pub fn request(&self, url: &str) {
+            let now = Instant::now();
             let mut cache = self.cache.borrow_mut();
-            if cache.contains_key(url) {
-                return;
-            }
-            cache.insert(url.to_string(), Entry::Loading);
+            let fails = match cache.get(url) {
+                None => 0,
+                Some(Entry::Failed(f)) => match f.due(now) {
+                    Some(n) => n,
+                    None => return,
+                },
+                Some(_) => return,
+            };
+            cache.insert(url.to_string(), Entry::Loading { fails });
             if self
                 .jobs
                 .send(Job {
@@ -329,17 +338,23 @@ mod linux {
                 })
                 .is_err()
             {
-                cache.insert(url.to_string(), Entry::Failed);
+                cache.insert(url.to_string(), Entry::Failed(Failed::for_good(now)));
             }
         }
 
         pub fn pump(&mut self) {
+            let now = Instant::now();
+            let mut cache = self.cache.borrow_mut();
             while let Ok(d) = self.done.try_recv() {
+                let fails = match cache.get(&d.url) {
+                    Some(Entry::Loading { fails }) => *fails,
+                    _ => 0,
+                };
                 let e = match d.anim {
                     Some(a) if !a.frames.is_empty() => Entry::Ready(a),
-                    _ => Entry::Failed,
+                    _ => Entry::Failed(Failed::again(fails, now)),
                 };
-                self.cache.borrow_mut().insert(d.url, e);
+                cache.insert(d.url, e);
             }
         }
 

@@ -162,9 +162,12 @@ struct Anim {
 }
 
 enum Entry {
-    Loading,
+    /// `fails`: how many loads of it failed before this one.
+    Loading {
+        fails: u8,
+    },
     Ready(Anim),
-    Failed,
+    Failed(super::retry::Failed),
 }
 
 struct Job {
@@ -436,12 +439,22 @@ impl EmoteStore {
     }
 
     /// ensure an emote (or overlay stack) is being loaded (idempotent). `key` is a
-    /// single url or base+overlay urls joined by '\n'. called during the tick.
+    /// single url or base+overlay urls joined by '\n'. called during the tick. one
+    /// that failed is loaded again once its wait is over (see `retry`).
     pub fn request(&mut self, key: &str) {
-        if self.cache.contains_key(key) {
-            return;
-        }
-        self.cache.insert(key.to_string(), Entry::Loading);
+        self.request_at(key, Instant::now());
+    }
+
+    fn request_at(&mut self, key: &str, now: Instant) {
+        let fails = match self.cache.get(key) {
+            None => 0,
+            Some(Entry::Failed(f)) => match f.due(now) {
+                Some(n) => n,
+                None => return,
+            },
+            Some(_) => return,
+        };
+        self.cache.insert(key.to_string(), Entry::Loading { fails });
         // if the loader thread died the send fails — mark failed, fall to text.
         if self
             .jobs
@@ -450,7 +463,10 @@ impl EmoteStore {
             })
             .is_err()
         {
-            self.cache.insert(key.to_string(), Entry::Failed);
+            self.cache.insert(
+                key.to_string(),
+                Entry::Failed(super::retry::Failed::for_good(now)),
+            );
         }
     }
 
@@ -459,7 +475,12 @@ impl EmoteStore {
     pub fn pump(&mut self) -> bool {
         let mut loaded = false;
         let stamp = self.lru.get();
+        let now = Instant::now();
         while let Ok(d) = self.done.try_recv() {
+            let fails = match self.cache.get(&d.key) {
+                Some(Entry::Loading { fails }) => *fails,
+                _ => 0,
+            };
             let entry = match d.built {
                 Some(b) if !b.frames.is_empty() => {
                     self.live_frames += b.frames.len();
@@ -471,7 +492,7 @@ impl EmoteStore {
                         used: Cell::new(stamp),
                     })
                 }
-                _ => Entry::Failed,
+                _ => Entry::Failed(super::retry::Failed::again(fails, now)),
             };
             if let Some(Entry::Ready(old)) = self.cache.insert(d.key, entry) {
                 self.live_frames -= old.frames.len(); // a re-request replacing itself
@@ -2701,6 +2722,36 @@ mod tests {
     }
 
     // ---- cdn size tiers --------------------------------------------------
+
+    #[test]
+    fn a_picture_that_failed_to_load_is_asked_for_again_after_a_wait() {
+        let mut s = EmoteStore::test_store(8, 16);
+        let (jobs, asked) = mpsc::channel();
+        let (finish, done) = mpsc::channel();
+        s.jobs = jobs;
+        s.done = done;
+        let t0 = Instant::now();
+        s.request_at("u/Blip", t0);
+        assert_eq!(asked.try_iter().count(), 1);
+        finish
+            .send(Done {
+                key: "u/Blip".into(),
+                built: None,
+            })
+            .unwrap();
+        s.pump();
+        // failed: not asked again at once, nor while it is still loading
+        s.request_at("u/Blip", Instant::now());
+        assert_eq!(asked.try_iter().count(), 0);
+        s.request_at("u/Blip", Instant::now() + Duration::from_secs(20));
+        assert_eq!(asked.try_iter().count(), 1, "tried again after its wait");
+        s.request_at("u/Blip", Instant::now() + Duration::from_secs(20));
+        assert_eq!(asked.try_iter().count(), 0, "one load at a time");
+        assert!(matches!(
+            s.cache.get("u/Blip"),
+            Some(Entry::Loading { fails: 1 })
+        ));
+    }
 
     #[test]
     fn source_url_upgrades_only_when_the_block_needs_it() {

@@ -24,9 +24,12 @@ pub struct Anim {
 }
 
 pub enum Entry {
-    Loading,
+    /// `fails`: how many loads of it failed before this one.
+    Loading {
+        fails: u8,
+    },
     Ready(Anim),
-    Failed,
+    Failed(crate::emote::retry::Failed),
 }
 
 pub struct Job {

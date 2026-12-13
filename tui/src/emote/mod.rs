@@ -24,5 +24,6 @@ pub mod fbvis;
 pub mod fx;
 pub mod kittycells;
 pub mod render;
+pub mod retry;
 pub mod switch;
 pub mod tmuxpass;
