@@ -22,6 +22,7 @@ heatsync-tui --version
 - "command not found"? add `export PATH="$HOME/.local/bin:$PATH"` to your `~/.bashrc` (`~/.zshrc` for zsh) and open a new terminal
 - curl says "error: 404"? there is no build for that machine, use cargo
 - old distro or alpine? end the url with `heatsync-tui-x86_64-linux-musl` for the static build
+- a mac with apple silicon? end the url with `heatsync-tui-aarch64-macos`
 - update: run the same commands again
 
 **windows** (64-bit): open powershell in the folder you want it in.

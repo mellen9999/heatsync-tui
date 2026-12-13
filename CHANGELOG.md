@@ -6,6 +6,7 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### new
 
+- a ready-made binary for macs with apple silicon, in each release and for `cargo binstall`
 - a twitch or kick channel address works wherever a channel name does: `heatsync-tui https://www.twitch.tv/xqc`, `kick.com/xqc` or a popout chat page, on the command line, in the `o` box and to `log`, `search` and `probe`
 - `heatsync-tui top [n]` lists the n busiest live channels on twitch, kick and youtube (25 unless given), each with the name that opens it. `top` used to be another name for `hot`, whose number is hours; `hot` stays the hottest heatsync posts
 - emotes someone picked while sending from heatsync signed out (the extension or this app) show as pictures on their line, as they do on the site, and their name wears the heatsync mark

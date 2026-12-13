@@ -1,8 +1,8 @@
 name: release
 
 # push a tag like v0.2.0 and this builds heatsync-tui for linux (glibc, static
-# musl, arm64) and windows, then publishes a github release with the four files
-# and a SHA256SUMS. the tag must match tui/Cargo.toml and CHANGELOG.md has to
+# musl, arm64), windows and macos (apple silicon), then publishes a github
+# release with the five files and a SHA256SUMS. the tag must match tui/Cargo.toml and CHANGELOG.md has to
 # have a section for it; the release notes are that section.
 #
 # a manual run (workflow_dispatch) builds and smoke-tests the files and stops
@@ -77,6 +77,10 @@ jobs:
             target: x86_64-pc-windows-msvc
             asset: heatsync-tui-x86_64-windows.exe
             rustflags: -C target-feature=+crt-static
+          # apple silicon, native runner. not signed: a file curl fetched carries no quarantine, so it runs
+          - os: macos-15
+            target: aarch64-apple-darwin
+            asset: heatsync-tui-aarch64-macos
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

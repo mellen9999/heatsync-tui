@@ -39,6 +39,9 @@ pkg-url = "{ repo }/releases/download/v{ version }/{ name }-aarch64-linux"
 [package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-x86_64-windows.exe"
 
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-aarch64-macos"
+
 [dependencies]
 # crates.io rejects a bare `path` dep — the version is what it publishes against.
 heatsync-core = { path = "../core", version = "0.18.2" }
