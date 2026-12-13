@@ -1770,6 +1770,10 @@ mod drawbudget_tests;
 mod sizes_tests;
 
 #[cfg(test)]
+#[path = "hostile_tests.rs"]
+mod hostile_tests;
+
+#[cfg(test)]
 #[path = "drawfoot_tests.rs"]
 mod drawfoot_tests;
 
