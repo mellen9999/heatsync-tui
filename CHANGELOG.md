@@ -21,6 +21,8 @@ every picture mode was run in the real terminal and looked at: foot, kitty, ghos
 - inside tmux the app no longer leaves `allow-passthrough on` on its pane: the pane's own value is put back on every way out, an early error included
 - a terminal with no 24-bit colour never gets a 24-bit escape for a picture's background
 - no dark ring around a sixel emote on a light theme, and no trail behind a moving one inside tmux
+- inside tmux no cursor blinks in the top-left corner while pictures play: tmux shows it for every picture it passes on until the frame ends, so the pictures now go out after the frame's end
+- an older line the archive kept without badges (your own in your channel too) wears the badges its chatter shows on their newest line in that history
 
 ## 0.16.0 - 2026-12-12
 
