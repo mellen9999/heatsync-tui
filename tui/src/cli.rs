@@ -641,7 +641,7 @@ pub fn render_test(args: &[String]) -> std::io::Result<()> {
     let stable = encode_all(&picker, &canvases, w_cells);
 
     if let Some(first) = stable.first() {
-        let six = out.join("emote.six");
+        let six = out.join("emote_sixel.six");
         std::fs::write(&six, first)?;
         let wrapped = first.contains("tmux;");
         eprintln!(
