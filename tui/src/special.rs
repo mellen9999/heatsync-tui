@@ -11,9 +11,10 @@ use std::time::{Duration, Instant};
 use heatsync_core::emote::{ref_set, EmoteSet};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::proto::{ChatLine, SpecialLine};
+use heatsync_core::scroll;
 use heatsync_core::{Channel, Message, Note, Platform, TabKind, Tag, TagKind};
 
-use crate::app::{App, Feed};
+use crate::app::{App, Feed, InputMode};
 use crate::followlog::{FollowLog, FollowRow, Item};
 use crate::mentions::{self, Mention};
 use crate::net::{ChatEvent, Outbound};
@@ -166,6 +167,15 @@ fn rebuild(app: &mut App) {
         }
         ch.mark_seen();
         app.channels[i] = ch;
+        // the new tab counts its lines from the start again: a message cursor parked on the old one
+        // points at nothing, so it goes to the newest line (or the mode ends when there is none)
+        if app.focus == i && app.mode == InputMode::Cursor {
+            let ch = &app.channels[i];
+            match ch.messages.len().checked_sub(1) {
+                Some(last) => app.cursor = scroll::abs_of(ch.seq, ch.messages.len(), last),
+                None => app.mode = InputMode::Normal,
+            }
+        }
     }
 }
 
@@ -1003,6 +1013,34 @@ pub(crate) mod tests {
         assert_eq!(f.color.as_deref(), Some("#ff0000"));
         assert_eq!(ch.unread(), heatsync_core::Unread::None);
         assert_eq!(a.special.log.rows().count(), before, "not in the log");
+    }
+
+    #[test]
+    fn a_rebuilt_mentions_tab_leaves_the_message_cursor_on_a_real_line() {
+        let mut a = app();
+        let mut m = Mention {
+            platform: Platform::Twitch,
+            channel: "xqc".into(),
+            user: "u".into(),
+            color: None,
+            text: "one @me".into(),
+            id: None,
+            at: 1_000,
+        };
+        a.special.log.push(m.clone());
+        m.at = 2_000;
+        m.text = "two @me".into();
+        a.special.log.push(m);
+        add(&mut a, TabKind::Mentions);
+        let i = find(&a, TabKind::Mentions).unwrap();
+        a.focus = i;
+        a.mode = InputMode::Cursor;
+        a.cursor = 9_999; // parked on a line of the tab as it was before
+        rebuild(&mut a);
+        let ch = &a.channels[i];
+        assert_eq!(a.mode, InputMode::Cursor);
+        let at = scroll::index_of(ch.seq, ch.messages.len(), a.cursor);
+        assert_eq!(at, Some(ch.messages.len() - 1), "on the newest line");
     }
 
     #[test]
