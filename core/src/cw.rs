@@ -337,7 +337,6 @@ mod tests {
         let r = set.offer("fo");
         let offered: Vec<_> = r.first.into_iter().chain(r.rest).collect();
         assert_eq!(offered, ["Fob"], "tab offers neither copy of Foo");
-        assert!(set.room_get("Foo").is_none());
         // the same through the owner tier
         let owner = crate::emote::owner_list(
             &json!({"emotes": [{"name": "Foo", "url": "/u/a.webp", "hash": "a", "nsfw": true}]}),

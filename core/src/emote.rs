@@ -403,11 +403,6 @@ impl EmoteSet {
             .is_some_and(|e| e.kind == RefKind::Gone)
     }
 
-    /// the room's own emote of this name (never a global).
-    pub fn room_get(&self, name: &str) -> Option<&Emote> {
-        self.room.names.get(name).and_then(shown)
-    }
-
     /// the pooled global of this name (never the room's).
     pub fn global_get(&self, name: &str) -> Option<&Emote> {
         self.globals.get(name).and_then(shown)

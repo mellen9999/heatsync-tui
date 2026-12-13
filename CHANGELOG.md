@@ -2,6 +2,12 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## unreleased
+
+### heatsync-core
+
+- `EmoteSet::room_get`, `People::next_expiry` and `seasons::season_of_tags` are gone: nothing called them (the server sends an emote's season itself)
+
 ## 0.19.0 - 2026-12-13
 
 `heatsync-core` moves to 0.19.0 with it (channel addresses, emote tickets and history emotes, youtube emoji, more invisible characters stripped).

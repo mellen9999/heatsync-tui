@@ -167,14 +167,6 @@ pub fn is_season_twin(name: &str, typed: &str, season: Season) -> bool {
     false
 }
 
-/// the first season whose word a 7tv tag IS, or none: anything else in the tags is no season
-pub fn season_of_tags<S: AsRef<str>>(tags: &[S]) -> Option<Season> {
-    ORDER.into_iter().find(|s| {
-        tags.iter()
-            .any(|t| s.words().contains(&t.as_ref().to_lowercase().as_str()))
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,15 +288,6 @@ mod tests {
                 assert!(!is_seasonal(n, s), "{n}");
             }
         }
-    }
-
-    #[test]
-    fn a_7tv_tag_counts_only_as_a_whole_season_word() {
-        assert_eq!(season_of_tags(&["XMAS"]), Some(Christmas));
-        assert_eq!(season_of_tags(&["spooky", "x"]), Some(Halloween));
-        assert_eq!(season_of_tags(&["higher", "better"]), None);
-        assert_eq!(season_of_tags(&["xmasy"]), None);
-        assert_eq!(season_of_tags::<&str>(&[]), None);
     }
 
     #[test]

@@ -238,16 +238,6 @@ impl People {
         self.is_blocked(p, login) || self.is_noping(p, login)
     }
 
-    /// when the soonest timed mute ends, so the view can be redone then.
-    pub fn next_expiry(&self, now: i64) -> Option<i64> {
-        self.mutes
-            .values()
-            .flatten()
-            .copied()
-            .filter(|&e| e > now)
-            .min()
-    }
-
     pub fn mute(&mut self, who: &str, until: Option<i64>) -> bool {
         let k = key(who);
         if k.is_empty() || (self.mutes.len() >= MAX_NAMES && !self.mutes.contains_key(&k)) {
@@ -453,7 +443,6 @@ mod tests {
         p.mute("twitch:bob", Some(1000));
         assert!(p.muted("twitch:bob", 999));
         assert!(!p.muted("twitch:bob", 1000));
-        assert_eq!(p.next_expiry(0), Some(1000));
         assert!(p.prune(1000));
         assert!(p.mutes().is_empty());
     }
