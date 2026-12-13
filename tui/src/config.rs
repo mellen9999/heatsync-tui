@@ -303,7 +303,39 @@ pub struct Auth {
 /// the one folder everything this program keeps lives in (settings, the heatsync session, platform logins,
 /// usage, filters): `$XDG_CONFIG_HOME/heatsync`, else `~/.config/heatsync`, and on windows, where HOME is
 /// not set by powershell or cmd, `%APPDATA%\heatsync`.
+///
+/// two places never use it: the demo (`--mock`) pins a throwaway folder ([`pin_dir`]) so nothing it does
+/// reaches the real files, and the test build always answers with a throwaway folder of its own.
 pub fn dir() -> Option<PathBuf> {
+    PINNED.get().cloned().or_else(unpinned_dir)
+}
+
+#[cfg(test)]
+fn unpinned_dir() -> Option<PathBuf> {
+    Some(test_dir())
+}
+
+#[cfg(not(test))]
+fn unpinned_dir() -> Option<PathBuf> {
+    real_dir()
+}
+
+static PINNED: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// from here on [`dir`] is `p` (first call wins): the demo points every read and write at a folder that is
+/// removed when it ends.
+pub fn pin_dir(p: PathBuf) {
+    let _ = PINNED.set(p);
+}
+
+/// the test build's own folder, one per test process, never under the real home.
+#[cfg(test)]
+pub(crate) fn test_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("hs-test-cfg-{}", std::process::id()))
+}
+
+#[cfg(not(test))]
+fn real_dir() -> Option<PathBuf> {
     let var = |k: &str| std::env::var_os(k);
     dir_in(
         var("XDG_CONFIG_HOME"),

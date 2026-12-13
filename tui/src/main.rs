@@ -234,6 +234,13 @@ fn chat(args: &[String]) -> io::Result<()> {
     let mock_scene = mock_mode && args.iter().any(|a| a == "scene");
     let chan_args: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
     let cfg = config::load();
+    // the demo reads the saved settings above and then lives in a throwaway folder: nothing it does
+    // (history, mutes, logins) can reach the real files
+    let mock_dir = mock_mode.then(|| {
+        let d = std::env::temp_dir().join(format!("hs-mock-{}", std::process::id()));
+        config::pin_dir(d.clone());
+        d
+    });
     emote::switch::set_names(cfg.emotes_names);
     heatsync_core::block::load(cfg.blocks.clone());
     let mut app = if mock_mode {
@@ -428,6 +435,9 @@ fn chat(args: &[String]) -> io::Result<()> {
     alert::restore_terminal();
     ratatui::restore();
     intr::plain_phase();
+    if let Some(d) = mock_dir {
+        let _ = std::fs::remove_dir_all(d);
+    }
     if had_fb {
         // the bare console has no alternate screen to pop back to, so the dead
         // TUI text AND our framebuffer emote pixels would linger behind the

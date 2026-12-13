@@ -26,7 +26,8 @@ pub(crate) fn handle_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let from = crate::pager::tab_id(app);
     let flow = handle_key_inner(app, k);
     crate::pager::left(app, from);
-    if app.line.history_rev() != rev {
+    // the demo keeps no history: its sent lines are not the person's
+    if app.line.history_rev() != rev && matches!(app.feed, Feed::Live { .. }) {
         crate::config::save_history(app.line.history());
     }
     flow
@@ -2214,6 +2215,50 @@ mod send_tests {
         let (tx, rx) = channel();
         a.out = Some(tx);
         (a, rx)
+    }
+
+    fn type_line(a: &mut App, text: &str) {
+        a.mode = InputMode::Insert;
+        for c in text.chars() {
+            handle_key(
+                a,
+                crossterm::event::KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE),
+            );
+        }
+        handle_key(
+            a,
+            crossterm::event::KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+        );
+    }
+
+    /// a test never touches the person's real settings folder: a sent line is kept in the test folder
+    /// (a live app) or not at all (the demo), and the real history file is byte for byte what it was.
+    #[test]
+    fn sending_a_line_never_reaches_the_real_config_folder() {
+        let real = std::env::var_os("HOME")
+            .map(|h| std::path::PathBuf::from(h).join(".config/heatsync/history"));
+        let before = real.as_ref().map(|p| std::fs::read(p).ok());
+        let test_dir = crate::config::dir().expect("a folder");
+        assert!(
+            test_dir.starts_with(std::env::temp_dir()),
+            "tests keep their files in a throwaway folder, not {test_dir:?}"
+        );
+        let hist = test_dir.join("history");
+
+        let mut mock = crate::special::tests::app();
+        assert!(matches!(mock.feed, Feed::Mock(_)));
+        let _ = std::fs::remove_file(&hist);
+        type_line(&mut mock, "hello from the demo");
+        assert!(!hist.exists(), "the demo keeps no history");
+
+        let (mut live, _rx) = app();
+        type_line(&mut live, "/help me");
+        let kept = std::fs::read_to_string(&hist).expect("a live app keeps its history");
+        assert!(kept.contains("/help me"));
+
+        if let Some(p) = &real {
+            assert_eq!(&std::fs::read(p).ok(), before.as_ref().unwrap());
+        }
     }
 
     /// the user types `text` and hits enter `n` times (a held or double-tapped key).
