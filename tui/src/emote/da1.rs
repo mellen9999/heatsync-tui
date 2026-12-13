@@ -6,8 +6,9 @@
 //! the wait is bounded, nothing is left in the input queue, and a stream that is not a terminal is never
 //! asked. no thread, no lingering reader: one poll loop that ends before the picture tier is chosen.
 
-/// what the terminal said.
+/// what the terminal said. off unix nothing is ever asked, so only [`Ask::NotATerminal`] is made there.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[cfg_attr(not(unix), allow(dead_code))]
 pub enum Ask {
     /// the reply lists sixel
     Sixel,
@@ -20,6 +21,7 @@ pub enum Ask {
 }
 
 /// the reply's verdict once it is complete (`ESC [ ? 62 ; 4 ; 22 c`): `None` while more is still to come.
+#[cfg(any(unix, test))]
 pub fn parse(reply: &[u8]) -> Option<bool> {
     let start = reply.windows(3).position(|w| w == b"\x1b[?")? + 3;
     let end = start + reply[start..].iter().position(|&b| b == b'c')?;
@@ -69,9 +71,6 @@ pub fn restore_if_asking() {
         unsafe { libc::tcsetattr(ARMED_FD.load(Ordering::SeqCst), libc::TCSAFLUSH, t) };
     }
 }
-
-#[cfg(not(unix))]
-pub fn restore_if_asking() {}
 
 /// write the query to `out`, read the answer from `input` for at most `wait`. only echo and line mode are
 /// off for the wait (signals stay on: a ctrl-c ends the program, and the handler puts the settings back

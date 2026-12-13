@@ -83,6 +83,8 @@ pub(crate) fn zebra_key(key: &str) -> String {
     format!("{key}{ZEBRA_TAG}")
 }
 
+/// read by the console tier alone (a sixel keeps its clear pixels and needs no stripe copy)
+#[cfg(target_os = "linux")]
 pub(crate) fn is_zebra_key(key: &str) -> bool {
     key.ends_with(ZEBRA_TAG)
 }
