@@ -7,6 +7,9 @@ what changed in each release, newest first. the release workflow copies the sect
 ### fixes
 
 - changing a setting in the app edits only that line of your config: your comments, blank lines, order, and keys this version doesn't know stay as you wrote them
+- inside tmux an emote no longer disappears when a line next to it changes
+- inside tmux the emotes you are typing (the preview and the `:` list) share tmux's picture limit with the chat, so older chat pictures don't drop out while you type
+- a badge with no picture in that channel shows its letter without an empty gap after it
 
 ## 0.18.2 - 2026-12-12
 
