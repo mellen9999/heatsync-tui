@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=nabigo ang twitch auth — patakbuhin: heatsync-tui login twitch
 input.twitch_not_sent=hindi naipadala — nabigo ang twitch auth
 input.kick_not_sent=hindi naipadala — hindi tinanggap ng kick
+input.kick_maybe_sent=hindi sumagot ang kick — maaaring nakarating pa rin ang linya
 input.twitch_says=twitch: {text}
 input.usage_ban=gamit: /ban <user> [reason]
 input.usage_delete=gamit: /delete <user>  (ang huling mensahe nila)  o  /delete <message-id>

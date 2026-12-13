@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch-login mislykkedes — kør: heatsync-tui login twitch
 input.twitch_not_sent=ikke sendt — twitch-login mislykkedes
 input.kick_not_sent=ikke sendt — kick tog den ikke
+input.kick_maybe_sent=kick svarede ikke — linjen kan stadig være gået igennem
 input.twitch_says=twitch: {text}
 input.usage_ban=brug: /ban <user> [reason]
 input.usage_delete=brug: /delete <user>  (deres seneste besked)  eller  /delete <message-id>

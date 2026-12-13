@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=فشلت مصادقة twitch — شغّل: heatsync-tui login twitch
 input.twitch_not_sent=لم تُرسل — فشلت مصادقة twitch
 input.kick_not_sent=لم تُرسل — kick لم تقبلها
+input.kick_maybe_sent=لا رد من kick — قد يكون السطر قد وصل
 input.twitch_says=twitch: {text}
 input.usage_ban=الاستخدام: /ban <user> [السبب]
 input.usage_delete=الاستخدام: /delete <user>  (آخر رسالة له)  أو  /delete <message-id>

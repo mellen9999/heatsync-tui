@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch auth नहीं हुआ — चलाओ: heatsync-tui login twitch
 input.twitch_not_sent=नहीं भेजा — twitch auth नहीं हुआ
 input.kick_not_sent=भेजा नहीं गया — kick ने नहीं लिया
+input.kick_maybe_sent=kick ने जवाब नहीं दिया — हो सकता है लाइन फिर भी पहुँच गई हो
 input.twitch_says=twitch: {text}
 input.usage_ban=उपयोग: /ban <user> [reason]
 input.usage_delete=उपयोग: /delete <user>  (उनका आखिरी मैसेज)  या  /delete <message-id>

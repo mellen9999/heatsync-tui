@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=autoryzacja twitch nie powiodła się — uruchom: heatsync-tui login twitch
 input.twitch_not_sent=nie wysłano — autoryzacja twitch nie powiodła się
 input.kick_not_sent=nie wysłano — kick tego nie przyjął
+input.kick_maybe_sent=kick nie odpowiedział — wiersz mógł jednak dotrzeć
 input.twitch_says=twitch: {text}
 input.usage_ban=użycie: /ban <user> [reason]
 input.usage_delete=użycie: /delete <user>  (jego ostatnia wiadomość)  lub  /delete <message-id>

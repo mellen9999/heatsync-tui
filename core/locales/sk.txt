@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch auth zlyhala — spusti: heatsync-tui login twitch
 input.twitch_not_sent=neodoslané — twitch auth zlyhala
 input.kick_not_sent=neodoslané — kick to neprijal
+input.kick_maybe_sent=kick neodpovedal — riadok mohol napriek tomu prejsť
 input.twitch_says=twitch: {text}
 input.usage_ban=použitie: /ban <user> [reason]
 input.usage_delete=použitie: /delete <user>  (jeho posledná správa)  alebo  /delete <message-id>

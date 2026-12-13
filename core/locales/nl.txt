@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch-auth mislukt — voer uit: heatsync-tui login twitch
 input.twitch_not_sent=niet verstuurd — twitch-auth mislukt
 input.kick_not_sent=niet verstuurd — kick nam het niet aan
+input.kick_maybe_sent=geen antwoord van kick — de regel is misschien toch aangekomen
 input.twitch_says=twitch: {text}
 input.usage_ban=gebruik: /ban <gebruiker> [reden]
 input.usage_delete=gebruik: /delete <gebruiker>  (laatste bericht)  of  /delete <bericht-id>

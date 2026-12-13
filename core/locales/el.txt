@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=η ταυτοποίηση twitch απέτυχε — τρέξε: heatsync-tui login twitch
 input.twitch_not_sent=δεν στάλθηκε — η ταυτοποίηση twitch απέτυχε
 input.kick_not_sent=δεν στάλθηκε — το kick δεν το δέχτηκε
+input.kick_maybe_sent=το kick δεν απάντησε — η γραμμή μπορεί να πέρασε
 input.twitch_says=twitch: {text}
 input.usage_ban=χρήση: /ban <χρήστης> [λόγος]
 input.usage_delete=χρήση: /delete <χρήστης>  (το τελευταίο του μήνυμα)  ή  /delete <id-μηνύματος>

@@ -258,6 +258,7 @@ input.talk_verb_whisper=chuchotement
 input.twitch_auth_failed=échec d'auth twitch — lance : heatsync-tui login twitch
 input.twitch_not_sent=non envoyé — échec d'auth twitch
 input.kick_not_sent=non envoyé — kick ne l'a pas pris
+input.kick_maybe_sent=kick n'a pas répondu — la ligne est peut-être passée quand même
 input.twitch_says=twitch : {text}
 input.usage_ban=usage : /ban <user> [raison]
 input.usage_delete=usage : /delete <user>  (son dernier message)  ou  /delete <message-id>

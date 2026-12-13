@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch-auth epäonnistui — aja: heatsync-tui login twitch
 input.twitch_not_sent=ei lähetetty — twitch-auth epäonnistui
 input.kick_not_sent=ei lähetetty — kick ei ottanut sitä vastaan
+input.kick_maybe_sent=kick ei vastannut — rivi on voinut silti mennä perille
 input.twitch_says=twitch: {text}
 input.usage_ban=käyttö: /ban <käyttäjä> [syy]
 input.usage_delete=käyttö: /delete <käyttäjä>  (hänen viimeisin viestinsä)  tai  /delete <viestin-id>

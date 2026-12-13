@@ -258,6 +258,7 @@ input.talk_verb_whisper=sussurro
 input.twitch_auth_failed=falha na autenticação da twitch — corre: heatsync-tui login twitch
 input.twitch_not_sent=não enviado — falha na autenticação da twitch
 input.kick_not_sent=não enviado — a kick não aceitou
+input.kick_maybe_sent=o kick não respondeu — a linha pode ter chegado na mesma
 input.twitch_says=twitch: {text}
 input.usage_ban=uso: /ban <utilizador> [motivo]
 input.usage_delete=uso: /delete <utilizador>  (a última mensagem)  ou  /delete <id-da-mensagem>

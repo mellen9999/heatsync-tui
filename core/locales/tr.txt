@@ -258,6 +258,7 @@ input.talk_verb_whisper=fısıltı
 input.twitch_auth_failed=twitch kimlik doğrulaması başarısız — şunu çalıştır: heatsync-tui login twitch
 input.twitch_not_sent=gönderilmedi — twitch kimlik doğrulaması başarısız
 input.kick_not_sent=gönderilmedi — kick kabul etmedi
+input.kick_maybe_sent=kick yanıt vermedi — satır yine de gitmiş olabilir
 input.twitch_says=twitch: {text}
 input.usage_ban=kullanım: /ban <user> [neden]
 input.usage_delete=kullanım: /delete <user>  (son mesajı)  ya da  /delete <message-id>

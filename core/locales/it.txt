@@ -258,6 +258,7 @@ input.talk_verb_whisper=sussurro
 input.twitch_auth_failed=auth twitch fallita — esegui: heatsync-tui login twitch
 input.twitch_not_sent=non inviato — auth twitch fallita
 input.kick_not_sent=non inviato — kick non l'ha accettato
+input.kick_maybe_sent=kick non ha risposto — la riga potrebbe essere passata comunque
 input.twitch_says=twitch: {text}
 input.usage_ban=uso: /ban <utente> [motivo]
 input.usage_delete=uso: /delete <utente>  (suo ultimo messaggio)  oppure  /delete <id-messaggio>

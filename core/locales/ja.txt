@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch 認証に失敗 — 実行: heatsync-tui login twitch
 input.twitch_not_sent=未送信 — twitch 認証に失敗
 input.kick_not_sent=送信されませんでした — kick が受け付けませんでした
+input.kick_maybe_sent=kick から応答がありません — 行は届いている可能性があります
 input.twitch_says=twitch: {text}
 input.usage_ban=使い方: /ban <user> [reason]
 input.usage_delete=使い方: /delete <user>  (最後のメッセージ)  または  /delete <message-id>

@@ -258,6 +258,7 @@ input.talk_verb_whisper=шепіт
 input.twitch_auth_failed=вхід у twitch не вдався — запусти: heatsync-tui login twitch
 input.twitch_not_sent=не надіслано — вхід у twitch не вдався
 input.kick_not_sent=не надіслано — kick не прийняв
+input.kick_maybe_sent=kick не відповів — рядок міг усе ж дійти
 input.twitch_says=twitch: {text}
 input.usage_ban=використання: /ban <user> [причина]
 input.usage_delete=використання: /delete <user>  (його останнє повідомлення)  або  /delete <message-id>

@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch auth thất bại — chạy: heatsync-tui login twitch
 input.twitch_not_sent=chưa gửi — twitch auth thất bại
 input.kick_not_sent=chưa gửi — kick không nhận
+input.kick_maybe_sent=kick không trả lời — dòng này có thể vẫn đã gửi được
 input.twitch_says=twitch: {text}
 input.usage_ban=cách dùng: /ban <user> [reason]
 input.usage_delete=cách dùng: /delete <user>  (tin nhắn cuối của họ)  hoặc  /delete <message-id>

@@ -258,6 +258,7 @@ input.talk_verb_whisper=私訊
 input.twitch_auth_failed=twitch 驗證失敗 — 請執行：heatsync-tui login twitch
 input.twitch_not_sent=未傳送 — twitch 驗證失敗
 input.kick_not_sent=未傳送 — kick 沒有接受
+input.kick_maybe_sent=kick 沒有回應 — 這一行可能仍已送出
 input.twitch_says=twitch：{text}
 input.usage_ban=用法：/ban <user> [reason]
 input.usage_delete=用法：/delete <user>（其最後一則訊息）或 /delete <message-id>

@@ -258,6 +258,7 @@ input.talk_verb_whisper=whisper
 input.twitch_auth_failed=auth twitch gagal — jalankan: heatsync-tui login twitch
 input.twitch_not_sent=tidak terkirim — auth twitch gagal
 input.kick_not_sent=tidak terkirim — kick tidak menerimanya
+input.kick_maybe_sent=kick tidak menjawab — barisnya mungkin tetap terkirim
 input.twitch_says=twitch: {text}
 input.usage_ban=pemakaian: /ban <user> [alasan]
 input.usage_delete=pemakaian: /delete <user>  (pesan terakhirnya)  atau  /delete <message-id>
