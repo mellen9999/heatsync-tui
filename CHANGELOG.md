@@ -2,10 +2,15 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
-## 0.17.1 - unreleased
+## 0.18.0 - 2026-12-12
+
+`heatsync-core` moves to 0.18.0 with it (its api changed, below).
 
 ### fixes
 
+- inside tmux no badge or emote goes missing: tmux keeps only 20 pictures, every pane together, and dropped the oldest. there badges are the coloured letters and the newest lines get the pictures; an older line shows its emotes as words
+- inside tmux a picture no longer wipes the others on its row (the badge before it went when the next one was drawn)
+- the 🔥 sits right against your badges, with one gap before your name
 - a parked view, the read line and the message cursor keep their line when history lands in front, a filter switch re-judges the tab, or a send's stand-in row gives way. before, each re-judge slid them one line older, and in a freshly joined channel stepping off the history jumped to the oldest line
 - a timeout, ban or clear in one room of a merged tab no longer strikes the same chatter's lines in the other rooms
 - a yank whose clipboard tool fails tries the next one, then the terminal; the status says `osc52 sent` when only the terminal was asked. macos tries `pbcopy`, windows `clip`
