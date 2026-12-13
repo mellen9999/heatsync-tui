@@ -1140,6 +1140,48 @@ pub fn kick_native(text: &str) -> (String, Vec<Emote>) {
     (out, refs)
 }
 
+/// youtube's image-only emoji (its own and a channel's member emoji): the relay writes each into the
+/// text as its `:shortcut:` and lists `(shortcut, picture url)` beside the line. each becomes a ref by
+/// its shortcut, spaced off from its neighbours so it reads as a word. an entry that is not a
+/// `:shortcut:` with a plain https picture stays text. standard emoji come as their own characters.
+pub fn yt_emoji(text: &str, list: &[(String, String)]) -> (String, Vec<Emote>) {
+    let mut refs = Vec::new();
+    let mut text = text.to_string();
+    for (alt, url) in list {
+        let shortcut =
+            alt.len() > 2 && alt.len() <= 100 && alt.starts_with(':') && alt.ends_with(':');
+        let Some(e) = msg_ref(alt, url, "youtube", false).filter(|_| shortcut) else {
+            continue;
+        };
+        if refs.iter().any(|r: &Emote| r.name == e.name) {
+            continue;
+        }
+        text = word_off(&text, &e.name);
+        refs.push(e.into_pick());
+    }
+    (text, refs)
+}
+
+/// `text` with every `name` in it a word of its own: a space put between it and a neighbour that
+/// touches it.
+fn word_off(text: &str, name: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut rest = text;
+    while let Some(i) = rest.find(name) {
+        out.push_str(&rest[..i]);
+        if !out.is_empty() && !out.ends_with(char::is_whitespace) {
+            out.push(' ');
+        }
+        out.push_str(name);
+        rest = &rest[i + name.len()..];
+        if rest.chars().next().is_some_and(|c| !c.is_whitespace()) {
+            out.push(' ');
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// a laid-out chunk of a message: literal text, or an emote stack.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Segment {
@@ -2698,5 +2740,37 @@ mod tests {
             ..e("x")
         };
         assert_ne!(gone("a").pic(), gone("b").pic());
+    }
+
+    #[test]
+    fn youtube_image_emoji_become_words_with_pictures() {
+        let pic = "https://yt3.ggpht.com/abc=w48-h48";
+        let list = |alt: &str| vec![(alt.to_string(), pic.to_string())];
+        let (text, refs) = yt_emoji(
+            "lol:face-blue-covering-eyes:ok",
+            &list(":face-blue-covering-eyes:"),
+        );
+        assert_eq!(text, "lol :face-blue-covering-eyes: ok");
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].url, pic);
+        assert_eq!(refs[0].name, ":face-blue-covering-eyes:");
+        // twice in a row, and one ref for both
+        let (text, refs) = yt_emoji(
+            ":a::a:",
+            &[(":a:".into(), pic.into()), (":a:".into(), pic.into())],
+        );
+        assert_eq!(text, ":a: :a:");
+        assert_eq!(refs.len(), 1);
+        // not a shortcut, not https, a name with a space: text as it came
+        for (alt, url) in [
+            ("smile", pic),
+            (":x:", "http://a/b"),
+            (":a b:", pic),
+            ("::", pic),
+        ] {
+            let (text, refs) = yt_emoji("hi smile :x: :a b:", &[(alt.into(), url.into())]);
+            assert_eq!(text, "hi smile :x: :a b:", "{alt}");
+            assert!(refs.is_empty(), "{alt}");
+        }
     }
 }

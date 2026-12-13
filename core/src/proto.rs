@@ -547,7 +547,22 @@ fn msg_emotes(m: &Value, platform: Platform, content: &str) -> (String, Vec<Emot
                 add(e);
             }
         }
-        _ => {}
+        // youtube's image-only emoji: `{type, url, alt}` beside the text, which holds each as its alt
+        Platform::Youtube => {
+            let list: Vec<(String, String)> = m
+                .get("emotes")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .take(MAX_REFS)
+                .map(|e| (field(e, "alt"), field(e, "url")))
+                .collect();
+            let (rewritten, native) = emote::yt_emoji(content, &list);
+            text = rewritten;
+            for e in native {
+                add(e);
+            }
+        }
     }
     // what the sender's own app shipped with the line: picks, outranking the room
     for e in refs_from(
@@ -1711,6 +1726,8 @@ fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
 fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
     let mut user = field(m, "user");
     let content = crate::dupe::strip(&field(m, "text")).to_string();
+    // its emoji pictures, and the heatsync picks and inventory a line can carry on any platform
+    let (content, emotes) = msg_emotes(m, Platform::Youtube, &content);
     let amount = field(m, "amount");
     let note = match m.get("type").and_then(Value::as_str).unwrap_or("message") {
         "superchat" => Some(Note {
@@ -1778,7 +1795,7 @@ fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
             .get("authorChannelId")
             .and_then(Value::as_str)
             .and_then(|c| paint_id("yt_", c)),
-        emotes: Vec::new(),
+        emotes,
     })
 }
 
@@ -2087,6 +2104,23 @@ mod tests {
             (l.extra.sid.as_str(), l.extra.said_ms),
             ("s-9", 1_700_000_000_123)
         );
+    }
+
+    #[test]
+    fn a_youtube_line_carries_its_emoji_pictures_and_its_heatsync_emotes() {
+        let raw = r#"{"type":"youtube:chat","videoId":"v","messages":[{"id":"y1","user":"u",
+            "text":"Durka:face-blue-covering-eyes: KEKW",
+            "emotes":[{"type":"emoji","url":"https://yt3.ggpht.com/e=w48","alt":":face-blue-covering-eyes:"}],
+            "hsEmotes":{"KEKW":{"url":"https://cdn.7tv.app/emote/k/1x.webp","provider":"7tv"}}}]}"#;
+        let Event::Batch(es) = parse(raw) else {
+            panic!("batch")
+        };
+        let Event::Chat(l) = &es[0] else {
+            panic!("chat")
+        };
+        assert_eq!(l.content, "Durka :face-blue-covering-eyes: KEKW");
+        let names: Vec<&str> = l.emotes.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, [":face-blue-covering-eyes:", "KEKW"]);
     }
 
     #[test]
