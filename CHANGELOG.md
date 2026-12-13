@@ -10,6 +10,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - inside tmux an emote no longer disappears when a line next to it changes
 - inside tmux the emotes you are typing (the preview and the `:` list) share tmux's picture limit with the chat, so older chat pictures don't drop out while you type
 - a badge with no picture in that channel shows its letter without an empty gap after it
+- an emote keeps the space before it instead of touching the word it follows
 - about half the cpu on a busy chat: names are looked up instead of searched, and the release build is optimized for speed (the binary is 2.4MB bigger). a quiet chat with a moving emote now costs only the emote's frames
 
 ## 0.18.2 - 2026-12-12
