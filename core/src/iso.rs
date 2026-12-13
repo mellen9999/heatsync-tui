@@ -12,10 +12,23 @@ pub fn parse(s: &str) -> Option<i64> {
     {
         return None;
     }
-    let n = |r: std::ops::Range<usize>| s.get(r)?.parse::<i64>().ok();
+    // digits only: `parse` alone would take a sign (`+1`, `-1`) as a number
+    let n = |r: std::ops::Range<usize>| {
+        let f = s.get(r)?;
+        f.bytes()
+            .all(|c| c.is_ascii_digit())
+            .then(|| f.parse::<i64>().ok())?
+    };
     let (y, m, d) = (n(0..4)?, n(5..7)?, n(8..10)?);
     let (hh, mm, ss) = (n(11..13)?, n(14..16)?, n(17..19)?);
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let month_days = match m {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if !(1..=12).contains(&m) || !(1..=month_days).contains(&d) || hh > 23 || mm > 59 || ss > 59 {
         return None;
     }
     // days from civil (Howard Hinnant)
@@ -54,6 +67,30 @@ pub fn format(ms: i64) -> String {
 #[cfg(test)]
 mod format_tests {
     use super::*;
+
+    #[test]
+    fn only_a_real_time_in_the_servers_shape_reads() {
+        assert_eq!(parse("2026-10-30T22:26:51.099Z"), Some(1793399211));
+        assert_eq!(parse("2024-02-29T00:00:00Z"), Some(1709164800));
+        for bad in [
+            "+026-10-30T22:26:51Z",
+            "2026-+1-30T22:26:51Z",
+            "2026-10--1T22:26:51Z",
+            "2026-10-30T+2:26:51Z",
+            "2026-10-30T22:-6:51Z",
+            "2026-10-30T22:26:+1Z",
+            "2026-13-01T00:00:00Z",
+            "2026-00-10T00:00:00Z",
+            "2026-02-29T00:00:00Z",
+            "2026-04-31T00:00:00Z",
+            "2026-10-30T24:00:00Z",
+            "2026-10-30T23:60:00Z",
+            "2026-10-30T23:59:60Z",
+            "",
+        ] {
+            assert_eq!(parse(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn what_is_written_reads_back() {

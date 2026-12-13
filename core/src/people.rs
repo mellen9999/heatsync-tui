@@ -91,12 +91,14 @@ pub fn parts(key: &str) -> (&str, Option<&'static str>) {
 }
 
 /// one account row's person as the lists keep one (`twitch:bob`, bare when the row names no platform).
+/// a row that names a platform this app does not know is nothing here: reading it as bare would
+/// mute (or un-mute) that name on every platform it does know.
 fn who(e: &serde_json::Value) -> Option<String> {
     let name = e.get("username")?.as_str()?;
-    let p = e
-        .get("platform")
-        .and_then(serde_json::Value::as_str)
-        .and_then(platform_of);
+    let p = match e.get("platform").and_then(serde_json::Value::as_str) {
+        None | Some("") => None,
+        Some(s) => Some(platform_of(s)?),
+    };
     (!name.trim().is_empty() && name.len() <= 64).then(|| ukey(p, name))
 }
 
@@ -534,6 +536,11 @@ mod tests {
             ]
         );
         assert_eq!(mutes_of(&serde_json::json!([{"username": "z"}])).len(), 1);
+        // a platform this app does not know is not "everywhere": the row is left out
+        let odd = serde_json::json!([{"username": "z", "platform": "tiktok"}]);
+        assert!(mutes_of(&odd).is_empty());
+        assert_eq!(push_of(&odd[0], "mute:removed"), None);
+        assert_eq!(push_of(&odd[0], "mute:added"), None);
         let mut p = People::default();
         p.mute("mine", None);
         p.mute("al", Some(i64::MAX));
