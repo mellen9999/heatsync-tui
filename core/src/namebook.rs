@@ -4,7 +4,7 @@
 //! bounded: a tab remembers the newest names it heard, no scan of the buffer per frame.
 
 use crate::{Message, Platform};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 /// names kept per tab before a quarter of them are shed (they return with their next line).
@@ -33,7 +33,10 @@ looking seen saw tell told talk ask asked keep stop start help wait coming going
 ever maybe probably definitely absolutely";
 
 fn stop(lower: &str) -> bool {
-    STOP.split_ascii_whitespace().any(|w| w == lower)
+    static WORDS: std::sync::OnceLock<HashSet<&'static str>> = std::sync::OnceLock::new();
+    WORDS
+        .get_or_init(|| STOP.split_ascii_whitespace().collect())
+        .contains(lower)
 }
 
 /// a character the site's `\w` takes: ascii letters, digits, underscore.
@@ -99,7 +102,37 @@ pub struct Heard {
 
 #[derive(Clone, Debug, Default)]
 pub struct NameBook {
-    by: HashMap<(Platform, Box<str>), Heard>,
+    by: HashMap<Platform, Book>,
+}
+
+/// one platform's names. found by lookup alone: a tag is looked up on every frame it is on screen.
+#[derive(Clone, Debug, Default)]
+struct Book {
+    /// the lowercased name → how it was last heard
+    heard: HashMap<Box<str>, Heard>,
+    /// the lowercased name without its underscores → the one name it fits, none when two do
+    loose: HashMap<Box<str>, Option<Box<str>>>,
+}
+
+impl Book {
+    fn fit(&mut self, key: &str) {
+        let k = loose(key);
+        match self.loose.get_mut(k.as_str()) {
+            None => {
+                self.loose.insert(k.into_boxed_str(), Some(key.into()));
+            }
+            Some(one) => {
+                if one.as_deref() != Some(key) {
+                    *one = None;
+                }
+            }
+        }
+    }
+}
+
+/// a name with its underscores taken out: the site's loose match for a tag.
+fn loose(name: &str) -> String {
+    name.replace('_', "")
 }
 
 impl NameBook {
@@ -118,51 +151,165 @@ impl NameBook {
         {
             return;
         }
-        let key = (m.platform, m.user.to_ascii_lowercase().into_boxed_str());
-        if self.by.len() >= CAP && !self.by.contains_key(&key) {
-            let mut n = 0usize;
-            self.by.retain(|_, _| {
-                n += 1;
-                !n.is_multiple_of(4)
-            });
+        let key = m.user.to_ascii_lowercase();
+        let known = self
+            .by
+            .get(&m.platform)
+            .is_some_and(|b| b.heard.contains_key(key.as_str()));
+        if self.len() >= CAP && !known {
+            self.shed();
         }
         let heard = Heard {
             user: m.user.clone(),
             color: m.color.clone(),
             uid: m.uid.clone(),
         };
-        self.by.insert(key, heard);
+        let book = self.by.entry(m.platform).or_default();
+        if !known {
+            book.fit(&key);
+        }
+        book.heard.insert(key.into_boxed_str(), heard);
+    }
+
+    /// a quarter of the names go (they return with their next line); the loose index is made again
+    /// from what is left.
+    fn shed(&mut self) {
+        let mut n = 0usize;
+        for book in self.by.values_mut() {
+            book.heard.retain(|_, _| {
+                n += 1;
+                !n.is_multiple_of(4)
+            });
+            book.loose.clear();
+            let keys: Vec<Box<str>> = book.heard.keys().cloned().collect();
+            for k in &keys {
+                book.fit(k);
+            }
+        }
     }
 
     /// who `name` means in a line of `platform`: whoever of that name has spoken here; a bare name is never an everyday
     /// word; a tag (`at`) also finds the one chatter it differs from only by underscores (`@sleepy` for `sleepy__`), as
     /// the site does, and none when two chatters would both fit. unheard = None.
     pub fn find(&self, platform: Platform, name: &str, at: bool) -> Option<&Heard> {
+        if name.len() > NAME_MAX {
+            return None; // no name that long is ever kept
+        }
         let lower = name.to_ascii_lowercase();
         if !at && stop(&lower) {
             return None;
         }
-        if let Some(h) = self.by.get(&(platform, lower.clone().into_boxed_str())) {
+        let book = self.by.get(&platform)?;
+        if let Some(h) = book.heard.get(lower.as_str()) {
             return Some(h);
         }
         if !at {
             return None;
         }
-        let loose = lower.replace('_', "");
-        let mut hits = self
-            .by
-            .iter()
-            .filter(|((p, k), _)| *p == platform && k.replace('_', "") == loose)
-            .map(|(_, h)| h);
-        let first = hits.next()?;
-        hits.next().is_none().then_some(first)
+        let one = book.loose.get(loose(&lower).as_str())?.as_deref()?;
+        book.heard.get(one)
     }
 
     pub fn len(&self) -> usize {
-        self.by.len()
+        self.by.values().map(|b| b.heard.len()).sum()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.by.is_empty()
+        self.len() == 0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn said(platform: Platform, user: &str) -> Message {
+        Message {
+            platform,
+            user: user.into(),
+            text: "hi".into(),
+            color: None,
+            badges: Vec::new(),
+            id: None,
+            gone: None,
+            reply_to: None,
+            note: None,
+            extra: Default::default(),
+            emotes: None,
+            tags: Vec::new(),
+            heat: 0.0,
+            uid: None,
+        }
+    }
+
+    #[test]
+    fn a_tag_finds_the_one_name_it_fits_without_underscores_and_none_when_two_fit() {
+        let mut b = NameBook::default();
+        for u in ["sleepy___", "ab_c", "a_bc"] {
+            b.note(&said(Platform::Twitch, u));
+        }
+        let user = |n: &str| b.find(Platform::Twitch, n, true).map(|h| h.user.clone());
+        assert_eq!(user("sleepy").as_deref(), Some("sleepy___"));
+        assert_eq!(user("SLEEPY_").as_deref(), Some("sleepy___"));
+        assert_eq!(user("abc"), None, "two fit");
+        assert_eq!(
+            user("ab_c").as_deref(),
+            Some("ab_c"),
+            "the exact one always"
+        );
+        assert_eq!(
+            b.find(Platform::Twitch, "sleepy", false),
+            None,
+            "a bare name is exact"
+        );
+        assert_eq!(b.find(Platform::Kick, "sleepy", true), None);
+    }
+
+    #[test]
+    fn the_same_chatter_again_never_makes_their_tag_ambiguous() {
+        let mut b = NameBook::default();
+        b.note(&said(Platform::Twitch, "sleepy__"));
+        b.note(&said(Platform::Twitch, "Sleepy__"));
+        assert!(b.find(Platform::Twitch, "sleepy", true).is_some());
+    }
+
+    #[test]
+    fn shedding_keeps_the_loose_match_true_to_the_names_left() {
+        let mut b = NameBook::default();
+        for i in 0..CAP + 10 {
+            b.note(&said(Platform::Twitch, &format!("u_{i}")));
+        }
+        assert!(b.len() <= CAP);
+        let kept: Vec<String> = (0..CAP + 10)
+            .map(|i| format!("u_{i}"))
+            .filter(|n| b.find(Platform::Twitch, n, false).is_some())
+            .collect();
+        assert!(kept.len() < CAP + 10);
+        for n in &kept {
+            let bare = n.replace('_', "");
+            assert_eq!(
+                b.find(Platform::Twitch, &bare, true)
+                    .map(|h| h.user.as_str()),
+                Some(n.as_str())
+            );
+        }
+        let gone = (0..CAP + 10)
+            .map(|i| format!("u{i}"))
+            .find(|n| {
+                b.find(Platform::Twitch, &n.replacen('u', "u_", 1), false)
+                    .is_none()
+            })
+            .unwrap();
+        assert_eq!(
+            b.find(Platform::Twitch, &gone, true),
+            None,
+            "a shed name fits nothing"
+        );
+    }
+
+    #[test]
+    fn every_everyday_word_is_a_stop_word_and_names_are_not() {
+        assert!(STOP.split_ascii_whitespace().all(stop));
+        assert!(!stop("xqc") && !stop(""));
     }
 }
