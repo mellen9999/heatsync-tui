@@ -6,7 +6,6 @@
 
 use std::collections::VecDeque;
 use std::io::ErrorKind;
-use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -14,19 +13,20 @@ use std::time::{Duration, Instant};
 use heatsync_core::proto::{self, Event, SpecialLine};
 use heatsync_core::streamev::StreamEvents;
 use heatsync_core::Platform;
-use tungstenite::stream::MaybeTlsStream;
 use tungstenite::Message as WsMsg;
 
 const WS_URL: &str = "wss://heatsync.org/ws";
 const READ_TIMEOUT: Duration = Duration::from_millis(800);
 const HEARTBEAT: Duration = Duration::from_secs(10);
 const BACKOFF_MAX: Duration = Duration::from_secs(15);
+/// the server answers every heartbeat (10s) with a pong: a line that has said nothing for three beats is dead.
+const QUIET: Duration = Duration::from_secs(30);
 /// gap between join/part frames — the extension spaces its connect burst 80ms
 /// apart so the server's per-handler limits never drop a join. frames wait in
 /// a queue and go out one per gap from the read loop, which never blocks.
 const FRAME_GAP: Duration = Duration::from_millis(80);
 
-type Socket = tungstenite::WebSocket<MaybeTlsStream<TcpStream>>;
+use crate::dial::{self, tcp_of, Backoff};
 
 /// a channel to subscribe to.
 pub type Sub = (Platform, String);
@@ -208,16 +208,18 @@ fn run(
     tx: Sender<ChatEvent>,
     out: Receiver<Outbound>,
 ) {
-    let mut backoff = Duration::from_secs(1);
+    let mut backoff = Backoff::new(BACKOFF_MAX);
     let mut req = 0u64;
     loop {
-        match session(&mut subs, &token, &mut feed, &tx, &out, &mut req) {
+        let began = Instant::now();
+        match session(
+            &mut subs, &token, &mut feed, &tx, &out, &mut req, WS_URL, QUIET,
+        ) {
             // receiver gone → app closed, stop the thread.
             SessionEnd::ReceiverGone => return,
             SessionEnd::Dropped => {
                 let _ = tx.send(ChatEvent::Disconnected);
-                thread::sleep(backoff);
-                backoff = (backoff * 2).min(BACKOFF_MAX);
+                thread::sleep(backoff.wait(began.elapsed()));
             }
         }
     }
@@ -235,13 +237,14 @@ fn session(
     tx: &Sender<ChatEvent>,
     out: &Receiver<Outbound>,
     req: &mut u64,
+    url: &str,
+    quiet: Duration,
 ) -> SessionEnd {
-    let mut ws = match tungstenite::connect(WS_URL) {
-        Ok((ws, _resp)) => ws,
-        Err(_) => return SessionEnd::Dropped,
+    let Ok(mut ws) = dial::dial(url, None, dial::DIAL) else {
+        return SessionEnd::Dropped;
     };
     // non-blocking-ish reads so we can heartbeat + drain sends from one thread.
-    if let Ok(sock) = tcp_of(&mut ws) {
+    if let Some(sock) = tcp_of(&mut ws) {
         let _ = sock.set_read_timeout(Some(READ_TIMEOUT));
     }
     let cli = token.as_deref().is_some_and(|t| t.starts_with("hscli_"));
@@ -272,17 +275,19 @@ fn session(
             .ok()
     });
     let mut last_hb = Instant::now();
+    let mut last_rx = Instant::now();
     let mut live = crate::ytlive::YtLive::default();
     loop {
         // wake at the queue's cadence while frames wait, idle cadence otherwise.
         if fast == queue.is_empty() {
             fast = !queue.is_empty();
-            if let Ok(sock) = tcp_of(&mut ws) {
+            if let Some(sock) = tcp_of(&mut ws) {
                 let _ = sock.set_read_timeout(Some(if fast { FRAME_GAP } else { READ_TIMEOUT }));
             }
         }
         match ws.read() {
             Ok(WsMsg::Text(t)) => {
+                last_rx = Instant::now();
                 let ev = proto::parse(t.as_str());
                 if let Some(f) = frame_log.as_mut() {
                     log_frame(f, t.as_str(), &ev);
@@ -319,14 +324,19 @@ fn session(
                 }
             }
             Ok(WsMsg::Ping(p)) => {
+                last_rx = Instant::now();
                 let _ = ws.send(WsMsg::Pong(p));
             }
             Ok(WsMsg::Close(_)) => return SessionEnd::Dropped,
-            Ok(_) => {}
+            Ok(_) => last_rx = Instant::now(),
             // read timeout / would-block → not an error, go drain sends + heartbeat.
             Err(tungstenite::Error::Io(e))
                 if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
             Err(_) => return SessionEnd::Dropped,
+        }
+        // a line that has said nothing for this long is dead, whatever the kernel still believes
+        if last_rx.elapsed() > quiet {
+            return SessionEnd::Dropped;
         }
 
         // drain queued outbound requests.
@@ -467,11 +477,76 @@ fn log_frame(f: &mut std::fs::File, raw: &str, ev: &Event) {
     let _ = writeln!(f, "{ty}{sub}\t{seen}\t{words}");
 }
 
-/// borrow the underlying TcpStream to set a read timeout, through TLS or plain.
-fn tcp_of(ws: &mut Socket) -> Result<&TcpStream, ()> {
-    match ws.get_mut() {
-        MaybeTlsStream::Plain(s) => Ok(s),
-        MaybeTlsStream::Rustls(s) => Ok(s.get_ref()),
-        _ => Err(()),
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    /// run one session against `url` on its own thread; its end comes back on the channel.
+    fn session_on(
+        url: String,
+        quiet: Duration,
+    ) -> (Receiver<SessionEnd>, Receiver<ChatEvent>, Sender<Outbound>) {
+        let (tx, events) = mpsc::channel();
+        let (out_tx, out) = mpsc::channel();
+        let (end_tx, end) = mpsc::channel();
+        thread::spawn(move || {
+            let (mut subs, mut feed, mut req) = (Vec::new(), false, 0);
+            let e = session(
+                &mut subs, &None, &mut feed, &tx, &out, &mut req, &url, quiet,
+            );
+            let _ = end_tx.send(e);
+        });
+        (end, events, out_tx)
+    }
+
+    #[test]
+    fn a_line_that_says_nothing_is_dropped_and_a_line_that_pongs_is_kept() {
+        // a server that takes the handshake and then never says a word
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/", l.local_addr().unwrap());
+        let held = thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let ws = tungstenite::accept(s).unwrap();
+            thread::sleep(Duration::from_secs(4));
+            drop(ws);
+        });
+        let began = Instant::now();
+        let (end, events, _keep) = session_on(url, Duration::from_millis(600));
+        assert!(
+            matches!(
+                end.recv_timeout(Duration::from_secs(3)),
+                Ok(SessionEnd::Dropped)
+            ),
+            "a dead line is let go"
+        );
+        assert!(began.elapsed() < Duration::from_secs(3));
+        assert!(matches!(events.try_recv(), Ok(ChatEvent::Connected)));
+        held.join().unwrap();
+
+        // a server that keeps answering is never called dead
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/", l.local_addr().unwrap());
+        let talker = thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            for _ in 0..12 {
+                thread::sleep(Duration::from_millis(150));
+                let _ = ws.send(WsMsg::Text(r#"{"type":"pong"}"#.into()));
+            }
+            let _ = ws.close(None);
+            let _ = ws.flush();
+        });
+        let (end, _events, _keep) = session_on(url, Duration::from_millis(600));
+        let began = Instant::now();
+        let e = end
+            .recv_timeout(Duration::from_secs(8))
+            .expect("the session ends when the server closes");
+        assert!(matches!(e, SessionEnd::Dropped));
+        assert!(
+            began.elapsed() > Duration::from_millis(1200),
+            "it outlived the quiet limit because the line kept answering"
+        );
+        talker.join().unwrap();
     }
 }

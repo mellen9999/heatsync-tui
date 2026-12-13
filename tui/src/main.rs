@@ -21,6 +21,7 @@ mod clock;
 mod config;
 mod conpaint;
 mod depth;
+mod dial;
 mod drafts;
 mod draw;
 mod drawlog;
