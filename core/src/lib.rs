@@ -1534,7 +1534,7 @@ mod channel_tests {
     }
 
     /// the line a parked view / read mark is on.
-    fn at<'a>(c: &'a Channel, abs: Option<u64>) -> &'a str {
+    fn at(c: &Channel, abs: Option<u64>) -> &str {
         let i = scroll::index_of(c.seq, c.messages.len(), abs.unwrap()).unwrap();
         &c.messages[i].text
     }
