@@ -53,8 +53,9 @@ pub(crate) struct Hist {
 }
 
 /// fetch a channel's recent archive tail on a detached thread — scrollback on
-/// open instead of an empty pane waiting for the feed to warm up. a twitch
-/// channel's stream start is asked for alongside, so neither waits on the other.
+/// open instead of an empty pane waiting for the feed to warm up. the room's
+/// heatsync sends and a twitch channel's stream start are asked for alongside,
+/// so none waits on another.
 pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String) {
     let tx = tx.clone();
     std::thread::spawn(move || {
@@ -62,8 +63,12 @@ pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String)
             let n = name.clone();
             std::thread::spawn(move || http::twitch_live(&n))
         });
+        let sends = {
+            let n = name.clone();
+            std::thread::spawn(move || http::origins(platform, &n))
+        };
         let got = http::recent(&name, platform, 60);
-        let origins = http::origins(platform, &name);
+        let origins = sends.join().unwrap_or_default();
         let live = ask.and_then(|h| h.join().ok()).flatten();
         let failed = got.is_none();
         let msgs = got.unwrap_or_default();
