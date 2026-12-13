@@ -186,8 +186,10 @@ fn this_machines_file_is_one_the_release_builds() {
     ) else {
         return; // the published crate carries no workflows
     };
+    // whole lines: a windows checkout ends them in \r\n
+    let built = |a: &str| yml.lines().any(|l| l.trim() == format!("asset: {a}"));
     if let Some(a) = asset() {
-        assert!(yml.contains(&format!("asset: {a}\n")), "{a}");
+        assert!(built(a), "{a}");
     }
     for a in [
         "heatsync-tui-x86_64-linux",
@@ -196,7 +198,7 @@ fn this_machines_file_is_one_the_release_builds() {
         "heatsync-tui-aarch64-macos",
         "heatsync-tui-x86_64-windows.exe",
     ] {
-        assert!(yml.contains(&format!("asset: {a}\n")), "{a}");
+        assert!(built(a), "{a}");
     }
 }
 
