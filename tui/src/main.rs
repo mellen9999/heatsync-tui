@@ -896,6 +896,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                 if s.animates_alone() && s.next_flip_in().is_some());
         if alone {
             if let Some(store) = &app.store {
+                let drew_at = Instant::now();
                 if sync {
                     crossterm::execute!(
                         io::stdout(),
@@ -903,6 +904,8 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                     )?;
                 }
                 sched::close_frame(&mut io::stdout(), sync, tmux, |out| store.animate(out))?;
+                // a slow pty stretches the cadence for these frames too (see the full draw below)
+                draw_cost = (draw_cost * 3 + drew_at.elapsed()) / 4;
             }
         } else if dirty || emote_mode(&app).next_flip_in().is_some() {
             // snapshot the animation clock + reset the per-draw blit budget, so every
