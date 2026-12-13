@@ -18,7 +18,8 @@ pub enum Kind {
 const VIDEO_LEN: usize = 11;
 const MAX_HANDLE: usize = 100;
 
-fn video_id(s: &str) -> bool {
+/// a youtube video id: 11 of `A-Za-z0-9_-`.
+pub fn video_id(s: &str) -> bool {
     s.len() == VIDEO_LEN
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')

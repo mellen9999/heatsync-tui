@@ -768,6 +768,9 @@ pub fn hot(limit: u32, hours: u32) -> Option<HotPage> {
 pub struct LiveStream {
     #[serde(default)]
     pub username: String,
+    /// the name the channel shows; a youtube row's `username` is its lowercased channel id.
+    #[serde(default)]
+    pub display_name: String,
     #[serde(default)]
     pub platform: String,
     #[serde(default)]

@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use heatsync_core::Platform;
+use heatsync_core::{sanitize, Platform};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthChar;
@@ -91,11 +91,15 @@ fn entry_of(s: &http::LiveStream) -> Option<Entry> {
     let name = match platform {
         // a youtube row joins its video; one with none joins its channel, which the server
         // resolves to the stream live on it now
-        Platform::Youtube => s.video_id.clone().filter(|v| !v.is_empty()).or_else(|| {
-            s.channel_id
-                .clone()
-                .filter(|c| heatsync_core::ytname::channel_id(c))
-        })?,
+        Platform::Youtube => s
+            .video_id
+            .clone()
+            .filter(|v| heatsync_core::ytname::video_id(v))
+            .or_else(|| {
+                s.channel_id
+                    .clone()
+                    .filter(|c| heatsync_core::ytname::channel_id(c))
+            })?,
         _ if login.is_empty() => return None,
         _ => login,
     };
@@ -104,17 +108,21 @@ fn entry_of(s: &http::LiveStream) -> Option<Entry> {
         (false, true) => s.category.clone(),
         _ => s.title.clone(),
     };
+    // the shown words come from the platforms: one line, no control or bidi characters
+    let one_line = |t: &str| sanitize::clean(&t.split_whitespace().collect::<Vec<_>>().join(" "));
+    let shown = match platform {
+        // a youtube row's username is its lowercased channel id; the channel's own name reads
+        Platform::Youtube if !s.display_name.trim().is_empty() => &s.display_name,
+        _ if s.username.is_empty() => &s.platform,
+        _ => &s.username,
+    };
     Some(Entry {
         section: Section::Top,
         platform,
         name,
-        display: if s.username.is_empty() {
-            s.platform.clone()
-        } else {
-            s.username.clone()
-        },
+        display: one_line(shown),
         viewers: Some(s.viewer_count),
-        info: info.split_whitespace().collect::<Vec<_>>().join(" "),
+        info: one_line(&info),
     })
 }
 
@@ -631,6 +639,36 @@ mod tests {
             None
         );
         assert_eq!(yt(serde_json::json!({})), None);
+        // a video id that is not one is not joined as one (it would read as a @handle)
+        assert_eq!(
+            yt(serde_json::json!({"videoId": "pgl", "channelId": uc})).as_deref(),
+            Some(uc)
+        );
+    }
+
+    #[test]
+    fn a_youtube_row_shows_the_channel_name_and_no_row_shows_control_or_bidi_characters() {
+        let e = |v: serde_json::Value| entry_of(&serde_json::from_value(v).unwrap()).unwrap();
+        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let yt = e(
+            serde_json::json!({"username": uc.to_lowercase(), "displayName": "BIGTV24X7",
+            "platform": "youtube", "channelId": uc}),
+        );
+        assert_eq!((yt.display.as_str(), yt.name.as_str()), ("BIGTV24X7", uc));
+        let bare = e(
+            serde_json::json!({"username": "u", "displayName": " ", "platform": "youtube",
+            "channelId": uc}),
+        );
+        assert_eq!(bare.display, "u", "no name given: the username stays");
+        let tw = e(
+            serde_json::json!({"username": "xqc", "displayName": "xQc", "platform": "twitch",
+            "category": "just\nchatting", "title": "hi\u{1b}]0;owned\u{7}\u{202e}there"}),
+        );
+        assert_eq!(
+            tw.display, "xqc",
+            "twitch and kick show the login you would type"
+        );
+        assert_eq!(tw.info, "just chatting · hi]0;ownedthere");
     }
 
     #[test]

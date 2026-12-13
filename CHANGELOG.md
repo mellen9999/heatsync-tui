@@ -16,7 +16,8 @@ what changed in each release, newest first. the release workflow copies the sect
 - inside tmux an emote no longer disappears when a line next to it changes
 - inside tmux the emotes you are typing (the preview and the `:` list) share tmux's picture limit with the chat, so older chat pictures don't drop out while you type
 - kick: the chat history a tab opens with shows its emotes as pictures, not as `[emote:…]` codes, and a reply's quote or a pinned message names them instead of showing the code
-- the `o` list keeps a youtube stream the site knows only by its channel: picking it joins whatever that channel has live
+- the `o` list keeps a youtube stream the site knows only by its channel: picking it joins whatever that channel has live, and shows the channel's name instead of its id
+- the `o` list shows stream titles and names without control or text-direction characters
 - youtube: a tab opened by video or channel id is labelled with the channel's name once the stream says it, and "connected" shows once with the name and title (not a bare line and then a second one); a new title on the same stream updates that line. a tab opened by @handle no longer drops the line that names the stream
 - a picture that failed to load (a network blip, a laptop waking) is asked for again after 20 seconds, then 2 and 10 minutes, instead of staying a word for the whole session, and the global emotes are asked for again when the first ask finds none
 - a `kill` or a closed window in the moment the app takes the screen no longer leaves the terminal raw and on the other screen
