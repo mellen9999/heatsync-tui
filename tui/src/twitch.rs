@@ -5,25 +5,27 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
-use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::Platform;
 
 use crate::clock;
+use crate::dial::{self, tcp_of, Backoff, Socket};
 use crate::grant::{self, Fate, Source};
 use crate::ticket::{Stamper, Tag};
-use tungstenite::stream::MaybeTlsStream;
 use tungstenite::Message as WsMsg;
 
 const IRC_URL: &str = "wss://irc-ws.chat.twitch.tv:443";
 const READ_TIMEOUT: Duration = Duration::from_millis(400);
+/// a line that has said nothing for this long is dead; twitch pings every few minutes, so a ping of
+/// our own goes out each third of it and its pong keeps the line alive.
+const QUIET: Duration = Duration::from_secs(180);
+const BACKOFF_MAX: Duration = Duration::from_secs(15);
 
-/// (channel, text) to post.
 /// (channel, text, reply-parent message id).
 pub type Send = (String, String, Option<String>);
 
@@ -185,19 +187,28 @@ fn say(notes: &Sender<Note>, channel: Option<String>, text: &str) {
 
 fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
     let mut stamper = Stamper::new(src.made_here());
-    let mut backoff = Duration::from_secs(1);
+    let mut backoff = Backoff::new(BACKOFF_MAX);
     let mut gate = Gate::default();
     // twitch turned the token down once and a fresh one is being tried: a second refusal is final
     let mut renewed = false;
     loop {
         gate.close();
+        let began = Instant::now();
         // a token near its end is renewed before it is used; a login that cannot be renewed is over
         let ended = src.ensure(clock::now_secs() as i64) == Fate::Dropped;
         let (user, oauth) = src.creds();
         let end = if ended {
             End::AuthFailed
         } else {
-            session(&user, &oauth, &rx, &notes, &mut gate, &mut stamper)
+            session(
+                &user,
+                &oauth,
+                &rx,
+                &notes,
+                &mut gate,
+                &mut stamper,
+                (IRC_URL, QUIET),
+            )
         };
         match end {
             End::Closed => return, // app dropped the sender
@@ -209,8 +220,7 @@ fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
                         // heatsync could not be reached to renew it: nothing is decided, ask again shortly
                         Fate::Offline => {
                             renewed = false;
-                            thread::sleep(backoff);
-                            backoff = (backoff * 2).min(Duration::from_secs(15));
+                            thread::sleep(backoff.wait(began.elapsed()));
                             continue;
                         }
                         _ => {}
@@ -225,26 +235,17 @@ fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
                 };
                 say(&notes, None, &words);
                 for (chan, _, _) in gate.fail() {
-                    say(
-                        &notes,
-                        Some(chan.to_lowercase()),
-                        tr("input.twitch_not_sent"),
-                    );
+                    lost(&notes, &chan);
                 }
                 // anything typed from now on is refused the same way.
                 while let Ok((chan, ..)) = rx.recv() {
-                    say(
-                        &notes,
-                        Some(chan.to_lowercase()),
-                        tr("input.twitch_not_sent"),
-                    );
+                    lost(&notes, &chan);
                 }
                 return;
             }
             End::Dropped => {
                 renewed = false;
-                thread::sleep(backoff);
-                backoff = (backoff * 2).min(Duration::from_secs(15));
+                thread::sleep(backoff.wait(began.elapsed()));
             }
         }
     }
@@ -263,10 +264,10 @@ fn session(
     notes: &Sender<Note>,
     gate: &mut Gate,
     stamper: &mut Stamper,
+    (url, quiet): (&str, Duration),
 ) -> End {
-    let mut ws = match tungstenite::connect(IRC_URL) {
-        Ok((ws, _)) => ws,
-        Err(_) => return End::Dropped,
+    let Ok(mut ws) = dial::dial(url, None, dial::DIAL) else {
+        return End::Dropped;
     };
     if let Some(sock) = tcp_of(&mut ws) {
         let _ = sock.set_read_timeout(Some(READ_TIMEOUT));
@@ -287,28 +288,24 @@ fn session(
     // twitch silently drops PRIVMSG to a channel you haven't JOINed, so join each
     // channel once (per connection) the first time we post to it.
     let mut joined: HashSet<String> = HashSet::new();
+    let (mut last_rx, mut last_probe) = (Instant::now(), Instant::now());
 
     loop {
         match ws.read() {
             Ok(WsMsg::Text(t)) => {
+                last_rx = Instant::now();
                 for line in t.as_str().lines() {
                     // twitch pings periodically; must reply or we get dropped.
                     if line.starts_with("PING") {
                         let _ = ws.send(WsMsg::Text("PONG :tmi.twitch.tv\r\n".into()));
                     } else if is_welcome(line) {
-                        for (chan, text, reply) in gate.open() {
-                            if post(
-                                &mut ws,
-                                &mut joined,
-                                &mut gate.last_wire,
-                                &chan,
-                                &text,
-                                reply.as_deref(),
-                            )
-                            .is_err()
-                            {
-                                return End::Dropped;
-                            }
+                        let queued = gate.open();
+                        let wire = &mut gate.last_wire;
+                        let go = |c: &str, t: &str, r: Option<&str>| {
+                            post(&mut ws, &mut joined, wire, c, t, r)
+                        };
+                        if release(queued, notes, go).is_err() {
+                            return End::Dropped;
                         }
                     } else if is_auth_failure(line) {
                         return End::AuthFailed;
@@ -318,13 +315,24 @@ fn session(
                 }
             }
             Ok(WsMsg::Ping(p)) => {
+                last_rx = Instant::now();
                 let _ = ws.send(WsMsg::Pong(p));
             }
             Ok(WsMsg::Close(_)) => return End::Dropped,
-            Ok(_) => {}
+            Ok(_) => last_rx = Instant::now(),
             Err(tungstenite::Error::Io(e))
                 if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
             Err(_) => return End::Dropped,
+        }
+        // a line that has gone quiet is asked once a third of the way, and let go at the limit
+        if last_rx.elapsed() > quiet {
+            return End::Dropped;
+        }
+        if last_rx.elapsed() > quiet / 3 && last_probe.elapsed() > quiet / 3 {
+            last_probe = Instant::now();
+            if ws.send(WsMsg::Text("PING :heatsync\r\n".into())).is_err() {
+                return End::Dropped;
+            }
         }
 
         // drain queued sends — the gate holds them until the welcome lands.
@@ -333,17 +341,12 @@ fn session(
                 Ok((chan, text, reply, tag)) => {
                     // the ticket is asked for here, in line: sends keep their order, and the wait is capped
                     let text = stamper.stamp(Platform::Twitch, user, text, tag.as_ref());
-                    if let Some((chan, text, reply)) = gate.submit((chan, text, reply)) {
-                        if post(
-                            &mut ws,
-                            &mut joined,
-                            &mut gate.last_wire,
-                            &chan,
-                            &text,
-                            reply.as_deref(),
-                        )
-                        .is_err()
-                        {
+                    if let Some(line) = gate.submit((chan, text, reply)) {
+                        let wire = &mut gate.last_wire;
+                        let go = |c: &str, t: &str, r: Option<&str>| {
+                            post(&mut ws, &mut joined, wire, c, t, r)
+                        };
+                        if release(vec![line], notes, go).is_err() {
                             return End::Dropped;
                         }
                     }
@@ -373,8 +376,37 @@ fn privmsg(chan: &str, text: &str, reply: Option<&str>) -> String {
 }
 
 /// JOIN (once per connection) + PRIVMSG one message.
+/// a line twitch will not hear: it says so on its channel.
+fn lost(notes: &Sender<Note>, chan: &str) {
+    say(
+        notes,
+        Some(chan.to_lowercase()),
+        tr("input.twitch_not_sent"),
+    );
+}
+
+/// put each line on the wire in order. the first one that cannot be written, and every one behind it, never
+/// left: each says so (a line dropped without a word reads as sent), and the connection is over (Err).
+fn release(
+    lines: Vec<Send>,
+    notes: &Sender<Note>,
+    mut go: impl FnMut(&str, &str, Option<&str>) -> Result<(), ()>,
+) -> Result<(), ()> {
+    let mut rest = lines.into_iter();
+    while let Some((chan, text, reply)) = rest.next() {
+        if go(&chan, &text, reply.as_deref()).is_err() {
+            lost(notes, &chan);
+            for (c, ..) in rest {
+                lost(notes, &c);
+            }
+            return Err(());
+        }
+    }
+    Ok(())
+}
+
 fn post(
-    ws: &mut tungstenite::WebSocket<MaybeTlsStream<TcpStream>>,
+    ws: &mut Socket,
     joined: &mut HashSet<String>,
     last_wire: &mut HashMap<String, String>,
     channel: &str,
@@ -398,14 +430,6 @@ fn post(
         .map_err(|_| ())?;
     last_wire.insert(chan, wire);
     Ok(())
-}
-
-fn tcp_of(ws: &mut tungstenite::WebSocket<MaybeTlsStream<TcpStream>>) -> Option<&TcpStream> {
-    match ws.get_mut() {
-        MaybeTlsStream::Plain(s) => Some(s),
-        MaybeTlsStream::Rustls(s) => Some(s.get_ref()),
-        _ => None,
-    }
 }
 
 #[cfg(test)]
@@ -582,5 +606,116 @@ mod tests {
         assert_eq!(g.submit(s("a", "1")), None, "unauthenticated again");
         assert_eq!(g.fail(), vec![s("a", "1")]);
         assert_eq!(g.fail(), vec![], "nothing left to report twice");
+    }
+    fn line(chan: &str) -> Send {
+        (chan.to_string(), "hi".to_string(), None)
+    }
+
+    fn said(rx: &Receiver<Note>) -> Vec<(Option<String>, String)> {
+        rx.try_iter().map(|n| (n.channel, n.text)).collect()
+    }
+
+    #[test]
+    fn a_line_that_cannot_be_written_and_every_one_behind_it_say_not_sent() {
+        let (tx, rx) = mpsc::channel();
+        let mut wrote = Vec::new();
+        let r = release(
+            vec![line("One"), line("two"), line("three"), line("four")],
+            &tx,
+            |c, _, _| {
+                if c == "two" {
+                    return Err(());
+                }
+                wrote.push(c.to_string());
+                Ok(())
+            },
+        );
+        assert!(r.is_err(), "the connection is over");
+        assert_eq!(wrote, ["One"], "nothing after the failure was tried");
+        let not_sent = tr("input.twitch_not_sent").to_string();
+        assert_eq!(
+            said(&rx),
+            ["two", "three", "four"].map(|c| (Some(c.to_string()), not_sent.clone()))
+        );
+    }
+
+    #[test]
+    fn a_batch_that_goes_out_whole_says_nothing() {
+        let (tx, rx) = mpsc::channel();
+        assert!(release(vec![line("a"), line("b")], &tx, |_, _, _| Ok(())).is_ok());
+        assert!(said(&rx).is_empty());
+    }
+
+    /// run one session on its own thread against `url`; the sender keeps it open, its end comes back.
+    fn session_on(url: String, quiet: Duration) -> (Receiver<End>, Sender<Ask>, Receiver<Note>) {
+        let (ask_tx, ask) = mpsc::channel();
+        let (notes, notes_rx) = mpsc::channel();
+        let (end_tx, end) = mpsc::channel();
+        thread::spawn(move || {
+            let (mut gate, mut stamper) = (Gate::default(), Stamper::new(false));
+            let e = session(
+                "me",
+                "tok",
+                &ask,
+                &notes,
+                &mut gate,
+                &mut stamper,
+                (&url, quiet),
+            );
+            let _ = end_tx.send(e);
+        });
+        (end, ask_tx, notes_rx)
+    }
+
+    #[test]
+    fn a_line_that_says_nothing_is_let_go() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/", l.local_addr().unwrap());
+        let held = thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let ws = tungstenite::accept(s).unwrap();
+            thread::sleep(Duration::from_secs(4));
+            drop(ws);
+        });
+        let began = Instant::now();
+        let (end, _keep, _notes) = session_on(url, Duration::from_millis(900));
+        assert!(
+            matches!(end.recv_timeout(Duration::from_secs(3)), Ok(End::Dropped)),
+            "a dead line is let go"
+        );
+        assert!(began.elapsed() < Duration::from_secs(3));
+        held.join().unwrap();
+    }
+
+    #[test]
+    fn a_line_that_answers_the_ping_is_kept() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/", l.local_addr().unwrap());
+        let pinged = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = pinged.clone();
+        thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            while let Ok(m) = ws.read() {
+                if m.to_text().is_ok_and(|t| t.starts_with("PING")) {
+                    seen.store(true, std::sync::atomic::Ordering::SeqCst);
+                    let _ = ws.send(WsMsg::Text("PONG :heatsync\r\n".into()));
+                }
+            }
+        });
+        let (end, ask, _notes) = session_on(url, Duration::from_millis(900));
+        assert!(
+            end.recv_timeout(Duration::from_millis(2700)).is_err(),
+            "three quiet limits on, a line that keeps answering is still open"
+        );
+        assert!(
+            pinged.load(std::sync::atomic::Ordering::SeqCst),
+            "it was asked"
+        );
+        drop(ask);
+        assert!(matches!(
+            end.recv_timeout(Duration::from_secs(3)),
+            Ok(End::Closed)
+        ));
     }
 }

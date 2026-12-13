@@ -9,7 +9,6 @@
 
 use std::collections::HashSet;
 use std::io::ErrorKind;
-use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,9 +19,9 @@ use heatsync_core::entitle;
 use heatsync_core::personal::Ev;
 use serde_json::{json, Value};
 use tungstenite::protocol::WebSocketConfig;
-use tungstenite::stream::MaybeTlsStream;
 use tungstenite::Message as WsMsg;
 
+use crate::dial::tcp_of;
 use crate::http;
 
 const URL: &str = "wss://events.7tv.io/v3";
@@ -202,19 +201,11 @@ fn listen(rooms: Receiver<Vec<u64>>, out: Sender<Note>) {
     }
 }
 
-fn tcp_of(ws: &mut tungstenite::WebSocket<MaybeTlsStream<TcpStream>>) -> Option<&TcpStream> {
-    match ws.get_mut() {
-        MaybeTlsStream::Plain(s) => Some(s),
-        MaybeTlsStream::Rustls(s) => Some(s.get_ref()),
-        _ => None,
-    }
-}
-
 fn session(want: &mut Vec<u64>, rooms: &Receiver<Vec<u64>>, out: &Sender<Note>) -> End {
     let cfg = WebSocketConfig::default()
         .max_message_size(Some(MAX_FRAME))
         .max_frame_size(Some(MAX_FRAME));
-    let Ok((mut ws, _)) = tungstenite::client::connect_with_config(URL, Some(cfg), 3) else {
+    let Ok(mut ws) = crate::dial::dial(URL, Some(cfg), crate::dial::DIAL) else {
         return End::Dropped;
     };
     if let Some(sock) = tcp_of(&mut ws) {
