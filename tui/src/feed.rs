@@ -430,6 +430,10 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     let refs = personal.attach(l.platform, l.uid.as_deref(), &l.content, refs);
     // the picks a signed-out heatsync sender filed for it, once known
     let refs = tickets.attach(l.extra.ticket, refs, std::time::Instant::now());
+    // and the sender of a line the server knew the ticket of wears the heatsync mark
+    if let Some(u) = l.uid.as_deref().filter(|_| tickets.vouches(l.extra.ticket)) {
+        paints.vouch(u);
+    }
     if i == *focus {
         let r = refs.as_deref().unwrap_or(EmoteSet::none());
         request_stacks(
@@ -1019,7 +1023,7 @@ mod tests {
         a.tickets.hold_for_test(77, vec![pog]);
         let say = |id: &str, text: String| {
             serde_json::json!({"type": "youtube:chat", "videoId": "vid1",
-                "messages": [{"id": id, "user": "zed", "text": text}]})
+                "messages": [{"id": id, "user": "zed", "authorChannelId": "UCzed", "text": text}]})
             .to_string()
         };
         frame(
@@ -1030,6 +1034,14 @@ mod tests {
         let m = a.channels[YT_TAB].messages.back().unwrap();
         assert_eq!((m.text.as_str(), m.extra.ticket), ("hi Pog", Some(77)));
         assert!(m.refs().get("Pog").is_some());
+        let uid = m.uid.clone();
+        assert!(uid.is_some());
+        assert!(
+            a.paints
+                .look_for(uid.as_deref(), "zed", true)
+                .is_some_and(|l| l.known),
+            "sent through heatsync: the flame"
+        );
         // another ticket, not known yet: the line is plain until its answer comes
         frame(
             &mut a,

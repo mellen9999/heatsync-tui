@@ -17,6 +17,8 @@ use crate::http;
 const CACHE_CAP: usize = 4096;
 /// live name colors kept by username.
 const NAMES_CAP: usize = 1024;
+/// senders vouched for by a line they sent through heatsync, kept.
+const PRESENT_CAP: usize = 2048;
 /// ids waiting for a batch — a raid's worth of new chatters is bounded.
 const PENDING_CAP: usize = 512;
 /// the server's per-request id limit.
@@ -49,6 +51,10 @@ pub(crate) struct Paints {
     /// (kick/youtube frames may omit it). newest wins.
     names: HashMap<String, String>,
     names_order: VecDeque<String>,
+    /// sender ids seen sending through heatsync (a line whose emote ticket the server knew): heatsync
+    /// users, whatever their cached look says. memory only, oldest out first.
+    present: HashSet<String>,
+    present_order: VecDeque<String>,
     pending: Vec<String>,
     queued: HashSet<String>,
     inflight: bool,
@@ -65,6 +71,8 @@ impl Paints {
             order: VecDeque::new(),
             names: HashMap::new(),
             names_order: VecDeque::new(),
+            present: HashSet::new(),
+            present_order: VecDeque::new(),
             pending: Vec::new(),
             queued: HashSet::new(),
             inflight: false,
@@ -96,23 +104,50 @@ impl Paints {
         self.pending.push(id.to_string());
     }
 
+    /// a sender id seen sending through heatsync: it wears the flame from now on.
+    pub(crate) fn vouch(&mut self, id: &str) {
+        if id.is_empty() || self.present.contains(id) {
+            return;
+        }
+        if self.present.len() >= PRESENT_CAP {
+            if let Some(old) = self.present_order.pop_front() {
+                self.present.remove(&old);
+            }
+        }
+        self.present.insert(id.to_string());
+        self.present_order.push_back(id.to_string());
+    }
+
     /// what to draw a line's name with: the cached look for its sender id,
     /// else (only when chat sent no color) a live color matched by username.
+    /// a vouched sender is known either way.
     pub(crate) fn look_for(
         &self,
         uid: Option<&str>,
         user: &str,
         has_color: bool,
     ) -> Option<Cow<'_, UserLook>> {
+        let vouched = !self.present.is_empty() && uid.is_some_and(|u| self.present.contains(u));
         if let Some(l) = uid.and_then(|u| self.known.get(u)) {
+            if vouched && !l.known {
+                return Some(Cow::Owned(UserLook {
+                    known: true,
+                    ..l.clone()
+                }));
+            }
             return Some(Cow::Borrowed(l));
         }
-        if has_color || self.names.is_empty() {
+        let color = if has_color || self.names.is_empty() {
+            None
+        } else {
+            self.names.get(&user.to_lowercase())
+        };
+        if color.is_none() && !vouched {
             return None;
         }
-        let color = self.names.get(&user.to_lowercase())?;
         Some(Cow::Owned(UserLook {
-            color: Some(color.clone()),
+            color: color.cloned(),
+            known: vouched,
             ..Default::default()
         }))
     }
@@ -342,6 +377,35 @@ mod tests {
         // a server that predates badges sends no map at all
         let old = resolve(&ids(&["1"]), &json!({"paints": {}}), &Value::Null);
         assert!(old["1"].badge.is_none());
+    }
+
+    #[test]
+    fn a_vouched_sender_is_known_with_or_without_a_cached_look() {
+        let mut p = Paints::new();
+        assert!(p.look_for(Some("9"), "a", true).is_none());
+        p.vouch("9");
+        assert!(p.look_for(Some("9"), "a", true).unwrap().known);
+        assert!(
+            p.look_for(Some("8"), "b", true).is_none(),
+            "only that sender"
+        );
+        p.insert_for_test(
+            "9",
+            UserLook {
+                color: Some("#ff0000".into()),
+                ..Default::default()
+            },
+        );
+        let l = p.look_for(Some("9"), "a", true).unwrap();
+        assert!(l.known && l.color.as_deref() == Some("#ff0000"));
+        for i in 0..PRESENT_CAP + 10 {
+            p.vouch(&format!("x{i}"));
+        }
+        assert!(p.present.len() <= PRESENT_CAP && p.present_order.len() <= PRESENT_CAP);
+        assert!(
+            !p.look_for(Some("9"), "a", true).unwrap().known,
+            "the oldest went first"
+        );
     }
 
     #[test]
