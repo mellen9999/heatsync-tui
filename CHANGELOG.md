@@ -2,6 +2,22 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## unreleased
+
+### fixes
+
+- settings, history and the mentions log are saved whole or not at all (a crash mid-save no longer leaves half a file). a settings file this app can't read is left as it is and the status line says so, instead of being treated as empty and saved over. a save that fails says so
+- a save through a link (a dotfiles folder, stow) writes the file the link points at and keeps the link
+- a paste lands in the box as text: it never sends a line or runs a key
+- in normal mode a letter with ctrl or alt is not the plain key: ctrl-x no longer closes the tab, ctrl-q no longer quits. ctrl-u and ctrl-d still scroll, and altgr still types
+- a /w, /dm or feed post that fails puts your words back in the box
+- /timeout past 14 days says the limit instead of quietly becoming ten minutes
+- a refused kick or youtube send is marked on the tab that has the line waiting, not the tab you're looking at
+- a hand-edited `channels=` line with more than fits (8 tabs, 6 channels each) opens the first ones and says so
+- stepping through a thread whose first line has scrolled away no longer crashes; a rebuilt mentions tab keeps the cursor on a real line
+- `log` checks its channel and date and keeps to the platform you asked for; the last days of a year no longer read as "1y 12mo"
+- tests and `--mock` never touch your real settings folder; the demo keeps no history
+
 ## 0.18.0 - 2026-12-12
 
 `heatsync-core` moves to 0.18.0 with it (its api changed, below).
@@ -15,6 +31,14 @@ what changed in each release, newest first. the release workflow copies the sect
 - a timeout, ban or clear in one room of a merged tab no longer strikes the same chatter's lines in the other rooms
 - a yank whose clipboard tool fails tries the next one, then the terminal; the status says `osc52 sent` when only the terminal was asked. macos tries `pbcopy`, windows `clip`
 - a mute line in the filters file whose time is damaged is left alone instead of becoming a mute that never ends; an account list row naming a platform this app does not know is left out instead of applying everywhere
+- a picture that declares a huge canvas or thousands of frames is refused instead of eating memory
+- a stuck tmux can't freeze the app: every question to tmux gives up after 0.4s, and after a resize tmux is asked once for the whole redraw, not once per picture
+- the framebuffer tier draws 15-bit consoles right and leaves 8-bit palette consoles to text
+- a very long word no longer breaks the line layout; a capped message's `…` stays inside the row
+- the connection to heatsync and the twitch sender give up on a dial after 15s, notice a dead line (30s of silence for heatsync, 3 minutes for twitch) and reconnect; the wait between retries starts short again after a healthy session
+- a line that fails partway through a batch of sends says not sent, along with every line after it; kick saying a line was not sent is a refusal
+- logging out of twitch renews the login first and ends the fresh token, so a login whose token had already expired is still ended at twitch
+- a heatsync login reply that could add a line of its own to the session file is refused; `[::1]` counts as this machine
 
 ### core api
 
