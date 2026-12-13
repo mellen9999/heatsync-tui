@@ -27,14 +27,27 @@ pub(crate) fn spawn_emote_fetch(
     });
 }
 
-/// fetch the pooled global emote set once at startup, delivered over the same
+/// the waits before each new ask for the global set when one finds nothing (start-up offline, a blip).
+const GLOBALS_AGAIN: [Duration; 4] = [
+    Duration::from_secs(5),
+    Duration::from_secs(20),
+    Duration::from_secs(60),
+    Duration::from_secs(300),
+];
+
+/// fetch the pooled global emote set at startup, delivered over the same
 /// channel as per-channel sets under an empty name (no real sub is ever "").
+/// an ask that finds nothing is made again a few times, longer apart.
 pub(crate) fn spawn_global_emotes(tx: &Sender<(Platform, String, EmoteSet)>) {
     let tx = tx.clone();
     std::thread::spawn(move || {
-        let set = http::global_emotes().unwrap_or_default();
-        if !set.is_empty() {
-            let _ = tx.send((Platform::Twitch, String::new(), set));
+        for wait in std::iter::once(Duration::ZERO).chain(GLOBALS_AGAIN) {
+            std::thread::sleep(wait);
+            let set = http::global_emotes().unwrap_or_default();
+            if !set.is_empty() {
+                let _ = tx.send((Platform::Twitch, String::new(), set));
+                return;
+            }
         }
     });
 }
