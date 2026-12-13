@@ -338,7 +338,7 @@ pub fn take_note() -> Option<String> {
 /// write `text` to `p` through a temp file in the same folder, then rename it in: a crash or a full disk
 /// never leaves half a file. a failure is told to the person, not swallowed.
 fn write_file(p: &Path, file: &str, text: &str) {
-    if let Err(e) = crate::usagestore::write_atomic(p, text) {
+    if let Err(e) = crate::usagestore::write_atomic_keeping_mode(p, text) {
         save_failed(file, &e);
     }
 }

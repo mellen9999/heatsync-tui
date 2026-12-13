@@ -45,6 +45,16 @@ pub(crate) fn load() -> Usage {
 /// process or write shares, never followed through a planted link), then
 /// rename it in. the temp file is removed if anything fails.
 pub(crate) fn write_atomic(p: &Path, text: &str) -> std::io::Result<()> {
+    write_with(p, text, false)
+}
+
+/// [`write_atomic`] for a file that is not a secret: one that is already there keeps the mode its owner
+/// gave it (a new one is the owner's alone). the settings and history use this; a login never does.
+pub(crate) fn write_atomic_keeping_mode(p: &Path, text: &str) -> std::io::Result<()> {
+    write_with(p, text, true)
+}
+
+fn write_with(p: &Path, text: &str, keep_mode: bool) -> std::io::Result<()> {
     static N: AtomicU64 = AtomicU64::new(0);
     if let Some(dir) = p.parent() {
         crate::config::make_dir(dir)?;
@@ -65,7 +75,7 @@ pub(crate) fn write_atomic(p: &Path, text: &str) -> std::io::Result<()> {
         let mut f = o.open(&tmp)?;
         f.write_all(text.as_bytes())?;
         // a file that is already there keeps the mode its owner gave it
-        if let Ok(m) = fs::metadata(p) {
+        if let Some(m) = keep_mode.then(|| fs::metadata(p).ok()).flatten() {
             f.set_permissions(m.permissions())?;
         }
         f.sync_all()?;
