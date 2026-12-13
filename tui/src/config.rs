@@ -201,8 +201,16 @@ fn chan_str(p: Platform, name: &str) -> String {
 /// not a channel's shape (empty, spaces, a comma) is dropped, a tab holds what `tablegs` allows (six
 /// channels, two of them youtube), and no more tabs are taken than the screen has.
 fn parse_channels(v: &str) -> Vec<Vec<(Platform, String)>> {
+    parse_channels_counted(v).0
+}
+
+/// [`parse_channels`], and whether it left out channels that were fine but did not fit (a seventh channel
+/// in a tab, a ninth tab): those are lost on the next save, so the person is told.
+fn parse_channels_counted(v: &str) -> (Vec<Vec<(Platform, String)>>, bool) {
     use heatsync_core::tablegs::{room_for, value_ok};
-    v.split(',')
+    let mut cut = false;
+    let tabs: Vec<Vec<(Platform, String)>> = v
+        .split(',')
         .map(|tab| {
             let mut held: Vec<Platform> = Vec::new();
             let mut legs = Vec::new();
@@ -210,16 +218,30 @@ fn parse_channels(v: &str) -> Vec<Vec<(Platform, String)>> {
                 .split(|c: char| c == '+' || c.is_whitespace())
                 .filter_map(parse_chan)
             {
-                if value_ok(p, &n) && room_for(&held, p) {
+                if !value_ok(p, &n) {
+                    continue;
+                }
+                if room_for(&held, p) {
                     held.push(p);
                     legs.push((p, n));
+                } else {
+                    cut = true;
                 }
             }
             legs
         })
         .filter(|t: &Vec<_>| !t.is_empty())
-        .take(heatsync_core::layout::MAX_TABS)
-        .collect()
+        .collect();
+    let max = heatsync_core::layout::MAX_TABS;
+    cut |= tabs.len() > max;
+    (tabs.into_iter().take(max).collect(), cut)
+}
+
+/// the settings text has a `channels=` line with more in it than fits.
+fn channels_cut(text: &str) -> bool {
+    text.lines()
+        .filter_map(|l| l.split_once('='))
+        .any(|(k, v)| k.trim() == "channels" && parse_channels_counted(v).1)
 }
 
 /// comma-separated virtual tab names, pin order, no repeats; unknown names drop.
@@ -546,7 +568,12 @@ pub fn load() -> Config {
         return parse("");
     };
     match read_text(&p) {
-        Read::Text(t) => parse(&t),
+        Read::Text(t) => {
+            if channels_cut(&t) {
+                note(heatsync_core::i18n::tr("config.channels_cut").to_string());
+            }
+            parse(&t)
+        }
         Read::Missing => parse(""),
         // defaults for this run; a save checks the file again and never writes over it
         Read::Kept => {
@@ -1253,6 +1280,27 @@ mod tests {
                     (Platform::Youtube, "4tDC0sKhTnA".to_string()),
                 ],
             ]
+        );
+    }
+
+    #[test]
+    fn channels_that_do_not_fit_are_counted_so_the_person_is_told() {
+        assert!(!channels_cut("channels=a,b,c\n"));
+        assert!(
+            !channels_cut("channels=kick:,x$y\n"),
+            "bad names are not 'too many'"
+        );
+        assert!(
+            channels_cut("channels=a+b+c+d+e+f+g\n"),
+            "a seventh channel in a tab"
+        );
+        let many = (0..9)
+            .map(|i| format!("c{i}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        assert!(
+            channels_cut(&format!("tab_pos=top\nchannels={many}\n")),
+            "a ninth tab"
         );
     }
 

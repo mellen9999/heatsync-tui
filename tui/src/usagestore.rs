@@ -54,8 +54,20 @@ pub(crate) fn write_atomic_keeping_mode(p: &Path, text: &str) -> std::io::Result
     write_with(p, text, true)
 }
 
+/// where a write to `p` really lands: `p` itself, or what it links to (a settings file kept in a dotfile
+/// repo is a link, and a rename over the link would cut it). a link that goes nowhere is an error: it is
+/// never replaced.
+fn landing(p: &Path) -> std::io::Result<std::path::PathBuf> {
+    match fs::symlink_metadata(p) {
+        Ok(m) if m.file_type().is_symlink() => fs::canonicalize(p),
+        _ => Ok(p.to_path_buf()),
+    }
+}
+
 fn write_with(p: &Path, text: &str, keep_mode: bool) -> std::io::Result<()> {
     static N: AtomicU64 = AtomicU64::new(0);
+    let landed = landing(p)?;
+    let p = landed.as_path();
     if let Some(dir) = p.parent() {
         crate::config::make_dir(dir)?;
     }
@@ -120,6 +132,38 @@ pub(crate) fn spawn_writer() -> Sender<Uses> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    #[test]
+    fn a_save_through_a_link_keeps_the_link_and_a_dangling_one_is_never_replaced() {
+        let d = std::env::temp_dir().join(format!("hs-usage-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(d.join("repo")).unwrap();
+        fs::create_dir_all(d.join("cfg")).unwrap();
+        let real = d.join("repo/config");
+        let link = d.join("cfg/config");
+        fs::write(&real, "old\n").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        write_atomic_keeping_mode(&link, "new\n").unwrap();
+        assert!(fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(fs::read_to_string(&real).unwrap(), "new\n");
+        assert_eq!(
+            fs::read_dir(d.join("repo")).unwrap().count(),
+            1,
+            "no temp left"
+        );
+        let gone = d.join("cfg/dangling");
+        std::os::unix::fs::symlink(d.join("nowhere"), &gone).unwrap();
+        assert!(write_atomic(&gone, "x").is_err());
+        assert!(fs::symlink_metadata(&gone)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        let _ = fs::remove_dir_all(&d);
+    }
+
     use super::*;
 
     fn dir(name: &str) -> PathBuf {
