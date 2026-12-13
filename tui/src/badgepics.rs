@@ -107,10 +107,22 @@ impl Map {
     }
 }
 
+/// a badge's picture, as far as its room's map knows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Pic<'a> {
+    /// its address
+    At(&'a str),
+    /// the map has not landed (or its fetch failed): a picture may still come, so the letter holds
+    /// the slot and nothing moves when it does
+    Coming,
+    /// the map is here and has none for it: the letter alone, for good
+    Never,
+}
+
 /// can this badge ever have a picture? what decides whether it owns a wide slot.
 fn can_pic(platform: Platform, b: &Badge) -> bool {
     match platform {
-        Platform::Twitch => !b.set.is_empty(), // every set: a picture, or its letter in the slot
+        Platform::Twitch => !b.set.is_empty(), // every set, until the room's map says otherwise
         Platform::Kick => b.kind == BadgeKind::Subscriber,
         Platform::Youtube => false,
     }
@@ -219,12 +231,20 @@ impl BadgePics {
         }
     }
 
-    fn url(&self, platform: Platform, room: &str, b: &Badge) -> Option<&str> {
-        self.rooms
-            .get(&(platform, room.to_ascii_lowercase()))?
-            .map
-            .as_ref()?
-            .url(platform, b)
+    /// a room never asked yet is asked on the next tick: its picture is coming. one that is never
+    /// asked (a name no url may carry) has none.
+    fn pic(&self, platform: Platform, room: &str, b: &Badge) -> Pic<'_> {
+        if !valid_room(room) {
+            return Pic::Never;
+        }
+        let map = self
+            .rooms
+            .get(&(platform, room.to_ascii_lowercase()))
+            .map(|r| r.map.as_ref());
+        match map {
+            Some(Some(m)) => m.url(platform, b).map_or(Pic::Never, Pic::At),
+            _ => Pic::Coming,
+        }
     }
 
     /// ask the image loader for the pictures this line's badges wear.
@@ -243,7 +263,7 @@ impl BadgePics {
             return;
         };
         for b in m.badges.iter().take(MAX_BADGES) {
-            let Some(url) = self.url(m.platform, room, b) else {
+            let Pic::At(url) = self.pic(m.platform, room, b) else {
                 continue;
             };
             let on = striped && store.is_none() && fb.is_some();
@@ -270,8 +290,8 @@ pub(crate) struct BadgeView<'a> {
 }
 
 impl<'a> BadgeView<'a> {
-    fn url(self, platform: Platform, b: &Badge) -> Option<&'a str> {
-        self.pics.url(platform, room_of(self.ch, platform)?, b)
+    fn pic(self, platform: Platform, b: &Badge) -> Pic<'a> {
+        room_of(self.ch, platform).map_or(Pic::Never, |room| self.pics.pic(platform, room, b))
     }
 }
 
@@ -302,7 +322,7 @@ fn fetch(platform: Platform, channel: &str) -> Option<Map> {
 
 /// a name's badges, in the row: a letter as before, or (pictures on, a graphics
 /// tier) a slot of one fixed width holding the picture once it is ready, else the
-/// letter. at most [`MAX_BADGES`].
+/// letter. a badge whose room has no picture for it is its letter alone. at most [`MAX_BADGES`].
 pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) {
     let slot = look.badges.and(mode.badge_cells());
     for &bd in m.badges.iter().take(MAX_BADGES) {
@@ -310,12 +330,16 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) {
             b.prefix(badge_span(bd), 1);
             continue;
         };
-        let key = look
-            .badges
-            .and_then(|v| v.url(m.platform, &bd))
-            .map(|u| crate::zebra::picture_key(badge_key(u), b.zebra))
-            .filter(|k| mode.cells(k) == Some(w));
-        match key {
+        let pic = look.badges.map_or(Pic::Never, |v| v.pic(m.platform, &bd));
+        let key = match pic {
+            Pic::At(u) => Some(crate::zebra::picture_key(badge_key(u), b.zebra)),
+            Pic::Coming => None,
+            Pic::Never => {
+                b.prefix(badge_span(bd), 1);
+                continue;
+            }
+        };
+        match key.filter(|k| mode.cells(k) == Some(w)) {
             Some(key) => {
                 b.places.push(Place { col: b.col, w, key });
                 b.prefix(Span::raw(" ".repeat(w as usize)), w);

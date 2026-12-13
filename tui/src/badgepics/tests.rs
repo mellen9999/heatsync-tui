@@ -372,15 +372,27 @@ fn every_twitch_set_resolves_by_its_exact_wire_version() {
 }
 
 #[test]
-fn an_unknown_twitch_set_holds_a_slot_with_its_letter() {
-    let f = fixture(Platform::Twitch, Some(twitch_map()));
-    let m = msg(Platform::Twitch, vec![badge("enchantedbigboi", 1)]);
-    let rows = lay_out(&f, &m, EmoteMode::Term(&store(&[])), true);
-    let text: String = rows[0]
-        .line
-        .spans
-        .iter()
-        .map(|s| s.content.as_ref())
-        .collect();
-    assert!(text.starts_with("E  u"), "{text:?}");
+fn a_set_the_room_has_no_picture_for_is_its_letter_alone_no_gap() {
+    let text = |f: &Fixture, b: Badge| {
+        let rows = lay_out(
+            f,
+            &msg(f.ch.platform, vec![b]),
+            EmoteMode::Term(&store(&[])),
+            true,
+        );
+        rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect::<String>()
+    };
+    let twitch = fixture(Platform::Twitch, Some(twitch_map()));
+    assert!(text(&twitch, badge("enchantedbigboi", 1)).starts_with("E u"));
+    // a kick room with no sub pictures of its own: its subscribers' S stays one cell
+    let kick = fixture(Platform::Kick, Some(Map::kick(&json!({}))));
+    assert!(text(&kick, kick_sub(6)).starts_with("S u"));
+    // the map not landed yet: the slot is held for the picture that may come
+    let early = fixture(Platform::Twitch, None);
+    assert!(text(&early, badge("enchantedbigboi", 1)).starts_with("E  u"));
 }
