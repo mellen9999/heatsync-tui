@@ -30,8 +30,8 @@ fn platform_q(p: Platform) -> &'static str {
 }
 
 /// one shared agent for the whole process — its connection pool reuses TLS
-/// sessions, so a burst of 30 emote fetches from one CDN pays one handshake,
-/// not thirty. thread-safe; the loader pool and emote-set threads all share it.
+/// sessions, so a burst of 30 emote fetches from one CDN pays a handshake per
+/// loader, not thirty. thread-safe; the loader pool and emote-set threads all share it.
 pub(crate) fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     AGENT.get_or_init(|| {
@@ -41,6 +41,9 @@ pub(crate) fn agent() -> &'static ureq::Agent {
             // first-party, so identify as heatsync-tui behind a Mozilla token so the
             // guard passes. proper fix later: server-side allowlist this UA.
             .user_agent(USER_AGENT)
+            // every picture loader keeps its connection to a cdn between bursts (ureq keeps 3)
+            .max_idle_connections_per_host(crate::emote::render::LOADERS)
+            .max_idle_connections(2 * crate::emote::render::LOADERS)
             .build()
             .into()
     })

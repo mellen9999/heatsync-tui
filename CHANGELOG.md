@@ -13,6 +13,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - an emote keeps the space before it instead of touching the word it follows
 - signed out on a narrow terminal, the footer keeps `? keys` and the connection dot: the "not logged in" note gets shorter instead, never cutting the login command in half
 - about half the cpu on a busy chat: names are looked up instead of searched, and the release build is optimized for speed (the binary is 2.4MB bigger). a quiet chat with a moving emote now costs only the emote's frames
+- emote pictures and badges show up about twice as fast when a chat opens: eight downloads run at once instead of four, the ones at the bottom of the screen go first, and the decoding still uses at most four cores
 
 ## 0.18.2 - 2026-12-12
 

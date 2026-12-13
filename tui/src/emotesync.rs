@@ -213,8 +213,7 @@ fn prefetch_focused(app: &mut App) {
         ..
     } = app;
     if let Some(ch) = channels.get(*focus) {
-        let from = ch.messages.len().saturating_sub(60);
-        for m in ch.messages.iter().skip(from) {
+        for m in crate::feed::backlog(ch) {
             request_stacks(
                 store,
                 fb,

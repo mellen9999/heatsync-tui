@@ -38,6 +38,7 @@ use ratatui_image::Resize;
 
 use super::decode;
 use crate::http;
+use heatsync_core::emote::Layer;
 
 /// inline emote height in cells. 2 rows so emotes read big; messages containing
 /// a ready emote get EMOTE_H rows in the layout. WIDTH is per-emote — derived
@@ -118,6 +119,9 @@ pub(crate) const MAX_FRAMES: usize = 120;
 /// total encoded frames held across all emotes; the LRU trims past this. also
 /// caps how many image ids live in a kitty terminal at once.
 const MAX_LIVE_FRAMES: usize = 6000;
+/// picture fetchers: downloads at once, about what a browser opens to one host. the cpu half of a
+/// load runs on a few builders apart (see `EmoteStore::new`).
+pub(crate) const LOADERS: usize = 8;
 /// graphics blits per draw. exceeding it FREEZES animation on the frames already
 /// shown — it never blanks an emote (a blank frame is exactly the flash we're
 /// removing). a raid still can't firehose the pty.
@@ -165,6 +169,11 @@ enum Entry {
 
 struct Job {
     key: String, // one url, or base+overlay urls joined by '\n' (a stack)
+}
+/// a job's layers with their bytes (`None`: a download failed), on the way to a builder.
+struct Fetched {
+    key: String,
+    layers: Option<Vec<(Layer, Vec<u8>)>>,
 }
 struct Done {
     key: String,
@@ -288,13 +297,15 @@ impl EmoteStore {
         let badge_w = width_cells_in(1.0, cw, ch, BADGE_H);
         let (jobs_tx, jobs_rx) = mpsc::channel::<Job>();
         let (done_tx, done_rx) = mpsc::channel::<Done>();
-        // a small loader pool: fetch + decode + scale + encode off the render
-        // thread. joining a channel drops ~30 jobs at once; one thread built
-        // them serially and emotes trickled in — a few threads (network-bound
-        // work) make the whole set land near-simultaneously. capped low so a
-        // passive-cooled box never spins every core on decode.
+        // loads run off the render thread in two pools. joining a channel drops ~30 jobs at
+        // once, each mostly a wait on a cdn (7tv's is ~180ms a round trip from the us west
+        // coast, a long animation seconds): LOADERS fetchers download side by side. what they
+        // bring is decoded, scaled and encoded by a few builders, so a passive-cooled box never
+        // spins every core on decode, and the big frame buffers live on those few threads only.
         let jobs_rx = Arc::new(Mutex::new(jobs_rx));
-        let workers = thread::available_parallelism()
+        let (fetched_tx, fetched_rx) = mpsc::channel::<Fetched>();
+        let fetched_rx = Arc::new(Mutex::new(fetched_rx));
+        let builders = thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(2)
             .clamp(2, 4);
@@ -311,11 +322,14 @@ impl EmoteStore {
             (true, false) => SixelWrap::Passthrough,
             _ => SixelWrap::Bare,
         };
-        for _ in 0..workers {
-            let rx = Arc::clone(&jobs_rx);
-            let tx = done_tx.clone();
+        for _ in 0..LOADERS {
+            let (rx, tx) = (Arc::clone(&jobs_rx), fetched_tx.clone());
+            thread::spawn(move || fetcher(ch, &rx, &tx));
+        }
+        for _ in 0..builders {
+            let (rx, tx) = (Arc::clone(&fetched_rx), done_tx.clone());
             let p = picker.clone();
-            thread::spawn(move || loader(p, rx, tx, wrap));
+            thread::spawn(move || builder(&p, &rx, &tx, wrap));
         }
         let outer_ok = Arc::new(AtomicBool::new(true));
         let pane_off = Arc::new(AtomicU32::new(NO_OFFSET));
@@ -1509,29 +1523,48 @@ pub(crate) fn subsample(frames: Vec<(RgbaImage, u32)>, max: usize) -> Vec<(RgbaI
         .collect()
 }
 
-fn loader(picker: Picker, jobs: Arc<Mutex<Receiver<Job>>>, done: Sender<Done>, wrap: SixelWrap) {
-    // a sixel pixel is on or off: the see-through ones are cut out so the cell's own colour shows
-    // (see `cut_out`). kitty and iterm2 blend alpha themselves.
-    let flatten = picker.protocol_type() == ProtocolType::Sixel;
-    loop {
-        // hold the lock only while receiving: the holder blocks on recv, takes
-        // one job, releases, and works — its siblings then take the next jobs.
-        let job = match jobs.lock() {
-            Ok(rx) => match rx.recv() {
-                Ok(j) => j,
-                Err(_) => return, // store dropped → app closed
-            },
-            Err(_) => return,
-        };
-        let built = build(&picker, &job.key, flatten, wrap);
-        if done
-            .send(Done {
+/// the next item off a queue the pool shares. the lock is held only while receiving: the holder
+/// blocks on recv, takes one, releases, and works, so its siblings take the next ones. `None` once
+/// the store is gone (the app is closing).
+fn take<T>(queue: &Mutex<Receiver<T>>) -> Option<T> {
+    queue.lock().ok()?.recv().ok()
+}
+
+/// one of the LOADERS fetchers: a job's layers, downloaded at the cdn tier its block needs
+/// (`cell_h` pixels a row), handed on to the builders.
+fn fetcher(cell_h: u16, jobs: &Mutex<Receiver<Job>>, out: &Sender<Fetched>) {
+    while let Some(job) = take(jobs) {
+        let (stack, rows) = split_big(&job.key);
+        let layers = fetch_stack(stack, u32::from(rows) * u32::from(cell_h.max(1)));
+        if out
+            .send(Fetched {
                 key: job.key,
-                built,
+                layers,
             })
             .is_err()
         {
-            return; // store dropped → app closed
+            return;
+        }
+    }
+}
+
+/// one of the few builders: decode, composite, scale and encode what a fetcher brought.
+fn builder(
+    picker: &Picker,
+    fetched: &Mutex<Receiver<Fetched>>,
+    done: &Sender<Done>,
+    wrap: SixelWrap,
+) {
+    // a sixel pixel is on or off: the see-through ones are cut out so the cell's own colour shows
+    // (see `cut_out`). kitty and iterm2 blend alpha themselves.
+    let flatten = picker.protocol_type() == ProtocolType::Sixel;
+    while let Some(Fetched { key, layers }) = take(fetched) {
+        let (_, rows) = split_big(&key);
+        let built = layers
+            .and_then(composite_fetched)
+            .and_then(|frames| encode(picker, frames, rows, flatten, wrap));
+        if done.send(Done { key, built }).is_err() {
+            return;
         }
     }
 }
@@ -1541,12 +1574,27 @@ fn loader(picker: Picker, jobs: Arc<Mutex<Receiver<Job>>>, done: Sender<Done>, w
 /// the effects its key line carries (`#codes@hue` — see core's stack keys).
 /// `key` is layer urls joined by '\n'; `min_px` is the pixel size the caller
 /// will render at, used to pick a CDN size tier that never needs upscaling. no
-/// encoding — shared by build(), the framebuffer tier, and the render-test
-/// harness. any fetch/decode failure → None.
+/// encoding — the builders do the same in two halves; shared by the framebuffer tier and the
+/// render-test harness. any fetch/decode failure → None.
 pub fn composite_frames(key: &str, min_px: u32) -> Option<Vec<(RgbaImage, u32)>> {
+    composite_fetched(fetch_stack(key, min_px)?)
+}
+
+/// every layer of a stack with its bytes: the network half of [`composite_frames`].
+fn fetch_stack(key: &str, min_px: u32) -> Option<Vec<(Layer, Vec<u8>)>> {
+    heatsync_core::emote::split_key(key)
+        .into_iter()
+        .map(|spec| {
+            let bytes = fetch_at(&spec.url, min_px)?;
+            Some((spec, bytes))
+        })
+        .collect()
+}
+
+/// decode, effects and composite: the cpu half of [`composite_frames`].
+fn composite_fetched(fetched: Vec<(Layer, Vec<u8>)>) -> Option<Vec<(RgbaImage, u32)>> {
     let mut layers: Vec<decode::Decoded> = Vec::new();
-    for spec in heatsync_core::emote::split_key(key) {
-        let bytes = fetch_at(&spec.url, min_px)?;
+    for (spec, bytes) in fetched {
         let mut layer = decode::decode(&bytes).ok()?;
         // each layer carries its own effects — applied BEFORE compositing, so
         // `Kappa RainTime ffzX` flips the overlay and leaves the base alone.
@@ -1605,16 +1653,6 @@ pub fn composite_frames(key: &str, min_px: u32) -> Option<Vec<(RgbaImage, u32)>>
     } else {
         Some(out)
     }
-}
-
-/// composite a stack (see [`composite_frames`]) at the size its key asks for (the
-/// normal block, or the big one: the CDN tier is picked for the pixels it needs,
-/// so a big emote stays sharp), then encode it. any failure → None.
-fn build(picker: &Picker, key: &str, cut: bool, wrap: SixelWrap) -> Option<Built> {
-    let (key, rows) = split_big(key);
-    let block_h = rows as u32 * picker.font_size().1.max(1) as u32;
-    let frames = composite_frames(key, block_h)?;
-    encode(picker, frames, rows, cut, wrap)
 }
 
 /// scale every frame to exactly its `rows`-tall cell block, share one palette

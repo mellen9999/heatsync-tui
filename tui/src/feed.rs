@@ -218,8 +218,7 @@ pub(crate) fn drain_history(app: &mut App) {
             // focused channel only — background history warms up via the tick
             // sweep when it's actually looked at.
             if i == *focus {
-                let from = channels[i].messages.len().saturating_sub(60);
-                for m in channels[i].messages.iter().skip(from) {
+                for m in backlog(&channels[i]) {
                     request_stacks(
                         store,
                         fb,
@@ -282,8 +281,7 @@ pub(crate) fn drain_emotes(app: &mut App) {
     // one rescan of the visible backlog no matter how many sets landed.
     if dirty && !channels.is_empty() {
         let i = (*focus).min(channels.len() - 1);
-        let from = channels[i].messages.len().saturating_sub(60);
-        for m in channels[i].messages.iter().skip(from) {
+        for m in backlog(&channels[i]) {
             request_stacks(
                 store,
                 fb,
@@ -295,6 +293,12 @@ pub(crate) fn drain_emotes(app: &mut App) {
             );
         }
     }
+}
+
+/// the lines a tab's pictures are asked for in one go: its last 60, newest first, so the ones at the
+/// bottom of the screen are first in line for a loader.
+pub(crate) fn backlog(ch: &heatsync_core::Channel) -> impl Iterator<Item = &Message> {
+    ch.messages.iter().rev().take(60)
 }
 
 /// kick off image loads for every emote stack in `text` (idempotent — a key
@@ -944,8 +948,7 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
     }
     let due = sweep.due((*focus, *zebra, *big_lines), Instant::now());
     if let Some(ch) = channels.get(*focus).filter(|_| due) {
-        let from = ch.messages.len().saturating_sub(60);
-        for m in ch.messages.iter().skip(from) {
+        for m in backlog(ch) {
             let striped = crate::zebra::striped(m, me, *zebra);
             request_stacks(
                 store,
