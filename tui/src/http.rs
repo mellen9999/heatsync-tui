@@ -410,16 +410,35 @@ fn newest_url(channel: &str, platform: Platform, want: usize) -> String {
 /// a newest-first page as scrollback: this platform's rows only, oldest first, at most `want`,
 /// sanitized — archive content crosses the same trust boundary live chat does.
 fn scrollback(page: ArchivePage, platform: Platform, want: usize) -> Vec<heatsync_core::Message> {
-    let mut rows: Vec<heatsync_core::Message> = page
+    let mut rows: Vec<(String, heatsync_core::Message)> = page
         .results
         .into_iter()
         .filter(|r| r.platform == platform_q(platform))
         .take(want)
-        .map(|r| archived(platform, r))
-        .filter(|m| !m.user.is_empty() || !m.text.is_empty())
+        .map(|r| (r.username.to_ascii_lowercase(), archived(platform, r)))
+        .filter(|(_, m)| !m.user.is_empty() || !m.text.is_empty())
         .collect();
-    rows.reverse();
-    rows
+    wear_known_badges(&mut rows);
+    rows.into_iter().rev().map(|(_, m)| m).collect()
+}
+
+/// the archive kept some rows with no badges (older ones: null): such a row wears the badges its
+/// chatter's newest badged row in the same history shows. `rows` = (login, line), newest first.
+/// a chatter with no badged row stays bare: their lines may truly have none.
+fn wear_known_badges(rows: &mut [(String, heatsync_core::Message)]) {
+    let mut worn: std::collections::HashMap<String, Vec<heatsync_core::Badge>> = Default::default();
+    for (login, m) in rows
+        .iter()
+        .filter(|(l, m)| !l.is_empty() && !m.badges.is_empty())
+    {
+        worn.entry(login.clone())
+            .or_insert_with(|| m.badges.clone());
+    }
+    for (login, m) in rows.iter_mut().filter(|(_, m)| m.badges.is_empty()) {
+        if let Some(b) = worn.get(login.as_str()) {
+            m.badges = b.clone();
+        }
+    }
 }
 
 /// the last messages a room saw on one platform, oldest first — scrollback for a fresh tab.
@@ -1150,5 +1169,47 @@ mod tests {
         );
         assert_eq!(texts(2), ["b", "c"], "a short ask keeps the newest");
         assert!(scrollback(page(""), Platform::Twitch, 60).is_empty());
+    }
+
+    #[test]
+    fn an_archive_row_kept_without_badges_wears_the_ones_the_chatter_shows_in_that_history() {
+        use super::{scrollback, ArchivePage};
+        use heatsync_core::BadgeKind;
+        // the archive keeps older rows with no badges (null): the streamer's own lines lost theirs
+        const BS: &str =
+            r#"[{"name":"broadcaster","version":"1"},{"name":"subscriber","version":"0"}]"#;
+        let row = |user: &str, badges: &str, t: &str, at: u32| {
+            format!(
+                r#"{{"platform":"twitch","username":"{user}","message":"{t}","badges":{badges},"timestamp":"2026-11-30T10:00:{at:02}Z"}}"#
+            )
+        };
+        let wire = [
+            row("Mellen", "null", "newest, kept bare too", 50),
+            row("mellen", BS, "with badges", 40),
+            row("mellen9", "null", "never wore one", 30),
+            row("mellen", "null", "kept bare", 20),
+            row("mellen", "[]", "kept empty", 10),
+        ]
+        .join(",");
+        let page: ArchivePage =
+            serde_json::from_str(&format!(r#"{{"results":[{wire}]}}"#)).unwrap();
+        let rows = scrollback(page, Platform::Twitch, 60);
+        let worn = |text: &str| -> Vec<BadgeKind> {
+            let m = rows.iter().find(|m| m.text == text).unwrap();
+            m.badges.iter().map(|b| b.kind).collect()
+        };
+        let bs = [BadgeKind::Broadcaster, BadgeKind::Subscriber];
+        assert_eq!(worn("with badges"), bs);
+        assert_eq!(worn("kept bare"), bs, "older bare row of the same chatter");
+        assert_eq!(worn("kept empty"), bs);
+        assert_eq!(
+            worn("newest, kept bare too"),
+            bs,
+            "newer bare row, name in another case"
+        );
+        assert!(
+            worn("never wore one").is_empty(),
+            "a chatter with no badged line stays bare"
+        );
     }
 }
