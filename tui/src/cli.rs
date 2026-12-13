@@ -15,14 +15,16 @@ use crate::http;
 use crate::net::{self, ChatEvent};
 use crate::platlogin;
 
-/// split a `kick:name` / `twitch:name` / `name` token into (platform, name).
-fn split_channel(tok: &str) -> (Platform, &str) {
-    if let Some(rest) = tok.strip_prefix("kick:") {
-        (Platform::Kick, rest)
+/// split a `kick:name` / `twitch:name` / `name` token, or a pasted channel address, into (platform, name).
+fn split_channel(tok: &str) -> (Platform, String) {
+    if let Some(pasted) = heatsync_core::chanurl::channel(tok) {
+        pasted
+    } else if let Some(rest) = tok.strip_prefix("kick:") {
+        (Platform::Kick, rest.to_string())
     } else if let Some(rest) = tok.strip_prefix("twitch:") {
-        (Platform::Twitch, rest)
+        (Platform::Twitch, rest.to_string())
     } else {
-        (Platform::Twitch, tok)
+        (Platform::Twitch, tok.to_string())
     }
 }
 
@@ -37,6 +39,7 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
         }
     };
     let (plat, name) = split_channel(channel);
+    let name = name.as_str();
     // both go into the address as typed, so only their real shapes go: a channel's name, a plain date
     if !heatsync_core::tablegs::value_ok(plat, name) || date.is_some_and(|d| !is_date(d)) {
         eprintln!("{}", tr("cli.usage_log"));
@@ -171,7 +174,7 @@ pub fn search(args: &[String]) -> std::io::Result<()> {
         }
     };
     let walked = walk_search(
-        |limit, cursor| http::search(q, channel, limit, cursor),
+        |limit, cursor| http::search(q, channel.as_deref(), limit, cursor),
         |m| {
             clear();
             println!("{}", search_row(m));
@@ -740,12 +743,7 @@ pub fn probe(args: &[String]) -> std::io::Result<()> {
     let subs = if args.is_empty() {
         vec![(Platform::Twitch, "xqc".to_string())]
     } else {
-        args.iter()
-            .map(|a| {
-                let (p, n) = split_channel(a);
-                (p, n.to_string())
-            })
-            .collect()
+        args.iter().map(|a| split_channel(a)).collect()
     };
     eprintln!("probing {} channel(s) for 8s…", subs.len());
     let (rx, _out) = net::spawn(subs, None, false);
