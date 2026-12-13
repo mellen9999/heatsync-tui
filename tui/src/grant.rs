@@ -535,6 +535,10 @@ pub enum Fate {
 pub struct Source {
     platform: Platform,
     held: Mutex<Held>,
+    /// one renewal at a time. the request is made holding this and NOT `held`, so reading the login
+    /// (every send does) never waits on the network; whoever takes its turn looks again first, since the
+    /// one before may have done the renewing.
+    renewing: Mutex<()>,
     net: Arc<dyn Net>,
     store: Option<Box<dyn Store>>,
     gone: AtomicBool,
@@ -554,6 +558,7 @@ impl Source {
         Arc::new(Source {
             platform,
             held: Mutex::new(held),
+            renewing: Mutex::new(()),
             net,
             store,
             gone: AtomicBool::new(false),
@@ -656,12 +661,17 @@ impl Source {
 
     /// renew when it is time (or the end is near). call before using the token.
     pub fn ensure(&self, now: i64) -> Fate {
-        let mut h = self.held();
-        if h.refresh.is_none() {
-            return Fate::Unmanaged;
-        }
-        if !due(&h.expires, now) {
-            return Fate::Fine;
+        let looks = |h: &Held| {
+            if h.refresh.is_none() {
+                Some(Fate::Unmanaged)
+            } else if !due(&h.expires, now) {
+                Some(Fate::Fine)
+            } else {
+                None
+            }
+        };
+        if let Some(f) = looks(&self.held()) {
+            return f;
         }
         // a clock that runs ahead of the platform's makes every token look due: ask at most once a minute
         {
@@ -671,20 +681,45 @@ impl Source {
             }
             *last = Some(std::time::Instant::now());
         }
-        self.renew(&mut h)
+        let _turn = self.renewing.lock().unwrap_or_else(|e| e.into_inner());
+        // the one before us may have renewed while we waited
+        let now_held = self.held().clone();
+        match looks(&now_held) {
+            Some(f) => f,
+            None => self.renew_held(now_held),
+        }
     }
 
     /// the platform turned `used` down. renews once; a token that is no longer `used` was already renewed
     /// (by the watcher, or by another copy of the terminal), so there is nothing more to ask.
     pub fn refused(&self, used: &str) -> Fate {
-        let mut h = self.held();
-        if h.refresh.is_none() {
-            return Fate::Unmanaged;
+        let looks = |h: &Held| {
+            if h.refresh.is_none() {
+                Some(Fate::Unmanaged)
+            } else if h.access != used {
+                Some(Fate::Renewed)
+            } else {
+                None
+            }
+        };
+        if let Some(f) = looks(&self.held()) {
+            return f;
         }
-        if h.access != used {
-            return Fate::Renewed;
+        let _turn = self.renewing.lock().unwrap_or_else(|e| e.into_inner());
+        let now_held = self.held().clone();
+        match looks(&now_held) {
+            Some(f) => f,
+            None => self.renew_held(now_held),
         }
-        self.renew(&mut h)
+    }
+
+    /// renew the login `h` was read from, with no lock on the login held across the requests (only the
+    /// renewal's own turn is), and put what came of it back. only a renewal changes the login, and the
+    /// caller holds the turn, so what is written back is what this renewal made of it.
+    fn renew_held(&self, mut h: Held) -> Fate {
+        let fate = self.renew(&mut h);
+        *self.held() = h;
+        fate
     }
 
     /// twitch's hourly check (and a renewal when the end is near). kick has no such check: its token is
@@ -1604,5 +1639,76 @@ pub(crate) mod tests {
         let h = format!("{:?}", held(END));
         assert!(!h.contains("A1") && !h.contains("R1"), "{h}");
         assert!(h.contains("REDACTED") && h.contains("amy"));
+    }
+    /// a net whose renewal waits for the test to let it finish: what the login does while one is out.
+    struct SlowNet {
+        in_flight: Mutex<std::sync::mpsc::Sender<()>>,
+        release: Mutex<std::sync::mpsc::Receiver<()>>,
+        asked: Mutex<u32>,
+    }
+
+    impl Net for SlowNet {
+        fn refresh(&self, _: Platform, _: &str, _: &str) -> Refreshed {
+            *self.asked.lock().unwrap() += 1;
+            let _ = self.in_flight.lock().unwrap().send(());
+            let _ = self
+                .release
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(5));
+            fresh("A2")
+        }
+        fn validate(&self, _: &str) -> Check {
+            Check::Down
+        }
+        fn revoke(&self, _: &str, _: &str) -> bool {
+            false
+        }
+        fn revoke_kick(&self, _: &str, _: &str) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn reading_the_login_never_waits_on_a_renewal_and_a_renewal_is_asked_once() {
+        let (in_tx, in_rx) = std::sync::mpsc::channel();
+        let (go_tx, go_rx) = std::sync::mpsc::channel();
+        let net = Arc::new(SlowNet {
+            in_flight: Mutex::new(in_tx),
+            release: Mutex::new(go_rx),
+            asked: Mutex::new(0),
+        });
+        let s = Source::new(Platform::Twitch, held(END), net.clone(), None);
+        let late = end() + 1;
+        let (a, b) = (s.clone(), s.clone());
+        let first = std::thread::spawn(move || a.ensure(late));
+        in_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the renewal is out");
+        // a second thread is refused with the same token while the renewal is still out
+        let second = std::thread::spawn(move || b.refused("A1"));
+        // the login reads at once, from any thread, while the request is out
+        let (read_tx, read_rx) = std::sync::mpsc::channel();
+        let r = s.clone();
+        std::thread::spawn(move || {
+            let _ = read_tx.send((r.creds(), r.user(), r.managed(), r.made_here()));
+        });
+        let read = read_rx.recv_timeout(Duration::from_millis(500));
+        let _ = go_tx.send(());
+        let read = read.expect("the login is readable while a renewal is out");
+        assert_eq!(
+            read.0,
+            ("amy".to_string(), "A1".to_string()),
+            "the old token until the new one lands"
+        );
+        assert!(read.2 && read.3);
+        assert_eq!(first.join().unwrap(), Fate::Renewed);
+        assert_eq!(
+            second.join().unwrap(),
+            Fate::Renewed,
+            "it found the renewal done"
+        );
+        assert_eq!(*net.asked.lock().unwrap(), 1, "one renewal for two askers");
+        assert_eq!(s.creds().1, "A2");
     }
 }
