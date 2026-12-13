@@ -212,7 +212,7 @@ impl Channel {
             .position(|m| m.extra.sent.as_ref().is_some_and(|s| s.id == sid));
         match home {
             Some(h) if h != at => {
-                let Some(copy) = self.messages.remove(at) else {
+                let Some(copy) = self.remove_line(at) else {
                     return;
                 };
                 let h = if at < h { h - 1 } else { h };

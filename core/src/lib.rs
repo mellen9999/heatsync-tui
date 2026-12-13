@@ -561,7 +561,7 @@ impl Shown {
 }
 
 /// live state for a single channel. bounded ring buffer — a raid can flood
-/// forever and we never grow past `cap` (mele is 8GB; resource-conscious).
+/// forever and we never grow past `cap` (resource-conscious).
 /// heat is a decaying counter driven by message arrivals.
 #[derive(Clone, Debug)]
 pub struct Channel {
@@ -589,8 +589,11 @@ pub struct Channel {
     pin: Option<Pin>,
     /// id of the pin the user dismissed — it stays hidden until a new one lands.
     pin_dismissed: Option<String>,
-    /// lines ever appended at the live end — a monotonic clock for "how many
-    /// arrived since", unaffected by the ring evicting old ones.
+    /// the absolute number (see [`scroll`]) the next live line will get: the held lines are
+    /// `seq - len .. seq`. numbering starts at [`scroll::ORIGIN`]. it moves for a line
+    /// appended at the live end and for nothing else — never for a re-judge, never for
+    /// history landing in front (those leave every number where it was), so a parked view
+    /// or a read mark keeps its line. to take a line out, use [`Channel::remove_line`].
     pub seq: u64,
     /// scrolled back: the absolute number (see [`scroll`]) of the newest line in view.
     /// `None` = following live. new lines never move it.
@@ -622,7 +625,10 @@ pub enum Unread {
 }
 
 impl Channel {
+    /// `cap` is how many lines the ring holds (at least 1: a ring of nothing could not
+    /// keep the line it was just given).
     pub fn new(name: &str, platform: Platform, cap: usize) -> Channel {
+        let cap = cap.max(1);
         Channel {
             kind: TabKind::Channel,
             name: name.to_string(),
@@ -637,7 +643,7 @@ impl Channel {
             evented: false,
             pin: None,
             pin_dismissed: None,
-            seq: 0,
+            seq: scroll::ORIGIN,
             view: None,
             read: None,
             cap,
@@ -815,12 +821,14 @@ impl Channel {
     /// everything in a full ring, so it is dropped.
     pub fn insert_by_ts(&mut self, mut msg: Message) -> bool {
         self.names.note(&msg);
+        let marks = self.marks();
         let at = self
             .messages
             .iter()
             .rposition(|m| m.extra.ts <= msg.extra.ts)
             .map_or(0, |i| i + 1);
-        if self.messages.len() == self.cap {
+        let full = self.messages.len() == self.cap;
+        if full {
             if at == 0 {
                 return false;
             }
@@ -831,16 +839,83 @@ impl Channel {
             msg.extra.stripe = self.stripe_before(at);
             self.messages.insert(at, msg);
         }
+        // a line was appended to the ring: the lines older than it keep their numbers, the
+        // ones after it move with it, and the oldest goes when the ring was full
+        self.seq += 1;
+        self.carry(marks, |i| match (full, i < at) {
+            (true, true) => i.saturating_sub(1),
+            (false, false) => i + 1,
+            _ => i,
+        });
         true
+    }
+
+    /// take the line at `idx` out of the ring (a send's stand-in giving way). the lines older
+    /// than it keep their numbers, and a view or read mark on a later one moves with its line.
+    pub fn remove_line(&mut self, idx: usize) -> Option<Message> {
+        let marks = self.marks();
+        let gone = self.messages.remove(idx)?;
+        self.seq -= 1;
+        self.carry(marks, |i| match i.cmp(&idx) {
+            std::cmp::Ordering::Less => i,
+            std::cmp::Ordering::Equal => idx.saturating_sub(1),
+            std::cmp::Ordering::Greater => i - 1,
+        });
+        Some(gone)
+    }
+
+    /// put older lines (oldest first, no time to merge them by) in front of everything held:
+    /// history, not news — no heat, no unread, no ping. every held line keeps its number.
+    /// over the cap the oldest go.
+    pub fn prepend(&mut self, older: Vec<Message>) {
+        if older.is_empty() {
+            return;
+        }
+        let marks = self.marks();
+        let was = (self.seq, self.messages.len());
+        for m in &older {
+            self.names.note(m);
+        }
+        let out = older
+            .into_iter()
+            .map(|m| (m, true))
+            .chain(self.messages.drain(..).map(|m| (m, false)))
+            .collect();
+        self.settle(out, was, marks);
+    }
+
+    /// where `view` and `read` sit among the held lines, as indexes — taken before the held
+    /// lines move, for [`Channel::carry`] to put back.
+    fn marks(&self) -> [Option<usize>; 2] {
+        let (seq, len) = (self.seq, self.messages.len());
+        [self.view, self.read].map(|m| m.and_then(|a| scroll::index_of(seq, len, a)))
+    }
+
+    /// `view` and `read` back onto the lines they were on: `at` says where the line that was at
+    /// an old index is now (past the end or before the start snaps to the nearest held line).
+    fn carry(&mut self, marks: [Option<usize>; 2], at: impl Fn(usize) -> usize) {
+        let (seq, len) = (self.seq, self.messages.len());
+        if len == 0 {
+            return;
+        }
+        let [view, read] = marks.map(|m| m.map(|i| scroll::abs_of(seq, len, at(i).min(len - 1))));
+        self.view = view.or(self.view);
+        self.read = read.or(self.read);
     }
 
     /// a mod removed lines: mark every matching chat line (events are never
     /// struck). returns how many were marked. the caller has already routed
-    /// `d` to this tab; platform is checked per line (merged tabs).
+    /// `d` to this tab; platform and room are checked per line (a merged tab holds
+    /// several rooms, and a ban in one is not a ban in the other). a line or a delete
+    /// that names no room matches any.
     pub fn apply(&mut self, d: &proto::Delete) -> usize {
         let mut n = 0;
         for m in self.messages.iter_mut() {
             if m.platform != d.platform || m.note.is_some() || m.gone.is_some() {
+                continue;
+            }
+            let room = m.extra.channel.as_str();
+            if !d.channel.is_empty() && !room.is_empty() && !room.eq_ignore_ascii_case(&d.channel) {
                 continue;
             }
             let hit = match &d.target {
@@ -1117,6 +1192,8 @@ impl Channel {
         if cold.is_empty() {
             return;
         }
+        let marks = self.marks();
+        let was = (self.seq, self.messages.len());
         let held: Vec<Message> = self.messages.drain(..).collect();
         let (held_at, cold_at) = (carried(&held), carried(&cold));
         let mut out: Vec<(Message, bool)> = Vec::with_capacity(held.len() + cold.len());
@@ -1137,7 +1214,18 @@ impl Channel {
                 out.extend(h.next().map(|(m, _)| (m, false)));
             }
         }
+        self.settle(out, was, marks);
+    }
+
+    /// the ring becomes `out` (oldest first; the flag = a line that was not held before): over the
+    /// cap the oldest go, the stripes alternate again over the result anchored on the newest line
+    /// that was already held, and the numbering is re-anchored so the oldest held line that is
+    /// still here keeps its number — history in front moves nothing, `view` and `read` follow
+    /// their lines. `was` = (seq, len) before the held lines were taken out.
+    fn settle(&mut self, mut out: Vec<(Message, bool)>, was: (u64, usize), marks: [Option<usize>; 2]) {
         out.drain(..out.len().saturating_sub(self.cap));
+        let kept: Vec<usize> = (0..out.len()).filter(|&i| !out[i].1).collect();
+        let evicted = was.1 - kept.len();
         let anchor = out
             .iter()
             .rposition(|(_, new)| !new)
@@ -1163,6 +1251,14 @@ impl Channel {
             }
         }
         self.messages = out.into_iter().map(|(m, _)| m).collect();
+        let len = self.messages.len() as u64;
+        self.seq = match kept.first() {
+            // the oldest survivor: its old number, at its new place
+            Some(&j) => (was.0.saturating_sub(was.1 as u64) + evicted as u64) + (len - j as u64),
+            // nothing that was held is left: all of it is new
+            None => was.0 + len,
+        };
+        self.carry(marks, |i| i.checked_sub(evicted).map_or(0, |k| kept[k]));
     }
 
     /// record a message: decay to now, add one increment, snapshot heat onto
@@ -1419,7 +1515,183 @@ mod channel_tests {
         for i in 0..5 {
             c.record(msg("u", &i.to_string()), 1);
         }
-        assert_eq!((c.seq, c.messages.len()), (5, 2));
+        assert_eq!(
+            (c.seq - scroll::ORIGIN, c.messages.len()),
+            (5, 2),
+            "five lines appended"
+        );
+    }
+
+    fn texts(c: &Channel) -> Vec<&str> {
+        c.messages.iter().map(|m| m.text.as_str()).collect()
+    }
+
+    /// the line a parked view / read mark is on.
+    fn at<'a>(c: &'a Channel, abs: Option<u64>) -> &'a str {
+        let i = scroll::index_of(c.seq, c.messages.len(), abs.unwrap()).unwrap();
+        &c.messages[i].text
+    }
+
+    fn at_ts(text: &str, ts: u64) -> Message {
+        let mut m = msg("u", text);
+        m.extra.ts = ts;
+        m
+    }
+
+    #[test]
+    fn history_in_front_of_the_first_line_moves_no_number() {
+        // 1 live line, 5 of history behind it: the cursor on history line 3 survives 10 more
+        let mut c = Channel::new("x", Platform::Twitch, 100);
+        c.record(at_ts("live", 100), 1);
+        let hist: Vec<Message> = (0..5).map(|i| at_ts(&format!("h{i}"), 10 + i)).collect();
+        c.merge_cold(hist);
+        assert_eq!(texts(&c), ["h0", "h1", "h2", "h3", "h4", "live"]);
+        let cursor = scroll::abs_of(c.seq, c.messages.len(), 3);
+        for i in 0..10 {
+            c.record(at_ts(&format!("n{i}"), 200 + i), 1);
+        }
+        let i = scroll::index_of(c.seq, c.messages.len(), cursor).unwrap();
+        assert_eq!(c.messages[i].text, "h3");
+        // the newest line is the newest line: no snapping to the oldest
+        let last = scroll::abs_of(c.seq, c.messages.len(), c.messages.len() - 1);
+        assert_eq!(scroll::index_of(c.seq, c.messages.len(), last), Some(15));
+        assert_eq!(c.messages[15].text, "n9");
+    }
+
+    #[test]
+    fn history_landing_later_keeps_view_and_read_on_their_lines() {
+        let mut c = Channel::new("x", Platform::Twitch, 100);
+        for i in 0..6 {
+            c.record(at_ts(&format!("l{i}"), 100 + i), 1);
+        }
+        c.view = Some(scroll::abs_of(c.seq, c.messages.len(), 2));
+        c.read = Some(scroll::abs_of(c.seq, c.messages.len(), 4));
+        c.merge_cold((0..4).map(|i| at_ts(&format!("h{i}"), 10 + i)).collect());
+        assert_eq!((at(&c, c.view), at(&c, c.read)), ("l2", "l4"));
+        // a replay slotted in among the held lines moves the marks with their lines too
+        c.place_cold(at_ts("mid", 102));
+        assert_eq!((at(&c, c.view), at(&c, c.read)), ("l2", "l4"));
+        assert!(c.insert_by_ts(at_ts("ev", 103)));
+        assert_eq!((at(&c, c.view), at(&c, c.read)), ("l2", "l4"));
+    }
+
+    #[test]
+    fn history_over_the_cap_keeps_the_newest_and_the_marks() {
+        let mut c = Channel::new("x", Platform::Twitch, 6);
+        for i in 0..4 {
+            c.record(at_ts(&format!("l{i}"), 100 + i), 1);
+        }
+        c.read = Some(scroll::abs_of(c.seq, c.messages.len(), 3));
+        c.merge_cold((0..5).map(|i| at_ts(&format!("h{i}"), 10 + i)).collect());
+        assert_eq!(texts(&c), ["h3", "h4", "l0", "l1", "l2", "l3"]);
+        assert_eq!(at(&c, c.read), "l3");
+        // a full ring evicting for a late line: the mark follows its line
+        assert!(c.insert_by_ts(at_ts("late", 102)));
+        assert_eq!(at(&c, c.read), "l3");
+    }
+
+    #[test]
+    fn a_rejudge_leaves_a_parked_view_on_its_line() {
+        let mut c = Channel::new("x", Platform::Twitch, 20);
+        for i in 0..10 {
+            c.record(msg("u", &format!("l{i}")), 1);
+        }
+        c.view = Some(scroll::abs_of(c.seq, c.messages.len(), 4));
+        c.read = Some(scroll::abs_of(c.seq, c.messages.len(), 6));
+        let seq = c.seq;
+        let (people, rules) = (people::People::default(), rules::Rules::default());
+        let ctx = filter::Ctx {
+            me: &[],
+            people: &people,
+            rules: &rules,
+            now: 0,
+        };
+        for _ in 0..3 {
+            filter::Filters::default().rejudge(&mut c, &ctx);
+        }
+        assert_eq!(c.seq, seq, "a re-judge is not a line");
+        assert_eq!((at(&c, c.view), at(&c, c.read)), ("l4", "l6"));
+    }
+
+    #[test]
+    fn taking_a_line_out_keeps_the_older_numbers_and_carries_the_later_marks() {
+        let mut c = Channel::new("x", Platform::Twitch, 20);
+        for i in 0..8 {
+            c.record(msg("u", &format!("l{i}")), 1);
+        }
+        let old = scroll::abs_of(c.seq, c.messages.len(), 1);
+        c.view = Some(scroll::abs_of(c.seq, c.messages.len(), 5));
+        let gone = c.remove_line(6).unwrap();
+        assert_eq!(gone.text, "l6");
+        assert_eq!(c.messages.len(), 7);
+        let i = scroll::index_of(c.seq, c.messages.len(), old).unwrap();
+        assert_eq!(c.messages[i].text, "l1", "an older cursor stays put");
+        assert_eq!(at(&c, c.view), "l5");
+        // a mark on a line after the one taken moves with it
+        c.read = Some(scroll::abs_of(c.seq, c.messages.len(), 6));
+        c.remove_line(2);
+        assert_eq!(at(&c, c.read), "l7");
+        assert_eq!(c.remove_line(99).map(|_| ()), None);
+    }
+
+    #[test]
+    fn prepend_puts_history_in_front_and_moves_nothing() {
+        let mut c = Channel::new("x", Platform::Twitch, 20);
+        for i in 0..4 {
+            c.system(msg("u", &format!("l{i}")));
+        }
+        let cursor = scroll::abs_of(c.seq, c.messages.len(), 2);
+        c.prepend(vec![msg("u", "h0"), msg("u", "h1")]);
+        assert_eq!(texts(&c), ["h0", "h1", "l0", "l1", "l2", "l3"]);
+        let i = scroll::index_of(c.seq, c.messages.len(), cursor).unwrap();
+        assert_eq!(c.messages[i].text, "l2");
+        assert_eq!(c.unread_count(), 0, "history is not news");
+        // stripes still alternate down the whole tab
+        let s: Vec<bool> = c.messages.iter().map(|m| m.extra.stripe).collect();
+        assert!(s.windows(2).all(|w| w[0] != w[1]), "{s:?}");
+    }
+
+    #[test]
+    fn a_cap_of_nothing_still_holds_one_line() {
+        let mut c = Channel::new("x", Platform::Twitch, 0);
+        for i in 0..5 {
+            c.record(msg("u", &i.to_string()), 1);
+        }
+        assert_eq!(texts(&c), ["4"]);
+        c.place_cold(at_ts("old", 5));
+        assert_eq!(c.messages.len(), 1);
+    }
+
+    #[test]
+    fn a_ban_in_one_room_leaves_the_other_rooms_lines_alone() {
+        let mut c = Channel::new("a", Platform::Twitch, 20);
+        c.extra.push((Platform::Twitch, "b".into()));
+        let said = |user: &str, room: &str, text: &str| {
+            let mut m = msg(user, text);
+            m.extra.channel = room.into();
+            m
+        };
+        c.record(said("troll", "a", "in a"), 1);
+        c.record(said("troll", "b", "in b"), 1);
+        c.record(said("fan", "b", "also b"), 1);
+        let mut d = del(proto::Target::User("troll".into()), "timed out 10m");
+        d.channel = "A".into();
+        assert_eq!(c.apply(&d), 1);
+        assert_eq!(
+            gone_after(&c),
+            [Some("timed out 10m".to_string()), None, None]
+        );
+        // a clear in a leaves b's lines
+        let mut all = del(proto::Target::All, "cleared");
+        all.channel = "a".into();
+        let mut c2 = c.clone();
+        for m in c2.messages.iter_mut() {
+            m.gone = None;
+        }
+        assert_eq!(c2.apply(&all), 1, "only room a's line");
+        // a delete that names no room (youtube) reaches every room
+        all.channel.clear();
+        assert_eq!(c2.apply(&all), 2);
     }
 
     #[test]

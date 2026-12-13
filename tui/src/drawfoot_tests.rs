@@ -160,7 +160,7 @@ fn parked(cursor: u64) -> String {
         a.channels[0].deliver(m);
     }
     a.mode = InputMode::Cursor;
-    a.cursor = cursor;
+    a.cursor = heatsync_core::scroll::ORIGIN + cursor;
     row(&a, 120)
 }
 

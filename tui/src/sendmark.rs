@@ -218,9 +218,8 @@ pub(crate) fn retire(ch: &mut Channel, platform: Platform) -> bool {
         Some(k) => fan::drop_leg(&mut ch.messages[i], k),
     };
     if gone {
-        ch.messages.remove(i);
+        ch.remove_line(i);
     }
-    ch.seq += 1;
     true
 }
 
@@ -269,7 +268,7 @@ pub(crate) fn redo(
     for (i, k) in take {
         match k {
             None => {
-                if let Some(gone) = ch.messages.remove(i) {
+                if let Some(gone) = ch.remove_line(i) {
                     out.push(gone);
                 }
             }
@@ -291,7 +290,6 @@ pub(crate) fn redo(
         }
     }
     out.reverse();
-    ch.seq += 1;
     out
 }
 
@@ -305,8 +303,7 @@ pub(crate) fn absorb(ch: &mut Channel, leg: &Message) {
             && m.text.trim() == leg.text.trim()
     });
     if same {
-        ch.messages.pop_back();
-        ch.seq += 1;
+        ch.remove_line(ch.messages.len() - 1);
     }
 }
 

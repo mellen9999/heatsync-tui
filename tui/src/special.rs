@@ -354,16 +354,13 @@ pub(crate) fn drain_backlog(app: &mut App) {
             continue;
         };
         let ch = &mut app.channels[i];
-        let mut fresh: Vec<Message> = rows
+        let fresh: Vec<Message> = rows
             .into_iter()
             .map(special_msg)
             .filter(|m| !ch.messages.iter().any(|e| e.id.is_some() && e.id == m.id))
             .collect();
-        // oldest first, then in front of the live tail (history is not unread)
-        let live: Vec<Message> = ch.messages.drain(..).collect();
-        for m in fresh.drain(..).chain(live) {
-            ch.system(m);
-        }
+        // oldest first, in front of the live tail (history is not unread)
+        ch.prepend(fresh);
     }
 }
 
@@ -615,10 +612,7 @@ pub(crate) fn backfill_whispers(app: &mut App, rows: Vec<Row>) {
         .map(|r| special_msg(r.line))
         .filter(|m| !ch.messages.iter().any(|e| same(e, m)))
         .collect();
-    let live: Vec<Message> = ch.messages.drain(..).collect();
-    for m in fresh.into_iter().chain(live) {
-        ch.system(m);
-    }
+    ch.prepend(fresh);
 }
 
 /// the server's rule hits landed: any the local log doesn't already hold are

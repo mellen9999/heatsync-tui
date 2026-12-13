@@ -1,13 +1,20 @@
-//! message-cursor math. a cursor names a line by its absolute sequence number
-//! (how many lines the channel had appended before it), which stays put while
-//! the ring evicts old lines, grows at the live end, or gets history
-//! backfilled in front — so the view stays anchored without any bookkeeping on
-//! arrival. `seq` = lines ever appended, `len` = lines held now; the held
-//! lines are `seq - len .. seq`.
+//! message-cursor math. a cursor names a line by its absolute number, which
+//! stays put while the ring evicts old lines, grows at the live end, or gets
+//! history backfilled in front — so the view stays anchored without any
+//! bookkeeping on arrival. `seq` = the number the next live line will get,
+//! `len` = lines held now; the held lines are `seq - len .. seq`. numbering
+//! starts at [`ORIGIN`], not 0, so history landing in front of the first live
+//! line still has numbers below it. only `Channel` moves `seq`: it moves for a
+//! line appended at the live end and for nothing else (a re-judge or a
+//! stand-in leaving is not a line).
+
+/// where a fresh channel's numbering starts: far above any history that can
+/// land in front of its first line, far below `u64::MAX`.
+pub const ORIGIN: u64 = 1 << 48;
 
 /// absolute number of the held line at `idx`.
 pub fn abs_of(seq: u64, len: usize, idx: usize) -> u64 {
-    seq - len as u64 + idx as u64
+    seq.saturating_sub(len as u64) + idx as u64
 }
 
 /// index of absolute line `abs`, clamped into what is still held (an evicted
@@ -16,7 +23,7 @@ pub fn index_of(seq: u64, len: usize, abs: u64) -> Option<usize> {
     if len == 0 {
         return None;
     }
-    let first = seq - len as u64;
+    let first = seq.saturating_sub(len as u64);
     Some(abs.saturating_sub(first).min(len as u64 - 1) as usize)
 }
 

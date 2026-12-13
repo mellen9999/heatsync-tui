@@ -152,7 +152,9 @@ pub(crate) fn fold(ch: &mut Channel, went: usize, mine: &[String]) {
     else {
         return;
     };
-    ch.messages.truncate(tail);
+    while ch.messages.len() > tail {
+        ch.remove_line(ch.messages.len() - 1);
+    }
     row.extra.send_legs = legs;
     // an echo that beat the stand-in: take the newest of each feed's, and let it settle that leg
     for k in 0..row.extra.send_legs.len() {
@@ -173,7 +175,7 @@ pub(crate) fn fold(ch: &mut Channel, went: usize, mine: &[String]) {
                 && m.extra.ts + SLACK >= row.extra.ts
         });
         if let Some(i) = at {
-            if let Some(early) = ch.messages.remove(i) {
+            if let Some(early) = ch.remove_line(i) {
                 land(&mut row, k, early);
             }
         }

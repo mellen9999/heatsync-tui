@@ -5,6 +5,9 @@ use crate::special::tests::app;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use heatsync_core::Platform;
 
+/// where a fresh channel's numbering starts: line n is `O + n`.
+const O: u64 = heatsync_core::scroll::ORIGIN;
+
 fn line(i: &str) -> heatsync_core::Message {
     let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "u", i, 1);
     m.extra.send = None;
@@ -31,7 +34,7 @@ fn pgup_scrolls_a_page_and_new_lines_do_not_move_the_view() {
     let mut a = fed(100);
     press(&mut a, KeyCode::PageUp, KeyModifiers::NONE);
     let at = a.channels[0].view.expect("scrolled");
-    assert_eq!(at, 99 - 9, "one page back, one line overlap");
+    assert_eq!(at, O + 99 - 9, "one page back, one line overlap");
     for i in 0..5 {
         a.channels[0].record(line(&format!("new {i}")), 1);
     }
@@ -42,7 +45,7 @@ fn pgup_scrolls_a_page_and_new_lines_do_not_move_the_view() {
 fn ctrl_u_and_ctrl_d_are_half_pages_and_pgdn_at_the_newest_is_live_again() {
     let mut a = fed(100);
     press(&mut a, KeyCode::Char('u'), KeyModifiers::CONTROL);
-    assert_eq!(a.channels[0].view, Some(99 - 5));
+    assert_eq!(a.channels[0].view, Some(O + 99 - 5));
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     assert_eq!(a.channels[0].view, None, "back at the newest = live");
     press(&mut a, KeyCode::PageUp, KeyModifiers::NONE);
@@ -109,27 +112,27 @@ fn leaving_a_tab_marks_where_it_was_read_and_scrolled_back_leaves_the_old_mark()
     assert_eq!(a.channels[0].read, None);
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert_ne!(a.focus, 0, "left the tab");
-    assert_eq!(a.channels[0].read, Some(29));
+    assert_eq!(a.channels[0].read, Some(O + 29));
     // back, scrolled up: leaving again must not claim the new lines were read
     a.focus = 0;
     for i in 0..5 {
         a.channels[0].record(line(&format!("new {i}")), 1);
     }
-    a.channels[0].view = Some(20);
+    a.channels[0].view = Some(O + 20);
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
-    assert_eq!(a.channels[0].read, Some(29));
+    assert_eq!(a.channels[0].read, Some(O + 29));
 }
 
 #[test]
 fn the_read_line_is_a_red_rule_between_the_last_read_and_the_first_new_line() {
     let mut a = fed(30);
-    a.channels[0].read = Some(29 - 3);
+    a.channels[0].read = Some(O + 29 - 3);
     let s = screen(&a);
     let at = s.iter().position(|r| r.starts_with("───")).expect("a rule");
     assert!(s[at - 1].contains("line 26"), "{:?}", &s[at - 2..=at]);
     assert!(s[at + 1].contains("line 27"));
     // nothing newer than the mark: no rule
-    a.channels[0].read = Some(29);
+    a.channels[0].read = Some(O + 29);
     assert!(!screen(&a).iter().any(|r| r.starts_with("───")));
 }
 

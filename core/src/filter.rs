@@ -187,7 +187,6 @@ impl Filters {
         for m in ch.messages.iter().filter(|m| !hidden(m)) {
             ch.names.note(m);
         }
-        ch.seq += 1;
     }
 }
 
