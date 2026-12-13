@@ -280,6 +280,11 @@ const WRAP_INDENT: u16 = 2;
 /// wraps well inside this on any sane width.
 const MAX_MSG_ROWS: usize = 8;
 
+/// a text's width in columns, held at what a row can count (a pasted wall of text is wider than u16).
+fn cols(s: &str) -> u16 {
+    u16::try_from(UnicodeWidthStr::width(s)).unwrap_or(u16::MAX)
+}
+
 /// one visual row of a laid-out message: its text line, its reserved emote
 /// slots, and its height (EMOTE_H when it holds an image, else 1).
 pub(crate) struct RowPlan {
@@ -376,15 +381,15 @@ impl Rows {
         if self.full {
             return;
         }
-        let ww = UnicodeWidthStr::width(w) as u16;
+        let ww = cols(w);
         let lead = u16::from(!self.at_row_start());
-        if self.col + lead + ww > self.maxw && !self.at_row_start() {
+        if self.col.saturating_add(lead).saturating_add(ww) > self.maxw && !self.at_row_start() {
             self.newline();
             if self.full {
                 return;
             }
         }
-        if self.col + ww <= self.maxw {
+        if self.col.saturating_add(ww) <= self.maxw {
             // the gap before an underlined word is not underlined
             let split = !self.at_row_start() && style.add_modifier.contains(Modifier::UNDERLINED);
             let s = if self.at_row_start() || split {
@@ -435,15 +440,15 @@ impl Rows {
         if self.full {
             return;
         }
-        let ww = UnicodeWidthStr::width(whole.as_str()) as u16;
+        let ww = cols(&whole);
         let lead = u16::from(!self.at_row_start());
-        if self.col + lead + ww > self.maxw && !self.at_row_start() {
+        if self.col.saturating_add(lead).saturating_add(ww) > self.maxw && !self.at_row_start() {
             self.newline();
             if self.full {
                 return;
             }
         }
-        if self.col + ww > self.maxw {
+        if self.col.saturating_add(ww) > self.maxw {
             // wider than a row: the plain splitter, in the word's own style
             return self.word(&whole, parts[0].1);
         }
@@ -518,6 +523,19 @@ impl Rows {
         if self.full {
             // truncated: drop the empty continuation, mark the last real row.
             if let Some(last) = self.rows.last_mut() {
+                // a row that is already full gives up its last glyphs: the mark must not land past
+                // the edge, where the terminal would clip it away
+                while last.line.width() + 1 > usize::from(self.maxw) {
+                    let Some(sp) = last.line.spans.last_mut() else {
+                        break;
+                    };
+                    let mut text = std::mem::take(&mut sp.content).into_owned();
+                    if text.pop().is_some() {
+                        sp.content = text.into();
+                    } else {
+                        last.line.spans.pop();
+                    }
+                }
                 last.line.spans.push(Span::styled("…", palette::DIM));
             }
         } else if !self.spans.is_empty() || self.rows.is_empty() {
@@ -2230,6 +2248,18 @@ mod big_tests {
         }
         // the same line, plain, is big
         assert_eq!(shape(&plan(&msg("Kappa"), &s, 40, &ON)).0, vec![BIG_H]);
+    }
+
+    #[test]
+    fn a_word_wider_than_a_u16_still_splits_into_rows_that_fit() {
+        // 65541 columns: as a u16 that is 5, which used to "fit" a 20 column row whole
+        let wall = "a".repeat(65_541);
+        let mut b = Rows::new(20);
+        b.word(&wall, Style::default());
+        for r in b.finish() {
+            let w: usize = r.line.spans.iter().map(|s| s.width()).sum();
+            assert!(w <= 20, "a row of {w} columns");
+        }
     }
 
     #[test]

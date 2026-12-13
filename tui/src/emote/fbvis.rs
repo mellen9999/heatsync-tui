@@ -5,6 +5,8 @@
 //! lands on whatever IS on screen. the answer comes from asking, never from
 //! focus events — those only say "ask again now". a query that fails is "no".
 
+use super::tmuxpass::tmux_bounded;
+
 /// where the console grid we're drawing into lives: the bare kernel console,
 /// or a tmux pane on top of one.
 pub enum Host {
@@ -132,7 +134,7 @@ impl Host {
 /// ones `refresh-from-pane`, and a copy-mode command a tmux does not know is
 /// silently ignored — so sending both covers every tmux from 3.2 up.
 fn resync_on(base: &[&str], pane: &str) {
-    let _ = tmux_on(
+    let _ = tmux_bounded(
         base,
         &[
             "send-keys",
@@ -151,19 +153,7 @@ fn resync_on(base: &[&str], pane: &str) {
 }
 
 fn tmux(args: &[&str]) -> Option<String> {
-    tmux_on(&[], args)
-}
-
-/// `base` picks the server (`-L name`); production leaves it empty.
-fn tmux_on(base: &[&str], args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new("tmux")
-        .args(base)
-        .args(args)
-        .output()
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    tmux_bounded(&[], args)
 }
 
 /// the first line is our pane, every later line is one attached client.
@@ -361,12 +351,12 @@ mod tests {
     struct Server(String);
     impl Server {
         fn run(&self, args: &[&str]) -> Option<String> {
-            tmux_on(&["-L", &self.0, "-f", "/dev/null"], args)
+            tmux_bounded(&["-L", &self.0, "-f", "/dev/null"], args)
         }
     }
     impl Drop for Server {
         fn drop(&mut self) {
-            let _ = tmux_on(&["-L", &self.0], &["kill-server"]);
+            let _ = tmux_bounded(&["-L", &self.0], &["kill-server"]);
         }
     }
 

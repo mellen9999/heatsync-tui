@@ -20,9 +20,18 @@ pub struct Format {
 }
 
 impl Format {
+    /// can we paint this screen at all? true colour in 15 to 32 bits per pixel with all three
+    /// channels in bitfields. an 8-bit palette (pseudocolor) screen would be written garbage.
+    pub fn supported(v: &VarScreeninfo) -> bool {
+        (15..=32).contains(&v.bits_per_pixel)
+            && v.red.length > 0
+            && v.green.length > 0
+            && v.blue.length > 0
+    }
+
     pub fn from_info(v: &VarScreeninfo, f: &FixScreeninfo) -> Format {
         Format {
-            bpp: (v.bits_per_pixel / 8).max(1) as usize,
+            bpp: v.bits_per_pixel.div_ceil(8).max(1) as usize,
             line_len: f.line_length as usize,
             xoff: v.xoffset as usize,
             yoff: v.yoffset as usize,
@@ -109,6 +118,33 @@ pub(crate) fn test_format(bpp: usize) -> Format {
 mod tests {
     use super::*;
     use image::Rgba;
+
+    fn var(bits: u32, rgb: (u32, u32, u32)) -> VarScreeninfo {
+        let mut v = VarScreeninfo {
+            bits_per_pixel: bits,
+            ..Default::default()
+        };
+        v.red.length = rgb.0;
+        v.green.length = rgb.1;
+        v.blue.length = rgb.2;
+        v
+    }
+
+    #[test]
+    fn a_15_bit_screen_takes_two_bytes_a_pixel_and_a_palette_screen_is_refused() {
+        let fix = FixScreeninfo::default();
+        assert_eq!(Format::from_info(&var(15, (5, 5, 5)), &fix).bpp, 2);
+        assert_eq!(Format::from_info(&var(16, (5, 6, 5)), &fix).bpp, 2);
+        assert_eq!(Format::from_info(&var(24, (8, 8, 8)), &fix).bpp, 3);
+        assert!(Format::supported(&var(15, (5, 5, 5))));
+        assert!(Format::supported(&var(32, (8, 8, 8))));
+        assert!(!Format::supported(&var(8, (0, 0, 0))), "pseudocolor");
+        assert!(
+            !Format::supported(&var(8, (8, 8, 8))),
+            "8 bits is a palette"
+        );
+        assert!(!Format::supported(&var(0, (8, 8, 8))));
+    }
 
     #[test]
     fn rgb565_packs_into_two_little_endian_bytes() {

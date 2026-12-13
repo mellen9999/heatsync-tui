@@ -7,7 +7,7 @@ use std::io::Cursor;
 
 use image::codecs::gif::GifDecoder;
 use image::codecs::webp::WebPDecoder;
-use image::{AnimationDecoder, ImageFormat, RgbaImage};
+use image::{AnimationDecoder, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage};
 
 type BoxErr = Box<dyn std::error::Error + Send + Sync>;
 
@@ -33,6 +33,22 @@ impl Decoded {
     pub fn animated(&self) -> bool {
         self.frames.len() > 1
     }
+}
+
+/// the longest side a decoded picture may declare. the download is capped in bytes (8 MiB), but a
+/// few KB of gif or webp can declare a canvas of gigabytes: this refuses it before anything is made.
+const MAX_SIDE: u32 = 2048;
+/// every decoded frame together, in bytes of rgba (a hostile file's thousands of frames).
+const MAX_BYTES: u64 = 128 << 20;
+/// frames kept of one animation.
+const MAX_FRAMES: usize = 1000;
+
+fn limits() -> Limits {
+    let mut l = Limits::default();
+    l.max_image_width = Some(MAX_SIDE);
+    l.max_image_height = Some(MAX_SIDE);
+    l.max_alloc = Some(MAX_BYTES);
+    l
 }
 
 /// decode raw image bytes into frames. animated formats expand; everything else
@@ -75,11 +91,13 @@ fn decode_inner(bytes: &[u8]) -> Result<Decoded, BoxErr> {
     let fmt = image::guess_format(bytes)?;
     let frames = match fmt {
         ImageFormat::Gif => {
-            let dec = GifDecoder::new(Cursor::new(bytes))?;
+            let mut dec = GifDecoder::new(Cursor::new(bytes))?;
+            dec.set_limits(limits())?;
             collect(dec)?
         }
         ImageFormat::WebP => {
-            let dec = WebPDecoder::new(Cursor::new(bytes))?;
+            let mut dec = WebPDecoder::new(Cursor::new(bytes))?;
+            dec.set_limits(limits())?;
             if dec.has_animation() {
                 collect(dec)?
             } else {
@@ -100,14 +118,21 @@ fn decode_inner(bytes: &[u8]) -> Result<Decoded, BoxErr> {
 }
 
 fn single(bytes: &[u8]) -> Result<Vec<Frame>, BoxErr> {
-    let img = image::load_from_memory(bytes)?.to_rgba8();
+    let mut r = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+    r.limits(limits());
+    let img = r.decode()?.to_rgba8();
     Ok(vec![Frame { img, delay_ms: 0 }])
 }
 
 fn collect<'a>(dec: impl AnimationDecoder<'a>) -> Result<Vec<Frame>, BoxErr> {
     let mut out = Vec::new();
+    let mut bytes = 0u64;
     for f in dec.into_frames() {
         let f = f?;
+        bytes += u64::from(f.buffer().width()) * u64::from(f.buffer().height()) * 4;
+        if out.len() >= MAX_FRAMES || bytes > MAX_BYTES {
+            return Err("animation too large".into());
+        }
         let (num, den) = f.delay().numer_denom_ms();
         let ms = num.checked_div(den).unwrap_or(0);
         out.push(Frame {
@@ -164,6 +189,68 @@ mod tests {
         // the flag is cleared and the next decode works
         assert!(!DECODING.with(|d| d.get()));
         assert!(guard(|| Ok(7)).unwrap() == 7);
+    }
+
+    /// a one-pixel gif whose header declares a canvas of `side` x `side`.
+    fn gif_declaring(side: u16, frames: usize) -> Vec<u8> {
+        let mut buf = Vec::new();
+        {
+            let mut enc = GifEncoder::new(&mut buf);
+            for _ in 0..frames {
+                let f = IFrame::from_parts(
+                    solid(1, 1, [9, 9, 9, 255]),
+                    0,
+                    0,
+                    Delay::from_numer_denom_ms(100, 1),
+                );
+                enc.encode_frame(f).unwrap();
+            }
+        }
+        // the logical screen size sits right after "GIF89a"
+        buf[6..8].copy_from_slice(&side.to_le_bytes());
+        buf[8..10].copy_from_slice(&side.to_le_bytes());
+        buf
+    }
+
+    #[test]
+    fn a_small_file_declaring_a_huge_canvas_is_refused_not_decoded() {
+        let buf = gif_declaring(20_000, 1);
+        assert!(buf.len() < 1024);
+        let e = decode(&buf).err().expect("refused");
+        assert!(e.to_string().to_lowercase().contains("limit"), "{e}");
+    }
+
+    #[test]
+    fn a_canvas_at_the_cap_still_decodes() {
+        assert!(decode(&gif_declaring(64, 1)).is_ok());
+    }
+
+    #[test]
+    fn a_png_declaring_a_huge_canvas_is_refused() {
+        let mut buf = Vec::new();
+        solid(1, 1, [1, 2, 3, 255])
+            .write_to(&mut Cursor::new(&mut buf), ImageFormat::Png)
+            .unwrap();
+        // ihdr width/height (bytes 16..24), then its crc over type + data (12..29) put right again
+        buf[16..20].copy_from_slice(&40_000u32.to_be_bytes());
+        buf[20..24].copy_from_slice(&40_000u32.to_be_bytes());
+        let mut crc = !0u32;
+        for b in &buf[12..29] {
+            crc ^= u32::from(*b);
+            for _ in 0..8 {
+                crc = (crc >> 1) ^ (0xedb8_8320 & (!(crc & 1)).wrapping_add(1));
+            }
+        }
+        buf[29..33].copy_from_slice(&(!crc).to_be_bytes());
+        let e = decode(&buf).err().expect("refused");
+        assert!(e.to_string().to_lowercase().contains("limit"), "{e}");
+    }
+
+    #[test]
+    fn an_animation_past_the_frame_cap_is_refused() {
+        let buf = gif_declaring(8, MAX_FRAMES + 1);
+        let e = decode(&buf).err().expect("refused");
+        assert!(e.to_string().contains("too large"), "{e}");
     }
 
     #[test]

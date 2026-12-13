@@ -271,7 +271,7 @@ mod linux {
             let host = Host::detect()?;
             let fb = Framebuffer::new("/dev/fb0").ok()?;
             let v = &fb.var_screen_info;
-            if v.xres == 0 || v.yres == 0 || cols == 0 || rows == 0 {
+            if v.xres == 0 || v.yres == 0 || cols == 0 || rows == 0 || !Format::supported(v) {
                 return None;
             }
             let fmt = Format::from_info(v, &fb.fix_screen_info);

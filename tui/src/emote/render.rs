@@ -619,7 +619,7 @@ impl EmoteStore {
         }
         let emits = self.blit.borrow_mut().take_emits(area);
         let off = self.pane_off.load(Ordering::Relaxed);
-        let off = (off != NO_OFFSET).then_some(((off >> 16) as u16, off as u16));
+        let mut off = Offset::new((off != NO_OFFSET).then_some(((off >> 16) as u16, off as u16)));
         if emits.is_empty() {
             return Ok(());
         }
@@ -635,7 +635,7 @@ impl EmoteStore {
                     // tmux cannot see it: it goes around tmux to the outer terminal, which
                     // puts it at ITS cursor, so the frame carries its own absolute position.
                     // no offset means the pane is not the one on screen: nothing to draw into
-                    let o = off.or_else(|| {
+                    let o = off.get(|| {
                         let o = pane_offset();
                         if let Some((x, y)) = o {
                             self.pane_off
@@ -668,6 +668,7 @@ impl EmoteStore {
                 // of it paints with the colour that is set: so the cells' own colour is set for it
                 let on = bg_sgr(q.bg);
                 let wrapped = off
+                    .known()
                     .filter(|_| q.in_place && self.tmux && self.native)
                     .map(|o| {
                         let size = (q.rect.width, q.rect.height);
@@ -723,18 +724,15 @@ fn tmux_outer_protocol() -> Option<(ProtocolType, bool)> {
 /// pane, keeps it in its own grid and re-emits it on every redraw. raw sixel
 /// then survives pane repaints; passthrough sixel (invisible to tmux) doesn't.
 fn tmux_outer_protocol_now() -> Option<Option<(ProtocolType, bool)>> {
-    let out = std::process::Command::new("tmux")
-        .args([
+    let text = crate::emote::tmuxpass::tmux_bounded(
+        &[],
+        &[
             "display-message",
             "-p",
             "#{client_termname}|#{client_termtype}|#{client_termfeatures}",
-        ])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&out.stdout).trim().to_lowercase();
+        ],
+    )?
+    .to_lowercase();
     let mut f = text.splitn(3, '|');
     let (term, kind, feats) = (
         f.next().unwrap_or(""),
@@ -819,8 +817,9 @@ fn peel_iterm2_clear(proto: &mut Protocol) {
         // `ESC P tmux ; <clear> ESC ESC ] 1337 ; File=... BEL ESC \`: the bare escape is what sits
         // between the doubled ESC and the BEL. it is wrapped again, at an absolute cell, on its way out
         let found = i.data.find("\x1b\x1b]1337;File=").zip(i.data.rfind('\x07'));
-        if let Some((at, end)) = found {
-            i.data = i.data[at + 1..=end].to_owned();
+        // a BEL before the marker is not the end of this picture: that shape is left alone
+        if let Some(bare) = found.and_then(|(at, end)| i.data.get(at + 1..=end)) {
+            i.data = bare.to_owned();
         }
         return;
     }
@@ -873,6 +872,33 @@ fn fix_tmux_passthrough(proto: &mut Protocol) {
     );
 }
 
+/// the pane offset for one `blit`: what the watcher last stored, else asked of tmux at most ONCE for
+/// the whole batch (after a resize every picture is re-emitted at once; a fork per picture was a
+/// frame hitch). a pane that is not on screen answers None, and that answer is kept too.
+struct Offset {
+    at: Option<(u16, u16)>,
+    asked: bool,
+}
+
+impl Offset {
+    fn new(at: Option<(u16, u16)>) -> Offset {
+        Offset { at, asked: false }
+    }
+
+    /// what is known without asking.
+    fn known(&self) -> Option<(u16, u16)> {
+        self.at
+    }
+
+    fn get(&mut self, ask: impl FnOnce() -> Option<(u16, u16)>) -> Option<(u16, u16)> {
+        if self.at.is_none() && !self.asked {
+            self.asked = true;
+            self.at = ask();
+        }
+        self.at
+    }
+}
+
 /// packed pane offset meaning "unknown".
 const NO_OFFSET: u32 = u32::MAX;
 
@@ -885,14 +911,11 @@ const PANE_FMT: &str = "#{&&:#{window_active},#{pane_active}} #{pane_left} #{pan
 /// passthrough, `all` forwards it — to the wrong place).
 fn pane_offset() -> Option<(u16, u16)> {
     let pane = std::env::var("TMUX_PANE").ok()?;
-    let out = std::process::Command::new("tmux")
-        .args(["display-message", "-p", "-t", &pane, PANE_FMT])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    parse_pane_offset(&String::from_utf8_lossy(&out.stdout))
+    let out = crate::emote::tmuxpass::tmux_bounded(
+        &[],
+        &["display-message", "-p", "-t", &pane, PANE_FMT],
+    )?;
+    parse_pane_offset(&out)
 }
 
 fn parse_pane_offset(s: &str) -> Option<(u16, u16)> {
@@ -1720,6 +1743,28 @@ impl EmoteStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_pane_offset_is_asked_of_tmux_once_for_a_whole_batch() {
+        let mut asked = 0;
+        let mut off = Offset::new(None);
+        for _ in 0..5 {
+            assert_eq!(
+                off.get(|| {
+                    asked += 1;
+                    None
+                }),
+                None
+            );
+        }
+        assert_eq!(asked, 1, "a pane that is not on screen is still one fork");
+        let mut off = Offset::new(None);
+        assert_eq!(off.get(|| Some((3, 4))), Some((3, 4)));
+        assert_eq!(off.get(|| panic!("asked again")), Some((3, 4)));
+        // what the watcher stored is used without asking at all
+        let mut off = Offset::new(Some((1, 2)));
+        assert_eq!(off.get(|| panic!("asked")), Some((1, 2)));
+    }
+
     /// an iterm2 frame as ratatui-image builds it (cell clear, then the image) or without the clear.
     fn iterm2_frame(data: &str, is_tmux: bool) -> Protocol {
         Protocol::ITerm2(ratatui_image::protocol::iterm2::Iterm2 {
@@ -1753,6 +1798,12 @@ mod tests {
         peel_iterm2_clear(&mut o);
         let Protocol::ITerm2(i) = &o else { panic!() };
         assert_eq!(i.data, odd);
+        // the last BEL ahead of the marker: left alone, not a panic
+        let back = "\x1bPtmux;\x07\x1b\x1b]1337;File=x\x1b\\";
+        let mut b = iterm2_frame(back, true);
+        peel_iterm2_clear(&mut b);
+        let Protocol::ITerm2(i) = &b else { panic!() };
+        assert_eq!(i.data, back);
     }
 
     #[test]

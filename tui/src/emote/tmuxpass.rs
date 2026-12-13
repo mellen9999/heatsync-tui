@@ -50,7 +50,14 @@ fn run_bounded(program: &str, args: &[&str], wait: Duration) -> Option<String> {
 }
 
 fn tmux(args: &[&str]) -> Option<String> {
-    run_bounded("tmux", args, WAIT)
+    tmux_bounded(&[], args)
+}
+
+/// every call to tmux goes through here, so a hung server costs `WAIT`, never the whole app. `base`
+/// picks the server (`-L name`); production leaves it empty. the answer is trimmed.
+pub(crate) fn tmux_bounded(base: &[&str], args: &[&str]) -> Option<String> {
+    let all: Vec<&str> = base.iter().chain(args).copied().collect();
+    run_bounded("tmux", &all, WAIT)
 }
 
 /// this pane's own value of the option: `None` = tmux did not answer, `Some(None)` = the pane has no
@@ -173,5 +180,26 @@ mod tests {
             run_bounded("no-such-program-here", &[], Duration::from_secs(2)),
             None
         );
+    }
+
+    /// a bare `Command::new("tmux")` in the picture code would put a hung server on the ui or render
+    /// thread again: every call goes through `tmux_bounded`.
+    #[test]
+    fn no_picture_code_asks_tmux_without_a_deadline() {
+        let files = [
+            ("render.rs", include_str!("render.rs")),
+            ("fbvis.rs", include_str!("fbvis.rs")),
+            ("fb.rs", include_str!("fb.rs")),
+            ("da1.rs", include_str!("da1.rs")),
+            ("blit.rs", include_str!("blit.rs")),
+            ("kittycells.rs", include_str!("kittycells.rs")),
+        ];
+        for (name, src) in files {
+            let code = src.split("#[cfg(test)]").next().unwrap_or(src);
+            assert!(
+                !code.contains("Command::new(\"tmux\")"),
+                "{name} runs tmux without a deadline"
+            );
+        }
     }
 }

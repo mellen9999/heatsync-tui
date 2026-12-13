@@ -115,6 +115,35 @@ fn enter_in_the_message_cursor_opens_the_run_and_again_closes_it() {
 }
 
 #[test]
+fn the_footer_names_enter_once_on_a_run_in_the_cursor_and_once_in_manage() {
+    let mut a = app();
+    a.mode = InputMode::Normal;
+    for who in ["bob", "cat"] {
+        a.channels[0].system(removal(who, Some(60)));
+    }
+    handle_key(
+        &mut a,
+        KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE),
+    );
+    let open = format!("enter {}", heatsync_core::i18n::tr("draw.h_open"));
+    let foot = |a: &App| screen(a).pop().unwrap();
+    assert_eq!(foot(&a).matches("enter").count(), 1, "{}", foot(&a));
+    assert!(foot(&a).contains(&open), "{}", foot(&a));
+    // the manage list's enter opens a channel, whatever the message cursor sits on
+    let kept = a.mode;
+    a.mode = InputMode::Manage;
+    assert_eq!(foot(&a).matches("enter").count(), 1, "{}", foot(&a));
+    a.mode = kept;
+    // not on a run: the cursor footer does not name enter
+    chatty(&mut a);
+    handle_key(
+        &mut a,
+        KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
+    );
+    assert!(!foot(&a).contains("enter"), "{}", foot(&a));
+}
+
+#[test]
 fn clearing_the_whole_chat_is_never_part_of_a_run() {
     let raw = r##"{"type":"irc:message","channel":"xqc","message":{"type":"clearchat"}}"##;
     let Event::Delete { line: Some(l), .. } = proto::parse(raw) else {
