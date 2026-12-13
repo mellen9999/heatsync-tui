@@ -2072,8 +2072,6 @@ mod tests {
         );
     }
 
-    /// tmux frees every picture on a row that an erase or line edit touches: the blank in front of a
-    /// picture tmux keeps must be plain spaces, or the badge before it on the row is gone.
     #[test]
     fn an_animation_frame_alone_writes_only_the_picture_that_moved() {
         use ratatui::style::Color;
@@ -2114,6 +2112,8 @@ mod tests {
         assert_eq!(sixels(&full(&s)), 0, "both are still known to be on screen");
     }
 
+    /// tmux frees every picture on a row that an erase or line edit touches: the blank in front of a
+    /// picture tmux keeps must be plain spaces, or the badge before it on the row is gone.
     #[test]
     fn a_picture_tmux_keeps_is_blanked_with_spaces_not_an_erase() {
         assert_eq!(blank_block(2, 1), "\x1b7  \x1b8");

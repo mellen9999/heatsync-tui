@@ -869,8 +869,8 @@ pub(crate) fn drain_hs(app: &mut App) {
 }
 
 /// merge finished emote loads into the cache (every wake — a built emote is on
-/// screen the next frame, never parked until the tick).
-/// true when an emote picture finished loading: the next frame must be laid out again.
+/// screen the next frame, never parked until the tick). true when an emote picture
+/// finished loading: the next frame must be laid out again.
 pub(crate) fn pump_loads(app: &mut App) -> bool {
     app.paints.pump();
     app.badges.pump();
@@ -885,9 +885,6 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
     }
 }
 
-/// the slow-cadence work: heat decay, the mock driver, and a prefetch sweep of
-/// the focused channel only (covers focus switches and cache-evicted emotes;
-/// arrival-time scans in drain_feed cover everything else).
 /// when the focused tab's last lines were last asked for their pictures. a line asks once as it
 /// lands (`drain_feed`); this sweep is for what that misses: another tab coming into view, stripes or
 /// big lines turned on (other pictures), and an emote the cache let go. so it runs when the tab or
@@ -913,6 +910,9 @@ impl Sweep {
     }
 }
 
+/// the slow-cadence work: heat decay, the mock driver, and a prefetch sweep of
+/// the focused channel only (covers focus switches and cache-evicted emotes;
+/// arrival-time scans in drain_feed cover everything else).
 pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
     let App {
         channels,
@@ -1003,8 +1003,6 @@ mod tests {
     const KICK_TAB: usize = 1;
     const YT_TAB: usize = 2;
 
-    /// a refusal that names no room lands on the tab that has the kick line waiting, not on whichever
-    /// tab happens to be in front.
     #[test]
     fn the_sweep_runs_on_a_change_of_tab_or_look_else_once_a_second() {
         let mut s = Sweep::default();
@@ -1022,6 +1020,8 @@ mod tests {
         assert!(s.due((1, true, true), at(1900)), "a second on");
     }
 
+    /// a refusal that names no room lands on the tab that has the kick line waiting, not on whichever
+    /// tab happens to be in front.
     #[test]
     fn a_refused_kick_send_lands_on_its_own_tab_not_the_focused_one() {
         let (mut a, tx) = live();
