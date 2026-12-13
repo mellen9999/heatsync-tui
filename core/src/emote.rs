@@ -1162,6 +1162,8 @@ pub fn kick_native(text: &str) -> (String, Vec<Emote>) {
 /// text as its `:shortcut:` and lists `(shortcut, picture url)` beside the line. each becomes a ref by
 /// its shortcut, spaced off from its neighbours so it reads as a word. an entry that is not a
 /// `:shortcut:` with a plain https picture stays text. standard emoji come as their own characters.
+/// the list says which shortcuts are in the line, not where: a shortcut is one picture (the first
+/// listed), and the same letters typed as text draw as it too.
 pub fn yt_emoji(text: &str, list: &[(String, String)]) -> (String, Vec<Emote>) {
     let mut refs = Vec::new();
     let mut text = text.to_string();

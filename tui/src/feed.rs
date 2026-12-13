@@ -1053,7 +1053,7 @@ mod tests {
         let before = a.channels[YT_TAB].messages.len();
         let named = |was: &str, line| crate::ytnamed::Named {
             key: "vid1".into(),
-            was: was.into(),
+            was: Some(was.into()),
             owner: "Peanut".into(),
             title: "games night".into(),
             line,
@@ -1080,6 +1080,56 @@ mod tests {
         tx.send(ChatEvent::YtNamed(named("Nobody", line))).unwrap();
         drain_feed(&mut a);
         assert_eq!(a.channels[YT_TAB].messages.len(), 1);
+    }
+
+    #[test]
+    fn a_connected_that_names_the_channel_at_once_labels_the_tab_and_a_new_title_retells_it() {
+        let (mut a, tx) = live();
+        let status = |title: &str| {
+            format!(
+                r#"{{"type":"youtube:status","videoId":"vid1","status":"connected","channelName":"Peanut","title":"{title}"}}"#
+            )
+        };
+        let mut connected = crate::ytnamed::Connected::default();
+        // as net.rs hands it over: every `connected` takes the relabelling way
+        let mut hear = |a: &mut App, raw: &str| {
+            let proto::Event::YtStatus {
+                key,
+                video,
+                status,
+                owner,
+                title,
+                line,
+            } = proto::parse(raw)
+            else {
+                panic!("{raw}")
+            };
+            let was = match connected.judge(&key, &status, &video, &owner, &title) {
+                crate::ytnamed::Said::Line => None,
+                crate::ytnamed::Said::Named { was } => Some(was),
+                crate::ytnamed::Said::Nothing => return,
+            };
+            let named = crate::ytnamed::Named {
+                key,
+                was,
+                owner,
+                title,
+                line,
+            };
+            tx.send(ChatEvent::YtNamed(named)).unwrap();
+            drain_feed(a);
+        };
+        let before = a.channels[YT_TAB].messages.len();
+        hear(&mut a, &status("games"));
+        let ch = &a.channels[YT_TAB];
+        assert_eq!(ch.label(), "Peanut", "named by its first connected");
+        assert_eq!(ch.messages.len(), before + 1);
+        hear(&mut a, &status("games day 2"));
+        let ch = &a.channels[YT_TAB];
+        assert_eq!(ch.messages.len(), before + 1, "a new title is no new line");
+        assert_eq!(ch.messages.back().unwrap().text, "games day 2");
+        hear(&mut a, &status("games day 2"));
+        assert_eq!(a.channels[YT_TAB].messages.len(), before + 1);
     }
 
     #[test]

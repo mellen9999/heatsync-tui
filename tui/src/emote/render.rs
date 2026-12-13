@@ -21,7 +21,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -302,8 +302,9 @@ impl EmoteStore {
         // coast, a long animation seconds): LOADERS fetchers download side by side. what they
         // bring is decoded, scaled and encoded by a few builders, so a passive-cooled box never
         // spins every core on decode, and the big frame buffers live on those few threads only.
+        // a fetcher waits while LOADERS downloads already wait for a builder, so bytes never pile up.
         let jobs_rx = Arc::new(Mutex::new(jobs_rx));
-        let (fetched_tx, fetched_rx) = mpsc::channel::<Fetched>();
+        let (fetched_tx, fetched_rx) = mpsc::sync_channel::<Fetched>(LOADERS);
         let fetched_rx = Arc::new(Mutex::new(fetched_rx));
         let builders = thread::available_parallelism()
             .map(|n| n.get())
@@ -1532,7 +1533,7 @@ fn take<T>(queue: &Mutex<Receiver<T>>) -> Option<T> {
 
 /// one of the LOADERS fetchers: a job's layers, downloaded at the cdn tier its block needs
 /// (`cell_h` pixels a row), handed on to the builders.
-fn fetcher(cell_h: u16, jobs: &Mutex<Receiver<Job>>, out: &Sender<Fetched>) {
+fn fetcher(cell_h: u16, jobs: &Mutex<Receiver<Job>>, out: &SyncSender<Fetched>) {
     while let Some(job) = take(jobs) {
         let (stack, rows) = split_big(&job.key);
         let layers = fetch_stack(stack, u32::from(rows) * u32::from(cell_h.max(1)));

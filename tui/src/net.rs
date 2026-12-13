@@ -312,24 +312,15 @@ fn session(
                         line,
                     } => {
                         let show = live.note(&key, &video, &status, Instant::now());
-                        // a `connected` is told once, and told better when the name comes after
-                        let show = match connected.judge(&key, &status, &owner, &title) {
-                            Said::Line => show || status == "connected",
-                            Said::Nothing => false,
-                            Said::Named { was } => {
-                                let named = crate::ytnamed::Named {
-                                    key: key.clone(),
-                                    was,
-                                    owner,
-                                    title,
-                                    line: line.clone(),
-                                };
-                                if tx.send(ChatEvent::YtNamed(named)).is_err() {
-                                    return SessionEnd::ReceiverGone;
-                                }
-                                false
-                            }
+                        // a `connected` is told once, and told better when the name comes after: it
+                        // goes the relabelling way, which also labels the tab with the channel's name
+                        let said = connected.judge(&key, &status, &video, &owner, &title);
+                        let named = match said {
+                            Said::Line if status == "connected" => Some(None),
+                            Said::Named { was } => Some(Some(was)),
+                            Said::Line | Said::Nothing => None,
                         };
+                        let show = show && status != "connected";
                         if matches!(status.as_str(), "connected" | "upcoming")
                             && !video.is_empty()
                             && heatsync_core::ytname::kind(&key)
@@ -343,8 +334,22 @@ fn session(
                         {
                             return SessionEnd::ReceiverGone;
                         }
-                        line.filter(|_| show)
-                            .map_or(proto::Event::Ignore, proto::Event::Chat)
+                        if let Some(was) = named {
+                            let named = crate::ytnamed::Named {
+                                key,
+                                was,
+                                owner,
+                                title,
+                                line,
+                            };
+                            if tx.send(ChatEvent::YtNamed(named)).is_err() {
+                                return SessionEnd::ReceiverGone;
+                            }
+                            proto::Event::Ignore
+                        } else {
+                            line.filter(|_| show)
+                                .map_or(proto::Event::Ignore, proto::Event::Chat)
+                        }
                     }
                     other => other,
                 };
