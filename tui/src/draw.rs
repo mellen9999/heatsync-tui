@@ -907,16 +907,75 @@ fn put(f: &mut Frame, area: Rect, spans: Vec<Span<'static>>) {
     );
 }
 
+/// a footer too narrow for its essentials once every other hint is gone (see `trim_hints`) gives up,
+/// in this order: the note's aside, the state's words (its coloured dot stays), the rest of the note
+/// part by part, the note. `?` stays to the last. a note's parts end at " · " and " — ", so a command
+/// in it is never cut in two. `note` is the passive line (not logged in), `state` the words after the
+/// dot, the last span.
+fn fit_footer(
+    mut spans: Vec<Span<'static>>,
+    note: Option<usize>,
+    state: usize,
+    width: u16,
+) -> Vec<Span<'static>> {
+    let fits = |spans: &[Span]| {
+        let all: usize = spans.iter().map(|s| s.content.width()).sum();
+        let droppable: usize = (1..spans.len())
+            .filter(|&i| is_hint(spans, i) && spans[i - 1].content != "?")
+            .map(|i| spans[i - 1].content.width() + spans[i].content.width())
+            .sum();
+        all - droppable <= width as usize
+    };
+    if fits(&spans) {
+        return spans;
+    }
+    let text = note
+        .map(|i| spans[i].content.to_string())
+        .unwrap_or_default();
+    let mut cuts: Vec<usize> = text
+        .match_indices(" · ")
+        .chain(text.match_indices(" — "))
+        .map(|(i, _)| i)
+        .collect();
+    cuts.sort_unstable_by(|a, b| b.cmp(a));
+    let mut cuts = cuts.into_iter();
+    let cut = |spans: &mut Vec<Span<'static>>, at: usize| {
+        if let Some(i) = note {
+            spans[i] = Span::styled(text[..at].to_string(), spans[i].style);
+        }
+    };
+    if let Some(at) = cuts.next() {
+        cut(&mut spans, at);
+        if fits(&spans) {
+            return spans;
+        }
+    }
+    spans.remove(state);
+    for at in cuts {
+        if fits(&spans) {
+            return spans;
+        }
+        cut(&mut spans, at);
+    }
+    if !fits(&spans) {
+        if let Some(i) = note {
+            spans.remove(i);
+        }
+    }
+    spans
+}
+
+/// is span `i` a hint's label (the key is the span before it)?
+fn is_hint(spans: &[Span], i: usize) -> bool {
+    spans[i].style == palette::DIM
+        && spans[i].content.ends_with("  ")
+        && spans[i - 1].style == palette::HEAD
+}
+
 fn trim_hints(mut spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
     let wide = |v: &[Span]| v.iter().map(|s| s.content.width()).sum::<usize>();
     while wide(&spans) > width as usize {
-        let labels: Vec<usize> = (1..spans.len())
-            .filter(|&i| {
-                spans[i].style == palette::DIM
-                    && spans[i].content.ends_with("  ")
-                    && spans[i - 1].style == palette::HEAD
-            })
-            .collect();
+        let labels: Vec<usize> = (1..spans.len()).filter(|&i| is_hint(&spans, i)).collect();
         let pick = labels
             .iter()
             .rev()
@@ -1355,12 +1414,14 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     // truncated away on anything narrower than ~110 columns.
     if let Some(msg) = &app.status {
         spans.push(Span::styled(format!("  {msg}"), palette::WARN));
-    } else if logged_out_live(app) {
+    }
+    let note = (app.status.is_none() && logged_out_live(app)).then(|| {
         spans.push(Span::styled(
             format!("  {}", tr("draw.not_logged_in")),
             palette::DIM,
         ));
-    }
+        spans.len() - 1
+    });
     // essentials only, one key per action — the full set fits a phone-width
     // terminal.
     spans.push(Span::raw("  "));
@@ -1397,7 +1458,8 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         ),
         palette::DIM,
     ));
-    put(f, area, spans);
+    let state = spans.len() - 1;
+    put(f, area, fit_footer(spans, note, state, area.width));
 }
 
 #[cfg(test)]

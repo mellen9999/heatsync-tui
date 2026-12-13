@@ -259,3 +259,41 @@ fn the_box_tag_numbers_a_platform_the_tab_holds_twice_and_names_where_the_line_g
     b.mode = InputMode::Insert;
     assert!(row(&b, 80).contains("xqc·tw "), "{}", row(&b, 80));
 }
+
+#[test]
+fn a_logged_out_footer_shortens_its_note_before_it_loses_the_keys_screen() {
+    let mut a = app();
+    a.feed = Feed::Live {
+        rx: std::sync::mpsc::channel().1,
+        start: std::time::Instant::now(),
+        connected: true,
+    };
+    let keys = format!("? {}", tr("draw.h_keys"));
+    for w in 50..=160u16 {
+        let r = row(&a, w);
+        let r = r.trim_end();
+        assert!(r.contains(&keys), "{w}: {r:?}");
+        assert!(
+            r.ends_with('●') || r.ends_with(" ch"),
+            "{w}: the state's dot: {r:?}"
+        );
+        assert!(r.contains("not logged in"), "{w}: {r:?}");
+        assert!(!r.contains('…'), "{w}: never a cut command: {r:?}");
+    }
+    let parts = |w: u16| {
+        let r = row(&a, w);
+        (
+            r.contains("login twitch|kick`"),
+            r.contains("account needed"),
+            r.contains(tr("draw.state_live")),
+        )
+    };
+    assert_eq!(parts(160), (true, true, true), "room for all of it");
+    assert_eq!(parts(110), (true, false, true), "the aside goes first");
+    assert_eq!(
+        parts(80),
+        (true, false, false),
+        "then the state's words: the command stays"
+    );
+    assert_eq!(parts(60), (false, false, false), "then the command");
+}
