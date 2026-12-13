@@ -2,7 +2,9 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
-## unreleased
+## 0.17.0 - 2026-12-12
+
+`heatsync-core` moves to 0.17.0 with it.
 
 every picture mode was run in the real terminal and looked at: foot, kitty, ghostty, wezterm, xterm, mlterm and contour draw pictures; inside tmux foot, kitty, ghostty, wezterm and mlterm do; st, gnome terminal and alacritty keep names. the harness is `scripts/term-matrix`.
 
