@@ -195,15 +195,28 @@ fn chan_str(p: Platform, name: &str) -> String {
 }
 
 /// comma-separated tabs; within a tab, '+' or whitespace both separate subs —
-/// heals configs saved from a space-typed join prompt.
+/// heals configs saved from a space-typed join prompt. a hand-edited file is not trusted: a name that is
+/// not a channel's shape (empty, spaces, a comma) is dropped, a tab holds what `tablegs` allows (six
+/// channels, two of them youtube), and no more tabs are taken than the screen has.
 fn parse_channels(v: &str) -> Vec<Vec<(Platform, String)>> {
+    use heatsync_core::tablegs::{room_for, value_ok};
     v.split(',')
         .map(|tab| {
-            tab.split(|c: char| c == '+' || c.is_whitespace())
+            let mut held: Vec<Platform> = Vec::new();
+            let mut legs = Vec::new();
+            for (p, n) in tab
+                .split(|c: char| c == '+' || c.is_whitespace())
                 .filter_map(parse_chan)
-                .collect()
+            {
+                if value_ok(p, &n) && room_for(&held, p) {
+                    held.push(p);
+                    legs.push((p, n));
+                }
+            }
+            legs
         })
         .filter(|t: &Vec<_>| !t.is_empty())
+        .take(heatsync_core::layout::MAX_TABS)
         .collect()
 }
 
@@ -226,10 +239,19 @@ fn parse_block(v: &str) -> Option<(String, String)> {
     (!k.is_empty()).then(|| (k.to_string(), n.trim().to_string()))
 }
 
+/// one `block=` line each. a key with a space or a control character in it could not be read back (or
+/// would start a line of its own), so it is not written; a name's line breaks are just spaces.
 fn block_lines(blocks: &[(String, String)]) -> String {
     blocks
         .iter()
-        .map(|(k, n)| format!("block={k} {n}\n"))
+        .filter(|(k, _)| !k.is_empty() && !k.chars().any(|c| c.is_whitespace() || c.is_control()))
+        .map(|(k, n)| {
+            let n: String = n
+                .chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .collect();
+            format!("block={k} {}\n", n.trim())
+        })
         .collect()
 }
 
@@ -1230,6 +1252,44 @@ mod tests {
                 ],
             ]
         );
+    }
+
+    #[test]
+    fn a_block_that_could_not_be_read_back_is_not_written() {
+        let out = block_lines(&[
+            ("a b".into(), "x".into()),
+            ("ok\nblock=evil".into(), "x".into()),
+            ("good".into(), "two\nlines".into()),
+            ("noname".into(), String::new()),
+        ]);
+        assert_eq!(out, "block=good two lines\nblock=noname \n");
+    }
+
+    #[test]
+    fn a_hand_edited_channel_list_is_checked_and_capped() {
+        // an empty name, a name no platform has, and a name with a stray bracket are dropped
+        assert!(parse_channels("kick:,twitch:,x$y").is_empty());
+        let one = |t: &str| (Platform::Twitch, t.to_string());
+        assert_eq!(
+            parse_channels("a,b$c,d"),
+            vec![vec![one("a")], vec![one("d")]]
+        );
+        // a tab holds six channels, two of them youtube; the first typed stay
+        let tab = "a+b+c+d+e+f+g+h";
+        assert_eq!(parse_channels(tab)[0].len(), 6);
+        let yt = "yt:@aa+yt:@bb+yt:@cc+kick:k";
+        let got = &parse_channels(yt)[0];
+        assert_eq!(
+            got.iter().filter(|(p, _)| *p == Platform::Youtube).count(),
+            2
+        );
+        assert_eq!(got.len(), 3, "the third youtube is out, kick is in");
+        // no more tabs than the screen has
+        let many = (0..50)
+            .map(|i| format!("c{i}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        assert_eq!(parse_channels(&many).len(), heatsync_core::layout::MAX_TABS);
     }
 
     #[test]
