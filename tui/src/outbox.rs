@@ -6,14 +6,10 @@
 
 use crate::mutesync::Op;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 /// more changes than this are not a note, they are a file that is not ours.
 const MAX_OPS: usize = 2000;
 const MAX_FILE: u64 = 512 * 1024;
-
-/// one reader or writer of the file at a time (the start-up flush runs on a thread).
-static LOCK: Mutex<()> = Mutex::new(());
 
 /// tests never reach the real file: they give a path of their own to the `_at` functions.
 fn path() -> Option<PathBuf> {
@@ -88,13 +84,17 @@ fn read(p: &Path) -> Vec<Op> {
 }
 
 fn note_at(p: &Path, op: Op) {
-    let Ok(_g) = LOCK.lock() else { return };
+    // one reader or writer of the file at a time: the start-up flush runs on a thread, and another terminal
+    // may be noting a change of its own (`tokens::lock` is the lock the login files use)
+    let Ok(_g) = crate::tokens::lock(p) else {
+        return;
+    };
     let ops = fold(read(p), op);
     let _ = crate::usagestore::write_atomic(p, &render(&ops));
 }
 
 fn take_at(p: &Path) -> Vec<Op> {
-    let Ok(_g) = LOCK.lock() else {
+    let Ok(_g) = crate::tokens::lock(p) else {
         return Vec::new();
     };
     let ops = read(p);
@@ -120,6 +120,27 @@ mod tests {
 
     fn add(k: &str, u: Option<i64>) -> Op {
         Op::Add(k.into(), u)
+    }
+
+    #[test]
+    fn the_notes_are_written_and_taken_under_the_file_lock_other_terminals_honour() {
+        let d = std::env::temp_dir().join(format!("hs-outbox-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let p = d.join("unsent");
+        note_at(&p, add("twitch:amy", None));
+        assert!(
+            p.with_extension("lock").exists(),
+            "the lock file is the one the login files use"
+        );
+        // a second terminal that holds the lock keeps this one out until it lets go
+        let held = crate::tokens::lock(&p).unwrap();
+        let q = p.clone();
+        let t = std::thread::spawn(move || take_at(&q));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert!(!t.is_finished(), "the take waits for the lock");
+        drop(held);
+        assert_eq!(t.join().unwrap(), vec![add("twitch:amy", None)]);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

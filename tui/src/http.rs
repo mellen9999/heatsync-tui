@@ -13,6 +13,14 @@ use serde::Deserialize;
 pub const BASE: &str = "https://heatsync.org";
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 
+/// who this client says it is, to every first-party server: a Mozilla token (the archive search gates other
+/// agents) and the build's own version.
+pub(crate) const USER_AGENT: &str = concat!(
+    "Mozilla/5.0 (heatsync-tui/",
+    env!("CARGO_PKG_VERSION"),
+    "; +https://heatsync.org)"
+);
+
 fn platform_q(p: Platform) -> &'static str {
     match p {
         Platform::Twitch => "twitch",
@@ -32,7 +40,7 @@ pub(crate) fn agent() -> &'static ureq::Agent {
             // the archive search endpoint gates non-browser UAs (anti-scrape); we're
             // first-party, so identify as heatsync-tui behind a Mozilla token so the
             // guard passes. proper fix later: server-side allowlist this UA.
-            .user_agent("Mozilla/5.0 (heatsync-tui/0.1; +https://heatsync.org)")
+            .user_agent(USER_AGENT)
             .build()
             .into()
     })
@@ -301,16 +309,17 @@ pub fn image_bytes(url: &str) -> Option<Vec<u8>> {
         return Some(b);
     }
     let mut buf = Vec::new();
+    // one byte past the limit tells a body that fits from one that was cut: a cut image is no image
     agent()
         .get(url)
         .call()
         .ok()?
         .into_body()
         .into_reader()
-        .take(MAX_IMAGE_BYTES)
+        .take(MAX_IMAGE_BYTES + 1)
         .read_to_end(&mut buf)
         .ok()?;
-    Some(buf)
+    (buf.len() as u64 <= MAX_IMAGE_BYTES).then_some(buf)
 }
 
 // ---- corpus / archive reads (CLI) ----------------------------------------
@@ -815,8 +824,9 @@ pub fn admin_ncmec_backlog(token: &str) -> Option<i64> {
     admin_get::<NcmecPage>("/api/admin/ncmec-reports", token).map(|p| p.count)
 }
 
-/// minimal percent-encoding for query values (alnum + a few safe chars pass).
-fn urlencode(s: &str) -> String {
+/// percent-encode one query value or path segment: only unreserved bytes pass (a block key is base64, so
+/// `/`, `+` and `=` must not reach the router raw).
+pub(crate) fn urlencode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {
@@ -1211,5 +1221,29 @@ mod tests {
             worn("never wore one").is_empty(),
             "a chatter with no badged line stays bare"
         );
+    }
+    /// serve `len` bytes of body once on a local port; the url to ask.
+    fn serve(len: usize) -> String {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/pic", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut req = [0u8; 1024];
+            let _ = s.read(&mut req);
+            let head =
+                format!("HTTP/1.1 200 OK\r\nContent-Length: {len}\r\nConnection: close\r\n\r\n");
+            let _ = s.write_all(head.as_bytes());
+            let _ = s.write_all(&vec![7u8; len]);
+        });
+        url
+    }
+
+    #[test]
+    fn an_image_over_the_limit_is_none_not_a_cut_one() {
+        assert_eq!(image_bytes(&serve(1000)).map(|b| b.len()), Some(1000));
+        let edge = MAX_IMAGE_BYTES as usize;
+        assert_eq!(image_bytes(&serve(edge)).map(|b| b.len()), Some(edge));
+        assert_eq!(image_bytes(&serve(edge + 10)), None);
     }
 }

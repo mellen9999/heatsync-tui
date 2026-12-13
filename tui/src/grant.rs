@@ -394,7 +394,7 @@ fn agent() -> ureq::Agent {
         .max_redirects(0)
         .max_redirects_will_error(false)
         .http_status_as_error(false)
-        .user_agent("Mozilla/5.0 (heatsync-tui/0.1; +https://heatsync.org)")
+        .user_agent(crate::http::USER_AGENT)
         .build()
         .into()
 }

@@ -245,7 +245,7 @@ impl Transport for Timed {
             .max_redirects(0)
             .max_redirects_will_error(false)
             .http_status_as_error(false)
-            .user_agent("Mozilla/5.0 (heatsync-tui/0.1; +https://heatsync.org)")
+            .user_agent(crate::http::USER_AGENT)
             .build()
             .into();
         let mut req = ureq::http::Request::builder()
@@ -595,8 +595,11 @@ impl Client {
     pub fn del_mute(&self, key: &str) -> Result<(), (bool, String)> {
         let (user, platform) = heatsync_core::people::parts(key);
         let path = match platform {
-            Some(p) => format!("/api/cli/mutes/{}?platform={p}", pct(user)),
-            None => format!("/api/cli/mutes/{}", pct(user)),
+            Some(p) => format!(
+                "/api/cli/mutes/{}?platform={p}",
+                crate::http::urlencode(user)
+            ),
+            None => format!("/api/cli/mutes/{}", crate::http::urlencode(user)),
         };
         self.mute_answer(self.call("DELETE", &path, None), true)
     }
@@ -640,8 +643,11 @@ impl Client {
     pub fn del_noping(&self, key: &str) -> Result<(), (bool, String)> {
         let (user, platform) = heatsync_core::people::parts(key);
         let path = match platform {
-            Some(p) => format!("/api/cli/ping-ignores/{}?platform={p}", pct(user)),
-            None => format!("/api/cli/ping-ignores/{}", pct(user)),
+            Some(p) => format!(
+                "/api/cli/ping-ignores/{}?platform={p}",
+                crate::http::urlencode(user)
+            ),
+            None => format!("/api/cli/ping-ignores/{}", crate::http::urlencode(user)),
         };
         self.mute_answer(self.call("DELETE", &path, None), true)
     }
@@ -705,7 +711,7 @@ impl Client {
         } else {
             self.call(
                 "DELETE",
-                &format!("/api/cli/emote-blocks/{}", pct(key)),
+                &format!("/api/cli/emote-blocks/{}", crate::http::urlencode(key)),
                 None,
             )
         };
@@ -741,21 +747,6 @@ impl Client {
             Err(e) => (Err(e), false),
         }
     }
-}
-
-/// percent-encode a path segment: only unreserved bytes pass (a block key is
-/// base64, so `/`, `+` and `=` must not reach the router raw).
-fn pct(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(b as char)
-            }
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
 }
 
 /// the send request body; a reply names its parent message.

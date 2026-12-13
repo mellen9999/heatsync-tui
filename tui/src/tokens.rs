@@ -74,12 +74,12 @@ pub fn rewrite(text: &str, updates: &[(&str, Option<&str>)]) -> String {
 /// a sibling file: the token file itself is replaced by a rename, so a lock on it would not outlive a write).
 /// held only for a read-decide-write, never across a network call. a filesystem with no locks falls back to
 /// the gate alone.
-struct Lock {
+pub(crate) struct Lock {
     _gate: std::sync::MutexGuard<'static, ()>,
     _file: Option<std::fs::File>,
 }
 
-fn lock(p: &Path) -> io::Result<Lock> {
+pub(crate) fn lock(p: &Path) -> io::Result<Lock> {
     static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let gate = GATE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(dir) = p.parent() {
