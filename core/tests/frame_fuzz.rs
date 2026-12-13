@@ -1,6 +1,6 @@
-//! every server frame is hostile: a frame bent out of shape (a field of the wrong type, a key gone,
-//! a huge or multi-byte string where an id was) is read or dropped, never a panic. the seeds are the
-//! frames proto.rs's own tests read, so a new frame kind is fuzzed as soon as it is tested.
+//! every server frame and api answer is hostile: one bent out of shape (a field of the wrong type, a
+//! key gone, a huge or multi-byte string where an id was) is read or dropped, never a panic. the seeds
+//! are the json the readers' own tests use, so a new shape is fuzzed as soon as it is tested.
 
 use heatsync_core::{proto, Platform};
 use serde_json::{Map, Value};
@@ -20,19 +20,70 @@ impl Rng {
     }
 }
 
+/// the files whose tests hold the json their readers are fed.
+const SOURCES: [&str; 8] = [
+    include_str!("../src/proto.rs"),
+    include_str!("../src/cw.rs"),
+    include_str!("../src/paint.rs"),
+    include_str!("../src/pred.rs"),
+    include_str!("../src/entitle.rs"),
+    include_str!("../src/social.rs"),
+    include_str!("../src/sendto.rs"),
+    include_str!("../src/emote.rs"),
+];
+
+/// every `r#"{..}"#` and `json!(..)` in the sources that is plain json (one built from rust
+/// variables is skipped).
 fn seeds() -> Vec<Value> {
-    let src = include_str!("../src/proto.rs");
     let mut out = Vec::new();
-    let mut rest = src;
-    while let Some(at) = rest.find("r#\"{") {
-        rest = &rest[at + 3..];
-        let Some(end) = rest.find("}\"#") else { break };
-        if let Ok(v) = serde_json::from_str::<Value>(&rest[..=end]) {
-            out.push(v);
+    for src in SOURCES {
+        let mut rest = src;
+        while let Some(at) = rest.find("r#\"{") {
+            rest = &rest[at + 3..];
+            let Some(end) = rest.find("}\"#") else { break };
+            if let Ok(v) = serde_json::from_str::<Value>(&rest[..=end]) {
+                out.push(v);
+            }
+            rest = &rest[end..];
         }
-        rest = &rest[end..];
+        let mut rest = src;
+        while let Some(at) = rest.find("json!(") {
+            rest = &rest[at + 6..];
+            let body = balanced(rest);
+            if let Ok(v) = serde_json::from_str::<Value>(body) {
+                out.push(v);
+            }
+        }
     }
     out
+}
+
+/// the text up to the `)` that closes an already opened `(`, strings skipped.
+fn balanced(s: &str) -> &str {
+    let (mut depth, mut quoted, mut escaped) = (1, false, false);
+    for (i, c) in s.char_indices() {
+        if quoted {
+            match c {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => quoted = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => quoted = true,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &s[..i];
+                }
+            }
+            _ => {}
+        }
+    }
+    ""
 }
 
 fn keys(v: &Value, into: &mut Vec<String>) {
@@ -131,6 +182,34 @@ fn bend(r: &mut Rng, v: &mut Value, pool: &[String]) {
 }
 
 fn read_all(v: &Value) {
+    use heatsync_core::{cw, emote, entitle, paint, pred, sendto, social};
+    let _ = cw::flagged(v);
+    let _ = cw::stv_flagged(v);
+    let _ = cw::hidden(v);
+    let _ = cw::clear(Vec::new(), v);
+    let _ = paint::Paint::from_heatsync(v);
+    let _ = pred::parse(v, 1_800_000_000);
+    let _ = entitle::event("entitlement.create", v);
+    let _ = entitle::event("entitlement.delete", v);
+    let _ = entitle::set_emotes(v, "set");
+    let other = social::Contact {
+        name: "a".into(),
+        login: "a".into(),
+        id: "1".into(),
+        dm: true,
+    };
+    let _ = social::whisper_contacts(v);
+    let _ = social::dm_contacts(v);
+    let _ = social::lookup_contact(v, "a", true);
+    let _ = social::follow_id(v);
+    let _ = social::public_lookup(v);
+    let _ = social::anon_wait(v);
+    let _ = social::following_contacts(v);
+    let _ = social::whisper_thread(v, &other);
+    let _ = social::dm_thread(v, &other);
+    let _ = social::hits(v);
+    let _ = sendto::Targets::from_value(Some(v));
+    let _ = emote::owner_list(v, "https://heatsync.org");
     let _ = proto::parse(&v.to_string());
     let _ = proto::feed_row(v);
     let _ = proto::ticket_refs(v);
@@ -154,8 +233,8 @@ fn read_all(v: &Value) {
 fn a_bent_frame_is_read_or_dropped_never_a_panic() {
     let seeds = seeds();
     assert!(
-        seeds.len() > 50,
-        "the seeds come from proto.rs's tests: {}",
+        seeds.len() > 150,
+        "the seeds come from the readers' tests: {}",
         seeds.len()
     );
     let mut pool = Vec::new();
