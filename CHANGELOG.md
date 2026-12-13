@@ -2,6 +2,12 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## unreleased
+
+### fixes
+
+- changing a setting in the app edits only that line of your config: your comments, blank lines, order, and keys this version doesn't know stay as you wrote them
+
 ## 0.18.2 - 2026-12-12
 
 `heatsync-core` moves to 0.18.2 with it (one new locale key only).
