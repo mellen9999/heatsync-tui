@@ -2372,16 +2372,22 @@ mod send_tests {
         );
         let hist = test_dir.join("history");
 
+        // other tests save their own history into the same test folder while this one runs, so the
+        // file is read for this test's own line, never for whether it exists
+        let holds = |w: &str| std::fs::read_to_string(&hist).is_ok_and(|t| t.contains(w));
         let mut mock = crate::special::tests::app();
         assert!(matches!(mock.feed, Feed::Mock(_)));
-        let _ = std::fs::remove_file(&hist);
-        type_line(&mut mock, "hello from the demo");
-        assert!(!hist.exists(), "the demo keeps no history");
+        // the same line a live app keeps, below; no other test types it
+        type_line(&mut mock, "/help me");
+        assert!(!holds("/help me"), "the demo keeps no history");
 
+        // a parallel save can replace the file between this save and the read: a few tries
         let (mut live, _rx) = app();
-        type_line(&mut live, "/help me");
-        let kept = std::fs::read_to_string(&hist).expect("a live app keeps its history");
-        assert!(kept.contains("/help me"));
+        let kept = (0..20).any(|_| {
+            type_line(&mut live, "/help me");
+            holds("/help me")
+        });
+        assert!(kept, "a live app keeps its history in the test folder");
 
         if let Some(p) = &real {
             assert_eq!(&std::fs::read(p).ok(), before.as_ref().unwrap());

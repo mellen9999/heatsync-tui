@@ -135,7 +135,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_save_through_a_link_keeps_the_link_and_a_dangling_one_is_never_replaced() {
-        let d = std::env::temp_dir().join(format!("hs-usage-link-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("hs-usage-follow-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(d.join("repo")).unwrap();
         fs::create_dir_all(d.join("cfg")).unwrap();
