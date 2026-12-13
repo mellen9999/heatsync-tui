@@ -868,7 +868,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             }
             dirty |= t.redraw;
         }
-        pump_loads(&mut app);
+        let loaded = pump_loads(&mut app);
         // composer preview: load images for emotes in the draft as it's typed
         // (idempotent per key — a cached emote costs a hash lookup).
         if app.mode == InputMode::Insert && !app.channels.is_empty() {
@@ -887,7 +887,23 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                 false,
             );
         }
-        if dirty || emote_mode(&app).next_flip_in().is_some() {
+        // an animation frame came due and nothing else changed: only the frames that advanced are
+        // written (see EmoteStore::animate), no layout and no text. anything new draws in full
+        let alone = !dirty
+            && !loaded
+            && matches!(emote_mode(&app), layout::EmoteMode::Term(s)
+                if s.animates_alone() && s.next_flip_in().is_some());
+        if alone {
+            if let Some(store) = &app.store {
+                if sync {
+                    crossterm::execute!(
+                        io::stdout(),
+                        crossterm::terminal::BeginSynchronizedUpdate
+                    )?;
+                }
+                sched::close_frame(&mut io::stdout(), sync, tmux, |out| store.animate(out))?;
+            }
+        } else if dirty || emote_mode(&app).next_flip_in().is_some() {
             // snapshot the animation clock + reset the per-draw blit budget, so every
             // emote in this frame is sampled at the same instant.
             if let Some(store) = &app.store {

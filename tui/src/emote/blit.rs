@@ -100,6 +100,14 @@ impl Blitter {
         self.written.dedup();
     }
 
+    /// what the terminal shows now: each picture's rect, emote, plate and cell colour.
+    pub fn shown(&self) -> Vec<(Rect, String, bool, Color)> {
+        self.last
+            .iter()
+            .map(|(r, (key, _, plated, bg))| (*r, key.clone(), *plated, *bg))
+            .collect()
+    }
+
     /// the placements that must be written this frame. a rect whose emote and
     /// frame match what is already on screen is skipped: its NBSP cells did not
     /// change, so ratatui left the pixels alone. anything not queued this frame

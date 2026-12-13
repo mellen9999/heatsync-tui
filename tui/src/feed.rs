@@ -869,14 +869,18 @@ pub(crate) fn drain_hs(app: &mut App) {
 
 /// merge finished emote loads into the cache (every wake — a built emote is on
 /// screen the next frame, never parked until the tick).
-pub(crate) fn pump_loads(app: &mut App) {
+/// true when an emote picture finished loading: the next frame must be laid out again.
+pub(crate) fn pump_loads(app: &mut App) -> bool {
     app.paints.pump();
     app.badges.pump();
     crate::card::pump(app);
     if let Some(store) = &mut app.store {
-        store.pump();
+        store.pump()
     } else if let Some(fb) = &mut app.fb {
         fb.pump();
+        false
+    } else {
+        false
     }
 }
 

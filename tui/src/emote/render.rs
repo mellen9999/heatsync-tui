@@ -707,6 +707,28 @@ impl EmoteStore {
         out.flush()
     }
 
+    /// can an animation frame be written alone, without drawing the screen again? where every
+    /// picture is a sixel or iterm2 image put after the text (see blit.rs), once a frame is drawn.
+    /// kitty's pictures are cells and halfblocks a widget: only a full draw advances those.
+    pub fn animates_alone(&self) -> bool {
+        matches!(self.proto, ProtocolType::Sixel | ProtocolType::Iterm2)
+            && self.last_area.get() != Rect::default()
+    }
+
+    /// an animation frame came due and nothing else changed: every picture on screen is sampled
+    /// at this instant again and the ones whose frame advanced are written in place. the text, and
+    /// the layout behind it, stay as they are: an idle chat with a moving emote costs its frames.
+    pub fn animate(&self, out: &mut impl std::io::Write) -> std::io::Result<()> {
+        self.begin_frame();
+        let shown = self.blit.borrow().shown();
+        for (rect, key, plated, bg) in shown {
+            if self.frame(&key).is_some() {
+                self.queue_blit(rect, &key, plated, bg);
+            }
+        }
+        self.blit(self.last_area.get(), out)
+    }
+
     fn touch(&self, a: &Anim) {
         let t = self.lru.get() + 1;
         self.lru.set(t);
@@ -2052,6 +2074,46 @@ mod tests {
 
     /// tmux frees every picture on a row that an erase or line edit touches: the blank in front of a
     /// picture tmux keeps must be plain spaces, or the badge before it on the row is gone.
+    #[test]
+    fn an_animation_frame_alone_writes_only_the_picture_that_moved() {
+        use ratatui::style::Color;
+        assert!(
+            !EmoteStore::test_store(8, 16).animates_alone(),
+            "halfblocks are a widget: only a full draw moves them"
+        );
+        let mut s = EmoteStore::test_store(8, 16).test_flattening();
+        s.test_ready_sixel("u/Anim", &[1000, 1000]);
+        s.test_ready_sixel("u/Still", &[1000]);
+        assert!(!s.animates_alone(), "nothing drawn yet");
+        let full = |s: &EmoteStore| {
+            s.begin_frame();
+            for (x, key) in [(0, "u/Anim"), (4, "u/Still")] {
+                s.frame(key);
+                s.queue_blit(Rect::new(x, 0, 2, 2), key, false, Color::Reset);
+            }
+            let mut out = Vec::new();
+            s.blit(Rect::new(0, 0, 40, 10), &mut out).unwrap();
+            out
+        };
+        // a sixel's raster attributes, one per picture
+        let sixels = |out: &[u8]| String::from_utf8_lossy(out).matches("q\"").count();
+        assert_eq!(sixels(&full(&s)), 2);
+        assert!(s.animates_alone());
+        // the clock is half way into the animation's second frame
+        let Some(earlier) = s.start.checked_sub(Duration::from_millis(1500)) else {
+            return; // a machine up for under two seconds
+        };
+        s.start = earlier;
+        let mut out = Vec::new();
+        s.animate(&mut out).unwrap();
+        assert_eq!(sixels(&out), 1, "the one that moved");
+        assert!(s.next_flip_in().is_some(), "and the next flip is booked");
+        let mut out = Vec::new();
+        s.animate(&mut out).unwrap();
+        assert!(out.is_empty(), "nothing moved since");
+        assert_eq!(sixels(&full(&s)), 0, "both are still known to be on screen");
+    }
+
     #[test]
     fn a_picture_tmux_keeps_is_blanked_with_spaces_not_an_erase() {
         assert_eq!(blank_block(2, 1), "\x1b7  \x1b8");
