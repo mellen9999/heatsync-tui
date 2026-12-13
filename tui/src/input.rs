@@ -2382,13 +2382,15 @@ mod send_tests {
         let holds = |w: &str| std::fs::read_to_string(&hist).is_ok_and(|t| t.contains(w));
         let mut mock = crate::special::tests::app();
         assert!(matches!(mock.feed, Feed::Mock(_)));
-        // the same line a live app keeps, below; no other test types it
+        // the line a live app keeps, below; no other test types it
         type_line(&mut mock, "/help me");
         assert!(!holds("/help me"), "the demo keeps no history");
 
-        // a parallel save can replace the file between this save and the read: a few tries
+        // a parallel save can replace the file between this save and the read: a few tries. a line
+        // the same as the last one is not recorded again and saves nothing, so another comes first
         let (mut live, _rx) = app();
         let kept = (0..20).any(|_| {
+            type_line(&mut live, "/help help");
             type_line(&mut live, "/help me");
             holds("/help me")
         });
