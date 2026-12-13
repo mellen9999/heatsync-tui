@@ -138,12 +138,32 @@ fn resolve(token: &str, slug: &str) -> Result<u64, Fail> {
 }
 
 fn post(token: &str, id: u64, text: &str, reply: Option<&str>) -> Result<(), Fail> {
-    let r = agent()
+    let mut r = agent()
         .post(&format!("{API}/chat"))
         .header("Authorization", &format!("Bearer {token}"))
         .send_json(body(id, text, reply))
         .map_err(|_| Fail::Other)?;
-    classify(r.status().as_u16()).map_or(Ok(()), Err)
+    let status = r.status().as_u16();
+    // kick says in its own answer whether it took the line (small: a long one is not kick's)
+    let said = r
+        .body_mut()
+        .with_config()
+        .limit(64 * 1024)
+        .read_json::<Value>()
+        .unwrap_or(Value::Null);
+    landed(status, &said)
+}
+
+/// a 2xx that kick answers with `data.is_sent: false` is a line it did not take (filtered, muted, slow
+/// mode): not sent, however well the request went. no word on it is a line taken.
+fn landed(status: u16, said: &Value) -> Result<(), Fail> {
+    if let Some(f) = classify(status) {
+        return Err(f);
+    }
+    match said.pointer("/data/is_sent").and_then(Value::as_bool) {
+        Some(false) => Err(Fail::Other),
+        _ => Ok(()),
+    }
 }
 
 /// the chat POST body; a reply adds the parent's id.
@@ -174,5 +194,29 @@ mod tests {
         for st in [400, 403, 404, 429, 500, 503] {
             assert_eq!(classify(st), Some(Fail::Other), "{st}");
         }
+    }
+    #[test]
+    fn kick_saying_it_did_not_take_the_line_is_a_line_that_never_landed() {
+        let said = |s: &str| serde_json::from_str::<Value>(s).unwrap();
+        assert_eq!(
+            landed(
+                200,
+                &said(r#"{"data":{"is_sent":true,"message_id":"m1"},"message":"OK"}"#)
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            landed(
+                200,
+                &said(r#"{"data":{"is_sent":false,"message_id":""},"message":"OK"}"#)
+            ),
+            Err(Fail::Other)
+        );
+        // an answer that says nothing about it, or none, is a line taken
+        assert_eq!(landed(200, &said(r#"{"message":"OK"}"#)), Ok(()));
+        assert_eq!(landed(204, &Value::Null), Ok(()));
+        // and a refusal is still a refusal
+        assert_eq!(landed(401, &Value::Null), Err(Fail::Refused));
+        assert_eq!(landed(429, &Value::Null), Err(Fail::Other));
     }
 }
