@@ -91,6 +91,8 @@ your open channels and settings persist in `~/.config/heatsync/config`. it speak
 
 foot, mlterm, contour, xterm, kitty, ghostty, wezterm, st, alacritty and gnome terminal were each run, bare and around tmux where the table says so, and looked at (`scripts/term-matrix`). want names anyway? put `emotes=names` in `~/.config/heatsync/config`.
 
+tmux that draws sixel itself (foot around it) keeps 20 pictures at most, for every pane together: there the newest lines get the pictures, older lines show emote names, and badges are letters.
+
 no pictures where the table says pictures? `heatsync-tui diag` says what your terminal answered and why. `heatsync-tui --mock` shows what your terminal does, with no network.
 
 ## keys
