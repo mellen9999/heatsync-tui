@@ -84,6 +84,10 @@ pub fn run(args: &[String]) -> std::io::Result<()> {
     let mut cfg = config::load();
     cfg.lang = code.to_string();
     config::save(&cfg);
+    if let Some(why) = config::take_note() {
+        eprintln!("{why}");
+        std::process::exit(1);
+    }
     apply(code);
     println!("{}", trf("lang.set", &[("lang", i18n::current())]));
     Ok(())

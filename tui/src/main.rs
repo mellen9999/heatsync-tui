@@ -837,6 +837,11 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         drain_hs(&mut app);
         mutesync::drain(&mut app);
         drain_picker(&mut app);
+        // a settings file left alone, or a save that failed: said, not swallowed
+        if let Some(n) = config::take_note() {
+            app.status = Some(n);
+            woke = true;
+        }
         app.emote_list.drain();
         // the focused tab is on screen — whatever it holds is now seen.
         if let Some(ch) = app.channels.get_mut(app.focus) {

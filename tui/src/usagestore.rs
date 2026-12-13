@@ -47,7 +47,7 @@ pub(crate) fn load() -> Usage {
 pub(crate) fn write_atomic(p: &Path, text: &str) -> std::io::Result<()> {
     static N: AtomicU64 = AtomicU64::new(0);
     if let Some(dir) = p.parent() {
-        fs::create_dir_all(dir)?;
+        crate::config::make_dir(dir)?;
     }
     let tmp = p.with_extension(format!(
         "{}.{}.tmp",
@@ -64,6 +64,10 @@ pub(crate) fn write_atomic(p: &Path, text: &str) -> std::io::Result<()> {
     let done = (|| {
         let mut f = o.open(&tmp)?;
         f.write_all(text.as_bytes())?;
+        // a file that is already there keeps the mode its owner gave it
+        if let Ok(m) = fs::metadata(p) {
+            f.set_permissions(m.permissions())?;
+        }
         f.sync_all()?;
         drop(f);
         fs::rename(&tmp, p)

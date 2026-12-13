@@ -6,7 +6,7 @@
 use std::collections::VecDeque;
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use heatsync_core::{sanitize, Platform};
 use serde_json::{json, Value};
@@ -33,6 +33,8 @@ pub struct Log {
     path: Option<PathBuf>,
     /// appends since the file was last rewritten whole.
     dirty: usize,
+    /// the file is there but not readable text: rows stay in memory only and the file is left exactly as it is.
+    kept: bool,
 }
 
 fn plat_str(p: Platform) -> &'static str {
@@ -101,11 +103,15 @@ fn private(opts: &mut fs::OpenOptions) -> &mut fs::OpenOptions {
 impl Log {
     /// read the newest [`CAP`] rows from `path` (None = in-memory only).
     pub fn open(path: Option<PathBuf>) -> Log {
-        let mut rows: VecDeque<Mention> = path
-            .as_ref()
-            .and_then(|p| fs::read_to_string(p).ok())
-            .map(|t| t.lines().filter_map(from_line).collect())
-            .unwrap_or_default();
+        let (text, kept) = match path.as_deref().map(config::read_text) {
+            Some(config::Read::Text(t)) => (t, false),
+            Some(config::Read::Kept) => (String::new(), true),
+            _ => (String::new(), false),
+        };
+        if kept {
+            config::keep_note("mentions");
+        }
+        let mut rows: VecDeque<Mention> = text.lines().filter_map(from_line).collect();
         while rows.len() > CAP {
             rows.pop_front();
         }
@@ -113,6 +119,7 @@ impl Log {
             rows,
             path,
             dirty: 0,
+            kept,
         }
     }
 
@@ -134,7 +141,9 @@ impl Log {
             self.rows.pop_front();
         }
         self.dirty += 1;
-        let Some(p) = self.path.clone() else { return };
+        let Some(p) = self.path.clone().filter(|_| !self.kept) else {
+            return;
+        };
         if let Some(dir) = p.parent() {
             let _ = fs::create_dir_all(dir);
         }
@@ -157,29 +166,17 @@ impl Log {
         all.sort_by_key(|m| m.at); // stable: equal times keep arrival order
         let skip = all.len().saturating_sub(CAP);
         self.rows = all.into_iter().skip(skip).collect();
-        if let Some(p) = self.path.clone() {
-            if let Some(dir) = p.parent() {
-                let _ = fs::create_dir_all(dir);
-            }
+        if let Some(p) = self.path.clone().filter(|_| !self.kept) {
             self.rewrite(&p);
         }
     }
 
     /// atomically replace the file with just the retained rows.
-    fn rewrite(&mut self, p: &PathBuf) {
-        let tmp = p.with_extension("tmp");
+    fn rewrite(&mut self, p: &Path) {
         let body: String = self.rows.iter().map(|m| to_line(m) + "\n").collect();
-        let ok = private(
-            fs::OpenOptions::new()
-                .create(true)
-                .write(true)
-                .truncate(true),
-        )
-        .open(&tmp)
-        .and_then(|mut f| f.write_all(body.as_bytes()))
-        .is_ok();
-        if ok && fs::rename(&tmp, p).is_ok() {
-            self.dirty = 0;
+        match crate::usagestore::write_atomic(p, &body) {
+            Ok(()) => self.dirty = 0,
+            Err(e) => config::save_failed("mentions", &e),
         }
     }
 }
@@ -204,6 +201,39 @@ mod tests {
         let d = std::env::temp_dir().join(format!("hs-mentions-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d.join("mentions")
+    }
+
+    #[test]
+    fn a_log_that_is_not_text_is_left_as_it_is_and_still_serves_this_run() {
+        let p = scratch("kept");
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        let bad: &[u8] = b"{\"t\":\"old\"}\n\xff\xfe\n";
+        fs::write(&p, bad).unwrap();
+        let mut log = Log::open(Some(p.clone()));
+        assert_eq!(log.rows().count(), 0, "not read as a log");
+        log.push(m(1));
+        log.merge(vec![m(2)]);
+        assert_eq!(log.rows().count(), 2, "this run still shows its own");
+        assert_eq!(fs::read(&p).unwrap(), bad, "the file is untouched");
+        assert_eq!(fs::read_dir(p.parent().unwrap()).unwrap().count(), 1);
+        let _ = fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_rewrite_leaves_no_temp_file_and_two_logs_do_not_share_one() {
+        let p = scratch("rewrite");
+        let mut a = Log::open(Some(p.clone()));
+        let mut b = Log::open(Some(p.clone()));
+        for i in 0..CAP {
+            a.push(m(i));
+            b.push(m(i));
+        }
+        let names: Vec<_> = fs::read_dir(p.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("mentions")]);
+        let _ = fs::remove_dir_all(p.parent().unwrap());
     }
 
     #[test]

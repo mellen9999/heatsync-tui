@@ -2,7 +2,8 @@
 //! the tab-bar position for now. no toml dep — one key, hand-parsed.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use heatsync_core::Platform;
 
@@ -235,18 +236,96 @@ fn block_lines(blocks: &[(String, String)]) -> String {
 /// rewrite only the `block=` lines of the config, leaving the rest as it is.
 /// for changes that land off the main thread (the account pull).
 pub fn save_blocks(blocks: &[(String, String)]) {
-    let Some(p) = path() else { return };
-    let text = fs::read_to_string(&p).unwrap_or_default();
+    if let Some(p) = path() {
+        save_blocks_at(&p, blocks);
+    }
+}
+
+fn save_blocks_at(p: &Path, blocks: &[(String, String)]) {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let text = match read_text(p) {
+        Read::Text(t) => t,
+        Read::Missing => String::new(),
+        Read::Kept => return keep_note("config"),
+    };
     let mut out: String = text
         .lines()
         .filter(|l| !l.starts_with("block="))
         .map(|l| format!("{l}\n"))
         .collect();
     out.push_str(&block_lines(blocks));
-    if let Some(d) = p.parent() {
-        let _ = fs::create_dir_all(d);
+    write_file(p, "config", &out);
+}
+
+/// one writer at a time: the pull thread's `save_blocks` and the screen's `save` both rewrite the one file.
+static WRITING: Mutex<()> = Mutex::new(());
+
+/// the biggest settings or history file read: a real one is a few KB; anything past this is not ours.
+const MAX_READ: u64 = 1 << 20;
+
+/// a settings file as found on disk.
+pub(crate) enum Read {
+    Missing,
+    Text(String),
+    /// there, but not text this program can read (not utf-8, too big, a folder, no access): it is left
+    /// exactly as it is, never read as empty and never written over.
+    Kept,
+}
+
+pub(crate) fn read_text(p: &Path) -> Read {
+    match fs::metadata(p) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Read::Missing,
+        Ok(m) if m.is_file() && m.len() <= MAX_READ => match fs::read(p) {
+            Ok(b) => String::from_utf8(b).map_or(Read::Kept, Read::Text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Read::Missing,
+            Err(_) => Read::Kept,
+        },
+        _ => Read::Kept,
     }
-    let _ = fs::write(&p, out);
+}
+
+/// the settings folder and any folder above it that is missing; a folder made here is the owner's alone.
+pub(crate) fn make_dir(d: &Path) -> std::io::Result<()> {
+    let mut b = fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        b.mode(0o700);
+    }
+    b.create(d)
+}
+
+/// what the screen should tell the person the next time it looks (a file left alone, a save that failed).
+static NOTE: Mutex<Option<String>> = Mutex::new(None);
+
+fn note(text: String) {
+    *NOTE.lock().unwrap_or_else(|e| e.into_inner()) = Some(text);
+}
+
+/// said once, when a file was found unreadable at startup and again when something tries to save over it.
+pub(crate) fn keep_note(file: &str) {
+    note(heatsync_core::i18n::trf("config.kept", &[("file", file)]));
+}
+
+/// the one line waiting for the status bar, if any.
+pub fn take_note() -> Option<String> {
+    NOTE.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+/// write `text` to `p` through a temp file in the same folder, then rename it in: a crash or a full disk
+/// never leaves half a file. a failure is told to the person, not swallowed.
+fn write_file(p: &Path, file: &str, text: &str) {
+    if let Err(e) = crate::usagestore::write_atomic(p, text) {
+        save_failed(file, &e);
+    }
+}
+
+pub(crate) fn save_failed(file: &str, e: &std::io::Error) {
+    note(heatsync_core::i18n::trf(
+        "config.save_failed",
+        &[("file", file), ("why", &e.to_string())],
+    ));
 }
 
 /// `on` / `off` (or `true` / `false`, `1` / `0`); anything else is no answer.
@@ -432,15 +511,25 @@ pub fn unknown_emotes_value(text: &str) -> Option<String> {
 
 /// [`unknown_emotes_value`] for the config file as it is now.
 pub fn unknown_emotes_value_now() -> Option<String> {
-    unknown_emotes_value(&path().and_then(|p| fs::read_to_string(p).ok())?)
+    match read_text(&path()?) {
+        Read::Text(t) => unknown_emotes_value(&t),
+        _ => None,
+    }
 }
 
 pub fn load() -> Config {
-    parse(
-        &path()
-            .and_then(|p| fs::read_to_string(p).ok())
-            .unwrap_or_default(),
-    )
+    let Some(p) = path() else {
+        return parse("");
+    };
+    match read_text(&p) {
+        Read::Text(t) => parse(&t),
+        Read::Missing => parse(""),
+        // defaults for this run; a save checks the file again and never writes over it
+        Read::Kept => {
+            keep_note("config");
+            parse("")
+        }
+    }
 }
 
 /// the config file's text as settings; anything unclear keeps its default.
@@ -546,7 +635,7 @@ pub(crate) fn parse(text: &str) -> Config {
 /// text is printed.
 pub fn init_lang() {
     let mut setting = "auto".to_string();
-    if let Some(text) = path().and_then(|p| fs::read_to_string(p).ok()) {
+    if let Some(Read::Text(text)) = path().map(|p| read_text(&p)) {
         for l in text.lines() {
             if let Some(("lang", v)) = l.split_once('=').map(|(k, v)| (k.trim(), v)) {
                 setting = v.trim().to_string();
@@ -572,20 +661,31 @@ fn private_line(l: &str) -> bool {
 }
 
 pub fn load_history() -> Vec<String> {
-    let text = history_path()
-        .and_then(|p| fs::read_to_string(p).ok())
-        .unwrap_or_default();
+    let text = match history_path().map(|p| read_text(&p)) {
+        Some(Read::Text(t)) => t,
+        Some(Read::Kept) => {
+            keep_note("history");
+            String::new()
+        }
+        _ => String::new(),
+    };
     text.lines()
         .filter(|l| !l.trim().is_empty() && !private_line(l))
         .map(String::from)
         .collect()
 }
 
-/// best-effort, newest `HISTORY_CAP` only, owner-only file.
+/// newest `HISTORY_CAP` only, owner-only file.
 pub fn save_history(lines: &[String]) {
-    let Some(p) = history_path() else { return };
-    if let Some(d) = p.parent() {
-        let _ = fs::create_dir_all(d);
+    if let Some(p) = history_path() {
+        save_history_at(&p, lines);
+    }
+}
+
+fn save_history_at(p: &Path, lines: &[String]) {
+    // a history file that is not readable text is somebody's: left as it is
+    if matches!(read_text(p), Read::Kept) {
+        return keep_note("history");
     }
     let keep: Vec<&str> = lines
         .iter()
@@ -595,27 +695,23 @@ pub fn save_history(lines: &[String]) {
     let from = keep.len().saturating_sub(heatsync_core::edit::HISTORY_CAP);
     let mut out = keep[from..].join("\n");
     out.push('\n');
-    use std::io::Write;
-    let mut o = fs::OpenOptions::new();
-    o.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        o.mode(0o600);
-    }
-    if let Ok(mut f) = o.open(&p) {
-        let _ = f.write_all(out.as_bytes());
+    write_file(p, "history", &out);
+}
+
+/// persist the settings (creates the folder). a file that could not be read is left alone; a failed write
+/// is told.
+pub fn save(cfg: &Config) {
+    if let Some(p) = path() {
+        save_at(&p, cfg);
     }
 }
 
-/// best-effort persist (creates the dir). failures are non-fatal.
-pub fn save(cfg: &Config) {
-    if let Some(p) = path() {
-        if let Some(dir) = p.parent() {
-            let _ = fs::create_dir_all(dir);
-        }
-        let _ = fs::write(&p, render(cfg));
+fn save_at(p: &Path, cfg: &Config) {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    if matches!(read_text(p), Read::Kept) {
+        return keep_note("config");
     }
+    write_file(p, "config", &render(cfg));
 }
 
 /// the config file's text. only what differs from the default is written, except the keys the file pins
@@ -721,6 +817,80 @@ pub(crate) fn render(cfg: &Config) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("hs-config-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// not utf-8: a stray byte from an editor, a copy that went wrong
+    const BAD: &[u8] = b"tab_pos=left\ntimestamps=on\n\xff\xfe\n";
+
+    #[test]
+    fn a_settings_file_that_is_not_text_is_never_read_as_empty_or_saved_over() {
+        let d = scratch("kept");
+        let p = d.join("config");
+        fs::write(&p, BAD).unwrap();
+        assert!(matches!(read_text(&p), Read::Kept));
+        let mut cfg = parse("");
+        cfg.timestamps = true;
+        save_at(&p, &cfg);
+        save_blocks_at(&p, &[("k".into(), "n".into())]);
+        assert_eq!(fs::read(&p).unwrap(), BAD, "left exactly as it was");
+        assert_eq!(
+            fs::read_dir(&d).unwrap().count(),
+            1,
+            "no temp file left behind"
+        );
+        let h = d.join("history");
+        fs::write(&h, BAD).unwrap();
+        save_history_at(&h, &["hello".into()]);
+        assert_eq!(fs::read(&h).unwrap(), BAD);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_file_far_bigger_than_any_real_one_is_kept_too() {
+        let d = scratch("big");
+        let p = d.join("config");
+        fs::write(&p, vec![b'a'; MAX_READ as usize + 1]).unwrap();
+        assert!(matches!(read_text(&p), Read::Kept));
+        assert!(matches!(read_text(&d.join("nope")), Read::Missing));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_save_goes_through_a_temp_file_and_keeps_the_mode_it_found() {
+        let d = scratch("atomic");
+        let p = d.join("config");
+        fs::write(&p, "tab_pos=left\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&p, fs::Permissions::from_mode(0o640)).unwrap();
+        }
+        let mut cfg = parse("");
+        cfg.timestamps = true;
+        save_at(&p, &cfg);
+        assert!(fs::read_to_string(&p).unwrap().contains("timestamps=on"));
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 1, "no temp file left");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(&p).unwrap().permissions().mode() & 0o777,
+                0o640
+            );
+            let fresh = d.join("sub/config");
+            save_at(&fresh, &cfg);
+            let m = |q: &Path| fs::metadata(q).unwrap().permissions().mode() & 0o777;
+            assert_eq!(m(&fresh), 0o600, "a new file is the owner's alone");
+            assert_eq!(m(&d.join("sub")), 0o700, "so is a new folder");
+        }
+        let _ = fs::remove_dir_all(&d);
+    }
 
     fn file(lines: &[(&str, &str)]) -> std::collections::HashMap<String, String> {
         lines
