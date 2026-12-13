@@ -34,12 +34,20 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
             std::process::exit(2);
         }
     };
-    let (_plat, name) = split_channel(channel);
+    let (plat, name) = split_channel(channel);
+    // both go into the address as typed, so only their real shapes go: a channel's name, a plain date
+    if !heatsync_core::tablegs::value_ok(plat, name) || !is_date(date) {
+        eprintln!("{}", tr("cli.usage_log"));
+        std::process::exit(2);
+    }
     let from = format!("{date}T00:00:00Z");
     let to = format!("{date}T23:59:59Z");
+    // `kick:name` asks for kick's lines of that name; a bare name takes whatever the archive has
+    let only = channel.contains(':').then_some(plat);
+    let mine = |m: &&http::ArchiveMsg| only.is_none_or(|p| m.platform.eq_ignore_ascii_case(p.id()));
     match http::channel_log(name, &from, &to, 100) {
-        Some(page) if !page.results.is_empty() => {
-            for m in &page.results {
+        Some(page) if page.results.iter().any(|m| mine(&m)) => {
+            for m in page.results.iter().filter(mine) {
                 let who = m.display_name.as_deref().unwrap_or(&m.username);
                 println!("{}  {}: {}", short_ts(&m.timestamp), who, m.message);
             }
@@ -51,6 +59,19 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// `2026-12-12`: four digits, two, two.
+fn is_date(d: &str) -> bool {
+    let b = d.as_bytes();
+    b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                *c == b'-'
+            } else {
+                c.is_ascii_digit()
+            }
+        })
 }
 
 /// `heatsync search <query> [channel]`
@@ -525,8 +546,22 @@ fn plat_tag(p: Platform) -> &'static str {
 fn short_ts(ts: &str) -> &str {
     ts.split('T')
         .nth(1)
-        .map(|t| &t[..t.len().min(8)])
+        .map(|t| t.get(..8).unwrap_or(t))
         .unwrap_or(ts)
+}
+
+/// where `render-test` leaves its files: a new folder of its own in the temp dir. it must not exist yet, so
+/// a link planted at a guessable name is never written through (and there is no /tmp on windows).
+fn render_dir() -> std::io::Result<std::path::PathBuf> {
+    let d = std::env::temp_dir().join(format!("hs-render-test-{}", std::process::id()));
+    let mut b = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        b.mode(0o700);
+    }
+    b.create(&d)?;
+    Ok(d)
 }
 
 /// `heatsync render-test <base-url> [overlay-url…]` — VERIFICATION harness (not a
@@ -569,10 +604,11 @@ pub fn render_test(args: &[String]) -> std::io::Result<()> {
     } else {
         vec![0usize]
     };
+    let out = render_dir()?;
     for i in &idxs {
-        let p = format!("/tmp/emote_composite_{i}.png");
+        let p = out.join(format!("emote_composite_{i}.png"));
         if frames[*i].0.save(&p).is_ok() {
-            eprintln!("  composite frame {i} → {p}");
+            eprintln!("  composite frame {i} → {}", p.display());
         }
     }
     // run the REAL sizing + palette + encode path for an 8x16 cell terminal and
@@ -605,10 +641,12 @@ pub fn render_test(args: &[String]) -> std::io::Result<()> {
     let stable = encode_all(&picker, &canvases, w_cells);
 
     if let Some(first) = stable.first() {
-        std::fs::write("/tmp/emote.six", first)?;
+        let six = out.join("emote.six");
+        std::fs::write(&six, first)?;
         let wrapped = first.contains("tmux;");
         eprintln!(
-            "  sixel bytes → /tmp/emote.six ({} bytes){}",
+            "  sixel bytes → {} ({} bytes){}",
+            six.display(),
             first.len(),
             if wrapped {
                 " [tmux-wrapped — rerun with `env -u TMUX`]"
@@ -983,6 +1021,38 @@ fn paint_test(fb: crate::emote::fbdev::Framebuffer, xres: u32, yres: u32, line_l
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_timestamp_never_panics_the_clock_cut() {
+        assert_eq!(short_ts("2026-12-12T10:20:30.123Z"), "10:20:30");
+        assert_eq!(short_ts("2026-12-12T10:20"), "10:20");
+        // a cut that would land inside a character is not taken
+        assert_eq!(short_ts("2026-12-12T1234567é"), "1234567é");
+        assert_eq!(short_ts("no clock here"), "no clock here");
+    }
+
+    #[test]
+    fn the_log_date_is_a_plain_date_and_nothing_that_could_reach_the_address() {
+        assert!(is_date("2026-12-12"));
+        for bad in [
+            "",
+            "2026-12-1",
+            "2026/12/12",
+            "2026-12-12&limit=9",
+            "x026-12-12",
+            "２０２６-12-12",
+        ] {
+            assert!(!is_date(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn render_test_gets_a_folder_of_its_own_and_never_reuses_one() {
+        let d = render_dir().expect("a new folder");
+        assert!(d.starts_with(std::env::temp_dir()) && d.is_dir());
+        assert!(render_dir().is_err(), "a name already taken is refused");
+        let _ = std::fs::remove_dir(&d);
+    }
     use serde_json::{json, Value};
     use std::io::Read;
     use std::sync::{Arc, Mutex};
