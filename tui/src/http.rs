@@ -371,6 +371,9 @@ pub struct ArchiveMsg {
     /// the emotes the line carried: twitch's own (`{"twitch": {name: url}}`).
     #[serde(default)]
     pub emote_refs: Option<serde_json::Value>,
+    /// the platform message id of the line this one answers.
+    #[serde(default)]
+    pub reply_to_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -444,16 +447,53 @@ fn newest_url(channel: &str, platform: Platform, want: usize) -> String {
 /// a newest-first page as scrollback: this platform's rows only, oldest first, at most `want`,
 /// sanitized — archive content crosses the same trust boundary live chat does.
 fn scrollback(page: ArchivePage, platform: Platform, want: usize) -> Vec<heatsync_core::Message> {
+    let mut parents: Vec<Option<String>> = Vec::new();
     let mut rows: Vec<(String, heatsync_core::Message)> = page
         .results
         .into_iter()
         .filter(|r| r.platform == platform_q(platform))
         .take(want)
-        .map(|r| (r.username.to_ascii_lowercase(), archived(platform, r)))
-        .filter(|(_, m)| !m.user.is_empty() || !m.text.is_empty())
+        .filter_map(|mut r| {
+            let parent = r.reply_to_id.take();
+            let row = (r.username.to_ascii_lowercase(), archived(platform, r));
+            (!row.1.user.is_empty() || !row.1.text.is_empty()).then(|| {
+                parents.push(parent);
+                row
+            })
+        })
         .collect();
     wear_known_badges(&mut rows);
+    answer_replies(&mut rows, &parents);
     rows.into_iter().rev().map(|(_, m)| m).collect()
+}
+
+/// a history reply says what it answers, as a live one does: the parent's name and words when the
+/// page holds the parent, else the name it opens with (`@name`, as twitch writes a reply).
+/// `parents[i]` = the id row `i` answers.
+fn answer_replies(rows: &mut [(String, heatsync_core::Message)], parents: &[Option<String>]) {
+    let said: std::collections::HashMap<String, (String, String)> = rows
+        .iter()
+        .filter_map(|(_, m)| Some((m.id.clone()?, (m.user.clone(), m.text.clone()))))
+        .collect();
+    for ((_, m), parent) in rows.iter_mut().zip(parents) {
+        let Some(parent) = parent.as_deref().filter(|p| !p.is_empty()) else {
+            continue;
+        };
+        if let Some((who, text)) = said.get(parent) {
+            m.reply_to = Some(who.clone());
+            m.extra.reply_text.clone_from(text);
+        } else {
+            m.reply_to = m
+                .text
+                .strip_prefix('@')
+                .and_then(|t| {
+                    t.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                        .next()
+                })
+                .filter(|n| (1..=25).contains(&n.len()))
+                .map(str::to_string);
+        }
+    }
 }
 
 /// the archive kept some rows with no badges (older ones: null): such a row wears the badges its
@@ -1205,6 +1245,37 @@ mod tests {
         .unwrap();
         let m = archived(Platform::Twitch, bad);
         assert_eq!((m.color, m.emotes.is_none()), (None, true));
+    }
+
+    #[test]
+    fn a_history_reply_says_what_it_answers() {
+        let page: ArchivePage = serde_json::from_str(
+            r#"{"results":[
+            {"platform":"twitch","username":"c","message":"@ghost, yo","timestamp":"","message_id":"m3","reply_to_id":"gone"},
+            {"platform":"twitch","username":"b","message":"@Al sure","timestamp":"","message_id":"m2","reply_to_id":"m1"},
+            {"platform":"twitch","username":"al","display_name":"Al","message":"who's up","timestamp":"","message_id":"m1"},
+            {"platform":"twitch","username":"d","message":"plain @x","timestamp":"","message_id":"m0","reply_to_id":""}]}"#,
+        )
+        .unwrap();
+        let ms = scrollback(page, Platform::Twitch, 10);
+        let by = |id: &str| ms.iter().find(|m| m.id.as_deref() == Some(id)).unwrap();
+        assert_eq!(
+            (
+                by("m2").reply_to.as_deref(),
+                by("m2").extra.reply_text.as_str()
+            ),
+            (Some("Al"), "who's up")
+        );
+        // its parent not in the page: the name it opens with
+        assert_eq!(
+            (
+                by("m3").reply_to.as_deref(),
+                by("m3").extra.reply_text.as_str()
+            ),
+            (Some("ghost"), "")
+        );
+        assert_eq!(by("m1").reply_to, None);
+        assert_eq!(by("m0").reply_to, None);
     }
 
     #[test]
