@@ -371,7 +371,16 @@ impl People {
                 "noping" => _ = p.noping(rest),
                 "mute" | "smute" => {
                     let (name, until) = rest.rsplit_once(' ').unwrap_or((rest, "-"));
-                    p.mute(name, until.parse().ok());
+                    // only `-` means for good: a time that does not read is a line this app can't
+                    // read (a cut-short write, a hand edit) — kept as it is, never turned into a
+                    // mute that never ends
+                    match until {
+                        "-" => _ = p.mute(name, None),
+                        t => match t.parse() {
+                            Ok(at) => _ = p.mute(name, Some(at)),
+                            Err(_) => p.keep.push(l.to_owned()),
+                        },
+                    }
                 }
                 _ if !l.trim().is_empty() => p.keep.push(l.to_owned()),
                 _ => {}
@@ -408,6 +417,15 @@ impl People {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mute_with_a_time_that_does_not_read_is_kept_not_made_permanent() {
+        let p = People::parse("mute bob 17x1\nmute al -\nmute cy 99\n");
+        assert!(!p.is_muted(Platform::Twitch, "bob", 5));
+        assert!(p.is_muted(Platform::Twitch, "al", 5), "a dash is for good");
+        assert!(p.render().contains("mute bob 17x1\n"), "kept as written");
+        assert!(p.render().contains("mute al -\n"));
+    }
 
     #[test]
     fn a_person_is_kept_on_the_platform_they_were_met() {
