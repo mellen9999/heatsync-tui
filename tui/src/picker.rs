@@ -81,7 +81,7 @@ fn plat(s: &str) -> Option<Platform> {
     }
 }
 
-fn entry_of(s: &http::LiveStream) -> Option<Entry> {
+pub(crate) fn entry_of(s: &http::LiveStream) -> Option<Entry> {
     let platform = plat(&s.platform)?;
     let login = s
         .platform_usernames
@@ -393,7 +393,7 @@ pub fn compact(n: u64) -> String {
     }
 }
 
-fn clip(s: &str, w: usize) -> String {
+pub(crate) fn clip(s: &str, w: usize) -> String {
     let mut out = String::new();
     let mut used = 0;
     for c in s.chars() {
@@ -411,7 +411,7 @@ fn clip(s: &str, w: usize) -> String {
     out
 }
 
-fn tag(p: Platform) -> &'static str {
+pub(crate) fn tag(p: Platform) -> &'static str {
     match p {
         Platform::Twitch => "[T]",
         Platform::Kick => "[K]",

@@ -148,7 +148,8 @@ fn main() -> io::Result<()> {
     match args.first().map(String::as_str) {
         Some("log") => return cli::log(&args[1..]),
         Some("search") => return cli::search(&args[1..]),
-        Some("hot") | Some("top") => return cli::hot(&args[1..]),
+        Some("hot") => return cli::hot(&args[1..]),
+        Some("top") => return cli::top(&args[1..]),
         Some("probe") => return cli::probe(&args[1..]),
         Some("diag") => return cli::diag(&args[1..]),
         Some("render-test") => return cli::render_test(&args[1..]),

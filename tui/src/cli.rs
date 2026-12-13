@@ -238,6 +238,57 @@ fn walk_search(
     }
 }
 
+/// `heatsync top [n]` — the busiest live channels on twitch, kick and youtube, each with the name
+/// that opens it: `heatsync-tui <name>`.
+pub fn top(args: &[String]) -> std::io::Result<()> {
+    let n: u32 = args.first().and_then(|s| s.parse().ok()).unwrap_or(25);
+    let Some(streams) = http::live_top(n.clamp(1, 100)) else {
+        eprintln!("{}", tr("cli.request_failed"));
+        std::process::exit(1);
+    };
+    let rows: Vec<crate::picker::Entry> =
+        streams.iter().filter_map(crate::picker::entry_of).collect();
+    let width = std::io::stdout()
+        .is_terminal()
+        .then(|| crossterm::terminal::size().ok())
+        .flatten()
+        .map(|(w, _)| w as usize);
+    let name_w = rows
+        .iter()
+        .map(|e| e.spec().chars().count())
+        .max()
+        .unwrap_or(0)
+        .min(TOP_NAME_MAX);
+    for e in &rows {
+        println!("{}", top_row(e, name_w, width));
+    }
+    Ok(())
+}
+
+/// a longer name is cut in the listing, never padded past this
+const TOP_NAME_MAX: usize = 30;
+
+/// `[T] xqc   31k  just chatting · title`: the platform, the name that opens it, viewers, what is on.
+/// a youtube row opens by id, so the channel's own name leads its words. cut to `width` on a terminal.
+fn top_row(e: &crate::picker::Entry, name_w: usize, width: Option<usize>) -> String {
+    let spec = e.spec();
+    let pad = name_w.saturating_sub(spec.chars().count());
+    let viewers = e.viewers.map_or("-".to_string(), crate::picker::compact);
+    let info = match e.platform {
+        Platform::Youtube if e.display != e.name => format!("{} · {}", e.display, e.info),
+        _ => e.info.clone(),
+    };
+    let row = clean(&format!(
+        "{} {spec}{} {viewers:>6}  {info}",
+        crate::picker::tag(e.platform),
+        " ".repeat(pad)
+    ));
+    match width {
+        Some(w) => crate::picker::clip(&row, w),
+        None => row,
+    }
+}
+
 /// `heatsync hot [hours]` — hottest posts, with real heat scores.
 pub fn hot(args: &[String]) -> std::io::Result<()> {
     // Default 720h bounds the server-side scan only — the heat floor (12h
@@ -1264,6 +1315,32 @@ mod tests {
             .0,
             Walked::Nothing { since: None }
         );
+    }
+
+    #[test]
+    fn a_top_row_names_what_opens_the_channel_and_a_youtube_row_its_channel_too() {
+        let e = |v: serde_json::Value| {
+            crate::picker::entry_of(&serde_json::from_value(v).unwrap()).unwrap()
+        };
+        let kick = e(
+            serde_json::json!({"username": "n3on", "platform": "kick", "viewerCount": 53_000,
+            "category": "IRL", "title": "hi\u{1b}[2J there"}),
+        );
+        assert_eq!(
+            top_row(&kick, 12, None),
+            "[K] kick:n3on       53k  IRL · hi[2J there"
+        );
+        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let yt = e(
+            serde_json::json!({"username": uc.to_lowercase(), "displayName": "BIGTV",
+            "platform": "youtube", "channelId": uc, "viewerCount": 9, "title": "news"}),
+        );
+        assert_eq!(
+            top_row(&yt, 0, None),
+            format!("[Y] yt:{uc}      9  BIGTV · news")
+        );
+        // on a terminal the row is cut to its width
+        assert_eq!(top_row(&kick, 12, Some(20)).chars().count(), 20);
     }
 
     #[test]

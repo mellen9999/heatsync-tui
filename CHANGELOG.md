@@ -6,6 +6,7 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### new
 
+- `heatsync-tui top` lists the busiest live channels on twitch, kick and youtube, each with the name that opens it (`hot` stays the hottest heatsync posts)
 - emotes someone picked while sending from heatsync signed out (the extension or this app) show as pictures on their line, as they do on the site, and their name wears the heatsync mark
 - youtube: its own emoji and a channel's member emoji show as pictures instead of `:shortcut:` text, and a heatsync user's emotes show on youtube lines as they do on twitch and kick
 - the chat history a tab opens with shows each name in the colour it was said in (not one made up from the name), on twitch the sub emotes people used from other channels as pictures, and a reply shows what it answers above it, as live
