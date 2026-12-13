@@ -10,6 +10,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - inside tmux an emote no longer disappears when a line next to it changes
 - inside tmux the emotes you are typing (the preview and the `:` list) share tmux's picture limit with the chat, so older chat pictures don't drop out while you type
 - kick: the chat history a tab opens with shows its emotes as pictures, not as `[emote:…]` codes, and a reply's quote or a pinned message names them instead of showing the code
+- the chat history a tab opens with shows each name in the colour it was said in (not one made up from the name), and on twitch the sub emotes people used from other channels as pictures
 - the `o` list keeps a youtube stream the site knows only by its channel: picking it joins whatever that channel has live
 - youtube: a tab opened by video or channel id is labelled with the channel's name once the stream says it, and "connected" shows once with the name and title (not a bare line and then a second one); a new title on the same stream updates that line. a tab opened by @handle no longer drops the line that names the stream
 - emotes picked by someone sending from heatsync while signed out (the extension or this app) now show as pictures on their line, as they do on the site, and their name wears the heatsync mark

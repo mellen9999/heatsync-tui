@@ -1087,11 +1087,6 @@ pub fn twitch_native(tag: &str, text: &str) -> Vec<Emote> {
         let Some((id, pos)) = part.split_once(':') else {
             continue;
         };
-        // ids are alnum / `_` (v2 ids like `emotesv2_abc`) — anything else
-        // would smuggle path or query bits into the cdn url.
-        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-            continue;
-        }
         let Some((s, e)) = pos
             .split(',')
             .next()
@@ -1104,13 +1099,21 @@ pub fn twitch_native(tag: &str, text: &str) -> Vec<Emote> {
             continue;
         }
         let name: String = chars[s..=e].iter().collect();
-        let url = format!("https://static-cdn.jtvnw.net/emoticons/v2/{id}/default/dark/2.0");
-        push_ref(
-            &mut out,
-            msg_ref(&name, &url, "twitch", false).map(Emote::into_pick),
-        );
+        push_ref(&mut out, twitch_ref(&name, id));
     }
     out
+}
+
+/// twitch's own emote `id`, named `name` on a line: a pick drawn from twitch's cdn. None for an id
+/// that is not alnum / `_` (v2 ids like `emotesv2_abc`): anything else would smuggle path or query
+/// bits into the url.
+pub fn twitch_ref(name: &str, id: &str) -> Option<Emote> {
+    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return None;
+    }
+    let url = format!("https://static-cdn.jtvnw.net/emoticons/v2/{id}/default/dark/2.0");
+    msg_ref(name, &url, "twitch", false).map(Emote::into_pick)
 }
 
 /// kick's inline `[emote:ID:name]` tokens → the text with each token replaced

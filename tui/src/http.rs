@@ -365,6 +365,12 @@ pub struct ArchiveMsg {
     /// `[{name, version}]` — same shape the kick ws frames use.
     #[serde(default)]
     pub badges: Option<serde_json::Value>,
+    /// the name colour the line was said in.
+    #[serde(default)]
+    pub color: Option<String>,
+    /// the emotes the line carried: twitch's own (`{"twitch": {name: url}}`).
+    #[serde(default)]
+    pub emote_refs: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -506,13 +512,15 @@ pub fn origins(platform: Platform, channel: &str) -> Vec<(String, String)> {
 /// (when the row has one): that id is how history and the live copy of one
 /// message are told apart from two messages with the same words.
 fn archived(platform: Platform, r: ArchiveMsg) -> heatsync_core::Message {
-    use heatsync_core::{emote, proto::badges_from, sanitize};
+    use heatsync_core::{emote, proto, proto::badges_from, sanitize};
     let user = sanitize::clean(r.display_name.as_deref().unwrap_or(&r.username));
     let text = heatsync_core::dupe::strip(&sanitize::clean(&r.message)).to_string();
-    // kick writes its emotes into the words as `[emote:id:name]`: read as the live line is
+    // kick writes its emotes into the words as `[emote:id:name]`, twitch's ride beside them: read as
+    // the live line is, so a sub emote from another channel is a picture here too
     let (text, refs) = match platform {
         Platform::Kick => emote::kick_native(&text),
-        _ => (text, Vec::new()),
+        Platform::Twitch => (text, proto::archive_refs(r.emote_refs.as_ref())),
+        Platform::Youtube => (text, Vec::new()),
     };
     heatsync_core::Message {
         platform,
@@ -522,7 +530,12 @@ fn archived(platform: Platform, r: ArchiveMsg) -> heatsync_core::Message {
             user
         },
         text,
-        color: None,
+        // the colour it was said in, as live: not one made up from the name
+        color: r
+            .color
+            .as_deref()
+            .and_then(proto::hex_color)
+            .map(str::to_string),
         badges: badges_from(r.badges.as_ref()),
         id: r.message_id.filter(|i| !i.is_empty() && i.len() <= 128),
         gone: None,
@@ -1173,6 +1186,25 @@ mod tests {
         let t = archived(Platform::Twitch, row("twitch"));
         assert_eq!(t.text, "gg[emote:4148074:HYPERCLAP] ok");
         assert!(t.refs().is_empty());
+    }
+
+    #[test]
+    fn a_twitch_archive_row_keeps_its_colour_and_draws_the_twitch_emotes_it_carried() {
+        let row: ArchiveMsg = serde_json::from_str(
+            r##"{"platform":"twitch","username":"a","message":"kounarHit hi","timestamp":"2026-11-03T10:00:00Z",
+            "color":"#1E90FF","emote_refs":{"twitch":{"kounarHit":
+            "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_68f5/default/dark/2.0"}}}"##,
+        )
+        .unwrap();
+        let m = archived(Platform::Twitch, row);
+        assert_eq!(m.color.as_deref(), Some("#1E90FF"));
+        assert!(m.refs().get("kounarHit").is_some());
+        let bad: ArchiveMsg = serde_json::from_str(
+            r#"{"platform":"twitch","username":"a","message":"x","timestamp":"","color":"red;\u001b[0m"}"#,
+        )
+        .unwrap();
+        let m = archived(Platform::Twitch, bad);
+        assert_eq!((m.color, m.emotes.is_none()), (None, true));
     }
 
     #[test]

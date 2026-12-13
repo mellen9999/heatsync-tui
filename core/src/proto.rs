@@ -518,6 +518,23 @@ pub fn ticket_refs(body: &Value) -> Vec<Emote> {
     refs_from(body.get("refs"), emote::RefKind::Pick)
 }
 
+/// an archive row's record of the twitch emotes its line carried (`emote_refs`: `{"twitch": {name:
+/// url}}`), read as the live line's tag is: each picture is made again from its id, never fetched
+/// from the url as given, so a row can name nothing but a twitch emote.
+pub fn archive_refs(v: Option<&Value>) -> Vec<Emote> {
+    const CDN: &str = "https://static-cdn.jtvnw.net/emoticons/v2/";
+    let Some(map) = v.and_then(|v| v.get("twitch")).and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    map.iter()
+        .take(MAX_REFS)
+        .filter_map(|(name, url)| {
+            let id = url.as_str()?.strip_prefix(CDN)?.split('/').next()?;
+            emote::twitch_ref(name, id)
+        })
+        .collect()
+}
+
 /// most refs one message may carry — a hostile relay can't make us hold more.
 const MAX_REFS: usize = 64;
 
@@ -600,7 +617,7 @@ fn color_of(m: &Value) -> Option<String> {
 }
 
 /// `s` when it is `#rgb` or `#rrggbb` with real hex digits — three or six, never `#zzzzzz`.
-pub(crate) fn hex_color(s: &str) -> Option<&str> {
+pub fn hex_color(s: &str) -> Option<&str> {
     let digits = s.strip_prefix('#')?;
     (matches!(digits.len(), 3 | 6) && digits.bytes().all(|b| b.is_ascii_hexdigit())).then_some(s)
 }
@@ -2126,6 +2143,27 @@ mod tests {
             (l.extra.sid.as_str(), l.extra.said_ms),
             ("s-9", 1_700_000_000_123)
         );
+    }
+
+    #[test]
+    fn an_archive_rows_twitch_emotes_are_made_again_from_their_ids() {
+        let v = json!({"twitch": {
+            "kounarHit": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_68f5/default/dark/2.0",
+            "xqcL": "https://static-cdn.jtvnw.net/emoticons/v2/1035663/default/dark/2.0",
+            "Evil": "https://evil.example/emoticons/v2/1/default/dark/2.0",
+            "Sneaky": "https://static-cdn.jtvnw.net/emoticons/v2/1?x=/default/dark/2.0",
+            "two words": "https://static-cdn.jtvnw.net/emoticons/v2/2/default/dark/2.0"}});
+        let refs = archive_refs(Some(&v));
+        let names: Vec<&str> = refs.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["kounarHit", "xqcL"]);
+        assert_eq!(
+            refs[1].url,
+            "https://static-cdn.jtvnw.net/emoticons/v2/1035663/default/dark/2.0"
+        );
+        assert_eq!(refs[0].kind, emote::RefKind::Pick);
+        // kick's record (its tokens are in the words) and nothing at all read as none
+        assert!(archive_refs(Some(&json!({"emotes": [{"emote_id": "1"}]}))).is_empty());
+        assert!(archive_refs(None).is_empty());
     }
 
     #[test]
