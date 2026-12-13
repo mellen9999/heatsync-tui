@@ -518,12 +518,13 @@ fn build_live(
         channels.push(ch);
         emotes.push(EmoteSet::new().into());
         for (p, n) in tab {
-            // youtube has no emote API, and its archive is keyed by broadcaster
-            // name (we only know the video id) — both fetches would be dead calls.
+            // youtube has no emote api and no pins: those would be dead calls
             if *p != Platform::Youtube {
                 spawn_emote_fetch(&emote_tx, *p, n.clone());
-                spawn_history(&hist_tx, *p, n.clone());
                 spawn_pin(&pin_tx, *p, n.clone());
+            }
+            if feed::has_history(*p, n) {
+                spawn_history(&hist_tx, *p, n.clone());
             }
         }
     }

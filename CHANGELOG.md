@@ -18,6 +18,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - inside tmux the emotes you are typing (the preview and the `:` list) share tmux's picture limit with the chat, so older chat pictures don't drop out while you type
 - kick: the chat history a tab opens with shows its emotes as pictures, not as `[emote:…]` codes, and a reply's quote or a pinned message names them instead of showing the code
 - the `o` list keeps a youtube stream the site knows only by its channel: picking it joins whatever that channel has live, and shows the channel's name instead of its id
+- a youtube tab opened by channel id (as the `o` list opens them) starts with its recent chat, like twitch and kick tabs
 - the `o` list shows stream titles and names without control or text-direction characters
 - `search` reads on past days that hold no match instead of stopping at the first one, so a word said last week is found; on a terminal it shows how far back it has looked, its rows carry the date, and when it stops before the oldest day it says how far back it got
 - chat text loses the arabic letter mark, unicode line and paragraph breaks and the other invisible format characters, as it already lost the text-direction overrides

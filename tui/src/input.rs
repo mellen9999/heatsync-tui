@@ -652,10 +652,15 @@ pub(crate) fn start_sub(app: &App, p: Platform, n: &str) {
             channel: n.to_string(),
         });
     }
-    if p != Platform::Youtube && !matches!(app.feed, Feed::Mock(_)) {
+    if matches!(app.feed, Feed::Mock(_)) {
+        return;
+    }
+    if p != Platform::Youtube {
         spawn_emote_fetch(&app.emote_tx, p, n.to_string());
-        spawn_history(&app.hist_tx, p, n.to_string());
         spawn_pin(&app.pin_tx, p, n.to_string());
+    }
+    if crate::feed::has_history(p, n) {
+        spawn_history(&app.hist_tx, p, n.to_string());
     }
 }
 

@@ -69,6 +69,12 @@ pub(crate) struct Hist {
 /// open instead of an empty pane waiting for the feed to warm up. the room's
 /// heatsync sends and a twitch channel's stream start are asked for alongside,
 /// so none waits on another.
+/// the archive holds a room by its twitch or kick name, and a youtube one by its channel id: a youtube
+/// tab opened by video or @handle has no name the archive knows, so it asks for none.
+pub(crate) fn has_history(platform: Platform, name: &str) -> bool {
+    platform != Platform::Youtube || heatsync_core::ytname::channel_id(name)
+}
+
 pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String) {
     let tx = tx.clone();
     std::thread::spawn(move || {
@@ -1899,5 +1905,19 @@ mod tests {
         frame(&mut a, &tx, &kick_live("k9", "viewer", "hello"));
         let row = a.channels[KICK_TAB].messages.back().expect("the chat row");
         assert!(!row.extra.local);
+    }
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+
+    #[test]
+    fn a_youtube_tab_asks_for_history_only_when_it_is_opened_by_channel_id() {
+        assert!(has_history(Platform::Twitch, "xqc"));
+        assert!(has_history(Platform::Kick, "xqc"));
+        assert!(has_history(Platform::Youtube, "UClFe5TPbW1MVrOPpbNHTDoQ"));
+        assert!(!has_history(Platform::Youtube, "46rF9XLm4N0"));
+        assert!(!has_history(Platform::Youtube, "@pgl"));
     }
 }
