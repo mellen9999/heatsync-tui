@@ -1,5 +1,5 @@
 //! emote rendering: decode frames, cache, and draw into reserved cells across
-//! the terminal-graphics tier ladder (native / sixel / half-block / text).
+//! the terminal-graphics tier ladder (kitty / sixel / iterm2 / the linux console framebuffer / text names).
 
 pub mod blit;
 pub mod da1;

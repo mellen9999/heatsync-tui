@@ -833,8 +833,6 @@ fn heat_bar(heat: f64, width: usize) -> Line<'static> {
     ])
 }
 
-/// one `key label` footer hint: brand-colored key, dim label. every hint bar
-/// shows exactly ONE key per action — aliases stay out of the footer.
 /// "3 found", "1 found" or "no match".
 fn found_text(n: usize, searching: bool) -> String {
     match (searching, n) {
@@ -845,6 +843,8 @@ fn found_text(n: usize, searching: bool) -> String {
     }
 }
 
+/// one `key label` footer hint: brand-colored key, dim label. every hint bar
+/// shows exactly ONE key per action — aliases stay out of the footer.
 fn hint(k: &'static str, d: &'static str) -> [Span<'static>; 2] {
     [
         Span::styled(k, palette::HEAD),
@@ -852,10 +852,9 @@ fn hint(k: &'static str, d: &'static str) -> [Span<'static>; 2] {
     ]
 }
 
-/// live feed, no heatsync login: sends and mod tools won't work. the demo feed
-/// never needs one.
-/// nothing to send with: no heatsync login and no platform login on this machine either. a person who can
-/// send needs no reminder.
+/// a live feed with nothing to send with: no heatsync login and no platform login on this machine
+/// either, so sends and mod tools won't work. a person who can send needs no reminder, and the demo
+/// feed never needs one.
 fn logged_out_live(app: &App) -> bool {
     app.hs.is_none()
         && app.twitch_tx.is_none()
@@ -894,12 +893,13 @@ fn trim_hints(mut spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
     spans
 }
 
+/// cells of what comes before the cursor kept in view when the composer text follows it.
+const LEFT_OF_CURSOR: usize = 4;
+
 /// the composer line scrolled so the cursor cell stays on screen. a draft that runs past the edge shows
 /// its end; with the cursor moved back into it the end stays put until the cursor would leave the left
 /// side, then the text follows it, a few cells of what comes before kept in view. cells come off the
 /// front of the typed text only (spans from `from`); the cursor span is at `at`.
-const LEFT_OF_CURSOR: usize = 4;
-
 fn keep_cursor(
     spans: Vec<Span<'static>>,
     from: usize,

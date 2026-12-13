@@ -3,9 +3,9 @@
 //! truecolor on a truecolor terminal: `depth::settle` lowers every other frame to the
 //! nearest xterm-256 (the console tier has its own fold in `conpaint`).
 //! non-ansi colors allowed, exactly these and no others (a test pins the list):
-//! the twitch marker, the read-tab gray, a future [H] marker, and the brand's
-//! six dim row fills (olive, purple, navy, green, teal, dim red) — solid backgrounds
-//! for notification rows, never text colors.
+//! the twitch marker, the read-tab gray, the zebra stripe and the lighter gray the reply line
+//! wears on it, and the brand's six dim row fills (olive, purple, navy, green, teal, dim red) —
+//! solid backgrounds for notification rows, never text colors.
 
 use crate::zebra::STRIPE_PX;
 use heatsync_core::heat::{Hue, Look, Tier};
@@ -32,11 +32,11 @@ pub const HEAD: Style = Style::new().fg(Color::White).add_modifier(Modifier::BOL
 /// selection / mode tags / cursor block: inverse video.
 pub const SEL: Style = Style::new().add_modifier(Modifier::REVERSED);
 pub const TAG: Style = Style::new().add_modifier(Modifier::REVERSED.union(Modifier::BOLD));
-/// status messages, errors, pending.
-/// a line you sent that the room turned down.
-/// text past what the platform takes (composer)
+/// text past what the platform takes (composer).
 pub const OVER: Style = Style::new().fg(Color::Red);
+/// a line you sent that the room turned down.
 pub const SEND_REFUSED: Style = Style::new().fg(Color::Red);
+/// status messages, errors, pending.
 pub const WARN: Style = Style::new().fg(Color::Yellow);
 pub const WARN_BOLD: Style = Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD);
 /// blue is text-on-black only, never a background: the ping bar and the

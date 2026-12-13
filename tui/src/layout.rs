@@ -43,8 +43,6 @@ impl EmoteMode<'_> {
         }
     }
 
-    /// [`Self::square_cells`] for a big emote. `None` in text mode, where there
-    /// is nothing to enlarge.
     /// do pictures here need their own copy to sit on a stripe (the console)?
     pub(crate) fn needs_bg(&self) -> bool {
         match self {
@@ -55,6 +53,8 @@ impl EmoteMode<'_> {
         }
     }
 
+    /// [`Self::square_cells`] for a big emote. `None` in text mode, where there
+    /// is nothing to enlarge.
     pub(crate) fn big_square_cells(&self) -> Option<u16> {
         match self {
             EmoteMode::Term(s) => Some(s.big_square_cells()),
@@ -1031,10 +1031,6 @@ pub(crate) fn truecolor() -> bool {
     })
 }
 
-/// `#rrggbb` → terminal color. truecolor terminals get the exact rgb; anything
-/// else (linux vt, old xterms, DEC hardware) gets the nearest xterm-256 index —
-/// emitting 24-bit escapes at a terminal that can't parse them turns user
-/// colors into garbage instead of an approximation.
 /// a 24-bit colour as this terminal takes it: exact on truecolor, else the nearest of 256.
 pub(crate) fn rgb_color(rgb: u32) -> Color {
     let (r, g, b) = ((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8);
@@ -1045,6 +1041,10 @@ pub(crate) fn rgb_color(rgb: u32) -> Color {
     }
 }
 
+/// `#rrggbb` → terminal color. truecolor terminals get the exact rgb; anything
+/// else (linux vt, old xterms, DEC hardware) gets the nearest xterm-256 index —
+/// emitting 24-bit escapes at a terminal that can't parse them turns user
+/// colors into garbage instead of an approximation.
 fn parse_hex(hex: &str) -> Option<Color> {
     let h = hex.strip_prefix('#')?;
     if h.len() != 6 {

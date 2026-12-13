@@ -3,8 +3,9 @@
 //! draw. the render thread only ever blits already-built frames; a raid can't
 //! stall it.
 //!
-//! tier: ratatui-image auto-detects (sixel on foot, kitty where present, else
-//! half-blocks). we hand it decoded frames, so no image codecs pulled here.
+//! tier: ratatui-image auto-detects (sixel on foot, kitty where present). a terminal that offers
+//! only half-blocks gets text names instead (see `new`). we hand it decoded frames, so no image
+//! codecs pulled here.
 //!
 //! three properties this module is responsible for:
 //!   * DIMENSIONS — every emote is scaled to exactly its cell block in pixels and
@@ -232,7 +233,9 @@ impl EmoteStore {
     /// we ONLY run the stdin capability query on terminals we know will answer
     /// it. Picker's query spawns a reader thread that, on a terminal that never
     /// responds (linux tty, dumb ssh, plain xterm), lingers blocked on stdin and
-    /// steals our keypresses → a hang. env-gating sidesteps that entirely: any
+    /// steals our keypresses → a hang. so the environment names a terminal first; one that is
+    /// called xterm and nothing more is asked the bounded device-attributes question instead
+    /// (`da1`: one poll loop, no thread) and only a "sixel" answer lets the query run. any other
     /// terminal we can't positively identify as graphics-capable gets text mode.
     pub fn new() -> Option<EmoteStore> {
         if super::switch::names_only() {
@@ -1252,8 +1255,9 @@ fn resize_straight(src: &RgbaImage, nw: u32, nh: u32, filter: FilterType) -> Rgb
     out
 }
 
-/// alpha-composite an rgba frame onto black (premultiply), making it opaque so
-/// sixel renders no transparent fringe and each animation frame fully overwrites.
+/// alpha-composite an rgba frame onto black (premultiply), making it opaque. the app no longer
+/// draws sixel this way (see [`cut_out`]); `render-test` still measures it, so its numbers are of
+/// the old opaque pipeline.
 pub(crate) fn flatten_onto_black(img: &mut RgbaImage) {
     flatten_onto(img, [0, 0, 0]);
 }

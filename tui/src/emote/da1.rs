@@ -79,8 +79,8 @@ pub fn restore_if_asking() {
 
 /// write the query to `out`, read the answer from `input` for at most `wait`. only echo and line mode are
 /// off for the wait (signals stay on: a ctrl-c ends the program, and the handler puts the settings back
-/// first), and they are restored after with whatever is still unread dropped, so a late or stray byte is
-/// never read as a key. a fd that is not a terminal is left alone.
+/// first), and they are restored after with whatever has arrived and is still unread dropped, so a late
+/// or stray byte that came in time is never read as a key. a fd that is not a terminal is left alone.
 #[cfg(unix)]
 pub fn ask(input: i32, out: i32, wait: std::time::Duration) -> Ask {
     use std::sync::atomic::Ordering;
