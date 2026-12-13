@@ -80,15 +80,18 @@ your open channels and settings persist in `~/.config/heatsync/config`. it speak
 
 | terminal | emotes |
 |---|---|
-| foot | pictures (sixel) |
-| kitty, ghostty | pictures (kitty graphics), by protocol, not tested here |
-| wezterm, iterm2, mintty | pictures (iterm2 images), by protocol, not tested here |
-| mlterm, contour, st, vte ones like gnome terminal | pictures (sixel) when the terminal says it draws sixel, by protocol, not tested here |
-| tmux | pictures if the terminal around it is kitty, ghostty, wezterm, foot, mlterm or contour, and your tmux config has `set -g allow-passthrough on`; by protocol, not tested here |
+| foot, mlterm, contour | pictures (sixel) |
+| xterm | pictures (sixel) when it is started as a sixel terminal: `xterm -ti vt340` |
+| kitty, ghostty | pictures (kitty graphics) |
+| wezterm | pictures (iterm2 images) |
+| iterm2, mintty | pictures (iterm2 images), by protocol: they run on mac and windows and were not run here |
+| tmux | pictures when the terminal around it is foot, kitty, ghostty, wezterm or mlterm, with nothing to set: the app turns passthrough on for its own pane and puts it back when it quits. contour or xterm around tmux gets names |
 | the linux console, with no desktop running | pictures drawn straight to the screen. your user must be able to open `/dev/fb0` (on most systems that is the `video` group) |
-| any other terminal | names, each emote stays a word on the line |
+| st, alacritty, gnome terminal and the other vte ones, any other terminal | names, each emote stays a word on the line |
 
-no pictures on the linux console? `heatsync-tui diag` says whether it is on and why not. `heatsync-tui --mock` shows what your terminal does, with no network.
+foot, mlterm, contour, xterm, kitty, ghostty, wezterm, st, alacritty and gnome terminal were each run, bare and around tmux where the table says so, and looked at (`scripts/term-matrix`). want names anyway? put `emotes=names` in `~/.config/heatsync/config`.
+
+no pictures where the table says pictures? `heatsync-tui diag` says what your terminal answered and why. `heatsync-tui --mock` shows what your terminal does, with no network.
 
 ## keys
 

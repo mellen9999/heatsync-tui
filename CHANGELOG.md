@@ -2,6 +2,26 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## unreleased
+
+every picture mode was run in the real terminal and looked at: foot, kitty, ghostty, wezterm, xterm, mlterm and contour draw pictures; inside tmux foot, kitty, ghostty, wezterm and mlterm do; st, gnome terminal and alacritty keep names. the harness is `scripts/term-matrix`.
+
+### new
+
+- `emotes=names` in the config file keeps every emote a word on the line, whatever the terminal can draw (`emotes=pictures` or no line turns pictures back on). `heatsync-tui diag` says when it is the reason, and says so when the value is one it does not know
+- a terminal that only calls itself `xterm` is asked once at start what it draws (a bounded wait, nothing left in the input). one that says sixel gets pictures (`xterm -ti vt340`, mlterm); one that says no, or says nothing, keeps the names. `diag` says what it heard
+- sixel pictures keep their see-through pixels: the row's colour shows behind an emote instead of a black box
+
+### fixes
+
+- kitty and ghostty: text on a line with a picture was skipped, and old text showed through after a scroll. a picture is now one-column cells the screen diff can step over
+- wezterm: pictures were drawn twice or a cell off, with old text beside them, and stood still. they are placed after the text like sixel, and they move
+- inside tmux the terminal around it is read from what it answered tmux, so wezterm (plain `xterm-256color` there) gets pictures
+- contour draws sixel, not kitty (it has no unicode placeholders, so a kitty picture was a row of empty boxes). around tmux it gets names, where its pictures landed over the status bar
+- inside tmux the app no longer leaves `allow-passthrough on` on its pane: the pane's own value is put back on every way out, an early error included
+- a terminal with no 24-bit colour never gets a 24-bit escape for a picture's background
+- no dark ring around a sixel emote on a light theme, and no trail behind a moving one inside tmux
+
 ## 0.16.0 - 2026-12-12
 
 `heatsync-core` moves to 0.16.0 with it.
