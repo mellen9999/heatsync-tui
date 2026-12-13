@@ -41,9 +41,11 @@ pub fn parse(line: &str, last_id_of: impl Fn(&str) -> Option<String>) -> Option<
         "timeout" => Some(match first.and_then(login) {
             Some(u) => match it.next().map(secs) {
                 None => Parsed::Run(ModAction::Timeout(600), u),
-                Some(Some(s)) => Parsed::Run(ModAction::Timeout(s), u),
+                Some(Dur::Secs(s)) => Parsed::Run(ModAction::Timeout(s), u),
+                // a length past twitch's limit (or zero) is said, never quietly turned into ten minutes
+                Some(Dur::OutOfRange) => Parsed::Usage(tr("input.timeout_limit")),
                 // a word that isn't a duration is the start of the reason
-                Some(None) => Parsed::Run(ModAction::Timeout(600), u),
+                Some(Dur::NotOne) => Parsed::Run(ModAction::Timeout(600), u),
             },
             None => Parsed::Usage(tr("input.usage_timeout")),
         }),
@@ -66,20 +68,36 @@ fn login(s: &str) -> Option<String> {
         .then_some(s)
 }
 
-/// `600`, `90s`, `10m`, `2h`, `1d` → seconds, 1..=14 days.
-fn secs(s: &str) -> Option<u32> {
+/// what a word after the user is: a length in seconds, a length twitch would refuse, or not a length.
+enum Dur {
+    Secs(u32),
+    OutOfRange,
+    NotOne,
+}
+
+/// `600`, `90s`, `10m`, `2h`, `1d` → seconds, 1..=14 days. digits with a unit (or none) are a length, so
+/// `99d` and `0` are out of range, where `spamming` is just the start of the reason.
+fn secs(s: &str) -> Dur {
     let s = s.to_lowercase();
-    let (num, mult) = match s.chars().last()? {
+    let Some(last) = s.chars().last() else {
+        return Dur::NotOne;
+    };
+    let (num, mult) = match last {
         'm' => (&s[..s.len() - 1], 60),
         'h' => (&s[..s.len() - 1], 3600),
         'd' => (&s[..s.len() - 1], 86400),
         's' => (&s[..s.len() - 1], 1),
         c if c.is_ascii_digit() => (&s[..], 1),
-        _ => return None,
+        _ => return Dur::NotOne,
     };
-    let n: u32 = num.parse().ok()?;
-    n.checked_mul(mult)
+    if num.is_empty() || !num.bytes().all(|b| b.is_ascii_digit()) {
+        return Dur::NotOne;
+    }
+    num.parse::<u32>()
+        .ok()
+        .and_then(|n| n.checked_mul(mult))
         .filter(|v| (1..=MAX_TIMEOUT).contains(v))
+        .map_or(Dur::OutOfRange, Dur::Secs)
 }
 
 /// platform message ids are uuids: 8-4-4-4-12 hex.
@@ -148,13 +166,21 @@ mod tests {
             t("/timeout a spamming"),
             Some(Parsed::Run(ModAction::Timeout(600), "a".into()))
         );
-        // past twitch's 14-day cap or zero: a plain default, never an absurd value
+        // past twitch's 14-day cap, zero, or too big to count: the limit is said, nothing is sent
+        for len in ["99d", "15d", "0", "0m", "99999999999", "999999999d"] {
+            assert_eq!(
+                t(&format!("/timeout a {len}")),
+                Some(Parsed::Usage(tr("input.timeout_limit"))),
+                "{len}"
+            );
+        }
         assert_eq!(
-            t("/timeout a 99d"),
-            Some(Parsed::Run(ModAction::Timeout(600), "a".into()))
+            t("/timeout a 14d"),
+            Some(Parsed::Run(ModAction::Timeout(14 * 86400), "a".into()))
         );
+        // a word with digits in it that is not a length is still the reason
         assert_eq!(
-            t("/timeout a 0"),
+            t("/timeout a 2fast"),
             Some(Parsed::Run(ModAction::Timeout(600), "a".into()))
         );
         assert!(matches!(t("/timeout"), Some(Parsed::Usage(_))));
