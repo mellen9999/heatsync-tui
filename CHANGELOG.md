@@ -23,6 +23,8 @@ what changed in each release, newest first. the release workflow copies the sect
 - `search` reads on past days that hold no match instead of stopping at the first one, so a word said last week is found; on a terminal it shows how far back it has looked, its rows carry the date, and when it stops before the oldest day it says how far back it got
 - chat text loses the arabic letter mark, unicode line and paragraph breaks and the other invisible format characters, as it already lost the text-direction overrides
 - `log`, `search` and `hot` print chat text without the control characters a chatter could type into it
+- `log`, `search`, `top` and the other printing commands end quietly when piped into something that stops reading (`| head`), instead of printing a panic about a broken pipe
+- `log <channel>` with no date prints the channel's newest lines
 - youtube: a tab opened by video or channel id is labelled with the channel's name once the stream says it, and "connected" shows once with the name and title (not a bare line and then a second one); a new title on the same stream updates that line. a tab opened by @handle no longer drops the line that names the stream
 - a picture that failed to load (a network blip, a laptop waking) is asked for again after 20 seconds, then 2 and 10 minutes, instead of staying a word for the whole session, and the global emotes are asked for again when the first ask finds none
 - a `kill` or a closed window in the moment the app takes the screen no longer leaves the terminal raw and on the other screen

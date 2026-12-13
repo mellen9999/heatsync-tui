@@ -543,14 +543,18 @@ pub fn recent(
     platform: Platform,
     want: usize,
 ) -> Option<Vec<heatsync_core::Message>> {
-    let page: ArchivePage = agent()
+    Some(scrollback(newest(channel, platform, want)?, platform, want))
+}
+
+/// a room's newest archived rows on one platform, newest first, as the archive gives them.
+pub fn newest(channel: &str, platform: Platform, want: usize) -> Option<ArchivePage> {
+    agent()
         .get(&newest_url(channel, platform, want))
         .call()
         .ok()?
         .body_mut()
         .read_json()
-        .ok()?;
-    Some(scrollback(page, platform, want))
+        .ok()
 }
 
 /// which of a room's lines went out through heatsync, each with its send id (`/api/chat/origins`):

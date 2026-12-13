@@ -80,6 +80,16 @@ pub fn install() {
     }
 }
 
+/// a command that only prints (`log`, `search`, `top`…) ends quietly when what reads it stops, as
+/// `| head` does, the way other unix tools do, instead of panicking on the broken pipe. sockets
+/// are not touched by it: std sends with MSG_NOSIGNAL (SO_NOSIGPIPE on macos).
+pub fn quiet_pipe() {
+    #[cfg(unix)]
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+}
+
 pub fn login_phase() {
     STATE.store(LOGIN, Ordering::SeqCst);
 }

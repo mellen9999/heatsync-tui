@@ -26,10 +26,11 @@ fn split_channel(tok: &str) -> (Platform, &str) {
     }
 }
 
-/// `heatsync log <channel> <YYYY-MM-DD>`
+/// `heatsync log <channel> [YYYY-MM-DD]`: a day's first lines, or with no date the newest ones.
 pub fn log(args: &[String]) -> std::io::Result<()> {
     let (channel, date) = match args {
-        [c, d, ..] => (c.as_str(), d.as_str()),
+        [c] => (c.as_str(), None),
+        [c, d, ..] => (c.as_str(), Some(d.as_str())),
         _ => {
             eprintln!("{}", tr("cli.usage_log"));
             std::process::exit(2);
@@ -37,10 +38,29 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
     };
     let (plat, name) = split_channel(channel);
     // both go into the address as typed, so only their real shapes go: a channel's name, a plain date
-    if !heatsync_core::tablegs::value_ok(plat, name) || !is_date(date) {
+    if !heatsync_core::tablegs::value_ok(plat, name) || date.is_some_and(|d| !is_date(d)) {
         eprintln!("{}", tr("cli.usage_log"));
         std::process::exit(2);
     }
+    let Some(date) = date else {
+        // the room's newest lines, oldest first; they can span days, so each carries its date
+        match http::newest(name, plat, 100) {
+            Some(page) if !page.results.is_empty() => {
+                for m in page.results.iter().rev() {
+                    println!("{}", dated_row(m));
+                }
+            }
+            Some(_) => eprintln!(
+                "{}",
+                trf("cli.no_matches", &[("query", &format!("{name:?}"))])
+            ),
+            None => {
+                eprintln!("{}", tr("cli.request_failed"));
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    };
     let from = format!("{date}T00:00:00Z");
     let to = format!("{date}T23:59:59Z");
     // `kick:name` asks for kick's lines of that name; a bare name takes whatever the archive has
@@ -74,14 +94,28 @@ fn log_row(m: &http::ArchiveMsg) -> String {
     ))
 }
 
+/// the newest lines of a room can span days, so each carries its date as well as the time.
+fn dated_row(m: &http::ArchiveMsg) -> String {
+    let who = m.display_name.as_deref().unwrap_or(&m.username);
+    clean(&format!("{}  {}: {}", stamp(&m.timestamp), who, m.message))
+}
+
+/// `2026-12-13 10:20:30` from the archive's instant; the date is left out when it is not one.
+fn stamp(ts: &str) -> String {
+    let day = ts.get(..10).filter(|d| is_date(d));
+    format!(
+        "{}{}",
+        day.map(|d| format!("{d} ")).unwrap_or_default(),
+        short_ts(ts)
+    )
+}
+
 /// a search spans days, so its rows carry the date as well as the time.
 fn search_row(m: &http::ArchiveMsg) -> String {
     let who = m.display_name.as_deref().unwrap_or(&m.username);
-    let day = m.timestamp.get(..10).filter(|d| is_date(d));
     clean(&format!(
-        "{}{}  [{}/{}] {}: {}",
-        day.map(|d| format!("{d} ")).unwrap_or_default(),
-        short_ts(&m.timestamp),
+        "{}  [{}/{}] {}: {}",
+        stamp(&m.timestamp),
         m.platform,
         m.channel,
         who,
@@ -1396,7 +1430,7 @@ mod tests {
             "heat": 1.0, "max_heat": 2.0,
         }))
         .unwrap();
-        for out in [log_row(&m), search_row(&m), hot_row(&hot)] {
+        for out in [log_row(&m), dated_row(&m), search_row(&m), hot_row(&hot)] {
             assert!(
                 !out.chars().any(|c| c.is_control() || c == '\u{202e}'),
                 "{out:?}"
@@ -1406,6 +1440,10 @@ mod tests {
         assert_eq!(
             log_row(&m),
             "10:20:30  a[5mb: hi]52;c;cm0gLXJm[2J31mtherenext"
+        );
+        assert_eq!(
+            dated_row(&m),
+            "2026-12-12 10:20:30  a[5mb: hi]52;c;cm0gLXJm[2J31mtherenext"
         );
     }
 

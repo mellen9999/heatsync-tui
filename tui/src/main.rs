@@ -145,7 +145,27 @@ fn main() -> io::Result<()> {
     config::init_lang();
     intr::install();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.first().map(String::as_str) {
+    let first = args.first().map(String::as_str);
+    let prints = [
+        "log",
+        "search",
+        "hot",
+        "top",
+        "probe",
+        "diag",
+        "render-test",
+        "status",
+        "lang",
+        "--version",
+        "-V",
+        "--help",
+        "-h",
+        "help",
+    ];
+    if first.is_some_and(|a| prints.contains(&a)) {
+        intr::quiet_pipe();
+    }
+    match first {
         Some("log") => return cli::log(&args[1..]),
         Some("search") => return cli::search(&args[1..]),
         Some("hot") => return cli::hot(&args[1..]),
