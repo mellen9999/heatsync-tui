@@ -38,8 +38,8 @@ const PASTE_MAX: usize = 2000;
 
 /// text pasted into the terminal (bracketed paste, so it arrives whole and not as keystrokes). it goes
 /// into the box as text: line breaks and tabs become one space, other control characters go, nothing is
-/// sent and no key in it does anything. only the composer and the search box take text; anywhere else
-/// a paste is dropped, never read as commands.
+/// sent and no key in it does anything. the composer, the search box, the `o` box and a channel being
+/// renamed take text; anywhere else a paste is dropped, never read as commands.
 pub(crate) fn paste(app: &mut App, text: &str) {
     let mut flat = String::new();
     for c in text.chars().take(PASTE_MAX) {
@@ -72,6 +72,14 @@ pub(crate) fn paste(app: &mut App, text: &str) {
                 ch.view = None;
             }
         }
+        // the `o` box and a channel being renamed take a pasted name or channel address
+        InputMode::Pick => {
+            if let Some(p) = app.picker.as_mut() {
+                p.filter.push_str(flat.trim());
+                p.cursor = 0;
+            }
+        }
+        InputMode::SlotEdit(_) => app.input.push_str(flat.trim()),
         _ => {}
     }
 }
@@ -2300,6 +2308,18 @@ mod send_tests {
         // the cursor is after what was pasted, so typing goes on from there
         paste(&mut a, "x");
         assert!(a.line.text().ends_with("three x"));
+    }
+
+    #[test]
+    fn a_channel_address_pasted_into_the_o_box_lands_in_its_filter() {
+        let mut a = crate::special::tests::app();
+        a.mode = InputMode::Pick;
+        a.picker = Some(crate::picker::Picker::new(None, false));
+        paste(&mut a, " https://www.twitch.tv/xqc\n");
+        assert_eq!(
+            a.picker.as_ref().unwrap().filter,
+            "https://www.twitch.tv/xqc"
+        );
     }
 
     #[test]
