@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use super::fbpack::{pack_image, Format, PackedFrame};
 use super::render::{
-    aspect_for, composite_frames, fit_center, flatten_onto, is_zebra_key, split_big, subsample,
-    width_cells_in, MAX_FRAMES, MIN_DELAY_MS,
+    aspect_for, composite_frames, fit_center, flatten_onto, frame_in, is_zebra_key, split_big,
+    subsample, width_cells_in, MAX_FRAMES, MIN_DELAY_MS,
 };
 
 pub struct FbFrame {
@@ -92,16 +92,5 @@ fn build(cw: u16, ch: u16, fmt: &Format, key: &str) -> Option<Anim> {
 
 /// the frame showing at `now_ms` and how many ms until it flips.
 pub fn frame_at(frames: &[FbFrame], now_ms: u64, total_ms: u64) -> (usize, u64) {
-    if frames.len() <= 1 || total_ms == 0 {
-        return (0, u64::MAX);
-    }
-    let mut t = now_ms % total_ms;
-    for (i, f) in frames.iter().enumerate() {
-        let d = f.delay_ms.max(MIN_DELAY_MS) as u64;
-        if t < d {
-            return (i, d - t);
-        }
-        t -= d;
-    }
-    (0, 1)
+    frame_in(frames.iter().map(|f| f.delay_ms), now_ms, total_ms)
 }

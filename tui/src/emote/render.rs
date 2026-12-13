@@ -1156,12 +1156,22 @@ fn graphics_capable_env() -> bool {
 /// ms remain before it flips. `(0, u64::MAX)` for a static image — nothing to
 /// schedule.
 fn frame_at(frames: &[FrameProto], now_ms: u64, total_ms: u64) -> (usize, u64) {
-    if frames.len() <= 1 || total_ms == 0 {
+    frame_in(frames.iter().map(|f| f.delay_ms), now_ms, total_ms)
+}
+
+/// [`frame_at`] over bare delays: the one copy of the cumulative-delay window, for every tier's
+/// frame type and for the layer sampler.
+pub(crate) fn frame_in(
+    delays: impl ExactSizeIterator<Item = u32>,
+    now_ms: u64,
+    total_ms: u64,
+) -> (usize, u64) {
+    if delays.len() <= 1 || total_ms == 0 {
         return (0, u64::MAX);
     }
     let mut t = now_ms % total_ms;
-    for (i, f) in frames.iter().enumerate() {
-        let d = f.delay_ms.max(MIN_DELAY_MS) as u64;
+    for (i, d) in delays.enumerate() {
+        let d = d.max(MIN_DELAY_MS) as u64;
         if t < d {
             return (i, d - t);
         }
@@ -1365,25 +1375,11 @@ fn alpha_over(base: &mut RgbaImage, over: &RgbaImage) {
 /// which frame of a decoded layer is showing at `t_ms` (cumulative-delay window,
 /// looping) — lets overlay layers be sampled against the driver's timeline.
 fn sample_frame(frames: &[decode::Frame], t_ms: u64) -> usize {
-    if frames.len() <= 1 {
-        return 0;
-    }
     let total: u64 = frames
         .iter()
         .map(|f| f.delay_ms.max(MIN_DELAY_MS) as u64)
         .sum();
-    if total == 0 {
-        return 0;
-    }
-    let mut t = t_ms % total;
-    for (i, f) in frames.iter().enumerate() {
-        let d = f.delay_ms.max(MIN_DELAY_MS) as u64;
-        if t < d {
-            return i;
-        }
-        t -= d;
-    }
-    0
+    frame_in(frames.iter().map(|f| f.delay_ms), t_ms, total).0
 }
 
 /// emote CDNs serve fixed size tiers and the emote set hands us the smallest
@@ -2373,6 +2369,16 @@ mod tests {
         assert_eq!(frame_at(&f, 40, 300), (0, 60));
         assert_eq!(frame_at(&f, 150, 300), (1, 50));
         assert_eq!(frame_at(&f, 300, 300), (0, 100)); // loops
+    }
+
+    #[test]
+    fn the_window_over_bare_delays_floors_a_zero_delay_like_every_tier() {
+        // 0 ms counts as MIN_DELAY_MS: 20 + 100 = 120 in all
+        let d = [0u32, 100];
+        assert_eq!(frame_in(d.iter().copied(), 10, 120), (0, 10));
+        assert_eq!(frame_in(d.iter().copied(), 20, 120), (1, 100));
+        assert_eq!(frame_in(d.iter().copied(), 130, 120), (0, 10));
+        assert_eq!(frame_in([5u32].into_iter(), 99, 20), (0, u64::MAX));
     }
 
     #[test]
