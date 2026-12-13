@@ -414,9 +414,15 @@ mod tests {
         let known: BTreeSet<&str> = en().into_iter().map(|(k, _)| k).collect();
         let areas: BTreeSet<&str> = known.iter().filter_map(|k| k.split('.').next()).collect();
         let mut used = BTreeSet::new();
-        for dir in ["core/src", "tui/src"] {
-            for f in std::fs::read_dir(root.join(dir)).unwrap().flatten() {
+        // every .rs under both trees, subfolders included (input/, emote/, …)
+        let mut dirs = vec![root.join("core/src"), root.join("tui/src")];
+        while let Some(dir) = dirs.pop() {
+            for f in std::fs::read_dir(dir).unwrap().flatten() {
                 let p = f.path();
+                if p.is_dir() {
+                    dirs.push(p);
+                    continue;
+                }
                 if p.extension().is_none_or(|e| e != "rs") || p.ends_with("i18n.rs") {
                     continue;
                 }

@@ -146,8 +146,10 @@ mod tests {
 
     /// the chars `normal_key` matches with `KeyCode::Char('…')`, read from its source.
     fn handled_chars() -> BTreeSet<char> {
-        let src = include_str!("./input.rs");
-        let start = src.find("fn normal_key(").expect("normal_key in input.rs");
+        let src = include_str!("./input/mod.rs");
+        let start = src
+            .find("fn normal_key(")
+            .expect("normal_key in input/mod.rs");
         // the function ends at the first closing brace in column 0
         let end = start + src[start..].find("\n}\n").expect("normal_key ends");
         let body = &src[start..end];
@@ -206,7 +208,7 @@ mod tests {
             for part in k.split(' ') {
                 let ok = match part {
                     "space" => handled.contains(&' '),
-                    "enter" => include_str!("./input.rs")
+                    "enter" => include_str!("./input/mod.rs")
                         .contains("KeyCode::Enter => {\n            special::enter"),
                     "alt+1-9" => true,
                     // the three keys of the message cursor (spelled `v c`, `v Y`, `v L`) are driven on a
@@ -214,8 +216,8 @@ mod tests {
                     "c" => in_the_cursor('c').0 == crate::app::InputMode::Card,
                     "Y" => in_the_cursor('Y').1.as_deref() == Some(tr("copy.name")),
                     "L" => in_the_cursor('L').1.as_deref() == Some(tr("copy.link")),
-                    "pgup" => include_str!("./input.rs").contains("KeyCode::PageUp =>"),
-                    "pgdn" => include_str!("./input.rs").contains("KeyCode::PageDown =>"),
+                    "pgup" => include_str!("./input/mod.rs").contains("KeyCode::PageUp =>"),
+                    "pgdn" => include_str!("./input/mod.rs").contains("KeyCode::PageDown =>"),
                     p if p.starts_with("ctrl+") => handled.contains(&p.chars().last().unwrap()),
                     p if p.chars().count() == 1 => handled.contains(&p.chars().next().unwrap()),
                     other => panic!("unknown key spelling {other}"),

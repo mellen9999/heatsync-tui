@@ -1,0 +1,631 @@
+//! sending a line: which platform leg, through which login, and what comes back.
+
+use super::lists::open_emotes;
+use super::modrun::{last_id_of, mod_room, run_mod};
+use super::tabs::{open_channel, part_channel};
+use super::Flow;
+use crate::app::{App, Feed};
+use crate::save_state;
+use crate::{hsauth, modcmd, net, special, talk};
+use crossterm::event::{KeyCode, KeyModifiers};
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::slash;
+use heatsync_core::{Message, Platform};
+
+/// enter in the composer. a leading `/` is a command — ours are handled here,
+/// everything else (mod actions, /me) goes to the platform verbatim.
+pub(super) fn send_focused(app: &mut App) -> Flow {
+    let reply = app.reply.as_ref().map(|(id, _)| id.clone());
+    // only a line that goes out as chat takes the reply target with it; a command that sends
+    // nothing (`/help`, `/join`) leaves it where it was
+    let chat = matches!(slash::parse(&app.line.text()), slash::Cmd::Send(_));
+    let flow = send_line(app, reply);
+    // the line went (the composer emptied) — the reply went with it.
+    if chat && app.line.is_empty() {
+        app.reply = None;
+    }
+    flow
+}
+
+fn send_line(app: &mut App, reply: Option<String>) -> Flow {
+    let text = match slash::parse(&app.line.text()) {
+        slash::Cmd::Join(ch) => {
+            app.line.accept();
+            open_channel(app, &ch);
+            return Flow::Continue;
+        }
+        slash::Cmd::Open(ch) => {
+            app.line.accept();
+            crate::openchan::open(app, &ch);
+            return Flow::Continue;
+        }
+        slash::Cmd::Part(which) => {
+            app.line.accept();
+            part_channel(app, which.as_deref());
+            return Flow::Continue;
+        }
+        slash::Cmd::Tab(kind) => {
+            app.line.accept();
+            special::open(app, kind);
+            return Flow::Continue;
+        }
+        slash::Cmd::Whisper(to, t) => {
+            if talk::direct(app, false, &to, &t) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
+        slash::Cmd::Reply(t) => {
+            if talk::reply(app, &t) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
+        slash::Cmd::User(who) => {
+            app.line.accept();
+            crate::card::open_named(app, &who);
+            return Flow::Continue;
+        }
+        slash::Cmd::Dm(to, t) => {
+            if talk::direct(app, true, &to, &t) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
+        slash::Cmd::Follow(who) => {
+            app.line.accept();
+            crate::follow::by_name(app, &who, true);
+            return Flow::Continue;
+        }
+        slash::Cmd::Unfollow(who) => {
+            app.line.accept();
+            crate::follow::by_name(app, &who, false);
+            return Flow::Continue;
+        }
+        slash::Cmd::Op(t) => {
+            if talk::post(app, &t, None) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
+        slash::Cmd::Re(t) => {
+            if talk::re(app, &t) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
+        slash::Cmd::BlockEmote(n) => {
+            app.line.accept();
+            crate::blocks::block_cmd(app, &n);
+            return Flow::Continue;
+        }
+        slash::Cmd::UnblockEmote(n) => {
+            app.line.accept();
+            crate::blocks::unblock_cmd(app, &n);
+            return Flow::Continue;
+        }
+        slash::Cmd::Holiday => {
+            app.line.accept();
+            app.holiday_first = !app.holiday_first;
+            app.status = Some(
+                tr(if app.holiday_first {
+                    "input.status_holiday_on"
+                } else {
+                    "input.status_holiday_off"
+                })
+                .into(),
+            );
+            save_state(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::Quiet => {
+            app.line.accept();
+            crate::quiet::toggle_tab(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::Streamer => {
+            app.line.accept();
+            crate::quiet::toggle_streamer(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::Filter(sw) => {
+            app.line.accept();
+            crate::filters::toggle(app, sw);
+            save_state(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::People(c) => {
+            app.line.accept();
+            crate::people::run(app, c);
+            return Flow::Continue;
+        }
+        slash::Cmd::BlockedEmotes => {
+            app.line.accept();
+            crate::blocks::list_cmd(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::Emote(op) => {
+            app.line.accept();
+            crate::inventory::emote_cmd(app, op);
+            return Flow::Continue;
+        }
+        slash::Cmd::Emotes => {
+            app.line.accept();
+            open_emotes(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::EmotesRefresh => {
+            app.line.accept();
+            crate::emotesync::manual(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::Share => {
+            app.line.accept();
+            crate::tablink::share(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::Layout(l) => {
+            app.line.accept();
+            crate::tablink::open(app, &l);
+            return Flow::Continue;
+        }
+        slash::Cmd::Help(word) => {
+            if crate::helpcmd::run(app, word.as_deref()) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
+        slash::Cmd::Unknown(word) => {
+            // a `/word` that is no command would post as chat text: say so, keep the draft, send nothing
+            app.status = Some(crate::helpcmd::unknown(&word));
+            return Flow::Continue;
+        }
+        slash::Cmd::Quit => return Flow::Quit,
+        slash::Cmd::Usage(u) => {
+            // keep the draft so the channel can just be appended
+            app.status = Some(u.into());
+            return Flow::Continue;
+        }
+        slash::Cmd::Rule(c) => {
+            app.line.accept();
+            crate::rulecmd::run(app, c);
+            return Flow::Continue;
+        }
+        slash::Cmd::UsageFor(u) => {
+            app.status = Some(u);
+            return Flow::Continue;
+        }
+        slash::Cmd::Send(t) => t,
+    };
+    if text.is_empty() || app.channels.is_empty() {
+        return Flow::Continue;
+    }
+    // a virtual tab has no channel to send to.
+    let kind = app.channels[app.focus].kind;
+    if kind.is_special() {
+        if special::send(app, kind, &text, reply) {
+            app.line.accept();
+        }
+        return Flow::Continue;
+    }
+    // /ban /unban /timeout /delete: twitch no longer runs these as chat text,
+    // so they go through heatsync as real mod actions.
+    let room = mod_room(app, None).ok();
+    if let Some(p) = modcmd::parse(&text, |u| last_id_of(app, u, room.as_ref())) {
+        run_mod(app, p);
+        return Flow::Continue;
+    }
+    // offline feed: echo the line locally — the composer (completion, preview,
+    // history) works end-to-end with no network and nothing leaves the machine.
+    if matches!(app.feed, Feed::Mock(_)) {
+        let ch = &mut app.channels[app.focus];
+        let now = ch.last_ms;
+        ch.record(
+            Message {
+                platform: ch.platform,
+                user: heatsync_core::mock::VIEWER.into(),
+                text,
+                color: Some("#ff8700".into()),
+                badges: Vec::new(),
+                id: None,
+                gone: None,
+                reply_to: None,
+                note: None,
+                extra: Default::default(),
+                emotes: None,
+                tags: Vec::new(),
+                heat: 0.0,
+                uid: None,
+            },
+            now,
+        );
+        app.line.accept();
+        return Flow::Continue;
+    }
+    // a reply goes to the channel of the line it answers (and, with one channel per platform, to the legs
+    // chosen too): where that line came from picks the legs, and only that leg carries the reply
+    let answered = reply
+        .as_deref()
+        .and_then(|id| answered_from(&app.channels[app.focus], id));
+    let legs: Vec<(Platform, String)> = legs_here(
+        app,
+        &app.channels[app.focus],
+        answered.as_ref().map(|(p, c)| (*p, c.as_str())),
+    )
+    .into_iter()
+    .map(|(p, n)| (p, n.to_string()))
+    .collect();
+    let reply_on = answered;
+    let used = used_keys(app, &text);
+    let mut went = 0;
+    // one send, one id: every feed it goes to carries it
+    let sid = crate::sendmark::mint();
+    // the leg that threads the reply: the answered line's own channel (its platform when the line names no room)
+    let threads = |i: usize, platform: Platform, name: &str| match &reply_on {
+        Some((p, c)) => *p == platform && (c.is_empty() || c.eq_ignore_ascii_case(name)),
+        None => i == 0,
+    };
+    // the answered leg could not be sent on and another carries the line: the reply cannot thread there
+    // (its id belongs to its own platform), so the line says whom it answers instead
+    let named = match (&reply, &reply_on) {
+        (Some(_), Some(_)) if !legs.iter().enumerate().any(|(i, (p, n))| threads(i, *p, n)) => {
+            app.reply.as_ref().map(|(_, user)| format!("@{user} "))
+        }
+        _ => None,
+    };
+    let text = match &named {
+        Some(at) => format!("{at}{text}"),
+        None => text,
+    };
+    let typed = text.clone();
+    for (i, (platform, name)) in legs.iter().enumerate() {
+        let leg_reply = reply.clone().filter(|_| threads(i, *platform, name));
+        // the pictures count once, however many feeds the line went to
+        let used = if went == 0 { used.clone() } else { Vec::new() };
+        if send_leg(app, *platform, name, &text, leg_reply, (&typed, &sid), used) {
+            went += 1;
+        }
+    }
+    if went > 1 {
+        let me = app.me.clone();
+        if let Some(ch) = app.channels.get_mut(app.focus) {
+            crate::sendfan::fold(ch, went, &me);
+        }
+    }
+    if went > 0 {
+        app.line.accept();
+        app.solo = (legs.len() == 1).then(|| (legs[0].0, legs[0].1.clone(), typed));
+    }
+    Flow::Continue
+}
+
+/// alt-enter: send again, to the feeds that refused it, the newest line a feed turned down. a feed with no
+/// linked account is not tried; the others of a merged send are never posted twice.
+pub(super) fn resend_refused(app: &mut App) {
+    let Some(ch) = app.channels.get_mut(app.focus) else {
+        return;
+    };
+    let legs = crate::sendmark::redo(ch, &app.unlinked, crate::clock::now_secs());
+    if legs.is_empty() {
+        app.status = Some(tr("input.status_resend_none").into());
+        return;
+    }
+    let words = legs[0].text.trim().to_string();
+    // the refused words may have been handed back to the box: they are going out again, so the box lets go
+    if app.line.text().trim() == words {
+        let n = app.line.text().chars().count();
+        app.line.replace_range(0, n, "");
+        app.solo = None;
+    }
+    let focus = app.focus;
+    for row in legs {
+        // a leg that could not be handed over keeps its ✗ row, so the line is never silently lost
+        let went = send_leg(
+            app,
+            row.platform,
+            &row.extra.channel,
+            &row.text,
+            None,
+            (&row.text, &crate::sendmark::mint()),
+            Vec::new(),
+        );
+        let fan = !row.extra.send_legs.is_empty();
+        if let Some(ch) = app.channels.get_mut(focus) {
+            match (went, fan) {
+                // the leg is still in its row: the stand-in this send added is not a second one
+                (true, true) => crate::sendmark::absorb(ch, &row),
+                (false, true) => crate::sendmark::restore(ch, &row),
+                (false, false) => ch.system(row),
+                (true, false) => {}
+            }
+        }
+    }
+}
+
+/// where the line with message id `id` came from: its platform and room (empty when the line names none).
+pub(crate) fn answered_from(ch: &heatsync_core::Channel, id: &str) -> Option<(Platform, String)> {
+    ch.messages
+        .iter()
+        .rev()
+        .find(|m| m.id.as_deref() == Some(id))
+        .map(|m| (m.platform, m.extra.channel.clone()))
+}
+
+/// the sources a line typed in `ch` goes to (`heatsync_core::sendto`): the tab's choice or its one default
+/// channel, a source a send found unlinked sitting out while another carries the line (all unlinked: it still
+/// goes, and says the one log-in line). `reply` = where the line being answered came from.
+pub(crate) fn legs_here<'a>(
+    app: &App,
+    ch: &'a heatsync_core::Channel,
+    reply: Option<(Platform, &str)>,
+) -> Vec<(Platform, &'a str)> {
+    let skip: Vec<Platform> = app.unlinked.iter().copied().collect();
+    ch.send_legs(&skip, &|p, n| app.streams.is_live(p, n), reply)
+}
+
+/// ctrl-n steps a merged tab's send to the next source; alt-t / alt-k / alt-y flip one platform's first
+/// source in or out, never the last one out. true = the key was ours (a tab with one source passes it on).
+pub(super) fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool {
+    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+    let alt = k.modifiers.contains(KeyModifiers::ALT);
+    let skip: Vec<Platform> = app.unlinked.iter().copied().collect();
+    let streams = &app.streams;
+    let live = |p: Platform, n: &str| streams.is_live(p, n);
+    let Some(ch) = app.channels.get_mut(app.focus).filter(|c| c.merged()) else {
+        return false;
+    };
+    match k.code {
+        KeyCode::Char('n') if ctrl => {
+            ch.step_send(&skip, &live);
+        }
+        KeyCode::Char(c @ ('t' | 'k' | 'y')) if alt && !ctrl => {
+            let p = match c {
+                't' => Platform::Twitch,
+                'k' => Platform::Kick,
+                _ => Platform::Youtube,
+            };
+            let Some(leg) = ch
+                .legs()
+                .into_iter()
+                .find(|l| l.platform == p)
+                .map(|l| l.id)
+            else {
+                return false;
+            };
+            let now = ch.send_legs(&skip, &live, None).iter().any(|s| s.0 == p);
+            if !ch.toggle_send(&leg, !now, &skip, &live) {
+                app.status = Some(trf("input.status_send_last", &[("platform", p.tag())]));
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// the feed refused a line that never went out: when the words are the last solo send, the box is
+/// empty and you are still on that tab, they come back. newer text, or another tab, is left alone.
+pub(crate) fn give_back(app: &mut App, platform: Platform, chan: &str, words: &str) {
+    let Some((p, c, typed)) = app.solo.take_if(|(p, c, t)| {
+        *p == platform && c.eq_ignore_ascii_case(chan) && t.trim() == words.trim()
+    }) else {
+        return;
+    };
+    let here = app
+        .channels
+        .get(app.focus)
+        .is_some_and(|ch| ch.matches(p, &c));
+    if here && app.line.is_empty() {
+        app.line.replace_range(0, 0, &typed);
+    }
+}
+
+/// one feed's copy of a line goes out. true = it left (the box can clear); a missing login or a dead
+/// sender keeps the words in the box and says so.
+fn send_leg(
+    app: &mut App,
+    platform: Platform,
+    name: &str,
+    text: &str,
+    reply: Option<String>,
+    row: (&str, &str),
+    used: Vec<String>,
+) -> bool {
+    // the words as typed (the stand-in shows them) and the send's id
+    let (typed, sid) = row;
+    let name = name.to_string();
+    // kick draws its emotes only from its own token format, on every send path
+    let text = if platform == Platform::Kick {
+        kick_text(app, &name, text)
+    } else {
+        text.to_string()
+    };
+    match platform {
+        Platform::Twitch => {
+            if let Some(client) = app.hs.clone() {
+                send_via_heatsync(
+                    app,
+                    client,
+                    platform,
+                    name.clone(),
+                    text,
+                    (reply, sid.to_string()),
+                    used,
+                );
+                stand_in(app, platform, &name, typed, sid);
+                app.status = Some(trf("input.status_sent", &[("name", &name)]));
+                true
+            } else {
+                match &app.twitch_tx {
+                    Some(tx) => {
+                        // a dead sender (auth failed for good) must not look like a send.
+                        let tag = crate::ticket::picks(&app.emotes[app.focus], typed);
+                        if tx.send((name.clone(), text, reply, Some(tag))).is_ok() {
+                            stand_in(app, platform, &name, typed, sid);
+                            record_use(app, &used);
+                            app.status = Some(trf("input.status_sent", &[("name", &name)]));
+                            true
+                        } else {
+                            app.status = Some(tr("input.status_twitch_stopped").into());
+                            false
+                        }
+                    }
+                    None => {
+                        app.status = Some(tr("input.status_no_login_twitch").into());
+                        false
+                    }
+                }
+            }
+        }
+        // heatsync login first; then a kick token the user supplied; then the ext relay.
+        Platform::Kick => {
+            if let Some(client) = app.hs.clone() {
+                send_via_heatsync(
+                    app,
+                    client,
+                    platform,
+                    name.clone(),
+                    text,
+                    (reply, sid.to_string()),
+                    used,
+                );
+                stand_in(app, platform, &name, typed, sid);
+                app.status = Some(trf("input.status_sent", &[("name", &name)]));
+                true
+            } else if let Some(ktx) = &app.kick_tx {
+                let tag = crate::ticket::picks(&app.emotes[app.focus], typed);
+                let _ = ktx.send((name.clone(), text, reply, Some(tag)));
+                stand_in(app, platform, &name, typed, sid);
+                record_use(app, &used);
+                app.status = Some(trf("input.status_sent", &[("name", &name)]));
+                true
+            } else if let Some(out) = &app.out {
+                let _ = out.send(net::Outbound::Chat {
+                    platform: Platform::Kick,
+                    channel: name.clone(),
+                    text,
+                    send_id: sid.into(),
+                });
+                stand_in(app, platform, &name, typed, sid);
+                record_use(app, &used);
+                app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
+                true
+            } else {
+                app.status = Some(tr("input.status_no_login_kick").into());
+                false
+            }
+        }
+        // youtube sends only via the authenticated relay (extension path).
+        Platform::Youtube if app.special.ws_cli => {
+            app.status = Some(tr("input.status_yt_needs_ext").into());
+            false
+        }
+        Platform::Youtube => match &app.out {
+            Some(out) => {
+                let _ = out.send(net::Outbound::Chat {
+                    platform: Platform::Youtube,
+                    channel: name.clone(),
+                    text,
+                    send_id: sid.into(),
+                });
+                stand_in(app, platform, &name, typed, sid);
+                record_use(app, &used);
+                app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
+                true
+            }
+            None => {
+                app.status = Some(tr("input.status_no_send_path").into());
+                false
+            }
+        },
+    }
+}
+
+/// a line just went out: put its stand-in row in the focused tab, marked pending.
+fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &str) {
+    let who = if platform == Platform::Kick {
+        app.me_kick.first()
+    } else {
+        app.me.first()
+    }
+    .cloned()
+    .unwrap_or_else(|| "you".into());
+    let mut row = crate::sendmark::stand_in(platform, name, &who, typed, crate::clock::now_secs());
+    if let Some(sent) = row.extra.sent.as_mut() {
+        sent.id = sid.into();
+    }
+    if let Some(ch) = app.channels.get_mut(app.focus) {
+        ch.system(row);
+    }
+}
+
+/// the emote pictures a line is about to send, each once however many times
+/// the word is typed.
+fn used_keys(app: &App, text: &str) -> Vec<String> {
+    let mut keys: Vec<String> = Vec::new();
+    for e in text
+        .split_whitespace()
+        .filter_map(|w| app.emotes[app.focus].get(w))
+    {
+        let k = heatsync_core::law::key_of(e);
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    keys
+}
+
+/// a send went out: its pictures count as used, once each, and are handed to
+/// the saver thread. never called for a refusal or a line still in the composer.
+pub(crate) fn record_use(app: &mut App, keys: &[String]) {
+    if keys.is_empty() {
+        return;
+    }
+    let now = crate::clock::now_secs();
+    for k in keys {
+        app.usage.note(k, now);
+    }
+    let _ = app
+        .usage_tx
+        .send(keys.iter().map(|k| (k.clone(), now)).collect());
+}
+
+/// what kick receives for a line typed in the room `name`: a word is written
+/// as kick's own token only when this account has itself used that emote in
+/// that room (its own echo carried it). a kick emote merely seen from others
+/// draws but goes out as the plain word, so a line is never lost to an emote
+/// the account may not be allowed.
+pub(crate) fn kick_text(app: &App, name: &str, text: &str) -> String {
+    app.refresh
+        .room_set(&crate::refresh::key(Platform::Kick, name))
+        .kick_wire(text)
+}
+
+/// post `text` through heatsync on its own thread; only a failure speaks.
+fn send_via_heatsync(
+    app: &App,
+    client: hsauth::Client,
+    platform: Platform,
+    name: String,
+    text: String,
+    (reply, sid): (Option<String>, String),
+    used: Vec<String>,
+) {
+    let chan = name.clone();
+    hsauth::spawn_send(
+        &client.clone(),
+        app.hs_tx.clone(),
+        platform,
+        name,
+        used,
+        move || match client.send_told(platform, &chan, &text, reply.as_deref(), &sid) {
+            (Ok(()), _) => (
+                hsauth::Outcome {
+                    ok: true,
+                    text: String::new(),
+                },
+                false,
+            ),
+            (Err(e), link) => (hsauth::Outcome { ok: false, text: e }, link),
+        },
+    );
+}

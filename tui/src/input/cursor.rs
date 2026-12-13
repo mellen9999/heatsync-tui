@@ -1,0 +1,242 @@
+//! the line-by-line message cursor: reply, yank, delete, follow, links.
+
+use super::modrun::{row_room, run_mod_in};
+use super::Flow;
+use crate::app::{App, InputMode};
+use crate::{hsauth, modcmd, talk};
+use crossterm::event::{KeyCode, KeyModifiers};
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::Message;
+use heatsync_core::{clip, scroll, TabKind};
+
+/// the message cursor: j/k step a line, ctrl-d/u half a page, g top, G (or esc)
+/// back to live. r replies, y yanks, d deletes (mod) — on the line under it.
+pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
+    if app.channels.get(app.focus).is_none() {
+        app.mode = InputMode::Normal;
+        return Flow::Continue;
+    }
+    let half = i64::from((app.view_h.get() / 2).max(1));
+    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+    let mv = |app: &mut App, d: i64| crate::filters::step_cursor(app, d);
+    // the links of the line, while that list is up: it takes the keys
+    if app.tab_pick.as_ref().is_some_and(|p| p.is_links()) {
+        link_list_key(app, k.code);
+        return Flow::Continue;
+    }
+    // inside a thread the lines are the chain's: the cursor walks those, `t` / esc go back to the tab
+    if app.thread.is_some() {
+        match k.code {
+            KeyCode::Esc | KeyCode::Char('t') => {
+                app.thread = None;
+                return Flow::Continue;
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                crate::thread::step(app, 1);
+                return Flow::Continue;
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                crate::thread::step(app, -1);
+                return Flow::Continue;
+            }
+            KeyCode::Char('d') if ctrl => {
+                crate::thread::step(app, half);
+                return Flow::Continue;
+            }
+            KeyCode::Char('u') if ctrl => {
+                crate::thread::step(app, -half);
+                return Flow::Continue;
+            }
+            KeyCode::Char('g') | KeyCode::Home => {
+                crate::thread::step(app, i64::MIN);
+                return Flow::Continue;
+            }
+            _ => {}
+        }
+    }
+    match k.code {
+        KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('G') => {
+            app.thread = None;
+            app.mode = InputMode::Normal;
+        }
+        KeyCode::Char('t') => crate::thread::open(app),
+        KeyCode::Char('c') => crate::card::open(app),
+        KeyCode::Char('Y') => crate::copyto::name(app),
+        KeyCode::Char('L') => crate::copyto::link_key(app),
+        KeyCode::Char('d') if ctrl => mv(app, half),
+        KeyCode::Char('u') if ctrl => mv(app, -half),
+        KeyCode::Char('j') | KeyCode::Down => mv(app, 1),
+        KeyCode::Char('k') | KeyCode::Up => mv(app, -1),
+        KeyCode::Char('g') | KeyCode::Home => mv(app, i64::MIN),
+        // the mod log: Enter goes to the room of the row under the cursor; anywhere else it folds a run
+        KeyCode::Enter
+            if app
+                .channels
+                .get(app.focus)
+                .is_some_and(|c| c.kind == TabKind::ModLog) =>
+        {
+            if let Some(m) = cursor_line(app).cloned() {
+                crate::modtab::jump(app, &m);
+            }
+        }
+        KeyCode::Enter => {
+            crate::runrow::toggle(app);
+        }
+        KeyCode::Char('r') => cursor_reply(app),
+        KeyCode::Char('y') => cursor_yank(app),
+        KeyCode::Char('d') => cursor_delete(app),
+        KeyCode::Char('b') => cursor_block_emote(app),
+        KeyCode::Char('o') => cursor_links(app),
+        KeyCode::Char('h') => crate::eventhide::run(app),
+        // a held key repeats: only the press follows
+        KeyCode::Char('f') if k.kind != crossterm::event::KeyEventKind::Repeat => {
+            cursor_follow(app)
+        }
+        KeyCode::Char('f') => {}
+        _ => {}
+    }
+    Flow::Continue
+}
+
+/// `f`: follow whoever sent the line under the cursor (`/unfollow` takes it back).
+fn cursor_follow(app: &mut App) {
+    if let Some(m) = cursor_line(app).cloned() {
+        crate::follow::line(app, &m);
+    }
+}
+
+/// `o`: the links of the line under the cursor, listed with the host each opens (a lookalike shows in
+/// its `xn--` form) — enter opens the highlighted one, esc closes. none, or none that may open, says so.
+fn cursor_links(app: &mut App) {
+    let Some(text) = cursor_line(app).map(|m| m.text.clone()) else {
+        return;
+    };
+    let found = heatsync_core::links::find(&text);
+    let mut rows: Vec<(String, String)> = Vec::new();
+    let mut refusal = None;
+    for l in &found {
+        match crate::openurl::target(&l.url) {
+            Ok(t) if !rows.iter().any(|r| r.1 == t.url) => rows.push((t.host, t.url)),
+            Ok(_) => {}
+            Err(e) => {
+                refusal.get_or_insert(e);
+            }
+        }
+    }
+    app.tab_pick = crate::tablist::Pick::open_links(rows, &app.line.text(), app.focus);
+    app.status = match (&app.tab_pick, refusal) {
+        (Some(_), _) => None,
+        // links were there but none may open: say why, in the refusal's own words
+        (None, Some(why)) => Some(why),
+        (None, None) => Some(tr("input.status_link_none").into()),
+    };
+}
+
+/// a key while the list of links is up: arrows, j/k or tab move, enter opens, esc closes.
+fn link_list_key(app: &mut App, code: KeyCode) {
+    let Some(p) = app.tab_pick.as_mut() else {
+        return;
+    };
+    match code {
+        KeyCode::Down | KeyCode::Tab | KeyCode::Char('j') => p.step(1),
+        KeyCode::Up | KeyCode::BackTab | KeyCode::Char('k') => p.step(-1),
+        KeyCode::Enter => {
+            let url = p.link().map(str::to_string);
+            app.tab_pick = None;
+            if let Some(url) = url {
+                open_link(app, &url);
+            }
+        }
+        KeyCode::Esc | KeyCode::Char('q') => app.tab_pick = None,
+        _ => {}
+    }
+}
+
+/// open one link now: the host first in the status line, then the browser; a failure replaces it.
+pub(crate) fn open_link(app: &mut App, url: &str) {
+    let host = crate::openurl::target(url)
+        .map(|t| t.host)
+        .unwrap_or_default();
+    app.status = Some(trf("input.status_link_opening", &[("host", &host)]));
+    if let Err(e) = crate::openurl::open(url, &app.open_tx) {
+        app.status = Some(e);
+    }
+}
+
+/// an opener that exited without success (its thread said so): the opening line gives way to the truth.
+pub(crate) fn drain_open_fails(app: &mut App) {
+    while let Ok(opener) = app.open_rx.try_recv() {
+        app.status = Some(trf("input.status_link_failed", &[("opener", &opener)]));
+    }
+}
+
+/// the line under the cursor.
+pub(crate) fn cursor_line(app: &App) -> Option<&Message> {
+    let ch = app.channels.get(app.focus)?;
+    let i = scroll::index_of(ch.seq, ch.messages.len(), app.cursor)?;
+    ch.messages.get(i)
+}
+
+/// `b`: block an emote on the line under the cursor.
+fn cursor_block_emote(app: &mut App) {
+    let Some((text, refs)) = cursor_line(app).map(|m| (m.text.clone(), m.refs().clone())) else {
+        return;
+    };
+    crate::blocks::cursor_block(app, &text, &refs);
+}
+
+/// `r`: compose a reply to the line under the cursor.
+fn cursor_reply(app: &mut App) {
+    let target = cursor_line(app)
+        .filter(|m| m.note.is_none() && !m.user.is_empty())
+        .and_then(|m| Some((m.id.clone()?, m.user.clone())));
+    // a whispers / dm row has no message id: `r` fills in `/w <them> ` instead.
+    if let Some(cmd) = cursor_line(app).and_then(talk::reply_prefill) {
+        app.reply = None;
+        app.mode = InputMode::Insert;
+        app.line.reset();
+        app.line.replace_range(0, 0, &cmd);
+        app.line.focus();
+        app.status = None;
+        return;
+    }
+    match target {
+        Some(t) => {
+            app.reply = Some(t);
+            app.mode = InputMode::Insert;
+            app.line.focus();
+            app.status = None;
+        }
+        None => app.status = Some(tr("input.status_cant_reply").into()),
+    }
+}
+
+/// `y`: copy the line's text.
+fn cursor_yank(app: &mut App) {
+    let Some(m) = cursor_line(app) else { return };
+    let text = if m.text.is_empty() {
+        m.note.as_ref().map(|n| n.what.clone()).unwrap_or_default()
+    } else {
+        m.text.clone()
+    };
+    app.status = Some(match clip::copy(&text) {
+        Ok(via) => trf("input.status_yanked", &[("via", via)]),
+        Err(e) => e,
+    });
+}
+
+/// `d`: delete the line (a mod action) — only when it has an id.
+fn cursor_delete(app: &mut App) {
+    // the line's own room: a delete never lands in some other channel of the tab
+    let line = cursor_line(app)
+        .and_then(|m| Some((m.id.clone()?, row_room(app.channels.get(app.focus)?, m)?)));
+    match line {
+        Some((id, room)) => run_mod_in(
+            app,
+            modcmd::Parsed::Run(hsauth::ModAction::Delete, id),
+            false,
+            Some(room),
+        ),
+        None => app.status = Some(tr("input.status_cant_delete").into()),
+    }
+}
