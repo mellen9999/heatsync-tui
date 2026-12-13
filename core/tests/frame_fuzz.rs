@@ -22,7 +22,17 @@ impl Rng {
 
 /// the files whose tests hold the json their readers are fed.
 const SOURCES: [&str; 8] = [
-    include_str!("../src/proto.rs"),
+    concat!(
+        include_str!("../src/proto/mod.rs"),
+        include_str!("../src/proto/line.rs"),
+        include_str!("../src/proto/notes.rs"),
+        include_str!("../src/proto/moderation.rs"),
+        include_str!("../src/proto/stream.rs"),
+        include_str!("../src/proto/youtube.rs"),
+        include_str!("../src/proto/social.rs"),
+        include_str!("../src/proto/out.rs"),
+        include_str!("../src/proto/tests.rs"),
+    ),
     include_str!("../src/cw.rs"),
     include_str!("../src/paint.rs"),
     include_str!("../src/pred.rs"),

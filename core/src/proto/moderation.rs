@@ -1,0 +1,149 @@
+//! moderation frames: deleted lines, clears, bans and timeouts on every platform.
+
+use super::line::{field, fmt_secs};
+use super::notes::note_line;
+use super::youtube::yt_key;
+use super::{Delete, Event, Target};
+use crate::i18n::{tr, trf};
+use crate::{NoteKind, Platform};
+use serde_json::Value;
+
+pub(super) fn is_irc(v: &Value, kind: &str) -> bool {
+    v.get("message")
+        .and_then(|m| m.get("type"))
+        .and_then(Value::as_str)
+        == Some(kind)
+}
+
+/// a message's platform id, if the frame carries one.
+pub(super) fn id_of(m: &Value) -> Option<String> {
+    m.get("id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty() && s.len() <= 128)
+        .map(str::to_string)
+}
+
+/// twitch CLEARMSG → one message struck through.
+pub(super) fn clearmsg_event(v: &Value) -> Event {
+    line_gone(
+        Platform::Twitch,
+        field(v, "channel"),
+        field(&v["message"], "targetMsgId"),
+    )
+}
+
+/// one line a mod removed, by the id it arrived with.
+fn line_gone(platform: Platform, channel: String, id: String) -> Event {
+    if id.is_empty() {
+        return Event::Ignore;
+    }
+    Event::Delete {
+        line: None,
+        del: Delete {
+            platform,
+            channel,
+            target: Target::Msg(id),
+            label: tr("proto.deleted").into(),
+        },
+    }
+}
+
+/// twitch CLEARCHAT → ban / timeout / full clear: a mod-log note, and the
+/// target's lines struck through.
+pub(super) fn clearchat_event(v: &Value) -> Event {
+    let m = &v["message"];
+    removal(
+        Platform::Twitch,
+        field(v, "channel"),
+        field(m, "targetUsername"),
+        m.get("banDuration").and_then(Value::as_u64),
+    )
+}
+
+/// kick's ban, timeout or one deleted line, in the shapes twitch's
+/// CLEARCHAT and CLEARMSG take. a kick removal always names someone or a
+/// line: it never clears the whole chat.
+pub(super) fn kick_moderation_event(v: &Value) -> Event {
+    let channel = field(v, "channel");
+    match v.get("action").and_then(Value::as_str) {
+        Some("delete") => line_gone(Platform::Kick, channel, field(v, "messageId")),
+        Some(a @ ("ban" | "timeout")) => {
+            let who = field(v, "username");
+            if who.is_empty() {
+                return Event::Ignore;
+            }
+            let secs = (a == "timeout")
+                .then(|| v.get("durationSec").and_then(Value::as_u64))
+                .flatten()
+                .filter(|&s| s > 0);
+            removal(Platform::Kick, channel, who, secs)
+        }
+        _ => Event::Ignore,
+    }
+}
+
+/// a person removed (timed out for `secs`, or banned), or the whole chat
+/// cleared when no one is named: a mod-log note, and the lines struck through.
+fn removal(platform: Platform, channel: String, target: String, secs: Option<u64>) -> Event {
+    let (label, t) = if target.is_empty() {
+        (tr("proto.cleared").to_string(), Target::All)
+    } else {
+        let label = match secs {
+            Some(s) => trf("proto.timed_out", &[("dur", &fmt_secs(s))]),
+            None => tr("proto.banned").to_string(),
+        };
+        (label, Target::User(target.clone()))
+    };
+    let mut line = note_line(
+        platform,
+        channel.clone(),
+        target,
+        None,
+        NoteKind::Mod,
+        if matches!(t, Target::All) {
+            tr("proto.chat_cleared").into()
+        } else {
+            label.clone()
+        },
+        String::new(),
+    );
+    // a person (not the whole chat): the row can fold into the run above it
+    if let (Some(l), Target::User(who)) = (line.as_mut(), &t) {
+        l.extra.run = Some(Box::new(crate::runs::Run::new(
+            who,
+            &format!("{who} {label}"),
+            secs.is_none(),
+        )));
+    }
+    Event::Delete {
+        line,
+        del: Delete {
+            platform,
+            channel,
+            target: t,
+            label,
+        },
+    }
+}
+
+/// youtube delete frame: message ids only (no author handle we can match).
+pub(super) fn youtube_delete_event(v: &Value) -> Event {
+    let ids: Vec<&str> = v
+        .get("messageIds")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let dels: Vec<Event> = ids
+        .into_iter()
+        .map(|id| Event::Delete {
+            line: None,
+            del: Delete {
+                platform: Platform::Youtube,
+                channel: yt_key(v),
+                target: Target::Msg(id.to_string()),
+                label: tr("proto.deleted").into(),
+            },
+        })
+        .collect();
+    Event::Batch(dels)
+}

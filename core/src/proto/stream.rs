@@ -1,0 +1,332 @@
+//! stream frames: live and offline lines, follow lists, pins and room state.
+
+use super::line::{color_of, color_str, field, platform_of, stream_uid};
+use super::notes::note_line;
+use super::{ChatLine, Event, RoomState, StreamEv, StreamKind};
+use crate::emote;
+use crate::i18n::{tr, trf};
+use crate::{NoteKind, Pin, Platform};
+use serde_json::Value;
+
+/// a pin object (`pin:set`'s `pin`, or `/api/pin`'s) → [`Pin`]; none without text.
+pub fn pin_from(p: &Value, platform: Platform) -> Option<Pin> {
+    let user = {
+        let d = field(p, "display_name");
+        if d.is_empty() {
+            field(p, "username")
+        } else {
+            d
+        }
+    };
+    let text = field(p, "content");
+    // kick pins its emotes as `[emote:id:name]` tokens: they read as names, as on the line
+    let text = match platform {
+        Platform::Kick => emote::kick_native(&text).0,
+        _ => text,
+    };
+    (!text.is_empty()).then(|| Pin {
+        id: field(p, "id"),
+        user,
+        text,
+    })
+}
+
+pub(super) fn pin_event(v: &Value) -> Event {
+    let (Some(p), ch) = (platform_of(&field(v, "platform")), field(v, "channel")) else {
+        return Event::Ignore;
+    };
+    if ch.is_empty() {
+        return Event::Ignore;
+    }
+    match v.get("type").and_then(Value::as_str) {
+        Some("pin:set") => match v.get("pin").and_then(|pin| pin_from(pin, p)) {
+            Some(pin) => Event::Pin(p, ch, Some(pin)),
+            None => Event::Ignore,
+        },
+        _ => Event::Pin(p, ch, None),
+    }
+}
+
+pub(super) fn roomstate_event(v: &Value) -> Event {
+    let (Some(m), Some(ch)) = (v.get("message"), v.get("channel").and_then(Value::as_str)) else {
+        return Event::Ignore;
+    };
+    let flag = |k: &str| m.get(k).and_then(Value::as_bool);
+    let n = |k: &str| m.get(k).and_then(Value::as_i64);
+    Event::Room(
+        ch.to_string(),
+        RoomState {
+            slow: n("slow").map(|x| x.clamp(0, u32::MAX as i64) as u32),
+            followers: n("followersOnly").map(|x| x.clamp(-1, i32::MAX as i64) as i32),
+            emote_only: flag("emoteOnly"),
+            subs_only: flag("subsOnly"),
+        },
+    )
+}
+
+fn stream_ev(kind: StreamKind, game: String, prev_game: String, follow: bool) -> StreamEv {
+    StreamEv {
+        kind,
+        game,
+        prev_game,
+        follow,
+    }
+}
+
+/// `follow:live:snapshot` → the (platform, channel) pairs already live.
+pub(super) fn follow_snapshot(v: &Value) -> Event {
+    let live = v
+        .get("streams")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| {
+                    let platform = match field(s, "platform").to_lowercase().as_str() {
+                        "twitch" => Platform::Twitch,
+                        "kick" => Platform::Kick,
+                        "youtube" => Platform::Youtube,
+                        _ => return None,
+                    };
+                    let user = field(s, "username").to_lowercase();
+                    (!user.is_empty()).then_some((platform, user))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Event::FollowLive(live)
+}
+
+/// `follow:history` → the stored events as follow stream lines. only the three
+/// lifecycle kinds count (stored `type` mirrors `follow:stream:*`, bare
+/// `stream:*` is accepted too); a bad row never costs the others.
+pub(super) fn follow_history(v: &Value) -> Event {
+    let mut out: Vec<(ChatLine, u64)> = v
+        .get("events")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|e| {
+                    let ty = e.get("type").and_then(Value::as_str)?;
+                    let ty = ty.strip_prefix("follow:").unwrap_or(ty);
+                    if !matches!(ty, "stream:online" | "stream:offline" | "stream:update") {
+                        return None;
+                    }
+                    let at = e.get("time").and_then(Value::as_f64).filter(|t| *t > 0.0)?;
+                    Some((stream_line_as(e, ty, true)?, at as u64))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by_key(|(_, at)| *at); // stable: oldest first
+    if out.is_empty() {
+        Event::Ignore
+    } else {
+        Event::FollowHistory(out)
+    }
+}
+
+/// `follow:colors` → (login, `#rrggbb`) pairs; anything else in the map is dropped.
+pub(super) fn follow_colors(v: &Value) -> Event {
+    let colors: Vec<(String, String)> = v
+        .get("colors")
+        .and_then(Value::as_object)
+        .map(|m| {
+            m.iter()
+                .filter_map(|(k, c)| {
+                    let c = color_str(c)?;
+                    (!k.is_empty()).then(|| (k.to_lowercase(), c.to_string()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if colors.is_empty() {
+        Event::Ignore
+    } else {
+        Event::FollowColors(colors)
+    }
+}
+
+/// stream lifecycle / hype / redemption / heat-spike frames. these carry
+/// their platform + channel — the receiver routes them like chat.
+pub(super) fn stream_line(v: &Value) -> Option<ChatLine> {
+    let ty = v.get("type").and_then(Value::as_str).unwrap_or("");
+    match ty.strip_prefix("follow:") {
+        Some(t) => stream_line_as(v, t, true),
+        None => stream_line_as(v, ty, false),
+    }
+}
+
+/// [`stream_line`] with the (prefix-free) kind and follow flag already decided.
+fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
+    let platform = match v.get("platform").and_then(Value::as_str)? {
+        "twitch" => Platform::Twitch,
+        "kick" => Platform::Kick,
+        "youtube" => Platform::Youtube,
+        _ => return None,
+    };
+    let channel = field(v, "channel");
+    if channel.is_empty() {
+        return None;
+    }
+    let n = |k: &str| v.get(k).and_then(Value::as_u64).unwrap_or(0);
+    // the streamer's own chat colour and paint-space id ride on every stream
+    // frame; the three lifecycle rows wear them, the rest ignore them.
+    let color = color_of(v);
+    let who = channel.to_lowercase();
+    let uid = stream_uid(v, platform);
+    match ty {
+        "stream:online" => {
+            let game = field(v, "game");
+            let what = if game.is_empty() {
+                tr("proto.went_live").to_string()
+            } else {
+                trf("proto.went_live_game", &[("game", &game)])
+            };
+            let mut l = note_line(
+                platform,
+                channel,
+                who,
+                color,
+                NoteKind::Live,
+                what,
+                field(v, "title"),
+            )?;
+            l.uid = uid;
+            l.stream = Some(stream_ev(StreamKind::Online, game, String::new(), follow));
+            Some(l)
+        }
+        "stream:offline" => {
+            let mut l = note_line(
+                platform,
+                channel,
+                who,
+                color,
+                NoteKind::Offline,
+                tr("proto.went_offline").into(),
+                String::new(),
+            )?;
+            l.uid = uid;
+            l.stream = Some(stream_ev(
+                StreamKind::Offline,
+                String::new(),
+                String::new(),
+                follow,
+            ));
+            Some(l)
+        }
+        // only a new game is worth a line; a title-only change is dropped
+        // (the extension drops it too).
+        "stream:update" => {
+            let (game, prev) = (field(v, "game"), field(v, "prevGame"));
+            if game.is_empty() || game == prev {
+                return None;
+            }
+            let mut l = note_line(
+                platform,
+                channel,
+                who,
+                color,
+                NoteKind::Category,
+                trf("proto.switched_to", &[("game", &game)]),
+                String::new(),
+            )?;
+            l.uid = uid;
+            l.stream = Some(stream_ev(StreamKind::Update, game, prev, follow));
+            Some(l)
+        }
+        "stream:raid" => {
+            let target = field(v, "target");
+            if target.is_empty() {
+                return None;
+            }
+            let viewers = n("viewers");
+            let what = if viewers > 0 {
+                trf(
+                    "proto.raided_viewers",
+                    &[("target", &target), ("viewers", &viewers.to_string())],
+                )
+            } else {
+                trf("proto.raided", &[("target", &target)])
+            };
+            note_line(
+                platform,
+                channel,
+                String::new(),
+                None,
+                NoteKind::Raid,
+                what,
+                String::new(),
+            )
+        }
+        "stream:redeem" => {
+            let title = field(v, "title");
+            let cost = n("cost");
+            let what = match (title.is_empty(), cost) {
+                (false, c) if c > 0 => trf(
+                    "proto.redeemed_cost",
+                    &[("title", &title), ("cost", &c.to_string())],
+                ),
+                (false, _) => trf("proto.redeemed_title", &[("title", &title)]),
+                _ => tr("proto.redeemed").to_string(),
+            };
+            note_line(
+                platform,
+                channel,
+                field(v, "user"),
+                None,
+                NoteKind::Redeem,
+                what,
+                String::new(),
+            )
+        }
+        "stream:hype-start" => note_line(
+            platform,
+            channel,
+            String::new(),
+            None,
+            NoteKind::Hype,
+            trf(
+                "proto.hype_start",
+                &[("level", &n("level").max(1).to_string())],
+            ),
+            String::new(),
+        ),
+        "stream:hype-end" => note_line(
+            platform,
+            channel,
+            String::new(),
+            None,
+            NoteKind::Hype,
+            trf(
+                "proto.hype_end",
+                &[("level", &n("level").max(1).to_string())],
+            ),
+            String::new(),
+        ),
+        "moment:spike" => {
+            let rate = v.get("rate").and_then(Value::as_f64)?;
+            let base = v.get("baseline").and_then(Value::as_f64).unwrap_or(0.0);
+            let what = if base > 0.0 {
+                trf(
+                    "proto.spike_avg",
+                    &[
+                        ("rate", &format!("{rate:.0}")),
+                        ("avg", &format!("{base:.0}")),
+                    ],
+                )
+            } else {
+                trf("proto.spike", &[("rate", &format!("{rate:.0}"))])
+            };
+            note_line(
+                platform,
+                channel,
+                String::new(),
+                None,
+                NoteKind::Spike,
+                what,
+                String::new(),
+            )
+        }
+        _ => None,
+    }
+}

@@ -1,0 +1,185 @@
+//! youtube frames: the connected state, status lines and chat lines.
+
+use super::line::{color_of, field, msg_emotes, paint_id, send_id, wire_ms};
+use super::moderation::id_of;
+use super::notes::{note_line, split_headline};
+use super::{ChatLine, Event};
+use crate::i18n::{tr, trf};
+use crate::{Extra, Note, NoteKind, Platform};
+use serde_json::Value;
+
+/// the tab a youtube frame is for: the routing key we subscribed with (`channelId`, the
+/// video id or the lowercase `@handle` the tab is named), else the video it is about.
+pub(super) fn yt_key(v: &Value) -> String {
+    let key = field(v, "channelId");
+    if key.is_empty() {
+        field(v, "videoId")
+    } else {
+        key
+    }
+}
+
+/// `youtube:status`: what the tab shows (a line, when the status has words), and which
+/// video the tab's name resolved to — what a send or a part names (`ytlive`).
+pub(super) fn yt_status(v: &Value) -> Event {
+    let key = yt_key(v);
+    let status = field(v, "status");
+    if key.is_empty() || status.is_empty() {
+        return Event::Ignore;
+    }
+    Event::YtStatus {
+        line: yt_status_line(v, &key, &status),
+        video: field(v, "videoId"),
+        owner: yt_owner(v),
+        title: field(v, "title"),
+        status,
+        key,
+    }
+}
+
+/// a youtube channel's name as a status gives it, at most [`MAX_OWNER`] characters.
+fn yt_owner(v: &Value) -> String {
+    field(v, "channelName").chars().take(MAX_OWNER).collect()
+}
+
+/// the longest youtube channel name kept (it labels a tab).
+const MAX_OWNER: usize = 64;
+
+/// what a youtube `connected` line says: with the channel's name when it is known.
+pub fn yt_connected(owner: &str) -> String {
+    if owner.is_empty() {
+        tr("proto.connected").to_string()
+    } else {
+        trf("proto.connected_name", &[("name", owner)])
+    }
+}
+
+/// youtube poller status → connected (with the channel's actual name — the
+/// tab label is just a video id or a handle) / ended / not live / chat off / error.
+fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
+    let (kind, what, text) = match status {
+        "ended" => (
+            NoteKind::Offline,
+            tr("proto.stream_ended").to_string(),
+            String::new(),
+        ),
+        "connected" => (
+            NoteKind::Notice,
+            yt_connected(&yt_owner(v)),
+            field(v, "title"),
+        ),
+        "error" => (
+            NoteKind::Notice,
+            tr("proto.connection_error").to_string(),
+            field(v, "error"),
+        ),
+        "not-live" => (
+            NoteKind::Offline,
+            tr("proto.yt_not_live").to_string(),
+            String::new(),
+        ),
+        "chat-off" => (
+            NoteKind::Notice,
+            tr("proto.yt_chat_off").to_string(),
+            String::new(),
+        ),
+        // chat is connected, the broadcast has not started
+        "upcoming" => (
+            NoteKind::Notice,
+            tr("proto.yt_upcoming").to_string(),
+            String::new(),
+        ),
+        _ => return None,
+    };
+    note_line(
+        Platform::Youtube,
+        video.to_string(),
+        String::new(),
+        None,
+        kind,
+        what,
+        text,
+    )
+}
+
+/// one message out of a `youtube:chat` batch. field names differ from the
+/// twitch/kick shape (`user`/`text`, not `username`/`content`); paid and
+/// membership types become inline notes (`amount` is a display string like
+/// "$5.00", passed through as-is).
+pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
+    let mut user = field(m, "user");
+    let text = field(m, "text");
+    let (content, ticket) = crate::dupe::strip_marks(&text);
+    // its emoji pictures, and the heatsync picks and inventory a line can carry on any platform
+    let (content, emotes) = msg_emotes(m, Platform::Youtube, content);
+    let amount = field(m, "amount");
+    let note = match m.get("type").and_then(Value::as_str).unwrap_or("message") {
+        "superchat" => Some(Note {
+            kind: NoteKind::Cheer,
+            what: if amount.is_empty() {
+                tr("proto.superchat").into()
+            } else {
+                trf("proto.superchat_amount", &[("amount", &amount)])
+            },
+        }),
+        "supersticker" => Some(Note {
+            kind: NoteKind::Cheer,
+            what: if amount.is_empty() {
+                tr("proto.supersticker").into()
+            } else {
+                trf("proto.supersticker_amount", &[("amount", &amount)])
+            },
+        }),
+        "membership" => {
+            let sys = field(m, "systemMsg");
+            let what = split_headline(&mut user, &sys);
+            Some(Note {
+                kind: NoteKind::Sub,
+                what: if what.is_empty() {
+                    tr("proto.became_member").into()
+                } else {
+                    what
+                },
+            })
+        }
+        "giftpurchase" | "giftredemption" => {
+            let sys = field(m, "systemMsg");
+            let what = split_headline(&mut user, &sys);
+            Some(Note {
+                kind: NoteKind::Gift,
+                what: if what.is_empty() {
+                    tr("proto.gifted_memberships").into()
+                } else {
+                    what
+                },
+            })
+        }
+        _ => None,
+    };
+    if user.is_empty() && content.is_empty() && note.is_none() {
+        return None;
+    }
+    Some(ChatLine {
+        platform: Platform::Youtube,
+        channel: video.to_string(),
+        id: id_of(m),
+        user,
+        color: color_of(m),
+        badges: Vec::new(),
+        reply_to: None,
+        note,
+        extra: Extra {
+            said_ms: wire_ms(m),
+            sid: send_id(m, "_sendId"),
+            ticket,
+            ..Extra::default()
+        },
+        stream: None,
+        content,
+        uid: m
+            .get("authorChannelId")
+            .and_then(Value::as_str)
+            .and_then(|c| paint_id("yt_", c)),
+        emotes,
+    })
+}

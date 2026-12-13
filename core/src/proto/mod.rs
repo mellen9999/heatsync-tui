@@ -1,0 +1,402 @@
+//! HeatSync `/ws` relay protocol — parse inbound frames, build outbound ones.
+//! anon read is allowed, so no auth is required to consume chat. content and
+//! usernames are sanitized HERE, at the trust boundary, before anything else
+//! touches them (terminal-injection defense).
+
+mod line;
+mod moderation;
+mod notes;
+mod out;
+mod social;
+mod stream;
+#[cfg(test)]
+mod tests;
+mod youtube;
+
+use crate::emote::Emote;
+use crate::{sanitize, Badge, Extra, Note, Pin, Platform, TabKind, Tag};
+pub use line::{archive_refs, badges_from, hex_color, ticket_refs};
+use line::{color_str, line_from, paint_id};
+pub(crate) use line::{field, fmt_secs, platform_or_twitch, str_or_num};
+use moderation::{
+    clearchat_event, clearmsg_event, is_irc, kick_moderation_event, youtube_delete_event,
+};
+pub(crate) use notes::note_line;
+use notes::{feed_edit, kick_kicks_line, kick_sub_line, notice_line, usernotice_line};
+pub use out::{
+    authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, send_kick, send_youtube,
+};
+use serde_json::Value;
+pub(crate) use social::special_chat;
+use social::{announce_event, mention_event, origin_event, whisper_event};
+pub use social::{feed_row, origins_from};
+pub use stream::pin_from;
+use stream::{
+    follow_colors, follow_history, follow_snapshot, pin_event, roomstate_event, stream_line,
+};
+pub use youtube::yt_connected;
+use youtube::{yt_key, yt_line, yt_status};
+
+/// a normalized chat line, ready for a channel buffer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChatLine {
+    pub platform: Platform,
+    pub channel: String,
+    /// the platform's own message id — what a later delete points at.
+    pub id: Option<String>,
+    pub user: String,
+    pub color: Option<String>,
+    pub badges: Vec<Badge>,
+    pub reply_to: Option<String>,
+    /// set when this line is an event notice, not plain chat.
+    pub note: Option<Note>,
+    /// sender id in paint space (see `Message::uid`).
+    pub uid: Option<String>,
+    pub extra: Extra,
+    /// raw stream lifecycle facts behind a go-live / offline / game-switch
+    /// note — what `streamev` pairs and dedupes on.
+    pub stream: Option<StreamEv>,
+    pub content: String,
+    /// this message's own emote refs (relay `hsEmotes`, twitch `emotes` tag,
+    /// kick `[emote:id:name]` tokens) — highest priority when parsing, see
+    /// [`emote::segments_with`].
+    pub emotes: Vec<Emote>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StreamKind {
+    Online,
+    Offline,
+    Update,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StreamEv {
+    pub kind: StreamKind,
+    pub game: String,
+    pub prev_game: String,
+    /// from a followed-channel push (`follow:stream:*`), not a joined room.
+    pub follow: bool,
+}
+
+/// a line bound for a virtual tab: the row itself plus its labels. `heat` is
+/// the server's number (feed rows only).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpecialLine {
+    pub tab: TabKind,
+    pub line: ChatLine,
+    pub tags: Vec<Tag>,
+    pub heat: f64,
+    /// who a whisper / dm came from, with the id a reply needs.
+    pub peer: Option<crate::social::Contact>,
+}
+
+/// whose lines a moderation event removes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Target {
+    /// one message, by platform id.
+    Msg(String),
+    /// every line from one user (login or display name, case-insensitive).
+    User(String),
+    /// the whole channel.
+    All,
+}
+
+/// a moderation event: the lines stay on screen, struck through and tagged
+/// with `label` ("deleted", "timed out 10m", "banned", "cleared").
+#[derive(Clone, Debug, PartialEq)]
+pub struct Delete {
+    pub platform: Platform,
+    /// the tab's channel; empty = every channel of `platform` (youtube's
+    /// delete frame is keyed by message id alone).
+    pub channel: String,
+    pub target: Target,
+    pub label: String,
+}
+
+/// what an inbound frame turned into.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Event {
+    Chat(ChatLine),
+    Backfill(Vec<ChatLine>),
+    /// lines removed by a mod, plus the mod-log note to show (clearchat has
+    /// one; a single deleted message doesn't).
+    Delete {
+        line: Option<ChatLine>,
+        del: Delete,
+    },
+    /// a mention-rule hit, whisper, DM or feed row for a virtual tab.
+    Special(SpecialLine),
+    /// a feed row's heat moved (`heat:updated`).
+    FeedHeat {
+        id: String,
+        heat: f64,
+    },
+    /// a feed row was hidden by moderation (`message:hidden`).
+    FeedHidden {
+        id: String,
+    },
+    /// several events from one frame, in order.
+    Batch(Vec<Event>),
+    /// authentication outcome (true = ok).
+    Auth(bool),
+    /// result of an outbound send: ok, or an error reason.
+    SendResult {
+        ok: bool,
+        error: Option<String>,
+    },
+    /// followed channels already live at connect (`follow:live:snapshot`) —
+    /// catch-up, never lines.
+    FollowLive(Vec<(Platform, String)>),
+    /// the user's last day of follow events (`follow:history`), oldest first:
+    /// each a follow stream line plus its unix-ms time.
+    FollowHistory(Vec<(ChatLine, u64)>),
+    /// `follow:colors`: channel login (lowercase) → `#rrggbb`.
+    FollowColors(Vec<(String, String)>),
+    /// a channel pin was set (`Some`) or cleared (`None`).
+    Pin(Platform, String, Option<Pin>),
+    /// a twitch ROOMSTATE: the channel's current chat modes.
+    Room(String, RoomState),
+    Pong,
+    /// `profile:color`: a user's picked name color, by paint-space id.
+    Color {
+        /// paint-space id, when the push named one.
+        id: Option<String>,
+        /// the user's linked usernames, lowercased (platform not stated).
+        names: Vec<String>,
+        color: String,
+    },
+    /// `cosmetic:changed`: paints changed for these paint-space ids.
+    Cosmetic(Vec<String>),
+    /// `message-edited` / `message-updated`: a feed row's text (and the emote
+    /// refs it now renders with) changed.
+    FeedEdit {
+        id: String,
+        text: String,
+        emotes: Vec<Emote>,
+    },
+    /// `account:changed`: linked platforms or scopes moved — re-ask who I am.
+    Account,
+    /// `youtube:status` for the tab named `key`: the stream it resolved to (`video`, empty
+    /// when there is none) and the poller's `status`, with the line to show for it.
+    YtStatus {
+        key: String,
+        video: String,
+        status: String,
+        /// the channel's own name and the stream's title, as far as the status says them
+        /// (`connected` may say them only in a second frame, see the tui's `ytnamed`).
+        owner: String,
+        title: String,
+        line: Option<ChatLine>,
+    },
+    /// `follows:changed`: the follow list moved — refetch it.
+    Follows,
+    /// a mute made, lifted, ended or cleared on another device.
+    Mute(crate::people::Push),
+    /// `emote:added` / `emote:removed` for a named account: the platform tokens that account
+    /// goes by (`senderKeys`, at most 30) and its name, lowercased.
+    EmoteChanged {
+        keys: Vec<String>,
+        username: String,
+    },
+    /// `chat:origin`: the server posted one leg of a heatsync send and files platform message
+    /// `id` under send `sid` (see [`crate::sendfold`]).
+    Origin {
+        platform: Platform,
+        id: String,
+        sid: String,
+    },
+    /// `chat:origin_broadcast`: another device of this account sent `text` as send `sid`.
+    Announce {
+        sid: String,
+        text: String,
+        at_ms: u64,
+    },
+    Ignore,
+}
+
+/// a channel's chat modes as one ROOMSTATE carried them: `None` = the tag was
+/// absent, i.e. unchanged (twitch's later ROOMSTATEs list only what changed).
+/// `followers` is minutes (-1 = off, 0 = any follower).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RoomState {
+    pub slow: Option<u32>,
+    pub followers: Option<i32>,
+    pub emote_only: Option<bool>,
+    pub subs_only: Option<bool>,
+}
+
+/// parse one inbound text frame. unknown / malformed frames become `Ignore`
+/// rather than erroring — a hostile or new server can't crash the client.
+pub fn parse(raw: &str) -> Event {
+    let v: Value = match serde_json::from_str(raw) {
+        Ok(v) => v,
+        Err(_) => return Event::Ignore,
+    };
+    match v.get("type").and_then(Value::as_str).unwrap_or("") {
+        // the irc:message frame multiplexes every twitch IRC record type —
+        // chat, usernotice (subs/gifts/raids/announcements), moderation.
+        // clearmsg, clearchat and roomstate are delete / room events, never lines.
+        "irc:message" if is_irc(&v, "clearmsg") => clearmsg_event(&v),
+        "irc:message" if is_irc(&v, "clearchat") => clearchat_event(&v),
+        "irc:message" if is_irc(&v, "roomstate") => roomstate_event(&v),
+        "irc:message" => v
+            .get("message")
+            .and_then(|m| match m.get("type").and_then(Value::as_str) {
+                Some("usernotice") => usernotice_line(m, v.get("channel")),
+                Some("notice") => notice_line(m, v.get("channel")),
+                Some("privmsg") | None => line_from(m, Platform::Twitch, v.get("channel")),
+                _ => None,
+            })
+            .map(Event::Chat)
+            .unwrap_or(Event::Ignore),
+        // stream lifecycle + hype + redemptions, all platforms (the frame
+        // carries its platform). twitch stream:sub / stream:sub-gift are
+        // deliberately NOT parsed — the IRC usernotice already covers every
+        // channel, and connected broadcasters would double-post.
+        "stream:online" | "stream:offline" | "stream:update" | "stream:raid" | "stream:redeem"
+        | "stream:hype-start" | "stream:hype-end" | "moment:spike" => {
+            stream_line(&v).map(Event::Chat).unwrap_or(Event::Ignore)
+        }
+        "follow:stream:online" | "follow:stream:offline" | "follow:stream:update" => {
+            stream_line(&v).map(Event::Chat).unwrap_or(Event::Ignore)
+        }
+        "follow:history" => follow_history(&v),
+        "follow:colors" => follow_colors(&v),
+        "pin:set" | "pin:clear" => pin_event(&v),
+        "follow:live:snapshot" => follow_snapshot(&v),
+        "kick-sub-event" => kick_sub_line(&v).map(Event::Chat).unwrap_or(Event::Ignore),
+        "kick-kicks-event" => kick_kicks_line(&v)
+            .map(Event::Chat)
+            .unwrap_or(Event::Ignore),
+        "youtube:status" => yt_status(&v),
+        "kick-chat-message" => v
+            .get("data")
+            .and_then(|d| line_from(d, Platform::Kick, d.get("channel")))
+            .map(Event::Chat)
+            .unwrap_or(Event::Ignore),
+        "kick-chat-backfill" => {
+            let lines = v
+                .get("messages")
+                .and_then(Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|d| line_from(d, Platform::Kick, d.get("channel")))
+                        .collect()
+                })
+                .unwrap_or_default();
+            Event::Backfill(lines)
+        }
+        // youtube arrives batched, one frame type for live and replay. the server marks a
+        // subscribe's backlog `replay: true` (the site reads it the same way, `data.replay === true`):
+        // that is a Backfill. a frame without it is live, each line a Chat.
+        "youtube:chat" => {
+            let video = yt_key(&v);
+            let lines = v
+                .get("messages")
+                .and_then(Value::as_array)
+                .map(|arr| arr.iter().filter_map(|m| yt_line(m, &video)).collect())
+                .unwrap_or_default();
+            if v.get("replay").and_then(Value::as_bool) == Some(true) {
+                Event::Backfill(lines)
+            } else {
+                Event::Batch(lines.into_iter().map(Event::Chat).collect())
+            }
+        }
+        "youtube:delete" => youtube_delete_event(&v),
+        "kick-moderation" => kick_moderation_event(&v),
+        "mention:rule-match" => mention_event(&v),
+        "whisper:new" => whisper_event(&v, TabKind::Whispers),
+        "dm:new" => whisper_event(&v, TabKind::Whispers),
+        "new-message" => feed_row(&v).map(Event::Special).unwrap_or(Event::Ignore),
+        "heat:updated" => match (
+            str_or_num(&v, &["messageId", "message_id", "id"]),
+            v.get("newHeat").and_then(Value::as_f64),
+        ) {
+            (Some(id), Some(heat)) => Event::FeedHeat { id, heat },
+            _ => Event::Ignore,
+        },
+        "message:hidden" => match str_or_num(&v, &["id", "messageId"]) {
+            Some(id) => Event::FeedHidden { id },
+            None => Event::Ignore,
+        },
+        "authenticated" => Event::Auth(true),
+        "authentication_failed" => Event::Auth(false),
+        "chat:send_kick_result" | "chat:send_youtube_result" => Event::SendResult {
+            ok: v.get("ok").and_then(Value::as_bool).unwrap_or(false),
+            error: v
+                .get("error")
+                .and_then(Value::as_str)
+                .map(|s| s.to_string()),
+        },
+        "pong" => Event::Pong,
+        // a user's name color changed on heatsync (paint space id).
+        "profile:color" => {
+            let id = v
+                .get("userId")
+                .and_then(Value::as_str)
+                .and_then(|s| paint_id("", s));
+            // bounded: a hostile frame can't make us hold a wall of names
+            let names: Vec<String> = v
+                .get("usernames")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .filter(|s| !s.is_empty() && s.len() <= 64)
+                        .map(|s| sanitize::clean(s).to_lowercase())
+                        .take(16)
+                        .collect()
+                })
+                .unwrap_or_default();
+            match v.get("color").and_then(color_str) {
+                Some(color) if id.is_some() || !names.is_empty() => Event::Color {
+                    id,
+                    names,
+                    color: color.to_string(),
+                },
+                _ => Event::Ignore,
+            }
+        }
+        // paints / badges changed for these ids — refetch what's cached.
+        "cosmetic:changed" => Event::Cosmetic(
+            v.get("ids")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .filter_map(|s| paint_id("", s))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        ),
+        "message-edited" | "message-updated" => feed_edit(&v),
+        "chat:origin" => origin_event(&v),
+        "chat:origin_broadcast" => announce_event(&v),
+        "account:changed" => Event::Account,
+        "follows:changed" => Event::Follows,
+        ty @ ("mute:added" | "mute:removed" | "mute:expired" | "mute:cleared"
+        | "pingignore:added" | "pingignore:removed") => {
+            crate::people::push_of(&v, ty).map_or(Event::Ignore, Event::Mute)
+        }
+        // a streamer changed their emotes: the frame names the account (a viewer's own change has no name)
+        "emote:added" | "emote:removed" => match v.get("username").and_then(Value::as_str) {
+            Some(name) if !name.is_empty() => Event::EmoteChanged {
+                keys: v
+                    .get("senderKeys")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .take(30)
+                            .map(String::from)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                username: name.to_ascii_lowercase(),
+            },
+            _ => Event::Ignore,
+        },
+        _ => Event::Ignore,
+    }
+}
