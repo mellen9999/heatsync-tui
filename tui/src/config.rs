@@ -1,5 +1,7 @@
-//! tiny persisted config at ~/.config/heatsync/config (KEY=value lines). just
-//! the tab-bar position for now. no toml dep — one key, hand-parsed.
+//! the settings kept between runs: `~/.config/heatsync/config` (KEY=value lines — the open tabs, the tab
+//! bar, the switches, blocked emotes), its sibling history file, and the one folder they live in. hand-parsed,
+//! no toml dep. a file that cannot be read as text is left exactly as it is, never read as empty and never
+//! saved over.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -97,7 +99,7 @@ pub struct Config {
     pub mention_notify: bool,
     /// streamer mode (`streamer=on`; off by default, this machine only).
     pub streamer: bool,
-    /// tabs whose pings are muted (`quiet_tabs=twitch:a,kick:b`, the first source of each).
+    /// tabs whose pings are muted (`quiet_tabs=twitch:a,kick:b`; a merged tab is every source joined with `+`).
     pub quiet_tabs: Vec<String>,
     /// open tabs, in order — restored on next launch (unless CLI args
     /// override). each tab is one or more `+`-merged (platform, channel) subs.

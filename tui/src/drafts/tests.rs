@@ -65,8 +65,18 @@ fn a_closed_tab_takes_its_draft_with_it() {
     typed(&mut a, "never sent");
     to_tab(&mut a, 0);
     assert_eq!(a.drafts.len(), 1, "parked while its tab is open");
-    // the second tab closes and another opens in its place
-    a.channels[1] = heatsync_core::Channel::new("third", heatsync_core::Platform::Twitch, 50);
+    // the second tab is closed the way a person closes it (`/part`, from another tab) and another opens
+    a.mode = InputMode::Normal;
+    press(&mut a, KeyCode::Char('i'));
+    for c in "/part kick:kripp".chars() {
+        press(&mut a, KeyCode::Char(c));
+    }
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.channels.len(), 1, "the tab is closed");
+    crate::input::open_channel(&mut a, "third");
+    assert_eq!(a.channels.len(), 2);
+    a.mode = InputMode::Normal;
+    to_tab(&mut a, 0);
     typed(&mut a, "y");
     to_tab(&mut a, 1);
     assert!(

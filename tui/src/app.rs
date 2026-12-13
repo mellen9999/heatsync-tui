@@ -194,9 +194,9 @@ pub(crate) struct App {
     pub(crate) chat_body: std::cell::Cell<ratatui::layout::Rect>,
     /// the links and names on screen that a click can take (filled while drawing, only when `mouse` is on).
     pub(crate) hits: std::cell::RefCell<Vec<crate::mouse::Hit>>,
-    /// the terminal is asked for clicks (`mouse=off` in the config says no; the console never is).
+    /// the terminal is asked for clicks (`mouse=on` in the config opts in; the console never is).
     pub(crate) mouse: bool,
-    /// what the config says (kept so saving the config never loses `mouse=off`).
+    /// what the config says (kept so saving the config never loses it, on or off).
     pub(crate) mouse_pref: bool,
     /// stream-event pairing + anti-wall guards, between the feed and the tabs.
     pub(crate) streams: StreamEvents,

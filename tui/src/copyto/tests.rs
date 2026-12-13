@@ -78,18 +78,26 @@ fn the_cursor_keys_reach_the_copies_and_say_what_they_did() {
         line_link(&a).as_deref(),
         Some("https://heatsync.org/search/logs/twitch/xqc/2026-11-30?m=m1")
     );
-    // no clipboard tool in the test box: whatever copy answers, the status names what was copied or why not
+    // the test build never reaches the clipboard (it always takes the copy): the status says what was copied
     handle_key(
         &mut a,
         KeyEvent::new(KeyCode::Char('Y'), KeyModifiers::SHIFT),
     );
-    assert!(a.status.is_some(), "Y answers");
+    assert_eq!(
+        a.status.as_deref(),
+        Some(tr("copy.name")),
+        "Y copied the name"
+    );
     a.status = None;
     handle_key(
         &mut a,
         KeyEvent::new(KeyCode::Char('L'), KeyModifiers::SHIFT),
     );
-    assert!(a.status.is_some(), "L answers");
+    assert_eq!(
+        a.status.as_deref(),
+        Some(tr("copy.link")),
+        "L copied the link"
+    );
     // a line with no id has no link, and says so
     a.channels[0].messages.back_mut().unwrap().id = None;
     a.status = None;

@@ -7,7 +7,7 @@ use crate::{input, parse_sub, parse_tab};
 use heatsync_core::i18n::trf;
 
 pub(crate) fn open(app: &mut App, tok: &str) {
-    // every `+`-joined feed of the token, by the one parser the config's `channels=` uses
+    // every `+`-joined feed of the token (the config's `channels=` is read by config::parse_channels, which also checks it)
     let subs = parse_tab(tok);
     let unnamed = tok
         .split(|c: char| c == '+' || c.is_whitespace())

@@ -187,8 +187,13 @@ fn the_run_forms_use_flags_and_subcommands_main_knows() {
         );
         for w in named {
             seen += 1;
+            // read where the arguments are matched or scanned: the word sitting in some other string of
+            // main.rs is not a claim kept
+            let read = [format!("a == \"{w}\""), format!("Some(\"{w}\")")]
+                .iter()
+                .any(|form| main.contains(form.as_str()));
             assert!(
-                main.contains(&format!("\"{w}\"")),
+                read,
                 "README.md runs `heatsync-tui {w}`, which main.rs does not read"
             );
         }

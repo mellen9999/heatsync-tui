@@ -2,8 +2,8 @@
 //! grid (default demo set); `--mock` runs the offline synthetic feed; `log`,
 //! `search`, `hot` are headless corpus subcommands.
 //! keys: j/k and h/l (or arrows, tab/shift-tab) change channel, space pauses,
-//! i composes, o joins, m manages, q quits. chat always follows live — there
-//! is no message cursor and no keyboard nav over messages.
+//! i composes, o joins, m manages, v walks the messages with a cursor, q quits;
+//! `?` lists them all. chat follows live until a key scrolls it back.
 
 mod acctset;
 mod alert;
@@ -295,11 +295,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             month: crate::clock::month_now,
             alerts: Default::default(),
             tab_pick: None,
-            me: if mock_mode {
-                vec![mock::VIEWER.to_string()]
-            } else {
-                Vec::new()
-            },
+            me: vec![mock::VIEWER.to_string()],
             me_kick: Vec::new(),
             names_rx: std::sync::mpsc::channel().1,
             names_tx: std::sync::mpsc::channel().0,

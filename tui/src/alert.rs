@@ -116,7 +116,7 @@ pub struct Alerts {
     /// streamer mode (`S`, persisted, this machine only): a ping makes no sound and a notification says
     /// who and where but never the words; whisper and dm words are held back where they are drawn.
     pub streamer: bool,
-    /// tabs whose pings are muted (`Q`, persisted): `platform:channel` of the tab's first source.
+    /// tabs whose pings are muted (`Q`, persisted): `platform:channel` of the tab's sources, joined with `+`.
     pub quiet: std::collections::HashSet<String>,
     /// the terminal window is known to be unfocused.
     away: bool,

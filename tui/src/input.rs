@@ -18,9 +18,8 @@ pub(crate) enum Flow {
 }
 
 /// dispatch a keypress by mode. Normal = navigation; Insert = compose a message;
-/// Pick = the live-channel picker, Search = type a `/` pattern. h/l always change
-/// channel; j/k are cursor motion, except on a vertical tab bar where (in
-/// normal mode) they walk the channel list the eye is looking at.
+/// Pick = the live-channel picker, Search = type a `/` pattern. in normal mode j/k and h/l
+/// (and the arrows) all change channel; the line-by-line cursor is `v`.
 pub(crate) fn handle_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let rev = app.line.history_rev();
     let from = crate::pager::tab_id(app);
@@ -184,13 +183,15 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     Flow::Continue
 }
 
-/// Normal mode: switch channels and enter the other modes. j/k and h/l (and
-/// arrows, tab/shift-tab) move between tabs; `v` starts the message cursor.
+/// move the focused tab's view by `step` (a page, half a page, the top, live).
 fn scrollback(app: &mut App, step: Step) -> Flow {
     crate::pager::go(app, step);
     Flow::Continue
 }
 
+/// Normal mode: switch channels and enter the other modes. j/k and h/l (and
+/// arrows, tab/shift-tab) move between tabs; `v` starts the message cursor. a letter held with ctrl or
+/// alt is not that letter's key (only ctrl-u / ctrl-d are bound).
 fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if let Some(i) = alt_tab_index(&k) {
         if i < app.channels.len() {
@@ -702,7 +703,6 @@ fn manage_move(app: &mut App, delta: isize) {
     save_state(app);
 }
 
-/// leave the active channel tab.
 /// leave a channel by name, or the focused one when `which` is None.
 fn part_channel(app: &mut App, which: Option<&str>) {
     if let Some(tok) = which {
@@ -746,8 +746,6 @@ fn close_channel(app: &mut App) {
     save_state(app);
 }
 
-/// send the current input line to the focused channel (kick only; twitch has no
-/// send path). clears the input on a successful enqueue.
 /// enter in the composer. a leading `/` is a command — ours are handled here,
 /// everything else (mod actions, /me) goes to the platform verbatim.
 fn send_focused(app: &mut App) -> Flow {
@@ -1640,14 +1638,12 @@ fn last_id_of(app: &App, user: &str, room: Option<&(Platform, String)>) -> Optio
 /// the message cursor: j/k step a line, ctrl-d/u half a page, g top, G (or esc)
 /// back to live. r replies, y yanks, d deletes (mod) — on the line under it.
 fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
-    let Some(ch) = app.channels.get(app.focus) else {
+    if app.channels.get(app.focus).is_none() {
         app.mode = InputMode::Normal;
         return Flow::Continue;
-    };
-    let (seq, len) = (ch.seq, ch.messages.len());
+    }
     let half = i64::from((app.view_h.get() / 2).max(1));
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-    let _ = (seq, len);
     let mv = |app: &mut App, d: i64| crate::filters::step_cursor(app, d);
     // the links of the line, while that list is up: it takes the keys
     if app.tab_pick.as_ref().is_some_and(|p| p.is_links()) {
