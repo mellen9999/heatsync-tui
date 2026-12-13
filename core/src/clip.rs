@@ -126,7 +126,6 @@ fn osc52(text: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::Cell;
 
     /// a `sh` helper: reads all of stdin, then runs `after`.
     #[cfg(unix)]
@@ -155,7 +154,7 @@ mod tests {
     fn a_failing_helper_hands_over_to_the_next_and_then_to_the_terminal() {
         let bad = sh("cat >/dev/null; exit 3");
         assert!(pipe_to(bad.0, bad.1, false, "x").is_err());
-        let asked = Cell::new(false);
+        let asked = std::cell::Cell::new(false);
         let ok = sh("cat >/dev/null");
         assert_eq!(copy_with(&[bad, ok], "x", |_| unreachable!()), Ok("sh"));
         let r = copy_with(&[bad, bad], "x", |t| {
