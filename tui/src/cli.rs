@@ -59,7 +59,7 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
         match got {
             Some(rows) if !rows.is_empty() => {
                 for m in rows.iter().rev() {
-                    println!("{}", dated_row(m));
+                    row(&dated_row(m));
                 }
             }
             Some(_) => eprintln!(
@@ -81,7 +81,7 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
     match http::channel_log(name, &from, &to, 100) {
         Some(page) if page.results.iter().any(|m| mine(&m)) => {
             for m in page.results.iter().filter(mine) {
-                println!("{}", log_row(m));
+                row(&log_row(m));
             }
         }
         Some(_) => eprintln!("{}", trf("cli.no_logs", &[("name", name), ("date", date)])),
@@ -91,6 +91,15 @@ pub fn log(args: &[String]) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// one printed row. a reader that went away (`| head`, or powershell's `select -first`, where there
+/// is no sigpipe) ends the command quietly instead of a panic about the pipe.
+fn row(line: &str) {
+    use std::io::Write;
+    if writeln!(std::io::stdout(), "{line}").is_err() {
+        std::process::exit(0);
+    }
 }
 
 // a printed row goes straight to the terminal and every word in it is the archive's: one clean
@@ -186,7 +195,7 @@ pub fn search(args: &[String]) -> std::io::Result<()> {
         |limit, cursor| http::search(q, channel.as_deref(), limit, cursor),
         |m| {
             clear();
-            println!("{}", search_row(m));
+            row(&search_row(m));
         },
         |since| {
             if tty {
@@ -326,7 +335,7 @@ pub fn top(args: &[String]) -> std::io::Result<()> {
         .unwrap_or(0)
         .min(TOP_NAME_MAX);
     for e in &rows {
-        println!("{}", top_row(e, name_w, width));
+        row(&top_row(e, name_w, width));
     }
     Ok(())
 }
@@ -363,7 +372,7 @@ pub fn hot(args: &[String]) -> std::io::Result<()> {
     match http::hot(25, hours) {
         Some(page) if !page.hot().is_empty() => {
             for m in page.hot() {
-                println!("{}", hot_row(m));
+                row(&hot_row(m));
             }
         }
         Some(_) => eprintln!(
