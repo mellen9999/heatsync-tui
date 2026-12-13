@@ -11,6 +11,7 @@ use heatsync_core::emote::EmoteSet;
 use heatsync_core::proto::ChatLine;
 use heatsync_core::{Extra, Message, Platform};
 use std::sync::mpsc::Sender;
+use std::time::{Duration, Instant};
 
 /// fetch a channel's emote set on a detached thread and hand it back over `tx`.
 /// keeps the blocking HTTP call off the UI thread so joins never freeze.
@@ -887,7 +888,32 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
 /// the slow-cadence work: heat decay, the mock driver, and a prefetch sweep of
 /// the focused channel only (covers focus switches and cache-evicted emotes;
 /// arrival-time scans in drain_feed cover everything else).
-pub(crate) fn tick_advance(app: &mut App) {
+/// when the focused tab's last lines were last asked for their pictures. a line asks once as it
+/// lands (`drain_feed`); this sweep is for what that misses: another tab coming into view, stripes or
+/// big lines turned on (other pictures), and an emote the cache let go. so it runs when the tab or
+/// those settings change, else once a second, not on every tick.
+#[derive(Default)]
+pub(crate) struct Sweep {
+    last: Option<((usize, bool, bool), Instant)>,
+}
+
+/// how long a sweep of the same tab and settings holds.
+const SWEEP_EVERY: Duration = Duration::from_secs(1);
+
+impl Sweep {
+    /// is a sweep due for `now` and these settings? marks it done when so.
+    fn due(&mut self, what: (usize, bool, bool), now: Instant) -> bool {
+        let fresh = self
+            .last
+            .is_some_and(|(w, at)| w == what && now.saturating_duration_since(at) < SWEEP_EVERY);
+        if !fresh {
+            self.last = Some((what, now));
+        }
+        !fresh
+    }
+}
+
+pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
     let App {
         channels,
         emotes,
@@ -916,7 +942,8 @@ pub(crate) fn tick_advance(app: &mut App) {
     for ch in channels.iter_mut() {
         crate::sendmark::lapse(ch, secs);
     }
-    if let Some(ch) = channels.get(*focus) {
+    let due = sweep.due((*focus, *zebra, *big_lines), Instant::now());
+    if let Some(ch) = channels.get(*focus).filter(|_| due) {
         let from = ch.messages.len().saturating_sub(60);
         for m in ch.messages.iter().skip(from) {
             let striped = crate::zebra::striped(m, me, *zebra);
@@ -942,7 +969,6 @@ mod tests {
     use heatsync_core::emote::Emote;
     use heatsync_core::{proto, Unread};
     use std::sync::mpsc::{channel, Sender};
-    use std::time::Instant;
 
     /// a live-mode app (xqc twitch, kripp kick, vid1 youtube): frames pushed into
     /// the sender reach the tabs through the real drain, as net.rs hands them over.
@@ -979,6 +1005,23 @@ mod tests {
 
     /// a refusal that names no room lands on the tab that has the kick line waiting, not on whichever
     /// tab happens to be in front.
+    #[test]
+    fn the_sweep_runs_on_a_change_of_tab_or_look_else_once_a_second() {
+        let mut s = Sweep::default();
+        let t = Instant::now();
+        let at = |ms| t + Duration::from_millis(ms);
+        assert!(s.due((0, false, false), at(0)), "the first");
+        assert!(
+            !s.due((0, false, false), at(200)),
+            "the next tick: nothing new to ask"
+        );
+        assert!(s.due((1, false, false), at(400)), "another tab");
+        assert!(s.due((1, true, false), at(600)), "stripes on");
+        assert!(s.due((1, true, true), at(800)), "big lines on");
+        assert!(!s.due((1, true, true), at(1000)));
+        assert!(s.due((1, true, true), at(1900)), "a second on");
+    }
+
     #[test]
     fn a_refused_kick_send_lands_on_its_own_tab_not_the_focused_one() {
         let (mut a, tx) = live();

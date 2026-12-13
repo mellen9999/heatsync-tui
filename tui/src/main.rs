@@ -805,6 +805,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
     // nothing and only the changed emote cells cost anything. text-only / static
     // views stay lazy (redraw only on the tick or a keypress).
     let tick = Duration::from_millis(200);
+    let mut sweep = feed::Sweep::default();
     let mut last = Instant::now();
     // see the frame loop below: synchronized output is a win everywhere EXCEPT
     // inside tmux with passthrough emotes, where it costs us every emote on screen.
@@ -1073,7 +1074,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             personal::pump(&mut app);
             people::tick(&mut app);
             if !app.paused {
-                tick_advance(&mut app);
+                tick_advance(&mut app, &mut sweep);
             }
             last = Instant::now();
             woke = true;
