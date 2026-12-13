@@ -801,11 +801,8 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
     // see the frame loop below: synchronized output is a win everywhere EXCEPT
     // inside tmux with passthrough emotes, where it costs us every emote on screen.
     let console_tier = app.store.is_none() && app.fb.is_some();
-    let sync = sched::sync_wanted(
-        std::env::var_os("TMUX").is_some(),
-        app.store.as_ref().map(|s| s.sync_ok()),
-        console_tier,
-    );
+    let tmux = std::env::var_os("TMUX").is_some();
+    let sync = sched::sync_wanted(tmux, app.store.as_ref().map(|s| s.sync_ok()), console_tier);
     // smoothed cost of one draw. animations run at their authored rate, but never
     // faster than the terminal can actually paint — if a draw starts costing real
     // time (a slow pty, a screenful of sixels), the cadence stretches to match
@@ -955,15 +952,14 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                     .scroll_then_paint(s, &cells, &leaving),
                 None => terminal.backend_mut().release(),
             };
-            // sixels go out after the text, inside the sync window: only the
-            // placements that changed (see emote/blit.rs).
-            let blit = match (area, &app.store) {
-                (Some(area), Some(store)) => store.blit(area, &mut io::stdout()),
-                _ => Ok(()),
-            };
-            if sync {
-                crossterm::execute!(io::stdout(), crossterm::terminal::EndSynchronizedUpdate)?;
-            }
+            // sixels go out after the text: only the placements that changed (see
+            // emote/blit.rs). inside the sync window, or just after it inside tmux.
+            let blit = sched::close_frame(&mut io::stdout(), sync, tmux, |out| {
+                match (area, &app.store) {
+                    (Some(area), Some(store)) => store.blit(area, out),
+                    _ => Ok(()),
+                }
+            });
             drew?;
             wrote?;
             blit?;

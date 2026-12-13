@@ -46,6 +46,34 @@ pub fn sync_wanted(tmux: bool, store_sync_ok: Option<bool>, console_tier: bool) 
     !console_tier && store_sync_ok.unwrap_or(true)
 }
 
+/// the end of a frame: its pictures, and the close of its synchronized output when it has one.
+/// a bare terminal gets the pictures inside, so they land with the text. inside tmux they go after
+/// the close: for every picture tmux passes on it shows the outer terminal's cursor at its
+/// top-left (tmux's tty_invalidate), and hides it again only once the pane is out of synchronized
+/// output, so a picture inside left that cursor blinking in the corner while the frame was open.
+pub fn close_frame<W: std::io::Write>(
+    out: &mut W,
+    sync: bool,
+    tmux: bool,
+    pictures: impl FnOnce(&mut W) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let close = |out: &mut W| {
+        if sync {
+            crossterm::execute!(out, crossterm::terminal::EndSynchronizedUpdate)
+        } else {
+            Ok(())
+        }
+    };
+    if tmux {
+        close(out)?;
+        return pictures(out);
+    }
+    // the close goes out even when a picture failed: a frame left open holds the terminal
+    let drawn = pictures(out);
+    close(out)?;
+    drawn
+}
+
 #[derive(Default)]
 pub struct ChatGate {
     last: Option<Instant>,
@@ -171,5 +199,41 @@ mod sync_tests {
         assert!(!sync_wanted(true, Some(false), false));
         // tmux, no graphics at all
         assert!(sync_wanted(true, None, false));
+    }
+
+    const CLOSE: &str = "\x1b[?2026l";
+
+    fn closed(sync: bool, tmux: bool, pictures: std::io::Result<()>) -> (String, bool) {
+        let mut out = Vec::new();
+        let r = super::close_frame(&mut out, sync, tmux, |o: &mut Vec<u8>| {
+            o.extend_from_slice(b"PIC");
+            pictures
+        });
+        (String::from_utf8(out).unwrap(), r.is_ok())
+    }
+
+    #[test]
+    fn inside_tmux_the_pictures_go_after_the_close() {
+        // tmux keeps the outer cursor shown at the top-left after each picture until the pane's
+        // synchronized output ends: the close has to reach it first
+        assert_eq!(closed(true, true, Ok(())), (format!("{CLOSE}PIC"), true));
+    }
+
+    #[test]
+    fn a_bare_terminal_gets_the_pictures_inside_the_frame() {
+        assert_eq!(closed(true, false, Ok(())), (format!("PIC{CLOSE}"), true));
+    }
+
+    #[test]
+    fn no_synchronized_output_writes_no_close() {
+        assert_eq!(closed(false, true, Ok(())), ("PIC".into(), true));
+        assert_eq!(closed(false, false, Ok(())), ("PIC".into(), true));
+    }
+
+    #[test]
+    fn a_failed_picture_still_closes_the_frame_and_says_so() {
+        let e = || Err(std::io::Error::other("gone"));
+        assert_eq!(closed(true, false, e()), (format!("PIC{CLOSE}"), false));
+        assert_eq!(closed(true, true, e()), (format!("{CLOSE}PIC"), false));
     }
 }
