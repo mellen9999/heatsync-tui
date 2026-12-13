@@ -108,23 +108,6 @@ impl Filters {
         false
     }
 
-    /// the verdict of the three switches alone for one said line. `last` = the words of the line before
-    /// it that was shown, for repeats (kept by the caller, per tab, and moved on here).
-    pub fn judge(&self, m: &Message, me: &[String], last: &mut String) -> u8 {
-        // notices, events, and what this app says about itself are never filtered
-        if m.note.is_some() || m.extra.local || m.extra.send.is_some() || m.user.is_empty() {
-            return 0;
-        }
-        let who = key(&m.user);
-        if me.iter().any(|n| key(n) == who) {
-            return 0;
-        }
-        if self.quiet(m, &who) || self.repeat(m, last) {
-            return HIDDEN;
-        }
-        0
-    }
-
     /// the whole verdict for one line, in the desktop's order: a blocked person or one hidden in this tab, the
     /// bots and `!commands` switches, a hide rule, repeats, a muted sender, then a highlight rule. your own
     /// lines are never hidden or muted (a highlight still lights them); notices are never touched.
@@ -259,6 +242,17 @@ mod tests {
         m
     }
 
+    /// the three switches alone for one line: no lists, no rules, no tab hides.
+    fn judge(f: &Filters, m: &Message, me: &[String], last: &mut String) -> u8 {
+        let ctx = Ctx {
+            me,
+            people: &People::default(),
+            rules: Rules::none(),
+            now: 0,
+        };
+        f.look(m, &ctx, "", &HashSet::new(), last)
+    }
+
     fn all() -> Filters {
         Filters {
             bots: true,
@@ -276,7 +270,7 @@ mod tests {
             line("a", "!so x"),
             line("a", "!so x"),
         ] {
-            assert_eq!(f.judge(&m, &[], &mut last), 0);
+            assert_eq!(judge(&f, &m, &[], &mut last), 0);
         }
     }
 
@@ -287,24 +281,27 @@ mod tests {
             bots: true,
             ..Filters::default()
         };
-        assert_eq!(bots.judge(&line("@NightBot", "hi"), &[], &mut last), HIDDEN);
-        assert_eq!(bots.judge(&line("amy", "!hi"), &[], &mut last), 0);
+        assert_eq!(
+            judge(&bots, &line("@NightBot", "hi"), &[], &mut last),
+            HIDDEN
+        );
+        assert_eq!(judge(&bots, &line("amy", "!hi"), &[], &mut last), 0);
         let cmds = Filters {
             cmds: true,
             ..Filters::default()
         };
-        assert_eq!(cmds.judge(&line("amy", "!hi"), &[], &mut last), HIDDEN);
-        assert_eq!(cmds.judge(&line("amy", "hi !"), &[], &mut last), 0);
+        assert_eq!(judge(&cmds, &line("amy", "!hi"), &[], &mut last), HIDDEN);
+        assert_eq!(judge(&cmds, &line("amy", "hi !"), &[], &mut last), 0);
         let dupes = Filters {
             dupes: true,
             ..Filters::default()
         };
         let mut last = String::new();
-        assert_eq!(dupes.judge(&line("a", "gg"), &[], &mut last), 0);
-        assert_eq!(dupes.judge(&line("b", "gg"), &[], &mut last), HIDDEN);
-        assert_eq!(dupes.judge(&line("b", "gg2"), &[], &mut last), 0);
+        assert_eq!(judge(&dupes, &line("a", "gg"), &[], &mut last), 0);
+        assert_eq!(judge(&dupes, &line("b", "gg"), &[], &mut last), HIDDEN);
+        assert_eq!(judge(&dupes, &line("b", "gg2"), &[], &mut last), 0);
         assert_eq!(
-            dupes.judge(&line("b", "gg"), &[], &mut last),
+            judge(&dupes, &line("b", "gg"), &[], &mut last),
             0,
             "not the line right before"
         );
@@ -315,16 +312,16 @@ mod tests {
         let f = all();
         let me = ["Me".to_string()];
         let mut last = "!x".to_string();
-        assert_eq!(f.judge(&line("me", "!x"), &me, &mut last), 0);
+        assert_eq!(judge(&f, &line("me", "!x"), &me, &mut last), 0);
         let mut ev = line("nightbot", "!x");
         ev.note = Some(crate::Note {
             kind: crate::NoteKind::Sub,
             what: "subscribed".into(),
         });
-        assert_eq!(f.judge(&ev, &[], &mut last), 0);
+        assert_eq!(judge(&f, &ev, &[], &mut last), 0);
         let mut local = line("nightbot", "!x");
         local.extra.local = true;
-        assert_eq!(f.judge(&local, &[], &mut last), 0);
+        assert_eq!(judge(&f, &local, &[], &mut last), 0);
     }
 
     #[test]
