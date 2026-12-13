@@ -213,7 +213,13 @@ fn run(
     loop {
         let began = Instant::now();
         match session(
-            &mut subs, &token, &mut feed, &tx, &out, &mut req, WS_URL, QUIET,
+            &mut subs,
+            &token,
+            &mut feed,
+            &tx,
+            &out,
+            &mut req,
+            (WS_URL, QUIET),
         ) {
             // receiver gone → app closed, stop the thread.
             SessionEnd::ReceiverGone => return,
@@ -237,8 +243,7 @@ fn session(
     tx: &Sender<ChatEvent>,
     out: &Receiver<Outbound>,
     req: &mut u64,
-    url: &str,
-    quiet: Duration,
+    (url, quiet): (&str, Duration),
 ) -> SessionEnd {
     let Ok(mut ws) = dial::dial(url, None, dial::DIAL) else {
         return SessionEnd::Dropped;
@@ -493,7 +498,13 @@ mod tests {
         thread::spawn(move || {
             let (mut subs, mut feed, mut req) = (Vec::new(), false, 0);
             let e = session(
-                &mut subs, &None, &mut feed, &tx, &out, &mut req, &url, quiet,
+                &mut subs,
+                &None,
+                &mut feed,
+                &tx,
+                &out,
+                &mut req,
+                (&url, quiet),
             );
             let _ = end_tx.send(e);
         });

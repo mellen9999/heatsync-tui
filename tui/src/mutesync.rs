@@ -694,7 +694,7 @@ mod tests {
         let down = || Err("offline".to_string());
         // three tries, then it is said and kept, not dropped
         let (kept, said) = filed(&op, vec![down(), down(), down()]);
-        assert_eq!(kept, [op.clone()]);
+        assert_eq!(kept, std::slice::from_ref(&op));
         assert!(said.iter().any(|m| matches!(m, Msg::Said(_))));
         // one that went through is not kept
         let (kept, _) = filed(&op, vec![down(), Ok((200, json!({"ok": true})))]);
