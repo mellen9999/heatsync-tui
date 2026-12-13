@@ -83,7 +83,9 @@ impl YtIds {
     pub fn spawn(&self, video: String, ask: impl FnOnce(&str) -> Option<String> + Send + 'static) {
         let tx = self.tx.clone();
         std::thread::spawn(move || {
-            let got = ask(&video);
+            // a lookup that blows up found nothing: the video must not stay in flight for good
+            let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ask(&video)))
+                .unwrap_or(None);
             let _ = tx.send((video, got));
         });
     }
@@ -131,6 +133,28 @@ mod tests {
         let mut y = YtIds::new();
         assert!(!y.learn("vid", "dQw4w9WgXcQ"));
         assert_eq!(y.id("vid"), None);
+    }
+
+    #[test]
+    fn a_lookup_that_panics_is_a_miss_and_the_video_is_asked_again_later() {
+        let mut y = YtIds::new();
+        let t = Instant::now();
+        let open = vec!["a".to_string()];
+        assert_eq!(y.wanted(&open, t), vec!["a"]);
+        y.spawn("a".into(), |_| panic!("a lookup blew up"));
+        for _ in 0..200 {
+            y.drain(&open, t);
+            if y.busy.is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(y.busy.is_empty(), "no longer in flight");
+        assert_eq!(
+            y.wanted(&open, t + RETRY),
+            vec!["a"],
+            "asked again after the retry"
+        );
     }
 
     #[test]

@@ -342,7 +342,11 @@ impl State {
     ) {
         let tx = self.tx.clone();
         std::thread::spawn(move || {
-            let o = fetch(&k, etag.as_deref());
+            // a fetch that blows up is a failed one: the room must not stay marked in flight for good
+            let o = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                fetch(&k, etag.as_deref())
+            }))
+            .unwrap_or(Outcome::Failed);
             let _ = tx.send((k, o));
         });
     }
@@ -803,6 +807,22 @@ mod tests {
         assert_eq!(got.len(), 1);
         assert!(got[0].changed && got[0].manual);
         assert!(st.set(&k("xqc")).unwrap().get("B").is_some());
+    }
+
+    #[test]
+    fn a_fetch_that_panics_is_a_failed_one_and_the_room_is_asked_again() {
+        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        st.force(&[k("xqc")], t0);
+        let (key, etag) = st.wanted(&[k("xqc")], t0).into_iter().next().unwrap();
+        st.spawn(key, etag, |_, _| panic!("a fetch blew up"));
+        for _ in 0..200 {
+            st.drain(t0);
+            if st.wanted(&[k("xqc")], t0 + Duration::from_secs(3600)).len() == 1 {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the room stayed in flight after its fetch panicked");
     }
 
     #[test]

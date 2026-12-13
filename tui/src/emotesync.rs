@@ -193,7 +193,9 @@ fn pump_inventory(app: &mut App, now: Instant) {
     app.inv_busy = true;
     let tx = app.inv_tx.clone();
     std::thread::spawn(move || {
-        let _ = tx.send(c.my_emotes().ok());
+        // a read that blows up reads nothing: the next one must still be asked for
+        let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| c.my_emotes().ok()));
+        let _ = tx.send(got.unwrap_or(None));
     });
 }
 
@@ -449,6 +451,19 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         panic!("the inventory read never landed");
+    }
+
+    #[test]
+    fn a_read_that_panics_is_a_read_that_found_nothing_and_it_is_asked_again() {
+        use crate::hsauth::testkit::Fake;
+        // no scripted answer: the transport panics when asked
+        let f = Fake::new(vec![]);
+        let mut a = live_app_with(&f);
+        pump_inventory(&mut a, Instant::now());
+        assert!(a.inv_busy);
+        settle(&mut a);
+        assert!(!a.inv_busy, "not stuck in flight");
+        assert!(a.inv_due > Instant::now(), "and the next read is scheduled");
     }
 
     #[test]

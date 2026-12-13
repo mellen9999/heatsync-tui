@@ -21,9 +21,12 @@ pub enum Step<T> {
     Failed(String),
 }
 
+/// no code is waited on longer than this, whatever the server says it lives for (a person at a keyboard).
+const LONGEST: u64 = 900;
+
 /// ask every `interval` seconds until the person approves, the code runs out, or the server says no.
-/// a slow-down answer widens the wait by two seconds (at most 30). `sleep` is the clock, so a test
-/// does not wait.
+/// a slow-down answer widens the wait by two seconds (at most 30). the time each ask itself takes counts
+/// against the code's life. `sleep` is the clock, so a test does not wait.
 pub fn wait<T>(
     interval: u64,
     expires_in: u64,
@@ -31,13 +34,17 @@ pub fn wait<T>(
     mut sleep: impl FnMut(Duration),
 ) -> Result<T, String> {
     let (mut interval, mut waited) = (interval.max(1), 0u64);
+    let expires_in = expires_in.min(LONGEST);
     loop {
         sleep(Duration::from_secs(interval));
         waited += interval;
         if waited > expires_in {
             return Err(tr("cli.code_expired").into());
         }
-        match step() {
+        let asked = std::time::Instant::now();
+        let answer = step();
+        waited += asked.elapsed().as_secs();
+        match answer {
             Step::Pending => {}
             Step::SlowDown => interval = (interval + 2).min(30),
             Step::Done(v) => return Ok(v),
@@ -540,5 +547,39 @@ mod tests {
             |d| seen.borrow_mut().push(d.as_secs()),
         );
         assert_eq!(*seen.borrow(), vec![1]);
+    }
+    #[test]
+    fn a_code_is_never_waited_on_past_the_longest_whatever_the_server_says() {
+        let (mut slept, mut asks) = (0u64, 0u64);
+        let r: Result<(), String> = wait(
+            5,
+            u64::MAX,
+            || {
+                asks += 1;
+                Step::Pending
+            },
+            |d| slept += d.as_secs(),
+        );
+        assert!(r.is_err());
+        assert!(slept <= LONGEST + 5, "waited {slept}s");
+        assert_eq!(asks, LONGEST / 5);
+    }
+
+    #[test]
+    fn the_time_an_ask_takes_counts_against_the_codes_life() {
+        // a server that answers slowly: three asks of 1.1s each against a 5s life and a 1s interval
+        let mut n = 0;
+        let r: Result<(), String> = wait(
+            1,
+            5,
+            || {
+                n += 1;
+                std::thread::sleep(Duration::from_millis(1100));
+                Step::Pending
+            },
+            |_| {},
+        );
+        assert!(r.is_err());
+        assert!(n <= 4, "asked {n} times, the sleeps alone would allow 5");
     }
 }
