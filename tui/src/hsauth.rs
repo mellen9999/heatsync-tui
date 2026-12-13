@@ -1,11 +1,10 @@
 //! "log in with heatsync" — the terminal's one login.
 //!
-//! the terminal never holds a twitch or kick token. it asks heatsync.org for a
-//! pairing code, the person approves it on the site, and the terminal keeps ONE
-//! heatsync token (scoped to this client, revocable, expiring) in
-//! ~/.config/heatsync/session at 0600. sends and mod actions go through
-//! heatsync.org, which holds the platform tokens server-side — same as the
-//! extension. nothing here ever prints or logs the token.
+//! this login holds no twitch or kick token: those logins are kept apart, in `token` (tokens.rs, grant.rs),
+//! and a chat line goes straight to its platform with them. it asks heatsync.org for a pairing code, the
+//! person approves it on the site, and the terminal keeps ONE heatsync token (scoped to this client,
+//! revocable, expiring) in ~/.config/heatsync/session at 0600. what needs an account (youtube sends, mod
+//! actions, the account's lists) goes through heatsync.org with it. nothing here ever prints or logs the token.
 
 use std::fs;
 use std::io::Write;

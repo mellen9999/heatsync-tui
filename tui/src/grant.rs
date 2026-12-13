@@ -474,14 +474,28 @@ pub fn revoke_kick(net: &dyn Net, h: &Held) -> bool {
     refresh && access
 }
 
-/// forget a twitch login at twitch too. the app's client id is not kept anywhere: twitch's own answer to
-/// the check names it. false = twitch could not be reached or no longer knows the token (so the person
-/// is told where to end it by hand).
-pub fn revoke_twitch(net: &dyn Net, token: &str) -> bool {
-    match net.validate(token) {
-        Check::Valid { client_id, .. } if !client_id.is_empty() => net.revoke(&client_id, token),
+/// end a twitch login at twitch. twitch's own page for revoking says only "an access token", and says
+/// nothing of the refresh token that mints more, so the login is ended through a token that is alive:
+/// a login this terminal made is renewed first (heatsync does the renewing), and the fresh access token is
+/// the one revoked. the old one may have run out hours ago, and twitch cannot be asked to revoke what it no
+/// longer knows. the app's client id is not kept anywhere: twitch's own answer to the check names it.
+/// false = twitch (or heatsync, for the renewal) could not be reached, so the person is told where to end
+/// it by hand. a login twitch already refuses to renew is over.
+pub fn revoke_twitch(net: &dyn Net, h: &Held) -> bool {
+    let (token, renewed) = match h.refresh.as_deref() {
+        None => (h.access.clone(), true),
+        Some(rt) => match net.refresh(Platform::Twitch, h.origin(), rt) {
+            Refreshed::Fresh { access, .. } => (access, true),
+            Refreshed::Refused => return true,
+            // not renewed: the token in hand is ended if it still can be, but the login is not known to be over
+            Refreshed::Down => (h.access.clone(), false),
+        },
+    };
+    let ended = match net.validate(&token) {
+        Check::Valid { client_id, .. } if !client_id.is_empty() => net.revoke(&client_id, &token),
         _ => false,
-    }
+    };
+    ended && renewed
 }
 
 // ---- the life of one login ------------------------------------------------
@@ -745,7 +759,7 @@ pub fn log_in_again(p: Platform) -> String {
 }
 
 /// twitch's hourly look at the login on its own thread: start now, then every hour (sooner when the token
-/// ends sooner). a login that ends says so on `say` and the thread stops. it also stops when nobody listens.
+/// ends sooner). a login that ends says so on `say` and the thread stops.
 pub fn watch_twitch(src: Arc<Source>, say: Sender<crate::twitch::Note>) {
     if !src.managed() {
         return;
@@ -1317,21 +1331,74 @@ pub(crate) mod tests {
             client_id: "CID".into(),
         });
         net.revokes.lock().unwrap().push(true);
-        assert!(revoke_twitch(&net, "A1"));
+        let pasted = Held {
+            refresh: None,
+            ..held(END)
+        };
+        assert!(revoke_twitch(&net, &pasted));
         assert_eq!(
             *net.calls.lock().unwrap(),
             vec!["validate A1", "revoke CID A1"]
         );
         // a token twitch no longer knows has nothing to revoke
         net.checks.lock().unwrap().push(Check::Invalid);
-        assert!(!revoke_twitch(&net, "A1"));
+        assert!(!revoke_twitch(&net, &pasted));
         net.checks.lock().unwrap().push(Check::Down);
-        assert!(!revoke_twitch(&net, "A1"));
+        assert!(!revoke_twitch(&net, &pasted));
         assert_eq!(
             net.calls.lock().unwrap().len(),
             4,
             "no revoke without a client id"
         );
+    }
+
+    fn cid() -> Check {
+        Check::Valid {
+            login: "amy".into(),
+            client_id: "CID".into(),
+        }
+    }
+
+    #[test]
+    fn a_login_made_here_is_renewed_and_the_fresh_token_is_the_one_ended() {
+        // the access token in hand ran out hours ago: twitch would call it invalid and nothing would be ended
+        let net = FakeNet::default();
+        net.refreshes.lock().unwrap().push(fresh("A2"));
+        net.checks.lock().unwrap().push(cid());
+        net.revokes.lock().unwrap().push(true);
+        assert!(revoke_twitch(&net, &held(END)));
+        assert_eq!(
+            *net.calls.lock().unwrap(),
+            vec!["refresh twitch R1", "validate A2", "revoke CID A2"]
+        );
+    }
+
+    #[test]
+    fn a_login_twitch_will_not_renew_is_already_over() {
+        let net = FakeNet::default();
+        net.refreshes.lock().unwrap().push(Refreshed::Refused);
+        assert!(revoke_twitch(&net, &held(END)));
+        assert_eq!(*net.calls.lock().unwrap(), vec!["refresh twitch R1"]);
+    }
+
+    #[test]
+    fn a_login_that_could_not_be_renewed_is_not_called_ended() {
+        // heatsync did not answer: the old token is ended if it still can be, but the person is told where to finish
+        let net = FakeNet::default();
+        net.refreshes.lock().unwrap().push(Refreshed::Down);
+        net.checks.lock().unwrap().push(cid());
+        net.revokes.lock().unwrap().push(true);
+        assert!(!revoke_twitch(&net, &held(END)));
+        assert_eq!(
+            *net.calls.lock().unwrap(),
+            vec!["refresh twitch R1", "validate A1", "revoke CID A1"]
+        );
+        // renewed, but twitch did not take the revoke
+        let net = FakeNet::default();
+        net.refreshes.lock().unwrap().push(fresh("A2"));
+        net.checks.lock().unwrap().push(cid());
+        net.revokes.lock().unwrap().push(false);
+        assert!(!revoke_twitch(&net, &held(END)));
     }
 
     #[test]

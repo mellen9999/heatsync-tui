@@ -207,7 +207,7 @@ fn confirm(
     }
     let ended = match p {
         Platform::Kick => grant::revoke_kick(net, held),
-        _ => grant::revoke_twitch(net, &held.access),
+        _ => grant::revoke_twitch(net, held),
     };
     Verdict::NotYou(if ended {
         trf("cli.platform_not_you", &[("platform", plat)])
@@ -273,7 +273,7 @@ fn end_at_platform(net: &dyn grant::Net, p: Platform, held: &grant::Held) -> boo
     }
     match p {
         Platform::Kick => grant::revoke_kick(net, held),
-        _ => grant::revoke_twitch(net, &held.access),
+        _ => grant::revoke_twitch(net, held),
     }
 }
 
@@ -328,13 +328,17 @@ mod tests {
                 client_id: "CID".into(),
             });
             net.revokes.lock().unwrap().push(true);
+            net.refreshes
+                .lock()
+                .unwrap()
+                .push(grant::tests::fresh("A2"));
             let Verdict::NotYou(line) = ask(&net, Platform::Twitch, no, &mut vec![]) else {
                 panic!("{no:?} is a no")
             };
             assert_eq!(
                 *net.calls.lock().unwrap(),
-                vec!["validate A1", "revoke CID A1"],
-                "ended at twitch"
+                vec!["refresh twitch R1", "validate A2", "revoke CID A2"],
+                "renewed, then the fresh token ended at twitch"
             );
             assert!(
                 line.contains("heatsync-tui login twitch"),
