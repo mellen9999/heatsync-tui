@@ -40,7 +40,8 @@ fn press(a: &mut App, keys: &str) {
 fn every_mode_draws_at_every_small_size() {
     use crate::app::InputMode as M;
     // normal, typing, the picker, managing tabs, the keys page, the message cursor, a card, a search
-    let opens: [(&str, fn(M) -> bool); 8] = [
+    type Opened = fn(M) -> bool;
+    let opens: [(&str, Opened); 8] = [
         ("", |m| m == M::Normal),
         ("idraft", |m| m == M::Insert),
         ("o", |m| m == M::Pick),
