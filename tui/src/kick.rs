@@ -46,6 +46,18 @@ enum Fail {
     Refused,
     /// anything else: a refusal of the line itself, a hiccup, kick down.
     Other,
+    /// the line went out and no answer came back (a timeout, a connection cut): kick may have taken it.
+    Maybe,
+}
+
+/// did the request fail before it could have reached kick (no connection, no name, no tls)? any other
+/// failure of a post may have come after kick had the line.
+fn never_left(e: &ureq::Error) -> bool {
+    use ureq::Error::{BadUri, ConnectionFailed, HostNotFound, InvalidProxyUrl, Tls};
+    matches!(
+        e,
+        BadUri(_) | ConnectionFailed | HostNotFound | InvalidProxyUrl | Tls(_)
+    )
 }
 
 fn classify(status: u16) -> Option<Fail> {
@@ -95,8 +107,18 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
                 _ => {}
             }
         }
-        if result.is_err() {
-            say(&notes, &slug, tr("input.kick_not_sent"));
+        match result {
+            Ok(()) => {}
+            // no word is not a refusal: the line stays out as it was, goes "no word" if kick never echoes
+            // it, and is not given back to the box (typing it again could post it twice)
+            Err(Fail::Maybe) => {
+                let _ = notes.send(Note {
+                    channel: None,
+                    text: tr("input.kick_maybe_sent").into(),
+                    held: false,
+                });
+            }
+            Err(_) => say(&notes, &slug, tr("input.kick_not_sent")),
         }
     }
 }
@@ -142,7 +164,13 @@ fn post(token: &str, id: u64, text: &str, reply: Option<&str>) -> Result<(), Fai
         .post(&format!("{API}/chat"))
         .header("Authorization", &format!("Bearer {token}"))
         .send_json(body(id, text, reply))
-        .map_err(|_| Fail::Other)?;
+        .map_err(|e| {
+            if never_left(&e) {
+                Fail::Other
+            } else {
+                Fail::Maybe
+            }
+        })?;
     let status = r.status().as_u16();
     // kick says in its own answer whether it took the line (small: a long one is not kick's)
     let said = r
@@ -218,5 +246,13 @@ mod tests {
         // and a refusal is still a refusal
         assert_eq!(landed(401, &Value::Null), Err(Fail::Refused));
         assert_eq!(landed(429, &Value::Null), Err(Fail::Other));
+    }
+    #[test]
+    fn only_a_request_that_never_left_is_known_not_to_have_been_sent() {
+        use ureq::Error::{ConnectionFailed, HostNotFound, Timeout};
+        assert!(never_left(&ConnectionFailed));
+        assert!(never_left(&HostNotFound));
+        assert!(!never_left(&Timeout(ureq::Timeout::Global)));
+        assert!(!never_left(&ureq::Error::Io(std::io::Error::other("cut"))));
     }
 }
