@@ -1222,7 +1222,12 @@ impl Channel {
     /// that was already held, and the numbering is re-anchored so the oldest held line that is
     /// still here keeps its number — history in front moves nothing, `view` and `read` follow
     /// their lines. `was` = (seq, len) before the held lines were taken out.
-    fn settle(&mut self, mut out: Vec<(Message, bool)>, was: (u64, usize), marks: [Option<usize>; 2]) {
+    fn settle(
+        &mut self,
+        mut out: Vec<(Message, bool)>,
+        was: (u64, usize),
+        marks: [Option<usize>; 2],
+    ) {
         out.drain(..out.len().saturating_sub(self.cap));
         let kept: Vec<usize> = (0..out.len()).filter(|&i| !out[i].1).collect();
         let evicted = was.1 - kept.len();

@@ -265,6 +265,41 @@ mod tests {
     }
 
     #[test]
+    fn folding_a_send_leaves_a_parked_view_and_read_mark_on_their_lines() {
+        let me = vec!["me_tw".to_string(), "me_kk".to_string()];
+        let mut ch = Channel::new("x", Platform::Twitch, 100);
+        for i in 0..6 {
+            ch.system(real(
+                Platform::Twitch,
+                "x",
+                "bob",
+                &format!("l{i}"),
+                &format!("b{i}"),
+                i,
+            ));
+        }
+        let at = |ch: &Channel, abs: u64| {
+            let i = heatsync_core::scroll::index_of(ch.seq, ch.messages.len(), abs).unwrap();
+            ch.messages[i].text.clone()
+        };
+        let seq = ch.seq;
+        let (view, read) = (seq - 4, seq - 2);
+        sent(
+            &mut ch,
+            &[
+                (Platform::Twitch, "x", "me_tw"),
+                (Platform::Kick, "x", "me_kk"),
+            ],
+            "hi",
+            9,
+        );
+        fold(&mut ch, 2, &me);
+        assert_eq!(ch.messages.len(), 7, "one row for the two stand-ins");
+        assert_eq!((at(&ch, view), at(&ch, read)), ("l2".into(), "l4".into()));
+        assert_eq!(ch.seq, seq + 1, "one line was added");
+    }
+
+    #[test]
     fn an_echo_that_beat_the_stand_in_is_folded_into_the_one_row() {
         let me = vec!["me_tw".to_string(), "me_kk".to_string()];
         let mut ch = Channel::new("x", Platform::Twitch, 100);
