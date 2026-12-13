@@ -248,8 +248,9 @@ mod tests {
                     &mut m,
                     &mut s,
                     std::ptr::null_mut(),
-                    std::ptr::null(),
-                    std::ptr::null(),
+                    // null_mut for the last two: mac takes them as *mut, linux as *const (a *mut fits both)
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
                 )
             };
             assert_eq!(rc, 0);
