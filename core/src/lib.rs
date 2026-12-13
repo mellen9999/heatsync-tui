@@ -466,6 +466,9 @@ pub struct Extra {
     pub sid: String,
     /// the client nonce twitch echoed on the copy, if any.
     pub nonce: String,
+    /// the emote ticket the line came with (see [`dupe::strip_marks`]): its sender's picks, asked for
+    /// by number. `None` on a line with none.
+    pub ticket: Option<u32>,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human

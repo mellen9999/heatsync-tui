@@ -397,6 +397,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         status,
         paints,
         personal,
+        tickets,
         seen,
         big_lines,
         zebra,
@@ -427,6 +428,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         .then(|| std::sync::Arc::new(heatsync_core::emote::ref_set(&l.emotes)));
     // a twitch chatter's own 7tv personal emotes, on their own line only
     let refs = personal.attach(l.platform, l.uid.as_deref(), &l.content, refs);
+    // the picks a signed-out heatsync sender filed for it, once known
+    let refs = tickets.attach(l.extra.ticket, refs, std::time::Instant::now());
     if i == *focus {
         let r = refs.as_deref().unwrap_or(EmoteSet::none());
         request_stacks(
@@ -1006,6 +1009,37 @@ mod tests {
 
     const KICK_TAB: usize = 1;
     const YT_TAB: usize = 2;
+
+    #[test]
+    fn a_line_with_a_known_ticket_draws_its_senders_picks() {
+        let (mut a, tx) = live();
+        let pog = heatsync_core::emote::msg_ref("Pog", "https://cdn.hs/p.webp", "7tv", false)
+            .unwrap()
+            .into_pick();
+        a.tickets.hold_for_test(77, vec![pog]);
+        let say = |id: &str, text: String| {
+            serde_json::json!({"type": "youtube:chat", "videoId": "vid1",
+                "messages": [{"id": id, "user": "zed", "text": text}]})
+            .to_string()
+        };
+        frame(
+            &mut a,
+            &tx,
+            &say("t1", heatsync_core::dupe::with_ticket("hi Pog", 77)),
+        );
+        let m = a.channels[YT_TAB].messages.back().unwrap();
+        assert_eq!((m.text.as_str(), m.extra.ticket), ("hi Pog", Some(77)));
+        assert!(m.refs().get("Pog").is_some());
+        // another ticket, not known yet: the line is plain until its answer comes
+        frame(
+            &mut a,
+            &tx,
+            &say("t2", heatsync_core::dupe::with_ticket("yo Pog", 78)),
+        );
+        let m = a.channels[YT_TAB].messages.back().unwrap();
+        assert_eq!(m.extra.ticket, Some(78));
+        assert!(m.refs().get("Pog").is_none());
+    }
 
     #[test]
     fn a_youtube_connected_that_brings_the_name_relabels_the_tab_and_its_line() {

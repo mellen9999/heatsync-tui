@@ -412,7 +412,8 @@ fn line_from(m: &Value, platform: Platform, channel: Option<&Value>) -> Option<C
     let (content_raw, emotes) = msg_emotes(m, platform, content_raw);
     let user = sanitize::clean(user_raw);
     let content = sanitize::clean(&content_raw);
-    let content = crate::dupe::strip(&content).to_string();
+    let (content, ticket) = crate::dupe::strip_marks(&content);
+    let content = content.to_string();
     if user.is_empty() && content.is_empty() {
         return None;
     }
@@ -458,6 +459,7 @@ fn line_from(m: &Value, platform: Platform, channel: Option<&Value>) -> Option<C
                 Platform::Kick => emote::kick_native(&base.reply_text).0,
                 _ => base.reply_text,
             },
+            ticket,
             ..base
         },
         stream: None,
@@ -467,7 +469,7 @@ fn line_from(m: &Value, platform: Platform, channel: Option<&Value>) -> Option<C
     })
 }
 
-/// a `{name: {url, provider, zeroWidth}}` ref map → refs of one kind: relay
+/// a `{name: {url, provider, zeroWidth}}` ref map (or the short `{url, p, z}` a ticket answers with) → refs of one kind: relay
 /// `hsEmotes` are the sender's inventory ([`emote::RefKind::Sender`]), feed and
 /// edit `emote_refs` are the sender's own picks ([`emote::RefKind::Pick`]).
 /// a stub ({name, cw} or `gone`, no url) carries nothing to draw: as a pick it
@@ -493,15 +495,27 @@ fn refs_from(v: Option<&Value>, kind: emote::RefKind) -> Vec<Emote> {
             };
             let provider = r
                 .get("provider")
+                .or_else(|| r.get("p"))
                 .and_then(Value::as_str)
                 .filter(|p| !p.is_empty())
                 .unwrap_or("heatsync");
-            let zw = r.get("zeroWidth").and_then(Value::as_bool).unwrap_or(false);
+            let zw = r
+                .get("zeroWidth")
+                .or_else(|| r.get("z"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let mut e = emote::msg_ref(name, url, provider, zw)?;
             e.kind = kind;
             Some(e)
         })
         .collect()
+}
+
+/// an emote ticket's answer (`GET /api/emote-tickets/<id>`: `{refs: {name: {p, id, url, z?, a?}}}`): the
+/// sender's picks, which outrank the room's copy of a word as any pick does. a withdrawn one stays a gone
+/// pick, so its word is plain text.
+pub fn ticket_refs(body: &Value) -> Vec<Emote> {
+    refs_from(body.get("refs"), emote::RefKind::Pick)
 }
 
 /// most refs one message may carry — a hostile relay can't make us hold more.
@@ -1725,9 +1739,10 @@ fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
 /// "$5.00", passed through as-is).
 fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
     let mut user = field(m, "user");
-    let content = crate::dupe::strip(&field(m, "text")).to_string();
+    let text = field(m, "text");
+    let (content, ticket) = crate::dupe::strip_marks(&text);
     // its emoji pictures, and the heatsync picks and inventory a line can carry on any platform
-    let (content, emotes) = msg_emotes(m, Platform::Youtube, &content);
+    let (content, emotes) = msg_emotes(m, Platform::Youtube, content);
     let amount = field(m, "amount");
     let note = match m.get("type").and_then(Value::as_str).unwrap_or("message") {
         "superchat" => Some(Note {
@@ -1787,6 +1802,7 @@ fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
         extra: Extra {
             said_ms: wire_ms(m),
             sid: send_id(m, "_sendId"),
+            ticket,
             ..Extra::default()
         },
         stream: None,
@@ -2073,6 +2089,12 @@ mod tests {
             (l.content.as_str(), l.extra.reply_text.as_str()),
             ("okayga", "hey")
         );
+        // the number stays on the line: its picks are asked for by it
+        let tk_n = crate::dupe::strip_marks(&format!("x{tk}")).1;
+        assert!(tk_n.is_some());
+        assert_eq!(l.extra.ticket, tk_n);
+        assert_eq!(line(&kick).extra.ticket, tk_n);
+        assert_eq!(line(&yt).extra.ticket, tk_n);
         assert_eq!(
             line(&kick).content,
             "gg",
@@ -2104,6 +2126,32 @@ mod tests {
             (l.extra.sid.as_str(), l.extra.said_ms),
             ("s-9", 1_700_000_000_123)
         );
+    }
+
+    #[test]
+    fn a_tickets_answer_reads_as_picks_and_a_withdrawn_one_as_text() {
+        let body: Value = serde_json::from_str(
+            r#"{"refs":{
+            "Pog":{"p":"7tv","id":"01A","url":"https://cdn.heatsync.org/e/7tv/01A.webp","a":true},
+            "notL":{"p":"7tv","id":"01B","url":"https://cdn.heatsync.org/e/7tv/01B.webp","z":true},
+            "Old":{"p":"bttv","id":"9","gone":true},
+            "Bad":{"p":"7tv","id":"1","url":"http://plain.example/x.webp"},
+            "two words":{"p":"7tv","id":"2","url":"https://cdn.heatsync.org/e/2.webp"}}}"#,
+        )
+        .unwrap();
+        let refs = ticket_refs(&body);
+        let by = |n: &str| refs.iter().find(|e| e.name == n);
+        let pog = by("Pog").unwrap();
+        assert_eq!(
+            (pog.provider.as_str(), pog.kind),
+            ("7tv", emote::RefKind::Pick)
+        );
+        assert!(!pog.zero_width);
+        assert!(by("notL").unwrap().zero_width);
+        assert_eq!(by("Old").unwrap().kind, emote::RefKind::Gone);
+        assert!(by("Bad").is_none() && by("two words").is_none());
+        assert!(ticket_refs(&serde_json::json!({"error": "not_found"})).is_empty());
+        assert!(ticket_refs(&serde_json::json!({"refs": [1, 2]})).is_empty());
     }
 
     #[test]

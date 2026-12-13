@@ -60,6 +60,24 @@ pub fn parse_ticket_id(id: &str) -> Option<u32> {
     (n < TICKET_SPACE).then_some(n)
 }
 
+/// a ticket's id as the url names it (base 36, lower case): the other way of [`parse_ticket_id`].
+/// `None` past the space.
+pub fn ticket_id(n: u32) -> Option<String> {
+    if n >= TICKET_SPACE {
+        return None;
+    }
+    let mut digits = Vec::new();
+    let mut rest = n;
+    loop {
+        digits.push(char::from_digit(rest % 36, 36)?);
+        rest /= 36;
+        if rest == 0 {
+            break;
+        }
+    }
+    Some(digits.iter().rev().collect())
+}
+
 /// `wire` with ticket `n` where it belongs: before a bypass char, inside a /me wrapper. a number past the
 /// space leaves the line as it was.
 pub fn with_ticket(wire: &str, n: u32) -> String {
@@ -134,6 +152,15 @@ pub fn strip_wire(wire: &str) -> (std::borrow::Cow<'_, str>, Option<u32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ticket_id_reads_back_as_its_number() {
+        for n in [0, 1, 35, 36, 12345, TICKET_SPACE - 1] {
+            assert_eq!(parse_ticket_id(&ticket_id(n).unwrap()), Some(n), "{n}");
+        }
+        assert_eq!(ticket_id(12345).as_deref(), Some("9ix"));
+        assert_eq!(ticket_id(TICKET_SPACE), None);
+    }
 
     #[test]
     fn first_and_different_sends_go_plain() {

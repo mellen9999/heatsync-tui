@@ -1024,6 +1024,24 @@ impl EmoteSet {
         }
         EmoteSet::from_list(all)
     }
+
+    /// a line's ref set plus its sender's picks, filed apart from the line (an emote ticket's): a pick
+    /// takes its word from a server guess ([`RefKind::Sender`]), never from what the line itself carries.
+    pub fn with_picks(&self, picks: &[Emote]) -> EmoteSet {
+        let mut all: Vec<Emote> = self
+            .owner
+            .iter()
+            .chain(&self.channel)
+            .filter(|o| o.kind != RefKind::Sender || !picks.iter().any(|p| p.name == o.name))
+            .cloned()
+            .collect();
+        for e in picks {
+            if !all.iter().any(|o| o.name == e.name) {
+                all.push(e.clone());
+            }
+        }
+        EmoteSet::from_list(all)
+    }
 }
 
 /// one per-message ref, or None when the name can't be a chat word or the url
@@ -2740,6 +2758,26 @@ mod tests {
             ..e("x")
         };
         assert_ne!(gone("a").pic(), gone("b").pic());
+    }
+
+    #[test]
+    fn a_ticket_pick_takes_a_server_guess_word_but_never_the_lines_own() {
+        let mut guess = e("Pog");
+        guess.url = "https://guess/".into();
+        guess.kind = RefKind::Sender;
+        let mut own = e("Kek");
+        own.url = "https://own/".into();
+        own.kind = RefKind::Pick;
+        let line = ref_set(&[guess, own]);
+        let pick = |n: &str| Emote {
+            url: format!("https://pick/{n}"),
+            kind: RefKind::Pick,
+            ..e(n)
+        };
+        let got = line.with_picks(&[pick("Pog"), pick("Kek"), pick("New")]);
+        assert_eq!(got.get("Pog").unwrap().url, "https://pick/Pog");
+        assert_eq!(got.get("Kek").unwrap().url, "https://own/");
+        assert_eq!(got.get("New").unwrap().url, "https://pick/New");
     }
 
     #[test]

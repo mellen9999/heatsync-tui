@@ -106,6 +106,7 @@ mod tagtests;
 mod talk;
 mod thread;
 mod ticket;
+mod ticketread;
 mod tokens;
 mod twitch;
 mod wire;
@@ -318,6 +319,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             rules: Default::default(),
             sync: mutesync::pipe(),
             personal: personal::Hub::new(cfg.personal_emotes),
+            tickets: Default::default(),
             emote_tx,
             emote_rx,
             hist_tx,
@@ -627,6 +629,7 @@ fn build_live(
         rules: Default::default(),
         sync: mutesync::pipe(),
         personal: personal::Hub::new(personal),
+        tickets: Default::default(),
         emote_tx,
         emote_rx,
         hist_tx,
@@ -1076,6 +1079,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         if last.elapsed() >= tick {
             emotesync::pump(&mut app);
             personal::pump(&mut app);
+            ticketread::pump(&mut app);
             people::tick(&mut app);
             if !app.paused {
                 tick_advance(&mut app, &mut sweep);

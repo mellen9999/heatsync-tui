@@ -79,6 +79,22 @@ pub fn global_emotes() -> Option<EmoteSet> {
     Some(EmoteSet::from_global_list(resp.emotes))
 }
 
+/// an emote ticket's picks (`GET /api/emote-tickets/<id>`: public, the same while it lives): `None` for a
+/// number the server does not know (yet, or any more) or any trouble.
+pub fn ticket_refs(base: &str, n: u32) -> Option<Vec<heatsync_core::emote::Emote>> {
+    let id = heatsync_core::dupe::ticket_id(n)?;
+    let v: serde_json::Value = agent()
+        .get(&format!("{base}/api/emote-tickets/{id}"))
+        .call()
+        .ok()?
+        .body_mut()
+        .with_config()
+        .limit(64 * 1024)
+        .read_json()
+        .ok()?;
+    Some(heatsync_core::proto::ticket_refs(&v))
+}
+
 /// `/api/emote-flags?p=7tv`: which of these 7tv emote ids heatsync flags (`{flags, gone}`, clean ids
 /// absent). `None` on any failure, a 503 `flags_unavailable` included: the caller then draws none of them.
 pub fn emote_flags(ids: &[&str]) -> Option<serde_json::Value> {
