@@ -11,6 +11,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - inside tmux the emotes you are typing (the preview and the `:` list) share tmux's picture limit with the chat, so older chat pictures don't drop out while you type
 - kick: the chat history a tab opens with shows its emotes as pictures, not as `[emote:…]` codes, and a reply's quote or a pinned message names them instead of showing the code
 - the `o` list keeps a youtube stream the site knows only by its channel: picking it joins whatever that channel has live
+- youtube: a tab opened by video or channel id is labelled with the channel's name once the stream says it, and "connected" shows once with the name and title (not a bare line and then a second one). a tab opened by @handle no longer drops the line that names the stream
 - a badge with no picture in that channel shows its letter without an empty gap after it
 - an emote keeps the space before it instead of touching the word it follows
 - signed out on a narrow terminal, the footer keeps `? keys` and the connection dot: the "not logged in" note gets shorter instead, never cutting the login command in half

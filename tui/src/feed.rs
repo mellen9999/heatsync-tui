@@ -638,6 +638,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::YtVideo { key, video } => {
                 app.refresh.yt_video.insert(key.to_ascii_lowercase(), video);
             }
+            ChatEvent::YtNamed(named) => crate::ytnamed::relabel(app, named, now),
             ChatEvent::Room(c, r) => {
                 for l in app.rooms.update(&c, r) {
                     deliver(app, l, now);
@@ -1005,6 +1006,47 @@ mod tests {
 
     const KICK_TAB: usize = 1;
     const YT_TAB: usize = 2;
+
+    #[test]
+    fn a_youtube_connected_that_brings_the_name_relabels_the_tab_and_its_line() {
+        let (mut a, tx) = live();
+        frame(
+            &mut a,
+            &tx,
+            r#"{"type":"youtube:status","videoId":"vid1","status":"connected","channelName":"","title":""}"#,
+        );
+        assert_eq!(a.channels[YT_TAB].label(), "vid1");
+        let before = a.channels[YT_TAB].messages.len();
+        let named = |was: &str, line| crate::ytnamed::Named {
+            key: "vid1".into(),
+            was: was.into(),
+            owner: "Peanut".into(),
+            title: "games night".into(),
+            line,
+        };
+        tx.send(ChatEvent::YtNamed(named("", None))).unwrap();
+        drain_feed(&mut a);
+        let ch = &a.channels[YT_TAB];
+        assert_eq!(ch.label(), "Peanut", "the tab shows the channel's name");
+        assert_eq!(ch.messages.len(), before, "no second line");
+        let m = ch.messages.back().unwrap();
+        assert_eq!(
+            m.note.as_ref().unwrap().what,
+            heatsync_core::proto::yt_connected("Peanut")
+        );
+        assert_eq!(m.text, "games night");
+        // its line gone from the tab: the news goes in as a line of its own
+        a.channels[YT_TAB].messages.clear();
+        let line = match proto::parse(
+            r#"{"type":"youtube:status","videoId":"vid1","status":"connected","channelName":"Peanut","title":"t"}"#,
+        ) {
+            proto::Event::YtStatus { line, .. } => line,
+            e => panic!("{e:?}"),
+        };
+        tx.send(ChatEvent::YtNamed(named("Nobody", line))).unwrap();
+        drain_feed(&mut a);
+        assert_eq!(a.channels[YT_TAB].messages.len(), 1);
+    }
 
     #[test]
     fn the_sweep_runs_on_a_change_of_tab_or_look_else_once_a_second() {

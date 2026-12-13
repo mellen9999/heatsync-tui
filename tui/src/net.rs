@@ -4,6 +4,7 @@
 //! backoff and re-subscribes; a read timeout lets the same thread heartbeat.
 //! anon read — no auth needed to consume chat.
 
+use crate::ytnamed::Said;
 use std::collections::VecDeque;
 use std::io::ErrorKind;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -101,6 +102,8 @@ pub enum ChatEvent {
         key: String,
         video: String,
     },
+    /// a youtube `connected` that adds the channel's name or the title (see ytnamed.rs).
+    YtNamed(crate::ytnamed::Named),
     /// a twitch channel's chat modes (roomstate).
     Room(String, proto::RoomState),
     /// a mention hit, whisper, DM or feed row for a virtual tab.
@@ -282,6 +285,7 @@ fn session(
     let mut last_hb = Instant::now();
     let mut last_rx = Instant::now();
     let mut live = crate::ytlive::YtLive::default();
+    let mut connected = crate::ytnamed::Connected::default();
     loop {
         // wake at the queue's cadence while frames wait, idle cadence otherwise.
         if fast == queue.is_empty() {
@@ -303,9 +307,29 @@ fn session(
                         key,
                         video,
                         status,
+                        owner,
+                        title,
                         line,
                     } => {
                         let show = live.note(&key, &video, &status, Instant::now());
+                        // a `connected` is told once, and told better when the name comes after
+                        let show = match connected.judge(&key, &status, &owner, &title) {
+                            Said::Line => show || status == "connected",
+                            Said::Nothing => false,
+                            Said::Named { was } => {
+                                let named = crate::ytnamed::Named {
+                                    key: key.clone(),
+                                    was,
+                                    owner,
+                                    title,
+                                    line: line.clone(),
+                                };
+                                if tx.send(ChatEvent::YtNamed(named)).is_err() {
+                                    return SessionEnd::ReceiverGone;
+                                }
+                                false
+                            }
+                        };
                         if matches!(status.as_str(), "connected" | "upcoming")
                             && !video.is_empty()
                             && heatsync_core::ytname::kind(&key)
@@ -409,6 +433,7 @@ fn session(
                 Outbound::Part { platform, channel } => {
                     subs.retain(|(p, c)| !(*p == platform && c == &channel));
                     if platform == Platform::Youtube {
+                        connected.forget(&channel);
                         live.leave(&channel)
                             .map(|v| proto::part_video(&v))
                             .into_iter()

@@ -155,6 +155,10 @@ pub enum Event {
         key: String,
         video: String,
         status: String,
+        /// the channel's own name and the stream's title, as far as the status says them
+        /// (`connected` may say them only in a second frame, see the tui's `ytnamed`).
+        owner: String,
+        title: String,
         line: Option<ChatLine>,
     },
     /// `follows:changed`: the follow list moved — refetch it.
@@ -1628,8 +1632,27 @@ fn yt_status(v: &Value) -> Event {
     Event::YtStatus {
         line: yt_status_line(v, &key, &status),
         video: field(v, "videoId"),
+        owner: yt_owner(v),
+        title: field(v, "title"),
         status,
         key,
+    }
+}
+
+/// a youtube channel's name as a status gives it, at most [`MAX_OWNER`] characters.
+fn yt_owner(v: &Value) -> String {
+    field(v, "channelName").chars().take(MAX_OWNER).collect()
+}
+
+/// the longest youtube channel name kept (it labels a tab).
+const MAX_OWNER: usize = 64;
+
+/// what a youtube `connected` line says: with the channel's name when it is known.
+pub fn yt_connected(owner: &str) -> String {
+    if owner.is_empty() {
+        tr("proto.connected").to_string()
+    } else {
+        trf("proto.connected_name", &[("name", owner)])
     }
 }
 
@@ -1642,15 +1665,11 @@ fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
             tr("proto.stream_ended").to_string(),
             String::new(),
         ),
-        "connected" => {
-            let name = field(v, "channelName");
-            let what = if name.is_empty() {
-                tr("proto.connected").to_string()
-            } else {
-                trf("proto.connected_name", &[("name", &name)])
-            };
-            (NoteKind::Notice, what, field(v, "title"))
-        }
+        "connected" => (
+            NoteKind::Notice,
+            yt_connected(&yt_owner(v)),
+            field(v, "title"),
+        ),
         "error" => (
             NoteKind::Notice,
             tr("proto.connection_error").to_string(),
@@ -3427,10 +3446,16 @@ mod tests {
                 video,
                 status,
                 key,
+                owner,
+                title,
             } => {
                 assert_eq!(
                     (video.as_str(), status.as_str(), key.as_str()),
                     ("vid123abc", "connected", "vid123abc")
+                );
+                assert_eq!(
+                    (owner.as_str(), title.as_str()),
+                    ("Northernlion", "the best stream")
                 );
                 assert_eq!(l.platform, Platform::Youtube);
                 assert_eq!(l.channel, "vid123abc");
@@ -3487,6 +3512,7 @@ mod tests {
                 video,
                 status,
                 line: Some(l),
+                ..
             } => {
                 assert_eq!(
                     (key.as_str(), video.as_str(), status.as_str()),

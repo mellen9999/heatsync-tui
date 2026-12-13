@@ -614,6 +614,9 @@ pub struct Channel {
     pub last_text: String,
     /// people hidden in this tab only (`/hide`, until restart), lowercase logins.
     pub hidden_users: HashSet<String>,
+    /// a youtube tab named by a video or a channel id: the channel's own name once its stream
+    /// says it (memory only). the label shows it; the name stays the key.
+    pub owner: String,
 }
 
 /// what a tab has waiting, for its color: nothing, chat, a stream event, or a ping.
@@ -652,6 +655,7 @@ impl Channel {
             names: Default::default(),
             last_text: String::new(),
             hidden_users: HashSet::new(),
+            owner: String::new(),
             fold: Default::default(),
             shown: Shown {
                 cap: cap.saturating_mul(4),
@@ -1127,9 +1131,13 @@ impl Channel {
         }
     }
 
-    /// what the tab is called on screen: the name without a youtube handle's `@`. the name itself stays
-    /// the feed's key (subscribe, save); the platform is the `·yt` mark beside it, never a prefix.
+    /// what the tab is called on screen: the name without a youtube handle's `@`, or the channel's
+    /// own name for a youtube tab that knows it (`owner`). the name itself stays the feed's key
+    /// (subscribe, save); the platform is the `·yt` mark beside it, never a prefix.
     pub fn label(&self) -> &str {
+        if !self.owner.is_empty() {
+            return &self.owner;
+        }
         self.name.trim_start_matches('@')
     }
 

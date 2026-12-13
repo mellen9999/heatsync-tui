@@ -14,6 +14,7 @@ mod card;
 mod copyto;
 mod usagestore;
 mod ytlive;
+mod ytnamed;
 
 mod blocks;
 mod cli;
