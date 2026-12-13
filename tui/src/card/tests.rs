@@ -228,3 +228,17 @@ fn a_card_in_the_demo_answers_by_itself_without_the_network() {
     );
     assert_eq!(c.pronouns.as_deref(), Some("they/them"));
 }
+
+#[test]
+fn the_last_days_of_a_year_never_read_as_twelve_months() {
+    let day = 86_400;
+    let ago_days = |d: i64| ago(NOW, NOW - d * day);
+    let eleven = |y: &str| trf("card.ago_y_mo", &[("y", y), ("mo", "11")]);
+    assert_eq!(ago_days(365 + 359), eleven("1"));
+    for d in [360, 361, 364] {
+        assert_eq!(ago_days(365 + d), eleven("1"), "{d} days into the year");
+        assert_eq!(ago_days(d), trf("card.ago_mo", &[("mo", "11")]));
+    }
+    assert_eq!(ago_days(730), trf("card.ago_y", &[("y", "2")]));
+    assert_eq!(ago_days(365), trf("card.ago_y", &[("y", "1")]));
+}

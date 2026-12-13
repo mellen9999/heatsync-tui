@@ -137,3 +137,15 @@ fn leaving_the_tab_drops_the_thread() {
     press(&mut a, KeyCode::Char('j'));
     assert!(a.thread.is_none());
 }
+
+#[test]
+fn stepping_in_a_thread_whose_lines_have_all_scrolled_away_does_nothing() {
+    let mut a = fed();
+    on_the_last_reply(&mut a);
+    a.thread = Some("long-gone".into());
+    let at = a.cursor;
+    step(&mut a, 1);
+    step(&mut a, -1);
+    step(&mut a, i64::MIN);
+    assert_eq!(a.cursor, at, "the cursor stays where it was");
+}

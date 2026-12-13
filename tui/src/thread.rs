@@ -58,9 +58,10 @@ pub(crate) fn step(app: &mut App, d: i64) {
         .iter()
         .position(|&h| h >= here)
         .unwrap_or(hits.len().saturating_sub(1));
-    let to = (at as i64)
-        .saturating_add(d)
-        .clamp(0, hits.len() as i64 - 1);
+    // an open thread whose lines have all scrolled away has no hits: nothing to step to, and no range
+    // for `clamp` to take
+    let last = (hits.len() as i64 - 1).max(0);
+    let to = (at as i64).saturating_add(d).clamp(0, last);
     if let Some(&i) = hits.get(to as usize) {
         app.cursor = scroll::abs_of(ch.seq, ch.messages.len(), i);
     }

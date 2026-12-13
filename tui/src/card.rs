@@ -68,7 +68,8 @@ pub(crate) fn ago(now: i64, then: i64) -> String {
     let secs = (now - then).max(0);
     let days = secs / 86_400;
     let (y, rest) = (days / 365, days % 365);
-    let (mo, d) = (rest / 30, rest % 30);
+    // the last five days of a year are still eleven months, never a twelfth
+    let (mo, d) = ((rest / 30).min(11), rest % 30);
     let n = |v: i64| v.to_string();
     match (y, mo, d) {
         (0, 0, 0) => match secs / 3600 {
