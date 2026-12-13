@@ -48,9 +48,24 @@ pub fn label(id: &str) -> String {
 /// true once per room that has no name yet and is not being asked: the caller asks the
 /// server and answers with [`named`] (or [`gave_up`] when it cannot).
 pub fn want(id: &str) -> bool {
-    let mut r = rooms();
-    if r.contains_key(id) || r.len() >= MAX_ROOMS {
+    want_in(&mut rooms(), id)
+}
+
+/// [`want`] over one table. a full table drops a room it has a name for (that room is asked about
+/// again with its next row) so a long run keeps naming new rooms; one full of unanswered asks
+/// waits for them to answer or give up.
+fn want_in(r: &mut HashMap<String, Slot>, id: &str) -> bool {
+    if r.contains_key(id) {
         return false;
+    }
+    if r.len() >= MAX_ROOMS {
+        let Some(old) = r
+            .iter()
+            .find_map(|(k, s)| matches!(s, Slot::Named(_)).then(|| k.clone()))
+        else {
+            return false;
+        };
+        r.remove(&old);
     }
     r.insert(id.to_string(), Slot::Asking);
     true
@@ -84,6 +99,24 @@ mod tests {
         assert_eq!(clean_id(""), "");
         assert_eq!(clean_id("12a"), "");
         assert_eq!(clean_id(&"9".repeat(21)), "");
+    }
+
+    #[test]
+    fn a_full_table_makes_room_for_a_new_shared_room() {
+        let mut r = HashMap::new();
+        for i in 0..MAX_ROOMS {
+            assert!(want_in(&mut r, &i.to_string()));
+            r.insert(i.to_string(), Slot::Named(format!("room{i}")));
+        }
+        assert!(want_in(&mut r, "new"), "a named room makes way");
+        assert_eq!(r.len(), MAX_ROOMS);
+        assert!(matches!(r.get("new"), Some(Slot::Asking)));
+        // all of them still waiting on the server: none to drop, so the new one waits
+        let mut busy: HashMap<String, Slot> = (0..MAX_ROOMS)
+            .map(|i| (i.to_string(), Slot::Asking))
+            .collect();
+        assert!(!want_in(&mut busy, "new"));
+        assert_eq!(busy.len(), MAX_ROOMS);
     }
 
     #[test]

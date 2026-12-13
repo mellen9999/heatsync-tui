@@ -2596,6 +2596,14 @@ mod tests {
         };
         assert_eq!(text(&segments("hi BlockTwin yo", &set_a)), "hi|<emote>|yo");
         assert!(crate::block::block(&mine));
+        // the block is process-wide: take it back even when an assertion below fails
+        struct Unblock(String);
+        impl Drop for Unblock {
+            fn drop(&mut self) {
+                crate::block::unblock_key(&self.0);
+            }
+        }
+        let _undo = Unblock(crate::block::key(&mine).unwrap());
         assert_eq!(
             text(&segments("hi BlockTwin yo", &set_a)),
             "hi yo",
