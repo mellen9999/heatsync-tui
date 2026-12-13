@@ -35,7 +35,14 @@ impl Scroller {
             (Some(prev), Some(body)) => plan(prev, next, body),
             _ => None,
         };
-        self.prev = body.map(|_| next.clone());
+        // the last frame is copied into the one kept from before: no allocation per frame
+        match (&mut self.prev, body) {
+            (Some(prev), Some(_)) => {
+                prev.area = next.area;
+                prev.content.clone_from(&next.content);
+            }
+            (prev, _) => *prev = body.map(|_| next.clone()),
+        }
         plan
     }
 }
