@@ -1,0 +1,281 @@
+//! the loader threads: fetchers download a stack's layers, builders decode, composite, scale and encode them.
+
+use std::sync::mpsc::{Receiver, Sender, SyncSender};
+use std::sync::Mutex;
+
+use super::decode;
+use super::kittycells::KittyPic;
+use super::pixels::{
+    alpha_over, cut_out, fit_center_in, sample_frame, stabilize_palette, subsample, width_cells_in,
+};
+use super::render::{
+    aspect_for, split_big, Built, Done, Fetched, FrameProto, Job, MAX_FRAMES, MIN_DELAY_MS,
+};
+use super::wrap::{fix_tmux_passthrough, peel_iterm2_clear, unwrap_tmux_passthrough, SixelWrap};
+use crate::http;
+use heatsync_core::emote::Layer;
+use image::imageops::FilterType;
+use image::{DynamicImage, RgbaImage};
+use ratatui::layout::Rect;
+use ratatui_image::picker::{Picker, ProtocolType};
+use ratatui_image::protocol::Protocol;
+use ratatui_image::Resize;
+
+/// emote CDNs serve fixed size tiers and the emote set hands us the smallest
+/// (1x = 32px). that's pixel-perfect on an 8×16 cell but has to be UPSCALED —
+/// i.e. blurred — on terminals with larger cells. pick the smallest tier that
+/// covers `min_px`. None → the url shape is unknown, or 1x already covers it.
+pub(super) fn source_url(url: &str, min_px: u32) -> Option<String> {
+    if min_px <= 34 {
+        return None; // 1x is 32px — already at or above the target
+    }
+    let swap = |from: &str, to: &str| {
+        let s = url.replacen(from, to, 1);
+        (s != url).then_some(s)
+    };
+    if url.contains("cdn.7tv.app") {
+        let t = if min_px > 96 {
+            "/4x"
+        } else if min_px > 64 {
+            "/3x"
+        } else {
+            "/2x"
+        };
+        return swap("/1x", t);
+    }
+    if url.contains("betterttv.net") {
+        return swap("/1x", if min_px > 64 { "/3x" } else { "/2x" });
+    }
+    if url.contains("frankerfacez.com") {
+        // ffz publishes 1, 2 and 4 only.
+        let t = if min_px > 64 { "4" } else { "2" };
+        return url.strip_suffix("/1").map(|s| format!("{s}/{t}"));
+    }
+    if url.contains("jtvnw.net") {
+        let t = if min_px > 64 { "3.0" } else { "2.0" };
+        return url.strip_suffix("/1.0").map(|s| format!("{s}/{t}"));
+    }
+    None
+}
+
+/// fetch an emote at a resolution that covers `min_px`, falling back to the url
+/// we were given if the higher tier 404s or the host is unknown.
+fn fetch_at(url: &str, min_px: u32) -> Option<Vec<u8>> {
+    if let Some(alt) = source_url(url, min_px) {
+        if let Some(bytes) = http::image_bytes(&alt) {
+            return Some(bytes);
+        }
+    }
+    http::image_bytes(url)
+}
+
+/// the next item off a queue the pool shares. the lock is held only while receiving: the holder
+/// blocks on recv, takes one, releases, and works, so its siblings take the next ones. `None` once
+/// the store is gone (the app is closing).
+fn take<T>(queue: &Mutex<Receiver<T>>) -> Option<T> {
+    queue.lock().ok()?.recv().ok()
+}
+
+/// one of the LOADERS fetchers: a job's layers, downloaded at the cdn tier its block needs
+/// (`cell_h` pixels a row), handed on to the builders.
+pub(super) fn fetcher(cell_h: u16, jobs: &Mutex<Receiver<Job>>, out: &SyncSender<Fetched>) {
+    while let Some(job) = take(jobs) {
+        let (stack, rows) = split_big(&job.key);
+        let layers = fetch_stack(stack, u32::from(rows) * u32::from(cell_h.max(1)));
+        if out
+            .send(Fetched {
+                key: job.key,
+                layers,
+            })
+            .is_err()
+        {
+            return;
+        }
+    }
+}
+
+/// one of the few builders: decode, composite, scale and encode what a fetcher brought.
+pub(super) fn builder(
+    picker: &Picker,
+    fetched: &Mutex<Receiver<Fetched>>,
+    done: &Sender<Done>,
+    wrap: SixelWrap,
+) {
+    // a sixel pixel is on or off: the see-through ones are cut out so the cell's own colour shows
+    // (see `cut_out`). kitty and iterm2 blend alpha themselves.
+    let flatten = picker.protocol_type() == ProtocolType::Sixel;
+    while let Some(Fetched { key, layers }) = take(fetched) {
+        let (_, rows) = split_big(&key);
+        let built = layers
+            .and_then(composite_fetched)
+            .and_then(|frames| encode(picker, frames, rows, flatten, wrap));
+        if done.send(Done { key, built }).is_err() {
+            return;
+        }
+    }
+}
+
+/// fetch + decode + composite a stack into RGBA frames (base at the bottom,
+/// overlays on top), driven by the longest-animating layer, each layer with
+/// the effects its key line carries (`#codes@hue` — see core's stack keys).
+/// `key` is layer urls joined by '\n'; `min_px` is the pixel size the caller
+/// will render at, used to pick a CDN size tier that never needs upscaling. no
+/// encoding — the builders do the same in two halves; shared by the framebuffer tier and the
+/// render-test harness. any fetch/decode failure → None.
+pub fn composite_frames(key: &str, min_px: u32) -> Option<Vec<(RgbaImage, u32)>> {
+    composite_fetched(fetch_stack(key, min_px)?)
+}
+
+/// every layer of a stack with its bytes: the network half of [`composite_frames`].
+fn fetch_stack(key: &str, min_px: u32) -> Option<Vec<(Layer, Vec<u8>)>> {
+    heatsync_core::emote::split_key(key)
+        .into_iter()
+        .map(|spec| {
+            let bytes = fetch_at(&spec.url, min_px)?;
+            Some((spec, bytes))
+        })
+        .collect()
+}
+
+/// decode, effects and composite: the cpu half of [`composite_frames`].
+fn composite_fetched(fetched: Vec<(Layer, Vec<u8>)>) -> Option<Vec<(RgbaImage, u32)>> {
+    let mut layers: Vec<decode::Decoded> = Vec::new();
+    for (spec, bytes) in fetched {
+        let mut layer = decode::decode(&bytes).ok()?;
+        // each layer carries its own effects — applied BEFORE compositing, so
+        // `Kappa RainTime ffzX` flips the overlay and leaves the base alone.
+        // geometry on an overlay is undone by the resize onto the base canvas.
+        if !spec.fx.is_empty() || spec.hue.is_some() {
+            let frames = layer
+                .frames
+                .into_iter()
+                .map(|f| (f.img, f.delay_ms))
+                .collect();
+            layer.frames = super::fx::apply(frames, &spec.fx, spec.hue)
+                .into_iter()
+                .map(|(img, delay_ms)| decode::Frame { img, delay_ms })
+                .collect();
+            if layer.frames.is_empty() {
+                return None;
+            }
+        }
+        layers.push(layer);
+    }
+    if layers.is_empty() {
+        return None;
+    }
+    // canvas = base (first layer) native size; overlays resize onto it.
+    let (tw, th) = layers[0].frames.first()?.img.dimensions();
+    let single = layers.len() == 1;
+    let driver = layers
+        .iter()
+        .max_by_key(|l| l.frames.len())
+        .expect("≥1 layer");
+    let mut out = Vec::with_capacity(driver.frames.len());
+    let mut t = 0u64;
+    for df in &driver.frames {
+        let canvas = if single {
+            layers[0].frames[sample_frame(&layers[0].frames, t)]
+                .img
+                .clone()
+        } else {
+            let mut c = RgbaImage::new(tw, th);
+            for layer in &layers {
+                let f = &layer.frames[sample_frame(&layer.frames, t)];
+                if f.img.dimensions() == (tw, th) {
+                    alpha_over(&mut c, &f.img);
+                } else {
+                    let r = image::imageops::resize(&f.img, tw, th, FilterType::Lanczos3);
+                    alpha_over(&mut c, &r);
+                }
+            }
+            c
+        };
+        out.push((canvas, df.delay_ms));
+        t += df.delay_ms.max(MIN_DELAY_MS) as u64;
+    }
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
+}
+
+/// scale every frame to exactly its `rows`-tall cell block, share one palette
+/// across the animation, and encode to the terminal's inline-graphics protocol.
+/// the frames' delays are kept as they are, so a big and a normal build of one
+/// emote have the same timeline. any failure → None.
+pub(super) fn encode(
+    picker: &Picker,
+    frames: Vec<(RgbaImage, u32)>,
+    rows: u16,
+    cut: bool,
+    wrap: SixelWrap,
+) -> Option<Built> {
+    let (cw, ch) = picker.font_size();
+    let block_h = rows as u32 * ch.max(1) as u32;
+    let frames = subsample(frames, MAX_FRAMES);
+    let (sw, sh) = frames.first()?.0.dimensions();
+    if sw == 0 || sh == 0 {
+        return None;
+    }
+    let w_cells = width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows);
+    let (tw, th) = (w_cells as u32 * cw.max(1) as u32, block_h);
+
+    let mut canvases: Vec<RgbaImage> = frames
+        .iter()
+        .map(|(f, _)| fit_center_in(f, tw, th, cut))
+        .collect();
+    if cut {
+        for c in &mut canvases {
+            cut_out(c);
+        }
+        // sixel dithers per image — without a shared palette the static parts of
+        // an animation shimmer. see stabilize_palette.
+        stabilize_palette(&mut canvases);
+    }
+
+    let size = Rect::new(0, 0, w_cells, rows);
+    let mut out = Vec::with_capacity(canvases.len());
+    let mut total_ms = 0u64;
+    for (canvas, (_, delay_ms)) in canvases.into_iter().zip(frames.iter()) {
+        // the canvas is ALREADY exactly `size` in pixels, so this encodes without
+        // resizing and the protocol's footprint is exactly `size` — no letterbox,
+        // no surprise cell count.
+        let mut proto = picker
+            .new_protocol(DynamicImage::ImageRgba8(canvas), size, Resize::Fit(None))
+            .ok()?;
+        peel_iterm2_clear(&mut proto);
+        match wrap {
+            SixelWrap::Passthrough => fix_tmux_passthrough(&mut proto),
+            SixelWrap::Native => unwrap_tmux_passthrough(&mut proto),
+            SixelWrap::Bare => {}
+        }
+        let kitty = match picker.protocol_type() {
+            ProtocolType::Kitty => {
+                let k = KittyPic::from_protocol(&proto, w_cells, rows)?;
+                // the cells draw it from here on: the crate's own copy of the upload would only
+                // double what the frame holds
+                proto = Protocol::Halfblocks(Default::default());
+                Some(k)
+            }
+            _ => None,
+        };
+        let delay_ms = (*delay_ms).max(MIN_DELAY_MS);
+        total_ms += delay_ms as u64;
+        out.push(FrameProto {
+            proto,
+            kitty,
+            delay_ms,
+        });
+    }
+    if out.is_empty() {
+        None
+    } else {
+        Some(Built {
+            frames: out,
+            w_cells,
+            total_ms,
+        })
+    }
+}

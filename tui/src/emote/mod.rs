@@ -2,8 +2,10 @@
 //! the terminal-graphics tier ladder (kitty / sixel / iterm2 / the linux console framebuffer / text names).
 
 pub mod blit;
+mod build;
 pub mod da1;
 pub mod decode;
+mod detect;
 pub mod fb;
 #[cfg(target_os = "linux")]
 pub mod fbcells;
@@ -23,7 +25,9 @@ pub mod fbstage;
 pub mod fbvis;
 pub mod fx;
 pub mod kittycells;
+mod pixels;
 pub mod render;
 pub mod retry;
 pub mod switch;
 pub mod tmuxpass;
+mod wrap;
