@@ -491,15 +491,22 @@ impl Rows {
             // text tier — the name is just a word on the line.
             return self.word(&s.base, palette::TEXT);
         };
-        if self.col + w > self.maxw && !self.at_row_start() {
+        // one space before it, as before a word: an emote never sits against the text it follows
+        let lead = u16::from(!self.at_row_start());
+        if self.col + lead + w > self.maxw && !self.at_row_start() {
             self.newline();
             if self.full {
                 return;
             }
         }
-        if self.col + w > self.maxw {
+        let lead = u16::from(!self.at_row_start());
+        if self.col + lead + w > self.maxw {
             self.big_miss |= self.big;
             return self.word(&s.base, palette::TEXT);
+        }
+        if lead == 1 {
+            self.spans.push(Span::raw(" "));
+            self.col += 1;
         }
         self.has_stack = true;
         if ready {
@@ -2102,6 +2109,26 @@ mod big_tests {
             places.clone().map(|p| p.w).collect(),
             places.map(|p| p.key.ends_with("big")).collect(),
         )
+    }
+
+    #[test]
+    fn an_emote_keeps_the_space_before_it_as_a_word_does() {
+        let s = store();
+        let rows = plan(&msg("test 4 Kappa Keepo EZ"), &s, 40, &ON);
+        let text: String = rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect();
+        let cols: Vec<u16> = rows[0].places.iter().map(|p| p.col).collect();
+        // "u: test 4" ends at column 9: one space, Kappa's 4 cells, one space, Keepo's 4
+        assert_eq!(cols, [10, 15], "{text:?}");
+        assert!(text.ends_with(" EZ"), "{text:?}");
+        assert_eq!(text.chars().nth(9), Some(' '));
+        // the emote that starts the text needs no space of its own: the name's ": " is the gap
+        let first = plan(&msg("Kappa hi"), &s, 40, &ON);
+        assert_eq!(first[0].places[0].col, 3);
     }
 
     #[test]
