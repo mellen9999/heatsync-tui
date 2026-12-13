@@ -6,7 +6,7 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### new
 
-- `heatsync-tui top` lists the busiest live channels on twitch, kick and youtube, each with the name that opens it (`hot` stays the hottest heatsync posts)
+- `heatsync-tui top [n]` lists the n busiest live channels on twitch, kick and youtube (25 unless given), each with the name that opens it. `top` used to be another name for `hot`, whose number is hours; `hot` stays the hottest heatsync posts
 - emotes someone picked while sending from heatsync signed out (the extension or this app) show as pictures on their line, as they do on the site, and their name wears the heatsync mark
 - youtube: its own emoji and a channel's member emoji show as pictures instead of `:shortcut:` text, and a heatsync user's emotes show on youtube lines as they do on twitch and kick
 - the chat history a tab opens with shows each name in the colour it was said in (not one made up from the name), on twitch the sub emotes people used from other channels as pictures, and a reply shows what it answers above it, as live
@@ -19,7 +19,8 @@ what changed in each release, newest first. the release workflow copies the sect
 - kick: the chat history a tab opens with shows its emotes as pictures, not as `[emote:…]` codes, and a reply's quote or a pinned message names them instead of showing the code
 - the `o` list keeps a youtube stream the site knows only by its channel: picking it joins whatever that channel has live, and shows the channel's name instead of its id
 - the `o` list shows stream titles and names without control or text-direction characters
-- `search` reads on past days that hold no match instead of stopping at the first one, so a word said last week is found; on a terminal it shows how far back it has looked, and its rows carry the date
+- `search` reads on past days that hold no match instead of stopping at the first one, so a word said last week is found; on a terminal it shows how far back it has looked, its rows carry the date, and when it stops before the oldest day it says how far back it got
+- chat text loses the arabic letter mark, unicode line and paragraph breaks and the other invisible format characters, as it already lost the text-direction overrides
 - `log`, `search` and `hot` print chat text without the control characters a chatter could type into it
 - youtube: a tab opened by video or channel id is labelled with the channel's name once the stream says it, and "connected" shows once with the name and title (not a bare line and then a second one); a new title on the same stream updates that line. a tab opened by @handle no longer drops the line that names the stream
 - a picture that failed to load (a network blip, a laptop waking) is asked for again after 20 seconds, then 2 and 10 minutes, instead of staying a word for the whole session, and the global emotes are asked for again when the first ask finds none

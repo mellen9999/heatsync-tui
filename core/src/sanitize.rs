@@ -18,13 +18,21 @@ pub fn clean(input: &str) -> String {
             c if (c as u32) < 0x20 || c as u32 == 0x7f => {}
             // C1 controls (0x80–0x9F) — the 8-bit CSI/OSC introducers.
             c if (0x80..=0x9f).contains(&(c as u32)) => {}
-            // zero-width / bidi-override troublemakers used to spoof text.
-            '\u{200b}'
+            // zero-width / bidi-override troublemakers used to spoof text, the unicode line and
+            // paragraph breaks (a line is one line), and the other invisible format characters.
+            // the joiners (U+200C, U+200D) stay: emoji sequences and several scripts need them.
+            '\u{061c}'
+            | '\u{180e}'
+            | '\u{200b}'
             | '\u{200e}'
             | '\u{200f}'
+            | '\u{2028}'
+            | '\u{2029}'
             | '\u{202a}'..='\u{202e}'
-            | '\u{2066}'..='\u{2069}'
-            | '\u{feff}' => {}
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{fff9}'..='\u{fffb}' => {}
             c => out.push(c),
         }
     }
@@ -53,6 +61,14 @@ mod tests {
     #[test]
     fn drops_bidi_and_zero_width() {
         assert_eq!(clean("a\u{202e}b\u{200b}c"), "abc");
+        // the arabic letter mark, line and paragraph breaks, the word joiner, the mongolian
+        // vowel separator, the deprecated format controls and the annotation marks
+        assert_eq!(
+            clean("a\u{61c}b\u{2028}c\u{2029}d\u{2060}e\u{180e}f\u{206a}g\u{fff9}h"),
+            "abcdefgh"
+        );
+        // the joiners stay: a family emoji is one picture, not three
+        assert_eq!(clean("👨\u{200d}👩\u{200d}👧"), "👨\u{200d}👩\u{200d}👧");
     }
 
     #[test]

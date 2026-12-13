@@ -531,16 +531,17 @@ impl EmoteStore {
         loaded
     }
 
-    /// trim least-recently-drawn emotes until the live frame count is back under
+    /// the held pictures are past either cap: their frames or their bytes.
+    fn over(&self) -> bool {
+        self.live_frames > MAX_LIVE_FRAMES || self.live_bytes > MAX_LIVE_BYTES
+    }
+
+    /// trim least-recently-drawn emotes until the held frames and bytes are back under
     /// budget. bounds our memory AND the number of images the terminal holds.
     /// emotes drawn since the last frame are exempt — evicting one would force
     /// a reload of something the user is looking at, which flashes its name
     /// while the image rebuilds. the soft cap can therefore be exceeded by at
     /// most one screenful.
-    fn over(&self) -> bool {
-        self.live_frames > MAX_LIVE_FRAMES || self.live_bytes > MAX_LIVE_BYTES
-    }
-
     fn evict(&mut self) {
         if !self.over() {
             return;

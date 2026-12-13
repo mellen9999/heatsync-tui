@@ -100,7 +100,8 @@ pub(crate) fn entry_of(s: &http::LiveStream) -> Option<Entry> {
                     .clone()
                     .filter(|c| heatsync_core::ytname::channel_id(c))
             })?,
-        _ if login.is_empty() => return None,
+        // the name is what joins: only a real login of that platform is offered
+        _ if !heatsync_core::tablegs::value_ok(platform, &login) => return None,
         _ => login,
     };
     let info = match (s.category.is_empty(), s.title.is_empty()) {

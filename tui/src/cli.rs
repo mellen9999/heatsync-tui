@@ -146,7 +146,10 @@ pub fn search(args: &[String]) -> std::io::Result<()> {
     );
     clear();
     match walked {
-        Walked::Found => {}
+        Walked::Found { short: None } => {}
+        Walked::Found { short: Some(date) } => {
+            eprintln!("{}", trf("cli.search_stopped", &[("date", &date)]))
+        }
         Walked::Nothing { since: Some(date) } => eprintln!(
             "{}",
             trf(
@@ -174,8 +177,12 @@ const CURSOR_MAX: usize = 200;
 
 #[derive(Debug, PartialEq)]
 enum Walked {
-    Found,
-    /// nothing, with the oldest day looked at when the walk stopped before the archive ran out
+    /// rows printed; `short` = the oldest day looked at, when the walk stopped with older days left
+    /// and room for more rows
+    Found {
+        short: Option<String>,
+    },
+    /// nothing; `since` = the oldest day looked at, when the walk stopped with older days left
     Nothing {
         since: Option<String>,
     },
@@ -194,13 +201,14 @@ fn walk_search(
     let mut cursor: Option<String> = None;
     let mut shown = 0u32;
     let mut since = None;
+    // the archive has no more, or the rows are full: nothing older is owed
+    let mut whole = false;
     for page_no in 0..SEARCH_PAGES {
         let Some(page) = ask(SEARCH_ROWS - shown, cursor.as_deref()) else {
-            return match (shown, page_no) {
-                (0, 0) => Walked::Failed,
-                (0, _) => Walked::Nothing { since },
-                _ => Walked::Found,
-            };
+            if page_no == 0 {
+                return Walked::Failed;
+            }
+            break;
         };
         for m in page.results.iter().take((SEARCH_ROWS - shown) as usize) {
             each(m);
@@ -216,23 +224,23 @@ fn walk_search(
             since = Some(d.to_string());
         }
         match page.next_cursor {
-            // the archive has no more: "nothing" is the whole answer
             None => {
-                since = None;
+                whole = true;
                 break;
             }
-            Some(next)
-                if shown < SEARCH_ROWS
-                    && next.len() <= CURSOR_MAX
-                    && cursor.as_deref() != Some(next.as_str()) =>
-            {
+            Some(_) if shown >= SEARCH_ROWS => {
+                whole = true;
+                break;
+            }
+            Some(next) if next.len() <= CURSOR_MAX && cursor.as_deref() != Some(next.as_str()) => {
                 cursor = Some(next)
             }
             Some(_) => break,
         }
     }
+    let since = if whole { None } else { since };
     if shown > 0 {
-        Walked::Found
+        Walked::Found { short: since }
     } else {
         Walked::Nothing { since }
     }
@@ -241,8 +249,15 @@ fn walk_search(
 /// `heatsync top [n]` — the busiest live channels on twitch, kick and youtube, each with the name
 /// that opens it: `heatsync-tui <name>`.
 pub fn top(args: &[String]) -> std::io::Result<()> {
-    let n: u32 = args.first().and_then(|s| s.parse().ok()).unwrap_or(25);
-    let Some(streams) = http::live_top(n.clamp(1, 100)) else {
+    let n: u32 = match args.first().map(|s| s.parse::<u32>()) {
+        None => 25,
+        Some(Ok(n)) if n > 0 => n.min(100),
+        Some(_) => {
+            eprintln!("{}", tr("cli.usage_top"));
+            std::process::exit(2);
+        }
+    };
+    let Some(streams) = http::live_top(n) else {
         eprintln!("{}", tr("cli.request_failed"));
         std::process::exit(1);
     };
@@ -265,13 +280,13 @@ pub fn top(args: &[String]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// a longer name is cut in the listing, never padded past this
+/// names line up to this width; a longer one is printed whole (cut, it would not open the channel)
 const TOP_NAME_MAX: usize = 30;
 
 /// `[T] xqc   31k  just chatting · title`: the platform, the name that opens it, viewers, what is on.
 /// a youtube row opens by id, so the channel's own name leads its words. cut to `width` on a terminal.
 fn top_row(e: &crate::picker::Entry, name_w: usize, width: Option<usize>) -> String {
-    let spec = e.spec();
+    let spec = clean(&e.spec());
     let pad = name_w.saturating_sub(spec.chars().count());
     let viewers = e.viewers.map_or("-".to_string(), crate::picker::compact);
     let info = match e.platform {
@@ -1240,7 +1255,7 @@ mod tests {
             Some(page(2, Some("2026-12-05|0"), Some("2026-12-06"))),
             Some(page(1, None, Some("2026-12-01"))),
         ]);
-        assert_eq!(w, Walked::Found);
+        assert_eq!(w, Walked::Found { short: None });
         assert_eq!(printed, 3);
         assert_eq!(
             asked,
@@ -1260,7 +1275,10 @@ mod tests {
             Some(page(60, Some("x"), None)),
             Some(page(5, None, None)),
         ]);
-        assert_eq!((w, asked.len(), printed), (Walked::Found, 1, 50));
+        assert_eq!(
+            (w, asked.len(), printed),
+            (Walked::Found { short: None }, 1, 50)
+        );
         // the archive ran out: a plain "no matches"
         let (w, ..) = walk(vec![
             Some(page(0, Some("a"), Some("2026-12-10"))),
@@ -1291,14 +1309,36 @@ mod tests {
             Some(page(0, Some("same"), None)),
         ]);
         assert_eq!(asked.len(), 2);
+        // rows found but the budget ran out with room for more: it says how far back it looked
+        let some = (0..20)
+            .map(|i| {
+                Some(page(
+                    1,
+                    Some(&format!("c{i}")),
+                    Some(&format!("2026-11-{:02}", 28 - i)),
+                ))
+            })
+            .collect();
+        let (w, _, printed) = walk(some);
+        assert_eq!(
+            (w, printed),
+            (
+                Walked::Found {
+                    short: Some("2026-11-17".into())
+                },
+                SEARCH_PAGES
+            )
+        );
     }
 
     #[test]
     fn a_search_that_cannot_reach_the_archive_says_so_and_a_later_failure_keeps_what_it_found() {
         assert_eq!(walk(vec![None]).0, Walked::Failed);
         assert_eq!(
-            walk(vec![Some(page(1, Some("a"), None)), None]).0,
-            Walked::Found
+            walk(vec![Some(page(1, Some("a"), Some("2026-12-13"))), None]).0,
+            Walked::Found {
+                short: Some("2026-12-13".into())
+            }
         );
         assert_eq!(
             walk(vec![Some(page(0, Some("a"), Some("2026-12-13"))), None]).0,
