@@ -347,16 +347,21 @@ mod tests {
         assert!(!console_visible(Some("/dev/tty1"), None));
     }
 
+    use super::super::tmuxpass::tmux_bounded_wait;
+
+    /// a fresh server on a loaded machine can take far longer than the app waits on a running one.
+    const TEST_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
     /// kills the private tmux server however the test ends.
     struct Server(String);
     impl Server {
         fn run(&self, args: &[&str]) -> Option<String> {
-            tmux_bounded(&["-L", &self.0, "-f", "/dev/null"], args)
+            tmux_bounded_wait(&["-L", &self.0, "-f", "/dev/null"], args, TEST_WAIT)
         }
     }
     impl Drop for Server {
         fn drop(&mut self) {
-            let _ = tmux_bounded(&["-L", &self.0], &["kill-server"]);
+            let _ = tmux_bounded_wait(&["-L", &self.0], &["kill-server"], TEST_WAIT);
         }
     }
 

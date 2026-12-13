@@ -56,8 +56,14 @@ fn tmux(args: &[&str]) -> Option<String> {
 /// every call to tmux goes through here, so a hung server costs `WAIT`, never the whole app. `base`
 /// picks the server (`-L name`); production leaves it empty. the answer is trimmed.
 pub(crate) fn tmux_bounded(base: &[&str], args: &[&str]) -> Option<String> {
+    tmux_bounded_wait(base, args, WAIT)
+}
+
+/// [`tmux_bounded`] with its own deadline: a test that starts a fresh server on a loaded machine
+/// needs far longer than the app ever gives a running one.
+pub(crate) fn tmux_bounded_wait(base: &[&str], args: &[&str], wait: Duration) -> Option<String> {
     let all: Vec<&str> = base.iter().chain(args).copied().collect();
-    run_bounded("tmux", &all, WAIT)
+    run_bounded("tmux", &all, wait)
 }
 
 /// this pane's own value of the option: `None` = tmux did not answer, `Some(None)` = the pane has no
