@@ -21,7 +21,7 @@ pub struct Frame {
 /// a fully decoded emote — one or more frames.
 pub struct Decoded {
     pub frames: Vec<Frame>,
-    /// native pixel dims (frame 0) — used by tests + future aspect handling.
+    /// native pixel dims (frame 0) — read by the tests only.
     #[allow(dead_code)]
     pub width: u32,
     #[allow(dead_code)]
