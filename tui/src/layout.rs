@@ -83,7 +83,7 @@ impl EmoteMode<'_> {
 }
 
 /// walk a message's emote STACKS in order, yielding each stack's cache key.
-/// core's [`segments`] owns the grammar — zero-width overlays, `w!`-style BTTV
+/// core's [`heatsync_core::emote::segments`] owns the grammar — zero-width overlays, `w!`-style BTTV
 /// prefixes, `z!` forcing, FFZ effect words. shared by layout and prefetch.
 /// with `big` (the setting is on), a line that draws its pictures big yields
 /// each stack's big key too.
@@ -238,7 +238,7 @@ pub(crate) fn name_color(
 }
 
 /// the flame's slot: 2 cells + a space, whatever fills it. a 256-glyph console font has no
-/// flame (it draws a grey block), so there the [H] mark stands in: same width, a line never moves.
+/// flame (it draws a grey block), so there the `[H]` mark stands in: same width, a line never moves.
 fn flame_slot(b: &mut Rows, console: bool) {
     if console {
         b.prefix(Span::styled("H", palette::HS_MARK_CONSOLE), 1);

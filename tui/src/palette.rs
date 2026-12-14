@@ -201,7 +201,7 @@ pub fn badge(b: Badge) -> Style {
     }
 }
 
-/// the [H] mark on the bare console: black on yellow, the nearest of its 8 colours to the
+/// the `[H]` mark on the bare console: black on yellow, the nearest of its 8 colours to the
 /// brand orange (no 24-bit path there).
 pub const HS_MARK_CONSOLE: Style = Style::new()
     .fg(Color::Black)

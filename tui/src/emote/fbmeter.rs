@@ -1,4 +1,4 @@
-//! HEATSYNC_FB_METER=<file>: a thread looks at the painted emotes' check pixels
+//! `HEATSYNC_FB_METER=<file>`: a thread looks at the painted emotes' check pixels
 //! ~2000 times a second and appends one line per second —
 //! `watched=<placements> samples=<looks> missing=<looks with an emote's pixels
 //! gone> longest_us=<longest gap> repairs=<placements repainted>` — so "no

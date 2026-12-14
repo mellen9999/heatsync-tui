@@ -333,7 +333,7 @@ impl State {
         }
     }
 
-    /// run one fetch on its own thread; the answer comes back through [`drain`].
+    /// run one fetch on its own thread; the answer comes back through [`State::drain`].
     pub fn spawn(
         &self,
         k: Key,

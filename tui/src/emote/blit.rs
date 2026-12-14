@@ -42,7 +42,7 @@ impl Blitter {
         self.push_on(rect, key, idx, plated, Color::Reset);
     }
 
-    /// [`Self::push`], with the colour of the cells the picture sits on. a cell colour that changed
+    /// `push` (the test helper), with the colour of the cells the picture sits on. a cell colour that changed
     /// under the same picture is a picture that must be written again: its transparent pixels show it.
     pub fn push_on(&mut self, rect: Rect, key: &str, idx: usize, plated: bool, bg: Color) {
         self.queue.push(Queued {

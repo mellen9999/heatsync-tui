@@ -499,7 +499,7 @@ fn session(
     }
 }
 
-/// HS_DEBUG_FRAMES=<path>: one line per inbound frame — its type, whether we
+/// `HS_DEBUG_FRAMES=<path>`: one line per inbound frame — its type, whether we
 /// understood it, and the server's words for an error frame.
 fn log_frame(f: &mut std::fs::File, raw: &str, ev: &Event) {
     use std::io::Write;

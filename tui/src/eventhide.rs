@@ -1,6 +1,6 @@
 //! `h` in the message cursor, on a followed channel's event line (went live, switched game, went
 //! offline) in the mentions tab: stop that channel's event lines, the site's "hide events from
-//! <channel>". with a login the account holds the list and the server applies it before a line is sent, so
+//! `<channel>`". with a login the account holds the list and the server applies it before a line is sent, so
 //! this only asks (`/api/cli/follow-events/hide`) and takes the rows already drawn out of the tab; an older
 //! server without the route says so once, in the status line, and nothing else happens. with no login the
 //! channel is hidden on this machine (`localhide.rs`), the way a follow is kept there: the same rows leave

@@ -227,7 +227,7 @@ impl Pick {
         self.lines_with(w, 0)
     }
 
-    /// [`Self::lines`] with `pic` cells kept blank before each emote name, for its picture. the gap is
+    /// `lines` (the test helper) with `pic` cells kept blank before each emote name, for its picture. the gap is
     /// there picture or no picture, so a row never moves when one lands.
     pub fn lines_with(&self, w: u16, pic: u16) -> Vec<Line<'static>> {
         let (first, rows) = self.window();

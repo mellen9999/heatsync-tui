@@ -1,4 +1,4 @@
-//! HS_DEBUG_DRAW=<path>: append one line per second — draws and key events.
+//! `HS_DEBUG_DRAW=<path>`: append one line per second — draws and key events.
 //! off (and free) when the variable is unset.
 
 use std::fs::File;
