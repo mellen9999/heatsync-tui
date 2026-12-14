@@ -1063,7 +1063,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             hint("enter", "draw.h_open"),
             hint("a", "draw.h_add"),
             hint("e", "draw.h_edit"),
-            hint("x", "draw.h_leave"),
+            hint("x", "draw.h_remove"),
             hint("JK", "draw.h_reorder"),
             hint("esc", "draw.h_back"),
         ] {
