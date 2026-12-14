@@ -166,12 +166,13 @@ pub fn heat_fill(t: Tier) -> Style {
     style(l)
 }
 
-/// the merged-tab line marker.
+/// the merged-tab line marker. youtube's red is trade dress no one may borrow (only its unmodified logo),
+/// so its letter is plain white, as on the site.
 pub fn platform(p: Platform) -> Style {
     Style::new().fg(match p {
         Platform::Twitch => TWITCH,
         Platform::Kick => Color::Green,
-        Platform::Youtube => Color::Red,
+        Platform::Youtube => Color::White,
     })
 }
 
@@ -251,6 +252,11 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn youtubes_letter_is_white_never_its_red() {
+        assert_eq!(platform(Platform::Youtube).fg, Some(Color::White));
+    }
 
     #[test]
     fn the_sanctioned_rgb_set_is_exactly_this() {

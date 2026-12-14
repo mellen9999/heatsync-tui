@@ -2,6 +2,13 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## unreleased
+
+### fixes
+
+- youtube's `[Y]` is plain white, as on the site: youtube's red is its trade dress, which no one may borrow
+- in the manage list `x` reads remove, not leave
+
 ## 0.20.1 - 2026-12-13
 
 ### fixes
