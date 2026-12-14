@@ -1,6 +1,6 @@
 //! headless subcommands — the archive corpus as pipeable unix commands.
-//! `heatsync log <channel> <date>` · `search <query>` · `hot`. plain stdout,
-//! grep/fzf-friendly. this is the moat chatterino structurally can't match.
+//! `heatsync log <channel> <date>` · `search <query>` · `hot`. plain stdout, so grep
+//! and fzf work on them: the archive, from a shell.
 
 use std::io::{BufRead, IsTerminal, Write};
 use std::time::{Duration, Instant};
@@ -668,7 +668,7 @@ const ADMIN_EXPIRED: &str =
     "admin glance: admin token expired (~/.config/heatsync/token) — skip or refresh it";
 
 /// `heatsync-tui status` — who is logged in and what they can do. if an admin
-/// token is configured it also prints mellen's admin glance (mod queue, reports,
+/// token is configured it also prints the operator's admin glance (mod queue, reports,
 /// NCMEC backlog, capacity); no vanity concurrent-user count on purpose.
 pub fn status() -> std::io::Result<()> {
     let base = hsauth::base_url().unwrap_or_else(|e| {

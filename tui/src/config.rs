@@ -424,7 +424,7 @@ pub struct Auth {
     pub kick_refresh: Option<String>,
     pub kick_expires: Option<String>,
     pub kick_base: Option<String>,
-    /// admin session JWT for `heatsync status` (mellen's own account only).
+    /// admin session JWT for `heatsync status` (the site operator's own account only).
     pub admin_token: Option<String>,
 }
 

@@ -522,9 +522,9 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
     match ev {
         ChatEvent::Special(s) => match s.tab {
             // the server fires a rule match once, as the line is ingested live
-            // (server/lib/mention-evaluator.ts:408 evaluate, called from the live path of
-            // chat-archiver.ts only; its backfill entry deliberately never evaluates rules, and
-            // fireMatch :487 sends the push once). a subscribe or reconnect never re-sends one,
+            // (the site's mention evaluator, called from the live path of its chat archiver
+            // only; its backfill entry deliberately never evaluates rules, and the push goes
+            // out once). a subscribe or reconnect never re-sends one,
             // so a match is live. a repeat of the same line inside DUP_WINDOW is dropped below.
             TabKind::Mentions => mention(
                 app,

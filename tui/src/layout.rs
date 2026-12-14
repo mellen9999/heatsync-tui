@@ -156,7 +156,7 @@ pub(crate) struct Place {
 }
 
 /// does `text` address any of my names (twitch + kick logins): the site's whole-word rule
-/// (`heatsync_core::mention`), so "@Mellen," and "(mellen)" ping and "mellens" does not.
+/// (`heatsync_core::mention`), so "@Alice," and "(alice)" ping and "alices" does not.
 pub(crate) fn mentions_any(text: &str, me: &[String]) -> bool {
     heatsync_core::mention::names_any(text, me)
 }

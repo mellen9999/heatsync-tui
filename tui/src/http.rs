@@ -849,7 +849,7 @@ pub fn live_status(twitch: &[String], kick: &[String]) -> Option<(Vec<String>, V
     Some((st.live, st.kick_live))
 }
 
-// ---- admin status (CLI, mellen-only) --------------------------------------
+// ---- admin status (CLI, operator-only) --------------------------------------
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

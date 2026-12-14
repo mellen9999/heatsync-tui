@@ -321,7 +321,7 @@ mod tests {
         );
     }
 
-    // 12-12: over ssh `login twitch` started xdg-open, which started links in the login's own terminal:
+    // over ssh `login twitch` used to start xdg-open, which started links in the login's own terminal:
     // it took the keys and left the terminal raw, so "is that you? [y/N]" could not be answered
     #[cfg(unix)]
     #[test]
