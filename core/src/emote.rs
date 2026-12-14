@@ -2428,7 +2428,7 @@ mod tests {
         assert_eq!(got, "fullsize[w] 'hello'");
     }
 
-    /// the bug mellen saw on the desktop: betterttv's globals hold a picture
+    /// a bug the desktop app had: betterttv's globals hold a picture
     /// named `p!` (its placeholder). after an emote the word is a modifier, so
     /// the emote changes and the placeholder is never drawn
     #[test]

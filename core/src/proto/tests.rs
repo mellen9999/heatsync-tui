@@ -1687,7 +1687,7 @@ fn youtube_status_maps_to_connected_and_ended() {
 
 #[test]
 fn a_handles_frames_come_back_under_its_key_not_its_video() {
-    // the tab is `@Mellen`; the server names back what it was subscribed with
+    // the tab is a handle (any case); the server names back what it was subscribed with
     let chat = r#"{"type":"youtube:chat","videoId":"vid123abc","channelId":"@mellen","messages":[{"id":"a","user":"u","text":"hi"}]}"#;
     match parse(chat) {
         Event::Batch(es) => match &es[0] {
