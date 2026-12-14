@@ -30,6 +30,13 @@ fn pty() -> (OwnedFd, OwnedFd) {
         unsafe { libc::fcntl(master, libc::F_SETFD, libc::FD_CLOEXEC) },
         0
     );
+    // never block on a read: a wait here is the `span` of drain_until and no longer. (a read that
+    // waits for a program that will never write again hung the macos job to its 20 minute cap, with
+    // the test's own 15s and 6s limits never reached.)
+    assert_eq!(
+        unsafe { libc::fcntl(master, libc::F_SETFL, libc::O_NONBLOCK) },
+        0
+    );
     let size = libc::winsize {
         ws_row: 24,
         ws_col: 80,
@@ -102,11 +109,18 @@ fn drain_until(master: &OwnedFd, span: Duration, done: impl Fn(&[u8]) -> bool) -
             events: libc::POLLIN,
             revents: 0,
         };
-        if unsafe { libc::poll(&mut fd, 1, 50) } > 0 {
-            match file.read(&mut buf) {
-                Ok(n) if n > 0 => out.extend_from_slice(&buf[..n]),
-                _ => break,
+        // what poll says is only a hint to read: macos answers for a pty master in ways linux does not,
+        // so the read decides, and it cannot wait (the fd is non-blocking)
+        unsafe { libc::poll(&mut fd, 1, 50) };
+        match file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => out.extend_from_slice(&buf[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(20))
             }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            // EIO: the other end of the pty is gone
+            Err(_) => break,
         }
     }
     out
@@ -131,6 +145,29 @@ const UP: Duration = Duration::from_secs(15);
 
 fn has(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
+}
+
+/// a program that stays up and says nothing is waited on for the span and no longer: the read side
+/// of every test here ends on its own clock, never on the program's.
+#[test]
+fn a_silent_program_is_waited_on_for_the_span_and_no_longer() {
+    let (master, slave) = pty();
+    let mut child = Command::new("sleep")
+        .arg("30")
+        .stdin(Stdio::from(slave.try_clone().unwrap()))
+        .stdout(Stdio::from(slave))
+        .spawn()
+        .expect("start sleep");
+    let began = Instant::now();
+    let seen = drain(&master, Duration::from_millis(400));
+    let took = began.elapsed();
+    let _ = child.kill();
+    let _ = child.wait();
+    assert!(seen.is_empty());
+    assert!(
+        took >= Duration::from_millis(300) && took < Duration::from_secs(3),
+        "waited {took:?} for a 400ms span"
+    );
 }
 
 #[test]
