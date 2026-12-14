@@ -2,17 +2,19 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
-## unreleased
+## 0.20.2 - 2026-12-14
 
 ### new
 
 - a dm you send carries the emotes its words are (yours, then the globals), and a dm you read draws the ones that came with it, live and in its history, as on the site, the extension and the desktop app. a twitch whisper stays text: twitch carries nothing else
+- what you change elsewhere shows up with no restart: your own emote adds, removals and refreshes, changes to your site settings (a toggle made here stays), emotes blocked from another device, and a mod's warning with its reason on the status line. when the connection comes back it reads your mutes, no-pings, blocks, settings, blocked emotes, follows and emotes again
 
 ### fixes
 
 - a whisper or dm you send shows up in the whispers tab at once, and one you send from the site or your other device shows up there too, once, for anyone the tab already knows (a stranger waits for the next history read)
 - youtube's `[Y]` is plain white, as on the site: youtube's red is its trade dress, which no one may borrow
 - in the manage list `x` reads remove, not leave
+- the docs and code comments match the code, and every doc link resolves
 
 ## 0.20.1 - 2026-12-13
 
