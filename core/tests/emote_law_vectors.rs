@@ -315,13 +315,14 @@ struct Surroundings {
     suggest_own: bool,
     favorites: Vec<Em>,
     emoji_first: bool,
+    emoji_only: bool,
     emoji_exact: bool,
     season: Option<Season>,
     /// the fetched season pictures, by the name asked about
     variants: HashMap<String, Em>,
 }
 
-const OFFER_PART: [&str; 12] = [
+const OFFER_PART: [&str; 13] = [
     "room",
     "catalog",
     "emoji",
@@ -331,6 +332,7 @@ const OFFER_PART: [&str; 12] = [
     "suggestOwn",
     "favorites",
     "emojiFirst",
+    "emojiOnly",
     "emojiExact",
     "season",
     "variants",
@@ -368,6 +370,10 @@ impl Surroundings {
             favorites: list("favorites")?,
             emoji_first: part
                 .get("emojiFirst")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            emoji_only: part
+                .get("emojiOnly")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
             emoji_exact: part
@@ -415,6 +421,7 @@ fn offer_ctx<'a>(
         suggest_own: s.suggest_own,
         favorites: &s.favorites,
         emoji_first: s.emoji_first,
+        emoji_only: s.emoji_only,
         emoji_exact: s.emoji_exact,
         season: s.season,
         variants: (!s.variants.is_empty()).then_some(variants),
@@ -463,6 +470,7 @@ const KNOWN_KIND: [(&str, &[&str]); 5] = [
             "suggestOwn",
             "favorites",
             "emojiFirst",
+            "emojiOnly",
             "emojiExact",
             "season",
             "variants",
@@ -1090,9 +1098,9 @@ fn the_terminals_drawing_path_agrees_with_the_law_on_every_read_case_it_can_say(
     }
     println!("terminal drawing: {said} read cases agree under every shuffle, {skipped} cases it cannot say (tokens, case fold, and the other jobs)");
     // exact, so a quietly shrinking set fails: 23 read cases agree, 6 of the 29
-    // read cases are skipped (4 token spans, 2 case fold), and the other 111
+    // read cases are skipped (4 token spans, 2 case fold), and the other 117
     // cases (session, offer, extend, browse) are not drawing
-    assert_eq!((said, skipped), (23, 117), "the drawing split moved");
+    assert_eq!((said, skipped), (23, 123), "the drawing split moved");
     assert!(
         failed.is_empty(),
         "{} case(s) differ:\n{}",

@@ -480,6 +480,7 @@ impl EmoteSet {
             suggest_own: true,
             favorites: &[],
             emoji_first: false,
+            emoji_only: false,
             emoji_exact: false,
             season,
             variants: None,

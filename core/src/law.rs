@@ -1,6 +1,6 @@
 //! the emote law — the one answer to "which emote is this word".
 //!
-//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 7). the contract is
+//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 8). the contract is
 //! `core/tests/emote-law.vectors.json`, vendored byte for byte from the site;
 //! `core/tests/emote_law_vectors.rs` runs every case against this file.
 //!
@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::mark::same_picture;
 use crate::seasons::{is_season_twin, is_seasonal, Season};
 
-pub const LAW_VERSION: u32 = 7;
+pub const LAW_VERSION: u32 = 8;
 
 /// what the law needs to know about one emote. the picture is `provider:id`.
 pub trait Pic {
@@ -958,6 +958,8 @@ pub struct OfferCtx<'a, E> {
     pub favorites: &'a [E],
     /// the `:` list's own setting: every emoji ahead of every emote. Tab and the picker never set it
     pub emoji_first: bool,
+    /// the `:` list's own setting, "emoji only": the emoji and no emotes, in the order emoji first gives them. wins over `emoji_first`. Tab and the picker never set it
+    pub emoji_only: bool,
     /// the `:` list only: an emoji named exactly what was typed stands with the exact name, after nothing. Tab and the picker never set it
     pub emoji_exact: bool,
     /// the season in force (the app reads its local month; the law never reads a clock): its emotes lead their bucket. none = no change
@@ -983,6 +985,7 @@ impl<E> Clone for OfferCtx<'_, E> {
             suggest_own: self.suggest_own,
             favorites: self.favorites,
             emoji_first: self.emoji_first,
+            emoji_only: self.emoji_only,
             emoji_exact: self.emoji_exact,
             season: self.season,
             variants: self.variants,
@@ -1402,9 +1405,11 @@ pub fn offer<'a, E: Pic>(
             .map(|(_, c)| c)
             .collect()
     };
-    // "emoji first" (the `:` list only): every emoji leads, then the emotes, each part in the order above
-    let list = if ctx.emoji_first {
+    // "emoji first" (the `:` list only): every emoji leads, then the emotes, each part in the order above.
+    // "emoji only" is the same list with no emotes after the emoji
+    let list = if ctx.emoji_first || ctx.emoji_only {
         let (emoji, rest): (Vec<_>, Vec<_>) = list.into_iter().partition(|c| c.tier == Tier::Emoji);
+        let rest = if ctx.emoji_only { Vec::new() } else { rest };
         emoji.into_iter().chain(rest).collect()
     } else {
         list
