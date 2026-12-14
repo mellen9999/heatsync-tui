@@ -103,6 +103,7 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `i` — write a message (start with `/` for the commands)
 - `o` — pick a live channel · `x` closes this tab
 - `m` — manage your channels
+- `s` — settings: every option in one list, changed with enter and saved in the config
 - `/` — search this chat
 - `v` — message cursor: reply, copy, delete, follow the sender
 - `q` — quit

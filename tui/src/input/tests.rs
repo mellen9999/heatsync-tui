@@ -22,6 +22,7 @@ mod alt_tests {
             M::Cursor,
             M::Emotes,
             M::Keys(0),
+            M::Settings,
         ]
         .into_iter()
         .enumerate()

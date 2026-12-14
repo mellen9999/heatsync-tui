@@ -45,6 +45,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("D", "keys.notify"),
     ("Q", "keys.quiet"),
     ("S", "keys.streamer"),
+    ("s", "keys.settings"),
     ("P", "keys.pin"),
     ("space", "keys.pause"),
     ("?", "keys.keys"),
@@ -59,7 +60,7 @@ fn key_w() -> usize {
 /// `text` broken at spaces into pieces at most `w` columns wide (a word wider
 /// than `w` is cut). CJK and thai have no spaces between words, so a piece can
 /// also break between any two characters once it is full.
-fn wrap(text: &str, w: usize) -> Vec<String> {
+pub(crate) fn wrap(text: &str, w: usize) -> Vec<String> {
     let w = w.max(1);
     let mut out = Vec::new();
     let mut cur = String::new();

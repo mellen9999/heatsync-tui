@@ -91,6 +91,7 @@ mod scroll;
 mod searchkeys;
 mod sendfan;
 mod sendmark;
+mod settings;
 mod sharedname;
 #[cfg(test)]
 mod sharedtests;
@@ -386,6 +387,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             mouse: false,
             mouse_pref: cfg.mouse,
             page_fit: Default::default(),
+            settings: Default::default(),
             search: Default::default(),
             thread: None,
             card: None,
@@ -699,6 +701,7 @@ fn build_live(
         mouse: false,
         mouse_pref: false,
         page_fit: Default::default(),
+        settings: Default::default(),
         search: Default::default(),
         thread: None,
         card: None,

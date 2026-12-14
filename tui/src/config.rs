@@ -33,7 +33,7 @@ impl TabPos {
         }
     }
 
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             TabPos::Top => "top",
             TabPos::Bottom => "bottom",
@@ -42,7 +42,7 @@ impl TabPos {
         }
     }
 
-    fn parse(s: &str) -> Option<TabPos> {
+    pub(crate) fn parse(s: &str) -> Option<TabPos> {
         match s.trim() {
             "top" => Some(TabPos::Top),
             "bottom" => Some(TabPos::Bottom),
@@ -378,7 +378,7 @@ pub(crate) fn save_failed(file: &str, e: &std::io::Error) {
 }
 
 /// `on` / `off` (or `true` / `false`, `1` / `0`); anything else is no answer.
-fn flag(v: &str) -> Option<bool> {
+pub(crate) fn flag(v: &str) -> Option<bool> {
     match v.trim() {
         "on" | "true" | "1" => Some(true),
         "off" | "false" | "0" => Some(false),
@@ -440,7 +440,34 @@ pub fn dir() -> Option<PathBuf> {
 
 #[cfg(test)]
 fn unpinned_dir() -> Option<PathBuf> {
-    Some(test_dir())
+    Some(own_dir().unwrap_or_else(test_dir))
+}
+
+#[cfg(test)]
+thread_local! {
+    static OWN_DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn own_dir() -> Option<PathBuf> {
+    OWN_DIR.with(|d| d.borrow().clone())
+}
+
+/// a folder only the calling test thread sees as the settings folder: a test that reads the file back
+/// after a save cannot race the other tests' saves in the shared one. made and empty; remove it when done.
+#[cfg(test)]
+pub(crate) fn own_test_dir() -> PathBuf {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    let p = std::env::temp_dir().join(format!(
+        "hs-test-cfg-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = fs::remove_dir_all(&p);
+    make_dir(&p).expect("a test settings folder");
+    OWN_DIR.with(|d| *d.borrow_mut() = Some(p.clone()));
+    p
 }
 
 #[cfg(not(test))]
@@ -562,6 +589,15 @@ pub fn unknown_emotes_value(text: &str) -> Option<String> {
 pub fn unknown_emotes_value_now() -> Option<String> {
     match read_text(&path()?) {
         Read::Text(t) => unknown_emotes_value(&t),
+        _ => None,
+    }
+}
+
+/// the config file's text as it is now, for a screen that tells what the file says; none when it is
+/// missing or not readable text.
+pub(crate) fn text_now() -> Option<String> {
+    match read_text(&path()?) {
+        Read::Text(t) => Some(t),
         _ => None,
     }
 }

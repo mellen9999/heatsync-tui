@@ -58,6 +58,8 @@ pub(crate) enum InputMode {
     Keys(usize),
     /// `c` in the message cursor: one person's card over the chat (card.rs).
     Card,
+    /// `s`: every setting in one list (settings/).
+    Settings,
 }
 
 /// a fetched pin for (platform, channel); `None` = the channel has none.
@@ -194,6 +196,8 @@ pub(crate) struct App {
     pub(crate) search: crate::find::Search,
     /// whole messages the chat pane held at the last draw — one page for pgup/pgdn.
     pub(crate) page_fit: std::cell::Cell<usize>,
+    /// the settings screen's cursor, filter and scroll (`s`).
+    pub(crate) settings: crate::settings::State,
     /// where the chat body sat in the last drawn frame (empty when none was drawn).
     pub(crate) chat_body: std::cell::Cell<ratatui::layout::Rect>,
     /// the links and names on screen that a click can take (filled while drawing, only when `mouse` is on).

@@ -65,14 +65,17 @@ fn a_merged_token_opens_one_tab_with_every_feed_and_a_bad_one_opens_nothing() {
 }
 
 #[test]
-fn s_does_nothing_and_keep_is_no_command_and_x_closes_the_tab() {
+fn s_opens_settings_and_keep_is_no_command_and_x_closes_the_tab() {
     let mut a = app();
     open(&mut a, "forsen");
     a.focus = 0;
     a.mode = crate::app::InputMode::Normal;
-    let before = a.status.clone();
     press(&mut a, KeyCode::Char('s'));
-    assert_eq!((a.channels.len(), a.status.clone()), (3, before));
+    assert_eq!(
+        (a.channels.len(), a.mode),
+        (3, crate::app::InputMode::Settings)
+    );
+    press(&mut a, KeyCode::Esc);
     assert!(matches!(
         heatsync_core::slash::parse("/keep"),
         heatsync_core::slash::Cmd::Unknown(_)

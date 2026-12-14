@@ -1,0 +1,135 @@
+//! `s`: every option in one list, grouped, with what each does. the rows are the config file's own keys
+//! (`rows.rs`), so the screen and the file speak one name for a thing. a change applies to the running app
+//! at once and is saved the way every other setting is (`save_state`: the file is edited in place, its
+//! comments and unknown keys stay, the write is whole or not at all). the single keys that flip some of
+//! these (`t` `H` `B` `L` `A` `W` `D` `S` `Q` ...) keep working and reach the same places.
+//!
+//! j/k move, enter or space cycles a row, h/l step it, g/G go to the ends, `/` filters by name, esc or q close.
+
+mod rows;
+#[cfg(test)]
+mod tests;
+mod view;
+
+use crate::app::{App, InputMode};
+use crate::save_state;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use heatsync_core::i18n::{tr, trf};
+use rows::Row;
+
+#[derive(Default)]
+pub(crate) struct State {
+    cursor: usize,
+    filter: String,
+    /// typing after `/`: keys edit the filter instead of moving.
+    typing: bool,
+    /// keys whose value in the file this version does not take, with that value: they hold the default.
+    bad: Vec<(&'static str, String)>,
+    /// the first body line on screen; kept so the list scrolls only as far as the cursor needs.
+    top: std::cell::Cell<usize>,
+}
+
+/// the rows whose name holds `filter` (case-insensitive), in screen order.
+fn visible(filter: &str) -> Vec<&'static Row> {
+    let q = filter.trim().to_lowercase();
+    rows::ROWS
+        .iter()
+        .filter(|r| q.is_empty() || r.key.contains(&q))
+        .collect()
+}
+
+/// `s`: open the screen at the top. the file is read again for values it holds that cannot be read.
+pub(crate) fn open(app: &mut App) {
+    app.settings = State {
+        bad: crate::config::text_now()
+            .map(|t| rows::bad_in(&t))
+            .unwrap_or_default(),
+        ..State::default()
+    };
+    app.mode = InputMode::Settings;
+    app.status = None;
+}
+
+pub(crate) fn key(app: &mut App, k: KeyEvent) {
+    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+    let alt = k.modifiers.contains(KeyModifiers::ALT);
+    if app.settings.typing {
+        let st = &mut app.settings;
+        match k.code {
+            KeyCode::Esc => {
+                st.typing = false;
+                st.filter.clear();
+            }
+            KeyCode::Enter => st.typing = false,
+            KeyCode::Backspace => {
+                st.filter.pop();
+            }
+            KeyCode::Char('u') if ctrl => st.filter.clear(),
+            KeyCode::Char(c) if !ctrl && !alt => st.filter.push(c),
+            _ => {}
+        }
+        st.cursor = 0;
+        return;
+    }
+    if ctrl || alt {
+        return;
+    }
+    let last = visible(&app.settings.filter).len().saturating_sub(1);
+    let st = &mut app.settings;
+    match k.code {
+        KeyCode::Esc if !st.filter.is_empty() => {
+            st.filter.clear();
+            st.cursor = 0;
+        }
+        KeyCode::Esc | KeyCode::Char('q') => app.mode = InputMode::Normal,
+        KeyCode::Char('j') | KeyCode::Down => st.cursor = (st.cursor + 1).min(last),
+        KeyCode::Char('k') | KeyCode::Up => st.cursor = st.cursor.saturating_sub(1),
+        KeyCode::Char('g') | KeyCode::Home => st.cursor = 0,
+        KeyCode::Char('G') | KeyCode::End => st.cursor = last,
+        KeyCode::Char('/') => st.typing = true,
+        KeyCode::Enter | KeyCode::Char(' ') => change(app, 1, true),
+        KeyCode::Char('l') | KeyCode::Right => change(app, 1, false),
+        KeyCode::Char('h') | KeyCode::Left => change(app, -1, false),
+        _ => {}
+    }
+}
+
+/// move the row under the cursor one word (`wrap`: past the end is the start), say so, save.
+fn change(app: &mut App, dir: isize, wrap: bool) {
+    let Some(row) = visible(&app.settings.filter)
+        .get(app.settings.cursor)
+        .copied()
+    else {
+        return;
+    };
+    let cur = rows::current(app, row.key);
+    // this tab's mute is the one row that is about the tab in front, not the whole app: the key's own
+    // path flips it and says it
+    if row.key == "quiet_tabs" {
+        if wrap || (dir > 0) != (cur == "on") {
+            crate::quiet::toggle_tab(app);
+        }
+        return;
+    }
+    let next = rows::step(row.kind, &cur, dir, wrap);
+    if next == cur {
+        return;
+    }
+    rows::apply(app, row.key, next);
+    app.settings.bad.retain(|(k, _)| *k != row.key);
+    let state = match next {
+        "on" => tr("input.state_on"),
+        "off" => tr("input.state_off"),
+        w => w,
+    };
+    app.status = Some(trf(
+        "input.status_switch",
+        &[("what", row.key), ("state", state)],
+    ));
+    if row.key == "mention_notify" && next == "on" && app.alerts.tmux_hint_due() {
+        app.status = Some(tr("input.status_notify_tmux").into());
+    }
+    save_state(app);
+}
+
+pub(crate) use view::lines;

@@ -742,6 +742,7 @@ pub(crate) mod tests {
             mouse: false,
             mouse_pref: true,
             page_fit: Default::default(),
+            settings: Default::default(),
             search: Default::default(),
             thread: None,
             card: None,

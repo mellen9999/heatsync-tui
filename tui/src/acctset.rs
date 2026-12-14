@@ -58,6 +58,34 @@ pub(crate) struct State {
     applied: HashMap<&'static str, bool>,
 }
 
+/// where a setting stands against the account, for the settings screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mark {
+    /// not a setting the account carries, or the account has said nothing about it.
+    None,
+    /// its value is the account's.
+    Synced,
+    /// this machine's own call: the account never moves it.
+    Local,
+}
+
+impl State {
+    /// `key` is on or off now (`timestamp_format`: on is 12h). `paired`: a heatsync login is here, so a
+    /// word the file pins is a real choice against the account's.
+    pub(crate) fn mark(&self, key: &str, on: bool, paired: bool) -> Mark {
+        if !MAP.iter().any(|m| m.0 == key) {
+            return Mark::None;
+        }
+        let from_file = self.pinned.iter().any(|p| p == key);
+        match self.applied.get(key) {
+            Some(&acct) if !from_file && on == acct => Mark::Synced,
+            Some(_) => Mark::Local,
+            None if from_file && paired => Mark::Local,
+            None => Mark::None,
+        }
+    }
+}
+
 fn swap(slot: &mut bool, on: bool) -> bool {
     let moved = *slot != on;
     *slot = on;

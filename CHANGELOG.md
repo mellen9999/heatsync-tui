@@ -6,6 +6,7 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### new
 
+- `s` opens a settings screen: every option in one list under plain headers (chat, hide, tabs, pings, this app), each with what it does in a line. `j`/`k` move, `enter` or `space` flips or cycles a row, `h`/`l` step it, `/` filters by name, `esc` closes. a change applies at once and is saved in the config with your comments and unknown keys left as they were. a value the file holds that this version can't read shows its default and says so; a value that follows your heatsync account is marked `(synced)`, and changing it here stays on this machine
 - a downloaded copy keeps itself current: once a day it asks heatsync.org for the newest version, the footer says `0.20.1 is out · heatsync-tui update` when there is one, and `heatsync-tui update` fetches it, checks it against the release's `SHA256SUMS` and the version it says it is, and swaps it in. a copy from a package manager never asks, and `update` names its manager's command. `update_check=off` in the config stops the asking
 
 ### heatsync-core

@@ -168,6 +168,7 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         InputMode::Emotes => emotes_key(app, k),
         InputMode::Keys(at) => keys_key(app, k, at),
         InputMode::Card => crate::card::key(app, k),
+        InputMode::Settings => crate::settings::key(app, k),
         InputMode::Search => crate::searchkeys::key(app, k),
         InputMode::Cursor => return cursor_key(app, k),
         // rover-style channel manager: j/k move, enter open, a add, x leave,
@@ -376,6 +377,10 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Char('S') => {
             crate::quiet::toggle_streamer(app);
+            Flow::Continue
+        }
+        KeyCode::Char('s') => {
+            crate::settings::open(app);
             Flow::Continue
         }
         KeyCode::Char('L') => {

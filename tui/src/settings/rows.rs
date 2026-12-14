@@ -1,0 +1,307 @@
+//! the settings screen's table: every option a person can set, in the order the screen lists them, how
+//! each one reads from the running app and how a change reaches it. the name of a row is its key in the
+//! config file, so what the screen says and what the file says are one word.
+
+use crate::app::App;
+use heatsync_core::i18n::LOCALES;
+
+#[derive(Clone, Copy)]
+pub(super) enum Kind {
+    /// `on` / `off`.
+    Bool,
+    /// one of these words, in this order.
+    Words(&'static [&'static str]),
+    /// `auto` or a shipped language code.
+    Lang,
+}
+
+pub(super) struct Row {
+    /// the config key, shown as the row's name.
+    pub key: &'static str,
+    /// the index into [`SECTIONS`].
+    pub section: usize,
+    pub kind: Kind,
+    /// locale key: what it does, one line.
+    pub desc: &'static str,
+    /// locale key: a second line of detail (applies next start...), if the row needs one.
+    pub note: Option<&'static str>,
+}
+
+/// locale keys of the section headers.
+pub(super) const SECTIONS: [&str; 5] = [
+    "settings.sec_chat",
+    "settings.sec_filters",
+    "settings.sec_tabs",
+    "settings.sec_pings",
+    "settings.sec_app",
+];
+
+const fn row(
+    key: &'static str,
+    section: usize,
+    kind: Kind,
+    desc: &'static str,
+    note: Option<&'static str>,
+) -> Row {
+    Row {
+        key,
+        section,
+        kind,
+        desc,
+        note,
+    }
+}
+
+const NEXT: Option<&str> = Some("settings.n_next");
+
+/// every setting, grouped. the order inside a group is the order on screen.
+pub(super) const ROWS: &[Row] = &[
+    row("timestamps", 0, Kind::Bool, "settings.d_timestamps", None),
+    row(
+        "timestamp_format",
+        0,
+        Kind::Words(&["24h", "12h"]),
+        "settings.d_timestamp_format",
+        None,
+    ),
+    row(
+        "big_emote_lines",
+        0,
+        Kind::Bool,
+        "settings.d_big_emote_lines",
+        None,
+    ),
+    row("zebra", 0, Kind::Bool, "settings.d_zebra", None),
+    row("readable", 0, Kind::Bool, "settings.d_readable", None),
+    row(
+        "badges",
+        0,
+        Kind::Words(&["pictures", "letters"]),
+        "settings.d_badges",
+        None,
+    ),
+    row(
+        "emotes",
+        0,
+        Kind::Words(&["pictures", "names"]),
+        "settings.d_emotes",
+        NEXT,
+    ),
+    row(
+        "personal_emotes",
+        0,
+        Kind::Bool,
+        "settings.d_personal_emotes",
+        None,
+    ),
+    row(
+        "holiday_emotes_first",
+        0,
+        Kind::Bool,
+        "settings.d_holiday_emotes_first",
+        None,
+    ),
+    row("hide_bots", 1, Kind::Bool, "settings.d_hide_bots", None),
+    row("hide_cmds", 1, Kind::Bool, "settings.d_hide_cmds", None),
+    row("hide_dupes", 1, Kind::Bool, "settings.d_hide_dupes", None),
+    row(
+        "tab_pos",
+        2,
+        Kind::Words(&["top", "right", "bottom", "left"]),
+        "settings.d_tab_pos",
+        None,
+    ),
+    row(
+        "tab_counter",
+        2,
+        Kind::Words(&["off", "unread", "heat"]),
+        "settings.d_tab_counter",
+        None,
+    ),
+    row(
+        "tab_opens_list",
+        2,
+        Kind::Bool,
+        "settings.d_tab_opens_list",
+        None,
+    ),
+    row("quiet_tabs", 2, Kind::Bool, "settings.d_quiet_tabs", None),
+    row(
+        "mention_bell",
+        3,
+        Kind::Words(&["off", "away", "always"]),
+        "settings.d_mention_bell",
+        None,
+    ),
+    row(
+        "mention_title",
+        3,
+        Kind::Bool,
+        "settings.d_mention_title",
+        None,
+    ),
+    row(
+        "mention_notify",
+        3,
+        Kind::Bool,
+        "settings.d_mention_notify",
+        None,
+    ),
+    row("streamer", 4, Kind::Bool, "settings.d_streamer", None),
+    row("mouse", 4, Kind::Bool, "settings.d_mouse", NEXT),
+    row("lang", 4, Kind::Lang, "settings.d_lang", None),
+    row(
+        "update_check",
+        4,
+        Kind::Bool,
+        "settings.d_update_check",
+        Some("settings.n_update"),
+    ),
+];
+
+/// the words a row can hold, in cycling order.
+pub(super) fn words(kind: Kind) -> Vec<&'static str> {
+    match kind {
+        Kind::Bool => vec!["off", "on"],
+        Kind::Words(w) => w.to_vec(),
+        Kind::Lang => std::iter::once("auto").chain(LOCALES).collect(),
+    }
+}
+
+/// does the config file's value `v` mean something for this row? the same words the file reader takes.
+pub(super) fn accepts(row: &Row, v: &str) -> bool {
+    let v = v.trim();
+    match row.kind {
+        Kind::Bool => crate::config::flag(v).is_some(),
+        Kind::Words(w) => w.contains(&v),
+        Kind::Lang => v == "auto" || LOCALES.contains(&v),
+    }
+}
+
+/// the rows whose last line in `text` holds a value this version does not take, with that value. such a
+/// key keeps the default for the run.
+pub(super) fn bad_in(text: &str) -> Vec<(&'static str, String)> {
+    ROWS.iter()
+        .filter_map(|r| {
+            let v = text
+                .lines()
+                .filter_map(|l| l.split_once('='))
+                .rfind(|(k, _)| k.trim() == r.key)?
+                .1
+                .trim();
+            (!accepts(r, v)).then(|| (r.key, v.to_string()))
+        })
+        .collect()
+}
+
+fn onoff(on: bool) -> String {
+    if on { "on" } else { "off" }.into()
+}
+
+/// the row's value in the running app, as its config word.
+pub(super) fn current(app: &App, key: &str) -> String {
+    match key {
+        "timestamps" => onoff(app.stamps),
+        "timestamp_format" => if app.twelve { "12h" } else { "24h" }.into(),
+        "big_emote_lines" => onoff(app.big_lines),
+        "zebra" => onoff(app.zebra),
+        "readable" => onoff(crate::palette::readable()),
+        "badges" => if app.badges.on() {
+            "pictures"
+        } else {
+            "letters"
+        }
+        .into(),
+        "emotes" => if crate::emote::switch::names_only() {
+            "names"
+        } else {
+            "pictures"
+        }
+        .into(),
+        "personal_emotes" => onoff(app.personal.on()),
+        "holiday_emotes_first" => onoff(app.holiday_first),
+        "hide_bots" => onoff(app.filters.bots),
+        "hide_cmds" => onoff(app.filters.cmds),
+        "hide_dupes" => onoff(app.filters.dupes),
+        "tab_pos" => app.tab_pos.as_str().into(),
+        "tab_counter" => app.tab_counter.as_str().into(),
+        "tab_opens_list" => onoff(app.tab_list),
+        "quiet_tabs" => onoff(
+            app.channels
+                .get(app.focus)
+                .and_then(crate::quiet::key_of)
+                .is_some_and(|k| app.alerts.quiet.contains(&k)),
+        ),
+        "mention_bell" => app.alerts.bell.as_str().into(),
+        "mention_title" => onoff(app.alerts.title),
+        "mention_notify" => onoff(app.alerts.notify),
+        "streamer" => onoff(app.alerts.streamer),
+        "mouse" => onoff(app.mouse_pref),
+        "lang" => crate::lang::setting(),
+        "update_check" => onoff(app.update.on),
+        _ => String::new(),
+    }
+}
+
+/// the word `step` places after `cur` (or before, when negative). `wrap`: past the last word is the
+/// first (the enter key); else it stops at the ends (h and l). a word the row does not know (a bad file
+/// value) starts from the first word going forward and the last going back.
+pub(super) fn step(kind: Kind, cur: &str, step: isize, wrap: bool) -> &'static str {
+    let w = words(kind);
+    let n = w.len() as isize;
+    let at = w.iter().position(|x| *x == cur).map(|i| i as isize);
+    let to = match at {
+        Some(i) if wrap => (i + step).rem_euclid(n),
+        Some(i) => (i + step).clamp(0, n - 1),
+        None if step < 0 => n - 1,
+        None => 0,
+    };
+    w[to as usize]
+}
+
+/// put `word` into the running app. the caller saves.
+pub(super) fn apply(app: &mut App, key: &str, word: &str) {
+    let on = word == "on";
+    match key {
+        "timestamps" => app.stamps = on,
+        "timestamp_format" => app.twelve = word == "12h",
+        "big_emote_lines" => app.big_lines = on,
+        "zebra" => app.zebra = on,
+        "readable" => crate::palette::set_readable(on),
+        "badges" => app.badges.set_on(word == "pictures"),
+        "emotes" => crate::emote::switch::set_names(word == "names"),
+        "personal_emotes" => app.personal.set_on(on),
+        "holiday_emotes_first" => app.holiday_first = on,
+        "hide_bots" | "hide_cmds" | "hide_dupes" => {
+            match key {
+                "hide_bots" => app.filters.bots = on,
+                "hide_cmds" => app.filters.cmds = on,
+                _ => app.filters.dupes = on,
+            }
+            crate::filters::refilter(app);
+        }
+        "tab_pos" => {
+            if let Some(p) = crate::config::TabPos::parse(word) {
+                app.tab_pos = p;
+            }
+        }
+        "tab_counter" => {
+            if let Some(c) = crate::tablabel::Counter::parse(word) {
+                app.tab_counter = c;
+            }
+        }
+        "tab_opens_list" => app.tab_list = on,
+        "mention_bell" => {
+            if let Some(b) = crate::alert::Bell::parse(word) {
+                app.alerts.bell = b;
+            }
+        }
+        "mention_title" => app.alerts.set_title_on(on),
+        "mention_notify" => app.alerts.notify = on,
+        "streamer" => app.alerts.streamer = on,
+        "mouse" => app.mouse_pref = on,
+        "lang" => crate::lang::apply(word),
+        "update_check" => app.update.on = on,
+        _ => {}
+    }
+}

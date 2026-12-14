@@ -39,14 +39,15 @@ fn press(a: &mut App, keys: &str) {
 #[test]
 fn every_mode_draws_at_every_small_size() {
     use crate::app::InputMode as M;
-    // normal, typing, the picker, managing tabs, the keys page, the message cursor, a card, a search
+    // normal, typing, the picker, managing tabs, the keys page, the settings screen, the message cursor, a card, a search
     type Opened = fn(M) -> bool;
-    let opens: [(&str, Opened); 8] = [
+    let opens: [(&str, Opened); 9] = [
         ("", |m| m == M::Normal),
         ("idraft", |m| m == M::Insert),
         ("o", |m| m == M::Pick),
         ("m", |m| m == M::Manage),
         ("?", |m| matches!(m, M::Keys(_))),
+        ("s", |m| m == M::Settings),
         ("v", |m| m == M::Cursor),
         ("vc", |m| m == M::Card),
         ("/he", |m| m == M::Search),

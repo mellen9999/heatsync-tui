@@ -159,6 +159,11 @@ impl BadgePics {
         self.on
     }
 
+    /// the settings screen's switch: letters ask for nothing from now on, pictures ask again as rooms need them.
+    pub(crate) fn set_on(&mut self, on: bool) {
+        self.on = on;
+    }
+
     /// does this room need its map asked for now? marks it in flight when so. no
     /// for letters, for youtube, for a map still fresh, one already coming, one
     /// that failed a moment ago.

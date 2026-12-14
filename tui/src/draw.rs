@@ -100,6 +100,15 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         return;
     }
 
+    if app.mode == InputMode::Settings {
+        f.render_widget(
+            Paragraph::new(crate::settings::lines(app, main.width, main.height)),
+            main,
+        );
+        draw_footer(f, footer, app, app.channels.len());
+        return;
+    }
+
     if let (InputMode::Card, Some(c)) = (app.mode, &app.card) {
         f.render_widget(Paragraph::new(crate::card::lines(c, main.width)), main);
         draw_footer(f, footer, app, app.channels.len());
@@ -1142,6 +1151,25 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         for pair in [
             hint("y", "draw.h_copy_name"),
             hint("l", "draw.h_copy_link"),
+            hint("esc", "draw.h_close"),
+        ] {
+            spans.extend(pair);
+        }
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
+        put(f, area, spans);
+        return;
+    }
+    if app.mode == InputMode::Settings {
+        let mut spans = vec![
+            Span::styled(format!(" {} ", tr("settings.title")), tag),
+            Span::raw("  "),
+        ];
+        for pair in [
+            hint("jk", "draw.h_move"),
+            hint("enter", "draw.h_change"),
+            hint("/", "draw.h_filter"),
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);
