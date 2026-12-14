@@ -21,18 +21,6 @@ pub struct Frame {
 /// a fully decoded emote — one or more frames.
 pub struct Decoded {
     pub frames: Vec<Frame>,
-    /// native pixel dims (frame 0) — read by the tests only.
-    #[allow(dead_code)]
-    pub width: u32,
-    #[allow(dead_code)]
-    pub height: u32,
-}
-
-impl Decoded {
-    #[allow(dead_code)]
-    pub fn animated(&self) -> bool {
-        self.frames.len() > 1
-    }
 }
 
 /// the longest side a decoded picture may declare. the download is capped in bytes (8 MiB), but a
@@ -106,15 +94,10 @@ fn decode_inner(bytes: &[u8]) -> Result<Decoded, BoxErr> {
         }
         _ => single(bytes)?,
     };
-    let (width, height) = frames.first().map(|f| f.img.dimensions()).unwrap_or((0, 0));
     if frames.is_empty() {
         return Err("decoded zero frames".into());
     }
-    Ok(Decoded {
-        frames,
-        width,
-        height,
-    })
+    Ok(Decoded { frames })
 }
 
 fn single(bytes: &[u8]) -> Result<Vec<Frame>, BoxErr> {
@@ -161,8 +144,7 @@ mod tests {
             .unwrap();
         let d = decode(&buf).unwrap();
         assert_eq!(d.frames.len(), 1);
-        assert!(!d.animated());
-        assert_eq!((d.width, d.height), (8, 8));
+        assert_eq!(d.frames[0].img.dimensions(), (8, 8));
     }
 
     #[test]
@@ -178,7 +160,6 @@ mod tests {
         }
         let d = decode(&buf).unwrap();
         assert_eq!(d.frames.len(), 3);
-        assert!(d.animated());
         assert!(d.frames.iter().all(|f| f.delay_ms >= 20));
     }
 

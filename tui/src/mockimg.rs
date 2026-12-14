@@ -71,9 +71,10 @@ mod tests {
     #[test]
     fn the_three_pictures_decode_to_a_square_a_wide_and_two_frames() {
         let d = decode(&bytes("mock:sq:1").unwrap()).unwrap();
-        assert_eq!((d.width, d.height, d.frames.len()), (64, 64, 1));
+        assert_eq!(d.frames[0].img.dimensions(), (64, 64));
+        assert_eq!(d.frames.len(), 1);
         let d = decode(&bytes("mock:wide").unwrap()).unwrap();
-        assert_eq!((d.width, d.height), (192, 64));
+        assert_eq!(d.frames[0].img.dimensions(), (192, 64));
         let d = decode(&bytes("mock:spin").unwrap()).unwrap();
         assert_eq!(d.frames.len(), 2);
     }
@@ -84,7 +85,7 @@ mod tests {
         for e in heatsync_core::mock::emotes() {
             let d = decode(&bytes(&e.url).unwrap_or_else(|| panic!("{} has no picture", e.name)))
                 .unwrap_or_else(|_| panic!("{} does not decode", e.name));
-            assert_eq!((d.width, d.height), (64, 64), "{}", e.name);
+            assert_eq!(d.frames[0].img.dimensions(), (64, 64), "{}", e.name);
             assert_eq!(d.frames.len() > 1, e.animated, "{}", e.name);
             moving += usize::from(e.animated);
             let drawn = d.frames[0].img.pixels().filter(|p| p.0[3] == 255).count();
