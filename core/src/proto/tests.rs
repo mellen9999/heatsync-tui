@@ -1917,3 +1917,42 @@ fn live_whispers_and_dms_remember_who_to_answer() {
     let n = special(r#"{"type":"whisper:new","from_display_name":"Bob","content":"hi"}"#);
     assert!(n.peer.is_none());
 }
+
+fn echo(raw: &str) -> crate::social::Echo {
+    match parse(raw) {
+        Event::Echo(e) => e,
+        e => panic!("expected an echo, got {e:?}"),
+    }
+}
+
+// your own whisper or dm, said on the site or another device (or here: the server echoes it to every socket of
+// yours), names the person by id alone; a dm keeps the picks it was sent with, a twitch whisper none
+#[test]
+fn a_send_of_yours_is_an_echo_naming_the_person_by_id() {
+    let w = echo(
+        r##"{"type":"whisper:sent","id":91,"from_twitch_id":"1","to_twitch_id":"42","content":"hey\u0007 you",
+        "created_at":"2026-12-13T10:00:00.000Z","emote_refs":{"Pog":{"url":"https://cdn.hs/p.webp"}}}"##,
+    );
+    assert_eq!((w.dm, w.to.as_str(), w.id.as_str()), (false, "42", "91"));
+    assert_eq!(w.content, "hey you");
+    assert_eq!(w.at, crate::iso::parse("2026-12-13T10:00:00.000Z").unwrap());
+    assert!(w.emotes.is_empty(), "twitch carries text only");
+    let d = echo(
+        r##"{"type":"dm:sent","id":"9","from_user_id":"5","to_user_id":"7","content":"hi Pog",
+        "emote_refs":{"Pog":{"url":"https://cdn.hs/p.webp","provider":"7tv"}}}"##,
+    );
+    assert_eq!((d.dm, d.to.as_str(), d.id.as_str()), (true, "7", "9"));
+    assert_eq!(d.emotes.len(), 1);
+    // nothing without an id of the row, an id of the person, or words
+    for raw in [
+        r#"{"type":"whisper:sent","to_twitch_id":"42","content":"x"}"#,
+        r#"{"type":"whisper:sent","id":3,"content":"x"}"#,
+        r#"{"type":"whisper:sent","id":3,"to_twitch_id":"4 2","content":"x"}"#,
+        r#"{"type":"whisper:sent","id":3,"to_twitch_id":"42","content":"  "}"#,
+        r#"{"type":"dm:sent","id":3,"content":"x"}"#,
+        r#"{"type":"dm:sent","to_user_id":"7","content":"x"}"#,
+        r#"{"type":"dm:sent","id":3,"to_user_id":"7"}"#,
+    ] {
+        assert_eq!(parse(raw), Event::Ignore, "{raw}");
+    }
+}

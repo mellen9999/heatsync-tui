@@ -10,6 +10,7 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### fixes
 
+- a whisper or dm you send shows up in the whispers tab at once, and one you send from the site or your other device shows up there too, once, for anyone the tab already knows (a stranger waits for the next history read)
 - youtube's `[Y]` is plain white, as on the site: youtube's red is its trade dress, which no one may borrow
 - in the manage list `x` reads remove, not leave
 

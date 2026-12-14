@@ -127,6 +127,9 @@ pub enum Event {
     },
     /// a mention-rule hit, whisper, DM or feed row for a virtual tab.
     Special(SpecialLine),
+    /// your own whisper or dm, said on the site, another device or here (`whisper:sent`, `dm:sent`): the
+    /// person is named by id alone.
+    Echo(crate::social::Echo),
     /// a feed row's heat moved (`heat:updated`).
     FeedHeat {
         id: String,
@@ -317,6 +320,8 @@ pub fn parse(raw: &str) -> Event {
         "mention:rule-match" => mention_event(&v),
         "whisper:new" => whisper_event(&v, TabKind::Whispers),
         "dm:new" => whisper_event(&v, TabKind::Whispers),
+        "whisper:sent" => crate::social::echo(&v, false).map_or(Event::Ignore, Event::Echo),
+        "dm:sent" => crate::social::echo(&v, true).map_or(Event::Ignore, Event::Echo),
         "new-message" => feed_row(&v).map(Event::Special).unwrap_or(Event::Ignore),
         "heat:updated" => match (
             str_or_num(&v, &["messageId", "message_id", "id"]),

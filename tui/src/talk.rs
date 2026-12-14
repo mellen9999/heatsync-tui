@@ -78,9 +78,10 @@ pub(crate) fn learn(app: &mut App, c: Contact) {
         .iter_mut()
         .find(|k| k.dm == c.dm && k.id == c.id);
     match known {
-        Some(k) => *k = c,
-        None => app.special.contacts.push(c),
+        Some(k) => *k = c.clone(),
+        None => app.special.contacts.push(c.clone()),
     }
+    special::echo_learned(app, &c);
 }
 
 /// `/r <text>`: answer whoever whispered or dm'd last this run, by the same route they used. false = nobody
@@ -743,6 +744,40 @@ mod tests {
         let mut b = special::tests::app();
         assert!(!re(&mut b, "x"));
         assert!(b.status.as_deref().unwrap().contains("open /feed"));
+    }
+
+    // a send of yours drawn from its echo, then read again in the history: one line, not two
+    #[test]
+    fn an_echoed_send_is_not_doubled_by_the_history_that_follows() {
+        let bob = Contact {
+            name: "Bob".into(),
+            login: "bob".into(),
+            id: "42".into(),
+            dm: false,
+        };
+        let mut a = special::tests::app();
+        let i = special::add(&mut a, TabKind::Whispers);
+        learn(&mut a, bob.clone());
+        let Event::Echo(e) = proto::parse(
+            r#"{"type":"whisper:sent","id":9,"to_twitch_id":"42","content":"hello bob"}"#,
+        ) else {
+            panic!("echo")
+        };
+        special::event(&mut a, crate::net::ChatEvent::Echo(e));
+        let thread = heatsync_core::social::whisper_thread(
+            &json!({"messages": [{"id": 9, "from_twitch_id": "1", "to_twitch_id": "42", "content": "hello bob"}]}),
+            &bob,
+        );
+        a.special
+            .social_tx
+            .send(Msg::History {
+                contacts: vec![],
+                rows: thread,
+            })
+            .unwrap();
+        drain(&mut a);
+        assert_eq!(a.channels[i].messages.len(), 1);
+        assert_eq!(a.channels[i].messages[0].text, "hello bob");
     }
 
     #[test]

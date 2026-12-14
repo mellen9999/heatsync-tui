@@ -108,6 +108,8 @@ pub enum ChatEvent {
     Room(String, proto::RoomState),
     /// a mention hit, whisper, DM or feed row for a virtual tab.
     Special(SpecialLine),
+    /// your own whisper or dm, told back by the server (`whisper:sent`, `dm:sent`).
+    Echo(heatsync_core::social::Echo),
     FeedHeat {
         id: String,
         heat: f64,
@@ -174,6 +176,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
                 && tx.send(ChatEvent::Delete(del)).is_ok()
         }
         Event::Special(s) => tx.send(ChatEvent::Special(s)).is_ok(),
+        Event::Echo(e) => tx.send(ChatEvent::Echo(e)).is_ok(),
         Event::FeedHeat { id, heat } => tx.send(ChatEvent::FeedHeat { id, heat }).is_ok(),
         Event::FeedHidden { id } => tx.send(ChatEvent::FeedHidden { id }).is_ok(),
         Event::Batch(es) => es.into_iter().all(|e| forward(e, tx)),

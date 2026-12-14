@@ -4,6 +4,7 @@
 
 use serde_json::{json, Value};
 
+use crate::emote::Emote;
 use crate::i18n::{tr, trf};
 use crate::proto::{field, platform_or_twitch, special_chat, str_or_num, SpecialLine};
 use crate::{Platform, TabKind, Tag, TagKind};
@@ -62,16 +63,19 @@ pub fn whisper_body(to_user_id: &str, message: &str) -> Value {
     json!({ "to_user_id": to_user_id, "message": message })
 }
 
-pub(crate) fn contact(name: String, login: &str, id: String, dm: bool) -> Option<Contact> {
-    let login = crate::sanitize::clean(login).to_lowercase();
-    // ids go into a URL path: a twitch id is digits, a heatsync id letters,
-    // digits, `_` and `-` — refuse anything else before it gets there
-    let id_ok = !id.is_empty()
+/// ids go into a URL path: a twitch id is digits, a heatsync id letters,
+/// digits, `_` and `-` — refuse anything else before it gets there
+fn id_ok(id: &str, dm: bool) -> bool {
+    !id.is_empty()
         && id.len() <= 50
         && id.bytes().all(|b| {
             b.is_ascii_digit() || (dm && (b.is_ascii_alphabetic() || b == b'_' || b == b'-'))
-        });
-    (id_ok && !login.is_empty()).then_some(Contact {
+        })
+}
+
+pub(crate) fn contact(name: String, login: &str, id: String, dm: bool) -> Option<Contact> {
+    let login = crate::sanitize::clean(login).to_lowercase();
+    (id_ok(&id, dm) && !login.is_empty()).then_some(Contact {
         name: if name.is_empty() { login.clone() } else { name },
         login,
         id,
@@ -204,15 +208,40 @@ fn color(m: &Value) -> Option<String> {
 }
 
 fn thread_row(m: &Value, other: &Contact, incoming: bool, name: String) -> Row {
-    let (tag, user, color) = match (incoming, other.dm) {
-        (true, false) => (tr("social.whisper_in").to_string(), name, color(m)),
-        (true, true) => (tr("social.dm_in").to_string(), name, color(m)),
-        (false, false) => (
+    let emotes = if other.dm {
+        crate::proto::dm_refs(m)
+    } else {
+        Vec::new()
+    };
+    thread_line(
+        other,
+        incoming.then(|| (name, color(m))),
+        field(m, "content"),
+        at(m),
+        None,
+        emotes,
+    )
+}
+
+/// one row of a conversation with `other`: theirs (`from` = who said it and their colour) or yours (None). a dm
+/// keeps the sender's picks beside its words; a twitch whisper has none (the caller passes none).
+fn thread_line(
+    other: &Contact,
+    from: Option<(String, Option<String>)>,
+    content: String,
+    at: i64,
+    id: Option<String>,
+    emotes: Vec<Emote>,
+) -> Row {
+    let (tag, user, color) = match (from, other.dm) {
+        (Some((name, color)), false) => (tr("social.whisper_in").to_string(), name, color),
+        (Some((name, color)), true) => (tr("social.dm_in").to_string(), name, color),
+        (None, false) => (
             trf("social.whisper_out", &[("to", &other.login)]),
             tr("social.you").into(),
             None,
         ),
-        (false, true) => (
+        (None, true) => (
             trf("social.dm_out", &[("to", &other.login)]),
             tr("social.you").into(),
             None,
@@ -223,29 +252,72 @@ fn thread_row(m: &Value, other: &Contact, incoming: bool, name: String) -> Row {
     } else {
         TagKind::Whisper
     };
-    // a dm keeps the sender's picks beside its words; a twitch whisper has none
-    let emotes = if other.dm {
-        crate::proto::dm_refs(m)
-    } else {
-        Vec::new()
-    };
     Row {
-        at: at(m),
+        at,
         line: SpecialLine {
             tab: TabKind::Whispers,
             line: special_chat(
                 Platform::Twitch,
                 String::new(),
-                None,
+                id,
                 user,
                 color,
-                field(m, "content"),
+                content,
                 emotes,
             ),
             tags: vec![Tag::new(&tag, kind)],
             heat: 0.0,
             peer: None,
         },
+    }
+}
+
+/// your own whisper or dm as the server echoes it to every socket of yours (`whisper:sent`, `dm:sent`): the
+/// person is named by id alone, so the app finds them among the people it already knows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Echo {
+    pub dm: bool,
+    /// the twitch id (whisper) or heatsync id (dm) it went to.
+    pub to: String,
+    /// the stored row's id: one row is one line however many times it is told.
+    pub id: String,
+    pub at: i64,
+    pub content: String,
+    /// the picks a dm went with; none for a twitch whisper.
+    pub emotes: Vec<Emote>,
+}
+
+/// read a `whisper:sent` / `dm:sent` frame. nothing without the row's id, the person's id, and words.
+pub(crate) fn echo(v: &Value, dm: bool) -> Option<Echo> {
+    let to = str_or_num(v, &[if dm { "to_user_id" } else { "to_twitch_id" }])?;
+    let id = str_or_num(v, &["id"])?;
+    let content = field(v, "content");
+    (id_ok(&to, dm) && id_ok(&id, true) && !content.trim().is_empty()).then(|| Echo {
+        dm,
+        to,
+        id,
+        at: at(v),
+        content,
+        emotes: if dm {
+            crate::proto::dm_refs(v)
+        } else {
+            Vec::new()
+        },
+    })
+}
+
+impl Echo {
+    /// the line it is in a conversation with `other`: yours, tagged with who it went to, the row's id on it.
+    pub fn row(&self, other: &Contact) -> Row {
+        let id = format!("{}{}", if self.dm { "d" } else { "w" }, self.id);
+        thread_line(
+            other,
+            None,
+            self.content.clone(),
+            self.at,
+            Some(id),
+            self.emotes.clone(),
+        )
     }
 }
 

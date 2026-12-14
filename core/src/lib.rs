@@ -689,6 +689,13 @@ impl Channel {
         self.unread = self.unread.saturating_add(1);
     }
 
+    /// a line you said yourself: shown like any other, but never news (it adds nothing to the unread count).
+    pub fn deliver_own(&mut self, msg: Message) {
+        let unread = self.unread;
+        self.deliver(msg);
+        self.unread = unread;
+    }
+
     /// the zebra stripe the next line at the end of the tab wears: the other one.
     pub fn next_stripe(&self) -> bool {
         // hidden lines are not drawn, so the stripe alternates over the shown ones

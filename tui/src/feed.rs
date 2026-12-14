@@ -691,6 +691,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 }
             }
             ev @ (ChatEvent::Special(_)
+            | ChatEvent::Echo(_)
             | ChatEvent::FeedHeat { .. }
             | ChatEvent::FeedHidden { .. }
             | ChatEvent::FeedEdit { .. }) => specials.push(ev),

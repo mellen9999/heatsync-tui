@@ -21,10 +21,12 @@ use crate::net::{ChatEvent, Outbound};
 use crate::save_state;
 use crate::social::Msg;
 use crate::talk;
-use heatsync_core::social::{Contact, Row};
+use heatsync_core::social::{Contact, Echo, Row};
 
 /// rows a virtual tab keeps (the ring cap, like a channel's).
 const CAP: usize = 500;
+/// echoes held for a person not yet known.
+const ECHO_HELD: usize = 8;
 /// feed rows fetched when the tab opens.
 const FEED_BACKLOG: usize = 30;
 
@@ -48,6 +50,8 @@ pub(crate) struct State {
     pub(crate) social_rx: Receiver<Msg>,
     /// people `/w` and `/dm` can address: your threads, follows, live senders.
     pub(crate) contacts: Vec<Contact>,
+    /// your own sends told back before the app knew who they went to (see [`echo`]).
+    pub(crate) echo_held: Vec<Echo>,
     /// who whispered or dm'd last this run: `/r` answers them.
     pub(crate) last_from: Option<Contact>,
     /// who `/follow` and `f` followed this run (lowercase name, id): `/unfollow` takes the same
@@ -97,6 +101,7 @@ impl State {
             social_tx,
             social_rx,
             contacts: Vec::new(),
+            echo_held: Vec::new(),
             last_from: None,
             followed: Vec::new(),
             local_follows: Default::default(),
@@ -572,6 +577,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
             }
             TabKind::Channel => {}
         },
+        ChatEvent::Echo(e) => echo(app, e),
         ChatEvent::FeedHeat { id, heat } => {
             if let Some(i) = find(app, TabKind::Feed) {
                 if let Some(m) = app.channels[i]
@@ -609,6 +615,56 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
         }
         _ => {}
     }
+}
+
+/// your own whisper or dm, told back by the server (said on the site or another device, or here). drawn
+/// once, and only where the tab is open and the person is one this app already knows (the frame names them by
+/// id alone, and a made-up name is worse than none): a stranger is held for the moment the app learns who they
+/// are (a send made here learns them as its answer comes back, often after the echo), else left to the
+/// history read. no toast, no bell and no unread mark: you said it.
+fn echo(app: &mut App, e: Echo) {
+    if find(app, TabKind::Whispers).is_none() {
+        return;
+    }
+    let known = app
+        .special
+        .contacts
+        .iter()
+        .find(|c| c.dm == e.dm && c.id == e.to)
+        .cloned();
+    match known {
+        Some(c) => echo_draw(app, &c, &e),
+        None => {
+            let held = &mut app.special.echo_held;
+            if held.len() == ECHO_HELD {
+                held.remove(0);
+            }
+            held.push(e);
+        }
+    }
+}
+
+/// a person was learned: the echoes held for them draw now.
+pub(crate) fn echo_learned(app: &mut App, c: &Contact) {
+    let (now, rest): (Vec<Echo>, Vec<Echo>) = std::mem::take(&mut app.special.echo_held)
+        .into_iter()
+        .partition(|e| e.dm == c.dm && e.to == c.id);
+    app.special.echo_held = rest;
+    for e in now {
+        echo_draw(app, c, &e);
+    }
+}
+
+fn echo_draw(app: &mut App, c: &Contact, e: &Echo) {
+    let Some(i) = find(app, TabKind::Whispers) else {
+        return;
+    };
+    let msg = special_msg(e.row(c).line);
+    let ch = &mut app.channels[i];
+    if msg.id.is_some() && ch.messages.iter().any(|m| m.id == msg.id) {
+        return; // one stored row is one line
+    }
+    ch.deliver_own(msg);
 }
 
 /// Enter on the mentions or mod log tab: jump to the room the newest row came from.
@@ -808,6 +864,7 @@ pub(crate) mod tests {
     fn ev(raw: &str) -> ChatEvent {
         match proto::parse(raw) {
             Event::Special(s) => ChatEvent::Special(s),
+            Event::Echo(e) => ChatEvent::Echo(e),
             Event::FeedHeat { id, heat } => ChatEvent::FeedHeat { id, heat },
             Event::FeedHidden { id } => ChatEvent::FeedHidden { id },
             Event::FeedEdit { id, text, emotes } => ChatEvent::FeedEdit { id, text, emotes },
@@ -1331,6 +1388,128 @@ pub(crate) mod tests {
             ev(r#"{"type":"whisper:new","from_display_name":"B","content":"x"}"#),
         );
         assert_eq!(a.channels.len(), 2);
+    }
+
+    fn who(id: &str, login: &str, dm: bool) -> Contact {
+        Contact {
+            name: login.into(),
+            login: login.into(),
+            id: id.into(),
+            dm,
+        }
+    }
+
+    fn said(a: &App, text: &str) -> Vec<Message> {
+        a.channels[0]
+            .messages
+            .iter()
+            .filter(|m| m.text == text)
+            .cloned()
+            .collect()
+    }
+
+    // a whisper or dm of yours, told back by the server (from the site, another device, or this one), is a line
+    // in the whispers tab: yours, tagged with who it went to, once however often it is told, with no bell and
+    // no unread mark
+    #[test]
+    fn a_send_of_yours_draws_once_in_the_whispers_tab_quietly() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.focus = 1;
+        a.alerts =
+            crate::alert::Alerts::from_config(crate::alert::Bell::Always, false, false).plain();
+        talk::learn(&mut a, who("42", "bob", false));
+        talk::learn(&mut a, who("u_7", "cat", true));
+        let w = r#"{"type":"whisper:sent","id":91,"to_twitch_id":"42","content":"from my phone"}"#;
+        event(&mut a, ev(w));
+        let rows = said(&a, "from my phone");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].user, tr("social.you"));
+        assert_eq!(rows[0].tags[0].text, "[whisper → bob]");
+        assert_eq!(rows[0].tags[0].kind, TagKind::Whisper);
+        assert_eq!(
+            a.channels[0].unread(),
+            heatsync_core::Unread::None,
+            "no badge for what you said"
+        );
+        assert!(a.alerts.take().is_empty(), "no bell");
+        event(&mut a, ev(w));
+        assert_eq!(
+            said(&a, "from my phone").len(),
+            1,
+            "the same row told again is the same line"
+        );
+        let again =
+            r#"{"type":"whisper:sent","id":92,"to_twitch_id":"42","content":"from my phone"}"#;
+        event(&mut a, ev(again));
+        assert_eq!(
+            said(&a, "from my phone").len(),
+            2,
+            "the same words said twice are two lines"
+        );
+        event(
+            &mut a,
+            ev(r#"{"type":"dm:sent","id":"5","to_user_id":"u_7","content":"yo cat"}"#),
+        );
+        let dm = said(&a, "yo cat");
+        assert_eq!((dm.len(), dm[0].tags[0].text.as_str()), (1, "[DM → cat]"));
+        assert_eq!(dm[0].tags[0].kind, TagKind::Dm);
+        // the same digits on the other wire are someone else
+        event(
+            &mut a,
+            ev(r#"{"type":"dm:sent","id":"6","to_user_id":"42","content":"wrong wire"}"#),
+        );
+        assert!(said(&a, "wrong wire").is_empty());
+    }
+
+    // a send made here is told back before the answer that teaches this app who it went to: the echo waits for
+    // that and draws then, once. a stranger nobody teaches is left to the history read, under no made-up name.
+    // no whispers tab, nothing drawn and nothing held
+    #[test]
+    fn an_echo_for_somebody_not_known_yet_waits_to_learn_them() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        let first = r#"{"type":"whisper:sent","id":1,"to_twitch_id":"77","content":"first hello"}"#;
+        event(&mut a, ev(first));
+        assert!(
+            said(&a, "first hello").is_empty(),
+            "nobody known: no made-up name"
+        );
+        talk::learn(&mut a, who("77", "newbie", false));
+        let rows = said(&a, "first hello");
+        assert_eq!(
+            (rows.len(), rows[0].tags[0].text.as_str()),
+            (1, "[whisper → newbie]")
+        );
+        talk::learn(&mut a, who("77", "newbie", false));
+        assert_eq!(
+            said(&a, "first hello").len(),
+            1,
+            "learned again: not drawn again"
+        );
+        for n in 0..12 {
+            let raw = format!(
+                r#"{{"type":"whisper:sent","id":{},"to_twitch_id":"9","content":"s{n}"}}"#,
+                100 + n
+            );
+            event(&mut a, ev(&raw));
+        }
+        assert_eq!(
+            a.special.echo_held.len(),
+            8,
+            "strangers are held a few, not for ever"
+        );
+        let mut b = app();
+        talk::learn(&mut b, who("42", "bob", false));
+        event(
+            &mut b,
+            ev(r#"{"type":"whisper:sent","id":3,"to_twitch_id":"42","content":"x"}"#),
+        );
+        assert!(
+            b.special.echo_held.is_empty(),
+            "no tab: left to the history read"
+        );
+        assert_eq!(b.channels.len(), 2);
     }
 
     #[test]
