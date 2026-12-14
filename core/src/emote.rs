@@ -12,6 +12,11 @@ use crate::complete::Ranked;
 use crate::law::{self, Index, Own, Platform, Ref, Room, RoomLists};
 use std::collections::HashMap;
 
+/// the most refs one dm line carries: what the server keeps (`MAX_REFS`).
+const DM_REFS_MAX: usize = 48;
+/// the longest name a dm ref is filed under.
+const DM_REF_NAME_MAX: usize = 100;
+
 /// one emote as the HeatSync emote API returns it.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Emote {
@@ -499,6 +504,63 @@ impl EmoteSet {
                     && crate::mark::offered(&send, c.emote)
             })
             .collect()
+    }
+
+    /// the refs a heatsync dm ships for `text`, as the server keeps them: `{name: {url, provider, zeroWidth?,
+    /// animated?}}`. a dm has no room, so the law's roomless send answers it: your own emotes (`mine`), then
+    /// the pooled globals; a channel emote only typed stays text. a platform's own emote is never one (twitch
+    /// and kick draw theirs, and a dm reaches neither). the first [`DM_REFS_MAX`] words, in line order.
+    pub fn dm_refs(
+        &self,
+        text: &str,
+        mine: &[Emote],
+    ) -> serde_json::Map<String, serde_json::Value> {
+        let own = law::build_own(mine, &[], &[]);
+        let ctx = law::SendCtx {
+            room: None,
+            legs: &[],
+            own: &own,
+            globals: &self.globals,
+            picks: None,
+            fold: false,
+            season: None,
+        };
+        let shipped = law::send_line(text, &ctx);
+        let mut out = serde_json::Map::new();
+        for w in text.split(law::is_space).filter(|w| !w.is_empty()) {
+            if out.len() >= DM_REFS_MAX {
+                break;
+            }
+            // a word is filed under its name; `name0` (an overlay) under `name`
+            let key = if shipped.refs.contains_key(w) {
+                w
+            } else {
+                w.strip_suffix('0').unwrap_or(w)
+            };
+            let Some(Ref::Pic(e)) = shipped.refs.get(key) else {
+                continue;
+            };
+            let provider = match e.provider.as_str() {
+                "hs" | "heatsync" | "upload" | "inventory" => "heatsync",
+                p @ ("7tv" | "bttv" | "ffz") => p,
+                _ => continue,
+            };
+            let ok_url = e.url.len() <= 512
+                && e.url.starts_with("https://")
+                && !e.url.chars().any(|c| c.is_whitespace() || c.is_control());
+            if !ok_url || key.chars().count() > DM_REF_NAME_MAX || out.contains_key(key) {
+                continue;
+            }
+            let mut r = serde_json::json!({ "url": e.url, "provider": provider });
+            if e.zero_width {
+                r["zeroWidth"] = serde_json::json!(true);
+            }
+            if e.animated {
+                r["animated"] = serde_json::json!(true);
+            }
+            out.insert(key.to_string(), r);
+        }
+        out
     }
 
     /// the text kick receives for `text`: kick draws its own emotes only from
@@ -1923,6 +1985,71 @@ mod tests {
                 ("hugme", law::Tier::Own)
             ]
         );
+    }
+
+    #[test]
+    fn a_dm_ships_the_emotes_its_words_are_with_no_room() {
+        // a dm has no room: your own emotes, then the pooled globals. a channel emote only typed is text
+        let mine = |n: &str| Emote {
+            provider: "hs".into(),
+            id: format!("h-{n}"),
+            url: format!("https://hs/{n}.webp"),
+            ..e(n)
+        };
+        let mut set = EmoteSet::from_list([e("RoomOnly")]);
+        set.merge(EmoteSet::from_global_list([e("PogChamp")]));
+        let got = set.dm_refs("hi PogChamp Mine RoomOnly plain PogChamp", &[mine("Mine")]);
+        let names: Vec<&str> = got.keys().map(String::as_str).collect();
+        assert_eq!(
+            names,
+            ["Mine", "PogChamp"],
+            "once each, the room's word stays text"
+        );
+        assert_eq!(
+            got["PogChamp"],
+            serde_json::json!({"url": "https://cdn/PogChamp.webp", "provider": "7tv"})
+        );
+        // one of yours is filed as heatsync's, whatever name the app keeps it under
+        assert_eq!(
+            got["Mine"],
+            serde_json::json!({"url": "https://hs/Mine.webp", "provider": "heatsync"})
+        );
+        // no word, no refs: the body then has no key at all
+        assert!(set.dm_refs("nothing here", &[mine("Mine")]).is_empty());
+    }
+
+    #[test]
+    fn a_dm_ref_keeps_an_overlay_and_its_motion() {
+        let mut ow = zw("Sunglasses");
+        ow.animated = true;
+        let mut set = EmoteSet::from_global_list([e("Base"), ow]);
+        // `name0` is the overlay of `name`: filed under the name, and the 0 is no part of it
+        let got = set.dm_refs("Base Sunglasses0", &[]);
+        assert_eq!(got["Sunglasses"]["zeroWidth"], true);
+        assert_eq!(got["Sunglasses"]["animated"], true);
+        assert!(got.get("Sunglasses0").is_none());
+        assert!(got["Base"].get("zeroWidth").is_none());
+        set.merge(EmoteSet::new());
+    }
+
+    #[test]
+    fn a_dm_never_ships_a_platforms_own_emote_or_more_than_the_server_keeps() {
+        let mut twitch = e("Kappa");
+        twitch.provider = "twitch".into();
+        let many: Vec<Emote> = (0..60).map(|i| e(&format!("E{i}"))).collect();
+        let words = many
+            .iter()
+            .map(|m| m.name.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut set = EmoteSet::from_global_list(many.clone());
+        set.merge(EmoteSet::from_global_list([twitch]));
+        let got = set.dm_refs(&format!("Kappa {words}"), &[]);
+        assert!(
+            got.get("Kappa").is_none(),
+            "twitch draws its own, a dm never reaches twitch"
+        );
+        assert_eq!(got.len(), 48, "the most the server keeps in one line");
     }
 
     #[test]

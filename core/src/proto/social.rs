@@ -144,6 +144,9 @@ pub(super) fn whisper_event(v: &Value, tab: TabKind) -> Event {
     } else {
         Tag::new("[whisper]", TagKind::Whisper)
     };
+    // a dm carries the sender's picks (`emote_refs`, kept encrypted beside the body and sent back
+    // on every dm); a twitch whisper has none, twitch's api carries only text
+    let emotes = if is_dm { dm_refs(v) } else { Vec::new() };
     Event::Special(SpecialLine {
         tab,
         line: special_chat(
@@ -153,12 +156,21 @@ pub(super) fn whisper_event(v: &Value, tab: TabKind) -> Event {
             name,
             color,
             content,
-            Vec::new(),
+            emotes,
         ),
         tags: vec![tag],
         heat: 0.0,
         peer,
     })
+}
+
+/// the picks a dm row (a `dm:new` frame, or a row of `GET /api/cli/dm/<id>`) carries: the sender's own
+/// refs, which own their words as any pick does.
+pub fn dm_refs(m: &Value) -> Vec<Emote> {
+    refs_from(
+        m.get("emote_refs").or_else(|| m.get("emoteRefs")),
+        emote::RefKind::Pick,
+    )
 }
 
 /// the heatsync feed's `new-message` row (flat payload; `GET /api/messages`

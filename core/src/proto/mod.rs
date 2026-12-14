@@ -29,7 +29,7 @@ pub use out::{
 use serde_json::Value;
 pub(crate) use social::special_chat;
 use social::{announce_event, mention_event, origin_event, whisper_event};
-pub use social::{feed_row, origins_from};
+pub use social::{dm_refs, feed_row, origins_from};
 pub use stream::pin_from;
 use stream::{
     follow_colors, follow_history, follow_snapshot, pin_event, roomstate_event, stream_line,

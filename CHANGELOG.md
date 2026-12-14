@@ -4,6 +4,10 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ## unreleased
 
+### new
+
+- a dm you send carries the emotes its words are (yours, then the globals), and a dm you read draws the ones that came with it, live and in its history, as on the site, the extension and the desktop app. a twitch whisper stays text: twitch carries nothing else
+
 ### fixes
 
 - youtube's `[Y]` is plain white, as on the site: youtube's red is its trade dress, which no one may borrow

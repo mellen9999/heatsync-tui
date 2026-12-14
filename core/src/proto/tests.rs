@@ -1803,6 +1803,31 @@ fn color_and_cosmetic_pushes_parse() {
 }
 
 #[test]
+fn a_live_dm_draws_the_emotes_that_came_with_it() {
+    let d = special(
+        r##"{"type":"dm:new","from_user_id":12,"from_display_name":"Cat","content":"hi Pog Old",
+        "emote_refs":{"Pog":{"url":"https://cdn.hs/p.webp","provider":"7tv"},"Old":{"cw":true}}}"##,
+    );
+    let kind = |n: &str| d.line.emotes.iter().find(|e| e.name == n).map(|e| e.kind);
+    assert_eq!(
+        kind("Pog"),
+        Some(emote::RefKind::Pick),
+        "the sender's pick owns its word"
+    );
+    assert_eq!(
+        kind("Old"),
+        Some(emote::RefKind::Gone),
+        "a take-down stays plain text"
+    );
+    // a twitch whisper has no refs on the wire, and a stray map on one is not read: twitch carries text only
+    let w = special(
+        r##"{"type":"whisper:new","from_twitch_login":"bob","content":"hi Pog",
+        "emote_refs":{"Pog":{"url":"https://cdn.hs/p.webp"}}}"##,
+    );
+    assert!(w.line.emotes.is_empty());
+}
+
+#[test]
 fn live_whispers_and_dms_remember_who_to_answer() {
     let w = special(
         r#"{"type":"whisper:new","from_twitch_id":"42","from_twitch_login":"Bob","from_display_name":"Bob","content":"hi"}"#,

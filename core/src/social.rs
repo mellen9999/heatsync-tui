@@ -47,9 +47,14 @@ pub fn post_body(content: &str, reply_to: Option<&str>) -> Value {
     b
 }
 
-/// `POST /api/cli/dm`.
-pub fn dm_body(to_user_id: &str, content: &str) -> Value {
-    json!({ "toUserId": to_user_id, "content": content })
+/// `POST /api/cli/dm`. `refs` are the emotes its words are (`EmoteSet::dm_refs`), kept by the server
+/// beside the body and handed back to every app that reads the dm; none, no key.
+pub fn dm_body(to_user_id: &str, content: &str, refs: serde_json::Map<String, Value>) -> Value {
+    let mut b = json!({ "toUserId": to_user_id, "content": content });
+    if !refs.is_empty() {
+        b["emoteRefs"] = Value::Object(refs);
+    }
+    b
 }
 
 /// `POST /api/cli/twitch/whisper` (the id must be digits).
@@ -218,6 +223,12 @@ fn thread_row(m: &Value, other: &Contact, incoming: bool, name: String) -> Row {
     } else {
         TagKind::Whisper
     };
+    // a dm keeps the sender's picks beside its words; a twitch whisper has none
+    let emotes = if other.dm {
+        crate::proto::dm_refs(m)
+    } else {
+        Vec::new()
+    };
     Row {
         at: at(m),
         line: SpecialLine {
@@ -229,7 +240,7 @@ fn thread_row(m: &Value, other: &Contact, incoming: bool, name: String) -> Row {
                 user,
                 color,
                 field(m, "content"),
-                Vec::new(),
+                emotes,
             ),
             tags: vec![Tag::new(&tag, kind)],
             heat: 0.0,
@@ -381,8 +392,14 @@ mod tests {
         );
         assert_eq!(post_body("gm", Some("")), json!({"content": "gm"}));
         assert_eq!(
-            dm_body("7", "hi"),
-            json!({"toUserId": "7", "content": "hi"})
+            dm_body("7", "hi", serde_json::Map::new()),
+            json!({"toUserId": "7", "content": "hi"}),
+            "a line with no emote sends no key at all"
+        );
+        let refs = json!({"Pog": {"url": "https://cdn.hs/p.webp", "provider": "7tv"}});
+        assert_eq!(
+            dm_body("7", "Pog", refs.as_object().unwrap().clone()),
+            json!({"toUserId": "7", "content": "Pog", "emoteRefs": refs})
         );
         assert_eq!(
             whisper_body("42", "hi"),
@@ -481,6 +498,34 @@ mod tests {
         assert_eq!(r[0].line.line.user, "Cat");
         assert_eq!(r[0].line.tags[0].text, "[DM]");
         assert_eq!(r[1].line.tags[0].text, "[DM → cat]");
+    }
+
+    #[test]
+    fn a_dm_thread_row_draws_the_emotes_it_was_sent_with() {
+        let other = Contact {
+            name: "Cat".into(),
+            login: "cat".into(),
+            id: "12".into(),
+            dm: true,
+        };
+        let v = json!({"messages": [
+            {"from_user_id": "5", "to_user_id": "12", "content": "me Pog", "created_at": "2026-10-04T20:00:02.000Z",
+             "emote_refs": {"Pog": {"url": "https://cdn.hs/p.webp", "provider": "7tv"}}},
+            {"from_user_id": 12, "to_user_id": "5", "content": "plain", "created_at": "2026-10-04T20:00:01.000Z", "emote_refs": null}
+        ]});
+        let r = dm_thread(&v, &other);
+        assert!(r[0].line.line.emotes.is_empty(), "no refs, no pictures");
+        let own = &r[1].line.line.emotes;
+        assert_eq!(own.len(), 1);
+        assert_eq!(own[0].name, "Pog");
+        assert_eq!(own[0].kind, crate::emote::RefKind::Pick);
+        // a whisper thread reads none: twitch carries text only
+        let w = whisper_thread(
+            &json!({"messages": [{"from_twitch_id": "42", "content": "Pog", "created_at": "2026-10-04T20:00:00.000Z",
+                "emote_refs": {"Pog": {"url": "https://cdn.hs/p.webp"}}}]}),
+            &wc(),
+        );
+        assert!(w[0].line.line.emotes.is_empty());
     }
 
     #[test]

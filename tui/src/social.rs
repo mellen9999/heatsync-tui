@@ -150,8 +150,13 @@ impl Client {
         .map(|_| ())
     }
 
-    pub(crate) fn dm(&self, to: &Contact, text: &str) -> Result<(), String> {
-        self.write("/api/cli/dm", social::dm_body(&to.id, text))
+    pub(crate) fn dm(
+        &self,
+        to: &Contact,
+        text: &str,
+        refs: serde_json::Map<String, serde_json::Value>,
+    ) -> Result<(), String> {
+        self.write("/api/cli/dm", social::dm_body(&to.id, text, refs))
             .map(|_| ())
     }
 
@@ -335,7 +340,8 @@ mod tests {
         ]);
         let cl = client(&f);
         cl.whisper(&c("42", "bob", false), "hi").unwrap();
-        cl.dm(&c("u_7", "cat", true), "yo").unwrap();
+        cl.dm(&c("u_7", "cat", true), "yo", Default::default())
+            .unwrap();
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/twitch/whisper");
         assert_eq!(
@@ -344,6 +350,24 @@ mod tests {
         );
         assert_eq!(seen[1].1, "https://h.test/api/cli/dm");
         assert_eq!(seen[1].3, Some(json!({"toUserId": "u_7", "content": "yo"})));
+    }
+
+    #[test]
+    fn a_dm_carries_the_refs_its_words_are() {
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let refs = json!({"Pog": {"url": "https://cdn.hs/p.webp", "provider": "7tv"}});
+        client(&f)
+            .dm(
+                &c("u_7", "cat", true),
+                "Pog",
+                refs.as_object().unwrap().clone(),
+            )
+            .unwrap();
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(
+            seen[0].3,
+            Some(json!({"toUserId": "u_7", "content": "Pog", "emoteRefs": refs}))
+        );
     }
 
     #[test]
@@ -393,7 +417,7 @@ mod tests {
             "{w}"
         );
         assert!(cl
-            .dm(&c("1", "a", true), "x")
+            .dm(&c("1", "a", true), "x", Default::default())
             .unwrap_err()
             .contains("chat permission"));
         assert!(crate::hsauth::is_logged_out(

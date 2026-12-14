@@ -144,6 +144,12 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
         text.to_string(),
     );
     let draft = format!("/{} {to} {text}", if dm { "dm" } else { "w" });
+    // a dm ships the emotes its words are (no room: yours, then the globals); a twitch whisper is text
+    let refs = if dm {
+        app.globals.dm_refs(&text, &app.inventory)
+    } else {
+        Default::default()
+    };
     spawn(app, c, move |c| {
         let who = match known {
             Some(w) => w,
@@ -161,7 +167,7 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
             },
         };
         let r = if who.dm {
-            c.dm(&who, &text)
+            c.dm(&who, &text, refs)
         } else {
             c.whisper(&who, &text)
         };
@@ -444,6 +450,63 @@ mod tests {
         assert_eq!(
             seen[0].3,
             Some(json!({"to_user_id": "42", "message": "hi bob"}))
+        );
+    }
+
+    #[test]
+    fn a_dm_ships_the_emotes_its_words_are_and_a_whisper_ships_none() {
+        use heatsync_core::emote::{Emote, EmoteSet};
+        let f = Fake::new(vec![
+            Ok((200, json!({"success": true}))),
+            Ok((200, json!({"ok": true}))),
+        ]);
+        let mut a = live(&f);
+        let emote = |n: &str, provider: &str| Emote {
+            name: n.into(),
+            url: format!("https://cdn.hs/{n}.webp"),
+            provider: provider.into(),
+            id: n.into(),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+            season: None,
+        };
+        a.globals = EmoteSet::from_global_list([emote("Pog", "7tv")]);
+        a.inventory = vec![emote("Mine", "hs")];
+        let cat = Contact {
+            name: "Cat".into(),
+            login: "cat".into(),
+            id: "12".into(),
+            dm: true,
+        };
+        let bob = Contact {
+            name: "Bob".into(),
+            login: "bob".into(),
+            id: "42".into(),
+            dm: false,
+        };
+        learn(&mut a, cat);
+        learn(&mut a, bob);
+        assert!(direct(&mut a, true, "cat", "hi Pog Mine"));
+        assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "12"));
+        assert!(direct(&mut a, false, "bob", "hi Pog"));
+        assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "42"));
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].1, "https://h.test/api/cli/dm");
+        assert_eq!(
+            seen[0].3,
+            Some(
+                json!({"toUserId": "12", "content": "hi Pog Mine", "emoteRefs": {
+                    "Pog": {"url": "https://cdn.hs/Pog.webp", "provider": "7tv"},
+                    "Mine": {"url": "https://cdn.hs/Mine.webp", "provider": "heatsync"},
+                }})
+            )
+        );
+        assert_eq!(
+            seen[1].3,
+            Some(json!({"to_user_id": "42", "message": "hi Pog"})),
+            "a twitch whisper carries text only"
         );
     }
 
