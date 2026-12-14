@@ -2,6 +2,12 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## unreleased
+
+### fixes
+
+- `heatsync-tui update` works: the downloaded version no longer deletes itself while its version is checked, which made every update stop at "can't put the new file in place" with nothing changed
+
 ## 0.20.0 - 2026-12-13
 
 ### new

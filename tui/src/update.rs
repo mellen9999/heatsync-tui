@@ -320,9 +320,18 @@ impl Note {
 /// moved aside) and a download a kill cut short. both are gone at the next start.
 pub(crate) fn sweep() {
     if let Some(exe) = this_exe() {
-        let _ = std::fs::remove_file(old_beside(&exe));
-        let _ = std::fs::remove_file(temp_beside(&exe));
+        sweep_beside(&exe);
     }
+}
+
+/// the download is itself run (`--version`) before it is swapped in: that run is the download, and
+/// sweeps nothing, or it would delete itself.
+pub(crate) fn sweep_beside(exe: &Path) {
+    if exe.file_name() == temp_beside(exe).file_name() {
+        return;
+    }
+    let _ = std::fs::remove_file(old_beside(exe));
+    let _ = std::fs::remove_file(temp_beside(exe));
 }
 
 fn old_beside(exe: &Path) -> PathBuf {

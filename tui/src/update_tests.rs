@@ -335,3 +335,23 @@ fn the_swap_leaves_the_new_file_in_place_and_nothing_beside_it() {
     assert_eq!(names.len(), left, "{names:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn the_download_checking_its_version_sweeps_nothing_and_so_never_itself() {
+    let exe = bin("sweep");
+    let new = temp_beside(&exe);
+    let old = old_beside(&exe);
+    std::fs::write(&new, "new").unwrap();
+    std::fs::write(&old, "old").unwrap();
+    sweep_beside(&new);
+    assert!(new.exists(), "the download's own run left it in place");
+    assert!(old.exists());
+    sweep_beside(&exe);
+    assert!(
+        !new.exists(),
+        "a download a kill cut short is gone at the next start"
+    );
+    assert!(!old.exists());
+    assert!(exe.exists());
+    let _ = std::fs::remove_dir_all(exe.parent().unwrap());
+}
