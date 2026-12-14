@@ -394,6 +394,7 @@ special.not_open=ikke åben: {chan}
 special.read_only={tab} er skrivebeskyttet — åbn en kanal for at chatte
 special.relogin=kør `heatsync-tui login` igen for at få whispers, dm'er og omtaler
 special.say_who=sig hvem til: /w <user> <msg> eller /dm <user> <msg> — eller r på en række
+special.warned=en mod advarede dig: {reason}
 streamrow.switched_to=skiftede til
 streamrow.went_live=gik live
 streamrow.went_live_game=gik live — {game}

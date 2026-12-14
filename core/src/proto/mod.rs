@@ -199,6 +199,15 @@ pub enum Event {
         keys: Vec<String>,
         username: String,
     },
+    /// your own emotes changed on another device or the site (`emote:added` / `emote:removed` that name a
+    /// slot or an emote id and no account, or `emotes:refresh`): read the inventory again.
+    Inventory,
+    /// `site-settings:patch`: the settings keys that changed on the site (names only, at most 32).
+    SettingsPatch(Vec<String>),
+    /// `emote:blocked`: an emote was blocked on another device — read the account's list again.
+    EmoteBlocked,
+    /// `user-warned`: a moderator warned this account, with their reason (the frame never says who).
+    Warned(String),
     /// `chat:origin`: the server posted one leg of a heatsync send and files platform message
     /// `id` under send `sid` (see [`crate::sendfold`]).
     Origin {
@@ -395,8 +404,44 @@ pub fn parse(raw: &str) -> Event {
                     .unwrap_or_default(),
                 username: name.to_ascii_lowercase(),
             },
+            // your own change (another device, the site) names a slot or an emote id and no account
+            _ if v.get("slot").is_some() || v.get("emoteId").is_some() => Event::Inventory,
             _ => Event::Ignore,
         },
+        "emotes:refresh" => Event::Inventory,
+        "emote:blocked" => Event::EmoteBlocked,
+        // the keys the site changed (names only: the terminal reads the values back from the account)
+        "site-settings:patch" => {
+            let keys: Vec<String> = v
+                .get("patches")
+                .and_then(Value::as_object)
+                .map(|m| {
+                    m.keys()
+                        .filter(|k| k.len() <= 64)
+                        .take(32)
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            if keys.is_empty() {
+                Event::Ignore
+            } else {
+                Event::SettingsPatch(keys)
+            }
+        }
+        // a moderator warned this account (the frame never says who)
+        "user-warned" => {
+            let reason = v
+                .get("reason")
+                .and_then(Value::as_str)
+                .map(|s| sanitize::clean(&s.replace(['\n', '\r'], " ")))
+                .unwrap_or_default();
+            let reason: String = reason.chars().take(300).collect();
+            match reason.trim() {
+                "" => Event::Ignore,
+                r => Event::Warned(r.to_string()),
+            }
+        }
         _ => Event::Ignore,
     }
 }

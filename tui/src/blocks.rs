@@ -200,6 +200,13 @@ pub(crate) fn pull(app: &App) {
     });
 }
 
+/// `emote:blocked` from another device: the account's list is read again and folded in, once per gap.
+pub(crate) fn pushed(app: &mut App) {
+    if crate::special::refetch_due(&mut app.special.blocks_at) {
+        pull(app);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -450,5 +457,41 @@ mod tests {
         let (o, dead, undo) = settle(&client(&f), k, true, "Fine");
         assert!(o.ok && !dead && undo.is_none());
         assert_eq!(o.text, "blocked Fine");
+    }
+
+    // an emote blocked on another device is folded into the local list, read once per gap; what was blocked
+    // here stays, and no login reads nothing
+    #[test]
+    fn an_emote_blocked_elsewhere_joins_the_local_list_once_per_gap() {
+        let key = "live-block-key-aaaa-zq91";
+        let f = Fake::new(vec![
+            Ok((200, json!({"blocked_emotes": [{"hash": key}]}))),
+            Ok((200, json!({"blocked_emotes": []}))),
+        ]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        assert!(!block::list().iter().any(|(k, _)| k == key));
+        pushed(&mut a);
+        let t = Instant::now();
+        while !block::list().iter().any(|(k, _)| k == key) {
+            assert!(
+                t.elapsed() < Duration::from_secs(5),
+                "the account's block never came in"
+            );
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        // a burst inside the gap is one read, not many
+        for _ in 0..5 {
+            pushed(&mut a);
+        }
+        std::thread::sleep(Duration::from_millis(60));
+        assert_eq!(f.seen.lock().unwrap().len(), 1);
+        // no login: nothing asked
+        a.hs = None;
+        a.special.blocks_at = None;
+        pushed(&mut a);
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(f.seen.lock().unwrap().len(), 1);
+        block::unblock_key(key);
     }
 }

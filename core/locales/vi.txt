@@ -394,6 +394,7 @@ special.not_open=chưa mở: {chan}
 special.read_only={tab} chỉ đọc — mở một kênh để chat
 special.relogin=chạy lại `heatsync-tui login` để nhận whispers, dms và mention
 special.say_who=nói gửi cho ai: /w <user> <msg> hoặc /dm <user> <msg> — hoặc r trên một dòng
+special.warned=một mod đã cảnh báo bạn: {reason}
 streamrow.switched_to=đổi game
 streamrow.went_live=lên sóng
 streamrow.went_live_game=lên sóng — {game}

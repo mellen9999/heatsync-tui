@@ -394,6 +394,7 @@ special.not_open=nicht offen: {chan}
 special.read_only={tab} ist nur lesbar — öffne einen kanal zum chatten
 special.relogin=führ `heatsync-tui login` nochmal aus, um whispers, dms und erwähnungen zu bekommen
 special.say_who=sag an wen: /w <nutzer> <nachr> oder /dm <nutzer> <nachr> — oder r auf einer zeile
+special.warned=ein Mod hat dich verwarnt: {reason}
 streamrow.switched_to=wechselte zu
 streamrow.went_live=ging live
 streamrow.went_live_game=ging live — {game}

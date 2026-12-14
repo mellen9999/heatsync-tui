@@ -394,6 +394,7 @@ special.not_open=לא פתוח: {chan}
 special.read_only={tab} לקריאה בלבד — פתח ערוץ כדי לצ'וטט
 special.relogin=הרץ שוב `heatsync-tui login` כדי לקבל whispers, dms ואזכורים
 special.say_who=ציין למי: /w <user> <msg> או /dm <user> <msg> — או r על שורה
+special.warned=mod הזהיר אותך: {reason}
 streamrow.switched_to=עבר ל
 streamrow.went_live=עלה לאוויר
 streamrow.went_live_game=עלה לאוויר — {game}

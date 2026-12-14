@@ -145,6 +145,14 @@ pub enum ChatEvent {
     },
     /// the follow list moved.
     Follows,
+    /// your own emotes changed elsewhere: read the inventory now.
+    Inventory,
+    /// the site changed these settings keys.
+    SettingsPatch(Vec<String>),
+    /// an emote was blocked on another device.
+    EmoteBlocked,
+    /// a moderator warned this account (the reason).
+    Warned(String),
     /// a mute changed on another device.
     Mute(heatsync_core::people::Push),
 }
@@ -193,6 +201,10 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
             tx.send(ChatEvent::EmoteChanged { keys, username }).is_ok()
         }
         Event::Follows => tx.send(ChatEvent::Follows).is_ok(),
+        Event::Inventory => tx.send(ChatEvent::Inventory).is_ok(),
+        Event::SettingsPatch(k) => tx.send(ChatEvent::SettingsPatch(k)).is_ok(),
+        Event::EmoteBlocked => tx.send(ChatEvent::EmoteBlocked).is_ok(),
+        Event::Warned(r) => tx.send(ChatEvent::Warned(r)).is_ok(),
         Event::Mute(m) => tx.send(ChatEvent::Mute(m)).is_ok(),
         Event::FollowLive(v) => tx.send(ChatEvent::FollowLive(v)).is_ok(),
         Event::FollowHistory(h) => tx.send(ChatEvent::FollowHistory(h)).is_ok(),

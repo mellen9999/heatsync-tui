@@ -394,6 +394,7 @@ special.not_open=열려 있지 않음: {chan}
 special.read_only={tab} 은(는) 읽기 전용 — 채널을 열어 채팅하세요
 special.relogin=whisper, dm, 멘션을 받으려면 `heatsync-tui login` 을 다시 실행하세요
 special.say_who=받는 사람 지정: /w <user> <msg> 또는 /dm <user> <msg> — 또는 줄에서 r
+special.warned=mod의 경고: {reason}
 streamrow.switched_to=변경:
 streamrow.went_live=방송 시작
 streamrow.went_live_game=방송 시작 — {game}

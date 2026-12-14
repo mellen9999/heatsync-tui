@@ -394,6 +394,7 @@ special.not_open=δεν είναι ανοιχτό: {chan}
 special.read_only=το {tab} είναι μόνο για ανάγνωση — άνοιξε κανάλι για να γράψεις
 special.relogin=τρέξε ξανά `heatsync-tui login` για whispers, dms και αναφορές
 special.say_who=πες σε ποιον: /w <χρήστης> <μήν.> ή /dm <χρήστης> <μήν.> — ή r σε γραμμή
+special.warned=ένας mod σε προειδοποίησε: {reason}
 streamrow.switched_to=πέρασε σε
 streamrow.went_live=ξεκίνησε live
 streamrow.went_live_game=ξεκίνησε live — {game}

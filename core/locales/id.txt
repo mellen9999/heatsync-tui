@@ -394,6 +394,7 @@ special.not_open=tidak terbuka: {chan}
 special.read_only={tab} hanya baca — buka channel untuk chat
 special.relogin=jalankan `heatsync-tui login` lagi untuk mendapat whisper, dm dan mention
 special.say_who=sebut tujuan: /w <user> <msg> atau /dm <user> <msg> — atau r pada baris
+special.warned=seorang mod memperingatkanmu: {reason}
 streamrow.switched_to=pindah ke
 streamrow.went_live=mulai live
 streamrow.went_live_game=mulai live — {game}

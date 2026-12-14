@@ -184,7 +184,12 @@ fn pump_inventory(app: &mut App, now: Instant) {
         if let Some(list) = got {
             app.inventory = list;
         }
-        app.inv_due = app.refresh.period_from(now);
+        // a change that landed while this read was out may be newer than it: read once more
+        app.inv_due = if std::mem::take(&mut app.special.inv_again) {
+            now
+        } else {
+            app.refresh.period_from(now)
+        };
     }
     if app.inv_busy || now < app.inv_due {
         return;
@@ -197,6 +202,16 @@ fn pump_inventory(app: &mut App, now: Instant) {
         let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| c.my_emotes().ok()));
         let _ = tx.send(got.unwrap_or(None));
     });
+}
+
+/// your own emotes changed on another device or the site: read the inventory now, and once more when a read
+/// was already out (it may have started before this change).
+pub(crate) fn inventory_changed(app: &mut App) {
+    if app.hs.is_none() {
+        return;
+    }
+    app.inv_due = Instant::now();
+    app.special.inv_again = app.inv_busy;
 }
 
 /// the lines already on screen were scanned against the old set: look again.
@@ -513,6 +528,48 @@ mod tests {
         pump_inventory(&mut a, Instant::now());
         settle(&mut a);
         assert_eq!(a.inventory[0].name, "catJAM2");
+    }
+
+    // your emotes changed on another device or the site: read now, not at the next cadence; a change that lands
+    // while a read is out reads once more (that read may have started before it)
+    #[test]
+    fn your_emotes_changed_elsewhere_are_read_now_and_again_when_a_read_was_out() {
+        use crate::hsauth::testkit::Fake;
+        let row = |n: &str| {
+            serde_json::json!({"emotes":[{"slot_number":1,"custom_name":n,
+                "url":"https://cdn.7tv.app/emote/x/1x.webp","source":"7tv","hash":"h"}]})
+        };
+        let f = Fake::new(vec![
+            Ok((200, row("old"))),
+            Ok((200, row("mid"))),
+            Ok((200, row("new"))),
+        ]);
+        let mut a = live_app_with(&f);
+        pump_inventory(&mut a, Instant::now());
+        settle(&mut a);
+        assert_eq!(a.inventory[0].name, "old");
+        assert!(
+            a.inv_due > Instant::now() + refresh::PERIOD / 2,
+            "the next read is minutes away"
+        );
+        inventory_changed(&mut a);
+        assert!(a.inv_due <= Instant::now(), "now");
+        pump_inventory(&mut a, Instant::now());
+        assert!(a.inv_busy);
+        // a second change while that read is out: it may have started before the change, so one more follows
+        inventory_changed(&mut a);
+        settle(&mut a);
+        assert_eq!(f.seen.lock().unwrap().len(), 3, "the read, and one more");
+        assert_eq!(a.inventory[0].name, "new");
+        assert!(
+            a.inv_due > Instant::now() + refresh::PERIOD / 2,
+            "then back to the cadence"
+        );
+        // a login-less run has nothing to read
+        a.hs = None;
+        a.inv_due = Instant::now() + refresh::PERIOD;
+        inventory_changed(&mut a);
+        assert!(a.inv_due > Instant::now() + refresh::PERIOD / 2);
     }
 
     #[test]

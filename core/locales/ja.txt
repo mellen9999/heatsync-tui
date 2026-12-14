@@ -394,6 +394,7 @@ special.not_open=未オープン: {chan}
 special.read_only={tab} は読み取り専用 — チャンネルを開いてチャット
 special.relogin=whisper・dm・メンションを使うには `heatsync-tui login` をもう一度実行
 special.say_who=宛先を指定: /w <user> <msg> または /dm <user> <msg> — または行で r
+special.warned=modから警告: {reason}
 streamrow.switched_to=変更:
 streamrow.went_live=配信開始
 streamrow.went_live_game=配信開始 — {game}

@@ -135,6 +135,14 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, bool)>) {
     }
 }
 
+/// of what the account says now, the keys it has moved since it last spoke of them (or never spoke of): a key
+/// toggled on this machine since keeps its toggle until the account changes its own word.
+pub(crate) fn moved(st: &State, set: Vec<(&'static str, bool)>) -> Vec<(&'static str, bool)> {
+    set.into_iter()
+        .filter(|(k, on)| st.applied.get(k) != Some(on))
+        .collect()
+}
+
 /// what goes to disk: a key the account set and nobody here touched is not written (it keeps following
 /// the account); one toggled here since is this machine's call and is written out in full, off or on;
 /// one the file already pinned stays pinned.
@@ -203,6 +211,24 @@ mod tests {
         );
         assert!(!a.zebra, "the file's own word stands");
         assert!(a.twelve && a.filters.bots && !a.personal.on());
+    }
+
+    #[test]
+    fn a_reread_takes_in_what_the_account_moved_and_leaves_a_local_toggle_alone() {
+        let mut a = app();
+        apply(&mut a, vec![("zebra", true), ("hide_bots", false)]);
+        // toggled here since: the account's word has not changed, so the toggle stands
+        a.zebra = false;
+        let said = vec![("zebra", true), ("hide_bots", true), ("timestamps", true)];
+        let took = moved(&a.special.acct, said);
+        assert_eq!(took, vec![("hide_bots", true), ("timestamps", true)]);
+        apply(&mut a, took);
+        assert!(!a.zebra && a.filters.bots && a.stamps);
+        // the account changes its own word on that key: the new word wins
+        assert_eq!(
+            moved(&a.special.acct, vec![("zebra", false)]),
+            vec![("zebra", false)]
+        );
     }
 
     fn cfg(text: &str) -> Config {

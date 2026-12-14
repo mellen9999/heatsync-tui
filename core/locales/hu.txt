@@ -394,6 +394,7 @@ special.not_open=nincs nyitva: {chan}
 special.read_only={tab} csak olvasható — chatelni nyiss meg egy csatornát
 special.relogin=futtasd újra: `heatsync-tui login`, hogy legyen whisper, dm és említés
 special.say_who=mondd meg, kinek: /w <felhasználó> <üzenet> vagy /dm <felhasználó> <üzenet> — vagy r egy soron
+special.warned=egy mod figyelmeztetett: {reason}
 streamrow.switched_to=átváltott:
 streamrow.went_live=live ment
 streamrow.went_live_game=live ment — {game}

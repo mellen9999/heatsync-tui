@@ -394,6 +394,7 @@ special.not_open=neotevřeno: {chan}
 special.read_only={tab} je jen pro čtení — pro chat otevři kanál
 special.relogin=spusť `heatsync-tui login` znovu, abys dostával whispery, dm a zmínky
 special.say_who=řekni komu: /w <user> <msg> nebo /dm <user> <msg> — nebo r na řádku
+special.warned=mod tě varoval: {reason}
 streamrow.switched_to=přepnul na
 streamrow.went_live=šel živě
 streamrow.went_live_game=šel živě — {game}

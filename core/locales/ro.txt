@@ -394,6 +394,7 @@ special.not_open=nu e deschis: {chan}
 special.read_only={tab} e doar pentru citire — deschide un canal ca să scrii
 special.relogin=rulează din nou `heatsync-tui login` ca să primești whispers, dm-uri și mențiuni
 special.say_who=spune cui: /w <utilizator> <msg> sau /dm <utilizator> <msg> — sau r pe un rând
+special.warned=un mod te-a avertizat: {reason}
 streamrow.switched_to=a trecut la
 streamrow.went_live=a intrat live
 streamrow.went_live_game=a intrat live — {game}

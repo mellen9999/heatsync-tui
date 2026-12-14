@@ -696,6 +696,10 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             | ChatEvent::FeedEdit { .. }) => specials.push(ev),
             ChatEvent::Account => special::account_changed(app),
             ChatEvent::Follows => talk::refresh_follows(app),
+            ChatEvent::Inventory => crate::emotesync::inventory_changed(app),
+            ChatEvent::SettingsPatch(keys) => special::settings_patched(app, &keys),
+            ChatEvent::EmoteBlocked => crate::blocks::pushed(app),
+            ChatEvent::Warned(why) => special::warned(app, &why),
             ChatEvent::Mute(m) => crate::mutesync::pushed(app, m),
             ChatEvent::EmoteChanged { keys, username } => {
                 crate::emotesync::owner_changed(app, &keys, &username)
@@ -715,6 +719,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                     std::time::Instant::now(),
                 ) {
                     reseed_origins(app);
+                    special::account_catch_up(app);
                 }
             }
             ChatEvent::Auth(ok) => special::auth(app, ok),

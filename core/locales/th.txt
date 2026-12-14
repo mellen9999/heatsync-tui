@@ -394,6 +394,7 @@ special.not_open=ไม่ได้เปิด: {chan}
 special.read_only={tab} อ่านอย่างเดียว — เปิดช่องเพื่อแชท
 special.relogin=รัน `heatsync-tui login` อีกครั้งเพื่อรับ whispers, dms และ mention
 special.say_who=บอกว่าจะส่งถึงใคร: /w <user> <msg> หรือ /dm <user> <msg> — หรือกด r บนแถว
+special.warned=mod เตือนคุณ: {reason}
 streamrow.switched_to=เปลี่ยนเกม
 streamrow.went_live=เริ่ม live
 streamrow.went_live_game=เริ่ม live — {game}

@@ -674,6 +674,78 @@ fn account_and_follow_pushes_are_bare_signals() {
 }
 
 #[test]
+fn your_own_emote_changes_are_told_from_a_streamers_by_having_no_account_name() {
+    for f in [
+        r#"{"type":"emote:added","slot":3,"name":"Pog","hash":"ab"}"#,
+        r#"{"type":"emote:removed","slot":3,"name":"Pog"}"#,
+        r#"{"type":"emote:removed","emoteId":"01ABC","hardDeleted":true,"ver":4}"#,
+        r#"{"type":"emotes:refresh"}"#,
+    ] {
+        assert_eq!(parse(f), Event::Inventory, "{f}");
+    }
+    // a streamer's change carries their name: the room refresh, not ours
+    assert!(matches!(
+        parse(r#"{"type":"emote:added","username":"xqc","slot":3,"senderKeys":["twitch:7"]}"#),
+        Event::EmoteChanged { .. }
+    ));
+    // nothing that says whose it is, or what: nothing
+    assert_eq!(parse(r#"{"type":"emote:added"}"#), Event::Ignore);
+    assert_eq!(parse(r#"{"type":"emote:added","data":{}}"#), Event::Ignore);
+}
+
+#[test]
+fn a_site_settings_patch_names_its_keys_and_nothing_else() {
+    assert_eq!(
+        parse(
+            r#"{"type":"site-settings:patch","ts":1,"patches":{"hideBots":true,"alternatingLines":false}}"#
+        ),
+        Event::SettingsPatch(vec!["alternatingLines".into(), "hideBots".into()])
+    );
+    let many: serde_json::Map<String, Value> =
+        (0..80).map(|i| (format!("k{i}"), json!(1))).collect();
+    match parse(&json!({"type": "site-settings:patch", "patches": many}).to_string()) {
+        Event::SettingsPatch(k) => assert_eq!(k.len(), 32),
+        e => panic!("{e:?}"),
+    }
+    let long = "x".repeat(65);
+    assert_eq!(
+        parse(&json!({"type": "site-settings:patch", "patches": {long: 1}}).to_string()),
+        Event::Ignore,
+        "a key past 64 is no key"
+    );
+    for bad in [
+        r#"{"type":"site-settings:patch"}"#,
+        r#"{"type":"site-settings:patch","patches":[1]}"#,
+        r#"{"type":"site-settings:patch","patches":{}}"#,
+    ] {
+        assert_eq!(parse(bad), Event::Ignore, "{bad}");
+    }
+}
+
+#[test]
+fn a_blocked_emote_elsewhere_and_a_warning_are_read_and_a_junk_warning_is_not() {
+    assert_eq!(
+        parse(r#"{"type":"emote:blocked","hash":"ab"}"#),
+        Event::EmoteBlocked
+    );
+    assert_eq!(
+        parse(r#"{"type":"user-warned","reason":"  be\nnice\u0007  ","ts":1}"#),
+        Event::Warned("be nice".into())
+    );
+    match parse(&json!({"type": "user-warned", "reason": "y".repeat(900)}).to_string()) {
+        Event::Warned(r) => assert_eq!(r.chars().count(), 300),
+        e => panic!("{e:?}"),
+    }
+    for bad in [
+        r#"{"type":"user-warned"}"#,
+        r#"{"type":"user-warned","reason":"  "}"#,
+        r#"{"type":"user-warned","reason":5}"#,
+    ] {
+        assert_eq!(parse(bad), Event::Ignore, "{bad}");
+    }
+}
+
+#[test]
 fn feed_heat_and_hidden_name_the_row() {
     assert_eq!(
         parse(r#"{"type":"heat:updated","messageId":"00004a","newHeat":9.5}"#),

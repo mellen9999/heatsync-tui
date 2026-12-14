@@ -394,6 +394,7 @@ special.not_open=hindi bukas: {chan}
 special.read_only=read-only ang {tab} — magbukas ng channel para mag-chat
 special.relogin=patakbuhin ulit ang `heatsync-tui login` para makakuha ng whispers, dms at mentions
 special.say_who=sabihin kung kanino: /w <user> <msg> o /dm <user> <msg> — o r sa isang row
+special.warned=binalaan ka ng isang mod: {reason}
 streamrow.switched_to=lumipat sa
 streamrow.went_live=nag-live
 streamrow.went_live_game=nag-live — {game}

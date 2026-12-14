@@ -27,6 +27,8 @@ pub(crate) enum Msg {
     PulledNoPings(Vec<String>),
     /// the account's synced settings the terminal has an equal of, by config key.
     PulledSettings(Vec<(&'static str, bool)>),
+    /// the account's settings read again while running: only what it moved is taken in.
+    MovedSettings(Vec<(&'static str, bool)>),
     /// words for the status line.
     Said(String),
     /// the saved login is dead.
@@ -145,6 +147,35 @@ fn lifted(owed: &[Op]) -> (HashSet<String>, HashSet<String>) {
 /// `pull`, after filing `owed` (changes made with no login) in order through the same worker as every
 /// later change, so nothing made since can be overtaken.
 fn pull_owing(app: &App, owed: Vec<Op>) {
+    pull_with(app, owed, false)
+}
+
+/// the same reads while running (the socket came back after a drop): nothing is owed, and the account's
+/// settings take in only what it moved, so a toggle made here since stays.
+pub(crate) fn repull(app: &App) {
+    if app.hs.is_some() {
+        pull_with(app, Vec::new(), true)
+    }
+}
+
+/// the account's settings alone, read again (`site-settings:patch`): only what it moved is taken in.
+pub(crate) fn pull_settings(app: &App) {
+    let Some(client) = app.hs.clone() else { return };
+    let out = app.sync.0.clone();
+    std::thread::spawn(move || match client.settings() {
+        Ok(set) if !set.is_empty() => {
+            let _ = out.send(Msg::MovedSettings(set));
+        }
+        Err(why) if hsauth::is_logged_out(&why) => {
+            client.forget();
+            let _ = out.send(Msg::LoggedOut);
+        }
+        _ => {}
+    });
+}
+
+/// `pull_owing`, and `live`: read again while running, so the settings are the moved-only kind.
+fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
     let (lift_mutes, lift_pings) = lifted(&owed);
@@ -193,7 +224,11 @@ fn pull_owing(app: &App, owed: Vec<Op>) {
         // the account's settings: same rules, an older server has none and says nothing about it
         match client.settings() {
             Ok(set) if !set.is_empty() => {
-                let _ = out.send(Msg::PulledSettings(set));
+                let _ = out.send(if live {
+                    Msg::MovedSettings(set)
+                } else {
+                    Msg::PulledSettings(set)
+                });
             }
             Err(why) if hsauth::is_logged_out(&why) => {
                 client.forget();
@@ -257,6 +292,10 @@ pub(crate) fn drain(app: &mut App) {
                 }
             }
             Msg::PulledSettings(set) => crate::acctset::apply(app, set),
+            Msg::MovedSettings(set) => {
+                let set = crate::acctset::moved(&app.special.acct, set);
+                crate::acctset::apply(app, set);
+            }
             Msg::Said(s) => app.status = Some(s),
             Msg::LoggedOut => app.hs = None,
         }

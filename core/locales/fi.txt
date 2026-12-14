@@ -394,6 +394,7 @@ special.not_open=ei auki: {chan}
 special.read_only={tab} on vain luku — avaa kanava chattaillaksesi
 special.relogin=aja `heatsync-tui login` uudelleen saadaksesi whisperit, dm:t ja maininnat
 special.say_who=sano kenelle: /w <käyttäjä> <viesti> tai /dm <käyttäjä> <viesti> — tai r rivillä
+special.warned=mod varoitti sinua: {reason}
 streamrow.switched_to=vaihtoi peliin
 streamrow.went_live=aloitti livenä
 streamrow.went_live_game=aloitti livenä — {game}

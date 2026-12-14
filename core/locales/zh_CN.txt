@@ -394,6 +394,7 @@ special.not_open=未打开：{chan}
 special.read_only={tab} 为只读 — 请打开频道后聊天
 special.relogin=请重新运行 `heatsync-tui login` 以获取私信、dm 和提及
 special.say_who=请指定发送对象：/w <user> <msg> 或 /dm <user> <msg> — 或在某行按 r
+special.warned=mod 警告了你：{reason}
 streamrow.switched_to=切换到
 streamrow.went_live=开播了
 streamrow.went_live_game=开播了 — {game}

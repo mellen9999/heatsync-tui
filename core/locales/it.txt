@@ -394,6 +394,7 @@ special.not_open=non aperto: {chan}
 special.read_only={tab} è in sola lettura — apri un canale per chattare
 special.relogin=rilancia `heatsync-tui login` per avere sussurri, dm e menzioni
 special.say_who=indica a chi: /w <utente> <msg> o /dm <utente> <msg> — o r su una riga
+special.warned=un mod ti ha avvisato: {reason}
 streamrow.switched_to=è passato a
 streamrow.went_live=è in live
 streamrow.went_live_game=è in live — {game}

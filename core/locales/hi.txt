@@ -394,6 +394,7 @@ special.not_open=खुला नहीं: {chan}
 special.read_only={tab} सिर्फ़ पढ़ने के लिए है — चैट के लिए चैनल खोलो
 special.relogin=whispers, dms और mentions के लिए `heatsync-tui login` फिर से चलाओ
 special.say_who=किसे भेजना है बताओ: /w <user> <msg> या /dm <user> <msg> — या row पर r
+special.warned=एक mod ने तुम्हें चेतावनी दी: {reason}
 streamrow.switched_to=गेम बदला
 streamrow.went_live=live आए
 streamrow.went_live_game=live आए — {game}

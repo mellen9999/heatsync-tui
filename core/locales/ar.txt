@@ -394,6 +394,7 @@ special.not_open=غير مفتوح: {chan}
 special.read_only={tab} للقراءة فقط — افتح قناة للدردشة
 special.relogin=شغّل `heatsync-tui login` مجددًا للحصول على whispers وdms والإشارات
 special.say_who=حدد المستلم: /w <user> <msg> أو /dm <user> <msg> — أو r على سطر
+special.warned=حذّرك mod: {reason}
 streamrow.switched_to=انتقل إلى
 streamrow.went_live=بدأ البث
 streamrow.went_live_game=بدأ البث — {game}

@@ -65,6 +65,11 @@ pub(crate) struct State {
     /// when the last push-driven refetches ran (see [`refetch_due`]).
     pub(crate) account_at: Option<Instant>,
     pub(crate) follows_at: Option<Instant>,
+    pub(crate) blocks_at: Option<Instant>,
+    pub(crate) settings_at: Option<Instant>,
+    pub(crate) catch_at: Option<Instant>,
+    /// your emotes changed again while an inventory read was out (see `emotesync::inventory_changed`).
+    pub(crate) inv_again: bool,
     /// the account's synced settings this run (see `acctset`).
     pub(crate) acct: crate::acctset::State,
 }
@@ -100,6 +105,10 @@ impl State {
             follow_busy: Default::default(),
             account_at: None,
             follows_at: None,
+            blocks_at: None,
+            settings_at: None,
+            catch_at: None,
+            inv_again: false,
             acct: Default::default(),
         }
     }
@@ -465,6 +474,34 @@ pub(crate) fn account_changed(app: &mut App) {
             let _ = tx.send(crate::hsauth::my_names(&v));
         }
     });
+}
+
+/// `user-warned`: a moderator warned this account. the reason goes on the status line.
+pub(crate) fn warned(app: &mut App, reason: &str) {
+    app.status = Some(trf("special.warned", &[("reason", reason)]));
+}
+
+/// `site-settings:patch`: when it names a setting the terminal has an equal of, the account's settings are
+/// read again, and only what the account moved is taken in.
+pub(crate) fn settings_patched(app: &mut App, keys: &[String]) {
+    let ours = keys
+        .iter()
+        .any(|k| crate::acctset::MAP.iter().any(|m| m.1 == k));
+    if ours && refetch_due(&mut app.special.settings_at) {
+        crate::mutesync::pull_settings(app);
+    }
+}
+
+/// the heatsync socket came back after a drop: what the account pushed while it was down went to nobody, so
+/// the lists the terminal keeps of it are read again (additively, as at start), and the emotes.
+pub(crate) fn account_catch_up(app: &mut App) {
+    if app.hs.is_none() || !refetch_due(&mut app.special.catch_at) {
+        return;
+    }
+    crate::mutesync::repull(app);
+    crate::blocks::pull(app);
+    talk::refresh_follows(app);
+    crate::emotesync::inventory_changed(app);
 }
 
 /// the socket's answer to `authenticate`. a login without the `account`
@@ -852,6 +889,117 @@ pub(crate) mod tests {
         assert_eq!(names, vec![(Platform::Twitch, "newme".to_string())]);
         assert!(rx.recv_timeout(Duration::from_millis(100)).is_err());
         assert_eq!(f.seen.lock().unwrap().len(), 1);
+    }
+
+    // a mod's warning reaches the status line with its reason
+    #[test]
+    fn a_mods_warning_is_said_with_its_reason() {
+        let mut a = app();
+        a.status = None;
+        warned(&mut a, "be nice");
+        assert_eq!(a.status.as_deref(), Some("a mod warned you: be nice"));
+    }
+
+    fn drained_until(a: &mut App, done: impl Fn(&App) -> bool) {
+        let t = Instant::now();
+        while !done(a) {
+            crate::mutesync::drain(a);
+            assert!(t.elapsed() < Duration::from_secs(5), "never settled");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    // a site setting the terminal has an equal of is read again and only what the account moved is taken in;
+    // a patch of anything else reads nothing; a burst is one read
+    #[test]
+    fn a_site_setting_with_an_equal_here_is_read_again_and_a_local_toggle_stays() {
+        use crate::hsauth::testkit::{client as fake_client, Fake};
+        let said = || {
+            Ok((
+                200,
+                serde_json::json!({"settings": {"alternatingLines": true}}),
+            ))
+        };
+        let f = Fake::new(vec![said(), said()]);
+        let mut a = app();
+        a.hs = Some(fake_client(&f));
+        a.zebra = false;
+        settings_patched(&mut a, &["showNamePaints".to_string()]);
+        std::thread::sleep(Duration::from_millis(40));
+        assert!(
+            f.seen.lock().unwrap().is_empty(),
+            "no equal here: nothing read"
+        );
+        settings_patched(&mut a, &["alternatingLines".to_string()]);
+        for _ in 0..5 {
+            settings_patched(&mut a, &["alternatingLines".to_string()]);
+        }
+        drained_until(&mut a, |a| a.zebra);
+        assert_eq!(f.seen.lock().unwrap().len(), 1, "a burst is one read");
+        // toggled here since: the account still says the same, so the toggle stands
+        a.zebra = false;
+        a.special.settings_at = None;
+        settings_patched(&mut a, &["alternatingLines".to_string()]);
+        let t = Instant::now();
+        while f.seen.lock().unwrap().len() < 2 {
+            assert!(t.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        std::thread::sleep(Duration::from_millis(60));
+        crate::mutesync::drain(&mut a);
+        assert!(!a.zebra, "the account did not change its word");
+    }
+
+    // the socket came back after a drop: the account's lists are read again, the emotes are due now, and a
+    // flapping socket does not turn that into a request storm
+    #[test]
+    fn a_comeback_reads_the_account_again_once_per_gap() {
+        use crate::hsauth::testkit::{client as fake_client, Fake};
+        let f = Fake::new((0..24).map(|_| Ok((200, serde_json::json!({})))).collect());
+        let mut a = app();
+        a.feed = Feed::Live {
+            rx: channel().1,
+            start: Instant::now(),
+            connected: true,
+        };
+        a.hs = Some(fake_client(&f));
+        a.inv_due = Instant::now() + Duration::from_secs(300);
+        account_catch_up(&mut a);
+        assert!(a.inv_due <= Instant::now(), "your emotes are due now");
+        let want = [
+            "/api/cli/mutes",
+            "/api/cli/blocks",
+            "/api/cli/ping-ignores",
+            "/api/cli/settings",
+            "/api/cli/emote-blocks",
+            "/api/cli/following",
+        ];
+        let paths = |f: &std::sync::Arc<Fake>| -> Vec<String> {
+            f.seen.lock().unwrap().iter().map(|s| s.1.clone()).collect()
+        };
+        let t = Instant::now();
+        while !want
+            .iter()
+            .all(|w| paths(&f).iter().any(|p| p.ends_with(w)))
+        {
+            assert!(
+                t.elapsed() < Duration::from_secs(5),
+                "a list was never read: {:?}",
+                paths(&f)
+            );
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        std::thread::sleep(Duration::from_millis(60));
+        let n = paths(&f).len();
+        account_catch_up(&mut a);
+        std::thread::sleep(Duration::from_millis(60));
+        assert_eq!(paths(&f).len(), n, "a flap inside the gap reads nothing");
+        // no login: nothing at all
+        a.hs = None;
+        a.special.catch_at = None;
+        account_catch_up(&mut a);
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(paths(&f).len(), n);
     }
 
     fn mention_of(chan: &str, user: &str) -> Mention {
