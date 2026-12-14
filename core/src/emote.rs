@@ -421,7 +421,7 @@ impl EmoteSet {
         self.offer_with(typed, None, &[], None)
     }
 
-    /// [`offer`] with this person's own usage (`(usage, now)`): a name they use
+    /// [`Self::offer`] with this person's own usage (`(usage, now)`): a name they use
     /// jumps ahead of the room only when what was typed STARTS the name — typing
     /// `pog` does not pull a used `MegaPog` over the room's `PogU`. inside its own
     /// tier a used name still leads. usage is by picture, so it follows the
@@ -926,7 +926,7 @@ pub struct Layer {
     pub url: String,
     /// the quarter turns, mirrors and stretches as they add up (the turn first,
     /// then mirrors, then doublings), then the colour looks and moves in the
-    /// order typed, repeats kept, at most [`MAX_LOOKS`] of them.
+    /// order typed, repeats kept, at most `MAX_LOOKS` of them.
     pub fx: Vec<Effect>,
     /// `c!#hex` tint as a hue-rotate in degrees.
     pub hue: Option<u16>,
@@ -1456,7 +1456,7 @@ enum Read<'a> {
     Text,
 }
 
-/// [`segments`] with a per-message ref set that outranks `set` — see [`Lookup`].
+/// [`segments`] with a per-message ref set that outranks `set` — see `Lookup`.
 pub fn segments_with(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Segment> {
     let view = LineView::new(refs);
     let look = Lookup { set, view: &view };

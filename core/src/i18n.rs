@@ -68,7 +68,7 @@ static CATS: [OnceLock<Map>; 34] = [const { OnceLock::new() }; 34];
 static CUR: AtomicUsize = AtomicUsize::new(EN);
 
 /// the name to print in a login command: the file stem of how the program was started, as one clean word
-/// (letters, digits, `.` `_` `-`), else `heatsync-tui`. `arg0` is argv[0].
+/// (letters, digits, `.` `_` `-`), else `heatsync-tui`. `arg0` is `argv[0]`.
 pub fn program_name(arg0: &str) -> String {
     let stem = std::path::Path::new(arg0)
         .file_stem()

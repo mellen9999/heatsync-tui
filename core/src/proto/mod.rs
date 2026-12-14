@@ -59,7 +59,7 @@ pub struct ChatLine {
     pub content: String,
     /// this message's own emote refs (relay `hsEmotes`, twitch `emotes` tag,
     /// kick `[emote:id:name]` tokens) — highest priority when parsing, see
-    /// [`emote::segments_with`].
+    /// [`crate::emote::segments_with`].
     pub emotes: Vec<Emote>,
 }
 
