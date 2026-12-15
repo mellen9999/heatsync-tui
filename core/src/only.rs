@@ -109,62 +109,20 @@ pub fn verdict_of(segs: &[Segment]) -> Verdict {
     t.verdict()
 }
 
-/// how many emoji a word is made of, None when it is anything but emoji. a unit
-/// is a flag (two regional indicators), or a pictograph drawn as emoji (it
-/// defaults to it, or is followed by the emoji selector) with an optional skin
-/// tone, joined ones (zwj) and subdivision-flag tags. an approximation of the
-/// unicode emoji sequence, with no table of every sequence and no dependency.
+/// how many emoji a word is made of, None when it is anything but emoji (see
+/// [`crate::emoji`] for what one is). a keycap is not counted here: the site's
+/// rule reads `1️⃣` as text, and this is its port.
 pub(crate) fn emoji_run(word: &str) -> Option<usize> {
-    const VS16: char = '\u{FE0F}';
-    const ZWJ: char = '\u{200D}';
-    let skin = |c: &char| ('\u{1F3FB}'..='\u{1F3FF}').contains(c);
-    let flag = |c: &char| ('\u{1F1E6}'..='\u{1F1FF}').contains(c);
-    let tag = |c: &char| ('\u{E0020}'..='\u{E007F}').contains(c);
-    let mut it = word.chars().peekable();
+    let mut rest = word;
     let mut n = 0;
-    while let Some(c) = it.next() {
-        if flag(&c) {
-            it.next_if(flag)?;
-        } else if pictograph(c) {
-            if it.next_if_eq(&VS16).is_none() && !emoji_default(c) {
-                return None;
-            }
-            it.next_if(skin);
-            while it.next_if_eq(&ZWJ).is_some() {
-                if !pictograph(it.next()?) {
-                    return None;
-                }
-                it.next_if_eq(&VS16);
-                it.next_if(skin);
-            }
-            while it.next_if(tag).is_some() {}
-        } else {
+    while !rest.is_empty() {
+        if rest.starts_with(|c: char| c.is_ascii()) {
             return None;
         }
+        rest = &rest[crate::emoji::cluster(rest)?..];
         n += 1;
     }
     (n > 0).then_some(n)
-}
-
-/// a character that can be an emoji at all.
-fn pictograph(c: char) -> bool {
-    matches!(c as u32,
-        0x00A9 | 0x00AE | 0x203C | 0x2049 | 0x2122 | 0x2139 | 0x2194..=0x21AA
-        | 0x231A..=0x23FF | 0x24C2 | 0x25AA..=0x25FE | 0x2600..=0x27BF | 0x2934..=0x2935
-        | 0x2B05..=0x2B55 | 0x3030 | 0x303D | 0x3297 | 0x3299 | 0x1F000..=0x1FAFF)
-}
-
-/// a character a terminal draws as emoji without the emoji selector.
-fn emoji_default(c: char) -> bool {
-    matches!(c as u32,
-        0x231A..=0x231B | 0x23E9..=0x23EC | 0x23F0 | 0x23F3 | 0x25FD..=0x25FE | 0x2614..=0x2615
-        | 0x2648..=0x2653 | 0x267F | 0x2693 | 0x26A1 | 0x26AA..=0x26AB | 0x26BD..=0x26BE
-        | 0x26C4..=0x26C5 | 0x26CE | 0x26D4 | 0x26EA | 0x26F2..=0x26F3 | 0x26F5 | 0x26FA
-        | 0x26FD | 0x2705 | 0x270A..=0x270B | 0x2728 | 0x274C | 0x274E | 0x2753..=0x2755
-        | 0x2757 | 0x2795..=0x2797 | 0x27B0 | 0x27BF | 0x2B1B..=0x2B1C | 0x2B50 | 0x2B55
-        | 0x1F004 | 0x1F0CF | 0x1F18E | 0x1F191..=0x1F19A | 0x1F201 | 0x1F21A | 0x1F22F
-        | 0x1F232..=0x1F236 | 0x1F238..=0x1F23A | 0x1F250..=0x1F251
-        | 0x1F300..=0x1F64F | 0x1F680..=0x1F6FF | 0x1F900..=0x1F9FF | 0x1FA70..=0x1FAFF)
 }
 
 #[cfg(test)]

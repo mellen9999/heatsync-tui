@@ -20,6 +20,7 @@ pub mod complete;
 pub mod cw;
 pub mod dupe;
 pub mod edit;
+pub mod emoji;
 pub mod emote;
 pub mod entitle;
 pub mod filter;
