@@ -25,6 +25,38 @@ heatsync-tui --version
 - a mac with apple silicon? end the url with `heatsync-tui-aarch64-macos`
 - update: `heatsync-tui update` (the footer says when a new version is out)
 
+**debian, ubuntu** (64-bit pc or arm board):
+
+```sh
+# debian 12 or newer, ubuntu 22.04 or newer
+curl -fLO https://github.com/mellen9999/heatsync-tui/releases/latest/download/heatsync-tui-$(uname -m).deb && sudo apt install ./heatsync-tui-$(uname -m).deb
+```
+
+**fedora** (64-bit pc or arm board):
+
+```sh
+# fedora 35 or newer
+curl -fLO https://github.com/mellen9999/heatsync-tui/releases/latest/download/heatsync-tui-$(uname -m).rpm && sudo dnf install ./heatsync-tui-$(uname -m).rpm
+```
+
+**opensuse** (64-bit pc or arm board):
+
+```sh
+# leap 16 or newer
+curl -fLO https://github.com/mellen9999/heatsync-tui/releases/latest/download/heatsync-tui-$(uname -m).rpm && sudo zypper install --allow-unsigned-rpm ./heatsync-tui-$(uname -m).rpm
+```
+
+**alpine** (x86_64):
+
+```sh
+curl -fLO https://github.com/mellen9999/heatsync-tui/releases/latest/download/heatsync-tui-x86_64.apk && sudo apk add --allow-untrusted ./heatsync-tui-x86_64.apk
+```
+
+- these are the release's own binary, with no repository. the files aren't signed, which is why zypper and apk need their flag
+- on an older distro the install refuses and names glibc: use the static download above (x86_64) instead
+- remove with `sudo apt remove heatsync-tui`, `sudo dnf remove heatsync-tui`, `sudo zypper remove heatsync-tui` or `sudo apk del heatsync-tui`
+- update: the footer says when a newer one is out, and `heatsync-tui update` prints the line that fetches it
+
 **windows** (64-bit): open powershell in the folder you want it in.
 
 ```powershell
@@ -136,6 +168,7 @@ run it again any time to change the ticks. with an account login, sends go throu
 - reading chat needs no account.
 - no analytics, no telemetry. it only talks to heatsync.org, the chat platforms and the emote providers' image servers.
 - a downloaded copy asks heatsync.org once a day for the newest version number and sends nothing else (`update_check=off` in the config stops it). `update` downloads from github and checks the file against the release's `SHA256SUMS`. a copy from a package manager never asks.
+- a `.deb`, `.rpm` or `.apk` from the releases page asks the same way, once a day. it has no repository, so `update` prints the line that fetches the newest file instead of replacing it.
 - a login stays on this machine, readable by you only. end it with `logout`, or revoke an account login any time on heatsync.org. more: [heatsync.org/legal/privacy](https://heatsync.org/legal/privacy).
 
 ## build

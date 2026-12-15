@@ -1,0 +1,57 @@
+# one description for the .deb, the .rpm and the .apk: packaging/pkg.sh fills the PKG_* values from a release
+# and runs nfpm once per format. the package holds the release's own binary, nothing is rebuilt
+name: heatsync-tui
+arch: ${PKG_ARCH}
+platform: linux
+version: ${PKG_VERSION}
+release: ${PKG_RELEASE}
+section: net
+priority: optional
+maintainer: mellen <mellen@heatsync.org>
+vendor: heatsync
+homepage: https://heatsync.org
+license: MIT
+description: |-
+  live multichat in the terminal — twitch, kick + youtube (read-only), real emotes, vim keys
+  it follows your terminal's colour scheme. there is no package repository: to update, install the newest
+  package file from https://github.com/mellen9999/heatsync-tui/releases/latest, or run heatsync-tui update
+
+contents:
+  - src: ${PKG_BIN}
+    expand: true
+    dst: /usr/bin/heatsync-tui
+    file_info:
+      mode: 0755
+  # which kind of package this is. the app reads it to tell a deb/rpm/apk copy (no repository to update
+  # from) from an arch or nix one (tui/src/update.rs)
+  - src: ${PKG_MARKER}
+    expand: true
+    dst: /usr/share/heatsync-tui/package
+    file_info:
+      mode: 0644
+  - src: ${PKG_LICENSE}
+    expand: true
+    dst: /usr/share/doc/heatsync-tui/copyright
+    packager: deb
+  - src: ${PKG_LICENSE}
+    expand: true
+    dst: /usr/share/licenses/heatsync-tui/LICENSE
+    type: license
+    packager: rpm
+  - src: ${PKG_LICENSE}
+    expand: true
+    dst: /usr/share/licenses/heatsync-tui/LICENSE
+    packager: apk
+
+# the glibc builds link libgcc_s and need the glibc their newest symbol came from (pkg.sh reads it off the
+# binary). rpm names the libraries by soname, which fedora and opensuse both provide under different package names.
+# the apk is the static musl build: it needs nothing
+overrides:
+  deb:
+    depends:
+      - libc6 (>= ${PKG_GLIBC})
+      - libgcc-s1
+  rpm:
+    depends:
+      - glibc >= ${PKG_GLIBC}
+      - libgcc_s.so.1()(64bit)

@@ -32,7 +32,7 @@ ci runs `cargo fmt --check`, the clippy and test lines above on linux, windows a
 
 1. bump `version` in `core/Cargo.toml` and `tui/Cargo.toml`, and the `heatsync-core` version beside the path in `tui/Cargo.toml`. add a `## x.y.z - date` section to `CHANGELOG.md`, run `cargo build --release` so `Cargo.lock` follows, commit
 2. `cargo publish -p heatsync-core -p heatsync-tui` (core goes first)
-3. `git tag vX.Y.Z && git push origin main vX.Y.Z`: the release workflow builds the linux, arm64 and windows binaries and publishes the github release with its `SHA256SUMS`. the tag has to match `tui/Cargo.toml`
+3. `git tag vX.Y.Z && git push origin main vX.Y.Z`: the release workflow builds the linux, arm64 and windows binaries, packs the linux ones into a `.deb`, `.rpm` and `.apk` (`packaging/pkg.sh`, nfpm pinned by checksum), and publishes the github release with its `SHA256SUMS`. the tag has to match `tui/Cargo.toml`
 4. `sh packaging/aur.sh`, read and commit its diff, then `sh packaging/aur.sh push`
 5. `sh packaging/taps.sh`, read the homebrew and scoop diffs, then `sh packaging/taps.sh push`. each tap's CI installs what was pushed: `gh run list -R mellen9999/homebrew-heatsync` (and `scoop-heatsync`) should go green
 6. `sh packaging/winget.sh`, read and commit its diff, then `sh packaging/winget.sh pr`. it closes your older winget pull request still waiting, so a moderator never ships an old exe

@@ -2,8 +2,9 @@ name: release
 
 # push a tag like v0.2.0 and this builds heatsync-tui for linux (glibc, static
 # musl, arm64), windows and macos (apple silicon), then publishes a github
-# release with the five files and a SHA256SUMS. the tag must match tui/Cargo.toml and CHANGELOG.md has to
-# have a section for it; the release notes are that section.
+# release with the five files, a .deb and .rpm for x86_64 and arm64, an .apk for alpine, and a SHA256SUMS. the
+# packages are made from those same binaries (packaging/pkg.sh), so a package holds the release's own bytes.
+# the tag must match tui/Cargo.toml and CHANGELOG.md has to have a section for it; the release notes are that section.
 #
 # a manual run (workflow_dispatch) builds and smoke-tests the files and stops
 # there, so they can be looked at before anything is published.
@@ -131,11 +132,50 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  packages:
+    name: build the deb, rpm and apk
+    needs: [check, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bin-*
+          merge-multiple: true
+          path: dist
+
+      - name: build them from the release's binaries
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum heatsync-tui-* > SHA256SUMS)
+          sh packaging/pkg.sh "v$VERSION" dist --from
+          # install the deb for real and run what it installed: a package that doesn't start is no release
+          sudo dpkg -i dist/heatsync-tui-x86_64.deb
+          [ "$(heatsync-tui --version)" = "heatsync-tui $VERSION" ]
+          [ "$(cat /usr/share/heatsync-tui/package)" = deb ]
+          sudo dpkg -r heatsync-tui
+          mkdir out
+          mv dist/*.deb dist/*.rpm dist/*.apk out/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pkg-files
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: publish the release
     # a manual run stops after build; only a tag publishes
     if: github.ref_type == 'tag'
-    needs: [check, build]
+    needs: [check, build, packages]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -148,6 +188,11 @@ jobs:
         with:
           pattern: bin-*
           merge-multiple: true
+          path: dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pkg-files
           path: dist
 
       - name: sums, notes, release

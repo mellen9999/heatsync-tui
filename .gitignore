@@ -5,3 +5,4 @@
 /packaging/aur/*.tar.*
 /CLAUDE.md
 /.claude/
+/pkg-v*
