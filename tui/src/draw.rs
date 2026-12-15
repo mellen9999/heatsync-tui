@@ -229,9 +229,13 @@ fn preview_row(app: &App, mode: EmoteMode, width: u16, budget: &mut Budget) -> O
         return None;
     }
     let set = &app.emotes[app.focus];
-    if !segments(&text, set)
-        .iter()
-        .any(|s| matches!(s, Segment::Stack(_)))
+    // on the console an emoji is a picture too: the composer row itself is text,
+    // where it can only be the stand-in
+    let emoji = matches!(mode, EmoteMode::Fb(_)) && heatsync_core::emoji::any(&text);
+    if !emoji
+        && !segments(&text, set)
+            .iter()
+            .any(|s| matches!(s, Segment::Stack(_)))
     {
         return None;
     }
@@ -706,11 +710,13 @@ pub(crate) fn draw_planned(
     );
     for p in places {
         let x = area.x + p.col;
-        // a badge is one row tall and sits on the text row, whatever the row's height
-        let (y, h) = if is_badge_key(&p.key) {
-            (y + h - 1, 1)
-        } else {
-            (y, h)
+        // a badge (one row) and an emoji (its own rows) sit on the text row, whatever the row's height
+        let on_text = crate::emote::emojikey::parse(&p.key)
+            .map(|(_, rows)| rows)
+            .or(is_badge_key(&p.key).then_some(1));
+        let (y, h) = match on_text {
+            Some(rows) => (y + h - rows.min(h), rows.min(h)),
+            None => (y, h),
         };
         match mode {
             EmoteMode::Term(store) => {

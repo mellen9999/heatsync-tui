@@ -1234,6 +1234,8 @@ pub fn diag(_args: &[String]) -> std::io::Result<()> {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    println!("{}", emoji_font_line());
     if reasons.is_empty() {
         println!("=> framebuffer tier ACTIVE");
     } else {
@@ -1248,6 +1250,28 @@ pub fn diag(_args: &[String]) -> std::io::Result<()> {
         println!("{line}");
     }
     Ok(())
+}
+
+/// which font the console's emoji pictures come from, or why there are none. the
+/// file's name only: the rest of its path can hold a home folder.
+#[cfg(target_os = "linux")]
+fn emoji_font_line() -> String {
+    use crate::emote::emojifind::{search, Found};
+    let name = |p: &std::path::Path| {
+        p.file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+    };
+    match search() {
+        Found::Font(f) => format!("emoji pictures: {}", name(f.path())),
+        Found::Colr(p) => format!(
+            "emoji pictures: none, {} draws emoji in colour layers the console cannot use (noto-fonts-emoji has pictures); emoji show as ?",
+            name(&p)
+        ),
+        Found::None => {
+            "emoji pictures: none, no colour emoji font (install noto-fonts-emoji); emoji show as ?"
+                .into()
+        }
+    }
 }
 
 /// paint an orange 200x100 block at (100,100) straight to the framebuffer and

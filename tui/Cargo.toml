@@ -72,3 +72,9 @@ ratatui-image = { version = "10", default-features = false, features = ["crosste
 # linux also the bare-console framebuffer ioctl + pread/pwrite (emote/fbdev.rs).
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+# the bare console's emoji pictures (emote/emojifont.rs): the system colour emoji font's
+# cmap, ligatures (gsub) and png strikes. pure-Rust, no dependencies of its own, and only
+# where the console tier builds. a shaper (rustybuzz) measured 10x the size for the same glyphs.
+[target.'cfg(target_os = "linux")'.dependencies]
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout"] }

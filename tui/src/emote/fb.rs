@@ -31,6 +31,17 @@ pub struct Placement {
     pub paint: bool,
 }
 
+/// where an emoji's picture is (see [`FbEmotes::emoji`]). off linux every emoji is `Missing`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub enum Slot {
+    Ready,
+    /// asked for: its cells are held blank until it lands.
+    Loading,
+    /// no picture will come (no colour emoji font, the font has no glyph for it).
+    Missing,
+}
+
 /// what the loop must do before this frame's draw.
 #[derive(Default, Debug, PartialEq)]
 pub struct Tick {
@@ -78,6 +89,17 @@ impl FbEmotes {
     pub fn pump(&mut self) {
         #[cfg(target_os = "linux")]
         self.inner.pump();
+    }
+
+    /// an emoji's picture (a key from `emojikey`): asked for the first time it is
+    /// seen, so the cells can be held while it is built.
+    pub fn emoji(&self, _key: &str) -> Slot {
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.emoji(_key)
+        }
+        #[cfg(not(target_os = "linux"))]
+        Slot::Missing
     }
 
     /// this emote's width in cells once it's decoded + scaled, else None. width
@@ -195,6 +217,45 @@ impl FbEmotes {
     }
 }
 
+/// the console tier on a pretend framebuffer (memory), always showing us.
+#[cfg(all(test, target_os = "linux"))]
+impl FbEmotes {
+    pub fn test(
+        dev: std::sync::Arc<dyn super::fbdev::Dev>,
+        fmt: super::fbpack::Format,
+        cell_w: u32,
+        cell_h: u32,
+    ) -> FbEmotes {
+        FbEmotes {
+            inner: linux::Inner::test(dev, fmt, cell_w, cell_h),
+            pending: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// an emoji's picture is `img`, built as the loader builds it.
+    pub fn test_ready_emoji(&self, fmt: &super::fbpack::Format, key: &str, img: image::RgbaImage) {
+        self.inner.test_ready_emoji(fmt, key, img);
+    }
+
+    /// wait (5s at most) for the emoji loader's answer on `key`.
+    pub fn test_settle(&mut self, key: &str) -> Slot {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            self.pump();
+            let s = self.emoji(key);
+            if s != Slot::Loading || std::time::Instant::now() > until {
+                return s;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// entries in the picture cache.
+    pub fn test_cached(&self) -> usize {
+        self.inner.test_cached()
+    }
+}
+
 #[cfg(target_os = "linux")]
 mod linux {
     use std::cell::{Cell, RefCell};
@@ -206,9 +267,10 @@ mod linux {
 
     use ratatui::buffer::Buffer;
 
-    use super::{Placement, Tick};
+    use super::{Placement, Slot, Tick};
     use crate::emote::fbcells::claim;
     use crate::emote::fbdev::{Dev, Framebuffer};
+    use crate::emote::fbemoji::Ledger;
     use crate::emote::fbload::{frame_at, loader, Entry, Job};
     use crate::emote::fbmeter::Meter;
     use crate::emote::fbpack::Format;
@@ -250,6 +312,9 @@ mod linux {
         cell_h: u32,
         cache: RefCell<HashMap<String, Entry>>,
         jobs: Sender<Job>,
+        /// emoji pictures, built on their own thread (fbemoji.rs) into the same cache.
+        emoji_jobs: Sender<Job>,
+        emoji_held: RefCell<Ledger>,
         done: Receiver<crate::emote::fbload::Done>,
         start: Instant,
         square_w: u16,
@@ -285,16 +350,33 @@ mod linux {
             }
             let cell_w = (v.xres / grid_cols as u32).max(1);
             let cell_h = (v.yres / grid_rows as u32).max(1);
+            let origin0 = host.read().map_or((0, 0), |r| r.origin);
+            let dev: Arc<dyn Dev> = Arc::new(fb);
+            let meter = Meter::from_env(Arc::clone(&dev), fmt.bpp.min(4));
+            Some(Inner::with(host, origin0, dev, fmt, meter, cell_w, cell_h))
+        }
+
+        fn with(
+            host: Host,
+            origin0: (u16, u16),
+            dev: Arc<dyn Dev>,
+            fmt: Format,
+            meter: Option<Meter>,
+            cell_w: u32,
+            cell_h: u32,
+        ) -> Inner {
             let (jt, jr) = mpsc::channel::<Job>();
             let (dt, dr) = mpsc::channel();
             let (cw, ch) = (cell_w as u16, cell_h as u16);
             let lf = fmt.clone();
+            let et_done = dt.clone();
             thread::spawn(move || loader(cw, ch, lf, jr, dt));
-            let origin0 = host.read().map_or((0, 0), |r| r.origin);
-            let dev: Arc<dyn Dev> = Arc::new(fb);
-            let meter = Meter::from_env(Arc::clone(&dev), fmt.bpp.min(4));
+            let (et, er) = mpsc::channel::<Job>();
+            let ef = fmt.clone();
+            thread::spawn(move || crate::emote::fbemoji::loader(cw, ch, ef, er, et_done));
+            let emoji_held = RefCell::new(Ledger::for_screen(&fmt));
             let now = Instant::now();
-            Some(Inner {
+            Inner {
                 host,
                 origin: Cell::new(origin0),
                 // the first tick asks at once: nothing is painted before an answer
@@ -308,13 +390,21 @@ mod linux {
                 cell_h,
                 cache: RefCell::new(HashMap::new()),
                 jobs: jt,
+                emoji_jobs: et,
+                emoji_held,
                 done: dr,
                 start: now,
                 square_w: width_cells(1.0, cw, ch),
                 big_square_w: width_cells_in(1.0, cw, ch, BIG_H),
                 badge_w: width_cells_in(1.0, cw, ch, BADGE_H),
                 next_flip: Cell::new(u64::MAX),
-            })
+            }
+        }
+
+        /// on a pretend screen that is always showing us: the tests' framebuffer.
+        #[cfg(test)]
+        pub fn test(dev: Arc<dyn Dev>, fmt: Format, cell_w: u32, cell_h: u32) -> Inner {
+            Inner::with(Host::Shown, (0, 0), dev, fmt, None, cell_w, cell_h)
         }
 
         /// load `url` unless it is loaded or loading; one that failed loads again once its wait is
@@ -342,10 +432,63 @@ mod linux {
             }
         }
 
+        #[cfg(test)]
+        pub fn test_ready_emoji(&self, fmt: &Format, key: &str, img: image::RgbaImage) {
+            let (cw, ch) = (self.cell_w as u16, self.cell_h as u16);
+            let a = crate::emote::fbemoji::build(cw, ch, fmt, key, |_, _| Some(img)).unwrap();
+            self.cache
+                .borrow_mut()
+                .insert(key.to_string(), Entry::Ready(a));
+        }
+
+        #[cfg(test)]
+        pub fn test_cached(&self) -> usize {
+            self.cache.borrow().len()
+        }
+
+        pub fn emoji(&self, key: &str) -> Slot {
+            let mut cache = self.cache.borrow_mut();
+            match cache.get(key) {
+                Some(Entry::Ready(_)) => return Slot::Ready,
+                Some(Entry::Loading { .. }) => return Slot::Loading,
+                Some(Entry::Failed(_)) => return Slot::Missing,
+                None => {}
+            }
+            let job = Job {
+                url: key.to_string(),
+            };
+            if self.emoji_jobs.send(job).is_err() {
+                return Slot::Missing;
+            }
+            cache.insert(key.to_string(), Entry::Loading { fails: 0 });
+            Slot::Loading
+        }
+
         pub fn pump(&mut self) {
             let now = Instant::now();
             let mut cache = self.cache.borrow_mut();
             while let Ok(d) = self.done.try_recv() {
+                if crate::emote::emojikey::parse(&d.url).is_some() {
+                    // an emoji is the font's answer: no picture now is none later
+                    let mut held = self.emoji_held.borrow_mut();
+                    let gone = match d.anim {
+                        Some(a) if !a.frames.is_empty() => {
+                            let bytes = a.frames.iter().map(|f| f.packed.bytes.len()).sum();
+                            let gone = held.built(&d.url, bytes);
+                            cache.insert(d.url, Entry::Ready(a));
+                            gone
+                        }
+                        _ => {
+                            let gone = held.missing(&d.url);
+                            cache.insert(d.url, Entry::Failed(Failed::for_good(now)));
+                            gone.into_iter().collect()
+                        }
+                    };
+                    for k in gone {
+                        cache.remove(&k);
+                    }
+                    continue;
+                }
                 let fails = match cache.get(&d.url) {
                     Some(Entry::Loading { fails }) => *fails,
                     _ => 0,

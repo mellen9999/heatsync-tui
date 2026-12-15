@@ -20,8 +20,8 @@ mod ytnamed;
 mod blocks;
 mod cli;
 mod clock;
-mod config;
 mod conemoji;
+mod config;
 mod conpaint;
 mod depth;
 mod dial;
@@ -32,6 +32,8 @@ mod emote;
 mod emotelist;
 mod emotesync;
 mod eventhide;
+#[cfg(all(test, target_os = "linux"))]
+mod fbemoji_tests;
 mod feed;
 mod fill;
 #[cfg(test)]

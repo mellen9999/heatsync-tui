@@ -3,9 +3,15 @@
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
 ## next
+
 ### new
+
 - on a narrow terminal the bottom row gives up the channel count (`· 6 ch`) before any key hint, so a few more hints fit. the state word and its dot stay
 - the key row at the bottom lists `s cfg` (settings) just before `? keys`, in the tab view. on a narrow terminal `q quit` goes first, then `s cfg`
+
+### fixed
+
+- on the bare linux console an emoji draws as its picture, from the system's colour emoji font (noto color emoji), in the two cells it always took, not as a white block. flags, skin tones, keycaps and joined ones (families, jobs) included; on a big line it grows like an emote. with no such font, pictures off, or a sequence the font lacks, it is a grey `?`, and `heatsync-tui diag` says which font is used or why none is
 
 ## 0.20.3 - 2026-12-15
 

@@ -1,0 +1,185 @@
+//! an emoji on the bare console, end to end on a pretend framebuffer: the real
+//! layout, the real draw, the seal, the painter's pixels, and the next frame's
+//! diff when the line scrolls away (the NBSP stale-pixel contract, see
+//! emote/fbcells.rs).
+
+use std::io::Write;
+use std::sync::Arc;
+
+use crate::draw::draw_planned;
+use crate::emote::emojikey;
+use crate::emote::fb::{FbEmotes, Slot};
+use crate::emote::fbdev::{Dev, MemDev};
+use crate::emote::fbpack::{test_format, Format};
+use crate::layout::{layout_message, EmoteMode, Look};
+use heatsync_core::emote::EmoteSet;
+use heatsync_core::{Message, Platform};
+use image::{Rgba, RgbaImage};
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::Terminal;
+
+const CW: usize = 8;
+const CH: usize = 16;
+const COLS: u16 = 40;
+const ROWS: u16 = 4;
+
+struct Console {
+    dev: Arc<MemDev>,
+    fmt: Format,
+    fb: FbEmotes,
+    term: Terminal<TestBackend>,
+}
+
+fn console() -> Console {
+    let fmt = Format {
+        xres: usize::from(COLS) * CW,
+        yres: usize::from(ROWS) * CH,
+        line_len: usize::from(COLS) * CW * 4,
+        ..test_format(4)
+    };
+    let dev = Arc::new(MemDev::new(fmt.line_len * fmt.yres));
+    let fb = FbEmotes::test(dev.clone(), fmt.clone(), CW as u32, CH as u32);
+    let term = Terminal::new(TestBackend::new(COLS, ROWS)).unwrap();
+    Console { dev, fmt, fb, term }
+}
+
+fn msg(text: &str) -> Message {
+    Message {
+        platform: Platform::Twitch,
+        user: "u".into(),
+        text: text.into(),
+        color: None,
+        badges: Vec::new(),
+        id: None,
+        gone: None,
+        reply_to: None,
+        note: None,
+        extra: Default::default(),
+        emotes: None,
+        tags: Vec::new(),
+        heat: 0.0,
+        uid: None,
+    }
+}
+
+impl Console {
+    /// one frame of the main loop's console path: tick, draw the line (or
+    /// nothing), seal, paint. the finished buffer, as the diff saw it.
+    fn frame(&mut self, line: Option<&str>) -> Buffer {
+        self.fb.pump();
+        self.fb.tick();
+        let fb = &self.fb;
+        let mut out = Buffer::empty(ratatui::layout::Rect::new(0, 0, COLS, ROWS));
+        self.term
+            .draw(|f| {
+                if let Some(text) = line {
+                    let mode = EmoteMode::Fb(fb);
+                    let area = f.area();
+                    let mut y = 0;
+                    for row in
+                        layout_message(&msg(text), EmoteSet::none(), mode, COLS, &Look::default())
+                    {
+                        draw_planned(f, mode, area, y, row.line, &row.places, row.h);
+                        y += row.h;
+                    }
+                }
+                crate::conemoji::stand_in(f.buffer_mut());
+                fb.seal(f.buffer_mut());
+                out = f.buffer_mut().clone();
+            })
+            .unwrap();
+        self.fb.paint();
+        out
+    }
+
+    /// is any pixel of cell (col, row) not black.
+    fn lit(&self, col: usize, row: usize) -> bool {
+        let mut px = vec![0u8; CW * 4];
+        (0..CH).any(|y| {
+            self.dev
+                .read_at(&mut px, self.fmt.offset(col * CW, row * CH + y))
+                .unwrap();
+            px.iter().any(|b| *b != 0)
+        })
+    }
+
+    fn lit_cells(&self) -> Vec<(usize, usize)> {
+        (0..usize::from(ROWS))
+            .flat_map(|r| (0..usize::from(COLS)).map(move |c| (c, r)))
+            .filter(|&(c, r)| self.lit(c, r))
+            .collect()
+    }
+}
+
+/// `u: a 🌇 b`: the emoji takes columns 5 and 6 of the first row.
+const EMOJI_CELLS: [(usize, usize); 2] = [(5, 0), (6, 0)];
+
+fn paints_exactly_its_cells_and_leaves_them_clean(c: &mut Console) {
+    let before = c.frame(None);
+    let shown = c.frame(Some("a 🌇 b"));
+    assert_eq!(
+        c.lit_cells(),
+        EMOJI_CELLS,
+        "pixels in the emoji's cells, nowhere else"
+    );
+    // the text layer never writes the painted cells, and writes its neighbours
+    let wrote: Vec<(u16, u16)> = before
+        .diff(&shown)
+        .iter()
+        .map(|(x, y, _)| (*x, *y))
+        .collect();
+    assert!(
+        !wrote.contains(&(5, 0)) && !wrote.contains(&(6, 0)),
+        "{wrote:?}"
+    );
+    assert!(wrote.contains(&(3, 0)) && wrote.contains(&(8, 0)));
+    // the line scrolls away: both cells are written again, so the console wipes the pixels
+    let gone = c.frame(None);
+    let wrote: Vec<(u16, u16)> = shown.diff(&gone).iter().map(|(x, y, _)| (*x, *y)).collect();
+    assert!(
+        wrote.contains(&(5, 0)) && wrote.contains(&(6, 0)),
+        "{wrote:?}"
+    );
+}
+
+#[test]
+fn an_emoji_paints_its_own_two_cells_and_they_are_wiped_when_it_leaves() {
+    let mut c = console();
+    let key = emojikey::key("🌇", false);
+    c.fb.test_ready_emoji(
+        &c.fmt,
+        &key,
+        RgbaImage::from_pixel(17, 16, Rgba([255, 120, 0, 255])),
+    );
+    paints_exactly_its_cells_and_leaves_them_clean(&mut c);
+}
+
+#[test]
+fn the_system_fonts_sunset_reaches_the_screen() {
+    let mut c = console();
+    let key = emojikey::key("🌇", false);
+    if c.fb.test_settle(&key) != Slot::Ready {
+        let _ = writeln!(
+            std::io::stderr(),
+            "SKIPPED the_system_fonts_sunset_reaches_the_screen: no colour emoji font on this machine (install noto-fonts-emoji)"
+        );
+        assert!(
+            crate::emote::emojifind::find().is_none(),
+            "a font is here and 🌇 was not drawn"
+        );
+        return;
+    }
+    paints_exactly_its_cells_and_leaves_them_clean(&mut c);
+}
+
+#[test]
+fn an_emoji_with_no_picture_never_reaches_the_console_as_a_block() {
+    let mut c = console();
+    // no font joins it (no such flag): the stand-in, in the same two cells
+    assert_eq!(c.fb.test_settle(&emojikey::key("🇯🇯", false)), Slot::Missing);
+    let shown = c.frame(Some("a 🇯🇯 b"));
+    let row: String = (0..COLS).map(|x| shown[(x, 0)].symbol()).collect();
+    assert_eq!(row.trim_end(), "u: a ?  b");
+    assert!(c.lit_cells().is_empty());
+}

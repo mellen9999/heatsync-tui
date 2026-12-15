@@ -11,7 +11,12 @@ use super::tmuxpass::tmux_bounded;
 /// or a tmux pane on top of one.
 pub enum Host {
     Console,
-    Tmux { pane: String },
+    Tmux {
+        pane: String,
+    },
+    /// the tests' pretend console: always showing us, at the top-left.
+    #[cfg(test)]
+    Shown,
 }
 
 /// one answer: is our pane's pixels on screen, where its top-left is, and which
@@ -78,6 +83,8 @@ impl Host {
                 let mut it = out.split_whitespace();
                 Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
             }
+            #[cfg(test)]
+            Host::Shown => None,
         }
     }
 
@@ -107,6 +114,13 @@ impl Host {
                 let (here, clients) = parse(&out)?;
                 Some(judge(&here, &clients, vt.as_deref()))
             }
+            #[cfg(test)]
+            Host::Shown => Some(Reading {
+                visible: true,
+                in_mode: false,
+                origin: (0, 0),
+                tty: None,
+            }),
         }
     }
 

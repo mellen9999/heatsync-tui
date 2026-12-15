@@ -6,11 +6,18 @@ mod build;
 pub mod da1;
 pub mod decode;
 mod detect;
+#[cfg(target_os = "linux")]
+pub mod emojifind;
+#[cfg(target_os = "linux")]
+pub mod emojifont;
+pub mod emojikey;
 pub mod fb;
 #[cfg(target_os = "linux")]
 pub mod fbcells;
 #[cfg(target_os = "linux")]
 pub mod fbdev;
+#[cfg(target_os = "linux")]
+pub mod fbemoji;
 #[cfg(target_os = "linux")]
 pub mod fbload;
 #[cfg(target_os = "linux")]

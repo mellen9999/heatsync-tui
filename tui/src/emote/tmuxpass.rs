@@ -24,7 +24,7 @@ fn pane() -> Option<String> {
 
 /// run a program with a deadline: `None` when it fails, cannot start, or is still running at the
 /// deadline (it is killed by its own pid then).
-fn run_bounded(program: &str, args: &[&str], wait: Duration) -> Option<String> {
+pub(crate) fn run_bounded(program: &str, args: &[&str], wait: Duration) -> Option<String> {
     let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())

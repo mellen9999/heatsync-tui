@@ -12,6 +12,8 @@ use ratatui::text::{Line, Span};
 use std::time::Duration;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
+mod emojislot;
+
 /// which emote backend a channel column should draw with this frame.
 #[derive(Clone, Copy)]
 pub(crate) enum EmoteMode<'a> {
@@ -307,6 +309,8 @@ pub(crate) struct Rows {
     pub(crate) has_stack: bool,
     /// how tall a row holding an image is: EMOTE_H, or BIG_H on a big emote-only line.
     stack_h: u16,
+    /// rows the current row's emoji pictures need (the console tier, see emojislot.rs).
+    pic_h: u16,
     /// this line draws its emotes big.
     big: bool,
     /// a big emote found no room even on a row of its own: the line has to be
@@ -331,6 +335,7 @@ impl Rows {
             row_start: 0,
             has_stack: false,
             stack_h: EMOTE_H,
+            pic_h: 1,
             big: false,
             big_miss: false,
             full: false,
@@ -358,15 +363,22 @@ impl Rows {
         self.col == self.row_start
     }
 
+    /// the current row's height: an emote's, or its emoji pictures', else one text row.
+    fn row_h(&self) -> u16 {
+        let h = if self.has_stack { self.stack_h } else { 1 };
+        h.max(self.pic_h)
+    }
+
     /// close the current visual row and open an indented continuation.
     pub(crate) fn newline(&mut self) {
-        let h = if self.has_stack { self.stack_h } else { 1 };
+        let h = self.row_h();
         self.rows.push(RowPlan {
             line: Line::from(std::mem::take(&mut self.spans)),
             places: std::mem::take(&mut self.places),
             h,
         });
         self.has_stack = false;
+        self.pic_h = 1;
         self.col = self.indent;
         self.row_start = self.indent;
         self.spans.push(Span::raw(" ".repeat(self.indent as usize)));
@@ -546,7 +558,7 @@ impl Rows {
                 last.line.spans.push(Span::styled("…", palette::DIM));
             }
         } else if !self.spans.is_empty() || self.rows.is_empty() {
-            let h = if self.has_stack { self.stack_h } else { 1 };
+            let h = self.row_h();
             self.rows.push(RowPlan {
                 line: Line::from(std::mem::take(&mut self.spans)),
                 places: std::mem::take(&mut self.places),
@@ -622,6 +634,13 @@ fn layout_text_in(
                             crate::linkstyle::style(text_hue, b.cut, crate::zebra::console(mode));
                         b.word(w, st);
                         continue;
+                    }
+                    // the console draws emoji as pictures from the system's emoji font
+                    if let EmoteMode::Fb(fb) = mode {
+                        if heatsync_core::emoji::any(w) {
+                            b.emoji_word(w, text_hue, fb);
+                            continue;
+                        }
                     }
                     match tags {
                         Some((p, tag)) => tagged_word(b, w, text_hue, p, tag),

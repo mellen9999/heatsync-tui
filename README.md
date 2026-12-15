@@ -120,7 +120,7 @@ your open channels and settings persist in `~/.config/heatsync/config`. it speak
 | wezterm | pictures (iterm2 images) |
 | iterm2, mintty | pictures (iterm2 images), by protocol: they run on mac and windows and were not run here |
 | tmux | pictures when the terminal around it is foot, kitty, ghostty, wezterm or mlterm, with nothing to set: the app turns passthrough on for its own pane and puts it back when it quits. contour or xterm around tmux gets names |
-| the linux console, with no desktop running | pictures drawn straight to the screen. your user must be able to open `/dev/fb0` (on most systems that is the `video` group) |
+| the linux console, with no desktop running | pictures drawn straight to the screen, emoji from the colour emoji font you have (`noto-fonts-emoji` on arch, `fonts-noto-color-emoji` on debian and ubuntu). your user must be able to open `/dev/fb0` (on most systems that is the `video` group) |
 | st, alacritty, gnome terminal and the other vte ones, any other terminal | names, each emote stays a word on the line |
 
 foot, mlterm, contour, xterm, kitty, ghostty, wezterm, st, alacritty and gnome terminal were each run, bare and around tmux where the table says so, and looked at (`scripts/term-matrix`). want names anyway? put `emotes=names` in `~/.config/heatsync/config`.

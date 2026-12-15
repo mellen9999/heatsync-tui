@@ -46,6 +46,13 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, BoxErr> {
     guard(|| decode_inner(bytes))
 }
 
+/// [`guard`] for work that yields an Option: a panic inside is a None (the console
+/// tier's emoji pictures read a font file the person installed, not ours).
+#[cfg(target_os = "linux")]
+pub fn guarded<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
+    guard(|| f().ok_or_else(|| "nothing built".into())).ok()
+}
+
 thread_local!(static DECODING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
 /// run a decode so a panic inside it (untrusted bytes from strangers) becomes an
