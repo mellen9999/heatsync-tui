@@ -21,6 +21,7 @@ mod blocks;
 mod cli;
 mod clock;
 mod config;
+mod conemoji;
 mod conpaint;
 mod depth;
 mod dial;
@@ -1008,6 +1009,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
                 ui(f, &app);
                 // the console's colours are ours, never left to the kernel's fold
                 if zebra::console(emote_mode(&app)) {
+                    conemoji::stand_in(f.buffer_mut());
                     conpaint::settle(f.buffer_mut());
                 } else {
                     depth::settle(f.buffer_mut(), layout::truecolor());
