@@ -1252,25 +1252,25 @@ pub fn diag(_args: &[String]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// which font the console's emoji pictures come from, or why there are none. the
-/// file's name only: the rest of its path can hold a home folder.
+/// whether a colour emoji font was found for the console's emoji pictures, and
+/// which; with none, the plain fix. said here only, never in the chat view. the
+/// file's name only: diag output gets pasted into bug reports, and a path can hold
+/// a home folder.
 #[cfg(target_os = "linux")]
 fn emoji_font_line() -> String {
     use crate::emote::emojifind::{search, Found};
+    const FIX: &str = "install a colour emoji font, e.g. noto-fonts-emoji";
     let name = |p: &std::path::Path| {
         p.file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
     };
     match search() {
-        Found::Font(f) => format!("emoji pictures: {}", name(f.path())),
+        Found::Font(f) => format!("colour emoji font: {}", name(f.path())),
         Found::Colr(p) => format!(
-            "emoji pictures: none, {} draws emoji in colour layers the console cannot use (noto-fonts-emoji has pictures); emoji show as ?",
+            "colour emoji font: none usable, {} draws in colour layers the console cannot copy, emoji show as `::` ({FIX})",
             name(&p)
         ),
-        Found::None => {
-            "emoji pictures: none, no colour emoji font (install noto-fonts-emoji); emoji show as ?"
-                .into()
-        }
+        Found::None => format!("colour emoji font: none, emoji show as `::` ({FIX})"),
     }
 }
 

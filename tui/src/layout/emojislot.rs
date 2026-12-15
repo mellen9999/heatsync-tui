@@ -83,7 +83,7 @@ impl Rows {
                 let s = crate::conemoji::STAND_IN;
                 self.spans
                     .push(Span::styled(s, crate::conemoji::style(style)));
-                self.spans.push(pad(ew - cols(s)));
+                self.spans.push(pad(ew.saturating_sub(cols(s))));
             }
         }
         self.col += ew;
@@ -244,7 +244,7 @@ mod tests {
             40,
             &Look::default(),
         );
-        assert_eq!(text(&rows[0]), "u: a ?  b");
+        assert_eq!(text(&rows[0]), "u: a :: b");
         assert!(rows[0].places.is_empty());
     }
 

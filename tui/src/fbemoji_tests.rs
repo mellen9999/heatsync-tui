@@ -180,6 +180,6 @@ fn an_emoji_with_no_picture_never_reaches_the_console_as_a_block() {
     assert_eq!(c.fb.test_settle(&emojikey::key("🇯🇯", false)), Slot::Missing);
     let shown = c.frame(Some("a 🇯🇯 b"));
     let row: String = (0..COLS).map(|x| shown[(x, 0)].symbol()).collect();
-    assert_eq!(row.trim_end(), "u: a ?  b");
+    assert_eq!(row.trim_end(), "u: a :: b");
     assert!(c.lit_cells().is_empty());
 }

@@ -11,7 +11,7 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### fixed
 
-- on the bare linux console an emoji draws as its picture, from the system's colour emoji font (noto color emoji), in the two cells it always took, not as a white block. flags, skin tones, keycaps and joined ones (families, jobs) included; on a big line it grows like an emote. with no such font, pictures off, or a sequence the font lacks, it is a grey `?`, and `heatsync-tui diag` says which font is used or why none is
+- on the bare linux console an emoji draws as its picture, from the system's colour emoji font (noto color emoji), in the two cells it always took, not as a white block. flags, skin tones, keycaps and joined ones (families, jobs) included; on a big line it grows like an emote. with no such font, pictures off, or a sequence the font lacks, it is a dim `::` in the same two cells, and `heatsync-tui diag` says which font is used or how to get one
 
 ## 0.20.3 - 2026-12-15
 
