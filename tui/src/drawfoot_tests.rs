@@ -274,7 +274,7 @@ fn a_logged_out_footer_shortens_its_note_before_it_loses_the_keys_screen() {
         let r = r.trim_end();
         assert!(r.contains(&keys), "{w}: {r:?}");
         assert!(
-            r.ends_with('●') || r.ends_with(" ch"),
+            r.ends_with('●') || r.ends_with(" ch") || r.ends_with(tr("draw.state_live")),
             "{w}: the state's dot: {r:?}"
         );
         assert!(r.contains("not logged in"), "{w}: {r:?}");
@@ -323,5 +323,107 @@ fn a_newer_version_is_the_footers_note_and_a_narrow_one_keeps_the_version() {
     assert!(
         !row(&a, 160).contains("is out"),
         "a message comes before it"
+    );
+}
+
+fn live(connected: bool) -> App {
+    let mut a = app();
+    a.feed = Feed::Live {
+        rx: std::sync::mpsc::channel().1,
+        start: std::time::Instant::now(),
+        connected,
+    };
+    a
+}
+
+/// the footers a person meets: a plain one, each passive note, a message, the paused word
+fn scenarios() -> Vec<(&'static str, App)> {
+    let mut update = live(true);
+    update.update = crate::update::Note::with("9.9.9");
+    let mut status = app();
+    status.status = Some("couldn't send".into());
+    let mut paused = app();
+    paused.paused = true;
+    vec![
+        ("plain", app()),
+        ("logged out", live(true)),
+        ("connecting", live(false)),
+        ("update", update),
+        ("status", status),
+        ("paused", paused),
+    ]
+}
+
+/// the keys whose hints the row carried before the channel count gave way first: `jk i o m ? q`
+const HINTS: [&str; 6] = ["jk ", "i ", "o ", "m ", "? ", "q "];
+
+/// which of `HINTS` the english row of each footer showed at each width from 40 to 160, as runs
+/// (from this width, these bits) — measured on the row as it was before the count gave way.
+#[rustfmt::skip]
+const BEFORE: [(&str, &[(u16, &str)]); 6] = [
+    ("plain", &[(40, "000010"), (42, "100010"), (49, "110010"), (57, "111010"), (67, "111110"), (75, "111111")]),
+    ("logged out", &[(40, "000010"), (46, "100010"), (53, "110010"), (61, "111010"), (71, "111110"), (79, "000011"), (88, "100011"), (90, "000011"), (99, "100011"), (106, "110011"), (114, "111011"), (119, "000011"), (128, "100011"), (135, "110011"), (143, "111011"), (153, "111111")]),
+    ("connecting", &[(40, "000010"), (46, "100010"), (53, "110010"), (61, "111010"), (71, "111110"), (79, "000011"), (88, "100011"), (95, "110011"), (96, "000011"), (105, "100011"), (112, "110011"), (120, "111011"), (125, "000011"), (134, "100011"), (141, "110011"), (149, "111011"), (159, "111111")]),
+    ("update", &[(40, "000010"), (45, "100010"), (47, "000010"), (56, "100010"), (63, "110010"), (69, "000010"), (78, "100010"), (85, "110010"), (93, "111010"), (103, "111110"), (111, "111111")]),
+    ("status", &[(40, "000010"), (46, "100010"), (48, "000010"), (57, "100010"), (64, "110010"), (72, "111010"), (82, "111110"), (90, "111111")]),
+    ("paused", &[(40, "100010"), (41, "000010"), (50, "100010"), (57, "110010"), (65, "111010"), (75, "111110"), (83, "111111")]),
+];
+
+fn shown(r: &str) -> String {
+    HINTS
+        .iter()
+        .map(|k| {
+            if r.contains(&format!(" {k}")) {
+                '1'
+            } else {
+                '0'
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn the_channel_count_gives_way_before_any_key_hint_and_no_hint_is_lost() {
+    for (name, a) in scenarios() {
+        let (_, runs) = BEFORE.iter().find(|(n, _)| *n == name).unwrap();
+        for w in 40..=160u16 {
+            let r = row(&a, w);
+            let was = runs.iter().rev().find(|(from, _)| *from <= w).unwrap().1;
+            for (i, (a, b)) in was.chars().zip(shown(&r).chars()).enumerate() {
+                assert!(
+                    a == '0' || b == '1',
+                    "{name} {w}: lost {:?}: {r:?}",
+                    HINTS[i]
+                );
+            }
+            assert!(
+                r.contains(&format!("? {}", tr("draw.h_keys"))),
+                "{name} {w}: {r:?}"
+            );
+            assert!(
+                r.contains('●') || r.contains('○'),
+                "{name} {w}: the dot: {r:?}"
+            );
+            assert!(!r.contains('…'), "{name} {w}: {r:?}");
+        }
+    }
+    let a = app();
+    let count = trf(
+        "draw.footer_state",
+        &[("state", tr("draw.state_mock")), ("n", "6")],
+    );
+    // room for all of it: the count shows; one cell less and it goes, the hints all stay
+    assert!(row(&a, 75).contains(&count), "{:?}", row(&a, 75));
+    let r = row(&a, 74);
+    assert!(
+        !r.contains(&count) && r.contains(tr("draw.state_mock")),
+        "{r:?}"
+    );
+    assert_eq!(shown(&r), "111111", "{r:?}");
+    // when even the essentials do not fit, the old order of cuts stands: the state's words go
+    let r = row(&scenarios().remove(1).1, 80);
+    assert!(
+        !r.contains(tr("draw.state_live")) && r.contains("login twitch|kick`"),
+        "{r:?}"
     );
 }

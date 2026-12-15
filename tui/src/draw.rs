@@ -916,6 +916,16 @@ fn put(f: &mut Frame, area: Rect, spans: Vec<Span<'static>>) {
     );
 }
 
+/// does the row fit once every hint but `?` is gone? what is left (tag, note, `?`, state) is its essentials.
+fn essentials_fit(spans: &[Span], width: u16) -> bool {
+    let all: usize = spans.iter().map(|s| s.content.width()).sum();
+    let droppable: usize = (1..spans.len())
+        .filter(|&i| is_hint(spans, i) && spans[i - 1].content != "?")
+        .map(|i| spans[i - 1].content.width() + spans[i].content.width())
+        .sum();
+    all - droppable <= width as usize
+}
+
 /// a footer too narrow for its essentials once every other hint is gone (see `trim_hints`) gives up,
 /// in this order: the note's aside, the state's words (its coloured dot stays), the rest of the note
 /// part by part, the note. `?` stays to the last. a note's parts end at " · " and " — ", so a command
@@ -927,14 +937,7 @@ fn fit_footer(
     state: usize,
     width: u16,
 ) -> Vec<Span<'static>> {
-    let fits = |spans: &[Span]| {
-        let all: usize = spans.iter().map(|s| s.content.width()).sum();
-        let droppable: usize = (1..spans.len())
-            .filter(|&i| is_hint(spans, i) && spans[i - 1].content != "?")
-            .map(|i| spans[i - 1].content.width() + spans[i].content.width())
-            .sum();
-        all - droppable <= width as usize
-    };
+    let fits = |spans: &[Span]| essentials_fit(spans, width);
     if fits(&spans) {
         return spans;
     }
@@ -1492,8 +1495,16 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         ),
         palette::DIM,
     ));
-    let state = spans.len() - 1;
-    put(f, area, fit_footer(spans, note, state, area.width));
+    let at = spans.len() - 1;
+    // a row too wide for the area gives up the channel count before any key hint: the state's word and
+    // its dot stay, and once short it stays short for this draw. when even the essentials do not fit
+    // (`fit_footer`'s case) the count is no help and the old order of cuts stands.
+    if spans.iter().map(|s| s.content.width()).sum::<usize>() > area.width as usize
+        && essentials_fit(&spans, area.width)
+    {
+        spans[at] = Span::styled(state, palette::DIM);
+    }
+    put(f, area, fit_footer(spans, note, at, area.width));
 }
 
 #[cfg(test)]

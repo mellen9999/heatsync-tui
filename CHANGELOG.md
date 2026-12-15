@@ -2,6 +2,10 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## next
+### new
+- on a narrow terminal the bottom row gives up the channel count (`· 6 ch`) before any key hint, so a few more hints fit. the state word and its dot stay
+
 ## 0.20.3 - 2026-12-15
 
 ### new
