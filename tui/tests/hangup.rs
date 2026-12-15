@@ -138,6 +138,28 @@ fn gone_within(child: &mut Child, span: Duration) -> bool {
     false
 }
 
+/// the same, reading the terminal the whole time, the way a real one does; what is read is added to
+/// `seen`. (macos holds a program's last close of its terminal until everything it wrote has been
+/// read. a test that stopped reading at the first byte it was looking for left the program stuck in
+/// its own exit, where not even a kill ends it, and the `wait` after that never returned: the macos
+/// job ran to its 20 minute cap.)
+fn gone_while_read(
+    master: &OwnedFd,
+    child: &mut Child,
+    span: Duration,
+    seen: &mut Vec<u8>,
+) -> bool {
+    let end = Instant::now() + span;
+    while Instant::now() < end {
+        seen.extend(drain(master, Duration::from_millis(50)));
+        if child.try_wait().unwrap().is_some() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    false
+}
+
 /// the program takes over the screen: its ui is up.
 const ALT_ON: &[u8] = b"\x1b[?1049h";
 /// how long the program may take to come up, or to leave, on a busy machine.
@@ -196,8 +218,10 @@ fn a_kill_on_a_live_terminal_leaves_through_the_normal_exit() {
     let seen = drain_until(&master, UP, |s| has(s, ALT_ON));
     assert!(has(&seen, ALT_ON), "the ui never came up");
     unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
-    let after = drain_until(&master, UP, |s| has(s, b"\x1b[?1049l"));
-    let gone = gone_within(&mut child, Duration::from_secs(6));
+    let mut after = drain_until(&master, UP, |s| has(s, b"\x1b[?1049l"));
+    let gone = gone_while_read(&master, &mut child, Duration::from_secs(6), &mut after);
+    // the terminal goes before the last wait: with it gone nothing holds the program's exit
+    drop(master);
     if !gone {
         let _ = child.kill();
         let _ = child.wait();
