@@ -95,6 +95,7 @@ draw.h_quit=έξοδος
 draw.h_reorder=σειρά
 draw.h_reply=απάντηση
 draw.h_say=πες
+draw.h_settings=ρυθμίσεις
 draw.h_yank=αντιγραφή
 draw.manage_empty=άδειο — πάτα a για να προσθέσεις κανάλι
 draw.mode_edit=αλλαγή

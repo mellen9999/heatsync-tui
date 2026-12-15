@@ -95,6 +95,7 @@ draw.h_quit=יציאה
 draw.h_reorder=סדר
 draw.h_reply=הגב
 draw.h_say=אמור
+draw.h_settings=הגדרות
 draw.h_yank=העתק
 draw.manage_empty=ריק — לחץ a להוספת ערוץ
 draw.mode_edit=עריכה

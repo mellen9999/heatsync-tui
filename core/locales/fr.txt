@@ -95,6 +95,7 @@ draw.h_quit=quitter
 draw.h_reorder=réordonner
 draw.h_reply=répondre
 draw.h_say=dire
+draw.h_settings=réglages
 draw.h_yank=copier
 draw.manage_empty=vide — appuie sur a pour ajouter une chaîne
 draw.mode_edit=modifier

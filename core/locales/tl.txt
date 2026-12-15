@@ -95,6 +95,7 @@ draw.h_quit=labas
 draw.h_reorder=ayusin ang ayos
 draw.h_reply=reply
 draw.h_say=sabihin
+draw.h_settings=mga setting
 draw.h_yank=kopya
 draw.manage_empty=walang laman — pindutin ang a para magdagdag ng channel
 draw.mode_edit=edit

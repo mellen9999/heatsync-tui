@@ -95,6 +95,7 @@ draw.h_quit=ieși
 draw.h_reorder=ordine
 draw.h_reply=răspunde
 draw.h_say=spune
+draw.h_settings=setări
 draw.h_yank=copiază
 draw.manage_empty=gol — apasă a ca să adaugi un canal
 draw.mode_edit=editare

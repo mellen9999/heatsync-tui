@@ -5,6 +5,7 @@ what changed in each release, newest first. the release workflow copies the sect
 ## next
 ### new
 - on a narrow terminal the bottom row gives up the channel count (`· 6 ch`) before any key hint, so a few more hints fit. the state word and its dot stay
+- the key row at the bottom lists `s cfg` (settings) just before `? keys`, in the tab view. on a narrow terminal `q quit` goes first, then `s cfg`
 
 ## 0.20.3 - 2026-12-15
 

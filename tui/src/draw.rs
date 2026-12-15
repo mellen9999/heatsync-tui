@@ -1478,6 +1478,11 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     ] {
         spans.extend(pair);
     }
+    // right before `?`, so a row too narrow for everything loses `q quit` first, then this, then the
+    // rest. only where the key is a command: a composer with no tab open (Insert) types an s.
+    if app.mode == InputMode::Normal {
+        spans.extend(hint("s", "draw.h_settings"));
+    }
     // every other key is one press away, named on the ? screen (keyhelp.rs)
     spans.extend(hint("?", "draw.h_keys"));
     spans.extend(hint("q", "draw.h_quit"));

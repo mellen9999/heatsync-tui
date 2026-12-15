@@ -95,6 +95,7 @@ draw.h_quit=thoát
 draw.h_reorder=sắp xếp
 draw.h_reply=trả lời
 draw.h_say=nói
+draw.h_settings=cài đặt
 draw.h_yank=sao chép
 draw.manage_empty=trống — bấm a để thêm kênh
 draw.mode_edit=sửa

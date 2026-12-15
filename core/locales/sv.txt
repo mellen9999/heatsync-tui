@@ -95,6 +95,7 @@ draw.h_quit=avsluta
 draw.h_reorder=sortera
 draw.h_reply=svara
 draw.h_say=skriv
+draw.h_settings=inställningar
 draw.h_yank=kopiera
 draw.manage_empty=tom — tryck a för att lägga till en kanal
 draw.mode_edit=redigera

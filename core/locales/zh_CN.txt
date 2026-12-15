@@ -95,6 +95,7 @@ draw.h_quit=退出
 draw.h_reorder=排序
 draw.h_reply=回复
 draw.h_say=发言
+draw.h_settings=设置
 draw.h_yank=复制
 draw.manage_empty=空 — 按 a 添加频道
 draw.mode_edit=编辑

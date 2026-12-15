@@ -95,6 +95,7 @@ draw.h_quit=終了
 draw.h_reorder=並替
 draw.h_reply=返信
 draw.h_say=発言
+draw.h_settings=設定
 draw.h_yank=コピー
 draw.manage_empty=空 — a でチャンネルを追加
 draw.mode_edit=編集

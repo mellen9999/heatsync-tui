@@ -95,6 +95,7 @@ draw.h_quit=esci
 draw.h_reorder=riordina
 draw.h_reply=rispondi
 draw.h_say=scrivi
+draw.h_settings=impostazioni
 draw.h_yank=copia
 draw.manage_empty=vuoto — premi a per aggiungere un canale
 draw.mode_edit=modifica

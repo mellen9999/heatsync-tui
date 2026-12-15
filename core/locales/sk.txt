@@ -95,6 +95,7 @@ draw.h_quit=koniec
 draw.h_reorder=zoradiť
 draw.h_reply=odpovedať
 draw.h_say=povedať
+draw.h_settings=nastavenia
 draw.h_yank=kopírovať
 draw.manage_empty=prázdne — pridaj kanál klávesom a
 draw.mode_edit=úprava

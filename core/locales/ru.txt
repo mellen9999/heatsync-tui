@@ -95,6 +95,7 @@ draw.h_quit=выход
 draw.h_reorder=порядок
 draw.h_reply=ответ
 draw.h_say=писать
+draw.h_settings=настройки
 draw.h_yank=копир.
 draw.manage_empty=пусто — нажми a, чтобы добавить канал
 draw.mode_edit=правка

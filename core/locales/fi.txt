@@ -95,6 +95,7 @@ draw.h_quit=lopeta
 draw.h_reorder=järjestä
 draw.h_reply=vastaa
 draw.h_say=sano
+draw.h_settings=asetukset
 draw.h_yank=kopioi
 draw.manage_empty=tyhjä — paina a lisätäksesi kanavan
 draw.mode_edit=muokkaa

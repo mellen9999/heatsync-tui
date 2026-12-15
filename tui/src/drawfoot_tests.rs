@@ -413,8 +413,8 @@ fn the_channel_count_gives_way_before_any_key_hint_and_no_hint_is_lost() {
         &[("state", tr("draw.state_mock")), ("n", "6")],
     );
     // room for all of it: the count shows; one cell less and it goes, the hints all stay
-    assert!(row(&a, 75).contains(&count), "{:?}", row(&a, 75));
-    let r = row(&a, 74);
+    assert!(row(&a, 82).contains(&count), "{:?}", row(&a, 82));
+    let r = row(&a, 81);
     assert!(
         !r.contains(&count) && r.contains(tr("draw.state_mock")),
         "{r:?}"
@@ -426,4 +426,86 @@ fn the_channel_count_gives_way_before_any_key_hint_and_no_hint_is_lost() {
         !r.contains(tr("draw.state_live")) && r.contains("login twitch|kick`"),
         "{r:?}"
     );
+}
+
+#[test]
+fn the_key_row_lists_s_cfg_before_the_keys_screen_and_only_where_s_is_a_command() {
+    let hint = format!("s {}", tr("draw.h_settings"));
+    let a = app();
+    assert_eq!(a.mode, InputMode::Normal);
+    let r = row(&a, 160);
+    assert!(
+        r.contains(&format!(
+            "m {}  {hint}  ? {}",
+            tr("draw.h_manage"),
+            tr("draw.h_keys")
+        )),
+        "{r:?}"
+    );
+    // no tab open and the composer up: `s` types a letter, so the row stays quiet about it
+    let mut typing = app();
+    typing.channels.clear();
+    typing.mode = InputMode::Insert;
+    assert!(
+        !row(&typing, 160).contains(&hint),
+        "{:?}",
+        row(&typing, 160)
+    );
+    // a mode that has its own keys shows those instead
+    for mode in [InputMode::Cursor, InputMode::Manage, InputMode::Settings] {
+        let mut m = app();
+        m.mode = mode;
+        assert!(!row(&m, 160).contains(&hint), "{:?}", row(&m, 160));
+    }
+}
+
+#[test]
+fn the_settings_hint_keeps_quit_on_an_80_column_row_and_goes_just_after_it() {
+    let hint = format!("s {}", tr("draw.h_settings"));
+    let quit = format!("q {}", tr("draw.h_quit"));
+    let keys = format!("? {}", tr("draw.h_keys"));
+    let a = app();
+    assert_eq!(tr("draw.h_settings"), "cfg", "english row");
+    let count = trf(
+        "draw.footer_state",
+        &[("state", tr("draw.state_mock")), ("n", "6")],
+    );
+    let hints = [
+        "jk chan", "i say", "o pick", "m manage", "s cfg", "? keys", "q quit",
+    ];
+    // 82 and up: all of it, the count too, every hint once
+    let r = row(&a, 82);
+    assert!(r.contains(&count), "{r:?}");
+    for h in hints {
+        assert_eq!(r.matches(h).count(), 1, "{h}: {r:?}");
+    }
+    // 75 to 81, which holds the 80 column terminal: every hint, the state's word, no count
+    for w in 75..=81 {
+        let r = row(&a, w);
+        assert!(
+            !r.contains(&count) && r.contains(tr("draw.state_mock")),
+            "{w}: {r:?}"
+        );
+        for h in hints {
+            assert!(r.contains(h), "{w}: {h}: {r:?}");
+        }
+    }
+    // narrower: quit goes first, then this one, then the rest as before
+    for w in 67..=74 {
+        let r = row(&a, w);
+        assert!(r.contains(&hint) && !r.contains(&quit), "{w}: {r:?}");
+    }
+    assert!(!row(&a, 66).contains(&hint), "{:?}", row(&a, 66));
+    for w in 50..=160u16 {
+        let r = row(&a, w);
+        assert!(r.contains(&keys), "{w}: {r:?}");
+        if r.contains(&quit) {
+            assert!(r.contains(&hint), "{w}: quit without cfg: {r:?}");
+        }
+        if r.contains(&hint) {
+            for h in &hints[..4] {
+                assert!(r.contains(h), "{w}: {h} lost to the settings hint: {r:?}");
+            }
+        }
+    }
 }
