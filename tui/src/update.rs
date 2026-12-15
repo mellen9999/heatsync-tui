@@ -3,6 +3,9 @@
 //! `heatsync-tui update` fetches that release's file for this machine, checks it against the
 //! release's own SHA256SUMS and the version it says it is, then swaps it in. a copy a package manager
 //! installed (aur, brew, scoop, winget, cargo) never asks: its manager updates it, and `update` says how.
+//! the .deb, .rpm and .apk from the release page are the exception: they have no repository to update
+//! from, so they ask like a downloaded copy and `update` prints the two commands that fetch and install
+//! the newest file.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -31,6 +34,11 @@ pub(crate) enum Kind {
     Source,
     /// the system's package manager (`/usr/bin`, nix): the aur on arch
     System,
+    /// a .deb, .rpm or .apk from the release page: in `/usr/bin` like `System`, but no repository
+    /// updates it. the package says which it is (`/usr/share/heatsync-tui/package`)
+    Deb,
+    Rpm,
+    Apk,
     Brew,
     Scoop,
     Winget,
@@ -39,16 +47,87 @@ pub(crate) enum Kind {
 
 impl Kind {
     /// the command that updates a copy its manager owns. `None` for a downloaded copy.
-    pub(crate) fn command(self) -> Option<&'static str> {
+    pub(crate) fn command(self) -> Option<String> {
+        let url = |file: &str| format!("{LATEST}/{file}");
         Some(match self {
             Kind::Downloaded => return None,
-            Kind::Source => "git pull && cargo build --release",
-            Kind::System => "paru -Syu heatsync-tui",
-            Kind::Brew => "brew upgrade heatsync-tui",
-            Kind::Scoop => "scoop update heatsync-tui",
-            Kind::Winget => "winget upgrade HeatSync.TUI",
-            Kind::Cargo => "cargo install heatsync-tui",
+            Kind::Source => "git pull && cargo build --release".into(),
+            Kind::System => "paru -Syu heatsync-tui".into(),
+            Kind::Brew => "brew upgrade heatsync-tui".into(),
+            Kind::Scoop => "scoop update heatsync-tui".into(),
+            Kind::Winget => "winget upgrade HeatSync.TUI".into(),
+            Kind::Cargo => "cargo install heatsync-tui".into(),
+            // the file names carry no version, so these urls are always the newest package.
+            // packaging/pkg.sh names the files (a test keeps the two in step)
+            Kind::Deb => {
+                let f = package_file("deb");
+                format!("curl -fLO {} && sudo apt install ./{f}", url(&f))
+            }
+            Kind::Rpm => {
+                let f = package_file("rpm");
+                let os = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+                format!("curl -fLO {} && {}", url(&f), rpm_install(&os, &f))
+            }
+            Kind::Apk => {
+                let f = package_file("apk");
+                format!(
+                    "curl -fLO {} && sudo apk add --allow-untrusted ./{f}",
+                    url(&f)
+                )
+            }
         })
+    }
+
+    /// a copy a package file installed, which only a newer package file updates.
+    pub(crate) fn is_package_file(self) -> bool {
+        matches!(self, Kind::Deb | Kind::Rpm | Kind::Apk)
+    }
+}
+
+/// a copy that asks heatsync.org once a day whether a newer version is out: the ones no manager
+/// tells (a downloaded file, a package file). every other manager says so itself.
+pub(crate) fn asks(kind: Kind) -> bool {
+    kind == Kind::Downloaded || kind.is_package_file()
+}
+
+/// the newest release's files, whatever its version.
+const LATEST: &str = "https://github.com/mellen9999/heatsync-tui/releases/latest/download";
+
+/// how this distro installs a downloaded .rpm. `rpm -U` is no answer: a current rpm refuses an unsigned
+/// file, and these are unsigned. dnf takes it as is, zypper asks for the flag. `os_release` is `/etc/os-release`.
+pub(crate) fn rpm_install(os_release: &str, file: &str) -> String {
+    let suse = os_release.lines().any(|l| {
+        let l = l.to_ascii_lowercase();
+        (l.starts_with("id=") || l.starts_with("id_like=")) && l.contains("suse")
+    });
+    if suse {
+        format!("sudo zypper install --allow-unsigned-rpm ./{file}")
+    } else {
+        format!("sudo dnf install ./{file}")
+    }
+}
+
+/// the release's package file for this machine, named like its other files: `heatsync-tui-x86_64.deb`.
+fn package_file(ext: &str) -> String {
+    format!("heatsync-tui-{}.{ext}", std::env::consts::ARCH)
+}
+
+/// what the package says it is: the one word in `<prefix>/share/heatsync-tui/package` beside the
+/// `bin` the program sits in. `None` for any other word or no file.
+pub(crate) fn package_kind(exe: &Path) -> Option<Kind> {
+    let share = exe.parent()?.parent()?.join("share/heatsync-tui/package");
+    // a file this small is the marker; anything bigger is not ours
+    let mut word = String::new();
+    std::fs::File::open(share)
+        .ok()?
+        .take(16)
+        .read_to_string(&mut word)
+        .ok()?;
+    match word.trim() {
+        "deb" => Some(Kind::Deb),
+        "rpm" => Some(Kind::Rpm),
+        "apk" => Some(Kind::Apk),
+        _ => None,
     }
 }
 
@@ -86,7 +165,10 @@ pub(crate) fn this_kind() -> Kind {
         return Kind::Downloaded;
     };
     let home = std::env::var("CARGO_HOME").ok();
-    kind_of(&exe.to_string_lossy(), home.as_deref())
+    match kind_of(&exe.to_string_lossy(), home.as_deref()) {
+        Kind::System => package_kind(&exe).unwrap_or(Kind::System),
+        other => other,
+    }
 }
 
 fn this_exe() -> Option<PathBuf> {
@@ -257,7 +339,7 @@ impl Note {
             on,
             ..Note::default()
         };
-        if !on || this_kind() != Kind::Downloaded || asset().is_none() {
+        if !on || !asks(this_kind()) || asset().is_none() {
             return quiet;
         }
         let seen = load_seen();
@@ -345,12 +427,19 @@ pub fn run() -> std::io::Result<()> {
     let have = env!("CARGO_PKG_VERSION");
     let kind = this_kind();
     if let Some(cmd) = kind.command() {
+        // a package file has no repository to say a newer one is out: ask here, and name the commands
+        // only when there is something to install
+        if kind.is_package_file() && ask(Duration::from_secs(10)).is_some_and(|l| !newer(&l, have))
+        {
+            println!("{}", trf("cli.update_newest", &[("version", have)]));
+            return Ok(());
+        }
         let key = if kind == Kind::System {
             "cli.update_system"
         } else {
             "cli.update_managed"
         };
-        println!("{}", trf(key, &[("cmd", cmd)]));
+        println!("{}", trf(key, &[("cmd", &cmd)]));
         return Ok(());
     }
     let Some(asset) = asset() else {

@@ -74,9 +74,149 @@ fn where_the_program_sits_says_what_installed_it() {
         Kind::Scoop,
         Kind::Winget,
         Kind::Cargo,
+        Kind::Deb,
+        Kind::Rpm,
+        Kind::Apk,
     ] {
         assert!(kind.command().is_some(), "{kind:?} says how it updates");
     }
+}
+
+/// a tree like the one dpkg or rpm leaves: `<root>/bin/heatsync-tui` and the package's marker.
+#[cfg(unix)]
+fn package_tree(name: &str, marker: Option<&[u8]>) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("hst-pkg-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).unwrap();
+    std::fs::write(root.join("bin/heatsync-tui"), b"x").unwrap();
+    if let Some(m) = marker {
+        std::fs::create_dir_all(root.join("share/heatsync-tui")).unwrap();
+        std::fs::write(root.join("share/heatsync-tui/package"), m).unwrap();
+    }
+    root
+}
+
+#[cfg(unix)]
+#[test]
+fn a_copy_a_deb_rpm_or_apk_installed_is_told_from_the_aur_and_a_downloaded_one() {
+    for (word, kind) in [("deb", Kind::Deb), ("rpm", Kind::Rpm), ("apk", Kind::Apk)] {
+        let root = package_tree(word, Some(format!("{word}\n").as_bytes()));
+        assert_eq!(package_kind(&root.join("bin/heatsync-tui")), Some(kind));
+        let _ = std::fs::remove_dir_all(root);
+    }
+    // no marker (the aur, nix, a copy someone put in /usr/bin), or one that is not ours: still just System
+    let none = package_tree("none", None);
+    assert_eq!(package_kind(&none.join("bin/heatsync-tui")), None);
+    let _ = std::fs::remove_dir_all(none);
+    for junk in [&b"zip\n"[..], b"", &[b'a'; 4096]] {
+        let root = package_tree("junk", Some(junk));
+        assert_eq!(package_kind(&root.join("bin/heatsync-tui")), None);
+        let _ = std::fs::remove_dir_all(root);
+    }
+    assert_eq!(package_kind(Path::new("heatsync-tui")), None);
+}
+
+#[test]
+fn a_package_file_has_no_repository_so_it_is_told_to_fetch_the_newest_file() {
+    for kind in [Kind::Deb, Kind::Rpm, Kind::Apk] {
+        let cmd = kind.command().unwrap();
+        assert!(
+            cmd.contains("/releases/latest/download/heatsync-tui-"),
+            "{kind:?}: {cmd}"
+        );
+        assert!(!cmd.contains("paru"), "{kind:?} is no arch package: {cmd}");
+        assert!(
+            cmd.contains("sudo "),
+            "{kind:?}: installing is root's: {cmd}"
+        );
+        assert!(kind.is_package_file());
+    }
+    assert!(Kind::Deb.command().unwrap().contains("apt install ./"));
+    assert!(Kind::Rpm.command().unwrap().contains("sudo "));
+    assert!(Kind::Apk
+        .command()
+        .unwrap()
+        .contains("apk add --allow-untrusted ./"));
+    // the aur copy keeps its own command, and no other manager's copy is a package file
+    assert_eq!(
+        Kind::System.command().as_deref(),
+        Some("paru -Syu heatsync-tui")
+    );
+    for kind in [Kind::System, Kind::Brew, Kind::Source, Kind::Downloaded] {
+        assert!(!kind.is_package_file(), "{kind:?}");
+    }
+}
+
+#[test]
+fn an_rpm_installs_with_the_tool_its_distro_has_and_never_with_a_bare_rpm_u() {
+    let f = "heatsync-tui-x86_64.rpm";
+    for os in [
+        "NAME=\"Fedora Linux\"\nID=fedora\n",
+        "ID=\"rhel\"\nID_LIKE=\"fedora\"\n",
+        "",
+    ] {
+        assert_eq!(
+            rpm_install(os, f),
+            format!("sudo dnf install ./{f}"),
+            "{os}"
+        );
+    }
+    for os in [
+        "NAME=\"openSUSE Leap\"\nID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"\n",
+        "ID=\"sles\"\nID_LIKE=\"suse\"\n",
+        "ID=opensuse-tumbleweed\n",
+    ] {
+        assert_eq!(
+            rpm_install(os, f),
+            format!("sudo zypper install --allow-unsigned-rpm ./{f}"),
+            "{os}"
+        );
+    }
+}
+
+#[test]
+fn only_a_copy_nothing_else_tells_asks_for_the_newest_version() {
+    for kind in [Kind::Downloaded, Kind::Deb, Kind::Rpm, Kind::Apk] {
+        assert!(asks(kind), "{kind:?}");
+    }
+    for kind in [
+        Kind::System,
+        Kind::Source,
+        Kind::Brew,
+        Kind::Scoop,
+        Kind::Winget,
+        Kind::Cargo,
+    ] {
+        assert!(!asks(kind), "{kind:?}: its manager tells it");
+    }
+}
+
+/// the file names the app sends a package user to are the ones packaging/pkg.sh builds.
+#[test]
+fn the_package_files_the_app_names_are_the_ones_pkg_sh_builds() {
+    let Ok(sh) = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../packaging/pkg.sh"),
+    ) else {
+        return; // the published crate carries no packaging
+    };
+    let built = |f: &str| {
+        sh.lines()
+            .any(|l| l.trim_start().starts_with("build ") && l.ends_with(f))
+    };
+    // the app names `heatsync-tui-<uname -m>.<ext>`
+    for arch in ["x86_64", "aarch64"] {
+        assert!(built(&format!("heatsync-tui-{arch}.deb")), "{arch} deb");
+        assert!(built(&format!("heatsync-tui-{arch}.rpm")), "{arch} rpm");
+    }
+    assert!(built("heatsync-tui-x86_64.apk"));
+    assert!(
+        package_file("deb").starts_with("heatsync-tui-") && package_file("deb").ends_with(".deb")
+    );
+    let mark = |kind: &str| sh.contains(&format!("build {kind} "));
+    assert!(
+        mark("deb") && mark("rpm") && mark("apk"),
+        "the marker word is the format's name"
+    );
 }
 
 #[test]
