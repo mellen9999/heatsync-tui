@@ -2,6 +2,13 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.3 - 2026-12-15
+
+### new
+
+- every release has a `.deb` (debian 12 or newer, ubuntu 22.04 or newer), an `.rpm` (fedora, opensuse) and an `.apk` (alpine), for 64-bit pc and arm boards (the `.apk` is pc only). the README has the one line for each. they hold the release's own binary and come with no repository
+- a copy installed from one of those asks for the newest version once a day like a downloaded one, and `heatsync-tui update` prints the exact line that fetches and installs the newest file (the package manager owns the installed one, so it isn't replaced in place)
+
 ## 0.20.2 - 2026-12-14
 
 ### new
