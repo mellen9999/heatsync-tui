@@ -2,6 +2,16 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## next
+
+### language
+
+- the app now follows your computer's language only into a language a person has read over, like the website and the browser extension. today that is english alone, so a computer set to another language shows english until that language is signed off. a language you pick yourself (`heatsync-tui lang de`, or the language row in settings) is always used
+
+### licences
+
+- `heatsync-tui --licenses` prints the licences of the open-source code inside the app. the same list, `THIRD-PARTY-NOTICES.txt`, sits beside LICENSE in the repo and in every `.deb`, `.rpm`, `.apk` and arch package
+
 ## 0.20.4 - 2026-12-15
 
 ### new
