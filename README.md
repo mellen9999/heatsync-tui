@@ -157,6 +157,7 @@ two logins. have one, both or neither. neither = read-only.
 - the login stays on this machine (`~/.config/heatsync/token`, mode 0600)
 - your lines go straight from here to the platform
 - heatsync.org only helps you sign in and renews the login. when you send it also gets your emote picks, so other heatsync apps draw them on your line and your name wears the heatsync mark (heatsync keeps your id and name for that, 30 days past your last line)
+- `share_emotes=off` (press `s` in the app, or write it in the config file) stops that: nothing is asked and your line leaves exactly as you typed it
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
@@ -172,6 +173,7 @@ run it again any time to change the ticks. with an account login, sends go throu
 
 - reading chat needs no account.
 - no analytics, no telemetry. it only talks to heatsync.org, the chat platforms and the emote providers' image servers.
+- a line sent with a twitch or kick login files its emote picks with heatsync.org first (a hello, once a day, when it has none) and carries the answer on its end as a few characters that draw as nothing. that is how other heatsync apps draw your emotes. `share_emotes=off` stops both.
 - a downloaded copy asks heatsync.org once a day for the newest version number and sends nothing else (`update_check=off` in the config stops it). `update` downloads from github and checks the file against the release's `SHA256SUMS`. a copy from a package manager never asks.
 - a `.deb`, `.rpm` or `.apk` from the releases page asks the same way, once a day. it has no repository, so `update` prints the line that fetches the newest file instead of replacing it.
 - a login stays on this machine, readable by you only. end it with `logout`, or revoke an account login any time on heatsync.org. more: [heatsync.org/legal/privacy](https://heatsync.org/legal/privacy).

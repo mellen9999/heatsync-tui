@@ -458,8 +458,8 @@ fn send_leg(
                 match &app.twitch_tx {
                     Some(tx) => {
                         // a dead sender (auth failed for good) must not look like a send.
-                        let tag = crate::ticket::picks(&app.emotes[app.focus], typed);
-                        if tx.send((name.clone(), text, reply, Some(tag))).is_ok() {
+                        let tag = ticket_tag(app, typed);
+                        if tx.send((name.clone(), text, reply, tag)).is_ok() {
                             stand_in(app, platform, &name, typed, sid);
                             record_use(app, &used);
                             app.status = Some(trf("input.status_sent", &[("name", &name)]));
@@ -492,8 +492,8 @@ fn send_leg(
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(ktx) = &app.kick_tx {
-                let tag = crate::ticket::picks(&app.emotes[app.focus], typed);
-                let _ = ktx.send((name.clone(), text, reply, Some(tag)));
+                let tag = ticket_tag(app, typed);
+                let _ = ktx.send((name.clone(), text, reply, tag));
                 stand_in(app, platform, &name, typed, sid);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
@@ -541,6 +541,13 @@ fn send_leg(
 }
 
 /// a line just went out: put its stand-in row in the focused tab, marked pending.
+/// what a line sent with a login made here files for its emote ticket: the picks it names (none = a hello).
+/// `None` with `share_emotes=off`: the sender asks heatsync.org nothing and the line leaves exactly as typed.
+fn ticket_tag(app: &App, typed: &str) -> Option<crate::ticket::Tag> {
+    app.share_emotes
+        .then(|| crate::ticket::picks(&app.emotes[app.focus], typed))
+}
+
 fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &str) {
     let who = if platform == Platform::Kick {
         app.me_kick.first()

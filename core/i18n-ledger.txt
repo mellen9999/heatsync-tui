@@ -51,7 +51,7 @@ cli.logged_in_to	92b86c62	5e68017d
 cli.logged_out_local	15f40574	8b45ede5
 cli.logged_out_ok	a396bf7c	b4675478
 cli.login_can	9a1858c3	354698a5
-cli.login_platform_note	5b5858e5	f7599f0e
+cli.login_platform_note	9dce89f9	1febd9f1
 cli.login_platform_step2	3541f898	eaf26586
 cli.login_platform_step3	0534ba07	892afc20
 cli.login_platform_title	92aa2634	b6939fb0
@@ -572,6 +572,7 @@ settings.d_mouse	282b5b53	b991d340
 settings.d_personal_emotes	056c0e51	dd35d89a
 settings.d_quiet_tabs	7b4a724e	061eeb5c
 settings.d_readable	440625e0	26a95d42
+settings.d_share_emotes	1043d1dc	ee7c38ee
 settings.d_streamer	e8b4c172	c23e8191
 settings.d_tab_counter	08f4740a	460a014d
 settings.d_tab_opens_list	ab00583f	5ffc45ce
@@ -583,6 +584,7 @@ settings.d_zebra	2b990510	03c66142
 settings.local	d2f8b74d	b6519741
 settings.local_note	85398ada	6fcaac08
 settings.n_next	8231b648	93665cb4
+settings.n_share_emotes	115da291	15df2ef7
 settings.n_update	6e5f37e9	d2781a93
 settings.sec_app	a3896d06	e0bb4d84
 settings.sec_chat	a24bf9ab	2cdd4635

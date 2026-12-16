@@ -101,6 +101,13 @@ pub(super) const ROWS: &[Row] = &[
         "settings.d_holiday_emotes_first",
         None,
     ),
+    row(
+        "share_emotes",
+        0,
+        Kind::Bool,
+        "settings.d_share_emotes",
+        Some("settings.n_share_emotes"),
+    ),
     row("hide_bots", 1, Kind::Bool, "settings.d_hide_bots", None),
     row("hide_cmds", 1, Kind::Bool, "settings.d_hide_cmds", None),
     row("hide_dupes", 1, Kind::Bool, "settings.d_hide_dupes", None),
@@ -220,6 +227,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         .into(),
         "personal_emotes" => onoff(app.personal.on()),
         "holiday_emotes_first" => onoff(app.holiday_first),
+        "share_emotes" => onoff(app.share_emotes),
         "hide_bots" => onoff(app.filters.bots),
         "hide_cmds" => onoff(app.filters.cmds),
         "hide_dupes" => onoff(app.filters.dupes),
@@ -272,6 +280,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "emotes" => crate::emote::switch::set_names(word == "names"),
         "personal_emotes" => app.personal.set_on(on),
         "holiday_emotes_first" => app.holiday_first = on,
+        "share_emotes" => app.share_emotes = on,
         "hide_bots" | "hide_cmds" | "hide_dupes" => {
             match key {
                 "hide_bots" => app.filters.bots = on,

@@ -74,6 +74,11 @@ pub struct Config {
     /// a downloaded copy asks heatsync.org once a day for the newest version (`update_check=off` stops
     /// it; on is the default, so only the off is written). copies a package manager installed never ask.
     pub update_check: bool,
+    /// a line sent with a twitch or kick login made here carries an emote ticket: its picks (or, once a day,
+    /// a hello) are filed with heatsync.org first, so other heatsync apps draw them and the name wears the
+    /// mark (`share_emotes=off` stops it: nothing is asked, the line leaves exactly as typed; on is the
+    /// default, so only the off is written).
+    pub share_emotes: bool,
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
@@ -634,6 +639,7 @@ pub(crate) fn parse(text: &str) -> Config {
         zebra: false,
         mouse: false,
         update_check: true,
+        share_emotes: true,
         readable: true,
         tab_counter: Default::default(),
         hide_bots: false,
@@ -695,6 +701,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
                 "mouse" => cfg.mouse = flag(v).unwrap_or(cfg.mouse),
                 "update_check" => cfg.update_check = flag(v).unwrap_or(cfg.update_check),
+                "share_emotes" => cfg.share_emotes = flag(v).unwrap_or(cfg.share_emotes),
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
@@ -961,6 +968,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.personal_emotes {
         out.push_str("personal_emotes=off\n");
+    }
+    if !cfg.share_emotes {
+        out.push_str("share_emotes=off\n");
     }
     if !cfg.channels.is_empty() {
         let joined = cfg
@@ -1286,6 +1296,29 @@ mod tests {
             "a downloaded copy asks unless told not to"
         );
         assert!(!parse("update_check=off\n").update_check);
+    }
+
+    #[test]
+    fn a_send_shares_its_emotes_unless_the_config_says_off_and_only_the_off_is_written() {
+        assert!(
+            parse("").share_emotes,
+            "on by default, like every other app"
+        );
+        assert!(!parse("share_emotes=off\n").share_emotes);
+        assert!(parse("share_emotes=on\n").share_emotes);
+        assert!(
+            parse("share_emotes=maybe\n").share_emotes,
+            "unknown keeps the default"
+        );
+        assert!(!render(&parse("")).contains("share_emotes"));
+        assert!(render(&parse("share_emotes=off\n")).contains("share_emotes=off\n"));
+        // a save in place adds the line, and takes it out again when it is back on
+        let off = edit_in_place("# mine\nzebra=on\n", &parse("zebra=on\nshare_emotes=off\n"));
+        assert_eq!(off, "# mine\nzebra=on\nshare_emotes=off\n");
+        assert_eq!(
+            edit_in_place(&off, &parse("zebra=on\n")),
+            "# mine\nzebra=on\n"
+        );
     }
 
     #[test]

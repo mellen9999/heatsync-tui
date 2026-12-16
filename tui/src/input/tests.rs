@@ -955,6 +955,31 @@ mod send_tests {
         assert!(trx.try_recv().unwrap().3.unwrap().refs.is_empty());
     }
 
+    #[test]
+    fn with_share_emotes_off_a_direct_send_carries_nothing_to_file_on_twitch_or_kick() {
+        let (mut a, _rx) = app();
+        a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([em7("PogU")]).into();
+        a.emotes[1] = heatsync_core::emote::EmoteSet::from_list([em7("PogU")]).into();
+        a.share_emotes = false;
+        let (ttx, trx) = channel();
+        a.twitch_tx = Some(ttx);
+        a.focus = 0;
+        enter(&mut a, "PogU hello", 2);
+        let sent = trx.try_recv().unwrap();
+        assert_eq!(sent.1, "PogU hello", "the words go as typed");
+        assert!(sent.3.is_none(), "no picks, and no hello either");
+        let (ktx, krx) = channel();
+        a.kick_tx = Some(ktx);
+        a.focus = 1;
+        enter(&mut a, "PogU hello", 2);
+        assert!(krx.try_recv().unwrap().3.is_none());
+        // back on, the next line carries its picks again: no restart
+        a.share_emotes = true;
+        a.focus = 0;
+        enter(&mut a, "PogU again", 2);
+        assert_eq!(trx.try_recv().unwrap().3.unwrap().refs.len(), 1);
+    }
+
     /// a merged twitch+kick tab (xqc), twitch via its own sender, kick via the relay.
     fn merged() -> (
         App,

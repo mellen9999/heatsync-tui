@@ -103,6 +103,9 @@ pub(crate) struct App {
     pub(crate) tab_list: bool,
     /// holiday emotes lead the list in october and december (`O`, persisted, off by default).
     pub(crate) holiday_first: bool,
+    /// a line sent with a login made here carries its emote ticket (`share_emotes`, persisted, on by
+    /// default). off: no ticket is asked for and the line leaves exactly as typed.
+    pub(crate) share_emotes: bool,
     /// the local month 1-12; a field so a test can set the date.
     pub(crate) month: fn() -> u32,
     /// what a ping does outside the screen: bell, title, notification (`A` `W` `D`, persisted).

@@ -4,6 +4,11 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ## next
 
+### privacy
+
+- `share_emotes=off` (the `s` screen, or the config file): a line sent with a twitch or kick login leaves exactly as typed and heatsync.org is asked nothing. on, the default, is what the app always did: the line's emote picks are filed first so other heatsync apps draw them and your name wears the mark
+- `login twitch` and `login kick` say that up front, with how to turn it off. the note used to end "heatsync keeps nothing", which was true of the login and not of a send
+
 ### language
 
 - the app now follows your computer's language only into a language a person has read over, like the website and the browser extension. today that is english alone, so a computer set to another language shows english until that language is signed off. a language you pick yourself (`heatsync-tui lang de`, or the language row in settings) is always used

@@ -10,6 +10,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.special.acct.pinned = cfg.pinned.clone();
     app.tab_list = cfg.tab_list;
     app.holiday_first = cfg.holiday_first;
+    app.share_emotes = cfg.share_emotes;
     app.twelve = cfg.twelve;
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.zebra = cfg.zebra;
@@ -33,7 +34,7 @@ mod tests {
     #[test]
     fn every_setting_and_the_people_file_reach_the_app() {
         let cfg = crate::config::parse(
-            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nstreamer=on\nquiet_tabs=twitch:xqc\n",
+            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\n",
         );
         let people = People::parse(
             "block twitch:troll\nmute kick:pest -\nrules [{\"id\":\"a\",\"enabled\":true,\"scope\":\"all\",\"action\":\"hide\",\"match\":{\"type\":\"keyword\",\"value\":\"spoiler\"}}]\n",
@@ -62,6 +63,7 @@ mod tests {
         );
         assert!(a.filters.bots && a.filters.cmds && a.filters.dupes);
         assert!(a.zebra && a.tab_list && a.twelve);
+        assert!(!a.share_emotes, "the send switch reached the app");
         assert!(a.people.blocked("twitch:troll"));
         assert!(a.people.muted("kick:pest", 0));
         assert!(!a.rules.is_empty(), "the word rule reached the app");
