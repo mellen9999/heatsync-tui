@@ -350,6 +350,60 @@ mod tests {
         }
     }
 
+    /// the emote inventory shipped with its english copied into every language file, so a
+    /// japanese or arabic reader got english for the whole feature. a line that is letter for
+    /// letter the english one in all twelve languages that do not share the english alphabet
+    /// is a line nobody translated. only a platform feature's own name may stay (KEPT), and a
+    /// line with no word of three letters outside {placeholders}, <slots>, [tags] and `commands`
+    /// ("[DM]", "{what}: {state}") has nothing to translate.
+    #[test]
+    fn a_line_is_never_english_in_every_far_script_language() {
+        const FAR: [&str; 12] = [
+            "ar", "he", "hi", "ja", "ko", "th", "zh_CN", "zh_TW", "ru", "uk", "bg", "el",
+        ];
+        const KEPT: [&str; 5] = [
+            "proto.superchat",
+            "proto.superchat_amount",
+            "proto.supersticker",
+            "proto.supersticker_amount",
+            "draw.mode_emotes",
+        ];
+        fn has_a_word(en: &str) -> bool {
+            let (mut depth, mut tick, mut run) = (0, false, 0);
+            for c in en.chars() {
+                match c {
+                    '{' | '<' | '[' => depth += 1,
+                    '}' | '>' | ']' => depth = (depth - 1).max(0),
+                    '`' => tick = !tick,
+                    _ if depth > 0 || tick => {}
+                    _ => {
+                        run = if c.is_ascii_alphabetic() { run + 1 } else { 0 };
+                        if run >= 3 {
+                            return true;
+                        }
+                    }
+                }
+            }
+            false
+        }
+        let base: HashMap<&str, &str> = en().into_iter().collect();
+        let far: Vec<HashMap<&str, &str>> = FAR
+            .iter()
+            .map(|lc| entries(lc).into_iter().collect())
+            .collect();
+        let mut untranslated: Vec<&str> = base
+            .iter()
+            .filter(|(k, en)| has_a_word(en) && !KEPT.contains(*k))
+            .filter(|(k, en)| far.iter().all(|m| m.get(*k) == Some(*en)))
+            .map(|(k, _)| *k)
+            .collect();
+        untranslated.sort_unstable();
+        assert!(
+            untranslated.is_empty(),
+            "english in every far-script language: {untranslated:?}"
+        );
+    }
+
     /// the text of every string literal in rust source: escapes, char literals (`'"'`), raw strings
     /// and comments are read as rust reads them, so a quote inside one never shifts the rest.
     fn literals(src: &str) -> Vec<&str> {
