@@ -1912,3 +1912,7 @@ mod hint_tests {
         assert!(!logged_out_live(&a), "so can a kick login");
     }
 }
+
+#[cfg(test)]
+#[path = "hostile_text_tests.rs"]
+mod hostile_text_tests;
