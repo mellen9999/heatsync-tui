@@ -12,9 +12,21 @@ use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// held while a pair is made and while a program is started, so the two never overlap. the tests run
+/// side by side in one process, and a pair is born without close-on-exec: a program another test
+/// starts in the moment before it is set inherits this master, and the terminal then stays open for as
+/// long as that program lives (seen once: "still running 6s after its terminal closed").
+static FORK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn fork_lock() -> std::sync::MutexGuard<'static, ()> {
+    // a test that failed while holding it must not fail the others
+    FORK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// a pty pair, 80x24. the master is close-on-exec: a copy inherited by the child would keep the
 /// terminal "open" after the test closes its end.
 fn pty() -> (OwnedFd, OwnedFd) {
+    let _no_fork = fork_lock();
     let (mut master, mut slave) = (0, 0);
     let rc = unsafe {
         libc::openpty(
@@ -87,6 +99,7 @@ fn start_in(slave: OwnedFd, tag: &str, wrap: &[&str]) -> Child {
             Ok(())
         });
     }
+    let _no_pair = fork_lock();
     cmd.spawn().expect("start heatsync-tui --mock")
 }
 
@@ -174,12 +187,15 @@ fn has(hay: &[u8], needle: &[u8]) -> bool {
 #[test]
 fn a_silent_program_is_waited_on_for_the_span_and_no_longer() {
     let (master, slave) = pty();
-    let mut child = Command::new("sleep")
-        .arg("30")
-        .stdin(Stdio::from(slave.try_clone().unwrap()))
-        .stdout(Stdio::from(slave))
-        .spawn()
-        .expect("start sleep");
+    let mut child = {
+        let _no_pair = fork_lock();
+        Command::new("sleep")
+            .arg("30")
+            .stdin(Stdio::from(slave.try_clone().unwrap()))
+            .stdout(Stdio::from(slave))
+            .spawn()
+            .expect("start sleep")
+    };
     let began = Instant::now();
     let seen = drain(&master, Duration::from_millis(400));
     let took = began.elapsed();

@@ -37,5 +37,9 @@ jobs:
 
       - run: cargo test --workspace --locked
 
+      # the crate as crates.io serves it has to pass its own tests: the arch package runs them from that tarball
+      - if: matrix.os == 'ubuntu-latest'
+        run: sh scripts/packaged-test.sh
+
       - run: cargo build --release --locked
 

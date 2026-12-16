@@ -296,11 +296,15 @@ fn the_rust_the_readme_asks_for_is_the_one_the_crate_declares() {
         .find_map(|l| l.strip_prefix("# rust ")?.strip_suffix(" or newer"))
         .expect("the readme's cargo install block names the rust it needs (`# rust X or newer`)")
         .to_string();
-    let manifest = include_str!("../Cargo.toml");
-    for (name, toml) in [
-        ("tui", manifest),
-        ("core", include_str!("../../core/Cargo.toml")),
-    ] {
+    // core's manifest is read where it is, never compiled in: the crate as published (crates.io, the arch
+    // package, whose build runs these tests) holds this crate alone, so a path out of it would not compile there
+    let core = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core");
+    let mut manifests = vec![("tui", include_str!("../Cargo.toml").to_string())];
+    if core.is_dir() {
+        let toml = std::fs::read_to_string(core.join("Cargo.toml")).expect("core/Cargo.toml");
+        manifests.push(("core", toml));
+    }
+    for (name, toml) in manifests {
         let declared = toml
             .lines()
             .find_map(|l| l.strip_prefix("rust-version = \""))
