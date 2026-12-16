@@ -42,6 +42,10 @@ contents:
     expand: true
     dst: /usr/share/licenses/heatsync-tui/LICENSE
     packager: apk
+  # the open-source licences of the crates inside the binary (the same text as `heatsync-tui --licenses`)
+  - src: ${PKG_NOTICES}
+    expand: true
+    dst: /usr/share/licenses/heatsync-tui/THIRD-PARTY-NOTICES.txt
 
 # the glibc builds link libgcc_s and need the glibc their newest symbol came from (pkg.sh reads it off the
 # binary). rpm names the libraries by soname, which fedora and opensuse both provide under different package names.

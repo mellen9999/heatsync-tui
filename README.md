@@ -188,3 +188,5 @@ cargo test --workspace
 [changelog](https://github.com/mellen9999/heatsync-tui/blob/main/CHANGELOG.md) · [contributing](https://github.com/mellen9999/heatsync-tui/blob/main/CONTRIBUTING.md) · [security](https://github.com/mellen9999/heatsync-tui/blob/main/SECURITY.md)
 
 MIT
+
+the licences of the open-source code inside it: `heatsync-tui --licenses`, or `THIRD-PARTY-NOTICES.txt` (in this repo and beside LICENSE in every package).

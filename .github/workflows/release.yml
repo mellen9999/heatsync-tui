@@ -123,6 +123,12 @@ jobs:
           echo "$got"
           [ "$got" = "heatsync-tui $VERSION" ] \
             || { echo "::error::binary says '$got', expected 'heatsync-tui $VERSION'"; exit 1; }
+          # the licences of the crates inside travel in the binary itself: it must print them on every platform
+          lic=$("dist/${{ matrix.asset }}" --licenses | tr -d '\r')
+          case "$lic" in
+            "third-party notices"*) ;;
+            *) echo "::error::--licenses did not print the notices"; exit 1 ;;
+          esac
           ls -l dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -160,6 +166,8 @@ jobs:
           sudo dpkg -i dist/heatsync-tui-x86_64.deb
           [ "$(heatsync-tui --version)" = "heatsync-tui $VERSION" ]
           [ "$(cat /usr/share/heatsync-tui/package)" = deb ]
+          # the package carries the same licence notices the binary prints
+          heatsync-tui --licenses | cmp - /usr/share/licenses/heatsync-tui/THIRD-PARTY-NOTICES.txt
           sudo dpkg -r heatsync-tui
           mkdir out
           mv dist/*.deb dist/*.rpm dist/*.apk out/

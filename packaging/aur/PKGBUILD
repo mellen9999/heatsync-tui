@@ -45,6 +45,6 @@ package() {
   install -Dm0755 -t "$pkgdir/usr/bin/" "target/release/$pkgname"
   # short alias — no pacman package claims /usr/bin/hs
   ln -s heatsync-tui "$pkgdir/usr/bin/hs"
-  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
+  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE THIRD-PARTY-NOTICES.txt
   install -Dm0644 -t "$pkgdir/usr/share/doc/$pkgname/" README.md
 }

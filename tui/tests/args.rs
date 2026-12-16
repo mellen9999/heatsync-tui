@@ -64,3 +64,16 @@ fn help_after_a_command_is_the_usage_and_runs_nothing() {
         }
     }
 }
+
+#[test]
+fn licenses_prints_the_notices_file_and_is_in_the_usage() {
+    let file = include_str!("../THIRD-PARTY-NOTICES.txt");
+    // alone, beside a channel, and as a command's flag nobody else owns
+    for args in [&["--licenses"][..], &["xqc", "--licenses"]] {
+        let (code, out, err) = run(args);
+        assert_eq!(code, Some(0), "{args:?}: {err}");
+        assert!(out == file, "{args:?}: not the notices file");
+    }
+    let (_, usage, _) = run(&["--help"]);
+    assert!(usage.contains("--licenses"), "{usage}");
+}

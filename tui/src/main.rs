@@ -67,6 +67,7 @@ mod modtab;
 mod mouse;
 mod mutesync;
 mod net;
+mod notices;
 mod openchan;
 mod openurl;
 mod outbox;
@@ -167,6 +168,7 @@ fn main() -> io::Result<()> {
         "update",
         "--version",
         "-V",
+        "--licenses",
         "--help",
         "-h",
         "help",
@@ -245,6 +247,10 @@ fn main() -> io::Result<()> {
             );
             return Ok(());
         }
+        Some("--licenses") => {
+            print!("{}", notices::TEXT);
+            return Ok(());
+        }
         Some("--help") | Some("-h") | Some("help") => {
             print!("{}", tr("input.main_usage"));
             return Ok(());
@@ -273,6 +279,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             "-V" | "--version" => {
                 println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
             }
+            "--licenses" => print!("{}", notices::TEXT),
             _ => {
                 eprintln!("{}", trf("open.bad", &[("name", bad)]));
                 std::process::exit(2);
