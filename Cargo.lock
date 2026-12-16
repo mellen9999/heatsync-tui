@@ -703,6 +703,7 @@ dependencies = [
  "ratatui",
  "ratatui-image",
  "ring",
+ "rustls",
  "serde",
  "serde_json",
  "ttf-parser",

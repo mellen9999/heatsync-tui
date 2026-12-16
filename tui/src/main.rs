@@ -150,6 +150,7 @@ fn main() -> io::Result<()> {
     heatsync_core::i18n::set_program(&std::env::args().next().unwrap_or_default());
     config::init_lang();
     intr::install();
+    http::ring_default();
     update::sweep();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let first = args.first().map(String::as_str);

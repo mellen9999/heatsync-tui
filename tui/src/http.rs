@@ -30,6 +30,12 @@ fn platform_q(p: Platform) -> &'static str {
     }
 }
 
+/// the crypto provider every tls connection here uses, installed once before the first (see Cargo.toml:
+/// ureq built without one never picks it by itself, and a second install is just refused).
+pub(crate) fn ring_default() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 /// one shared agent for the whole process — its connection pool reuses TLS
 /// sessions, so a burst of 30 emote fetches from one CDN pays a handshake per
 /// loader, not thirty. thread-safe; the loader pool and emote-set threads all share it.

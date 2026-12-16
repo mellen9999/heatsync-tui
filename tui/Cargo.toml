@@ -56,7 +56,11 @@ color_quant = "1.1"
 # live relay (blocking WS thread) + http (emote sets, corpus, image bytes). both
 # rustls, no async runtime, no native-tls C dep — keeps the .exe clean.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
-ureq = { version = "3", default-features = false, features = ["rustls", "json", "gzip"] }
+# ureq 3.6 made its `rustls` feature bring aws-lc-rs (a C build that wants cmake or a bigger toolchain, nasm on windows), so a
+# `cargo install` that resolves fresh compiled it. `rustls-no-provider` + the direct rustls dependency below keep ring, and
+# `http::ring_default()` hands ureq that provider (it never picks one by itself).
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "json", "gzip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # sha256 of a downloaded update against the release's SHA256SUMS. already in the tree via rustls.
 ring = "0.17"
 serde = { version = "1", features = ["derive"] }
