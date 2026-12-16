@@ -16,7 +16,12 @@ pub(crate) fn line(r: &Row, width: u16) -> Line<'static> {
     let head = fit(format!("{} {}", r.label, r.body), room);
     let hw = UnicodeWidthStr::width(head.as_str()) as u16;
     let label_len = (r.label.len() + 1).min(head.len());
-    let (label, body) = head.split_at(head.floor_char_boundary(label_len));
+    // the nearest character edge at or before it (`floor_char_boundary` is only stable from rust 1.91)
+    let mut cut = label_len;
+    while !head.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    let (label, body) = head.split_at(cut);
     let gap = width.saturating_sub(hw + tw);
     let hue = if r.clock {
         palette::HEAD

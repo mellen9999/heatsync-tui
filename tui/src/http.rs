@@ -32,6 +32,7 @@ fn platform_q(p: Platform) -> &'static str {
 
 /// the crypto provider every tls connection here uses, installed once before the first (see Cargo.toml:
 /// ureq built without one never picks it by itself, and a second install is just refused).
+#[allow(deprecated)] // rustls 0.23.48 deprecates it for lacking post-quantum key exchange: ring is chosen here on purpose
 pub(crate) fn ring_default() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }

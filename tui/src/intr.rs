@@ -141,10 +141,13 @@ pub fn quiet_pipe() {
 pub fn quiet_write_errors() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        match info
-            .payload_as_str()
-            .and_then(|m| m.strip_prefix("failed printing to "))
-        {
+        // (`payload_as_str` is only stable from rust 1.91)
+        let said = info
+            .payload()
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| info.payload().downcast_ref::<&str>().copied());
+        match said.and_then(|m| m.strip_prefix("failed printing to ")) {
             Some(why) => {
                 // stderr may be the closed one too: nothing more to say then
                 let _ = std::io::Write::write_fmt(
