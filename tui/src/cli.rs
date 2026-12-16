@@ -838,7 +838,7 @@ pub fn render_test(args: &[String]) -> std::io::Result<()> {
     use ratatui_image::picker::ProtocolType;
 
     if args.is_empty() {
-        eprintln!("usage: heatsync render-test <base-url> [overlay-url …]");
+        eprintln!("usage: heatsync-tui render-test <base-url> [overlay-url …]");
         return Ok(());
     }
     let key = args.join("\n");

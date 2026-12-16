@@ -69,7 +69,8 @@ run it from powershell or windows terminal, not by double-clicking. the exe isn'
 **cargo** (needs [rust](https://rustup.rs) and a c compiler):
 
 ```sh
-cargo install heatsync-tui
+# rust 1.90 or newer
+cargo install --locked heatsync-tui
 ```
 
 **cargo binstall** (the prebuilt binary, no compiler needed):
@@ -108,7 +109,7 @@ heatsync-tui login                             # pair this terminal with your he
 heatsync-tui --mock                            # offline demo: fake chat, no network
 ```
 
-your open channels and settings persist in `~/.config/heatsync/config`. it speaks the site's languages and follows your system's; `heatsync-tui lang` shows and sets it.
+your open channels and settings persist in `~/.config/heatsync/config` (windows: `%APPDATA%\heatsync\config`). it speaks the site's languages and follows your system's; `heatsync-tui lang` shows and sets it.
 
 ## where emotes draw as pictures
 
@@ -141,6 +142,10 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `q` — quit
 
 press `?` in the app for every key and `/help` for every command.
+
+ctrl-z suspends to the shell and fg brings it back; ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.
+
+made for dark terminals: it draws light text and leaves your terminal's background alone.
 
 ## login
 

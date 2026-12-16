@@ -285,3 +285,30 @@ fn the_scanners_see_what_they_should() {
         ["b.md", "https://x.y"]
     );
 }
+
+/// the rust the readme tells a `cargo install` to bring is the one the crate declares: a reader on an older
+/// compiler is stopped by cargo with a clean line only when `rust-version` says so.
+#[test]
+fn the_rust_the_readme_asks_for_is_the_one_the_crate_declares() {
+    let text = readme();
+    let said = fenced(&text)
+        .into_iter()
+        .find_map(|l| l.strip_prefix("# rust ")?.strip_suffix(" or newer"))
+        .expect("the readme's cargo install block names the rust it needs (`# rust X or newer`)")
+        .to_string();
+    let manifest = include_str!("../Cargo.toml");
+    for (name, toml) in [
+        ("tui", manifest),
+        ("core", include_str!("../../core/Cargo.toml")),
+    ] {
+        let declared = toml
+            .lines()
+            .find_map(|l| l.strip_prefix("rust-version = \""))
+            .and_then(|l| l.strip_suffix('"'))
+            .unwrap_or_else(|| panic!("{name}/Cargo.toml declares no rust-version"));
+        assert_eq!(
+            declared, said,
+            "{name}/Cargo.toml rust-version vs the readme"
+        );
+    }
+}
