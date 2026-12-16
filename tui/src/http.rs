@@ -816,6 +816,10 @@ pub struct LiveStream {
     /// youtube: the channel (`UC…`), joinable when the row has no video id.
     #[serde(default)]
     pub channel_id: Option<String>,
+    /// youtube: the channel's bare `@handle` (no `@`), sent only when youtube gave it for that channel;
+    /// older servers do not send it.
+    #[serde(default)]
+    pub handle: Option<String>,
     #[serde(default)]
     pub platform_usernames: std::collections::HashMap<String, String>,
 }

@@ -89,10 +89,10 @@ pub(super) fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
             app.picker = None;
             app.mode = InputMode::Normal;
         }
-        picker::Action::Join(spec) => {
+        picker::Action::Join(spec, also) => {
             app.picker = None;
             app.mode = InputMode::Normal;
-            crate::openchan::open(app, &spec);
+            crate::openchan::open_row(app, &spec, &also);
         }
         picker::Action::Merge(spec) => {
             app.picker = None;

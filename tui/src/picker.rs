@@ -46,6 +46,9 @@ pub struct Entry {
     pub display: String,
     pub viewers: Option<u64>,
     pub info: String,
+    /// youtube: the other names this channel answers to (its channel id, its `@handle`), so a tab
+    /// already open under one of them is the tab this row opens. empty for twitch and kick.
+    pub also: Vec<String>,
 }
 
 impl Entry {
@@ -122,6 +125,10 @@ pub(crate) fn entry_of(s: &http::LiveStream) -> Option<Entry> {
         _ if s.username.is_empty() => s.platform.clone(),
         _ => s.username.clone(),
     };
+    let also = match platform {
+        Platform::Youtube => also_of(s, &name),
+        _ => Vec::new(),
+    };
     Some(Entry {
         section: Section::Top,
         platform,
@@ -129,7 +136,24 @@ pub(crate) fn entry_of(s: &http::LiveStream) -> Option<Entry> {
         display: one_line(&shown),
         viewers: Some(s.viewer_count),
         info: one_line(&info),
+        also,
     })
+}
+
+/// a youtube row's other tab names: its channel id (when the row joins by video) and its `@handle`.
+/// only a name a tab can hold; a "handle" shaped like a channel id is no handle.
+fn also_of(s: &http::LiveStream, name: &str) -> Vec<String> {
+    use heatsync_core::ytname;
+    let id = s
+        .channel_id
+        .iter()
+        .filter(|c| ytname::channel_id(c) && c.as_str() != name);
+    let handle = s.handle.as_deref().map(str::trim).and_then(|h| {
+        let h = h.strip_prefix('@').unwrap_or(h);
+        let at = format!("@{h}");
+        (!ytname::channel_id(h) && ytname::name(&at).as_deref() == Some(at.as_str())).then_some(at)
+    });
+    id.cloned().chain(handle).collect()
 }
 
 /// html's character references as text, in one pass (`&amp;lt;` is `&lt;`, never `<`); one that
@@ -279,6 +303,7 @@ pub fn assemble(
                         name: n,
                         viewers: None,
                         info: tr("picker.live").into(),
+                        also: Vec::new(),
                     },
                 },
             );
@@ -316,8 +341,9 @@ pub(crate) fn is_address(t: &str) -> bool {
 pub enum Action {
     None,
     Close,
-    /// join as a new tab (or focus it).
-    Join(String),
+    /// join as a new tab (or focus it): the spec, and the other names the same channel may already be
+    /// open under.
+    Join(String, Vec<String>),
     /// add as a merged sub of the current tab.
     Merge(String),
 }
@@ -377,13 +403,15 @@ impl Picker {
 
     /// what enter joins: a pasted channel address, else the highlighted row, else the typed text if
     /// it can be a channel spec. an address names its channel even when a stream title holds it too.
-    fn target(&self) -> Option<String> {
+    fn target(&self) -> Option<(String, Vec<String>)> {
         let t = self.filter.trim();
         if is_address(t) {
-            return Some(t.to_string());
+            return Some((t.to_string(), Vec::new()));
         }
-        self.selected()
-            .or_else(|| looks_like_spec(t).then(|| t.to_string()))
+        match self.visible().get(self.cursor) {
+            Some(e) => Some((e.spec(), e.also.clone())),
+            None => looks_like_spec(t).then(|| (t.to_string(), Vec::new())),
+        }
     }
 
     fn step(&mut self, delta: isize) -> Action {
@@ -403,9 +431,12 @@ impl Picker {
                 if k.modifiers
                     .intersects(KeyModifiers::SHIFT | KeyModifiers::ALT) =>
             {
-                self.target().map_or(Action::None, Action::Merge)
+                self.target()
+                    .map_or(Action::None, |(s, _)| Action::Merge(s))
             }
-            KeyCode::Enter => self.target().map_or(Action::None, Action::Join),
+            KeyCode::Enter => self
+                .target()
+                .map_or(Action::None, |(s, a)| Action::Join(s, a)),
             KeyCode::Down => self.step(1),
             KeyCode::Up => self.step(-1),
             KeyCode::Char('n') if ctrl => self.step(1),
@@ -609,6 +640,7 @@ mod tests {
             display: name.into(),
             viewers: Some(v),
             info: info.into(),
+            also: Vec::new(),
         }
     }
 
@@ -704,6 +736,77 @@ mod tests {
             yt(serde_json::json!({"videoId": "pgl", "channelId": uc})).as_deref(),
             Some(uc)
         );
+    }
+
+    fn yt_row(extra: serde_json::Value) -> http::LiveStream {
+        let mut v = serde_json::json!({"username": "u", "platform": "youtube", "viewerCount": 1});
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn a_youtube_row_carries_the_other_names_its_channel_answers_to() {
+        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let also = |extra: serde_json::Value| entry_of(&yt_row(extra)).unwrap().also;
+        let vid = "EnqVvJ6PExE";
+        // named by its video: the channel id and the handle (with its `@`, case as sent)
+        assert_eq!(
+            also(serde_json::json!({"videoId": vid, "channelId": uc, "handle": "Streamer"})),
+            [uc, "@Streamer"]
+        );
+        // named by its channel id: only the handle is another name
+        assert_eq!(
+            also(serde_json::json!({"videoId": "", "channelId": uc, "handle": "streamer"})),
+            ["@streamer"]
+        );
+        // no handle (an older server, or youtube gave none): the channel id alone
+        assert_eq!(
+            also(serde_json::json!({"videoId": vid, "channelId": uc})),
+            [uc]
+        );
+        assert!(also(serde_json::json!({"videoId": vid})).is_empty());
+        // a handle that is a channel id, or is no handle at all, is no name
+        for bad in [uc, "a b", "x/y", "", "@", "@@x"] {
+            assert_eq!(
+                also(serde_json::json!({"videoId": vid, "channelId": uc, "handle": bad})),
+                [uc],
+                "{bad:?}"
+            );
+        }
+        // twitch and kick rows carry nothing
+        for platform in ["twitch", "kick"] {
+            assert!(entry_of(&ls("xqc", platform, 1)).unwrap().also.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_live_row_parses_with_or_without_a_handle() {
+        let yt = yt_row(serde_json::json!({"channelId": "UClFe5TPbW1MVrOPpbNHTDoQ"}));
+        assert_eq!(yt.handle, None);
+        let yt = yt_row(serde_json::json!({"handle": "streamer"}));
+        assert_eq!(yt.handle.as_deref(), Some("streamer"));
+    }
+
+    #[test]
+    fn enter_on_a_youtube_row_hands_over_its_other_names() {
+        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let row = yt_row(
+            serde_json::json!({"videoId": "EnqVvJ6PExE", "channelId": uc, "handle": "streamer"}),
+        );
+        let f = Fetched {
+            entries: vec![entry_of(&row).unwrap()],
+            error: None,
+        };
+        let mut p = Picker::new(Some(f), false);
+        match p.key(k(KeyCode::Enter)) {
+            Action::Join(s, also) => {
+                assert_eq!(s, "yt:EnqVvJ6PExE");
+                assert_eq!(also, [uc, "@streamer"]);
+            }
+            _ => panic!("expected join"),
+        }
     }
 
     #[test]
@@ -802,13 +905,13 @@ mod tests {
         let mut p = picker();
         p.key(k(KeyCode::Down));
         match p.key(k(KeyCode::Enter)) {
-            Action::Join(s) => assert_eq!(s, "kick:absi"),
+            Action::Join(s, _) => assert_eq!(s, "kick:absi"),
             _ => panic!("expected join"),
         }
         let mut p = picker();
         type_str(&mut p, "vid");
         match p.key(k(KeyCode::Enter)) {
-            Action::Join(s) => assert_eq!(s, "yt:VID123"),
+            Action::Join(s, _) => assert_eq!(s, "yt:VID123"),
             _ => panic!("expected join"),
         }
     }
@@ -880,7 +983,7 @@ mod tests {
         p.filter = "https://www.twitch.tv/xqc".into();
         assert_eq!(p.visible().len(), 1, "the title matches");
         match p.key(k(KeyCode::Enter)) {
-            Action::Join(s) => assert_eq!(s, "https://www.twitch.tv/xqc"),
+            Action::Join(s, _) => assert_eq!(s, "https://www.twitch.tv/xqc"),
             _ => panic!("expected the address joined"),
         }
     }
@@ -891,7 +994,7 @@ mod tests {
         type_str(&mut p, "kick:someone_new");
         assert!(p.visible().is_empty());
         match p.key(k(KeyCode::Enter)) {
-            Action::Join(s) => assert_eq!(s, "kick:someone_new"),
+            Action::Join(s, _) => assert_eq!(s, "kick:someone_new"),
             _ => panic!("expected literal join"),
         }
         let mut p = picker();
