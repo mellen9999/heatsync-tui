@@ -2,6 +2,13 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.6 - 2026-12-16
+
+### packaging
+
+- the arch package builds again. 0.20.5 had a test that read a file from outside the crate, so the AUR build, which runs the tests from the crates.io download, stopped there; 0.20.5 was never pushed to the AUR. every other install of 0.20.5 was unaffected, and 0.20.6 changes nothing in the app itself
+- the tests now run from the packed crate before every release and in CI (`scripts/packaged-test.sh`)
+
 ## 0.20.5 - 2026-12-16
 
 ### privacy
