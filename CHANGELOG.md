@@ -2,7 +2,7 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
-## next
+## 0.20.5 - 2026-12-16
 
 ### privacy
 
