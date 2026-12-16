@@ -33,6 +33,8 @@ pub mod key;
 pub mod kickleg;
 pub mod law;
 pub mod layout;
+#[cfg(test)]
+mod ledger;
 pub mod links;
 pub mod localfollows;
 pub mod mark;
