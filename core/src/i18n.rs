@@ -141,15 +141,25 @@ pub fn current() -> &'static str {
     LOCALES[CUR.load(Ordering::Relaxed)]
 }
 
-/// the locale a setting picks: an explicit code/locale string wins, "auto"/""
-/// uses `detected` (the os locale). unknown → english.
+/// the languages a person has read and signed off — the same rule as the website and the browser extension
+/// (`REVIEWED_LOCALES` in the site's `shared/locale.ts`). the automatic pick only follows the computer's language
+/// into one of these; every other language shows english until it lands here. english alone today.
+pub const REVIEWED: [&str; 1] = ["en"];
+
+/// the locale a setting picks: an explicit code/locale string always wins, "auto"/""
+/// follows `detected` (the os locale) only into a reviewed language, else english.
+/// unknown → english.
 pub fn pick(setting: &str, detected: &str) -> &'static str {
-    let want = if setting.trim().is_empty() || setting.trim().eq_ignore_ascii_case("auto") {
-        detected
-    } else {
-        setting
-    };
-    resolve(want)
+    pick_with(setting, detected, &REVIEWED)
+}
+
+fn pick_with(setting: &str, detected: &str, reviewed: &[&str]) -> &'static str {
+    let setting = setting.trim();
+    if setting.is_empty() || setting.eq_ignore_ascii_case("auto") {
+        let lc = resolve(detected);
+        return if reviewed.contains(&lc) { lc } else { "en" };
+    }
+    resolve(setting)
 }
 
 /// make `pick(setting, detected)` the active locale.
@@ -580,14 +590,46 @@ mod tests {
     }
 
     #[test]
-    fn override_wins_and_auto_uses_detected() {
+    fn a_picked_language_always_wins() {
         assert_eq!(pick("de", "ja_JP"), "de");
-        assert_eq!(pick("auto", "ja_JP.UTF-8"), "ja");
-        assert_eq!(pick("AUTO", "ja"), "ja");
-        assert_eq!(pick("", "zh_TW"), "zh_TW");
+        assert_eq!(pick("de", ""), "de");
         assert_eq!(pick("pt_PT", "pt_BR"), "pt_PT");
+        assert_eq!(
+            pick("ja_JP.UTF-8", "en_US"),
+            "ja",
+            "a picked value still maps like an os tag"
+        );
         assert_eq!(pick("klingon", "ja"), "en");
-        assert_eq!(pick("auto", ""), "en");
+    }
+
+    #[test]
+    fn the_computers_language_is_followed_only_into_a_reviewed_one() {
+        for auto in ["auto", "AUTO", "", "  "] {
+            assert_eq!(
+                pick(auto, "ja_JP.UTF-8"),
+                "en",
+                "{auto:?}: unreviewed → english"
+            );
+            assert_eq!(pick(auto, "zh_TW"), "en");
+            assert_eq!(pick(auto, "de_DE"), "en");
+            assert_eq!(pick(auto, "en_GB.UTF-8"), "en");
+            assert_eq!(pick(auto, ""), "en");
+        }
+        assert_eq!(REVIEWED, ["en"], "english alone, like the site");
+        assert!(REVIEWED.iter().all(|l| LOCALES.contains(l)));
+    }
+
+    #[test]
+    fn a_language_added_to_the_reviewed_list_is_followed_again() {
+        let list = ["en", "de", "zh_TW"];
+        assert_eq!(pick_with("auto", "de_DE.UTF-8", &list), "de");
+        assert_eq!(pick_with("", "zh-Hant-HK", &list), "zh_TW");
+        assert_eq!(pick_with("auto", "ja_JP", &list), "en", "still unreviewed");
+        assert_eq!(
+            pick_with("ja", "de_DE", &list),
+            "ja",
+            "picked, unreviewed: honoured"
+        );
     }
 
     #[test]

@@ -109,7 +109,7 @@ heatsync-tui login                             # pair this terminal with your he
 heatsync-tui --mock                            # offline demo: fake chat, no network
 ```
 
-your open channels and settings persist in `~/.config/heatsync/config` (windows: `%APPDATA%\heatsync\config`). it speaks the site's languages and follows your system's; `heatsync-tui lang` shows and sets it.
+your open channels and settings persist in `~/.config/heatsync/config` (windows: `%APPDATA%\heatsync\config`). it speaks the site's languages. like the site, it shows english until a language has been read over by a person, unless you pick one: `heatsync-tui lang` shows and sets it.
 
 ## where emotes draw as pictures
 
