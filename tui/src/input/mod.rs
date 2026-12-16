@@ -115,6 +115,15 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c') {
         return Flow::Quit;
     }
+    // the shell's own key for "put this in the background": raw mode hands it to us as a key
+    if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('z') {
+        crate::intr::ask_stop();
+        return Flow::Continue;
+    }
+    if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('l') {
+        crate::intr::ask_redraw();
+        return Flow::Continue;
+    }
     match app.mode {
         // the composer is a vi line editor: it owns insert vs normal, and only
         // tells us when the line should be sent or put away.

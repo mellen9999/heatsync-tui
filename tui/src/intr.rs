@@ -70,6 +70,51 @@ extern "C" fn on_term(sig: libc::c_int) {
     }
 }
 
+/// SIGTSTP (`kill -TSTP`, a job-control stop sent from another window): while the ui is up it only asks
+/// the loop to suspend (`suspend.rs`), so the terminal is given back before the process stops. any other
+/// time the handler is not installed and the stop is the usual one.
+#[cfg(unix)]
+extern "C" fn on_tstp(_: libc::c_int) {
+    STOP.store(true, Ordering::SeqCst);
+}
+
+/// set when a suspend was asked for (the signal above, or ctrl-z at the keyboard).
+static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// a suspend is wanted: ctrl-z on the keyboard. raw mode turns it into a key, so the terminal never sends
+/// the signal itself. nowhere but unix has a job to stop.
+pub fn ask_stop() {
+    #[cfg(unix)]
+    STOP.store(true, Ordering::SeqCst);
+}
+
+/// set when the whole screen is to be drawn again from nothing (ctrl-l).
+static REDRAW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// a full repaint is wanted: ctrl-l, the key every terminal program answers when the screen was
+/// written over (a `write` from another user, a stray `cat`), which a diffing draw never repairs.
+pub fn ask_redraw() {
+    REDRAW.store(true, Ordering::SeqCst);
+}
+
+/// true once, after a full repaint was asked for.
+pub fn redraw_asked() -> bool {
+    REDRAW.swap(false, Ordering::SeqCst)
+}
+
+/// true once, after a suspend was asked for.
+pub fn stop_asked() -> bool {
+    STOP.swap(false, Ordering::SeqCst)
+}
+
+/// the stop signal asks (see above) from here until `plain_phase`; also how it is put back after a resume.
+pub fn stop_handler_on() {
+    #[cfg(unix)]
+    unsafe {
+        libc::signal(libc::SIGTSTP, on_tstp as *const () as usize);
+    }
+}
+
 /// call once at startup.
 pub fn install() {
     #[cfg(unix)]
@@ -90,6 +135,32 @@ pub fn quiet_pipe() {
     }
 }
 
+/// a command that only prints, when what it prints to cannot take it (a full disk, `> /dev/full`): one
+/// line on stderr and exit 1, as other tools do, not a panic with a note about backtraces. `println!`
+/// ends in a panic on any write error but a broken pipe, so the panic is caught where it is said.
+pub fn quiet_write_errors() {
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        match info
+            .payload_as_str()
+            .and_then(|m| m.strip_prefix("failed printing to "))
+        {
+            Some(why) => {
+                // stderr may be the closed one too: nothing more to say then
+                let _ = std::io::Write::write_fmt(
+                    &mut std::io::stderr(),
+                    format_args!(
+                        "heatsync-tui: write error: {}\n",
+                        why.split_once(": ").map_or(why, |p| p.1)
+                    ),
+                );
+                std::process::exit(1);
+            }
+            None => prev(info),
+        }
+    }));
+}
+
 pub fn login_phase() {
     STATE.store(LOGIN, Ordering::SeqCst);
 }
@@ -101,11 +172,13 @@ pub fn plain_phase() {
     #[cfg(unix)]
     unsafe {
         libc::alarm(0);
+        libc::signal(libc::SIGTSTP, libc::SIG_DFL);
     }
 }
 
 pub fn tui_phase() {
     STATE.store(TUI, Ordering::SeqCst);
+    stop_handler_on();
 }
 
 /// true once a SIGINT arrived while the ui was up.

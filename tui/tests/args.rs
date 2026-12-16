@@ -1,0 +1,66 @@
+//! what the program says to an option it was never given, before it opens anything. runs the real
+//! binary with its output piped, so a run that wrongly went on to open the chat would stop at the
+//! "not a terminal" line instead (exit 1), and a typo is told from that.
+
+use std::process::{Command, Stdio};
+
+fn run(args: &[&str]) -> (Option<i32>, String, String) {
+    let home = std::env::temp_dir().join(format!("hs-args-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_heatsync-tui"))
+        .args(args)
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn an_option_that_does_not_exist_is_refused_by_name() {
+    for bad in ["--verison", "-x", "--bogus"] {
+        let (code, _, err) = run(&[bad]);
+        assert_eq!(code, Some(2), "{bad}: {err}");
+        assert!(err.contains(bad), "{bad}: {err}");
+        assert!(!err.contains("not a terminal"), "{bad}: {err}");
+    }
+    // beside a channel too
+    let (code, _, err) = run(&["xqc", "--bogus"]);
+    assert_eq!(code, Some(2), "{err}");
+}
+
+#[test]
+fn help_and_version_answer_beside_a_channel() {
+    let (code, out, _) = run(&["xqc", "--help"]);
+    assert_eq!(code, Some(0));
+    assert!(out.contains("USAGE"), "{out}");
+    let (code, out, _) = run(&["xqc", "-V"]);
+    assert_eq!(code, Some(0));
+    assert!(out.starts_with("heatsync-tui "), "{out}");
+}
+
+#[test]
+fn the_demo_flag_is_not_an_unknown_option() {
+    let (code, _, err) = run(&["--mock"]);
+    // no terminal here: it got as far as asking for one
+    assert_eq!(code, Some(1), "{err}");
+    assert!(err.contains("not a terminal"), "{err}");
+}
+
+#[test]
+fn help_after_a_command_is_the_usage_and_runs_nothing() {
+    for cmd in [
+        "update", "search", "log", "login", "logout", "lang", "top", "status", "probe",
+    ] {
+        for flag in ["--help", "-h"] {
+            let (code, out, err) = run(&[cmd, flag]);
+            assert_eq!(code, Some(0), "{cmd} {flag}: {err}");
+            assert!(out.contains("USAGE"), "{cmd} {flag}: {out} {err}");
+        }
+    }
+}

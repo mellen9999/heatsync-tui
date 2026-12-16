@@ -103,6 +103,7 @@ mod social;
 mod special;
 mod streamrow;
 mod stv;
+mod suspend;
 mod tablabel;
 mod tablink;
 mod tablist;
@@ -171,6 +172,16 @@ fn main() -> io::Result<()> {
     ];
     if first.is_some_and(|a| prints.contains(&a)) {
         intr::quiet_pipe();
+        intr::quiet_write_errors();
+    }
+    // `<command> --help` is the usage, never the command run with "--help" for its argument: `update --help`
+    // went and looked for a new version (and would have replaced the program with it), `search --help`
+    // searched the archive for the word
+    if first.is_some_and(|a| prints.contains(&a) || matches!(a, "login" | "logout"))
+        && args[1..].iter().any(|a| a == "-h" || a == "--help")
+    {
+        print!("{}", tr("input.main_usage"));
+        return Ok(());
     }
     match first {
         Some("log") => return cli::log(&args[1..]),
@@ -253,6 +264,21 @@ fn chat(args: &[String]) -> io::Result<()> {
         }
     }
     let _tmux_back = TmuxBack;
+    // an option nobody defined is said and nothing opens: a typo (`--verison`) used to be dropped and the
+    // saved rooms opened as if nothing was wrong. the two every program answers work beside a channel too
+    if let Some(bad) = args.iter().find(|a| a.starts_with('-') && *a != "--mock") {
+        match bad.as_str() {
+            "-h" | "--help" => print!("{}", tr("input.main_usage")),
+            "-V" | "--version" => {
+                println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
+            }
+            _ => {
+                eprintln!("{}", trf("open.bad", &[("name", bad)]));
+                std::process::exit(2);
+            }
+        }
+        return Ok(());
+    }
     // Starting the TUI needs a terminal. Say so plainly instead of panicking
     // out of ratatui's init with `Os { code: 6 }`, which is what a pipe, a cron
     // job or a CI step would otherwise get.
@@ -1110,6 +1136,21 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         }
         if intr::requested() {
             return Ok(());
+        }
+        // ctrl-z, or a stop sent from outside: the shell gets its terminal for as long as we are stopped
+        let stopped = intr::stop_asked();
+        if stopped {
+            suspend::now(app.mouse);
+        }
+        // and ctrl-l: nothing on the screen is trusted, every cell and picture is written again
+        if intr::redraw_asked() || stopped {
+            terminal.clear()?;
+            if let Some(store) = &app.store {
+                store.forget_shown();
+            }
+            scroller = scroll::Scroller::default();
+            woke = true;
+            continue;
         }
         if event::poll(wait.min(sched::POLL))? {
             woke = true;

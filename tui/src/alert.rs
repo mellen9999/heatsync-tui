@@ -354,11 +354,7 @@ fn pushed() -> bool {
 
 /// ask the terminal to report focus and to hand over a paste whole, and make sure a panic gives that (and a flashed title) back.
 pub fn enable_focus() {
-    let _ = crossterm::execute!(
-        std::io::stdout(),
-        crossterm::event::EnableFocusChange,
-        crossterm::event::EnableBracketedPaste
-    );
+    enable_reports();
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         restore_terminal();
@@ -366,6 +362,15 @@ pub fn enable_focus() {
         // last: the terminal is whole again before tmux is asked anything
         crate::emote::tmuxpass::restore();
     }));
+}
+
+/// focus reports and bracketed paste on (again, after a resume: no second panic hook).
+pub fn enable_reports() {
+    let _ = crossterm::execute!(
+        std::io::stdout(),
+        crossterm::event::EnableFocusChange,
+        crossterm::event::EnableBracketedPaste
+    );
 }
 
 /// the words `A` says for the new state.

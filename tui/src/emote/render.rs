@@ -689,6 +689,11 @@ impl EmoteStore {
         self.proto == ProtocolType::Sixel && self.sync_ok()
     }
 
+    /// the screen was cleared under us: every picture is written again by the next frame.
+    pub fn forget_shown(&self) {
+        self.blit.borrow_mut().forget_shown();
+    }
+
     /// the terminal scrolled rows `top..top+h` up by `k` (see blit.rs).
     pub fn shift_blits(&self, top: u16, h: u16, k: u16) -> Option<Vec<Rect>> {
         self.blit.borrow_mut().shift_up(top, h, k)

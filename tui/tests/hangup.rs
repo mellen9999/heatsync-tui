@@ -233,6 +233,77 @@ fn a_kill_on_a_live_terminal_leaves_through_the_normal_exit() {
     );
 }
 
+/// leaving the screen and taking it back: what a suspend and a resume do to the terminal. a test's
+/// terminal has no shell holding the job, so the kernel drops the stop itself (an orphaned process
+/// group is never stopped) and the program runs straight on: what is seen is the whole dance.
+fn suspend_gives_and_takes_the_screen(ask: impl Fn(&Child, &OwnedFd)) {
+    let (master, slave) = pty();
+    let mut child = start(slave, "suspend");
+    let seen = drain_until(&master, UP, |s| has(s, ALT_ON));
+    assert!(has(&seen, ALT_ON), "the ui never came up");
+    ask(&child, &master);
+    let after = drain_until(&master, UP, |s| {
+        s.windows(8)
+            .position(|w| w == b"\x1b[?1049l")
+            .is_some_and(|at| has(&s[at..], ALT_ON))
+    });
+    let at = after.windows(8).position(|w| w == b"\x1b[?1049l");
+    let back = at.is_some_and(|at| has(&after[at..], ALT_ON));
+    let mut tail = Vec::new();
+    // and it still takes keys: `q` leaves
+    unsafe { libc::write(master.as_raw_fd(), b"q".as_ptr().cast(), 1) };
+    let gone = gone_while_read(&master, &mut child, Duration::from_secs(6), &mut tail);
+    drop(master);
+    if !gone {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    assert!(
+        at.is_some(),
+        "the screen was not given back for the suspend"
+    );
+    assert!(back, "the screen was not taken again after the suspend");
+    assert!(gone, "a key did nothing after the resume");
+}
+
+#[test]
+fn a_stop_signal_gives_the_terminal_back_and_a_resume_takes_it_again() {
+    suspend_gives_and_takes_the_screen(|child, _| unsafe {
+        libc::kill(child.id() as libc::pid_t, libc::SIGTSTP);
+    });
+}
+
+#[test]
+fn ctrl_z_suspends_the_way_a_shell_expects() {
+    suspend_gives_and_takes_the_screen(|_, master| unsafe {
+        libc::write(master.as_raw_fd(), b"\x1a".as_ptr().cast(), 1);
+    });
+}
+
+/// ctrl-l: the screen is wiped and drawn again from nothing. a draw that only writes what changed never
+/// repairs text something else wrote over it.
+#[test]
+fn ctrl_l_wipes_the_screen_and_draws_it_again() {
+    let (master, slave) = pty();
+    let mut child = start(slave, "ctrl-l");
+    let seen = drain_until(&master, UP, |s| has(s, ALT_ON));
+    assert!(has(&seen, ALT_ON), "the ui never came up");
+    // let the first frames land, then see that a quiet moment writes no wipe
+    let _ = drain(&master, Duration::from_millis(800));
+    unsafe { libc::write(master.as_raw_fd(), b"\x0c".as_ptr().cast(), 1) };
+    let after = drain_until(&master, UP, |s| has(s, b"\x1b[2J"));
+    unsafe { libc::write(master.as_raw_fd(), b"q".as_ptr().cast(), 1) };
+    let mut tail = Vec::new();
+    let gone = gone_while_read(&master, &mut child, Duration::from_secs(6), &mut tail);
+    drop(master);
+    if !gone {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    assert!(has(&after, b"\x1b[2J"), "ctrl-l wiped nothing");
+    assert!(gone, "the program did not leave on q");
+}
+
 /// `--mock` is offline: in a namespace with no network (not even a loopback that is up) it starts,
 /// draws its rooms and stays up. skipped where the machine does not allow a user namespace.
 #[test]

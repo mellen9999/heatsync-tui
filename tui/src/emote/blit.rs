@@ -100,6 +100,11 @@ impl Blitter {
         self.written.dedup();
     }
 
+    /// the screen was cleared under us (a suspend and a resume): nothing is on it, whatever was written before.
+    pub fn forget_shown(&mut self) {
+        self.last.clear();
+    }
+
     /// what the terminal shows now: each picture's rect, emote, plate and cell colour.
     pub fn shown(&self) -> Vec<(Rect, String, bool, Color)> {
         self.last
@@ -173,6 +178,19 @@ mod tests {
             b.push(*rect, key, *idx, false);
         }
         b.take_emits(A).iter().map(|q| q.in_place).collect()
+    }
+
+    #[test]
+    fn a_cleared_screen_has_every_picture_written_again() {
+        let mut b = Blitter::default();
+        assert_eq!(frame(&mut b, A, &[(r(1, 1), "k", 0)]), 1, "first time");
+        assert_eq!(frame(&mut b, A, &[(r(1, 1), "k", 0)]), 0, "already shown");
+        b.forget_shown();
+        assert_eq!(
+            frame(&mut b, A, &[(r(1, 1), "k", 0)]),
+            1,
+            "the suspend wiped it, so it is drawn again"
+        );
     }
 
     #[test]
