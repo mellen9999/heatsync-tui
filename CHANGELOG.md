@@ -8,6 +8,10 @@ what changed in each release, newest first. the release workflow copies the sect
 
 - the app now follows your computer's language only into a language a person has read over, like the website and the browser extension. today that is english alone, so a computer set to another language shows english until that language is signed off. a language you pick yourself (`heatsync-tui lang de`, or the language row in settings) is always used
 
+### keys
+
+- the key row at the bottom says `s settings`, not `s cfg`. the key is the same. an 80 column terminal still shows every hint; narrower, `q quit` goes first, then `s settings`
+
 ### licences
 
 - `heatsync-tui --licenses` prints the licences of the open-source code inside the app. the same list, `tui/THIRD-PARTY-NOTICES.txt`, is in the repo and beside LICENSE in every `.deb`, `.rpm`, `.apk` and arch package

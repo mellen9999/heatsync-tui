@@ -138,7 +138,7 @@ draw.h_reorder	0e372948	33c16ab7
 draw.h_reply	29931627	a4dcc1bc
 draw.h_say	c91c7e60	2ae56c06
 draw.h_scroll	dd4ec22c	86e5cc6e
-draw.h_settings	1776b561	e65540eb
+draw.h_settings	68067b08	e65540eb
 draw.h_thread	a2026671	2da648fb
 draw.h_yank	7436a488	67dd2725
 draw.hint_channel	d53b9f25	80006d99
