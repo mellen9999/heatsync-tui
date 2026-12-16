@@ -363,7 +363,7 @@ pub(crate) fn line(rng: &mut Rng, room: &Room, on: Option<Platform>, ch: &Channe
 
 pub(crate) fn to_viewer(rng: &mut Rng, ch: &Channel) -> Message {
     let user = rng.pick(&HANDLES[..8]);
-    let mut m = plain(ch.platform, user, rng.pick(TO_VIEWER));
+    let mut m = plain(ch.platform, user, *rng.pick(TO_VIEWER));
     m.badges = vec![Badge::new(BadgeKind::Moderator)];
     m
 }
