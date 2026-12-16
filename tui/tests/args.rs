@@ -77,3 +77,34 @@ fn licenses_prints_the_notices_file_and_is_in_the_usage() {
     let (_, usage, _) = run(&["--help"]);
     assert!(usage.contains("--licenses"), "{usage}");
 }
+
+/// `heatsync-tui --licenses | head -1`: the reader goes away long before 240KB are written. that is a
+/// normal end (exit 0, nothing on stderr), not a panic about a broken pipe.
+#[test]
+fn licenses_ends_quietly_when_the_reader_stops_early() {
+    use std::io::{BufRead, BufReader};
+    let home = std::env::temp_dir().join(format!("hs-lic-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    for args in [&["--licenses"][..], &["xqc", "--licenses"]] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_heatsync-tui"))
+            .args(args)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join("config"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut first = String::new();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut first)
+            .unwrap();
+        assert!(first.starts_with("third-party notices"), "{first}");
+        // the reader (and its end of the pipe) is dropped here, with most of the file still unwritten
+        let out = child.wait_with_output().unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!err.contains("panicked"), "{args:?}: {err}");
+        assert!(out.status.success(), "{args:?}: {:?} {err}", out.status);
+        assert!(err.is_empty(), "{args:?}: {err}");
+    }
+}

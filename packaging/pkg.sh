@@ -83,8 +83,8 @@ build() {
   work=$(mktemp -d)
   printf '%s\n' "$fmt" > "$work/package"
   git show "$ref:LICENSE" > "$work/LICENSE"
-  git show "$ref:THIRD-PARTY-NOTICES.txt" > "$work/THIRD-PARTY-NOTICES.txt" \
-    || fail "$tag has no THIRD-PARTY-NOTICES.txt: packages are built from tags that carry it"
+  git show "$ref:tui/THIRD-PARTY-NOTICES.txt" > "$work/THIRD-PARTY-NOTICES.txt" \
+    || fail "$tag has no tui/THIRD-PARTY-NOTICES.txt: packages are built from tags that carry it"
   # the glibc the binary needs is the newest symbol version it names (a static build names none)
   glibc=$(readelf --version-info "$out/$3" | grep -o 'GLIBC_[0-9][0-9.]*' | sort -uV | tail -n1 | cut -c7-)
   PKG_ARCH=$2 PKG_VERSION=$ver PKG_RELEASE=${PKG_RELEASE:-1} PKG_BIN=$out/$3 PKG_MARKER=$work/package PKG_LICENSE=$work/LICENSE PKG_NOTICES=$work/THIRD-PARTY-NOTICES.txt PKG_GLIBC=${glibc:-2.17} \

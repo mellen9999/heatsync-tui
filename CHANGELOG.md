@@ -10,7 +10,7 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### licences
 
-- `heatsync-tui --licenses` prints the licences of the open-source code inside the app. the same list, `THIRD-PARTY-NOTICES.txt`, sits beside LICENSE in the repo and in every `.deb`, `.rpm`, `.apk` and arch package
+- `heatsync-tui --licenses` prints the licences of the open-source code inside the app. the same list, `tui/THIRD-PARTY-NOTICES.txt`, is in the repo and beside LICENSE in every `.deb`, `.rpm`, `.apk` and arch package
 
 ## 0.20.4 - 2026-12-15
 

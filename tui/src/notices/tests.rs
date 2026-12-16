@@ -47,18 +47,6 @@ fn the_list_is_every_registry_package_in_the_lock_file() {
 }
 
 #[test]
-fn the_two_copies_are_one_file() {
-    if !in_workspace() {
-        return;
-    }
-    let top = std::fs::read_to_string(root().join("THIRD-PARTY-NOTICES.txt")).expect("root copy");
-    assert!(
-        top == TEXT,
-        "the copy at the repo root differs from tui/'s. regenerate both: {REGEN}"
-    );
-}
-
-#[test]
 fn the_file_carries_texts_and_no_machine_or_version() {
     assert!(TEXT.contains("== licence texts =="));
     assert!(TEXT.contains("Permission is hereby granted, free of charge"));
@@ -84,7 +72,7 @@ fn the_parsers_read_the_lists() {
     assert_eq!(listed(file), want);
 }
 
-/// `HS_NOTICES=write cargo test -p heatsync-tui notices` rewrites both copies; `HS_NOTICES=check` only
+/// `HS_NOTICES=write cargo test -p heatsync-tui notices` rewrites the file; `HS_NOTICES=check` only
 /// compares what it would write (to prove the output is the same every time). plain runs do nothing here.
 #[test]
 fn regenerate_the_file_on_request() {
@@ -94,10 +82,8 @@ fn regenerate_the_file_on_request() {
     }
     let made = gen::make(root());
     if mode == "write" {
-        std::fs::write(root().join("THIRD-PARTY-NOTICES.txt"), &made.text)
-            .expect("write root copy");
         std::fs::write(root().join("tui/THIRD-PARTY-NOTICES.txt"), &made.text)
-            .expect("write tui copy");
+            .expect("write the notices file");
         eprintln!(
             "notices: {} bytes, {} packages, {} texts, {} with no licence file: {:?}",
             made.text.len(),

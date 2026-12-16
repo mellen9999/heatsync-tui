@@ -189,4 +189,4 @@ cargo test --workspace
 
 MIT
 
-the licences of the open-source code inside it: `heatsync-tui --licenses`, or `THIRD-PARTY-NOTICES.txt` (in this repo and beside LICENSE in every package).
+the licences of the open-source code inside it: `heatsync-tui --licenses`, or the file `tui/THIRD-PARTY-NOTICES.txt` (it is also beside LICENSE in every package).

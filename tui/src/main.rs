@@ -168,7 +168,6 @@ fn main() -> io::Result<()> {
         "update",
         "--version",
         "-V",
-        "--licenses",
         "--help",
         "-h",
         "help",
@@ -248,7 +247,7 @@ fn main() -> io::Result<()> {
             return Ok(());
         }
         Some("--licenses") => {
-            print!("{}", notices::TEXT);
+            notices::print();
             return Ok(());
         }
         Some("--help") | Some("-h") | Some("help") => {
@@ -279,7 +278,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             "-V" | "--version" => {
                 println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))
             }
-            "--licenses" => print!("{}", notices::TEXT),
+            "--licenses" => notices::print(),
             _ => {
                 eprintln!("{}", trf("open.bad", &[("name", bad)]));
                 std::process::exit(2);
