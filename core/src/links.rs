@@ -65,7 +65,28 @@ pub fn find(body: &str) -> Vec<Link> {
     pass(body, &mut out, defang, true);
     pass(body, &mut out, bare, false);
     out.sort_by_key(|l| l.range.start);
+    out.retain(|l| !has_override(word_of(body, &l.range)));
     out
+}
+
+// the word a link sits in, whitespace to whitespace
+fn word_of<'a>(body: &'a str, r: &Range<usize>) -> &'a str {
+    let from = body[..r.start]
+        .char_indices()
+        .rev()
+        .find(|(_, c)| c.is_whitespace())
+        .map_or(0, |(i, c)| i + c.len_utf8());
+    let to = body[r.end..]
+        .find(char::is_whitespace)
+        .map_or(body.len(), |i| r.end + i);
+    &body[from..to]
+}
+
+// a direction override or isolate: drawn, it reorders the address the reader sees against the one that opens, so
+// the word stays text (the ext and the site hold the same rule)
+fn has_override(w: &str) -> bool {
+    w.chars()
+        .any(|c| matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
 }
 
 fn add(out: &mut Vec<Link>, range: Range<usize>, url: String) {
@@ -429,6 +450,33 @@ fn defang(t: &str, i: usize) -> Hit {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // an override anywhere in the word a link sits in makes the word text: shown, it reads as another address than the one it opens
+    #[test]
+    fn a_word_with_an_override_in_it_is_text_not_a_link() {
+        for s in [
+            "https://evil.example/\u{202e}gpj.exe",
+            "pasteboard.co/\u{202e}gpj.exe",
+            "heatsync.org/\u{202e}gpj.exe",
+            "example (dot) com/\u{2067}x",
+            "r/pla\u{202e}ce",
+            "watch?v=dQw4w9WgXcQ\u{202e}",
+            "\u{202e}heatsync.org",
+        ] {
+            assert!(find(&format!("go {s} now")).is_empty(), "{s:?}");
+        }
+    }
+
+    // honest lines in other scripts, and plain links beside an override word, are as they were
+    #[test]
+    fn honest_text_and_other_words_keep_their_links() {
+        let body =
+            "مرحبا heatsync.org/x שלום สวัสดี नमस्ते 😀 pasteboard.co/\u{202e}a https://heatsync.org/y";
+        let g = find(body);
+        let shown: Vec<&str> = g.iter().map(|l| &body[l.range.clone()]).collect();
+        assert_eq!(shown, ["heatsync.org/x", "https://heatsync.org/y"]);
+        assert!(find("مرحبا بالعالم שלום עולם สวัสดีชาวโลก").is_empty());
+    }
 
     // (shown text, target) of every link in the line
     fn got(body: &str) -> Vec<(&str, String)> {
