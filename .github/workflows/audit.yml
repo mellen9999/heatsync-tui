@@ -1,0 +1,22 @@
+name: audit
+
+# the crates in Cargo.lock against the advisory database, once a week and on demand. ci.yml asks the same
+# question on every push; this one catches an advisory published while nothing was being pushed
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/audit.sh

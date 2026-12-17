@@ -43,3 +43,13 @@ jobs:
 
       - run: cargo build --release --locked
 
+  # a crate in the lock with a known vulnerability fails here, before a release is cut from it. the weekly
+  # run of the same script is audit.yml: advisories come out between commits too
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/audit.sh
