@@ -2,6 +2,15 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.8 - 2026-12-17
+
+### fixes
+
+- tab puts one space after the emote or name it picked, so the next word does not run into it (`PogUgg`). tab again swaps the pick and keeps the space
+- in tmux 3.4 and newer, which keeps sixel pictures itself, a moving emote jumped back a frame every time a line of chat arrived: tmux drew its own older copy over the animation and it stayed until the next frame. the app now draws the current frame again right behind tmux. what is left: tmux's own status line refresh shows its copy for one frame
+- the bottom row said `live` on every tab once chat was connected, which read as "this stream is live". connected is now the green dot and the channel count; a feed that is not there yet still gets its word
+- `heatsync-tui status` with no heatsync login said only that. it names all three logins (heatsync, twitch, kick): who is logged in, and the command that logs each in or out
+
 ## 0.20.7 - 2026-12-17
 
 ### security
