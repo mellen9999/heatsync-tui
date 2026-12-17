@@ -2,6 +2,20 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.7 - 2026-12-17
+
+### security
+
+- `heatsync-tui update` installs nothing unless the release is signed with the heatsync release key. before, it checked the download against the release's own `SHA256SUMS`: that says the file is the one on the release page, not that the page is ours. the signature covers the version as well, so an older signed release cannot stand in for a newer one. the check starts with updates made by this version; 0.20.6 and older had none to make
+- a release whose signature is not up yet (it is added a few minutes after a release) says so and to try again later, and changes nothing
+- the crates the app is built from are checked against the RustSec advisory database on every change, every week, and before a release (`scripts/audit.sh`)
+
+### command line
+
+- `heatsync-tui log`, `search` and `top` called the program `heatsync` in their usage line, in every language. they say `heatsync-tui`
+- an option the program does not know (`--verison`) shows the usage under the error, not the error alone
+- in a terminal that cannot draw (`TERM=dumb`) the program says so in one line and exits, as it does when its output is piped
+
 ## 0.20.6 - 2026-12-16
 
 ### packaging
