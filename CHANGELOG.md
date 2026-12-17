@@ -2,6 +2,21 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.9 - 2026-12-17
+
+### emotes
+
+- tab searches every emote heatsync knows (7tv, bttv, ffz), as the site, the extension and the desktop app do. `4shr` + tab is `4Shrug` in a room that does not have it. what the room, you and the globals have still comes first; finds follow, your spelling then the most carried, and join the `L` list too
+- a find you send draws as a picture for other heatsync apps: with a twitch or kick login it rides the line's emote picks, with a heatsync login it is added to your emotes
+- the word you press tab on goes to heatsync.org with no login attached. nothing is asked while you type. `emote_search=off` (or `s` in the app) stops it
+- finds follow the same content rule as every emote in the terminal: a flagged one is never offered
+
+### said plainly
+
+- the readme's privacy list names 7tv's live feed: with a twitch tab open the app tells 7tv which twitch rooms are open, to draw chatters' own 7tv emotes (`personal_emotes=off` stops it). it had said the app only talks to heatsync.org, the chat platforms and image servers. it also says a code login sends this machine's name
+- `--help` and the arch package no longer call it heat-sorted: tabs stay in the order you open them
+- the readme says mod tools are for twitch rooms, that `v` `d` is a mod's delete, and which of your account's things are kept in step both ways (follows, mutes, no-pings) and which are only read (blocks, ten settings)
+
 ## 0.20.8 - 2026-12-17
 
 ### fixes
