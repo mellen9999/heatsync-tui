@@ -1336,11 +1336,13 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         return;
     }
 
+    // the state is the dot's colour. a word goes with it only when the feed is not the real one, connected:
+    // connected needs none, and the word that stood here ("live") read as "this stream is live"
     let (dot, dot_color, state) = match &app.feed {
         Feed::Mock(_) => ("\u{25cb} ", palette::DIM, tr("draw.state_mock")),
         Feed::Live {
             connected: true, ..
-        } => ("\u{25cf} ", palette::LIVE, tr("draw.state_live")),
+        } => ("\u{25cf} ", palette::LIVE, ""),
         Feed::Live {
             connected: false, ..
         } => ("\u{25cf} ", palette::WARN, tr("draw.state_connecting")),
@@ -1499,13 +1501,13 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         ));
     }
     spans.push(Span::styled(dot, dot_color));
-    spans.push(Span::styled(
-        trf(
-            "draw.footer_state",
-            &[("state", state), ("n", &n.to_string())],
-        ),
-        palette::DIM,
-    ));
+    let n = n.to_string();
+    let words = if state.is_empty() {
+        trf("draw.footer_count", &[("n", &n)])
+    } else {
+        trf("draw.footer_state", &[("state", state), ("n", &n)])
+    };
+    spans.push(Span::styled(words, palette::DIM));
     let at = spans.len() - 1;
     // a row too wide for the area gives up the channel count before any key hint: the state's word and
     // its dot stay, and once short it stays short for this draw. when even the essentials do not fit
@@ -1515,7 +1517,16 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     {
         spans[at] = Span::styled(state, palette::DIM);
     }
-    put(f, area, fit_footer(spans, note, at, area.width));
+    let whole = spans.len();
+    let mut spans = fit_footer(spans, note, at, area.width);
+    // a note cut short there can leave room for the essentials and still not for every hint: the count
+    // goes before a hint does here too (`whole`: nothing was taken out, so the state is still at `at`)
+    if spans.len() == whole
+        && spans.iter().map(|s| s.content.width()).sum::<usize>() > area.width as usize
+    {
+        spans[at] = Span::styled(state, palette::DIM);
+    }
+    put(f, area, spans);
 }
 
 #[cfg(test)]

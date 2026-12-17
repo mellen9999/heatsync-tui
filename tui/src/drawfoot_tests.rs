@@ -260,6 +260,35 @@ fn the_box_tag_numbers_a_platform_the_tab_holds_twice_and_names_where_the_line_g
     assert!(row(&b, 80).contains("xqc·tw "), "{}", row(&b, 80));
 }
 
+/// connected is the green dot and the channel count, no word: the word that stood there, "live", read as
+/// "this stream is live" on a tab whose streamer was offline. a feed that is not there yet still says so.
+#[test]
+fn a_connected_footer_is_the_dot_and_the_count_and_only_a_feed_not_there_yet_gets_a_word() {
+    let mut a = app();
+    let feed = |connected| Feed::Live {
+        rx: std::sync::mpsc::channel().1,
+        start: std::time::Instant::now(),
+        connected,
+    };
+    a.twitch_tx = Some(std::sync::mpsc::channel().0);
+    a.feed = feed(true);
+    let tail = |r: &str| {
+        let t = r.trim_end();
+        t[t.rfind('\u{25cf}').expect("the dot")..].to_string()
+    };
+    let r = row(&a, 160);
+    let count = trf("draw.footer_count", &[("n", "6")]);
+    assert_eq!(tail(&r), format!("\u{25cf} {count}"), "{r:?}");
+    assert!(!r.contains("live"), "{r:?}");
+    a.feed = feed(false);
+    let r = row(&a, 160);
+    let state = trf(
+        "draw.footer_state",
+        &[("state", tr("draw.state_connecting")), ("n", "6")],
+    );
+    assert_eq!(tail(&r), format!("\u{25cf} {state}"), "{r:?}");
+}
+
 #[test]
 fn a_logged_out_footer_shortens_its_note_before_it_loses_the_keys_screen() {
     let mut a = app();
@@ -274,28 +303,38 @@ fn a_logged_out_footer_shortens_its_note_before_it_loses_the_keys_screen() {
         let r = r.trim_end();
         assert!(r.contains(&keys), "{w}: {r:?}");
         assert!(
-            r.ends_with('●') || r.ends_with(" ch") || r.ends_with(tr("draw.state_live")),
+            r.ends_with('●') || r.ends_with(" ch"),
             "{w}: the state's dot: {r:?}"
         );
         assert!(r.contains("not logged in"), "{w}: {r:?}");
         assert!(!r.contains('…'), "{w}: never a cut command: {r:?}");
     }
-    let parts = |w: u16| {
-        let r = row(&a, w);
+    let parts = |a: &App, w: u16| {
+        let r = row(a, w);
         (
             r.contains("login twitch|kick`"),
             r.contains("account needed"),
-            r.contains(tr("draw.state_live")),
+            r.contains(tr("draw.state_connecting")),
         )
     };
-    assert_eq!(parts(160), (true, true, true), "room for all of it");
-    assert_eq!(parts(110), (true, false, true), "the aside goes first");
+    // connected has no word to give: the aside goes, then the command
+    assert_eq!(parts(&a, 160), (true, true, false), "room for all of it");
+    assert_eq!(parts(&a, 110), (true, false, false), "the aside goes first");
+    assert_eq!(parts(&a, 60), (false, false, false), "then the command");
+    // a feed not there yet says so, and that word goes between the two
+    a.feed = Feed::Live {
+        rx: std::sync::mpsc::channel().1,
+        start: std::time::Instant::now(),
+        connected: false,
+    };
+    assert_eq!(parts(&a, 160), (true, true, true), "room for all of it");
+    assert_eq!(parts(&a, 110), (true, false, true), "the aside goes first");
     assert_eq!(
-        parts(80),
+        parts(&a, 80),
         (true, false, false),
-        "then the state's words: the command stays"
+        "then the state's word: the command stays"
     );
-    assert_eq!(parts(60), (false, false, false), "then the command");
+    assert_eq!(parts(&a, 60), (false, false, false), "then the command");
 }
 
 #[test]
@@ -358,17 +397,18 @@ fn scenarios() -> Vec<(&'static str, App)> {
 const HINTS: [&str; 6] = ["jk ", "i ", "o ", "m ", "? ", "q "];
 
 /// which of `HINTS` the english row of each footer showed at each width from 40 to 160, as runs
-/// (from this width, these bits) — measured on the row as it was before the count gave way. the
-/// width where `q` joins sits 5 further right in the four rows that show the settings hint: its word
-/// went from `cfg` to `settings`, and `q quit` is the first hint a narrow row gives up.
+/// (from this width, these bits): the floor, no later change may show fewer. measured when the connected
+/// state lost its word (the dot and the count are all of it, 7 cells shorter): every row shows a hint
+/// sooner or where it did, but for the two with a note (logged out, update), where the note's next part
+/// now fits 7 cells sooner too and, as it always has, takes the room before a hint does.
 #[rustfmt::skip]
 const BEFORE: [(&str, &[(u16, &str)]); 6] = [
-    ("plain", &[(40, "000010"), (42, "100010"), (49, "110010"), (57, "111010"), (67, "111110"), (80, "111111")]),
-    ("logged out", &[(40, "000010"), (46, "100010"), (53, "110010"), (61, "111010"), (71, "111110"), (79, "000011"), (88, "100011"), (90, "000011"), (99, "100011"), (106, "110011"), (114, "111011"), (119, "000011"), (128, "100011"), (135, "110011"), (143, "111011"), (153, "111111")]),
-    ("connecting", &[(40, "000010"), (46, "100010"), (53, "110010"), (61, "111010"), (71, "111110"), (79, "000011"), (88, "100011"), (95, "110011"), (96, "000011"), (105, "100011"), (112, "110011"), (120, "111011"), (125, "000011"), (134, "100011"), (141, "110011"), (149, "111011"), (159, "111111")]),
-    ("update", &[(40, "000010"), (45, "100010"), (47, "000010"), (56, "100010"), (63, "110010"), (69, "000010"), (78, "100010"), (85, "110010"), (93, "111010"), (103, "111110"), (116, "111111")]),
-    ("status", &[(40, "000010"), (46, "100010"), (48, "000010"), (57, "100010"), (64, "110010"), (72, "111010"), (82, "111110"), (95, "111111")]),
-    ("paused", &[(40, "100010"), (41, "000010"), (50, "100010"), (57, "110010"), (65, "111010"), (75, "111110"), (88, "111111")]),
+    ("plain", &[(40, "100010"), (42, "110010"), (50, "111010"), (60, "111110"), (80, "111111")]),
+    ("logged out", &[(40, "000010"), (46, "100010"), (53, "110010"), (61, "111010"), (71, "111110"), (79, "000011"), (88, "100011"), (95, "110011"), (103, "111011"), (112, "000011"), (117, "100011"), (124, "110011"), (132, "111011"), (142, "111111")]),
+    ("connecting", &[(40, "000010"), (46, "100010"), (53, "110010"), (61, "111010"), (71, "111110"), (79, "000011"), (88, "100011"), (95, "110011"), (96, "000011"), (98, "100011"), (105, "110011"), (113, "111011"), (123, "111111"), (125, "000011"), (127, "100011"), (134, "110011"), (142, "111011"), (152, "111111")]),
+    ("update", &[(40, "000010"), (45, "100010"), (52, "110010"), (60, "111010"), (62, "000010"), (67, "100010"), (74, "110010"), (82, "111010"), (92, "111110"), (112, "111111")]),
+    ("status", &[(40, "000010"), (46, "100010"), (48, "000010"), (50, "100010"), (57, "110010"), (65, "111010"), (75, "111110"), (95, "111111")]),
+    ("paused", &[(40, "100010"), (41, "000010"), (43, "100010"), (50, "110010"), (58, "111010"), (68, "111110"), (88, "111111")]),
 ];
 
 fn shown(r: &str) -> String {
@@ -425,7 +465,7 @@ fn the_channel_count_gives_way_before_any_key_hint_and_no_hint_is_lost() {
     // when even the essentials do not fit, the old order of cuts stands: the state's words go
     let r = row(&scenarios().remove(1).1, 80);
     assert!(
-        !r.contains(tr("draw.state_live")) && r.contains("login twitch|kick`"),
+        r.trim_end().ends_with('●') && r.contains("login twitch|kick`"),
         "{r:?}"
     );
 }

@@ -108,6 +108,7 @@ copy.no_link	9b31e9fd	455acef5
 draw.add_slot	113df8a4	9aa81cf0
 draw.channels	fbe86875	5df6b904
 draw.edit_slot	167bd0df	0d3a173b
+draw.footer_count	2c184962	f406d3ed
 draw.footer_state	f1106b78	9540d4ff
 draw.h_add	3b391274	f727437a
 draw.h_back	5bb421a2	4e80e320
@@ -163,7 +164,6 @@ draw.paused	8964c28b	c79064ad
 draw.readonly	3ab72e38	c484f21d
 draw.slot_edit_hint	b18af5b4	a060cfa5
 draw.state_connecting	5fb60aa7	1daa518c
-draw.state_live	07f017af	398e9b15
 draw.state_mock	ee7a1c2b	fe287280
 draw.to_join_one	3f789938	d88c4090
 draw.update_out	f59fcb99	a2b9ef57
