@@ -43,6 +43,16 @@ use ratatui::layout::Rect;
 use ratatui_image::picker::{Picker, ProtocolType};
 use ratatui_image::protocol::Protocol;
 
+/// what stands between a frame and the pictures written again after tmux has drawn its own copies.
+/// tmux reads a pane's output a piece at a time (4096 bytes at most: libevent's read, and a linux pty
+/// hands over 4095) and draws what a piece made due before it reads the next; a picture that goes
+/// around it is passed on the moment its last byte is read. so a picture right behind a frame could
+/// end in the frame's own piece, be passed on first and then be drawn over by tmux's old copy. these
+/// bytes are NUL, which tmux reads and drops: two pieces of them, and what follows is read after the
+/// frame's piece was drawn. where that ever fails the old copy shows until the next frame of the
+/// animation, which is what every frame did before.
+const AFTER_TMUX: [u8; 8192] = [0; 8192];
+
 // every name the rest of the program reaches through `render::` stays reachable here
 pub use super::build::composite_frames;
 pub use super::detect::tier_report;
@@ -729,13 +739,27 @@ impl EmoteStore {
                 w.unpark();
             }
         }
-        let emits = self.blit.borrow_mut().take_emits(area);
         let off = self.pane_off.load(Ordering::Relaxed);
-        let mut off = Offset::new((off != NO_OFFSET).then_some(((off >> 16) as u16, off as u16)));
+        let at = (off != NO_OFFSET).then_some(((off >> 16) as u16, off as u16));
+        let emits = {
+            let mut blit = self.blit.borrow_mut();
+            if self.tmux && self.native {
+                blit.tmux_keeps(at.is_some());
+            }
+            blit.take_emits(area)
+        };
+        let mut off = Offset::new(at);
         if emits.is_empty() {
             return Ok(());
         }
-        for q in emits {
+        // the frames written again once tmux has drawn its own copies (see Blitter::take_emits) go
+        // last, behind `AFTER_TMUX`
+        let (after, emits): (Vec<_>, Vec<_>) = emits.into_iter().partition(|q| q.after);
+        let first_after = emits.len();
+        for (i, q) in emits.into_iter().chain(after).enumerate() {
+            if i == first_after {
+                out.write_all(&AFTER_TMUX)?;
+            }
             let Some(Entry::Ready(a)) = self.cache.get(&q.key) else {
                 continue;
             };
@@ -901,14 +925,14 @@ impl EmoteStore {
     /// asks for, on an 8x16 pixel cell grid, one frame per delay.
     pub(crate) fn test_ready_sixel(&mut self, key: &str, delays: &[u32]) {
         let (_, rows) = split_big(key);
-        let built = encode(
-            &test_picker(),
-            test_frames(delays),
-            rows,
-            true,
-            SixelWrap::Bare,
-        )
-        .expect("a flat square encodes");
+        // as the store would in its place: the encoder wraps a sixel for tmux whenever the tests
+        // themselves run inside one, and a store whose tmux keeps the pictures takes that off
+        let wrap = match self.tmux && self.native {
+            true => SixelWrap::Native,
+            false => SixelWrap::Bare,
+        };
+        let built = encode(&test_picker(), test_frames(delays), rows, true, wrap)
+            .expect("a flat square encodes");
         let bytes = built.frames.iter().map(frame_bytes).sum();
         self.live_frames += built.frames.len();
         self.live_bytes += bytes;
@@ -1256,6 +1280,62 @@ mod tests {
         s.animate(&mut out).unwrap();
         assert!(out.is_empty(), "nothing moved since");
         assert_eq!(sixels(&full(&s)), 0, "both are still known to be on screen");
+    }
+
+    /// inside tmux that keeps the pictures: a line of chat makes tmux draw every copy it keeps, and its
+    /// copy of a moving picture is the frame it was first given. that old frame sat over the animation
+    /// until the next one came due (measured in foot + tmux 3.8a: a median of 67ms, on every line).
+    #[test]
+    fn inside_tmux_a_moving_picture_is_written_again_behind_the_frame_that_made_tmux_draw_its_old_copy(
+    ) {
+        use ratatui::style::Color;
+        let area = Rect::new(0, 0, 40, 10);
+        let mut s = EmoteStore::test_store(8, 16).test_in_tmux();
+        s.pane_off.store(0, Ordering::Relaxed); // the pane is the terminal's top-left
+        s.last_area.set(area); // a size change would forget where the pane is
+        s.test_ready_sixel("u/Anim", &[1000, 1000]);
+        s.test_ready_sixel("u/Still", &[1000]);
+        let draw = |s: &EmoteStore, y: u16| {
+            s.begin_frame();
+            for (x, key) in [(0, "u/Anim"), (4, "u/Still")] {
+                s.frame(key);
+                s.queue_blit(Rect::new(x, y, 2, 2), key, false, Color::Reset);
+            }
+            let mut out = Vec::new();
+            s.blit(area, &mut out).unwrap();
+            out
+        };
+        let around = |out: &[u8]| String::from_utf8_lossy(out).matches("\x1bPtmux;").count();
+        let sixels = |out: &[u8]| String::from_utf8_lossy(out).matches("q\"").count();
+        // first seen: both go to tmux, which keeps them
+        let first = draw(&s, 4);
+        assert_eq!((sixels(&first), around(&first)), (2, 0));
+        assert!(!first.contains(&0));
+        // the moving one's second frame comes due: around tmux, in place, nothing in front of it
+        let Some(earlier) = s.start.checked_sub(Duration::from_millis(1500)) else {
+            return; // a machine up for under two seconds
+        };
+        s.start = earlier;
+        let mut out = Vec::new();
+        s.animate(&mut out).unwrap();
+        assert_eq!((sixels(&out), around(&out)), (1, 1));
+        assert!(
+            out.starts_with(b"\x1bPtmux;"),
+            "no padding: tmux draws nothing"
+        );
+        // a line of chat scrolls both up a row and the frame has not moved on: tmux draws frame one
+        // over frame two. frame two is written again, around tmux, behind the padding that keeps it
+        // out of the piece tmux reads the scroll in. the still picture is tmux's to draw
+        s.shift_blits(0, 10, 1)
+            .expect("neither straddles the region");
+        let out = draw(&s, 3);
+        let pad = out.iter().take_while(|&&b| b == 0).count();
+        assert_eq!(pad, AFTER_TMUX.len());
+        assert!(pad > 4096, "more than one read of tmux's");
+        assert!(out[pad..].starts_with(b"\x1bPtmux;"));
+        assert_eq!((sixels(&out), around(&out)), (1, 1));
+        // nothing scrolled and nothing was written since: tmux draws nothing, so nothing is
+        assert!(draw(&s, 3).is_empty());
     }
 
     /// tmux frees every picture on a row that an erase or line edit touches: the blank in front of a

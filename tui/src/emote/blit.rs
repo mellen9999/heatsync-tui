@@ -21,6 +21,9 @@ pub struct Queued {
     /// same emote, same rect, only the animation frame advanced: the cells
     /// under it are untouched, so the frame can be painted in place.
     pub in_place: bool,
+    /// tmux's own copy of this picture is another frame of it, and tmux is about to draw that copy
+    /// over the one on screen: this frame is written again once tmux has (see `take_emits`).
+    pub after: bool,
 }
 
 #[derive(Default)]
@@ -31,6 +34,13 @@ pub struct Blitter {
     last: HashMap<Rect, (String, usize, bool, Color)>,
     /// the cells this frame writes, as (row, column), in order (see `written`).
     written: Vec<(u16, u16)>,
+    /// tmux keeps the pictures, and whether a frame can go around it (see `tmux_keeps`).
+    keeps: Option<bool>,
+    /// where tmux keeps them: the frame of each picture its own copy holds. a frame that went around
+    /// tmux is on the terminal and not in that copy.
+    kept: HashMap<Rect, usize>,
+    /// this frame scrolled or wrote cells: tmux draws every copy it keeps again when the frame ends.
+    redraws: bool,
 }
 
 impl Blitter {
@@ -52,7 +62,15 @@ impl Blitter {
             plated,
             bg,
             in_place: false,
+            after: false,
         });
+    }
+
+    /// tmux keeps the pictures itself (it draws sixel, see detect.rs) for the frame about to be taken.
+    /// `around`: a frame that only replaces the one before it can go around tmux to the terminal (the
+    /// pane's place on it is known); when it cannot, it goes to tmux and becomes the copy tmux keeps.
+    pub fn tmux_keeps(&mut self, around: bool) {
+        self.keeps = Some(around);
     }
 
     /// the terminal is about to scroll rows `top..top+h` up by `k`: move what we
@@ -66,6 +84,7 @@ impl Blitter {
         let (end, cut) = (top + h, top + k);
         let mut leaving = Vec::new();
         let mut next = HashMap::with_capacity(self.last.len());
+        let mut kept = HashMap::with_capacity(self.kept.len());
         for (r, id) in &self.last {
             let (y0, y1) = (r.y, r.y + r.height);
             if y1 <= top || y0 >= end {
@@ -78,12 +97,18 @@ impl Blitter {
             } else if y0 < top || y1 > end {
                 return None; // straddles an edge of the region
             } else if y0 >= cut {
-                next.insert(Rect { y: y0 - k, ..*r }, id.clone());
+                let up = Rect { y: y0 - k, ..*r };
+                if let Some(&idx) = self.kept.get(r) {
+                    kept.insert(up, idx);
+                }
+                next.insert(up, id.clone());
             } else {
                 leaving.push(*r); // scrolls past the top: erased first, never "gone"
             }
         }
         self.last = next;
+        self.kept = kept;
+        self.redraws = true;
         leaving.sort_by_key(|r| (r.y, r.x)); // the map's order is not stable
         Some(leaving)
     }
@@ -98,11 +123,13 @@ impl Blitter {
         self.written = cells.iter().map(|&(x, y)| (y, x)).collect();
         self.written.sort_unstable();
         self.written.dedup();
+        self.redraws |= !self.written.is_empty();
     }
 
     /// the screen was cleared under us (a suspend and a resume): nothing is on it, whatever was written before.
     pub fn forget_shown(&mut self) {
         self.last.clear();
+        self.kept.clear();
     }
 
     /// what the terminal shows now: each picture's rect, emote, plate and cell colour.
@@ -118,11 +145,22 @@ impl Blitter {
     /// change, so ratatui left the pixels alone. anything not queued this frame
     /// is forgotten — ratatui wrote text over its cells and the terminal erased
     /// it. a size change forgets everything (ratatui repaints the whole screen).
+    ///
+    /// where tmux keeps the pictures (`tmux_keeps`) it draws every copy it keeps again at the end of a
+    /// frame that scrolled or wrote cells. its copy of a moving picture is the frame it was first
+    /// given, and the frames since went around it: so that old frame showed again, over the animation,
+    /// until the next one came due — on every line of chat. in such a frame a moving picture whose
+    /// copy is behind is written once more, around tmux, after tmux has drawn (`after`, and
+    /// render.rs for how "after" is made sure of). with no way around tmux the frame goes to tmux
+    /// and becomes its copy.
     pub fn take_emits(&mut self, area: Rect) -> Vec<Queued> {
         if area != self.area {
             self.area = area;
             self.last.clear();
+            self.kept.clear();
         }
+        let keeps = self.keeps.take();
+        let redraws = std::mem::take(&mut self.redraws);
         let written = std::mem::take(&mut self.written);
         // the first cell written at or after (row y, column x)
         let from = |y: u16, x: u16| written.get(written.partition_point(|&c| c < (y, x)));
@@ -132,6 +170,7 @@ impl Blitter {
                 .any(|y| from(y, r.x).is_some_and(|&(cy, cx)| cy == y && cx < r.x + r.width))
         };
         let mut next = HashMap::with_capacity(self.queue.len());
+        let mut kept = HashMap::with_capacity(self.kept.len());
         let mut emits = Vec::new();
         for q in std::mem::take(&mut self.queue) {
             let ident = (q.key, q.idx, q.plated, q.bg);
@@ -139,8 +178,23 @@ impl Blitter {
             let same = prev == Some(&ident) && !row_hit(&q.rect);
             let in_place =
                 prev.is_some_and(|p| p.0 == ident.0 && p.2 == ident.2) && !cell_hit(&q.rect);
+            // the same picture, and the copy tmux is about to draw is another frame of it
+            let behind = keeps.is_some()
+                && redraws
+                && in_place
+                && self.kept.get(&q.rect).is_some_and(|&k| k != ident.1);
+            let around = in_place && keeps == Some(true);
+            match self.kept.get(&q.rect) {
+                _ if keeps.is_some() && (behind || !same) && !around => {
+                    kept.insert(q.rect, ident.1);
+                }
+                Some(&k) if prev.is_some_and(|p| p.0 == ident.0) => {
+                    kept.insert(q.rect, k);
+                }
+                _ => {}
+            }
             next.insert(q.rect, ident.clone());
-            if !same {
+            if behind || !same {
                 emits.push(Queued {
                     rect: q.rect,
                     key: ident.0,
@@ -148,10 +202,12 @@ impl Blitter {
                     plated: ident.2,
                     bg: ident.3,
                     in_place,
+                    after: behind && around,
                 });
             }
         }
         self.last = next;
+        self.kept = kept;
         emits
     }
 }
@@ -336,6 +392,73 @@ mod tests {
             b.written(&[(0, 4), cell, (0, 5)]);
             assert_eq!(in_place(&mut b, &k), vec![!inside], "{cell:?}");
         }
+    }
+
+    /// tmux keeps the pictures (`tmux_keeps`): what each frame writes, as (in place, after tmux drew).
+    fn kept(b: &mut Blitter, around: bool, ps: &[(Rect, &str, usize)]) -> Vec<(bool, bool)> {
+        for (rect, key, idx) in ps {
+            b.push(*rect, key, *idx, false);
+        }
+        b.tmux_keeps(around);
+        b.take_emits(A)
+            .iter()
+            .map(|q| (q.in_place, q.after))
+            .collect()
+    }
+
+    #[test]
+    fn a_moving_picture_is_written_again_after_tmux_drew_the_older_frame_it_keeps() {
+        let mut b = Blitter::default();
+        // first seen: it goes to tmux, whose copy is frame 0
+        assert_eq!(kept(&mut b, true, &[(r(1, 5), "k", 0)]), [(false, false)]);
+        // the frame moves on and nothing else happens: around tmux, which draws nothing
+        assert_eq!(kept(&mut b, true, &[(r(1, 5), "k", 1)]), [(true, false)]);
+        // a line of chat scrolls it up a row: tmux draws frame 0 over frame 1
+        b.shift_up(0, 10, 1).unwrap();
+        assert_eq!(kept(&mut b, true, &[(r(1, 4), "k", 1)]), [(true, true)]);
+        // text written with no scroll does the same, wherever it was written
+        b.written(&[(30, 9)]);
+        assert_eq!(kept(&mut b, true, &[(r(1, 4), "k", 1)]), [(true, true)]);
+        // the scroll and the next frame together: once, after tmux
+        b.shift_up(0, 10, 1).unwrap();
+        assert_eq!(kept(&mut b, true, &[(r(1, 3), "k", 2)]), [(true, true)]);
+        // back on the frame tmux keeps: what it draws is right, the frame goes out as it always did
+        b.shift_up(0, 10, 1).unwrap();
+        assert_eq!(kept(&mut b, true, &[(r(1, 2), "k", 0)]), [(true, false)]);
+        // and with nothing changed on that frame, nothing is written
+        b.shift_up(0, 10, 1).unwrap();
+        assert_eq!(kept(&mut b, true, &[(r(1, 1), "k", 0)]), []);
+    }
+
+    #[test]
+    fn a_still_picture_tmux_keeps_is_never_written_again_for_a_scroll() {
+        let mut b = Blitter::default();
+        assert_eq!(kept(&mut b, true, &[(r(1, 5), "k", 0)]), [(false, false)]);
+        b.shift_up(0, 10, 1).unwrap();
+        assert_eq!(kept(&mut b, true, &[(r(1, 4), "k", 0)]), []);
+    }
+
+    #[test]
+    fn with_no_way_around_tmux_the_frame_goes_to_tmux_and_is_the_copy_it_keeps() {
+        let mut b = Blitter::default();
+        assert_eq!(kept(&mut b, true, &[(r(1, 5), "k", 0)]), [(false, false)]);
+        assert_eq!(kept(&mut b, true, &[(r(1, 5), "k", 1)]), [(true, false)]);
+        // the pane's place is not known (just resized, or hidden): never "after", that is around tmux
+        b.shift_up(0, 10, 1).unwrap();
+        assert_eq!(kept(&mut b, false, &[(r(1, 4), "k", 1)]), [(true, false)]);
+        // tmux was given frame 1 there: the next scroll on that frame needs nothing
+        b.shift_up(0, 10, 1).unwrap();
+        assert_eq!(kept(&mut b, true, &[(r(1, 3), "k", 1)]), []);
+    }
+
+    #[test]
+    fn a_terminal_that_keeps_its_own_pictures_never_gets_one_twice() {
+        let mut b = Blitter::default();
+        assert_eq!(in_place(&mut b, &[(r(1, 5), "k", 0)]), [false]);
+        assert_eq!(in_place(&mut b, &[(r(1, 5), "k", 1)]), [true]);
+        b.shift_up(0, 10, 1).unwrap();
+        b.push(r(1, 4), "k", 1, false);
+        assert!(b.take_emits(A).is_empty(), "it scrolled with the text");
     }
 
     #[test]
