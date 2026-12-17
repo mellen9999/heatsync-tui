@@ -29,10 +29,24 @@ const ROTATE_WITHIN_SECS: i64 = 7 * 24 * 3600;
 /// the server to talk to: `HEATSYNC_URL` (for a local test server) or heatsync.org.
 /// the token rides on every request, so plain http is only allowed to loopback.
 pub fn base_url() -> Result<String, String> {
-    match std::env::var("HEATSYNC_URL") {
-        Ok(v) if !v.trim().is_empty() => clean_base(&v),
-        _ => Ok(DEFAULT_BASE.to_string()),
+    match local_server() {
+        Some(v) => clean_base(&v),
+        None => Ok(DEFAULT_BASE.to_string()),
     }
+}
+
+#[cfg(not(test))]
+fn local_server() -> Option<String> {
+    std::env::var("HEATSYNC_URL")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+}
+
+/// a test never reads it: with `HEATSYNC_URL` set in the shell the tests run from (a local server is how
+/// the program is worked on), the tests that name heatsync.org went red.
+#[cfg(test)]
+fn local_server() -> Option<String> {
+    None
 }
 
 pub fn clean_base(raw: &str) -> Result<String, String> {

@@ -45,9 +45,22 @@ fn red_row(m: &Message) -> bool {
 
 /// is this the linux console (text, or the framebuffer tier)?
 pub(crate) fn console(mode: EmoteMode) -> bool {
+    matches!(mode, EmoteMode::Fb(_)) || started_on_the_console()
+}
+
+/// did the terminal this run started in name itself the linux console? read once.
+#[cfg(not(test))]
+fn started_on_the_console() -> bool {
     static TTY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    matches!(mode, EmoteMode::Fb(_))
-        || *TTY.get_or_init(|| std::env::var("TERM").is_ok_and(|t| t == "linux"))
+    *TTY.get_or_init(|| std::env::var("TERM").is_ok_and(|t| t == "linux"))
+}
+
+/// a test's rows are a terminal emulator's, whatever terminal the tests are run from: read from the real
+/// `TERM`, the suite went red on the console itself, and with it the arch package's check step (0.20.7).
+/// a test that wants the console's rows draws with `EmoteMode::Fb`.
+#[cfg(test)]
+fn started_on_the_console() -> bool {
+    false
 }
 
 /// the style a striped row wears.

@@ -81,13 +81,20 @@ fn start_in(slave: OwnedFd, tag: &str, wrap: &[&str]) -> Child {
         }
         None => Command::new(bin),
     };
-    cmd.arg("--mock")
-        .env("TERM", "xterm-256color")
+    // the pty here is a plain terminal that answers nothing, so the program is told nothing else: with the
+    // environment of the terminal the tests are run from (kitty's window id, wezterm's or iterm2's name) it
+    // drew for that terminal instead, and three of these were red there (0.20.7, the arch package's check)
+    cmd.arg("--mock").env_clear();
+    for keep in ["PATH", "TMPDIR", "LANG"] {
+        if let Some(v) = std::env::var_os(keep) {
+            cmd.env(keep, v);
+        }
+    }
+    cmd.env("TERM", "xterm-256color")
         .env("HOME", &home)
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("XDG_CACHE_HOME", home.join("cache"))
         .env("XDG_DATA_HOME", home.join("data"))
-        .env_remove("TMUX")
         .stdin(Stdio::from(slave.try_clone().unwrap()))
         .stdout(Stdio::from(slave.try_clone().unwrap()))
         .stderr(Stdio::from(slave));
