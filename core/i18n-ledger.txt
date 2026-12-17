@@ -95,9 +95,9 @@ cli.update_newest	28bc23eb	908a0b89
 cli.update_no_answer	d6ef2c5f	a591cc80
 cli.update_no_build	ef63be01	a8eb3e69
 cli.update_system	070b7a08	197020ae
-cli.usage_log	0b3da3aa	c31e20c3
-cli.usage_search	15ce7668	13096aba
-cli.usage_top	1d439fd4	f8d84d5b
+cli.usage_log	6bf822a3	10d4f1ae
+cli.usage_search	660f4ded	cc8b8181
+cli.usage_top	5f1a9fa7	61b53c5e
 clip.no_stdin	f1d57de1	40d6e7d4
 config.channels_cut	f459be03	da1cb775
 config.kept	ca9a0a78	69746b95

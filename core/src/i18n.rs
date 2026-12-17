@@ -89,7 +89,24 @@ pub fn set_program(arg0: &str) {
 }
 
 /// the commands a catalog tells people to type: `heatsync-tui login` in a value → `<prog> login`.
-const TYPED: [&str; 2] = ["login", "update"];
+const TYPED: [&str; 5] = ["login", "update", "log", "search", "top"];
+/// every word the program answers to after its name (`heatsync-tui <word>`), for the test below
+#[cfg(test)]
+const COMMANDS: [&str; 13] = [
+    "log",
+    "search",
+    "hot",
+    "top",
+    "login",
+    "logout",
+    "lang",
+    "status",
+    "update",
+    "probe",
+    "diag",
+    "render-test",
+    "help",
+];
 
 fn rename(v: Cow<'static, str>, prog: &str) -> Cow<'static, str> {
     let typed = |c: &str| format!("heatsync-tui {c}");
@@ -315,6 +332,42 @@ mod tests {
             assert!(missing.is_empty(), "{lc} missing {missing:?}");
             assert!(extra.is_empty(), "{lc} extra {extra:?}");
         }
+    }
+
+    /// a line that tells someone what to type names the program they have: three usage lines said
+    /// `heatsync log …` in every language, a command that is not on anyone's machine
+    #[test]
+    fn a_command_to_type_names_the_real_program() {
+        for lc in LOCALES {
+            for (k, v) in entries(lc) {
+                for c in COMMANDS {
+                    let bare = format!("heatsync {c}");
+                    // `heatsync log` inside `heatsync login` is that longer word's business
+                    let typed = v.match_indices(&bare).any(|(i, _)| {
+                        !v[i + bare.len()..]
+                            .chars()
+                            .next()
+                            .is_some_and(char::is_alphanumeric)
+                    });
+                    assert!(
+                        !typed,
+                        "{lc} {k}: `{bare}` reads as a command and is not one: write heatsync-tui {c}"
+                    );
+                }
+            }
+        }
+        // and the usage lines follow a renamed binary, as the login line does
+        assert_eq!(
+            rename(Cow::Borrowed("usage: heatsync-tui log <channel>"), "hs"),
+            "usage: hs log <channel>"
+        );
+        assert_eq!(
+            rename(
+                Cow::Borrowed("run: heatsync-tui logout, then heatsync-tui login"),
+                "hs"
+            ),
+            "run: hs logout, then hs login"
+        );
     }
 
     /// a key written twice gives one of its two meanings to both places that ask
