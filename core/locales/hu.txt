@@ -27,7 +27,6 @@ cli.search_stopped={date}-ig visszamenőleg keresve — a régebbi napok nem
 cli.no_mod_tools=nincsenek mod eszközök — futtasd újra: `heatsync-tui login`, és pipáld be: mod
 cli.nothing_hot=nincs sláger az elmúlt {hours} órában
 cli.not_logged_in=nem vagy bejelentkezve
-cli.not_logged_in_run=nem vagy bejelentkezve — futtasd: heatsync-tui login
 cli.platform_confirm=belépve mint {name} a {platform} oldalán — te vagy az? [y/N]
 cli.platform_logged_in=bejelentkezve ✓ — {platform}: {name} · nem kell heatsync-fiók
 cli.platform_logged_out=kijelentkezve ✓ — {platform}

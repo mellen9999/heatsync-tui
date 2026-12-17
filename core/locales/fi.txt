@@ -27,7 +27,6 @@ cli.search_stopped=haettu {date} asti — vanhempia päiviä ei haettu
 cli.no_mod_tools=ei mod-työkaluja — aja `heatsync-tui login` uudelleen ja valitse mod
 cli.nothing_hot=ei mitään kuumaa viimeiseen {hours} h aikana
 cli.not_logged_in=ei kirjautunut
-cli.not_logged_in_run=ei kirjautunut — aja: heatsync-tui login
 cli.platform_confirm=kirjauduttu nimellä {name} palveluun {platform} — oletko se sinä? [y/N]
 cli.platform_logged_in=kirjautunut ✓ — {platform}: {name} · heatsync-tiliä ei tarvita
 cli.platform_logged_out=kirjauduttu ulos ✓ — {platform}

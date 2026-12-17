@@ -27,7 +27,6 @@ cli.search_stopped={date} तक खोजा — उससे पुरान�
 cli.no_mod_tools=mod tools नहीं — `heatsync-tui login` फिर से चलाओ और mod टिक करो
 cli.nothing_hot=पिछले {hours} घंटे में कुछ hot नहीं
 cli.not_logged_in=login नहीं है
-cli.not_logged_in_run=login नहीं है — चलाओ: heatsync-tui login
 cli.platform_confirm={platform} पर {name} के रूप में login हुआ — क्या यह तुम हो? [y/N]
 cli.platform_logged_in=login हो गया ✓ — {platform}: {name} · heatsync account की ज़रूरत नहीं
 cli.platform_logged_out=logout हो गया ✓ — {platform}

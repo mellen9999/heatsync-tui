@@ -27,7 +27,6 @@ cli.search_stopped=αναζήτηση έως {date} — παλαιότερες �
 cli.no_mod_tools=χωρίς εργαλεία mod — τρέξε ξανά `heatsync-tui login` και τσέκαρε mod
 cli.nothing_hot=τίποτα δημοφιλές στις τελευταίες {hours}ω
 cli.not_logged_in=δεν έχεις συνδεθεί
-cli.not_logged_in_run=δεν έχεις συνδεθεί — τρέξε: heatsync-tui login
 cli.platform_confirm=συνδέθηκες ως {name} στο {platform} — είσαι εσύ; [y/N]
 cli.platform_logged_in=συνδέθηκες ✓ — {platform}: {name} · δεν χρειάζεται λογαριασμός heatsync
 cli.platform_logged_out=αποσυνδέθηκες ✓ — {platform}

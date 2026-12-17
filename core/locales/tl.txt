@@ -27,7 +27,6 @@ cli.search_stopped=hinanap hanggang {date} — hindi ang mas lumang araw
 cli.no_mod_tools=walang mod tools — patakbuhin ulit ang `heatsync-tui login` at lagyan ng tsek ang mod
 cli.nothing_hot=walang mainit sa nakaraang {hours}h
 cli.not_logged_in=hindi naka-login
-cli.not_logged_in_run=hindi naka-login — patakbuhin: heatsync-tui login
 cli.platform_confirm=naka-login bilang {name} sa {platform} — ikaw ba iyan? [y/N]
 cli.platform_logged_in=naka-login ✓ — {platform}: {name} · hindi kailangan ng heatsync account
 cli.platform_logged_out=naka-logout ✓ — {platform}

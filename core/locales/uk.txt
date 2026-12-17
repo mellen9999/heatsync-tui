@@ -27,7 +27,6 @@ cli.search_stopped=шукали назад до {date} — старіші дні
 cli.no_mod_tools=немає мод-інструментів — запусти `heatsync-tui login` знову й познач мод
 cli.nothing_hot=нічого гарячого за останні {hours}год
 cli.not_logged_in=вхід не виконано
-cli.not_logged_in_run=вхід не виконано — запусти: heatsync-tui login
 cli.platform_confirm=вхід як {name} у {platform} — це ти? [y/N]
 cli.platform_logged_in=увійшов ✓ — {platform}: {name} · акаунт heatsync не потрібен
 cli.platform_logged_out=вийшов ✓ — {platform}

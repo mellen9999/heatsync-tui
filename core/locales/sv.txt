@@ -27,7 +27,6 @@ cli.search_stopped=sökt tillbaka till {date} — äldre dagar inte
 cli.no_mod_tools=inga mod-verktyg — kör `heatsync-tui login` igen och kryssa i mod
 cli.nothing_hot=inget hett de senaste {hours} h
 cli.not_logged_in=inte inloggad
-cli.not_logged_in_run=inte inloggad — kör: heatsync-tui login
 cli.platform_confirm=inloggad som {name} på {platform} — är det du? [y/N]
 cli.platform_logged_in=inloggad ✓ — {platform}: {name} · inget heatsync-konto behövs
 cli.platform_logged_out=utloggad ✓ — {platform}

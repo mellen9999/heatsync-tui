@@ -27,7 +27,6 @@ cli.search_stopped=חיפשנו עד {date} — ימים ישנים יותר ל�
 cli.no_mod_tools=אין כלי mod — הרץ שוב `heatsync-tui login` וסמן mod
 cli.nothing_hot=אין משהו חם ב-{hours} השעות האחרונות
 cli.not_logged_in=לא מחובר
-cli.not_logged_in_run=לא מחובר — הרץ: heatsync-tui login
 cli.platform_confirm=מחובר בתור {name} ב-{platform} — זה אתה? [y/N]
 cli.platform_logged_in=מחובר ✓ — {platform}: {name} · אין צורך בחשבון heatsync
 cli.platform_logged_out=נותקת ✓ — {platform}

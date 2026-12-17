@@ -27,7 +27,6 @@ cli.search_stopped=cercato fino al {date} — i giorni precedenti no
 cli.no_mod_tools=niente strumenti mod — rilancia `heatsync-tui login` e spunta mod
 cli.nothing_hot=niente di caldo nelle ultime {hours}h
 cli.not_logged_in=non connesso
-cli.not_logged_in_run=non connesso — esegui: heatsync-tui login
 cli.platform_confirm=accesso come {name} su {platform} — sei tu? [y/N]
 cli.platform_logged_in=accesso eseguito ✓ — {platform}: {name} · non serve un account heatsync
 cli.platform_logged_out=disconnesso ✓ — {platform}

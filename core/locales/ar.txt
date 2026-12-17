@@ -27,7 +27,6 @@ cli.search_stopped=تم البحث حتى {date} — الأيام الأقدم �
 cli.no_mod_tools=لا أدوات mod — شغّل `heatsync-tui login` مجددًا وفعّل mod
 cli.nothing_hot=لا شيء رائج في آخر {hours} ساعة
 cli.not_logged_in=لم يتم تسجيل الدخول
-cli.not_logged_in_run=لم يتم تسجيل الدخول — شغّل: heatsync-tui login
 cli.platform_confirm=تم تسجيل الدخول باسم {name} على {platform} — هل هذا أنت؟ [y/N]
 cli.platform_logged_in=تم تسجيل الدخول ✓ — {platform}: {name} · لا حاجة لحساب heatsync
 cli.platform_logged_out=تم تسجيل الخروج ✓ — {platform}

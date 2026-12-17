@@ -639,29 +639,40 @@ pub fn logout() -> std::io::Result<()> {
     Ok(())
 }
 
-/// one line per platform this machine can send to without a heatsync login: who, never the token.
-fn platform_lines(auth: &config::Auth) -> Vec<String> {
-    let line = |plat: &str, name: &Option<String>, token: &Option<String>| {
-        token.as_ref().map(|_| {
+/// one line per platform login: who is logged in and the command that ends it, never the token. with
+/// no heatsync login (`all`) every door is named, the closed ones with the command that opens them: a
+/// person checking "am i logged out of heatsync, and in on twitch only?" reads it off three lines.
+fn platform_lines(auth: &config::Auth, all: bool) -> Vec<String> {
+    // the three names padded to one width, so the states line up
+    let door = |name: &str| format!("{name:<8}");
+    let out = |name: &str, cmd: &str| {
+        format!(
+            "{}   {}  \u{b7}  heatsync-tui {cmd}",
+            door(name),
+            tr("cli.not_logged_in")
+        )
+    };
+    let line = |plat: &str, name: &Option<String>, token: &Option<String>| match token {
+        Some(_) => Some(format!(
+            "{}  \u{b7}  heatsync-tui logout {plat}",
             trf(
                 "cli.status_platform",
                 &[
-                    ("platform", plat),
+                    ("platform", door(plat).as_str()),
                     (
                         "name",
                         name.as_deref().filter(|n| !n.is_empty()).unwrap_or("?"),
                     ),
                 ],
             )
-        })
+        )),
+        None => all.then(|| out(plat, &format!("login {plat}"))),
     };
-    [
-        line("twitch", &auth.twitch_user, &auth.twitch_oauth),
-        line("kick", &auth.kick_user, &auth.kick_token),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    all.then(|| out("heatsync", "login"))
+        .into_iter()
+        .chain(line("twitch", &auth.twitch_user, &auth.twitch_oauth))
+        .chain(line("kick", &auth.kick_user, &auth.kick_token))
+        .collect()
 }
 
 const ADMIN_EXPIRED: &str =
@@ -676,10 +687,10 @@ pub fn status() -> std::io::Result<()> {
         std::process::exit(1);
     });
     let auth = config::load_auth();
-    let platforms = platform_lines(&auth);
-    match hsauth::load_session() {
-        None if !platforms.is_empty() => {}
-        None => println!("{}", tr("cli.not_logged_in_run")),
+    let session = hsauth::load_session();
+    let platforms = platform_lines(&auth, session.is_none());
+    match session {
+        None => {}
         Some(s) => {
             let client = hsauth::Client::new(&s, std::sync::Arc::new(hsauth::UreqTransport));
             println!("{}", trf("cli.logged_in_to", &[("base", &s.base)]));
@@ -1592,7 +1603,7 @@ mod tests {
             .collect(),
             [None, None, None, None],
         );
-        let lines = platform_lines(&auth);
+        let lines = platform_lines(&auth, false);
         assert_eq!(lines.len(), 2);
         assert!(lines[0].contains("twitch") && lines[0].contains("amy"));
         assert!(
@@ -1600,11 +1611,50 @@ mod tests {
             "no name kept: a question mark"
         );
         assert!(!lines.join("").contains("SECRET"));
-        assert!(platform_lines(&config::auth_of(
-            &Default::default(),
-            [None, None, None, None]
-        ))
+        // each says how to end it
+        assert!(lines[0].ends_with("heatsync-tui logout twitch"));
+        assert!(lines[1].ends_with("heatsync-tui logout kick"));
+        assert!(platform_lines(
+            &config::auth_of(&Default::default(), [None, None, None, None]),
+            false
+        )
         .is_empty());
+    }
+
+    /// "am i logged out of heatsync and in on twitch only?" is read off `status`: with no heatsync login
+    /// every door has its line, the closed ones with the command that opens them.
+    #[test]
+    fn status_with_no_heatsync_login_names_all_three_doors_and_the_command_for_each() {
+        let auth = config::auth_of(
+            &[("twitch_user", "amy"), ("twitch_oauth", "SECRET1")]
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+            [None, None, None, None],
+        );
+        let out = tr("cli.not_logged_in");
+        assert_eq!(
+            platform_lines(&auth, true),
+            [
+                format!("heatsync   {out}  \u{b7}  heatsync-tui login"),
+                format!(
+                    "{}  \u{b7}  heatsync-tui logout twitch",
+                    trf(
+                        "cli.status_platform",
+                        &[("platform", "twitch  "), ("name", "amy")]
+                    )
+                ),
+                format!("kick       {out}  \u{b7}  heatsync-tui login kick"),
+            ]
+        );
+        // nothing at all: three closed doors, three commands
+        let none = platform_lines(
+            &config::auth_of(&Default::default(), [None, None, None, None]),
+            true,
+        );
+        assert_eq!(none.len(), 3);
+        assert!(none.iter().all(|l| l.contains(out)));
+        assert!(none[1].ends_with("heatsync-tui login twitch"));
     }
 
     #[test]

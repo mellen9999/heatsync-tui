@@ -27,7 +27,6 @@ cli.search_stopped={date}까지 검색함 — 그 이전 날짜는 검색하지 
 cli.no_mod_tools=mod 도구 없음 — `heatsync-tui login` 을 다시 실행하고 mod 체크
 cli.nothing_hot=최근 {hours}시간 동안 핫한 것 없음
 cli.not_logged_in=로그인 안 됨
-cli.not_logged_in_run=로그인 안 됨 — 실행: heatsync-tui login
 cli.platform_confirm={platform}에 {name}(으)로 로그인됨 — 본인입니까? [y/N]
 cli.platform_logged_in=로그인됨 ✓ — {platform}: {name} · heatsync 계정 필요 없음
 cli.platform_logged_out=로그아웃됨 ✓ — {platform}

@@ -27,7 +27,6 @@ cli.search_stopped={date} tarihine kadar arandı — daha eski günler aranmadı
 cli.no_mod_tools=mod araçları yok — `heatsync-tui login` komutunu yeniden çalıştırıp mod'u işaretle
 cli.nothing_hot=son {hours} saatte öne çıkan yok
 cli.not_logged_in=giriş yapılmadı
-cli.not_logged_in_run=giriş yapılmadı — şunu çalıştır: heatsync-tui login
 cli.platform_confirm={platform} üzerinde {name} olarak giriş yapıldı — bu sen misin? [y/N]
 cli.platform_logged_in=giriş yapıldı ✓ — {platform}: {name} · heatsync hesabı gerekmez
 cli.platform_logged_out=çıkış yapıldı ✓ — {platform}

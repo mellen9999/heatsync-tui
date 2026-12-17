@@ -27,7 +27,6 @@ cli.search_stopped=dicari mundur sampai {date} — hari yang lebih lama tidak
 cli.no_mod_tools=tanpa alat mod — jalankan `heatsync-tui login` lagi dan centang mod
 cli.nothing_hot=tidak ada yang ramai dalam {hours} jam terakhir
 cli.not_logged_in=belum login
-cli.not_logged_in_run=belum login — jalankan: heatsync-tui login
 cli.platform_confirm=masuk sebagai {name} di {platform} — apakah itu kamu? [y/N]
 cli.platform_logged_in=login berhasil ✓ — {platform}: {name} · tidak perlu akun heatsync
 cli.platform_logged_out=logout berhasil ✓ — {platform}

@@ -67,7 +67,6 @@ cli.no_matches	91bc80d6	0e40dbbe
 cli.no_matches_since	a3d3409c	ef817d33
 cli.no_mod_tools	c08f302b	487994c7
 cli.not_logged_in	4c80d01f	553c9145
-cli.not_logged_in_run	cb3cfbe1	f408e510
 cli.nothing_hot	91306f7e	80a4b81f
 cli.open_it_prompt	6ce944d7	9d350e16
 cli.open_them_prompt	c74a773a	8d4f2d8b

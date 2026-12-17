@@ -27,7 +27,6 @@ cli.search_stopped=teruggezocht tot {date} — oudere dagen niet
 cli.no_mod_tools=geen mod-tools — voer `heatsync-tui login` opnieuw uit en vink mod aan
 cli.nothing_hot=niets heet in de laatste {hours} u
 cli.not_logged_in=niet ingelogd
-cli.not_logged_in_run=niet ingelogd — voer uit: heatsync-tui login
 cli.platform_confirm=ingelogd als {name} op {platform} — ben jij dat? [y/N]
 cli.platform_logged_in=ingelogd ✓ — {platform}: {name} · geen heatsync-account nodig
 cli.platform_logged_out=uitgelogd ✓ — {platform}
