@@ -397,12 +397,40 @@ fn bin(name: &str) -> PathBuf {
 #[cfg(unix)]
 const FILE: &str = "heatsync-tui-test";
 
+/// a release key for one test run: what signs, and the public half the updater is told to trust
 #[cfg(unix)]
-fn release(script: &[u8], sums: &str) -> String {
-    serve(vec![
+struct Key(ring::signature::Ed25519KeyPair);
+
+#[cfg(unix)]
+impl Key {
+    fn new() -> Key {
+        let rng = ring::rand::SystemRandom::new();
+        let doc = ring::signature::Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
+        Key(ring::signature::Ed25519KeyPair::from_pkcs8(doc.as_ref()).unwrap())
+    }
+    fn public(&self) -> [u8; 32] {
+        use ring::signature::KeyPair;
+        self.0.public_key().as_ref().try_into().unwrap()
+    }
+    fn sign(&self, version: &str, sums: &str) -> Vec<u8> {
+        self.0
+            .sign(&signed_message(version, sums.as_bytes()))
+            .as_ref()
+            .to_vec()
+    }
+}
+
+/// release 9.9.9 as github serves it: the list, its signature (none when `sig` is None), the file
+#[cfg(unix)]
+fn release_with(script: &[u8], sums: &str, sig: Option<Vec<u8>>) -> String {
+    let mut files = vec![
         ("/v9.9.9/SHA256SUMS".into(), sums.as_bytes().to_vec()),
         (format!("/v9.9.9/{FILE}"), script.to_vec()),
-    ])
+    ];
+    if let Some(sig) = sig {
+        files.push(("/v9.9.9/SHA256SUMS.sig".into(), sig));
+    }
+    serve(files)
 }
 
 #[cfg(unix)]
@@ -414,6 +442,15 @@ fn says(version: &str) -> Vec<u8> {
 #[test]
 fn an_update_lands_only_when_it_matches_the_release_and_says_its_version() {
     let leftover = |exe: &Path| temp_beside(exe).exists();
+
+    let key = Key::new();
+    let keys = [key.public()];
+    // release 9.9.9 with this list of sums, signed the way packaging/sign.sh signs
+    let release =
+        |script: &[u8], sums: &str| release_with(script, sums, Some(key.sign("9.9.9", sums)));
+    let replace = |exe: &Path, base: &str, version: &str, asset: &str| {
+        replace_signed(&keys, exe, base, version, asset)
+    };
 
     // the real thing: checked, run, swapped in
     let exe = bin("ok");
@@ -458,6 +495,92 @@ fn an_update_lands_only_when_it_matches_the_release_and_says_its_version() {
     }
 }
 
+/// github's word that a file is part of the release is not enough: the list of sums has to carry the
+/// release key's signature for that very version, or nothing is fetched and the program stays as it was
+#[cfg(unix)]
+#[test]
+fn an_update_is_refused_unless_the_release_key_signed_this_versions_list() {
+    let key = Key::new();
+    let keys = [key.public()];
+    let new = says("9.9.9");
+    let sums = format!("{}  {FILE}\n", sha(&new));
+    let refused = |name: &str, base: &str, why: &str| {
+        let exe = bin(name);
+        let err = replace_signed(&keys, &exe, base, "9.9.9", FILE).unwrap_err();
+        assert!(err.contains(why), "{name}: {err}");
+        assert_eq!(std::fs::read(&exe).unwrap(), b"old", "{name}");
+        assert!(!temp_beside(&exe).exists(), "{name}");
+        let _ = std::fs::remove_dir_all(exe.parent().unwrap());
+    };
+
+    // a release nobody signed (or not yet)
+    refused(
+        "unsigned",
+        &release_with(&new, &sums, None),
+        "no signature yet",
+    );
+    // signed by a key that is not ours: someone who can put files on the page, and cannot sign
+    let stranger = Key::new();
+    refused(
+        "stranger",
+        &release_with(&new, &sums, Some(stranger.sign("9.9.9", &sums))),
+        "not signed with the heatsync release key",
+    );
+    // their file, their list, and the real signature of the list it replaced
+    let theirs = says("9.9.9 ");
+    let their_sums = format!("{}  {FILE}\n", sha(&theirs));
+    refused(
+        "swapped-list",
+        &release_with(&theirs, &their_sums, Some(key.sign("9.9.9", &sums))),
+        "not signed with the heatsync release key",
+    );
+    // an older release's list and signature, served again as this one
+    refused(
+        "replayed",
+        &release_with(&new, &sums, Some(key.sign("9.9.8", &sums))),
+        "not signed with the heatsync release key",
+    );
+    // a signature cut short, and one with junk after it
+    let good = key.sign("9.9.9", &sums);
+    refused(
+        "short",
+        &release_with(&new, &sums, Some(good[..63].to_vec())),
+        "not signed with the heatsync release key",
+    );
+    let mut long = good.clone();
+    long.push(0);
+    refused(
+        "long",
+        &release_with(&new, &sums, Some(long)),
+        "not signed with the heatsync release key",
+    );
+
+    // and a second trusted key (the spare) signs a release as well as the first
+    let spare = Key::new();
+    let exe = bin("spare");
+    let base = release_with(&new, &sums, Some(spare.sign("9.9.9", &sums)));
+    assert_eq!(
+        replace_signed(&[key.public(), spare.public()], &exe, &base, "9.9.9", FILE),
+        Ok(())
+    );
+    assert_eq!(std::fs::read(&exe).unwrap(), new);
+    let _ = std::fs::remove_dir_all(exe.parent().unwrap());
+}
+
+/// the bytes a signature covers, spelled out: packaging/sign.sh builds the same with printf and sha256sum
+#[test]
+fn the_signed_message_is_the_header_the_version_and_the_lists_sum() {
+    assert_eq!(
+        String::from_utf8(signed_message("9.9.9", b"abc")).unwrap(),
+        "heatsync-tui update v1\n9.9.9\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n"
+    );
+    assert!(
+        !signed_by(&KEYS, "9.9.9\n", b"abc", &[0; 64]),
+        "a version with a newline in it is never signed"
+    );
+    assert!(!signed_by(&KEYS, "9.9.9", b"abc", &[0; 64]));
+}
+
 #[test]
 fn the_swap_leaves_the_new_file_in_place_and_nothing_beside_it() {
     let exe = bin("swap");
@@ -494,4 +617,29 @@ fn the_download_checking_its_version_sweeps_nothing_and_so_never_itself() {
     assert!(!old.exists());
     assert!(exe.exists());
     let _ = std::fs::remove_dir_all(exe.parent().unwrap());
+}
+
+/// run by packaging/sign.sh before it uploads: the signature openssl made on the release machine is
+/// one this build's own check takes, with the keys it ships. HS_SIGNED is a folder holding VERSION,
+/// SHA256SUMS and SHA256SUMS.sig
+#[test]
+#[ignore = "run by packaging/sign.sh, which sets HS_SIGNED"]
+fn a_signature_made_by_the_release_script_is_one_this_build_takes() {
+    let dir =
+        std::path::PathBuf::from(std::env::var_os("HS_SIGNED").expect("HS_SIGNED is not set"));
+    let read = |f: &str| std::fs::read(dir.join(f)).unwrap_or_else(|e| panic!("{f}: {e}"));
+    let version = String::from_utf8(read("VERSION")).unwrap();
+    let (sums, sig) = (read("SHA256SUMS"), read("SHA256SUMS.sig"));
+    assert!(
+        signed_by(&KEYS, &version, &sums, &sig),
+        "the shipped keys refuse it"
+    );
+    assert!(
+        !signed_by(&KEYS, "0.0.0", &sums, &sig),
+        "it is this version's alone"
+    );
+    assert!(
+        !signed_by(&KEYS, &version, b"another list", &sig),
+        "and this list's alone"
+    );
 }

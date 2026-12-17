@@ -1,7 +1,8 @@
 //! a downloaded copy keeps itself current. once a day at most it asks heatsync.org for the newest
 //! version (`/api/tui/latest`, nothing about you is sent) and the footer says when one is out;
-//! `heatsync-tui update` fetches that release's file for this machine, checks it against the
-//! release's own SHA256SUMS and the version it says it is, then swaps it in. a copy a package manager
+//! `heatsync-tui update` fetches that release's file for this machine, checks that the release's
+//! SHA256SUMS is signed with the release key (`KEYS`), the file against that list and the version it
+//! says it is, then swaps it in. a copy a package manager
 //! installed (aur, brew, scoop, winget, cargo) never asks: its manager updates it, and `update` says how.
 //! the .deb, .rpm and .apk from the release page are the exception: they have no repository to update
 //! from, so they ask like a downloaded copy and `update` prints the two commands that fetch and install
@@ -24,6 +25,47 @@ const MAX_ANSWER: u64 = 256;
 const MAX_SUMS: u64 = 64 * 1024;
 /// the biggest release file is ~15MB; four times that is no build of ours.
 const MAX_FILE: u64 = 64 * 1024 * 1024;
+/// an ed25519 signature is 64 bytes.
+const MAX_SIG: u64 = 256;
+
+/// the keys a release has to be signed with (ed25519 public keys): the release key, and a spare kept
+/// offline, so a lost or leaked key is replaced by a release the spare signed and no installed copy is
+/// stranded. the desktop app trusts the same two (heatsync-chat `src/net/update.rs`).
+const KEYS: [[u8; 32]; 2] = [
+    [
+        0xae, 0x71, 0x6b, 0x0a, 0x24, 0x99, 0x5a, 0x7d, 0x7c, 0xf7, 0x4f, 0x62, 0x46, 0x37, 0x6a,
+        0xf9, 0x22, 0xa1, 0x68, 0x92, 0x96, 0x14, 0x32, 0x8b, 0xc3, 0x99, 0xa6, 0x64, 0x97, 0x14,
+        0x43, 0xe7,
+    ],
+    [
+        0x10, 0x6f, 0xd7, 0x64, 0x59, 0x70, 0x6e, 0x9b, 0x3d, 0xc4, 0xfa, 0x4a, 0xfc, 0x4b, 0x22,
+        0x90, 0xe2, 0x8e, 0x8b, 0xaa, 0x00, 0x0f, 0x56, 0x00, 0x73, 0x1c, 0xfc, 0x7e, 0x8e, 0x17,
+        0xbf, 0x30,
+    ],
+];
+/// what a signature covers: this line, the version, then the sha256 of the release's SHA256SUMS in hex,
+/// a line each. `packaging/sign.sh` writes the same bytes.
+const DOMAIN: &str = "heatsync-tui update v1\n";
+
+fn signed_message(version: &str, sums: &[u8]) -> Vec<u8> {
+    let sum = hex(ring::digest::digest(&ring::digest::SHA256, sums).as_ref());
+    format!("{DOMAIN}{version}\n{sum}\n").into_bytes()
+}
+
+/// is `sig` the signature of one of `keys` over exactly this version's SHA256SUMS. the version is part
+/// of what is signed, so an old release's signed list cannot be served again as a newer one.
+fn signed_by(keys: &[[u8; 32]], version: &str, sums: &[u8], sig: &[u8]) -> bool {
+    // a newline in it would let one message read as another
+    if version.contains('\n') {
+        return false;
+    }
+    let msg = signed_message(version, sums);
+    keys.iter().any(|k| {
+        ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, k)
+            .verify(&msg, sig)
+            .is_ok()
+    })
+}
 
 /// how this copy got here, from where it sits.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -498,11 +540,31 @@ fn manual_line(asset: &str) -> String {
     format!("https://github.com/mellen9999/heatsync-tui/releases/latest/download/{asset}")
 }
 
-/// fetch `version`'s `asset` from `base`, check it, and put it where `exe` is. any failure leaves
+/// fetch `version`'s `asset` from `base`, check the release's signature and the file's sum, and put it where `exe` is. any failure leaves
 /// `exe` exactly as it was. Err = the reason, in words.
 pub(crate) fn replace(exe: &Path, base: &str, version: &str, asset: &str) -> Result<(), String> {
+    replace_signed(&KEYS, exe, base, version, asset)
+}
+
+fn replace_signed(
+    keys: &[[u8; 32]],
+    exe: &Path,
+    base: &str,
+    version: &str,
+    asset: &str,
+) -> Result<(), String> {
     let url = |f: &str| format!("{base}/v{version}/{f}");
     let sums = get(&url("SHA256SUMS"), MAX_SUMS)?;
+    // the list of sums is only worth believing when the release key signed it: github's own word that a
+    // file belongs to the release is not enough to run it (a stolen login could put one there)
+    let sig = get(&url("SHA256SUMS.sig"), MAX_SIG).map_err(|_| {
+        format!("release {version} has no signature yet (it is added a few minutes after a release). try again later")
+    })?;
+    if !signed_by(keys, version, &sums, &sig) {
+        return Err(format!(
+            "release {version} is not signed with the heatsync release key"
+        ));
+    }
     let want = sum_for(&String::from_utf8_lossy(&sums), asset)
         .ok_or_else(|| format!("the release lists no {asset}"))?;
     let new = temp_beside(exe);
