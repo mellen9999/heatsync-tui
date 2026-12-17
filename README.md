@@ -103,6 +103,7 @@ scoop install heatsync-tui
 ```
 heatsync-tui                                   # your saved channels (first run: o picks a live one)
 heatsync-tui xqc forsen kick:trainwreckstv     # pick channels (youtube: yt:@handle or yt:<video id>)
+heatsync-tui xqc+kick:xqc forsen               # + puts rooms in one tab, up to six: xqc's twitch and kick together, forsen beside it
 heatsync-tui top                               # the busiest live channels, by the name that opens each
 heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
 heatsync-tui login                             # pair this terminal with your heatsync account
