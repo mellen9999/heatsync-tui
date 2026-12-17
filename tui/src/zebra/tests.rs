@@ -38,6 +38,7 @@ fn kappa() -> EmoteSet {
         global: false,
         kind: Default::default(),
         season: None,
+        pop: 0,
     }])
 }
 

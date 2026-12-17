@@ -144,6 +144,8 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 
 press `?` in the app for every key and `/help` for every command.
 
+while you write, tab completes an emote or a name. it also looks the word up in every emote heatsync knows (7tv, bttv, ffz), so an emote this room does not have still tabs: type 4shr, press tab, get 4Shrug.
+
 ctrl-z suspends to the shell and fg brings it back; ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.
 
 made for dark terminals: it draws light text and leaves your terminal's background alone.
@@ -175,6 +177,7 @@ run it again any time to change the ticks. with an account login, sends go throu
 - reading chat needs no account.
 - no analytics, no telemetry. it only talks to heatsync.org, the chat platforms and the emote providers' image servers.
 - a line sent with a twitch or kick login files its emote picks with heatsync.org first (a hello, once a day, when it has none) and carries the answer on its end as a few characters that draw as nothing. that is how other heatsync apps draw your emotes. `share_emotes=off` stops both.
+- tab on a word asks heatsync.org which emotes carry it: that one word, with no login attached. nothing is asked while you type. `emote_search=off` (or `s` in the app) stops it, and tab then knows only the emotes already here.
 - a downloaded copy asks heatsync.org once a day for the newest version number and sends nothing else (`update_check=off` in the config stops it). a copy from a package manager never asks.
 - `update` downloads from github and installs nothing unless the release's `SHA256SUMS` is signed with the heatsync release key, then checks the file against that list. a file somebody else put on the release page is refused.
 - a `.deb`, `.rpm` or `.apk` from the releases page asks the same way, once a day. it has no repository, so `update` prints the line that fetches the newest file instead of replacing it.

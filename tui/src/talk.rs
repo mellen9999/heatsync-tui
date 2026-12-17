@@ -472,6 +472,7 @@ mod tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         };
         a.globals = EmoteSet::from_global_list([emote("Pog", "7tv")]);
         a.inventory = vec![emote("Mine", "hs")];

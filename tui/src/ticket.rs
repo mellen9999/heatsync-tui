@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use heatsync_core::dupe;
-use heatsync_core::emote::EmoteSet;
+use heatsync_core::emote::{Emote, EmoteSet};
 use heatsync_core::sendto;
 use heatsync_core::Platform;
 use serde_json::{json, Map, Value};
@@ -37,14 +37,18 @@ pub struct Tag {
 }
 
 /// the emotes of a third-party set or our own uploads that `text` names, once per word.
-/// platform emotes (twitch, kick) are not picks: the platform draws them itself.
-pub fn picks(set: &EmoteSet, text: &str) -> Tag {
+/// platform emotes (twitch, kick) are not picks: the platform draws them itself. `picked` are the
+/// pictures put in the line on purpose (heatsync's emote search found them: `found.rs`): a word that is
+/// one of them is that picture, whatever the tab's set says of the name.
+pub fn picks(set: &EmoteSet, picked: &[Emote], text: &str) -> Tag {
     let mut refs = Map::new();
     for w in text.split_whitespace() {
         if refs.len() >= MAX_REFS || w.chars().count() > MAX_NAME || refs.contains_key(w) {
             continue;
         }
-        let Some(e) = set.get(w) else { continue };
+        let Some(e) = picked.iter().find(|e| e.name == w).or_else(|| set.get(w)) else {
+            continue;
+        };
         let p = match e.provider.as_str() {
             p @ ("7tv" | "bttv" | "ffz") => p,
             "hs" | "heatsync" | "upload" | "inventory" => "hs",
@@ -180,7 +184,6 @@ impl Stamper {
 mod tests {
     use super::*;
     use crate::hsauth::testkit::Fake;
-    use heatsync_core::emote::Emote;
 
     fn emote(name: &str, provider: &str, id: &str, animated: bool) -> Emote {
         Emote {
@@ -193,6 +196,7 @@ mod tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         }
     }
 
@@ -229,6 +233,7 @@ mod tests {
         ]);
         let t = picks(
             &s,
+            &[],
             "KEKW KEKW monkaS OMEGALUL mine Kappa KomodoHype noid hello",
         );
         let names: Vec<&str> = t.refs.keys().map(String::as_str).collect();
@@ -241,19 +246,19 @@ mod tests {
             json!({"p":"hs","id":"hash1"}),
             "our own name for our own"
         );
-        assert!(picks(&s, "just words").refs.is_empty());
+        assert!(picks(&s, &[], "just words").refs.is_empty());
     }
 
     #[test]
     fn a_name_the_server_cannot_hold_is_never_asked_about() {
         let long = "x".repeat(51);
         let s = set(vec![emote(&long, "7tv", "A", false)]);
-        assert!(picks(&s, &long).refs.is_empty());
+        assert!(picks(&s, &[], &long).refs.is_empty());
         let many: Vec<Emote> = (0..60)
             .map(|i| emote(&format!("e{i}"), "7tv", "A", false))
             .collect();
         let text: Vec<String> = (0..60).map(|i| format!("e{i}")).collect();
-        assert_eq!(picks(&set(many), &text.join(" ")).refs.len(), MAX_REFS);
+        assert_eq!(picks(&set(many), &[], &text.join(" ")).refs.len(), MAX_REFS);
     }
 
     #[test]

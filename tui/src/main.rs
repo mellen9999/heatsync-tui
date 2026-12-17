@@ -42,6 +42,7 @@ mod filters;
 mod find;
 mod follow;
 mod followlog;
+mod found;
 mod grant;
 mod heap;
 mod held;
@@ -377,6 +378,8 @@ fn chat(args: &[String]) -> io::Result<()> {
             tab_list: false,
             holiday_first: false,
             share_emotes: true,
+            found: crate::found::Found::new(cfg.emote_search),
+            picks: Default::default(),
             month: crate::clock::month_now,
             alerts: Default::default(),
             tab_pick: None,
@@ -692,6 +695,8 @@ fn build_live(
         tab_list: false,
         holiday_first: false,
         share_emotes: true,
+        found: crate::found::Found::new(true),
+        picks: Default::default(),
         month: crate::clock::month_now,
         alerts: Default::default(),
         tab_pick: None,
@@ -791,6 +796,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         mouse: app.mouse_pref,
         update_check: app.update.on,
         share_emotes: app.share_emotes,
+        emote_search: app.found.on,
         tab_counter: app.tab_counter,
         readable: palette::readable(),
         hide_bots: app.filters.bots,
@@ -1216,6 +1222,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             emotesync::pump(&mut app);
             personal::pump(&mut app);
             ticketread::pump(&mut app);
+            found::pump(&mut app);
             people::tick(&mut app);
             if !app.paused {
                 tick_advance(&mut app, &mut sweep);

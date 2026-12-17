@@ -12,6 +12,7 @@
 
 pub mod block;
 pub mod blockid;
+pub mod catalog;
 pub mod chain;
 pub mod chanurl;
 pub mod clip;

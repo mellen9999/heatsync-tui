@@ -117,6 +117,38 @@ impl Pick {
         })
     }
 
+    /// a list of names that are not this tab's own (heatsync's emote search found them): the pick replaces
+    /// the `len` chars from `start`. None when there are none.
+    pub fn open_over(
+        text: &str,
+        focus: usize,
+        (start, len): (usize, usize),
+        items: Vec<String>,
+    ) -> Option<Pick> {
+        let comp = Completion::over(start, len, items)?;
+        Some(Pick {
+            src: Src::Emotes(comp),
+            sel: 0,
+            colon: false,
+            seen: (text.to_string(), focus),
+        })
+    }
+
+    /// names that came after the list opened go on its end: no row above them moves.
+    pub fn append(&mut self, names: impl IntoIterator<Item = String>) {
+        if let Src::Emotes(c) = &mut self.src {
+            c.append(names);
+        }
+    }
+
+    /// the names of a list of emotes, in row order (empty for commands and links).
+    pub fn emote_names(&self) -> &[String] {
+        match &self.src {
+            Src::Emotes(c) => c.items(),
+            _ => &[],
+        }
+    }
+
     /// the emote names of the `:` list, in row order (empty for any other list).
     pub fn colon_names(&self) -> &[String] {
         match &self.src {

@@ -47,17 +47,9 @@ impl Completion {
         emotes: impl FnOnce(&str) -> Ranked,
         users: impl Iterator<Item = &'a str>,
     ) -> Option<Completion> {
-        let chars: Vec<char> = text.chars().collect();
-        let cursor = cursor.min(chars.len());
-        let start = chars[..cursor]
-            .iter()
-            .rposition(|c| c.is_whitespace())
-            .map(|i| i + 1)
-            .unwrap_or(0);
-        if start == cursor {
-            return None; // nothing typed to complete
-        }
-        let word: String = chars[start..cursor].iter().collect();
+        // None: nothing typed to complete
+        let (start, word) = word_at(text, cursor)?;
+        let cursor = start + word.chars().count();
         let (prefix, at) = match word.strip_prefix('@') {
             Some(rest) => (rest, true),
             None => (word.as_str(), false),
@@ -131,6 +123,28 @@ impl Completion {
     pub fn items(&self) -> &[String] {
         &self.items
     }
+
+    /// names that came after the walk began (heatsync's emote search answers a moment after the tab) join
+    /// its end: what was walked never moves under the fingers, and a name already offered is not offered twice.
+    pub fn append(&mut self, names: impl IntoIterator<Item = String>) {
+        for n in names {
+            if !n.is_empty() && !self.items.contains(&n) {
+                self.items.push(n);
+            }
+        }
+    }
+}
+
+/// the word that ends at `cursor`: the char index it starts at, and the word. None when the cursor is at
+/// the line's start or right after a space.
+pub fn word_at(text: &str, cursor: usize) -> Option<(usize, String)> {
+    let chars: Vec<char> = text.chars().collect();
+    let cursor = cursor.min(chars.len());
+    let start = chars[..cursor]
+        .iter()
+        .rposition(|c| c.is_whitespace())
+        .map_or(0, |i| i + 1);
+    (start < cursor).then(|| (start, chars[start..cursor].iter().collect()))
 }
 
 /// the most names the `:` list offers (the site's and the desktop's cap).
@@ -186,6 +200,7 @@ mod tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         }
     }
 

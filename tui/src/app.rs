@@ -101,6 +101,10 @@ pub(crate) struct App {
     pub(crate) completion: Option<Completion>,
     /// tab opens the emote list instead of completing in place (`L`, persisted, off by default).
     pub(crate) tab_list: bool,
+    /// what heatsync's emote search found for a tabbed word (`emote_search`, persisted, on by default).
+    pub(crate) found: crate::found::Found,
+    /// the pictures picked on purpose in the line being written: they leave with it.
+    pub(crate) picks: heatsync_core::catalog::Picks,
     /// holiday emotes lead the list in october and december (`O`, persisted, off by default).
     pub(crate) holiday_first: bool,
     /// a line sent with a login made here carries its emote ticket (`share_emotes`, persisted, on by

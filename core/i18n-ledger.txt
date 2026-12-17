@@ -558,6 +558,7 @@ send.held_through	17f4fa7e	761af5e5
 settings.bad	2bf25b0e	92e9c9c4
 settings.d_badges	3427c992	0fab27af
 settings.d_big_emote_lines	4df4f597	d0e9de10
+settings.d_emote_search	cfa1c790	e3f0f28e
 settings.d_emotes	b5857539	368d11d4
 settings.d_hide_bots	505adc6e	92ea177d
 settings.d_hide_cmds	9e49bedd	65813407
@@ -582,6 +583,7 @@ settings.d_update_check	0f2df838	c0224b8d
 settings.d_zebra	2b990510	03c66142
 settings.local	d2f8b74d	b6519741
 settings.local_note	85398ada	6fcaac08
+settings.n_emote_search	9de63a92	d800434a
 settings.n_next	8231b648	93665cb4
 settings.n_share_emotes	115da291	15df2ef7
 settings.n_update	6e5f37e9	d2781a93

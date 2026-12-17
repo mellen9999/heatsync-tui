@@ -79,6 +79,11 @@ pub struct Config {
     /// mark (`share_emotes=off` stops it: nothing is asked, the line leaves exactly as typed; on is the
     /// default, so only the off is written).
     pub share_emotes: bool,
+    /// tab asks heatsync's emote search for a word that is not an emote here, so every emote can be
+    /// picked from any room: the one word tab was pressed on goes to heatsync.org, with no login and
+    /// no name, and nothing is asked while a line is typed (`emote_search=off` stops it: tab offers the
+    /// room's emotes, yours and the globals; on is the default, so only the off is written).
+    pub emote_search: bool,
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
@@ -640,6 +645,7 @@ pub(crate) fn parse(text: &str) -> Config {
         mouse: false,
         update_check: true,
         share_emotes: true,
+        emote_search: true,
         readable: true,
         tab_counter: Default::default(),
         hide_bots: false,
@@ -702,6 +708,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "mouse" => cfg.mouse = flag(v).unwrap_or(cfg.mouse),
                 "update_check" => cfg.update_check = flag(v).unwrap_or(cfg.update_check),
                 "share_emotes" => cfg.share_emotes = flag(v).unwrap_or(cfg.share_emotes),
+                "emote_search" => cfg.emote_search = flag(v).unwrap_or(cfg.emote_search),
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
@@ -971,6 +978,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.share_emotes {
         out.push_str("share_emotes=off\n");
+    }
+    if !cfg.emote_search {
+        out.push_str("emote_search=off\n");
     }
     if !cfg.channels.is_empty() {
         let joined = cfg
@@ -1315,6 +1325,28 @@ mod tests {
         // a save in place adds the line, and takes it out again when it is back on
         let off = edit_in_place("# mine\nzebra=on\n", &parse("zebra=on\nshare_emotes=off\n"));
         assert_eq!(off, "# mine\nzebra=on\nshare_emotes=off\n");
+        assert_eq!(
+            edit_in_place(&off, &parse("zebra=on\n")),
+            "# mine\nzebra=on\n"
+        );
+    }
+
+    #[test]
+    fn tab_searches_every_emote_unless_the_config_says_off_and_only_the_off_is_written() {
+        assert!(
+            parse("").emote_search,
+            "on by default, like every other app"
+        );
+        assert!(!parse("emote_search=off\n").emote_search);
+        assert!(parse("emote_search=on\n").emote_search);
+        assert!(
+            parse("emote_search=maybe\n").emote_search,
+            "unknown keeps the default"
+        );
+        assert!(!render(&parse("")).contains("emote_search"));
+        assert!(render(&parse("emote_search=off\n")).contains("emote_search=off\n"));
+        let off = edit_in_place("# mine\nzebra=on\n", &parse("zebra=on\nemote_search=off\n"));
+        assert_eq!(off, "# mine\nzebra=on\nemote_search=off\n");
         assert_eq!(
             edit_in_place(&off, &parse("zebra=on\n")),
             "# mine\nzebra=on\n"

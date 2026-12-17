@@ -40,6 +40,11 @@ pub struct Emote {
     /// the season a 7tv uploader tagged it with. absent = untagged.
     #[serde(default)]
     pub season: Option<crate::seasons::Season>,
+    /// how many channels carry it, as heatsync's emote search says (`core::catalog` reads it, by hand). a
+    /// room's own rows never say: 0. never read off the wire here, so a row that grows a field of this name
+    /// cannot fail a whole set.
+    #[serde(skip)]
+    pub pop: u64,
 }
 
 /// what a line's own emote ref is. the law reads them in different tiers.
@@ -91,6 +96,9 @@ impl crate::law::Pic for Emote {
     }
     fn zero_width(&self) -> bool {
         self.zero_width
+    }
+    fn pop(&self) -> u64 {
+        self.pop
     }
     /// the picture the address names, a size, a format and a host aside.
     fn pic(&self) -> String {
@@ -281,6 +289,7 @@ pub fn owner_list(v: &serde_json::Value, base: &str) -> Vec<Emote> {
                 global: false,
                 kind: Default::default(),
                 season: None,
+                pop: 0,
             })
         })
         .collect()
@@ -442,7 +451,7 @@ impl EmoteSet {
         };
         let usage_fn: &dyn Fn(&str) -> f64 = &used;
         let mut out = Ranked::default();
-        for c in self.tiles(typed, &own, usage.map(|_| usage_fn), season) {
+        for c in self.tiles(typed, &own, usage.map(|_| usage_fn), season, &[]) {
             // the people go after what leads: the exact name, a used name that
             // starts with the typed word, and the room's own emotes
             let jumped = c.matched == law::BUCKET_PREFIX && used(&c.emote.name) > 0.0;
@@ -456,6 +465,29 @@ impl EmoteSet {
         out
     }
 
+    /// the names heatsync's emote search adds to what tab offers for `typed` (`found`: `catalog::parse`),
+    /// in the law's order: they go after everything held here, the exact name first, then the more carried.
+    /// a name that already means an emote here (the room's, yours, a global, one held back) is never one
+    /// of them: typing it sends the copy held here, so a search look-alike is not offered under it. a
+    /// blocked picture is left out.
+    pub fn found(
+        &self,
+        typed: &str,
+        mine: &[Emote],
+        season: Option<crate::seasons::Season>,
+        found: &[Emote],
+    ) -> Vec<String> {
+        if found.is_empty() {
+            return Vec::new();
+        }
+        let own = law::build_own(mine, &[], &[]);
+        self.tiles(typed, &own, None, season, found)
+            .into_iter()
+            .filter(|c| c.tier == law::Tier::Catalog && c.matched != law::BUCKET_NONE)
+            .map(|c| c.emote.name.clone())
+            .collect()
+    }
+
     /// the law's offer for `typed` as tiles: one name, one picture, one tile.
     /// a picture the room's send of that name does not carry (your saved copy
     /// under the room's own name, a global your set covers) is not offered, and
@@ -467,12 +499,13 @@ impl EmoteSet {
         own: &'a Own<Emote>,
         usage: Option<&'a dyn Fn(&str) -> f64>,
         season: Option<crate::seasons::Season>,
+        found: &'a [Emote],
     ) -> Vec<law::Candidate<'a, Emote>> {
         let ctx = law::OfferCtx {
             room: Some(&self.room),
             own,
             globals: &self.globals,
-            catalog: &[],
+            catalog: found,
             emoji: &[],
             usage,
             pop: None,
@@ -1084,6 +1117,20 @@ impl EmoteSet {
         EmoteSet::from_list(all)
     }
 
+    /// a line's ref set plus the picks another set holds (the stand-in of a line you sent holds the
+    /// emotes picked in it, and its echo keeps them): [`Self::with_picks`] of them. `None` when `other`
+    /// holds no pick, so a line with none is left as it came.
+    pub fn with_picks_of(&self, other: &EmoteSet) -> Option<EmoteSet> {
+        let picks: Vec<Emote> = other
+            .owner
+            .iter()
+            .chain(&other.channel)
+            .filter(|e| e.kind == RefKind::Pick)
+            .cloned()
+            .collect();
+        (!picks.is_empty()).then(|| self.with_picks(&picks))
+    }
+
     /// a line's ref set plus its sender's picks, filed apart from the line (an emote ticket's): a pick
     /// takes its word from a server guess ([`RefKind::Sender`]), never from what the line itself carries.
     pub fn with_picks(&self, picks: &[Emote]) -> EmoteSet {
@@ -1124,6 +1171,7 @@ pub fn msg_ref(name: &str, url: &str, provider: &str, zero_width: bool) -> Optio
         global: false,
         kind: Default::default(),
         season: None,
+        pop: 0,
     })
 }
 
@@ -1604,6 +1652,7 @@ mod tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         }
     }
 
@@ -1935,7 +1984,7 @@ mod tests {
     fn tab_offers_one_tile_per_name_and_it_is_the_picture_the_room_sends() {
         let (set, mine) = pogu_twice();
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogu", &own, None, None);
+        let tiles = set.tiles("pogu", &own, None, None, &[]);
         // the room answers `PogU` with its own: the saved copy is no tile
         assert_eq!(
             tiles.len(),
@@ -1976,7 +2025,7 @@ mod tests {
         assert_eq!(got.first, ["HUGG", "hugahomie"]);
         assert_eq!(got.rest, ["hugme"]);
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("hug", &own, None, None);
+        let tiles = set.tiles("hug", &own, None, None, &[]);
         let tiers: Vec<_> = tiles.iter().map(|c| (&*c.emote.name, c.tier)).collect();
         assert_eq!(
             tiers,
@@ -2057,7 +2106,7 @@ mod tests {
     fn a_saved_copy_of_a_name_the_room_does_not_have_is_still_offered() {
         let (set, mine) = pogu_twice();
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogmine", &own, None, None);
+        let tiles = set.tiles("pogmine", &own, None, None, &[]);
         assert_eq!(tiles.len(), 1);
         assert_eq!(tiles[0].tier, law::Tier::Own);
     }
@@ -2073,7 +2122,7 @@ mod tests {
             ..e("Pogo")
         }];
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogo", &own, None, None);
+        let tiles = set.tiles("pogo", &own, None, None, &[]);
         assert_eq!(tiles.len(), 1);
         assert_eq!(tiles[0].tier, law::Tier::Own);
     }

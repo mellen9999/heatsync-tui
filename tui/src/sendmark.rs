@@ -163,12 +163,27 @@ pub(crate) fn settle(ch: &mut Channel, msg: Message) -> Option<Message> {
         None => {
             let mut msg = msg;
             heatsync_core::sendfold::took(ch.messages[i].extra.sent.take(), &mut msg);
+            keep_picks(&ch.messages[i], &mut msg);
             ch.messages[i] = msg;
         }
         Some(k) => fan::land(&mut ch.messages[i], k, msg),
     }
     ch.messages[i].extra.stripe = stripe;
     None
+}
+
+/// the emotes picked in a line you sent stay on it when its echo takes the stand-in's place: the
+/// stand-in drew them, and the echo alone would not know them until heatsync told it (a ticket's answer,
+/// your emotes read again). a pick never replaces what the line itself carries.
+pub(crate) fn keep_picks(stand_in: &Message, echo: &mut Message) {
+    let Some(set) = stand_in
+        .emotes
+        .as_deref()
+        .and_then(|picked| echo.refs().with_picks_of(picked))
+    else {
+        return;
+    };
+    echo.emotes = Some(std::sync::Arc::new(set));
 }
 
 /// the room turned a send down: the oldest stand-in still pending there says why.

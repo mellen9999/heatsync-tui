@@ -1593,6 +1593,7 @@ mod big_draw_tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         };
         let set = EmoteSet::from_list([kappa]);
         let mut store = crate::emote::render::EmoteStore::test_store(8, 16);
@@ -1664,6 +1665,7 @@ mod big_draw_tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         };
         let set = EmoteSet::from_list([em("PogU"), em("PogO")]);
         let mut store = crate::emote::render::EmoteStore::test_store(8, 16);
@@ -1725,6 +1727,7 @@ mod big_draw_tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         };
         let set = EmoteSet::from_list([kappa]);
         let mut store = crate::emote::render::EmoteStore::test_store(8, 16);

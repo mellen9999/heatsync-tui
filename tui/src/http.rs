@@ -103,6 +103,24 @@ pub fn ticket_refs(base: &str, n: u32) -> Option<Vec<heatsync_core::emote::Emote
     heatsync_core::proto::ticket_refs(&v)
 }
 
+/// heatsync's emote search for a tabbed word (`GET /api/emote-search`: public, asked with no login): the
+/// answer as it came, for `heatsync_core::catalog::parse` to check row by row. `q` is `catalog::query`'s
+/// word. `None` for any trouble, a 503 `flags_unavailable` included: nothing is offered then.
+#[cfg_attr(test, allow(dead_code))]
+pub fn emote_search(base: &str, q: &str) -> Option<serde_json::Value> {
+    agent()
+        .get(&format!("{base}/api/emote-search"))
+        .query("q", q)
+        .query("p", heatsync_core::catalog::ASK)
+        .call()
+        .ok()?
+        .body_mut()
+        .with_config()
+        .limit(2 * 1024 * 1024)
+        .read_json()
+        .ok()
+}
+
 /// `/api/emote-flags?p=7tv`: which of these 7tv emote ids heatsync flags (`{flags, gone}`, clean ids
 /// absent). `None` on any failure, a 503 `flags_unavailable` included: the caller then draws none of them.
 pub fn emote_flags(ids: &[&str]) -> Option<serde_json::Value> {
@@ -994,6 +1012,7 @@ mod tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         }
     }
 

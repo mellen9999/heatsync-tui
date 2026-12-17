@@ -792,6 +792,8 @@ pub(crate) mod tests {
             tab_list: false,
             holiday_first: false,
             share_emotes: true,
+            found: crate::found::Found::new(true),
+            picks: Default::default(),
             month: crate::clock::month_now,
             alerts: crate::alert::Alerts::default().plain(),
             tab_pick: None,

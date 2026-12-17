@@ -21,7 +21,7 @@ use heatsync_core::{edit, scroll};
 use lists::{
     complete_step, emotes_key, follow_cmd_list, list_key, open_picker, open_tab_list, pick_key,
 };
-pub(crate) use lists::{drain_picker, drop_stale_list};
+pub(crate) use lists::{drain_picker, drop_stale_list, tab_again};
 // only feed's tests call it from outside
 #[cfg(test)]
 pub(crate) use send::kick_text;
@@ -81,6 +81,8 @@ pub(crate) fn paste(app: &mut App, text: &str) {
             app.line.replace_range(at, at, &flat);
             app.completion = None;
             app.tab_pick = None;
+            crate::found::end_walk(app);
+            app.picks.prune(&app.line.text());
             app.status = None;
         }
         InputMode::Search => {
@@ -150,7 +152,10 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                     complete_step(app, -1);
                     return Flow::Continue;
                 }
-                _ => app.completion = None,
+                _ => {
+                    app.completion = None;
+                    crate::found::end_walk(app);
+                }
             }
             if !matches!(k.code, KeyCode::Esc | KeyCode::Enter) {
                 app.status = None; // typing dismisses the last command's reply
@@ -165,7 +170,11 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             };
             let before = app.line.text();
             match app.line.key(ck) {
-                edit::Act::Continue => follow_cmd_list(app, before),
+                edit::Act::Continue => {
+                    // a pick whose word left the box is over: the name typed again is a typed word
+                    app.picks.prune(&app.line.text());
+                    follow_cmd_list(app, before)
+                }
                 edit::Act::Send => return send_focused(app),
                 edit::Act::Leave => {
                     app.mode = InputMode::Normal;

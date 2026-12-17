@@ -589,6 +589,7 @@ mod send_tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         }
     }
 
@@ -822,6 +823,7 @@ mod send_tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         };
         let k = crate::refresh::key(Platform::Kick, "kripp");
         a.refresh.prove(&k, &e);
@@ -1880,6 +1882,8 @@ mod send_tests {
     }
 }
 
+#[path = "../found_tests.rs"]
+mod found_tests;
 #[path = "../heldtests.rs"]
 mod heldtests;
 #[path = "../mockofflinetests.rs"]

@@ -123,9 +123,26 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
     let now = crate::clock::now_secs();
     let season = app.season();
     let text = app.line.text();
+    // what heatsync's emote search has for the word (asked now, when it was never asked)
+    let ask = crate::found::begin(app);
     app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed| {
         app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory, season)
     });
+    let Some(ask) = ask else {
+        return app.tab_pick.is_some();
+    };
+    let have = app
+        .tab_pick
+        .as_ref()
+        .map_or(Vec::new(), |p| p.emote_names().to_vec());
+    let more = crate::found::names(app, &ask, &have);
+    match &mut app.tab_pick {
+        Some(p) => p.append(more),
+        None => {
+            let span = (ask.start, ask.len);
+            app.tab_pick = crate::tablist::Pick::open_over(&text, app.focus, span, more);
+        }
+    }
     app.tab_pick.is_some()
 }
 
@@ -166,11 +183,17 @@ pub(super) fn list_key(app: &mut App, code: KeyCode) -> bool {
             if let Some(p) = app.tab_pick.take() {
                 let (lo, hi, name) = p.take();
                 put_pick(app, lo, hi, &name);
+                crate::found::stepped(app, &name);
             }
+            crate::found::end_walk(app);
         }
-        KeyCode::Esc => app.tab_pick = None,
+        KeyCode::Esc => {
+            app.tab_pick = None;
+            crate::found::end_walk(app);
+        }
         _ => {
             app.tab_pick = None;
+            crate::found::end_walk(app);
             return false;
         }
     }
@@ -259,7 +282,7 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
         let text = app.line.text();
         let now = crate::clock::now_secs();
         let season = app.season();
-        app.completion = Completion::build(
+        let mut walk = Completion::build(
             &text,
             app.line.cursor(),
             |typed| {
@@ -272,12 +295,35 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
             },
             users.into_iter(),
         );
+        // every other emote heatsync knows by that name goes after what is here. nothing here and no
+        // answer yet: the press is made again when it lands
+        if let Some(ask) = crate::found::begin(app) {
+            let have = walk.as_ref().map_or(Vec::new(), |c| c.items().to_vec());
+            let more = crate::found::names(app, &ask, &have);
+            match &mut walk {
+                Some(c) => c.append(more),
+                None => walk = Completion::over(ask.start, ask.len, more),
+            }
+            if walk.is_none() {
+                crate::found::wait(app, &ask, app.tab_list);
+            }
+        }
+        app.completion = walk;
     }
     if let Some(c) = &mut app.completion {
         let (lo, hi, s) = c.advance(dir);
         let s = s.to_string();
         put_pick(app, lo, hi, &s);
+        crate::found::stepped(app, &s);
     }
+}
+
+/// the answer a tab press waited for is here: the press is made again (`list`: it was the list's).
+pub(crate) fn tab_again(app: &mut App, list: bool) {
+    if list && open_tab_list(app) {
+        return;
+    }
+    complete_step(app, 1);
 }
 
 /// a pick goes in the box in place of `lo..hi` with one space after it and the cursor past that space, so the

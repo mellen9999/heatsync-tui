@@ -293,6 +293,10 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         }
     }
     if went > 0 {
+        // the line left with its picks: with a heatsync login the ones not yours yet join your emotes
+        let picked = std::mem::take(&mut app.picks).sent(&typed);
+        crate::found::keep_picks(app, &picked);
+        crate::found::end_walk(app);
         app.line.accept();
         app.solo = (legs.len() == 1).then(|| (legs[0].0, legs[0].1.clone(), typed));
     }
@@ -545,7 +549,7 @@ fn send_leg(
 /// `None` with `share_emotes=off`: the sender asks heatsync.org nothing and the line leaves exactly as typed.
 fn ticket_tag(app: &App, typed: &str) -> Option<crate::ticket::Tag> {
     app.share_emotes
-        .then(|| crate::ticket::picks(&app.emotes[app.focus], typed))
+        .then(|| crate::ticket::picks(&app.emotes[app.focus], &app.picks.sent(typed), typed))
 }
 
 fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &str) {
@@ -560,6 +564,13 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &st
     if let Some(sent) = row.extra.sent.as_mut() {
         sent.id = sid.into();
     }
+    // the emotes picked in the line draw on it at once, and stay on the row when its echo lands
+    let picked = app.picks.sent(typed);
+    if !picked.is_empty() {
+        row.emotes = Some(std::sync::Arc::new(
+            heatsync_core::emote::EmoteSet::none().with_picks(&picked),
+        ));
+    }
     if let Some(ch) = app.channels.get_mut(app.focus) {
         ch.system(row);
     }
@@ -569,9 +580,10 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &st
 /// the word is typed.
 fn used_keys(app: &App, text: &str) -> Vec<String> {
     let mut keys: Vec<String> = Vec::new();
+    // a word picked on purpose is that picture; any other word is what the tab's set says
     for e in text
         .split_whitespace()
-        .filter_map(|w| app.emotes[app.focus].get(w))
+        .filter_map(|w| app.picks.get(w).or_else(|| app.emotes[app.focus].get(w)))
     {
         let k = heatsync_core::law::key_of(e);
         if !keys.contains(&k) {

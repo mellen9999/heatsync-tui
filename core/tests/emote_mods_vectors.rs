@@ -182,6 +182,7 @@ fn room(emotes: &[&str]) -> EmoteSet {
         global: false,
         kind: Default::default(),
         season: None,
+        pop: 0,
     }))
 }
 

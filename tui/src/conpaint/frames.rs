@@ -70,6 +70,7 @@ fn emotes(a: &mut App) {
         global: false,
         kind: Default::default(),
         season: None,
+        pop: 0,
     };
     a.emotes[0] = EmoteSet::from_list([em("PogU"), em("PogO"), em("PogChamp")]).into();
 }

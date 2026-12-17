@@ -1976,6 +1976,7 @@ mod stack_tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         }
     }
 
@@ -2058,6 +2059,7 @@ mod big_tests {
             global: false,
             kind: Default::default(),
             season: None,
+            pop: 0,
         }
     }
 

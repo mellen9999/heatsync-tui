@@ -1701,6 +1701,7 @@ mod tests {
                 global: false,
                 kind: Default::default(),
                 season: None,
+                pop: 0,
             }])
         };
         for (p, n) in order {

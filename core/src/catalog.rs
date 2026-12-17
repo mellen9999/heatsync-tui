@@ -1,0 +1,523 @@
+//! heatsync's emote search, read with no trust: what tab asks when a word is not an emote here
+//! (`GET /api/emote-search?q=<word>&p=7tv,bttv,ffz`: public, no login, one page). nothing is asked while a
+//! line is typed: the word leaves the machine when tab is pressed on it, and only a word that could be an
+//! emote's name ([`query`]).
+//!
+//! every row is checked before it can be offered ([`parse`]): a name that is a legal emote name and holds
+//! what was typed, an id in its provider's own shape, the picture's address made here from that id on the
+//! provider's own cdn (the answer's address is never fetched as given), and its content flags said and clean
+//! (`core::cw`: this terminal shows no flagged picture, and a row that does not say is not offered). one
+//! copy per name goes on, the most carried, then by the law's provider order.
+//!
+//! a hit is only ever a candidate: stepped onto with tab it is the draft's pick for its name ([`Picks`]),
+//! and the line that leaves with it carries it, so every heatsync app draws the picture that was picked.
+
+use serde_json::Value;
+
+use crate::emote::{self, Emote};
+
+/// the longest word the server takes.
+pub const MAX_QUERY: usize = 50;
+/// the shortest word worth asking about, and the shortest emote name.
+const MIN_NAME: usize = 2;
+const MAX_NAME: usize = 64;
+/// rows read from one provider's list.
+const ROWS: usize = 300;
+/// hits one answer may add to a walk (the server's own page is 300).
+pub const MAX_HITS: usize = 300;
+/// the providers asked, in the law's order for two of one name that are carried the same: ffz, 7tv, bttv.
+pub const PROVIDERS: [&str; 3] = ["ffz", "7tv", "bttv"];
+/// the request's `p`.
+pub const ASK: &str = "7tv,bttv,ffz";
+/// picks one draft holds.
+const PICKS_MAX: usize = 64;
+/// picks one sent line names (what the server files for a line).
+pub const SENT_MAX: usize = 25;
+
+/// what to ask the search for a tabbed `word`, lowercased; `None` = nothing is asked. a word of two to
+/// fifty of `a-z 0-9 _ - : .` (the server's own rule), not a `@name`, and not a modifier word (`w!`,
+/// `ffzWide`: those change the emote beside them and are no emote's name). a leading `:` is the emote
+/// list's mark, not part of the name.
+pub fn query(word: &str) -> Option<String> {
+    let word = word.strip_prefix(':').unwrap_or(word);
+    let q = word.to_ascii_lowercase();
+    let ok = (MIN_NAME..=MAX_QUERY).contains(&q.len())
+        && q.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_-:.".contains(&b))
+        && emote::modifier(word).is_none();
+    ok.then_some(q)
+}
+
+/// the ext's `NAME_RE`, for what a third party hands us as an emote name.
+fn clean_name(n: &str) -> bool {
+    (MIN_NAME..=MAX_NAME).contains(&n.len())
+        && n.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_:-()".contains(&b))
+}
+
+/// the picture's address for a provider's id, or `None` when the id is not in that provider's shape
+/// (the server's own `ID_RE`). `given` is the answer's address: read only for which of ffz's own files
+/// it names (its still or its moving copy, and the size), and only when it is that emote's on ffz's cdn.
+fn address(provider: &str, id: &str, given: &str) -> Option<String> {
+    let all = |ok: fn(&u8) -> bool| id.bytes().all(|b| ok(&b));
+    let hex = |b: &u8| b.is_ascii_hexdigit();
+    match provider {
+        "7tv" => {
+            let crockford = |b: &u8| {
+                b.is_ascii_digit() || (b.is_ascii_alphabetic() && !b"ILOUilou".contains(b))
+            };
+            ((id.len() == 26 && all(crockford)) || (id.len() == 24 && all(hex)))
+                .then(|| format!("https://cdn.7tv.app/emote/{id}/1x.webp"))
+        }
+        "bttv" => {
+            (id.len() == 24 && all(hex)).then(|| format!("https://cdn.betterttv.net/emote/{id}/1x"))
+        }
+        "ffz" => {
+            if !(1..=9).contains(&id.len()) || !all(u8::is_ascii_digit) {
+                return None;
+            }
+            let base = format!("https://cdn.frankerfacez.com/emote/{id}/");
+            let given = given
+                .strip_prefix("//")
+                .map_or_else(|| given.to_string(), |rest| format!("https://{rest}"));
+            let file = given.strip_prefix(&base).filter(|f| {
+                matches!(
+                    *f,
+                    "1" | "2" | "4" | "animated/1" | "animated/2" | "animated/4"
+                )
+            });
+            Some(format!("{base}{}", file.unwrap_or("1")))
+        }
+        _ => None,
+    }
+}
+
+/// how many channels carry a row (`pop`): a whole number, 0 when the row does not say or says nonsense.
+fn pop(row: &Value) -> u64 {
+    row.get("pop")
+        .and_then(Value::as_f64)
+        .filter(|p| p.is_finite() && *p >= 1.0)
+        .map_or(0, |p| p.min(1e12) as u64)
+}
+
+/// one row of `results.<provider>` as an emote, or `None` for a row that fails any check.
+fn hit(row: &Value, provider: &str, q: &str) -> Option<Emote> {
+    // a row that does not say what it is flagged as is from before the route said so: never a picture
+    if !row.get("cw_cats").is_some_and(Value::is_array) || crate::cw::flagged(row) {
+        return None;
+    }
+    let name = row.get("name")?.as_str().filter(|n| clean_name(n))?;
+    if !name.to_ascii_lowercase().contains(q) {
+        return None;
+    }
+    let id = row.get("id")?.as_str()?;
+    let given = row.get("url").and_then(Value::as_str).unwrap_or_default();
+    let url = address(provider, id, given)?;
+    let zero_width = row.get("zeroWidth").and_then(Value::as_bool) == Some(true);
+    let mut e = emote::msg_ref(name, &url, provider, zero_width)?;
+    e.id = id.to_string();
+    e.animated = row.get("animated").and_then(Value::as_bool) == Some(true);
+    e.pop = pop(row);
+    Some(e)
+}
+
+/// the emotes an answer offers for `q` (the word as asked: [`query`]). one per name: the most carried,
+/// and between two carried the same the earlier of [`PROVIDERS`], then the earlier row. the order is the
+/// answer's own; `EmoteSet::found` puts them in the law's.
+pub fn parse(answer: &Value, q: &str) -> Vec<Emote> {
+    let mut out: Vec<Emote> = Vec::new();
+    for p in PROVIDERS {
+        let rows = answer
+            .get("results")
+            .and_then(|r| r.get(p))
+            .and_then(Value::as_array);
+        for e in rows
+            .into_iter()
+            .flatten()
+            .take(ROWS)
+            .filter_map(|r| hit(r, p, q))
+        {
+            match out.iter_mut().find(|o| o.name == e.name) {
+                Some(o) if e.pop > o.pop => *o = e,
+                Some(_) => {}
+                None => out.push(e),
+            }
+        }
+    }
+    if out.len() > MAX_HITS {
+        // the most carried stay; a stable sort keeps the answer's order among the rest
+        out.sort_by_key(|e| std::cmp::Reverse(e.pop));
+        out.truncate(MAX_HITS);
+    }
+    out
+}
+
+/// the pictures picked on purpose in the line being written, by name: one meaning per name in a draft.
+/// a pick belongs to its draft: it is parked with it, it leaves with the line, and it is over when its
+/// word has left the box (typing the name again is a hand-typed word).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Picks(Vec<Emote>);
+
+impl Picks {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn get(&self, name: &str) -> Option<&Emote> {
+        self.0.iter().find(|e| e.name == name)
+    }
+
+    /// `e`'s name means this picture now. what it meant before comes back, so a tab step that was only
+    /// passed can leave the name as it found it ([`Self::restore`]).
+    pub fn put(&mut self, e: Emote) -> Option<Emote> {
+        let e = e.into_pick();
+        let was = self.take(&e.name);
+        self.0.push(e);
+        if self.0.len() > PICKS_MAX {
+            self.0.remove(0);
+        }
+        was
+    }
+
+    /// `name` means what it did before a step: `was`, or a hand-typed word again.
+    pub fn restore(&mut self, name: &str, was: Option<Emote>) {
+        self.take(name);
+        self.0.extend(was);
+    }
+
+    fn take(&mut self, name: &str) -> Option<Emote> {
+        let i = self.0.iter().position(|e| e.name == name)?;
+        Some(self.0.remove(i))
+    }
+
+    /// a pick whose word is no longer in the box is over.
+    pub fn prune(&mut self, text: &str) {
+        if !self.0.is_empty() {
+            self.0
+                .retain(|e| text.split_whitespace().any(|w| w == e.name));
+        }
+    }
+
+    /// the picks a line names, in the line's order, each once.
+    pub fn sent(&self, text: &str) -> Vec<Emote> {
+        let mut out: Vec<Emote> = Vec::new();
+        if self.0.is_empty() {
+            return out;
+        }
+        for w in text.split_whitespace() {
+            if out.len() >= SENT_MAX {
+                break;
+            }
+            if let Some(e) = self
+                .get(w)
+                .filter(|e| !out.iter().any(|o| o.name == e.name))
+            {
+                out.push(e.clone());
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::emote::{EmoteSet, RefKind};
+    use serde_json::json;
+
+    const STV: &str = "01F6X47D7G0000374S98XE8MFQ";
+    const STV2: &str = "01HNSX5KV00006MJ9E5DCB2GRT";
+    const BTTV: &str = "59f27b3f4ebd8047f54dee29";
+
+    fn row(name: &str, id: &str, extra: Value) -> Value {
+        let mut r = json!({"name": name, "id": id, "url": "https://evil.test/x.webp", "cw_cats": [], "nsfw": false});
+        for (k, v) in extra.as_object().into_iter().flatten() {
+            r[k] = v.clone();
+        }
+        r
+    }
+
+    fn answer(stv: Vec<Value>, ffz: Vec<Value>, bttv: Vec<Value>) -> Value {
+        json!({"results": {"7tv": stv, "ffz": ffz, "bttv": bttv}, "merged": []})
+    }
+
+    #[test]
+    fn a_word_is_asked_only_when_it_could_be_an_emotes_name() {
+        assert_eq!(query("4Shrug").as_deref(), Some("4shrug"));
+        assert_eq!(
+            query(":nyan").as_deref(),
+            Some("nyan"),
+            "the list's colon is not the name"
+        );
+        assert_eq!(query("peepo-Sad_2.0").as_deref(), Some("peepo-sad_2.0"));
+        for no in [
+            "k",
+            "",
+            "@mellen",
+            "héllo",
+            "two words",
+            "a/b",
+            "https://x.y",
+            "w!",
+            "ffzWide",
+            "c!#fff",
+        ] {
+            assert_eq!(query(no), None, "{no:?}");
+        }
+        assert_eq!(query(&"a".repeat(50)).map(|q| q.len()), Some(50));
+        assert_eq!(query(&"a".repeat(51)), None);
+    }
+
+    #[test]
+    fn a_hit_is_its_name_its_id_and_an_address_made_here() {
+        let a = answer(
+            vec![row(
+                "4Shrug",
+                STV,
+                json!({"pop": 574, "animated": true, "zeroWidth": true}),
+            )],
+            vec![row(
+                "4ShrugFF",
+                "226912",
+                json!({"url": "https://cdn.frankerfacez.com/emote/226912/2"}),
+            )],
+            vec![row("4ShrugB", BTTV, json!({"pop": 3.9}))],
+        );
+        let got = parse(&a, "4shrug");
+        let by = |n: &str| got.iter().find(|e| e.name == n).unwrap();
+        let s = by("4Shrug");
+        assert_eq!(
+            s.url,
+            format!("https://cdn.7tv.app/emote/{STV}/1x.webp"),
+            "never the answer's address"
+        );
+        assert_eq!(
+            (s.provider.as_str(), s.id.as_str(), s.pop),
+            ("7tv", STV, 574)
+        );
+        assert!(s.animated && s.zero_width);
+        assert_eq!(
+            by("4ShrugFF").url,
+            "https://cdn.frankerfacez.com/emote/226912/2",
+            "ffz's own file of that id"
+        );
+        assert_eq!(
+            by("4ShrugB").url,
+            format!("https://cdn.betterttv.net/emote/{BTTV}/1x")
+        );
+        assert_eq!(by("4ShrugB").pop, 3);
+        assert_eq!(got.len(), 3);
+    }
+
+    #[test]
+    fn an_ffz_address_that_is_not_that_emotes_own_file_is_made_again() {
+        let at = |url: &str| {
+            let a = answer(vec![], vec![row("Pog", "12", json!({"url": url}))], vec![]);
+            parse(&a, "pog")[0].url.clone()
+        };
+        assert_eq!(
+            at("//cdn.frankerfacez.com/emote/12/animated/1"),
+            "https://cdn.frankerfacez.com/emote/12/animated/1"
+        );
+        for bad in [
+            "https://cdn.frankerfacez.com/emote/13/1",
+            "https://cdn.frankerfacez.com/emote/12/../../x",
+            "https://cdn.frankerfacez.com.evil.test/emote/12/1",
+            "http://cdn.frankerfacez.com/emote/12/1",
+            "",
+        ] {
+            assert_eq!(at(bad), "https://cdn.frankerfacez.com/emote/12/1", "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_row_that_fails_any_check_is_never_offered() {
+        let good = || row("Pog", STV, json!({}));
+        let mut unsaid = good();
+        unsaid.as_object_mut().unwrap().remove("cw_cats");
+        let bad = vec![
+            unsaid,
+            row("Pog", STV, json!({"cw_cats": ["sexual"]})),
+            row("Pog", STV, json!({"nsfw": true})),
+            row("Pog", STV, json!({"cw_cats": "sexual"})),
+            row("Pog", "../../etc", json!({})),
+            row("Pog", "0123456789abcdef0123456I", json!({})),
+            row("Po g", STV, json!({})),
+            row("P", STV, json!({})),
+            row("Pog\u{202e}", STV, json!({})),
+            row(&"P".repeat(65), STV, json!({})),
+            row("Shruge", STV, json!({})),
+            json!({"name": 7, "id": STV, "cw_cats": []}),
+            json!({"name": "Pog", "id": 7, "cw_cats": []}),
+            json!("Pog"),
+            json!(null),
+        ];
+        for r in bad {
+            let a = answer(vec![r.clone()], vec![], vec![]);
+            assert!(parse(&a, "pog").is_empty(), "{r}");
+        }
+        // an id in another provider's shape is not that provider's emote
+        assert!(parse(
+            &answer(vec![], vec![row("Pog", STV, json!({}))], vec![]),
+            "pog"
+        )
+        .is_empty());
+        assert!(parse(
+            &answer(vec![], vec![], vec![row("Pog", "12", json!({}))]),
+            "pog"
+        )
+        .is_empty());
+        assert_eq!(parse(&answer(vec![good()], vec![], vec![]), "pog").len(), 1);
+        // an answer that is not the route's shape offers nothing
+        for odd in [
+            json!(null),
+            json!([]),
+            json!({"results": []}),
+            json!({"results": {"7tv": "x"}}),
+        ] {
+            assert!(parse(&odd, "pog").is_empty(), "{odd}");
+        }
+    }
+
+    #[test]
+    fn one_copy_per_name_the_most_carried_then_the_laws_provider_order() {
+        let a = answer(
+            vec![
+                row("Pog", STV, json!({"pop": 9})),
+                row("KEKW", STV2, json!({"pop": 5})),
+            ],
+            vec![
+                row("Pog", "12", json!({"pop": 4})),
+                row("KEKW", "13", json!({"pop": 5})),
+            ],
+            vec![
+                row("KEKW", BTTV, json!({"pop": 5})),
+                row("pog", BTTV, json!({})),
+            ],
+        );
+        let got = parse(&a, "");
+        let p = |n: &str| got.iter().find(|e| e.name == n).unwrap().provider.clone();
+        assert_eq!(p("Pog"), "7tv", "the most carried copy");
+        assert_eq!(
+            p("KEKW"),
+            "ffz",
+            "carried the same: ffz, then 7tv, then bttv"
+        );
+        assert_eq!(p("pog"), "bttv", "another spelling is another name");
+        assert_eq!(got.len(), 3);
+    }
+
+    #[test]
+    fn an_answer_is_bounded() {
+        let ids = |i: usize| format!("{i:024x}");
+        let rows: Vec<Value> = (0..400)
+            .map(|i| row(&format!("Pog{i}"), &ids(i), json!({"pop": i})))
+            .collect();
+        let b: Vec<Value> = (0..400)
+            .map(|i| row(&format!("PogB{i}"), &ids(i), json!({})))
+            .collect();
+        let got = parse(&answer(rows, vec![], b), "pog");
+        assert_eq!(got.len(), MAX_HITS);
+        // 300 rows are read of each list; of those 600 the most carried stay
+        assert!(got.iter().any(|e| e.name == "Pog299") && !got.iter().any(|e| e.name == "Pog300"));
+        assert_eq!(got.iter().filter(|e| e.pop > 0).count(), 299);
+        assert_eq!(
+            got.iter().filter(|e| e.name.starts_with("PogB")).count(),
+            0,
+            "the least carried go first"
+        );
+    }
+
+    fn pick(name: &str, id: &str) -> Emote {
+        let mut e = emote::msg_ref(
+            name,
+            &format!("https://cdn.7tv.app/emote/{id}/1x.webp"),
+            "7tv",
+            false,
+        )
+        .unwrap();
+        e.id = id.into();
+        e
+    }
+
+    #[test]
+    fn a_pick_is_its_names_meaning_until_its_word_leaves_the_box() {
+        let mut p = Picks::default();
+        assert!(p.put(pick("4Shrug", "a")).is_none());
+        assert_eq!(p.get("4Shrug").unwrap().kind, RefKind::Pick);
+        // another picture of the name takes it, and gives back what it replaced
+        let was = p.put(pick("4Shrug", "b"));
+        assert_eq!(was.as_ref().map(|e| e.id.as_str()), Some("a"));
+        assert_eq!(p.get("4Shrug").unwrap().id, "b");
+        // a step only passed leaves the name as it found it
+        p.restore("4Shrug", was);
+        assert_eq!(p.get("4Shrug").unwrap().id, "a");
+        p.restore("4Shrug", None);
+        assert!(p.is_empty());
+
+        p.put(pick("4Shrug", "a"));
+        p.put(pick("Pog", "c"));
+        p.prune("hi 4Shrug there");
+        assert!(p.get("Pog").is_none() && p.get("4Shrug").is_some());
+        p.prune("hi 4Shrugs");
+        assert!(p.is_empty(), "the word is the whole word");
+    }
+
+    #[test]
+    fn a_sent_line_names_its_picks_once_each_in_its_order_and_no_more_than_the_server_files() {
+        let mut p = Picks::default();
+        for (n, id) in [("B", "1"), ("A", "2"), ("C", "3")] {
+            p.put(pick(&format!("{n}{n}"), id));
+        }
+        let names = |t: &str| p.sent(t).into_iter().map(|e| e.name).collect::<Vec<_>>();
+        assert_eq!(names("AA hi BB AA aa"), ["AA", "BB"]);
+        assert!(names("just words").is_empty());
+        let mut many = Picks::default();
+        let text: Vec<String> = (0..40).map(|i| format!("e{i:02}")).collect();
+        for n in &text {
+            many.put(pick(n, "x"));
+        }
+        assert_eq!(many.sent(&text.join(" ")).len(), SENT_MAX);
+        // a draft never holds more than its bound: the oldest go
+        let mut full = Picks::default();
+        for i in 0..PICKS_MAX + 5 {
+            full.put(pick(&format!("p{i:03}"), "x"));
+        }
+        assert!(full.get("p000").is_none() && full.get("p068").is_some());
+    }
+
+    #[test]
+    fn the_search_adds_only_names_nothing_here_holds_in_the_laws_order() {
+        let room = |n: &str| pick(n, &format!("room{n}"));
+        let set = EmoteSet::from_list([room("PogU"), room("Shrug")]);
+        let found = parse(
+            &answer(
+                vec![
+                    row("4Shruging", STV2, json!({"pop": 3})),
+                    row("4Shrug", STV, json!({"pop": 574})),
+                    row("Shrug", "01F7KNMVKG00088HE25GYNSYE8", json!({"pop": 9000})),
+                    row("s4Shrug", "01F7KNMVKG00088HE25GYNSYE9", json!({})),
+                ],
+                vec![],
+                vec![],
+            ),
+            "shrug",
+        );
+        assert_eq!(found.len(), 4);
+        // typed `4shrug`: the room's Shrug does not match, and the search's own Shrug is no name match either
+        assert_eq!(
+            set.found("4shrug", &[], None, &found),
+            ["4Shrug", "4Shruging", "s4Shrug"]
+        );
+        // typed `shrug`: the name the room holds is never offered again from the search
+        let got = set.found("shrug", &[], None, &found);
+        assert!(!got.contains(&"Shrug".to_string()), "{got:?}");
+        assert_eq!(got.len(), 3);
+        // one you own is held here too
+        let mine = [pick("4Shrug", "mine")];
+        assert!(!set
+            .found("4shrug", &mine, None, &found)
+            .contains(&"4Shrug".to_string()));
+        assert!(set.found("4shrug", &[], None, &[]).is_empty());
+    }
+}
