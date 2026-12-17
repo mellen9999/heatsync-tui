@@ -1,7 +1,7 @@
 #!/bin/sh
-# the app crate as published has to pass its own tests. the arch package builds from the crates.io tarball and runs
-# `cargo test` inside it (packaging/aur/PKGBUILD check()), where nothing outside the crate exists: a test that reads a
-# file beside the crate passes in this repo and stops every arch install. 0.20.5 shipped one.
+# the app crate as published has to pass its own tests. a packager builds from the crates.io tarball and may run
+# `cargo test` inside it (the arch package did until 0.20.7-2), where nothing outside the crate exists: a test that
+# reads a file beside the crate passes in this repo and fails there. 0.20.5 shipped one and no arch install went through.
 #   sh scripts/packaged-test.sh   packs both crates as cargo publish would, unpacks them side by side, points the app
 #                                 crate at the unpacked core (its version is not on crates.io before a release) and
 #                                 runs the app crate's tests there. publishes nothing. run it before cargo publish

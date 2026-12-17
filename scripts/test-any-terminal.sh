@@ -1,8 +1,8 @@
 #!/bin/sh
 # the tests again, each time told they run in a different terminal. a test answers for a plain terminal and must
-# not read the one it is run from: the arch package runs `cargo test` on the user's machine, in the user's
-# terminal (packaging/aur/PKGBUILD check()), so a test that reads it stops the install there. 0.20.7 shipped
-# ten: red on the linux console, in kitty, in wezterm and in iterm2, green everywhere they were ever run.
+# not read the one it is run from: whoever builds or packages this runs `cargo test` in a terminal of their own.
+# 0.20.7 shipped ten that read it: red on the linux console, in kitty, in wezterm and in iterm2, green everywhere
+# they had ever been run, and the arch package (which ran the tests on install until 0.20.7-2) would not build there.
 #   sh scripts/test-any-terminal.sh [cargo test arguments…]   default: --workspace --all-features
 # one line per terminal, then the failing tests of each red one. leaves 1 when any is red. ci runs it on linux.
 set -u

@@ -37,12 +37,12 @@ jobs:
 
       - run: cargo test --workspace --locked
 
-      # the same tests, told they run on the linux console, in kitty, wezterm, iterm2 and the rest: the arch package
-      # runs them in the user's own terminal, and a test that reads it stops the install there
+      # the same tests, told they run on the linux console, in kitty, wezterm, iterm2 and the rest: a test must not
+      # read the terminal it is run from (0.20.7's did, and the arch package would not build in those)
       - if: matrix.os == 'ubuntu-latest'
         run: sh scripts/test-any-terminal.sh --workspace --locked
 
-      # the crate as crates.io serves it has to pass its own tests: the arch package runs them from that tarball
+      # the crate as crates.io serves it has to pass its own tests: a packager runs them from that tarball
       - if: matrix.os == 'ubuntu-latest'
         run: sh scripts/packaged-test.sh
 
