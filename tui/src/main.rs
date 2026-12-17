@@ -280,7 +280,12 @@ fn chat(args: &[String]) -> io::Result<()> {
             }
             "--licenses" => notices::print(),
             _ => {
-                eprintln!("{}", trf("open.bad", &[("name", bad)]));
+                // the line names the typo, the usage under it shows what there is to type instead
+                eprintln!(
+                    "{}\n\n{}",
+                    trf("open.bad", &[("name", bad)]),
+                    tr("input.main_usage")
+                );
                 std::process::exit(2);
             }
         }
@@ -289,7 +294,10 @@ fn chat(args: &[String]) -> io::Result<()> {
     // Starting the TUI needs a terminal. Say so plainly instead of panicking
     // out of ratatui's init with `Os { code: 6 }`, which is what a pipe, a cron
     // job or a CI step would otherwise get.
-    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+    // `TERM=dumb` (an editor's shell buffer, a build log) is a tty that cannot place a cursor: the chat
+    // would arrive as a flood of escape codes, so it gets the same plain answer as a pipe
+    let dumb = std::env::var("TERM").is_ok_and(|t| t == "dumb");
+    if dumb || !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         eprintln!(
             "{}",
             trf("input.main_no_tty", &[("usage", tr("input.main_usage"))])

@@ -28,6 +28,11 @@ fn an_option_that_does_not_exist_is_refused_by_name() {
         assert_eq!(code, Some(2), "{bad}: {err}");
         assert!(err.contains(bad), "{bad}: {err}");
         assert!(!err.contains("not a terminal"), "{bad}: {err}");
+        // and what can be typed instead is right under it
+        assert!(
+            err.contains("--licenses") && err.contains("USAGE"),
+            "{bad}: {err}"
+        );
     }
     // beside a channel too
     let (code, _, err) = run(&["xqc", "--bogus"]);

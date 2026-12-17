@@ -208,6 +208,29 @@ fn a_silent_program_is_waited_on_for_the_span_and_no_longer() {
     );
 }
 
+/// a tty that cannot place a cursor (`TERM=dumb`: an editor's shell buffer) gets the plain refusal a pipe
+/// gets, not the chat drawn as a flood of escape codes
+#[test]
+fn a_dumb_terminal_is_told_plainly_and_nothing_is_drawn() {
+    let (master, slave) = pty();
+    let mut child = start_in(slave, "dumb", &["env", "TERM=dumb"]);
+    let out = drain_until(&master, Duration::from_secs(10), |b| has(b, b"USAGE"));
+    assert!(
+        has(&out, b"not a terminal"),
+        "{}",
+        String::from_utf8_lossy(&out)
+    );
+    assert!(
+        !has(&out, b"\x1b[?1049h"),
+        "the alternate screen was entered"
+    );
+    assert!(
+        gone_within(&mut child, Duration::from_secs(5)),
+        "still running"
+    );
+    assert_eq!(child.wait().unwrap().code(), Some(1));
+}
+
 #[test]
 fn a_closed_terminal_ends_the_program() {
     let (master, slave) = pty();
