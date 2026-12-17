@@ -139,16 +139,16 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `m` — manage your channels
 - `s` — settings: every option in one list, changed with enter and saved in the config
 - `/` — search this chat
-- `v` — message cursor: reply, copy, delete, follow the sender
+- `v` — message cursor: reply, copy, follow the sender, delete (mods)
 - `q` — quit
 
 press `?` in the app for every key and `/help` for every command.
 
 while you write, tab completes an emote or a name. it also looks the word up in every emote heatsync knows (7tv, bttv, ffz), so an emote this room does not have still tabs: type 4shr, press tab, get 4Shrug.
 
-ctrl-z suspends to the shell and fg brings it back; ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.
+ctrl-z suspends to the shell and fg brings it back (not on windows); ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.
 
-made for dark terminals: it draws light text and leaves your terminal's background alone.
+made for dark terminals: chat is light text on your terminal's own background. event rows (subs, raids, pings), badges and the heat bar get a fill of their own.
 
 ## login
 
@@ -164,10 +164,10 @@ two logins. have one, both or neither. neither = read-only.
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
-it adds what needs an account: mod tools, dms and whispers, your settings, follows and blocks synced. on the approve page you tick what the terminal may do:
+it adds what needs an account: twitch mod tools, dms and whispers, and your follows, mutes and no-pings kept in step with the site. your blocks and ten of your site settings are read from the account, not written back. on the approve page you tick what the terminal may do:
 
 - chat — always on
-- **mod** — ban, timeout, delete
+- **mod** — ban, timeout, delete, in twitch rooms
 - **account** — your dms, whispers and mention hits
 
 run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube stays read-only either way.
@@ -175,12 +175,14 @@ run it again any time to change the ticks. with an account login, sends go throu
 ## privacy
 
 - reading chat needs no account.
-- no analytics, no telemetry. it only talks to heatsync.org, the chat platforms and the emote providers' image servers.
+- no analytics, no telemetry. it talks to heatsync.org, the chat platforms, the emote providers' image servers and 7tv's live feed.
+- 7tv's live feed is how a chatter's own 7tv emotes draw on their lines: with a twitch tab open it tells 7tv which twitch rooms are open, never who you are. `personal_emotes=off` (or `E` in the app) stops it.
 - a line sent with a twitch or kick login files its emote picks with heatsync.org first (a hello, once a day, when it has none) and carries the answer on its end as a few characters that draw as nothing. that is how other heatsync apps draw your emotes. `share_emotes=off` stops both.
 - tab on a word asks heatsync.org which emotes carry it: that one word, with no login attached. nothing is asked while you type. `emote_search=off` (or `s` in the app) stops it, and tab then knows only the emotes already here.
 - a downloaded copy asks heatsync.org once a day for the newest version number and sends nothing else (`update_check=off` in the config stops it). a copy from a package manager never asks.
 - `update` downloads from github and installs nothing unless the release's `SHA256SUMS` is signed with the heatsync release key, then checks the file against that list. a file somebody else put on the release page is refused.
 - a `.deb`, `.rpm` or `.apk` from the releases page asks the same way, once a day. it has no repository, so `update` prints the line that fetches the newest file instead of replacing it.
+- signing in with a code tells heatsync.org this machine's name, so the approve page can say which terminal is asking.
 - a login stays on this machine, readable by you only. end it with `logout`, or revoke an account login any time on heatsync.org. more: [heatsync.org/legal/privacy](https://heatsync.org/legal/privacy).
 
 ## build
