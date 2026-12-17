@@ -136,11 +136,11 @@ mod tests {
 
     #[test]
     fn a_closed_port_is_refused_at_once() {
-        let l = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("ws://{}/", l.local_addr().unwrap());
-        drop(l);
+        // port 1 (tcpmux) is closed on every machine this runs on. a port bound and dropped is handed
+        // out again, and a test beside this one can be listening on it by the time the call goes out
+        let url = "ws://127.0.0.1:1/";
         let t = Instant::now();
-        assert!(dial(&url, None, secs(5)).is_err());
+        assert!(dial(url, None, secs(5)).is_err());
         assert!(t.elapsed() < secs(3));
     }
 
