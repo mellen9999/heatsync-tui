@@ -165,7 +165,7 @@ pub(super) fn list_key(app: &mut App, code: KeyCode) -> bool {
         KeyCode::Enter => {
             if let Some(p) = app.tab_pick.take() {
                 let (lo, hi, name) = p.take();
-                app.line.replace_range(lo, hi, &name);
+                put_pick(app, lo, hi, &name);
             }
         }
         KeyCode::Esc => app.tab_pick = None,
@@ -276,6 +276,19 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
     if let Some(c) = &mut app.completion {
         let (lo, hi, s) = c.advance(dir);
         let s = s.to_string();
-        app.line.replace_range(lo, hi, &s);
+        put_pick(app, lo, hi, &s);
     }
+}
+
+/// a pick goes in the box in place of `lo..hi` with one space after it and the cursor past that space, so the
+/// next word is typed at once (the site, the extension and the desktop app do the same; a tabbed emote used to
+/// end against the cursor). a space already there is kept, not doubled: tab walking on swaps the name and
+/// leaves the space alone. a command's name brings its own space, and a link puts nothing in the box.
+fn put_pick(app: &mut App, lo: usize, hi: usize, name: &str) {
+    if name.is_empty() || name.ends_with(' ') {
+        return app.line.replace_range(lo, hi, name);
+    }
+    let spaced = app.line.text().chars().nth(hi) == Some(' ');
+    app.line
+        .replace_range(lo, hi + usize::from(spaced), &format!("{name} "));
 }

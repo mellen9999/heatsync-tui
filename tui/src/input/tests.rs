@@ -623,7 +623,8 @@ mod send_tests {
         complete_step(a, 1);
         let out = a.line.text();
         a.line.replace_range(0, out.chars().count(), "");
-        out
+        // the name tab put in the box; the space after it has its own tests
+        out.trim_end().to_string()
     }
 
     fn xmas_app() -> App {
@@ -644,7 +645,7 @@ mod send_tests {
             .replace_range(0, a.line.text().chars().count(), "pog");
         a.completion = None;
         press(a, KeyCode::Tab, KeyModifiers::NONE);
-        a.line.text()
+        a.line.text().trim_end().to_string()
     }
 
     #[test]
@@ -681,6 +682,49 @@ mod send_tests {
         a.holiday_first = true;
         a.month = || 6;
         assert_eq!(typed_tab(&mut a), "PogU", "on in june: nothing changes");
+    }
+
+    #[test]
+    fn a_tabbed_emote_is_followed_by_one_space_and_the_walk_keeps_it() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        keys(&mut a, "pog");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "PogU ", "the next word is typed at once");
+        assert_eq!(a.line.cursor(), 5, "the cursor is past the space");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        let second = a.line.text();
+        assert_ne!(second, "PogU ", "tab walks on");
+        assert!(
+            second.ends_with(' ') && !second.ends_with("  ") && !second.trim_end().contains(' '),
+            "one name, one space: {second:?}"
+        );
+        assert_eq!(a.line.cursor(), second.chars().count());
+        press(&mut a, KeyCode::BackTab, KeyModifiers::SHIFT);
+        assert_eq!(a.line.text(), "PogU ", "back on the first, still one space");
+        keys(&mut a, "gg");
+        assert_eq!(a.line.text(), "PogU gg");
+    }
+
+    #[test]
+    fn a_tabbed_emote_in_front_of_a_space_does_not_double_it() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        a.line.replace_range(0, 0, " hello");
+        a.line.replace_range(0, 0, "pog");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "PogU hello");
+        assert_eq!(a.line.cursor(), 5, "past the space that was there");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert!(a.line.text().ends_with(" hello") && !a.line.text().contains("  "));
+    }
+
+    #[test]
+    fn a_pick_from_the_emote_list_is_followed_by_a_space_too() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        keys(&mut a, ":pog");
+        assert!(a.tab_pick.as_ref().is_some_and(|p| p.is_colon()));
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "PogU ");
+        assert_eq!(a.line.cursor(), 5);
     }
 
     #[test]
@@ -1044,8 +1088,8 @@ mod send_tests {
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert!(a.tab_pick.is_none());
         assert!(
-            ["PogU", "PogChamp", "MegaPog"].contains(&a.line.text().as_str()),
-            "{}",
+            ["PogU ", "PogChamp ", "MegaPog "].contains(&a.line.text().as_str()),
+            "{:?}",
             a.line.text()
         );
         // esc closes and leaves the text; another key closes and types
