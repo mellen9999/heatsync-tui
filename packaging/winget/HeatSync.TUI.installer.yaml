@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: HeatSync.TUI
-PackageVersion: 0.20.7
+PackageVersion: 0.20.8
 MinimumOSVersion: 10.0.0.0
 InstallerType: portable
 Commands:
@@ -9,7 +9,7 @@ Commands:
 ReleaseDate: 2026-12-17
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/mellen9999/heatsync-tui/releases/download/v0.20.7/heatsync-tui-x86_64-windows.exe
-  InstallerSha256: 8280D9DD6BF78F77E858BAF0CF5164CA036D221ED2E3E4558C0CCBD3507C2542
+  InstallerUrl: https://github.com/mellen9999/heatsync-tui/releases/download/v0.20.8/heatsync-tui-x86_64-windows.exe
+  InstallerSha256: 16639CCF6FF2392A26F20EAEBF41715C88CFE20DAA1D303E9B203EADC756D5DF
 ManifestType: installer
 ManifestVersion: 1.28.0
