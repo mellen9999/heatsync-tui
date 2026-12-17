@@ -239,6 +239,8 @@ impl Line {
     }
 
     fn insert_key(&mut self, k: KeyEvent) -> Act {
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = k.modifiers.contains(KeyModifiers::ALT);
         match k.code {
             KeyCode::Esc => {
                 self.mode = Mode::Normal;
@@ -264,7 +266,13 @@ impl Line {
             KeyCode::Right => self.cursor = (self.cursor + 1).min(self.text.len()),
             KeyCode::Home => self.cursor = 0,
             KeyCode::End => self.cursor = self.text.len(),
-            KeyCode::Char(c) if !k.modifiers.contains(KeyModifiers::CONTROL) => {
+            // the lines you sent, without leaving insert (vi's k and j do it from normal mode)
+            KeyCode::Up => self.history_step(-1),
+            KeyCode::Down => self.history_step(1),
+            // ctrl and alt together is how windows reports AltGr, which types a character (@ { [ \ on
+            // many layouts): that pair is typing, never a line key
+            KeyCode::Char(c) if ctrl && !alt => self.line_key(c),
+            KeyCode::Char(c) => {
                 self.snapshot();
                 self.text.insert(self.cursor, c);
                 self.cursor += 1;
@@ -272,6 +280,35 @@ impl Line {
             _ => {}
         }
         Act::Continue
+    }
+
+    /// the line keys a shell has, which are vi's own in insert mode: ctrl-w takes the word before the
+    /// cursor (to the space, as a shell does), ctrl-u everything before it, ctrl-k everything after it,
+    /// ctrl-h one character, ctrl-a and ctrl-e go to the line's ends. every cut is one undo step. any
+    /// other ctrl letter does nothing here.
+    fn line_key(&mut self, c: char) {
+        let at = self.cursor.min(self.text.len());
+        let cut = match c {
+            'w' => self.word_back(1, true)..at,
+            'u' => 0..at,
+            'k' => at..self.text.len(),
+            'h' => at.saturating_sub(1)..at,
+            'a' => {
+                self.cursor = 0;
+                return;
+            }
+            'e' => {
+                self.cursor = self.text.len();
+                return;
+            }
+            _ => return,
+        };
+        if cut.is_empty() {
+            return;
+        }
+        self.snapshot();
+        self.cursor = cut.start;
+        self.text.drain(cut);
     }
 
     fn normal_key(&mut self, k: KeyEvent) -> Act {
@@ -900,6 +937,87 @@ mod tests {
         let mut l = line("cat<esc>0");
         run(&mut l, "rb");
         assert_eq!(l.text(), "bat");
+    }
+
+    fn ctrl(c: char) -> KeyEvent {
+        KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
+    }
+
+    #[test]
+    fn the_shells_line_keys_work_while_typing() {
+        // ctrl-w takes the word before the cursor, to the space, and the space before it stays
+        let mut l = line("hello p!KEKW");
+        l.key(ctrl('w'));
+        assert_eq!(l.text(), "hello ");
+        l.key(ctrl('w'));
+        assert_eq!(l.text(), "");
+        l.key(ctrl('w'));
+        assert_eq!(l.text(), "", "nothing left to take");
+        // ctrl-u takes what is before the cursor, ctrl-k what is after it
+        let mut l = line("one two three");
+        l.key(special(KeyCode::Left));
+        l.key(special(KeyCode::Left));
+        l.key(ctrl('k'));
+        assert_eq!(l.text(), "one two thr");
+        l.key(ctrl('a'));
+        assert_eq!(l.cursor(), 0);
+        l.key(ctrl('e'));
+        assert_eq!(l.cursor(), 11);
+        l.key(ctrl('h'));
+        assert_eq!(l.text(), "one two th");
+        l.key(ctrl('u'));
+        assert_eq!((l.text().as_str(), l.cursor()), ("", 0));
+        // each cut is one undo step, and the line is still in insert mode
+        run(&mut l, "<esc>u");
+        assert_eq!(l.text(), "one two th");
+        run(&mut l, "u");
+        assert_eq!(l.text(), "one two thr");
+        // a ctrl letter that is no line key types nothing
+        let mut l = line("ab");
+        l.key(ctrl('x'));
+        l.key(ctrl('j'));
+        assert_eq!(l.text(), "ab");
+    }
+
+    #[test]
+    fn altgr_types_its_character_while_typing() {
+        // windows reports AltGr as ctrl and alt together: the character it made is typed
+        let mut l = line("a");
+        let both = KeyModifiers {
+            ctrl: true,
+            alt: true,
+            shift: false,
+        };
+        l.key(KeyEvent::new(KeyCode::Char('@'), both));
+        l.key(KeyEvent::new(KeyCode::Char('w'), both));
+        assert_eq!(l.text(), "a@w", "never read as ctrl-w");
+        // alt alone types the character, as before
+        l.key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::ALT));
+        assert_eq!(l.text(), "a@wx");
+    }
+
+    #[test]
+    fn up_and_down_walk_the_sent_lines_while_typing() {
+        let mut l = Line::default();
+        run(&mut l, "first<cr>");
+        l.accept();
+        run(&mut l, "second<cr>");
+        l.accept();
+        run(&mut l, "half<up>");
+        assert_eq!(l.text(), "second");
+        assert_eq!(
+            l.cursor(),
+            6,
+            "the cursor sits past the end, ready to type on"
+        );
+        run(&mut l, "<up>");
+        assert_eq!(l.text(), "first");
+        run(&mut l, "<up>");
+        assert_eq!(l.text(), "first", "the oldest stays");
+        run(&mut l, "<down><down>");
+        assert_eq!(l.text(), "half", "the line being typed comes back");
+        run(&mut l, "!");
+        assert_eq!(l.text(), "half!");
     }
 
     #[test]

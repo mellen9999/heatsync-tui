@@ -146,6 +146,8 @@ press `?` in the app for every key and `/help` for every command.
 
 while you write, tab completes an emote or a name. it also looks the word up in every emote heatsync knows (7tv, bttv, ffz), so an emote this room does not have still tabs: type 4shr, press tab, get 4Shrug.
 
+the box takes a shell's line keys (ctrl-w, ctrl-u, ctrl-k, ctrl-a, ctrl-e), and up and down bring back the lines you sent.
+
 ctrl-z suspends to the shell and fg brings it back (not on windows); ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.
 
 made for dark terminals: chat is light text on your terminal's own background. event rows (subs, raids, pings), badges and the heat bar get a fill of their own.

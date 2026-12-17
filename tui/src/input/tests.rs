@@ -508,6 +508,29 @@ mod send_tests {
         assert_eq!(a.mode, InputMode::Normal);
     }
 
+    /// while a line is typed the shell's keys edit it: ctrl-w a word, ctrl-u to the start (it scrolls
+    /// only outside the box), up brings back the last line sent, and AltGr's ctrl+alt types its character.
+    #[test]
+    fn the_message_box_takes_the_shells_keys_while_typing() {
+        let (mut a, _rx) = app();
+        type_line(&mut a, "one two");
+        chord(&mut a, 'w', KeyModifiers::CONTROL);
+        assert_eq!(a.line.text(), "one ");
+        chord(&mut a, '@', KeyModifiers::CONTROL | KeyModifiers::ALT);
+        assert_eq!(a.line.text(), "one @");
+        let at = a.channels[a.focus].view;
+        chord(&mut a, 'u', KeyModifiers::CONTROL);
+        assert_eq!(a.line.text(), "");
+        assert_eq!(a.channels[a.focus].view, at, "nothing scrolled");
+        assert_eq!(a.mode, InputMode::Insert);
+        a.line.set_history(["sent before".to_string()]);
+        handle_key(
+            &mut a,
+            crossterm::event::KeyEvent::new(KeyCode::Up, KeyModifiers::NONE),
+        );
+        assert_eq!(a.line.text(), "sent before");
+    }
+
     /// windows reports AltGr as ctrl+alt: a character typed that way is still typed.
     #[test]
     fn altgr_still_types_the_character() {

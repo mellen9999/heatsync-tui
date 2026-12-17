@@ -11,6 +11,12 @@ what changed in each release, newest first. the release workflow copies the sect
 - the word you press tab on goes to heatsync.org with no login attached. nothing is asked while you type. `emote_search=off` (or `s` in the app) stops it
 - finds follow the same content rule as every emote in the terminal: a flagged one is never offered
 
+### message box
+
+- while you type, the shell's line keys work: ctrl-w takes the word before the cursor, ctrl-u everything before it, ctrl-k everything after it, ctrl-a and ctrl-e go to the ends, ctrl-h is backspace (for terminals that send it). before, a ctrl key did nothing in the box
+- up and down bring back the lines you sent without leaving insert mode (esc then `k` and `j` still do)
+- a character typed with AltGr on windows (ctrl and alt together: `@` `{` `[` on many layouts) is typed in the box, as it already was outside it
+
 ### said plainly
 
 - the readme's privacy list names 7tv's live feed: with a twitch tab open the app tells 7tv which twitch rooms are open, to draw chatters' own 7tv emotes (`personal_emotes=off` stops it). it had said the app only talks to heatsync.org, the chat platforms and image servers. it also says a code login sends this machine's name
