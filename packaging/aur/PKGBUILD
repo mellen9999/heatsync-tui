@@ -7,7 +7,7 @@
 
 pkgname=heatsync-tui
 pkgver=0.20.7
-pkgrel=1
+pkgrel=2
 pkgdesc='heat-sorted live multichat in the terminal — twitch, kick + youtube (read-only), real emotes, vim keys'
 arch=('x86_64' 'aarch64')
 url='https://github.com/mellen9999/heatsync-tui'
@@ -37,7 +37,10 @@ build() {
 check() {
   cd "$pkgname-$pkgver"
   export RUSTUP_TOOLCHAIN=stable
-  cargo test --frozen --all-features
+  # the tests answer for a plain terminal, so they are not told which one this build runs in. 0.20.7's read
+  # it: red on the linux console and in kitty, wezterm and iterm2, which stopped the install there
+  env -u TMUX -u TMUX_PANE -u TERM_PROGRAM -u KITTY_WINDOW_ID -u WEZTERM_EXECUTABLE -u ITERM_SESSION_ID \
+    -u VTE_VERSION -u HEATSYNC_URL TERM=xterm-256color cargo test --frozen --all-features
 }
 
 package() {
