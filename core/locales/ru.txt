@@ -235,6 +235,7 @@ input.ban_ask=забанить {name}? нажми X ещё раз · любая 
 input.ban_not=не забанен
 input.status_whisper_twitch=шёпот есть только в twitch
 input.status_cant_person=на этой строке не к кому это применить
+lock.ask={lock} — enter ещё раз, чтобы всё равно попробовать
 lock.banned=вы забанены здесь
 lock.timed_out=вы в таймауте, осталось {left}
 input.status_cant_reply=на эту строку нельзя ответить

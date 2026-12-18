@@ -938,6 +938,7 @@ pub(crate) mod tests {
             confirm_ban: true,
             locks: Default::default(),
             ban_ask: None,
+            lock_ask: None,
             found: crate::found::Found::new(true),
             picks: Default::default(),
             month: crate::clock::month_now,

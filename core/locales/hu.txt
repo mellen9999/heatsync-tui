@@ -235,6 +235,7 @@ input.ban_ask={name} kitiltása? nyomd meg újra az X-et · bármi más megszak�
 input.ban_not=nincs kitiltva
 input.status_whisper_twitch=suttogás csak twitchen van
 input.status_cant_person=ezen a soron nincs kivel ezt megtenni
+lock.ask={lock} — még egy enter, hogy mégis megpróbáld
 lock.banned=itt ki vagy tiltva
 lock.timed_out=időkorláton, hátra: {left}
 input.status_cant_reply=erre a sorra nem lehet válaszolni

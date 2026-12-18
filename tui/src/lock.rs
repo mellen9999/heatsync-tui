@@ -4,6 +4,7 @@
 //! CLEARCHAT aimed at one of your names, twitch's NOTICE on a refused line) and what shows them.
 
 use crate::app::App;
+use heatsync_core::i18n::trf;
 use heatsync_core::lock::Lock;
 use heatsync_core::proto::{Delete, Target};
 use heatsync_core::Platform;
@@ -53,20 +54,33 @@ pub(crate) fn line(app: &App) -> Option<String> {
     here(app).map(|l| l.text(crate::clock::now_ms()))
 }
 
-/// a chat line about to go to `legs`: refused, with the countdown, when every one of them is a timeout.
-/// true = refused (nothing was sent, the words stay in the box).
-pub(crate) fn refuse(app: &mut App, legs: &[(Platform, String)]) -> bool {
+/// how long after the question a second enter on the same line counts as a yes.
+const ASK_WINDOW: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// a chat line (`text`) about to go to `legs`, every one of them timed out: the first enter says how
+/// long is left and that enter again tries anyway, nothing is sent and the words stay. a mod can lift
+/// a timeout early and nothing tells this app, so the clock is advice and twitch is the judge: the
+/// same line sent again within the window goes, and twitch's own refusal puts the lock back if it is
+/// still on. true = refused.
+pub(crate) fn refuse(app: &mut App, legs: &[(Platform, String)], text: &str) -> bool {
     let now = crate::clock::now_ms();
     let held = app
         .locks
         .holding(legs.iter().map(|(p, n)| (*p, n.as_str())), now);
-    match held {
-        Some(l) => {
-            app.status = Some(l.text(now));
-            true
-        }
-        None => false,
+    let Some(l) = held else {
+        app.lock_ask = None;
+        return false;
+    };
+    let asked = app
+        .lock_ask
+        .take()
+        .is_some_and(|(t, at)| t == text && at.elapsed() < ASK_WINDOW);
+    if asked {
+        return false;
     }
+    app.lock_ask = Some((text.to_string(), std::time::Instant::now()));
+    app.status = Some(trf("lock.ask", &[("lock", &l.text(now))]));
+    true
 }
 
 #[cfg(test)]
@@ -138,6 +152,57 @@ mod tests {
     }
 
     #[test]
+    fn a_second_enter_on_the_same_line_tries_anyway_and_another_line_asks_again() {
+        // a mod may have lifted the timeout and nothing here is told: the clock only advises
+        let f = Fake::new(vec![Ok((200, serde_json::json!({"success": true})))]);
+        let mut a = live_room(&f);
+        let now = crate::clock::now_ms();
+        a.locks.put(
+            Platform::Twitch,
+            "room",
+            heatsync_core::lock::Lock::timeout(600, now),
+            now,
+        );
+        for c in "hello".chars() {
+            press(&mut a, KeyCode::Char(c));
+        }
+        press(&mut a, KeyCode::Enter);
+        let said = a.status.clone().unwrap();
+        assert!(said.contains("enter again to try anyway"), "{said}");
+        assert!(f.seen.lock().unwrap().is_empty());
+        // a different line is a new question
+        press(&mut a, KeyCode::Char('!'));
+        press(&mut a, KeyCode::Enter);
+        assert!(f.seen.lock().unwrap().is_empty());
+        // the same line again goes to twitch, which is the judge
+        press(&mut a, KeyCode::Enter);
+        let t0 = std::time::Instant::now();
+        while f.seen.lock().unwrap().is_empty() && t0.elapsed().as_secs() < 5 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(f.seen.lock().unwrap().len(), 1, "the line went");
+        assert!(a.lock_ask.is_none());
+    }
+
+    #[test]
+    fn a_question_that_went_stale_asks_again() {
+        let f = Fake::new(vec![]);
+        let mut a = live_room(&f);
+        let now = crate::clock::now_ms();
+        a.locks.put(
+            Platform::Twitch,
+            "room",
+            heatsync_core::lock::Lock::timeout(600, now),
+            now,
+        );
+        let legs = [(Platform::Twitch, "room".to_string())];
+        assert!(refuse(&mut a, &legs, "hi"));
+        a.lock_ask = Some(("hi".into(), std::time::Instant::now() - ASK_WINDOW * 2));
+        assert!(refuse(&mut a, &legs, "hi"), "too late: asked again");
+        assert!(!refuse(&mut a, &legs, "hi"), "now it is a yes");
+    }
+
+    #[test]
     fn a_timeout_that_ended_opens_the_box_again() {
         let f = Fake::new(vec![]);
         let mut a = live_room(&f);
@@ -149,7 +214,7 @@ mod tests {
             past,
         );
         assert!(line(&a).is_none());
-        assert!(!refuse(&mut a, &[(Platform::Twitch, "room".into())]));
+        assert!(!refuse(&mut a, &[(Platform::Twitch, "room".into())], "hi"));
         assert!(!screen(&a).contains("timed out"));
     }
 
@@ -166,7 +231,7 @@ mod tests {
         );
         assert!(screen(&a).contains("banned here"));
         assert!(
-            !refuse(&mut a, &[(Platform::Twitch, "room".into())]),
+            !refuse(&mut a, &[(Platform::Twitch, "room".into())], "hi"),
             "twitch is the judge of a ban"
         );
     }

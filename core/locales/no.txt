@@ -235,6 +235,7 @@ input.ban_ask=bann {name}? trykk X igjen · en annen tast avbryter
 input.ban_not=ikke bannet
 input.status_whisper_twitch=whispers finnes bare på twitch
 input.status_cant_person=ingen å gjøre det mot på denne linjen
+lock.ask={lock} — trykk enter igjen for å prøve likevel
 lock.banned=bannet her
 lock.timed_out=i timeout, {left} igjen
 input.status_cant_reply=kan ikke svare på den linjen

@@ -235,6 +235,7 @@ input.ban_ask=bannir {name} ? appuie encore sur X · toute autre touche annule
 input.ban_not=pas banni
 input.status_whisper_twitch=les chuchotements n'existent que sur twitch
 input.status_cant_person=personne à qui faire ça sur cette ligne
+lock.ask={lock} — entrée encore pour essayer quand même
 lock.banned=banni ici
 lock.timed_out=exclu, encore {left}
 input.status_cant_reply=impossible de répondre à cette ligne

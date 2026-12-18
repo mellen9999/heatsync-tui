@@ -235,6 +235,7 @@ input.ban_ask=banir {name}? aperte X de novo · qualquer outra tecla cancela
 input.ban_not=não banido
 input.status_whisper_twitch=sussurros só existem na twitch
 input.status_cant_person=não há ninguém nessa linha para isso
+lock.ask={lock} — enter de novo para tentar mesmo assim
 lock.banned=banido aqui
 lock.timed_out=em timeout, faltam {left}
 input.status_cant_reply=não dá para responder a essa linha

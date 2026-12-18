@@ -235,6 +235,7 @@ input.ban_ask=ban {name}? press X again · any other key cancels
 input.ban_not=not banned
 input.status_whisper_twitch=whispers are twitch-only
 input.status_cant_person=no one to do that to on this line
+lock.ask={lock} — enter again to try anyway
 lock.banned=banned here
 lock.timed_out=timed out, {left} left
 input.status_cant_reply=can't reply to that line

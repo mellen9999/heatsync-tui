@@ -235,6 +235,7 @@ input.ban_ask=banna {name}? tryck X igen · valfri annan tangent avbryter
 input.ban_not=inte bannad
 input.status_whisper_twitch=viskningar finns bara på twitch
 input.status_cant_person=ingen på den här raden att göra det mot
+lock.ask={lock} — tryck enter igen för att försöka ändå
 lock.banned=bannad här
 lock.timed_out=i timeout, {left} kvar
 input.status_cant_reply=kan inte svara på den raden

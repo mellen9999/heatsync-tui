@@ -235,6 +235,7 @@ input.ban_ask={name} 님을 ban 할까요? X를 한 번 더 · 다른 키는 취
 input.ban_not=ban 하지 않았어요
 input.status_whisper_twitch=whisper는 twitch에서만 돼요
 input.status_cant_person=이 줄에는 대상이 없어요
+lock.ask={lock} — enter를 한 번 더 누르면 그래도 시도해요
 lock.banned=여기서 ban 됨
 lock.timed_out=timeout 중, {left} 남음
 input.status_cant_reply=그 줄엔 답장할 수 없어요

@@ -235,6 +235,7 @@ input.ban_ask={name} को बैन करें? X फिर दबाएँ 
 input.ban_not=बैन नहीं किया
 input.status_whisper_twitch=व्हिस्पर सिर्फ़ twitch पर हैं
 input.status_cant_person=इस पंक्ति पर किसी के साथ ऐसा नहीं हो सकता
+lock.ask={lock} — फिर भी भेजने के लिए enter दोबारा दबाएँ
 lock.banned=यहाँ बैन हो
 lock.timed_out=टाइमआउट में, {left} बाकी
 input.status_cant_reply=उस line पर reply नहीं कर सकते

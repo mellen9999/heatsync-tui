@@ -235,6 +235,7 @@ input.ban_ask=anna {name}:lle porttikielto? paina X uudestaan · mikä tahansa m
 input.ban_not=porttikieltoa ei annettu
 input.status_whisper_twitch=kuiskaukset ovat vain twitchissä
 input.status_cant_person=tällä rivillä ei ole ketään, johon tämä kohdistuisi
+lock.ask={lock} — paina enter uudestaan yrittääksesi silti
 lock.banned=porttikielto täällä
 lock.timed_out=jäähyllä, jäljellä {left}
 input.status_cant_reply=riville ei voi vastata

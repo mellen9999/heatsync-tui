@@ -235,6 +235,7 @@ input.ban_ask={name} を ban しますか？もう一度 X を押す · 他の�
 input.ban_not=ban しませんでした
 input.status_whisper_twitch=ウィスパーは twitch だけです
 input.status_cant_person=この行には対象になる人がいません
+lock.ask={lock} — もう一度 enter で試します
 lock.banned=ここでは ban されています
 lock.timed_out=timeout 中、あと {left}
 input.status_cant_reply=その行には返信できません

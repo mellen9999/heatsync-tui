@@ -235,6 +235,7 @@ input.ban_ask=ban {name}? tekan X lagi · tombol lain membatalkan
 input.ban_not=tidak diban
 input.status_whisper_twitch=whisper hanya ada di twitch
 input.status_cant_person=tidak ada orang di baris ini untuk itu
+lock.ask={lock} — tekan enter lagi untuk tetap mencoba
 lock.banned=diban di sini
 lock.timed_out=kena timeout, sisa {left}
 input.status_cant_reply=tidak bisa membalas baris itu

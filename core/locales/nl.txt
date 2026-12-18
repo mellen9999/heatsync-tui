@@ -235,6 +235,7 @@ input.ban_ask={name} bannen? druk nog een keer op X · elke andere toets annulee
 input.ban_not=niet gebannen
 input.status_whisper_twitch=whispers bestaan alleen op twitch
 input.status_cant_person=niemand op deze regel om dat mee te doen
+lock.ask={lock} — nog een keer enter om het toch te proberen
 lock.banned=hier gebanned
 lock.timed_out=in timeout, nog {left}
 input.status_cant_reply=kan niet reageren op die regel

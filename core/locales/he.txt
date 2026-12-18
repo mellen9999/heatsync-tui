@@ -235,6 +235,7 @@ input.ban_ask=לחסום את {name}? לחץ X שוב · כל מקש אחר מב
 input.ban_not=לא נחסם
 input.status_whisper_twitch=לחישות קיימות רק ב-twitch
 input.status_cant_person=אין למי לעשות את זה בשורה הזו
+lock.ask={lock} — לחץ enter שוב כדי לנסות בכל זאת
 lock.banned=חסום כאן
 lock.timed_out=ב-timeout, נשארו {left}
 input.status_cant_reply=אי אפשר להגיב לשורה הזו

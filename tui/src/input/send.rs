@@ -332,7 +332,8 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     .collect();
     let reply_on = answered;
     // timed out in every room it would go to: the box says so, the words stay, nothing is sent
-    if crate::lock::refuse(app, &legs) {
+    let typed = app.line.text();
+    if crate::lock::refuse(app, &legs, &typed) {
         return Flow::Continue;
     }
     let used = used_keys(app, &text);

@@ -235,6 +235,7 @@ input.ban_ask=zbanować {name}? naciśnij X jeszcze raz · inny klawisz anuluje
 input.ban_not=nie zbanowano
 input.status_whisper_twitch=szepty są tylko na twitchu
 input.status_cant_person=w tym wierszu nie ma kogo
+lock.ask={lock} — enter jeszcze raz, by mimo to spróbować
 lock.banned=masz tu bana
 lock.timed_out=timeout, zostało {left}
 input.status_cant_reply=nie można odpowiedzieć na ten wiersz

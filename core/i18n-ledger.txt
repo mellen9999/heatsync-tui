@@ -506,6 +506,7 @@ lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869
 lang.unknown	81c2cd37	0ee40c74
 layout.first_message	7d8f723a	08415002
+lock.ask	643db911	39a92129
 lock.banned	2ce97425	13cf63b2
 lock.timed_out	66c0e4ec	20f81a3c
 note.full	cb881f13	80adf495

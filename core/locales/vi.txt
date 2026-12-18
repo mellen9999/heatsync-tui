@@ -235,6 +235,7 @@ input.ban_ask=ban {name}? nhấn X lần nữa · phím khác sẽ hủy
 input.ban_not=chưa ban
 input.status_whisper_twitch=whisper chỉ có trên twitch
 input.status_cant_person=dòng này không có ai để làm vậy
+lock.ask={lock} — nhấn enter lần nữa để vẫn thử
 lock.banned=bạn bị ban ở đây
 lock.timed_out=đang bị timeout, còn {left}
 input.status_cant_reply=không trả lời được dòng đó

@@ -235,6 +235,7 @@ input.ban_ask=dai ban lui {name}? apasă X încă o dată · orice altă tastă 
 input.ban_not=nu a primit ban
 input.status_whisper_twitch=whisper există doar pe twitch
 input.status_cant_person=nu e nimeni pe această linie pentru asta
+lock.ask={lock} — enter încă o dată ca să încerci oricum
 lock.banned=ai ban aici
 lock.timed_out=în timeout, mai sunt {left}
 input.status_cant_reply=nu pot răspunde la rândul ăsta

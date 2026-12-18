@@ -235,6 +235,7 @@ input.ban_ask=ban στον {name}; πάτα X ξανά · οποιοδήποτε
 input.ban_not=δεν έγινε ban
 input.status_whisper_twitch=τα whisper υπάρχουν μόνο στο twitch
 input.status_cant_person=δεν υπάρχει κανείς σε αυτή τη γραμμή για αυτό
+lock.ask={lock} — πάτα enter ξανά για να δοκιμάσεις έτσι κι αλλιώς
 lock.banned=ban εδώ
 lock.timed_out=σε timeout, απομένουν {left}
 input.status_cant_reply=δεν απαντιέται αυτή η γραμμή

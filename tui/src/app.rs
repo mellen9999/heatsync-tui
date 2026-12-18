@@ -122,6 +122,8 @@ pub(crate) struct App {
     pub(crate) confirm_ban: bool,
     /// the rooms you are timed out of or banned from, said in the box (see `lock`).
     pub(crate) locks: heatsync_core::lock::Locks,
+    /// the line a lock refused once: a second enter on it within seconds sends it anyway.
+    pub(crate) lock_ask: Option<(String, std::time::Instant)>,
     /// the ban that was asked for and waits for its second press: the room, and who.
     pub(crate) ban_ask: Option<((heatsync_core::Platform, String), String)>,
     /// the local month 1-12; a field so a test can set the date.
