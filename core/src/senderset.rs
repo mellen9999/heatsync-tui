@@ -123,8 +123,8 @@ pub fn used(held: &[Held], text: &str, at_ms: u64, personal: bool) -> Vec<Emote>
     held.iter()
         .filter(|h| words.contains(&h.emote.name.to_lowercase()))
         .filter(|h| personal || h.emote.provider != "7tv")
-        .filter(|h| at_ms == 0 || h.added_ms == 0 || at_ms + SKEW_MS >= h.added_ms)
-        .filter(|h| at_ms == 0 || h.until_ms == 0 || at_ms <= h.until_ms + SKEW_MS)
+        .filter(|h| at_ms == 0 || h.added_ms == 0 || at_ms.saturating_add(SKEW_MS) >= h.added_ms)
+        .filter(|h| at_ms == 0 || h.until_ms == 0 || at_ms <= h.until_ms.saturating_add(SKEW_MS))
         .take(MAX_HELD)
         .map(|h| h.emote.clone())
         .collect()
@@ -218,6 +218,24 @@ mod tests {
         assert!(held[0].emote.url.ends_with("live.webp"));
         let many: Vec<Value> = (0..500).map(|i| row(&format!("e{i}"), json!({}))).collect();
         assert_eq!(parse(&Value::Array(many), NOW).len(), MAX_HELD);
+    }
+
+    #[test]
+    fn a_wire_time_at_the_top_of_the_range_does_not_overflow_the_time_gates() {
+        let held = |added: u64, until: u64| {
+            vec![Held {
+                emote: msg_ref("A", "https://cdn.heatsync.org/a.webp", "upload", false).unwrap(),
+                added_ms: added,
+                until_ms: until,
+            }]
+        };
+        // a line said at the end of time, a set row that ends at the end of time: no panic, and the
+        // gates still decide (the line is far past the row's `until`, so it is not drawn unless
+        // `until` reaches the same end)
+        assert_eq!(used(&held(1, 0), "A", u64::MAX, true).len(), 1);
+        assert_eq!(used(&held(1, 10), "A", u64::MAX, true).len(), 0);
+        assert_eq!(used(&held(0, u64::MAX), "A", u64::MAX, true).len(), 1);
+        assert_eq!(used(&held(u64::MAX, 0), "A", 5, true).len(), 0);
     }
 
     #[test]
