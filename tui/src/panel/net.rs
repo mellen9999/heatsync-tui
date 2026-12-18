@@ -28,6 +28,27 @@ impl Client {
         }
     }
 
+    /// shield mode on or off in `chan`; no wish flips what it is now (asked first). the state it is in after.
+    fn shield(&self, chan: &str, want: Option<bool>) -> Result<bool, String> {
+        let on = match want {
+            Some(on) => on,
+            None => {
+                let v = self.panel(
+                    "GET",
+                    "/api/cli/mod/shield",
+                    &format!("channel={}", urlencode(chan)),
+                    None,
+                )?;
+                // an answer that does not say is not read as "off": flipping blind could switch it off
+                let was = v.get("is_active").and_then(Value::as_bool);
+                !was.ok_or_else(|| tr("hsauth.err_odd_answer").to_string())?
+            }
+        };
+        let body = json!({"channel": chan, "is_active": on});
+        let v = self.panel("POST", "/api/cli/mod/shield", "", Some(body))?;
+        Ok(v.get("is_active").and_then(Value::as_bool).unwrap_or(on))
+    }
+
     /// run one parsed panel command in `chan` (a twitch login) and say how it went.
     pub(crate) fn panel_cmd(&self, chan: &str, cmd: &Cmd) -> Outcome {
         let q = format!("channel={}", urlencode(chan));
@@ -35,7 +56,42 @@ impl Client {
             Ok(text) => Outcome { ok: true, text },
             Err(text) => Outcome { ok: false, text },
         };
+        let post = |path: &str, mut body: Value| {
+            body["channel"] = json!(chan);
+            self.panel("POST", path, "", Some(body))
+        };
         match cmd {
+            Cmd::Shield(want) => said(self.shield(chan, *want).map(|on| {
+                let what = tr(if on {
+                    "panel.shield_on"
+                } else {
+                    "panel.shield_off"
+                });
+                trf("panel.done_in", &[("what", what), ("chan", chan)])
+            })),
+            Cmd::Warn { user, reason } => {
+                let body = json!({"user": user, "reason": reason});
+                said(post("/api/cli/mod/warn", body).map(|_| {
+                    let what = trf("panel.warned", &[("user", user)]);
+                    trf("panel.done_in", &[("what", &what), ("chan", chan)])
+                }))
+            }
+            Cmd::Announce { color, text } => {
+                let body = json!({"message": text, "color": color});
+                said(post("/api/cli/mod/announce", body).map(|_| {
+                    trf(
+                        "panel.done_in",
+                        &[("what", tr("panel.announced")), ("chan", chan)],
+                    )
+                }))
+            }
+            Cmd::Shoutout(user) => {
+                let body = json!({"to_user": user});
+                said(post("/api/cli/mod/shoutout", body).map(|_| {
+                    let what = trf("panel.shouted", &[("user", user)]);
+                    trf("panel.done_in", &[("what", &what), ("chan", chan)])
+                }))
+            }
             Cmd::Mode(set) => {
                 let body = json!({"platform": "twitch", "channel": chan, "settings": set.body()});
                 said(

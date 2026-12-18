@@ -261,6 +261,38 @@ pub const TABLE: &[Spec] = &[
         Route::Panel,
     ),
     c("modes", &[], "", "panel.d_modes", Mod, Route::Panel),
+    c(
+        "shield",
+        &[],
+        "[on|off]",
+        "panel.d_shield",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "warn",
+        &[],
+        "<user> <reason>",
+        "panel.d_warn",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "announce",
+        &[],
+        "[primary|blue|green|orange|purple] <text>",
+        "panel.d_announce",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "shoutout",
+        &["so"],
+        "<user>",
+        "panel.d_shoutout",
+        Mod,
+        Route::Panel,
+    ),
     c("help", &[], "[command]", "slash.d_help", Help, Ours),
 ];
 
@@ -349,7 +381,8 @@ mod tests {
                 "unfollow",
                 "unhide",
                 "unique",
-                "unmute"
+                "unmute",
+                "announce"
             ]
         );
         assert_eq!(
