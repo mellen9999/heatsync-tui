@@ -1051,10 +1051,13 @@ fn layout_rows(
         b.prefix(Span::raw(" "), 1);
         b.prefix(Span::styled(hb.glyph.to_string(), palette::hs_badge(hb)), 1);
     }
-    // a line that pings you swaps its ": " for a blue bar — semantic, not decor.
+    // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first
+    // line here this session gets a thin yellow edge instead (the site's session-first mark).
     b.prefix(
         if pinged {
             Span::styled("▌ ", palette::PING)
+        } else if m.extra.session_first && look.marks.first {
+            Span::styled("▏ ", palette::WARN)
         } else {
             Span::styled(": ", palette::DIM)
         },
@@ -1602,6 +1605,28 @@ mod wrap_tests {
         };
         let rows = layout_message(&r, &set, EmoteMode::Text, 60, &look);
         assert!(flat(&rows)[1].starts_with(" u▌ "));
+    }
+
+    #[test]
+    fn a_session_first_line_wears_a_yellow_edge_and_the_switch_takes_it_away() {
+        let set = EmoteSet::default();
+        let mut m = msg("hello");
+        m.extra.session_first = true;
+        let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
+        assert_eq!(flat(&rows), ["u▏ hello"]);
+        let edge = rows[0].line.spans.iter().find(|s| s.content == "▏ ");
+        assert_eq!(edge.map(|s| s.style), Some(palette::WARN));
+        let off = Look {
+            marks: Marks {
+                first: false,
+                ..Marks::default()
+            },
+            ..Look::default()
+        };
+        assert_eq!(
+            flat(&layout_message(&m, &set, EmoteMode::Text, 60, &off)),
+            ["u: hello"]
+        );
     }
 
     #[test]

@@ -525,6 +525,9 @@ pub struct Extra {
     pub author: String,
     /// a group dm line's thread (empty on every other line): where an answer or a delete goes.
     pub dm_thread: String,
+    /// the chatter's first line in this tab since the app opened (the site's session-first mark);
+    /// never on a line that already wears the platform's first-message tag.
+    pub session_first: bool,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human
@@ -621,6 +624,10 @@ impl Shown {
     }
 }
 
+/// how many chatters a tab remembers for the session-first mark (the site's bound); past it the
+/// first heard is forgotten first.
+const MET_CAP: usize = 5000;
+
 /// live state for a single channel. bounded ring buffer — a raid can flood
 /// forever and we never grow past `cap` (resource-conscious).
 /// heat is a decaying counter driven by message arrivals.
@@ -665,6 +672,9 @@ pub struct Channel {
     cap: usize,
     /// ids of the lines already drawn here — see [`Shown`].
     shown: Shown,
+    /// the chatters heard live here since the app opened (platform + lowercase login), for the
+    /// session-first mark.
+    met: Shown,
     /// what this tab was told about sends (see [`sendfold`]).
     fold: sendfold::Book,
     /// who this tab has heard, for colouring a tagged name in a line.
@@ -718,6 +728,10 @@ impl Channel {
             fold: Default::default(),
             shown: Shown {
                 cap: cap.saturating_mul(4),
+                ..Shown::default()
+            },
+            met: Shown {
+                cap: MET_CAP,
                 ..Shown::default()
             },
         }
@@ -1357,6 +1371,13 @@ impl Channel {
         }
         self.stamp_tail(&mut msg);
         let shown = !filter::hidden(&msg);
+        // a chatter's first shown line here this session; their first-ever line keeps its own tag
+        if shown && msg.note.is_none() && !msg.extra.local && !msg.user.is_empty() {
+            let first = self
+                .met
+                .first(msg.platform, "", &msg.user.to_ascii_lowercase());
+            msg.extra.session_first = first && !msg.extra.first;
+        }
         let said = msg.extra.said_ms;
         self.messages.push_back(msg);
         self.seq += 1;
@@ -1782,6 +1803,41 @@ mod channel_tests {
         let mut c = Channel::new("x", Platform::Twitch, 10);
         c.backfill("room_a", vec![msg("a", "old")]);
         assert_eq!(c.messages[0].extra.channel, "room_a");
+    }
+
+    #[test]
+    fn a_chatters_first_live_line_this_session_is_marked_once() {
+        let mut c = Channel::new("x", Platform::Twitch, 8);
+        let mut first_ever = msg("b", "hello chat");
+        first_ever.extra.first = true;
+        let mut kick = msg("a", "same name, other platform");
+        kick.platform = Platform::Kick;
+        let mut ev = msg("c", "");
+        ev.note = Some(Note {
+            kind: NoteKind::Sub,
+            what: "subscribed".into(),
+        });
+        for m in [
+            msg("a", "1"),
+            msg("A", "2"),
+            first_ever,
+            msg("b", "3"),
+            kick,
+            ev,
+            msg("c", "4"),
+        ] {
+            c.record(m, 1);
+        }
+        let marked: Vec<bool> = c.messages.iter().map(|m| m.extra.session_first).collect();
+        // the second "a" is not new; a first-ever line keeps its own tag and still counts as met;
+        // an event row is not a line, so c's first line is
+        assert_eq!(marked, [true, false, false, false, true, false, true]);
+        // history is cold: it marks nothing
+        c.backfill("x", vec![msg("z", "old")]);
+        assert!(c
+            .messages
+            .iter()
+            .all(|m| m.user != "z" || !m.extra.session_first));
     }
 
     #[test]
