@@ -465,7 +465,7 @@ fn shown(a: &mut App) -> String {
         .open
         .as_ref()
         .unwrap()
-        .lines(80, 20)
+        .lines(80, 80)
         .iter()
         .map(|l| {
             l.spans
@@ -738,4 +738,129 @@ fn a_held_message_someone_else_settled_says_already_handled_and_pushed_frames_mo
     assert_eq!(t.matches("zed: hi").count(), 1, "{t}");
     a.panel.settled("room", "m9");
     assert!(!shown(&mut a).contains("zed: hi"));
+}
+
+#[test]
+fn modtools_lists_shield_and_automod_live_and_every_mod_command_and_acts_on_enter_and_h_l() {
+    use crossterm::event::KeyCode::{Char, Enter};
+    let shield = |on: bool| Ok((200, json!({"is_active": on})));
+    let level = |n: u8| Ok((200, json!({"overall_level": n})));
+    let f = Fake::new(vec![
+        shield(false),
+        level(2),
+        Ok((200, json!({"success": true, "is_active": true}))),
+        shield(true),
+        level(2),
+        Ok((200, json!({"success": true}))),
+        shield(true),
+        level(3),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/modtools");
+    let t = shown(&mut a);
+    for want in [
+        "shield mode",
+        "off · enter flips it",
+        "2/4",
+        "/ban <user>",
+        "/slow [seconds|off]",
+        "/held",
+        "/modtools",
+    ] {
+        assert!(t.contains(want), "{want}: {t}");
+    }
+    press(&mut a, Enter);
+    let t = shown(&mut a);
+    assert!(
+        t.contains("shield mode on") && t.contains("on · enter flips it"),
+        "{t}"
+    );
+    press(&mut a, Char('j'));
+    press(&mut a, Char('l'));
+    let t = shown(&mut a);
+    assert!(
+        t.contains("automod level 3 of 4") && t.contains("3/4"),
+        "{t}"
+    );
+    let s = seen_n(&f, 8);
+    assert!(s[0].1.ends_with("/api/cli/mod/shield?channel=room"));
+    assert!(s[1]
+        .1
+        .ends_with("/api/cli/mod/automod-settings?channel=room"));
+    assert_eq!(s[2].2, Some(json!({"channel":"room","is_active":true})));
+    assert_eq!(
+        (s[5].0.as_str(), s[5].2.clone()),
+        ("PUT", Some(json!({"channel":"room","overall_level":3})))
+    );
+}
+
+#[test]
+fn a_tool_that_cannot_be_read_says_why_and_the_commands_still_list() {
+    let f = Fake::new(vec![
+        Ok((403, json!({"error":"not a moderator of this channel"}))),
+        Ok((200, json!({"overall_level": null}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/modtools");
+    let t = shown(&mut a);
+    assert!(t.contains("you're not a moderator in this channel"), "{t}");
+    assert!(
+        t.contains("unknown") && t.contains("set by category") && t.contains("/ban <user>"),
+        "{t}"
+    );
+}
+
+#[test]
+fn enter_on_a_command_takes_it_to_the_box_and_a_bare_one_runs() {
+    use crossterm::event::KeyCode::Enter;
+    let f = Fake::new(vec![
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"overall_level": 1}))),
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"overall_level": 1}))),
+        Ok((200, json!({"terms": []}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/modtools");
+    shown(&mut a);
+    // /slow wants an argument: it waits in the box
+    type_filter(&mut a, "slow [");
+    press(&mut a, Enter);
+    press(&mut a, Enter);
+    assert!(a.panel.open.is_none());
+    assert_eq!(a.mode, crate::app::InputMode::Insert);
+    assert_eq!(a.line.text(), "/slow ");
+    a.line.reset();
+    // /blocked takes nothing: it opens at once
+    a.mode = crate::app::InputMode::Normal;
+    open_list(&mut a, "/modtools");
+    shown(&mut a);
+    type_filter(&mut a, "/blocked");
+    press(&mut a, Enter);
+    press(&mut a, Enter);
+    let t = shown(&mut a);
+    assert!(t.contains("blocked terms"), "{t}");
+}
+
+fn type_filter(a: &mut App, s: &str) {
+    press(a, crossterm::event::KeyCode::Char('/'));
+    type_in(a, s);
+}
+
+#[test]
+fn m_opens_the_tools_from_the_chat_view() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"overall_level": 0}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    crate::input::handle_key(
+        &mut a,
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('M'),
+            crossterm::event::KeyModifiers::SHIFT,
+        ),
+    );
+    assert_eq!(a.mode, crate::app::InputMode::Panel);
+    assert!(shown(&mut a).contains("shield mode"));
 }

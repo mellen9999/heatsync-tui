@@ -29,6 +29,24 @@ pub struct Listing {
     pub more: bool,
     /// the channel's number, when the read had to learn it (a held-message watch is asked by it).
     pub room: Option<String>,
+    /// the live rows of the tools screen.
+    pub tools: Option<Tools>,
+    /// the first thing that went wrong while reading, when a list was read in more than one go.
+    pub note: Option<String>,
+}
+
+/// what the tools screen shows live: shield mode and automod's level, `None` when a read failed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tools {
+    pub shield: Option<bool>,
+    pub level: Option<Level>,
+}
+
+/// automod's strictness: one overall level, or set category by category.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    Overall(u8),
+    ByCategory,
 }
 
 /// somebody else's text made safe to show: controls blanked, trimmed, cut at `max` characters.
@@ -82,7 +100,7 @@ pub fn blocked(v: &Value) -> Option<Listing> {
         rows,
         total: None,
         more: v.get("truncated").and_then(Value::as_bool) == Some(true),
-        room: None,
+        ..Listing::default()
     })
 }
 
@@ -127,7 +145,7 @@ pub fn chatters(v: &Value) -> Option<Listing> {
         more: total.is_some_and(|t| t as usize > rows.len()),
         rows,
         total,
-        room: None,
+        ..Listing::default()
     })
 }
 
@@ -169,6 +187,11 @@ pub fn held(v: &Value) -> Option<Listing> {
 /// the channel's number from `GET automod-settings` (twitch names it `broadcaster_id`).
 pub fn room_id(v: &Value) -> Option<String> {
     id_of(v, "broadcaster_id")
+}
+
+/// `GET shield` → `{is_active}`; `None` when the answer does not say (never read as off).
+pub fn shield_on(v: &Value) -> Option<bool> {
+    v.get("is_active").and_then(Value::as_bool)
 }
 
 /// the level of twitch's automod from `GET automod-settings`: the overall level when one is set,
@@ -261,6 +284,14 @@ mod tests {
             Some("123".into())
         );
         assert_eq!(room_id(&json!({"broadcaster_id":"1 2"})), None);
+    }
+
+    #[test]
+    fn the_shield_answer_is_never_guessed() {
+        assert_eq!(shield_on(&json!({"is_active":true})), Some(true));
+        assert_eq!(shield_on(&json!({"is_active":false})), Some(false));
+        assert_eq!(shield_on(&json!({"is_active":"yes"})), None);
+        assert_eq!(shield_on(&json!({})), None);
     }
 
     #[test]

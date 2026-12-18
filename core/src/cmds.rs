@@ -364,6 +364,14 @@ pub const TABLE: &[Spec] = &[
         Route::Panel,
     ),
     c(
+        "modtools",
+        &["tools"],
+        "",
+        "panel.d_modtools",
+        Mod,
+        Route::Panel,
+    ),
+    c(
         "automod",
         &[],
         "[0-4]",
