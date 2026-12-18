@@ -49,6 +49,7 @@ pub mod livedots;
 pub mod localfollows;
 pub mod lock;
 pub mod mark;
+pub mod markup;
 pub mod mention;
 mod mentionjoins;
 pub mod menuact;

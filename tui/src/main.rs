@@ -102,6 +102,8 @@ mod picker;
 mod pin;
 mod plate;
 mod platlogin;
+#[cfg(test)]
+mod postmarks_tests;
 mod prednet;
 mod predrow;
 #[cfg(test)]

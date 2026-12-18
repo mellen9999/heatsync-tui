@@ -4,6 +4,7 @@ use crate::paints::UserLook;
 use crate::palette;
 use heatsync_core::emote::{segments_with, EmoteSet, Segment};
 use heatsync_core::i18n::tr;
+use heatsync_core::markup::{Mark, Style as MarkStyle};
 use heatsync_core::only::{self, BIG_SCALE};
 use heatsync_core::paint::Paint;
 use heatsync_core::{Badge, Message, Platform, SendMark, Tag, TagKind};
@@ -634,6 +635,7 @@ pub(crate) fn layout_text(
             hue: palette::TEXT,
             big: false,
             tags: None,
+            marks: &[],
         },
     );
 }
@@ -644,6 +646,46 @@ struct TextLook<'a> {
     hue: Style,
     big: bool,
     tags: Option<(Platform, Tagger<'a>)>,
+    /// a feed post's bold and underlined runs, in bytes of the text (see heatsync_core::markup).
+    marks: &'a [Mark],
+}
+
+/// how a run of a post's marks draws on a vt320: in bold, or underlined.
+fn mark_style(hue: Style, s: MarkStyle) -> Style {
+    hue.add_modifier(match s {
+        MarkStyle::Bold => Modifier::BOLD,
+        MarkStyle::Under => Modifier::UNDERLINED,
+    })
+}
+
+/// `w`, the bytes `at..` of the text, cut where a mark starts or ends: each piece in `hue` with the marks
+/// over it. empty = no mark touches it.
+fn marked_parts<'w>(w: &'w str, at: usize, hue: Style, marks: &[Mark]) -> Vec<(&'w str, Style)> {
+    let end = at + w.len();
+    let over = |m: &&Mark| (m.range.start as usize) < end && (m.range.end as usize) > at;
+    if !marks.iter().any(|m| over(&m)) {
+        return Vec::new();
+    }
+    let mut cuts: Vec<usize> = vec![0, w.len()];
+    for m in marks.iter().filter(over) {
+        for c in [m.range.start as usize, m.range.end as usize] {
+            if c > at && c < end && w.is_char_boundary(c - at) {
+                cuts.push(c - at);
+            }
+        }
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+    cuts.windows(2)
+        .map(|c| {
+            let (a, z) = (at + c[0], at + c[1]);
+            let style = marks
+                .iter()
+                .filter(|m| (m.range.start as usize) <= a && (m.range.end as usize) >= z)
+                .fold(hue, |st, m| mark_style(st, m.style));
+            (&w[c[0]..c[1]], style)
+        })
+        .collect()
 }
 
 /// `layout_text` in a given style (`/me` and highlighted lines). `big`: this is
@@ -661,7 +703,11 @@ fn layout_text_in(
         hue: text_hue,
         big,
         tags,
+        marks,
     } = look;
+    // where the next word sits in `text`: the segments keep the text's order, so each word is found from
+    // the end of the one before (a post's marks are byte runs of the text)
+    let mut at = 0;
     let segs = segments_with(text, set, refs);
     if big && only::verdict_of(&segs).big {
         b.big = true;
@@ -674,6 +720,21 @@ fn layout_text_in(
         match seg {
             Segment::Text(t) => {
                 for w in t.split(' ') {
+                    if !marks.is_empty() && !w.is_empty() {
+                        let here = text[at..].find(w).map_or(at, |i| at + i);
+                        at = here + w.len();
+                        // a link keeps its own look under a mark
+                        let hue = if crate::linkstyle::is_link(w) {
+                            crate::linkstyle::style(text_hue, b.cut, crate::zebra::console(mode))
+                        } else {
+                            text_hue
+                        };
+                        let parts = marked_parts(w, here, hue, marks);
+                        if !parts.is_empty() {
+                            b.word_parts(&parts);
+                            continue;
+                        }
+                    }
                     if crate::linkstyle::is_link(w) {
                         let st =
                             crate::linkstyle::style(text_hue, b.cut, crate::zebra::console(mode));
@@ -694,6 +755,11 @@ fn layout_text_in(
                 }
             }
             Segment::Stack(s) => {
+                if !marks.is_empty() {
+                    at = text[at..]
+                        .find(&s.base)
+                        .map_or(at, |i| at + i + s.base.len());
+                }
                 // a cheer's amount follows its picture, in its tier's colour
                 let amount = s
                     .layers
@@ -955,6 +1021,7 @@ fn layout_rows(
                     hue: palette::TEXT,
                     big: false,
                     tags: look.tagged.map(|t| (m.platform, t)),
+                    marks: &[],
                 },
             );
         }
@@ -1009,9 +1076,22 @@ fn layout_rows(
     // a plain chat line only: not an event or notice, nothing the row wears a
     // fill for, not a removed line; and only where there is a picture to enlarge
     let big = look.big_rows > 0 && !cut && m.gone.is_none() && mode.big_square_cells().is_some();
+    // a feed post draws its **bold** and *underlined* words with the marks gone (the site's and the
+    // desktop's rule); a chat line's words are drawn as typed
+    let post = m
+        .tags
+        .iter()
+        .any(|t| matches!(t.kind, TagKind::Op | TagKind::ThreadOp | TagKind::Reply));
+    let marked = post
+        .then(|| heatsync_core::markup::parse(&m.text))
+        .flatten();
+    let (text, marks) = match &marked {
+        Some((t, k)) => (t.as_str(), k.as_slice()),
+        None => (m.text.as_str(), &[][..]),
+    };
     layout_text_in(
         &mut b,
-        &m.text,
+        text,
         set,
         m.refs(),
         mode,
@@ -1019,6 +1099,7 @@ fn layout_rows(
             hue,
             big,
             tags: look.tagged.map(|t| (m.platform, t)),
+            marks,
         },
     );
     match &m.extra.send {
