@@ -1,7 +1,7 @@
 {
   "about": [
     "the colour of the action word in a message menu, one map for every heatsync app: the site's right click and long press menu, the extension's, the desktop app's, and the terminal's message cursor row.",
-    "an app tags each menu row with an action id from `actions`; the id's kind names a colour slot of the theme (themes.vectors.json: fg, dim, red, yellow, blue, magenta, cyan). a terminal draws the ansi colour of the same name: fg is its white, dim its read gray.",
+    "an app tags each menu row with an action id from `actions`; the id's kind names a colour slot of the theme (themes.vectors.json: fg, dim, red, green, yellow, blue, magenta, cyan). a terminal draws the ansi colour of the same name: fg is its white, dim its read gray.",
     "the action's words are bold in that colour. extra text in the row (a person's name) is the `extra` slot and not bold. the row under the pointer or the keys is the usual plate (fg background, bg text) whatever its kind.",
     "colour is never the only sign: the word is always there and always bold. a row with no id is drawn as it was."
   ],
@@ -12,6 +12,7 @@
     "fg",
     "dim",
     "red",
+    "green",
     "yellow",
     "blue",
     "magenta",
@@ -20,7 +21,7 @@
   "kinds": {
     "reply": "blue",
     "mention": "magenta",
-    "copy": "dim",
+    "copy": "green",
     "open": "cyan",
     "mod": "yellow",
     "danger": "red",

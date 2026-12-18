@@ -46,7 +46,7 @@ impl Kind {
         match self {
             Kind::Reply => "blue",
             Kind::Mention => "magenta",
-            Kind::Copy => "dim",
+            Kind::Copy => "green",
             Kind::Open => "cyan",
             Kind::Mod => "yellow",
             Kind::Danger => "red",

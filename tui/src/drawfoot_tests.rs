@@ -602,7 +602,7 @@ fn action_words_wear_the_map(mode: InputMode, acts: &[(&str, &str, &str)], plain
         let want = match map["kinds"][kind].as_str().expect("the kind's slot") {
             "blue" => Color::Blue,
             "magenta" => Color::Magenta,
-            "dim" => palette::READ,
+            "green" => Color::Green,
             "cyan" => Color::Cyan,
             "yellow" => Color::Yellow,
             "red" => Color::Red,
