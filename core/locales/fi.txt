@@ -1097,3 +1097,7 @@ picker.follows_full=ei tilaa: 10 kanavavälilehteä on auki · x sulkee yhden
 picker.follows_none=listassa ei ole livenä olevia seurattavia · heatsync-kirjautumisella (heatsync-tui login) o näyttää, ketä seuraat
 picker.follows_opened=avattu livenä olevia seurattavia: {n}
 picker.follows_some=avattu livenä olevia seurattavia: {n} · {left} ei mahtunut (enintään 10 välilehteä)
+draw.h_dm=dm
+draw.h_mention=mainitse
+input.status_dm_youtube=youtube-chattaajaa ei voi vielä hakea · /dm ja hänen heatsync-nimensä
+keys.dm_mention=viestikursorissa ja kortilla W aloittaa heatsync-dm:n rivin kirjoittajalle (twitch tai kick), @ lisää @hänen nimensä ruutuun

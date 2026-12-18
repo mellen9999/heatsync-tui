@@ -67,6 +67,9 @@ pub(crate) struct State {
     /// the dm last sent and the id it went under: a send that failed and is sent again as it was keeps
     /// its id, so the server stores one dm however many tries it took.
     pub(crate) dm_send: Option<DmSend>,
+    /// the kick name `W` began a dm to (lowercase): `/dm` with that name looks it up on kick, since a
+    /// kick handle is not a twitch login.
+    pub(crate) dm_kick: Option<String>,
     /// who whispered or dm'd last this run: `/r` answers them.
     pub(crate) last_from: Option<Contact>,
     /// the newest line to reach the whispers tab was a group's: `/r` has no one person to answer.
@@ -128,6 +131,7 @@ impl State {
             echo_held: Vec::new(),
             my_id: None,
             dm_send: None,
+            dm_kick: None,
             last_from: None,
             group_last: false,
             followed: Vec::new(),

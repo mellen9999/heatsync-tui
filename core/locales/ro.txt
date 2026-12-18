@@ -1097,3 +1097,7 @@ picker.follows_full=nu mai e loc: sunt deschise 10 file de canal · x închide u
 picker.follows_none=nicio urmărire live în listă · cu o autentificare heatsync (heatsync-tui login) o arată pe cine urmărești
 picker.follows_opened=urmăriri live deschise: {n}
 picker.follows_some=urmăriri live deschise: {n} · {left} nu au încăput (cel mult 10 file)
+draw.h_dm=dm
+draw.h_mention=menționează
+input.status_dm_youtube=un participant de pe youtube nu poate fi căutat încă · /dm și numele lui de pe heatsync
+keys.dm_mention=în cursorul de mesaje și pe card, W începe un dm heatsync către cel care a scris rândul (twitch sau kick), @ adaugă @numele lui în casetă

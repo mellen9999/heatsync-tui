@@ -1097,3 +1097,7 @@ picker.follows_full=沒有空位：已開啟 10 個頻道分頁 · x 關閉一�
 picker.follows_none=清單裡沒有正在直播的追蹤 · 登入 heatsync（heatsync-tui login）後 o 會列出你追蹤的人
 picker.follows_opened=已開啟正在直播的追蹤：{n}
 picker.follows_some=已開啟正在直播的追蹤：{n} · {left} 個放不下（最多 10 個分頁）
+draw.h_dm=私訊
+draw.h_mention=提及
+input.status_dm_youtube=暫時還不能查找 youtube 上的聊天者 · /dm 加對方的 heatsync 名字
+keys.dm_mention=在訊息游標和名片上，W 給這行的發言者發起 heatsync 私訊（twitch 或 kick），@ 把 @對方名字加進輸入框

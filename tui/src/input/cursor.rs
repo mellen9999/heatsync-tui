@@ -11,7 +11,7 @@ use heatsync_core::{clip, scroll, TabKind};
 
 /// the message cursor: j/k step a line, ctrl-d/u half a page, g top, G (or esc)
 /// back to live. r replies, y yanks, d deletes (mod) — on the line under it; m mutes, B blocks, w
-/// whispers its sender, T times them out and X bans them (mod).
+/// whispers its sender, W dms them, @ mentions them, T times them out and X bans them (mod).
 pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if app.channels.get(app.focus).is_none() {
         app.mode = InputMode::Normal;
@@ -114,8 +114,8 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('o') => cursor_links(app),
         KeyCode::Char('e') => crate::emotemenu::open(app),
         KeyCode::Char('h') => crate::eventhide::run(app),
-        // the person behind the line: mute, block, whisper; a mod's timeout and ban
-        KeyCode::Char(c @ ('m' | 'B' | 'w' | 'T' | 'X')) if !ctrl => {
+        // the person behind the line: mute, block, whisper, dm, mention; a mod's timeout and ban
+        KeyCode::Char(c @ ('m' | 'B' | 'w' | 'W' | '@' | 'T' | 'X')) if !ctrl => {
             return super::lineact::cursor(app, KeyCode::Char(c));
         }
         KeyCode::Char('p') => crate::paintoff::toggle(app),

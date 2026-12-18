@@ -1097,3 +1097,7 @@ picker.follows_full=není místo: je otevřeno 10 karet kanálů · x jednu zav�
 picker.follows_none=v seznamu nejsou žádní sledovaní živě · s přihlášením do heatsync (heatsync-tui login) ukáže o, koho sleduješ
 picker.follows_opened=otevřeno sledovaných živě: {n}
 picker.follows_some=otevřeno sledovaných živě: {n} · {left} se nevešlo (nejvýš 10 karet)
+draw.h_dm=dm
+draw.h_mention=zmínit
+input.status_dm_youtube=člověka z youtube zatím nejde dohledat · /dm a jeho jméno na heatsync
+keys.dm_mention=v kurzoru zpráv a na kartě W začne dm na heatsync tomu, kdo řádek napsal (twitch nebo kick), @ přidá @jeho jméno do pole

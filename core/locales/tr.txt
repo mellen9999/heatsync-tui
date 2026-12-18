@@ -1097,3 +1097,7 @@ picker.follows_full=yer yok: 10 kanal sekmesi açık · x birini kapatır
 picker.follows_none=listede canlı takip yok · heatsync girişiyle (heatsync-tui login) o kimi takip ettiğini listeler
 picker.follows_opened=açılan canlı takipler: {n}
 picker.follows_some=açılan canlı takipler: {n} · {left} sığmadı (en fazla 10 sekme)
+draw.h_dm=dm
+draw.h_mention=etiketle
+input.status_dm_youtube=youtube'daki biri henüz aranamıyor · /dm ve heatsync adı
+keys.dm_mention=mesaj imlecinde ve kartta W satırı yazana bir heatsync dm'si başlatır (twitch ya da kick), @ kutuya @adını ekler

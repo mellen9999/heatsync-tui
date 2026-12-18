@@ -1097,3 +1097,7 @@ picker.follows_full=空きがありません: チャンネルのタブが 10 個
 picker.follows_none=一覧に配信中のフォローがありません · heatsync にログインすると (heatsync-tui login) o にフォロー中の人が出ます
 picker.follows_opened=配信中のフォローを開きました: {n}
 picker.follows_some=配信中のフォローを開きました: {n} · {left} 件は入りませんでした（最大 10 タブ）
+draw.h_dm=dm
+draw.h_mention=メンション
+input.status_dm_youtube=youtube のチャット参加者はまだ検索できません · /dm と相手の heatsync 名
+keys.dm_mention=メッセージカーソルとカードで、W はその行の発言者に heatsync の dm を始めます (twitch か kick)、@ は入力欄に @相手の名前を足します

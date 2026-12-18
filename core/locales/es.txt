@@ -1097,3 +1097,7 @@ picker.follows_full=no hay sitio: hay 10 pestañas de canal abiertas · x cierra
 picker.follows_none=no hay seguidos en directo en la lista · con un inicio de sesión de heatsync (heatsync-tui login) o muestra a quién sigues
 picker.follows_opened=seguidos en directo abiertos: {n}
 picker.follows_some=seguidos en directo abiertos: {n} · {left} no cupieron (10 pestañas como máximo)
+draw.h_dm=dm
+draw.h_mention=mencionar
+input.status_dm_youtube=aún no se puede buscar a alguien de youtube · /dm y su nombre de heatsync
+keys.dm_mention=en el cursor de mensajes y en la tarjeta, W empieza un dm de heatsync a quien escribió la línea (twitch o kick), @ añade @su nombre al cuadro

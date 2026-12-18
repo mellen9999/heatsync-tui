@@ -1097,3 +1097,7 @@ picker.follows_full=няма място: отворени са 10 раздела
 picker.follows_none=няма следвани на живо в списъка · с вход в heatsync (heatsync-tui login) o показва кого следваш
 picker.follows_opened=отворени следвани на живо: {n}
 picker.follows_some=отворени следвани на живо: {n} · {left} не се побраха (най-много 10 раздела)
+draw.h_dm=лс
+draw.h_mention=спомени
+input.status_dm_youtube=човек от youtube още не може да се потърси · /dm с името му в heatsync
+keys.dm_mention=в курсора на съобщенията и на картата W започва лс в heatsync до автора на реда (twitch или kick), @ добавя @името му в полето

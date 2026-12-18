@@ -969,7 +969,7 @@ pub(crate) const CURSOR_ACTS: [(&str, &str, &str); 8] = [
 ];
 
 /// the user card's actions (the card a message's `c` opens), the same way.
-pub(crate) const CARD_ACTS: [(&str, &str, &str); 9] = [
+pub(crate) const CARD_ACTS: [(&str, &str, &str); 11] = [
     ("y", "draw.h_copy_name", "copy_name"),
     ("l", "draw.h_copy_link", "copy_link"),
     ("h", "draw.h_log", "logs"),
@@ -977,6 +977,8 @@ pub(crate) const CARD_ACTS: [(&str, &str, &str); 9] = [
     ("m", "draw.h_mute", "mute"),
     ("B", "draw.h_block", "block"),
     ("w", "draw.h_whisper", "whisper"),
+    ("W", "draw.h_dm", "dm"),
+    ("@", "draw.h_mention", "mention"),
     ("T", "draw.h_timeout", "timeout"),
     ("X", "draw.h_ban", "ban"),
 ];

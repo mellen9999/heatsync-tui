@@ -1097,3 +1097,7 @@ picker.follows_full=δεν υπάρχει χώρος: 10 καρτέλες καν
 picker.follows_none=καμία ακολούθηση live στη λίστα · με σύνδεση heatsync (heatsync-tui login) η o δείχνει ποιους ακολουθείς
 picker.follows_opened=ακολουθήσεις live που άνοιξαν: {n}
 picker.follows_some=ακολουθήσεις live που άνοιξαν: {n} · {left} δεν χώρεσαν (έως 10 καρτέλες)
+draw.h_dm=dm
+draw.h_mention=αναφορά
+input.status_dm_youtube=ένας chatter του youtube δεν αναζητείται ακόμα · /dm και το όνομά του στο heatsync
+keys.dm_mention=στον δρομέα μηνυμάτων και στην κάρτα, το W ξεκινά ένα dm στο heatsync σε όποιον έγραψε τη γραμμή (twitch ή kick), το @ βάζει @το όνομά του στο πλαίσιο

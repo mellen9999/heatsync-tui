@@ -179,7 +179,19 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
         app.status = Some(tr("input.talk_no_login").into());
         return false;
     };
-    let known = find(app, dm, to);
+    // a dm begun with `W` on a kick line asks about the kick name, never a contact or twitch login
+    // that only shares its spelling
+    let bare = to.trim().trim_start_matches('@');
+    let on = if dm && app.special.dm_kick.as_deref() == Some(&*bare.to_lowercase()) {
+        Platform::Kick
+    } else {
+        Platform::Twitch
+    };
+    let known = if on == Platform::Kick {
+        None
+    } else {
+        find(app, dm, to)
+    };
     let verb = if dm {
         tr("input.talk_verb_dm")
     } else {
@@ -208,7 +220,7 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
     spawn(app, c, move |c| {
         let who = match known {
             Some(w) => w,
-            None => match c.lookup(&to, dm) {
+            None => match c.lookup(&to, dm, on) {
                 Ok(Some(w)) => w,
                 Ok(None) => {
                     let key = if dm {

@@ -1097,3 +1097,7 @@ picker.follows_full=geen ruimte: er zijn 10 kanaaltabs open · x sluit er een
 picker.follows_none=geen live gevolgden in de lijst · met een heatsync-login (heatsync-tui login) toont o wie je volgt
 picker.follows_opened=live gevolgden geopend: {n}
 picker.follows_some=live gevolgden geopend: {n} · {left} pasten niet (hooguit 10 tabs)
+draw.h_dm=dm
+draw.h_mention=taggen
+input.status_dm_youtube=een youtube-chatter is nog niet op te zoeken · /dm en hun heatsync-naam
+keys.dm_mention=in de berichtcursor en op de kaart begint W een heatsync-dm aan wie de regel schreef (twitch of kick), @ zet @hun naam in het vak

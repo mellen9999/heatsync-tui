@@ -167,6 +167,7 @@ draw.h_close	27cb3b23	4af999d6
 draw.h_copy_link	d32d2a3c	4d7b566f
 draw.h_copy_name	a8b8d8a7	06c5dc99
 draw.h_delete	67c2444a	39f4c0e9
+draw.h_dm	641cdb3a	44571135
 draw.h_edit	5be7d591	0109095e
 draw.h_emote	65eea2ce	4d51dfc4
 draw.h_filter	c7e16877	26cad514
@@ -177,6 +178,7 @@ draw.h_live	07f017af	398e9b15
 draw.h_log	3f515151	d1454bec
 draw.h_manage	03a168f6	d8328b0f
 draw.h_match	7e202f96	f2d8db85
+draw.h_mention	304a4b35	81afffc6
 draw.h_menu	99e4dd3a	222396dc
 draw.h_merge	b9764627	b30e0b8d
 draw.h_move	184b0014	29e80c38
@@ -405,6 +407,7 @@ input.status_clock_12	083e1160	ac9400a1
 input.status_clock_24	bda27fe3	b7b2569c
 input.status_copied	6ff3a914	95ba8c9d
 input.status_demo_mod	eee65851	0d7a6d54
+input.status_dm_youtube	76958d94	202e9182
 input.status_dup_here	cd806ed5	a0a3c879
 input.status_dup_other	9b8f4fca	5c9f90f8
 input.status_hide_off	598e987e	dea7110a
@@ -504,6 +507,7 @@ keys.clock	51b511d7	75703694
 keys.close	158f73fe	ed49909d
 keys.copy	cd6fe601	563aafda
 keys.cursor	57b1efd2	49a6624d
+keys.dm_mention	6f6847fc	e89568ca
 keys.edge	c55d9f2f	1f67ce74
 keys.emote_menu	ed320e17	d5caff57
 keys.enter	ab534480	8f31e448

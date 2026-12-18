@@ -93,6 +93,8 @@ pub struct Line {
     pub emotes: bool,
     /// the person can be whispered from here.
     pub whisper: bool,
+    /// the person can be sent a heatsync dm from here.
+    pub dm: bool,
     /// the sender wears a paint: `Some(true)` when it is hidden on this machine.
     pub paint: Option<bool>,
     /// it is a feed post.
@@ -114,6 +116,7 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
     };
     put(l.person, "card");
     put(l.reply, "reply");
+    put(l.person, "mention");
     put(l.thread, "thread");
     put(l.person, "copy_name");
     put(true, "copy_message");
@@ -123,6 +126,7 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
     put(l.person, "mute");
     put(l.person, "block");
     put(l.person && l.whisper, "whisper");
+    put(l.person && l.dm, "dm");
     put(l.person, "follow");
     put(l.paint == Some(false), "paint_hide");
     put(l.paint == Some(true), "paint_show");
@@ -155,6 +159,7 @@ mod tests {
             reply: true,
             log_link: true,
             whisper: true,
+            dm: true,
             ..Line::default()
         };
         assert_eq!(
@@ -162,12 +167,14 @@ mod tests {
             [
                 "card",
                 "reply",
+                "mention",
                 "copy_name",
                 "copy_message",
                 "copy_link",
                 "mute",
                 "block",
                 "whisper",
+                "dm",
                 "follow"
             ]
         );
@@ -194,7 +201,7 @@ mod tests {
             ..Line::default()
         };
         let rows = line_rows(&l);
-        assert!(!rows.contains(&"whisper") && !rows.contains(&"reply"));
+        assert!(!rows.contains(&"whisper") && !rows.contains(&"reply") && !rows.contains(&"dm"));
         assert!(rows.contains(&"paint_show") && !rows.contains(&"paint_hide"));
         let at = |id| rows.iter().position(|r| *r == id).unwrap();
         assert!(at("open") < at("emote_menu") && at("emote_menu") < at("mute"));

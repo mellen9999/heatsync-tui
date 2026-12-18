@@ -1097,3 +1097,7 @@ picker.follows_full=لا مكان: 10 تبويبات قنوات مفتوحة · 
 picker.follows_none=لا متابَعين مباشرين في القائمة · مع تسجيل دخول heatsync (heatsync-tui login) تعرض o من تتابعهم
 picker.follows_opened=تم فتح المتابَعين المباشرين: {n}
 picker.follows_some=تم فتح المتابَعين المباشرين: {n} · {left} لم يتسع لهم المكان (10 تبويبات كحد أقصى)
+draw.h_dm=رسالة خاصة
+draw.h_mention=إشارة
+input.status_dm_youtube=لا يمكن البحث عن متحدث youtube بعد · ‏/dm باسمه في heatsync
+keys.dm_mention=في مؤشر الرسائل وعلى البطاقة، W يبدأ رسالة خاصة في heatsync لمن كتب السطر (twitch أو kick)، و@ يضيف @اسمه إلى المربع

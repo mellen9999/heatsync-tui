@@ -1097,3 +1097,7 @@ picker.follows_full=kein platz: 10 kanal-tabs sind offen · x schließt einen
 picker.follows_none=keine live-follows in der liste · mit einem heatsync-login (heatsync-tui login) zeigt o, wem du folgst
 picker.follows_opened=live-follows geöffnet: {n}
 picker.follows_some=live-follows geöffnet: {n} · {left} passten nicht (höchstens 10 tabs)
+draw.h_dm=dm
+draw.h_mention=erwähnen
+input.status_dm_youtube=youtube-chatter lassen sich noch nicht nachschlagen · /dm und ihr heatsync-name
+keys.dm_mention=im nachrichtencursor und auf der karte beginnt W eine heatsync-dm an den absender der zeile (twitch oder kick), @ setzt @seinen namen ins feld

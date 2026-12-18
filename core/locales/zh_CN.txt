@@ -1097,3 +1097,7 @@ picker.follows_full=没有空位：已打开 10 个频道标签页 · x 关闭�
 picker.follows_none=列表里没有正在直播的关注 · 登录 heatsync（heatsync-tui login）后 o 会列出你关注的人
 picker.follows_opened=已打开正在直播的关注：{n}
 picker.follows_some=已打开正在直播的关注：{n} · {left} 个放不下（最多 10 个标签页）
+draw.h_dm=私信
+draw.h_mention=提及
+input.status_dm_youtube=暂时还不能查找 youtube 上的聊天者 · /dm 加对方的 heatsync 名字
+keys.dm_mention=在消息光标和名片上，W 给这行的发言者发起 heatsync 私信（twitch 或 kick），@ 把 @对方名字加进输入框

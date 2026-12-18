@@ -1097,3 +1097,7 @@ picker.follows_full=brak miejsca: otwartych jest 10 kart kanałów · x zamyka j
 picker.follows_none=brak obserwowanych na żywo na liście · po zalogowaniu do heatsync (heatsync-tui login) o pokazuje, kogo obserwujesz
 picker.follows_opened=otwarto obserwowanych na żywo: {n}
 picker.follows_some=otwarto obserwowanych na żywo: {n} · {left} się nie zmieściło (najwyżej 10 kart)
+draw.h_dm=dm
+draw.h_mention=wspomnij
+input.status_dm_youtube=osoby z youtube nie da się jeszcze wyszukać · /dm i jej nazwa w heatsync
+keys.dm_mention=w kursorze wiadomości i na karcie W zaczyna dm w heatsync do autora wiersza (twitch lub kick), @ dodaje @jego nazwę do pola

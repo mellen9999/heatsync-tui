@@ -1097,3 +1097,7 @@ picker.follows_full=sem espaço: 10 abas de canal estão abertas · x fecha uma
 picker.follows_none=nenhum seguido ao vivo na lista · com um login do heatsync (heatsync-tui login) o mostra quem você segue
 picker.follows_opened=seguidos ao vivo abertos: {n}
 picker.follows_some=seguidos ao vivo abertos: {n} · {left} não couberam (10 abas no máximo)
+draw.h_dm=dm
+draw.h_mention=mencionar
+input.status_dm_youtube=ainda não dá para buscar alguém do youtube · /dm e o nome dele no heatsync
+keys.dm_mention=no cursor de mensagens e no cartão, W começa uma dm do heatsync para quem escreveu a linha (twitch ou kick), @ põe @o nome dele na caixa

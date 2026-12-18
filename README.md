@@ -141,7 +141,7 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `s` — settings: every option in one list, changed with enter and saved in the config
 - `/` — search this chat
 - `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
-- `v` — message cursor: reply, copy, follow, mute, block or whisper the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu
+- `v` — message cursor: reply, copy, follow, mute, block, whisper, dm or @mention the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu
 - `q` — quit
 
 press `?` in the app for every key and `/help` for every command.

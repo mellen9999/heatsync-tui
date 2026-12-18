@@ -1097,3 +1097,7 @@ picker.follows_full=нет места: открыто 10 вкладок кана
 picker.follows_none=в списке нет подписок в эфире · со входом в heatsync (heatsync-tui login) o покажет, на кого ты подписан
 picker.follows_opened=открыто подписок в эфире: {n}
 picker.follows_some=открыто подписок в эфире: {n} · {left} не поместились (не больше 10 вкладок)
+draw.h_dm=лс
+draw.h_mention=упомянуть
+input.status_dm_youtube=зрителя с youtube пока нельзя найти · /dm и его имя в heatsync
+keys.dm_mention=в курсоре сообщений и на карточке W начинает лс в heatsync автору строки (twitch или kick), @ добавляет @его имя в поле

@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod boxkeys_tests;
 mod cursor;
+#[cfg(test)]
+mod dmmention_tests;
 mod lineact;
 #[cfg(test)]
 mod lineact_tests;

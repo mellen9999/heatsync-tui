@@ -1097,3 +1097,7 @@ picker.follows_full=जगह नहीं: 10 चैनल टैब खुल�
 picker.follows_none=लिस्ट में कोई लाइव फ़ॉलो नहीं · heatsync लॉगिन (heatsync-tui login) के साथ o दिखाता है तुम किसे फ़ॉलो करते हो
 picker.follows_opened=लाइव फ़ॉलो खोले: {n}
 picker.follows_some=लाइव फ़ॉलो खोले: {n} · {left} नहीं समाए (ज़्यादा से ज़्यादा 10 टैब)
+draw.h_dm=dm
+draw.h_mention=मेंशन
+input.status_dm_youtube=youtube चैटर को अभी खोजा नहीं जा सकता · /dm और उनका heatsync नाम
+keys.dm_mention=मैसेज कर्सर और कार्ड पर, W लाइन लिखने वाले को heatsync dm शुरू करता है (twitch या kick), @ बॉक्स में @उनका नाम जोड़ता है

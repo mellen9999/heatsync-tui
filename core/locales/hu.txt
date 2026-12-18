@@ -1097,3 +1097,7 @@ picker.follows_full=nincs hely: 10 csatornafül van nyitva · x bezár egyet
 picker.follows_none=nincs élő követett a listában · heatsync-belépéssel (heatsync-tui login) az o mutatja, kiket követsz
 picker.follows_opened=megnyitott élő követettek: {n}
 picker.follows_some=megnyitott élő követettek: {n} · {left} nem fért el (legfeljebb 10 fül)
+draw.h_dm=dm
+draw.h_mention=megemlítés
+input.status_dm_youtube=youtube-os chattelőt még nem lehet megkeresni · /dm és a heatsync-neve
+keys.dm_mention=az üzenetkurzorban és a kártyán a W heatsync-dm-et kezd a sor írójának (twitch vagy kick), a @ beírja a @nevét a mezőbe

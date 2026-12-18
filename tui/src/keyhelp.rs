@@ -38,6 +38,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("c r", "keys.report_person"),
     ("v Y L", "keys.copy"),
     ("v m B w", "keys.person"),
+    ("v W @", "keys.dm_mention"),
     ("v T X", "keys.mod_person"),
     ("v P", "keys.pin_line"),
     ("v h", "keys.hide_events"),
@@ -232,6 +233,8 @@ mod tests {
                     "c" => in_the_cursor('c').0 == crate::app::InputMode::Card,
                     // whisper opens the box with the whisper in it, ban asks before it acts
                     "w" => in_the_cursor('w').0 == crate::app::InputMode::Insert,
+                    // a mention opens the box with @them in it
+                    "@" => in_the_cursor('@').0 == crate::app::InputMode::Insert,
                     "X" => in_the_cursor('X')
                         .1
                         .as_deref()

@@ -1097,3 +1097,7 @@ picker.follows_full=no room: 10 channel tabs are open · x closes one
 picker.follows_none=no live follows in the list · log in (heatsync-tui login) and o lists who you follow
 picker.follows_opened=live follows opened: {n}
 picker.follows_some=live follows opened: {n} · {left} did not fit (10 tabs at most)
+draw.h_dm=dm
+draw.h_mention=mention
+input.status_dm_youtube=a youtube chatter can't be looked up yet · /dm their heatsync name
+keys.dm_mention=in the message cursor and on the card, W starts a heatsync dm to whoever said the line (twitch or kick), @ adds @their name to the box

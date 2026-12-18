@@ -1097,3 +1097,7 @@ picker.follows_full=אין מקום: 10 לשוניות ערוצים פתוחות
 picker.follows_none=אין עקובים בשידור חי ברשימה · עם התחברות ל-heatsync ‏(heatsync-tui login) ‏o מציג את מי אתה עוקב
 picker.follows_opened=נפתחו עקובים בשידור חי: {n}
 picker.follows_some=נפתחו עקובים בשידור חי: {n} · {left} לא נכנסו (עד 10 לשוניות)
+draw.h_dm=הודעה ישירה
+draw.h_mention=תייג
+input.status_dm_youtube=עדיין אי אפשר לחפש צ'אטר מ-youtube · ‏/dm עם השם שלו ב-heatsync
+keys.dm_mention=בסמן ההודעות ובכרטיס, W פותח הודעה ישירה ב-heatsync למי שכתב את השורה (twitch או kick), ‏@ מוסיף @את השם שלו לתיבה

@@ -446,9 +446,9 @@ impl Client {
         (rows, now, err.filter(|_| !any))
     }
 
-    /// the answer to a lookup. `Ok(None)` = unknown, or not a name worth asking about (the login
-    /// goes into a URL, so only plain names do).
-    fn lookup_value(&self, login: &str) -> Result<Option<Value>, String> {
+    /// the answer to a lookup of a name on `on` (twitch or kick). `Ok(None)` = unknown, or not a name
+    /// worth asking about (the login goes into a URL, so only plain names do).
+    fn lookup_value(&self, login: &str, on: Platform) -> Result<Option<Value>, String> {
         let plain = !login.is_empty()
             && login.len() <= 25
             && login
@@ -459,7 +459,7 @@ impl Client {
         }
         match self.call(
             "GET",
-            &format!("/api/cli/users/lookup?login={login}&platform=twitch"),
+            &format!("/api/cli/users/lookup?login={login}&platform={}", on.id()),
             None,
         )? {
             (200, v) => Ok(Some(v)),
@@ -468,17 +468,22 @@ impl Client {
         }
     }
 
-    /// who `login` is on twitch / heatsync.
-    pub(crate) fn lookup(&self, login: &str, dm: bool) -> Result<Option<Contact>, String> {
+    /// who `login` (a name on `on`: twitch, or kick for a dm) is on twitch / heatsync.
+    pub(crate) fn lookup(
+        &self,
+        login: &str,
+        dm: bool,
+        on: Platform,
+    ) -> Result<Option<Contact>, String> {
         Ok(self
-            .lookup_value(login)?
+            .lookup_value(login, on)?
             .and_then(|v| social::lookup_contact(&v, login, dm)))
     }
 
     /// the id `/follow` needs for a name nobody has shown us a chat line from.
     pub(crate) fn follow_id(&self, login: &str) -> Result<Option<String>, String> {
         Ok(self
-            .lookup_value(login)?
+            .lookup_value(login, Platform::Twitch)?
             .and_then(|v| social::follow_id(&v)))
     }
 
@@ -604,20 +609,34 @@ mod tests {
             Ok((200, json!({"twitch_id": "42", "display_name": "Bob"}))),
             Ok((404, json!({"error": "unknown"}))),
             Ok((200, json!({"twitch_id": "42"}))),
+            Ok((200, json!({"heatsync_user_id": "u_9"}))),
         ]);
         let cl = client(&f);
-        assert_eq!(cl.lookup("Bob", false).unwrap().unwrap().id, "42");
-        assert!(cl.lookup("ghost", false).unwrap().is_none());
+        let tw = Platform::Twitch;
+        assert_eq!(cl.lookup("Bob", false, tw).unwrap().unwrap().id, "42");
+        assert!(cl.lookup("ghost", false, tw).unwrap().is_none());
         // a heatsync dm needs the heatsync id: a twitch-only answer is nobody
-        assert!(cl.lookup("bob", true).unwrap().is_none());
+        assert!(cl.lookup("bob", true, tw).unwrap().is_none());
+        // a kick name is asked about as a kick name: a kick handle is not a twitch login
+        assert_eq!(
+            cl.lookup("kickguy", true, Platform::Kick)
+                .unwrap()
+                .unwrap()
+                .id,
+            "u_9"
+        );
         // never put a weird name in a URL
-        assert!(cl.lookup("a/../b", false).unwrap().is_none());
-        assert!(cl.lookup("", false).unwrap().is_none());
+        assert!(cl.lookup("a/../b", false, tw).unwrap().is_none());
+        assert!(cl.lookup("", false, tw).unwrap().is_none());
         let seen = f.seen.lock().unwrap();
-        assert_eq!(seen.len(), 3);
+        assert_eq!(seen.len(), 4);
         assert_eq!(
             seen[0].1,
             "https://h.test/api/cli/users/lookup?login=Bob&platform=twitch"
+        );
+        assert_eq!(
+            seen[3].1,
+            "https://h.test/api/cli/users/lookup?login=kickguy&platform=kick"
         );
     }
 

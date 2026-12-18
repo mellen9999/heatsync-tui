@@ -1097,3 +1097,7 @@ picker.follows_full=non c'è posto: 10 schede di canale sono aperte · x ne chiu
 picker.follows_none=nessun seguito in diretta nella lista · con un accesso heatsync (heatsync-tui login) o elenca chi segui
 picker.follows_opened=seguiti in diretta aperti: {n}
 picker.follows_some=seguiti in diretta aperti: {n} · {left} non ci stavano (10 schede al massimo)
+draw.h_dm=dm
+draw.h_mention=menziona
+input.status_dm_youtube=una persona di youtube non si può ancora cercare · /dm e il suo nome heatsync
+keys.dm_mention=nel cursore dei messaggi e sulla scheda, W inizia un dm heatsync a chi ha scritto la riga (twitch o kick), @ aggiunge @il suo nome al riquadro

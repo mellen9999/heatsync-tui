@@ -1,6 +1,6 @@
-//! what a key does to the person behind a line: mute, block, whisper, and for a mod timeout and ban.
-//! the `v` cursor and the user card share it, so the same letter does the same thing in both, and each
-//! key runs the code the slash command runs (`/mute`, `/block`, `/w`, `/timeout`, `/ban`).
+//! what a key does to the person behind a line: mute, block, whisper, dm, mention, and for a mod timeout
+//! and ban. the `v` cursor and the user card share it, so the same letter does the same thing in both,
+//! and each key runs the code the slash command runs (`/mute`, `/block`, `/w`, `/dm`, `/timeout`, `/ban`).
 
 use super::modrun::{mod_room, row_room, run_mod_in};
 use super::{cursor_line, Flow};
@@ -43,6 +43,8 @@ pub(crate) fn key(app: &mut App, code: KeyCode, who: &Who) -> bool {
         KeyCode::Char('m') => mute(app, who),
         KeyCode::Char('B') => block(app, who),
         KeyCode::Char('w') => whisper(app, who),
+        KeyCode::Char('W') => dm(app, who),
+        KeyCode::Char('@') => mention(app, who),
         KeyCode::Char('T') => timeout(app, who),
         KeyCode::Char('X') => ban(app, who),
         _ => return false,
@@ -81,6 +83,43 @@ fn whisper(app: &mut App, who: &Who) {
         return;
     }
     prefill(app, &format!("/w {} ", who.user));
+}
+
+/// the box opens with `/dm <them> ` in it: a heatsync dm, to a twitch or kick chatter who has an
+/// account (the send looks them up by the name on the line's own platform). no login, nothing to send
+/// with; a youtube name has no lookup yet.
+fn dm(app: &mut App, who: &Who) {
+    if crate::talk::client(app).is_none() {
+        app.status = Some(tr("input.talk_no_login").into());
+        return;
+    }
+    match who.platform {
+        Platform::Youtube => {
+            app.status = Some(tr("input.status_dm_youtube").into());
+            return;
+        }
+        Platform::Kick => app.special.dm_kick = Some(who.user.to_lowercase()),
+        Platform::Twitch => {}
+    }
+    prefill(app, &format!("/dm {} ", who.user));
+}
+
+/// `@them ` goes on the end of whatever is in the box, and the box opens to go on typing: a reply
+/// or a draft in progress stays.
+fn mention(app: &mut App, who: &Who) {
+    let cur = app.line.text();
+    let gap = if cur.is_empty() || cur.ends_with(' ') {
+        ""
+    } else {
+        " "
+    };
+    let n = cur.chars().count();
+    app.line
+        .replace_range(n, n, &format!("{gap}@{} ", who.user));
+    app.card = None;
+    app.mode = InputMode::Insert;
+    app.line.focus();
+    app.status = None;
 }
 
 /// the box, in insert mode, holding `text`: what a reply to a whisper does too.

@@ -1097,3 +1097,7 @@ picker.follows_full=wala nang puwang: 10 tab ng channel ang bukas · isinasara n
 picker.follows_none=walang fina-follow na live sa listahan · kapag naka-login sa heatsync (heatsync-tui login), ipinapakita ng o kung sino ang fina-follow mo
 picker.follows_opened=nabuksang fina-follow na live: {n}
 picker.follows_some=nabuksang fina-follow na live: {n} · {left} ang hindi nagkasya (10 tab ang pinakamarami)
+draw.h_dm=dm
+draw.h_mention=i-mention
+input.status_dm_youtube=hindi pa mahahanap ang isang chatter sa youtube · /dm at ang pangalan niya sa heatsync
+keys.dm_mention=sa cursor ng mensahe at sa card, sinisimulan ng W ang isang heatsync dm sa sumulat ng linya (twitch o kick), idinadagdag ng @ ang @pangalan niya sa kahon

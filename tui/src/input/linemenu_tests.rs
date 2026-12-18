@@ -88,6 +88,7 @@ fn enter_on_a_chat_line_opens_its_menu_and_the_footer_says_so_first() {
         [
             "card",
             "reply",
+            "mention",
             "copy_name",
             "copy_message",
             "copy_link",

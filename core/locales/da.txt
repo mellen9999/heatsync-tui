@@ -1097,3 +1097,7 @@ picker.follows_full=ingen plads: 10 kanalfaner er åbne · x lukker en
 picker.follows_none=ingen fulgte live i listen · med et heatsync-login (heatsync-tui login) viser o, hvem du følger
 picker.follows_opened=fulgte live åbnet: {n}
 picker.follows_some=fulgte live åbnet: {n} · {left} var der ikke plads til (højst 10 faner)
+draw.h_dm=dm
+draw.h_mention=nævn
+input.status_dm_youtube=en youtube-chatter kan ikke slås op endnu · /dm og deres heatsync-navn
+keys.dm_mention=i beskedmarkøren og på kortet starter W en heatsync-dm til den, der skrev linjen (twitch eller kick), @ sætter @deres navn i feltet

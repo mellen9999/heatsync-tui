@@ -25,6 +25,8 @@ fn row(id: &str) -> Option<(char, &'static str)> {
         "mute" => ('m', "draw.h_mute"),
         "block" => ('B', "draw.h_block"),
         "whisper" => ('w', "draw.h_whisper"),
+        "dm" => ('W', "draw.h_dm"),
+        "mention" => ('@', "draw.h_mention"),
         "follow" => ('f', "menu.follow"),
         "paint_hide" => ('p', "menu.hide_paint"),
         "paint_show" => ('p', "menu.show_paint"),
@@ -74,6 +76,7 @@ fn line_of(app: &App) -> Option<Line> {
         links: !heatsync_core::links::find(&m.text).is_empty(),
         emotes,
         whisper: m.platform == Platform::Twitch,
+        dm: crate::talk::client(app).is_some() && m.platform != Platform::Youtube,
         paint: paint.filter(|_| said),
         post: said && ch.kind == TabKind::Feed && heatsync_core::feedact::post_id(&id),
         moderate: app.hs.is_some()

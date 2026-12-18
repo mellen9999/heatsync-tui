@@ -1097,3 +1097,7 @@ picker.follows_full=tidak ada tempat: 10 tab kanal terbuka · x menutup satu
 picker.follows_none=tidak ada yang diikuti yang live di daftar · dengan login heatsync (heatsync-tui login) o menampilkan siapa yang kamu ikuti
 picker.follows_opened=yang diikuti yang live dibuka: {n}
 picker.follows_some=yang diikuti yang live dibuka: {n} · {left} tidak muat (paling banyak 10 tab)
+draw.h_dm=dm
+draw.h_mention=mention
+input.status_dm_youtube=chatter youtube belum bisa dicari · /dm lalu nama heatsync-nya
+keys.dm_mention=di kursor pesan dan di kartu, W memulai dm heatsync ke penulis baris itu (twitch atau kick), @ menambahkan @namanya ke kotak

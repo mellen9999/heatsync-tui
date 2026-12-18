@@ -1097,3 +1097,7 @@ picker.follows_full=plus de place : 10 onglets de chaîne sont ouverts · x en f
 picker.follows_none=aucun suivi en live dans la liste · avec une connexion heatsync (heatsync-tui login), o liste qui tu suis
 picker.follows_opened=suivis en live ouverts : {n}
 picker.follows_some=suivis en live ouverts : {n} · {left} n'ont pas tenu (10 onglets au plus)
+draw.h_dm=dm
+draw.h_mention=mentionner
+input.status_dm_youtube=une personne de youtube ne peut pas encore être cherchée · /dm et son nom heatsync
+keys.dm_mention=dans le curseur de messages et sur la carte, W commence un dm heatsync à qui a écrit la ligne (twitch ou kick), @ ajoute @son nom dans la zone

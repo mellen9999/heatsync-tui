@@ -1097,3 +1097,7 @@ picker.follows_full=hết chỗ: đang mở 10 tab kênh · x đóng một tab
 picker.follows_none=không có kênh đang theo dõi nào đang live trong danh sách · khi đăng nhập heatsync (heatsync-tui login), o liệt kê người bạn theo dõi
 picker.follows_opened=đã mở kênh theo dõi đang live: {n}
 picker.follows_some=đã mở kênh theo dõi đang live: {n} · {left} không vừa (tối đa 10 tab)
+draw.h_dm=dm
+draw.h_mention=nhắc tên
+input.status_dm_youtube=chưa tìm được người chat trên youtube · /dm và tên heatsync của họ
+keys.dm_mention=trong con trỏ tin nhắn và trên thẻ, W bắt đầu một dm heatsync tới người viết dòng đó (twitch hoặc kick), @ thêm @tên họ vào ô

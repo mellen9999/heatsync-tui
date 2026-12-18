@@ -1097,3 +1097,7 @@ picker.follows_full=자리가 없어요: 채널 탭 10개가 열려 있어요 ·
 picker.follows_none=목록에 라이브 중인 팔로우가 없어요 · heatsync 로그인(heatsync-tui login)을 하면 o에 팔로우한 사람이 나와요
 picker.follows_opened=라이브 중인 팔로우를 열었어요: {n}
 picker.follows_some=라이브 중인 팔로우를 열었어요: {n} · {left}개는 들어가지 못했어요 (최대 10개 탭)
+draw.h_dm=dm
+draw.h_mention=멘션
+input.status_dm_youtube=youtube 채팅 참여자는 아직 찾을 수 없어요 · /dm 뒤에 상대의 heatsync 이름
+keys.dm_mention=메시지 커서와 카드에서 W는 그 줄을 쓴 사람에게 heatsync dm을 시작하고(twitch 또는 kick), @는 입력창에 @상대 이름을 넣어요
