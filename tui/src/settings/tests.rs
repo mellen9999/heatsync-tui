@@ -210,6 +210,8 @@ fn comments_unknown_keys_and_the_rest_of_the_file_survive_a_save() {
     let (mut a, dir) = saving();
     let before = "# my notes — keep\nfuture_key=1\n\ntab_pos=top\n  # indented note\nzebra=off\nsome_other=x y z\n";
     std::fs::write(dir.join("config"), before).unwrap();
+    // as at start: the keys the file names are the file's own word (a `tab_pos=top` stays written)
+    a.special.acct.pinned = crate::config::parse(before).pinned;
     press(&mut a, KeyCode::Char('s'));
     go_to(&mut a, "zebra");
     press(&mut a, KeyCode::Enter);

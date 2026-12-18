@@ -189,6 +189,12 @@ impl Config {
             "platform_tags" => on(self.platform_tags),
             "heat_bars" => on(self.heat_bars),
             "mention_title" => on(self.mention_title),
+            "tab_pos" => Some(match self.tab_pos {
+                TabPos::Top => 0,
+                TabPos::Right => 1,
+                TabPos::Bottom => 2,
+                TabPos::Left => 3,
+            }),
             k => heatsync_core::events::Switch::of_key(k).and_then(|sw| on(self.events.get(sw))),
         }
     }
@@ -220,6 +226,14 @@ impl Config {
             "platform_tags" => self.platform_tags = on,
             "heat_bars" => self.heat_bars = on,
             "mention_title" => self.mention_title = on,
+            "tab_pos" => {
+                self.tab_pos = match pick {
+                    1 => TabPos::Right,
+                    2 => TabPos::Bottom,
+                    3 => TabPos::Left,
+                    _ => TabPos::Top,
+                }
+            }
             k => {
                 if let Some(sw) = heatsync_core::events::Switch::of_key(k) {
                     self.events.set(sw, on)
@@ -1051,7 +1065,10 @@ fn push_line(lines: &mut Vec<String>, line: String, eol: &str) {
 /// the config file's text. only what differs from the default is written, except the keys the file pins
 /// (`pinned`): those are written in full, so an off stays an off the account can not turn on.
 pub(crate) fn render(cfg: &Config) -> String {
-    let mut out = format!("tab_pos={}\n", cfg.tab_pos.as_str());
+    let mut out = String::new();
+    if cfg.tab_pos != TabPos::Top {
+        out.push_str(&format!("tab_pos={}\n", cfg.tab_pos.as_str()));
+    }
     if !cfg.lang.is_empty() && cfg.lang != "auto" {
         out.push_str(&format!("lang={}\n", cfg.lang));
     }

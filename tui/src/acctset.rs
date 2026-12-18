@@ -28,6 +28,7 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("platform_tags", "platformBadges"),
     ("heat_bars", "heatBars"),
     ("mention_title", "mentionTitleFlash"),
+    ("tab_pos", "tabPosition"),
 ];
 
 /// the account's own name for the stream-event switches: one map of the contract's option names to on or
@@ -59,6 +60,7 @@ const WORDS: &[(&str, &[&str])] = &[
     ("timestamp_format", &["24h", "12h"]),
     ("badges", &["pictures", "letters"]),
     ("tab_counter", &["off", "unread", "heat"]),
+    ("tab_pos", &["top", "right", "bottom", "left"]),
 ];
 
 fn words_of(key: &str) -> Option<&'static [&'static str]> {
@@ -100,7 +102,7 @@ pub(crate) fn default_of(key: &str) -> Pick {
 
 /// the keys a `{ settings: {...} }` answer sets, as a pick per config key. a missing key, or one of
 /// the wrong type or an unknown word, says nothing. `timestampFormat` and `tabCounter` come as words,
-/// `textBadges` as a bool (on is letters).
+/// `textBadges` as a bool (on is letters). `tabPosition` comes as a word too: the extension's own, read-only here.
 pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
     let Some(s) = v.get("settings").and_then(Value::as_object) else {
         return Vec::new();
@@ -226,6 +228,11 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             }
             "heat_bars" => {
                 swap(&mut app.marks.bar, on);
+            }
+            "tab_pos" => {
+                if let Some(p) = crate::config::TabPos::parse(word_of(key, pick)) {
+                    app.tab_pos = p;
+                }
             }
             "mention_title" => {
                 if app.alerts.title != on {
@@ -529,6 +536,40 @@ mod tests {
     }
 
     #[test]
+    fn the_accounts_tab_position_moves_the_tab_bar_and_a_toggle_here_or_a_word_in_the_file_stands()
+    {
+        assert_eq!(
+            read(&json!({"settings": {"tabPosition": "left"}})),
+            vec![("tab_pos", 3)]
+        );
+        assert!(read(&json!({"settings": {"tabPosition": "middle"}})).is_empty());
+        let mut a = app();
+        assert_eq!(a.tab_pos.as_str(), "top");
+        apply(&mut a, vec![("tab_pos", 2)]);
+        assert_eq!(a.tab_pos.as_str(), "bottom");
+        // the account's word is never written; the default is not written either
+        let mut c = cfg("");
+        c.tab_pos = crate::config::TabPos::Bottom;
+        for_disk(&a.special.acct, &mut c);
+        assert!(!crate::config::render(&c).contains("tab_pos"));
+        assert!(!crate::config::render(&cfg("")).contains("tab_pos"));
+        // moved here since: this machine's call, written
+        let mut c = cfg("");
+        c.tab_pos = crate::config::TabPos::Left;
+        for_disk(&a.special.acct, &mut c);
+        assert!(crate::config::render(&c).contains("tab_pos=left\n"));
+        // a file that names it keeps it, top included, and the account never moves it
+        let mut c = cfg("tab_pos=top\n");
+        assert_eq!(c.pinned, ["tab_pos"]);
+        let mut b = app();
+        b.special.acct.pinned = c.pinned.clone();
+        apply(&mut b, vec![("tab_pos", 3)]);
+        assert_eq!(b.tab_pos.as_str(), "top");
+        for_disk(&b.special.acct, &mut c);
+        assert!(crate::config::render(&c).contains("tab_pos=top\n"));
+    }
+
+    #[test]
     fn a_reread_takes_in_what_the_account_moved_and_leaves_a_local_toggle_alone() {
         let mut a = app();
         apply(&mut a, vec![("zebra", 1), ("hide_bots", 0)]);
@@ -588,7 +629,7 @@ mod tests {
         back.sort();
         assert_eq!(back, ["hide_bots", "zebra"]);
         // a file with no word on a key pins nothing
-        assert!(cfg("tab_pos=top\n").pinned.is_empty());
+        assert!(cfg("lang=de\n").pinned.is_empty());
         // personal_emotes' default is on, so its explicit word is on
         let mut c = cfg("personal_emotes=on\n");
         let st = State {
