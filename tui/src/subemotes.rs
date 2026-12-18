@@ -37,11 +37,22 @@ pub(crate) enum Said<T> {
 }
 
 /// the twitch login as twitch itself reads it.
-#[derive(Debug, PartialEq, Clone)]
+#[derive(PartialEq, Clone)]
 pub(crate) struct Me {
     pub token: String,
     pub client_id: String,
     pub user_id: String,
+}
+
+/// the token is a bearer secret: a `{:?}` (a failed `assert_eq!`, a log line) never prints it.
+impl std::fmt::Debug for Me {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Me")
+            .field("token", &"[REDACTED]")
+            .field("client_id", &self.client_id)
+            .field("user_id", &self.user_id)
+            .finish()
+    }
 }
 
 /// the outside world, so the whole ask can be tested without any of it.

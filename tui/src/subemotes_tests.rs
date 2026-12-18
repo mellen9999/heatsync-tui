@@ -438,3 +438,16 @@ fn the_twitch_login_is_read_by_twitchs_own_check_with_the_client_id_it_names() {
             if client_id == "the-client" && user_id == "42" && scopes == &["user:read:emotes"]
     ));
 }
+
+#[test]
+fn a_debug_print_of_the_login_never_carries_the_token() {
+    let me = Me {
+        token: "oauth-secret-value".into(),
+        client_id: "cid".into(),
+        user_id: "42".into(),
+    };
+    for shown in [format!("{me:?}"), format!("{:?}", Said::Ok(me.clone()))] {
+        assert!(!shown.contains("oauth-secret-value"), "{shown}");
+        assert!(shown.contains("[REDACTED]") && shown.contains("cid") && shown.contains("42"));
+    }
+}
