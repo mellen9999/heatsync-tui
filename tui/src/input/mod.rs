@@ -1,6 +1,8 @@
 //! keys: which mode a keypress goes to, the normal-mode keys, tab moves, paste.
 //! the work they start lives in the files beside this one.
 
+#[cfg(test)]
+mod boxkeys_tests;
 mod cursor;
 mod lineact;
 #[cfg(test)]
