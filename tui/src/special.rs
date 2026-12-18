@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use heatsync_core::emote::{ref_set, EmoteSet};
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::proto::{ChatLine, SpecialLine};
+use heatsync_core::proto::{self, ChatLine, SpecialLine};
 use heatsync_core::scroll;
 use heatsync_core::{Channel, Message, Note, Platform, TabKind, Tag, TagKind};
 
@@ -65,6 +65,8 @@ pub(crate) struct State {
     pub(crate) dm_send: Option<DmSend>,
     /// who whispered or dm'd last this run: `/r` answers them.
     pub(crate) last_from: Option<Contact>,
+    /// the newest line to reach the whispers tab was a group's: `/r` has no one person to answer.
+    pub(crate) group_last: bool,
     /// who `/follow` and `f` followed this run (lowercase name, id): `/unfollow` takes the same
     /// person back by the id it followed, not by looking the name up again.
     pub(crate) followed: Vec<(String, String)>,
@@ -119,6 +121,7 @@ impl State {
             my_id: None,
             dm_send: None,
             last_from: None,
+            group_last: false,
             followed: Vec::new(),
             local_follows: Default::default(),
             local_hidden: Default::default(),
@@ -620,6 +623,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 }
                 if let Some(p) = s.peer.clone() {
                     app.special.last_from = Some(p.clone());
+                    app.special.group_last = false;
                     talk::learn(app, p);
                 }
                 let who = s.line.user.clone();
@@ -641,11 +645,30 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
             TabKind::Channel => {}
         },
         ChatEvent::Echo(e) => echo(app, e),
-        // a dm in a thread: yours (sent on another device) is told back as `dm:sent` where that route has
-        // a recipient to name; this frame names none, so it is skipped rather than guessed
-        ChatEvent::DmMessage { from, line } => {
-            if app.special.my_id.as_deref() != Some(from.as_str()) {
-                event(app, ChatEvent::Special(line));
+        // a dm in a thread, by what the frame says the thread is. a group's line is the group's, never a
+        // person's private line; a thread of two names the other member, so your own line (said on the
+        // site, where no `dm:sent` is told) is yours to that person. a frame that says neither (an older
+        // server) is the sender's line to you, and yours is skipped rather than guessed.
+        ChatEvent::DmMessage { from, place, line } => {
+            let mine = app.special.my_id.as_deref() == Some(from.as_str());
+            match place {
+                proto::DmPlace::Group { .. } => group_line(app, line, mine),
+                proto::DmPlace::Direct { to: Some(to) } if mine => {
+                    let id = line.line.id.as_deref().unwrap_or_default();
+                    echo(
+                        app,
+                        Echo {
+                            dm: true,
+                            to,
+                            id: id.strip_prefix('d').unwrap_or(id).to_string(),
+                            at: 0,
+                            content: line.line.content,
+                            emotes: line.line.emotes,
+                        },
+                    );
+                }
+                _ if mine => {}
+                _ => event(app, ChatEvent::Special(line)),
             }
         }
         ChatEvent::DmGone(id) => {
@@ -703,6 +726,37 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
 /// id alone, and a made-up name is worse than none): a stranger is held for the moment the app learns who they
 /// are (a send made here learns them as its answer comes back, often after the echo), else left to the
 /// history read. no toast, no bell and no unread mark: you said it.
+/// a line in a group dm thread: drawn in the whispers tab under the group's tag, rung like a whisper when
+/// someone else said it. it teaches no contact and is nobody's `/r`: that is said when asked.
+fn group_line(app: &mut App, mut s: SpecialLine, mine: bool) {
+    let Some(i) = find(app, TabKind::Whispers) else {
+        return;
+    };
+    if s.line.id.is_some() && app.channels[i].messages.iter().any(|m| m.id == s.line.id) {
+        return;
+    }
+    if mine {
+        s.line.user = tr("social.you").into();
+    }
+    let who = s.line.user.clone();
+    let msg = special_msg(s);
+    let ch = &mut app.channels[i];
+    if mine {
+        ch.deliver_own(msg);
+        return;
+    }
+    ch.deliver(msg);
+    app.special.group_last = true;
+    app.alerts
+        .ping(crate::alert::Kind::Whisper { user: &who }, Instant::now());
+    let ch = &mut app.channels[i];
+    if app.focus != i {
+        ch.ping();
+    } else {
+        ch.mark_seen();
+    }
+}
+
 fn echo(app: &mut App, e: Echo) {
     if find(app, TabKind::Whispers).is_none() {
         return;
@@ -967,7 +1021,7 @@ pub(crate) mod tests {
         match proto::parse(raw) {
             Event::Special(s) => ChatEvent::Special(s),
             Event::Echo(e) => ChatEvent::Echo(e),
-            Event::DmMessage { from, line } => ChatEvent::DmMessage { from, line },
+            Event::DmMessage { from, place, line } => ChatEvent::DmMessage { from, place, line },
             Event::DmGone(id) => ChatEvent::DmGone(id),
             Event::FeedHeat { id, heat } => ChatEvent::FeedHeat { id, heat },
             Event::FeedHidden { id } => ChatEvent::FeedHidden { id },
@@ -1556,6 +1610,119 @@ pub(crate) mod tests {
             "content":"mine","sender_username":"me"}}"#,
             ),
         );
+        assert!(said(&a, "mine").is_empty());
+    }
+
+    // your own message in a thread of two, said on the site (where no `dm:sent` is told), names the other
+    // member: it is your line to that person, once, quietly. nobody guessed: an unknown person waits
+    #[test]
+    fn your_own_site_dm_names_its_person_and_draws_as_your_line() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.focus = 1;
+        a.special.my_id = Some("u_me".into());
+        talk::learn(&mut a, who("u_7", "cat", true));
+        let mine = |to: &str| {
+            format!(
+                r#"{{"type":"dm:message","threadId":"4","message":{{"id":"60","sender_id":"u_me",
+            "content":"from my laptop","sender_username":"me","is_group":false,"to_user_id":"{to}"}}}}"#
+            )
+        };
+        event(&mut a, ev(&mine("u_7")));
+        event(&mut a, ev(&mine("u_7")));
+        let rows = said(&a, "from my laptop");
+        assert_eq!(rows.len(), 1, "once, however often it is told");
+        assert_eq!(rows[0].user, "you");
+        assert!(rows[0].tags[0].text.contains("cat"), "{:?}", rows[0].tags);
+        assert_eq!(
+            a.channels[0].unread(),
+            heatsync_core::Unread::None,
+            "no mark for your own"
+        );
+        // to a person we do not know yet: held until learned, never drawn to someone else
+        event(
+            &mut a,
+            ev(&mine("u_99")
+                .replace("\"60\"", "\"61\"")
+                .replace("laptop", "tablet")),
+        );
+        assert!(said(&a, "from my tablet").is_empty());
+        talk::learn(&mut a, who("u_99", "dog", true));
+        let rows = said(&a, "from my tablet");
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].tags[0].text.contains("dog"));
+    }
+
+    // a group's line is drawn under the group's tag, teaches no contact, rings like a whisper, and is nobody's
+    // `/r`: asking says why
+    #[test]
+    fn a_group_message_is_the_groups_never_a_personal_dm_and_slash_r_says_so() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.focus = 1;
+        a.special.my_id = Some("u_me".into());
+        let group = |id: &str, from: &str, text: &str| {
+            format!(
+                r#"{{"type":"dm:message","threadId":"8","message":{{"id":"{id}","sender_id":"{from}",
+            "content":"{text}","sender_username":"cat","sender_display_name":"Cat","is_group":true,
+            "thread_name":"the crew","to_user_id":null}}}}"#
+            )
+        };
+        event(&mut a, ev(&group("70", "u_12", "hello all")));
+        event(&mut a, ev(&group("70", "u_12", "hello all")));
+        let rows = said(&a, "hello all");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].tags[0].kind, TagKind::Group);
+        assert!(rows[0].tags[0].text.contains("the crew"));
+        assert!(
+            a.special.contacts.is_empty(),
+            "the sender is not made a dm contact"
+        );
+        assert!(a.special.last_from.is_none());
+        assert_eq!(a.channels[0].unread(), heatsync_core::Unread::Ping);
+        assert!(!talk::reply(&mut a, "ok"), "nothing is sent");
+        assert!(a.status.as_deref().unwrap().contains("group"));
+        // your own line in the group: yours, in the group's tag
+        event(&mut a, ev(&group("71", "u_me", "me too")));
+        let rows = said(&a, "me too");
+        assert_eq!(
+            (rows[0].user.as_str(), rows[0].tags[0].kind),
+            ("you", TagKind::Group)
+        );
+        // a person's dm after it is answerable again
+        event(
+            &mut a,
+            ev(
+                r#"{"type":"dm:message","threadId":"4","message":{"id":"72","sender_id":"u_12",
+            "content":"psst","sender_username":"cat","is_group":false,"to_user_id":"u_me"}}"#,
+            ),
+        );
+        assert!(a.special.last_from.is_some());
+        assert!(!a.special.group_last);
+    }
+
+    // a frame that names no thread kind (an older server) behaves as before: a message from someone else is
+    // their dm to you, yours is skipped
+    #[test]
+    fn a_thread_message_with_no_thread_fields_behaves_as_it_always_did() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.special.my_id = Some("u_me".into());
+        event(
+            &mut a,
+            ev(
+                r#"{"type":"dm:message","threadId":"4","message":{"id":"80","sender_id":"u_12",
+            "content":"theirs","sender_username":"cat"}}"#,
+            ),
+        );
+        event(
+            &mut a,
+            ev(
+                r#"{"type":"dm:message","threadId":"4","message":{"id":"81","sender_id":"u_me",
+            "content":"mine","sender_username":"me"}}"#,
+            ),
+        );
+        assert_eq!(said(&a, "theirs")[0].tags[0].kind, TagKind::Dm);
         assert!(said(&a, "mine").is_empty());
     }
 

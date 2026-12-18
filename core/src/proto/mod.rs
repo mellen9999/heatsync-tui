@@ -121,6 +121,17 @@ pub struct Delete {
     pub label: String,
 }
 
+/// the thread a `dm:message` is in, as far as the frame says.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DmPlace {
+    /// the frame does not say (an older server): treated as the sender's private line to you.
+    Unknown,
+    /// a thread of two: `to` is the other member from the sender's side (`to_user_id`), when named.
+    Direct { to: Option<String> },
+    /// a group thread, with its name when it has one (`thread_name`).
+    Group { name: Option<String> },
+}
+
 /// what an inbound frame turned into.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -137,9 +148,11 @@ pub enum Event {
     /// your own whisper or dm, said on the site, another device or here (`whisper:sent`, `dm:sent`): the
     /// person is named by id alone.
     Echo(crate::social::Echo),
-    /// a message in one of your dm threads (`dm:message`): `from` is the sender's heatsync id.
+    /// a message in one of your dm threads (`dm:message`): `from` is the sender's heatsync id, `place` what
+    /// kind of thread it is in (the frame says: see [`DmPlace`]).
     DmMessage {
         from: String,
+        place: DmPlace,
         line: SpecialLine,
     },
     /// a dm was deleted (`dm:message-deleted`): the row id it had in the whispers tab (see [`dm_row_id`]).

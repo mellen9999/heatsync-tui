@@ -193,6 +193,8 @@ pub enum TagKind {
     Edited,
     Whisper,
     Dm,
+    /// a message in a group dm thread: not a person's private line, so nothing answers it as one.
+    Group,
 }
 
 impl Tag {

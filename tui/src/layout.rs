@@ -819,7 +819,7 @@ fn tag_look(t: &Tag, m: &Message) -> (String, Style) {
         ),
         TagKind::Edited => (t.text.clone(), palette::TEXT),
         TagKind::Whisper => (t.text.clone(), Style::default().fg(Color::Magenta)),
-        TagKind::Dm => (t.text.clone(), Style::default().fg(Color::Cyan)),
+        TagKind::Dm | TagKind::Group => (t.text.clone(), Style::default().fg(Color::Cyan)),
     }
 }
 

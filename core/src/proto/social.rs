@@ -1,7 +1,7 @@
 //! social frames: mentions, whispers, feed rows, send origins and announcements.
 
 use super::line::{color_of, field, hex_color, platform_or_twitch, refs_from, send_id, str_or_num};
-use super::{ChatLine, Event, SpecialLine};
+use super::{ChatLine, DmPlace, Event, SpecialLine};
 use crate::emote::{self, Emote};
 use crate::{Extra, Platform, TabKind, Tag, TagKind};
 use serde_json::{json, Value};
@@ -218,7 +218,7 @@ pub(super) fn dm_message_event(v: &Value) -> Event {
         .and_then(Value::as_str)
         .and_then(hex_color)
         .map(str::to_string);
-    let line = incoming(
+    let mut line = incoming(
         TabKind::Whispers,
         true,
         Some(dm_row_id(&id)),
@@ -229,7 +229,31 @@ pub(super) fn dm_message_event(v: &Value) -> Event {
         Some(from.clone()),
         dm_refs(m),
     );
-    Event::DmMessage { from, line }
+    let place = match m.get("is_group").and_then(Value::as_bool) {
+        None => DmPlace::Unknown,
+        Some(false) => DmPlace::Direct {
+            to: str_or_num(m, &["to_user_id"]),
+        },
+        Some(true) => {
+            let name = field(m, "thread_name");
+            let name = Some(
+                crate::sanitize::clean(&name)
+                    .chars()
+                    .take(40)
+                    .collect::<String>(),
+            )
+            .filter(|n| !n.trim().is_empty());
+            // a group's line is the group's: no person to answer, none to learn as a dm contact
+            let label = match &name {
+                Some(n) => crate::i18n::trf("social.group_in", &[("name", n)]),
+                None => crate::i18n::tr("social.group_unnamed").to_string(),
+            };
+            line.tags = vec![Tag::new(&label, TagKind::Group)];
+            line.peer = None;
+            DmPlace::Group { name }
+        }
+    };
+    Event::DmMessage { from, place, line }
 }
 
 /// `dm:message-deleted` {threadId, messageId}: one dm is gone, for both people.

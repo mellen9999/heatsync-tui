@@ -123,6 +123,7 @@ pub enum ChatEvent {
     /// a message in one of your dm threads (`dm:message`), `from` = the sender's heatsync id.
     DmMessage {
         from: String,
+        place: proto::DmPlace,
         line: SpecialLine,
     },
     /// a dm was deleted: the row id it has in the whispers tab.
@@ -232,7 +233,9 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         }
         Event::Special(s) => tx.send(ChatEvent::Special(s)).is_ok(),
         Event::Echo(e) => tx.send(ChatEvent::Echo(e)).is_ok(),
-        Event::DmMessage { from, line } => tx.send(ChatEvent::DmMessage { from, line }).is_ok(),
+        Event::DmMessage { from, place, line } => {
+            tx.send(ChatEvent::DmMessage { from, place, line }).is_ok()
+        }
         Event::DmGone(id) => tx.send(ChatEvent::DmGone(id)).is_ok(),
         Event::Me(id) => tx.send(ChatEvent::Me(id)).is_ok(),
         Event::Refs {

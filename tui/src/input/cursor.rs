@@ -211,6 +211,15 @@ fn cursor_reply(app: &mut App) {
     let target = cursor_line(app)
         .filter(|m| m.note.is_none() && !m.user.is_empty())
         .and_then(|m| Some((m.id.clone()?, m.user.clone())));
+    // a group dm's line is the group's: no one person to answer
+    if cursor_line(app).is_some_and(|m| {
+        m.tags
+            .iter()
+            .any(|t| t.kind == heatsync_core::TagKind::Group)
+    }) {
+        app.status = Some(tr("special.group_reply").into());
+        return;
+    }
     // a whispers / dm row has no message id: `r` fills in `/w <them> ` instead.
     if let Some(cmd) = cursor_line(app).and_then(talk::reply_prefill) {
         super::lineact::prefill(app, &cmd);

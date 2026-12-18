@@ -868,11 +868,14 @@ slash.usage_user	e8ec9c97	e363608e
 slash.usage_w	0c042418	60ac7f41
 social.dm_in	0a7a4038	a8fa3fb9
 social.dm_out	018fa3dd	40fc0b80
+social.group_in	f4d94281	4370e712
+social.group_unnamed	71f11250	11a58233
 social.whisper_in	a5580393	aedd6f2a
 social.whisper_out	5a518638	3611c813
 social.you	50b8d09c	40b914a1
 special.auth_failed	32d8b059	4bc6fb34
 special.authenticated	d1d254f8	5a6f101f
+special.group_reply	008bdc7e	95472b83
 special.hidden	f618f139	ec89cd66
 special.line_gone	b1064710	2ffbc093
 special.login_ended	81fe0639	00927228

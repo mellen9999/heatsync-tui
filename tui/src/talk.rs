@@ -120,6 +120,10 @@ pub(crate) fn learn(app: &mut App, c: Contact) {
 /// `/r <text>`: answer whoever whispered or dm'd last this run, by the same route they used. false = nobody
 /// has yet (the status line says how to start one).
 pub(crate) fn reply(app: &mut App, text: &str) -> bool {
+    if app.special.group_last {
+        app.status = Some(tr("special.group_reply").into());
+        return false;
+    }
     let Some(c) = app.special.last_from.clone() else {
         app.status = Some(tr("special.say_who").into());
         return false;

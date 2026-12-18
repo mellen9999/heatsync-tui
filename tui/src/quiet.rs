@@ -37,7 +37,7 @@ pub(crate) fn tab_quiet(app: &App, platform: Platform, channel: &str) -> bool {
 pub(crate) fn private(m: &Message) -> bool {
     m.tags
         .iter()
-        .any(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm))
+        .any(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm | TagKind::Group))
 }
 
 /// the row as streamer mode draws it: who and when stay, the words and pictures go.

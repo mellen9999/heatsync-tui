@@ -1942,7 +1942,7 @@ fn live_whispers_and_dms_remember_who_to_answer() {
 
 fn dm_message(raw: &str) -> (String, SpecialLine) {
     match parse(raw) {
-        Event::DmMessage { from, line } => (from, line),
+        Event::DmMessage { from, line, .. } => (from, line),
         e => panic!("expected a dm message, got {e:?}"),
     }
 }
@@ -2444,4 +2444,48 @@ fn a_held_message_and_its_settling_are_read_and_junk_is_not() {
     ] {
         assert_eq!(parse(bad), Event::Ignore, "{bad}");
     }
+}
+
+// the frame says what thread a message is in: a thread of two names the other member, a group says so and may
+// carry its name, and a frame that says neither (an older server) is `Unknown`
+#[test]
+fn a_thread_message_says_whether_it_is_a_group_and_whom_it_is_between() {
+    let place = |m: &str| match parse(&format!(
+        r#"{{"type":"dm:message","threadId":"4","message":{{"id":"51","sender_id":"u_12","content":"hi","sender_username":"cat",{m}}}}}"#
+    )) {
+        Event::DmMessage { place, line, .. } => (place, line),
+        e => panic!("{e:?}"),
+    };
+    let (p, _) = place(r#""is_group":false,"to_user_id":"u_9","thread_name":null"#);
+    assert_eq!(
+        p,
+        DmPlace::Direct {
+            to: Some("u_9".into())
+        }
+    );
+    let (p, _) = place(r#""is_group":false"#);
+    assert_eq!(p, DmPlace::Direct { to: None });
+    let (p, line) = place(r#""is_group":true,"to_user_id":null,"thread_name":"the crew""#);
+    assert_eq!(
+        p,
+        DmPlace::Group {
+            name: Some("the crew".into())
+        }
+    );
+    assert_eq!(line.tags[0].kind, TagKind::Group);
+    assert!(
+        line.tags[0].text.contains("the crew"),
+        "{}",
+        line.tags[0].text
+    );
+    assert!(
+        line.peer.is_none(),
+        "a group is no one person to answer or learn"
+    );
+    let (p, line) = place(r#""is_group":true,"thread_name":null"#);
+    assert_eq!(p, DmPlace::Group { name: None });
+    assert_eq!(line.tags[0].kind, TagKind::Group);
+    let (p, line) = place(r#""x":1"#);
+    assert_eq!(p, DmPlace::Unknown);
+    assert_eq!(line.tags[0].kind, TagKind::Dm, "no field: as it was");
 }
