@@ -77,7 +77,7 @@ fn filetime_ticks(secs: u64) -> Option<u64> {
 #[cfg(windows)]
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-struct SystemTime {
+struct WinTime {
     year: u16,
     month: u16,
     day_of_week: u16,
@@ -91,18 +91,18 @@ struct SystemTime {
 /// the local month, hour and minute of a unix time, by the zone the system is set to and the rules
 /// (summer time included) it had on that day. none if windows will not say.
 #[cfg(windows)]
-fn local(secs: u64) -> Option<SystemTime> {
+fn local(secs: u64) -> Option<WinTime> {
     #[repr(C)]
     struct FileTime {
         low: u32,
         high: u32,
     }
     extern "system" {
-        fn FileTimeToSystemTime(file: *const FileTime, out: *mut SystemTime) -> i32;
+        fn FileTimeToSystemTime(file: *const FileTime, out: *mut WinTime) -> i32;
         fn SystemTimeToTzSpecificLocalTime(
             zone: *const u8,
-            utc: *const SystemTime,
-            out: *mut SystemTime,
+            utc: *const WinTime,
+            out: *mut WinTime,
         ) -> i32;
     }
     let ticks = filetime_ticks(secs)?;
@@ -110,7 +110,7 @@ fn local(secs: u64) -> Option<SystemTime> {
         low: ticks as u32,
         high: (ticks >> 32) as u32,
     };
-    let (mut utc, mut here) = (SystemTime::default(), SystemTime::default());
+    let (mut utc, mut here) = (WinTime::default(), WinTime::default());
     // SAFETY: each call reads the struct it is given and writes only into the one `out` points at, both
     // alive and the size the api wants. a null zone is the one the system is set to; a zero return is
     // a failure and nothing is read.
