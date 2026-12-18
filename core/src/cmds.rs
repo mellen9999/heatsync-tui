@@ -11,7 +11,7 @@ pub enum Route {
     Mod,
     /// a moderator panel command: it runs through the account's mod routes in the focused room.
     Panel,
-    /// goes to the platform as the line the person typed.
+    /// goes out as a chat line: the line the person typed, or (`/shrug` and kin) with its face on it.
     Say,
 }
 
@@ -148,6 +148,9 @@ pub const TABLE: &[Spec] = &[
     c("user", &["u"], "<name>", "slash.d_user", People, Ours),
     c("note", &[], "<user> [text]", "slash.d_note", People, Ours),
     c("delnote", &[], "<user>", "slash.d_delnote", People, Ours),
+    c("shrug", &[], "[text]", "slash.d_shrug", Talk, Say),
+    c("tableflip", &[], "[text]", "slash.d_tableflip", Talk, Say),
+    c("unflip", &[], "[text]", "slash.d_unflip", Talk, Say),
     c("alert", &["alerts"], "", "slash.d_alert", Filters, Ours),
     c("pin", &[], "", "slash.d_pin", Mod, Ours),
     c("unpin", &[], "", "slash.d_unpin", Mod, Ours),
@@ -509,6 +512,7 @@ mod tests {
                 "unbanrequests",
                 "unblock",
                 "unblockemote",
+                "unflip",
                 "unfollow",
                 "unhide",
                 "unique",
@@ -527,6 +531,7 @@ mod tests {
                 "blockedemotes",
                 "blockemote",
                 "blocks",
+                "tableflip",
                 "unblock",
                 "unblockemote"
             ]

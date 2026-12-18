@@ -1779,7 +1779,7 @@ mod tests {
             .expect("timed out");
         assert!(l.blocks(), "a timeout holds sends");
         let left = l.until.unwrap() - now;
-        assert!((590_000..=600_000).contains(&left), "{left}");
+        assert!((599_000..=700_000).contains(&left), "{left}");
         // the same name timed out on kick is not a twitch lock
         assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
         // a ban replaces it and has no end

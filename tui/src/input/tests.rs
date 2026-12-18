@@ -1719,6 +1719,27 @@ mod send_tests {
     }
 
     #[test]
+    fn me_is_an_action_on_twitchs_own_irc_and_bare_words_on_kick_and_a_face_is_added_after_the_words(
+    ) {
+        let (mut a, rx, trx, _n) = merged();
+        enter(&mut a, "/me waves", 1);
+        let tw: Vec<_> = trx.try_iter().collect();
+        assert_eq!(tw[0].1, "\u{1}ACTION waves\u{1}");
+        assert_eq!(
+            chats(&rx)[0].2,
+            "waves",
+            "kick has no /me: the words, never `/me`"
+        );
+        // a `/me` with nothing after it is just what was typed
+        enter(&mut a, "/me", 1);
+        assert_eq!(trx.try_iter().next().unwrap().1, "/me");
+        assert_eq!(chats(&rx)[0].2, "/me");
+        enter(&mut a, "/shrug hi", 1);
+        assert_eq!(trx.try_iter().next().unwrap().1, r"hi ¯\_(ツ)_/¯");
+        assert_eq!(chats(&rx)[0].2, r"hi ¯\_(ツ)_/¯");
+    }
+
+    #[test]
     fn the_last_feed_cannot_be_turned_off() {
         let (mut a, _rx, _t, _n) = merged();
         press(&mut a, KeyCode::Char('k'), KeyModifiers::ALT);

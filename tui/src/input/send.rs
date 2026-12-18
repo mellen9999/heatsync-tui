@@ -484,6 +484,17 @@ fn send_leg(
     // the words as typed (the stand-in shows them) and the send's id
     let (typed, sid) = row;
     let name = name.to_string();
+    // `/me words`: twitch's own IRC carries it as an action (the wire form twitch echoes back); every other
+    // door (heatsync's twitch send, kick, youtube) has no action to carry, so the words go bare — never the
+    // literal `/me` in the room
+    let text = match heatsync_core::slash::me_body(text) {
+        Some(body) if platform == Platform::Twitch && app.hs.is_none() => {
+            format!("\u{1}ACTION {body}\u{1}")
+        }
+        Some(body) => body.to_string(),
+        None => text.to_string(),
+    };
+    let text = text.as_str();
     // kick draws its emotes only from its own token format, on every send path
     let text = if platform == Platform::Kick {
         kick_text(app, &name, text)

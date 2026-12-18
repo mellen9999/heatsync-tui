@@ -310,3 +310,16 @@ fn alert_reads_your_alerts_from_the_account_and_the_demo_says_to_log_in() {
     handle_key(&mut d, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert_eq!(d.status.as_deref(), Some(tr("input.talk_no_login")));
 }
+
+#[test]
+fn me_through_heatsyncs_twitch_send_goes_as_bare_words_never_a_literal_slash_me() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true, "message_id": "x"})))]);
+    let mut a = live_line(&f);
+    a.mode = InputMode::Insert;
+    a.line.replace_range(0, 0, "/me waves");
+    handle_key(&mut a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    let c = calls(&f);
+    assert_eq!(c[0].1, "/api/cli/twitch/send");
+    assert_eq!(c[0].2.as_ref().unwrap()["text"], "waves");
+}

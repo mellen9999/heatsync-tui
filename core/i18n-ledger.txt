@@ -864,10 +864,13 @@ slash.d_re	5dca44ad	37006447
 slash.d_react	d481ae09	78296300
 slash.d_report	541386ee	359a89e1
 slash.d_sharelayout	596b0d36	b86d14cc
+slash.d_shrug	80082c4e	c53542c8
 slash.d_streamer	5ff0e428	fbc95aa8
+slash.d_tableflip	d0d48bac	52e597d5
 slash.d_timeout	c068b267	0871c6e2
 slash.d_unban	e42bad4a	69976007
 slash.d_unblock	16c85761	add960c3
+slash.d_unflip	02e846c0	d188e51b
 slash.d_unfollow	f357dece	a3b1a9eb
 slash.d_unpin	4d7ac2af	ca37f466
 slash.d_user	967eff5f	8e2d0015

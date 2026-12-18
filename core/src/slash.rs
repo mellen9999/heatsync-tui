@@ -260,6 +260,24 @@ fn people(verb: &str, arg: Option<&str>) -> Cmd {
     })
 }
 
+/// the faces `/shrug`, `/tableflip` and `/unflip` add to what you say (the site's and the extension's).
+fn face(name: &str) -> Option<&'static str> {
+    match name {
+        "shrug" => Some(r"¯\_(ツ)_/¯"),
+        "tableflip" => Some("(╯°□°)╯︵ ┻━┻"),
+        "unflip" => Some("┬─┬ノ( ゜-゜ノ)"),
+        _ => None,
+    }
+}
+
+/// `/me <words>` → the words. a `/me` with nothing after it is not an action, it stays as typed.
+pub fn me_body(text: &str) -> Option<&str> {
+    let t = text.trim_start();
+    t.get(..3).filter(|p| p.eq_ignore_ascii_case("/me"))?;
+    let body = t[3..].strip_prefix(char::is_whitespace)?.trim();
+    (!body.is_empty()).then_some(body)
+}
+
 /// parse one composer line. anything that isn't ours comes back as `Send`, so
 /// platform commands are never swallowed.
 pub fn parse(input: &str) -> Cmd {
@@ -282,6 +300,15 @@ pub fn parse(input: &str) -> Cmd {
     let Some(spec) = crate::cmds::find(&verb) else {
         return Cmd::Unknown(format!("/{verb}"));
     };
+    // `/shrug hi` → `hi ¯\_(ツ)_/¯`: a chat line with the face on it. words that start with a slash keep the
+    // face in front, so they are never read as a command
+    if let Some(f) = face(spec.name) {
+        return Cmd::Send(match arg {
+            Some(a) if a.starts_with('/') => format!("{f} {a}"),
+            Some(a) => format!("{a} {f}"),
+            None => f.to_string(),
+        });
+    }
     if spec.route != crate::cmds::Route::Ours {
         return Cmd::Send(line.to_string());
     }
@@ -540,6 +567,35 @@ mod tests {
         assert_eq!(parse("/delnote Bob x"), Cmd::Note(Del("Bob".into())));
         assert!(matches!(parse("/note"), Cmd::Usage(_)));
         assert!(matches!(parse("/delnote"), Cmd::Usage(_)));
+    }
+
+    #[test]
+    fn a_face_is_added_after_what_you_say_and_a_slash_never_reaches_the_front() {
+        assert_eq!(parse("/shrug"), Cmd::Send(r"¯\_(ツ)_/¯".into()));
+        assert_eq!(
+            parse("/Shrug  hi there "),
+            Cmd::Send(r"hi there ¯\_(ツ)_/¯".into())
+        );
+        assert_eq!(
+            parse("/tableflip rage"),
+            Cmd::Send("rage (╯°□°)╯︵ ┻━┻".into())
+        );
+        assert_eq!(parse("/unflip"), Cmd::Send("┬─┬ノ( ゜-゜ノ)".into()));
+        // never a command by the back door
+        assert_eq!(
+            parse("/shrug /ban bob"),
+            Cmd::Send(r"¯\_(ツ)_/¯ /ban bob".into())
+        );
+    }
+
+    #[test]
+    fn me_takes_the_words_after_it_and_only_when_there_are_some() {
+        assert_eq!(me_body("/me waves"), Some("waves"));
+        assert_eq!(me_body("  /ME  waves  hi "), Some("waves  hi"));
+        assert_eq!(me_body("/me"), None);
+        assert_eq!(me_body("/me   "), None);
+        assert_eq!(me_body("/menu x"), None);
+        assert_eq!(me_body("hello /me x"), None);
     }
 
     #[test]
