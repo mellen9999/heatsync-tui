@@ -351,6 +351,18 @@ mod tests {
     }
 
     #[test]
+    fn a_save_at_the_cap_shows_the_servers_words() {
+        let words = "you have 200 saved sets — delete one to save another";
+        let f = Fake::new(vec![Ok((
+            409,
+            json!({"error": words, "error_code": "saved_sets_full"}),
+        ))]);
+        let mut a = on_a_post(&f, false);
+        save(&mut a, "one more".into());
+        assert_eq!(said(&mut a), words);
+    }
+
+    #[test]
     fn an_empty_list_opens_and_says_so() {
         let f = Fake::new(vec![ok(json!({"sets": []}))]);
         let mut a = on_a_post(&f, false);
