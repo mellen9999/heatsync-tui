@@ -2528,3 +2528,16 @@ fn a_thread_message_says_whether_it_is_a_group_and_whom_it_is_between() {
     assert_eq!(p, DmPlace::Unknown);
     assert_eq!(line.tags[0].kind, TagKind::Dm, "no field: as it was");
 }
+
+// a kick frame carries the relay's own count of the room's lines; a frame without one has none
+#[test]
+fn a_kick_line_carries_the_relays_count_when_the_frame_has_one() {
+    let with = r#"{"type":"kick-chat-message","_seq":41,"_ch":"kick/c","data":{"channel":"c","username":"u","content":"hi","id":"1"}}"#;
+    let without = r#"{"type":"kick-chat-message","data":{"channel":"c","username":"u","content":"hi","id":"1"}}"#;
+    let ring = |raw: &str| match parse(raw) {
+        Event::Chat(l) => l.extra.ring,
+        other => panic!("not a line: {other:?}"),
+    };
+    assert_eq!(ring(with), 41);
+    assert_eq!(ring(without), 0);
+}

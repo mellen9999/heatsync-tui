@@ -37,6 +37,17 @@ pub fn resume(channel: &str, since_ms: u64) -> String {
     json!({ "type": "irc:resume", "channel": channel, "since": since_ms }).to_string()
 }
 
+/// outbound: for each kick room, the last relay count the socket heard in it: the relay resends the lines
+/// that came after (`kick-chat-message` frames again). at most 200 rooms, the relay's own cap.
+pub fn ack_channels(rooms: &[(String, u64)]) -> String {
+    let channels: Vec<Value> = rooms
+        .iter()
+        .take(200)
+        .map(|(c, n)| json!({ "channel": format!("kick/{c}"), "lastSeq": n }))
+        .collect();
+    json!({ "type": "ack:channels", "channels": channels }).to_string()
+}
+
 /// outbound: ask for the tab list the account has saved. `answer` asks for `multichat:none` when it holds
 /// none (a person waiting on the reply); without it a pull with nothing saved is not answered. a terminal
 /// login's socket may send this (and no write of the list: `multichat:sync` is refused it).

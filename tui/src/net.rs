@@ -578,11 +578,16 @@ fn session(
                 Outbound::Join { platform, channel } => {
                     if !subs.iter().any(|(p, c)| *p == platform && c == &channel) {
                         subs.push((platform, channel.clone()));
+                        // a room joined fresh is asked from nothing: what an earlier stay heard is not its gap
+                        carry.seen.forget_kick(&channel);
                     }
                     proto::join(platform, &channel)
                 }
                 Outbound::Part { platform, channel } => {
                     subs.retain(|(p, c)| !(*p == platform && c == &channel));
+                    if platform == Platform::Kick {
+                        carry.seen.forget_kick(&channel);
+                    }
                     if platform == Platform::Youtube {
                         connected.forget(&channel);
                         live.leave(&channel)
@@ -800,6 +805,123 @@ mod tests {
             replayed,
             ["before the drop", "while it was down"],
             "the answer's lines come back as replays (a delete in it is no line)"
+        );
+    }
+
+    // a kick room's lines carry the relay's own count (`_seq`); a socket that comes back says the last count it
+    // heard, once the room is joined again, and what the relay resends is drawn like any line
+    #[test]
+    fn a_socket_that_comes_back_tells_each_kick_room_the_last_count_it_heard() {
+        let one = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url1 = format!("ws://{}/", one.local_addr().unwrap());
+        let two = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url2 = format!("ws://{}/", two.local_addr().unwrap());
+        let first = thread::spawn(move || {
+            let (s, _) = one.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            ws.get_mut()
+                .set_read_timeout(Some(Duration::from_millis(500)))
+                .unwrap();
+            let mut sent = Vec::new();
+            while let Ok(WsMsg::Text(t)) = ws.read() {
+                sent.push(t.to_string());
+            }
+            for (n, id) in [(4, "k1"), (5, "k2")] {
+                let line = format!(
+                    r#"{{"type":"kick-chat-message","_seq":{n},"_ch":"kick/kripp","data":{{"channel":"kripp","id":"{id}","username":"amy","content":"line {n}"}}}}"#
+                );
+                ws.send(WsMsg::Text(line.into())).unwrap();
+            }
+            // a room this socket is not in does not pin a count
+            let stray = r#"{"type":"kick-chat-message","_seq":9,"_ch":"kick/other","data":{"channel":"other","id":"s1","username":"bob","content":"x"}}"#;
+            ws.send(WsMsg::Text(stray.into())).unwrap();
+            thread::sleep(Duration::from_millis(100));
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            sent
+        });
+        let second = thread::spawn(move || {
+            let (s, _) = two.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            let mut sent = Vec::new();
+            while let Ok(m) = ws.read() {
+                if let WsMsg::Text(t) = m {
+                    sent.push(t.to_string());
+                    if t.contains("ack:channels") {
+                        break;
+                    }
+                }
+            }
+            let missed = r#"{"type":"kick-chat-message","_seq":6,"_ch":"kick/kripp","data":{"channel":"kripp","id":"k3","username":"cy","content":"while it was down"}}"#;
+            ws.send(WsMsg::Text(missed.into())).unwrap();
+            thread::sleep(Duration::from_millis(300));
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            sent
+        });
+        let (tx, events) = mpsc::channel();
+        let (_out_tx, out) = mpsc::channel();
+        let mut subs = vec![
+            (Platform::Twitch, "xqc".to_string()),
+            (Platform::Kick, "kripp".to_string()),
+        ];
+        let (mut feed, mut carry) = (false, Carry::default());
+        let q = Duration::from_secs(5);
+        let e = session(
+            &mut subs,
+            &None,
+            &mut feed,
+            &tx,
+            &out,
+            &mut carry,
+            (&url1, q),
+        );
+        assert!(matches!(e, SessionEnd::Dropped));
+        let _ = session(
+            &mut subs,
+            &None,
+            &mut feed,
+            &tx,
+            &out,
+            &mut carry,
+            (&url2, q),
+        );
+        let first = first.join().unwrap();
+        assert!(
+            first.iter().all(|f| !f.contains("ack:channels")),
+            "a first connect asks for nothing: {first:?}"
+        );
+        let second = second.join().unwrap();
+        let asks: Vec<_> = second
+            .iter()
+            .filter(|f| f.contains("ack:channels"))
+            .collect();
+        assert_eq!(asks.len(), 1, "one frame for every kick room: {second:?}");
+        let v: serde_json::Value = serde_json::from_str(asks[0]).unwrap();
+        assert_eq!(
+            v["channels"],
+            serde_json::json!([{"channel": "kick/kripp", "lastSeq": 5}]),
+            "the newest count of the room it is in, none for the stray"
+        );
+        let join = second
+            .iter()
+            .position(|f| f.contains(r#""platform":"kick""#) && f.contains("channel:join"))
+            .unwrap();
+        let ask = second
+            .iter()
+            .position(|f| f.contains("ack:channels"))
+            .unwrap();
+        assert!(join < ask, "the room is joined before it is asked");
+        let heard: Vec<String> = events
+            .try_iter()
+            .filter_map(|e| match e {
+                ChatEvent::Line(l) => Some(l.content),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            heard.contains(&"while it was down".to_string()),
+            "what the relay resends is a line: {heard:?}"
         );
     }
 

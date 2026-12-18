@@ -26,8 +26,8 @@ use moderation::{
 pub(crate) use notes::note_line;
 use notes::{feed_edit, kick_kicks_line, kick_sub_line, notice_line, usernotice_line};
 pub use out::{
-    authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, resume, send_kick,
-    send_youtube, tab_pull,
+    ack_channels, authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, resume,
+    send_kick, send_youtube, tab_pull,
 };
 use picks::{broadcast_event, refs_event};
 use serde_json::Value;
@@ -376,7 +376,10 @@ pub fn parse(raw: &str) -> Event {
         "kick-chat-message" => v
             .get("data")
             .and_then(|d| line_from(d, Platform::Kick, d.get("channel")))
-            .map(Event::Chat)
+            .map(|mut l| {
+                l.extra.ring = v.get("_seq").and_then(Value::as_u64).unwrap_or(0);
+                Event::Chat(l)
+            })
             .unwrap_or(Event::Ignore),
         "kick-chat-backfill" => {
             let lines = v

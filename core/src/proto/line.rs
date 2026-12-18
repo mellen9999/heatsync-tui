@@ -334,6 +334,7 @@ fn extra_of(m: &Value) -> Extra {
         highlight: flag("isHighlighted"),
         ts: wire_secs(m),
         said_ms: wire_ms(m),
+        ring: 0,
         sid: send_id(m, "_sendId"),
         channel: String::new(),
         local: false,

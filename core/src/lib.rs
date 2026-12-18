@@ -485,6 +485,9 @@ pub struct Extra {
     pub sent: Option<sendfold::Sent>,
     /// when the platform says it was said, in ms (0 = unknown).
     pub said_ms: u64,
+    /// the relay's own count for this line in its room (`_seq` on a kick frame; 0 = none): what a
+    /// socket that comes back says it last heard, so the relay resends only what came after.
+    pub ring: u64,
     /// the line is under one of your own names.
     pub mine: bool,
     /// the send id the copy carries on the wire (a youtube poll tag), if any.

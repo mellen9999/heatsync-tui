@@ -1,10 +1,16 @@
 //! what a dropped socket missed. twitch lines reach the terminal only while its socket is up; when it
 //! comes back the server can resend what a room said since a time (`irc:resume`, answered by
 //! `irc:backlog`). this keeps the time to ask from: the newest server time any twitch line carried,
-//! and for a socket that heard nothing from twitch, the local time of its last frame.
+//! and for a socket that heard nothing from twitch, the local time of its last frame. a kick room is
+//! asked another way: the relay counts the lines of each room (`_seq`), and a socket that comes back says
+//! the last count it heard (`ack:channels`), so the relay resends only what came after.
 
 use crate::proto::{self, ChatLine};
 use crate::Platform;
+use std::collections::HashMap;
+
+/// how many kick rooms a socket keeps a count for: a stray frame cannot grow the map without bound.
+const KICK_ROOMS_MAX: usize = 400;
 
 /// how far before the newest line a resume reaches: lines arrive a little out of order, and a line
 /// that is asked for twice is dropped by its id.
@@ -17,6 +23,8 @@ pub struct Seen {
     /// the local time (unix ms) of the last frame of any kind: what a socket that heard no
     /// twitch line falls back to.
     heard: u64,
+    /// the last relay count heard in each kick room (its name, lowercase).
+    kick: HashMap<String, u64>,
 }
 
 impl Seen {
@@ -27,6 +35,14 @@ impl Seen {
 
     /// a line came in: a twitch one moves the newest time.
     pub fn line(&mut self, l: &ChatLine) {
+        if l.platform == Platform::Kick && l.extra.ring > 0 {
+            let room = l.channel.to_lowercase();
+            if self.kick.len() < KICK_ROOMS_MAX || self.kick.contains_key(&room) {
+                let n = self.kick.entry(room).or_default();
+                *n = (*n).max(l.extra.ring);
+            }
+            return;
+        }
         if l.platform != Platform::Twitch {
             return;
         }
@@ -37,24 +53,44 @@ impl Seen {
         self.newest = self.newest.max(at);
     }
 
-    /// the frames that ask each twitch room in `rooms` for what it said while the socket was down.
-    /// none for a socket that never heard anything (its first: the archive already filled the
-    /// rooms), and none for a room that is not twitch.
+    /// a kick room was left (or joined fresh): what was heard in it before is not what it missed.
+    pub fn forget_kick(&mut self, room: &str) {
+        self.kick.remove(&room.to_lowercase());
+    }
+
+    /// the frames that ask the rooms in `rooms` for what they said while the socket was down: each twitch
+    /// room from a time, and all the kick rooms that were heard from at their last count, in one frame.
+    /// none for a socket that never heard anything (its first: the archive already filled the rooms),
+    /// and none for a room that is not asked either way.
     pub fn asks(&self, rooms: &[(Platform, String)]) -> Vec<String> {
-        if self.heard == 0 {
-            return Vec::new();
+        let mut out = Vec::new();
+        if self.heard > 0 {
+            let since = if self.newest > 0 {
+                self.newest
+            } else {
+                self.heard
+            }
+            .saturating_sub(SLACK_MS);
+            out.extend(
+                rooms
+                    .iter()
+                    .filter(|(p, _)| *p == Platform::Twitch)
+                    .map(|(_, c)| proto::resume(c, since)),
+            );
         }
-        let since = if self.newest > 0 {
-            self.newest
-        } else {
-            self.heard
-        }
-        .saturating_sub(SLACK_MS);
-        rooms
+        let mut heard: Vec<(String, u64)> = rooms
             .iter()
-            .filter(|(p, _)| *p == Platform::Twitch)
-            .map(|(_, c)| proto::resume(c, since))
-            .collect()
+            .filter(|(p, _)| *p == Platform::Kick)
+            .filter_map(|(_, c)| {
+                let room = c.to_lowercase();
+                self.kick.get(&room).map(|n| (room, *n))
+            })
+            .collect();
+        heard.dedup();
+        if !heard.is_empty() {
+            out.push(proto::ack_channels(&heard));
+        }
+        out
     }
 }
 
@@ -136,5 +172,73 @@ mod tests {
         let mut s = Seen::default();
         s.heard(5);
         assert_eq!(since(&s.asks(&rooms())[0]), 0);
+    }
+
+    fn kick_line(room: &str, ring: u64) -> ChatLine {
+        let mut l = line(Platform::Kick, 0, 0);
+        l.channel = room.into();
+        l.extra.ring = ring;
+        l
+    }
+
+    fn kick_ask(s: &Seen) -> serde_json::Value {
+        let asks = s.asks(&rooms());
+        let f = asks
+            .iter()
+            .find(|f| f.contains("ack:channels"))
+            .expect("a kick ask");
+        serde_json::from_str(f).unwrap()
+    }
+
+    #[test]
+    fn a_kick_room_is_asked_from_the_last_count_it_was_heard_at() {
+        let mut s = Seen::default();
+        s.line(&kick_line("Kripp", 7));
+        s.line(&kick_line("kripp", 9));
+        s.line(&kick_line("kripp", 8));
+        s.line(&kick_line("elsewhere", 3));
+        let f = kick_ask(&s);
+        assert_eq!(
+            f["channels"],
+            serde_json::json!([{"channel": "kick/kripp", "lastSeq": 9}]),
+            "the newest count, only for a room that is joined"
+        );
+        // a socket that heard nothing from twitch still asks kick, and asks no twitch room
+        assert_eq!(s.asks(&rooms()).len(), 1);
+    }
+
+    #[test]
+    fn a_kick_room_that_was_left_or_never_counted_is_not_asked() {
+        let mut s = Seen::default();
+        assert!(s.asks(&rooms()).is_empty());
+        s.line(&kick_line("kripp", 0));
+        assert!(
+            s.asks(&rooms()).is_empty(),
+            "a line with no count says nothing"
+        );
+        s.line(&kick_line("kripp", 4));
+        s.forget_kick("KRIPP");
+        assert!(s.asks(&rooms()).is_empty());
+    }
+
+    #[test]
+    fn the_counts_kept_are_bounded() {
+        let mut s = Seen::default();
+        for i in 0..(KICK_ROOMS_MAX + 50) {
+            s.line(&kick_line(&format!("room{i}"), 1));
+        }
+        assert_eq!(s.kick.len(), KICK_ROOMS_MAX);
+        s.line(&kick_line("room3", 5));
+        assert_eq!(s.kick["room3"], 5, "a room already kept still moves");
+    }
+
+    #[test]
+    fn twitch_and_kick_are_asked_together() {
+        let mut s = Seen::default();
+        s.heard(1_000_000);
+        s.line(&kick_line("kripp", 2));
+        let asks = s.asks(&rooms());
+        assert_eq!(asks.len(), 3, "two twitch rooms and one kick frame");
+        assert!(asks[2].contains("ack:channels"));
     }
 }
