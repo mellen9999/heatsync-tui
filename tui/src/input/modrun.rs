@@ -6,6 +6,9 @@ use crate::{hsauth, modcmd};
 use heatsync_core::i18n::tr;
 use heatsync_core::{Message, Platform};
 
+/// the timeout lengths kick takes, in seconds: a minute to seven days.
+const KICK_TIMEOUT: (u32, u32) = (60, 7 * 24 * 3600);
+
 /// a mod command typed in the composer → a real mod action through heatsync.
 pub(super) fn run_mod(app: &mut App, parsed: modcmd::Parsed) {
     run_mod_from(app, parsed, true)
@@ -74,9 +77,13 @@ pub(super) fn run_mod_in(
     };
     match platform {
         Platform::Twitch => {}
+        // kick takes ban, unban, timeout and delete: its timeouts run 1 minute to 7 days
         Platform::Kick => {
-            app.status = Some(tr("input.status_mod_kick").into());
-            return;
+            if matches!(action, hsauth::ModAction::Timeout(s, _) if !(KICK_TIMEOUT.0..=KICK_TIMEOUT.1).contains(&s))
+            {
+                app.status = Some(tr("input.status_mod_kick_secs").into());
+                return;
+            }
         }
         Platform::Youtube => {
             app.status = Some(tr("input.status_mod_twitch_only").into());

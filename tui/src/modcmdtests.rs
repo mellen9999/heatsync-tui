@@ -46,22 +46,90 @@ fn live(platform: Platform, fake: Option<&std::sync::Arc<Fake>>) -> App {
 }
 
 #[test]
-fn kick_and_youtube_answer_in_one_line_and_send_nothing() {
-    for (platform, key) in [
-        (Platform::Kick, "input.status_mod_kick"),
-        (Platform::Youtube, "input.status_mod_twitch_only"),
+fn youtube_answers_in_one_line_and_sends_nothing() {
+    for act in actions() {
+        // no replies queued: a request would panic the fake
+        let f = Fake::new(vec![]);
+        let mut a = live(Platform::Youtube, Some(&f));
+        run_mod_from(&mut a, modcmd::Parsed::Run(act, "x".into()), true);
+        assert_eq!(
+            a.status.as_deref(),
+            Some(tr("input.status_mod_twitch_only"))
+        );
+        assert!(f.seen.lock().unwrap().is_empty(), "no request for youtube");
+    }
+}
+
+#[test]
+fn a_kick_tab_takes_ban_unban_timeout_and_delete_in_its_own_room() {
+    for act in actions() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"success": true, "platform": "kick"}),
+        ))]);
+        let mut a = live(Platform::Kick, Some(&f));
+        let t = target(&act);
+        run_mod_from(&mut a, modcmd::Parsed::Run(act_of(&act), t), true);
+        let note = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert!(!note.logged_out && !note.text.is_empty(), "{}", note.text);
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert!(seen[0].1.ends_with("/api/cli/mod"), "{}", seen[0].1);
+        let body = seen[0].3.as_ref().unwrap();
+        assert_eq!(
+            (body["platform"].as_str(), body["channel"].as_str()),
+            (Some("kick"), Some("room"))
+        );
+    }
+}
+
+#[test]
+fn a_kick_timeout_outside_a_minute_to_seven_days_is_said_and_sends_nothing() {
+    for secs in [30, 59, 7 * 86400 + 1, 14 * 86400] {
+        let f = Fake::new(vec![]);
+        let mut a = live(Platform::Kick, Some(&f));
+        let act = modcmd::Parsed::Run(ModAction::Timeout(secs, None), "troll".into());
+        run_mod_from(&mut a, act, true);
+        assert_eq!(
+            a.status.as_deref(),
+            Some(tr("input.status_mod_kick_secs")),
+            "{secs}"
+        );
+        assert!(f.seen.lock().unwrap().is_empty(), "{secs}");
+    }
+    // the edges go through, and twitch keeps its own 14 days
+    for (p, secs) in [
+        (Platform::Kick, 60),
+        (Platform::Kick, 7 * 86400),
+        (Platform::Twitch, 14 * 86400),
     ] {
-        for act in actions() {
-            // no replies queued: a request would panic the fake
-            let f = Fake::new(vec![]);
-            let mut a = live(platform, Some(&f));
-            run_mod_from(&mut a, modcmd::Parsed::Run(act, "x".into()), true);
-            assert_eq!(a.status.as_deref(), Some(tr(key)), "{platform:?}");
-            assert!(
-                f.seen.lock().unwrap().is_empty(),
-                "no request for {platform:?}"
-            );
-        }
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let mut a = live(p, Some(&f));
+        run_mod_from(
+            &mut a,
+            modcmd::Parsed::Run(ModAction::Timeout(secs, None), "troll".into()),
+            true,
+        );
+        let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(f.seen.lock().unwrap().len(), 1, "{p:?} {secs}");
+    }
+}
+
+#[test]
+fn a_reason_typed_on_a_kick_ban_or_timeout_reaches_the_server() {
+    for (act, secs) in [
+        (ModAction::Ban(Some("spam links".into())), None),
+        (ModAction::Timeout(600, Some("spam links".into())), Some(600)),
+    ] {
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let mut a = live(Platform::Kick, Some(&f));
+        run_mod_from(&mut a, modcmd::Parsed::Run(act, "troll".into()), true);
+        let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+        let seen = f.seen.lock().unwrap();
+        let body = seen[0].3.as_ref().unwrap();
+        assert_eq!(body["platform"], "kick");
+        assert_eq!(body["reason"], "spam links");
+        assert_eq!(body["duration_seconds"].as_u64(), secs);
     }
 }
 
@@ -209,9 +277,8 @@ fn a_row_that_names_no_room_is_its_platforms_first_channel_here() {
 }
 
 #[test]
-fn a_delete_on_a_kick_row_never_runs_in_the_twitch_room() {
-    // no replies queued: a request would panic the fake
-    let f = Fake::new(vec![]);
+fn a_delete_on_a_kick_row_runs_in_the_kick_room_never_the_twitch_one() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
     let mut a = crowd(&f);
     let room = row_room(&a.channels[a.focus], &said(Platform::Kick, "kk"));
     run_mod_in(
@@ -220,8 +287,14 @@ fn a_delete_on_a_kick_row_never_runs_in_the_twitch_room() {
         false,
         room,
     );
-    assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_kick")));
-    assert!(f.seen.lock().unwrap().is_empty());
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    let seen = f.seen.lock().unwrap();
+    let body = seen[0].3.as_ref().unwrap();
+    assert_eq!(
+        (body["platform"].as_str(), body["channel"].as_str()),
+        (Some("kick"), Some("kk"))
+    );
+    assert_eq!(body["message_id"], ID);
 }
 
 #[test]

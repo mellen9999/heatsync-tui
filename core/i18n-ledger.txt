@@ -231,7 +231,8 @@ hsauth.err_bad_addr	3fa0c6e4	796d9a81
 hsauth.err_code_expired	119f2971	72e147fc
 hsauth.err_denied	a5ed9831	8b2de581
 hsauth.err_http_plain	11e82f19	9b11906d
-hsauth.err_kick_mod	f00a25da	ba85e117
+hsauth.err_kick_refused	0f9de4b1	b0a28469
+hsauth.err_kick_unknown	5602e165	62ee9fc3
 hsauth.err_link_first	709e24f2	a85dd754
 hsauth.err_login_ended	c575a0b2	03864db6
 hsauth.err_not_mod	853671db	6a536228
@@ -349,10 +350,10 @@ input.status_link_idn	7296df5c	132e00cf
 input.status_link_nobrowser	cc6c01b1	51e11230
 input.status_link_none	f9bb4c1d	785edf57
 input.status_link_opening	b837b86b	5b971bfb
-input.status_mod_kick	f00a25da	ba85e117
+input.status_mod_kick_secs	85f0a27f	2ebc9a76
 input.status_mod_login	bf2685cd	f55c2ad2
 input.status_mod_many	a13b3fd6	1c83440f
-input.status_mod_twitch_only	b6334bb9	b00506d5
+input.status_mod_twitch_only	501fcede	042699f5
 input.status_no_login_kick	865b0b1c	e9fbec50
 input.status_no_login_twitch	bc8b3df9	9f7ec4b5
 input.status_no_pin	491650b9	4da4e716
