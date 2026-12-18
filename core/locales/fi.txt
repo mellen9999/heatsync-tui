@@ -421,6 +421,7 @@ room.slow_off=hidas tila pois
 room.slow_on=hidas tila {dur}
 room.sub_only_off=vain tilaajat pois
 room.sub_only_on=vain tilaajat päällä
+settings.d_colon_list=mikä johtaa :-listaa: emotet, emoji tai vain emoji
 settings.d_color=väri: auto, never tai always
 settings.d_show_drugs=näytä huumeemotet
 settings.d_show_hate=näytä vihasymbolien emotet

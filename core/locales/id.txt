@@ -421,6 +421,7 @@ room.slow_off=mode lambat mati
 room.slow_on=mode lambat {dur}
 room.sub_only_off=hanya sub mati
 room.sub_only_on=hanya sub nyala
+settings.d_colon_list=apa yang memimpin daftar : — emote, emoji, atau hanya emoji
 settings.d_color=warna: auto, never atau always
 settings.d_show_drugs=tampilkan emote narkoba
 settings.d_show_hate=tampilkan emote simbol kebencian

@@ -421,6 +421,7 @@ room.slow_off=modo lento desativado
 room.slow_on=modo lento {dur}
 room.sub_only_off=só subs desativado
 room.sub_only_on=só subs ativado
+settings.d_colon_list=o que abre a lista de : — emotes, emoji ou só emoji
 settings.d_color=cor: auto, never ou always
 settings.d_show_drugs=mostrar emotes de drogas
 settings.d_show_hate=mostrar emotes de símbolos de ódio

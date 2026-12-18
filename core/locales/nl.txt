@@ -421,6 +421,7 @@ room.slow_off=langzame modus uit
 room.slow_on=langzame modus {dur}
 room.sub_only_off=alleen subs uit
 room.sub_only_on=alleen subs aan
+settings.d_colon_list=wat de :-lijst aanvoert: emotes, emoji of alleen emoji
 settings.d_color=kleur: auto, never of always
 settings.d_show_drugs=drugsemotes tonen
 settings.d_show_hate=emotes met haatsymbolen tonen

@@ -1862,14 +1862,15 @@ mod big_draw_tests {
         store.test_ready_sixel(&crate::emote::render::badge_key("u/PogU"), &[60]);
         store.begin_frame();
         let mode = EmoteMode::Term(&store);
-        let p =
-            crate::tablist::Pick::open_colon(":po", 3, 0, |_, _| heatsync_core::complete::Ranked {
+        let p = crate::tablist::Pick::open_colon(":po", 3, 0, Default::default(), |_, _| {
+            heatsync_core::complete::Ranked {
                 first: vec!["PogU".into(), "PogO".into()],
                 rest: Vec::new(),
                 glyphs: Vec::new(),
                 alts: Vec::new(),
-            })
-            .unwrap();
+            }
+        })
+        .unwrap();
         let mut t = Terminal::new(TestBackend::new(30, 4)).unwrap();
         t.draw(|f| {
             draw_pick(

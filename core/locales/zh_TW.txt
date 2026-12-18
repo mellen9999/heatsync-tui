@@ -421,6 +421,7 @@ room.slow_off=慢速模式已關閉
 room.slow_on=慢速模式 {dur}
 room.sub_only_off=僅限 sub 已關閉
 room.sub_only_on=僅限 sub 已開啟
+settings.d_colon_list=: 清單的排序 — emote、emoji 或僅 emoji
 settings.d_color=顏色：auto、never 或 always
 settings.d_show_drugs=顯示毒品表情
 settings.d_show_hate=顯示仇恨符號表情

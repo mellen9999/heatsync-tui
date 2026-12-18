@@ -421,6 +421,7 @@ room.slow_off=ปิด slow mode
 room.slow_on=slow mode {dur}
 room.sub_only_off=ปิด sub-only
 room.sub_only_on=เปิด sub-only
+settings.d_colon_list=สิ่งที่นำในรายการ : — emote, emoji หรือเฉพาะ emoji
 settings.d_color=สี: auto, never หรือ always
 settings.d_show_drugs=แสดงอีโมตยาเสพติด
 settings.d_show_hate=แสดงอีโมตสัญลักษณ์เกลียดชัง

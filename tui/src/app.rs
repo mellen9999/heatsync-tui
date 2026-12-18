@@ -173,6 +173,8 @@ pub(crate) struct App {
     pub(crate) zebra: bool,
     /// the number after a tab's name (`tab_counter=`, persisted, off by default).
     pub(crate) tab_counter: crate::tablabel::Counter,
+    /// what leads the `:` list (`colon_list=emoji|emoji_only`, emotes first by default; the account's `colonListOrder`).
+    pub(crate) colon_order: heatsync_core::complete::ColonOrder,
     /// what the chat hides (bots, `!commands`, repeats; `hide_bots=` ... persisted, all off by default).
     pub(crate) filters: heatsync_core::filter::Filters,
     /// the people you muted or blocked (`~/.config/heatsync/filters`).

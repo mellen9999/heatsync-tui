@@ -421,6 +421,7 @@ room.slow_off=슬로우 모드 꺼짐
 room.slow_on=슬로우 모드 {dur}
 room.sub_only_off=구독자 전용 꺼짐
 room.sub_only_on=구독자 전용 켜짐
+settings.d_colon_list=: 목록의 앞순서 — emote, emoji, emoji만
 settings.d_color=색: auto, never, always
 settings.d_show_drugs=마약 이모트 보기
 settings.d_show_hate=혐오 상징 이모트 보기

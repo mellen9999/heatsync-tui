@@ -421,6 +421,7 @@ room.slow_off=slow mode tắt
 room.slow_on=slow mode {dur}
 room.sub_only_off=sub-only tắt
 room.sub_only_on=sub-only bật
+settings.d_colon_list=thứ dẫn đầu danh sách : — emote, emoji hoặc chỉ emoji
 settings.d_color=màu: auto, never hoặc always
 settings.d_show_drugs=hiện emote ma túy
 settings.d_show_hate=hiện emote biểu tượng thù ghét

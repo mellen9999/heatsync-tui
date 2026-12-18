@@ -47,8 +47,41 @@ pub enum Ask {
     Word,
     /// Tab on a `:word`
     ColonTab,
-    /// the `:` list that follows the box
-    ColonList,
+    /// the `:` list that follows the box, in the order the account keeps (`colonListOrder`)
+    ColonList(ColonOrder),
+}
+
+/// what leads the `:` list: the account's `colonListOrder` (`emotes`, `emoji`, `emojiOnly`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ColonOrder {
+    /// the law's own order: emotes lead, an emoji comes after
+    #[default]
+    Emotes,
+    /// every emoji leads, then the emotes
+    Emoji,
+    /// the emoji alone
+    EmojiOnly,
+}
+
+impl ColonOrder {
+    /// the config word and the account's word
+    pub fn word(self) -> &'static str {
+        match self {
+            ColonOrder::Emotes => "emotes",
+            ColonOrder::Emoji => "emoji",
+            ColonOrder::EmojiOnly => "emoji_only",
+        }
+    }
+
+    /// the config word, or the account's `emojiOnly`; anything else is None
+    pub fn parse(s: &str) -> Option<ColonOrder> {
+        match s.trim() {
+            "emotes" => Some(ColonOrder::Emotes),
+            "emoji" => Some(ColonOrder::Emoji),
+            "emoji_only" | "emojiOnly" => Some(ColonOrder::EmojiOnly),
+            _ => None,
+        }
+    }
 }
 
 impl Ask {
@@ -59,7 +92,15 @@ impl Ask {
 
     /// an emoji named exactly what was typed stands with the exact name
     pub fn exact_emoji(self) -> bool {
-        self == Ask::ColonList
+        matches!(self, Ask::ColonList(_))
+    }
+
+    /// the order the list leads with (only the `:` list has one)
+    pub fn order(self) -> ColonOrder {
+        match self {
+            Ask::ColonList(o) => o,
+            _ => ColonOrder::Emotes,
+        }
     }
 }
 

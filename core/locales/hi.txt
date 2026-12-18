@@ -421,6 +421,7 @@ room.slow_off=slow mode बंद
 room.slow_on=slow mode {dur}
 room.sub_only_off=sub-only बंद
 room.sub_only_on=sub-only चालू
+settings.d_colon_list=: सूची में पहले क्या आए — emote, emoji या सिर्फ़ emoji
 settings.d_color=रंग: auto, never या always
 settings.d_show_drugs=ड्रग्स वाले इमोट दिखाओ
 settings.d_show_hate=नफ़रत के प्रतीक वाले इमोट दिखाओ

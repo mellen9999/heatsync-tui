@@ -421,6 +421,7 @@ room.slow_off=yavaş mod kapalı
 room.slow_on=yavaş mod {dur}
 room.sub_only_off=yalnız abone kapalı
 room.sub_only_on=yalnız abone açık
+settings.d_colon_list=: listesinde ne önde gelir: emote, emoji ya da yalnız emoji
 settings.d_color=renk: auto, never veya always
 settings.d_show_drugs=uyuşturucu emote'larını göster
 settings.d_show_hate=nefret sembolü emote'larını göster

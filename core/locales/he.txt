@@ -421,6 +421,7 @@ room.slow_off=slow mode כבוי
 room.slow_on=slow mode {dur}
 room.sub_only_off=מנויים בלבד כבוי
 room.sub_only_on=מנויים בלבד פעיל
+settings.d_colon_list=מה פותח את רשימת ה־: — אימוטים, אימוג'י או רק אימוג'י
 settings.d_color=צבע: auto, never או always
 settings.d_show_drugs=הצג אימוטים של סמים
 settings.d_show_hate=הצג אימוטים של סמלי שנאה

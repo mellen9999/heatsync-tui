@@ -421,6 +421,7 @@ room.slow_off=slow mode vypnutý
 room.slow_on=slow mode {dur}
 room.sub_only_off=iba suby vypnuté
 room.sub_only_on=iba suby zapnuté
+settings.d_colon_list=čo vedie zoznam po : — emotikony, emoji alebo iba emoji
 settings.d_color=farba: auto, never alebo always
 settings.d_show_drugs=zobrazovať emotikony s drogami
 settings.d_show_hate=zobrazovať emotikony so symbolmi nenávisti

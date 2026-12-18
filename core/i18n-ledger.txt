@@ -833,6 +833,7 @@ settings.d_badges	3427c992	0fab27af
 settings.d_big_emote_lines	4df4f597	d0e9de10
 settings.d_case_insensitive_emotes	1ca9e83f	7c3196d5
 settings.d_collapse_timeouts	06a51d42	8a3d6c8e
+settings.d_colon_list	d9534435	b5c6f167
 settings.d_color	19b8488f	6f1ba1d0
 settings.d_confirm_ban	fbe79285	74a05023
 settings.d_emote_search	cfa1c790	e3f0f28e

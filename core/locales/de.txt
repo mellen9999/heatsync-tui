@@ -421,6 +421,7 @@ room.slow_off=langsam-modus aus
 room.slow_on=langsam-modus {dur}
 room.sub_only_off=nur abos aus
 room.sub_only_on=nur abos an
+settings.d_colon_list=was die :-liste anführt: emotes, emoji oder nur emoji
 settings.d_color=farbe: auto, never oder always
 settings.d_show_drugs=drogen-emotes zeigen
 settings.d_show_hate=emotes mit hasssymbolen zeigen

@@ -421,6 +421,7 @@ room.slow_off=naka-off ang slow mode
 room.slow_on=slow mode {dur}
 room.sub_only_off=naka-off ang sub-only
 room.sub_only_on=naka-on ang sub-only
+settings.d_colon_list=ano ang nauuna sa listahan ng : — emote, emoji, o emoji lang
 settings.d_color=kulay: auto, never o always
 settings.d_show_drugs=ipakita ang mga emote ng droga
 settings.d_show_hate=ipakita ang mga emote ng simbolo ng galit

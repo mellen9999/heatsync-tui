@@ -214,6 +214,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row(
+        "colon_list",
+        2,
+        Kind::Words(&["emotes", "emoji", "emoji_only"]),
+        "settings.d_colon_list",
+        None,
+    ),
+    row(
         "tab_opens_list",
         2,
         Kind::Bool,
@@ -412,6 +419,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "hide_dupes" => onoff(app.filters.dupes),
         "tab_pos" => app.tab_pos.as_str().into(),
         "tab_counter" => app.tab_counter.as_str().into(),
+        "colon_list" => app.colon_order.word().into(),
         "tab_opens_list" => onoff(app.tab_list),
         "quiet_tabs" => onoff(
             app.channels
@@ -506,6 +514,11 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "tab_counter" => {
             if let Some(c) = crate::tablabel::Counter::parse(word) {
                 app.tab_counter = c;
+            }
+        }
+        "colon_list" => {
+            if let Some(o) = heatsync_core::complete::ColonOrder::parse(word) {
+                app.colon_order = o;
             }
         }
         "tab_opens_list" => app.tab_list = on,

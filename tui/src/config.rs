@@ -100,6 +100,8 @@ pub struct Config {
     pub color: crate::colour::When,
     /// the number after a tab name (`tab_counter=unread|heat`; off by default, so only the others are written).
     pub tab_counter: crate::tablabel::Counter,
+    /// what leads the `:` list (`colon_list=emoji|emoji_only`; emotes first is the default, so only the others are written).
+    pub colon_order: heatsync_core::complete::ColonOrder,
     /// hide known chat bots / `!commands` / repeated lines (`hide_bots=on`, ...; off by default, like
     /// the desktop app, so only the on is written).
     pub hide_bots: bool,
@@ -192,6 +194,7 @@ impl Config {
     /// the value of a key of `acctset::MAP`, as the pick the account would hold.
     pub(crate) fn val(&self, key: &str) -> Option<crate::acctset::Pick> {
         use crate::tablabel::Counter;
+        use heatsync_core::complete::ColonOrder;
         let on = |b: bool| Some(crate::acctset::Pick::from(b));
         match key {
             "timestamps" => on(self.timestamps),
@@ -215,6 +218,11 @@ impl Config {
             "platform_tags" => on(self.platform_tags),
             "heat_bars" => on(self.heat_bars),
             "mention_title" => on(self.mention_title),
+            "colon_list" => Some(match self.colon_order {
+                ColonOrder::Emotes => 0,
+                ColonOrder::Emoji => 1,
+                ColonOrder::EmojiOnly => 2,
+            }),
             "tab_pos" => Some(match self.tab_pos {
                 TabPos::Top => 0,
                 TabPos::Right => 1,
@@ -227,6 +235,7 @@ impl Config {
 
     pub(crate) fn set_val(&mut self, key: &str, pick: crate::acctset::Pick) {
         use crate::tablabel::Counter;
+        use heatsync_core::complete::ColonOrder;
         let on = pick > 0;
         match key {
             "badges" => self.badge_pics = !on,
@@ -252,6 +261,13 @@ impl Config {
             "platform_tags" => self.platform_tags = on,
             "heat_bars" => self.heat_bars = on,
             "mention_title" => self.mention_title = on,
+            "colon_list" => {
+                self.colon_order = match pick {
+                    1 => ColonOrder::Emoji,
+                    2 => ColonOrder::EmojiOnly,
+                    _ => ColonOrder::Emotes,
+                }
+            }
             "tab_pos" => {
                 self.tab_pos = match pick {
                     1 => TabPos::Right,
@@ -783,6 +799,7 @@ pub(crate) fn parse(text: &str) -> Config {
         readable: true,
         color: Default::default(),
         tab_counter: Default::default(),
+        colon_order: Default::default(),
         hide_bots: false,
         hide_cmds: false,
         hide_dupes: false,
@@ -857,6 +874,10 @@ pub(crate) fn parse(text: &str) -> Config {
                 "confirm_ban" => cfg.confirm_ban = flag(v).unwrap_or(cfg.confirm_ban),
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
+                }
+                "colon_list" => {
+                    cfg.colon_order =
+                        heatsync_core::complete::ColonOrder::parse(v).unwrap_or(cfg.colon_order)
                 }
                 "readable" => cfg.readable = flag(v).unwrap_or(cfg.readable),
                 "color" => cfg.color = crate::colour::When::parse(v).unwrap_or(cfg.color),
@@ -1141,6 +1162,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.tab_counter != crate::tablabel::Counter::Off {
         out.push_str(&format!("tab_counter={}\n", cfg.tab_counter.as_str()));
+    }
+    if cfg.colon_order != heatsync_core::complete::ColonOrder::Emotes {
+        out.push_str(&format!("colon_list={}\n", cfg.colon_order.word()));
     }
     for (on, key) in [
         (cfg.hide_bots, "hide_bots"),
@@ -1462,6 +1486,19 @@ mod tests {
         assert_eq!(parse("tab_counter=unread\n").tab_counter, Counter::Unread);
         assert_eq!(parse("tab_counter=heat\n").tab_counter, Counter::Heat);
         assert_eq!(parse("tab_counter=loud\n").tab_counter, Counter::Off);
+        use heatsync_core::complete::ColonOrder;
+        assert_eq!(parse("").colon_order, ColonOrder::Emotes);
+        assert_eq!(parse("colon_list=emoji\n").colon_order, ColonOrder::Emoji);
+        assert_eq!(
+            parse("colon_list=emoji_only\n").colon_order,
+            ColonOrder::EmojiOnly
+        );
+        assert_eq!(parse("colon_list=all\n").colon_order, ColonOrder::Emotes);
+        // only the non-default is written, and it reads back
+        assert!(!render(&parse("")).contains("colon_list"));
+        let c = parse("colon_list=emoji_only\n");
+        assert!(render(&c).contains("colon_list=emoji_only\n"));
+        assert_eq!(parse(&render(&c)).colon_order, ColonOrder::EmojiOnly);
     }
 
     #[test]

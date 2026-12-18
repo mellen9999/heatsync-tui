@@ -296,18 +296,25 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
     }
     let now = crate::clock::now_secs();
     let season = app.season();
+    let order = app.colon_order;
     let found =
         crate::tablist::Pick::open_cmds(&text, app.line.cursor(), app.focus).or_else(|| {
-            crate::tablist::Pick::open_colon(&text, app.line.cursor(), app.focus, |typed, ask| {
-                app.emotes[app.focus].offer_ask(
-                    typed,
-                    Some((&app.usage, now)),
-                    &app.inventory,
-                    season,
-                    ask,
-                    Some(&app.found.season.vars),
-                )
-            })
+            crate::tablist::Pick::open_colon(
+                &text,
+                app.line.cursor(),
+                app.focus,
+                order,
+                |typed, ask| {
+                    app.emotes[app.focus].offer_ask(
+                        typed,
+                        Some((&app.usage, now)),
+                        &app.inventory,
+                        season,
+                        ask,
+                        Some(&app.found.season.vars),
+                    )
+                },
+            )
         });
     match found {
         Some(p) if text != before || !open => {

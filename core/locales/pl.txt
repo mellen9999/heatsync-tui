@@ -421,6 +421,7 @@ room.slow_off=slow mode wył.
 room.slow_on=slow mode {dur}
 room.sub_only_off=tylko suby wył.
 room.sub_only_on=tylko suby wł.
+settings.d_colon_list=co otwiera listę po : — emotki, emoji albo tylko emoji
 settings.d_color=kolor: auto, never lub always
 settings.d_show_drugs=pokazuj emotki z narkotykami
 settings.d_show_hate=pokazuj emotki z symbolami nienawiści

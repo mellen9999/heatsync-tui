@@ -987,6 +987,7 @@ pub(crate) mod tests {
             badges: crate::badgepics::BadgePics::new(true),
             zebra: false,
             tab_counter: Default::default(),
+            colon_order: Default::default(),
             filters: Default::default(),
             people: Default::default(),
             notes: Default::default(),

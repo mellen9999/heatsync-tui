@@ -421,6 +421,7 @@ room.slow_off=повільний режим вимк.
 room.slow_on=повільний режим {dur}
 room.sub_only_off=лише саби вимк.
 room.sub_only_on=лише саби увімк.
+settings.d_colon_list=що йде першим у списку після : — емоути, емодзі або лише емодзі
 settings.d_color=колір: auto, never або always
 settings.d_show_drugs=показувати емоути з наркотиками
 settings.d_show_hate=показувати емоути із символами ненависті

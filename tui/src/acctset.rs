@@ -15,6 +15,7 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("timestamp_format", "timestampFormat"),
     ("badges", "textBadges"),
     ("tab_counter", "tabCounter"),
+    ("colon_list", "colonListOrder"),
     ("big_emote_lines", "bigEmoteLinesOptIn"),
     ("zebra", "alternatingLines"),
     ("hide_bots", "hideBots"),
@@ -64,6 +65,7 @@ const WORDS: &[(&str, &[&str])] = &[
     ("timestamp_format", &["24h", "12h"]),
     ("badges", &["pictures", "letters"]),
     ("tab_counter", &["off", "unread", "heat"]),
+    ("colon_list", &["emotes", "emoji", "emoji_only"]),
     ("tab_pos", &["top", "right", "bottom", "left"]),
 ];
 
@@ -116,6 +118,10 @@ pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
         .filter_map(|(key, site)| {
             let pick = match (*key, s.get(*site)?) {
                 ("badges", Value::Bool(b)) => Pick::from(*b),
+                // the account spells the third word `emojiOnly`, the file `emoji_only`
+                ("colon_list", Value::String(w)) => {
+                    pick_of("colon_list", &w.replace("emojiOnly", "emoji_only"))?
+                }
                 (k, Value::String(w)) if words_of(k).is_some() => pick_of(k, w)?,
                 (k, Value::Bool(b)) if words_of(k).is_none() => Pick::from(*b),
                 _ => return None,
@@ -235,6 +241,11 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             "heat_bars" => {
                 swap(&mut app.marks.bar, on);
             }
+            "colon_list" => {
+                if let Some(o) = heatsync_core::complete::ColonOrder::parse(word_of(key, pick)) {
+                    app.colon_order = o;
+                }
+            }
             "tab_pos" => {
                 if let Some(p) = crate::config::TabPos::parse(word_of(key, pick)) {
                     app.tab_pos = p;
@@ -329,6 +340,13 @@ mod tests {
         assert!(read(&json!({"settings": {"tabCounter": true}})).is_empty());
         assert_eq!(pick_of("tab_counter", "unread"), Some(1));
         assert_eq!(word_of("tab_counter", 2), "heat");
+        // the `:` list's order: the account's `emojiOnly` is the file's `emoji_only`
+        for (site, pick) in [("emotes", 0), ("emoji", 1), ("emojiOnly", 2)] {
+            let v = json!({"settings": {"colonListOrder": site}});
+            assert_eq!(read(&v), vec![("colon_list", pick)], "{site}");
+        }
+        assert!(read(&json!({"settings": {"colonListOrder": "all"}})).is_empty());
+        assert_eq!(word_of("colon_list", 2), "emoji_only");
         assert_eq!(word_of("badges", 1), "letters");
         assert_eq!(pick_of("zebra", "on"), Some(1));
         assert_eq!(pick_of("timestamp_format", "on"), None);
@@ -341,6 +359,11 @@ mod tests {
         apply(&mut a, vec![("badges", 1), ("tab_counter", 2)]);
         assert!(!a.badges.on());
         assert_eq!(a.tab_counter, crate::tablabel::Counter::Heat);
+        apply(&mut a, vec![("colon_list", 2)]);
+        assert_eq!(
+            a.colon_order,
+            heatsync_core::complete::ColonOrder::EmojiOnly
+        );
         // what the account holds is not written to the file
         let mut c = cfg("");
         c.badge_pics = false;

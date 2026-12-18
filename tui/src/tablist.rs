@@ -99,10 +99,11 @@ impl Pick {
         text: &str,
         cursor: usize,
         focus: usize,
+        order: heatsync_core::complete::ColonOrder,
         emotes: impl FnOnce(&str, Ask) -> Ranked,
     ) -> Option<Pick> {
         let (mark, word) = heatsync_core::complete::colon_word(text, cursor)?;
-        let r = emotes(&word, Ask::ColonList);
+        let r = emotes(&word, Ask::ColonList(order));
         let items: Vec<String> = r
             .first
             .iter()

@@ -79,11 +79,13 @@ fn pick(left: usize) -> (bool, usize) {
     let store = tmux_store();
     let mode = EmoteMode::Term(&store);
     let set = EmoteSet::from_list([kappa()]);
-    let p = crate::tablist::Pick::open_colon(":ka", 3, 0, |_, _| heatsync_core::complete::Ranked {
-        first: vec!["Kappa".into()],
-        rest: Vec::new(),
-        glyphs: Vec::new(),
-        alts: Vec::new(),
+    let p = crate::tablist::Pick::open_colon(":ka", 3, 0, Default::default(), |_, _| {
+        heatsync_core::complete::Ranked {
+            first: vec!["Kappa".into()],
+            rest: Vec::new(),
+            glyphs: Vec::new(),
+            alts: Vec::new(),
+        }
     })
     .unwrap();
     let mut b = budget(mode);

@@ -421,6 +421,7 @@ room.slow_off=slow mode oprit
 room.slow_on=slow mode {dur}
 room.sub_only_off=sub-only oprit
 room.sub_only_on=sub-only pornit
+settings.d_colon_list=ce deschide lista de : — emote-uri, emoji sau doar emoji
 settings.d_color=culoare: auto, never sau always
 settings.d_show_drugs=arată emoticoanele cu droguri
 settings.d_show_hate=arată emoticoanele cu simboluri de ură

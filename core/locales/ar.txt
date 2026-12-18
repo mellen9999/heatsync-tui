@@ -421,6 +421,7 @@ room.slow_off=الوضع البطيء متوقف
 room.slow_on=الوضع البطيء {dur}
 room.sub_only_off=للمشتركين فقط متوقف
 room.sub_only_on=للمشتركين فقط مفعّل
+settings.d_colon_list=ما تبدأ به قائمة : — الإيموت أو الإيموجي أو الإيموجي فقط
 settings.d_color=اللون: auto أو never أو always
 settings.d_show_drugs=أظهر إيموجي المخدرات
 settings.d_show_hate=أظهر إيموجي رموز الكراهية

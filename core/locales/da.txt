@@ -421,6 +421,7 @@ room.slow_off=langsom tilstand fra
 room.slow_on=langsom tilstand {dur}
 room.sub_only_off=kun for abonnenter fra
 room.sub_only_on=kun for abonnenter til
+settings.d_colon_list=hvad : listen starter med: emotes, emoji eller kun emoji
 settings.d_color=farve: auto, never eller always
 settings.d_show_drugs=vis emotes med stoffer
 settings.d_show_hate=vis emotes med hadsymboler

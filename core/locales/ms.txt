@@ -421,6 +421,7 @@ room.slow_off=mod perlahan mati
 room.slow_on=mod perlahan {dur}
 room.sub_only_off=sub sahaja mati
 room.sub_only_on=sub sahaja hidup
+settings.d_colon_list=apa yang mendahului senarai : — emote, emoji atau emoji sahaja
 settings.d_color=warna: auto, never atau always
 settings.d_show_drugs=tunjuk emote dadah
 settings.d_show_hate=tunjuk emote simbol kebencian

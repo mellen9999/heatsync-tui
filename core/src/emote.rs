@@ -8,7 +8,7 @@
 
 use serde::Deserialize;
 
-use crate::complete::{Alt, Ask, Ranked};
+use crate::complete::{Alt, Ask, ColonOrder, Ranked};
 use crate::law::{self, Index, Own, Platform, Ref, Room, RoomLists};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -564,7 +564,9 @@ impl EmoteSet {
             // an emoji stands with the exact name only when the `:` list lifts it (the law's emoji_exact)
             let lifted =
                 c.matched == law::BUCKET_EXACT && (c.tier != law::Tier::Emoji || ask.exact_emoji());
-            let first = lifted || c.tier == law::Tier::Room || jumped;
+            // "emoji first" keeps every emoji ahead of the emotes the people lead with
+            let led = ask.order() != ColonOrder::Emotes && c.tier == law::Tier::Emoji;
+            let first = lifted || led || c.tier == law::Tier::Room || jumped;
             if c.tier == law::Tier::Emoji {
                 // two names of one glyph are one row: the better ranked name labels it
                 let Some(g) = crate::shortcode::glyph(&c.emote.name)
@@ -664,8 +666,8 @@ impl EmoteSet {
             blocked: None,
             suggest_own: true,
             favorites: &[],
-            emoji_first: false,
-            emoji_only: false,
+            emoji_first: ask.order() == ColonOrder::Emoji,
+            emoji_only: ask.order() == ColonOrder::EmojiOnly,
             emoji_exact: ask.exact_emoji(),
             season,
             variants,
@@ -2175,15 +2177,54 @@ mod tests {
         let tab = set.offer_ask("skull", None, &[], None, Ask::ColonTab, None);
         assert_eq!(all(tab), ["skullWave", "\u{1F480}", "\u{2620}\u{FE0F}"]);
         // the `:` list: the emoji named exactly what was typed stands first
-        let list = set.offer_ask("skull", None, &[], None, Ask::ColonList, None);
+        let list = set.offer_ask(
+            "skull",
+            None,
+            &[],
+            None,
+            Ask::ColonList(Default::default()),
+            None,
+        );
         assert_eq!(list.first, ["\u{1F480}", "skullWave"]);
         assert!(list.glyphs.contains(&("\u{1F480}".into(), "skull".into())));
     }
 
     #[test]
+    fn the_colon_list_order_puts_every_emoji_first_or_leaves_the_emotes_out() {
+        let set = EmoteSet::from_list([e("skullWave"), e("kulaa")]);
+        let all = |r: Ranked| [r.first, r.rest].concat();
+        let list = |o| all(set.offer_ask("skull", None, &[], None, Ask::ColonList(o), None));
+        // emotes first (the default): the exact emoji lifts, the other waits behind the room's emote
+        assert_eq!(
+            list(ColonOrder::Emotes),
+            ["\u{1F480}", "skullWave", "\u{2620}\u{FE0F}"]
+        );
+        // emoji first: both emoji, then the emote
+        assert_eq!(
+            list(ColonOrder::Emoji),
+            ["\u{1F480}", "\u{2620}\u{FE0F}", "skullWave"]
+        );
+        // emoji only: no emote at all
+        assert_eq!(
+            list(ColonOrder::EmojiOnly),
+            ["\u{1F480}", "\u{2620}\u{FE0F}"]
+        );
+        // Tab never takes the order
+        let tab = set.offer_ask("skull", None, &[], None, Ask::ColonTab, None);
+        assert_eq!(all(tab), ["skullWave", "\u{1F480}", "\u{2620}\u{FE0F}"]);
+    }
+
+    #[test]
     fn two_names_of_one_glyph_are_one_row_labelled_by_the_better_name() {
         let set = EmoteSet::from_list([e("PogU")]);
-        let r = set.offer_ask("pog", None, &[], None, Ask::ColonList, None);
+        let r = set.offer_ask(
+            "pog",
+            None,
+            &[],
+            None,
+            Ask::ColonList(Default::default()),
+            None,
+        );
         let all = [r.first.clone(), r.rest.clone()].concat();
         assert_eq!(
             all.iter().filter(|g| *g == "\u{1F62E}").count(),

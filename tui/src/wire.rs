@@ -29,6 +29,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.zebra = cfg.zebra;
     app.tab_counter = cfg.tab_counter;
+    app.colon_order = cfg.colon_order;
     palette::set_readable(cfg.readable);
     colour::set_setting(cfg.color);
     app.alerts =
@@ -63,6 +64,7 @@ mod tests {
         a.people = Default::default();
         a.zebra = false;
         a.tab_counter = Default::default();
+        a.colon_order = Default::default();
         a.alerts = Default::default();
         // the one global: knock it down, and the config's `readable` (on by default) must put it back
         palette::set_readable(false);

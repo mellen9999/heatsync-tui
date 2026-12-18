@@ -421,6 +421,7 @@ room.slow_off=スローモード オフ
 room.slow_on=スローモード {dur}
 room.sub_only_off=サブ限定 オフ
 room.sub_only_on=サブ限定 オン
+settings.d_colon_list=: リストの先頭 — emote、emoji、emoji のみ
 settings.d_color=色: auto、never、always
 settings.d_show_drugs=薬物のエモートを表示
 settings.d_show_hate=ヘイトの象徴のエモートを表示

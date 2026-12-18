@@ -421,6 +421,7 @@ room.slow_off=lassú mód ki
 room.slow_on=lassú mód {dur}
 room.sub_only_off=sub-only ki
 room.sub_only_on=sub-only be
+settings.d_colon_list=mi vezeti a : listát: emote, emoji vagy csak emoji
 settings.d_color=szín: auto, never vagy always
 settings.d_show_drugs=drogos emote-ok mutatása
 settings.d_show_hate=gyűlöletszimbólumos emote-ok mutatása
