@@ -475,6 +475,7 @@ settings.d_show_violence=arată emoticoanele cu violență și sânge
 settings.n_color=auto urmează NO_COLOR · never: doar aldin, estompat și inversat · always: ignoră NO_COLOR
 slash.d_banreason=motive rapide de ban
 slash.d_category=răsfoiește live pe categorii: fără nume le listează, cu nume arată ce e live în ea
+slash.d_feedback=trimite heatsync o eroare sau o idee și votează altele: panoul de feedback în browser
 slash.d_only=o filă unită arată o singură platformă (fără: iar toate)
 slash.d_people=găsește profiluri heatsync după nume · enter deschide unul
 slash.d_registry=canalele unui streamer pe celelalte platforme, din registrul heatsync

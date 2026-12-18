@@ -475,6 +475,7 @@ settings.d_show_violence=zobrazovat emotikony s násilím a krví
 settings.n_color=auto se řídí NO_COLOR · never: jen tučné, tlumené a inverzní · always: NO_COLOR ignoruje
 slash.d_banreason=rychlé důvody banu
 slash.d_category=procházej živé podle kategorie: bez názvu je vypíše, s názvem ukáže, co v ní vysílá
+slash.d_feedback=pošli heatsync chybu nebo nápad a hlasuj o jiných: nástěnka zpětné vazby v prohlížeči
 slash.d_only=sloučená karta ukáže jen jednu platformu (bez ní: zase všechny)
 slash.d_people=najdi profily na heatsync podle jména · enter jeden otevře
 slash.d_registry=kanály streamera na ostatních platformách, z registru heatsync

@@ -475,6 +475,7 @@ settings.d_show_violence=emotes met geweld en bloed tonen
 settings.n_color=auto volgt NO_COLOR · never: alleen vet, gedimd en omgekeerd · always: negeert NO_COLOR
 slash.d_banreason=snelle ban-redenen
 slash.d_category=live bladeren per categorie: zonder naam de lijst, met naam wat er live in is
+slash.d_feedback=stuur heatsync een bug of idee en stem op andere: het feedbackbord in de browser
 slash.d_only=een samengevoegd tabblad toont één platform (zonder: weer alle)
 slash.d_people=zoek heatsync-profielen op naam · enter opent er een
 slash.d_registry=de kanalen van een streamer op de andere platforms, uit het heatsync-register

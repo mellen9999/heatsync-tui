@@ -475,6 +475,7 @@ settings.d_show_violence=폭력·유혈 이모트 보기
 settings.n_color=auto는 NO_COLOR를 따름 · never: 굵게·흐리게·반전만 · always: NO_COLOR를 무시
 slash.d_banreason=빠른 ban 사유
 slash.d_category=카테고리별 라이브: 이름 없으면 목록, 이름 주면 그 안의 라이브
+slash.d_feedback=heatsync에 버그나 아이디어를 보내고 다른 것에 투표: 브라우저의 피드백 게시판
 slash.d_only=합친 탭에서 한 플랫폼만 보기 (없으면 다시 전부)
 slash.d_people=이름으로 heatsync 프로필 찾기 · enter로 열기
 slash.d_registry=heatsync 등록부에서 스트리머의 다른 플랫폼 채널

@@ -1085,6 +1085,7 @@ slash.d_emote	d18bcd0a	89bfa082
 slash.d_emotes	4531ad39	3e3cfc44
 slash.d_exportsettings	14b8473b	1032df73
 slash.d_feed	6ec574e5	52877a3c
+slash.d_feedback	f8024e21	cd566b5b
 slash.d_follow	95ad8832	d5dedb5b
 slash.d_group	f4337e51	43726be9
 slash.d_help	6b857809	37123544

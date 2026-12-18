@@ -475,6 +475,7 @@ settings.d_show_violence=أظهر إيموجي العنف والدماء
 settings.n_color=auto يتبع NO_COLOR · never: غامق وخافت ومعكوس فقط · always: يتجاهل NO_COLOR
 slash.d_banreason=أسباب الحظر السريعة
 slash.d_category=تصفح البث المباشر حسب الفئة: بلا اسم يعرض الفئات، والاسم يعرض ما هو مباشر فيها
+slash.d_feedback=أرسل إلى heatsync خطأً أو فكرة وصوّت على غيرها: لوحة الملاحظات في المتصفح
 slash.d_only=لسان مدمج يعرض منصة واحدة فقط (بلا وسيط: الكل مجددًا)
 slash.d_people=ابحث عن ملفات heatsync بالاسم · إدخال يفتح أحدها
 slash.d_registry=قنوات الستريمر على المنصات الأخرى، من سجل heatsync

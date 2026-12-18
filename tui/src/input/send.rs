@@ -270,6 +270,13 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::tabonly::run(app, which.as_deref());
             return Flow::Continue;
         }
+        // the board takes reports and votes on the site: the terminal opens it (POST /api/feedback takes
+        // only the site's and the extension's reports)
+        slash::Cmd::Feedback => {
+            app.line.accept();
+            crate::input::open_link(app, "https://heatsync.org/feedback");
+            return Flow::Continue;
+        }
         slash::Cmd::Summary => {
             app.line.accept();
             crate::summary::run(app);

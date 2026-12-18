@@ -475,6 +475,7 @@ settings.d_show_violence=tampilkan emote kekerasan dan gore
 settings.n_color=auto mengikuti NO_COLOR · never: hanya tebal, redup, dan terbalik · always: mengabaikan NO_COLOR
 slash.d_banreason=alasan ban cepat
 slash.d_category=jelajahi live per kategori: tanpa nama menampilkan daftar, dengan nama menampilkan yang live di sana
+slash.d_feedback=kirim bug atau ide ke heatsync dan pilih yang lain: papan masukan di browser
 slash.d_only=tab gabungan hanya menampilkan satu platform (tanpa: semua lagi)
 slash.d_people=cari profil heatsync berdasarkan nama · enter membuka satu
 slash.d_registry=channel streamer di platform lain, dari registri heatsync

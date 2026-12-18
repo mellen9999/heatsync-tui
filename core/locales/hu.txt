@@ -475,6 +475,7 @@ settings.d_show_violence=erőszakos és véres emote-ok mutatása
 settings.n_color=az auto a NO_COLOR-t követi · never: csak félkövér, halvány és fordított · always: figyelmen kívül hagyja a NO_COLOR-t
 slash.d_banreason=gyors kitiltási okok
 slash.d_category=élő adások kategória szerint: név nélkül listázza, névvel azt, ami abban élő
+slash.d_feedback=küldj a heatsyncnek hibát vagy ötletet, és szavazz másokra: a visszajelzés-tábla a böngészőben
 slash.d_only=az egyesített fül csak egy platformot mutat (nélküle: újra mindet)
 slash.d_people=heatsync-profilok keresése név szerint · enter megnyit egyet
 slash.d_registry=a streamer csatornái a többi platformon, a heatsync nyilvántartásából

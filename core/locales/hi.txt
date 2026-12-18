@@ -475,6 +475,7 @@ settings.d_show_violence=हिंसा और खून वाले इमो
 settings.n_color=auto, NO_COLOR को मानता है · never: सिर्फ़ बोल्ड, धुंधला और उलटा · always: NO_COLOR को अनदेखा करता है
 slash.d_banreason=बैन के झटपट कारण
 slash.d_category=श्रेणी से लाइव देखें: बिना नाम सूची, नाम देने पर उसमें क्या लाइव है
+slash.d_feedback=heatsync को बग या आइडिया भेजें और दूसरों पर वोट करें: ब्राउज़र में फ़ीडबैक बोर्ड
 slash.d_only=मिला हुआ टैब केवल एक प्लेटफ़ॉर्म दिखाए (बिना: फिर सब)
 slash.d_people=नाम से heatsync प्रोफ़ाइल खोजें · enter एक खोलता है
 slash.d_registry=heatsync रजिस्ट्री से, दूसरे प्लेटफ़ॉर्म पर स्ट्रीमर के चैनल

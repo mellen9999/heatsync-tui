@@ -475,6 +475,7 @@ settings.d_show_violence=ipakita ang mga emote ng karahasan at dugo
 settings.n_color=sinusunod ng auto ang NO_COLOR · never: bold, malabo at baligtad lang · always: hindi pinapansin ang NO_COLOR
 slash.d_banreason=mabilisang dahilan ng ban
 slash.d_category=mag-browse ng live ayon sa kategorya: walang pangalan ay listahan, may pangalan ay kung ano ang live doon
+slash.d_feedback=magpadala sa heatsync ng bug o ideya at bumoto sa iba: ang feedback board sa browser
 slash.d_only=isang platform lang ang ipakita ng pinagsamang tab (wala: lahat ulit)
 slash.d_people=maghanap ng heatsync profile ayon sa pangalan · enter ang magbubukas
 slash.d_registry=mga channel ng streamer sa ibang platform, mula sa registry ng heatsync

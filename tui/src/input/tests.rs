@@ -417,6 +417,17 @@ mod send_tests {
     }
 
     #[test]
+    fn feedback_opens_the_board() {
+        let (mut a, _rx) = app();
+        type_line(&mut a, "/feedback");
+        assert_eq!(
+            crate::openurl::opened().last().map(String::as_str),
+            Some("https://heatsync.org/feedback")
+        );
+        assert_eq!(a.line.text(), "", "the command is taken, not sent");
+    }
+
+    #[test]
     fn a_multi_line_paste_lands_in_the_box_and_sends_nothing() {
         let (mut a, rx) = app();
         a.mode = InputMode::Insert;

@@ -475,6 +475,7 @@ settings.d_show_violence=แสดงอีโมตความรุนแร�
 settings.n_color=auto ทำตาม NO_COLOR · never: ตัวหนา ตัวจาง และสลับสีเท่านั้น · always: ไม่สนใจ NO_COLOR
 slash.d_banreason=เหตุผลแบนด่วน
 slash.d_category=ดูไลฟ์ตามหมวดหมู่: ไม่ใส่ชื่อจะแสดงรายการ ใส่ชื่อจะแสดงไลฟ์ในหมวดนั้น
+slash.d_feedback=ส่งบั๊กหรือไอเดียให้ heatsync และโหวตอันอื่น: บอร์ดฟีดแบ็กในเบราว์เซอร์
 slash.d_only=แท็บรวมแสดงแค่แพลตฟอร์มเดียว (ไม่ระบุ: กลับเป็นทั้งหมด)
 slash.d_people=หาโปรไฟล์ heatsync ตามชื่อ · enter เปิด
 slash.d_registry=ช่องของสตรีมเมอร์บนแพลตฟอร์มอื่น จากทะเบียนของ heatsync

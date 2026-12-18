@@ -475,6 +475,7 @@ settings.d_show_violence=הצג אימוטים של אלימות ודם
 settings.n_color=auto עוקב אחרי NO_COLOR · never: רק מודגש, עמום והפוך · always: מתעלם מ-NO_COLOR
 slash.d_banreason=סיבות חסימה מהירות
 slash.d_category=עיון בשידורים לפי קטגוריה: בלי שם מציג אותן, עם שם מציג מה משודר בה
+slash.d_feedback=שלח ל-heatsync באג או רעיון והצבע על אחרים: לוח המשוב בדפדפן
 slash.d_only=לשונית מאוחדת מציגה פלטפורמה אחת בלבד (בלי: שוב הכול)
 slash.d_people=מצא פרופילים ב-heatsync לפי שם · enter פותח אחד
 slash.d_registry=הערוצים של סטרימר בפלטפורמות האחרות, ממאגר heatsync

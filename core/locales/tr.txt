@@ -475,6 +475,7 @@ settings.d_show_violence=şiddet ve kan emote'larını göster
 settings.n_color=auto NO_COLOR'u izler · never: yalnızca kalın, soluk ve ters · always: NO_COLOR'u yok sayar
 slash.d_banreason=hızlı ban sebepleri
 slash.d_category=canlıyı kategoriye göre gez: adsız liste, adla o kategoride canlı olanlar
+slash.d_feedback=heatsync'e hata ya da fikir gönder, diğerlerine oy ver: tarayıcıda geri bildirim panosu
 slash.d_only=birleşik sekme tek platformu gösterir (boş: yine hepsi)
 slash.d_people=heatsync profillerini adla bul · enter birini açar
 slash.d_registry=bir yayıncının diğer platformlardaki kanalları, heatsync kaydından

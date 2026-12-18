@@ -475,6 +475,7 @@ settings.d_show_violence=показувати емоути з насильств
 settings.n_color=auto слідує NO_COLOR · never: лише жирний, тьмяний та інверсія · always: ігнорує NO_COLOR
 slash.d_banreason=швидкі причини бану
 slash.d_category=ефіри за категоріями: без назви список, з назвою хто в ній в ефірі
+slash.d_feedback=надішли heatsync баг чи ідею й голосуй за інші: дошка відгуків у браузері
 slash.d_only=об'єднана вкладка показує одну платформу (без неї: знову всі)
 slash.d_people=знайти профілі heatsync за ім'ям · enter відкриває
 slash.d_registry=канали стримера на інших платформах із реєстру heatsync

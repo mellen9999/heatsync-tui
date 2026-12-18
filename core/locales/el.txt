@@ -475,6 +475,7 @@ settings.d_show_violence=εμφάνιση emotes βίας και αίματος
 settings.n_color=το auto ακολουθεί το NO_COLOR · never: μόνο έντονα, αχνά και ανεστραμμένα · always: αγνοεί το NO_COLOR
 slash.d_banreason=γρήγοροι λόγοι για ban
 slash.d_category=περιήγηση ζωντανών ανά κατηγορία: χωρίς όνομα τις δείχνει, με όνομα δείχνει τι είναι ζωντανά εκεί
+slash.d_feedback=στείλε στο heatsync ένα σφάλμα ή μια ιδέα και ψήφισε άλλες: ο πίνακας σχολίων στον browser
 slash.d_only=μια ενωμένη καρτέλα δείχνει μόνο μία πλατφόρμα (χωρίς: πάλι όλες)
 slash.d_people=βρες προφίλ heatsync με όνομα · το enter ανοίγει ένα
 slash.d_registry=τα κανάλια ενός streamer στις άλλες πλατφόρμες, από το μητρώο του heatsync

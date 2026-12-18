@@ -475,6 +475,7 @@ settings.d_show_violence=visa emotes med våld och blod
 settings.n_color=auto följer NO_COLOR · never: bara fet, dämpad och omvänd · always: ignorerar NO_COLOR
 slash.d_banreason=snabba bannorsaker
 slash.d_category=bläddra live efter kategori: utan namn listas de, ett namn visar vad som är live i den
+slash.d_feedback=skicka en bugg eller idé till heatsync och rösta på andra: feedbacktavlan i webbläsaren
 slash.d_only=en sammanslagen flik visar bara en plattform (utan: alla igen)
 slash.d_people=hitta heatsync-profiler efter namn · enter öppnar en
 slash.d_registry=streamerns kanaler på de andra plattformarna, från heatsyncs register

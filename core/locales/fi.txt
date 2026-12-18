@@ -475,6 +475,7 @@ settings.d_show_violence=näytä väkivalta- ja verisyysemotet
 settings.n_color=auto noudattaa NO_COLOR · never: vain lihavointi, himmennys ja käänteinen · always: ohittaa NO_COLOR
 slash.d_banreason=porttikiellon pikasyyt
 slash.d_category=selaa liveä kategorioittain: ilman nimeä listaa ne, nimellä näyttää mitä siinä on livenä
+slash.d_feedback=lähetä heatsyncille bugi tai idea ja äänestä muita: palautetaulu selaimessa
 slash.d_only=yhdistetty välilehti näyttää vain yhden alustan (ilman: taas kaikki)
 slash.d_people=etsi heatsync-profiileja nimellä · enter avaa yhden
 slash.d_registry=striimaajan kanavat muilla alustoilla heatsyncin rekisteristä

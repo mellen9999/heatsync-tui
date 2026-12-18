@@ -475,6 +475,7 @@ settings.d_show_violence=mostrar emotes de violência e gore
 settings.n_color=auto segue NO_COLOR · never: só negrito, esmaecido e invertido · always: ignora NO_COLOR
 slash.d_banreason=motivos rápidos de ban
 slash.d_category=navegue ao vivo por categoria: sem nome lista todas, com nome mostra o que está ao vivo nela
+slash.d_feedback=mande ao heatsync um bug ou uma ideia e vote em outros: o mural de feedback no navegador
 slash.d_only=uma aba unida mostra só uma plataforma (sem nada: todas de novo)
 slash.d_people=ache perfis do heatsync pelo nome · enter abre um
 slash.d_registry=os canais de um streamer nas outras plataformas, do registro do heatsync

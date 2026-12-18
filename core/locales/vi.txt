@@ -475,6 +475,7 @@ settings.d_show_violence=hiện emote bạo lực và máu me
 settings.n_color=auto theo NO_COLOR · never: chỉ đậm, mờ và đảo màu · always: bỏ qua NO_COLOR
 slash.d_banreason=lý do ban nhanh
 slash.d_category=duyệt trực tiếp theo danh mục: không tên thì liệt kê, có tên thì hiện ai đang trực tiếp trong đó
+slash.d_feedback=gửi lỗi hoặc ý tưởng cho heatsync và bình chọn ý khác: bảng góp ý trong trình duyệt
 slash.d_only=tab gộp chỉ hiện một nền tảng (bỏ trống: hiện lại tất cả)
 slash.d_people=tìm hồ sơ heatsync theo tên · enter mở một hồ sơ
 slash.d_registry=các kênh của streamer trên nền tảng khác, từ sổ đăng ký của heatsync

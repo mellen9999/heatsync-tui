@@ -70,6 +70,8 @@ pub enum Cmd {
     Registry(Option<String>),
     /// `/summary`: this tab's stream stats.
     Summary,
+    /// `/feedback`: heatsync's feedback board, in the browser.
+    Feedback,
     /// `/w <user> <text>` — a twitch whisper through heatsync.
     Whisper(String, String),
     /// `/dm <user> <text>` — a heatsync direct message.
@@ -559,6 +561,7 @@ pub fn parse(input: &str) -> Cmd {
         "people" => Cmd::FindPeople(arg.unwrap_or("").trim().to_string()),
         "registry" => Cmd::Registry(arg.map(|a| a.trim().to_string())),
         "summary" | "stats" => Cmd::Summary,
+        "feedback" => Cmd::Feedback,
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1381,6 +1384,7 @@ mod tests {
         );
         assert_eq!(parse("/registry"), Cmd::Registry(None));
         assert_eq!(parse("/stats"), Cmd::Summary);
+        assert_eq!(parse("/feedback"), Cmd::Feedback);
         assert_eq!(
             parse("/category Just Chatting "),
             Cmd::Category(Some("Just Chatting".into()))

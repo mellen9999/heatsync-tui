@@ -475,6 +475,7 @@ settings.d_show_violence=显示暴力和血腥表情
 settings.n_color=auto 遵循 NO_COLOR · never：只用粗体、暗淡和反色 · always：忽略 NO_COLOR
 slash.d_banreason=快捷封禁理由
 slash.d_category=按分类浏览直播：不带名称列出分类，带名称列出该分类的直播
+slash.d_feedback=向 heatsync 提交 bug 或想法并为他人投票：浏览器中的反馈板
 slash.d_only=合并的标签页只显示一个平台（不填：恢复全部）
 slash.d_people=按名称查找 heatsync 用户 · enter 打开
 slash.d_registry=主播在其他平台的频道，来自 heatsync 登记册
