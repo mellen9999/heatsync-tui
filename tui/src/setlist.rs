@@ -1,6 +1,7 @@
 //! `/sets`: your saved emote sets over the chat, the star shown on each. j/k move, ctrl-d/ctrl-u half
 //! pages, g/G ends, `*` stars or unstars the set under the cursor (the server flips it and says the new
-//! state), esc or q closes. starred sets sit first, the rest in the order the server gave.
+//! state), `d` then `d` again deletes it (the first asks, any other key keeps it, as the site asks twice),
+//! esc or q closes. starred sets sit first, the rest in the order the server gave.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use heatsync_core::emotesets::Set;
@@ -15,16 +16,26 @@ pub enum Action {
     Close,
     /// `*`: flip the star of this set.
     Star(u64),
+    /// `d` once: say what a second `d` would delete.
+    AskDelete(u64),
+    /// `d` again on the same set: delete it.
+    Delete(u64),
 }
 
 pub struct SetList {
     sets: Vec<Set>,
     cursor: usize,
+    /// the set a first `d` asked about; any other key puts it down.
+    asked: Option<u64>,
 }
 
 impl SetList {
     pub fn new(sets: Vec<Set>) -> SetList {
-        SetList { sets, cursor: 0 }
+        SetList {
+            sets,
+            cursor: 0,
+            asked: None,
+        }
     }
 
     /// the star on one set is what the server said now: it moves to its place, the cursor goes with it.
@@ -49,6 +60,13 @@ impl SetList {
         self.cursor = to;
     }
 
+    /// the server deleted this set: the row goes, the cursor stays on the place it was.
+    pub fn remove(&mut self, id: u64) {
+        self.sets.retain(|s| s.id != id);
+        self.asked = None;
+        self.cursor = self.cursor.min(self.sets.len().saturating_sub(1));
+    }
+
     pub fn name_of(&self, id: u64) -> Option<&str> {
         self.sets
             .iter()
@@ -66,6 +84,18 @@ impl SetList {
     pub fn key(&mut self, k: KeyEvent, half: usize) -> Action {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let end = self.sets.len().saturating_sub(1);
+        // a delete is asked once and done on the second `d` on the same set; anything else is a no
+        let asked = self.asked.take();
+        if k.code == KeyCode::Char('d') && !ctrl {
+            if let Some(s) = self.sets.get(self.cursor) {
+                if asked == Some(s.id) {
+                    return Action::Delete(s.id);
+                }
+                self.asked = Some(s.id);
+                return Action::AskDelete(s.id);
+            }
+            return Action::None;
+        }
         match k.code {
             KeyCode::Esc | KeyCode::Char('q') => return Action::Close,
             KeyCode::Char('j') | KeyCode::Down => self.step(1),
@@ -164,6 +194,45 @@ mod tests {
             SetList::new(vec![]).key(KeyEvent::new(KeyCode::Char('*'), KeyModifiers::NONE), 4),
             Action::None
         ));
+    }
+
+    #[test]
+    fn d_asks_and_a_second_d_on_the_same_set_deletes_it_and_any_other_key_keeps_it() {
+        let mut l = SetList::new(vec![set(7, "a", true), set(3, "b", false)]);
+        assert!(matches!(press(&mut l, 'd'), Action::AskDelete(7)));
+        assert!(matches!(press(&mut l, 'd'), Action::Delete(7)));
+        // a key between puts the question down
+        assert!(matches!(press(&mut l, 'd'), Action::AskDelete(7)));
+        assert!(matches!(press(&mut l, 'j'), Action::None));
+        assert!(matches!(press(&mut l, 'd'), Action::AskDelete(3)));
+        // the cursor moved to another set: the second d asks about that one, never deletes the first
+        assert!(matches!(press(&mut l, 'k'), Action::None));
+        assert!(matches!(press(&mut l, 'd'), Action::AskDelete(7)));
+        // esc closes and asks nothing; ctrl-d is a half page, never a delete
+        let ctrl_d = KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL);
+        assert!(matches!(l.key(ctrl_d, 4), Action::None));
+        assert!(matches!(press(&mut l, 'd'), Action::AskDelete(_)));
+        assert!(matches!(
+            SetList::new(vec![]).key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE), 4),
+            Action::None
+        ));
+    }
+
+    #[test]
+    fn a_delete_takes_the_row_and_keeps_the_cursor_on_a_row() {
+        let mut l = SetList::new(vec![
+            set(7, "a", true),
+            set(3, "b", false),
+            set(1, "c", false),
+        ]);
+        press(&mut l, 'G');
+        l.remove(1);
+        assert_eq!(l.sets.iter().map(|s| s.id).collect::<Vec<_>>(), [7, 3]);
+        assert_eq!(l.cursor, 1);
+        l.remove(99);
+        l.remove(3);
+        l.remove(7);
+        assert_eq!((l.sets.len(), l.cursor), (0, 0));
     }
 
     #[test]

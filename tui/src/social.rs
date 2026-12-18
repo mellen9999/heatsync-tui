@@ -96,6 +96,14 @@ pub(crate) enum Msg {
     Saved(social::SavedPage),
     /// your saved emote sets, from the list route: open the list.
     Sets(Vec<heatsync_core::emotesets::Set>),
+    /// your current emotes were kept as a set (`existed` = that name was already saved, nothing new).
+    SetSaved {
+        name: String,
+        emotes: u64,
+        existed: bool,
+    },
+    /// the server deleted this set.
+    SetGone(u64),
     /// the star on one set is what the server said now.
     Starred {
         id: u64,

@@ -15,11 +15,16 @@ use crate::social::{fail, Msg};
 use crate::talk;
 
 impl Client {
-    /// one set call: the answer on a 200, or the words for why not. a 404 is an older server (the star route's
-    /// own "not yours" is a 404 too, and says the same nothing: the list was just read from the same account).
-    fn set_call(&self, method: &str, path: &str) -> Result<Value, String> {
-        match self.call(method, path, None)? {
+    /// one set call: the answer on a 200, or the words for why not. a 404 on a read or a star is an older server
+    /// (the star route's own "not yours" is a 404 too, and says the same nothing: the list was just read from the
+    /// same account); on a delete it is a set that is not there, which is what was asked for; on a save it is words.
+    fn set_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+        match self.call(method, path, body)? {
             (200, v) => Ok(v),
+            // a delete that finds nothing has the end it was asked for: the set is not there
+            (404, _) if method == "DELETE" => Ok(serde_json::json!({ "success": true })),
+            // a save is never silent: a server with no such route says so in words
+            (404, _) if method == "POST" => Err(fail(self.base(), 404, &Value::Null, false)),
             (404, _) => Err(String::new()),
             (st, v) => Err(fail(self.base(), st, &v, false)),
         }
@@ -32,7 +37,7 @@ pub(crate) fn open(app: &mut App) {
         app.status = Some(tr("input.talk_no_login").into());
         return;
     };
-    talk::spawn(app, c, |c| match c.set_call("GET", es::LIST_PATH) {
+    talk::spawn(app, c, |c| match c.set_call("GET", es::LIST_PATH, None) {
         Ok(v) => Msg::Sets(es::parse(&v)),
         Err(e) => Msg::Say(e),
     });
@@ -57,13 +62,30 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
             app.special.sets = None;
             app.mode = InputMode::Normal;
         }
+        Action::AskDelete(id) => {
+            let name = l.name_of(id).unwrap_or_default().to_string();
+            app.status = Some(trf("sets.ask_delete", &[("name", &name)]));
+        }
+        Action::Delete(id) => {
+            let Some(c) = talk::client(app) else {
+                app.status = Some(tr("input.talk_no_login").into());
+                return;
+            };
+            app.status = None;
+            talk::spawn(app, c, move |c| {
+                match c.set_call("DELETE", &es::delete_path(id), None) {
+                    Ok(_) => Msg::SetGone(id),
+                    Err(e) => Msg::Say(e),
+                }
+            });
+        }
         Action::Star(id) => {
             let Some(c) = talk::client(app) else {
                 app.status = Some(tr("input.talk_no_login").into());
                 return;
             };
             talk::spawn(app, c, move |c| {
-                match c.set_call("PUT", &es::star_path(id)) {
+                match c.set_call("PUT", &es::star_path(id), None) {
                     Ok(v) => match es::starred(&v) {
                         Some(starred) => Msg::Starred { id, starred },
                         None => Msg::Say(tr("hsauth.err_odd_answer").into()),
@@ -73,6 +95,47 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
             });
         }
     }
+}
+
+/// `/sets save <name>`: keep your current emotes as a set; the answer says how many, or that the name was
+/// already saved.
+pub(crate) fn save(app: &mut App, name: String) {
+    let Some(c) = talk::client(app) else {
+        app.status = Some(tr("input.talk_no_login").into());
+        return;
+    };
+    talk::spawn(app, c, move |c| {
+        match c.set_call("POST", es::SAVE_PATH, Some(es::save_body(&name))) {
+            Ok(v) => match es::saved(&v) {
+                Some((emotes, existed)) => Msg::SetSaved {
+                    name,
+                    emotes,
+                    existed,
+                },
+                None => Msg::Say(tr("hsauth.err_odd_answer").into()),
+            },
+            Err(e) => Msg::Say(e),
+        }
+    });
+}
+
+/// a set was saved (or was already).
+pub(crate) fn saved(app: &mut App, name: &str, emotes: u64, existed: bool) {
+    app.status = Some(if existed {
+        trf("sets.saved_again", &[("name", name)])
+    } else {
+        trf("sets.saved", &[("name", name), ("n", &emotes.to_string())])
+    });
+}
+
+/// the server deleted a set: its row goes from the open list.
+pub(crate) fn gone(app: &mut App, id: u64) {
+    let Some(l) = &mut app.special.sets else {
+        return;
+    };
+    let name = l.name_of(id).unwrap_or_default().to_string();
+    l.remove(id);
+    app.status = Some(trf("sets.deleted", &[("name", &name)]));
 }
 
 /// the server said what the star is now.
@@ -173,6 +236,117 @@ mod tests {
         assert_ne!(a.mode, InputMode::Sets);
         a.hs = None;
         open(&mut a);
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+    }
+
+    #[test]
+    fn d_asks_and_a_second_d_deletes_the_set_and_the_row_goes() {
+        let f = Fake::new(vec![list(), ok(json!({"success": true}))]);
+        let mut a = on_a_post(&f, false);
+        open(&mut a);
+        said(&mut a);
+        press(&mut a, 'd');
+        assert_eq!(
+            a.status.as_deref(),
+            Some(trf("sets.ask_delete", &[("name", "keepers")]).as_str())
+        );
+        assert_eq!(seen(&f).len(), 1, "the first d only asks");
+        press(&mut a, 'd');
+        assert_eq!(said(&mut a), trf("sets.deleted", &[("name", "keepers")]));
+        let s = seen(&f);
+        assert_eq!(
+            (s[1].0.as_str(), s[1].1.as_str()),
+            ("DELETE", "/api/cli/emotes/sets/7")
+        );
+        assert_eq!(
+            a.mode,
+            InputMode::Sets,
+            "the list stays open on what is left"
+        );
+        let rows = a.special.sets.as_ref().unwrap().lines(40, 10);
+        assert_eq!(rows.len(), 2, "the header and the one set left");
+    }
+
+    #[test]
+    fn a_key_between_the_two_ds_keeps_the_set() {
+        let f = Fake::new(vec![list()]);
+        let mut a = on_a_post(&f, false);
+        open(&mut a);
+        said(&mut a);
+        press(&mut a, 'd');
+        press(&mut a, 'j');
+        press(&mut a, 'd');
+        assert_eq!(seen(&f).len(), 1, "nothing was sent");
+        assert_eq!(
+            a.status.as_deref(),
+            Some(trf("sets.ask_delete", &[("name", "old")]).as_str()),
+            "the second d asked about the set now under the cursor"
+        );
+    }
+
+    #[test]
+    fn a_set_the_server_does_not_have_is_gone_all_the_same_and_a_refusal_is_in_words() {
+        let f = Fake::new(vec![
+            list(),
+            Ok((404, json!({"error": "Set not found"}))),
+            Ok((
+                403,
+                json!({"error": "no", "error_code": "scope_missing", "scope": "account"}),
+            )),
+        ]);
+        let mut a = on_a_post(&f, false);
+        open(&mut a);
+        said(&mut a);
+        press(&mut a, 'd');
+        press(&mut a, 'd');
+        assert_eq!(said(&mut a), trf("sets.deleted", &[("name", "keepers")]));
+        press(&mut a, 'd');
+        press(&mut a, 'd');
+        assert_eq!(said(&mut a), tr("input.social_no_read_scope"));
+        assert_eq!(
+            a.special.sets.as_ref().unwrap().lines(40, 10).len(),
+            2,
+            "a refusal keeps the set"
+        );
+    }
+
+    #[test]
+    fn save_keeps_your_emotes_under_the_name_and_says_how_many_or_that_it_was_there() {
+        let f = Fake::new(vec![
+            ok(json!({"success": true, "id": 9, "emoteCount": 12})),
+            ok(json!({"success": true, "id": 9, "alreadyExists": true})),
+            Ok((404, json!({"error": "NOT_FOUND"}))),
+            Ok((
+                403,
+                json!({"error": "no", "error_code": "scope_missing", "scope": "account"}),
+            )),
+        ]);
+        let mut a = on_a_post(&f, false);
+        save(&mut a, "my pogs".into());
+        assert_eq!(
+            said(&mut a),
+            trf("sets.saved", &[("name", "my pogs"), ("n", "12")])
+        );
+        save(&mut a, "my pogs".into());
+        assert_eq!(
+            said(&mut a),
+            trf("sets.saved_again", &[("name", "my pogs")])
+        );
+        save(&mut a, "x".into());
+        assert!(!said(&mut a).is_empty(), "an older server is never silent");
+        save(&mut a, "x".into());
+        assert_eq!(said(&mut a), tr("input.social_no_read_scope"));
+        let s = seen(&f);
+        assert_eq!(
+            (s[0].0.as_str(), s[0].1.as_str(), s[0].2.clone()),
+            (
+                "POST",
+                "/api/cli/emotes/sets",
+                Some(json!({"name": "my pogs", "sourceType": "snapshot"}))
+            )
+        );
+        a.hs = None;
+        save(&mut a, "x".into());
         assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
     }
 

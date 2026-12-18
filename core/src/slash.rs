@@ -66,6 +66,8 @@ pub enum Cmd {
     Saved(bool),
     /// `/sets` — your saved emote sets, with the star on each.
     Sets,
+    /// `/sets save <name>` — keep your current emotes as a set of that name (1 to 100 characters).
+    SetSave(String),
     /// `/tags [follow|unfollow <tag>]` — the tags you follow, or follow / unfollow one.
     Tags(TagCmd),
     /// `/quote <post> <words>` — post to the feed with another post quoted under it.
@@ -472,7 +474,14 @@ pub fn parse(input: &str) -> Cmd {
         },
         "sets" => match arg {
             None => Cmd::Sets,
-            Some(_) => Cmd::Usage(crate::i18n::tr("slash.usage_sets")),
+            Some(a) => {
+                let (verb, name) = a.split_once(char::is_whitespace).unwrap_or((a, ""));
+                let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
+                match crate::emotesets::set_name(&name) {
+                    Some(n) if verb.eq_ignore_ascii_case("save") => Cmd::SetSave(n),
+                    _ => Cmd::Usage(crate::i18n::tr("slash.usage_sets")),
+                }
+            }
         },
         "tags" => {
             let mut w = arg.unwrap_or_default().split_whitespace();
@@ -667,6 +676,18 @@ mod tests {
         assert_eq!(parse("/saved More"), Cmd::Saved(true));
         assert_eq!(parse("/sets"), Cmd::Sets);
         assert!(matches!(parse("/sets 7"), Cmd::Usage(_)));
+        assert_eq!(
+            parse("/sets save  my  pogs "),
+            Cmd::SetSave("my pogs".into())
+        );
+        assert_eq!(parse("/sets SAVE x"), Cmd::SetSave("x".into()));
+        for bad in ["/sets save", "/sets save ", "/sets keep x"] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
+        assert!(matches!(
+            parse(&format!("/sets save {}", "x".repeat(101))),
+            Cmd::Usage(_)
+        ));
         assert_eq!(parse("/tags"), Cmd::Tags(TagCmd::List));
         assert_eq!(
             parse("/tags follow #Linux"),

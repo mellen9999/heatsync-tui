@@ -825,8 +825,12 @@ send.fan_refused	6e5e4493	feb7308b
 send.fan_sent	0c5b02eb	bcaa9c28
 send.held_lapsed	16beb23f	19764297
 send.held_through	17f4fa7e	761af5e5
+sets.ask_delete	2738e8a4	e611610a
+sets.deleted	517acf73	a0312228
 sets.empty	b5e3e63c	be51465d
 sets.head	2a56fa20	4912ab34
+sets.saved	cfab960d	517b1c62
+sets.saved_again	5de3fa13	f9a8a1d9
 sets.starred	a6f8bef5	af5538eb
 sets.unstarred	70e2a642	e6f8ef3c
 settings.bad	2bf25b0e	92e9c9c4
@@ -947,7 +951,7 @@ slash.d_re	5dca44ad	37006447
 slash.d_react	d481ae09	78296300
 slash.d_report	541386ee	359a89e1
 slash.d_saved	4a7f2ec1	c7a7d37e
-slash.d_sets	8a177ec9	84f22b43
+slash.d_sets	07eac408	a15911f2
 slash.d_sharelayout	596b0d36	b86d14cc
 slash.d_shrug	80082c4e	c53542c8
 slash.d_streamer	5ff0e428	fbc95aa8
@@ -989,7 +993,7 @@ slash.usage_re	83acf525	69756020
 slash.usage_react	79c952bf	e2a9c0b7
 slash.usage_report	b381c180	2ff9a5c4
 slash.usage_saved	75d175cd	8d3bae5d
-slash.usage_sets	59b3df5a	c2335e8b
+slash.usage_sets	7185df71	606a4fc0
 slash.usage_tags	dec58885	48413160
 slash.usage_unblock	554cc673	42d542a6
 slash.usage_unfollow	a838c6d8	5c6fe0e5

@@ -443,6 +443,12 @@ pub(crate) fn drain(app: &mut App) {
             Msg::Tags(tags) => crate::tagact::show(app, tags),
             Msg::Sets(sets) => crate::setact::show(app, sets),
             Msg::Starred { id, starred } => crate::setact::starred(app, id, starred),
+            Msg::SetSaved {
+                name,
+                emotes,
+                existed,
+            } => crate::setact::saved(app, &name, emotes, existed),
+            Msg::SetGone(id) => crate::setact::gone(app, id),
             Msg::Thread {
                 person,
                 thread,
