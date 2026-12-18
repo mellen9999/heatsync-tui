@@ -116,8 +116,8 @@ pub(crate) fn room_of(m: &Message) -> String {
         .unwrap_or_default()
 }
 
-/// focus the open tab of `m`'s room, or say it is not open.
-pub(crate) fn jump(app: &mut App, m: &Message) {
+/// focus the open tab of `m`'s room, or say it is not open. the index of that tab when it is.
+pub(crate) fn jump(app: &mut App, m: &Message) -> Option<usize> {
     let chan = room_of(m);
     match app
         .channels
@@ -127,8 +127,48 @@ pub(crate) fn jump(app: &mut App, m: &Message) {
         Some(i) => {
             app.focus = i;
             app.mode = crate::app::InputMode::Normal;
+            Some(i)
         }
-        None => app.status = Some(trf("special.not_open", &[("chan", &chan)])),
+        None => {
+            app.status = Some(trf("special.not_open", &[("chan", &chan)]));
+            None
+        }
+    }
+}
+
+/// where a mention's line is in its room's tab, newest first: by the platform's id when the mention kept
+/// one, else by who said it and what, as the mention shows them. a line the filters hide is not one the
+/// cursor can stand on.
+fn find_line(ch: &heatsync_core::Channel, m: &Message) -> Option<usize> {
+    let same = |x: &Message| {
+        x.platform == m.platform
+            && if m.extra.source_id.is_empty() {
+                x.user.eq_ignore_ascii_case(&m.user) && x.text == m.text
+            } else {
+                x.id.as_deref() == Some(m.extra.source_id.as_str())
+            }
+    };
+    ch.messages
+        .iter()
+        .rposition(same)
+        .filter(|&i| !heatsync_core::filter::hidden(&ch.messages[i]))
+}
+
+/// enter on a mention: the room's tab, with the message cursor on the line that pinged you when the tab
+/// still holds it. when it does not (it is older than what the tab keeps, or a filter hides it) the room
+/// opens at its newest line and the status says so.
+pub(crate) fn jump_to_line(app: &mut App, m: &Message) {
+    let Some(i) = jump(app, m) else {
+        return;
+    };
+    let ch = &app.channels[i];
+    match find_line(ch, m) {
+        Some(at) => {
+            app.cursor = heatsync_core::scroll::abs_of(ch.seq, ch.messages.len(), at);
+            app.mode = crate::app::InputMode::Cursor;
+            app.status = None;
+        }
+        None => app.status = Some(trf("special.line_gone", &[("chan", &room_of(m))])),
     }
 }
 

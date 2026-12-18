@@ -418,6 +418,7 @@ special.hidden=dold
 special.login_ended=din inloggning har tagit slut — kör `heatsync-tui login` igen; du läser som gäst
 special.no_mentions=inga omnämnanden än
 special.not_open=inte öppen: {chan}
+special.line_gone=den raden finns inte kvar i {chan}
 special.read_only={tab} är skrivskyddad — öppna en kanal för att chatta
 special.relogin=kör `heatsync-tui login` igen för att få whispers, dm och omnämnanden
 special.say_who=säg till vem: /w <user> <msg> eller /dm <user> <msg> — eller r på en rad
@@ -587,7 +588,7 @@ runs.many_timed_out_or_banned={n} personer fick timeout eller ban
 runs.one_banned=1 person bannad
 runs.one_timed_out=1 person fick timeout
 runs.one_timed_out_or_banned=1 person fick timeout eller ban
-keys.run=i meddelandemarkören öppnar enter en hopfälld rad av timeouts eller bans (igen = stänger)
+keys.run=i meddelandemarkören öppnar enter en hopfälld rad av timeouts eller bans (igen = stänger); på ett omnämnande går den till den raden i dess rum
 chain.footer=svarstråd · t eller esc går tillbaka · r svarar
 chain.no_thread=ingen tråd på den raden
 chain.cant_thread=den raden kan inte bli en tråd

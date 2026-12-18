@@ -441,6 +441,9 @@ pub struct Extra {
     /// the room this line came from (its channel on `Message::platform`); empty
     /// when unknown. a merged tab reads each row against its own room's emotes.
     pub channel: String,
+    /// the platform's id of the line this row repeats from a room (a mention's), empty when it keeps none:
+    /// what finds the line again in the room's own tab.
+    pub source_id: String,
     /// a line this app says about itself (a confirmation, a refusal), not something that
     /// happened on a platform: it wears no platform mark, in a merged tab or anywhere.
     pub local: bool,

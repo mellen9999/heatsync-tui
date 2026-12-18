@@ -140,9 +140,11 @@ fn mention_msg(m: &Mention) -> Message {
     if !m.channel.is_empty() {
         tags.push(Tag::new(&format!("[{}]", m.channel), TagKind::Origin));
     }
-    row(
+    let mut row = row(
         m.platform, &m.user, &m.color, &m.text, tags, 0.0, None, None,
-    )
+    );
+    row.extra.source_id = m.id.clone().unwrap_or_default();
+    row
 }
 
 /// a followed-channel event as a dim `[chan]` row (the channel's colour when known).
@@ -757,7 +759,11 @@ pub(crate) fn enter(app: &mut App) {
         app.status = Some(tr(key).into());
         return;
     };
-    crate::modtab::jump(app, &m);
+    if kind == TabKind::Mentions && m.note.is_none() {
+        crate::modtab::jump_to_line(app, &m);
+    } else {
+        crate::modtab::jump(app, &m);
+    }
 }
 
 /// text composed on a virtual tab. the feed takes posts (a reply when `r`

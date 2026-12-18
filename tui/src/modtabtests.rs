@@ -267,3 +267,133 @@ fn every_row_shows_its_clock_time_whatever_the_timestamps_setting() {
     a.channels[a.focus].deliver(line);
     assert!(!drawn(&a).contains(&crate::clock::label(h, m, false)));
 }
+
+// ---- enter on a mention: the line in its room ----
+
+use crate::mentions::Mention;
+use heatsync_core::scroll;
+
+fn said_in_xqc(a: &mut App, id: Option<&str>, user: &str, text: &str) {
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", user, text, 1);
+    m.extra.send = None;
+    m.id = id.map(str::to_string);
+    a.channels[0].record(m, 1);
+}
+
+fn pinged(id: Option<&str>, user: &str, text: &str) -> Mention {
+    Mention {
+        platform: Platform::Twitch,
+        channel: "xqc".into(),
+        user: user.into(),
+        color: None,
+        text: text.into(),
+        id: id.map(str::to_string),
+        at: 0,
+    }
+}
+
+/// the mentions tab, focused, holding these.
+fn on_mentions(a: &mut App, ms: Vec<Mention>) {
+    special::add(a, TabKind::Mentions);
+    for m in ms {
+        special::mention(a, m, false);
+    }
+    a.focus = special::find(a, TabKind::Mentions).unwrap();
+}
+
+/// the text of the line the message cursor stands on.
+fn under_cursor(a: &App) -> String {
+    let ch = &a.channels[a.focus];
+    let i = scroll::index_of(ch.seq, ch.messages.len(), a.cursor).expect("a cursor on a held line");
+    ch.messages[i].text.clone()
+}
+
+#[test]
+fn enter_on_a_mention_lands_the_cursor_on_the_line_by_its_id() {
+    let mut a = app();
+    said_in_xqc(&mut a, Some("m1"), "bob", "hey me");
+    said_in_xqc(&mut a, Some("m2"), "bob", "hey me");
+    for i in 0..20 {
+        said_in_xqc(&mut a, Some(&format!("x{i}")), "al", "filler");
+    }
+    // the older of two identical lines pinged: the id says which
+    on_mentions(&mut a, vec![pinged(Some("m1"), "bob", "hey me")]);
+    special::enter(&mut a);
+    assert_eq!(a.channels[a.focus].name, "xqc");
+    assert_eq!(a.mode, InputMode::Cursor);
+    let ch = &a.channels[a.focus];
+    let at = scroll::index_of(ch.seq, ch.messages.len(), a.cursor).unwrap();
+    assert_eq!(ch.messages[at].id.as_deref(), Some("m1"));
+    assert!(a.status.is_none());
+}
+
+#[test]
+fn a_mention_with_no_id_finds_its_line_by_who_and_what_newest_first() {
+    let mut a = app();
+    said_in_xqc(&mut a, None, "bob", "hey me");
+    said_in_xqc(&mut a, None, "al", "something else");
+    said_in_xqc(&mut a, None, "Bob", "hey me");
+    on_mentions(&mut a, vec![pinged(None, "bob", "hey me")]);
+    special::enter(&mut a);
+    assert_eq!(a.mode, InputMode::Cursor);
+    let ch = &a.channels[a.focus];
+    let at = scroll::index_of(ch.seq, ch.messages.len(), a.cursor).unwrap();
+    assert_eq!(at, 2, "the newest of the two");
+    assert_eq!(under_cursor(&a), "hey me");
+}
+
+#[test]
+fn a_line_the_room_no_longer_holds_opens_the_room_and_says_so() {
+    let mut a = app();
+    said_in_xqc(&mut a, Some("m9"), "al", "hello");
+    on_mentions(&mut a, vec![pinged(Some("gone"), "bob", "hey me")]);
+    special::enter(&mut a);
+    assert_eq!(a.channels[a.focus].name, "xqc", "the room is open");
+    assert_eq!(
+        a.mode,
+        InputMode::Normal,
+        "no cursor on a line that is not there"
+    );
+    assert_eq!(
+        a.status.as_deref(),
+        Some(trf("special.line_gone", &[("chan", "xqc")]).as_str())
+    );
+}
+
+#[test]
+fn in_the_cursor_enter_takes_the_row_under_it_not_the_newest() {
+    let mut a = app();
+    said_in_xqc(&mut a, Some("m1"), "bob", "first ping");
+    said_in_xqc(&mut a, Some("m2"), "al", "second ping");
+    on_mentions(
+        &mut a,
+        vec![
+            pinged(Some("m1"), "bob", "first ping"),
+            pinged(Some("m2"), "al", "second ping"),
+        ],
+    );
+    let tab = a.focus;
+    a.mode = InputMode::Normal;
+    let key = |a: &mut App, c: char| {
+        crate::input::handle_key(
+            a,
+            crossterm::event::KeyEvent::new(
+                crossterm::event::KeyCode::Char(c),
+                crossterm::event::KeyModifiers::NONE,
+            ),
+        )
+    };
+    key(&mut a, 'v');
+    key(&mut a, 'k');
+    assert_eq!(under_cursor(&a), "first ping");
+    crate::input::handle_key(
+        &mut a,
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Enter,
+            crossterm::event::KeyModifiers::NONE,
+        ),
+    );
+    assert_ne!(a.focus, tab, "went to the room");
+    assert_eq!(a.mode, InputMode::Cursor);
+    assert_eq!(under_cursor(&a), "first ping");
+}
