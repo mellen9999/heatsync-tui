@@ -68,6 +68,8 @@ pub(crate) enum InputMode {
     Sets,
     /// `w` on the whispers tab: your conversations, to open one (convos.rs).
     Convos,
+    /// ctrl+k: the archive search (archive.rs).
+    Archive,
 }
 
 /// a fetched pin for (platform, channel); `None` = the channel has none.
@@ -253,6 +255,8 @@ pub(crate) struct App {
     pub(crate) thread: Option<String>,
     /// the open user card (card.rs).
     pub(crate) card: Option<crate::card::Card>,
+    /// ctrl+k: the archive search, and a room's log opened from it (archive.rs, userlog.rs).
+    pub(crate) archive: Option<crate::userlog::Log>,
     /// the chat search: what was typed, and where the view was before.
     pub(crate) search: crate::find::Search,
     /// whole messages the chat pane held at the last draw — one page for pgup/pgdn.

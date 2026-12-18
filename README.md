@@ -139,7 +139,7 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `o` — pick a live channel · `x` closes this tab
 - `m` — manage your channels
 - `s` — settings: every option in one list, changed with enter and saved in the config
-- `/` — search this chat
+- `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
 - `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
 - `v` — message cursor: reply, copy, follow, mute, block, whisper, dm or @mention the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu
 - `q` — quit

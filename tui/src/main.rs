@@ -11,6 +11,7 @@ mod adult;
 mod alert;
 mod anon;
 mod app;
+mod archive;
 mod badgepics;
 mod card;
 mod copyto;
@@ -528,6 +529,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             search: Default::default(),
             thread: None,
             card: None,
+            archive: None,
             special: special::State::new(false),
             solo: None,
             unlinked: Default::default(),
@@ -885,6 +887,7 @@ fn build_live(
         search: Default::default(),
         thread: None,
         card: None,
+        archive: None,
         special: special::State::new(ws_cli),
         solo: None,
         unlinked: Default::default(),

@@ -1027,6 +1027,7 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
     app.previews.pump(app.alerts.streamer);
     app.badges.pump();
     crate::card::pump(app);
+    crate::archive::pump(app);
     let news = app.update.pump();
     let pics = if let Some(store) = &mut app.store {
         store.pump()

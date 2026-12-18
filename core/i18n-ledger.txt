@@ -25,6 +25,14 @@ alert.try_yes	2d5600f4	5ed4460f
 alert.usage	3ea66d76	896b425e
 alert.went_live	c85bd1a1	4f64fbf2
 alert.whispered	fc4e0f33	19ae9193
+archive.around	3b36bbc9	f309d0b2
+archive.around_none	c74cfe22	3446cbb1
+archive.failed	a7c71196	82f7890f
+archive.h_all	d9bd464c	16552b3d
+archive.h_room	921f10c4	9bec9349
+archive.in_room	7ac3aeba	5e612c72
+archive.title	1b927490	07f5829d
+archive.type	6e8a5697	540c61cf
 backup.bad_value	f5a82c2b	11dad91c
 backup.bad_version	9d49b693	667de160
 backup.demo	555383e0	3453c688
@@ -215,6 +223,7 @@ draw.hint_merged	d4a37048	65b39f16
 draw.hint_modlog	b4dcaef8	5ab92d50
 draw.hint_whispers	26b0e44f	e8e82500
 draw.manage_empty	717bc3c2	c8cd6b70
+draw.mode_archive	98fe03c5	c418a9ba
 draw.mode_convos	7550b62f	db9c77c3
 draw.mode_edit	5be7d591	d34b97ce
 draw.mode_emotes	a59d2910	b569dcbd
@@ -505,6 +514,7 @@ inventory.undo_failed	2776c2b7	ebb390cb
 inventory.undone	56a75cc7	705f1bd2
 inventory.undone_bulk	4613df35	93c6e048
 inventory.undone_plain	cd3071e6	ef3b6539
+keys.archive	c729844f	94807525
 keys.bell	bf4bde25	308f875b
 keys.big	e743c37a	762de9d6
 keys.card	40c7500d	782636b9

@@ -1054,6 +1054,7 @@ pub(crate) mod tests {
             search: Default::default(),
             thread: None,
             card: None,
+            archive: None,
             emote_tx,
             emote_rx,
             hist_tx,

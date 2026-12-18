@@ -19,6 +19,7 @@ fn row(n: usize) -> Row {
         stamp: "2026-12-17 20:14".into(),
         room: "xqc".into(),
         text: format!("line {n}"),
+        ..Row::default()
     }
 }
 
@@ -26,7 +27,7 @@ fn rows(from: usize, n: usize) -> Vec<Row> {
     (from..from + n).map(row).collect()
 }
 
-fn fake(_: Platform, _: String, cursor: Option<String>, q: Option<String>) -> Receiver<Answer> {
+fn fake(_: &Src, cursor: Option<String>, q: Option<String>) -> Receiver<Answer> {
     ASKED.with(|a| a.borrow_mut().push(cursor));
     ASKED_Q.with(|a| a.borrow_mut().push(q));
     let (tx, rx) = channel();

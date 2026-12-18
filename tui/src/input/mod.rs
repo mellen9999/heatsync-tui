@@ -199,6 +199,7 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         InputMode::Panel => crate::panel::key(app, k),
         InputMode::Sets => crate::setact::key(app, k),
         InputMode::Convos => crate::convos::key(app, k),
+        InputMode::Archive => crate::archive::key(app, k),
         InputMode::Keys(at) => keys_key(app, k, at),
         InputMode::Card => crate::card::key(app, k),
         InputMode::Settings => crate::settings::key(app, k),
@@ -288,6 +289,11 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     match k.code {
         KeyCode::Char('u') if ctrl && !alt => scrollback(app, Step::Half(-1)),
         KeyCode::Char('d') if ctrl && !alt => scrollback(app, Step::Half(1)),
+        // the site's search key: the whole archive, without leaving the app
+        KeyCode::Char('k') if ctrl && !alt => {
+            crate::archive::open(app);
+            Flow::Continue
+        }
         KeyCode::Char(_) if chord => Flow::Continue,
         KeyCode::Char('q') => Flow::Quit,
         KeyCode::PageUp => scrollback(app, Step::Page(-1)),

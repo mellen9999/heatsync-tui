@@ -532,6 +532,28 @@ pub fn channel_log(channel: &str, from: &str, to: &str, limit: u32) -> Option<Ar
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
+/// one room's log on one platform between two instants, oldest first, a page from `cursor` when given: what
+/// a log link opens (the day's page, at its line). the archive keeps this for its recent days only.
+pub fn room_log(
+    platform: Platform,
+    room: &str,
+    from: &str,
+    to: &str,
+    cursor: Option<&str>,
+) -> Option<ArchivePage> {
+    let mut url = format!(
+        "{BASE}/api/archive/channel/{}/messages?platform={}&from={}&to={}&limit={ARCHIVE_MAX}",
+        urlencode(&room.to_lowercase()),
+        platform_q(platform),
+        urlencode(from),
+        urlencode(to)
+    );
+    if let Some(c) = cursor {
+        url.push_str(&format!("&cursor={}", urlencode(c)));
+    }
+    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+}
+
 /// one person's whole history, every room, newest first, one page from `cursor` when given (the
 /// page the log site reads: `/api/archive/user/<platform>/<name>/messages`). public, no login.
 pub fn user_log(

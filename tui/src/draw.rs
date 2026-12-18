@@ -141,6 +141,12 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         return;
     }
 
+    if let (InputMode::Archive, Some(l)) = (app.mode, &app.archive) {
+        f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
+        draw_footer(f, footer, app, app.channels.len());
+        return;
+    }
+
     if app.mode == InputMode::Convos {
         let rows = crate::convos::lines(app, main.width, main.height);
         f.render_widget(Paragraph::new(rows), main);
@@ -1359,6 +1365,29 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         }
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
+        put(f, area, spans);
+        return;
+    }
+    if app.mode == InputMode::Archive {
+        let mut spans = vec![
+            Span::styled(format!(" {} ", tr("draw.mode_archive")), tag),
+            Span::raw("  "),
+        ];
+        let scope = app.archive.as_ref().and_then(|l| l.scope());
+        let mut hints = vec![
+            hint("/", "draw.h_filter"),
+            hint("jk", "draw.h_move"),
+            hint("enter", "draw.h_open"),
+        ];
+        match scope {
+            Some(false) => hints.push(hint("tab", "archive.h_room")),
+            Some(true) => hints.push(hint("tab", "archive.h_all")),
+            None => {}
+        }
+        hints.push(hint("esc", "draw.h_close"));
+        for pair in hints {
+            spans.extend(pair);
         }
         put(f, area, spans);
         return;
