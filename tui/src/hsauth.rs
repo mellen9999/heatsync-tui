@@ -751,7 +751,7 @@ impl Client {
         let path = match platform {
             Platform::Twitch => "/api/cli/twitch/send",
             Platform::Kick => "/api/cli/kick/send",
-            Platform::Youtube => return (Err(tr("hsauth.err_youtube_send").into()), false),
+            Platform::Youtube => return self.send_youtube(channel, text, send_id),
         };
         match self.call("POST", path, Some(send_body(channel, text, reply, send_id))) {
             Ok((200, _)) => (Ok(()), false),
@@ -761,6 +761,70 @@ impl Client {
             ),
             Err(e) => (Err(e), false),
         }
+    }
+}
+
+impl Client {
+    /// a youtube line through heatsync (`/api/cli/youtube/send`): sent as the account's own linked youtube
+    /// channel. a video id names the stream, a handle or channel id names the channel (the server finds
+    /// its live stream). there is no reply on youtube.
+    fn send_youtube(&self, channel: &str, text: &str, send_id: &str) -> (Result<(), String>, bool) {
+        let n = text.chars().count();
+        if n > YT_MAX {
+            let (n, max) = (n.to_string(), YT_MAX.to_string());
+            let words = trf("hsauth.yt_too_long", &[("n", &n), ("max", &max)]);
+            return (Err(words), false);
+        }
+        match self.call(
+            "POST",
+            "/api/cli/youtube/send",
+            Some(youtube_body(channel, text, send_id)),
+        ) {
+            Ok((200, _)) => (Ok(()), false),
+            Ok((st, v)) => (
+                Err(scope_note(&v, "chat").unwrap_or_else(|| youtube_words(st, &v, &self.base))),
+                needs_link(&v),
+            ),
+            Err(e) => (Err(e), false),
+        }
+    }
+}
+
+/// youtube's longest chat line, in characters.
+const YT_MAX: usize = 200;
+
+/// the youtube send body: exactly one of `videoId` (a live video's id) or `channel` (`@handle` or `UC…`).
+fn youtube_body(channel: &str, text: &str, send_id: &str) -> Value {
+    let mut b = json!({ "text": text });
+    let key = match heatsync_core::ytname::kind(channel) {
+        heatsync_core::ytname::Kind::Video => "videoId",
+        _ => "channel",
+    };
+    b[key] = json!(channel);
+    if !send_id.is_empty() {
+        b["send_id"] = json!(send_id);
+    }
+    b
+}
+
+/// the words for a refused youtube send: the server's code picks the sentence, the server's own words
+/// are never echoed for a code that is known.
+fn youtube_words(status: u16, v: &Value, base: &str) -> String {
+    let url = |tail: &str| {
+        heatsync_core::sanitize::clean(&format!("{base}/api/auth/youtube/login{tail}"))
+    };
+    match v.get("error_code").and_then(Value::as_str) {
+        Some("not_linked") => trf("hsauth.yt_not_linked", &[("url", &url(""))]),
+        Some("needs_post_permission") => {
+            trf("hsauth.yt_needs_post", &[("url", &url("?scopes=post"))])
+        }
+        Some("not_live") => tr("hsauth.yt_not_live").into(),
+        Some("chat_disabled") => tr("hsauth.yt_chat_off").into(),
+        Some("quota_exhausted") => tr("hsauth.yt_quota").into(),
+        Some("rejected") => tr("hsauth.yt_rejected").into(),
+        Some("upstream") => tr("hsauth.yt_upstream").into(),
+        Some("duplicate") => tr("hsauth.yt_duplicate").into(),
+        _ => explain(status, v, base),
     }
 }
 
@@ -856,7 +920,7 @@ pub(crate) fn scope_note(v: &Value, what: &str) -> Option<String> {
 pub(crate) fn needs_link(v: &Value) -> bool {
     matches!(
         v.get("error_code").and_then(Value::as_str),
-        Some("not_linked" | "scope_missing" | "token_expired")
+        Some("not_linked" | "scope_missing" | "token_expired" | "needs_post_permission")
     ) || v.get("relink_required").and_then(Value::as_bool) == Some(true)
 }
 
@@ -1572,6 +1636,124 @@ mod tests {
         let seen = f.seen.lock().unwrap();
         assert!(seen[0].1.ends_with("/api/cli/twitch/send"));
         assert!(seen[1].1.ends_with("/api/cli/kick/send"));
+    }
+
+    #[test]
+    fn a_youtube_send_names_the_stream_by_video_or_the_channel_by_handle() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"success":true,"message_id":null})));
+            3
+        ]);
+        let c = client(&f);
+        assert!(c
+            .send_told(Platform::Youtube, "dQw4w9WgXcQ", "hi", None, "tui-1")
+            .0
+            .is_ok());
+        assert!(c
+            .send_told(Platform::Youtube, "@mellen", "hi", None, "")
+            .0
+            .is_ok());
+        let uc = format!("UC{}", "a".repeat(22));
+        assert!(c
+            .send_told(Platform::Youtube, &uc, "hi", Some("m1"), "")
+            .0
+            .is_ok());
+        let seen = f.seen.lock().unwrap();
+        assert!(seen.iter().all(|s| s.1.ends_with("/api/cli/youtube/send")));
+        assert_eq!(
+            seen[0].3,
+            Some(json!({"text":"hi","videoId":"dQw4w9WgXcQ","send_id":"tui-1"}))
+        );
+        assert_eq!(seen[1].3, Some(json!({"text":"hi","channel":"@mellen"})));
+        // youtube has no reply: the parent is never sent (the server's body is strict)
+        assert_eq!(seen[2].3, Some(json!({"text":"hi","channel":uc})));
+    }
+
+    #[test]
+    fn a_youtube_line_over_200_chars_is_turned_down_before_any_request() {
+        let f = Fake::new(vec![]);
+        let long = "x".repeat(201);
+        let (r, link) = client(&f).send_told(Platform::Youtube, "@m", &long, None, "");
+        assert_eq!(r, Err("too long — 201 chars (youtube max 200)".into()));
+        assert!(!link && f.seen.lock().unwrap().is_empty());
+        // 200 characters that are many bytes still fit
+        let f = Fake::new(vec![Ok((200, json!({"success":true})))]);
+        let wide = "é".repeat(200);
+        assert!(client(&f)
+            .send_told(Platform::Youtube, "@m", &wide, None, "")
+            .0
+            .is_ok());
+    }
+
+    #[test]
+    fn every_youtube_refusal_has_its_own_plain_words() {
+        let f = Fake::new(
+            [
+                (403, "not_linked"),
+                (403, "needs_post_permission"),
+                (409, "not_live"),
+                (409, "chat_disabled"),
+                (503, "quota_exhausted"),
+                (422, "rejected"),
+                (502, "upstream"),
+                (409, "duplicate"),
+                (429, "rate_limited"),
+            ]
+            .map(|(st, code)| Ok((st, json!({"error": "RAW", "error_code": code}))))
+            .to_vec(),
+        );
+        let c = client(&f);
+        let said: Vec<(String, bool)> = (0..9)
+            .map(|_| {
+                let (r, link) = c.send_told(Platform::Youtube, "@m", "hi", None, "");
+                (r.unwrap_err(), link)
+            })
+            .collect();
+        assert_eq!(
+            said[0],
+            (
+                "link youtube first — open https://h.test/api/auth/youtube/login".into(),
+                true
+            )
+        );
+        assert_eq!(
+            said[1],
+            (
+                "allow youtube to post as you — open https://h.test/api/auth/youtube/login?scopes=post"
+                    .into(),
+                true
+            )
+        );
+        let words: Vec<&str> = said[2..].iter().map(|s| s.0.as_str()).collect();
+        assert_eq!(
+            words,
+            [
+                "that stream is not live",
+                "chat is off on that stream",
+                "youtube sending is paused until midnight pacific",
+                "youtube refused it — slow mode, members-only or a ban?",
+                "youtube is not answering — try again in a moment",
+                "that line is already going out",
+                "too fast — wait a moment",
+            ]
+        );
+        assert!(
+            said[2..].iter().all(|s| !s.1),
+            "a refused line is not a link state"
+        );
+    }
+
+    #[test]
+    fn a_youtube_send_with_no_chat_tick_says_to_log_in_again() {
+        let f = Fake::new(vec![
+            Ok((403, json!({"error_code":"scope_missing","scope":"chat"}))),
+            Ok((401, json!({"error_code":"cli_token_invalid"}))),
+        ]);
+        let c = client(&f);
+        let r = c.send_told(Platform::Youtube, "@m", "hi", None, "").0;
+        assert!(r.unwrap_err().contains("chat permission"));
+        let r = c.send_told(Platform::Youtube, "@m", "hi", None, "").0;
+        assert!(is_logged_out(&r.unwrap_err()));
     }
 
     #[test]

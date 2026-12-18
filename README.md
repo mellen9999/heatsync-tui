@@ -4,7 +4,7 @@
 
 the offline demo, `heatsync-tui --mock` · [a short loop of it](https://raw.githubusercontent.com/mellen9999/heatsync-tui/main/docs/demo.webp)
 
-live multichat in the terminal — twitch, kick and youtube (read-only), real emotes, vim keys. it follows your terminal's colour scheme: that is its theme.
+live multichat in the terminal — twitch, kick and youtube, real emotes, vim keys. it follows your terminal's colour scheme: that is its theme.
 
 ## install
 
@@ -168,13 +168,13 @@ two logins. have one, both or neither. neither = read-only.
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
-it adds what needs an account: twitch mod tools, dms and whispers, and your follows, mutes and no-pings kept in step with the site. your blocks and ten of your site settings are read from the account, not written back. on the approve page you tick what the terminal may do:
+it adds what needs an account: sending to youtube, twitch mod tools, dms and whispers, and your follows, mutes and no-pings kept in step with the site. your blocks and ten of your site settings are read from the account, not written back. on the approve page you tick what the terminal may do:
 
 - chat — always on
 - **mod** — ban, timeout, delete, in twitch rooms
 - **account** — your dms, whispers and mention hits
 
-run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube stays read-only either way.
+run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube sends only with this login, and only once you have linked youtube and allowed posting on heatsync.org.
 
 ## privacy
 

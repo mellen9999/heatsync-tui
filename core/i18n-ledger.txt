@@ -218,7 +218,6 @@ hsauth.err_offline	24cc2375	6035b4d1
 hsauth.err_scope	bfd092ad	44972006
 hsauth.err_server	802d7d6e	57ea262f
 hsauth.err_too_fast	28582655	7ebd5ae5
-hsauth.err_youtube_send	15fc7169	47317b77
 hsauth.link_account	89c21ec7	8c9bc390
 hsauth.link_chat	cafaf75d	7399383c
 hsauth.link_mod	37a9c751	cecbf3a4
@@ -231,6 +230,15 @@ hsauth.mod_unbanned	4cb9b595	6c326e93
 hsauth.scope_chat	0b747001	a6691cb4
 hsauth.scope_mod	56059f17	3138a75a
 hsauth.warn_perms	1aad4e44	4934c20a
+hsauth.yt_chat_off	a21cc1ce	01de311a
+hsauth.yt_duplicate	b374a464	af44ab08
+hsauth.yt_needs_post	958fbf54	39682095
+hsauth.yt_not_linked	903a3699	40eb59d8
+hsauth.yt_not_live	0f02f145	2b17472c
+hsauth.yt_quota	f3cebae5	3cfcaddc
+hsauth.yt_rejected	44de5f39	53db0aa6
+hsauth.yt_too_long	93023180	e8613130
+hsauth.yt_upstream	35ca9ece	a44eafcc
 input.anon_slow	b9c72527	4ac07594
 input.ban_ask	7c8d3582	a21e4e36
 input.ban_not	19d3bba6	a1acbeb6
@@ -353,7 +361,6 @@ input.status_twitch_stopped	5ae4a4b7	5fb850e5
 input.status_whisper_twitch	382455c0	ef4de4e4
 input.status_working	2d8933f4	b3560f8a
 input.status_yanked	fdf0d1c0	ebe11bc7
-input.status_yt_needs_ext	15fc7169	47317b77
 input.streamer_label	401460c9	ecf67435
 input.talk_looking_up	5f0567c2	d046618f
 input.talk_no_login	cb3cfbe1	5c97aaae
