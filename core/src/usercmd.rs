@@ -1,6 +1,8 @@
 //! your own slash commands: `/gg` → `good game {1}`. one rule for names, sizes and expansion, the site's
-//! (`shared/user-commands.ts`) and the desktop's. pure text in, text out: an expansion is plain text handed
-//! to the ordinary send path, never run as anything else.
+//! (`shared/user-commands.ts`) and the desktop's. pure text in, text out: this module only builds the line.
+//! what the line then does is the ordinary send path's: an expansion that starts with `/` runs as that
+//! command (`/cmd add b /ban {1}` makes `/b bob` run `/ban bob`, with its usual asks), once and no further,
+//! because an expansion naming another of your commands is refused. every word in it is yours.
 //!
 //! placeholders: `{1}` `{2}` … the typed words, `{1+}` the rest from the nth word on, `{input}` everything
 //! after the command, `{channel}` this tab's channel, `{user}` your own name. one pass over the template:
