@@ -6,7 +6,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 
 use super::screen::{Op, Screen};
 use crate::hsauth::Client;
-use heatsync_core::modpanel::lists::Listing;
+use heatsync_core::modpanel::lists::{Listing, Row};
 use heatsync_core::modpanel::Screen as Kind;
 
 enum Msg {
@@ -68,6 +68,37 @@ impl State {
             let _ = tx.send(Msg::Said(gen, c.panel_op(&chan, &op)));
             let _ = tx.send(Msg::Rows(gen, c.panel_list(kind, &chan)));
         });
+    }
+
+    /// automod held a message in `room`: it joins the open held list for that room.
+    pub(crate) fn held(&mut self, room: &str, row: Row) {
+        if let Some(s) = self
+            .open
+            .as_mut()
+            .filter(|s| s.kind == Kind::Held && s.chan == room)
+        {
+            s.hold(row);
+        }
+    }
+
+    /// a held message in `room` was settled by someone: it leaves the open list.
+    pub(crate) fn settled(&mut self, room: &str, id: &str) {
+        if let Some(s) = self
+            .open
+            .as_mut()
+            .filter(|s| s.kind == Kind::Held && s.chan == room)
+        {
+            s.settle(id);
+        }
+    }
+
+    /// leave the list. a held-message list stops its watch (the server keeps one only while asked).
+    pub(crate) fn close(&mut self) {
+        let Some(s) = self.open.take() else { return };
+        let Some(c) = self.who.clone() else { return };
+        if let (Kind::Held, Some(room)) = (s.kind, s.room) {
+            std::thread::spawn(move || c.panel_unwatch(&room));
+        }
     }
 
     /// land what the threads found; true when the screen changed.

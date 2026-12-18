@@ -2409,3 +2409,39 @@ fn a_youtube_lines_role_badges_reach_the_row_and_an_unbadged_line_has_none() {
         ]
     );
 }
+
+#[test]
+fn a_held_message_and_its_settling_are_read_and_junk_is_not() {
+    use crate::modpanel::lists::Row;
+    assert_eq!(
+        parse(
+            r#"{"type":"automod:hold","broadcasterLogin":"Room","msgId":"m1","senderLogin":"bob",
+            "text":"hi","category":"swearing","level":2}"#
+        ),
+        Event::Held {
+            room: "room".into(),
+            row: Row {
+                id: "m1".into(),
+                text: "bob: hi".into(),
+                meta: "swearing 2".into()
+            }
+        }
+    );
+    assert_eq!(
+        parse(
+            r#"{"type":"automod:update","broadcasterLogin":"Room","msgId":"m1","status":"approved"}"#
+        ),
+        Event::HeldSettled {
+            room: "room".into(),
+            id: "m1".into()
+        }
+    );
+    for bad in [
+        r#"{"type":"automod:hold","msgId":"../x"}"#,
+        r#"{"type":"automod:hold"}"#,
+        r#"{"type":"automod:update"}"#,
+        r#"{"type":"automod:update","msgId":"a b"}"#,
+    ] {
+        assert_eq!(parse(bad), Event::Ignore, "{bad}");
+    }
+}

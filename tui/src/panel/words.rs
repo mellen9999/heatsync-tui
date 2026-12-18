@@ -23,6 +23,7 @@ pub(crate) fn refusal(status: u16, v: &Value, base: &str) -> String {
     match status {
         403 if err.contains("broadcaster") => tr("panel.broadcaster_only").into(),
         403 => tr("hsauth.err_not_mod").into(),
+        404 if err == "gone" => tr("panel.held_gone").into(),
         404 => tr("panel.unknown").into(),
         _ => explain(status, v, base),
     }

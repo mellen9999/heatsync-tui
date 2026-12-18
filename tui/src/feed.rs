@@ -764,6 +764,8 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::EmoteUnblocked(key) => crate::blocks::unblocked(&key),
             ChatEvent::EmoteBlocksCleared => crate::blocks::cleared(),
             ChatEvent::Warned(why) => special::warned(app, &why),
+            ChatEvent::Held { room, row } => app.panel.held(&room, row),
+            ChatEvent::HeldSettled { room, id } => app.panel.settled(&room, &id),
             ChatEvent::Mute(m) => crate::mutesync::pushed(app, m),
             ChatEvent::EmoteChanged { keys, username } => {
                 crate::emotesync::owner_changed(app, &keys, &username)

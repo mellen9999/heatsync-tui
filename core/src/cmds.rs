@@ -356,6 +356,14 @@ pub const TABLE: &[Spec] = &[
     ),
     c("chatters", &[], "", "panel.d_chatters", Mod, Route::Panel),
     c(
+        "held",
+        &["automodqueue"],
+        "",
+        "panel.d_held",
+        Mod,
+        Route::Panel,
+    ),
+    c(
         "automod",
         &[],
         "[0-4]",

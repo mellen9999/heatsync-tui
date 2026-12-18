@@ -13,6 +13,9 @@ impl Client {
     /// the list for `kind` in `chan` as the server has it now.
     pub(crate) fn panel_list(&self, kind: Kind, chan: &str) -> Result<Listing, String> {
         let q = format!("channel={}", urlencode(chan));
+        if kind == Kind::Held {
+            return self.held_list(&q);
+        }
         let (path, query, read): (_, _, fn(&_) -> Option<Listing>) = match kind {
             Kind::Blocked => ("/api/cli/mod/blocked-terms", q, lists::blocked),
             Kind::Unban => (
@@ -21,9 +24,28 @@ impl Client {
                 lists::unban,
             ),
             Kind::Chatters => ("/api/cli/mod/chatters", q, lists::chatters),
+            Kind::Held => unreachable!("answered above"),
         };
         let v = self.panel("GET", path, &query, None)?;
         read(&v).ok_or_else(|| tr("hsauth.err_odd_answer").to_string())
+    }
+
+    /// what automod is holding now: the channel's number first (the watch is asked by it), then
+    /// the watch itself, whose answer carries what is held at this moment.
+    fn held_list(&self, q: &str) -> Result<Listing, String> {
+        let v = self.panel("GET", "/api/cli/mod/automod-settings", q, None)?;
+        let room = lists::room_id(&v).ok_or_else(|| tr("hsauth.err_odd_answer").to_string())?;
+        let body = json!({"broadcaster_id": room});
+        let v = self.panel("POST", "/api/cli/mod/automod-watch", "", Some(body))?;
+        let mut l = lists::held(&v).ok_or_else(|| tr("hsauth.err_odd_answer").to_string())?;
+        l.room = Some(room);
+        Ok(l)
+    }
+
+    /// stop watching a room's held messages. nobody is told if it fails: the server lets a watch lapse.
+    pub(crate) fn panel_unwatch(&self, room: &str) {
+        let body = json!({"broadcaster_id": room});
+        let _ = self.panel("DELETE", "/api/cli/mod/automod-watch", "", Some(body));
     }
 
     /// one change a key asked for; the words for how it went.
@@ -40,6 +62,16 @@ impl Client {
                 "/api/cli/mod/blocked-terms",
                 json!({"channel": chan, "id": id}),
                 "panel.did_remove",
+            ),
+            Op::Held { id, allow } => (
+                "POST",
+                "/api/cli/mod/automod-action",
+                json!({"msg_id": id, "action": if *allow { "allow" } else { "deny" }}),
+                if *allow {
+                    "panel.did_allow"
+                } else {
+                    "panel.did_deny"
+                },
             ),
             Op::Resolve { id, approve, note } => {
                 let mut body = json!({
