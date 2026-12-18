@@ -224,6 +224,7 @@ input.status_title_on=blinkande titel vid omnämnande på
 input.status_title_off=blinkande titel vid omnämnande av
 input.status_notify_on=aviseringar vid omnämnande på
 input.status_notify_off=aviseringar vid omnämnande av
+input.status_working_in=arbetar i {chan} ({platform})…
 input.streamer_label=streamerläge
 input.state_on=på
 input.state_off=av

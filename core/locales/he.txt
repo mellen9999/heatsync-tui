@@ -224,6 +224,7 @@ input.status_title_on=הבהוב הכותרת בתיוג פועל
 input.status_title_off=הבהוב הכותרת בתיוג כבוי
 input.status_notify_on=התראות תיוג פועלות
 input.status_notify_off=התראות תיוג כבויות
+input.status_working_in=עובד ב-{chan} ({platform})…
 input.streamer_label=מצב סטרימר
 input.state_on=פועל
 input.state_off=כבוי

@@ -224,6 +224,7 @@ input.status_title_on=멘션 시 제목 깜빡임 켬
 input.status_title_off=멘션 시 제목 깜빡임 끔
 input.status_notify_on=멘션 알림 켬
 input.status_notify_off=멘션 알림 끔
+input.status_working_in={chan}({platform})에서 처리 중…
 input.streamer_label=스트리머 모드
 input.state_on=켜짐
 input.state_off=꺼짐

@@ -224,6 +224,7 @@ input.status_title_on=blikanie názvu pri zmienke zapnuté
 input.status_title_off=blikanie názvu pri zmienke vypnuté
 input.status_notify_on=oznámenia o zmienke zapnuté
 input.status_notify_off=oznámenia o zmienke vypnuté
+input.status_working_in=pracujem v {chan} ({platform})…
 input.streamer_label=streamer režim
 input.state_on=zap
 input.state_off=vyp

@@ -224,6 +224,7 @@ input.status_title_on=мигание заголовка при упоминан�
 input.status_title_off=мигание заголовка при упоминании выключено
 input.status_notify_on=уведомления об упоминании включены
 input.status_notify_off=уведомления об упоминании выключены
+input.status_working_in=работаю в {chan} ({platform})…
 input.streamer_label=режим стримера
 input.state_on=вкл
 input.state_off=выкл

@@ -224,6 +224,7 @@ input.status_title_on=ชื่อหน้าต่างกะพริบเ�
 input.status_title_off=ชื่อหน้าต่างกะพริบเมื่อถูกเมนชันปิด
 input.status_notify_on=การแจ้งเตือนเมื่อถูกเมนชันเปิด
 input.status_notify_off=การแจ้งเตือนเมื่อถูกเมนชันปิด
+input.status_working_in=กำลังทำงานใน {chan} ({platform})…
 input.streamer_label=โหมดสตรีมเมอร์
 input.state_on=เปิด
 input.state_off=ปิด

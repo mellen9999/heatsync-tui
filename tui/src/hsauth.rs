@@ -583,7 +583,7 @@ impl Client {
         match self.call("POST", "/api/cli/mod", Some(body)) {
             Ok((200, _)) => Outcome {
                 ok: true,
-                text: mod_done(action, target),
+                text: mod_done(action, target, platform, channel),
             },
             Ok((st, v)) => Outcome {
                 ok: false,
@@ -1011,8 +1011,10 @@ fn with_reason(b: &mut Value, reason: &Option<String>) {
     }
 }
 
-fn mod_done(action: &ModAction, target: &str) -> String {
-    match action {
+/// what a mod action did, said with the room and the platform it was done on: a tab that holds a
+/// twitch and a kick room sends to one of them, and the words must say which.
+fn mod_done(action: &ModAction, target: &str, platform: Platform, chan: &str) -> String {
+    let what = match action {
         ModAction::Ban(_) => trf("hsauth.mod_banned", &[("target", target)]),
         ModAction::Unban => trf("hsauth.mod_unbanned", &[("target", target)]),
         ModAction::Timeout(s, _) => trf(
@@ -1020,7 +1022,9 @@ fn mod_done(action: &ModAction, target: &str) -> String {
             &[("target", target), ("dur", &human_secs(*s))],
         ),
         ModAction::Delete => tr("hsauth.mod_deleted").into(),
-    }
+    };
+    let said = trf("panel.done_in", &[("what", &what), ("chan", chan)]);
+    format!("{said} ({})", platform.id())
 }
 
 pub fn human_secs(s: u32) -> String {
@@ -1658,7 +1662,7 @@ mod tests {
                 .ok
         );
         let o = c.mod_action(Platform::Twitch, "chan", "abc-id", &ModAction::Delete);
-        assert_eq!(o.text, "deleted that message");
+        assert_eq!(o.text, "deleted that message in chan (twitch)");
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/mod");
         assert_eq!(seen[0].2.as_deref(), Some("hscli_SECRET"));

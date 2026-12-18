@@ -224,6 +224,7 @@ input.status_title_on=miganie tytułu przy wzmiance włączone
 input.status_title_off=miganie tytułu przy wzmiance wyłączone
 input.status_notify_on=powiadomienia o wzmiance włączone
 input.status_notify_off=powiadomienia o wzmiance wyłączone
+input.status_working_in=pracuję w {chan} ({platform})…
 input.streamer_label=tryb streamera
 input.state_on=włączone
 input.state_off=wyłączone

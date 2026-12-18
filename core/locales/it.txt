@@ -224,6 +224,7 @@ input.status_title_on=lampeggio del titolo alla menzione attivo
 input.status_title_off=lampeggio del titolo alla menzione spento
 input.status_notify_on=notifiche di menzione attive
 input.status_notify_off=notifiche di menzione spente
+input.status_working_in=in corso in {chan} ({platform})…
 input.streamer_label=modalità streamer
 input.state_on=attivo
 input.state_off=spento

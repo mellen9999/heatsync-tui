@@ -224,6 +224,7 @@ input.status_title_on=提及时标题闪烁已开启
 input.status_title_off=提及时标题闪烁已关闭
 input.status_notify_on=提及通知已开启
 input.status_notify_off=提及通知已关闭
+input.status_working_in=正在处理 {chan}（{platform}）…
 input.streamer_label=主播模式
 input.state_on=开
 input.state_off=关

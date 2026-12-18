@@ -224,6 +224,7 @@ input.status_title_on=وميض العنوان عند الإشارة مفعّل
 input.status_title_off=وميض العنوان عند الإشارة متوقف
 input.status_notify_on=إشعارات الإشارة مفعّلة
 input.status_notify_off=إشعارات الإشارة متوقفة
+input.status_working_in=جارٍ العمل في {chan} ({platform})…
 input.streamer_label=وضع البث
 input.state_on=تشغيل
 input.state_off=إيقاف

@@ -224,6 +224,7 @@ input.status_title_on=knipperende titel bij vermelding aan
 input.status_title_off=knipperende titel bij vermelding uit
 input.status_notify_on=meldingen bij vermelding aan
 input.status_notify_off=meldingen bij vermelding uit
+input.status_working_in=bezig in {chan} ({platform})…
 input.streamer_label=streamermodus
 input.state_on=aan
 input.state_off=uit

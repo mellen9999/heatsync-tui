@@ -3,7 +3,7 @@
 use super::send::legs_here;
 use crate::app::{App, Feed};
 use crate::{hsauth, modcmd};
-use heatsync_core::i18n::tr;
+use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{Message, Platform};
 
 /// the timeout lengths kick takes, in seconds: a minute to seven days.
@@ -102,7 +102,10 @@ pub(super) fn run_mod_in(
     if from_composer {
         app.line.accept();
     }
-    app.status = Some(tr("input.status_working").into());
+    app.status = Some(trf(
+        "input.status_working_in",
+        &[("chan", &name), ("platform", platform.id())],
+    ));
     let chan = name.clone();
     hsauth::spawn_note(
         &client.clone(),

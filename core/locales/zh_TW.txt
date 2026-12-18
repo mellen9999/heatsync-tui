@@ -224,6 +224,7 @@ input.status_title_on=提及時標題閃爍已開啟
 input.status_title_off=提及時標題閃爍已關閉
 input.status_notify_on=提及通知已開啟
 input.status_notify_off=提及通知已關閉
+input.status_working_in=正在處理 {chan}（{platform}）…
 input.streamer_label=實況模式
 input.state_on=開
 input.state_off=關

@@ -224,6 +224,7 @@ input.status_title_on=bukas ang pagkislap ng pamagat sa banggit
 input.status_title_off=patay ang pagkislap ng pamagat sa banggit
 input.status_notify_on=bukas ang mga abiso ng banggit
 input.status_notify_off=patay ang mga abiso ng banggit
+input.status_working_in=nagtatrabaho sa {chan} ({platform})…
 input.streamer_label=streamer mode
 input.state_on=naka-on
 input.state_off=naka-off

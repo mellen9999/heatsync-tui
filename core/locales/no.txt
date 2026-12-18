@@ -224,6 +224,7 @@ input.status_title_on=blinkende tittel ved varsel på
 input.status_title_off=blinkende tittel ved varsel av
 input.status_notify_on=varsler ved omtale på
 input.status_notify_off=varsler ved omtale av
+input.status_working_in=jobber i {chan} ({platform})…
 input.streamer_label=streamermodus
 input.state_on=på
 input.state_off=av

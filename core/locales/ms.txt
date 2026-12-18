@@ -224,6 +224,7 @@ input.status_title_on=kelip tajuk apabila disebut hidup
 input.status_title_off=kelip tajuk apabila disebut mati
 input.status_notify_on=pemberitahuan sebutan hidup
 input.status_notify_off=pemberitahuan sebutan mati
+input.status_working_in=sedang buat di {chan} ({platform})…
 input.streamer_label=mod streamer
 input.state_on=hidup
 input.state_off=mati

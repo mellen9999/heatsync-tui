@@ -418,6 +418,7 @@ input.status_title_on	20f91ec2	4d0d155c
 input.status_twitch_stopped	5ae4a4b7	5fb850e5
 input.status_whisper_twitch	382455c0	ef4de4e4
 input.status_working	2d8933f4	b3560f8a
+input.status_working_in	b89dfa89	4dc9b9b0
 input.status_yanked	fdf0d1c0	ebe11bc7
 input.streamer_label	401460c9	ecf67435
 input.talk_looking_up	5f0567c2	d046618f

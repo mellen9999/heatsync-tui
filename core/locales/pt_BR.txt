@@ -224,6 +224,7 @@ input.status_title_on=título piscando na menção ligado
 input.status_title_off=título piscando na menção desligado
 input.status_notify_on=avisos de menção ligados
 input.status_notify_off=avisos de menção desligados
+input.status_working_in=trabalhando em {chan} ({platform})…
 input.streamer_label=modo streamer
 input.state_on=ligado
 input.state_off=desligado

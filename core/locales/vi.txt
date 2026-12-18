@@ -224,6 +224,7 @@ input.status_title_on=nhấp nháy tiêu đề khi được nhắc đã bật
 input.status_title_off=nhấp nháy tiêu đề khi được nhắc đã tắt
 input.status_notify_on=thông báo khi được nhắc đã bật
 input.status_notify_off=thông báo khi được nhắc đã tắt
+input.status_working_in=đang xử lý trong {chan} ({platform})…
 input.streamer_label=chế độ streamer
 input.state_on=bật
 input.state_off=tắt

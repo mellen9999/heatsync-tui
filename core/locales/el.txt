@@ -224,6 +224,7 @@ input.status_title_on=η αναλαμπή τίτλου στην αναφορά �
 input.status_title_off=η αναλαμπή τίτλου στην αναφορά είναι κλειστή
 input.status_notify_on=οι ειδοποιήσεις αναφοράς είναι ανοιχτές
 input.status_notify_off=οι ειδοποιήσεις αναφοράς είναι κλειστές
+input.status_working_in=επεξεργασία στο {chan} ({platform})…
 input.streamer_label=λειτουργία streamer
 input.state_on=ενεργό
 input.state_off=ανενεργό

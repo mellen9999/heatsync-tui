@@ -224,6 +224,7 @@ input.status_title_on=блимання заголовка при згадці в
 input.status_title_off=блимання заголовка при згадці вимкнено
 input.status_notify_on=сповіщення про згадку ввімкнено
 input.status_notify_off=сповіщення про згадку вимкнено
+input.status_working_in=працюю в {chan} ({platform})…
 input.streamer_label=режим стрімера
 input.state_on=увімк.
 input.state_off=вимк.

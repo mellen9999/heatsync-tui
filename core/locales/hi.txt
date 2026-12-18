@@ -224,6 +224,7 @@ input.status_title_on=मेंशन पर शीर्षक चमकना 
 input.status_title_off=मेंशन पर शीर्षक चमकना बंद
 input.status_notify_on=मेंशन की सूचनाएँ चालू
 input.status_notify_off=मेंशन की सूचनाएँ बंद
+input.status_working_in={chan} ({platform}) में चल रहा है…
 input.streamer_label=स्ट्रीमर मोड
 input.state_on=चालू
 input.state_off=बंद

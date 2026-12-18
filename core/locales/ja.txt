@@ -224,6 +224,7 @@ input.status_title_on=メンション時のタイトル点滅 オン
 input.status_title_off=メンション時のタイトル点滅 オフ
 input.status_notify_on=メンション通知 オン
 input.status_notify_off=メンション通知 オフ
+input.status_working_in={chan}（{platform}）で処理中…
 input.streamer_label=配信モード
 input.state_on=オン
 input.state_off=オフ

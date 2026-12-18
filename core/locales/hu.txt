@@ -224,6 +224,7 @@ input.status_title_on=címvillogás említéskor bekapcsolva
 input.status_title_off=címvillogás említéskor kikapcsolva
 input.status_notify_on=említés-értesítések bekapcsolva
 input.status_notify_off=említés-értesítések kikapcsolva
+input.status_working_in=dolgozom itt: {chan} ({platform})…
 input.streamer_label=streamer mód
 input.state_on=be
 input.state_off=ki

@@ -224,6 +224,7 @@ input.status_title_on=titelblinken bei ping an
 input.status_title_off=titelblinken bei ping aus
 input.status_notify_on=ping-benachrichtigungen an
 input.status_notify_off=ping-benachrichtigungen aus
+input.status_working_in=arbeite in {chan} ({platform})…
 input.streamer_label=streamer-modus
 input.state_on=an
 input.state_off=aus

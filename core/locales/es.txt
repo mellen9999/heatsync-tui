@@ -224,6 +224,7 @@ input.status_title_on=parpadeo del título al mencionarte activado
 input.status_title_off=parpadeo del título al mencionarte desactivado
 input.status_notify_on=avisos de escritorio al mencionarte activados
 input.status_notify_off=avisos de escritorio al mencionarte desactivados
+input.status_working_in=trabajando en {chan} ({platform})…
 input.streamer_label=modo streamer
 input.state_on=activado
 input.state_off=desactivado

@@ -224,6 +224,7 @@ input.status_title_on=clignotement du titre à la mention activé
 input.status_title_off=clignotement du titre à la mention désactivé
 input.status_notify_on=notifications de mention activées
 input.status_notify_off=notifications de mention désactivées
+input.status_working_in=en cours dans {chan} ({platform})…
 input.streamer_label=mode streamer
 input.state_on=activé
 input.state_off=désactivé

@@ -224,6 +224,7 @@ input.status_title_on=anmada başlık yanıp sönmesi açık
 input.status_title_off=anmada başlık yanıp sönmesi kapalı
 input.status_notify_on=anma bildirimleri açık
 input.status_notify_off=anma bildirimleri kapalı
+input.status_working_in={chan} ({platform}) üzerinde çalışıyor…
 input.streamer_label=yayıncı modu
 input.state_on=açık
 input.state_off=kapalı

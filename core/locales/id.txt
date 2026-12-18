@@ -224,6 +224,7 @@ input.status_title_on=kedip judul saat disebut aktif
 input.status_title_off=kedip judul saat disebut mati
 input.status_notify_on=notifikasi sebutan aktif
 input.status_notify_off=notifikasi sebutan mati
+input.status_working_in=memproses di {chan} ({platform})…
 input.streamer_label=mode streamer
 input.state_on=aktif
 input.state_off=mati

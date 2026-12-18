@@ -224,6 +224,7 @@ input.status_title_on=ping title flash on
 input.status_title_off=ping title flash off
 input.status_notify_on=ping notifications on
 input.status_notify_off=ping notifications off
+input.status_working_in=working in {chan} ({platform})…
 input.streamer_label=streamer mode
 input.state_on=on
 input.state_off=off

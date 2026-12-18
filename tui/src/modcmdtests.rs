@@ -70,8 +70,14 @@ fn a_kick_tab_takes_ban_unban_timeout_and_delete_in_its_own_room() {
         let mut a = live(Platform::Kick, Some(&f));
         let t = target(&act);
         run_mod_from(&mut a, modcmd::Parsed::Run(act_of(&act), t), true);
+        assert_eq!(a.status.as_deref(), Some("working in room (kick)…"));
         let note = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
         assert!(!note.logged_out && !note.text.is_empty(), "{}", note.text);
+        assert!(
+            note.text.ends_with(" in room (kick)"),
+            "the room and the platform are said: {}",
+            note.text
+        );
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen.len(), 1);
         assert!(seen[0].1.ends_with("/api/cli/mod"), "{}", seen[0].1);
@@ -376,5 +382,27 @@ fn a_reason_typed_after_a_ban_or_timeout_reaches_the_server() {
             (json!(action), json!(reason))
         );
         assert_eq!(body["target"], "troll");
+    }
+}
+
+#[test]
+fn every_action_says_the_room_and_the_platform_it_ran_on() {
+    for (platform, tail) in [
+        (Platform::Twitch, "in room (twitch)"),
+        (Platform::Kick, "in room (kick)"),
+    ] {
+        for (act, head) in [
+            (ModAction::Ban(None), "banned troll"),
+            (ModAction::Unban, "unbanned troll"),
+            (ModAction::Timeout(600, None), "timed out troll for 10m"),
+            (ModAction::Delete, "deleted that message"),
+        ] {
+            let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+            let mut a = live(platform, Some(&f));
+            let t = target(&act);
+            run_mod_from(&mut a, modcmd::Parsed::Run(act_of(&act), t), true);
+            let note = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+            assert_eq!(note.text, format!("{head} {tail}"));
+        }
     }
 }
