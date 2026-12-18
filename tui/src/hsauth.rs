@@ -467,11 +467,13 @@ impl Refused {
     }
 }
 
-#[derive(Debug, PartialEq)]
+/// a mod action. a ban or a timeout may carry the reason typed after the name (twitch keeps it with the
+/// action and the mod log shows it); none is sent when none was typed.
+#[derive(Debug, PartialEq, Clone)]
 pub enum ModAction {
-    Ban,
+    Ban(Option<String>),
     Unban,
-    Timeout(u32),
+    Timeout(u32, Option<String>),
     Delete,
 }
 
@@ -779,18 +781,20 @@ fn send_body(channel: &str, text: &str, reply: Option<&str>, send_id: &str) -> V
 pub fn mod_body(channel: &str, target: &str, action: &ModAction) -> Value {
     let mut b = json!({ "platform": "twitch", "channel": channel });
     match action {
-        ModAction::Ban => {
+        ModAction::Ban(reason) => {
             b["action"] = json!("ban");
             b["target"] = json!(target);
+            with_reason(&mut b, reason);
         }
         ModAction::Unban => {
             b["action"] = json!("unban");
             b["target"] = json!(target);
         }
-        ModAction::Timeout(secs) => {
+        ModAction::Timeout(secs, reason) => {
             b["action"] = json!("timeout");
             b["target"] = json!(target);
             b["duration_seconds"] = json!(secs);
+            with_reason(&mut b, reason);
         }
         ModAction::Delete => {
             b["action"] = json!("delete_message");
@@ -800,11 +804,18 @@ pub fn mod_body(channel: &str, target: &str, action: &ModAction) -> Value {
     b
 }
 
+/// the typed reason rides along only when there is one: the server takes a string or nothing, never null.
+fn with_reason(b: &mut Value, reason: &Option<String>) {
+    if let Some(r) = reason.as_deref().filter(|r| !r.is_empty()) {
+        b["reason"] = json!(r);
+    }
+}
+
 fn mod_done(action: &ModAction, target: &str) -> String {
     match action {
-        ModAction::Ban => trf("hsauth.mod_banned", &[("target", target)]),
+        ModAction::Ban(_) => trf("hsauth.mod_banned", &[("target", target)]),
         ModAction::Unban => trf("hsauth.mod_unbanned", &[("target", target)]),
-        ModAction::Timeout(s) => trf(
+        ModAction::Timeout(s, _) => trf(
             "hsauth.mod_timed_out",
             &[("target", target), ("dur", &human_secs(*s))],
         ),
@@ -1381,6 +1392,26 @@ mod tests {
     }
 
     #[test]
+    fn a_typed_reason_rides_with_a_ban_or_a_timeout_and_never_as_null() {
+        let b = mod_body("c", "t", &ModAction::Ban(Some("spam".into())));
+        assert_eq!(b["reason"], "spam");
+        let b = mod_body("c", "t", &ModAction::Timeout(60, Some("links".into())));
+        assert_eq!(
+            (b["duration_seconds"].clone(), b["reason"].clone()),
+            (json!(60), json!("links"))
+        );
+        for none in [
+            mod_body("c", "t", &ModAction::Ban(None)),
+            mod_body("c", "t", &ModAction::Ban(Some(String::new()))),
+            mod_body("c", "t", &ModAction::Timeout(60, None)),
+            mod_body("c", "t", &ModAction::Unban),
+            mod_body("c", "id", &ModAction::Delete),
+        ] {
+            assert!(none.get("reason").is_none(), "{none}");
+        }
+    }
+
+    #[test]
     fn mod_requests_are_built_right_and_carry_the_bearer() {
         let f = Fake::new(
             vec![Ok((200, json!({"success":true}))); 4]
@@ -1389,12 +1420,17 @@ mod tests {
         );
         let c = client(&f);
         assert!(
-            c.mod_action(Platform::Twitch, "chan", "troll", &ModAction::Ban)
+            c.mod_action(Platform::Twitch, "chan", "troll", &ModAction::Ban(None))
                 .ok
         );
         assert!(
-            c.mod_action(Platform::Twitch, "chan", "troll", &ModAction::Timeout(600))
-                .ok
+            c.mod_action(
+                Platform::Twitch,
+                "chan",
+                "troll",
+                &ModAction::Timeout(600, None)
+            )
+            .ok
         );
         assert!(
             c.mod_action(Platform::Twitch, "chan", "troll", &ModAction::Unban)
@@ -1458,7 +1494,7 @@ mod tests {
     #[test]
     fn kick_mod_says_not_yet_without_any_request() {
         let f = Fake::new(vec![]);
-        let o = client(&f).mod_action(Platform::Kick, "chan", "x", &ModAction::Ban);
+        let o = client(&f).mod_action(Platform::Kick, "chan", "x", &ModAction::Ban(None));
         assert!(!o.ok && o.text.contains("aren't on kick yet"));
         assert!(f.seen.lock().unwrap().is_empty());
     }
@@ -1509,7 +1545,7 @@ mod tests {
     #[test]
     fn a_server_error_never_echoes_the_token() {
         let f = Fake::new(vec![Ok((400, json!({"error":"bad"})))]);
-        let o = client(&f).mod_action(Platform::Twitch, "c", "t", &ModAction::Ban);
+        let o = client(&f).mod_action(Platform::Twitch, "c", "t", &ModAction::Ban(None));
         assert!(!o.text.contains("hscli_SECRET"));
     }
 
@@ -1548,7 +1584,7 @@ mod tests {
             Ok((403, json!({"error_code":"scope_missing"}))),
         ]);
         let c = client(&f);
-        let o = c.mod_action(Platform::Twitch, "c", "t", &ModAction::Ban);
+        let o = c.mod_action(Platform::Twitch, "c", "t", &ModAction::Ban(None));
         assert_eq!(o.text, "this terminal wasn't given mod permission — run `heatsync-tui login` again and tick mod");
         assert!(c
             .send_told(Platform::Twitch, "c", "x", None, "")
@@ -1563,7 +1599,7 @@ mod tests {
         let f = Fake::new(vec![dead(), dead(), dead()]);
         let c = client(&f);
         assert!(is_logged_out(
-            &c.mod_action(Platform::Twitch, "c", "t", &ModAction::Ban)
+            &c.mod_action(Platform::Twitch, "c", "t", &ModAction::Ban(None))
                 .text
         ));
         assert!(is_logged_out(

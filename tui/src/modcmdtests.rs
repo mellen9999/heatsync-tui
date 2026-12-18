@@ -15,9 +15,9 @@ const ID: &str = "3b1c2d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
 
 fn actions() -> Vec<ModAction> {
     vec![
-        ModAction::Ban,
+        ModAction::Ban(None),
         ModAction::Unban,
-        ModAction::Timeout(600),
+        ModAction::Timeout(600, None),
         ModAction::Delete,
     ]
 }
@@ -70,7 +70,7 @@ fn twitch_without_a_login_says_to_log_in_and_sends_nothing() {
     let mut a = live(Platform::Twitch, None);
     run_mod_from(
         &mut a,
-        modcmd::Parsed::Run(ModAction::Ban, "troll".into()),
+        modcmd::Parsed::Run(ModAction::Ban(None), "troll".into()),
         true,
     );
     assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_login")));
@@ -121,9 +121,9 @@ fn twitch_refused_says_why_in_plain_words() {
 
 fn act_of(a: &ModAction) -> ModAction {
     match a {
-        ModAction::Ban => ModAction::Ban,
+        ModAction::Ban(r) => ModAction::Ban(r.clone()),
         ModAction::Unban => ModAction::Unban,
-        ModAction::Timeout(s) => ModAction::Timeout(*s),
+        ModAction::Timeout(s, r) => ModAction::Timeout(*s, r.clone()),
         ModAction::Delete => ModAction::Delete,
     }
 }
@@ -133,7 +133,7 @@ fn the_demo_never_sends_a_mod_action() {
     let mut a = app(); // the mock feed
     run_mod_from(
         &mut a,
-        modcmd::Parsed::Run(ModAction::Ban, "troll".into()),
+        modcmd::Parsed::Run(ModAction::Ban(None), "troll".into()),
         true,
     );
     assert_eq!(a.status.as_deref(), Some(tr("input.status_demo_mod")));
@@ -231,7 +231,7 @@ fn a_typed_ban_acts_where_the_line_would_go_and_asks_for_one_when_it_would_go_to
     // an untouched tab sends to its one channel: the ban is there
     run_mod_from(
         &mut a,
-        modcmd::Parsed::Run(ModAction::Ban, "troll".into()),
+        modcmd::Parsed::Run(ModAction::Ban(None), "troll".into()),
         true,
     );
     let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
@@ -244,7 +244,7 @@ fn a_typed_ban_acts_where_the_line_would_go_and_asks_for_one_when_it_would_go_to
     assert!(a.channels[ch].toggle_send("twitch:other", true, &[], &|_, _| false));
     run_mod_from(
         &mut a,
-        modcmd::Parsed::Run(ModAction::Ban, "troll".into()),
+        modcmd::Parsed::Run(ModAction::Ban(None), "troll".into()),
         true,
     );
     assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_many")));
@@ -268,4 +268,25 @@ fn a_typed_delete_by_name_finds_that_users_line_in_the_room_it_acts_in() {
         Some("id-room")
     );
     assert_eq!(last_id_of(&a, "troll", None).as_deref(), Some("id-other"));
+}
+
+#[test]
+fn a_reason_typed_after_a_ban_or_timeout_reaches_the_server() {
+    for (line, action, reason) in [
+        ("/ban troll posting links", "ban", "posting links"),
+        ("/timeout troll 5m caps lock", "timeout", "caps lock"),
+    ] {
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let mut a = live(Platform::Twitch, Some(&f));
+        let parsed = modcmd::parse(line, |_| None).unwrap();
+        run_mod_from(&mut a, parsed, true);
+        let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+        let seen = f.seen.lock().unwrap();
+        let body = seen[0].3.as_ref().unwrap();
+        assert_eq!(
+            (body["action"].clone(), body["reason"].clone()),
+            (json!(action), json!(reason))
+        );
+        assert_eq!(body["target"], "troll");
+    }
 }
