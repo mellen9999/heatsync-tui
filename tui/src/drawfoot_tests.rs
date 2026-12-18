@@ -601,11 +601,16 @@ fn the_user_cards_action_words_are_bold_in_the_maps_colour() {
 /// the footer of `mode`: each of `acts` is bold in the colour the shared map gives its id, each of
 /// `plain` is an ordinary hint.
 fn action_words_wear_the_map(mode: InputMode, acts: &[(&str, &str, &str)], plain: &[(&str, &str)]) {
-    use ratatui::style::{Color, Modifier};
     let mut a = app();
     a.mode = mode;
+    action_words_wear_the_map_in(&a, acts, plain);
+}
+
+/// the same, on an app already set up (a menu open on the cursor).
+fn action_words_wear_the_map_in(a: &App, acts: &[(&str, &str, &str)], plain: &[(&str, &str)]) {
+    use ratatui::style::{Color, Modifier};
     let mut t = Terminal::new(TestBackend::new(200, 1)).unwrap();
-    t.draw(|f| draw_footer(f, f.area(), &a, 6)).unwrap();
+    t.draw(|f| draw_footer(f, f.area(), a, 6)).unwrap();
     let b = t.backend().buffer();
     let row: String = (0..200).map(|x| b[(x, 0)].symbol()).collect();
     // the cell of a hint's label: the first letter after `key `
@@ -643,6 +648,29 @@ fn action_words_wear_the_map(mode: InputMode, acts: &[(&str, &str, &str)], plain
         assert_eq!(cell.fg, Color::White, "{label}");
         assert!(!cell.modifier.contains(Modifier::BOLD), "{label}");
     }
+}
+
+/// the emote menu's own row: the four words that are the map's actions wear its colours, the two with no
+/// id of their own (add, remove) and the way out are as before.
+#[test]
+fn the_emote_menus_action_words_are_bold_in_the_maps_colour() {
+    let mut a = app();
+    a.mode = InputMode::Cursor;
+    let mut e =
+        heatsync_core::emote::msg_ref("PogU", "https://cdn.example/7tv/01F/2x.webp", "7tv", false)
+            .unwrap();
+    e.id = "01F".into();
+    a.emote_menu = Some(crate::emotemenu::Menu::stand_in(vec![e]));
+    action_words_wear_the_map_in(
+        &a,
+        &EMOTE_ACTS,
+        &[
+            ("hl", "draw.h_move"),
+            ("a", "draw.h_add"),
+            ("x", "draw.h_remove"),
+            ("esc", "draw.h_close"),
+        ],
+    );
 }
 
 #[test]

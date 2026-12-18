@@ -978,6 +978,14 @@ pub(crate) const CARD_ACTS: [(&str, &str, &str); 9] = [
     ("X", "draw.h_ban", "ban"),
 ];
 
+/// the emote menu's actions that are the same thing as one in the map (`e` in the message cursor), the same way.
+pub(crate) const EMOTE_ACTS: [(&str, &str, &str); 4] = [
+    ("y", "draw.h_copy_name", "copy_name"),
+    ("o", "draw.h_page", "open"),
+    ("r", "draw.h_rename", "edit"),
+    ("b", "draw.h_block_emote", "block_emote"),
+];
+
 /// a hint for an action on the message under the cursor: its word is bold in the action's colour, so
 /// reply, copy and delete are found the same way as in the other apps' menus. the word is always there;
 /// the colour is never the only sign.
@@ -1511,14 +1519,14 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     // the emote menu of the line under the cursor: whose emote, and what each key does
     if let (InputMode::Cursor, Some(menu)) = (app.mode, &app.emote_menu) {
         spans.extend(crate::emotemenu::footer(menu));
+        spans.extend(hint("hl", "draw.h_move"));
+        for (k, d, id) in EMOTE_ACTS {
+            spans.extend(act_hint(k, d, id));
+        }
+        // add and remove have no id of their own in the map: plain hints
         for pair in [
-            hint("hl", "draw.h_move"),
-            hint("y", "draw.h_copy_name"),
-            hint("o", "draw.h_page"),
             hint("a", "draw.h_add"),
-            hint("r", "draw.h_rename"),
             hint("x", "draw.h_remove"),
-            hint("b", "draw.h_block_emote"),
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);

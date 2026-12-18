@@ -21,6 +21,12 @@ pub(crate) struct Menu {
 }
 
 impl Menu {
+    /// a menu on these emotes, for the footer's tests.
+    #[cfg(test)]
+    pub(crate) fn stand_in(emotes: Vec<Emote>) -> Menu {
+        Menu { emotes, at: 0 }
+    }
+
     fn current(&self) -> &Emote {
         &self.emotes[self.at]
     }
