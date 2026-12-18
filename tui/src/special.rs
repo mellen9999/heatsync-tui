@@ -557,6 +557,23 @@ pub(crate) fn auth(app: &mut App, ok: bool) {
     }
 }
 
+/// the server closed the socket to say the login is over, and the socket is reading as a guest now:
+/// stop using the dead login, and say why in plain words, once.
+pub(crate) fn login_ended(app: &mut App, why: crate::net::Ended) {
+    use crate::net::Ended;
+    app.hs = None;
+    app.inventory.clear();
+    let was_cli = std::mem::replace(&mut app.special.ws_cli, false);
+    app.status = Some(
+        match why {
+            Ended::Suspended => tr("special.suspended"),
+            Ended::Session if was_cli => tr("special.login_ended"),
+            Ended::Session => tr("special.auth_failed"),
+        }
+        .into(),
+    );
+}
+
 /// route the events virtual tabs care about.
 pub(crate) fn event(app: &mut App, ev: ChatEvent) {
     match ev {
@@ -1733,6 +1750,21 @@ pub(crate) mod tests {
         // the feed takes posts — without a login it says how to get one
         assert!(!send(&mut a, TabKind::Feed, "hi", None));
         assert!(a.status.as_deref().unwrap().contains("heatsync-tui login"));
+    }
+
+    #[test]
+    fn a_login_the_server_ended_stops_being_used_and_says_why() {
+        use crate::net::Ended;
+        let mut a = app();
+        a.special.ws_cli = true;
+        login_ended(&mut a, Ended::Session);
+        assert!(a.hs.is_none() && !a.special.ws_cli);
+        assert!(a.status.as_deref().unwrap().contains("heatsync-tui login"));
+        login_ended(&mut a, Ended::Suspended);
+        assert!(a.status.as_deref().unwrap().contains("suspended"));
+        // a token from the environment has no `login` to run again
+        login_ended(&mut a, Ended::Session);
+        assert!(a.status.as_deref().unwrap().contains("HEATSYNC_TOKEN"));
     }
 
     #[test]

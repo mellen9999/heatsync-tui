@@ -750,6 +750,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 }
             }
             ChatEvent::Auth(ok) => special::auth(app, ok),
+            ChatEvent::LoginEnded(why) => special::login_ended(app, why),
             ChatEvent::SendResult { ok, error } => {
                 if !ok {
                     let why = error.unwrap_or_default();
