@@ -142,8 +142,37 @@ pub fn tui_panic_hook() {
         if trace.status() == std::backtrace::BacktraceStatus::Captured {
             said.push_str(&format!("{trace}\n"));
         }
-        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), panic_words(&said).as_bytes());
     }));
+}
+
+/// the most a panic writes to the person's terminal.
+const PANIC_MAX: usize = 8 * 1024;
+
+/// a panic's words made safe for the person's real terminal, which the hook writes to after the
+/// screen is given back: a panic message can carry the text of whatever it was working on (a bad
+/// slice quotes the string, an `unwrap` the error's own debug), and chat is somebody else's. every
+/// line goes through the app's sanitiser (it drops the escape byte and the invisible and
+/// direction-bending characters, and `\n` with them, so it is applied line by line) and the whole
+/// is cut at 8 KiB.
+fn panic_words(said: &str) -> String {
+    let mut out = String::new();
+    for line in said.lines() {
+        if out.len() >= PANIC_MAX {
+            break;
+        }
+        out.push_str(&heatsync_core::sanitize::clean(line));
+        out.push('\n');
+    }
+    if out.len() > PANIC_MAX {
+        let mut at = PANIC_MAX;
+        while !out.is_char_boundary(at) {
+            at -= 1;
+        }
+        out.truncate(at);
+        out.push('\n');
+    }
+    out
 }
 
 /// a command that only prints (`log`, `search`, `top`…) ends quietly when what reads it stops, as
@@ -218,6 +247,35 @@ mod tests {
     fn only_login_speaks() {
         assert!(message(LOGIN).is_some_and(|m| m.starts_with(b"\nlogin")));
         assert!(message(PLAIN).is_none());
+    }
+
+    #[test]
+    fn a_panic_message_is_cleaned_line_by_line_before_it_reaches_the_terminal() {
+        // an osc 52 clipboard write, an osc 0 retitle, a csi colour, a direction override and a
+        // zero-width character, the way a chat line could reach a message through a bad slice
+        let said = "thread 'main' panicked at x.rs:1:1:\nbyte index 3 of \"\u{1b}]52;c;aGk=\u{7}\u{1b}]0;own\u{7}\u{1b}[31mred\u{202e}x\u{200b}y\"\nstack:\n   0: f\n";
+        let out = panic_words(said);
+        assert!(
+            !out.contains(['\u{1b}', '\u{7}', '\u{202e}', '\u{200b}']),
+            "{out:?}"
+        );
+        assert!(out.contains("thread 'main' panicked at x.rs:1:1:"));
+        assert!(out.contains("]52;c;aGk=]0;own[31mredxy"), "{out:?}");
+        assert_eq!(out.lines().count(), 4, "the lines stay lines");
+        assert!(out.ends_with('\n'));
+        // c1 controls (the 8-bit csi / osc) go too
+        assert!(!panic_words("a\u{9b}31mb\u{9d}0;t\u{9c}").contains(['\u{9b}', '\u{9d}', '\u{9c}']));
+    }
+
+    #[test]
+    fn a_panic_is_cut_at_eight_kib_on_a_character_boundary() {
+        let long = "é".repeat(20_000);
+        let out = panic_words(&format!("{long}\n{long}"));
+        assert!(out.len() <= PANIC_MAX + 1, "{}", out.len());
+        assert!(out.starts_with('é') && out.is_char_boundary(out.len() - 1));
+        let many = (0..5000).map(|i| format!("line {i}\n")).collect::<String>();
+        assert!(panic_words(&many).len() <= PANIC_MAX + 1);
+        assert_eq!(panic_words("short\n"), "short\n");
     }
 
     #[cfg(unix)]
