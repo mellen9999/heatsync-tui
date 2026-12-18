@@ -6,7 +6,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::modpanel::lists::{Level, Listing, Row, Tools, NOTE_MAX, TERM_MAX, TERM_MIN};
-use heatsync_core::modpanel::Screen as Kind;
+use heatsync_core::modpanel::{self, Cmd, Screen as Kind};
 use ratatui::text::{Line, Span};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -32,6 +32,8 @@ pub(crate) enum Op {
     Shield(bool),
     /// automod's overall level.
     Level(u8),
+    /// one panel command, typed whole (`/endpoll`), run in the room the list was opened for.
+    Cmd(String),
 }
 
 /// what a key asks of the screen's owner.
@@ -41,8 +43,26 @@ pub(crate) enum Act {
     Close,
     Refresh,
     Run(Op),
-    /// leave the list and put this command in the box (run it when it takes nothing more).
+    /// open another list for the same room.
+    Open(Kind),
+    /// leave the list and put this command in the box; nothing runs until it is sent from there.
     Fill(String),
+}
+
+/// what enter does on a row of the tools screen.
+enum Pick {
+    /// shield mode flips, after a y.
+    Shield(bool),
+    /// a read: it runs at once, in this list's room.
+    Read(String),
+    /// another list opens.
+    Open(Kind),
+    /// a change that cannot be taken back: the room is named and a y is waited for.
+    Ask(String, &'static str),
+    /// the command goes to the box to be finished or sent from there.
+    Box(String),
+    /// nothing (the automod row changes with h and l).
+    Nothing,
 }
 
 /// a line being typed or a yes/no waiting under the list.
@@ -182,7 +202,17 @@ impl Screen {
             Kind::Blocked => h.extend([("a", "panel.h_add"), ("x", "panel.h_remove")]),
             Kind::Unban => h.extend([("y", "panel.h_approve"), ("x", "panel.h_deny")]),
             Kind::Held => h.extend([("a", "panel.h_allow"), ("x", "panel.h_deny")]),
-            Kind::Tools => h.extend([("enter", "panel.h_pick"), ("hl", "panel.h_level")]),
+            Kind::Tools => {
+                h.push(match self.pick_of() {
+                    Pick::Nothing => ("hl", "panel.h_level"),
+                    Pick::Read(_) | Pick::Open(_) => ("enter", "panel.h_run"),
+                    Pick::Ask(..) | Pick::Shield(_) => ("enter", "panel.h_ask"),
+                    Pick::Box(_) => ("enter", "panel.h_box"),
+                });
+                if !matches!(self.pick_of(), Pick::Nothing) {
+                    h.push(("hl", "panel.h_level"));
+                }
+            }
             Kind::Chatters => {}
         }
         h.extend([("r", "panel.h_refresh"), ("esc", "draw.h_close")]);
@@ -292,18 +322,58 @@ impl Screen {
         Act::None
     }
 
-    /// enter on a row of the tools screen: flip shield mode, or take the command to the box.
-    fn pick(&mut self) -> Act {
+    /// what enter does on the row under the cursor.
+    fn pick_of(&self) -> Pick {
         let Some(r) = self.under() else {
-            return Act::None;
+            return Pick::Nothing;
         };
         match r.id.as_str() {
-            "shield" => match self.tools.shield {
-                Some(on) => Act::Run(Op::Shield(!on)),
-                None => Act::None,
+            "shield" => self
+                .tools
+                .shield
+                .map_or(Pick::Nothing, |on| Pick::Shield(!on)),
+            "automod" => Pick::Nothing,
+            cmd => match modpanel::parse(cmd) {
+                Some(Ok(Cmd::Screen(k))) => Pick::Open(k),
+                Some(Ok(Cmd::Modes | Cmd::Predictions)) => Pick::Read(cmd.to_string()),
+                Some(Ok(Cmd::EndPoll)) => Pick::Ask(cmd.to_string(), "panel.q_endpoll"),
+                Some(Ok(Cmd::Lock)) => Pick::Ask(cmd.to_string(), "panel.q_lock"),
+                Some(Ok(Cmd::Cancel)) => Pick::Ask(cmd.to_string(), "panel.q_cancel"),
+                _ => Pick::Box(cmd.to_string()),
             },
-            "automod" => Act::None,
-            cmd => Act::Fill(cmd.to_string()),
+        }
+    }
+
+    /// enter on a row of the tools screen: a read runs, a change asks first, the rest goes to the box.
+    fn pick(&mut self) -> Act {
+        match self.pick_of() {
+            Pick::Nothing => Act::None,
+            Pick::Open(k) => Act::Open(k),
+            Pick::Read(cmd) => Act::Run(Op::Cmd(cmd)),
+            Pick::Box(cmd) => Act::Fill(cmd),
+            Pick::Shield(on) => {
+                let words = trf(
+                    if on {
+                        "panel.q_shield_on"
+                    } else {
+                        "panel.q_shield_off"
+                    },
+                    &[("chan", &self.chan)],
+                );
+                self.ask = Some(Ask::Sure {
+                    op: Op::Shield(on),
+                    words,
+                });
+                Act::None
+            }
+            Pick::Ask(cmd, key) => {
+                let words = trf(key, &[("chan", &self.chan)]);
+                self.ask = Some(Ask::Sure {
+                    op: Op::Cmd(cmd),
+                    words,
+                });
+                Act::None
+            }
         }
     }
 

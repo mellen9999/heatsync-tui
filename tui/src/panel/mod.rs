@@ -86,11 +86,19 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
         }
         Act::Refresh => app.panel.refresh(),
         Act::Fill(cmd) => fill(app, &cmd),
+        Act::Open(kind) => {
+            if let Some((chan, client)) = app.panel.open.as_ref().zip(app.hs.clone()) {
+                let chan = chan.chan.clone();
+                app.panel.close();
+                app.panel.start(kind, chan, client);
+            }
+        }
         Act::Run(op) => app.panel.run(op),
     }
 }
 
-/// leave the list with `cmd` in the box; one that takes nothing more runs at once.
+/// leave the list with `cmd` in the box. nothing runs from here: the person sends it, in the tab
+/// they are looking at, as any typed line.
 fn fill(app: &mut App, cmd: &str) {
     app.panel.close();
     app.mode = InputMode::Insert;
@@ -98,11 +106,6 @@ fn fill(app: &mut App, cmd: &str) {
     app.line.replace_range(0, 0, &format!("{cmd} "));
     app.line.focus();
     app.status = None;
-    let bare =
-        heatsync_core::cmds::find(cmd.trim_start_matches('/')).is_some_and(|s| s.args.is_empty());
-    if bare {
-        crate::input::send_focused(app);
-    }
 }
 
 /// land what the threads found: the open list's answers, and a clip that was made. true when

@@ -110,6 +110,17 @@ impl Client {
                 self.panel("PUT", "/api/cli/mod/automod-settings", "", Some(body))?;
                 return Ok(trf("panel.automod_level", &[("n", &n.to_string())]));
             }
+            Op::Cmd(line) => {
+                let Some(Ok(cmd)) = heatsync_core::modpanel::parse(line) else {
+                    return Err(tr("hsauth.err_odd_answer").to_string());
+                };
+                let done = self.panel_cmd(chan, &cmd);
+                return if done.ok {
+                    Ok(done.text)
+                } else {
+                    Err(done.text)
+                };
+            }
             Op::Held { id, allow } => (
                 "POST",
                 "/api/cli/mod/automod-action",

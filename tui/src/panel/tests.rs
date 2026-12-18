@@ -787,7 +787,11 @@ fn modtools_lists_shield_and_automod_live_and_every_mod_command_and_acts_on_ente
     ] {
         assert!(t.contains(want), "{want}: {t}");
     }
+    // enter on the shield row asks first: nothing is sent until a y
     press(&mut a, Enter);
+    assert!(shown(&mut a).contains("turn shield mode on in room? y/n"));
+    assert_eq!(seen(&f).len(), 2, "only the two reads so far");
+    press(&mut a, Char('y'));
     let t = shown(&mut a);
     assert!(
         t.contains("shield mode on") && t.contains("on · enter flips it"),
@@ -829,7 +833,7 @@ fn a_tool_that_cannot_be_read_says_why_and_the_commands_still_list() {
 }
 
 #[test]
-fn enter_on_a_command_takes_it_to_the_box_and_a_bare_one_runs() {
+fn enter_on_a_command_takes_it_to_the_box_and_a_list_opens_in_the_same_room() {
     use crossterm::event::KeyCode::Enter;
     let f = Fake::new(vec![
         Ok((200, json!({"is_active": false}))),
@@ -849,7 +853,7 @@ fn enter_on_a_command_takes_it_to_the_box_and_a_bare_one_runs() {
     assert_eq!(a.mode, crate::app::InputMode::Insert);
     assert_eq!(a.line.text(), "/slow ");
     a.line.reset();
-    // /blocked takes nothing: it opens at once
+    // /blocked is a read: it opens at once
     a.mode = crate::app::InputMode::Normal;
     open_list(&mut a, "/modtools");
     shown(&mut a);
@@ -973,4 +977,131 @@ fn clip_is_twitch_only_and_never_trusts_a_link_that_is_not_https() {
     a.line.replace_range(0, 0, "/clip");
     crate::input::send_focused(&mut a);
     assert_eq!(clipped(&mut a), "heatsync sent an odd answer — try again");
+}
+
+/// a second tab, focused: what a tab switch while the list is open leaves behind.
+fn focus_another_tab(a: &mut App) {
+    a.channels.push(Channel::new("other", Platform::Twitch, 10));
+    a.emotes.push(heatsync_core::emote::EmoteSet::new().into());
+    a.focus = a.channels.len() - 1;
+}
+
+#[test]
+fn enter_on_a_change_asks_first_and_runs_in_the_room_the_list_was_opened_for() {
+    use crossterm::event::KeyCode::{Char, Enter, Esc};
+    let polls = json!({"polls":[{"id":"p1","status":"ACTIVE"}]});
+    let f = Fake::new(vec![
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"overall_level": 1}))),
+        Ok((200, polls.clone())),
+        Ok((200, json!({"success": true}))),
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"overall_level": 1}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/modtools");
+    shown(&mut a);
+    type_filter(&mut a, "/endpoll");
+    press(&mut a, Enter);
+    press(&mut a, Enter);
+    let t = shown(&mut a);
+    assert!(t.contains("end the poll in room? y/n"), "{t}");
+    assert_eq!(seen(&f).len(), 2, "one enter changed nothing");
+    // esc is a no
+    press(&mut a, Esc);
+    assert_eq!(seen(&f).len(), 2);
+    assert!(a.panel.open.is_some());
+    // the person's tab moved while the list stayed open: the answer still lands in "room"
+    press(&mut a, Enter);
+    focus_another_tab(&mut a);
+    press(&mut a, Char('y'));
+    let t = shown(&mut a);
+    assert!(t.contains("poll ended in room"), "{t}");
+    let s = seen_n(&f, 6);
+    assert!(
+        s[2].1.ends_with("/api/cli/mod/polls?channel=room"),
+        "{:?}",
+        s[2]
+    );
+    assert_eq!(
+        (s[3].0.as_str(), s[3].2.clone()),
+        (
+            "PATCH",
+            Some(json!({"channel":"room","id":"p1","status":"TERMINATED"}))
+        )
+    );
+}
+
+#[test]
+fn lock_and_cancel_rows_ask_with_the_room_named_and_a_read_runs_at_once() {
+    use crossterm::event::KeyCode::{Char, Enter};
+    let f = Fake::new(vec![
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"overall_level": 1}))),
+        Ok((
+            200,
+            json!({"slow_mode":false,"follower_mode":false,"subscriber_mode":false,
+            "emote_mode":true,"unique_chat_mode":false}),
+        )),
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"overall_level": 1}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/modtools");
+    shown(&mut a);
+    for (row, ask) in [
+        (
+            "/lockprediction",
+            "stop bets on the prediction in room? y/n",
+        ),
+        (
+            "/cancelprediction",
+            "call off the prediction in room and return every bet? y/n",
+        ),
+    ] {
+        type_filter(&mut a, row);
+        press(&mut a, Enter);
+        press(&mut a, Enter);
+        let t = shown(&mut a);
+        assert!(t.contains(ask), "{row}: {t}");
+        press(&mut a, Char('n'));
+        press(&mut a, Char('/'));
+        press(&mut a, crossterm::event::KeyCode::Esc);
+    }
+    assert_eq!(seen(&f).len(), 2, "no enter sent a change");
+    // /modes only reads: it runs at once, in the list's room, and the list stays open
+    type_filter(&mut a, "/modes");
+    press(&mut a, Enter);
+    press(&mut a, Enter);
+    let t = shown(&mut a);
+    assert!(t.contains("room: emote-only on"), "{t}");
+    assert!(a.panel.open.is_some());
+    assert!(seen_n(&f, 3)[2]
+        .1
+        .ends_with("/api/cli/mod/chat-settings?channel=room"));
+}
+
+#[test]
+fn the_footer_says_what_enter_does_on_each_kind_of_row() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"overall_level": 1}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/modtools");
+    shown(&mut a);
+    let enter = |a: &mut App, filter: &str| {
+        type_filter(a, filter);
+        press(a, crossterm::event::KeyCode::Enter);
+        let hints = a.panel.open.as_ref().unwrap().hints();
+        let h = hints.iter().find(|h| h.0 == "enter").map(|h| h.1);
+        press(a, crossterm::event::KeyCode::Char('/'));
+        press(a, crossterm::event::KeyCode::Esc);
+        h
+    };
+    assert_eq!(enter(&mut a, "/endpoll"), Some("panel.h_ask"));
+    assert_eq!(enter(&mut a, "shield mode"), Some("panel.h_ask"));
+    assert_eq!(enter(&mut a, "/modes"), Some("panel.h_run"));
+    assert_eq!(enter(&mut a, "/blocked"), Some("panel.h_run"));
+    assert_eq!(enter(&mut a, "/slow ["), Some("panel.h_box"));
 }
