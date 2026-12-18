@@ -543,6 +543,7 @@ pin.how=להצמדה: v, עבור לשורה, P · ‎/unpin מסיר
 pin.kick_down=לא הצלחתי להגיע ל-kick, שום דבר לא השתנה — נסה שוב
 pin.platform=הצמדה קיימת רק ב-twitch וב-kick
 pin.no_id=לשורה הזו אין מזהה להצמדה
+pin.room_tab=פתח את הלשונית של החדר עצמו כדי להצמיד או לבטל הצמדה
 slash.d_emotes=רשימת ה-emote שלך, או קריאה מחדש של ה-emote של הלשונית
 slash.d_feed=פתיחת לשונית הפיד
 slash.d_help=רשימת פקודות

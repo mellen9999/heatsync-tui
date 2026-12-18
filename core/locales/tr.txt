@@ -543,6 +543,7 @@ pin.how=sabitlemek için: v, satıra git, P · /unpin kaldırır
 pin.kick_down=kick'e ulaşılamadı, hiçbir şey değişmedi — tekrar dene
 pin.platform=sabitleme yalnız twitch ve kick'te var
 pin.no_id=o satırın sabitlenecek id'si yok
+pin.room_tab=sabitlemek veya kaldırmak için odanın kendi sekmesini aç
 slash.d_emotes=emote'larını listele ya da bu sekmeninkileri yeniden oku
 slash.d_feed=akış sekmesini aç
 slash.d_help=komutları listele

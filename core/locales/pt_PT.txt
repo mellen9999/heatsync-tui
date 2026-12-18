@@ -543,6 +543,7 @@ pin.how=para fixar: v, vai à linha, P · /unpin retira
 pin.kick_down=não foi possível falar com o kick, nada mudou — tenta outra vez
 pin.platform=fixar só existe na twitch e na kick
 pin.no_id=essa linha não tem id para fixar
+pin.room_tab=abre o separador da própria sala para fixar ou desafixar
 slash.d_emotes=listar os teus emotes ou reler os deste separador
 slash.d_feed=abrir o separador do feed
 slash.d_help=lista os comandos

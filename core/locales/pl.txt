@@ -543,6 +543,7 @@ pin.how=aby przypiąć: v, przejdź do linii, P · /unpin zdejmuje
 pin.kick_down=nie udało się połączyć z kick, nic się nie zmieniło — spróbuj ponownie
 pin.platform=przypinanie jest tylko na twitchu i kicku
 pin.no_id=ta linia nie ma id do przypięcia
+pin.room_tab=otwórz kartę samego pokoju, aby przypiąć lub odpiąć
 slash.d_emotes=pokaż swoje emotki lub wczytaj ponownie emotki tej karty
 slash.d_feed=otwórz kartę feedu
 slash.d_help=pokaż komendy

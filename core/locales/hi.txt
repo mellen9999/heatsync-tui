@@ -543,6 +543,7 @@ pin.how=पिन करने के लिए: v, उस लाइन पर �
 pin.kick_down=kick तक नहीं पहुँच सके, कुछ नहीं बदला — फिर कोशिश करें
 pin.platform=पिन सिर्फ़ twitch और kick पर है
 pin.no_id=इस लाइन का पिन करने लायक id नहीं है
+pin.room_tab=पिन या अनपिन करने के लिए कमरे का अपना टैब खोलें
 slash.d_emotes=अपने emote की सूची दिखाएँ, या इस टैब के emote दोबारा पढ़ें
 slash.d_feed=फ़ीड टैब खोलें
 slash.d_help=कमांड की सूची

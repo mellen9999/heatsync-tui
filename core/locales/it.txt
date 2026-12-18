@@ -543,6 +543,7 @@ pin.how=per fissare: v, vai alla riga, P · /unpin lo toglie
 pin.kick_down=impossibile raggiungere kick, non è cambiato nulla — riprova
 pin.platform=il fissato c'è solo su twitch e kick
 pin.no_id=quella riga non ha un id da fissare
+pin.room_tab=apri la scheda della stanza stessa per fissare o togliere
 slash.d_emotes=elencare i tuoi emote o rileggere quelli di questa scheda
 slash.d_feed=aprire la scheda feed
 slash.d_help=elenca i comandi

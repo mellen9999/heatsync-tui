@@ -543,6 +543,7 @@ pin.how=připnutí: v, najeď na řádek, P · /unpin ho sundá
 pin.kick_down=kick se nepodařilo zastihnout, nic se nezměnilo — zkus to znovu
 pin.platform=připnout jde jen na twitchi a kicku
 pin.no_id=tenhle řádek nemá id k připnutí
+pin.room_tab=otevři kartu samotné místnosti, abys mohl připnout nebo odepnout
 slash.d_emotes=vypsat tvoje emoty nebo znovu načíst emoty této karty
 slash.d_feed=otevřít kartu feedu
 slash.d_help=seznam příkazů

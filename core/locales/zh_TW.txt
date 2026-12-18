@@ -543,6 +543,7 @@ pin.how=置頂: v 移到那一行, 按 P · /unpin 取消
 pin.kick_down=無法連線 kick，什麼都沒改變 — 請再試一次
 pin.platform=僅 twitch 和 kick 有置頂
 pin.no_id=那一行沒有可置頂的 id
+pin.room_tab=請開啟房間自己的分頁來置頂或取消置頂
 slash.d_emotes=列出你的 emote，或重新讀取此分頁的 emote
 slash.d_feed=開啟動態分頁
 slash.d_help=列出指令

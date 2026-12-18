@@ -543,6 +543,7 @@ pin.how=fastgør: v, gå til linjen, P · /unpin tager den ned
 pin.kick_down=kunne ikke nå kick, intet blev ændret — prøv igen
 pin.platform=fastgørelse findes kun på twitch og kick
 pin.no_id=den linje har intet id at fastgøre
+pin.room_tab=åbn selve rummets fane for at fastgøre eller fjerne
 slash.d_emotes=vis dine emotes, eller genindlæs denne fanes
 slash.d_feed=åbn feed-fanen
 slash.d_help=vis kommandoer

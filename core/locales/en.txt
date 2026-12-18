@@ -543,6 +543,7 @@ pin.how=to pin a line: v, move to it, P · /unpin takes it down
 pin.kick_down=couldn't reach kick, nothing was changed — try again
 pin.platform=pins are on twitch and kick only
 pin.no_id=that line has no id to pin
+pin.room_tab=open the room's own tab to pin or unpin
 slash.d_emotes=list your emotes, or re-read this tab's
 slash.d_feed=open the feed tab
 slash.d_help=list commands

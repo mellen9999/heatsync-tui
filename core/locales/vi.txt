@@ -543,6 +543,7 @@ pin.how=để ghim: v, tới dòng đó, P · /unpin để bỏ
 pin.kick_down=không liên lạc được với kick, chưa có gì thay đổi — thử lại
 pin.platform=chỉ twitch và kick mới có ghim
 pin.no_id=dòng đó không có id để ghim
+pin.room_tab=mở tab của chính phòng để ghim hoặc bỏ ghim
 slash.d_emotes=liệt kê emote của bạn, hoặc đọc lại emote của tab này
 slash.d_feed=mở tab feed
 slash.d_help=liệt kê các lệnh

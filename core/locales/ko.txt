@@ -543,6 +543,7 @@ pin.how=고정하려면: v로 그 줄로 이동해 P · /unpin으로 내려요
 pin.kick_down=kick에 연결할 수 없어서 아무것도 바뀌지 않았어요 — 다시 시도하세요
 pin.platform=고정은 twitch와 kick에서만 돼요
 pin.no_id=그 줄에는 고정할 id가 없어요
+pin.room_tab=고정하거나 해제하려면 해당 방의 탭을 여세요
 slash.d_emotes=내 emote 목록 보기, 또는 이 탭의 emote 다시 읽기
 slash.d_feed=피드 탭 열기
 slash.d_help=명령어 목록

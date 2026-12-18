@@ -543,6 +543,7 @@ pin.how=kitűzéshez: v, menj a sorra, P · a /unpin leveszi
 pin.kick_down=a kick nem érhető el, semmi sem változott — próbáld újra
 pin.platform=kitűzés csak twitchen és kicken van
 pin.no_id=ennek a sornak nincs kitűzhető azonosítója
+pin.room_tab=a kitűzéshez vagy levételhez nyisd meg magának a szobának a fülét
 slash.d_emotes=emote-jaid listázása, vagy e lap emote-jainak újraolvasása
 slash.d_feed=a feed lap megnyitása
 slash.d_help=parancsok listája

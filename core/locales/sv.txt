@@ -543,6 +543,7 @@ pin.how=fäst: v, gå till raden, P · /unpin tar ner den
 pin.kick_down=kunde inte nå kick, inget ändrades — försök igen
 pin.platform=fästa finns bara på twitch och kick
 pin.no_id=den raden har inget id att fästa
+pin.room_tab=öppna själva rummets flik för att fästa eller lossa
 slash.d_emotes=lista dina emotes eller läs om den här fliken
 slash.d_feed=öppna flödesfliken
 slash.d_help=lista kommandon

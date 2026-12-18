@@ -543,6 +543,7 @@ pin.how=untuk sematkan: v, pergi ke baris, P · /unpin menurunkannya
 pin.kick_down=tidak dapat menghubungi kick, tiada apa berubah — cuba lagi
 pin.platform=sematan hanya ada di twitch dan kick
 pin.no_id=baris itu tiada id untuk disematkan
+pin.room_tab=buka tab bilik itu sendiri untuk semat atau nyahsemat
 slash.d_emotes=senaraikan emote anda, atau muat semula emote tab ini
 slash.d_feed=buka tab suapan
 slash.d_help=senarai arahan

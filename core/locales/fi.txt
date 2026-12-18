@@ -543,6 +543,7 @@ pin.how=kiinnitä: v, mene riville, P · /unpin ottaa pois
 pin.kick_down=kickiin ei saatu yhteyttä, mikään ei muuttunut — yritä uudelleen
 pin.platform=kiinnitys on vain twitchissä ja kickissä
 pin.no_id=sillä rivillä ei ole kiinnitettävää id:tä
+pin.room_tab=avaa itse huoneen välilehti kiinnittääksesi tai poistaaksesi
 slash.d_emotes=näytä emotesi tai lataa tämän välilehden emotet uudelleen
 slash.d_feed=avaa feed-välilehti
 slash.d_help=listaa komennot

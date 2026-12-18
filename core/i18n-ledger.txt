@@ -701,6 +701,7 @@ pin.how	dd8c42e8	e5849c96
 pin.kick_down	3ade95a1	5a169dd4
 pin.no_id	58609db8	9a8bb46f
 pin.platform	f1cdd6ae	5a1b06e1
+pin.room_tab	afca1ad5	267b30bc
 pred.closing	35930244	4c6a75cf
 pred.ended	1a30bf3b	70718c39
 pred.label	3c08ca24	114d4fef

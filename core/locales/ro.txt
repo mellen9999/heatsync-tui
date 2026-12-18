@@ -543,6 +543,7 @@ pin.how=pentru a fixa: v, mergi la rând, P · /unpin o scoate
 pin.kick_down=nu am putut ajunge la kick, nu s-a schimbat nimic — încearcă din nou
 pin.platform=fixarea există doar pe twitch și kick
 pin.no_id=rândul acela nu are id de fixat
+pin.room_tab=deschide fila camerei însăși ca să fixezi sau să anulezi fixarea
 slash.d_emotes=listează emote-urile tale sau reciteste-le pe cele ale acestui tab
 slash.d_feed=deschide tabul feed
 slash.d_help=listează comenzile

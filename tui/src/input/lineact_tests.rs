@@ -387,6 +387,37 @@ fn unpin_takes_the_rooms_pin_down_and_pin_alone_says_how_to_pin() {
 }
 
 #[test]
+fn pin_and_unpin_in_a_virtual_tab_are_refused_and_send_nothing() {
+    use heatsync_core::TabKind;
+    // no reply queued: a request would panic the fake
+    let f = Fake::new(vec![]);
+    for kind in [
+        TabKind::Mentions,
+        TabKind::Feed,
+        TabKind::Whispers,
+        TabKind::ModLog,
+    ] {
+        let mut a = live_line(&f);
+        a.channels.push(Channel::special(kind, 100));
+        a.emotes.push(heatsync_core::emote::EmoteSet::new().into());
+        a.focus = a.channels.len() - 1;
+        for line in ["/unpin", "/pin"] {
+            a.mode = InputMode::Insert;
+            a.status = None;
+            a.line.reset();
+            a.line.replace_range(0, 0, line);
+            handle_key(&mut a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+            assert_eq!(
+                a.status.as_deref(),
+                Some(tr("pin.room_tab")),
+                "{kind:?} {line}"
+            );
+        }
+    }
+    assert!(calls(&f).is_empty(), "no request for a tab that is no room");
+}
+
+#[test]
 fn alert_reads_your_alerts_from_the_account_and_the_demo_says_to_log_in() {
     let f = Fake::new(vec![Ok((
         200,

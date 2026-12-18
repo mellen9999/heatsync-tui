@@ -543,6 +543,7 @@ pin.how=para mag-pin: v, pumunta sa linya, P · tinatanggal ito ng /unpin
 pin.kick_down=hindi maabot ang kick, walang nagbago — subukan ulit
 pin.platform=sa twitch at kick lang may pin
 pin.no_id=walang id na ipi-pin ang linyang iyon
+pin.room_tab=buksan ang tab ng mismong room para mag-pin o mag-unpin
 slash.d_emotes=ilista ang iyong mga emote, o basahin muli ang sa tab na ito
 slash.d_feed=buksan ang feed tab
 slash.d_help=ilista ang mga command

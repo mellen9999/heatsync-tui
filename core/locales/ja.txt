@@ -543,6 +543,7 @@ pin.how=固定するには: v で行へ移動して P · /unpin で外す
 pin.kick_down=kick に届きませんでした。何も変更していません — もう一度試してください
 pin.platform=固定は twitch と kick のみ
 pin.no_id=その行には固定できる id がありません
+pin.room_tab=ピン留めや解除はルーム自身のタブで行ってください
 slash.d_emotes=自分の emote を一覧表示、またはこのタブの emote を再読み込みする
 slash.d_feed=フィードのタブを開く
 slash.d_help=コマンド一覧

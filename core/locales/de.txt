@@ -543,6 +543,7 @@ pin.how=anheften: v, zur zeile gehen, P · /unpin nimmt sie ab
 pin.kick_down=kick war nicht erreichbar, nichts wurde geändert — versuch es nochmal
 pin.platform=anheften gibt's nur auf twitch und kick
 pin.no_id=diese zeile hat keine id zum anheften
+pin.room_tab=öffne den tab des raums selbst zum anpinnen oder lösen
 slash.d_emotes=deine emotes auflisten oder die des tabs neu laden
 slash.d_feed=den feed-tab öffnen
 slash.d_help=befehle auflisten

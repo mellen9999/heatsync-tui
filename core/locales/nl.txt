@@ -543,6 +543,7 @@ pin.how=vastzetten: v, ga naar de regel, P · /unpin haalt het weg
 pin.kick_down=kick was niet bereikbaar, er is niets veranderd — probeer het opnieuw
 pin.platform=vastzetten kan alleen op twitch en kick
 pin.no_id=die regel heeft geen id om vast te zetten
+pin.room_tab=open het tabblad van de kamer zelf om vast te pinnen of los te maken
 slash.d_emotes=je emotes tonen of die van dit tabblad opnieuw laden
 slash.d_feed=het feed-tabblad openen
 slash.d_help=commando's tonen

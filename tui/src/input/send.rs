@@ -243,6 +243,16 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             return Flow::Continue;
         }
         slash::Cmd::Pin(clear) => {
+            // a virtual tab (mentions, feed, whispers, modlog) is no room: its name is a word, and a
+            // pin acts on a room by name
+            if app
+                .channels
+                .get(app.focus)
+                .is_some_and(|c| c.kind.is_special())
+            {
+                app.status = Some(tr("pin.room_tab").into());
+                return Flow::Continue;
+            }
             app.line.accept();
             if clear {
                 crate::pin::clear(app);

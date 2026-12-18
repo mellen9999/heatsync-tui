@@ -543,6 +543,7 @@ pin.how=feste: v, gå til linjen, P · /unpin tar den ned
 pin.kick_down=fikk ikke kontakt med kick, ingenting ble endret — prøv igjen
 pin.platform=feste finnes bare på twitch og kick
 pin.no_id=den linjen har ingen id å feste
+pin.room_tab=åpne selve rommets fane for å feste eller fjerne
 slash.d_emotes=vis emotene dine, eller last inn denne fanen på nytt
 slash.d_feed=åpne feed-fanen
 slash.d_help=list kommandoer
