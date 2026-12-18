@@ -75,7 +75,7 @@ fn start(slave: OwnedFd, tag: &str) -> Child {
 
 /// the same, behind `wrap` (a command that runs the rest of its line, like `unshare -rn`).
 fn start_in(slave: OwnedFd, tag: &str, wrap: &[&str]) -> Child {
-    start_with(slave, tag, wrap, &[], &[])
+    start_with(slave, tag, wrap, &[], &[], None)
 }
 
 /// the same, with more arguments after `--mock` and more of the environment.
@@ -85,6 +85,7 @@ fn start_with(
     wrap: &[&str],
     args: &[&str],
     env: &[(&str, &str)],
+    stderr: Option<File>,
 ) -> Child {
     let home = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(tag);
     std::fs::create_dir_all(&home).unwrap();
@@ -114,7 +115,10 @@ fn start_with(
         .envs(env.iter().copied())
         .stdin(Stdio::from(slave.try_clone().unwrap()))
         .stdout(Stdio::from(slave.try_clone().unwrap()))
-        .stderr(Stdio::from(slave));
+        .stderr(match stderr {
+            Some(file) => Stdio::from(file),
+            None => Stdio::from(slave),
+        });
     unsafe {
         cmd.pre_exec(|| {
             if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY as _, 0) < 0 {
@@ -285,6 +289,47 @@ fn a_closed_terminal_ends_the_program() {
     );
 }
 
+/// the same close, with what the program says on stderr kept in a file (the one above leaves it on the
+/// dead terminal, which is what made a panic there abort): a panic anywhere on the way out is read
+/// back as the failure, with its backtrace, so a red run says why by itself.
+#[test]
+fn a_closed_terminal_leaves_without_a_panic_and_says_what_it_did() {
+    let (master, slave) = pty();
+    let log = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("hangup-closed-stderr.txt");
+    let file = File::create(&log).unwrap();
+    let mut child = start_with(
+        slave,
+        "hangup-closed-log",
+        &[],
+        &[],
+        &[("RUST_BACKTRACE", "1")],
+        Some(file),
+    );
+    let seen = drain_until(&master, UP, |s| has(s, ALT_ON));
+    assert!(has(&seen, ALT_ON), "the ui never came up");
+    drop(master);
+    let gone = gone_within(&mut child, LEAVE);
+    if !gone {
+        let _ = child.kill();
+    }
+    let status = child.wait().unwrap();
+    let said = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(
+        gone,
+        "still running after its terminal closed; stderr:\n{said}"
+    );
+    assert!(
+        !said.contains("panicked at"),
+        "a panic on the way out ({status:?}):\n{said}"
+    );
+    use std::os::unix::process::ExitStatusExt;
+    assert_ne!(
+        status.signal(),
+        Some(libc::SIGABRT),
+        "aborted instead of leaving; stderr:\n{said}"
+    );
+}
+
 #[test]
 fn a_kill_on_a_live_terminal_leaves_through_the_normal_exit() {
     let (master, slave) = pty();
@@ -434,7 +479,7 @@ fn picks_a_colour(out: &[u8]) -> bool {
 /// the demo's first screens, as bytes, with `args` after `--mock` and `env` set.
 fn screens(tag: &str, args: &[&str], env: &[(&str, &str)]) -> Vec<u8> {
     let (master, slave) = pty();
-    let mut child = start_with(slave, tag, &[], args, env);
+    let mut child = start_with(slave, tag, &[], args, env, None);
     let rooms = ["pixelpond", "nightshift", "kettle"];
     let mut seen = drain_until(&master, UP, |s| rooms.iter().all(|r| has(s, r.as_bytes())));
     seen.extend(drain(&master, Duration::from_millis(500)));

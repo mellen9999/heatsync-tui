@@ -125,6 +125,27 @@ pub fn install() {
     }
 }
 
+/// what a panic does while the ui is up: the screen is given back, then the panic is said on stderr. it
+/// replaces the hook `ratatui::init` puts in, which says "failed to restore terminal" with `eprintln!`
+/// when the terminal is gone, and `eprintln!` panics when stderr is gone too: a panic anywhere after a
+/// window was closed was a panic inside the panic hook, which is an abort with a core dump, and nothing
+/// said what the first panic was. nothing here can fail loudly: every write ignores its error.
+pub fn tui_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let _ = ratatui::try_restore();
+        let name = std::thread::current().name().map(str::to_owned);
+        let mut said = format!(
+            "thread '{}' {info}\n",
+            name.as_deref().unwrap_or("<unnamed>")
+        );
+        let trace = std::backtrace::Backtrace::capture();
+        if trace.status() == std::backtrace::BacktraceStatus::Captured {
+            said.push_str(&format!("{trace}\n"));
+        }
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), said.as_bytes());
+    }));
+}
+
 /// a command that only prints (`log`, `search`, `top`…) ends quietly when what reads it stops, as
 /// `| head` does, the way other unix tools do, instead of panicking on the broken pipe. sockets
 /// are not touched by it: std sends with MSG_NOSIGNAL (SO_NOSIGPIPE on macos).

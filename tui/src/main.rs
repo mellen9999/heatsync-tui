@@ -567,6 +567,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     // init() for raw mode, the alternate screen and the panic hook; the terminal
     // itself runs on the held backend (see held.rs).
     drop(ratatui::init());
+    intr::tui_panic_hook();
     alert::enable_focus();
     app.mouse = mouse::wanted(
         app.mouse_pref,
@@ -595,7 +596,8 @@ fn chat(args: &[String]) -> io::Result<()> {
     // the settings and history still on their way to the disk (the screen never waits for them)
     saver::flush();
     if let Some(n) = config::take_note() {
-        eprintln!("{n}");
+        // never `eprintln!`: with the terminal gone stderr fails, and a panic here is an abort
+        let _ = io::Write::write_fmt(&mut io::stderr(), format_args!("{n}\n"));
     }
     if let Some(d) = mock_dir {
         let _ = std::fs::remove_dir_all(d);
