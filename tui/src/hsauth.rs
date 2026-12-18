@@ -572,13 +572,14 @@ impl Client {
         target: &str,
         action: &ModAction,
     ) -> Outcome {
-        if platform != Platform::Twitch {
+        if platform == Platform::Youtube {
             return Outcome {
                 ok: false,
-                text: tr("hsauth.err_kick_mod").into(),
+                text: tr("input.status_mod_twitch_only").into(),
             };
         }
-        let body = mod_body(channel, target, action);
+        let mut body = mod_body(channel, target, action);
+        body["platform"] = json!(platform.id());
         match self.call("POST", "/api/cli/mod", Some(body)) {
             Ok((200, _)) => Outcome {
                 ok: true,
@@ -586,7 +587,9 @@ impl Client {
             },
             Ok((st, v)) => Outcome {
                 ok: false,
-                text: scope_note(&v, "mod").unwrap_or_else(|| explain(st, &v, &self.base)),
+                text: scope_note(&v, "mod")
+                    .or_else(|| kick_mod_words(platform, st, &v))
+                    .unwrap_or_else(|| explain(st, &v, &self.base)),
             },
             Err(e) => Outcome { ok: false, text: e },
         }
@@ -885,6 +888,19 @@ fn send_body(channel: &str, text: &str, reply: Option<&str>, send_id: &str) -> V
         b["reply_to_message_id"] = json!(r);
     }
     b
+}
+
+/// what a kick mod refusal says when it is kick's own answer (it says no, or does not know the name): the
+/// server's english is never shown for these. the rest (link kick again, a dead login, too fast) is `explain`'s.
+fn kick_mod_words(platform: Platform, status: u16, v: &Value) -> Option<String> {
+    if platform != Platform::Kick {
+        return None;
+    }
+    match (status, v.get("error_code").and_then(Value::as_str)) {
+        (_, Some("kick_refused")) => Some(tr("hsauth.err_kick_refused").into()),
+        (404, _) => Some(tr("hsauth.err_kick_unknown").into()),
+        _ => None,
+    }
 }
 
 pub fn mod_body(channel: &str, target: &str, action: &ModAction) -> Value {
@@ -1601,11 +1617,65 @@ mod tests {
     }
 
     #[test]
-    fn kick_mod_says_not_yet_without_any_request() {
-        let f = Fake::new(vec![]);
-        let o = client(&f).mod_action(Platform::Kick, "chan", "x", &ModAction::Ban(None));
-        assert!(!o.ok && o.text.contains("aren't on kick yet"));
-        assert!(f.seen.lock().unwrap().is_empty());
+    fn a_kick_mod_action_names_kick_and_a_youtube_one_sends_nothing() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"success":true,"platform":"kick","action":"timeout"}),
+        ))]);
+        let c = client(&f);
+        let o = c.mod_action(
+            Platform::Kick,
+            "kk",
+            "troll",
+            &ModAction::Timeout(600, None),
+        );
+        assert!(o.ok && o.text.contains("troll"), "{}", o.text);
+        assert_eq!(
+            f.seen.lock().unwrap()[0].3,
+            Some(
+                json!({"platform":"kick","channel":"kk","action":"timeout","target":"troll","duration_seconds":600})
+            )
+        );
+        let o = c.mod_action(Platform::Youtube, "@m", "x", &ModAction::Ban(None));
+        assert!(!o.ok && o.text.contains("not youtube"));
+        assert_eq!(f.seen.lock().unwrap().len(), 1, "youtube asks nobody");
+    }
+
+    #[test]
+    fn a_kick_refusal_says_whose_no_it_is() {
+        let said = |st: u16, v: Value| {
+            let f = Fake::new(vec![Ok((st, v))]);
+            client(&f)
+                .mod_action(Platform::Kick, "kk", "x", &ModAction::Unban)
+                .text
+        };
+        assert_eq!(
+            said(403, json!({"error_code":"kick_refused","error":"RAW"})),
+            "kick says you can't do that here"
+        );
+        assert_eq!(
+            said(404, json!({"error":"could not find kick channel \"x\""})),
+            "kick can't find that channel or user"
+        );
+        // kick not linked / no mod grant: the website's kick login, with the mod pack
+        let w = said(
+            401,
+            json!({"relink_required":true,"platform":"kick","scope_pack":"mod"}),
+        );
+        assert_eq!(
+            w,
+            "allow mod tools on kick first — open https://h.test/api/auth/kick/login?scopes=mod"
+        );
+        assert!(!is_logged_out(&w), "a relink is not a dead login");
+        assert!(is_logged_out(&said(
+            401,
+            json!({"error_code":"cli_token_invalid"})
+        )));
+        assert_eq!(said(429, json!({})), "too fast — wait a moment");
+        // twitch's own 404 is not kick's words
+        let f = Fake::new(vec![Ok((404, json!({"error":"no such user"})))]);
+        let o = client(&f).mod_action(Platform::Twitch, "c", "x", &ModAction::Ban(None));
+        assert_eq!(o.text, "no such user");
     }
 
     #[test]
