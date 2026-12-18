@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "about": [
+    "the message box, as data: keys typed -> what the box shows -> what the sent line shows. seeded only with what went wrong on 2026-12-15, when one app disagreed with another or the box disagreed with the line it sends. the site, the extension and the desktop app run every case against their own code. the terminal app joins with emote law v9.",
+    "a case: id, name, world, steps, sent, apps. world = room (emotes the room holds), catalog (names only 7tv's search has), zeroWidth (room names that are overlays). a name ending in 0 is the overlay of the name without it unless an emote of that exact name exists.",
+    "steps, in order: {type } text typed at the caret; {key } Tab | ShiftTab; {caret } left | right (one letter, an emoji is one); {land } room (the room's emotes arrive). a step may carry box, text, strip, each either one value for every app or {site, ext, desktop, all }; an app with no value there is not asked.",
+    "box: 'words' = nothing in the box is drawn as a picture; a list of stacks = the box draws exactly those. stack = {emoji, pics, over }: emoji = the lone emoji it stands on (null when it stands on an emote), pics = emote pictures in it, over = the emoji laid on top, in order. text = the box's text (trailing space ignored). strip = the phone's preview strip: 'hidden', or {pics, words, hashtag, sameAsRow }.",
+    "sent: the line as the row draws it: line = the words, stacks (same shape) and, when it holds no emote, shows = the visible words. every name in room and catalog counts as known (a picked emote travels with its vouch).",
+    "apps: a field per app, each one honest. na = the app has no such thing (reason). gap = the app does not do it yet; the runner asserts it is STILL a gap, so a fix turns it red until the gap is removed. parked = a known, parked difference written in a doc line (doc + text, checked to be there). by = a part that cannot run at unit level is pinned by a named test (file + title, both checked to exist). neverBroken = this app never failed this case; it is a pin, not a fix.",
+    "a field, step, value or app a runner does not know is a failure, never a skip."
+  ],
+  "cases": [
+    {
+      "id": "emoji-overlay-stack",
+      "name": "🔥 🌐0: the sent line stacks the globe on the fire; the desktop box draws it the moment its 0 lands, the site and extension boxes keep raw emoji as text",
+      "world": { "room": [], "catalog": [], "zeroWidth": [] },
+      "steps": [
+        { "type": "🔥 🌐", "box": "words" },
+        { "type": "0", "box": { "desktop": [{ "emoji": "🔥", "pics": 0, "over": ["🌐"] }], "site": "words", "ext": "words" } },
+        { "caret": "left", "box": "words" },
+        { "caret": "right", "box": { "desktop": [{ "emoji": "🔥", "pics": 0, "over": ["🌐"] }], "site": "words", "ext": "words" } },
+        { "key": "Tab", "text": "🔥 🌐0", "box": { "desktop": [{ "emoji": "🔥", "pics": 0, "over": ["🌐"] }], "site": "words", "ext": "words" } }
+      ],
+      "sent": { "line": "🔥 🌐0", "stacks": [{ "emoji": "🔥", "pics": 0, "over": ["🌐"] }] },
+      "apps": {
+        "site": { "parked": { "doc": "docs/PARITY.md", "text": "12-15 box difference, parked" } },
+        "ext": {
+          "parked": { "doc": "docs/PARITY.md", "text": "12-15 box difference, parked" },
+          "by": [{ "file": "tests/emoji-overlay-raw.test.js", "title": "a typed glyph + 0 goes out as typed" }]
+        }
+      }
+    },
+    {
+      "id": "held-overlay-tab",
+      "name": "Kappa LULE0 with LULE held: the first Tab stacks it on Kappa and focus stays in the box",
+      "world": { "room": ["Kappa", "LULE"], "catalog": [], "zeroWidth": [] },
+      "steps": [
+        { "type": "Kappa" },
+        { "key": "Tab" },
+        { "type": "LULE0" },
+        { "key": "Tab", "text": "Kappa LULE0", "box": [{ "emoji": null, "pics": 2, "over": [] }] },
+        { "key": "Tab", "text": "Kappa LULE0", "box": [{ "emoji": null, "pics": 2, "over": [] }] }
+      ],
+      "sent": { "line": "Kappa LULE0", "stacks": [{ "emoji": null, "pics": 2, "over": [] }] },
+      "apps": {
+        "site": {
+          "neverBroken": true,
+          "by": [
+            {
+              "file": "tests/e2e/emote-tab-zero-base-in-catalog.spec.ts",
+              "title": "a held base typed with its 0 stacks on the chip before it at once, and the box keeps focus"
+            }
+          ]
+        },
+        "ext": {
+          "neverBroken": true,
+          "by": [{ "file": "scripts/render-tab-cycle.ts", "title": "a held base typed with its 0 stacks on the chip before it on the first Tab" }]
+        }
+      }
+    },
+    {
+      "id": "lone-emoji-overlay",
+      "name": "a lone 🌐0 with nothing before it: the sent line shows the emoji without its 0; the desktop box does too, the site and extension boxes keep the typed 0",
+      "world": { "room": [], "catalog": [], "zeroWidth": [] },
+      "steps": [{ "type": "🌐0", "box": { "desktop": [{ "emoji": "🌐", "pics": 0, "over": [] }], "site": "words", "ext": "words" }, "text": "🌐0" }],
+      "sent": { "line": "🌐0", "stacks": [], "shows": "🌐" },
+      "apps": {
+        "site": { "neverBroken": true, "parked": { "doc": "docs/PARITY.md", "text": "12-15 box difference, parked" } },
+        "ext": {
+          "neverBroken": true,
+          "parked": { "doc": "docs/PARITY.md", "text": "12-15 box difference, parked" },
+          "by": [{ "file": "tests/emoji-overlay-raw.test.js", "title": "alone or after a word it draws inline as a base, without the 0" }]
+        }
+      }
+    },
+    {
+      "id": "keycap-not-overlay",
+      "name": "a keycap 0️⃣ after an emoji is never the overlay marker",
+      "world": { "room": [], "catalog": [], "zeroWidth": [] },
+      "steps": [{ "type": "🔥 0️⃣", "box": "words", "text": "🔥 0️⃣" }],
+      "sent": { "line": "🔥 0️⃣", "stacks": [], "shows": "🔥 0️⃣" },
+      "apps": {
+        "site": { "neverBroken": true },
+        "ext": { "by": [{ "file": "tests/emoji-overlay-raw.test.js", "title": "the keycap 0️⃣ is never \"nothing + 0\"" }] },
+        "desktop": { "neverBroken": true }
+      }
+    },
+    {
+      "id": "tab-through-zero-name",
+      "name": "test + Tab with test, test0, test1, testing held: test0 is offered as itself, draws as itself, and the cycle goes on past it both ways",
+      "world": { "room": ["test", "test0", "test1", "testing"], "catalog": [], "zeroWidth": [] },
+      "steps": [
+        { "type": "test" },
+        { "key": "Tab", "text": "test", "box": [{ "emoji": null, "pics": 1, "over": [] }] },
+        { "key": "Tab", "text": "test0", "box": [{ "emoji": null, "pics": 1, "over": [] }] },
+        { "key": "Tab", "text": "test1", "box": [{ "emoji": null, "pics": 1, "over": [] }] },
+        { "key": "Tab", "text": "testing", "box": [{ "emoji": null, "pics": 1, "over": [] }] },
+        { "key": "ShiftTab", "text": "test1", "box": [{ "emoji": null, "pics": 1, "over": [] }] },
+        { "key": "ShiftTab", "text": "test0", "box": [{ "emoji": null, "pics": 1, "over": [] }] }
+      ],
+      "sent": { "line": "test0", "stacks": [{ "emoji": null, "pics": 1, "over": [] }] },
+      "apps": { "site": { "neverBroken": true }, "ext": { "neverBroken": true }, "desktop": { "neverBroken": true } }
+    },
+    {
+      "id": "catalog-only-base",
+      "name": "Name0 + Tab where Name is only in the 7tv catalog (not held, not in the room): it completes and stacks on the emote before it",
+      "world": { "room": ["Kappa"], "catalog": ["Name"], "zeroWidth": [] },
+      "steps": [{ "type": "Kappa" }, { "key": "Tab" }, { "type": "Name0" }, { "key": "Tab", "text": "Kappa Name0", "box": [{ "emoji": null, "pics": 2, "over": [] }] }],
+      "sent": { "line": "Kappa Name0", "stacks": [{ "emoji": null, "pics": 2, "over": [] }] },
+      "apps": {
+        "ext": {
+          "by": [
+            {
+              "file": "tests/tab-base-only-in-the-catalog-takes-its-zero.test.js",
+              "title": "nothing held and nothing for `zork0`: the catalog base is offered as the overlay"
+            }
+          ]
+        },
+        "desktop": { "gap": "the desktop's tab never asks the catalog for the base of a word ending in 0, so Name0 finds nothing and does not stack" }
+      }
+    },
+    {
+      "id": "twitch-own-box-zero-name",
+      "name": "in twitch's own chat box: a name ending in 0 whose base is no known emote is not an overlay (never pulled under the emote before it); an overlay the Tab hook completed from the catalog is",
+      "world": { "room": [], "catalog": [], "zeroWidth": [] },
+      "native": [
+        { "word": "test0", "held": ["test", "test0"], "marked": [], "overlay": false },
+        { "word": "test0", "held": [], "marked": [], "overlay": false },
+        { "word": "test0", "held": ["Kappa"], "marked": [], "overlay": false },
+        { "word": "test0", "held": ["test"], "marked": [], "overlay": true },
+        { "word": "Zork0", "held": [], "marked": ["Zork0"], "overlay": true },
+        { "word": "Zork0", "held": [], "marked": [], "overlay": false }
+      ],
+      "apps": { "site": { "na": "twitch's own box is the extension's" }, "desktop": { "na": "twitch's own box is the extension's" } }
+    },
+    {
+      "id": "me-line",
+      "name": "a /me line: the archive keeps that it was a /me and gives it back in twitch's own wrapper, so its words take the name's colour live and when replayed from history",
+      "world": { "room": [], "catalog": [], "zeroWidth": [] },
+      "archive": { "text": "waves", "replays": "\u0001ACTION waves\u0001" },
+      "apps": {
+        "site": {
+          "by": [
+            { "file": "tests/e2e/me-line-colour.spec.ts", "title": "arriving live" },
+            { "file": "tests/e2e/me-line-colour.spec.ts", "title": "following the name when the sender's colour arrives after their /me" },
+            { "file": "tests/e2e/me-line-colour.spec.ts", "title": "coming back from the archive after a reload" },
+            { "file": "tests/e2e/me-line-colour.spec.ts", "title": "in the popout window" },
+            {
+              "file": "tests/server/archive-keeps-a-me-line.test.ts",
+              "title": "replays as an action the client draws in the sender's colour, emote positions intact"
+            }
+          ]
+        },
+        "ext": { "na": "the archive is the site's server; the extension's row colour for a /me has no test to name" },
+        "desktop": { "na": "the archive is the site's server; the desktop's row colour for a /me has no test to name" }
+      }
+    },
+    {
+      "id": "phone-strip-modifier",
+      "name": "Kappa ffzX in the phone preview strip draws what the sent row draws",
+      "world": { "room": ["Kappa"], "catalog": [], "zeroWidth": [] },
+      "steps": [{ "type": "Kappa ffzX", "strip": { "pics": 1, "words": "ffzX", "hashtag": false, "sameAsRow": true }}],
+      "sent": { "line": "Kappa ffzX", "stacks": [{ "emoji": null, "pics": 1, "over": [] }] },
+      "apps": {
+        "site": { "neverBroken": true },
+        "ext": { "na": "the extension has no phone preview strip" },
+        "desktop": { "na": "the desktop has no phone preview strip" }
+      }
+    },
+    {
+      "id": "phone-strip-tint",
+      "name": "Kappa c!#ff0000 in the phone preview strip keeps its tint: the hex is not a hashtag",
+      "world": { "room": ["Kappa"], "catalog": [], "zeroWidth": [] },
+      "steps": [{ "type": "Kappa c!#ff0000", "strip": { "pics": 1, "words": "c!#ff0000", "hashtag": false, "sameAsRow": true }}],
+      "sent": { "line": "Kappa c!#ff0000", "stacks": [{ "emoji": null, "pics": 1, "over": [] }] },
+      "apps": { "ext": { "na": "the extension has no phone preview strip" }, "desktop": { "na": "the desktop has no phone preview strip" } }
+    },
+    {
+      "id": "phone-strip-late-set",
+      "name": "a word typed before its emote's set lands: the phone strip appears by itself once the set lands",
+      "world": { "room": ["Kappa"], "catalog": [], "zeroWidth": [] },
+      "steps": [{ "type": "Kappa", "strip": "hidden" }, { "land": "room", "strip": { "pics": 1, "words": "", "hashtag": false, "sameAsRow": true }}],
+      "sent": { "line": "Kappa", "stacks": [{ "emoji": null, "pics": 1, "over": [] }] },
+      "apps": { "ext": { "na": "the extension has no phone preview strip" }, "desktop": { "na": "the desktop has no phone preview strip" } }
+    }
+  ]
+}

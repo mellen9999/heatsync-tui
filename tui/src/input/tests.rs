@@ -2044,6 +2044,8 @@ mod send_tests {
     }
 }
 
+#[path = "../boxvec_tests.rs"]
+mod boxvec_tests;
 #[path = "../cheers_tests.rs"]
 mod cheers_tests;
 #[path = "../emotemenu_tests.rs"]
