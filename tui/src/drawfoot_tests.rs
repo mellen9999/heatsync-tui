@@ -650,8 +650,8 @@ fn action_words_wear_the_map_in(a: &App, acts: &[(&str, &str, &str)], plain: &[(
     }
 }
 
-/// the emote menu's own row: the four words that are the map's actions wear its colours, the two with no
-/// id of their own (add, remove) and the way out are as before.
+/// the emote menu's own row: the words that are the map's actions wear its colours (add and remove are its
+/// `add_to_set` and `remove_from_set`), the way out is as before.
 #[test]
 fn the_emote_menus_action_words_are_bold_in_the_maps_colour() {
     let mut a = app();
@@ -661,16 +661,10 @@ fn the_emote_menus_action_words_are_bold_in_the_maps_colour() {
             .unwrap();
     e.id = "01F".into();
     a.emote_menu = Some(crate::emotemenu::Menu::stand_in(vec![e]));
-    action_words_wear_the_map_in(
-        &a,
-        &EMOTE_ACTS,
-        &[
-            ("hl", "draw.h_move"),
-            ("a", "draw.h_add"),
-            ("x", "draw.h_remove"),
-            ("esc", "draw.h_close"),
-        ],
-    );
+    let mut acts = EMOTE_ACTS.to_vec();
+    acts.push(("a", "draw.h_add", "add_to_set"));
+    acts.push(("x", "draw.h_remove", "remove_from_set"));
+    action_words_wear_the_map_in(&a, &acts, &[("hl", "draw.h_move"), ("esc", "draw.h_close")]);
 }
 
 #[test]

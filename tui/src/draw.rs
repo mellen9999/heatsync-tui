@@ -1523,10 +1523,10 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         for (k, d, id) in EMOTE_ACTS {
             spans.extend(act_hint(k, d, id));
         }
-        // add and remove have no id of their own in the map: plain hints
+        // add to your set and take it out again wear the map's ids for them
         for pair in [
-            hint("a", "draw.h_add"),
-            hint("x", "draw.h_remove"),
+            act_hint("a", "draw.h_add", "add_to_set"),
+            act_hint("x", "draw.h_remove", "remove_from_set"),
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);

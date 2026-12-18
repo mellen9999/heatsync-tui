@@ -60,9 +60,8 @@ pub fn kind(id: &str) -> Option<Kind> {
     Some(match id {
         "reply" | "quote" => Kind::Reply,
         "mention" | "whisper" | "dm" => Kind::Mention,
-        "copy_name" | "copy_message" | "copy_link" | "copy_thread" | "copy_to_input" | "share" => {
-            Kind::Copy
-        }
+        "copy_name" | "copy_message" | "copy_link" | "copy_thread" | "copy_to_input"
+        | "copy_emoji" | "copy_shortcode" | "share" | "repost" => Kind::Copy,
         "profile" | "card" | "logs" | "thread" | "filter" | "viewer_card" | "open" => Kind::Open,
         "timeout" | "purge" | "unban" | "warn" | "shoutout" | "pin" | "unpin" | "blocked_terms"
         | "chat_modes" | "shield" | "mod_tools" | "vip" | "unvip" | "mod" | "unmod"
@@ -71,7 +70,8 @@ pub fn kind(id: &str) -> Option<Kind> {
         "follow" | "unfollow" | "unblock" | "mute" | "unmute" | "hide" | "unhide"
         | "hide_in_tab" | "unhide_in_tab" | "no_pings" | "allow_pings" | "paint_hide"
         | "paint_show" | "hide_events" | "upvote" | "remove_upvote" | "bookmark"
-        | "remove_bookmark" | "edit" | "note" | "block_emote" | "clip" | "cancel" => Kind::Plain,
+        | "remove_bookmark" | "remove_from_set" | "add_to_set" | "edit" | "note"
+        | "block_emote" | "clip" | "cancel" => Kind::Plain,
         _ => return None,
     })
 }
