@@ -469,6 +469,7 @@ mod linux {
         pub fn pump(&mut self) {
             let now = Instant::now();
             let mut cache = self.cache.borrow_mut();
+            let mut came = false;
             while let Ok(d) = self.done.try_recv() {
                 if crate::emote::emojikey::parse(&d.url).is_some() {
                     // an emoji is the font's answer: no picture now is none later
@@ -496,10 +497,21 @@ mod linux {
                     _ => 0,
                 };
                 let e = match d.anim {
-                    Some(a) if !a.frames.is_empty() => Entry::Ready(a),
+                    Some(a) if !a.frames.is_empty() => {
+                        came = true;
+                        Entry::Ready(a)
+                    }
                     _ => Entry::Failed(Failed::again(fails, now)),
                 };
                 cache.insert(d.url, e);
+            }
+            // a picture came, so the network is up: the ones that failed are asked for now
+            if came {
+                for e in cache.values_mut() {
+                    if let Entry::Failed(f) = e {
+                        f.wake();
+                    }
+                }
             }
         }
 

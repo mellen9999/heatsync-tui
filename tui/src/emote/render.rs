@@ -525,6 +525,7 @@ impl EmoteStore {
     /// if ≥1 emote finished loading (the caller forces a full re-emit — see below).
     pub fn pump(&mut self) -> bool {
         let mut loaded = false;
+        let mut came = false;
         let stamp = self.lru.get();
         let now = Instant::now();
         while let Ok(d) = self.done.try_recv() {
@@ -537,6 +538,7 @@ impl EmoteStore {
                     let bytes = b.frames.iter().map(frame_bytes).sum();
                     self.live_frames += b.frames.len();
                     self.live_bytes += bytes;
+                    came = true;
                     Entry::Ready(Anim {
                         frames: b.frames,
                         w_cells: b.w_cells,
@@ -554,6 +556,14 @@ impl EmoteStore {
                 self.live_bytes -= old.bytes;
             }
             loaded = true;
+        }
+        // a picture came, so the network is up: the ones that failed are asked for now
+        if came {
+            for e in self.cache.values_mut() {
+                if let Entry::Failed(f) = e {
+                    f.wake();
+                }
+            }
         }
         if loaded {
             self.evict();
@@ -1964,6 +1974,52 @@ mod tests {
             s.cache.get("u/Blip"),
             Some(Entry::Loading { fails: 1 })
         ));
+    }
+
+    // the network was down for the first tries: the moment any other picture loads, the failed ones are
+    // asked for, not left for the end of their wait
+    #[test]
+    fn a_picture_that_loads_wakes_the_failed_ones_to_be_asked_at_once() {
+        #[allow(deprecated)]
+        let p = Picker::from_fontsize((8, 16));
+        let built = encode(&p, test_frames(&[100]), EMOTE_H, false, SixelWrap::Bare);
+        let mut s = EmoteStore::test_store(8, 16);
+        let (jobs, asked) = mpsc::channel();
+        let (finish, done) = mpsc::channel();
+        s.jobs = jobs;
+        s.done = done;
+        s.request("u/Blip");
+        s.request("u/Other");
+        assert_eq!(asked.try_iter().count(), 2);
+        finish
+            .send(Done {
+                key: "u/Blip".into(),
+                built: None,
+            })
+            .unwrap();
+        s.pump();
+        s.request("u/Blip");
+        assert_eq!(asked.try_iter().count(), 0, "failed, and its wait is on");
+        // the other picture arrives: the network is up
+        finish
+            .send(Done {
+                key: "u/Other".into(),
+                built,
+            })
+            .unwrap();
+        s.pump();
+        s.request("u/Blip");
+        assert_eq!(asked.try_iter().count(), 1, "asked at once");
+        // it fails again with the network still bad: the wait is back, no loop of asks
+        finish
+            .send(Done {
+                key: "u/Blip".into(),
+                built: None,
+            })
+            .unwrap();
+        s.pump();
+        s.request("u/Blip");
+        assert_eq!(asked.try_iter().count(), 0);
     }
 
     #[test]
