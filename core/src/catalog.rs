@@ -108,9 +108,16 @@ pub(crate) fn address(provider: &str, id: &str, given: &str) -> Option<String> {
     }
 }
 
-/// the page an emote has on its provider's own site, or `None` for one with no such page (a platform's
-/// own, heatsync's) or an id that is not in the provider's shape (the same check as [`address`]).
+/// the page an emote has on its provider's own site (heatsync's own upload: heatsync.org's page), or `None`
+/// for one with no such page (a platform's own) or an id that is not in the provider's shape (the same check
+/// as [`address`]).
 pub fn page(provider: &str, id: &str) -> Option<String> {
+    // one of heatsync's own uploads: its page on heatsync.org, by its 64-hex hash (the site's emote menu
+    // offers it for that shape only; anything else was never kept and lands on the 404)
+    if matches!(provider, "hs" | "heatsync" | "upload" | "inventory") {
+        let hash = id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+        return hash.then(|| format!("https://heatsync.org/search/emotes/{id}"));
+    }
     address(provider, id, "")?;
     Some(match provider {
         "7tv" => format!("https://7tv.app/emotes/{id}"),
@@ -276,6 +283,12 @@ mod tests {
             page("ffz", "28138").as_deref(),
             Some("https://www.frankerfacez.com/emoticon/28138")
         );
+        let hash = "0123456789abcdef".repeat(4);
+        assert_eq!(
+            page("heatsync", &hash).as_deref(),
+            Some(format!("https://heatsync.org/search/emotes/{hash}").as_str())
+        );
+        assert!(page("hs", &hash.to_uppercase()).is_none());
         for (p, id) in [
             ("twitch", "25"),
             ("hs", "abc"),
@@ -402,7 +415,7 @@ mod tests {
             (m.provider.as_str(), m.id.as_str(), m.url.as_str()),
             ("hs", H, "https://cdn.heatsync.org/uploads/0123abcd.webp")
         );
-        // an upload has no page on a provider's site, and is told apart from an addon's id
+        // an upload's page is heatsync's, by a whole hash only; it is told apart from an addon's id
         assert!(page("hs", H).is_none());
         assert_eq!(crate::law::Pic::hash(m), Some(H));
         // one name on a third party and in heatsync's uploads: the more carried wins, a tie goes to the third party
