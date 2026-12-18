@@ -710,6 +710,7 @@ settings.n_emote_search=a szó, amin megnyomod a tabot, elmegy a heatsync.org-ra
 settings.n_holiday_emotes_first=okt.-ben és dec.-ben a tab által listázott emote-nevek a heatsync.orghoz mennek · gépelés közben semmi sem megy el · ki: semmit sem kérdez
 settings.d_timestamps=idő minden üzenet előtt
 settings.d_timestamp_format=24h-s vagy 12h-s óra
+settings.d_timestamp_seconds=másodperc az időbélyegben
 settings.d_big_emote_lines=a csak emote-ot tartalmazó sorok kétszer akkorák
 settings.d_zebra=minden második üzenet árnyékolva
 settings.d_readable=sötét nevek világosítása, hogy olvashatók legyenek

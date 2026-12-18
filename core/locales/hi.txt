@@ -710,6 +710,7 @@ settings.n_emote_search=जिस शब्द पर tab दबाओ वह he
 settings.n_holiday_emotes_first=अक्टूबर और दिसंबर में tab जो emote नाम दिखाता है वे heatsync.org को जाते हैं · लिखते समय कुछ नहीं भेजा जाता · बंद: कुछ नहीं पूछा जाता
 settings.d_timestamps=हर मैसेज से पहले समय
 settings.d_timestamp_format=24h या 12h घड़ी
+settings.d_timestamp_seconds=समय-चिह्न में सेकंड
 settings.d_big_emote_lines=सिर्फ़ emote वाली लाइनें दोगुनी बड़ी बनती हैं
 settings.d_zebra=हर दूसरे मैसेज पर शेड
 settings.d_readable=गहरे नाम हल्के करो ताकि पढ़ सको

@@ -21,6 +21,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.collapse_timeouts = cfg.collapse_timeouts;
     heatsync_core::emote::set_fold(cfg.case_insensitive_emotes);
     app.twelve = cfg.twelve;
+    app.stamp_seconds = cfg.stamp_seconds;
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.zebra = cfg.zebra;
     app.tab_counter = cfg.tab_counter;
@@ -47,7 +48,7 @@ mod tests {
     #[test]
     fn every_setting_and_the_people_file_reach_the_app() {
         let cfg = crate::config::parse(
-            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nflame=off\nfirst_glow=off\nplatform_tags=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\ncase_insensitive_emotes=on\ncollapse_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
+            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nflame=off\nfirst_glow=off\nplatform_tags=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\ntimestamp_seconds=on\ncase_insensitive_emotes=on\ncollapse_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
         );
         let people = People::parse(
             "block twitch:troll\nmute kick:pest -\nrules [{\"id\":\"a\",\"enabled\":true,\"scope\":\"all\",\"action\":\"hide\",\"match\":{\"type\":\"keyword\",\"value\":\"spoiler\"}}]\n",
@@ -90,6 +91,7 @@ mod tests {
         assert!(!a.share_emotes, "the send switch reached the app");
         assert!(!a.confirm_ban, "the ban switch reached the app");
         assert!(!a.found.on, "the emote search switch reached the app");
+        assert!(a.stamp_seconds, "the seconds switch reached the app");
         assert!(
             !a.collapse_timeouts,
             "the timeout fold switch reached the app"

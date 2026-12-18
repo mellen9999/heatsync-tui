@@ -710,6 +710,7 @@ settings.n_emote_search=a palavra em que carregas em tab vai para o heatsync.org
 settings.n_holiday_emotes_first=em out e dez, os nomes de emotes que o tab lista vão para o heatsync.org · nada é enviado enquanto escreves · desligado: nada é perguntado
 settings.d_timestamps=hora antes de cada mensagem
 settings.d_timestamp_format=relógio de 24h ou 12h
+settings.d_timestamp_seconds=segundos na hora
 settings.d_big_emote_lines=as linhas só de emotes são desenhadas ao dobro
 settings.d_zebra=sombrear uma mensagem sim, outra não
 settings.d_readable=clarear nomes escuros para se conseguirem ler

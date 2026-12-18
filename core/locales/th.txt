@@ -710,6 +710,7 @@ settings.n_emote_search=คำที่คุณกด tab จะถูกส่
 settings.n_holiday_emotes_first=ในเดือน ต.ค. และ ธ.ค. ชื่อ emote ที่ tab แสดงจะถูกส่งไปที่ heatsync.org · ไม่มีอะไรถูกส่งระหว่างพิมพ์ · ปิด: ไม่ถามอะไรเลย
 settings.d_timestamps=เวลาก่อนทุกข้อความ
 settings.d_timestamp_format=นาฬิกา 24h หรือ 12h
+settings.d_timestamp_seconds=วินาทีในเวลาของบรรทัด
 settings.d_big_emote_lines=บรรทัดที่มีแต่ emote วาดใหญ่เป็นสองเท่า
 settings.d_zebra=ใส่เงาทุกข้อความที่สอง
 settings.d_readable=ทำชื่อสีเข้มให้สว่างขึ้นจะได้อ่านออก

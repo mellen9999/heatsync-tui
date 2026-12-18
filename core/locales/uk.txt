@@ -710,6 +710,7 @@ settings.n_emote_search=слово, на якому натиснуто tab, ід
 settings.n_holiday_emotes_first=у жовт і груд імена emote, які показує tab, ідуть на heatsync.org · поки ти друкуєш, нічого не надсилається · вимк: нічого не питається
 settings.d_timestamps=час перед кожним повідомленням
 settings.d_timestamp_format=годинник 24h або 12h
+settings.d_timestamp_seconds=секунди в часі рядка
 settings.d_big_emote_lines=рядки лише з емоутів малюються вдвічі більшими
 settings.d_zebra=затінювати кожне друге повідомлення
 settings.d_readable=освітлювати темні імена, щоб читались

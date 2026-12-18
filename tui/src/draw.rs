@@ -508,6 +508,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
                 leg: Some(&leg_no),
                 stamps: app.stamps || ch.kind == TabKind::ModLog,
                 twelve: app.twelve,
+                seconds: app.stamp_seconds,
                 user: user.as_deref(),
                 big_rows: if app.big_lines { body.height } else { 0 },
                 zebra: app.zebra,

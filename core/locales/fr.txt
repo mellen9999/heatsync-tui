@@ -710,6 +710,7 @@ settings.n_emote_search=le mot sur lequel tu appuies sur tab part vers heatsync.
 settings.n_holiday_emotes_first=en oct et déc, les noms d'emotes que tab liste partent vers heatsync.org · rien n'est envoyé pendant la frappe · désactivé : rien n'est demandé
 settings.d_timestamps=l'heure avant chaque message
 settings.d_timestamp_format=horloge 24h ou 12h
+settings.d_timestamp_seconds=secondes dans l'horodatage
 settings.d_big_emote_lines=les lignes d'emotes seuls sont dessinées deux fois plus grandes
 settings.d_zebra=ombrer un message sur deux
 settings.d_readable=éclaircir les noms sombres pour qu'ils se lisent

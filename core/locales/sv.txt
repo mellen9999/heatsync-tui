@@ -710,6 +710,7 @@ settings.n_emote_search=ordet du trycker tab på skickas till heatsync.org · in
 settings.n_holiday_emotes_first=i okt och dec skickas de emote-namn tab listar till heatsync.org · inget skickas medan du skriver · av: inget frågas
 settings.d_timestamps=tid före varje meddelande
 settings.d_timestamp_format=24h- eller 12h-klocka
+settings.d_timestamp_seconds=sekunder i tidsstämpeln
 settings.d_big_emote_lines=rader med bara emotes ritas dubbelt så stora
 settings.d_zebra=skugga vartannat meddelande
 settings.d_readable=ljusa upp mörka namn så de går att läsa

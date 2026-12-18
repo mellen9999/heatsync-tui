@@ -710,6 +710,7 @@ settings.n_emote_search=tab を押した単語が heatsync.org に送られる �
 settings.n_holiday_emotes_first=10月と12月は、tab が一覧にする emote の名前が heatsync.org に送られる · 入力中は何も送られない · オフ: 何も問い合わせない
 settings.d_timestamps=各メッセージの前に時刻
 settings.d_timestamp_format=24h または 12h の時計
+settings.d_timestamp_seconds=タイムスタンプに秒を表示
 settings.d_big_emote_lines=emote だけの行を2倍の大きさで描く
 settings.d_zebra=1行おきに網掛け
 settings.d_readable=暗い名前を明るくして読みやすく

@@ -710,6 +710,7 @@ settings.n_emote_search=η λέξη στην οποία πατάς tab πηγα�
 settings.n_holiday_emotes_first=τον οκτ και τον δεκ τα ονόματα emote που δείχνει το tab πηγαίνουν στο heatsync.org · τίποτα δεν στέλνεται όσο γράφεις · ανενεργό: δεν ζητείται τίποτα
 settings.d_timestamps=ώρα πριν από κάθε μήνυμα
 settings.d_timestamp_format=ρολόι 24h ή 12h
+settings.d_timestamp_seconds=δευτερόλεπτα στην ώρα της γραμμής
 settings.d_big_emote_lines=οι γραμμές μόνο με emote σχεδιάζονται διπλάσιες
 settings.d_zebra=σκίαση σε κάθε δεύτερο μήνυμα
 settings.d_readable=φωτισμός σκούρων ονομάτων για να διαβάζονται

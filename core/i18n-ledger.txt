@@ -640,6 +640,7 @@ settings.d_tab_counter	08f4740a	460a014d
 settings.d_tab_opens_list	ab00583f	5ffc45ce
 settings.d_tab_pos	ed0dc9ae	b2ae72c3
 settings.d_timestamp_format	7db7f67d	d966b628
+settings.d_timestamp_seconds	4ad1b8ba	04db6e9a
 settings.d_timestamps	8a8cb95f	06517b59
 settings.d_update_check	0f2df838	c0224b8d
 settings.d_zebra	2b990510	03c66142

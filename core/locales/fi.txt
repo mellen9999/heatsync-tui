@@ -710,6 +710,7 @@ settings.n_emote_search=sana, jonka kohdalla painat tab, lähtee heatsync.orgiin
 settings.n_holiday_emotes_first=loka- ja joulukuussa tabin listaamat emote-nimet menevät heatsync.orgiin · kirjoittaessa ei lähde mitään · pois: mitään ei kysytä
 settings.d_timestamps=kellonaika ennen jokaista viestiä
 settings.d_timestamp_format=24h- tai 12h-kello
+settings.d_timestamp_seconds=sekunnit aikaleimassa
 settings.d_big_emote_lines=pelkät emote-rivit piirretään kaksi kertaa isompina
 settings.d_zebra=sävytä joka toinen viesti
 settings.d_readable=vaalenna tummat nimet luettaviksi
