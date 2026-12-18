@@ -139,7 +139,8 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `m` — manage your channels
 - `s` — settings: every option in one list, changed with enter and saved in the config
 - `/` — search this chat
-- `v` — message cursor: reply, copy, follow, mute, block or whisper the sender, delete, time out and ban (mods; a ban asks first, `s` turns that off), and `e` for the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
+- `v` — message cursor: reply, copy, follow, mute, block or whisper the sender, delete, time out and ban (mods; a ban asks first, `s` turns that off)
+- `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
 - `q` — quit
 
 press `?` in the app for every key and `/help` for every command.
@@ -174,7 +175,8 @@ two logins. have one, both or neither. neither = read-only.
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
-it adds what needs an account: sending to youtube, twitch mod tools, dms and whispers, and your follows, mutes and no-pings kept in step with the site. your blocks, your pinned emotes and ten of your site settings are read from the account, not written back. on the approve page you tick what the terminal may do:
+it adds what needs an account: sending to youtube, twitch mod tools, dms and whispers, and your follows, mutes and no-pings kept in step with the site.
+your blocks, your pinned emotes and ten of your site settings are read from the account, not written back. on the approve page you tick what the terminal may do:
 
 - chat — always on
 - **mod** — ban, timeout, delete, in twitch rooms
