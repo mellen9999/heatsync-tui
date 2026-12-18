@@ -256,6 +256,28 @@ pub fn load(entries: impl IntoIterator<Item = (String, String)>) {
     })
 }
 
+/// the account dropped this block on another device: it goes here too. true when it was held.
+pub fn drop_key(key: &str) -> bool {
+    write(|b| b.remove(key).is_some())
+}
+
+/// the account's blocks were all cleared on another device: the ones only the account ever named here
+/// (they have no name filed on this device) go; a block made on this device by name stays. how many went.
+pub fn drop_account_only() -> usize {
+    write(|b| {
+        let keys: Vec<String> = b
+            .list()
+            .into_iter()
+            .filter(|(_, name)| name.is_empty())
+            .map(|(k, _)| k)
+            .collect();
+        for k in &keys {
+            b.remove(k);
+        }
+        keys.len()
+    })
+}
+
 /// fold in the account's blocks (keys only): anything new is added, nothing
 /// local is dropped. returns how many were new.
 pub fn merge_keys(keys: impl IntoIterator<Item = String>) -> usize {
@@ -279,6 +301,26 @@ mod tests {
             season: None,
             pop: 0,
         }
+    }
+
+    #[test]
+    fn an_account_unblock_drops_one_key_and_a_clear_drops_what_only_the_account_named() {
+        let mut s = Blocks::default();
+        s.add("acct-only".into(), "");
+        s.add("mine".into(), "Pog");
+        assert!(s.remove("acct-only").is_some() && s.remove("acct-only").is_none());
+        // the store's own functions, on keys no other test uses
+        merge_keys(["ztest-acct-1".to_string(), "ztest-acct-2".to_string()]);
+        write(|b| b.add("ztest-mine".into(), "Mine"));
+        assert!(drop_key("ztest-acct-1") && !drop_key("ztest-acct-1"));
+        assert!(drop_account_only() >= 1);
+        let keys: Vec<String> = list().into_iter().map(|(k, _)| k).collect();
+        assert!(!keys.contains(&"ztest-acct-2".to_string()));
+        assert!(
+            keys.contains(&"ztest-mine".to_string()),
+            "a block made here stays"
+        );
+        unblock_key("ztest-mine");
     }
 
     #[test]

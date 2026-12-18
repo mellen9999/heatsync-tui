@@ -207,6 +207,21 @@ pub(crate) fn pushed(app: &mut App) {
     }
 }
 
+/// `emote:unblocked` from another device: that block is dropped here too, and kept so.
+pub(crate) fn unblocked(key: &str) {
+    if block::drop_key(key) {
+        config::save_blocks(&block::list());
+    }
+}
+
+/// `emote:blocks-cleared` from another device: the blocks only the account held go; the ones made on
+/// this device stay.
+pub(crate) fn cleared() {
+    if block::drop_account_only() > 0 {
+        config::save_blocks(&block::list());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

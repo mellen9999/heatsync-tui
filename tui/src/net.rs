@@ -127,6 +127,18 @@ pub enum ChatEvent {
     DmGone(String),
     /// the heatsync id this socket signed in as.
     Me(String),
+    /// the picks a heatsync send was filed with, for one line of a room (`chat:refs`).
+    Refs {
+        platform: Platform,
+        channel: String,
+        id: String,
+        emotes: Vec<heatsync_core::emote::Emote>,
+    },
+    /// a signed-in sender's word and its picture (`emote:broadcast`), `login` lowercase.
+    SenderPick {
+        login: String,
+        pick: heatsync_core::emote::Emote,
+    },
     FeedHeat {
         id: String,
         heat: f64,
@@ -170,6 +182,10 @@ pub enum ChatEvent {
     SettingsPatch(Vec<String>),
     /// an emote was blocked on another device.
     EmoteBlocked,
+    /// a block key was dropped on another device.
+    EmoteUnblocked(String),
+    /// the account's blocks were cleared on another device.
+    EmoteBlocksCleared,
     /// a moderator warned this account (the reason).
     Warned(String),
     /// a mute changed on another device.
@@ -197,6 +213,20 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::DmMessage { from, line } => tx.send(ChatEvent::DmMessage { from, line }).is_ok(),
         Event::DmGone(id) => tx.send(ChatEvent::DmGone(id)).is_ok(),
         Event::Me(id) => tx.send(ChatEvent::Me(id)).is_ok(),
+        Event::Refs {
+            platform,
+            channel,
+            id,
+            emotes,
+        } => tx
+            .send(ChatEvent::Refs {
+                platform,
+                channel,
+                id,
+                emotes,
+            })
+            .is_ok(),
+        Event::SenderPick { login, pick } => tx.send(ChatEvent::SenderPick { login, pick }).is_ok(),
         Event::FeedHeat { id, heat } => tx.send(ChatEvent::FeedHeat { id, heat }).is_ok(),
         Event::FeedHidden { id } => tx.send(ChatEvent::FeedHidden { id }).is_ok(),
         Event::Batch(es) => es.into_iter().all(|e| forward(e, tx)),
@@ -227,6 +257,8 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::Inventory => tx.send(ChatEvent::Inventory).is_ok(),
         Event::SettingsPatch(k) => tx.send(ChatEvent::SettingsPatch(k)).is_ok(),
         Event::EmoteBlocked => tx.send(ChatEvent::EmoteBlocked).is_ok(),
+        Event::EmoteUnblocked(k) => tx.send(ChatEvent::EmoteUnblocked(k)).is_ok(),
+        Event::EmoteBlocksCleared => tx.send(ChatEvent::EmoteBlocksCleared).is_ok(),
         Event::Warned(r) => tx.send(ChatEvent::Warned(r)).is_ok(),
         Event::Mute(m) => tx.send(ChatEvent::Mute(m)).is_ok(),
         Event::FollowLive(v) => tx.send(ChatEvent::FollowLive(v)).is_ok(),

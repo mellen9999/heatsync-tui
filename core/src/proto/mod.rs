@@ -7,6 +7,7 @@ mod line;
 mod moderation;
 mod notes;
 mod out;
+mod picks;
 mod social;
 mod stream;
 #[cfg(test)]
@@ -27,6 +28,7 @@ pub use out::{
     authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, resume, send_kick,
     send_youtube,
 };
+use picks::{broadcast_event, refs_event};
 use serde_json::Value;
 pub(crate) use social::special_chat;
 use social::{
@@ -140,6 +142,18 @@ pub enum Event {
     },
     /// a dm was deleted (`dm:message-deleted`): the row id it had in the whispers tab (see [`dm_row_id`]).
     DmGone(String),
+    /// `chat:refs`: the picks a heatsync send was filed with, for the line `id` of a room.
+    Refs {
+        platform: Platform,
+        channel: String,
+        id: String,
+        emotes: Vec<Emote>,
+    },
+    /// `emote:broadcast`: the picture a signed-in sender's word is, for their lines (`login` lowercase).
+    SenderPick {
+        login: String,
+        pick: Emote,
+    },
     /// who this socket is signed in as (the `authenticated` frame's `userId`).
     Me(String),
     /// a feed row's heat moved (`heat:updated`).
@@ -221,6 +235,10 @@ pub enum Event {
     SettingsPatch(Vec<String>),
     /// `emote:blocked`: an emote was blocked on another device — read the account's list again.
     EmoteBlocked,
+    /// `emote:unblocked`: this block key was dropped on another device — drop it here too.
+    EmoteUnblocked(String),
+    /// `emote:blocks-cleared`: the account's blocks were all cleared on another device.
+    EmoteBlocksCleared,
     /// `user-warned`: a moderator warned this account, with their reason (the frame never says who).
     Warned(String),
     /// `chat:origin`: the server posted one leg of a heatsync send and files platform message
@@ -374,6 +392,8 @@ pub fn parse(raw: &str) -> Event {
             Some(id) => Event::FeedHidden { id },
             None => Event::Ignore,
         },
+        "chat:refs" => refs_event(&v),
+        "emote:broadcast" => broadcast_event(&v),
         "authenticated" => match str_or_num(&v, &["userId"]) {
             Some(id) => Event::Batch(vec![Event::Auth(true), Event::Me(id)]),
             None => Event::Auth(true),
@@ -458,6 +478,13 @@ pub fn parse(raw: &str) -> Event {
         },
         "emotes:refresh" => Event::Inventory,
         "emote:blocked" => Event::EmoteBlocked,
+        "emote:unblocked" => match v.get("hash").and_then(Value::as_str) {
+            Some(h) if !h.is_empty() && h.len() <= 255 && !h.chars().any(char::is_control) => {
+                Event::EmoteUnblocked(h.to_string())
+            }
+            _ => Event::Ignore,
+        },
+        "emote:blocks-cleared" => Event::EmoteBlocksCleared,
         // the keys the site changed (names only: the terminal reads the values back from the account)
         "site-settings:patch" => {
             let keys: Vec<String> = v

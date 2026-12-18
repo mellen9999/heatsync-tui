@@ -54,7 +54,7 @@ pub(crate) struct Tickets {
 }
 
 /// `refs` plus `picks`, or `refs` as it was when there are none.
-fn with(refs: Option<Arc<EmoteSet>>, picks: &[Emote]) -> Option<Arc<EmoteSet>> {
+pub(crate) fn with(refs: Option<Arc<EmoteSet>>, picks: &[Emote]) -> Option<Arc<EmoteSet>> {
     if picks.is_empty() {
         return refs;
     }
