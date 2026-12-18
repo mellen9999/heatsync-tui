@@ -12,6 +12,11 @@ use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// how long a program is given to leave once it was told to. every wait returns the moment it is gone,
+/// so this is only the ceiling for one that hangs for good: on a busy machine (the tests, a build and
+/// a ci job at once) a program was seen taking longer than a short ceiling to be scheduled at all.
+const LEAVE: Duration = Duration::from_secs(30);
+
 /// held while a pair is made and while a program is started, so the two never overlap. the tests run
 /// side by side in one process, and a pair is born without close-on-exec: a program another test
 /// starts in the moment before it is set inherits this master, and the terminal then stays open for as
@@ -249,12 +254,12 @@ fn a_closed_terminal_ends_the_program() {
         seen.len()
     );
     drop(master);
-    let gone = gone_within(&mut child, Duration::from_secs(6));
+    let gone = gone_within(&mut child, LEAVE);
     if !gone {
         let _ = child.kill();
         let _ = child.wait();
     }
-    assert!(gone, "still running 6s after its terminal closed");
+    assert!(gone, "still running {LEAVE:?} after its terminal closed");
     // it leaves by itself: giving the screen back to a window that is gone has nobody to tell, and used
     // to panic inside the panic hook and abort (a core dump every time a window was closed)
     use std::os::unix::process::ExitStatusExt;
@@ -274,7 +279,7 @@ fn a_kill_on_a_live_terminal_leaves_through_the_normal_exit() {
     assert!(has(&seen, ALT_ON), "the ui never came up");
     unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) };
     let mut after = drain_until(&master, UP, |s| has(s, b"\x1b[?1049l"));
-    let gone = gone_while_read(&master, &mut child, Duration::from_secs(6), &mut after);
+    let gone = gone_while_read(&master, &mut child, LEAVE, &mut after);
     // the terminal goes before the last wait: with it gone nothing holds the program's exit
     drop(master);
     if !gone {
@@ -307,7 +312,7 @@ fn suspend_gives_and_takes_the_screen(ask: impl Fn(&Child, &OwnedFd)) {
     let mut tail = Vec::new();
     // and it still takes keys: `q` leaves
     unsafe { libc::write(master.as_raw_fd(), b"q".as_ptr().cast(), 1) };
-    let gone = gone_while_read(&master, &mut child, Duration::from_secs(6), &mut tail);
+    let gone = gone_while_read(&master, &mut child, LEAVE, &mut tail);
     drop(master);
     if !gone {
         let _ = child.kill();
@@ -349,7 +354,7 @@ fn ctrl_l_wipes_the_screen_and_draws_it_again() {
     let after = drain_until(&master, UP, |s| has(s, b"\x1b[2J"));
     unsafe { libc::write(master.as_raw_fd(), b"q".as_ptr().cast(), 1) };
     let mut tail = Vec::new();
-    let gone = gone_while_read(&master, &mut child, Duration::from_secs(6), &mut tail);
+    let gone = gone_while_read(&master, &mut child, LEAVE, &mut tail);
     drop(master);
     if !gone {
         let _ = child.kill();
