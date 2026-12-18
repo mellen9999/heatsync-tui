@@ -1858,6 +1858,33 @@ mod tests {
     }
 
     #[test]
+    fn a_login_made_here_with_no_heatsync_account_still_locks_the_box_the_moment_you_are_timed_out_or_banned(
+    ) {
+        // the names a start with only `login twitch` and `login kick` holds: no heatsync login to ask
+        let (mut a, tx) = live();
+        assert!(a.hs.is_none(), "no heatsync login");
+        a.me = vec!["tw_me".into(), "kk_me".into()];
+        a.me_twitch = vec!["tw_me".into()];
+        a.me_kick = vec!["kk_me".into()];
+        let now = crate::clock::now_ms();
+        let kick = |who: &str, extra: &str| {
+            format!(
+                r#"{{"type":"kick-moderation","channel":"xqc","action":"timeout","username":"{who}"{extra}}}"#
+            )
+        };
+        // each name on the other platform is a stranger
+        frame(&mut a, &tx, &clearchat("kk_me", Some(60)));
+        frame(&mut a, &tx, &kick("tw_me", r#","durationSec":60"#));
+        assert!(a.locks.get(Platform::Twitch, "xqc", now).is_none());
+        assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
+        // your own on its own platform: locked at once, with no send to learn it from
+        frame(&mut a, &tx, &clearchat("tw_me", Some(600)));
+        assert!(a.locks.get(Platform::Twitch, "xqc", now).unwrap().blocks());
+        frame(&mut a, &tx, &kick("KK_me", r#","durationSec":600"#));
+        assert!(a.locks.get(Platform::Kick, "xqc", now).unwrap().blocks());
+    }
+
+    #[test]
     fn a_twitch_user_who_shares_your_kick_name_timed_out_does_not_lock_your_twitch_box() {
         let (mut a, tx) = live();
         // my twitch login is "me_tw"; my kick login is "bob" (both are in `me`, for mentions)
