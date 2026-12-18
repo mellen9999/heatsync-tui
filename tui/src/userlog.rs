@@ -1,7 +1,8 @@
 //! everything one person has said, without leaving the app: `h` on their card reads their whole
 //! history from the public archive (`/api/archive/user/<platform>/<name>/messages`, the page the log
 //! site has), newest first, every room, a hundred lines a page. j/k and the page keys scroll; near the
-//! end the next page is asked for by itself. esc goes back to the card. nothing leaves the machine
+//! end the next page is asked for by itself. `/` searches everything they said: type a word and enter,
+//! esc takes the search off (the whole log again), esc again goes back to the card. nothing leaves the machine
 //! but the name and platform on the card, to heatsync's own archive.
 
 use std::sync::mpsc::{channel, Receiver};
@@ -24,6 +25,8 @@ const EMPTY_PAGES: u8 = 8;
 const CURSOR_MAX: usize = 200;
 /// the rows a page key moves.
 const PAGE_ROWS: usize = 10;
+/// the longest search (the archive takes 200 characters).
+const MAX_QUERY: usize = 200;
 
 /// one line of their log, ready to show.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +39,7 @@ pub(crate) struct Row {
 /// a page as rows, and where the next one starts; or why there is none.
 pub(crate) type Answer = Result<(Vec<Row>, Option<String>), LogWhy>;
 /// how a page is asked for: over the network, or (the demo, a test) from somewhere else.
-pub(crate) type Start = fn(Platform, String, Option<String>) -> Receiver<Answer>;
+pub(crate) type Start = fn(Platform, String, Option<String>, Option<String>) -> Receiver<Answer>;
 
 pub(crate) struct Log {
     platform: Platform,
@@ -49,6 +52,10 @@ pub(crate) struct Log {
     rx: Option<Receiver<Answer>>,
     ended: bool,
     why: Option<LogWhy>,
+    /// the word searched for, when a search is on.
+    q: Option<String>,
+    /// the search being typed (`/`), not yet run.
+    typing: Option<String>,
     empties: u8,
     top: usize,
     start: Start,
@@ -74,38 +81,53 @@ fn rows_of(p: ArchivePage) -> (Vec<Row>, Option<String>) {
 }
 
 /// the archive, on its own thread.
-pub(crate) fn ask(platform: Platform, name: String, cursor: Option<String>) -> Receiver<Answer> {
+pub(crate) fn ask(
+    platform: Platform,
+    name: String,
+    cursor: Option<String>,
+    q: Option<String>,
+) -> Receiver<Answer> {
     let (tx, rx) = channel();
     std::thread::spawn(move || {
-        let _ = tx.send(http::user_log(platform, &name, cursor.as_deref()).map(rows_of));
+        let _ =
+            tx.send(http::user_log(platform, &name, cursor.as_deref(), q.as_deref()).map(rows_of));
     });
     rx
 }
 
 /// `--mock` never leaves the machine: three made-up lines.
-pub(crate) fn mock_ask(_: Platform, _: String, _: Option<String>) -> Receiver<Answer> {
+pub(crate) fn mock_ask(
+    _: Platform,
+    _: String,
+    _: Option<String>,
+    q: Option<String>,
+) -> Receiver<Answer> {
     let (tx, rx) = channel();
     let row = |stamp: &str, room: &str, text: &str| Row {
         stamp: stamp.into(),
         room: room.into(),
         text: text.into(),
     };
-    let _ = tx.send(Ok((
-        vec![
-            row(
-                "2026-12-17 20:14",
-                "pixelpond",
-                "that shade of green though",
-            ),
-            row(
-                "2026-12-16 19:02",
-                "pixelpond",
-                "pond at golden hour is my favourite",
-            ),
-            row("2026-12-12 21:40", "kiwi_static", "the audio sounds great"),
-        ],
-        None,
-    )));
+    let all = vec![
+        row(
+            "2026-12-17 20:14",
+            "pixelpond",
+            "that shade of green though",
+        ),
+        row(
+            "2026-12-16 19:02",
+            "pixelpond",
+            "pond at golden hour is my favourite",
+        ),
+        row("2026-12-12 21:40", "kiwi_static", "the audio sounds great"),
+    ];
+    // a search keeps the lines with the word, as the archive would
+    let word = q.map(|q| q.trim().to_lowercase()).unwrap_or_default();
+    let rows = all
+        .into_iter()
+        .filter(|r| r.text.to_lowercase().contains(&word))
+        .collect();
+    let _ = tx.send(Ok((rows, None)));
     rx
 }
 
@@ -117,9 +139,11 @@ impl Log {
             rows: Vec::new(),
             next: None,
             asked: None,
-            rx: Some(start(platform, name.to_string(), None)),
+            rx: Some(start(platform, name.to_string(), None, None)),
             ended: false,
             why: None,
+            q: None,
+            typing: None,
             empties: 0,
             top: 0,
             start,
@@ -161,16 +185,72 @@ impl Log {
         {
             if let Some(c) = self.next.clone() {
                 self.asked = Some(c.clone());
-                self.rx = Some((self.start)(self.platform, self.name.clone(), Some(c)));
+                self.rx = Some((self.start)(
+                    self.platform,
+                    self.name.clone(),
+                    Some(c),
+                    self.q.clone(),
+                ));
             }
         }
     }
 
+    /// start over from the newest line: for `q`, or all of it when none.
+    fn search(&mut self, q: Option<String>) {
+        self.rows.clear();
+        self.next = None;
+        self.asked = None;
+        self.ended = false;
+        self.why = None;
+        self.empties = 0;
+        self.top = 0;
+        self.rx = Some((self.start)(
+            self.platform,
+            self.name.clone(),
+            None,
+            q.clone(),
+        ));
+        self.q = q;
+    }
+
+    /// a key while the search is being typed.
+    fn typed(&mut self, k: KeyEvent) {
+        let Some(mut t) = self.typing.take() else {
+            return;
+        };
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        match k.code {
+            KeyCode::Esc => return,
+            KeyCode::Enter => {
+                let q = t.trim().to_string();
+                let q = (!q.is_empty()).then_some(q);
+                if q != self.q {
+                    self.search(q);
+                }
+                return;
+            }
+            KeyCode::Backspace => {
+                t.pop();
+            }
+            KeyCode::Char('u') if ctrl => t.clear(),
+            KeyCode::Char(c) if !ctrl && t.chars().count() < MAX_QUERY => t.push(c),
+            _ => {}
+        }
+        self.typing = Some(t);
+    }
+
     /// a key while the log is up; true = go back to the card.
     pub(crate) fn key(&mut self, k: KeyEvent) -> bool {
+        if self.typing.is_some() {
+            self.typed(k);
+            return false;
+        }
         let last = self.rows.len().saturating_sub(1);
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         match k.code {
+            // esc takes a search off first: the whole log again, then it goes back
+            KeyCode::Esc if self.q.is_some() => self.search(None),
+            KeyCode::Char('/') => self.typing = Some(self.q.clone().unwrap_or_default()),
             KeyCode::Esc | KeyCode::Char('q' | 'h') => return true,
             KeyCode::Char('j') | KeyCode::Down => self.top = (self.top + 1).min(last),
             KeyCode::Char('k') | KeyCode::Up => self.top = self.top.saturating_sub(1),
@@ -198,6 +278,21 @@ impl Log {
             ),
             Span::styled(format!("  {}", tr("userlog.title")), palette::DIM),
         ])];
+        // the search: being typed (with its block cursor), or the one that is on, or how to start one
+        match (&self.typing, &self.q) {
+            (Some(t), _) => {
+                out[0].spans.push(Span::raw(format!("  /{t}")));
+                out[0].spans.push(Span::styled(
+                    " ",
+                    ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::REVERSED),
+                ));
+            }
+            (None, Some(q)) => out[0].spans.push(Span::raw(format!("  /{q}"))),
+            (None, None) => out[0].spans.push(Span::styled(
+                format!("  / {}", tr("draw.h_filter")),
+                palette::DIM,
+            )),
+        }
         let room = usize::from(height).saturating_sub(3).max(1);
         for r in self.rows.iter().skip(self.top).take(room) {
             let line: String = format!("{}  #{}  {}", r.stamp, r.room, r.text)
@@ -216,6 +311,8 @@ impl Log {
             }))
         } else if self.rx.is_some() {
             Some(tr("userlog.loading"))
+        } else if self.rows.is_empty() && self.q.is_some() {
+            Some(tr("find.none"))
         } else if self.rows.is_empty() {
             Some(tr("userlog.none"))
         } else if self.ended && self.top + room >= self.rows.len() {

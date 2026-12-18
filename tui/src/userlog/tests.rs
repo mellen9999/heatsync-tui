@@ -9,6 +9,8 @@ use std::cell::RefCell;
 thread_local! {
     /// the cursors asked for, and the pages the next asks are answered with (first in, first out).
     static ASKED: RefCell<Vec<Option<String>>> = const { RefCell::new(Vec::new()) };
+    /// the search each ask carried.
+    static ASKED_Q: RefCell<Vec<Option<String>>> = const { RefCell::new(Vec::new()) };
     static PAGES: RefCell<Vec<Answer>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -24,8 +26,9 @@ fn rows(from: usize, n: usize) -> Vec<Row> {
     (from..from + n).map(row).collect()
 }
 
-fn fake(_: Platform, _: String, cursor: Option<String>) -> Receiver<Answer> {
+fn fake(_: Platform, _: String, cursor: Option<String>, q: Option<String>) -> Receiver<Answer> {
     ASKED.with(|a| a.borrow_mut().push(cursor));
+    ASKED_Q.with(|a| a.borrow_mut().push(q));
     let (tx, rx) = channel();
     let page = PAGES.with(|p| {
         let mut p = p.borrow_mut();
@@ -41,7 +44,12 @@ fn fake(_: Platform, _: String, cursor: Option<String>) -> Receiver<Answer> {
 
 fn serve(pages: Vec<Answer>) {
     ASKED.with(|a| a.borrow_mut().clear());
+    ASKED_Q.with(|a| a.borrow_mut().clear());
     PAGES.with(|p| *p.borrow_mut() = pages);
+}
+
+fn asked_q() -> Vec<Option<String>> {
+    ASKED_Q.with(|a| a.borrow().clone())
 }
 
 fn asked() -> Vec<Option<String>> {
@@ -159,6 +167,80 @@ fn a_person_who_left_the_public_archive_is_told_so_not_that_the_log_failed() {
     assert!(t.contains(heatsync_core::i18n::tr("userlog.hidden")), "{t}");
     assert!(!t.contains("could not load"), "{t}");
     assert_eq!(asked().len(), 1, "nothing more is asked");
+}
+
+fn typed(l: &mut Log, s: &str) {
+    for c in s.chars() {
+        key(l, KeyCode::Char(c));
+    }
+}
+
+#[test]
+fn slash_searches_everything_they_said_and_the_next_pages_keep_the_word() {
+    serve(vec![
+        Ok((rows(0, 40), Some("c1".into()))),
+        Ok((vec![row(900)], Some("s1".into()))),
+        Ok((rows(901, 5), None)),
+    ]);
+    let mut l = Log::open(Platform::Twitch, "bob", fake);
+    l.pump();
+    assert!(!key(&mut l, KeyCode::Char('/')));
+    typed(&mut l, " gg ");
+    assert!(text(&l).contains("/ gg "), "{}", text(&l));
+    key(&mut l, KeyCode::Enter);
+    // started over from the newest line, with the word (trimmed) and no cursor
+    assert_eq!(asked_q().last().unwrap().as_deref(), Some("gg"));
+    assert_eq!(asked().last().unwrap(), &None);
+    l.pump();
+    let t = text(&l);
+    assert!(t.contains("/gg") && t.contains("line 900"), "{t}");
+    assert!(!t.contains("line 0"), "the old page is gone");
+    // scrolling on asks the next page of the same search
+    for _ in 0..3 {
+        l.pump();
+    }
+    assert_eq!(asked().last().unwrap().as_deref(), Some("s1"));
+    assert_eq!(asked_q().last().unwrap().as_deref(), Some("gg"));
+}
+
+#[test]
+fn esc_takes_the_search_off_first_then_goes_back_and_esc_while_typing_only_stops_typing() {
+    serve(vec![
+        Ok((rows(0, 3), None)),
+        Ok((rows(100, 2), None)),
+        Ok((rows(0, 3), None)),
+    ]);
+    let mut l = Log::open(Platform::Twitch, "bob", fake);
+    l.pump();
+    key(&mut l, KeyCode::Char('/'));
+    typed(&mut l, "zz");
+    assert!(!key(&mut l, KeyCode::Esc), "typing stops, the log stays");
+    assert!(l.typing.is_none() && l.q.is_none());
+    key(&mut l, KeyCode::Char('/'));
+    typed(&mut l, "zz");
+    key(&mut l, KeyCode::Enter);
+    l.pump();
+    // the search is on: esc clears it and the whole log comes back
+    assert!(!key(&mut l, KeyCode::Esc));
+    assert_eq!(asked_q().last().unwrap(), &None);
+    l.pump();
+    assert!(text(&l).contains("line 0"));
+    // nothing left to clear: esc goes back to the card
+    assert!(key(&mut l, KeyCode::Esc));
+}
+
+#[test]
+fn a_search_with_no_hit_says_no_match_not_that_nothing_is_archived() {
+    serve(vec![Ok((rows(0, 3), None)), Ok((vec![], None))]);
+    let mut l = Log::open(Platform::Twitch, "bob", fake);
+    l.pump();
+    key(&mut l, KeyCode::Char('/'));
+    typed(&mut l, "nope");
+    key(&mut l, KeyCode::Enter);
+    l.pump();
+    let t = text(&l);
+    assert!(t.contains(heatsync_core::i18n::tr("find.none")), "{t}");
+    assert!(!t.contains("nothing archived"), "{t}");
 }
 
 #[test]

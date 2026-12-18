@@ -538,6 +538,7 @@ pub fn user_log(
     platform: Platform,
     name: &str,
     cursor: Option<&str>,
+    q: Option<&str>,
 ) -> Result<ArchivePage, LogWhy> {
     let mut url = format!(
         "{BASE}/api/archive/user/{}/{}/messages?limit={ARCHIVE_MAX}",
@@ -546,6 +547,11 @@ pub fn user_log(
     );
     if let Some(c) = cursor {
         url.push_str(&format!("&cursor={}", urlencode(c)));
+    }
+    // a word to look for in everything they said (the archive's own deep search, its length cut)
+    if let Some(q) = q.filter(|q| !q.trim().is_empty()) {
+        let q: String = q.trim().chars().take(200).collect();
+        url.push_str(&format!("&q={}", urlencode(&q)));
     }
     match agent().get(&url).call() {
         Ok(mut r) => r.body_mut().read_json().map_err(|_| LogWhy::Failed),
