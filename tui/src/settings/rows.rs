@@ -115,6 +115,7 @@ pub(super) const ROWS: &[Row] = &[
         "settings.d_emote_search",
         Some("settings.n_emote_search"),
     ),
+    row("confirm_ban", 0, Kind::Bool, "settings.d_confirm_ban", None),
     row("hide_bots", 1, Kind::Bool, "settings.d_hide_bots", None),
     row("hide_cmds", 1, Kind::Bool, "settings.d_hide_cmds", None),
     row("hide_dupes", 1, Kind::Bool, "settings.d_hide_dupes", None),
@@ -237,6 +238,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "holiday_emotes_first" => onoff(app.holiday_first),
         "share_emotes" => onoff(app.share_emotes),
         "emote_search" => onoff(app.found.on),
+        "confirm_ban" => onoff(app.confirm_ban),
         "hide_bots" => onoff(app.filters.bots),
         "hide_cmds" => onoff(app.filters.cmds),
         "hide_dupes" => onoff(app.filters.dupes),
@@ -292,6 +294,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "holiday_emotes_first" => app.holiday_first = on,
         "share_emotes" => app.share_emotes = on,
         "emote_search" => app.found.on = on,
+        "confirm_ban" => app.confirm_ban = on,
         "hide_bots" | "hide_cmds" | "hide_dupes" => {
             match key {
                 "hide_bots" => app.filters.bots = on,

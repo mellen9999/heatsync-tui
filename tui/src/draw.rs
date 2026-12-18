@@ -904,19 +904,26 @@ fn hint(k: &'static str, d: &'static str) -> [Span<'static>; 2] {
 
 /// the message cursor's actions, in the order the footer shows them: key, label, and the action's id in
 /// the map every heatsync app colours its message menu with (heatsync_core::menuact).
-pub(crate) const CURSOR_ACTS: [(&str, &str, &str); 6] = [
+pub(crate) const CURSOR_ACTS: [(&str, &str, &str); 8] = [
     ("r", "draw.h_reply", "reply"),
     ("t", "draw.h_thread", "thread"),
     ("c", "draw.h_card", "card"),
     ("y", "draw.h_yank", "copy_message"),
     ("d", "draw.h_delete", "delete_message"),
     ("b", "draw.h_block_emote", "block_emote"),
+    ("m", "draw.h_mute", "mute"),
+    ("w", "draw.h_whisper", "whisper"),
 ];
 
 /// the user card's actions (the card a message's `c` opens), the same way.
-pub(crate) const CARD_ACTS: [(&str, &str, &str); 2] = [
+pub(crate) const CARD_ACTS: [(&str, &str, &str); 7] = [
     ("y", "draw.h_copy_name", "copy_name"),
     ("l", "draw.h_copy_link", "copy_link"),
+    ("m", "draw.h_mute", "mute"),
+    ("B", "draw.h_block", "block"),
+    ("w", "draw.h_whisper", "whisper"),
+    ("T", "draw.h_timeout", "timeout"),
+    ("X", "draw.h_ban", "ban"),
 ];
 
 /// a hint for an action on the message under the cursor: its word is bold in the action's colour, so

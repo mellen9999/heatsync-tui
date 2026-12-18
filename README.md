@@ -139,7 +139,7 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `m` — manage your channels
 - `s` — settings: every option in one list, changed with enter and saved in the config
 - `/` — search this chat
-- `v` — message cursor: reply, copy, follow the sender, delete (mods)
+- `v` — message cursor: reply, copy, follow, mute, block or whisper the sender, delete, time out and ban (mods; a ban asks first, `s` turns that off)
 - `q` — quit
 
 press `?` in the app for every key and `/help` for every command.

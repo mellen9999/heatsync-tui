@@ -47,6 +47,8 @@ pub(crate) struct Card {
     pub(crate) recent: Vec<String>,
     /// the log link of the line the card was opened from, when it has one.
     pub(crate) link: Option<String>,
+    /// the room their line was said in: where a mod key on the card acts (none = this tab's own).
+    pub(crate) room: Option<(Platform, String)>,
     pub(crate) load: Load,
     /// what they set on pronoundb (twitch only), once known.
     pub(crate) pronouns: Option<Box<str>>,
@@ -394,6 +396,10 @@ pub(crate) fn open_named_with(
         .filter(|_| platform == Platform::Twitch);
     let card = Card {
         link: None,
+        room: ch
+            .subs()
+            .find(|(p, _)| *p == platform)
+            .map(|(p, n)| (p, n.to_string())),
         platform,
         badges: seen.map(|m| m.badges.clone()).unwrap_or_default(),
         recent: recent(ch, platform, &user),
@@ -435,6 +441,7 @@ pub(crate) fn open_with(
         .filter(|_| m.platform == Platform::Twitch);
     let card = Card {
         link,
+        room: crate::input::row_room(ch, m),
         platform,
         badges: m.badges.clone(),
         recent: recent(ch, platform, &user),
@@ -464,13 +471,25 @@ pub(crate) fn pump(app: &mut App) {
 /// keys while the card is up.
 pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
     use crossterm::event::KeyCode;
+    if k.code != KeyCode::Char('X') {
+        crate::input::withdraw_ban(app);
+    }
     match k.code {
         KeyCode::Esc | KeyCode::Char('q' | 'c') => {
             app.mode = app.card.take().map_or(InputMode::Cursor, |c| c.back);
         }
         KeyCode::Char('y') => crate::copyto::put_card_name(app),
         KeyCode::Char('l') => crate::copyto::put_card_link(app),
-        _ => {}
+        code => {
+            // the same keys as on the line: mute, block, whisper, timeout, ban
+            let Some(c) = &app.card else { return };
+            let who = crate::input::Who {
+                platform: c.platform,
+                user: c.user.clone(),
+                room: c.room.clone(),
+            };
+            crate::input::person_key(app, code, &who);
+        }
     }
 }
 

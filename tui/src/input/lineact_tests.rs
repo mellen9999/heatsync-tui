@@ -1,0 +1,204 @@
+//! the keys that act on the person behind a line (m B w T X), in the `v` cursor and on the user card:
+//! each one does what its slash command does, a ban asks before it acts, nothing reaches a real server.
+
+use super::handle_key;
+use crate::app::{App, Feed, InputMode};
+use crate::hsauth::testkit::{client, Fake};
+use crate::special::tests::app;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use heatsync_core::i18n::tr;
+use heatsync_core::{Channel, Platform};
+use serde_json::json;
+use std::sync::mpsc::channel;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+fn press(a: &mut App, c: char) {
+    let mods = if c.is_uppercase() {
+        KeyModifiers::SHIFT
+    } else {
+        KeyModifiers::NONE
+    };
+    handle_key(a, KeyEvent::new(KeyCode::Char(c), mods));
+}
+
+/// the demo feed, one line by bob on `platform` in tab 0 (twitch xqc), the cursor on it.
+fn on_line(platform: Platform) -> App {
+    let mut a = app();
+    let mut m = crate::sendmark::stand_in(platform, "xqc", "bob", "hi there", 1);
+    m.extra.send = None;
+    m.id = Some("m1".into());
+    a.channels[0].record(m, 1);
+    a.focus = 0;
+    a.mode = InputMode::Normal;
+    press(&mut a, 'v');
+    assert_eq!(a.mode, InputMode::Cursor);
+    a
+}
+
+/// the same, live, with a login on `fake`: a twitch room `room`, bob's line in it, the cursor on it.
+fn live_line(fake: &Arc<Fake>) -> App {
+    let mut a = app();
+    let (_tx, rx) = channel();
+    a.feed = Feed::Live {
+        rx,
+        start: Instant::now(),
+        connected: true,
+    };
+    a.hs = Some(client(fake));
+    a.channels.push(Channel::new("room", Platform::Twitch, 10));
+    a.emotes.push(heatsync_core::emote::EmoteSet::new().into());
+    a.focus = a.channels.len() - 1;
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "room", "Bob", "hi there", 1);
+    m.extra.send = None;
+    a.channels[a.focus].record(m, 1);
+    a.mode = InputMode::Normal;
+    press(&mut a, 'v');
+    a
+}
+
+fn bodies(f: &Fake) -> Vec<serde_json::Value> {
+    f.seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|s| s.1.ends_with("/api/cli/mod"))
+        .filter_map(|s| s.3.clone())
+        .collect()
+}
+
+#[test]
+fn m_mutes_whoever_said_the_line_on_the_platform_the_line_is_from() {
+    let mut a = on_line(Platform::Kick);
+    press(&mut a, 'm');
+    // a kick line in a twitch tab is a kick person, never a twitch one of the same name
+    assert!(a
+        .people
+        .is_muted(Platform::Kick, "bob", crate::clock::now_ms()));
+    assert!(!a
+        .people
+        .is_muted(Platform::Twitch, "bob", crate::clock::now_ms()));
+    assert!(
+        a.status.as_deref().unwrap().contains("bob"),
+        "{:?}",
+        a.status
+    );
+    assert_eq!(a.mode, InputMode::Cursor, "the cursor stays");
+}
+
+#[test]
+fn b_blocks_the_sender_and_a_second_b_takes_it_back_like_the_command() {
+    let mut a = on_line(Platform::Twitch);
+    press(&mut a, 'B');
+    assert!(a.people.blocked("twitch:bob"));
+    press(&mut a, 'B');
+    assert!(!a.people.blocked("twitch:bob"));
+}
+
+#[test]
+fn w_opens_the_box_with_the_whisper_started_and_only_for_a_twitch_person() {
+    let mut a = on_line(Platform::Twitch);
+    press(&mut a, 'w');
+    assert_eq!(a.mode, InputMode::Insert);
+    assert_eq!(a.line.text(), "/w bob ");
+    assert!(a.reply.is_none());
+
+    let mut k = on_line(Platform::Kick);
+    press(&mut k, 'w');
+    assert_eq!(k.mode, InputMode::Cursor, "nothing opened");
+    assert_eq!(k.line.text(), "");
+    assert_eq!(k.status.as_deref(), Some(tr("input.status_whisper_twitch")));
+}
+
+#[test]
+fn t_times_the_sender_out_for_ten_minutes_in_the_room_of_the_line() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = live_line(&f);
+    press(&mut a, 'T');
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    let b = bodies(&f);
+    assert_eq!(b.len(), 1);
+    assert_eq!(b[0]["action"], "timeout");
+    assert_eq!(b[0]["duration_seconds"], 600);
+    assert_eq!(b[0]["target"], "bob", "the login, lowercase");
+    assert_eq!(b[0]["channel"], "room");
+}
+
+#[test]
+fn x_asks_first_and_the_second_x_bans() {
+    // no reply queued for the first press: a request would panic the fake
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = live_line(&f);
+    press(&mut a, 'X');
+    assert!(bodies(&f).is_empty(), "the first X only asks");
+    assert!(
+        a.status.as_deref().unwrap().starts_with("ban bob?"),
+        "{:?}",
+        a.status
+    );
+    press(&mut a, 'X');
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    let b = bodies(&f);
+    assert_eq!(b.len(), 1);
+    assert_eq!(b[0]["action"], "ban");
+    assert_eq!(b[0]["target"], "bob");
+    assert!(a.ban_ask.is_none());
+}
+
+#[test]
+fn any_other_key_between_the_two_presses_is_a_no() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = live_line(&f);
+    press(&mut a, 'X');
+    press(&mut a, 'j');
+    assert!(a.ban_ask.is_none());
+    assert_eq!(a.status.as_deref(), Some(tr("input.ban_not")));
+    // the next X asks again, it does not ban
+    press(&mut a, 'X');
+    assert!(bodies(&f).is_empty());
+    assert!(a.ban_ask.is_some());
+}
+
+#[test]
+fn confirm_ban_off_bans_at_once() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = live_line(&f);
+    a.confirm_ban = false;
+    press(&mut a, 'X');
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert_eq!(bodies(&f)[0]["action"], "ban");
+}
+
+#[test]
+fn a_line_with_nobody_behind_it_takes_none_of_them() {
+    let mut a = on_line(Platform::Twitch);
+    a.channels[0].messages[0].user = String::new();
+    for c in ['m', 'B', 'w', 'T', 'X'] {
+        press(&mut a, c);
+        assert_eq!(a.mode, InputMode::Cursor, "{c}");
+        assert!(a.ban_ask.is_none(), "{c}");
+    }
+    assert_eq!(a.line.text(), "");
+}
+
+#[test]
+fn the_card_answers_the_same_keys_and_a_whisper_closes_it() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = live_line(&f);
+    press(&mut a, 'c');
+    assert_eq!(a.mode, InputMode::Card);
+    press(&mut a, 'X');
+    assert!(bodies(&f).is_empty());
+    press(&mut a, 'X');
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    let b = bodies(&f);
+    assert_eq!(
+        (b[0]["action"].clone(), b[0]["channel"].clone()),
+        (json!("ban"), json!("room"))
+    );
+    assert_eq!(a.mode, InputMode::Card, "the card stays up");
+    press(&mut a, 'w');
+    assert_eq!(a.mode, InputMode::Insert);
+    assert_eq!(a.line.text(), "/w Bob ");
+    assert!(a.card.is_none());
+}
