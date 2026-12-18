@@ -323,3 +323,95 @@ fn me_through_heatsyncs_twitch_send_goes_as_bare_words_never_a_literal_slash_me(
     assert_eq!(c[0].1, "/api/cli/twitch/send");
     assert_eq!(c[0].2.as_ref().unwrap()["text"], "waves");
 }
+
+fn enter(a: &mut App, text: &str) {
+    a.mode = InputMode::Insert;
+    let n = a.line.text().chars().count();
+    a.line.replace_range(0, n, text);
+    handle_key(a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+}
+
+#[test]
+fn cmd_adds_lists_removes_and_keeps_them_in_the_commands_file() {
+    let dir = crate::config::own_test_dir();
+    let f = Fake::new(vec![]);
+    let mut a = live_line(&f);
+    enter(&mut a, "/cmd");
+    assert_eq!(a.status.as_deref(), Some(tr("usercmd.none")));
+    enter(&mut a, "/cmd add gg good game {1}");
+    assert_eq!(a.status.as_deref(), Some("/gg added"));
+    enter(&mut a, "/cmd add Hi hello");
+    enter(&mut a, "/cmd list");
+    assert_eq!(a.status.as_deref(), Some("commands: /gg · /hi"));
+    assert_eq!(
+        std::fs::read_to_string(dir.join("commands")).unwrap(),
+        "gg good game {1}\nhi hello\n"
+    );
+    // a fresh start reads them back
+    assert_eq!(crate::usercmd::load().len(), 2);
+    enter(&mut a, "/cmd del gg");
+    assert_eq!(a.status.as_deref(), Some("/gg removed"));
+    assert_eq!(
+        std::fs::read_to_string(dir.join("commands")).unwrap(),
+        "hi hello\n"
+    );
+    enter(&mut a, "/cmd add bad name x");
+    assert_eq!(a.status.as_deref(), Some("/bad added"));
+    enter(&mut a, "/cmd add");
+    assert_eq!(a.status.as_deref(), Some(tr("usercmd.usage")));
+}
+
+#[test]
+fn the_demo_keeps_no_commands_file() {
+    let dir = crate::config::own_test_dir();
+    let mut a = on_line(Platform::Twitch);
+    enter(&mut a, "/cmd add gg good game");
+    assert_eq!(a.status.as_deref(), Some("/gg added"));
+    assert!(!dir.join("commands").exists());
+}
+
+#[test]
+fn a_command_of_yours_is_sent_as_the_line_it_becomes_and_what_you_typed_is_not_lost_on_refusal() {
+    let _ = crate::config::own_test_dir();
+    let f = Fake::new(vec![Ok((200, json!({"success": true, "message_id": "x"})))]);
+    let mut a = live_line(&f);
+    enter(&mut a, "/cmd add gg good game {1} in {channel}");
+    enter(&mut a, "/gg bob");
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    let c = calls(&f);
+    assert_eq!(c[0].1, "/api/cli/twitch/send");
+    assert_eq!(c[0].2.as_ref().unwrap()["text"], "good game bob in room");
+    assert!(a.line.is_empty());
+    // no first word: refused, the typed line stays for you to fix
+    enter(&mut a, "/gg");
+    assert_eq!(
+        a.status.as_deref(),
+        Some("/gg needs more words than you typed")
+    );
+    assert_eq!(a.line.text(), "/gg");
+    assert_eq!(calls(&f).len(), 1);
+}
+
+#[test]
+fn a_built_in_keeps_its_name_and_one_of_yours_cannot_run_another() {
+    let _ = crate::config::own_test_dir();
+    let f = Fake::new(vec![Ok((200, json!({"success": true, "message_id": "x"})))]);
+    let mut a = live_line(&f);
+    enter(&mut a, "/cmd add me nope");
+    assert_eq!(
+        a.status.as_deref(),
+        Some("/me added — the built-in /me wins the name")
+    );
+    enter(&mut a, "/me waves");
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert_eq!(calls(&f)[0].2.as_ref().unwrap()["text"], "waves");
+    enter(&mut a, "/cmd add one hi");
+    enter(&mut a, "/cmd add two /one there");
+    enter(&mut a, "/two");
+    assert_eq!(
+        a.status.as_deref(),
+        Some("/two runs /one: a command can't run another of yours")
+    );
+    assert_eq!(a.line.text(), "/two");
+    assert_eq!(calls(&f).len(), 1);
+}

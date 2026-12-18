@@ -98,6 +98,8 @@ pub enum Cmd {
     Usage(&'static str),
     /// `/rule ...` — the word rules.
     Rule(RuleCmd),
+    /// `/cmd` — your own slash commands.
+    UserCmd(UserCmd),
     /// `/alert` — list your word alerts.
     Alert,
     /// `/pin` says how to pin a line; `/unpin` takes the room's pin down.
@@ -127,6 +129,15 @@ pub enum RuleCmd {
     Del(String),
     Enable(String, bool),
     Shift(String, bool),
+}
+
+/// your own slash commands: `/cmd`, `/cmd add gg good game {1}`, `/cmd del gg`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UserCmd {
+    List,
+    /// the name and its words, as typed.
+    Add(String),
+    Del(String),
 }
 
 /// a private note on a person: the name as typed (`bob`, `kick:bob`), then the text.
@@ -398,6 +409,18 @@ pub fn parse(input: &str) -> Cmd {
         },
         "blockedemotes" => Cmd::BlockedEmotes,
         "rule" => rule(arg),
+        "cmd" => {
+            let (verb, tail) = arg
+                .map(|a| a.split_once(char::is_whitespace).unwrap_or((a, "")))
+                .unwrap_or(("", ""));
+            let tail = tail.trim();
+            match (verb.to_lowercase().as_str(), tail.is_empty()) {
+                ("" | "list", true) => Cmd::UserCmd(UserCmd::List),
+                ("add", false) => Cmd::UserCmd(UserCmd::Add(tail.into())),
+                ("del" | "rm" | "remove", false) => Cmd::UserCmd(UserCmd::Del(tail.into())),
+                _ => Cmd::Usage(crate::i18n::tr("usercmd.usage")),
+            }
+        }
         "alert" => match arg.map(str::to_lowercase).as_deref() {
             None | Some("list") => Cmd::Alert,
             Some(_) => Cmd::Usage(crate::i18n::tr("alert.usage")),
@@ -596,6 +619,21 @@ mod tests {
         assert_eq!(me_body("/me   "), None);
         assert_eq!(me_body("/menu x"), None);
         assert_eq!(me_body("hello /me x"), None);
+    }
+
+    #[test]
+    fn cmd_lists_adds_and_removes() {
+        use super::UserCmd::{Add, Del, List};
+        assert_eq!(parse("/cmd"), Cmd::UserCmd(List));
+        assert_eq!(parse("/commands list"), Cmd::UserCmd(List));
+        assert_eq!(
+            parse("/cmd add gg good game {1}"),
+            Cmd::UserCmd(Add("gg good game {1}".into()))
+        );
+        assert_eq!(parse("/cmd rm /gg"), Cmd::UserCmd(Del("/gg".into())));
+        for bad in ["/cmd add", "/cmd del", "/cmd list x", "/cmd nope"] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
     }
 
     #[test]

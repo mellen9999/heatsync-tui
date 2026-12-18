@@ -82,6 +82,7 @@ pub mod tablegs;
 pub mod tabsets;
 pub mod usage;
 pub mod variants;
+pub mod usercmd;
 pub mod ytname;
 
 use std::collections::{HashSet, VecDeque};

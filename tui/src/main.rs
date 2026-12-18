@@ -18,6 +18,7 @@ mod subemotes;
 mod subemotes_live;
 mod update;
 mod usagestore;
+mod usercmd;
 mod ytlive;
 mod ytnamed;
 
@@ -463,6 +464,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             filters: Default::default(),
             people: Default::default(),
             notes: Default::default(),
+            usercmds: Default::default(),
             rules: Default::default(),
             sync: mutesync::pipe(),
             personal: personal::Hub::new(cfg.personal_emotes),
@@ -539,6 +541,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     );
     if !mock_mode {
         app.notes = notes::load();
+        app.usercmds = usercmd::load();
     }
     if mock_scene {
         filters::refilter(&mut app);
@@ -808,6 +811,7 @@ fn build_live(
         filters: Default::default(),
         people: Default::default(),
         notes: Default::default(),
+        usercmds: Default::default(),
         rules: Default::default(),
         sync: mutesync::pipe(),
         personal: personal::Hub::new(personal),

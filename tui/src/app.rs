@@ -164,6 +164,8 @@ pub(crate) struct App {
     pub(crate) people: heatsync_core::people::People,
     /// the private notes on people (`~/.config/heatsync/notes`).
     pub(crate) notes: heatsync_core::notes::Notes,
+    /// your own slash commands (`~/.config/heatsync/commands`).
+    pub(crate) usercmds: heatsync_core::usercmd::Cmds,
     /// what the account-sync threads say (mutes filed or read).
     pub(crate) sync: crate::mutesync::Pipe,
     /// the word rules (hide / highlight a phrase), kept in the same file.

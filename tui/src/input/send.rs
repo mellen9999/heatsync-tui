@@ -15,6 +15,28 @@ use heatsync_core::{Message, Platform};
 /// enter in the composer. a leading `/` is a command — ours are handled here,
 /// everything else (mod actions, /me) goes to the platform verbatim.
 pub(crate) fn send_focused(app: &mut App) -> Flow {
+    // one of your own commands becomes its words first; refused on the way, what you typed stays
+    let typed = app.line.text();
+    let made = match crate::usercmd::expand_line(app, &typed) {
+        None => None,
+        Some(Err(why)) => {
+            app.status = Some(why);
+            return Flow::Continue;
+        }
+        Some(Ok(text)) => {
+            app.line.replace_range(0, typed.chars().count(), &text);
+            Some(text)
+        }
+    };
+    let flow = send_expanded(app);
+    if let Some(text) = made.filter(|t| app.line.text() == *t) {
+        let n = text.chars().count();
+        app.line.replace_range(0, n, &typed);
+    }
+    flow
+}
+
+fn send_expanded(app: &mut App) -> Flow {
     let reply = app.reply.as_ref().map(|(id, _)| id.clone());
     // only a line that goes out as chat takes the reply target with it; a command that sends
     // nothing (`/help`, `/join`) leaves it where it was
@@ -227,6 +249,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         slash::Cmd::Note(c) => {
             app.line.accept();
             crate::notes::run(app, c);
+            return Flow::Continue;
+        }
+        slash::Cmd::UserCmd(op) => {
+            app.line.accept();
+            crate::usercmd::run(app, op);
             return Flow::Continue;
         }
         slash::Cmd::UsageFor(u) => {
