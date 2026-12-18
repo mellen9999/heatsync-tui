@@ -43,6 +43,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("c r", "keys.report_person"),
     ("v Y L", "keys.copy"),
     ("v i", "keys.into_box"),
+    ("v C", "keys.copy_thread"),
     ("v m B w", "keys.person"),
     ("v W @", "keys.dm_mention"),
     ("v T X", "keys.mod_person"),
@@ -248,6 +249,8 @@ mod tests {
                         .as_deref()
                         .is_some_and(|s| s.starts_with("ban bob?")),
                     "Y" => in_the_cursor('Y').1.as_deref() == Some(tr("copy.name")),
+                    // the line answers nothing and nothing answers it: no thread to copy, said
+                    "C" => in_the_cursor('C').1.as_deref() == Some(tr("chain.no_thread")),
                     // a count waits for its move, and says so
                     "5j" => in_the_cursor('5').1.as_deref() == Some("5"),
                     "L" => in_the_cursor('L').1.as_deref() == Some(tr("copy.link")),

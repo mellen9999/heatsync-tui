@@ -3,6 +3,7 @@
 
 use crate::app::App;
 use crossterm::event::KeyCode;
+use heatsync_core::chain::{self, Found};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{filter, scroll, Message};
 
@@ -95,6 +96,47 @@ pub(super) fn yank(app: &mut App) -> bool {
         &trf("input.status_visual_lines", &[("n", &n)]),
     );
     true
+}
+
+/// the rows `C` copies: the whole reply thread around the line under the cursor (the open thread, in the
+/// thread view), oldest first, one `name: words` row each. `Err` = the locale key of why there is none.
+pub(super) fn thread_text(app: &App) -> Result<Vec<String>, &'static str> {
+    let ch = app.channels.get(app.focus).ok_or("chain.cant_thread")?;
+    let root = match app.thread.clone() {
+        Some(r) => r,
+        None => {
+            let id = scroll::index_of(ch.seq, ch.messages.len(), app.cursor)
+                .and_then(|i| ch.messages[i].id.clone())
+                .unwrap_or_default();
+            match chain::open(&ch.messages, &id) {
+                Found::Root(r) => r,
+                Found::Alone => return Err("chain.no_thread"),
+                Found::Cant => return Err("chain.cant_thread"),
+            }
+        }
+    };
+    let ids = chain::members(&ch.messages, &root);
+    Ok(ch
+        .messages
+        .iter()
+        .filter(|m| m.id.as_deref().is_some_and(|i| ids.contains(i)) && !filter::hidden(m))
+        .map(as_text)
+        .collect())
+}
+
+/// `C`: the site's copy thread, to the clipboard.
+pub(super) fn copy_thread(app: &mut App) {
+    match thread_text(app) {
+        Ok(text) => {
+            let n = text.len().to_string();
+            crate::copyto::put(
+                app,
+                &text.join("\n"),
+                &trf("input.status_visual_lines", &[("n", &n)]),
+            );
+        }
+        Err(why) => app.status = Some(tr(why).into()),
+    }
 }
 
 /// `L` with a range up: the link of every line of it that has one, one per row, then the range ends.

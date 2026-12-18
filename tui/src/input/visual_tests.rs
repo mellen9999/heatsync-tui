@@ -154,3 +154,45 @@ fn every_line_of_the_range_wears_the_plate_and_the_newest_stays_on_screen() {
         "the anchor below the cursor stays drawn"
     );
 }
+
+#[test]
+fn c_copies_the_whole_thread_around_the_line_oldest_first_and_says_when_there_is_none() {
+    let mut a = app();
+    a.focus = 0;
+    for (id, parent, user, text) in [
+        ("a", "", "amy", "root"),
+        ("x", "", "zed", "aside"),
+        ("b", "a", "bob", "re"),
+    ] {
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", user, text, 1);
+        m.extra.send = None;
+        m.id = Some(id.into());
+        m.extra.parent = parent.into();
+        m.extra.root = parent.into();
+        a.channels[0].record(m, 1);
+    }
+    a.mode = InputMode::Normal;
+    press(&mut a, 'v');
+    assert_eq!(on(&a), "re");
+    let rows = visual::thread_text(&a).unwrap();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(
+        rows[0].ends_with(": root") && rows[1].ends_with(": re"),
+        "{rows:?}"
+    );
+    press(&mut a, 'C');
+    assert_eq!(
+        a.status,
+        Some(heatsync_core::i18n::trf(
+            "input.status_visual_lines",
+            &[("n", "2")]
+        ))
+    );
+    press(&mut a, 'k');
+    assert_eq!(on(&a), "aside");
+    press(&mut a, 'C');
+    assert_eq!(
+        a.status.as_deref(),
+        Some(heatsync_core::i18n::tr("chain.no_thread"))
+    );
+}

@@ -131,6 +131,7 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Char('r') => cursor_reply(app),
         KeyCode::Char('i') if !ctrl => into_box(app),
+        KeyCode::Char('C') if !ctrl => visual::copy_thread(app),
         KeyCode::Char('y') => {
             if !visual::yank(app) {
                 cursor_yank(app)

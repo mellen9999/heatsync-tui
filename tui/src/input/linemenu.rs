@@ -21,6 +21,7 @@ fn row(id: &str) -> Option<(char, &'static str)> {
         "copy_message" => ('y', "menu.copy_message"),
         "copy_to_input" => ('i', "menu.copy_to_input"),
         "copy_link" => ('L', "draw.h_copy_link"),
+        "copy_thread" => ('C', "menu.copy_thread"),
         "open" => ('o', "menu.links"),
         "emote_menu" => ('e', "draw.h_emote"),
         "mute" => ('m', "draw.h_mute"),

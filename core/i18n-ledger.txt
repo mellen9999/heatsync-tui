@@ -561,6 +561,7 @@ keys.clock	51b511d7	75703694
 keys.close	158f73fe	ed49909d
 keys.convos	a5977357	9dbd4641
 keys.copy	cd6fe601	563aafda
+keys.copy_thread	f9dd9ead	ddb93c92
 keys.count	46abd92a	ce05028b
 keys.cursor	57b1efd2	49a6624d
 keys.dm_mention	6f6847fc	e89568ca
@@ -622,6 +623,7 @@ lock.ask	643db911	39a92129
 lock.banned	2ce97425	13cf63b2
 lock.timed_out	66c0e4ec	20f81a3c
 menu.copy_message	b1f27f6b	116aaf0c
+menu.copy_thread	77bb1914	95603019
 menu.copy_to_input	7c8dedba	49c2d196
 menu.edit	5be7d591	40e9165b
 menu.follow	5b6c4f70	fc2da945

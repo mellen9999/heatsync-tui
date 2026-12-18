@@ -509,7 +509,7 @@ fn the_help_table_lists_the_key_and_says_what_it_does() {
     );
     let mut a = app();
     press(&mut a, KeyCode::Char('?'));
-    let all = screen(&a, 80, 90).join("\n");
+    let all = screen(&a, 80, 120).join("\n");
     assert!(all.contains(tr("keys.settings")), "{all}");
 }
 
