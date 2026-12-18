@@ -153,7 +153,9 @@ type a colon and a name, like :skull, and the emoji of that name join the list a
 
 the letter after a name says who sees it when it is sent here: H heatsync users, 7 B F that addon's users, T K Y that platform's viewers, none everyone. tab's list wears the same letters.
 
-pins from your heatsync account show too (a terminal login can read them, not change them). the ones you pin here, and your last sends, stay in two small files next to the config and go nowhere.
+pins from your heatsync account show too, and with that login a pin you make here goes to the account (its list is read first, so a pin made in another app since is kept); if the account will not take one, it stays pinned on this machine and the app says so.
+
+with no login, pins and your last sends stay in two small files next to the config and go nowhere.
 
 with a heatsync login, /emote import xqc takes a streamer's 7tv, bttv and ffz emotes into yours (add kick for a kick channel, or 7tv, bttv, ffz to pick providers); /emote undo takes the whole import back.
 
@@ -178,11 +180,11 @@ two logins. have one, both or neither. neither = read-only.
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
 it adds what needs an account: sending to youtube, twitch mod tools, dms and whispers, and your follows, mutes and no-pings kept in step with the site.
-your blocks, your pinned emotes and ten of your site settings are read from the account, not written back. on the approve page you tick what the terminal may do:
+your blocks and ten of your site settings are read from the account, not written back; your pinned emotes are read and written (the **account** tick below). on the approve page you tick what the terminal may do:
 
 - chat — always on
 - **mod** — ban, timeout, delete, in twitch rooms
-- **account** — your dms, whispers and mention hits
+- **account** — your dms, whispers, mention hits and pinned emotes
 
 run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube sends only with this login, and only once you have linked youtube and allowed posting on heatsync.org.
 

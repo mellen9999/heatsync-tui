@@ -31,6 +31,8 @@ pub(crate) enum Msg {
     MovedSettings(Vec<(&'static str, bool)>),
     /// the emotes the account pinned (its whole list, every pull).
     PulledFavorites(Vec<heatsync_core::emote::Emote>),
+    /// the account would not take a pin (`true`) or an unpin (`false`) of this emote, and why.
+    PinFailed(heatsync_core::emote::Emote, bool, String),
     /// words for the status line.
     Said(String),
     /// the saved login is dead.
@@ -305,6 +307,7 @@ pub(crate) fn drain(app: &mut App) {
                 crate::acctset::apply(app, set);
             }
             Msg::PulledFavorites(list) => app.shelf.account = list,
+            Msg::PinFailed(e, added, why) => crate::shelf::failed(app, &e, added, &why),
             Msg::Said(s) => app.status = Some(s),
             Msg::LoggedOut => app.hs = None,
         }

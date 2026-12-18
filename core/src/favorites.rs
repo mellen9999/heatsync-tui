@@ -2,9 +2,9 @@
 //!
 //! favorites are whole records (name, address, provider, id), in your order, as the account keeps them
 //! (`emoteFavorites`, at most 32): a favorite goes where you go, and where nothing here holds its picture
-//! the law offers it as a search answer. a terminal login can read the account's list but never write it
-//! (`GET /api/cli/settings` has no write twin), so the terminal keeps its own on the device and shows
-//! both: the account's first, then the device's. recents are picture keys (`provider:id`), newest first,
+//! the law offers it as a search answer. with a heatsync login a pin goes to the account (read the list,
+//! change it, write it back: `edit`), and the pins this machine holds stay here; without one the device
+//! keeps them. the list shows both: the account's first, then the device's. recents are picture keys (`provider:id`), newest first,
 //! the last [`RECENT_MAX`] sent; nothing of them leaves the machine.
 
 use serde_json::{json, Value};
@@ -61,6 +61,86 @@ pub fn from_account(answer: &Value) -> Vec<Emote> {
         }
     }
     out
+}
+
+/// the longest the account takes the whole list in bytes (the site's own rule).
+const MAX_BYTES: usize = 9000;
+
+/// what an emote looks like as the account stores it, or `None` when the account would refuse it (an
+/// address over 400 chars, a provider over 20): that one stays on this machine.
+pub fn account_record(e: &Emote) -> Option<Value> {
+    if e.name.is_empty()
+        || e.name.chars().count() > 100
+        || e.url.len() > 400
+        || e.provider.len() > 20
+    {
+        return None;
+    }
+    let mut r = json!({"name": e.name, "url": e.url, "provider": e.provider});
+    // an id the account would refuse (over 80) is left out: the address names the picture too
+    if !e.id.is_empty() && e.id.len() <= 80 {
+        r["id"] = json!(e.id);
+    }
+    if e.zero_width {
+        r["zeroWidth"] = json!(true);
+    }
+    if e.animated {
+        r["animated"] = json!(true);
+    }
+    Some(r)
+}
+
+/// what changing the account's list came to.
+#[derive(Debug, PartialEq)]
+pub enum Edit {
+    /// the list to write: every record the account already held, untouched, and the change.
+    Write(Vec<Value>),
+    /// the account already says so: nothing to write.
+    Same,
+    /// the account's list is at its cap (or its size limit): the pin does not fit.
+    Full,
+    /// the account would refuse this emote's record: it cannot go there.
+    Cannot,
+}
+
+/// pin (`add`) or unpin `e` on the account's list as the account just gave it (`answer` is a
+/// `GET /api/cli/settings` body). the records are kept as they are, whatever another app wrote in them:
+/// only the one emote is added or taken out, so a pin made elsewhere since is never lost.
+pub fn edit(answer: &Value, e: &Emote, add: bool) -> Edit {
+    let mut rows: Vec<Value> = answer
+        .get("settings")
+        .and_then(|s| s.get("emoteFavorites"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let key = key_of(e);
+    let at = |rows: &[Value]| {
+        rows.iter()
+            .position(|r| record(r).is_some_and(|x| key_of(&x) == key))
+    };
+    if !add {
+        let before = rows.len();
+        rows.retain(|r| record(r).is_none_or(|x| key_of(&x) != key));
+        return if rows.len() == before {
+            Edit::Same
+        } else {
+            Edit::Write(rows)
+        };
+    }
+    if at(&rows).is_some() {
+        return Edit::Same;
+    }
+    let Some(new) = account_record(e) else {
+        return Edit::Cannot;
+    };
+    if rows.len() >= MAX {
+        return Edit::Full;
+    }
+    rows.push(new);
+    if Value::Array(rows.clone()).to_string().len() > MAX_BYTES {
+        return Edit::Full;
+    }
+    Edit::Write(rows)
 }
 
 /// what a press of the favorite key did.
@@ -207,6 +287,68 @@ mod tests {
         .unwrap();
         e.id = name.into();
         e
+    }
+
+    fn answer(rows: Vec<Value>) -> Value {
+        json!({"settings": {"emoteFavorites": rows}})
+    }
+
+    #[test]
+    fn a_pin_is_added_to_the_list_the_account_just_gave_and_nothing_else_in_it_changes() {
+        // a record another app wrote, with a field this one does not know, and one it cannot read
+        let held = vec![
+            json!({"name": "Away", "url": "https://cdn.example/a.webp", "provider": "7tv", "hash": "h1", "other": 1}),
+            json!({"weird": true}),
+        ];
+        let Edit::Write(rows) = edit(&answer(held.clone()), &em("New"), true) else {
+            panic!("a write")
+        };
+        assert_eq!(rows[..2], held[..], "what the account held is untouched");
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[2]["name"], "New");
+        assert_eq!(rows[2]["id"], "New");
+        assert_eq!(rows[2]["provider"], "7tv");
+        // pinned elsewhere since: nothing to write
+        assert_eq!(edit(&answer(rows.clone()), &em("New"), true), Edit::Same);
+        // no list at all is an empty list
+        assert!(
+            matches!(edit(&json!({"settings": {}}), &em("New"), true), Edit::Write(r) if r.len() == 1)
+        );
+    }
+
+    #[test]
+    fn an_unpin_takes_out_only_that_picture() {
+        let a = account_record(&em("A")).unwrap();
+        let b = account_record(&em("B")).unwrap();
+        let Edit::Write(rows) = edit(&answer(vec![a.clone(), b.clone()]), &em("A"), false) else {
+            panic!("a write")
+        };
+        assert_eq!(rows, vec![b.clone()]);
+        // already gone on the account: nothing to write
+        assert_eq!(edit(&answer(vec![b]), &em("A"), false), Edit::Same);
+    }
+
+    #[test]
+    fn a_full_list_and_a_record_the_account_would_refuse_are_not_written() {
+        let rows: Vec<Value> = (0..32)
+            .map(|i| account_record(&em(&format!("E{i}"))).unwrap())
+            .collect();
+        assert_eq!(edit(&answer(rows), &em("New"), true), Edit::Full);
+        let mut long = em("Long");
+        long.url = format!("https://x.example/{}", "a".repeat(400));
+        assert_eq!(edit(&answer(vec![]), &long, true), Edit::Cannot);
+        let mut odd = em("Odd");
+        odd.provider = "p".repeat(21);
+        assert_eq!(edit(&answer(vec![]), &odd, true), Edit::Cannot);
+        // an id the account would refuse is left out, the record still goes
+        let mut wide = em("Wide");
+        wide.id = "i".repeat(81);
+        assert!(account_record(&wide).unwrap().get("id").is_none());
+        // a list that would pass the account's size limit does not fit
+        let fat: Vec<Value> = (0..22)
+            .map(|i| json!({"name": format!("F{i}"), "url": format!("https://x.example/{}", "u".repeat(380)), "provider": "7tv"}))
+            .collect();
+        assert_eq!(edit(&answer(fat), &em("New"), true), Edit::Full);
     }
 
     #[test]
