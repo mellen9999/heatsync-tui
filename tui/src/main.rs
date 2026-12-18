@@ -1086,9 +1086,12 @@ fn run(
             gate.mark(now);
             dirty = true;
         }
-        dirty |= app
-            .preds
-            .tick(app.channels.get(app.focus), now, clock::now_secs() as i64);
+        // a prediction row that is switched off is not asked for either
+        let asking = app
+            .channels
+            .get(app.focus)
+            .filter(|_| app.events.get(heatsync_core::events::Switch::Pred));
+        dirty |= app.preds.tick(asking, now, clock::now_secs() as i64);
         dirty |= input::drop_stale_list(&mut app);
         // console tier: ask whether the console is showing us before anything is
         // drawn or painted. coming back (or a moved pane) starts from a clean screen.

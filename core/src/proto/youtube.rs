@@ -4,6 +4,7 @@ use super::line::{badges_from, color_of, field, msg_emotes, paint_id, send_id, w
 use super::moderation::id_of;
 use super::notes::{note_line, split_headline};
 use super::{ChatLine, Event};
+use crate::events::Switch;
 use crate::i18n::{tr, trf};
 use crate::{Extra, Note, NoteKind, Platform};
 use serde_json::Value;
@@ -102,6 +103,23 @@ fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
     )
 }
 
+/// a membership line that counts months ("member for 6 months", "2 years") is a milestone, any other (a
+/// welcome, or no words) is a join: the extension's own split (`classifyYtMembership`).
+fn is_milestone(system: &str) -> bool {
+    use regex::Regex;
+    use std::sync::OnceLock;
+    static RE: OnceLock<(Regex, Regex)> = OnceLock::new();
+    let (welcome, months) = RE.get_or_init(|| {
+        (
+            Regex::new(r"(?i)^welcome\b").expect("a fixed pattern"),
+            Regex::new(r"(?i)\bmember for\b|\b\d+\s*(month|months|year|years)\b")
+                .expect("a fixed pattern"),
+        )
+    });
+    let s = system.trim();
+    !s.is_empty() && !welcome.is_match(s) && months.is_match(s)
+}
+
 /// one message out of a `youtube:chat` batch. field names differ from the
 /// twitch/kick shape (`user`/`text`, not `username`/`content`); paid and
 /// membership types become inline notes (`amount` is a display string like
@@ -113,7 +131,19 @@ pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
     // its emoji pictures, and the heatsync picks and inventory a line can carry on any platform
     let (content, emotes) = msg_emotes(m, Platform::Youtube, content);
     let amount = field(m, "amount");
-    let note = match m.get("type").and_then(Value::as_str).unwrap_or("message") {
+    let kind = m.get("type").and_then(Value::as_str).unwrap_or("message");
+    let held = match kind {
+        "superchat" => Some(Switch::YtSuperchat),
+        "supersticker" => Some(Switch::YtSupersticker),
+        "membership" => Some(if is_milestone(&field(m, "systemMsg")) {
+            Switch::YtMilestone
+        } else {
+            Switch::YtMembership
+        }),
+        "giftpurchase" => Some(Switch::YtGifts),
+        _ => None,
+    };
+    let note = match kind {
         "superchat" => Some(Note {
             kind: NoteKind::Cheer,
             what: if amount.is_empty() {
@@ -175,6 +205,7 @@ pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
             said_ms: wire_ms(m),
             sid: send_id(m, "_sendId"),
             ticket,
+            event: held,
             ..Extra::default()
         },
         stream: None,
