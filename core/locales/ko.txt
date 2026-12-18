@@ -98,6 +98,7 @@ draw.h_open=열기
 draw.h_pick=선택
 draw.h_pin=고정
 draw.h_put=입력창에 넣기
+draw.h_reset=초기화
 draw.h_emote=이모트 메뉴
 draw.h_rename=이름 변경
 draw.h_page=페이지 열기
@@ -846,6 +847,9 @@ whispers.all=귓속말과 dm은 이게 전부예요
 whispers.loading=오래된 귓속말과 dm을 불러오는 중…
 settings.n_content=끔: 표시된 이모트는 그냥 글자로 남아요 · 켜면 열린 방을 다시 읽어요
 settings.title=설정
+settings.reset_ask=모든 설정을 기본값으로 되돌릴까요? y = 예 · 탭, 로그인, 언어, 규칙은 그대로
+settings.reset_no=아무것도 초기화하지 않았어요
+settings.reset_done=설정 {n}개를 기본값으로 되돌렸어요
 settings.sec_chat=채팅
 settings.sec_filters=숨기기
 settings.sec_tabs=탭

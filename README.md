@@ -138,7 +138,7 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `i` — write a message (start with `/` for the commands)
 - `o` — pick a live channel · `x` closes this tab
 - `m` — manage your channels
-- `s` — settings: every option in one list, changed with enter and saved in the config
+- `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first)
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
 - `f` — a letter on every link and name on screen: type one to open it (a name opens its card)
 - `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block

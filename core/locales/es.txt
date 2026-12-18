@@ -98,6 +98,7 @@ draw.h_open=abrir
 draw.h_pick=elegir
 draw.h_pin=fijar
 draw.h_put=poner en la caja
+draw.h_reset=restablecer
 draw.h_emote=menú de emote
 draw.h_rename=renombrar
 draw.h_page=abrir página
@@ -846,6 +847,9 @@ whispers.all=esos son todos los susurros y dms
 whispers.loading=cargando susurros y dms más antiguos…
 settings.n_content=apagado: un emote marcado sigue siendo una palabra normal · encenderlo vuelve a leer las salas abiertas
 settings.title=ajustes
+settings.reset_ask=¿restablecer todos los ajustes? y = sí · pestañas, sesión, idioma y reglas se quedan
+settings.reset_no=nada restablecido
+settings.reset_done={n} ajustes restablecidos
 settings.sec_chat=chat
 settings.sec_filters=ocultar
 settings.sec_tabs=pestañas

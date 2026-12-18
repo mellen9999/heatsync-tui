@@ -98,6 +98,7 @@ draw.h_open=open
 draw.h_pick=pick
 draw.h_pin=pin
 draw.h_put=put in box
+draw.h_reset=reset
 draw.h_emote=emote menu
 draw.h_rename=rename
 draw.h_page=open page
@@ -846,6 +847,9 @@ whispers.all=that is every whisper and dm
 whispers.loading=loading older whispers and dms…
 settings.n_content=off: a flagged emote stays a plain word · turning one on reads the open rooms again
 settings.title=settings
+settings.reset_ask=reset every setting to its default? y = yes · tabs, login, language and rules stay
+settings.reset_no=nothing reset
+settings.reset_done={n} settings back to default
 settings.sec_chat=chat
 settings.sec_filters=hide
 settings.sec_tabs=tabs

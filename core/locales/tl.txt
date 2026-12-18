@@ -98,6 +98,7 @@ draw.h_open=buksan
 draw.h_pick=pumili
 draw.h_pin=i-pin
 draw.h_put=ilagay sa kahon
+draw.h_reset=i-reset
 draw.h_emote=menu ng emote
 draw.h_rename=palitan ang pangalan
 draw.h_page=buksan ang pahina
@@ -846,6 +847,9 @@ whispers.all=iyan na lahat ng bulong at dm
 whispers.loading=nilo-load ang mas lumang bulong at dm…
 settings.n_content=patay: nananatiling ordinaryong salita ang naka-flag na emote · ang pag-on ay babasahin muli ang mga bukas na room
 settings.title=mga setting
+settings.reset_ask=i-reset ang lahat ng setting sa default? y = oo · mananatili ang mga tab, login, wika at rule
+settings.reset_no=walang na-reset
+settings.reset_done={n} setting ang ibinalik sa default
 settings.sec_chat=chat
 settings.sec_filters=itago
 settings.sec_tabs=mga tab

@@ -98,6 +98,7 @@ draw.h_open=åbn
 draw.h_pick=vælg
 draw.h_pin=fastgør
 draw.h_put=sæt i feltet
+draw.h_reset=nulstil
 draw.h_emote=emote-menu
 draw.h_rename=omdøb
 draw.h_page=åbn side
@@ -846,6 +847,9 @@ whispers.all=det er alle hviskninger og dm'er
 whispers.loading=henter ældre hvisken og dm'er…
 settings.n_content=fra: en markeret emote forbliver et almindeligt ord · tænder du en, læses de åbne rum igen
 settings.title=indstillinger
+settings.reset_ask=sæt alle indstillinger til standard? y = ja · faner, login, sprog og regler bliver
+settings.reset_no=intet nulstillet
+settings.reset_done={n} indstillinger tilbage til standard
 settings.sec_chat=chat
 settings.sec_filters=skjul
 settings.sec_tabs=faner

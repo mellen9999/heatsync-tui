@@ -98,6 +98,7 @@ draw.h_open=відкрити
 draw.h_pick=обрати
 draw.h_pin=закріпити
 draw.h_put=в поле
+draw.h_reset=скинути
 draw.h_emote=меню емоута
 draw.h_rename=перейменувати
 draw.h_page=відкрити сторінку
@@ -846,6 +847,9 @@ whispers.all=це всі шепоти й особисті повідомленн
 whispers.loading=завантажую старіші шепоти й особисті…
 settings.n_content=вимк.: позначений емоут лишається звичайним словом · увімкнення перечитує відкриті кімнати
 settings.title=налаштування
+settings.reset_ask=скинути всі налаштування до типових? y = так · вкладки, вхід, мова і правила лишаться
+settings.reset_no=нічого не скинуто
+settings.reset_done=скинуто налаштувань: {n}
 settings.sec_chat=чат
 settings.sec_filters=сховати
 settings.sec_tabs=вкладки

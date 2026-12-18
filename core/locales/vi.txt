@@ -98,6 +98,7 @@ draw.h_open=mở
 draw.h_pick=chọn
 draw.h_pin=ghim
 draw.h_put=đưa vào ô nhập
+draw.h_reset=đặt lại
 draw.h_emote=menu emote
 draw.h_rename=đổi tên
 draw.h_page=mở trang
@@ -846,6 +847,9 @@ whispers.all=đó là toàn bộ thì thầm và dm
 whispers.loading=đang tải thì thầm và dm cũ hơn…
 settings.n_content=tắt: emote bị gắn cờ vẫn là chữ thường · bật sẽ đọc lại các phòng đang mở
 settings.title=cài đặt
+settings.reset_ask=đặt lại mọi cài đặt về mặc định? y = có · tab, đăng nhập, ngôn ngữ và quy tắc giữ nguyên
+settings.reset_no=không đặt lại gì
+settings.reset_done=đã đặt lại {n} cài đặt
 settings.sec_chat=chat
 settings.sec_filters=ẩn
 settings.sec_tabs=tab

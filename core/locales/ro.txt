@@ -98,6 +98,7 @@ draw.h_open=deschide
 draw.h_pick=alege
 draw.h_pin=fixează
 draw.h_put=pune în casetă
+draw.h_reset=resetează
 draw.h_emote=meniu emot
 draw.h_rename=redenumește
 draw.h_page=deschide pagina
@@ -846,6 +847,9 @@ whispers.all=astea sunt toate șoaptele și dm-urile
 whispers.loading=se încarcă șoaptele și dm-urile mai vechi…
 settings.n_content=oprit: un emoticon marcat rămâne un cuvânt obișnuit · pornirea citește din nou camerele deschise
 settings.title=setări
+settings.reset_ask=resetezi toate setările la implicit? y = da · filele, autentificarea, limba și regulile rămân
+settings.reset_no=nimic resetat
+settings.reset_done={n} setări readuse la implicit
 settings.sec_chat=chat
 settings.sec_filters=ascunde
 settings.sec_tabs=tab-uri

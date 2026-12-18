@@ -98,6 +98,7 @@ draw.h_open=megnyit
 draw.h_pick=választ
 draw.h_pin=kitűz
 draw.h_put=a mezőbe
+draw.h_reset=visszaállítás
 draw.h_emote=emote-menü
 draw.h_rename=átnevezés
 draw.h_page=oldal megnyitása
@@ -846,6 +847,9 @@ whispers.all=ez az összes súgás és dm
 whispers.loading=régebbi súgások és dm-ek betöltése…
 settings.n_content=ki: a megjelölt emote sima szó marad · bekapcsolva újraolvassa a nyitott szobákat
 settings.title=beállítások
+settings.reset_ask=minden beállítás alapértékre? y = igen · a fülek, a belépés, a nyelv és a szabályok maradnak
+settings.reset_no=semmi sem állt vissza
+settings.reset_done={n} beállítás alapértéken
 settings.sec_chat=chat
 settings.sec_filters=elrejt
 settings.sec_tabs=lapok

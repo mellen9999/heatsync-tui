@@ -98,6 +98,7 @@ draw.h_open=פתח
 draw.h_pick=בחר
 draw.h_pin=הצמד
 draw.h_put=הכנס לתיבה
+draw.h_reset=איפוס
 draw.h_emote=תפריט אימוט
 draw.h_rename=שנה שם
 draw.h_page=פתח עמוד
@@ -846,6 +847,9 @@ whispers.all=אלה כל הלחישות וההודעות הישירות
 whispers.loading=טוען לחישות והודעות ישירות ישנות יותר…
 settings.n_content=כבוי: אימוט מסומן נשאר מילה רגילה · הדלקה קוראת מחדש את החדרים הפתוחים
 settings.title=הגדרות
+settings.reset_ask=לאפס את כל ההגדרות לברירת המחדל? y = כן · הלשוניות, ההתחברות, השפה והכללים נשארים
+settings.reset_no=שום דבר לא אופס
+settings.reset_done={n} הגדרות חזרו לברירת המחדל
 settings.sec_chat=צ'אט
 settings.sec_filters=הסתרה
 settings.sec_tabs=לשוניות

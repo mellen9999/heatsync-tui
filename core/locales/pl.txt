@@ -98,6 +98,7 @@ draw.h_open=otwórz
 draw.h_pick=wybierz
 draw.h_pin=przypnij
 draw.h_put=wstaw do pola
+draw.h_reset=resetuj
 draw.h_emote=menu emotki
 draw.h_rename=zmień nazwę
 draw.h_page=otwórz stronę
@@ -846,6 +847,9 @@ whispers.all=to wszystkie szepty i dm-y
 whispers.loading=wczytuję starsze szepty i dm-y…
 settings.n_content=wył.: oznaczona emotka zostaje zwykłym słowem · włączenie odczytuje otwarte pokoje na nowo
 settings.title=ustawienia
+settings.reset_ask=przywrócić wszystkie ustawienia domyślne? y = tak · karty, logowanie, język i reguły zostają
+settings.reset_no=nic nie zresetowano
+settings.reset_done={n} ustawień przywrócono
 settings.sec_chat=czat
 settings.sec_filters=ukryj
 settings.sec_tabs=karty

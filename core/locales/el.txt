@@ -98,6 +98,7 @@ draw.h_open=άνοιγμα
 draw.h_pick=επιλογή
 draw.h_pin=καρφίτσωμα
 draw.h_put=βάλε στο πλαίσιο
+draw.h_reset=επαναφορά
 draw.h_emote=μενού emote
 draw.h_rename=μετονομασία
 draw.h_page=άνοιγμα σελίδας
@@ -846,6 +847,9 @@ whispers.all=αυτά είναι όλα τα ψιθυρίσματα και τα 
 whispers.loading=φορτώνω παλαιότερα ψιθυρίσματα και dm…
 settings.n_content=off: ένα σημαδεμένο emote μένει απλή λέξη · το άναμμα ξαναδιαβάζει τα ανοιχτά δωμάτια
 settings.title=ρυθμίσεις
+settings.reset_ask=επαναφορά όλων των ρυθμίσεων; y = ναι · καρτέλες, σύνδεση, γλώσσα και κανόνες μένουν
+settings.reset_no=δεν έγινε επαναφορά
+settings.reset_done={n} ρυθμίσεις επανήλθαν
 settings.sec_chat=συνομιλία
 settings.sec_filters=απόκρυψη
 settings.sec_tabs=καρτέλες

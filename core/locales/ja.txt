@@ -98,6 +98,7 @@ draw.h_open=開く
 draw.h_pick=選択
 draw.h_pin=ピン
 draw.h_put=入力欄へ
+draw.h_reset=初期化
 draw.h_emote=エモートメニュー
 draw.h_rename=名前を変更
 draw.h_page=ページを開く
@@ -846,6 +847,9 @@ whispers.all=ささやきとdmはこれで全部です
 whispers.loading=古いささやきとdmを読み込み中…
 settings.n_content=オフ: 指摘されたエモートは普通の文字のまま · オンにすると開いている部屋を読み直します
 settings.title=設定
+settings.reset_ask=すべての設定を初期値に戻しますか? y = はい · タブ、ログイン、言語、ルールはそのまま
+settings.reset_no=何も戻していません
+settings.reset_done={n} 件の設定を初期値に戻しました
 settings.sec_chat=チャット
 settings.sec_filters=非表示
 settings.sec_tabs=タブ

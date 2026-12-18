@@ -98,6 +98,7 @@ draw.h_open=खोलो
 draw.h_pick=चुनो
 draw.h_pin=पिन
 draw.h_put=बॉक्स में डालें
+draw.h_reset=रीसेट
 draw.h_emote=इमोट मेन्यू
 draw.h_rename=नाम बदलें
 draw.h_page=पेज खोलें
@@ -846,6 +847,9 @@ whispers.all=ये सारे व्हिस्पर और डीएम �
 whispers.loading=पुराने व्हिस्पर और डीएम लोड हो रहे हैं…
 settings.n_content=बंद: चिह्नित इमोट सादा शब्द रहता है · चालू करने पर खुले कमरे फिर पढ़े जाते हैं
 settings.title=सेटिंग
+settings.reset_ask=हर सेटिंग डिफ़ॉल्ट पर लौटाएँ? y = हाँ · टैब, लॉगिन, भाषा और नियम बने रहेंगे
+settings.reset_no=कुछ रीसेट नहीं हुआ
+settings.reset_done={n} सेटिंग्स डिफ़ॉल्ट पर लौटीं
 settings.sec_chat=चैट
 settings.sec_filters=छुपाओ
 settings.sec_tabs=टैब

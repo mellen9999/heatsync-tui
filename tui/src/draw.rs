@@ -1319,6 +1319,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             hint("jk", "draw.h_move"),
             hint("enter", "draw.h_change"),
             hint("/", "draw.h_filter"),
+            hint("R", "draw.h_reset"),
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);

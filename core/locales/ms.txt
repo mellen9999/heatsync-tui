@@ -98,6 +98,7 @@ draw.h_open=buka
 draw.h_pick=pilih
 draw.h_pin=semat
 draw.h_put=letak dalam kotak
+draw.h_reset=set semula
 draw.h_emote=menu emote
 draw.h_rename=namakan semula
 draw.h_page=buka halaman
@@ -846,6 +847,9 @@ whispers.all=itu semua bisikan dan dm
 whispers.loading=memuatkan bisikan dan dm yang lebih lama…
 settings.n_content=mati: emote bertanda kekal sebagai perkataan biasa · menghidupkan membaca semula bilik yang terbuka
 settings.title=tetapan
+settings.reset_ask=set semula semua tetapan ke lalai? y = ya · tab, log masuk, bahasa dan peraturan kekal
+settings.reset_no=tiada yang diset semula
+settings.reset_done={n} tetapan kembali ke lalai
 settings.sec_chat=sembang
 settings.sec_filters=sembunyi
 settings.sec_tabs=tab

@@ -209,6 +209,7 @@ draw.h_rename	81f2b7d3	1a2eb4f5
 draw.h_reorder	0e372948	33c16ab7
 draw.h_reply	29931627	a4dcc1bc
 draw.h_report	19bb34eb	ed2eb74e
+draw.h_reset	650d33c0	c72c4e8d
 draw.h_say	c91c7e60	2ae56c06
 draw.h_scroll	dd4ec22c	86e5cc6e
 draw.h_settings	68067b08	e65540eb
@@ -1021,6 +1022,9 @@ settings.n_link_previews	f360eba3	38230080
 settings.n_next	8231b648	93665cb4
 settings.n_share_emotes	115da291	15df2ef7
 settings.n_update	6e5f37e9	d2781a93
+settings.reset_ask	99559c38	fadf72a0
+settings.reset_done	b6e268d1	7095b9d5
+settings.reset_no	b8b5f491	ea53b5e2
 settings.sec_app	a3896d06	e0bb4d84
 settings.sec_chat	a24bf9ab	2cdd4635
 settings.sec_events	12d8e384	ce735068

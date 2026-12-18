@@ -791,3 +791,43 @@ fn the_answer_keys_are_not_a_way_around_the_gate() {
     assert_eq!(heatsync_core::cw::shown(), 0);
     std::fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn every_row_knows_its_default_and_it_is_the_accounts_default_too() {
+    let none: Vec<_> = rows::ROWS
+        .iter()
+        .filter(|r| !reset::KEEP.contains(&r.key) && reset::default_word(r).is_none())
+        .map(|r| r.key)
+        .collect();
+    assert_eq!(none, Vec::<&str>::new(), "rows with no default word");
+    for (key, _) in crate::acctset::MAP {
+        let Some(row) = rows::ROWS.iter().find(|r| r.key == *key) else {
+            continue;
+        };
+        let want = crate::acctset::word_of(key, crate::acctset::default_of(key));
+        assert_eq!(reset::default_word(row), Some(want), "{key}");
+    }
+}
+
+#[test]
+fn capital_r_asks_and_only_a_y_puts_every_row_back() {
+    let (mut a, dir) = saving();
+    open(&mut a);
+    let before = rows::current(&a, "zebra");
+    rows::apply(&mut a, "zebra", if before == "on" { "off" } else { "on" });
+    rows::apply(&mut a, "timestamp_format", "12h");
+    press(&mut a, KeyCode::Char('R'));
+    assert_eq!(a.status.as_deref(), Some(tr("settings.reset_ask")));
+    press(&mut a, KeyCode::Char('n'));
+    assert_eq!(a.status.as_deref(), Some(tr("settings.reset_no")));
+    assert_eq!(rows::current(&a, "timestamp_format"), "12h");
+    press(&mut a, KeyCode::Char('R'));
+    press(&mut a, KeyCode::Char('y'));
+    assert_eq!(rows::current(&a, "timestamp_format"), "24h");
+    assert_eq!(rows::current(&a, "zebra"), "off");
+    assert!(a
+        .status
+        .as_deref()
+        .is_some_and(|s| s.ends_with("settings back to default")));
+    assert!(!file_in(&dir).contains("timestamp_format=12h"));
+}

@@ -98,6 +98,7 @@ draw.h_open=開啟
 draw.h_pick=選擇
 draw.h_pin=釘選
 draw.h_put=放入輸入框
+draw.h_reset=重設
 draw.h_emote=表情選單
 draw.h_rename=重新命名
 draw.h_page=開啟頁面
@@ -846,6 +847,9 @@ whispers.all=悄悄話和私訊就這些了
 whispers.loading=正在載入更早的悄悄話和私訊…
 settings.n_content=關: 被標記的表情仍是普通文字 · 開啟會重新讀取已開啟的房間
 settings.title=設定
+settings.reset_ask=把所有設定恢復預設？y = 是 · 分頁、登入、語言和規則保留
+settings.reset_no=沒有重設
+settings.reset_done=已恢復 {n} 項預設設定
 settings.sec_chat=聊天
 settings.sec_filters=隱藏
 settings.sec_tabs=分頁

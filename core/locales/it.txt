@@ -98,6 +98,7 @@ draw.h_open=apri
 draw.h_pick=scegli
 draw.h_pin=fissa
 draw.h_put=metti nel box
+draw.h_reset=ripristina
 draw.h_emote=menu emote
 draw.h_rename=rinomina
 draw.h_page=apri la pagina
@@ -846,6 +847,9 @@ whispers.all=questi sono tutti i sussurri e i dm
 whispers.loading=carico sussurri e dm più vecchi…
 settings.n_content=spento: un'emote segnalata resta una parola normale · accenderlo rilegge le stanze aperte
 settings.title=impostazioni
+settings.reset_ask=ripristinare tutte le impostazioni? y = sì · schede, accesso, lingua e regole restano
+settings.reset_no=niente ripristinato
+settings.reset_done={n} impostazioni ripristinate
 settings.sec_chat=chat
 settings.sec_filters=nascondi
 settings.sec_tabs=schede

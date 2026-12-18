@@ -98,6 +98,7 @@ draw.h_open=เปิด
 draw.h_pick=เลือก
 draw.h_pin=ปักหมุด
 draw.h_put=ใส่ในช่อง
+draw.h_reset=รีเซ็ต
 draw.h_emote=เมนูอีโมต
 draw.h_rename=เปลี่ยนชื่อ
 draw.h_page=เปิดหน้า
@@ -846,6 +847,9 @@ whispers.all=นี่คือวิสเปอร์และ dm ทั้ง
 whispers.loading=กำลังโหลดวิสเปอร์และ dm ที่เก่ากว่า…
 settings.n_content=ปิด: อีโมตที่ถูกติดป้ายยังเป็นคำธรรมดา · เปิดแล้วจะอ่านห้องที่เปิดอยู่ใหม่
 settings.title=ตั้งค่า
+settings.reset_ask=รีเซ็ตทุกการตั้งค่าเป็นค่าเริ่มต้น? y = ใช่ · แท็บ การเข้าสู่ระบบ ภาษา และกฎยังอยู่
+settings.reset_no=ไม่ได้รีเซ็ตอะไร
+settings.reset_done=รีเซ็ต {n} การตั้งค่าแล้ว
 settings.sec_chat=แชท
 settings.sec_filters=ซ่อน
 settings.sec_tabs=แท็บ

@@ -98,6 +98,7 @@ draw.h_open=فتح
 draw.h_pick=اختيار
 draw.h_pin=تثبيت
 draw.h_put=ضعه في الحقل
+draw.h_reset=إعادة ضبط
 draw.h_emote=قائمة الإيموت
 draw.h_rename=إعادة تسمية
 draw.h_page=افتح الصفحة
@@ -846,6 +847,9 @@ whispers.all=هذه كل رسائل الهمس والرسائل الخاصة
 whispers.loading=جارٍ تحميل رسائل الهمس والرسائل الخاصة الأقدم…
 settings.n_content=الإيقاف: يبقى الإيموجي المُعلَّم كلمة عادية · التشغيل يعيد قراءة الغرف المفتوحة
 settings.title=الإعدادات
+settings.reset_ask=إعادة كل إعداد إلى الافتراضي؟ y = نعم · تبقى الألسنة وتسجيل الدخول واللغة والقواعد
+settings.reset_no=لم يُعَد ضبط شيء
+settings.reset_done=عادت {n} إعدادات إلى الافتراضي
 settings.sec_chat=الدردشة
 settings.sec_filters=إخفاء
 settings.sec_tabs=التبويبات

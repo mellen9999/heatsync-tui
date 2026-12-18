@@ -98,6 +98,7 @@ draw.h_open=avaa
 draw.h_pick=valitse
 draw.h_pin=kiinnitä
 draw.h_put=laita kenttään
+draw.h_reset=palauta
 draw.h_emote=emote-valikko
 draw.h_rename=nimeä uudelleen
 draw.h_page=avaa sivu
@@ -846,6 +847,9 @@ whispers.all=nämä ovat kaikki kuiskaukset ja dm:t
 whispers.loading=ladataan vanhempia kuiskauksia ja dm:iä…
 settings.n_content=pois: merkitty emote jää tavalliseksi sanaksi · päälle laitto lukee avoimet huoneet uudelleen
 settings.title=asetukset
+settings.reset_ask=palautetaanko kaikki asetukset oletuksiin? y = kyllä · välilehdet, kirjautuminen, kieli ja säännöt säilyvät
+settings.reset_no=mitään ei palautettu
+settings.reset_done={n} asetusta palautettu oletukseen
 settings.sec_chat=chat
 settings.sec_filters=piilota
 settings.sec_tabs=välilehdet

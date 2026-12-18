@@ -98,6 +98,7 @@ draw.h_open=open
 draw.h_pick=kies
 draw.h_pin=vastzetten
 draw.h_put=in het vak
+draw.h_reset=herstellen
 draw.h_emote=emote-menu
 draw.h_rename=hernoemen
 draw.h_page=pagina openen
@@ -846,6 +847,9 @@ whispers.all=dat zijn alle whispers en dm's
 whispers.loading=oudere whispers en dm's laden…
 settings.n_content=uit: een gemarkeerde emote blijft een gewoon woord · aanzetten leest de open kamers opnieuw
 settings.title=instellingen
+settings.reset_ask=alle instellingen terug naar standaard? y = ja · tabs, login, taal en regels blijven
+settings.reset_no=niets hersteld
+settings.reset_done={n} instellingen terug naar standaard
 settings.sec_chat=chat
 settings.sec_filters=verbergen
 settings.sec_tabs=tabs

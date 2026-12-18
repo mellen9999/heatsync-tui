@@ -98,6 +98,7 @@ draw.h_open=buka
 draw.h_pick=pilih
 draw.h_pin=sematkan
 draw.h_put=taruh di kotak
+draw.h_reset=atur ulang
 draw.h_emote=menu emote
 draw.h_rename=ganti nama
 draw.h_page=buka halaman
@@ -846,6 +847,9 @@ whispers.all=itu semua bisikan dan dm
 whispers.loading=memuat bisikan dan dm yang lebih lama…
 settings.n_content=mati: emote bertanda tetap jadi kata biasa · menyalakan membaca ulang ruang yang terbuka
 settings.title=pengaturan
+settings.reset_ask=kembalikan semua pengaturan ke bawaan? y = ya · tab, login, bahasa dan aturan tetap
+settings.reset_no=tidak ada yang diatur ulang
+settings.reset_done={n} pengaturan kembali ke bawaan
 settings.sec_chat=obrolan
 settings.sec_filters=sembunyikan
 settings.sec_tabs=tab

@@ -98,6 +98,7 @@ draw.h_open=otvoriť
 draw.h_pick=vybrať
 draw.h_pin=pripnúť
 draw.h_put=vložiť
+draw.h_reset=obnoviť
 draw.h_emote=ponuka emote
 draw.h_rename=premenovať
 draw.h_page=otvoriť stránku
@@ -846,6 +847,9 @@ whispers.all=to sú všetky šepoty a dm
 whispers.loading=načítavam staršie šepoty a dm…
 settings.n_content=vyp.: označená emotikona ostane obyčajným slovom · zapnutie znova načíta otvorené miestnosti
 settings.title=nastavenia
+settings.reset_ask=vrátiť všetky nastavenia na predvolené? y = áno · karty, prihlásenie, jazyk a pravidlá zostanú
+settings.reset_no=nič neobnovené
+settings.reset_done={n} nastavení späť na predvolené
 settings.sec_chat=chat
 settings.sec_filters=skryť
 settings.sec_tabs=taby

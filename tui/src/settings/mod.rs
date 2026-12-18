@@ -4,9 +4,11 @@
 //! comments and unknown keys stay, the write is whole or not at all). the single keys that flip some of
 //! these (`t` `H` `B` `L` `A` `W` `D` `S` `Q` ...) keep working and reach the same places.
 //!
-//! j/k move, enter or space cycles a row, h/l step it, g/G go to the ends, `/` filters by name, esc or q close.
+//! j/k move, enter or space cycles a row, h/l step it, g/G go to the ends, `/` filters by name, `R` puts
+//! every row back to its default (after a yes), esc or q close.
 
 mod backup;
+mod reset;
 mod rows;
 #[cfg(test)]
 mod tests;
@@ -33,6 +35,8 @@ pub(crate) struct State {
     top: std::cell::Cell<usize>,
     /// the adult switch waiting on "are you 18 or older?": the next key answers it.
     age_ask: Option<&'static str>,
+    /// `R` asked "reset every setting?": the next key answers it.
+    reset_ask: bool,
 }
 
 /// the rows whose name holds `filter` (case-insensitive), in screen order.
@@ -61,6 +65,10 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
     let alt = k.modifiers.contains(KeyModifiers::ALT);
     if let Some(key) = app.settings.age_ask.take() {
         answer_age(app, key, k.code == KeyCode::Char('y') && !ctrl && !alt);
+        return;
+    }
+    if std::mem::take(&mut app.settings.reset_ask) {
+        reset::answer(app, k.code == KeyCode::Char('y') && !ctrl && !alt);
         return;
     }
     if app.settings.typing {
@@ -100,6 +108,7 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
         KeyCode::Enter | KeyCode::Char(' ') => change(app, 1, true),
         KeyCode::Char('l') | KeyCode::Right => change(app, 1, false),
         KeyCode::Char('h') | KeyCode::Left => change(app, -1, false),
+        KeyCode::Char('R') => reset::ask(app),
         _ => {}
     }
 }

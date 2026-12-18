@@ -98,6 +98,7 @@ draw.h_open=ouvrir
 draw.h_pick=choisir
 draw.h_pin=épingler
 draw.h_put=mettre dans la zone
+draw.h_reset=réinitialiser
 draw.h_emote=menu emote
 draw.h_rename=renommer
 draw.h_page=ouvrir la page
@@ -846,6 +847,9 @@ whispers.all=ce sont tous les chuchotements et dms
 whispers.loading=chargement des chuchotements et dms plus anciens…
 settings.n_content=off : un emote signalé reste un simple mot · en activer un relit les salons ouverts
 settings.title=réglages
+settings.reset_ask=remettre tous les réglages par défaut ? y = oui · onglets, connexion, langue et règles restent
+settings.reset_no=rien réinitialisé
+settings.reset_done={n} réglages remis par défaut
 settings.sec_chat=chat
 settings.sec_filters=masquer
 settings.sec_tabs=onglets

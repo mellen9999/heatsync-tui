@@ -98,6 +98,7 @@ draw.h_open=åpne
 draw.h_pick=velg
 draw.h_pin=fest
 draw.h_put=sett i feltet
+draw.h_reset=tilbakestill
 draw.h_emote=emote-meny
 draw.h_rename=gi nytt navn
 draw.h_page=åpne siden
@@ -846,6 +847,9 @@ whispers.all=det er alle hviskinger og dm-er
 whispers.loading=henter eldre hvisking og dm-er…
 settings.n_content=av: en merket emote forblir et vanlig ord · å slå på leser de åpne rommene på nytt
 settings.title=innstillinger
+settings.reset_ask=tilbakestill alle innstillinger? y = ja · faner, innlogging, språk og regler blir
+settings.reset_no=ingenting tilbakestilt
+settings.reset_done={n} innstillinger tilbakestilt
 settings.sec_chat=chat
 settings.sec_filters=skjul
 settings.sec_tabs=faner

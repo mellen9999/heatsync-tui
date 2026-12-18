@@ -98,6 +98,7 @@ draw.h_open=отвори
 draw.h_pick=избери
 draw.h_pin=закачи
 draw.h_put=в полето
+draw.h_reset=нулиране
 draw.h_emote=меню на емоут
 draw.h_rename=преименувай
 draw.h_page=отвори страницата
@@ -846,6 +847,9 @@ whispers.all=това са всички шепоти и лични съобще�
 whispers.loading=зареждам по-стари шепоти и лични съобщения…
 settings.n_content=изкл.: маркираният емотикон остава обикновена дума · включването чете отворените стаи наново
 settings.title=настройки
+settings.reset_ask=всички настройки по подразбиране? y = да · табовете, входът, езикът и правилата остават
+settings.reset_no=нищо не е нулирано
+settings.reset_done={n} настройки са по подразбиране
 settings.sec_chat=чат
 settings.sec_filters=скриване
 settings.sec_tabs=табове

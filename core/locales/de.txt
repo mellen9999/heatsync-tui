@@ -98,6 +98,7 @@ draw.h_open=öffnen
 draw.h_pick=wählen
 draw.h_pin=anheften
 draw.h_put=einfügen
+draw.h_reset=zurücksetzen
 draw.h_emote=emote-menü
 draw.h_rename=umbenennen
 draw.h_page=seite öffnen
@@ -846,6 +847,9 @@ whispers.all=das sind alle whispers und dms
 whispers.loading=lade ältere whispers und dms…
 settings.n_content=aus: eine markierte emote bleibt ein gewöhnliches wort · einschalten liest die offenen räume neu
 settings.title=einstellungen
+settings.reset_ask=alle einstellungen auf standard zurücksetzen? y = ja · tabs, login, sprache und regeln bleiben
+settings.reset_no=nichts zurückgesetzt
+settings.reset_done={n} einstellungen zurück auf standard
 settings.sec_chat=chat
 settings.sec_filters=ausblenden
 settings.sec_tabs=tabs

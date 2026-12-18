@@ -98,6 +98,7 @@ draw.h_open=aç
 draw.h_pick=seç
 draw.h_pin=sabitle
 draw.h_put=kutuya koy
+draw.h_reset=sıfırla
 draw.h_emote=emote menüsü
 draw.h_rename=yeniden adlandır
 draw.h_page=sayfayı aç
@@ -846,6 +847,9 @@ whispers.all=fısıltıların ve dm'lerin hepsi bu
 whispers.loading=daha eski fısıltılar ve dm'ler yükleniyor…
 settings.n_content=kapalı: işaretli emote sade bir kelime kalır · açınca açık odalar yeniden okunur
 settings.title=ayarlar
+settings.reset_ask=tüm ayarlar varsayılana dönsün mü? y = evet · sekmeler, giriş, dil ve kurallar kalır
+settings.reset_no=hiçbir şey sıfırlanmadı
+settings.reset_done={n} ayar varsayılana döndü
 settings.sec_chat=sohbet
 settings.sec_filters=gizle
 settings.sec_tabs=sekmeler
