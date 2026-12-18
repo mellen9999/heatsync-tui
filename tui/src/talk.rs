@@ -238,6 +238,17 @@ fn dm_send_id(app: &mut App, draft: &str) -> String {
     }
 }
 
+/// the emotes a feed post's words are, as the site files them with a post (the shape a dm ships, no room:
+/// yours, then the globals), so every app draws them. none with `share_emotes=off`: the post leaves exactly as
+/// typed. a post with no login carries none of yours (the site drops an inventory emote from an anonymous post).
+fn feed_refs(app: &App, text: &str, signed_in: bool) -> serde_json::Map<String, serde_json::Value> {
+    if !app.share_emotes {
+        return Default::default();
+    }
+    app.globals
+        .dm_refs(text, if signed_in { &app.inventory } else { &[] })
+}
+
 /// a feed post: `reply` is the base36 id being answered. true = it went.
 pub(crate) fn post(app: &mut App, text: &str, reply: Option<String>) -> bool {
     let Some(c) = client(app) else {
@@ -248,9 +259,10 @@ pub(crate) fn post(app: &mut App, text: &str, reply: Option<String>) -> bool {
     } else {
         tr("input.talk_posted").into()
     });
+    let refs = feed_refs(app, text, true);
     let text = text.to_string();
     spawn(app, c, move |c| {
-        match c.feed_post(&text, reply.as_deref()) {
+        match c.feed_post(&text, reply.as_deref(), refs) {
             Ok(()) => Msg::Say(String::new()),
             // the post did not go: the words come back
             Err(e) => Msg::Missing(e, text),
@@ -274,9 +286,10 @@ fn post_anon(app: &mut App, text: &str, reply: Option<String>) -> bool {
         }
     };
     app.status = Some(tr("input.talk_posted_anon").into());
+    let refs = feed_refs(app, text, false);
     let (text, tx) = (text.to_string(), app.special.social_tx.clone());
     std::thread::spawn(move || {
-        let _ = tx.send(match anon.feed_post(&text, reply.as_deref()) {
+        let _ = tx.send(match anon.feed_post(&text, reply.as_deref(), refs) {
             Ok(()) => Msg::Say(String::new()),
             Err(e) => Msg::Missing(e, text),
         });
@@ -1184,5 +1197,51 @@ mod tests {
         );
         crate::input::handle_key(&mut a, KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
         assert!(a.special.older_busy, "the oldest line held: ask");
+    }
+
+    // a feed post carries the emotes its words are, like a dm: yours, then the globals; `share_emotes=off`
+    // sends the words alone, and a post with no login carries none of yours
+    #[test]
+    fn a_feed_post_ships_the_emotes_its_words_are_unless_sharing_is_off() {
+        use heatsync_core::emote::{Emote, EmoteSet};
+        let f = Fake::new(vec![Ok((200, json!({"success": true}))); 2]);
+        let mut a = live(&f);
+        let emote = |n: &str, provider: &str| Emote {
+            name: n.into(),
+            url: format!("https://cdn.hs/{n}.webp"),
+            provider: provider.into(),
+            id: n.into(),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+            season: None,
+            pop: 0,
+        };
+        a.globals = EmoteSet::from_global_list([emote("Pog", "7tv")]);
+        a.inventory = vec![emote("Mine", "hs")];
+        assert!(post(&mut a, "gm Pog Mine", None));
+        assert!(matches!(answer(&a), Msg::Say(_)));
+        a.share_emotes = false;
+        assert!(post(&mut a, "gm Pog Mine", None));
+        assert!(matches!(answer(&a), Msg::Say(_)));
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].1, "https://h.test/api/cli/messages");
+        assert_eq!(
+            seen[0].3,
+            Some(json!({"content": "gm Pog Mine", "emote_refs": {
+                "Pog": {"url": "https://cdn.hs/Pog.webp", "provider": "7tv"},
+                "Mine": {"url": "https://cdn.hs/Mine.webp", "provider": "heatsync"},
+            }}))
+        );
+        assert_eq!(
+            seen[1].3,
+            Some(json!({"content": "gm Pog Mine"})),
+            "share_emotes=off: the post leaves exactly as typed"
+        );
+        drop(seen);
+        a.share_emotes = true;
+        let anon = feed_refs(&a, "gm Pog Mine", false);
+        assert!(anon.contains_key("Pog") && !anon.contains_key("Mine"));
     }
 }

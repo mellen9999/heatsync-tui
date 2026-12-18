@@ -47,8 +47,13 @@ impl Anon {
     }
 
     /// a feed post with no account; a reply names the post it answers.
-    pub(crate) fn feed_post(&self, text: &str, reply_to: Option<&str>) -> Result<(), String> {
-        let body = social::post_body(text, reply_to);
+    pub(crate) fn feed_post(
+        &self,
+        text: &str,
+        reply_to: Option<&str>,
+        refs: serde_json::Map<String, Value>,
+    ) -> Result<(), String> {
+        let body = social::post_body(text, reply_to, refs);
         match self.call("POST", "/api/messages", Some(&body))? {
             (200, _) => Ok(()),
             (st, v) => Err(self.words(st, &v)),
@@ -83,8 +88,9 @@ mod tests {
             Ok((200, json!({}))),
         ]);
         let a = anon(&f);
-        a.feed_post("gm", None).unwrap();
-        a.feed_post("agreed", Some("abc12")).unwrap();
+        a.feed_post("gm", None, Default::default()).unwrap();
+        a.feed_post("agreed", Some("abc12"), Default::default())
+            .unwrap();
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].0, "POST");
         assert_eq!(seen[0].1, "https://h.test/api/messages");
@@ -102,7 +108,9 @@ mod tests {
             429,
             json!({"error": "slow", "code": "anon_slow_down", "resetIn": 44.2}),
         ))]);
-        let e = anon(&f).feed_post("gm", None).unwrap_err();
+        let e = anon(&f)
+            .feed_post("gm", None, Default::default())
+            .unwrap_err();
         assert!(e.contains("45s"), "{e}");
     }
 
@@ -112,7 +120,9 @@ mod tests {
             429,
             json!({"error": "Rate limit", "resetIn": 3}),
         ))]);
-        let e = anon(&f).feed_post("gm", None).unwrap_err();
+        let e = anon(&f)
+            .feed_post("gm", None, Default::default())
+            .unwrap_err();
         assert!(!e.is_empty() && !e.contains("3s"), "{e}");
     }
 
