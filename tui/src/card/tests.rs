@@ -440,3 +440,25 @@ fn capital_c_clips_from_the_card_and_the_demo_and_a_missing_login_say_why() {
     assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
     assert_eq!(a.mode, InputMode::Card, "the card stays up");
 }
+
+#[test]
+fn with_ban_reasons_x_always_asks_and_a_digit_bans_with_that_reason() {
+    let mut a = on_cursor();
+    a.confirm_ban = false;
+    a.ban_reasons = vec!["spam".into(), "hate".into()];
+    open_with(&mut a, |_, _, _, _| channel().1);
+    press(&mut a, KeyCode::Char('X'));
+    let asked = a.status.clone().unwrap_or_default();
+    assert!(asked.contains("1 spam · 2 hate"), "{asked}");
+    assert!(
+        a.ban_ask.is_some(),
+        "reasons make it ask even with confirm_ban off"
+    );
+    press(&mut a, KeyCode::Char('7'));
+    assert!(a.ban_ask.is_none(), "a digit with no reason is a no");
+    press(&mut a, KeyCode::Char('X'));
+    press(&mut a, KeyCode::Char('2'));
+    assert!(a.ban_ask.is_none(), "the pick answered it");
+    assert_ne!(a.status.as_deref(), Some(tr("input.ban_not")));
+    assert_eq!(a.mode, InputMode::Card);
+}

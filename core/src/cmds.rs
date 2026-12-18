@@ -260,6 +260,14 @@ pub const TABLE: &[Spec] = &[
     c("blocks", &[], "", "people.d_blocks", People, Ours),
     c("ban", &[], "<user>", "slash.d_ban", Mod, Route::Mod),
     c(
+        "banreason",
+        &["banreasons"],
+        "[add <reason>|del <n>]",
+        "slash.d_banreason",
+        Mod,
+        Ours,
+    ),
+    c(
         "unban",
         &["untimeout"],
         "<user>",

@@ -52,6 +52,27 @@ pub(crate) fn key(app: &mut App, code: KeyCode, who: &Who) -> bool {
     true
 }
 
+/// a digit while a ban waits on its answer: the ban goes out with that reason. true = the key was taken.
+pub(crate) fn reason_key(app: &mut App, code: KeyCode) -> bool {
+    let KeyCode::Char(c @ '1'..='9') = code else {
+        return false;
+    };
+    let i = c as usize - '1' as usize;
+    let Some(reason) = app.ban_reasons.get(i).cloned() else {
+        return false;
+    };
+    let Some((room, login)) = app.ban_ask.take() else {
+        return false;
+    };
+    run_mod_in(
+        app,
+        modcmd::Parsed::Run(hsauth::ModAction::Ban(Some(reason)), login),
+        false,
+        Some(room),
+    );
+    true
+}
+
 /// a ban was asked for and the next key is not its answer: it is off, and the line says so.
 pub(crate) fn withdraw(app: &mut App) {
     if app.ban_ask.take().is_some() {
@@ -162,14 +183,24 @@ fn timeout(app: &mut App, who: &Who) {
     }
 }
 
-/// the first press asks (unless `confirm_ban=off`), the second, on the same person in the same room, bans.
+/// the first press asks (unless `confirm_ban=off` and no ban reasons are set), the second, on the same
+/// person in the same room, bans; with reasons set the question lists them and a digit picks one.
 fn ban(app: &mut App, who: &Who) {
     let Some((room, login)) = target(app, who) else {
         return;
     };
     let ask = (room.clone(), login.clone());
-    if app.confirm_ban && app.ban_ask.as_ref() != Some(&ask) {
-        app.status = Some(trf("input.ban_ask", &[("name", &login)]));
+    let reasons = !app.ban_reasons.is_empty();
+    if (app.confirm_ban || reasons) && app.ban_ask.as_ref() != Some(&ask) {
+        app.status = Some(if reasons {
+            let list = crate::banreason::list(app);
+            trf(
+                "input.ban_ask_reasons",
+                &[("name", &login), ("reasons", &list)],
+            )
+        } else {
+            trf("input.ban_ask", &[("name", &login)])
+        });
         app.ban_ask = Some(ask);
         return;
     }

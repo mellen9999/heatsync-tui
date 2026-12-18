@@ -93,6 +93,9 @@ pub struct Config {
     /// a ban from a key on a line or a card asks once first (`confirm_ban=off` bans at once; on is the
     /// default, so only the off is written).
     pub confirm_ban: bool,
+    /// the quick reasons a ban offers (`ban_reasons=spam|harassment`, at most nine; `/banreason`): with any
+    /// set, a ban always asks first and a digit picks one.
+    pub ban_reasons: Vec<String>,
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
@@ -352,6 +355,29 @@ pub(crate) fn paint_ids<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<String> {
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
         if ok && !out.iter().any(|o| o == id) && out.len() < HIDDEN_PAINTS_MAX {
             out.push(id.to_string());
+        }
+    }
+    out
+}
+
+/// the most ban reasons kept (a digit picks one), and the longest one.
+pub(crate) const MAX_REASONS: usize = 9;
+pub(crate) const MAX_REASON: usize = 100;
+
+/// a ban reason as kept: one line of plain words, no `|` (it parts them in the file).
+pub(crate) fn reason_ok(r: &str) -> bool {
+    let r = r.trim();
+    !r.is_empty()
+        && r.chars().count() <= MAX_REASON
+        && !r.chars().any(|c| c.is_control() || c == '|')
+}
+
+/// the reasons named in `ban_reasons`: each once, in order, at most nine.
+fn parse_reasons(v: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for r in v.split('|').map(str::trim).filter(|r| reason_ok(r)) {
+        if !out.iter().any(|o| o == r) && out.len() < MAX_REASONS {
+            out.push(r.to_string());
         }
     }
     out
@@ -834,6 +860,7 @@ pub(crate) fn parse(text: &str) -> Config {
         share_emotes: true,
         emote_search: true,
         confirm_ban: true,
+        ban_reasons: Vec::new(),
         readable: true,
         color: Default::default(),
         tab_counter: Default::default(),
@@ -917,6 +944,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "share_emotes" => cfg.share_emotes = flag(v).unwrap_or(cfg.share_emotes),
                 "emote_search" => cfg.emote_search = flag(v).unwrap_or(cfg.emote_search),
                 "confirm_ban" => cfg.confirm_ban = flag(v).unwrap_or(cfg.confirm_ban),
+                "ban_reasons" => cfg.ban_reasons = parse_reasons(v),
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
@@ -1312,6 +1340,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.confirm_ban {
         out.push_str("confirm_ban=off\n");
+    }
+    if !cfg.ban_reasons.is_empty() {
+        out.push_str(&format!("ban_reasons={}\n", cfg.ban_reasons.join("|")));
     }
     if !cfg.channels.is_empty() {
         let joined = cfg

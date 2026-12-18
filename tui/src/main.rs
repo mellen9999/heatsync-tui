@@ -13,6 +13,7 @@ mod anon;
 mod app;
 mod archive;
 mod badgepics;
+mod banreason;
 mod card;
 mod copyto;
 mod subemotes;
@@ -460,6 +461,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: cfg.confirm_ban,
+            ban_reasons: cfg.ban_reasons.clone(),
             locks: Default::default(),
             ban_ask: None,
             nuke_ask: None,
@@ -827,6 +829,7 @@ fn build_live(
         stamp_seconds: false,
         share_emotes: true,
         confirm_ban: true,
+        ban_reasons: Vec::new(),
         locks: Default::default(),
         ban_ask: None,
         nuke_ask: None,
@@ -958,6 +961,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         share_emotes: app.share_emotes,
         emote_search: app.found.on,
         confirm_ban: app.confirm_ban,
+        ban_reasons: app.ban_reasons.clone(),
         tab_counter: app.tab_counter,
         colon_order: app.colon_order,
         readable: palette::readable(),

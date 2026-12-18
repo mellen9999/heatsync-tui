@@ -313,6 +313,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             app.status = Some(u.into());
             return Flow::Continue;
         }
+        slash::Cmd::BanReason(c) => {
+            app.line.accept();
+            crate::banreason::run(app, c);
+            return Flow::Continue;
+        }
         slash::Cmd::Rule(c) => {
             app.line.accept();
             crate::rulecmd::run(app, c);

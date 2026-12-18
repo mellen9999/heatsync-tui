@@ -20,6 +20,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.share_emotes = cfg.share_emotes;
     app.found.on = cfg.emote_search;
     app.confirm_ban = cfg.confirm_ban;
+    app.ban_reasons = cfg.ban_reasons.clone();
     app.collapse_timeouts = cfg.collapse_timeouts;
     app.event_light = cfg.tab_event_light;
     app.inline_dms = cfg.inline_dms;

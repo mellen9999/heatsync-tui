@@ -126,6 +126,8 @@ pub enum Cmd {
     Usage(&'static str),
     /// `/rule ...` — the word rules.
     Rule(RuleCmd),
+    /// `/banreason ...` — the quick reasons a ban offers.
+    BanReason(ReasonCmd),
     /// `/cmd` — your own slash commands.
     UserCmd(UserCmd),
     /// `/alert` — your word alerts.
@@ -204,6 +206,31 @@ pub enum RuleCmd {
     Shift(String, bool),
     /// a highlight also lands in the mentions tab, or stops doing so.
     Notify(String, bool),
+}
+
+/// the quick ban reasons: list them, add one (the rest of the line), take one out by its number.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReasonCmd {
+    List,
+    Add(String),
+    Del(usize),
+}
+
+fn ban_reason(arg: Option<&str>) -> Cmd {
+    let usage = || Cmd::Usage(crate::i18n::tr("slash.usage_banreason"));
+    let a = arg.unwrap_or_default().trim();
+    let (verb, rest) = a.split_once(char::is_whitespace).unwrap_or((a, ""));
+    let rest = rest.trim();
+    match verb.to_lowercase().as_str() {
+        "" | "list" if rest.is_empty() => Cmd::BanReason(ReasonCmd::List),
+        "add" if !rest.is_empty() => Cmd::BanReason(ReasonCmd::Add(rest.into())),
+        "del" | "rm" | "remove" => rest
+            .parse()
+            .ok()
+            .filter(|n| *n > 0)
+            .map_or_else(usage, |n| Cmd::BanReason(ReasonCmd::Del(n))),
+        _ => usage(),
+    }
 }
 
 /// the settings backup: read a file in (none = the one in the config folder), or write one.
@@ -642,6 +669,7 @@ pub fn parse(input: &str) -> Cmd {
         },
         "blockedemotes" => Cmd::BlockedEmotes,
         "rule" => rule(arg),
+        "banreason" | "banreasons" => ban_reason(arg),
         "cmd" => {
             let (verb, tail) = arg
                 .map(|a| a.split_once(char::is_whitespace).unwrap_or((a, "")))
@@ -1061,6 +1089,29 @@ mod tests {
         assert_eq!(parse("/blockedemotes"), Cmd::BlockedEmotes);
         assert!(matches!(parse("/blockemote"), Cmd::Usage(_)));
         assert!(matches!(parse("/unblockemote"), Cmd::Usage(_)));
+    }
+
+    #[test]
+    fn banreason_lists_adds_a_whole_phrase_and_takes_one_out_by_number() {
+        let r = |l: &str| match parse(l) {
+            Cmd::BanReason(r) => r,
+            c => panic!("{l}: {c:?}"),
+        };
+        assert_eq!(r("/banreason"), ReasonCmd::List);
+        assert_eq!(r("/banreasons list"), ReasonCmd::List);
+        assert_eq!(
+            r("/banreason add  spam bot "),
+            ReasonCmd::Add("spam bot".into())
+        );
+        assert_eq!(r("/banreason del 2"), ReasonCmd::Del(2));
+        for bad in [
+            "/banreason add",
+            "/banreason del 0",
+            "/banreason del x",
+            "/banreason zap",
+        ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
     }
 
     #[test]

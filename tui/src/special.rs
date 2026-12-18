@@ -1046,6 +1046,7 @@ pub(crate) mod tests {
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: true,
+            ban_reasons: Vec::new(),
             locks: Default::default(),
             ban_ask: None,
             nuke_ask: None,

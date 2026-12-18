@@ -44,6 +44,13 @@ backup.no_file	8bf75bbd	2f7344e7
 backup.no_rows	5feedcb6	b776a009
 backup.not_backup	ec4c1a86	621f1619
 backup.too_big	1403a126	c38a8b56
+banreason.added	2735e3b0	db3eac7e
+banreason.bad	6042da5e	7a8077c8
+banreason.full	101e862d	82c72cf3
+banreason.have	04b42a3e	cd7855d4
+banreason.no_such	3b2aeafb	0284a34f
+banreason.none	2ba190c7	7df0b06e
+banreason.removed	2d35acb2	401ade15
 card.ago_d	b5ff4493	a71bd2ba
 card.ago_h	9e268141	458d7fbe
 card.ago_mo	c587b4f9	be0ef5b4
@@ -385,6 +392,7 @@ hsauth.yt_too_long	93023180	e8613130
 hsauth.yt_upstream	35ca9ece	a44eafcc
 input.anon_slow	b9c72527	4ac07594
 input.ban_ask	7c8d3582	a21e4e36
+input.ban_ask_reasons	722fb826	5099dff8
 input.ban_not	19d3bba6	a1acbeb6
 input.blocks_already	e13cb2d0	2e6d66d2
 input.blocks_list_head	49184daf	f65d8537
@@ -1040,6 +1048,7 @@ settings.title	68067b08	e65540eb
 slash.clearsent_done	b0a812a3	6b5f6a55
 slash.d_alert	97243ef0	412643cb
 slash.d_ban	9c604fed	51af97ef
+slash.d_banreason	da37f4a3	674cd8e2
 slash.d_block	e9469c86	2e930664
 slash.d_blocked	3aacb63d	6ca4a70c
 slash.d_clearsent	68af8517	414ff88f
@@ -1123,6 +1132,7 @@ slash.status_needs_tab	d2b7ab49	b715fc97
 slash.status_none	cb47207d	6f967dc8
 slash.status_offline	ec8b9928	e1cbbd91
 slash.unknown	4fcd789c	b3da025e
+slash.usage_banreason	2f846a26	ea963bd6
 slash.usage_block	8611d8be	a61b7a4a
 slash.usage_delnote	067990e7	000c1913
 slash.usage_dm	523a3eec	84ed381b

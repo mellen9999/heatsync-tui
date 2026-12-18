@@ -17,8 +17,11 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         app.mode = InputMode::Normal;
         return Flow::Continue;
     }
-    // a ban that was asked for waits on its second X: any other key is a no (the line menu's own keys
-    // are not: its ban row is that X)
+    // a ban that was asked for waits on its second X, or a digit naming a ban reason: any other key is a
+    // no (the line menu's own keys are not: its ban row is that X)
+    if !super::linemenu::is_up(app) && super::lineact::reason_key(app, k.code) {
+        return Flow::Continue;
+    }
     if k.code != KeyCode::Char('X') && k.code != KeyCode::Enter && !super::linemenu::is_up(app) {
         super::lineact::withdraw(app);
     }

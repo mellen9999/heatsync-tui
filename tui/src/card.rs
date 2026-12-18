@@ -500,6 +500,9 @@ pub(crate) fn pump(app: &mut App) {
 /// keys while the card is up.
 pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
     use crossterm::event::KeyCode;
+    if crate::input::ban_reason_key(app, k.code) {
+        return;
+    }
     if k.code != KeyCode::Char('X') {
         crate::input::withdraw_ban(app);
     }
