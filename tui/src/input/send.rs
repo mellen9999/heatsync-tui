@@ -265,6 +265,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::tour::open(app);
             return Flow::Continue;
         }
+        slash::Cmd::ClearSent => {
+            app.line.accept();
+            app.line.clear_history();
+            app.status = Some(tr("slash.clearsent_done").into());
+            return Flow::Continue;
+        }
         slash::Cmd::Lclear => {
             app.line.accept();
             let cleared = app

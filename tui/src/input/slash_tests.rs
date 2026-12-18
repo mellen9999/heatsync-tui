@@ -1,4 +1,4 @@
-//! the small slash commands that act on this screen: `/lclear`.
+//! the small slash commands that act on this screen: `/lclear`, `/clearsent`.
 
 use super::handle_key;
 use crate::app::{App, InputMode};
@@ -12,6 +12,17 @@ fn run(a: &mut App, text: &str) {
     a.mode = InputMode::Insert;
     a.line.replace_range(0, a.line.text().chars().count(), text);
     handle_key(a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+}
+
+#[test]
+fn clearsent_forgets_what_up_brings_back_and_itself_too() {
+    let mut a = app();
+    run(&mut a, "/help");
+    a.line
+        .set_history(["hello".to_string(), "second".to_string()]);
+    run(&mut a, "/clearsent");
+    assert!(a.line.history().is_empty(), "{:?}", a.line.history());
+    assert_eq!(a.status.as_deref(), Some(tr("slash.clearsent_done")));
 }
 
 fn with_lines() -> App {

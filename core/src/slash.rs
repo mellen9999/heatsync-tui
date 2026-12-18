@@ -46,6 +46,8 @@ pub enum Cmd {
     Tour,
     /// `/lclear` (`/lc`) — empty the tab on screen, for you only.
     Lclear,
+    /// `/clearsent` — forget the lines up and down bring back.
+    ClearSent,
     /// open (or focus) a virtual tab: `/mentions`, `/feed`, `/whispers`, `/modlog`.
     Tab(crate::TabKind),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
@@ -493,6 +495,7 @@ pub fn parse(input: &str) -> Cmd {
         "quit" => Cmd::Quit,
         "tour" => Cmd::Tour,
         "lclear" => Cmd::Lclear,
+        "clearsent" => Cmd::ClearSent,
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1383,6 +1386,11 @@ mod tests {
     fn lclear_and_lc_empty_the_tab_on_screen() {
         assert_eq!(parse("/lclear"), Cmd::Lclear);
         assert_eq!(parse("/LC"), Cmd::Lclear);
+    }
+
+    #[test]
+    fn clearsent_is_its_own_command() {
+        assert_eq!(parse("/clearsent"), Cmd::ClearSent);
     }
 
     #[test]

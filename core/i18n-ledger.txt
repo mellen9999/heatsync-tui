@@ -1005,10 +1005,12 @@ settings.sec_tabs	0c1dcd2d	9fc95a45
 settings.synced	1a083c88	d9891f5d
 settings.synced_note	5147aefd	fabc55ad
 settings.title	68067b08	e65540eb
+slash.clearsent_done	b0a812a3	6b5f6a55
 slash.d_alert	97243ef0	412643cb
 slash.d_ban	9c604fed	51af97ef
 slash.d_block	e9469c86	2e930664
 slash.d_blocked	3aacb63d	6ca4a70c
+slash.d_clearsent	68af8517	414ff88f
 slash.d_cmd	0d6296a3	a2774db9
 slash.d_delete	0eb7becc	0477da10
 slash.d_delnote	bd25a37f	04ca00b2

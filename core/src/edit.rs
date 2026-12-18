@@ -199,6 +199,14 @@ impl Line {
         self.hist_rev
     }
 
+    /// forget every sent line (`/clearsent`): up and down bring nothing back, and the face persists the
+    /// empty list.
+    pub fn clear_history(&mut self) {
+        self.history.clear();
+        self.hist = None;
+        self.hist_rev = self.hist_rev.wrapping_add(1);
+    }
+
     /// seed history from disk: blanks and repeats dropped, only the newest
     /// `HISTORY_CAP` kept.
     pub fn set_history(&mut self, lines: impl IntoIterator<Item = String>) {
@@ -1329,6 +1337,18 @@ mod tests {
         assert_eq!(l.text(), "new", "seeded history walks like live history");
         l.set_history(["x".into(), "".into(), "x".into(), "y".into()]);
         assert_eq!(l.history(), ["x", "y"]);
+    }
+
+    #[test]
+    fn clear_history_forgets_every_sent_line_and_reports_the_change() {
+        let mut l = Line::default();
+        l.set_history(["a".to_string(), "b".to_string()]);
+        let r = l.history_rev();
+        l.clear_history();
+        assert!(l.history().is_empty());
+        assert_ne!(l.history_rev(), r, "the face saves the empty list");
+        run(&mut l, "<esc>k");
+        assert_eq!(l.text(), "", "up brings nothing back");
     }
 
     // ---- guards ----------------------------------------------------------
