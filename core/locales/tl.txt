@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=pagsamahin ang sunod-sunod na timeout at ban sa isa
 settings.d_dim_timeouts=ipakitang abo ang inalis na linya, hindi ginuhitan
 settings.d_tab_pos=saan ang tab bar
 settings.d_tab_counter=numero pagkatapos ng tab: hindi pa nababasa o heat
+settings.d_tab_event_light=pailawin ang tab kapag may dumating na stream event dito
 settings.d_tab_opens_list=ang tab key ay nagbubukas ng listahan ng emote
 settings.d_quiet_tabs=i-mute ang mga banggit mula sa tab na ito
 settings.d_account_tabs=buksan ang mga tab ng heatsync account mo

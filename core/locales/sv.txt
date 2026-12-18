@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=vik ihop en följd av timeouts och bannlysningar ti
 settings.d_dim_timeouts=visa en borttagen rad i grått, inte överstruken
 settings.d_tab_pos=var flikraden sitter
 settings.d_tab_counter=siffra efter en flik: olästa eller heat
+settings.d_tab_event_light=lys upp en flik när en streamhändelse kommer in i den
 settings.d_tab_opens_list=tab-tangenten öppnar emote-listan
 settings.d_quiet_tabs=tysta omnämnanden från den här fliken
 settings.d_account_tabs=öppna flikarna från ditt heatsync-konto

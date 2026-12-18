@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=slå sammen en rekke timeouts og utestengelser til 
 settings.d_dim_timeouts=vis en fjernet linje i grått, ikke gjennomstreket
 settings.d_tab_pos=hvor fanelinjen sitter
 settings.d_tab_counter=tall etter en fane: uleste eller heat
+settings.d_tab_event_light=fremhev en fane når en strømmehendelse kommer inn
 settings.d_tab_opens_list=tab-tasten åpner emote-listen
 settings.d_quiet_tabs=demp varsler fra denne fanen
 settings.d_account_tabs=åpne fanene fra heatsync-kontoen din

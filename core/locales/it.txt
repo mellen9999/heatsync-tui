@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=riduci una serie di timeout e ban in una riga
 settings.d_dim_timeouts=mostra una riga rimossa in grigio, non barrata
 settings.d_tab_pos=dove sta la barra delle schede
 settings.d_tab_counter=numero dopo la scheda: non lette o heat
+settings.d_tab_event_light=evidenzia una scheda quando vi arriva un evento della diretta
 settings.d_tab_opens_list=il tasto tab apre l'elenco delle emote
 settings.d_quiet_tabs=silenzia le menzioni di questa scheda
 settings.d_account_tabs=apri le schede del tuo account heatsync

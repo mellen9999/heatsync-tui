@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=將連續的禁言和封鎖摺疊為一行
 settings.d_dim_timeouts=被刪除的行顯示為灰色，不加刪除線
 settings.d_tab_pos=分頁列的位置
 settings.d_tab_counter=分頁後的數字：未讀或 heat
+settings.d_tab_event_light=直播事件到達時點亮該分頁
 settings.d_tab_opens_list=tab 鍵開啟 emote 列表
 settings.d_quiet_tabs=靜音這個分頁的提及
 settings.d_account_tabs=開啟你 heatsync 帳號的分頁

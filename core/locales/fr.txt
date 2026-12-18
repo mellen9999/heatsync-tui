@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=replier une suite de timeouts et de bans en une lig
 settings.d_dim_timeouts=afficher une ligne supprimée en gris, sans la barrer
 settings.d_tab_pos=où se trouve la barre d'onglets
 settings.d_tab_counter=nombre après un onglet : non lus ou heat
+settings.d_tab_event_light=allumer un onglet quand un évènement du stream y arrive
 settings.d_tab_opens_list=la touche tab ouvre la liste d'emotes
 settings.d_quiet_tabs=couper les mentions de cet onglet
 settings.d_account_tabs=ouvre les onglets de ton compte heatsync

@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=gabungkan rentetan timeout dan ban jadi satu baris
 settings.d_dim_timeouts=tampilkan baris yang dihapus dengan abu-abu, tanpa dicoret
 settings.d_tab_pos=di mana bar tab berada
 settings.d_tab_counter=angka setelah tab: belum dibaca atau heat
+settings.d_tab_event_light=nyalakan tab saat ada peristiwa siaran masuk
 settings.d_tab_opens_list=tombol tab membuka daftar emote
 settings.d_quiet_tabs=bisukan sebutan dari tab ini
 settings.d_account_tabs=buka tab akun heatsync-mu

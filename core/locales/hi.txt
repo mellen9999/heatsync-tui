@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=लगातार टाइमआउट और ब
 settings.d_dim_timeouts=हटाई गई पंक्ति को धूसर दिखाएँ, काटकर नहीं
 settings.d_tab_pos=टैब बार कहाँ रहे
 settings.d_tab_counter=टैब के बाद की संख्या: अनपढ़े या heat
+settings.d_tab_event_light=जब किसी टैब में स्ट्रीम इवेंट आए तो उसे चमकाएँ
 settings.d_tab_opens_list=tab कुंजी emote सूची खोलती है
 settings.d_quiet_tabs=इस टैब के पिंग म्यूट करो
 settings.d_account_tabs=अपने heatsync खाते के टैब खोलो

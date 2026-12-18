@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=gộp một loạt timeout và ban thành một dò
 settings.d_dim_timeouts=hiện dòng bị xoá màu xám, không gạch ngang
 settings.d_tab_pos=thanh tab nằm ở đâu
 settings.d_tab_counter=số sau tab: chưa đọc hoặc heat
+settings.d_tab_event_light=làm sáng thẻ khi có sự kiện stream đến
 settings.d_tab_opens_list=phím tab mở danh sách emote
 settings.d_quiet_tabs=tắt tiếng nhắc tên từ tab này
 settings.d_account_tabs=mở các tab của tài khoản heatsync

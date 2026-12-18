@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=sloučit řadu timeoutů a banů do jednoho řádku
 settings.d_dim_timeouts=zobrazit odstraněný řádek šedě, ne přeškrtnutý
 settings.d_tab_pos=kde je lišta tabů
 settings.d_tab_counter=číslo za tabem: nepřečtené nebo heat
+settings.d_tab_event_light=zvýraznit kartu, když do ní přijde událost streamu
 settings.d_tab_opens_list=klávesa tab otevře seznam emote
 settings.d_quiet_tabs=ztlumit zmínky z tohoto tabu
 settings.d_account_tabs=otevři karty ze svého účtu heatsync

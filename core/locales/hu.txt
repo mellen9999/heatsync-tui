@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=egymás utáni timeoutok és tiltások összevonás
 settings.d_dim_timeouts=törölt sor szürkén, áthúzás nélkül
 settings.d_tab_pos=hol van a lapsáv
 settings.d_tab_counter=szám a lap neve után: olvasatlan vagy heat
+settings.d_tab_event_light=fül kiemelése, ha stream-esemény érkezik bele
 settings.d_tab_opens_list=a tab billentyű megnyitja az emote-listát
 settings.d_quiet_tabs=említések némítása ezen a lapon
 settings.d_account_tabs=nyisd meg a heatsync-fiókod füleit

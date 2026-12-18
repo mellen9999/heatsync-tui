@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=сворачивать подряд идущие т
 settings.d_dim_timeouts=показывать удалённую строку серой, без зачёркивания
 settings.d_tab_pos=где находится панель вкладок
 settings.d_tab_counter=число после вкладки: непрочитанные или heat
+settings.d_tab_event_light=подсвечивать вкладку, когда в неё приходит событие стрима
 settings.d_tab_opens_list=клавиша tab открывает список эмоутов
 settings.d_quiet_tabs=отключить звук упоминаний из этой вкладки
 settings.d_account_tabs=открывать вкладки аккаунта heatsync

@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=yhdistä peräkkäiset aikalisät ja porttikiellot 
 settings.d_dim_timeouts=näytä poistettu rivi harmaana, ei yliviivattuna
 settings.d_tab_pos=missä välilehtipalkki on
 settings.d_tab_counter=numero välilehden perässä: lukemattomat tai heat
+settings.d_tab_event_light=korosta välilehti, kun siihen tulee striimin tapahtuma
 settings.d_tab_opens_list=tab-näppäin avaa emote-listan
 settings.d_quiet_tabs=mykistä maininnat tästä välilehdestä
 settings.d_account_tabs=avaa heatsync-tilisi välilehdet

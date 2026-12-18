@@ -290,7 +290,7 @@ pub(crate) fn follow_event(app: &mut App, l: &ChatLine) {
         let ch = &mut app.channels[i];
         ch.system(m);
         if app.focus != i {
-            if live {
+            if live && app.event_light {
                 ch.flag_event();
             }
         } else {
@@ -998,6 +998,7 @@ pub(crate) mod tests {
             holiday_first: false,
             marks: Default::default(),
             collapse_timeouts: true,
+            event_light: true,
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: true,
@@ -1499,6 +1500,15 @@ pub(crate) mod tests {
         assert_eq!(a.channels[i].messages.len(), 1);
         assert_eq!(a.channels[i].unread(), heatsync_core::Unread::Event);
         assert_eq!(a.special.log.rows().count(), 0);
+        // with the tab light off the row still lands, and the tab is not lit
+        let mut b = app();
+        b.event_light = false;
+        add(&mut b, TabKind::Mentions);
+        let i = find(&b, TabKind::Mentions).unwrap();
+        b.focus = i + 1;
+        follow_event(&mut b, &l);
+        assert_eq!(b.channels[i].messages.len(), 1);
+        assert_ne!(b.channels[i].unread(), heatsync_core::Unread::Event);
     }
 
     #[test]

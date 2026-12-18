@@ -340,6 +340,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row("event_spike", 4, Kind::Bool, "settings.d_event_spike", None),
+    row(
+        "tab_event_light",
+        4,
+        Kind::Bool,
+        "settings.d_tab_event_light",
+        None,
+    ),
     row("streamer", 5, Kind::Bool, "settings.d_streamer", None),
     row("mouse", 5, Kind::Bool, "settings.d_mouse", NEXT),
     row("lang", 5, Kind::Lang, "settings.d_lang", None),
@@ -421,6 +428,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
             crate::config::content_bit(k).is_some_and(|b| heatsync_core::cw::shown() & b != 0),
         ),
         "collapse_timeouts" => onoff(app.collapse_timeouts),
+        "tab_event_light" => onoff(app.event_light),
         "dim_timeouts" => onoff(app.marks.dim),
         "flame" => onoff(app.marks.flame),
         "first_glow" => onoff(app.marks.first),
@@ -508,6 +516,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
             crate::emotesync::manual(app);
         }
         "collapse_timeouts" => app.collapse_timeouts = on,
+        "tab_event_light" => app.event_light = on,
         "dim_timeouts" => app.marks.dim = on,
         "flame" => app.marks.flame = on,
         "first_glow" => app.marks.first = on,

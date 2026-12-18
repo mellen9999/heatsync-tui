@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=연속된 타임아웃과 밴을 한 줄로 접기
 settings.d_dim_timeouts=삭제된 줄을 취소선 없이 회색으로 표시
 settings.d_tab_pos=탭 바 위치
 settings.d_tab_counter=탭 뒤의 숫자: 안 읽음 또는 heat
+settings.d_tab_event_light=방송 이벤트가 들어오면 탭에 불 켜기
 settings.d_tab_opens_list=tab 키로 emote 목록 열기
 settings.d_quiet_tabs=이 탭의 멘션 음소거
 settings.d_account_tabs=heatsync 계정의 탭 열기

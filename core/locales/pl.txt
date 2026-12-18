@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=zwiń serię timeoutów i banów w jeden wiersz
 settings.d_dim_timeouts=pokazuj usunięty wiersz na szaro, bez przekreślenia
 settings.d_tab_pos=gdzie jest pasek kart
 settings.d_tab_counter=liczba za kartą: nieprzeczytane lub heat
+settings.d_tab_event_light=podświetl kartę, gdy trafi do niej zdarzenie ze streamu
 settings.d_tab_opens_list=klawisz tab otwiera listę emotek
 settings.d_quiet_tabs=wycisz wzmianki z tej karty
 settings.d_account_tabs=otwórz karty z konta heatsync

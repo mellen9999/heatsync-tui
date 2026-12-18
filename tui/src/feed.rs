@@ -435,6 +435,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         feed,
         collapse_timeouts,
         locks,
+        event_light,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -629,7 +630,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     if pinged {
         channels[i].ping();
     }
-    if evented {
+    if evented && *event_light {
         channels[i].flag_event();
     }
     if let Some(m) = mention {
@@ -1183,6 +1184,30 @@ mod tests {
         assert!(!held(acct(1)) && held(acct(2)), "only the key named goes");
         frame(&mut a, &tx, r#"{"type":"emote:blocks-cleared"}"#);
         assert!(!held(acct(2)), "what only the account named goes");
+    }
+
+    #[test]
+    fn a_stream_event_lights_its_tab_unless_the_tab_light_is_off() {
+        let switched = r##"{"type":"stream:update","platform":"kick","channel":"kripp",
+            "isLive":true,"game":"Elden Ring","title":"t","prevGame":"Just Chatting","prevTitle":"t"}"##;
+        let (mut a, tx) = live();
+        a.focus = 0;
+        frame(&mut a, &tx, switched);
+        assert_eq!(a.channels[KICK_TAB].unread(), Unread::Event);
+        let (mut a, tx) = live();
+        a.focus = 0;
+        a.event_light = false;
+        frame(&mut a, &tx, switched);
+        assert_eq!(
+            a.channels[KICK_TAB].messages.len(),
+            1,
+            "the row still lands"
+        );
+        assert_eq!(
+            a.channels[KICK_TAB].unread(),
+            Unread::Chat,
+            "the tab is not lit"
+        );
     }
 
     const XMAS: &str = "01FNXTBTSR0001BCZZ99DVHQN2";

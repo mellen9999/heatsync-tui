@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=eine folge von timeouts und sperren in einer zeile 
 settings.d_dim_timeouts=eine entfernte zeile grau zeigen, nicht durchgestrichen
 settings.d_tab_pos=wo die tab-leiste sitzt
 settings.d_tab_counter=zahl hinter einem tab: ungelesen oder heat
+settings.d_tab_event_light=einen tab hervorheben, wenn ein stream-ereignis darin ankommt
 settings.d_tab_opens_list=die tab-taste öffnet die emote-liste
 settings.d_quiet_tabs=pings aus diesem tab stummschalten
 settings.d_account_tabs=öffne die tabs deines heatsync-kontos

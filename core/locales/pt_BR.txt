@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=agrupar uma sequência de timeouts e banimentos em 
 settings.d_dim_timeouts=mostrar uma linha removida em cinza, sem riscar
 settings.d_tab_pos=onde fica a barra de abas
 settings.d_tab_counter=número depois da aba: não lidas ou heat
+settings.d_tab_event_light=destacar uma aba quando chega nela um evento da live
 settings.d_tab_opens_list=a tecla tab abre a lista de emotes
 settings.d_quiet_tabs=silenciar menções desta aba
 settings.d_account_tabs=abre as abas da sua conta heatsync

@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=art arda gelen timeout ve banları tek satırda top
 settings.d_dim_timeouts=kaldırılan satırı üstü çizili değil, gri göster
 settings.d_tab_pos=sekme çubuğu nerede durur
 settings.d_tab_counter=sekmeden sonraki sayı: okunmamış veya heat
+settings.d_tab_event_light=bir sekmeye yayın olayı gelince onu vurgula
 settings.d_tab_opens_list=tab tuşu emote listesini açar
 settings.d_quiet_tabs=bu sekmedeki anmaları sustur
 settings.d_account_tabs=heatsync hesabının sekmelerini aç

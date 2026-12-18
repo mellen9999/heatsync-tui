@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=een reeks timeouts en bans in één regel samenvouw
 settings.d_dim_timeouts=een verwijderde regel grijs tonen, niet doorgestreept
 settings.d_tab_pos=waar de tabbalk zit
 settings.d_tab_counter=getal achter een tab: ongelezen of heat
+settings.d_tab_event_light=een tabblad oplichten als er een stream-gebeurtenis binnenkomt
 settings.d_tab_opens_list=de tab-toets opent de emotelijst
 settings.d_quiet_tabs=vermeldingen van deze tab dempen
 settings.d_account_tabs=open de tabbladen van je heatsync-account

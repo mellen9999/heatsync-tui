@@ -146,6 +146,9 @@ pub struct Config {
     pub mention_bell: crate::alert::Bell,
     /// a ping flashes the window title while the window is away (`mention_title=off`; on by default).
     pub mention_title: bool,
+    /// a stream event (raid, went live, a sub…) lights its tab when the tab is not on screen
+    /// (`tab_event_light=off`, the site's `streamEventTabHighlight`; on by default).
+    pub tab_event_light: bool,
     /// a ping asks the terminal for a desktop notification (`mention_notify=on`; off by default).
     pub mention_notify: bool,
     /// a channel going live rings, flashes and notifies like a ping (`live_alert=off`; on by default).
@@ -224,6 +227,7 @@ impl Config {
             "platform_tags" => on(self.platform_tags),
             "heat_bars" => on(self.heat_bars),
             "mention_title" => on(self.mention_title),
+            "tab_event_light" => on(self.tab_event_light),
             "colon_list" => Some(match self.colon_order {
                 ColonOrder::Emotes => 0,
                 ColonOrder::Emoji => 1,
@@ -267,6 +271,7 @@ impl Config {
             "platform_tags" => self.platform_tags = on,
             "heat_bars" => self.heat_bars = on,
             "mention_title" => self.mention_title = on,
+            "tab_event_light" => self.tab_event_light = on,
             "colon_list" => {
                 self.colon_order = match pick {
                     1 => ColonOrder::Emoji,
@@ -826,6 +831,7 @@ pub(crate) fn parse(text: &str) -> Config {
         link_previews: false,
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
+        tab_event_light: true,
         mention_notify: false,
         live_alert: true,
         events: Default::default(),
@@ -917,6 +923,7 @@ pub(crate) fn parse(text: &str) -> Config {
                     cfg.mention_bell = crate::alert::Bell::parse(v).unwrap_or(cfg.mention_bell)
                 }
                 "mention_title" => cfg.mention_title = flag(v).unwrap_or(cfg.mention_title),
+                "tab_event_light" => cfg.tab_event_light = flag(v).unwrap_or(cfg.tab_event_light),
                 "mention_notify" => cfg.mention_notify = flag(v).unwrap_or(cfg.mention_notify),
                 "live_alert" => cfg.live_alert = flag(v).unwrap_or(cfg.live_alert),
                 "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
@@ -1202,6 +1209,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.mention_title {
         out.push_str("mention_title=off\n");
+    }
+    if !cfg.tab_event_light {
+        out.push_str("tab_event_light=off\n");
     }
     if cfg.mention_notify {
         out.push_str("mention_notify=on\n");

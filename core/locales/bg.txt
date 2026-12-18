@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=свиване на поредица от тима�
 settings.d_dim_timeouts=показване на изтрит ред в сиво, без зачеркване
 settings.d_tab_pos=къде е лентата с табове
 settings.d_tab_counter=число след таб: непрочетени или heat
+settings.d_tab_event_light=осветяване на раздела, когато в него дойде събитие от стрийма
 settings.d_tab_opens_list=клавишът tab отваря списъка с емоути
 settings.d_quiet_tabs=заглуши споменаванията от този таб
 settings.d_account_tabs=отваряй табовете от акаунта ти в heatsync

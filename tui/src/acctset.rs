@@ -29,6 +29,7 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("platform_tags", "platformBadges"),
     ("heat_bars", "heatBars"),
     ("mention_title", "mentionTitleFlash"),
+    ("tab_event_light", "streamEventTabHighlight"),
     ("tab_pos", "tabPosition"),
 ];
 
@@ -103,6 +104,7 @@ pub(crate) fn default_of(key: &str) -> Pick {
             | "platform_tags"
             | "heat_bars"
             | "mention_title"
+            | "tab_event_light"
     ))
 }
 
@@ -255,6 +257,9 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
                 if app.alerts.title != on {
                     app.alerts.set_title_on(on);
                 }
+            }
+            "tab_event_light" => {
+                swap(&mut app.event_light, on);
             }
             k => match heatsync_core::events::Switch::of_key(k) {
                 Some(sw) if sw.option().is_some() => app.events.set(sw, on),
@@ -529,6 +534,18 @@ mod tests {
                 default_of("platform_tags")
             ] == [1; 3]
         );
+    }
+
+    #[test]
+    fn the_accounts_tab_light_switch_reaches_the_app() {
+        let set = read(&json!({"settings": {"streamEventTabHighlight": false}}));
+        assert_eq!(set, vec![("tab_event_light", 0)]);
+        assert!(reads_site_key("streamEventTabHighlight"));
+        let mut a = app();
+        assert!(a.event_light, "on until the account says otherwise");
+        apply(&mut a, set);
+        assert!(!a.event_light);
+        assert_eq!(default_of("tab_event_light"), 1);
     }
 
     #[test]

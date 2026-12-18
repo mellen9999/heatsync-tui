@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=згортати поспіль тайм-аути �
 settings.d_dim_timeouts=показувати видалений рядок сірим, без закреслення
 settings.d_tab_pos=де розташована панель вкладок
 settings.d_tab_counter=число після вкладки: непрочитані або heat
+settings.d_tab_event_light=підсвічувати вкладку, коли в неї приходить подія стріму
 settings.d_tab_opens_list=клавіша tab відкриває список емоутів
 settings.d_quiet_tabs=вимкнути звук згадок з цієї вкладки
 settings.d_account_tabs=відкривати вкладки акаунта heatsync

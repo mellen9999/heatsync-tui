@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=σύμπτυξη σειράς timeout και ban σ
 settings.d_dim_timeouts=εμφάνιση αφαιρεμένης γραμμής σε γκρι, χωρίς διαγράμμιση
 settings.d_tab_pos=πού βρίσκεται η γραμμή καρτελών
 settings.d_tab_counter=αριθμός μετά την καρτέλα: αδιάβαστα ή heat
+settings.d_tab_event_light=φωτισμός καρτέλας όταν φτάνει σε αυτήν συμβάν του stream
 settings.d_tab_opens_list=το πλήκτρο tab ανοίγει τη λίστα emote
 settings.d_quiet_tabs=σίγαση αναφορών από αυτή την καρτέλα
 settings.d_account_tabs=άνοιξε τις καρτέλες του λογαριασμού σου στο heatsync

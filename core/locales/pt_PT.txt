@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=agrupar uma sequência de timeouts e banimentos num
 settings.d_dim_timeouts=mostrar uma linha removida a cinzento, sem riscar
 settings.d_tab_pos=onde fica a barra de separadores
 settings.d_tab_counter=número depois do separador: por ler ou heat
+settings.d_tab_event_light=destacar um separador quando lhe chega um evento da emissão
 settings.d_tab_opens_list=a tecla tab abre a lista de emotes
 settings.d_quiet_tabs=silenciar menções deste separador
 settings.d_account_tabs=abre os separadores da tua conta heatsync

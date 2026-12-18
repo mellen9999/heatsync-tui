@@ -121,6 +121,8 @@ pub(crate) struct App {
     pub(crate) stamp_seconds: bool,
     /// a timeout or ban right under another folds into one row (`collapse_timeouts`, persisted, on by default).
     pub(crate) collapse_timeouts: bool,
+    /// a stream event lights its tab while the tab is not on screen (`tab_event_light`, persisted, on by default).
+    pub(crate) event_light: bool,
     /// the flame, the first-message tag and the platform bar (`flame`, `first_glow`, `platform_tags`).
     pub(crate) marks: crate::layout::Marks,
     /// a line sent with a login made here carries its emote ticket (`share_emotes`, persisted, on by

@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=plegar una serie de timeouts y baneos en una fila
 settings.d_dim_timeouts=mostrar una línea borrada en gris, sin tachar
 settings.d_tab_pos=dónde va la barra de pestañas
 settings.d_tab_counter=número tras la pestaña: sin leer o heat
+settings.d_tab_event_light=resaltar una pestaña cuando le llega un evento del directo
 settings.d_tab_opens_list=la tecla tab abre la lista de emotes
 settings.d_quiet_tabs=silenciar menciones de esta pestaña
 settings.d_account_tabs=abre las pestañas de tu cuenta de heatsync

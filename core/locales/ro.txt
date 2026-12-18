@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=restrânge o serie de timeout-uri și banuri într-
 settings.d_dim_timeouts=arată un rând șters cu gri, fără tăiere
 settings.d_tab_pos=unde stă bara de tab-uri
 settings.d_tab_counter=număr după tab: necitite sau heat
+settings.d_tab_event_light=evidențiază o filă când în ea sosește un eveniment al streamului
 settings.d_tab_opens_list=tasta tab deschide lista de emote
 settings.d_quiet_tabs=dezactivează sunetul mențiunilor din acest tab
 settings.d_account_tabs=deschide filele contului tău heatsync

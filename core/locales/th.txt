@@ -850,6 +850,7 @@ settings.d_collapse_timeouts=รวมไทม์เอาต์และแบ
 settings.d_dim_timeouts=แสดงบรรทัดที่ถูกลบเป็นสีเทา ไม่ขีดฆ่า
 settings.d_tab_pos=แถบแท็บอยู่ตรงไหน
 settings.d_tab_counter=ตัวเลขหลังแท็บ: ยังไม่อ่านหรือ heat
+settings.d_tab_event_light=ไฮไลต์แท็บเมื่อมีเหตุการณ์สตรีมเข้ามา
 settings.d_tab_opens_list=ปุ่ม tab เปิดรายการ emote
 settings.d_quiet_tabs=ปิดเสียงเมนชันจากแท็บนี้
 settings.d_account_tabs=เปิดแท็บของบัญชี heatsync ของคุณ
