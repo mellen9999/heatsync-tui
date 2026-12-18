@@ -992,3 +992,7 @@ slash.usage_react=bruk: /react <post> <emote> · igjen fjerner det
 slash.d_report=anmeld et feed-innlegg
 slash.d_react=reager på et feed-innlegg med en av emotene dine
 keys.feedact=i meldingsmarkøren på et feed-innlegg: + stemmer opp (igjen fjerner), s lagrer, S fjerner fra lagrede, R reagerer, ! anmelder
+slash.usage_quote=bruk: /quote <post> <words>
+slash.d_quote=legg ut i feeden med et annet innlegg sitert
+feedact.quote_gone=lagt ut · det siterte innlegget er borte, det gikk ut uten sitatet
+keys.feedquote=i meldingsmarkøren på et feed-innlegg starter Q et sitat av det

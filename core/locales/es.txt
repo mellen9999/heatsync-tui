@@ -992,3 +992,7 @@ slash.usage_react=uso: /react <post> <emote> · otra vez lo quita
 slash.d_report=denunciar una publicación del feed
 slash.d_react=reaccionar a una publicación del feed con uno de tus emotes
 keys.feedact=en el cursor de mensajes sobre una publicación del feed: + vota (otra vez lo quita), s guarda, S quita de guardados, R reacciona, ! denuncia
+slash.usage_quote=uso: /quote <post> <words>
+slash.d_quote=publicar en el feed citando otra publicación
+feedact.quote_gone=publicado · la publicación citada ya no está, salió sin la cita
+keys.feedquote=en el cursor de mensajes sobre una publicación del feed, Q empieza una cita de ella

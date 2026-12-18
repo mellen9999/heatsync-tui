@@ -992,3 +992,7 @@ slash.usage_react=pakai: /react <post> <emote> · lagi untuk membatalkan
 slash.d_report=laporkan postingan feed
 slash.d_react=bereaksi ke postingan feed dengan salah satu emote-mu
 keys.feedact=di kursor pesan pada postingan feed: + upvote (lagi membatalkan), s menyimpan, S menghapus dari simpanan, R bereaksi, ! melaporkan
+slash.usage_quote=pakai: /quote <post> <words>
+slash.d_quote=posting ke feed dengan mengutip postingan lain
+feedact.quote_gone=terposting · postingan yang dikutip sudah hilang, jadi terkirim tanpa kutipan
+keys.feedquote=di kursor pesan pada postingan feed, Q memulai kutipan darinya

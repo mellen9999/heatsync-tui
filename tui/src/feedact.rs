@@ -91,16 +91,23 @@ pub(crate) fn save(app: &mut App, on: bool) {
     });
 }
 
-/// `!` / `R`: the command with the post's id in the box, and what is left to type said in the status.
-pub(crate) fn start(app: &mut App, report: bool) {
+/// `!` / `R` / `Q`: the command with the post's id in the box, and what is left to type said in the status.
+pub(crate) fn start(app: &mut App, cmd: &str) {
     let Some(id) = post(app) else { return };
-    let (cmd, help) = if report {
-        ("report", "slash.usage_report")
-    } else {
-        ("react", "slash.usage_react")
-    };
+    // a quote names its post by letters and digits alone: the one a feed row carries always does
+    if cmd == "quote" && !fa::quote_id(&id) {
+        app.status = Some(tr("feedact.only_feed").into());
+        return;
+    }
     crate::input::prefill(app, &format!("/{cmd} {id} "));
-    app.status = Some(tr(help).into());
+    app.status = Some(
+        tr(match cmd {
+            "quote" => "slash.usage_quote",
+            "report" => "slash.usage_report",
+            _ => "slash.usage_react",
+        })
+        .into(),
+    );
 }
 
 /// `/report <post> <reason> [details]`.
@@ -332,7 +339,7 @@ mod tests {
     fn a_chat_line_is_not_a_feed_post_and_nothing_is_sent() {
         let f = Fake::new(vec![]);
         let mut a = on_a_post(&f, false);
-        for c in ['+', 's', 'S', 'R', '!'] {
+        for c in ['+', 's', 'S', 'R', '!', 'Q'] {
             a.status = None;
             press(&mut a, c);
             assert_eq!(a.status.as_deref(), Some(tr("feedact.only_feed")), "{c}");
@@ -401,5 +408,59 @@ mod tests {
         let mut a = on_a_post(&f, true);
         press(&mut a, 's');
         assert_eq!(said(&mut a), tr("input.social_no_read_scope"));
+    }
+
+    #[test]
+    fn a_quote_posts_the_words_with_the_quoted_post_and_says_when_it_was_dropped() {
+        let f = Fake::new(vec![
+            ok(json!({"success": true, "base36_id": "n1", "quoted_message_id": "k3x9"})),
+            ok(json!({"success": true, "base36_id": "n2", "quoted_message_id": null})),
+        ]);
+        let mut a = on_a_post(&f, true);
+        assert!(talk::quote(&mut a, "k3x9", "well said"));
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_posted")));
+        a.status = None;
+        assert_eq!(said(&mut a), "", "a kept quote says nothing more");
+        assert!(talk::quote(&mut a, "gone1", "hm"));
+        assert_eq!(said(&mut a), tr("feedact.quote_gone"));
+        let s = seen(&f);
+        assert_eq!(s[0].1, "/api/cli/messages");
+        assert_eq!(
+            s[0].2,
+            Some(json!({"content": "well said", "quoted_message_id": "k3x9"}))
+        );
+    }
+
+    #[test]
+    fn a_quote_that_fails_brings_the_whole_command_back_and_an_old_login_is_told_not_ended() {
+        let f = Fake::new(vec![Ok((
+            403,
+            json!({"error": "this login was approved before quotes — log in again", "error_code": "consent_outdated"}),
+        ))]);
+        let mut a = on_a_post(&f, true);
+        assert!(talk::quote(&mut a, "k3x9", "well said"));
+        let said = said(&mut a);
+        assert_eq!(said, "this login was approved before quotes — log in again");
+        assert_eq!(a.line.text(), "/quote k3x9 well said");
+        assert!(a.hs.is_some(), "never a log out");
+    }
+
+    #[test]
+    fn a_quote_with_no_login_says_how_to_get_one_and_sends_nothing() {
+        let f = Fake::new(vec![]);
+        let mut a = on_a_post(&f, true);
+        a.hs = None;
+        assert!(!talk::quote(&mut a, "k3x9", "hi"));
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+        assert!(seen(&f).is_empty());
+    }
+
+    #[test]
+    fn capital_q_starts_a_quote_with_the_posts_id() {
+        let f = Fake::new(vec![]);
+        let mut a = on_a_post(&f, true);
+        press(&mut a, 'Q');
+        assert_eq!(a.line.text(), "/quote k3x9 ");
+        assert_eq!(a.status.as_deref(), Some(tr("slash.usage_quote")));
     }
 }

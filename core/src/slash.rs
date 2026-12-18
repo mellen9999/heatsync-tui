@@ -62,6 +62,8 @@ pub enum Cmd {
         reason: &'static str,
         details: String,
     },
+    /// `/quote <post> <words>` — post to the feed with another post quoted under it.
+    Quote(String, String),
     /// `/react <post> <emote>` — react to a feed post with one of your emotes (again takes it back).
     React(String, String),
     /// `/op <text>` — post to the heatsync feed.
@@ -399,6 +401,17 @@ pub fn parse(input: &str) -> Cmd {
                 _ => Cmd::Usage(crate::i18n::tr("slash.usage_report")),
             }
         }
+        "quote" => {
+            let (id, words) = arg
+                .and_then(|a| a.split_once(char::is_whitespace))
+                .map(|(i, w)| (i, w.trim()))
+                .unwrap_or_default();
+            if crate::feedact::quote_id(id) && !words.is_empty() {
+                Cmd::Quote(id.into(), words.into())
+            } else {
+                Cmd::Usage(crate::i18n::tr("slash.usage_quote"))
+            }
+        }
         "react" => {
             let mut w = arg.unwrap_or_default().split_whitespace();
             match (w.next(), w.next(), w.next()) {
@@ -569,6 +582,19 @@ mod tests {
                 details: "he keeps  doing it".into()
             }
         );
+        assert_eq!(
+            parse("/quote k3x well said"),
+            Cmd::Quote("k3x".into(), "well said".into())
+        );
+        for bad in [
+            "/quote",
+            "/quote k3x",
+            "/quote k3x ",
+            "/quote a_b hi",
+            "/quote a/b hi",
+        ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
         assert_eq!(
             parse("/react k3x Pog"),
             Cmd::React("k3x".into(), "Pog".into())

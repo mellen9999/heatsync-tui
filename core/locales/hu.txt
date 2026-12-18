@@ -992,3 +992,7 @@ slash.usage_react=használat: /react <post> <emote> · újra visszavonja
 slash.d_report=feed-bejegyzés jelentése
 slash.d_react=reagálj egy feed-bejegyzésre az egyik emotoddal
 keys.feedact=az üzenetkurzorban egy feed-bejegyzésen: + felszavaz (újra visszavon), s ment, S kiveszi a mentettek közül, R reagál, ! jelent
+slash.usage_quote=használat: /quote <post> <words>
+slash.d_quote=posztolás a feedre egy másik poszt idézésével
+feedact.quote_gone=posztolva · az idézett poszt eltűnt, idézet nélkül ment ki
+keys.feedquote=az üzenetkurzorban egy feed-bejegyzésen a Q elkezdi az idézését

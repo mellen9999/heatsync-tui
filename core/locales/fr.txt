@@ -992,3 +992,7 @@ slash.usage_react=usage : /react <post> <emote> · encore une fois pour annuler
 slash.d_report=signaler un post du fil
 slash.d_react=réagir à un post du fil avec une de tes emotes
 keys.feedact=dans le curseur de messages sur un post du fil: + vote (encore une fois annule), s enregistre, S retire, R réagit, ! signale
+slash.usage_quote=usage : /quote <post> <words>
+slash.d_quote=publier dans le fil en citant un autre post
+feedact.quote_gone=publié · le post cité n'existe plus, il est parti sans la citation
+keys.feedquote=dans le curseur de messages sur un post du fil, Q en commence une citation

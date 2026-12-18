@@ -121,18 +121,19 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Char('f') => {}
         // a feed post's own actions; a held key repeats, only the press acts
-        KeyCode::Char(c @ ('+' | 's' | 'S' | 'R' | '!'))
+        KeyCode::Char(c @ ('+' | 's' | 'S' | 'R' | '!' | 'Q'))
             if !ctrl && k.kind != crossterm::event::KeyEventKind::Repeat =>
         {
             match c {
                 '+' => crate::feedact::vote(app),
                 's' => crate::feedact::save(app, true),
                 'S' => crate::feedact::save(app, false),
-                'R' => crate::feedact::start(app, false),
-                _ => crate::feedact::start(app, true),
+                'R' => crate::feedact::start(app, "react"),
+                'Q' => crate::feedact::start(app, "quote"),
+                _ => crate::feedact::start(app, "report"),
             }
         }
-        KeyCode::Char('+' | 's' | 'S' | 'R' | '!') => {}
+        KeyCode::Char('+' | 's' | 'S' | 'R' | '!' | 'Q') => {}
         _ => {}
     }
     Flow::Continue

@@ -109,6 +109,19 @@ pub fn post_body(
     b
 }
 
+/// `POST /api/cli/messages` quoting another post: the same body as a post, with the quoted post's id.
+pub fn quote_body(content: &str, quoted: &str, refs: serde_json::Map<String, Value>) -> Value {
+    let mut b = post_body(content, None, refs);
+    b["quoted_message_id"] = json!(quoted);
+    b
+}
+
+/// did the answer to a quoting post keep the quote? the route posts the line without it when the quoted post
+/// is gone or hidden, and says so with a null `quoted_message_id`.
+pub fn quote_kept(v: &Value) -> bool {
+    v.get("quoted_message_id").is_some_and(|q| !q.is_null())
+}
+
 /// `POST /api/cli/dm`. `refs` are the emotes its words are (`EmoteSet::dm_refs`), kept by the server
 /// beside the body and handed back to every app that reads the dm; none, no key. `send_id` is one id per
 /// press of send, reused by a retry of that line: the server stores a dm once per id (none, no key).
@@ -560,6 +573,18 @@ pub fn resolve<'a>(contacts: &'a [Contact], dm: bool, who: &str) -> Option<&'a C
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_quote_is_a_post_body_with_the_quoted_posts_id() {
+        let b = quote_body("hm", "k3x9", Default::default());
+        assert_eq!(b, json!({"content": "hm", "quoted_message_id": "k3x9"}));
+        let mut refs = serde_json::Map::new();
+        refs.insert("Pog".into(), json!({"url": "u", "provider": "7tv"}));
+        assert!(quote_body("Pog", "k3x9", refs)["emote_refs"]["Pog"].is_object());
+        assert!(quote_kept(&json!({"quoted_message_id": "k3x9"})));
+        assert!(!quote_kept(&json!({"quoted_message_id": null})));
+        assert!(!quote_kept(&json!({"success": true})));
+    }
+
     #[test]
     fn the_alert_list_says_what_is_armed_and_what_is_off_or_over_the_limit() {
         let v = json!({"limit": 5, "rules": [

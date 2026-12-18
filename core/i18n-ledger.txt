@@ -239,6 +239,7 @@ emotes.unpin_failed	ddc4b70e	372d1cc5
 emotes.unpinned	5fff9251	22dbc15e
 feedact.no_emote	1bfbf303	f42eafa5
 feedact.only_feed	6548dc93	330e2a2c
+feedact.quote_gone	ca5004c6	ef21114f
 feedact.reacted	9c8f338d	33b25277
 feedact.reported	d01fd5b8	67f8a612
 feedact.reported_again	a0b016d8	bc80b188
@@ -470,6 +471,7 @@ keys.edge	c55d9f2f	1f67ce74
 keys.emote_menu	ed320e17	d5caff57
 keys.enter	ab534480	8f31e448
 keys.feedact	7754bddf	444c79b1
+keys.feedquote	c157d539	513f9d72
 keys.find	bdf4d593	6b4ef0a3
 keys.findnext	78d383b2	8c3fb70d
 keys.flash	c2f780a6	2afcddf4
@@ -897,6 +899,7 @@ slash.d_part	242e239a	ebe69605
 slash.d_pin	cd529da3	eae265bf
 slash.d_quiet	66fd0759	5cd7f923
 slash.d_quit	37eb7560	da349f31
+slash.d_quote	85133f76	6d97aace
 slash.d_r	3eb1aa72	9ef39b5b
 slash.d_re	5dca44ad	37006447
 slash.d_react	d481ae09	78296300
@@ -935,6 +938,7 @@ slash.usage_layout	279ee7b7	59d4878f
 slash.usage_note	233fd8f7	1b13bf7f
 slash.usage_op	3da4d370	eeb3d4ab
 slash.usage_open	4960b9cf	e3e70a89
+slash.usage_quote	dfc136ba	d8d7a53a
 slash.usage_r	5c5d391c	6fb65563
 slash.usage_re	83acf525	69756020
 slash.usage_react	79c952bf	e2a9c0b7

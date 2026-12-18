@@ -992,3 +992,7 @@ slash.usage_react=cách dùng: /react <post> <emote> · bấm lại để huỷ
 slash.d_report=báo cáo một bài trong feed
 slash.d_react=phản ứng với bài trong feed bằng một emote của bạn
 keys.feedact=trong con trỏ tin nhắn trên bài feed: + bình chọn (bấm lại để huỷ), s lưu, S bỏ lưu, R phản ứng, ! báo cáo
+slash.usage_quote=cách dùng: /quote <post> <words>
+slash.d_quote=đăng lên feed kèm trích dẫn một bài khác
+feedact.quote_gone=đã đăng · bài được trích đã mất nên bài đi không kèm trích dẫn
+keys.feedquote=trong con trỏ tin nhắn trên bài feed, Q bắt đầu trích dẫn bài đó

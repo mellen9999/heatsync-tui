@@ -992,3 +992,7 @@ slash.usage_react=kullanım: /react <post> <emote> · tekrar geri alır
 slash.d_report=bir akış gönderisini bildir
 slash.d_react=bir akış gönderisine emotelarından biriyle tepki ver
 keys.feedact=mesaj imlecinde bir akış gönderisinde: + oy verir (tekrar geri alır), s kaydeder, S kayıttan çıkarır, R tepki verir, ! bildirir
+slash.usage_quote=kullanım: /quote <post> <words>
+slash.d_quote=başka bir gönderiyi alıntılayarak akışa gönder
+feedact.quote_gone=gönderildi · alıntılanan gönderi yok, alıntısız gitti
+keys.feedquote=mesaj imlecinde bir akış gönderisinde Q onu alıntılamayı başlatır

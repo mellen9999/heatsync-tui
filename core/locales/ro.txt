@@ -992,3 +992,7 @@ slash.usage_react=folosire: /react <post> <emote> · încă o dată îl retrage
 slash.d_report=raportează o postare din feed
 slash.d_react=reacționează la o postare din feed cu unul dintre emote-urile tale
 keys.feedact=în cursorul de mesaje pe o postare din feed: + votează (încă o dată retrage), s salvează, S scoate din salvate, R reacționează, ! raportează
+slash.usage_quote=folosire: /quote <post> <words>
+slash.d_quote=postează în feed citând altă postare
+feedact.quote_gone=postat · postarea citată a dispărut, a plecat fără citat
+keys.feedquote=în cursorul de mesaje pe o postare din feed, Q începe un citat din ea

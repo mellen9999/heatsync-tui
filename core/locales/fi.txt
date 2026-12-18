@@ -992,3 +992,7 @@ slash.usage_react=käyttö: /react <post> <emote> · uudestaan peruu
 slash.d_report=ilmoita syötteen viesti
 slash.d_react=reagoi syötteen viestiin yhdellä emotestasi
 keys.feedact=viestikohdistimessa syötteen viestillä: + äänestää (uudestaan peruu), s tallentaa, S poistaa tallennetuista, R reagoi, ! ilmoittaa
+slash.usage_quote=käyttö: /quote <post> <words>
+slash.d_quote=julkaise syötteeseen lainaten toista viestiä
+feedact.quote_gone=julkaistu · lainattu viesti on poissa, se meni ilman lainausta
+keys.feedquote=viestikohdistimessa syötteen viestillä Q aloittaa sen lainauksen

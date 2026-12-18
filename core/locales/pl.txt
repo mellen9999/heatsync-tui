@@ -992,3 +992,7 @@ slash.usage_react=użycie: /react <post> <emote> · ponownie cofa
 slash.d_report=zgłoś wpis z feedu
 slash.d_react=zareaguj na wpis z feedu jedną ze swoich emotek
 keys.feedact=w kursorze wiadomości na wpisie z feedu: + głosuje (ponownie cofa), s zapisuje, S usuwa z zapisanych, R reaguje, ! zgłasza
+slash.usage_quote=użycie: /quote <post> <words>
+slash.d_quote=opublikuj we feedzie, cytując inny wpis
+feedact.quote_gone=opublikowano · cytowany wpis zniknął, poszło bez cytatu
+keys.feedquote=w kursorze wiadomości na wpisie z feedu Q zaczyna jego cytat

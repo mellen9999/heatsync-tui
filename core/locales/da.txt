@@ -992,3 +992,7 @@ slash.usage_react=brug: /react <post> <emote> · igen fjerner det
 slash.d_report=anmeld et feed-opslag
 slash.d_react=reager på et feed-opslag med en af dine emotes
 keys.feedact=i beskedmarkøren på et feed-opslag: + stemmer op (igen fjerner), s gemmer, S fjerner fra gemte, R reagerer, ! anmelder
+slash.usage_quote=brug: /quote <post> <words>
+slash.d_quote=opslå i feedet med et andet opslag citeret
+feedact.quote_gone=slået op · det citerede opslag er væk, det gik ud uden citatet
+keys.feedquote=i beskedmarkøren på et feed-opslag starter Q et citat af det

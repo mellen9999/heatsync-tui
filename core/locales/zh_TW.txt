@@ -992,3 +992,7 @@ slash.usage_react=用法: /react <post> <emote> · 再按一次取消
 slash.d_report=檢舉一則動態貼文
 slash.d_react=用你的表情回應一則動態貼文
 keys.feedact=在訊息游標裡選中動態貼文時: + 按讚 (再按取消)、s 收藏、S 取消收藏、R 回應、! 檢舉
+slash.usage_quote=用法: /quote <post> <words>
+slash.d_quote=引用另一則動態並發到動態裡
+feedact.quote_gone=已發布 · 被引用的貼文已不在，所以沒帶引用送出
+keys.feedquote=在訊息游標裡選中動態貼文時，Q 開始引用它

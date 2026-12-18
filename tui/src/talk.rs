@@ -288,6 +288,25 @@ pub(crate) fn post(app: &mut App, text: &str, reply: Option<String>) -> bool {
     true
 }
 
+/// `/quote <post> <words>`: a feed post with another post quoted under it. needs a login (a quote is the
+/// account's own: the anonymous post door takes none). true = it went.
+pub(crate) fn quote(app: &mut App, id: &str, text: &str) -> bool {
+    let Some(c) = client(app) else {
+        app.status = Some(tr("input.talk_no_login").into());
+        return false;
+    };
+    app.status = Some(tr("input.talk_posted").into());
+    let refs = feed_refs(app, text, true);
+    let (id, text) = (id.to_string(), text.to_string());
+    spawn(app, c, move |c| match c.feed_quote(&text, &id, refs) {
+        Ok(true) => Msg::Say(String::new()),
+        Ok(false) => Msg::Say(tr("feedact.quote_gone").into()),
+        // the post did not go: the whole command comes back
+        Err(e) => Msg::Missing(e, format!("/quote {id} {text}")),
+    });
+    true
+}
+
 /// a feed post with no login: the site takes it as Anonymous, paced per address, and the status line
 /// says so, so nobody posts without a name by accident (a login that ended is a login that is gone).
 fn post_anon(app: &mut App, text: &str, reply: Option<String>) -> bool {

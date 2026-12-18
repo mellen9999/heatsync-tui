@@ -992,3 +992,7 @@ slash.usage_react=שימוש: /react <post> <emote> · שוב מבטל
 slash.d_report=דווח על פוסט בפיד
 slash.d_react=הגב לפוסט בפיד עם אחד מהאימוטים שלך
 keys.feedact=בסמן ההודעות על פוסט בפיד: + מצביע (שוב מבטל), s שומר, S מסיר מהשמורים, R מגיב, ! מדווח
+slash.usage_quote=שימוש: /quote <post> <words>
+slash.d_quote=פרסם בפיד עם ציטוט של פוסט אחר
+feedact.quote_gone=פורסם · הפוסט המצוטט נעלם ויצא בלי הציטוט
+keys.feedquote=בסמן ההודעות על פוסט בפיד, Q מתחיל ציטוט שלו

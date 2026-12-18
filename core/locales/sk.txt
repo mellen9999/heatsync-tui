@@ -992,3 +992,7 @@ slash.usage_react=použitie: /react <post> <emote> · znova to vezme späť
 slash.d_report=nahlásiť príspevok vo feede
 slash.d_react=reagovať na príspevok vo feede jedným zo svojich emotes
 keys.feedact=v kurzore správ na príspevku vo feede: + hlasuje (znova vezme späť), s uloží, S odoberie z uložených, R reaguje, ! nahlási
+slash.usage_quote=použitie: /quote <post> <words>
+slash.d_quote=zverejniť vo feede s citáciou iného príspevku
+feedact.quote_gone=zverejnené · citovaný príspevok je preč, odišlo to bez citácie
+keys.feedquote=v kurzore správ na príspevku vo feede Q začne jeho citáciu

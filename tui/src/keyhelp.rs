@@ -39,6 +39,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v e", "keys.emote_menu"),
     ("v p", "keys.paint"),
     ("v + s S R !", "keys.feedact"),
+    ("v Q", "keys.feedquote"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),
     ("#", "keys.tabnum"),
@@ -241,7 +242,7 @@ mod tests {
                             )
                     }
                     // a chat line is not a feed post: these say so and send nothing
-                    "+" | "!" => {
+                    "+" | "!" | "Q" => {
                         in_the_cursor(part.chars().next().unwrap()).1.as_deref()
                             == Some(tr("feedact.only_feed"))
                     }

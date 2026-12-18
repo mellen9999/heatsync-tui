@@ -26,6 +26,11 @@ pub fn post_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
+/// a post id a quote may name (the route's own shape, stricter than the id of a path: letters and digits, 16 at most).
+pub fn quote_id(id: &str) -> bool {
+    (1..=16).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
 /// the reason word as the route spells it (typed in any case), or none.
 pub fn reason(word: &str) -> Option<&'static str> {
     let w = word.to_lowercase();
@@ -125,6 +130,15 @@ mod tests {
         }
         for bad in ["", "a/b", "../x", "a b", "a?b", "é", &"z".repeat(33)] {
             assert!(!post_id(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_quote_names_a_post_by_letters_and_digits_alone() {
+        assert!(quote_id("k3x9"));
+        assert!(quote_id(&"a".repeat(16)));
+        for bad in ["", "a_b", "a-b", "a/b", &"a".repeat(17)] {
+            assert!(!quote_id(bad), "{bad}");
         }
     }
 

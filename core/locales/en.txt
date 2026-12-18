@@ -992,3 +992,7 @@ slash.usage_react=usage: /react <post> <emote> · again takes it back
 slash.d_report=report a feed post
 slash.d_react=react to a feed post with one of your emotes
 keys.feedact=in the message cursor on a feed post, + upvotes (again takes it back), s saves it, S unsaves it, R reacts, ! reports
+slash.usage_quote=usage: /quote <post> <words>
+slash.d_quote=post to the feed with another post quoted
+feedact.quote_gone=posted · the post you quoted is gone, so it went without the quote
+keys.feedquote=in the message cursor on a feed post, Q starts a quote of it

@@ -992,3 +992,7 @@ slash.usage_react=guna: /react <post> <emote> · sekali lagi untuk batal
 slash.d_report=laporkan hantaran suapan
 slash.d_react=bertindak balas pada hantaran suapan dengan salah satu emote kamu
 keys.feedact=dalam kursor mesej pada hantaran suapan: + undi naik (sekali lagi batal), s simpan, S buang daripada simpanan, R bertindak balas, ! lapor
+slash.usage_quote=guna: /quote <post> <words>
+slash.d_quote=hantar ke suapan dengan petikan hantaran lain
+feedact.quote_gone=dihantar · hantaran yang dipetik sudah tiada, jadi keluar tanpa petikan
+keys.feedquote=dalam kursor mesej pada hantaran suapan, Q mulakan petikan daripadanya

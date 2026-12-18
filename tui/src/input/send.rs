@@ -113,6 +113,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::feedact::report(app, id, reason, details);
             return Flow::Continue;
         }
+        slash::Cmd::Quote(id, text) => {
+            if talk::quote(app, &id, &text) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
         slash::Cmd::React(id, emote) => {
             app.line.accept();
             crate::feedact::react(app, id, emote);

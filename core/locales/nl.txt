@@ -992,3 +992,7 @@ slash.usage_react=gebruik: /react <post> <emote> · nog een keer maakt het onged
 slash.d_report=een feedbericht melden
 slash.d_react=op een feedbericht reageren met een van je emotes
 keys.feedact=in de berichtcursor op een feedbericht: + stemt (nog een keer maakt ongedaan), s bewaart, S haalt weg uit bewaard, R reageert, ! meldt
+slash.usage_quote=gebruik: /quote <post> <words>
+slash.d_quote=op de feed posten met een ander bericht als citaat
+feedact.quote_gone=gepost · het geciteerde bericht is weg, het ging zonder citaat de deur uit
+keys.feedquote=in de berichtcursor op een feedbericht begint Q een citaat ervan

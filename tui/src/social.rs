@@ -181,6 +181,18 @@ impl Client {
             .map(|_| ())
     }
 
+    /// post to the heatsync feed with another post quoted. true = the quote is on it; false = the quoted
+    /// post is gone or hidden and the words went out alone.
+    pub(crate) fn feed_quote(
+        &self,
+        text: &str,
+        quoted: &str,
+        refs: serde_json::Map<String, Value>,
+    ) -> Result<bool, String> {
+        self.write("/api/cli/messages", social::quote_body(text, quoted, refs))
+            .map(|v| social::quote_kept(&v))
+    }
+
     pub(crate) fn whisper(&self, to: &Contact, text: &str) -> Result<(), String> {
         self.write(
             "/api/cli/twitch/whisper",

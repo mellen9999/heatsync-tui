@@ -992,3 +992,7 @@ slash.usage_react=使い方: /react <post> <emote> · もう一度で取り消�
 slash.d_report=フィードの投稿を報告する
 slash.d_react=自分のエモートでフィードの投稿に反応する
 keys.feedact=メッセージカーソルでフィードの投稿に対して: + アップボート (もう一度で取り消し)、s 保存、S 保存解除、R 反応、! 報告
+slash.usage_quote=使い方: /quote <post> <words>
+slash.d_quote=別の投稿を引用してフィードに投稿する
+feedact.quote_gone=投稿しました · 引用した投稿はもうないので、引用なしで送られました
+keys.feedquote=メッセージカーソルでフィードの投稿に対して Q を押すとその引用を始める

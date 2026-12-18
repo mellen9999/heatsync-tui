@@ -992,3 +992,7 @@ slash.usage_react=사용법: /react <post> <emote> · 다시 누르면 취소돼
 slash.d_report=피드 글 신고하기
 slash.d_react=내 이모트로 피드 글에 반응하기
 keys.feedact=메시지 커서에서 피드 글 위에: + 추천 (다시 누르면 취소), s 저장, S 저장 해제, R 반응, ! 신고
+slash.usage_quote=사용법: /quote <post> <words>
+slash.d_quote=다른 글을 인용해서 피드에 올리기
+feedact.quote_gone=올렸어요 · 인용한 글이 없어져서 인용 없이 올라갔어요
+keys.feedquote=메시지 커서에서 피드 글 위에 Q를 누르면 그 글의 인용을 시작해요

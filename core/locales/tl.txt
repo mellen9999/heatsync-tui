@@ -992,3 +992,7 @@ slash.usage_react=gamit: /react <post> <emote> · pindutin ulit para bawiin
 slash.d_report=mag-report ng post sa feed
 slash.d_react=mag-react sa post sa feed gamit ang isa sa mga emote mo
 keys.feedact=sa message cursor sa post ng feed: + nag-a-upvote (ulit para bawiin), s nagse-save, S nag-aalis sa save, R nagre-react, ! nagre-report
+slash.usage_quote=gamit: /quote <post> <words>
+slash.d_quote=mag-post sa feed na may sinipi na ibang post
+feedact.quote_gone=na-post · wala na ang sinipi mong post, kaya lumabas ito nang walang sipi
+keys.feedquote=sa message cursor sa post ng feed, sinisimulan ng Q ang pagsipi nito

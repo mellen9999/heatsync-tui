@@ -992,3 +992,7 @@ slash.usage_react=använd: /react <post> <emote> · igen tar bort det
 slash.d_report=anmäl ett flödesinlägg
 slash.d_react=reagera på ett flödesinlägg med en av dina emotes
 keys.feedact=i meddelandemarkören på ett flödesinlägg: + röstar (igen tar bort), s sparar, S tar bort från sparade, R reagerar, ! anmäler
+slash.usage_quote=använd: /quote <post> <words>
+slash.d_quote=posta i flödet med ett annat inlägg citerat
+feedact.quote_gone=postat · det citerade inlägget är borta, det gick ut utan citatet
+keys.feedquote=i meddelandemarkören på ett flödesinlägg startar Q ett citat av det

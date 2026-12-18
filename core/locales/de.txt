@@ -992,3 +992,7 @@ slash.usage_react=nutzung: /react <post> <emote> · nochmal nimmt es zurück
 slash.d_report=einen feed-beitrag melden
 slash.d_react=mit einem deiner emotes auf einen feed-beitrag reagieren
 keys.feedact=im nachrichtencursor auf einem feed-beitrag: + stimmt hoch (nochmal nimmt zurück), s speichert, S entfernt aus gespeichert, R reagiert, ! meldet
+slash.usage_quote=nutzung: /quote <post> <words>
+slash.d_quote=mit einem zitierten beitrag in den feed posten
+feedact.quote_gone=gepostet · der zitierte beitrag ist weg, es ging ohne zitat raus
+keys.feedquote=im nachrichtencursor auf einem feed-beitrag startet Q ein zitat davon
