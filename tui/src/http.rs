@@ -504,7 +504,12 @@ pub fn search(
 /// anonymous works; rows pass through the same parser the live socket uses, so
 /// they are sanitized at the same trust boundary.
 pub fn feed_recent(want: usize) -> Vec<heatsync_core::proto::SpecialLine> {
-    let url = format!("{BASE}/api/messages?sort=time&limit={want}");
+    feed_query(&format!("sort=time&limit={want}"))
+}
+
+/// one read of the site feed (`/api/messages?<query>`, a query [`crate::feedview`] built), oldest first.
+pub fn feed_query(query: &str) -> Vec<heatsync_core::proto::SpecialLine> {
+    let url = format!("{BASE}/api/messages?{query}");
     let Some(v) = agent()
         .get(&url)
         .call()

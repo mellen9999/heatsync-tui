@@ -51,6 +51,7 @@ mod eventhide;
 mod fbemoji_tests;
 mod feed;
 mod feedact;
+mod feedview;
 mod fill;
 #[cfg(test)]
 mod filltests;

@@ -54,8 +54,11 @@ pub(crate) struct State {
     /// recent mentions + arrival time: a live ping and the server's rule match
     /// for one message must read as one row.
     recent: Vec<(Instant, Mention)>,
-    feed_tx: Sender<Vec<SpecialLine>>,
-    feed_rx: Receiver<Vec<SpecialLine>>,
+    /// a feed read and the view it was asked for: one that lands after the view moved on is dropped.
+    feed_tx: Sender<(crate::feedview::View, Vec<SpecialLine>)>,
+    feed_rx: Receiver<(crate::feedview::View, Vec<SpecialLine>)>,
+    /// the feed tab's view (`/feed hot|new|following|#tag`): only `new` takes the live posts.
+    pub(crate) feed_view: crate::feedview::View,
     /// the relay socket is signed in with the heatsync login (not HEATSYNC_TOKEN).
     pub(crate) ws_cli: bool,
     /// the "log in again" hint has been shown — it speaks once per run.
@@ -115,6 +118,11 @@ impl State {
         }
     }
 
+    /// where a feed read lands (the tab's backlog path).
+    pub(crate) fn feed_tx(&self) -> Sender<(crate::feedview::View, Vec<SpecialLine>)> {
+        self.feed_tx.clone()
+    }
+
     fn with_log(log: mentions::Log) -> State {
         let (feed_tx, feed_rx) = channel();
         let (social_tx, social_rx) = channel();
@@ -132,6 +140,7 @@ impl State {
             recent: Vec::new(),
             feed_tx,
             feed_rx,
+            feed_view: Default::default(),
             ws_cli: false,
             hinted: false,
             social_tx,
@@ -435,7 +444,7 @@ fn start_feed(app: &App) {
     std::thread::spawn(move || {
         let rows = crate::http::feed_recent(FEED_BACKLOG);
         if !rows.is_empty() {
-            let _ = tx.send(rows);
+            let _ = tx.send((crate::feedview::View::New, rows));
         }
     });
 }
@@ -450,10 +459,13 @@ pub(crate) fn restore(app: &mut App, kinds: &[TabKind]) {
 /// the initial feed load landed: chronological rows go in behind whatever
 /// live rows already arrived.
 pub(crate) fn drain_backlog(app: &mut App) {
-    while let Ok(rows) = app.special.feed_rx.try_recv() {
+    while let Ok((view, rows)) = app.special.feed_rx.try_recv() {
         let Some(i) = find(app, TabKind::Feed) else {
             continue;
         };
+        if view != app.special.feed_view {
+            continue;
+        }
         let ch = &mut app.channels[i];
         let fresh: Vec<Message> = rows
             .into_iter()
@@ -666,6 +678,8 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
             ),
             // the log is built here from the removals themselves, never sent
             TabKind::ModLog => {}
+            // a view read once (hot, following, a tag) is not the whole live feed
+            TabKind::Feed if !crate::feedview::live(app) => {}
             TabKind::Feed | TabKind::Whispers => {
                 let tab = s.tab;
                 let Some(i) = find(app, tab) else { return };
@@ -2110,7 +2124,10 @@ pub(crate) mod tests {
         // oldest first, overlapping the live row's id
         a.special
             .feed_tx
-            .send(vec![row("01"), row("02"), row("03")])
+            .send((
+                crate::feedview::View::New,
+                vec![row("01"), row("02"), row("03")],
+            ))
             .unwrap();
         drain_backlog(&mut a);
         let ids: Vec<_> = a.channels[0]
