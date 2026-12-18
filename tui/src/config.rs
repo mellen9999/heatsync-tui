@@ -188,6 +188,7 @@ impl Config {
             "first_glow" => on(self.first_glow),
             "platform_tags" => on(self.platform_tags),
             "heat_bars" => on(self.heat_bars),
+            "mention_title" => on(self.mention_title),
             k => heatsync_core::events::Switch::of_key(k).and_then(|sw| on(self.events.get(sw))),
         }
     }
@@ -218,6 +219,7 @@ impl Config {
             "first_glow" => self.first_glow = on,
             "platform_tags" => self.platform_tags = on,
             "heat_bars" => self.heat_bars = on,
+            "mention_title" => self.mention_title = on,
             k => {
                 if let Some(sw) = heatsync_core::events::Switch::of_key(k) {
                     self.events.set(sw, on)

@@ -27,6 +27,7 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("first_glow", "firstChatterGlow"),
     ("platform_tags", "platformBadges"),
     ("heat_bars", "heatBars"),
+    ("mention_title", "mentionTitleFlash"),
 ];
 
 /// the account's own name for the stream-event switches: one map of the contract's option names to on or
@@ -88,7 +89,12 @@ pub(crate) fn default_of(key: &str) -> Pick {
     }
     Pick::from(matches!(
         key,
-        "personal_emotes" | "flame" | "first_glow" | "platform_tags" | "heat_bars"
+        "personal_emotes"
+            | "flame"
+            | "first_glow"
+            | "platform_tags"
+            | "heat_bars"
+            | "mention_title"
     ))
 }
 
@@ -220,6 +226,11 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             }
             "heat_bars" => {
                 swap(&mut app.marks.bar, on);
+            }
+            "mention_title" => {
+                if app.alerts.title != on {
+                    app.alerts.set_title_on(on);
+                }
             }
             k => match heatsync_core::events::Switch::of_key(k) {
                 Some(sw) if sw.option().is_some() => app.events.set(sw, on),
@@ -482,6 +493,39 @@ mod tests {
                 default_of("platform_tags")
             ] == [1; 3]
         );
+    }
+
+    #[test]
+    fn the_accounts_title_flash_switch_moves_the_flash_and_the_file_can_pin_it() {
+        assert_eq!(
+            read(&json!({"settings": {"mentionTitleFlash": false}})),
+            vec![("mention_title", 0)]
+        );
+        assert!(reads_site_key("mentionTitleFlash"));
+        let mut a = app();
+        assert!(a.alerts.title, "on until the account says otherwise");
+        apply(&mut a, vec![("mention_title", 0)]);
+        assert!(!a.alerts.title);
+        // the account's word never reaches the file; a toggle made here since does
+        let mut c = cfg("");
+        c.mention_title = false;
+        for_disk(&a.special.acct, &mut c);
+        assert!(c.pinned.is_empty() && !crate::config::render(&c).contains("mention_title"));
+        a.alerts.set_title_on(true);
+        let mut c = cfg("");
+        c.mention_title = true;
+        for_disk(&a.special.acct, &mut c);
+        assert!(crate::config::render(&c).contains("mention_title=on\n"));
+        // the file's own word stands against the account
+        let mut b = app();
+        b.special.acct.pinned = cfg("mention_title=off\n").pinned;
+        assert_eq!(b.special.acct.pinned, ["mention_title"]);
+        apply(&mut b, vec![("mention_title", 1)]);
+        assert!(
+            b.alerts.title,
+            "the app starts on; the pinned off is the file's, set at start"
+        );
+        assert_eq!(default_of("mention_title"), 1);
     }
 
     #[test]
