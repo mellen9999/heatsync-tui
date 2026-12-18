@@ -608,7 +608,7 @@ impl Client {
     pub fn blocks(&self) -> Result<Vec<String>, String> {
         match self.call("GET", "/api/cli/blocks", None)? {
             (200, v) => Ok(heatsync_core::people::blocks_of(&v)),
-            (403 | 404, _) => Ok(Vec::new()),
+            (403 | 404, v) if !consent_old(&v) => Ok(Vec::new()),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }
@@ -712,7 +712,7 @@ impl Client {
     pub fn nopings(&self) -> Result<Vec<String>, String> {
         match self.call("GET", "/api/cli/ping-ignores", None)? {
             (200, v) => Ok(heatsync_core::people::nopings_of(&v)),
-            (403 | 404, _) => Ok(Vec::new()),
+            (403 | 404, v) if !consent_old(&v) => Ok(Vec::new()),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }
@@ -749,7 +749,7 @@ impl Client {
                 crate::acctset::read(&v),
                 heatsync_core::favorites::from_account(&v),
             )),
-            (403 | 404, _) => Ok((Vec::new(), Vec::new())),
+            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), Vec::new())),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }
@@ -1086,8 +1086,20 @@ fn kick_turned_down(v: &Value) -> Option<String> {
 pub(crate) fn needs_link(v: &Value) -> bool {
     matches!(
         v.get("error_code").and_then(Value::as_str),
-        Some("not_linked" | "scope_missing" | "token_expired" | "needs_post_permission")
+        Some(
+            "not_linked"
+                | "scope_missing"
+                | "token_expired"
+                | "needs_post_permission"
+                | "relink_required"
+        )
     ) || v.get("relink_required").and_then(Value::as_bool) == Some(true)
+}
+
+/// the login was made before the newest approve wording: the route will not answer until it is made again.
+/// not a dead login (it still works for everything it was allowed): nothing is logged out or retried.
+pub(crate) fn consent_old(v: &Value) -> bool {
+    v.get("error_code").and_then(Value::as_str) == Some("consent_outdated")
 }
 
 /// a server error → one plain sentence, with the exact link when the fix is
@@ -1110,10 +1122,22 @@ pub fn explain(status: u16, v: &Value, base: &str) -> String {
     if code == "not_mod" {
         return tr("hsauth.err_not_mod").into();
     }
+    if consent_old(v) {
+        // the server's own sentence says what to run; ours stands in when it sent none
+        let words: String = heatsync_core::sanitize::clean(err)
+            .chars()
+            .take(160)
+            .collect();
+        return if words.is_empty() || is_logged_out(&words) {
+            tr("hsauth.err_consent").into()
+        } else {
+            words
+        };
+    }
     if code == "scope_missing" && !relink {
         return tr("hsauth.err_scope").into();
     }
-    if relink || code == "not_linked" {
+    if relink || code == "not_linked" || code == "relink_required" {
         let url = match (platform, pack) {
             ("kick", Some(p)) => format!("{base}/api/auth/kick/login?scopes={p}"),
             ("kick", None) => format!("{base}/api/auth/kick/login"),
@@ -1839,6 +1863,67 @@ mod tests {
         let f = Fake::new(vec![Ok((404, json!({"error":"no such user"})))]);
         let o = client(&f).mod_action(Platform::Twitch, "c", "x", &ModAction::Ban(None));
         assert_eq!(o.text, "no such user");
+    }
+
+    #[test]
+    fn an_old_consent_says_the_servers_sentence_and_never_logs_out_or_asks_twice() {
+        let base = "https://h.test";
+        let old = json!({
+            "error": "log in again to allow this: heatsync-tui login",
+            "error_code": "consent_outdated",
+            "consent": "v3",
+            "needs_consent": true
+        });
+        let said = explain(403, &old, base);
+        assert_eq!(said, "log in again to allow this: heatsync-tui login");
+        assert!(!is_logged_out(&said));
+        // the server's words are cleaned; none sent, or ones that read as a dead login, are ours
+        let dirty = json!({"error": "log in\u{0}\u{202e} again: heatsync-tui login", "error_code": "consent_outdated"});
+        assert!(!explain(403, &dirty, base).contains(['\u{0}', '\u{202e}']));
+        let bare = tr("hsauth.err_consent");
+        assert_eq!(
+            explain(403, &json!({"error_code": "consent_outdated"}), base),
+            bare
+        );
+        let sneaky = json!({"error": "logged out: x", "error_code": "consent_outdated"});
+        assert_eq!(explain(403, &sneaky, base), bare);
+        // a route that used to read as "nothing there" says it too, and one call is one call
+        let f = Fake::new(vec![Ok((403, old.clone())), Ok((403, old.clone()))]);
+        let c = client(&f);
+        assert_eq!(c.blocks(), Err(said.clone()));
+        let o = c.mod_action(Platform::Twitch, "c", "x", &ModAction::Unban);
+        assert!(!o.ok && o.text == said);
+        assert_eq!(f.seen.lock().unwrap().len(), 2, "never retried");
+    }
+
+    #[test]
+    fn the_mod_route_answering_409_relink_required_says_the_relink_words_and_never_logs_out() {
+        let said = |platform: Platform, v: Value| {
+            let f = Fake::new(vec![Ok((409, v))]);
+            let o = client(&f).mod_action(platform, "c", "x", &ModAction::Unban);
+            assert_eq!(f.seen.lock().unwrap().len(), 1, "never retried");
+            assert!(!o.ok);
+            o.text
+        };
+        for body in [
+            json!({"relink_required": true, "platform": "kick", "scope_pack": "mod"}),
+            json!({"error_code": "relink_required", "platform": "kick", "scope_pack": "mod"}),
+        ] {
+            let w = said(Platform::Kick, body);
+            assert_eq!(
+                w,
+                "allow mod tools on kick first — open https://h.test/api/auth/kick/login?scopes=mod"
+            );
+            assert!(!is_logged_out(&w));
+        }
+        let t = said(
+            Platform::Twitch,
+            json!({"error_code": "relink_required", "platform": "twitch", "scope_pack": "mod"}),
+        );
+        assert!(
+            t.contains("/api/auth/login?scopes=mod") && !is_logged_out(&t),
+            "{t}"
+        );
     }
 
     #[test]

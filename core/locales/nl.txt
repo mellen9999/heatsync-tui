@@ -127,6 +127,7 @@ hsauth.err_bad_addr={s} is geen bruikbaar adres
 hsauth.err_code_expired=die code is verlopen — start de login opnieuw
 grant.log_in_again=je {platform}-login is afgelopen — log opnieuw in: heatsync-tui login {platform}
 grant.not_saved=je vernieuwde {platform}-login kon niet worden bewaard — mogelijk moet je de volgende keer opnieuw inloggen: {reason}
+hsauth.err_consent=log opnieuw in om dit toe te staan: heatsync-tui login
 hsauth.err_denied=heatsync zei nee ({status})
 hsauth.err_http_plain={s} is gewoon http — je login zou onversleuteld over het netwerk gaan. gebruik https.
 hsauth.err_kick_refused=kick zegt dat je dat hier niet mag

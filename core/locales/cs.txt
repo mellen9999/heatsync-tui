@@ -127,6 +127,7 @@ hsauth.err_bad_addr={s} není použitelná adresa
 hsauth.err_code_expired=ten kód vypršel — spusť přihlášení znovu
 grant.log_in_again=tvé přihlášení k {platform} skončilo — přihlas se znovu: heatsync-tui login {platform}
 grant.not_saved=nepodařilo se uložit obnovené přihlášení k {platform} — příště se možná budeš muset přihlásit znovu: {reason}
+hsauth.err_consent=přihlas se znovu, abys to povolil: heatsync-tui login
 hsauth.err_denied=heatsync odmítl ({status})
 hsauth.err_http_plain={s} je obyčejné http — přihlášení by šlo sítí nešifrovaně. použij https.
 hsauth.err_kick_refused=kick říká, že to tady nemůžeš udělat

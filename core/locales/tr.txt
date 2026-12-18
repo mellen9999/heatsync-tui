@@ -127,6 +127,7 @@ hsauth.err_bad_addr={s} kullanılabilir bir adres değil
 hsauth.err_code_expired=kodun süresi doldu — girişi yeniden çalıştır
 grant.log_in_again={platform} girişin sona erdi — yeniden giriş yap: heatsync-tui login {platform}
 grant.not_saved=yenilenen {platform} girişin kaydedilemedi — bir dahaki sefere yeniden giriş yapman gerekebilir: {reason}
+hsauth.err_consent=buna izin vermek için yeniden giriş yap: heatsync-tui login
 hsauth.err_denied=heatsync reddetti ({status})
 hsauth.err_http_plain={s} düz http — girişin ağda şifresiz gider. https kullan.
 hsauth.err_kick_refused=kick burada bunu yapamayacağını söylüyor

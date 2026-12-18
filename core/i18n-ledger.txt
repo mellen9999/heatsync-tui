@@ -258,6 +258,7 @@ grant.not_saved	9cdf4f11	57a01dba
 history.failed	a8075267	33ab2b1a
 hsauth.err_bad_addr	3fa0c6e4	796d9a81
 hsauth.err_code_expired	119f2971	72e147fc
+hsauth.err_consent	a7d177a9	66e46483
 hsauth.err_denied	a5ed9831	8b2de581
 hsauth.err_http_plain	11e82f19	9b11906d
 hsauth.err_kick_refused	0f9de4b1	b0a28469

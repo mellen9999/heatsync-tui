@@ -10,7 +10,12 @@ pub(crate) fn refusal(status: u16, v: &Value, base: &str) -> String {
     let code = v.get("error_code").and_then(Value::as_str);
     let err = v.get("error").and_then(Value::as_str).unwrap_or("");
     let relink = v.get("relink_required").and_then(Value::as_bool) == Some(true);
-    if relink || code == Some("cli_token_invalid") {
+    if relink
+        || matches!(
+            code,
+            Some("cli_token_invalid" | "consent_outdated" | "relink_required")
+        )
+    {
         return explain(status, v, base);
     }
     if code == Some("scope_missing") {

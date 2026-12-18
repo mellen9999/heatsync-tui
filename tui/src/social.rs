@@ -132,7 +132,9 @@ fn follow_path(id: &str, kick_name: Option<&str>, on: bool) -> String {
 /// an answer that is not 200 → plain words. `chat` = a send (needs the chat
 /// permission), otherwise a read (needs account).
 pub(crate) fn fail(base: &str, st: u16, v: &Value, chat: bool) -> String {
-    if v.get("needs_consent").and_then(Value::as_bool) == Some(true) {
+    if v.get("needs_consent").and_then(Value::as_bool) == Some(true)
+        && !crate::hsauth::consent_old(v)
+    {
         return trf("input.social_consent", &[("base", base)]);
     }
     let relink = v.get("relink_required").and_then(Value::as_bool) == Some(true);

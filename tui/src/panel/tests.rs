@@ -141,6 +141,28 @@ fn no_login_and_the_demo_say_so_and_send_nothing() {
 }
 
 #[test]
+fn an_old_consent_is_the_servers_sentence_in_the_panel_and_the_social_calls() {
+    let body = json!({
+        "error": "log in again to allow this: heatsync-tui login",
+        "error_code": "consent_outdated",
+        "needs_consent": true
+    });
+    assert_eq!(
+        words::refusal(403, &body, "https://h.test"),
+        "log in again to allow this: heatsync-tui login"
+    );
+    assert_eq!(
+        crate::social::fail("https://h.test", 403, &body, false),
+        "log in again to allow this: heatsync-tui login"
+    );
+    // the old terms answer is unchanged
+    assert_eq!(
+        crate::social::fail("https://h.test", 403, &json!({"needs_consent": true}), true),
+        "accept the terms on https://h.test first, then try again"
+    );
+}
+
+#[test]
 fn a_refusal_says_whose_it_is_in_plain_words() {
     let said = |st: u16, v: serde_json::Value| {
         let f = Fake::new(vec![Ok((st, v))]);

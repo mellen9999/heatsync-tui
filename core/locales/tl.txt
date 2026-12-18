@@ -127,6 +127,7 @@ hsauth.err_bad_addr=hindi magagamit na address ang {s}
 hsauth.err_code_expired=nag-expire na ang code — patakbuhin ulit ang login
 grant.log_in_again=tapos na ang {platform} login mo — mag-login ulit: heatsync-tui login {platform}
 grant.not_saved=hindi nai-save ang na-renew mong {platform} login — baka kailangan mong mag-log in ulit sa susunod: {reason}
+hsauth.err_consent=mag-login ulit para payagan ito: heatsync-tui login
 hsauth.err_denied=tumanggi ang heatsync ({status})
 hsauth.err_http_plain=plain http ang {s} — dadaan sa network nang walang encryption ang login mo. gumamit ng https.
 hsauth.err_kick_refused=sabi ng kick hindi mo iyon magagawa rito
