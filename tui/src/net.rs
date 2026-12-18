@@ -128,6 +128,8 @@ pub enum ChatEvent {
     },
     /// a dm was deleted: the row id it has in the whispers tab.
     DmGone(String),
+    /// somebody is typing in one of your dm threads: their heatsync id.
+    DmTyping(String),
     /// the heatsync id this socket signed in as.
     Me(String),
     /// the picks a heatsync send was filed with, for one line of a room (`chat:refs`).
@@ -242,6 +244,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
             tx.send(ChatEvent::DmMessage { from, place, line }).is_ok()
         }
         Event::DmGone(id) => tx.send(ChatEvent::DmGone(id)).is_ok(),
+        Event::DmTyping(id) => tx.send(ChatEvent::DmTyping(id)).is_ok(),
         Event::Me(id) => tx.send(ChatEvent::Me(id)).is_ok(),
         Event::Refs {
             platform,

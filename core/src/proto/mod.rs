@@ -37,7 +37,8 @@ use picks::{broadcast_event, refs_event};
 use serde_json::Value;
 pub(crate) use social::special_chat;
 use social::{
-    announce_event, dm_deleted_event, dm_message_event, mention_event, origin_event, whisper_event,
+    announce_event, dm_deleted_event, dm_message_event, dm_typing_event, mention_event,
+    origin_event, whisper_event,
 };
 pub use social::{dm_refs, dm_row_id, feed_row, origins_from};
 pub use stream::pin_from;
@@ -173,6 +174,9 @@ pub enum Event {
     },
     /// a dm was deleted (`dm:message-deleted`): the row id it had in the whispers tab (see [`dm_row_id`]).
     DmGone(String),
+    /// somebody is typing in one of your dm threads (`dm:typing`): their heatsync id. the server tells
+    /// every member of the thread, the typist too.
+    DmTyping(String),
     /// `chat:refs`: the picks a heatsync send was filed with, for the line `id` of a room.
     Refs {
         platform: Platform,
@@ -433,6 +437,7 @@ pub fn parse(raw: &str) -> Event {
         "dm:new" => whisper_event(&v, TabKind::Whispers),
         "dm:message" => dm_message_event(&v),
         "dm:message-deleted" => dm_deleted_event(&v),
+        "dm:typing" => dm_typing_event(&v),
         "whisper:sent" => crate::social::echo(&v, false).map_or(Event::Ignore, Event::Echo),
         "dm:sent" => crate::social::echo(&v, true).map_or(Event::Ignore, Event::Echo),
         "new-message" => feed_row(&v).map(Event::Special).unwrap_or(Event::Ignore),

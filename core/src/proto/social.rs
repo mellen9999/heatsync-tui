@@ -266,6 +266,14 @@ pub(super) fn dm_deleted_event(v: &Value) -> Event {
     }
 }
 
+/// `dm:typing` {threadId, userId}: that person is typing in one of your threads.
+pub(super) fn dm_typing_event(v: &Value) -> Event {
+    match str_or_num(v, &["userId"]) {
+        Some(id) if crate::devsync::plain_id(&id) => Event::DmTyping(id),
+        _ => Event::Ignore,
+    }
+}
+
 /// the picks a dm row (a `dm:new` frame, or a row of `GET /api/cli/dm/<id>`) carries: the sender's own
 /// refs, which own their words as any pick does.
 pub fn dm_refs(m: &Value) -> Vec<Emote> {

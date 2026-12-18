@@ -1650,7 +1650,8 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         .is_none()
         .then(|| match app.update.newer() {
             Some(v) => Some(trf("draw.update_out", &[("version", v)])),
-            None => logged_out_live(app).then(|| tr("draw.not_logged_in").to_owned()),
+            None => crate::devsync::typing_note(app)
+                .or_else(|| logged_out_live(app).then(|| tr("draw.not_logged_in").to_owned())),
         })
         .flatten()
         .map(|t| {

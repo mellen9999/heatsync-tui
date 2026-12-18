@@ -38,7 +38,12 @@ pub(crate) struct State {
     none: HashMap<String, u64>,
     /// the refusal sentence went out this run (shared with the threads that send it).
     said: Arc<AtomicBool>,
+    /// somebody typing in one of your dm threads: their name (None = not a contact) and when it was told.
+    heard: Option<(Option<String>, u64)>,
 }
+
+/// how long a "typing…" frame is believed: the site's clear time (the sender repeats it while typing).
+const TYPING_SHOWN_MS: u64 = 3_000;
 
 /// the sentence for a refused quiet call, the first time only: later ones are an empty line, which the
 /// status bar ignores.
@@ -105,10 +110,38 @@ pub(crate) fn dm_landed(app: &mut App, person: Option<&str>, thread: Option<Stri
     }
 }
 
-/// every loop: tell the account what the screen now shows, and what is being typed.
-pub(crate) fn tick(app: &mut App) {
+/// every loop: tell the account what the screen now shows, and what is being typed. true = the "typing…"
+/// note ran out and the screen needs drawing again.
+pub(crate) fn tick(app: &mut App) -> bool {
     read_due(app);
-    typing_due(app, now_ms());
+    let now = now_ms();
+    typing_due(app, now);
+    let s = &mut app.special.sync;
+    let gone = s
+        .heard
+        .as_ref()
+        .is_some_and(|(_, at)| now.saturating_sub(*at) >= TYPING_SHOWN_MS);
+    if gone {
+        s.heard = None;
+    }
+    gone
+}
+
+/// somebody else is typing in one of your dm threads (their name, when they are a contact).
+pub(crate) fn heard_typing(app: &mut App, name: Option<String>) {
+    app.special.sync.heard = Some((name, now_ms()));
+}
+
+/// the passive word for the footer: who is typing, while the whispers tab is in front.
+pub(crate) fn typing_note(app: &App) -> Option<String> {
+    let (name, _) = app.special.sync.heard.as_ref()?;
+    app.channels
+        .get(app.focus)
+        .filter(|c| c.kind == TabKind::Whispers)?;
+    Some(match name {
+        Some(n) => trf("dm.typing", &[("name", n)]),
+        None => tr("dm.typing_some").to_string(),
+    })
 }
 
 /// the threads a dm landed in are on screen when the whispers tab is: read up to now.

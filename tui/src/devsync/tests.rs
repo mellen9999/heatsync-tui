@@ -1,6 +1,7 @@
 use super::*;
 use crate::app::Feed;
 use crate::hsauth::testkit::{client as fake_client, Fake};
+use crate::net::ChatEvent;
 use crate::special;
 use heatsync_core::social::Contact;
 use serde_json::json;
@@ -408,4 +409,65 @@ fn nothing_is_told_for_a_bare_name_and_a_line_sent_or_cleared_or_left_before_the
     typing_due(&mut a, 20_200);
     typing_due(&mut a, 21_000);
     assert!(seen(&f).is_empty(), "{:?}", seen(&f));
+}
+
+fn contact(a: &mut App, name: &str, id: &str) {
+    a.special.contacts.push(Contact {
+        name: name.into(),
+        login: name.into(),
+        id: id.into(),
+        dm: true,
+    });
+}
+
+fn typing(a: &mut App, id: &str) {
+    special::event(a, ChatEvent::DmTyping(id.into()));
+}
+
+// the site shows "typing…" for a thread's other side for three seconds; the terminal says it in the
+// footer's passive word while the whispers tab is in front, with the person's name when it knows it
+#[test]
+fn someone_typing_in_a_dm_is_said_while_the_whispers_tab_is_in_front() {
+    let f = Fake::new(vec![]);
+    let mut a = live(&f);
+    contact(&mut a, "cat", "u_12");
+    whispers(&mut a, &f);
+    assert_eq!(typing_note(&a), None);
+    typing(&mut a, "u_12");
+    assert_eq!(typing_note(&a), Some(trf("dm.typing", &[("name", "cat")])));
+    // somebody who is not a contact: the site's bare word
+    typing(&mut a, "u_99");
+    assert_eq!(typing_note(&a), Some(tr("dm.typing_some").to_string()));
+    // another tab in front: nothing said
+    a.focus = a
+        .channels
+        .iter()
+        .position(|c| c.kind == TabKind::Channel)
+        .unwrap();
+    assert_eq!(typing_note(&a), None);
+}
+
+#[test]
+fn your_own_typing_told_back_is_not_shown() {
+    let f = Fake::new(vec![]);
+    let mut a = live(&f);
+    whispers(&mut a, &f);
+    a.special.my_id = Some("u_me".into());
+    typing(&mut a, "u_me");
+    assert_eq!(typing_note(&a), None);
+}
+
+#[test]
+fn the_typing_note_runs_out_after_three_seconds_and_asks_for_a_redraw() {
+    let f = Fake::new(vec![]);
+    let mut a = live(&f);
+    whispers(&mut a, &f);
+    typing(&mut a, "u_12");
+    assert!(!tick(&mut a), "still fresh");
+    assert!(typing_note(&a).is_some());
+    // told 3s ago
+    a.special.sync.heard.as_mut().unwrap().1 = now_ms() - TYPING_SHOWN_MS;
+    assert!(tick(&mut a), "ran out: draw again");
+    assert_eq!(typing_note(&a), None);
+    assert!(!tick(&mut a), "nothing left to run out");
 }

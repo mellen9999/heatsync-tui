@@ -767,6 +767,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             | ChatEvent::Echo(_)
             | ChatEvent::DmMessage { .. }
             | ChatEvent::DmGone(_)
+            | ChatEvent::DmTyping(_)
             | ChatEvent::FeedHeat { .. }
             | ChatEvent::FeedHidden { .. }
             | ChatEvent::FeedEdit { .. }) => specials.push(ev),

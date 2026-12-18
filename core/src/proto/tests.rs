@@ -2712,3 +2712,24 @@ fn a_thread_id_a_path_cannot_carry_is_no_thread() {
         );
     }
 }
+
+#[test]
+fn a_typing_frame_names_who_is_typing() {
+    assert_eq!(
+        parse(r#"{"type":"dm:typing","threadId":"4","userId":"u_12"}"#),
+        Event::DmTyping("u_12".into())
+    );
+    // a numeric id is read as the site writes it
+    assert_eq!(
+        parse(r#"{"type":"dm:typing","threadId":"4","userId":12}"#),
+        Event::DmTyping("12".into())
+    );
+    // no one named, or a name that is no id: nothing to show
+    for raw in [
+        r#"{"type":"dm:typing","threadId":"4"}"#,
+        r#"{"type":"dm:typing","threadId":"4","userId":"a b"}"#,
+        r#"{"type":"dm:typing","threadId":"4","userId":""}"#,
+    ] {
+        assert_eq!(parse(raw), Event::Ignore, "{raw}");
+    }
+}

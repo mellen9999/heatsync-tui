@@ -141,6 +141,8 @@ copy.no_link	9b31e9fd	455acef5
 devsync.marked	58d315fe	478889ca
 devsync.none	30378e5c	c4a00a59
 devsync.only_whispers	ad000754	d8baee7c
+dm.typing	1a4853d1	94309756
+dm.typing_some	54886946	b331e433
 draw.add_slot	113df8a4	9aa81cf0
 draw.channels	fbe86875	5df6b904
 draw.edit_slot	167bd0df	0d3a173b

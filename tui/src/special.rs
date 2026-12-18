@@ -694,6 +694,18 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 _ => event(app, ChatEvent::Special(line)),
             }
         }
+        // your own typing is told back to you too: only somebody else's is shown
+        ChatEvent::DmTyping(id) => {
+            if app.special.my_id.as_deref() != Some(id.as_str()) {
+                let name = app
+                    .special
+                    .contacts
+                    .iter()
+                    .find(|c| c.dm && c.id == id)
+                    .map(|c| c.name.clone());
+                crate::devsync::heard_typing(app, name);
+            }
+        }
         ChatEvent::DmGone(id) => {
             if let Some(i) = find(app, TabKind::Whispers) {
                 for m in app.channels[i]
@@ -1054,6 +1066,7 @@ pub(crate) mod tests {
             Event::Echo(e) => ChatEvent::Echo(e),
             Event::DmMessage { from, place, line } => ChatEvent::DmMessage { from, place, line },
             Event::DmGone(id) => ChatEvent::DmGone(id),
+            Event::DmTyping(id) => ChatEvent::DmTyping(id),
             Event::FeedHeat { id, heat } => ChatEvent::FeedHeat { id, heat },
             Event::FeedHidden { id } => ChatEvent::FeedHidden { id },
             Event::FeedEdit { id, text, emotes } => ChatEvent::FeedEdit { id, text, emotes },
