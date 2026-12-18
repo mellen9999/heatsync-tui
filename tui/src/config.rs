@@ -106,6 +106,8 @@ pub struct Config {
     pub personal_emotes: bool,
     /// tab opens the emote list (`tab_opens_list=on`; off by default, so only the on is written).
     pub tab_list: bool,
+    /// the tabs saved on the heatsync account open here when they arrive (`account_tabs=on`; off by default, so only the on is written).
+    pub account_tabs: bool,
     /// halloween and christmas emotes lead the list in october and december (`holiday_emotes_first=on`; off by default, so only the on is written).
     pub holiday_first: bool,
     /// when a ping rings the terminal bell (`mention_bell=away|always`; off by default, like twitch, 7tv and ffz, so only the others are written).
@@ -661,6 +663,7 @@ pub(crate) fn parse(text: &str) -> Config {
         personal_emotes: true,
         tab_list: false,
         holiday_first: false,
+        account_tabs: false,
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         mention_notify: false,
@@ -728,6 +731,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "holiday_emotes_first" => cfg.holiday_first = flag(v).unwrap_or(cfg.holiday_first),
+                "account_tabs" => cfg.account_tabs = flag(v).unwrap_or(cfg.account_tabs),
                 "mention_bell" => {
                     cfg.mention_bell = crate::alert::Bell::parse(v).unwrap_or(cfg.mention_bell)
                 }
@@ -985,6 +989,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.holiday_first {
         out.push_str("holiday_emotes_first=on\n");
+    }
+    if cfg.account_tabs {
+        out.push_str("account_tabs=on\n");
     }
     if cfg.mention_bell != crate::alert::Bell::Off {
         out.push_str(&format!("mention_bell={}\n", cfg.mention_bell.as_str()));
@@ -1423,6 +1430,15 @@ mod tests {
         assert!(!parse("tab_pos=top\n").tab_list);
         assert!(parse("tab_opens_list=on\n").tab_list);
         assert!(!parse("tab_opens_list=off\n").tab_list);
+    }
+
+    #[test]
+    fn account_tabs_is_off_unless_the_config_says_on_and_only_the_on_is_written() {
+        assert!(!parse("").account_tabs);
+        assert!(parse("account_tabs=on\n").account_tabs);
+        assert!(!parse("account_tabs=maybe\n").account_tabs);
+        assert!(!render(&parse("")).contains("account_tabs"));
+        assert!(render(&parse("account_tabs=on\n")).contains("account_tabs=on\n"));
     }
 
     #[test]

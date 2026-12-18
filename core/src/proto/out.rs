@@ -37,6 +37,13 @@ pub fn resume(channel: &str, since_ms: u64) -> String {
     json!({ "type": "irc:resume", "channel": channel, "since": since_ms }).to_string()
 }
 
+/// outbound: ask for the tab list the account has saved. `answer` asks for `multichat:none` when it holds
+/// none (a person waiting on the reply); without it a pull with nothing saved is not answered. a terminal
+/// login's socket may send this (and no write of the list: `multichat:sync` is refused it).
+pub fn tab_pull(answer: bool) -> String {
+    json!({ "type": "multichat:pull", "answer": answer }).to_string()
+}
+
 /// outbound: stop a youtube stream by its video id (what a handle's tab resolved to).
 pub fn part_video(video: &str) -> String {
     json!({ "type": "youtube:unsubscribe", "videoId": video }).to_string()

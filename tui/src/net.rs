@@ -52,6 +52,8 @@ pub enum Outbound {
     /// the feed tab opened (true) or closed (false) — joins / leaves the site
     /// feed, and is re-joined on every reconnect while on.
     Feed(bool),
+    /// ask the account for the tab list it has saved (answered with `multichat:config` or `multichat:none`).
+    TabPull,
 }
 
 /// the app's handle for sending outbound frames.
@@ -152,6 +154,13 @@ pub enum ChatEvent {
     /// the server closed the socket to say the login is over (4001: the session ended or was
     /// revoked, 4003: the account is suspended): the thread reads as a guest from here on
     LoginEnded(Ended),
+    /// the tabs the account has saved (`multichat:config`), and its revision.
+    Tabs {
+        tabs: Vec<Vec<(Platform, String)>>,
+        rev: Option<f64>,
+    },
+    /// the account has saved no tabs (the answer to a pull).
+    TabsNone,
     SendResult {
         ok: bool,
         error: Option<String>,
@@ -260,6 +269,8 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::Inventory => tx.send(ChatEvent::Inventory).is_ok(),
         Event::SettingsPatch(k) => tx.send(ChatEvent::SettingsPatch(k)).is_ok(),
         Event::EmoteBlocked => tx.send(ChatEvent::EmoteBlocked).is_ok(),
+        Event::Tabs { tabs, rev } => tx.send(ChatEvent::Tabs { tabs, rev }).is_ok(),
+        Event::TabsNone => tx.send(ChatEvent::TabsNone).is_ok(),
         Event::EmoteUnblocked(k) => tx.send(ChatEvent::EmoteUnblocked(k)).is_ok(),
         Event::EmoteBlocksCleared => tx.send(ChatEvent::EmoteBlocksCleared).is_ok(),
         Event::Warned(r) => tx.send(ChatEvent::Warned(r)).is_ok(),
@@ -567,6 +578,7 @@ fn session(
                         proto::part(platform, &channel)
                     }
                 }
+                Outbound::TabPull => vec![proto::tab_pull(true)],
                 Outbound::Feed(on) => {
                     *feed = on;
                     vec![if on {

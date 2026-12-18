@@ -739,6 +739,8 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::Inventory => crate::emotesync::inventory_changed(app),
             ChatEvent::SettingsPatch(keys) => special::settings_patched(app, &keys),
             ChatEvent::EmoteBlocked => crate::blocks::pushed(app),
+            ChatEvent::Tabs { tabs, rev } => crate::accounttabs::arrived(app, tabs, rev),
+            ChatEvent::TabsNone => crate::accounttabs::none(app),
             ChatEvent::EmoteUnblocked(key) => crate::blocks::unblocked(&key),
             ChatEvent::EmoteBlocksCleared => crate::blocks::cleared(),
             ChatEvent::Warned(why) => special::warned(app, &why),

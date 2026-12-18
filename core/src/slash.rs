@@ -71,6 +71,8 @@ pub enum Cmd {
     Share,
     /// `/layout <link>` — open the channels in a share link.
     Layout(String),
+    /// `/mytabs`: read the tabs saved on the heatsync account now.
+    MyTabs,
     /// `/help` lists every command; `/help <command>` explains one.
     Help(Option<String>),
     /// a `/word` that is no command (`/xyz`, lowercased): refused here, never sent.
@@ -327,6 +329,7 @@ pub fn parse(input: &str) -> Cmd {
             Some(_) => Cmd::Usage(crate::i18n::tr("slash.usage_emotes")),
         },
         "sharelayout" => Cmd::Share,
+        "mytabs" => Cmd::MyTabs,
         "layout" => match arg {
             Some(a) => Cmd::Layout(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_layout")),

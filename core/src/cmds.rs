@@ -128,6 +128,7 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c("layout", &[], "<link>", "slash.d_layout", Channels, Ours),
+    c("mytabs", &[], "", "slash.d_mytabs", Channels, Ours),
     c("mentions", &[], "", "slash.d_mentions", Tabs, Ours),
     c("feed", &[], "", "slash.d_feed", Tabs, Ours),
     c("whispers", &[], "", "slash.d_whispers", Tabs, Ours),

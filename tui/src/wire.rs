@@ -21,6 +21,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
     app.alerts.live = cfg.live_alert;
+    app.special.tabs.on = cfg.account_tabs;
     app.alerts.streamer = cfg.streamer;
     app.alerts.quiet = cfg.quiet_tabs.iter().cloned().collect();
     app.filters = cfg.filters();
@@ -37,7 +38,7 @@ mod tests {
     #[test]
     fn every_setting_and_the_people_file_reach_the_app() {
         let cfg = crate::config::parse(
-            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\nconfirm_ban=off\n",
+            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\nconfirm_ban=off\naccount_tabs=on\n",
         );
         let people = People::parse(
             "block twitch:troll\nmute kick:pest -\nrules [{\"id\":\"a\",\"enabled\":true,\"scope\":\"all\",\"action\":\"hide\",\"match\":{\"type\":\"keyword\",\"value\":\"spoiler\"}}]\n",
@@ -56,6 +57,7 @@ mod tests {
         assert_eq!(a.tab_counter, crate::tablabel::Counter::Heat);
         assert_eq!(a.alerts.bell, crate::alert::Bell::Always);
         assert!(a.alerts.streamer, "streamer mode reached the app");
+        assert!(a.special.tabs.on, "account_tabs reached the app");
         assert!(
             a.alerts.quiet.contains("twitch:xqc"),
             "the muted tab reached the app"

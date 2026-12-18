@@ -169,6 +169,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::tablink::open(app, &l);
             return Flow::Continue;
         }
+        slash::Cmd::MyTabs => {
+            app.line.accept();
+            crate::accounttabs::pull(app);
+            return Flow::Continue;
+        }
         slash::Cmd::Help(word) => {
             if crate::helpcmd::run(app, word.as_deref()) {
                 app.line.accept();
