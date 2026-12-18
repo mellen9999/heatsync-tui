@@ -418,6 +418,7 @@ special.hidden=ausgeblendet
 special.login_ended=dein login ist beendet — führ `heatsync-tui login` nochmal aus; du liest als gast
 special.no_mentions=noch keine erwähnungen
 special.not_open=nicht offen: {chan}
+special.line_gone=die zeile ist in {chan} nicht mehr vorhanden
 special.read_only={tab} ist nur lesbar — öffne einen kanal zum chatten
 special.relogin=führ `heatsync-tui login` nochmal aus, um whispers, dms und erwähnungen zu bekommen
 special.say_who=sag an wen: /w <nutzer> <nachr> oder /dm <nutzer> <nachr> — oder r auf einer zeile
@@ -587,7 +588,7 @@ runs.many_timed_out_or_banned={n} Leute im Timeout oder gebannt
 runs.one_banned=1 Person gebannt
 runs.one_timed_out=1 Person im Timeout
 runs.one_timed_out_or_banned=1 Person im Timeout oder gebannt
-keys.run=im nachrichtencursor öffnet enter eine zusammengefasste reihe von timeouts oder bans (nochmal = zu)
+keys.run=im nachrichtencursor öffnet enter eine zusammengefasste reihe von timeouts oder bans (nochmal = zu); bei einer erwähnung springt es zu dieser zeile in ihrem raum
 chain.footer=antwort-thread · t oder esc geht zurück · r antwortet
 chain.no_thread=kein Thread bei dieser Zeile
 chain.cant_thread=diese Zeile hat keinen Thread

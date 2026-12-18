@@ -418,6 +418,7 @@ special.hidden=skjult
 special.login_ended=dit login er udløbet — kør `heatsync-tui login` igen; du læser som gæst
 special.no_mentions=ingen omtaler endnu
 special.not_open=ikke åben: {chan}
+special.line_gone=den linje er ikke længere gemt i {chan}
 special.read_only={tab} er skrivebeskyttet — åbn en kanal for at chatte
 special.relogin=kør `heatsync-tui login` igen for at få whispers, dm'er og omtaler
 special.say_who=sig hvem til: /w <user> <msg> eller /dm <user> <msg> — eller r på en række
@@ -587,7 +588,7 @@ runs.many_timed_out_or_banned={n} personer timeoutet eller bannet
 runs.one_banned=1 person bannet
 runs.one_timed_out=1 person timeoutet
 runs.one_timed_out_or_banned=1 person timeoutet eller bannet
-keys.run=i beskedmarkøren åbner enter en samlet række timeouts eller bans (igen = lukker)
+keys.run=i beskedmarkøren åbner enter en samlet række timeouts eller bans (igen = lukker); på en omtale går den til den linje i dens rum
 chain.footer=svartråd · t eller esc går tilbage · r svarer
 chain.no_thread=ingen tråd på den linje
 chain.cant_thread=den linje kan ikke blive en tråd

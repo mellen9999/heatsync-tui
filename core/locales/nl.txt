@@ -418,6 +418,7 @@ special.hidden=verborgen
 special.login_ended=je login is afgelopen — draai `heatsync-tui login` opnieuw; je leest als gast
 special.no_mentions=nog geen vermeldingen
 special.not_open=niet open: {chan}
+special.line_gone=die regel wordt in {chan} niet meer bewaard
 special.read_only={tab} is alleen lezen — open een kanaal om te chatten
 special.relogin=voer `heatsync-tui login` opnieuw uit om whispers, dms en vermeldingen te krijgen
 special.say_who=zeg aan wie: /w <gebruiker> <ber> of /dm <gebruiker> <ber> — of r op een regel
@@ -587,7 +588,7 @@ runs.many_timed_out_or_banned={n} mensen in timeout of verbannen
 runs.one_banned=1 persoon verbannen
 runs.one_timed_out=1 persoon in timeout
 runs.one_timed_out_or_banned=1 persoon in timeout of verbannen
-keys.run=in de berichtencursor opent enter een samengevouwen reeks timeouts of bans (nogmaals = dicht)
+keys.run=in de berichtencursor opent enter een samengevouwen reeks timeouts of bans (nogmaals = dicht); bij een vermelding gaat het naar die regel in zijn kamer
 chain.footer=reactiethread · t of esc gaat terug · r reageert
 chain.no_thread=geen thread bij die regel
 chain.cant_thread=die regel kan geen thread worden

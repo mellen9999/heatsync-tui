@@ -78,15 +78,20 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('j') | KeyCode::Down => mv(app, 1),
         KeyCode::Char('k') | KeyCode::Up => mv(app, -1),
         KeyCode::Char('g') | KeyCode::Home => mv(app, i64::MIN),
-        // the mod log: Enter goes to the room of the row under the cursor; anywhere else it folds a run
+        // the mod log: Enter goes to the room of the row under the cursor; the mentions: to that line in
+        // its room; anywhere else it folds a run
         KeyCode::Enter
             if app
                 .channels
                 .get(app.focus)
-                .is_some_and(|c| c.kind == TabKind::ModLog) =>
+                .is_some_and(|c| matches!(c.kind, TabKind::ModLog | TabKind::Mentions)) =>
         {
             if let Some(m) = cursor_line(app).cloned() {
-                crate::modtab::jump(app, &m);
+                if app.channels[app.focus].kind == TabKind::Mentions && m.note.is_none() {
+                    crate::modtab::jump_to_line(app, &m);
+                } else {
+                    crate::modtab::jump(app, &m);
+                }
             }
         }
         KeyCode::Enter => {

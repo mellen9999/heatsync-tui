@@ -442,7 +442,7 @@ keys.pin	855522f7	2cda35c7
 keys.quiet	66fd0759	5cd7f923
 keys.quit	47878736	ee96c01f
 keys.readline	f75b20ae	422b07f8
-keys.run	8b33d340	da1e43e9
+keys.run	672dc2d2	d6709136
 keys.say	f3f92e60	11d0eaf4
 keys.scroll	46ada9da	7df06a35
 keys.settings	a299d859	5ec0fcb9
@@ -703,6 +703,7 @@ social.you	50b8d09c	40b914a1
 special.auth_failed	32d8b059	4bc6fb34
 special.authenticated	d1d254f8	5a6f101f
 special.hidden	f618f139	ec89cd66
+special.line_gone	b1064710	2ffbc093
 special.login_ended	81fe0639	00927228
 special.no_mentions	a6de9f97	e780cf7d
 special.no_modlog	8e22265b	0f691d80
