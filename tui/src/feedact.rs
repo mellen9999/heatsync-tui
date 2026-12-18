@@ -164,6 +164,48 @@ pub(crate) fn show_saved(app: &mut App, page: heatsync_core::social::SavedPage) 
     }
 }
 
+/// `/pinned`: the posts heatsync's admins pinned, read from the server (no login needed) and listed in
+/// the tab you are in the way `/saved` lists yours. the demo asks nothing of the network.
+pub(crate) fn pinned(app: &mut App) {
+    if matches!(app.feed, crate::app::Feed::Mock(_)) {
+        app.status = Some(tr("feedact.pinned_demo").into());
+        return;
+    }
+    let tx = app.special.social_tx.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(Msg::Pinned(crate::http::pinned_posts()));
+    });
+}
+
+/// the pinned posts arrived: a head line and one row each, into the tab you are in.
+pub(crate) fn show_pinned(app: &mut App, rows: Option<Vec<(String, String, String)>>) {
+    let rows = match rows {
+        None => {
+            app.status = Some(tr("feedact.pinned_failed").into());
+            return;
+        }
+        Some(r) if r.is_empty() => {
+            app.status = Some(tr("feedact.pinned_none").into());
+            return;
+        }
+        Some(r) => r,
+    };
+    let mut lines = vec![trf(
+        "feedact.pinned_head",
+        &[("n", &rows.len().to_string())],
+    )];
+    lines.extend(rows.iter().map(|(id, who, text)| match who.is_empty() {
+        true => format!("{id}  {text}"),
+        false => format!("{id}  {who}: {text}"),
+    }));
+    if let Some(ch) = app.channels.get_mut(app.focus) {
+        for l in lines {
+            ch.system(crate::feed::note_row(ch.platform, &l));
+        }
+    }
+    app.status = None;
+}
+
 /// `/report <post> <reason> [details]`.
 pub(crate) fn report(app: &mut App, id: String, reason: &'static str, details: String) {
     run(app, move |c| {
@@ -599,5 +641,37 @@ pub(crate) mod tests {
         a.hs = None;
         saved(&mut a, false);
         assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+    }
+
+    #[test]
+    fn pinned_lists_the_admins_posts_into_the_tab_and_says_an_empty_or_failed_list() {
+        let mut a = crate::special::tests::app();
+        a.focus = 0;
+        pinned(&mut a);
+        assert_eq!(
+            a.status.as_deref(),
+            Some(tr("feedact.pinned_demo")),
+            "the demo asks nothing"
+        );
+        show_pinned(
+            &mut a,
+            Some(vec![
+                ("9z8y".into(), "heatsync".into(), "welcome".into()),
+                ("a1".into(), String::new(), "rules".into()),
+            ]),
+        );
+        let got = notes(&a);
+        assert_eq!(
+            got[got.len() - 3..],
+            [
+                trf("feedact.pinned_head", &[("n", "2")]),
+                "9z8y  heatsync: welcome".to_string(),
+                "a1  rules".to_string(),
+            ]
+        );
+        show_pinned(&mut a, Some(Vec::new()));
+        assert_eq!(a.status.as_deref(), Some(tr("feedact.pinned_none")));
+        show_pinned(&mut a, None);
+        assert_eq!(a.status.as_deref(), Some(tr("feedact.pinned_failed")));
     }
 }

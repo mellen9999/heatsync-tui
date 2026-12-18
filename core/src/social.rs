@@ -136,9 +136,9 @@ pub struct SavedPage {
 /// most characters of a saved post's words a row shows.
 const SAVED_WORDS: usize = 100;
 
-/// the route's answer as rows: every word of it is the server's, so control characters go and the
-/// words fit one line. a row with no id is dropped (it could be neither opened nor quoted).
-pub fn saved_page(v: &Value) -> SavedPage {
+/// one post of a list route as a row: (its id, who wrote it, its words on one line). the first of `who`
+/// that is set names the writer. `None` with no id (it could be neither opened nor quoted).
+fn post_row(b: &Value, who: [&str; 2]) -> Option<(String, String, String)> {
     let one_line = |s: &str, max: usize| -> String {
         let flat: Vec<&str> = s.split_whitespace().collect();
         crate::sanitize::clean(&flat.join(" "))
@@ -146,24 +146,46 @@ pub fn saved_page(v: &Value) -> SavedPage {
             .take(max)
             .collect()
     };
+    let id: String = b
+        .get("base36_id")
+        .and_then(Value::as_str)?
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(16)
+        .collect();
+    let s = |k: &str| b.get(k).and_then(Value::as_str).unwrap_or_default();
+    let name = who
+        .iter()
+        .map(|k| s(k))
+        .find(|w| !w.is_empty())
+        .unwrap_or_default();
+    (!id.is_empty()).then(|| (id, one_line(name, 40), one_line(s("content"), SAVED_WORDS)))
+}
+
+/// `GET /api/messages/pinned`: the posts heatsync's admins pinned (the top of the feed), as rows the way
+/// saved posts are. a list with no `messages` key is read as the list itself.
+pub fn pinned_rows(v: &Value) -> Vec<(String, String, String)> {
+    let list = if v.is_array() {
+        Some(v)
+    } else {
+        v.get("messages")
+    };
+    list.and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|m| post_row(m, ["display_name", "username"]))
+        .collect()
+}
+
+/// the route's answer as rows: every word of it is the server's, so control characters go and the
+/// words fit one line. a row with no id is dropped (it could be neither opened nor quoted).
+pub fn saved_page(v: &Value) -> SavedPage {
     let rows = v
         .get("bookmarks")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|b| {
-            let id = b.get("base36_id").and_then(Value::as_str)?;
-            let id: String = id
-                .chars()
-                .filter(char::is_ascii_alphanumeric)
-                .take(16)
-                .collect();
-            let s = |k: &str| b.get(k).and_then(Value::as_str).unwrap_or_default();
-            let who = Some(s("author_username"))
-                .filter(|w| !w.is_empty())
-                .unwrap_or(s("posted_username"));
-            (!id.is_empty()).then(|| (id, one_line(who, 40), one_line(s("content"), SAVED_WORDS)))
-        })
+        .filter_map(|b| post_row(b, ["author_username", "posted_username"]))
         .collect();
     let next = v
         .get("hasMore")
@@ -774,6 +796,27 @@ pub fn resolve<'a>(contacts: &'a [Contact], dm: bool, who: &str) -> Option<&'a C
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_pinned_posts_are_rows_named_by_their_shown_name() {
+        let v = json!({"messages": [
+            {"base36_id": "9z8y7x", "content": "welcome\n to  it", "display_name": "HeatSync", "username": "heatsync"},
+            {"base36_id": "a1", "content": "x", "display_name": "", "username": "bob"},
+            {"content": "no id"},
+        ]});
+        assert_eq!(
+            pinned_rows(&v),
+            [
+                ("9z8y7x".into(), "HeatSync".into(), "welcome to it".into()),
+                ("a1".into(), "bob".into(), "x".into())
+            ]
+        );
+        assert_eq!(
+            pinned_rows(&json!([{"base36_id": "b2", "content": "y"}])).len(),
+            1
+        );
+        assert!(pinned_rows(&json!({"error": "x"})).is_empty());
+    }
+
     #[test]
     fn a_saved_page_is_rows_on_one_line_and_a_cursor_only_when_there_is_more() {
         let v = json!({"bookmarks": [

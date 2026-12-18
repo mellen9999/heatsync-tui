@@ -474,6 +474,7 @@ pub(crate) fn drain(app: &mut App) {
             }
             Msg::TabsPut(put, cur) => crate::accounttabs::put_done(app, put, cur),
             Msg::Saved(page) => crate::feedact::show_saved(app, page),
+            Msg::Pinned(rows) => crate::feedact::show_pinned(app, rows),
             Msg::Tags(tags) => crate::tagact::show(app, tags),
             Msg::Sets(sets) => crate::setact::show(app, sets),
             Msg::Starred { id, starred } => crate::setact::starred(app, id, starred),

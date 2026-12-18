@@ -97,6 +97,8 @@ pub(crate) enum Msg {
     ),
     /// a page of your saved posts; `more` = it is the next page, not the first.
     Saved(social::SavedPage),
+    /// the posts heatsync's admins pinned (`/pinned`): the rows, or `None` when the ask failed.
+    Pinned(Option<Vec<(String, String, String)>>),
     /// your saved emote sets, from the list route: open the list.
     Sets(Vec<heatsync_core::emotesets::Set>),
     /// your current emotes were kept as a set (`existed` = that name was already saved, nothing new).

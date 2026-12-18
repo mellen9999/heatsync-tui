@@ -1005,6 +1005,13 @@ struct LivePage {
     streams: Vec<LiveStream>,
 }
 
+/// `/api/messages/pinned` — the posts heatsync's admins pinned, as rows; `None` when the ask failed.
+pub fn pinned_posts() -> Option<Vec<(String, String, String)>> {
+    let url = format!("{BASE}/api/messages/pinned");
+    let v: serde_json::Value = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
+    Some(heatsync_core::social::pinned_rows(&v))
+}
+
 /// `/api/live/top` — the busiest live streams across twitch/kick/youtube.
 pub fn live_top(limit: u32) -> Option<Vec<LiveStream>> {
     let url = format!("{BASE}/api/live/top?limit={limit}&sort=viewers");

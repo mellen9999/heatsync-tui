@@ -265,6 +265,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::tour::open(app);
             return Flow::Continue;
         }
+        slash::Cmd::Pinned => {
+            app.line.accept();
+            crate::feedact::pinned(app);
+            return Flow::Continue;
+        }
         slash::Cmd::Status => {
             app.line.accept();
             super::status::run(app);
