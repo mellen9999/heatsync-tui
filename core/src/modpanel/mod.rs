@@ -2,6 +2,7 @@
 //! terminal parses a line into a [`Cmd`], sends it through the account's mod routes and words the answer.
 
 pub mod modes;
+pub mod tools;
 
 use crate::cmds::{self, Route};
 use crate::i18n::trf;
@@ -13,6 +14,14 @@ pub enum Cmd {
     Mode(modes::Set),
     /// say which chat modes are on.
     Modes,
+    /// shield mode on or off; `None` flips it.
+    Shield(Option<bool>),
+    /// a twitch warning the person must accept before chatting again.
+    Warn { user: String, reason: String },
+    /// an announcement in chat, in one of twitch's colours.
+    Announce { color: &'static str, text: String },
+    /// a shoutout to another channel (it must be live).
+    Shoutout(String),
 }
 
 /// a typed line that is a panel command: `Some(Ok)` when it parses, `Some(Err(usage))` when its
@@ -35,6 +44,23 @@ pub fn parse(line: &str) -> Option<Result<Cmd, String>> {
             }
         }
         "modes" if arg.is_empty() => Ok(Cmd::Modes),
+        "shield" => tools::shield(arg)
+            .map(Cmd::Shield)
+            .ok_or(())
+            .or_else(|_| usage()),
+        "warn" => tools::warn(arg)
+            .map(|(user, reason)| Cmd::Warn { user, reason })
+            .ok_or(())
+            .or_else(|_| usage()),
+        "shoutout" => tools::one_login(arg)
+            .map(Cmd::Shoutout)
+            .ok_or(())
+            .or_else(|_| usage()),
+        "announce" => match tools::announce(arg) {
+            Ok((color, text)) => Ok(Cmd::Announce { color, text }),
+            Err(Some(long)) => Err(long.to_string()),
+            Err(None) => usage(),
+        },
         _ => usage(),
     })
 }
@@ -61,6 +87,42 @@ mod tests {
         assert_eq!(ok("/r9k off"), Cmd::Mode(Set::new(Mode::Unique, None)));
         assert_eq!(ok("/emoteonlyoff"), Cmd::Mode(Set::new(Mode::Emote, None)));
         assert_eq!(ok("/modes"), Cmd::Modes);
+    }
+
+    #[test]
+    fn shield_warn_announce_and_shoutout_parse() {
+        assert_eq!(ok("/shield"), Cmd::Shield(None));
+        assert_eq!(ok("/shield off"), Cmd::Shield(Some(false)));
+        assert_eq!(
+            ok("/warn @Bob be nice"),
+            Cmd::Warn {
+                user: "bob".into(),
+                reason: "be nice".into()
+            }
+        );
+        assert_eq!(ok("/so Forsen"), Cmd::Shoutout("forsen".into()));
+        assert_eq!(ok("/shoutout forsen"), Cmd::Shoutout("forsen".into()));
+        assert_eq!(
+            ok("/announce orange raid at 8"),
+            Cmd::Announce {
+                color: "orange",
+                text: "raid at 8".into()
+            }
+        );
+        for (line, usage) in [
+            ("/shield maybe", "usage: /shield [on|off]"),
+            ("/warn bob", "usage: /warn <user> <reason>"),
+            ("/shoutout a b", "usage: /shoutout <user>"),
+            (
+                "/announce",
+                "usage: /announce [primary|blue|green|orange|purple] <text>",
+            ),
+        ] {
+            assert_eq!(parse(line), Some(Err(usage.to_string())), "{line}");
+        }
+        assert!(parse(&format!("/announce {}", "x".repeat(501)))
+            .unwrap()
+            .is_err());
     }
 
     #[test]

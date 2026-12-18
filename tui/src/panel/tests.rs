@@ -184,3 +184,68 @@ fn a_refusal_says_whose_it_is_in_plain_words() {
         json!({"error_code":"cli_token_invalid"})
     )));
 }
+
+#[test]
+fn shield_warn_announce_and_shoutout_hit_their_routes_with_the_room() {
+    let ok = || Ok((200, json!({"success": true})));
+    let f = Fake::new(vec![ok(), ok(), ok(), ok()]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(typed(&mut a, "/shield on"), "shield mode on in room");
+    assert_eq!(typed(&mut a, "/warn @Bob be nice"), "warned bob in room");
+    assert_eq!(
+        typed(&mut a, "/announce blue raid at 8"),
+        "announced in room"
+    );
+    assert_eq!(typed(&mut a, "/so Forsen"), "shouted out forsen in room");
+    let s = seen(&f);
+    let at = |i: usize| {
+        (
+            s[i].0.as_str(),
+            s[i].1.rsplit("/api/cli/mod/").next().unwrap(),
+        )
+    };
+    assert_eq!(at(0), ("POST", "shield"));
+    assert_eq!(s[0].2, Some(json!({"channel":"room","is_active":true})));
+    assert_eq!(at(1), ("POST", "warn"));
+    assert_eq!(
+        s[1].2,
+        Some(json!({"channel":"room","user":"bob","reason":"be nice"}))
+    );
+    assert_eq!(at(2), ("POST", "announce"));
+    assert_eq!(
+        s[2].2,
+        Some(json!({"channel":"room","message":"raid at 8","color":"blue"}))
+    );
+    assert_eq!(at(3), ("POST", "shoutout"));
+    assert_eq!(s[3].2, Some(json!({"channel":"room","to_user":"forsen"})));
+}
+
+#[test]
+fn a_bare_shield_asks_what_it_is_and_flips_it() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"is_active": true}))),
+        Ok((200, json!({"success": true, "is_active": false}))),
+        Ok((200, json!({"is_active": false}))),
+        Ok((200, json!({"success": true, "is_active": true}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(typed(&mut a, "/shield"), "shield mode off in room");
+    assert_eq!(typed(&mut a, "/shield"), "shield mode on in room");
+    let s = seen(&f);
+    assert_eq!(s[0].0, "GET");
+    assert!(
+        s[0].1.ends_with("/api/cli/mod/shield?channel=room"),
+        "{}",
+        s[0].1
+    );
+    assert_eq!(s[1].2, Some(json!({"channel":"room","is_active":false})));
+    assert_eq!(s[3].2, Some(json!({"channel":"room","is_active":true})));
+}
+
+#[test]
+fn a_shield_answer_that_does_not_say_is_never_flipped_blind() {
+    let f = Fake::new(vec![Ok((200, json!({"hello": 1})))]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(typed(&mut a, "/shield"), tr("hsauth.err_odd_answer"));
+    assert_eq!(seen(&f).len(), 1, "no write after a read that said nothing");
+}
