@@ -142,6 +142,10 @@ fn target(app: &mut App, who: &Who) -> Option<((Platform, String), String)> {
             return None;
         }
     };
+    // youtube knows nobody by login: its actions find the person's line by the name it shows
+    if who.platform == Platform::Youtube {
+        return Some((room, who.user.clone()));
+    }
     match modcmd::login(&who.user) {
         Some(login) => Some((room, login)),
         None => {

@@ -1151,3 +1151,4 @@ group.mutual=ikaw at lahat sa grupo ay dapat magkasundang mag-follow sa isa't is
 group.blocked=may nag-block sa iyo, o ikaw sa kanila · hindi maidadagdag
 group.not_member=wala ka sa grupong iyan
 group.nobody=wala sa heatsync ang alinman sa mga pangalang iyan
+input.status_mod_yt_no_line=walang linya nila rito · minomoderate ng youtube ang tao batay sa linyang sinabi nila · gamitin ang v cursor sa linya nila

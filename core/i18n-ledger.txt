@@ -466,6 +466,7 @@ input.status_mod_kick_secs	85f0a27f	2ebc9a76
 input.status_mod_login	bf2685cd	f55c2ad2
 input.status_mod_many	a13b3fd6	1c83440f
 input.status_mod_twitch_only	501fcede	042699f5
+input.status_mod_yt_no_line	70f7097b	d6efb96a
 input.status_no_login_kick	865b0b1c	e9fbec50
 input.status_no_login_twitch	bc8b3df9	9f7ec4b5
 input.status_no_pin	491650b9	4da4e716

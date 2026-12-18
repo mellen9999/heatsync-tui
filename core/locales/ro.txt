@@ -1151,3 +1151,4 @@ group.mutual=tu și toți din grup trebuie să vă urmăriți reciproc
 group.blocked=cineva te-a blocat sau tu pe el · nu poate fi adăugat
 group.not_member=nu ești în acel grup
 group.nobody=niciunul dintre aceste nume nu e pe heatsync
+input.status_mod_yt_no_line=niciun rând de-al lor aici · youtube moderează o persoană după un rând spus de ea · folosește cursorul v pe rândul ei

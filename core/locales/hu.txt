@@ -1151,3 +1151,4 @@ group.mutual=neked és a csoport minden tagjának követnetek kell egymást
 group.blocked=valamelyikük letiltott, vagy te őt · nem adható hozzá
 group.not_member=nem vagy abban a csoportban
 group.nobody=egyik név sincs a heatsyncen
+input.status_mod_yt_no_line=itt nincs tőle sor · a youtube egy általa írt soron át moderál valakit · használd a v kurzort a során

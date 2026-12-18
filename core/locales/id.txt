@@ -1151,3 +1151,4 @@ group.mutual=kamu dan semua anggota grup harus saling mengikuti
 group.blocked=salah satu dari mereka memblokirmu, atau kamu memblokirnya · tidak bisa ditambahkan
 group.not_member=kamu tidak ada di grup itu
 group.nobody=tidak ada nama itu di heatsync
+input.status_mod_yt_no_line=tidak ada barisnya di sini · youtube memoderasi seseorang lewat baris yang ia tulis · pakai kursor v pada barisnya

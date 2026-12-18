@@ -105,6 +105,8 @@ pub struct Line {
     pub edit: bool,
     /// your own post or dm line: it can be taken back.
     pub delete: bool,
+    /// the room has no pins (youtube): the mod rows go without one.
+    pub pinless: bool,
 }
 
 /// the rows of a line's menu, as action ids, in the order they show: who said it and answering first,
@@ -150,7 +152,7 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
     put(l.edit, "edit");
     put(l.delete, "delete");
     for id in ["delete_message", "timeout", "ban", "pin"] {
-        put(l.moderate && l.person, id);
+        put(l.moderate && l.person && !(id == "pin" && l.pinless), id);
     }
     rows
 }
@@ -245,5 +247,20 @@ mod tests {
         assert!(!line_rows(&dm).contains(&"edit"));
         assert_eq!(kind("edit"), Some(Kind::Plain));
         assert_eq!(kind("delete"), Some(Kind::Danger));
+    }
+
+    #[test]
+    fn a_room_with_no_pins_has_the_other_mod_rows() {
+        let l = Line {
+            person: true,
+            moderate: true,
+            pinless: true,
+            ..Line::default()
+        };
+        let rows = line_rows(&l);
+        assert!(
+            rows.ends_with(&["delete_message", "timeout", "ban"]),
+            "{rows:?}"
+        );
     }
 }

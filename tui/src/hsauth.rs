@@ -596,6 +596,31 @@ impl Client {
         }
     }
 
+    /// a youtube mod action (`/api/cli/mod`, platform youtube): the chat by its video or channel `room`, the
+    /// person by their youtube channel id `author`, a delete found by its author, the moment it was said and
+    /// its words. `who` is the name the answer says.
+    pub fn yt_mod(
+        &self,
+        room: &str,
+        author: &str,
+        action: &ModAction,
+        line: (u64, &str),
+        who: &str,
+    ) -> Outcome {
+        let body = yt_mod_body(room, author, action, line.0, line.1);
+        match self.call("POST", "/api/cli/mod", Some(body)) {
+            Ok((200, _)) => Outcome {
+                ok: true,
+                text: mod_done(action, who, Platform::Youtube, room),
+            },
+            Ok((st, v)) => Outcome {
+                ok: false,
+                text: scope_note(&v, "mod").unwrap_or_else(|| yt_mod_words(st, &v, &self.base)),
+            },
+            Err(e) => Outcome { ok: false, text: e },
+        }
+    }
+
     /// the account's mutes (`/api/cli/mutes`), as the lists keep a person.
     pub fn mutes(&self) -> Result<Vec<(String, Option<i64>)>, String> {
         match self.call("GET", "/api/cli/mutes", None)? {
@@ -1079,6 +1104,64 @@ pub fn mod_body(channel: &str, target: &str, action: &ModAction) -> Value {
         }
     }
     b
+}
+
+/// a youtube video id: 11 of letters, digits, `_` and `-` (anything else names a channel).
+fn yt_video_id(room: &str) -> bool {
+    room.len() == 11
+        && room
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// the most of a line's words a youtube delete carries to find it (the route's own limit).
+const YT_MOD_TEXT_MAX: usize = 1000;
+
+/// a youtube mod action's body: youtube's own message ids are not the page's, so a delete names its line by
+/// author, time and words.
+pub fn yt_mod_body(
+    room: &str,
+    author: &str,
+    action: &ModAction,
+    said_ms: u64,
+    text: &str,
+) -> Value {
+    let mut b = json!({ "platform": "youtube", "target": author });
+    if yt_video_id(room) {
+        b["video_id"] = json!(room);
+    } else {
+        b["channel"] = json!(room);
+    }
+    match action {
+        ModAction::Ban(reason) => {
+            b["action"] = json!("ban");
+            with_reason(&mut b, reason);
+        }
+        ModAction::Unban => b["action"] = json!("unban"),
+        ModAction::Timeout(secs, reason) => {
+            b["action"] = json!("timeout");
+            b["duration_seconds"] = json!(secs);
+            with_reason(&mut b, reason);
+        }
+        ModAction::Delete => {
+            b["action"] = json!("delete_message");
+            b["message_ts"] = json!(said_ms);
+            b["message_text"] = json!(text.chars().take(YT_MOD_TEXT_MAX).collect::<String>());
+        }
+    }
+    b
+}
+
+/// a youtube mod refusal: youtube's own permission to redo links to its page; the rest as a send's.
+fn yt_mod_words(status: u16, v: &Value, base: &str) -> String {
+    match v.get("error_code").and_then(Value::as_str) {
+        Some("needs_permission") => youtube_words(
+            status,
+            &json!({ "error_code": "needs_post_permission" }),
+            base,
+        ),
+        _ => youtube_words(status, v, base),
+    }
 }
 
 /// the typed reason rides along only when there is one: the server takes a string or nothing, never null.

@@ -1151,3 +1151,4 @@ group.mutual=tú y todos en el grupo deben seguirse mutuamente
 group.blocked=alguien te bloqueó o tú a él · no se puede añadir
 group.not_member=no estás en ese grupo
 group.nobody=ninguno de esos nombres está en heatsync
+input.status_mod_yt_no_line=no hay ninguna línea suya aquí · youtube modera a alguien por una línea que dijo · usa el cursor v en su línea

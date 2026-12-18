@@ -1151,3 +1151,4 @@ group.mutual=bạn và mọi người trong nhóm phải theo dõi lẫn nhau
 group.blocked=có người đã chặn bạn, hoặc bạn chặn họ · không thể thêm
 group.not_member=bạn không ở trong nhóm đó
 group.nobody=không tên nào trong số đó có trên heatsync
+input.status_mod_yt_no_line=không có dòng nào của họ ở đây · youtube quản lý một người qua dòng họ đã gửi · dùng con trỏ v trên dòng của họ

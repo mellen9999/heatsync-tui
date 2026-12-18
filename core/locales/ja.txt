@@ -1151,3 +1151,4 @@ group.mutual=グループの全員と相互フォローしている必要があ�
 group.blocked=誰かがあなたをブロックしているか、あなたがブロックしています · 追加できません
 group.not_member=そのグループに参加していません
 group.nobody=どの名前も heatsync にありません
+input.status_mod_yt_no_line=ここにその人の行がありません · youtube は本人の発言行でモデレートします · その行で v カーソルを使ってください

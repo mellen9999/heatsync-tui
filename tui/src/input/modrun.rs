@@ -85,10 +85,7 @@ pub(super) fn run_mod_in(
                 return;
             }
         }
-        Platform::Youtube => {
-            app.status = Some(tr("input.status_mod_twitch_only").into());
-            return;
-        }
+        Platform::Youtube => return run_yt(app, action, target, name, from_composer),
     }
     let Some(client) = app.hs.clone() else {
         // a kick login made in the terminal holds no mod permission: kick's mod tools run on the heatsync login
@@ -113,6 +110,71 @@ pub(super) fn run_mod_in(
         platform,
         name,
         move || client.mod_action(platform, &chan, &target, &action),
+    );
+}
+
+/// a youtube mod action: youtube knows a person by their channel id and a message by who said it, when and
+/// what, so the action is taken on a line of theirs in this room — the line itself for a delete (`target` is
+/// its id), their newest line for the rest (`target` is their name).
+fn run_yt(
+    app: &mut App,
+    action: hsauth::ModAction,
+    target: String,
+    room: String,
+    from_composer: bool,
+) {
+    let delete = matches!(action, hsauth::ModAction::Delete);
+    // a youtube tab's lines name the live video they came from, the tab its channel: in a tab of one room
+    // any youtube line is that room's
+    let line = app.channels.get(app.focus).and_then(|ch| {
+        let any_room = !ch.merged();
+        ch.messages.iter().rev().find(|m| {
+            m.platform == Platform::Youtube
+                && m.note.is_none()
+                && (any_room || m.extra.channel.is_empty() || m.extra.channel == room)
+                && if delete {
+                    m.id.as_deref() == Some(target.as_str())
+                } else {
+                    m.user.eq_ignore_ascii_case(&target)
+                }
+        })
+    });
+    let found = line.and_then(|m| {
+        let author = m.uid.as_deref()?.strip_prefix("yt_")?.to_string();
+        // the line's own video is the chat it was said in; a line that names none, the tab's room
+        let chat = Some(m.extra.channel.clone())
+            .filter(|c| !c.is_empty())
+            .unwrap_or_else(|| room.clone());
+        Some((
+            author,
+            chat,
+            m.user.clone(),
+            m.extra.said_ms,
+            m.text.clone(),
+        ))
+    });
+    let Some((author, room, who, said_ms, text)) = found else {
+        app.status = Some(tr("input.status_mod_yt_no_line").into());
+        return;
+    };
+    let Some(client) = app.hs.clone() else {
+        app.status = Some(tr("input.status_mod_login").into());
+        return;
+    };
+    if from_composer {
+        app.line.accept();
+    }
+    app.status = Some(trf(
+        "input.status_working_in",
+        &[("chan", &room), ("platform", Platform::Youtube.id())],
+    ));
+    let chan = room.clone();
+    hsauth::spawn_note(
+        &client.clone(),
+        app.hs_tx.clone(),
+        Platform::Youtube,
+        room,
+        move || client.yt_mod(&chan, &author, &action, (said_ms, &text), &who),
     );
 }
 

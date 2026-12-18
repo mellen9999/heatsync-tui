@@ -1151,3 +1151,4 @@ group.mutual=तुम्हें और group के हर व्यक्त
 group.blocked=उनमें से किसी ने तुम्हें block किया है या तुमने उन्हें · जोड़ा नहीं जा सकता
 group.not_member=तुम उस group में नहीं हो
 group.nobody=इनमें से कोई नाम heatsync पर नहीं है
+input.status_mod_yt_no_line=यहाँ उनकी कोई पंक्ति नहीं · youtube किसी व्यक्ति को उसकी कही पंक्ति से मॉडरेट करता है · उनकी पंक्ति पर v कर्सर इस्तेमाल करो

@@ -46,18 +46,90 @@ fn live(platform: Platform, fake: Option<&std::sync::Arc<Fake>>) -> App {
 }
 
 #[test]
-fn youtube_answers_in_one_line_and_sends_nothing() {
+fn youtube_with_no_line_of_the_person_says_how_and_sends_nothing() {
     for act in actions() {
         // no replies queued: a request would panic the fake
         let f = Fake::new(vec![]);
         let mut a = live(Platform::Youtube, Some(&f));
         run_mod_from(&mut a, modcmd::Parsed::Run(act, "x".into()), true);
-        assert_eq!(
-            a.status.as_deref(),
-            Some(tr("input.status_mod_twitch_only"))
-        );
+        assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_yt_no_line")));
         assert!(f.seen.lock().unwrap().is_empty(), "no request for youtube");
     }
+}
+
+/// a youtube line from `Troll Face` (their channel id on it), said in video `dQw4w9WgXcQ`.
+fn yt_line(a: &mut App) {
+    let mut m = heatsync_core::Message {
+        platform: Platform::Youtube,
+        user: "Troll Face".into(),
+        text: "buy my stuff".into(),
+        color: None,
+        badges: Vec::new(),
+        id: Some(ID.into()),
+        gone: None,
+        reply_to: None,
+        note: None,
+        extra: Default::default(),
+        emotes: None,
+        tags: Vec::new(),
+        heat: 0.0,
+        uid: Some("yt_UCabcdefghijklmnopqrstuv".into()),
+    };
+    m.extra.channel = "dQw4w9WgXcQ".into();
+    m.extra.said_ms = 1_700_000_000_123;
+    let i = a.focus;
+    a.channels[i].record(m, 0);
+}
+
+#[test]
+fn youtube_moderates_by_the_persons_channel_and_finds_a_delete_by_its_line() {
+    for act in actions() {
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let mut a = live(Platform::Youtube, Some(&f));
+        yt_line(&mut a);
+        let t = match act {
+            ModAction::Delete => ID.to_string(),
+            _ => "troll face".into(),
+        };
+        let delete = matches!(act, ModAction::Delete);
+        run_mod_from(&mut a, modcmd::Parsed::Run(act_of(&act), t), true);
+        let note = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert!(
+            note.text.ends_with(" in dQw4w9WgXcQ (youtube)"),
+            "{}",
+            note.text
+        );
+        let seen = f.seen.lock().unwrap();
+        let body = seen[0].3.as_ref().unwrap();
+        assert_eq!(body["platform"], "youtube");
+        assert_eq!(body["video_id"], "dQw4w9WgXcQ");
+        assert!(body.get("channel").is_none());
+        assert_eq!(body["target"], "UCabcdefghijklmnopqrstuv");
+        if delete {
+            assert_eq!(body["action"], "delete_message");
+            assert_eq!(body["message_ts"], 1_700_000_000_123u64);
+            assert_eq!(body["message_text"], "buy my stuff");
+        } else {
+            assert!(body.get("message_ts").is_none());
+        }
+    }
+}
+
+#[test]
+fn a_youtube_refusal_is_said_in_plain_words() {
+    let f = Fake::new(vec![Ok((
+        409,
+        json!({"error": "that youtube chat is over", "error_code": "not_live"}),
+    ))]);
+    let mut a = live(Platform::Youtube, Some(&f));
+    yt_line(&mut a);
+    run_mod_from(
+        &mut a,
+        modcmd::Parsed::Run(ModAction::Delete, ID.into()),
+        true,
+    );
+    let note = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert_eq!(note.text, tr("hsauth.yt_not_live"));
 }
 
 #[test]
@@ -405,4 +477,30 @@ fn every_action_says_the_room_and_the_platform_it_ran_on() {
             assert_eq!(note.text, format!("{head} {tail}"));
         }
     }
+}
+
+#[test]
+fn t_on_a_youtube_line_times_out_its_author_though_the_name_has_a_space() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = live(Platform::Youtube, Some(&f));
+    yt_line(&mut a);
+    a.mode = crate::app::InputMode::Cursor;
+    let i = a.focus;
+    a.cursor = heatsync_core::scroll::abs_of(a.channels[i].seq, 1, 0);
+    crate::input::handle_key(
+        &mut a,
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('T'),
+            crossterm::event::KeyModifiers::SHIFT,
+        ),
+    );
+    let note = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert!(note.text.contains("Troll Face"), "{}", note.text);
+    let seen = f.seen.lock().unwrap();
+    let body = seen[0].3.as_ref().unwrap();
+    assert_eq!(
+        (body["action"].as_str(), body["duration_seconds"].as_u64()),
+        (Some("timeout"), Some(600))
+    );
+    assert_eq!(body["target"], "UCabcdefghijklmnopqrstuv");
 }

@@ -90,9 +90,8 @@ fn line_of(app: &App) -> Option<Line> {
         dm: crate::talk::client(app).is_some() && m.platform != Platform::Youtube,
         paint: paint.filter(|_| said),
         post: said && ch.kind == TabKind::Feed && heatsync_core::feedact::post_id(&id),
-        moderate: app.hs.is_some()
-            && ch.kind == TabKind::Channel
-            && m.platform != Platform::Youtube,
+        moderate: app.hs.is_some() && ch.kind == TabKind::Channel,
+        pinless: m.platform == Platform::Youtube,
         edit: own_post,
         delete: own_post || (ch.kind == TabKind::Whispers && crate::ownact::is_my_dm(app, m)),
     })

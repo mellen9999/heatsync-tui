@@ -1151,3 +1151,4 @@ group.mutual=du und alle in der gruppe müsst euch gegenseitig folgen
 group.blocked=jemand davon hat dich blockiert oder du ihn · kann nicht dazu
 group.not_member=du bist nicht in dieser gruppe
 group.nobody=keiner dieser namen ist auf heatsync
+input.status_mod_yt_no_line=hier ist keine zeile von ihnen · youtube moderiert eine person über eine zeile, die sie schrieb · nimm den cursor v auf ihrer zeile

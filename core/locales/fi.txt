@@ -1151,3 +1151,4 @@ group.mutual=sinun ja kaikkien ryhmässä pitää seurata toisiaan
 group.blocked=joku heistä on estänyt sinut tai sinä hänet · ei voi lisätä
 group.not_member=et ole siinä ryhmässä
 group.nobody=mikään niistä nimistä ei ole heatsyncissä
+input.status_mod_yt_no_line=täällä ei ole heidän riviään · youtube moderoi henkilöä hänen kirjoittamansa rivin kautta · käytä v-kursoria hänen rivillään

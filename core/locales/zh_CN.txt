@@ -1151,3 +1151,4 @@ group.mutual=你和群里每个人都需要互相关注
 group.blocked=其中有人屏蔽了你，或你屏蔽了对方 · 无法加入
 group.not_member=你不在那个群里
 group.nobody=这些名字都不在 heatsync 上
+input.status_mod_yt_no_line=这里没有对方的消息 · youtube 依据对方说过的一行来管理 · 在那行上用 v 光标

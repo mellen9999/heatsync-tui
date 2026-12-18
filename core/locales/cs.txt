@@ -1151,3 +1151,4 @@ group.mutual=s každým ve skupině se musíte sledovat navzájem
 group.blocked=někdo z nich tě blokuje nebo ty jeho · nejde přidat
 group.not_member=v té skupině nejsi
 group.nobody=žádné z těch jmen není na heatsync
+input.status_mod_yt_no_line=nevidím tu jeho řádek · youtube moderuje člověka podle řádku, který napsal · použij kurzor v na jeho řádku

@@ -1151,3 +1151,4 @@ group.mutual=du och alla i gruppen måste följa varandra
 group.blocked=någon av dem har blockerat dig, eller du dem · kan inte läggas till
 group.not_member=du är inte med i den gruppen
 group.nobody=inget av de namnen finns på heatsync
+input.status_mod_yt_no_line=ingen rad från dem här · youtube modererar en person utifrån en rad de skrev · använd markören v på deras rad

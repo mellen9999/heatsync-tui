@@ -1151,3 +1151,4 @@ group.mutual=sen ve gruptaki herkes birbirinizi takip etmelisiniz
 group.blocked=biri seni engellemiş ya da sen onu · eklenemez
 group.not_member=o grupta değilsin
 group.nobody=bu adların hiçbiri heatsync'te yok
+input.status_mod_yt_no_line=burada onun satırı yok · youtube birini yazdığı bir satır üzerinden yönetir · onun satırında v imlecini kullan

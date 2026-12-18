@@ -1151,3 +1151,4 @@ group.mutual=그룹의 모든 사람과 서로 팔로우해야 합니다
 group.blocked=그중 누군가 나를 차단했거나 내가 차단했습니다 · 추가할 수 없습니다
 group.not_member=그 그룹에 속해 있지 않습니다
 group.nobody=그 이름들 중 heatsync에 있는 사람이 없습니다
+input.status_mod_yt_no_line=여기에 그 사람의 줄이 없습니다 · youtube는 그 사람이 쓴 줄로 관리합니다 · 그 줄에서 v 커서를 쓰세요
