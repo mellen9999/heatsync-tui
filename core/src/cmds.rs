@@ -276,6 +276,14 @@ pub const TABLE: &[Spec] = &[
         Route::Mod,
     ),
     c(
+        "nuke",
+        &[],
+        "<term> [seconds]",
+        "slash.d_nuke",
+        Mod,
+        Route::Mod,
+    ),
+    c(
         "slow",
         &["slowmode", "slowoff"],
         "[seconds|off]",

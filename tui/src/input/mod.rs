@@ -14,6 +14,9 @@ mod linemenu;
 mod linemenu_tests;
 mod lists;
 mod modrun;
+mod nuke;
+#[cfg(test)]
+mod nuke_tests;
 mod send;
 #[cfg(test)]
 mod slash_tests;
@@ -144,6 +147,10 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if app.hints {
         crate::hints::key(app, k.code);
         return Flow::Continue;
+    }
+    // a `/nuke` asked: only enter answers it
+    if k.code != KeyCode::Enter {
+        app.nuke_ask = None;
     }
     if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('l') {
         crate::intr::ask_redraw();

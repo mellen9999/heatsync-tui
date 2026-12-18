@@ -427,6 +427,12 @@ input.notice_msg_verified_email	b892c9c4	f42664f3
 input.notice_no_permission	e199330a	d8f363d2
 input.notice_tos_ban	f8bf8d45	62c57d3e
 input.notice_unrecognized_cmd	e5c4db76	51962b31
+input.nuke_ask	f49dc1d2	69520104
+input.nuke_ask_one	55906e5b	86ee6f2e
+input.nuke_done	4398e25a	85bea598
+input.nuke_failed	8bec5548	df38a03d
+input.nuke_none	7bfa9dd6	ae84e4d6
+input.nuke_yt	97b6071b	02a45472
 input.social_consent	8d486269	762c18df
 input.social_no_chat_scope	0b747001	a6691cb4
 input.social_no_read_scope	81360b00	7970f090
@@ -522,6 +528,7 @@ input.twitch_says	0924c86d	31131d72
 input.usage_ban	9f75eaa1	ab508488
 input.usage_delete	4a5d85b9	b4664711
 input.usage_delete_none	65f96d36	9150064d
+input.usage_nuke	02e9b767	22d0528e
 input.usage_timeout	18bc58de	f9677a33
 input.usage_unban	953e2fd4	bbda5e41
 inventory.add_no_emote	c80acaf7	32f9ccf6
@@ -1036,6 +1043,7 @@ slash.d_mentions	6fd8e776	66b77441
 slash.d_modlog	1ee04a9f	d962e386
 slash.d_mytabs	13d74e29	7b320fd3
 slash.d_note	ba80a3aa	1782227b
+slash.d_nuke	c6d0393f	3e579ed0
 slash.d_op	366b1be3	f6cf0cb4
 slash.d_open	9d0165de	6724ec63
 slash.d_part	242e239a	ebe69605

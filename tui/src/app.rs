@@ -146,6 +146,9 @@ pub(crate) struct App {
     pub(crate) note_typed: std::collections::HashSet<String>,
     /// the ban that was asked for and waits for its second press: the room, and who.
     pub(crate) ban_ask: Option<((heatsync_core::Platform, String), String)>,
+    /// a `/nuke` counted and asked (the tab and the line as typed): the same line sent again deletes.
+    /// any other key takes the question back.
+    pub(crate) nuke_ask: Option<(usize, String)>,
     /// the local month 1-12; a field so a test can set the date.
     pub(crate) month: fn() -> u32,
     /// what a ping does outside the screen: bell, title, notification (`A` `W` `D`, persisted).

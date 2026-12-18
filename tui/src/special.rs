@@ -1034,6 +1034,7 @@ pub(crate) mod tests {
             confirm_ban: true,
             locks: Default::default(),
             ban_ask: None,
+            nuke_ask: None,
             pin_ask: None,
             note_typed: Default::default(),
             lock_ask: None,

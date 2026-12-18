@@ -1,4 +1,4 @@
-//! the mod commands typed in the composer: /ban /unban /timeout /delete.
+//! the mod commands typed in the composer: /ban /unban /timeout /delete /nuke.
 //!
 //! twitch no longer runs these as chat text, so they are caught here and sent
 //! through heatsync as real mod actions. parsing only — nothing here touches
@@ -13,7 +13,15 @@ pub enum Parsed {
     Run(ModAction, String),
     /// typed wrong: say how it's done.
     Usage(&'static str),
+    /// `/nuke <term> [seconds]`: the lines of the tab that said the term lately (lowercase), and the window.
+    Nuke(String, u32),
 }
+
+/// a shorter `/nuke` term would take half the room with it.
+const NUKE_MIN_TERM: usize = 2;
+/// how far back `/nuke` looks when no seconds are typed, and the most it takes.
+const NUKE_SECS: u32 = 30;
+const NUKE_MAX_SECS: u32 = 300;
 
 const MAX_TIMEOUT: u32 = 14 * 24 * 3600;
 /// what the server takes of a reason (`reason` in `POST /api/cli/mod`), in characters.
@@ -62,7 +70,30 @@ pub fn parse(line: &str, last_id_of: impl Fn(&str) -> Option<String>) -> Option<
             },
             None => Parsed::Usage(tr("input.usage_delete")),
         }),
+        "nuke" => Some(nuke(first, it)),
         _ => None,
+    }
+}
+
+/// `/nuke <term> [seconds]`: a term of two letters or more, a window clamped to 1-300 seconds.
+fn nuke<'a>(term: Option<&str>, mut rest: impl Iterator<Item = &'a str>) -> Parsed {
+    let usage = Parsed::Usage(tr("input.usage_nuke"));
+    let Some(term) = term.map(str::to_lowercase) else {
+        return usage;
+    };
+    if term.chars().count() < NUKE_MIN_TERM {
+        return usage;
+    }
+    let secs = match rest.next() {
+        None => NUKE_SECS,
+        Some(s) => match s.trim_end_matches('s').parse::<u32>() {
+            Ok(n) => n.clamp(1, NUKE_MAX_SECS),
+            Err(_) => return usage,
+        },
+    };
+    match rest.next() {
+        Some(_) => usage,
+        None => Parsed::Nuke(term, secs),
     }
 }
 
@@ -235,6 +266,20 @@ mod tests {
             Some(Parsed::Usage(_))
         ));
         assert!(matches!(parse("/delete", none), Some(Parsed::Usage(_))));
+    }
+
+    #[test]
+    fn nuke_takes_a_term_of_two_letters_or_more_and_a_clamped_window() {
+        let usage = Some(Parsed::Usage(tr("input.usage_nuke")));
+        for bad in ["/nuke", "/nuke a", "/nuke spam lots", "/nuke spam 10 more"] {
+            assert_eq!(parse(bad, none), usage, "{bad}");
+        }
+        let nuke = |t: &str, s| Some(Parsed::Nuke(t.into(), s));
+        assert_eq!(parse("/NUKE Spam", none), nuke("spam", 30));
+        assert_eq!(parse("/nuke spam 10s", none), nuke("spam", 10));
+        assert_eq!(parse("/nuke spam 9000", none), nuke("spam", 300));
+        assert_eq!(parse("/nuke spam 0", none), nuke("spam", 1));
+        assert_eq!(parse("/nuker spam", none), None);
     }
 
     #[test]

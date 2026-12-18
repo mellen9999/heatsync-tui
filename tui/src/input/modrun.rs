@@ -63,6 +63,8 @@ pub(super) fn run_mod_in(
             return;
         }
         modcmd::Parsed::Run(a, t) => (a, t),
+        // many lines at once: only the composer types it, and `nuke::run` asks before it acts
+        modcmd::Parsed::Nuke(..) => return,
     };
     if matches!(app.feed, Feed::Mock(_)) {
         app.status = Some(tr("input.status_demo_mod").into());

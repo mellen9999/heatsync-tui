@@ -355,11 +355,18 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         return Flow::Continue;
     }
     // /ban /unban /timeout /delete: twitch no longer runs these as chat text,
-    // so they go through heatsync as real mod actions.
+    // so they go through heatsync as real mod actions. /nuke counts and asks first.
     let room = mod_room(app, None).ok();
-    if let Some(p) = modcmd::parse(&text, |u| last_id_of(app, u, room.as_ref())) {
-        run_mod(app, p);
-        return Flow::Continue;
+    match modcmd::parse(&text, |u| last_id_of(app, u, room.as_ref())) {
+        Some(modcmd::Parsed::Nuke(term, secs)) => {
+            super::nuke::run(app, &text, term, secs);
+            return Flow::Continue;
+        }
+        Some(p) => {
+            run_mod(app, p);
+            return Flow::Continue;
+        }
+        None => {}
     }
     // the moderator panel: chat modes and the rest, through the account's mod routes
     if let Some(p) = heatsync_core::modpanel::parse(&text) {
