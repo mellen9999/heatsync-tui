@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request replaces that pull request's older run: only the newest commit is worth a machine.
+# a push to main is a group of its own (the commit) and is never cancelled: every commit on main gets its answer
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   CARGO_TERM_COLOR: always
 
