@@ -70,6 +70,7 @@ pub mod shortcode;
 pub mod slash;
 pub mod social;
 pub mod streamev;
+pub mod subemotes;
 pub mod tablegs;
 pub mod tabsets;
 pub mod usage;

@@ -5,7 +5,9 @@
 
 use std::ops::Deref;
 
-use crate::emote::EmoteSet;
+use std::sync::Arc;
+
+use crate::emote::{Emote, EmoteSet};
 use crate::{Message, Platform};
 
 pub struct TabSets {
@@ -18,6 +20,21 @@ pub struct TabSets {
 impl TabSets {
     pub fn new(pooled: EmoteSet, rooms: Vec<(Platform, String, EmoteSet)>) -> TabSets {
         TabSets { pooled, rooms }
+    }
+
+    /// what twitch lets this person use: the tab's pooled set takes `pooled`, and each room's own set the
+    /// list `per_room` has for it.
+    pub fn set_native(
+        &mut self,
+        pooled: Arc<[Emote]>,
+        per_room: impl Fn(Platform, &str) -> Option<Arc<[Emote]>>,
+    ) {
+        self.pooled.set_native(pooled);
+        for (p, name, set) in &mut self.rooms {
+            if let Some(list) = per_room(*p, name) {
+                set.set_native(list);
+            }
+        }
     }
 
     /// the set a row from `platform`'s `channel` is read against. a line that
@@ -58,7 +75,6 @@ impl Deref for TabSets {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::emote::Emote;
 
     fn pog(url: &str) -> EmoteSet {
         EmoteSet::from_list([Emote {

@@ -56,7 +56,7 @@ impl EmoteSet {
         recents: &[String],
         season: Option<crate::seasons::Season>,
     ) -> Vec<Section> {
-        let own = law::build_own(mine, &[], &[]);
+        let own = self.own_for(mine);
         let ctx = law::OfferCtx {
             room: Some(&self.room),
             own: &own,
@@ -138,7 +138,7 @@ impl EmoteSet {
     /// (`None` = everyone): the emote's tier is read off what is here (yours, the room's, a global, else a
     /// search answer: heatsync users only). yours is built once, not for each emote asked about.
     pub fn marker<'a>(&'a self, mine: &[Emote]) -> impl Fn(&Emote) -> Option<char> + 'a {
-        let own = law::build_own(mine, &[], &[]);
+        let own = self.own_for(mine);
         let keys: HashSet<String> = mine.iter().map(law::key_of).collect();
         move |e| {
             let send = law::SendCtx {

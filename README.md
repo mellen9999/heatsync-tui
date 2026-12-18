@@ -189,12 +189,14 @@ run it again any time to change the ticks. with an account login, sends go throu
 ## privacy
 
 - reading chat needs no account.
-- no analytics, no telemetry. it talks to heatsync.org, the chat platforms, the emote providers' image servers and 7tv's live feed.
+- no analytics, no telemetry. it talks to heatsync.org, the chat platforms (twitch's api only with a twitch login, for your emotes), the emote providers' image servers and 7tv's live feed.
 - 7tv's live feed is how a chatter's own 7tv emotes draw on their lines: with a twitch tab open it tells 7tv which twitch rooms are open, never who you are. `personal_emotes=off` (or `E` in the app) stops it.
 - a line sent with a twitch or kick login files its emote picks with heatsync.org first (a hello, once a day, when it has none) and carries the answer on its end as a few characters that draw as nothing. that is how other heatsync apps draw your emotes. `share_emotes=off` stops both.
 - tab on a word asks heatsync.org which emotes carry it: that one word, with no login attached. nothing is asked while you type. `emote_search=off` (or `s` in the app) stops it, and tab then knows only the emotes already here.
 - with `holiday_emotes_first` on, in october and december, tab also asks heatsync.org for the season's own picture of the emote names the list shows: the season and those names, no login, never while you type. `holiday_emotes_first=off` (or `O` in the app) stops it.
 - a twitch line that comes with bits (a cheer) asks heatsync.org once for that room's cheer pictures: the room's name, no login. the pictures are twitch's own, fetched from its image host (d3aqoihi2n8ty8.cloudfront.net). nothing is asked in the demo or for a line with no bits.
+- with a twitch login made in the terminal, opening a twitch room asks twitch's own api (api.twitch.tv) once for the emotes you may use there: your subs and the room's follower emotes. the login's token goes to twitch and nowhere else, and the answer is kept for the run.
+- a twitch login made before that needs `heatsync-tui login twitch` again, for the emote permission, and the app says so once. with only a heatsync account, heatsync.org is asked instead, with that room's number. nothing is asked with neither login or in the demo.
 - a downloaded copy asks heatsync.org once a day for the newest version number and sends nothing else (`update_check=off` in the config stops it). a copy from a package manager never asks.
 - `update` downloads from github and installs nothing unless the release's `SHA256SUMS` is signed with the heatsync release key, then checks the file against that list. a file somebody else put on the release page is refused.
 - a `.deb`, `.rpm` or `.apk` from the releases page asks the same way, once a day. it has no repository, so `update` prints the line that fetches the newest file instead of replacing it.

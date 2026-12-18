@@ -11,6 +11,7 @@ use serde::Deserialize;
 use crate::complete::{Alt, Ask, Ranked};
 use crate::law::{self, Index, Own, Platform, Ref, Room, RoomLists};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[path = "emote_browse.rs"]
 mod browse;
@@ -217,6 +218,9 @@ pub struct EmoteSet {
     /// the rows the channel route gave, as given: what a degraded answer keeps a
     /// provider's slice from (including a copy that lost a name collision).
     channel: Vec<Emote>,
+    /// what twitch itself lets this person use in the room (their sub and follower emotes, twitch's
+    /// own): the law's native list. empty until a login says; shared, so a rebuilt set takes it back whole.
+    native: Arc<[Emote]>,
 }
 
 impl Default for EmoteSet {
@@ -233,6 +237,7 @@ impl Default for EmoteSet {
             globals: Index::new(),
             owner: Vec::new(),
             channel: Vec::new(),
+            native: Arc::from(Vec::new()),
         }
     }
 }
@@ -377,7 +382,28 @@ impl EmoteSet {
             globals: Index::new(),
             owner: given.unwrap_or(owner),
             channel,
+            native: Arc::from(Vec::new()),
         }
+    }
+
+    /// the emotes twitch lets this person use here: they join the offer as the law's native list.
+    pub fn set_native(&mut self, list: Arc<[Emote]>) {
+        self.native = list;
+    }
+
+    /// the list [`Self::set_native`] gave (the same allocation, so a caller can tell it is current).
+    pub fn native(&self) -> &Arc<[Emote]> {
+        &self.native
+    }
+
+    /// the law's own emotes for this room: yours, and what twitch lets you use.
+    fn own_for(&self, mine: &[Emote]) -> law::Own<Emote> {
+        let native = [(Platform::Twitch, self.native.to_vec())];
+        law::build_own(
+            mine,
+            &[],
+            if self.native.is_empty() { &[] } else { &native },
+        )
     }
 
     /// build from the pooled global list (`/api/emotes`), stamped global. its
@@ -482,7 +508,7 @@ impl EmoteSet {
         ask: Ask,
         variants: Option<&crate::variants::Variants>,
     ) -> Ranked {
-        let own = law::build_own(mine, &[], &[]);
+        let own = self.own_for(mine);
         let emoji = if ask.emoji() {
             crate::shortcode::pool(typed)
         } else {
@@ -576,7 +602,7 @@ impl EmoteSet {
         if found.is_empty() {
             return Vec::new();
         }
-        let own = law::build_own(mine, &[], &[]);
+        let own = self.own_for(mine);
         self.tiles(
             typed,
             &own,
@@ -3135,6 +3161,32 @@ mod tests {
         assert_eq!(got.get("Pog").unwrap().url, "https://pick/Pog");
         assert_eq!(got.get("Kek").unwrap().url, "https://own/");
         assert_eq!(got.get("New").unwrap().url, "https://pick/New");
+    }
+
+    #[test]
+    fn your_native_emotes_join_the_offer_of_that_room_only() {
+        let nat = |n: &str, id: &str| Emote {
+            provider: "twitch".into(),
+            id: id.into(),
+            url: format!("https://static-cdn.jtvnw.net/emoticons/v2/{id}/default/dark/2.0"),
+            ..e(n)
+        };
+        let mut set = EmoteSet::from_list([e("PogU")]);
+        let before = set.offer("catj");
+        assert!(before.first.is_empty() && before.rest.is_empty());
+        set.set_native(Arc::from(vec![nat("catJAM", "9")]));
+        let got = set.offer("catj");
+        assert_eq!(
+            got.first.iter().chain(&got.rest).collect::<Vec<_>>(),
+            ["catJAM"]
+        );
+        // typed whole it leads the offer
+        assert_eq!(set.offer("catJAM").first, ["catJAM"]);
+        // a set that was not given them offers none
+        assert!(EmoteSet::from_list([e("PogU")])
+            .offer("catj")
+            .rest
+            .is_empty());
     }
 
     #[test]

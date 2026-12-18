@@ -720,6 +720,9 @@ special.warned	cc35060c	214c6e20
 streamrow.switched_to	07128c91	81515189
 streamrow.went_live	7559e1eb	56988e94
 streamrow.went_live_game	eac16669	6eb66d10
+subemotes.relink	49739286	ba06d7ff
+subemotes.relogin_account	1eeec26d	a4d71ae9
+subemotes.relogin_twitch	8867a419	9d4dcb79
 tabsync.login	68bdba63	dc9d51d9
 tabsync.none	6e8a03e8	f2cbeabe
 tabsync.opened	6b1cfaf9	7deb170f

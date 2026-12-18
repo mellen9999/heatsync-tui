@@ -333,6 +333,8 @@ mod tests {
             net.checks.lock().unwrap().push(grant::Check::Valid {
                 login: "amy".into(),
                 client_id: "CID".into(),
+                user_id: String::new(),
+                scopes: Vec::new(),
             });
             net.revokes.lock().unwrap().push(true);
             net.refreshes
