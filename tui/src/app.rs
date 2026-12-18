@@ -60,6 +60,8 @@ pub(crate) enum InputMode {
     Card,
     /// `s`: every setting in one list (settings/).
     Settings,
+    /// a moderator's list over the chat (panel/screen.rs).
+    Panel,
 }
 
 /// a fetched pin for (platform, channel); `None` = the channel has none.
@@ -191,6 +193,7 @@ pub(crate) struct App {
     pub(crate) shelf: crate::shelf::State,
     /// the menu of the emotes on the line under the message cursor (`e`)
     pub(crate) emote_menu: Option<crate::emotemenu::Menu>,
+    pub(crate) panel: crate::panel::state::State,
     /// keeps open rooms' channel emotes current (reconnect, timer, `/emotes refresh`).
     pub(crate) refresh: crate::refresh::State,
     /// name paints + heatsync name colors, by sender id.

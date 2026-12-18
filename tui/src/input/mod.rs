@@ -193,6 +193,7 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         InputMode::Pick => pick_key(app, k),
         InputMode::Emotes => emotes_key(app, k),
+        InputMode::Panel => crate::panel::key(app, k),
         InputMode::Keys(at) => keys_key(app, k, at),
         InputMode::Card => crate::card::key(app, k),
         InputMode::Settings => crate::settings::key(app, k),

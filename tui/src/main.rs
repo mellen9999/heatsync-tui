@@ -470,6 +470,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             emote_list: emotelist::State::new(),
             shelf: shelf::State::default(),
             emote_menu: None,
+            panel: Default::default(),
             refresh: refresh::State::new(),
             pick_cache: picker::Cache(None),
             streams: StreamEvents::new(),
@@ -807,6 +808,7 @@ fn build_live(
         emote_list: emotelist::State::new(),
         shelf: shelf::State::load(),
         emote_menu: None,
+        panel: Default::default(),
         refresh: refresh::State::new(),
         pick_cache: picker::Cache(None),
         streams: StreamEvents::new(),
@@ -1069,6 +1071,9 @@ fn run(
         // a settings file left alone, or a save that failed: said, not swallowed
         if let Some(n) = config::take_note() {
             app.status = Some(n);
+            woke = true;
+        }
+        if app.panel.drain() {
             woke = true;
         }
         // the focused tab is on screen — whatever it holds is now seen.

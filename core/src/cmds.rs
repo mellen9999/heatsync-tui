@@ -339,6 +339,31 @@ pub const TABLE: &[Spec] = &[
         Route::Panel,
     ),
     c(
+        "blocked",
+        &["blockedterms"],
+        "",
+        "panel.d_blocked",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "unbanrequests",
+        &["unbans"],
+        "",
+        "panel.d_unbanrequests",
+        Mod,
+        Route::Panel,
+    ),
+    c("chatters", &[], "", "panel.d_chatters", Mod, Route::Panel),
+    c(
+        "automod",
+        &[],
+        "[0-4]",
+        "panel.d_automod",
+        Mod,
+        Route::Panel,
+    ),
+    c(
         "shoutout",
         &["so"],
         "<user>",
@@ -442,6 +467,7 @@ mod tests {
             names("un"),
             [
                 "unban",
+                "unbanrequests",
                 "unblock",
                 "unblockemote",
                 "unfollow",
@@ -457,6 +483,7 @@ mod tests {
             names("bl"),
             [
                 "block",
+                "blocked",
                 "blockedemotes",
                 "blockemote",
                 "blocks",

@@ -439,3 +439,207 @@ fn polls_are_twitch_only_and_a_kick_tab_says_so() {
     );
     assert!(seen(&f).is_empty());
 }
+
+fn press(a: &mut App, code: crossterm::event::KeyCode) {
+    use crossterm::event::{KeyEvent, KeyModifiers};
+    crate::panel::key(a, KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+fn type_in(a: &mut App, s: &str) {
+    for c in s.chars() {
+        press(a, crossterm::event::KeyCode::Char(c));
+    }
+}
+
+/// wait for the open list to finish what its threads were doing, then what it shows.
+fn shown(a: &mut App) -> String {
+    let t0 = Instant::now();
+    loop {
+        a.panel.drain();
+        if !a.panel.open.as_ref().unwrap().loading() || t0.elapsed() > Duration::from_secs(5) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    a.panel
+        .open
+        .as_ref()
+        .unwrap()
+        .lines(80, 20)
+        .iter()
+        .map(|l| {
+            l.spans
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn open_list(a: &mut App, cmd: &str) {
+    a.line.replace_range(0, 0, cmd);
+    crate::input::send_focused(a);
+}
+
+#[test]
+fn blocked_opens_a_list_adds_a_term_and_removes_one_only_after_a_y() {
+    use crossterm::event::KeyCode::{Char, Enter, Esc};
+    let two = json!({"terms":[{"id":"t1","text":"spam"},{"id":"t2","text":"scam"}]});
+    let f = Fake::new(vec![
+        Ok((200, two.clone())),
+        Ok((200, json!({"success": true}))),
+        Ok((200, two.clone())),
+        Ok((200, json!({"success": true}))),
+        Ok((200, json!({"terms":[{"id":"t1","text":"spam"}]}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/blocked");
+    assert_eq!(a.mode, crate::app::InputMode::Panel);
+    let t = shown(&mut a);
+    assert!(
+        t.contains("room · 2") && t.contains("spam") && t.contains("scam"),
+        "{t}"
+    );
+    // a new term: a, type, enter
+    press(&mut a, Char('a'));
+    type_in(&mut a, "new word");
+    press(&mut a, Enter);
+    let t = shown(&mut a);
+    assert!(t.contains("added"), "{t}");
+    // x asks first; n (or anything but y) changes nothing
+    press(&mut a, Char('j'));
+    press(&mut a, Char('x'));
+    assert!(shown(&mut a).contains("remove “scam”? y/n"));
+    press(&mut a, Char('n'));
+    assert_eq!(seen(&f).len(), 3, "no for an answer: nothing sent");
+    press(&mut a, Char('x'));
+    press(&mut a, Esc);
+    assert_eq!(seen(&f).len(), 3);
+    press(&mut a, Char('x'));
+    press(&mut a, Char('y'));
+    let t = shown(&mut a);
+    assert!(t.contains("removed") && !t.contains("scam"), "{t}");
+    let s = seen(&f);
+    assert_eq!((s[0].0.as_str(), s[1].0.as_str()), ("GET", "POST"));
+    assert!(s[0].1.ends_with("/api/cli/mod/blocked-terms?channel=room"));
+    assert_eq!(s[1].2, Some(json!({"channel":"room","text":"new word"})));
+    assert_eq!(
+        (s[3].0.as_str(), s[3].2.clone()),
+        ("DELETE", Some(json!({"channel":"room","id":"t2"})))
+    );
+    // esc closes
+    press(&mut a, Esc);
+    assert!(a.panel.open.is_none());
+    assert_eq!(a.mode, crate::app::InputMode::Normal);
+}
+
+#[test]
+fn a_term_under_two_characters_is_refused_before_it_is_sent() {
+    use crossterm::event::KeyCode::{Char, Enter};
+    let f = Fake::new(vec![Ok((200, json!({"terms": []})))]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/blocked");
+    assert!(shown(&mut a).contains("nothing here"));
+    press(&mut a, Char('a'));
+    type_in(&mut a, "x");
+    press(&mut a, Enter);
+    assert!(shown(&mut a).contains("a term is 2 characters at least"));
+    assert_eq!(seen(&f).len(), 1, "only the read went out");
+}
+
+#[test]
+fn unban_requests_approve_after_a_y_and_deny_with_a_note() {
+    use crossterm::event::KeyCode::{Char, Enter};
+    let two = json!({"requests":[
+        {"id":"r1","user_login":"bob","user_name":"Bob","text":"sorry","created_at":"2026-12-16T01:00:00Z"},
+        {"id":"r2","user_login":"amy","text":"please"}]});
+    let one = json!({"requests":[{"id":"r2","user_login":"amy","text":"please"}]});
+    let f = Fake::new(vec![
+        Ok((200, two)),
+        Ok((200, json!({"success": true}))),
+        Ok((200, one)),
+        Ok((200, json!({"success": true}))),
+        Ok((200, json!({"requests": []}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/unbanrequests");
+    let t = shown(&mut a);
+    assert!(t.contains("Bob: sorry") && t.contains("2026-12-16"), "{t}");
+    press(&mut a, Char('y'));
+    assert!(shown(&mut a).contains("let Bob back in? y/n"));
+    press(&mut a, Char('y'));
+    let t = shown(&mut a);
+    assert!(t.contains("approved") && !t.contains("Bob: sorry"), "{t}");
+    press(&mut a, Char('x'));
+    type_in(&mut a, "not yet");
+    press(&mut a, Enter);
+    shown(&mut a);
+    let s = seen(&f);
+    assert!(s[0]
+        .1
+        .ends_with("/api/cli/mod/unban-requests?channel=room&status=pending"));
+    assert!(s[1].1.ends_with("/api/cli/mod/unban-requests/resolve"));
+    assert_eq!(
+        s[1].2,
+        Some(json!({"channel":"room","id":"r1","status":"approved"}))
+    );
+    assert_eq!(
+        s[3].2,
+        Some(json!({"channel":"room","id":"r2","status":"denied","resolution_text":"not yet"}))
+    );
+}
+
+#[test]
+fn chatters_list_the_room_and_say_when_it_is_cut() {
+    let f = Fake::new(vec![Ok((
+        200,
+        json!({"total":3,"chatters":[{"user_id":"1","user_login":"amy"},{"user_id":"2","user_login":"bob"}]}),
+    ))]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/chatters");
+    let t = shown(&mut a);
+    assert!(
+        t.contains("room · 3") && t.contains("amy") && t.contains("bob"),
+        "{t}"
+    );
+}
+
+#[test]
+fn a_list_that_cannot_be_read_says_why_and_a_kick_tab_opens_none() {
+    let f = Fake::new(vec![Ok((
+        403,
+        json!({"error_code":"scope_missing","scope":"modpanel"}),
+    ))]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/chatters");
+    let t = shown(&mut a);
+    assert!(t.contains("log in again"), "{t}");
+    let mut k = live(Platform::Kick, Some(&f));
+    open_list(&mut k, "/blocked");
+    assert!(k.panel.open.is_none());
+}
+
+#[test]
+fn automod_says_its_level_and_sets_one_from_zero_to_four() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"overall_level": 2}))),
+        Ok((200, json!({"overall_level": null, "swearing": 3}))),
+        Ok((200, json!({"overall_level": 4}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(typed(&mut a, "/automod"), "automod level 2 of 4 in room");
+    assert_eq!(
+        typed(&mut a, "/automod"),
+        "automod in room is set by category, not one level"
+    );
+    assert_eq!(typed(&mut a, "/automod 4"), "automod level 4 of 4 in room");
+    let s = seen(&f);
+    assert!(s[0]
+        .1
+        .ends_with("/api/cli/mod/automod-settings?channel=room"));
+    assert_eq!(
+        (s[2].0.as_str(), s[2].2.clone()),
+        ("PUT", Some(json!({"channel":"room","overall_level":4})))
+    );
+}

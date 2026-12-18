@@ -3,13 +3,16 @@
 //! is the wiring: which room, who is logged in, what is said when it lands. every call runs off the
 //! screen's thread and its words come back as a note, as a ban's do.
 
+mod listnet;
 mod net;
+pub(crate) mod screen;
+pub(crate) mod state;
 mod words;
 
 #[cfg(test)]
 mod tests;
 
-use crate::app::{App, Feed};
+use crate::app::{App, Feed, InputMode};
 use crate::hsauth;
 use heatsync_core::i18n::tr;
 use heatsync_core::modpanel::Cmd;
@@ -44,6 +47,12 @@ pub(crate) fn run(app: &mut App, parsed: Result<Cmd, String>) {
         return;
     };
     app.line.accept();
+    if let Cmd::Screen(kind) = cmd {
+        app.status = None;
+        app.panel.start(kind, name, client);
+        app.mode = InputMode::Panel;
+        return;
+    }
     app.status = Some(tr("input.status_working").into());
     let chan = name.clone();
     hsauth::spawn_note(
@@ -53,4 +62,23 @@ pub(crate) fn run(app: &mut App, parsed: Result<Cmd, String>) {
         name,
         move || client.panel_cmd(&chan, &cmd),
     );
+}
+
+/// a key on the open list.
+pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
+    use screen::Act;
+    let half = (app.view_h.get() as usize / 2).max(1);
+    let Some(s) = &mut app.panel.open else {
+        app.mode = InputMode::Normal;
+        return;
+    };
+    match s.key(k, half) {
+        Act::None => {}
+        Act::Close => {
+            app.panel.open = None;
+            app.mode = InputMode::Normal;
+        }
+        Act::Refresh => app.panel.refresh(),
+        Act::Run(op) => app.panel.run(op),
+    }
 }

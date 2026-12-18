@@ -1,0 +1,93 @@
+//! the open panel list and its way back from the threads that fill it. a read or a change runs
+//! off the screen's thread and lands through [`State::drain`], once per tick. an answer that
+//! belongs to a list that has since been closed or opened again is dropped.
+
+use std::sync::mpsc::{channel, Receiver, Sender};
+
+use super::screen::{Op, Screen};
+use crate::hsauth::Client;
+use heatsync_core::modpanel::lists::Listing;
+use heatsync_core::modpanel::Screen as Kind;
+
+enum Msg {
+    Rows(u64, Result<Listing, String>),
+    Said(u64, Result<String, String>),
+}
+
+pub(crate) struct State {
+    pub(crate) open: Option<Screen>,
+    who: Option<Client>,
+    tx: Sender<Msg>,
+    rx: Receiver<Msg>,
+    /// which opening the answers belong to.
+    gen: u64,
+}
+
+impl Default for State {
+    fn default() -> State {
+        let (tx, rx) = channel();
+        State {
+            open: None,
+            who: None,
+            tx,
+            rx,
+            gen: 0,
+        }
+    }
+}
+
+impl State {
+    /// show the list (loading) and read it off-thread.
+    pub(crate) fn start(&mut self, kind: Kind, chan: String, client: Client) {
+        self.gen += 1;
+        self.open = Some(Screen::new(kind, chan));
+        self.who = Some(client);
+        self.refresh();
+    }
+
+    /// read the open list again.
+    pub(crate) fn refresh(&mut self) {
+        let (Some(s), Some(c)) = (&mut self.open, self.who.clone()) else {
+            return;
+        };
+        s.busy();
+        let (tx, gen, kind, chan) = (self.tx.clone(), self.gen, s.kind, s.chan.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(Msg::Rows(gen, c.panel_list(kind, &chan)));
+        });
+    }
+
+    /// make one change, then read the list again.
+    pub(crate) fn run(&mut self, op: Op) {
+        let (Some(s), Some(c)) = (&mut self.open, self.who.clone()) else {
+            return;
+        };
+        s.busy();
+        let (tx, gen, kind, chan) = (self.tx.clone(), self.gen, s.kind, s.chan.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(Msg::Said(gen, c.panel_op(&chan, &op)));
+            let _ = tx.send(Msg::Rows(gen, c.panel_list(kind, &chan)));
+        });
+    }
+
+    /// land what the threads found; true when the screen changed.
+    pub(crate) fn drain(&mut self) -> bool {
+        let mut changed = false;
+        while let Ok(m) = self.rx.try_recv() {
+            let (gen, s) = match (&m, &mut self.open) {
+                (Msg::Rows(g, _) | Msg::Said(g, _), Some(s)) => (*g, s),
+                _ => continue,
+            };
+            if gen != self.gen {
+                continue;
+            }
+            changed = true;
+            match m {
+                Msg::Rows(_, got) => s.set(got),
+                Msg::Said(_, Ok(text)) => s.said(true, text),
+                Msg::Said(_, Err(text)) => s.said(false, text),
+            }
+        }
+        changed
+    }
+}
