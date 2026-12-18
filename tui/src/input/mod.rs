@@ -51,7 +51,7 @@ pub(crate) fn handle_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     crate::pager::left(app, from);
     // the demo keeps no history: its sent lines are not the person's
     if app.line.history_rev() != rev && matches!(app.feed, Feed::Live { .. }) {
-        crate::config::save_history(app.line.history());
+        crate::config::save_history_later(app.line.history());
     }
     flow
 }

@@ -30,6 +30,8 @@ fn saving() -> (App, std::path::PathBuf) {
 }
 
 fn file_in(dir: &std::path::Path) -> String {
+    // saves are written by their own thread: what a key did is on the disk once that thread is empty
+    crate::saver::flush();
     std::fs::read_to_string(dir.join("config")).unwrap_or_default()
 }
 
@@ -585,4 +587,26 @@ fn ctrl_chords_do_nothing_here() {
         (a.mode, a.zebra, on(&a)),
         (InputMode::Settings, before, "zebra")
     );
+}
+
+#[test]
+fn a_save_stuck_on_the_disk_never_holds_a_key() {
+    use std::time::Duration;
+    let (mut a, dir) = saving();
+    // the disk stops answering: every write under the settings folder waits
+    let stuck = crate::saver::stall::disk(&dir);
+    let t = Instant::now();
+    press(&mut a, KeyCode::Char('t'));
+    press(&mut a, KeyCode::Char('H'));
+    press(&mut a, KeyCode::Char('t'));
+    assert!(
+        t.elapsed() < Duration::from_secs(2),
+        "a key waited for the disk: {:?}",
+        t.elapsed()
+    );
+    assert!(!a.stamps && a.twelve, "the keys still did their work");
+    // the disk answers again: the last save lands, nothing is lost
+    drop(stuck);
+    assert!(file_in(&dir).contains("timestamp_format=12h"));
+    let _ = std::fs::remove_dir_all(dir);
 }
