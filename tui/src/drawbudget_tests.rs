@@ -89,7 +89,7 @@ fn pick(left: usize) -> (bool, usize) {
     let mut b = budget(mode);
     assert!(b.take(TMUX - left));
     let mut t = Terminal::new(TestBackend::new(30, 1)).unwrap();
-    t.draw(|f| draw_pick(f, f.area(), &p, &set, mode, &mut b))
+    t.draw(|f| draw_pick(f, f.area(), &p, &set, mode, &mut b, &|_| None))
         .unwrap();
     let pictured = t.backend().buffer()[(1, 0)].symbol() == "\u{a0}";
     let mut rest = 0;

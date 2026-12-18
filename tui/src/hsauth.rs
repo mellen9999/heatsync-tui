@@ -387,6 +387,9 @@ pub fn poll_once(t: &dyn Transport, base: &str, device_code: &str) -> Poll {
 
 // ---- the signed-in client -------------------------------------------------
 
+/// what `/api/cli/settings` says that the terminal reads: the flags it has an equal of, and the pinned emotes.
+pub type AcctSettings = (Vec<(&'static str, bool)>, Vec<heatsync_core::emote::Emote>);
+
 /// cheap to clone; every send/mod call runs on its own thread with a clone.
 #[derive(Clone)]
 pub struct Client {
@@ -668,13 +671,16 @@ impl Client {
         self.mute_answer(self.call("DELETE", &path, None), true)
     }
 
-    /// the account's synced settings the terminal has an equal of (`/api/cli/settings`, read-only). a server
-    /// that does not have the route yet, or a login that may not read it, has none: that is nothing to
-    /// apply, never an error.
-    pub fn settings(&self) -> Result<Vec<(&'static str, bool)>, String> {
+    /// the account's synced settings the terminal has an equal of, and the emotes it pinned
+    /// (`/api/cli/settings`, read-only). a server that does not have the route yet, or a login that may not
+    /// read it, has none: that is nothing to apply, never an error.
+    pub fn settings(&self) -> Result<AcctSettings, String> {
         match self.call("GET", "/api/cli/settings", None)? {
-            (200, v) => Ok(crate::acctset::read(&v)),
-            (403 | 404, _) => Ok(Vec::new()),
+            (200, v) => Ok((
+                crate::acctset::read(&v),
+                heatsync_core::favorites::from_account(&v),
+            )),
+            (403 | 404, _) => Ok((Vec::new(), Vec::new())),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }

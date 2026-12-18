@@ -1985,3 +1985,5 @@ mod modcmdtests;
 mod seasonask_tests;
 #[path = "../sendfan_tests.rs"]
 mod sendfan_tests;
+#[path = "../shelf_tests.rs"]
+mod shelf_tests;

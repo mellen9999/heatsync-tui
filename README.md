@@ -148,6 +148,12 @@ while you write, tab completes an emote or a name. it also looks the word up in 
 
 type a colon and a name, like :skull, and the emoji of that name join the list after the emotes (an exact name puts it first), and tab or enter puts the emoji in the box. the names are the site's, kept in the app: nothing is asked over the network.
 
+/emotes opens the list of what you can use here, no login needed: what you pinned, the last 24 you sent, yours, this room's, then the globals of each provider. j and k move, enter puts the emote in the box, f pins or unpins it, / filters.
+
+the letter after a name says who sees it when it is sent here: H heatsync users, 7 B F that addon's users, T K Y that platform's viewers, none everyone. tab's list wears the same letters.
+
+pins from your heatsync account show too (a terminal login can read them, not change them). the ones you pin here, and your last sends, stay in two small files next to the config and go nowhere.
+
 the box takes a shell's line keys (ctrl-w, ctrl-u, ctrl-k, ctrl-a, ctrl-e), and up and down bring back the lines you sent.
 
 ctrl-z suspends to the shell and fg brings it back (not on windows); ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.
@@ -168,7 +174,7 @@ two logins. have one, both or neither. neither = read-only.
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
-it adds what needs an account: sending to youtube, twitch mod tools, dms and whispers, and your follows, mutes and no-pings kept in step with the site. your blocks and ten of your site settings are read from the account, not written back. on the approve page you tick what the terminal may do:
+it adds what needs an account: sending to youtube, twitch mod tools, dms and whispers, and your follows, mutes and no-pings kept in step with the site. your blocks, your pinned emotes and ten of your site settings are read from the account, not written back. on the approve page you tick what the terminal may do:
 
 - chat — always on
 - **mod** — ban, timeout, delete, in twitch rooms

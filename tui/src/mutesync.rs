@@ -29,6 +29,8 @@ pub(crate) enum Msg {
     PulledSettings(Vec<(&'static str, bool)>),
     /// the account's settings read again while running: only what it moved is taken in.
     MovedSettings(Vec<(&'static str, bool)>),
+    /// the emotes the account pinned (its whole list, every pull).
+    PulledFavorites(Vec<heatsync_core::emote::Emote>),
     /// words for the status line.
     Said(String),
     /// the saved login is dead.
@@ -163,8 +165,11 @@ pub(crate) fn pull_settings(app: &App) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
     std::thread::spawn(move || match client.settings() {
-        Ok(set) if !set.is_empty() => {
-            let _ = out.send(Msg::MovedSettings(set));
+        Ok((set, favs)) => {
+            if !set.is_empty() {
+                let _ = out.send(Msg::MovedSettings(set));
+            }
+            let _ = out.send(Msg::PulledFavorites(favs));
         }
         Err(why) if hsauth::is_logged_out(&why) => {
             client.forget();
@@ -223,12 +228,15 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
         }
         // the account's settings: same rules, an older server has none and says nothing about it
         match client.settings() {
-            Ok(set) if !set.is_empty() => {
-                let _ = out.send(if live {
-                    Msg::MovedSettings(set)
-                } else {
-                    Msg::PulledSettings(set)
-                });
+            Ok((set, favs)) => {
+                if !set.is_empty() {
+                    let _ = out.send(if live {
+                        Msg::MovedSettings(set)
+                    } else {
+                        Msg::PulledSettings(set)
+                    });
+                }
+                let _ = out.send(Msg::PulledFavorites(favs));
             }
             Err(why) if hsauth::is_logged_out(&why) => {
                 client.forget();
@@ -296,6 +304,7 @@ pub(crate) fn drain(app: &mut App) {
                 let set = crate::acctset::moved(&app.special.acct, set);
                 crate::acctset::apply(app, set);
             }
+            Msg::PulledFavorites(list) => app.shelf.account = list,
             Msg::Said(s) => app.status = Some(s),
             Msg::LoggedOut => app.hs = None,
         }

@@ -921,6 +921,7 @@ pub(crate) mod tests {
             hist_rx,
             picker: None,
             emote_list: crate::emotelist::State::new(),
+            shelf: crate::shelf::State::default(),
             refresh: crate::refresh::State::new(),
             pick_cache: picker::Cache(None),
             pick_tx,

@@ -181,6 +181,8 @@ pub(crate) struct App {
     pub(crate) pick_inflight: bool,
     /// `/emotes`: the open list and its fetch.
     pub(crate) emote_list: crate::emotelist::State,
+    /// the emotes pinned and the last ones sent (the emote list's own memory)
+    pub(crate) shelf: crate::shelf::State,
     /// keeps open rooms' channel emotes current (reconnect, timer, `/emotes refresh`).
     pub(crate) refresh: crate::refresh::State,
     /// name paints + heatsync name colors, by sender id.

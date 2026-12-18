@@ -1,71 +1,98 @@
-//! `/emotes`: your own heatsync emotes in a scrollable list, the same shape as
-//! the channel picker. j/k move, ctrl-d/ctrl-u half pages, g/G ends, `/` filters
-//! by name, esc or q closes. the fetch runs on a thread and lands through
-//! [`State`], drained once per tick; nothing here touches the network.
+//! `/emotes`: the emotes you can use here, in the law's order with nothing typed: what you pinned, what you
+//! sent last, yours, this room's, then the globals of each provider (`heatsync_core::emote::EmoteSet::browse`).
+//! j/k move, ctrl-d/ctrl-u half pages, g/G ends, `/` filters by name, enter puts the emote in the box, `f`
+//! pins or unpins it, esc or q closes. the letter after a name says who sees it when it is sent in this room
+//! (`H` heatsync users, `7` `B` `F` that addon's users, `T` `K` `Y` that platform's viewers, none = everyone).
+//! it reads what the app already holds; nothing here touches the network.
 
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::collections::HashSet;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::text::{Line, Span};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-use crate::inventory::Slot;
 use crate::palette;
+use heatsync_core::emote::{Emote, Row, Section, Shelf};
 use heatsync_core::i18n::{tr, trf};
-
-pub type Fetched = Result<Vec<Slot>, String>;
+use heatsync_core::law::key_of;
 
 pub enum Action {
     None,
     Close,
+    /// enter: this emote goes in the box.
+    Put(Emote),
+    /// `f`: pin it, or take it off.
+    Pin(Emote),
 }
 
 #[derive(Default)]
 pub struct EmoteList {
-    rows: Vec<Slot>,
+    sections: Vec<Section>,
+    /// the keys of what is pinned, for the `*`.
+    pinned: HashSet<String>,
     cursor: usize,
     filter: String,
     /// typing after `/`: keys edit the filter instead of moving.
     typing: bool,
-    loading: bool,
-    error: Option<String>,
 }
 
 impl EmoteList {
-    fn new() -> EmoteList {
+    pub fn new(sections: Vec<Section>, pinned: HashSet<String>) -> EmoteList {
         EmoteList {
-            loading: true,
+            sections,
+            pinned,
             ..EmoteList::default()
         }
     }
 
-    pub fn set(&mut self, f: Fetched) {
-        self.loading = false;
-        match f {
-            Ok(rows) => {
-                self.rows = rows;
-                self.error = None;
-            }
-            Err(e) => self.error = Some(e),
+    /// the list again after a pin: the cursor stays on the emote it was on (or the nearest row).
+    pub fn replace(&mut self, sections: Vec<Section>, pinned: HashSet<String>) {
+        let on = self.current().map(key_of);
+        self.sections = sections;
+        self.pinned = pinned;
+        if let Some(at) =
+            on.and_then(|k| self.rows().iter().position(|(_, r)| key_of(&r.emote) == k))
+        {
+            self.cursor = at;
         }
         self.clamp();
     }
 
-    /// rows passing the filter (case-insensitive substring on the name).
-    pub fn visible(&self) -> Vec<&Slot> {
+    /// the rows passing the filter (case-insensitive substring on the name), each with its section.
+    fn rows(&self) -> Vec<(usize, &Row)> {
         let q = self.filter.trim().to_lowercase();
-        self.rows
+        self.sections
             .iter()
-            .filter(|s| q.is_empty() || s.name.to_lowercase().contains(&q))
+            .enumerate()
+            .flat_map(|(i, s)| s.rows.iter().map(move |r| (i, r)))
+            .filter(|(_, r)| q.is_empty() || r.emote.name.to_lowercase().contains(&q))
             .collect()
     }
 
+    pub fn len(&self) -> usize {
+        self.rows().len()
+    }
+
+    /// how many emotes the list holds: one that sits in two sections (a pin, a recent) counts once.
+    fn total(&self) -> usize {
+        self.sections
+            .iter()
+            .flat_map(|s| &s.rows)
+            .map(|r| key_of(&r.emote))
+            .collect::<HashSet<_>>()
+            .len()
+    }
+
+    fn current(&self) -> Option<&Emote> {
+        self.rows().get(self.cursor).map(|(_, r)| &r.emote)
+    }
+
     fn clamp(&mut self) {
-        self.cursor = self.cursor.min(self.visible().len().saturating_sub(1));
+        self.cursor = self.cursor.min(self.len().saturating_sub(1));
     }
 
     fn step(&mut self, delta: isize) {
-        let n = self.visible().len();
+        let n = self.len();
         if n > 0 {
             self.cursor = self.cursor.saturating_add_signed(delta).min(n - 1);
         }
@@ -90,7 +117,7 @@ impl EmoteList {
             self.cursor = 0;
             return Action::None;
         }
-        let end = self.visible().len().saturating_sub(1);
+        let end = self.len().saturating_sub(1);
         match k.code {
             KeyCode::Esc if !self.filter.is_empty() => {
                 self.filter.clear();
@@ -104,23 +131,30 @@ impl EmoteList {
             KeyCode::Char('g') | KeyCode::Home => self.cursor = 0,
             KeyCode::Char('G') | KeyCode::End => self.cursor = end,
             KeyCode::Char('/') => self.typing = true,
+            KeyCode::Enter => {
+                if let Some(e) = self.current() {
+                    return Action::Put(e.clone());
+                }
+            }
+            KeyCode::Char('f') => {
+                if let Some(e) = self.current() {
+                    return Action::Pin(e.clone());
+                }
+            }
             _ => {}
         }
         Action::None
     }
 
-    /// the header line + as many rows as fit in `h`, scrolled to keep the
-    /// cursor on screen; the cursor row is reversed.
+    /// the header line, then as many lines as fit in `h`: a heading before each section's rows, scrolled to
+    /// keep the cursor row on screen. the cursor row is reversed.
     pub fn lines(&self, w: u16, h: u16) -> Vec<Line<'static>> {
         let w = w as usize;
-        let n = self.visible().len();
+        let rows = self.rows();
         let mut head = vec![Span::styled(
             format!(
                 " {} ",
-                trf(
-                    "inventory.list_head",
-                    &[("n", &self.rows.len().to_string())]
-                )
+                trf("emotes.list_head", &[("n", &self.total().to_string())])
             ),
             palette::TAG,
         )];
@@ -131,57 +165,74 @@ impl EmoteList {
                 head.push(Span::styled("\u{2588}", palette::TEXT));
             }
         }
-        if self.loading {
-            head.push(Span::styled(
-                format!("   {}", tr("inventory.loading")),
-                palette::DIM,
-            ));
-        }
         let mut out = vec![Line::from(head)];
-        if let Some(e) = &self.error {
-            out.push(Line::from(Span::styled(format!(" {e}"), palette::WARN)));
-        }
-        if n == 0 && !self.loading && self.error.is_none() {
-            let msg = if self.rows.is_empty() {
-                tr("inventory.list_empty")
+        if rows.is_empty() {
+            let msg = if self.total() == 0 {
+                tr("emotes.list_empty")
             } else {
                 tr("inventory.list_no_match")
             };
             out.push(Line::from(Span::styled(format!(" {msg}"), palette::DIM)));
+            return out;
+        }
+        // every line of the body, and the line the cursor row sits on
+        let mut body: Vec<Line<'static>> = Vec::new();
+        let mut at = 0;
+        let mut last = usize::MAX;
+        for (i, (sec, r)) in rows.iter().enumerate() {
+            if *sec != last {
+                last = *sec;
+                let n = rows.iter().filter(|(s, _)| s == sec).count();
+                body.push(heading(&self.sections[*sec].shelf, n));
+            }
+            if i == self.cursor {
+                at = body.len();
+            }
+            body.push(row(
+                r,
+                self.pinned.contains(&key_of(&r.emote)),
+                w,
+                i == self.cursor,
+            ));
         }
         let room = (h as usize).saturating_sub(out.len());
-        let start = if self.cursor < room {
-            0
-        } else {
-            self.cursor + 1 - room
-        };
-        for (i, s) in self
-            .visible()
-            .into_iter()
-            .enumerate()
-            .skip(start)
-            .take(room)
-        {
-            out.push(row(s, w, i == self.cursor));
-        }
+        let start = if at < room { 0 } else { at + 1 - room };
+        out.extend(body.into_iter().skip(start).take(room));
         out
     }
 }
 
-fn row(s: &Slot, w: usize, selected: bool) -> Line<'static> {
+fn heading(shelf: &Shelf, n: usize) -> Line<'static> {
+    let name = match shelf {
+        Shelf::Favorites => tr("emotes.sec_favorites").to_string(),
+        Shelf::Recent => tr("emotes.sec_recent").to_string(),
+        Shelf::Yours => tr("emotes.sec_yours").to_string(),
+        Shelf::Room => tr("emotes.sec_room").to_string(),
+        Shelf::Global(p) => trf("emotes.sec_global", &[("provider", p)]),
+    };
+    Line::from(Span::styled(format!(" {name} ({n})"), palette::HEAD))
+}
+
+fn row(r: &Row, pinned: bool, w: usize, selected: bool) -> Line<'static> {
     const NAME_W: usize = 28;
     // cut by what the terminal shows (a wide character is two cells), not by count
     let mut name = String::new();
-    for c in s.name.chars() {
+    for c in r.emote.name.chars() {
         if name.width() + c.width().unwrap_or(0) > NAME_W {
             break;
         }
         name.push(c);
     }
     let pad = NAME_W.saturating_sub(name.width());
-    let head = format!(" {name}{}  ", " ".repeat(pad));
+    let head = format!(
+        " {}{name}{}  {}  ",
+        if pinned { '*' } else { ' ' },
+        " ".repeat(pad),
+        r.mark.unwrap_or(' ')
+    );
+    let provider: String = r.emote.provider.chars().take(16).collect();
     if selected {
-        let line = format!("{head}{}", s.source);
+        let line = format!("{head}{provider}");
         let fill = w.saturating_sub(line.width());
         return Line::from(Span::styled(
             format!("{line}{}", " ".repeat(fill)),
@@ -190,66 +241,56 @@ fn row(s: &Slot, w: usize, selected: bool) -> Line<'static> {
     }
     Line::from(vec![
         Span::styled(head, palette::TEXT),
-        Span::styled(s.source.clone(), palette::DIM),
+        Span::styled(provider, palette::DIM),
     ])
 }
 
-/// the open list (if any) and the thread's way back.
+/// the open list (if any).
+#[derive(Default)]
 pub struct State {
     pub open: Option<EmoteList>,
-    tx: Sender<(u64, Fetched)>,
-    rx: Receiver<(u64, Fetched)>,
-    /// which `start` the open list is waiting on: an older, slower fetch that
-    /// lands after a newer one is stale and dropped.
-    gen: u64,
 }
 
 impl State {
     pub fn new() -> State {
-        let (tx, rx) = channel();
-        State {
-            open: None,
-            tx,
-            rx,
-            gen: 0,
-        }
-    }
-
-    /// show the list (loading) and fetch it off-thread. a second `/emotes`
-    /// while one is open just fetches again.
-    pub fn start(&mut self, fetch: impl FnOnce() -> Fetched + Send + 'static) {
-        self.open = Some(EmoteList::new());
-        self.gen += 1;
-        let (tx, gen) = (self.tx.clone(), self.gen);
-        std::thread::spawn(move || {
-            let _ = tx.send((gen, fetch()));
-        });
-    }
-
-    /// land finished fetches into the open list; one that arrives after the
-    /// list closed is dropped.
-    pub fn drain(&mut self) {
-        while let Ok((gen, f)) = self.rx.try_recv() {
-            if gen != self.gen {
-                continue;
-            }
-            if let Some(l) = &mut self.open {
-                l.set(f);
-            }
-        }
+        State::default()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use heatsync_core::emote::msg_ref;
 
-    fn slot(i: u32, n: &str) -> Slot {
-        Slot {
-            slot: i,
-            name: n.into(),
-            source: "7tv".into(),
+    fn em(name: &str, provider: &str) -> Emote {
+        let mut e = msg_ref(
+            name,
+            &format!("https://cdn.example/{provider}/{name}.webp"),
+            provider,
+            false,
+        )
+        .unwrap();
+        e.id = name.into();
+        e
+    }
+
+    fn sec(shelf: Shelf, names: &[&str]) -> Section {
+        Section {
+            shelf,
+            rows: names
+                .iter()
+                .map(|n| Row {
+                    emote: em(n, "7tv"),
+                    mark: Some('7'),
+                })
+                .collect(),
         }
+    }
+
+    fn list(n: u32) -> EmoteList {
+        let names: Vec<String> = (0..n).map(|i| format!("emote{i}")).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        EmoteList::new(vec![sec(Shelf::Room, &refs)], HashSet::new())
     }
 
     fn key(c: KeyCode) -> KeyEvent {
@@ -260,14 +301,12 @@ mod tests {
         KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL)
     }
 
-    fn list(n: u32) -> EmoteList {
-        let mut l = EmoteList::new();
-        l.set(Ok((0..n).map(|i| slot(i, &format!("emote{i}"))).collect()));
-        l
-    }
-
     fn text(l: &Line) -> String {
         l.spans.iter().map(|s| s.content.as_ref()).collect()
+    }
+
+    fn names(l: &EmoteList) -> Vec<String> {
+        l.rows().iter().map(|(_, r)| r.emote.name.clone()).collect()
     }
 
     #[test]
@@ -299,41 +338,113 @@ mod tests {
         l.key(key(KeyCode::Char('/')), 5);
         l.key(key(KeyCode::Char('2')), 5);
         l.key(key(KeyCode::Enter), 5);
-        assert_eq!(l.visible().len(), 1);
+        assert_eq!(l.len(), 1);
         assert!(matches!(l.key(key(KeyCode::Esc), 5), Action::None));
-        assert_eq!(l.visible().len(), 3);
+        assert_eq!(l.len(), 3);
         assert!(matches!(l.key(key(KeyCode::Esc), 5), Action::Close));
     }
 
     #[test]
     fn slash_filters_by_name_and_j_k_are_letters_while_typing() {
-        let mut l = EmoteList::new();
-        l.set(Ok(vec![slot(1, "Kappa"), slot(2, "jk"), slot(3, "Pog")]));
+        let mut l = EmoteList::new(
+            vec![sec(Shelf::Room, &["Kappa", "jk", "Pog"])],
+            HashSet::new(),
+        );
         l.key(key(KeyCode::Char('/')), 5);
         l.key(key(KeyCode::Char('k')), 5);
-        assert_eq!(
-            l.visible()
-                .iter()
-                .map(|s| s.name.as_str())
-                .collect::<Vec<_>>(),
-            ["Kappa", "jk"]
-        );
+        assert_eq!(names(&l), ["Kappa", "jk"]);
         // `j` typed while filtering is a letter, not a move: "kj" matches nothing
         l.key(key(KeyCode::Char('j')), 5);
-        assert!(l.visible().is_empty());
+        assert!(names(&l).is_empty());
         l.key(key(KeyCode::Backspace), 5);
         l.key(key(KeyCode::Backspace), 5);
         l.key(key(KeyCode::Char('j')), 5);
         l.key(key(KeyCode::Char('k')), 5);
-        assert_eq!(
-            l.visible()
-                .iter()
-                .map(|s| s.name.as_str())
-                .collect::<Vec<_>>(),
-            ["jk"]
-        );
+        assert_eq!(names(&l), ["jk"]);
         l.key(key(KeyCode::Esc), 5);
-        assert_eq!(l.visible().len(), 3);
+        assert_eq!(l.len(), 3);
+    }
+
+    #[test]
+    fn sections_come_with_headings_and_an_empty_one_after_a_filter_has_none() {
+        let l = EmoteList::new(
+            vec![
+                sec(Shelf::Favorites, &["Fav"]),
+                sec(Shelf::Room, &["RoomA", "RoomB"]),
+                sec(Shelf::Global("bttv".into()), &["GlobA"]),
+            ],
+            HashSet::new(),
+        );
+        let lines: Vec<String> = l.lines(60, 20).iter().map(text).collect();
+        assert!(lines[0].contains("emotes (4)"), "{lines:?}");
+        assert!(lines[1].contains("favorites (1)"));
+        assert!(lines[2].contains("Fav"));
+        assert!(lines[3].contains("this room (2)"));
+        assert!(lines[6].contains("globals · bttv (1)"), "{lines:?}");
+        let mut f = l;
+        f.key(key(KeyCode::Char('/')), 5);
+        for c in "globa".chars() {
+            f.key(key(KeyCode::Char(c)), 5);
+        }
+        let lines: Vec<String> = f.lines(60, 20).iter().map(text).collect();
+        assert_eq!(
+            lines.len(),
+            3,
+            "a heading with no row left is not drawn: {lines:?}"
+        );
+        assert!(lines[1].contains("globals"));
+    }
+
+    #[test]
+    fn the_count_is_of_emotes_not_of_rows() {
+        let l = EmoteList::new(
+            vec![sec(Shelf::Favorites, &["A"]), sec(Shelf::Room, &["A", "B"])],
+            HashSet::new(),
+        );
+        assert!(text(&l.lines(60, 5)[0]).contains("emotes (2)"));
+    }
+
+    #[test]
+    fn a_row_says_its_mark_its_pin_and_its_provider() {
+        let mut l = list(2);
+        l.pinned.insert(key_of(&em("emote1", "7tv")));
+        let lines: Vec<String> = l.lines(60, 10).iter().map(text).collect();
+        assert!(lines[2].starts_with("  emote0"), "{:?}", lines[2]);
+        assert!(lines[2].contains("  7  7tv"), "{:?}", lines[2]);
+        assert!(lines[3].starts_with(" *emote1"), "{:?}", lines[3]);
+    }
+
+    #[test]
+    fn enter_puts_and_f_pins_the_row_under_the_cursor() {
+        let mut l = list(3);
+        l.key(key(KeyCode::Char('j')), 5);
+        match l.key(key(KeyCode::Enter), 5) {
+            Action::Put(e) => assert_eq!(e.name, "emote1"),
+            _ => panic!("enter puts"),
+        }
+        match l.key(key(KeyCode::Char('f')), 5) {
+            Action::Pin(e) => assert_eq!(e.name, "emote1"),
+            _ => panic!("f pins"),
+        }
+        let mut none = EmoteList::default();
+        assert!(matches!(none.key(key(KeyCode::Enter), 5), Action::None));
+        assert!(matches!(none.key(key(KeyCode::Char('f')), 5), Action::None));
+    }
+
+    #[test]
+    fn a_rebuilt_list_keeps_the_cursor_on_its_emote() {
+        let mut l = EmoteList::new(vec![sec(Shelf::Room, &["A", "B", "C"])], HashSet::new());
+        l.key(key(KeyCode::Char('j')), 5);
+        l.key(key(KeyCode::Char('j')), 5);
+        assert_eq!(l.current().unwrap().name, "C");
+        l.replace(
+            vec![
+                sec(Shelf::Favorites, &["C"]),
+                sec(Shelf::Room, &["A", "B", "C"]),
+            ],
+            HashSet::new(),
+        );
+        assert_eq!(l.current().unwrap().name, "C");
     }
 
     #[test]
@@ -344,7 +455,7 @@ mod tests {
         }
         let lines = l.lines(60, 10);
         assert!(lines.len() <= 10);
-        assert!(text(&lines[0]).contains("your emotes (50)"));
+        assert!(text(&lines[0]).contains("emotes (50)"));
         let last = lines.last().unwrap();
         assert!(text(last).contains("emote30"), "{}", text(last));
         assert!(last.spans[0]
@@ -354,61 +465,24 @@ mod tests {
     }
 
     #[test]
-    fn empty_loading_and_errors_are_said() {
-        let mut l = EmoteList::new();
-        assert!(text(&l.lines(60, 5)[0]).contains("loading"));
-        l.set(Ok(vec![]));
-        assert!(text(&l.lines(60, 5)[1]).contains("none yet"));
-        l.set(Err("can't reach heatsync".into()));
-        assert!(text(&l.lines(60, 5)[1]).contains("can't reach heatsync"));
-        // a failed refresh keeps what was already shown
+    fn nothing_here_and_no_match_are_said() {
+        let l = EmoteList::default();
+        assert!(text(&l.lines(60, 5)[1]).contains("no emotes"));
         let mut l = list(2);
-        l.set(Err("x".into()));
-        assert_eq!(l.rows.len(), 2);
-    }
-
-    #[test]
-    fn a_fetch_lands_in_the_open_list_and_a_late_one_is_dropped() {
-        let mut st = State::new();
-        st.start(|| Ok(vec![slot(1, "a")]));
-        for _ in 0..200 {
-            st.drain();
-            if !st.open.as_ref().unwrap().loading {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        assert_eq!(st.open.as_ref().unwrap().rows.len(), 1);
-        st.open = None;
-        st.tx.send((st.gen, Ok(vec![slot(2, "b")]))).unwrap();
-        st.drain();
-        assert!(st.open.is_none());
-    }
-
-    #[test]
-    fn an_older_fetch_landing_late_does_not_overwrite_a_newer_one() {
-        let mut st = State::new();
-        st.start(|| Ok(vec![slot(1, "old")]));
-        let first = st.gen;
-        st.start(|| Ok(vec![slot(2, "new")]));
-        for _ in 0..200 {
-            st.drain();
-            if !st.open.as_ref().unwrap().loading {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        // the first, slow answer arrives after the second
-        st.tx.send((first, Ok(vec![slot(1, "old")]))).unwrap();
-        st.drain();
-        assert_eq!(st.open.as_ref().unwrap().rows[0].name, "new");
+        l.key(key(KeyCode::Char('/')), 5);
+        l.key(key(KeyCode::Char('z')), 5);
+        assert!(text(&l.lines(60, 5)[1]).contains("no match"));
     }
 
     #[test]
     fn a_wide_name_is_cut_by_cells_so_the_row_never_overflows() {
         let wide = "日本語".repeat(20);
-        let r = row(&slot(1, &wide), 60, false);
-        let head: usize = r.spans[0].content.width();
-        assert_eq!(head, 1 + 28 + 2, "name column is 28 cells");
+        let r = Row {
+            emote: em(&wide, "7tv"),
+            mark: None,
+        };
+        let line = row(&r, false, 60, false);
+        let head: usize = line.spans[0].content.width();
+        assert_eq!(head, 2 + 28 + 2 + 1 + 2, "name column is 28 cells");
     }
 }

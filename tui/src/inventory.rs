@@ -151,11 +151,6 @@ impl Client {
             .map(|v| parse_slots(&v))
     }
 
-    /// your inventory, by slot.
-    pub fn emotes(&self) -> Result<Vec<Slot>, String> {
-        self.slots().map_err(|r| r.words)
-    }
-
     /// your inventory as pictures (Tab's "yours" tier).
     pub fn my_emotes(&self) -> Result<Vec<Emote>, String> {
         self.emote_call("GET", "/api/cli/emotes", None)
