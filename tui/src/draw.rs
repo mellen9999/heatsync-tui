@@ -1161,6 +1161,11 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             hint("y", "draw.h_copy_name"),
             hint("l", "draw.h_copy_link"),
             hint("esc", "draw.h_close"),
+            hint("m", "draw.h_mute"),
+            hint("B", "draw.h_block"),
+            hint("w", "draw.h_whisper"),
+            hint("T", "draw.h_timeout"),
+            hint("X", "draw.h_ban"),
         ] {
             spans.extend(pair);
         }
@@ -1383,6 +1388,8 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             hint("d", "draw.h_delete"),
             hint("b", "draw.h_block_emote"),
             hint("G", "draw.h_live"),
+            hint("m", "draw.h_mute"),
+            hint("w", "draw.h_whisper"),
         ] {
             spans.extend(pair);
         }

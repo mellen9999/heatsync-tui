@@ -84,6 +84,9 @@ pub struct Config {
     /// no name, and nothing is asked while a line is typed (`emote_search=off` stops it: tab offers the
     /// room's emotes, yours and the globals; on is the default, so only the off is written).
     pub emote_search: bool,
+    /// a ban from a key on a line or a card asks once first (`confirm_ban=off` bans at once; on is the
+    /// default, so only the off is written).
+    pub confirm_ban: bool,
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
@@ -648,6 +651,7 @@ pub(crate) fn parse(text: &str) -> Config {
         update_check: true,
         share_emotes: true,
         emote_search: true,
+        confirm_ban: true,
         readable: true,
         tab_counter: Default::default(),
         hide_bots: false,
@@ -712,6 +716,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "update_check" => cfg.update_check = flag(v).unwrap_or(cfg.update_check),
                 "share_emotes" => cfg.share_emotes = flag(v).unwrap_or(cfg.share_emotes),
                 "emote_search" => cfg.emote_search = flag(v).unwrap_or(cfg.emote_search),
+                "confirm_ban" => cfg.confirm_ban = flag(v).unwrap_or(cfg.confirm_ban),
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
@@ -988,6 +993,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.emote_search {
         out.push_str("emote_search=off\n");
+    }
+    if !cfg.confirm_ban {
+        out.push_str("confirm_ban=off\n");
     }
     if !cfg.channels.is_empty() {
         let joined = cfg
@@ -1336,6 +1344,15 @@ mod tests {
             edit_in_place(&off, &parse("zebra=on\n")),
             "# mine\nzebra=on\n"
         );
+    }
+
+    #[test]
+    fn a_ban_from_a_key_asks_unless_the_config_says_off_and_only_the_off_is_written() {
+        assert!(parse("").confirm_ban, "asks by default");
+        assert!(!parse("confirm_ban=off\n").confirm_ban);
+        assert!(parse("confirm_ban=maybe\n").confirm_ban);
+        assert!(!render(&parse("")).contains("confirm_ban"));
+        assert!(render(&parse("confirm_ban=off\n")).contains("confirm_ban=off\n"));
     }
 
     #[test]

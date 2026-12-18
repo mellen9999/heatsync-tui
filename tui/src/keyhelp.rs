@@ -31,6 +31,8 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v t", "keys.thread"),
     ("v c", "keys.card"),
     ("v Y L", "keys.copy"),
+    ("v m B w", "keys.person"),
+    ("v T X", "keys.mod_person"),
     ("v h", "keys.hide_events"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),
@@ -215,6 +217,12 @@ mod tests {
                     // the three keys of the message cursor (spelled `v c`, `v Y`, `v L`) are driven on a
                     // line and must do what the list says, not just appear in the source
                     "c" => in_the_cursor('c').0 == crate::app::InputMode::Card,
+                    // whisper opens the box with the whisper in it, ban asks before it acts
+                    "w" => in_the_cursor('w').0 == crate::app::InputMode::Insert,
+                    "X" => in_the_cursor('X')
+                        .1
+                        .as_deref()
+                        .is_some_and(|s| s.starts_with("ban bob?")),
                     "Y" => in_the_cursor('Y').1.as_deref() == Some(tr("copy.name")),
                     "L" => in_the_cursor('L').1.as_deref() == Some(tr("copy.link")),
                     "pgup" => include_str!("./input/mod.rs").contains("KeyCode::PageUp =>"),

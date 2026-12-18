@@ -10,11 +10,16 @@ use heatsync_core::Message;
 use heatsync_core::{clip, scroll, TabKind};
 
 /// the message cursor: j/k step a line, ctrl-d/u half a page, g top, G (or esc)
-/// back to live. r replies, y yanks, d deletes (mod) — on the line under it.
+/// back to live. r replies, y yanks, d deletes (mod) — on the line under it; m mutes, B blocks, w
+/// whispers its sender, T times them out and X bans them (mod).
 pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if app.channels.get(app.focus).is_none() {
         app.mode = InputMode::Normal;
         return Flow::Continue;
+    }
+    // a ban that was asked for waits on its second X: any other key is a no
+    if k.code != KeyCode::Char('X') {
+        super::lineact::withdraw(app);
     }
     let half = i64::from((app.view_h.get() / 2).max(1));
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
@@ -88,6 +93,10 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('b') => cursor_block_emote(app),
         KeyCode::Char('o') => cursor_links(app),
         KeyCode::Char('h') => crate::eventhide::run(app),
+        // the person behind the line: mute, block, whisper; a mod's timeout and ban
+        KeyCode::Char(c @ ('m' | 'B' | 'w' | 'T' | 'X')) if !ctrl => {
+            return super::lineact::cursor(app, KeyCode::Char(c));
+        }
         // a held key repeats: only the press follows
         KeyCode::Char('f') if k.kind != crossterm::event::KeyEventKind::Repeat => {
             cursor_follow(app)
@@ -192,12 +201,7 @@ fn cursor_reply(app: &mut App) {
         .and_then(|m| Some((m.id.clone()?, m.user.clone())));
     // a whispers / dm row has no message id: `r` fills in `/w <them> ` instead.
     if let Some(cmd) = cursor_line(app).and_then(talk::reply_prefill) {
-        app.reply = None;
-        app.mode = InputMode::Insert;
-        app.line.reset();
-        app.line.replace_range(0, 0, &cmd);
-        app.line.focus();
-        app.status = None;
+        super::lineact::prefill(app, &cmd);
         return;
     }
     match target {

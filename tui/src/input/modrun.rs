@@ -40,7 +40,7 @@ pub(super) fn mod_room(
 }
 
 /// the room a row was said in: its own, or (a line that names none, history) its platform's first channel here.
-pub(super) fn row_room(ch: &heatsync_core::Channel, m: &Message) -> Option<(Platform, String)> {
+pub(crate) fn row_room(ch: &heatsync_core::Channel, m: &Message) -> Option<(Platform, String)> {
     let room = match m.extra.channel.as_str() {
         "" => crate::slots::slot_of(ch, m.platform)?,
         r => r.to_string(),

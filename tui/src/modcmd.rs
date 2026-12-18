@@ -62,7 +62,7 @@ pub fn parse(line: &str, last_id_of: impl Fn(&str) -> Option<String>) -> Option<
 }
 
 /// a twitch login: letters, digits, underscore, 1..=25, optional leading @.
-fn login(s: &str) -> Option<String> {
+pub(crate) fn login(s: &str) -> Option<String> {
     let s = s.trim_start_matches('@').to_lowercase();
     (!s.is_empty() && s.len() <= 25 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
         .then_some(s)

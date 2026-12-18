@@ -1,0 +1,148 @@
+//! what a key does to the person behind a line: mute, block, whisper, and for a mod timeout and ban.
+//! the `v` cursor and the user card share it, so the same letter does the same thing in both, and each
+//! key runs the code the slash command runs (`/mute`, `/block`, `/w`, `/timeout`, `/ban`).
+
+use super::modrun::{mod_room, row_room, run_mod_in};
+use super::{cursor_line, Flow};
+use crate::app::{App, InputMode};
+use crate::{hsauth, modcmd};
+use crossterm::event::KeyCode;
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::slash::{Len, People};
+use heatsync_core::Platform;
+
+/// a ten minute timeout, the length `/timeout <user>` takes with none typed.
+const TIMEOUT_SECS: u32 = 600;
+
+/// the person a key acts on: who, on which platform, and the room their line was said in (none = the
+/// tab's own, as a typed command takes it).
+pub(crate) struct Who {
+    pub(crate) platform: Platform,
+    pub(crate) user: String,
+    pub(crate) room: Option<(Platform, String)>,
+}
+
+/// whoever said the line under the cursor.
+pub(crate) fn of_cursor(app: &App) -> Option<Who> {
+    let ch = app.channels.get(app.focus)?;
+    let m = cursor_line(app).filter(|m| !m.user.is_empty() && m.user != "you")?;
+    Some(Who {
+        platform: m.platform,
+        user: m.user.clone(),
+        room: row_room(ch, m),
+    })
+}
+
+/// a key that is one of these. true = it was ours and has been taken. any other key first drops a ban
+/// that was waiting for its second press.
+pub(crate) fn key(app: &mut App, code: KeyCode, who: &Who) -> bool {
+    if code != KeyCode::Char('X') {
+        withdraw(app);
+    }
+    match code {
+        KeyCode::Char('m') => mute(app, who),
+        KeyCode::Char('B') => block(app, who),
+        KeyCode::Char('w') => whisper(app, who),
+        KeyCode::Char('T') => timeout(app, who),
+        KeyCode::Char('X') => ban(app, who),
+        _ => return false,
+    }
+    true
+}
+
+/// a ban was asked for and the next key is not its answer: it is off, and the line says so.
+pub(crate) fn withdraw(app: &mut App) {
+    if app.ban_ask.take().is_some() {
+        app.status = Some(tr("input.ban_not").into());
+    }
+}
+
+fn mute(app: &mut App, who: &Who) {
+    crate::people::run_on(
+        app,
+        People::Mute(who.user.clone(), Len::Default),
+        Some(who.platform),
+    );
+}
+
+/// like `/block`: a second press takes it back.
+fn block(app: &mut App, who: &Who) {
+    crate::people::run_on(
+        app,
+        People::Block(who.user.clone(), who.user.clone()),
+        Some(who.platform),
+    );
+}
+
+/// the box opens with `/w <them> ` in it, ready for the words. whispers are twitch's.
+fn whisper(app: &mut App, who: &Who) {
+    if who.platform != Platform::Twitch {
+        app.status = Some(tr("input.status_whisper_twitch").into());
+        return;
+    }
+    prefill(app, &format!("/w {} ", who.user));
+}
+
+/// the box, in insert mode, holding `text`: what a reply to a whisper does too.
+pub(crate) fn prefill(app: &mut App, text: &str) {
+    app.card = None;
+    app.reply = None;
+    app.mode = InputMode::Insert;
+    app.line.reset();
+    app.line.replace_range(0, 0, text);
+    app.line.focus();
+    app.status = None;
+}
+
+/// where a mod key acts and on whom: the line's own room, the login twitch knows them by.
+fn target(app: &mut App, who: &Who) -> Option<((Platform, String), String)> {
+    let room = match mod_room(app, who.room.as_ref()) {
+        Ok(r) => r,
+        Err(why) => {
+            app.status = Some(why);
+            return None;
+        }
+    };
+    match modcmd::login(&who.user) {
+        Some(login) => Some((room, login)),
+        None => {
+            app.status = Some(tr("input.status_cant_person").into());
+            None
+        }
+    }
+}
+
+fn timeout(app: &mut App, who: &Who) {
+    if let Some((room, login)) = target(app, who) {
+        let run = modcmd::Parsed::Run(hsauth::ModAction::Timeout(TIMEOUT_SECS), login);
+        run_mod_in(app, run, false, Some(room));
+    }
+}
+
+/// the first press asks (unless `confirm_ban=off`), the second, on the same person in the same room, bans.
+fn ban(app: &mut App, who: &Who) {
+    let Some((room, login)) = target(app, who) else {
+        return;
+    };
+    let ask = (room.clone(), login.clone());
+    if app.confirm_ban && app.ban_ask.as_ref() != Some(&ask) {
+        app.status = Some(trf("input.ban_ask", &[("name", &login)]));
+        app.ban_ask = Some(ask);
+        return;
+    }
+    app.ban_ask = None;
+    run_mod_in(
+        app,
+        modcmd::Parsed::Run(hsauth::ModAction::Ban, login),
+        false,
+        Some(room),
+    );
+}
+
+/// the cursor's own keys for this: `Continue` whether or not one was ours.
+pub(super) fn cursor(app: &mut App, code: KeyCode) -> Flow {
+    if let Some(who) = of_cursor(app) {
+        key(app, code, &who);
+    }
+    Flow::Continue
+}

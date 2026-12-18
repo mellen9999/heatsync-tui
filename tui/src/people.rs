@@ -7,6 +7,7 @@ use crate::app::App;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::people::{self, People, DEFAULT_MUTE_MS};
 use heatsync_core::slash::{Len, People as Cmd};
+use heatsync_core::Platform;
 use std::path::PathBuf;
 
 /// a file bigger than this is not ours; it reads as empty.
@@ -46,12 +47,13 @@ pub(crate) fn changed(app: &mut App) {
 
 /// the platform a typed name is met on: the tab's own. a tab with none (mentions, feed) keeps a bare
 /// name, which meets that person everywhere.
-fn scope(app: &App, who: &str) -> String {
-    let p = app
-        .channels
-        .get(app.focus)
-        .filter(|c| !c.kind.is_special())
-        .map(|c| c.platform);
+fn scope(app: &App, who: &str, on: Option<Platform>) -> String {
+    let p = on.or_else(|| {
+        app.channels
+            .get(app.focus)
+            .filter(|c| !c.kind.is_special())
+            .map(|c| c.platform)
+    });
     people::ukey(p, who)
 }
 
@@ -65,10 +67,16 @@ fn span_text(secs: i64) -> String {
 }
 
 pub(crate) fn run(app: &mut App, cmd: Cmd) {
+    run_on(app, cmd, None)
+}
+
+/// the same, for a person met on a known platform (a key on a line, a card): their name is kept as that
+/// platform's, whatever tab it is pressed in (a merged tab can hold lines of several).
+pub(crate) fn run_on(app: &mut App, cmd: Cmd, on: Option<Platform>) {
     let now = crate::clock::now_ms();
     app.status = Some(match cmd {
         Cmd::Mute(who, len) => {
-            let k = scope(app, &who);
+            let k = scope(app, &who, on);
             let until = match len {
                 Len::Default => Some(now + DEFAULT_MUTE_MS),
                 Len::For(s) => Some(now + s as i64 * 1000),
@@ -88,7 +96,7 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
             }
         }
         Cmd::Unmute(who) => {
-            let k = scope(app, &who);
+            let k = scope(app, &who, on);
             let was = app.people.unmute(&k);
             if was {
                 changed(app);
@@ -109,7 +117,7 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
             )
         }
         Cmd::Block(who, typed) => {
-            let k = scope(app, &who);
+            let k = scope(app, &who, on);
             // a second /block takes it back, like the desktop
             if app.people.blocked(&k) {
                 app.people.unblock(&k);
@@ -128,7 +136,7 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
             }
         }
         Cmd::Unblock(who) => {
-            let k = scope(app, &who);
+            let k = scope(app, &who, on);
             let was = app.people.unblock(&k);
             if was {
                 changed(app);
@@ -167,7 +175,7 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
         }
         Cmd::NoPing(who) => {
             // a name with no platform (typed in the mentions or feed tab) cannot be one login on one platform
-            let k = scope(app, &who);
+            let k = scope(app, &who, on);
             if people::split(&k).0.is_none() {
                 return app.status = Some(tr("people.usage_noping").into());
             }
@@ -182,7 +190,7 @@ pub(crate) fn run(app: &mut App, cmd: Cmd) {
             said("people.nopinged", &k)
         }
         Cmd::Ping(who) => {
-            let k = scope(app, &who);
+            let k = scope(app, &who, on);
             let was = app.people.ping(&k);
             if was {
                 changed(app);
