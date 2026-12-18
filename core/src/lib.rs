@@ -26,6 +26,7 @@ pub mod emoji;
 pub mod emote;
 pub mod entitle;
 pub mod favorites;
+pub mod events;
 pub mod filter;
 pub mod heat;
 pub mod hsbadge;
@@ -483,6 +484,9 @@ pub struct Extra {
     /// the emote ticket the line came with (see [`dupe::strip_marks`]): its sender's picks, asked for
     /// by number. `None` on a line with none.
     pub ticket: Option<u32>,
+    /// the stream-event switch that holds this line (see [`events`]); `None` on chat and on every
+    /// line no switch holds.
+    pub event: Option<events::Switch>,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human

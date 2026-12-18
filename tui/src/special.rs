@@ -224,6 +224,9 @@ pub(crate) fn follow_history(app: &mut App, events: Vec<(ChatLine, u64)>) {
     crate::streamrow::replay(app, &events, crate::clock::now_secs());
     let mut fresh = false;
     for (l, ms) in events {
+        if !app.events.shows(l.extra.event) {
+            continue;
+        }
         if let Some(r) = FollowRow::of(&l, (ms / 1000) as i64) {
             if crate::eventhide::is_hidden_here(app, r.platform, &r.channel) {
                 continue;
@@ -909,6 +912,7 @@ pub(crate) mod tests {
             tickets: Default::default(),
             livepicks: Default::default(),
             streams: StreamEvents::new(),
+            events: Default::default(),
             rooms: RoomModes::new(),
             seen: Default::default(),
             paints: crate::paints::Paints::new(),

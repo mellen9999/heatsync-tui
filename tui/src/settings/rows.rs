@@ -28,11 +28,12 @@ pub(super) struct Row {
 }
 
 /// locale keys of the section headers.
-pub(super) const SECTIONS: [&str; 5] = [
+pub(super) const SECTIONS: [&str; 6] = [
     "settings.sec_chat",
     "settings.sec_filters",
     "settings.sec_tabs",
     "settings.sec_pings",
+    "settings.sec_events",
     "settings.sec_app",
 ];
 
@@ -177,12 +178,37 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row("live_alert", 3, Kind::Bool, "settings.d_live_alert", None),
-    row("streamer", 4, Kind::Bool, "settings.d_streamer", None),
-    row("mouse", 4, Kind::Bool, "settings.d_mouse", NEXT),
-    row("lang", 4, Kind::Lang, "settings.d_lang", None),
+    row(
+        "event_online",
+        4,
+        Kind::Bool,
+        "settings.d_event_online",
+        None,
+    ),
+    row(
+        "event_offline",
+        4,
+        Kind::Bool,
+        "settings.d_event_offline",
+        None,
+    ),
+    row("event_game", 4, Kind::Bool, "settings.d_event_game", None),
+    row("event_raid", 4, Kind::Bool, "settings.d_event_raid", None),
+    row("event_sub", 4, Kind::Bool, "settings.d_event_sub", None),
+    row(
+        "event_redeem",
+        4,
+        Kind::Bool,
+        "settings.d_event_redeem",
+        None,
+    ),
+    row("event_spike", 4, Kind::Bool, "settings.d_event_spike", None),
+    row("streamer", 5, Kind::Bool, "settings.d_streamer", None),
+    row("mouse", 5, Kind::Bool, "settings.d_mouse", NEXT),
+    row("lang", 5, Kind::Lang, "settings.d_lang", None),
     row(
         "update_check",
-        4,
+        5,
         Kind::Bool,
         "settings.d_update_check",
         Some("settings.n_update"),
@@ -275,7 +301,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "mouse" => onoff(app.mouse_pref),
         "lang" => crate::lang::setting(),
         "update_check" => onoff(app.update.on),
-        _ => String::new(),
+        _ => event_switch(key).map_or_else(String::new, |sw| onoff(app.events.get(sw))),
     }
 }
 
@@ -293,6 +319,12 @@ pub(super) fn step(kind: Kind, cur: &str, step: isize, wrap: bool) -> &'static s
         None => 0,
     };
     w[to as usize]
+}
+
+/// the stream-event switch a row named `event_<word>` holds.
+fn event_switch(key: &str) -> Option<heatsync_core::events::Switch> {
+    key.strip_prefix("event_")
+        .and_then(heatsync_core::events::Switch::parse)
 }
 
 /// put `word` into the running app. the caller saves.
@@ -348,6 +380,10 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "mouse" => app.mouse_pref = on,
         "lang" => crate::lang::apply(word),
         "update_check" => app.update.on = on,
-        _ => {}
+        _ => {
+            if let Some(sw) = event_switch(key) {
+                app.events.set(sw, on);
+            }
+        }
     }
 }
