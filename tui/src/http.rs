@@ -572,6 +572,18 @@ pub fn profile_search(q: &str, limit: u32) -> Option<serde_json::Value> {
         .ok()
 }
 
+/// `/api/profile/<name>`: the heatsync account id of a profile name (`profile.id`); `None` when there is
+/// no such profile or the ask failed.
+pub fn profile_id(name: &str) -> Option<String> {
+    let url = format!("{BASE}/api/profile/{}", urlencode(name));
+    let v: serde_json::Value = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
+    match &v["profile"]["id"] {
+        serde_json::Value::String(s) => Some(s.clone()),
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
 /// a post search's answer as feed rows, the best match last. no `results` list is a failed ask.
 pub(crate) fn search_rows(v: &serde_json::Value) -> Option<Vec<heatsync_core::proto::SpecialLine>> {
     let mut rows: Vec<_> = v

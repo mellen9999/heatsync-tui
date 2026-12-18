@@ -1,7 +1,8 @@
 //! the feed tab's views, the site's /feed sub-row: `/feed hot` (the most heat in a day), `/feed new` (every
 //! post as it comes, the default), `/feed following` (the people you follow: your account's list, or this
 //! machine's with no login), `/feed mine` (your own posts, the site's profile page), `/feed #tag` and
-//! `/feed search <words>` (the posts that say them, the site's search › posts). a view other than new is a list read once: the live posts of
+//! `/feed search <words>` (the posts that say them, the site's search › posts) and `/feed @name` (the posts
+//! that @ that person, their profile's public mentions). a view other than new is a list read once: the live posts of
 //! the whole feed would not belong in it, so they wait until `/feed new`.
 
 use crate::app::{App, Feed};
@@ -24,6 +25,15 @@ pub(crate) enum View {
     Tag(String),
     /// the posts that say these words, best match last (nearest the box)
     Search(String),
+    /// the posts that @ this heatsync name (their profile's mentions): the account id is asked first
+    Mentioned(String),
+}
+
+impl View {
+    /// a view that says so when it found nothing or could not ask (a list read on purpose, not a feed).
+    pub(crate) fn says_empty(&self) -> bool {
+        matches!(self, View::Search(_) | View::Mentioned(_))
+    }
 }
 
 /// the longest search a view sends.
@@ -42,6 +52,13 @@ pub(crate) fn parse(word: &str) -> Option<View> {
         let q = q.split_whitespace().collect::<Vec<_>>().join(" ");
         return (!q.is_empty() && q.chars().count() <= SEARCH_MAX && w.starts_with("search "))
             .then_some(View::Search(q));
+    }
+    if let Some(name) = w.strip_prefix('@') {
+        let ok = (1..=40).contains(&name.len())
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b));
+        return ok.then(|| View::Mentioned(name.to_string()));
     }
     Some(match w.as_str() {
         "new" => View::New,
@@ -66,6 +83,12 @@ fn query(v: &View, authors: &[String]) -> Option<String> {
                 .first()
                 .filter(|i| heatsync_core::localfollows::plain_id(i))?;
             format!("sort=time&user_id={me}&limit={ROWS}")
+        }
+        View::Mentioned(_) => {
+            let id = authors
+                .first()
+                .filter(|i| heatsync_core::localfollows::plain_id(i))?;
+            format!("sort=time&filter_type=mentioned&user_id={id}&limit={ROWS}")
         }
         View::Following => {
             let ids: Vec<&str> = authors
@@ -100,6 +123,7 @@ fn name(v: &View) -> String {
         View::Mine => "mine".into(),
         View::Tag(t) => format!("#{t}"),
         View::Search(q) => format!("search {q}"),
+        View::Mentioned(n) => format!("@{n}"),
     }
 }
 
@@ -144,6 +168,7 @@ pub(crate) fn run(app: &mut App, word: &str) {
     std::thread::spawn(move || {
         let authors = match (&v, account) {
             (View::Mine, Some(c)) => c.me().ok().and_then(|m| my_id(&m)).into_iter().collect(),
+            (View::Mentioned(n), _) => crate::http::profile_id(n).into_iter().collect(),
             (View::Following, Some(c)) => c
                 .follow_contacts()
                 .map(|l| l.into_iter().map(|c| c.id).collect())
@@ -156,7 +181,7 @@ pub(crate) fn run(app: &mut App, word: &str) {
                 .map(|q| crate::http::feed_query(&q))
                 .filter(|r| !r.is_empty()),
         };
-        if rows.is_some() || matches!(v, View::Search(_)) {
+        if rows.is_some() || v.says_empty() {
             let _ = tx.send((v, rows));
         }
     });
@@ -172,6 +197,8 @@ mod tests {
         assert_eq!(parse("new"), Some(View::New));
         assert_eq!(parse("following"), Some(View::Following));
         assert_eq!(parse("mine"), Some(View::Mine));
+        assert_eq!(parse("@XQC"), Some(View::Mentioned("xqc".into())));
+        assert_eq!(parse("@a/b"), None);
         assert_eq!(parse("#Linux"), Some(View::Tag("linux".into())));
         assert_eq!(
             parse("search  Cats   AND dogs "),
@@ -220,6 +247,15 @@ mod tests {
         );
         assert_eq!(query(&View::Mine, &[]), None, "no id, no read");
         assert_eq!(
+            query(&View::Mentioned("xqc".into()), &["71".to_string()]).unwrap(),
+            "sort=time&filter_type=mentioned&user_id=71&limit=30"
+        );
+        assert_eq!(
+            query(&View::Mentioned("x".into()), &[]),
+            None,
+            "nobody by that name, no read"
+        );
+        assert_eq!(
             query(&View::Search("x".into()), &[]),
             None,
             "a search is not a feed read"
@@ -265,6 +301,14 @@ mod tests {
         tx.send((v, None)).unwrap();
         crate::special::drain_backlog(&mut a);
         assert_eq!(a.status.as_deref(), Some(tr("feedview.search_failed")));
+        let m = View::Mentioned("xqc".into());
+        a.special.feed_view = m.clone();
+        tx.send((m.clone(), None)).unwrap();
+        crate::special::drain_backlog(&mut a);
+        assert_eq!(a.status.as_deref(), Some(tr("feedview.no_profile")));
+        tx.send((m, Some(Vec::new()))).unwrap();
+        crate::special::drain_backlog(&mut a);
+        assert_eq!(a.status.as_deref(), Some(tr("feedview.mentioned_none")));
         // another view's empty answer says nothing
         a.status = None;
         a.special.feed_view = View::Hot;

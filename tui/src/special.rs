@@ -467,15 +467,20 @@ pub(crate) fn drain_backlog(app: &mut App) {
             continue;
         }
         // a search says what it found, or that it could not ask; the other views just fill in
-        let searched = matches!(view, crate::feedview::View::Search(_));
+        let mentioned = matches!(view, crate::feedview::View::Mentioned(_));
+        let (none, failed) = if mentioned {
+            ("feedview.mentioned_none", "feedview.no_profile")
+        } else {
+            ("feedview.search_none", "feedview.search_failed")
+        };
         let rows = match rows {
-            Some(r) if r.is_empty() && searched => {
-                app.status = Some(tr("feedview.search_none").into());
+            Some(r) if r.is_empty() && view.says_empty() => {
+                app.status = Some(tr(none).into());
                 continue;
             }
             Some(r) => r,
-            None if searched => {
-                app.status = Some(tr("feedview.search_failed").into());
+            None if view.says_empty() => {
+                app.status = Some(tr(failed).into());
                 continue;
             }
             None => continue,
