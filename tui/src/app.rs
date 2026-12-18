@@ -132,6 +132,8 @@ pub(crate) struct App {
     pub(crate) share_emotes: bool,
     /// a ban from a key asks once before it acts (`confirm_ban`, persisted, on by default).
     pub(crate) confirm_ban: bool,
+    /// community mutes: the switch, the threshold and each channel's list (`crowd.rs`).
+    pub(crate) crowd: crate::crowd::State,
     /// the quick reasons a ban offers (`/banreason`); with any, a ban always asks and a digit picks one.
     pub(crate) ban_reasons: Vec<String>,
     /// the rooms you are timed out of or banned from, said in the box (see `lock`).

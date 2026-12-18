@@ -37,6 +37,7 @@ mod conemoji;
 mod config;
 mod conpaint;
 mod convos;
+mod crowd;
 mod depth;
 mod devsync;
 mod dial;
@@ -462,6 +463,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             share_emotes: true,
             confirm_ban: cfg.confirm_ban,
             ban_reasons: cfg.ban_reasons.clone(),
+            crowd: Default::default(),
             locks: Default::default(),
             ban_ask: None,
             nuke_ask: None,
@@ -830,6 +832,7 @@ fn build_live(
         share_emotes: true,
         confirm_ban: true,
         ban_reasons: Vec::new(),
+        crowd: Default::default(),
         locks: Default::default(),
         ban_ask: None,
         nuke_ask: None,
@@ -962,6 +965,8 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         emote_search: app.found.on,
         confirm_ban: app.confirm_ban,
         ban_reasons: app.ban_reasons.clone(),
+        community_mutes: app.crowd.on,
+        community_mute_threshold: app.crowd.threshold,
         tab_counter: app.tab_counter,
         colon_order: app.colon_order,
         readable: palette::readable(),
@@ -1424,6 +1429,7 @@ fn run(
             found::pump(&mut app);
             seasonask::pump(&mut app);
             cheers::pump(&mut app);
+            crowd::pump(&mut app);
             subemotes::pump(&mut app);
             people::tick(&mut app);
             if !app.paused {

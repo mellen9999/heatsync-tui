@@ -119,6 +119,7 @@ impl Filters {
         ctx: &Ctx,
         chan: &str,
         tab_hidden: &HashSet<String>,
+        crowd: &HashSet<String>,
         last: &mut String,
     ) -> u8 {
         if m.note.is_some() || m.extra.local || m.extra.send.is_some() {
@@ -145,6 +146,7 @@ impl Filters {
         if !me
             && (ctx.people.is_blocked(m.platform, &who)
                 || tab_hidden.contains(&who)
+                || in_crowd(crowd, m, &who)
                 || self.quiet(m, &who)
                 || ruled.verdict == Verdict::Hide
                 || self.repeat(m, last))
@@ -170,7 +172,7 @@ impl Filters {
         let mut last = String::new();
         let chan = ch.rule_id();
         for m in ch.messages.iter_mut() {
-            m.extra.look = self.look(m, ctx, &chan, &ch.hidden_users, &mut last);
+            m.extra.look = self.look(m, ctx, &chan, &ch.hidden_users, &ch.crowd, &mut last);
         }
         ch.last_text = last;
         // who the tab has heard is who is shown: a hidden person's name goes back to plain text
@@ -179,6 +181,12 @@ impl Filters {
             ch.names.note(m);
         }
     }
+}
+
+/// is `who` on the tab's community mute list, by the line's platform or with none named.
+fn in_crowd(crowd: &HashSet<String>, m: &Message, who: &str) -> bool {
+    !crowd.is_empty()
+        && (crowd.contains(who) || crowd.contains(&format!("{}:{who}", m.platform.id())))
 }
 
 /// who you are and who you silenced, for one judging.
@@ -258,7 +266,7 @@ mod tests {
             rules: Rules::none(),
             now: 0,
         };
-        f.look(m, &ctx, "", &HashSet::new(), last)
+        f.look(m, &ctx, "", &HashSet::new(), &HashSet::new(), last)
     }
 
     fn all() -> Filters {
@@ -408,9 +416,43 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_name_on_the_community_list_hides_by_its_platform_or_with_none_named() {
+        let f = Filters::default();
+        let p = People::default();
+        let crowd: HashSet<String> = ["kick:bob", "amy"].iter().map(|s| s.to_string()).collect();
+        let judge = |who: &str, platform: crate::Platform| {
+            let mut m = line(who, "hi");
+            m.platform = platform;
+            f.look(
+                &m,
+                &ctx(&[], &p, 0),
+                "",
+                &HashSet::new(),
+                &crowd,
+                &mut String::new(),
+            )
+        };
+        assert_eq!(judge("Amy", crate::Platform::Twitch), HIDDEN);
+        assert_eq!(judge("bob", crate::Platform::Kick), HIDDEN);
+        assert_eq!(
+            judge("bob", crate::Platform::Twitch),
+            0,
+            "another platform's bob"
+        );
+        assert_eq!(judge("cat", crate::Platform::Kick), 0);
+    }
+
     fn look(f: &Filters, m: &Message, people: &People, now: i64, tab: &[&str]) -> u8 {
         let hide: HashSet<String> = tab.iter().map(|s| s.to_string()).collect();
-        f.look(m, &ctx(&[], people, now), "", &hide, &mut String::new())
+        f.look(
+            m,
+            &ctx(&[], people, now),
+            "",
+            &hide,
+            &HashSet::new(),
+            &mut String::new(),
+        )
     }
 
     #[test]
@@ -445,8 +487,16 @@ mod tests {
             rules: &rules,
             now: 0,
         };
-        let judge =
-            |u: &str, t: &str| f.look(&line(u, t), &ctx, "", &HashSet::new(), &mut String::new());
+        let judge = |u: &str, t: &str| {
+            f.look(
+                &line(u, t),
+                &ctx,
+                "",
+                &HashSet::new(),
+                &HashSet::new(),
+                &mut String::new(),
+            )
+        };
         assert_eq!(judge("amy", "gg"), PINGLESS, "shown, not lit, not muted");
         assert_eq!(
             judge("bob", "gg") & MARKED,
@@ -461,7 +511,14 @@ mod tests {
         let mut kick = line("amy", "hi");
         kick.platform = Platform::Kick;
         assert_eq!(
-            f.look(&kick, &ctx, "", &HashSet::new(), &mut String::new()),
+            f.look(
+                &kick,
+                &ctx,
+                "",
+                &HashSet::new(),
+                &HashSet::new(),
+                &mut String::new()
+            ),
             0
         );
         // never on yourself
@@ -472,6 +529,7 @@ mod tests {
                 &line("amy", "hi"),
                 &own,
                 "",
+                &HashSet::new(),
                 &HashSet::new(),
                 &mut String::new()
             ),
@@ -500,6 +558,7 @@ mod tests {
                 &line(who, "gg wp"),
                 &ctx,
                 "",
+                &HashSet::new(),
                 &HashSet::new(),
                 &mut String::new(),
             )
@@ -531,6 +590,7 @@ mod tests {
             &line("me", "hi"),
             &ctx(&me, &p, 0),
             "",
+            &none,
             &none,
             &mut String::new(),
         );

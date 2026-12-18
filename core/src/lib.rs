@@ -689,6 +689,9 @@ pub struct Channel {
     pub last_text: String,
     /// people hidden in this tab only (`/hide`, until restart), lowercase logins.
     pub hidden_users: HashSet<String>,
+    /// people muted by many in this channel (community mutes, when switched on): `platform:login`, or the
+    /// bare login when the list names no platform. memory only, asked again every few minutes.
+    pub crowd: HashSet<String>,
     /// a youtube tab named by a video or a channel id: the channel's own name once its stream
     /// says it (memory only). the label shows it; the name stays the key.
     pub owner: String,
@@ -730,6 +733,7 @@ impl Channel {
             names: Default::default(),
             last_text: String::new(),
             hidden_users: HashSet::new(),
+            crowd: HashSet::new(),
             owner: String::new(),
             fold: Default::default(),
             shown: Shown {

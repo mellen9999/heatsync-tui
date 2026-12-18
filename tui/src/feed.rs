@@ -588,7 +588,14 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     };
     let Some(mut msg) = met else { return };
     let chan_id = ch.rule_id();
-    msg.extra.look = filters.look(&msg, &ctx, &chan_id, &ch.hidden_users, &mut ch.last_text);
+    msg.extra.look = filters.look(
+        &msg,
+        &ctx,
+        &chan_id,
+        &ch.hidden_users,
+        &ch.crowd,
+        &mut ch.last_text,
+    );
     // aimed at you, and from someone allowed to ping you (blocked and no-pings people are not; one you
     // only hid or muted still pings when aimed at you). the same gate the row is drawn by.
     let pinged = msg.note.is_none() && !msg.extra.mine && crate::layout::pings_me(&msg, ctx.me);

@@ -96,6 +96,10 @@ pub struct Config {
     /// the quick reasons a ban offers (`ban_reasons=spam|harassment`, at most nine; `/banreason`): with any
     /// set, a ban always asks first and a digit picks one.
     pub ban_reasons: Vec<String>,
+    /// lines of people muted by many in a channel are hidden there (`community_mutes=on`, the site's
+    /// `useCommunityMutes`; off by default), "many" being `community_mute_threshold` people (25).
+    pub community_mutes: bool,
+    pub community_mute_threshold: u32,
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
@@ -359,6 +363,11 @@ pub(crate) fn paint_ids<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<String> {
     }
     out
 }
+
+/// how many people must have muted a name in a channel for community mutes to hide it there: the words
+/// the settings row cycles, and the site's default.
+pub(crate) const CROWD_WORDS: [&str; 5] = ["10", "25", "50", "100", "250"];
+pub(crate) const DEFAULT_CROWD: u32 = 25;
 
 /// the most ban reasons kept (a digit picks one), and the longest one.
 pub(crate) const MAX_REASONS: usize = 9;
@@ -861,6 +870,8 @@ pub(crate) fn parse(text: &str) -> Config {
         emote_search: true,
         confirm_ban: true,
         ban_reasons: Vec::new(),
+        community_mutes: false,
+        community_mute_threshold: DEFAULT_CROWD,
         readable: true,
         color: Default::default(),
         tab_counter: Default::default(),
@@ -945,6 +956,12 @@ pub(crate) fn parse(text: &str) -> Config {
                 "emote_search" => cfg.emote_search = flag(v).unwrap_or(cfg.emote_search),
                 "confirm_ban" => cfg.confirm_ban = flag(v).unwrap_or(cfg.confirm_ban),
                 "ban_reasons" => cfg.ban_reasons = parse_reasons(v),
+                "community_mutes" => cfg.community_mutes = flag(v).unwrap_or(cfg.community_mutes),
+                "community_mute_threshold" => {
+                    if let Some(n) = CROWD_WORDS.iter().find(|w| **w == v.trim()) {
+                        cfg.community_mute_threshold = n.parse().unwrap_or(DEFAULT_CROWD);
+                    }
+                }
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
@@ -1340,6 +1357,15 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.confirm_ban {
         out.push_str("confirm_ban=off\n");
+    }
+    if cfg.community_mutes {
+        out.push_str("community_mutes=on\n");
+    }
+    if cfg.community_mute_threshold != DEFAULT_CROWD {
+        out.push_str(&format!(
+            "community_mute_threshold={}\n",
+            cfg.community_mute_threshold
+        ));
     }
     if !cfg.ban_reasons.is_empty() {
         out.push_str(&format!("ban_reasons={}\n", cfg.ban_reasons.join("|")));

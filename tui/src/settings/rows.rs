@@ -193,6 +193,20 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row(
+        "community_mutes",
+        1,
+        Kind::Bool,
+        "settings.d_community_mutes",
+        None,
+    ),
+    row(
+        "community_mute_threshold",
+        1,
+        Kind::Words(&crate::config::CROWD_WORDS),
+        "settings.d_community_mute_threshold",
+        None,
+    ),
+    row(
         "collapse_timeouts",
         1,
         Kind::Bool,
@@ -465,6 +479,8 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "link_previews" => onoff(app.previews.on),
         "hide_bots" => onoff(app.filters.bots),
         "hide_anon_posts" => onoff(app.filters.anon),
+        "community_mutes" => onoff(app.crowd.on),
+        "community_mute_threshold" => app.crowd.threshold.to_string(),
         "hide_cmds" => onoff(app.filters.cmds),
         "hide_dupes" => onoff(app.filters.dupes),
         "tab_pos" => app.tab_pos.as_str().into(),
@@ -554,6 +570,10 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "share_emotes" => app.share_emotes = on,
         "emote_search" => app.found.on = on,
         "confirm_ban" => app.confirm_ban = on,
+        "community_mutes" => crate::crowd::set(app, on),
+        "community_mute_threshold" => {
+            crate::crowd::set_threshold(app, word.parse().unwrap_or(app.crowd.threshold))
+        }
         "link_previews" => app.previews.on = on,
         "hide_bots" | "hide_cmds" | "hide_dupes" | "hide_anon_posts" => {
             match key {
