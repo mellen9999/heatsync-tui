@@ -982,6 +982,7 @@ pub(crate) fn drain_hs(app: &mut App) {
 pub(crate) fn pump_loads(app: &mut App) -> bool {
     app.paints.pump();
     app.heat.pump();
+    app.previews.pump(app.alerts.streamer);
     app.badges.pump();
     crate::card::pump(app);
     let news = app.update.pump();
@@ -1036,6 +1037,8 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
         badges,
         me,
         zebra,
+        previews,
+        alerts,
         ..
     } = app;
     match feed {
@@ -1067,6 +1070,10 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
                 striped,
             );
             badges.request(store, fb, ch, m, striped);
+            // a link in what is on screen: ask heatsync what it is (only when the switch is on)
+            if previews.active(alerts.streamer) {
+                previews.want(&m.text);
+            }
         }
     }
     badges.sweep(store.is_some() || fb.is_some(), channels);
@@ -1237,6 +1244,37 @@ mod tests {
         frame(&mut a, &tx, &said("me"));
         frame(&mut a, &tx, &twitch_line("e1", "me", "YEPPERS", now));
         assert_eq!(picture_of_word(&a, 0, "e1"), None);
+    }
+
+    #[test]
+    fn a_link_on_screen_is_asked_about_only_with_previews_on_and_not_in_streamer_mode() {
+        let say = |text: &str| {
+            format!(
+                r##"{{"type":"irc:message","channel":"xqc","message":{{"username":"bob","displayName":"bob","content":"{text}"}}}}"##
+            )
+        };
+        let sweep = |a: &mut App| tick_advance(a, &mut Sweep::default());
+        let (mut a, tx) = live();
+        frame(&mut a, &tx, &say("look https://example.org/a"));
+        sweep(&mut a);
+        assert!(
+            a.previews.pending_for_test().is_empty(),
+            "off by default: nothing asked"
+        );
+        let (mut a, tx) = live();
+        a.previews.on = true;
+        frame(&mut a, &tx, &say("look https://example.org/a"));
+        sweep(&mut a);
+        assert_eq!(a.previews.pending_for_test(), ["https://example.org/a"]);
+        let (mut a, tx) = live();
+        a.previews.on = true;
+        a.alerts.streamer = true;
+        frame(&mut a, &tx, &say("look https://example.org/a"));
+        sweep(&mut a);
+        assert!(
+            a.previews.pending_for_test().is_empty(),
+            "streamer mode: nothing asked"
+        );
     }
 
     #[test]

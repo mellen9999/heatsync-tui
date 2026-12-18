@@ -93,6 +93,7 @@ mod prednet;
 mod predrow;
 #[cfg(test)]
 mod predtests;
+mod preview;
 mod quiet;
 #[cfg(test)]
 mod readme_claims;
@@ -478,6 +479,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             pick_inflight: false,
             paints: paints::Paints::new(),
             heat: userheat::UserHeat::new(),
+            previews: preview::Previews::new(false),
             pin_tx: std::sync::mpsc::channel().0,
             pin_rx: std::sync::mpsc::channel().1,
             preds: prednet::Preds::seeded(mock::predictions(clock::now_secs() as i64)),
@@ -813,6 +815,7 @@ fn build_live(
         pick_inflight: false,
         paints: paints::Paints::new(),
         heat: userheat::UserHeat::new(),
+        previews: preview::Previews::new(false),
         pin_tx,
         pin_rx,
         preds: Default::default(),
@@ -888,6 +891,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         first_glow: app.marks.first,
         platform_tags: app.marks.platform,
         heat_bars: app.marks.bar,
+        link_previews: app.previews.on,
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,
         mention_notify: app.alerts.notify,

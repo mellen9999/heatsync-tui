@@ -496,6 +496,11 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
             app.paints
                 .look_for(m.uid.as_deref(), &m.user, m.color.is_some())
         };
+        let preview = app
+            .previews
+            .active(app.alerts.streamer)
+            .then(|| app.previews.row_for(&m.text))
+            .flatten();
         let mut rows = layout_message(
             m,
             set.for_row(m),
@@ -509,6 +514,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
                 stamps: app.stamps || ch.kind == TabKind::ModLog,
                 twelve: app.twelve,
                 seconds: app.stamp_seconds,
+                preview: preview.as_deref(),
                 heat: if app.marks.bar && m.platform == heatsync_core::Platform::Twitch {
                     app.heat.score(&m.user)
                 } else {

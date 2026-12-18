@@ -173,6 +173,18 @@ pub fn sender_sets(keys: &[String]) -> Option<serde_json::Value> {
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
+/// `GET /api/embed/resolve?url=<link>`: what heatsync's own resolver knows of an https link (a title, an author,
+/// a picture address). only heatsync.org is asked; the link's own host is never contacted from here.
+/// `Ok(Some)` it knows the link, `Ok(None)` it does not (400 / 404), `Err` try again later (network, 429, 5xx).
+pub fn embed_resolve(link: &str) -> Result<Option<serde_json::Value>, ()> {
+    let url = format!("{BASE}/api/embed/resolve?url={}", urlencode(link));
+    match agent().get(&url).call() {
+        Ok(mut r) => r.body_mut().read_json().map(Some).map_err(|_| ()),
+        Err(ureq::Error::StatusCode(400 | 404)) => Ok(None),
+        Err(_) => Err(()),
+    }
+}
+
 /// `POST /api/users/heat` for twitch logins (<=25, lowercase; no login needed): each chatter's heatsync
 /// heat, `{ users: { login: { heat, op, re } } }`. `None` on any failure so the caller retries.
 pub fn user_heat(logins: &[String]) -> Option<serde_json::Value> {

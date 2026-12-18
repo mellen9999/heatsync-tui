@@ -197,6 +197,8 @@ pub(crate) struct App {
     pub(crate) paints: Paints,
     /// how hot a twitch chatter is on heatsync (`heat_bars`): the bar before the name.
     pub(crate) heat: crate::userheat::UserHeat,
+    /// a link's title under its line (`link_previews`, off by default).
+    pub(crate) previews: crate::preview::Previews,
     /// pins fetched on join arrive here from their own threads.
     pub(crate) pin_tx: Sender<PinMsg>,
     pub(crate) pin_rx: Receiver<PinMsg>,

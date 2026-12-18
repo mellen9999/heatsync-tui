@@ -217,6 +217,9 @@ pub(crate) struct Look<'a> {
     pub(crate) twelve: bool,
     /// the stamp counts seconds too: `14:05:09` (`timestamp_seconds`).
     pub(crate) seconds: bool,
+    /// the dim row under the line that names its first link (`↳ title — host`), once heatsync's resolver
+    /// answered (`link_previews`).
+    pub(crate) preview: Option<&'a str>,
     /// the sender's heatsync heat, once asked for (0 = none held, or not a twitch row): it draws the heat bar.
     pub(crate) heat: u64,
     /// the sender's heatsync name paint / picked color, once resolved.
@@ -1083,6 +1086,17 @@ fn layout_rows(
             },
         );
     }
+    // the title of the line's first link, on a dim row under it (a deleted line shows none)
+    if let (Some(text), None) = (look.preview, &m.gone) {
+        rows.push(RowPlan {
+            line: Line::from(Span::styled(
+                fit(format!(" {text}"), maxw),
+                palette::DIM_TAG,
+            )),
+            places: Vec::new(),
+            h: 1,
+        });
+    }
     // a big line the pane cannot hold (too narrow for an emote, too short for
     // the rows) draws at the normal size instead
     let tall: usize = rows.iter().map(|r| r.h as usize).sum();
@@ -1875,6 +1889,38 @@ mod wrap_tests {
     }
 
     #[test]
+    fn a_links_title_is_a_dim_row_under_its_line_cut_to_the_pane_and_not_under_a_deleted_one() {
+        let mut m = msg("see https://example.org/a");
+        let rows = |m: &Message, w: u16, preview: Option<&str>| {
+            let look = Look {
+                preview,
+                ..Look::default()
+            };
+            flat(&layout_message(
+                m,
+                &EmoteSet::new(),
+                EmoteMode::Text,
+                w,
+                &look,
+            ))
+        };
+        assert_eq!(rows(&m, 80, None).len(), 1);
+        let r = rows(&m, 80, Some("↳ a page — example.org"));
+        assert_eq!(r.len(), 2, "{r:?}");
+        assert_eq!(r[1], " ↳ a page — example.org");
+        // narrow: the row is cut to the pane (one cell spare, like a reply row), never wraps
+        let narrow = rows(&m, 12, None).len();
+        let r = rows(&m, 12, Some("↳ a very long title — example.org"));
+        assert_eq!(r.len(), narrow + 1, "{r:?}");
+        assert_eq!(r.last().unwrap(), " ↳ a very l");
+        // a deleted line shows no preview
+        m.gone = Some("deleted".into());
+        assert!(rows(&m, 80, Some("↳ a page — example.org"))
+            .iter()
+            .all(|l| !l.contains("a page")));
+    }
+
+    #[test]
     fn a_heat_bar_stands_in_for_the_flame_and_is_none_when_cold_or_off() {
         let known = UserLook {
             known: true,
@@ -2340,6 +2386,7 @@ mod big_tests {
         twelve: false,
         seconds: false,
         heat: 0,
+        preview: None,
         user: None,
         big_rows: 40,
         badges: None,
