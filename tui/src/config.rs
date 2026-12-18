@@ -118,6 +118,9 @@ pub struct Config {
     pub first_glow: bool,
     /// the platform bar of a merged tab's lines (`platform_tags=off`; on by default).
     pub platform_tags: bool,
+    /// a link's title under its line, asked of heatsync.org's resolver (`link_previews=on`; off by default,
+    /// so only the on is written).
+    pub link_previews: bool,
     /// the heat bar before a twitch name (`heat_bars=off`; on by default).
     pub heat_bars: bool,
     /// a typed word matches an emote that differs only in case (`case_insensitive_emotes=on`, the site's
@@ -726,6 +729,7 @@ pub(crate) fn parse(text: &str) -> Config {
         first_glow: true,
         platform_tags: true,
         heat_bars: true,
+        link_previews: false,
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         mention_notify: false,
@@ -803,6 +807,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "first_glow" => cfg.first_glow = flag(v).unwrap_or(cfg.first_glow),
                 "platform_tags" => cfg.platform_tags = flag(v).unwrap_or(cfg.platform_tags),
                 "heat_bars" => cfg.heat_bars = flag(v).unwrap_or(cfg.heat_bars),
+                "link_previews" => cfg.link_previews = flag(v).unwrap_or(cfg.link_previews),
                 "mention_bell" => {
                     cfg.mention_bell = crate::alert::Bell::parse(v).unwrap_or(cfg.mention_bell)
                 }
@@ -1028,6 +1033,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.twelve {
         out.push_str("timestamp_format=12h\n");
+    }
+    if cfg.link_previews {
+        out.push_str("link_previews=on\n");
     }
     if cfg.stamp_seconds {
         out.push_str("timestamp_seconds=on\n");
@@ -1530,6 +1538,16 @@ mod tests {
             !parse("timestamp_format=seconds\n").twelve,
             "unknown keeps the default"
         );
+    }
+
+    #[test]
+    fn link_previews_default_off_and_only_on_is_written() {
+        assert!(!parse("").link_previews);
+        assert!(!render(&parse("")).contains("link_previews"));
+        let c = parse("link_previews=on\n");
+        assert!(c.link_previews);
+        assert!(render(&c).contains("link_previews=on\n"));
+        assert!(!parse("link_previews=maybe\n").link_previews);
     }
 
     #[test]

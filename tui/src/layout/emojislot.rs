@@ -195,6 +195,7 @@ mod tests {
         twelve: false,
         seconds: false,
         heat: 0,
+        preview: None,
         user: None,
         big_rows: 40,
         badges: None,

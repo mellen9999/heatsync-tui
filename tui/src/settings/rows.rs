@@ -154,6 +154,13 @@ pub(super) const ROWS: &[Row] = &[
         Some("settings.n_emote_search"),
     ),
     row("confirm_ban", 0, Kind::Bool, "settings.d_confirm_ban", None),
+    row(
+        "link_previews",
+        0,
+        Kind::Bool,
+        "settings.d_link_previews",
+        Some("settings.n_link_previews"),
+    ),
     row("hide_bots", 1, Kind::Bool, "settings.d_hide_bots", None),
     row("hide_cmds", 1, Kind::Bool, "settings.d_hide_cmds", None),
     row("hide_dupes", 1, Kind::Bool, "settings.d_hide_dupes", None),
@@ -324,6 +331,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "share_emotes" => onoff(app.share_emotes),
         "emote_search" => onoff(app.found.on),
         "confirm_ban" => onoff(app.confirm_ban),
+        "link_previews" => onoff(app.previews.on),
         "hide_bots" => onoff(app.filters.bots),
         "hide_cmds" => onoff(app.filters.cmds),
         "hide_dupes" => onoff(app.filters.dupes),
@@ -399,6 +407,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "share_emotes" => app.share_emotes = on,
         "emote_search" => app.found.on = on,
         "confirm_ban" => app.confirm_ban = on,
+        "link_previews" => app.previews.on = on,
         "hide_bots" | "hide_cmds" | "hide_dupes" => {
             match key {
                 "hide_bots" => app.filters.bots = on,
