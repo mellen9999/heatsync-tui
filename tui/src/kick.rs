@@ -48,6 +48,8 @@ enum Fail {
     /// kick said why: a room rule (banned, followers-only, subscribers-only, links), too fast, no permission
     /// or down (core/kickwhy.rs). the person is told that.
     Rule(Why),
+    /// slow mode or too fast, with how long kick said to wait (ms): the person is told the number.
+    Wait(Why, u64),
     /// anything else: a refusal of the line itself kick gave no reason for, a hiccup.
     Other,
     /// the line went out and no answer came back (a timeout, a connection cut): kick may have taken it.
@@ -125,6 +127,7 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
                 });
             }
             Err(Fail::Rule(why)) => say(&notes, &slug, why.text()),
+            Err(Fail::Wait(why, ms)) => say(&notes, &slug, &why.text_wait(Some(ms))),
             Err(_) => say(&notes, &slug, tr("input.kick_not_sent")),
         }
     }
@@ -179,6 +182,11 @@ fn post(token: &str, id: u64, text: &str, reply: Option<&str>) -> Result<(), Fai
             }
         })?;
     let status = r.status().as_u16();
+    let retry = r
+        .headers()
+        .get("retry-after")
+        .and_then(|h| h.to_str().ok())
+        .map(str::to_string);
     // kick says in its own answer whether it took the line, and why not (small: a long one is not kick's)
     let said = r
         .body_mut()
@@ -186,14 +194,27 @@ fn post(token: &str, id: u64, text: &str, reply: Option<&str>) -> Result<(), Fai
         .limit(64 * 1024)
         .read_to_string()
         .unwrap_or_default();
-    landed(status, &said)
+    landed_in(status, &said, retry.as_deref())
 }
 
 /// a 2xx that kick answers with `data.is_sent: false` is a line it did not take (filtered, muted, slow
 /// mode): not sent, however well the request went. no word on it is a line taken. a refusal carries
 /// kick's reason when its body or its status gives one.
+#[cfg(test)]
 fn landed(status: u16, said: &str) -> Result<(), Fail> {
-    let why = |status| kickwhy::of(status, said).map_or(Fail::Other, Fail::Rule);
+    landed_in(status, said, None)
+}
+
+/// [`landed`] with kick's `retry-after` header: slow mode and too fast carry the wait it names.
+fn landed_in(status: u16, said: &str, retry: Option<&str>) -> Result<(), Fail> {
+    let why = |status| match kickwhy::of(status, said) {
+        Some(w @ (Why::Slow | Why::Rate)) => match kickwhy::wait_ms(retry, said) {
+            Some(ms) => Fail::Wait(w, ms),
+            None => Fail::Rule(w),
+        },
+        Some(w) => Fail::Rule(w),
+        None => Fail::Other,
+    };
     match classify(status) {
         Some(Fail::Refused) => return Err(Fail::Refused),
         Some(_) => return Err(why(status)),
@@ -292,6 +313,35 @@ mod tests {
         assert_eq!(landed(400, &msg("bad request")), Err(Fail::Other));
         // a token kick turns down stays a renewal, whatever the body says
         assert_eq!(landed(401, &msg("you are banned")), Err(Fail::Refused));
+    }
+    #[test]
+    fn slow_mode_and_too_fast_say_how_long_kick_said_to_wait() {
+        let msg = |m: &str| format!(r#"{{"message":"{m}"}}"#);
+        // the header, in seconds
+        assert_eq!(
+            landed_in(429, "", Some("7")),
+            Err(Fail::Wait(Why::Rate, 7000))
+        );
+        assert_eq!(
+            landed_in(400, &msg("slow mode is on"), Some("3")),
+            Err(Fail::Wait(Why::Slow, 3000))
+        );
+        // else the seconds in its words
+        assert_eq!(
+            landed_in(400, &msg("Slow mode: wait 10 seconds"), None),
+            Err(Fail::Wait(Why::Slow, 10_000))
+        );
+        // no number: the plain reason; a rule that is not waited out takes no number
+        assert_eq!(landed_in(429, "", None), Err(Fail::Rule(Why::Rate)));
+        assert_eq!(landed_in(429, "", Some("soon")), Err(Fail::Rule(Why::Rate)));
+        assert_eq!(
+            landed_in(403, &msg("followers only"), Some("9")),
+            Err(Fail::Rule(Why::Followers))
+        );
+        // the words a person is told
+        assert_eq!(Why::Slow.text_wait(Some(3000)), "slow mode — wait 3s");
+        assert_eq!(Why::Rate.text_wait(Some(1500)), "too fast — wait 2s");
+        assert_eq!(Why::Slow.text_wait(None), Why::Slow.text());
     }
     #[test]
     fn only_a_request_that_never_left_is_known_not_to_have_been_sent() {

@@ -297,6 +297,7 @@ hsauth.err_offline	24cc2375	6035b4d1
 hsauth.err_scope	bfd092ad	44972006
 hsauth.err_server	802d7d6e	57ea262f
 hsauth.err_too_fast	28582655	7ebd5ae5
+hsauth.err_too_fast_wait	bbafd8dd	3eb9bbc8
 hsauth.link_account	89c21ec7	8c9bc390
 hsauth.link_chat	cafaf75d	7399383c
 hsauth.link_clips	645a3f09	0a4d7b15
@@ -368,6 +369,7 @@ input.notice_msg_rejected	8dcde772	1cf65038
 input.notice_msg_rejected_mandatory	53922232	601d1dfa
 input.notice_msg_requires_verified_phone_number	626582f4	5c1b12e3
 input.notice_msg_slowmode	136c878f	41944407
+input.notice_msg_slowmode_wait	2737dce7	50c2a980
 input.notice_msg_subsonly	9516bad6	348da6bb
 input.notice_msg_timedout	167ac401	3bbf7e4b
 input.notice_msg_verified_email	b892c9c4	f42664f3

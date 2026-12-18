@@ -1091,12 +1091,19 @@ pub(crate) fn scope_note(v: &Value, what: &str) -> Option<String> {
 /// room's rule in plain words when kick named one, else the one line every kick send says (never kick's
 /// raw body).
 fn kick_turned_down(v: &Value) -> Option<String> {
-    if v.get("error_code").and_then(Value::as_str) != Some("rejected") {
-        return None;
+    // the wait kick named (`retry_after_ms`, on a `rejected` and on `rate_limited`)
+    let wait = v.get("retry_after_ms").and_then(Value::as_u64);
+    match v.get("error_code").and_then(Value::as_str) {
+        Some("rejected") => {}
+        // too fast: only a number says more than the status line every platform has
+        Some("rate_limited") => {
+            return wait.map(|_| heatsync_core::kickwhy::Why::Rate.text_wait(wait));
+        }
+        _ => return None,
     }
     let said = v.get("error").and_then(Value::as_str).unwrap_or("");
     Some(match heatsync_core::kickwhy::from_body(said) {
-        Some(why) => why.text().into(),
+        Some(why) => why.text_wait(wait),
         None => tr("input.kick_not_sent").into(),
     })
 }
@@ -1820,6 +1827,25 @@ mod tests {
             None
         );
         assert_eq!(kick_turned_down(&json!({"error": "x"})), None);
+        // the wait kick named (retry_after_ms) is said in seconds, for slow mode and for too fast
+        assert_eq!(
+            kick_turned_down(&json!({"error_code": "rate_limited", "retry_after_ms": 4000}))
+                .as_deref(),
+            Some("too fast — wait 4s")
+        );
+        let mut slow = said(r#"{"message":"slow mode is on"}"#);
+        slow["retry_after_ms"] = json!(2500);
+        assert_eq!(
+            kick_turned_down(&slow).as_deref(),
+            Some("slow mode — wait 3s")
+        );
+        // a rule that is not waited out takes no number
+        let mut ban = said(r#"{"message":"you are banned"}"#);
+        ban["retry_after_ms"] = json!(2500);
+        assert_eq!(
+            kick_turned_down(&ban).as_deref(),
+            Some(tr("input.notice_msg_banned"))
+        );
     }
 
     #[test]

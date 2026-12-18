@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Why {
@@ -40,6 +40,67 @@ impl Why {
             Why::Down => "input.kick_down",
         })
     }
+}
+
+impl Why {
+    /// [`Self::text`], with the wait kick named (`wait_ms`) when the reason is one you wait out: slow mode
+    /// and too fast say how many seconds; any other reason, or no wait, is the plain words.
+    pub fn text_wait(self, wait_ms: Option<u64>) -> String {
+        let key = match self {
+            Why::Slow => "input.notice_msg_slowmode_wait",
+            Why::Rate => "hsauth.err_too_fast_wait",
+            _ => return self.text().into(),
+        };
+        match wait_ms.filter(|ms| *ms > 0) {
+            Some(ms) => trf(key, &[("n", &ms.div_ceil(1000).to_string())]),
+            None => self.text().into(),
+        }
+    }
+}
+
+/// the longest wait taken from kick's answer: an hour; more is not a wait a person should be counting.
+const MAX_WAIT_MS: u64 = 3_600_000;
+
+/// how long kick says to wait, in ms: its `retry-after` header (seconds), else `N seconds` (or `Ns`,
+/// `N secs`) in its words. the shared rule (`kickWaitMs` in shared/kick-refusal.ts): a header that is
+/// not a number above zero says nothing, and only the first number in the words is read.
+pub fn wait_ms(header: Option<&str>, raw: &str) -> Option<u64> {
+    if let Some(secs) = header
+        .and_then(|h| h.trim().parse::<f64>().ok())
+        .filter(|s| s.is_finite() && *s > 0.0)
+    {
+        return Some(((secs * 1000.0).ceil() as u64).min(MAX_WAIT_MS));
+    }
+    let text = match serde_json::from_str::<Value>(raw) {
+        Ok(v) => message(&v).unwrap_or_else(|| raw.to_string()),
+        Err(_) => raw.to_string(),
+    };
+    let text: String = text.to_lowercase().chars().take(400).collect();
+    let t = toks(&text);
+    let unit = |w: &str| matches!(w, "second" | "seconds" | "sec" | "secs" | "s");
+    let digits = |w: &str| (1..=4).contains(&w.len()) && w.bytes().all(|b| b.is_ascii_digit());
+    for (i, k) in t.iter().enumerate() {
+        // `5s`: the number and its unit in one word
+        let cut = k.word.find(|c: char| !c.is_ascii_digit()).unwrap_or(0);
+        let (num, tail) = k.word.split_at(cut);
+        let secs = if cut > 0 && digits(num) && unit(tail) {
+            num
+        } else if digits(k.word)
+            && k.after.chars().all(char::is_whitespace)
+            && t.get(i + 1).is_some_and(|n| unit(n.word))
+        {
+            k.word
+        } else {
+            continue;
+        };
+        // the first number is the one read: a zero says nothing
+        return secs
+            .parse::<u64>()
+            .ok()
+            .filter(|n| *n > 0)
+            .map(|n| (n * 1000).min(MAX_WAIT_MS));
+    }
+    None
 }
 
 /// kick's refusal body: what it says of the room's rules. `raw` may be cut mid-json (heatsync passes
@@ -273,5 +334,39 @@ mod tests {
         );
         assert_eq!(of(403, "{}"), Some(Why::Scope));
         assert_eq!(of(400, "{}"), None);
+    }
+
+    #[test]
+    fn the_wait_is_the_header_in_seconds_else_the_seconds_in_kicks_words() {
+        // the header: seconds, rounded up, an hour at most; not above zero or not a number says nothing
+        assert_eq!(wait_ms(Some("3"), ""), Some(3000));
+        assert_eq!(wait_ms(Some(" 1.2 "), ""), Some(1200));
+        assert_eq!(wait_ms(Some("0.0004"), ""), Some(1));
+        assert_eq!(wait_ms(Some("99999"), ""), Some(3_600_000));
+        for h in ["0", "-4", "soon", "", "NaN"] {
+            assert_eq!(wait_ms(Some(h), ""), None, "{h}");
+        }
+        // the words: `N seconds`, `N secs`, `Ns`, in a message or a plain body
+        let msg = |m: &str| format!(r#"{{"message":"{m}"}}"#);
+        assert_eq!(wait_ms(None, &msg("wait 10 seconds")), Some(10_000));
+        assert_eq!(wait_ms(None, &msg("Slow mode: 5s")), Some(5000));
+        assert_eq!(wait_ms(None, "try again in 2 secs"), Some(2000));
+        assert_eq!(
+            wait_ms(None, r#"{"status":{"message":"1 second"}}"#),
+            Some(1000)
+        );
+        // the header wins over the words
+        assert_eq!(wait_ms(Some("4"), &msg("wait 10 seconds")), Some(4000));
+        // no number, a number with no unit, a unit that only starts with one, five digits, a zero
+        for raw in [
+            "slow mode",
+            "10 posts",
+            "5 students",
+            "12345 seconds",
+            "0 seconds",
+            "",
+        ] {
+            assert_eq!(wait_ms(None, raw), None, "{raw}");
+        }
     }
 }
