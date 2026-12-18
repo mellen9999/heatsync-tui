@@ -176,6 +176,18 @@ pub(crate) fn report(app: &mut App, id: String, reason: &'static str, details: S
     });
 }
 
+/// `r` on a card: report the person (their heatsync id) for one of the route's reasons.
+pub(crate) fn report_user(app: &mut App, id: String, reason: &'static str, details: String) {
+    run(app, move |c| {
+        let body = fa::report_user_body(&id, reason, &details);
+        match c.act("POST", fa::REPORT_PATH, Some(body), true) {
+            Ok(v) if fa::already_reported(&v) => tr("feedact.reported_again").into(),
+            Ok(_) => tr("feedact.reported").into(),
+            Err(e) => e,
+        }
+    });
+}
+
 /// `/react <post> <emote>`: react with one of your own emotes; the route says it was already there
 /// and the reaction is taken back, the way the site's own button works.
 pub(crate) fn react(app: &mut App, id: String, emote: String) {

@@ -42,6 +42,10 @@ card.mutual	7252f187	df40cbf6
 card.no	62366ffa	1f29b91e
 card.not_registered	d3930574	174ddddd
 card.recent	0ad50ede	08a3d6ad
+card.report_ask	2dffca89	738a0c27
+card.report_none	67f7cad9	a374337d
+card.report_note	da88f70f	a040ebf3
+card.report_sure	b45f2a03	e1c6575a
 card.row_age	2c41499c	69d6ed19
 card.row_ch_follow	04658e77	c2e5b23b
 card.row_followers	e8f5555c	7879853a
@@ -173,6 +177,7 @@ draw.h_remove	db9215fd	e48048c6
 draw.h_rename	81f2b7d3	1a2eb4f5
 draw.h_reorder	0e372948	33c16ab7
 draw.h_reply	29931627	a4dcc1bc
+draw.h_report	19bb34eb	ed2eb74e
 draw.h_say	c91c7e60	2ae56c06
 draw.h_scroll	dd4ec22c	86e5cc6e
 draw.h_settings	68067b08	e65540eb
@@ -507,6 +512,7 @@ keys.pin_line	58f2b3b3	40fa96a2
 keys.quiet	66fd0759	5cd7f923
 keys.quit	47878736	ee96c01f
 keys.readline	f75b20ae	422b07f8
+keys.report_person	0b1edf4c	ecacd9d6
 keys.run	672dc2d2	d6709136
 keys.say	f3f92e60	11d0eaf4
 keys.scroll	46ada9da	7df06a35

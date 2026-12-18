@@ -58,6 +58,8 @@ pub(crate) struct Card {
     pub(crate) pronouns: Option<Box<str>>,
     /// their whole log, while it is open over the card (`h`).
     pub(crate) log: Option<crate::userlog::Log>,
+    /// a report of this person that is being put together (`r`).
+    pub(crate) report: Option<report::Report>,
     /// the mode the card came from, and goes back to.
     back: InputMode,
     rx: Receiver<Got>,
@@ -417,6 +419,7 @@ pub(crate) fn open_named_with(
         note: Some(app.notes.text(platform, &user).to_string()).filter(|t| !t.is_empty()),
         pronouns: None,
         log: None,
+        report: None,
         back: app.mode,
         rx: start(platform, user.clone(), room, uid),
         user,
@@ -461,6 +464,7 @@ pub(crate) fn open_with(
         note: Some(app.notes.text(platform, &user).to_string()).filter(|t| !t.is_empty()),
         pronouns: None,
         log: None,
+        report: None,
         back: app.mode,
         rx: start(platform, user.clone(), room, uid),
         user,
@@ -499,6 +503,11 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
     if k.code != KeyCode::Char('X') {
         crate::input::withdraw_ban(app);
     }
+    // a report is being put together: its keys, until it is sent or stopped
+    if app.card.as_ref().is_some_and(|c| c.report.is_some()) {
+        report::key(app, k);
+        return;
+    }
     // their log is open over the card: its keys, until it says go back
     if let Some(c) = app.card.as_mut().filter(|c| c.log.is_some()) {
         if c.log.as_mut().is_some_and(|l| l.key(k)) {
@@ -520,6 +529,7 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
         KeyCode::Esc | KeyCode::Char('q' | 'c') => {
             app.mode = app.card.take().map_or(InputMode::Cursor, |c| c.back);
         }
+        KeyCode::Char('r') => report::start(app),
         KeyCode::Char('y') => crate::copyto::put_card_name(app),
         KeyCode::Char('l') => crate::copyto::put_card_link(app),
         code => {
@@ -606,6 +616,10 @@ pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
             Span::styled(format!("{cut}{more}"), palette::TEXT),
         ]));
     }
+    if c.report.is_some() {
+        let at = 1.min(out.len());
+        out.splice(at..at, report::lines(c, w));
+    }
     if !c.recent.is_empty() {
         out.push(Line::raw(""));
         out.push(Line::styled(
@@ -622,6 +636,8 @@ pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
     }
     out
 }
+
+mod report;
 
 #[cfg(test)]
 mod tests;

@@ -242,3 +242,162 @@ fn the_last_days_of_a_year_never_read_as_twelve_months() {
     assert_eq!(ago_days(730), trf("card.ago_y", &[("y", "2")]));
     assert_eq!(ago_days(365), trf("card.ago_y", &[("y", "1")]));
 }
+
+// ---- report a person ---------------------------------------------------------
+
+fn card_of_bob(f: &std::sync::Arc<crate::hsauth::testkit::Fake>, id: Option<&str>) -> App {
+    let mut a = on_cursor();
+    a.feed = crate::app::Feed::Live {
+        rx: channel().1,
+        start: std::time::Instant::now(),
+        connected: true,
+    };
+    a.hs = Some(crate::hsauth::testkit::client(f));
+    let (tx, rx) = channel();
+    open_with(&mut a, |_, _, _, _| rx);
+    tx.send(Got::Info(Some(Info {
+        registered: id.is_some(),
+        profile_id: id.map(str::to_string),
+        rows: Vec::new(),
+    })))
+    .unwrap();
+    pump(&mut a);
+    a
+}
+
+fn type_text(a: &mut App, text: &str) {
+    for ch in text.chars() {
+        press(a, KeyCode::Char(ch));
+    }
+}
+
+#[test]
+fn r_reports_the_person_in_three_steps_and_sends_nothing_before_the_y() {
+    use crate::hsauth::testkit::Fake;
+    // the card asks the account for its note on them first; the report is the second call
+    let f = Fake::new(vec![
+        Ok((200, json!({"note": ""}))),
+        Ok((200, json!({"success": true}))),
+    ]);
+    let mut a = card_of_bob(&f, Some("u7"));
+    let sent = |f: &std::sync::Arc<Fake>| {
+        f.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| s.1.ends_with("/api/cli/report"))
+            .count()
+    };
+    press(&mut a, KeyCode::Char('r'));
+    let s = screen(&a).join("\n");
+    assert!(
+        s.contains("report bob — pick a reason: 1 spam · 2 harassment"),
+        "{s}"
+    );
+    // a key that is no reason's number asks again
+    press(&mut a, KeyCode::Char('x'));
+    press(&mut a, KeyCode::Char('9'));
+    assert!(screen(&a).join("\n").contains("pick a reason"));
+    press(&mut a, KeyCode::Char('2'));
+    let s = screen(&a).join("\n");
+    assert!(s.contains("report bob for harassment — type a note"), "{s}");
+    type_text(&mut a, "keeps {name} at it");
+    press(&mut a, KeyCode::Backspace);
+    press(&mut a, KeyCode::Enter);
+    let s = screen(&a).join("\n");
+    assert!(
+        s.contains("send this report of bob for harassment · “keeps {name} at i”? y/n"),
+        "{s}"
+    );
+    assert_eq!(sent(&f), 0, "nothing sent yet");
+    press(&mut a, KeyCode::Char('y'));
+    for _ in 0..4 {
+        if a.status.as_deref() == Some(tr("feedact.reported")) {
+            break;
+        }
+        let m = a
+            .special
+            .social_rx
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .expect("the report answered");
+        a.special.social_tx.send(m).unwrap();
+        crate::talk::drain(&mut a);
+    }
+    assert_eq!(a.status.as_deref(), Some(tr("feedact.reported")));
+    assert_eq!(sent(&f), 1);
+    let seen = f.seen.lock().unwrap();
+    let seen: Vec<_> = seen
+        .iter()
+        .filter(|s| s.1.ends_with("/api/cli/report"))
+        .collect();
+    assert_eq!(seen[0].0, "POST");
+    assert_eq!(
+        seen[0].3,
+        Some(
+            json!({"content_id": "u7", "content_type": "user", "reason": "harassment",
+            "details": "keeps {name} at i"})
+        )
+    );
+    assert_eq!(a.mode, InputMode::Card, "the card stays open");
+    assert!(a.card.as_ref().is_some_and(|c| c.report.is_none()));
+}
+
+#[test]
+fn esc_at_any_step_or_any_key_but_y_at_the_last_sends_nothing() {
+    use crate::hsauth::testkit::Fake;
+    let f = Fake::new(vec![Ok((200, json!({"note": ""})))]);
+    let mut a = card_of_bob(&f, Some("u7"));
+    press(&mut a, KeyCode::Char('r'));
+    press(&mut a, KeyCode::Esc);
+    assert!(a.card.as_ref().is_some_and(|c| c.report.is_none()));
+    assert_eq!(
+        a.mode,
+        InputMode::Card,
+        "esc stopped the report, not the card"
+    );
+    press(&mut a, KeyCode::Char('r'));
+    press(&mut a, KeyCode::Char('1'));
+    type_text(&mut a, "spam");
+    press(&mut a, KeyCode::Esc);
+    assert!(a.card.as_ref().is_some_and(|c| c.report.is_none()));
+    press(&mut a, KeyCode::Char('r'));
+    press(&mut a, KeyCode::Char('3'));
+    press(&mut a, KeyCode::Enter);
+    press(&mut a, KeyCode::Char('n'));
+    assert!(a.card.as_ref().is_some_and(|c| c.report.is_none()));
+    press(&mut a, KeyCode::Char('r'));
+    press(&mut a, KeyCode::Char('1'));
+    press(&mut a, KeyCode::Enter);
+    press(&mut a, KeyCode::Enter);
+    assert!(
+        a.card.as_ref().is_some_and(|c| c.report.is_none()),
+        "enter is not a yes"
+    );
+    assert!(
+        !f.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|s| s.1.ends_with("/api/cli/report")),
+        "nothing was sent"
+    );
+}
+
+#[test]
+fn nobody_to_report_without_an_account_and_no_login_says_how_to_get_one() {
+    use crate::hsauth::testkit::Fake;
+    let f = Fake::new(vec![]);
+    let mut a = card_of_bob(&f, None);
+    press(&mut a, KeyCode::Char('r'));
+    assert_eq!(a.status.as_deref(), Some(tr("card.report_none")));
+    assert!(a.card.as_ref().is_some_and(|c| c.report.is_none()));
+    let mut b = card_of_bob(&f, Some("u7"));
+    b.hs = None;
+    press(&mut b, KeyCode::Char('r'));
+    assert_eq!(b.status.as_deref(), Some(tr("input.talk_no_login")));
+    assert!(b.card.as_ref().is_some_and(|c| c.report.is_none()));
+    // an id that is not an id's shape is never sent into a body
+    let mut c = card_of_bob(&f, Some("u7 \n{}"));
+    press(&mut c, KeyCode::Char('r'));
+    assert_eq!(c.status.as_deref(), Some(tr("card.report_none")));
+}

@@ -66,9 +66,18 @@ pub fn react_body(emote_id: u64) -> Value {
 
 /// a report of a feed post; details only when there are some, control characters out, cut at the limit.
 pub fn report_body(id: &str, reason: &str, details: &str) -> Value {
+    report_body_of("message", id, reason, details)
+}
+
+/// a report of a person (their heatsync user id): the same route, the same reasons.
+pub fn report_user_body(id: &str, reason: &str, details: &str) -> Value {
+    report_body_of("user", id, reason, details)
+}
+
+fn report_body_of(kind: &str, id: &str, reason: &str, details: &str) -> Value {
     let mut b = Map::new();
     b.insert("content_id".into(), id.into());
-    b.insert("content_type".into(), "message".into());
+    b.insert("content_type".into(), kind.into());
     b.insert("reason".into(), reason.into());
     let d: String = details
         .chars()
@@ -148,6 +157,16 @@ mod tests {
         assert_eq!(reason("doxxing"), Some("doxxing"));
         assert_eq!(reason("rude"), None);
         assert_eq!(REASONS.len(), 7);
+    }
+
+    #[test]
+    fn a_report_of_a_person_names_their_id_and_says_user() {
+        assert_eq!(
+            report_user_body("u1", "harassment", "  keeps\u{7} at it "),
+            json!({"content_id": "u1", "content_type": "user", "reason": "harassment", "details": "keeps at it"})
+        );
+        assert_eq!(report_user_body("u1", "spam", "")["content_type"], "user");
+        assert_eq!(report_body("k3", "spam", "")["content_type"], "message");
     }
 
     #[test]
