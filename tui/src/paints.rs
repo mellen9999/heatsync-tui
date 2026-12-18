@@ -8,7 +8,12 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
 
+use std::sync::Arc;
+
+use heatsync_core::emote::Emote;
 use heatsync_core::paint::Paint;
+use heatsync_core::senderset::{self, Held};
+use heatsync_core::Channel;
 use serde_json::Value;
 
 use crate::http;
@@ -21,6 +26,8 @@ const NAMES_CAP: usize = 1024;
 const PRESENT_CAP: usize = 2048;
 /// ids waiting for a batch — a raid's worth of new chatters is bounded.
 const PENDING_CAP: usize = 512;
+/// senders whose emote set is held (non-empty ones only), the oldest out first.
+const SETS_CAP: usize = 512;
 /// the server's per-request id limit.
 const BATCH: usize = 50;
 /// a failed batch waits this long before its ids go again.
@@ -41,7 +48,9 @@ pub(crate) struct UserLook {
     pub(crate) known: bool,
 }
 
-type Batch = (Vec<String>, Option<HashMap<String, UserLook>>);
+/// one finished batch: each id's look, and the emote set the same answer carried for it.
+type Got = (HashMap<String, UserLook>, HashMap<String, Vec<Held>>);
+type Batch = (Vec<String>, Option<Got>);
 
 pub(crate) struct Paints {
     known: HashMap<String, UserLook>,
@@ -55,6 +64,10 @@ pub(crate) struct Paints {
     /// users, whatever their cached look says. memory only, oldest out first.
     present: HashSet<String>,
     present_order: VecDeque<String>,
+    /// a sender's heatsync emote set by sender id, from the answer that gave their look: the server's frame
+    /// carries a set only when its own cache held it, so a first line is drawn from here when the frame had none.
+    sets: HashMap<String, Arc<[Held]>>,
+    sets_order: VecDeque<String>,
     pending: Vec<String>,
     queued: HashSet<String>,
     inflight: bool,
@@ -73,6 +86,8 @@ impl Paints {
             names_order: VecDeque::new(),
             present: HashSet::new(),
             present_order: VecDeque::new(),
+            sets: HashMap::new(),
+            sets_order: VecDeque::new(),
             pending: Vec::new(),
             queued: HashSet::new(),
             inflight: false,
@@ -85,6 +100,13 @@ impl Paints {
     #[cfg(test)]
     pub(crate) fn get(&self, id: &str) -> Option<&UserLook> {
         self.known.get(id)
+    }
+
+    /// a finished batch, as the fetch thread would hand it in.
+    #[cfg(test)]
+    pub(crate) fn land_for_test(&self, ids: &[&str], sets: HashMap<String, Vec<Held>>) {
+        let ids = ids.iter().map(|s| s.to_string()).collect();
+        let _ = self.tx.send((ids, Some((HashMap::new(), sets))));
     }
 
     #[cfg(test)]
@@ -191,13 +213,75 @@ impl Paints {
         }
     }
 
-    /// merge finished batches; start the next one when due.
-    pub(crate) fn pump(&mut self) {
+    /// the emotes of this sender's set that a line of theirs can draw (none when no set is held yet): only its
+    /// own words, the site's time and personal-emotes rules (core `senderset`).
+    pub(crate) fn sender_refs(
+        &self,
+        uid: Option<&str>,
+        text: &str,
+        said_ms: u64,
+        personal: bool,
+    ) -> Vec<Emote> {
+        uid.and_then(|u| self.sets.get(u))
+            .map_or_else(Vec::new, |h| senderset::used(h, text, said_ms, personal))
+    }
+
+    /// lines already on screen from senders whose set just arrived: what the line says gets its pictures, the
+    /// rest of the row stays as it was. true when any row changed.
+    pub(crate) fn rescan(
+        &self,
+        channels: &mut [Channel],
+        fresh: &HashSet<String>,
+        personal: bool,
+    ) -> bool {
+        let mut any = false;
+        for m in channels.iter_mut().flat_map(|c| c.messages.iter_mut()) {
+            let Some(uid) = m.uid.as_deref().filter(|u| fresh.contains(*u)) else {
+                continue;
+            };
+            let extra: Vec<Emote> = self
+                .sender_refs(Some(uid), &m.text, m.extra.said_ms, personal)
+                .into_iter()
+                .filter(|e| m.refs().get(&e.name).is_none())
+                .collect();
+            if extra.is_empty() {
+                continue;
+            }
+            m.emotes = Some(Arc::new(m.refs().with_refs(extra)));
+            any = true;
+        }
+        any
+    }
+
+    fn hold_set(&mut self, id: String, set: Vec<Held>) {
+        if set.is_empty() {
+            return;
+        }
+        if self.sets.insert(id.clone(), set.into()).is_none() {
+            self.sets_order.push_back(id);
+        }
+        while self.sets.len() > SETS_CAP {
+            match self.sets_order.pop_front() {
+                Some(old) => {
+                    self.sets.remove(&old);
+                }
+                None => break,
+            }
+        }
+    }
+
+    /// merge finished batches; start the next one when due. the senders whose emote set just arrived.
+    pub(crate) fn pump(&mut self) -> HashSet<String> {
+        let mut fresh = HashSet::new();
         while let Ok((ids, got)) = self.rx.try_recv() {
             self.inflight = false;
             match got {
-                Some(mut got) => {
+                Some((mut got, mut sets)) => {
                     for id in ids {
+                        if let Some(set) = sets.remove(&id).filter(|s| !s.is_empty()) {
+                            fresh.insert(id.clone());
+                            self.hold_set(id.clone(), set);
+                        }
                         let mut look = got.remove(&id).unwrap_or_default();
                         // a live color that landed mid-fetch is newer
                         if let Some(old) = self.known.get(&id) {
@@ -215,7 +299,7 @@ impl Paints {
             }
         }
         if self.inflight || self.pending.is_empty() || Instant::now() < self.next_at {
-            return;
+            return fresh;
         }
         // newest chatters first: they're at the bottom of the screen
         let from = self.pending.len().saturating_sub(BATCH);
@@ -227,6 +311,7 @@ impl Paints {
             let got = fetch(&ids);
             let _ = tx.send((ids, got));
         });
+        fresh
     }
 
     fn store(&mut self, id: String, mut look: UserLook) {
@@ -246,7 +331,7 @@ impl Paints {
 }
 
 /// both lookups for one batch; either failing fails the batch (it retries).
-fn fetch(ids: &[String]) -> Option<HashMap<String, UserLook>> {
+fn fetch(ids: &[String]) -> Option<Got> {
     let hs = http::paints(ids)?;
     // 7tv only knows twitch ids and `kick_<id>`
     let stv_ids: Vec<String> = ids.iter().filter(|i| stv_known(i)).cloned().collect();
@@ -266,7 +351,25 @@ fn fetch(ids: &[String]) -> Option<HashMap<String, UserLook>> {
     for (id, look) in got.iter_mut() {
         look.known = is_known(&sets, id);
     }
-    Some(got)
+    Some((
+        got,
+        sets_of(&sets, ids, crate::clock::now_ms().max(0) as u64),
+    ))
+}
+
+/// the same answer's emote sets by sender id: what a line of theirs can draw (core `senderset`). no new
+/// request: this is the call the flame already makes.
+fn sets_of(answer: &Value, ids: &[String], now_ms: u64) -> HashMap<String, Vec<Held>> {
+    let Some(sets) = answer.get("sets") else {
+        return HashMap::new();
+    };
+    ids.iter()
+        .filter_map(|id| {
+            let rows = sets.get(sender_key(id)?)?;
+            let held = senderset::parse(rows, now_ms);
+            (!held.is_empty()).then(|| (id.clone(), held))
+        })
+        .collect()
 }
 
 /// the key `/api/users/emotes/batch` knows a paint-space id by: a twitch id bare digits, `kick_<n>` as
@@ -377,6 +480,73 @@ mod tests {
         assert_eq!(got["2"].paint.as_ref().unwrap().sample(0.0), [0, 255, 0]);
         assert_eq!(got["2"].color, None, "malformed color dropped");
         assert_eq!(got["3"], UserLook::default());
+    }
+
+    #[test]
+    fn the_flame_batch_answer_also_yields_each_senders_set_by_sender_id() {
+        let answer = json!({"sets": {
+            "twitch:1": [{"custom_name": "catJAM", "url": "https://cdn.hs/c.webp", "source": "upload"}],
+            "kick:2": [{"custom_name": "Hidden", "cw": "gore"}],
+            "ytc:UClFe5TPbW1MVrOPpbNHTDoQ": [],
+            "twitch:9": [{"custom_name": "Unasked", "url": "https://cdn.hs/u.webp"}]}});
+        let got = sets_of(
+            &answer,
+            &ids(&[
+                "1",
+                "kick_2",
+                "yt_UClFe5TPbW1MVrOPpbNHTDoQ",
+                "kick_3",
+                "junk",
+            ]),
+            0,
+        );
+        assert_eq!(
+            got.len(),
+            1,
+            "a stub, an empty set, an unanswered id and an id with no key are none: {got:?}"
+        );
+        assert_eq!(got["1"][0].emote.name, "catJAM");
+        assert!(sets_of(&json!({}), &ids(&["1"]), 0).is_empty());
+    }
+
+    fn one(name: &str) -> Vec<Held> {
+        senderset::parse(
+            &json!([{"custom_name": name, "url": format!("https://cdn.hs/{name}.webp")}]),
+            0,
+        )
+    }
+
+    #[test]
+    fn held_sets_are_bounded_and_the_oldest_goes_first() {
+        let mut p = Paints::new();
+        for i in 0..SETS_CAP + 3 {
+            p.hold_set(format!("kick_{i}"), one("catJAM"));
+        }
+        p.hold_set("kick_empty".into(), Vec::new());
+        assert_eq!(p.sets.len(), SETS_CAP);
+        assert!(!p.sets.contains_key("kick_0") && p.sets.contains_key("kick_3"));
+        assert!(
+            !p.sets.contains_key("kick_empty"),
+            "an empty set is not held"
+        );
+        assert_eq!(p.sender_refs(Some("kick_3"), "hi catJAM", 0, true).len(), 1);
+        assert!(p
+            .sender_refs(Some("kick_0"), "hi catJAM", 0, true)
+            .is_empty());
+        assert!(p.sender_refs(None, "hi catJAM", 0, true).is_empty());
+    }
+
+    #[test]
+    fn pump_tells_which_senders_got_a_set() {
+        let mut p = Paints::new();
+        p.land_for_test(
+            &["kick_1", "kick_2"],
+            HashMap::from([("kick_1".to_string(), one("catJAM"))]),
+        );
+        let fresh = p.pump();
+        assert_eq!(fresh, HashSet::from(["kick_1".to_string()]));
+        assert!(p.sets.contains_key("kick_1") && !p.sets.contains_key("kick_2"));
+        assert!(p.pump().is_empty());
     }
 
     #[test]

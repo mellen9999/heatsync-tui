@@ -462,6 +462,16 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         .then(|| std::sync::Arc::new(heatsync_core::emote::ref_set(&l.emotes)));
     // a twitch chatter's own 7tv personal emotes, on their own line only
     let refs = personal.attach(l.platform, l.uid.as_deref(), &l.content, refs);
+    // the sender's own heatsync emotes the server's cache did not hold when the line came: from the set the
+    // look batch already fetched, for the words this line has
+    let extra = paints.sender_refs(l.uid.as_deref(), &l.content, l.extra.said_ms, personal.on());
+    let refs = if extra.is_empty() {
+        refs
+    } else {
+        Some(std::sync::Arc::new(
+            refs.as_deref().unwrap_or(EmoteSet::none()).with_refs(extra),
+        ))
+    };
     // the picks a signed-out heatsync sender filed for it, once known
     let refs = tickets.attach(l.extra.ticket, refs, std::time::Instant::now());
     // what the sender's app told the room it picked, for this line or for their next word
@@ -986,7 +996,12 @@ pub(crate) fn drain_hs(app: &mut App) {
 /// screen the next frame, never parked until the tick). true when an emote picture
 /// finished loading: the next frame must be laid out again.
 pub(crate) fn pump_loads(app: &mut App) -> bool {
-    app.paints.pump();
+    // a sender's emote set arriving redraws their lines already on screen (the tick sweep fetches the pictures)
+    let fresh = app.paints.pump();
+    if !fresh.is_empty() {
+        app.paints
+            .rescan(&mut app.channels, &fresh, app.personal.on());
+    }
     app.heat.pump();
     app.previews.pump(app.alerts.streamer);
     app.badges.pump();
@@ -1532,6 +1547,51 @@ mod tests {
         format!(
             r#"{{"type":"kick-chat-message","data":{{"channel":"kripp","id":"{id}","username":"{user}","content":"{text}"}}}}"#
         )
+    }
+
+    fn kick_from(id: &str, uid: u32, text: &str) -> String {
+        format!(
+            r#"{{"type":"kick-chat-message","data":{{"channel":"kripp","id":"{id}","username":"u{uid}","senderId":{uid},"content":"{text}"}}}}"#
+        )
+    }
+
+    fn has(a: &App, row: usize, word: &str) -> bool {
+        a.channels[KICK_TAB].messages[row]
+            .refs()
+            .get(word)
+            .is_some()
+    }
+
+    #[test]
+    fn a_senders_set_the_servers_cache_lacked_draws_on_their_first_line_and_on_lines_already_there()
+    {
+        let (mut a, tx) = live();
+        // a line before the set is known: plain words, and a stranger's line with the same word
+        frame(&mut a, &tx, &kick_from("k1", 77, "hi catJAM"));
+        frame(&mut a, &tx, &kick_from("k2", 78, "hi catJAM"));
+        assert!(!has(&a, 0, "catJAM") && !has(&a, 1, "catJAM"));
+        // their set lands with the look batch: the line already on screen gets it, only for that sender
+        let held = heatsync_core::senderset::parse(
+            &serde_json::json!([{"custom_name": "catJAM", "url": "https://cdn.hs/c.webp"},
+                {"custom_name": "Unused", "url": "https://cdn.hs/n.webp"}]),
+            0,
+        );
+        a.paints.land_for_test(
+            &["kick_77"],
+            std::collections::HashMap::from([("kick_77".to_string(), held)]),
+        );
+        pump_loads(&mut a);
+        assert!(has(&a, 0, "catJAM"), "the line already there");
+        assert!(
+            !has(&a, 1, "catJAM"),
+            "someone else's line is never given their emote"
+        );
+        assert!(!has(&a, 0, "Unused"), "only the words the line has");
+        // their next line has it the moment it lands
+        frame(&mut a, &tx, &kick_from("k3", 77, "catJAM again"));
+        assert!(has(&a, 2, "catJAM"));
+        frame(&mut a, &tx, &kick_from("k4", 77, "no emote word"));
+        assert!(!has(&a, 3, "catJAM"));
     }
 
     const KICK_BACKFILL: &str = r#"{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[

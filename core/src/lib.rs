@@ -66,6 +66,7 @@ pub mod runs;
 pub mod sanitize;
 pub mod scroll;
 pub mod seasons;
+pub mod senderset;
 pub mod sendfold;
 pub mod sendto;
 pub mod sharedroom;
