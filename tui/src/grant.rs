@@ -605,6 +605,7 @@ impl Source {
                 channel: None,
                 text,
                 held: false,
+                lock: None,
             });
         }
     }
@@ -834,6 +835,7 @@ pub fn watch_twitch(src: Arc<Source>, say: Sender<crate::twitch::Note>) {
                 channel: None,
                 text: log_in_again(src.platform()),
                 held: false,
+                lock: None,
             });
             return;
         }

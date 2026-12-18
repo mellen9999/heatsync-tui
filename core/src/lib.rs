@@ -43,6 +43,7 @@ pub mod layout;
 mod ledger;
 pub mod links;
 pub mod localfollows;
+pub mod lock;
 pub mod mark;
 pub mod mention;
 mod mentionjoins;
@@ -1500,6 +1501,7 @@ mod channel_tests {
             channel: "x".into(),
             target,
             label: label.into(),
+            secs: None,
         }
     }
 

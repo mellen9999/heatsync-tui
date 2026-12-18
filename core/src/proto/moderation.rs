@@ -44,6 +44,7 @@ fn line_gone(platform: Platform, channel: String, id: String) -> Event {
             channel,
             target: Target::Msg(id),
             label: tr("proto.deleted").into(),
+            secs: None,
         },
     }
 }
@@ -137,6 +138,7 @@ fn removal(
             channel,
             target: t,
             label,
+            secs,
         },
     }
 }
@@ -157,6 +159,7 @@ pub(super) fn youtube_delete_event(v: &Value) -> Event {
                 channel: yt_key(v),
                 target: Target::Msg(id.to_string()),
                 label: tr("proto.deleted").into(),
+                secs: None,
             },
         })
         .collect();

@@ -119,6 +119,8 @@ pub struct Delete {
     pub channel: String,
     pub target: Target,
     pub label: String,
+    /// how long a person was timed out for, in seconds: none for a ban, a deleted line or a clear.
+    pub secs: Option<u64>,
 }
 
 /// the thread a `dm:message` is in, as far as the frame says.

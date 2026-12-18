@@ -1406,6 +1406,9 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             // the composer — that is where the command was typed.
             tail = if let Some(msg) = &app.status {
                 Some((format!("   {msg}"), palette::WARN))
+            } else if let Some(why) = crate::lock::line(app) {
+                // timed out or banned here: the box says so, with the time left, in place of its hint
+                Some((format!("   {why}"), palette::OVER))
             } else if app.line.is_empty() && !normal {
                 let hint = match ch.kind {
                     TabKind::Feed => tr("draw.hint_feed"),

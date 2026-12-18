@@ -280,6 +280,10 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     .map(|(p, n)| (p, n.to_string()))
     .collect();
     let reply_on = answered;
+    // timed out in every room it would go to: the box says so, the words stay, nothing is sent
+    if crate::lock::refuse(app, &legs) {
+        return Flow::Continue;
+    }
     let used = used_keys(app, &text);
     let mut went = 0;
     // one send, one id: every feed it goes to carries it

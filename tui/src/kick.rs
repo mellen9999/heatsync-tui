@@ -77,6 +77,7 @@ fn say(notes: &Sender<Note>, slug: &str, text: &str) {
         channel: Some(slug.to_lowercase()),
         text: text.into(),
         held: false,
+        lock: None,
     });
 }
 
@@ -120,6 +121,7 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
                     channel: None,
                     text: tr("input.kick_maybe_sent").into(),
                     held: false,
+                    lock: None,
                 });
             }
             Err(Fail::Rule(why)) => say(&notes, &slug, why.text()),

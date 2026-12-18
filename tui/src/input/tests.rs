@@ -1792,6 +1792,7 @@ mod send_tests {
             channel: Some("xqc".into()),
             text: why.into(),
             held: false,
+            lock: None,
         })
         .unwrap();
         crate::feed::drain_twitch(a);

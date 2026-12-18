@@ -434,6 +434,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         found,
         feed,
         collapse_timeouts,
+        locks,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -554,6 +555,10 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     }
     // your own line coming back settles the stand-in typed a moment ago
     let msg = if me.iter().any(|n| msg.user.eq_ignore_ascii_case(n)) {
+        // a line of yours landing means whatever kept you out of the room is over (a replay is history)
+        if live {
+            locks.clear(msg.platform, &chan);
+        }
         let held = crate::sendmark::held_for(&channels[i], msg.platform, &chan, &msg.text);
         match crate::sendmark::settle(&mut channels[i], msg) {
             None => {
@@ -736,6 +741,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             }
             ChatEvent::Delete(d) => {
                 crate::modtab::record(app, &d);
+                crate::lock::told(app, &d);
                 for c in app.channels.iter_mut() {
                     // youtube's frame names a video; an empty channel = any tab
                     // of that platform (the id still has to match a line).
@@ -885,6 +891,9 @@ fn drain_notes(app: &mut App, platform: Platform) {
     // taken out first: handing a refused line back needs the whole app
     let notes: Vec<_> = rx.try_iter().collect();
     for n in notes {
+        if let (Some(name), Some(lock)) = (&n.channel, n.lock) {
+            crate::lock::noted(app, platform, name, lock);
+        }
         if let Some(name) = &n.channel {
             let mut back = None;
             if let Some(ch) = app.channels.iter_mut().find(|c| c.matches(platform, name)) {
@@ -1749,6 +1758,59 @@ mod tests {
         );
     }
 
+    fn clearchat(who: &str, secs: Option<u32>) -> String {
+        let dur = secs.map_or(String::new(), |s| format!(r#","banDuration":{s}"#));
+        format!(
+            r#"{{"type":"irc:message","channel":"xqc","message":{{"type":"clearchat","targetUsername":"{who}"{dur}}}}}"#
+        )
+    }
+
+    #[test]
+    fn a_timeout_or_ban_aimed_at_one_of_your_names_locks_that_room_and_only_yours() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        let now = crate::clock::now_ms();
+        frame(&mut a, &tx, &clearchat("other", Some(60)));
+        assert!(a.locks.get(Platform::Twitch, "xqc", now).is_none());
+        frame(&mut a, &tx, &clearchat("ME", Some(600)));
+        let l = a
+            .locks
+            .get(Platform::Twitch, "xqc", now)
+            .expect("timed out");
+        assert!(l.blocks(), "a timeout holds sends");
+        let left = l.until.unwrap() - now;
+        assert!((590_000..=600_000).contains(&left), "{left}");
+        // the same name timed out on kick is not a twitch lock
+        assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
+        // a ban replaces it and has no end
+        frame(&mut a, &tx, &clearchat("me", None));
+        let l = a.locks.get(Platform::Twitch, "xqc", now).unwrap();
+        assert!(!l.blocks() && l.until.is_none());
+    }
+
+    #[test]
+    fn a_line_of_yours_landing_ends_the_lock_and_a_replay_of_one_does_not() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        let now = crate::clock::now_ms();
+        let lock = heatsync_core::lock::Lock::timeout(600, now);
+        a.locks.put(Platform::Kick, "kripp", lock, now);
+        let replay = r#"{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[
+            {"channel":"kripp","id":"r1","username":"me","content":"old line"}]}"#;
+        frame(&mut a, &tx, replay);
+        assert!(
+            a.locks.get(Platform::Kick, "kripp", now).is_some(),
+            "history is not a line landing"
+        );
+        frame(&mut a, &tx, &kick_live("n1", "someone", "hi"));
+        assert!(
+            a.locks.get(Platform::Kick, "kripp", now).is_some(),
+            "nor is someone else's"
+        );
+        frame(&mut a, &tx, &kick_live("n2", "me", "i can talk"));
+        assert!(a.locks.get(Platform::Kick, "kripp", now).is_none());
+    }
+
     fn rung(a: &mut App) -> Vec<u8> {
         a.alerts.take()
     }
@@ -2257,6 +2319,7 @@ mod tests {
             channel: Some("xqc".into()),
             text: "slow mode — please wait a moment".into(),
             held: false,
+            lock: None,
         })
         .unwrap();
         drain_twitch(&mut a);

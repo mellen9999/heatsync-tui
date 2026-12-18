@@ -936,6 +936,7 @@ pub(crate) mod tests {
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: true,
+            locks: Default::default(),
             ban_ask: None,
             found: crate::found::Found::new(true),
             picks: Default::default(),

@@ -40,6 +40,8 @@ pub struct Note {
     pub text: String,
     /// automod is holding a line of yours for a mod (`msg_rejected`): it may still post.
     pub held: bool,
+    /// the notice says you are timed out (with how long) or banned in this room.
+    pub lock: Option<heatsync_core::lock::Lock>,
 }
 
 /// twitch NOTICE msg-id → plain words. the list mirrors the extension's
@@ -84,19 +86,22 @@ pub fn classify_notice(line: &str) -> Option<Note> {
     let (_, after) = line.split_once(" NOTICE ")?;
     let (target, text) = after.split_once(" :").unwrap_or((after, ""));
     let channel = target.trim().strip_prefix('#').map(|c| c.to_lowercase());
-    let text = text.trim_end();
+    let said = text.trim_end();
     let id = msg_id(line);
     let text = match id.and_then(notice_text) {
         Some(t) => t.to_string(),
-        None if id.is_some_and(|i| i.starts_with("msg_")) && !text.is_empty() => {
-            trf("input.twitch_says", &[("text", text)])
+        None if id.is_some_and(|i| i.starts_with("msg_")) && !said.is_empty() => {
+            trf("input.twitch_says", &[("text", said)])
         }
         None => return None,
     };
+    // the words twitch said, not ours: the seconds of a timeout are in them
+    let lock = id.and_then(|i| heatsync_core::lock::from_notice(i, said, crate::clock::now_ms()));
     Some(Note {
         channel,
         text,
         held: id == Some("msg_rejected"),
+        lock,
     })
 }
 
@@ -182,6 +187,7 @@ fn say(notes: &Sender<Note>, channel: Option<String>, text: &str) {
         channel,
         text: text.into(),
         held: false,
+        lock: None,
     });
 }
 
@@ -477,6 +483,7 @@ mod tests {
                 channel: Some("streamer".into()),
                 text: "you are banned from this channel".into(),
                 held: false,
+                lock: Some(heatsync_core::lock::Lock::ban()),
             })
         );
     }

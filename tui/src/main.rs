@@ -69,6 +69,7 @@ mod linkstyle;
 mod livepick;
 mod localfollow;
 mod localhide;
+mod lock;
 mod mentions;
 mod mockart;
 mod mockimg;
@@ -433,6 +434,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: cfg.confirm_ban,
+            locks: Default::default(),
             ban_ask: None,
             found: crate::found::Found::new(cfg.emote_search),
             picks: Default::default(),
@@ -773,6 +775,7 @@ fn build_live(
         stamp_seconds: false,
         share_emotes: true,
         confirm_ban: true,
+        locks: Default::default(),
         ban_ask: None,
         found: crate::found::Found::new(true).with_twitch(twitch_login),
         picks: Default::default(),

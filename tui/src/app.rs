@@ -120,6 +120,8 @@ pub(crate) struct App {
     pub(crate) share_emotes: bool,
     /// a ban from a key asks once before it acts (`confirm_ban`, persisted, on by default).
     pub(crate) confirm_ban: bool,
+    /// the rooms you are timed out of or banned from, said in the box (see `lock`).
+    pub(crate) locks: heatsync_core::lock::Locks,
     /// the ban that was asked for and waits for its second press: the room, and who.
     pub(crate) ban_ask: Option<((heatsync_core::Platform, String), String)>,
     /// the local month 1-12; a field so a test can set the date.
