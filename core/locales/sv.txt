@@ -846,6 +846,7 @@ settings.d_hide_bots=dölj kända chattbotar
 settings.d_hide_cmds=dölj rader som börjar med !
 settings.d_hide_dupes=dölj upprepade meddelanden
 settings.d_collapse_timeouts=vik ihop en följd av timeouts och bannlysningar till en rad
+settings.d_dim_timeouts=visa en borttagen rad i grått, inte överstruken
 settings.d_tab_pos=var flikraden sitter
 settings.d_tab_counter=siffra efter en flik: olästa eller heat
 settings.d_tab_opens_list=tab-tangenten öppnar emote-listan

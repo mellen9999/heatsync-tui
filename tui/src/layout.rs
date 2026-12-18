@@ -190,6 +190,9 @@ pub(crate) struct Marks {
     pub(crate) first: bool,
     pub(crate) platform: bool,
     pub(crate) bar: bool,
+    /// a removed line goes grey and stays readable (`dim_timeouts`, the site's `dimTimeouts`); off, it is
+    /// struck through as well.
+    pub(crate) dim: bool,
 }
 
 impl Default for Marks {
@@ -199,6 +202,7 @@ impl Default for Marks {
             first: true,
             platform: true,
             bar: true,
+            dim: true,
         }
     }
 }
@@ -1149,7 +1153,7 @@ fn layout_rows(
         Some(g) => {
             b.word(&format!("[{g}]"), palette::GONE_TAG);
             let mut rows = b.finish();
-            strike(&mut rows);
+            strike(&mut rows, !look.marks.dim);
             rows
         }
         None => b.finish(),
@@ -1222,12 +1226,18 @@ fn reply_spans(ctx: String, p: Platform, look: &Look) -> Vec<Span<'static>> {
         .collect()
 }
 
-/// a removed line: gray + crossed out, everything but its own `[tag]`.
-fn strike(rows: &mut [RowPlan]) {
+/// a removed line: grey, so a mod can still read what was said (the site's look); `cross` = crossed out
+/// too, everything but its own `[tag]`.
+fn strike(rows: &mut [RowPlan], cross: bool) {
+    let look = if cross {
+        palette::GONE
+    } else {
+        palette::GONE_TAG
+    };
     for r in rows {
         for sp in &mut r.line.spans {
             if sp.style != palette::GONE_TAG {
-                sp.style = palette::GONE;
+                sp.style = look;
             }
         }
     }
@@ -1465,11 +1475,32 @@ mod wrap_tests {
     }
 
     #[test]
-    fn a_removed_line_is_struck_gray_with_its_own_tag() {
+    fn a_removed_line_is_grey_and_readable_by_default_with_its_own_tag() {
         let set = EmoteSet::new();
         let mut m = msg("buy followers");
         m.gone = Some("timed out 10m".into());
         let rows = layout_message(&m, &set, EmoteMode::Text, 80, &Look::default());
+        let spans: Vec<&Span> = rows.iter().flat_map(|r| r.line.spans.iter()).collect();
+        assert_eq!(spans.last().unwrap().content.trim(), "[timed out 10m]");
+        for sp in &spans {
+            assert_eq!(sp.style, palette::GONE_TAG, "{:?}", sp.content);
+            assert!(!sp.style.add_modifier.contains(Modifier::CROSSED_OUT));
+        }
+    }
+
+    #[test]
+    fn a_removed_line_is_struck_gray_with_its_own_tag_when_dim_is_off() {
+        let set = EmoteSet::new();
+        let mut m = msg("buy followers");
+        m.gone = Some("timed out 10m".into());
+        let struck = Look {
+            marks: Marks {
+                dim: false,
+                ..Marks::default()
+            },
+            ..Look::default()
+        };
+        let rows = layout_message(&m, &set, EmoteMode::Text, 80, &struck);
         let spans: Vec<&Span> = rows.iter().flat_map(|r| r.line.spans.iter()).collect();
         let tag = spans.last().unwrap();
         assert_eq!(tag.content.trim(), "[timed out 10m]");
@@ -2573,6 +2604,7 @@ mod big_tests {
             first: true,
             platform: true,
             bar: true,
+            dim: true,
         },
         leg: None,
         me: &[],

@@ -846,6 +846,7 @@ settings.d_hide_bots=скрий познатите чат ботове
 settings.d_hide_cmds=скрий редове, започващи с !
 settings.d_hide_dupes=скрий повтарящи се съобщения
 settings.d_collapse_timeouts=свиване на поредица от тимаути и банове в един ред
+settings.d_dim_timeouts=показване на изтрит ред в сиво, без зачеркване
 settings.d_tab_pos=къде е лентата с табове
 settings.d_tab_counter=число след таб: непрочетени или heat
 settings.d_tab_opens_list=клавишът tab отваря списъка с емоути

@@ -846,6 +846,7 @@ settings.d_hide_bots=itago ang mga kilalang chat bot
 settings.d_hide_cmds=itago ang mga linyang nagsisimula sa !
 settings.d_hide_dupes=itago ang mga paulit-ulit na mensahe
 settings.d_collapse_timeouts=pagsamahin ang sunod-sunod na timeout at ban sa isang linya
+settings.d_dim_timeouts=ipakitang abo ang inalis na linya, hindi ginuhitan
 settings.d_tab_pos=saan ang tab bar
 settings.d_tab_counter=numero pagkatapos ng tab: hindi pa nababasa o heat
 settings.d_tab_opens_list=ang tab key ay nagbubukas ng listahan ng emote

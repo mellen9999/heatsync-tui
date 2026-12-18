@@ -846,6 +846,7 @@ settings.d_hide_bots=skryť známe chatboty
 settings.d_hide_cmds=skryť riadky začínajúce !
 settings.d_hide_dupes=skryť opakované správy
 settings.d_collapse_timeouts=zlúčiť rad timeoutov a banov do jedného riadka
+settings.d_dim_timeouts=zobraziť odstránený riadok sivo, nie prečiarknutý
 settings.d_tab_pos=kde je lišta tabov
 settings.d_tab_counter=číslo za tabom: neprečítané alebo heat
 settings.d_tab_opens_list=klávesa tab otvorí zoznam emote

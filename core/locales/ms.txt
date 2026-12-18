@@ -846,6 +846,7 @@ settings.d_hide_bots=sembunyikan bot sembang yang dikenali
 settings.d_hide_cmds=sembunyikan baris yang bermula dengan !
 settings.d_hide_dupes=sembunyikan mesej berulang
 settings.d_collapse_timeouts=lipat rentetan timeout dan ban menjadi satu baris
+settings.d_dim_timeouts=tunjuk baris yang dibuang dalam kelabu, tanpa garis potong
 settings.d_tab_pos=di mana bar tab berada
 settings.d_tab_counter=nombor selepas tab: belum dibaca atau heat
 settings.d_tab_opens_list=kekunci tab membuka senarai emote

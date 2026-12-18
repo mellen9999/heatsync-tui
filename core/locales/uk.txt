@@ -846,6 +846,7 @@ settings.d_hide_bots=ховати відомих чат-ботів
 settings.d_hide_cmds=ховати рядки, що починаються з !
 settings.d_hide_dupes=ховати повторювані повідомлення
 settings.d_collapse_timeouts=згортати поспіль тайм-аути та бани в один рядок
+settings.d_dim_timeouts=показувати видалений рядок сірим, без закреслення
 settings.d_tab_pos=де розташована панель вкладок
 settings.d_tab_counter=число після вкладки: непрочитані або heat
 settings.d_tab_opens_list=клавіша tab відкриває список емоутів

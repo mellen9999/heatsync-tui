@@ -15,6 +15,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
         first: cfg.first_glow,
         platform: cfg.platform_tags,
         bar: cfg.heat_bars,
+        dim: cfg.dim_timeouts,
     };
     app.share_emotes = cfg.share_emotes;
     app.found.on = cfg.emote_search;
@@ -57,7 +58,7 @@ mod tests {
     #[test]
     fn every_setting_and_the_people_file_reach_the_app() {
         let cfg = crate::config::parse(
-            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nflame=off\nfirst_glow=off\nplatform_tags=off\nheat_bars=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\nlink_previews=on\ntimestamp_seconds=on\ncase_insensitive_emotes=on\ncollapse_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
+            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nflame=off\nfirst_glow=off\nplatform_tags=off\nheat_bars=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\nlink_previews=on\ntimestamp_seconds=on\ncase_insensitive_emotes=on\ncollapse_timeouts=off\ndim_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
         );
         let people = People::parse(
             "block twitch:troll\nmute kick:pest -\nrules [{\"id\":\"a\",\"enabled\":true,\"scope\":\"all\",\"action\":\"hide\",\"match\":{\"type\":\"keyword\",\"value\":\"spoiler\"}}]\n",
@@ -93,7 +94,8 @@ mod tests {
                 flame: false,
                 first: false,
                 platform: false,
-                bar: false
+                bar: false,
+                dim: false,
             },
             "the three marks reached the app"
         );

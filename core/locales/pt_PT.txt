@@ -846,6 +846,7 @@ settings.d_hide_bots=ocultar bots de chat conhecidos
 settings.d_hide_cmds=ocultar linhas que começam por !
 settings.d_hide_dupes=ocultar mensagens repetidas
 settings.d_collapse_timeouts=agrupar uma sequência de timeouts e banimentos numa linha
+settings.d_dim_timeouts=mostrar uma linha removida a cinzento, sem riscar
 settings.d_tab_pos=onde fica a barra de separadores
 settings.d_tab_counter=número depois do separador: por ler ou heat
 settings.d_tab_opens_list=a tecla tab abre a lista de emotes

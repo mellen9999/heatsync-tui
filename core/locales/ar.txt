@@ -846,6 +846,7 @@ settings.d_hide_bots=إخفاء بوتات الدردشة المعروفة
 settings.d_hide_cmds=إخفاء الأسطر التي تبدأ بـ !
 settings.d_hide_dupes=إخفاء الرسائل المكررة
 settings.d_collapse_timeouts=طيّ سلسلة المهلات والحظر في سطر واحد
+settings.d_dim_timeouts=عرض السطر المحذوف باللون الرمادي دون شطبه
 settings.d_tab_pos=مكان شريط التبويبات
 settings.d_tab_counter=رقم بعد التبويب: غير مقروء أو heat
 settings.d_tab_opens_list=مفتاح tab يفتح قائمة الإيموتات

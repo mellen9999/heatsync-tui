@@ -172,6 +172,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row(
+        "dim_timeouts",
+        1,
+        Kind::Bool,
+        "settings.d_dim_timeouts",
+        None,
+    ),
+    row(
         "show_nsfw",
         1,
         Kind::Bool,
@@ -406,6 +413,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
             crate::config::content_bit(k).is_some_and(|b| heatsync_core::cw::shown() & b != 0),
         ),
         "collapse_timeouts" => onoff(app.collapse_timeouts),
+        "dim_timeouts" => onoff(app.marks.dim),
         "flame" => onoff(app.marks.flame),
         "first_glow" => onoff(app.marks.first),
         "platform_tags" => onoff(app.marks.platform),
@@ -491,6 +499,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
             crate::emotesync::manual(app);
         }
         "collapse_timeouts" => app.collapse_timeouts = on,
+        "dim_timeouts" => app.marks.dim = on,
         "flame" => app.marks.flame = on,
         "first_glow" => app.marks.first = on,
         "platform_tags" => app.marks.platform = on,

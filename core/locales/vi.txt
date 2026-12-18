@@ -846,6 +846,7 @@ settings.d_hide_bots=ẩn các bot chat đã biết
 settings.d_hide_cmds=ẩn dòng bắt đầu bằng !
 settings.d_hide_dupes=ẩn tin nhắn lặp lại
 settings.d_collapse_timeouts=gộp một loạt timeout và ban thành một dòng
+settings.d_dim_timeouts=hiện dòng bị xoá màu xám, không gạch ngang
 settings.d_tab_pos=thanh tab nằm ở đâu
 settings.d_tab_counter=số sau tab: chưa đọc hoặc heat
 settings.d_tab_opens_list=phím tab mở danh sách emote

@@ -134,6 +134,9 @@ pub struct Config {
     /// a run of timeouts and bans folds into one row (`collapse_timeouts=off` keeps every one; on by
     /// default, like the desktop app, so only the off is written).
     pub collapse_timeouts: bool,
+    /// a removed line goes grey and stays readable (`dim_timeouts=off` strikes it through as well; on by
+    /// default, like the site and the desktop app, so only the off is written).
+    pub dim_timeouts: bool,
     /// halloween and christmas emotes lead the list in october and december (`holiday_emotes_first=on`; off by default, so only the on is written).
     pub holiday_first: bool,
     /// when a ping rings the terminal bell (`mention_bell=away|always`; off by default, like twitch, 7tv and ffz, so only the others are written).
@@ -810,6 +813,7 @@ pub(crate) fn parse(text: &str) -> Config {
         case_insensitive_emotes: false,
         show_content: 0,
         collapse_timeouts: true,
+        dim_timeouts: true,
         stamp_seconds: false,
         flame: true,
         first_glow: true,
@@ -898,6 +902,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "collapse_timeouts" => {
                     cfg.collapse_timeouts = flag(v).unwrap_or(cfg.collapse_timeouts)
                 }
+                "dim_timeouts" => cfg.dim_timeouts = flag(v).unwrap_or(cfg.dim_timeouts),
                 "flame" => cfg.flame = flag(v).unwrap_or(cfg.flame),
                 "first_glow" => cfg.first_glow = flag(v).unwrap_or(cfg.first_glow),
                 "platform_tags" => cfg.platform_tags = flag(v).unwrap_or(cfg.platform_tags),
@@ -1235,6 +1240,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.collapse_timeouts {
         out.push_str("collapse_timeouts=off\n");
+    }
+    if !cfg.dim_timeouts {
+        out.push_str("dim_timeouts=off\n");
     }
     if !cfg.share_emotes {
         out.push_str("share_emotes=off\n");
@@ -1707,6 +1715,17 @@ mod tests {
         assert!(c.stamp_seconds);
         assert!(render(&c).contains("timestamp_seconds=on\n"));
         assert!(!parse("timestamp_seconds=maybe\n").stamp_seconds);
+    }
+
+    #[test]
+    fn a_removed_line_is_dim_by_default_and_only_the_off_is_written() {
+        let d = parse("");
+        assert!(d.dim_timeouts);
+        assert!(!render(&d).contains("dim_timeouts"));
+        let c = parse("dim_timeouts=off\n");
+        assert!(!c.dim_timeouts);
+        assert!(render(&c).contains("dim_timeouts=off\n"));
+        assert!(parse("dim_timeouts=maybe\n").dim_timeouts);
     }
 
     #[test]

@@ -846,6 +846,7 @@ settings.d_hide_bots=hide known chat bots
 settings.d_hide_cmds=hide lines starting with !
 settings.d_hide_dupes=hide repeated messages
 settings.d_collapse_timeouts=fold a run of timeouts and bans into one row
+settings.d_dim_timeouts=show a removed line grey, not struck through
 settings.d_tab_pos=where the tab bar sits
 settings.d_tab_counter=number after a tab: unread or heat
 settings.d_tab_opens_list=tab key opens the emote list

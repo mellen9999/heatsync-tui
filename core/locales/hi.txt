@@ -846,6 +846,7 @@ settings.d_hide_bots=जाने-माने चैट बॉट छुपा�
 settings.d_hide_cmds=! से शुरू होने वाली लाइनें छुपाओ
 settings.d_hide_dupes=दोहराए गए मैसेज छुपाओ
 settings.d_collapse_timeouts=लगातार टाइमआउट और बैन को एक पंक्ति में समेटें
+settings.d_dim_timeouts=हटाई गई पंक्ति को धूसर दिखाएँ, काटकर नहीं
 settings.d_tab_pos=टैब बार कहाँ रहे
 settings.d_tab_counter=टैब के बाद की संख्या: अनपढ़े या heat
 settings.d_tab_opens_list=tab कुंजी emote सूची खोलती है

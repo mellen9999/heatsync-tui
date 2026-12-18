@@ -950,6 +950,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         case_insensitive_emotes: heatsync_core::emote::fold_on(),
         show_content: heatsync_core::cw::shown(),
         collapse_timeouts: app.collapse_timeouts,
+        dim_timeouts: app.marks.dim,
         flame: app.marks.flame,
         first_glow: app.marks.first,
         platform_tags: app.marks.platform,

@@ -846,6 +846,7 @@ settings.d_hide_bots=既知のチャット bot を隠す
 settings.d_hide_cmds=! で始まる行を隠す
 settings.d_hide_dupes=繰り返しのメッセージを隠す
 settings.d_collapse_timeouts=連続するタイムアウトとBANを1行にまとめる
+settings.d_dim_timeouts=削除された行を取り消し線なしで灰色に表示
 settings.d_tab_pos=タブバーの位置
 settings.d_tab_counter=タブ名の後ろの数: 未読または heat
 settings.d_tab_opens_list=tab キーで emote 一覧を開く

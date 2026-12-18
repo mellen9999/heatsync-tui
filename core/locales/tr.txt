@@ -846,6 +846,7 @@ settings.d_hide_bots=bilinen sohbet botlarını gizle
 settings.d_hide_cmds=! ile başlayan satırları gizle
 settings.d_hide_dupes=tekrarlanan mesajları gizle
 settings.d_collapse_timeouts=art arda gelen timeout ve banları tek satırda topla
+settings.d_dim_timeouts=kaldırılan satırı üstü çizili değil, gri göster
 settings.d_tab_pos=sekme çubuğu nerede durur
 settings.d_tab_counter=sekmeden sonraki sayı: okunmamış veya heat
 settings.d_tab_opens_list=tab tuşu emote listesini açar

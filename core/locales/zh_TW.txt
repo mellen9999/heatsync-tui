@@ -846,6 +846,7 @@ settings.d_hide_bots=隱藏已知的聊天機器人
 settings.d_hide_cmds=隱藏以 ! 開頭的行
 settings.d_hide_dupes=隱藏重複的訊息
 settings.d_collapse_timeouts=將連續的禁言和封鎖摺疊為一行
+settings.d_dim_timeouts=被刪除的行顯示為灰色，不加刪除線
 settings.d_tab_pos=分頁列的位置
 settings.d_tab_counter=分頁後的數字：未讀或 heat
 settings.d_tab_opens_list=tab 鍵開啟 emote 列表

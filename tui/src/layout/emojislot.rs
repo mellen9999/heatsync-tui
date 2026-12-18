@@ -187,6 +187,7 @@ mod tests {
             first: true,
             platform: true,
             bar: true,
+            dim: true,
         },
         leg: None,
         me: &[],

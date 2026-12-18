@@ -846,6 +846,7 @@ settings.d_hide_bots=bekannte chat-bots ausblenden
 settings.d_hide_cmds=zeilen mit ! am anfang ausblenden
 settings.d_hide_dupes=wiederholte nachrichten ausblenden
 settings.d_collapse_timeouts=eine folge von timeouts und sperren in einer zeile zusammenfassen
+settings.d_dim_timeouts=eine entfernte zeile grau zeigen, nicht durchgestrichen
 settings.d_tab_pos=wo die tab-leiste sitzt
 settings.d_tab_counter=zahl hinter einem tab: ungelesen oder heat
 settings.d_tab_opens_list=die tab-taste öffnet die emote-liste

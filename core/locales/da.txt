@@ -846,6 +846,7 @@ settings.d_hide_bots=skjul kendte chatbots
 settings.d_hide_cmds=skjul linjer der starter med !
 settings.d_hide_dupes=skjul gentagne beskeder
 settings.d_collapse_timeouts=fold en række timeouts og forbud sammen i én linje
+settings.d_dim_timeouts=vis en fjernet linje gråt, ikke overstreget
 settings.d_tab_pos=hvor fanelinjen sidder
 settings.d_tab_counter=tal efter en fane: ulæste eller heat
 settings.d_tab_opens_list=tab-tasten åbner emote-listen
