@@ -710,6 +710,7 @@ settings.n_emote_search=המילה שעליה לוחצים tab נשלחת אל h
 settings.n_holiday_emotes_first=באוק' ובדצמ' שמות ה-emote ש-tab מציג נשלחים אל heatsync.org · שום דבר לא נשלח בזמן ההקלדה · כבוי: שום דבר לא נשאל
 settings.d_timestamps=השעה לפני כל הודעה
 settings.d_timestamp_format=שעון 24h או 12h
+settings.d_timestamp_seconds=שניות בחותמת הזמן
 settings.d_big_emote_lines=שורות emote בלבד מצוירות בגודל כפול
 settings.d_zebra=הצללת כל הודעה שנייה
 settings.d_readable=הבהרת שמות כהים כדי שייקראו

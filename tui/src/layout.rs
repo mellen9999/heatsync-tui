@@ -212,6 +212,8 @@ pub(crate) struct Look<'a> {
     pub(crate) stamps: bool,
     /// the stamp reads `2:05pm`, not `14:05` (`H`).
     pub(crate) twelve: bool,
+    /// the stamp counts seconds too: `14:05:09` (`timestamp_seconds`).
+    pub(crate) seconds: bool,
     /// the sender's heatsync name paint / picked color, once resolved.
     pub(crate) user: Option<&'a UserLook>,
     /// the pane's height, when big emote-only lines are on (0 = off): a big line
@@ -863,7 +865,12 @@ fn layout_rows(
     let mut hang = 0;
     if look.stamps && m.extra.ts > 0 {
         let (h, mi) = crate::clock::hhmm(m.extra.ts);
-        let text = format!("{} ", crate::clock::label(h, mi, look.twelve));
+        let text = if look.seconds {
+            let s = crate::clock::sec_of(m.extra.ts);
+            format!("{} ", crate::clock::label_s(h, mi, s, look.twelve))
+        } else {
+            format!("{} ", crate::clock::label(h, mi, look.twelve))
+        };
         hang = text.len() as u16;
         b.prefix(Span::styled(text, palette::STAMP), hang);
     }
@@ -1447,6 +1454,50 @@ mod wrap_tests {
         let rows = flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look));
         assert!(rows.len() > 1);
         assert!(rows[1].starts_with("        "), "hangs 8 cols: {rows:?}");
+    }
+
+    #[test]
+    fn a_stamp_with_seconds_is_three_numbers_one_width_and_the_text_hangs_under_it() {
+        let set = EmoteSet::default();
+        let at = |h: u64, s: u64| 1_700_000_000 - 1_700_000_000 % 86_400 + h * 3600 + s;
+        for (twelve, width) in [(false, 8usize), (true, 10)] {
+            let look = Look {
+                stamps: true,
+                twelve,
+                seconds: true,
+                ..Look::default()
+            };
+            let mut widths = std::collections::BTreeSet::new();
+            for (h, s) in [(1, 5), (9, 59), (13, 0), (23, 42)] {
+                let mut m = msg("hi");
+                m.extra.ts = at(h, s);
+                let t = flat(&layout_message(&m, &set, EmoteMode::Text, 40, &look));
+                let stamp = t[0].split(" u: hi").next().unwrap();
+                assert_eq!(stamp.matches(':').count(), 2, "{t:?}");
+                assert_eq!(stamp.chars().count(), width, "{t:?}");
+                widths.insert(t[0].len());
+            }
+            assert_eq!(widths.len(), 1, "no second shifts the text: {widths:?}");
+            let mut m = msg("one two three four five six seven");
+            m.extra.ts = at(13, 7);
+            let rows = flat(&layout_message(&m, &set, EmoteMode::Text, 24, &look));
+            assert!(rows.len() > 1);
+            let hang = " ".repeat(width + 1);
+            assert!(
+                rows[1].starts_with(&hang),
+                "hangs {} cols: {rows:?}",
+                width + 1
+            );
+        }
+        // off: the old two-number stamp
+        let look = Look {
+            stamps: true,
+            ..Look::default()
+        };
+        let mut m = msg("hi");
+        m.extra.ts = at(13, 7);
+        let t = flat(&layout_message(&m, &set, EmoteMode::Text, 40, &look));
+        assert_eq!(t[0].split(" u: hi").next().unwrap().matches(':').count(), 1);
     }
 
     #[test]
@@ -2219,6 +2270,7 @@ mod big_tests {
         tag_platform: false,
         stamps: false,
         twelve: false,
+        seconds: false,
         user: None,
         big_rows: 40,
         badges: None,

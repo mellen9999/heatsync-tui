@@ -710,6 +710,7 @@ settings.n_emote_search=你按 tab 的那个词会发到 heatsync.org · 输入�
 settings.n_holiday_emotes_first=10 月和 12 月，tab 列出的 emote 名称会发给 heatsync.org · 输入时不会发送任何东西 · 关闭：不问任何东西
 settings.d_timestamps=每条消息前显示时间
 settings.d_timestamp_format=24h 或 12h 时钟
+settings.d_timestamp_seconds=时间戳显示秒
 settings.d_big_emote_lines=纯 emote 的行画成两倍大
 settings.d_zebra=每隔一条消息加底色
 settings.d_readable=调亮深色名字让它读得清

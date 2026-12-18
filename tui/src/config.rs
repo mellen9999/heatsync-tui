@@ -60,6 +60,8 @@ pub struct Config {
     pub timestamps: bool,
     /// the stamp reads `2:05pm` (`timestamp_format=12h`; `24h` is the default, so only 12h is written).
     pub twelve: bool,
+    /// the stamp counts seconds too, `14:05:09` (`timestamp_seconds=on`; off by default, so only the on is written).
+    pub stamp_seconds: bool,
     /// a chat line of only emotes draws them twice as big (`big_emote_lines=on`
     /// turns it on; off by default since 0.5.1, so only the on is written).
     pub big_lines: bool,
@@ -715,6 +717,7 @@ pub(crate) fn parse(text: &str) -> Config {
         account_tabs: false,
         case_insensitive_emotes: false,
         collapse_timeouts: true,
+        stamp_seconds: false,
         flame: true,
         first_glow: true,
         platform_tags: true,
@@ -751,6 +754,7 @@ pub(crate) fn parse(text: &str) -> Config {
                     "24h" => cfg.twelve = false,
                     _ => {}
                 },
+                "timestamp_seconds" => cfg.stamp_seconds = flag(v).unwrap_or(cfg.stamp_seconds),
                 "big_emote_lines" => cfg.big_lines = flag(v).unwrap_or(cfg.big_lines),
                 "badges" => {
                     cfg.badge_pics = match v.trim() {
@@ -1018,6 +1022,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.twelve {
         out.push_str("timestamp_format=12h\n");
+    }
+    if cfg.stamp_seconds {
+        out.push_str("timestamp_seconds=on\n");
     }
     if cfg.big_lines {
         out.push_str("big_emote_lines=on\n");
@@ -1516,6 +1523,16 @@ mod tests {
             !parse("timestamp_format=seconds\n").twelve,
             "unknown keeps the default"
         );
+    }
+
+    #[test]
+    fn timestamp_seconds_defaults_off_and_is_written_only_when_on() {
+        assert!(!parse("").stamp_seconds);
+        assert!(!render(&parse("")).contains("timestamp_seconds"));
+        let c = parse("timestamp_seconds=on\n");
+        assert!(c.stamp_seconds);
+        assert!(render(&c).contains("timestamp_seconds=on\n"));
+        assert!(!parse("timestamp_seconds=maybe\n").stamp_seconds);
     }
 
     #[test]

@@ -710,6 +710,7 @@ settings.n_emote_search=the word you press tab on goes to heatsync.org · nothin
 settings.n_holiday_emotes_first=in oct and dec, the emote names tab lists go to heatsync.org · nothing is sent while you type · off: nothing is asked
 settings.d_timestamps=time before each message
 settings.d_timestamp_format=24h or 12h clock
+settings.d_timestamp_seconds=seconds in the timestamp
 settings.d_big_emote_lines=emote-only lines draw twice as big
 settings.d_zebra=shade every other message
 settings.d_readable=lift dark names so they read

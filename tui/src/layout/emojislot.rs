@@ -192,6 +192,7 @@ mod tests {
         tag_platform: false,
         stamps: false,
         twelve: false,
+        seconds: false,
         user: None,
         big_rows: 40,
         badges: None,

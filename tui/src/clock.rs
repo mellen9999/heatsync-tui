@@ -147,6 +147,24 @@ pub(crate) fn label(h: u32, m: u32, twelve: bool) -> String {
     }
 }
 
+/// the clock with seconds: `14:05:09`, or `2:05:09pm` for 12h. the width is fixed like [`label`]'s
+/// (8 columns, or 10 in 12h).
+pub(crate) fn label_s(h: u32, m: u32, s: u32, twelve: bool) -> String {
+    let plain = label(h, m, twelve);
+    if twelve {
+        // `hh:mm` + `am` -> `hh:mm:ss` + `am`
+        let (hm, ampm) = plain.split_at(plain.len() - 2);
+        format!("{hm}:{s:02}{ampm}")
+    } else {
+        format!("{plain}:{s:02}")
+    }
+}
+
+/// the seconds of a unix timestamp. every zone's offset is whole minutes, so local seconds are utc seconds.
+pub(crate) fn sec_of(secs: u64) -> u32 {
+    (secs % 60) as u32
+}
+
 fn utc_hhmm(secs: u64) -> (u32, u32) {
     ((secs / 3600 % 24) as u32, (secs / 60 % 60) as u32)
 }
@@ -167,6 +185,13 @@ mod tests {
         // every hour is the same width, so a column of stamps never jitters
         assert!((0..24).all(|h| label(h, 9, true).len() == 7));
         assert!((0..24).all(|h| label(h, 9, false).len() == 5));
+        // with seconds: the same shapes, `:ss` before the am/pm
+        assert_eq!(label_s(14, 5, 9, false), "14:05:09");
+        assert_eq!(label_s(14, 5, 9, true).trim(), "2:05:09pm");
+        assert_eq!(label_s(0, 0, 0, true).trim(), "12:00:00am");
+        assert!((0..24).all(|h| label_s(h, 9, 59, true).len() == 10));
+        assert!((0..24).all(|h| label_s(h, 9, 59, false).len() == 8));
+        assert_eq!(sec_of(13 * 3600 + 5 * 60 + 59), 59);
     }
 
     #[test]

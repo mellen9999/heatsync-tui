@@ -710,6 +710,7 @@ settings.n_emote_search=das wort, auf dem du tab drückst, geht an heatsync.org 
 settings.n_holiday_emotes_first=im okt und dez gehen die emote-namen, die tab zeigt, an heatsync.org · beim tippen wird nichts gesendet · aus: es wird nichts gefragt
 settings.d_timestamps=uhrzeit vor jeder nachricht
 settings.d_timestamp_format=24h- oder 12h-uhr
+settings.d_timestamp_seconds=sekunden im zeitstempel
 settings.d_big_emote_lines=zeilen nur mit emotes werden doppelt so groß gezeichnet
 settings.d_zebra=jede zweite nachricht schattieren
 settings.d_readable=dunkle namen aufhellen, damit sie lesbar sind

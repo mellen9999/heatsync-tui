@@ -710,6 +710,7 @@ settings.n_emote_search=думата, на която натиснеш tab, от
 settings.n_holiday_emotes_first=през окт и дек имената на emote, които tab показва, отиват до heatsync.org · нищо не се праща, докато пишеш · изкл: нищо не се пита
 settings.d_timestamps=час преди всяко съобщение
 settings.d_timestamp_format=часовник 24h или 12h
+settings.d_timestamp_seconds=секунди в часа на реда
 settings.d_big_emote_lines=редове само с емоути се рисуват двойно по-големи
 settings.d_zebra=засенчи всяко второ съобщение
 settings.d_readable=изсветли тъмните имена, за да се четат

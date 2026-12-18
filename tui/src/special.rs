@@ -881,6 +881,7 @@ pub(crate) mod tests {
             holiday_first: false,
             marks: Default::default(),
             collapse_timeouts: true,
+            stamp_seconds: false,
             share_emotes: true,
             confirm_ban: true,
             ban_ask: None,

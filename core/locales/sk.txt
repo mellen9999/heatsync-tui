@@ -710,6 +710,7 @@ settings.n_emote_search=slovo, na ktorom stlačíš tab, ide na heatsync.org · 
 settings.n_holiday_emotes_first=v okt a dec idú mená emote, ktoré tab vypíše, na heatsync.org · pri písaní sa nič neposiela · vyp: nič sa nepýta
 settings.d_timestamps=čas pred každou správou
 settings.d_timestamp_format=hodiny 24h alebo 12h
+settings.d_timestamp_seconds=sekundy v čase riadka
 settings.d_big_emote_lines=riadky len s emote sa kreslia dvakrát väčšie
 settings.d_zebra=zatieniť každú druhú správu
 settings.d_readable=zosvetliť tmavé mená, aby sa dali čítať

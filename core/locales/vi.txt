@@ -710,6 +710,7 @@ settings.n_emote_search=từ bạn nhấn tab được gửi tới heatsync.org 
 settings.n_holiday_emotes_first=vào tháng 10 và 12, tên emote mà tab liệt kê được gửi tới heatsync.org · không gửi gì khi bạn đang gõ · tắt: không hỏi gì
 settings.d_timestamps=giờ trước mỗi tin nhắn
 settings.d_timestamp_format=đồng hồ 24h hoặc 12h
+settings.d_timestamp_seconds=giây trong mốc thời gian
 settings.d_big_emote_lines=dòng chỉ có emote vẽ to gấp đôi
 settings.d_zebra=tô bóng mỗi tin nhắn thứ hai
 settings.d_readable=làm sáng tên tối để đọc được

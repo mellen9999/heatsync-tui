@@ -710,6 +710,7 @@ settings.n_emote_search=الكلمة التي تضغط عليها tab تُرسل
 settings.n_holiday_emotes_first=في أكتوبر وديسمبر، أسماء emote التي تعرضها tab تُرسل إلى heatsync.org · لا يُرسل شيء أثناء الكتابة · إيقاف: لا يُطلب شيء
 settings.d_timestamps=الوقت قبل كل رسالة
 settings.d_timestamp_format=ساعة 24h أو 12h
+settings.d_timestamp_seconds=الثواني في الطابع الزمني
 settings.d_big_emote_lines=أسطر emote فقط تظهر بضعف الحجم
 settings.d_zebra=تظليل كل رسالة ثانية
 settings.d_readable=رفع الأسماء الداكنة لتُقرأ

@@ -66,6 +66,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row(
+        "timestamp_seconds",
+        0,
+        Kind::Bool,
+        "settings.d_timestamp_seconds",
+        None,
+    ),
+    row(
         "big_emote_lines",
         0,
         Kind::Bool,
@@ -282,6 +289,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
     match key {
         "timestamps" => onoff(app.stamps),
         "timestamp_format" => if app.twelve { "12h" } else { "24h" }.into(),
+        "timestamp_seconds" => onoff(app.stamp_seconds),
         "big_emote_lines" => onoff(app.big_lines),
         "zebra" => onoff(app.zebra),
         "readable" => onoff(crate::palette::readable()),
@@ -361,6 +369,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
     match key {
         "timestamps" => app.stamps = on,
         "timestamp_format" => app.twelve = word == "12h",
+        "timestamp_seconds" => app.stamp_seconds = on,
         "big_emote_lines" => app.big_lines = on,
         "zebra" => app.zebra = on,
         "readable" => crate::palette::set_readable(on),

@@ -710,6 +710,7 @@ settings.n_emote_search=perkataan yang anda tekan tab dihantar ke heatsync.org �
 settings.n_holiday_emotes_first=pada okt dan dis, nama emote yang disenaraikan tab dihantar ke heatsync.org · tiada apa dihantar semasa menaip · mati: tiada apa ditanya
 settings.d_timestamps=masa sebelum setiap mesej
 settings.d_timestamp_format=jam 24h atau 12h
+settings.d_timestamp_seconds=saat dalam cap masa
 settings.d_big_emote_lines=baris emote sahaja dilukis dua kali ganda besar
 settings.d_zebra=teduhkan setiap mesej kedua
 settings.d_readable=cerahkan nama gelap supaya boleh dibaca
