@@ -850,6 +850,10 @@ settings.d_platform_tags	260c8638	82fa0b05
 settings.d_quiet_tabs	7b4a724e	061eeb5c
 settings.d_readable	440625e0	26a95d42
 settings.d_share_emotes	1043d1dc	ee7c38ee
+settings.d_show_drugs	de8473c7	5b1eb8a1
+settings.d_show_hate	bdcb4ce1	185d6265
+settings.d_show_nsfw	158b816d	ca2d2fb8
+settings.d_show_violence	5cd1478a	de8d1ba8
 settings.d_streamer	e8b4c172	c23e8191
 settings.d_tab_counter	08f4740a	460a014d
 settings.d_tab_opens_list	ab00583f	5ffc45ce
@@ -863,6 +867,7 @@ settings.local	d2f8b74d	b6519741
 settings.local_note	85398ada	6fcaac08
 settings.n_account_tabs	bbfba65b	4e2ce643
 settings.n_color	3d7e4088	ff87c899
+settings.n_content	a11c0f23	fa63fa20
 settings.n_emote_search	9de63a92	d800434a
 settings.n_event_poll	a0f2f746	b98ec487
 settings.n_heat_bars	77530ab3	7d535667

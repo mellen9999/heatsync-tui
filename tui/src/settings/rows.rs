@@ -172,6 +172,34 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row(
+        "show_nsfw",
+        1,
+        Kind::Bool,
+        "settings.d_show_nsfw",
+        Some("settings.n_content"),
+    ),
+    row(
+        "show_violence",
+        1,
+        Kind::Bool,
+        "settings.d_show_violence",
+        Some("settings.n_content"),
+    ),
+    row(
+        "show_drugs",
+        1,
+        Kind::Bool,
+        "settings.d_show_drugs",
+        Some("settings.n_content"),
+    ),
+    row(
+        "show_hate",
+        1,
+        Kind::Bool,
+        "settings.d_show_hate",
+        Some("settings.n_content"),
+    ),
+    row(
         "tab_pos",
         2,
         Kind::Words(&["top", "right", "bottom", "left"]),
@@ -367,6 +395,9 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "personal_emotes" => onoff(app.personal.on()),
         "holiday_emotes_first" => onoff(app.holiday_first),
         "case_insensitive_emotes" => onoff(heatsync_core::emote::fold_on()),
+        k if crate::config::content_bit(k).is_some() => onoff(
+            crate::config::content_bit(k).is_some_and(|b| heatsync_core::cw::shown() & b != 0),
+        ),
         "collapse_timeouts" => onoff(app.collapse_timeouts),
         "flame" => onoff(app.marks.flame),
         "first_glow" => onoff(app.marks.first),
@@ -443,6 +474,13 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "personal_emotes" => app.personal.set_on(on),
         "holiday_emotes_first" => app.holiday_first = on,
         "case_insensitive_emotes" => heatsync_core::emote::set_fold(on),
+        k if crate::config::content_bit(k).is_some() => {
+            let bit = crate::config::content_bit(k).unwrap_or(0);
+            let shown = heatsync_core::cw::shown();
+            heatsync_core::cw::set_shown(if on { shown | bit } else { shown & !bit });
+            // the rooms already open hold their flagged emotes as words: read them again
+            crate::emotesync::manual(app);
+        }
         "collapse_timeouts" => app.collapse_timeouts = on,
         "flame" => app.marks.flame = on,
         "first_glow" => app.marks.first = on,

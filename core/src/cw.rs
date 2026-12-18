@@ -1,24 +1,101 @@
-//! content-warning gate: a flagged emote never draws as a picture and is never offered.
+//! content-warning gate: a flagged emote never draws as a picture and is never offered, unless the
+//! viewer opted its category in.
 //!
 //! the site, the extension and the desktop app hide a flagged emote unless the viewer opted that
-//! category in (`viewer_show_*`). this terminal has no settings path to read an opt-in from, so
-//! every category is hidden. a flagged emote enters as a hidden placeholder ([`hidden`]): its name,
-//! provider and id (so the law ranks it where it would have ranked) and NO address, so there is no
-//! picture to fetch and nothing for tab or the picker to offer. it still owns its word: under the
-//! emote law a typed word in a room means the ROOM's emote, so a flagged room emote leaves the word
-//! plain text and never lets a same-named global draw in its place (the site and the extension draw
-//! a box there; text is this terminal's box).
+//! category in (`viewer_show_*`: nsfw, violence, drugs, hate; all off by default). this terminal keeps the
+//! same four switches in its config (`show_nsfw` … ), process-wide like the case reading ([`set_shown`]).
+//! a flagged emote enters as a hidden placeholder ([`hidden`]): its name, provider and id (so the law
+//! ranks it where it would have ranked) and NO address, so there is no picture to fetch and nothing for
+//! tab or the picker to offer. it still owns its word: under the emote law a typed word in a room means
+//! the ROOM's emote, so a flagged room emote leaves the word plain text and never lets a same-named
+//! global draw in its place (the site and the extension draw a box there; text is this terminal's box).
 //!
-//! fail closed: a row says it is flagged in any spelling the server or 7tv uses, with any
-//! non-empty value. an emote the flag lookup cannot label (the lookup failed, answered something
-//! odd, or the id cannot be asked about) is treated as flagged. the server's own channel and
-//! global routes answer nothing at all when they cannot read the flags, so a row that arrives
-//! has been labelled.
+//! fail closed: a row says it is flagged in any spelling the server or 7tv uses, with any non-empty
+//! value, and a category no switch covers (weapons, csam, self harm, scam, spam, and any name this code
+//! does not know) is never shown, whatever the switches say. an emote the flag lookup cannot label (the
+//! lookup failed, answered something odd, or the id cannot be asked about) is treated as flagged. the
+//! server's own channel and global routes answer nothing at all when they cannot read the flags, so a row
+//! that arrives has been labelled.
 
 use serde::{de::Error as _, Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::emote::Emote;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+/// the categories a viewer can opt in to (bit set = shown).
+pub const SEXUAL: u8 = 1;
+pub const VIOLENCE: u8 = 1 << 1;
+pub const DRUGS: u8 = 1 << 2;
+pub const HATE: u8 = 1 << 3;
+/// everything no switch covers: never shown.
+const ALWAYS: u8 = 1 << 7;
+/// the four switches together.
+pub const OPT_IN: u8 = SEXUAL | VIOLENCE | DRUGS | HATE;
+
+/// the categories the viewer shows. one value for the whole process, set at start and by the settings
+/// screen; every parse of an api row reads it.
+#[cfg(not(test))]
+static SHOWN: AtomicU8 = AtomicU8::new(0);
+// each test runs on its own thread: its own switches, so parallel tests never see each other's
+#[cfg(test)]
+thread_local!(static SHOWN: AtomicU8 = const { AtomicU8::new(0) });
+
+/// the categories (a mask of [`OPT_IN`]) that are shown from now on.
+pub fn set_shown(mask: u8) {
+    #[cfg(not(test))]
+    SHOWN.store(mask & OPT_IN, Ordering::Relaxed);
+    #[cfg(test)]
+    SHOWN.with(|s| s.store(mask & OPT_IN, Ordering::Relaxed));
+}
+
+pub fn shown() -> u8 {
+    #[cfg(not(test))]
+    return SHOWN.load(Ordering::Relaxed);
+    #[cfg(test)]
+    SHOWN.with(|s| s.load(Ordering::Relaxed))
+}
+
+/// one category's name, in any spelling the server, 7tv or the scanner uses, as its bit.
+fn cat_bit(name: &str) -> u8 {
+    match name {
+        "nsfw" | "sexual" => SEXUAL,
+        "violence" | "gore" => VIOLENCE,
+        "drugs" | "drug" => DRUGS,
+        "hate" => HATE,
+        _ => ALWAYS,
+    }
+}
+
+/// what one flag field says, as category bits (0 = nothing flagged). a value this code cannot read is
+/// [`ALWAYS`]: a shape it does not know is a flag, not a clean row.
+fn bits(v: &Value, boolean: bool) -> u8 {
+    match v {
+        Value::Null | Value::Bool(false) => 0,
+        Value::Bool(true) if boolean => SEXUAL,
+        Value::String(s) if s.is_empty() => 0,
+        Value::String(s) if !boolean => cat_bit(s),
+        Value::Array(a) if !boolean => a
+            .iter()
+            .fold(0, |m, x| m | x.as_str().map_or(ALWAYS, cat_bit)),
+        Value::Number(n) if n.as_f64() == Some(0.0) => 0,
+        _ => ALWAYS,
+    }
+}
+
+/// every category a wire row is flagged for, as bits.
+fn mask_of(row: &Value) -> u8 {
+    FLAG_KEYS.iter().fold(0, |m, k| match row.get(k) {
+        None => m,
+        // `nsfw` and `nsfw_flagged` are yes / no; the others name categories
+        Some(v) => m | bits(v, matches!(*k, "nsfw" | "nsfw_flagged")),
+    })
+}
+
+/// is a row with these categories held back from this viewer?
+fn held(mask: u8, shown: u8) -> bool {
+    mask != 0 && (mask & ALWAYS != 0 || mask & !shown != 0)
+}
 
 /// 7tv's own sexual flag (`EmoteFlags.CONTENT_SEXUAL`) on an emote's `data.flags`.
 const STV_SEXUAL: u64 = 1 << 16;
@@ -34,16 +111,11 @@ const FLAG_KEYS: [&str; 6] = [
     "mod_flagged_categories",
 ];
 
-/// does this wire row carry any content flag? any value but an absent, null, false, zero or empty one
-/// counts, whatever its type: a shape this code does not know is a flag, not a clean row.
+/// is this wire row held back from the viewer: flagged for any category they have not opted in to (or
+/// for one nobody can)? any value but an absent, null, false, zero or empty one counts as a flag, whatever
+/// its type.
 pub fn flagged(row: &Value) -> bool {
-    FLAG_KEYS.iter().any(|k| match row.get(k) {
-        None | Some(Value::Null) | Some(Value::Bool(false)) => false,
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Number(n)) => n.as_f64() != Some(0.0),
-        Some(_) => true,
-    })
+    held(mask_of(row), shown())
 }
 
 /// 7tv's own verdict on an emote of a personal set: its `data.flags` sexual bit. (bit 16 of the
@@ -53,7 +125,7 @@ pub fn stv_flagged(emote: &Value) -> bool {
         .get("data")
         .and_then(|d| d.get("flags"))
         .and_then(Value::as_u64)
-        .is_some_and(|f| f & STV_SEXUAL != 0)
+        .is_some_and(|f| f & STV_SEXUAL != 0 && held(SEXUAL, shown()))
 }
 
 /// the placeholder for a flagged api row: it keeps the row's name, provider and id and nothing to
@@ -110,9 +182,16 @@ pub fn clear(emotes: Vec<Emote>, answer: &Value) -> Option<Vec<Emote>> {
             .filter_map(|e| {
                 let asked_of = askable(&e.id) && seen < asked;
                 seen += usize::from(asked_of);
-                let clean = asked_of
-                    && !flags.contains_key(&e.id)
-                    && !gone.iter().any(|g| g.as_str() == Some(&e.id));
+                // a listed id is flagged: held unless its categories are all ones the viewer opted in to
+                // (one listed with none, or in a shape this code cannot read, is held)
+                let ok = match flags.get(&e.id) {
+                    None => true,
+                    Some(f) => {
+                        let m = mask_of(f);
+                        f.is_object() && m != 0 && !held(m, shown())
+                    }
+                };
+                let clean = asked_of && ok && !gone.iter().any(|g| g.as_str() == Some(&e.id));
                 if clean {
                     Some(e)
                 } else {
@@ -357,5 +436,134 @@ mod tests {
             drawn(&both, "Foo"),
             "the law ranks it as it would have ranked unflagged"
         );
+    }
+
+    #[test]
+    fn an_opted_in_category_shows_and_nothing_else_does() {
+        let row = |extra: Value| row("Lewd", BAD, extra);
+        let held_for = |extra: Value| flagged(&row(extra));
+        // nothing opted in: every flag holds, as before
+        for extra in [
+            json!({"cw_cats": ["sexual"]}),
+            json!({"nsfw": true}),
+            json!({"cw_cats": ["gore"]}),
+            json!({"cw": "drugs"}),
+            json!({"cwCats": ["hate"]}),
+        ] {
+            assert!(held_for(extra.clone()), "{extra}");
+        }
+        set_shown(SEXUAL);
+        assert!(!held_for(json!({"cw_cats": ["sexual"]})));
+        assert!(!held_for(json!({"nsfw": true})));
+        assert!(!held_for(
+            json!({"nsfw": true, "cw_cats": ["nsfw", "sexual"]})
+        ));
+        assert!(
+            !held_for(json!({"cw_cats": "sexual"})),
+            "a lone name reads too"
+        );
+        assert!(
+            held_for(json!({"cw_cats": ["sexual", "hate"]})),
+            "one held category holds it"
+        );
+        assert!(held_for(json!({"cw_cats": ["gore"]})));
+        set_shown(OPT_IN);
+        assert!(!held_for(
+            json!({"cw_cats": ["gore", "drug", "hate", "sexual"]})
+        ));
+        // what no switch covers never shows, nor does what cannot be read
+        for extra in [
+            json!({"cw_cats": ["csam"]}),
+            json!({"cw_cats": ["weapon"]}),
+            json!({"cw_cats": ["self_harm"]}),
+            json!({"cw_cats": ["mystery"]}),
+            json!({"cw_cats": [7]}),
+            json!({"cw_cats": {"a": 1}}),
+            json!({"nsfw": {"x": 1}}),
+            json!({"nsfw": "yes"}),
+            json!({"cw": true}),
+            json!({"nsfw_flagged": 1}),
+            json!({"nsfw": true, "cw_cats": ["sexual", "csam"]}),
+        ] {
+            assert!(held_for(extra.clone()), "{extra}");
+        }
+        assert!(!held_for(json!({})) && !held_for(json!({"cw_cats": [], "nsfw": false})));
+        // junk bits cannot be switched on
+        set_shown(0xff);
+        assert_eq!(shown(), OPT_IN);
+        assert!(held_for(json!({"cw_cats": ["csam"]})));
+    }
+
+    #[test]
+    fn an_opted_in_emote_draws_and_is_offered_again() {
+        let flagged_row = row("Lewd", BAD, json!({"cw_cats": ["sexual"]}));
+        let build = || EmoteSet::from_list(answer(vec![flagged_row.clone()]).emotes);
+        assert!(build().get("Lewd").is_none());
+        set_shown(SEXUAL);
+        let set = build();
+        assert!(set.get("Lewd").is_some());
+        assert!(drawn(&set, "Lewd"));
+        assert!(!set.offer("Le").first.is_empty() || !set.offer("Le").rest.is_empty());
+        set_shown(VIOLENCE);
+        assert!(
+            build().get("Lewd").is_none(),
+            "another category's switch is not this one's"
+        );
+    }
+
+    #[test]
+    fn the_flag_lookups_answer_is_read_by_category_too() {
+        let e = |id: &str| {
+            let mut e = Emote::gone("X").unwrap();
+            e.id = id.into();
+            e.name = id.into();
+            e
+        };
+        let (a, b, c, d) = (
+            "01AAAAAAAAAA",
+            "01BBBBBBBBBB",
+            "01CCCCCCCCCC",
+            "01DDDDDDDDDD",
+        );
+        let answer = json!({
+            "flags": {
+                a: {"nsfw": true, "cw_cats": ["sexual"]},
+                b: {"cw_cats": ["gore"]},
+                c: {},
+                d: "odd",
+            },
+            "gone": [],
+        });
+        let ids = |shown_mask: u8| {
+            set_shown(shown_mask);
+            let mut fine = Vec::new();
+            for id in [a, b, c, d] {
+                let mut em = e(id);
+                em.url = format!("https://cdn.7tv.app/emote/{id}/1x.webp");
+                let out = clear(vec![em], &answer).unwrap();
+                if out[0].url.starts_with("https://") {
+                    fine.push(id);
+                }
+            }
+            fine
+        };
+        assert!(ids(0).is_empty());
+        assert_eq!(ids(SEXUAL), [a]);
+        assert_eq!(
+            ids(OPT_IN),
+            [a, b],
+            "listed with nothing, or in a shape unknown, stays held"
+        );
+    }
+
+    #[test]
+    fn sevens_own_sexual_flag_is_the_sexual_switch() {
+        let v = json!({"data": {"flags": STV_SEXUAL}});
+        assert!(stv_flagged(&v));
+        set_shown(VIOLENCE | DRUGS | HATE);
+        assert!(stv_flagged(&v));
+        set_shown(SEXUAL);
+        assert!(!stv_flagged(&v));
+        assert!(!stv_flagged(&json!({"data": {"flags": 0}})));
     }
 }

@@ -920,6 +920,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         tab_list: app.tab_list,
         holiday_first: app.holiday_first,
         case_insensitive_emotes: heatsync_core::emote::fold_on(),
+        show_content: heatsync_core::cw::shown(),
         collapse_timeouts: app.collapse_timeouts,
         flame: app.marks.flame,
         first_glow: app.marks.first,

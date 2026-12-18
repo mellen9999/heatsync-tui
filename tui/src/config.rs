@@ -126,6 +126,9 @@ pub struct Config {
     /// a typed word matches an emote that differs only in case (`case_insensitive_emotes=on`, the site's
     /// `caseInsensitiveEmotes`; off by default, so only the on is written).
     pub case_insensitive_emotes: bool,
+    /// the content categories whose flagged emotes draw (`show_nsfw`, `show_violence`, `show_drugs`,
+    /// `show_hate` = on; all off by default, so only an on is written): a mask of `heatsync_core::cw`'s bits.
+    pub show_content: u8,
     /// a run of timeouts and bans folds into one row (`collapse_timeouts=off` keeps every one; on by
     /// default, like the desktop app, so only the off is written).
     pub collapse_timeouts: bool,
@@ -160,6 +163,29 @@ pub struct Config {
     pub lang: String,
     /// the keys of `acctset::MAP` this file names: its own word, which the account's settings never move.
     pub pinned: Vec<String>,
+}
+
+/// the config keys of the content switches, and the category each one shows.
+pub(crate) const CONTENT: [(&str, u8); 4] = [
+    ("show_nsfw", heatsync_core::cw::SEXUAL),
+    ("show_violence", heatsync_core::cw::VIOLENCE),
+    ("show_drugs", heatsync_core::cw::DRUGS),
+    ("show_hate", heatsync_core::cw::HATE),
+];
+
+/// a `show_*` line: a word that is not on or off changes nothing.
+fn set_content(cfg: &mut Config, key: &str, v: &str) {
+    if let (Some(on), Some(bit)) = (flag(v), content_bit(key)) {
+        cfg.show_content = if on {
+            cfg.show_content | bit
+        } else {
+            cfg.show_content & !bit
+        };
+    }
+}
+
+pub(crate) fn content_bit(key: &str) -> Option<u8> {
+    CONTENT.iter().find(|c| c.0 == key).map(|c| c.1)
 }
 
 impl Config {
@@ -765,6 +791,7 @@ pub(crate) fn parse(text: &str) -> Config {
         holiday_first: false,
         account_tabs: false,
         case_insensitive_emotes: false,
+        show_content: 0,
         collapse_timeouts: true,
         stamp_seconds: false,
         flame: true,
@@ -840,6 +867,10 @@ pub(crate) fn parse(text: &str) -> Config {
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "holiday_emotes_first" => cfg.holiday_first = flag(v).unwrap_or(cfg.holiday_first),
                 "account_tabs" => cfg.account_tabs = flag(v).unwrap_or(cfg.account_tabs),
+                "show_nsfw" => set_content(&mut cfg, "show_nsfw", v),
+                "show_violence" => set_content(&mut cfg, "show_violence", v),
+                "show_drugs" => set_content(&mut cfg, "show_drugs", v),
+                "show_hate" => set_content(&mut cfg, "show_hate", v),
                 "case_insensitive_emotes" => {
                     cfg.case_insensitive_emotes = flag(v).unwrap_or(cfg.case_insensitive_emotes)
                 }
@@ -1169,6 +1200,11 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.personal_emotes {
         out.push_str("personal_emotes=off\n");
+    }
+    for (key, bit) in CONTENT {
+        if cfg.show_content & bit != 0 {
+            out.push_str(&format!("{key}=on\n"));
+        }
     }
     if cfg.case_insensitive_emotes {
         out.push_str("case_insensitive_emotes=on\n");
@@ -1652,6 +1688,31 @@ mod tests {
             !u.case_insensitive_emotes && u.collapse_timeouts,
             "unknown keeps the default"
         );
+    }
+
+    #[test]
+    fn the_content_switches_default_off_and_only_an_on_is_written() {
+        use heatsync_core::cw::{DRUGS, HATE, SEXUAL, VIOLENCE};
+        let d = parse("");
+        assert_eq!(d.show_content, 0);
+        assert!(!render(&d).contains("show_"));
+        let c = parse("show_nsfw=on\nshow_drugs=on\nshow_hate=off\nshow_violence=maybe\n");
+        assert_eq!(c.show_content, SEXUAL | DRUGS);
+        let text = render(&c);
+        assert!(
+            text.contains("show_nsfw=on\n") && text.contains("show_drugs=on\n"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("show_hate") && !text.contains("show_violence"),
+            "{text}"
+        );
+        assert_eq!(
+            parse("show_violence=on\nshow_hate=on\n").show_content,
+            VIOLENCE | HATE
+        );
+        // a later off takes it back
+        assert_eq!(parse("show_nsfw=on\nshow_nsfw=off\n").show_content, 0);
     }
 
     #[test]

@@ -618,3 +618,27 @@ fn a_save_stuck_on_the_disk_never_holds_a_key() {
     assert!(file_in(&dir).contains("timestamp_format=12h"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_content_switch_moves_the_gate_and_reads_the_open_rooms_again_and_is_kept() {
+    use heatsync_core::cw;
+    let (mut a, dir) = saving();
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "show_drugs");
+    assert_eq!(rows::current(&a, "show_drugs"), "off");
+    press(&mut a, KeyCode::Enter);
+    let on = cw::shown() == cw::DRUGS;
+    let said = a.status.clone();
+    cw::set_shown(0);
+    assert!(on, "the drugs switch is the drugs bit and no other");
+    assert!(
+        file_in(&dir).contains("show_drugs=on\n"),
+        "{}",
+        file_in(&dir)
+    );
+    assert!(
+        said.is_some(),
+        "the open rooms were asked again, or it says there are none"
+    );
+    std::fs::remove_dir_all(dir).ok();
+}

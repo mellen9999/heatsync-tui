@@ -21,6 +21,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.confirm_ban = cfg.confirm_ban;
     app.collapse_timeouts = cfg.collapse_timeouts;
     heatsync_core::emote::set_fold(cfg.case_insensitive_emotes);
+    heatsync_core::cw::set_shown(cfg.show_content);
     app.twelve = cfg.twelve;
     app.stamp_seconds = cfg.stamp_seconds;
     app.previews.on = cfg.link_previews;
