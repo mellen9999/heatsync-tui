@@ -1644,6 +1644,69 @@ mod tests {
     }
 
     #[test]
+    fn a_kick_rooms_day_of_notices_lands_by_its_time_once_beside_the_ones_seen_live() {
+        let (mut a, tx) = live();
+        let now = crate::clock::now_secs() * 1000;
+        frame(&mut a, &tx, &kick_live("l1", "z", "live"));
+        // one notice seen live, with the id and time the relay stamps it with (a second before the line above)
+        frame(
+            &mut a,
+            &tx,
+            &format!(
+                r#"{{"type":"kick-sub-event","channel":"kripp","id":"kn-live","timestamp":{},"eventType":"new","username":"amy","message":"amy subscribed!"}}"#,
+                now - 1000
+            ),
+        );
+        let (heat, unread) = (
+            a.channels[KICK_TAB].heat,
+            a.channels[KICK_TAB].unread_count(),
+        );
+        let day = format!(
+            r#"{{"type":"kick-notices-backfill","channel":"kripp","notices":[
+            {{"type":"kick-sub-event","channel":"kripp","id":"kn-old","timestamp":{},"eventType":"renewal","months":3,"username":"bo","message":"bo resubscribed for 3 months!"}},
+            {{"type":"kick-kicks-event","channel":"kripp","id":"kn-kicks","timestamp":{},"username":"cy","amount":100,"giftName":"Kicks","message":"take it"}},
+            {{"type":"kick-sub-event","channel":"kripp","id":"kn-live","timestamp":{},"eventType":"new","username":"amy","message":"amy subscribed!"}},
+            {{"type":"kick-ban","channel":"kripp","id":"kn-x","timestamp":{}}}]}}"#,
+            now - 600_000,
+            now - 300_000,
+            now - 1000,
+            now - 200_000
+        );
+        frame(&mut a, &tx, &day);
+        let ids = |a: &App| -> Vec<String> {
+            a.channels[KICK_TAB]
+                .messages
+                .iter()
+                .map(|m| m.id.clone().unwrap_or_default())
+                .collect()
+        };
+        assert_eq!(
+            ids(&a),
+            ["kn-old", "kn-kicks", "kn-live", "l1"],
+            "by time; the one seen live is not drawn again; a type it does not read is skipped"
+        );
+        let old = &a.channels[KICK_TAB].messages[0];
+        assert_eq!(
+            (
+                old.user.as_str(),
+                old.note.as_ref().map(|n| n.what.as_str())
+            ),
+            ("bo", Some("resubscribed for 3 months!"))
+        );
+        assert_eq!(
+            (
+                a.channels[KICK_TAB].heat,
+                a.channels[KICK_TAB].unread_count()
+            ),
+            (heat, unread),
+            "history: no heat, no unread, no ping"
+        );
+        // a socket that came back is told the day again on joining: nothing is drawn twice
+        frame(&mut a, &tx, &day);
+        assert_eq!(ids(&a).len(), 4);
+    }
+
+    #[test]
     fn one_send_posted_elsewhere_is_one_row_however_its_copies_and_the_servers_word_arrive() {
         let (mut a, tx) = live();
         a.channels[0].extra = vec![

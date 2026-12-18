@@ -285,7 +285,7 @@ fn uid_of(m: &Value, platform: Platform) -> Option<String> {
 }
 
 /// when the server says a line was said (`timestamp`, ms; seconds are read too), in seconds. 0 = no time.
-fn wire_secs(m: &Value) -> u64 {
+pub(super) fn wire_secs(m: &Value) -> u64 {
     let t = m.get("timestamp").and_then(Value::as_u64).unwrap_or(0);
     if t > 100_000_000_000 {
         t / 1000

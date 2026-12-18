@@ -2542,3 +2542,70 @@ fn a_kick_line_carries_the_relays_count_when_the_frame_has_one() {
     assert_eq!(ring(with), 41);
     assert_eq!(ring(without), 0);
 }
+
+#[test]
+fn a_kick_notice_carries_the_id_and_time_its_live_frame_does() {
+    let live = r##"{"type":"kick-sub-event","channel":"xqc","id":"kn-1","timestamp":1700000050000,
+        "eventType":"new","username":"amy","message":"amy subscribed!"}"##;
+    let Event::Chat(l) = parse(live) else {
+        panic!("a chat line")
+    };
+    assert_eq!(l.id.as_deref(), Some("kn-1"));
+    assert_eq!(
+        (l.extra.ts, l.extra.said_ms),
+        (1_700_000_050, 1_700_000_050_000)
+    );
+    let kicks = r##"{"type":"kick-kicks-event","channel":"xqc","id":"kn-2","timestamp":1700000060000,
+        "username":"cy","amount":5}"##;
+    let Event::Chat(k) = parse(kicks) else {
+        panic!("a chat line")
+    };
+    assert_eq!(k.id.as_deref(), Some("kn-2"));
+}
+
+#[test]
+fn a_kick_rooms_notices_frame_is_a_backfill_of_the_lines_its_live_frames_draw() {
+    let raw = r##"{"type":"kick-notices-backfill","channel":"xqc","notices":[
+        {"type":"kick-sub-event","channel":"xqc","id":"kn-1","timestamp":1700000050000,"eventType":"renewal","months":3,"username":"bo","message":"bo resubscribed for 3 months!"},
+        {"type":"kick-kicks-event","channel":"other","id":"kn-2","timestamp":1700000060000,"username":"cy","amount":100,"message":"take\u0007 it"},
+        {"type":"kick-ban","channel":"xqc","id":"kn-3"},
+        "junk",
+        {"type":"kick-sub-event","channel":"xqc","id":"kn-4","timestamp":1700000070000,"eventType":"gift","username":"di","message":""}]}"##;
+    let Event::Backfill(ls) = parse(raw) else {
+        panic!("a backfill")
+    };
+    assert_eq!(
+        ls.iter().map(|l| l.id.clone().unwrap()).collect::<Vec<_>>(),
+        ["kn-1", "kn-2", "kn-4"],
+        "a type it does not read and a non-object are skipped, the order is the relay's"
+    );
+    assert_eq!(
+        ls[0].note.as_ref().unwrap().what,
+        "resubscribed for 3 months!"
+    );
+    assert_eq!(ls[0].extra.ts, 1_700_000_050);
+    assert_eq!(
+        ls[1].channel, "xqc",
+        "the frame's room, not a notice's own claim"
+    );
+    assert_eq!(ls[1].content, "take it", "a stranger's text is cleaned");
+    assert_eq!(ls[2].note.as_ref().unwrap().what, "gifted a sub");
+    // no notices, or none that read: an empty backfill, never a failure
+    assert_eq!(
+        parse(r#"{"type":"kick-notices-backfill","channel":"xqc"}"#),
+        Event::Backfill(vec![])
+    );
+}
+
+#[test]
+fn a_kick_rooms_notices_frame_is_capped() {
+    let one = r#"{"type":"kick-kicks-event","channel":"c","username":"u","amount":1}"#;
+    let raw = format!(
+        r#"{{"type":"kick-notices-backfill","channel":"c","notices":[{}]}}"#,
+        vec![one; 150].join(",")
+    );
+    let Event::Backfill(ls) = parse(&raw) else {
+        panic!("a backfill")
+    };
+    assert_eq!(ls.len(), 100);
+}

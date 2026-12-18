@@ -24,7 +24,9 @@ use moderation::{
     clearchat_event, clearmsg_event, is_irc, kick_moderation_event, youtube_delete_event,
 };
 pub(crate) use notes::note_line;
-use notes::{feed_edit, kick_kicks_line, kick_sub_line, notice_line, usernotice_line};
+use notes::{
+    feed_edit, kick_kicks_line, kick_notices, kick_sub_line, notice_line, usernotice_line,
+};
 pub use out::{
     ack_channels, authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, resume,
     send_kick, send_youtube, tab_pull,
@@ -376,6 +378,7 @@ pub fn parse(raw: &str) -> Event {
         "kick-kicks-event" => kick_kicks_line(&v)
             .map(Event::Chat)
             .unwrap_or(Event::Ignore),
+        "kick-notices-backfill" => kick_notices(&v),
         "youtube:status" => yt_status(&v),
         "kick-chat-message" => v
             .get("data")

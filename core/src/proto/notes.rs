@@ -1,6 +1,6 @@
 //! notice lines and feed edits: usernotice, notice, kick subs and kicks, headline splits.
 
-use super::line::{color_of, field, refs_from, shared_of, str_or_num};
+use super::line::{color_of, field, refs_from, shared_of, str_or_num, wire_ms, wire_secs};
 use super::moderation::id_of;
 use super::stream::held_by;
 use super::{ChatLine, Event};
@@ -204,7 +204,7 @@ pub(super) fn kick_sub_line(v: &Value) -> Option<ChatLine> {
         what,
         String::new(),
     )
-    .map(|l| held_by(l, Switch::Sub))
+    .map(|l| held_by(stamped(l, v), Switch::Sub))
 }
 
 /// kick "kicks" gifted (kick's bits) → cheer with the user's message.
@@ -228,5 +228,47 @@ pub(super) fn kick_kicks_line(v: &Value) -> Option<ChatLine> {
         what,
         field(v, "message"),
     )
-    .map(|l| held_by(l, Switch::Sub))
+    .map(|l| held_by(stamped(l, v), Switch::Sub))
 }
+
+/// the id and time a kick notice is known by: the live frame and the room's day of them (the join's
+/// `kick-notices-backfill`) carry the same ones, so a line seen live is not drawn again, and a replayed
+/// one goes in by the time it happened.
+fn stamped(mut l: ChatLine, v: &Value) -> ChatLine {
+    l.id = id_of(v);
+    l.extra.ts = wire_secs(v);
+    l.extra.said_ms = wire_ms(v);
+    l
+}
+
+/// a kick room's last day of sub, gift and kicks lines, sent once on joining it: each line as its live frame
+/// reads, in the room the frame names (a notice that names another is read as this room's), at most
+/// [`NOTICES_MAX`] of them. a notice of a type this reads not, or one that is not an object, is skipped.
+pub(super) fn kick_notices(v: &Value) -> Event {
+    let room = v.get("channel").and_then(Value::as_str).unwrap_or("");
+    let lines = v
+        .get("notices")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .take(NOTICES_MAX)
+                .filter_map(|n| {
+                    let mut n = n.as_object()?.clone();
+                    if !room.is_empty() {
+                        n.insert("channel".into(), Value::String(room.to_string()));
+                    }
+                    let n = Value::Object(n);
+                    match n.get("type").and_then(Value::as_str) {
+                        Some("kick-sub-event") => kick_sub_line(&n),
+                        Some("kick-kicks-event") => kick_kicks_line(&n),
+                        _ => None,
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Event::Backfill(lines)
+}
+
+/// the most notices one join's frame is read for (the relay keeps 100 a room).
+const NOTICES_MAX: usize = 100;
