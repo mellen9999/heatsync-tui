@@ -169,6 +169,8 @@ pub(crate) struct App {
     /// your own heatsync emotes ("yours" in Tab), empty until the server says;
     /// refreshed on the emote cadence. a server without the route leaves it empty.
     pub(crate) inventory: Vec<heatsync_core::emote::Emote>,
+    /// your own heatsync emotes are offered as you type and at tab (`suggest_heatsync_emotes`)
+    pub(crate) suggest_mine: bool,
     pub(crate) inv_rx: Receiver<Option<Vec<heatsync_core::emote::Emote>>>,
     pub(crate) inv_tx: Sender<Option<Vec<heatsync_core::emote::Emote>>>,
     pub(crate) inv_due: std::time::Instant,
@@ -315,6 +317,15 @@ impl App {
         static NONE: std::sync::LazyLock<heatsync_core::emote::EmoteSet> =
             std::sync::LazyLock::new(heatsync_core::emote::EmoteSet::new);
         self.emotes.get(self.focus).map_or(&NONE, |s| &**s)
+    }
+
+    /// your own heatsync emotes as the typing and tab offers read them: none with `suggest_heatsync_emotes` off.
+    pub(crate) fn offered(&self) -> &[heatsync_core::emote::Emote] {
+        if self.suggest_mine {
+            &self.inventory
+        } else {
+            &[]
+        }
     }
 
     /// the season the emote list leads with: only with the setting on and the local month in one.

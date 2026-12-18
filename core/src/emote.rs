@@ -31,6 +31,20 @@ pub fn fold_on() -> bool {
     FOLD.load(Ordering::Relaxed)
 }
 
+/// the viewer's "show heatsync emotes" setting (the site's `renderInventoryEmotes`, on by default): off, no
+/// picture that came through heatsync draws — a sender's picks and inventory, a room owner's own uploads.
+/// the platforms' own marks, the rooms' third-party emotes, globals and 7tv personal emotes stay. one switch
+/// for the whole process, read by every draw.
+static INVENTORY: AtomicBool = AtomicBool::new(true);
+
+pub fn set_inventory(on: bool) {
+    INVENTORY.store(on, Ordering::Relaxed);
+}
+
+pub fn inventory_on() -> bool {
+    INVENTORY.load(Ordering::Relaxed)
+}
+
 /// the most refs one dm line carries: what the server keeps (`MAX_REFS`).
 const DM_REFS_MAX: usize = 48;
 /// the longest name a dm ref is filed under.
@@ -79,6 +93,9 @@ pub enum RefKind {
     Pick,
     /// a pick that was taken down: the word is plain text, never a look-alike.
     Gone,
+    /// the sender's own 7tv personal emote: read where a [`RefKind::Sender`] is, but it never came through
+    /// heatsync, so "show heatsync emotes" off keeps it.
+    Personal,
 }
 
 impl Emote {
@@ -235,6 +252,9 @@ pub struct EmoteSet {
     /// what twitch itself lets this person use in the room (their sub and follower emotes, twitch's
     /// own): the law's native list. empty until a login says; shared, so a rebuilt set takes it back whole.
     native: Arc<[Emote]>,
+    /// the room without the owner's own uploads, built the first time a draw asks with "show heatsync
+    /// emotes" off (see [`set_inventory`]); emptied by anything that changes the room.
+    bare: std::sync::OnceLock<Room<Emote>>,
 }
 
 impl Default for EmoteSet {
@@ -252,6 +272,7 @@ impl Default for EmoteSet {
             owner: Vec::new(),
             channel: Vec::new(),
             native: Arc::from(Vec::new()),
+            bare: std::sync::OnceLock::new(),
         }
     }
 }
@@ -397,7 +418,45 @@ impl EmoteSet {
             owner: given.unwrap_or(owner),
             channel,
             native: Arc::from(Vec::new()),
+            bare: std::sync::OnceLock::new(),
         }
+    }
+
+    /// the room a word reads: whole, or without the owner's own uploads while "show heatsync emotes" is off.
+    /// a name the owner's upload took from a third party reads as the third party's again.
+    fn room_read(&self, all: bool) -> &Room<Emote> {
+        if all {
+            return &self.room;
+        }
+        self.bare.get_or_init(|| {
+            let (mut third, mut native) = (Vec::new(), Vec::new());
+            for e in self.channel.iter().filter(|e| is_channel_source(e)) {
+                match e.provider.as_str() {
+                    "ffz" | "7tv" | "bttv" => third.push(e.clone()),
+                    _ => native.push(e.clone()),
+                }
+            }
+            let lists = RoomLists {
+                owner: &[],
+                third: &third,
+                native: &native,
+            };
+            let mut room = law::build_room(
+                self.room.platform,
+                &self.room.channel,
+                lists,
+                self.room.loaded,
+            );
+            let owned: std::collections::HashSet<String> =
+                self.owner.iter().map(law::key_of).collect();
+            // what a merge added stays, an owner upload does not
+            for (n, e) in &self.room.names {
+                if !owned.contains(&law::key_of(e)) && law::Pic::hash(e).is_none() {
+                    room.names.entry(n.clone()).or_insert_with(|| e.clone());
+                }
+            }
+            room
+        })
     }
 
     /// the emotes twitch lets this person use here: they join the offer as the law's native list.
@@ -437,6 +496,7 @@ impl EmoteSet {
     /// whichever arrived first — globals fetch in parallel with channel sets,
     /// so arrival order can't be the precedence rule.
     pub fn merge(&mut self, other: EmoteSet) {
+        self.bare = std::sync::OnceLock::new();
         for (k, v) in other.room.names {
             self.room.names.entry(k).or_insert(v);
         }
@@ -448,6 +508,7 @@ impl EmoteSet {
     /// stamp every entry as coming from the pooled global set, and file the
     /// room's entries under the globals tier.
     pub fn mark_global(&mut self) {
+        self.bare = std::sync::OnceLock::new();
         for (k, mut e) in std::mem::take(&mut self.room.names) {
             e.global = true;
             self.globals.entry(k).or_insert(e);
@@ -1292,7 +1353,10 @@ impl EmoteSet {
             .owner
             .iter()
             .chain(&self.channel)
-            .filter(|o| o.kind != RefKind::Sender || !picks.iter().any(|p| p.name == o.name))
+            .filter(|o| {
+                !matches!(o.kind, RefKind::Sender | RefKind::Personal)
+                    || !picks.iter().any(|p| p.name == o.name)
+            })
             .cloned()
             .collect();
         for e in picks {
@@ -1479,26 +1543,36 @@ pub enum Segment {
 struct LineView<'a> {
     picks: HashMap<String, Ref<'a, Emote>>,
     sender: Own<Emote>,
+    /// "show heatsync emotes" (see [`set_inventory`]): false reads the room without its owner's uploads
+    all: bool,
 }
 
 impl<'a> LineView<'a> {
-    fn new(refs: &'a EmoteSet) -> LineView<'a> {
+    fn new(refs: &'a EmoteSet, all: bool) -> LineView<'a> {
         let mut picks = HashMap::new();
         let mut sender = Own::default();
+        // "show heatsync emotes" off: of what the line carries, only the platform's own marks and the
+        // sender's 7tv personal emotes; a word with nothing left reads from the room and the globals
         for e in refs.room.names.values().chain(refs.globals.values()) {
             match e.kind {
-                RefKind::Pick => {
+                RefKind::Pick
+                    if all || matches!(e.provider.as_str(), "twitch" | "kick" | "youtube") =>
+                {
                     picks.insert(e.name.clone(), Ref::Pic(e));
                 }
-                RefKind::Gone => {
+                RefKind::Gone if all => {
                     picks.insert(e.name.clone(), Ref::Gone);
                 }
-                RefKind::Sender => {
+                RefKind::Sender if all => {
                     sender.inventory.insert(e.name.clone(), e.clone());
                 }
+                RefKind::Personal => {
+                    sender.inventory.insert(e.name.clone(), e.clone());
+                }
+                RefKind::Pick | RefKind::Gone | RefKind::Sender => {}
             }
         }
-        LineView { picks, sender }
+        LineView { picks, sender, all }
     }
 }
 
@@ -1517,7 +1591,7 @@ impl<'a> Lookup<'a> {
     fn ctx(&self) -> law::ReadCtx<'a, 'a, Emote> {
         let (set, view): (&'a EmoteSet, &'a LineView<'a>) = (self.set, self.view);
         law::ReadCtx {
-            room: Some(&set.room),
+            room: Some(set.room_read(view.all)),
             refs: Some(&view.picks),
             sender: Some(&view.sender),
             globals: &set.globals,
@@ -1619,7 +1693,7 @@ fn shown(e: &Emote) -> Option<&Emote> {
 /// blocked ones included, so a block key can still be aimed at them. in order,
 /// each exact emote once.
 pub fn emotes_in(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Emote> {
-    let view = LineView::new(refs);
+    let view = LineView::new(refs, inventory_on());
     let look = Lookup {
         set,
         view: &view,
@@ -1717,7 +1791,18 @@ pub fn segments_with(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Segm
 
 /// [`segments_with`] with the case reading given, not read from the setting.
 pub fn segments_fold(content: &str, set: &EmoteSet, refs: &EmoteSet, fold: bool) -> Vec<Segment> {
-    let view = LineView::new(refs);
+    segments_read(content, set, refs, fold, inventory_on())
+}
+
+/// [`segments_fold`] with "show heatsync emotes" given (`all`), not read from the switch.
+pub fn segments_read(
+    content: &str,
+    set: &EmoteSet,
+    refs: &EmoteSet,
+    fold: bool,
+    all: bool,
+) -> Vec<Segment> {
+    let view = LineView::new(refs, all);
     let look = Lookup {
         set,
         view: &view,
@@ -1839,6 +1924,64 @@ mod tests {
         assert_eq!(kinds(true), [true, true, true]);
         // the setting itself starts off
         assert!(!fold_on());
+    }
+
+    #[test]
+    fn heatsync_emotes_off_draws_nothing_that_came_through_heatsync() {
+        let from = |provider: &str, name: &str, kind: RefKind| Emote {
+            provider: provider.into(),
+            url: format!("https://{provider}/{name}"),
+            kind,
+            ..e(name)
+        };
+        // the owner's upload took "Pog" from the room's 7tv copy; "Mine" is the owner's only
+        let room = EmoteSet::from_parts(
+            vec![
+                from("heatsync", "Pog", RefKind::Sender),
+                from("heatsync", "Mine", RefKind::Sender),
+            ],
+            vec![from("7tv", "Pog", RefKind::Sender)],
+        );
+        let refs = EmoteSet::from_list([
+            from("twitch", "Kappa", RefKind::Pick),
+            from("heatsync", "Picked", RefKind::Pick),
+            from("heatsync", "Guess", RefKind::Sender),
+            from("7tv", "Own7tv", RefKind::Personal),
+        ]);
+        let text = "Pog Mine Kappa Picked Guess Own7tv";
+        let urls = |all: bool| -> Vec<String> {
+            segments_read(text, &room, &refs, false, all)
+                .iter()
+                .flat_map(|g| match g {
+                    Segment::Stack(s) => vec![s.layers[0].url.clone()],
+                    Segment::Text(t) => t.split_whitespace().map(|w| format!("text:{w}")).collect(),
+                })
+                .collect()
+        };
+        assert_eq!(
+            urls(true),
+            [
+                "https://heatsync/Pog",
+                "https://heatsync/Mine",
+                "https://twitch/Kappa",
+                "https://heatsync/Picked",
+                "https://heatsync/Guess",
+                "https://7tv/Own7tv"
+            ]
+        );
+        assert_eq!(
+            urls(false),
+            [
+                "https://7tv/Pog",
+                "text:Mine",
+                "https://twitch/Kappa",
+                "text:Picked",
+                "text:Guess",
+                "https://7tv/Own7tv"
+            ],
+            "the room's own copy again, the platform's mark and the personal emote stay"
+        );
+        assert!(inventory_on(), "the switch starts on");
     }
 
     #[test]

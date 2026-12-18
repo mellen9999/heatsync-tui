@@ -970,6 +970,7 @@ settings.d_event_yt_supersticker	00a3f5ed	79185c21
 settings.d_first_glow	805f0d9e	d92303bf
 settings.d_flame	2c74423d	84789d2b
 settings.d_heat_bars	23ce2374	c6589b2d
+settings.d_heatsync_emotes	cf4166d2	9fc36600
 settings.d_hide_bots	505adc6e	92ea177d
 settings.d_hide_cmds	9e49bedd	65813407
 settings.d_hide_dupes	405a82db	9a846b6a
@@ -992,6 +993,7 @@ settings.d_show_hate	bdcb4ce1	185d6265
 settings.d_show_nsfw	158b816d	ca2d2fb8
 settings.d_show_violence	5cd1478a	de8d1ba8
 settings.d_streamer	e8b4c172	c23e8191
+settings.d_suggest_heatsync_emotes	c4ad8aa2	86859452
 settings.d_tab_counter	08f4740a	460a014d
 settings.d_tab_event_light	8411d288	f25052a7
 settings.d_tab_opens_list	ab00583f	5ffc45ce

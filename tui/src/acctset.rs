@@ -22,6 +22,8 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("hide_cmds", "hideCommands"),
     ("hide_dupes", "hideDuplicates"),
     ("personal_emotes", "personalEmotes"),
+    ("heatsync_emotes", "renderInventoryEmotes"),
+    ("suggest_heatsync_emotes", "suggestInventoryEmotes"),
     ("tab_opens_list", "tabOpensEmoteList"),
     ("holiday_emotes_first", "holidayEmotesFirst"),
     ("flame", "flame"),
@@ -109,6 +111,8 @@ pub(crate) fn default_of(key: &str) -> Pick {
     Pick::from(matches!(
         key,
         "personal_emotes"
+            | "heatsync_emotes"
+            | "suggest_heatsync_emotes"
             | "flame"
             | "first_glow"
             | "platform_tags"
@@ -231,6 +235,8 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
                     app.personal.set_on(on);
                 }
             }
+            "heatsync_emotes" => heatsync_core::emote::set_inventory(on),
+            "suggest_heatsync_emotes" => app.suggest_mine = on,
             "tab_opens_list" => {
                 swap(&mut app.tab_list, on);
             }
@@ -508,6 +514,30 @@ mod tests {
         );
         assert!(!a.zebra, "the file's own word stands");
         assert!(a.twelve && a.filters.bots && !a.personal.on());
+    }
+
+    #[test]
+    fn the_account_turns_off_your_own_emotes_in_the_offers() {
+        let mut a = app();
+        a.inventory = vec![heatsync_core::emote::Emote {
+            name: "Mine".into(),
+            url: "https://cdn.heatsync.org/Mine.webp".into(),
+            provider: "heatsync".into(),
+            id: "a".repeat(64),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+            season: None,
+            pop: 0,
+        }];
+        assert_eq!(a.offered().len(), 1, "on by default");
+        apply(&mut a, vec![("suggest_heatsync_emotes", 0)]);
+        assert!(
+            a.offered().is_empty(),
+            "off: tab and the typing list leave them out"
+        );
+        assert_eq!(a.inventory.len(), 1, "the list itself is kept");
     }
 
     #[test]

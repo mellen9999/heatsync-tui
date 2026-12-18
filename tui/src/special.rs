@@ -1050,6 +1050,7 @@ pub(crate) mod tests {
             names_tx: channel().0,
             usage: Default::default(),
             inventory: Vec::new(),
+            suggest_mine: true,
             inv_rx: channel().1,
             inv_tx: channel().0,
             inv_due: std::time::Instant::now(),

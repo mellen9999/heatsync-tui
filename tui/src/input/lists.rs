@@ -195,7 +195,7 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
         app.set_here().offer_ask(
             typed,
             Some((&app.usage, now)),
-            &app.inventory,
+            app.offered(),
             season,
             ask,
             Some(&app.found.season.vars),
@@ -312,7 +312,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
                     app.set_here().offer_ask(
                         typed,
                         Some((&app.usage, now)),
-                        &app.inventory,
+                        app.offered(),
                         season,
                         ask,
                         Some(&app.found.season.vars),
@@ -378,7 +378,7 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
                 app.set_here().offer_ask(
                     typed,
                     Some((&app.usage, now)),
-                    &app.inventory,
+                    app.offered(),
                     season,
                     ask,
                     Some(&app.found.season.vars),

@@ -204,7 +204,9 @@ impl Personal {
                     self.peek(user, w)
                 };
                 if let Some(e) = hit {
-                    out.push(e.clone());
+                    let mut e = e.clone();
+                    e.kind = crate::emote::RefKind::Personal;
+                    out.push(e);
                 }
             }
         }

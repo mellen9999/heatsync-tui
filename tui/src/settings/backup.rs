@@ -36,6 +36,16 @@ const NAMES: &[(&str, &str, &str)] = &[
     ("hide_cmds", "hideCommands", "hideCommands"),
     ("hide_dupes", "hideDuplicates", "hideDuplicates"),
     ("personal_emotes", "personalEmotes", "personalEmotes"),
+    (
+        "heatsync_emotes",
+        "renderInventoryEmotes",
+        "renderInventoryEmotes",
+    ),
+    (
+        "suggest_heatsync_emotes",
+        "suggestInventoryEmotes",
+        "suggestInventoryEmotes",
+    ),
     ("tab_opens_list", "tabOpensEmoteList", "tabOpensEmoteList"),
     (
         "holiday_emotes_first",

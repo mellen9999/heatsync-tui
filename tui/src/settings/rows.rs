@@ -133,6 +133,20 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row(
+        "heatsync_emotes",
+        0,
+        Kind::Bool,
+        "settings.d_heatsync_emotes",
+        None,
+    ),
+    row(
+        "suggest_heatsync_emotes",
+        0,
+        Kind::Bool,
+        "settings.d_suggest_heatsync_emotes",
+        None,
+    ),
+    row(
         "case_insensitive_emotes",
         0,
         Kind::Bool,
@@ -425,6 +439,8 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "personal_emotes" => onoff(app.personal.on()),
         "holiday_emotes_first" => onoff(app.holiday_first),
         "case_insensitive_emotes" => onoff(heatsync_core::emote::fold_on()),
+        "heatsync_emotes" => onoff(heatsync_core::emote::inventory_on()),
+        "suggest_heatsync_emotes" => onoff(app.suggest_mine),
         k if crate::config::content_bit(k).is_some() => onoff(
             crate::config::content_bit(k).is_some_and(|b| heatsync_core::cw::shown() & b != 0),
         ),
@@ -509,6 +525,8 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "personal_emotes" => app.personal.set_on(on),
         "holiday_emotes_first" => app.holiday_first = on,
         "case_insensitive_emotes" => heatsync_core::emote::set_fold(on),
+        "heatsync_emotes" => heatsync_core::emote::set_inventory(on),
+        "suggest_heatsync_emotes" => app.suggest_mine = on,
         k if crate::config::content_bit(k).is_some() => {
             let bit = crate::config::content_bit(k).unwrap_or(0);
             let shown = heatsync_core::cw::shown();

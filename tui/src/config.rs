@@ -128,6 +128,12 @@ pub struct Config {
     pub link_previews: bool,
     /// the heat bar before a twitch name (`heat_bars=off`; on by default).
     pub heat_bars: bool,
+    /// pictures that came through heatsync draw: senders' own and picked emotes, a room owner's uploads
+    /// (`heatsync_emotes=off`, the site's `renderInventoryEmotes`; on by default, so only the off is written).
+    pub heatsync_emotes: bool,
+    /// your own heatsync emotes are offered as you type and at tab (`suggest_heatsync_emotes=off`, the site's
+    /// `suggestInventoryEmotes`; on by default, so only the off is written).
+    pub suggest_heatsync_emotes: bool,
     /// a typed word matches an emote that differs only in case (`case_insensitive_emotes=on`, the site's
     /// `caseInsensitiveEmotes`; off by default, so only the on is written).
     pub case_insensitive_emotes: bool,
@@ -223,6 +229,8 @@ impl Config {
             "hide_cmds" => on(self.hide_cmds),
             "hide_dupes" => on(self.hide_dupes),
             "personal_emotes" => on(self.personal_emotes),
+            "heatsync_emotes" => on(self.heatsync_emotes),
+            "suggest_heatsync_emotes" => on(self.suggest_heatsync_emotes),
             "tab_opens_list" => on(self.tab_list),
             "holiday_emotes_first" => on(self.holiday_first),
             "flame" => on(self.flame),
@@ -268,6 +276,8 @@ impl Config {
             "hide_cmds" => self.hide_cmds = on,
             "hide_dupes" => self.hide_dupes = on,
             "personal_emotes" => self.personal_emotes = on,
+            "heatsync_emotes" => self.heatsync_emotes = on,
+            "suggest_heatsync_emotes" => self.suggest_heatsync_emotes = on,
             "tab_opens_list" => self.tab_list = on,
             "holiday_emotes_first" => self.holiday_first = on,
             "flame" => self.flame = on,
@@ -827,6 +837,8 @@ pub(crate) fn parse(text: &str) -> Config {
         hide_cmds: false,
         hide_dupes: false,
         personal_emotes: true,
+        heatsync_emotes: true,
+        suggest_heatsync_emotes: true,
         tab_list: false,
         holiday_first: false,
         account_tabs: false,
@@ -912,6 +924,10 @@ pub(crate) fn parse(text: &str) -> Config {
                 "hide_cmds" => cfg.hide_cmds = flag(v).unwrap_or(cfg.hide_cmds),
                 "hide_dupes" => cfg.hide_dupes = flag(v).unwrap_or(cfg.hide_dupes),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
+                "heatsync_emotes" => cfg.heatsync_emotes = flag(v).unwrap_or(cfg.heatsync_emotes),
+                "suggest_heatsync_emotes" => {
+                    cfg.suggest_heatsync_emotes = flag(v).unwrap_or(cfg.suggest_heatsync_emotes)
+                }
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "holiday_emotes_first" => cfg.holiday_first = flag(v).unwrap_or(cfg.holiday_first),
                 "account_tabs" => cfg.account_tabs = flag(v).unwrap_or(cfg.account_tabs),
@@ -1256,6 +1272,8 @@ pub(crate) fn render(cfg: &Config) -> String {
         (cfg.first_glow, "first_glow"),
         (cfg.platform_tags, "platform_tags"),
         (cfg.heat_bars, "heat_bars"),
+        (cfg.heatsync_emotes, "heatsync_emotes"),
+        (cfg.suggest_heatsync_emotes, "suggest_heatsync_emotes"),
     ] {
         if !on {
             out.push_str(&format!("{key}=off\n"));
@@ -1945,6 +1963,23 @@ mod tests {
         for v in ["", "yes", "maybe"] {
             assert_eq!(flag(v), None, "{v:?}");
         }
+    }
+
+    #[test]
+    fn heatsync_emotes_draw_and_are_offered_unless_the_file_says_off() {
+        let d = parse("");
+        assert!(
+            d.heatsync_emotes && d.suggest_heatsync_emotes,
+            "both on, like the site"
+        );
+        assert!(!render(&d).contains("heatsync_emotes"));
+        let c = parse("heatsync_emotes=off\nsuggest_heatsync_emotes=off\n");
+        assert!(!c.heatsync_emotes && !c.suggest_heatsync_emotes);
+        let text = render(&c);
+        assert!(
+            text.contains("heatsync_emotes=off\n")
+                && text.contains("suggest_heatsync_emotes=off\n")
+        );
     }
 
     #[test]

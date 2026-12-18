@@ -162,7 +162,7 @@ fn an_export_is_read_back_by_both_shapes_and_changes_nothing_and_the_demo_writes
     import(&mut a, None);
     assert_eq!(
         a.status.as_deref(),
-        Some("took 10 settings, 0 changed, 0 left out")
+        Some("took 12 settings, 0 changed, 0 left out")
     );
 }
 
