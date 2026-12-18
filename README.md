@@ -142,7 +142,7 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
 - `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
 - `v` — message cursor: reply, copy, follow, mute, block, whisper, dm or @mention the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu
-- `v` then `E` or `d` on your own feed post — edit it (its first 10 minutes) or delete it (asks first)
+- `v` then `E` or `d` on your own feed post — edit it (its first 10 minutes) or delete it (asks first); `d` on your own dm deletes it for everyone in the conversation (asks first)
 - `q` — quit
 
 press `?` in the app for every key and `/help` for every command.

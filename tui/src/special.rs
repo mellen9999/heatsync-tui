@@ -335,6 +335,8 @@ fn special_msg(s: SpecialLine) -> Message {
         l.platform, &l.user, &l.color, &l.content, s.tags, s.heat, l.id, refs,
     );
     m.extra.quote = l.extra.quote;
+    m.extra.author = l.extra.author;
+    m.extra.dm_thread = l.extra.dm_thread;
     m
 }
 
@@ -690,7 +692,11 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 }
             }
             match place {
-                proto::DmPlace::Group { .. } => group_line(app, line, mine),
+                proto::DmPlace::Group { thread, .. } => {
+                    let mut line = line;
+                    line.line.extra.dm_thread = thread.unwrap_or_default();
+                    group_line(app, line, mine)
+                }
                 proto::DmPlace::Direct { to: Some(to), .. } if mine => {
                     let id = line.line.id.as_deref().unwrap_or_default();
                     echo(
@@ -1607,6 +1613,10 @@ pub(crate) mod tests {
             ev(r#"{"type":"message-deleted","message_id":"0b"}"#),
         );
         assert_eq!(a.channels[0].messages[1].gone.as_deref(), Some("deleted"));
+        // the author rides to the row: what tells your own post
+        let mine = r##"{"type":"new-message","base36_id":"0c","content":"mine","username":"me","user_id":"u_me"}"##;
+        event(&mut a, ev(mine));
+        assert_eq!(a.channels[0].messages[2].extra.author, "u_me");
         // heat / hidden for an unknown row are no-ops
         event(
             &mut a,

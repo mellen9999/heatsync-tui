@@ -245,6 +245,11 @@ fn tell_typing(app: &mut App, who: String, now: u64) {
     });
 }
 
+/// the thread of two you share with `person` (their heatsync id), when this run has learned it.
+pub(crate) fn thread_of(app: &App, person: &str) -> Option<String> {
+    app.special.sync.threads.get(person).cloned()
+}
+
 /// the thread list named a thread for a person.
 pub(crate) fn thread_found(app: &mut App, person: String, thread: String, say: String) {
     let s = &mut app.special.sync;

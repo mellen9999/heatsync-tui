@@ -288,6 +288,10 @@ emotes.unpinned	5fff9251	22dbc15e
 feedact.delete_ask	285f40da	45aaaa26
 feedact.delete_not	35182557	dd82fd98
 feedact.deleted	c1841c4a	299f47f5
+feedact.dm_deleted	baf36cf9	2a70fb78
+feedact.dm_gone	5f9ff288	dc4fb1de
+feedact.dm_no_thread	f3682fa8	397a99b2
+feedact.dm_not_yours	6da98b04	feabf41a
 feedact.edit_late	21e35f4f	84ad667c
 feedact.edit_left	a5605c8d	ec261c4c
 feedact.edit_long	ef0c15db	34bbb677
@@ -535,6 +539,7 @@ keys.convos	a5977357	9dbd4641
 keys.copy	cd6fe601	563aafda
 keys.cursor	57b1efd2	49a6624d
 keys.dm_mention	6f6847fc	e89568ca
+keys.dmdelete	d3e1f8c8	06101e4a
 keys.edge	c55d9f2f	1f67ce74
 keys.emote_menu	ed320e17	d5caff57
 keys.enter	ab534480	8f31e448

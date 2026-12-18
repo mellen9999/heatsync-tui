@@ -30,6 +30,31 @@ pub fn typing_path(thread: &str) -> String {
     format!("/api/cli/dm/threads/{thread}/typing")
 }
 
+/// `DELETE`: one of your own lines in a thread, gone for everyone in it.
+pub fn thread_message_path(thread: &str, message: &str) -> String {
+    format!("/api/cli/dm/threads/{thread}/messages/{message}")
+}
+
+/// the dm id inside a whispers row's id (`d<id>`, see `proto::dm_row_id`): digits only, or none.
+pub fn dm_message_id(row_id: &str) -> Option<&str> {
+    row_id
+        .strip_prefix('d')
+        .filter(|m| (1..=20).contains(&m.len()) && m.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// the thread-message route's own refusals, as the key of their words; `None` for anything else (a
+/// missing permission or a dead login carries an `error_code` and is said the usual way).
+pub fn dm_refusal(status: u16, v: &Value) -> Option<&'static str> {
+    if v.get("error_code").is_some() || v.get("relink_required").is_some() {
+        return None;
+    }
+    match status {
+        403 => Some("feedact.dm_not_yours"),
+        404 | 410 => Some("feedact.dm_gone"),
+        _ => None,
+    }
+}
+
 /// `POST`: one click on a feed post.
 pub fn heat_path(post: &str) -> String {
     format!("/api/cli/messages/{post}/heat")
@@ -381,5 +406,29 @@ mod tests {
     fn the_whisper_count_is_what_the_server_says_changed() {
         assert_eq!(marked(&json!({"success": true, "marked": 3})), 3);
         assert_eq!(marked(&json!({"success": true})), 0);
+    }
+
+    #[test]
+    fn your_dm_line_is_deleted_by_its_thread_and_its_own_id() {
+        assert_eq!(
+            thread_message_path("4", "52"),
+            "/api/cli/dm/threads/4/messages/52"
+        );
+        assert_eq!(dm_message_id("d52"), Some("52"));
+        for bad in ["52", "w52", "d", "d5x", "d../1"] {
+            assert_eq!(dm_message_id(bad), None, "{bad}");
+        }
+        assert_eq!(
+            dm_refusal(403, &json!({"error": "forbidden"})),
+            Some("feedact.dm_not_yours")
+        );
+        assert_eq!(
+            dm_refusal(404, &json!({"error": "message not found"})),
+            Some("feedact.dm_gone")
+        );
+        assert_eq!(
+            dm_refusal(403, &json!({"error": "x", "error_code": "scope_missing"})),
+            None
+        );
     }
 }

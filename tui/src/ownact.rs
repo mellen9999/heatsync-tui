@@ -1,11 +1,13 @@
 //! what is yours to change from the message cursor: `E` on your own feed post puts it in the box as
-//! `/edit <post> <words>` and says how long the ten minutes have left; `d` on your own post asks, and a
-//! second `d` takes it back. any other key keeps it. the routes are the site's own; the server checks
+//! `/edit <post> <words>` and says how long the ten minutes have left; `d` on your own post or your own
+//! dm line asks, and a second `d` takes it back (a dm line for everyone in its thread). any other key
+//! keeps it. the routes are the site's own; the server checks
 //! the post is yours and its time, and a refusal is said in plain words.
 
+use heatsync_core::devsync as d;
 use heatsync_core::feedact::{self as fa, CanEdit};
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::TabKind;
+use heatsync_core::{Message, TabKind, TagKind};
 use serde_json::Value;
 
 use crate::app::App;
@@ -56,7 +58,7 @@ fn own_post(app: &mut App) -> Option<(String, String)> {
 }
 
 /// is the line under the cursor your own post, as far as this run knows (the menu's edit and delete rows).
-pub(crate) fn is_mine(app: &App, m: &heatsync_core::Message) -> bool {
+pub(crate) fn is_mine(app: &App, m: &Message) -> bool {
     !m.extra.author.is_empty()
         && m.gone.is_none()
         && app.special.my_id.as_deref() == Some(m.extra.author.as_str())
@@ -122,15 +124,113 @@ pub(crate) fn edit(app: &mut App, id: String, text: String) -> bool {
     true
 }
 
-/// `d` on a feed post: the first press asks, a second on the same post deletes it. true = the key was ours
-/// (the tab is the feed).
-pub(crate) fn delete_key(app: &mut App) -> bool {
-    if app
-        .channels
-        .get(app.focus)
-        .is_none_or(|c| c.kind != TabKind::Feed)
-    {
+/// where one of your dm lines lives: its group's thread, or the person your thread of two is with.
+#[derive(Clone, Debug, PartialEq)]
+enum Place {
+    Thread(String),
+    Person(String),
+}
+
+/// the dm id of a whispers row that is yours, and where it lives; `None` when it is not your dm line.
+fn own_dm(app: &App, m: &Message) -> Option<(String, Option<Place>)> {
+    let msg = m.id.as_deref().and_then(d::dm_message_id)?.to_string();
+    if m.note.is_some() || m.gone.is_some() || m.user != tr("social.you") {
+        return None;
+    }
+    if m.tags.iter().any(|t| t.kind == TagKind::Group) {
+        let t = &m.extra.dm_thread;
+        return Some((msg, d::plain_id(t).then(|| Place::Thread(t.clone()))));
+    }
+    let person = crate::talk::partner(m)
+        .filter(|(dm, _)| *dm)
+        .and_then(|(_, who)| heatsync_core::social::resolve(&app.special.contacts, true, &who))
+        .map(|c| Place::Person(c.id.clone()));
+    Some((msg, person))
+}
+
+/// is the line your own dm line (the menu's delete row).
+pub(crate) fn is_my_dm(app: &App, m: &Message) -> bool {
+    own_dm(app, m).is_some_and(|(_, p)| p.is_some())
+}
+
+/// `d` in the whispers tab: on a dm line, the first press asks and a second deletes it for both sides
+/// (a group's, for everyone in it). true = the key was ours (a dm line, yours or not).
+fn dm_delete_key(app: &mut App) -> bool {
+    let Some(m) = crate::input::cursor_line(app).cloned() else {
         return false;
+    };
+    let Some(row) = m.id.clone().filter(|i| d::dm_message_id(i).is_some()) else {
+        return false;
+    };
+    let Some((msg, place)) = own_dm(app, &m) else {
+        app.status = Some(tr("feedact.dm_not_yours").into());
+        return true;
+    };
+    let Some(place) = place else {
+        app.status = Some(tr("feedact.dm_no_thread").into());
+        return true;
+    };
+    if app.special.delete_ask.as_deref() != Some(row.as_str()) {
+        app.special.delete_ask = Some(row);
+        app.status = Some(tr("feedact.delete_ask").into());
+        return true;
+    }
+    app.special.delete_ask = None;
+    let Some(c) = talk::client(app) else {
+        app.status = Some(tr("input.talk_no_login").into());
+        return true;
+    };
+    let known = match &place {
+        Place::Thread(t) => Some(t.clone()),
+        Place::Person(p) => crate::devsync::thread_of(app, p),
+    };
+    talk::spawn(app, c, move |c| {
+        // a thread of two this run has not seen a frame from: the thread list names it
+        let (thread, learned) = match known {
+            Some(t) => (t, None),
+            None => {
+                let Place::Person(p) = place else {
+                    unreachable!("a group's line names its thread")
+                };
+                let list = match c.call("GET", d::THREADS_PATH, None) {
+                    Ok((200, v)) => v,
+                    Ok((st, v)) => return Msg::Say(fail(c.base(), st, &v, false)),
+                    Err(e) => return Msg::Say(e),
+                };
+                match d::thread_with(&list, &p).filter(|t| d::plain_id(t)) {
+                    Some(t) => (t.clone(), Some(p)),
+                    None => return Msg::Say(tr("feedact.dm_no_thread").into()),
+                }
+            }
+        };
+        let path = d::thread_message_path(&thread, &msg);
+        let say = match c.call("DELETE", &path, None) {
+            Ok((200, _)) => tr("feedact.dm_deleted").into(),
+            Ok((st, v)) => match d::dm_refusal(st, &v) {
+                Some(key) => tr(key).into(),
+                None => fail(c.base(), st, &v, false),
+            },
+            Err(e) => e,
+        };
+        match learned {
+            Some(person) => Msg::Thread {
+                person,
+                thread,
+                say,
+            },
+            None => Msg::Say(say),
+        }
+    });
+    true
+}
+
+/// `d` on a feed post or a dm line: the first press asks, a second on the same one deletes it. true = the
+/// key was ours (the feed, or a dm line in the whispers tab).
+pub(crate) fn delete_key(app: &mut App) -> bool {
+    match app.channels.get(app.focus).map(|c| c.kind) {
+        Some(TabKind::Feed) => {}
+        Some(TabKind::Whispers) => return dm_delete_key(app),
+        _ => return false,
     }
     let Some((id, _)) = own_post(app) else {
         return true;
@@ -291,5 +391,86 @@ mod tests {
         );
         let rows = a.tab_pick.as_ref().expect("the menu").menu_ids();
         assert!(!rows.contains(&"edit") && !rows.contains(&"delete"));
+    }
+
+    /// the cursor on one of your dm lines in the whispers tab: to bob (`group` = in group thread 9).
+    fn on_my_dm(f: &Arc<Fake>, group: bool) -> App {
+        let mut a = on_a_post(f, false);
+        a.channels[0].kind = TabKind::Whispers;
+        let m = &mut a.channels[0].messages[0];
+        m.user = tr("social.you").into();
+        m.id = Some("d52".into());
+        m.tags = if group {
+            m.extra.dm_thread = "9".into();
+            vec![heatsync_core::Tag::new("[group]", TagKind::Group)]
+        } else {
+            vec![heatsync_core::Tag::new(
+                &trf("social.dm_out", &[("to", "bob")]),
+                TagKind::Dm,
+            )]
+        };
+        a.special.contacts.push(heatsync_core::social::Contact {
+            name: "bob".into(),
+            login: "bob".into(),
+            id: "u_bob".into(),
+            dm: true,
+        });
+        a
+    }
+
+    #[test]
+    fn your_dm_line_asks_then_goes_from_the_thread_the_list_names() {
+        let f = Fake::new(vec![
+            Ok((
+                200,
+                json!({"threads": [{"id": 4, "is_group": false, "members": [{"user_id": "u_me"}, {"user_id": "u_bob"}]}]}),
+            )),
+            Ok((200, json!({"ok": true}))),
+        ]);
+        let mut a = on_my_dm(&f, false);
+        press(&mut a, 'd');
+        assert_eq!(a.status.as_deref(), Some(tr("feedact.delete_ask")));
+        assert!(seen(&f).is_empty());
+        press(&mut a, 'd');
+        assert_eq!(said(&mut a), tr("feedact.dm_deleted"));
+        let s = seen(&f);
+        assert_eq!(
+            (s[0].0.as_str(), s[0].1.as_str()),
+            ("GET", "/api/cli/dm/threads")
+        );
+        assert_eq!(
+            (s[1].0.as_str(), s[1].1.as_str()),
+            ("DELETE", "/api/cli/dm/threads/4/messages/52")
+        );
+        // the thread is learned: the next one asks no list
+        assert_eq!(crate::devsync::thread_of(&a, "u_bob").as_deref(), Some("4"));
+    }
+
+    #[test]
+    fn a_group_line_goes_by_its_own_thread_and_a_refusal_is_said() {
+        let f = Fake::new(vec![Ok((403, json!({"error": "forbidden"})))]);
+        let mut a = on_my_dm(&f, true);
+        press(&mut a, 'd');
+        press(&mut a, 'd');
+        assert_eq!(said(&mut a), tr("feedact.dm_not_yours"));
+        assert_eq!(
+            seen(&f),
+            [(
+                "DELETE".into(),
+                "/api/cli/dm/threads/9/messages/52".into(),
+                None
+            )]
+        );
+    }
+
+    #[test]
+    fn someone_elses_dm_line_is_not_yours_and_nothing_is_sent() {
+        let f = Fake::new(vec![]);
+        let mut a = on_my_dm(&f, false);
+        a.channels[0].messages[0].user = "bob".into();
+        press(&mut a, 'd');
+        assert_eq!(a.status.as_deref(), Some(tr("feedact.dm_not_yours")));
+        assert!(a.special.delete_ask.is_none());
+        assert!(seen(&f).is_empty());
     }
 }

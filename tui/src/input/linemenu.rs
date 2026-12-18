@@ -89,7 +89,7 @@ fn line_of(app: &App) -> Option<Line> {
             && ch.kind == TabKind::Channel
             && m.platform != Platform::Youtube,
         edit: own_post,
-        delete: own_post,
+        delete: own_post || (ch.kind == TabKind::Whispers && crate::ownact::is_my_dm(app, m)),
     })
 }
 
