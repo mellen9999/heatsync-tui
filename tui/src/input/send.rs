@@ -14,7 +14,7 @@ use heatsync_core::{Message, Platform};
 
 /// enter in the composer. a leading `/` is a command — ours are handled here,
 /// everything else (mod actions, /me) goes to the platform verbatim.
-pub(super) fn send_focused(app: &mut App) -> Flow {
+pub(crate) fn send_focused(app: &mut App) -> Flow {
     let reply = app.reply.as_ref().map(|(id, _)| id.clone());
     // only a line that goes out as chat takes the reply target with it; a command that sends
     // nothing (`/help`, `/join`) leaves it where it was
@@ -218,6 +218,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     let room = mod_room(app, None).ok();
     if let Some(p) = modcmd::parse(&text, |u| last_id_of(app, u, room.as_ref())) {
         run_mod(app, p);
+        return Flow::Continue;
+    }
+    // the moderator panel: chat modes and the rest, through the account's mod routes
+    if let Some(p) = heatsync_core::modpanel::parse(&text) {
+        crate::panel::run(app, p);
         return Flow::Continue;
     }
     // offline feed: echo the line locally — the composer (completion, preview,

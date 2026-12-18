@@ -84,6 +84,7 @@ mod pager;
 mod paintoff;
 mod paints;
 mod palette;
+mod panel;
 mod people;
 mod personal;
 mod picbudget;
