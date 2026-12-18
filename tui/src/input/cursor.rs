@@ -109,6 +109,8 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             return super::lineact::cursor(app, KeyCode::Char(c));
         }
         KeyCode::Char('p') => crate::paintoff::toggle(app),
+        // a mod pins the line for the room
+        KeyCode::Char('P') if !ctrl => crate::pin::line(app),
         // a held key repeats: only the press follows
         KeyCode::Char('f') if k.kind != crossterm::event::KeyEventKind::Repeat => {
             cursor_follow(app)

@@ -654,6 +654,29 @@ impl Client {
         }
     }
 
+    /// pin a line for the whole room (`POST /api/cli/pin`, account scope): the server finds the line by
+    /// the platform's id and judges who may pin.
+    pub fn set_pin(&self, platform: Platform, channel: &str, id: &str) -> Result<(), String> {
+        let body = json!({ "platform": platform.id(), "channel": channel, "message_id": id });
+        match self.call("POST", "/api/cli/pin", Some(body))? {
+            (st, _) if (200..300).contains(&st) => Ok(()),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
+    /// take the room's pin down (`DELETE /api/cli/pin`, the room in the query).
+    pub fn clear_pin(&self, platform: Platform, channel: &str) -> Result<(), String> {
+        let path = format!(
+            "/api/cli/pin?platform={}&channel={}",
+            platform.id(),
+            crate::http::urlencode(channel)
+        );
+        match self.call("DELETE", &path, None)? {
+            (st, _) if (200..300).contains(&st) => Ok(()),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
     /// the note the account keeps on a heatsync user (`/api/cli/user-notes/:id`, account scope); none = "".
     pub fn user_note(&self, id: &str) -> Result<String, String> {
         let path = format!("/api/cli/user-notes/{}", crate::http::urlencode(id));

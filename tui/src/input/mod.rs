@@ -28,9 +28,7 @@ use lists::{
     complete_step, emotes_key, follow_cmd_list, list_key, open_picker, open_tab_list, pick_key,
 };
 pub(crate) use lists::{drain_picker, drop_stale_list, tab_again};
-pub(crate) use modrun::row_room;
-// only feed's tests call it from outside
-pub(crate) use modrun::mod_room;
+pub(crate) use modrun::{mod_room, row_room};
 #[cfg(test)]
 pub(crate) use send::kick_text;
 pub(crate) use send::send_focused;

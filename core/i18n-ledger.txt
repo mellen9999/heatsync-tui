@@ -468,6 +468,7 @@ keys.person	f686e30b	1013e04d
 keys.personal	897c8b6a	a53a6ccf
 keys.pick	ea0d4d90	efb91e46
 keys.pin	855522f7	2cda35c7
+keys.pin_line	58f2b3b3	40fa96a2
 keys.quiet	66fd0759	5cd7f923
 keys.quit	47878736	ee96c01f
 keys.readline	f75b20ae	422b07f8
@@ -660,6 +661,11 @@ picker.no_match_join	72ba37a5	7e8c59f3
 picker.top_live	f768836e	15c7cd70
 picker.unchecked	b9c4b3b5	c1dcf5fc
 picker.your_channels	ce89f3ae	7fa04869
+pin.cleared	4ea384b0	c5574a7c
+pin.done	06de25b3	b58e048b
+pin.how	dd8c42e8	e5849c96
+pin.no_id	58609db8	9a8bb46f
+pin.platform	f1cdd6ae	5a1b06e1
 pred.closing	35930244	4c6a75cf
 pred.ended	1a30bf3b	70718c39
 pred.label	3c08ca24	114d4fef
@@ -844,6 +850,7 @@ slash.d_mytabs	13d74e29	7b320fd3
 slash.d_op	366b1be3	f6cf0cb4
 slash.d_open	9d0165de	6724ec63
 slash.d_part	242e239a	ebe69605
+slash.d_pin	cd529da3	eae265bf
 slash.d_quiet	66fd0759	5cd7f923
 slash.d_quit	37eb7560	da349f31
 slash.d_r	3eb1aa72	9ef39b5b
@@ -856,6 +863,7 @@ slash.d_timeout	c068b267	0871c6e2
 slash.d_unban	e42bad4a	69976007
 slash.d_unblock	16c85761	add960c3
 slash.d_unfollow	f357dece	a3b1a9eb
+slash.d_unpin	4d7ac2af	ca37f466
 slash.d_user	967eff5f	8e2d0015
 slash.d_w	49f2cb21	12d1d6eb
 slash.d_whispers	5972553e	b4b78edf

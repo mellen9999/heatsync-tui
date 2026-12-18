@@ -98,6 +98,8 @@ pub enum Cmd {
     Usage(&'static str),
     /// `/rule ...` — the word rules.
     Rule(RuleCmd),
+    /// `/pin` says how to pin a line; `/unpin` takes the room's pin down.
+    Pin(bool),
     /// `/note <user> [text]` and `/delnote <user>` — a private note on a person.
     Note(NoteCmd),
     /// the same, with the command named in it.
@@ -367,6 +369,7 @@ pub fn parse(input: &str) -> Cmd {
         },
         "blockedemotes" => Cmd::BlockedEmotes,
         "rule" => rule(arg),
+        "pin" | "unpin" => Cmd::Pin(spec.name == "unpin"),
         "note" | "delnote" => {
             let (first, tail) = arg
                 .map(|a| a.split_once(char::is_whitespace).unwrap_or((a, "")))
@@ -531,6 +534,12 @@ mod tests {
         assert_eq!(parse("/delnote Bob x"), Cmd::Note(Del("Bob".into())));
         assert!(matches!(parse("/note"), Cmd::Usage(_)));
         assert!(matches!(parse("/delnote"), Cmd::Usage(_)));
+    }
+
+    #[test]
+    fn pin_explains_and_unpin_takes_the_pin_down() {
+        assert_eq!(parse("/pin"), Cmd::Pin(false));
+        assert_eq!(parse("/unpin"), Cmd::Pin(true));
     }
 
     #[test]

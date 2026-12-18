@@ -140,8 +140,8 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `m` — manage your channels
 - `s` — settings: every option in one list, changed with enter and saved in the config
 - `/` — search this chat
-- `v` — message cursor: reply, copy, follow, mute, block or whisper the sender, delete, time out and ban (mods; a ban asks first, `s` turns that off)
 - `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
+- `v` — message cursor: reply, copy, follow, mute, block or whisper the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off)
 - `q` — quit
 
 press `?` in the app for every key and `/help` for every command.
@@ -184,8 +184,8 @@ it adds what needs an account: sending to youtube, twitch and kick mod tools, dm
 your blocks and ten of your site settings are read from the account, not written back; your pinned emotes are read and written (the **account** tick below). on the approve page you tick what the terminal may do:
 
 - chat — always on
-- **mod** — ban, timeout, delete in twitch and kick rooms; chat modes, shield, polls, lists and held messages in twitch rooms (`/modtools`)
-- **account** — your dms, whispers, mention hits and pinned emotes
+- **mod** — ban, timeout, delete, pin in twitch and kick rooms; chat modes, shield, polls, lists and held messages in twitch rooms (`/modtools`)
+- **account** — your dms, whispers, notes on people, pins, mention hits and pinned emotes
 
 run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube sends only with this login, and only once you have linked youtube and allowed posting on heatsync.org.
 

@@ -92,6 +92,7 @@ mod people;
 mod personal;
 mod picbudget;
 mod picker;
+mod pin;
 mod plate;
 mod platlogin;
 mod prednet;

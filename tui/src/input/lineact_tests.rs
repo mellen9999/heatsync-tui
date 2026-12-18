@@ -51,6 +51,7 @@ fn live_line(fake: &Arc<Fake>) -> App {
     a.focus = a.channels.len() - 1;
     let mut m = crate::sendmark::stand_in(Platform::Twitch, "room", "Bob", "hi there", 1);
     m.extra.send = None;
+    m.id = Some("m1".into());
     a.channels[a.focus].record(m, 1);
     a.mode = InputMode::Normal;
     press(&mut a, 'v');
@@ -201,4 +202,89 @@ fn the_card_answers_the_same_keys_and_a_whisper_closes_it() {
     assert_eq!(a.mode, InputMode::Insert);
     assert_eq!(a.line.text(), "/w Bob ");
     assert!(a.card.is_none());
+}
+
+/// every call the fake saw, as (method, path, body).
+fn calls(f: &Fake) -> Vec<(String, String, Option<serde_json::Value>)> {
+    f.seen
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|s| (s.0.clone(), s.1.replace("https://h.test", ""), s.3.clone()))
+        .collect()
+}
+
+/// the answer to a call made on its own thread, through the drain the app uses.
+fn answered(a: &mut App) -> String {
+    let m = a
+        .special
+        .social_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("the call answered");
+    a.special.social_tx.send(m).unwrap();
+    crate::talk::drain(a);
+    a.status.clone().unwrap_or_default()
+}
+
+#[test]
+fn capital_p_pins_the_line_for_the_room_by_its_platform_id_and_says_what_the_server_said() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"pin": {"id": "p1"}}))),
+        Ok((403, json!({"error": "not a moderator of this channel"}))),
+    ]);
+    let mut a = live_line(&f);
+    press(&mut a, 'P');
+    assert_eq!(answered(&mut a), "pinned in room");
+    assert_eq!(
+        calls(&f),
+        [(
+            "POST".into(),
+            "/api/cli/pin".into(),
+            Some(json!({"platform": "twitch", "channel": "room", "message_id": "m1"}))
+        )]
+    );
+    assert_eq!(a.mode, InputMode::Cursor, "the cursor stays");
+    press(&mut a, 'P');
+    assert_eq!(answered(&mut a), "not a moderator of this channel");
+}
+
+#[test]
+fn a_line_with_no_id_or_no_pins_or_no_login_sends_nothing_and_says_why() {
+    // no replies queued: a request would panic the fake
+    let f = Fake::new(vec![]);
+    let mut a = live_line(&f);
+    a.channels[a.focus].messages.back_mut().unwrap().id = None;
+    press(&mut a, 'P');
+    assert_eq!(a.status.as_deref(), Some(tr("pin.no_id")));
+    let mut y = on_line(Platform::Youtube);
+    press(&mut y, 'P');
+    assert_eq!(y.status.as_deref(), Some(tr("pin.platform")));
+    // the demo has no login: say how to get one
+    let mut d = on_line(Platform::Twitch);
+    press(&mut d, 'P');
+    assert_eq!(d.status.as_deref(), Some(tr("input.status_mod_login")));
+    assert!(calls(&f).is_empty());
+}
+
+#[test]
+fn unpin_takes_the_rooms_pin_down_and_pin_alone_says_how_to_pin() {
+    let f = Fake::new(vec![Ok((200, json!({"pin": null})))]);
+    let mut a = live_line(&f);
+    a.mode = InputMode::Insert;
+    a.line.replace_range(0, 0, "/unpin");
+    handle_key(&mut a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert_eq!(answered(&mut a), "unpinned in room");
+    assert_eq!(
+        calls(&f),
+        [(
+            "DELETE".into(),
+            "/api/cli/pin?platform=twitch&channel=room".into(),
+            None
+        )]
+    );
+    a.mode = InputMode::Insert;
+    a.line.replace_range(0, 0, "/pin");
+    handle_key(&mut a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert_eq!(a.status.as_deref(), Some(tr("pin.how")));
+    assert_eq!(calls(&f).len(), 1);
 }
