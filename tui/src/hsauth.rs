@@ -1131,10 +1131,20 @@ pub fn explain(status: u16, v: &Value, base: &str) -> String {
     match status {
         429 => tr("hsauth.err_too_fast").into(),
         s if s >= 500 => tr("hsauth.err_server").into(),
-        _ if !err.is_empty() => heatsync_core::sanitize::clean(err)
-            .chars()
-            .take(160)
-            .collect(),
+        _ if !err.is_empty() => {
+            let words: String = heatsync_core::sanitize::clean(err)
+                .chars()
+                .take(160)
+                .collect();
+            // these are the server's own words, and only the answer's error_code says a login is
+            // dead: words that begin the way our dead-login line does are quoted, so no caller
+            // that still reads the line for its start (`is_logged_out`) can be fooled by them
+            if is_logged_out(&words) {
+                format!("“{words}”")
+            } else {
+                words
+            }
+        }
         s => trf("hsauth.err_denied", &[("status", &s.to_string())]),
     }
 }
@@ -1867,6 +1877,22 @@ mod tests {
         assert_eq!(said.chars().filter(|c| *c == '\u{301}').count(), 4);
         assert!(said.starts_with("abc[31md"), "{said}");
         assert!(!said.contains(['\u{202e}', '\u{200b}', '\u{1b}']));
+        // a server that happens to word its error like our dead-login line does not end a login
+        let prefix = logged_out_prefix();
+        for err in [
+            format!("{prefix} your account was moved"),
+            format!("\u{200b}{prefix} x"),
+            prefix.to_string(),
+        ] {
+            let said = explain(400, &json!({"error": err}), base);
+            assert!(!is_logged_out(&said), "{said}");
+            assert!(said.contains(prefix), "the words still show: {said}");
+        }
+        assert!(is_logged_out(&explain(
+            401,
+            &json!({"error_code":"cli_token_invalid","error":"x"}),
+            base
+        )));
     }
 
     #[test]
