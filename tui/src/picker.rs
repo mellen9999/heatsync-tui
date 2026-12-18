@@ -254,14 +254,14 @@ pub fn fetch(
 }
 
 /// the live names, twitch then kick.
-type Live = (Vec<String>, Vec<String>);
+pub(crate) type Live = (Vec<String>, Vec<String>);
 
 /// the live check in batches of [`STATUS_MAX`] names per platform, the answers put together. only a name that
 /// was asked about is believed, in either list. a name the server could not check (`unknown`, or a whole
 /// batch that got no answer) is left unknown: it stays in the list if `before` had it live, else it is simply
 /// not listed, and the second value says some were not checked. never "offline". no answer at all and
 /// nothing kept is `None`; nothing to ask is an empty answer.
-fn live_batched(
+pub(crate) fn live_batched(
     tw: &[String],
     kk: &[String],
     before: &Live,

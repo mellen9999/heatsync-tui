@@ -71,6 +71,7 @@ mod lang;
 mod layout;
 mod linkstyle;
 mod livepick;
+mod livetabs;
 mod localfollow;
 mod localhide;
 mod lock;
@@ -509,6 +510,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             pin_tx: std::sync::mpsc::channel().0,
             pin_rx: std::sync::mpsc::channel().1,
             preds: prednet::Preds::seeded(mock::predictions(clock::now_secs() as i64)),
+            live_tabs: livetabs::LiveTabs::seeded(&mock::live()),
             open_tx: std::sync::mpsc::channel().0,
             open_rx: std::sync::mpsc::channel().1,
             update: Default::default(),
@@ -865,6 +867,7 @@ fn build_live(
         pin_tx,
         pin_rx,
         preds: Default::default(),
+        live_tabs: Default::default(),
         open_tx,
         open_rx,
         update: Default::default(),
@@ -1143,6 +1146,7 @@ fn run(
             .get(app.focus)
             .filter(|_| app.events.get(heatsync_core::events::Switch::Pred));
         dirty |= app.preds.tick(asking, now, clock::now_secs() as i64);
+        dirty |= app.live_tabs.tick(&app.channels, now);
         dirty |= input::drop_stale_list(&mut app);
         // console tier: ask whether the console is showing us before anything is
         // drawn or painted. coming back (or a moved pane) starts from a clean screen.

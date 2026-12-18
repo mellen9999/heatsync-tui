@@ -82,17 +82,31 @@ pub(crate) struct Label<'a> {
     pub plus: &'a str,
     /// the number after the name (`Counter::text`), empty = none.
     pub count: &'a str,
+    /// one of the tab's channels is live: a `●` just after the tab.
+    pub live: bool,
 }
 
 /// the label as spans; `width` = the room the tab has (the column), None = as long as it needs.
 pub(crate) fn spans(l: &Label, width: Option<u16>, tab: Style) -> Vec<Span<'static>> {
     let sep = if l.count.is_empty() { "" } else { " " };
     let all = format!(" {}{}{}{sep}{} ", l.name, l.mid, l.plus, l.count);
-    vec![Span::styled(
-        width.map_or(all.clone(), |w| fit(all, w)),
-        tab,
-    )]
+    if !l.live {
+        return vec![Span::styled(
+            width.map_or(all.clone(), |w| fit(all, w)),
+            tab,
+        )];
+    }
+    // the live mark sits just after the tab, outside its colours: green is live, as on the went-live
+    // rows, and the glyph says it with no colour at all
+    let width = width.map(|w| w.saturating_sub(1));
+    vec![
+        Span::styled(width.map_or(all.clone(), |w| fit(all, w)), tab),
+        Span::styled(LIVE, crate::palette::LIVE),
+    ]
 }
+
+/// the live mark.
+pub(crate) const LIVE: &str = "\u{25cf}";
 
 #[cfg(test)]
 mod tests {
@@ -109,6 +123,7 @@ mod tests {
             mid: "",
             plus: "+1",
             count: "12",
+            live: false,
         }
     }
 
@@ -150,6 +165,29 @@ mod tests {
         assert_eq!(c.next(), Counter::Unread);
         assert_eq!(c.next().next(), Counter::Heat);
         assert_eq!(c.next().next().next(), Counter::Off);
+    }
+
+    #[test]
+    fn a_live_tab_wears_the_mark_after_it_and_still_fits_its_column() {
+        let s = Style::default();
+        let mut x = l("xqc");
+        x.live = true;
+        let sp = spans(&x, None, s);
+        assert_eq!(flat(&sp), " xqc+1 12 \u{25cf}");
+        assert_eq!(
+            sp[1].style,
+            crate::palette::LIVE,
+            "outside the tab's own colours"
+        );
+        for w in 8..=20u16 {
+            let mut y = l("averyveryverylongname");
+            y.live = true;
+            let t = flat(&spans(&y, Some(w), s));
+            assert!(
+                t.width() <= w as usize && t.ends_with('\u{25cf}'),
+                "{w}: {t:?}"
+            );
+        }
     }
 
     #[test]

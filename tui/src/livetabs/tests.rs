@@ -1,0 +1,147 @@
+use super::*;
+use crate::http::LiveStatus;
+use heatsync_core::proto::{parse, Event};
+
+/// a name starting with `on` is live, on either platform.
+fn fake(tw: &[String], kk: &[String]) -> Option<LiveStatus> {
+    let on = |v: &[String]| v.iter().filter(|n| n.starts_with("on")).cloned().collect();
+    Some(LiveStatus {
+        live: on(tw),
+        kick_live: on(kk),
+        ..LiveStatus::default()
+    })
+}
+
+fn down(_: &[String], _: &[String]) -> Option<LiveStatus> {
+    None
+}
+
+fn tabs() -> Vec<Channel> {
+    let mut merged = Channel::new("quiet2", Platform::Twitch, 5);
+    merged.extra.push((Platform::Kick, "onkick".into()));
+    vec![
+        Channel::new("OnAir", Platform::Twitch, 5),
+        Channel::new("quiet", Platform::Twitch, 5),
+        merged,
+        Channel::new("@onyt", Platform::Youtube, 5),
+    ]
+}
+
+/// tick until the round in flight lands (a thread of its own answers it).
+fn landed(
+    t: &mut LiveTabs,
+    ch: &[Channel],
+    at: Instant,
+    ask: fn(&[String], &[String]) -> Option<LiveStatus>,
+) {
+    let end = Instant::now() + Duration::from_secs(5);
+    t.tick_with(ch, at, ask);
+    while t.inflight && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(5));
+        t.tick_with(ch, at, ask);
+    }
+    assert!(!t.inflight, "the answer landed");
+}
+
+#[test]
+fn the_open_twitch_and_kick_channels_are_asked_and_a_live_one_marks_its_tab() {
+    let ch = tabs();
+    assert_eq!(
+        open(&ch),
+        (
+            vec!["onair".to_string(), "quiet".into(), "quiet2".into()],
+            vec!["onkick".to_string()]
+        ),
+        "every leg, lowercase, never youtube"
+    );
+    let mut t = LiveTabs::default();
+    landed(&mut t, &ch, Instant::now(), fake);
+    assert!(t.has(&ch[0]));
+    assert!(!t.has(&ch[1]));
+    assert!(
+        t.has(&ch[2]),
+        "a merged tab is live when one of its legs is"
+    );
+    assert!(!t.has(&ch[3]), "youtube is never asked");
+}
+
+#[test]
+fn a_failed_answer_keeps_the_marks_and_a_closed_tab_loses_its_own() {
+    let mut ch = tabs();
+    let t0 = Instant::now();
+    let mut t = LiveTabs::default();
+    landed(&mut t, &ch, t0, fake);
+    landed(&mut t, &ch, t0 + EVERY, down);
+    assert!(t.has(&ch[0]) && t.has(&ch[2]), "no answer is no news");
+    ch.remove(0);
+    assert!(t.tick_with(&ch, t0 + EVERY, down), "a mark went");
+    ch.insert(0, Channel::new("onair", Platform::Twitch, 5));
+    assert!(!t.has(&ch[0]), "a tab opened again waits for its answer");
+}
+
+#[test]
+fn it_asks_every_ninety_seconds_and_soon_after_a_tab_opens_never_two_at_once() {
+    let mut ch = tabs();
+    let t0 = Instant::now();
+    let mut t = LiveTabs::default();
+    landed(&mut t, &ch, t0, fake);
+    t.tick_with(&ch, t0 + EVERY - Duration::from_secs(1), fake);
+    assert!(!t.inflight, "not due yet");
+    ch.push(Channel::new("onnew", Platform::Twitch, 5));
+    t.tick_with(&ch, t0 + Duration::from_secs(1), fake);
+    assert!(!t.inflight, "a new tab waits out the short gap");
+    t.tick_with(&ch, t0 + SOON, fake);
+    assert!(t.inflight, "then it is asked");
+    let asked = t.asked.as_ref().map(|a| a.0);
+    t.tick_with(&ch, t0 + SOON + EVERY, fake);
+    assert_eq!(t.asked.as_ref().map(|a| a.0), asked, "one round at a time");
+    landed(&mut t, &ch, t0 + SOON, fake);
+    assert!(t.has(ch.last().unwrap()));
+}
+
+#[test]
+fn the_demo_asks_nothing_and_shows_its_live_room() {
+    let ch = heatsync_core::mock::channels();
+    let mut t = LiveTabs::seeded(&heatsync_core::mock::live());
+    t.tick_with(&ch, Instant::now(), fake);
+    assert!(!t.inflight && t.asked.is_none(), "nothing asked");
+    assert!(t.has(&ch[0]) && !t.has(&ch[1]));
+}
+
+#[test]
+fn a_go_live_from_the_socket_marks_the_tab_at_once_and_a_sign_off_clears_it() {
+    let line = |raw: &str| match parse(raw) {
+        Event::Chat(l) => l,
+        e => panic!("{e:?}"),
+    };
+    let mut app = crate::special::tests::app();
+    let xqc = app.channels[0].clone();
+    crate::feed::route(
+        &mut app,
+        line(r#"{"type":"stream:online","platform":"twitch","channel":"xqc","game":"Doom"}"#),
+        0,
+    );
+    assert!(app.live_tabs.has(&xqc));
+    crate::feed::route(
+        &mut app,
+        line(r#"{"type":"stream:offline","platform":"twitch","channel":"xqc"}"#),
+        1,
+    );
+    assert!(!app.live_tabs.has(&xqc));
+}
+
+#[test]
+fn the_tab_bar_draws_the_mark_after_a_live_tab_only() {
+    let mut app = crate::special::tests::app();
+    app.live_tabs.mark(Platform::Kick, "kripp", true);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 1)).unwrap();
+    term.draw(|f| crate::draw::draw_tabs(f, f.area(), &app))
+        .unwrap();
+    let row: String = (0..60)
+        .map(|x| term.backend().buffer()[(x, 0)].symbol().to_string())
+        .collect();
+    let (xqc, kripp) = (row.find("xqc").unwrap(), row.find("kripp").unwrap());
+    let dot = row.find(crate::tablabel::LIVE).expect("a mark");
+    assert!(dot > kripp && kripp > xqc, "{row}");
+    assert_eq!(row.matches(crate::tablabel::LIVE).count(), 1, "{row}");
+}

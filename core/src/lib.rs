@@ -44,6 +44,7 @@ pub mod layout;
 #[cfg(test)]
 mod ledger;
 pub mod links;
+pub mod livedots;
 pub mod localfollows;
 pub mod lock;
 pub mod mark;

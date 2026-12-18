@@ -211,6 +211,16 @@ pub fn people_text() -> String {
     format!("mute twitch:mutedguy -\nrules [{}]\n", rules.join(","))
 }
 
+/// the demo's live channels: the first room is live (its twitch and kick legs), the others are not.
+pub fn live() -> Vec<(Platform, String)> {
+    let room = &ROOMS[0];
+    room.legs
+        .iter()
+        .filter(|(p, _)| *p != Platform::Youtube)
+        .map(|(p, _)| (*p, room.name.to_string()))
+        .collect()
+}
+
 /// the demo's predictions by twitch channel, each opened just now (`now` is unix seconds): one
 /// taking bets, one locked, one that just closed with a winner, one refunded.
 pub fn predictions(now: i64) -> Vec<(String, crate::pred::Pred)> {

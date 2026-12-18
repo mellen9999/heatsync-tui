@@ -8,7 +8,7 @@ use crate::net::ChatEvent;
 use crate::special;
 use crate::talk;
 use heatsync_core::emote::EmoteSet;
-use heatsync_core::proto::ChatLine;
+use heatsync_core::proto::{ChatLine, StreamKind};
 use heatsync_core::{Extra, Message, Platform};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
@@ -641,6 +641,12 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
 /// open tab is dropped (the room's own event lands there); one for a channel
 /// with no tab becomes a status flash. returns what to deliver now.
 pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
+    // the tab's live mark moves the moment the socket says so, whatever is drawn of it
+    match l.stream.as_ref().map(|s| &s.kind) {
+        Some(StreamKind::Online) => app.live_tabs.mark(l.platform, &l.channel, true),
+        Some(StreamKind::Offline) => app.live_tabs.mark(l.platform, &l.channel, false),
+        _ => false,
+    };
     let follow = l.stream.as_ref().is_some_and(|s| s.follow);
     if follow {
         // live list changed — the picker's cached rows are now stale.

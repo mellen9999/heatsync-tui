@@ -322,6 +322,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                         count: &app
                             .tab_counter
                             .text(i == app.focus, ch.unread_count(), ch.heat),
+                        live: app.live_tabs.has(ch),
                     },
                     Some(area.width),
                     style,
@@ -351,6 +352,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                         count: &app
                             .tab_counter
                             .text(i == app.focus, ch.unread_count(), ch.heat),
+                        live: app.live_tabs.has(ch),
                     },
                     None,
                     style,

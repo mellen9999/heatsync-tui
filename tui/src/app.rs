@@ -234,6 +234,8 @@ pub(crate) struct App {
     pub(crate) pin_rx: Receiver<PinMsg>,
     /// the focused twitch tab's prediction, shown as one row under the heat bar.
     pub(crate) preds: crate::prednet::Preds,
+    /// which open channels are live, for the mark on their tab (livetabs.rs).
+    pub(crate) live_tabs: crate::livetabs::LiveTabs,
     /// the name of a link opener that exited without success, from its reaping thread.
     pub(crate) open_tx: Sender<String>,
     pub(crate) open_rx: Receiver<String>,

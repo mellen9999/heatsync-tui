@@ -1020,6 +1020,7 @@ pub(crate) mod tests {
             pin_tx: channel().0,
             pin_rx: channel().1,
             preds: Default::default(),
+            live_tabs: Default::default(),
             open_tx: channel().0,
             open_rx: channel().1,
             update: Default::default(),
