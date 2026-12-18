@@ -91,6 +91,7 @@ mod readme_claims;
 mod refresh;
 mod rulecmd;
 mod runrow;
+mod saver;
 mod sched;
 mod scroll;
 mod searchkeys;
@@ -530,6 +531,11 @@ fn chat(args: &[String]) -> io::Result<()> {
     alert::restore_terminal();
     ratatui::restore();
     intr::plain_phase();
+    // the settings and history still on their way to the disk (the screen never waits for them)
+    saver::flush();
+    if let Some(n) = config::take_note() {
+        eprintln!("{n}");
+    }
     if let Some(d) = mock_dir {
         let _ = std::fs::remove_dir_all(d);
     }
@@ -772,7 +778,7 @@ pub(crate) fn save_state(app: &App) {
     if !matches!(app.feed, Feed::Live { .. }) {
         return;
     }
-    config::save(&persisted(app));
+    config::save_later(&persisted(app));
 }
 
 /// what goes to disk: every real tab, and which virtual tabs are open (by kind, never their rows).

@@ -53,6 +53,7 @@ impl TabPos {
     }
 }
 
+#[derive(Clone)]
 pub struct Config {
     pub tab_pos: TabPos,
     /// dim `HH:MM` before each chat line (`timestamps=on`).
@@ -790,10 +791,15 @@ pub fn load_history() -> Vec<String> {
         .collect()
 }
 
-/// newest `HISTORY_CAP` only, owner-only file.
-pub fn save_history(lines: &[String]) {
+/// newest `HISTORY_CAP` only, owner-only file. written by the saver thread, so a slow disk never holds a
+/// key; a newer save replaces one still waiting.
+pub fn save_history_later(lines: &[String]) {
     if let Some(p) = history_path() {
-        save_history_at(&p, lines);
+        let lines = lines.to_vec();
+        crate::saver::global().submit(
+            format!("history:{}", p.display()),
+            Box::new(move || save_history_at(&p, &lines)),
+        );
     }
 }
 
@@ -818,6 +824,19 @@ fn save_history_at(p: &Path, lines: &[String]) {
 pub fn save(cfg: &Config) {
     if let Some(p) = path() {
         save_at(&p, cfg);
+    }
+}
+
+/// [`save`] without the wait: the file is written by the saver thread (see `saver.rs`), so a slow disk
+/// never holds the screen. the folder is read here, on the caller's side, and a newer save replaces one
+/// still waiting.
+pub fn save_later(cfg: &Config) {
+    if let Some(p) = path() {
+        let cfg = cfg.clone();
+        crate::saver::global().submit(
+            format!("config:{}", p.display()),
+            Box::new(move || save_at(&p, &cfg)),
+        );
     }
 }
 

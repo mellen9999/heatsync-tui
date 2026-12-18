@@ -66,6 +66,8 @@ fn landing(p: &Path) -> std::io::Result<std::path::PathBuf> {
 
 fn write_with(p: &Path, text: &str, keep_mode: bool) -> std::io::Result<()> {
     static N: AtomicU64 = AtomicU64::new(0);
+    #[cfg(test)]
+    crate::saver::stall::wait_if_stuck(p);
     let landed = landing(p)?;
     let p = landed.as_path();
     if let Some(dir) = p.parent() {
