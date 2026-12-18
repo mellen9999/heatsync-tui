@@ -195,6 +195,8 @@ pub(crate) struct App {
     pub(crate) refresh: crate::refresh::State,
     /// name paints + heatsync name colors, by sender id.
     pub(crate) paints: Paints,
+    /// chatters whose name paint is hidden on this machine (`hidden_paints`; `v p` in the message cursor).
+    pub(crate) hidden_paints: std::collections::BTreeSet<String>,
     /// how hot a twitch chatter is on heatsync (`heat_bars`): the bar before the name.
     pub(crate) heat: crate::userheat::UserHeat,
     /// a link's title under its line (`link_previews`, off by default).

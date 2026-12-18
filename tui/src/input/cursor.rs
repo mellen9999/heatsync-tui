@@ -108,6 +108,7 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char(c @ ('m' | 'B' | 'w' | 'T' | 'X')) if !ctrl => {
             return super::lineact::cursor(app, KeyCode::Char(c));
         }
+        KeyCode::Char('p') => crate::paintoff::toggle(app),
         // a held key repeats: only the press follows
         KeyCode::Char('f') if k.kind != crossterm::event::KeyEventKind::Repeat => {
             cursor_follow(app)

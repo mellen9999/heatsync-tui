@@ -346,7 +346,7 @@ fn the_screen_lists_every_key_the_config_file_understands() {
     }
     assert!(keys.len() >= 20, "the scan sees the reader: {keys:?}");
     // saved state, not settings: the open tabs, the open virtual tabs, blocked emotes
-    let state = ["channels", "special", "block"];
+    let state = ["channels", "special", "block", "hidden_paints"];
     for k in &keys {
         if !state.contains(k) {
             assert!(

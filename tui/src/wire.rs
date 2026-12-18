@@ -24,6 +24,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.twelve = cfg.twelve;
     app.stamp_seconds = cfg.stamp_seconds;
     app.previews.on = cfg.link_previews;
+    app.hidden_paints = cfg.hidden_paints.iter().cloned().collect();
     app.badges = badgepics::BadgePics::new(cfg.badge_pics);
     app.zebra = cfg.zebra;
     app.tab_counter = cfg.tab_counter;

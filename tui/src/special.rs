@@ -920,6 +920,7 @@ pub(crate) mod tests {
             seen: Default::default(),
             paints: crate::paints::Paints::new(),
             heat: crate::userheat::UserHeat::new(),
+            hidden_paints: Default::default(),
             previews: crate::preview::Previews::new(false),
             pin_tx: channel().0,
             pin_rx: channel().1,

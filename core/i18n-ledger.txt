@@ -443,6 +443,7 @@ keys.manage	137612ef	f0f071de
 keys.mod_person	622e703e	3dd9285e
 keys.note	e234d50d	4955cac9
 keys.notify	e3239c0f	5f08a03e
+keys.paint	4f2510c2	3f7a10e5
 keys.pause	b3a5f708	a04b89cb
 keys.person	f686e30b	1013e04d
 keys.personal	897c8b6a	a53a6ccf
@@ -467,6 +468,10 @@ lang.set	de374ff5	a77ed869
 lang.unknown	81c2cd37	0ee40c74
 layout.first_message	7d8f723a	08415002
 open.bad	48a825c1	97e278b2
+paintoff.full	5a720890	d45ebd78
+paintoff.hidden	1799af46	02d18aba
+paintoff.none	502cec61	5fe5bf2d
+paintoff.shown	d5100d49	862551d7
 people.already_hidden	0d8ffeb2	faf3dd77
 people.blocked	cc238ed8	55aa9026
 people.d_block	a936a27e	61820949

@@ -81,6 +81,7 @@ mod openchan;
 mod openurl;
 mod outbox;
 mod pager;
+mod paintoff;
 mod paints;
 mod palette;
 mod people;
@@ -479,6 +480,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             pick_inflight: false,
             paints: paints::Paints::new(),
             heat: userheat::UserHeat::new(),
+            hidden_paints: Default::default(),
             previews: preview::Previews::new(false),
             pin_tx: std::sync::mpsc::channel().0,
             pin_rx: std::sync::mpsc::channel().1,
@@ -815,6 +817,7 @@ fn build_live(
         pick_inflight: false,
         paints: paints::Paints::new(),
         heat: userheat::UserHeat::new(),
+        hidden_paints: Default::default(),
         previews: preview::Previews::new(false),
         pin_tx,
         pin_rx,
@@ -892,6 +895,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         platform_tags: app.marks.platform,
         heat_bars: app.marks.bar,
         link_previews: app.previews.on,
+        hidden_paints: app.hidden_paints.iter().cloned().collect(),
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,
         mention_notify: app.alerts.notify,
