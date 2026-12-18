@@ -32,7 +32,7 @@ pub(crate) fn told(app: &mut App, d: &Delete) {
         _ => now,
     };
     let lock = d.secs.map_or_else(Lock::ban, |s| Lock::timeout(s, from));
-    app.locks.put(d.platform, &d.channel, lock, now);
+    app.locks.put_at(d.platform, &d.channel, lock, now, from);
 }
 
 /// a sender's NOTICE said a line of yours was refused because you are timed out or banned in `room`.

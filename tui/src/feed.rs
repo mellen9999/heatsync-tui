@@ -1932,6 +1932,44 @@ mod tests {
     }
 
     #[test]
+    fn a_ban_of_you_is_said_for_an_hour_from_when_it_was_given_then_the_box_is_quiet() {
+        // nobody tells the banned that it was lifted: the site lets a ban go an hour on, the box does too
+        let (mut a, tx) = live();
+        a.me = vec!["kk_me".into()];
+        a.me_kick = vec!["kk_me".into()];
+        let now = crate::clock::now_ms();
+        let hour = heatsync_core::lock::BAN_SAID_MS;
+        let ban = |ago_ms: Option<i64>| {
+            let at = ago_ms.map_or(String::new(), |g| format!(r#","timestamp":{}"#, now - g));
+            format!(
+                r#"{{"type":"kick-moderation","channel":"xqc","action":"ban","username":"kk_me"{at}}}"#
+            )
+        };
+        // given just now: said, and gone an hour on
+        frame(&mut a, &tx, &ban(None));
+        assert!(a
+            .locks
+            .get(Platform::Kick, "xqc", now + hour - 5_000)
+            .is_some());
+        assert!(a
+            .locks
+            .get(Platform::Kick, "xqc", now + hour + 5_000)
+            .is_none());
+        // replayed from half an hour ago: half an hour left
+        a.locks = Default::default();
+        frame(&mut a, &tx, &ban(Some(hour / 2)));
+        assert!(a.locks.get(Platform::Kick, "xqc", now).is_some());
+        assert!(a
+            .locks
+            .get(Platform::Kick, "xqc", now + hour / 2 + 5_000)
+            .is_none());
+        // replayed from three hours ago: it is over, nothing is said
+        a.locks = Default::default();
+        frame(&mut a, &tx, &ban(Some(3 * hour)));
+        assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
+    }
+
+    #[test]
     fn a_kick_timeout_the_relay_replays_from_before_two_minutes_ago_is_no_new_row() {
         let (mut a, tx) = live();
         let now = crate::clock::now_ms();

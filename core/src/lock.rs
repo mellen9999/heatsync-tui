@@ -2,7 +2,7 @@
 //! timeout (with the time left, counted down) or a ban. the signals are twitch's CLEARCHAT aimed at one
 //! of your names (a ban, or a timeout with its length) and the NOTICE a refused line gets (msg_timedout
 //! with the seconds in its words, msg_banned). a timeout holds your sends back, since its end is known;
-//! a ban only says so, because twitch is the judge (you may have been unbanned and nothing tells you).
+//! a ban only says so, and only for an hour ([`BAN_SAID_MS`]): twitch is the judge, and nothing tells you that you were unbanned.
 //! both end when a line of yours lands in the room. every number comes off the wire, so each is clamped.
 
 use crate::i18n::{tr, trf};
@@ -81,9 +81,14 @@ pub fn from_notice(id: &str, text: &str, now: i64) -> Option<Lock> {
     }
 }
 
-/// the locks of the rooms one sits in, by platform and room.
+/// how long a ban is said before it is let go: nobody tells the banned that it was lifted, so (as the
+/// site does) the words stand for an hour from when the ban was told, then the box is quiet. a line that
+/// lands ends it sooner, and a line twitch refuses (msg_banned) puts it back.
+pub const BAN_SAID_MS: i64 = 60 * 60 * 1000;
+
+/// the locks of the rooms one sits in, by platform and room: each with when it was told.
 #[derive(Default)]
-pub struct Locks(HashMap<(Platform, Box<str>), Lock>);
+pub struct Locks(HashMap<(Platform, Box<str>), (Lock, i64)>);
 
 impl Locks {
     fn key(p: Platform, room: &str) -> (Platform, Box<str>) {
@@ -92,18 +97,24 @@ impl Locks {
 
     /// told by the room itself or by a refused line: it replaces what was there.
     pub fn put(&mut self, p: Platform, room: &str, lock: Lock, now: i64) {
-        self.0.retain(|_, l| l.live(now));
+        self.put_at(p, room, lock, now, now);
+    }
+
+    /// as [`Locks::put`], for one the relay told at `told` (a replayed frame's own time, never after `now`):
+    /// a ban is said from then.
+    pub fn put_at(&mut self, p: Platform, room: &str, lock: Lock, now: i64, told: i64) {
+        self.0.retain(|_, (l, t)| held(*l, *t, now));
         let k = Self::key(p, room);
         if self.0.len() < MAX_LOCKS || self.0.contains_key(&k) {
-            self.0.insert(k, lock);
+            self.0.insert(k, (lock, told.min(now)));
         }
     }
 
     pub fn get(&self, p: Platform, room: &str, now: i64) -> Option<Lock> {
         self.0
             .get(&Self::key(p, room))
-            .copied()
-            .filter(|l| l.live(now))
+            .filter(|(l, t)| held(*l, *t, now))
+            .map(|(l, _)| *l)
     }
 
     /// a line of yours landed: whatever kept you out is over.
@@ -125,6 +136,11 @@ impl Locks {
         }
         first
     }
+}
+
+/// a lock still said: a timeout until its end, a ban for [`BAN_SAID_MS`] from when it was told.
+fn held(l: Lock, told: i64, now: i64) -> bool {
+    l.live(now) && (l.until.is_some() || told.saturating_add(BAN_SAID_MS) > now)
 }
 
 #[cfg(test)]
@@ -225,6 +241,54 @@ mod tests {
             None,
             "no feeds, nothing to hold"
         );
+    }
+
+    #[test]
+    fn a_ban_is_said_for_an_hour_from_when_it_was_told_and_then_let_go() {
+        let mut l = Locks::default();
+        l.put(Platform::Twitch, "a", Lock::ban(), NOW);
+        assert!(l
+            .get(Platform::Twitch, "a", NOW + BAN_SAID_MS - 1)
+            .is_some());
+        assert!(l.get(Platform::Twitch, "a", NOW + BAN_SAID_MS).is_none());
+        // a replayed ban counts from its own time: half gone, half left; long gone, nothing
+        l.put_at(
+            Platform::Twitch,
+            "b",
+            Lock::ban(),
+            NOW,
+            NOW - BAN_SAID_MS / 2,
+        );
+        assert!(l.get(Platform::Twitch, "b", NOW).is_some());
+        assert!(l
+            .get(Platform::Twitch, "b", NOW + BAN_SAID_MS / 2)
+            .is_none());
+        l.put_at(
+            Platform::Twitch,
+            "c",
+            Lock::ban(),
+            NOW,
+            NOW - 3 * BAN_SAID_MS,
+        );
+        assert!(l.get(Platform::Twitch, "c", NOW).is_none());
+        // a time after the clock is taken as now
+        l.put_at(
+            Platform::Twitch,
+            "d",
+            Lock::ban(),
+            NOW,
+            NOW + 10 * BAN_SAID_MS,
+        );
+        assert!(l.get(Platform::Twitch, "d", NOW + BAN_SAID_MS).is_none());
+        // a timeout is unchanged by when it was told
+        l.put_at(
+            Platform::Twitch,
+            "e",
+            Lock::timeout(7200, NOW),
+            NOW,
+            NOW - 3 * BAN_SAID_MS,
+        );
+        assert!(l.get(Platform::Twitch, "e", NOW + BAN_SAID_MS).is_some());
     }
 
     #[test]
