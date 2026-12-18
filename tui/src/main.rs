@@ -90,6 +90,7 @@ mod notices;
 mod openchan;
 mod openurl;
 mod outbox;
+mod ownact;
 mod pager;
 mod paintoff;
 mod paints;

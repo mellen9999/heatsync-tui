@@ -69,6 +69,8 @@ pub(crate) struct State {
     pub(crate) echo_held: Vec<Echo>,
     /// the heatsync id this run's socket signed in as: a `dm:message` from it is your own, told back.
     pub(crate) my_id: Option<String>,
+    /// your own post or dm line a `d` asked to delete: a second `d` on it deletes (see `ownact`).
+    pub(crate) delete_ask: Option<String>,
     /// the dm last sent and the id it went under: a send that failed and is sent again as it was keeps
     /// its id, so the server stores one dm however many tries it took.
     pub(crate) dm_send: Option<DmSend>,
@@ -137,6 +139,7 @@ impl State {
             contacts: Vec::new(),
             echo_held: Vec::new(),
             my_id: None,
+            delete_ask: None,
             dm_send: None,
             dm_kick: None,
             last_from: None,
@@ -753,18 +756,22 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 }
             }
         }
-        ChatEvent::FeedHidden { id } => {
-            if let Some(i) = find(app, TabKind::Feed) {
-                for m in app.channels[i]
-                    .messages
-                    .iter_mut()
-                    .filter(|m| m.id.as_deref() == Some(id.as_str()))
-                {
-                    m.gone = Some(tr("special.hidden").into());
-                }
-            }
-        }
+        ChatEvent::FeedHidden { id } => feed_gone(app, &id, tr("special.hidden")),
+        ChatEvent::FeedDeleted { id } => feed_gone(app, &id, tr("proto.deleted")),
         _ => {}
+    }
+}
+
+/// a feed row is gone (hidden or deleted): it stays in place, struck, with the word for why.
+fn feed_gone(app: &mut App, id: &str, why: &str) {
+    if let Some(i) = find(app, TabKind::Feed) {
+        for m in app.channels[i]
+            .messages
+            .iter_mut()
+            .filter(|m| m.id.as_deref() == Some(id))
+        {
+            m.gone = Some(why.into());
+        }
     }
 }
 
@@ -1089,6 +1096,7 @@ pub(crate) mod tests {
             Event::DmTyping(id) => ChatEvent::DmTyping(id),
             Event::FeedHeat { id, heat } => ChatEvent::FeedHeat { id, heat },
             Event::FeedHidden { id } => ChatEvent::FeedHidden { id },
+            Event::FeedDeleted { id } => ChatEvent::FeedDeleted { id },
             Event::FeedEdit { id, text, emotes } => ChatEvent::FeedEdit { id, text, emotes },
             e => panic!("{e:?}"),
         }
@@ -1591,6 +1599,14 @@ pub(crate) mod tests {
         assert_eq!(a.channels[0].messages[0].heat, 88.0);
         event(&mut a, ev(r#"{"type":"message:hidden","id":"0a"}"#));
         assert_eq!(a.channels[0].messages[0].gone.as_deref(), Some("hidden"));
+        // a post its author (or the site) deleted is struck where it stood
+        let other = r##"{"type":"new-message","base36_id":"0b","content":"oops","username":"u"}"##;
+        event(&mut a, ev(other));
+        event(
+            &mut a,
+            ev(r#"{"type":"message-deleted","message_id":"0b"}"#),
+        );
+        assert_eq!(a.channels[0].messages[1].gone.as_deref(), Some("deleted"));
         // heat / hidden for an unknown row are no-ops
         event(
             &mut a,

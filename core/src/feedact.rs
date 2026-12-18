@@ -218,6 +218,71 @@ pub fn inventory_emote_id(rows: &Value, name: &str) -> Option<u64> {
     })
 }
 
+/// your own post's route: PATCH edits it, DELETE takes it back.
+pub fn own_path(id: &str) -> String {
+    format!("/api/cli/messages/{id}")
+}
+
+/// can your post still be edited, and for how long.
+pub fn can_edit_path(id: &str) -> String {
+    format!("/api/cli/messages/{id}/can-edit")
+}
+
+/// the most an edited post may say (the edit route's own limit, in characters).
+pub const POST_MAX: usize = 500;
+
+/// an edit's body: the post's new words, control characters out.
+pub fn edit_body(text: &str) -> Value {
+    let t: String = text.chars().filter(|c| !c.is_control()).collect();
+    json!({"content": t.trim()})
+}
+
+/// what the can-edit route said.
+#[derive(Debug, PartialEq, Eq)]
+pub enum CanEdit {
+    /// yes, for this many seconds more.
+    Left(u64),
+    /// the post is someone else's.
+    NotYours,
+    /// the ten minutes are over.
+    Over,
+}
+
+pub fn can_edit(v: &Value) -> CanEdit {
+    if v.get("can_edit").and_then(Value::as_bool) == Some(true) {
+        let ms = v
+            .get("time_remaining_ms")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        return CanEdit::Left(ms.div_ceil(1000));
+    }
+    match v.get("reason").and_then(Value::as_str) {
+        Some("not_owner") => CanEdit::NotYours,
+        _ => CanEdit::Over,
+    }
+}
+
+/// the time an edit has left, as `m:ss`.
+pub fn left(secs: u64) -> String {
+    format!("{}:{:02}", secs / 60, secs % 60)
+}
+
+/// the edit and delete routes' own refusals, as the key of their words; `None` for anything else (a
+/// missing permission or a dead login carries an `error_code` and is said the usual way).
+pub fn own_refusal(status: u16, v: &Value) -> Option<&'static str> {
+    if v.get("error_code").is_some() || v.get("relink_required").is_some() {
+        return None;
+    }
+    let err = v.get("error").and_then(Value::as_str).unwrap_or("");
+    match status {
+        403 if err.contains("window") => Some("feedact.edit_late"),
+        403 if err.contains("your own") => Some("feedact.not_yours"),
+        403 if err.contains("removed") => Some("feedact.post_gone"),
+        404 | 410 => Some("feedact.post_gone"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,5 +412,60 @@ mod tests {
         assert_eq!(inventory_emote_id(&rows, "pog"), Some(13));
         assert_eq!(inventory_emote_id(&rows, "NoId"), None);
         assert_eq!(inventory_emote_id(&rows, "Gone"), None);
+    }
+
+    #[test]
+    fn your_own_post_is_edited_and_deleted_by_its_routes() {
+        assert_eq!(own_path("k3x"), "/api/cli/messages/k3x");
+        assert_eq!(can_edit_path("k3x"), "/api/cli/messages/k3x/can-edit");
+        assert_eq!(
+            edit_body("  fixed\u{7} it  "),
+            json!({"content": "fixed it"})
+        );
+    }
+
+    #[test]
+    fn the_edit_window_is_read_with_its_time_left() {
+        let yes =
+            json!({"can_edit": true, "time_remaining_ms": 412_001, "time_remaining_seconds": 412});
+        assert_eq!(can_edit(&yes), CanEdit::Left(413));
+        assert_eq!(left(412), "6:52");
+        assert_eq!(left(9), "0:09");
+        assert_eq!(
+            can_edit(&json!({"can_edit": false, "reason": "not_owner"})),
+            CanEdit::NotYours
+        );
+        assert_eq!(
+            can_edit(&json!({"can_edit": false, "reason": "window_expired"})),
+            CanEdit::Over
+        );
+        assert_eq!(can_edit(&json!({})), CanEdit::Over);
+    }
+
+    #[test]
+    fn the_routes_own_refusals_have_words_and_a_missing_permission_does_not() {
+        let r = |st, v: Value| own_refusal(st, &v);
+        assert_eq!(
+            r(403, json!({"error": "edit window expired"})),
+            Some("feedact.edit_late")
+        );
+        assert_eq!(
+            r(403, json!({"error": "can only delete your own messages"})),
+            Some("feedact.not_yours")
+        );
+        assert_eq!(
+            r(403, json!({"error": "this post has been removed"})),
+            Some("feedact.post_gone")
+        );
+        assert_eq!(
+            r(410, json!({"error": "message already deleted"})),
+            Some("feedact.post_gone")
+        );
+        assert_eq!(r(404, json!({})), Some("feedact.post_gone"));
+        assert_eq!(
+            r(403, json!({"error": "x", "error_code": "scope_missing"})),
+            None
+        );
+        assert_eq!(r(400, json!({"error": "content too long"})), None);
     }
 }

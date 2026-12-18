@@ -520,6 +520,9 @@ pub struct Extra {
     /// card the site draws under the post. `None` on a post with no quote, and on one whose quoted post is
     /// gone, hidden or blocked (the server then sends no `quoted_message`).
     pub quote: Option<(String, String)>,
+    /// a feed post's author by heatsync user id (empty on every other line, and on a post that came without
+    /// one): what tells your own post, the one you may edit and delete.
+    pub author: String,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human

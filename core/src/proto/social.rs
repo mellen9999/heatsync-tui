@@ -350,6 +350,9 @@ pub fn feed_row(v: &Value) -> Option<SpecialLine> {
         emotes,
     );
     line.extra.quote = quote;
+    line.extra.author = str_or_num(v, &["user_id"])
+        .filter(|a| a.len() <= 64)
+        .unwrap_or_default();
     Some(SpecialLine {
         tab: TabKind::Feed,
         line,

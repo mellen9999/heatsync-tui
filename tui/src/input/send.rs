@@ -139,6 +139,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             }
             return Flow::Continue;
         }
+        slash::Cmd::Edit(id, text) => {
+            if crate::ownact::edit(app, id, text) {
+                app.line.accept();
+            }
+            return Flow::Continue;
+        }
         slash::Cmd::React(id, emote) => {
             app.line.accept();
             crate::feedact::react(app, id, emote);

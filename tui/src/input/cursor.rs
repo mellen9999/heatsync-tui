@@ -22,6 +22,11 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if k.code != KeyCode::Char('X') && k.code != KeyCode::Enter && !super::linemenu::is_up(app) {
         super::lineact::withdraw(app);
     }
+    // so does a delete of your own post or dm line, on its second d
+    let second_d = k.code == KeyCode::Char('d') && !k.modifiers.contains(KeyModifiers::CONTROL);
+    if !second_d && k.code != KeyCode::Enter && !super::linemenu::is_up(app) {
+        crate::ownact::withdraw(app);
+    }
     let half = i64::from((app.view_h.get() / 2).max(1));
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     let mv = |app: &mut App, d: i64| crate::filters::step_cursor(app, d);
@@ -109,7 +114,17 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Char('r') => cursor_reply(app),
         KeyCode::Char('y') => cursor_yank(app),
-        KeyCode::Char('d') => cursor_delete(app),
+        // your own post (or dm line) first; a room's line is a mod's delete
+        KeyCode::Char('d') if k.kind != crossterm::event::KeyEventKind::Repeat => {
+            if !crate::ownact::delete_key(app) {
+                cursor_delete(app)
+            }
+        }
+        KeyCode::Char('d') => {}
+        KeyCode::Char('E') if !ctrl && k.kind != crossterm::event::KeyEventKind::Repeat => {
+            crate::ownact::edit_key(app)
+        }
+        KeyCode::Char('E') => {}
         KeyCode::Char('b') => cursor_block_emote(app),
         KeyCode::Char('o') => cursor_links(app),
         KeyCode::Char('e') => crate::emotemenu::open(app),

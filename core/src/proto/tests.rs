@@ -547,6 +547,12 @@ fn feed_row_parses_roles_heat_and_refs() {
     assert_eq!(s.tags[0], Tag::new("[OP]", TagKind::ThreadOp));
     assert_eq!(s.tags[1].kind, TagKind::Heat);
     assert_eq!(s.line.emotes.len(), 1);
+    // no author on the frame: not anyone's own post
+    assert_eq!(s.line.extra.author, "");
+    let mine = special(
+        r#"{"type":"new-message","base36_id":"1","content":"c","username":"u","user_id":"u_9"}"#,
+    );
+    assert_eq!(mine.line.extra.author, "u_9");
     for (flags, want) in [
         (r#""is_op":true"#, TagKind::Op),
         (r#""is_op":false"#, TagKind::Reply),
@@ -767,6 +773,16 @@ fn feed_heat_and_hidden_name_the_row() {
             id: "00004a".into()
         }
     );
+    assert_eq!(
+        parse(r#"{"type":"message-deleted","message_id":"00004a"}"#),
+        Event::FeedDeleted {
+            id: "00004a".into()
+        }
+    );
+    assert!(matches!(
+        parse(r#"{"type":"message-deleted"}"#),
+        Event::Ignore
+    ));
     assert!(matches!(parse(r#"{"type":"heat:updated"}"#), Event::Ignore));
 }
 

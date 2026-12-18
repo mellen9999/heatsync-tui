@@ -285,8 +285,17 @@ emotes.stale	fe85bd77	e8103aff
 emotes.stale_provider	e41cf4fd	94e9d29a
 emotes.unpin_failed	ddc4b70e	372d1cc5
 emotes.unpinned	5fff9251	22dbc15e
+feedact.delete_ask	285f40da	45aaaa26
+feedact.delete_not	35182557	dd82fd98
+feedact.deleted	c1841c4a	299f47f5
+feedact.edit_late	21e35f4f	84ad667c
+feedact.edit_left	a5605c8d	ec261c4c
+feedact.edit_long	ef0c15db	34bbb677
+feedact.edited	d5502248	935d9a51
 feedact.no_emote	1bfbf303	f42eafa5
+feedact.not_yours	d6eac727	4a3875ed
 feedact.only_feed	6548dc93	330e2a2c
+feedact.post_gone	14f3ff85	cae1c1a0
 feedact.quote_gone	ca5004c6	ef21114f
 feedact.reacted	9c8f338d	33b25277
 feedact.reported	d01fd5b8	67f8a612
@@ -530,6 +539,7 @@ keys.edge	c55d9f2f	1f67ce74
 keys.emote_menu	ed320e17	d5caff57
 keys.enter	ab534480	8f31e448
 keys.feedact	7754bddf	444c79b1
+keys.feedown	86dbc831	37d7cae4
 keys.feedquote	c157d539	513f9d72
 keys.feedtag	e0653084	ad242a3f
 keys.find	bdf4d593	6b4ef0a3
@@ -579,6 +589,7 @@ lock.ask	643db911	39a92129
 lock.banned	2ce97425	13cf63b2
 lock.timed_out	66c0e4ec	20f81a3c
 menu.copy_message	b1f27f6b	116aaf0c
+menu.edit	5be7d591	40e9165b
 menu.follow	5b6c4f70	fc2da945
 menu.hide_paint	e3499098	a0ede607
 menu.links	a67ee712	3038c3e0
@@ -978,6 +989,7 @@ slash.d_cmd	0d6296a3	a2774db9
 slash.d_delete	0eb7becc	0477da10
 slash.d_delnote	bd25a37f	04ca00b2
 slash.d_dm	e99a1036	c60bca0f
+slash.d_edit	96146d0d	bc4af649
 slash.d_emote	d18bcd0a	89bfa082
 slash.d_emotes	4531ad39	3e3cfc44
 slash.d_exportsettings	14b8473b	1032df73
@@ -1037,6 +1049,7 @@ slash.unknown	4fcd789c	b3da025e
 slash.usage_block	8611d8be	a61b7a4a
 slash.usage_delnote	067990e7	000c1913
 slash.usage_dm	523a3eec	84ed381b
+slash.usage_edit	6b2164a8	605c72af
 slash.usage_emote	60b0e9b4	3a449855
 slash.usage_emotes	2e836635	f319ba98
 slash.usage_follow	5c777eb9	796d7b6b

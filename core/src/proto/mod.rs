@@ -200,6 +200,10 @@ pub enum Event {
     FeedHidden {
         id: String,
     },
+    /// a feed row was deleted, by its author or the site (`message-deleted`).
+    FeedDeleted {
+        id: String,
+    },
     /// several events from one frame, in order.
     Batch(Vec<Event>),
     /// authentication outcome (true = ok).
@@ -450,6 +454,10 @@ pub fn parse(raw: &str) -> Event {
         },
         "message:hidden" => match str_or_num(&v, &["id", "messageId"]) {
             Some(id) => Event::FeedHidden { id },
+            None => Event::Ignore,
+        },
+        "message-deleted" => match str_or_num(&v, &["message_id"]) {
+            Some(id) => Event::FeedDeleted { id },
             None => Event::Ignore,
         },
         "chat:refs" => refs_event(&v),

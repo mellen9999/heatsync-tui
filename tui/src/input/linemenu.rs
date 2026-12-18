@@ -39,6 +39,8 @@ fn row(id: &str) -> Option<(char, &'static str)> {
         "report" => ('!', "draw.h_report"),
         "tags" => ('#', "menu.tags"),
         "delete_message" => ('d', "draw.h_delete"),
+        "edit" => ('E', "menu.edit"),
+        "delete" => ('d', "draw.h_delete"),
         "timeout" => ('T', "draw.h_timeout"),
         "ban" => ('X', "draw.h_ban"),
         "pin" => ('P', "draw.h_pin"),
@@ -59,6 +61,10 @@ fn line_of(app: &App) -> Option<Line> {
             .iter()
             .any(|e| e.provider != "cheer")
     });
+    let own_post = said
+        && ch.kind == TabKind::Feed
+        && heatsync_core::feedact::post_id(&id)
+        && crate::ownact::is_mine(app, m);
     let paint = m.uid.as_deref().and_then(|u| {
         if app.hidden_paints.contains(u) {
             return Some(true);
@@ -82,6 +88,8 @@ fn line_of(app: &App) -> Option<Line> {
         moderate: app.hs.is_some()
             && ch.kind == TabKind::Channel
             && m.platform != Platform::Youtube,
+        edit: own_post,
+        delete: own_post,
     })
 }
 

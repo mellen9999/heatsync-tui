@@ -151,6 +151,9 @@ pub enum ChatEvent {
     FeedHidden {
         id: String,
     },
+    FeedDeleted {
+        id: String,
+    },
     Connected,
     Disconnected,
     Auth(bool),
@@ -262,6 +265,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::SenderPick { login, pick } => tx.send(ChatEvent::SenderPick { login, pick }).is_ok(),
         Event::FeedHeat { id, heat } => tx.send(ChatEvent::FeedHeat { id, heat }).is_ok(),
         Event::FeedHidden { id } => tx.send(ChatEvent::FeedHidden { id }).is_ok(),
+        Event::FeedDeleted { id } => tx.send(ChatEvent::FeedDeleted { id }).is_ok(),
         Event::Batch(es) => es.into_iter().all(|e| forward(e, tx)),
         Event::Auth(ok) => {
             let _ = tx.send(ChatEvent::Auth(ok));

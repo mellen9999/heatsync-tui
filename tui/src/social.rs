@@ -116,6 +116,12 @@ pub(crate) enum Msg {
     Tags(Vec<(String, u64)>),
     /// what came in while the app was closed, as the server counts it.
     Away(heatsync_core::devsync::Away),
+    /// your post may still be edited for `left` seconds: it goes in the box.
+    EditOpen {
+        id: String,
+        text: String,
+        left: u64,
+    },
     /// the thread list named the thread of two you share with `person`; `say` is the words of a refusal of
     /// the call made with it (empty = none).
     Thread {

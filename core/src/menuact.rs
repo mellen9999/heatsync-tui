@@ -101,6 +101,10 @@ pub struct Line {
     pub post: bool,
     /// the mod rows: a login that can moderate, a chat room's line.
     pub moderate: bool,
+    /// your own post: it can be edited (its first ten minutes).
+    pub edit: bool,
+    /// your own post or dm line: it can be taken back.
+    pub delete: bool,
 }
 
 /// the rows of a line's menu, as action ids, in the order they show: who said it and answering first,
@@ -142,6 +146,9 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
     ] {
         put(l.post, id);
     }
+    // what is yours to change, last before a moderator's rows, delete the very last of it
+    put(l.edit, "edit");
+    put(l.delete, "delete");
     for id in ["delete_message", "timeout", "ban", "pin"] {
         put(l.moderate && l.person, id);
     }
@@ -207,6 +214,7 @@ mod tests {
         assert!(at("open") < at("emote_menu") && at("emote_menu") < at("mute"));
         assert!(at("upvote") > at("block_emote") && at("tags") < at("delete_message"));
         assert_eq!(rows.last(), Some(&"pin"), "a moderator's rows come last");
+        assert!(!rows.contains(&"edit") && !rows.contains(&"delete"));
         // every row has a colour of its own or is one of the three plain ones
         for id in rows {
             assert!(
@@ -214,5 +222,28 @@ mod tests {
                 "{id}"
             );
         }
+    }
+
+    #[test]
+    fn your_own_post_ends_with_edit_then_delete_and_your_dm_line_with_delete() {
+        let post = Line {
+            person: true,
+            post: true,
+            edit: true,
+            delete: true,
+            ..Line::default()
+        };
+        let rows = line_rows(&post);
+        assert_eq!(rows[rows.len() - 2..], ["edit", "delete"]);
+        let dm = Line {
+            person: true,
+            reply: true,
+            delete: true,
+            ..Line::default()
+        };
+        assert_eq!(line_rows(&dm).last(), Some(&"delete"));
+        assert!(!line_rows(&dm).contains(&"edit"));
+        assert_eq!(kind("edit"), Some(Kind::Plain));
+        assert_eq!(kind("delete"), Some(Kind::Danger));
     }
 }

@@ -48,6 +48,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v p", "keys.paint"),
     ("v + s S R !", "keys.feedact"),
     ("v Q", "keys.feedquote"),
+    ("v E d", "keys.feedown"),
     ("v #", "keys.feedtag"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),

@@ -74,6 +74,8 @@ pub enum Cmd {
     Tags(TagCmd),
     /// `/quote <post> <words>` — post to the feed with another post quoted under it.
     Quote(String, String),
+    /// `/edit <post> <words>` — your own post says this instead (its first ten minutes).
+    Edit(String, String),
     /// `/react <post> <emote>` — react to a feed post with one of your emotes (again takes it back).
     React(String, String),
     /// `/op <text>` — post to the heatsync feed.
@@ -539,6 +541,17 @@ pub fn parse(input: &str) -> Cmd {
                 Cmd::Usage(crate::i18n::tr("slash.usage_quote"))
             }
         }
+        "edit" => {
+            let (id, words) = arg
+                .and_then(|a| a.split_once(char::is_whitespace))
+                .map(|(i, w)| (i, w.trim()))
+                .unwrap_or_default();
+            if crate::feedact::post_id(id) && !words.is_empty() {
+                Cmd::Edit(id.into(), words.into())
+            } else {
+                Cmd::Usage(crate::i18n::tr("slash.usage_edit"))
+            }
+        }
         "react" => {
             let mut w = arg.unwrap_or_default().split_whitespace();
             match (w.next(), w.next(), w.next()) {
@@ -751,6 +764,13 @@ mod tests {
             "/quote a_b hi",
             "/quote a/b hi",
         ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
+        assert_eq!(
+            parse("/edit k3x  fixed the typo "),
+            Cmd::Edit("k3x".into(), "fixed the typo".into())
+        );
+        for bad in ["/edit", "/edit k3x", "/edit k3x  ", "/edit a/b hi"] {
             assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
         }
         assert_eq!(
