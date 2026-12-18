@@ -1,0 +1,280 @@
+//! what this terminal tells the account about what it did, so the person's other devices follow: a dm
+//! thread was read, a dm is being typed, every whisper was read, a post was opened. the routes, the
+//! shapes of what they take and answer, and the pace of the ones sent while someone types or browses
+//! live here as plain functions, so the app and its tests agree. nothing here waits on a network.
+
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+/// `GET`: the person's dm threads, to find which one a person is in.
+pub const THREADS_PATH: &str = "/api/cli/dm/threads";
+/// `POST`: every whisper read.
+pub const WHISPERS_READ_PATH: &str = "/api/cli/whispers/mark-all-read";
+
+/// a thread or post id as a path takes it: 1-32 of letters, digits, `_` and `-`.
+pub fn plain_id(id: &str) -> bool {
+    (1..=32).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// `PUT`: a thread read up to a moment.
+pub fn read_path(thread: &str) -> String {
+    format!("/api/cli/dm/threads/{thread}/read")
+}
+
+/// `POST`: you are typing in a thread.
+pub fn typing_path(thread: &str) -> String {
+    format!("/api/cli/dm/threads/{thread}/typing")
+}
+
+/// `POST`: one click on a feed post.
+pub fn heat_path(post: &str) -> String {
+    format!("/api/cli/messages/{post}/heat")
+}
+
+/// the read route's body: everything up to `at` (unix seconds) is read.
+pub fn read_body(at: u64) -> Value {
+    json!({ "last_read_at": iso(at) })
+}
+
+/// unix seconds as `2026-12-18T07:00:00Z`.
+pub fn iso(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rest = secs % 86_400;
+    // civil date from days since 1970-01-01 (Howard Hinnant's algorithm)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rest / 3_600,
+        rest % 3_600 / 60,
+        rest % 60
+    )
+}
+
+/// the thread of two you share with `user`, from the thread list: the one non-group thread that lists
+/// them among its members (a group is never the answer, and nobody else's id is in your thread of two).
+pub fn thread_with(v: &Value, user: &str) -> Option<String> {
+    v.get("threads")?
+        .as_array()?
+        .iter()
+        .filter(|t| t.get("is_group").and_then(Value::as_bool) != Some(true))
+        .find(|t| {
+            t.get("members").and_then(Value::as_array).is_some_and(|m| {
+                m.iter().any(|m| {
+                    m.get("user_id").is_some_and(|u| match u {
+                        Value::String(s) => s == user,
+                        Value::Number(n) => n.to_string() == user,
+                        _ => false,
+                    })
+                })
+            })
+        })
+        .and_then(|t| match t.get("id")? {
+            Value::String(s) => Some(s.clone()),
+            Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        })
+        .filter(|id| plain_id(id))
+}
+
+/// how many whispers the mark-all route says it changed.
+pub fn marked(v: &Value) -> u64 {
+    v.get("marked").and_then(Value::as_u64).unwrap_or(0)
+}
+
+/// a dm being typed is told after this long without a key (the site's own pause), and never more often
+/// than [`TYPING_GAP_MS`] for one person.
+pub const TYPING_PAUSE_MS: u64 = 400;
+/// the least time between two "typing" calls for one person.
+pub const TYPING_GAP_MS: u64 = 3_000;
+/// people's last "typing" kept.
+const TYPING_KEEP: usize = 32;
+
+/// when to tell a thread you are typing: the draft's target and a mark of its text are watched each
+/// loop; a change starts the pause, and when it ends with the text left alone the call is due.
+#[derive(Default)]
+pub struct Typing {
+    target: Option<String>,
+    mark: u64,
+    due: Option<u64>,
+    sent: HashMap<String, u64>,
+}
+
+impl Typing {
+    /// the draft now: `target` is who a `/dm` draft with words is for, `mark` a stand-in for its text.
+    pub fn see(&mut self, target: Option<&str>, mark: u64, now_ms: u64) {
+        match target {
+            None => {
+                self.target = None;
+                self.due = None;
+            }
+            Some(t) => {
+                if self.target.as_deref() != Some(t) || self.mark != mark {
+                    self.target = Some(t.to_string());
+                    self.mark = mark;
+                    self.due = Some(now_ms + TYPING_PAUSE_MS);
+                }
+            }
+        }
+    }
+
+    /// who to tell now, once: the pause is over and they were not told within the gap.
+    pub fn fire(&mut self, now_ms: u64) -> Option<String> {
+        if self.due.is_none_or(|d| d > now_ms) {
+            return None;
+        }
+        self.due = None;
+        let who = self.target.clone()?;
+        if self
+            .sent
+            .get(&who)
+            .is_some_and(|at| now_ms.saturating_sub(*at) < TYPING_GAP_MS)
+        {
+            return None;
+        }
+        if self.sent.len() >= TYPING_KEEP {
+            self.sent.clear();
+        }
+        self.sent.insert(who.clone(), now_ms);
+        Some(who)
+    }
+}
+
+/// a post is counted once a minute (the server's own window): asking again inside it asks nothing.
+pub const CLICK_WINDOW_MS: u64 = 60_000;
+/// posts remembered.
+const CLICK_KEEP: usize = 200;
+
+#[derive(Default)]
+pub struct Clicks {
+    at: HashMap<String, u64>,
+}
+
+impl Clicks {
+    /// true = tell the server about this click; false = it was told inside the window.
+    pub fn take(&mut self, post: &str, now_ms: u64) -> bool {
+        if self
+            .at
+            .get(post)
+            .is_some_and(|at| now_ms.saturating_sub(*at) < CLICK_WINDOW_MS)
+        {
+            return false;
+        }
+        if self.at.len() >= CLICK_KEEP {
+            let oldest = self
+                .at
+                .iter()
+                .min_by_key(|(_, t)| **t)
+                .map(|(k, _)| k.clone());
+            if let Some(k) = oldest {
+                self.at.remove(&k);
+            }
+        }
+        self.at.insert(post.to_string(), now_ms);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_time_is_spelled_the_way_the_route_reads_it() {
+        assert_eq!(iso(0), "1970-01-01T00:00:00Z");
+        assert_eq!(iso(1_766_041_200), "2025-12-18T07:00:00Z");
+        // a leap day and the end of a year
+        assert_eq!(iso(1_709_164_800), "2024-02-29T00:00:00Z");
+        assert_eq!(iso(1_798_761_599), "2026-12-31T23:59:59Z");
+    }
+
+    #[test]
+    fn the_paths_and_the_body_are_the_routes_own() {
+        assert_eq!(read_path("7"), "/api/cli/dm/threads/7/read");
+        assert_eq!(typing_path("7"), "/api/cli/dm/threads/7/typing");
+        assert_eq!(heat_path("k3x9"), "/api/cli/messages/k3x9/heat");
+        assert_eq!(
+            read_body(1_766_041_200),
+            json!({"last_read_at": "2025-12-18T07:00:00Z"})
+        );
+        assert!(plain_id("k3x9_-") && !plain_id("") && !plain_id("a/b") && !plain_id("a?b"));
+    }
+
+    #[test]
+    fn the_thread_with_a_person_is_the_one_of_two_that_lists_them() {
+        let v = json!({"threads": [
+            {"id": "3", "is_group": true, "members": [{"user_id": "u_9"}, {"user_id": "u_12"}]},
+            {"id": "4", "is_group": false, "members": [{"user_id": "u_me"}, {"user_id": "u_12"}]},
+            {"id": 5, "is_group": false, "members": [{"user_id": "u_me"}, {"user_id": 77}]},
+        ]});
+        assert_eq!(
+            thread_with(&v, "u_12").as_deref(),
+            Some("4"),
+            "never the group"
+        );
+        assert_eq!(thread_with(&v, "77").as_deref(), Some("5"));
+        assert_eq!(thread_with(&v, "nobody"), None);
+        assert_eq!(thread_with(&json!({"threads": "x"}), "u_12"), None);
+        let odd = json!({"threads": [{"id": "../x", "members": [{"user_id": "u_1"}]}]});
+        assert_eq!(
+            thread_with(&odd, "u_1"),
+            None,
+            "an id that is not a path piece is no thread"
+        );
+    }
+
+    #[test]
+    fn typing_is_told_after_a_pause_and_not_again_inside_the_gap() {
+        let mut t = Typing::default();
+        t.see(Some("u_1"), 1, 1_000);
+        assert_eq!(t.fire(1_200), None, "still inside the pause");
+        t.see(Some("u_1"), 2, 1_300); // another key restarts the pause
+        assert_eq!(t.fire(1_600), None);
+        assert_eq!(t.fire(1_700).as_deref(), Some("u_1"));
+        assert_eq!(t.fire(1_800), None, "told once");
+        // more typing right after: inside the gap, nothing goes
+        t.see(Some("u_1"), 3, 2_000);
+        assert_eq!(t.fire(2_500), None);
+        // later, it does
+        t.see(Some("u_1"), 4, 5_000);
+        assert_eq!(t.fire(5_500).as_deref(), Some("u_1"));
+        // another person is their own gap
+        t.see(Some("u_2"), 5, 5_600);
+        assert_eq!(t.fire(6_100).as_deref(), Some("u_2"));
+        // the draft left alone is silent, a draft that is no dm clears the wait
+        t.see(Some("u_2"), 5, 9_000);
+        assert_eq!(t.fire(20_000), None);
+        t.see(Some("u_2"), 6, 20_000);
+        t.see(None, 0, 20_100);
+        assert_eq!(t.fire(21_000), None);
+    }
+
+    #[test]
+    fn a_post_is_counted_once_a_minute() {
+        let mut c = Clicks::default();
+        assert!(c.take("a", 0));
+        assert!(!c.take("a", 59_999));
+        assert!(c.take("b", 100), "another post is its own window");
+        assert!(c.take("a", 60_000));
+        for i in 0..400 {
+            c.take(&format!("p{i}"), 70_000 + i);
+        }
+        assert!(c.at.len() <= CLICK_KEEP, "the memory is bounded");
+    }
+
+    #[test]
+    fn the_whisper_count_is_what_the_server_says_changed() {
+        assert_eq!(marked(&json!({"success": true, "marked": 3})), 3);
+        assert_eq!(marked(&json!({"success": true})), 0);
+    }
+}
