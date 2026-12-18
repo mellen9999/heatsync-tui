@@ -596,6 +596,9 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         &ch.crowd,
         &mut ch.last_text,
     );
+    if heatsync_core::filter::other_leg(ch.only, &msg) {
+        msg.extra.look |= heatsync_core::filter::HIDDEN;
+    }
     // aimed at you, and from someone allowed to ping you (blocked and no-pings people are not; one you
     // only hid or muted still pings when aimed at you). the same gate the row is drawn by.
     let pinged = msg.note.is_none() && !msg.extra.mine && crate::layout::pings_me(&msg, ctx.me);

@@ -171,8 +171,12 @@ impl Filters {
     pub fn rejudge(&self, ch: &mut Channel, ctx: &Ctx) {
         let mut last = String::new();
         let chan = ch.rule_id();
+        let only = ch.only;
         for m in ch.messages.iter_mut() {
             m.extra.look = self.look(m, ctx, &chan, &ch.hidden_users, &ch.crowd, &mut last);
+            if other_leg(only, m) {
+                m.extra.look |= HIDDEN;
+            }
         }
         ch.last_text = last;
         // who the tab has heard is who is shown: a hidden person's name goes back to plain text
@@ -181,6 +185,12 @@ impl Filters {
             ch.names.note(m);
         }
     }
+}
+
+/// the tab shows one platform only (`Channel::only`) and this line is another's. your own and the app's
+/// own lines stay.
+pub fn other_leg(only: Option<crate::Platform>, m: &Message) -> bool {
+    only.is_some_and(|p| p != m.platform) && !m.extra.local && m.extra.send.is_none()
 }
 
 /// is `who` on the tab's community mute list, by the line's platform or with none named.

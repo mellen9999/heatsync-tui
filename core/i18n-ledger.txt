@@ -1080,6 +1080,7 @@ slash.d_modlog	1ee04a9f	d962e386
 slash.d_mytabs	13d74e29	7b320fd3
 slash.d_note	ba80a3aa	1782227b
 slash.d_nuke	c6d0393f	3e579ed0
+slash.d_only	d1129c8c	87d3c30a
 slash.d_op	366b1be3	f6cf0cb4
 slash.d_open	9d0165de	6724ec63
 slash.d_part	242e239a	ebe69605
@@ -1148,6 +1149,7 @@ slash.usage_group	667f169a	444c9e98
 slash.usage_join	03ffc45b	63f09ef9
 slash.usage_layout	279ee7b7	59d4878f
 slash.usage_note	233fd8f7	1b13bf7f
+slash.usage_only	704bcb34	a5090924
 slash.usage_op	3da4d370	eeb3d4ab
 slash.usage_open	4960b9cf	e3e70a89
 slash.usage_quote	dfc136ba	d8d7a53a
@@ -1196,6 +1198,10 @@ subemotes.relink	49739286	ba06d7ff
 subemotes.relogin_account	1eeec26d	a4d71ae9
 subemotes.relogin_twitch	8867a419	9d4dcb79
 sublink.none	51149a84	5277b55c
+tabonly.no_leg	8823fbf1	fa12805f
+tabonly.not_merged	f33c41dd	6c7c2c27
+tabonly.off	e0a3dfbe	a66851c1
+tabonly.on	15dd440e	52ee1777
 tabsync.conflict	bd0fdfac	b380d0a8
 tabsync.login	68bdba63	dc9d51d9
 tabsync.none	6e8a03e8	f2cbeabe

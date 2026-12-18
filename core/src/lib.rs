@@ -692,6 +692,9 @@ pub struct Channel {
     /// people muted by many in this channel (community mutes, when switched on): `platform:login`, or the
     /// bare login when the list names no platform. memory only, asked again every few minutes.
     pub crowd: HashSet<String>,
+    /// a merged tab showing one platform's lines only (`/only kick`), until it is cleared or the app
+    /// ends; None shows every leg.
+    pub only: Option<Platform>,
     /// a youtube tab named by a video or a channel id: the channel's own name once its stream
     /// says it (memory only). the label shows it; the name stays the key.
     pub owner: String,
@@ -734,6 +737,7 @@ impl Channel {
             last_text: String::new(),
             hidden_users: HashSet::new(),
             crowd: HashSet::new(),
+            only: None,
             owner: String::new(),
             fold: Default::default(),
             shown: Shown {

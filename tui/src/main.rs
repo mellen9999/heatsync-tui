@@ -149,6 +149,7 @@ mod suspend;
 mod tablabel;
 mod tablink;
 mod tablist;
+mod tabonly;
 mod tabwin;
 mod tagact;
 #[cfg(test)]
