@@ -1678,6 +1678,20 @@ fn kick_sub_events_use_system_text_with_fallbacks() {
         }
         _ => panic!(),
     }
+    // the server's gift sentence names who got them (first five, then how many more): shown as it says
+    let named = r##"{"type":"kick-sub-event","channel":"c","eventType":"gift","username":"rich",
+        "gifter":"rich","giftees":["a","b","c","d","e","f","g"],
+        "message":"rich gifted 7 subs to a, b, c, d, e and 2 more!"}"##;
+    match parse(named) {
+        Event::Chat(l) => {
+            assert_eq!(l.user, "rich");
+            assert_eq!(
+                l.note.unwrap().what,
+                "gifted 7 subs to a, b, c, d, e and 2 more!"
+            );
+        }
+        _ => panic!(),
+    }
     let kicks = r##"{"type":"kick-kicks-event","channel":"c","username":"fan",
         "amount":100,"giftName":"Kicks","message":"take it"}"##;
     match parse(kicks) {
