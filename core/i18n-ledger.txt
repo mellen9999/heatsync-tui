@@ -648,7 +648,7 @@ slash.d_block	e9469c86	2e930664
 slash.d_blocked	3aacb63d	6ca4a70c
 slash.d_delete	0eb7becc	0477da10
 slash.d_dm	e99a1036	c60bca0f
-slash.d_emote	a107aaa5	2e41a31d
+slash.d_emote	d18bcd0a	89bfa082
 slash.d_emotes	4531ad39	3e3cfc44
 slash.d_feed	6ec574e5	52877a3c
 slash.d_follow	95ad8832	d5dedb5b
