@@ -330,6 +330,8 @@ feedact.unvoted	acd11f81	9d5d995f
 feedact.voted	0d4db82f	31c7ffa9
 feedview.demo	c50dc142	47f3443c
 feedview.no_follows	21430ca7	242ec546
+feedview.search_failed	9ad0c064	75faf487
+feedview.search_none	7367109b	6670eb07
 feedview.showing	dc3951a0	19613ac9
 filter.bots	e181e077	55782dd8
 filter.cmds	fc660422	872db409
@@ -1154,7 +1156,7 @@ slash.usage_dm	523a3eec	84ed381b
 slash.usage_edit	6b2164a8	605c72af
 slash.usage_emote	60b0e9b4	3a449855
 slash.usage_emotes	2e836635	f319ba98
-slash.usage_feed	bab27f15	9c2bedb9
+slash.usage_feed	d5fa35fe	58db795b
 slash.usage_follow	5c777eb9	796d7b6b
 slash.usage_group	667f169a	444c9e98
 slash.usage_join	03ffc45b	63f09ef9

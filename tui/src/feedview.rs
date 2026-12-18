@@ -1,6 +1,7 @@
 //! the feed tab's views, the site's /feed sub-row: `/feed hot` (the most heat in a day), `/feed new` (every
 //! post as it comes, the default), `/feed following` (the people you follow: your account's list, or this
-//! machine's with no login), `/feed mine` (your own posts, the site's profile page) and `/feed #tag`. a view other than new is a list read once: the live posts of
+//! machine's with no login), `/feed mine` (your own posts, the site's profile page), `/feed #tag` and
+//! `/feed search <words>` (the posts that say them, the site's search › posts). a view other than new is a list read once: the live posts of
 //! the whole feed would not belong in it, so they wait until `/feed new`.
 
 use crate::app::{App, Feed};
@@ -21,7 +22,12 @@ pub(crate) enum View {
     /// your own posts: needs the login (its account id is asked first)
     Mine,
     Tag(String),
+    /// the posts that say these words, best match last (nearest the box)
+    Search(String),
 }
+
+/// the longest search a view sends.
+const SEARCH_MAX: usize = 100;
 
 /// a tag the route takes: a letter, then letters, digits and `_`, 2-30 long (the route's own check).
 fn tag_ok(t: &str) -> bool {
@@ -32,6 +38,11 @@ fn tag_ok(t: &str) -> bool {
 
 pub(crate) fn parse(word: &str) -> Option<View> {
     let w = word.trim().to_ascii_lowercase();
+    if let Some(q) = w.strip_prefix("search") {
+        let q = q.split_whitespace().collect::<Vec<_>>().join(" ");
+        return (!q.is_empty() && q.chars().count() <= SEARCH_MAX && w.starts_with("search "))
+            .then_some(View::Search(q));
+    }
     Some(match w.as_str() {
         "new" => View::New,
         "hot" => View::Hot,
@@ -48,6 +59,8 @@ fn query(v: &View, authors: &[String]) -> Option<String> {
         View::New => format!("sort=time&limit={ROWS}"),
         View::Hot => format!("sort=heat&time_range=24h&limit={ROWS}"),
         View::Tag(t) => format!("sort=time&tag={t}&limit={ROWS}"),
+        // a search asks its own route (http::post_search), never /api/messages
+        View::Search(_) => return None,
         View::Mine => {
             let me = authors
                 .first()
@@ -86,6 +99,7 @@ fn name(v: &View) -> String {
         View::Following => "following".into(),
         View::Mine => "mine".into(),
         View::Tag(t) => format!("#{t}"),
+        View::Search(q) => format!("search {q}"),
     }
 }
 
@@ -136,10 +150,13 @@ pub(crate) fn run(app: &mut App, word: &str) {
                 .unwrap_or_default(),
             _ => local,
         };
-        let rows = query(&v, &authors)
-            .map(|q| crate::http::feed_query(&q))
-            .unwrap_or_default();
-        if !rows.is_empty() {
+        let rows = match &v {
+            View::Search(q) => crate::http::post_search(q, ROWS),
+            _ => query(&v, &authors)
+                .map(|q| crate::http::feed_query(&q))
+                .filter(|r| !r.is_empty()),
+        };
+        if rows.is_some() || matches!(v, View::Search(_)) {
             let _ = tx.send((v, rows));
         }
     });
@@ -156,7 +173,22 @@ mod tests {
         assert_eq!(parse("following"), Some(View::Following));
         assert_eq!(parse("mine"), Some(View::Mine));
         assert_eq!(parse("#Linux"), Some(View::Tag("linux".into())));
-        for bad in ["linux", "#1abc", "#a", "#a b", "#x&sort=heat", ""] {
+        assert_eq!(
+            parse("search  Cats   AND dogs "),
+            Some(View::Search("cats and dogs".into()))
+        );
+        let long = format!("search {}", "a".repeat(SEARCH_MAX + 1));
+        for bad in [
+            "linux",
+            "#1abc",
+            "#a",
+            "#a b",
+            "#x&sort=heat",
+            "",
+            "search",
+            "searchx",
+            &long,
+        ] {
             assert_eq!(parse(bad), None, "{bad}");
         }
     }
@@ -188,6 +220,11 @@ mod tests {
         );
         assert_eq!(query(&View::Mine, &[]), None, "no id, no read");
         assert_eq!(
+            query(&View::Search("x".into()), &[]),
+            None,
+            "a search is not a feed read"
+        );
+        assert_eq!(
             my_id(&serde_json::json!({"user": {"id": 7}})).as_deref(),
             Some("7")
         );
@@ -195,6 +232,45 @@ mod tests {
         let many: Vec<String> = (0..300).map(|n| n.to_string()).collect();
         let q = query(&View::Following, &many).unwrap();
         assert_eq!(q.matches(',').count(), MAX_AUTHORS - 1);
+    }
+
+    #[test]
+    fn a_search_answer_reads_as_feed_rows_best_match_last() {
+        // the shape heatsync.org answered with on 12-18 (names made up)
+        let v = serde_json::json!({"results": [
+            {"base36_id": "a1", "user_id": "u1", "username": "ann", "display_name": "ann",
+             "content": "best match", "heat": 4, "reply_to": null, "platform": "twitch",
+             "user_color": "#ff0000", "emote_refs": null, "created_at": "2026-12-18T00:00:00Z"},
+            {"base36_id": "b2", "user_id": "u2", "username": "bo", "display_name": "bo",
+             "content": "a reply", "heat": 1, "reply_to": "a1", "platform": "kick"},
+        ]});
+        let rows = crate::http::search_rows(&v).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1].line.content, "best match");
+        assert_eq!(rows[1].tags[0].text, "[OP]");
+        assert_eq!(rows[0].tags[0].text, "[RE]");
+        assert!(crate::http::search_rows(&serde_json::json!({"error": "Search failed"})).is_none());
+    }
+
+    #[test]
+    fn a_search_says_when_it_found_nothing_or_could_not_ask() {
+        let mut a = crate::special::tests::app();
+        crate::special::add(&mut a, TabKind::Feed);
+        let v = View::Search("cats".into());
+        a.special.feed_view = v.clone();
+        let tx = a.special.feed_tx();
+        tx.send((v.clone(), Some(Vec::new()))).unwrap();
+        crate::special::drain_backlog(&mut a);
+        assert_eq!(a.status.as_deref(), Some(tr("feedview.search_none")));
+        tx.send((v, None)).unwrap();
+        crate::special::drain_backlog(&mut a);
+        assert_eq!(a.status.as_deref(), Some(tr("feedview.search_failed")));
+        // another view's empty answer says nothing
+        a.status = None;
+        a.special.feed_view = View::Hot;
+        tx.send((View::Hot, None)).unwrap();
+        crate::special::drain_backlog(&mut a);
+        assert_eq!(a.status, None);
     }
 
     #[test]

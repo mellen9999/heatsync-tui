@@ -532,6 +532,40 @@ pub fn feed_query(query: &str) -> Vec<heatsync_core::proto::SpecialLine> {
     rows
 }
 
+/// `/api/search?q=` — the feed posts that say `q` (the site's search › posts), at most `limit`, the
+/// best match last as the tab reads. a post with no `reply_to` is an op, as the feed's own rows say.
+pub fn post_search(q: &str, limit: usize) -> Option<Vec<heatsync_core::proto::SpecialLine>> {
+    let v = agent()
+        .get(&format!("{BASE}/api/search"))
+        .query("q", q)
+        .query("limit", limit.to_string())
+        .call()
+        .ok()
+        .and_then(|mut r| r.body_mut().read_json::<serde_json::Value>().ok())?;
+    search_rows(&v)
+}
+
+/// a post search's answer as feed rows, the best match last. no `results` list is a failed ask.
+pub(crate) fn search_rows(v: &serde_json::Value) -> Option<Vec<heatsync_core::proto::SpecialLine>> {
+    let mut rows: Vec<_> = v
+        .get("results")
+        .and_then(serde_json::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .map(|r| {
+                    let mut r = r.clone();
+                    if r.get("is_op").is_none() {
+                        r["is_op"] = r.get("reply_to").is_none_or(|t| t.is_null()).into();
+                    }
+                    r
+                })
+                .filter_map(|r| heatsync_core::proto::feed_row(&r))
+                .collect()
+        })?;
+    rows.reverse();
+    Some(rows)
+}
+
 /// the most rows the archive hands out in one call. a bigger ask is refused whole (http 400),
 /// not trimmed, so every archive url is built through this.
 pub const ARCHIVE_MAX: u32 = 100;

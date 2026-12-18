@@ -55,8 +55,8 @@ pub(crate) struct State {
     /// for one message must read as one row.
     recent: Vec<(Instant, Mention)>,
     /// a feed read and the view it was asked for: one that lands after the view moved on is dropped.
-    feed_tx: Sender<(crate::feedview::View, Vec<SpecialLine>)>,
-    feed_rx: Receiver<(crate::feedview::View, Vec<SpecialLine>)>,
+    feed_tx: Sender<(crate::feedview::View, Option<Vec<SpecialLine>>)>,
+    feed_rx: Receiver<(crate::feedview::View, Option<Vec<SpecialLine>>)>,
     /// the feed tab's view (`/feed hot|new|following|#tag`): only `new` takes the live posts.
     pub(crate) feed_view: crate::feedview::View,
     /// the relay socket is signed in with the heatsync login (not HEATSYNC_TOKEN).
@@ -119,7 +119,7 @@ impl State {
     }
 
     /// where a feed read lands (the tab's backlog path).
-    pub(crate) fn feed_tx(&self) -> Sender<(crate::feedview::View, Vec<SpecialLine>)> {
+    pub(crate) fn feed_tx(&self) -> Sender<(crate::feedview::View, Option<Vec<SpecialLine>>)> {
         self.feed_tx.clone()
     }
 
@@ -444,7 +444,7 @@ fn start_feed(app: &App) {
     std::thread::spawn(move || {
         let rows = crate::http::feed_recent(FEED_BACKLOG);
         if !rows.is_empty() {
-            let _ = tx.send((crate::feedview::View::New, rows));
+            let _ = tx.send((crate::feedview::View::New, Some(rows)));
         }
     });
 }
@@ -466,6 +466,20 @@ pub(crate) fn drain_backlog(app: &mut App) {
         if view != app.special.feed_view {
             continue;
         }
+        // a search says what it found, or that it could not ask; the other views just fill in
+        let searched = matches!(view, crate::feedview::View::Search(_));
+        let rows = match rows {
+            Some(r) if r.is_empty() && searched => {
+                app.status = Some(tr("feedview.search_none").into());
+                continue;
+            }
+            Some(r) => r,
+            None if searched => {
+                app.status = Some(tr("feedview.search_failed").into());
+                continue;
+            }
+            None => continue,
+        };
         let ch = &mut app.channels[i];
         let fresh: Vec<Message> = rows
             .into_iter()
@@ -2129,7 +2143,7 @@ pub(crate) mod tests {
             .feed_tx
             .send((
                 crate::feedview::View::New,
-                vec![row("01"), row("02"), row("03")],
+                Some(vec![row("01"), row("02"), row("03")]),
             ))
             .unwrap();
         drain_backlog(&mut a);
