@@ -2911,6 +2911,14 @@ mod tests {
     }
 
     #[test]
+    fn an_emoji_laid_on_an_emote_is_drawn_against_the_picture_without_the_0() {
+        table(&[
+            ("GAMBA \u{1F525}0", "GAMBA '\u{1F525}'"),
+            ("GAMBA \u{1F525}0 hi", "GAMBA '\u{1F525} hi'"),
+        ]);
+    }
+
+    #[test]
     fn an_emoji_laid_on_an_emoji_is_one_stack_drawn_side_by_side() {
         let st = |b: &str, o: &[&str]| EmojiStack {
             base: b.into(),

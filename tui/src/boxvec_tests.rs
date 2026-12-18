@@ -298,3 +298,18 @@ fn tab_on_a_name_ending_in_0_asks_the_search_for_the_name_without_it() {
     a.picks.prune("Kappa");
     assert!(a.picks.get("Name").is_none());
 }
+
+/// a case the site's box.vectors.json does not hold yet (the lead passes it on so the shared file gains it): an
+/// emoji with a 0 laid on an EMOTE. the row draws the emoji beside the picture, never the 0 as text, and the
+/// line that is sent is as typed. run through the same runner as the file's own cases.
+#[test]
+fn an_emoji_laid_on_an_emote_is_drawn_beside_it_without_the_0_and_sent_as_typed() {
+    let case = serde_json::json!({
+        "id": "emoji-overlay-on-emote",
+        "name": "an emoji + 0 after an emote draws the emoji beside the picture, the 0 never shown",
+        "world": {"room": ["Kappa"]},
+        "steps": [{"type": "Kappa \u{1F525}0", "text": "Kappa \u{1F525}0"}],
+        "sent": {"line": "Kappa \u{1F525}0", "stacks": [{"pics": 1, "over": []}], "shows": "Kappa \u{1F525}"},
+    });
+    run(&case).unwrap();
+}
