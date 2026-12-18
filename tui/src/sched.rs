@@ -46,24 +46,76 @@ pub fn sync_wanted(tmux: bool, store_sync_ok: Option<bool>, console_tier: bool) 
     !console_tier && store_sync_ok.unwrap_or(true)
 }
 
+/// the start of a synchronized frame, written when the frame writes its first byte and not before.
+const BEGIN_SYNC: &[u8] = b"\x1b[?2026h";
+
+/// a frame's synchronized output (DECSET 2026) that is only opened if the frame writes something. a
+/// frame with nothing to say (the screen is as it was) used to write the open, a cursor hide, a reset
+/// and the close, every tick, for as long as the chat sat idle. `open` says a frame is starting; the
+/// writers from [`SyncGate::out`] write the open ahead of their first byte; [`SyncGate::close`] writes
+/// the close only if the open went out.
+#[derive(Clone, Default)]
+pub struct SyncGate {
+    owed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl SyncGate {
+    /// a frame begins: its open is owed to the first byte written through a writer of this gate.
+    pub fn open(&self) {
+        self.owed.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// a writer whose first byte in a frame opens it.
+    pub fn out<W: std::io::Write>(&self, w: W) -> FrameOut<W> {
+        FrameOut {
+            w,
+            owed: self.owed.clone(),
+        }
+    }
+
+    /// the frame ends: the close goes out only when the open did. an open never written is dropped, so
+    /// whatever is written after it (pictures inside tmux go after the close) opens nothing.
+    fn close<W: std::io::Write>(&self, out: &mut W) -> std::io::Result<()> {
+        if self.owed.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            Ok(())
+        } else {
+            crossterm::execute!(out, crossterm::terminal::EndSynchronizedUpdate)
+        }
+    }
+}
+
+/// see [`SyncGate`].
+pub struct FrameOut<W: std::io::Write> {
+    w: W,
+    owed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl<W: std::io::Write> std::io::Write for FrameOut<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if !buf.is_empty() && self.owed.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            self.w.write_all(BEGIN_SYNC)?;
+        }
+        self.w.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.w.flush()
+    }
+}
+
 /// the end of a frame: its pictures, and the close of its synchronized output when it has one.
 /// a bare terminal gets the pictures inside, so they land with the text. inside tmux they go after
 /// the close: for every picture tmux passes on it shows the outer terminal's cursor at its
 /// top-left (tmux's tty_invalidate), and hides it again only once the pane is out of synchronized
 /// output, so a picture inside left that cursor blinking in the corner while the frame was open.
 pub fn close_frame<W: std::io::Write>(
+    gate: &SyncGate,
     out: &mut W,
     sync: bool,
     tmux: bool,
     pictures: impl FnOnce(&mut W) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    let close = |out: &mut W| {
-        if sync {
-            crossterm::execute!(out, crossterm::terminal::EndSynchronizedUpdate)
-        } else {
-            Ok(())
-        }
-    };
+    let close = |out: &mut W| if sync { gate.close(out) } else { Ok(()) };
     if tmux {
         close(out)?;
         return pictures(out);
@@ -202,26 +254,46 @@ mod sync_tests {
     }
 
     const CLOSE: &str = "\x1b[?2026l";
+    const OPEN: &str = "\x1b[?2026h";
 
-    fn closed(sync: bool, tmux: bool, pictures: std::io::Result<()>) -> (String, bool) {
-        let mut out = Vec::new();
-        let r = super::close_frame(&mut out, sync, tmux, |o: &mut Vec<u8>| {
-            o.extend_from_slice(b"PIC");
+    /// one frame whose pictures write "PIC" (when `pic`), through a writer of the frame's gate.
+    fn frame(sync: bool, tmux: bool, pic: bool, pictures: std::io::Result<()>) -> (String, bool) {
+        use std::io::Write;
+        let gate = super::SyncGate::default();
+        let mut bytes = Vec::new();
+        let mut out = gate.out(&mut bytes);
+        if sync {
+            gate.open();
+        }
+        let r = super::close_frame(&gate, &mut out, sync, tmux, |o| {
+            if pic {
+                o.write_all(b"PIC")?;
+            }
             pictures
         });
-        (String::from_utf8(out).unwrap(), r.is_ok())
+        drop(out);
+        (String::from_utf8(bytes).unwrap(), r.is_ok())
+    }
+
+    fn closed(sync: bool, tmux: bool, pictures: std::io::Result<()>) -> (String, bool) {
+        frame(sync, tmux, true, pictures)
     }
 
     #[test]
     fn inside_tmux_the_pictures_go_after_the_close() {
         // tmux keeps the outer cursor shown at the top-left after each picture until the pane's
         // synchronized output ends: the close has to reach it first
-        assert_eq!(closed(true, true, Ok(())), (format!("{CLOSE}PIC"), true));
+        // the frame's text opened it (see `a_frame_opens_with_its_first_byte`); here the pictures are all
+        // it holds, so the close drops the open and the pictures go out bare
+        assert_eq!(closed(true, true, Ok(())), ("PIC".to_string(), true));
     }
 
     #[test]
     fn a_bare_terminal_gets_the_pictures_inside_the_frame() {
-        assert_eq!(closed(true, false, Ok(())), (format!("PIC{CLOSE}"), true));
+        assert_eq!(
+            closed(true, false, Ok(())),
+            (format!("{OPEN}PIC{CLOSE}"), true)
+        );
     }
 
     #[test]
@@ -233,7 +305,45 @@ mod sync_tests {
     #[test]
     fn a_failed_picture_still_closes_the_frame_and_says_so() {
         let e = || Err(std::io::Error::other("gone"));
-        assert_eq!(closed(true, false, e()), (format!("PIC{CLOSE}"), false));
-        assert_eq!(closed(true, true, e()), (format!("{CLOSE}PIC"), false));
+        assert_eq!(
+            closed(true, false, e()),
+            (format!("{OPEN}PIC{CLOSE}"), false)
+        );
+        assert_eq!(closed(true, true, e()), ("PIC".to_string(), false));
+    }
+
+    #[test]
+    fn a_frame_that_writes_nothing_writes_no_frame_at_all() {
+        // the screen is as it was: no open, no close, whatever the terminal and tmux
+        for tmux in [false, true] {
+            assert_eq!(frame(true, tmux, false, Ok(())), (String::new(), true));
+        }
+    }
+
+    #[test]
+    fn a_frame_opens_with_its_first_byte() {
+        use std::io::Write;
+        let gate = super::SyncGate::default();
+        let mut bytes = Vec::new();
+        let mut text = gate.out(&mut bytes);
+        gate.open();
+        // an empty write, a flush: nothing to hold open yet
+        text.write_all(b"").unwrap();
+        text.flush().unwrap();
+        text.write_all(b"cells").unwrap();
+        text.write_all(b"more").unwrap();
+        let mut end = Vec::new();
+        super::close_frame(&gate, &mut end, true, false, |_| Ok(())).unwrap();
+        drop(text);
+        assert_eq!(
+            String::from_utf8(bytes).unwrap(),
+            format!("{OPEN}cellsmore")
+        );
+        assert_eq!(String::from_utf8(end).unwrap(), CLOSE);
+    }
+
+    #[test]
+    fn a_frame_that_is_not_synchronized_never_opens() {
+        assert_eq!(frame(false, false, true, Ok(())), ("PIC".to_string(), true));
     }
 }

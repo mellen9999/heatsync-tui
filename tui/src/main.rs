@@ -522,7 +522,8 @@ fn chat(args: &[String]) -> io::Result<()> {
         let _ = io::Write::flush(&mut io::stdout());
     }
     emote::decode::install_hook();
-    let mut terminal = match Terminal::new(held::HeldBackend::new()) {
+    let sync_gate = sched::SyncGate::default();
+    let mut terminal = match Terminal::new(held::HeldBackend::new(sync_gate.out(io::stdout()))) {
         Ok(t) => t,
         Err(e) => {
             alert::restore_terminal();
@@ -531,7 +532,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             return Err(e);
         }
     };
-    let res = run(&mut terminal, app);
+    let res = run(&mut terminal, app, &sync_gate);
     alert::restore_terminal();
     let _ = ratatui::try_restore();
     intr::plain_phase();
@@ -945,7 +946,13 @@ pub(crate) fn yt_name(tok: &str) -> String {
     heatsync_core::ytname::name(tok).unwrap_or_default()
 }
 
-fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<()> {
+fn run(
+    terminal: &mut Terminal<held::HeldBackend>,
+    mut app: App,
+    sync_gate: &sched::SyncGate,
+) -> io::Result<()> {
+    // the frame's writer: the first byte a frame writes opens its synchronized output (see sched.rs)
+    let mut out = sync_gate.out(io::stdout());
     // data cadence: pull chat + decay heat every `tick`. draw cadence: while an
     // animated emote is on screen, wake at its next frame flip (`sched::wait_for`,
     // at most ~30fps) — ratatui diffs the buffer, so only the changed emote cells
@@ -1045,12 +1052,9 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             if let Some(store) = &app.store {
                 let drew_at = Instant::now();
                 if sync {
-                    crossterm::execute!(
-                        io::stdout(),
-                        crossterm::terminal::BeginSynchronizedUpdate
-                    )?;
+                    sync_gate.open();
                 }
-                sched::close_frame(&mut io::stdout(), sync, tmux, |out| store.animate(out))?;
+                sched::close_frame(sync_gate, &mut out, sync, tmux, |out| store.animate(out))?;
                 // a slow pty stretches the cadence for these frames too (see the full draw below)
                 draw_cost = (draw_cost * 3 + drew_at.elapsed()) / 4;
             }
@@ -1072,7 +1076,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             // every image we just drew. wrapping frames in it inside tmux means no
             // emote ever survives the frame it was drawn in.
             if sync {
-                crossterm::execute!(io::stdout(), crossterm::terminal::BeginSynchronizedUpdate)?;
+                sync_gate.open();
             }
             let drew = terminal.draw(|f| {
                 ui(f, &app);
@@ -1140,7 +1144,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             };
             // sixels go out after the text: only the placements that changed (see
             // emote/blit.rs). inside the sync window, or just after it inside tmux.
-            let blit = sched::close_frame(&mut io::stdout(), sync, tmux, |out| {
+            let blit = sched::close_frame(sync_gate, &mut out, sync, tmux, |out| {
                 match (area, &app.store) {
                     (Some(area), Some(store)) => store.blit(area, out),
                     _ => Ok(()),
@@ -1186,6 +1190,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
         // and ctrl-l: nothing on the screen is trusted, every cell and picture is written again
         if intr::redraw_asked() || stopped {
             terminal.clear()?;
+            terminal.backend_mut().forget_cursor();
             if let Some(store) = &app.store {
                 store.forget_shown();
             }
