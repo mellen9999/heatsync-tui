@@ -552,6 +552,7 @@ slash.d_exportsettings=scrie setările tale într-un fișier pe care îl citesc 
 backup.demo=demo nu păstrează fișiere — conectează-te întâi
 backup.failed=fișierul de setări nu s-a putut salva
 backup.exported=setări salvate în heatsync-settings.json în folderul de config
+backup.imported_demo=luate {n} setări, {c} schimbate, {u} lăsate pe dinafară — în demo nu se salvează nimic
 backup.no_file=nu e niciun fișier de setări acolo
 backup.too_big=fișierul e prea mare pentru un fișier de setări
 backup.not_backup=nu e un fișier de setări heatsync

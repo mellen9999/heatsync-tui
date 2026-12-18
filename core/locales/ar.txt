@@ -552,6 +552,7 @@ slash.d_exportsettings=احفظ إعداداتك في ملف تقرؤه الإض
 backup.demo=العرض التجريبي لا يحفظ ملفات — سجّل الدخول أولًا
 backup.failed=تعذّر حفظ ملف الإعدادات
 backup.exported=حُفظت الإعدادات في heatsync-settings.json داخل مجلد الإعدادات
+backup.imported_demo=أُخذت {n} إعدادات، تغيّر {c}، وتُرك {u} — لا شيء يُحفظ في العرض التجريبي
 backup.no_file=لا يوجد ملف إعدادات هناك
 backup.too_big=هذا الملف أكبر من أن يكون ملف إعدادات
 backup.not_backup=هذا ليس ملف إعدادات heatsync

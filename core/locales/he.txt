@@ -552,6 +552,7 @@ slash.d_exportsettings=כתוב את ההגדרות שלך לקובץ שהתוס
 backup.demo=הדמו לא שומר קבצים — התחבר קודם
 backup.failed=לא ניתן לשמור את קובץ ההגדרות
 backup.exported=ההגדרות נשמרו ב-heatsync-settings.json בתיקיית ההגדרות
+backup.imported_demo=נלקחו {n} הגדרות, {c} השתנו, {u} הושמטו — בדמו שום דבר לא נשמר
 backup.no_file=אין שם קובץ הגדרות
 backup.too_big=הקובץ גדול מדי לקובץ הגדרות
 backup.not_backup=זה לא קובץ הגדרות של heatsync

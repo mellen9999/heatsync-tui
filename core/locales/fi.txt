@@ -552,6 +552,7 @@ slash.d_exportsettings=kirjoita asetuksesi tiedostoon, jonka laajennus ja sivust
 backup.demo=demo ei tallenna tiedostoja — kirjaudu ensin
 backup.failed=asetustiedostoa ei voitu tallentaa
 backup.exported=asetukset tallennettu tiedostoon heatsync-settings.json asetuskansiossa
+backup.imported_demo=otettiin {n} asetusta, {c} muuttui, {u} jätettiin pois — demossa mitään ei tallenneta
 backup.no_file=siellä ei ole asetustiedostoa
 backup.too_big=tiedosto on liian suuri asetustiedostoksi
 backup.not_backup=tämä ei ole heatsyncin asetustiedosto

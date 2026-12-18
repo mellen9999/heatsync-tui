@@ -552,6 +552,7 @@ slash.d_exportsettings=write your settings to a file the extension and the site 
 backup.demo=the demo keeps no files — log in first
 backup.failed=could not save the settings file
 backup.exported=settings saved to heatsync-settings.json in your config folder
+backup.imported_demo=took {n} settings, {c} changed, {u} left out — nothing saved in the demo
 backup.no_file=no settings file there
 backup.too_big=that file is too big to be a settings file
 backup.not_backup=that is not a heatsync settings file

@@ -552,6 +552,7 @@ slash.d_exportsettings=tulis pengaturanmu ke berkas yang dibaca ekstensi dan sit
 backup.demo=demo tidak menyimpan berkas — masuk dulu
 backup.failed=berkas pengaturan tidak bisa disimpan
 backup.exported=pengaturan disimpan di heatsync-settings.json di folder config
+backup.imported_demo=diambil {n} pengaturan, {c} berubah, {u} dilewati — di demo tidak ada yang disimpan
 backup.no_file=tidak ada berkas pengaturan di sana
 backup.too_big=berkas itu terlalu besar untuk berkas pengaturan
 backup.not_backup=itu bukan berkas pengaturan heatsync

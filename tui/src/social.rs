@@ -84,6 +84,8 @@ pub(crate) enum Msg {
         login: String,
         text: String,
     },
+    /// a settings file the reading thread is done with: its text, or the locale key of why it was not taken.
+    Imported(Result<String, &'static str>),
     /// a line for the status bar (a send's outcome, or why a load failed).
     Say(String),
 }

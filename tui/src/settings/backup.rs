@@ -9,6 +9,8 @@
 
 use super::rows;
 use crate::app::{App, Feed};
+use crate::social::Msg;
+use crate::usagestore::Read;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::slash::Backup;
 use serde_json::{json, Map, Value};
@@ -170,10 +172,10 @@ fn locate(arg: Option<&str>) -> Option<PathBuf> {
 }
 
 pub(crate) fn run(app: &mut App, op: Backup) {
-    app.status = Some(match op {
-        Backup::Export => export_file(app),
+    match op {
+        Backup::Export => app.status = Some(export_file(app)),
         Backup::Import(arg) => import_file(app, arg.as_deref()),
-    });
+    }
 }
 
 fn export_file(app: &App) -> String {
@@ -194,23 +196,41 @@ fn export_file(app: &App) -> String {
     }
 }
 
-fn import_file(app: &mut App, arg: Option<&str>) -> String {
+/// a file named by the user is read on its own thread (a pipe, a stalled mount or a huge file would hold
+/// the screen), with the size cap on the read itself; [`imported`] takes what it found.
+fn import_file(app: &mut App, arg: Option<&str>) {
     let Some(p) = locate(arg) else {
-        return tr("backup.no_file").into();
+        app.status = Some(tr("backup.no_file").into());
+        return;
     };
-    let Ok(meta) = std::fs::metadata(&p) else {
-        return tr("backup.no_file").into();
-    };
-    if !meta.is_file() {
-        return tr("backup.no_file").into();
+    let tx = app.special.social_tx.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(Msg::Imported(slurp(&p)));
+    });
+}
+
+/// the file's text, or the locale key of why it was not taken.
+fn slurp(p: &std::path::Path) -> Result<String, &'static str> {
+    if !std::fs::metadata(p).is_ok_and(|m| m.is_file()) {
+        return Err("backup.no_file");
     }
-    if meta.len() > MAX_BYTES {
-        return tr("backup.too_big").into();
+    match crate::usagestore::read_capped(p, MAX_BYTES) {
+        Read::Text(t) => Ok(t),
+        Read::Missing => Err("backup.no_file"),
+        Read::Refused => Err("backup.too_big"),
     }
-    let Ok(bytes) = std::fs::read(&p) else {
-        return tr("backup.no_file").into();
-    };
-    let plan = match read(&String::from_utf8_lossy(&bytes)) {
+}
+
+/// what the reading thread found: the words for a file not taken, or its text to apply.
+pub(crate) fn imported(app: &mut App, found: Result<String, &'static str>) {
+    app.status = Some(match found {
+        Ok(text) => apply(app, &text),
+        Err(key) => tr(key).into(),
+    });
+}
+
+fn apply(app: &mut App, text: &str) -> String {
+    let plan = match read(text) {
         Ok(p) => p,
         Err(Refused::NotBackup) => return tr("backup.not_backup").into(),
         Err(Refused::Version(v)) => return trf("backup.bad_version", &[("v", &v)]),
@@ -228,8 +248,13 @@ fn import_file(app: &mut App, arg: Option<&str>) -> String {
     if changed > 0 {
         crate::save_state(app);
     }
+    let key = if matches!(app.feed, Feed::Live { .. }) {
+        "backup.imported"
+    } else {
+        "backup.imported_demo"
+    };
     trf(
-        "backup.imported",
+        key,
         &[
             ("n", &plan.set.len().to_string()),
             ("c", &changed.to_string()),

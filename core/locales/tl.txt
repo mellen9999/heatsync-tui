@@ -552,6 +552,7 @@ slash.d_exportsettings=isulat ang settings mo sa file na nababasa ng extension a
 backup.demo=hindi nag-iipon ng file ang demo — mag-login muna
 backup.failed=hindi ma-save ang settings file
 backup.exported=na-save ang settings sa heatsync-settings.json sa config folder mo
+backup.imported_demo=kinuha ang {n} settings, {c} ang nagbago, {u} ang iniwan — walang sine-save sa demo
 backup.no_file=walang settings file doon
 backup.too_big=masyadong malaki ang file para maging settings file
 backup.not_backup=hindi iyan heatsync settings file

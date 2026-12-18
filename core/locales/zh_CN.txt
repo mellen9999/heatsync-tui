@@ -552,6 +552,7 @@ slash.d_exportsettings=把你的设置写入扩展和网站都能读的文件
 backup.demo=演示不保存文件 — 请先登录
 backup.failed=无法保存设置文件
 backup.exported=设置已保存到配置文件夹里的 heatsync-settings.json
+backup.imported_demo=取了 {n} 项设置，{c} 项改变，{u} 项略过 — 演示中不保存任何内容
 backup.no_file=那里没有设置文件
 backup.too_big=文件太大，不像设置文件
 backup.not_backup=这不是 heatsync 的设置文件

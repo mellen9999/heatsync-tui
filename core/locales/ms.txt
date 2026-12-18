@@ -552,6 +552,7 @@ slash.d_exportsettings=tulis tetapan anda ke fail yang dibaca sambungan dan lama
 backup.demo=demo tidak menyimpan fail — log masuk dahulu
 backup.failed=fail tetapan tidak dapat disimpan
 backup.exported=tetapan disimpan dalam heatsync-settings.json di folder config
+backup.imported_demo=diambil {n} tetapan, {c} berubah, {u} ditinggalkan — dalam demo tiada apa disimpan
 backup.no_file=tiada fail tetapan di situ
 backup.too_big=fail itu terlalu besar untuk fail tetapan
 backup.not_backup=itu bukan fail tetapan heatsync

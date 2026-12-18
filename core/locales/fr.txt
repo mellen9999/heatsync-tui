@@ -552,6 +552,7 @@ slash.d_exportsettings=écrire tes réglages dans un fichier que l'extension et 
 backup.demo=la démo ne garde aucun fichier — connecte-toi d'abord
 backup.failed=impossible d'enregistrer le fichier de réglages
 backup.exported=réglages enregistrés dans heatsync-settings.json dans ton dossier de config
+backup.imported_demo={n} réglages pris, {c} changés, {u} laissés de côté — dans la démo rien n'est enregistré
 backup.no_file=pas de fichier de réglages là
 backup.too_big=ce fichier est trop gros pour être un fichier de réglages
 backup.not_backup=ce n'est pas un fichier de réglages heatsync

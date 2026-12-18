@@ -16,6 +16,7 @@ backup.demo	555383e0	3453c688
 backup.exported	a644522f	159df006
 backup.failed	e857d28a	f3f1cb8e
 backup.imported	5f78c394	c235848f
+backup.imported_demo	2d1dfc3b	b3d3f571
 backup.no_file	8bf75bbd	2f7344e7
 backup.no_rows	5feedcb6	b776a009
 backup.not_backup	1ef9aa9a	cef74781

@@ -552,6 +552,7 @@ slash.d_exportsettings=확장 프로그램과 사이트가 읽을 수 있는 파
 backup.demo=데모는 파일을 남기지 않아요 — 먼저 로그인하세요
 backup.failed=설정 파일을 저장하지 못했어요
 backup.exported=설정을 config 폴더의 heatsync-settings.json 에 저장했어요
+backup.imported_demo={n}개를 가져오고, {c}개가 바뀌고, {u}개는 제외했어요 — 데모에서는 아무것도 저장되지 않아요
 backup.no_file=거기에 설정 파일이 없어요
 backup.too_big=설정 파일이라고 하기엔 너무 커요
 backup.not_backup=heatsync 설정 파일이 아니에요

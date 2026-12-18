@@ -552,6 +552,7 @@ slash.d_exportsettings=ghi cài đặt của bạn ra tệp mà tiện ích và 
 backup.demo=bản demo không giữ tệp — hãy đăng nhập trước
 backup.failed=không lưu được tệp cài đặt
 backup.exported=đã lưu cài đặt vào heatsync-settings.json trong thư mục config
+backup.imported_demo=đã lấy {n} cài đặt, {c} thay đổi, bỏ {u} — bản demo không lưu gì
 backup.no_file=không có tệp cài đặt ở đó
 backup.too_big=tệp quá lớn để là tệp cài đặt
 backup.not_backup=đó không phải tệp cài đặt heatsync

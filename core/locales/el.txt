@@ -552,6 +552,7 @@ slash.d_exportsettings=γράψε τις ρυθμίσεις σου σε αρχε
 backup.demo=το demo δεν κρατά αρχεία — συνδέσου πρώτα
 backup.failed=το αρχείο ρυθμίσεων δεν αποθηκεύτηκε
 backup.exported=οι ρυθμίσεις αποθηκεύτηκαν στο heatsync-settings.json στον φάκελο ρυθμίσεων
+backup.imported_demo=πάρθηκαν {n} ρυθμίσεις, άλλαξαν {c}, αφέθηκαν {u} — στο demo δεν αποθηκεύεται τίποτα
 backup.no_file=δεν υπάρχει αρχείο ρυθμίσεων εκεί
 backup.too_big=το αρχείο είναι πολύ μεγάλο για αρχείο ρυθμίσεων
 backup.not_backup=αυτό δεν είναι αρχείο ρυθμίσεων heatsync

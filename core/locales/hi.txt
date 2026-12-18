@@ -552,6 +552,7 @@ slash.d_exportsettings=अपनी सेटिंग्स ऐसी फ़ा
 backup.demo=डेमो फ़ाइलें नहीं रखता — पहले लॉग इन करें
 backup.failed=सेटिंग्स फ़ाइल सेव नहीं हो सकी
 backup.exported=सेटिंग्स config फ़ोल्डर की heatsync-settings.json में सेव हुईं
+backup.imported_demo={n} सेटिंग्स ली गईं, {c} बदलीं, {u} छोड़ी गईं — डेमो में कुछ सहेजा नहीं जाता
 backup.no_file=वहाँ कोई सेटिंग्स फ़ाइल नहीं है
 backup.too_big=यह फ़ाइल सेटिंग्स फ़ाइल होने के लिए बहुत बड़ी है
 backup.not_backup=यह heatsync की सेटिंग्स फ़ाइल नहीं है

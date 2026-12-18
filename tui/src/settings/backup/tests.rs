@@ -59,6 +59,18 @@ fn what_is_not_a_settings_file_is_refused_in_its_own_words() {
     );
 }
 
+/// type `/importsettings`, then take what the reading thread found, as the screen's next tick does.
+fn import(a: &mut App, arg: Option<String>) {
+    run(a, Backup::Import(arg));
+    if let Ok(crate::social::Msg::Imported(found)) = a
+        .special
+        .social_rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+    {
+        imported(a, found);
+    }
+}
+
 fn live(a: &mut App) {
     let (_tx, rx) = channel();
     a.feed = Feed::Live {
@@ -78,8 +90,9 @@ fn importing_a_file_sets_the_rows_says_the_counts_and_leaves_the_rest() {
     )
     .unwrap();
     let mut a = app();
+    live(&mut a);
     let before = (a.stamps, a.zebra, a.filters.bots);
-    run(&mut a, Backup::Import(Some(f.to_string_lossy().into())));
+    import(&mut a, Some(f.to_string_lossy().into()));
     assert!(!a.stamps);
     assert!(a.zebra);
     assert!(a.filters.bots);
@@ -93,17 +106,17 @@ fn importing_a_file_sets_the_rows_says_the_counts_and_leaves_the_rest() {
     );
     // a refused file changes nothing and says why
     std::fs::write(&f, ext(json!({"hideBots": false, "zebra": 3}))).unwrap();
-    run(&mut a, Backup::Import(Some(f.to_string_lossy().into())));
+    import(&mut a, Some(f.to_string_lossy().into()));
     assert_eq!(
         a.status.as_deref(),
         Some("zebra has a value this app does not take — nothing imported")
     );
     assert!(a.filters.bots, "nothing of a refused file is taken");
     // no file, a folder, a file that is not one of ours
-    run(&mut a, Backup::Import(Some(dir.to_string_lossy().into())));
+    import(&mut a, Some(dir.to_string_lossy().into()));
     assert_eq!(a.status.as_deref(), Some(tr("backup.no_file")));
     std::fs::write(&f, "{}").unwrap();
-    run(&mut a, Backup::Import(Some(f.to_string_lossy().into())));
+    import(&mut a, Some(f.to_string_lossy().into()));
     assert_eq!(a.status.as_deref(), Some(tr("backup.not_backup")));
 }
 
@@ -111,14 +124,14 @@ fn importing_a_file_sets_the_rows_says_the_counts_and_leaves_the_rest() {
 fn the_default_file_is_the_one_in_the_config_folder_and_a_big_one_is_not_read() {
     let dir = crate::config::own_test_dir();
     let mut a = app();
-    run(&mut a, Backup::Import(None));
+    import(&mut a, None);
     assert_eq!(a.status.as_deref(), Some(tr("backup.no_file")));
     std::fs::write(dir.join(FILE), site(json!({"hideCommands": true}))).unwrap();
-    run(&mut a, Backup::Import(None));
+    import(&mut a, None);
     assert!(a.filters.cmds);
     let big = std::fs::File::create(dir.join(FILE)).unwrap();
     big.set_len(MAX_BYTES + 1).unwrap();
-    run(&mut a, Backup::Import(None));
+    import(&mut a, None);
     assert_eq!(a.status.as_deref(), Some(tr("backup.too_big")));
 }
 
@@ -146,9 +159,59 @@ fn an_export_is_read_back_by_both_shapes_and_changes_nothing_and_the_demo_writes
     only_ext.as_object_mut().unwrap().remove("settings");
     let from_ext = read(&only_ext.to_string()).unwrap();
     assert_eq!(from_site, from_ext);
-    run(&mut a, Backup::Import(None));
+    import(&mut a, None);
     assert_eq!(
         a.status.as_deref(),
         Some("took 10 settings, 0 changed, 0 left out")
     );
+}
+
+#[test]
+fn an_import_reads_off_the_screens_thread_and_the_demo_says_nothing_was_saved() {
+    let dir = crate::config::own_test_dir();
+    let f = dir.join("in.json");
+    std::fs::write(&f, site(json!({"hideCommands": true}))).unwrap();
+    let mut a = app();
+    run(&mut a, Backup::Import(Some(f.to_string_lossy().into())));
+    // the call has returned and nothing of the file is taken yet: the read is someone else's
+    assert_eq!(a.status, None);
+    assert!(!a.filters.cmds);
+    if let Ok(crate::social::Msg::Imported(found)) = a
+        .special
+        .social_rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+    {
+        imported(&mut a, found);
+    }
+    assert!(a.filters.cmds, "applied for this run");
+    assert_eq!(
+        a.status.as_deref(),
+        Some("took 1 settings, 1 changed, 0 left out — nothing saved in the demo")
+    );
+    live(&mut a);
+    import(&mut a, Some(f.to_string_lossy().into()));
+    assert_eq!(
+        a.status.as_deref(),
+        Some("took 1 settings, 0 changed, 0 left out")
+    );
+}
+
+#[test]
+fn a_pipe_is_never_opened_and_one_byte_over_the_cap_is_refused() {
+    let dir = crate::config::own_test_dir();
+    let fifo = dir.join("pipe.json");
+    assert!(std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    assert_eq!(slurp(&fifo), Err("backup.no_file"));
+    let big = dir.join("big.json");
+    std::fs::File::create(&big)
+        .unwrap()
+        .set_len(MAX_BYTES + 1)
+        .unwrap();
+    assert_eq!(slurp(&big), Err("backup.too_big"));
+    std::fs::write(&big, site(json!({"hideBots": true}))).unwrap();
+    assert!(slurp(&big).is_ok());
 }

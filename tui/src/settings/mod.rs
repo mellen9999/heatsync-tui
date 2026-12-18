@@ -133,5 +133,5 @@ fn change(app: &mut App, dir: isize, wrap: bool) {
     save_state(app);
 }
 
-pub(crate) use backup::run as backup;
+pub(crate) use backup::{imported, run as backup};
 pub(crate) use view::lines;

@@ -402,6 +402,7 @@ pub(crate) fn drain(app: &mut App) {
                 login,
                 text,
             } => crate::notes::acked(app, platform, &login, &text),
+            Msg::Imported(found) => crate::settings::imported(app, found),
             Msg::LocalMoved(gone) => crate::localfollow::moved(app, gone),
             Msg::HiddenMoved(gone) => crate::eventhide::moved(app, gone),
             Msg::EventsHidden { platform, channel } => {

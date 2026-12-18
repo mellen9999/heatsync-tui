@@ -552,6 +552,7 @@ slash.d_exportsettings=grava as tuas definições num ficheiro que a extensão e
 backup.demo=a demo não guarda ficheiros — inicia sessão primeiro
 backup.failed=não foi possível guardar o ficheiro de definições
 backup.exported=definições guardadas em heatsync-settings.json na tua pasta de config
+backup.imported_demo={n} definições lidas, {c} mudaram, {u} deixadas de fora — na demo nada é guardado
 backup.no_file=não há ficheiro de definições aí
 backup.too_big=esse ficheiro é grande demais para ser de definições
 backup.not_backup=isso não é um ficheiro de definições do heatsync

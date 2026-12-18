@@ -552,6 +552,7 @@ slash.d_exportsettings=ayarlarını uzantı ve sitenin okuyabileceği bir dosyay
 backup.demo=demo dosya tutmaz — önce giriş yap
 backup.failed=ayar dosyası kaydedilemedi
 backup.exported=ayarlar config klasöründeki heatsync-settings.json dosyasına kaydedildi
+backup.imported_demo={n} ayar alındı, {c} değişti, {u} dışarıda kaldı — demoda hiçbir şey kaydedilmez
 backup.no_file=orada ayar dosyası yok
 backup.too_big=bu dosya ayar dosyası olamayacak kadar büyük
 backup.not_backup=bu bir heatsync ayar dosyası değil

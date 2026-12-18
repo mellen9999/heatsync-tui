@@ -552,6 +552,7 @@ slash.d_exportsettings=skriv dina inställningar till en fil som tillägget och 
 backup.demo=demon sparar inga filer — logga in först
 backup.failed=inställningsfilen kunde inte sparas
 backup.exported=inställningar sparade i heatsync-settings.json i din config-mapp
+backup.imported_demo=tog {n} inställningar, {c} ändrade, {u} utelämnade — i demon sparas inget
 backup.no_file=ingen inställningsfil där
 backup.too_big=filen är för stor för en inställningsfil
 backup.not_backup=det är ingen heatsync-inställningsfil

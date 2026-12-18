@@ -552,6 +552,7 @@ slash.d_exportsettings=ulož nastavenia do súboru, ktorý číta rozšírenie a
 backup.demo=demo súbory neukladá — najprv sa prihlás
 backup.failed=súbor s nastaveniami sa nepodarilo uložiť
 backup.exported=nastavenia uložené do heatsync-settings.json v priečinku s nastaveniami
+backup.imported_demo=vzaté {n} nastavenia, zmenených {c}, vynechaných {u} — v deme sa nič neukladá
 backup.no_file=žiadny súbor s nastaveniami tam nie je
 backup.too_big=súbor je príliš veľký na súbor s nastaveniami
 backup.not_backup=toto nie je súbor s nastaveniami heatsync
