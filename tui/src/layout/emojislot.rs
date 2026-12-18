@@ -182,6 +182,11 @@ mod tests {
     }
 
     const BIG: Look<'static> = Look {
+        marks: crate::layout::Marks {
+            flame: true,
+            first: true,
+            platform: true,
+        },
         leg: None,
         me: &[],
         tag_platform: false,

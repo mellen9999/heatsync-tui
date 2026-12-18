@@ -879,6 +879,7 @@ pub(crate) mod tests {
             completion: None,
             tab_list: false,
             holiday_first: false,
+            marks: Default::default(),
             share_emotes: true,
             confirm_ban: true,
             ban_ask: None,

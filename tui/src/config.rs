@@ -110,6 +110,12 @@ pub struct Config {
     pub tab_list: bool,
     /// the tabs saved on the heatsync account open here when they arrive (`account_tabs=on`; off by default, so only the on is written).
     pub account_tabs: bool,
+    /// the flame on a heatsync user's name (`flame=off`; on by default, so only the off is written).
+    pub flame: bool,
+    /// the dim `first message` tag on a chatter's first line (`first_glow=off`; on by default).
+    pub first_glow: bool,
+    /// the platform bar of a merged tab's lines (`platform_tags=off`; on by default).
+    pub platform_tags: bool,
     /// halloween and christmas emotes lead the list in october and december (`holiday_emotes_first=on`; off by default, so only the on is written).
     pub holiday_first: bool,
     /// when a ping rings the terminal bell (`mention_bell=away|always`; off by default, like twitch, 7tv and ffz, so only the others are written).
@@ -154,6 +160,9 @@ impl Config {
             "personal_emotes" => self.personal_emotes,
             "tab_opens_list" => self.tab_list,
             "holiday_emotes_first" => self.holiday_first,
+            "flame" => self.flame,
+            "first_glow" => self.first_glow,
+            "platform_tags" => self.platform_tags,
             _ => return None,
         })
     }
@@ -170,6 +179,9 @@ impl Config {
             "personal_emotes" => self.personal_emotes = on,
             "tab_opens_list" => self.tab_list = on,
             "holiday_emotes_first" => self.holiday_first = on,
+            "flame" => self.flame = on,
+            "first_glow" => self.first_glow = on,
+            "platform_tags" => self.platform_tags = on,
             _ => {}
         }
     }
@@ -677,6 +689,9 @@ pub(crate) fn parse(text: &str) -> Config {
         tab_list: false,
         holiday_first: false,
         account_tabs: false,
+        flame: true,
+        first_glow: true,
+        platform_tags: true,
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         mention_notify: false,
@@ -747,6 +762,9 @@ pub(crate) fn parse(text: &str) -> Config {
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "holiday_emotes_first" => cfg.holiday_first = flag(v).unwrap_or(cfg.holiday_first),
                 "account_tabs" => cfg.account_tabs = flag(v).unwrap_or(cfg.account_tabs),
+                "flame" => cfg.flame = flag(v).unwrap_or(cfg.flame),
+                "first_glow" => cfg.first_glow = flag(v).unwrap_or(cfg.first_glow),
+                "platform_tags" => cfg.platform_tags = flag(v).unwrap_or(cfg.platform_tags),
                 "mention_bell" => {
                     cfg.mention_bell = crate::alert::Bell::parse(v).unwrap_or(cfg.mention_bell)
                 }
@@ -1042,6 +1060,15 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.quiet_tabs.is_empty() {
         out.push_str(&format!("quiet_tabs={}\n", cfg.quiet_tabs.join(",")));
+    }
+    for (on, key) in [
+        (cfg.flame, "flame"),
+        (cfg.first_glow, "first_glow"),
+        (cfg.platform_tags, "platform_tags"),
+    ] {
+        if !on {
+            out.push_str(&format!("{key}=off\n"));
+        }
     }
     if !cfg.personal_emotes {
         out.push_str("personal_emotes=off\n");
@@ -1543,6 +1570,27 @@ mod tests {
         assert_eq!(parse(&out).events, c.events, "it reads back as written");
         let edited = edit_in_place("# mine\nzebra=on\n", &parse("zebra=on\nevent_raid=off\n"));
         assert_eq!(edited, "# mine\nzebra=on\nevent_raid=off\n");
+    }
+
+    #[test]
+    fn the_marks_are_on_unless_the_config_says_off_and_only_the_off_is_written() {
+        let d = parse("");
+        assert!(
+            d.flame && d.first_glow && d.platform_tags,
+            "on, like every other app"
+        );
+        assert!(!render(&d).contains("flame") && !render(&d).contains("first_glow"));
+        let c = parse("flame=off\nfirst_glow=off\nplatform_tags=off\n");
+        assert!(!c.flame && !c.first_glow && !c.platform_tags);
+        let out = render(&c);
+        for k in ["flame=off\n", "first_glow=off\n", "platform_tags=off\n"] {
+            assert!(out.contains(k), "{k}");
+        }
+        assert!(parse("flame=maybe\n").flame, "unknown keeps the default");
+        assert_eq!(
+            edit_in_place("# mine\n", &parse("flame=off\n")),
+            "# mine\nflame=off\n"
+        );
     }
 
     #[test]
