@@ -44,8 +44,41 @@ where
 pub(crate) fn load_history(app: &mut App) {
     let Some(c) = client(app) else { return };
     spawn(app, c, |c| match c.history() {
-        Ok((contacts, rows)) => Msg::History { contacts, rows },
+        Ok((contacts, rows, pages)) => Msg::History {
+            contacts,
+            rows,
+            pages,
+        },
         Err(e) => Msg::Say(e),
+    });
+}
+
+/// going past the oldest line of the whispers tab asks for older ones: the next page of up to eight
+/// conversations, the ones never read first (so every conversation is reachable), then the ones with more.
+pub(crate) fn older(app: &mut App) {
+    if app.special.older_busy {
+        return;
+    }
+    let (Some(c), Some(pages)) = (client(app), app.special.pages.as_ref()) else {
+        return;
+    };
+    let asks: Vec<_> = social::pages_to_ask(pages, 8)
+        .into_iter()
+        .map(|i| pages[i].clone())
+        .collect();
+    if asks.is_empty() {
+        app.status = Some(tr("whispers.all").into());
+        return;
+    }
+    app.special.older_busy = true;
+    app.status = Some(tr("whispers.loading").into());
+    spawn(app, c, move |c| {
+        let (rows, pages, failed) = c.older(&asks);
+        Msg::Older {
+            rows,
+            pages,
+            failed,
+        }
     });
 }
 
@@ -351,11 +384,45 @@ pub(crate) fn drain(app: &mut App) {
                 }
                 app.status = Some(t);
             }
-            Msg::History { contacts, rows } => {
+            Msg::History {
+                contacts,
+                rows,
+                pages,
+            } => {
                 for c in contacts {
                     learn(app, c);
                 }
                 special::backfill_whispers(app, rows);
+                app.special.pages = Some(pages);
+            }
+            Msg::Older {
+                rows,
+                pages,
+                failed,
+            } => {
+                app.special.older_busy = false;
+                let loading = tr("whispers.loading");
+                if app.status.as_deref() == Some(loading) {
+                    app.status = None;
+                }
+                if let Some(e) = failed {
+                    app.status = Some(e);
+                    continue;
+                }
+                special::backfill_whispers(app, rows);
+                let held = app.special.pages.get_or_insert_with(Vec::new);
+                for p in pages {
+                    match held
+                        .iter_mut()
+                        .find(|h| h.who.id == p.who.id && h.who.dm == p.who.dm)
+                    {
+                        Some(h) => *h = p,
+                        None => held.push(p),
+                    }
+                }
+                if social::pages_to_ask(held, 1).is_empty() {
+                    app.status = Some(tr("whispers.all").into());
+                }
             }
             Msg::Follows(found) => {
                 for f in found {
@@ -871,6 +938,7 @@ mod tests {
             .send(Msg::History {
                 contacts: vec![],
                 rows: thread,
+                pages: vec![],
             })
             .unwrap();
         drain(&mut a);
@@ -907,6 +975,7 @@ mod tests {
             .send(Msg::History {
                 contacts: vec![],
                 rows: vec![row(1, "old"), row(2, "new")],
+                pages: vec![],
             })
             .unwrap();
         drain(&mut a);
@@ -1024,5 +1093,96 @@ mod tests {
             f.seen.lock().unwrap()[0].1,
             "https://h.test/api/cli/messages"
         );
+    }
+
+    /// the whispers tab, opened without the history load (which would answer from the same canned replies).
+    fn whispers_tab(a: &mut App, f: &Arc<Fake>) -> usize {
+        a.hs = None;
+        let i = special::add(a, TabKind::Whispers);
+        a.hs = Some(fake_client(f));
+        i
+    }
+
+    fn convo(id: &str, next: social::Next) -> social::Page {
+        social::Page {
+            who: Contact {
+                name: id.into(),
+                login: format!("p{id}"),
+                id: id.into(),
+                dm: false,
+            },
+            next,
+        }
+    }
+
+    // going past the oldest whisper held asks for older ones: the conversation never read first, and the
+    // answer lands in front of what is shown while the view stays put
+    #[test]
+    fn going_past_the_oldest_whisper_asks_for_older_ones_and_they_land_in_front() {
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"messages": [{"from_twitch_id": "9", "from_twitch_login": "p9", "content": "from long ago", "created_at": "2026-10-04T20:00:10.000Z"}]}),
+        ))]);
+        let mut a = live(&f);
+        let i = whispers_tab(&mut a, &f);
+        a.focus = i;
+        a.mode = crate::app::InputMode::Normal;
+        a.special.pages = Some(vec![
+            convo("1", social::Next::Done),
+            convo("9", social::Next::Unloaded),
+        ]);
+        crate::input::handle_key(&mut a, KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+        assert!(a.special.older_busy, "asked once");
+        assert!(a.status.as_deref().unwrap().contains("older"));
+        // asking again while it is out does not ask twice
+        crate::input::handle_key(&mut a, KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+        let m = answer(&a);
+        a.special.social_tx.send(m).unwrap();
+        drain(&mut a);
+        assert!(!a.special.older_busy);
+        assert_eq!(
+            f.seen.lock().unwrap().len(),
+            1,
+            "one call, for the unread one"
+        );
+        assert_eq!(a.channels[i].messages[0].text, "from long ago");
+        let held = a.special.pages.as_ref().unwrap();
+        assert!(held.iter().all(|p| p.next == social::Next::Done));
+        assert!(
+            a.status.as_deref().unwrap().contains("every"),
+            "nothing is left: say so"
+        );
+        // nothing left to ask: going past the top says so and calls nobody
+        crate::input::handle_key(&mut a, KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+        assert_eq!(f.seen.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn another_tab_or_a_view_not_at_the_top_never_asks_for_older_whispers() {
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let f = Fake::new(vec![]);
+        let mut a = live(&f);
+        a.special.pages = Some(vec![convo("9", social::Next::Unloaded)]);
+        a.mode = crate::app::InputMode::Normal;
+        // a chat tab
+        a.focus = 0;
+        crate::input::handle_key(&mut a, KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+        assert!(!a.special.older_busy);
+        // a whispers tab with more held than the pane shows, parked at the newest
+        let i = whispers_tab(&mut a, &f);
+        a.focus = i;
+        a.page_fit.set(5);
+        for n in 0..40 {
+            a.channels[i].deliver(msg("bob", Tag::new("", TagKind::Whisper)));
+            let _ = n;
+        }
+        crate::input::handle_key(&mut a, KeyEvent::new(KeyCode::PageUp, KeyModifiers::NONE));
+        assert!(
+            !a.special.older_busy,
+            "a page back is not the top of 40 lines"
+        );
+        crate::input::handle_key(&mut a, KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+        assert!(a.special.older_busy, "the oldest line held: ask");
     }
 }

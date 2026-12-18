@@ -3,7 +3,7 @@
 //! blocking and runs on its own thread; the answers come back as [`Msg`].
 
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::social::{self, Contact, Hit, Row};
+use heatsync_core::social::{self, Contact, Hit, Next, Page, Row};
 use heatsync_core::Platform;
 use serde_json::Value;
 
@@ -14,12 +14,29 @@ use crate::hsauth::{explain, Client};
 const CONVOS: usize = 8;
 const PER_CONVO: usize = 15;
 
+/// what a history load brings: who, their newest messages, and how far back each conversation is read.
+pub(crate) type History = (Vec<Contact>, Vec<Row>, Vec<Page>);
+
+/// where a conversation stands after a page of it: the cursor for the next older page, or read to its start.
+fn after(v: &Value) -> Next {
+    social::next_cursor(v).map_or(Next::Done, Next::More)
+}
+
 /// what a finished call tells the UI.
 pub(crate) enum Msg {
-    /// whisper + dm history, merged oldest-first, and who it taught us to address.
+    /// whisper + dm history, merged oldest-first, who it taught us to address, and how far back each
+    /// conversation is read.
     History {
         contacts: Vec<Contact>,
         rows: Vec<Row>,
+        pages: Vec<Page>,
+    },
+    /// older whispers and dms, asked for by going past the oldest line of the whispers tab: the rows, and where
+    /// each conversation asked stands now (`failed`: none of them answered, and why).
+    Older {
+        rows: Vec<Row>,
+        pages: Vec<Page>,
+        failed: Option<String>,
     },
     Hits(Vec<Hit>),
     /// the follow list, refetched after `follows:changed`.
@@ -163,18 +180,18 @@ impl Client {
 
     /// whisper and dm conversations, plus the newest messages of the busiest few.
     /// a half answer (whispers but no dms) still counts; only both failing is an error.
-    pub(crate) fn history(&self) -> Result<(Vec<Contact>, Vec<Row>), String> {
+    pub(crate) fn history(&self) -> Result<History, String> {
         let w = self.read("/api/cli/whispers").map(|v| {
             let c = social::whisper_contacts(&v);
-            let rows = self.threads(&c, "whispers", social::whisper_thread);
-            (c, rows)
+            let (rows, pages) = self.threads(&c, "whispers", social::whisper_thread);
+            (c, rows, pages)
         });
         let d = self.read("/api/cli/dm").map(|v| {
             let c = social::dm_contacts(&v);
-            let rows = self.threads(&c, "dm", social::dm_thread);
-            (c, rows)
+            let (rows, pages) = self.threads(&c, "dm", social::dm_thread);
+            (c, rows, pages)
         });
-        let (mut contacts, mut rows) = (Vec::new(), Vec::new());
+        let (mut contacts, mut rows, mut pages) = (Vec::new(), Vec::new(), Vec::new());
         let (mut err, mut any_ok) = (None, false);
         // follows teach `/dm` ids for people you haven't messaged yet.
         let follows = self
@@ -183,10 +200,11 @@ impl Client {
             .unwrap_or_default();
         for r in [w, d] {
             match r {
-                Ok((c, r)) => {
+                Ok((c, r, p)) => {
                     any_ok = true;
                     contacts.extend(c);
                     rows.extend(r);
+                    pages.extend(p);
                 }
                 Err(e) => err = Some(e),
             }
@@ -200,25 +218,65 @@ impl Client {
             }
         }
         rows.sort_by_key(|r| r.at);
-        Ok((contacts, rows))
+        Ok((contacts, rows, pages))
     }
 
+    /// the newest messages of the first few conversations, and how far back each conversation is read: the
+    /// rest wait to be asked for (`older`).
     fn threads(
         &self,
         who: &[Contact],
         route: &str,
         parse: fn(&Value, &Contact) -> Vec<Row>,
-    ) -> Vec<Row> {
-        who.iter()
-            .take(CONVOS)
-            .filter_map(|c| {
-                let v = self
-                    .read(&format!("/api/cli/{route}/{}?limit={PER_CONVO}", c.id))
-                    .ok()?;
-                Some(parse(&v, c))
-            })
-            .flatten()
-            .collect()
+    ) -> (Vec<Row>, Vec<Page>) {
+        let (mut rows, mut pages) = (Vec::new(), Vec::new());
+        for (i, c) in who.iter().enumerate() {
+            let mut next = Next::Unloaded;
+            if i < CONVOS {
+                if let Ok(v) = self.read(&format!("/api/cli/{route}/{}?limit={PER_CONVO}", c.id)) {
+                    rows.extend(parse(&v, c));
+                    next = after(&v);
+                }
+            }
+            pages.push(Page {
+                who: c.clone(),
+                next,
+            });
+        }
+        (rows, pages)
+    }
+
+    /// the next page of each of these conversations (the server's cursor says where the last one stopped), and
+    /// where each conversation stands now. a conversation that would not answer stands as it did; the error is
+    /// told only when none answered.
+    pub(crate) fn older(&self, asks: &[Page]) -> (Vec<Row>, Vec<Page>, Option<String>) {
+        let (mut rows, mut now, mut err, mut any) = (Vec::new(), Vec::new(), None, false);
+        for p in asks {
+            let route = if p.who.dm { "dm" } else { "whispers" };
+            let mut path = format!("/api/cli/{route}/{}?limit={PER_CONVO}", p.who.id);
+            if let Next::More(c) = &p.next {
+                path.push_str(&format!("&cursor={}", social::cursor_param(c)));
+            }
+            match self.read(&path) {
+                Ok(v) => {
+                    any = true;
+                    rows.extend(if p.who.dm {
+                        social::dm_thread(&v, &p.who)
+                    } else {
+                        social::whisper_thread(&v, &p.who)
+                    });
+                    now.push(Page {
+                        who: p.who.clone(),
+                        next: after(&v),
+                    });
+                }
+                Err(e) => {
+                    err = Some(e);
+                    now.push(p.clone());
+                }
+            }
+        }
+        (rows, now, err.filter(|_| !any))
     }
 
     /// the answer to a lookup. `Ok(None)` = unknown, or not a name worth asking about (the login
@@ -451,7 +509,7 @@ mod tests {
                 json!({"following": [{"id": "u9", "username": "streamer"}, {"id": "12", "username": "cat"}]}),
             )),
         ]);
-        let (contacts, rows) = client(&f).history().unwrap();
+        let (contacts, rows, pages) = client(&f).history().unwrap();
         // 42 (whisper), 12 (dm), u9 (follow) — 12 is not doubled by the follow list
         assert_eq!(contacts.len(), 3);
         let texts: Vec<_> = rows.iter().map(|r| r.line.line.content.as_str()).collect();
@@ -459,9 +517,84 @@ mod tests {
         // a dm row keeps the stored message's id, so a live frame telling it again is the same line
         let ids: Vec<_> = rows.iter().map(|r| r.line.line.id.as_deref()).collect();
         assert_eq!(ids, [Some("d51"), None]);
+        // both threads were short pages: read to their start
+        assert!(pages.iter().all(|p| p.next == Next::Done), "{pages:?}");
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[1].1, "https://h.test/api/cli/whispers/42?limit=15");
         assert_eq!(seen[3].1, "https://h.test/api/cli/dm/12?limit=15");
+    }
+
+    // ten whisper conversations: the newest eight load, each remembering where its page stopped; the last two
+    // wait unread, and asking for older reads them first, then goes back by the cursor
+    #[test]
+    fn the_rest_of_the_conversations_wait_and_older_reads_them_then_pages_back_by_cursor() {
+        let convos: Vec<_> = (1..=10)
+            .map(|i| json!({"other_twitch_id": i.to_string(), "other_twitch_login": format!("p{i}")}))
+            .collect();
+        let msg = |t: &str| json!({"messages": [{"from_twitch_id": "1", "from_twitch_login": "p1", "content": t, "created_at": "2026-10-04T20:00:10.000Z"}]});
+        let mut replies = vec![Ok((200, json!({"conversations": convos})))];
+        // the first conversation's page was full: the server hands back a cursor
+        replies.push(Ok((
+            200,
+            json!({"messages": msg("a")["messages"], "nextCursor": "ab+/=="}),
+        )));
+        replies.extend((2..=8).map(|_| Ok((200, msg("b")))));
+        replies.push(Ok((200, json!({"conversations": []}))));
+        replies.push(Ok((200, json!({"following": []}))));
+        let f = Fake::new(replies);
+        let (_, rows, pages) = client(&f).history().unwrap();
+        assert_eq!(rows.len(), 8);
+        assert_eq!(pages.len(), 10);
+        assert_eq!(pages[0].next, Next::More("ab+/==".into()));
+        assert!(pages[1..8].iter().all(|p| p.next == Next::Done));
+        assert!(pages[8..].iter().all(|p| p.next == Next::Unloaded));
+        let ask: Vec<Page> = social::pages_to_ask(&pages, 8)
+            .into_iter()
+            .map(|i| pages[i].clone())
+            .collect();
+        assert_eq!(ask.len(), 3, "the two unread, then the one with more");
+        let g = Fake::new(vec![
+            Ok((200, msg("c"))),
+            Ok((200, msg("d"))),
+            Ok((200, msg("e"))),
+        ]);
+        let (older, now, err) = client(&g).older(&ask);
+        assert_eq!((older.len(), err), (3, None));
+        assert!(now.iter().all(|p| p.next == Next::Done));
+        let seen = g.seen.lock().unwrap();
+        assert_eq!(seen[0].1, "https://h.test/api/cli/whispers/9?limit=15");
+        assert_eq!(seen[1].1, "https://h.test/api/cli/whispers/10?limit=15");
+        assert_eq!(
+            seen[2].1, "https://h.test/api/cli/whispers/1?limit=15&cursor=ab%2B%2F%3D%3D",
+            "the cursor goes out written for an address"
+        );
+    }
+
+    #[test]
+    fn older_keeps_a_conversation_that_would_not_answer_as_it_was_and_tells_only_when_none_did() {
+        let ask = vec![
+            Page {
+                who: c("1", "a", false),
+                next: Next::Unloaded,
+            },
+            Page {
+                who: c("2", "b", true),
+                next: Next::More("x==".into()),
+            },
+        ];
+        let f = Fake::new(vec![Err("down".into()), Ok((200, json!({"messages": []})))]);
+        let (_, now, err) = client(&f).older(&ask);
+        assert_eq!(now[0], ask[0], "unchanged, to be asked again");
+        assert_eq!(now[1].next, Next::Done);
+        assert_eq!(err, None);
+        let g = Fake::new(vec![Err("down".into()), Err("down".into())]);
+        let (_, now, err) = client(&g).older(&ask);
+        assert_eq!(now, ask);
+        assert!(err.is_some());
+        assert_eq!(
+            f.seen.lock().unwrap()[1].1,
+            "https://h.test/api/cli/dm/2?limit=15&cursor=x%3D%3D"
+        );
     }
 
     #[test]

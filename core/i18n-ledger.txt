@@ -732,3 +732,5 @@ tabsync.login	68bdba63	dc9d51d9
 tabsync.none	6e8a03e8	f2cbeabe
 tabsync.opened	6b1cfaf9	7deb170f
 tabsync.same	77d7cb8d	741c7318
+whispers.all	5da411a3	9c14123b
+whispers.loading	910ccdc7	527a74c3
