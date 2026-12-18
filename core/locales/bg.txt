@@ -357,6 +357,7 @@ layout.first_message=първо съобщение
 picker.following=последвани
 picker.live=live
 picker.load_failed=live списъкът не се зареди — въведи канал и enter
+picker.unchecked=някои от каналите ти не можаха да се проверят
 picker.loading=зареждам…
 picker.mode_pick=избор
 picker.no_match=няма съвпадение

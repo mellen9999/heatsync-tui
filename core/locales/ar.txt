@@ -357,6 +357,7 @@ layout.first_message=أول رسالة
 picker.following=المتابَعة
 picker.live=مباشر
 picker.load_failed=تعذّر تحميل قائمة المباشر — اكتب قناة واضغط enter
+picker.unchecked=تعذّر فحص بعض قنواتك
 picker.loading=جارٍ التحميل…
 picker.mode_pick=اختيار
 picker.no_match=لا نتائج

@@ -357,6 +357,7 @@ layout.first_message=ilk mesaj
 picker.following=takip edilen
 picker.live=canlı
 picker.load_failed=canlı listesi yüklenemedi — bir kanal yaz ve enter'a bas
+picker.unchecked=bazı kanalların kontrol edilemedi
 picker.loading=yükleniyor…
 picker.mode_pick=seç
 picker.no_match=eşleşme yok

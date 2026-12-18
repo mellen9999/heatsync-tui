@@ -357,6 +357,7 @@ layout.first_message=første besked
 picker.following=følger
 picker.live=live
 picker.load_failed=kunne ikke hente live-listen — skriv en kanal og tryk enter
+picker.unchecked=nogle af dine kanaler kunne ikke tjekkes
 picker.loading=indlæser…
 picker.mode_pick=vælg
 picker.no_match=ingen match

@@ -357,6 +357,7 @@ layout.first_message=첫 메시지
 picker.following=팔로잉
 picker.live=라이브
 picker.load_failed=라이브 목록을 불러오지 못했어요 — 채널을 입력하고 enter
+picker.unchecked=일부 채널을 확인하지 못했어요
 picker.loading=불러오는 중…
 picker.mode_pick=선택
 picker.no_match=일치 없음

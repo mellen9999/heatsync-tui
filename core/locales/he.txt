@@ -357,6 +357,7 @@ layout.first_message=הודעה ראשונה
 picker.following=במעקב
 picker.live=לייב
 picker.load_failed=לא ניתן לטעון את רשימת הלייב — הקלד ערוץ ו-enter
+picker.unchecked=לא ניתן היה לבדוק חלק מהערוצים שלך
 picker.loading=טוען…
 picker.mode_pick=בחירה
 picker.no_match=אין התאמה

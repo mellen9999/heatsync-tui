@@ -357,6 +357,7 @@ layout.first_message=पहला मैसेज
 picker.following=फ़ॉलो किए
 picker.live=live
 picker.load_failed=live सूची नहीं ला सके — चैनल टाइप करो और enter
+picker.unchecked=आपके कुछ चैनल जाँचे नहीं जा सके
 picker.loading=लोड हो रहा है…
 picker.mode_pick=चुनो
 picker.no_match=कुछ नहीं मिला

@@ -357,6 +357,7 @@ layout.first_message=pesan pertama
 picker.following=diikuti
 picker.live=langsung
 picker.load_failed=gagal memuat daftar langsung — ketik channel lalu enter
+picker.unchecked=beberapa channelmu tidak bisa diperiksa
 picker.loading=memuat…
 picker.mode_pick=pilih
 picker.no_match=tidak ada hasil

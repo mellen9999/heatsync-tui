@@ -357,6 +357,7 @@ layout.first_message=první zpráva
 picker.following=sleduji
 picker.live=živě
 picker.load_failed=seznam živých se nepodařilo načíst — napiš kanál a enter
+picker.unchecked=některé z tvých kanálů se nepodařilo zkontrolovat
 picker.loading=načítám…
 picker.mode_pick=výběr
 picker.no_match=nic nenalezeno

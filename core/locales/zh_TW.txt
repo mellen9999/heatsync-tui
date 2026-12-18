@@ -357,6 +357,7 @@ layout.first_message=首則訊息
 picker.following=已追蹤
 picker.live=直播
 picker.load_failed=無法載入直播列表 — 輸入頻道名稱後按 enter
+picker.unchecked=部分頻道無法檢查
 picker.loading=載入中…
 picker.mode_pick=選擇
 picker.no_match=無相符項目

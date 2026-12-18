@@ -357,6 +357,7 @@ layout.first_message=ensimmäinen viesti
 picker.following=seuratut
 picker.live=live
 picker.load_failed=live-listaa ei voitu ladata — kirjoita kanava ja enter
+picker.unchecked=joitakin kanaviasi ei voitu tarkistaa
 picker.loading=ladataan…
 picker.mode_pick=valitse
 picker.no_match=ei osumia

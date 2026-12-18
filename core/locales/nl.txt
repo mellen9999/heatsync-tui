@@ -357,6 +357,7 @@ layout.first_message=eerste bericht
 picker.following=volgend
 picker.live=live
 picker.load_failed=kon de livelijst niet laden — typ een kanaal en enter
+picker.unchecked=sommige van je kanalen konden niet worden gecontroleerd
 picker.loading=laden…
 picker.mode_pick=kies
 picker.no_match=geen treffer

@@ -357,6 +357,7 @@ layout.first_message=premier message
 picker.following=suivis
 picker.live=direct
 picker.load_failed=impossible de charger la liste des directs — tape une chaîne et entrée
+picker.unchecked=certaines de tes chaînes n'ont pas pu être vérifiées
 picker.loading=chargement…
 picker.mode_pick=choisir
 picker.no_match=aucun résultat

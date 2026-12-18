@@ -357,6 +357,7 @@ layout.first_message=primul mesaj
 picker.following=urmărite
 picker.live=live
 picker.load_failed=nu am putut încărca lista live — scrie un canal și enter
+picker.unchecked=nu am putut verifica unele dintre canalele tale
 picker.loading=se încarcă…
 picker.mode_pick=alegere
 picker.no_match=niciun rezultat

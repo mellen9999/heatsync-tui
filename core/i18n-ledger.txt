@@ -645,6 +645,7 @@ picker.mode_pick	fa41edf8	f7bdf61c
 picker.no_match	997e7de7	3be135ba
 picker.no_match_join	72ba37a5	7e8c59f3
 picker.top_live	f768836e	15c7cd70
+picker.unchecked	b9c4b3b5	c1dcf5fc
 picker.your_channels	ce89f3ae	7fa04869
 pred.closing	35930244	4c6a75cf
 pred.ended	1a30bf3b	70718c39

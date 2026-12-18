@@ -357,6 +357,7 @@ layout.first_message=tin nhắn đầu tiên
 picker.following=đang follow
 picker.live=live
 picker.load_failed=không tải được danh sách live — gõ tên kênh rồi enter
+picker.unchecked=không kiểm tra được một số kênh của bạn
 picker.loading=đang tải…
 picker.mode_pick=chọn
 picker.no_match=không khớp

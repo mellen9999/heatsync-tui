@@ -357,6 +357,7 @@ layout.first_message=primeira mensagem
 picker.following=seguindo
 picker.live=ao vivo
 picker.load_failed=não foi possível carregar a lista ao vivo — digite um canal e enter
+picker.unchecked=não foi possível verificar alguns dos seus canais
 picker.loading=carregando…
 picker.mode_pick=escolher
 picker.no_match=nada encontrado

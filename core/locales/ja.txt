@@ -357,6 +357,7 @@ layout.first_message=初メッセージ
 picker.following=フォロー中
 picker.live=ライブ
 picker.load_failed=ライブ一覧を読み込めません — チャンネル名を入力して enter
+picker.unchecked=一部のチャンネルを確認できませんでした
 picker.loading=読み込み中…
 picker.mode_pick=選択
 picker.no_match=一致なし

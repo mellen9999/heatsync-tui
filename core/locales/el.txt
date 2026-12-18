@@ -357,6 +357,7 @@ layout.first_message=πρώτο μήνυμα
 picker.following=ακολουθείς
 picker.live=live
 picker.load_failed=η λίστα live δεν φορτώθηκε — γράψε ένα κανάλι και enter
+picker.unchecked=δεν έγινε έλεγχος σε ορισμένα από τα κανάλια σου
 picker.loading=φόρτωση…
 picker.mode_pick=επιλογή
 picker.no_match=κανένα αποτέλεσμα

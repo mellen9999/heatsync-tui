@@ -357,6 +357,7 @@ layout.first_message=первое сообщение
 picker.following=подписки
 picker.live=live
 picker.load_failed=не удалось загрузить список live — введи канал и enter
+picker.unchecked=не удалось проверить часть твоих каналов
 picker.loading=загрузка…
 picker.mode_pick=выбор
 picker.no_match=нет совпадений

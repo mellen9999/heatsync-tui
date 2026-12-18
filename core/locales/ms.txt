@@ -357,6 +357,7 @@ layout.first_message=mesej pertama
 picker.following=diikuti
 picker.live=live
 picker.load_failed=tak dapat muat senarai live — taip saluran dan enter
+picker.unchecked=sesetengah saluran anda tidak dapat disemak
 picker.loading=memuat…
 picker.mode_pick=pilih
 picker.no_match=tiada padanan

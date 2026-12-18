@@ -357,6 +357,7 @@ layout.first_message=ข้อความแรก
 picker.following=ที่ติดตาม
 picker.live=live
 picker.load_failed=โหลดรายการ live ไม่ได้ — พิมพ์ชื่อช่องแล้วกด enter
+picker.unchecked=ตรวจสอบบางช่องของคุณไม่ได้
 picker.loading=กำลังโหลด…
 picker.mode_pick=เลือก
 picker.no_match=ไม่พบ

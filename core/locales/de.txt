@@ -357,6 +357,7 @@ layout.first_message=erste nachricht
 picker.following=gefolgt
 picker.live=live
 picker.load_failed=live-liste konnte nicht geladen werden — gib einen kanal ein und enter
+picker.unchecked=einige deiner kanäle konnten nicht geprüft werden
 picker.loading=lade…
 picker.mode_pick=wählen
 picker.no_match=kein treffer

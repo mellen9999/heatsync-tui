@@ -17,8 +17,11 @@ use heatsync_core::i18n::{tr, trf};
 pub const CACHE_FOR: Duration = Duration::from_secs(30);
 /// how many of the busiest streams the top section carries.
 const TOP_LIMIT: u32 = 100;
-/// the server's batch live check takes at most this many names per platform.
+/// the server's batch live check takes at most this many names per platform per call: more are asked
+/// in more calls, never cut.
 const STATUS_MAX: usize = 20;
+/// names per platform asked about at all (five calls): a tab list longer than this is not a list.
+const MINE_MAX: usize = 100;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Section {
@@ -71,7 +74,8 @@ pub fn spec_of(p: Platform, name: &str) -> String {
 #[derive(Clone, Debug, Default)]
 pub struct Fetched {
     pub entries: Vec<Entry>,
-    /// set when the main list failed — shown as one line, literal entry still works.
+    /// set when the main list failed, or some of your channels could not be checked (left out, never
+    /// called offline) — shown as one line, literal entry still works.
     pub error: Option<String>,
 }
 
@@ -205,20 +209,57 @@ pub fn fetch(mine: &[(Platform, String)], hs: Option<&hsauth::Client>) -> Fetche
         let mut v: Vec<String> = Vec::new();
         for (q, n) in mine {
             let n = n.to_lowercase();
-            if *q == p && !v.contains(&n) && v.len() < STATUS_MAX {
+            if *q == p && !v.contains(&n) && v.len() < MINE_MAX {
                 v.push(n);
             }
         }
         v
     };
     let (tw, kk) = (pick(Platform::Twitch), pick(Platform::Kick));
-    let live = http::live_status(&tw, &kk);
+    let (live, unchecked) = live_batched(&tw, &kk, http::live_status);
     let following = hs.and_then(|c| c.following()).map(|v| {
         v.into_iter()
             .filter_map(|s| serde_json::from_value(s).ok())
             .collect()
     });
-    assemble(top, live, following)
+    let mut got = assemble(top, live, following);
+    if unchecked && got.error.is_none() {
+        got.error = Some(tr("picker.unchecked").into());
+    }
+    got
+}
+
+/// the live names, twitch then kick.
+type Live = (Vec<String>, Vec<String>);
+
+/// the live check in batches of [`STATUS_MAX`] names per platform, the answers put together. a batch that got
+/// no answer leaves its names out (the second value says so) and never reads as "offline"; no answer at all
+/// is `None`. nothing to ask is an empty answer.
+fn live_batched(
+    tw: &[String],
+    kk: &[String],
+    ask: impl Fn(&[String], &[String]) -> Option<Live>,
+) -> (Option<Live>, bool) {
+    let calls = tw.len().max(kk.len()).div_ceil(STATUS_MAX);
+    let part = |v: &[String], i: usize| {
+        v.get(i * STATUS_MAX..)
+            .map_or(Vec::new(), |r| r[..r.len().min(STATUS_MAX)].to_vec())
+    };
+    let (mut live, mut missed) = ((Vec::new(), Vec::new()), 0);
+    for i in 0..calls {
+        match ask(&part(tw, i), &part(kk, i)) {
+            Some((t, k)) => {
+                live.0.extend(t);
+                live.1.extend(k);
+            }
+            None => missed += 1,
+        }
+    }
+    match (calls, missed) {
+        (0, _) => (Some(live), false),
+        (n, m) if m == n => (None, true),
+        (_, m) => (Some(live), m > 0),
+    }
 }
 
 /// `--mock` is offline: the list is a fixed one, never the real live list.
@@ -565,6 +606,7 @@ impl Picker {
         if let Some(err) = self.fetched.as_ref().and_then(|f| f.error.as_ref()) {
             out.push(Line::from(Span::styled(format!(" {err}"), palette::WARN)));
         }
+
         let vis = self.visible();
         let mut body: Vec<Line<'static>> = Vec::new();
         let mut cursor_at = 0;
@@ -705,6 +747,43 @@ mod tests {
             "username": user, "platform": platform, "viewerCount": v, "category": "c", "title": "t",
         }))
         .unwrap()
+    }
+
+    fn names(prefix: &str, n: usize) -> Vec<String> {
+        (0..n).map(|i| format!("{prefix}{i}")).collect()
+    }
+
+    #[test]
+    fn more_than_twenty_names_are_asked_in_batches_not_cut() {
+        let kk = names("k", 45);
+        let calls = std::cell::RefCell::new(Vec::new());
+        let (live, missed) = live_batched(&names("t", 3), &kk, |t, k| {
+            calls.borrow_mut().push((t.len(), k.len()));
+            Some((
+                Vec::new(),
+                k.iter().filter(|n| n.ends_with('4')).cloned().collect(),
+            ))
+        });
+        assert_eq!(*calls.borrow(), [(3, 20), (0, 20), (0, 5)]);
+        assert!(!missed);
+        // k4, k14, k24, k34, k44: every batch's answer is kept
+        assert_eq!(live.unwrap().1.len(), 5);
+    }
+
+    #[test]
+    fn a_batch_with_no_answer_is_unchecked_not_offline() {
+        let kk = names("k", 25);
+        let (live, missed) = live_batched(&[], &kk, |_, k| {
+            (k[0] != "k0").then(|| (Vec::new(), vec![k[0].clone()]))
+        });
+        assert_eq!(live.unwrap().1, ["k20"], "the answered batch stays");
+        assert!(missed);
+        let (none, missed) = live_batched(&[], &kk, |_, _| None);
+        assert!(none.is_none() && missed);
+        assert_eq!(
+            live_batched(&[], &[], |_, _| None),
+            (Some((Vec::new(), Vec::new())), false)
+        );
     }
 
     #[test]

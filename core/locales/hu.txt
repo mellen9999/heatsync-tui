@@ -357,6 +357,7 @@ layout.first_message=első üzenet
 picker.following=követett
 picker.live=live
 picker.load_failed=a live lista nem töltődött be — írj be egy csatornát és enter
+picker.unchecked=néhány csatornádat nem sikerült ellenőrizni
 picker.loading=töltés…
 picker.mode_pick=választás
 picker.no_match=nincs találat

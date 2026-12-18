@@ -357,6 +357,7 @@ layout.first_message=primeira mensagem
 picker.following=a seguir
 picker.live=em direto
 picker.load_failed=não deu para carregar a lista em direto — escreve um canal e enter
+picker.unchecked=não deu para verificar alguns dos teus canais
 picker.loading=a carregar…
 picker.mode_pick=escolher
 picker.no_match=sem resultados

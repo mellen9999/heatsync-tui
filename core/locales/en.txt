@@ -357,6 +357,7 @@ layout.first_message=first message
 picker.following=following
 picker.live=live
 picker.load_failed=couldn't load the live list — type a channel and enter
+picker.unchecked=some of your channels couldn't be checked
 picker.loading=loading…
 picker.mode_pick=pick
 picker.no_match=no match

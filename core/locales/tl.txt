@@ -357,6 +357,7 @@ layout.first_message=unang mensahe
 picker.following=fina-follow
 picker.live=live
 picker.load_failed=hindi ma-load ang live list — mag-type ng channel at enter
+picker.unchecked=hindi ma-check ang ilan sa mga channel mo
 picker.loading=naglo-load…
 picker.mode_pick=pumili
 picker.no_match=walang tugma
