@@ -285,6 +285,14 @@ pub(crate) struct App {
 }
 
 impl App {
+    /// the focused tab's emotes; an empty set while no tab is open (the box still takes `/join`, and its
+    /// lists ask the set as they open).
+    pub(crate) fn set_here(&self) -> &heatsync_core::emote::EmoteSet {
+        static NONE: std::sync::LazyLock<heatsync_core::emote::EmoteSet> =
+            std::sync::LazyLock::new(heatsync_core::emote::EmoteSet::new);
+        self.emotes.get(self.focus).map_or(&NONE, |s| &**s)
+    }
+
     /// the season the emote list leads with: only with the setting on and the local month in one.
     pub(crate) fn season(&self) -> Option<heatsync_core::seasons::Season> {
         heatsync_core::seasons::active(self.holiday_first, (self.month)())

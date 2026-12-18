@@ -25,8 +25,7 @@ fn emote_shelves(
     std::collections::HashSet<String>,
 ) {
     let favorites = app.shelf.favorites();
-    let none = heatsync_core::emote::EmoteSet::new();
-    let set = app.emotes.get(app.focus).map_or(&none, |s| &**s);
+    let set = app.set_here();
     let sections = set.browse(
         &app.inventory,
         &favorites,
@@ -188,7 +187,7 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
     // what heatsync's emote search has for the word (asked now, when it was never asked)
     let ask = crate::found::begin(app);
     app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed, ask| {
-        app.emotes[app.focus].offer_ask(
+        app.set_here().offer_ask(
             typed,
             Some((&app.usage, now)),
             &app.inventory,
@@ -305,7 +304,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
                 app.focus,
                 order,
                 |typed, ask| {
-                    app.emotes[app.focus].offer_ask(
+                    app.set_here().offer_ask(
                         typed,
                         Some((&app.usage, now)),
                         &app.inventory,
@@ -330,7 +329,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
 /// ask the image loader for the pictures a fresh `:` list wears (a picture in a row is one badge-sized image).
 fn request_colon_pics(app: &mut App, p: &crate::tablist::Pick) {
     for (i, name) in p.colon_names().iter().enumerate() {
-        let Some(e) = p.alt_at(i).or_else(|| app.emotes[app.focus].get(name)) else {
+        let Some(e) = p.alt_at(i).or_else(|| app.set_here().get(name)) else {
             continue;
         };
         let key = crate::emote::render::badge_key(&e.url);
@@ -371,7 +370,7 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
             &text,
             app.line.cursor(),
             |typed, ask| {
-                app.emotes[app.focus].offer_ask(
+                app.set_here().offer_ask(
                     typed,
                     Some((&app.usage, now)),
                     &app.inventory,

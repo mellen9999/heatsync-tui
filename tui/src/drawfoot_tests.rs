@@ -714,3 +714,46 @@ fn the_alert_usage_is_whole_beside_a_draft_on_an_80_column_row_in_every_language
         }
     }
 }
+
+#[test]
+fn the_box_with_no_tab_open_takes_a_command_and_its_lists_without_a_crash() {
+    use crossterm::event::KeyCode;
+    // a new install has no tab: the tour says to type /join in the box, which drew nothing of what was
+    // typed, and the command list, the `:` list and tab completion each asked the focused tab's emotes by
+    // index
+    let mut a = app();
+    a.channels.clear();
+    a.emotes.clear();
+    let key = |a: &mut App, c: KeyCode| {
+        crate::input::handle_key(
+            a,
+            crossterm::event::KeyEvent::new(c, crossterm::event::KeyModifiers::NONE),
+        );
+    };
+    let draw = |a: &App| {
+        let mut t = Terminal::new(TestBackend::new(80, 12)).unwrap();
+        t.draw(|f| crate::draw::ui(f, a)).unwrap();
+    };
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.mode, InputMode::Insert);
+    for c in "/jo".chars() {
+        key(&mut a, KeyCode::Char(c));
+        draw(&a);
+    }
+    assert!(a.tab_pick.is_some(), "the command list is open");
+    let foot = row(&a, 80);
+    assert!(
+        foot.contains("heatsync") && foot.contains("/jo"),
+        "what is typed shows in the box: {foot:?}"
+    );
+    for _ in 0..3 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    for c in ":ka".chars() {
+        key(&mut a, KeyCode::Char(c));
+        draw(&a);
+    }
+    key(&mut a, KeyCode::Tab);
+    draw(&a);
+    assert_eq!(a.mode, InputMode::Insert);
+}

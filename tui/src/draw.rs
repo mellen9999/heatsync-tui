@@ -78,16 +78,8 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     ])
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
-        let marker = app.emotes[app.focus].marker(&app.inventory);
-        draw_pick(
-            f,
-            list,
-            p,
-            &app.emotes[app.focus],
-            mode,
-            &mut budget,
-            &marker,
-        );
+        let marker = app.set_here().marker(&app.inventory);
+        draw_pick(f, list, p, app.set_here(), mode, &mut budget, &marker);
     }
     if let Some(row) = preview_row {
         draw_planned(f, mode, preview, preview.y, row.line, &row.places, EMOTE_H);
@@ -1378,13 +1370,14 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         return;
     }
     // Insert mode → the message composer for the focused channel.
-    if app.mode == InputMode::Insert && !app.channels.is_empty() {
-        let ch = &app.channels[app.focus];
+    // with no tab open the box still takes a command (`/join`): it is drawn with the app's name for a target
+    if app.mode == InputMode::Insert {
+        let here = app.channels.get(app.focus);
         // read-only only when there's genuinely no send path — the same order
         // send_line tries: heatsync login, then the user's own token, then the
         // ws relay. the mock feed echoes locally, so it always composes.
         let hs = app.hs.is_some();
-        let readonly = match (&app.feed, ch.kind, ch.platform) {
+        let readonly = here.is_some_and(|ch| match (&app.feed, ch.kind, ch.platform) {
             (Feed::Mock(_), ..) => false,
             // mentions still takes slash commands.
             (_, TabKind::Mentions | TabKind::ModLog, _) => false,
@@ -1392,14 +1385,14 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             (_, _, Platform::Twitch) => !hs && app.twitch_tx.is_none(),
             (_, _, Platform::Kick) => !hs && app.kick_tx.is_none() && app.out.is_none(),
             (_, _, Platform::Youtube) => !hs && app.out.is_none(),
-        };
+        });
         // the tag names the mode as well as the target, so `esc` never leaves
         // you guessing whether a keystroke will type or command.
         let normal = app.line.mode() == edit::Mode::Normal;
         // a virtual tab has no platform, so it carries no ·tw.
-        let target = if ch.kind.is_special() {
+        let target = if let Some(ch) = here.filter(|ch| ch.kind.is_special()) {
             ch.label().to_owned()
-        } else if ch.merged() {
+        } else if let Some(ch) = here.filter(|ch| ch.merged()) {
             // a merged tab names the feeds the line goes to: xqc·tw+kk (a reply goes where its line came from)
             let from = app
                 .reply
@@ -1411,8 +1404,10 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                     .map(|l| ch.leg_tag(l.0, l.1))
                     .collect();
             format!("{}·{}", ch.label(), tags.join("+"))
-        } else {
+        } else if let Some(ch) = here {
             format!("{}·{}", ch.label(), ch.platform.tag())
+        } else {
+            "heatsync".to_owned()
         };
         let prompt = if normal {
             format!(" {target} {} ", tr("draw.normal"))
@@ -1444,7 +1439,9 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             let body = palette::TEXT;
             let block = palette::SEL;
             // past the platform's limit the words go red (site: composer char counter)
-            let legs: Vec<Platform> = crate::input::legs_here(app, ch, None)
+            let legs: Vec<Platform> = here
+                .map(|ch| crate::input::legs_here(app, ch, None))
+                .unwrap_or_default()
                 .iter()
                 .map(|l| l.0)
                 .collect();
@@ -1471,7 +1468,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             } else if let Some(why) = crate::lock::line(app) {
                 // timed out or banned here: the box says so, with the time left, in place of its hint
                 Some((format!("   {why}"), palette::OVER))
-            } else if app.line.is_empty() && !normal {
+            } else if let Some(ch) = here.filter(|_| app.line.is_empty() && !normal) {
                 let hint = match ch.kind {
                     TabKind::Feed => tr("draw.hint_feed"),
                     TabKind::Whispers => tr("draw.hint_whispers"),

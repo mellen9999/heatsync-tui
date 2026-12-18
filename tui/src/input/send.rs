@@ -691,7 +691,7 @@ fn send_leg(
 /// `None` with `share_emotes=off`: the sender asks heatsync.org nothing and the line leaves exactly as typed.
 fn ticket_tag(app: &App, typed: &str) -> Option<crate::ticket::Tag> {
     app.share_emotes
-        .then(|| crate::ticket::picks(&app.emotes[app.focus], &app.picks.sent(typed), typed))
+        .then(|| crate::ticket::picks(app.set_here(), &app.picks.sent(typed), typed))
 }
 
 fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &str) {
@@ -725,7 +725,7 @@ fn used_keys(app: &App, text: &str) -> Vec<String> {
     // a word picked on purpose is that picture; any other word is what the tab's set says
     for e in text
         .split_whitespace()
-        .filter_map(|w| app.picks.get(w).or_else(|| app.emotes[app.focus].get(w)))
+        .filter_map(|w| app.picks.get(w).or_else(|| app.set_here().get(w)))
     {
         let k = heatsync_core::law::key_of(e);
         if !keys.contains(&k) {
