@@ -1,6 +1,6 @@
 //! copy name / copy link from the message cursor (desktop: app/clip.rs): `Y` copies the
 //! sender's name, `L` the line's public log link (`heatsync.org/search/logs/…`, the room, the
-//! line's id and its own utc day). a line with no archive page (an event, a youtube video
+//! line's id and its own utc day); on a feed post, the post's own page (`heatsync.org/thread/…`). a line with no archive page (an event, a youtube video
 //! room, no id yet) says so and copies nothing. the clipboard is the one `y` uses: wl-copy,
 //! xclip, else OSC 52.
 
@@ -96,10 +96,34 @@ pub(crate) fn name(app: &mut App) {
     }
 }
 
-/// the line under the cursor's link, in the tab's room for that line's platform.
+/// a feed post's own page (`/thread/<id>`, the site's and the extension's share link), if the row is a post
+/// that can be linked: one with its id, not removed. None on anything else.
+pub(crate) fn post_link(m: &Message) -> Option<String> {
+    let post = m.tags.iter().any(|t| {
+        matches!(
+            t.kind,
+            heatsync_core::TagKind::Op
+                | heatsync_core::TagKind::ThreadOp
+                | heatsync_core::TagKind::Reply
+        )
+    });
+    let id = m.id.as_deref()?;
+    let ok = (1..=12).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric());
+    (post && ok && m.gone.is_none() && m.note.is_none()).then(|| {
+        let id = id.to_ascii_lowercase();
+        let id = id.trim_start_matches('0');
+        format!("{PUBLIC}/thread/{}", if id.is_empty() { "0" } else { id })
+    })
+}
+
+/// the line under the cursor's link: a post's own page, or a chat line's log link in the tab's room for
+/// that line's platform.
 pub(crate) fn line_link(app: &App) -> Option<String> {
     let ch = app.channels.get(app.focus)?;
     let m = crate::input::cursor_line(app)?;
+    if let Some(url) = post_link(m) {
+        return Some(url);
+    }
     let room = if m.extra.channel.is_empty() {
         ch.subs().find(|(p, _)| *p == m.platform)?.1
     } else {
@@ -123,7 +147,7 @@ pub(crate) fn put_card_link(app: &mut App) {
     }
 }
 
-/// `L`: the line's log link, or a word on why there is none.
+/// `L`: the line's link (a post's own page, a chat line's log link), or a word on why there is none.
 pub(crate) fn link_key(app: &mut App) {
     if crate::input::cursor_line(app).is_none() {
         return;
