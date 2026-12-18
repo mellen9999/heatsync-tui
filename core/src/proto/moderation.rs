@@ -57,6 +57,7 @@ pub(super) fn clearchat_event(v: &Value) -> Event {
         field(v, "channel"),
         field(m, "targetUsername"),
         m.get("banDuration").and_then(Value::as_u64),
+        String::new(),
     )
 }
 
@@ -76,7 +77,8 @@ pub(super) fn kick_moderation_event(v: &Value) -> Event {
                 .then(|| v.get("durationSec").and_then(Value::as_u64))
                 .flatten()
                 .filter(|&s| s > 0);
-            removal(Platform::Kick, channel, who, secs)
+            // kick says who did it; twitch's clearchat does not
+            removal(Platform::Kick, channel, who, secs, field(v, "moderator"))
         }
         _ => Event::Ignore,
     }
@@ -84,7 +86,13 @@ pub(super) fn kick_moderation_event(v: &Value) -> Event {
 
 /// a person removed (timed out for `secs`, or banned), or the whole chat
 /// cleared when no one is named: a mod-log note, and the lines struck through.
-fn removal(platform: Platform, channel: String, target: String, secs: Option<u64>) -> Event {
+fn removal(
+    platform: Platform,
+    channel: String,
+    target: String,
+    secs: Option<u64>,
+    by: String,
+) -> Event {
     let (label, t) = if target.is_empty() {
         (tr("proto.cleared").to_string(), Target::All)
     } else {
@@ -93,6 +101,13 @@ fn removal(platform: Platform, channel: String, target: String, secs: Option<u64
             None => tr("proto.banned").to_string(),
         };
         (label, Target::User(target.clone()))
+    };
+    // the mod-log row says who did it when the platform did ("timed out 10m by name"); the struck tag
+    // on the person's own lines stays the short word
+    let said = match (by.is_empty(), secs) {
+        (true, _) => label.clone(),
+        (false, Some(s)) => trf("proto.timed_out_by", &[("dur", &fmt_secs(s)), ("by", &by)]),
+        (false, None) => trf("proto.banned_by", &[("by", &by)]),
     };
     let mut line = note_line(
         platform,
@@ -103,7 +118,7 @@ fn removal(platform: Platform, channel: String, target: String, secs: Option<u64
         if matches!(t, Target::All) {
             tr("proto.chat_cleared").into()
         } else {
-            label.clone()
+            said.clone()
         },
         String::new(),
     );
@@ -111,7 +126,7 @@ fn removal(platform: Platform, channel: String, target: String, secs: Option<u64
     if let (Some(l), Target::User(who)) = (line.as_mut(), &t) {
         l.extra.run = Some(Box::new(crate::runs::Run::new(
             who,
-            &format!("{who} {label}"),
+            &format!("{who} {said}"),
             secs.is_none(),
         )));
     }

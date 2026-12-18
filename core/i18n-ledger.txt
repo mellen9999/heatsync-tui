@@ -523,6 +523,7 @@ pred.vs	5649e4ce	20645d83
 pred.winner	e7c959eb	0ada666e
 proto.announced	4ff7bc0a	336c8660
 proto.banned	2f6ba539	f305899f
+proto.banned_by	0fc238f1	f31c9c5d
 proto.became_member	d9e14be1	b4a9b9a0
 proto.chat_cleared	76a1f987	dea4d3a9
 proto.cheered	1e99fc2f	06568c5e
@@ -557,6 +558,7 @@ proto.supersticker	30ca5193	dc13a8c4
 proto.supersticker_amount	c1d835d5	36a03630
 proto.switched_to	c1fb8505	1837beef
 proto.timed_out	38808277	c2a2bbb9
+proto.timed_out_by	f5a80b3b	4b1b804b
 proto.went_live	7559e1eb	56988e94
 proto.went_live_game	eac16669	6eb66d10
 proto.went_offline	63820934	0da08440
