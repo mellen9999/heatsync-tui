@@ -1008,6 +1008,10 @@ fn trim_hints(mut spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
 /// cells of what comes before the cursor kept in view when the composer text follows it.
 const LEFT_OF_CURSOR: usize = 4;
 
+/// cells a reply or hint after the draft is always given (its gap and first words): a draft that would
+/// leave less moves over for them.
+const TAIL_FIRST_WORDS: usize = 24;
+
 /// the composer line scrolled so the cursor cell stays on screen. a draft that runs past the edge shows
 /// its end; with the cursor moved back into it the end stays put until the cursor would leave the left
 /// side, then the text follows it, a few cells of what comes before kept in view. cells come off the
@@ -1279,6 +1283,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         }
         let body_from = spans.len();
         let mut cursor_at = None;
+        let mut tail: Option<(String, Style)> = None;
         // the warning stands in for an empty line only — whatever is typed
         // (a /join, a /w) always stays visible.
         if readonly && app.line.text().is_empty() {
@@ -1314,8 +1319,8 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             }
             // a command's reply (usage, "not open: x") has to be visible from
             // the composer — that is where the command was typed.
-            if let Some(msg) = &app.status {
-                spans.push(Span::styled(format!("   {msg}"), palette::WARN));
+            tail = if let Some(msg) = &app.status {
+                Some((format!("   {msg}"), palette::WARN))
             } else if app.line.is_empty() && !normal {
                 let hint = match ch.kind {
                     TabKind::Feed => tr("draw.hint_feed"),
@@ -1325,18 +1330,32 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                     TabKind::Channel if ch.merged() => tr("draw.hint_merged"),
                     TabKind::Channel => tr("draw.hint_channel"),
                 };
-                spans.push(Span::styled(format!("   {hint}"), palette::DIM));
+                Some((format!("   {hint}"), palette::DIM))
             } else if normal {
-                spans.push(Span::styled(
-                    format!("   {}", tr("draw.normal_hint")),
-                    palette::DIM,
-                ));
-            }
+                Some((format!("   {}", tr("draw.normal_hint")), palette::DIM))
+            } else {
+                None
+            };
         }
-        let spans = match cursor_at {
-            Some(c) => keep_cursor(spans, body_from, c, area.width),
+        // the draft keeps its place: a reply or a hint that appears takes the room the draft leaves, and
+        // only when that is less than its first words does the draft move over for it
+        let reserve = tail
+            .as_ref()
+            .map_or(0, |(t, _)| t.width().min(TAIL_FIRST_WORDS));
+        let mut spans = match cursor_at {
+            Some(c) => keep_cursor(
+                spans,
+                body_from,
+                c,
+                area.width.saturating_sub(reserve as u16),
+            ),
             None => spans,
         };
+        if let Some((t, style)) = tail {
+            let room =
+                (area.width as usize).saturating_sub(spans.iter().map(|s| s.content.width()).sum());
+            spans.push(Span::styled(crate::picker::clip(&t, room), style));
+        }
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
     }
