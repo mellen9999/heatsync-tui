@@ -35,6 +35,7 @@ pub mod intern;
 pub mod iso;
 pub mod key;
 pub mod kickleg;
+pub mod kickwhy;
 pub mod law;
 pub mod layout;
 #[cfg(test)]

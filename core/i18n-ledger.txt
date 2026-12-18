@@ -291,6 +291,8 @@ input.hide_events_moved_one	3c15415a	35a1d4f7
 input.hide_events_no_row	8714959b	c9e14bd0
 input.hide_events_not_yet	fda96cb7	cd69dc72
 input.hide_events_undone	600b3a54	47527033
+input.kick_down	890b9301	6040f6d8
+input.kick_links_off	45b4280a	80f5031b
 input.kick_maybe_sent	6b5ed0d8	7187439d
 input.kick_not_sent	6bf01afc	f48feb7c
 input.main_connecting	5bd98b8c	89cc04b8

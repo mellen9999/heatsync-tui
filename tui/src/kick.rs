@@ -10,6 +10,7 @@ use std::thread;
 use std::time::Duration;
 
 use heatsync_core::i18n::tr;
+use heatsync_core::kickwhy::{self, Why};
 use heatsync_core::Platform;
 use serde_json::{json, Value};
 
@@ -44,7 +45,10 @@ fn agent() -> ureq::Agent {
 enum Fail {
     /// 401: kick does not accept this token (any more).
     Refused,
-    /// anything else: a refusal of the line itself, a hiccup, kick down.
+    /// kick said why: a room rule (banned, followers-only, subscribers-only, links), too fast, no permission
+    /// or down (core/kickwhy.rs). the person is told that.
+    Rule(Why),
+    /// anything else: a refusal of the line itself kick gave no reason for, a hiccup.
     Other,
     /// the line went out and no answer came back (a timeout, a connection cut): kick may have taken it.
     Maybe,
@@ -118,6 +122,7 @@ fn run(src: Arc<Source>, rx: Receiver<Send>, notes: Sender<Note>) {
                     held: false,
                 });
             }
+            Err(Fail::Rule(why)) => say(&notes, &slug, why.text()),
             Err(_) => say(&notes, &slug, tr("input.kick_not_sent")),
         }
     }
@@ -172,24 +177,31 @@ fn post(token: &str, id: u64, text: &str, reply: Option<&str>) -> Result<(), Fai
             }
         })?;
     let status = r.status().as_u16();
-    // kick says in its own answer whether it took the line (small: a long one is not kick's)
+    // kick says in its own answer whether it took the line, and why not (small: a long one is not kick's)
     let said = r
         .body_mut()
         .with_config()
         .limit(64 * 1024)
-        .read_json::<Value>()
-        .unwrap_or(Value::Null);
+        .read_to_string()
+        .unwrap_or_default();
     landed(status, &said)
 }
 
 /// a 2xx that kick answers with `data.is_sent: false` is a line it did not take (filtered, muted, slow
-/// mode): not sent, however well the request went. no word on it is a line taken.
-fn landed(status: u16, said: &Value) -> Result<(), Fail> {
-    if let Some(f) = classify(status) {
-        return Err(f);
+/// mode): not sent, however well the request went. no word on it is a line taken. a refusal carries
+/// kick's reason when its body or its status gives one.
+fn landed(status: u16, said: &str) -> Result<(), Fail> {
+    let why = |status| kickwhy::of(status, said).map_or(Fail::Other, Fail::Rule);
+    match classify(status) {
+        Some(Fail::Refused) => return Err(Fail::Refused),
+        Some(_) => return Err(why(status)),
+        None => {}
     }
-    match said.pointer("/data/is_sent").and_then(Value::as_bool) {
-        Some(false) => Err(Fail::Other),
+    let sent = serde_json::from_str::<Value>(said)
+        .ok()
+        .and_then(|v| v.pointer("/data/is_sent").and_then(Value::as_bool));
+    match sent {
+        Some(false) => Err(why(status)),
         _ => Ok(()),
     }
 }
@@ -225,27 +237,59 @@ mod tests {
     }
     #[test]
     fn kick_saying_it_did_not_take_the_line_is_a_line_that_never_landed() {
-        let said = |s: &str| serde_json::from_str::<Value>(s).unwrap();
         assert_eq!(
             landed(
                 200,
-                &said(r#"{"data":{"is_sent":true,"message_id":"m1"},"message":"OK"}"#)
+                r#"{"data":{"is_sent":true,"message_id":"m1"},"message":"OK"}"#
             ),
             Ok(())
         );
         assert_eq!(
             landed(
                 200,
-                &said(r#"{"data":{"is_sent":false,"message_id":""},"message":"OK"}"#)
+                r#"{"data":{"is_sent":false,"message_id":""},"message":"OK"}"#
             ),
             Err(Fail::Other)
         );
         // an answer that says nothing about it, or none, is a line taken
-        assert_eq!(landed(200, &said(r#"{"message":"OK"}"#)), Ok(()));
-        assert_eq!(landed(204, &Value::Null), Ok(()));
+        assert_eq!(landed(200, r#"{"message":"OK"}"#), Ok(()));
+        assert_eq!(landed(204, ""), Ok(()));
         // and a refusal is still a refusal
-        assert_eq!(landed(401, &Value::Null), Err(Fail::Refused));
-        assert_eq!(landed(429, &Value::Null), Err(Fail::Other));
+        assert_eq!(landed(401, ""), Err(Fail::Refused));
+        assert_eq!(landed(400, ""), Err(Fail::Other));
+    }
+    #[test]
+    fn a_refusal_tells_the_person_why_kick_gave() {
+        let msg = |m: &str| format!(r#"{{"message":"{m}"}}"#);
+        assert_eq!(
+            landed(400, &msg("you are banned")),
+            Err(Fail::Rule(Why::Banned))
+        );
+        assert_eq!(
+            landed(403, &msg("followers only")),
+            Err(Fail::Rule(Why::Followers))
+        );
+        assert_eq!(
+            landed(400, &msg("subscribers only")),
+            Err(Fail::Rule(Why::Subs))
+        );
+        assert_eq!(landed(400, &msg("no links")), Err(Fail::Rule(Why::Links)));
+        // the status alone: too fast, no permission, kick down
+        assert_eq!(landed(429, ""), Err(Fail::Rule(Why::Rate)));
+        assert_eq!(landed(403, "{}"), Err(Fail::Rule(Why::Scope)));
+        assert_eq!(landed(502, "<html>"), Err(Fail::Rule(Why::Down)));
+        // a line kick accepted and did not deliver can name its reason too
+        assert_eq!(
+            landed(
+                200,
+                r#"{"data":{"is_sent":false},"message":"you are banned"}"#
+            ),
+            Err(Fail::Rule(Why::Banned))
+        );
+        // words it does not give are not guessed
+        assert_eq!(landed(400, &msg("bad request")), Err(Fail::Other));
+        // a token kick turns down stays a renewal, whatever the body says
+        assert_eq!(landed(401, &msg("you are banned")), Err(Fail::Refused));
     }
     #[test]
     fn only_a_request_that_never_left_is_known_not_to_have_been_sent() {

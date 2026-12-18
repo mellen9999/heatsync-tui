@@ -809,7 +809,13 @@ impl Client {
         ) {
             Ok((200, _)) => (Ok(()), false),
             Ok((st, v)) => (
-                Err(scope_note(&v, "chat").unwrap_or_else(|| explain(st, &v, &self.base))),
+                Err(scope_note(&v, "chat")
+                    .or_else(|| {
+                        (platform == Platform::Kick)
+                            .then(|| kick_turned_down(&v))
+                            .flatten()
+                    })
+                    .unwrap_or_else(|| explain(st, &v, &self.base))),
                 needs_link(&v),
             ),
             Err(e) => (Err(e), false),
@@ -990,6 +996,20 @@ pub(crate) fn scope_note(v: &Value, what: &str) -> Option<String> {
     .then(|| match what {
         "mod" => tr("hsauth.scope_mod").to_string(),
         _ => tr("hsauth.scope_chat").to_string(),
+    })
+}
+
+/// heatsync passes kick's own refusal of a line along (`rejected`, its body in `error`, often cut): the
+/// room's rule in plain words when kick named one, else the one line every kick send says (never kick's
+/// raw body).
+fn kick_turned_down(v: &Value) -> Option<String> {
+    if v.get("error_code").and_then(Value::as_str) != Some("rejected") {
+        return None;
+    }
+    let said = v.get("error").and_then(Value::as_str).unwrap_or("");
+    Some(match heatsync_core::kickwhy::from_body(said) {
+        Some(why) => why.text().into(),
+        None => tr("input.kick_not_sent").into(),
     })
 }
 
@@ -1647,6 +1667,34 @@ mod tests {
             ]
         );
         assert!(my_names(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn a_kick_line_turned_down_says_the_rule_not_kicks_raw_body() {
+        let said = |e: &str| json!({"error_code": "rejected", "error": e});
+        assert_eq!(
+            kick_turned_down(&said(r#"{"message":"You are banned from this channel"}"#)).as_deref(),
+            Some(tr("input.notice_msg_banned"))
+        );
+        // cut mid-json by the server's 200 chars: still a lock
+        assert_eq!(
+            kick_turned_down(&said(
+                r#"{"data":{},"message":"followers only chat is on and th"#
+            ))
+            .as_deref(),
+            Some(tr("input.notice_msg_followersonly"))
+        );
+        // no reason kick gave: the one line, never the body
+        assert_eq!(
+            kick_turned_down(&said(r#"{"message":"bad request"}"#)).as_deref(),
+            Some(tr("input.kick_not_sent"))
+        );
+        // other codes keep their own words (link, scope, too fast …)
+        assert_eq!(
+            kick_turned_down(&json!({"error_code": "rate_limited"})),
+            None
+        );
+        assert_eq!(kick_turned_down(&json!({"error": "x"})), None);
     }
 
     #[test]
