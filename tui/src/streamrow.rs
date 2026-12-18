@@ -216,6 +216,7 @@ pub(crate) fn replay(app: &mut App, events: &[(ChatLine, u64)], now_secs: u64) {
         let ts = (at_ms / 1000).min(now_secs);
         let m = message(l.clone(), ts);
         if l.stream.is_none()
+            || !app.events.shows(l.extra.event)
             || !is_row(&m)
             || !StreamEvents::replay_keeps(l, Some(now_ms.saturating_sub(*at_ms)))
         {
@@ -282,6 +283,7 @@ pub(crate) fn start_row(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use heatsync_core::events::Switch;
     use heatsync_core::proto::{parse, Event};
     use heatsync_core::Unread;
 
@@ -323,6 +325,79 @@ mod tests {
         let off = r#"{"type":"follow:stream:offline","platform":"twitch","channel":"cyr"}"#;
         crate::feed::route(&mut app, chat_line(off), 2);
         assert!(rung(&mut app).is_empty(), "going offline is quiet");
+    }
+
+    const RAID: &str =
+        r#"{"type":"stream:raid","platform":"twitch","channel":"xqc","target":"b","viewers":5}"#;
+    const REDEEM: &str = r#"{"type":"stream:redeem","platform":"twitch","channel":"xqc","user":"u","title":"hydrate","cost":5}"#;
+    const KICK_SUB: &str = r#"{"type":"kick-sub-event","channel":"kripp","username":"amy","eventType":"new","message":"amy subscribed"}"#;
+    const SPIKE: &str =
+        r#"{"type":"moment:spike","platform":"twitch","channel":"xqc","rate":50,"baseline":10}"#;
+    const OFFLINE: &str = r#"{"type":"stream:offline","platform":"twitch","channel":"xqc"}"#;
+    const ONLINE: &str =
+        r#"{"type":"stream:online","platform":"twitch","channel":"xqc","game":"Doom"}"#;
+    const SWITCHED: &str =
+        r#"{"type":"stream:update","platform":"twitch","channel":"xqc","game":"B","prevGame":"A"}"#;
+
+    fn shown(app: &mut App, raw: &str) -> usize {
+        crate::feed::route(app, chat_line(raw), 0).len()
+    }
+
+    #[test]
+    fn each_event_answers_to_its_own_switch_with_the_sites_defaults() {
+        let mut app = crate::special::tests::app();
+        // the site ships offline and redeems off, the rest on
+        assert_eq!(
+            [OFFLINE, REDEEM, RAID, KICK_SUB, SPIKE, SWITCHED, ONLINE].map(|r| shown(&mut app, r)),
+            [0, 0, 1, 1, 1, 1, 1]
+        );
+        for (raw, sw) in [
+            (OFFLINE, Switch::Offline),
+            (REDEEM, Switch::Redeem),
+            (RAID, Switch::Raid),
+            (KICK_SUB, Switch::Sub),
+            (SPIKE, Switch::Spike),
+        ] {
+            // a fresh app each time: the guards' 60s dedupe would hide a repeat
+            let mut app = crate::special::tests::app();
+            let on = app.events.get(sw);
+            app.events.set(sw, !on);
+            assert_eq!(shown(&mut app, raw), usize::from(!on), "{sw:?} flipped");
+        }
+    }
+
+    #[test]
+    fn a_go_live_that_is_not_drawn_still_swallows_its_switched_to_twin() {
+        let mut app = crate::special::tests::app();
+        app.events.set(Switch::Online, false);
+        assert_eq!(shown(&mut app, ONLINE), 0, "the go-live row is off");
+        let twin = r#"{"type":"stream:update","platform":"twitch","channel":"xqc","game":"Doom"}"#;
+        assert_eq!(shown(&mut app, twin), 0, "held for its go-live");
+        assert!(
+            app.streams.tick(10_000).is_empty(),
+            "the twin was swallowed with it, not released later"
+        );
+    }
+
+    #[test]
+    fn a_switched_off_event_is_left_out_of_history_too() {
+        let mut app = crate::special::tests::app();
+        let h = hist(&[(
+            r#"{"type":"follow:stream:offline","platform":"twitch","channel":"xqc"}"#,
+            (NOW - 5) * 1000,
+        )]);
+        replay(&mut app, &h, NOW);
+        assert!(app.channels.iter().all(|c| c.messages.is_empty()), "off");
+        app.events.set(Switch::Offline, true);
+        replay(&mut app, &h, NOW);
+        assert_eq!(app.channels[0].messages.len(), 1, "on");
+        // the mentions tab's own replay obeys the same switches
+        let mut app = crate::special::tests::app();
+        crate::special::follow_history(&mut app, h.clone());
+        assert!(app.special.follow.timeline(std::iter::empty()).is_empty());
+        app.events.set(Switch::Offline, true);
+        crate::special::follow_history(&mut app, h);
+        assert_eq!(app.special.follow.timeline(std::iter::empty()).len(), 1);
     }
 
     #[test]
@@ -499,6 +574,7 @@ mod tests {
     #[test]
     fn history_replays_switched_and_offline_under_15_min_never_online() {
         let mut app = crate::special::tests::app();
+        app.events.set(Switch::Offline, true);
         crate::special::add(&mut app, TabKind::Mentions);
         let ev = |ty: &str, extra: &str| {
             format!(
@@ -559,6 +635,7 @@ mod tests {
     #[test]
     fn a_followed_channel_with_a_tab_replays_only_there() {
         let mut app = crate::special::tests::app();
+        app.events.set(Switch::Offline, true);
         let h = hist(&[(
             r#"{"type":"follow:stream:offline","platform":"twitch","channel":"xqc"}"#,
             (NOW - 5) * 1000,
@@ -571,6 +648,7 @@ mod tests {
     #[test]
     fn a_followed_row_lands_in_every_room_tab_quietly_and_keeps_its_flash() {
         let mut app = crate::special::tests::app();
+        app.events.set(Switch::Offline, true);
         crate::special::add(&mut app, TabKind::Mentions);
         let l = chat_line(
             r##"{"type":"follow:stream:online","platform":"twitch","channel":"cyr","game":"Doom","color":"#ff00aa","userId":"55"}"##,

@@ -225,6 +225,8 @@ pub(crate) struct App {
     pub(crate) mouse_pref: bool,
     /// stream-event pairing + anti-wall guards, between the feed and the tabs.
     pub(crate) streams: StreamEvents,
+    /// which stream events draw a row (`event_*` in the config).
+    pub(crate) events: heatsync_core::events::Switches,
     /// colours + paint ids chat showed for each login, for the stream rows.
     pub(crate) seen: crate::streamrow::Seen,
     /// last-seen room modes per channel, for `slow mode 30s`-style notes.

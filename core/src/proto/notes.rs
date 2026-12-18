@@ -2,8 +2,10 @@
 
 use super::line::{color_of, field, refs_from, shared_of, str_or_num};
 use super::moderation::id_of;
+use super::stream::held_by;
 use super::{ChatLine, Event};
 use crate::emote;
+use crate::events::Switch;
 use crate::i18n::{tr, trf};
 use crate::{Extra, Note, NoteKind, Platform, Tint};
 use serde_json::Value;
@@ -197,6 +199,7 @@ pub(super) fn kick_sub_line(v: &Value) -> Option<ChatLine> {
         what,
         String::new(),
     )
+    .map(|l| held_by(l, Switch::Sub))
 }
 
 /// kick "kicks" gifted (kick's bits) → cheer with the user's message.
@@ -220,4 +223,5 @@ pub(super) fn kick_kicks_line(v: &Value) -> Option<ChatLine> {
         what,
         field(v, "message"),
     )
+    .map(|l| held_by(l, Switch::Sub))
 }

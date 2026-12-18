@@ -632,6 +632,12 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
     for l in &out {
         special::went_live(app, l);
     }
+    // a switched-off event still went through the guards above (a go-live that is not drawn still
+    // swallows its "switched to" twin), and it is gone here
+    let out: Vec<ChatLine> = out
+        .into_iter()
+        .filter(|l| app.events.shows(l.extra.event))
+        .collect();
     if follow {
         for l in &out {
             if let Some(n) = &l.note {
@@ -780,7 +786,9 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     // first-game updates whose wait for a go-live ran out.
     for l in app.streams.tick(now) {
         got = true;
-        deliver(app, l, now);
+        if app.events.shows(l.extra.event) {
+            deliver(app, l, now);
+        }
     }
     for ev in specials {
         special::event(app, ev);

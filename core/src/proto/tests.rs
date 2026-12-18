@@ -2257,3 +2257,61 @@ fn the_tab_list_is_bounded_and_a_pull_frame_asks_for_an_answer_only_when_told() 
         r#"{"answer":false,"type":"multichat:pull"}"#
     );
 }
+
+#[test]
+fn every_stream_frame_names_the_switch_that_holds_it_and_chat_names_none() {
+    use crate::events::Switch;
+    let held = |raw: &str| match parse(raw) {
+        Event::Chat(l) => l.extra.event,
+        e => panic!("{e:?}"),
+    };
+    for (raw, sw) in [
+        (
+            r#"{"type":"stream:online","platform":"twitch","channel":"c","game":"g"}"#,
+            Some(Switch::Online),
+        ),
+        (
+            r#"{"type":"follow:stream:online","platform":"kick","channel":"c"}"#,
+            Some(Switch::Online),
+        ),
+        (
+            r#"{"type":"stream:offline","platform":"twitch","channel":"c"}"#,
+            Some(Switch::Offline),
+        ),
+        (
+            r#"{"type":"stream:update","platform":"twitch","channel":"c","game":"b","prevGame":"a"}"#,
+            Some(Switch::Game),
+        ),
+        (
+            r#"{"type":"stream:raid","platform":"twitch","channel":"c","target":"t"}"#,
+            Some(Switch::Raid),
+        ),
+        (
+            r#"{"type":"stream:redeem","platform":"twitch","channel":"c","user":"u","title":"t"}"#,
+            Some(Switch::Redeem),
+        ),
+        (
+            r#"{"type":"moment:spike","platform":"twitch","channel":"c","rate":9}"#,
+            Some(Switch::Spike),
+        ),
+        (
+            r#"{"type":"kick-sub-event","channel":"c","username":"u","eventType":"new","message":"u subscribed"}"#,
+            Some(Switch::Sub),
+        ),
+        (
+            r#"{"type":"kick-kicks-event","channel":"c","username":"u","amount":5}"#,
+            Some(Switch::Sub),
+        ),
+        // no switch holds these: the site draws them as chat
+        (
+            r#"{"type":"stream:hype-start","platform":"twitch","channel":"c","level":1}"#,
+            None,
+        ),
+        (
+            r#"{"type":"kick-chat-message","data":{"channel":"c","username":"u","content":"hi","id":"1"}}"#,
+            None,
+        ),
+    ] {
+        assert_eq!(held(raw), sw, "{raw}");
+    }
+}

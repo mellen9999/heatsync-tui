@@ -120,6 +120,9 @@ pub struct Config {
     pub mention_notify: bool,
     /// a channel going live rings, flashes and notifies like a ping (`live_alert=off`; on by default).
     pub live_alert: bool,
+    /// which stream events draw a row (`event_online`, `event_offline`, `event_game`, `event_raid`,
+    /// `event_sub`, `event_redeem`, `event_spike`; the site's defaults, so only a word that differs is written).
+    pub events: heatsync_core::events::Switches,
     /// streamer mode (`streamer=on`; off by default, this machine only).
     pub streamer: bool,
     /// tabs whose pings are muted (`quiet_tabs=twitch:a,kick:b`; a merged tab is every source joined with `+`).
@@ -398,6 +401,13 @@ pub(crate) fn save_failed(file: &str, e: &std::io::Error) {
 }
 
 /// `on` / `off` (or `true` / `false`, `1` / `0`); anything else is no answer.
+/// `event_<name>=on|off`: one stream-event switch; a word that is not on or off leaves it as it was.
+fn set_event(cfg: &mut Config, name: &str, v: &str) {
+    if let (Some(sw), Some(on)) = (heatsync_core::events::Switch::parse(name), flag(v)) {
+        cfg.events.set(sw, on);
+    }
+}
+
 pub(crate) fn flag(v: &str) -> Option<bool> {
     match v.trim() {
         "on" | "true" | "1" => Some(true),
@@ -671,6 +681,7 @@ pub(crate) fn parse(text: &str) -> Config {
         mention_title: true,
         mention_notify: false,
         live_alert: true,
+        events: Default::default(),
         streamer: false,
         quiet_tabs: Vec::new(),
         channels: Vec::new(),
@@ -741,6 +752,13 @@ pub(crate) fn parse(text: &str) -> Config {
                 }
                 "mention_title" => cfg.mention_title = flag(v).unwrap_or(cfg.mention_title),
                 "mention_notify" => cfg.mention_notify = flag(v).unwrap_or(cfg.mention_notify),
+                "event_online" => set_event(&mut cfg, "online", v),
+                "event_offline" => set_event(&mut cfg, "offline", v),
+                "event_game" => set_event(&mut cfg, "game", v),
+                "event_raid" => set_event(&mut cfg, "raid", v),
+                "event_sub" => set_event(&mut cfg, "sub", v),
+                "event_redeem" => set_event(&mut cfg, "redeem", v),
+                "event_spike" => set_event(&mut cfg, "spike", v),
                 "live_alert" => cfg.live_alert = flag(v).unwrap_or(cfg.live_alert),
                 "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
                 "quiet_tabs" => cfg.quiet_tabs = parse_quiet(v),
@@ -1011,6 +1029,13 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.live_alert {
         out.push_str("live_alert=off\n");
+    }
+    let dflt = heatsync_core::events::Switches::default();
+    for sw in heatsync_core::events::ALL {
+        if cfg.events.get(sw) != dflt.get(sw) {
+            let word = if cfg.events.get(sw) { "on" } else { "off" };
+            out.push_str(&format!("event_{}={word}\n", sw.name()));
+        }
     }
     if cfg.streamer {
         out.push_str("streamer=on\n");
@@ -1497,6 +1522,27 @@ mod tests {
         );
         assert!(!render(&parse("")).contains("live_alert"));
         assert!(render(&parse("live_alert=off\n")).contains("live_alert=off\n"));
+    }
+
+    #[test]
+    fn the_event_switches_default_to_the_sites_and_only_a_word_that_differs_is_written() {
+        use heatsync_core::events::Switch;
+        let d = parse("");
+        assert_eq!(d.events, Default::default());
+        assert!(d.events.get(Switch::Online) && !d.events.get(Switch::Offline));
+        assert!(!render(&d).contains("event_"), "defaults write nothing");
+        let c = parse("event_offline=on\nevent_raid=off\nevent_redeem=maybe\nevent_hype=on\n");
+        assert!(c.events.get(Switch::Offline) && !c.events.get(Switch::Raid));
+        assert!(
+            !c.events.get(Switch::Redeem),
+            "a bad word keeps the default"
+        );
+        let out = render(&c);
+        assert!(out.contains("event_offline=on\n") && out.contains("event_raid=off\n"));
+        assert!(!out.contains("event_redeem") && !out.contains("event_online"));
+        assert_eq!(parse(&out).events, c.events, "it reads back as written");
+        let edited = edit_in_place("# mine\nzebra=on\n", &parse("zebra=on\nevent_raid=off\n"));
+        assert_eq!(edited, "# mine\nzebra=on\nevent_raid=off\n");
     }
 
     #[test]

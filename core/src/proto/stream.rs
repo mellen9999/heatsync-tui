@@ -4,6 +4,7 @@ use super::line::{color_of, color_str, field, platform_of, stream_uid};
 use super::notes::note_line;
 use super::{ChatLine, Event, RoomState, StreamEv, StreamKind};
 use crate::emote;
+use crate::events::Switch;
 use crate::i18n::{tr, trf};
 use crate::{NoteKind, Pin, Platform};
 use serde_json::Value;
@@ -62,6 +63,12 @@ pub(super) fn roomstate_event(v: &Value) -> Event {
             subs_only: flag("subsOnly"),
         },
     )
+}
+
+/// the line, held by the stream-event switch `s`.
+pub(super) fn held_by(mut l: ChatLine, s: Switch) -> ChatLine {
+    l.extra.event = Some(s);
+    l
 }
 
 fn stream_ev(kind: StreamKind, game: String, prev_game: String, follow: bool) -> StreamEv {
@@ -192,6 +199,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 field(v, "title"),
             )?;
             l.uid = uid;
+            l.extra.event = Some(Switch::Online);
             l.stream = Some(stream_ev(StreamKind::Online, game, String::new(), follow));
             Some(l)
         }
@@ -206,6 +214,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 String::new(),
             )?;
             l.uid = uid;
+            l.extra.event = Some(Switch::Offline);
             l.stream = Some(stream_ev(
                 StreamKind::Offline,
                 String::new(),
@@ -231,6 +240,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 String::new(),
             )?;
             l.uid = uid;
+            l.extra.event = Some(Switch::Game);
             l.stream = Some(stream_ev(StreamKind::Update, game, prev, follow));
             Some(l)
         }
@@ -257,6 +267,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 what,
                 String::new(),
             )
+            .map(|l| held_by(l, Switch::Raid))
         }
         "stream:redeem" => {
             let title = field(v, "title");
@@ -278,6 +289,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 what,
                 String::new(),
             )
+            .map(|l| held_by(l, Switch::Redeem))
         }
         "stream:hype-start" => note_line(
             platform,
@@ -326,6 +338,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 what,
                 String::new(),
             )
+            .map(|l| held_by(l, Switch::Spike))
         }
         _ => None,
     }

@@ -23,6 +23,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
     app.alerts.live = cfg.live_alert;
     app.special.tabs.on = cfg.account_tabs;
+    app.events = cfg.events;
     app.alerts.streamer = cfg.streamer;
     app.alerts.quiet = cfg.quiet_tabs.iter().cloned().collect();
     app.filters = cfg.filters();

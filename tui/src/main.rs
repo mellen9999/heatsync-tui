@@ -466,6 +466,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             refresh: refresh::State::new(),
             pick_cache: picker::Cache(None),
             streams: StreamEvents::new(),
+            events: Default::default(),
             seen: Default::default(),
             rooms: RoomModes::new(),
             pick_tx,
@@ -796,6 +797,7 @@ fn build_live(
         refresh: refresh::State::new(),
         pick_cache: picker::Cache(None),
         streams: StreamEvents::new(),
+        events: Default::default(),
         seen: Default::default(),
         rooms: RoomModes::new(),
         pick_tx,
@@ -875,6 +877,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         mention_notify: app.alerts.notify,
         live_alert: app.alerts.live,
         account_tabs: app.special.tabs.on,
+        events: app.events,
         streamer: app.alerts.streamer,
         quiet_tabs: {
             let mut q: Vec<String> = app.alerts.quiet.iter().cloned().collect();
