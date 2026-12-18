@@ -483,6 +483,25 @@ impl Rules {
         self.find(key).map(|i| self.list.remove(i)).is_some()
     }
 
+    /// a hit also lands in the mentions tab (the desktop's `/rule notify`). a highlight only: a hide has no
+    /// line to ring for. Err = the locale key of why not.
+    pub fn set_notify(&mut self, key: &str, on: bool) -> Result<(), &'static str> {
+        let i = self.find(key).ok_or("rule.no_such")?;
+        let r = &mut self.list[i];
+        if r.raw.get("action").and_then(Value::as_str) != Some("highlight") {
+            return Err("rule.notify_hide");
+        }
+        if let Some(o) = r.raw.as_object_mut() {
+            if on {
+                o.insert("notify".into(), json!(true));
+            } else {
+                o.remove("notify");
+            }
+        }
+        r.c = compile(&r.raw);
+        Ok(())
+    }
+
     pub fn enable(&mut self, key: &str, on: bool) -> bool {
         let Some(i) = self.find(key) else {
             return false;
@@ -509,8 +528,9 @@ impl Rules {
     }
 
     /// one short line per rule: `number action [colour] phrase`, with what it is not doing said.
-    /// `off` / `other` = the words for a rule that is off / not applied here.
-    pub fn describe(&self, off: &str, other: &str) -> Vec<String> {
+    /// `off` / `other` = the words for a rule that is off / not applied here, `ping` = for one that also
+    /// lands in mentions.
+    pub fn describe(&self, off: &str, other: &str, ping: &str) -> Vec<String> {
         self.list
             .iter()
             .enumerate()
@@ -533,7 +553,11 @@ impl Rules {
                     (None, true) => format!(" ({other})"),
                 };
                 let ink = ink.map(|n| format!(" {n}")).unwrap_or_default();
-                format!("{} {}{ink} {val}{state}", i + 1, s("action"))
+                let ping = match &r.c {
+                    Some(c) if c.notify => format!(" ({ping})"),
+                    _ => String::new(),
+                };
+                format!("{} {}{ink} {val}{state}{ping}", i + 1, s("action"))
             })
             .collect()
     }
@@ -651,8 +675,8 @@ mod tests {
             r.json().contains(r#""extra":1"#),
             "a field it never reads survives"
         );
-        assert_eq!(r.describe("off", "elsewhere").len(), 4);
-        assert!(r.describe("off", "elsewhere")[3].ends_with("(elsewhere)"));
+        assert_eq!(r.describe("off", "elsewhere", "pings").len(), 4);
+        assert!(r.describe("off", "elsewhere", "pings")[3].ends_with("(elsewhere)"));
     }
 
     #[test]
@@ -680,6 +704,26 @@ mod tests {
             rule("hide", "gg", json!({"scope": "forsen"})),
         ]);
         assert_eq!(r.judge(&line("gg"), "forsen").verdict, Verdict::Hide);
+    }
+
+    #[test]
+    fn a_highlight_can_be_made_to_notify_and_a_hide_cannot() {
+        let mut r = Rules::default();
+        r.add("a".into(), "highlight", None, "gg").unwrap();
+        r.add("b".into(), "hide", None, "spoiler").unwrap();
+        assert!(!r.judge(&line("gg"), "").notify);
+        assert_eq!(r.set_notify("1", true), Ok(()));
+        assert!(r.judge(&line("gg"), "").notify);
+        assert!(r.describe("off", "x", "pings")[0].ends_with("(pings)"));
+        assert!(!r.describe("off", "x", "pings")[1].contains("pings"));
+        // the id names it too, and the switch goes back off, leaving no key behind
+        assert_eq!(r.set_notify("a", false), Ok(()));
+        assert!(!r.judge(&line("gg"), "").notify);
+        assert!(!r.json().contains("notify"));
+        // a hide has no line to ring for; a rule that is not there is not a hide
+        assert_eq!(r.set_notify("2", true), Err("rule.notify_hide"));
+        assert_eq!(r.set_notify("3", true), Err("rule.no_such"));
+        assert!(!r.json().contains("notify"));
     }
 
     #[test]
@@ -712,7 +756,7 @@ mod tests {
             "rule.usage"
         );
         assert!(r.shift("2", true));
-        assert_eq!(r.describe("off", "x")[0], "1 highlight cyan gg wp");
+        assert_eq!(r.describe("off", "x", "pings")[0], "1 highlight cyan gg wp");
         assert!(r.enable("one", false));
         assert_eq!(r.judge(&line("spoilers"), "").verdict, Verdict::Pass);
         assert!(r.enable("one", true));

@@ -21,9 +21,11 @@ fn id(app: &App) -> String {
 pub(crate) fn run(app: &mut App, cmd: RuleCmd) {
     let done = match cmd {
         RuleCmd::List => {
-            let rows = app
-                .rules
-                .describe(tr("rule.state_off"), tr("rule.state_other"));
+            let rows = app.rules.describe(
+                tr("rule.state_off"),
+                tr("rule.state_other"),
+                tr("rule.state_pings"),
+            );
             app.status = Some(if rows.is_empty() {
                 tr("rule.none").into()
             } else {
@@ -46,6 +48,18 @@ pub(crate) fn run(app: &mut App, cmd: RuleCmd) {
             app.rules.enable(&k, on),
             if on { "rule.on" } else { "rule.off" },
         ),
+        RuleCmd::Notify(k, on) => match app.rules.set_notify(&k, on) {
+            Ok(()) => tr(if on {
+                "rule.pings_on"
+            } else {
+                "rule.pings_off"
+            })
+            .into(),
+            Err(why) => {
+                app.status = Some(tr(why).into());
+                return;
+            }
+        },
         RuleCmd::Shift(k, up) => keep(
             app.rules.shift(&k, up),
             if up { "rule.up" } else { "rule.down" },
@@ -126,6 +140,37 @@ mod tests {
         rule(&mut a, "/rule del 1");
         rule(&mut a, "/rule del 1");
         assert!(a.channels[0].messages.iter().all(|m| !marked(m)));
+    }
+
+    // a word alert that pings, made in the terminal: the line lands in mentions the way a notifying rule
+    // from the account does, and the rule goes back to the account with its switch
+    #[test]
+    fn a_highlight_made_to_notify_pings_and_off_stops_it() {
+        use crate::layout::pings_me;
+        let mut a = crate::special::tests::app();
+        a.me = vec!["mellen".into()];
+        rule(&mut a, "/rule add highlight gg");
+        say(&mut a, "amy", "gg wp");
+        assert!(!pings_me(&a.channels[0].messages[0], &a.me), "a light only");
+        rule(&mut a, "/rule notify 1 on");
+        assert_eq!(a.status.as_deref(), Some(tr("rule.pings_on")));
+        assert!(
+            pings_me(&a.channels[0].messages[0], &a.me),
+            "the line on screen pings at once"
+        );
+        say(&mut a, "amy", "gg again");
+        assert!(pings_me(&a.channels[0].messages[1], &a.me));
+        assert!(a.rules.json().contains(r#""notify":true"#));
+        rule(&mut a, "/rule notify 1 off");
+        assert_eq!(a.status.as_deref(), Some(tr("rule.pings_off")));
+        assert!(!pings_me(&a.channels[0].messages[1], &a.me));
+        // a hide cannot, and a number that is not there says so; neither changes the list
+        rule(&mut a, "/rule add hide spoiler");
+        rule(&mut a, "/rule notify 2 on");
+        assert_eq!(a.status.as_deref(), Some(tr("rule.notify_hide")));
+        rule(&mut a, "/rule notify 9 on");
+        assert_eq!(a.status.as_deref(), Some(tr("rule.no_such")));
+        assert!(!a.rules.json().contains("notify"));
     }
 
     #[test]

@@ -151,6 +151,8 @@ pub enum RuleCmd {
     Del(String),
     Enable(String, bool),
     Shift(String, bool),
+    /// a highlight also lands in the mentions tab, or stops doing so.
+    Notify(String, bool),
 }
 
 /// the settings backup: read a file in (none = the one in the config folder), or write one.
@@ -294,6 +296,11 @@ fn rule(arg: Option<&str>) -> Cmd {
         "del" | "rm" | "remove" => key(&RuleCmd::Del),
         "on" => key(&|k| RuleCmd::Enable(k, true)),
         "off" => key(&|k| RuleCmd::Enable(k, false)),
+        "notify" => match tail.split_whitespace().collect::<Vec<_>>()[..] {
+            [k, "on"] => Cmd::Rule(RuleCmd::Notify(k.to_owned(), true)),
+            [k, "off"] => Cmd::Rule(RuleCmd::Notify(k.to_owned(), false)),
+            _ => usage(),
+        },
         "up" => key(&|k| RuleCmd::Shift(k, true)),
         "down" => key(&|k| RuleCmd::Shift(k, false)),
         _ => usage(),
@@ -978,6 +985,11 @@ mod tests {
         assert_eq!(r("/rule on abc"), RuleCmd::Enable("abc".into(), true));
         assert_eq!(r("/rule up 3"), RuleCmd::Shift("3".into(), true));
         assert_eq!(r("/rule down 3"), RuleCmd::Shift("3".into(), false));
+        assert_eq!(r("/rule notify 2 on"), RuleCmd::Notify("2".into(), true));
+        assert_eq!(
+            r("/rule NOTIFY abc off"),
+            RuleCmd::Notify("abc".into(), false)
+        );
         for bad in [
             "/rule add",
             "/rule add hide",
@@ -986,6 +998,10 @@ mod tests {
             "/rule del",
             "/rule del 1 2",
             "/rule frob",
+            "/rule notify",
+            "/rule notify 1",
+            "/rule notify 1 maybe",
+            "/rule notify 1 on off",
             "/rule list x",
         ] {
             assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
