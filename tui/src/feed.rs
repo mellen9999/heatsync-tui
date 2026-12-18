@@ -429,6 +429,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         filters,
         people,
         rules,
+        found,
+        feed,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -465,6 +467,19 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         refs,
         std::time::Instant::now(),
     );
+    // a cheer's words are drawn as twitch's art, once the room's art is here (the demo asks nothing)
+    let refs = if matches!(feed, crate::app::Feed::Live { .. }) {
+        let art = found.cheers.line(
+            l.platform,
+            &l.channel,
+            l.extra.bits,
+            &l.content,
+            crate::clock::now_secs(),
+        );
+        crate::cheers::dressed(refs, art)
+    } else {
+        refs
+    };
     // and the sender of a line the server knew the ticket of wears the heatsync mark
     if let Some(u) = l.uid.as_deref().filter(|_| tickets.vouches(l.extra.ticket)) {
         paints.vouch(u);

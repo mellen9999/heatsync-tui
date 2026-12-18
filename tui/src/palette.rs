@@ -124,6 +124,18 @@ pub const STRIPE: Color = Color::Rgb(STRIPE_PX[0], STRIPE_PX[1], STRIPE_PX[2]);
 pub const READ_ON_STRIPE: Color = Color::Rgb(188, 188, 188);
 
 /// twitch's brand purple — a non-ansi color (see top).
+/// a cheer's amount: one palette colour per tier (core's rungs), the line's own white under 100.
+pub fn cheer_amount(amount: u32) -> Style {
+    match heatsync_core::cheer::rung(amount) {
+        5 => WARN,
+        4 => OVER,
+        3 => Style::new().fg(Color::Cyan),
+        2 => LIVE,
+        1 => Style::new().fg(Color::Magenta),
+        _ => TEXT,
+    }
+}
+
 pub const TWITCH: Color = Color::Rgb(200, 168, 255);
 
 fn color(h: Hue) -> Color {

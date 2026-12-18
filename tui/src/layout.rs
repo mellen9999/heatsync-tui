@@ -480,9 +480,9 @@ impl Rows {
 
     /// one emote stack: reserve its cells (image or placeholder), wrapping
     /// when it doesn't fit; one too wide for any row falls back to its name.
-    fn stack(&mut self, s: heatsync_core::emote::Stack, mode: EmoteMode) {
+    fn stack(&mut self, s: heatsync_core::emote::Stack, mode: EmoteMode) -> bool {
         if self.full {
-            return;
+            return false;
         }
         // a big line draws every emote from its own, larger image
         let key = if self.big { big_key(&s.key()) } else { s.key() };
@@ -501,20 +501,22 @@ impl Rows {
         };
         let Some((w, ready)) = sized else {
             // text tier — the name is just a word on the line.
-            return self.word(&s.base, palette::TEXT);
+            self.word(&s.base, palette::TEXT);
+            return false;
         };
         // one space before it, as before a word: an emote never sits against the text it follows
         let lead = u16::from(!self.at_row_start());
         if self.col + lead + w > self.maxw && !self.at_row_start() {
             self.newline();
             if self.full {
-                return;
+                return false;
             }
         }
         let lead = u16::from(!self.at_row_start());
         if self.col + lead + w > self.maxw {
             self.big_miss |= self.big;
-            return self.word(&s.base, palette::TEXT);
+            self.word(&s.base, palette::TEXT);
+            return false;
         }
         if lead == 1 {
             self.spans.push(Span::raw(" "));
@@ -535,6 +537,7 @@ impl Rows {
                 .push(Span::styled(fit_exact(&s.base, w), palette::TEXT));
         }
         self.col += w;
+        true
     }
 
     /// close out the layout.
@@ -648,7 +651,18 @@ fn layout_text_in(
                     }
                 }
             }
-            Segment::Stack(s) => b.stack(s, mode),
+            Segment::Stack(s) => {
+                // a cheer's amount follows its picture, in its tier's colour
+                let amount = s
+                    .layers
+                    .first()
+                    .and_then(|l| heatsync_core::cheer::amount_of(&s.base, &l.url));
+                if b.stack(s, mode) {
+                    if let Some(n) = amount {
+                        b.word(&n.to_string(), palette::cheer_amount(n));
+                    }
+                }
+            }
         }
     }
 }

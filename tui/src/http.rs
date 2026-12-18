@@ -136,6 +136,21 @@ pub fn season_variants(base: &str, path: &str) -> Option<serde_json::Value> {
         .ok()
 }
 
+/// `core::cheer::path`: a twitch room's cheer art, as the answer came (`{prefixes}`), for
+/// `core::cheer::Art::parse` to check. `None` for any trouble.
+#[cfg_attr(test, allow(dead_code))]
+pub fn cheermotes(base: &str, path: &str) -> Option<serde_json::Value> {
+    agent()
+        .get(&format!("{base}{path}"))
+        .call()
+        .ok()?
+        .body_mut()
+        .with_config()
+        .limit(256 * 1024)
+        .read_json()
+        .ok()
+}
+
 /// `/api/emote-flags?p=7tv`: which of these 7tv emote ids heatsync flags (`{flags, gone}`, clean ids
 /// absent). `None` on any failure, a 503 `flags_unavailable` included: the caller then draws none of them.
 pub fn emote_flags(ids: &[&str]) -> Option<serde_json::Value> {

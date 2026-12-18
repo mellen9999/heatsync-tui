@@ -18,6 +18,7 @@ mod ytlive;
 mod ytnamed;
 
 mod blocks;
+mod cheers;
 mod cli;
 mod clock;
 mod conemoji;
@@ -1240,6 +1241,7 @@ fn run(terminal: &mut Terminal<held::HeldBackend>, mut app: App) -> io::Result<(
             ticketread::pump(&mut app);
             found::pump(&mut app);
             seasonask::pump(&mut app);
+            cheers::pump(&mut app);
             people::tick(&mut app);
             if !app.paused {
                 tick_advance(&mut app, &mut sweep);

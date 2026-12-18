@@ -15,6 +15,7 @@ pub mod blockid;
 pub mod catalog;
 pub mod chain;
 pub mod chanurl;
+pub mod cheer;
 pub mod clip;
 pub mod cmds;
 pub mod complete;
