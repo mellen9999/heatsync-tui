@@ -41,9 +41,19 @@ impl Saver {
         if first {
             // the thread starts with the first save and ends with the program
             let me = self.clone();
-            let _ = std::thread::Builder::new()
+            if std::thread::Builder::new()
                 .name("saver".into())
-                .spawn(move || me.work());
+                .spawn(move || me.work())
+                .is_err()
+            {
+                // no thread to be had: the save is written here, as it always was, and never left
+                // waiting for a writer that does not exist (a quit would wait on it for good)
+                let jobs = std::mem::take(&mut self.lock().waiting);
+                self.lock().started = false;
+                for (_, job) in jobs {
+                    job();
+                }
+            }
         }
         self.at.1.notify_all();
     }
