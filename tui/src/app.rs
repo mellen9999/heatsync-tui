@@ -129,6 +129,9 @@ pub(crate) struct App {
         (heatsync_core::Platform, String, String),
         std::time::Instant,
     )>,
+    /// the people (`platform:login`, lowercase) whose note was typed in this run: a late answer from the
+    /// account about one of them never puts the older note back over what was typed.
+    pub(crate) note_typed: std::collections::HashSet<String>,
     /// the ban that was asked for and waits for its second press: the room, and who.
     pub(crate) ban_ask: Option<((heatsync_core::Platform, String), String)>,
     /// the local month 1-12; a field so a test can set the date.

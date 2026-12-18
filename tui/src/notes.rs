@@ -92,6 +92,10 @@ fn show(app: &mut App, p: Platform, login: &str) {
     }
 }
 
+fn typed_key(p: Platform, login: &str) -> String {
+    format!("{}:{}", p.id(), login.to_lowercase())
+}
+
 fn tag(p: Platform, login: &str) -> String {
     match p {
         Platform::Twitch => login.to_string(),
@@ -117,6 +121,7 @@ pub(crate) fn run(app: &mut App, cmd: NoteCmd) {
     };
     let tag = tag(p, &login);
     let clean = notes::clean(&text);
+    app.note_typed.insert(typed_key(p, &login));
     if clean.is_empty() {
         let had = app.notes.delete(p, &login);
         // the account keeps its copy until told
@@ -193,6 +198,17 @@ pub(crate) fn card_answered(app: &App, p: Platform, login: &str) {
 
 /// the account's answer: its note wins; with none, a note only kept here goes up once.
 pub(crate) fn from_account(app: &mut App, p: Platform, login: &str, pid: &str, text: &str) {
+    // typed here this run, and not on the account yet (or taken away here): the account's answer is older
+    // than the line the person typed, so theirs stays and goes up (again), and the old one never comes back
+    if !notes::clean(text).is_empty()
+        && app.note_typed.contains(&typed_key(p, login))
+        && app.notes.get(p, login).is_none_or(|n| !n.synced)
+    {
+        let mine = app.notes.text(p, login).to_string();
+        put(app, p, login, pid, &mine);
+        show(app, p, login);
+        return;
+    }
     let server = notes::clean(text);
     if !server.is_empty() {
         let same = app
@@ -391,6 +407,42 @@ mod tests {
         // synced already: asking again sends nothing more
         from_account(&mut a, t, "al", "u2", "");
         assert_eq!(calls(&f).len(), 1);
+    }
+
+    #[test]
+    fn a_late_answer_from_the_account_never_puts_an_older_note_back_over_one_just_typed_or_taken_away(
+    ) {
+        let f = Fake::new(vec![
+            Ok((200, json!({"ok": true}))),
+            Ok((200, json!({"ok": true}))),
+        ]);
+        let mut a = live(&f);
+        let t = Platform::Twitch;
+        // typed before the card's answer came: the card's fetch lands after it
+        set(&mut a, "bob", "typed just now");
+        from_account(&mut a, t, "bob", "u1", "the older note on the account");
+        assert_eq!(a.notes.text(t, "bob"), "typed just now");
+        said(&mut a);
+        assert_eq!(
+            calls(&f),
+            [(
+                "PUT".into(),
+                "/api/cli/user-notes/u1".into(),
+                Some(json!({"note": "typed just now"}))
+            )]
+        );
+        // taken away before it landed: it does not come back
+        set(&mut a, "al", "x");
+        run(&mut a, NoteCmd::Del("al".into()));
+        from_account(&mut a, t, "al", "u2", "still on the account");
+        assert!(a.notes.get(t, "al").is_none());
+        said(&mut a);
+        assert_eq!(calls(&f).len(), 2);
+        assert_eq!(calls(&f)[1].2, Some(json!({"note": ""})));
+        // one never typed here is still the account's to give
+        a.notes.set(t, "cy", "old file", None);
+        from_account(&mut a, t, "cy", "u3", "from the account");
+        assert_eq!(a.notes.text(t, "cy"), "from the account");
     }
 
     #[test]

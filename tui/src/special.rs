@@ -939,6 +939,7 @@ pub(crate) mod tests {
             locks: Default::default(),
             ban_ask: None,
             pin_ask: None,
+            note_typed: Default::default(),
             lock_ask: None,
             found: crate::found::Found::new(true),
             picks: Default::default(),
