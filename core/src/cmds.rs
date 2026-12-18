@@ -136,7 +136,7 @@ pub const TABLE: &[Spec] = &[
     c(
         "feed",
         &[],
-        "[hot|new|following|#tag]",
+        "[hot|new|following|mine|#tag]",
         "slash.d_feed",
         Tabs,
         Ours,

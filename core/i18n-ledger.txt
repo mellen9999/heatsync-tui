@@ -1121,7 +1121,7 @@ slash.usage_dm	523a3eec	84ed381b
 slash.usage_edit	6b2164a8	605c72af
 slash.usage_emote	60b0e9b4	3a449855
 slash.usage_emotes	2e836635	f319ba98
-slash.usage_feed	3331d206	bb85da7c
+slash.usage_feed	bab27f15	9c2bedb9
 slash.usage_follow	5c777eb9	796d7b6b
 slash.usage_group	667f169a	444c9e98
 slash.usage_join	03ffc45b	63f09ef9
