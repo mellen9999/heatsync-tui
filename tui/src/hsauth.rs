@@ -654,6 +654,14 @@ impl Client {
         }
     }
 
+    /// your word alerts (`GET /api/cli/mention-rules`, account scope).
+    pub fn alert_list(&self) -> Result<heatsync_core::social::Alerts, String> {
+        match self.call("GET", "/api/cli/mention-rules", None)? {
+            (200, v) => Ok(heatsync_core::social::alerts(&v)),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
     /// pin a line for the whole room (`POST /api/cli/pin`, account scope): the server finds the line by
     /// the platform's id and judges who may pin.
     pub fn set_pin(&self, platform: Platform, channel: &str, id: &str) -> Result<(), String> {

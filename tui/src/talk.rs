@@ -91,6 +91,19 @@ pub(crate) fn load_hits(app: &mut App) {
     });
 }
 
+/// `/alert`: your word alerts, as the account has them.
+pub(crate) fn list_alerts(app: &mut App) {
+    let Some(c) = client(app) else {
+        app.status = Some(tr("input.talk_no_login").into());
+        return;
+    };
+    app.status = Some(tr("input.status_working").into());
+    spawn(app, c, |c| match c.alert_list() {
+        Ok(a) => Msg::Say(a.say()),
+        Err(e) => Msg::Say(e),
+    });
+}
+
 /// `follows:changed`: refetch the follow list; new people become `/dm`-able.
 pub(crate) fn refresh_follows(app: &mut App) {
     if !special::refetch_due(&mut app.special.follows_at) {

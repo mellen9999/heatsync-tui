@@ -98,6 +98,8 @@ pub enum Cmd {
     Usage(&'static str),
     /// `/rule ...` — the word rules.
     Rule(RuleCmd),
+    /// `/alert` — list your word alerts.
+    Alert,
     /// `/pin` says how to pin a line; `/unpin` takes the room's pin down.
     Pin(bool),
     /// `/note <user> [text]` and `/delnote <user>` — a private note on a person.
@@ -369,6 +371,10 @@ pub fn parse(input: &str) -> Cmd {
         },
         "blockedemotes" => Cmd::BlockedEmotes,
         "rule" => rule(arg),
+        "alert" => match arg.map(str::to_lowercase).as_deref() {
+            None | Some("list") => Cmd::Alert,
+            Some(_) => Cmd::Usage(crate::i18n::tr("alert.usage")),
+        },
         "pin" | "unpin" => Cmd::Pin(spec.name == "unpin"),
         "note" | "delnote" => {
             let (first, tail) = arg
@@ -534,6 +540,13 @@ mod tests {
         assert_eq!(parse("/delnote Bob x"), Cmd::Note(Del("Bob".into())));
         assert!(matches!(parse("/note"), Cmd::Usage(_)));
         assert!(matches!(parse("/delnote"), Cmd::Usage(_)));
+    }
+
+    #[test]
+    fn alert_lists_and_nothing_else_yet() {
+        assert_eq!(parse("/alert"), Cmd::Alert);
+        assert_eq!(parse("/alerts list"), Cmd::Alert);
+        assert!(matches!(parse("/alert add gg"), Cmd::Usage(_)));
     }
 
     #[test]

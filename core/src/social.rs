@@ -474,6 +474,75 @@ pub fn hits(v: &Value) -> Vec<Hit> {
         .collect()
 }
 
+/// one of your word alerts, as `GET /api/cli/mention-rules` lists it.
+#[derive(Debug, PartialEq)]
+pub struct Alert {
+    pub pattern: String,
+    pub on: bool,
+    /// over the plan's limit: armed on the site's side only for the oldest ones.
+    pub over: bool,
+}
+
+/// the alerts and the most the account may arm.
+#[derive(Debug, PartialEq)]
+pub struct Alerts {
+    pub rules: Vec<Alert>,
+    pub limit: Option<u64>,
+}
+
+/// `{"rules":[{"pattern","enabled","dormant"}], "limit": n}`. a row with no pattern is nothing.
+pub fn alerts(v: &Value) -> Alerts {
+    let rules = v
+        .get("rules")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|r| {
+            let pattern: String = crate::sanitize::clean(&field(r, "pattern"))
+                .chars()
+                .take(40)
+                .collect();
+            let flag = |k: &str| r.get(k).and_then(Value::as_bool);
+            (!pattern.is_empty()).then(|| Alert {
+                pattern,
+                on: flag("enabled").unwrap_or(true),
+                over: flag("dormant").unwrap_or(false),
+            })
+        })
+        .collect();
+    Alerts {
+        rules,
+        limit: v.get("limit").and_then(Value::as_u64),
+    }
+}
+
+impl Alerts {
+    /// the one line the status bar says: how many are armed and each one with what is wrong with it.
+    pub fn say(&self) -> String {
+        if self.rules.is_empty() {
+            return tr("alert.none").into();
+        }
+        let armed = self.rules.iter().filter(|r| r.on && !r.over).count();
+        let rows: Vec<String> = self
+            .rules
+            .iter()
+            .map(|r| match (r.on, r.over) {
+                (false, _) => format!("{} ({})", r.pattern, tr("alert.off")),
+                (_, true) => format!("{} ({})", r.pattern, tr("alert.over")),
+                _ => r.pattern.clone(),
+            })
+            .collect();
+        trf(
+            "alert.list",
+            &[
+                ("n", &armed.to_string()),
+                ("limit", &self.limit.map_or("—".into(), |l| l.to_string())),
+                ("rows", &rows.join(" · ")),
+            ],
+        )
+    }
+}
+
 fn at_of(v: &Value, k: &str) -> i64 {
     v.get(k)
         .and_then(Value::as_str)
@@ -491,6 +560,30 @@ pub fn resolve<'a>(contacts: &'a [Contact], dm: bool, who: &str) -> Option<&'a C
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_alert_list_says_what_is_armed_and_what_is_off_or_over_the_limit() {
+        let v = json!({"limit": 5, "rules": [
+            {"pattern": "gg", "enabled": true, "dormant": false},
+            {"pattern": "pog\u{1b}[31m", "enabled": false},
+            {"pattern": "late", "enabled": true, "dormant": true},
+            {"pattern": ""},
+        ]});
+        let a = alerts(&v);
+        assert_eq!(a.rules.len(), 3);
+        assert_eq!(
+            a.say(),
+            "alerts 1/5: gg · pog[31m (off) · late (over the limit)"
+        );
+        assert_eq!(
+            alerts(&json!({"rules": []})).say(),
+            "you have no word alerts yet — add them on heatsync.org"
+        );
+        assert_eq!(
+            alerts(&json!({"rules": [{"pattern": "x"}]})).say(),
+            "alerts 1/—: x"
+        );
+    }
+
     use super::*;
 
     #[test]

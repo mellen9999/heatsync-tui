@@ -288,3 +288,25 @@ fn unpin_takes_the_rooms_pin_down_and_pin_alone_says_how_to_pin() {
     assert_eq!(a.status.as_deref(), Some(tr("pin.how")));
     assert_eq!(calls(&f).len(), 1);
 }
+
+#[test]
+fn alert_reads_your_alerts_from_the_account_and_the_demo_says_to_log_in() {
+    let f = Fake::new(vec![Ok((
+        200,
+        json!({"limit": 5, "rules": [{"pattern": "gg", "enabled": true, "dormant": false}]}),
+    ))]);
+    let mut a = live_line(&f);
+    a.mode = InputMode::Insert;
+    a.line.replace_range(0, 0, "/alert");
+    handle_key(&mut a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert_eq!(answered(&mut a), "alerts 1/5: gg");
+    assert_eq!(
+        calls(&f),
+        [("GET".into(), "/api/cli/mention-rules".into(), None)]
+    );
+    let mut d = on_line(Platform::Twitch);
+    d.mode = InputMode::Insert;
+    d.line.replace_range(0, 0, "/alert");
+    handle_key(&mut d, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert_eq!(d.status.as_deref(), Some(tr("input.talk_no_login")));
+}
