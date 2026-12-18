@@ -79,6 +79,17 @@ pub struct Fetched {
     pub error: Option<String>,
 }
 
+impl Fetched {
+    /// the channels the "your channels" section lists (live when it was fetched).
+    pub fn mine(&self) -> Vec<(Platform, String)> {
+        self.entries
+            .iter()
+            .filter(|e| e.section == Section::Mine)
+            .map(|e| (e.platform, e.name.clone()))
+            .collect()
+    }
+}
+
 fn plat(s: &str) -> Option<Platform> {
     match s {
         "twitch" => Some(Platform::Twitch),
@@ -201,22 +212,35 @@ fn unescape(s: &str) -> String {
 }
 
 /// blocking — run it on a thread. `mine` is every twitch/kick source in the
-/// open tabs; the ones live now become the "your channels" section. `hs` is the
-/// heatsync login, when there is one, for the "following" section.
-pub fn fetch(mine: &[(Platform, String)], hs: Option<&hsauth::Client>) -> Fetched {
+/// open tabs; the ones live now become the "your channels" section. `before` is
+/// the names that section held last time: one the server could not check keeps its
+/// place (neither live nor offline is known). `hs` is the heatsync login, when
+/// there is one, for the "following" section.
+pub fn fetch(
+    mine: &[(Platform, String)],
+    before: &[(Platform, String)],
+    hs: Option<&hsauth::Client>,
+) -> Fetched {
     let top = http::live_top(TOP_LIMIT);
-    let pick = |p: Platform| -> Vec<String> {
+    let pick = |p: Platform, from: &[(Platform, String)], cap: usize| -> Vec<String> {
         let mut v: Vec<String> = Vec::new();
-        for (q, n) in mine {
+        for (q, n) in from {
             let n = n.to_lowercase();
-            if *q == p && !v.contains(&n) && v.len() < MINE_MAX {
+            if *q == p && !v.contains(&n) && v.len() < cap {
                 v.push(n);
             }
         }
         v
     };
-    let (tw, kk) = (pick(Platform::Twitch), pick(Platform::Kick));
-    let (live, unchecked) = live_batched(&tw, &kk, http::live_status);
+    let (tw, kk) = (
+        pick(Platform::Twitch, mine, MINE_MAX),
+        pick(Platform::Kick, mine, MINE_MAX),
+    );
+    let was = (
+        pick(Platform::Twitch, before, usize::MAX),
+        pick(Platform::Kick, before, usize::MAX),
+    );
+    let (live, unchecked) = live_batched(&tw, &kk, &was, http::live_status);
     let following = hs.and_then(|c| c.following()).map(|v| {
         v.into_iter()
             .filter_map(|s| serde_json::from_value(s).ok())
@@ -232,34 +256,62 @@ pub fn fetch(mine: &[(Platform, String)], hs: Option<&hsauth::Client>) -> Fetche
 /// the live names, twitch then kick.
 type Live = (Vec<String>, Vec<String>);
 
-/// the live check in batches of [`STATUS_MAX`] names per platform, the answers put together. a batch that got
-/// no answer leaves its names out (the second value says so) and never reads as "offline"; no answer at all
-/// is `None`. nothing to ask is an empty answer.
+/// the live check in batches of [`STATUS_MAX`] names per platform, the answers put together. only a name that
+/// was asked about is believed, in either list. a name the server could not check (`unknown`, or a whole
+/// batch that got no answer) is left unknown: it stays in the list if `before` had it live, else it is simply
+/// not listed, and the second value says some were not checked. never "offline". no answer at all and
+/// nothing kept is `None`; nothing to ask is an empty answer.
 fn live_batched(
     tw: &[String],
     kk: &[String],
-    ask: impl Fn(&[String], &[String]) -> Option<Live>,
+    before: &Live,
+    ask: impl Fn(&[String], &[String]) -> Option<http::LiveStatus>,
 ) -> (Option<Live>, bool) {
     let calls = tw.len().max(kk.len()).div_ceil(STATUS_MAX);
     let part = |v: &[String], i: usize| {
         v.get(i * STATUS_MAX..)
             .map_or(Vec::new(), |r| r[..r.len().min(STATUS_MAX)].to_vec())
     };
-    let (mut live, mut missed) = ((Vec::new(), Vec::new()), 0);
-    for i in 0..calls {
-        match ask(&part(tw, i), &part(kk, i)) {
-            Some((t, k)) => {
-                live.0.extend(t);
-                live.1.extend(k);
+    // of what the server named, only what was asked about
+    let asked = |named: &[String], from: &[String], into: &mut Vec<String>| {
+        for n in named {
+            let n = n.to_lowercase();
+            if from.contains(&n) && !into.contains(&n) {
+                into.push(n);
             }
-            None => missed += 1,
+        }
+    };
+    let (mut live, mut unknown, mut missed): (Live, Live, usize) = Default::default();
+    for i in 0..calls {
+        let (ts, ks) = (part(tw, i), part(kk, i));
+        match ask(&ts, &ks) {
+            Some(st) => {
+                asked(&st.live, &ts, &mut live.0);
+                asked(&st.kick_live, &ks, &mut live.1);
+                asked(&st.unknown, &ts, &mut unknown.0);
+                asked(&st.kick_unknown, &ks, &mut unknown.1);
+            }
+            None => {
+                missed += 1;
+                unknown.0.extend(ts);
+                unknown.1.extend(ks);
+            }
         }
     }
-    match (calls, missed) {
-        (0, _) => (Some(live), false),
-        (n, m) if m == n => (None, true),
-        (_, m) => (Some(live), m > 0),
+    let unchecked = !unknown.0.is_empty() || !unknown.1.is_empty();
+    let kept = |was: &[String], unk: &[String], into: &mut Vec<String>| {
+        for n in unk {
+            if was.contains(n) && !into.contains(n) {
+                into.push(n.clone());
+            }
+        }
+    };
+    kept(&before.0, &unknown.0, &mut live.0);
+    kept(&before.1, &unknown.1, &mut live.1);
+    if calls > 0 && missed == calls && live.0.is_empty() && live.1.is_empty() {
+        return (None, true);
     }
+    (Some(live), unchecked)
 }
 
 /// `--mock` is offline: the list is a fixed one, never the real live list.
@@ -753,16 +805,30 @@ mod tests {
         (0..n).map(|i| format!("{prefix}{i}")).collect()
     }
 
+    fn status(live: &[&str], kick: &[&str], unk: &[&str], kunk: &[&str]) -> http::LiveStatus {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect();
+        http::LiveStatus {
+            live: v(live),
+            kick_live: v(kick),
+            unknown: v(unk),
+            kick_unknown: v(kunk),
+        }
+    }
+
+    const NONE: &Live = &(Vec::new(), Vec::new());
+
     #[test]
     fn more_than_twenty_names_are_asked_in_batches_not_cut() {
         let kk = names("k", 45);
         let calls = std::cell::RefCell::new(Vec::new());
-        let (live, missed) = live_batched(&names("t", 3), &kk, |t, k| {
+        let (live, missed) = live_batched(&names("t", 3), &kk, NONE, |t, k| {
             calls.borrow_mut().push((t.len(), k.len()));
-            Some((
-                Vec::new(),
-                k.iter().filter(|n| n.ends_with('4')).cloned().collect(),
-            ))
+            let ends4: Vec<&str> = k
+                .iter()
+                .filter(|n| n.ends_with('4'))
+                .map(|s| s.as_str())
+                .collect();
+            Some(status(&[], &ends4, &[], &[]))
         });
         assert_eq!(*calls.borrow(), [(3, 20), (0, 20), (0, 5)]);
         assert!(!missed);
@@ -773,16 +839,90 @@ mod tests {
     #[test]
     fn a_batch_with_no_answer_is_unchecked_not_offline() {
         let kk = names("k", 25);
-        let (live, missed) = live_batched(&[], &kk, |_, k| {
-            (k[0] != "k0").then(|| (Vec::new(), vec![k[0].clone()]))
+        let (live, missed) = live_batched(&[], &kk, NONE, |_, k| {
+            (k[0] != "k0").then(|| status(&[], &[&k[0]], &[], &[]))
         });
         assert_eq!(live.unwrap().1, ["k20"], "the answered batch stays");
         assert!(missed);
-        let (none, missed) = live_batched(&[], &kk, |_, _| None);
+        let (none, missed) = live_batched(&[], &kk, NONE, |_, _| None);
         assert!(none.is_none() && missed);
         assert_eq!(
-            live_batched(&[], &[], |_, _| None),
+            live_batched(&[], &[], NONE, |_, _| None),
             (Some((Vec::new(), Vec::new())), false)
+        );
+    }
+
+    #[test]
+    fn a_name_the_server_could_not_check_keeps_its_place_and_is_never_offline() {
+        let (tw, kk) = (names("t", 2), names("k", 3));
+        // k1 was live last time, k2 was not; the server could check neither, nor t1
+        let before: Live = (Vec::new(), vec!["k1".into()]);
+        let (live, unchecked) = live_batched(&tw, &kk, &before, |_, _| {
+            Some(status(&["t0"], &["k0"], &["t1"], &["k1", "k2"]))
+        });
+        let live = live.unwrap();
+        assert_eq!(
+            live.0,
+            ["t0"],
+            "t1 was not live before: not listed, not offline"
+        );
+        assert_eq!(live.1, ["k0", "k1"], "k1 keeps its place, k2 was not there");
+        assert!(unchecked, "and the line says some were not checked");
+        // the same answer with the fields absent (an older server) is today's: k1 is offline
+        let (live, unchecked) = live_batched(&tw, &kk, &before, |_, _| {
+            Some(status(&["t0"], &["k0"], &[], &[]))
+        });
+        assert_eq!(live.unwrap().1, ["k0"]);
+        assert!(!unchecked);
+    }
+
+    #[test]
+    fn a_name_that_was_not_asked_about_is_ignored_in_every_list() {
+        let (live, unchecked) = live_batched(&names("t", 1), &names("k", 1), NONE, |_, _| {
+            Some(status(
+                &["evil", "T0"],
+                &["evil2", "k0"],
+                &["evil3"],
+                &["evil4"],
+            ))
+        });
+        let live = live.unwrap();
+        assert_eq!(
+            (live.0, live.1),
+            (vec!["t0".to_string()], vec!["k0".to_string()])
+        );
+        assert!(
+            !unchecked,
+            "an unknown name nobody asked about says nothing"
+        );
+        // a kept name must also have been asked now
+        let before: Live = (Vec::new(), vec!["gone".into()]);
+        let (live, _) = live_batched(&[], &names("k", 1), &before, |_, _| {
+            Some(status(&[], &[], &[], &["gone"]))
+        });
+        assert!(live.unwrap().1.is_empty());
+    }
+
+    #[test]
+    fn a_batch_with_no_answer_keeps_what_was_live_before() {
+        let before: Live = (Vec::new(), vec!["k1".into()]);
+        let (live, unchecked) = live_batched(&[], &names("k", 3), &before, |_, _| None);
+        assert_eq!(live.unwrap().1, ["k1"]);
+        assert!(unchecked);
+    }
+
+    #[test]
+    fn the_answer_parses_with_or_without_the_unknown_lists() {
+        let old: http::LiveStatus =
+            serde_json::from_str(r#"{"live":["a"],"kickLive":[]}"#).unwrap();
+        assert!(old.unknown.is_empty() && old.kick_unknown.is_empty());
+        let new: http::LiveStatus = serde_json::from_str(
+            r#"{"live":[],"kickLive":[],"unknown":["a"],"kickUnknown":["b"]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (new.unknown, new.kick_unknown),
+            (vec!["a".into()], vec!["b".into()])
         );
     }
 

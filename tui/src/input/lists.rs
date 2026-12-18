@@ -114,10 +114,16 @@ pub(super) fn open_picker(app: &mut App) {
         .iter()
         .flat_map(|c| c.subs().map(|(p, n)| (p, n.to_string())))
         .collect();
+    // what "your channels" held last time: a name the server cannot check keeps its place
+    let before = app
+        .pick_cache
+        .any()
+        .map(picker::Fetched::mine)
+        .unwrap_or_default();
     let tx = app.pick_tx.clone();
     let hs = app.hs.clone();
     std::thread::spawn(move || {
-        let _ = tx.send(picker::fetch(&mine, hs.as_ref()));
+        let _ = tx.send(picker::fetch(&mine, &before, hs.as_ref()));
     });
 }
 

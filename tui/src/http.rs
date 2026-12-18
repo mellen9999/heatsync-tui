@@ -910,27 +910,33 @@ pub fn live_top(limit: u32) -> Option<Vec<LiveStream>> {
     Some(page.streams)
 }
 
-#[derive(Debug, Deserialize)]
-struct LiveStatus {
+/// `/api/platform/live-status`'s answer: who is live, and (newer servers) the names it could not ask about.
+/// a name in `unknown` / `kick_unknown` is neither live nor offline: its state is not known. fields absent
+/// (an older server) read as nothing unknown.
+#[derive(Debug, Default, Deserialize)]
+pub struct LiveStatus {
     #[serde(default)]
-    live: Vec<String>,
+    pub live: Vec<String>,
     #[serde(default, rename = "kickLive")]
-    kick_live: Vec<String>,
+    pub kick_live: Vec<String>,
+    #[serde(default)]
+    pub unknown: Vec<String>,
+    #[serde(default, rename = "kickUnknown")]
+    pub kick_unknown: Vec<String>,
 }
 
 /// `/api/platform/live-status` — which of these twitch / kick channels are live
 /// right now (the server caps each list at 20). names only, no viewer counts.
-pub fn live_status(twitch: &[String], kick: &[String]) -> Option<(Vec<String>, Vec<String>)> {
+pub fn live_status(twitch: &[String], kick: &[String]) -> Option<LiveStatus> {
     if twitch.is_empty() && kick.is_empty() {
-        return Some((Vec::new(), Vec::new()));
+        return Some(LiveStatus::default());
     }
     let url = format!(
         "{BASE}/api/platform/live-status?channels={}&kick_channels={}",
         urlencode(&twitch.join(",")),
         urlencode(&kick.join(","))
     );
-    let st: LiveStatus = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
-    Some((st.live, st.kick_live))
+    agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
 // ---- admin status (CLI, operator-only) --------------------------------------
