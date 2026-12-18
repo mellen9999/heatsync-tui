@@ -1003,6 +1003,57 @@ mod send_tests {
         assert_eq!(seen[0].3.as_ref().unwrap()["videoId"], "vid1");
     }
 
+    /// the one send through a heatsync login on `focus` (0 twitch, 1 kick, 2 youtube), as its body.
+    fn login_send_body(focus: usize, share: bool, text: &str) -> serde_json::Value {
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let (mut a, _rx) = app();
+        a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([em7("PogU")]).into();
+        a.emotes[1] = heatsync_core::emote::EmoteSet::from_list([em7("PogU")]).into();
+        a.share_emotes = share;
+        a.hs = Some(client(&f));
+        let (tx, notes) = channel();
+        a.hs_tx = tx;
+        a.hs_notes = notes;
+        a.focus = focus;
+        enter(&mut a, text, 1);
+        let t0 = Instant::now();
+        while f.seen.lock().unwrap().is_empty() && t0.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let seen = f.seen.lock().unwrap();
+        seen[0].3.clone().unwrap()
+    }
+
+    #[test]
+    fn a_twitch_or_kick_line_through_a_heatsync_login_files_its_picks_with_it() {
+        for focus in [0, 1] {
+            let b = login_send_body(focus, true, "PogU hello PogU");
+            assert_eq!(b["text"], "PogU hello PogU", "the words go as typed");
+            assert_eq!(b["emote_refs"].as_object().unwrap().len(), 1);
+            assert_eq!(b["emote_refs"]["PogU"]["p"], "7tv");
+            assert!(b["emote_refs"]["PogU"]["id"].is_string());
+            // a line naming no emote carries none
+            assert!(login_send_body(focus, true, "hello")
+                .get("emote_refs")
+                .is_none());
+        }
+    }
+
+    #[test]
+    fn with_share_emotes_off_a_login_send_carries_no_emote_refs() {
+        for focus in [0, 1] {
+            let b = login_send_body(focus, false, "PogU hello");
+            assert_eq!(b["text"], "PogU hello");
+            assert!(b.get("emote_refs").is_none());
+        }
+    }
+
+    #[test]
+    fn a_youtube_login_send_never_carries_emote_refs() {
+        let b = login_send_body(2, true, "PogU hello");
+        assert!(b.get("emote_refs").is_none());
+    }
+
     #[test]
     fn a_twitch_and_a_direct_kick_send_go_out_once() {
         let (mut a, _rx) = app();

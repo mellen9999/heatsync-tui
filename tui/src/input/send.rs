@@ -456,13 +456,14 @@ fn send_leg(
     match platform {
         Platform::Twitch => {
             if let Some(client) = app.hs.clone() {
+                let refs = ticket_tag(app, typed).map(|t| t.refs).unwrap_or_default();
                 send_via_heatsync(
                     app,
                     client,
                     platform,
                     name.clone(),
                     text,
-                    (reply, sid.to_string()),
+                    (reply, sid.to_string(), refs),
                     used,
                 );
                 stand_in(app, platform, &name, typed, sid);
@@ -493,13 +494,14 @@ fn send_leg(
         // heatsync login first; then a kick token the user supplied; then the ext relay.
         Platform::Kick => {
             if let Some(client) = app.hs.clone() {
+                let refs = ticket_tag(app, typed).map(|t| t.refs).unwrap_or_default();
                 send_via_heatsync(
                     app,
                     client,
                     platform,
                     name.clone(),
                     text,
-                    (reply, sid.to_string()),
+                    (reply, sid.to_string(), refs),
                     used,
                 );
                 stand_in(app, platform, &name, typed, sid);
@@ -537,7 +539,7 @@ fn send_leg(
                     platform,
                     name.clone(),
                     text,
-                    (reply, sid.to_string()),
+                    (reply, sid.to_string(), Default::default()),
                     used,
                 );
                 stand_in(app, platform, &name, typed, sid);
@@ -645,7 +647,11 @@ fn send_via_heatsync(
     platform: Platform,
     name: String,
     text: String,
-    (reply, sid): (Option<String>, String),
+    (reply, sid, refs): (
+        Option<String>,
+        String,
+        serde_json::Map<String, serde_json::Value>,
+    ),
     used: Vec<String>,
 ) {
     let chan = name.clone();
@@ -655,7 +661,7 @@ fn send_via_heatsync(
         platform,
         name,
         used,
-        move || match client.send_told(platform, &chan, &text, reply.as_deref(), &sid) {
+        move || match client.send_told(platform, &chan, &text, reply.as_deref(), &sid, refs) {
             (Ok(()), _) => (
                 hsauth::Outcome {
                     ok: true,

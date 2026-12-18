@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use heatsync_core::Platform;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use heatsync_core::i18n::{tr, trf};
 
@@ -795,13 +795,18 @@ impl Client {
         text: &str,
         reply: Option<&str>,
         send_id: &str,
+        refs: Map<String, Value>,
     ) -> (Result<(), String>, bool) {
         let path = match platform {
             Platform::Twitch => "/api/cli/twitch/send",
             Platform::Kick => "/api/cli/kick/send",
             Platform::Youtube => return self.send_youtube(channel, text, send_id),
         };
-        match self.call("POST", path, Some(send_body(channel, text, reply, send_id))) {
+        match self.call(
+            "POST",
+            path,
+            Some(send_body(channel, text, reply, send_id, refs)),
+        ) {
             Ok((200, _)) => (Ok(()), false),
             Ok((st, v)) => (
                 Err(scope_note(&v, "chat").unwrap_or_else(|| explain(st, &v, &self.base))),
@@ -877,8 +882,19 @@ fn youtube_words(status: u16, v: &Value, base: &str) -> String {
 }
 
 /// the send request body; a reply names its parent message.
-fn send_body(channel: &str, text: &str, reply: Option<&str>, send_id: &str) -> Value {
+fn send_body(
+    channel: &str,
+    text: &str,
+    reply: Option<&str>,
+    send_id: &str,
+    refs: Map<String, Value>,
+) -> Value {
     let mut b = json!({ "channel": channel, "text": text });
+    // the picks the line carries, `{word: {p, id, a?}}` (the emote ticket's shape): the server files them under the
+    // message the platform took, so every heatsync app draws them. none, no key
+    if !refs.is_empty() {
+        b["emote_refs"] = Value::Object(refs);
+    }
     // the send's id: the server files the posted message under it, so every app folds the
     // copies of this send into one row
     if !send_id.is_empty() {
@@ -1586,20 +1602,33 @@ mod tests {
     #[test]
     fn send_body_carries_the_send_id_when_there_is_one() {
         assert_eq!(
-            send_body("c", "hi", None, "tui-1")["send_id"],
+            send_body("c", "hi", None, "tui-1", Default::default())["send_id"],
             json!("tui-1")
         );
-        assert!(send_body("c", "hi", None, "").get("send_id").is_none());
+        assert!(send_body("c", "hi", None, "", Default::default())
+            .get("send_id")
+            .is_none());
+    }
+
+    #[test]
+    fn send_body_carries_emote_refs_only_when_there_are_some() {
+        let mut refs = Map::new();
+        refs.insert("PogU".into(), json!({"p": "7tv", "id": "abc"}));
+        let b = send_body("c", "PogU", None, "", refs);
+        assert_eq!(b["emote_refs"]["PogU"]["id"], "abc");
+        assert!(send_body("c", "hi", None, "", Map::new())
+            .get("emote_refs")
+            .is_none());
     }
 
     #[test]
     fn send_body_names_the_parent_only_on_a_reply() {
         assert_eq!(
-            send_body("c", "hi", None, ""),
+            send_body("c", "hi", None, "", Default::default()),
             json!({"channel":"c","text":"hi"})
         );
         assert_eq!(
-            send_body("c", "hi", Some("m1"), ""),
+            send_body("c", "hi", Some("m1"), "", Default::default()),
             json!({"channel":"c","text":"hi","reply_to_message_id":"m1"})
         );
     }
@@ -1741,15 +1770,16 @@ mod tests {
         ]);
         let c = client(&f);
         assert!(c
-            .send_told(Platform::Twitch, "chan", "hi", None, "")
+            .send_told(Platform::Twitch, "chan", "hi", None, "", Default::default())
             .0
             .is_ok());
         assert!(c
-            .send_told(Platform::Kick, "chan", "hi", None, "")
+            .send_told(Platform::Kick, "chan", "hi", None, "", Default::default())
             .0
             .is_ok());
         assert_eq!(
-            c.send_told(Platform::Twitch, "chan", "hi", None, "").0,
+            c.send_told(Platform::Twitch, "chan", "hi", None, "", Default::default())
+                .0,
             Err("slow mode".into())
         );
         let seen = f.seen.lock().unwrap();
@@ -1765,16 +1795,37 @@ mod tests {
         ]);
         let c = client(&f);
         assert!(c
-            .send_told(Platform::Youtube, "dQw4w9WgXcQ", "hi", None, "tui-1")
+            .send_told(
+                Platform::Youtube,
+                "dQw4w9WgXcQ",
+                "hi",
+                None,
+                "tui-1",
+                Default::default()
+            )
             .0
             .is_ok());
         assert!(c
-            .send_told(Platform::Youtube, "@mellen", "hi", None, "")
+            .send_told(
+                Platform::Youtube,
+                "@mellen",
+                "hi",
+                None,
+                "",
+                Default::default()
+            )
             .0
             .is_ok());
         let uc = format!("UC{}", "a".repeat(22));
         assert!(c
-            .send_told(Platform::Youtube, &uc, "hi", Some("m1"), "")
+            .send_told(
+                Platform::Youtube,
+                &uc,
+                "hi",
+                Some("m1"),
+                "",
+                Default::default()
+            )
             .0
             .is_ok());
         let seen = f.seen.lock().unwrap();
@@ -1792,14 +1843,15 @@ mod tests {
     fn a_youtube_line_over_200_chars_is_turned_down_before_any_request() {
         let f = Fake::new(vec![]);
         let long = "x".repeat(201);
-        let (r, link) = client(&f).send_told(Platform::Youtube, "@m", &long, None, "");
+        let (r, link) =
+            client(&f).send_told(Platform::Youtube, "@m", &long, None, "", Default::default());
         assert_eq!(r, Err("too long — 201 chars (youtube max 200)".into()));
         assert!(!link && f.seen.lock().unwrap().is_empty());
         // 200 characters that are many bytes still fit
         let f = Fake::new(vec![Ok((200, json!({"success":true})))]);
         let wide = "é".repeat(200);
         assert!(client(&f)
-            .send_told(Platform::Youtube, "@m", &wide, None, "")
+            .send_told(Platform::Youtube, "@m", &wide, None, "", Default::default())
             .0
             .is_ok());
     }
@@ -1824,7 +1876,8 @@ mod tests {
         let c = client(&f);
         let said: Vec<(String, bool)> = (0..9)
             .map(|_| {
-                let (r, link) = c.send_told(Platform::Youtube, "@m", "hi", None, "");
+                let (r, link) =
+                    c.send_told(Platform::Youtube, "@m", "hi", None, "", Default::default());
                 (r.unwrap_err(), link)
             })
             .collect();
@@ -1869,9 +1922,13 @@ mod tests {
             Ok((401, json!({"error_code":"cli_token_invalid"}))),
         ]);
         let c = client(&f);
-        let r = c.send_told(Platform::Youtube, "@m", "hi", None, "").0;
+        let r = c
+            .send_told(Platform::Youtube, "@m", "hi", None, "", Default::default())
+            .0;
         assert!(r.unwrap_err().contains("chat permission"));
-        let r = c.send_told(Platform::Youtube, "@m", "hi", None, "").0;
+        let r = c
+            .send_told(Platform::Youtube, "@m", "hi", None, "", Default::default())
+            .0;
         assert!(is_logged_out(&r.unwrap_err()));
     }
 
@@ -1888,7 +1945,7 @@ mod tests {
         let o = c.mod_action(Platform::Twitch, "c", "t", &ModAction::Ban(None));
         assert_eq!(o.text, "this terminal wasn't given mod permission — run `heatsync-tui login` again and tick mod");
         assert!(c
-            .send_told(Platform::Twitch, "c", "x", None, "")
+            .send_told(Platform::Twitch, "c", "x", None, "", Default::default())
             .0
             .unwrap_err()
             .contains("chat permission"));
@@ -1904,7 +1961,7 @@ mod tests {
                 .text
         ));
         assert!(is_logged_out(
-            &c.send_told(Platform::Kick, "c", "x", None, "")
+            &c.send_told(Platform::Kick, "c", "x", None, "", Default::default())
                 .0
                 .unwrap_err()
         ));
