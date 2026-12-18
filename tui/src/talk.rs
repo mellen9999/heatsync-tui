@@ -374,24 +374,25 @@ pub(crate) fn re(app: &mut App, text: &str) -> bool {
 /// `r` on a whispers / dm row: put `/w <them> ` (or `/dm`) in the composer.
 /// None = this row can't be answered.
 pub(crate) fn reply_prefill(m: &Message) -> Option<String> {
+    let (dm, who) = partner(m)?;
+    let verb = if dm { "/dm" } else { "/w" };
+    (!who.contains(char::is_whitespace)).then(|| format!("{verb} {who} "))
+}
+
+/// the other side of a whispers / dm row (a dm or not, and their name): the sender of theirs, the one it
+/// went to of yours. None = not a row of a conversation of two.
+pub(crate) fn partner(m: &Message) -> Option<(bool, String)> {
     let tag = m
         .tags
         .iter()
         .find(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm))?;
-    let verb = if tag.kind == TagKind::Dm { "/dm" } else { "/w" };
-    let who = if m.user == "you" {
-        // my own line: the tag names who it went to — `[whisper → bob]`
-        tag.text
-            .split_once('→')?
-            .1
-            .trim()
-            .trim_end_matches(']')
-            .trim()
-            .to_string()
-    } else {
-        m.user.clone()
+    // my own line: the tag names who it went to — `[whisper → bob]`. the arrow says so in every language
+    // (the name on the row is "you" translated)
+    let who = match tag.text.split_once('→') {
+        Some((_, to)) => to.trim().trim_end_matches(']').trim().to_string(),
+        None => m.user.clone(),
     };
-    (!who.is_empty() && !who.contains(char::is_whitespace)).then(|| format!("{verb} {who} "))
+    (!who.is_empty()).then_some((tag.kind == TagKind::Dm, who))
 }
 
 /// finished calls, once per tick.
@@ -605,6 +606,9 @@ mod tests {
         assert_eq!(reply_prefill(&mine).as_deref(), Some("/w bob "));
         let mine_dm = msg("you", Tag::new("[DM → cat]", TagKind::Dm));
         assert_eq!(reply_prefill(&mine_dm).as_deref(), Some("/dm cat "));
+        // in another language "you" is another word: still the person it went to, never "/w du"
+        let mine_de = msg("du", Tag::new("[whisper → bob]", TagKind::Whisper));
+        assert_eq!(reply_prefill(&mine_de).as_deref(), Some("/w bob "));
         // not a whisper row at all
         assert_eq!(
             reply_prefill(&msg("x", Tag::new("[OP]", TagKind::Op))),
