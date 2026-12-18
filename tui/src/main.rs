@@ -1395,6 +1395,19 @@ mod spec_tests {
     }
 
     #[test]
+    fn help_shows_the_one_tab_form_and_it_is_one_tab_of_two() {
+        let help = heatsync_core::i18n::tr("input.main_usage");
+        assert!(help.contains("a+kick:a"));
+        assert_eq!(
+            parse_tab("a+kick:a"),
+            vec![
+                (Platform::Twitch, "a".to_string()),
+                (Platform::Kick, "a".to_string())
+            ]
+        );
+    }
+
+    #[test]
     fn a_tab_holds_six_channels_two_of_them_youtube_and_says_so() {
         let (subs, said) = parse_tab_capped("a+b+c+d+e+f");
         assert_eq!((subs.len(), said), (6, None));
