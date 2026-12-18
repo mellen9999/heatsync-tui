@@ -949,6 +949,7 @@ settings.d_event_yt_membership=tampilkan member baru youtube
 settings.d_event_yt_milestone=tampilkan milestone member youtube
 settings.d_event_yt_gifts=tampilkan keanggotaan youtube yang dihadiahkan
 settings.d_streamer=mode streamer: sembunyikan bisikan, bisukan sebutan
+settings.d_live_sort=urutan daftar live: paling banyak ditonton atau paling panas dulu
 settings.d_mouse=klik tautan dan nama
 settings.d_lang=bahasa (auto mengikuti sistemmu)
 settings.d_update_check=sekali sehari, tanya apakah ada versi baru

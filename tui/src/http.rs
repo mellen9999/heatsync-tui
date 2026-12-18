@@ -1024,9 +1024,11 @@ pub fn pinned_posts() -> Option<Vec<(String, String, String)>> {
     Some(heatsync_core::social::pinned_rows(&v))
 }
 
-/// `/api/live/top` — the busiest live streams across twitch/kick/youtube.
-pub fn live_top(limit: u32) -> Option<Vec<LiveStream>> {
-    let url = format!("{BASE}/api/live/top?limit={limit}&sort=viewers");
+/// `/api/live/top` — the busiest live streams across twitch/kick/youtube: the most watched first, or with
+/// `heat` the hottest first.
+pub fn live_top(limit: u32, heat: bool) -> Option<Vec<LiveStream>> {
+    let sort = if heat { "heat" } else { "viewers" };
+    let url = format!("{BASE}/api/live/top?limit={limit}&sort={sort}");
     let page: LivePage = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
     Some(page.streams)
 }

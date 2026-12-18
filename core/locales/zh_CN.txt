@@ -949,6 +949,7 @@ settings.d_event_yt_membership=显示youtube 新会员
 settings.d_event_yt_milestone=显示youtube 会员里程碑
 settings.d_event_yt_gifts=显示youtube 赠送的会员
 settings.d_streamer=主播模式：隐藏私语，静音提及
+settings.d_live_sort=直播列表顺序：观看最多或最热的在前
 settings.d_mouse=点击链接和名字
 settings.d_lang=语言（auto 跟随系统）
 settings.d_update_check=每天一次，询问是否有新版本

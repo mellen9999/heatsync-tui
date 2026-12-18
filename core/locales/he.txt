@@ -949,6 +949,7 @@ settings.d_event_yt_membership=הצג חברי youtube חדשים
 settings.d_event_yt_milestone=הצג אבני דרך של חברי youtube
 settings.d_event_yt_gifts=הצג חברויות youtube שהוענקו
 settings.d_streamer=מצב סטרימר: הסתרת לחישות, השתקת תיוגים
+settings.d_live_sort=סדר רשימת השידורים החיים: הנצפים ביותר או החמים ביותר קודם
 settings.d_mouse=לחיצה על קישורים ושמות
 settings.d_lang=שפה (auto עוקב אחרי המערכת)
 settings.d_update_check=פעם ביום, לשאול אם יצאה גרסה חדשה

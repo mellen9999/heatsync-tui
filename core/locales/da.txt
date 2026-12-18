@@ -949,6 +949,7 @@ settings.d_event_yt_membership=vis nye youtube-medlemmer
 settings.d_event_yt_milestone=vis youtube-medlemmers milepæle
 settings.d_event_yt_gifts=vis skænkede youtube-medlemskaber
 settings.d_streamer=streamertilstand: skjul hvisken, sluk pings
+settings.d_live_sort=rækkefølge i live-listen: mest sete eller hotteste først
 settings.d_mouse=klik på links og navne
 settings.d_lang=sprog (auto følger dit system)
 settings.d_update_check=spørg én gang om dagen om der er en ny version

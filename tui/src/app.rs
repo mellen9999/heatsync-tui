@@ -111,6 +111,8 @@ pub(crate) struct App {
     pub(crate) completion: Option<Completion>,
     /// tab opens the emote list instead of completing in place (`L`, persisted, off by default).
     pub(crate) tab_list: bool,
+    /// the live list asks for the hottest first, not the most watched (`live_sort=heat`, persisted).
+    pub(crate) live_heat: bool,
     /// what heatsync's emote search found for a tabbed word (`emote_search`, persisted, on by default).
     pub(crate) found: crate::found::Found,
     /// the pictures picked on purpose in the line being written: they leave with it.

@@ -324,7 +324,7 @@ pub fn top(args: &[String]) -> std::io::Result<()> {
             std::process::exit(2);
         }
     };
-    let Some(streams) = http::live_top(n) else {
+    let Some(streams) = http::live_top(n, config::load().live_heat) else {
         eprintln!("{}", tr("cli.request_failed"));
         std::process::exit(1);
     };

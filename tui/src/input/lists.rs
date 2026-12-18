@@ -121,8 +121,9 @@ pub(super) fn open_picker(app: &mut App) {
         .unwrap_or_default();
     let tx = app.pick_tx.clone();
     let hs = app.hs.clone();
+    let heat = app.live_heat;
     std::thread::spawn(move || {
-        let _ = tx.send(picker::fetch(&mine, &before, hs.as_ref()));
+        let _ = tx.send(picker::fetch(&mine, &before, hs.as_ref(), heat));
     });
 }
 

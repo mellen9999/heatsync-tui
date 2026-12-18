@@ -949,6 +949,7 @@ settings.d_event_yt_membership=แสดง สมาชิก youtube ใหม
 settings.d_event_yt_milestone=แสดง หลักไมล์สมาชิก youtube
 settings.d_event_yt_gifts=แสดง สมาชิก youtube ที่แจก
 settings.d_streamer=โหมดสตรีมเมอร์: ซ่อนข้อความกระซิบ ปิดเสียงเมนชัน
+settings.d_live_sort=ลำดับรายการไลฟ์: ผู้ชมมากสุดหรือร้อนแรงสุดก่อน
 settings.d_mouse=คลิกลิงก์และชื่อ
 settings.d_lang=ภาษา (auto ตามระบบของคุณ)
 settings.d_update_check=วันละครั้ง ถามว่ามีเวอร์ชันใหม่ไหม

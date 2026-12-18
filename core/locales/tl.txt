@@ -949,6 +949,7 @@ settings.d_event_yt_membership=ipakita ang ang mga bagong member ng youtube
 settings.d_event_yt_milestone=ipakita ang ang milestone ng mga member ng youtube
 settings.d_event_yt_gifts=ipakita ang ang mga naregalong membership ng youtube
 settings.d_streamer=streamer mode: itago ang mga bulong, i-mute ang mga banggit
+settings.d_live_sort=ayos ng live na listahan: pinakapinanood o pinakamainit muna
 settings.d_mouse=i-click ang mga link at pangalan
 settings.d_lang=wika (sumusunod ang auto sa system mo)
 settings.d_update_check=minsan isang araw, tanungin kung may bagong bersyon

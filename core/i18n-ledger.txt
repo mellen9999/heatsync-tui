@@ -998,6 +998,7 @@ settings.d_inline_dms	951d1a6b	1f3938c3
 settings.d_lang	6fcfae81	03b48b3c
 settings.d_link_previews	56b7e372	f34e8063
 settings.d_live_alert	a1aea3e3	0aadd6ba
+settings.d_live_sort	d447463e	2a7bb4fb
 settings.d_mention_bell	b416d789	a98b9597
 settings.d_mention_notify	67436844	4676917a
 settings.d_mention_title	f976e6a6	a8f91035

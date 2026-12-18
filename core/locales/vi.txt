@@ -949,6 +949,7 @@ settings.d_event_yt_membership=hiện thành viên youtube mới
 settings.d_event_yt_milestone=hiện cột mốc thành viên youtube
 settings.d_event_yt_gifts=hiện thành viên youtube được tặng
 settings.d_streamer=chế độ streamer: ẩn tin thì thầm, tắt tiếng nhắc tên
+settings.d_live_sort=thứ tự danh sách trực tiếp: nhiều người xem nhất hoặc nóng nhất trước
 settings.d_mouse=bấm vào liên kết và tên
 settings.d_lang=ngôn ngữ (auto theo hệ thống của bạn)
 settings.d_update_check=mỗi ngày một lần, hỏi xem có bản mới không

@@ -949,6 +949,7 @@ settings.d_event_yt_membership=εμφάνιση νέα μέλη youtube
 settings.d_event_yt_milestone=εμφάνιση ορόσημα μελών youtube
 settings.d_event_yt_gifts=εμφάνιση δωρεές μελών youtube
 settings.d_streamer=λειτουργία streamer: απόκρυψη ψιθύρων, σίγαση αναφορών
+settings.d_live_sort=σειρά λίστας ζωντανών: πρώτα τα πιο δημοφιλή ή τα πιο καυτά
 settings.d_mouse=κλικ σε συνδέσμους και ονόματα
 settings.d_lang=γλώσσα (το auto ακολουθεί το σύστημα)
 settings.d_update_check=μία φορά τη μέρα, έλεγχος για νέα έκδοση

@@ -949,6 +949,7 @@ settings.d_event_yt_membership=показувати нових учасникі�
 settings.d_event_yt_milestone=показувати ювілеї учасників youtube
 settings.d_event_yt_gifts=показувати подаровані членства youtube
 settings.d_streamer=режим стримера: сховати шепіт, вимкнути звук згадок
+settings.d_live_sort=порядок списку ефірів: спершу найпопулярніші або найгарячіші
 settings.d_mouse=кліки по посиланнях та іменах
 settings.d_lang=мова (auto слідує за системою)
 settings.d_update_check=раз на день питати, чи є нова версія

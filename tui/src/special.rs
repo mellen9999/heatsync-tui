@@ -1038,6 +1038,7 @@ pub(crate) mod tests {
             manage_cursor: 0,
             completion: None,
             tab_list: false,
+            live_heat: false,
             holiday_first: false,
             marks: Default::default(),
             collapse_timeouts: true,

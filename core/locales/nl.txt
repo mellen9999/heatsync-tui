@@ -949,6 +949,7 @@ settings.d_event_yt_membership=toon nieuwe youtube-leden
 settings.d_event_yt_milestone=toon mijlpalen van youtube-leden
 settings.d_event_yt_gifts=toon cadeau gegeven youtube-lidmaatschappen
 settings.d_streamer=streamermodus: fluisteringen verbergen, vermeldingen dempen
+settings.d_live_sort=volgorde van de livelijst: meest bekeken of heetste eerst
 settings.d_mouse=klikken op links en namen
 settings.d_lang=taal (auto volgt je systeem)
 settings.d_update_check=één keer per dag vragen of er een nieuwe versie is

@@ -949,6 +949,7 @@ settings.d_event_yt_membership=показывать новых участник�
 settings.d_event_yt_milestone=показывать юбилеи участников youtube
 settings.d_event_yt_gifts=показывать подаренные членства youtube
 settings.d_streamer=режим стримера: скрыть шёпот, отключить звук упоминаний
+settings.d_live_sort=порядок списка эфиров: сначала самые просматриваемые или самые горячие
 settings.d_mouse=клики по ссылкам и именам
 settings.d_lang=язык (auto следует за системой)
 settings.d_update_check=раз в день спрашивать, есть ли новая версия

@@ -949,6 +949,7 @@ settings.d_event_yt_membership=arată membrii noi youtube
 settings.d_event_yt_milestone=arată reperele membrilor youtube
 settings.d_event_yt_gifts=arată abonamentele de membru youtube dăruite
 settings.d_streamer=mod streamer: ascunde șoaptele, taci mențiunile
+settings.d_live_sort=ordinea listei live: cele mai urmărite sau cele mai fierbinți întâi
 settings.d_mouse=click pe linkuri și nume
 settings.d_lang=limbă (auto urmează sistemul tău)
 settings.d_update_check=o dată pe zi, întreabă dacă există o versiune nouă

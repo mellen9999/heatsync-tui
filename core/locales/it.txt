@@ -949,6 +949,7 @@ settings.d_event_yt_membership=mostra i nuovi membri youtube
 settings.d_event_yt_milestone=mostra i traguardi dei membri youtube
 settings.d_event_yt_gifts=mostra gli abbonamenti membro youtube regalati
 settings.d_streamer=modalità streamer: nascondi i sussurri, silenzia le menzioni
+settings.d_live_sort=ordine della lista live: più visti o più caldi prima
 settings.d_mouse=clic su link e nomi
 settings.d_lang=lingua (auto segue il tuo sistema)
 settings.d_update_check=una volta al giorno chiedi se c'è una versione nuova

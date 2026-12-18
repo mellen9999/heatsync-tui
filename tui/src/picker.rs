@@ -215,13 +215,14 @@ fn unescape(s: &str) -> String {
 /// open tabs; the ones live now become the "your channels" section. `before` is
 /// the names that section held last time: one the server could not check keeps its
 /// place (neither live nor offline is known). `hs` is the heatsync login, when
-/// there is one, for the "following" section.
+/// there is one, for the "following" section. `heat` orders the top section hottest first.
 pub fn fetch(
     mine: &[(Platform, String)],
     before: &[(Platform, String)],
     hs: Option<&hsauth::Client>,
+    heat: bool,
 ) -> Fetched {
-    let top = http::live_top(TOP_LIMIT);
+    let top = http::live_top(TOP_LIMIT, heat);
     let pick = |p: Platform, from: &[(Platform, String)], cap: usize| -> Vec<String> {
         let mut v: Vec<String> = Vec::new();
         for (q, n) in from {

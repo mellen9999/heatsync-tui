@@ -949,6 +949,7 @@ settings.d_event_yt_membership=zobraziť nových členov youtube
 settings.d_event_yt_milestone=zobraziť míľniky členov youtube
 settings.d_event_yt_gifts=zobraziť darované členstvá youtube
 settings.d_streamer=režim streamera: skryť šepoty, stlmiť zmienky
+settings.d_live_sort=poradie živého zoznamu: najsledovanejšie alebo najhorúcejšie prvé
 settings.d_mouse=klikanie na odkazy a mená
 settings.d_lang=jazyk (auto sa riadi systémom)
 settings.d_update_check=raz denne sa opýtať, či je nová verzia

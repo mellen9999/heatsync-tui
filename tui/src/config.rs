@@ -100,6 +100,9 @@ pub struct Config {
     /// `useCommunityMutes`; off by default), "many" being `community_mute_threshold` people (25).
     pub community_mutes: bool,
     pub community_mute_threshold: u32,
+    /// the live list (`o`, `heatsync-tui top`) puts the hottest first (`live_sort=heat`, the site's
+    /// `liveGridSort`) instead of the most watched (`viewers`, the default, so only heat is written).
+    pub live_heat: bool,
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
@@ -368,6 +371,9 @@ pub(crate) fn paint_ids<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<String> {
 /// the settings row cycles, and the site's default.
 pub(crate) const CROWD_WORDS: [&str; 5] = ["10", "25", "50", "100", "250"];
 pub(crate) const DEFAULT_CROWD: u32 = 25;
+
+/// the live list's orders, as the settings row cycles them: the most watched first, or the hottest.
+pub(crate) const LIVE_SORTS: [&str; 2] = ["viewers", "heat"];
 
 /// the most ban reasons kept (a digit picks one), and the longest one.
 pub(crate) const MAX_REASONS: usize = 9;
@@ -872,6 +878,7 @@ pub(crate) fn parse(text: &str) -> Config {
         ban_reasons: Vec::new(),
         community_mutes: false,
         community_mute_threshold: DEFAULT_CROWD,
+        live_heat: false,
         readable: true,
         color: Default::default(),
         tab_counter: Default::default(),
@@ -962,6 +969,11 @@ pub(crate) fn parse(text: &str) -> Config {
                         cfg.community_mute_threshold = n.parse().unwrap_or(DEFAULT_CROWD);
                     }
                 }
+                "live_sort" => match v.trim() {
+                    "heat" => cfg.live_heat = true,
+                    "viewers" => cfg.live_heat = false,
+                    _ => {}
+                },
                 "tab_counter" => {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
@@ -1366,6 +1378,9 @@ pub(crate) fn render(cfg: &Config) -> String {
             "community_mute_threshold={}\n",
             cfg.community_mute_threshold
         ));
+    }
+    if cfg.live_heat {
+        out.push_str("live_sort=heat\n");
     }
     if !cfg.ban_reasons.is_empty() {
         out.push_str(&format!("ban_reasons={}\n", cfg.ban_reasons.join("|")));
@@ -1911,6 +1926,16 @@ mod tests {
         assert!(!parse("tab_pos=top\n").tab_list);
         assert!(parse("tab_opens_list=on\n").tab_list);
         assert!(!parse("tab_opens_list=off\n").tab_list);
+    }
+
+    #[test]
+    fn live_sort_is_viewers_unless_the_config_says_heat_and_only_heat_is_written() {
+        assert!(!parse("").live_heat);
+        assert!(parse("live_sort=heat\n").live_heat);
+        assert!(!parse("live_sort=heat\nlive_sort=viewers\n").live_heat);
+        assert!(!parse("live_sort=hot\n").live_heat);
+        assert!(render(&parse("live_sort=heat\n")).contains("live_sort=heat\n"));
+        assert!(!render(&parse("live_sort=viewers\n")).contains("live_sort"));
     }
 
     #[test]

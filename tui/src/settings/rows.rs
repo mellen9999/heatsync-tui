@@ -384,6 +384,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row("streamer", 5, Kind::Bool, "settings.d_streamer", None),
+    row(
+        "live_sort",
+        5,
+        Kind::Words(&crate::config::LIVE_SORTS),
+        "settings.d_live_sort",
+        None,
+    ),
     row("mouse", 5, Kind::Bool, "settings.d_mouse", NEXT),
     row("lang", 5, Kind::Lang, "settings.d_lang", None),
     row(
@@ -481,6 +488,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "hide_anon_posts" => onoff(app.filters.anon),
         "community_mutes" => onoff(app.crowd.on),
         "community_mute_threshold" => app.crowd.threshold.to_string(),
+        "live_sort" => crate::config::LIVE_SORTS[app.live_heat as usize].into(),
         "hide_cmds" => onoff(app.filters.cmds),
         "hide_dupes" => onoff(app.filters.dupes),
         "tab_pos" => app.tab_pos.as_str().into(),
@@ -575,6 +583,11 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
             crate::crowd::set_threshold(app, word.parse().unwrap_or(app.crowd.threshold))
         }
         "link_previews" => app.previews.on = on,
+        "live_sort" => {
+            app.live_heat = word == "heat";
+            // the list kept from the other order is not this order
+            app.pick_cache.stale();
+        }
         "hide_bots" | "hide_cmds" | "hide_dupes" | "hide_anon_posts" => {
             match key {
                 "hide_bots" => app.filters.bots = on,

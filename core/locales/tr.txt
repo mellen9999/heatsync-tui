@@ -949,6 +949,7 @@ settings.d_event_yt_membership=yeni youtube üyelerini göster
 settings.d_event_yt_milestone=youtube üyelik dönüm noktalarını göster
 settings.d_event_yt_gifts=hediye edilen youtube üyeliklerini göster
 settings.d_streamer=yayıncı modu: fısıltıları gizle, anmaları sustur
+settings.d_live_sort=canlı liste sırası: en çok izlenen veya en sıcak önce
 settings.d_mouse=bağlantılara ve adlara tıkla
 settings.d_lang=dil (auto sistemini izler)
 settings.d_update_check=günde bir kez yeni sürüm var mı diye sor

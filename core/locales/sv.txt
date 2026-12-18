@@ -949,6 +949,7 @@ settings.d_event_yt_membership=visa nya youtube-medlemmar
 settings.d_event_yt_milestone=visa youtube-medlemmars milstolpar
 settings.d_event_yt_gifts=visa skänkta youtube-medlemskap
 settings.d_streamer=streamerläge: dölj viskningar, tysta omnämnanden
+settings.d_live_sort=ordning i livelistan: mest sedda eller hetast först
 settings.d_mouse=klicka på länkar och namn
 settings.d_lang=språk (auto följer ditt system)
 settings.d_update_check=fråga en gång om dagen om det finns en ny version

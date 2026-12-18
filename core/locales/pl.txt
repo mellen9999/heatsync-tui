@@ -949,6 +949,7 @@ settings.d_event_yt_membership=pokaż nowych członków youtube
 settings.d_event_yt_milestone=pokaż rocznice członków youtube
 settings.d_event_yt_gifts=pokaż podarowane członkostwa youtube
 settings.d_streamer=tryb streamera: ukryj szepty, wycisz wzmianki
+settings.d_live_sort=kolejność listy na żywo: najczęściej oglądane lub najgorętsze najpierw
 settings.d_mouse=klikanie linków i nazw
 settings.d_lang=język (auto idzie za systemem)
 settings.d_update_check=raz dziennie zapytaj, czy jest nowa wersja

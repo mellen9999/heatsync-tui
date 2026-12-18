@@ -838,3 +838,27 @@ fn capital_r_asks_and_only_a_y_puts_every_row_back() {
         .is_some_and(|s| s.ends_with("settings back to default")));
     assert!(!file_in(&dir).contains("timestamp_format=12h"));
 }
+
+#[test]
+fn live_sort_heat_is_written_and_the_kept_live_list_is_asked_again() {
+    let (mut a, dir) = saving();
+    a.pick_cache = crate::picker::Cache(Some((Instant::now(), crate::picker::demo())));
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "live_sort");
+    press(&mut a, KeyCode::Char('l'));
+    assert!(a.live_heat);
+    assert!(
+        file_in(&dir).contains("live_sort=heat\n"),
+        "{}",
+        file_in(&dir)
+    );
+    assert!(
+        a.pick_cache.fresh().is_none(),
+        "the viewers list is not reused"
+    );
+    assert!(
+        a.pick_cache.any().is_some(),
+        "its rows stay on screen till the new answer"
+    );
+    std::fs::remove_dir_all(dir).ok();
+}

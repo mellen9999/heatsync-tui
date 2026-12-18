@@ -949,6 +949,7 @@ settings.d_event_yt_membership=tunjuk ahli baharu youtube
 settings.d_event_yt_milestone=tunjuk pencapaian ahli youtube
 settings.d_event_yt_gifts=tunjuk keahlian youtube yang dihadiahkan
 settings.d_streamer=mod penstrim: sembunyikan bisikan, senyapkan sebutan
+settings.d_live_sort=susunan senarai langsung: paling ramai ditonton atau paling hangat dahulu
 settings.d_mouse=klik pautan dan nama
 settings.d_lang=bahasa (auto mengikut sistem anda)
 settings.d_update_check=sekali sehari, tanya jika ada versi baharu

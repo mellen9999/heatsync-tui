@@ -949,6 +949,7 @@ settings.d_event_yt_membership=إظهار أعضاء youtube الجدد
 settings.d_event_yt_milestone=إظهار إنجازات أعضاء youtube
 settings.d_event_yt_gifts=إظهار عضويات youtube المُهداة
 settings.d_streamer=وضع البث: إخفاء الهمسات وكتم الإشارات
+settings.d_live_sort=ترتيب قائمة البث المباشر: الأكثر مشاهدة أو الأكثر سخونة أولاً
 settings.d_mouse=النقر على الروابط والأسماء
 settings.d_lang=اللغة (auto تتبع نظامك)
 settings.d_update_check=مرة في اليوم، اسأل إن صدرت نسخة جديدة

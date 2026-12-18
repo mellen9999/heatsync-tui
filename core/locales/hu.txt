@@ -949,6 +949,7 @@ settings.d_event_yt_membership=az új youtube-tagokat mutatása
 settings.d_event_yt_milestone=a youtube-tagok mérföldköveit mutatása
 settings.d_event_yt_gifts=az ajándékozott youtube-tagságokat mutatása
 settings.d_streamer=streamer mód: suttogások elrejtése, említések némítása
+settings.d_live_sort=élő lista sorrendje: legnézettebb vagy legforróbb elöl
 settings.d_mouse=linkekre és nevekre kattintás
 settings.d_lang=nyelv (az auto a rendszeredet követi)
 settings.d_update_check=naponta egyszer rákérdez, van-e új verzió

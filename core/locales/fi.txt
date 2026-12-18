@@ -949,6 +949,7 @@ settings.d_event_yt_membership=näytä uudet youtube-jäsenet
 settings.d_event_yt_milestone=näytä youtube-jäsenten merkkipaalut
 settings.d_event_yt_gifts=näytä lahjoitetut youtube-jäsenyydet
 settings.d_streamer=streamer-tila: piilota kuiskaukset, mykistä maininnat
+settings.d_live_sort=live-listan järjestys: katsotuimmat tai kuumimmat ensin
 settings.d_mouse=klikkaa linkkejä ja nimiä
 settings.d_lang=kieli (auto seuraa järjestelmääsi)
 settings.d_update_check=kysy kerran päivässä onko uusi versio

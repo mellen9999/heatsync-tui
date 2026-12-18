@@ -949,6 +949,7 @@ settings.d_event_yt_membership=youtube 새 멤버 표시
 settings.d_event_yt_milestone=youtube 멤버 기념일 표시
 settings.d_event_yt_gifts=youtube 멤버십 선물 표시
 settings.d_streamer=스트리머 모드: 귓속말 숨기고 멘션 음소거
+settings.d_live_sort=라이브 목록 순서: 시청자 많은 순 또는 가장 뜨거운 순
 settings.d_mouse=링크와 이름 클릭
 settings.d_lang=언어 (auto는 시스템을 따름)
 settings.d_update_check=하루에 한 번 새 버전이 있는지 확인
