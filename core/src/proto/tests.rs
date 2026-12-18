@@ -2324,11 +2324,15 @@ fn every_stream_frame_names_the_switch_that_holds_it_and_chat_names_none() {
             r#"{"type":"kick-kicks-event","channel":"c","username":"u","amount":5}"#,
             Some(Switch::Sub),
         ),
-        // no switch holds these: the site draws them as chat
         (
             r#"{"type":"stream:hype-start","platform":"twitch","channel":"c","level":1}"#,
-            None,
+            Some(Switch::Hype),
         ),
+        (
+            r#"{"type":"stream:hype-end","platform":"twitch","channel":"c","level":2}"#,
+            Some(Switch::Hype),
+        ),
+        // no switch holds a chat line
         (
             r#"{"type":"kick-chat-message","data":{"channel":"c","username":"u","content":"hi","id":"1"}}"#,
             None,
@@ -2336,6 +2340,45 @@ fn every_stream_frame_names_the_switch_that_holds_it_and_chat_names_none() {
     ] {
         assert_eq!(held(raw), sw, "{raw}");
     }
+}
+
+#[test]
+fn each_youtube_event_names_its_switch_and_a_plain_line_or_a_redeemed_gift_names_none() {
+    use crate::events::Switch;
+    let raw = r##"{"type":"youtube:chat","videoId":"v","messages":[
+        {"user":"a","text":"hi"},
+        {"type":"superchat","user":"b","text":"x","amount":"$5.00"},
+        {"type":"supersticker","user":"c","text":"","amount":"$2.00"},
+        {"type":"membership","user":"d","text":"","systemMsg":"Welcome to Channel!"},
+        {"type":"membership","user":"e","text":"","systemMsg":"Member for 6 months"},
+        {"type":"membership","user":"f","text":"","systemMsg":"f: 2 years"},
+        {"type":"membership","user":"g","text":""},
+        {"type":"giftpurchase","user":"h","text":"","systemMsg":"h gifted 5 memberships"},
+        {"type":"giftredemption","user":"i","text":"","systemMsg":"i was gifted a membership"}]}"##;
+    let Event::Batch(lines) = parse(raw) else {
+        panic!("a batch");
+    };
+    let held: Vec<_> = lines
+        .iter()
+        .map(|e| match e {
+            Event::Chat(l) => l.extra.event,
+            e => panic!("{e:?}"),
+        })
+        .collect();
+    assert_eq!(
+        held,
+        [
+            None,
+            Some(Switch::YtSuperchat),
+            Some(Switch::YtSupersticker),
+            Some(Switch::YtMembership),
+            Some(Switch::YtMilestone),
+            Some(Switch::YtMilestone),
+            Some(Switch::YtMembership),
+            Some(Switch::YtGifts),
+            None,
+        ]
+    );
 }
 
 #[test]

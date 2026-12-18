@@ -302,7 +302,8 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 &[("level", &n("level").max(1).to_string())],
             ),
             String::new(),
-        ),
+        )
+        .map(|l| held_by(l, Switch::Hype)),
         "stream:hype-end" => note_line(
             platform,
             channel,
@@ -314,7 +315,8 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 &[("level", &n("level").max(1).to_string())],
             ),
             String::new(),
-        ),
+        )
+        .map(|l| held_by(l, Switch::Hype)),
         "moment:spike" => {
             let rate = v.get("rate").and_then(Value::as_f64)?;
             let base = v.get("baseline").and_then(Value::as_f64).unwrap_or(0.0);

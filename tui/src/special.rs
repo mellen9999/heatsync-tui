@@ -531,9 +531,7 @@ pub(crate) fn warned(app: &mut App, reason: &str) {
 /// `site-settings:patch`: when it names a setting the terminal has an equal of, the account's settings are
 /// read again, and only what the account moved is taken in.
 pub(crate) fn settings_patched(app: &mut App, keys: &[String]) {
-    let ours = keys
-        .iter()
-        .any(|k| crate::acctset::MAP.iter().any(|m| m.1 == k));
+    let ours = keys.iter().any(|k| crate::acctset::reads_site_key(k));
     if ours && refetch_due(&mut app.special.settings_at) {
         crate::mutesync::pull_settings(app);
     }

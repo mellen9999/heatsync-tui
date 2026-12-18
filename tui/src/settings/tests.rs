@@ -356,7 +356,12 @@ fn the_screen_lists_every_key_the_config_file_understands() {
         }
     }
     for r in rows::ROWS {
-        assert!(keys.contains(&r.key), "row {} is no config key", r.key);
+        // the stream-event keys are read by the table (`event_<word>`), not one arm each
+        assert!(
+            keys.contains(&r.key) || heatsync_core::events::Switch::of_key(r.key).is_some(),
+            "row {} is no config key",
+            r.key
+        );
     }
 }
 

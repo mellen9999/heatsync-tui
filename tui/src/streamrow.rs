@@ -333,6 +333,8 @@ mod tests {
     const KICK_SUB: &str = r#"{"type":"kick-sub-event","channel":"kripp","username":"amy","eventType":"new","message":"amy subscribed"}"#;
     const SPIKE: &str =
         r#"{"type":"moment:spike","platform":"twitch","channel":"xqc","rate":50,"baseline":10}"#;
+    const HYPE: &str =
+        r#"{"type":"stream:hype-start","platform":"twitch","channel":"xqc","level":2}"#;
     const OFFLINE: &str = r#"{"type":"stream:offline","platform":"twitch","channel":"xqc"}"#;
     const ONLINE: &str =
         r#"{"type":"stream:online","platform":"twitch","channel":"xqc","game":"Doom"}"#;
@@ -344,15 +346,17 @@ mod tests {
     }
 
     #[test]
-    fn each_event_answers_to_its_own_switch_with_the_sites_defaults() {
+    fn each_event_answers_to_its_own_switch_with_the_shared_defaults() {
         let mut app = crate::special::tests::app();
-        // the site ships offline and redeems off, the rest on
+        // the shared contract ships offline and hype off, the rest on (redeems too)
         assert_eq!(
-            [OFFLINE, REDEEM, RAID, KICK_SUB, SPIKE, SWITCHED, ONLINE].map(|r| shown(&mut app, r)),
-            [0, 0, 1, 1, 1, 1, 1]
+            [OFFLINE, HYPE, REDEEM, RAID, KICK_SUB, SPIKE, SWITCHED, ONLINE]
+                .map(|r| shown(&mut app, r)),
+            [0, 0, 1, 1, 1, 1, 1, 1]
         );
         for (raw, sw) in [
             (OFFLINE, Switch::Offline),
+            (HYPE, Switch::Hype),
             (REDEEM, Switch::Redeem),
             (RAID, Switch::Raid),
             (KICK_SUB, Switch::Sub),
@@ -363,6 +367,51 @@ mod tests {
             let on = app.events.get(sw);
             app.events.set(sw, !on);
             assert_eq!(shown(&mut app, raw), usize::from(!on), "{sw:?} flipped");
+        }
+    }
+
+    #[test]
+    fn a_youtube_event_answers_to_its_own_switch_and_a_plain_line_to_none() {
+        let raw = r##"{"type":"youtube:chat","videoId":"v","messages":[
+            {"user":"a","text":"a"},
+            {"type":"superchat","user":"b","text":"b","amount":"$5.00"},
+            {"type":"supersticker","user":"c","text":"c","amount":"$2.00"},
+            {"type":"membership","user":"d","text":"d","systemMsg":"Welcome!"},
+            {"type":"membership","user":"e","text":"e","systemMsg":"Member for 6 months"},
+            {"type":"giftpurchase","user":"f","text":"f","systemMsg":"f gifted 5 memberships"}]}"##;
+        let lines = || -> Vec<ChatLine> {
+            match parse(raw) {
+                Event::Batch(es) => es
+                    .into_iter()
+                    .map(|e| match e {
+                        Event::Chat(l) => l,
+                        e => panic!("{e:?}"),
+                    })
+                    .collect(),
+                e => panic!("{e:?}"),
+            }
+        };
+        let drawn = |app: &mut App| -> Vec<String> {
+            lines()
+                .into_iter()
+                .flat_map(|l| crate::feed::route(app, l, 0))
+                .map(|l| l.content)
+                .collect()
+        };
+        let mut app = crate::special::tests::app();
+        assert_eq!(drawn(&mut app), ["a", "b", "c", "d", "e", "f"], "all on");
+        for (sw, gone) in [
+            (Switch::YtSuperchat, "b"),
+            (Switch::YtSupersticker, "c"),
+            (Switch::YtMembership, "d"),
+            (Switch::YtMilestone, "e"),
+            (Switch::YtGifts, "f"),
+        ] {
+            let mut app = crate::special::tests::app();
+            app.events.set(sw, false);
+            let out = drawn(&mut app);
+            assert_eq!(out.len(), 5, "{sw:?}: {out:?}");
+            assert!(!out.iter().any(|u| u == gone), "{sw:?} holds {gone}");
         }
     }
 

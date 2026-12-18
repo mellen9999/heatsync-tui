@@ -68,6 +68,16 @@ fn an_open_one_is_one_row_under_the_heat_bar_with_the_clock_at_the_right_edge() 
 }
 
 #[test]
+fn the_prediction_switch_off_takes_the_row_away_and_the_chat_gets_the_room() {
+    let mut a = with(pred(State::Active, 0));
+    assert!(screen(&a, 60, 6)[1].starts_with("prediction"));
+    a.events.set(heatsync_core::events::Switch::Pred, false);
+    let rows = screen(&a, 60, 6);
+    assert!(rows.iter().all(|r| !r.contains("prediction")), "{rows:?}");
+    assert!(rows.iter().any(|r| r.contains("hello there")), "{rows:?}");
+}
+
+#[test]
 fn a_pin_stays_above_it() {
     let mut a = with(pred(State::Locked, 0));
     a.channels[0].set_pin(Some(Pin {

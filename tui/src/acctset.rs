@@ -29,6 +29,25 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("heat_bars", "heatBars"),
 ];
 
+/// the account's own name for the stream-event switches: one map of the contract's option names to on or
+/// off (`hermesEvents`), read into the `event_<word>` keys of `heatsync_core::events::TABLE`.
+pub(crate) const EVENTS: &str = "hermesEvents";
+
+/// the config key `k` if the account carries it: a key of [`MAP`] or a stream-event switch the account has
+/// an option for (`spike` is the terminal's own).
+pub(crate) fn synced_key(k: &str) -> Option<&'static str> {
+    MAP.iter().find(|m| m.0 == k).map(|m| m.0).or_else(|| {
+        heatsync_core::events::Switch::of_key(k)
+            .filter(|sw| sw.option().is_some())
+            .map(|sw| sw.key())
+    })
+}
+
+/// does a `site-settings:patch` naming `site_key` change something the terminal reads?
+pub(crate) fn reads_site_key(site_key: &str) -> bool {
+    site_key == EVENTS || MAP.iter().any(|m| m.1 == site_key)
+}
+
 /// a setting's value as the account and the file hold it: bool keys 0 off, 1 on; a key with words, the
 /// place of its word in [`WORDS`] (`timestamp_format` 0 is 24h, 1 is 12h; `badges` 0 is pictures, 1 is
 /// letters, the site's `textBadges`).
@@ -64,6 +83,9 @@ pub(crate) fn word_of(key: &str, pick: Pick) -> &'static str {
 
 /// what the terminal is when the file says nothing (the key's default).
 pub(crate) fn default_of(key: &str) -> Pick {
+    if let Some(sw) = heatsync_core::events::Switch::of_key(key) {
+        return Pick::from(sw.default_on());
+    }
     Pick::from(matches!(
         key,
         "personal_emotes" | "flame" | "first_glow" | "platform_tags" | "heat_bars"
@@ -77,6 +99,7 @@ pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
     let Some(s) = v.get("settings").and_then(Value::as_object) else {
         return Vec::new();
     };
+    let events = s.get(EVENTS).and_then(Value::as_object);
     MAP.iter()
         .filter_map(|(key, site)| {
             let pick = match (*key, s.get(*site)?) {
@@ -87,6 +110,16 @@ pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
             };
             Some((*key, pick))
         })
+        // the stream-event map: any subset, each option a bool; one that is missing or not a bool says
+        // nothing (the contract's default stands)
+        .chain(events.into_iter().flat_map(|m| {
+            heatsync_core::events::ALL
+                .into_iter()
+                .filter_map(|sw| match m.get(sw.option()?)? {
+                    Value::Bool(b) => Some((sw.key(), Pick::from(*b))),
+                    _ => None,
+                })
+        }))
         .collect()
 }
 
@@ -113,7 +146,7 @@ impl State {
     /// `key` holds `pick` now. `paired`: a heatsync login is here, so a word the file pins is a real
     /// choice against the account's.
     pub(crate) fn mark(&self, key: &str, pick: Pick, paired: bool) -> Mark {
-        if !MAP.iter().any(|m| m.0 == key) {
+        if synced_key(key).is_none() {
             return Mark::None;
         }
         let from_file = self.pinned.iter().any(|p| p == key);
@@ -188,7 +221,10 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             "heat_bars" => {
                 swap(&mut app.marks.bar, on);
             }
-            _ => continue,
+            k => match heatsync_core::events::Switch::of_key(k) {
+                Some(sw) if sw.option().is_some() => app.events.set(sw, on),
+                _ => continue,
+            },
         }
         app.special.acct.applied.insert(key, pick);
     }
@@ -209,7 +245,11 @@ pub(crate) fn moved(st: &State, set: Vec<(&'static str, Pick)>) -> Vec<(&'static
 /// the account); one toggled here since is this machine's call and is written out in full, off or on;
 /// one the file already pinned stays pinned.
 pub(crate) fn for_disk(st: &State, cfg: &mut Config) {
-    for (key, _) in MAP {
+    let events = heatsync_core::events::ALL
+        .into_iter()
+        .filter(|sw| sw.option().is_some())
+        .map(|sw| sw.key());
+    for key in MAP.iter().map(|m| m.0).chain(events) {
         let Some(cur) = cfg.val(key) else { continue };
         let from_file = st.pinned.iter().any(|p| p == key);
         match st.applied.get(key) {
@@ -306,6 +346,73 @@ mod tests {
             "{text}"
         );
         assert!(cfg("tab_counter=most\nbadges=big\n").pinned.is_empty());
+    }
+
+    #[test]
+    fn the_events_map_is_read_into_the_event_keys_any_subset_and_wrong_types_say_nothing() {
+        use heatsync_core::events::Switch;
+        let v = json!({"settings": {"hermesEvents": {
+            "offline": true, "hype": true, "gameSwitch": false, "ytGiftMemberships": false,
+            "raid": "yes", "unknownOption": true
+        }}});
+        assert_eq!(
+            read(&v),
+            vec![
+                ("event_offline", 1),
+                ("event_game", 0),
+                ("event_hype", 1),
+                ("event_yt_gifts", 0),
+            ]
+        );
+        // not a map, or an empty one, says nothing: the contract's defaults stand
+        assert!(read(&json!({"settings": {"hermesEvents": true}})).is_empty());
+        assert!(read(&json!({"settings": {"hermesEvents": {}}})).is_empty());
+        assert_eq!(synced_key("event_game"), Some("event_game"));
+        assert_eq!(
+            synced_key("event_spike"),
+            None,
+            "spike is the terminal's own"
+        );
+        assert!(reads_site_key("hermesEvents") && reads_site_key("flame"));
+        assert!(!reads_site_key("unknownThing"));
+        assert_eq!(default_of("event_hype"), 0);
+        assert_eq!(default_of("event_redeem"), 1);
+        assert!(Switch::of_key("event_spike").is_some());
+    }
+
+    #[test]
+    fn the_account_moves_the_event_switches_unless_the_file_pins_one_and_spike_never_moves() {
+        use heatsync_core::events::Switch;
+        let mut a = app();
+        a.special.acct.pinned = vec!["event_raid".into()];
+        apply(
+            &mut a,
+            vec![
+                ("event_offline", 1),
+                ("event_raid", 0),
+                ("event_yt_superchat", 0),
+                ("event_spike", 0),
+            ],
+        );
+        assert!(a.events.get(Switch::Offline), "the account turned it on");
+        assert!(a.events.get(Switch::Raid), "the file's own word stands");
+        assert!(!a.events.get(Switch::YtSuperchat));
+        assert!(a.events.get(Switch::Spike), "the account has no spike");
+        // what the account holds is not written to the file; a toggle made here since is
+        let mut c = cfg("");
+        c.events = a.events;
+        for_disk(&a.special.acct, &mut c);
+        let text = crate::config::render(&c);
+        assert!(!text.contains("event_offline") && !text.contains("event_yt_superchat"));
+        a.events.set(Switch::Offline, false);
+        let mut c = cfg("");
+        c.events = a.events;
+        for_disk(&a.special.acct, &mut c);
+        assert!(crate::config::render(&c).contains("event_offline=off\n"));
+        // a word in the file is pinned and written in full, even at the default
+        let c = cfg("event_hype=off\n");
+        assert_eq!(c.pinned, ["event_hype"]);
+        assert!(crate::config::render(&c).contains("event_hype=off\n"));
     }
 
     fn app() -> App {

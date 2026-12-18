@@ -375,6 +375,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     let set = &app.emotes[app.focus];
     let pin = ch.visible_pin();
     let pred = crate::prednet::login_of(ch)
+        .filter(|_| app.events.get(heatsync_core::events::Switch::Pred))
         .and_then(|l| app.preds.row(&l, crate::clock::now_secs() as i64));
     let [barrow, pinrow, predrow, body] = Layout::vertical([
         Constraint::Length(1),
