@@ -24,7 +24,8 @@ use moderation::{
 pub(crate) use notes::note_line;
 use notes::{feed_edit, kick_kicks_line, kick_sub_line, notice_line, usernotice_line};
 pub use out::{
-    authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, send_kick, send_youtube,
+    authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, resume, send_kick,
+    send_youtube,
 };
 use serde_json::Value;
 pub(crate) use social::special_chat;
@@ -249,6 +250,20 @@ pub struct RoomState {
     pub subs_only: Option<bool>,
 }
 
+/// the most lines one `irc:backlog` is read for (the server keeps 500 a room).
+const BACKLOG_MAX: usize = 500;
+
+/// one twitch record (an `irc:message`'s `message`, or a row of a backlog) as a line: chat, a usernotice
+/// (sub, gift, raid, announcement) or a notice. anything else is not a line.
+fn irc_line(m: &Value, channel: Option<&Value>) -> Option<ChatLine> {
+    match m.get("type").and_then(Value::as_str) {
+        Some("usernotice") => usernotice_line(m, channel),
+        Some("notice") => notice_line(m, channel),
+        Some("privmsg") | None => line_from(m, Platform::Twitch, channel),
+        _ => None,
+    }
+}
+
 /// parse one inbound text frame. unknown / malformed frames become `Ignore`
 /// rather than erroring — a hostile or new server can't crash the client.
 pub fn parse(raw: &str) -> Event {
@@ -265,14 +280,26 @@ pub fn parse(raw: &str) -> Event {
         "irc:message" if is_irc(&v, "roomstate") => roomstate_event(&v),
         "irc:message" => v
             .get("message")
-            .and_then(|m| match m.get("type").and_then(Value::as_str) {
-                Some("usernotice") => usernotice_line(m, v.get("channel")),
-                Some("notice") => notice_line(m, v.get("channel")),
-                Some("privmsg") | None => line_from(m, Platform::Twitch, v.get("channel")),
-                _ => None,
-            })
+            .and_then(|m| irc_line(m, v.get("channel")))
             .map(Event::Chat)
             .unwrap_or(Event::Ignore),
+        // the answer to `irc:resume`: the lines a room said since the time asked. only lines come back
+        // from it (never a delete or a room mode), each as a replay: it is drawn where its time puts it,
+        // never rings, and a line already drawn is dropped by its id
+        "irc:backlog" => {
+            let channel = v.get("channel");
+            Event::Backfill(
+                v.get("messages")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .take(BACKLOG_MAX)
+                            .filter_map(|m| irc_line(m, channel))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            )
+        }
         // stream lifecycle + hype + redemptions, all platforms (the frame
         // carries its platform). twitch stream:sub / stream:sub-gift are
         // deliberately NOT parsed — the IRC usernotice already covers every

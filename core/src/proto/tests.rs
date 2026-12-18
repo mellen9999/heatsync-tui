@@ -2028,3 +2028,40 @@ fn a_send_of_yours_is_an_echo_naming_the_person_by_id() {
         assert_eq!(parse(raw), Event::Ignore, "{raw}");
     }
 }
+
+#[test]
+fn a_backlog_is_the_rooms_lines_as_replays_and_nothing_else() {
+    let ev = parse(
+        r##"{"type":"irc:backlog","channel":"xqc","messages":[
+        {"type":"privmsg","id":"a","username":"amy","content":"hi","timestamp":1700000050000},
+        {"type":"usernotice","id":"b","subType":"resub","username":"bob","displayName":"Bob","systemMessage":"Bob subscribed at Tier 1.","timestamp":1700000051000},
+        {"type":"clearmsg","id":"c","targetMsgId":"a"},
+        {"type":"roomstate","slow":5},
+        {"type":"privmsg","id":"d","username":"cy","content":"yo","timestamp":1700000052000}]}"##,
+    );
+    let Event::Backfill(lines) = ev else {
+        panic!("a backlog is a backfill")
+    };
+    let said: Vec<_> = lines
+        .iter()
+        .map(|l| (l.id.as_deref(), l.channel.as_str()))
+        .collect();
+    assert_eq!(
+        said,
+        [(Some("a"), "xqc"), (Some("b"), "xqc"), (Some("d"), "xqc")]
+    );
+    assert_eq!(
+        lines[0].extra.said_ms, 1_700_000_050_000,
+        "it keeps when it was said"
+    );
+    // an answer with no messages, or none that are lines, is an empty backfill
+    assert_eq!(
+        parse(r#"{"type":"irc:backlog","channel":"xqc"}"#),
+        Event::Backfill(vec![])
+    );
+    // the ask is one frame per room
+    assert_eq!(
+        serde_json::from_str::<Value>(&resume("xqc", 5)).unwrap(),
+        json!({"type":"irc:resume","channel":"xqc","since":5})
+    );
+}
