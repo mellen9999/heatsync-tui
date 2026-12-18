@@ -295,12 +295,17 @@ impl Pick {
     /// the visible rows, the pick reversed; the window follows it.
     #[cfg(test)]
     pub fn lines(&self, w: u16) -> Vec<Line<'static>> {
-        self.lines_with(w, 0)
+        self.lines_with(w, 0, &|_| None)
     }
 
     /// `lines` (the test helper) with `pic` cells kept blank before each emote name, for its picture. the gap is
     /// there picture or no picture, so a row never moves when one lands.
-    pub fn lines_with(&self, w: u16, pic: u16) -> Vec<Line<'static>> {
+    pub fn lines_with(
+        &self,
+        w: u16,
+        pic: u16,
+        mark: &dyn Fn(usize) -> Option<char>,
+    ) -> Vec<Line<'static>> {
         let (first, rows) = self.window();
         let gap = " ".repeat(if self.colon { pic as usize } else { 0 });
         // commands line up in two columns: the usage, then what it does
@@ -320,11 +325,12 @@ impl Pick {
                         (Some(code), _) => format!(" {gap}{} {code}", c.items()[i]),
                         // the season's picture of the name, said in words for a terminal with no pictures
                         (None, Some(e)) => format!(
-                            " {gap}{} {}",
+                            " {gap}{} {}{}",
                             c.items()[i],
-                            e.season.map_or("", |s| s.mark())
+                            e.season.map_or("", |s| s.mark()),
+                            said(mark(i))
                         ),
-                        (None, None) => format!(" {gap}{}", c.items()[i]),
+                        (None, None) => format!(" {gap}{}{}", c.items()[i], said(mark(i))),
                     },
                     Src::Links(rows) => format!(" {}  {}", rows[i].0, rows[i].1),
                     Src::Cmds { rows, .. } => {
@@ -345,6 +351,12 @@ impl Pick {
     pub fn sel(&self) -> usize {
         self.sel
     }
+}
+
+/// the letter after a name that says who sees it (`mark::tile_says`): two spaces and the letter, none for
+/// an emote everyone sees.
+fn said(mark: Option<char>) -> String {
+    mark.map_or_else(String::new, |m| format!("  {m}"))
 }
 
 #[cfg(test)]

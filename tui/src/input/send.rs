@@ -614,6 +614,7 @@ pub(crate) fn record_use(app: &mut App, keys: &[String]) {
     let _ = app
         .usage_tx
         .send(keys.iter().map(|k| (k.clone(), now)).collect());
+    crate::shelf::sent(app, keys);
 }
 
 /// what kick receives for a line typed in the room `name`: a word is written

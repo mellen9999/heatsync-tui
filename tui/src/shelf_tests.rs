@@ -1,0 +1,216 @@
+//! the emote list on `/emotes`: it opens with no login, lists what the room, you and the globals hold in the
+//! law's order, puts an emote in the box, pins it, and remembers what was sent. the tab list says who sees a
+//! name. no test here touches the real files (`shelf::path` is none under test).
+
+use super::*;
+use heatsync_core::emote::{msg_ref, Emote, EmoteSet};
+use heatsync_core::law::key_of;
+use std::sync::mpsc::channel;
+use std::time::Instant;
+
+fn em(n: &str, provider: &str) -> Emote {
+    let mut e = msg_ref(
+        n,
+        &format!("https://cdn.example/{provider}/{n}.webp"),
+        provider,
+        false,
+    )
+    .unwrap();
+    e.id = n.into();
+    e
+}
+
+/// a live twitch tab whose room has PogU (7tv) and whose globals have PogChamp (bttv).
+fn app() -> App {
+    let mut a = crate::special::tests::app();
+    a.feed = Feed::Live {
+        rx: channel().1,
+        start: Instant::now(),
+        connected: true,
+    };
+    let mut set = EmoteSet::from_list([em("PogU", "7tv")]);
+    set.merge(EmoteSet::from_global_list([em("PogChamp", "bttv")]));
+    a.emotes[0] = set.into();
+    a.focus = 0;
+    a.mode = InputMode::Insert;
+    a
+}
+
+fn press(a: &mut App, code: KeyCode) {
+    handle_key(a, crossterm::event::KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+fn keys(a: &mut App, text: &str) {
+    for c in text.chars() {
+        press(a, KeyCode::Char(c));
+    }
+}
+
+fn open(a: &mut App) {
+    keys(a, "/emotes");
+    press(a, KeyCode::Enter);
+}
+
+fn shown(a: &App) -> Vec<String> {
+    a.emote_list
+        .open
+        .as_ref()
+        .expect("the list is open")
+        .lines(80, 20)
+        .iter()
+        .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
+        .collect()
+}
+
+#[test]
+fn the_list_opens_with_no_login_in_the_laws_order() {
+    let mut a = app();
+    assert!(a.hs.is_none(), "signed out");
+    open(&mut a);
+    assert_eq!(a.mode, InputMode::Emotes);
+    let lines = shown(&a);
+    assert!(lines[0].contains("emotes (2)"), "{lines:?}");
+    assert!(lines[1].contains("this room (1)"), "{lines:?}");
+    assert!(
+        lines[2].contains("PogU") && lines[2].contains("  7  7tv"),
+        "{lines:?}"
+    );
+    assert!(lines[3].contains("globals · bttv (1)"), "{lines:?}");
+    assert!(lines[4].contains("PogChamp"), "{lines:?}");
+}
+
+#[test]
+fn enter_puts_the_name_in_the_box_and_goes_back_to_typing() {
+    let mut a = app();
+    keys(&mut a, "hi ");
+    let held = a.line.text();
+    a.line.replace_range(0, held.chars().count(), "");
+    open(&mut a);
+    press(&mut a, KeyCode::Char('j'));
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.mode, InputMode::Insert);
+    assert!(a.emote_list.open.is_none());
+    assert_eq!(a.line.text(), "PogChamp ");
+    assert!(a.picks.is_empty(), "a name this room holds needs no pick");
+}
+
+#[test]
+fn an_emote_this_room_does_not_hold_goes_in_with_its_picture() {
+    let mut a = app();
+    a.shelf.account = vec![em("Away", "7tv")];
+    open(&mut a);
+    assert!(shown(&a)[1].contains("favorites (1)"));
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.line.text(), "Away ");
+    assert_eq!(a.picks.get("Away").map(key_of), Some("7tv:Away".into()));
+}
+
+#[test]
+fn f_pins_and_unpins_and_the_pin_leads_the_list() {
+    let mut a = app();
+    open(&mut a);
+    press(&mut a, KeyCode::Char('f'));
+    assert_eq!(a.status.as_deref(), Some("pinned PogU"));
+    assert!(a.shelf.device.has("7tv:PogU"));
+    let lines = shown(&a);
+    assert!(lines[1].contains("favorites (1)"), "{lines:?}");
+    assert!(lines[2].contains("*PogU"), "{lines:?}");
+    press(&mut a, KeyCode::Char('f'));
+    assert_eq!(a.status.as_deref(), Some("unpinned PogU"));
+    assert!(a.shelf.device.is_empty());
+    assert!(!shown(&a)[1].contains("favorites"));
+}
+
+#[test]
+fn a_pin_the_account_holds_is_the_accounts_to_change() {
+    let mut a = app();
+    a.shelf.account = vec![em("PogU", "7tv")];
+    open(&mut a);
+    press(&mut a, KeyCode::Char('f'));
+    assert!(
+        a.status
+            .as_deref()
+            .is_some_and(|s| s.contains("on your account")),
+        "{:?}",
+        a.status
+    );
+    assert!(a.shelf.device.is_empty(), "nothing was kept here");
+}
+
+#[test]
+fn the_accounts_pins_arrive_with_its_settings_and_the_last_sent_lead_recent() {
+    let mut a = app();
+    let answer = serde_json::json!({"settings": {"emoteFavorites": [
+        {"name": "Away", "url": "https://cdn.example/7tv/Away.webp", "provider": "7tv", "id": "Away"}]}});
+    a.sync
+        .0
+        .send(crate::mutesync::Msg::PulledFavorites(
+            heatsync_core::favorites::from_account(&answer),
+        ))
+        .unwrap();
+    crate::mutesync::drain(&mut a);
+    assert_eq!(a.shelf.account.len(), 1);
+    crate::input::send::record_use(
+        &mut a,
+        &["7tv:PogU".to_string(), "bttv:PogChamp".to_string()],
+    );
+    crate::input::send::record_use(&mut a, &["bttv:PogChamp".to_string()]);
+    open(&mut a);
+    let lines = shown(&a);
+    assert!(lines[1].contains("favorites (1)"));
+    let at = lines
+        .iter()
+        .position(|l| l.contains("recent (2)"))
+        .expect("recent");
+    assert!(
+        lines[at + 1].contains("PogChamp"),
+        "the last sent leads: {lines:?}"
+    );
+    assert!(lines[at + 2].contains("PogU"));
+}
+
+#[test]
+fn the_tab_list_says_who_sees_a_name() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+    let mut a = app();
+    a.tab_list = true;
+    keys(&mut a, "pog");
+    press(&mut a, KeyCode::Tab);
+    assert!(a.tab_pick.is_some());
+    let mut t = Terminal::new(TestBackend::new(60, 12)).unwrap();
+    t.draw(|f| crate::draw::ui(f, &a)).unwrap();
+    let b = t.backend().buffer();
+    let rows: Vec<String> = (0..12)
+        .map(|y| (0..60).map(|x| b[(x, y)].symbol()).collect::<String>())
+        .collect();
+    let row = |w: &str| {
+        rows.iter()
+            .find(|r| r.contains(w))
+            .cloned()
+            .unwrap_or_default()
+    };
+    assert!(row("PogU").trim_end().ends_with("PogU  7"), "{rows:?}");
+    assert!(
+        row("PogChamp").trim_end().ends_with("PogChamp  B"),
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn the_account_answer_carries_its_pinned_emotes_and_an_old_server_has_none() {
+    use crate::hsauth::testkit::{client, Fake};
+    let body = serde_json::json!({"settings": {"alternatingLines": true, "emoteFavorites": [
+        {"name": "Away", "url": "https://cdn.example/7tv/Away.webp", "provider": "7tv", "id": "Away"},
+        {"name": "Bad", "url": "javascript:1"}]}});
+    let f = Fake::new(vec![Ok((200, body)), Ok((404, serde_json::json!({})))]);
+    let c = client(&f);
+    let (flags, favs) = c.settings().expect("an answer");
+    assert_eq!(flags, [("zebra", true)]);
+    assert_eq!(
+        favs.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        ["Away"]
+    );
+    let (flags, favs) = c.settings().expect("an old server is no error");
+    assert!(flags.is_empty() && favs.is_empty());
+}

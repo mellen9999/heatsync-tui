@@ -6,32 +6,88 @@ use crate::picker;
 use crossterm::event::KeyCode;
 use heatsync_core::complete::Completion;
 use heatsync_core::edit;
-use heatsync_core::i18n::tr;
 use heatsync_core::Platform;
 use std::time::Instant;
 
-/// `/emotes`: the list opens at once (loading) and fills when the fetch lands.
-/// signed out, it says so instead of opening an empty box.
+/// `/emotes`: the emotes you can use here, from what the app already holds (no login needed).
 pub(super) fn open_emotes(app: &mut App) {
-    let Some(c) = crate::inventory::client(app) else {
-        app.status = Some(tr("input.talk_no_login").into());
-        return;
-    };
     app.status = None;
     app.mode = InputMode::Emotes;
-    app.emote_list.start(move || c.emotes());
+    let (sections, pinned) = emote_shelves(app);
+    app.emote_list.open = Some(crate::emotelist::EmoteList::new(sections, pinned));
+}
+
+/// the list's sections for the focused tab, and the keys of what is pinned.
+fn emote_shelves(
+    app: &App,
+) -> (
+    Vec<heatsync_core::emote::Section>,
+    std::collections::HashSet<String>,
+) {
+    let favorites = app.shelf.favorites();
+    let none = heatsync_core::emote::EmoteSet::new();
+    let set = app.emotes.get(app.focus).map_or(&none, |s| &**s);
+    let sections = set.browse(
+        &app.inventory,
+        &favorites,
+        app.shelf.recents.keys(),
+        app.season(),
+    );
+    let pinned = favorites.iter().map(heatsync_core::law::key_of).collect();
+    (sections, pinned)
 }
 
 pub(super) fn emotes_key(app: &mut App, k: crossterm::event::KeyEvent) {
+    use crate::emotelist::Action;
     let half = (app.view_h.get() as usize / 2).max(1);
     let Some(l) = &mut app.emote_list.open else {
         app.mode = InputMode::Normal;
         return;
     };
-    if let crate::emotelist::Action::Close = l.key(k, half) {
-        app.emote_list.open = None;
-        app.mode = InputMode::Normal;
+    match l.key(k, half) {
+        Action::None => {}
+        Action::Close => {
+            app.emote_list.open = None;
+            app.mode = InputMode::Normal;
+        }
+        Action::Put(e) => {
+            app.emote_list.open = None;
+            app.mode = InputMode::Insert;
+            put_emote(app, e);
+        }
+        Action::Pin(e) => {
+            let words = match crate::shelf::toggle(app, &e) {
+                crate::shelf::Pinned::Added => "emotes.pinned",
+                crate::shelf::Pinned::Removed => "emotes.unpinned",
+                crate::shelf::Pinned::Full => "emotes.pin_full",
+                crate::shelf::Pinned::Account => "emotes.pin_account",
+            };
+            app.status = Some(heatsync_core::i18n::trf(words, &[("name", &e.name)]));
+            let (sections, pinned) = emote_shelves(app);
+            if let Some(l) = &mut app.emote_list.open {
+                l.replace(sections, pinned);
+            }
+        }
     }
+}
+
+/// enter on an emote of the list: its name goes in the box, and the picture with it when typing the name
+/// here would not send it (a favorite from another room, a search answer): it is this draft's pick, like a
+/// find a tab step took.
+fn put_emote(app: &mut App, e: heatsync_core::emote::Emote) {
+    use heatsync_core::law::key_of;
+    let held = app
+        .emotes
+        .get(app.focus)
+        .and_then(|s| s.get(&e.name))
+        .is_some_and(|h| key_of(h) == key_of(&e))
+        || app.inventory.iter().any(|h| key_of(h) == key_of(&e));
+    let name = e.name.clone();
+    if !held {
+        app.picks.put(e);
+    }
+    let at = app.line.cursor();
+    put_pick(app, at, at, &name);
 }
 
 /// `o`: open the picker. a copy fetched under 30s ago is used as is; an older

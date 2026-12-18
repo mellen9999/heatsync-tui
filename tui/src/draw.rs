@@ -78,7 +78,16 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     ])
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
-        draw_pick(f, list, p, &app.emotes[app.focus], mode, &mut budget);
+        let marker = app.emotes[app.focus].marker(&app.inventory);
+        draw_pick(
+            f,
+            list,
+            p,
+            &app.emotes[app.focus],
+            mode,
+            &mut budget,
+            &marker,
+        );
     }
     if let Some(row) = preview_row {
         draw_planned(f, mode, preview, preview.y, row.line, &row.places, EMOTE_H);
@@ -180,12 +189,20 @@ fn draw_pick(
     set: &EmoteSet,
     mode: EmoteMode,
     budget: &mut Budget,
+    marker: &dyn Fn(&heatsync_core::emote::Emote) -> Option<char>,
 ) {
     let pic = mode
         .badge_cells()
         .filter(|_| p.is_colon() && budget.claim(p.window().1));
+    // who sees the emote of each row when it is sent here: the letter after its name
+    let names = p.emote_names();
+    let mark = |i: usize| {
+        let name = names.get(i)?;
+        let e = p.alt_at(i).or_else(|| set.get(name))?;
+        marker(e)
+    };
     f.render_widget(
-        Paragraph::new(p.lines_with(area.width, pic.unwrap_or(0))),
+        Paragraph::new(p.lines_with(area.width, pic.unwrap_or(0), &mark)),
         area,
     );
     let Some(w) = pic else {
@@ -1205,10 +1222,15 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         ];
         for pair in [
             hint("jk", "draw.h_move"),
+            hint("enter", "draw.h_put"),
+            hint("f", "draw.h_pin"),
             hint("/", "draw.h_filter"),
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);
+        }
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
         }
         put(f, area, spans);
         return;
@@ -1707,8 +1729,18 @@ mod big_draw_tests {
             })
             .unwrap();
         let mut t = Terminal::new(TestBackend::new(30, 4)).unwrap();
-        t.draw(|f| draw_pick(f, Rect::new(0, 0, 30, 2), &p, &set, mode, &mut budget(mode)))
-            .unwrap();
+        t.draw(|f| {
+            draw_pick(
+                f,
+                Rect::new(0, 0, 30, 2),
+                &p,
+                &set,
+                mode,
+                &mut budget(mode),
+                &|_| None,
+            )
+        })
+        .unwrap();
         let buf = t.backend().buffer();
         let row = |y: u16| (0..30).map(|x| buf[(x, y)].symbol()).collect::<String>();
         let w = mode.badge_cells().unwrap() as usize;

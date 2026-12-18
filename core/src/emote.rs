@@ -12,6 +12,10 @@ use crate::complete::{Alt, Ask, Ranked};
 use crate::law::{self, Index, Own, Platform, Ref, Room, RoomLists};
 use std::collections::HashMap;
 
+#[path = "emote_browse.rs"]
+mod browse;
+pub use browse::{Row, Section, Shelf};
+
 /// the most refs one dm line carries: what the server keeps (`MAX_REFS`).
 const DM_REFS_MAX: usize = 48;
 /// the longest name a dm ref is filed under.

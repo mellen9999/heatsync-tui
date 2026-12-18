@@ -104,6 +104,7 @@ mod settings;
 mod sharedname;
 #[cfg(test)]
 mod sharedtests;
+mod shelf;
 mod slots;
 mod social;
 mod special;
@@ -419,6 +420,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             hist_rx,
             picker: None,
             emote_list: emotelist::State::new(),
+            shelf: shelf::State::default(),
             refresh: refresh::State::new(),
             pick_cache: picker::Cache(None),
             streams: StreamEvents::new(),
@@ -745,6 +747,7 @@ fn build_live(
         hist_rx,
         picker: None,
         emote_list: emotelist::State::new(),
+        shelf: shelf::State::load(),
         refresh: refresh::State::new(),
         pick_cache: picker::Cache(None),
         streams: StreamEvents::new(),
@@ -993,7 +996,6 @@ fn run(
             app.status = Some(n);
             woke = true;
         }
-        app.emote_list.drain();
         // the focused tab is on screen — whatever it holds is now seen.
         if let Some(ch) = app.channels.get_mut(app.focus) {
             ch.mark_seen();
