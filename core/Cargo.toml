@@ -13,6 +13,11 @@ readme = "README.md"
 
 # the brain: protocol types, heat ramp, emote resolution, ws parsing.
 # ZERO terminal/async/io deps — TUI and CLI are thin faces over this.
+# the site's shared vector files, as text, for the app crate's tests: it is published on its own and reads
+# nothing outside itself, so core (which holds the files and pins them) hands the text over. off in a build.
+[features]
+vectors = []
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

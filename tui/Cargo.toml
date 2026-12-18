@@ -83,3 +83,7 @@ libc = "0.2"
 # where the console tier builds. a shaper (rustybuzz) measured 10x the size for the same glyphs.
 [target.'cfg(target_os = "linux")'.dependencies]
 ttf-parser = { version = "0.25", default-features = false, features = ["std", "opentype-layout"] }
+
+[dev-dependencies]
+# core's copies of the site's vector files, run against this crate's own code (the tests read nothing outside the crate)
+heatsync-core = { path = "../core", version = "0.20.9", features = ["vectors"] }

@@ -86,6 +86,14 @@ pub mod tabwrite;
 pub mod usage;
 pub mod usercmd;
 pub mod variants;
+/// the site's shared vector files, as text, for the app crate's tests (feature `vectors`, off in a build).
+#[cfg(feature = "vectors")]
+pub mod vectors {
+    /// shared/box.vectors.json: the message box
+    pub const BOX: &str = include_str!("../tests/box.vectors.json");
+    /// shared/settings-sync.vectors.json: what rides the account
+    pub const SETTINGS_SYNC: &str = include_str!("../tests/settings-sync.vectors.json");
+}
 pub mod ytname;
 
 use std::collections::{HashSet, VecDeque};

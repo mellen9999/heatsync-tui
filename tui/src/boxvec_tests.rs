@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::sync::mpsc::channel;
 use std::time::Instant;
 
-const FILE: &str = include_str!("../../core/tests/box.vectors.json");
+const FILE: &str = heatsync_core::vectors::BOX;
 
 /// what the terminal does with a case.
 enum Mine {

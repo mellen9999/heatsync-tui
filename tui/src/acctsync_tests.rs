@@ -8,7 +8,7 @@
 use super::*;
 use serde_json::Value;
 
-const FILE: &str = include_str!("../../core/tests/settings-sync.vectors.json");
+const FILE: &str = heatsync_core::vectors::SETTINGS_SYNC;
 
 fn file() -> Value {
     serde_json::from_str(FILE).expect("the vector file is json")
