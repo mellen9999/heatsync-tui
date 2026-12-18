@@ -491,3 +491,20 @@ fn with_a_heatsync_login_a_sent_pick_joins_your_emotes_once() {
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!(seen(&f).len(), 1, "only the send");
 }
+
+#[test]
+fn a_heatsync_upload_found_by_tab_is_sent_as_its_hash() {
+    let (mut a, trx) = app();
+    const H: &str = "0123456789abcdef0123456789abcdef";
+    keys(&mut a, "mydog");
+    press(&mut a, KeyCode::Tab);
+    let row = json!({"name": "MyDog", "id": H, "url": "https://cdn.heatsync.org/uploads/ab12.webp", "cw_cats": [], "nsfw": false});
+    let got = heatsync_core::catalog::parse(&json!({"results": {"hs": [row]}}), "mydog");
+    assert_eq!(got.len(), 1, "the upload is a legal find");
+    answer(&mut a, "mydog", Some(got));
+    assert_eq!(a.line.text(), "MyDog ");
+    press(&mut a, KeyCode::Enter);
+    let sent = trx.try_recv().expect("the line went to the twitch sender");
+    let tag = sent.3.expect("the pick rides with the line");
+    assert_eq!(tag.refs["MyDog"], json!({"p": "hs", "id": H}));
+}

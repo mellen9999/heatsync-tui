@@ -25,10 +25,11 @@ const MAX_NAME: usize = 64;
 const ROWS: usize = 300;
 /// hits one answer may add to a walk (the server's own page is 300).
 pub const MAX_HITS: usize = 300;
-/// the providers asked, in the law's order for two of one name that are carried the same: ffz, 7tv, bttv.
-pub const PROVIDERS: [&str; 3] = ["ffz", "7tv", "bttv"];
+/// the providers asked, in the law's order for two of one name that are carried the same: ffz, 7tv, bttv,
+/// then heatsync's own uploads (`hs`). the same four every surface of the site asks.
+pub const PROVIDERS: [&str; 4] = ["ffz", "7tv", "bttv", "hs"];
 /// the request's `p`.
-pub const ASK: &str = "7tv,bttv,ffz";
+pub const ASK: &str = "7tv,bttv,ffz,hs";
 /// picks one draft holds.
 const PICKS_MAX: usize = 64;
 /// picks one sent line names (what the server files for a line).
@@ -87,6 +88,21 @@ pub(crate) fn address(provider: &str, id: &str, given: &str) -> Option<String> {
                 )
             });
             Some(format!("{base}{}", file.unwrap_or("1")))
+        }
+        // one of heatsync's own uploads: its id is its hash, and its picture is the answer's address,
+        // read only when it is an upload on heatsync's own origin or its cdn (never any other host)
+        "hs" => {
+            let name = given
+                .strip_prefix("https://cdn.heatsync.org/uploads/")
+                .or_else(|| given.strip_prefix("https://heatsync.org/uploads/"))?;
+            let file = !name.is_empty()
+                && name.len() <= 128
+                && name != "."
+                && !name.contains("..")
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b));
+            ((8..=64).contains(&id.len()) && all(hex) && file).then(|| given.to_string())
         }
         _ => None,
     }
@@ -358,6 +374,43 @@ mod tests {
         );
         assert_eq!(by("4ShrugB").pop, 3);
         assert_eq!(got.len(), 3);
+    }
+
+    #[test]
+    fn heatsyncs_own_uploads_are_asked_for_with_the_other_three_and_kept_by_hash_and_upload_address(
+    ) {
+        assert_eq!(ASK, "7tv,bttv,ffz,hs");
+        const H: &str = "0123456789abcdef0123456789abcdef";
+        let hs = |name: &str, id: &str, url: &str| row(name, id, json!({"url": url}));
+        let a = json!({"results": {"hs": [
+            hs("Mine", H, "https://cdn.heatsync.org/uploads/0123abcd.webp"),
+            hs("Own", H, "https://heatsync.org/uploads/0123abcd.webp"),
+            hs("Evil", H, "https://evil.test/uploads/0123abcd.webp"),
+            hs("Near", H, "https://cdn.heatsync.org.evil.test/uploads/a.webp"),
+            hs("Dots", H, "https://cdn.heatsync.org/uploads/../x.webp"),
+            hs("Path", H, "https://cdn.heatsync.org/uploads/a/b.webp"),
+            hs("Rel", H, "/uploads/0123abcd.webp"),
+            hs("Short", "abc", "https://cdn.heatsync.org/uploads/a.webp"),
+            hs("NotHex", "zzzzzzzzzz", "https://cdn.heatsync.org/uploads/a.webp"),
+            hs("Naked", H, ""),
+        ], "7tv": [], "ffz": [], "bttv": []}, "merged": []});
+        let got = parse(&a, "");
+        let names: Vec<&str> = got.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["Mine", "Own"]);
+        let m = &got[0];
+        assert_eq!(
+            (m.provider.as_str(), m.id.as_str(), m.url.as_str()),
+            ("hs", H, "https://cdn.heatsync.org/uploads/0123abcd.webp")
+        );
+        // an upload has no page on a provider's site, and is told apart from an addon's id
+        assert!(page("hs", H).is_none());
+        assert_eq!(crate::law::Pic::hash(m), Some(H));
+        // one name on a third party and in heatsync's uploads: the more carried wins, a tie goes to the third party
+        let b = json!({"results": {
+            "7tv": [row("Pog", STV, json!({"pop": 5}))],
+            "hs": [row("Pog", H, json!({"url": "https://cdn.heatsync.org/uploads/p.webp", "pop": 5}))],
+        }, "merged": []});
+        assert_eq!(parse(&b, "pog")[0].provider, "7tv");
     }
 
     #[test]
