@@ -181,12 +181,14 @@ pub(crate) fn pings_me(m: &heatsync_core::Message, me: &[String]) -> bool {
 }
 
 /// the marks a row wears on its own, each with a switch of its own on every heatsync app: the flame on a
-/// heatsync user's name, the dim `first message` tag, the platform bar of a merged tab. all on by default.
+/// heatsync user's name, the dim `first message` tag, the platform bar of a merged tab, the heat bar before a
+/// twitch name. all on by default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Marks {
     pub(crate) flame: bool,
     pub(crate) first: bool,
     pub(crate) platform: bool,
+    pub(crate) bar: bool,
 }
 
 impl Default for Marks {
@@ -195,6 +197,7 @@ impl Default for Marks {
             flame: true,
             first: true,
             platform: true,
+            bar: true,
         }
     }
 }
@@ -214,6 +217,8 @@ pub(crate) struct Look<'a> {
     pub(crate) twelve: bool,
     /// the stamp counts seconds too: `14:05:09` (`timestamp_seconds`).
     pub(crate) seconds: bool,
+    /// the sender's heatsync heat, once asked for (0 = none held, or not a twitch row): it draws the heat bar.
+    pub(crate) heat: u64,
     /// the sender's heatsync name paint / picked color, once resolved.
     pub(crate) user: Option<&'a UserLook>,
     /// the pane's height, when big emote-only lines are on (0 = off): a big line
@@ -271,6 +276,14 @@ fn flame_slot(b: &mut Rows, console: bool) {
     } else {
         b.prefix(Span::raw("\u{1f525}"), 2);
     }
+    b.prefix(Span::raw(" "), 1);
+}
+
+/// the heat bar's slot: its glyph and a space. a console font has the half block only, so every level
+/// draws that one there and the colour says how hot.
+fn bar_slot(b: &mut Rows, glyph: char, ink: ratatui::style::Color, console: bool) {
+    let glyph = if console { '\u{258c}' } else { glyph };
+    b.prefix(Span::styled(glyph.to_string(), Style::new().fg(ink)), 1);
     b.prefix(Span::raw(" "), 1);
 }
 
@@ -949,7 +962,15 @@ fn layout_rows(
     // the flame: the default heatsync mark. a picked badge takes its place (one
     // heatsync mark per name), so it only shows without one. it sits right against
     // the badges, one run with them: the one gap is before the name.
-    if wears_flame(m, look) {
+    // a heat bar stands in for the flame (someone whose bar shows is plainly on heatsync), as on the site
+    let bar = look
+        .marks
+        .bar
+        .then(|| crate::userheat::bar(look.heat))
+        .flatten();
+    if let Some((glyph, ink)) = bar {
+        bar_slot(&mut b, glyph, ink, crate::zebra::console(mode));
+    } else if wears_flame(m, look) {
         flame_slot(&mut b, crate::zebra::console(mode));
     } else if !m.badges.is_empty() {
         b.prefix(Span::raw(" "), 1);
@@ -1854,6 +1875,52 @@ mod wrap_tests {
     }
 
     #[test]
+    fn a_heat_bar_stands_in_for_the_flame_and_is_none_when_cold_or_off() {
+        let known = UserLook {
+            known: true,
+            ..Default::default()
+        };
+        let mut m = msg("hi");
+        m.user = "bob".into();
+        let first = |heat: u64, marks: Marks| {
+            let look = Look {
+                marks,
+                heat,
+                user: Some(&known),
+                ..Look::default()
+            };
+            let rows = layout_message(&m, &EmoteSet::new(), EmoteMode::Text, 80, &look);
+            let line = &rows[0].line;
+            let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+            let ink = line
+                .spans
+                .iter()
+                .find(|s| {
+                    s.content
+                        .contains(['\u{258e}', '\u{258d}', '\u{258c}', '\u{258a}'])
+                })
+                .and_then(|s| s.style.fg);
+            (text, ink)
+        };
+        let on = Marks::default();
+        // warm: the bar, no flame, in the colour its heat earns
+        let (t, ink) = first(120, on);
+        assert!(
+            t.starts_with("\u{258c} bob") && !t.contains('\u{1f525}'),
+            "{t}"
+        );
+        assert_eq!(ink, Some(ratatui::style::Color::Yellow));
+        assert_eq!(first(5000, on).1, Some(ratatui::style::Color::Red));
+        assert_eq!(first(7, on).1, Some(ratatui::style::Color::White));
+        // cold (under 5): no bar, the flame is back
+        let (t, ink) = first(3, on);
+        assert!(t.contains('\u{1f525}') && ink.is_none(), "{t}");
+        // switched off: the flame, whatever the heat
+        let (t, _) = first(5000, Marks { bar: false, ..on });
+        assert!(t.contains('\u{1f525}') && !t.contains('\u{258a}'), "{t}");
+    }
+
+    #[test]
     fn a_known_heatsync_user_wears_the_flame_and_a_picked_badge_replaces_it() {
         let mut m = msg("hi");
         m.user = "bob".into();
@@ -2264,6 +2331,7 @@ mod big_tests {
             flame: true,
             first: true,
             platform: true,
+            bar: true,
         },
         leg: None,
         me: &[],
@@ -2271,6 +2339,7 @@ mod big_tests {
         stamps: false,
         twelve: false,
         seconds: false,
+        heat: 0,
         user: None,
         big_rows: 40,
         badges: None,

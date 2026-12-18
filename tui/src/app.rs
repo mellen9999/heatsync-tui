@@ -195,6 +195,8 @@ pub(crate) struct App {
     pub(crate) refresh: crate::refresh::State,
     /// name paints + heatsync name colors, by sender id.
     pub(crate) paints: Paints,
+    /// how hot a twitch chatter is on heatsync (`heat_bars`): the bar before the name.
+    pub(crate) heat: crate::userheat::UserHeat,
     /// pins fetched on join arrive here from their own threads.
     pub(crate) pin_tx: Sender<PinMsg>,
     pub(crate) pin_rx: Receiver<PinMsg>,

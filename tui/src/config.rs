@@ -118,6 +118,8 @@ pub struct Config {
     pub first_glow: bool,
     /// the platform bar of a merged tab's lines (`platform_tags=off`; on by default).
     pub platform_tags: bool,
+    /// the heat bar before a twitch name (`heat_bars=off`; on by default).
+    pub heat_bars: bool,
     /// a typed word matches an emote that differs only in case (`case_insensitive_emotes=on`, the site's
     /// `caseInsensitiveEmotes`; off by default, so only the on is written).
     pub case_insensitive_emotes: bool,
@@ -179,6 +181,7 @@ impl Config {
             "flame" => on(self.flame),
             "first_glow" => on(self.first_glow),
             "platform_tags" => on(self.platform_tags),
+            "heat_bars" => on(self.heat_bars),
             _ => None,
         }
     }
@@ -208,6 +211,7 @@ impl Config {
             "flame" => self.flame = on,
             "first_glow" => self.first_glow = on,
             "platform_tags" => self.platform_tags = on,
+            "heat_bars" => self.heat_bars = on,
             _ => {}
         }
     }
@@ -721,6 +725,7 @@ pub(crate) fn parse(text: &str) -> Config {
         flame: true,
         first_glow: true,
         platform_tags: true,
+        heat_bars: true,
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         mention_notify: false,
@@ -797,6 +802,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "flame" => cfg.flame = flag(v).unwrap_or(cfg.flame),
                 "first_glow" => cfg.first_glow = flag(v).unwrap_or(cfg.first_glow),
                 "platform_tags" => cfg.platform_tags = flag(v).unwrap_or(cfg.platform_tags),
+                "heat_bars" => cfg.heat_bars = flag(v).unwrap_or(cfg.heat_bars),
                 "mention_bell" => {
                     cfg.mention_bell = crate::alert::Bell::parse(v).unwrap_or(cfg.mention_bell)
                 }
@@ -1100,6 +1106,7 @@ pub(crate) fn render(cfg: &Config) -> String {
         (cfg.flame, "flame"),
         (cfg.first_glow, "first_glow"),
         (cfg.platform_tags, "platform_tags"),
+        (cfg.heat_bars, "heat_bars"),
     ] {
         if !on {
             out.push_str(&format!("{key}=off\n"));
@@ -1523,6 +1530,16 @@ mod tests {
             !parse("timestamp_format=seconds\n").twelve,
             "unknown keeps the default"
         );
+    }
+
+    #[test]
+    fn heat_bars_default_on_and_only_off_is_written() {
+        assert!(parse("").heat_bars);
+        assert!(!render(&parse("")).contains("heat_bars"));
+        let c = parse("heat_bars=off\n");
+        assert!(!c.heat_bars);
+        assert!(render(&c).contains("heat_bars=off\n"));
+        assert!(parse("heat_bars=maybe\n").heat_bars);
     }
 
     #[test]

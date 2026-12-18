@@ -420,6 +420,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         me,
         status,
         paints,
+        heat,
+        marks,
         personal,
         tickets,
         livepicks,
@@ -448,6 +450,10 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     // filled by the tick sweep within 200ms instead.
     if let Some(u) = &l.uid {
         paints.want(u);
+    }
+    // a twitch chatter's heat, for the bar before their name
+    if marks.bar && l.note.is_none() && l.platform == Platform::Twitch {
+        heat.want(&l.user);
     }
     if l.note.is_none() {
         seen.note(l.platform, &l.user, l.color.as_deref(), l.uid.as_deref());
@@ -975,6 +981,7 @@ pub(crate) fn drain_hs(app: &mut App) {
 /// finished loading: the next frame must be laid out again.
 pub(crate) fn pump_loads(app: &mut App) -> bool {
     app.paints.pump();
+    app.heat.pump();
     app.badges.pump();
     crate::card::pump(app);
     let news = app.update.pump();
@@ -1230,6 +1237,37 @@ mod tests {
         frame(&mut a, &tx, &said("me"));
         frame(&mut a, &tx, &twitch_line("e1", "me", "YEPPERS", now));
         assert_eq!(picture_of_word(&a, 0, "e1"), None);
+    }
+
+    #[test]
+    fn a_twitch_chatters_heat_is_asked_for_and_only_with_the_bar_on() {
+        let say = |user: &str| {
+            format!(
+                r##"{{"type":"irc:message","channel":"xqc","message":{{"username":"{user}","displayName":"{user}","content":"hi"}}}}"##
+            )
+        };
+        let (mut a, tx) = live();
+        frame(&mut a, &tx, &say("Bob"));
+        assert_eq!(
+            a.heat.pending_for_test(),
+            ["bob"],
+            "asked by login, in lowercase"
+        );
+        let (mut a, tx) = live();
+        a.marks.bar = false;
+        frame(&mut a, &tx, &say("Bob"));
+        assert!(
+            a.heat.pending_for_test().is_empty(),
+            "off: nothing is asked"
+        );
+        // a kick chatter is not twitch's: no heat is asked
+        let (mut a, tx) = live();
+        frame(
+            &mut a,
+            &tx,
+            r##"{"type":"kick-chat-message","data":{"channel":"kripp","username":"kim","content":"hi"}}"##,
+        );
+        assert!(a.heat.pending_for_test().is_empty());
     }
 
     #[test]

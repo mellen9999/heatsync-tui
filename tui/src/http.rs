@@ -173,6 +173,19 @@ pub fn sender_sets(keys: &[String]) -> Option<serde_json::Value> {
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
+/// `POST /api/users/heat` for twitch logins (<=25, lowercase; no login needed): each chatter's heatsync
+/// heat, `{ users: { login: { heat, op, re } } }`. `None` on any failure so the caller retries.
+pub fn user_heat(logins: &[String]) -> Option<serde_json::Value> {
+    let url = format!("{BASE}/api/users/heat");
+    agent()
+        .post(&url)
+        .send_json(serde_json::json!({ "usernames": logins }))
+        .ok()?
+        .body_mut()
+        .read_json()
+        .ok()
+}
+
 /// `/api/cosmetics/batch`: 7tv paints for twitch ids and `kick_<id>`s (<=50).
 pub fn cosmetics(ids: &[String]) -> Option<serde_json::Value> {
     let url = format!("{BASE}/api/cosmetics/batch?ids={}", ids.join(","));

@@ -129,6 +129,7 @@ mod ticket;
 mod ticketread;
 mod tokens;
 mod twitch;
+mod userheat;
 mod wire;
 mod ytid;
 mod zebra;
@@ -476,6 +477,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             pick_rx,
             pick_inflight: false,
             paints: paints::Paints::new(),
+            heat: userheat::UserHeat::new(),
             pin_tx: std::sync::mpsc::channel().0,
             pin_rx: std::sync::mpsc::channel().1,
             preds: prednet::Preds::seeded(mock::predictions(clock::now_secs() as i64)),
@@ -810,6 +812,7 @@ fn build_live(
         pick_rx,
         pick_inflight: false,
         paints: paints::Paints::new(),
+        heat: userheat::UserHeat::new(),
         pin_tx,
         pin_rx,
         preds: Default::default(),
@@ -884,6 +887,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         flame: app.marks.flame,
         first_glow: app.marks.first,
         platform_tags: app.marks.platform,
+        heat_bars: app.marks.bar,
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,
         mention_notify: app.alerts.notify,
