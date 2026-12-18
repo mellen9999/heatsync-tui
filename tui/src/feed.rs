@@ -690,8 +690,11 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                     }
                 }
             }
+            ChatEvent::Me(id) => app.special.my_id = Some(id),
             ev @ (ChatEvent::Special(_)
             | ChatEvent::Echo(_)
+            | ChatEvent::DmMessage { .. }
+            | ChatEvent::DmGone(_)
             | ChatEvent::FeedHeat { .. }
             | ChatEvent::FeedHidden { .. }
             | ChatEvent::FeedEdit { .. }) => specials.push(ev),

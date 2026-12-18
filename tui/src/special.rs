@@ -52,6 +52,11 @@ pub(crate) struct State {
     pub(crate) contacts: Vec<Contact>,
     /// your own sends told back before the app knew who they went to (see [`echo`]).
     pub(crate) echo_held: Vec<Echo>,
+    /// the heatsync id this run's socket signed in as: a `dm:message` from it is your own, told back.
+    pub(crate) my_id: Option<String>,
+    /// the dm last sent and the id it went under: a send that failed and is sent again as it was keeps
+    /// its id, so the server stores one dm however many tries it took.
+    pub(crate) dm_send: Option<DmSend>,
     /// who whispered or dm'd last this run: `/r` answers them.
     pub(crate) last_from: Option<Contact>,
     /// who `/follow` and `f` followed this run (lowercase name, id): `/unfollow` takes the same
@@ -102,6 +107,8 @@ impl State {
             social_rx,
             contacts: Vec::new(),
             echo_held: Vec::new(),
+            my_id: None,
+            dm_send: None,
             last_from: None,
             followed: Vec::new(),
             local_follows: Default::default(),
@@ -497,6 +504,13 @@ pub(crate) fn settings_patched(app: &mut App, keys: &[String]) {
     }
 }
 
+/// a dm on its way, or that failed: the line as typed, the id its send went under, and whether it failed.
+pub(crate) struct DmSend {
+    pub(crate) draft: String,
+    pub(crate) id: String,
+    pub(crate) failed: bool,
+}
+
 /// the heatsync socket came back after a drop: what the account pushed while it was down went to nobody, so
 /// the lists the terminal keeps of it are read again (additively, as at start), and the emotes.
 pub(crate) fn account_catch_up(app: &mut App) {
@@ -549,11 +563,10 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
             TabKind::Feed | TabKind::Whispers => {
                 let tab = s.tab;
                 let Some(i) = find(app, tab) else { return };
-                if tab == TabKind::Feed
-                    && s.line.id.is_some()
-                    && app.channels[i].messages.iter().any(|m| m.id == s.line.id)
+                // already here: a feed row from the backlog, a dm the history or its other frame told
+                if s.line.id.is_some() && app.channels[i].messages.iter().any(|m| m.id == s.line.id)
                 {
-                    return; // already in the backlog
+                    return;
                 }
                 if let Some(p) = s.peer.clone() {
                     app.special.last_from = Some(p.clone());
@@ -578,6 +591,24 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
             TabKind::Channel => {}
         },
         ChatEvent::Echo(e) => echo(app, e),
+        // a dm in a thread: yours (sent on another device) is told back as `dm:sent` where that route has
+        // a recipient to name; this frame names none, so it is skipped rather than guessed
+        ChatEvent::DmMessage { from, line } => {
+            if app.special.my_id.as_deref() != Some(from.as_str()) {
+                event(app, ChatEvent::Special(line));
+            }
+        }
+        ChatEvent::DmGone(id) => {
+            if let Some(i) = find(app, TabKind::Whispers) {
+                for m in app.channels[i]
+                    .messages
+                    .iter_mut()
+                    .filter(|m| m.id.as_deref() == Some(id.as_str()))
+                {
+                    m.gone = Some(tr("proto.deleted").into());
+                }
+            }
+        }
         ChatEvent::FeedHeat { id, heat } => {
             if let Some(i) = find(app, TabKind::Feed) {
                 if let Some(m) = app.channels[i]
@@ -708,7 +739,8 @@ pub(crate) fn backfill_whispers(app: &mut App, rows: Vec<Row>) {
     };
     let ch = &mut app.channels[i];
     let same = |a: &Message, b: &Message| {
-        a.user == b.user && a.text == b.text && a.tags.first() == b.tags.first()
+        (a.id.is_some() && a.id == b.id)
+            || (a.user == b.user && a.text == b.text && a.tags.first() == b.tags.first())
     };
     let fresh: Vec<Message> = rows
         .into_iter()
@@ -868,6 +900,8 @@ pub(crate) mod tests {
         match proto::parse(raw) {
             Event::Special(s) => ChatEvent::Special(s),
             Event::Echo(e) => ChatEvent::Echo(e),
+            Event::DmMessage { from, line } => ChatEvent::DmMessage { from, line },
+            Event::DmGone(id) => ChatEvent::DmGone(id),
             Event::FeedHeat { id, heat } => ChatEvent::FeedHeat { id, heat },
             Event::FeedHidden { id } => ChatEvent::FeedHidden { id },
             Event::FeedEdit { id, text, emotes } => ChatEvent::FeedEdit { id, text, emotes },
@@ -1409,6 +1443,74 @@ pub(crate) mod tests {
             .filter(|m| m.text == text)
             .cloned()
             .collect()
+    }
+
+    // a dm said from the site's dm page is told as `dm:message` alone; the older route tells that frame and
+    // `dm:new` for one message, and the history read tells it a third time: one stored message is one line
+    #[test]
+    fn a_dm_from_the_site_page_shows_once_however_many_frames_tell_it() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.focus = 1;
+        a.special.my_id = Some("u_me".into());
+        let thread = r#"{"type":"dm:message","threadId":"4","message":{"id":"51","sender_id":"u_12",
+            "content":"from the site","sender_username":"cat","sender_display_name":"Cat"}}"#;
+        let old = r#"{"type":"dm:new","id":"51","from_user_id":"u_12","from_display_name":"Cat","content":"from the site"}"#;
+        event(&mut a, ev(thread));
+        event(&mut a, ev(old));
+        event(&mut a, ev(thread));
+        assert_eq!(said(&a, "from the site").len(), 1);
+        assert!(a
+            .special
+            .last_from
+            .as_ref()
+            .is_some_and(|c| c.id == "u_12" && c.dm));
+        assert_eq!(a.channels[0].unread(), heatsync_core::Unread::Ping);
+        // the history read that lands after is not a second line either
+        let Event::Special(line) = proto::parse(old) else {
+            panic!("a dm row")
+        };
+        let row = Row { at: 1, line };
+        backfill_whispers(&mut a, vec![row]);
+        assert_eq!(said(&a, "from the site").len(), 1);
+    }
+
+    // a message that is yours (sent from another device, told to every socket of yours) names no one it went
+    // to: it is not drawn as if it came from you to yourself
+    #[test]
+    fn a_thread_message_of_your_own_is_not_drawn_as_theirs() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.special.my_id = Some("u_me".into());
+        event(
+            &mut a,
+            ev(
+                r#"{"type":"dm:message","threadId":"4","message":{"id":"52","sender_id":"u_me",
+            "content":"mine","sender_username":"me"}}"#,
+            ),
+        );
+        assert!(said(&a, "mine").is_empty());
+    }
+
+    // a dm deleted by either person leaves a mark where the line was, on every row that told it
+    #[test]
+    fn a_deleted_dm_is_struck_in_the_whispers_tab() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.special.my_id = Some("u_me".into());
+        for (id, text) in [("51", "keep"), ("52", "gone")] {
+            let raw = format!(
+                r#"{{"type":"dm:message","threadId":"4","message":{{"id":"{id}","sender_id":"u_12",
+                "content":"{text}","sender_username":"cat"}}}}"#
+            );
+            event(&mut a, ev(&raw));
+        }
+        event(
+            &mut a,
+            ev(r#"{"type":"dm:message-deleted","threadId":"4","messageId":"52"}"#),
+        );
+        assert_eq!(said(&a, "keep")[0].gone, None);
+        assert_eq!(said(&a, "gone")[0].gone.as_deref(), Some("deleted"));
     }
 
     // a whisper or dm of yours, told back by the server (from the site, another device, or this one), is a line

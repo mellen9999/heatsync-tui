@@ -155,8 +155,9 @@ impl Client {
         to: &Contact,
         text: &str,
         refs: serde_json::Map<String, serde_json::Value>,
+        send_id: &str,
     ) -> Result<(), String> {
-        self.write("/api/cli/dm", social::dm_body(&to.id, text, refs))
+        self.write("/api/cli/dm", social::dm_body(&to.id, text, refs, send_id))
             .map(|_| ())
     }
 
@@ -340,7 +341,7 @@ mod tests {
         ]);
         let cl = client(&f);
         cl.whisper(&c("42", "bob", false), "hi").unwrap();
-        cl.dm(&c("u_7", "cat", true), "yo", Default::default())
+        cl.dm(&c("u_7", "cat", true), "yo", Default::default(), "")
             .unwrap();
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/twitch/whisper");
@@ -361,6 +362,7 @@ mod tests {
                 &c("u_7", "cat", true),
                 "Pog",
                 refs.as_object().unwrap().clone(),
+                "",
             )
             .unwrap();
         let seen = f.seen.lock().unwrap();
@@ -417,7 +419,7 @@ mod tests {
             "{w}"
         );
         assert!(cl
-            .dm(&c("1", "a", true), "x", Default::default())
+            .dm(&c("1", "a", true), "x", Default::default(), "")
             .unwrap_err()
             .contains("chat permission"));
         assert!(crate::hsauth::is_logged_out(
@@ -442,7 +444,7 @@ mod tests {
             )),
             Ok((
                 200,
-                json!({"messages": [{"from_user_id": "12", "content": "d", "created_at": "2026-10-04T20:00:05.000Z"}]}),
+                json!({"messages": [{"id": "51", "from_user_id": "12", "content": "d", "created_at": "2026-10-04T20:00:05.000Z"}]}),
             )),
             Ok((
                 200,
@@ -454,6 +456,9 @@ mod tests {
         assert_eq!(contacts.len(), 3);
         let texts: Vec<_> = rows.iter().map(|r| r.line.line.content.as_str()).collect();
         assert_eq!(texts, ["d", "w"]);
+        // a dm row keeps the stored message's id, so a live frame telling it again is the same line
+        let ids: Vec<_> = rows.iter().map(|r| r.line.line.id.as_deref()).collect();
+        assert_eq!(ids, [Some("d51"), None]);
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[1].1, "https://h.test/api/cli/whispers/42?limit=15");
         assert_eq!(seen[3].1, "https://h.test/api/cli/dm/12?limit=15");

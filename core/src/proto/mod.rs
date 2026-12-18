@@ -28,8 +28,10 @@ pub use out::{
 };
 use serde_json::Value;
 pub(crate) use social::special_chat;
-use social::{announce_event, mention_event, origin_event, whisper_event};
-pub use social::{dm_refs, feed_row, origins_from};
+use social::{
+    announce_event, dm_deleted_event, dm_message_event, mention_event, origin_event, whisper_event,
+};
+pub use social::{dm_refs, dm_row_id, feed_row, origins_from};
 pub use stream::pin_from;
 use stream::{
     follow_colors, follow_history, follow_snapshot, pin_event, roomstate_event, stream_line,
@@ -130,6 +132,15 @@ pub enum Event {
     /// your own whisper or dm, said on the site, another device or here (`whisper:sent`, `dm:sent`): the
     /// person is named by id alone.
     Echo(crate::social::Echo),
+    /// a message in one of your dm threads (`dm:message`): `from` is the sender's heatsync id.
+    DmMessage {
+        from: String,
+        line: SpecialLine,
+    },
+    /// a dm was deleted (`dm:message-deleted`): the row id it had in the whispers tab (see [`dm_row_id`]).
+    DmGone(String),
+    /// who this socket is signed in as (the `authenticated` frame's `userId`).
+    Me(String),
     /// a feed row's heat moved (`heat:updated`).
     FeedHeat {
         id: String,
@@ -320,6 +331,8 @@ pub fn parse(raw: &str) -> Event {
         "mention:rule-match" => mention_event(&v),
         "whisper:new" => whisper_event(&v, TabKind::Whispers),
         "dm:new" => whisper_event(&v, TabKind::Whispers),
+        "dm:message" => dm_message_event(&v),
+        "dm:message-deleted" => dm_deleted_event(&v),
         "whisper:sent" => crate::social::echo(&v, false).map_or(Event::Ignore, Event::Echo),
         "dm:sent" => crate::social::echo(&v, true).map_or(Event::Ignore, Event::Echo),
         "new-message" => feed_row(&v).map(Event::Special).unwrap_or(Event::Ignore),
@@ -334,7 +347,10 @@ pub fn parse(raw: &str) -> Event {
             Some(id) => Event::FeedHidden { id },
             None => Event::Ignore,
         },
-        "authenticated" => Event::Auth(true),
+        "authenticated" => match str_or_num(&v, &["userId"]) {
+            Some(id) => Event::Batch(vec![Event::Auth(true), Event::Me(id)]),
+            None => Event::Auth(true),
+        },
         "authentication_failed" => Event::Auth(false),
         "chat:send_kick_result" | "chat:send_youtube_result" => Event::SendResult {
             ok: v.get("ok").and_then(Value::as_bool).unwrap_or(false),

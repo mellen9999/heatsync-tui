@@ -127,32 +127,58 @@ pub(super) fn whisper_event(v: &Value, tab: TabKind) -> Event {
         .and_then(Value::as_str)
         .and_then(hex_color)
         .map(str::to_string);
-    let peer = if is_dm {
+    let from = if is_dm {
         str_or_num(v, &["from_user_id"])
     } else {
         str_or_num(v, &["from_twitch_id"])
-    }
-    .and_then(|id| {
-        let login = match field(v, "from_twitch_login") {
-            l if l.is_empty() => name.clone(),
-            l => l,
-        };
-        crate::social::contact(name.clone(), &login, id, is_dm)
-    });
+    };
+    let login = match field(v, "from_twitch_login") {
+        l if l.is_empty() => name.clone(),
+        l => l,
+    };
+    // a dm's row id is the stored message's: `dm:message` tells the same row under the same id
+    let id = is_dm
+        .then(|| str_or_num(v, &["id"]).map(|i| dm_row_id(&i)))
+        .flatten();
+    // a dm carries the sender's picks (`emote_refs`, kept encrypted beside the body and sent back
+    // on every dm); a twitch whisper has none, twitch's api carries only text
+    let emotes = if is_dm { dm_refs(v) } else { Vec::new() };
+    Event::Special(incoming(
+        tab, is_dm, id, name, &login, color, content, from, emotes,
+    ))
+}
+
+/// the id a dm row has in the whispers tab: the stored message's id under a `d`, so one stored message
+/// is one line however many frames tell it, and a deletion finds it.
+pub fn dm_row_id(message_id: &str) -> String {
+    format!("d{message_id}")
+}
+
+/// a whisper or dm someone sent you, as a row for the whispers tab.
+#[allow(clippy::too_many_arguments)]
+fn incoming(
+    tab: TabKind,
+    is_dm: bool,
+    id: Option<String>,
+    name: String,
+    login: &str,
+    color: Option<String>,
+    content: String,
+    from: Option<String>,
+    emotes: Vec<Emote>,
+) -> SpecialLine {
+    let peer = from.and_then(|id| crate::social::contact(name.clone(), login, id, is_dm));
     let tag = if is_dm {
         Tag::new("[DM]", TagKind::Dm)
     } else {
         Tag::new("[whisper]", TagKind::Whisper)
     };
-    // a dm carries the sender's picks (`emote_refs`, kept encrypted beside the body and sent back
-    // on every dm); a twitch whisper has none, twitch's api carries only text
-    let emotes = if is_dm { dm_refs(v) } else { Vec::new() };
-    Event::Special(SpecialLine {
+    SpecialLine {
         tab,
         line: special_chat(
             Platform::Twitch,
             String::new(),
-            None,
+            id,
             name,
             color,
             content,
@@ -161,7 +187,57 @@ pub(super) fn whisper_event(v: &Value, tab: TabKind) -> Event {
         tags: vec![tag],
         heat: 0.0,
         peer,
-    })
+    }
+}
+
+/// `dm:message` {threadId, message: {id, sender_id, sender_username, sender_display_name, sender_color,
+/// content, emote_refs}}: a message in one of your dm threads. the site's dm page sends through the thread
+/// route, which tells this frame and never `dm:new`; the older route tells both for one message. `from` is
+/// the sender's id, so the app can tell your own from theirs.
+pub(super) fn dm_message_event(v: &Value) -> Event {
+    let Some(m) = v.get("message") else {
+        return Event::Ignore;
+    };
+    let (Some(id), Some(from)) = (str_or_num(m, &["id"]), str_or_num(m, &["sender_id"])) else {
+        return Event::Ignore;
+    };
+    let content = field(m, "content");
+    if content.trim().is_empty() {
+        return Event::Ignore;
+    }
+    let login = field(m, "sender_username");
+    let name = match field(m, "sender_display_name") {
+        d if d.is_empty() => login.clone(),
+        d => d,
+    };
+    if name.is_empty() {
+        return Event::Ignore;
+    }
+    let color = m
+        .get("sender_color")
+        .and_then(Value::as_str)
+        .and_then(hex_color)
+        .map(str::to_string);
+    let line = incoming(
+        TabKind::Whispers,
+        true,
+        Some(dm_row_id(&id)),
+        name,
+        &login,
+        color,
+        content,
+        Some(from.clone()),
+        dm_refs(m),
+    );
+    Event::DmMessage { from, line }
+}
+
+/// `dm:message-deleted` {threadId, messageId}: one dm is gone, for both people.
+pub(super) fn dm_deleted_event(v: &Value) -> Event {
+    match str_or_num(v, &["messageId"]) {
+        Some(id) => Event::DmGone(dm_row_id(&id)),
+        None => Event::Ignore,
+    }
 }
 
 /// the picks a dm row (a `dm:new` frame, or a row of `GET /api/cli/dm/<id>`) carries: the sender's own

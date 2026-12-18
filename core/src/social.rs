@@ -49,9 +49,18 @@ pub fn post_body(content: &str, reply_to: Option<&str>) -> Value {
 }
 
 /// `POST /api/cli/dm`. `refs` are the emotes its words are (`EmoteSet::dm_refs`), kept by the server
-/// beside the body and handed back to every app that reads the dm; none, no key.
-pub fn dm_body(to_user_id: &str, content: &str, refs: serde_json::Map<String, Value>) -> Value {
+/// beside the body and handed back to every app that reads the dm; none, no key. `send_id` is one id per
+/// press of send, reused by a retry of that line: the server stores a dm once per id (none, no key).
+pub fn dm_body(
+    to_user_id: &str,
+    content: &str,
+    refs: serde_json::Map<String, Value>,
+    send_id: &str,
+) -> Value {
     let mut b = json!({ "toUserId": to_user_id, "content": content });
+    if !send_id.is_empty() {
+        b["sendId"] = json!(send_id);
+    }
     if !refs.is_empty() {
         b["emoteRefs"] = Value::Object(refs);
     }
@@ -213,12 +222,18 @@ fn thread_row(m: &Value, other: &Contact, incoming: bool, name: String) -> Row {
     } else {
         Vec::new()
     };
+    // a dm row keeps the stored message's id, so a live frame that tells the same message finds it here
+    let id = if other.dm {
+        str_or_num(m, &["id"]).map(|i| crate::proto::dm_row_id(&i))
+    } else {
+        None
+    };
     thread_line(
         other,
         incoming.then(|| (name, color(m))),
         field(m, "content"),
         at(m),
-        None,
+        id,
         emotes,
     )
 }
@@ -309,7 +324,11 @@ pub(crate) fn echo(v: &Value, dm: bool) -> Option<Echo> {
 impl Echo {
     /// the line it is in a conversation with `other`: yours, tagged with who it went to, the row's id on it.
     pub fn row(&self, other: &Contact) -> Row {
-        let id = format!("{}{}", if self.dm { "d" } else { "w" }, self.id);
+        let id = if self.dm {
+            crate::proto::dm_row_id(&self.id)
+        } else {
+            format!("w{}", self.id)
+        };
         thread_line(
             other,
             None,
@@ -464,14 +483,19 @@ mod tests {
         );
         assert_eq!(post_body("gm", Some("")), json!({"content": "gm"}));
         assert_eq!(
-            dm_body("7", "hi", serde_json::Map::new()),
+            dm_body("7", "hi", serde_json::Map::new(), ""),
             json!({"toUserId": "7", "content": "hi"}),
             "a line with no emote sends no key at all"
         );
         let refs = json!({"Pog": {"url": "https://cdn.hs/p.webp", "provider": "7tv"}});
         assert_eq!(
-            dm_body("7", "Pog", refs.as_object().unwrap().clone()),
+            dm_body("7", "Pog", refs.as_object().unwrap().clone(), ""),
             json!({"toUserId": "7", "content": "Pog", "emoteRefs": refs})
+        );
+        assert_eq!(
+            dm_body("7", "hi", serde_json::Map::new(), "tui-1-2-3"),
+            json!({"toUserId": "7", "content": "hi", "sendId": "tui-1-2-3"}),
+            "a send id rides when there is one"
         );
         assert_eq!(
             whisper_body("42", "hi"),

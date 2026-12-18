@@ -151,6 +151,11 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
     } else {
         Default::default()
     };
+    let send_id = if dm {
+        dm_send_id(app, &draft)
+    } else {
+        String::new()
+    };
     spawn(app, c, move |c| {
         let who = match known {
             Some(w) => w,
@@ -168,7 +173,7 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
             },
         };
         let r = if who.dm {
-            c.dm(&who, &text, refs)
+            c.dm(&who, &text, refs, &send_id)
         } else {
             c.whisper(&who, &text)
         };
@@ -178,6 +183,26 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
         }
     });
     true
+}
+
+/// the id a dm goes out under: one per press of send, and the same again when the line that failed is
+/// sent as it was (an answer lost after the server stored the dm would otherwise store it twice).
+fn dm_send_id(app: &mut App, draft: &str) -> String {
+    match &mut app.special.dm_send {
+        Some(s) if s.failed && s.draft == draft => {
+            s.failed = false;
+            s.id.clone()
+        }
+        slot => {
+            let id = crate::sendmark::mint();
+            *slot = Some(special::DmSend {
+                draft: draft.to_string(),
+                id: id.clone(),
+                failed: false,
+            });
+            id
+        }
+    }
 }
 
 /// a feed post: `reply` is the base36 id being answered. true = it went.
@@ -281,7 +306,12 @@ pub(crate) fn drain(app: &mut App) {
     while let Ok(m) = app.special.social_rx.try_recv() {
         match m {
             Msg::Say(t) if t.is_empty() => {}
-            Msg::Sent(c) => learn(app, c),
+            Msg::Sent(c) => {
+                if c.dm {
+                    app.special.dm_send = None;
+                }
+                learn(app, c)
+            }
             Msg::Followed { name, id, say } => {
                 // on the account now: it has no business on the device list too
                 crate::localfollow::forget(app, &id);
@@ -308,6 +338,9 @@ pub(crate) fn drain(app: &mut App) {
                     app.hs = None;
                 }
                 app.status = Some(why);
+                if let Some(s) = app.special.dm_send.as_mut().filter(|s| s.draft == draft) {
+                    s.failed = true;
+                }
                 if app.line.is_empty() {
                     app.line.replace_range(0, 0, &draft);
                 }
@@ -496,14 +529,15 @@ mod tests {
         assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "42"));
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/dm");
+        let mut body = seen[0].3.clone().unwrap();
+        assert!(body["sendId"].as_str().is_some_and(|i| !i.is_empty()));
+        body.as_object_mut().unwrap().remove("sendId");
         assert_eq!(
-            seen[0].3,
-            Some(
-                json!({"toUserId": "12", "content": "hi Pog Mine", "emoteRefs": {
-                    "Pog": {"url": "https://cdn.hs/Pog.webp", "provider": "7tv"},
-                    "Mine": {"url": "https://cdn.hs/Mine.webp", "provider": "heatsync"},
-                }})
-            )
+            body,
+            json!({"toUserId": "12", "content": "hi Pog Mine", "emoteRefs": {
+                "Pog": {"url": "https://cdn.hs/Pog.webp", "provider": "7tv"},
+                "Mine": {"url": "https://cdn.hs/Mine.webp", "provider": "heatsync"},
+            }})
         );
         assert_eq!(
             seen[1].3,
@@ -623,9 +657,72 @@ mod tests {
         assert!(t.contains("accept the terms"));
         assert_eq!(draft, "/dm cat yo");
         assert_eq!(
-            f.seen.lock().unwrap()[0].3,
-            Some(json!({"toUserId": "u_12", "content": "yo"}))
+            f.seen.lock().unwrap()[0].3.as_ref().unwrap()["content"],
+            "yo"
         );
+    }
+
+    /// the dm bodies a fake server saw, as (words, send id).
+    fn dms_seen(f: &Arc<Fake>) -> Vec<(String, String)> {
+        f.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|r| {
+                let b = r.3.as_ref().unwrap();
+                (
+                    b["content"].to_string(),
+                    b["sendId"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect()
+    }
+
+    fn cat() -> Contact {
+        Contact {
+            name: "Cat".into(),
+            login: "cat".into(),
+            id: "u_12".into(),
+            dm: true,
+        }
+    }
+
+    // a dm whose answer was lost may have been stored: sent again as it was, it goes under the same id and
+    // the server stores it once; a new line, or the same words after one that went, is a new send
+    #[test]
+    fn a_dm_sent_again_after_a_failure_keeps_its_send_id() {
+        let boom = || Ok((500, json!({"error": "boom"})));
+        let f = Fake::new(vec![
+            boom(),
+            Ok((200, json!({}))),
+            Ok((200, json!({}))),
+            Ok((200, json!({}))),
+        ]);
+        let mut a = live(&f);
+        learn(&mut a, cat());
+        let round = |a: &mut App, text: &str| {
+            assert!(direct(a, true, "cat", text));
+            let m = answer(a);
+            a.special.social_tx.send(m).unwrap();
+            drain(a);
+            a.line.reset();
+        };
+        round(&mut a, "yo");
+        round(&mut a, "yo");
+        round(&mut a, "yo");
+        round(&mut a, "hey");
+        let seen = dms_seen(&f);
+        assert_eq!(seen.len(), 4);
+        assert_eq!(
+            seen[0].1, seen[1].1,
+            "the failed line goes again under its id"
+        );
+        assert_ne!(
+            seen[1].1, seen[2].1,
+            "the same words after one that went are a new dm"
+        );
+        assert_ne!(seen[2].1, seen[3].1, "other words are a new dm");
+        assert!(seen.iter().all(|s| !s.1.is_empty() && s.1.len() <= 64));
     }
 
     #[test]

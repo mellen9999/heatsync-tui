@@ -1918,6 +1918,78 @@ fn live_whispers_and_dms_remember_who_to_answer() {
     assert!(n.peer.is_none());
 }
 
+fn dm_message(raw: &str) -> (String, SpecialLine) {
+    match parse(raw) {
+        Event::DmMessage { from, line } => (from, line),
+        e => panic!("expected a dm message, got {e:?}"),
+    }
+}
+
+// the site's dm page sends through the thread route, which tells `dm:message` and never `dm:new`: a message
+// in a thread is a dm row from its sender, under the id of the stored message
+#[test]
+fn a_dm_told_as_a_thread_message_is_a_row_from_its_sender() {
+    let (from, d) = dm_message(
+        r##"{"type":"dm:message","threadId":"4","message":{"id":"51","thread_id":"4","sender_id":"u_12",
+        "content":"hi Pog","sender_username":"cat","sender_display_name":"Cat","sender_color":"#ff0000",
+        "emote_refs":{"Pog":{"url":"https://cdn.hs/p.webp","provider":"7tv"}}}}"##,
+    );
+    assert_eq!(from, "u_12");
+    assert_eq!(
+        (d.tab, d.line.user.as_str(), d.line.content.as_str()),
+        (TabKind::Whispers, "Cat", "hi Pog")
+    );
+    assert_eq!(d.line.id.as_deref(), Some("d51"));
+    assert_eq!(d.line.color.as_deref(), Some("#ff0000"));
+    assert_eq!(d.tags[0].kind, TagKind::Dm);
+    assert_eq!(d.line.emotes.len(), 1);
+    let p = d.peer.unwrap();
+    assert_eq!(
+        (p.id.as_str(), p.login.as_str(), p.name.as_str(), p.dm),
+        ("u_12", "cat", "Cat", true)
+    );
+    // the older route tells the same message as `dm:new` too: both rows carry one id
+    let n = special(
+        r#"{"type":"dm:new","id":"51","from_user_id":"u_12","from_display_name":"Cat","content":"hi Pog"}"#,
+    );
+    assert_eq!(n.line.id, d.line.id);
+}
+
+#[test]
+fn a_thread_message_with_no_sender_row_or_words_is_nothing() {
+    for raw in [
+        r#"{"type":"dm:message","threadId":"4"}"#,
+        r#"{"type":"dm:message","message":{"sender_id":"u_1","content":"x","sender_username":"a"}}"#,
+        r#"{"type":"dm:message","message":{"id":"1","content":"x","sender_username":"a"}}"#,
+        r#"{"type":"dm:message","message":{"id":"1","sender_id":"u_1","sender_username":"a"}}"#,
+        r#"{"type":"dm:message","message":{"id":"1","sender_id":"u_1","content":"  ","sender_username":"a"}}"#,
+        r#"{"type":"dm:message","message":{"id":"1","sender_id":"u_1","content":"x"}}"#,
+    ] {
+        assert_eq!(parse(raw), Event::Ignore, "{raw}");
+    }
+}
+
+#[test]
+fn a_deleted_dm_names_the_row_it_was() {
+    assert_eq!(
+        parse(r#"{"type":"dm:message-deleted","threadId":"4","messageId":"51"}"#),
+        Event::DmGone("d51".into())
+    );
+    assert_eq!(
+        parse(r#"{"type":"dm:message-deleted","threadId":"4"}"#),
+        Event::Ignore
+    );
+}
+
+#[test]
+fn the_sign_in_answer_names_who_this_socket_is() {
+    assert_eq!(
+        parse(r#"{"type":"authenticated","userId":"u_9"}"#),
+        Event::Batch(vec![Event::Auth(true), Event::Me("u_9".into())])
+    );
+    assert_eq!(parse(r#"{"type":"authenticated"}"#), Event::Auth(true));
+}
+
 fn echo(raw: &str) -> crate::social::Echo {
     match parse(raw) {
         Event::Echo(e) => e,

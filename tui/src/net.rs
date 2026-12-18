@@ -110,6 +110,15 @@ pub enum ChatEvent {
     Special(SpecialLine),
     /// your own whisper or dm, told back by the server (`whisper:sent`, `dm:sent`).
     Echo(heatsync_core::social::Echo),
+    /// a message in one of your dm threads (`dm:message`), `from` = the sender's heatsync id.
+    DmMessage {
+        from: String,
+        line: SpecialLine,
+    },
+    /// a dm was deleted: the row id it has in the whispers tab.
+    DmGone(String),
+    /// the heatsync id this socket signed in as.
+    Me(String),
     FeedHeat {
         id: String,
         heat: f64,
@@ -177,6 +186,9 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         }
         Event::Special(s) => tx.send(ChatEvent::Special(s)).is_ok(),
         Event::Echo(e) => tx.send(ChatEvent::Echo(e)).is_ok(),
+        Event::DmMessage { from, line } => tx.send(ChatEvent::DmMessage { from, line }).is_ok(),
+        Event::DmGone(id) => tx.send(ChatEvent::DmGone(id)).is_ok(),
+        Event::Me(id) => tx.send(ChatEvent::Me(id)).is_ok(),
         Event::FeedHeat { id, heat } => tx.send(ChatEvent::FeedHeat { id, heat }).is_ok(),
         Event::FeedHidden { id } => tx.send(ChatEvent::FeedHidden { id }).is_ok(),
         Event::Batch(es) => es.into_iter().all(|e| forward(e, tx)),
