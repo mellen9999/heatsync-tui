@@ -236,6 +236,9 @@ pub(crate) struct App {
     pub(crate) paints: Paints,
     /// chatters whose name paint is hidden on this machine (`hidden_paints`; `v p` in the message cursor).
     pub(crate) hidden_paints: std::collections::BTreeSet<String>,
+    /// the people whose name paint the account hides (`hiddenPaintUsers`, the site's and the extension's
+    /// list), read with the account's settings; a paint in either list is hidden.
+    pub(crate) acct_paints: std::collections::BTreeSet<String>,
     /// how hot a twitch chatter is on heatsync (`heat_bars`): the bar before the name.
     pub(crate) heat: crate::userheat::UserHeat,
     /// a link's title under its line (`link_previews`, off by default).

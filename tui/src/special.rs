@@ -1078,6 +1078,7 @@ pub(crate) mod tests {
             paints: crate::paints::Paints::new(),
             heat: crate::userheat::UserHeat::new(),
             hidden_paints: Default::default(),
+            acct_paints: Default::default(),
             previews: crate::preview::Previews::new(false),
             pin_tx: channel().0,
             pin_rx: channel().1,

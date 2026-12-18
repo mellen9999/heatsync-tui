@@ -402,7 +402,22 @@ pub type AcctSettings = (
     Vec<(&'static str, crate::acctset::Pick)>,
     Vec<heatsync_core::emote::Emote>,
     Option<String>,
+    Option<Vec<String>>,
 );
+
+/// the account's list of people whose name paint is hidden (`hiddenPaintUsers`, the site's and the
+/// extension's one list); `None` when the answer does not carry it (an older server).
+fn hidden_paints_of(v: &Value) -> Option<Vec<String>> {
+    let list = v.get("settings")?.get(PAINT_KEY)?.as_array()?;
+    Some(crate::config::paint_ids(
+        list.iter().filter_map(Value::as_str),
+    ))
+}
+
+/// the account's key for the hidden paints, and the most its stored list may weigh (the shared catalog's
+/// `maxLen` for it).
+const PAINT_KEY: &str = "hiddenPaintUsers";
+const PAINT_LIST_MAX: usize = 3000;
 
 /// cheap to clone; every send/mod call runs on its own thread with a clone.
 #[derive(Clone)]
@@ -826,8 +841,9 @@ impl Client {
                     .and_then(Value::as_str)
                     .filter(|t| t.len() <= heatsync_core::rules::MAX_JSON)
                     .map(str::to_string),
+                hidden_paints_of(&v),
             )),
-            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), Vec::new(), None)),
+            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), Vec::new(), None, None)),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }
@@ -836,6 +852,34 @@ impl Client {
     /// text, which is what every app holds it as. Err = the words for what went wrong.
     pub fn put_rules(&self, text: &str) -> Result<(), String> {
         let body = json!({"patches": {"chatFilterRules": text}});
+        match self.call("PUT", "/api/cli/settings", Some(body))? {
+            (st, _) if (200..300).contains(&st) => Ok(()),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
+    /// hide (`true`) or show one person's name paint on the account: its list is read now, only this id is
+    /// added or taken out, and the whole list is written back, so a change made in another app since is kept.
+    /// Err = the words for what went wrong (a list past the account's size says it is full).
+    pub fn paint_hidden(&self, id: &str, hide: bool) -> Result<(), String> {
+        let (st, v) = self.call("GET", "/api/cli/settings", None)?;
+        if st != 200 {
+            return Err(explain(st, &v, &self.base));
+        }
+        let mut list = hidden_paints_of(&v).unwrap_or_default();
+        let had = list.iter().any(|x| x == id);
+        if had == hide {
+            return Ok(());
+        }
+        if hide {
+            list.push(id.to_string());
+        } else {
+            list.retain(|x| x != id);
+        }
+        if json!(list).to_string().len() > PAINT_LIST_MAX {
+            return Err(tr("paintoff.full").into());
+        }
+        let body = json!({"patches": {PAINT_KEY: list}});
         match self.call("PUT", "/api/cli/settings", Some(body))? {
             (st, _) if (200..300).contains(&st) => Ok(()),
             (st, v) => Err(explain(st, &v, &self.base)),

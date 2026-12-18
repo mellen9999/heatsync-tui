@@ -323,8 +323,14 @@ pub(crate) const HIDDEN_PAINTS_MAX: usize = 200;
 /// the ids named in `hidden_paints`: what paints are asked by (a twitch id, `kick_<n>`, `yt_UC…`), nothing
 /// a path or a line could carry; each once, no more than [`HIDDEN_PAINTS_MAX`].
 fn parse_paint_ids(v: &str) -> Vec<String> {
+    paint_ids(v.split(','))
+}
+
+/// the paint ids of a list (the config's, or the account's `hiddenPaintUsers`): each safe, once, at most
+/// [`HIDDEN_PAINTS_MAX`].
+pub(crate) fn paint_ids<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for id in v.split(',').map(str::trim) {
+    for id in ids.map(str::trim) {
         let ok = (1..=40).contains(&id.len())
             && id
                 .bytes()

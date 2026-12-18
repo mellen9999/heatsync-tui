@@ -68,7 +68,7 @@ fn line_of(app: &App) -> Option<Line> {
         && heatsync_core::feedact::post_id(&id)
         && crate::ownact::is_mine(app, m);
     let paint = m.uid.as_deref().and_then(|u| {
-        if app.hidden_paints.contains(u) {
+        if crate::paintoff::is_hidden(app, Some(u)) {
             return Some(true);
         }
         app.paints

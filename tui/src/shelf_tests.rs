@@ -206,13 +206,13 @@ fn the_account_answer_carries_its_pinned_emotes_and_an_old_server_has_none() {
         {"name": "Bad", "url": "javascript:1"}]}});
     let f = Fake::new(vec![Ok((200, body)), Ok((404, serde_json::json!({})))]);
     let c = client(&f);
-    let (flags, favs, _) = c.settings().expect("an answer");
+    let (flags, favs, _, _) = c.settings().expect("an answer");
     assert_eq!(flags, [("zebra", 1)]);
     assert_eq!(
         favs.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
         ["Away"]
     );
-    let (flags, favs, _) = c.settings().expect("an old server is no error");
+    let (flags, favs, _, _) = c.settings().expect("an old server is no error");
     assert!(flags.is_empty() && favs.is_empty());
 }
 

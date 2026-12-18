@@ -34,6 +34,10 @@ pub(crate) enum Msg {
     PulledRules(String),
     /// the emotes the account pinned (its whole list, every pull).
     PulledFavorites(Vec<heatsync_core::emote::Emote>),
+    /// the people whose name paint the account hides (its whole list, every pull).
+    PulledPaints(Vec<String>),
+    /// the account would not take a hidden paint: it is kept on this machine instead.
+    PaintHereOnly(String),
     /// the account would not take a pin (`true`) or an unpin (`false`) of this emote, and why.
     PinFailed(heatsync_core::emote::Emote, bool, String),
     /// words for the status line.
@@ -195,11 +199,14 @@ pub(crate) fn pull_settings(app: &App) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
     std::thread::spawn(move || match client.settings() {
-        Ok((set, favs, rules)) => {
+        Ok((set, favs, rules, paints)) => {
             if !set.is_empty() {
                 let _ = out.send(Msg::MovedSettings(set));
             }
             let _ = out.send(Msg::PulledFavorites(favs));
+            if let Some(p) = paints {
+                let _ = out.send(Msg::PulledPaints(p));
+            }
             if let Some(r) = rules {
                 let _ = out.send(Msg::PulledRules(r));
             }
@@ -262,7 +269,7 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
         }
         // the account's settings: same rules, an older server has none and says nothing about it
         match client.settings() {
-            Ok((set, favs, rules)) => {
+            Ok((set, favs, rules, paints)) => {
                 if !set.is_empty() {
                     let _ = out.send(if live {
                         Msg::MovedSettings(set)
@@ -271,6 +278,9 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
                     });
                 }
                 let _ = out.send(Msg::PulledFavorites(favs));
+                if let Some(p) = paints {
+                    let _ = out.send(Msg::PulledPaints(p));
+                }
                 if let Some(r) = rules {
                     let _ = out.send(Msg::PulledRules(r));
                 }
@@ -341,6 +351,13 @@ pub(crate) fn drain(app: &mut App) {
                 crate::acctset::apply(app, set);
             }
             Msg::PulledFavorites(list) => app.shelf.account = list,
+            Msg::PulledPaints(list) => app.acct_paints = list.into_iter().collect(),
+            Msg::PaintHereOnly(id) => {
+                if app.hidden_paints.len() < crate::config::HIDDEN_PAINTS_MAX {
+                    app.hidden_paints.insert(id);
+                    crate::save_state(app);
+                }
+            }
             Msg::PulledRules(text) => crate::rulesync::pulled(app, text),
             Msg::PinFailed(e, added, why) => crate::shelf::failed(app, &e, added, &why),
             Msg::Said(s) => app.status = Some(s),

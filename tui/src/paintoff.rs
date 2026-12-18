@@ -1,6 +1,8 @@
 //! hide (or show again) one chatter's name paint from the message cursor, `v p`. the paint is the colour
 //! effect heatsync and 7tv give a name; some people find a few of them too loud. the choice is this
-//! machine's (`hidden_paints` in the config): a plain name stays, and so does a colour the person picked.
+//! a plain name stays, and so does a colour the person picked. with a heatsync login the choice is the
+//! account's (`hiddenPaintUsers`, the site's and the extension's one list); without one it is this machine's
+//! (`hidden_paints` in the config). a paint in either list is hidden, and showing it again takes it out of both.
 
 use heatsync_core::i18n::{tr, trf};
 
@@ -11,11 +13,10 @@ use crate::config::HIDDEN_PAINTS_MAX;
 /// (the picked colour, the badge, the flame) stays.
 pub(crate) fn unpainted<'a>(
     look: Option<std::borrow::Cow<'a, crate::paints::UserLook>>,
-    uid: Option<&str>,
-    hidden: &std::collections::BTreeSet<String>,
+    hide: bool,
 ) -> Option<std::borrow::Cow<'a, crate::paints::UserLook>> {
     match look {
-        Some(l) if l.paint.is_some() && uid.is_some_and(|u| hidden.contains(u)) => {
+        Some(l) if hide && l.paint.is_some() => {
             Some(std::borrow::Cow::Owned(crate::paints::UserLook {
                 paint: None,
                 ..l.into_owned()
@@ -23,6 +24,30 @@ pub(crate) fn unpainted<'a>(
         }
         other => other,
     }
+}
+
+/// is the paint of the chatter with this id hidden, here or on the account.
+pub(crate) fn is_hidden(app: &App, uid: Option<&str>) -> bool {
+    uid.is_some_and(|u| app.hidden_paints.contains(u) || app.acct_paints.contains(u))
+}
+
+/// tell the account a paint was hidden or shown again. a refusal is said; a hide the account would not
+/// take (an older server, a full list) is kept on this machine instead, so it is never lost.
+fn push(app: &App, id: String, hide: bool) {
+    let Some(client) = app.hs.clone() else { return };
+    let out = app.sync.0.clone();
+    std::thread::spawn(move || {
+        if let Err(why) = client.paint_hidden(&id, hide) {
+            if crate::hsauth::is_logged_out(&why) {
+                client.forget();
+                let _ = out.send(crate::mutesync::Msg::LoggedOut);
+            }
+            if hide {
+                let _ = out.send(crate::mutesync::Msg::PaintHereOnly(id));
+            }
+            let _ = out.send(crate::mutesync::Msg::Said(why));
+        }
+    });
 }
 
 /// toggle the paint of the chatter whose line the cursor is on.
@@ -34,9 +59,18 @@ pub(crate) fn toggle(app: &mut App) {
         app.status = Some(tr("paintoff.none").into());
         return;
     };
-    if app.hidden_paints.remove(&id) {
+    if is_hidden(app, Some(&id)) {
+        app.hidden_paints.remove(&id);
+        if app.acct_paints.remove(&id) {
+            push(app, id, false);
+        }
         app.status = Some(trf("paintoff.shown", &[("name", &name)]));
-    } else if app.hidden_paints.len() < HIDDEN_PAINTS_MAX {
+    } else if app.hs.is_some() && app.acct_paints.len() < HIDDEN_PAINTS_MAX {
+        // a login: the account's list, so every app of the account hides it
+        app.acct_paints.insert(id.clone());
+        push(app, id, true);
+        app.status = Some(trf("paintoff.hidden", &[("name", &name)]));
+    } else if app.hs.is_none() && app.hidden_paints.len() < HIDDEN_PAINTS_MAX {
         app.hidden_paints.insert(id);
         app.status = Some(trf("paintoff.hidden", &[("name", &name)]));
     } else {
@@ -109,7 +143,8 @@ mod tests {
         };
         let hidden: std::collections::BTreeSet<String> = ["123".to_string()].into();
         let drawn = |uid: Option<&str>| {
-            unpainted(Some(std::borrow::Cow::Borrowed(&look)), uid, &hidden)
+            let hide = uid.is_some_and(|u| hidden.contains(u));
+            unpainted(Some(std::borrow::Cow::Borrowed(&look)), hide)
                 .unwrap()
                 .into_owned()
         };
@@ -120,6 +155,67 @@ mod tests {
         assert!(drawn(Some("456")).paint.is_some());
         assert!(drawn(None).paint.is_some());
         // no look at all stays none
-        assert!(unpainted(None, Some("123"), &hidden).is_none());
+        assert!(unpainted(None, true).is_none());
+    }
+
+    #[test]
+    fn with_a_login_the_paint_is_hidden_on_the_account_list_and_shown_from_either() {
+        use crate::hsauth::testkit::{client, Fake};
+        use serde_json::json;
+        let f = Fake::new(vec![
+            Ok((
+                200,
+                json!({"settings": {"hiddenPaintUsers": ["9", "bad id/x"]}}),
+            )),
+            Ok((200, json!({"ok": true}))),
+        ]);
+        let mut a = app_with_a_chatter();
+        a.hs = Some(client(&f));
+        key(&mut a, 'v');
+        key(&mut a, 'p');
+        assert!(
+            a.acct_paints.contains("123") && a.hidden_paints.is_empty(),
+            "the account's list, not this machine's"
+        );
+        assert!(is_hidden(&a, Some("123")));
+        let start = std::time::Instant::now();
+        while f.seen.lock().unwrap().len() < 2
+            && start.elapsed() < std::time::Duration::from_secs(5)
+        {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[1].0, "PUT");
+        assert_eq!(
+            seen[1].3.as_ref().unwrap()["patches"]["hiddenPaintUsers"],
+            json!(["9", "123"]),
+            "read, one id added, the rest kept (an unsafe id is never sent back)"
+        );
+        drop(seen);
+        // a paint hidden on this machine only (made with no login) shows again from the same key
+        let mut b = app_with_a_chatter();
+        b.hidden_paints.insert("123".into());
+        key(&mut b, 'v');
+        key(&mut b, 'p');
+        assert!(!is_hidden(&b, Some("123")));
+    }
+
+    #[test]
+    fn a_hide_the_account_will_not_take_is_kept_on_this_machine() {
+        use crate::hsauth::testkit::{client, Fake};
+        let f = Fake::new(vec![Ok((404, serde_json::json!({"error": "not found"})))]);
+        let mut a = app_with_a_chatter();
+        a.hs = Some(client(&f));
+        key(&mut a, 'v');
+        key(&mut a, 'p');
+        let start = std::time::Instant::now();
+        while !a.hidden_paints.contains("123")
+            && start.elapsed() < std::time::Duration::from_secs(5)
+        {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            crate::mutesync::drain(&mut a);
+        }
+        assert!(a.hidden_paints.contains("123"), "kept here, not lost");
+        assert!(is_hidden(&a, Some("123")));
     }
 }
