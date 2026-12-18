@@ -526,14 +526,14 @@ fn chat(args: &[String]) -> io::Result<()> {
         Ok(t) => t,
         Err(e) => {
             alert::restore_terminal();
-            ratatui::restore();
+            let _ = ratatui::try_restore();
             intr::plain_phase();
             return Err(e);
         }
     };
     let res = run(&mut terminal, app);
     alert::restore_terminal();
-    ratatui::restore();
+    let _ = ratatui::try_restore();
     intr::plain_phase();
     // the settings and history still on their way to the disk (the screen never waits for them)
     saver::flush();

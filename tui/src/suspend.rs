@@ -9,7 +9,7 @@
 pub fn now(mouse: bool) {
     use std::io::Write;
     crate::alert::restore_terminal();
-    ratatui::restore();
+    let _ = ratatui::try_restore();
     unsafe {
         libc::signal(libc::SIGTSTP, libc::SIG_DFL);
         libc::raise(libc::SIGTSTP);
