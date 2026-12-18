@@ -933,6 +933,10 @@ pub(crate) fn drain_hs(app: &mut App) {
         if n.text.is_empty() {
             continue;
         }
+        // a mod action may have started, locked or paid out a prediction: look again soon
+        if !n.is_send && n.platform == Platform::Twitch {
+            app.preds.ask_again(&n.channel.to_lowercase());
+        }
         // the account is not linked there (or lapsed): a known state. said once per tab; while another
         // feed carries the line it is left out of the next sends, and nothing is said again.
         if n.is_send && n.link {
