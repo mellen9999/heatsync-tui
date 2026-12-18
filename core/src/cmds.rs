@@ -162,7 +162,7 @@ pub const TABLE: &[Spec] = &[
     c(
         "alert",
         &["alerts"],
-        "[add <word> | pause|resume|del <n>]",
+        "[add [-c] <word, words or /re/> | pause|resume|del <n>]",
         "slash.d_alert",
         Filters,
         Ours,

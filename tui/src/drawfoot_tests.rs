@@ -669,3 +669,26 @@ fn a_coloured_action_hint_is_still_dropped_whole() {
     assert_eq!(text(trim_hints(line.clone(), 16)), " tag r reply  ");
     assert_eq!(text(trim_hints(line, 7)), " tag ");
 }
+
+#[test]
+fn the_alert_usage_is_whole_beside_a_draft_on_an_80_column_row_in_every_language() {
+    // a wrong `/alert` keeps what was typed, and the reply shares its row
+    for lc in heatsync_core::i18n::LOCALES {
+        let usage = heatsync_core::i18n::entries(lc)
+            .into_iter()
+            .find(|(k, _)| *k == "alert.usage")
+            .map(|(_, v)| v)
+            .unwrap();
+        for draft in ["/alert pause x", "/alert add -c", "/alert del 99"] {
+            let mut a = app();
+            a.mode = InputMode::Insert;
+            a.line.replace_range(0, 0, draft);
+            a.status = Some(usage.to_string());
+            let r = row(&a, 80);
+            // a wide glyph's second cell reads as a space in the row text
+            let bare = |t: &str| t.split_whitespace().collect::<String>();
+            assert!(bare(&r).contains(&bare(usage)), "{lc} {draft:?}: {r:?}");
+            assert!(r.contains(draft), "{lc} {draft:?}: {r:?}");
+        }
+    }
+}

@@ -14,7 +14,7 @@ alert.pinged	b0df8407	1c10f758
 alert.removed	91907ad3	362889b1
 alert.resumed	451ace64	ab0a6154
 alert.too_long	36378e96	9464e307
-alert.usage	89f1980c	d1f6ea4c
+alert.usage	3ea66d76	896b425e
 alert.went_live	c85bd1a1	4f64fbf2
 alert.whispered	fc4e0f33	19ae9193
 backup.bad_value	f5a82c2b	11dad91c
