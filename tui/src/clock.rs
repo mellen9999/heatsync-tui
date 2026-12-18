@@ -1,5 +1,5 @@
-//! local wall-clock for line timestamps — libc's localtime on unix, utc elsewhere
-//! (no date-time dependency for one `HH:MM`).
+//! local wall-clock for line timestamps — libc's localtime on unix, the system's own time zone on
+//! windows (no date-time dependency for one `HH:MM`).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -35,7 +35,10 @@ pub(crate) fn hhmm(secs: u64) -> (u32, u32) {
 
 #[cfg(not(unix))]
 pub(crate) fn hhmm(secs: u64) -> (u32, u32) {
-    utc_hhmm(secs)
+    local(secs).map_or_else(
+        || utc_hhmm(secs),
+        |t| (u32::from(t.hour), u32::from(t.minute)),
+    )
 }
 
 /// the local month, 1-12.
@@ -56,7 +59,69 @@ pub(crate) fn month_now() -> u32 {
 
 #[cfg(not(unix))]
 pub(crate) fn month_now() -> u32 {
-    utc_month(now_secs())
+    let secs = now_secs();
+    local(secs).map_or_else(|| utc_month(secs), |t| u32::from(t.month))
+}
+
+/// seconds from windows' own zero (1601-01-01) to the unix one (1970-01-01).
+#[cfg(any(windows, test))]
+const WINDOWS_EPOCH: u64 = 11_644_473_600;
+
+/// a unix time as windows counts it: 100ns ticks since 1601. none if it does not fit.
+#[cfg(any(windows, test))]
+fn filetime_ticks(secs: u64) -> Option<u64> {
+    secs.checked_add(WINDOWS_EPOCH)?.checked_mul(10_000_000)
+}
+
+/// windows' broken-down time (SYSTEMTIME), all sixteen bits a field.
+#[cfg(windows)]
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct SystemTime {
+    year: u16,
+    month: u16,
+    day_of_week: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    millis: u16,
+}
+
+/// the local month, hour and minute of a unix time, by the zone the system is set to and the rules
+/// (summer time included) it had on that day. none if windows will not say.
+#[cfg(windows)]
+fn local(secs: u64) -> Option<SystemTime> {
+    #[repr(C)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+    extern "system" {
+        fn FileTimeToSystemTime(file: *const FileTime, out: *mut SystemTime) -> i32;
+        fn SystemTimeToTzSpecificLocalTime(
+            zone: *const u8,
+            utc: *const SystemTime,
+            out: *mut SystemTime,
+        ) -> i32;
+    }
+    let ticks = filetime_ticks(secs)?;
+    let file = FileTime {
+        low: ticks as u32,
+        high: (ticks >> 32) as u32,
+    };
+    let (mut utc, mut here) = (SystemTime::default(), SystemTime::default());
+    // SAFETY: each call reads the struct it is given and writes only into the one `out` points at, both
+    // alive and the size the api wants. a null zone is the one the system is set to; a zero return is
+    // a failure and nothing is read.
+    unsafe {
+        if FileTimeToSystemTime(&file, &mut utc) == 0
+            || SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut here) == 0
+        {
+            return None;
+        }
+    }
+    (here.hour < 24 && here.minute < 60 && (1..=12).contains(&here.month)).then_some(here)
 }
 
 /// month 1-12 of a unix timestamp in utc.
@@ -109,6 +174,17 @@ mod tests {
         assert_eq!(utc_hhmm(0), (0, 0));
         assert_eq!(utc_hhmm(13 * 3600 + 5 * 60 + 59), (13, 5));
         assert_eq!(utc_hhmm(86_400 + 61), (0, 1));
+    }
+
+    #[test]
+    fn a_unix_time_becomes_the_tick_count_windows_counts_from_1601() {
+        // the unix zero is 11,644,473,600 seconds after windows' (the number every FILETIME doc gives)
+        assert_eq!(filetime_ticks(0), Some(116_444_736_000_000_000));
+        // 2023-11-14 22:13:20 utc
+        assert_eq!(filetime_ticks(1_700_000_000), Some(133_444_736_000_000_000));
+        // too far out to count: no answer, never a wrapped one
+        assert_eq!(filetime_ticks(u64::MAX), None);
+        assert_eq!(filetime_ticks(u64::MAX / 10_000_000), None);
     }
 
     #[test]
