@@ -38,6 +38,8 @@ pub(crate) struct State {
     pub(crate) older_busy: bool,
     /// the cursor of the next page of saved posts (`/saved more`), when the last page said there is one.
     pub(crate) saved_next: Option<String>,
+    /// `/sets`: the open list of saved emote sets.
+    pub(crate) sets: Option<crate::setlist::SetList>,
     /// the tabs saved on the account, read here (`account_tabs`, `/mytabs`).
     pub(crate) tabs: crate::accounttabs::State,
     /// the mod log tab's actions this run (never persisted).
@@ -109,6 +111,7 @@ impl State {
             pages: None,
             older_busy: false,
             saved_next: None,
+            sets: None,
             tabs: Default::default(),
             modlog: Default::default(),
             follow: FollowLog::default(),

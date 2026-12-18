@@ -64,6 +64,8 @@ pub enum Cmd {
     },
     /// `/saved [more]` — the posts you saved, newest first (`more` = the next page).
     Saved(bool),
+    /// `/sets` — your saved emote sets, with the star on each.
+    Sets,
     /// `/tags [follow|unfollow <tag>]` — the tags you follow, or follow / unfollow one.
     Tags(TagCmd),
     /// `/quote <post> <words>` — post to the feed with another post quoted under it.
@@ -468,6 +470,10 @@ pub fn parse(input: &str) -> Cmd {
             Some(a) if a.eq_ignore_ascii_case("more") => Cmd::Saved(true),
             Some(_) => Cmd::Usage(crate::i18n::tr("slash.usage_saved")),
         },
+        "sets" => match arg {
+            None => Cmd::Sets,
+            Some(_) => Cmd::Usage(crate::i18n::tr("slash.usage_sets")),
+        },
         "tags" => {
             let mut w = arg.unwrap_or_default().split_whitespace();
             let (verb, tag) = (w.next(), w.next());
@@ -659,6 +665,8 @@ mod tests {
         );
         assert_eq!(parse("/saved"), Cmd::Saved(false));
         assert_eq!(parse("/saved More"), Cmd::Saved(true));
+        assert_eq!(parse("/sets"), Cmd::Sets);
+        assert!(matches!(parse("/sets 7"), Cmd::Usage(_)));
         assert_eq!(parse("/tags"), Cmd::Tags(TagCmd::List));
         assert_eq!(
             parse("/tags follow #Linux"),

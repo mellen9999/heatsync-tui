@@ -441,6 +441,8 @@ pub(crate) fn drain(app: &mut App) {
             Msg::TabsPut(put, cur) => crate::accounttabs::put_done(app, put, cur),
             Msg::Saved(page) => crate::feedact::show_saved(app, page),
             Msg::Tags(tags) => crate::tagact::show(app, tags),
+            Msg::Sets(sets) => crate::setact::show(app, sets),
+            Msg::Starred { id, starred } => crate::setact::starred(app, id, starred),
             Msg::Say(t) => {
                 if hsauth::is_logged_out(&t) {
                     app.hs = None;

@@ -181,6 +181,7 @@ draw.h_report	19bb34eb	ed2eb74e
 draw.h_say	c91c7e60	2ae56c06
 draw.h_scroll	dd4ec22c	86e5cc6e
 draw.h_settings	68067b08	e65540eb
+draw.h_star	d13b2f71	74c7b69f
 draw.h_thread	a2026671	2da648fb
 draw.h_timeout	97f68388	9fe52adc
 draw.h_whisper	ee925bed	65d66a88
@@ -196,6 +197,7 @@ draw.mode_edit	5be7d591	d34b97ce
 draw.mode_emotes	a59d2910	b569dcbd
 draw.mode_manage	03a168f6	09063a4d
 draw.mode_pick	fa41edf8	f7bdf61c
+draw.mode_sets	5f70b550	f8e1b446
 draw.n_msg	f177cdfe	98b8f5e8
 draw.n_new	ba922b49	dc064530
 draw.n_open	08b9d4b5	96dd0221
@@ -817,6 +819,10 @@ send.fan_refused	6e5e4493	feb7308b
 send.fan_sent	0c5b02eb	bcaa9c28
 send.held_lapsed	16beb23f	19764297
 send.held_through	17f4fa7e	761af5e5
+sets.empty	b5e3e63c	be51465d
+sets.head	2a56fa20	4912ab34
+sets.starred	a6f8bef5	af5538eb
+sets.unstarred	70e2a642	e6f8ef3c
 settings.bad	2bf25b0e	92e9c9c4
 settings.d_account_tabs	6b40bd24	ee6f9af0
 settings.d_badges	3427c992	0fab27af
@@ -934,6 +940,7 @@ slash.d_re	5dca44ad	37006447
 slash.d_react	d481ae09	78296300
 slash.d_report	541386ee	359a89e1
 slash.d_saved	4a7f2ec1	c7a7d37e
+slash.d_sets	8a177ec9	84f22b43
 slash.d_sharelayout	596b0d36	b86d14cc
 slash.d_shrug	80082c4e	c53542c8
 slash.d_streamer	5ff0e428	fbc95aa8
@@ -975,6 +982,7 @@ slash.usage_re	83acf525	69756020
 slash.usage_react	79c952bf	e2a9c0b7
 slash.usage_report	b381c180	2ff9a5c4
 slash.usage_saved	75d175cd	8d3bae5d
+slash.usage_sets	59b3df5a	c2335e8b
 slash.usage_tags	dec58885	48413160
 slash.usage_unblock	554cc673	42d542a6
 slash.usage_unfollow	a838c6d8	5c6fe0e5

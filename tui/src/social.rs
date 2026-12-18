@@ -94,6 +94,13 @@ pub(crate) enum Msg {
     ),
     /// a page of your saved posts; `more` = it is the next page, not the first.
     Saved(social::SavedPage),
+    /// your saved emote sets, from the list route: open the list.
+    Sets(Vec<heatsync_core::emotesets::Set>),
+    /// the star on one set is what the server said now.
+    Starred {
+        id: u64,
+        starred: bool,
+    },
     /// the tags you follow, name and post count.
     Tags(Vec<(String, u64)>),
     /// a line for the status bar (a send's outcome, or why a load failed).

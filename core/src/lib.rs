@@ -24,6 +24,7 @@ pub mod dupe;
 pub mod edit;
 pub mod emoji;
 pub mod emote;
+pub mod emotesets;
 pub mod entitle;
 pub mod events;
 pub mod favorites;

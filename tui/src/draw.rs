@@ -134,6 +134,12 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         return;
     }
 
+    if let (InputMode::Sets, Some(l)) = (app.mode, &app.special.sets) {
+        f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
+        draw_footer(f, footer, app, app.channels.len());
+        return;
+    }
+
     if let (InputMode::Panel, Some(l)) = (app.mode, &app.panel.open) {
         f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
         draw_footer(f, footer, app, app.channels.len());
@@ -1300,6 +1306,24 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             hint("enter", "draw.h_put"),
             hint("f", "draw.h_pin"),
             hint("/", "draw.h_filter"),
+            hint("esc", "draw.h_close"),
+        ] {
+            spans.extend(pair);
+        }
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
+        put(f, area, spans);
+        return;
+    }
+    if app.mode == InputMode::Sets {
+        let mut spans = vec![
+            Span::styled(format!(" {} ", tr("draw.mode_sets")), tag),
+            Span::raw("  "),
+        ];
+        for pair in [
+            hint("jk", "draw.h_move"),
+            hint("*", "draw.h_star"),
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);

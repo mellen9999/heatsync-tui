@@ -113,6 +113,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::feedact::report(app, id, reason, details);
             return Flow::Continue;
         }
+        slash::Cmd::Sets => {
+            app.line.accept();
+            crate::setact::open(app);
+            return Flow::Continue;
+        }
         slash::Cmd::Tags(c) => {
             app.line.accept();
             crate::tagact::command(app, c);

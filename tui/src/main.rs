@@ -117,6 +117,8 @@ mod searchkeys;
 mod seasonask;
 mod sendfan;
 mod sendmark;
+mod setact;
+mod setlist;
 mod settings;
 mod sharedname;
 #[cfg(test)]

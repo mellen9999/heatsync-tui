@@ -62,6 +62,8 @@ pub(crate) enum InputMode {
     Settings,
     /// a moderator's list over the chat (panel/screen.rs).
     Panel,
+    /// `/sets`: your saved emote sets, the star on each (setlist.rs).
+    Sets,
 }
 
 /// a fetched pin for (platform, channel); `None` = the channel has none.

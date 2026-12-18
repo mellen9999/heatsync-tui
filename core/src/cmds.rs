@@ -175,6 +175,7 @@ pub const TABLE: &[Spec] = &[
     c("re", &[], "<text>", "slash.d_re", Talk, Ours),
     c("quote", &[], "<post> <words>", "slash.d_quote", Talk, Ours),
     c("saved", &[], "[more]", "slash.d_saved", Talk, Ours),
+    c("sets", &[], "", "slash.d_sets", Talk, Ours),
     c(
         "tags",
         &[],
