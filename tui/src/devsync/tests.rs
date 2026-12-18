@@ -381,3 +381,31 @@ fn opening_the_replies_of_a_feed_post_counts_one_click_and_a_chat_line_counts_no
     assert_eq!(a.thread.as_deref(), Some("c1"));
     assert_eq!(seen(&f).len(), 1);
 }
+
+#[test]
+fn nothing_is_told_for_a_bare_name_and_a_line_sent_or_cleared_or_left_before_the_pause_is_never_told(
+) {
+    let f = Fake::new(vec![]);
+    let mut a = typing_app(&f);
+    dm_landed(&mut a, Some("u_12"), Some("4".into()));
+    a.special.sync.unread.clear();
+    // a name with no words after it (and one with only spaces) is no dm yet
+    for text in ["/dm cat", "/dm cat   "] {
+        draft(&mut a, text);
+        typing_due(&mut a, 1_000);
+        typing_due(&mut a, 2_000);
+    }
+    // words, then the box is cleared (sent, or wiped) inside the pause
+    draft(&mut a, "/dm cat hel");
+    typing_due(&mut a, 10_000);
+    draft(&mut a, "");
+    typing_due(&mut a, 10_200);
+    typing_due(&mut a, 11_000);
+    // words, then esc to normal mode inside the pause
+    draft(&mut a, "/dm cat hello");
+    typing_due(&mut a, 20_000);
+    a.mode = InputMode::Normal;
+    typing_due(&mut a, 20_200);
+    typing_due(&mut a, 21_000);
+    assert!(seen(&f).is_empty(), "{:?}", seen(&f));
+}
