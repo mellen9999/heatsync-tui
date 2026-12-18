@@ -110,6 +110,27 @@ pub(crate) fn start(app: &mut App, cmd: &str) {
     );
 }
 
+/// `Q`: a feed post starts a quote of it; a chat line starts a feed post that quotes its log link, the
+/// site's quote to feed (the post's link card is the quoted line).
+pub(crate) fn quote_key(app: &mut App) {
+    let on_feed = app
+        .channels
+        .get(app.focus)
+        .is_some_and(|c| c.kind == TabKind::Feed);
+    let said =
+        crate::input::cursor_line(app).is_some_and(|m| m.note.is_none() && !m.user.is_empty());
+    if on_feed || !said {
+        return start(app, "quote");
+    }
+    match crate::copyto::line_link(app) {
+        Some(link) => {
+            crate::input::prefill(app, &format!("/op {link} "));
+            app.status = Some(tr("slash.usage_op").into());
+        }
+        None => app.status = Some(tr("copy.no_link").into()),
+    }
+}
+
 /// `/saved [more]`: your saved posts, printed into the tab you are in, newest first, a page at a time.
 pub(crate) fn saved(app: &mut App, more: bool) {
     let cursor = if more {
@@ -447,11 +468,14 @@ pub(crate) mod tests {
     fn a_chat_line_is_not_a_feed_post_and_nothing_is_sent() {
         let f = Fake::new(vec![]);
         let mut a = on_a_post(&f, false);
-        for c in ['+', 's', 'S', 'R', '!', 'Q'] {
+        for c in ['+', 's', 'S', 'R', '!'] {
             a.status = None;
             press(&mut a, c);
             assert_eq!(a.status.as_deref(), Some(tr("feedact.only_feed")), "{c}");
         }
+        // Q quotes a chat line to the feed by its log link: this one has no time, so no link, and says so
+        press(&mut a, 'Q');
+        assert_eq!(a.status.as_deref(), Some(tr("copy.no_link")));
         assert!(seen(&f).is_empty());
     }
 

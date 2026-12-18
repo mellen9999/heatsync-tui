@@ -177,7 +177,7 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                 's' => crate::feedact::save(app, true),
                 'S' => crate::feedact::save(app, false),
                 'R' => crate::feedact::start(app, "react"),
-                'Q' => crate::feedact::start(app, "quote"),
+                'Q' => crate::feedact::quote_key(app),
                 _ => crate::feedact::start(app, "report"),
             }
         }

@@ -97,7 +97,8 @@ fn enter_on_a_chat_line_opens_its_menu_and_the_footer_says_so_first() {
             "mute",
             "block",
             "whisper",
-            "follow"
+            "follow",
+            "quote"
         ],
         "no login here: no mod rows"
     );
@@ -224,4 +225,22 @@ fn i_puts_the_lines_words_into_the_box_at_the_caret_and_keeps_the_draft() {
     press(&mut a, 'i');
     assert_eq!(a.line.text(), "hi there");
     assert!(a.tab_pick.is_none());
+}
+
+#[test]
+fn q_on_a_chat_line_starts_a_feed_post_quoting_its_log_link() {
+    let mut a = on_line("hi there");
+    let link = crate::copyto::line_link(&a).expect("the line has a log link");
+    press(&mut a, 'Q');
+    assert_eq!(a.mode, InputMode::Insert);
+    assert_eq!(a.line.text(), format!("/op {link} "));
+    // the menu names it for what it does here
+    let mut a = on_line("hi there");
+    key(&mut a, KeyCode::Enter);
+    assert_eq!(ids(&a).last(), Some(&"quote"));
+    for _ in 1..ids(&a).len() {
+        press(&mut a, 'j');
+    }
+    let all = screen(&a).join("\n");
+    assert!(all.contains(" Q  quote to feed"), "{all}");
 }

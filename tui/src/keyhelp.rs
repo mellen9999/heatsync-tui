@@ -53,6 +53,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v p", "keys.paint"),
     ("v + s S R !", "keys.feedact"),
     ("v Q", "keys.feedquote"),
+    ("v Q", "keys.quote_line"),
     ("v E d", "keys.feedown"),
     ("v d", "keys.dmdelete"),
     ("v #", "keys.feedtag"),
@@ -263,8 +264,10 @@ mod tests {
                                     .as_str(),
                             )
                     }
+                    // a chat line quotes to the feed: the box opens with /op and its log link
+                    "Q" => in_the_cursor('Q').0 == crate::app::InputMode::Insert,
                     // a chat line is not a feed post: these say so and send nothing
-                    "+" | "!" | "Q" => {
+                    "+" | "!" => {
                         in_the_cursor(part.chars().next().unwrap()).1.as_deref()
                             == Some(tr("feedact.only_feed"))
                     }

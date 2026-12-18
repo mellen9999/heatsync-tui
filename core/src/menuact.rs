@@ -148,7 +148,8 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
         "report",
         "tags",
     ] {
-        put(l.post, id);
+        // a chat line with a log link is quoted to the feed too (the site's quote to feed)
+        put(l.post || (id == "quote" && l.person && l.log_link), id);
     }
     // what is yours to change, last before a moderator's rows, delete the very last of it
     put(l.edit, "edit");
@@ -187,7 +188,8 @@ mod tests {
                 "block",
                 "whisper",
                 "dm",
-                "follow"
+                "follow",
+                "quote"
             ]
         );
     }

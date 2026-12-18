@@ -599,6 +599,7 @@ keys.pin	855522f7	2cda35c7
 keys.pin_line	58f2b3b3	40fa96a2
 keys.quiet	66fd0759	5cd7f923
 keys.quit	47878736	ee96c01f
+keys.quote_line	f5f98be9	aa8caa9e
 keys.readline	f75b20ae	422b07f8
 keys.report_person	0b1edf4c	ecacd9d6
 keys.run	672dc2d2	d6709136
@@ -630,6 +631,7 @@ menu.follow	5b6c4f70	fc2da945
 menu.hide_paint	e3499098	a0ede607
 menu.links	a67ee712	3038c3e0
 menu.quote	b2887bd7	0c8e17a2
+menu.quote_to_feed	de767888	c0a36b0a
 menu.react	58fd635c	45af9d81
 menu.save	ccff7e48	ba9dd5ad
 menu.show_paint	aa1ecbc3	2287dd22

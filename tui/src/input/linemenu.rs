@@ -111,6 +111,8 @@ pub(super) fn open(app: &mut App) {
             let (k, words) = row(id)?;
             let words = if words.contains("paint") {
                 trf(words, &[("name", &name)])
+            } else if id == "quote" && !line.post {
+                tr("menu.quote_to_feed").to_string()
             } else {
                 tr(words).to_string()
             };
