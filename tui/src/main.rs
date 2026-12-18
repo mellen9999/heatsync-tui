@@ -19,6 +19,7 @@ mod subemotes_live;
 mod update;
 mod usagestore;
 mod usercmd;
+mod userlog;
 mod ytlive;
 mod ytnamed;
 

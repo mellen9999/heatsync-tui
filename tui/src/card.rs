@@ -56,6 +56,8 @@ pub(crate) struct Card {
     pub(crate) note: Option<String>,
     /// what they set on pronoundb (twitch only), once known.
     pub(crate) pronouns: Option<Box<str>>,
+    /// their whole log, while it is open over the card (`h`).
+    pub(crate) log: Option<crate::userlog::Log>,
     /// the mode the card came from, and goes back to.
     back: InputMode,
     rx: Receiver<Got>,
@@ -414,6 +416,7 @@ pub(crate) fn open_named_with(
         load: Load::Asking,
         note: Some(app.notes.text(platform, &user).to_string()).filter(|t| !t.is_empty()),
         pronouns: None,
+        log: None,
         back: app.mode,
         rx: start(platform, user.clone(), room, uid),
         user,
@@ -457,6 +460,7 @@ pub(crate) fn open_with(
         load: Load::Asking,
         note: Some(app.notes.text(platform, &user).to_string()).filter(|t| !t.is_empty()),
         pronouns: None,
+        log: None,
         back: app.mode,
         rx: start(platform, user.clone(), room, uid),
         user,
@@ -480,6 +484,9 @@ pub(crate) fn pump(app: &mut App) {
             }
         }
     }
+    if let Some(l) = app.card.as_mut().and_then(|c| c.log.as_mut()) {
+        l.pump();
+    }
     // a person with a heatsync account has a note on the account too: ask for it
     if let Some(c) = app.card.as_ref().filter(|_| answered) {
         crate::notes::card_answered(app, c.platform, &c.user);
@@ -492,7 +499,24 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
     if k.code != KeyCode::Char('X') {
         crate::input::withdraw_ban(app);
     }
+    // their log is open over the card: its keys, until it says go back
+    if let Some(c) = app.card.as_mut().filter(|c| c.log.is_some()) {
+        if c.log.as_mut().is_some_and(|l| l.key(k)) {
+            c.log = None;
+        }
+        return;
+    }
     match k.code {
+        KeyCode::Char('h') => {
+            let start: crate::userlog::Start = if matches!(app.feed, crate::app::Feed::Mock(_)) {
+                crate::userlog::mock_ask
+            } else {
+                crate::userlog::ask
+            };
+            if let Some(c) = &mut app.card {
+                c.log = Some(crate::userlog::Log::open(c.platform, &c.user, start));
+            }
+        }
         KeyCode::Esc | KeyCode::Char('q' | 'c') => {
             app.mode = app.card.take().map_or(InputMode::Cursor, |c| c.back);
         }

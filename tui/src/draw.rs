@@ -119,7 +119,11 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     }
 
     if let (InputMode::Card, Some(c)) = (app.mode, &app.card) {
-        f.render_widget(Paragraph::new(crate::card::lines(c, main.width)), main);
+        let lines = match &c.log {
+            Some(l) => l.lines(main.width, main.height),
+            None => crate::card::lines(c, main.width),
+        };
+        f.render_widget(Paragraph::new(lines), main);
         draw_footer(f, footer, app, app.channels.len());
         return;
     }
@@ -955,9 +959,10 @@ pub(crate) const CURSOR_ACTS: [(&str, &str, &str); 8] = [
 ];
 
 /// the user card's actions (the card a message's `c` opens), the same way.
-pub(crate) const CARD_ACTS: [(&str, &str, &str); 7] = [
+pub(crate) const CARD_ACTS: [(&str, &str, &str); 8] = [
     ("y", "draw.h_copy_name", "copy_name"),
     ("l", "draw.h_copy_link", "copy_link"),
+    ("h", "draw.h_log", "logs"),
     ("m", "draw.h_mute", "mute"),
     ("B", "draw.h_block", "block"),
     ("w", "draw.h_whisper", "whisper"),
@@ -1238,8 +1243,13 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             Span::styled(format!(" {} ", tr("card.title")), tag),
             Span::raw("  "),
         ];
-        for (k, d, id) in CARD_ACTS {
-            spans.extend(act_hint(k, d, id));
+        // reading a person's log, the card's own keys give way to moving through it
+        if app.card.as_ref().is_some_and(|c| c.log.is_some()) {
+            spans.extend(hint("jk", "draw.h_move"));
+        } else {
+            for (k, d, id) in CARD_ACTS {
+                spans.extend(act_hint(k, d, id));
+            }
         }
         spans.extend(hint("esc", "draw.h_close"));
         if let Some(msg) = &app.status {

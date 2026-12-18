@@ -532,6 +532,20 @@ pub fn channel_log(channel: &str, from: &str, to: &str, limit: u32) -> Option<Ar
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
+/// one person's whole history, every room, newest first, one page from `cursor` when given (the
+/// page the log site reads: `/api/archive/user/<platform>/<name>/messages`). public, no login.
+pub fn user_log(platform: Platform, name: &str, cursor: Option<&str>) -> Option<ArchivePage> {
+    let mut url = format!(
+        "{BASE}/api/archive/user/{}/{}/messages?limit={ARCHIVE_MAX}",
+        platform_q(platform),
+        urlencode(&name.to_lowercase())
+    );
+    if let Some(c) = cursor {
+        url.push_str(&format!("&cursor={}", urlencode(c)));
+    }
+    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+}
+
 /// where the newest `want` rows of one room on one platform are asked for: the archive
 /// search with no words, which answers newest first and filters by platform itself.
 fn newest_url(channel: &str, platform: Platform, want: usize) -> String {
