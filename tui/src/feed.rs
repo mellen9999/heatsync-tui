@@ -1885,6 +1885,34 @@ mod tests {
     }
 
     #[test]
+    fn a_kick_timeout_the_relay_replays_from_before_two_minutes_ago_is_no_new_row() {
+        let (mut a, tx) = live();
+        let now = crate::clock::now_ms();
+        let ban = |who: &str, at: i64| {
+            format!(
+                r#"{{"type":"kick-moderation","channel":"kripp","action":"timeout","username":"{who}","durationSec":600,"timestamp":{at}}}"#
+            )
+        };
+        let rows = |a: &App| a.channels[KICK_TAB].messages.len();
+        let before = rows(&a);
+        // news: a row
+        frame(&mut a, &tx, &ban("fresh", now));
+        assert_eq!(rows(&a), before + 1);
+        // a replay from three minutes back: no row (the lines it names would still be struck through)
+        frame(&mut a, &tx, &ban("old", now - 3 * 60_000));
+        assert_eq!(rows(&a), before + 1);
+        // a frame with no time is news (in a tab of its own: a burst folds into the row above it)
+        let (mut a, tx) = live();
+        let before = rows(&a);
+        frame(
+            &mut a,
+            &tx,
+            r#"{"type":"kick-moderation","channel":"kripp","action":"timeout","username":"untimed","durationSec":600}"#,
+        );
+        assert_eq!(rows(&a), before + 1);
+    }
+
+    #[test]
     fn a_twitch_user_who_shares_your_kick_name_timed_out_does_not_lock_your_twitch_box() {
         let (mut a, tx) = live();
         // my twitch login is "me_tw"; my kick login is "bob" (both are in `me`, for mentions)

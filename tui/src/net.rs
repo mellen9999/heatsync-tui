@@ -230,6 +230,9 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
             .filter(|l| StreamEvents::replay_keeps(l, None))
             .all(|l| tx.send(ChatEvent::Replay(l)).is_ok()),
         Event::Delete { line, del } => {
+            // a removal the relay replays from before is struck through, with no row saying it again
+            let now = crate::clock::now_secs();
+            let line = line.filter(|l| !proto::stale_removal(l, now));
             line.is_none_or(|l| tx.send(ChatEvent::Line(l)).is_ok())
                 && tx.send(ChatEvent::Delete(del)).is_ok()
         }

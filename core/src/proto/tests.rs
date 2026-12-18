@@ -1292,6 +1292,37 @@ fn kick_removals_read_like_twitchs() {
 }
 
 #[test]
+fn a_removal_older_than_two_minutes_is_a_replay_and_one_with_no_time_is_not() {
+    let row = |extra: &str| {
+        let raw = format!(
+            r#"{{"type":"kick-moderation","channel":"xqc","action":"timeout","username":"Troll","durationSec":600{extra}}}"#
+        );
+        del(&raw).0.unwrap()
+    };
+    // the frame's own time rides on the row (ms or seconds on the wire)
+    assert_eq!(row(r#","timestamp":1700000000123"#).extra.ts, 1_700_000_000);
+    assert_eq!(row(r#","timestamp":1700000000"#).extra.ts, 1_700_000_000);
+    assert_eq!(row("").extra.ts, 0);
+    let at = 1_700_000_000;
+    let r = row(r#","timestamp":1700000000000"#);
+    assert!(!stale_removal(&r, at));
+    assert!(
+        !stale_removal(&r, at + STALE_SECS),
+        "two minutes on the dot is still news"
+    );
+    assert!(stale_removal(&r, at + STALE_SECS + 1));
+    // no time: never stale
+    assert!(!stale_removal(&row(""), at + 100_000));
+    // a clock behind the frame's does not underflow
+    assert!(!stale_removal(&r, at - 5));
+    // twitch's clearchat carries its time the same way
+    let (tw, _) = del(
+        r#"{"type":"irc:message","channel":"c","message":{"type":"clearchat","targetUsername":"troll","banDuration":60,"timestamp":1700000000000}}"#,
+    );
+    assert_eq!(tw.unwrap().extra.ts, 1_700_000_000);
+}
+
+#[test]
 fn youtube_delete_batches_message_ids() {
     match parse(r#"{"type":"youtube:delete","videoId":"v1","messageIds":["a","b"]}"#) {
         Event::Batch(es) => {

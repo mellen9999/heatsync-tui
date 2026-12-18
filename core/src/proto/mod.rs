@@ -23,6 +23,7 @@ pub(crate) use line::{field, fmt_secs, platform_or_twitch, str_or_num};
 use moderation::{
     clearchat_event, clearmsg_event, is_irc, kick_moderation_event, youtube_delete_event,
 };
+pub use moderation::{stale_removal, STALE_SECS};
 pub(crate) use notes::note_line;
 use notes::{
     feed_edit, kick_kicks_line, kick_notices, kick_sub_line, notice_line, usernotice_line,

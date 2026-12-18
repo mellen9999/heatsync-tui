@@ -1,12 +1,22 @@
 //! moderation frames: deleted lines, clears, bans and timeouts on every platform.
 
-use super::line::{field, fmt_secs};
+use super::line::{field, fmt_secs, wire_secs};
 use super::notes::note_line;
 use super::youtube::yt_key;
-use super::{Delete, Event, Target};
+use super::{ChatLine, Delete, Event, Target};
 use crate::i18n::{tr, trf};
 use crate::{NoteKind, Platform};
 use serde_json::Value;
+
+/// an event stamped this far back is a replay, not news (the site's `STALE_MS`, 2 minutes): the lines
+/// stay struck through, and no row says it again.
+pub const STALE_SECS: u64 = 120;
+
+/// is this removal's row a replay? its own time (the frame's `timestamp`) is more than [`STALE_SECS`]
+/// behind `now_secs`; a row with no time is never stale.
+pub fn stale_removal(line: &ChatLine, now_secs: u64) -> bool {
+    line.extra.ts > 0 && now_secs.saturating_sub(line.extra.ts) > STALE_SECS
+}
 
 pub(super) fn is_irc(v: &Value, kind: &str) -> bool {
     v.get("message")
@@ -59,6 +69,7 @@ pub(super) fn clearchat_event(v: &Value) -> Event {
         field(m, "targetUsername"),
         m.get("banDuration").and_then(Value::as_u64),
         String::new(),
+        wire_secs(m),
     )
 }
 
@@ -79,7 +90,14 @@ pub(super) fn kick_moderation_event(v: &Value) -> Event {
                 .flatten()
                 .filter(|&s| s > 0);
             // kick says who did it; twitch's clearchat does not
-            removal(Platform::Kick, channel, who, secs, field(v, "moderator"))
+            removal(
+                Platform::Kick,
+                channel,
+                who,
+                secs,
+                field(v, "moderator"),
+                wire_secs(v),
+            )
         }
         _ => Event::Ignore,
     }
@@ -93,6 +111,7 @@ fn removal(
     target: String,
     secs: Option<u64>,
     by: String,
+    at: u64,
 ) -> Event {
     let (label, t) = if target.is_empty() {
         (tr("proto.cleared").to_string(), Target::All)
@@ -123,6 +142,9 @@ fn removal(
         },
         String::new(),
     );
+    if let Some(l) = line.as_mut() {
+        l.extra.ts = at;
+    }
     // a person (not the whole chat): the row can fold into the run above it
     if let (Some(l), Target::User(who)) = (line.as_mut(), &t) {
         l.extra.run = Some(Box::new(crate::runs::Run::new(
