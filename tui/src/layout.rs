@@ -260,11 +260,11 @@ fn sending(m: &Message) -> bool {
             .any(|l| l.mark == Some(SendMark::Pending))
 }
 
-/// a known heatsync user on twitch, or you on any platform, with no picked
-/// badge: the site's, extension's and desktop's flame rule.
+/// a known heatsync user on any platform, or you, with no picked badge: the site's, extension's and
+/// desktop's flame rule. `known` is asked of the sender's own key (twitch id, kick id, youtube channel id).
 fn wears_flame(m: &Message, look: &Look) -> bool {
     let badged = look.user.is_some_and(|l| l.badge.is_some());
-    let known = m.platform == heatsync_core::Platform::Twitch && look.user.is_some_and(|l| l.known);
+    let known = look.user.is_some_and(|l| l.known);
     let mine = look.me.iter().any(|n| n.eq_ignore_ascii_case(&m.user));
     !badged && (known || mine)
 }
@@ -1762,10 +1762,20 @@ mod wrap_tests {
             ..Default::default()
         };
         assert!(flat_row(&m, Some(&badged), &me).starts_with("bob ▲: "));
-        // the sender set is a twitch lookup: a kick line is only marked when it is yours
-        m.platform = Platform::Kick;
-        assert!(flat_row(&m, Some(&known), &[]).starts_with("bob: "));
-        assert!(flat_row(&m, None, &me).starts_with("\u{1f525} bob: "));
+        // a kick or youtube chatter is known by their own key, and wears it the same way
+        for p in [Platform::Kick, Platform::Youtube] {
+            m.platform = p;
+            assert!(
+                flat_row(&m, Some(&known), &[]).starts_with("\u{1f525} bob: "),
+                "{p:?}"
+            );
+            assert!(
+                flat_row(&m, Some(&both), &[]).starts_with("bob ▲: "),
+                "{p:?}: a badge still wins"
+            );
+            assert!(flat_row(&m, Some(&UserLook::default()), &[]).starts_with("bob: "));
+            assert!(flat_row(&m, None, &me).starts_with("\u{1f525} bob: "));
+        }
     }
 
     #[test]
