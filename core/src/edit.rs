@@ -36,6 +36,22 @@ enum Await {
     Replace,
 }
 
+/// the other case of a letter; anything that has none, or that grows to several letters (ß), stays.
+fn flip(c: char) -> char {
+    let mut other = if c.is_lowercase() {
+        c.to_uppercase().collect::<Vec<_>>()
+    } else if c.is_uppercase() {
+        c.to_lowercase().collect::<Vec<_>>()
+    } else {
+        return c;
+    };
+    if other.len() == 1 {
+        other.remove(0)
+    } else {
+        c
+    }
+}
+
 /// character classes, vi's rules: word characters, punctuation, blanks. `w` and
 /// `b` stop at every class change; `W` and `B` only at blanks.
 fn class(c: char) -> u8 {
@@ -47,6 +63,9 @@ fn class(c: char) -> u8 {
         2
     }
 }
+
+/// keys kept of one change for `.`: a change longer than this (a paste's worth of typing) is not repeated.
+const REC_CAP: usize = 512;
 
 /// sent lines kept (in memory and on disk).
 pub const HISTORY_CAP: usize = 200;
@@ -64,6 +83,21 @@ pub struct Line {
     /// last f/F/t/T, for ; and ,
     last_find: Option<(char, bool, bool)>,
     undo: Vec<(Vec<char>, usize)>,
+    /// what `u` took back, for ctrl-r. any new change empties it.
+    redo: Vec<(Vec<char>, usize)>,
+    /// the keys of the change in progress (a normal-mode command, or an insert from its first key to esc).
+    rec: Vec<KeyEvent>,
+    /// the text when `rec` began, to tell whether the keys changed anything.
+    rec_before: Vec<char>,
+    /// `rec` began in insert mode: the box opens there, so its keys replay as `i` and then the keys.
+    rec_insert: bool,
+    /// a completion or a paste edited the text under `rec`: those keys no longer make the change, so they
+    /// are not kept as the one `.` repeats.
+    rec_tainted: bool,
+    /// the last change, as the keys that make it: what `.` plays again.
+    last_change: Vec<KeyEvent>,
+    /// `.` is playing `last_change`: those keys are not recorded again.
+    replaying: bool,
     history: Vec<String>,
     /// bumps whenever a line lands in history, so the face knows when to persist.
     hist_rev: u32,
@@ -85,6 +119,13 @@ impl Default for Line {
             reg: Vec::new(),
             last_find: None,
             undo: Vec::new(),
+            redo: Vec::new(),
+            rec: Vec::new(),
+            rec_before: Vec::new(),
+            rec_insert: false,
+            rec_tainted: false,
+            last_change: Vec::new(),
+            replaying: false,
             history: Vec::new(),
             hist_rev: 0,
             hist: None,
@@ -183,6 +224,8 @@ impl Line {
         self.hist = None;
         self.stash.clear();
         self.undo.clear();
+        self.redo.clear();
+        self.rec.clear();
     }
 
     /// entering the composer always starts in insert mode — you came here to
@@ -192,6 +235,7 @@ impl Line {
         self.op = None;
         self.count = 0;
         self.awaiting = None;
+        self.rec.clear();
     }
 
     /// replace `lo..hi` (char indices) with `s`, leaving the cursor after the
@@ -200,6 +244,7 @@ impl Line {
     pub fn replace_range(&mut self, lo: usize, hi: usize, s: &str) {
         let hi = hi.min(self.text.len());
         let lo = lo.min(hi);
+        self.rec_tainted |= !self.rec.is_empty();
         self.snapshot();
         let chars: Vec<char> = s.chars().collect();
         let n = chars.len();
@@ -209,6 +254,7 @@ impl Line {
     }
 
     fn snapshot(&mut self) {
+        self.redo.clear();
         self.undo.push((self.text.clone(), self.cursor));
         if self.undo.len() > 100 {
             self.undo.remove(0);
@@ -232,10 +278,111 @@ impl Line {
     }
 
     pub fn key(&mut self, k: KeyEvent) -> Act {
+        if self.replaying {
+            return self.dispatch(k);
+        }
+        let plain = !k.modifiers.contains(KeyModifiers::CONTROL)
+            && !k.modifiers.contains(KeyModifiers::ALT);
+        // `.` plays the last change again; after f F t T r it is just the character asked for
+        if self.mode == Mode::Normal
+            && plain
+            && k.code == KeyCode::Char('.')
+            && self.op.is_none()
+            && self.awaiting.is_none()
+        {
+            return self.repeat();
+        }
+        if self.rec.is_empty() {
+            self.rec_before = self.text.clone();
+            self.rec_insert = self.mode == Mode::Insert;
+            self.rec_tainted = false;
+        }
+        if self.rec.len() < REC_CAP {
+            self.rec.push(k);
+        } else {
+            self.rec_tainted = true;
+        }
+        let act = self.dispatch(k);
+        // the command is whole once normal mode has nothing pending: that is where a change ends
+        if self.mode == Mode::Normal
+            && self.op.is_none()
+            && self.count == 0
+            && self.awaiting.is_none()
+            && act == Act::Continue
+        {
+            let keys = std::mem::take(&mut self.rec);
+            // undo, redo and the walk through sent lines change the text but are not changes to repeat
+            let mut named = keys.iter().filter(|k| {
+                !matches!(k.code, KeyCode::Char('0'..='9')) || k.modifiers != KeyModifiers::NONE
+            });
+            let walked = !self.rec_insert
+                && match (named.next(), named.next()) {
+                    (Some(k), None) => matches!(
+                        k.code,
+                        KeyCode::Up | KeyCode::Down | KeyCode::Char('u' | 'j' | 'k' | 'r')
+                    ),
+                    _ => false,
+                };
+            if !self.rec_tainted && !walked && self.text != self.rec_before {
+                self.last_change = if self.rec_insert {
+                    let i = KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE);
+                    std::iter::once(i).chain(keys).collect()
+                } else {
+                    keys
+                };
+            }
+        }
+        act
+    }
+
+    fn dispatch(&mut self, k: KeyEvent) -> Act {
         match self.mode {
             Mode::Insert => self.insert_key(k),
             Mode::Normal => self.normal_key(k),
         }
+    }
+
+    /// `.`: the last change again, as one undo step. a count in front of it (`3.`) stands in for the count
+    /// the change was made with.
+    fn repeat(&mut self) -> Act {
+        let n = self.count;
+        self.count = 0;
+        self.rec.clear();
+        if self.last_change.is_empty() {
+            return Act::Continue;
+        }
+        let digit = |k: &KeyEvent| {
+            matches!(k.code, KeyCode::Char('0'..='9')) && k.modifiers == KeyModifiers::NONE
+        };
+        let mut keys = self.last_change.clone();
+        if n > 0 {
+            let from = keys.iter().position(|k| !digit(k)).unwrap_or(keys.len());
+            let said: Vec<KeyEvent> = n
+                .to_string()
+                .chars()
+                .map(|c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE))
+                .collect();
+            keys.splice(..from, said);
+        }
+        let steps = self.undo.len();
+        self.replaying = true;
+        for k in keys {
+            if self.dispatch(k) != Act::Continue {
+                break;
+            }
+        }
+        self.replaying = false;
+        // whatever the keys left half-done is not carried into the next command
+        self.op = None;
+        self.count = 0;
+        self.awaiting = None;
+        // the whole replay undoes in one `u`
+        if self.undo.len() > steps + 1 {
+            let first = self.undo[steps].clone();
+            self.undo.truncate(steps);
+            self.undo.push(first);
+        }
+        Act::Continue
     }
 
     fn insert_key(&mut self, k: KeyEvent) -> Act {
@@ -316,6 +463,16 @@ impl Line {
             return self.normal_special(k);
         };
         if k.modifiers.contains(KeyModifiers::CONTROL) {
+            // ctrl-r puts back what `u` took
+            if c == 'r' && self.op.is_none() && self.awaiting.is_none() {
+                self.count = 0;
+                if let Some((t, cur)) = self.redo.pop() {
+                    self.undo.push((self.text.clone(), self.cursor));
+                    self.text = t;
+                    self.cursor = cur;
+                    self.clamp();
+                }
+            }
             return Act::Continue;
         }
 
@@ -449,8 +606,43 @@ impl Line {
                     self.clamp();
                 }
             }
+            // flip the case of the next n characters and step past them
+            '~' => {
+                if self.op.take().is_some() {
+                    self.count = 0;
+                    return Act::Continue;
+                }
+                let n = self.take_count();
+                let end = (self.cursor + n).min(self.text.len());
+                if self.cursor < end {
+                    self.snapshot();
+                    for c in &mut self.text[self.cursor..end] {
+                        *c = flip(*c);
+                    }
+                    self.cursor = end;
+                    self.clamp();
+                }
+            }
+            // s = cl, S = cc: cut under the cursor (the line) and type instead
+            's' => {
+                if self.op.take().is_some() {
+                    self.count = 0;
+                    return Act::Continue;
+                }
+                let n = self.take_count();
+                let end = (self.cursor + n).min(self.text.len());
+                self.cut(self.cursor, end, true);
+            }
+            'S' => {
+                self.count = 0;
+                if self.op.take().is_some() {
+                    return Act::Continue;
+                }
+                return self.whole_line('c');
+            }
             'u' => {
                 if let Some((t, cur)) = self.undo.pop() {
+                    self.redo.push((self.text.clone(), self.cursor));
                     self.text = t;
                     self.cursor = cur;
                     self.clamp();
@@ -1161,5 +1353,150 @@ mod tests {
         assert_eq!(l.cursor(), 1, "normal mode stops on the last char");
         run(&mut l, "999x");
         assert_eq!(l.text(), "a");
+    }
+    #[test]
+    fn dot_plays_the_last_change_again() {
+        let mut l = line("abcdef<esc>0");
+        run(&mut l, "x");
+        assert_eq!(l.text(), "bcdef");
+        run(&mut l, ".");
+        assert_eq!(l.text(), "cdef");
+        // a count in front stands in for the one the change had
+        run(&mut l, "2.");
+        assert_eq!(l.text(), "ef");
+        // and what was changed with a count keeps it
+        let mut l = line("abcdefgh<esc>0");
+        run(&mut l, "2x.");
+        assert_eq!(l.text(), "efgh");
+        // an operator and its motion
+        let mut l = line("a b c d e<esc>0");
+        run(&mut l, "dw.");
+        assert_eq!(l.text(), "c d e");
+        run(&mut l, "3.");
+        assert_eq!(l.text(), "");
+    }
+
+    #[test]
+    fn dot_replays_a_change_that_typed_text() {
+        let mut l = line("foo bar<esc>0");
+        run(&mut l, "cexy<esc>w.");
+        assert_eq!(l.text(), "xy xy");
+        // the text typed from the box's first key is a change too: it goes in again at the cursor
+        let mut l = line("ab<esc>");
+        run(&mut l, ".");
+        assert_eq!(l.text(), "aabb");
+        // after an `a` or an `o`-style entry the same keys again
+        let mut l = line("x<esc>0");
+        run(&mut l, "aq<esc>.");
+        assert_eq!(l.text(), "xqq");
+    }
+
+    #[test]
+    fn dot_leaves_out_what_is_not_a_change() {
+        let mut l = line("abc<esc>0x");
+        // motions, undo, a walk through sent lines and the dot itself are not the change `.` plays
+        run(&mut l, "l");
+        run(&mut l, "u");
+        assert_eq!(l.text(), "abc");
+        run(&mut l, ".");
+        assert_eq!(l.text(), "bc");
+        run(&mut l, "..");
+        assert_eq!(l.text(), "");
+        // `.` after f is the character asked for, not a repeat
+        let mut l = line("a.b<esc>0x");
+        run(&mut l, "f.");
+        assert_eq!(l.cursor(), 0);
+        assert_eq!(l.text(), ".b");
+        // nothing changed yet: nothing to play
+        let mut l = Line::default();
+        l.set_history(["old".to_string()]);
+        run(&mut l, "<esc>.");
+        assert_eq!(l.text(), "");
+    }
+
+    #[test]
+    fn dot_is_one_undo_step_and_never_plays_a_completion_it_cannot_see() {
+        let mut l = line("x<esc>0");
+        run(&mut l, "iab<esc>.");
+        assert_eq!(l.text(), "aabbx");
+        run(&mut l, "u");
+        assert_eq!(l.text(), "abx");
+        // a tab completion swapped the typed word: those keys no longer make the text, so they are not kept
+        let mut l = Line::default();
+        run(&mut l, "ab");
+        l.replace_range(0, 2, "zzz");
+        run(&mut l, "<esc>");
+        run(&mut l, ".");
+        assert_eq!(l.text(), "zzz");
+    }
+
+    #[test]
+    fn ctrl_r_puts_back_what_u_took() {
+        let mut l = line("abc<esc>0x");
+        run(&mut l, "u");
+        assert_eq!(l.text(), "abc");
+        l.key(ctrl('r'));
+        assert_eq!(l.text(), "bc");
+        l.key(ctrl('r'));
+        assert_eq!(l.text(), "bc", "nothing more to put back");
+        run(&mut l, "u");
+        assert_eq!(l.text(), "abc");
+        // a new change ends the way forward
+        run(&mut l, "x");
+        l.key(ctrl('r'));
+        assert_eq!(l.text(), "bc");
+        run(&mut l, "u");
+        assert_eq!(l.text(), "abc");
+    }
+
+    #[test]
+    fn tilde_flips_the_case_of_n_characters_and_steps_past_them() {
+        let mut l = line("hello<esc>0");
+        run(&mut l, "~");
+        assert_eq!((l.text().as_str(), l.cursor()), ("Hello", 1));
+        run(&mut l, "3~");
+        assert_eq!((l.text().as_str(), l.cursor()), ("HELLo", 4));
+        // at the end it stays on the last character, and flips it
+        run(&mut l, "~");
+        assert_eq!((l.text().as_str(), l.cursor()), ("HELLO", 4));
+        run(&mut l, "u");
+        assert_eq!(l.text(), "HELLo");
+        // digits, blanks and a letter that grows when cased are left as they are
+        let mut l = line("1 ß<esc>0");
+        run(&mut l, "3~");
+        assert_eq!(l.text(), "1 ß");
+        // a count past the end flips what is there
+        let mut l = line("ab<esc>0");
+        run(&mut l, "9~");
+        assert_eq!(l.text(), "AB");
+        // `.` repeats it
+        let mut l = line("abcd<esc>0");
+        run(&mut l, "~.");
+        assert_eq!(l.text(), "ABcd");
+    }
+
+    #[test]
+    fn s_and_big_s_cut_and_type_instead() {
+        let mut l = line("hello<esc>0");
+        run(&mut l, "sJ<esc>");
+        assert_eq!(l.text(), "Jello");
+        run(&mut l, "0");
+        run(&mut l, "2sXY<esc>");
+        assert_eq!(l.text(), "XYllo");
+        // the cut goes to the register, as in vi
+        run(&mut l, "0P");
+        assert_eq!(l.text(), "JeXYllo");
+        let mut l = line("hello world<esc>");
+        run(&mut l, "Shi<esc>");
+        assert_eq!(l.text(), "hi");
+        assert_eq!(l.mode(), Mode::Normal);
+        // on an empty line `s` just opens insert
+        let mut l = Line::default();
+        run(&mut l, "<esc>s");
+        assert_eq!(l.mode(), Mode::Insert);
+        // a pending operator is dropped, not combined
+        let mut l = line("abc<esc>0");
+        run(&mut l, "ds");
+        assert_eq!(l.text(), "abc");
     }
 }
