@@ -57,6 +57,14 @@ pub enum Outbound {
 /// the app's handle for sending outbound frames.
 pub type Tx = mpsc::Sender<Outbound>;
 
+/// what lives from one socket to the next: the id of the last relayed send, and what the socket
+/// heard, so a new one can ask for what the old one missed.
+#[derive(Default)]
+struct Carry {
+    req: u64,
+    seen: heatsync_core::resume::Seen,
+}
+
 /// spawn the live feed. returns the inbound chat receiver and an outbound sender.
 /// the thread runs until the inbound receiver is dropped (app exit). if `token`
 /// is set, the thread authenticates on every (re)connect so sends are allowed.
@@ -231,6 +239,16 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
     }
 }
 
+/// the lines in a frame move what the socket knows it has heard.
+fn note_lines(seen: &mut heatsync_core::resume::Seen, ev: &Event) {
+    match ev {
+        Event::Chat(l) => seen.line(l),
+        Event::Backfill(ls) => ls.iter().for_each(|l| seen.line(l)),
+        Event::Batch(es) => es.iter().for_each(|e| note_lines(seen, e)),
+        _ => {}
+    }
+}
+
 fn run(
     mut subs: Vec<Sub>,
     token: Option<String>,
@@ -239,7 +257,7 @@ fn run(
     out: Receiver<Outbound>,
 ) {
     let mut backoff = Backoff::new(BACKOFF_MAX);
-    let mut req = 0u64;
+    let mut carry = Carry::default();
     loop {
         let began = Instant::now();
         match session(
@@ -248,7 +266,7 @@ fn run(
             &mut feed,
             &tx,
             &out,
-            &mut req,
+            &mut carry,
             (WS_URL, QUIET),
         ) {
             // receiver gone → app closed, stop the thread.
@@ -272,7 +290,7 @@ fn session(
     feed: &mut bool,
     tx: &Sender<ChatEvent>,
     out: &Receiver<Outbound>,
-    req: &mut u64,
+    carry: &mut Carry,
     (url, quiet): (&str, Duration),
 ) -> SessionEnd {
     let Ok(mut ws) = dial::dial(url, None, dial::DIAL) else {
@@ -298,6 +316,8 @@ fn session(
     if *feed {
         queue.push_back(proto::feed_join());
     }
+    // and what the twitch rooms said while there was no socket is asked for, once they are joined again
+    queue.extend(carry.seen.asks(subs));
     if tx.send(ChatEvent::Connected).is_err() {
         return SessionEnd::ReceiverGone;
     }
@@ -324,6 +344,7 @@ fn session(
         match ws.read() {
             Ok(WsMsg::Text(t)) => {
                 last_rx = Instant::now();
+                carry.seen.heard(crate::clock::now_ms().unsigned_abs());
                 let ev = proto::parse(t.as_str());
                 if let Some(f) = frame_log.as_mut() {
                     log_frame(f, t.as_str(), &ev);
@@ -380,6 +401,7 @@ fn session(
                     }
                     other => other,
                 };
+                note_lines(&mut carry.seen, &ev);
                 if !forward(ev, tx) {
                     return SessionEnd::ReceiverGone;
                 }
@@ -415,10 +437,10 @@ fn session(
                     text,
                     send_id,
                 } => {
-                    *req += 1;
+                    carry.req += 1;
                     if ws
                         .send(WsMsg::Text(
-                            proto::send_kick(&channel, &text, *req, &send_id).into(),
+                            proto::send_kick(&channel, &text, carry.req, &send_id).into(),
                         ))
                         .is_err()
                     {
@@ -440,10 +462,10 @@ fn session(
                         }
                         continue;
                     };
-                    *req += 1;
+                    carry.req += 1;
                     if ws
                         .send(WsMsg::Text(
-                            proto::send_youtube(video, &text, *req, &send_id).into(),
+                            proto::send_youtube(video, &text, carry.req, &send_id).into(),
                         ))
                         .is_err()
                     {
@@ -553,19 +575,134 @@ mod tests {
         let (out_tx, out) = mpsc::channel();
         let (end_tx, end) = mpsc::channel();
         thread::spawn(move || {
-            let (mut subs, mut feed, mut req) = (Vec::new(), false, 0);
+            let (mut subs, mut feed, mut carry) = (Vec::new(), false, Carry::default());
             let e = session(
                 &mut subs,
                 &None,
                 &mut feed,
                 &tx,
                 &out,
-                &mut req,
+                &mut carry,
                 (&url, quiet),
             );
             let _ = end_tx.send(e);
         });
         (end, events, out_tx)
+    }
+
+    // a socket that drops comes back, joins its rooms and asks each twitch room for what it said
+    // meanwhile; the answer is drawn as replayed lines. a socket's first connect asks nothing.
+    #[test]
+    fn a_socket_that_comes_back_asks_for_what_the_room_said_and_hears_the_answer() {
+        let one = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url1 = format!("ws://{}/", one.local_addr().unwrap());
+        let two = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url2 = format!("ws://{}/", two.local_addr().unwrap());
+        // the first socket: reads what the client sends for a moment (a first connect resumes nothing),
+        // says one line of the room, and closes
+        let first = thread::spawn(move || {
+            let (s, _) = one.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            ws.get_mut()
+                .set_read_timeout(Some(Duration::from_millis(500)))
+                .unwrap();
+            let mut sent = Vec::new();
+            while let Ok(WsMsg::Text(t)) = ws.read() {
+                sent.push(t.to_string());
+            }
+            let line = r#"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","id":"m1","username":"amy","content":"before the drop","timestamp":1700000050000}}"#;
+            ws.send(WsMsg::Text(line.into())).unwrap();
+            thread::sleep(Duration::from_millis(100));
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            sent
+        });
+        // the second: collects what the client sends until it has asked, then answers with a backlog
+        let second = thread::spawn(move || {
+            let (s, _) = two.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            let mut sent = Vec::new();
+            while let Ok(m) = ws.read() {
+                if let WsMsg::Text(t) = m {
+                    sent.push(t.to_string());
+                    if t.contains("irc:resume") {
+                        break;
+                    }
+                }
+            }
+            let back = r#"{"type":"irc:backlog","channel":"xqc","messages":[
+                {"type":"privmsg","id":"m1","username":"amy","content":"before the drop","timestamp":1700000050000},
+                {"type":"privmsg","id":"m2","username":"bob","content":"while it was down","timestamp":1700000060000},
+                {"type":"clearmsg","id":"m3","username":"bob","timestamp":1700000061000}]}"#;
+            ws.send(WsMsg::Text(back.into())).unwrap();
+            thread::sleep(Duration::from_millis(300));
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            sent
+        });
+        let (tx, events) = mpsc::channel();
+        let (_out_tx, out) = mpsc::channel();
+        let mut subs = vec![
+            (Platform::Twitch, "xqc".to_string()),
+            (Platform::Kick, "kripp".to_string()),
+        ];
+        let (mut feed, mut carry) = (false, Carry::default());
+        let q = Duration::from_secs(5);
+        let e = session(
+            &mut subs,
+            &None,
+            &mut feed,
+            &tx,
+            &out,
+            &mut carry,
+            (&url1, q),
+        );
+        assert!(matches!(e, SessionEnd::Dropped));
+        let _ = session(
+            &mut subs,
+            &None,
+            &mut feed,
+            &tx,
+            &out,
+            &mut carry,
+            (&url2, q),
+        );
+        let first = first.join().unwrap();
+        assert!(
+            first.iter().all(|f| !f.contains("irc:resume")),
+            "a first connect asks for nothing: {first:?}"
+        );
+        let second = second.join().unwrap();
+        let asks: Vec<_> = second.iter().filter(|f| f.contains("irc:resume")).collect();
+        assert_eq!(
+            asks.len(),
+            1,
+            "one ask, for the twitch room only: {second:?}"
+        );
+        assert!(asks[0].contains(r#""channel":"xqc""#), "{}", asks[0]);
+        assert!(
+            asks[0].contains(r#""since":1700000040000"#),
+            "from 10s before the newest line it heard: {}",
+            asks[0]
+        );
+        let join = second.iter().position(|f| f.contains("irc:join")).unwrap();
+        let ask = second
+            .iter()
+            .position(|f| f.contains("irc:resume"))
+            .unwrap();
+        assert!(join < ask, "the room is joined before it is asked");
+        let replayed: Vec<String> = events
+            .try_iter()
+            .filter_map(|e| match e {
+                ChatEvent::Replay(l) => Some(l.content),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            replayed,
+            ["before the drop", "while it was down"],
+            "the answer's lines come back as replays (a delete in it is no line)"
+        );
     }
 
     #[test]

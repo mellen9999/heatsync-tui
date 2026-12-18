@@ -54,6 +54,7 @@ pub mod people;
 pub mod personal;
 pub mod pred;
 pub mod proto;
+pub mod resume;
 pub mod room;
 pub mod rules;
 pub mod runs;

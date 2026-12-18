@@ -31,6 +31,12 @@ pub fn join(platform: Platform, channel: &str) -> Vec<String> {
     .collect()
 }
 
+/// outbound: ask a twitch room for the lines it said after `since_ms` (unix ms). the server answers with
+/// `irc:backlog`. sent after a reconnect, once the room is joined again.
+pub fn resume(channel: &str, since_ms: u64) -> String {
+    json!({ "type": "irc:resume", "channel": channel, "since": since_ms }).to_string()
+}
+
 /// outbound: stop a youtube stream by its video id (what a handle's tab resolved to).
 pub fn part_video(video: &str) -> String {
     json!({ "type": "youtube:unsubscribe", "videoId": video }).to_string()
