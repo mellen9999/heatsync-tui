@@ -443,7 +443,7 @@ fn a_synced_value_is_marked_and_a_local_change_is_marked_local() {
     // a key the account does not carry never wears a mark
     let stamps = screen(&a, 100, 30)
         .into_iter()
-        .find(|l| l.contains("mention_bell"))
+        .find(|l| l.contains("emote_search"))
         .unwrap();
     assert!(!stamps.contains('('), "{stamps}");
 }
