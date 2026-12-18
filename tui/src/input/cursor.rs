@@ -1,7 +1,7 @@
 //! the line-by-line message cursor: reply, yank, delete, follow, links.
 
 use super::modrun::{row_room, run_mod_in};
-use super::Flow;
+use super::{visual, Flow};
 use crate::app::{App, InputMode};
 use crate::{hsauth, modcmd, talk};
 use crossterm::event::{KeyCode, KeyModifiers};
@@ -47,6 +47,11 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         link_list_key(app, k.code);
         return Flow::Continue;
     }
+    // a count before a move (`5j`): the digits wait for it, and any other key spends it
+    if !ctrl && visual::digit(app, k.code) {
+        return Flow::Continue;
+    }
+    let n = visual::take_count(app);
     // inside a thread the lines are the chain's: the cursor walks those, `t` / esc go back to the tab
     if app.thread.is_some() {
         match k.code {
@@ -55,19 +60,19 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                 return Flow::Continue;
             }
             KeyCode::Char('j') | KeyCode::Down => {
-                crate::thread::step(app, 1);
+                crate::thread::step(app, n);
                 return Flow::Continue;
             }
             KeyCode::Char('k') | KeyCode::Up => {
-                crate::thread::step(app, -1);
+                crate::thread::step(app, -n);
                 return Flow::Continue;
             }
             KeyCode::Char('d') if ctrl => {
-                crate::thread::step(app, half);
+                crate::thread::step(app, half * n);
                 return Flow::Continue;
             }
             KeyCode::Char('u') if ctrl => {
-                crate::thread::step(app, -half);
+                crate::thread::step(app, -half * n);
                 return Flow::Continue;
             }
             KeyCode::Char('g') | KeyCode::Home => {
@@ -78,18 +83,30 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
     }
     match k.code {
+        // a range up: esc ends the range, the cursor stays
+        KeyCode::Esc if app.range.is_some() => {
+            app.range = None;
+            app.status = None;
+        }
         KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('G') => {
             app.thread = None;
+            app.range = None;
             app.mode = InputMode::Normal;
         }
+        KeyCode::Char('v') if !ctrl => visual::toggle(app),
         KeyCode::Char('t') => crate::thread::open(app),
         KeyCode::Char('c') => crate::card::open(app),
         KeyCode::Char('Y') => crate::copyto::name(app),
-        KeyCode::Char('L') => crate::copyto::link_key(app),
-        KeyCode::Char('d') if ctrl => mv(app, half),
-        KeyCode::Char('u') if ctrl => mv(app, -half),
-        KeyCode::Char('j') | KeyCode::Down => mv(app, 1),
-        KeyCode::Char('k') | KeyCode::Up => mv(app, -1),
+        KeyCode::Char('L') => {
+            if !visual::links(app) {
+                crate::copyto::link_key(app)
+            }
+        }
+        KeyCode::Char('d') if ctrl => mv(app, half * n),
+        KeyCode::Char('u') if ctrl => mv(app, -half * n),
+        // one step at a time: a count of shown lines, never of the hidden ones between them
+        KeyCode::Char('j') | KeyCode::Down => (0..n).for_each(|_| mv(app, 1)),
+        KeyCode::Char('k') | KeyCode::Up => (0..n).for_each(|_| mv(app, -1)),
         KeyCode::Char('g') | KeyCode::Home => mv(app, i64::MIN),
         // the mod log: Enter goes to the room of the row under the cursor; the mentions: to that line in
         // its room; anywhere else it folds a run, or opens the line's menu
@@ -113,7 +130,11 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             }
         }
         KeyCode::Char('r') => cursor_reply(app),
-        KeyCode::Char('y') => cursor_yank(app),
+        KeyCode::Char('y') => {
+            if !visual::yank(app) {
+                cursor_yank(app)
+            }
+        }
         // your own post (or dm line) first; a room's line is a mod's delete
         KeyCode::Char('d') if k.kind != crossterm::event::KeyEventKind::Repeat => {
             if !crate::ownact::delete_key(app) {

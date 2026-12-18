@@ -452,7 +452,12 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     app.view_h.set(body.height);
     app.chat_body.set(body);
     let cursor_on = app.mode == InputMode::Cursor;
-    let end = if cursor_on {
+    // a visual range in the cursor: every line of it wears the cursor's plate, and its newest line sits
+    // at the bottom (the cursor may be at its top) while the whole range fits; a taller one follows the cursor
+    let range = crate::input::range_bounds(app).filter(|_| cursor_on);
+    let end = if let Some((_, hi)) = range.filter(|(lo, hi)| hi - lo < cap) {
+        hi + 1
+    } else if cursor_on {
         scroll::index_of(ch.seq, ch.messages.len(), app.cursor).map_or(0, |i| i + 1)
     } else if let Some(at) = ch.view {
         // scrolled back: the line parked on stays at the bottom while new ones land below it
@@ -619,8 +624,9 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
         }
         newest.get_or_insert(i);
         last = Some(i);
+        let picked = range.is_some_and(|(lo, hi)| (lo..=hi).contains(&i));
         let rows = pictured(&mut budget, |pics| {
-            rows_of(m, cursor_on && plan.is_empty(), pics)
+            rows_of(m, cursor_on && (plan.is_empty() || picked), pics)
         });
         let h: usize = rows.iter().map(|r| r.h as usize).sum();
         if used + h > cap {

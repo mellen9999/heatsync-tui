@@ -496,6 +496,9 @@ input.status_tabnum_unread	d784bdbc	027c48b4
 input.status_title_off	bc3f0f74	158597be
 input.status_title_on	20f91ec2	4d0d155c
 input.status_twitch_stopped	5ae4a4b7	5fb850e5
+input.status_visual	0a3bcb51	afe30a4f
+input.status_visual_lines	bcbabab4	04e662a1
+input.status_visual_links	9f7bbe62	f6b24c6a
 input.status_whisper_twitch	382455c0	ef4de4e4
 input.status_working	2d8933f4	b3560f8a
 input.status_working_in	b89dfa89	4dc9b9b0
@@ -545,6 +548,7 @@ keys.clock	51b511d7	75703694
 keys.close	158f73fe	ed49909d
 keys.convos	a5977357	9dbd4641
 keys.copy	cd6fe601	563aafda
+keys.count	46abd92a	ce05028b
 keys.cursor	57b1efd2	49a6624d
 keys.dm_mention	6f6847fc	e89568ca
 keys.dmdelete	d3e1f8c8	06101e4a
@@ -593,6 +597,7 @@ keys.tabnum	5fdd9e12	a75758ad
 keys.thread	5a060cea	b2a7e319
 keys.title	f94a08cd	dc9fc779
 keys.user_log	370d9616	69ba41ff
+keys.visual	2053696a	bac9a06e
 keys.whispersread	7018d732	4bafed29
 lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869

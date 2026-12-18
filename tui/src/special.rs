@@ -1086,6 +1086,8 @@ pub(crate) mod tests {
             open_rx: channel().1,
             update: Default::default(),
             cursor: 0,
+            count: 0,
+            range: None,
             reply: None,
             view_h: std::cell::Cell::new(0),
             chat_body: Default::default(),

@@ -32,6 +32,8 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("/", "keys.findmod"),
     ("n N", "keys.findnext"),
     ("v", "keys.cursor"),
+    ("v 5j", "keys.count"),
+    ("v v", "keys.visual"),
     ("v enter", "keys.menu"),
     ("v enter", "keys.run"),
     ("v t", "keys.thread"),
@@ -244,6 +246,8 @@ mod tests {
                         .as_deref()
                         .is_some_and(|s| s.starts_with("ban bob?")),
                     "Y" => in_the_cursor('Y').1.as_deref() == Some(tr("copy.name")),
+                    // a count waits for its move, and says so
+                    "5j" => in_the_cursor('5').1.as_deref() == Some("5"),
                     "L" => in_the_cursor('L').1.as_deref() == Some(tr("copy.link")),
                     // the line has no emote: the key opens nothing and says so
                     "e" => in_the_cursor('e').1.as_deref() == Some(tr("emote.menu_none")),

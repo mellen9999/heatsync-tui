@@ -120,7 +120,11 @@ pub(crate) fn post_link(m: &Message) -> Option<String> {
 /// that line's platform.
 pub(crate) fn line_link(app: &App) -> Option<String> {
     let ch = app.channels.get(app.focus)?;
-    let m = crate::input::cursor_line(app)?;
+    link_of(ch, crate::input::cursor_line(app)?)
+}
+
+/// a line's link in its tab: a post's own page, or a chat line's log link in its room.
+pub(crate) fn link_of(ch: &heatsync_core::Channel, m: &Message) -> Option<String> {
     if let Some(url) = post_link(m) {
         return Some(url);
     }

@@ -18,6 +18,9 @@ mod send;
 mod tabs;
 #[cfg(test)]
 mod tests;
+mod visual;
+#[cfg(test)]
+mod visual_tests;
 
 use crate::app::{App, Feed, InputMode};
 use crate::pager::Step;
@@ -41,6 +44,7 @@ pub(crate) use send::{answered_from, give_back, legs_here, record_use};
 use send::{resend_refused, send_to_key};
 use tabs::{close_channel, manage_delete, manage_move};
 pub(crate) use tabs::{open_channel, start_sub};
+pub(crate) use visual::bounds as range_bounds;
 
 #[derive(PartialEq)]
 pub(crate) enum Flow {
@@ -374,6 +378,7 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                 });
                 app.mode = InputMode::Cursor;
                 app.status = None;
+                (app.count, app.range) = (0, None);
             }
             Flow::Continue
         }

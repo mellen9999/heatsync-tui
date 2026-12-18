@@ -251,6 +251,10 @@ pub(crate) struct App {
     pub(crate) update: crate::update::Note,
     /// the message cursor's line, as an absolute sequence number (core::scroll).
     pub(crate) cursor: u64,
+    /// a count typed in the message cursor, for the next move (`5j`); 0 = none.
+    pub(crate) count: u32,
+    /// the other end of a visual range in the message cursor (an absolute sequence number); None = no range.
+    pub(crate) range: Option<u64>,
     /// the line being replied to: (message id, user). set by `r` in cursor mode.
     pub(crate) reply: Option<(String, String)>,
     /// rows the chat pane had at the last draw — half a page for ctrl-d/u.
