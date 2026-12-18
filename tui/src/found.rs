@@ -208,13 +208,25 @@ fn may_ask(app: &App) -> bool {
             .is_some_and(|c| !c.kind.is_special())
 }
 
+/// what the search is asked for a word: the word, or for a word that ends in a `0` the name without it. a
+/// name ending in 0 is the overlay of the name without it (the law), and the search holds the base the
+/// overlay lands on; its answer to the shorter name holds every name the longer one would (a name that
+/// contains `name0` contains `name`).
+fn searched(word: &str) -> &str {
+    let w = word.strip_prefix(':').unwrap_or(word);
+    match w.strip_suffix('0') {
+        Some(base) if base.len() >= 2 => base,
+        _ => w,
+    }
+}
+
 /// tab was pressed: the word under the cursor, what the search already said about it, and the ask when it
 /// has said nothing yet. `None` = there is no word there.
 pub(crate) fn begin(app: &mut App) -> Option<Ask> {
     let (start, word) = word_at(&app.line.text(), app.line.cursor())?;
     let len = word.chars().count();
     let typed = word.strip_prefix(':').unwrap_or(&word).to_string();
-    let q = catalog::query(&word).filter(|_| !word.starts_with('@') && may_ask(app));
+    let q = catalog::query(searched(&word)).filter(|_| !word.starts_with('@') && may_ask(app));
     let kept = q.as_deref().and_then(|q| app.found.kept(q));
     let pending = match (&q, &kept) {
         (Some(q), None) => app.found.ask(q, Instant::now()),
@@ -242,9 +254,32 @@ fn adds(app: &App, typed: &str, hits: &[Emote]) -> Vec<Emote> {
         .collect()
 }
 
+/// a word that ends in 0 and means no emote here is the overlay of the name before the 0 (the law); when only
+/// the search holds that name, its picture is the draft's pick, so the line carries it and the 0 lays on it
+/// (the word is left as typed). nothing a room already means by either name is ever replaced.
+fn pick_base(app: &mut App, ask: &Ask) {
+    let Some(base) = ask.typed.strip_suffix('0').filter(|b| b.len() >= 2) else {
+        return;
+    };
+    if app
+        .emotes
+        .get(app.focus)
+        .is_none_or(|set| set.get(&ask.typed).is_some())
+    {
+        return;
+    }
+    if let Some(e) = adds(app, base, &ask.hits)
+        .into_iter()
+        .find(|e| e.name == base)
+    {
+        app.picks.put(e);
+    }
+}
+
 /// the names `ask` adds to a walk or list that already offers `have`: a name offered there (a chatter
 /// of that name) stays what it was.
 pub(crate) fn names(app: &mut App, ask: &Ask, have: &[String]) -> Vec<String> {
+    pick_base(app, ask);
     let offered: Vec<Emote> = adds(app, &ask.typed, &ask.hits)
         .into_iter()
         .filter(|e| !have.contains(&e.name))

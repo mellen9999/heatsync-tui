@@ -202,11 +202,24 @@ impl Picks {
         Some(self.0.remove(i))
     }
 
-    /// a pick whose word is no longer in the box is over.
+    /// the pick a typed word means: its name, or (a name ending in 0 is the overlay of the name without it)
+    /// the name before the 0.
+    fn of_word(&self, w: &str) -> Option<&Emote> {
+        self.get(w).or_else(|| {
+            w.strip_suffix('0')
+                .filter(|b| !b.is_empty())
+                .and_then(|b| self.get(b))
+        })
+    }
+
+    /// a pick whose word is no longer in the box is over (its `name0` spelling is the same word).
     pub fn prune(&mut self, text: &str) {
         if !self.0.is_empty() {
-            self.0
-                .retain(|e| text.split_whitespace().any(|w| w == e.name));
+            let kept: Vec<String> = text
+                .split_whitespace()
+                .filter_map(|w| self.of_word(w).map(|e| e.name.clone()))
+                .collect();
+            self.0.retain(|e| kept.contains(&e.name));
         }
     }
 
@@ -221,7 +234,7 @@ impl Picks {
                 break;
             }
             if let Some(e) = self
-                .get(w)
+                .of_word(w)
                 .filter(|e| !out.iter().any(|o| o.name == e.name))
             {
                 out.push(e.clone());
@@ -499,6 +512,22 @@ mod tests {
         assert!(p.get("Pog").is_none() && p.get("4Shrug").is_some());
         p.prune("hi 4Shrugs");
         assert!(p.is_empty(), "the word is the whole word");
+    }
+
+    #[test]
+    fn a_pick_spelled_name0_is_the_same_pick_in_the_line_and_in_the_prune() {
+        let mut p = Picks::default();
+        p.put(pick("Name", "a"));
+        let names = |p: &Picks, t: &str| p.sent(t).into_iter().map(|e| e.name).collect::<Vec<_>>();
+        // the overlay spelling carries the pick, once however it is typed
+        assert_eq!(names(&p, "hi Name0"), ["Name"]);
+        assert_eq!(names(&p, "Name Name0"), ["Name"]);
+        // a bare 0 and a word that only starts with the name are no spelling of it
+        assert!(names(&p, "0 Names0 Name00").is_empty());
+        p.prune("hi Name0");
+        assert!(p.get("Name").is_some(), "its word is still in the box");
+        p.prune("hi");
+        assert!(p.is_empty());
     }
 
     #[test]

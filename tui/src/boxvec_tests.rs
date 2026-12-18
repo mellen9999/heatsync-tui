@@ -18,6 +18,8 @@ enum Mine {
     /// every key, text and row of it must come out as the file says
     Run,
     /// the terminal differs, and says so here; the run must still differ
+    // none is one now: the place a new case the terminal does not match yet is written down, and kept honest
+    #[allow(dead_code)]
     Gap(&'static str),
     /// the case is about something the terminal has no such thing as
     Na(&'static str),
@@ -30,9 +32,7 @@ fn mine(id: &str) -> Mine {
         | "keycap-not-overlay"
         | "lone-emoji-overlay"
         | "emoji-overlay-stack" => Mine::Run,
-        "catalog-only-base" => Mine::Gap(
-            "tab asks heatsync's emote search for `name0`, never for its base `name`, so the base is no pick and the 0 stacks on nothing",
-        ),
+        "catalog-only-base" => Mine::Run,
         "twitch-own-box-zero-name" => Mine::Na("twitch's own box is the extension's"),
         "me-line" => Mine::Na("the archive is the site's server"),
         "phone-strip-modifier" | "phone-strip-tint" | "phone-strip-late-set" => {
@@ -85,8 +85,10 @@ fn all_of<'a>(v: &'a Value, at: &str) -> Option<&'a Value> {
 }
 
 /// every search the box made is answered as the site's mock does: the catalog names that hold the query.
-fn answer_searches(a: &mut App, catalog: &[String]) {
-    for q in a.found.asked_words() {
+fn answer_searches(a: &mut App, catalog: &[String]) -> Vec<String> {
+    let asked = a.found.asked_words();
+    for q in &asked {
+        let q = q.clone();
         let rows: Vec<Value> = catalog
             .iter()
             .filter(|n| n.to_lowercase().contains(&q.to_lowercase()))
@@ -100,6 +102,7 @@ fn answer_searches(a: &mut App, catalog: &[String]) {
         a.found.answer(&q, Some(hits));
         crate::found::pump(a);
     }
+    asked
 }
 
 /// one stack as the file counts it: the emoji it stands on (none on an emote), its pictures, the emoji over it.
@@ -267,13 +270,13 @@ fn every_box_case_comes_out_as_the_site_says_or_is_a_gap_that_still_is_one() {
     }
     assert_eq!(
         (ran, gaps, nas),
-        (5, 1, 5),
+        (6, 0, 5),
         "a case was added or moved: say what the terminal does with it"
     );
 }
 
 #[test]
-fn the_catalog_gap_is_that_tab_asks_for_the_word_and_never_its_base() {
+fn tab_on_a_name_ending_in_0_asks_the_search_for_the_name_without_it() {
     let mut a = crate::special::tests::app();
     a.feed = Feed::Live {
         rx: channel().1,
@@ -287,5 +290,11 @@ fn the_catalog_gap_is_that_tab_asks_for_the_word_and_never_its_base() {
         press(&mut a, KeyCode::Char(ch));
     }
     press(&mut a, KeyCode::Tab);
-    assert_eq!(a.found.asked_words(), ["name0"]);
+    // the word is left as typed; the find is the draft's pick, and leaves the box with its word
+    let asked = answer_searches(&mut a, &["Name".to_string()]);
+    assert_eq!(asked, ["name"]);
+    assert_eq!(a.line.text().trim_end(), "Kappa Name0");
+    assert!(a.picks.get("Name").is_some());
+    a.picks.prune("Kappa");
+    assert!(a.picks.get("Name").is_none());
 }
