@@ -1056,6 +1056,7 @@ slash.d_re	5dca44ad	37006447
 slash.d_react	d481ae09	78296300
 slash.d_report	541386ee	359a89e1
 slash.d_saved	4a7f2ec1	c7a7d37e
+slash.d_set	acaed35e	2f016e49
 slash.d_sets	07eac408	a15911f2
 slash.d_sharelayout	596b0d36	b86d14cc
 slash.d_shrug	80082c4e	c53542c8
@@ -1083,6 +1084,10 @@ slash.help_also	365303da	8d57a926
 slash.help_literal	159a93e9	26752c8e
 slash.lclear_done	22d34b50	ccaced5d
 slash.lclear_none	fb3d9d5c	d1e0a663
+slash.set_is	bf23d908	8c6ed7dd
+slash.set_lang	fcbad80f	02fd2c19
+slash.set_takes	8fe20305	60a42bde
+slash.set_unknown	beefbbb8	2a41f78c
 slash.unknown	4fcd789c	b3da025e
 slash.usage_block	8611d8be	a61b7a4a
 slash.usage_delnote	067990e7	000c1913
@@ -1103,6 +1108,7 @@ slash.usage_re	83acf525	69756020
 slash.usage_react	79c952bf	e2a9c0b7
 slash.usage_report	b381c180	2ff9a5c4
 slash.usage_saved	75d175cd	8d3bae5d
+slash.usage_set	3efdec2a	0b9cb256
 slash.usage_sets	7185df71	606a4fc0
 slash.usage_tags	dec58885	48413160
 slash.usage_unblock	554cc673	42d542a6

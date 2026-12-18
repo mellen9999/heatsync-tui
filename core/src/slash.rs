@@ -48,6 +48,8 @@ pub enum Cmd {
     Lclear,
     /// `/clearsent` — forget the lines up and down bring back.
     ClearSent,
+    /// `/set <setting> [value]` — a setting by its config name (lowercase); no value says what it is.
+    Set(String, String),
     /// open (or focus) a virtual tab: `/mentions`, `/feed`, `/whispers`, `/modlog`.
     Tab(crate::TabKind),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
@@ -496,6 +498,13 @@ pub fn parse(input: &str) -> Cmd {
         "tour" => Cmd::Tour,
         "lclear" => Cmd::Lclear,
         "clearsent" => Cmd::ClearSent,
+        "set" => match arg {
+            Some(a) => {
+                let (k, v) = a.split_once(char::is_whitespace).unwrap_or((a, ""));
+                Cmd::Set(k.to_lowercase(), v.trim().to_string())
+            }
+            None => Cmd::Usage(crate::i18n::tr("slash.usage_set")),
+        },
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1391,6 +1400,15 @@ mod tests {
     #[test]
     fn clearsent_is_its_own_command() {
         assert_eq!(parse("/clearsent"), Cmd::ClearSent);
+        assert_eq!(
+            parse("/set Zebra  on "),
+            Cmd::Set("zebra".into(), "on".into())
+        );
+        assert_eq!(parse("/set zebra"), Cmd::Set("zebra".into(), String::new()));
+        assert_eq!(
+            parse("/set"),
+            Cmd::Usage(crate::i18n::tr("slash.usage_set"))
+        );
     }
 
     #[test]

@@ -476,6 +476,7 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c("help", &[], "[command]", "slash.d_help", Help, Ours),
+    c("set", &[], "<setting> [value]", "slash.d_set", Help, Ours),
 ];
 
 /// the command a typed verb (no slash) names, by name or alias, any case.

@@ -265,6 +265,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::tour::open(app);
             return Flow::Continue;
         }
+        slash::Cmd::Set(key, value) => {
+            app.line.accept();
+            crate::settings::set(app, &key, &value);
+            return Flow::Continue;
+        }
         slash::Cmd::ClearSent => {
             app.line.accept();
             app.line.clear_history();

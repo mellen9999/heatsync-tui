@@ -10,6 +10,9 @@ mod backup;
 mod rows;
 #[cfg(test)]
 mod tests;
+mod typed;
+#[cfg(test)]
+mod typed_tests;
 mod view;
 
 use crate::app::{App, InputMode};
@@ -122,6 +125,11 @@ fn change(app: &mut App, dir: isize, wrap: bool) {
     if next == cur {
         return;
     }
+    put(app, row, next);
+}
+
+/// set the row to `next`, say so and save. an adult category asks its question first.
+fn put(app: &mut App, row: &'static Row, next: &'static str) {
     // an adult category goes on only after "are you 18 or older?" has a yes on this device
     if next == "on" && crate::config::content_bit(row.key).is_some() && !crate::adult::confirmed() {
         app.settings.age_ask = Some(row.key);
@@ -184,4 +192,5 @@ fn answer_age(app: &mut App, key: &'static str, yes: bool) {
 }
 
 pub(crate) use backup::{imported, run as backup};
+pub(crate) use typed::set;
 pub(crate) use view::lines;
