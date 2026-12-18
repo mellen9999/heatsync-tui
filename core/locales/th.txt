@@ -204,6 +204,7 @@ input.status_big_off=ปิดบรรทัด emote ล้วนขยาย�
 input.status_big_on=เปิดบรรทัด emote ล้วนขยายใหญ่
 input.status_holiday_off=อีโมตเทศกาลมาก่อน ปิด
 input.status_holiday_on=อีโมตเทศกาลมาก่อน เปิด
+input.status_mod_kick_login=เครื่องมือม็อดบน kick ต้องใช้การล็อกอิน heatsync ไม่ใช่แค่ล็อกอิน kick — รัน: heatsync-tui login
 input.status_mod_kick_secs=timeout บน kick ยาวตั้งแต่ 1 นาทีถึง 7 วัน
 input.status_personal_off=emote ส่วนตัวของ 7tv ปิด
 input.status_personal_on=emote ส่วนตัวของ 7tv เปิด

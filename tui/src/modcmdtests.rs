@@ -116,10 +116,25 @@ fn a_kick_timeout_outside_a_minute_to_seven_days_is_said_and_sends_nothing() {
 }
 
 #[test]
+fn kick_without_the_heatsync_login_says_so_in_its_own_words() {
+    let mut a = live(Platform::Kick, None);
+    run_mod_from(
+        &mut a,
+        modcmd::Parsed::Run(ModAction::Ban(None), "troll".into()),
+        true,
+    );
+    assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_kick_login")));
+    assert!(tr("input.status_mod_kick_login").contains("heatsync account login"));
+}
+
+#[test]
 fn a_reason_typed_on_a_kick_ban_or_timeout_reaches_the_server() {
     for (act, secs) in [
         (ModAction::Ban(Some("spam links".into())), None),
-        (ModAction::Timeout(600, Some("spam links".into())), Some(600)),
+        (
+            ModAction::Timeout(600, Some("spam links".into())),
+            Some(600),
+        ),
     ] {
         let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
         let mut a = live(Platform::Kick, Some(&f));

@@ -204,6 +204,7 @@ input.status_big_off=純 emote 行放大已關閉
 input.status_big_on=純 emote 行放大已開啟
 input.status_holiday_off=節日 emote 優先 已關閉
 input.status_holiday_on=節日 emote 優先 已開啟
+input.status_mod_kick_login=kick 上的管理工具需要 heatsync 登入，只有 kick 登入不行 — 執行：heatsync-tui login
 input.status_mod_kick_secs=kick 的禁言時長為 1 分鐘到 7 天
 input.status_personal_off=7tv 個人 emote 已關閉
 input.status_personal_on=7tv 個人 emote 已開啟

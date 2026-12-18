@@ -204,6 +204,7 @@ input.status_big_off=أسطر emote فقط الكبيرة متوقفة
 input.status_big_on=أسطر emote فقط الكبيرة مفعّلة
 input.status_holiday_off=إيموجي العطلات أولاً متوقف
 input.status_holiday_on=إيموجي العطلات أولاً مفعّل
+input.status_mod_kick_login=أدوات الإشراف على kick تحتاج تسجيل دخول heatsync وليس دخول kick وحده — شغّل: heatsync-tui login
 input.status_mod_kick_secs=مدة الإيقاف المؤقت في كيك من دقيقة إلى 7 أيام
 input.status_personal_off=إيموجي 7tv الشخصية متوقفة
 input.status_personal_on=إيموجي 7tv الشخصية مفعّلة

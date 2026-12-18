@@ -204,6 +204,7 @@ input.status_big_off=velké řádky jen s emote vypnuté
 input.status_big_on=velké řádky jen s emote zapnuté
 input.status_holiday_off=sváteční emotikony první vypnuto
 input.status_holiday_on=sváteční emotikony první zapnuto
+input.status_mod_kick_login=moderátorské nástroje na kicku chtějí přihlášení heatsync, ne jen kick — spusť: heatsync-tui login
 input.status_mod_kick_secs=timeout na kicku trvá od 1 minuty do 7 dnů
 input.status_personal_off=osobní emote 7tv vypnuté
 input.status_personal_on=osobní emote 7tv zapnuté

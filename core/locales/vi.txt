@@ -204,6 +204,7 @@ input.status_big_off=đã tắt dòng chỉ có emote cỡ lớn
 input.status_big_on=đã bật dòng chỉ có emote cỡ lớn
 input.status_holiday_off=emote lễ hội lên đầu tắt
 input.status_holiday_on=emote lễ hội lên đầu bật
+input.status_mod_kick_login=công cụ mod trên kick cần đăng nhập heatsync, không chỉ đăng nhập kick — chạy: heatsync-tui login
 input.status_mod_kick_secs=timeout trên kick kéo dài từ 1 phút đến 7 ngày
 input.status_personal_off=emote riêng của 7tv tắt
 input.status_personal_on=emote riêng của 7tv bật

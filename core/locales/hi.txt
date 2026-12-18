@@ -204,6 +204,7 @@ input.status_big_off=सिर्फ़ emote वाली बड़ी ला�
 input.status_big_on=सिर्फ़ emote वाली बड़ी लाइनें चालू
 input.status_holiday_off=त्योहार के emote पहले बंद
 input.status_holiday_on=त्योहार के emote पहले चालू
+input.status_mod_kick_login=kick पर मॉड टूल के लिए heatsync लॉगिन चाहिए, सिर्फ़ kick लॉगिन नहीं — चलाएँ: heatsync-tui login
 input.status_mod_kick_secs=kick पर टाइमआउट 1 मिनट से 7 दिन तक चलता है
 input.status_personal_off=7tv के निजी emote बंद
 input.status_personal_on=7tv के निजी emote चालू

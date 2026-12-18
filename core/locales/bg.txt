@@ -204,6 +204,7 @@ input.status_big_off=големи редове само с емоут изкл.
 input.status_big_on=големи редове само с емоут вкл.
 input.status_holiday_off=празничните емотикони първи изкл.
 input.status_holiday_on=празничните емотикони първи вкл.
+input.status_mod_kick_login=модераторските инструменти за kick искат входа в heatsync, не само вход в kick — пусни: heatsync-tui login
 input.status_mod_kick_secs=timeout в kick е от 1 минута до 7 дни
 input.status_personal_off=лични емоути на 7tv изкл.
 input.status_personal_on=лични емоути на 7tv вкл.

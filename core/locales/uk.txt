@@ -204,6 +204,7 @@ input.status_big_off=великі рядки лише з емоутів вимк
 input.status_big_on=великі рядки лише з емоутів увімк.
 input.status_holiday_off=святкові емодзі першими вимк.
 input.status_holiday_on=святкові емодзі першими увімк.
+input.status_mod_kick_login=мод-інструменти на kick потребують входу через heatsync, самого входу в kick мало — запусти: heatsync-tui login
 input.status_mod_kick_secs=таймаут у kick триває від 1 хвилини до 7 днів
 input.status_personal_off=особисті емоути 7tv вимк.
 input.status_personal_on=особисті емоути 7tv увімк.

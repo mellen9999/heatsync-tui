@@ -204,6 +204,7 @@ input.status_big_off=yalnızca emote içeren büyük satırlar kapalı
 input.status_big_on=yalnızca emote içeren büyük satırlar açık
 input.status_holiday_off=bayram emote'ları önce kapalı
 input.status_holiday_on=bayram emote'ları önce açık
+input.status_mod_kick_login=kick'teki mod araçları heatsync girişi ister, yalnızca kick girişi yetmez — çalıştır: heatsync-tui login
 input.status_mod_kick_secs=kick'te timeout 1 dakikadan 7 güne kadardır
 input.status_personal_off=7tv kişisel emote'ları kapalı
 input.status_personal_on=7tv kişisel emote'ları açık

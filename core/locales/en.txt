@@ -204,6 +204,7 @@ input.status_big_off=big emote-only lines off
 input.status_big_on=big emote-only lines on
 input.status_holiday_off=holiday emotes first off
 input.status_holiday_on=holiday emotes first on
+input.status_mod_kick_login=kick mod tools need the heatsync account login, not a kick-only one — run: heatsync-tui login
 input.status_mod_kick_secs=a kick timeout runs from 1 minute to 7 days
 input.status_personal_off=7tv personal emotes off
 input.status_personal_on=7tv personal emotes on
