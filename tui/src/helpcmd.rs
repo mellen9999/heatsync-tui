@@ -20,6 +20,8 @@ pub(crate) fn rows(arg: Option<&str>) -> Result<Vec<String>, String> {
             out.push(tr(g.key()).to_string());
             out.extend(cmds::TABLE.iter().filter(|s| s.group == g).map(row));
         }
+        // the way to say a word that starts with a slash
+        out.push(format!("  {}", tr("slash.help_literal")));
         return Ok(out);
     };
     let Some(s) = cmds::find(word) else {
@@ -85,6 +87,16 @@ mod tests {
     }
 
     #[test]
+    fn help_ends_with_the_way_to_say_a_word_that_starts_with_a_slash() {
+        let all = rows(None).unwrap();
+        assert_eq!(
+            all.last().unwrap(),
+            "  //word  sends /word as plain chat",
+            "the last row is the // rule"
+        );
+    }
+
+    #[test]
     fn help_one_command_gives_usage_what_it_does_and_other_names() {
         let r = rows(Some("/J")).unwrap();
         assert_eq!(r[0], "/join <channel>");
@@ -99,7 +111,7 @@ mod tests {
     fn help_of_a_word_that_is_no_command_says_so() {
         assert_eq!(
             rows(Some("xyz")).unwrap_err(),
-            "/xyz is not a command — /help lists them"
+            "/xyz is not a command — /help lists them, //word says /word"
         );
     }
 }
