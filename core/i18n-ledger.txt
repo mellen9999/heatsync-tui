@@ -404,6 +404,9 @@ inventory.added	09602e0f	de6415da
 inventory.added_replaced	3fcab45b	4ab1f3f9
 inventory.already_yours	13256a0d	6ec0369e
 inventory.bad_name	f7837340	4033e1bf
+inventory.import_down	d8243b6a	1f0e9d94
+inventory.import_undo	83e48508	7670b418
+inventory.imported	3579c64d	5fc869e0
 inventory.list_no_match	997e7de7	3be135ba
 inventory.no_scope	b3725a44	d110825e
 inventory.not_deployed	602390c2	eb907924
@@ -682,7 +685,7 @@ slash.help_also	365303da	8d57a926
 slash.unknown	d2c1c011	de56ada9
 slash.usage_block	8611d8be	a61b7a4a
 slash.usage_dm	523a3eec	84ed381b
-slash.usage_emote	dd980ef8	2df4b729
+slash.usage_emote	60b0e9b4	3a449855
 slash.usage_emotes	2e836635	f319ba98
 slash.usage_follow	5c777eb9	796d7b6b
 slash.usage_join	03ffc45b	63f09ef9

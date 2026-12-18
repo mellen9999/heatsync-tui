@@ -155,6 +155,8 @@ the letter after a name says who sees it when it is sent here: H heatsync users,
 
 pins from your heatsync account show too (a terminal login can read them, not change them). the ones you pin here, and your last sends, stay in two small files next to the config and go nowhere.
 
+with a heatsync login, /emote import xqc takes a streamer's 7tv, bttv and ffz emotes into yours (add kick for a kick channel, or 7tv, bttv, ffz to pick providers); /emote undo takes the whole import back.
+
 the box takes a shell's line keys (ctrl-w, ctrl-u, ctrl-k, ctrl-a, ctrl-e), and up and down bring back the lines you sent.
 
 ctrl-z suspends to the shell and fg brings it back (not on windows); ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.

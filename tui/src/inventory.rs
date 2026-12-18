@@ -1,4 +1,4 @@
-//! your own heatsync emotes from the keyboard: `/emote add|rm|mv|undo` and the
+//! your own heatsync emotes from the keyboard: `/emote add|rm|mv|undo|import` and the
 //! rows behind `/emotes`. every call goes through the heatsync login to the
 //! `/api/cli/emotes` routes (scope `account`), which run the same code as the
 //! site, so slot limits, one-emote-per-name and the cdn allowlist are the
@@ -178,6 +178,29 @@ impl Client {
             .map(drop)
     }
 
+    /// take a streamer's third-party emotes into your inventory: what the server did.
+    fn emote_import(
+        &self,
+        channel: &str,
+        platform: Option<&str>,
+        providers: &[String],
+    ) -> Result<Imported, Refused> {
+        let mut body = json!({ "channel": channel });
+        if let Some(p) = platform {
+            body["platform"] = json!(p);
+        }
+        if !providers.is_empty() {
+            body["providers"] = json!(providers);
+        }
+        let v = self.emote_call("POST", "/api/cli/emotes/import-channel", Some(body))?;
+        let n = |k: &str| v.get(k).and_then(Value::as_u64).unwrap_or(0);
+        Ok(Imported {
+            imported: n("imported"),
+            skipped: n("skipped"),
+            can_undo: v.get("canUndo").and_then(Value::as_bool) == Some(true),
+        })
+    }
+
     /// undo the last change; what the server says it did, when it says.
     pub fn emote_undo(&self) -> Result<Option<String>, String> {
         let v = self
@@ -187,6 +210,43 @@ impl Client {
             .and_then(Value::as_str)
             .map(|a| a.chars().filter(|c| !c.is_control()).take(80).collect()))
     }
+}
+
+/// what an import did, as the server counted it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Imported {
+    pub imported: u64,
+    pub skipped: u64,
+    pub can_undo: bool,
+}
+
+/// the words for an import that worked: how many came in, how many you had, and the way back.
+fn imported_words(channel: &str, i: &Imported) -> String {
+    let said = trf(
+        "inventory.imported",
+        &[
+            ("n", &i.imported.to_string()),
+            ("channel", channel),
+            ("skipped", &i.skipped.to_string()),
+        ],
+    );
+    if i.imported > 0 && i.can_undo {
+        format!("{said} · {}", tr("inventory.import_undo"))
+    } else {
+        said
+    }
+}
+
+/// an import that did not: a provider being down is said as that (nothing came in, ask again).
+fn import_refused(r: &Refused) -> Outcome {
+    if r.own {
+        return failed(r.words.clone());
+    }
+    failed(match r.status {
+        503 => tr("inventory.import_down").into(),
+        401 => notice::line(Id::ManageLogin, "", None),
+        _ => r.words.clone(),
+    })
 }
 
 /// what an add did: the name it landed under, the emote a full inventory gave
@@ -337,6 +397,14 @@ pub fn run(c: &Client, op: &EmoteOp, add: Option<&Emote>) -> hsauth::Said {
                 Err(r) => (told(Op::Rename, new, &r), dead(&r)),
             }
         }
+        EmoteOp::Import {
+            channel,
+            platform,
+            providers,
+        } => match c.emote_import(channel, platform.as_deref(), providers) {
+            Ok(i) => (done(imported_words(channel, &i)), false),
+            Err(r) => (import_refused(&r), dead(&r)),
+        },
         EmoteOp::Undo => match c.emote_undo() {
             Ok(Some(what)) if bulk(&what) => (
                 done(trf("inventory.undone_bulk", &[("what", &what)])),
@@ -936,6 +1004,97 @@ mod tests {
             "{}",
             o.text
         );
+    }
+
+    fn import_op(channel: &str, platform: Option<&str>, providers: &[&str]) -> EmoteOp {
+        EmoteOp::Import {
+            channel: channel.into(),
+            platform: platform.map(Into::into),
+            providers: providers.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn an_import_sends_the_channel_and_says_what_came_in_and_the_way_back() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"success": true, "channel": "xqc", "imported": 41, "skipped": 3,
+                   "providers": {"7tv": 30, "bttv": 8, "ffz": 3}, "canUndo": true, "emotes": []}),
+        ))]);
+        let o = run_op(
+            &client(&f),
+            &import_op("xqc", Some("kick"), &["7tv", "ffz"]),
+            None,
+        );
+        assert!(o.ok, "{}", o.text);
+        assert_eq!(
+            o.text,
+            "imported 41 from xqc · 3 already yours · /emote undo takes it back"
+        );
+        let s = seen(&f);
+        assert_eq!(s[0].0, "POST");
+        assert_eq!(s[0].1, "/api/cli/emotes/import-channel");
+        assert_eq!(
+            s[0].2,
+            Some(json!({"channel": "xqc", "platform": "kick", "providers": ["7tv", "ffz"]}))
+        );
+    }
+
+    #[test]
+    fn an_import_with_nothing_said_asks_for_everything_and_leaves_the_platform_to_the_server() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"success": true, "imported": 0, "skipped": 12, "canUndo": false}),
+        ))]);
+        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        assert_eq!(seen(&f)[0].2, Some(json!({"channel": "xqc"})));
+        // nothing came in: no way back is offered for it
+        assert!(o.ok && !o.text.contains("undo"), "{}", o.text);
+        assert!(o.text.starts_with("imported 0 from xqc"), "{}", o.text);
+    }
+
+    #[test]
+    fn a_provider_being_down_says_nothing_came_in() {
+        let f = Fake::new(vec![Ok((503, json!({"error": "7tv is down"})))]);
+        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        assert!(!o.ok);
+        assert_eq!(
+            o.text,
+            "a provider was down — nothing imported, try again in a minute"
+        );
+    }
+
+    #[test]
+    fn an_import_that_is_refused_says_why_in_the_servers_words() {
+        // slots full / youtube: the server's own sentence
+        let f = Fake::new(vec![Ok((
+            400,
+            json!({"error": "your emote slots are full"}),
+        ))]);
+        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        assert!(!o.ok && o.text.contains("slots are full"), "{}", o.text);
+        // the account box is missing: the fix is a login
+        let f = Fake::new(vec![Ok((
+            403,
+            json!({"error": "x", "error_code": "scope_missing"}),
+        ))]);
+        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        assert!(!o.ok && o.text.contains("tick account"), "{}", o.text);
+        // too fast
+        let f = Fake::new(vec![Ok((429, json!({"error": "slow down"})))]);
+        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        assert_eq!(o.text, "too fast — wait a moment");
+        // a dead login is dropped
+        let f = Fake::new(vec![Ok((
+            401,
+            json!({"error": "x", "error_code": "cli_token_invalid"}),
+        ))]);
+        let (o, dead, _) = run(&client(&f), &import_op("xqc", None, &[]), None);
+        assert!(!o.ok && dead);
+        // a server without the route says so
+        let f = Fake::new(vec![Ok((404, json!({"error": "not found", "path": "/x"})))]);
+        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        assert_eq!(o.text, "this heatsync server can't manage emotes yet");
     }
 
     #[test]

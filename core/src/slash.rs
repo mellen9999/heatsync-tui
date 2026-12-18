@@ -5,7 +5,7 @@
 //! a `/word` that is in no table row is `Unknown` and is never sent: twitch and kick post it as
 //! plain chat text, so `/vip bob` would land in the room as a line. `//x` sends a literal `/x`.
 
-/// one change to your own heatsync emotes: `/emote add|rm|mv|undo`.
+/// one change to your own heatsync emotes: `/emote add|rm|mv|undo|import`.
 #[derive(Debug, PartialEq)]
 pub enum EmoteOp {
     /// add the emote this name draws as in the focused tab.
@@ -16,6 +16,13 @@ pub enum EmoteOp {
     Mv(String, String),
     /// undo your last emote change, server side.
     Undo,
+    /// put a streamer's third-party emotes into your own: the channel, the platform when
+    /// it was said (twitch is the server's default), and the providers to take (none = all).
+    Import {
+        channel: String,
+        platform: Option<String>,
+        providers: Vec<String>,
+    },
 }
 
 /// what a line typed into the composer turns out to be.
@@ -61,7 +68,7 @@ pub enum Cmd {
     BlockedEmotes,
     /// `/mute /unmute /block /unblock /hide /unhide /mutes /blocks /nopings /pings` — the people you silence.
     People(People),
-    /// `/emote add|rm|mv|undo` — manage your own heatsync emotes.
+    /// `/emote add|rm|mv|undo|import` — manage your own heatsync emotes.
     Emote(EmoteOp),
     /// `/emotes` — list your own heatsync emotes.
     Emotes,
@@ -359,8 +366,43 @@ fn emote_op(arg: Option<&str>) -> Cmd {
         (Some("rm" | "remove"), [n]) => Cmd::Emote(EmoteOp::Rm((*n).into())),
         (Some("mv" | "rename"), [a, b]) => Cmd::Emote(EmoteOp::Mv((*a).into(), (*b).into())),
         (Some("undo"), []) => Cmd::Emote(EmoteOp::Undo),
+        (Some("import"), [first, rest @ ..]) => import(first, rest).map_or_else(usage, Cmd::Emote),
         _ => usage(),
     }
+}
+
+const PROVIDERS: [&str; 3] = ["7tv", "bttv", "ffz"];
+
+/// `/emote import <channel> [kick] [7tv|bttv|ffz …]`: the channel (a `kick:` prefix names the
+/// platform too), then any of the platform word and the provider words, each once.
+fn import(first: &str, rest: &[&str]) -> Option<EmoteOp> {
+    let (mut platform, name) = match first.split_once(':') {
+        Some((p @ ("twitch" | "kick"), n)) => (Some(p.to_string()), n),
+        Some(_) => return None,
+        None => (None, first),
+    };
+    let channel = name.trim_start_matches('#').to_lowercase();
+    let ok = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    if channel.is_empty() || channel.len() > 50 || !channel.chars().all(ok) {
+        return None;
+    }
+    let mut providers: Vec<String> = Vec::new();
+    for w in rest.iter().map(|w| w.to_lowercase()) {
+        if w == "twitch" || w == "kick" {
+            if platform.replace(w).is_some() {
+                return None;
+            }
+        } else if PROVIDERS.contains(&w.as_str()) && !providers.contains(&w) {
+            providers.push(w);
+        } else {
+            return None;
+        }
+    }
+    Some(EmoteOp::Import {
+        channel,
+        platform,
+        providers,
+    })
 }
 
 #[cfg(test)]
@@ -532,6 +574,41 @@ mod tests {
             parse("/block Kappa"),
             Cmd::People(People::Block(..))
         ));
+    }
+
+    #[test]
+    fn import_takes_a_channel_a_platform_and_providers() {
+        let imp = |c: &str, p: Option<&str>, v: &[&str]| {
+            Cmd::Emote(EmoteOp::Import {
+                channel: c.into(),
+                platform: p.map(Into::into),
+                providers: v.iter().map(|s| s.to_string()).collect(),
+            })
+        };
+        assert_eq!(parse("/emote import xqc"), imp("xqc", None, &[]));
+        assert_eq!(parse("/emote import #XQC"), imp("xqc", None, &[]));
+        assert_eq!(
+            parse("/emote import xqc 7tv ffz"),
+            imp("xqc", None, &["7tv", "ffz"])
+        );
+        assert_eq!(
+            parse("/emote import trainwreckstv kick bttv"),
+            imp("trainwreckstv", Some("kick"), &["bttv"])
+        );
+        assert_eq!(
+            parse("/emote import kick:trainwreckstv"),
+            imp("trainwreckstv", Some("kick"), &[])
+        );
+        for bad in [
+            "/emote import",
+            "/emote import xq!c",
+            "/emote import xqc nope",
+            "/emote import xqc 7tv 7tv",
+            "/emote import xqc kick twitch",
+            "/emote import youtube:xqc",
+        ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
     }
 
     #[test]
