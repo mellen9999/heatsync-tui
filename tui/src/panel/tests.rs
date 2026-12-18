@@ -151,7 +151,7 @@ fn a_refusal_says_whose_it_is_in_plain_words() {
             403,
             json!({"error_code":"scope_missing","scope":"modpanel"})
         ),
-        "log in again to use the mod panel: heatsync-tui login"
+        "log in again and tick moderate: heatsync-tui login"
     );
     assert_eq!(
         said(403, json!({"error":"not a moderator of this channel"})),
@@ -183,6 +183,24 @@ fn a_refusal_says_whose_it_is_in_plain_words() {
         401,
         json!({"error_code":"cli_token_invalid"})
     )));
+}
+
+#[test]
+fn the_servers_own_mod_panel_403_says_to_log_in_again_and_tick_moderate() {
+    let f = Fake::new(vec![Ok((
+        403,
+        json!({
+            "error_code": "scope_missing",
+            "scope": "modpanel",
+            "error": "this login cannot use the mod panel — log in again and tick moderate"
+        }),
+    ))]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    let said = typed(&mut a, "/slow 30");
+    assert_eq!(said, "log in again and tick moderate: heatsync-tui login");
+    assert!(!crate::hsauth::is_logged_out(&said), "never a log out");
+    // never the chat permission's words
+    assert_ne!(said, tr("hsauth.scope_chat"));
 }
 
 #[test]
