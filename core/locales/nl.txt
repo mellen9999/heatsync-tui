@@ -78,6 +78,7 @@ emotes.refreshing=emotes vernieuwen…
 emotes.stale=emotes mogelijk verouderd — heatsync onbereikbaar, opnieuw proberen (/emotes refresh probeert nu)
 emotes.stale_provider={provider}-emotes mogelijk verouderd sinds {since} — opnieuw proberen (/emotes refresh probeert nu)
 draw.h_close=sluit
+draw.h_clip=clip
 draw.h_delete=wis
 draw.h_edit=wijzig
 draw.h_filter=filter

@@ -78,6 +78,7 @@ emotes.refreshing=nire-refresh ang mga emote…
 emotes.stale=maaaring luma na ang mga emote — hindi maabot ang heatsync, susubukan ulit (/emotes refresh ay sumusubok ngayon)
 emotes.stale_provider=maaaring luma na ang mga emote ng {provider} mula pa {since} — susubukan ulit (/emotes refresh ay sumusubok ngayon)
 draw.h_close=isara
+draw.h_clip=clip
 draw.h_delete=burahin
 draw.h_edit=edit
 draw.h_filter=salain

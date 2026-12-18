@@ -78,6 +78,7 @@ emotes.refreshing=odświeżam emotki…
 emotes.stale=emotki mogą być nieaktualne — brak połączenia z heatsync, ponawiam (/emotes refresh ponawia teraz)
 emotes.stale_provider=emotki {provider} mogą być nieaktualne od {since} — ponawiam (/emotes refresh ponawia teraz)
 draw.h_close=zamknij
+draw.h_clip=klip
 draw.h_delete=usuń
 draw.h_edit=edytuj
 draw.h_filter=filtr

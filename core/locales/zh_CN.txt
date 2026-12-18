@@ -78,6 +78,7 @@ emotes.refreshing=正在刷新表情…
 emotes.stale=表情可能已过期 — 无法连接 heatsync，正在重试（/emotes refresh 立即重试）
 emotes.stale_provider={provider} 表情自 {since} 起可能已过期 — 正在重试（/emotes refresh 立即重试）
 draw.h_close=关闭
+draw.h_clip=剪辑
 draw.h_delete=删除
 draw.h_edit=编辑
 draw.h_filter=筛选

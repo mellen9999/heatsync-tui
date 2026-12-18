@@ -178,6 +178,7 @@ draw.h_card	fb2932a4	7f9782f3
 draw.h_chan	ac4c0969	1d797083
 draw.h_change	729d01bd	4c182c7b
 draw.h_clear	5c6e1222	f6978b0d
+draw.h_clip	53118efb	b2e681aa
 draw.h_close	27cb3b23	4af999d6
 draw.h_copy_link	d32d2a3c	4d7b566f
 draw.h_copy_name	a8b8d8a7	06c5dc99

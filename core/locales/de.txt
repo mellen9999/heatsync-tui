@@ -78,6 +78,7 @@ emotes.refreshing=emotes werden aktualisiert…
 emotes.stale=emotes evtl. veraltet — heatsync nicht erreichbar, neuer versuch (/emotes refresh versucht es jetzt)
 emotes.stale_provider={provider}-emotes evtl. veraltet seit {since} — neuer versuch (/emotes refresh versucht es jetzt)
 draw.h_close=zu
+draw.h_clip=clip
 draw.h_delete=löschen
 draw.h_edit=ändern
 draw.h_filter=filter

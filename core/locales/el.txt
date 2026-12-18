@@ -78,6 +78,7 @@ emotes.refreshing=ανανέωση emotes…
 emotes.stale=τα emotes μπορεί να είναι παλιά — δεν φτάνω το heatsync, δοκιμάζω ξανά (το /emotes refresh δοκιμάζει τώρα)
 emotes.stale_provider=τα emotes του {provider} μπορεί να είναι παλιά από {since} — δοκιμάζω ξανά (το /emotes refresh δοκιμάζει τώρα)
 draw.h_close=κλείσιμο
+draw.h_clip=κλιπ
 draw.h_delete=διαγραφή
 draw.h_edit=αλλαγή
 draw.h_filter=φίλτρο

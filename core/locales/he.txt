@@ -78,6 +78,7 @@ emotes.refreshing=מרענן אימוטים…
 emotes.stale=ייתכן שהאימוטים לא מעודכנים — אין גישה ל-heatsync, מנסה שוב (/emotes refresh מנסה עכשיו)
 emotes.stale_provider=ייתכן שהאימוטים של {provider} לא מעודכנים מאז {since} — מנסה שוב (/emotes refresh מנסה עכשיו)
 draw.h_close=סגור
+draw.h_clip=קליפ
 draw.h_delete=מחק
 draw.h_edit=ערוך
 draw.h_filter=סנן

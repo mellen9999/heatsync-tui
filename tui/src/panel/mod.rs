@@ -4,6 +4,7 @@
 //! screen's thread and its words come back as a note, as a ban's do.
 
 mod account;
+pub(crate) use account::card_clip;
 mod listnet;
 mod net;
 pub(crate) mod screen;

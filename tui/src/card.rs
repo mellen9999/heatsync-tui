@@ -532,6 +532,7 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
         KeyCode::Char('r') => report::start(app),
         KeyCode::Char('y') => crate::copyto::put_card_name(app),
         KeyCode::Char('l') => crate::copyto::put_card_link(app),
+        KeyCode::Char('C') => crate::panel::card_clip(app),
         KeyCode::Char('s') => {
             let page = app
                 .card

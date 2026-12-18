@@ -78,6 +78,7 @@ emotes.refreshing=جارٍ تحديث الإيموتات…
 emotes.stale=قد تكون الإيموتات قديمة — تعذّر الوصول إلى heatsync، وتجري إعادة المحاولة (/emotes refresh يعيد المحاولة الآن)
 emotes.stale_provider=قد تكون إيموتات {provider} قديمة منذ {since} — وتجري إعادة المحاولة (/emotes refresh يعيد المحاولة الآن)
 draw.h_close=إغلاق
+draw.h_clip=مقطع
 draw.h_delete=حذف
 draw.h_edit=تعديل
 draw.h_filter=تصفية

@@ -78,6 +78,7 @@ emotes.refreshing=emote 새로고침 중…
 emotes.stale=emote가 오래된 것일 수 있어 — heatsync에 연결할 수 없어, 다시 시도 중 (/emotes refresh 로 지금 시도)
 emotes.stale_provider={provider} emote가 {since}부터 오래된 것일 수 있어 — 다시 시도 중 (/emotes refresh 로 지금 시도)
 draw.h_close=닫기
+draw.h_clip=클립
 draw.h_delete=삭제
 draw.h_edit=편집
 draw.h_filter=필터

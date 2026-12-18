@@ -78,6 +78,7 @@ emotes.refreshing=emote'lar yenileniyor…
 emotes.stale=emote'lar eski olabilir — heatsync'e ulaşılamıyor, yeniden deneniyor (/emotes refresh şimdi dener)
 emotes.stale_provider={provider} emote'ları {since} beri eski olabilir — yeniden deneniyor (/emotes refresh şimdi dener)
 draw.h_close=kapat
+draw.h_clip=klip
 draw.h_delete=sil
 draw.h_edit=düzenle
 draw.h_filter=filtre

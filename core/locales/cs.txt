@@ -78,6 +78,7 @@ emotes.refreshing=obnovuji emoty…
 emotes.stale=emoty mohou být zastaralé — heatsync je nedostupný, zkouším znovu (/emotes refresh to zkusí hned)
 emotes.stale_provider=emoty {provider} mohou být zastaralé od {since} — zkouším znovu (/emotes refresh to zkusí hned)
 draw.h_close=zavřít
+draw.h_clip=klip
 draw.h_delete=smazat
 draw.h_edit=upravit
 draw.h_filter=filtr

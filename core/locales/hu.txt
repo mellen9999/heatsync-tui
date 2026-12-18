@@ -78,6 +78,7 @@ emotes.refreshing=emote-ok frissítése…
 emotes.stale=az emote-ok elavultak lehetnek — a heatsync nem érhető el, újrapróbálom (a /emotes refresh most újrapróbálja)
 emotes.stale_provider={provider} emote-jai elavultak lehetnek {since} óta — újrapróbálom (a /emotes refresh most újrapróbálja)
 draw.h_close=bezár
+draw.h_clip=klip
 draw.h_delete=töröl
 draw.h_edit=szerk.
 draw.h_filter=szűrő

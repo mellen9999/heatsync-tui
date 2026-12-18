@@ -78,6 +78,7 @@ emotes.refreshing=memuat ulang emote…
 emotes.stale=emote mungkin usang — tidak bisa menjangkau heatsync, mencoba lagi (/emotes refresh mencoba sekarang)
 emotes.stale_provider=emote {provider} mungkin usang sejak {since} — mencoba lagi (/emotes refresh mencoba sekarang)
 draw.h_close=tutup
+draw.h_clip=klip
 draw.h_delete=hapus
 draw.h_edit=ubah
 draw.h_filter=filter

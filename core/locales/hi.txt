@@ -78,6 +78,7 @@ emotes.refreshing=इमोट रीफ़्रेश हो रहे है�
 emotes.stale=इमोट पुराने हो सकते हैं — heatsync तक नहीं पहुँच पा रहे, फिर कोशिश कर रहे हैं (/emotes refresh अभी कोशिश करता है)
 emotes.stale_provider={provider} के इमोट {since} से पुराने हो सकते हैं — फिर कोशिश कर रहे हैं (/emotes refresh अभी कोशिश करता है)
 draw.h_close=बंद
+draw.h_clip=क्लिप
 draw.h_delete=हटाओ
 draw.h_edit=बदलो
 draw.h_filter=फ़िल्टर

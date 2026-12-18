@@ -78,6 +78,7 @@ emotes.refreshing=エモートを更新中…
 emotes.stale=エモートが古い可能性あり — heatsync に接続できず再試行中 (/emotes refresh で今すぐ再試行)
 emotes.stale_provider={provider} のエモートが {since} から古い可能性あり — 再試行中 (/emotes refresh で今すぐ再試行)
 draw.h_close=閉じる
+draw.h_clip=クリップ
 draw.h_delete=削除
 draw.h_edit=編集
 draw.h_filter=絞込

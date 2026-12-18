@@ -78,6 +78,7 @@ emotes.refreshing=обновляю эмоуты…
 emotes.stale=эмоуты могут быть устаревшими — heatsync недоступен, пробую снова (/emotes refresh пробует сейчас)
 emotes.stale_provider=эмоуты {provider} могут быть устаревшими с {since} — пробую снова (/emotes refresh пробует сейчас)
 draw.h_close=закрыть
+draw.h_clip=клип
 draw.h_delete=удалить
 draw.h_edit=правка
 draw.h_filter=фильтр

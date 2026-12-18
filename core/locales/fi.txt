@@ -78,6 +78,7 @@ emotes.refreshing=päivitetään emotejä…
 emotes.stale=emotet voivat olla vanhentuneita — heatsyncia ei tavoiteta, yritetään uudelleen (/emotes refresh yrittää nyt)
 emotes.stale_provider={provider}-emotet voivat olla vanhentuneita {since} lähtien — yritetään uudelleen (/emotes refresh yrittää nyt)
 draw.h_close=sulje
+draw.h_clip=klippi
 draw.h_delete=poista
 draw.h_edit=muokkaa
 draw.h_filter=suodata

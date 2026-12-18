@@ -78,6 +78,7 @@ emotes.refreshing=กำลังรีเฟรช emote…
 emotes.stale=emote อาจเก่าแล้ว — ติดต่อ heatsync ไม่ได้ กำลังลองใหม่ (/emotes refresh ลองใหม่ตอนนี้)
 emotes.stale_provider=emote ของ {provider} อาจเก่าแล้วตั้งแต่ {since} — กำลังลองใหม่ (/emotes refresh ลองใหม่ตอนนี้)
 draw.h_close=ปิด
+draw.h_clip=คลิป
 draw.h_delete=ลบ
 draw.h_edit=แก้
 draw.h_filter=กรอง

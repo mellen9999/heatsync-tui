@@ -78,6 +78,7 @@ emotes.refreshing=se actualizează emote-urile…
 emotes.stale=emote-urile pot fi învechite — heatsync nu poate fi contactat, se reîncearcă (/emotes refresh reîncearcă acum)
 emotes.stale_provider=emote-urile {provider} pot fi învechite din {since} — se reîncearcă (/emotes refresh reîncearcă acum)
 draw.h_close=închide
+draw.h_clip=clip
 draw.h_delete=șterge
 draw.h_edit=editează
 draw.h_filter=filtru

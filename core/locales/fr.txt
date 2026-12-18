@@ -78,6 +78,7 @@ emotes.refreshing=actualisation des emotes…
 emotes.stale=emotes peut-être périmées — heatsync injoignable, nouvel essai (/emotes refresh réessaie maintenant)
 emotes.stale_provider=emotes {provider} peut-être périmées depuis {since} — nouvel essai (/emotes refresh réessaie maintenant)
 draw.h_close=fermer
+draw.h_clip=clip
 draw.h_delete=suppr
 draw.h_edit=modifier
 draw.h_filter=filtre

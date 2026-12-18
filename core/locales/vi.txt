@@ -78,6 +78,7 @@ emotes.refreshing=đang làm mới emote…
 emotes.stale=emote có thể đã cũ — không kết nối được heatsync, đang thử lại (/emotes refresh thử ngay bây giờ)
 emotes.stale_provider=emote {provider} có thể đã cũ từ {since} — đang thử lại (/emotes refresh thử ngay bây giờ)
 draw.h_close=đóng
+draw.h_clip=clip
 draw.h_delete=xóa
 draw.h_edit=sửa
 draw.h_filter=lọc

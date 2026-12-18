@@ -78,6 +78,7 @@ emotes.refreshing=memuat semula emote…
 emotes.stale=emote mungkin lapuk — tidak dapat menghubungi heatsync, mencuba semula (/emotes refresh mencuba sekarang)
 emotes.stale_provider=emote {provider} mungkin lapuk sejak {since} — mencuba semula (/emotes refresh mencuba sekarang)
 draw.h_close=tutup
+draw.h_clip=klip
 draw.h_delete=padam
 draw.h_edit=sunting
 draw.h_filter=tapis

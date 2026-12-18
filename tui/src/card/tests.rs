@@ -423,3 +423,20 @@ fn s_opens_their_chat_stats_page_and_a_display_name_has_none() {
     press(&mut a, KeyCode::Char('s'));
     assert_eq!(a.status.as_deref(), Some(tr("card.no_stats")));
 }
+
+#[test]
+fn capital_c_clips_from_the_card_and_the_demo_and_a_missing_login_say_why() {
+    let mut a = on_cursor();
+    open_with(&mut a, |_, _, _, _| channel().1);
+    press(&mut a, KeyCode::Char('C'));
+    assert_eq!(a.status.as_deref(), Some(tr("panel.demo_account")));
+    a.feed = crate::app::Feed::Live {
+        rx: channel().1,
+        start: std::time::Instant::now(),
+        connected: true,
+    };
+    a.hs = None;
+    press(&mut a, KeyCode::Char('C'));
+    assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+    assert_eq!(a.mode, InputMode::Card, "the card stays up");
+}
