@@ -1086,6 +1086,25 @@ fn layout_rows(
             },
         );
     }
+    // a feed post's quoted post: who wrote it and its first line, on a dim row under the post (a deleted
+    // post shows none; a quote the server left off, being gone or hidden, was never here)
+    if let (Some((who, text)), None) = (&m.extra.quote, &m.gone) {
+        let name = if who.is_empty() {
+            String::new()
+        } else {
+            format!("@{who}")
+        };
+        let ctx = match (name.is_empty(), text.is_empty()) {
+            (_, true) => format!("│ {name}"),
+            (true, false) => format!("│ {text}"),
+            (false, false) => format!("│ {name}: {text}"),
+        };
+        rows.push(RowPlan {
+            line: Line::from(Span::styled(fit(ctx, maxw), palette::DIM_TAG)),
+            places: Vec::new(),
+            h: 1,
+        });
+    }
     // the title of the line's first link, on a dim row under it (a deleted line shows none)
     if let (Some(text), None) = (look.preview, &m.gone) {
         rows.push(RowPlan {
@@ -1402,6 +1421,76 @@ mod wrap_tests {
                 &Look::default()
             ))[0],
             "↪@tar"
+        );
+    }
+
+    #[test]
+    fn a_post_that_quotes_another_shows_the_quoted_author_and_first_line_on_a_dim_row_under_it() {
+        let set = EmoteSet::default();
+        let mut m = msg("agreed");
+        m.extra.quote = Some((
+            "amy".into(),
+            "a very long first line of the quoted post".into(),
+        ));
+        let rows = layout_message(&m, &set, EmoteMode::Text, 24, &Look::default());
+        let t = flat(&rows);
+        assert_eq!(t.len(), 2);
+        assert_eq!(t[0], "u: agreed");
+        assert!(t[1].starts_with("│ @amy: a very"), "{t:?}");
+        assert!(UnicodeWidthStr::width(t[1].as_str()) <= 24);
+        assert!(rows[1]
+            .line
+            .spans
+            .iter()
+            .all(|s| s.style == palette::DIM_TAG));
+        // an anonymous author and a quote with no words
+        m.extra.quote = Some((String::new(), "hm".into()));
+        assert_eq!(
+            flat(&layout_message(
+                &m,
+                &set,
+                EmoteMode::Text,
+                40,
+                &Look::default()
+            ))[1],
+            "│ hm"
+        );
+        m.extra.quote = Some(("amy".into(), String::new()));
+        assert_eq!(
+            flat(&layout_message(
+                &m,
+                &set,
+                EmoteMode::Text,
+                40,
+                &Look::default()
+            ))[1],
+            "│ @amy"
+        );
+        // a quoted post that is gone or hidden came with no quote: a post alone, as before
+        m.extra.quote = None;
+        assert_eq!(
+            flat(&layout_message(
+                &m,
+                &set,
+                EmoteMode::Text,
+                40,
+                &Look::default()
+            )),
+            ["u: agreed"]
+        );
+        // a deleted post shows no quote under its struck-out words
+        m.extra.quote = Some(("amy".into(), "x".into()));
+        m.gone = Some("deleted".into());
+        assert_eq!(
+            flat(&layout_message(
+                &m,
+                &set,
+                EmoteMode::Text,
+                40,
+                &Look::default()
+            ))
+            .len(),
+            1
         );
     }
 

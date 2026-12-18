@@ -2609,3 +2609,41 @@ fn a_kick_rooms_notices_frame_is_capped() {
     };
     assert_eq!(ls.len(), 100);
 }
+
+#[test]
+fn a_feed_post_that_quotes_another_carries_its_author_and_first_line() {
+    let row = |q: &str| {
+        let raw = format!(r#"{{"base36_id":"p1","content":"agreed","username":"bo"{q}}}"#);
+        feed_row(&serde_json::from_str(&raw).unwrap())
+            .unwrap()
+            .line
+            .extra
+            .quote
+    };
+    assert_eq!(
+        row(
+            r#","quoted_message":{"base36_id":"k3","username":"amy","content":"\n  first line here\nsecond"}"#
+        ),
+        Some(("amy".into(), "first line here".into())),
+        "the first line with something on it"
+    );
+    // the display name stands in for a missing username; control bytes never get through; the line is cut
+    let long = "x".repeat(300);
+    let q = row(&format!(
+        r#","quoted_message":{{"display_name":"Amy\u001b[31m","content":"{long}"}}"#
+    ))
+    .unwrap();
+    assert_eq!(q.0, "Amy[31m");
+    assert_eq!(q.1.chars().count(), 120);
+    // an anonymous post has no name: the line reads without one
+    assert_eq!(
+        row(r#","quoted_message":{"user_id":null,"content":"hm"}"#),
+        Some((String::new(), "hm".into()))
+    );
+    // gone, hidden or blocked: the server leaves the object off, or sends null — and one with nothing to
+    // read is no quote
+    assert_eq!(row(""), None);
+    assert_eq!(row(r#","quoted_message":null"#), None);
+    assert_eq!(row(r#","quoted_message":"nope""#), None);
+    assert_eq!(row(r#","quoted_message":{"content":"  \n "}"#), None);
+}

@@ -273,6 +273,29 @@ pub fn dm_refs(m: &Value) -> Vec<Emote> {
     )
 }
 
+/// the most characters of a quoted post's first line a row keeps.
+const QUOTE_MAX: usize = 120;
+
+/// the quoted post a feed row carries (`quoted_message`): who wrote it and its first line, as the site's quote
+/// card has them. the server leaves the object off when the quoted post is gone, hidden or blocked, and an
+/// anonymous post has no name: the line then reads without one. nothing to read = no quote.
+fn quote_of(q: &Value) -> Option<(String, String)> {
+    let who = match field(q, "username") {
+        u if u.is_empty() => field(q, "display_name"),
+        u => u,
+    };
+    let first = q
+        .get("content")
+        .and_then(Value::as_str)
+        .and_then(|c| c.lines().map(str::trim).find(|l| !l.is_empty()))
+        .unwrap_or("");
+    let text: String = crate::sanitize::clean(first)
+        .chars()
+        .take(QUOTE_MAX)
+        .collect();
+    (!who.is_empty() || !text.is_empty()).then_some((who, text))
+}
+
 /// the heatsync feed's `new-message` row (flat payload; `GET /api/messages`
 /// rows share the shape): base36_id, content, username / display_name,
 /// user_color, platform, heat, is_op, is_thread_op, emote_refs.
@@ -302,21 +325,24 @@ pub fn feed_row(v: &Value) -> Option<SpecialLine> {
         v.get("emote_refs").or_else(|| v.get("emoteRefs")),
         emote::RefKind::Pick,
     );
+    let quote = v.get("quoted_message").and_then(quote_of);
     let mut tags = vec![role, Tag::new("", TagKind::Heat)];
     if v.get("edited_at").is_some_and(|e| !e.is_null()) {
         tags.push(Tag::new("*", TagKind::Edited));
     }
+    let mut line = special_chat(
+        platform_or_twitch(v.get("platform").and_then(Value::as_str).unwrap_or("")),
+        String::new(),
+        Some(id),
+        user,
+        color_of(&json!({"color": v.get("user_color").cloned().unwrap_or(Value::Null)})),
+        content,
+        emotes,
+    );
+    line.extra.quote = quote;
     Some(SpecialLine {
         tab: TabKind::Feed,
-        line: special_chat(
-            platform_or_twitch(v.get("platform").and_then(Value::as_str).unwrap_or("")),
-            String::new(),
-            Some(id),
-            user,
-            color_of(&json!({"color": v.get("user_color").cloned().unwrap_or(Value::Null)})),
-            content,
-            emotes,
-        ),
+        line,
         tags,
         heat: v.get("heat").and_then(Value::as_f64).unwrap_or(0.0),
         peer: None,

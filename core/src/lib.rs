@@ -501,6 +501,10 @@ pub struct Extra {
     /// the stream-event switch that holds this line (see [`events`]); `None` on chat and on every
     /// line no switch holds.
     pub event: Option<events::Switch>,
+    /// a feed post that quotes another: who wrote the quoted post and its first line (cleaned, cut), the
+    /// card the site draws under the post. `None` on a post with no quote, and on one whose quoted post is
+    /// gone, hidden or blocked (the server then sends no `quoted_message`).
+    pub quote: Option<(String, String)>,
 }
 
 /// a non-chat event shown inline in the chat flow. `what` is the human

@@ -311,9 +311,11 @@ pub(crate) fn row(
 fn special_msg(s: SpecialLine) -> Message {
     let l = s.line;
     let refs = (!l.emotes.is_empty()).then(|| Arc::new(ref_set(&l.emotes)));
-    row(
+    let mut m = row(
         l.platform, &l.user, &l.color, &l.content, s.tags, s.heat, l.id, refs,
-    )
+    );
+    m.extra.quote = l.extra.quote;
+    m
 }
 
 /// make sure the tab exists (pinned in order) and return its index. fills it
