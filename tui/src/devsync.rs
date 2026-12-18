@@ -7,13 +7,71 @@
 //! network say nothing. only a login that has to be made again speaks, once a run, in the words every
 //! other refusal uses, and it never signs the person out for it (a dead login still does, as anywhere).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use heatsync_core::devsync as d;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::TabKind;
+use serde_json::Value;
 
 use crate::app::App;
+use crate::hsauth::{consent_old, Client};
 use crate::social::{fail, Msg};
 use crate::talk;
+
+#[derive(Default)]
+pub(crate) struct State {
+    clicks: d::Clicks,
+    /// the refusal sentence went out this run (shared with the threads that send it).
+    said: Arc<AtomicBool>,
+}
+
+/// the sentence for a refused quiet call, the first time only: later ones are an empty line, which the
+/// status bar ignores.
+fn once(said: &AtomicBool, words: Option<String>) -> String {
+    match words {
+        Some(w) if !said.swap(true, Ordering::Relaxed) => w,
+        _ => String::new(),
+    }
+}
+
+/// an answer the person has to act on (log in again), as opposed to one that is only not-now.
+fn worth_saying(st: u16, v: &Value) -> bool {
+    let code = v.get("error_code").and_then(Value::as_str);
+    (st == 401 && code == Some("cli_token_invalid"))
+        || (st == 403
+            && (consent_old(v)
+                || matches!(
+                    code,
+                    Some("scope_missing" | "relink_required" | "not_linked")
+                )
+                || v.get("relink_required").and_then(Value::as_bool) == Some(true)
+                || v.get("needs_consent").and_then(Value::as_bool) == Some(true)))
+}
+
+impl Client {
+    /// one call nobody asked for by name: the body on a 200; `Err(Some(words))` when the login has to be
+    /// renewed or allowed again; `Err(None)` for anything else (404 from an older server, 429, 5xx, no
+    /// network). `chat` = the route needs the chat permission, else the account one.
+    fn quiet(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        chat: bool,
+    ) -> Result<Value, Option<String>> {
+        match self.call(method, path, body) {
+            Ok((200, v)) => Ok(v),
+            Ok((st, v)) if worth_saying(st, &v) => Err(Some(fail(self.base(), st, &v, chat))),
+            _ => Err(None),
+        }
+    }
+}
+
+fn now_ms() -> u64 {
+    crate::clock::now_ms().max(0) as u64
+}
 
 /// `U` on the whispers tab: every whisper is read, here and on the person's other devices.
 pub(crate) fn whispers_read(app: &mut App) {
@@ -40,6 +98,20 @@ pub(crate) fn whispers_read(app: &mut App) {
             Ok((st, v)) => fail(c.base(), st, &v, false),
             Err(e) => e,
         })
+    });
+}
+
+/// a feed post's replies were opened: one click on it, at most one a minute (the server's own window),
+/// never on a post the server says is yours (it refuses, and that is silent).
+pub(crate) fn opened(app: &mut App, post: &str) {
+    if !d::plain_id(post) || !app.special.sync.clicks.take(post, now_ms()) {
+        return;
+    }
+    let Some(c) = talk::client(app) else { return };
+    let (post, said) = (post.to_string(), app.special.sync.said.clone());
+    talk::spawn(app, c, move |c| {
+        let r = c.quiet("POST", &d::heat_path(&post), None, true);
+        Msg::Say(once(&said, r.err().flatten()))
     });
 }
 

@@ -93,6 +93,8 @@ pub(crate) struct State {
     pub(crate) inv_again: bool,
     /// the account's synced settings this run (see `acctset`).
     pub(crate) acct: crate::acctset::State,
+    /// what this run told the account it did (dm threads read, a dm typed, post clicks).
+    pub(crate) sync: crate::devsync::State,
 }
 
 impl State {
@@ -140,6 +142,7 @@ impl State {
             catch_at: None,
             inv_again: false,
             acct: Default::default(),
+            sync: Default::default(),
         }
     }
 }

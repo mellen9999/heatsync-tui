@@ -6,7 +6,7 @@
 use crate::app::App;
 use heatsync_core::chain::{self, Found};
 use heatsync_core::i18n::tr;
-use heatsync_core::scroll;
+use heatsync_core::{scroll, TabKind};
 use std::collections::HashSet;
 
 /// `t` in the message cursor on a line: its thread opens. nothing to open says why.
@@ -18,8 +18,13 @@ pub(crate) fn open(app: &mut App) {
         return;
     };
     let id = ch.messages[i].id.clone().unwrap_or_default();
+    let feed = ch.kind == TabKind::Feed;
     match chain::open(&ch.messages, &id) {
         Found::Root(r) => {
+            // a feed post's replies opened: one click on the post
+            if feed {
+                crate::devsync::opened(app, &r);
+            }
             app.thread = Some(r);
             app.status = None;
         }
