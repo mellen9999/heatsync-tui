@@ -141,6 +141,13 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         return;
     }
 
+    if app.mode == InputMode::Convos {
+        let rows = crate::convos::lines(app, main.width, main.height);
+        f.render_widget(Paragraph::new(rows), main);
+        draw_footer(f, footer, app, app.channels.len());
+        return;
+    }
+
     if let (InputMode::Panel, Some(l)) = (app.mode, &app.panel.open) {
         f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
         draw_footer(f, footer, app, app.channels.len());
@@ -1356,6 +1363,21 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         put(f, area, spans);
         return;
     }
+    if app.mode == InputMode::Convos {
+        let mut spans = vec![
+            Span::styled(format!(" {} ", tr("draw.mode_convos")), tag),
+            Span::raw("  "),
+        ];
+        for pair in [
+            hint("jk", "draw.h_move"),
+            hint("enter", "draw.h_open"),
+            hint("esc", "draw.h_close"),
+        ] {
+            spans.extend(pair);
+        }
+        put(f, area, spans);
+        return;
+    }
     if app.mode == InputMode::Pick {
         let mut spans = vec![
             Span::styled(format!(" {} ", tr("draw.mode_pick")), tag),
@@ -1478,12 +1500,16 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                 Some((format!("   {why}"), palette::OVER))
             } else if let Some(ch) = here.filter(|_| app.line.is_empty() && !normal) {
                 let hint = match ch.kind {
-                    TabKind::Feed => tr("draw.hint_feed"),
-                    TabKind::Whispers => tr("draw.hint_whispers"),
-                    TabKind::Mentions => tr("draw.hint_mentions"),
-                    TabKind::ModLog => tr("draw.hint_modlog"),
-                    TabKind::Channel if ch.merged() => tr("draw.hint_merged"),
-                    TabKind::Channel => tr("draw.hint_channel"),
+                    TabKind::Feed => tr("draw.hint_feed").into(),
+                    // one conversation open (`w`): what is typed goes to them
+                    TabKind::Whispers => match &app.search.with {
+                        Some(w) => trf("convos.hint_with", &[("name", &w.name)]),
+                        None => tr("draw.hint_whispers").into(),
+                    },
+                    TabKind::Mentions => tr("draw.hint_mentions").into(),
+                    TabKind::ModLog => tr("draw.hint_modlog").into(),
+                    TabKind::Channel if ch.merged() => tr("draw.hint_merged").into(),
+                    TabKind::Channel => tr("draw.hint_channel").into(),
                 };
                 Some((format!("   {hint}"), palette::DIM))
             } else if normal {

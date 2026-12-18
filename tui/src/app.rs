@@ -66,6 +66,8 @@ pub(crate) enum InputMode {
     Panel,
     /// `/sets`: your saved emote sets, the star on each (setlist.rs).
     Sets,
+    /// `w` on the whispers tab: your conversations, to open one (convos.rs).
+    Convos,
 }
 
 /// a fetched pin for (platform, channel); `None` = the channel has none.

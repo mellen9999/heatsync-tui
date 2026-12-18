@@ -44,10 +44,11 @@ where
 pub(crate) fn load_history(app: &mut App) {
     let Some(c) = client(app) else { return };
     spawn(app, c, |c| match c.history() {
-        Ok((contacts, rows, pages)) => Msg::History {
+        Ok((contacts, rows, pages, inbox)) => Msg::History {
             contacts,
             rows,
             pages,
+            inbox,
         },
         Err(e) => Msg::Say(e),
     });
@@ -70,6 +71,26 @@ pub(crate) fn older(app: &mut App) {
         app.status = Some(tr("whispers.all").into());
         return;
     }
+    ask_older(app, c, asks);
+}
+
+/// a conversation opened from the list whose lines were never loaded: its newest page is asked for.
+pub(crate) fn older_of(app: &mut App, who: &Contact) {
+    if app.special.older_busy {
+        return;
+    }
+    let Some(c) = client(app) else { return };
+    let page = app.special.pages.as_ref().and_then(|ps| {
+        ps.iter()
+            .find(|p| p.who.dm == who.dm && p.who.id == who.id && p.next == social::Next::Unloaded)
+            .cloned()
+    });
+    if let Some(p) = page {
+        ask_older(app, c, vec![p]);
+    }
+}
+
+fn ask_older(app: &mut App, c: Client, asks: Vec<social::Page>) {
     app.special.older_busy = true;
     app.status = Some(tr("whispers.loading").into());
     spawn(app, c, move |c| {
@@ -477,12 +498,14 @@ pub(crate) fn drain(app: &mut App) {
                 contacts,
                 rows,
                 pages,
+                inbox,
             } => {
                 for c in contacts {
                     learn(app, c);
                 }
                 special::backfill_whispers(app, rows);
                 app.special.pages = Some(pages);
+                app.special.inbox = Some(inbox);
             }
             Msg::Older {
                 rows,
@@ -1031,6 +1054,7 @@ mod tests {
                 contacts: vec![],
                 rows: thread,
                 pages: vec![],
+                inbox: vec![],
             })
             .unwrap();
         drain(&mut a);
@@ -1068,6 +1092,7 @@ mod tests {
                 contacts: vec![],
                 rows: vec![row(1, "old"), row(2, "new")],
                 pages: vec![],
+                inbox: vec![],
             })
             .unwrap();
         drain(&mut a);

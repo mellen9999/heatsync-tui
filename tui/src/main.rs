@@ -32,6 +32,7 @@ mod colour;
 mod conemoji;
 mod config;
 mod conpaint;
+mod convos;
 mod depth;
 mod devsync;
 mod dial;

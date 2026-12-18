@@ -198,6 +198,7 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         InputMode::Emotes => emotes_key(app, k),
         InputMode::Panel => crate::panel::key(app, k),
         InputMode::Sets => crate::setact::key(app, k),
+        InputMode::Convos => crate::convos::key(app, k),
         InputMode::Keys(at) => keys_key(app, k, at),
         InputMode::Card => crate::card::key(app, k),
         InputMode::Settings => crate::settings::key(app, k),
@@ -343,6 +344,11 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         // on the whispers tab: every whisper read, on the other devices too
         KeyCode::Char('U') => {
             crate::devsync::whispers_read(app);
+            Flow::Continue
+        }
+        // on the whispers tab: the list of conversations, to open one
+        KeyCode::Char('w') => {
+            crate::convos::open(app);
             Flow::Continue
         }
         KeyCode::Char('m') => {

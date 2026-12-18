@@ -22,6 +22,9 @@ pub(crate) struct Find {
     user: bool,
     /// the mod log tab's action, when one is picked: only rows of that kind pass.
     action: Option<Kind>,
+    /// one conversation of the whispers tab, opened from its list: rows whose other side is exactly this
+    /// login or name (lowercased), both ways. empty = not that kind of search.
+    with: Vec<String>,
 }
 
 impl Find {
@@ -37,10 +40,27 @@ impl Find {
             term,
             user,
             action: None,
+            with: Vec::new(),
         })
     }
 
+    /// one conversation: every row of it, yours and theirs, and nothing else. lights their name.
+    pub(crate) fn with(who: &heatsync_core::social::Contact) -> Find {
+        let mut with = vec![who.login.to_lowercase(), who.name.to_lowercase()];
+        with.dedup();
+        Find {
+            term: who.login.to_lowercase(),
+            user: true,
+            action: None,
+            with,
+        }
+    }
+
     pub(crate) fn test(&self, m: &Message) -> bool {
+        if !self.with.is_empty() {
+            return crate::talk::partner(m)
+                .is_some_and(|(_, who)| self.with.contains(&who.to_lowercase()));
+        }
         // a mod log row: the action exactly, the word in who it was done to or in the room
         if let Some(kind) = m.extra.act {
             if self.user {
@@ -114,6 +134,9 @@ pub(crate) struct Search {
     pub(crate) note: String,
     /// the mod log tab's action (ban, timeout, delete), none = all.
     pub(crate) action: Option<Kind>,
+    /// the whispers tab shows one conversation, opened from its list (`w`): who it is with. what is typed
+    /// on the tab goes to them.
+    pub(crate) with: Option<heatsync_core::social::Contact>,
 }
 
 impl Search {
@@ -137,9 +160,21 @@ impl Search {
                     term: String::new(),
                     user: false,
                     action: None,
+                    with: Vec::new(),
                 })
             })
             .map(|f| Find { action, ..f });
+    }
+
+    /// show one conversation of the whispers tab.
+    pub(crate) fn open_with(&mut self, who: heatsync_core::social::Contact) {
+        *self = Search {
+            query: format!("@{}", who.login),
+            on: Some(Find::with(&who)),
+            from: self.from,
+            with: Some(who),
+            ..Search::default()
+        };
     }
 
     pub(crate) fn clear(&mut self) {

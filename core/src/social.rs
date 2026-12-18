@@ -268,6 +268,90 @@ pub fn dm_contacts(v: &Value) -> Vec<Contact> {
         .collect()
 }
 
+/// one conversation in the list of them (the site's dm inbox): who, its newest line cut short, when (unix
+/// seconds) and how many of theirs you have not read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Convo {
+    pub who: Contact,
+    pub last: String,
+    pub at: i64,
+    pub unread: u64,
+}
+
+/// how much of a conversation's newest line the list shows (the site's inbox cut).
+pub const PREVIEW_CHARS: usize = 60;
+
+/// a line as the list shows it: on one line, cut short.
+pub fn preview(text: &str) -> String {
+    crate::sanitize::clean(text)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(PREVIEW_CHARS)
+        .collect()
+}
+
+/// the conversations `GET /api/cli/whispers` (twitch) and `GET /api/cli/dm` (heatsync) list, newest first.
+/// either answer may be missing (that side failed): the other still lists.
+pub fn inbox(whispers: Option<&Value>, dms: Option<&Value>) -> Vec<Convo> {
+    let rows = |v: Option<&Value>| {
+        v.and_then(|v| v.get("conversations"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let one = |c: &Value, who: Option<Contact>| {
+        Some(Convo {
+            who: who?,
+            last: preview(c.get("content").and_then(Value::as_str).unwrap_or("")),
+            at: at(c),
+            unread: c
+                .get("unread_count")
+                .and_then(|n| n.as_u64().or_else(|| n.as_str()?.parse().ok()))
+                .unwrap_or(0),
+        })
+    };
+    let mut out: Vec<Convo> = rows(whispers)
+        .iter()
+        .filter_map(|c| {
+            let who = str_or_num(c, &["other_twitch_id"]).and_then(|id| {
+                let login = field(c, "other_twitch_login");
+                contact(field(c, "other_twitch_display"), &login, id, false)
+            });
+            one(c, who)
+        })
+        .chain(rows(dms).iter().filter_map(|c| {
+            let who = str_or_num(c, &["other_user_id"])
+                .and_then(|id| contact(field(c, "display_name"), &field(c, "username"), id, true));
+            one(c, who)
+        }))
+        .collect();
+    out.sort_by_key(|c| std::cmp::Reverse(c.at));
+    out
+}
+
+/// a line in a conversation, live: it goes to the top of the list with its words, a new conversation joins
+/// it, and `unread` counts one more of theirs you have not seen.
+pub fn heard(list: &mut Vec<Convo>, who: &Contact, text: &str, at: i64, unread: bool) {
+    let mut c = match list
+        .iter()
+        .position(|c| c.who.dm == who.dm && c.who.id == who.id)
+    {
+        Some(i) => list.remove(i),
+        None => Convo {
+            who: who.clone(),
+            last: String::new(),
+            at,
+            unread: 0,
+        },
+    };
+    c.last = preview(text);
+    c.at = c.at.max(at);
+    c.unread += u64::from(unread);
+    list.insert(0, c);
+}
+
 /// `GET /api/cli/users/lookup` → the id `/w` (twitch) or `/dm` (heatsync) needs.
 /// `None` when the person has no account on that side.
 pub fn lookup_contact(v: &Value, login: &str, dm: bool) -> Option<Contact> {
@@ -842,6 +926,61 @@ mod tests {
             id: "42".into(),
             dm: false,
         }
+    }
+
+    #[test]
+    fn the_inbox_lists_both_kinds_newest_first_with_unread_and_a_cut_line() {
+        let w = json!({"conversations": [
+            {"other_twitch_id": "42", "other_twitch_login": "Bob", "other_twitch_display": "Bob",
+             "content": "older\n  whisper", "created_at": "2026-10-04T20:00:00.000Z", "unread_count": 2},
+            {"other_twitch_id": "x/../1", "other_twitch_login": "evil", "content": "no", "created_at": "2026-10-04T21:00:00.000Z"}
+        ]});
+        let long = "y".repeat(80);
+        let d = json!({"conversations": [
+            {"other_user_id": "u7", "username": "cat", "display_name": "Cat", "content": long,
+             "created_at": "2026-10-04T20:00:05.000Z", "unread_count": "0"}
+        ]});
+        let l = inbox(Some(&w), Some(&d));
+        assert_eq!(
+            l.len(),
+            2,
+            "an id that cannot go in an address is no conversation"
+        );
+        assert_eq!((l[0].who.login.as_str(), l[0].who.dm), ("cat", true));
+        assert_eq!(l[0].last.chars().count(), PREVIEW_CHARS);
+        assert_eq!(l[0].unread, 0);
+        assert_eq!(
+            (l[1].who.login.as_str(), l[1].last.as_str(), l[1].unread),
+            ("bob", "older whisper", 2)
+        );
+        assert!(l[0].at > l[1].at);
+        assert_eq!(
+            inbox(None, Some(&d)).len(),
+            1,
+            "one side failing still lists"
+        );
+        assert!(inbox(None, None).is_empty());
+    }
+
+    #[test]
+    fn a_live_line_moves_its_conversation_up_and_counts_unread() {
+        let mut l = inbox(
+            None,
+            Some(&json!({"conversations": [
+                {"other_user_id": "u1", "username": "a", "content": "hi", "created_at": "2026-10-04T20:00:05.000Z"},
+                {"other_user_id": "u2", "username": "b", "content": "yo", "created_at": "2026-10-04T20:00:00.000Z"}
+            ]})),
+        );
+        let b = l[1].who.clone();
+        heard(&mut l, &b, "new  words", 2_000_000_000, true);
+        assert_eq!(
+            (l[0].who.login.as_str(), l[0].last.as_str(), l[0].unread),
+            ("b", "new words", 1)
+        );
+        heard(&mut l, &b, "mine", 2_000_000_001, false);
+        assert_eq!((l.len(), l[0].unread, l[0].last.as_str()), (2, 1, "mine"));
+        heard(&mut l, &wc(), "first", 5, true);
+        assert_eq!((l.len(), l[0].who.login.as_str()), (3, "bob"));
     }
 
     #[test]

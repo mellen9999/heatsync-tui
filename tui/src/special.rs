@@ -36,6 +36,11 @@ pub(crate) struct State {
     pub(crate) pages: Option<Vec<heatsync_core::social::Page>>,
     /// older whispers are being asked for.
     pub(crate) older_busy: bool,
+    /// every conversation, newest first (`w` on the whispers tab lists them); `None` until the history has
+    /// loaded.
+    pub(crate) inbox: Option<Vec<heatsync_core::social::Convo>>,
+    /// the list of conversations is open: the row under the cursor.
+    pub(crate) convos: Option<usize>,
     /// the cursor of the next page of saved posts (`/saved more`), when the last page said there is one.
     pub(crate) saved_next: Option<String>,
     /// `/sets`: the open list of saved emote sets.
@@ -115,6 +120,8 @@ impl State {
             log,
             pages: None,
             older_busy: false,
+            inbox: None,
+            convos: None,
             saved_next: None,
             sets: None,
             tabs: Default::default(),
@@ -639,6 +646,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 if let Some(p) = s.peer.clone() {
                     app.special.last_from = Some(p.clone());
                     app.special.group_last = false;
+                    crate::convos::heard(app, &p, &s.line.content, true);
                     talk::learn(app, p);
                 }
                 let who = s.line.user.clone();
@@ -839,6 +847,7 @@ fn echo_draw(app: &mut App, c: &Contact, e: &Echo) {
         return; // one stored row is one line
     }
     ch.deliver_own(msg);
+    crate::convos::heard(app, c, &e.content, false);
 }
 
 /// Enter on the mentions or mod log tab: jump to the room the newest row came from.
@@ -872,7 +881,11 @@ pub(crate) fn enter(app: &mut App) {
 pub(crate) fn send(app: &mut App, kind: TabKind, text: &str, reply: Option<String>) -> bool {
     match kind {
         TabKind::Feed => return talk::post(app, text, reply),
-        TabKind::Whispers => app.status = Some(tr("special.say_who").into()),
+        // one conversation open (from `w`): the line goes to them
+        TabKind::Whispers => match app.search.with.clone() {
+            Some(c) => return talk::direct(app, c.dm, &c.login, text),
+            None => app.status = Some(tr("special.say_who").into()),
+        },
         _ => app.status = Some(trf("special.read_only", &[("tab", kind.name())])),
     }
     false

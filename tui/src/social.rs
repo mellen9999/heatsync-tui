@@ -15,8 +15,9 @@ use crate::hsauth::{explain, Client};
 const CONVOS: usize = 8;
 const PER_CONVO: usize = 15;
 
-/// what a history load brings: who, their newest messages, and how far back each conversation is read.
-pub(crate) type History = (Vec<Contact>, Vec<Row>, Vec<Page>);
+/// what a history load brings: who, their newest messages, how far back each conversation is read, and the
+/// list of conversations.
+pub(crate) type History = (Vec<Contact>, Vec<Row>, Vec<Page>, Vec<social::Convo>);
 
 /// where a conversation stands after a page of it: the cursor for the next older page, or read to its start.
 fn after(v: &Value) -> Next {
@@ -31,6 +32,8 @@ pub(crate) enum Msg {
         contacts: Vec<Contact>,
         rows: Vec<Row>,
         pages: Vec<Page>,
+        /// every conversation, newest first: what `w` on the whispers tab lists.
+        inbox: Vec<social::Convo>,
     },
     /// older whispers and dms, asked for by going past the oldest line of the whispers tab: the rows, and where
     /// each conversation asked stands now (`failed`: none of them answered, and why).
@@ -351,13 +354,14 @@ impl Client {
         let w = self.read("/api/cli/whispers").map(|v| {
             let c = social::whisper_contacts(&v);
             let (rows, pages) = self.threads(&c, "whispers", social::whisper_thread);
-            (c, rows, pages)
+            (c, rows, pages, v)
         });
         let d = self.read("/api/cli/dm").map(|v| {
             let c = social::dm_contacts(&v);
             let (rows, pages) = self.threads(&c, "dm", social::dm_thread);
-            (c, rows, pages)
+            (c, rows, pages, v)
         });
+        let inbox = social::inbox(w.as_ref().ok().map(|t| &t.3), d.as_ref().ok().map(|t| &t.3));
         let (mut contacts, mut rows, mut pages) = (Vec::new(), Vec::new(), Vec::new());
         let (mut err, mut any_ok) = (None, false);
         // follows teach `/dm` ids for people you haven't messaged yet.
@@ -367,7 +371,7 @@ impl Client {
             .unwrap_or_default();
         for r in [w, d] {
             match r {
-                Ok((c, r, p)) => {
+                Ok((c, r, p, _)) => {
                     any_ok = true;
                     contacts.extend(c);
                     rows.extend(r);
@@ -385,7 +389,7 @@ impl Client {
             }
         }
         rows.sort_by_key(|r| r.at);
-        Ok((contacts, rows, pages))
+        Ok((contacts, rows, pages, inbox))
     }
 
     /// the newest messages of the first few conversations, and how far back each conversation is read: the
@@ -696,7 +700,7 @@ mod tests {
                 json!({"following": [{"id": "u9", "username": "streamer"}, {"id": "12", "username": "cat"}]}),
             )),
         ]);
-        let (contacts, rows, pages) = client(&f).history().unwrap();
+        let (contacts, rows, pages, inbox) = client(&f).history().unwrap();
         // 42 (whisper), 12 (dm), u9 (follow) — 12 is not doubled by the follow list
         assert_eq!(contacts.len(), 3);
         let texts: Vec<_> = rows.iter().map(|r| r.line.line.content.as_str()).collect();
@@ -709,6 +713,10 @@ mod tests {
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[1].1, "https://h.test/api/cli/whispers/42?limit=15");
         assert_eq!(seen[3].1, "https://h.test/api/cli/dm/12?limit=15");
+        // the list of conversations comes from the same two answers, nothing more is asked for it
+        let who: Vec<_> = inbox.iter().map(|c| c.who.login.as_str()).collect();
+        assert_eq!(who, ["bob", "cat"]);
+        assert_eq!(seen.len(), 5);
     }
 
     // ten whisper conversations: the newest eight load, each remembering where its page stopped; the last two
@@ -729,7 +737,7 @@ mod tests {
         replies.push(Ok((200, json!({"conversations": []}))));
         replies.push(Ok((200, json!({"following": []}))));
         let f = Fake::new(replies);
-        let (_, rows, pages) = client(&f).history().unwrap();
+        let (_, rows, pages, _) = client(&f).history().unwrap();
         assert_eq!(rows.len(), 8);
         assert_eq!(pages.len(), 10);
         assert_eq!(pages[0].next, Next::More("ab+/==".into()));

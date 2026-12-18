@@ -21,6 +21,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("o *", "keys.follows_all"),
     ("x", "keys.close"),
     ("U", "keys.whispersread"),
+    ("w", "keys.convos"),
     ("m", "keys.manage"),
     ("pgup pgdn", "keys.scroll"),
     ("ctrl+u ctrl+d", "keys.half"),

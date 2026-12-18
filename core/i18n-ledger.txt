@@ -140,6 +140,11 @@ color.bad	e611f547	40150e42
 config.channels_cut	f459be03	da1cb775
 config.kept	ca9a0a78	69746b95
 config.save_failed	16e3033f	aae3683e
+convos.empty	937ced84	43e0ac58
+convos.head	2c30f6de	24a6f8b4
+convos.hint_with	88e7a083	86e4a2d3
+convos.only_whispers	682fb5b2	e2f00b0c
+convos.unread	392dcb75	8e838f46
 copy.link	50a077b3	1c88f0cc
 copy.name	8b65e76e	ef274287
 copy.no_link	9b31e9fd	455acef5
@@ -210,6 +215,7 @@ draw.hint_merged	d4a37048	65b39f16
 draw.hint_modlog	b4dcaef8	5ab92d50
 draw.hint_whispers	26b0e44f	e8e82500
 draw.manage_empty	717bc3c2	c8cd6b70
+draw.mode_convos	7550b62f	db9c77c3
 draw.mode_edit	5be7d591	d34b97ce
 draw.mode_emotes	a59d2910	b569dcbd
 draw.mode_manage	03a168f6	09063a4d
@@ -505,6 +511,7 @@ keys.card	40c7500d	782636b9
 keys.chan	d844933c	1d6d92e4
 keys.clock	51b511d7	75703694
 keys.close	158f73fe	ed49909d
+keys.convos	a5977357	9dbd4641
 keys.copy	cd6fe601	563aafda
 keys.cursor	57b1efd2	49a6624d
 keys.dm_mention	6f6847fc	e89568ca
