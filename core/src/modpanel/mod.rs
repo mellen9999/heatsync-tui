@@ -44,6 +44,10 @@ pub enum Cmd {
     Screen(Screen),
     /// say twitch's automod level, or set it (0 to 4).
     Automod(Option<u8>),
+    /// your own twitch chat colour: a name or `#rrggbb`.
+    Color(String),
+    /// clip the live twitch channel you are looking at.
+    Clip,
 }
 
 /// the list screens a command opens.
@@ -126,6 +130,11 @@ pub fn parse(line: &str) -> Option<Result<Cmd, String>> {
         "unbanrequests" if arg.is_empty() => Ok(Cmd::Screen(Screen::Unban)),
         "chatters" if arg.is_empty() => Ok(Cmd::Screen(Screen::Chatters)),
         "modtools" if arg.is_empty() => Ok(Cmd::Screen(Screen::Tools)),
+        "color" => tools::color(arg)
+            .map(Cmd::Color)
+            .ok_or(())
+            .or_else(|_| usage()),
+        "clip" if arg.is_empty() => Ok(Cmd::Clip),
         "held" if arg.is_empty() => Ok(Cmd::Screen(Screen::Held)),
         "automod" if arg.is_empty() => Ok(Cmd::Automod(None)),
         "automod" => match arg.parse::<u8>() {
@@ -269,6 +278,20 @@ mod tests {
             ("/automod 5", "usage: /automod [0-4]"),
             ("/automod high", "usage: /automod [0-4]"),
             ("/blocked now", "usage: /blocked"),
+        ] {
+            assert_eq!(parse(line), Some(Err(usage.to_string())), "{line}");
+        }
+    }
+
+    #[test]
+    fn color_and_clip_parse() {
+        assert_eq!(ok("/color Coral"), Cmd::Color("coral".into()));
+        assert_eq!(ok("/colour #F80"), Cmd::Color("#ff8800".into()));
+        assert_eq!(ok("/clip"), Cmd::Clip);
+        for (line, usage) in [
+            ("/color", "usage: /color <name|#hex>"),
+            ("/color mauve", "usage: /color <name|#hex>"),
+            ("/clip now", "usage: /clip"),
         ] {
             assert_eq!(parse(line), Some(Err(usage.to_string())), "{line}");
         }

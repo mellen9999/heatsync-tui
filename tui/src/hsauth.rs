@@ -1016,7 +1016,11 @@ pub fn explain(status: u16, v: &Value, base: &str) -> String {
             (_, None) => format!("{base}/api/auth/login"),
         };
         let what = match pack {
-            Some("mod") => tr("hsauth.link_mod"),
+            Some("mod" | "modsuite" | "blockedterms" | "announce" | "channeltools") => {
+                tr("hsauth.link_mod")
+            }
+            Some("chatcolor") => tr("hsauth.link_color"),
+            Some("clips") => tr("hsauth.link_clips"),
             Some("chatsend") => tr("hsauth.link_chat"),
             Some("whispers") => tr("hsauth.link_whispers"),
             _ => tr("hsauth.link_account"),

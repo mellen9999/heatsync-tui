@@ -547,6 +547,22 @@ pub(crate) fn open_browser(url: &str) {
 }
 
 /// who is logged in and what each platform lets them do. never the token.
+/// what this login was not given, as the lines that say so (locale keys). a login from before
+/// the mod panel has `mod` and lacks `modpanel`: ban, timeout and delete work, the panel does not.
+fn scope_gaps(scopes: &[String]) -> Vec<&'static str> {
+    let has = |s: &str| scopes.iter().any(|x| x == s);
+    let mut gaps = Vec::new();
+    if !has("mod") {
+        gaps.push("cli.no_mod_tools");
+    } else if !has("modpanel") {
+        gaps.push("cli.no_mod_panel");
+    }
+    if !has("account") {
+        gaps.push("cli.no_account_tools");
+    }
+    gaps
+}
+
 fn print_me(me: &serde_json::Value, base: &str, link_hints: bool) {
     // the server's words reach the terminal: no control characters in them
     let s = |v: &serde_json::Value| v.as_str().map(clean);
@@ -559,11 +575,8 @@ fn print_me(me: &serde_json::Value, base: &str, link_hints: bool) {
         "  {}",
         trf("cli.login_can", &[("scopes", &scopes.join(", "))])
     );
-    if !scopes.iter().any(|x| x == "mod") {
-        println!("            {}", tr("cli.no_mod_tools"));
-    }
-    if !scopes.iter().any(|x| x == "account") {
-        println!("            {}", tr("cli.no_account_tools"));
+    for note in scope_gaps(&scopes) {
+        println!("            {}", tr(note));
     }
     if let Some(e) = s(&me["expires_at"]) {
         println!("  {}", trf("cli.renews", &[("date", &e)]));
@@ -1588,6 +1601,20 @@ mod tests {
             &mut |u| opened.push(u.to_string()),
         );
         (go, opened)
+    }
+
+    #[test]
+    fn status_says_what_a_login_lacks_and_an_old_mod_login_lacks_the_panel() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            scope_gaps(&v(&["chat"])),
+            ["cli.no_mod_tools", "cli.no_account_tools"]
+        );
+        assert_eq!(
+            scope_gaps(&v(&["chat", "mod", "account"])),
+            ["cli.no_mod_panel"]
+        );
+        assert!(scope_gaps(&v(&["chat", "mod", "modpanel", "account"])).is_empty());
     }
 
     #[test]

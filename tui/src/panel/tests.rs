@@ -864,3 +864,95 @@ fn m_opens_the_tools_from_the_chat_view() {
     assert_eq!(a.mode, crate::app::InputMode::Panel);
     assert!(shown(&mut a).contains("shield mode"));
 }
+
+/// wait for a clip's answer to land the way the main loop lands it.
+fn clipped(a: &mut App) -> String {
+    let t0 = Instant::now();
+    while !crate::panel::drain(a) && t0.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    a.status.clone().unwrap_or_default()
+}
+
+#[test]
+fn color_puts_the_name_or_hex_for_the_account_on_any_tab() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"success": true}))),
+        Ok((200, json!({"success": true}))),
+    ]);
+    let mut a = live(Platform::Kick, Some(&f));
+    assert_eq!(
+        typed(&mut a, "/color Orange Red"),
+        "chat colour is now orange_red"
+    );
+    assert_eq!(typed(&mut a, "/colour f80"), "chat colour is now #ff8800");
+    let s = seen(&f);
+    assert_eq!(s[0].0, "PUT");
+    assert!(s[0].1.ends_with("/api/cli/chat/color"));
+    assert_eq!(s[0].2, Some(json!({"color":"orange_red"})));
+    assert_eq!(s[1].2, Some(json!({"color":"#ff8800"})));
+}
+
+#[test]
+fn color_and_clip_word_their_refusals_in_plain_terms() {
+    let f = Fake::new(vec![
+        Ok((
+            409,
+            json!({"error":"x","relink_required":true,"platform":"twitch","scope_pack":"chatcolor"}),
+        )),
+        Ok((429, json!({"error":"rate limited"}))),
+        Ok((403, json!({"error_code":"scope_missing","scope":"chat"}))),
+        Ok((
+            400,
+            json!({"error":"turbo or prime needed for custom colours"}),
+        )),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    let t = typed(&mut a, "/color red");
+    assert!(
+        t.starts_with("allow chat colour on twitch first — open "),
+        "{t}"
+    );
+    assert_eq!(typed(&mut a, "/color red"), "too fast — wait a moment");
+    assert!(typed(&mut a, "/color red").contains("run `heatsync-tui login` again"));
+    assert_eq!(
+        typed(&mut a, "/color #123456"),
+        "turbo or prime needed for custom colours"
+    );
+}
+
+#[test]
+fn clip_posts_the_tabs_twitch_channel_and_says_where_the_link_went() {
+    let f = Fake::new(vec![Ok((
+        200,
+        json!({"success":true,"clip_id":"c1","edit_url":"https://clips.twitch.tv/c1/edit",
+            "clip_url":"https://clips.twitch.tv/c1"}),
+    ))]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    a.line.replace_range(0, 0, "/clip");
+    crate::input::send_focused(&mut a);
+    let said = clipped(&mut a);
+    assert_eq!(said, "clip made — link copied: https://clips.twitch.tv/c1");
+    let s = seen(&f);
+    assert_eq!(s[0].0, "POST");
+    assert!(s[0].1.ends_with("/api/cli/twitch/clip"));
+    assert_eq!(s[0].2, Some(json!({"channel":"room"})));
+    assert!(a.line.is_empty());
+}
+
+#[test]
+fn clip_is_twitch_only_and_never_trusts_a_link_that_is_not_https() {
+    let f = Fake::new(vec![Ok((
+        200,
+        json!({"success":true,"clip_url":"javascript:alert(1)"}),
+    ))]);
+    let mut k = live(Platform::Kick, Some(&f));
+    k.line.replace_range(0, 0, "/clip");
+    crate::input::send_focused(&mut k);
+    assert_eq!(k.status.as_deref(), Some("clips are twitch only"));
+    assert!(seen(&f).is_empty());
+    let mut a = live(Platform::Twitch, Some(&f));
+    a.line.replace_range(0, 0, "/clip");
+    crate::input::send_focused(&mut a);
+    assert_eq!(clipped(&mut a), "heatsync sent an odd answer — try again");
+}
