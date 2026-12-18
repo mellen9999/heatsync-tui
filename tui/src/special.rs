@@ -919,6 +919,7 @@ pub(crate) mod tests {
             rooms: RoomModes::new(),
             seen: Default::default(),
             paints: crate::paints::Paints::new(),
+            heat: crate::userheat::UserHeat::new(),
             pin_tx: channel().0,
             pin_rx: channel().1,
             preds: Default::default(),

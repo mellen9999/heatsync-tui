@@ -26,6 +26,7 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("flame", "flame"),
     ("first_glow", "firstChatterGlow"),
     ("platform_tags", "platformBadges"),
+    ("heat_bars", "heatBars"),
 ];
 
 /// a setting's value as the account and the file hold it: bool keys 0 off, 1 on; a key with words, the
@@ -65,7 +66,7 @@ pub(crate) fn word_of(key: &str, pick: Pick) -> &'static str {
 pub(crate) fn default_of(key: &str) -> Pick {
     Pick::from(matches!(
         key,
-        "personal_emotes" | "flame" | "first_glow" | "platform_tags"
+        "personal_emotes" | "flame" | "first_glow" | "platform_tags" | "heat_bars"
     ))
 }
 
@@ -184,6 +185,9 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             "platform_tags" => {
                 swap(&mut app.marks.platform, on);
             }
+            "heat_bars" => {
+                swap(&mut app.marks.bar, on);
+            }
             _ => continue,
         }
         app.special.acct.applied.insert(key, pick);
@@ -243,6 +247,7 @@ mod tests {
                 ("personal_emotes", 0),
                 ("flame", 0),
                 ("first_glow", 1),
+                ("heat_bars", 0),
             ]
         );
         assert!(read(&json!({"error": "x"})).is_empty());
@@ -334,14 +339,20 @@ mod tests {
         assert_eq!(a.marks, crate::layout::Marks::default());
         apply(
             &mut a,
-            vec![("flame", 0), ("first_glow", 0), ("platform_tags", 0)],
+            vec![
+                ("flame", 0),
+                ("first_glow", 0),
+                ("platform_tags", 0),
+                ("heat_bars", 0),
+            ],
         );
-        assert!(!a.marks.flame && !a.marks.first && !a.marks.platform);
+        assert!(!a.marks.flame && !a.marks.first && !a.marks.platform && !a.marks.bar);
         // back on the account's word: the file never held it, so nothing is written
         let mut c = cfg("");
         c.flame = false;
         c.first_glow = true;
         c.platform_tags = false;
+        c.heat_bars = false;
         for_disk(&a.special.acct, &mut c);
         assert_eq!(
             c.pinned,
