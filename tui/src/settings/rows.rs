@@ -74,6 +74,13 @@ pub(super) const ROWS: &[Row] = &[
     row("zebra", 0, Kind::Bool, "settings.d_zebra", None),
     row("readable", 0, Kind::Bool, "settings.d_readable", None),
     row(
+        "color",
+        0,
+        Kind::Words(&["auto", "never", "always"]),
+        "settings.d_color",
+        Some("settings.n_color"),
+    ),
+    row(
         "badges",
         0,
         Kind::Words(&["pictures", "letters"]),
@@ -229,6 +236,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "big_emote_lines" => onoff(app.big_lines),
         "zebra" => onoff(app.zebra),
         "readable" => onoff(crate::palette::readable()),
+        "color" => crate::colour::setting().as_str().into(),
         "badges" => if app.badges.on() {
             "pictures"
         } else {
@@ -296,6 +304,11 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "big_emote_lines" => app.big_lines = on,
         "zebra" => app.zebra = on,
         "readable" => crate::palette::set_readable(on),
+        "color" => {
+            if let Some(w) = crate::colour::When::parse(word) {
+                crate::colour::set_setting(w);
+            }
+        }
         "badges" => app.badges.set_on(word == "pictures"),
         "emotes" => crate::emote::switch::set_names(word == "names"),
         "personal_emotes" => app.personal.set_on(on),

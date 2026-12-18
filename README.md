@@ -108,6 +108,7 @@ heatsync-tui top                               # the busiest live channels, by t
 heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
 heatsync-tui login                             # pair this terminal with your heatsync account
 heatsync-tui --mock                            # offline demo: fake chat, no network
+heatsync-tui --color never                     # no colour at all, bold and reverse instead (NO_COLOR works too; `--color always` ignores it)
 ```
 
 your open channels and settings persist in `~/.config/heatsync/config` (windows: `%APPDATA%\heatsync\config`). it speaks the site's languages. like the site, it shows english until a language has been read over by a person, unless you pick one: `heatsync-tui lang` shows and sets it.
