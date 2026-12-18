@@ -58,6 +58,7 @@ mod kick;
 mod lang;
 mod layout;
 mod linkstyle;
+mod livepick;
 mod localfollow;
 mod localhide;
 mod mentions;
@@ -409,6 +410,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             sync: mutesync::pipe(),
             personal: personal::Hub::new(cfg.personal_emotes),
             tickets: Default::default(),
+            livepicks: Default::default(),
             emote_tx,
             emote_rx,
             hist_tx,
@@ -733,6 +735,7 @@ fn build_live(
         sync: mutesync::pipe(),
         personal: personal::Hub::new(personal),
         tickets: Default::default(),
+        livepicks: Default::default(),
         emote_tx,
         emote_rx,
         hist_tx,

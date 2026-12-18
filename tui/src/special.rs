@@ -875,6 +875,7 @@ pub(crate) mod tests {
             sync: crate::mutesync::pipe(),
             personal: Default::default(),
             tickets: Default::default(),
+            livepicks: Default::default(),
             streams: StreamEvents::new(),
             rooms: RoomModes::new(),
             seen: Default::default(),

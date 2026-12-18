@@ -2065,3 +2065,120 @@ fn a_backlog_is_the_rooms_lines_as_replays_and_nothing_else() {
         json!({"type":"irc:resume","channel":"xqc","since":5})
     );
 }
+
+const XMAS: &str = "01FNXTBTSR0001BCZZ99DVHQN2";
+
+fn refs_of(raw: &str) -> Vec<emote::Emote> {
+    match parse(raw) {
+        Event::Refs { emotes, .. } => emotes,
+        e => panic!("expected refs, got {e:?}"),
+    }
+}
+
+// the picks a heatsync send was filed with, told to the room by the message id of the line: a third-party
+// picture is made here from its provider and id, never fetched from what the frame says
+#[test]
+fn chat_refs_are_the_lines_picks_with_pictures_made_from_their_ids() {
+    let raw = format!(
+        r##"{{"type":"chat:refs","platform":"twitch","channel":"NL_Kripp","messageId":"m-1","refs":{{
+        "YEPPERS":{{"p":"7tv","id":"{XMAS}","z":true,"a":true,"url":"https://evil.example/x.png"}}}}}}"##
+    );
+    let Event::Refs {
+        platform,
+        channel,
+        id,
+        emotes,
+    } = parse(&raw)
+    else {
+        panic!("refs")
+    };
+    assert_eq!(
+        (platform, channel.as_str(), id.as_str()),
+        (Platform::Twitch, "nl_kripp", "m-1")
+    );
+    let e = &emotes[0];
+    assert_eq!(e.url, format!("https://cdn.7tv.app/emote/{XMAS}/1x.webp"));
+    assert_eq!(
+        (e.kind, e.zero_width, e.animated, e.id.as_str()),
+        (emote::RefKind::Pick, true, true, XMAS)
+    );
+}
+
+#[test]
+fn a_taken_down_or_flagged_pick_is_a_plain_word_and_a_bad_one_is_nothing() {
+    let e = refs_of(
+        r##"{"type":"chat:refs","platform":"kick","channel":"k","messageId":"1","refs":{
+        "Gone":{"p":"hs","id":"9","gone":true},
+        "Spicy":{"p":"7tv","id":"01FNXTBTSR0001BCZZ99DVHQN2","cw_cats":["nsfw"]},
+        "BadId":{"p":"7tv","id":"../../x"},
+        "Odd":{"p":"tiktok","id":"1"},
+        "bad name":{"p":"7tv","id":"01FNXTBTSR0001BCZZ99DVHQN2"},
+        "Mine":{"p":"hs","id":"h1","url":"https://heatsync.org/uploads/a.webp"},
+        "Theirs":{"p":"hs","id":"h2","url":"https://evil.example/uploads/a.webp"}}}"##,
+    );
+    let kinds: Vec<_> = e.iter().map(|e| (e.name.as_str(), e.kind)).collect();
+    assert!(kinds.contains(&("Gone", emote::RefKind::Gone)));
+    assert!(kinds.contains(&("Spicy", emote::RefKind::Gone)));
+    assert!(kinds.contains(&("Mine", emote::RefKind::Pick)));
+    assert_eq!(
+        e.len(),
+        3,
+        "the bad id, provider, name and host are dropped: {kinds:?}"
+    );
+    for raw in [
+        r#"{"type":"chat:refs","platform":"mixer","channel":"c","messageId":"1","refs":{"A1":{"p":"7tv","id":"x"}}}"#,
+        r#"{"type":"chat:refs","platform":"twitch","channel":"","messageId":"1","refs":{}}"#,
+        r#"{"type":"chat:refs","platform":"twitch","channel":"c","refs":{}}"#,
+        r#"{"type":"chat:refs","platform":"twitch","channel":"c","messageId":"1","refs":{}}"#,
+        r#"{"type":"chat:refs","platform":"twitch","channel":"c","messageId":"1","refs":"x"}"#,
+    ] {
+        assert_eq!(parse(raw), Event::Ignore, "{raw}");
+    }
+}
+
+#[test]
+fn a_senders_broadcast_word_is_their_pick_if_its_picture_is_clean_and_on_an_emote_host() {
+    let ok = format!(
+        r##"{{"type":"emote:broadcast","username":"Bob","emoteName":"KEKW","emoteData":{{
+        "url":"https://cdn.7tv.app/emote/{XMAS}/2x.webp","provider":"7tv","animated":true,"nsfw":false}}}}"##
+    );
+    let Event::SenderPick { login, pick } = parse(&ok) else {
+        panic!("a pick")
+    };
+    assert_eq!((login.as_str(), pick.name.as_str()), ("bob", "KEKW"));
+    assert_eq!(pick.kind, emote::RefKind::Pick);
+    assert!(pick.animated);
+    for bad in [
+        r#"{"type":"emote:broadcast","username":"bob","emoteName":"KEKW","emoteData":{"url":"https://cdn.7tv.app/emote/a/1x.webp","nsfw":true}}"#,
+        r#"{"type":"emote:broadcast","username":"bob","emoteName":"KEKW","emoteData":{"url":"https://cdn.7tv.app/emote/a/1x.webp","cw_cats":["gore"]}}"#,
+        r#"{"type":"emote:broadcast","username":"bob","emoteName":"KEKW","emoteData":{"url":"https://evil.example/a.png"}}"#,
+        r#"{"type":"emote:broadcast","username":"bob","emoteName":"KEKW","emoteData":{"url":"https://cdn.7tv.app.evil.example/a.png"}}"#,
+        r#"{"type":"emote:broadcast","username":"bob","emoteName":"KEKW","emoteData":{"url":"https://user@cdn.7tv.app/a.png"}}"#,
+        r#"{"type":"emote:broadcast","username":"bob","emoteName":"a b","emoteData":{"url":"https://cdn.7tv.app/emote/a/1x.webp"}}"#,
+        r#"{"type":"emote:broadcast","username":"","emoteName":"KEKW","emoteData":{"url":"https://cdn.7tv.app/emote/a/1x.webp"}}"#,
+        r#"{"type":"emote:broadcast","username":"bob","emoteName":"KEKW"}"#,
+    ] {
+        assert_eq!(parse(bad), Event::Ignore, "{bad}");
+    }
+}
+
+// an emote unblocked on another device, or the account's blocks cleared, tell this one
+#[test]
+fn an_unblock_or_a_clear_on_another_device_is_read() {
+    assert_eq!(
+        parse(r#"{"type":"emote:unblocked","hash":"01FNXTBTSR0001BCZZ99DVHQN2"}"#),
+        Event::EmoteUnblocked("01FNXTBTSR0001BCZZ99DVHQN2".into())
+    );
+    assert_eq!(
+        parse(r#"{"type":"emote:blocks-cleared"}"#),
+        Event::EmoteBlocksCleared
+    );
+    for bad in [
+        r#"{"type":"emote:unblocked"}"#,
+        r#"{"type":"emote:unblocked","hash":""}"#,
+        r#"{"type":"emote:unblocked","hash":"a\nb"}"#,
+        r#"{"type":"emote:unblocked","hash":7}"#,
+    ] {
+        assert_eq!(parse(bad), Event::Ignore, "{bad}");
+    }
+}

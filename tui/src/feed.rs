@@ -422,6 +422,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         paints,
         personal,
         tickets,
+        livepicks,
         seen,
         big_lines,
         zebra,
@@ -454,6 +455,16 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     let refs = personal.attach(l.platform, l.uid.as_deref(), &l.content, refs);
     // the picks a signed-out heatsync sender filed for it, once known
     let refs = tickets.attach(l.extra.ticket, refs, std::time::Instant::now());
+    // what the sender's app told the room it picked, for this line or for their next word
+    let refs = livepicks.born(
+        l.platform,
+        &l.channel,
+        l.id.as_deref(),
+        &l.user,
+        &l.content,
+        refs,
+        std::time::Instant::now(),
+    );
     // and the sender of a line the server knew the ticket of wears the heatsync mark
     if let Some(u) = l.uid.as_deref().filter(|_| tickets.vouches(l.extra.ticket)) {
         paints.vouch(u);
@@ -694,6 +705,13 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 }
             }
             ChatEvent::Me(id) => app.special.my_id = Some(id),
+            ChatEvent::Refs {
+                platform,
+                channel,
+                id,
+                emotes,
+            } => crate::livepick::refs(app, platform, &channel, &id, emotes),
+            ChatEvent::SenderPick { login, pick } => crate::livepick::sender(app, &login, pick),
             ev @ (ChatEvent::Special(_)
             | ChatEvent::Echo(_)
             | ChatEvent::DmMessage { .. }
@@ -706,6 +724,8 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::Inventory => crate::emotesync::inventory_changed(app),
             ChatEvent::SettingsPatch(keys) => special::settings_patched(app, &keys),
             ChatEvent::EmoteBlocked => crate::blocks::pushed(app),
+            ChatEvent::EmoteUnblocked(key) => crate::blocks::unblocked(&key),
+            ChatEvent::EmoteBlocksCleared => crate::blocks::cleared(),
             ChatEvent::Warned(why) => special::warned(app, &why),
             ChatEvent::Mute(m) => crate::mutesync::pushed(app, m),
             ChatEvent::EmoteChanged { keys, username } => {
@@ -1051,6 +1071,132 @@ mod tests {
 
     const KICK_TAB: usize = 1;
     const YT_TAB: usize = 2;
+
+    // an emote unblocked on the site (or the account's blocks cleared) stops being hidden here: before this
+    // the union saved in the config only ever grew
+    #[test]
+    fn an_unblock_or_a_clear_on_another_device_lifts_the_block_here() {
+        let (mut a, tx) = live();
+        let acct = |n: u32| format!("ztest-feed-acct-{n}");
+        heatsync_core::block::merge_keys([acct(1), acct(2)]);
+        assert!(heatsync_core::block::list()
+            .iter()
+            .any(|(k, _)| *k == acct(1)));
+        frame(
+            &mut a,
+            &tx,
+            &format!(r#"{{"type":"emote:unblocked","hash":"{}"}}"#, acct(1)),
+        );
+        let held = |k: String| heatsync_core::block::list().iter().any(|(h, _)| *h == k);
+        assert!(!held(acct(1)) && held(acct(2)), "only the key named goes");
+        frame(&mut a, &tx, r#"{"type":"emote:blocks-cleared"}"#);
+        assert!(!held(acct(2)), "what only the account named goes");
+    }
+
+    const XMAS: &str = "01FNXTBTSR0001BCZZ99DVHQN2";
+
+    fn twitch_line(id: &str, user: &str, text: &str, at_ms: u64) -> String {
+        format!(
+            r#"{{"type":"irc:message","channel":"xqc","message":{{"type":"privmsg","id":"{id}","username":"{user}","content":"{text}","timestamp":{at_ms}}}}}"#
+        )
+    }
+
+    fn refs_frame(room: &str, id: &str) -> String {
+        format!(
+            r#"{{"type":"chat:refs","platform":"twitch","channel":"{room}","messageId":"{id}","refs":{{"YEPPERS":{{"p":"7tv","id":"{XMAS}"}}}}}}"#
+        )
+    }
+
+    fn picture_of_word(a: &App, tab: usize, id: &str) -> Option<String> {
+        let m = a.channels[tab]
+            .messages
+            .iter()
+            .find(|m| m.id.as_deref() == Some(id))?;
+        m.refs().get("YEPPERS").map(|e| e.url.clone())
+    }
+
+    // a heatsync sender's pick is told to the room by the line's message id, on its own socket: it may come
+    // after the line (the line is changed) or before it (the pick waits), and it is the line's own, never
+    // another line's, another room's or the room's emote of that word
+    #[test]
+    fn a_senders_pick_told_to_the_room_reaches_the_line_in_either_order() {
+        let (mut a, tx) = live();
+        let now = crate::clock::now_ms().unsigned_abs();
+        frame(&mut a, &tx, &twitch_line("m1", "amy", "hi YEPPERS", now));
+        assert_eq!(picture_of_word(&a, 0, "m1"), None);
+        frame(&mut a, &tx, &refs_frame("XQC", "m1"));
+        assert_eq!(
+            picture_of_word(&a, 0, "m1").as_deref(),
+            Some(&format!("https://cdn.7tv.app/emote/{XMAS}/1x.webp")[..]),
+            "the line already on screen takes the pick"
+        );
+        // told first: it waits for its line
+        frame(&mut a, &tx, &refs_frame("xqc", "m2"));
+        frame(&mut a, &tx, &twitch_line("m2", "bob", "YEPPERS", now));
+        frame(&mut a, &tx, &twitch_line("m3", "bob", "YEPPERS", now));
+        assert!(picture_of_word(&a, 0, "m2").is_some());
+        assert_eq!(
+            picture_of_word(&a, 0, "m3"),
+            None,
+            "the next line is its own"
+        );
+        // a room no tab holds is never kept
+        frame(&mut a, &tx, &refs_frame("nobody", "m9"));
+        assert_eq!(a.livepicks.lines(), 2, "only the rooms here are kept");
+    }
+
+    // `emote:broadcast` names no line, only who said the word: it dresses their line of the last moments
+    // that holds the word, else waits for their next; the same word of anyone else, or in a line that
+    // does not hold it, is left alone
+    #[test]
+    fn a_senders_broadcast_word_dresses_their_own_lines_only() {
+        let (mut a, tx) = live();
+        let now = crate::clock::now_ms().unsigned_abs();
+        let said = |who: &str| {
+            format!(
+                r##"{{"type":"emote:broadcast","username":"{who}","emoteName":"YEPPERS","emoteData":{{
+                "url":"https://cdn.7tv.app/emote/{XMAS}/1x.webp","provider":"7tv"}}}}"##
+            )
+        };
+        frame(&mut a, &tx, &twitch_line("a1", "amy", "YEPPERS", now));
+        frame(&mut a, &tx, &twitch_line("b1", "bob", "no word here", now));
+        frame(
+            &mut a,
+            &tx,
+            &twitch_line("c1", "cy", "YEPPERS", now - 60_000),
+        );
+        frame(&mut a, &tx, &said("Amy"));
+        assert!(
+            picture_of_word(&a, 0, "a1").is_some(),
+            "their line on screen"
+        );
+        assert_eq!(picture_of_word(&a, 0, "b1"), None);
+        assert_eq!(
+            picture_of_word(&a, 0, "c1"),
+            None,
+            "too old, and not theirs"
+        );
+        // told before the line: it waits for the next line of theirs that names the word
+        frame(&mut a, &tx, &said("bob"));
+        assert_eq!(
+            picture_of_word(&a, 0, "b1"),
+            None,
+            "that line has no such word"
+        );
+        frame(&mut a, &tx, &twitch_line("b2", "Bob", "so YEPPERS", now));
+        assert!(picture_of_word(&a, 0, "b2").is_some());
+        frame(&mut a, &tx, &twitch_line("b3", "bob", "YEPPERS", now));
+        assert_eq!(
+            picture_of_word(&a, 0, "b3"),
+            None,
+            "one told word is one send"
+        );
+        // your own word is never taken from the room
+        a.me.push("me".into());
+        frame(&mut a, &tx, &said("me"));
+        frame(&mut a, &tx, &twitch_line("e1", "me", "YEPPERS", now));
+        assert_eq!(picture_of_word(&a, 0, "e1"), None);
+    }
 
     #[test]
     fn a_line_with_a_known_ticket_draws_its_senders_picks() {

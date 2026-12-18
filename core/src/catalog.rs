@@ -49,7 +49,7 @@ pub fn query(word: &str) -> Option<String> {
 }
 
 /// the ext's `NAME_RE`, for what a third party hands us as an emote name.
-fn clean_name(n: &str) -> bool {
+pub(crate) fn clean_name(n: &str) -> bool {
     (MIN_NAME..=MAX_NAME).contains(&n.len())
         && n.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_:-()".contains(&b))
@@ -58,7 +58,7 @@ fn clean_name(n: &str) -> bool {
 /// the picture's address for a provider's id, or `None` when the id is not in that provider's shape
 /// (the server's own `ID_RE`). `given` is the answer's address: read only for which of ffz's own files
 /// it names (its still or its moving copy, and the size), and only when it is that emote's on ffz's cdn.
-fn address(provider: &str, id: &str, given: &str) -> Option<String> {
+pub(crate) fn address(provider: &str, id: &str, given: &str) -> Option<String> {
     let all = |ok: fn(&u8) -> bool| id.bytes().all(|b| ok(&b));
     let hex = |b: &u8| b.is_ascii_hexdigit();
     match provider {
