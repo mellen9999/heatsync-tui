@@ -31,6 +31,7 @@ pub mod events;
 pub mod favorites;
 pub mod feedact;
 pub mod filter;
+pub mod followimport;
 pub mod heat;
 pub mod hsbadge;
 pub mod i18n;

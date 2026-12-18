@@ -18,6 +18,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("alt+1-9", "keys.jump"),
     ("i", "keys.say"),
     ("o", "keys.pick"),
+    ("o *", "keys.follows_all"),
     ("x", "keys.close"),
     ("U", "keys.whispersread"),
     ("m", "keys.manage"),
@@ -251,6 +252,9 @@ mod tests {
                         in_the_cursor(part.chars().next().unwrap()).1.as_deref()
                             == Some(tr("feedact.only_feed"))
                     }
+                    // `o *`: the star is the `o` list's key, not the chat view's
+                    "*" => include_str!("./picker.rs")
+                        .contains("KeyCode::Char('*') if !typing => Action::OpenFollows"),
                     "pgup" => include_str!("./input/mod.rs").contains("KeyCode::PageUp =>"),
                     "pgdn" => include_str!("./input/mod.rs").contains("KeyCode::PageDown =>"),
                     p if p.starts_with("ctrl+") => handled.contains(&p.chars().last().unwrap()),

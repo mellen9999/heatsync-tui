@@ -339,7 +339,16 @@ pub fn demo() -> Fetched {
         ls("xqc", "twitch", 9100, "games", "the demo list is fixed"),
         ls("mockkicker", "kick", 3300, "irl", "offline demo"),
     ];
-    assemble(Some(top), Some((vec!["xqc".into()], Vec::new())), None)
+    // two people you follow, live, so `*` has something to open in the demo too
+    let following = vec![
+        ls("mockfriend", "twitch", 800, "art", "a demo follow"),
+        ls("mockpal", "kick", 200, "music", "another demo follow"),
+    ];
+    assemble(
+        Some(top),
+        Some((vec!["xqc".into()], Vec::new())),
+        Some(following),
+    )
 }
 
 /// the three answers → one ordered list: following, your channels, top live.
@@ -439,6 +448,8 @@ pub enum Action {
     Join(String, Vec<String>),
     /// add as a merged sub of the current tab.
     Merge(String),
+    /// open every live follow not open yet (`*`): the following rows, whatever the filter shows.
+    OpenFollows(Vec<Entry>),
 }
 
 #[derive(Default)]
@@ -483,6 +494,16 @@ impl Picker {
             .into_iter()
             .flat_map(|s| all.iter().filter(move |e| e.section == s))
             .filter(hit)
+            .collect()
+    }
+
+    /// the live follows of the list, in the server's order.
+    pub fn follows(&self) -> Vec<Entry> {
+        self.fetched
+            .iter()
+            .flat_map(|f| &f.entries)
+            .filter(|e| e.section == Section::Following)
+            .cloned()
             .collect()
     }
 
@@ -542,6 +563,8 @@ impl Picker {
             KeyCode::Tab => self.step(1),
             KeyCode::BackTab => self.step(-1),
             KeyCode::Char('+') if !typing => self.selected().map_or(Action::None, Action::Merge),
+            // `*` is in no channel's name: on an empty filter it opens the live follows
+            KeyCode::Char('*') if !typing => Action::OpenFollows(self.follows()),
             KeyCode::Backspace => {
                 self.filter.pop();
                 self.cursor = 0;

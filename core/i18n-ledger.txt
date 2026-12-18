@@ -170,6 +170,7 @@ draw.h_delete	67c2444a	39f4c0e9
 draw.h_edit	5be7d591	0109095e
 draw.h_emote	65eea2ce	4d51dfc4
 draw.h_filter	c7e16877	26cad514
+draw.h_follows	e7aa2317	bacfdfee
 draw.h_join	c922bc79	b48d5703
 draw.h_keys	f94a08cd	e3f6dab6
 draw.h_live	07f017af	398e9b15
@@ -513,6 +514,7 @@ keys.find	bdf4d593	6b4ef0a3
 keys.findmod	4c617c54	09375b46
 keys.findnext	78d383b2	8c3fb70d
 keys.flash	c2f780a6	2afcddf4
+keys.follows_all	b8f1cb99	c4fdbecb
 keys.half	62724f83	cfe9d875
 keys.hide_events	dc646875	95e8d7a3
 keys.jump	01eb9ab0	48414a86
@@ -742,6 +744,11 @@ people.usage_mute	1c5a8330	be05869c
 people.usage_noping	3803ea1e	74077e78
 people.usage_user	168d27ee	c06ace0e
 picker.following	9720d998	6a6bf258
+picker.follows_all_open	354369af	b38aba73
+picker.follows_full	c3255aeb	fb8e8c89
+picker.follows_none	fb31729b	e2fdbe7d
+picker.follows_opened	04ae674c	be108e44
+picker.follows_some	2534aa17	191f17d6
 picker.live	07f017af	398e9b15
 picker.load_failed	f9b92331	591d3569
 picker.loading	66612421	b998e2cc

@@ -1364,10 +1364,14 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             hint("↑↓", "draw.h_move"),
             hint("enter", "draw.h_join"),
             hint("+", "draw.h_merge"),
-            hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);
         }
+        // the live follows the list holds open with one key
+        if app.picker.as_ref().is_some_and(|p| !p.follows().is_empty()) {
+            spans.extend(hint("*", "draw.h_follows"));
+        }
+        spans.extend(hint("esc", "draw.h_close"));
         put(f, area, spans);
         return;
     }

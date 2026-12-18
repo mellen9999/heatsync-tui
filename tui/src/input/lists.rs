@@ -155,6 +155,11 @@ pub(super) fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
             app.mode = InputMode::Normal;
             crate::openchan::open_row(app, &spec, &also);
         }
+        picker::Action::OpenFollows(rows) => {
+            app.picker = None;
+            app.mode = InputMode::Normal;
+            crate::openchan::open_follows(app, &rows);
+        }
         picker::Action::Merge(spec) => {
             app.picker = None;
             app.mode = InputMode::Normal;

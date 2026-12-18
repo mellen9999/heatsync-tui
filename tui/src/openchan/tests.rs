@@ -204,3 +204,99 @@ fn a_twitch_row_still_matches_by_its_login_only() {
     press(&mut a, KeyCode::Enter);
     assert_eq!((a.channels.len(), a.focus), (2, 0));
 }
+
+/// the demo's `o` list, its live follows (mockfriend on twitch, mockpal on kick) and all.
+fn list_open(a: &mut App) {
+    press(a, KeyCode::Char('o'));
+    assert_eq!(a.mode, crate::app::InputMode::Pick);
+    a.picker = Some(crate::picker::Picker::new(
+        Some(crate::picker::demo()),
+        false,
+    ));
+}
+
+fn foot(a: &App) -> String {
+    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 3)).unwrap();
+    t.draw(|f| crate::draw::ui(f, a)).unwrap();
+    (0..120)
+        .map(|x| t.backend().buffer()[(x, 2)].symbol().to_string())
+        .collect()
+}
+
+#[test]
+fn star_in_the_list_opens_every_live_follow_busiest_first_and_says_how_many() {
+    let mut a = app();
+    list_open(&mut a);
+    assert!(foot(&a).contains("* open live follows"), "{}", foot(&a));
+    press(&mut a, KeyCode::Char('*'));
+    assert_eq!(a.mode, crate::app::InputMode::Normal);
+    let names: Vec<_> = a
+        .channels
+        .iter()
+        .map(|c| (c.platform, c.name.clone()))
+        .collect();
+    assert_eq!(names.len(), 4);
+    assert!(names.contains(&(Platform::Twitch, "mockfriend".into())));
+    assert!(names.contains(&(Platform::Kick, "mockpal".into())));
+    assert_eq!(
+        a.channels[a.focus].name, "mockfriend",
+        "the busiest in front"
+    );
+    assert_eq!(a.status.as_deref(), Some("live follows opened: 2"));
+    // again: nothing new to open
+    list_open(&mut a);
+    press(&mut a, KeyCode::Char('*'));
+    assert_eq!(a.channels.len(), 4);
+    assert_eq!(
+        a.status.as_deref(),
+        Some("every live follow is already open")
+    );
+}
+
+#[test]
+fn the_tabs_stop_at_ten_and_a_typed_star_is_only_a_letter() {
+    let mut a = app();
+    for n in ["a1", "a2", "a3", "a4", "a5", "a6", "a7"] {
+        open(&mut a, n);
+    }
+    // 9 channel tabs: room for one, the busiest
+    list_open(&mut a);
+    press(&mut a, KeyCode::Char('*'));
+    assert_eq!(a.channels.len(), 10);
+    assert_eq!(a.channels[9].name, "mockfriend");
+    assert_eq!(
+        a.status.as_deref(),
+        Some("live follows opened: 1 · 1 did not fit (10 tabs at most)")
+    );
+    list_open(&mut a);
+    press(&mut a, KeyCode::Char('*'));
+    assert_eq!(a.channels.len(), 10);
+    assert_eq!(
+        a.status.as_deref(),
+        Some("no room: 10 channel tabs are open · x closes one")
+    );
+    // a filter being typed takes `*` as a letter, and nothing opens
+    let mut b = app();
+    list_open(&mut b);
+    press(&mut b, KeyCode::Char('m'));
+    press(&mut b, KeyCode::Char('*'));
+    assert_eq!(b.picker.as_ref().unwrap().filter, "m*");
+    assert_eq!(b.channels.len(), 2);
+}
+
+#[test]
+fn a_list_with_no_follows_says_how_to_get_them_and_shows_no_star() {
+    let mut a = app();
+    press(&mut a, KeyCode::Char('o'));
+    let mut f = crate::picker::demo();
+    f.entries
+        .retain(|e| e.section != crate::picker::Section::Following);
+    a.picker = Some(crate::picker::Picker::new(Some(f), false));
+    assert!(!foot(&a).contains("* open"), "{}", foot(&a));
+    press(&mut a, KeyCode::Char('*'));
+    assert_eq!(a.channels.len(), 2);
+    assert_eq!(
+        a.status.as_deref(),
+        Some(heatsync_core::i18n::tr("picker.follows_none"))
+    );
+}
