@@ -1636,6 +1636,51 @@ pub fn emotes_in(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Emote> {
     out
 }
 
+/// an emoji with the emoji laid on it (`🔥 🌐0`: the globe on the fire), as the row stacks them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EmojiStack {
+    pub base: String,
+    pub over: Vec<String>,
+}
+
+/// the emoji stacks of a line: an emoji with `0` overlays glued after emoji that follow it, in order. an
+/// overlay with no emoji before it is drawn inline as an emoji and makes no stack, and a base is an emoji
+/// only (an emote's overlay is a [`Stack`]'s layer). the row draws a stack as the pair side by side.
+pub fn emoji_stacks(content: &str) -> Vec<EmojiStack> {
+    let mut out: Vec<EmojiStack> = Vec::new();
+    // the base the next overlay lands on
+    let mut cur: Option<EmojiStack> = None;
+    let mut flush = |cur: &mut Option<EmojiStack>| {
+        if let Some(s) = cur.take().filter(|s| !s.over.is_empty()) {
+            out.push(s);
+        }
+    };
+    for w in content.split_whitespace() {
+        if let Some(e) = crate::only::emoji_overlay(w) {
+            match cur.as_mut() {
+                Some(s) => s.over.push(e.to_string()),
+                // a lone overlay is the base of the next
+                None => {
+                    cur = Some(EmojiStack {
+                        base: e.to_string(),
+                        over: Vec::new(),
+                    })
+                }
+            }
+        } else if crate::only::emoji_run(w).is_some() {
+            flush(&mut cur);
+            cur = Some(EmojiStack {
+                base: w.to_string(),
+                over: Vec::new(),
+            });
+        } else {
+            flush(&mut cur);
+        }
+    }
+    flush(&mut cur);
+    out
+}
+
 /// parse message text into text + emote-stack segments, the way the
 /// extension's overlay draws a line:
 ///   - zero-width emotes overlay the preceding base (`GAMBA notL`), and so does
@@ -1719,7 +1764,12 @@ pub fn segments_fold(content: &str, set: &EmoteSet, refs: &EmoteSet, fold: bool)
         }
         text.push_str(w);
     };
+    // the last word drawn was an emoji: a `0` overlay after it lays on it
+    let mut on_emoji = false;
     for (i, (read, &word)) in reads.iter().zip(&words).enumerate() {
+        if !matches!(read, Read::Emoji) {
+            on_emoji = false;
+        }
         let r = match read {
             // a bound modifier changed its emote: it is not on the line
             Read::Mod(..) if to[i].is_some() => continue,
@@ -1728,9 +1778,16 @@ pub fn segments_fold(content: &str, set: &EmoteSet, refs: &EmoteSet, fold: bool)
                 push_text(&mut text, word);
                 continue;
             }
-            // an emoji with a 0 glued after it is drawn as the emoji (the overlay marker is not a word)
+            // an emoji with a 0 glued after it is drawn as the emoji (the overlay marker is not a word); on
+            // an emoji base it sits against it, for a cell can hold one glyph and the pair reads as laid on
             Read::Emoji => {
-                push_text(&mut text, crate::only::emoji_overlay(word).unwrap_or(word));
+                let over = crate::only::emoji_overlay(word);
+                if over.is_some() && on_emoji && !text.is_empty() {
+                    text.push_str(over.unwrap_or(word));
+                } else {
+                    push_text(&mut text, over.unwrap_or(word));
+                }
+                on_emoji = true;
                 continue;
             }
         };
@@ -2851,6 +2908,41 @@ mod tests {
         );
         assert_eq!(show("\u{1F310}\u{1F525}0"), "'\u{1F310}\u{1F525}0'");
         assert_eq!(show("10"), "'10'");
+    }
+
+    #[test]
+    fn an_emoji_laid_on_an_emoji_is_one_stack_drawn_side_by_side() {
+        let st = |b: &str, o: &[&str]| EmojiStack {
+            base: b.into(),
+            over: o.iter().map(|x| x.to_string()).collect(),
+        };
+        // the globe on the fire: no 0 in the row, the pair against each other
+        assert_eq!(show("\u{1F525} \u{1F310}0"), "'\u{1F525}\u{1F310}'");
+        assert_eq!(
+            emoji_stacks("\u{1F525} \u{1F310}0"),
+            [st("\u{1F525}", &["\u{1F310}"])]
+        );
+        // several overlays, and a lone overlay as the base of the next
+        assert_eq!(
+            emoji_stacks("\u{1F525} \u{1F310}0 \u{2B50}0"),
+            [st("\u{1F525}", &["\u{1F310}", "\u{2B50}"])]
+        );
+        assert_eq!(
+            emoji_stacks("\u{1F310}0 \u{2B50}0"),
+            [st("\u{1F310}", &["\u{2B50}"])]
+        );
+        // a word between, a lone overlay, a plain emoji: no stack
+        for line in [
+            "\u{1F310}0",
+            "\u{1F525} hi \u{1F310}0",
+            "\u{1F525} \u{1F310}",
+            "hi",
+        ] {
+            assert!(emoji_stacks(line).is_empty(), "{line}");
+        }
+        // a space is kept where the overlay does not lie on an emoji
+        assert_eq!(show("hi \u{1F310}0"), "'hi \u{1F310}'");
+        assert_eq!(show("\u{1F525} hi \u{1F310}0"), "'\u{1F525} hi \u{1F310}'");
     }
 
     #[test]

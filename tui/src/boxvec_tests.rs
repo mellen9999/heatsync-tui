@@ -28,10 +28,8 @@ fn mine(id: &str) -> Mine {
         "held-overlay-tab"
         | "tab-through-zero-name"
         | "keycap-not-overlay"
-        | "lone-emoji-overlay" => Mine::Run,
-        "emoji-overlay-stack" => Mine::Gap(
-            "a row of text cells draws `🔥 🌐0` as typed: an emoji with a 0 after it is not stacked",
-        ),
+        | "lone-emoji-overlay"
+        | "emoji-overlay-stack" => Mine::Run,
         "catalog-only-base" => Mine::Gap(
             "tab asks heatsync's emote search for `name0`, never for its base `name`, so the base is no pick and the 0 stacks on nothing",
         ),
@@ -104,13 +102,21 @@ fn answer_searches(a: &mut App, catalog: &[String]) {
     }
 }
 
-/// the stacks of the sent line as the file counts them: one entry per drawn stack, its pictures.
-fn stacks_of(segs: &[Segment]) -> Vec<(Option<String>, usize)> {
+/// one stack as the file counts it: the emoji it stands on (none on an emote), its pictures, the emoji over it.
+type Stack = (Option<String>, usize, Vec<String>);
+
+/// the stacks of the sent line as the file counts them: the emote stacks, then the emoji ones.
+fn stacks_of(line: &str, segs: &[Segment]) -> Vec<Stack> {
     segs.iter()
         .filter_map(|g| match g {
-            Segment::Stack(st) => Some((None, st.layers.len())),
+            Segment::Stack(st) => Some((None, st.layers.len(), Vec::new())),
             Segment::Text(_) => None,
         })
+        .chain(
+            heatsync_core::emote::emoji_stacks(line)
+                .into_iter()
+                .map(|s| (Some(s.base), 0, s.over)),
+        )
         .collect()
 }
 
@@ -186,7 +192,7 @@ fn run(c: &Value) -> Result<(), String> {
     let refs = EmoteSet::from_list(a.picks.sent(line));
     let room = a.emotes[0].clone();
     let segs = heatsync_core::emote::segments_with(line, &room, &refs);
-    let want: Vec<(Option<String>, usize)> = sent["stacks"]
+    let want: Vec<Stack> = sent["stacks"]
         .as_array()
         .unwrap()
         .iter()
@@ -194,13 +200,14 @@ fn run(c: &Value) -> Result<(), String> {
             (
                 s["emoji"].as_str().map(str::to_string),
                 s["pics"].as_u64().unwrap() as usize,
+                strs(&s["over"]),
             )
         })
         .collect();
-    if stacks_of(&segs) != want {
+    if stacks_of(line, &segs) != want {
         return Err(format!(
             "the row draws {:?}, the file says {want:?}",
-            stacks_of(&segs)
+            stacks_of(line, &segs)
         ));
     }
     // a line that holds no emote shows its words: the 0 after a lone emoji goes, a keycap stays
@@ -260,7 +267,7 @@ fn every_box_case_comes_out_as_the_site_says_or_is_a_gap_that_still_is_one() {
     }
     assert_eq!(
         (ran, gaps, nas),
-        (4, 2, 5),
+        (5, 1, 5),
         "a case was added or moved: say what the terminal does with it"
     );
 }
