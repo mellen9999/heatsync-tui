@@ -579,8 +579,6 @@ fn the_user_cards_action_words_are_bold_in_the_maps_colour() {
 /// `plain` is an ordinary hint.
 fn action_words_wear_the_map(mode: InputMode, acts: &[(&str, &str, &str)], plain: &[(&str, &str)]) {
     use ratatui::style::{Color, Modifier};
-    let map: serde_json::Value =
-        serde_json::from_str(include_str!("../../core/tests/menu-actions.vectors.json")).unwrap();
     let mut a = app();
     a.mode = mode;
     let mut t = Terminal::new(TestBackend::new(200, 1)).unwrap();
@@ -596,10 +594,11 @@ fn action_words_wear_the_map(mode: InputMode, acts: &[(&str, &str, &str)], plain
         (row[..byte].chars().count() + key.chars().count() + 1) as u16
     };
     for &(key, label, id) in acts {
-        let kind = map["actions"][id]
-            .as_str()
+        // the map is core's to hold: its own test pins this port to the file, and this crate is
+        // published on its own, so it reads nothing outside itself
+        let kind = heatsync_core::menuact::kind(id)
             .unwrap_or_else(|| panic!("{id} is not an action of the map"));
-        let want = match map["kinds"][kind].as_str().expect("the kind's slot") {
+        let want = match kind.slot() {
             "blue" => Color::Blue,
             "magenta" => Color::Magenta,
             "green" => Color::Green,
@@ -610,7 +609,7 @@ fn action_words_wear_the_map(mode: InputMode, acts: &[(&str, &str, &str)], plain
             slot => panic!("a slot this terminal does not know: {slot}"),
         };
         let cell = &b[(label_at(key, label), 0)];
-        assert_eq!(cell.fg, want, "{id} ({kind})");
+        assert_eq!(cell.fg, want, "{id} ({})", kind.name());
         assert!(
             cell.modifier.contains(Modifier::BOLD),
             "{id}: the word is bold, colour is never the only sign"
