@@ -80,6 +80,10 @@ enum Ask {
     Sure { op: Op, words: String },
 }
 
+/// the most held messages kept: a raid on a busy channel holds far more than anyone reads, and the
+/// oldest are the ones twitch has long since let go.
+const HELD_MAX: usize = 500;
+
 pub(crate) struct Screen {
     pub(crate) kind: Kind,
     pub(crate) chan: String,
@@ -98,6 +102,9 @@ pub(crate) struct Screen {
     pub(crate) room: Option<String>,
     /// what the tools screen last read: shield mode, automod's level.
     tools: Tools,
+    /// how many times the visible rows were worked out.
+    #[cfg(test)]
+    filtered: std::cell::Cell<u32>,
 }
 
 impl Screen {
@@ -116,12 +123,24 @@ impl Screen {
             ask: None,
             room: None,
             tools: Tools::default(),
+            #[cfg(test)]
+            filtered: std::cell::Cell::new(0),
         }
     }
 
     #[cfg(test)]
     pub(crate) fn loading(&self) -> bool {
         self.loading
+    }
+
+    #[cfg(test)]
+    pub(crate) fn rows_kept(&self) -> usize {
+        self.rows.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn filtered(&self) -> u32 {
+        self.filtered.get()
     }
 
     /// the id of the row under the cursor.
@@ -146,7 +165,10 @@ impl Screen {
                     }
                     None => l.rows,
                 };
-                self.keeping(|s| s.rows = rows);
+                self.keeping(|s| {
+                    s.rows = rows;
+                    s.cap();
+                });
                 if let Some(n) = l.note {
                     self.notice = Some((false, n));
                 }
@@ -167,13 +189,23 @@ impl Screen {
     /// a message automod just held, shown at the top (one already shown stays as it is).
     pub(crate) fn hold(&mut self, row: Row) {
         if self.kind == Kind::Held && !self.rows.iter().any(|r| r.id == row.id) {
-            self.keeping(|s| s.rows.insert(0, row));
+            self.keeping(|s| {
+                s.rows.insert(0, row);
+                s.cap();
+            });
         }
     }
 
     /// a held message was settled (by anyone): it leaves the list.
     pub(crate) fn settle(&mut self, id: &str) {
         self.keeping(|s| s.rows.retain(|r| r.id != id));
+    }
+
+    /// a held list keeps its newest `HELD_MAX` rows (the oldest are last).
+    fn cap(&mut self) {
+        if self.kind == Kind::Held {
+            self.rows.truncate(HELD_MAX);
+        }
     }
 
     /// change the rows, then put the cursor back on the message it was on, found by its id: the
@@ -190,6 +222,8 @@ impl Screen {
     }
 
     fn visible(&self) -> Vec<&Row> {
+        #[cfg(test)]
+        self.filtered.set(self.filtered.get() + 1);
         let q = self.filter.trim().to_lowercase();
         self.rows
             .iter()
@@ -455,7 +489,8 @@ impl Screen {
     /// screen, the cursor row reversed), and the question or the line being typed at the bottom.
     pub(crate) fn lines(&self, w: u16, h: u16) -> Vec<Line<'static>> {
         let w = w as usize;
-        let n = self.visible().len();
+        let shown = self.visible();
+        let n = shown.len();
         let count = match (self.kind, self.total) {
             (Kind::Tools, _) => String::new(),
             (_, Some(t)) => format!(" · {t}"),
@@ -497,13 +532,7 @@ impl Screen {
         } else {
             self.cursor + 1 - room
         };
-        for (i, r) in self
-            .visible()
-            .into_iter()
-            .enumerate()
-            .skip(start)
-            .take(room)
-        {
+        for (i, r) in shown.into_iter().enumerate().skip(start).take(room) {
             out.push(row(r, w, i == self.cursor));
         }
         if let Some(p) = prompt {

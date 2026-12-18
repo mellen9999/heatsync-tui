@@ -1242,3 +1242,48 @@ fn a_refresh_keeps_the_cursor_on_its_message_too() {
     }));
     assert_eq!(s.cursor_id().as_deref(), Some("m2"));
 }
+
+#[test]
+fn the_held_list_keeps_the_newest_five_hundred_and_works_out_what_shows_once_a_draw() {
+    use heatsync_core::modpanel::lists::Listing;
+    let mut s = held_screen(&[("seed", "ann")], "seed");
+    for i in 0..650 {
+        s.hold(held_row(&format!("m{i}"), "bob"));
+    }
+    assert_eq!(
+        s.rows_kept(),
+        500,
+        "a raid does not grow the list without end"
+    );
+    // the newest is on top; the oldest went
+    let top = s.lines(80, 4)[1]
+        .spans
+        .iter()
+        .map(|x| x.content.as_ref())
+        .collect::<String>();
+    assert!(top.contains("bob"), "{top}");
+    s.key(
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('G'),
+            crossterm::event::KeyModifiers::NONE,
+        ),
+        5,
+    );
+    assert_ne!(
+        s.cursor_id().as_deref(),
+        Some("seed"),
+        "the first one was dropped"
+    );
+    assert_eq!(s.cursor_id().as_deref(), Some("m150"));
+    // a read that brings more than the cap is cut the same way
+    s.set(Ok(Listing {
+        rows: (0..700)
+            .map(|i| held_row(&format!("r{i}"), "cat"))
+            .collect(),
+        ..Listing::default()
+    }));
+    assert_eq!(s.rows_kept(), 500);
+    let before = s.filtered();
+    s.lines(80, 30);
+    assert_eq!(s.filtered() - before, 1, "one draw filters the rows once");
+}
