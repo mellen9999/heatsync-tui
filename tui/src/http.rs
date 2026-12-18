@@ -185,6 +185,18 @@ pub fn embed_resolve(link: &str) -> Result<Option<serde_json::Value>, ()> {
     }
 }
 
+/// `GET /api/registry/<platform>/<handle>`: the streamer's channels on the other platforms, as heatsync's
+/// public registry holds them. `Ok(None)` it holds nothing (404, or a handle it refuses), `Err` try again
+/// later.
+pub fn registry(platform: &str, handle: &str) -> Result<Option<serde_json::Value>, ()> {
+    let url = format!("{BASE}/api/registry/{platform}/{}", urlencode(handle));
+    match agent().get(&url).call() {
+        Ok(mut r) => r.body_mut().read_json().map(Some).map_err(|_| ()),
+        Err(ureq::Error::StatusCode(400 | 404)) => Ok(None),
+        Err(_) => Err(()),
+    }
+}
+
 /// `POST /api/users/heat` for twitch logins (<=25, lowercase; no login needed): each chatter's heatsync
 /// heat, `{ users: { login: { heat, op, re } } }`. `None` on any failure so the caller retries.
 pub fn user_heat(logins: &[String]) -> Option<serde_json::Value> {

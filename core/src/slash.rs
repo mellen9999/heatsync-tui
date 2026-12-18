@@ -66,6 +66,8 @@ pub enum Cmd {
     Category(Option<String>),
     /// `/people <words>`: heatsync profiles whose name has the words.
     FindPeople(String),
+    /// `/registry [name]`: the streamer's channels on the other platforms.
+    Registry(Option<String>),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
     Whisper(String, String),
     /// `/dm <user> <text>` — a heatsync direct message.
@@ -553,6 +555,7 @@ pub fn parse(input: &str) -> Cmd {
         "only" => Cmd::Only(arg.map(|a| a.trim().to_lowercase())),
         "category" | "categories" => Cmd::Category(arg.map(|a| a.trim().to_string())),
         "people" => Cmd::FindPeople(arg.unwrap_or("").trim().to_string()),
+        "registry" => Cmd::Registry(arg.map(|a| a.trim().to_string())),
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1369,6 +1372,11 @@ mod tests {
         assert_eq!(parse("/categories"), Cmd::Category(None));
         assert_eq!(parse("/people  ann b "), Cmd::FindPeople("ann b".into()));
         assert_eq!(parse("/people"), Cmd::FindPeople(String::new()));
+        assert_eq!(
+            parse("/registry kick:xqc"),
+            Cmd::Registry(Some("kick:xqc".into()))
+        );
+        assert_eq!(parse("/registry"), Cmd::Registry(None));
         assert_eq!(
             parse("/category Just Chatting "),
             Cmd::Category(Some("Just Chatting".into()))

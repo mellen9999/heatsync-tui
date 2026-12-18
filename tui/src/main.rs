@@ -124,6 +124,7 @@ mod quiet;
 #[cfg(test)]
 mod readme_claims;
 mod refresh;
+mod registry;
 mod rulecmd;
 mod rulesacked;
 mod rulesync;

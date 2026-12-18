@@ -270,6 +270,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::tabonly::run(app, which.as_deref());
             return Flow::Continue;
         }
+        slash::Cmd::Registry(name) => {
+            app.line.accept();
+            crate::registry::run(app, name.as_deref());
+            return Flow::Continue;
+        }
         slash::Cmd::FindPeople(words) => {
             app.line.accept();
             crate::profiles::run(app, &words);

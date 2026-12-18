@@ -918,6 +918,10 @@ proto.went_offline	63820934	0da08440
 proto.yt_chat_off	4739497b	004d6383
 proto.yt_not_live	696f7173	8663f8b4
 proto.yt_upcoming	c86d4e71	6501adf3
+registry.asking	f577c43a	cfd78cfc
+registry.demo	36e6b20d	b1d192d0
+registry.failed	b08a5ec9	54cc233a
+registry.none	98798f65	0e307db2
 room.emote_only_off	15944ec9	66ed3eae
 room.emote_only_on	1d35246d	f59f575a
 room.followers_dur	e0baf6be	91ab441d
@@ -1109,6 +1113,7 @@ slash.d_quote	85133f76	6d97aace
 slash.d_r	3eb1aa72	9ef39b5b
 slash.d_re	5dca44ad	37006447
 slash.d_react	d481ae09	78296300
+slash.d_registry	35703b67	fa8b1d19
 slash.d_report	541386ee	359a89e1
 slash.d_saved	4a7f2ec1	c7a7d37e
 slash.d_set	acaed35e	2f016e49
@@ -1174,6 +1179,7 @@ slash.usage_quote	dfc136ba	d8d7a53a
 slash.usage_r	5c5d391c	6fb65563
 slash.usage_re	83acf525	69756020
 slash.usage_react	79c952bf	e2a9c0b7
+slash.usage_registry	da3ca19f	7204ef93
 slash.usage_report	b381c180	2ff9a5c4
 slash.usage_saved	75d175cd	8d3bae5d
 slash.usage_set	3efdec2a	0b9cb256
