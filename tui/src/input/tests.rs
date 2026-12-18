@@ -1973,6 +1973,8 @@ mod send_tests {
 
 #[path = "../cheers_tests.rs"]
 mod cheers_tests;
+#[path = "../emotemenu_tests.rs"]
+mod emotemenu_tests;
 #[path = "../found_tests.rs"]
 mod found_tests;
 #[path = "../heldtests.rs"]

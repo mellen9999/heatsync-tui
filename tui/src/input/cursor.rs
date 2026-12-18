@@ -24,6 +24,11 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let half = i64::from((app.view_h.get() / 2).max(1));
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     let mv = |app: &mut App, d: i64| crate::filters::step_cursor(app, d);
+    // the emote menu of the line, while it is up: it takes the keys
+    if app.emote_menu.is_some() {
+        crate::emotemenu::key(app, k);
+        return Flow::Continue;
+    }
     // the links of the line, while that list is up: it takes the keys
     if app.tab_pick.as_ref().is_some_and(|p| p.is_links()) {
         link_list_key(app, k.code);
@@ -92,6 +97,7 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('d') => cursor_delete(app),
         KeyCode::Char('b') => cursor_block_emote(app),
         KeyCode::Char('o') => cursor_links(app),
+        KeyCode::Char('e') => crate::emotemenu::open(app),
         KeyCode::Char('h') => crate::eventhide::run(app),
         // the person behind the line: mute, block, whisper; a mod's timeout and ban
         KeyCode::Char(c @ ('m' | 'B' | 'w' | 'T' | 'X')) if !ctrl => {

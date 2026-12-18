@@ -1,0 +1,118 @@
+//! `e` in the message cursor: a menu for the emotes on the line under it. h and l (or tab) pick one of them;
+//! y copies its name, o opens its page on its provider's site, a adds it to your emotes, r renames it
+//! (yours), x removes it (yours), b blocks it, esc closes. add, rename and remove are the `/emote` commands,
+//! so the account's own rules (slot limits, one emote a name) answer them. nothing here calls out by itself:
+//! the page opens in your browser, the rest is a heatsync login's own calls.
+
+use crossterm::event::{KeyCode, KeyEvent};
+use heatsync_core::emote::{emotes_in, Emote};
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::law::key_of;
+use heatsync_core::slash::EmoteOp;
+use ratatui::text::Span;
+
+use crate::app::{App, InputMode};
+use crate::palette;
+
+/// the emotes of the line the menu was opened on, and the one it points at.
+pub(crate) struct Menu {
+    emotes: Vec<Emote>,
+    at: usize,
+}
+
+impl Menu {
+    fn current(&self) -> &Emote {
+        &self.emotes[self.at]
+    }
+
+    /// `name (provider)`, for the footer.
+    pub(crate) fn head(&self) -> String {
+        let e = self.current();
+        let n = self.emotes.len();
+        let which = if n > 1 {
+            format!(" {}/{n}", self.at + 1)
+        } else {
+            String::new()
+        };
+        format!("{} ({}){which}", e.name, e.provider)
+    }
+}
+
+/// `e`: open the menu on the line under the cursor. a line with no emote says so.
+pub(crate) fn open(app: &mut App) {
+    let Some(m) = crate::input::cursor_line(app) else {
+        return;
+    };
+    let Some(set) = app.emotes.get(app.focus) else {
+        return;
+    };
+    let emotes: Vec<Emote> = emotes_in(&m.text, set, m.refs())
+        .into_iter()
+        // a cheer's picture is twitch's art for a bits word, not an emote anyone owns or blocks
+        .filter(|e| e.provider != "cheer")
+        .collect();
+    if emotes.is_empty() {
+        app.status = Some(tr("emote.menu_none").into());
+        return;
+    }
+    app.status = None;
+    app.emote_menu = Some(Menu { emotes, at: 0 });
+}
+
+fn yours(app: &App, e: &Emote) -> bool {
+    app.inventory
+        .iter()
+        .any(|h| h.name == e.name && (key_of(h) == key_of(e) || h.url == e.url))
+        || app.inventory.iter().any(|h| key_of(h) == key_of(e))
+}
+
+/// a key while the menu is up. it takes every key.
+pub(crate) fn key(app: &mut App, k: KeyEvent) {
+    let Some(menu) = app.emote_menu.as_mut() else {
+        return;
+    };
+    let n = menu.emotes.len();
+    match k.code {
+        KeyCode::Char('l') | KeyCode::Right | KeyCode::Tab => menu.at = (menu.at + 1) % n,
+        KeyCode::Char('h') | KeyCode::Left | KeyCode::BackTab => menu.at = (menu.at + n - 1) % n,
+        KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('e') => app.emote_menu = None,
+        KeyCode::Char(c @ ('y' | 'o' | 'a' | 'r' | 'x' | 'b')) => {
+            let e = menu.current().clone();
+            app.emote_menu = None;
+            act(app, c, e);
+        }
+        _ => {}
+    }
+}
+
+fn act(app: &mut App, what: char, e: Emote) {
+    match what {
+        'y' => crate::copyto::put(app, &e.name, tr("copy.name")),
+        'o' => match heatsync_core::catalog::page(&e.provider, &e.id) {
+            Some(url) => crate::input::open_link(app, &url),
+            None => app.status = Some(tr("emote.page_none").into()),
+        },
+        'a' => crate::inventory::emote_cmd_drawn(app, EmoteOp::Add(e.name.clone()), Some(e)),
+        'r' | 'x' if !yours(app, &e) => {
+            app.status = Some(trf("inventory.not_yours", &[("name", &e.name)]));
+        }
+        'r' => {
+            // the new name is typed in the box: `/emote mv <old> ` and the cursor at its end
+            app.mode = InputMode::Insert;
+            app.line.reset();
+            app.line
+                .replace_range(0, 0, &format!("/emote mv {} ", e.name));
+            app.line.focus();
+            app.status = None;
+        }
+        'x' => crate::inventory::emote_cmd(app, EmoteOp::Rm(e.name)),
+        _ => app.status = crate::blocks::block_emote(app, &e),
+    }
+}
+
+/// the footer while the menu is up: whose emote it is, and what each key does.
+pub(crate) fn footer(menu: &Menu) -> Vec<Span<'static>> {
+    let mut spans = vec![Span::styled(format!(" {} ", menu.head()), palette::TAG)];
+    spans.push(Span::raw("  "));
+    spans
+}

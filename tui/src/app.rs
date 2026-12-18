@@ -183,6 +183,8 @@ pub(crate) struct App {
     pub(crate) emote_list: crate::emotelist::State,
     /// the emotes pinned and the last ones sent (the emote list's own memory)
     pub(crate) shelf: crate::shelf::State,
+    /// the menu of the emotes on the line under the message cursor (`e`)
+    pub(crate) emote_menu: Option<crate::emotemenu::Menu>,
     /// keeps open rooms' channel emotes current (reconnect, timer, `/emotes refresh`).
     pub(crate) refresh: crate::refresh::State,
     /// name paints + heatsync name colors, by sender id.

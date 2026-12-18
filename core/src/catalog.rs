@@ -92,6 +92,18 @@ pub(crate) fn address(provider: &str, id: &str, given: &str) -> Option<String> {
     }
 }
 
+/// the page an emote has on its provider's own site, or `None` for one with no such page (a platform's
+/// own, heatsync's) or an id that is not in the provider's shape (the same check as [`address`]).
+pub fn page(provider: &str, id: &str) -> Option<String> {
+    address(provider, id, "")?;
+    Some(match provider {
+        "7tv" => format!("https://7tv.app/emotes/{id}"),
+        "bttv" => format!("https://betterttv.com/emotes/{id}"),
+        "ffz" => format!("https://www.frankerfacez.com/emoticon/{id}"),
+        _ => return None,
+    })
+}
+
 /// how many channels carry a row (`pop`): a whole number, 0 when the row does not say or says nonsense.
 fn pop(row: &Value) -> u64 {
     row.get("pop")
@@ -221,6 +233,32 @@ impl Picks {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_emote_has_a_page_on_its_providers_site_only_with_an_id_in_that_shape() {
+        assert_eq!(
+            page("7tv", "01F6MQ33FG000FFJ97ZB8MWDBY").as_deref(),
+            Some("https://7tv.app/emotes/01F6MQ33FG000FFJ97ZB8MWDBY")
+        );
+        assert_eq!(
+            page("bttv", "54fa8f1401e468494b85b537").as_deref(),
+            Some("https://betterttv.com/emotes/54fa8f1401e468494b85b537")
+        );
+        assert_eq!(
+            page("ffz", "28138").as_deref(),
+            Some("https://www.frankerfacez.com/emoticon/28138")
+        );
+        for (p, id) in [
+            ("twitch", "25"),
+            ("hs", "abc"),
+            ("7tv", "../x"),
+            ("7tv", "short"),
+            ("ffz", "12x"),
+            ("bttv", ""),
+        ] {
+            assert!(page(p, id).is_none(), "{p} {id}");
+        }
+    }
+
     use super::*;
     use crate::emote::{EmoteSet, RefKind};
     use serde_json::json;

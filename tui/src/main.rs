@@ -31,6 +31,7 @@ mod draw;
 mod drawlog;
 mod emote;
 mod emotelist;
+mod emotemenu;
 mod emotesync;
 mod eventhide;
 #[cfg(all(test, target_os = "linux"))]
@@ -421,6 +422,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             picker: None,
             emote_list: emotelist::State::new(),
             shelf: shelf::State::default(),
+            emote_menu: None,
             refresh: refresh::State::new(),
             pick_cache: picker::Cache(None),
             streams: StreamEvents::new(),
@@ -748,6 +750,7 @@ fn build_live(
         picker: None,
         emote_list: emotelist::State::new(),
         shelf: shelf::State::load(),
+        emote_menu: None,
         refresh: refresh::State::new(),
         pick_cache: picker::Cache(None),
         streams: StreamEvents::new(),

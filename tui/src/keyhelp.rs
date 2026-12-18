@@ -34,6 +34,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v m B w", "keys.person"),
     ("v T X", "keys.mod_person"),
     ("v h", "keys.hide_events"),
+    ("v e", "keys.emote_menu"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),
     ("#", "keys.tabnum"),
@@ -225,6 +226,8 @@ mod tests {
                         .is_some_and(|s| s.starts_with("ban bob?")),
                     "Y" => in_the_cursor('Y').1.as_deref() == Some(tr("copy.name")),
                     "L" => in_the_cursor('L').1.as_deref() == Some(tr("copy.link")),
+                    // the line has no emote: the key opens nothing and says so
+                    "e" => in_the_cursor('e').1.as_deref() == Some(tr("emote.menu_none")),
                     "pgup" => include_str!("./input/mod.rs").contains("KeyCode::PageUp =>"),
                     "pgdn" => include_str!("./input/mod.rs").contains("KeyCode::PageDown =>"),
                     p if p.starts_with("ctrl+") => handled.contains(&p.chars().last().unwrap()),

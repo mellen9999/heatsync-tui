@@ -124,6 +124,7 @@ draw.h_copy_link	d32d2a3c	4d7b566f
 draw.h_copy_name	a8b8d8a7	06c5dc99
 draw.h_delete	67c2444a	39f4c0e9
 draw.h_edit	5be7d591	0109095e
+draw.h_emote	65eea2ce	4d51dfc4
 draw.h_filter	c7e16877	26cad514
 draw.h_join	c922bc79	b48d5703
 draw.h_keys	f94a08cd	e3f6dab6
@@ -134,12 +135,14 @@ draw.h_merge	b9764627	b30e0b8d
 draw.h_move	184b0014	29e80c38
 draw.h_mute	d6069f54	8ea1615f
 draw.h_open	d35ec4c9	23a841ca
+draw.h_page	019d26c0	48363239
 draw.h_pick	fa41edf8	09e38bf4
 draw.h_pin	6f410694	65b8c0a3
 draw.h_put	af3fb7d0	f710fa93
 draw.h_quit	47878736	9c1190da
 draw.h_read	cedfa3c5	413f7f62
 draw.h_remove	db9215fd	e48048c6
+draw.h_rename	81f2b7d3	1a2eb4f5
 draw.h_reorder	0e372948	33c16ab7
 draw.h_reply	29931627	a4dcc1bc
 draw.h_say	c91c7e60	2ae56c06
@@ -183,6 +186,8 @@ emote.add_ok	21df9213	736443c4
 emote.block_failed	d6e184a8	2defe8fe
 emote.block_ok	cc238ed8	f5cbf4e9
 emote.manage_login	e23cb550	cef02cca
+emote.menu_none	0feaa3b5	c0694839
+emote.page_none	fcebc6ad	e730947c
 emote.remove_failed	196ce36d	607f5446
 emote.remove_ok	42cb9350	fabfde13
 emote.rename_failed	89c39f1f	ca8b222b
@@ -416,6 +421,7 @@ keys.close	158f73fe	ed49909d
 keys.copy	cd6fe601	563aafda
 keys.cursor	57b1efd2	49a6624d
 keys.edge	c55d9f2f	1f67ce74
+keys.emote_menu	ed320e17	d5caff57
 keys.enter	ab534480	8f31e448
 keys.find	bdf4d593	6b4ef0a3
 keys.findnext	78d383b2	8c3fb70d

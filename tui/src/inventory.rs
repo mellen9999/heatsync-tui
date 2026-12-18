@@ -389,6 +389,12 @@ pub fn drawn_as<'a>(
 /// `/emote …`: checks, then the call on its own thread; the words land as the
 /// tab's note, like a mod action's.
 pub(crate) fn emote_cmd(app: &mut App, op: EmoteOp) {
+    emote_cmd_drawn(app, op, None);
+}
+
+/// `emote_cmd`, with the emote an add is for already in hand (the emote menu: the one on the line under
+/// the cursor). without it, the name is read as this tab draws it.
+pub(crate) fn emote_cmd_drawn(app: &mut App, op: EmoteOp, given: Option<Emote>) {
     let Some(c) = client(app) else {
         app.status = Some(tr("input.talk_no_login").into());
         return;
@@ -398,14 +404,14 @@ pub(crate) fn emote_cmd(app: &mut App, op: EmoteOp) {
     };
     // the emote a name draws as in this tab: its set, else one a recent line
     // brought along (a sender's own emote is never in the set)
-    let drawn = match (&op, app.emotes.get(app.focus)) {
+    let drawn = given.or_else(|| match (&op, app.emotes.get(app.focus)) {
         (EmoteOp::Add(n), Some(set)) => drawn_as(
             set,
             ch.messages.iter().rev().take(RECENT).map(|m| m.refs()),
             n,
         ),
         _ => None,
-    };
+    });
     let (platform, name) = (ch.platform, ch.name.clone());
     hsauth::spawn_emote(&c.clone(), app.hs_tx.clone(), platform, name, move || {
         run(&c, &op, drawn.as_ref())

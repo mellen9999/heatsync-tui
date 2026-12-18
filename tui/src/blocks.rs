@@ -106,6 +106,11 @@ fn block_one(app: &mut App, e: &Emote) -> Option<String> {
     file(app, vec![(key, e.name.clone())], true, &e.name)
 }
 
+/// block this emote (the emote menu's `b`); the words to show now.
+pub(crate) fn block_emote(app: &mut App, e: &Emote) -> Option<String> {
+    block_one(app, e)
+}
+
 /// `/blockemote <emote>`
 pub(crate) fn block_cmd(app: &mut App, name: &str) {
     app.status = match resolve(app, name) {
