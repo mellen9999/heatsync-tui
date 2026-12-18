@@ -758,6 +758,22 @@ impl Channel {
         self.unread = self.unread.saturating_add(1);
     }
 
+    /// `/lclear`: every line here goes, for this screen only (nothing is asked of a platform). a line
+    /// already drawn stays known, so a replay of the room's backlog never brings it back. false = there
+    /// was nothing to clear.
+    pub fn clear_local(&mut self) -> bool {
+        if self.messages.is_empty() {
+            return false;
+        }
+        self.messages.clear();
+        self.view = None;
+        self.read = None;
+        self.unread = 0;
+        self.pinged = false;
+        self.evented = false;
+        true
+    }
+
     /// a line you said yourself: shown like any other, but never news (it adds nothing to the unread count).
     pub fn deliver_own(&mut self, msg: Message) {
         let unread = self.unread;
@@ -1838,6 +1854,26 @@ mod channel_tests {
             .messages
             .iter()
             .all(|m| m.user != "z" || !m.extra.session_first));
+    }
+
+    #[test]
+    fn clear_local_empties_the_tab_and_a_replay_does_not_refill_it() {
+        let mut c = Channel::new("x", Platform::Twitch, 8);
+        assert!(!c.clear_local(), "nothing to clear");
+        let mut m = msg("a", "hi");
+        m.id = Some("1".into());
+        assert!(c.first_sight(Platform::Twitch, "x", Some("1")));
+        c.record(m, 1);
+        c.view = Some(c.seq);
+        assert!(c.clear_local());
+        assert!(c.messages.is_empty() && c.view.is_none());
+        assert_eq!(c.unread(), Unread::None);
+        assert!(
+            !c.first_sight(Platform::Twitch, "x", Some("1")),
+            "a replay is still a replay"
+        );
+        c.record(msg("b", "after"), 2);
+        assert_eq!(c.messages.len(), 1, "new lines land as ever");
     }
 
     #[test]

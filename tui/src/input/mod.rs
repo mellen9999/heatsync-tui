@@ -15,6 +15,8 @@ mod linemenu_tests;
 mod lists;
 mod modrun;
 mod send;
+#[cfg(test)]
+mod slash_tests;
 mod tabs;
 #[cfg(test)]
 mod tests;

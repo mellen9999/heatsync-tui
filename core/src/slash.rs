@@ -44,6 +44,8 @@ pub enum Cmd {
     Quit,
     /// `/tour` — the first-run tour again.
     Tour,
+    /// `/lclear` (`/lc`) — empty the tab on screen, for you only.
+    Lclear,
     /// open (or focus) a virtual tab: `/mentions`, `/feed`, `/whispers`, `/modlog`.
     Tab(crate::TabKind),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
@@ -490,6 +492,7 @@ pub fn parse(input: &str) -> Cmd {
         "part" => Cmd::Part(arg.map(str::to_string)),
         "quit" => Cmd::Quit,
         "tour" => Cmd::Tour,
+        "lclear" => Cmd::Lclear,
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1374,6 +1377,12 @@ mod tests {
         }
         // `/r/foo` is the word `r/foo`: no command, refused like the site's orphan slash
         assert_eq!(parse("/r/foo"), Cmd::Unknown("/r/foo".into()));
+    }
+
+    #[test]
+    fn lclear_and_lc_empty_the_tab_on_screen() {
+        assert_eq!(parse("/lclear"), Cmd::Lclear);
+        assert_eq!(parse("/LC"), Cmd::Lclear);
     }
 
     #[test]

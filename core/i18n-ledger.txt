@@ -1028,6 +1028,7 @@ slash.d_holiday	fc3cb648	d4247c67
 slash.d_importsettings	58153066	d18e75b3
 slash.d_join	9d0165de	6724ec63
 slash.d_layout	e7ca9703	2e9e30da
+slash.d_lclear	d52eea83	2b1e2674
 slash.d_me	9a7a946f	ac752e5b
 slash.d_mentions	6fd8e776	66b77441
 slash.d_modlog	1ee04a9f	d962e386
@@ -1070,6 +1071,8 @@ slash.g_tabs	0c1dcd2d	3fdd6de3
 slash.g_talk	d59a4b69	7c42ef20
 slash.help_also	365303da	8d57a926
 slash.help_literal	159a93e9	26752c8e
+slash.lclear_done	22d34b50	ccaced5d
+slash.lclear_none	fb3d9d5c	d1e0a663
 slash.unknown	4fcd789c	b3da025e
 slash.usage_block	8611d8be	a61b7a4a
 slash.usage_delnote	067990e7	000c1913

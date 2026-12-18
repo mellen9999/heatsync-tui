@@ -1,0 +1,45 @@
+//! the small slash commands that act on this screen: `/lclear`.
+
+use super::handle_key;
+use crate::app::{App, InputMode};
+use crate::special::tests::app;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use heatsync_core::i18n::tr;
+use heatsync_core::Platform;
+
+/// `text` typed into the box and sent.
+fn run(a: &mut App, text: &str) {
+    a.mode = InputMode::Insert;
+    a.line.replace_range(0, a.line.text().chars().count(), text);
+    handle_key(a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+}
+
+fn with_lines() -> App {
+    let mut a = app();
+    for t in ["one", "two"] {
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", t, 1);
+        m.extra.send = None;
+        a.channels[0].record(m, 1);
+    }
+    a.focus = 0;
+    a
+}
+
+#[test]
+fn lclear_empties_the_tab_on_screen_only_and_says_so() {
+    let mut a = with_lines();
+    let mut k = crate::sendmark::stand_in(Platform::Kick, "kripp", "amy", "kept", 1);
+    k.extra.send = None;
+    a.channels[1].record(k, 1);
+    run(&mut a, "/lclear");
+    assert!(a.channels[0].messages.is_empty());
+    assert_eq!(
+        a.channels[1].messages.len(),
+        1,
+        "another tab keeps its lines"
+    );
+    assert_eq!(a.status.as_deref(), Some(tr("slash.lclear_done")));
+    assert!(a.line.text().is_empty(), "the command left the box");
+    run(&mut a, "/lc");
+    assert_eq!(a.status.as_deref(), Some(tr("slash.lclear_none")));
+}

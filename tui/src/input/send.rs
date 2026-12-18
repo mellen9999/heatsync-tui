@@ -265,6 +265,23 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::tour::open(app);
             return Flow::Continue;
         }
+        slash::Cmd::Lclear => {
+            app.line.accept();
+            let cleared = app
+                .channels
+                .get_mut(app.focus)
+                .filter(|c| c.kind == heatsync_core::TabKind::Channel)
+                .is_some_and(|c| c.clear_local());
+            app.status = Some(
+                tr(if cleared {
+                    "slash.lclear_done"
+                } else {
+                    "slash.lclear_none"
+                })
+                .into(),
+            );
+            return Flow::Continue;
+        }
         slash::Cmd::Usage(u) => {
             // keep the draft so the channel can just be appended
             app.status = Some(u.into());
