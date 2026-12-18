@@ -614,6 +614,8 @@ settings.d_event_raid	d379ad6d	ba678d95
 settings.d_event_redeem	40d797cc	5762de5f
 settings.d_event_spike	b23680bc	e1739508
 settings.d_event_sub	74b38d4e	8fd01faf
+settings.d_first_glow	805f0d9e	d92303bf
+settings.d_flame	2c74423d	84789d2b
 settings.d_hide_bots	505adc6e	92ea177d
 settings.d_hide_cmds	9e49bedd	65813407
 settings.d_hide_dupes	405a82db	9a846b6a
@@ -625,6 +627,7 @@ settings.d_mention_notify	67436844	4676917a
 settings.d_mention_title	f976e6a6	a8f91035
 settings.d_mouse	282b5b53	b991d340
 settings.d_personal_emotes	056c0e51	dd35d89a
+settings.d_platform_tags	260c8638	82fa0b05
 settings.d_quiet_tabs	7b4a724e	061eeb5c
 settings.d_readable	440625e0	26a95d42
 settings.d_share_emotes	1043d1dc	ee7c38ee

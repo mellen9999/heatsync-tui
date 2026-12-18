@@ -180,9 +180,30 @@ pub(crate) fn pings_me(m: &heatsync_core::Message, me: &[String]) -> bool {
             || heatsync_core::filter::notifies(m))
 }
 
+/// the marks a row wears on its own, each with a switch of its own on every heatsync app: the flame on a
+/// heatsync user's name, the dim `first message` tag, the platform bar of a merged tab. all on by default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Marks {
+    pub(crate) flame: bool,
+    pub(crate) first: bool,
+    pub(crate) platform: bool,
+}
+
+impl Default for Marks {
+    fn default() -> Marks {
+        Marks {
+            flame: true,
+            first: true,
+            platform: true,
+        }
+    }
+}
+
 /// how a message is laid out beyond its own fields.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Look<'a> {
+    /// which of the row's own marks are on.
+    pub(crate) marks: Marks,
     /// my names — a line that mentions or answers one gets the ping bar.
     pub(crate) me: &'a [String],
     /// merged tab: a bar in the platform's hue marks each line's origin.
@@ -263,6 +284,9 @@ fn sending(m: &Message) -> bool {
 /// a known heatsync user on any platform, or you, with no picked badge: the site's, extension's and
 /// desktop's flame rule. `known` is asked of the sender's own key (twitch id, kick id, youtube channel id).
 fn wears_flame(m: &Message, look: &Look) -> bool {
+    if !look.marks.flame {
+        return false;
+    }
     let badged = look.user.is_some_and(|l| l.badge.is_some());
     let known = look.user.is_some_and(|l| l.known);
     let mine = look.me.iter().any(|n| n.eq_ignore_ascii_case(&m.user));
@@ -746,7 +770,7 @@ fn name(b: &mut Rows, user: &str, color: Color, paint: Option<&Paint>) {
 /// merged tab, and never for a line this app says about itself (a confirmation, a refusal) —
 /// that did not happen on a platform. the one place that decides.
 fn wears_mark(look: &Look, m: &Message) -> bool {
-    look.tag_platform && !m.extra.local
+    look.tag_platform && look.marks.platform && !m.extra.local
 }
 
 /// a line's leading label → its text and look. the ladder / hues are the
@@ -999,7 +1023,7 @@ fn layout_rows(
         }
         None => {}
     }
-    if m.extra.first {
+    if m.extra.first && look.marks.first {
         b.word(
             &format!("◇ {}", tr("layout.first_message")),
             palette::DIM_TAG,
@@ -1734,6 +1758,51 @@ mod wrap_tests {
     }
 
     #[test]
+    fn each_mark_goes_when_its_own_switch_is_off_and_nothing_else_moves() {
+        let known = UserLook {
+            known: true,
+            ..Default::default()
+        };
+        let mut m = msg("hi");
+        m.user = "bob".into();
+        m.extra.first = true;
+        let row = |marks: Marks, merged: bool| {
+            let look = Look {
+                marks,
+                user: Some(&known),
+                tag_platform: merged,
+                ..Look::default()
+            };
+            let rows = layout_message(&m, &EmoteSet::new(), EmoteMode::Text, 80, &look);
+            let line = &rows[0].line;
+            let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+            (text, line.spans.len())
+        };
+        let on = Marks::default();
+        let (all, _) = row(on, true);
+        assert!(
+            all.contains('\u{1f525}') && all.contains("first message"),
+            "{all}"
+        );
+        let (no_flame, _) = row(Marks { flame: false, ..on }, true);
+        assert!(!no_flame.contains('\u{1f525}') && no_flame.contains("first message"));
+        let (no_first, _) = row(Marks { first: false, ..on }, true);
+        assert!(no_first.contains('\u{1f525}') && !no_first.contains("first message"));
+        // the platform bar is a span of its own in a merged tab: off, the row has one span fewer
+        let (_, with_bar) = row(on, true);
+        let (_, no_bar) = row(
+            Marks {
+                platform: false,
+                ..on
+            },
+            true,
+        );
+        let (_, single) = row(on, false);
+        assert_eq!(no_bar, single, "off is a single-platform tab's row");
+        assert!(with_bar > no_bar, "the bar is gone");
+    }
+
+    #[test]
     fn a_known_heatsync_user_wears_the_flame_and_a_picked_badge_replaces_it() {
         let mut m = msg("hi");
         m.user = "bob".into();
@@ -2140,6 +2209,11 @@ mod big_tests {
     }
 
     const ON: Look<'static> = Look {
+        marks: Marks {
+            flame: true,
+            first: true,
+            platform: true,
+        },
         leg: None,
         me: &[],
         tag_platform: false,

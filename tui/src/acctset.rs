@@ -21,11 +21,17 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("personal_emotes", "personalEmotes"),
     ("tab_opens_list", "tabOpensEmoteList"),
     ("holiday_emotes_first", "holidayEmotesFirst"),
+    ("flame", "flame"),
+    ("first_glow", "firstChatterGlow"),
+    ("platform_tags", "platformBadges"),
 ];
 
 /// what the terminal is when the file says nothing (the key's default).
 pub(crate) fn default_of(key: &str) -> bool {
-    key == "personal_emotes"
+    matches!(
+        key,
+        "personal_emotes" | "flame" | "first_glow" | "platform_tags"
+    )
 }
 
 /// the keys a `{ settings: {...} }` answer sets, as on/off per config key. a missing key, or one of
@@ -126,6 +132,15 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, bool)>) {
             "holiday_emotes_first" => {
                 swap(&mut app.holiday_first, on);
             }
+            "flame" => {
+                swap(&mut app.marks.flame, on);
+            }
+            "first_glow" => {
+                swap(&mut app.marks.first, on);
+            }
+            "platform_tags" => {
+                swap(&mut app.marks.platform, on);
+            }
             _ => continue,
         }
         app.special.acct.applied.insert(key, on);
@@ -174,6 +189,7 @@ mod tests {
         let v = json!({"settings": {
             "alternatingLines": true, "chatTimestamps": "yes", "timestampFormat": "12h",
             "hideBots": false, "streamerMode": true, "flame": false, "personalEmotes": false,
+            "firstChatterGlow": true, "platformBadges": "no", "heatBars": false,
         }, "updated_at": null});
         assert_eq!(
             read(&v),
@@ -182,6 +198,8 @@ mod tests {
                 ("zebra", true),
                 ("hide_bots", false),
                 ("personal_emotes", false),
+                ("flame", false),
+                ("first_glow", true),
             ]
         );
         assert!(read(&json!({"error": "x"})).is_empty());
@@ -211,6 +229,42 @@ mod tests {
         );
         assert!(!a.zebra, "the file's own word stands");
         assert!(a.twelve && a.filters.bots && !a.personal.on());
+    }
+
+    #[test]
+    fn the_account_moves_the_marks_a_row_wears_and_the_file_can_pin_them() {
+        let mut a = app();
+        assert_eq!(a.marks, crate::layout::Marks::default());
+        apply(
+            &mut a,
+            vec![
+                ("flame", false),
+                ("first_glow", false),
+                ("platform_tags", false),
+            ],
+        );
+        assert!(!a.marks.flame && !a.marks.first && !a.marks.platform);
+        // back on the account's word: the file never held it, so nothing is written
+        let mut c = cfg("");
+        c.flame = false;
+        c.first_glow = true;
+        c.platform_tags = false;
+        for_disk(&a.special.acct, &mut c);
+        assert_eq!(
+            c.pinned,
+            ["first_glow"],
+            "turned back on here, against the account"
+        );
+        assert!(crate::config::render(&c).contains("first_glow=on\n"));
+        // their default is on, so a pinned on is written out as on
+        let mut c = cfg("flame=on\n");
+        let st = State {
+            pinned: c.pinned.clone(),
+            ..Default::default()
+        };
+        for_disk(&st, &mut c);
+        assert!(crate::config::render(&c).contains("flame=on\n"));
+        assert!(default_of("flame") && default_of("first_glow") && default_of("platform_tags"));
     }
 
     #[test]
