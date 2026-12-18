@@ -92,7 +92,7 @@ pub(crate) fn argv_for(os: Os, url: &str) -> (&'static str, Vec<String>) {
 }
 
 /// start `prog` on `args` with its output thrown away, and reap it on its own thread. when it exits
-/// without success the program's name goes down `failed` so the ui can say the browser did not open.
+/// without success the line saying so goes down `failed`, for the status line.
 /// the Err is only a spawn that never started.
 // the tests that start a real program are unix only, and tests never launch one: unused in a windows test build
 #[cfg_attr(all(test, not(unix)), allow(dead_code))]
@@ -111,7 +111,10 @@ fn run(prog: &str, args: &[String], failed: &Sender<String>) -> Result<(), ()> {
     let (name, failed) = (prog.to_string(), failed.clone());
     std::thread::spawn(move || {
         if !child.wait().is_ok_and(|s| s.success()) {
-            let _ = failed.send(name);
+            let _ = failed.send(heatsync_core::i18n::trf(
+                "input.status_link_failed",
+                &[("opener", &name)],
+            ));
         }
     });
     Ok(())
@@ -124,7 +127,7 @@ pub(crate) fn display_ok(linux: bool, display: bool, wayland: bool) -> bool {
 }
 
 #[cfg(not(test))]
-fn session_ok() -> bool {
+pub(crate) fn session_ok() -> bool {
     let set = |k| std::env::var_os(k).is_some_and(|v| !v.is_empty());
     display_ok(
         cfg!(all(unix, not(target_os = "macos"))),
@@ -372,7 +375,10 @@ mod tests {
         let wait = Duration::from_secs(5);
         let (tx, rx) = channel();
         assert!(run("false", &[], &tx).is_ok());
-        assert_eq!(rx.recv_timeout(wait).as_deref(), Ok("false"));
+        assert_eq!(
+            rx.recv_timeout(wait).as_deref(),
+            Ok("false did not open the link")
+        );
         // a program that is not there never started: the caller says so at once
         assert!(run("heatsync-no-such-opener", &[], &tx).is_err());
         assert!(rx.try_recv().is_err());

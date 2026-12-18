@@ -505,6 +505,8 @@ input.status_notify_tmux	50d3f11c	06cc0a71
 input.status_personal_off	16ed8800	046a1155
 input.status_personal_on	e1f164fe	8b069977
 input.status_pin_hidden	ec8526f0	31bf4ea2
+input.status_play_fallback	f5bfe009	4a4b56df
+input.status_playing	a132b2f1	b3144eba
 input.status_resend_none	b81b0d43	c0983463
 input.status_send_last	c3817afc	e5d0faf9
 input.status_sent	6d96736a	a42f4b45

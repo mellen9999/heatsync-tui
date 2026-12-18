@@ -285,19 +285,26 @@ fn link_list_key(app: &mut App, code: KeyCode) {
 
 /// open one link now: the host first in the status line, then the browser; a failure replaces it.
 pub(crate) fn open_link(app: &mut App, url: &str) {
-    let host = crate::openurl::target(url)
-        .map(|t| t.host)
-        .unwrap_or_default();
+    let target = crate::openurl::target(url);
+    let host = target.as_ref().map(|t| t.host.clone()).unwrap_or_default();
+    // a video link plays in mpv when it is installed; everything else, the browser
+    if let Ok(t) = &target {
+        if crate::player::try_play(&t.url, &app.open_tx) {
+            app.status = Some(trf("input.status_playing", &[("host", &host)]));
+            return;
+        }
+    }
     app.status = Some(trf("input.status_link_opening", &[("host", &host)]));
     if let Err(e) = crate::openurl::open(url, &app.open_tx) {
         app.status = Some(e);
     }
 }
 
-/// an opener that exited without success (its thread said so): the opening line gives way to the truth.
+/// an opener that exited without success, or mpv that gave a link to the browser (its thread said so):
+/// the opening line gives way to the truth.
 pub(crate) fn drain_open_fails(app: &mut App) {
-    while let Ok(opener) = app.open_rx.try_recv() {
-        app.status = Some(trf("input.status_link_failed", &[("opener", &opener)]));
+    while let Ok(line) = app.open_rx.try_recv() {
+        app.status = Some(line);
     }
 }
 

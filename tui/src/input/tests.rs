@@ -222,7 +222,9 @@ mod alt_tests {
             Some("opening a.com"),
             "success changes nothing"
         );
-        a.open_tx.send("xdg-open".into()).unwrap();
+        a.open_tx
+            .send("xdg-open did not open the link".into())
+            .unwrap();
         drain_open_fails(&mut a);
         assert_eq!(a.status.as_deref(), Some("xdg-open did not open the link"));
     }
