@@ -648,6 +648,23 @@ pub fn alert_rule(typed: &str, case: bool) -> Result<Value, &'static str> {
     Ok(body)
 }
 
+/// the longest sample line the account's test takes.
+const ALERT_TRY_MAX: usize = 1000;
+
+/// `POST /api/cli/mention-rules/test` body: the rule as `alert_rule` writes it, and the line to try it on.
+pub fn alert_try_body(typed: &str, case: bool, line: &str) -> Result<Value, &'static str> {
+    let mut body = alert_rule(typed, case)?;
+    let line: String = crate::sanitize::clean(line.trim())
+        .chars()
+        .take(ALERT_TRY_MAX)
+        .collect();
+    if line.trim().is_empty() {
+        return Err("alert.try_usage");
+    }
+    body["message"] = json!(line);
+    Ok(body)
+}
+
 /// the pattern of the rule an answer carries (`{"rule":{"pattern"}}`), for the words that say what was done.
 pub fn alert_named(v: &Value) -> String {
     crate::sanitize::clean(&field(&v["rule"], "pattern"))

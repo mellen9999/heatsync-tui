@@ -168,6 +168,12 @@ pub enum AlertCmd {
         pattern: String,
         case: bool,
     },
+    /// would this alert catch this line? asked of the account, nothing is saved.
+    Try {
+        pattern: String,
+        case: bool,
+        line: String,
+    },
     Pause(usize),
     Resume(usize),
     Del(usize),
@@ -215,6 +221,24 @@ fn alert(arg: Option<&str>) -> Cmd {
                     pattern: pattern.into(),
                     case,
                 })
+            }
+        }
+        ("try", true) => Cmd::Usage(crate::i18n::tr("alert.try_usage")),
+        ("try", false) => {
+            let (case, rest) = match tail.split_once(char::is_whitespace) {
+                Some(("-c", rest)) => (true, rest.trim()),
+                _ => (false, tail),
+            };
+            // the alert, then ` | `, then a line to try it on
+            match rest.split_once(" | ") {
+                Some((pattern, line)) if !pattern.trim().is_empty() && !line.trim().is_empty() => {
+                    Cmd::Alert(AlertCmd::Try {
+                        pattern: pattern.trim().into(),
+                        case,
+                        line: line.trim().into(),
+                    })
+                }
+                _ => Cmd::Usage(crate::i18n::tr("alert.try_usage")),
             }
         }
         ("pause" | "off", false) => n().map_or_else(usage, |n| Cmd::Alert(AlertCmd::Pause(n))),
@@ -826,6 +850,36 @@ mod tests {
                 case: true
             })
         );
+        assert_eq!(
+            parse("/alert try gg wp | that was gg wp, well played"),
+            a(AlertCmd::Try {
+                pattern: "gg wp".into(),
+                case: false,
+                line: "that was gg wp, well played".into()
+            })
+        );
+        assert_eq!(
+            parse("/alert try -c /^gg/ | gg | wp"),
+            a(AlertCmd::Try {
+                pattern: "/^gg/".into(),
+                case: true,
+                line: "gg | wp".into()
+            })
+        );
+        for bad in [
+            "/alert try",
+            "/alert try gg",
+            "/alert try gg |",
+            "/alert try | hello",
+            "/alert try -c | hello",
+            "/alert try gg|hello",
+        ] {
+            assert_eq!(
+                parse(bad),
+                Cmd::Usage(crate::i18n::tr("alert.try_usage")),
+                "{bad}"
+            );
+        }
         assert_eq!(parse("/alert pause 2"), a(AlertCmd::Pause(2)));
         assert_eq!(parse("/alert RESUME 10"), a(AlertCmd::Resume(10)));
         assert_eq!(parse("/alert del 1"), a(AlertCmd::Del(1)));

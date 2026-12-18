@@ -261,6 +261,22 @@ impl Client {
                     _ => trf("alert.armed", &[("what", &what)]),
                 })
             }
+            AlertCmd::Try {
+                pattern,
+                case,
+                line,
+            } => {
+                let body =
+                    social::alert_try_body(pattern, *case, line).map_err(|k| tr(k).to_string())?;
+                let what = body["pattern"].as_str().unwrap_or_default().to_string();
+                let v = self.alert_call("POST", &format!("{base}/test"), Some(body))?;
+                let key = match v.get("matched").and_then(Value::as_bool) {
+                    Some(true) => "alert.try_yes",
+                    _ => "alert.try_no",
+                };
+                // nothing was saved: no list to say after it
+                return Ok(trf(key, &[("what", &what)]));
+            }
             AlertCmd::Pause(n) | AlertCmd::Resume(n) | AlertCmd::Del(n) => {
                 let rules = self.alert_list()?.rules;
                 let Some(r) = n
@@ -807,6 +823,56 @@ mod tests {
         );
         assert_eq!(seen[1].1, "https://h.test/api/cli/mention-rules");
         assert_eq!(seen[0].2.as_deref(), Some("hscli_SECRET"));
+    }
+
+    #[test]
+    fn alert_try_asks_the_accounts_test_and_says_yes_or_no_and_saves_nothing() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"matched": true}))),
+            Ok((200, json!({"matched": false}))),
+            Ok((400, json!({"error": "invalid regex: nested repeats"}))),
+        ]);
+        let op = |p: &str, case, line: &str| AlertCmd::Try {
+            pattern: p.into(),
+            case,
+            line: line.into(),
+        };
+        assert_eq!(
+            alerts(&f, op("gg wp", false, "that was gg wp")).unwrap(),
+            "gg wp would catch that line"
+        );
+        assert_eq!(
+            alerts(&f, op("Mellen", true, "mellen is here")).unwrap(),
+            "Mellen would not catch that line"
+        );
+        assert!(alerts(&f, op("/(a+)+$/", false, "aaa"))
+            .unwrap_err()
+            .contains("invalid regex"));
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen.len(), 3, "no list asked for, nothing written");
+        assert_eq!(
+            (seen[0].0.as_str(), seen[0].1.as_str()),
+            ("POST", "https://h.test/api/cli/mention-rules/test")
+        );
+        assert_eq!(
+            seen[0].3,
+            Some(json!({"rule_type": "phrase", "pattern": "gg wp", "message": "that was gg wp"}))
+        );
+        assert_eq!(seen[1].3.as_ref().unwrap()["case_sensitive"], true);
+        assert_eq!(seen[2].3.as_ref().unwrap()["rule_type"], "regex");
+    }
+
+    #[test]
+    fn alert_try_with_a_line_too_long_or_a_pattern_too_long_never_goes() {
+        let f = Fake::new(vec![]);
+        let long = "x".repeat(201);
+        let op = AlertCmd::Try {
+            pattern: long,
+            case: false,
+            line: "hi".into(),
+        };
+        assert_eq!(alerts(&f, op).unwrap_err(), tr("alert.too_long"));
+        assert!(f.seen.lock().unwrap().is_empty());
     }
 
     #[test]

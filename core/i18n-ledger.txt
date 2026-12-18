@@ -14,6 +14,9 @@ alert.pinged	b0df8407	1c10f758
 alert.removed	91907ad3	362889b1
 alert.resumed	451ace64	ab0a6154
 alert.too_long	36378e96	9464e307
+alert.try_no	465439d1	ff99ab8c
+alert.try_usage	764b0c32	2f63c7d3
+alert.try_yes	2d5600f4	5ed4460f
 alert.usage	3ea66d76	896b425e
 alert.went_live	c85bd1a1	4f64fbf2
 alert.whispered	fc4e0f33	19ae9193
@@ -913,7 +916,7 @@ settings.sec_tabs	0c1dcd2d	9fc95a45
 settings.synced	1a083c88	d9891f5d
 settings.synced_note	5147aefd	fabc55ad
 settings.title	68067b08	e65540eb
-slash.d_alert	b34e373b	007475c3
+slash.d_alert	97243ef0	412643cb
 slash.d_ban	9c604fed	51af97ef
 slash.d_block	e9469c86	2e930664
 slash.d_blocked	3aacb63d	6ca4a70c
