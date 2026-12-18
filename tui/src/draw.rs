@@ -130,6 +130,12 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         return;
     }
 
+    if let (InputMode::Panel, Some(l)) = (app.mode, &app.panel.open) {
+        f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
+        draw_footer(f, footer, app, app.channels.len());
+        return;
+    }
+
     if matches!(
         app.mode,
         InputMode::Manage | InputMode::SlotPick | InputMode::SlotEdit(_)
@@ -1254,6 +1260,17 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);
+        }
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
+        put(f, area, spans);
+        return;
+    }
+    if let (InputMode::Panel, Some(l)) = (app.mode, &app.panel.open) {
+        let mut spans = vec![Span::raw(" ")];
+        for (k, d) in l.hints() {
+            spans.extend(hint(k, d));
         }
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));

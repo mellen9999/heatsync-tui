@@ -4,7 +4,7 @@ use super::words::refusal;
 use crate::hsauth::{Client, Outcome};
 use crate::http::urlencode;
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::modpanel::{modes::Modes, polls::Made, Cmd, Role};
+use heatsync_core::modpanel::{lists, modes::Modes, polls::Made, Cmd, Role};
 use serde_json::{json, Value};
 
 impl Client {
@@ -107,6 +107,31 @@ impl Client {
         Ok(trf("panel.done_in", &[("what", &what), ("chan", chan)]))
     }
 
+    /// twitch's automod level in `chan`, set first when asked to.
+    fn automod(&self, chan: &str, want: Option<u8>) -> Result<String, String> {
+        let said = |n: Option<u8>| match n {
+            Some(n) => trf(
+                "panel.done_in",
+                &[
+                    (
+                        "what",
+                        &trf("panel.automod_level", &[("n", &n.to_string())]),
+                    ),
+                    ("chan", chan),
+                ],
+            ),
+            None => trf("panel.automod_custom", &[("chan", chan)]),
+        };
+        if let Some(n) = want {
+            let body = json!({"channel": chan, "overall_level": n});
+            self.panel("PUT", "/api/cli/mod/automod-settings", "", Some(body))?;
+            return Ok(said(Some(n)));
+        }
+        let q = format!("channel={}", urlencode(chan));
+        let v = self.panel("GET", "/api/cli/mod/automod-settings", &q, None)?;
+        Ok(said(lists::automod_level(&v)))
+    }
+
     /// the channel's last few predictions in a line: the title and where it stands.
     fn predictions(&self, chan: &str) -> Result<String, String> {
         let rows = self.listed("/api/cli/mod/predictions", "predictions", chan)?;
@@ -200,6 +225,9 @@ impl Client {
             Cmd::EndPoll => said(self.end_poll(chan)),
             Cmd::Lock | Cmd::Cancel | Cmd::Resolve(_) => said(self.end_prediction(chan, cmd)),
             Cmd::Predictions => said(self.predictions(chan)),
+            Cmd::Automod(want) => said(self.automod(chan, *want)),
+            // a list screen is opened by the caller, never asked of the account here
+            Cmd::Screen(_) => said(Err(odd())),
             Cmd::Mode(set) => {
                 let body = json!({"platform": "twitch", "channel": chan, "settings": set.body()});
                 said(

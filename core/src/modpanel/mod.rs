@@ -1,6 +1,7 @@
 //! the moderator panel's typed commands and what their answers say. everything here is pure: the
 //! terminal parses a line into a [`Cmd`], sends it through the account's mod routes and words the answer.
 
+pub mod lists;
 pub mod modes;
 pub mod polls;
 pub mod tools;
@@ -39,6 +40,18 @@ pub enum Cmd {
     Cancel,
     /// say what predictions the channel has.
     Predictions,
+    /// open a list screen.
+    Screen(Screen),
+    /// say twitch's automod level, or set it (0 to 4).
+    Automod(Option<u8>),
+}
+
+/// the list screens a command opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    Blocked,
+    Unban,
+    Chatters,
 }
 
 /// the two roles a broadcaster hands out.
@@ -106,6 +119,14 @@ pub fn parse(line: &str) -> Option<Result<Cmd, String>> {
             .map(Cmd::Resolve)
             .ok_or(())
             .or_else(|_| usage()),
+        "blocked" if arg.is_empty() => Ok(Cmd::Screen(Screen::Blocked)),
+        "unbanrequests" if arg.is_empty() => Ok(Cmd::Screen(Screen::Unban)),
+        "chatters" if arg.is_empty() => Ok(Cmd::Screen(Screen::Chatters)),
+        "automod" if arg.is_empty() => Ok(Cmd::Automod(None)),
+        "automod" => match arg.parse::<u8>() {
+            Ok(n) if n <= 4 => Ok(Cmd::Automod(Some(n))),
+            _ => usage(),
+        },
         "announce" => match tools::announce(arg) {
             Ok((color, text)) => Ok(Cmd::Announce { color, text }),
             Err(Some(long)) => Err(long.to_string()),
@@ -224,6 +245,23 @@ mod tests {
             ("/endpoll now", "usage: /endpoll"),
             ("/resolveprediction", "usage: /resolveprediction <n>"),
             ("/resolveprediction 11", "usage: /resolveprediction <n>"),
+        ] {
+            assert_eq!(parse(line), Some(Err(usage.to_string())), "{line}");
+        }
+    }
+
+    #[test]
+    fn the_list_screens_and_the_automod_level_parse() {
+        assert_eq!(ok("/blocked"), Cmd::Screen(Screen::Blocked));
+        assert_eq!(ok("/unbanrequests"), Cmd::Screen(Screen::Unban));
+        assert_eq!(ok("/chatters"), Cmd::Screen(Screen::Chatters));
+        assert_eq!(ok("/automod"), Cmd::Automod(None));
+        assert_eq!(ok("/automod 0"), Cmd::Automod(Some(0)));
+        assert_eq!(ok("/automod 4"), Cmd::Automod(Some(4)));
+        for (line, usage) in [
+            ("/automod 5", "usage: /automod [0-4]"),
+            ("/automod high", "usage: /automod [0-4]"),
+            ("/blocked now", "usage: /blocked"),
         ] {
             assert_eq!(parse(line), Some(Err(usage.to_string())), "{line}");
         }

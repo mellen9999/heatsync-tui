@@ -1218,7 +1218,7 @@ mod send_tests {
         let r = rows(&a);
         assert!(r[0].starts_with(" /block "), "{r:?}");
         assert!(
-            r[4].starts_with(" /unblock ") && r[5].starts_with(" /unblockemote"),
+            r[5].starts_with(" /unblock ") && r[6].starts_with(" /unblockemote"),
             "contains comes last: {r:?}"
         );
     }
@@ -1237,7 +1237,7 @@ mod send_tests {
         keys(&mut a, "/un");
         press(&mut a, KeyCode::Down, KeyModifiers::NONE);
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
-        assert_eq!(a.line.text(), "/unblock ");
+        assert_eq!(a.line.text(), "/unbanrequests ");
     }
 
     #[test]
