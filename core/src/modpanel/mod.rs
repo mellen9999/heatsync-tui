@@ -22,6 +22,15 @@ pub enum Cmd {
     Announce { color: &'static str, text: String },
     /// a shoutout to another channel (it must be live).
     Shoutout(String),
+    /// give or take a role in the broadcaster's own channel.
+    Role { role: Role, user: String, add: bool },
+}
+
+/// the two roles a broadcaster hands out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Vip,
+    Mod,
 }
 
 /// a typed line that is a panel command: `Some(Ok)` when it parses, `Some(Err(usage))` when its
@@ -54,6 +63,18 @@ pub fn parse(line: &str) -> Option<Result<Cmd, String>> {
             .or_else(|_| usage()),
         "shoutout" => tools::one_login(arg)
             .map(Cmd::Shoutout)
+            .ok_or(())
+            .or_else(|_| usage()),
+        "vip" | "unvip" | "mod" | "unmod" => tools::one_login(arg)
+            .map(|user| Cmd::Role {
+                role: if spec.name.ends_with("vip") {
+                    Role::Vip
+                } else {
+                    Role::Mod
+                },
+                user,
+                add: !spec.name.starts_with("un"),
+            })
             .ok_or(())
             .or_else(|_| usage()),
         "announce" => match tools::announce(arg) {
@@ -123,6 +144,26 @@ mod tests {
         assert!(parse(&format!("/announce {}", "x".repeat(501)))
             .unwrap()
             .is_err());
+    }
+
+    #[test]
+    fn the_four_role_commands_name_who_and_which_way() {
+        let role = |role, user: &str, add| Cmd::Role {
+            role,
+            user: user.into(),
+            add,
+        };
+        assert_eq!(ok("/vip @Bob"), role(Role::Vip, "bob", true));
+        assert_eq!(ok("/unvip bob"), role(Role::Vip, "bob", false));
+        assert_eq!(ok("/MOD bob"), role(Role::Mod, "bob", true));
+        assert_eq!(ok("/unmod bob"), role(Role::Mod, "bob", false));
+        for (line, usage) in [
+            ("/vip", "usage: /vip <user>"),
+            ("/unmod a b", "usage: /unmod <user>"),
+            ("/mod b.o.b", "usage: /mod <user>"),
+        ] {
+            assert_eq!(parse(line), Some(Err(usage.to_string())), "{line}");
+        }
     }
 
     #[test]

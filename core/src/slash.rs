@@ -746,7 +746,7 @@ mod tests {
     /// a word that is no command is never handed on as chat text.
     #[test]
     fn a_word_that_is_no_command_is_refused_not_sent() {
-        for line in ["/vip friend", "/raid xqc", "/clear", "/xyz", "/Xyz hi"] {
+        for line in ["/raid xqc", "/clear", "/xyz", "/Xyz hi"] {
             let want = format!("/{}", line[1..].split(' ').next().unwrap().to_lowercase());
             assert_eq!(parse(line), Cmd::Unknown(want), "{line}");
         }
