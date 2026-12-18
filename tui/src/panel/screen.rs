@@ -128,7 +128,7 @@ impl Screen {
         }
     }
 
-    #[cfg(test)]
+    /// a read or a change is out: the next one waits for its answer.
     pub(crate) fn loading(&self) -> bool {
         self.loading
     }

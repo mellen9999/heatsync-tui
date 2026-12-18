@@ -1325,3 +1325,43 @@ fn a_held_message_and_a_term_from_outside_reach_the_list_through_the_sanitiser()
     .unwrap();
     assert_eq!(unban.rows[0].text, "Amy: please");
 }
+
+#[test]
+fn a_held_r_or_a_second_key_does_not_start_a_second_call_while_one_is_out() {
+    use crossterm::event::KeyCode::{Char, Enter};
+    let f = Fake::new(vec![
+        Ok((200, json!({"terms":[{"id":"t1","text":"spam"}]}))),
+        Ok((200, json!({"terms":[{"id":"t1","text":"spam"}]}))),
+        Ok((200, json!({"success": true}))),
+        Ok((200, json!({"terms":[]}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/blocked");
+    // the first read is still out: thirty r's (key repeat) ask for nothing more
+    for _ in 0..30 {
+        press(&mut a, Char('r'));
+    }
+    shown(&mut a);
+    assert_eq!(
+        seen(&f).len(),
+        1,
+        "one read for the open, none for the repeats"
+    );
+    // loaded: r asks once, and the repeats on it wait
+    for _ in 0..30 {
+        press(&mut a, Char('r'));
+    }
+    shown(&mut a);
+    assert_eq!(seen(&f).len(), 2);
+    // a change goes out once: a add typed twice quickly is one POST and one re-read
+    press(&mut a, Char('a'));
+    type_in(&mut a, "word");
+    press(&mut a, Enter);
+    press(&mut a, Char('a'));
+    type_in(&mut a, "other");
+    press(&mut a, Enter);
+    shown(&mut a);
+    let s = seen_n(&f, 4);
+    assert_eq!(s.iter().filter(|x| x.0 == "POST").count(), 1, "{s:?}");
+    assert_eq!(s.len(), 4);
+}

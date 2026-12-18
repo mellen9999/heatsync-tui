@@ -57,11 +57,19 @@ impl State {
         self.gen += 1;
         self.open = Some(Screen::new(kind, chan));
         self.who = Some(client);
-        self.refresh();
+        self.read();
     }
 
-    /// read the open list again.
+    /// read the open list again. one already out is waited for: a held key would start thirty
+    /// threads and thirty requests a second.
     pub(crate) fn refresh(&mut self) {
+        if self.open.as_ref().is_some_and(Screen::loading) {
+            return;
+        }
+        self.read();
+    }
+
+    fn read(&mut self) {
         let (Some(s), Some(c)) = (&mut self.open, self.who.clone()) else {
             return;
         };
@@ -72,11 +80,15 @@ impl State {
         });
     }
 
-    /// make one change, then read the list again.
+    /// make one change, then read the list again. while a read or a change is out a second key
+    /// waits for it (the header says loading): it would act on rows the answer is about to move.
     pub(crate) fn run(&mut self, op: Op) {
         let (Some(s), Some(c)) = (&mut self.open, self.who.clone()) else {
             return;
         };
+        if s.loading() {
+            return;
+        }
         s.busy();
         let (tx, gen, kind, chan) = (self.tx.clone(), self.gen, s.kind, s.chan.clone());
         std::thread::spawn(move || {
