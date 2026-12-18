@@ -421,6 +421,22 @@ pub const TABLE: &[Spec] = &[
         Mod,
         Route::Panel,
     ),
+    c(
+        "importsettings",
+        &[],
+        "[file]",
+        "slash.d_importsettings",
+        Help,
+        Ours,
+    ),
+    c(
+        "exportsettings",
+        &[],
+        "",
+        "slash.d_exportsettings",
+        Help,
+        Ours,
+    ),
     c("help", &[], "[command]", "slash.d_help", Help, Ours),
 ];
 
@@ -504,6 +520,8 @@ mod tests {
             [
                 "timeout",
                 "cancelprediction",
+                "exportsettings",
+                "importsettings",
                 "lockprediction",
                 "mentions",
                 "prediction",
@@ -526,9 +544,9 @@ mod tests {
                 "unique",
                 "unmod",
                 "unmute",
+                "unpin",
                 "unvip",
-                "announce",
-                "unpin"
+                "announce"
             ]
         );
         assert_eq!(

@@ -38,6 +38,11 @@ fn on_line(platform: Platform) -> App {
 
 /// the same, live, with a login on `fake`: a twitch room `room`, bob's line in it, the cursor on it.
 fn live_line(fake: &Arc<Fake>) -> App {
+    live_on(fake, Platform::Twitch)
+}
+
+/// `live_line`, in a room of `platform`.
+fn live_on(fake: &Arc<Fake>, platform: Platform) -> App {
     let mut a = app();
     let (_tx, rx) = channel();
     a.feed = Feed::Live {
@@ -46,10 +51,10 @@ fn live_line(fake: &Arc<Fake>) -> App {
         connected: true,
     };
     a.hs = Some(client(fake));
-    a.channels.push(Channel::new("room", Platform::Twitch, 10));
+    a.channels.push(Channel::new("room", platform, 10));
     a.emotes.push(heatsync_core::emote::EmoteSet::new().into());
     a.focus = a.channels.len() - 1;
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "room", "Bob", "hi there", 1);
+    let mut m = crate::sendmark::stand_in(platform, "room", "Bob", "hi there", 1);
     m.extra.send = None;
     m.id = Some("m1".into());
     a.channels[a.focus].record(m, 1);
@@ -123,6 +128,31 @@ fn t_times_the_sender_out_for_ten_minutes_in_the_room_of_the_line() {
     assert_eq!(b[0]["duration_seconds"], 600);
     assert_eq!(b[0]["target"], "bob", "the login, lowercase");
     assert_eq!(b[0]["channel"], "room");
+}
+
+#[test]
+fn the_mod_keys_act_on_a_kick_line_in_its_kick_room() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"success": true}))),
+        Ok((200, json!({"success": true}))),
+    ]);
+    let mut a = live_on(&f, Platform::Kick);
+    press(&mut a, 'T');
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    press(&mut a, 'X');
+    press(&mut a, 'X');
+    let _ = a.hs_notes.recv_timeout(Duration::from_secs(2)).unwrap();
+    let b = bodies(&f);
+    assert_eq!(b.len(), 2);
+    assert_eq!(
+        (b[0]["action"].clone(), b[0]["platform"].clone()),
+        (json!("timeout"), json!("kick"))
+    );
+    assert_eq!(
+        (b[1]["action"].clone(), b[1]["platform"].clone()),
+        (json!("ban"), json!("kick"))
+    );
+    assert_eq!(b[1]["channel"], "room");
 }
 
 #[test]

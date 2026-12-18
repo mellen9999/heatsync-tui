@@ -1269,7 +1269,7 @@ mod send_tests {
         let r = rows(&a);
         assert!(r[0].starts_with(" /block "), "{r:?}");
         assert!(
-            r[5].starts_with(" /unblock ") && r[6].starts_with(" /unblockemote"),
+            r[6].starts_with(" /unblock ") && r[7].starts_with(" /unblockemote"),
             "contains comes last: {r:?}"
         );
     }

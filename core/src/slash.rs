@@ -102,6 +102,8 @@ pub enum Cmd {
     UserCmd(UserCmd),
     /// `/alert` — list your word alerts.
     Alert,
+    /// `/importsettings [file]` and `/exportsettings` — the settings backup file.
+    Backup(Backup),
     /// `/pin` says how to pin a line; `/unpin` takes the room's pin down.
     Pin(bool),
     /// `/note <user> [text]` and `/delnote <user>` — a private note on a person.
@@ -129,6 +131,13 @@ pub enum RuleCmd {
     Del(String),
     Enable(String, bool),
     Shift(String, bool),
+}
+
+/// the settings backup: read a file in (none = the one in the config folder), or write one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Backup {
+    Import(Option<String>),
+    Export,
 }
 
 /// your own slash commands: `/cmd`, `/cmd add gg good game {1}`, `/cmd del gg`.
@@ -425,6 +434,8 @@ pub fn parse(input: &str) -> Cmd {
             None | Some("list") => Cmd::Alert,
             Some(_) => Cmd::Usage(crate::i18n::tr("alert.usage")),
         },
+        "importsettings" => Cmd::Backup(Backup::Import(arg.map(str::to_string))),
+        "exportsettings" => Cmd::Backup(Backup::Export),
         "pin" | "unpin" => Cmd::Pin(spec.name == "unpin"),
         "note" | "delnote" => {
             let (first, tail) = arg
@@ -619,6 +630,16 @@ mod tests {
         assert_eq!(me_body("/me   "), None);
         assert_eq!(me_body("/menu x"), None);
         assert_eq!(me_body("hello /me x"), None);
+    }
+
+    #[test]
+    fn the_settings_backup_commands_take_an_optional_file() {
+        assert_eq!(parse("/importsettings"), Cmd::Backup(Backup::Import(None)));
+        assert_eq!(
+            parse("/importsettings ~/dl/s.json"),
+            Cmd::Backup(Backup::Import(Some("~/dl/s.json".into())))
+        );
+        assert_eq!(parse("/exportsettings"), Cmd::Backup(Backup::Export));
     }
 
     #[test]

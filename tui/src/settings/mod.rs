@@ -6,6 +6,7 @@
 //!
 //! j/k move, enter or space cycles a row, h/l step it, g/G go to the ends, `/` filters by name, esc or q close.
 
+mod backup;
 mod rows;
 #[cfg(test)]
 mod tests;
@@ -132,4 +133,5 @@ fn change(app: &mut App, dir: isize, wrap: bool) {
     save_state(app);
 }
 
+pub(crate) use backup::run as backup;
 pub(crate) use view::lines;

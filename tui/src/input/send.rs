@@ -237,6 +237,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::talk::list_alerts(app);
             return Flow::Continue;
         }
+        slash::Cmd::Backup(op) => {
+            app.line.accept();
+            crate::settings::backup(app, op);
+            return Flow::Continue;
+        }
         slash::Cmd::Pin(clear) => {
             app.line.accept();
             if clear {
