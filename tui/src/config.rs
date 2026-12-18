@@ -144,6 +144,9 @@ pub struct Config {
     pub events: heatsync_core::events::Switches,
     /// streamer mode (`streamer=on`; off by default, this machine only).
     pub streamer: bool,
+    /// chatters whose name paint is hidden on this machine (`hidden_paints=id,id`: the ids paints are asked
+    /// by; saved state, set from the message cursor).
+    pub hidden_paints: Vec<String>,
     /// tabs whose pings are muted (`quiet_tabs=twitch:a,kick:b`; a merged tab is every source joined with `+`).
     pub quiet_tabs: Vec<String>,
     /// open tabs, in order — restored on next launch (unless CLI args
@@ -234,6 +237,25 @@ impl Config {
             dupes: self.hide_dupes,
         }
     }
+}
+
+/// most chatters whose paint is hidden.
+pub(crate) const HIDDEN_PAINTS_MAX: usize = 200;
+
+/// the ids named in `hidden_paints`: what paints are asked by (a twitch id, `kick_<n>`, `yt_UC…`), nothing
+/// a path or a line could carry; each once, no more than [`HIDDEN_PAINTS_MAX`].
+fn parse_paint_ids(v: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in v.split(',').map(str::trim) {
+        let ok = (1..=40).contains(&id.len())
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        if ok && !out.iter().any(|o| o == id) && out.len() < HIDDEN_PAINTS_MAX {
+            out.push(id.to_string());
+        }
+    }
+    out
 }
 
 /// the tabs named in `quiet_tabs`: each tab is its `platform:channel` sources joined by `+`, nothing a
@@ -736,6 +758,7 @@ pub(crate) fn parse(text: &str) -> Config {
         live_alert: true,
         events: Default::default(),
         streamer: false,
+        hidden_paints: Vec::new(),
         quiet_tabs: Vec::new(),
         channels: Vec::new(),
         special: Vec::new(),
@@ -823,6 +846,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "live_alert" => cfg.live_alert = flag(v).unwrap_or(cfg.live_alert),
                 "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
                 "quiet_tabs" => cfg.quiet_tabs = parse_quiet(v),
+                "hidden_paints" => cfg.hidden_paints = parse_paint_ids(v),
                 "channels" => cfg.channels = parse_channels(v),
                 "special" => cfg.special = parse_special(v),
                 "block" => cfg.blocks.extend(parse_block(v)),
@@ -1106,6 +1130,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.streamer {
         out.push_str("streamer=on\n");
+    }
+    if !cfg.hidden_paints.is_empty() {
+        out.push_str(&format!("hidden_paints={}\n", cfg.hidden_paints.join(",")));
     }
     if !cfg.quiet_tabs.is_empty() {
         out.push_str(&format!("quiet_tabs={}\n", cfg.quiet_tabs.join(",")));
@@ -1537,6 +1564,25 @@ mod tests {
         assert!(
             !parse("timestamp_format=seconds\n").twelve,
             "unknown keeps the default"
+        );
+    }
+
+    #[test]
+    fn hidden_paints_reads_plain_ids_once_each_and_round_trips() {
+        assert!(parse("").hidden_paints.is_empty());
+        assert!(!render(&parse("")).contains("hidden_paints"));
+        let c = parse("hidden_paints=123, kick_9 ,yt_UCabc-d,123,bad id,a/b,,\n");
+        assert_eq!(c.hidden_paints, ["123", "kick_9", "yt_UCabc-d"]);
+        assert_eq!(parse(&render(&c)).hidden_paints, c.hidden_paints);
+        let many = (0..HIDDEN_PAINTS_MAX + 20)
+            .map(|i| i.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        assert_eq!(
+            parse(&format!("hidden_paints={many}\n"))
+                .hidden_paints
+                .len(),
+            HIDDEN_PAINTS_MAX
         );
     }
 

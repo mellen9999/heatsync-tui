@@ -35,6 +35,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v T X", "keys.mod_person"),
     ("v h", "keys.hide_events"),
     ("v e", "keys.emote_menu"),
+    ("v p", "keys.paint"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),
     ("#", "keys.tabnum"),
@@ -228,6 +229,13 @@ mod tests {
                     "L" => in_the_cursor('L').1.as_deref() == Some(tr("copy.link")),
                     // the line has no emote: the key opens nothing and says so
                     "e" => in_the_cursor('e').1.as_deref() == Some(tr("emote.menu_none")),
+                    "p" => {
+                        in_the_cursor('p').1.as_deref()
+                            == Some(
+                                heatsync_core::i18n::trf("paintoff.hidden", &[("name", "bob")])
+                                    .as_str(),
+                            )
+                    }
                     "pgup" => include_str!("./input/mod.rs").contains("KeyCode::PageUp =>"),
                     "pgdn" => include_str!("./input/mod.rs").contains("KeyCode::PageDown =>"),
                     p if p.starts_with("ctrl+") => handled.contains(&p.chars().last().unwrap()),
