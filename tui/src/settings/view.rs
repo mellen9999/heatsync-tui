@@ -28,11 +28,10 @@ fn shown(word: &str) -> &str {
 
 fn mark_of(app: &App, row: &Row) -> Mark {
     let word = rows::current(app, row.key);
-    app.special.acct.mark(
-        row.key,
-        matches!(word.as_str(), "on" | "12h"),
-        app.hs.is_some(),
-    )
+    let Some(pick) = crate::acctset::pick_of(row.key, &word) else {
+        return Mark::None;
+    };
+    app.special.acct.mark(row.key, pick, app.hs.is_some())
 }
 
 /// the selected row's fine print: a bad value in the file, where the value comes from, how a change lands.

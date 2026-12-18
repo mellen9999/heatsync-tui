@@ -417,7 +417,7 @@ fn slash_filters_by_name_enter_keeps_it_and_esc_clears_it() {
 fn a_synced_value_is_marked_and_a_local_change_is_marked_local() {
     let mut a = app();
     a.zebra = false;
-    crate::acctset::apply(&mut a, vec![("zebra", true)]);
+    crate::acctset::apply(&mut a, vec![("zebra", 1)]);
     assert!(a.zebra);
     press(&mut a, KeyCode::Char('s'));
     let line = |a: &App| {
@@ -452,7 +452,7 @@ fn a_synced_value_is_marked_and_a_local_change_is_marked_local() {
 fn the_local_choice_is_written_in_full_so_the_account_cannot_move_it() {
     let (mut a, dir) = saving();
     a.zebra = false;
-    crate::acctset::apply(&mut a, vec![("zebra", true)]);
+    crate::acctset::apply(&mut a, vec![("zebra", 1)]);
     press(&mut a, KeyCode::Char('s'));
     go_to(&mut a, "zebra");
     press(&mut a, KeyCode::Enter);

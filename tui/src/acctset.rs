@@ -13,6 +13,8 @@ use std::collections::HashMap;
 pub(crate) const MAP: &[(&str, &str)] = &[
     ("timestamps", "chatTimestamps"),
     ("timestamp_format", "timestampFormat"),
+    ("badges", "textBadges"),
+    ("tab_counter", "tabCounter"),
     ("big_emote_lines", "bigEmoteLinesOptIn"),
     ("zebra", "alternatingLines"),
     ("hide_bots", "hideBots"),
@@ -26,32 +28,63 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("platform_tags", "platformBadges"),
 ];
 
-/// what the terminal is when the file says nothing (the key's default).
-pub(crate) fn default_of(key: &str) -> bool {
-    matches!(
-        key,
-        "personal_emotes" | "flame" | "first_glow" | "platform_tags"
-    )
+/// a setting's value as the account and the file hold it: bool keys 0 off, 1 on; a key with words, the
+/// place of its word in [`WORDS`] (`timestamp_format` 0 is 24h, 1 is 12h; `badges` 0 is pictures, 1 is
+/// letters, the site's `textBadges`).
+pub(crate) type Pick = u8;
+
+/// the keys that are not on or off, and their words in order (the first is what the key starts as).
+const WORDS: &[(&str, &[&str])] = &[
+    ("timestamp_format", &["24h", "12h"]),
+    ("badges", &["pictures", "letters"]),
+    ("tab_counter", &["off", "unread", "heat"]),
+];
+
+fn words_of(key: &str) -> Option<&'static [&'static str]> {
+    WORDS.iter().find(|w| w.0 == key).map(|w| w.1)
 }
 
-/// the keys a `{ settings: {...} }` answer sets, as on/off per config key. a missing key, or one of
-/// the wrong type, says nothing. `timestamp_format` is on for `12h`.
-pub(crate) fn read(v: &Value) -> Vec<(&'static str, bool)> {
+/// the pick a word means for `key` (on / off words for a bool key); `None` = not a word it takes.
+pub(crate) fn pick_of(key: &str, word: &str) -> Option<Pick> {
+    match words_of(key) {
+        Some(w) => w.iter().position(|x| *x == word.trim()).map(|i| i as Pick),
+        None => crate::config::flag(word).map(Pick::from),
+    }
+}
+
+/// the word a pick is written as in the file.
+pub(crate) fn word_of(key: &str, pick: Pick) -> &'static str {
+    match words_of(key) {
+        Some(w) => w.get(usize::from(pick)).copied().unwrap_or(w[0]),
+        None if pick > 0 => "on",
+        None => "off",
+    }
+}
+
+/// what the terminal is when the file says nothing (the key's default).
+pub(crate) fn default_of(key: &str) -> Pick {
+    Pick::from(matches!(
+        key,
+        "personal_emotes" | "flame" | "first_glow" | "platform_tags"
+    ))
+}
+
+/// the keys a `{ settings: {...} }` answer sets, as a pick per config key. a missing key, or one of
+/// the wrong type or an unknown word, says nothing. `timestampFormat` and `tabCounter` come as words,
+/// `textBadges` as a bool (on is letters).
+pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
     let Some(s) = v.get("settings").and_then(Value::as_object) else {
         return Vec::new();
     };
     MAP.iter()
         .filter_map(|(key, site)| {
-            let on = match (*key, s.get(*site)?) {
-                ("timestamp_format", Value::String(f)) => match f.as_str() {
-                    "12h" => true,
-                    "24h" => false,
-                    _ => return None,
-                },
-                (_, Value::Bool(b)) => *b,
+            let pick = match (*key, s.get(*site)?) {
+                ("badges", Value::Bool(b)) => Pick::from(*b),
+                (k, Value::String(w)) if words_of(k).is_some() => pick_of(k, w)?,
+                (k, Value::Bool(b)) if words_of(k).is_none() => Pick::from(*b),
                 _ => return None,
             };
-            Some((*key, on))
+            Some((*key, pick))
         })
         .collect()
 }
@@ -61,7 +94,7 @@ pub(crate) struct State {
     /// config keys the file names: this machine's call, the account never moves them.
     pub(crate) pinned: Vec<String>,
     /// what the account set this run, by config key.
-    applied: HashMap<&'static str, bool>,
+    applied: HashMap<&'static str, Pick>,
 }
 
 /// where a setting stands against the account, for the settings screen.
@@ -76,15 +109,15 @@ pub(crate) enum Mark {
 }
 
 impl State {
-    /// `key` is on or off now (`timestamp_format`: on is 12h). `paired`: a heatsync login is here, so a
-    /// word the file pins is a real choice against the account's.
-    pub(crate) fn mark(&self, key: &str, on: bool, paired: bool) -> Mark {
+    /// `key` holds `pick` now. `paired`: a heatsync login is here, so a word the file pins is a real
+    /// choice against the account's.
+    pub(crate) fn mark(&self, key: &str, pick: Pick, paired: bool) -> Mark {
         if !MAP.iter().any(|m| m.0 == key) {
             return Mark::None;
         }
         let from_file = self.pinned.iter().any(|p| p == key);
         match self.applied.get(key) {
-            Some(&acct) if !from_file && on == acct => Mark::Synced,
+            Some(&acct) if !from_file && pick == acct => Mark::Synced,
             Some(_) => Mark::Local,
             None if from_file && paired => Mark::Local,
             None => Mark::None,
@@ -99,9 +132,10 @@ fn swap(slot: &mut bool, on: bool) -> bool {
 }
 
 /// take the account's answer in. keys the file pins are left alone.
-pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, bool)>) {
+pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
     let mut rejudge = false;
-    for (key, on) in set {
+    for (key, pick) in set {
+        let on = pick > 0;
         if app.special.acct.pinned.iter().any(|p| p == key) {
             continue;
         }
@@ -132,6 +166,15 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, bool)>) {
             "holiday_emotes_first" => {
                 swap(&mut app.holiday_first, on);
             }
+            "badges" => {
+                // pictures is 0: the badge switch is on for pictures
+                app.badges.set_on(!on);
+            }
+            "tab_counter" => {
+                if let Some(c) = crate::tablabel::Counter::parse(word_of(key, pick)) {
+                    app.tab_counter = c;
+                }
+            }
             "flame" => {
                 swap(&mut app.marks.flame, on);
             }
@@ -143,7 +186,7 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, bool)>) {
             }
             _ => continue,
         }
-        app.special.acct.applied.insert(key, on);
+        app.special.acct.applied.insert(key, pick);
     }
     if rejudge {
         crate::filters::refilter(app);
@@ -152,9 +195,9 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, bool)>) {
 
 /// of what the account says now, the keys it has moved since it last spoke of them (or never spoke of): a key
 /// toggled on this machine since keeps its toggle until the account changes its own word.
-pub(crate) fn moved(st: &State, set: Vec<(&'static str, bool)>) -> Vec<(&'static str, bool)> {
+pub(crate) fn moved(st: &State, set: Vec<(&'static str, Pick)>) -> Vec<(&'static str, Pick)> {
     set.into_iter()
-        .filter(|(k, on)| st.applied.get(k) != Some(on))
+        .filter(|(k, pick)| st.applied.get(k) != Some(pick))
         .collect()
 }
 
@@ -163,12 +206,12 @@ pub(crate) fn moved(st: &State, set: Vec<(&'static str, bool)>) -> Vec<(&'static
 /// one the file already pinned stays pinned.
 pub(crate) fn for_disk(st: &State, cfg: &mut Config) {
     for (key, _) in MAP {
-        let Some(cur) = cfg.flag(key) else { continue };
+        let Some(cur) = cfg.val(key) else { continue };
         let from_file = st.pinned.iter().any(|p| p == key);
         match st.applied.get(key) {
             Some(&acct) if !from_file => {
                 if cur == acct {
-                    cfg.set_flag(key, default_of(key));
+                    cfg.set_val(key, default_of(key));
                 } else {
                     cfg.pin(key);
                 }
@@ -194,16 +237,70 @@ mod tests {
         assert_eq!(
             read(&v),
             vec![
-                ("timestamp_format", true),
-                ("zebra", true),
-                ("hide_bots", false),
-                ("personal_emotes", false),
-                ("flame", false),
-                ("first_glow", true),
+                ("timestamp_format", 1),
+                ("zebra", 1),
+                ("hide_bots", 0),
+                ("personal_emotes", 0),
+                ("flame", 0),
+                ("first_glow", 1),
             ]
         );
         assert!(read(&json!({"error": "x"})).is_empty());
         assert!(read(&json!({"settings": {"timestampFormat": "weird"}})).is_empty());
+    }
+
+    #[test]
+    fn a_word_key_comes_as_its_words_place_and_text_badges_as_a_bool() {
+        let v = json!({"settings": {"tabCounter": "heat", "textBadges": true}});
+        assert_eq!(read(&v), vec![("badges", 1), ("tab_counter", 2)]);
+        let v = json!({"settings": {"tabCounter": "off", "textBadges": false}});
+        assert_eq!(read(&v), vec![("badges", 0), ("tab_counter", 0)]);
+        // a word the terminal does not know, or a bool where a word is, says nothing
+        assert!(read(&json!({"settings": {"tabCounter": "most", "textBadges": "yes"}})).is_empty());
+        assert!(read(&json!({"settings": {"tabCounter": true}})).is_empty());
+        assert_eq!(pick_of("tab_counter", "unread"), Some(1));
+        assert_eq!(word_of("tab_counter", 2), "heat");
+        assert_eq!(word_of("badges", 1), "letters");
+        assert_eq!(pick_of("zebra", "on"), Some(1));
+        assert_eq!(pick_of("timestamp_format", "on"), None);
+    }
+
+    #[test]
+    fn the_account_moves_the_badges_and_the_tab_number_and_the_file_can_pin_them() {
+        let mut a = app();
+        assert!(a.badges.on());
+        apply(&mut a, vec![("badges", 1), ("tab_counter", 2)]);
+        assert!(!a.badges.on());
+        assert_eq!(a.tab_counter, crate::tablabel::Counter::Heat);
+        // what the account holds is not written to the file
+        let mut c = cfg("");
+        c.badge_pics = false;
+        c.tab_counter = crate::tablabel::Counter::Heat;
+        for_disk(&a.special.acct, &mut c);
+        let text = crate::config::render(&c);
+        assert!(
+            !text.contains("badges=") && !text.contains("tab_counter="),
+            "{text}"
+        );
+        // a word in the file stands against the account, and a pinned default is written out
+        let mut a = app();
+        a.special.acct.pinned = vec!["tab_counter".into(), "badges".into()];
+        apply(&mut a, vec![("badges", 1), ("tab_counter", 2)]);
+        assert!(a.badges.on(), "the file's own word stands");
+        assert_eq!(a.tab_counter, crate::tablabel::Counter::Off);
+        let mut c = cfg("tab_counter=off\nbadges=pictures\n");
+        assert_eq!(c.pinned, ["tab_counter", "badges"]);
+        let st = State {
+            pinned: c.pinned.clone(),
+            ..Default::default()
+        };
+        for_disk(&st, &mut c);
+        let text = crate::config::render(&c);
+        assert!(
+            text.contains("tab_counter=off\n") && text.contains("badges=pictures\n"),
+            "{text}"
+        );
+        assert!(cfg("tab_counter=most\nbadges=big\n").pinned.is_empty());
     }
 
     fn app() -> App {
@@ -221,10 +318,10 @@ mod tests {
         apply(
             &mut a,
             vec![
-                ("zebra", true),
-                ("timestamp_format", true),
-                ("hide_bots", true),
-                ("personal_emotes", false),
+                ("zebra", 1),
+                ("timestamp_format", 1),
+                ("hide_bots", 1),
+                ("personal_emotes", 0),
             ],
         );
         assert!(!a.zebra, "the file's own word stands");
@@ -237,11 +334,7 @@ mod tests {
         assert_eq!(a.marks, crate::layout::Marks::default());
         apply(
             &mut a,
-            vec![
-                ("flame", false),
-                ("first_glow", false),
-                ("platform_tags", false),
-            ],
+            vec![("flame", 0), ("first_glow", 0), ("platform_tags", 0)],
         );
         assert!(!a.marks.flame && !a.marks.first && !a.marks.platform);
         // back on the account's word: the file never held it, so nothing is written
@@ -264,24 +357,30 @@ mod tests {
         };
         for_disk(&st, &mut c);
         assert!(crate::config::render(&c).contains("flame=on\n"));
-        assert!(default_of("flame") && default_of("first_glow") && default_of("platform_tags"));
+        assert!(
+            [
+                default_of("flame"),
+                default_of("first_glow"),
+                default_of("platform_tags")
+            ] == [1; 3]
+        );
     }
 
     #[test]
     fn a_reread_takes_in_what_the_account_moved_and_leaves_a_local_toggle_alone() {
         let mut a = app();
-        apply(&mut a, vec![("zebra", true), ("hide_bots", false)]);
+        apply(&mut a, vec![("zebra", 1), ("hide_bots", 0)]);
         // toggled here since: the account's word has not changed, so the toggle stands
         a.zebra = false;
-        let said = vec![("zebra", true), ("hide_bots", true), ("timestamps", true)];
+        let said = vec![("zebra", 1), ("hide_bots", 1), ("timestamps", 1)];
         let took = moved(&a.special.acct, said);
-        assert_eq!(took, vec![("hide_bots", true), ("timestamps", true)]);
+        assert_eq!(took, vec![("hide_bots", 1), ("timestamps", 1)]);
         apply(&mut a, took);
         assert!(!a.zebra && a.filters.bots && a.stamps);
         // the account changes its own word on that key: the new word wins
         assert_eq!(
-            moved(&a.special.acct, vec![("zebra", false)]),
-            vec![("zebra", false)]
+            moved(&a.special.acct, vec![("zebra", 0)]),
+            vec![("zebra", 0)]
         );
     }
 
@@ -292,7 +391,7 @@ mod tests {
     #[test]
     fn the_accounts_value_never_reaches_the_file_but_a_local_toggle_does() {
         let mut a = app();
-        apply(&mut a, vec![("zebra", true), ("hide_bots", true)]);
+        apply(&mut a, vec![("zebra", 1), ("hide_bots", 1)]);
         let mut c = cfg("");
         c.zebra = true;
         c.hide_bots = true;

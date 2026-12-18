@@ -26,9 +26,9 @@ pub(crate) enum Msg {
     /// the account's no-pings people, to fold in.
     PulledNoPings(Vec<String>),
     /// the account's synced settings the terminal has an equal of, by config key.
-    PulledSettings(Vec<(&'static str, bool)>),
+    PulledSettings(Vec<(&'static str, crate::acctset::Pick)>),
     /// the account's settings read again while running: only what it moved is taken in.
-    MovedSettings(Vec<(&'static str, bool)>),
+    MovedSettings(Vec<(&'static str, crate::acctset::Pick)>),
     /// the emotes the account pinned (its whole list, every pull).
     PulledFavorites(Vec<heatsync_core::emote::Emote>),
     /// the account would not take a pin (`true`) or an unpin (`false`) of this emote, and why.
