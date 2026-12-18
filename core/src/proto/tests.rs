@@ -1673,7 +1673,13 @@ fn spike_and_raid_frames_read_terse() {
             let n = l.note.unwrap();
             assert_eq!(n.kind, NoteKind::Spike);
             assert_eq!(n.what, "chat spike — 34/s (avg 4)");
+            assert_eq!(l.content, "", "no id, no page");
         }
+        _ => panic!(),
+    }
+    let kept = r##"{"type":"moment:spike","id":812,"platform":"twitch","channel":"c","rate":34}"##;
+    match parse(kept) {
+        Event::Chat(l) => assert_eq!(l.content, "https://heatsync.org/moment/812"),
         _ => panic!(),
     }
     let raid = r##"{"type":"stream:raid","platform":"twitch","channel":"c",
