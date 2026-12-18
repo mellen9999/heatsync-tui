@@ -64,6 +64,8 @@ pub enum Cmd {
     Only(Option<String>),
     /// `/category [name]`: the categories live now, or what is live in one.
     Category(Option<String>),
+    /// `/people <words>`: heatsync profiles whose name has the words.
+    FindPeople(String),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
     Whisper(String, String),
     /// `/dm <user> <text>` — a heatsync direct message.
@@ -550,6 +552,7 @@ pub fn parse(input: &str) -> Cmd {
         "subscribe" => Cmd::Subscribe(arg.map(|a| a.trim().to_lowercase())),
         "only" => Cmd::Only(arg.map(|a| a.trim().to_lowercase())),
         "category" | "categories" => Cmd::Category(arg.map(|a| a.trim().to_string())),
+        "people" => Cmd::FindPeople(arg.unwrap_or("").trim().to_string()),
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1364,6 +1367,8 @@ mod tests {
         assert_eq!(parse("/only KICK"), Cmd::Only(Some("kick".into())));
         assert_eq!(parse("/only"), Cmd::Only(None));
         assert_eq!(parse("/categories"), Cmd::Category(None));
+        assert_eq!(parse("/people  ann b "), Cmd::FindPeople("ann b".into()));
+        assert_eq!(parse("/people"), Cmd::FindPeople(String::new()));
         assert_eq!(
             parse("/category Just Chatting "),
             Cmd::Category(Some("Just Chatting".into()))

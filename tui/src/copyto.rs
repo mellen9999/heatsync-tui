@@ -90,6 +90,11 @@ pub(crate) fn chatter_page(platform: Platform, user: &str) -> Option<String> {
     ok.then(|| format!("{PUBLIC}/chatter/{p}/{}", seg(&who)))
 }
 
+/// a heatsync profile page (`heatsync.org/profile/<username>`), the site's search links to it.
+pub(crate) fn profile_page(username: &str) -> String {
+    format!("{PUBLIC}/profile/{}", seg(username.trim()))
+}
+
 /// copy `text` and say so (`done` is the words for it, or the clipboard's own error).
 pub(crate) fn put(app: &mut App, text: &str, done: &str) {
     // the tests never touch the real clipboard

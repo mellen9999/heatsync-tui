@@ -871,6 +871,9 @@ pred.locked	ce164093	2e0b7b4f
 pred.refunded	62dc271e	6ba6d3e4
 pred.vs	5649e4ce	20645d83
 pred.winner	e7c959eb	0ada666e
+profiles.failed	6ef8fb41	aa137e64
+profiles.heading	77db259b	40f857f8
+profiles.none	57ae6955	faf29405
 proto.announced	4ff7bc0a	336c8660
 proto.banned	2f6ba539	f305899f
 proto.banned_by	0fc238f1	f31c9c5d
@@ -1097,6 +1100,7 @@ slash.d_only	d1129c8c	87d3c30a
 slash.d_op	366b1be3	f6cf0cb4
 slash.d_open	9d0165de	6724ec63
 slash.d_part	242e239a	ebe69605
+slash.d_people	d690ccd1	7ec4c0cb
 slash.d_pin	cd529da3	eae265bf
 slash.d_pinned	b2cb1394	4b0b4d20
 slash.d_quiet	66fd0759	5cd7f923
@@ -1165,6 +1169,7 @@ slash.usage_note	233fd8f7	1b13bf7f
 slash.usage_only	704bcb34	a5090924
 slash.usage_op	3da4d370	eeb3d4ab
 slash.usage_open	4960b9cf	e3e70a89
+slash.usage_people	1119d24f	d51fa361
 slash.usage_quote	dfc136ba	d8d7a53a
 slash.usage_r	5c5d391c	6fb65563
 slash.usage_re	83acf525	69756020

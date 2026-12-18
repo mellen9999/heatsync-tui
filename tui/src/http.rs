@@ -545,6 +545,21 @@ pub fn post_search(q: &str, limit: usize) -> Option<Vec<heatsync_core::proto::Sp
     search_rows(&v)
 }
 
+/// `/api/search?mode=profiles&q=` — heatsync profiles whose name has `q` (the site's search › profiles),
+/// the answer as it came; `None` when the ask failed.
+pub fn profile_search(q: &str, limit: u32) -> Option<serde_json::Value> {
+    agent()
+        .get(&format!("{BASE}/api/search"))
+        .query("mode", "profiles")
+        .query("q", q)
+        .query("limit", limit.to_string())
+        .call()
+        .ok()?
+        .body_mut()
+        .read_json()
+        .ok()
+}
+
 /// a post search's answer as feed rows, the best match last. no `results` list is a failed ask.
 pub(crate) fn search_rows(v: &serde_json::Value) -> Option<Vec<heatsync_core::proto::SpecialLine>> {
     let mut rows: Vec<_> = v

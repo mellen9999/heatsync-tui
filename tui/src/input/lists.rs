@@ -160,6 +160,11 @@ pub(super) fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
             crate::openchan::open_row(app, &spec, &also);
         }
         picker::Action::Category(slug) => crate::livecat::open(app, picker::Ask::In(slug)),
+        picker::Action::Profile(user) => {
+            app.picker = None;
+            app.mode = InputMode::Normal;
+            crate::input::open_link(app, &crate::copyto::profile_page(&user));
+        }
         picker::Action::OpenFollows(rows) => {
             app.picker = None;
             app.mode = InputMode::Normal;

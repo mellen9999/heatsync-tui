@@ -79,6 +79,8 @@ pub enum Ask {
     Live,
     Categories,
     In(String),
+    /// heatsync profiles whose name has these words (`/people`)
+    People(String),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -469,6 +471,8 @@ pub enum Action {
     OpenFollows(Vec<Entry>),
     /// list what is live in this category (its slug).
     Category(String),
+    /// open this heatsync profile's page (its username).
+    Profile(String),
 }
 
 #[derive(Default)]
@@ -600,7 +604,16 @@ impl Picker {
                 }
             }
             // `+` merges a stream and `*` opens follows: neither is on the category list, `*` not in a category
-            KeyCode::Char('+') if !typing && self.ask == Ask::Categories => Action::None,
+            // a profile row opens its page: nothing on the people list joins or merges
+            KeyCode::Enter if matches!(self.ask, Ask::People(_)) => self
+                .visible()
+                .get(self.cursor)
+                .map_or(Action::None, |e| Action::Profile(e.name.clone())),
+            KeyCode::Char('+')
+                if !typing && self.ask != Ask::Live && !matches!(self.ask, Ask::In(_)) =>
+            {
+                Action::None
+            }
             KeyCode::Char('*') if !typing && self.ask != Ask::Live => Action::None,
             KeyCode::Enter
                 if k.modifiers
@@ -776,6 +789,7 @@ impl Picker {
                     self.fetched.as_ref().and_then(|f| f.title.as_deref()),
                 ) {
                     (Ask::In(_), Some(t)) => trf("livecat.live_in", &[("name", t)]),
+                    (Ask::People(q), _) => trf("profiles.heading", &[("q", q)]),
                     _ => e.section.label().to_string(),
                 };
                 body.push(Line::from(Span::styled(format!(" {label}"), bold)));
@@ -793,6 +807,11 @@ impl Picker {
         if matches!(self.ask, Ask::In(_)) && none_live {
             body.push(Line::from(Span::styled(
                 format!(" {}", tr("livecat.nothing_live")),
+                palette::DIM,
+            )));
+        } else if matches!(self.ask, Ask::People(_)) && none_live {
+            body.push(Line::from(Span::styled(
+                format!(" {}", tr("profiles.none")),
                 palette::DIM,
             )));
         } else if vis.is_empty() && self.fetched.is_some() && self.ask != Ask::Categories {

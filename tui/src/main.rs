@@ -119,6 +119,7 @@ mod predrow;
 #[cfg(test)]
 mod predtests;
 mod preview;
+mod profiles;
 mod quiet;
 #[cfg(test)]
 mod readme_claims;

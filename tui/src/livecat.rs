@@ -61,6 +61,7 @@ pub(crate) fn open(app: &mut App, ask: Ask) {
 fn fetch(ask: Ask, heat: bool) -> Fetched {
     let failed = || Some(tr("livecat.load_failed").to_string());
     match &ask {
+        Ask::People(q) => crate::profiles::fetch(q),
         Ask::Categories => match crate::http::live_categories(CATS_LIMIT) {
             Some(cats) => Fetched {
                 ask,
@@ -92,6 +93,9 @@ fn fetch(ask: Ask, heat: bool) -> Fetched {
 
 /// the demo's answer, from its fixed live list: its categories, or the rows filed under one.
 fn demo(ask: Ask) -> Fetched {
+    if let Ask::People(q) = &ask {
+        return crate::profiles::demo(q);
+    }
     let rows: Vec<picker::Entry> = picker::demo().entries;
     let cat_of = |e: &picker::Entry| e.info.split(" · ").next().unwrap_or("").to_string();
     match &ask {

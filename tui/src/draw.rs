@@ -1425,10 +1425,12 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             Span::raw("  "),
         ];
         // the category list opens a category: nothing there joins or merges
-        let cats = app
-            .picker
-            .as_ref()
-            .is_some_and(|p| p.ask == crate::picker::Ask::Categories);
+        let cats = app.picker.as_ref().is_some_and(|p| {
+            matches!(
+                p.ask,
+                crate::picker::Ask::Categories | crate::picker::Ask::People(_)
+            )
+        });
         spans.extend(hint("type", "draw.h_filter"));
         spans.extend(hint("↑↓", "draw.h_move"));
         if cats {
