@@ -59,9 +59,17 @@ pub fn clean(s: &str) -> String {
         .collect()
 }
 
-/// a heatsync id the account keeps notes for: not the ids made up for people without an account.
+/// a heatsync id the account keeps notes for: not the ids made up for people without an account, and
+/// only the letters, digits, `_`, `-` and `:` an id is made of (it is written raw into the notes file,
+/// one line a note, so a tab or a line break in one would forge a line).
 pub fn server_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 64 && !id.starts_with("kick_") && !id.starts_with("yt_")
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b':'))
+        && !id.starts_with("kick_")
+        && !id.starts_with("yt_")
 }
 
 /// `bob`, `kick:bob`, `twitch:bob`, `youtube:bob` / `yt:bob`; a bare name is `bare`'s platform.
@@ -320,6 +328,33 @@ mod tests {
             !g.get(Platform::Twitch, "fine").unwrap().synced,
             "synced without an id is not trusted"
         );
+    }
+
+    #[test]
+    fn an_id_is_letters_digits_and_a_few_marks_so_none_can_forge_a_line_in_the_file() {
+        for ok in ["u123", "ab-C_9", "twitch:12", &"a".repeat(64)] {
+            assert!(server_id(ok), "{ok}");
+        }
+        for bad in ["a\tb", "a\nb", "a b", "é", "a/b", "a%09", &"a".repeat(65)] {
+            assert!(!server_id(bad), "{bad:?}");
+        }
+        let mut n = Notes::default();
+        n.adopt(
+            Platform::Twitch,
+            "bob",
+            "mine",
+            "u1\t1\tu2\nkick:eve\t1\tu3\tfake",
+        );
+        n.set(
+            Platform::Twitch,
+            "al",
+            "x",
+            Some("u1\nkick:eve\t1\tu3\tfake".into()),
+        );
+        let back = Notes::parse(&n.render());
+        assert_eq!(back.len(), 2, "no line was made up");
+        assert!(back.get(Platform::Kick, "eve").is_none());
+        assert_eq!(back.get(Platform::Twitch, "al").unwrap().pid, None);
     }
 
     #[test]
