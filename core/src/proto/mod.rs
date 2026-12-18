@@ -10,6 +10,7 @@ mod out;
 mod picks;
 mod social;
 mod stream;
+mod tabs;
 #[cfg(test)]
 mod tests;
 mod youtube;
@@ -26,7 +27,7 @@ pub(crate) use notes::note_line;
 use notes::{feed_edit, kick_kicks_line, kick_sub_line, notice_line, usernotice_line};
 pub use out::{
     authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, resume, send_kick,
-    send_youtube,
+    send_youtube, tab_pull,
 };
 use picks::{broadcast_event, refs_event};
 use serde_json::Value;
@@ -39,6 +40,7 @@ pub use stream::pin_from;
 use stream::{
     follow_colors, follow_history, follow_snapshot, pin_event, roomstate_event, stream_line,
 };
+use tabs::config_event;
 pub use youtube::yt_connected;
 use youtube::{yt_key, yt_line, yt_status};
 
@@ -237,6 +239,14 @@ pub enum Event {
     EmoteBlocked,
     /// `emote:unblocked`: this block key was dropped on another device — drop it here too.
     EmoteUnblocked(String),
+    /// `multichat:config`: the tabs the account has saved, each as its channels in order, and the list's
+    /// revision (a list older than one already read is stale).
+    Tabs {
+        tabs: Vec<Vec<(Platform, String)>>,
+        rev: Option<f64>,
+    },
+    /// `multichat:none`: the answer to a pull when the account has saved no tabs.
+    TabsNone,
     /// `emote:blocks-cleared`: the account's blocks were all cleared on another device.
     EmoteBlocksCleared,
     /// `user-warned`: a moderator warned this account, with their reason (the frame never says who).
@@ -485,6 +495,8 @@ pub fn parse(raw: &str) -> Event {
             _ => Event::Ignore,
         },
         "emote:blocks-cleared" => Event::EmoteBlocksCleared,
+        "multichat:config" => config_event(&v),
+        "multichat:none" => Event::TabsNone,
         // the keys the site changed (names only: the terminal reads the values back from the account)
         "site-settings:patch" => {
             let keys: Vec<String> = v

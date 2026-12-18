@@ -5,6 +5,7 @@
 //! i composes, o joins, m manages, v walks the messages with a cursor, q quits;
 //! `?` lists them all. chat follows live until a key scrolls it back.
 
+mod accounttabs;
 mod acctset;
 mod alert;
 mod anon;
@@ -831,6 +832,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         mention_title: app.alerts.title,
         mention_notify: app.alerts.notify,
         live_alert: app.alerts.live,
+        account_tabs: app.special.tabs.on,
         streamer: app.alerts.streamer,
         quiet_tabs: {
             let mut q: Vec<String> = app.alerts.quiet.iter().cloned().collect();

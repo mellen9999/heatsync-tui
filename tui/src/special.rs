@@ -32,6 +32,8 @@ const FEED_BACKLOG: usize = 30;
 
 pub(crate) struct State {
     pub(crate) log: mentions::Log,
+    /// the tabs saved on the account, read here (`account_tabs`, `/mytabs`).
+    pub(crate) tabs: crate::accounttabs::State,
     /// the mod log tab's actions this run (never persisted).
     pub(crate) modlog: heatsync_core::modlog::Log,
     /// followed-channel stream events shown among the mentions (never persisted).
@@ -96,6 +98,7 @@ impl State {
         let (social_tx, social_rx) = channel();
         State {
             log,
+            tabs: Default::default(),
             modlog: Default::default(),
             follow: FollowLog::default(),
             recent: Vec::new(),

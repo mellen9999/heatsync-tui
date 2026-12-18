@@ -591,6 +591,7 @@ send.fan_sent	0c5b02eb	bcaa9c28
 send.held_lapsed	16beb23f	19764297
 send.held_through	17f4fa7e	761af5e5
 settings.bad	2bf25b0e	92e9c9c4
+settings.d_account_tabs	6b40bd24	ee6f9af0
 settings.d_badges	3427c992	0fab27af
 settings.d_big_emote_lines	4df4f597	d0e9de10
 settings.d_confirm_ban	fbe79285	74a05023
@@ -620,6 +621,7 @@ settings.d_update_check	0f2df838	c0224b8d
 settings.d_zebra	2b990510	03c66142
 settings.local	d2f8b74d	b6519741
 settings.local_note	85398ada	6fcaac08
+settings.n_account_tabs	d282102f	d7d23707
 settings.n_emote_search	9de63a92	d800434a
 settings.n_holiday_emotes_first	9d8211e3	d3424550
 settings.n_next	8231b648	93665cb4
@@ -652,6 +654,7 @@ slash.d_layout	e7ca9703	2e9e30da
 slash.d_me	9a7a946f	ac752e5b
 slash.d_mentions	6fd8e776	66b77441
 slash.d_modlog	1ee04a9f	d962e386
+slash.d_mytabs	13d74e29	7b320fd3
 slash.d_op	366b1be3	f6cf0cb4
 slash.d_open	9d0165de	6724ec63
 slash.d_part	242e239a	ebe69605
@@ -713,3 +716,7 @@ special.warned	cc35060c	214c6e20
 streamrow.switched_to	07128c91	81515189
 streamrow.went_live	7559e1eb	56988e94
 streamrow.went_live_game	eac16669	6eb66d10
+tabsync.login	68bdba63	dc9d51d9
+tabsync.none	6e8a03e8	f2cbeabe
+tabsync.opened	6b1cfaf9	7deb170f
+tabsync.same	77d7cb8d	741c7318

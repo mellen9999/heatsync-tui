@@ -142,6 +142,13 @@ pub(super) const ROWS: &[Row] = &[
     ),
     row("quiet_tabs", 2, Kind::Bool, "settings.d_quiet_tabs", None),
     row(
+        "account_tabs",
+        2,
+        Kind::Bool,
+        "settings.d_account_tabs",
+        Some("settings.n_account_tabs"),
+    ),
+    row(
         "mention_bell",
         3,
         Kind::Words(&["off", "away", "always"]),
@@ -254,6 +261,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "mention_bell" => app.alerts.bell.as_str().into(),
         "mention_title" => onoff(app.alerts.title),
         "mention_notify" => onoff(app.alerts.notify),
+        "account_tabs" => onoff(app.special.tabs.on),
         "live_alert" => onoff(app.alerts.live),
         "streamer" => onoff(app.alerts.streamer),
         "mouse" => onoff(app.mouse_pref),
@@ -321,6 +329,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         }
         "mention_title" => app.alerts.set_title_on(on),
         "mention_notify" => app.alerts.notify = on,
+        "account_tabs" => app.special.tabs.on = on,
         "live_alert" => app.alerts.live = on,
         "streamer" => app.alerts.streamer = on,
         "mouse" => app.mouse_pref = on,

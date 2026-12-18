@@ -2182,3 +2182,78 @@ fn an_unblock_or_a_clear_on_another_device_is_read() {
         assert_eq!(parse(bad), Event::Ignore, "{bad}");
     }
 }
+
+// the account's saved tab list: each entry is its channels in order, through the one tab rule
+#[test]
+fn the_accounts_tab_list_is_read_as_channels_through_the_tab_rule() {
+    let e = parse(
+        r#"{"type":"multichat:config","rev":7,"channels":[
+        {"id":"xqc","twitch":"XQC","kick":"xqc"},
+        {"id":"yt-1","youtube":"@SomeName","more":[{"twitch":"Pokimane"},{"kick":"trainwreckstv"},{"twitch":"xqc"}]},
+        {"id":"x","twitch":"has space"},
+        {"id":"","twitch":"nope"},
+        {"id":"n","twitch":7},
+        {"id":"empty"},
+        "junk"]}"#,
+    );
+    let Event::Tabs { tabs, rev } = e else {
+        panic!("{e:?}")
+    };
+    assert_eq!(rev, Some(7.0));
+    assert_eq!(
+        tabs,
+        vec![
+            vec![
+                (Platform::Twitch, "xqc".to_string()),
+                (Platform::Kick, "xqc".to_string())
+            ],
+            vec![
+                (Platform::Youtube, "@SomeName".to_string()),
+                (Platform::Twitch, "pokimane".to_string()),
+                (Platform::Kick, "trainwreckstv".to_string()),
+                (Platform::Twitch, "xqc".to_string()),
+            ],
+        ],
+        "a bad name, a missing id, a leg that is not text and an empty entry are left out"
+    );
+    assert_eq!(parse(r#"{"type":"multichat:none"}"#), Event::TabsNone);
+    // not a list: dropped whole
+    for bad in [
+        r#"{"type":"multichat:config","channels":"xqc"}"#,
+        r#"{"type":"multichat:config"}"#,
+    ] {
+        assert_eq!(parse(bad), Event::Ignore, "{bad}");
+    }
+}
+
+#[test]
+fn the_tab_list_is_bounded_and_a_pull_frame_asks_for_an_answer_only_when_told() {
+    let many: Vec<String> = (0..80)
+        .map(|i| format!(r#"{{"id":"c{i}","twitch":"chan{i}"}}"#))
+        .collect();
+    let e = parse(&format!(
+        r#"{{"type":"multichat:config","channels":[{}]}}"#,
+        many.join(",")
+    ));
+    let Event::Tabs { tabs, rev } = e else {
+        panic!("{e:?}")
+    };
+    assert_eq!((tabs.len(), rev), (50, None), "the server's own cap");
+    let big = "a".repeat(3000);
+    let e = parse(&format!(
+        r#"{{"type":"multichat:config","channels":[{{"id":"b","twitch":"x","note":"{big}"}}]}}"#
+    ));
+    assert_eq!(
+        e,
+        Event::Tabs {
+            tabs: vec![],
+            rev: None
+        },
+        "an entry past 2 kB is dropped"
+    );
+    assert_eq!(tab_pull(true), r#"{"answer":true,"type":"multichat:pull"}"#);
+    assert_eq!(
+        tab_pull(false),
+        r#"{"answer":false,"type":"multichat:pull"}"#
+    );
+}
