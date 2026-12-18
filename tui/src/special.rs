@@ -36,6 +36,8 @@ pub(crate) struct State {
     pub(crate) pages: Option<Vec<heatsync_core::social::Page>>,
     /// older whispers are being asked for.
     pub(crate) older_busy: bool,
+    /// the cursor of the next page of saved posts (`/saved more`), when the last page said there is one.
+    pub(crate) saved_next: Option<String>,
     /// the tabs saved on the account, read here (`account_tabs`, `/mytabs`).
     pub(crate) tabs: crate::accounttabs::State,
     /// the mod log tab's actions this run (never persisted).
@@ -106,6 +108,7 @@ impl State {
             log,
             pages: None,
             older_busy: false,
+            saved_next: None,
             tabs: Default::default(),
             modlog: Default::default(),
             follow: FollowLog::default(),

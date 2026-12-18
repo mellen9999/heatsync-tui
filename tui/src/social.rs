@@ -86,6 +86,8 @@ pub(crate) enum Msg {
     },
     /// a settings file the reading thread is done with: its text, or the locale key of why it was not taken.
     Imported(Result<String, &'static str>),
+    /// a page of your saved posts; `more` = it is the next page, not the first.
+    Saved(social::SavedPage),
     /// a line for the status bar (a send's outcome, or why a load failed).
     Say(String),
 }
@@ -191,6 +193,15 @@ impl Client {
     ) -> Result<bool, String> {
         self.write("/api/cli/messages", social::quote_body(text, quoted, refs))
             .map(|v| social::quote_kept(&v))
+    }
+
+    /// a page of the posts you saved (account permission): the first, or the one after `cursor`.
+    pub(crate) fn saved(&self, cursor: Option<&str>) -> Result<social::SavedPage, String> {
+        let mut path = "/api/cli/bookmarks?limit=20".to_string();
+        if let Some(c) = cursor {
+            path.push_str(&format!("&cursor={}", crate::http::urlencode(c)));
+        }
+        self.read(&path).map(|v| social::saved_page(&v))
     }
 
     pub(crate) fn whisper(&self, to: &Contact, text: &str) -> Result<(), String> {

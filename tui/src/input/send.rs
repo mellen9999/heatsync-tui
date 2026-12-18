@@ -113,6 +113,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::feedact::report(app, id, reason, details);
             return Flow::Continue;
         }
+        slash::Cmd::Saved(more) => {
+            app.line.accept();
+            crate::feedact::saved(app, more);
+            return Flow::Continue;
+        }
         slash::Cmd::Quote(id, text) => {
             if talk::quote(app, &id, &text) {
                 app.line.accept();

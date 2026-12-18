@@ -110,6 +110,60 @@ pub(crate) fn start(app: &mut App, cmd: &str) {
     );
 }
 
+/// `/saved [more]`: your saved posts, printed into the tab you are in, newest first, a page at a time.
+pub(crate) fn saved(app: &mut App, more: bool) {
+    let cursor = if more {
+        match app.special.saved_next.clone() {
+            Some(c) => Some(c),
+            None => {
+                app.status = Some(tr("feedact.saved_end").into());
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    let Some(c) = talk::client(app) else {
+        app.status = Some(tr("input.talk_no_login").into());
+        return;
+    };
+    talk::spawn(app, c, move |c| match c.saved(cursor.as_deref()) {
+        Ok(page) => Msg::Saved(page),
+        Err(e) => Msg::Say(e),
+    });
+}
+
+/// a page of saved posts arrived: its rows go into the tab you are in, one note each, and the next page is kept.
+pub(crate) fn show_saved(app: &mut App, page: heatsync_core::social::SavedPage) {
+    app.special.saved_next = page.next.clone();
+    if page.rows.is_empty() {
+        app.status = Some(tr("feedact.saved_none").into());
+        return;
+    }
+    let mut lines = vec![trf(
+        "feedact.saved_head",
+        &[
+            ("n", &page.rows.len().to_string()),
+            ("total", &page.total.to_string()),
+        ],
+    )];
+    lines.extend(page.rows.iter().map(|(id, who, text)| {
+        if who.is_empty() {
+            format!("{id}  {text}")
+        } else {
+            format!("{id}  {who}: {text}")
+        }
+    }));
+    if page.next.is_some() {
+        lines.push(tr("feedact.saved_more").into());
+    }
+    if let Some(ch) = app.channels.get_mut(app.focus) {
+        for l in lines {
+            ch.system(crate::feed::note_row(ch.platform, &l));
+        }
+    }
+}
+
 /// `/report <post> <reason> [details]`.
 pub(crate) fn report(app: &mut App, id: String, reason: &'static str, details: String) {
     run(app, move |c| {
@@ -462,5 +516,76 @@ mod tests {
         press(&mut a, 'Q');
         assert_eq!(a.line.text(), "/quote k3x9 ");
         assert_eq!(a.status.as_deref(), Some(tr("slash.usage_quote")));
+    }
+
+    fn notes(a: &App) -> Vec<String> {
+        a.channels[0]
+            .messages
+            .iter()
+            .filter_map(|m| m.note.as_ref().map(|n| n.what.clone()))
+            .collect()
+    }
+
+    fn page(rows: &[(&str, &str)], total: u64, next: Option<&str>) -> Result<(u16, Value), String> {
+        let b: Vec<Value> = rows
+            .iter()
+            .map(|(id, w)| json!({"base36_id": id, "author_username": "amy", "content": w}))
+            .collect();
+        ok(json!({"bookmarks": b, "total": total, "hasMore": next.is_some(), "nextCursor": next}))
+    }
+
+    #[test]
+    fn saved_prints_your_saved_posts_into_the_tab_and_more_asks_for_the_next_page() {
+        let f = Fake::new(vec![
+            page(&[("k3x9", "first"), ("m2", "second")], 3, Some("ab+/=")),
+            page(&[("q7", "third")], 3, None),
+        ]);
+        let mut a = on_a_post(&f, true);
+        saved(&mut a, false);
+        said(&mut a);
+        let n = notes(&a);
+        assert_eq!(
+            n[0],
+            trf("feedact.saved_head", &[("n", "2"), ("total", "3")])
+        );
+        assert_eq!(n[1], "k3x9  amy: first");
+        assert_eq!(n[2], "m2  amy: second");
+        assert_eq!(n[3], tr("feedact.saved_more"));
+        saved(&mut a, true);
+        said(&mut a);
+        let n = notes(&a);
+        assert_eq!(
+            n[4],
+            trf("feedact.saved_head", &[("n", "1"), ("total", "3")])
+        );
+        assert_eq!(n.len(), 6, "no 'more' row on the last page: {n:?}");
+        let s = seen(&f);
+        assert_eq!(s[0].0, "GET");
+        assert_eq!(s[0].1, "/api/cli/bookmarks?limit=20");
+        assert_eq!(s[1].1, "/api/cli/bookmarks?limit=20&cursor=ab%2B%2F%3D");
+        // the last page was the end: more has nothing to ask
+        saved(&mut a, true);
+        assert_eq!(a.status.as_deref(), Some(tr("feedact.saved_end")));
+        assert_eq!(seen(&f).len(), 2);
+    }
+
+    #[test]
+    fn saved_with_nothing_saved_says_so_and_without_the_account_permission_names_it() {
+        let f = Fake::new(vec![
+            page(&[], 0, None),
+            Ok((
+                403,
+                json!({"error": "no", "error_code": "scope_missing", "scope": "account"}),
+            )),
+        ]);
+        let mut a = on_a_post(&f, true);
+        saved(&mut a, false);
+        assert_eq!(said(&mut a), tr("feedact.saved_none"));
+        assert!(notes(&a).is_empty());
+        saved(&mut a, false);
+        assert_eq!(said(&mut a), tr("input.social_no_read_scope"));
+        a.hs = None;
+        saved(&mut a, false);
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
     }
 }

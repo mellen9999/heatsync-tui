@@ -122,6 +122,67 @@ pub fn quote_kept(v: &Value) -> bool {
     v.get("quoted_message_id").is_some_and(|q| !q.is_null())
 }
 
+/// a page of the posts you saved: `GET /api/cli/bookmarks`.
+#[derive(Debug, Default, PartialEq)]
+pub struct SavedPage {
+    /// (the post's id, who wrote it, its words on one line), newest saved first.
+    pub rows: Vec<(String, String, String)>,
+    /// how many posts are saved in all.
+    pub total: u64,
+    /// the cursor of the next page, when there is one.
+    pub next: Option<String>,
+}
+
+/// most characters of a saved post's words a row shows.
+const SAVED_WORDS: usize = 100;
+
+/// the route's answer as rows: every word of it is the server's, so control characters go and the
+/// words fit one line. a row with no id is dropped (it could be neither opened nor quoted).
+pub fn saved_page(v: &Value) -> SavedPage {
+    let one_line = |s: &str, max: usize| -> String {
+        let flat: Vec<&str> = s.split_whitespace().collect();
+        crate::sanitize::clean(&flat.join(" "))
+            .chars()
+            .take(max)
+            .collect()
+    };
+    let rows = v
+        .get("bookmarks")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|b| {
+            let id = b.get("base36_id").and_then(Value::as_str)?;
+            let id: String = id
+                .chars()
+                .filter(char::is_ascii_alphanumeric)
+                .take(16)
+                .collect();
+            let s = |k: &str| b.get(k).and_then(Value::as_str).unwrap_or_default();
+            let who = Some(s("author_username"))
+                .filter(|w| !w.is_empty())
+                .unwrap_or(s("posted_username"));
+            (!id.is_empty()).then(|| (id, one_line(who, 40), one_line(s("content"), SAVED_WORDS)))
+        })
+        .collect();
+    let next = v
+        .get("hasMore")
+        .and_then(Value::as_bool)
+        .filter(|m| *m)
+        .and_then(|_| v.get("nextCursor").and_then(Value::as_str))
+        .filter(|c| (1..=400).contains(&c.len()))
+        .filter(|c| {
+            c.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_'))
+        })
+        .map(str::to_string);
+    SavedPage {
+        rows,
+        total: v.get("total").and_then(Value::as_u64).unwrap_or(0),
+        next,
+    }
+}
+
 /// `POST /api/cli/dm`. `refs` are the emotes its words are (`EmoteSet::dm_refs`), kept by the server
 /// beside the body and handed back to every app that reads the dm; none, no key. `send_id` is one id per
 /// press of send, reused by a retry of that line: the server stores a dm once per id (none, no key).
@@ -573,6 +634,37 @@ pub fn resolve<'a>(contacts: &'a [Contact], dm: bool, who: &str) -> Option<&'a C
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_saved_page_is_rows_on_one_line_and_a_cursor_only_when_there_is_more() {
+        let v = json!({"bookmarks": [
+            {"base36_id": "k3x9", "author_username": "amy", "content": "a\nb\u{1b}[31m  c"},
+            {"base36_id": "z1", "author_username": null, "posted_username": "anon7", "content": "x"},
+            {"content": "no id"},
+        ], "total": 12, "hasMore": true, "nextCursor": "eyJ0cyI6MX0="});
+        let p = saved_page(&v);
+        assert_eq!(p.rows.len(), 2);
+        assert_eq!(p.rows[0].0, "k3x9");
+        assert_eq!(p.rows[0].1, "amy");
+        assert!(
+            !p.rows[0].2.contains('\u{1b}') && !p.rows[0].2.contains('\n'),
+            "{:?}",
+            p.rows[0].2
+        );
+        assert_eq!(p.rows[1].1, "anon7");
+        assert_eq!((p.total, p.next.as_deref()), (12, Some("eyJ0cyI6MX0=")));
+        let last = json!({"bookmarks": [], "total": 0, "hasMore": false, "nextCursor": "abc"});
+        assert_eq!(saved_page(&last), SavedPage::default());
+        let bad = json!({"bookmarks": [], "hasMore": true, "nextCursor": "a b&x=1"});
+        assert_eq!(
+            saved_page(&bad).next,
+            None,
+            "a cursor that is not base64 is not put in a path"
+        );
+        let long = "x".repeat(300);
+        let v = json!({"bookmarks": [{"base36_id": "a", "content": long}]});
+        assert_eq!(saved_page(&v).rows[0].2.chars().count(), 100);
+    }
+
     #[test]
     fn a_quote_is_a_post_body_with_the_quoted_posts_id() {
         let b = quote_body("hm", "k3x9", Default::default());

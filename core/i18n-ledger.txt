@@ -244,6 +244,10 @@ feedact.reacted	9c8f338d	33b25277
 feedact.reported	d01fd5b8	67f8a612
 feedact.reported_again	a0b016d8	bc80b188
 feedact.saved	e2339f44	1fd13013
+feedact.saved_end	ba1ef33a	f7077979
+feedact.saved_head	5e5a4ff7	693b60d7
+feedact.saved_more	6d8e85c6	4c4e3274
+feedact.saved_none	24488e81	3688acdc
 feedact.unreacted	8af6490f	1abae135
 feedact.unsaved	f6f5ea79	1a0387b5
 feedact.unvoted	acd11f81	9d5d995f
@@ -904,6 +908,7 @@ slash.d_r	3eb1aa72	9ef39b5b
 slash.d_re	5dca44ad	37006447
 slash.d_react	d481ae09	78296300
 slash.d_report	541386ee	359a89e1
+slash.d_saved	4a7f2ec1	c7a7d37e
 slash.d_sharelayout	596b0d36	b86d14cc
 slash.d_shrug	80082c4e	c53542c8
 slash.d_streamer	5ff0e428	fbc95aa8
@@ -943,6 +948,7 @@ slash.usage_r	5c5d391c	6fb65563
 slash.usage_re	83acf525	69756020
 slash.usage_react	79c952bf	e2a9c0b7
 slash.usage_report	b381c180	2ff9a5c4
+slash.usage_saved	75d175cd	8d3bae5d
 slash.usage_unblock	554cc673	42d542a6
 slash.usage_unfollow	a838c6d8	5c6fe0e5
 slash.usage_user	e8ec9c97	e363608e

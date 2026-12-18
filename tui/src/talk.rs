@@ -439,6 +439,7 @@ pub(crate) fn drain(app: &mut App) {
                     app.line.replace_range(0, 0, &draft);
                 }
             }
+            Msg::Saved(page) => crate::feedact::show_saved(app, page),
             Msg::Say(t) => {
                 if hsauth::is_logged_out(&t) {
                     app.hs = None;

@@ -62,6 +62,8 @@ pub enum Cmd {
         reason: &'static str,
         details: String,
     },
+    /// `/saved [more]` — the posts you saved, newest first (`more` = the next page).
+    Saved(bool),
     /// `/quote <post> <words>` — post to the feed with another post quoted under it.
     Quote(String, String),
     /// `/react <post> <emote>` — react to a feed post with one of your emotes (again takes it back).
@@ -401,6 +403,11 @@ pub fn parse(input: &str) -> Cmd {
                 _ => Cmd::Usage(crate::i18n::tr("slash.usage_report")),
             }
         }
+        "saved" => match arg {
+            None => Cmd::Saved(false),
+            Some(a) if a.eq_ignore_ascii_case("more") => Cmd::Saved(true),
+            Some(_) => Cmd::Usage(crate::i18n::tr("slash.usage_saved")),
+        },
         "quote" => {
             let (id, words) = arg
                 .and_then(|a| a.split_once(char::is_whitespace))
@@ -582,6 +589,9 @@ mod tests {
                 details: "he keeps  doing it".into()
             }
         );
+        assert_eq!(parse("/saved"), Cmd::Saved(false));
+        assert_eq!(parse("/saved More"), Cmd::Saved(true));
+        assert!(matches!(parse("/saved all"), Cmd::Usage(_)));
         assert_eq!(
             parse("/quote k3x well said"),
             Cmd::Quote("k3x".into(), "well said".into())
