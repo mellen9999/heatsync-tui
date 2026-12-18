@@ -1524,6 +1524,7 @@ mod channel_tests {
             target,
             label: label.into(),
             secs: None,
+            at: 0,
         }
     }
 

@@ -25,7 +25,13 @@ pub(crate) fn told(app: &mut App, d: &Delete) {
         return;
     }
     let now = crate::clock::now_ms();
-    let lock = d.secs.map_or_else(Lock::ban, |s| Lock::timeout(s, now));
+    // a timeout the relay replays ran from when it was given, not from now (a frame dated ahead of the
+    // clock is taken as now); a frame with no time is news
+    let from = match i64::try_from(d.at.saturating_mul(1000)) {
+        Ok(ms) if ms > 0 => ms.min(now),
+        _ => now,
+    };
+    let lock = d.secs.map_or_else(Lock::ban, |s| Lock::timeout(s, from));
     app.locks.put(d.platform, &d.channel, lock, now);
 }
 

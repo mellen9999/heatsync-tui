@@ -11,6 +11,7 @@ fn del(platform: Platform, channel: &str, target: Target, label: &str) -> Delete
         target,
         label: label.into(),
         secs: None,
+        at: 0,
     }
 }
 

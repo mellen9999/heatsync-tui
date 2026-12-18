@@ -126,6 +126,8 @@ pub struct Delete {
     pub label: String,
     /// how long a person was timed out for, in seconds: none for a ban, a deleted line or a clear.
     pub secs: Option<u64>,
+    /// when the frame says it happened, in unix seconds (0 = it does not say): a replay is older than now.
+    pub at: u64,
 }
 
 /// the thread a `dm:message` is in, as far as the frame says.

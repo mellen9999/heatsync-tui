@@ -162,6 +162,7 @@ fn modlogged() -> App {
         target: t,
         label: label.into(),
         secs,
+        at: 0,
     };
     let u = |n: &str| Target::User(n.into());
     for d in [

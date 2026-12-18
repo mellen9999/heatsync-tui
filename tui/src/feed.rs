@@ -1885,6 +1885,53 @@ mod tests {
     }
 
     #[test]
+    fn a_timeout_of_you_the_relay_replays_runs_from_when_it_was_given_not_from_now() {
+        let (mut a, tx) = live();
+        a.me = vec!["kk_me".into()];
+        a.me_kick = vec!["kk_me".into()];
+        let now = crate::clock::now_ms();
+        let own = |len: u64, ago_ms: Option<i64>| {
+            let at = ago_ms.map_or(String::new(), |g| format!(r#","timestamp":{}"#, now - g));
+            format!(
+                r#"{{"type":"kick-moderation","channel":"xqc","action":"timeout","username":"kk_me","durationSec":{len}{at}}}"#
+            )
+        };
+        // given nine minutes ago for ten: a minute left, not ten
+        frame(&mut a, &tx, &own(600, Some(9 * 60_000)));
+        let l = a
+            .locks
+            .get(Platform::Kick, "xqc", now)
+            .expect("still locked");
+        let left = l.until.unwrap() - now;
+        assert!((55_000..=65_000).contains(&left), "{left}ms left");
+        // given eleven minutes ago for ten: over before the frame came, so no lock
+        a.locks = Default::default();
+        frame(&mut a, &tx, &own(600, Some(11 * 60_000)));
+        assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
+        // a frame with no time is news: the whole length from now
+        frame(&mut a, &tx, &own(600, None));
+        let left = a
+            .locks
+            .get(Platform::Kick, "xqc", now)
+            .unwrap()
+            .until
+            .unwrap()
+            - now;
+        assert!((595_000..=605_000).contains(&left), "{left}ms left");
+        // a frame dated ahead of the clock is taken as now, never a longer lock than it carried
+        a.locks = Default::default();
+        frame(&mut a, &tx, &own(600, Some(-30 * 60_000)));
+        let left = a
+            .locks
+            .get(Platform::Kick, "xqc", now)
+            .unwrap()
+            .until
+            .unwrap()
+            - now;
+        assert!(left <= 605_000, "{left}ms left");
+    }
+
+    #[test]
     fn a_kick_timeout_the_relay_replays_from_before_two_minutes_ago_is_no_new_row() {
         let (mut a, tx) = live();
         let now = crate::clock::now_ms();
