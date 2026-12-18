@@ -827,6 +827,7 @@ settings.d_timestamps=время перед каждым сообщением
 settings.d_timestamp_format=часы 24h или 12h
 settings.d_timestamp_seconds=секунды во времени строки
 settings.d_big_emote_lines=строки из одних эмоутов рисуются вдвое крупнее
+settings.d_animate_emotes=проигрывать анимированные эмоуты; выкл. держит каждый на первом кадре
 settings.d_zebra=затенять каждое второе сообщение
 settings.d_readable=осветлять тёмные имена, чтобы читались
 settings.d_badges=значки картинками или буквами

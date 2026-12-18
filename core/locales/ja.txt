@@ -827,6 +827,7 @@ settings.d_timestamps=各メッセージの前に時刻
 settings.d_timestamp_format=24h または 12h の時計
 settings.d_timestamp_seconds=タイムスタンプに秒を表示
 settings.d_big_emote_lines=emote だけの行を2倍の大きさで描く
+settings.d_animate_emotes=アニメーションエモートを再生。オフで最初のフレームに止める
 settings.d_zebra=1行おきに網掛け
 settings.d_readable=暗い名前を明るくして読みやすく
 settings.d_badges=バッジを画像または文字で

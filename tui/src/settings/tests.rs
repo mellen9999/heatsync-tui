@@ -139,6 +139,35 @@ fn a_toggle_flips_the_running_app_and_writes_the_file() {
 }
 
 #[test]
+fn animate_emotes_off_holds_every_animation_on_its_first_frame_and_is_written() {
+    let (mut a, dir) = saving();
+    let frame = || crate::emote::render::frame_in([100u32, 100].into_iter(), 150, 200);
+    assert_eq!(frame(), (1, 50), "animations play by default");
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "animate_emotes");
+    press(&mut a, KeyCode::Enter);
+    assert!(crate::emote::switch::still());
+    assert_eq!(
+        frame(),
+        (0, u64::MAX),
+        "the first frame, and no redraw asked"
+    );
+    assert!(
+        file_in(&dir).contains("animate_emotes=off\n"),
+        "{}",
+        file_in(&dir)
+    );
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(frame(), (1, 50));
+    assert!(
+        !file_in(&dir).contains("animate_emotes"),
+        "{}",
+        file_in(&dir)
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
 fn every_row_but_the_process_wide_ones_changes_the_app_and_comes_back() {
     let (mut a, dir) = saving();
     // the adult rows ask their question first (tested apart): this device already said yes

@@ -916,6 +916,7 @@ sets.starred	a6f8bef5	af5538eb
 sets.unstarred	70e2a642	e6f8ef3c
 settings.bad	2bf25b0e	92e9c9c4
 settings.d_account_tabs	6b40bd24	ee6f9af0
+settings.d_animate_emotes	09f6cade	367afde6
 settings.d_badges	3427c992	0fab27af
 settings.d_big_emote_lines	4df4f597	d0e9de10
 settings.d_case_insensitive_emotes	1ca9e83f	7c3196d5

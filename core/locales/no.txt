@@ -827,6 +827,7 @@ settings.d_timestamps=tid foran hver melding
 settings.d_timestamp_format=24h- eller 12h-klokke
 settings.d_timestamp_seconds=sekunder i tidsstempelet
 settings.d_big_emote_lines=linjer med bare emotes tegnes dobbelt så store
+settings.d_animate_emotes=spill av animerte emotes; av holder hver på første bilde
 settings.d_zebra=skygge annenhver melding
 settings.d_readable=lysne mørke navn så de kan leses
 settings.d_badges=merker som bilder eller bokstaver

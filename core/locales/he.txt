@@ -827,6 +827,7 @@ settings.d_timestamps=השעה לפני כל הודעה
 settings.d_timestamp_format=שעון 24h או 12h
 settings.d_timestamp_seconds=שניות בחותמת הזמן
 settings.d_big_emote_lines=שורות emote בלבד מצוירות בגודל כפול
+settings.d_animate_emotes=הפעלת אימוטים מונפשים; כבוי משאיר כל אחד על הפריים הראשון
 settings.d_zebra=הצללת כל הודעה שנייה
 settings.d_readable=הבהרת שמות כהים כדי שייקראו
 settings.d_badges=תגים כתמונות או כאותיות

@@ -827,6 +827,7 @@ settings.d_timestamps=ora înaintea fiecărui mesaj
 settings.d_timestamp_format=ceas de 24h sau 12h
 settings.d_timestamp_seconds=secunde în marcajul de timp
 settings.d_big_emote_lines=rândurile doar cu emote se desenează de două ori mai mari
+settings.d_animate_emotes=redă emote-urile animate; oprit le ține pe primul cadru
 settings.d_zebra=umbrește un mesaj din două
 settings.d_readable=luminează numele închise ca să se poată citi
 settings.d_badges=insigne ca imagini sau litere

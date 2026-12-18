@@ -827,6 +827,7 @@ settings.d_timestamps=giờ trước mỗi tin nhắn
 settings.d_timestamp_format=đồng hồ 24h hoặc 12h
 settings.d_timestamp_seconds=giây trong mốc thời gian
 settings.d_big_emote_lines=dòng chỉ có emote vẽ to gấp đôi
+settings.d_animate_emotes=chạy emote động; tắt thì giữ mỗi emote ở khung hình đầu
 settings.d_zebra=tô bóng mỗi tin nhắn thứ hai
 settings.d_readable=làm sáng tên tối để đọc được
 settings.d_badges=huy hiệu dạng ảnh hoặc chữ

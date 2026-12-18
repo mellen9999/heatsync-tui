@@ -827,6 +827,7 @@ settings.d_timestamps=idő minden üzenet előtt
 settings.d_timestamp_format=24h-s vagy 12h-s óra
 settings.d_timestamp_seconds=másodperc az időbélyegben
 settings.d_big_emote_lines=a csak emote-ot tartalmazó sorok kétszer akkorák
+settings.d_animate_emotes=animált emote-ok lejátszása; kikapcsolva mind az első képkockán áll
 settings.d_zebra=minden második üzenet árnyékolva
 settings.d_readable=sötét nevek világosítása, hogy olvashatók legyenek
 settings.d_badges=jelvények képként vagy betűként

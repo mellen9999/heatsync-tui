@@ -71,6 +71,9 @@ pub struct Config {
     /// every emote stays a word on the line, whatever the terminal can draw (`emotes=names`; pictures is
     /// the default, so only names is written).
     pub emotes_names: bool,
+    /// animated emotes play (`animate_emotes=off` holds each on its first frame; on by default, so only
+    /// the off is written).
+    pub animate_emotes: bool,
     /// a click on a link or a name acts on it where the terminal reports clicks (`mouse=on` opts in; off by
     /// default, because asking for clicks stops a plain drag selecting text, so only the on is written).
     pub mouse: bool,
@@ -793,6 +796,7 @@ pub(crate) fn parse(text: &str) -> Config {
         big_lines: false,
         badge_pics: true,
         emotes_names: false,
+        animate_emotes: true,
         zebra: false,
         mouse: false,
         update_check: true,
@@ -870,6 +874,7 @@ pub(crate) fn parse(text: &str) -> Config {
                         _ => cfg.emotes_names,
                     }
                 }
+                "animate_emotes" => cfg.animate_emotes = flag(v).unwrap_or(cfg.animate_emotes),
                 "zebra" => cfg.zebra = flag(v).unwrap_or(cfg.zebra),
                 "mouse" => cfg.mouse = flag(v).unwrap_or(cfg.mouse),
                 "update_check" => cfg.update_check = flag(v).unwrap_or(cfg.update_check),
@@ -1149,6 +1154,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.emotes_names {
         out.push_str("emotes=names\n");
+    }
+    if !cfg.animate_emotes {
+        out.push_str("animate_emotes=off\n");
     }
     if cfg.zebra {
         out.push_str("zebra=on\n");
@@ -1538,6 +1546,16 @@ mod tests {
         );
         let f = parse("hide_bots=on\nhide_dupes=on\nhide_cmds=maybe\n").filters();
         assert!(f.bots && f.dupes && !f.cmds);
+    }
+
+    #[test]
+    fn animate_emotes_is_on_by_default_and_only_the_off_is_written() {
+        assert!(parse("").animate_emotes);
+        assert!(!render(&parse("")).contains("animate_emotes"));
+        let c = parse("animate_emotes=off\n");
+        assert!(!c.animate_emotes);
+        assert!(render(&c).contains("animate_emotes=off\n"));
+        assert!(parse("animate_emotes=maybe\n").animate_emotes);
     }
 
     #[test]

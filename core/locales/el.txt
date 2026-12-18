@@ -827,6 +827,7 @@ settings.d_timestamps=ώρα πριν από κάθε μήνυμα
 settings.d_timestamp_format=ρολόι 24h ή 12h
 settings.d_timestamp_seconds=δευτερόλεπτα στην ώρα της γραμμής
 settings.d_big_emote_lines=οι γραμμές μόνο με emote σχεδιάζονται διπλάσιες
+settings.d_animate_emotes=αναπαραγωγή κινούμενων emotes· όταν είναι ανενεργό μένουν στο πρώτο καρέ
 settings.d_zebra=σκίαση σε κάθε δεύτερο μήνυμα
 settings.d_readable=φωτισμός σκούρων ονομάτων για να διαβάζονται
 settings.d_badges=badges ως εικόνες ή γράμματα

@@ -827,6 +827,7 @@ settings.d_timestamps=الوقت قبل كل رسالة
 settings.d_timestamp_format=ساعة 24h أو 12h
 settings.d_timestamp_seconds=الثواني في الطابع الزمني
 settings.d_big_emote_lines=أسطر emote فقط تظهر بضعف الحجم
+settings.d_animate_emotes=تشغيل الإيموتات المتحركة؛ عند الإيقاف يثبت كل منها على إطاره الأول
 settings.d_zebra=تظليل كل رسالة ثانية
 settings.d_readable=رفع الأسماء الداكنة لتُقرأ
 settings.d_badges=الشارات كصور أو حروف

@@ -827,6 +827,7 @@ settings.d_timestamps=oras bago ang bawat mensahe
 settings.d_timestamp_format=orasan na 24h o 12h
 settings.d_timestamp_seconds=segundo sa timestamp
 settings.d_big_emote_lines=dalawang beses na laki ang mga linyang emote lang
+settings.d_animate_emotes=patakbuhin ang mga gumagalaw na emote; kapag off, nakahinto sa unang frame
 settings.d_zebra=lilimin ang bawat ikalawang mensahe
 settings.d_readable=paliwanagin ang madilim na pangalan para mabasa
 settings.d_badges=mga badge bilang larawan o letra

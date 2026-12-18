@@ -827,6 +827,7 @@ settings.d_timestamps=time before each message
 settings.d_timestamp_format=24h or 12h clock
 settings.d_timestamp_seconds=seconds in the timestamp
 settings.d_big_emote_lines=emote-only lines draw twice as big
+settings.d_animate_emotes=play animated emotes; off holds each on its first frame
 settings.d_zebra=shade every other message
 settings.d_readable=lift dark names so they read
 settings.d_badges=badges as pictures or letters

@@ -827,6 +827,7 @@ settings.d_timestamps=uhrzeit vor jeder nachricht
 settings.d_timestamp_format=24h- oder 12h-uhr
 settings.d_timestamp_seconds=sekunden im zeitstempel
 settings.d_big_emote_lines=zeilen nur mit emotes werden doppelt so groß gezeichnet
+settings.d_animate_emotes=animierte emotes abspielen; aus hält jedes beim ersten bild an
 settings.d_zebra=jede zweite nachricht schattieren
 settings.d_readable=dunkle namen aufhellen, damit sie lesbar sind
 settings.d_badges=badges als bilder oder buchstaben

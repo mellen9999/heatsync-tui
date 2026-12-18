@@ -827,6 +827,7 @@ settings.d_timestamps=kellonaika ennen jokaista viestiä
 settings.d_timestamp_format=24h- tai 12h-kello
 settings.d_timestamp_seconds=sekunnit aikaleimassa
 settings.d_big_emote_lines=pelkät emote-rivit piirretään kaksi kertaa isompina
+settings.d_animate_emotes=toista animoidut emotet; pois päältä pitää jokaisen ensimmäisessä ruudussa
 settings.d_zebra=sävytä joka toinen viesti
 settings.d_readable=vaalenna tummat nimet luettaviksi
 settings.d_badges=merkit kuvina tai kirjaimina

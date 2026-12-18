@@ -827,6 +827,7 @@ settings.d_timestamps=เวลาก่อนทุกข้อความ
 settings.d_timestamp_format=นาฬิกา 24h หรือ 12h
 settings.d_timestamp_seconds=วินาทีในเวลาของบรรทัด
 settings.d_big_emote_lines=บรรทัดที่มีแต่ emote วาดใหญ่เป็นสองเท่า
+settings.d_animate_emotes=เล่นอีโมตเคลื่อนไหว ปิดแล้วจะค้างไว้ที่เฟรมแรก
 settings.d_zebra=ใส่เงาทุกข้อความที่สอง
 settings.d_readable=ทำชื่อสีเข้มให้สว่างขึ้นจะได้อ่านออก
 settings.d_badges=badge เป็นรูปหรือตัวอักษร

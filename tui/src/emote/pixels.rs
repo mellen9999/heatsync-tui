@@ -21,7 +21,8 @@ pub(crate) fn frame_in(
     now_ms: u64,
     total_ms: u64,
 ) -> (usize, u64) {
-    if delays.len() <= 1 || total_ms == 0 {
+    // a still picture, or every animation held on its first frame: nothing to schedule
+    if delays.len() <= 1 || total_ms == 0 || super::switch::still() {
         return (0, u64::MAX);
     }
     let mut t = now_ms % total_ms;

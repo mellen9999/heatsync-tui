@@ -827,6 +827,7 @@ settings.d_timestamps=हर मैसेज से पहले समय
 settings.d_timestamp_format=24h या 12h घड़ी
 settings.d_timestamp_seconds=समय-चिह्न में सेकंड
 settings.d_big_emote_lines=सिर्फ़ emote वाली लाइनें दोगुनी बड़ी बनती हैं
+settings.d_animate_emotes=एनिमेटेड इमोट चलाएँ; बंद होने पर हर एक पहले फ्रेम पर रुका रहता है
 settings.d_zebra=हर दूसरे मैसेज पर शेड
 settings.d_readable=गहरे नाम हल्के करो ताकि पढ़ सको
 settings.d_badges=बैज तस्वीर या अक्षर में

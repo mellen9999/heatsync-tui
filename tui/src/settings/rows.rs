@@ -119,6 +119,13 @@ pub(super) const ROWS: &[Row] = &[
         NEXT,
     ),
     row(
+        "animate_emotes",
+        0,
+        Kind::Bool,
+        "settings.d_animate_emotes",
+        None,
+    ),
+    row(
         "personal_emotes",
         0,
         Kind::Bool,
@@ -406,6 +413,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
             "pictures"
         }
         .into(),
+        "animate_emotes" => onoff(!crate::emote::switch::still()),
         "personal_emotes" => onoff(app.personal.on()),
         "holiday_emotes_first" => onoff(app.holiday_first),
         "case_insensitive_emotes" => onoff(heatsync_core::emote::fold_on()),
@@ -487,6 +495,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         }
         "badges" => app.badges.set_on(word == "pictures"),
         "emotes" => crate::emote::switch::set_names(word == "names"),
+        "animate_emotes" => crate::emote::switch::set_still(!on),
         "personal_emotes" => app.personal.set_on(on),
         "holiday_emotes_first" => app.holiday_first = on,
         "case_insensitive_emotes" => heatsync_core::emote::set_fold(on),

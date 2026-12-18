@@ -827,6 +827,7 @@ settings.d_timestamps=每則訊息前顯示時間
 settings.d_timestamp_format=24h 或 12h 時鐘
 settings.d_timestamp_seconds=時間戳記顯示秒
 settings.d_big_emote_lines=純 emote 的行畫成兩倍大
+settings.d_animate_emotes=播放動態表情；關閉後停在第一幀
 settings.d_zebra=每隔一則訊息加底色
 settings.d_readable=調亮深色名字讓它讀得清
 settings.d_badges=徽章顯示為圖片或字母

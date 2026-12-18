@@ -402,6 +402,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         d
     });
     emote::switch::set_names(cfg.emotes_names);
+    emote::switch::set_still(!cfg.animate_emotes);
     heatsync_core::block::load(cfg.blocks.clone());
     let mut app = if mock_mode {
         let (hs_tx, hs_rx) = std::sync::mpsc::channel::<hsauth::Note>();
@@ -932,6 +933,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         big_lines: app.big_lines,
         badge_pics: app.badges.on(),
         emotes_names: emote::switch::names_only(),
+        animate_emotes: !emote::switch::still(),
         zebra: app.zebra,
         mouse: app.mouse_pref,
         update_check: app.update.on,

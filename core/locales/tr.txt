@@ -827,6 +827,7 @@ settings.d_timestamps=her mesajdan önce saat
 settings.d_timestamp_format=24h veya 12h saat
 settings.d_timestamp_seconds=zaman damgasında saniye
 settings.d_big_emote_lines=yalnızca emote içeren satırlar iki kat büyük çizilir
+settings.d_animate_emotes=hareketli emote'ları oynat; kapalıyken her biri ilk karede durur
 settings.d_zebra=her ikinci mesajı gölgele
 settings.d_readable=koyu adları okunsun diye aç
 settings.d_badges=rozetler resim veya harf olarak

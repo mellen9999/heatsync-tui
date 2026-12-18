@@ -827,6 +827,7 @@ settings.d_timestamps=ora prima di ogni messaggio
 settings.d_timestamp_format=orologio 24h o 12h
 settings.d_timestamp_seconds=secondi nell'orario
 settings.d_big_emote_lines=le righe di soli emote si disegnano al doppio
+settings.d_animate_emotes=anima le emote; spento le ferma sul primo fotogramma
 settings.d_zebra=ombreggia un messaggio su due
 settings.d_readable=schiarisci i nomi scuri perché si leggano
 settings.d_badges=badge come immagini o lettere
