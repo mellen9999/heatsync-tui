@@ -669,3 +669,7 @@ mod tests {
         assert!(crate::config::render(&c).contains("personal_emotes=on\n"));
     }
 }
+
+#[cfg(test)]
+#[path = "acctsync_tests.rs"]
+mod acctsync_tests;
