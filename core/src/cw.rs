@@ -35,24 +35,26 @@ pub const OPT_IN: u8 = SEXUAL | VIOLENCE | DRUGS | HATE;
 
 /// the categories the viewer shows. one value for the whole process, set at start and by the settings
 /// screen; every parse of an api row reads it.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "test-switches")))]
 static SHOWN: AtomicU8 = AtomicU8::new(0);
-// each test runs on its own thread: its own switches, so parallel tests never see each other's
-#[cfg(test)]
+// each test runs on its own thread: its own switches, so parallel tests never see each other's. the
+// app crate's tests turn this on too (feature test-switches, its dev-dependency only): its age-step
+// tests switch categories on while other tests read rows, and one shared value let them race
+#[cfg(any(test, feature = "test-switches"))]
 thread_local!(static SHOWN: AtomicU8 = const { AtomicU8::new(0) });
 
 /// the categories (a mask of [`OPT_IN`]) that are shown from now on.
 pub fn set_shown(mask: u8) {
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "test-switches")))]
     SHOWN.store(mask & OPT_IN, Ordering::Relaxed);
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-switches"))]
     SHOWN.with(|s| s.store(mask & OPT_IN, Ordering::Relaxed));
 }
 
 pub fn shown() -> u8 {
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "test-switches")))]
     return SHOWN.load(Ordering::Relaxed);
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-switches"))]
     SHOWN.with(|s| s.load(Ordering::Relaxed))
 }
 

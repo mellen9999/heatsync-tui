@@ -73,6 +73,16 @@ mod tests {
     }
 
     #[test]
+    fn a_test_that_switches_a_category_on_never_reaches_another_tests_rows() {
+        // every test runs on its own thread; one shared value let the yes test show flagged rows to the
+        // inventory test running beside it (red on all three systems in ci, green here by timing)
+        std::thread::spawn(|| cw::set_shown(cw::OPT_IN))
+            .join()
+            .unwrap();
+        assert_eq!(cw::shown(), 0);
+    }
+
+    #[test]
     fn nothing_is_shown_until_this_device_has_a_yes() {
         let d = own();
         assert!(!confirmed());

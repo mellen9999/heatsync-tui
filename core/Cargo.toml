@@ -17,6 +17,8 @@ readme = "README.md"
 # nothing outside itself, so core (which holds the files and pins them) hands the text over. off in a build.
 [features]
 vectors = []
+# the viewer's content switches kept per thread, as core's own tests keep them: for the app crate's tests. off in a build.
+test-switches = []
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
