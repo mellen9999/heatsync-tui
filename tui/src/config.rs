@@ -147,28 +147,46 @@ pub struct Config {
 }
 
 impl Config {
-    /// the value of a key of `acctset::MAP`.
-    pub(crate) fn flag(&self, key: &str) -> Option<bool> {
-        Some(match key {
-            "timestamps" => self.timestamps,
-            "timestamp_format" => self.twelve,
-            "big_emote_lines" => self.big_lines,
-            "zebra" => self.zebra,
-            "hide_bots" => self.hide_bots,
-            "hide_cmds" => self.hide_cmds,
-            "hide_dupes" => self.hide_dupes,
-            "personal_emotes" => self.personal_emotes,
-            "tab_opens_list" => self.tab_list,
-            "holiday_emotes_first" => self.holiday_first,
-            "flame" => self.flame,
-            "first_glow" => self.first_glow,
-            "platform_tags" => self.platform_tags,
-            _ => return None,
-        })
+    /// the value of a key of `acctset::MAP`, as the pick the account would hold.
+    pub(crate) fn val(&self, key: &str) -> Option<crate::acctset::Pick> {
+        use crate::tablabel::Counter;
+        let on = |b: bool| Some(crate::acctset::Pick::from(b));
+        match key {
+            "timestamps" => on(self.timestamps),
+            "timestamp_format" => on(self.twelve),
+            "badges" => on(!self.badge_pics),
+            "tab_counter" => Some(match self.tab_counter {
+                Counter::Off => 0,
+                Counter::Unread => 1,
+                Counter::Heat => 2,
+            }),
+            "big_emote_lines" => on(self.big_lines),
+            "zebra" => on(self.zebra),
+            "hide_bots" => on(self.hide_bots),
+            "hide_cmds" => on(self.hide_cmds),
+            "hide_dupes" => on(self.hide_dupes),
+            "personal_emotes" => on(self.personal_emotes),
+            "tab_opens_list" => on(self.tab_list),
+            "holiday_emotes_first" => on(self.holiday_first),
+            "flame" => on(self.flame),
+            "first_glow" => on(self.first_glow),
+            "platform_tags" => on(self.platform_tags),
+            _ => None,
+        }
     }
 
-    pub(crate) fn set_flag(&mut self, key: &str, on: bool) {
+    pub(crate) fn set_val(&mut self, key: &str, pick: crate::acctset::Pick) {
+        use crate::tablabel::Counter;
+        let on = pick > 0;
         match key {
+            "badges" => self.badge_pics = !on,
+            "tab_counter" => {
+                self.tab_counter = match pick {
+                    1 => Counter::Unread,
+                    2 => Counter::Heat,
+                    _ => Counter::Off,
+                }
+            }
             "timestamps" => self.timestamps = on,
             "timestamp_format" => self.twelve = on,
             "big_emote_lines" => self.big_lines = on,
@@ -708,12 +726,8 @@ pub(crate) fn parse(text: &str) -> Config {
     for line in text.lines() {
         if let Some((k, v)) = line.split_once('=') {
             if let Some((key, _)) = crate::acctset::MAP.iter().find(|m| m.0 == k.trim()) {
-                let valid = if *key == "timestamp_format" {
-                    matches!(v.trim(), "12h" | "24h")
-                } else {
-                    flag(v).is_some()
-                };
-                if valid && !cfg.pinned.iter().any(|p| p == key) {
+                if crate::acctset::pick_of(key, v).is_some() && !cfg.pinned.iter().any(|p| p == key)
+                {
                     cfg.pinned.push((*key).into());
                 }
             }
@@ -1102,13 +1116,8 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     out.push_str(&block_lines(&cfg.blocks));
     for key in &cfg.pinned {
-        if cfg.flag(key) == Some(crate::acctset::default_of(key)) {
-            let on = crate::acctset::default_of(key);
-            let word = match (key.as_str(), on) {
-                ("timestamp_format", _) => "24h",
-                (_, true) => "on",
-                (_, false) => "off",
-            };
+        if cfg.val(key) == Some(crate::acctset::default_of(key)) {
+            let word = crate::acctset::word_of(key, crate::acctset::default_of(key));
             out.push_str(&format!("{key}={word}\n"));
         }
     }

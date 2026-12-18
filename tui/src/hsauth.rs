@@ -398,7 +398,7 @@ pub enum Pinning {
 }
 
 /// what `/api/cli/settings` says that the terminal reads: the flags it has an equal of, and the pinned emotes.
-pub type AcctSettings = (Vec<(&'static str, bool)>, Vec<heatsync_core::emote::Emote>);
+pub type AcctSettings = (Vec<(&'static str, crate::acctset::Pick)>, Vec<heatsync_core::emote::Emote>);
 
 /// cheap to clone; every send/mod call runs on its own thread with a clone.
 #[derive(Clone)]
