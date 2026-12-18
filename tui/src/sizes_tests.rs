@@ -76,3 +76,27 @@ fn every_mode_draws_at_every_small_size() {
         }
     }
 }
+
+#[test]
+fn every_mode_draws_on_a_screen_far_bigger_than_any_window() {
+    use crate::app::InputMode as M;
+    type Opened = fn(M) -> bool;
+    let opens: [(&str, Opened); 6] = [
+        ("", |m| m == M::Normal),
+        ("idraft", |m| m == M::Insert),
+        ("m", |m| m == M::Manage),
+        ("?", |m| matches!(m, M::Keys(_))),
+        ("s", |m| m == M::Settings),
+        ("vc", |m| m == M::Card),
+    ];
+    for (keys, opened) in opens {
+        let mut a = filled();
+        press(&mut a, keys);
+        assert!(opened(a.mode), "{keys:?} opens its mode, not {:?}", a.mode);
+        for (w, h) in [(300, 100), (1000, 300), (4000, 40), (60, 1000), (9000, 2)] {
+            let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+            t.draw(|f| crate::draw::ui(f, &a))
+                .unwrap_or_else(|e| panic!("{keys:?} at {w}x{h}: {e}"));
+        }
+    }
+}
