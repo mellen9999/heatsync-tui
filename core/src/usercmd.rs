@@ -222,12 +222,15 @@ impl Cmds {
             .collect()
     }
 
-    /// tolerant: a line that is not a command is skipped.
+    /// tolerant: a line that is not a command is skipped, and a name that repeats keeps its first line,
+    /// as the desktop app reads the same file.
     pub fn parse(s: &str) -> Self {
         let mut c = Cmds::default();
         for line in s.lines() {
             if c.list.len() < MAX_CMDS {
-                let _ = c.add(line);
+                if let Ok((n, e)) = entry(line) {
+                    c.list.entry(n).or_insert(e);
+                }
             }
         }
         c
@@ -319,6 +322,14 @@ mod tests {
     fn what_a_placeholder_puts_in_is_never_expanded_again() {
         assert_eq!(expand("{1}", "{input}", &ctx()), Ok("{input}".into()));
         assert_eq!(expand("a{1}b", "é", &ctx()), Ok("aéb".into()));
+    }
+
+    #[test]
+    fn a_name_that_repeats_in_the_file_keeps_its_first_line_as_the_desktop_does() {
+        let c = Cmds::parse("gg a\nx one\n/GG b\ngg c\n");
+        assert_eq!(c.get("gg"), Some("a"));
+        assert_eq!(c.get("x"), Some("one"));
+        assert_eq!(c.len(), 2);
     }
 
     #[test]
