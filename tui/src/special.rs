@@ -1764,6 +1764,12 @@ pub(crate) mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].tags[0].kind, TagKind::Group);
         assert!(rows[0].tags[0].text.contains("the crew"));
+        // the line knows its thread: r on it answers the group
+        assert_eq!(rows[0].extra.dm_thread, "8");
+        assert_eq!(
+            crate::input::group_prefill(&rows[0]).as_deref(),
+            Some("/group #8 ")
+        );
         assert!(
             a.special.contacts.is_empty(),
             "the sender is not made a dm contact"

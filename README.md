@@ -181,7 +181,7 @@ two logins. have one, both or neither. neither = read-only.
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
-it adds what needs an account: sending to youtube, twitch and kick mod tools, dms and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.
+it adds what needs an account: sending to youtube, twitch and kick mod tools, dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.
 ten of your site settings are read from the account, not written back; your pinned emotes are read and written (the **account** tick below). on the approve page you tick what the terminal may do:
 
 - chat — always on

@@ -76,7 +76,12 @@ fn line_of(app: &App) -> Option<Line> {
     });
     Some(Line {
         person,
-        reply: said && !group && (!id.is_empty() || crate::talk::reply_prefill(m).is_some()),
+        reply: said
+            && if group {
+                super::group_prefill(m).is_some()
+            } else {
+                !id.is_empty() || crate::talk::reply_prefill(m).is_some()
+            },
         thread: !id.is_empty() && matches!(chain::open(&ch.messages, &id), Found::Root(_)),
         log_link: crate::copyto::line_link(app).is_some(),
         links: !heatsync_core::links::find(&m.text).is_empty(),

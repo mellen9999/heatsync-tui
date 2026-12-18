@@ -76,6 +76,8 @@ pub enum Cmd {
     Quote(String, String),
     /// `/edit <post> <words>` — your own post says this instead (its first ten minutes).
     Edit(String, String),
+    /// `/group <name,name,…|#thread> <words>` — start a group dm with those people, or send to one you are in.
+    Group(GroupTo, String),
     /// `/react <post> <emote>` — react to a feed post with one of your emotes (again takes it back).
     React(String, String),
     /// `/op <text>` — post to the heatsync feed.
@@ -134,6 +136,41 @@ pub enum Len {
     /// this many seconds.
     For(u64),
     Forever,
+}
+
+/// where `/group` sends: a group you are in (its thread id), or a new one with these heatsync names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GroupTo {
+    Thread(String),
+    New(Vec<String>),
+}
+
+/// the most people a new group names (the route's own limit; you are the one more).
+pub const GROUP_MAX: usize = 49;
+
+/// `/group`'s first word: `#<thread>` or names split by commas (an `@` before one is dropped, the same
+/// name twice is once).
+fn group_to(word: &str) -> Option<GroupTo> {
+    if let Some(t) = word.strip_prefix('#') {
+        return (!t.is_empty() && t.len() <= 20 && t.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| GroupTo::Thread(t.into()));
+    }
+    let mut names: Vec<String> = Vec::new();
+    for n in word.split(',') {
+        let n = n.trim().trim_start_matches('@');
+        if n.is_empty() {
+            continue;
+        }
+        if n.chars().count() > 64 || n.chars().any(|c| c.is_control() || c.is_whitespace()) {
+            return None;
+        }
+        if !names.iter().any(|m| m.eq_ignore_ascii_case(n)) {
+            names.push(n.into());
+        }
+    }
+    (1..=GROUP_MAX)
+        .contains(&names.len())
+        .then_some(GroupTo::New(names))
 }
 
 /// `/tags`: the feed tags you follow, or follow / unfollow one (a lowercase name, no `#`).
@@ -541,6 +578,16 @@ pub fn parse(input: &str) -> Cmd {
                 Cmd::Usage(crate::i18n::tr("slash.usage_quote"))
             }
         }
+        "group" => {
+            let (to, words) = arg
+                .and_then(|a| a.split_once(char::is_whitespace))
+                .map(|(t, w)| (t, w.trim()))
+                .unwrap_or_default();
+            match group_to(to) {
+                Some(to) if !words.is_empty() => Cmd::Group(to, words.into()),
+                _ => Cmd::Usage(crate::i18n::tr("slash.usage_group")),
+            }
+        }
         "edit" => {
             let (id, words) = arg
                 .and_then(|a| a.split_once(char::is_whitespace))
@@ -765,6 +812,34 @@ mod tests {
             "/quote a/b hi",
         ] {
             assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
+        assert_eq!(
+            parse("/group amy,@Bob,amy hi all"),
+            Cmd::Group(
+                GroupTo::New(vec!["amy".into(), "Bob".into()]),
+                "hi all".into()
+            )
+        );
+        assert_eq!(
+            parse("/group #42 back again"),
+            Cmd::Group(GroupTo::Thread("42".into()), "back again".into())
+        );
+        let many = vec!["p"; GROUP_MAX + 1]
+            .iter()
+            .enumerate()
+            .map(|(i, p)| format!("{p}{i}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        for bad in [
+            "/group".to_string(),
+            "/group amy".into(),
+            "/group amy,bob ".into(),
+            "/group , hi".into(),
+            "/group #4x hi".into(),
+            "/group # hi".into(),
+            format!("/group {many} hi"),
+        ] {
+            assert!(matches!(parse(&bad), Cmd::Usage(_)), "{bad}");
         }
         assert_eq!(
             parse("/edit k3x  fixed the typo "),

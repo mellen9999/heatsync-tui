@@ -25,7 +25,7 @@ use crate::save_state;
 use crate::{key, special};
 use crossterm::event::{KeyCode, KeyModifiers};
 use cursor::cursor_key;
-pub(crate) use cursor::{cursor_line, drain_open_fails, open_link};
+pub(crate) use cursor::{cursor_line, drain_open_fails, group_prefill, open_link};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{edit, scroll};
 pub(crate) use lineact::{key as person_key, prefill, withdraw as withdraw_ban, Who};

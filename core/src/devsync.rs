@@ -30,6 +30,62 @@ pub fn typing_path(thread: &str) -> String {
     format!("/api/cli/dm/threads/{thread}/typing")
 }
 
+/// `POST`: a line to a thread you are in.
+pub fn thread_messages_path(thread: &str) -> String {
+    format!("/api/cli/dm/threads/{thread}/messages")
+}
+
+/// `POST` to [`THREADS_PATH`]: a new group with these people (heatsync names).
+pub fn group_body(names: &[String]) -> Value {
+    json!({ "members": names, "isGroup": true })
+}
+
+/// a line to a thread: its words, the picks its emotes are, and the id this press of send goes under.
+pub fn thread_send_body(
+    content: &str,
+    refs: serde_json::Map<String, Value>,
+    send_id: &str,
+) -> Value {
+    let mut b = json!({ "content": content });
+    if !send_id.is_empty() {
+        b["sendId"] = json!(send_id);
+    }
+    if !refs.is_empty() {
+        b["emoteRefs"] = Value::Object(refs);
+    }
+    b
+}
+
+/// the thread a create answered with, and how many people are in it.
+pub fn created_thread(v: &Value) -> Option<(String, usize)> {
+    let t = v.get("thread")?;
+    let id = match t.get("id")? {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => return None,
+    };
+    let n = t
+        .get("members")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    plain_id(&id).then_some((id, n))
+}
+
+/// the group routes' own refusals, as the key of their words; `None` for anything else.
+pub fn group_refusal(status: u16, v: &Value) -> Option<&'static str> {
+    if v.get("error_code").is_some() || v.get("relink_required").is_some() {
+        return None;
+    }
+    let err = v.get("error").and_then(Value::as_str).unwrap_or("");
+    match status {
+        403 if err.contains("mutual follow") => Some("group.mutual"),
+        403 if err.contains("blocked") => Some("group.blocked"),
+        403 if err.contains("not a member") => Some("group.not_member"),
+        400 if err.contains("no valid members") => Some("group.nobody"),
+        _ => None,
+    }
+}
+
 /// `DELETE`: one of your own lines in a thread, gone for everyone in it.
 pub fn thread_message_path(thread: &str, message: &str) -> String {
     format!("/api/cli/dm/threads/{thread}/messages/{message}")
@@ -430,5 +486,28 @@ mod tests {
             dm_refusal(403, &json!({"error": "x", "error_code": "scope_missing"})),
             None
         );
+    }
+
+    #[test]
+    fn a_group_is_made_by_names_and_a_line_goes_to_its_thread() {
+        assert_eq!(
+            group_body(&["amy".into(), "bob".into()]),
+            json!({"members": ["amy", "bob"], "isGroup": true})
+        );
+        assert_eq!(thread_messages_path("9"), "/api/cli/dm/threads/9/messages");
+        assert_eq!(
+            thread_send_body("hi", Default::default(), "s1"),
+            json!({"content": "hi", "sendId": "s1"})
+        );
+        let made = json!({"thread": {"id": 9, "is_group": true, "members": [{}, {}, {}]}, "existing": false});
+        assert_eq!(created_thread(&made), Some(("9".into(), 3)));
+        assert_eq!(created_thread(&json!({"thread": {"id": "../x"}})), None);
+        assert_eq!(created_thread(&json!({})), None);
+        let r = |st, e: &str| group_refusal(st, &json!({ "error": e }));
+        assert_eq!(r(403, "mutual follow required"), Some("group.mutual"));
+        assert_eq!(r(403, "blocked"), Some("group.blocked"));
+        assert_eq!(r(403, "not a member"), Some("group.not_member"));
+        assert_eq!(r(400, "no valid members found"), Some("group.nobody"));
+        assert_eq!(r(400, "invalid body"), None);
     }
 }

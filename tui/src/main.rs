@@ -58,6 +58,7 @@ mod follow;
 mod followlog;
 mod found;
 mod grant;
+mod groupdm;
 mod heap;
 mod held;
 mod helpcmd;

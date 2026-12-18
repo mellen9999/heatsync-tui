@@ -261,13 +261,16 @@ fn cursor_reply(app: &mut App) {
     let target = cursor_line(app)
         .filter(|m| m.note.is_none() && !m.user.is_empty())
         .and_then(|m| Some((m.id.clone()?, m.user.clone())));
-    // a group dm's line is the group's: no one person to answer
-    if cursor_line(app).is_some_and(|m| {
+    // a group dm's line is the group's: the answer goes to its thread
+    if let Some(m) = cursor_line(app).filter(|m| {
         m.tags
             .iter()
             .any(|t| t.kind == heatsync_core::TagKind::Group)
     }) {
-        app.status = Some(tr("special.group_reply").into());
+        match group_prefill(m) {
+            Some(cmd) => super::lineact::prefill(app, &cmd),
+            None => app.status = Some(tr("special.group_reply").into()),
+        }
         return;
     }
     // a whispers / dm row has no message id: `r` fills in `/w <them> ` instead.
@@ -284,6 +287,12 @@ fn cursor_reply(app: &mut App) {
         }
         None => app.status = Some(tr("input.status_cant_reply").into()),
     }
+}
+
+/// what `r` on a group's line puts in the box: `/group #<thread> `, when the line knows its thread.
+pub(crate) fn group_prefill(m: &Message) -> Option<String> {
+    let t = &m.extra.dm_thread;
+    (!t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).then(|| format!("/group #{t} "))
 }
 
 /// `y`: copy the line's text.
