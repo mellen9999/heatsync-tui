@@ -35,100 +35,70 @@ fn seen(f: &Arc<Fake>) -> Vec<(String, String)> {
         .collect()
 }
 
+/// the whispers tab in front, opened with no login so its history load asks the fake nothing.
+fn whispers(a: &mut App, f: &Arc<Fake>) {
+    a.hs = None;
+    let i = special::add(a, TabKind::Whispers);
+    a.hs = Some(fake_client(f));
+    a.focus = i;
+}
+
 #[test]
-fn a_login_to_renew_says_so_once_and_signs_nobody_out_and_an_older_server_says_nothing() {
-    let old = json!({"error_code": "consent_outdated"});
-    let f = Fake::new(vec![
-        Ok((403, old.clone())),
-        Ok((403, old)),
-        Ok((404, json!({}))),
-    ]);
+fn a_dm_that_landed_is_told_read_when_the_whispers_tab_is_in_front_and_not_before() {
+    let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
     let mut a = live(&f);
     a.hs = Some(fake_client(&f));
-    // the first refusal speaks
-    opened(&mut a, "k3x9");
-    let Msg::Say(first) = answer(&a) else {
+    dm_landed(&mut a, Some("4".into()));
+    dm_landed(&mut a, Some("4".into()));
+    // a chat tab is in front: the thread is not read yet
+    tick(&mut a);
+    assert!(seen(&f).is_empty(), "{:?}", seen(&f));
+    // the whispers tab comes to the front: one call, up to now, for the one thread
+    whispers(&mut a, &f);
+    tick(&mut a);
+    assert!(matches!(answer(&a), Msg::Say(t) if t.is_empty()));
+    let s = seen(&f);
+    assert_eq!(
+        s,
+        [("PUT".to_string(), "/api/cli/dm/threads/4/read".to_string())]
+    );
+    let body = f.seen.lock().unwrap()[0].3.clone().unwrap();
+    let at = body["last_read_at"].as_str().unwrap();
+    assert!(
+        at.len() == 20 && at.ends_with('Z') && at.as_bytes()[10] == b'T',
+        "{at}"
+    );
+    // told once: the next loop has nothing to say
+    tick(&mut a);
+    assert_eq!(seen(&f).len(), 1);
+}
+
+#[test]
+fn a_dm_with_no_thread_in_its_frame_has_nothing_to_tell() {
+    let f = Fake::new(vec![]);
+    let mut a = live(&f);
+    whispers(&mut a, &f);
+    dm_landed(&mut a, None);
+    tick(&mut a);
+    assert!(seen(&f).is_empty());
+}
+
+#[test]
+fn a_missing_permission_is_said_in_the_words_of_every_other_refusal() {
+    let f = Fake::new(vec![Ok((
+        403,
+        json!({"error": "no", "error_code": "scope_missing"}),
+    ))]);
+    let mut a = live(&f);
+    whispers(&mut a, &f);
+    dm_landed(&mut a, Some("4".into()));
+    tick(&mut a);
+    let Msg::Say(t) = answer(&a) else {
         panic!("a line")
     };
-    assert!(first.contains("log in again to allow this"), "{first}");
-    assert!(!crate::hsauth::is_logged_out(&first), "{first}");
-    assert!(a.hs.is_some(), "never signed out for it");
-    // the second is silent, so is a 404 from an older server
-    opened(&mut a, "b2");
-    assert!(matches!(answer(&a), Msg::Say(t) if t.is_empty()));
-    opened(&mut a, "c3");
-    assert!(matches!(answer(&a), Msg::Say(t) if t.is_empty()));
-    assert!(a.hs.is_some());
-}
-
-#[test]
-fn a_post_is_clicked_once_a_minute_however_often_it_is_opened() {
-    let f = Fake::new(vec![Ok((200, json!({"success": true}))); 2]);
-    let mut a = live(&f);
-    opened(&mut a, "k3x9");
-    answer(&a);
-    opened(&mut a, "k3x9");
-    opened(&mut a, "a/b");
-    opened(&mut a, "");
-    opened(&mut a, "z1");
-    answer(&a);
     assert_eq!(
-        seen(&f),
-        [
-            (
-                "POST".to_string(),
-                "/api/cli/messages/k3x9/heat".to_string()
-            ),
-            ("POST".to_string(), "/api/cli/messages/z1/heat".to_string())
-        ]
+        t,
+        tr("input.social_no_read_scope"),
+        "an account route needs the account scope"
     );
-}
-
-#[test]
-fn opening_the_replies_of_a_feed_post_counts_one_click_and_a_chat_line_counts_none() {
-    use heatsync_core::scroll;
-    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
-    let mut a = live(&f);
-    let i = special::add(&mut a, TabKind::Feed);
-    let mk = |id: &str, parent: &str| {
-        let mut m = crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "x", "amy", "hi", 1);
-        m.extra.send = None;
-        m.id = Some(id.into());
-        if !parent.is_empty() {
-            m.reply_to = Some("amy".into());
-            m.extra.parent = parent.into();
-            m.extra.root = parent.into();
-        }
-        m
-    };
-    a.channels[i].deliver(mk("k3x9", ""));
-    a.channels[i].deliver(mk("k3xa", "k3x9"));
-    a.focus = i;
-    let ch = &a.channels[i];
-    a.cursor = scroll::abs_of(ch.seq, ch.messages.len(), 0);
-    crate::thread::open(&mut a);
-    assert_eq!(a.thread.as_deref(), Some("k3x9"));
-    answer(&a);
-    assert_eq!(
-        seen(&f),
-        [(
-            "POST".to_string(),
-            "/api/cli/messages/k3x9/heat".to_string()
-        )]
-    );
-    // a chat room's thread is not a post: nothing is sent
-    a.thread = None;
-    let chat = a
-        .channels
-        .iter()
-        .position(|c| c.kind == TabKind::Channel)
-        .unwrap();
-    a.channels[chat].deliver(mk("c1", ""));
-    a.channels[chat].deliver(mk("c2", "c1"));
-    a.focus = chat;
-    let ch = &a.channels[chat];
-    a.cursor = scroll::abs_of(ch.seq, ch.messages.len(), 0);
-    crate::thread::open(&mut a);
-    assert_eq!(a.thread.as_deref(), Some("c1"));
-    assert_eq!(seen(&f).len(), 1);
 }

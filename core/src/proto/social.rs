@@ -229,10 +229,12 @@ pub(super) fn dm_message_event(v: &Value) -> Event {
         Some(from.clone()),
         dm_refs(m),
     );
+    let thread = str_or_num(v, &["threadId"]).filter(|t| crate::devsync::plain_id(t));
     let place = match m.get("is_group").and_then(Value::as_bool) {
         None => DmPlace::Unknown,
         Some(false) => DmPlace::Direct {
             to: str_or_num(m, &["to_user_id"]),
+            thread,
         },
         Some(true) => {
             let name = field(m, "thread_name");
@@ -250,7 +252,7 @@ pub(super) fn dm_message_event(v: &Value) -> Event {
             };
             line.tags = vec![Tag::new(&label, TagKind::Group)];
             line.peer = None;
-            DmPlace::Group { name }
+            DmPlace::Group { name, thread }
         }
     };
     Event::DmMessage { from, place, line }

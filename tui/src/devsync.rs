@@ -20,9 +20,14 @@ use crate::hsauth::{consent_old, Client};
 use crate::social::{fail, Msg};
 use crate::talk;
 
+/// threads waiting to be told read are kept this many at most.
+const KEEP: usize = 64;
+
 #[derive(Default)]
 pub(crate) struct State {
     clicks: d::Clicks,
+    /// threads a dm landed in since they were last told read: sent once the whispers tab is in front.
+    unread: Vec<String>,
     /// the refusal sentence went out this run (shared with the threads that send it).
     said: Arc<AtomicBool>,
 }
@@ -71,6 +76,46 @@ impl Client {
 
 fn now_ms() -> u64 {
     crate::clock::now_ms().max(0) as u64
+}
+
+/// a dm landed in a thread (not yours): it is told read once the whispers tab is in front.
+pub(crate) fn dm_landed(app: &mut App, thread: Option<String>) {
+    let Some(t) = thread else { return };
+    let s = &mut app.special.sync;
+    if !s.unread.contains(&t) {
+        if s.unread.len() >= KEEP {
+            s.unread.remove(0);
+        }
+        s.unread.push(t);
+    }
+}
+
+/// every loop: tell the account what the screen now shows.
+pub(crate) fn tick(app: &mut App) {
+    read_due(app);
+}
+
+/// the threads a dm landed in are on screen when the whispers tab is: read up to now.
+fn read_due(app: &mut App) {
+    if app.special.sync.unread.is_empty()
+        || app
+            .channels
+            .get(app.focus)
+            .is_none_or(|c| c.kind != TabKind::Whispers)
+    {
+        return;
+    }
+    let threads = std::mem::take(&mut app.special.sync.unread);
+    let Some(c) = talk::client(app) else { return };
+    let (at, said) = (crate::clock::now_secs(), app.special.sync.said.clone());
+    talk::spawn(app, c, move |c| {
+        for t in &threads {
+            if let Err(w) = c.quiet("PUT", &d::read_path(t), Some(d::read_body(at)), false) {
+                return Msg::Say(once(&said, w));
+            }
+        }
+        Msg::Say(String::new())
+    });
 }
 
 /// `U` on the whispers tab: every whisper is read, here and on the person's other devices.

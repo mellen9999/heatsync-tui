@@ -2500,16 +2500,25 @@ fn a_thread_message_says_whether_it_is_a_group_and_whom_it_is_between() {
     assert_eq!(
         p,
         DmPlace::Direct {
-            to: Some("u_9".into())
-        }
+            to: Some("u_9".into()),
+            thread: Some("4".into())
+        },
+        "the frame's thread id is carried"
     );
     let (p, _) = place(r#""is_group":false"#);
-    assert_eq!(p, DmPlace::Direct { to: None });
+    assert_eq!(
+        p,
+        DmPlace::Direct {
+            to: None,
+            thread: Some("4".into())
+        }
+    );
     let (p, line) = place(r#""is_group":true,"to_user_id":null,"thread_name":"the crew""#);
     assert_eq!(
         p,
         DmPlace::Group {
-            name: Some("the crew".into())
+            name: Some("the crew".into()),
+            thread: Some("4".into())
         }
     );
     assert_eq!(line.tags[0].kind, TagKind::Group);
@@ -2523,7 +2532,13 @@ fn a_thread_message_says_whether_it_is_a_group_and_whom_it_is_between() {
         "a group is no one person to answer or learn"
     );
     let (p, line) = place(r#""is_group":true,"thread_name":null"#);
-    assert_eq!(p, DmPlace::Group { name: None });
+    assert_eq!(
+        p,
+        DmPlace::Group {
+            name: None,
+            thread: Some("4".into())
+        }
+    );
     assert_eq!(line.tags[0].kind, TagKind::Group);
     let (p, line) = place(r#""x":1"#);
     assert_eq!(p, DmPlace::Unknown);
@@ -2646,4 +2661,23 @@ fn a_feed_post_that_quotes_another_carries_its_author_and_first_line() {
     assert_eq!(row(r#","quoted_message":null"#), None);
     assert_eq!(row(r#","quoted_message":"nope""#), None);
     assert_eq!(row(r#","quoted_message":{"content":"  \n "}"#), None);
+}
+
+#[test]
+fn a_thread_id_a_path_cannot_carry_is_no_thread() {
+    for id in [r#""threadId":"../x""#, r#""threadId":"a b""#, r#""x":1"#] {
+        let Event::DmMessage { place, .. } = parse(&format!(
+            r#"{{"type":"dm:message",{id},"message":{{"id":"51","sender_id":"u_12","content":"hi","sender_username":"cat","is_group":false}}}}"#
+        )) else {
+            panic!("a dm")
+        };
+        assert_eq!(
+            place,
+            DmPlace::Direct {
+                to: None,
+                thread: None
+            },
+            "{id}"
+        );
+    }
 }

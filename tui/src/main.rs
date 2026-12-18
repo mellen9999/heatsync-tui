@@ -1114,6 +1114,8 @@ fn run(
         if let Some(ch) = app.channels.get_mut(app.focus) {
             ch.mark_seen();
         }
+        // what that tells the account: a dm thread read here
+        devsync::tick(&mut app);
         // new chat lines and finished emote loads land on EVERY wake — at the
         // animation cadence that's within one frame of arrival, never parked
         // until the next data tick. the tick below keeps only the slow work

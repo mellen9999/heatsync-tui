@@ -132,10 +132,17 @@ pub struct Delete {
 pub enum DmPlace {
     /// the frame does not say (an older server): treated as the sender's private line to you.
     Unknown,
-    /// a thread of two: `to` is the other member from the sender's side (`to_user_id`), when named.
-    Direct { to: Option<String> },
-    /// a group thread, with its name when it has one (`thread_name`).
-    Group { name: Option<String> },
+    /// a thread of two: `to` is the other member from the sender's side (`to_user_id`), when named; `thread`
+    /// the thread's id (`threadId`), when the frame has one a path can carry.
+    Direct {
+        to: Option<String>,
+        thread: Option<String>,
+    },
+    /// a group thread, with its name when it has one (`thread_name`) and its id.
+    Group {
+        name: Option<String>,
+        thread: Option<String>,
+    },
 }
 
 /// what an inbound frame turned into.

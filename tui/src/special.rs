@@ -662,9 +662,19 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
         // server) is the sender's line to you, and yours is skipped rather than guessed.
         ChatEvent::DmMessage { from, place, line } => {
             let mine = app.special.my_id.as_deref() == Some(from.as_str());
+            // somebody else's line in a thread: when the whispers tab is in front it is read
+            if !mine {
+                match &place {
+                    proto::DmPlace::Group { thread, .. }
+                    | proto::DmPlace::Direct { thread, .. } => {
+                        crate::devsync::dm_landed(app, thread.clone())
+                    }
+                    proto::DmPlace::Unknown => {}
+                }
+            }
             match place {
                 proto::DmPlace::Group { .. } => group_line(app, line, mine),
-                proto::DmPlace::Direct { to: Some(to) } if mine => {
+                proto::DmPlace::Direct { to: Some(to), .. } if mine => {
                     let id = line.line.id.as_deref().unwrap_or_default();
                     echo(
                         app,
