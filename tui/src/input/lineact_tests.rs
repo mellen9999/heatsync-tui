@@ -263,8 +263,15 @@ fn capital_p_pins_the_line_for_the_room_by_its_platform_id_and_says_what_the_ser
         Ok((403, json!({"error": "not a moderator of this channel"}))),
     ]);
     let mut a = live_line(&f);
+    // one press asks, naming whose line, the room and the platform: nothing is sent yet
     press(&mut a, 'P');
-    assert_eq!(answered(&mut a), "pinned in room");
+    assert_eq!(
+        a.status.as_deref(),
+        Some("pin Bob's line in room (twitch) for everyone? press P again · any other key cancels")
+    );
+    assert!(calls(&f).is_empty());
+    press(&mut a, 'P');
+    assert_eq!(answered(&mut a), "pinned in room (twitch)");
     assert_eq!(
         calls(&f),
         [(
@@ -275,7 +282,67 @@ fn capital_p_pins_the_line_for_the_room_by_its_platform_id_and_says_what_the_ser
     );
     assert_eq!(a.mode, InputMode::Cursor, "the cursor stays");
     press(&mut a, 'P');
-    assert_eq!(answered(&mut a), "not a moderator of this channel");
+    press(&mut a, 'P');
+    assert_eq!(answered(&mut a), "you're not a moderator in this channel");
+}
+
+fn held_p(a: &mut App, kind: crossterm::event::KeyEventKind) {
+    let mut k = KeyEvent::new(KeyCode::Char('P'), KeyModifiers::SHIFT);
+    k.kind = kind;
+    handle_key(a, k);
+}
+
+#[test]
+fn a_held_capital_p_asks_once_and_never_pins_and_another_line_asks_again() {
+    use crossterm::event::KeyEventKind::{Press, Repeat};
+    // no reply queued: a request would panic the fake
+    let f = Fake::new(vec![]);
+    let mut a = live_line(&f);
+    held_p(&mut a, Press);
+    for _ in 0..20 {
+        held_p(&mut a, Repeat);
+    }
+    assert!(calls(&f).is_empty(), "the repeats pinned nothing");
+    assert!(a.pin_ask.is_some(), "and did not answer the question");
+    // the question is about that line: the same key on another line asks again
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "room", "Amy", "next", 2);
+    m.extra.send = None;
+    m.id = Some("m2".into());
+    a.channels[a.focus].record(m, 2);
+    press(&mut a, 'k');
+    press(&mut a, 'j');
+    held_p(&mut a, Press);
+    assert!(calls(&f).is_empty());
+    assert!(a.status.as_deref().unwrap().contains("Amy"));
+}
+
+#[test]
+fn a_pin_refusal_says_not_a_moderator_sign_in_to_kick_or_try_again_and_never_logs_out() {
+    for (st, body, want) in [
+        (
+            403,
+            json!({"error": "forbidden"}),
+            "you're not a moderator in this channel",
+        ),
+        (
+            409,
+            json!({"error": "kick login ended", "relink_required": true, "platform": "kick"}),
+            "link your account on kick first",
+        ),
+        (
+            503,
+            json!({"error": "kick down", "error_code": "kick_not_asked"}),
+            "couldn't reach kick, nothing was changed — try again",
+        ),
+    ] {
+        let f = Fake::new(vec![Ok((st, body))]);
+        let mut a = live_line(&f);
+        press(&mut a, 'P');
+        press(&mut a, 'P');
+        let said = answered(&mut a);
+        assert!(said.contains(want), "{st}: {said}");
+        assert!(!crate::hsauth::is_logged_out(&said), "{st}: {said}");
+    }
 }
 
 #[test]
@@ -303,7 +370,7 @@ fn unpin_takes_the_rooms_pin_down_and_pin_alone_says_how_to_pin() {
     a.mode = InputMode::Insert;
     a.line.replace_range(0, 0, "/unpin");
     handle_key(&mut a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-    assert_eq!(answered(&mut a), "unpinned in room");
+    assert_eq!(answered(&mut a), "unpinned in room (twitch)");
     assert_eq!(
         calls(&f),
         [(

@@ -668,7 +668,7 @@ impl Client {
         let body = json!({ "platform": platform.id(), "channel": channel, "message_id": id });
         match self.call("POST", "/api/cli/pin", Some(body))? {
             (st, _) if (200..300).contains(&st) => Ok(()),
-            (st, v) => Err(explain(st, &v, &self.base)),
+            (st, v) => Err(pin_refusal(st, &v, &self.base)),
         }
     }
 
@@ -681,7 +681,7 @@ impl Client {
         );
         match self.call("DELETE", &path, None)? {
             (st, _) if (200..300).contains(&st) => Ok(()),
-            (st, v) => Err(explain(st, &v, &self.base)),
+            (st, v) => Err(pin_refusal(st, &v, &self.base)),
         }
     }
 
@@ -975,6 +975,18 @@ fn kick_mod_words(platform: Platform, status: u16, v: &Value) -> Option<String> 
         (_, Some("kick_refused")) => Some(tr("hsauth.err_kick_refused").into()),
         (404, _) => Some(tr("hsauth.err_kick_unknown").into()),
         _ => None,
+    }
+}
+
+/// what a refused pin or unpin says: not a moderator (403), kick's own login ended (409, say to sign
+/// in to kick again, never a logout), kick not reachable (503 `kick_not_asked`: nothing was decided,
+/// try again). every other answer is `explain`'s.
+fn pin_refusal(status: u16, v: &Value, base: &str) -> String {
+    let code = v.get("error_code").and_then(Value::as_str);
+    match (status, code) {
+        (503, Some("kick_not_asked")) => tr("pin.kick_down").into(),
+        (403, None | Some("not_mod" | "forbidden")) => tr("hsauth.err_not_mod").into(),
+        _ => explain(status, v, base),
     }
 }
 

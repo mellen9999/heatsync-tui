@@ -694,9 +694,11 @@ picker.no_match_join	72ba37a5	7e8c59f3
 picker.top_live	f768836e	15c7cd70
 picker.unchecked	b9c4b3b5	c1dcf5fc
 picker.your_channels	ce89f3ae	7fa04869
+pin.ask	100bd7a6	f2f059f9
 pin.cleared	4ea384b0	c5574a7c
 pin.done	06de25b3	b58e048b
 pin.how	dd8c42e8	e5849c96
+pin.kick_down	3ade95a1	5a169dd4
 pin.no_id	58609db8	9a8bb46f
 pin.platform	f1cdd6ae	5a1b06e1
 pred.closing	35930244	4c6a75cf
