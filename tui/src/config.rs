@@ -149,6 +149,9 @@ pub struct Config {
     /// a stream event (raid, went live, a sub…) lights its tab when the tab is not on screen
     /// (`tab_event_light=off`, the site's `streamEventTabHighlight`; on by default).
     pub tab_event_light: bool,
+    /// a dm or whisper that lands also shows as a row in the chat on screen (`inline_dms=on`, the site's
+    /// `inlineNotifDm`; off by default, so only the on is written).
+    pub inline_dms: bool,
     /// a ping asks the terminal for a desktop notification (`mention_notify=on`; off by default).
     pub mention_notify: bool,
     /// a channel going live rings, flashes and notifies like a ping (`live_alert=off`; on by default).
@@ -228,6 +231,7 @@ impl Config {
             "heat_bars" => on(self.heat_bars),
             "mention_title" => on(self.mention_title),
             "tab_event_light" => on(self.tab_event_light),
+            "inline_dms" => on(self.inline_dms),
             "colon_list" => Some(match self.colon_order {
                 ColonOrder::Emotes => 0,
                 ColonOrder::Emoji => 1,
@@ -272,6 +276,7 @@ impl Config {
             "heat_bars" => self.heat_bars = on,
             "mention_title" => self.mention_title = on,
             "tab_event_light" => self.tab_event_light = on,
+            "inline_dms" => self.inline_dms = on,
             "colon_list" => {
                 self.colon_order = match pick {
                     1 => ColonOrder::Emoji,
@@ -832,6 +837,7 @@ pub(crate) fn parse(text: &str) -> Config {
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         tab_event_light: true,
+        inline_dms: false,
         mention_notify: false,
         live_alert: true,
         events: Default::default(),
@@ -924,6 +930,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 }
                 "mention_title" => cfg.mention_title = flag(v).unwrap_or(cfg.mention_title),
                 "tab_event_light" => cfg.tab_event_light = flag(v).unwrap_or(cfg.tab_event_light),
+                "inline_dms" => cfg.inline_dms = flag(v).unwrap_or(cfg.inline_dms),
                 "mention_notify" => cfg.mention_notify = flag(v).unwrap_or(cfg.mention_notify),
                 "live_alert" => cfg.live_alert = flag(v).unwrap_or(cfg.live_alert),
                 "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
@@ -1212,6 +1219,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.tab_event_light {
         out.push_str("tab_event_light=off\n");
+    }
+    if cfg.inline_dms {
+        out.push_str("inline_dms=on\n");
     }
     if cfg.mention_notify {
         out.push_str("mention_notify=on\n");

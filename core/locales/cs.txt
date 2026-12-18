@@ -846,6 +846,7 @@ settings.d_link_previews=název odkazu pod řádkem
 settings.d_hide_bots=skrýt známé chatboty
 settings.d_hide_cmds=skrýt řádky začínající !
 settings.d_hide_dupes=skrýt opakované zprávy
+settings.d_inline_dms=zpráva nebo šepot se ukáže i jako řádek v chatu na obrazovce
 settings.d_collapse_timeouts=sloučit řadu timeoutů a banů do jednoho řádku
 settings.d_dim_timeouts=zobrazit odstraněný řádek šedě, ne přeškrtnutý
 settings.d_tab_pos=kde je lišta tabů

@@ -37,6 +37,9 @@ pub(crate) const MAP: &[(&str, &str)] = &[
 /// off (`hermesEvents`), read into the `event_<word>` keys of `heatsync_core::events::TABLE`.
 pub(crate) const EVENTS: &str = "hermesEvents";
 
+/// the account's map of inline rows (`inlineNotifs`): the terminal reads its `dm` option into `inline_dms`.
+pub(crate) const INLINE: &str = "inlineNotifs";
+
 /// the account's name for the filter rules (the site's, the extension's and the desktop app's one list,
 /// kept as text): `rulesync` is what reads and writes it.
 pub(crate) const RULES: &str = "chatFilterRules";
@@ -44,16 +47,23 @@ pub(crate) const RULES: &str = "chatFilterRules";
 /// the config key `k` if the account carries it: a key of [`MAP`] or a stream-event switch the account has
 /// an option for (`spike` is the terminal's own).
 pub(crate) fn synced_key(k: &str) -> Option<&'static str> {
-    MAP.iter().find(|m| m.0 == k).map(|m| m.0).or_else(|| {
-        heatsync_core::events::Switch::of_key(k)
-            .filter(|sw| sw.option().is_some())
-            .map(|sw| sw.key())
-    })
+    MAP.iter()
+        .find(|m| m.0 == k)
+        .map(|m| m.0)
+        .or_else(|| {
+            heatsync_core::events::Switch::of_key(k)
+                .filter(|sw| sw.option().is_some())
+                .map(|sw| sw.key())
+        })
+        .or_else(|| (k == "inline_dms").then_some("inline_dms"))
 }
 
 /// does a `site-settings:patch` naming `site_key` change something the terminal reads?
 pub(crate) fn reads_site_key(site_key: &str) -> bool {
-    site_key == EVENTS || site_key == RULES || MAP.iter().any(|m| m.1 == site_key)
+    site_key == EVENTS
+        || site_key == RULES
+        || site_key == INLINE
+        || MAP.iter().any(|m| m.1 == site_key)
 }
 
 /// a setting's value as the account and the file hold it: bool keys 0 off, 1 on; a key with words, the
@@ -140,6 +150,11 @@ pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
                     _ => None,
                 })
         }))
+        // the inline-rows map: only its dm option is the terminal's (a missing or non-bool one says nothing)
+        .chain(match s.get(INLINE).and_then(|m| m.get("dm")) {
+            Some(Value::Bool(b)) => Some(("inline_dms", Pick::from(*b))),
+            _ => None,
+        })
         .collect()
 }
 
@@ -261,6 +276,9 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             "tab_event_light" => {
                 swap(&mut app.event_light, on);
             }
+            "inline_dms" => {
+                swap(&mut app.inline_dms, on);
+            }
             k => match heatsync_core::events::Switch::of_key(k) {
                 Some(sw) if sw.option().is_some() => app.events.set(sw, on),
                 _ => continue,
@@ -289,7 +307,7 @@ pub(crate) fn for_disk(st: &State, cfg: &mut Config) {
         .into_iter()
         .filter(|sw| sw.option().is_some())
         .map(|sw| sw.key());
-    for key in MAP.iter().map(|m| m.0).chain(events) {
+    for key in MAP.iter().map(|m| m.0).chain(events).chain(["inline_dms"]) {
         let Some(cur) = cfg.val(key) else { continue };
         let from_file = st.pinned.iter().any(|p| p == key);
         match st.applied.get(key) {
@@ -534,6 +552,20 @@ mod tests {
                 default_of("platform_tags")
             ] == [1; 3]
         );
+    }
+
+    #[test]
+    fn the_accounts_inline_dm_option_reaches_the_app_and_the_other_options_say_nothing() {
+        let set = read(&json!({"settings": {"inlineNotifs": {"dm": true, "moment": false}}}));
+        assert_eq!(set, vec![("inline_dms", 1)]);
+        assert!(read(&json!({"settings": {"inlineNotifs": {"dm": "yes"}}})).is_empty());
+        assert!(reads_site_key("inlineNotifs"));
+        assert_eq!(synced_key("inline_dms"), Some("inline_dms"));
+        let mut a = app();
+        assert!(!a.inline_dms, "off until the account says otherwise");
+        apply(&mut a, set);
+        assert!(a.inline_dms);
+        assert_eq!(default_of("inline_dms"), 0);
     }
 
     #[test]

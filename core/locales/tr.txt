@@ -846,6 +846,7 @@ settings.d_link_previews=satırın altında bağlantının başlığı
 settings.d_hide_bots=bilinen sohbet botlarını gizle
 settings.d_hide_cmds=! ile başlayan satırları gizle
 settings.d_hide_dupes=tekrarlanan mesajları gizle
+settings.d_inline_dms=bir dm ya da fısıltı ekrandaki sohbette de satır olarak görünür
 settings.d_collapse_timeouts=art arda gelen timeout ve banları tek satırda topla
 settings.d_dim_timeouts=kaldırılan satırı üstü çizili değil, gri göster
 settings.d_tab_pos=sekme çubuğu nerede durur

@@ -846,6 +846,7 @@ settings.d_link_previews=줄 아래에 링크 제목
 settings.d_hide_bots=알려진 채팅 봇 숨기기
 settings.d_hide_cmds=!로 시작하는 줄 숨기기
 settings.d_hide_dupes=반복된 메시지 숨기기
+settings.d_inline_dms=dm이나 귓속말을 화면의 채팅에도 한 줄로 표시
 settings.d_collapse_timeouts=연속된 타임아웃과 밴을 한 줄로 접기
 settings.d_dim_timeouts=삭제된 줄을 취소선 없이 회색으로 표시
 settings.d_tab_pos=탭 바 위치

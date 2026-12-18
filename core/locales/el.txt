@@ -846,6 +846,7 @@ settings.d_link_previews=τίτλος του συνδέσμου κάτω από 
 settings.d_hide_bots=απόκρυψη γνωστών bots συνομιλίας
 settings.d_hide_cmds=απόκρυψη γραμμών που αρχίζουν με !
 settings.d_hide_dupes=απόκρυψη επαναλαμβανόμενων μηνυμάτων
+settings.d_inline_dms=ένα dm ή ψίθυρος εμφανίζεται και ως γραμμή στη συνομιλία της οθόνης
 settings.d_collapse_timeouts=σύμπτυξη σειράς timeout και ban σε μία γραμμή
 settings.d_dim_timeouts=εμφάνιση αφαιρεμένης γραμμής σε γκρι, χωρίς διαγράμμιση
 settings.d_tab_pos=πού βρίσκεται η γραμμή καρτελών

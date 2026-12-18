@@ -846,6 +846,7 @@ settings.d_link_previews=titolo del link sotto la riga
 settings.d_hide_bots=nascondi i bot di chat noti
 settings.d_hide_cmds=nascondi le righe che iniziano con !
 settings.d_hide_dupes=nascondi i messaggi ripetuti
+settings.d_inline_dms=un dm o un sussurro appare anche come riga nella chat a schermo
 settings.d_collapse_timeouts=riduci una serie di timeout e ban in una riga
 settings.d_dim_timeouts=mostra una riga rimossa in grigio, non barrata
 settings.d_tab_pos=dove sta la barra delle schede

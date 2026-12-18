@@ -846,6 +846,7 @@ settings.d_link_previews=כותרת הקישור מתחת לשורה
 settings.d_hide_bots=הסתרת בוטים מוכרים בצ'אט
 settings.d_hide_cmds=הסתרת שורות שמתחילות ב-!
 settings.d_hide_dupes=הסתרת הודעות חוזרות
+settings.d_inline_dms=הודעה פרטית או לחישה מופיעה גם כשורה בצ'אט שעל המסך
 settings.d_collapse_timeouts=קיפול רצף של השתקות וחסימות לשורה אחת
 settings.d_dim_timeouts=הצגת שורה שהוסרה באפור, בלי קו חוצה
 settings.d_tab_pos=איפה סרגל הלשוניות

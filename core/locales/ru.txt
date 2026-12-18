@@ -846,6 +846,7 @@ settings.d_link_previews=название ссылки под строкой
 settings.d_hide_bots=скрывать известных чат-ботов
 settings.d_hide_cmds=скрывать строки, начинающиеся с !
 settings.d_hide_dupes=скрывать повторяющиеся сообщения
+settings.d_inline_dms=личное сообщение или шёпот также появляется строкой в чате на экране
 settings.d_collapse_timeouts=сворачивать подряд идущие тайм-ауты и баны в одну строку
 settings.d_dim_timeouts=показывать удалённую строку серой, без зачёркивания
 settings.d_tab_pos=где находится панель вкладок

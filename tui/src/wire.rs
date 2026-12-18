@@ -22,6 +22,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.confirm_ban = cfg.confirm_ban;
     app.collapse_timeouts = cfg.collapse_timeouts;
     app.event_light = cfg.tab_event_light;
+    app.inline_dms = cfg.inline_dms;
     heatsync_core::emote::set_fold(cfg.case_insensitive_emotes);
     // a content switch the file names is shown only when this device has the 18+ yes (adult.rs)
     let held = crate::adult::show(cfg.show_content);

@@ -846,6 +846,7 @@ settings.d_link_previews=linkets titel under linjen
 settings.d_hide_bots=skjul kendte chatbots
 settings.d_hide_cmds=skjul linjer der starter med !
 settings.d_hide_dupes=skjul gentagne beskeder
+settings.d_inline_dms=en dm eller hvisken vises også som en linje i chatten på skærmen
 settings.d_collapse_timeouts=fold en række timeouts og forbud sammen i én linje
 settings.d_dim_timeouts=vis en fjernet linje gråt, ikke overstreget
 settings.d_tab_pos=hvor fanelinjen sidder

@@ -846,6 +846,7 @@ settings.d_link_previews=tajuk pautan di bawah baris
 settings.d_hide_bots=sembunyikan bot sembang yang dikenali
 settings.d_hide_cmds=sembunyikan baris yang bermula dengan !
 settings.d_hide_dupes=sembunyikan mesej berulang
+settings.d_inline_dms=dm atau bisikan juga dipapar sebagai baris dalam sembang di skrin
 settings.d_collapse_timeouts=lipat rentetan timeout dan ban menjadi satu baris
 settings.d_dim_timeouts=tunjuk baris yang dibuang dalam kelabu, tanpa garis potong
 settings.d_tab_pos=di mana bar tab berada

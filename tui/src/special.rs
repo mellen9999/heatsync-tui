@@ -340,6 +340,32 @@ fn special_msg(s: SpecialLine) -> Message {
     m
 }
 
+/// a dm or whisper that lands while a chat tab is on screen: with `inline_dms` on, a copy of its row goes in
+/// that chat too (the site's inline dm row), never news there (no unread, no heat). it keeps its `[whisper]` /
+/// `[dm]` tag, so `r` on it answers in private and streamer mode holds its words back; it carries no id, so no
+/// action meant for the room's own lines can reach the room with it. someone you muted gets none.
+fn inline_dm(app: &mut App, whispers: usize, m: &Message) {
+    if !app.inline_dms || app.focus == whispers {
+        return;
+    }
+    let now = crate::clock::now_secs() as i64;
+    if app.people.is_muted(m.platform, &m.user, now) || app.people.is_blocked(m.platform, &m.user) {
+        return;
+    }
+    let Some(ch) = app
+        .channels
+        .get_mut(app.focus)
+        .filter(|c| c.kind == TabKind::Channel)
+    else {
+        return;
+    };
+    let mut row = m.clone();
+    row.id = None;
+    row.extra.local = true;
+    row.extra.ts = crate::clock::now_secs();
+    ch.system(row);
+}
+
 /// make sure the tab exists (pinned in order) and return its index. fills it
 /// from what we already know — the mention log — and starts the feed.
 pub(crate) fn add(app: &mut App, kind: TabKind) -> usize {
@@ -656,6 +682,9 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 }
                 let who = s.line.user.clone();
                 let msg = special_msg(s);
+                if tab == TabKind::Whispers {
+                    inline_dm(app, i, &msg);
+                }
                 let ch = &mut app.channels[i];
                 ch.deliver(msg);
                 if tab == TabKind::Whispers {
@@ -999,6 +1028,7 @@ pub(crate) mod tests {
             marks: Default::default(),
             collapse_timeouts: true,
             event_light: true,
+            inline_dms: false,
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: true,
@@ -1984,6 +2014,57 @@ pub(crate) mod tests {
             a.alerts.take().is_empty(),
             "the same line again: no second bell"
         );
+    }
+
+    #[test]
+    fn with_inline_dms_on_a_whisper_also_lands_quietly_in_the_chat_on_screen() {
+        let w = |text: &str| {
+            ev(&format!(
+                r#"{{"type":"whisper:new","from_display_name":"Bob","content":"{text}"}}"#
+            ))
+        };
+        let in_chat = |a: &App, text: &str| -> Vec<Message> {
+            a.channels[1]
+                .messages
+                .iter()
+                .filter(|m| m.text == text)
+                .cloned()
+                .collect()
+        };
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        a.focus = 1;
+        event(&mut a, w("off by default"));
+        assert!(in_chat(&a, "off by default").is_empty());
+        a.inline_dms = true;
+        event(&mut a, w("hi there"));
+        let rows = in_chat(&a, "hi there");
+        assert_eq!(rows.len(), 1, "one row in the chat on screen");
+        assert_eq!(
+            rows[0].tags[0].kind,
+            TagKind::Whisper,
+            "r on it answers in private"
+        );
+        assert_eq!(rows[0].id, None, "no room action can reach it");
+        assert_eq!(
+            a.channels[1].unread(),
+            heatsync_core::Unread::None,
+            "not news there"
+        );
+        assert_eq!(
+            said(&a, "hi there").len(),
+            1,
+            "the whispers tab has it as ever"
+        );
+        assert!(a.channels[2].messages.is_empty(), "only the chat on screen");
+        // someone muted gets no row; nor does the whispers tab itself in front
+        a.people.mute("bob", None);
+        event(&mut a, w("from a muted one"));
+        assert!(in_chat(&a, "from a muted one").is_empty());
+        a.focus = 0;
+        event(&mut a, w("read where it is"));
+        assert!(in_chat(&a, "read where it is").is_empty());
+        assert_eq!(said(&a, "read where it is").len(), 1);
     }
 
     #[test]

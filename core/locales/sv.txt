@@ -846,6 +846,7 @@ settings.d_link_previews=länkens titel under raden
 settings.d_hide_bots=dölj kända chattbotar
 settings.d_hide_cmds=dölj rader som börjar med !
 settings.d_hide_dupes=dölj upprepade meddelanden
+settings.d_inline_dms=ett dm eller en viskning visas också som en rad i chatten på skärmen
 settings.d_collapse_timeouts=vik ihop en följd av timeouts och bannlysningar till en rad
 settings.d_dim_timeouts=visa en borttagen rad i grått, inte överstruken
 settings.d_tab_pos=var flikraden sitter

@@ -846,6 +846,7 @@ settings.d_link_previews=linkin otsikko rivin alla
 settings.d_hide_bots=piilota tunnetut chat-botit
 settings.d_hide_cmds=piilota !-alkuiset rivit
 settings.d_hide_dupes=piilota toistuvat viestit
+settings.d_inline_dms=yksityisviesti tai kuiskaus näkyy myös rivinä ruudulla olevassa chatissa
 settings.d_collapse_timeouts=yhdistä peräkkäiset aikalisät ja porttikiellot yhdeksi riviksi
 settings.d_dim_timeouts=näytä poistettu rivi harmaana, ei yliviivattuna
 settings.d_tab_pos=missä välilehtipalkki on

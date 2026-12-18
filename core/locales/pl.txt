@@ -846,6 +846,7 @@ settings.d_link_previews=tytuł linku pod wierszem
 settings.d_hide_bots=ukryj znane boty czatu
 settings.d_hide_cmds=ukryj linie zaczynające się od !
 settings.d_hide_dupes=ukryj powtórzone wiadomości
+settings.d_inline_dms=dm lub szept pojawia się też jako wiersz w czacie na ekranie
 settings.d_collapse_timeouts=zwiń serię timeoutów i banów w jeden wiersz
 settings.d_dim_timeouts=pokazuj usunięty wiersz na szaro, bez przekreślenia
 settings.d_tab_pos=gdzie jest pasek kart

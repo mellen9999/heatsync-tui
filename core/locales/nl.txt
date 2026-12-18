@@ -846,6 +846,7 @@ settings.d_link_previews=titel van een link onder de regel
 settings.d_hide_bots=bekende chatbots verbergen
 settings.d_hide_cmds=regels die met ! beginnen verbergen
 settings.d_hide_dupes=herhaalde berichten verbergen
+settings.d_inline_dms=een dm of fluistering verschijnt ook als regel in de chat op het scherm
 settings.d_collapse_timeouts=een reeks timeouts en bans in één regel samenvouwen
 settings.d_dim_timeouts=een verwijderde regel grijs tonen, niet doorgestreept
 settings.d_tab_pos=waar de tabbalk zit

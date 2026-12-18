@@ -846,6 +846,7 @@ settings.d_link_previews=назва посилання під рядком
 settings.d_hide_bots=ховати відомих чат-ботів
 settings.d_hide_cmds=ховати рядки, що починаються з !
 settings.d_hide_dupes=ховати повторювані повідомлення
+settings.d_inline_dms=особисте повідомлення чи шепіт також з’являється рядком у чаті на екрані
 settings.d_collapse_timeouts=згортати поспіль тайм-аути та бани в один рядок
 settings.d_dim_timeouts=показувати видалений рядок сірим, без закреслення
 settings.d_tab_pos=де розташована панель вкладок

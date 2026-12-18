@@ -846,6 +846,7 @@ settings.d_link_previews=titlul linkului sub rând
 settings.d_hide_bots=ascunde boții de chat cunoscuți
 settings.d_hide_cmds=ascunde rândurile care încep cu !
 settings.d_hide_dupes=ascunde mesajele repetate
+settings.d_inline_dms=un dm sau o șoaptă apare și ca rând în chatul de pe ecran
 settings.d_collapse_timeouts=restrânge o serie de timeout-uri și banuri într-un rând
 settings.d_dim_timeouts=arată un rând șters cu gri, fără tăiere
 settings.d_tab_pos=unde stă bara de tab-uri

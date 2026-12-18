@@ -846,6 +846,7 @@ settings.d_link_previews=a link's title under its line
 settings.d_hide_bots=hide known chat bots
 settings.d_hide_cmds=hide lines starting with !
 settings.d_hide_dupes=hide repeated messages
+settings.d_inline_dms=a dm or whisper also shows as a row in the chat on screen
 settings.d_collapse_timeouts=fold a run of timeouts and bans into one row
 settings.d_dim_timeouts=show a removed line grey, not struck through
 settings.d_tab_pos=where the tab bar sits

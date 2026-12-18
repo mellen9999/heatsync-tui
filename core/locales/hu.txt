@@ -846,6 +846,7 @@ settings.d_link_previews=a hivatkozás címe a sor alatt
 settings.d_hide_bots=ismert chatbotok elrejtése
 settings.d_hide_cmds=!-lel kezdődő sorok elrejtése
 settings.d_hide_dupes=ismétlődő üzenetek elrejtése
+settings.d_inline_dms=egy dm vagy suttogás sorként a képernyőn lévő chatben is megjelenik
 settings.d_collapse_timeouts=egymás utáni timeoutok és tiltások összevonása egy sorba
 settings.d_dim_timeouts=törölt sor szürkén, áthúzás nélkül
 settings.d_tab_pos=hol van a lapsáv

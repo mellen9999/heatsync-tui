@@ -846,6 +846,7 @@ settings.d_link_previews=заглавие на връзката под реда
 settings.d_hide_bots=скрий познатите чат ботове
 settings.d_hide_cmds=скрий редове, започващи с !
 settings.d_hide_dupes=скрий повтарящи се съобщения
+settings.d_inline_dms=лично съобщение или шепот се показва и като ред в чата на екрана
 settings.d_collapse_timeouts=свиване на поредица от тимаути и банове в един ред
 settings.d_dim_timeouts=показване на изтрит ред в сиво, без зачеркване
 settings.d_tab_pos=къде е лентата с табове

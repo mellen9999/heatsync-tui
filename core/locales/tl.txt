@@ -846,6 +846,7 @@ settings.d_link_previews=pamagat ng link sa ilalim ng linya
 settings.d_hide_bots=itago ang mga kilalang chat bot
 settings.d_hide_cmds=itago ang mga linyang nagsisimula sa !
 settings.d_hide_dupes=itago ang mga paulit-ulit na mensahe
+settings.d_inline_dms=lumalabas din ang dm o whisper bilang linya sa chat na nasa screen
 settings.d_collapse_timeouts=pagsamahin ang sunod-sunod na timeout at ban sa isang linya
 settings.d_dim_timeouts=ipakitang abo ang inalis na linya, hindi ginuhitan
 settings.d_tab_pos=saan ang tab bar
