@@ -30,10 +30,12 @@ use lists::{
 pub(crate) use lists::{drain_picker, drop_stale_list, tab_again};
 pub(crate) use modrun::row_room;
 // only feed's tests call it from outside
+pub(crate) use modrun::mod_room;
 #[cfg(test)]
 pub(crate) use send::kick_text;
+pub(crate) use send::send_focused;
 pub(crate) use send::{answered_from, give_back, legs_here, record_use};
-use send::{resend_refused, send_focused, send_to_key};
+use send::{resend_refused, send_to_key};
 use tabs::{close_channel, manage_delete, manage_move};
 pub(crate) use tabs::{open_channel, start_sub};
 

@@ -9,6 +9,8 @@ pub enum Route {
     Ours,
     /// a mod action: the composer turns it into a real action through heatsync.
     Mod,
+    /// a moderator panel command: it runs through the account's mod routes in the focused room.
+    Panel,
     /// goes to the platform as the line the person typed.
     Say,
 }
@@ -218,6 +220,47 @@ pub const TABLE: &[Spec] = &[
         Mod,
         Route::Mod,
     ),
+    c(
+        "slow",
+        &["slowmode", "slowoff"],
+        "[seconds|off]",
+        "panel.d_slow",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "followers",
+        &["followersonly", "followersoff"],
+        "[10m|1h|1d|off]",
+        "panel.d_followers",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "emoteonly",
+        &["emoteonlyoff"],
+        "[off]",
+        "panel.d_emoteonly",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "subscribers",
+        &["subs", "subonly", "subscribersoff"],
+        "[off]",
+        "panel.d_subscribers",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "unique",
+        &["uniquechat", "r9k", "uniquechatoff"],
+        "[off]",
+        "panel.d_unique",
+        Mod,
+        Route::Panel,
+    ),
+    c("modes", &[], "", "panel.d_modes", Mod, Route::Panel),
     c("help", &[], "[command]", "slash.d_help", Help, Ours),
 ];
 
@@ -305,6 +348,7 @@ mod tests {
                 "unblockemote",
                 "unfollow",
                 "unhide",
+                "unique",
                 "unmute"
             ]
         );

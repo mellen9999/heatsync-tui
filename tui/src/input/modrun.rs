@@ -23,7 +23,7 @@ pub(super) fn run_mod_from(app: &mut App, parsed: modcmd::Parsed, from_composer:
 /// where a mod action acts. `row` = the room a row was said in (a mod action on that line acts there, never in
 /// the tab's lead channel). none = typed in the box: the one channel the line would go to, and with several on
 /// there is no one to pick, so it asks for one.
-pub(super) fn mod_room(
+pub(crate) fn mod_room(
     app: &App,
     row: Option<&(Platform, String)>,
 ) -> Result<(Platform, String), String> {

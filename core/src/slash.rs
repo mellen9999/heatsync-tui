@@ -746,14 +746,7 @@ mod tests {
     /// a word that is no command is never handed on as chat text.
     #[test]
     fn a_word_that_is_no_command_is_refused_not_sent() {
-        for line in [
-            "/vip friend",
-            "/raid xqc",
-            "/clear",
-            "/slow 30",
-            "/xyz",
-            "/Xyz hi",
-        ] {
+        for line in ["/vip friend", "/raid xqc", "/clear", "/xyz", "/Xyz hi"] {
             let want = format!("/{}", line[1..].split(' ').next().unwrap().to_lowercase());
             assert_eq!(parse(line), Cmd::Unknown(want), "{line}");
         }
@@ -776,7 +769,7 @@ mod tests {
                             panic!("{line} is in the table but dispatched as unknown {u}")
                         }
                         (Route::Ours, Cmd::Send(t)) => panic!("{line} is ours but was sent: {t}"),
-                        (Route::Mod | Route::Say, c) => {
+                        (Route::Mod | Route::Panel | Route::Say, c) => {
                             assert!(matches!(c, Cmd::Send(_)), "{line}: {c:?}")
                         }
                         _ => {}
