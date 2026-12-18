@@ -1060,5 +1060,10 @@ userlog.hidden=họ đã xin không có trong kho lưu trữ công khai
 alert.try_yes={what} sẽ bắt dòng đó
 alert.try_no={what} sẽ không bắt dòng đó
 alert.try_usage=/alert try <từ> | <một dòng để thử>
+adult.ask=bạn từ 18 tuổi trở lên chứ? y = có, phím khác = không
+adult.held=emote người lớn đang tắt: {what} bật trong cấu hình, nhưng thiết bị này chưa biết bạn từ 18 tuổi trở lên. mở cài đặt (s), bật ở đó và trả lời y
+adult.no=emote người lớn vẫn tắt: cần trả lời có cho «bạn từ 18 tuổi trở lên chứ?»
+adult.save_failed=không lưu được câu trả lời ({why}): emote người lớn vẫn tắt
+adult.yes=xong, đã nhớ trên thiết bị này: {what} đang bật
 dm.typing={name} đang gõ…
 dm.typing_some=đang gõ…

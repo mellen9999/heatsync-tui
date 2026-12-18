@@ -485,7 +485,8 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         k if crate::config::content_bit(k).is_some() => {
             let bit = crate::config::content_bit(k).unwrap_or(0);
             let shown = heatsync_core::cw::shown();
-            heatsync_core::cw::set_shown(if on { shown | bit } else { shown & !bit });
+            // the one gate: an on without this device's 18+ yes is held back (adult.rs)
+            crate::adult::show(if on { shown | bit } else { shown & !bit });
             // the rooms already open hold their flagged emotes as words: read them again
             crate::emotesync::manual(app);
         }

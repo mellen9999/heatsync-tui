@@ -7,6 +7,7 @@
 
 mod accounttabs;
 mod acctset;
+mod adult;
 mod alert;
 mod anon;
 mod app;

@@ -1060,5 +1060,10 @@ userlog.hidden=ze hebben gevraagd buiten het openbare archief te blijven
 alert.try_yes={what} zou die regel vangen
 alert.try_no={what} zou die regel niet vangen
 alert.try_usage=/alert try <woord> | <een regel om het op te proberen>
+adult.ask=ben je 18 of ouder? y = ja, elke andere toets = nee
+adult.held=volwassen-emotes staan uit: {what} staat aan in je config, maar dit apparaat weet niet dat je 18 of ouder bent. open de instellingen (s), zet het daar aan en antwoord y
+adult.no=volwassen-emotes blijven uit: ze hebben een ja nodig op «ben je 18 of ouder?»
+adult.save_failed=je antwoord kon niet worden bewaard ({why}): volwassen-emotes blijven uit
+adult.yes=genoteerd op dit apparaat: {what} staat aan
 dm.typing={name} typt…
 dm.typing_some=typt…

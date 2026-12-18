@@ -2,6 +2,11 @@
 # the tests fail when an english line changed and no translation did, or when this file is behind the locales.
 # refresh it with: HS_LEDGER=write cargo test -p heatsync-core --lib ledger
 # an english edit that kept its meaning (a typo, a capital): HS_LEDGER=write HS_LEDGER_SAME=key1,key2 cargo test -p heatsync-core --lib ledger
+adult.ask	e205968f	20d6c8fc
+adult.held	1a40c3fe	f4aff31b
+adult.no	f8b04e1d	6e25b56a
+adult.save_failed	834fa32f	ecaad5e4
+adult.yes	9a0d9bca	d9c6d480
 alert.armed	e6d18ba0	6f24c226
 alert.armed_back	bdd5f545	e12e5829
 alert.list	5c11f0a3	0b5e8db7

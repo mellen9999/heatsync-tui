@@ -1060,5 +1060,10 @@ userlog.hidden=de har bedt om at stå uden for det offentlige arkiv
 alert.try_yes={what} ville fange den linje
 alert.try_no={what} ville ikke fange den linje
 alert.try_usage=/alert try <ord> | <en linje at prøve det på>
+adult.ask=er du 18 eller derover? y = ja, en anden tast = nej
+adult.held=voksen-emotes er slået fra: {what} er slået til i din konfiguration, men denne enhed ved ikke, at du er 18 eller derover. åbn indstillinger (s), slå det til der og svar y
+adult.no=voksen-emotes forbliver slået fra: de kræver et ja til «er du 18 eller derover?»
+adult.save_failed=dit svar kunne ikke gemmes ({why}): voksen-emotes forbliver slået fra
+adult.yes=så er det husket på denne enhed: {what} er slået til
 dm.typing={name} skriver…
 dm.typing_some=skriver…

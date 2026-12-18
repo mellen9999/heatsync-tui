@@ -1060,5 +1060,10 @@ userlog.hidden=herkese açık arşivin dışında kalmayı istedi
 alert.try_yes={what} bu satırı yakalar
 alert.try_no={what} bu satırı yakalamaz
 alert.try_usage=/alert try <kelime> | <denemek için bir satır>
+adult.ask=18 yaşında veya daha büyük müsün? y = evet, başka tuş = hayır
+adult.held=yetişkin emote'lar kapalı: {what} yapılandırmanda açık ama bu cihaz 18 yaşında veya daha büyük olduğunu bilmiyor. ayarları (s) aç, orada aç ve y yanıtla
+adult.no=yetişkin emote'lar kapalı kalır: «18 yaşında veya daha büyük müsün?» sorusuna evet gerekir
+adult.save_failed=yanıtın kaydedilemedi ({why}): yetişkin emote'lar kapalı kalır
+adult.yes=tamam, bu cihazda hatırlandı: {what} açık
 dm.typing={name} yazıyor…
 dm.typing_some=yazıyor…

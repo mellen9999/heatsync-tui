@@ -1060,5 +1060,10 @@ userlog.hidden=他们要求不出现在公开存档里
 alert.try_yes={what} 会命中这一行
 alert.try_no={what} 不会命中这一行
 alert.try_usage=/alert try <词> | <用来试的一行>
+adult.ask=你年满 18 岁了吗？y = 是，其他键 = 否
+adult.held=成人表情已关闭：{what} 在配置中是开启的，但这台设备不知道你已年满 18 岁。打开设置 (s)，在那里开启并回答 y
+adult.no=成人表情保持关闭：需要对“你年满 18 岁了吗？”回答是
+adult.save_failed=无法保存你的回答 ({why})：成人表情保持关闭
+adult.yes=好的，已记在这台设备上：{what} 已开启
 dm.typing={name} 正在输入…
 dm.typing_some=正在输入…

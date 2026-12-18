@@ -1060,5 +1060,10 @@ userlog.hidden=požiadali, aby neboli vo verejnom archíve
 alert.try_yes={what} by tento riadok zachytil
 alert.try_no={what} by tento riadok nezachytil
 alert.try_usage=/alert try <slovo> | <riadok na vyskúšanie>
+adult.ask=máš 18 rokov alebo viac? y = áno, iný kláves = nie
+adult.held=emotes pre dospelých sú vypnuté: {what} je zapnuté v konfigurácii, ale toto zariadenie nevie, že máš 18 rokov alebo viac. otvor nastavenia (s), zapni to tam a odpovedz y
+adult.no=emotes pre dospelých zostávajú vypnuté: potrebujú áno na „máš 18 rokov alebo viac?“
+adult.save_failed=odpoveď sa nepodarilo uložiť ({why}): emotes pre dospelých zostávajú vypnuté
+adult.yes=hotovo, zapamätané na tomto zariadení: {what} je zapnuté
 dm.typing={name} píše…
 dm.typing_some=píše…

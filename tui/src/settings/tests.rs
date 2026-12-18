@@ -141,6 +141,8 @@ fn a_toggle_flips_the_running_app_and_writes_the_file() {
 #[test]
 fn every_row_but_the_process_wide_ones_changes_the_app_and_comes_back() {
     let (mut a, dir) = saving();
+    // the adult rows ask their question first (tested apart): this device already said yes
+    crate::adult::confirm().unwrap();
     press(&mut a, KeyCode::Char('s'));
     for r in rows::ROWS.iter().filter(|r| !GLOBAL.contains(&r.key)) {
         go_to(&mut a, r.key);
@@ -623,6 +625,8 @@ fn a_save_stuck_on_the_disk_never_holds_a_key() {
 fn a_content_switch_moves_the_gate_and_reads_the_open_rooms_again_and_is_kept() {
     use heatsync_core::cw;
     let (mut a, dir) = saving();
+    // this device already has the 18+ yes (the question has its own tests below)
+    crate::adult::confirm().unwrap();
     press(&mut a, KeyCode::Char('s'));
     go_to(&mut a, "show_drugs");
     assert_eq!(rows::current(&a, "show_drugs"), "off");
@@ -640,5 +644,121 @@ fn a_content_switch_moves_the_gate_and_reads_the_open_rooms_again_and_is_kept() 
         said.is_some(),
         "the open rooms were asked again, or it says there are none"
     );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// the settings screen on the adult row `key`, cursor on it.
+fn on_adult(key: &str) -> (App, std::path::PathBuf) {
+    let (mut a, dir) = saving();
+    heatsync_core::cw::set_shown(0);
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, key);
+    (a, dir)
+}
+
+#[test]
+fn turning_an_adult_category_on_asks_first_and_changes_nothing_until_a_yes() {
+    use heatsync_core::cw;
+    let (mut a, dir) = on_adult("show_nsfw");
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.status.as_deref(), Some(tr("adult.ask")));
+    assert_eq!(rows::current(&a, "show_nsfw"), "off", "asked, not on");
+    assert_eq!(cw::shown(), 0);
+    assert!(!file_in(&dir).contains("show_nsfw"), "{}", file_in(&dir));
+    assert!(!crate::adult::confirmed());
+    // the yes: the switch goes on, is saved, and the device remembers it
+    press(&mut a, KeyCode::Char('y'));
+    assert_eq!(cw::shown(), cw::SEXUAL);
+    assert!(
+        file_in(&dir).contains("show_nsfw=on\n"),
+        "{}",
+        file_in(&dir)
+    );
+    assert!(crate::adult::confirmed());
+    assert!(a.status.as_deref().unwrap().contains("show_nsfw"));
+    // asked once: the next category goes straight on
+    go_to(&mut a, "show_hate");
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(cw::shown(), cw::SEXUAL | cw::HATE);
+    cw::set_shown(0);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn any_other_answer_leaves_the_category_off_and_says_why() {
+    use heatsync_core::cw;
+    for no in [
+        KeyCode::Char('n'),
+        KeyCode::Esc,
+        KeyCode::Enter,
+        KeyCode::Char('Y'),
+    ] {
+        let (mut a, dir) = on_adult("show_violence");
+        press(&mut a, KeyCode::Enter);
+        press(&mut a, no);
+        assert_eq!(a.status.as_deref(), Some(tr("adult.no")), "{no:?}");
+        assert_eq!(rows::current(&a, "show_violence"), "off");
+        assert_eq!(cw::shown(), 0);
+        assert!(!crate::adult::confirmed());
+        assert!(!file_in(&dir).contains("show_violence"));
+        // the screen is still open and the question is gone: the next key is an ordinary key
+        assert_eq!(a.mode, InputMode::Settings);
+        assert!(a.settings.age_ask.is_none());
+        std::fs::remove_dir_all(dir).ok();
+    }
+}
+
+#[test]
+fn turning_a_category_off_never_asks() {
+    use heatsync_core::cw;
+    let (mut a, dir) = on_adult("show_drugs");
+    crate::adult::confirm().unwrap();
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(cw::shown(), cw::DRUGS);
+    // the yes goes (a new device, a deleted file); an off still goes through with no question
+    std::fs::remove_file(dir.join("age")).unwrap();
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(cw::shown(), 0);
+    assert!(a.settings.age_ask.is_none());
+    assert_ne!(a.status.as_deref(), Some(tr("adult.ask")));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn a_content_line_in_the_config_without_the_yes_stays_off_and_says_how_to_confirm() {
+    use heatsync_core::cw;
+    let dir = crate::config::own_test_dir();
+    let cfg = crate::config::parse("show_nsfw=on\nshow_hate=on\nshow_drugs=off\n");
+    assert_eq!(
+        cfg.show_content,
+        cw::SEXUAL | cw::HATE,
+        "the file says what it says"
+    );
+    let mut a = app();
+    crate::wire::from_config(&mut a, &cfg, Default::default());
+    assert_eq!(cw::shown(), 0, "no yes on this device: nothing draws");
+    let line = a.status.clone().unwrap();
+    assert!(
+        line.contains("show_nsfw, show_hate") && line.contains("(s)"),
+        "{line}"
+    );
+    // the yes on this device: the same file now shows them, and says nothing
+    crate::adult::confirm().unwrap();
+    let mut b = app();
+    crate::wire::from_config(&mut b, &cfg, Default::default());
+    assert_eq!(cw::shown(), cw::SEXUAL | cw::HATE);
+    assert!(b.status.is_none());
+    cw::set_shown(0);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn the_answer_keys_are_not_a_way_around_the_gate() {
+    // a pasted `age=...` line in the config file is not the yes: only the gate's own file is
+    let (mut a, dir) = on_adult("show_nsfw");
+    std::fs::write(dir.join("config"), "age=18+\nshow_nsfw=on\n").unwrap();
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.status.as_deref(), Some(tr("adult.ask")));
+    assert_eq!(heatsync_core::cw::shown(), 0);
     std::fs::remove_dir_all(dir).ok();
 }

@@ -1060,5 +1060,10 @@ userlog.hidden=hiniling nilang huwag mapasama sa pampublikong archive
 alert.try_yes=mahuhuli ng {what} ang linyang iyon
 alert.try_no=hindi mahuhuli ng {what} ang linyang iyon
 alert.try_usage=/alert try <salita> | <isang linya na pagsusubukan>
+adult.ask=18 anyos ka na ba o higit pa? y = oo, ibang key = hindi
+adult.held=patay ang mga emote pang-adulto: naka-on ang {what} sa config mo, pero hindi alam ng device na ito na 18 anyos ka na o higit pa. buksan ang settings (s), i-on doon at sagutin ng y
+adult.no=mananatiling patay ang mga emote pang-adulto: kailangan ng oo sa «18 anyos ka na ba o higit pa?»
+adult.save_failed=hindi nai-save ang sagot mo ({why}): mananatiling patay ang mga emote pang-adulto
+adult.yes=sige, naalala sa device na ito: naka-on ang {what}
 dm.typing={name} nagta-type…
 dm.typing_some=nagta-type…

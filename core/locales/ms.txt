@@ -1060,5 +1060,10 @@ userlog.hidden=mereka meminta untuk tidak berada dalam arkib awam
 alert.try_yes={what} akan menangkap baris itu
 alert.try_no={what} tidak akan menangkap baris itu
 alert.try_usage=/alert try <perkataan> | <satu baris untuk mencubanya>
+adult.ask=adakah anda berumur 18 tahun atau lebih? y = ya, kekunci lain = tidak
+adult.held=emote dewasa dimatikan: {what} dihidupkan dalam konfigurasi anda, tetapi peranti ini belum diberitahu bahawa anda berumur 18 tahun atau lebih. buka tetapan (s), hidupkan di sana dan jawab y
+adult.no=emote dewasa kekal dimatikan: ia perlukan jawapan ya kepada «adakah anda berumur 18 tahun atau lebih?»
+adult.save_failed=jawapan anda tidak dapat disimpan ({why}): emote dewasa kekal dimatikan
+adult.yes=baik, diingat pada peranti ini: {what} dihidupkan
 dm.typing={name} menaip…
 dm.typing_some=menaip…

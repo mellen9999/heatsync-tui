@@ -1060,5 +1060,10 @@ userlog.hidden=poprosili, by nie było ich w publicznym archiwum
 alert.try_yes={what} złapałoby tę linię
 alert.try_no={what} nie złapałoby tej linii
 alert.try_usage=/alert try <słowo> | <linia do wypróbowania>
+adult.ask=masz 18 lat lub więcej? y = tak, inny klawisz = nie
+adult.held=emotki dla dorosłych są wyłączone: {what} jest włączone w konfiguracji, ale to urządzenie nie wie, że masz 18 lat lub więcej. otwórz ustawienia (s), włącz to tam i odpowiedz y
+adult.no=emotki dla dorosłych zostają wyłączone: wymagają odpowiedzi tak na „masz 18 lat lub więcej?”
+adult.save_failed=nie udało się zapisać odpowiedzi ({why}): emotki dla dorosłych zostają wyłączone
+adult.yes=gotowe, zapamiętane na tym urządzeniu: {what} jest włączone
 dm.typing={name} pisze…
 dm.typing_some=pisze…

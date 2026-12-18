@@ -1060,5 +1060,10 @@ userlog.hidden=他們要求不出現在公開存檔裡
 alert.try_yes={what} 會命中這一行
 alert.try_no={what} 不會命中這一行
 alert.try_usage=/alert try <詞> | <用來試的一行>
+adult.ask=你年滿 18 歲了嗎？y = 是，其他鍵 = 否
+adult.held=成人表情已關閉：{what} 在設定中是開啟的，但這台裝置不知道你已年滿 18 歲。開啟設定 (s)，在那裡開啟並回答 y
+adult.no=成人表情保持關閉：需要對「你年滿 18 歲了嗎？」回答是
+adult.save_failed=無法儲存你的回答 ({why})：成人表情保持關閉
+adult.yes=好的，已記在這台裝置上：{what} 已開啟
 dm.typing={name} 輸入中…
 dm.typing_some=輸入中…

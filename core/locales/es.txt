@@ -1060,5 +1060,10 @@ userlog.hidden=pidieron quedar fuera del archivo público
 alert.try_yes={what} atraparía esa línea
 alert.try_no={what} no atraparía esa línea
 alert.try_usage=/alert try <palabra> | <una línea para probarlo>
+adult.ask=¿tienes 18 años o más? y = sí, cualquier otra tecla = no
+adult.held=los emotes para adultos están apagados: {what} está activado en tu configuración, pero este dispositivo no sabe que tienes 18 años o más. abre los ajustes (s), actívalo ahí y responde y
+adult.no=los emotes para adultos siguen apagados: necesitan un sí a «¿tienes 18 años o más?»
+adult.save_failed=no se pudo guardar tu respuesta ({why}): los emotes para adultos siguen apagados
+adult.yes=listo, recordado en este dispositivo: {what} está activado
 dm.typing={name} escribiendo…
 dm.typing_some=escribiendo…

@@ -1060,5 +1060,10 @@ userlog.hidden=공개 아카이브에서 빼 달라고 했어요
 alert.try_yes={what}은(는) 이 줄을 잡습니다
 alert.try_no={what}은(는) 이 줄을 잡지 않습니다
 alert.try_usage=/alert try <단어> | <시험해 볼 줄>
+adult.ask=18세 이상인가요? y = 예, 다른 키 = 아니요
+adult.held=성인용 이모트가 꺼져 있습니다: {what} 이(가) 설정에서 켜져 있지만 이 기기는 18세 이상임을 모릅니다. 설정(s)을 열어 거기서 켜고 y로 답하세요
+adult.no=성인용 이모트는 꺼진 채로 유지됩니다: «18세 이상인가요?»에 예가 필요합니다
+adult.save_failed=답을 저장하지 못했습니다 ({why}): 성인용 이모트는 꺼진 채로 유지됩니다
+adult.yes=확인, 이 기기에 기억했습니다: {what} 켜짐
 dm.typing={name} 입력 중…
 dm.typing_some=입력 중…

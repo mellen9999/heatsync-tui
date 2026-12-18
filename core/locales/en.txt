@@ -1060,5 +1060,10 @@ userlog.hidden=they asked to be left out of the public archive
 alert.try_yes={what} would catch that line
 alert.try_no={what} would not catch that line
 alert.try_usage=/alert try <word> | <a line to try it on>
+adult.ask=are you 18 or older? y = yes, any other key = no
+adult.held=adult emotes are off: {what} is on in your config, but this device has not been told you are 18 or older. open settings (s), turn it on there and answer y
+adult.no=adult emotes stay off: they need a yes to "are you 18 or older?"
+adult.save_failed=could not remember your answer ({why}): adult emotes stay off
+adult.yes=got it, remembered on this device: {what} is on
 dm.typing={name} is typing…
 dm.typing_some=typing…

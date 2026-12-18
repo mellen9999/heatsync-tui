@@ -1060,5 +1060,10 @@ userlog.hidden=公開アーカイブに載せないよう希望しています
 alert.try_yes={what} はこの行に反応します
 alert.try_no={what} はこの行に反応しません
 alert.try_usage=/alert try <ワード> | <試す行>
+adult.ask=18歳以上ですか？ y = はい、他のキー = いいえ
+adult.held=成人向けエモートはオフです：{what} が設定でオンですが、この端末は18歳以上と知りません。設定 (s) を開いてそこでオンにし、y と答えてください
+adult.no=成人向けエモートはオフのままです：「18歳以上ですか？」に はい が必要です
+adult.save_failed=回答を保存できませんでした ({why})：成人向けエモートはオフのままです
+adult.yes=了解、この端末に記憶しました：{what} がオンです
 dm.typing={name} 入力中…
 dm.typing_some=入力中…

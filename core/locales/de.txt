@@ -1060,5 +1060,10 @@ userlog.hidden=sie wollten nicht im öffentlichen archiv stehen
 alert.try_yes={what} würde diese zeile erwischen
 alert.try_no={what} würde diese zeile nicht erwischen
 alert.try_usage=/alert try <wort> | <eine zeile zum testen>
+adult.ask=bist du 18 oder älter? y = ja, jede andere taste = nein
+adult.held=erwachsenen-emotes sind aus: {what} steht in deiner konfiguration auf an, aber dieses gerät weiß nicht, dass du 18 oder älter bist. öffne die einstellungen (s), schalte es dort an und antworte y
+adult.no=erwachsenen-emotes bleiben aus: sie brauchen ein ja auf „bist du 18 oder älter?“
+adult.save_failed=deine antwort konnte nicht gespeichert werden ({why}): erwachsenen-emotes bleiben aus
+adult.yes=ok, auf diesem gerät gemerkt: {what} ist an
 dm.typing={name} tippt…
 dm.typing_some=tippt…

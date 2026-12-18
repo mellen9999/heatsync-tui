@@ -28,6 +28,8 @@ pub(crate) struct State {
     bad: Vec<(&'static str, String)>,
     /// the first body line on screen; kept so the list scrolls only as far as the cursor needs.
     top: std::cell::Cell<usize>,
+    /// the adult switch waiting on "are you 18 or older?": the next key answers it.
+    age_ask: Option<&'static str>,
 }
 
 /// the rows whose name holds `filter` (case-insensitive), in screen order.
@@ -54,6 +56,10 @@ pub(crate) fn open(app: &mut App) {
 pub(crate) fn key(app: &mut App, k: KeyEvent) {
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     let alt = k.modifiers.contains(KeyModifiers::ALT);
+    if let Some(key) = app.settings.age_ask.take() {
+        answer_age(app, key, k.code == KeyCode::Char('y') && !ctrl && !alt);
+        return;
+    }
     if app.settings.typing {
         let st = &mut app.settings;
         match k.code {
@@ -116,6 +122,12 @@ fn change(app: &mut App, dir: isize, wrap: bool) {
     if next == cur {
         return;
     }
+    // an adult category goes on only after "are you 18 or older?" has a yes on this device
+    if next == "on" && crate::config::content_bit(row.key).is_some() && !crate::adult::confirmed() {
+        app.settings.age_ask = Some(row.key);
+        app.status = Some(crate::adult::ask_line());
+        return;
+    }
     rows::apply(app, row.key, next);
     app.settings.bad.retain(|(k, _)| *k != row.key);
     let state = match next {
@@ -130,6 +142,23 @@ fn change(app: &mut App, dir: isize, wrap: bool) {
     if row.key == "mention_notify" && next == "on" && app.alerts.tmux_hint_due() {
         app.status = Some(tr("input.status_notify_tmux").into());
     }
+    save_state(app);
+}
+
+/// the answer to the age question: a yes is kept on the device and the switch goes on; anything else
+/// leaves it off and says why.
+fn answer_age(app: &mut App, key: &'static str, yes: bool) {
+    if !yes {
+        app.status = Some(tr("adult.no").into());
+        return;
+    }
+    if let Err(e) = crate::adult::confirm() {
+        app.status = Some(trf("adult.save_failed", &[("why", &e.to_string())]));
+        return;
+    }
+    rows::apply(app, key, "on");
+    app.settings.bad.retain(|(k, _)| *k != key);
+    app.status = Some(trf("adult.yes", &[("what", key)]));
     save_state(app);
 }
 

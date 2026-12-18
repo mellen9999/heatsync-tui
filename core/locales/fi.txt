@@ -1060,5 +1060,10 @@ userlog.hidden=he pyysivät jäämään pois julkisesta arkistosta
 alert.try_yes={what} osuisi tähän riviin
 alert.try_no={what} ei osuisi tähän riviin
 alert.try_usage=/alert try <sana> | <rivi kokeiltavaksi>
+adult.ask=oletko 18 vai vanhempi? y = kyllä, muu näppäin = ei
+adult.held=aikuisten emotet ovat pois päältä: {what} on päällä asetuksissasi, mutta tämä laite ei tiedä, että olet 18 tai vanhempi. avaa asetukset (s), laita se päälle siellä ja vastaa y
+adult.no=aikuisten emotet pysyvät pois päältä: ne vaativat kyllä-vastauksen kysymykseen ”oletko 18 vai vanhempi?”
+adult.save_failed=vastausta ei voitu tallentaa ({why}): aikuisten emotet pysyvät pois päältä
+adult.yes=selvä, muistettu tällä laitteella: {what} on päällä
 dm.typing={name} kirjoittaa…
 dm.typing_some=kirjoittaa…

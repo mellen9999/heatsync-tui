@@ -1060,5 +1060,10 @@ userlog.hidden=ils ont demandé à ne pas figurer dans l'archive publique
 alert.try_yes={what} attraperait cette ligne
 alert.try_no={what} n’attraperait pas cette ligne
 alert.try_usage=/alert try <mot> | <une ligne pour l’essayer>
+adult.ask=as-tu 18 ans ou plus ? y = oui, toute autre touche = non
+adult.held=les emotes pour adultes sont désactivés : {what} est activé dans ta config, mais cet appareil ne sait pas que tu as 18 ans ou plus. ouvre les réglages (s), active-le là et réponds y
+adult.no=les emotes pour adultes restent désactivés : il faut un oui à « as-tu 18 ans ou plus ? »
+adult.save_failed=ta réponse n'a pas pu être enregistrée ({why}) : les emotes pour adultes restent désactivés
+adult.yes=c'est noté sur cet appareil : {what} est activé
 dm.typing={name} écrit…
 dm.typing_some=écrit…

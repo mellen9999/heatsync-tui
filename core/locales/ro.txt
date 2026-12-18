@@ -1060,5 +1060,10 @@ userlog.hidden=au cerut să fie lăsați în afara arhivei publice
 alert.try_yes={what} ar prinde linia aceea
 alert.try_no={what} nu ar prinde linia aceea
 alert.try_usage=/alert try <cuvânt> | <o linie pe care să-l încerci>
+adult.ask=ai 18 ani sau mai mult? y = da, orice altă tastă = nu
+adult.held=emote-urile pentru adulți sunt oprite: {what} este pornit în configurare, dar acest dispozitiv nu știe că ai 18 ani sau mai mult. deschide setările (s), pornește-l acolo și răspunde y
+adult.no=emote-urile pentru adulți rămân oprite: au nevoie de un da la «ai 18 ani sau mai mult?»
+adult.save_failed=răspunsul nu a putut fi salvat ({why}): emote-urile pentru adulți rămân oprite
+adult.yes=gata, reținut pe acest dispozitiv: {what} este pornit
 dm.typing={name} scrie…
 dm.typing_some=scrie…

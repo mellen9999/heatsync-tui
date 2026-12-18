@@ -1060,5 +1060,10 @@ userlog.hidden=mereka meminta tidak ada di arsip publik
 alert.try_yes={what} akan menangkap baris itu
 alert.try_no={what} tidak akan menangkap baris itu
 alert.try_usage=/alert try <kata> | <satu baris untuk mencobanya>
+adult.ask=apakah kamu berusia 18 tahun atau lebih? y = ya, tombol lain = tidak
+adult.held=emote dewasa mati: {what} aktif di konfigurasi, tetapi perangkat ini belum tahu bahwa kamu berusia 18 tahun atau lebih. buka pengaturan (s), aktifkan di sana dan jawab y
+adult.no=emote dewasa tetap mati: butuh jawaban ya untuk «apakah kamu berusia 18 tahun atau lebih?»
+adult.save_failed=jawabanmu tidak bisa disimpan ({why}): emote dewasa tetap mati
+adult.yes=oke, diingat di perangkat ini: {what} aktif
 dm.typing={name} mengetik…
 dm.typing_some=mengetik…

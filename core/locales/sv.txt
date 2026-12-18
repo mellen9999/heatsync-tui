@@ -1060,5 +1060,10 @@ userlog.hidden=de har bett att stå utanför det offentliga arkivet
 alert.try_yes={what} skulle fånga den raden
 alert.try_no={what} skulle inte fånga den raden
 alert.try_usage=/alert try <ord> | <en rad att prova det på>
+adult.ask=är du 18 eller äldre? y = ja, annan tangent = nej
+adult.held=vuxen-emotes är av: {what} är på i din konfiguration, men den här enheten vet inte att du är 18 eller äldre. öppna inställningar (s), slå på det där och svara y
+adult.no=vuxen-emotes förblir av: de kräver ett ja på «är du 18 eller äldre?»
+adult.save_failed=ditt svar kunde inte sparas ({why}): vuxen-emotes förblir av
+adult.yes=ok, kom ihåg på den här enheten: {what} är på
 dm.typing={name} skriver…
 dm.typing_some=skriver…

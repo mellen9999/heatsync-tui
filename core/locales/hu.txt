@@ -1060,5 +1060,10 @@ userlog.hidden=kérték, hogy ne szerepeljenek a nyilvános archívumban
 alert.try_yes={what} elkapná ezt a sort
 alert.try_no={what} nem kapná el ezt a sort
 alert.try_usage=/alert try <szó> | <egy sor a kipróbáláshoz>
+adult.ask=betöltötted a 18-at? y = igen, bármely más gomb = nem
+adult.held=a felnőtt emote-ok ki vannak kapcsolva: a(z) {what} be van kapcsolva a konfigban, de ez az eszköz nem tudja, hogy betöltötted a 18-at. nyisd meg a beállításokat (s), kapcsold be ott, és válaszolj y-nal
+adult.no=a felnőtt emote-ok kikapcsolva maradnak: igen kell a „betöltötted a 18-at?” kérdésre
+adult.save_failed=a válaszod nem menthető ({why}): a felnőtt emote-ok kikapcsolva maradnak
+adult.yes=rendben, megjegyezve ezen az eszközön: {what} be van kapcsolva
 dm.typing={name} ír…
 dm.typing_some=ír…
