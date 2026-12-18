@@ -563,11 +563,26 @@ fn the_settings_hint_keeps_quit_on_an_80_column_row_and_goes_just_after_it() {
 /// (moving, going back to live) is as it was.
 #[test]
 fn the_cursor_rows_action_words_are_bold_in_the_maps_colour() {
+    action_words_wear_the_map(
+        InputMode::Cursor,
+        &CURSOR_ACTS,
+        &[("jk", "draw.h_move"), ("G", "draw.h_live")],
+    );
+}
+
+#[test]
+fn the_user_cards_action_words_are_bold_in_the_maps_colour() {
+    action_words_wear_the_map(InputMode::Card, &CARD_ACTS, &[("esc", "draw.h_close")]);
+}
+
+/// the footer of `mode`: each of `acts` is bold in the colour the shared map gives its id, each of
+/// `plain` is an ordinary hint.
+fn action_words_wear_the_map(mode: InputMode, acts: &[(&str, &str, &str)], plain: &[(&str, &str)]) {
     use ratatui::style::{Color, Modifier};
     let map: serde_json::Value =
         serde_json::from_str(include_str!("../../core/tests/menu-actions.vectors.json")).unwrap();
     let mut a = app();
-    a.mode = InputMode::Cursor;
+    a.mode = mode;
     let mut t = Terminal::new(TestBackend::new(200, 1)).unwrap();
     t.draw(|f| draw_footer(f, f.area(), &a, 6)).unwrap();
     let b = t.backend().buffer();
@@ -580,7 +595,7 @@ fn the_cursor_rows_action_words_are_bold_in_the_maps_colour() {
             .unwrap_or_else(|| panic!("{hint:?} is not in the row: {row:?}"));
         (row[..byte].chars().count() + key.chars().count() + 1) as u16
     };
-    for (key, label, id) in CURSOR_ACTS {
+    for &(key, label, id) in acts {
         let kind = map["actions"][id]
             .as_str()
             .unwrap_or_else(|| panic!("{id} is not an action of the map"));
@@ -601,7 +616,7 @@ fn the_cursor_rows_action_words_are_bold_in_the_maps_colour() {
             "{id}: the word is bold, colour is never the only sign"
         );
     }
-    for (key, label) in [("jk", "draw.h_move"), ("G", "draw.h_live")] {
+    for &(key, label) in plain {
         let cell = &b[(label_at(key, label), 0)];
         assert_eq!(cell.fg, Color::White, "{label}");
         assert!(!cell.modifier.contains(Modifier::BOLD), "{label}");

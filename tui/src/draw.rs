@@ -913,6 +913,12 @@ pub(crate) const CURSOR_ACTS: [(&str, &str, &str); 6] = [
     ("b", "draw.h_block_emote", "block_emote"),
 ];
 
+/// the user card's actions (the card a message's `c` opens), the same way.
+pub(crate) const CARD_ACTS: [(&str, &str, &str); 2] = [
+    ("y", "draw.h_copy_name", "copy_name"),
+    ("l", "draw.h_copy_link", "copy_link"),
+];
+
 /// a hint for an action on the message under the cursor: its word is bold in the action's colour, so
 /// reply, copy and delete are found the same way as in the other apps' menus. the word is always there;
 /// the colour is never the only sign.
@@ -1182,13 +1188,10 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             Span::styled(format!(" {} ", tr("card.title")), tag),
             Span::raw("  "),
         ];
-        for pair in [
-            hint("y", "draw.h_copy_name"),
-            hint("l", "draw.h_copy_link"),
-            hint("esc", "draw.h_close"),
-        ] {
-            spans.extend(pair);
+        for (k, d, id) in CARD_ACTS {
+            spans.extend(act_hint(k, d, id));
         }
+        spans.extend(hint("esc", "draw.h_close"));
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
         }
