@@ -154,8 +154,13 @@ impl Client {
     }
 
     /// post to the heatsync feed; a reply names the post it answers.
-    pub(crate) fn feed_post(&self, text: &str, reply_to: Option<&str>) -> Result<(), String> {
-        self.write("/api/cli/messages", social::post_body(text, reply_to))
+    pub(crate) fn feed_post(
+        &self,
+        text: &str,
+        reply_to: Option<&str>,
+        refs: serde_json::Map<String, Value>,
+    ) -> Result<(), String> {
+        self.write("/api/cli/messages", social::post_body(text, reply_to, refs))
             .map(|_| ())
     }
 
@@ -378,8 +383,9 @@ mod tests {
             Ok((200, json!({}))),
         ]);
         let cl = client(&f);
-        cl.feed_post("gm", None).unwrap();
-        cl.feed_post("agreed", Some("abc12")).unwrap();
+        cl.feed_post("gm", None, Default::default()).unwrap();
+        cl.feed_post("agreed", Some("abc12"), Default::default())
+            .unwrap();
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].0, "POST");
         assert_eq!(seen[0].1, "https://h.test/api/cli/messages");
@@ -467,7 +473,7 @@ mod tests {
         ]);
         let cl = client(&f);
         assert!(cl
-            .feed_post("x", None)
+            .feed_post("x", None, Default::default())
             .unwrap_err()
             .contains("accept the terms"));
         assert!(cl.mention_hits().unwrap_err().contains("tick account"));

@@ -92,11 +92,19 @@ pub struct Hit {
     pub at: i64,
 }
 
-/// `POST /api/cli/messages`: a feed post, or a reply when `reply_to` is set.
-pub fn post_body(content: &str, reply_to: Option<&str>) -> Value {
+/// `POST /api/cli/messages`: a feed post, or a reply when `reply_to` is set. `refs` are the emotes its words are
+/// (`EmoteSet::dm_refs`, the shape the site files with a post): none, no key.
+pub fn post_body(
+    content: &str,
+    reply_to: Option<&str>,
+    refs: serde_json::Map<String, Value>,
+) -> Value {
     let mut b = json!({ "content": content });
     if let Some(r) = reply_to.filter(|r| !r.is_empty()) {
         b["reply_to"] = json!(r);
+    }
+    if !refs.is_empty() {
+        b["emote_refs"] = Value::Object(refs);
     }
     b
 }
@@ -529,12 +537,20 @@ mod tests {
 
     #[test]
     fn bodies_carry_exactly_the_documented_fields() {
-        assert_eq!(post_body("gm", None), json!({"content": "gm"}));
+        let none = serde_json::Map::new;
+        assert_eq!(post_body("gm", None, none()), json!({"content": "gm"}));
         assert_eq!(
-            post_body("gm", Some("abc12")),
+            post_body("gm", Some("abc12"), none()),
             json!({"content": "gm", "reply_to": "abc12"})
         );
-        assert_eq!(post_body("gm", Some("")), json!({"content": "gm"}));
+        assert_eq!(post_body("gm", Some(""), none()), json!({"content": "gm"}));
+        let refs =
+            json!({"Pog": {"url": "https://cdn.7tv.app/emote/x/2x.webp", "provider": "7tv"}});
+        assert_eq!(
+            post_body("Pog", Some("abc12"), refs.as_object().unwrap().clone()),
+            json!({"content": "Pog", "reply_to": "abc12", "emote_refs": refs}),
+            "a post's emotes ride as emote_refs, the key the route takes"
+        );
         assert_eq!(
             dm_body("7", "hi", serde_json::Map::new(), ""),
             json!({"toUserId": "7", "content": "hi"}),
