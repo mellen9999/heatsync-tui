@@ -8,25 +8,37 @@ use ratatui::buffer::Cell;
 use ratatui::layout::{Position, Size};
 use std::io::{self, Stdout, Write};
 
+use crate::sched::FrameOut;
 use crate::scroll::Shift;
 
 type Held = Vec<(u16, u16, Cell)>;
 
-pub struct HeldBackend {
-    inner: CrosstermBackend<Stdout>,
+pub struct HeldBackend<W: Write = FrameOut<Stdout>> {
+    inner: CrosstermBackend<W>,
     held: Held,
+    /// whether the terminal's cursor is shown, as this backend last left it: ratatui asks for it hidden
+    /// on every frame, and asking again writes bytes into a screen that has not changed. none = not
+    /// known (see [`HeldBackend::forget_cursor`]).
+    shown: Option<bool>,
     /// where we last put the cursor: ratatui asks before a clear, and asking the
     /// terminal can time out (a late reply from tmux) — it is never asked.
     cursor: Position,
 }
 
-impl HeldBackend {
-    pub fn new() -> Self {
+impl<W: Write> HeldBackend<W> {
+    pub fn new(out: W) -> Self {
         Self {
-            inner: CrosstermBackend::new(io::stdout()),
+            inner: CrosstermBackend::new(out),
             held: Vec::new(),
+            shown: None,
             cursor: Position::ORIGIN,
         }
+    }
+
+    /// something else may have changed the terminal's cursor (a stop and a continue, a clear): the next
+    /// frame says again whether it is shown.
+    pub fn forget_cursor(&mut self) {
+        self.shown = None;
     }
 
     /// bytes for the terminal that are not cells (bell, title, notification), written now on
@@ -84,12 +96,15 @@ impl HeldBackend {
     }
 
     fn paint(&mut self, cells: &[(u16, u16, Cell)]) -> io::Result<()> {
-        self.inner.draw(cells.iter().map(|(x, y, c)| (*x, *y, c)))?;
+        // no cells, no bytes: the writer ends every draw with a colour reset, even for none
+        if !cells.is_empty() {
+            self.inner.draw(cells.iter().map(|(x, y, c)| (*x, *y, c)))?;
+        }
         Backend::flush(&mut self.inner)
     }
 }
 
-impl Backend for HeldBackend {
+impl<W: Write> Backend for HeldBackend<W> {
     type Error = io::Error;
 
     fn draw<'a, I>(&mut self, content: I) -> io::Result<()>
@@ -105,11 +120,21 @@ impl Backend for HeldBackend {
     }
 
     fn hide_cursor(&mut self) -> io::Result<()> {
-        self.inner.hide_cursor()
+        if self.shown == Some(false) {
+            return Ok(());
+        }
+        self.inner.hide_cursor()?;
+        self.shown = Some(false);
+        Ok(())
     }
 
     fn show_cursor(&mut self) -> io::Result<()> {
-        self.inner.show_cursor()
+        if self.shown == Some(true) {
+            return Ok(());
+        }
+        self.inner.show_cursor()?;
+        self.shown = Some(true);
+        Ok(())
     }
 
     fn get_cursor_position(&mut self) -> io::Result<Position> {
@@ -124,6 +149,7 @@ impl Backend for HeldBackend {
     }
 
     fn clear(&mut self) -> io::Result<()> {
+        self.forget_cursor();
         self.inner.clear()
     }
 
@@ -147,12 +173,79 @@ impl Backend for HeldBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sched::SyncGate;
+    use ratatui::layout::Rect;
+    use ratatui::widgets::Paragraph;
+    use ratatui::{Terminal, TerminalOptions, Viewport};
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone, Default)]
+    struct Sink(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Sink {
+        fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// one frame the way the main loop writes it: open, draw, release, close. what reached the writer.
+    fn frame(
+        t: &mut Terminal<HeldBackend<crate::sched::FrameOut<Sink>>>,
+        gate: &SyncGate,
+        sink: &Sink,
+        text: &str,
+    ) -> String {
+        sink.0.lock().unwrap().clear();
+        gate.open();
+        t.draw(|f| f.render_widget(Paragraph::new(text.to_string()), f.area()))
+            .unwrap();
+        t.backend_mut().release().unwrap();
+        let mut end = gate.out(sink.clone());
+        crate::sched::close_frame(gate, &mut end, true, false, |_| Ok(())).unwrap();
+        String::from_utf8(sink.0.lock().unwrap().clone()).unwrap()
+    }
+
+    #[test]
+    fn a_frame_of_a_screen_that_has_not_changed_writes_no_bytes() {
+        let (gate, sink) = (SyncGate::default(), Sink::default());
+        let mut t = Terminal::with_options(
+            HeldBackend::new(gate.out(sink.clone())),
+            TerminalOptions {
+                viewport: Viewport::Fixed(Rect::new(0, 0, 20, 2)),
+            },
+        )
+        .unwrap();
+        let first = frame(&mut t, &gate, &sink, "hello");
+        assert!(
+            first.starts_with("\x1b[?2026h") && first.ends_with("\x1b[?2026l"),
+            "{first:?}"
+        );
+        assert!(first.contains("hello"), "{first:?}");
+        // the same screen again, and again: nothing is written, not even an empty frame
+        for _ in 0..3 {
+            assert_eq!(frame(&mut t, &gate, &sink, "hello"), "");
+        }
+        // it changes: written again, whole
+        let next = frame(&mut t, &gate, &sink, "hullo");
+        assert!(
+            next.starts_with("\x1b[?2026h") && next.ends_with("\x1b[?2026l"),
+            "{next:?}"
+        );
+        assert!(next.contains('u'), "{next:?}");
+        // the terminal's cursor may have been shown by something else: it is hidden again
+        t.backend_mut().forget_cursor();
+        assert!(frame(&mut t, &gate, &sink, "hullo").contains("\x1b[?25l"));
+    }
 
     /// a clear asks where the cursor is; that answer comes from what we set, never
     /// from the terminal, whose late reply used to end the app.
     #[test]
     fn the_cursor_position_is_remembered_not_asked() {
-        let mut b = HeldBackend::new();
+        let mut b = HeldBackend::new(io::sink());
         assert_eq!(b.get_cursor_position().unwrap(), Position::ORIGIN);
         b.set_cursor_position(Position::new(3, 4)).unwrap();
         assert_eq!(b.get_cursor_position().unwrap(), Position::new(3, 4));
