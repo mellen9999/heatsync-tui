@@ -1,0 +1,469 @@
+{
+  "unproven": true,
+  "unproven_note": "no live kick refusal body is on record yet: every shape here is what the apps were written against, not what kick was seen to send. record one raw body from a followers-only room and one from a banned sender, then mark those cases proven.",
+  "about": [
+    "how kick's answer to a refused chat line is read (shared/kick-refusal.ts kickReason; one law for every app, 12-18).",
+    "the words come from `message`, else `status.message`, else `error` (the first that is text), else the plain body; lowercase, at most 400 characters, `_` and `-` read as breaks, whole words only.",
+    "first, what is about the LINE and not about you reads null: a banned/blocked word, term, phrase, link or url, and anything naming an emote.",
+    "then, in order: ban/banned -> banned; follower(s) + only -> followers_only; subscriber(s)/sub(s) + only -> subs_only; a word starting slow -> slow_mode; else null.",
+    "`reason` is what the words say. kickRefusal drops it for a 401, a 429 or a 5xx, whose status answers first. raw = the body as kick would send it."
+  ],
+  "cases": [
+    {
+      "raw": "{\"message\": \"USER_BANNED_ERROR\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"USER_BANNED_ERROR\"}}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"USER_BANNED_ERROR\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"BANNED_ERROR\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"BANNED_ERROR\"}}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"BANNED_ERROR\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"You have been banned from this channel.\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"You have been banned from this channel.\"}}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"You have been banned from this channel.\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"banned-from-chatroom\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"banned-from-chatroom\"}}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"banned-from-chatroom\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"you are banned from this channel\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"you are banned from this channel\"}}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"you are banned from this channel\"}",
+      "status": 403,
+      "reason": "banned",
+      "note": "a ban on you: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"FOLLOWERS_ONLY_ERROR\"}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"FOLLOWERS_ONLY_ERROR\"}}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"FOLLOWERS_ONLY_ERROR\"}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"CHATROOM_FOLLOWERS_ONLY\"}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"CHATROOM_FOLLOWERS_ONLY\"}}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"CHATROOM_FOLLOWERS_ONLY\"}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"This chatroom is in followers-only mode\"}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"This chatroom is in followers-only mode\"}}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"This chatroom is in followers-only mode\"}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"followers only mode is on\"}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"followers only mode is on\"}}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"followers only mode is on\"}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a followers-only room: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"SUBSCRIBERS_ONLY_ERROR\"}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"SUBSCRIBERS_ONLY_ERROR\"}}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"SUBSCRIBERS_ONLY_ERROR\"}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"SUBSCRIBER_ONLY_CHATROOM\"}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"SUBSCRIBER_ONLY_CHATROOM\"}}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"SUBSCRIBER_ONLY_CHATROOM\"}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"Subscribers only chatroom\"}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"Subscribers only chatroom\"}}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"Subscribers only chatroom\"}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"chatroom is in subscribers only mode\"}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"chatroom is in subscribers only mode\"}}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"chatroom is in subscribers only mode\"}",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a subscribers-only room: a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"SLOW_MODE_ERROR\"}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"SLOW_MODE_ERROR\"}}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"SLOW_MODE_ERROR\"}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"Slow mode is enabled, please wait\"}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"Slow mode is enabled, please wait\"}}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"Slow mode is enabled, please wait\"}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "{\"message\": \"slow mode is on\"}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under message"
+    },
+    {
+      "raw": "{\"status\": {\"message\": \"slow mode is on\"}}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under status.message"
+    },
+    {
+      "raw": "{\"error\": \"slow mode is on\"}",
+      "status": 403,
+      "reason": "slow_mode",
+      "note": "slow mode (the wait is its own rule, kickWaitMs): a code in capitals or a sentence, read under error"
+    },
+    {
+      "raw": "you are banned from this channel",
+      "status": 403,
+      "reason": "banned",
+      "note": "a plain-text body, not json"
+    },
+    {
+      "raw": "You have been banned",
+      "status": 403,
+      "reason": "banned",
+      "note": "a sentence with \"been banned\""
+    },
+    {
+      "raw": "followers only mode is on",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "a plain-text body"
+    },
+    {
+      "raw": "subscribers only",
+      "status": 403,
+      "reason": "subs_only",
+      "note": "a plain-text body"
+    },
+    {
+      "raw": "{\"message\":\"you are banned from this channel\",\"data\":null,\"padding\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "status": 403,
+      "reason": "banned",
+      "note": "a body cut off before its end is read as plain text: the words are still there"
+    },
+    {
+      "raw": "{\"message\":\"\",\"status\":{\"message\":\"FOLLOWERS_ONLY_ERROR\"}}",
+      "status": 403,
+      "reason": "followers_only",
+      "note": "an empty message leaves the next place to speak"
+    },
+    {
+      "raw": "{\"message\":\"you are banned\"}",
+      "status": 502,
+      "reason": "banned",
+      "note": "the words say banned; kickRefusal still answers upstream first on a 5xx (see the status rule in the test)"
+    },
+    {
+      "raw": "{\"message\": \"Your message contains a banned word\"}",
+      "status": 403,
+      "reason": null,
+      "note": "a banned word in the line: the line is refused, you are not"
+    },
+    {
+      "raw": "{\"message\": \"your message has a banned phrase\"}",
+      "status": 403,
+      "reason": null,
+      "note": "a banned phrase in the line"
+    },
+    {
+      "raw": "{\"message\": \"message contains a banned word\"}",
+      "status": 403,
+      "reason": null,
+      "note": "a banned word in the line"
+    },
+    {
+      "raw": "{\"message\": \"BANNED_WORD_ERROR\"}",
+      "status": 403,
+      "reason": null,
+      "note": "a banned word, as a code"
+    },
+    {
+      "raw": "{\"message\": \"BLOCKED_TERM_ERROR\"}",
+      "status": 403,
+      "reason": null,
+      "note": "a blocked term, as a code"
+    },
+    {
+      "raw": "{\"message\": \"links are banned in this chat\"}",
+      "status": 403,
+      "reason": null,
+      "note": "links are banned: the words ban and link, the ban is on links"
+    },
+    {
+      "raw": "{\"message\": \"links are not allowed\"}",
+      "status": 403,
+      "reason": null,
+      "note": "links off: not a rule this reader names"
+    },
+    {
+      "raw": "{\"message\": \"SUBSCRIBERS_ONLY_EMOTE_ERROR\"}",
+      "status": 403,
+      "reason": null,
+      "note": "an emote only subscribers may use: the room is not subscribers-only"
+    },
+    {
+      "raw": "{\"message\": \"This emote is for subscribers only\"}",
+      "status": 403,
+      "reason": null,
+      "note": "the same, as a sentence"
+    },
+    {
+      "raw": "{\"message\": \"FOLLOWERS_ONLY_EMOTE_ERROR\"}",
+      "status": 403,
+      "reason": null,
+      "note": "an emote only followers may use"
+    },
+    {
+      "raw": "{\"message\": \"INVALID_EMOTE_ERROR\"}",
+      "status": 403,
+      "reason": null,
+      "note": "an emote that is not valid: the send retry strips it, it is no room rule"
+    },
+    {
+      "raw": "{\"message\": \"DUPLICATE_MESSAGE_ERROR\"}",
+      "status": 403,
+      "reason": null,
+      "note": "the same line twice"
+    },
+    {
+      "raw": "{\"message\": \"abandoned\"}",
+      "status": 403,
+      "reason": null,
+      "note": "\"ban\" inside another word is no ban (whole words only)"
+    },
+    {
+      "raw": "{\"message\": \"forbidden\"}",
+      "status": 403,
+      "reason": null,
+      "note": "a bare 403 word: kickRefusal answers scope_missing, no reason"
+    },
+    {
+      "raw": "{\"message\": \"nope\"}",
+      "status": 403,
+      "reason": null,
+      "note": "nothing recognisable"
+    },
+    {
+      "raw": "{\"message\": \"something we have never seen\"}",
+      "status": 403,
+      "reason": null,
+      "note": "nothing recognisable"
+    },
+    {
+      "raw": "{\"message\": \"\"}",
+      "status": 403,
+      "reason": null,
+      "note": "an empty body"
+    },
+    {
+      "raw": "Service unavailable",
+      "status": 503,
+      "reason": null,
+      "note": "an outage says nothing about you"
+    },
+    {
+      "raw": "{\"message\":\"Too many requests\"}",
+      "status": 429,
+      "reason": null,
+      "note": "a rate limit says nothing about you"
+    },
+    {
+      "raw": "User is not authenticated",
+      "status": 401,
+      "reason": null,
+      "note": "a logged-out answer says nothing about you"
+    },
+    {
+      "raw": "{\"message\":\"slow down\"}",
+      "status": 429,
+      "reason": "slow_mode",
+      "note": "\"slow\" starts the word; on a 429 kickRefusal answers rate_limited first"
+    }
+  ]
+}

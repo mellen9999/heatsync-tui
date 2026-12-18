@@ -1,7 +1,10 @@
 //! why kick turned a line down, in the few ways its two sources can tell apart. kick's own message
-//! (a refusal body's `message`, `status.message` or `error`) is read for the room rules the desktop app
-//! reads (banned, followers-only, subscribers-only, links off); its status says too fast (429), no
-//! permission (403) or down (5xx). anything else stays unknown: never guessed from other words.
+//! (a refusal body's `message`, `status.message` or `error`) is read for the room rules by the one law
+//! every app reads it by (`shared/kick-refusal.ts`, run here against core/tests/kick-refusal.vectors.json):
+//! lowercase, `_` and `-` as breaks, whole words, and what is about the LINE (a banned or blocked word,
+//! term, phrase or link, anything naming an emote) is read first and names no room rule. links off is this
+//! app's own reading on top. the status says too fast (429), no permission (403) or down (5xx). anything
+//! else stays unknown: never guessed from other words.
 
 use serde_json::Value;
 
@@ -12,6 +15,8 @@ pub enum Why {
     Banned,
     Followers,
     Subs,
+    /// slow mode: wait a moment
+    Slow,
     Links,
     /// 429: kick says slow down
     Rate,
@@ -28,6 +33,7 @@ impl Why {
             Why::Banned => "input.notice_msg_banned",
             Why::Followers => "input.notice_msg_followersonly",
             Why::Subs => "input.notice_msg_subsonly",
+            Why::Slow => "input.notice_msg_slowmode",
             Why::Links => "input.kick_links_off",
             Why::Rate => "hsauth.err_too_fast",
             Why::Scope => "hsauth.err_scope",
@@ -37,32 +43,29 @@ impl Why {
 }
 
 /// kick's refusal body: what it says of the room's rules. `raw` may be cut mid-json (heatsync passes
-/// kick's body along at 200 chars); a body that will not parse is still read for the three lock words
-/// (links is a whole-word match on a message, so it needs a parsed one).
+/// kick's body along at 200 chars); a body that will not parse is still read for the lock words (links
+/// is a whole-word match on a message, so it needs a whole one).
 pub fn from_body(raw: &str) -> Option<Why> {
     // `whole`: the words are kick's message, not a cut piece of json (where a key name could be read as one)
     let (said, whole) = match serde_json::from_str::<Value>(raw) {
-        Ok(v) => (message(&v), true),
+        Ok(v) => match message(&v) {
+            Some(m) => (m, true),
+            None => (raw.to_string(), false),
+        },
         Err(_) if raw.trim_start().starts_with('{') => (raw.to_string(), false),
         Err(_) if raw.trim_start().starts_with(['<', '[']) => return None,
         Err(_) => (raw.to_string(), true),
     };
-    let w: String = said.chars().take(400).collect::<String>().to_lowercase();
-    if w.contains("banned") {
-        Some(Why::Banned)
-    } else if w.contains("followers") {
-        Some(Why::Followers)
-    } else if w.contains("subscriber") {
-        Some(Why::Subs)
-    } else if whole && links(&w) {
-        Some(Why::Links)
-    } else {
-        None
+    let w = words(&said);
+    match room_rule(&w) {
+        Some(why) => Some(why),
+        None if whole && links(&w) => Some(Why::Links),
+        None => None,
     }
 }
 
-/// a parsed body's message text.
-fn message(v: &Value) -> String {
+/// a parsed body's message text: `message`, else `status.message`, else `error`, the first that is text.
+fn message(v: &Value) -> Option<String> {
     [
         v.get("message"),
         v.pointer("/status/message"),
@@ -70,9 +73,99 @@ fn message(v: &Value) -> String {
     ]
     .into_iter()
     .flatten()
-    .find_map(Value::as_str)
-    .unwrap_or("")
-    .to_string()
+    .find_map(|m| m.as_str().filter(|s| !s.is_empty()))
+    .map(str::to_string)
+}
+
+/// what kick said as lowercase words: at most 400 characters, each run of `_` and `-` one space, so a code
+/// in capitals (FOLLOWERS_ONLY_ERROR) and a sentence read the same.
+fn words(said: &str) -> String {
+    let mut out = String::new();
+    let mut brk = false;
+    for c in said.to_lowercase().chars().take(400) {
+        if matches!(c, '_' | '-') {
+            if !brk {
+                out.push(' ');
+            }
+            brk = true;
+        } else {
+            out.push(c);
+            brk = false;
+        }
+    }
+    out
+}
+
+/// one word of the text and what follows it up to the next word.
+struct Tok<'a> {
+    word: &'a str,
+    after: &'a str,
+}
+
+/// the whole words (runs of a-z and 0-9, as a regex `\b` sees them), each with its gap to the next.
+fn toks(w: &str) -> Vec<Tok<'_>> {
+    let word_char = |c: char| c.is_ascii_alphanumeric();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < w.len() {
+        let rest = &w[i..];
+        let Some(s) = rest.find(word_char) else { break };
+        let from = i + s;
+        let len = w[from..]
+            .find(|c: char| !word_char(c))
+            .unwrap_or(w.len() - from);
+        let to = from + len;
+        let gap = w[to..].find(word_char).map_or(w.len(), |g| to + g);
+        out.push(Tok {
+            word: &w[from..to],
+            after: &w[to..gap],
+        });
+        i = to;
+    }
+    out
+}
+
+/// what the words say of the room, by the shared law. what is about the line (a banned or blocked
+/// word, term, phrase, link or url, or any emote) comes first and names no rule; then, in order,
+/// ban, followers only, subscribers only, slow mode.
+fn room_rule(w: &str) -> Option<Why> {
+    let t = toks(w);
+    let has = |any: &[&str]| t.iter().any(|k| any.contains(&k.word));
+    const THING: [&str; 10] = [
+        "word", "words", "term", "terms", "phrase", "phrases", "link", "links", "url", "urls",
+    ];
+    // "banned word", "blocked emote": a word of the line named as the thing refused
+    let named = t.windows(2).any(|p| {
+        matches!(
+            p[0].word,
+            "banned" | "blocked" | "prohibited" | "forbidden" | "restricted"
+        ) && p[0].after.chars().all(char::is_whitespace)
+            && (THING.contains(&p[1].word) || matches!(p[1].word, "emote" | "emotes"))
+    });
+    // "links are banned", "that word is blocked": the thing first, the verdict after, on one line
+    let after = t.iter().enumerate().any(|(i, k)| {
+        THING.contains(&k.word)
+            && t[i..].iter().enumerate().skip(1).any(|(n, later)| {
+                matches!(later.word, "banned" | "blocked")
+                    && t[i..i + n]
+                        .iter()
+                        .all(|g| !g.after.contains(['\n', '\r', '\u{2028}', '\u{2029}']))
+            })
+    });
+    if named || after || has(&["emote", "emotes"]) {
+        return None;
+    }
+    if has(&["banned", "ban"]) {
+        Some(Why::Banned)
+    } else if has(&["follower", "followers"]) && has(&["only"]) {
+        Some(Why::Followers)
+    } else if has(&["subscriber", "subscribers", "sub", "subs"]) && has(&["only"]) {
+        Some(Why::Subs)
+    } else if t.iter().any(|k| k.word.starts_with("slow")) {
+        Some(Why::Slow)
+    } else {
+        None
+    }
 }
 
 fn links(w: &str) -> bool {
@@ -94,49 +187,51 @@ pub fn from_status(status: u16) -> Option<Why> {
     }
 }
 
-/// kick's body first (the room's rule is what the person can act on), then the status.
+/// too fast and down answer by their status, whatever the body says (the shared law drops a reading for
+/// a 429 or a 5xx). any other: kick's body first (the room's rule is what the person can act on), then
+/// the status.
 pub fn of(status: u16, raw: &str) -> Option<Why> {
-    from_body(raw).or_else(|| from_status(status))
+    match status {
+        429 | 500..=599 => from_status(status),
+        _ => from_body(raw).or_else(|| from_status(status)),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    // the room rules themselves are walked by core/tests/kick_refusal_vectors.rs (the shared case list)
     #[test]
-    fn a_room_rule_in_kicks_message_is_named() {
+    fn links_off_is_this_apps_own_reading_of_a_whole_message() {
         let body = |m: &str| format!(r#"{{"message":"{m}"}}"#);
-        assert_eq!(
-            from_body(&body("You are banned from this channel")),
-            Some(Why::Banned)
-        );
-        assert_eq!(
-            from_body(&body("This chat is Followers only")),
-            Some(Why::Followers)
-        );
-        assert_eq!(from_body(&body("subscribers only mode")), Some(Why::Subs));
         assert_eq!(from_body(&body("Links are not allowed")), Some(Why::Links));
         assert_eq!(
-            from_body(r#"{"status":{"message":"you are banned"}}"#),
-            Some(Why::Banned)
-        );
-        assert_eq!(
-            from_body(r#"{"error":"followers only"}"#),
-            Some(Why::Followers)
+            from_body(&body("links are banned in this chat")),
+            Some(Why::Links)
         );
     }
 
     #[test]
     fn what_kick_did_not_say_is_not_guessed() {
-        assert_eq!(
-            from_body(&format!(r#"{{"message":"{}"}}"#, "slow down")),
-            None
-        );
         assert_eq!(from_body(r#"{"message":"bad request"}"#), None);
         assert_eq!(from_body(""), None);
         assert_eq!(from_body("<html>blocked: links</html>"), None);
         // a key name is not kick's message
         assert_eq!(from_body(r#"{"followers":1,"message":"nope"}"#), None);
+    }
+
+    #[test]
+    fn the_line_is_not_the_person() {
+        // a banned word or an emote the sender may not use is not a ban, nor a room that is subscribers only
+        for m in [
+            "Your message contains a banned word",
+            "SUBSCRIBERS_ONLY_EMOTE_ERROR",
+            "This emote is for subscribers only",
+        ] {
+            let got = from_body(&format!(r#"{{"message":"{m}"}}"#));
+            assert!(got.is_none(), "{m}: {got:?}");
+        }
     }
 
     #[test]
@@ -151,6 +246,13 @@ mod tests {
     #[test]
     fn a_plain_text_body_is_read_too() {
         assert_eq!(from_body("followers only"), Some(Why::Followers));
+    }
+
+    #[test]
+    fn too_fast_and_down_answer_by_their_status() {
+        assert_eq!(of(429, r#"{"message":"followers only"}"#), Some(Why::Rate));
+        assert_eq!(of(502, r#"{"message":"you are banned"}"#), Some(Why::Down));
+        assert_eq!(of(400, r#"{"message":"slow down"}"#), Some(Why::Slow));
     }
 
     #[test]
