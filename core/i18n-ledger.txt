@@ -780,9 +780,11 @@ room.sub_only_on	cf62b3c7	b56cb417
 rule.added	0b46ddcd	5d4243d4
 rule.d_rule	ea45b9f5	b130afac
 rule.down	1894239c	cb5477d3
+rule.from_account	30630dfd	2f60fa4b
 rule.full	a4297228	4ca2b1e1
 rule.no_such	a1ed9b22	4291ab65
 rule.none	92d405bd	ed526065
+rule.not_synced	fea3bb38	3e5edd59
 rule.off	ff94af8e	d3b15ac0
 rule.on	a6300f34	47c54027
 rule.only_words	28d3628e	afa29dc3

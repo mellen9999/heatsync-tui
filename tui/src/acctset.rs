@@ -35,6 +35,10 @@ pub(crate) const MAP: &[(&str, &str)] = &[
 /// off (`hermesEvents`), read into the `event_<word>` keys of `heatsync_core::events::TABLE`.
 pub(crate) const EVENTS: &str = "hermesEvents";
 
+/// the account's name for the filter rules (the site's, the extension's and the desktop app's one list,
+/// kept as text): `rulesync` is what reads and writes it.
+pub(crate) const RULES: &str = "chatFilterRules";
+
 /// the config key `k` if the account carries it: a key of [`MAP`] or a stream-event switch the account has
 /// an option for (`spike` is the terminal's own).
 pub(crate) fn synced_key(k: &str) -> Option<&'static str> {
@@ -47,7 +51,7 @@ pub(crate) fn synced_key(k: &str) -> Option<&'static str> {
 
 /// does a `site-settings:patch` naming `site_key` change something the terminal reads?
 pub(crate) fn reads_site_key(site_key: &str) -> bool {
-    site_key == EVENTS || MAP.iter().any(|m| m.1 == site_key)
+    site_key == EVENTS || site_key == RULES || MAP.iter().any(|m| m.1 == site_key)
 }
 
 /// a setting's value as the account and the file hold it: bool keys 0 off, 1 on; a key with words, the
@@ -137,6 +141,8 @@ pub(crate) struct State {
     pub(crate) pinned: Vec<String>,
     /// what the account set this run, by config key.
     applied: HashMap<&'static str, Pick>,
+    /// the filter rules text the account held when it last said (none yet: its first word is still to come).
+    pub(crate) rules_seen: Option<String>,
 }
 
 /// where a setting stands against the account, for the settings screen.

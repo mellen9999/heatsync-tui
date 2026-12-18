@@ -337,6 +337,31 @@ impl Rules {
         })
     }
 
+    /// the account's rules replaced ours: the rules of `mine` whose id starts with `prefix` (the ones only
+    /// this app could have made, so the account cannot know them yet) that the account does not hold go back
+    /// after its own, as long as the list and its text stay within the caps. true = some did.
+    pub fn keep_missing_of(&mut self, mine: &Rules, prefix: &str) -> bool {
+        let id = |r: &Rule| r.raw.get("id").and_then(Value::as_str).map(str::to_string);
+        let mut put = false;
+        for r in &mine.list {
+            let Some(rid) = id(r).filter(|i| i.starts_with(prefix)) else {
+                continue;
+            };
+            if self.list.iter().any(|x| id(x).as_deref() == Some(&rid))
+                || self.list.len() >= MAX_RULES
+            {
+                continue;
+            }
+            self.list.push(r.clone());
+            if self.json().len() > MAX_JSON {
+                self.list.pop();
+            } else {
+                put = true;
+            }
+        }
+        put
+    }
+
     /// the text out, as the desktop reads it.
     pub fn json(&self) -> String {
         Value::Array(self.list.iter().map(|r| r.raw.clone()).collect()).to_string()
@@ -680,5 +705,28 @@ mod tests {
             "rule.full"
         );
         assert!(Rules::parse(&"[".repeat(10)).is_none());
+    }
+
+    #[test]
+    fn rules_only_this_app_made_go_back_after_the_accounts_and_nothing_else_does() {
+        let mut mine = Rules::default();
+        mine.add("tui1".into(), "hide", None, "mine").unwrap();
+        mine.add("tui2".into(), "hide", None, "both").unwrap();
+        mine.add("d3".into(), "hide", None, "desktops").unwrap();
+        let mut theirs = Rules::default();
+        theirs.add("tui2".into(), "hide", None, "both").unwrap();
+        theirs.add("w9".into(), "highlight", None, "site").unwrap();
+        assert!(theirs.keep_missing_of(&mine, "tui"));
+        let ids: Vec<_> = serde_json::from_str::<Vec<Value>>(&theirs.json())
+            .unwrap()
+            .iter()
+            .map(|r| r["id"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(
+            ids,
+            ["tui2", "w9", "tui1"],
+            "after the account's, never the desktop's"
+        );
+        assert!(!theirs.keep_missing_of(&mine, "tui"), "once");
     }
 }

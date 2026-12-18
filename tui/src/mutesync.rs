@@ -29,6 +29,8 @@ pub(crate) enum Msg {
     PulledSettings(Vec<(&'static str, crate::acctset::Pick)>),
     /// the account's settings read again while running: only what it moved is taken in.
     MovedSettings(Vec<(&'static str, crate::acctset::Pick)>),
+    /// the filter rules the account holds, as text (`rulesync` takes them in).
+    PulledRules(String),
     /// the emotes the account pinned (its whole list, every pull).
     PulledFavorites(Vec<heatsync_core::emote::Emote>),
     /// the account would not take a pin (`true`) or an unpin (`false`) of this emote, and why.
@@ -167,11 +169,14 @@ pub(crate) fn pull_settings(app: &App) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
     std::thread::spawn(move || match client.settings() {
-        Ok((set, favs)) => {
+        Ok((set, favs, rules)) => {
             if !set.is_empty() {
                 let _ = out.send(Msg::MovedSettings(set));
             }
             let _ = out.send(Msg::PulledFavorites(favs));
+            if let Some(r) = rules {
+                let _ = out.send(Msg::PulledRules(r));
+            }
         }
         Err(why) if hsauth::is_logged_out(&why) => {
             client.forget();
@@ -230,7 +235,7 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
         }
         // the account's settings: same rules, an older server has none and says nothing about it
         match client.settings() {
-            Ok((set, favs)) => {
+            Ok((set, favs, rules)) => {
                 if !set.is_empty() {
                     let _ = out.send(if live {
                         Msg::MovedSettings(set)
@@ -239,6 +244,9 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
                     });
                 }
                 let _ = out.send(Msg::PulledFavorites(favs));
+                if let Some(r) = rules {
+                    let _ = out.send(Msg::PulledRules(r));
+                }
             }
             Err(why) if hsauth::is_logged_out(&why) => {
                 client.forget();
@@ -307,6 +315,7 @@ pub(crate) fn drain(app: &mut App) {
                 crate::acctset::apply(app, set);
             }
             Msg::PulledFavorites(list) => app.shelf.account = list,
+            Msg::PulledRules(text) => crate::rulesync::pulled(app, text),
             Msg::PinFailed(e, added, why) => crate::shelf::failed(app, &e, added, &why),
             Msg::Said(s) => app.status = Some(s),
             Msg::LoggedOut => app.hs = None,

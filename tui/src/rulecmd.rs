@@ -61,6 +61,7 @@ pub(crate) fn run(app: &mut App, cmd: RuleCmd) {
         app.rules.json()
     });
     crate::people::changed(app);
+    crate::rulesync::push(app);
     app.status = Some(done);
 }
 

@@ -401,6 +401,7 @@ pub enum Pinning {
 pub type AcctSettings = (
     Vec<(&'static str, crate::acctset::Pick)>,
     Vec<heatsync_core::emote::Emote>,
+    Option<String>,
 );
 
 /// cheap to clone; every send/mod call runs on its own thread with a clone.
@@ -740,16 +741,32 @@ impl Client {
         self.mute_answer(self.call("DELETE", &path, None), true)
     }
 
-    /// the account's synced settings the terminal has an equal of, and the emotes it pinned
-    /// (`/api/cli/settings`, read-only). a server that does not have the route yet, or a login that may not
+    /// the account's synced settings the terminal has an equal of, the emotes it pinned and its filter
+    /// rules (`chatFilterRules`, as the text the account holds; none if it holds none or one too big to
+    /// be a rule list) (`/api/cli/settings`). a server that does not have the route yet, or a login that may not
     /// read it, has none: that is nothing to apply, never an error.
     pub fn settings(&self) -> Result<AcctSettings, String> {
         match self.call("GET", "/api/cli/settings", None)? {
             (200, v) => Ok((
                 crate::acctset::read(&v),
                 heatsync_core::favorites::from_account(&v),
+                v.get("settings")
+                    .and_then(|s| s.get("chatFilterRules"))
+                    .and_then(Value::as_str)
+                    .filter(|t| t.len() <= heatsync_core::rules::MAX_JSON)
+                    .map(str::to_string),
             )),
-            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), Vec::new())),
+            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), Vec::new(), None)),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
+    /// keep the filter rules on the account (`PUT /api/cli/settings`, `chatFilterRules`): the whole list as
+    /// text, which is what every app holds it as. Err = the words for what went wrong.
+    pub fn put_rules(&self, text: &str) -> Result<(), String> {
+        let body = json!({"patches": {"chatFilterRules": text}});
+        match self.call("PUT", "/api/cli/settings", Some(body))? {
+            (st, _) if (200..300).contains(&st) => Ok(()),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }
