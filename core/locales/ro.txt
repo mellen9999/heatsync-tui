@@ -204,6 +204,7 @@ input.status_big_off=rânduri mari doar cu emote oprite
 input.status_big_on=rânduri mari doar cu emote pornite
 input.status_holiday_off=emote-uri de sărbătoare primele oprit
 input.status_holiday_on=emote-uri de sărbătoare primele pornit
+input.status_mod_kick_login=uneltele de mod pe kick cer login-ul heatsync, nu doar cel kick — rulează: heatsync-tui login
 input.status_mod_kick_secs=un timeout pe kick ține de la 1 minut la 7 zile
 input.status_personal_off=emote personale 7tv oprite
 input.status_personal_on=emote personale 7tv pornite

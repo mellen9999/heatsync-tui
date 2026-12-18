@@ -204,6 +204,7 @@ input.status_big_off=store linjer med bare emotes av
 input.status_big_on=store linjer med bare emotes på
 input.status_holiday_off=høytidsemotes først av
 input.status_holiday_on=høytidsemotes først på
+input.status_mod_kick_login=mod-verktøy på kick trenger heatsync-innlogging, ikke bare kick — kjør: heatsync-tui login
 input.status_mod_kick_secs=en timeout på kick varer fra 1 minutt til 7 dager
 input.status_personal_off=personlige 7tv-emotes av
 input.status_personal_on=personlige 7tv-emotes på

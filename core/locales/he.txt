@@ -204,6 +204,7 @@ input.status_big_off=שורות emote בלבד גדולות כבויות
 input.status_big_on=שורות emote בלבד גדולות פועלות
 input.status_holiday_off=אימוטי חג קודם כבוי
 input.status_holiday_on=אימוטי חג קודם פועל
+input.status_mod_kick_login=כלי מודרציה ב-kick דורשים התחברות heatsync, לא רק kick — הרץ: heatsync-tui login
 input.status_mod_kick_secs=טיים-אאוט בקיק נע בין דקה אחת ל-7 ימים
 input.status_personal_off=אימוטים אישיים של 7tv כבויים
 input.status_personal_on=אימוטים אישיים של 7tv פועלים

@@ -91,7 +91,12 @@ pub(super) fn run_mod_in(
         }
     }
     let Some(client) = app.hs.clone() else {
-        app.status = Some(tr("input.status_mod_login").into());
+        // a kick login made in the terminal holds no mod permission: kick's mod tools run on the heatsync login
+        let key = match platform {
+            Platform::Kick => "input.status_mod_kick_login",
+            _ => "input.status_mod_login",
+        };
+        app.status = Some(tr(key).into());
         return;
     };
     if from_composer {

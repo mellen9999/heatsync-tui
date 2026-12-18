@@ -204,6 +204,7 @@ input.status_big_off=baris emote sahaja besar mati
 input.status_big_on=baris emote sahaja besar hidup
 input.status_holiday_off=emote perayaan dahulu mati
 input.status_holiday_on=emote perayaan dahulu hidup
+input.status_mod_kick_login=alat mod di kick perlukan log masuk heatsync, bukan log masuk kick sahaja — jalankan: heatsync-tui login
 input.status_mod_kick_secs=timeout di kick bermula dari 1 minit hingga 7 hari
 input.status_personal_off=emote peribadi 7tv mati
 input.status_personal_on=emote peribadi 7tv hidup

@@ -204,6 +204,7 @@ input.status_big_off=grote regels met alleen emotes uit
 input.status_big_on=grote regels met alleen emotes aan
 input.status_holiday_off=feestdag-emotes eerst uit
 input.status_holiday_on=feestdag-emotes eerst aan
+input.status_mod_kick_login=mod-tools op kick hebben de heatsync-login nodig, niet alleen een kick-login — voer uit: heatsync-tui login
 input.status_mod_kick_secs=een timeout op kick duurt van 1 minuut tot 7 dagen
 input.status_personal_off=persoonlijke 7tv-emotes uit
 input.status_personal_on=persoonlijke 7tv-emotes aan

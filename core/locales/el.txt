@@ -204,6 +204,7 @@ input.status_big_off=μεγάλες γραμμές μόνο με emote απεν�
 input.status_big_on=μεγάλες γραμμές μόνο με emote ενεργοποιημένες
 input.status_holiday_off=εορταστικά emotes πρώτα ανενεργά
 input.status_holiday_on=εορταστικά emotes πρώτα ενεργά
+input.status_mod_kick_login=τα εργαλεία συντονισμού στο kick θέλουν σύνδεση heatsync, όχι μόνο kick — τρέξε: heatsync-tui login
 input.status_mod_kick_secs=το timeout στο kick κρατά από 1 λεπτό έως 7 ημέρες
 input.status_personal_off=προσωπικά emote του 7tv ανενεργά
 input.status_personal_on=προσωπικά emote του 7tv ενεργά

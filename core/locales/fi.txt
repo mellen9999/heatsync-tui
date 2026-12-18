@@ -204,6 +204,7 @@ input.status_big_off=isot vain emoteja sisältävät rivit pois
 input.status_big_on=isot vain emoteja sisältävät rivit päällä
 input.status_holiday_off=juhlapyhäemotet ensin pois
 input.status_holiday_on=juhlapyhäemotet ensin päällä
+input.status_mod_kick_login=kickin mod-työkalut vaativat heatsync-kirjautumisen, ei pelkkää kick-kirjautumista — aja: heatsync-tui login
 input.status_mod_kick_secs=kickin timeout kestää 1 minuutista 7 päivään
 input.status_personal_off=7tv:n omat emotet pois
 input.status_personal_on=7tv:n omat emotet päällä

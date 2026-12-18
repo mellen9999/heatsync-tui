@@ -204,6 +204,7 @@ input.status_big_off=linhas grandes só de emotes desativadas
 input.status_big_on=linhas grandes só de emotes ativadas
 input.status_holiday_off=emotes de feriado primeiro desligado
 input.status_holiday_on=emotes de feriado primeiro ligado
+input.status_mod_kick_login=as ferramentas de mod na kick pedem o login do heatsync, não só o da kick — rode: heatsync-tui login
 input.status_mod_kick_secs=um timeout na kick vai de 1 minuto a 7 dias
 input.status_personal_off=emotes pessoais do 7tv desativados
 input.status_personal_on=emotes pessoais do 7tv ativados

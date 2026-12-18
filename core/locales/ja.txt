@@ -204,6 +204,7 @@ input.status_big_off=emote だけの行を大きく オフ
 input.status_big_on=emote だけの行を大きく オン
 input.status_holiday_off=季節の emote を先頭に オフ
 input.status_holiday_on=季節の emote を先頭に オン
+input.status_mod_kick_login=kick の mod ツールには heatsync のログインが必要です(kick だけのログインでは不可) — 実行: heatsync-tui login
 input.status_mod_kick_secs=kick のタイムアウトは1分から7日までです
 input.status_personal_off=7tv の個人 emote オフ
 input.status_personal_on=7tv の個人 emote オン
