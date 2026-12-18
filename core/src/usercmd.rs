@@ -12,6 +12,9 @@ pub const MAX_CMDS: usize = 200;
 pub const MAX_NAME: usize = 32;
 /// a chat line's cap (twitch's): a longer result is refused, never cut.
 pub const MAX_EXP: usize = 500;
+/// the most bytes a commands file of these limits can hold: every command full, the expansion's 500
+/// characters at up to 4 bytes each. a bigger file is not one of ours and is never written over.
+pub const MAX_FILE: u64 = (MAX_CMDS * (MAX_NAME + 1 + MAX_EXP * 4 + 1)) as u64;
 
 /// `/Gg` or `gg` → `gg`: 1-32 of a-z 0-9 _ - (typed case is folded).
 pub fn name(s: &str) -> Option<String> {
@@ -145,9 +148,41 @@ pub fn expand(template: &str, input: &str, ctx: &Ctx) -> Result<String, Fail> {
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub struct Cmds {
     list: BTreeMap<String, String>,
+    /// the file exists but could not be read as ours: nothing may be written over it.
+    refused: bool,
 }
 
 impl Cmds {
+    /// what stands in for a file that exists and was not taken.
+    pub fn refused() -> Cmds {
+        Cmds {
+            refused: true,
+            ..Cmds::default()
+        }
+    }
+
+    pub fn is_refused(&self) -> bool {
+        self.refused
+    }
+
+    /// put `from`'s entry for this name (or its absence) into this set, leaving the rest as this set
+    /// has it. false = it would pass the cap.
+    pub fn take_key(&mut self, from: &Cmds, name_typed: &str) -> bool {
+        let Some(n) = name(name_typed) else {
+            return false;
+        };
+        match from.list.get(&n) {
+            Some(_) if !self.list.contains_key(&n) && self.list.len() >= MAX_CMDS => return false,
+            Some(e) => {
+                self.list.insert(n, e.clone());
+            }
+            None => {
+                self.list.remove(&n);
+            }
+        }
+        true
+    }
+
     pub fn get(&self, name: &str) -> Option<&str> {
         self.list.get(name).map(String::as_str)
     }
@@ -208,6 +243,18 @@ mod tests {
             channel: "xqc",
             user: Some("me"),
         }
+    }
+
+    #[test]
+    fn take_key_moves_one_command_and_the_biggest_file_is_under_the_cap() {
+        let mut disk = Cmds::parse("a one\nb two\n");
+        let mine = Cmds::parse("a changed\nc three\n");
+        assert!(disk.take_key(&mine, "c"));
+        assert!(disk.take_key(&mine, "b"), "gone on my side: gone");
+        assert_eq!(disk.render(), "a one\nc three\n", "a was not asked for");
+        assert!(Cmds::refused().is_refused() && !Cmds::default().is_refused());
+        let line = format!("{} {}\n", "n".repeat(MAX_NAME), "😀".repeat(MAX_EXP));
+        assert!((line.len() * MAX_CMDS) as u64 <= MAX_FILE);
     }
 
     #[test]

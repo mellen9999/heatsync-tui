@@ -8,40 +8,56 @@ use crate::app::{App, Feed};
 use crate::card::Load;
 use crate::social::Msg;
 use crate::talk;
+use crate::usagestore::{read_capped, Read};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::notes::{self, Notes};
 use heatsync_core::slash::NoteCmd;
 use heatsync_core::Platform;
 use std::path::PathBuf;
 
-/// a file bigger than this is not ours; it reads as empty.
-const MAX_FILE: u64 = 1024 * 1024;
-
 fn path() -> Option<PathBuf> {
     Some(crate::config::dir()?.join("notes"))
 }
 
-pub(crate) fn load() -> Notes {
-    let Some(p) = path() else {
-        return Notes::default();
-    };
-    if !std::fs::metadata(&p).is_ok_and(|m| m.is_file() && m.len() <= MAX_FILE) {
-        return Notes::default();
+fn read(p: &std::path::Path) -> Notes {
+    match read_capped(p, notes::MAX_FILE) {
+        Read::Missing => Notes::default(),
+        Read::Text(t) => Notes::parse(&t),
+        Read::Refused => Notes::refused(),
     }
-    std::fs::read(&p).map_or_else(
-        |_| Notes::default(),
-        |b| Notes::parse(&String::from_utf8_lossy(&b)),
-    )
 }
 
-/// kept only live: the demo writes nothing.
-fn save(app: &App) {
+/// the notes on disk; a file that is there and was not taken (too big for the app's own limits,
+/// unreadable) comes back refused, and is never written over.
+pub(crate) fn load() -> Notes {
+    path().map_or_else(Notes::default, |p| read(&p))
+}
+
+/// write the change to `login`'s note (and only that) into the file as it is right now: the desktop
+/// app shares this file, so what it added since the start stays. kept only live: the demo writes
+/// nothing. false = nothing was written and the status says why.
+fn save(app: &mut App, p: Platform, login: &str) -> bool {
     if !matches!(app.feed, Feed::Live { .. }) {
-        return;
+        return true;
     }
-    if let Some(p) = path() {
-        let _ = crate::usagestore::write_atomic(&p, &app.notes.render());
+    let Some(file) = path() else { return true };
+    let mut disk = if app.notes.is_refused() {
+        Notes::refused()
+    } else {
+        read(&file)
+    };
+    if disk.is_refused() {
+        app.notes = Notes::refused();
+        app.status = Some(tr("note.file_refused").into());
+        return false;
     }
+    if !disk.take_key(&app.notes, p, login) {
+        app.status = Some(tr("note.full").into());
+        return false;
+    }
+    let _ = crate::usagestore::write_atomic(&file, &disk.render());
+    app.notes = disk;
+    true
 }
 
 /// what a bare name means here: the tab's own platform.
@@ -111,8 +127,11 @@ pub(crate) fn run(app: &mut App, cmd: NoteCmd) {
         {
             put(app, p, &login, &id, "");
         }
-        save(app);
+        let kept = save(app, p, &login);
         show(app, p, &login);
+        if !kept {
+            return;
+        }
         app.status = Some(trf(
             if had.is_some() {
                 "note.removed"
@@ -131,9 +150,11 @@ pub(crate) fn run(app: &mut App, cmd: NoteCmd) {
     if let Some(id) = app.notes.get(p, &login).and_then(|n| n.pid.clone()) {
         put(app, p, &login, &id, &clean);
     }
-    save(app);
+    let kept = save(app, p, &login);
     show(app, p, &login);
-    app.status = Some(trf("note.saved", &[("tag", &tag)]));
+    if kept {
+        app.status = Some(trf("note.saved", &[("tag", &tag)]));
+    }
 }
 
 /// write the note through to the account (an empty text deletes it there).
@@ -180,7 +201,7 @@ pub(crate) fn from_account(app: &mut App, p: Platform, login: &str, pid: &str, t
             .is_some_and(|n| n.text == server && n.synced);
         if !same {
             app.notes.adopt(p, login, &server, pid);
-            save(app);
+            save(app, p, login);
         }
     } else if let Some(n) = app.notes.get(p, login).filter(|n| !n.synced).cloned() {
         app.notes.set(p, login, &n.text, Some(pid.to_string()));
@@ -192,7 +213,7 @@ pub(crate) fn from_account(app: &mut App, p: Platform, login: &str, pid: &str, t
 /// an upload landed.
 pub(crate) fn acked(app: &mut App, p: Platform, login: &str, text: &str) {
     if app.notes.acked(p, login, text) {
-        save(app);
+        save(app, p, login);
     }
 }
 
@@ -390,5 +411,68 @@ mod tests {
         // a name with no account: nothing asked
         card_with(&mut a, "ghost", None);
         assert_eq!(calls(&f).len(), 1);
+    }
+
+    fn file_of(dir: &std::path::Path) -> std::path::PathBuf {
+        dir.join("notes")
+    }
+
+    #[test]
+    fn a_notes_file_of_the_apps_own_limits_is_read_whole_and_one_too_big_is_never_written_over() {
+        let dir = crate::config::own_test_dir();
+        let f = Fake::new(vec![]);
+        // 400 long notes: past the old 1 MiB cap, well inside what the limits allow
+        let big: String = (0..400)
+            .map(|i| format!("twitch:u{i}\t0\t\t{}\n", "é".repeat(2000)))
+            .collect();
+        assert!(big.len() > 1024 * 1024);
+        std::fs::write(file_of(&dir), &big).unwrap();
+        let mut a = live(&f);
+        a.notes = load();
+        assert_eq!(a.notes.len(), 400, "read whole");
+        set(&mut a, "newbie", "hi");
+        assert_eq!(a.status.as_deref(), Some("note kept on newbie"));
+        let after = std::fs::read_to_string(file_of(&dir)).unwrap();
+        assert!(after.contains("twitch:u399\t") && after.contains("twitch:newbie\t"));
+        // a file past the real worst case is not a notes file: it is left alone, and the status says so
+        let p = file_of(&dir);
+        let f2 = std::fs::File::create(&p).unwrap();
+        f2.set_len(notes::MAX_FILE + 1).unwrap();
+        let mut b = live(&f);
+        b.notes = load();
+        assert!(b.notes.is_refused());
+        set(&mut b, "bob", "hello");
+        assert_eq!(b.status.as_deref(), Some(tr("note.file_refused")));
+        run(&mut b, NoteCmd::Del("bob".into()));
+        assert_eq!(b.status.as_deref(), Some(tr("note.file_refused")));
+        assert_eq!(std::fs::metadata(&p).unwrap().len(), notes::MAX_FILE + 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_save_keeps_what_the_other_app_wrote_since_the_start() {
+        let dir = crate::config::own_test_dir();
+        let f = Fake::new(vec![]);
+        std::fs::write(file_of(&dir), "twitch:ann\t0\t\tmine\n").unwrap();
+        let mut a = live(&f);
+        a.notes = load();
+        // the desktop app adds one, and edits ann's, while this one is open
+        std::fs::write(
+            file_of(&dir),
+            "twitch:ann\t0\t\ttheirs\ntwitch:cat\t0\t\tfrom the desktop\n",
+        )
+        .unwrap();
+        set(&mut a, "bob", "hello");
+        let file = std::fs::read_to_string(file_of(&dir)).unwrap();
+        assert_eq!(
+            file,
+            "twitch:ann\t0\t\ttheirs\ntwitch:bob\t0\t\thello\ntwitch:cat\t0\t\tfrom the desktop\n",
+            "only bob changed"
+        );
+        assert_eq!(a.notes.text(Platform::Twitch, "cat"), "from the desktop");
+        run(&mut a, NoteCmd::Del("bob".into()));
+        let file = std::fs::read_to_string(file_of(&dir)).unwrap();
+        assert!(!file.contains("bob") && file.contains("cat"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

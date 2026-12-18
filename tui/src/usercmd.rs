@@ -4,40 +4,55 @@
 //! command of yours can never run another of yours. the rules are core's (`heatsync_core::usercmd`).
 
 use crate::app::{App, Feed};
+use crate::usagestore::{read_capped, Read};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::slash::UserCmd;
 use heatsync_core::usercmd::{self, Cmds, Ctx, Fail};
 use std::path::PathBuf;
 
-/// a file bigger than this is not ours (200 full lines and some room); it reads as empty.
-const MAX_FILE: u64 =
-    (usercmd::MAX_CMDS * (usercmd::MAX_NAME + usercmd::MAX_EXP + 4) + 1024) as u64;
-
 fn path() -> Option<PathBuf> {
     Some(crate::config::dir()?.join("commands"))
 }
 
-pub(crate) fn load() -> Cmds {
-    let Some(p) = path() else {
-        return Cmds::default();
-    };
-    if !std::fs::metadata(&p).is_ok_and(|m| m.is_file() && m.len() <= MAX_FILE) {
-        return Cmds::default();
+fn read(p: &std::path::Path) -> Cmds {
+    match read_capped(p, usercmd::MAX_FILE) {
+        Read::Missing => Cmds::default(),
+        Read::Text(t) => Cmds::parse(&t),
+        Read::Refused => Cmds::refused(),
     }
-    std::fs::read(&p).map_or_else(
-        |_| Cmds::default(),
-        |b| Cmds::parse(&String::from_utf8_lossy(&b)),
-    )
 }
 
-/// kept only live: the demo writes nothing.
-fn save(app: &App) {
+/// the commands on disk; a file that is there and was not taken (too big for the app's own limits,
+/// unreadable) comes back refused, and is never written over.
+pub(crate) fn load() -> Cmds {
+    path().map_or_else(Cmds::default, |p| read(&p))
+}
+
+/// write the change to the command `name` (and only that) into the file as it is right now: the
+/// desktop app shares this file, so what it added since the start stays. kept only live: the demo
+/// writes nothing. false = nothing was written and the status says why.
+fn save(app: &mut App, name: &str) -> bool {
     if !matches!(app.feed, Feed::Live { .. }) {
-        return;
+        return true;
     }
-    if let Some(p) = path() {
-        let _ = crate::usagestore::write_atomic(&p, &app.usercmds.render());
+    let Some(file) = path() else { return true };
+    let mut disk = if app.usercmds.is_refused() {
+        Cmds::refused()
+    } else {
+        read(&file)
+    };
+    if disk.is_refused() {
+        app.usercmds = Cmds::refused();
+        app.status = Some(tr("usercmd.file_refused").into());
+        return false;
     }
+    if !disk.take_key(&app.usercmds, name) {
+        app.status = Some(tr("usercmd.full").into());
+        return false;
+    }
+    let _ = crate::usagestore::write_atomic(&file, &disk.render());
+    app.usercmds = disk;
+    true
 }
 
 /// a name a built-in answers to: the table's, so a command of yours can never shadow one.
@@ -57,7 +72,9 @@ pub(crate) fn run(app: &mut App, op: UserCmd) {
         }
         UserCmd::Add(typed) => match app.usercmds.add(&typed) {
             Ok(name) => {
-                save(app);
+                if !save(app, &name) {
+                    return; // the status says why nothing was written
+                }
                 trf(
                     if builtin(&name) {
                         "usercmd.shadowed"
@@ -71,8 +88,8 @@ pub(crate) fn run(app: &mut App, op: UserCmd) {
         },
         UserCmd::Del(typed) => {
             let name = usercmd::name(&typed).unwrap_or_default();
-            if app.usercmds.remove(&typed) {
-                save(app);
+            if app.usercmds.remove(&typed) && !save(app, &name) {
+                return;
             }
             trf("usercmd.removed", &[("name", &name)])
         }

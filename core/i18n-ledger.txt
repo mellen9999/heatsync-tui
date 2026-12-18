@@ -509,6 +509,7 @@ layout.first_message	7d8f723a	08415002
 lock.ask	643db911	39a92129
 lock.banned	2ce97425	13cf63b2
 lock.timed_out	66c0e4ec	20f81a3c
+note.file_refused	6eb9b125	4e8e40ce
 note.full	cb881f13	80adf495
 note.none	88179fdd	5da586c9
 note.removed	77701d34	6626dc90
@@ -972,6 +973,7 @@ tabsync.same	77d7cb8d	741c7318
 usercmd.added	5b790991	90d166f8
 usercmd.bad_name	514a1e2c	be4ca6b1
 usercmd.empty	c494ffdf	6eb263d7
+usercmd.file_refused	a92f6d00	599980c2
 usercmd.full	27cdadb5	ecfc4c1b
 usercmd.list	283d3775	d35da006
 usercmd.loop	91efbf88	77f00f78

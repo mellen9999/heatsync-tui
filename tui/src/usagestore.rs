@@ -44,6 +44,35 @@ pub(crate) fn load() -> Usage {
 /// write `text` to `p` through a temp file in the same folder (a name no other
 /// process or write shares, never followed through a planted link), then
 /// rename it in. the temp file is removed if anything fails.
+/// what reading a small text file the app owns found.
+pub(crate) enum Read {
+    /// no such file (a first run).
+    Missing,
+    Text(String),
+    /// there is a file and it is not taken: too big for these limits, not a regular file, or
+    /// unreadable. what it holds is unknown, so nothing may ever be written over it.
+    Refused,
+}
+
+/// read `p`, at most `cap` bytes: the cap is on the read itself, so a file that grows or a special
+/// file cannot be pulled in whole.
+pub(crate) fn read_capped(p: &Path, cap: u64) -> Read {
+    use std::io::Read as _;
+    let f = match fs::File::open(p) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Read::Missing,
+        Err(_) => return Read::Refused,
+    };
+    if !f.metadata().is_ok_and(|m| m.is_file()) {
+        return Read::Refused;
+    }
+    let mut b = Vec::new();
+    match f.take(cap + 1).read_to_end(&mut b) {
+        Ok(n) if n as u64 <= cap => Read::Text(String::from_utf8_lossy(&b).into_owned()),
+        _ => Read::Refused,
+    }
+}
+
 pub(crate) fn write_atomic(p: &Path, text: &str) -> std::io::Result<()> {
     write_with(p, text, false)
 }

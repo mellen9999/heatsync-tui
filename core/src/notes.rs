@@ -8,8 +8,12 @@ use std::collections::BTreeMap;
 
 /// the most characters a note holds (the site's limit, counted in utf-16 units like the site counts).
 pub const MAX_CHARS: usize = 2000;
-/// notes kept; the file stays a few hundred KB at the worst.
+/// notes kept.
 const MAX_NOTES: usize = 2000;
+/// the most bytes a notes file of this app's own limits can hold: every note a full line (the key up
+/// to `youtube:` and 64, a 64 byte id, a flag and the tabs, and 2000 utf-16 units at up to 3 bytes
+/// each). a bigger file is not a notes file, and is never read or written over.
+pub const MAX_FILE: u64 = (MAX_NOTES * (72 + 64 + MAX_CHARS * 3 + 8)) as u64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
@@ -23,6 +27,9 @@ pub struct Note {
 #[derive(Default, Debug)]
 pub struct Notes {
     by: BTreeMap<String, Note>,
+    /// the file exists but could not be read as ours (too big, unreadable): what is here is not what
+    /// it holds, so nothing may be written over it.
+    refused: bool,
 }
 
 fn norm(login: &str) -> String {
@@ -72,6 +79,36 @@ pub fn who(w: &str, bare: Platform) -> Option<(Platform, String)> {
 }
 
 impl Notes {
+    /// what stands in for a file that exists and was not taken.
+    pub fn refused() -> Notes {
+        Notes {
+            refused: true,
+            ..Notes::default()
+        }
+    }
+
+    /// the file this was read from was refused: saving would wipe it.
+    pub fn is_refused(&self) -> bool {
+        self.refused
+    }
+
+    /// put `from`'s entry for this person (or its absence) into this set, leaving every other
+    /// person as this set has them: how one change is merged into a file just read again.
+    /// false = it would pass the cap.
+    pub fn take_key(&mut self, from: &Notes, p: Platform, login: &str) -> bool {
+        let k = key(p, login);
+        match from.by.get(&k) {
+            Some(_) if self.by.len() >= MAX_NOTES && !self.by.contains_key(&k) => return false,
+            Some(n) => {
+                self.by.insert(k, n.clone());
+            }
+            None => {
+                self.by.remove(&k);
+            }
+        }
+        true
+    }
+
     pub fn get(&self, p: Platform, login: &str) -> Option<&Note> {
         self.by.get(&key(p, login))
     }
@@ -188,7 +225,7 @@ impl Notes {
                 },
             );
         }
-        Notes { by }
+        Notes { by, refused: false }
     }
 }
 
@@ -207,6 +244,36 @@ mod tests {
             "",
             "a kick bob is someone else"
         );
+    }
+
+    #[test]
+    fn take_key_moves_one_person_and_leaves_the_rest_and_a_refused_set_says_so() {
+        let mut disk = Notes::default();
+        disk.set(Platform::Twitch, "ann", "theirs", None);
+        disk.set(Platform::Twitch, "cat", "kept", None);
+        let mut mine = Notes::default();
+        mine.set(Platform::Twitch, "ann", "mine", None);
+        mine.set(Platform::Twitch, "bob", "new", None);
+        assert!(disk.take_key(&mine, Platform::Twitch, "bob"));
+        assert_eq!(disk.text(Platform::Twitch, "bob"), "new");
+        assert_eq!(
+            disk.text(Platform::Twitch, "ann"),
+            "theirs",
+            "only bob moved"
+        );
+        assert_eq!(disk.text(Platform::Twitch, "cat"), "kept");
+        // a person i no longer hold is taken out of the file too
+        assert!(disk.take_key(&mine, Platform::Twitch, "cat"));
+        assert!(disk.get(Platform::Twitch, "cat").is_none());
+        assert!(Notes::refused().is_refused() && !Notes::default().is_refused());
+        // the biggest file the limits allow is under the cap
+        let line = format!(
+            "youtube:{}\t1\t{}\t{}\n",
+            "a".repeat(64),
+            "p".repeat(64),
+            "€".repeat(MAX_CHARS)
+        );
+        assert!((line.len() * MAX_NOTES) as u64 <= MAX_FILE);
     }
 
     #[test]

@@ -392,6 +392,45 @@ fn cmd_adds_lists_removes_and_keeps_them_in_the_commands_file() {
 }
 
 #[test]
+fn a_commands_file_of_the_apps_own_limits_is_read_whole_and_a_refused_one_is_never_written_over() {
+    let dir = crate::config::own_test_dir();
+    let file = dir.join("commands");
+    // 200 full commands of two-byte characters: past the old ~108 KB cap
+    let big: String = (0..200)
+        .map(|i| format!("c{i} {}\n", "é".repeat(500)))
+        .collect();
+    assert!(big.len() > 108 * 1024);
+    std::fs::write(&file, &big).unwrap();
+    let f = Fake::new(vec![]);
+    let mut a = live_line(&f);
+    a.usercmds = crate::usercmd::load();
+    assert_eq!(a.usercmds.len(), 200, "read whole");
+    enter(&mut a, "/cmd del c7");
+    let after = std::fs::read_to_string(&file).unwrap();
+    assert!(!after.contains("c7 ") && after.contains("c199 "));
+    // the other app adds one while this one is open: this one's next save keeps it
+    std::fs::write(&file, format!("{after}zz from the desktop\n")).unwrap();
+    enter(&mut a, "/cmd del c8");
+    let after = std::fs::read_to_string(&file).unwrap();
+    assert!(after.contains("zz from the desktop") && !after.contains("c8 "));
+    // a file past the real worst case is left alone, and the status says so
+    std::fs::File::create(&file)
+        .unwrap()
+        .set_len(heatsync_core::usercmd::MAX_FILE + 1)
+        .unwrap();
+    let mut b = live_line(&f);
+    b.usercmds = crate::usercmd::load();
+    assert!(b.usercmds.is_refused());
+    enter(&mut b, "/cmd add gg good game");
+    assert_eq!(b.status.as_deref(), Some(tr("usercmd.file_refused")));
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().len(),
+        heatsync_core::usercmd::MAX_FILE + 1
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn the_demo_keeps_no_commands_file() {
     let dir = crate::config::own_test_dir();
     let mut a = on_line(Platform::Twitch);
