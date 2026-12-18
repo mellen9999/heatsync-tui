@@ -121,6 +121,7 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c("quit", &["q", "exit"], "", "slash.d_quit", Channels, Ours),
+    c("tour", &[], "", "slash.d_tour", Channels, Ours),
     c(
         "sharelayout",
         &["sl", "share"],

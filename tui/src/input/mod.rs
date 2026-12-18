@@ -196,6 +196,7 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         InputMode::Keys(at) => keys_key(app, k, at),
         InputMode::Card => crate::card::key(app, k),
         InputMode::Settings => crate::settings::key(app, k),
+        InputMode::Tour => crate::tour::key(app, k),
         InputMode::Search => crate::searchkeys::key(app, k),
         InputMode::Cursor => return cursor_key(app, k),
         // rover-style channel manager: j/k move, enter open, a add, x leave,

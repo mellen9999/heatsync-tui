@@ -109,6 +109,15 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         return;
     }
 
+    if app.mode == InputMode::Tour {
+        f.render_widget(
+            Paragraph::new(crate::tour::lines(app, main.width, main.height)),
+            main,
+        );
+        draw_footer(f, footer, app, app.channels.len());
+        return;
+    }
+
     if app.mode == InputMode::Settings {
         f.render_widget(
             Paragraph::new(crate::settings::lines(app, main.width, main.height)),
@@ -1240,6 +1249,15 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         } else {
             spans.push(Span::styled(tr("draw.slot_edit_hint"), palette::DIM));
         }
+        put(f, area, spans);
+        return;
+    }
+    if app.mode == InputMode::Tour {
+        let spans = vec![
+            Span::styled(format!(" {} ", tr("tour.title")), tag),
+            Span::raw("  "),
+            Span::styled(crate::tour::hint(app), palette::DIM),
+        ];
         put(f, area, spans);
         return;
     }

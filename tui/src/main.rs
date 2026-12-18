@@ -144,6 +144,7 @@ mod thread;
 mod ticket;
 mod ticketread;
 mod tokens;
+mod tour;
 mod twitch;
 mod userheat;
 mod wire;
@@ -520,6 +521,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             mouse_pref: cfg.mouse,
             page_fit: Default::default(),
             settings: Default::default(),
+            tour: Default::default(),
             search: Default::default(),
             thread: None,
             card: None,
@@ -555,6 +557,8 @@ fn chat(args: &[String]) -> io::Result<()> {
     if !mock_mode {
         app.notes = notes::load();
         app.usercmds = usercmd::load();
+        // a fresh install is walked through the keys once (`/tour` brings it back)
+        tour::first_run(&mut app);
     }
     if mock_scene {
         filters::refilter(&mut app);
@@ -873,6 +877,7 @@ fn build_live(
         mouse_pref: false,
         page_fit: Default::default(),
         settings: Default::default(),
+        tour: Default::default(),
         search: Default::default(),
         thread: None,
         card: None,

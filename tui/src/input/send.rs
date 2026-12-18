@@ -248,6 +248,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             return Flow::Continue;
         }
         slash::Cmd::Quit => return Flow::Quit,
+        slash::Cmd::Tour => {
+            app.line.accept();
+            crate::tour::open(app);
+            return Flow::Continue;
+        }
         slash::Cmd::Usage(u) => {
             // keep the draft so the channel can just be appended
             app.status = Some(u.into());

@@ -42,6 +42,8 @@ pub enum Cmd {
     /// leave a named channel, or the focused one when `None`.
     Part(Option<String>),
     Quit,
+    /// `/tour` — the first-run tour again.
+    Tour,
     /// open (or focus) a virtual tab: `/mentions`, `/feed`, `/whispers`, `/modlog`.
     Tab(crate::TabKind),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
@@ -441,6 +443,7 @@ pub fn parse(input: &str) -> Cmd {
         "streamer" => Cmd::Streamer,
         "part" => Cmd::Part(arg.map(str::to_string)),
         "quit" => Cmd::Quit,
+        "tour" => Cmd::Tour,
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1152,6 +1155,7 @@ mod tests {
         assert_eq!(parse("/leave"), Cmd::Part(None));
         assert_eq!(parse("/part xqc"), Cmd::Part(Some("xqc".into())));
         assert_eq!(parse("/quit"), Cmd::Quit);
+        assert_eq!(parse("/tour"), Cmd::Tour);
         assert_eq!(parse("/q"), Cmd::Quit);
     }
 

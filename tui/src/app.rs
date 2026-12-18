@@ -60,6 +60,8 @@ pub(crate) enum InputMode {
     Card,
     /// `s`: every setting in one list (settings/).
     Settings,
+    /// the first-run tour, and `/tour` (tour.rs).
+    Tour,
     /// a moderator's list over the chat (panel/screen.rs).
     Panel,
     /// `/sets`: your saved emote sets, the star on each (setlist.rs).
@@ -253,6 +255,8 @@ pub(crate) struct App {
     pub(crate) page_fit: std::cell::Cell<usize>,
     /// the settings screen's cursor, filter and scroll (`s`).
     pub(crate) settings: crate::settings::State,
+    /// the first-run tour's card (`tour.rs`).
+    pub(crate) tour: crate::tour::Tour,
     /// where the chat body sat in the last drawn frame (empty when none was drawn).
     pub(crate) chat_body: std::cell::Cell<ratatui::layout::Rect>,
     /// the links and names on screen that a click can take (filled while drawing, only when `mouse` is on).

@@ -145,6 +145,27 @@ fn change(app: &mut App, dir: isize, wrap: bool) {
     save_state(app);
 }
 
+/// is the switch row `key` on. the tour reads the real rows.
+pub(crate) fn is_on(app: &App, key: &str) -> bool {
+    rows::current(app, key) == "on"
+}
+
+/// the locale key of what the row `key` does, one line.
+pub(crate) fn tip(key: &str) -> Option<&'static str> {
+    rows::ROWS.iter().find(|r| r.key == key).map(|r| r.desc)
+}
+
+/// turn the switch row `key` the other way, by the settings screen's own path, and save. never an adult
+/// category: those ask their question first (adult.rs).
+pub(crate) fn flip(app: &mut App, key: &str) {
+    if crate::config::content_bit(key).is_some() {
+        return;
+    }
+    let next = if is_on(app, key) { "off" } else { "on" };
+    rows::apply(app, key, next);
+    save_state(app);
+}
+
 /// the answer to the age question: a yes is kept on the device and the switch goes on; anything else
 /// leaves it off and says why.
 fn answer_age(app: &mut App, key: &'static str, yes: bool) {
