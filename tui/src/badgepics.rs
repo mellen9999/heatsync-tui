@@ -10,8 +10,11 @@
 //! badge that CAN have a picture owns a slot of the same width, picture or
 //! letter. the letter fills it until the map and the image are both ready, and
 //! stays in it if they never are, so the line never moves when a picture lands.
-//! a badge that can never have one (youtube, kick's non-subscriber badges) is
-//! one cell exactly as before.
+//! a badge that can never have one (youtube) is one cell exactly as before.
+//!
+//! kick's role badges (broadcaster, moderator, vip, og, founder, staff, sub gifter, and a subscriber whose
+//! channel has no tier art) are the generic pictures heatsync.org serves at `/badges/kick/<name>.png`. each is
+//! asked for ONCE per run; a name that does not answer with a png stays its letter for the session.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -36,6 +39,50 @@ const MAX_ROOMS: usize = 64;
 const MAX_ENTRIES: usize = 3000;
 /// badges drawn per name.
 pub(crate) const MAX_BADGES: usize = 3;
+/// kick's role badges that have a generic picture: the badge kind and the file's name.
+const KICK_ROLES: [(BadgeKind, &str); 8] = [
+    (BadgeKind::Broadcaster, "broadcaster"),
+    (BadgeKind::Moderator, "moderator"),
+    (BadgeKind::Vip, "vip"),
+    (BadgeKind::Og, "og"),
+    (BadgeKind::Founder, "founder"),
+    (BadgeKind::Staff, "staff"),
+    (BadgeKind::Gifter, "sub_gifter"),
+    (BadgeKind::Subscriber, "subscriber"),
+];
+/// a png starts with these bytes: a page that answers 200 for a file it does not have is not one.
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// the generic picture's file name for a kick badge, None for a kind kick has no art for.
+fn kick_role(kind: BadgeKind) -> Option<&'static str> {
+    KICK_ROLES.iter().find(|(k, _)| *k == kind).map(|(_, n)| *n)
+}
+
+/// where a kick role's generic picture lives.
+fn role_url(base: &str, name: &str) -> String {
+    format!("{base}/badges/kick/{name}.png")
+}
+
+/// does heatsync serve this picture (a png, any 2xx)? asked once per name per run.
+fn probe(base: &str, name: &str) -> bool {
+    crate::http::image_bytes(&role_url(base, name)).is_some_and(|b| b.starts_with(PNG))
+}
+
+/// what is known of one generic picture.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Known {
+    Unasked,
+    Asking,
+    Yes,
+    No,
+}
+
+struct Role {
+    name: &'static str,
+    url: String,
+    known: Known,
+}
+
 /// the only hosts a badge picture is fetched from: twitch's own, and ours.
 const TWITCH_CDN: &str = "https://static-cdn.jtvnw.net/";
 
@@ -123,7 +170,7 @@ pub(crate) enum Pic<'a> {
 fn can_pic(platform: Platform, b: &Badge) -> bool {
     match platform {
         Platform::Twitch => !b.set.is_empty(), // every set, until the room's map says otherwise
-        Platform::Kick => b.kind == BadgeKind::Subscriber,
+        Platform::Kick => kick_role(b.kind).is_some(),
         Platform::Youtube => false,
     }
 }
@@ -142,16 +189,31 @@ pub(crate) struct BadgePics {
     rooms: HashMap<(Platform, String), Room>,
     tx: Sender<Answer>,
     rx: Receiver<Answer>,
+    /// kick's generic role pictures, one per [`KICK_ROLES`] entry.
+    roles: Vec<Role>,
+    role_tx: Sender<(usize, bool)>,
+    role_rx: Receiver<(usize, bool)>,
 }
 
 impl BadgePics {
     pub(crate) fn new(on: bool) -> BadgePics {
         let (tx, rx) = channel();
+        let (role_tx, role_rx) = channel();
         BadgePics {
             on,
             rooms: HashMap::new(),
             tx,
             rx,
+            roles: KICK_ROLES
+                .iter()
+                .map(|(_, name)| Role {
+                    name,
+                    url: role_url(BASE, name),
+                    known: Known::Unasked,
+                })
+                .collect(),
+            role_tx,
+            role_rx,
         }
     }
 
@@ -212,6 +274,18 @@ impl BadgePics {
         if !tier {
             return;
         }
+        if channels
+            .iter()
+            .flat_map(Channel::subs)
+            .any(|(p, _)| p == Platform::Kick)
+        {
+            for (i, name) in self.want_roles() {
+                let tx = self.role_tx.clone();
+                std::thread::spawn(move || {
+                    let _ = tx.send((i, probe(BASE, name)));
+                });
+            }
+        }
         for (platform, name) in channels.iter().flat_map(Channel::subs) {
             if self.want(platform, name) {
                 let (tx, name) = (self.tx.clone(), name.to_string());
@@ -223,8 +297,29 @@ impl BadgePics {
         }
     }
 
+    /// the generic kick pictures not asked for yet, marked as asked: each name once per run, letters
+    /// (`badges=letters`) never.
+    fn want_roles(&mut self) -> Vec<(usize, &'static str)> {
+        if !self.on {
+            return Vec::new();
+        }
+        let mut ask = Vec::new();
+        for (i, r) in self.roles.iter_mut().enumerate() {
+            if r.known == Known::Unasked {
+                r.known = Known::Asking;
+                ask.push((i, r.name));
+            }
+        }
+        ask
+    }
+
     /// merge finished fetches. a failure keeps the last good map.
     pub(crate) fn pump(&mut self) {
+        while let Ok((i, yes)) = self.role_rx.try_recv() {
+            if let Some(r) = self.roles.get_mut(i) {
+                r.known = if yes { Known::Yes } else { Known::No };
+            }
+        }
         while let Ok((platform, name, map)) = self.rx.try_recv() {
             if let Some(r) = self.rooms.get_mut(&(platform, name.to_ascii_lowercase())) {
                 r.busy = false;
@@ -239,6 +334,32 @@ impl BadgePics {
     /// a room never asked yet is asked on the next tick: its picture is coming. one that is never
     /// asked (a name no url may carry) has none.
     fn pic(&self, platform: Platform, room: &str, b: &Badge) -> Pic<'_> {
+        let Some(name) = kick_role(b.kind).filter(|_| platform == Platform::Kick) else {
+            return self.own(platform, room, b);
+        };
+        // a subscriber wears its channel's own tier art when the channel has it
+        if b.kind == BadgeKind::Subscriber {
+            match self.own(platform, room, b) {
+                Pic::Never => {}
+                tier => return tier,
+            }
+        }
+        match self.roles.iter().find(|r| r.name == name) {
+            Some(Role {
+                known: Known::Yes,
+                url,
+                ..
+            }) => Pic::At(url),
+            Some(Role {
+                known: Known::No, ..
+            })
+            | None => Pic::Never,
+            Some(_) => Pic::Coming,
+        }
+    }
+
+    /// the picture the room's own map holds for this badge.
+    fn own(&self, platform: Platform, room: &str, b: &Badge) -> Pic<'_> {
         if !valid_room(room) {
             return Pic::Never;
         }
@@ -361,6 +482,13 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) {
 
 #[cfg(test)]
 impl BadgePics {
+    /// every generic kick picture answered: yes (served) or no.
+    pub(crate) fn seed_roles(&mut self, yes: bool) {
+        for r in &mut self.roles {
+            r.known = if yes { Known::Yes } else { Known::No };
+        }
+    }
+
     /// a room whose map has already landed.
     pub(crate) fn seed(&mut self, platform: Platform, room: &str, map: Map) {
         self.rooms.insert(

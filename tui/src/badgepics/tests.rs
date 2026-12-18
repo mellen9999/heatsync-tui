@@ -283,11 +283,15 @@ fn letters_setting_and_text_tier_draw_one_cell_each_as_before() {
 #[test]
 fn badges_that_can_never_have_a_picture_stay_one_cell() {
     let s = store(&[]);
-    for (platform, b) in [
-        (Platform::Youtube, badge("moderator", 1)),
-        (Platform::Kick, badge("moderator", 1)),
+    // youtube has none; a kick role heatsync does not serve is its letter alone, for the session
+    for (platform, b, served) in [
+        (Platform::Youtube, badge("moderator", 1), None),
+        (Platform::Kick, badge("moderator", 1), Some(false)),
     ] {
-        let f = fixture(platform, None);
+        let mut f = fixture(platform, None);
+        if let Some(yes) = served {
+            f.pics.seed_roles(yes);
+        }
         let rows = lay_out(&f, &msg(platform, vec![b]), EmoteMode::Term(&s), true);
         let text: String = rows[0]
             .line
@@ -297,6 +301,154 @@ fn badges_that_can_never_have_a_picture_stay_one_cell() {
             .collect();
         assert!(text[1..].starts_with(" u"), "{platform:?}: {text:?}");
     }
+}
+
+fn role_key(name: &str) -> String {
+    badge_key(&role_url(BASE, name))
+}
+
+#[test]
+fn every_kick_role_has_one_name_and_nothing_else_does() {
+    let kinds = [
+        BadgeKind::Broadcaster,
+        BadgeKind::Moderator,
+        BadgeKind::Vip,
+        BadgeKind::Og,
+        BadgeKind::Founder,
+        BadgeKind::Staff,
+        BadgeKind::Gifter,
+        BadgeKind::Subscriber,
+    ];
+    let names: Vec<_> = kinds.iter().map(|k| kick_role(*k).unwrap()).collect();
+    let mut unique = names.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), kinds.len(), "{names:?}");
+    assert_eq!(names[6], "sub_gifter");
+    assert_eq!(KICK_ROLES.len(), kinds.len());
+    for k in [
+        BadgeKind::Verified,
+        BadgeKind::Member,
+        BadgeKind::Bits,
+        BadgeKind::Other('x'),
+    ] {
+        assert_eq!(kick_role(k), None, "{k:?}");
+    }
+    assert_eq!(
+        role_url("https://h.test", "vip"),
+        "https://h.test/badges/kick/vip.png"
+    );
+}
+
+#[test]
+fn a_served_kick_role_draws_its_picture_and_a_twitch_one_never_does() {
+    let mut f = fixture(Platform::Kick, None);
+    f.pics.seed_roles(true);
+    let s = store(&[&role_url(BASE, "moderator")]);
+    let rows = lay_out(
+        &f,
+        &msg(Platform::Kick, vec![badge("moderator", 1)]),
+        EmoteMode::Term(&s),
+        true,
+    );
+    assert_eq!(rows[0].places.len(), 1);
+    assert!(rows[0].places[0].key.starts_with(&role_key("moderator")));
+    // the same kind on twitch (no map yet) and youtube never gets a kick address
+    for platform in [Platform::Twitch, Platform::Youtube] {
+        let mut f = fixture(platform, None);
+        f.pics.seed_roles(true);
+        let pic = f.pics.pic(platform, "room", &badge("moderator", 1));
+        assert!(!matches!(pic, Pic::At(_)), "{platform:?}");
+    }
+}
+
+#[test]
+fn a_role_not_answered_yet_holds_its_slot_and_one_not_served_is_its_letter() {
+    let f = fixture(Platform::Kick, None);
+    let b = badge("broadcaster", 1);
+    assert_eq!(f.pics.pic(Platform::Kick, "room", &b), Pic::Coming);
+    let mut f = fixture(Platform::Kick, None);
+    f.pics.seed_roles(false);
+    assert_eq!(f.pics.pic(Platform::Kick, "room", &b), Pic::Never);
+}
+
+#[test]
+fn a_channels_own_subscriber_art_wins_over_the_generic_one() {
+    let mut f = fixture(Platform::Kick, Some(kick_map()));
+    f.pics.seed_roles(true);
+    let s = store(&[&format!("{BASE}/b/kick/3"), &role_url(BASE, "subscriber")]);
+    let key_of = |count| {
+        let rows = lay_out(
+            &f,
+            &msg(Platform::Kick, vec![kick_sub(count)]),
+            EmoteMode::Term(&s),
+            true,
+        );
+        rows[0].places[0].key.clone()
+    };
+    assert!(key_of(5).starts_with(&format!("{BASE}/b/kick/3")));
+    // a frame with no months (or a channel with no tiers) wears the generic picture
+    assert!(key_of(0).starts_with(&role_key("subscriber")));
+    let mut f = fixture(Platform::Kick, Some(Map::kick(&json!({}))));
+    f.pics.seed_roles(true);
+    assert_eq!(
+        f.pics.pic(Platform::Kick, "room", &kick_sub(9)),
+        Pic::At(&role_url(BASE, "subscriber"))
+    );
+}
+
+#[test]
+fn each_generic_picture_is_asked_once_a_run_and_never_in_letters_mode() {
+    let mut p = BadgePics::new(true);
+    assert_eq!(p.want_roles().len(), KICK_ROLES.len());
+    assert!(p.want_roles().is_empty(), "asked, not asked again");
+    // an answer settles it; nothing re-asks a no
+    p.role_tx.send((0, false)).unwrap();
+    p.pump();
+    assert!(p.want_roles().is_empty());
+    assert_eq!(p.roles[0].known, Known::No);
+    assert!(BadgePics::new(false).want_roles().is_empty());
+}
+
+/// one local answer per connection, in order: (status line, content type, body).
+fn serve_each(answers: Vec<(&'static str, &'static str, Vec<u8>)>) -> String {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", l.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for (status, ctype, body) in answers {
+            let Ok((mut c, _)) = l.accept() else { return };
+            let mut req = [0u8; 1024];
+            let _ = c.read(&mut req);
+            let head = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = c.write_all(head.as_bytes());
+            let _ = c.write_all(&body);
+        }
+    });
+    base
+}
+
+#[test]
+fn a_404_or_a_page_in_place_of_the_png_keeps_the_letter_and_a_png_draws() {
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::new(64, 64)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let base = serve_each(vec![
+        ("404 Not Found", "text/plain", b"nope".to_vec()),
+        (
+            "200 OK",
+            "text/html",
+            b"<!doctype html><html></html>".to_vec(),
+        ),
+        ("200 OK", "image/png", png.into_inner()),
+    ]);
+    assert!(!probe(&base, "moderator"), "404");
+    assert!(!probe(&base, "moderator"), "a 200 page that is no png");
+    assert!(probe(&base, "moderator"), "a png");
 }
 
 #[test]
@@ -389,8 +541,9 @@ fn a_set_the_room_has_no_picture_for_is_its_letter_alone_no_gap() {
     };
     let twitch = fixture(Platform::Twitch, Some(twitch_map()));
     assert!(text(&twitch, badge("enchantedbigboi", 1)).starts_with("E u"));
-    // a kick room with no sub pictures of its own: its subscribers' S stays one cell
-    let kick = fixture(Platform::Kick, Some(Map::kick(&json!({}))));
+    // a kick room with no sub pictures of its own and no generic one served: its subscribers' S stays one cell
+    let mut kick = fixture(Platform::Kick, Some(Map::kick(&json!({}))));
+    kick.pics.seed_roles(false);
     assert!(text(&kick, kick_sub(6)).starts_with("S u"));
     // the map not landed yet: the slot is held for the picture that may come
     let early = fixture(Platform::Twitch, None);
