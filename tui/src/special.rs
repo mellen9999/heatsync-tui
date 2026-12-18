@@ -1058,6 +1058,7 @@ pub(crate) mod tests {
             completion: None,
             tab_list: false,
             live_heat: false,
+            chatlog: Default::default(),
             holiday_first: false,
             marks: Default::default(),
             collapse_timeouts: true,

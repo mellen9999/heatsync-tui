@@ -93,6 +93,8 @@ card.type_staff	675ca4d1	4ffcc646
 chain.cant_thread	24804f25	7251417a
 chain.footer	72dd275e	cac93770
 chain.no_thread	0d231cb6	fe45a7b6
+chatlog.behind	5ccb9f15	cf846109
+chatlog.failed	1947e758	de9bbd0a
 cli.code_expired	119f2971	72e147fc
 cli.delete_failed	2464e74b	6c5e7a56
 cli.kick_unlinked	91bdd91c	8ce6c65e
@@ -981,6 +983,7 @@ settings.d_animate_emotes	09f6cade	367afde6
 settings.d_badges	3427c992	0fab27af
 settings.d_big_emote_lines	4df4f597	d0e9de10
 settings.d_case_insensitive_emotes	1ca9e83f	7c3196d5
+settings.d_chat_logs	14380e91	353be4cf
 settings.d_collapse_timeouts	06a51d42	8a3d6c8e
 settings.d_colon_list	d9534435	b5c6f167
 settings.d_color	19b8488f	6f1ba1d0

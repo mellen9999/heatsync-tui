@@ -29,6 +29,7 @@ mod ytlive;
 mod ytnamed;
 
 mod blocks;
+mod chatlog;
 mod cheers;
 mod cli;
 mod clock;
@@ -462,6 +463,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             completion: None,
             tab_list: false,
             live_heat: false,
+            chatlog: Default::default(),
             holiday_first: false,
             marks: Default::default(),
             collapse_timeouts: true,
@@ -832,6 +834,7 @@ fn build_live(
         completion: None,
         tab_list: false,
         live_heat: false,
+        chatlog: Default::default(),
         holiday_first: false,
         marks: Default::default(),
         collapse_timeouts: true,
@@ -977,6 +980,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         community_mutes: app.crowd.on,
         community_mute_threshold: app.crowd.threshold,
         live_heat: app.live_heat,
+        chat_logs: app.chatlog.on(),
         tab_counter: app.tab_counter,
         colon_order: app.colon_order,
         readable: palette::readable(),

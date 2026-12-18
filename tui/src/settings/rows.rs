@@ -384,6 +384,7 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row("streamer", 5, Kind::Bool, "settings.d_streamer", None),
+    row("chat_logs", 5, Kind::Bool, "settings.d_chat_logs", None),
     row(
         "live_sort",
         5,
@@ -489,6 +490,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "community_mutes" => onoff(app.crowd.on),
         "community_mute_threshold" => app.crowd.threshold.to_string(),
         "live_sort" => crate::config::LIVE_SORTS[app.live_heat as usize].into(),
+        "chat_logs" => onoff(app.chatlog.on()),
         "hide_cmds" => onoff(app.filters.cmds),
         "hide_dupes" => onoff(app.filters.dupes),
         "tab_pos" => app.tab_pos.as_str().into(),
@@ -583,6 +585,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
             crate::crowd::set_threshold(app, word.parse().unwrap_or(app.crowd.threshold))
         }
         "link_previews" => app.previews.on = on,
+        "chat_logs" => app.chatlog.set(on),
         "live_sort" => {
             app.live_heat = word == "heat";
             // the list kept from the other order is not this order

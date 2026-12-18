@@ -103,6 +103,9 @@ pub struct Config {
     /// the live list (`o`, `heatsync-tui top`) puts the hottest first (`live_sort=heat`, the site's
     /// `liveGridSort`) instead of the most watched (`viewers`, the default, so only heat is written).
     pub live_heat: bool,
+    /// every live line of every open channel is saved on this machine, `logs/<platform>/<channel>/<day>.log`
+    /// in the settings folder (`chat_logs=on`; off by default, so only the on is written).
+    pub chat_logs: bool,
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
@@ -879,6 +882,7 @@ pub(crate) fn parse(text: &str) -> Config {
         community_mutes: false,
         community_mute_threshold: DEFAULT_CROWD,
         live_heat: false,
+        chat_logs: false,
         readable: true,
         color: Default::default(),
         tab_counter: Default::default(),
@@ -969,6 +973,7 @@ pub(crate) fn parse(text: &str) -> Config {
                         cfg.community_mute_threshold = n.parse().unwrap_or(DEFAULT_CROWD);
                     }
                 }
+                "chat_logs" => cfg.chat_logs = flag(v).unwrap_or(cfg.chat_logs),
                 "live_sort" => match v.trim() {
                     "heat" => cfg.live_heat = true,
                     "viewers" => cfg.live_heat = false,
@@ -1381,6 +1386,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.live_heat {
         out.push_str("live_sort=heat\n");
+    }
+    if cfg.chat_logs {
+        out.push_str("chat_logs=on\n");
     }
     if !cfg.ban_reasons.is_empty() {
         out.push_str(&format!("ban_reasons={}\n", cfg.ban_reasons.join("|")));

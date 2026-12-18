@@ -24,6 +24,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.crowd.on = cfg.community_mutes;
     app.crowd.threshold = cfg.community_mute_threshold;
     app.live_heat = cfg.live_heat;
+    app.chatlog.set(cfg.chat_logs);
     app.collapse_timeouts = cfg.collapse_timeouts;
     app.event_light = cfg.tab_event_light;
     app.inline_dms = cfg.inline_dms;

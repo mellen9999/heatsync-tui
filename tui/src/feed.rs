@@ -436,6 +436,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         collapse_timeouts,
         locks,
         event_light,
+        chatlog,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -623,6 +624,10 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     if msg.extra.run.is_some() {
         channels[i].system(msg);
         return;
+    }
+    // saved on this machine when chat logs are on: a channel's live lines, never a whisper or the app's own
+    if ch_kind_is_room(&channels[i]) {
+        chatlog.log(&chan, &msg, crate::clock::now_secs());
     }
     let ch = &mut channels[i];
     crate::summary::count(
@@ -882,6 +887,11 @@ fn refuse_relayed(app: &mut App, why: &str) {
     }
 }
 
+/// a channel's own room (not the mentions, feed, whispers or mod log tab).
+fn ch_kind_is_room(ch: &heatsync_core::Channel) -> bool {
+    ch.kind == heatsync_core::TabKind::Channel
+}
+
 /// a row this app says about itself (a confirmation, a refusal, a sender's complaint): a note in
 /// the tab that wears no platform mark (see `layout::wears_mark`). every client-voiced row is
 /// built here, so none can forget the flag.
@@ -1097,6 +1107,10 @@ impl Sweep {
 /// the focused channel only (covers focus switches and cache-evicted emotes;
 /// arrival-time scans in drain_feed cover everything else).
 pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
+    // a chat log that could not be written says so once (it has stopped)
+    if let Some(t) = app.chatlog.trouble() {
+        app.status = Some(t);
+    }
     let App {
         channels,
         emotes,

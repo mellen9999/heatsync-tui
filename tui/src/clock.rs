@@ -165,6 +165,49 @@ pub(crate) fn sec_of(secs: u64) -> u32 {
     (secs % 60) as u32
 }
 
+/// the local day of a unix timestamp, `2026-12-18` (a chat log's file name); the utc day if the system
+/// will not say.
+#[cfg(unix)]
+pub(crate) fn local_day(secs: u64) -> String {
+    let t = secs as _;
+    // SAFETY: localtime_r writes only into the zeroed tm we hand it.
+    let tm = unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&t, &mut tm).is_null() {
+            return utc_day(secs);
+        }
+        tm
+    };
+    format!(
+        "{:04}-{:02}-{:02}",
+        tm.tm_year + 1900,
+        tm.tm_mon % 12 + 1,
+        tm.tm_mday
+    )
+}
+
+#[cfg(not(unix))]
+pub(crate) fn local_day(secs: u64) -> String {
+    local(secs).map_or_else(
+        || utc_day(secs),
+        |t| format!("{:04}-{:02}-{:02}", t.year, t.month, t.day),
+    )
+}
+
+/// the utc day of a unix timestamp, `2026-12-18`.
+fn utc_day(secs: u64) -> String {
+    let z = (secs / 86400) as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 fn utc_hhmm(secs: u64) -> (u32, u32) {
     ((secs / 3600 % 24) as u32, (secs / 60 % 60) as u32)
 }
@@ -210,6 +253,15 @@ mod tests {
         // too far out to count: no answer, never a wrapped one
         assert_eq!(filetime_ticks(u64::MAX), None);
         assert_eq!(filetime_ticks(u64::MAX / 10_000_000), None);
+    }
+
+    #[test]
+    fn a_day_reads_as_a_file_name() {
+        assert_eq!(utc_day(0), "1970-01-01");
+        assert_eq!(utc_day(1_766_016_000), "2025-12-18");
+        assert_eq!(utc_day(951_782_400), "2000-02-29");
+        let d = local_day(now_secs());
+        assert_eq!(d.len(), 10, "{d}");
     }
 
     #[test]
