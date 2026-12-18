@@ -255,6 +255,15 @@ fn a_closed_terminal_ends_the_program() {
         let _ = child.wait();
     }
     assert!(gone, "still running 6s after its terminal closed");
+    // it leaves by itself: giving the screen back to a window that is gone has nobody to tell, and used
+    // to panic inside the panic hook and abort (a core dump every time a window was closed)
+    use std::os::unix::process::ExitStatusExt;
+    let status = child.wait().unwrap();
+    assert_eq!(
+        status.signal(),
+        None,
+        "ended by a signal, not by itself: {status:?}"
+    );
 }
 
 #[test]
