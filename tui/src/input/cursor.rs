@@ -130,6 +130,7 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             }
         }
         KeyCode::Char('r') => cursor_reply(app),
+        KeyCode::Char('i') if !ctrl => into_box(app),
         KeyCode::Char('y') => {
             if !visual::yank(app) {
                 cursor_yank(app)
@@ -188,6 +189,40 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         _ => {}
     }
     Flow::Continue
+}
+
+/// `i`: the line's words go into the box at the caret, the draft around them kept (the site's
+/// copy → input). the cursor ends; the box is where you type.
+fn into_box(app: &mut App) {
+    let Some(text) = cursor_line(app)
+        .filter(|m| m.note.is_none())
+        .map(|m| m.text.trim().to_string())
+        .filter(|t| !t.is_empty())
+    else {
+        app.status = Some(tr("input.into_box_none").into());
+        return;
+    };
+    app.thread = None;
+    app.range = None;
+    app.mode = InputMode::Insert;
+    let at = app.line.cursor();
+    let draft: Vec<char> = app.line.text().chars().collect();
+    // a space between the words and the draft on either side, never two
+    let pad = |c: Option<&char>| {
+        if c.is_some_and(|c| !c.is_whitespace()) {
+            " "
+        } else {
+            ""
+        }
+    };
+    let put = format!(
+        "{}{text}{}",
+        pad(at.checked_sub(1).and_then(|i| draft.get(i))),
+        pad(draft.get(at))
+    );
+    app.line.replace_range(at, at, &put);
+    app.line.focus();
+    app.status = None;
 }
 
 /// `f`: follow whoever sent the line under the cursor (`/unfollow` takes it back).

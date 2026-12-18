@@ -19,6 +19,7 @@ fn row(id: &str) -> Option<(char, &'static str)> {
         "thread" => ('t', "draw.h_thread"),
         "copy_name" => ('Y', "draw.h_copy_name"),
         "copy_message" => ('y', "menu.copy_message"),
+        "copy_to_input" => ('i', "menu.copy_to_input"),
         "copy_link" => ('L', "draw.h_copy_link"),
         "open" => ('o', "menu.links"),
         "emote_menu" => ('e', "draw.h_emote"),

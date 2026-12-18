@@ -42,6 +42,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("c h", "keys.user_log"),
     ("c r", "keys.report_person"),
     ("v Y L", "keys.copy"),
+    ("v i", "keys.into_box"),
     ("v m B w", "keys.person"),
     ("v W @", "keys.dm_mention"),
     ("v T X", "keys.mod_person"),

@@ -126,6 +126,7 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
     put(l.thread, "thread");
     put(l.person, "copy_name");
     put(true, "copy_message");
+    put(l.person, "copy_to_input");
     put(l.log_link, "copy_link");
     put(l.links, "open");
     put(l.emotes, "emote_menu");
@@ -179,6 +180,7 @@ mod tests {
                 "mention",
                 "copy_name",
                 "copy_message",
+                "copy_to_input",
                 "copy_link",
                 "mute",
                 "block",

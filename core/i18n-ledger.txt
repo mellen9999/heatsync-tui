@@ -400,6 +400,7 @@ input.hide_events_moved_one	3c15415a	35a1d4f7
 input.hide_events_no_row	8714959b	c9e14bd0
 input.hide_events_not_yet	fda96cb7	cd69dc72
 input.hide_events_undone	600b3a54	47527033
+input.into_box_none	56a640a5	8b8b2cf0
 input.kick_down	890b9301	6040f6d8
 input.kick_links_off	45b4280a	80f5031b
 input.kick_maybe_sent	6b5ed0d8	7187439d
@@ -579,6 +580,7 @@ keys.follows_all	b8f1cb99	c4fdbecb
 keys.half	62724f83	cfe9d875
 keys.hide_events	dc646875	95e8d7a3
 keys.hints	2f8d7489	d3901318
+keys.into_box	91fa89cb	6132c29f
 keys.jump	01eb9ab0	48414a86
 keys.keys	60dabbfb	8814dc70
 keys.manage	137612ef	f0f071de
@@ -620,6 +622,7 @@ lock.ask	643db911	39a92129
 lock.banned	2ce97425	13cf63b2
 lock.timed_out	66c0e4ec	20f81a3c
 menu.copy_message	b1f27f6b	116aaf0c
+menu.copy_to_input	7c8dedba	49c2d196
 menu.edit	5be7d591	40e9165b
 menu.follow	5b6c4f70	fc2da945
 menu.hide_paint	e3499098	a0ede607

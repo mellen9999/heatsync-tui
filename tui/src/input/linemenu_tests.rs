@@ -91,6 +91,7 @@ fn enter_on_a_chat_line_opens_its_menu_and_the_footer_says_so_first() {
             "mention",
             "copy_name",
             "copy_message",
+            "copy_to_input",
             "copy_link",
             "open",
             "mute",
@@ -118,7 +119,7 @@ fn enter_on_a_chat_line_opens_its_menu_and_the_footer_says_so_first() {
 fn a_row_does_what_its_key_does_picked_by_enter_or_by_its_key() {
     let mut a = on_line("hi there");
     key(&mut a, KeyCode::Enter);
-    // walk to whisper: card reply copy_name copy_message (copy_link) mute block whisper
+    // walk to whisper: card reply copy_name copy_message copy_to_input (copy_link) mute block whisper
     let at = ids(&a).iter().position(|i| *i == "whisper").unwrap();
     for _ in 0..at {
         press(&mut a, 'j');
@@ -204,4 +205,23 @@ fn an_event_row_offers_only_a_copy() {
     press(&mut a, 'v');
     key(&mut a, KeyCode::Enter);
     assert_eq!(ids(&a), ["copy_message"]);
+}
+
+#[test]
+fn i_puts_the_lines_words_into_the_box_at_the_caret_and_keeps_the_draft() {
+    let mut a = on_line("hi there");
+    a.line.replace_range(0, 0, "so");
+    press(&mut a, 'i');
+    assert_eq!(a.mode, InputMode::Insert, "the box is where you type");
+    assert_eq!(
+        a.line.text(),
+        "so hi there",
+        "one space between the draft and the words"
+    );
+    // from the menu: its row is the same key
+    let mut a = on_line("hi there");
+    key(&mut a, KeyCode::Enter);
+    press(&mut a, 'i');
+    assert_eq!(a.line.text(), "hi there");
+    assert!(a.tab_pick.is_none());
 }
