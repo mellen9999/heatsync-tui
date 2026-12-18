@@ -134,6 +134,14 @@ pub const TABLE: &[Spec] = &[
     c("mytabs", &[], "", "slash.d_mytabs", Channels, Ours),
     c("mentions", &[], "", "slash.d_mentions", Tabs, Ours),
     c(
+        "subscribe",
+        &[],
+        "[twitch|kick|youtube]",
+        "slash.d_subscribe",
+        Tabs,
+        Ours,
+    ),
+    c(
         "feed",
         &[],
         "[hot|new|following|mine|#tag]",

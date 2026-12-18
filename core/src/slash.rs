@@ -58,6 +58,8 @@ pub enum Cmd {
     Tab(crate::TabKind),
     /// `/feed <view>`: the feed tab showing one view (hot, new, following, #tag).
     FeedView(String),
+    /// `/subscribe [platform]`: the tab's streamer's subscribe page, in the browser.
+    Subscribe(Option<String>),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
     Whisper(String, String),
     /// `/dm <user> <text>` — a heatsync direct message.
@@ -541,6 +543,7 @@ pub fn parse(input: &str) -> Cmd {
             None => Cmd::Usage(crate::i18n::tr("slash.usage_set")),
         },
         "feed" if arg.is_some() => Cmd::FeedView(arg.unwrap_or_default().to_string()),
+        "subscribe" => Cmd::Subscribe(arg.map(|a| a.trim().to_lowercase())),
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1351,6 +1354,11 @@ mod tests {
         assert_eq!(parse("/mentions"), Cmd::Tab(TabKind::Mentions));
         assert_eq!(parse("/feed"), Cmd::Tab(TabKind::Feed));
         assert_eq!(parse("/feed hot"), Cmd::FeedView("hot".into()));
+        assert_eq!(parse("/subscribe"), Cmd::Subscribe(None));
+        assert_eq!(
+            parse("/subscribe Kick"),
+            Cmd::Subscribe(Some("kick".into()))
+        );
         assert_eq!(parse("/Whispers"), Cmd::Tab(TabKind::Whispers));
         assert_eq!(parse("/modlog"), Cmd::Tab(TabKind::ModLog));
     }

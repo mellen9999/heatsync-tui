@@ -1099,6 +1099,7 @@ slash.d_sharelayout	596b0d36	b86d14cc
 slash.d_shrug	80082c4e	c53542c8
 slash.d_status	f4634536	889c9c16
 slash.d_streamer	5ff0e428	fbc95aa8
+slash.d_subscribe	64340002	f176a6da
 slash.d_tableflip	d0d48bac	52e597d5
 slash.d_tags	4f4f5d94	3570fed1
 slash.d_timeout	c068b267	0871c6e2
@@ -1157,6 +1158,7 @@ slash.usage_report	b381c180	2ff9a5c4
 slash.usage_saved	75d175cd	8d3bae5d
 slash.usage_set	3efdec2a	0b9cb256
 slash.usage_sets	7185df71	606a4fc0
+slash.usage_subscribe	b8e53289	ae4119ad
 slash.usage_tags	dec58885	48413160
 slash.usage_unblock	554cc673	42d542a6
 slash.usage_unfollow	a838c6d8	5c6fe0e5
@@ -1193,6 +1195,7 @@ stvlive.renamed	393dd22b	93a9f2a0
 subemotes.relink	49739286	ba06d7ff
 subemotes.relogin_account	1eeec26d	a4d71ae9
 subemotes.relogin_twitch	8867a419	9d4dcb79
+sublink.none	51149a84	5277b55c
 tabsync.conflict	bd0fdfac	b380d0a8
 tabsync.login	68bdba63	dc9d51d9
 tabsync.none	6e8a03e8	f2cbeabe
