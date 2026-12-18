@@ -975,6 +975,31 @@ mod send_tests {
     }
 
     #[test]
+    fn a_youtube_line_with_a_heatsync_login_goes_through_heatsync_not_the_relay() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"success": true, "message_id": null}),
+        ))]);
+        let (mut a, rx) = app();
+        a.hs = Some(client(&f));
+        let (tx, notes) = channel();
+        a.hs_tx = tx;
+        a.hs_notes = notes;
+        a.focus = 2; // youtube vid1
+        enter(&mut a, "yo", 1);
+        assert!(chats(&rx).is_empty(), "no copy through the relay");
+        assert_eq!(a.status.as_deref(), Some("sent → vid1"));
+        let t0 = Instant::now();
+        while f.seen.lock().unwrap().is_empty() && t0.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let seen = f.seen.lock().unwrap();
+        assert!(seen[0].1.ends_with("/api/cli/youtube/send"));
+        assert_eq!(seen[0].3.as_ref().unwrap()["text"], "yo");
+        assert_eq!(seen[0].3.as_ref().unwrap()["videoId"], "vid1");
+    }
+
+    #[test]
     fn a_twitch_and_a_direct_kick_send_go_out_once() {
         let (mut a, _rx) = app();
         let (ttx, trx) = channel();

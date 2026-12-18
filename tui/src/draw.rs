@@ -1274,7 +1274,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             (_, TabKind::Feed | TabKind::Whispers, _) => !hs,
             (_, _, Platform::Twitch) => !hs && app.twitch_tx.is_none(),
             (_, _, Platform::Kick) => !hs && app.kick_tx.is_none() && app.out.is_none(),
-            (_, _, Platform::Youtube) => app.out.is_none() || app.special.ws_cli,
+            (_, _, Platform::Youtube) => !hs && app.out.is_none(),
         };
         // the tag names the mode as well as the target, so `esc` never leaves
         // you guessing whether a keystroke will type or command.

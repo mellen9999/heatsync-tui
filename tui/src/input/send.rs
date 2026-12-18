@@ -518,13 +518,22 @@ fn send_leg(
                 false
             }
         }
-        // youtube sends only via the authenticated relay (extension path).
-        Platform::Youtube if app.special.ws_cli => {
-            app.status = Some(tr("input.status_yt_needs_ext").into());
-            false
-        }
-        Platform::Youtube => match &app.out {
-            Some(out) => {
+        // heatsync login first (the account's own linked youtube channel); else the ext relay.
+        Platform::Youtube => {
+            if let Some(client) = app.hs.clone() {
+                send_via_heatsync(
+                    app,
+                    client,
+                    platform,
+                    name.clone(),
+                    text,
+                    (reply, sid.to_string()),
+                    used,
+                );
+                stand_in(app, platform, &name, typed, sid);
+                app.status = Some(trf("input.status_sent", &[("name", &name)]));
+                true
+            } else if let Some(out) = &app.out {
                 let _ = out.send(net::Outbound::Chat {
                     platform: Platform::Youtube,
                     channel: name.clone(),
@@ -535,12 +544,11 @@ fn send_leg(
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
-            }
-            None => {
+            } else {
                 app.status = Some(tr("input.status_no_send_path").into());
                 false
             }
-        },
+        }
     }
 }
 
