@@ -1045,3 +1045,7 @@ sets.empty=belum ada set emote disimpan
 sets.head=set emote disimpan · {n}
 sets.starred={name} diberi bintang
 sets.unstarred=bintang {name} dibuang
+devsync.marked={n} bisikan ditandakan sudah dibaca
+devsync.none=tiada bisikan yang belum dibaca
+devsync.only_whispers=U berfungsi pada tab bisikan
+keys.whispersread=pada tab bisikan: U menandakan semua bisikan sudah dibaca, juga pada peranti lain anda

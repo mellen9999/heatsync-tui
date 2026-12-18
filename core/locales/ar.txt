@@ -1045,3 +1045,7 @@ sets.empty=لا توجد مجموعات إيموجي محفوظة بعد
 sets.head=مجموعات الإيموجي المحفوظة · {n}
 sets.starred=وُضعت نجمة على {name}
 sets.unstarred=أُزيلت النجمة عن {name}
+devsync.marked=تم تعليم {n} من رسائل الهمس كمقروءة
+devsync.none=لا رسائل همس غير مقروءة
+devsync.only_whispers=U يعمل في تبويب الهمس
+keys.whispersread=في تبويب الهمس: U يجعل كل رسائل الهمس مقروءة، وعلى أجهزتك الأخرى أيضاً

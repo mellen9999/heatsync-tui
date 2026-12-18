@@ -1045,3 +1045,7 @@ sets.empty=ainda não há sets de emotes salvos
 sets.head=sets de emotes salvos · {n}
 sets.starred={name} ganhou estrela
 sets.unstarred={name} perdeu a estrela
+devsync.marked={n} sussurros marcados como lidos
+devsync.none=nenhum sussurro não lido
+devsync.only_whispers=U funciona na aba de sussurros
+keys.whispersread=na aba de sussurros: U marca todos os sussurros como lidos, também nos seus outros dispositivos

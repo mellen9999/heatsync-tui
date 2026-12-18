@@ -1045,3 +1045,7 @@ sets.empty=még nincs mentett emote-készlet
 sets.head=mentett emote-készletek · {n}
 sets.starred={name} csillagot kapott
 sets.unstarred={name} elvesztette a csillagát
+devsync.marked={n} súgás olvasottnak jelölve
+devsync.none=nincs olvasatlan súgás
+devsync.only_whispers=az U a súgás lapon működik
+keys.whispersread=a súgás lapon: az U minden súgást olvasottnak jelöl, a többi eszközödön is

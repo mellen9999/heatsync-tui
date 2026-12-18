@@ -1045,3 +1045,7 @@ sets.empty=chưa có bộ emote nào được lưu
 sets.head=bộ emote đã lưu · {n}
 sets.starred=đã gắn sao cho {name}
 sets.unstarred=đã bỏ sao của {name}
+devsync.marked=đã đánh dấu {n} thì thầm là đã đọc
+devsync.none=không có thì thầm chưa đọc
+devsync.only_whispers=U dùng ở tab thì thầm
+keys.whispersread=ở tab thì thầm: U đánh dấu mọi thì thầm là đã đọc, cả trên các thiết bị khác của bạn

@@ -1045,3 +1045,7 @@ sets.empty=încă nu ai seturi de emote salvate
 sets.head=seturi de emote salvate · {n}
 sets.starred={name} a primit stea
 sets.unstarred={name} nu mai are stea
+devsync.marked={n} șoapte marcate ca citite
+devsync.none=nicio șoaptă necitită
+devsync.only_whispers=U merge pe fila de șoapte
+keys.whispersread=pe fila de șoapte: U marchează toate șoaptele ca citite, și pe celelalte dispozitive ale tale

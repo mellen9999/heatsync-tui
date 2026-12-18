@@ -1045,3 +1045,7 @@ sets.empty=inga sparade emote-set än
 sets.head=sparade emote-set · {n}
 sets.starred={name} har fått en stjärna
 sets.unstarred={name} har inte längre någon stjärna
+devsync.marked={n} viskningar markerade som lästa
+devsync.none=inga olästa viskningar
+devsync.only_whispers=U fungerar på viskningsfliken
+keys.whispersread=på viskningsfliken: U markerar alla viskningar som lästa, även på dina andra enheter

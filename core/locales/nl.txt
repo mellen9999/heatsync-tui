@@ -1045,3 +1045,7 @@ sets.empty=nog geen opgeslagen emote-sets
 sets.head=opgeslagen emote-sets · {n}
 sets.starred={name} heeft een ster
 sets.unstarred={name} heeft geen ster meer
+devsync.marked={n} whispers als gelezen gemarkeerd
+devsync.none=geen ongelezen whispers
+devsync.only_whispers=U werkt op het whispers-tabblad
+keys.whispersread=op het whispers-tabblad: U markeert alle whispers als gelezen, ook op je andere apparaten

@@ -1045,3 +1045,7 @@ sets.empty=zatím žádné uložené sady emotikonů
 sets.head=uložené sady emotikonů · {n}
 sets.starred={name} má hvězdičku
 sets.unstarred={name} už nemá hvězdičku
+devsync.marked={n} šepotů označeno jako přečtených
+devsync.none=žádné nepřečtené šepoty
+devsync.only_whispers=U funguje na kartě šepotů
+keys.whispersread=na kartě šepotů: U označí všechny šepoty jako přečtené, i na tvých dalších zařízeních

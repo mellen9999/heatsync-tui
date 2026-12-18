@@ -1045,3 +1045,7 @@ sets.empty=अभी कोई सहेजा हुआ इमोट सेट 
 sets.head=सहेजे गए इमोट सेट · {n}
 sets.starred={name} पर स्टार लगा
 sets.unstarred={name} से स्टार हटा
+devsync.marked={n} व्हिस्पर पढ़े हुए चिह्नित
+devsync.none=कोई अनपढ़ा व्हिस्पर नहीं
+devsync.only_whispers=U व्हिस्पर टैब पर काम करता है
+keys.whispersread=व्हिस्पर टैब पर: U सारे व्हिस्पर पढ़े हुए कर देता है, तुम्हारे दूसरे डिवाइस पर भी

@@ -1045,3 +1045,7 @@ sets.empty=henüz kayıtlı emote seti yok
 sets.head=kayıtlı emote setleri · {n}
 sets.starred={name} yıldızlandı
 sets.unstarred={name} yıldızı kalktı
+devsync.marked={n} fısıltı okundu olarak işaretlendi
+devsync.none=okunmamış fısıltı yok
+devsync.only_whispers=U fısıltı sekmesinde çalışır
+keys.whispersread=fısıltı sekmesinde: U tüm fısıltıları okundu yapar, diğer cihazlarında da

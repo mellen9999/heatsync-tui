@@ -1045,3 +1045,7 @@ sets.empty=aucun set d'emotes enregistré pour l'instant
 sets.head=sets d'emotes enregistrés · {n}
 sets.starred={name} a une étoile
 sets.unstarred={name} n'a plus d'étoile
+devsync.marked={n} chuchotements marqués comme lus
+devsync.none=aucun chuchotement non lu
+devsync.only_whispers=U marche sur l'onglet des chuchotements
+keys.whispersread=sur l'onglet des chuchotements: U marque tous les chuchotements comme lus, sur tes autres appareils aussi

@@ -32,6 +32,7 @@ mod conemoji;
 mod config;
 mod conpaint;
 mod depth;
+mod devsync;
 mod dial;
 mod drafts;
 mod draw;

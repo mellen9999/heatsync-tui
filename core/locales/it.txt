@@ -1045,3 +1045,7 @@ sets.empty=ancora nessun set di emote salvato
 sets.head=set di emote salvati · {n}
 sets.starred={name} ha la stella
 sets.unstarred={name} non ha più la stella
+devsync.marked={n} sussurri segnati come letti
+devsync.none=nessun sussurro da leggere
+devsync.only_whispers=U funziona nella scheda dei sussurri
+keys.whispersread=nella scheda dei sussurri: U segna tutti i sussurri come letti, anche sugli altri tuoi dispositivi

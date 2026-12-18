@@ -1045,3 +1045,7 @@ sets.empty=ingen lagrede emote-sett ennå
 sets.head=lagrede emote-sett · {n}
 sets.starred={name} har fått en stjerne
 sets.unstarred={name} har ikke stjerne lenger
+devsync.marked={n} hviskinger merket som lest
+devsync.none=ingen uleste hviskinger
+devsync.only_whispers=U virker på hviskefanen
+keys.whispersread=på hviskefanen: U merker alle hviskinger som lest, også på de andre enhetene dine

@@ -1045,3 +1045,7 @@ sets.empty=wala pang naka-save na emote set
 sets.head=mga naka-save na emote set · {n}
 sets.starred=nilagyan ng bituin ang {name}
 sets.unstarred=inalis ang bituin ng {name}
+devsync.marked={n} bulong ang namarkahang nabasa na
+devsync.none=walang hindi pa nababasang bulong
+devsync.only_whispers=gumagana ang U sa tab ng mga bulong
+keys.whispersread=sa tab ng mga bulong: minamarkahan ng U na nabasa na ang lahat ng bulong, pati sa iba mong device

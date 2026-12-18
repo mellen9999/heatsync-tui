@@ -1045,3 +1045,7 @@ sets.empty=aún no hay sets de emotes guardados
 sets.head=sets de emotes guardados · {n}
 sets.starred={name} tiene estrella
 sets.unstarred={name} ya no tiene estrella
+devsync.marked={n} susurros marcados como leídos
+devsync.none=no hay susurros sin leer
+devsync.only_whispers=U funciona en la pestaña de susurros
+keys.whispersread=en la pestaña de susurros: U marca todos los susurros como leídos, también en tus otros dispositivos

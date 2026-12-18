@@ -334,6 +334,11 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             close_channel(app);
             Flow::Continue
         }
+        // on the whispers tab: every whisper read, on the other devices too
+        KeyCode::Char('U') => {
+            crate::devsync::whispers_read(app);
+            Flow::Continue
+        }
         KeyCode::Char('m') => {
             app.mode = InputMode::Manage;
             app.manage_cursor = app.focus;

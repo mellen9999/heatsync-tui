@@ -1045,3 +1045,7 @@ sets.empty=저장한 이모트 세트가 아직 없어요
 sets.head=저장한 이모트 세트 · {n}
 sets.starred={name} 에 별을 달았어요
 sets.unstarred={name} 의 별을 뗐어요
+devsync.marked=귓속말 {n}개를 읽음으로 표시했어요
+devsync.none=읽지 않은 귓속말이 없어요
+devsync.only_whispers=U는 귓속말 탭에서 써요
+keys.whispersread=귓속말 탭에서: U 는 모든 귓속말을 읽음으로 표시해요. 다른 기기에서도요

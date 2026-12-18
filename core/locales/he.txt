@@ -1045,3 +1045,7 @@ sets.empty=אין עדיין סטים שמורים של אימוג'ים
 sets.head=סטים של אימוג'ים שמורים · {n}
 sets.starred={name} קיבל כוכב
 sets.unstarred={name} איבד את הכוכב
+devsync.marked={n} לחישות סומנו כנקראו
+devsync.none=אין לחישות שלא נקראו
+devsync.only_whispers=U עובד בלשונית הלחישות
+keys.whispersread=בלשונית הלחישות: U מסמן את כל הלחישות כנקראו, גם במכשירים האחרים שלך

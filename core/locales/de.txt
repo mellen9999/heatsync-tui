@@ -1045,3 +1045,7 @@ sets.empty=noch keine gespeicherten emote-sets
 sets.head=gespeicherte emote-sets · {n}
 sets.starred={name} hat einen stern
 sets.unstarred={name} hat keinen stern mehr
+devsync.marked={n} whispers als gelesen markiert
+devsync.none=keine ungelesenen whispers
+devsync.only_whispers=U geht im whisper-tab
+keys.whispersread=im whisper-tab: U markiert alle whispers als gelesen, auch auf deinen anderen geräten

@@ -1045,3 +1045,7 @@ sets.empty=保存したエモートセットはまだありません
 sets.head=保存したエモートセット · {n}
 sets.starred={name} にスターを付けました
 sets.unstarred={name} のスターを外しました
+devsync.marked=ささやき{n}件を既読にしました
+devsync.none=未読のささやきはありません
+devsync.only_whispers=Uはささやきタブで使えます
+keys.whispersread=ささやきタブで: Uですべてのささやきを既読にします。ほかの端末でも既読になります

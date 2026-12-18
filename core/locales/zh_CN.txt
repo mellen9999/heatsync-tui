@@ -1045,3 +1045,7 @@ sets.empty=还没有已保存的表情集
 sets.head=已保存的表情集 · {n}
 sets.starred=已为 {name} 加星
 sets.unstarred=已取消 {name} 的星标
+devsync.marked=已把 {n} 条悄悄话标为已读
+devsync.none=没有未读的悄悄话
+devsync.only_whispers=U 在悄悄话标签页里用
+keys.whispersread=在悄悄话标签页: U 把所有悄悄话标为已读，你的其他设备上也一样

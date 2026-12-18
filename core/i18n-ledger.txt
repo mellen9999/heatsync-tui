@@ -135,6 +135,9 @@ config.save_failed	16e3033f	aae3683e
 copy.link	50a077b3	1c88f0cc
 copy.name	8b65e76e	ef274287
 copy.no_link	9b31e9fd	455acef5
+devsync.marked	58d315fe	478889ca
+devsync.none	30378e5c	c4a00a59
+devsync.only_whispers	ad000754	d8baee7c
 draw.add_slot	113df8a4	9aa81cf0
 draw.channels	fbe86875	5df6b904
 draw.edit_slot	167bd0df	0d3a173b
@@ -529,6 +532,7 @@ keys.tabnum	5fdd9e12	a75758ad
 keys.thread	5a060cea	b2a7e319
 keys.title	f94a08cd	dc9fc779
 keys.user_log	370d9616	69ba41ff
+keys.whispersread	7018d732	4bafed29
 lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869
 lang.unknown	81c2cd37	0ee40c74

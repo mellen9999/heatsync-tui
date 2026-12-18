@@ -1045,3 +1045,7 @@ sets.empty=no saved emote sets yet
 sets.head=saved emote sets · {n}
 sets.starred=starred {name}
 sets.unstarred=unstarred {name}
+devsync.marked={n} whispers marked read
+devsync.none=no unread whispers
+devsync.only_whispers=U works on the whispers tab
+keys.whispersread=on the whispers tab: U marks every whisper read, on your other devices too

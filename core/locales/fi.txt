@@ -1045,3 +1045,7 @@ sets.empty=ei vielä tallennettuja emotesettejä
 sets.head=tallennetut emotesetit · {n}
 sets.starred={name} sai tähden
 sets.unstarred={name} menetti tähtensä
+devsync.marked={n} kuiskausta merkitty luetuiksi
+devsync.none=ei lukemattomia kuiskauksia
+devsync.only_whispers=U toimii kuiskausvälilehdellä
+keys.whispersread=kuiskausvälilehdellä: U merkitsee kaikki kuiskaukset luetuiksi myös muilla laitteillasi
