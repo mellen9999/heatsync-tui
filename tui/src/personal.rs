@@ -6,7 +6,8 @@
 //! emote of the same name (the emote law) and only a pick the line shipped
 //! itself outranks it. it is drawn like any 7tv channel emote: an image where
 //! the terminal can show one, the word where it can't. `E` turns it off, and
-//! off holds nothing, listens to nothing and sends nothing to 7tv.
+//! off holds nothing and asks 7tv about no chatter. the same socket also hears
+//! the open rooms' own 7tv sets change live (see [`crate::emotesync::stv_edit`]).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -17,7 +18,8 @@ use heatsync_core::personal::{Ev, Personal};
 use heatsync_core::{Channel, Platform};
 
 use crate::app::{App, Feed};
-use crate::stv::{self, Job, Link, Note};
+use crate::stv::{self, Job, Link, Note, Want};
+use heatsync_core::stvlive::Delta;
 
 /// a login that found no id is asked again after this; one asked and never
 /// answered after the shorter wait.
@@ -106,7 +108,7 @@ pub(crate) struct Hub {
     store: Personal,
     link: Option<Link>,
     rooms: Rooms,
-    sent: Vec<u64>,
+    sent: Want,
 }
 
 impl Default for Hub {
@@ -121,7 +123,7 @@ impl Hub {
             store: Personal::new(on),
             link: None,
             rooms: Rooms::default(),
-            sent: Vec::new(),
+            sent: Want::default(),
         }
     }
 
@@ -133,9 +135,8 @@ impl Hub {
     pub(crate) fn set_on(&mut self, on: bool) {
         self.store.set_on(on);
         if !on {
-            self.link = None;
+            // the rooms' own sets are still heard: the next step sends the socket what is left
             self.rooms = Rooms::default();
-            self.sent.clear();
         }
     }
 
@@ -163,21 +164,26 @@ impl Hub {
         self.store.apply(ev).into_iter().collect()
     }
 
-    /// once per tick: take what the wire said, tell it which rooms to listen in
-    /// and which sets to read. the owners to repaint.
-    fn step(&mut self, logins: &[String], now: Instant) -> HashSet<u64> {
+    /// once per tick: take what the wire said, tell it which rooms and room sets to listen to and which
+    /// personal sets to read. the owners to repaint, and the rooms' set edits heard.
+    fn step(
+        &mut self,
+        logins: &[String],
+        sets: Vec<String>,
+        now: Instant,
+    ) -> (HashSet<u64>, Vec<(String, Delta)>) {
         let mut touched = HashSet::new();
-        if !self.on() {
-            return touched;
-        }
+        let mut edits = Vec::new();
+        let on = self.on();
+        let logins = if on { logins } else { &[] };
         if self.link.is_none() {
-            if logins.is_empty() {
-                return touched;
+            if logins.is_empty() && sets.is_empty() {
+                return (touched, edits);
             }
             self.link = Some(stv::spawn());
         }
         let Some(link) = &self.link else {
-            return touched;
+            return (touched, edits);
         };
         let mut got: Vec<Note> = Vec::new();
         while let Ok(n) = link.notes.try_recv() {
@@ -185,25 +191,32 @@ impl Hub {
         }
         for n in got {
             match n {
-                Note::Ev(ev) => touched.extend(self.apply(ev)),
-                Note::Room(login, id) => self.rooms.learn(login, id, now),
+                Note::Ev(ev) if on => touched.extend(self.apply(ev)),
+                Note::Room(login, id) if on => self.rooms.learn(login, id, now),
+                Note::Edit(set, d) => edits.push((set, d)),
+                Note::Ev(_) | Note::Room(..) => {}
             }
         }
         let Some(link) = &self.link else {
-            return touched;
+            return (touched, edits);
         };
         for login in self.rooms.wanted(logins, now) {
             link.job(Job::Room(login));
         }
-        let ids = self.rooms.ids();
-        if ids != self.sent {
-            link.rooms(ids.clone());
-            self.sent = ids;
+        let want = Want {
+            rooms: self.rooms.ids(),
+            sets,
+        };
+        if want != self.sent {
+            link.want(want.clone());
+            self.sent = want;
         }
-        for set in self.store.take_wanted() {
-            link.job(Job::Set(set));
+        if on {
+            for set in self.store.take_wanted() {
+                link.job(Job::Set(set));
+            }
         }
-        touched
+        (touched, edits)
     }
 
     /// lines already on screen from `owners`: add what they own now.
@@ -238,10 +251,14 @@ pub(crate) fn pump(app: &mut App) {
         return;
     }
     let logins = open_logins(&app.channels);
-    let touched = app.personal.step(&logins, Instant::now());
+    let sets = app.refresh.stv_sets();
+    let (touched, edits) = app.personal.step(&logins, sets, Instant::now());
     // the focused tab's tick sweep fetches the pictures of what changed
     if !touched.is_empty() {
         app.personal.rescan(&mut app.channels, &touched);
+    }
+    for (set, d) in edits {
+        crate::emotesync::stv_edit(app, &set, &d);
     }
 }
 
@@ -349,7 +366,9 @@ mod tests {
             "Kek"
         ));
         assert!(
-            hub.step(&["xqc".into()], Instant::now()).is_empty(),
+            hub.step(&["xqc".into()], Vec::new(), Instant::now())
+                .0
+                .is_empty(),
             "off never starts a thread"
         );
         assert!(hub.link.is_none());

@@ -73,7 +73,7 @@ pub fn event(kind: &str, body: &Value) -> Option<Ev> {
 
 /// one emote row of a set. 7tv's zero-width is flag bit 1 on the emote or bit
 /// 256 on its data.
-fn emote_of(v: &Value) -> Option<Emote> {
+pub(crate) fn emote_of(v: &Value) -> Option<Emote> {
     let id = v.get("id")?.as_str().filter(|i| valid_id(i))?;
     let name = v.get("name")?.as_str()?;
     // 7tv's own flag: a hidden pick, its word plain text (heatsync's flags are asked next, in the reader)

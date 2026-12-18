@@ -30,7 +30,7 @@ pub(crate) fn of(m: &Message, pinged: bool) -> Option<Fill> {
     if let Some(n) = &m.note {
         use NoteKind as K;
         return match n.kind {
-            K::Live | K::Offline | K::Category | K::Hype => Some(Fill::Olive),
+            K::Live | K::Offline | K::Category | K::Hype | K::Emotes => Some(Fill::Olive),
             K::Raid | K::Ritual => Some(Fill::Purple),
             K::Sub | K::Gift | K::Cheer | K::Streak | K::Milestone | K::Charity => Some(Fill::Navy),
             K::ModAnniv => Some(Fill::Green),

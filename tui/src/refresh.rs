@@ -17,6 +17,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use heatsync_core::emote::{Emote, EmoteSet};
+use heatsync_core::stvlive::{Change, Delta};
 use heatsync_core::Platform;
 
 /// (platform, lowercased channel): the unit that is fetched.
@@ -39,6 +40,11 @@ pub const LEARN_CAP: usize = 256;
 const OWNER_COOLDOWN: Duration = Duration::from_secs(10);
 /// fetches in flight at once.
 const MAX_INFLIGHT: usize = 4;
+/// a live 7tv edit is laid over the room's read this long: heatsync's copy of a room's set is up to an
+/// hour old (its CHANNEL_EMOTE_TTL_MS), and an edit on top of a copy that already has it changes nothing.
+const LIVE_KEEP: Duration = Duration::from_secs(65 * 60);
+/// live edits kept per room.
+const LIVE_CAP: usize = 100;
 
 pub fn key(platform: Platform, name: &str) -> Key {
     // a youtube room is named by its channel id, which is case-sensitive
@@ -98,6 +104,8 @@ pub struct State {
     /// own line) and teaches nothing, so no chatter can remap a name or push
     /// these out.
     mine: HashMap<Key, Vec<Emote>>,
+    /// the live 7tv edits heard for a room, oldest first, laid over its read (see [`LIVE_KEEP`]).
+    live: HashMap<Key, Vec<(Instant, Delta)>>,
     tx: Sender<(Key, Outcome)>,
     rx: Receiver<(Key, Outcome)>,
     /// the socket dropped since the last time it was up.
@@ -117,6 +125,7 @@ impl State {
         State {
             entries: HashMap::new(),
             mine: HashMap::new(),
+            live: HashMap::new(),
             tx,
             rx,
             was_down: false,
@@ -192,9 +201,58 @@ impl State {
     /// a kick emote only fills a name the set leaves open. this is also what a
     /// kick send may write as tokens.
     pub fn room_set(&self, k: &Key) -> EmoteSet {
-        let mut out = self.set(k).cloned().unwrap_or_default();
+        let mut out = self.live_set(k).unwrap_or_default();
         if let Some(l) = self.mine.get(k) {
             out.merge(EmoteSet::from_list(l.iter().cloned()));
+        }
+        out
+    }
+
+    /// the room's set as last fetched with the live 7tv edits heard since laid over it.
+    fn live_set(&self, k: &Key) -> Option<EmoteSet> {
+        let mut out = self.set(k)?.clone();
+        for (_, d) in self.live.get(k).into_iter().flatten() {
+            if let Some((next, _)) = out.stv_edited(d) {
+                out = next;
+            }
+        }
+        Some(out)
+    }
+
+    /// the open rooms' own 7tv set ids, once each, at most what the socket listens to.
+    pub fn stv_sets(&self) -> Vec<String> {
+        let mut v: Vec<String> = self
+            .entries
+            .values()
+            .filter_map(|e| e.set.as_ref()?.stv().map(str::to_string))
+            .collect();
+        v.sort_unstable();
+        v.dedup();
+        v.truncate(crate::stv::MAX_SETS);
+        v
+    }
+
+    /// a live edit of 7tv set `set`: kept for each open room that is that set, and what each room says
+    /// of it. a room it changes nothing in (heard twice) says nothing and keeps nothing.
+    pub fn stv_edit(&mut self, set: &str, d: &Delta, now: Instant) -> Vec<(Key, Vec<Change>)> {
+        let keys: Vec<Key> = self
+            .entries
+            .iter()
+            .filter(|(_, e)| e.set.as_ref().and_then(EmoteSet::stv) == Some(set))
+            .map(|(k, _)| k.clone())
+            .collect();
+        let mut out = Vec::new();
+        for k in keys {
+            let Some((_, said)) = self.live_set(&k).and_then(|s| s.stv_edited(d)) else {
+                continue;
+            };
+            let list = self.live.entry(k.clone()).or_default();
+            list.retain(|(t, _)| now.duration_since(*t) < LIVE_KEEP);
+            list.push((now, d.clone()));
+            if list.len() > LIVE_CAP {
+                list.remove(0);
+            }
+            out.push((k, said));
         }
         out
     }
@@ -313,6 +371,7 @@ impl State {
     pub fn register(&mut self, open: &[Key], now: Instant) {
         let open_set: HashSet<&Key> = open.iter().collect();
         self.entries.retain(|k, _| open_set.contains(k));
+        self.live.retain(|k, _| open_set.contains(k));
         self.mine.retain(|k, _| open_set.contains(k));
         for k in open {
             if !self.entries.contains_key(k) {

@@ -218,6 +218,16 @@ pub struct EmoteSetResponse {
     /// with when that copy was last fresh (ISO). absent when all are fresh.
     #[serde(default, rename = "lastFresh")]
     pub last_fresh: std::collections::BTreeMap<String, String>,
+    /// the room's 7tv emote set id: what its live edits are heard by. absent on a degraded answer.
+    #[serde(default, rename = "seventvEmoteSetId", deserialize_with = "any_str")]
+    pub seventv_set: Option<String>,
+}
+
+/// a field read as text when it is text, and as nothing when it is anything else: one odd field never
+/// fails a whole answer.
+fn any_str<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(v.as_str().map(str::to_string))
 }
 
 /// a degraded answer never removes what a room already holds: per provider
@@ -255,6 +265,8 @@ pub struct EmoteSet {
     /// the room without the owner's own uploads, built the first time a draw asks with "show heatsync
     /// emotes" off (see [`set_inventory`]); emptied by anything that changes the room.
     bare: std::sync::OnceLock<Room<Emote>>,
+    /// the room's 7tv emote set id (see [`EmoteSet::stv`]).
+    stv: Option<Arc<str>>,
 }
 
 impl Default for EmoteSet {
@@ -273,6 +285,7 @@ impl Default for EmoteSet {
             channel: Vec::new(),
             native: Arc::from(Vec::new()),
             bare: std::sync::OnceLock::new(),
+            stv: None,
         }
     }
 }
@@ -386,25 +399,17 @@ impl EmoteSet {
     /// theirs); the channel route's rows rank by source.
     pub fn from_parts(owner: Vec<Emote>, channel: Vec<Emote>) -> EmoteSet {
         let given = owner.clone();
-        let mut owner = owner;
-        let mut rest = Vec::new();
-        for e in channel {
-            // a stray non-third-party row on the channel route is the owner tier too
-            if is_channel_source(&e) {
-                rest.push(e)
-            } else {
-                owner.push(e)
-            }
-        }
-        EmoteSet::build(owner, rest, Some(given))
+        EmoteSet::build(owner, channel, Some(given))
     }
 
     fn build(owner: Vec<Emote>, channel: Vec<Emote>, given: Option<Vec<Emote>>) -> EmoteSet {
-        let (mut third, mut native) = (Vec::new(), Vec::new());
+        let (mut owner, mut third, mut native) = (owner, Vec::new(), Vec::new());
         for e in &channel {
             match e.provider.as_str() {
                 "ffz" | "7tv" | "bttv" => third.push(e.clone()),
-                _ => native.push(e.clone()),
+                _ if is_channel_source(e) => native.push(e.clone()),
+                // a stray non-third-party row on the channel route is the owner tier too
+                _ => owner.push(e.clone()),
             }
         }
         let lists = RoomLists {
@@ -419,7 +424,40 @@ impl EmoteSet {
             channel,
             native: Arc::from(Vec::new()),
             bare: std::sync::OnceLock::new(),
+            stv: None,
         }
+    }
+
+    /// the room's 7tv emote set id, as heatsync's channel route named it (`seventvEmoteSetId`): what its live
+    /// edits are heard by. None for a set it did not name.
+    pub fn stv(&self) -> Option<&str> {
+        self.stv.as_deref()
+    }
+
+    /// name the room's 7tv set (a checked id only).
+    pub fn set_stv(&mut self, id: Option<&str>) {
+        self.stv = id.filter(|i| crate::entitle::valid_id(i)).map(Arc::from);
+    }
+
+    /// the room with a live 7tv edit made (see [`crate::stvlive`]), and what the room says of it, read from
+    /// the set before. None when the edit changes nothing here (heard twice, or not this room's emotes).
+    pub fn stv_edited(
+        &self,
+        d: &crate::stvlive::Delta,
+    ) -> Option<(EmoteSet, Vec<crate::stvlive::Change>)> {
+        let said = crate::stvlive::changes(&self.channel, d);
+        let mut channel = self.channel.clone();
+        if !crate::stvlive::apply(&mut channel, d) {
+            return None;
+        }
+        let mut out = EmoteSet::build(self.owner.clone(), channel, Some(self.owner.clone()));
+        out.globals = self.globals.clone();
+        out.native = self.native.clone();
+        out.stv = self.stv.clone();
+        out.room.platform = self.room.platform;
+        out.room.channel = self.room.channel.clone();
+        out.room.loaded = self.room.loaded;
+        Some((out, said))
     }
 
     /// the room a word reads: whole, or without the owner's own uploads while "show heatsync emotes" is off.
@@ -1924,6 +1962,54 @@ mod tests {
         assert_eq!(kinds(true), [true, true, true]);
         // the setting itself starts off
         assert!(!fold_on());
+    }
+
+    #[test]
+    fn a_live_7tv_edit_rebuilds_the_room_by_the_law_and_keeps_its_set_id() {
+        let resp: EmoteSetResponse =
+            serde_json::from_str(r#"{"emotes":[],"seventvEmoteSetId":"01SET"}"#).unwrap();
+        assert_eq!(resp.seventv_set.as_deref(), Some("01SET"));
+        let odd: EmoteSetResponse =
+            serde_json::from_str(r#"{"emotes":[],"seventvEmoteSetId":7}"#).unwrap();
+        assert!(
+            odd.seventv_set.is_none(),
+            "an odd field never fails the answer"
+        );
+        let stv = |name: &str, id: &str| Emote {
+            id: id.into(),
+            ..e(name)
+        };
+        let bttv = Emote {
+            provider: "bttv".into(),
+            ..e("Pog")
+        };
+        let stray = Emote {
+            provider: "heatsync".into(),
+            ..e("Stray")
+        };
+        let mut room = EmoteSet::from_parts(Vec::new(), vec![bttv, stv("Old", "S1"), stray]);
+        room.set_stv(Some("01SET"));
+        let d = crate::stvlive::Delta {
+            add: vec![stv("Pog", "S2")],
+            remove: vec!["S1".into()],
+            ..Default::default()
+        };
+        let (next, said) = room.stv_edited(&d).unwrap();
+        assert_eq!(said.len(), 2);
+        assert_eq!(
+            next.get("Pog").unwrap().provider,
+            "7tv",
+            "7tv outranks bttv, as the law says"
+        );
+        assert!(next.get("Old").is_none());
+        assert!(
+            next.get("Stray").is_some(),
+            "a stray row stays the owner tier"
+        );
+        assert_eq!(next.stv(), Some("01SET"));
+        assert!(next.stv_edited(&d).is_none(), "heard twice changes nothing");
+        room.set_stv(Some("../x"));
+        assert!(room.stv().is_none());
     }
 
     #[test]

@@ -1,11 +1,14 @@
-//! 7tv personal emotes, the wire side. one websocket to 7tv's event api,
-//! opened only while personal emotes are on and a twitch tab is open: it hears
+//! 7tv's event api, the wire side. one websocket, opened only while there is
+//! something to hear: `emote_set.update` for each open room's own 7tv set
+//! (an emote added, taken out or renamed, live), and with personal emotes on
 //! `entitlement.create|delete` for each open twitch room (which chatters there
-//! own a personal set). the sets themselves are read by id with plain http on
-//! a second thread. what goes out is a twitch room id and a set id, never a
+//! own a personal set). personal sets are read by id with plain http on a
+//! second thread, and so is heatsync's flag check of a live-added emote. what
+//! goes out is a room's set id, a twitch room id and a set id, never a
 //! chatter's id and never yours. every frame is hostile input: sizes capped,
 //! ids checked (`heatsync_core::entitle`), subscriptions bounded.
-//! the app side (what draws, what is kept) is [`crate::personal`].
+//! the app side is [`crate::personal`] (personal sets) and
+//! [`crate::emotesync::stv_edit`] (a room's set).
 
 use std::collections::HashSet;
 use std::io::ErrorKind;
@@ -17,6 +20,7 @@ use heatsync_core::cw;
 use heatsync_core::emote::Emote;
 use heatsync_core::entitle;
 use heatsync_core::personal::Ev;
+use heatsync_core::stvlive::{self, Delta};
 use serde_json::{json, Value};
 use tungstenite::protocol::WebSocketConfig;
 use tungstenite::Message as WsMsg;
@@ -33,6 +37,8 @@ const MAX_FRAME: usize = 256 << 10;
 const MAX_BODY: u64 = 1 << 20;
 /// twitch rooms listened to (two subscriptions each), whatever 7tv allows.
 pub(crate) const MAX_ROOMS: usize = 40;
+/// rooms' own 7tv sets listened to (one subscription each), whatever 7tv allows.
+pub(crate) const MAX_SETS: usize = 40;
 /// the hello names a heartbeat (45s); three missed and the socket is a zombie.
 const DEFAULT_BEAT: Duration = Duration::from_secs(45);
 const MAX_BACKOFF: Duration = Duration::from_secs(60);
@@ -42,24 +48,41 @@ pub(crate) enum Note {
     Ev(Ev),
     /// a twitch login's room id, or None when it could not be found.
     Room(String, Option<u64>),
+    /// a room's 7tv set changed: its id and the edit, what heatsync flags already taken out of the adds.
+    Edit(String, Delta),
 }
 
 /// what the app asks the reading thread for.
 pub(crate) enum Job {
     Set(Box<str>),
     Room(String),
+    /// a heard edit, its adds to be checked against heatsync's flags before the app sees them.
+    Edit(String, Delta),
+}
+
+/// what the socket listens to: twitch room ids (personal sets) and rooms' own 7tv set ids.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Want {
+    pub(crate) rooms: Vec<u64>,
+    pub(crate) sets: Vec<String>,
+}
+
+impl Want {
+    fn is_empty(&self) -> bool {
+        self.rooms.is_empty() && self.sets.is_empty()
+    }
 }
 
 /// both threads. dropping it ends them.
 pub(crate) struct Link {
-    rooms: Sender<Vec<u64>>,
+    wants: Sender<Want>,
     jobs: Sender<Job>,
     pub(crate) notes: Receiver<Note>,
 }
 
 impl Link {
-    pub(crate) fn rooms(&self, ids: Vec<u64>) {
-        let _ = self.rooms.send(ids);
+    pub(crate) fn want(&self, w: Want) {
+        let _ = self.wants.send(w);
     }
 
     pub(crate) fn job(&self, job: Job) {
@@ -69,12 +92,12 @@ impl Link {
 
 pub(crate) fn spawn() -> Link {
     let (note_tx, notes) = mpsc::channel();
-    let (rooms, room_rx) = mpsc::channel();
+    let (wants, want_rx) = mpsc::channel();
     let (jobs, job_rx) = mpsc::channel();
-    let tx = note_tx.clone();
-    thread::spawn(move || listen(room_rx, tx));
+    let (tx, edits) = (note_tx.clone(), jobs.clone());
+    thread::spawn(move || listen(want_rx, tx, edits));
     thread::spawn(move || read(job_rx, note_tx));
-    Link { rooms, jobs, notes }
+    Link { wants, jobs, notes }
 }
 
 // ---- the pure half ---------------------------------------------------------
@@ -85,45 +108,72 @@ fn frame(op: u8, kind: &str, room: u64) -> String {
     .to_string()
 }
 
-/// the rooms we hold subscriptions for, and the frames that change them. nothing
+fn set_frame(op: u8, set: &str) -> String {
+    json!({"op": op, "d": {"type": "emote_set.update", "condition": {"object_id": set}}})
+        .to_string()
+}
+
+/// what we hold subscriptions for, and the frames that change them. nothing
 /// is sent before the hello (it names how many this socket may hold).
 #[derive(Default)]
 struct Subs {
     live: HashSet<u64>,
-    want: Vec<u64>,
+    live_sets: HashSet<String>,
+    want: Want,
     ready: bool,
     /// subscriptions the hello allows.
     limit: usize,
 }
 
 impl Subs {
-    fn rooms(&self) -> Vec<u64> {
-        let fit = (self.limit / 2).min(MAX_ROOMS);
-        self.want.iter().copied().take(fit).collect()
+    /// the rooms' own sets first (one each: every viewer's emotes), then the twitch rooms in what is left
+    /// (two each).
+    fn fit(&self) -> (Vec<String>, Vec<u64>) {
+        let sets: Vec<String> = self
+            .want
+            .sets
+            .iter()
+            .take(self.limit.min(MAX_SETS))
+            .cloned()
+            .collect();
+        let fit = ((self.limit - sets.len()) / 2).min(MAX_ROOMS);
+        (sets, self.want.rooms.iter().copied().take(fit).collect())
     }
 
     fn sync(&mut self) -> Vec<String> {
         if !self.ready {
             return Vec::new();
         }
-        let now: HashSet<u64> = self.rooms().into_iter().collect();
+        let (sets, rooms) = self.fit();
+        let now: HashSet<u64> = rooms.into_iter().collect();
+        let now_sets: HashSet<String> = sets.into_iter().collect();
         let mut out = Vec::new();
         for &r in self.live.difference(&now) {
             out.push(frame(36, "entitlement.create", r));
             out.push(frame(36, "entitlement.delete", r));
         }
+        for s in self.live_sets.difference(&now_sets) {
+            out.push(set_frame(36, s));
+        }
         for &r in now.difference(&self.live) {
             out.push(frame(35, "entitlement.create", r));
             out.push(frame(35, "entitlement.delete", r));
         }
+        for s in now_sets.difference(&self.live_sets) {
+            out.push(set_frame(35, s));
+        }
         self.live = now;
+        self.live_sets = now_sets;
         out
     }
 
-    fn want(&mut self, mut rooms: Vec<u64>) -> Vec<String> {
-        rooms.sort_unstable();
-        rooms.dedup();
-        self.want = rooms;
+    fn want(&mut self, mut w: Want) -> Vec<String> {
+        w.rooms.sort_unstable();
+        w.rooms.dedup();
+        w.sets.retain(|s| entitle::valid_id(s));
+        w.sets.sort_unstable();
+        w.sets.dedup();
+        self.want = w;
         self.sync()
     }
 
@@ -133,7 +183,9 @@ impl Subs {
             .and_then(|d| d.get("subscription_limit"))
             .and_then(Value::as_u64)
             .filter(|&n| n > 0)
-            .map_or(MAX_ROOMS * 2, |n| (n as usize).min(MAX_ROOMS * 2));
+            .map_or(MAX_ROOMS * 2 + MAX_SETS, |n| {
+                (n as usize).min(MAX_ROOMS * 2 + MAX_SETS)
+            });
         let beat = d
             .and_then(|d| d.get("heartbeat_interval"))
             .and_then(Value::as_u64)
@@ -143,14 +195,26 @@ impl Subs {
         self.limit = n;
         self.ready = true;
         self.live.clear();
+        self.live_sets.clear();
         (self.sync(), beat)
     }
 }
 
-/// one dispatch frame -> what it means for personal sets, if anything.
-fn dispatch(v: &Value) -> Option<Ev> {
+/// what one dispatch frame means, if anything.
+enum Heard {
+    Ev(Ev),
+    Edit(String, Delta),
+}
+
+/// one dispatch frame -> a personal set's owners, or a room set's edit.
+fn dispatch(v: &Value) -> Option<Heard> {
     let d = v.get("d")?;
-    entitle::event(d.get("type")?.as_str()?, d.get("body")?)
+    let (kind, body) = (d.get("type")?.as_str()?, d.get("body")?);
+    if kind == "emote_set.update" {
+        let (set, delta) = stvlive::parse(body)?;
+        return (!delta.is_empty()).then_some(Heard::Edit(set, delta));
+    }
+    entitle::event(kind, body).map(Heard::Ev)
 }
 
 // ---- the socket ------------------------------------------------------------
@@ -163,8 +227,8 @@ enum End {
     Dropped,
 }
 
-fn listen(rooms: Receiver<Vec<u64>>, out: Sender<Note>) {
-    let mut want: Vec<u64> = Vec::new();
+fn listen(rooms: Receiver<Want>, out: Sender<Note>, jobs: Sender<Job>) {
+    let mut want = Want::default();
     let mut backoff = Duration::from_secs(1);
     loop {
         // asleep until there is a room to listen in
@@ -175,7 +239,7 @@ fn listen(rooms: Receiver<Vec<u64>>, out: Sender<Note>) {
             }
         }
         let began = Instant::now();
-        match session(&mut want, &rooms, &out) {
+        match session(&mut want, &rooms, &out, &jobs) {
             End::Closed => return,
             End::Idle => backoff = Duration::from_secs(1),
             End::Dropped => {
@@ -201,7 +265,7 @@ fn listen(rooms: Receiver<Vec<u64>>, out: Sender<Note>) {
     }
 }
 
-fn session(want: &mut Vec<u64>, rooms: &Receiver<Vec<u64>>, out: &Sender<Note>) -> End {
+fn session(want: &mut Want, rooms: &Receiver<Want>, out: &Sender<Note>, jobs: &Sender<Job>) -> End {
     let cfg = WebSocketConfig::default()
         .max_message_size(Some(MAX_FRAME))
         .max_frame_size(Some(MAX_FRAME));
@@ -234,10 +298,13 @@ fn session(want: &mut Vec<u64>, rooms: &Receiver<Vec<u64>>, out: &Sender<Note>) 
                         }
                     }
                     Some(0) => {
-                        if let Some(ev) = dispatch(&v) {
-                            if out.send(Note::Ev(ev)).is_err() {
-                                return End::Closed;
-                            }
+                        let gone = match dispatch(&v) {
+                            Some(Heard::Ev(ev)) => out.send(Note::Ev(ev)).is_err(),
+                            Some(Heard::Edit(set, d)) => jobs.send(Job::Edit(set, d)).is_err(),
+                            None => false,
+                        };
+                        if gone {
+                            return End::Closed;
                         }
                     }
                     // the server asks us to reconnect, or ends the stream
@@ -300,6 +367,7 @@ fn read(jobs: Receiver<Job>, out: Sender<Note>) {
                 let id = http::twitch_user_id(&login);
                 Some(Note::Room(login, id))
             }
+            Job::Edit(set, d) => Some(Note::Edit(set, vetted(d))),
         };
         if let Some(n) = note {
             if out.send(n).is_err() {
@@ -329,6 +397,15 @@ fn set(id: &str) -> Option<Vec<Emote>> {
         Err(ureq::Error::StatusCode(404)) => Some(Vec::new()),
         Err(_) => None,
     }
+}
+
+/// a live edit with its adds checked the way a personal set is: what heatsync flags is not put in, and
+/// with no answer nothing is (the room's next read from heatsync brings them, already checked).
+fn vetted(mut d: Delta) -> Delta {
+    if !d.add.is_empty() {
+        d.add = clear(std::mem::take(&mut d.add)).unwrap_or_default();
+    }
+    d
 }
 
 /// the set minus what heatsync flags (`/api/emote-flags`, the one batched read of its scan and its
@@ -362,6 +439,13 @@ mod tests {
         v
     }
 
+    fn rooms(rooms: Vec<u64>) -> Want {
+        Want {
+            rooms,
+            sets: Vec::new(),
+        }
+    }
+
     fn op(n: u64, kind: &str, room: &str) -> (u64, String, String) {
         (n, kind.to_string(), room.to_string())
     }
@@ -369,7 +453,7 @@ mod tests {
     #[test]
     fn nothing_is_sent_before_the_hello_and_then_each_room_gets_two_subscriptions() {
         let mut s = Subs::default();
-        assert!(s.want(vec![10, 20]).is_empty());
+        assert!(s.want(rooms(vec![10, 20])).is_empty());
         let (frames, beat) = s.hello(Some(
             &json!({"heartbeat_interval": 30000, "subscription_limit": 100}),
         ));
@@ -392,9 +476,9 @@ mod tests {
     #[test]
     fn a_room_change_sends_only_the_difference() {
         let mut s = Subs::default();
-        s.want(vec![10, 20]);
+        s.want(rooms(vec![10, 20]));
         s.hello(None);
-        let f = s.want(vec![20, 30]);
+        let f = s.want(rooms(vec![20, 30]));
         assert_eq!(
             sent(&f),
             [
@@ -404,24 +488,27 @@ mod tests {
                 op(36, "entitlement.delete", "10"),
             ]
         );
-        assert!(s.want(vec![20, 30]).is_empty(), "same rooms, nothing sent");
-        let f = s.want(Vec::new());
+        assert!(
+            s.want(rooms(vec![20, 30])).is_empty(),
+            "same rooms, nothing sent"
+        );
+        let f = s.want(rooms(Vec::new()));
         assert_eq!(f.len(), 4, "every room let go");
     }
 
     #[test]
     fn rooms_are_bounded_by_our_cap_and_by_what_the_hello_allows() {
         let mut s = Subs::default();
-        s.want((1..=100).collect());
+        s.want(rooms((1..=100).collect()));
         let (f, _) = s.hello(None);
         assert_eq!(f.len(), MAX_ROOMS * 2);
         let mut s = Subs::default();
-        s.want((1..=100).collect());
+        s.want(rooms((1..=100).collect()));
         let (f, _) = s.hello(Some(&json!({"subscription_limit": 6})));
         assert_eq!(f.len(), 6, "three rooms, two each");
         // a hostile limit or beat is clamped, never trusted
         let mut s = Subs::default();
-        s.want(vec![1]);
+        s.want(rooms(vec![1]));
         let (f, beat) = s.hello(Some(
             &json!({"subscription_limit": 1e9, "heartbeat_interval": 1}),
         ));
@@ -432,7 +519,7 @@ mod tests {
     #[test]
     fn a_reconnect_subscribes_afresh() {
         let mut s = Subs::default();
-        s.want(vec![10]);
+        s.want(rooms(vec![10]));
         s.hello(None);
         // the socket died: a new hello on the same state starts from nothing
         let (f, _) = s.hello(None);
@@ -444,7 +531,7 @@ mod tests {
         let body = json!({"op": 0, "d": {"type": "entitlement.create", "body": {"id": "0", "kind": 5,
             "object": {"kind": "EMOTE_SET", "ref_id": "SET1", "user": {"connections": [
                 {"platform": "TWITCH", "id": "555"}]}}}}});
-        assert!(matches!(dispatch(&body), Some(Ev::Grant { .. })));
+        assert!(matches!(dispatch(&body), Some(Heard::Ev(Ev::Grant { .. }))));
         let paint = json!({"op": 0, "d": {"type": "entitlement.create", "body": {"object": {"kind": "PAINT"}}}});
         assert!(dispatch(&paint).is_none());
         assert!(dispatch(&json!({"op": 0})).is_none());
@@ -452,5 +539,53 @@ mod tests {
         assert!(
             dispatch(&json!({"op": 0, "d": {"type": "emote_set.update", "body": {}}})).is_none()
         );
+        // a room set's edit is heard; one that changes nothing is not
+        let edit = json!({"op": 0, "d": {"type": "emote_set.update", "body": {"id": "01SET",
+            "pulled": [{"key": "emotes", "old_value": {"id": "01EMOTE", "name": "Pog"}}]}}});
+        assert!(
+            matches!(dispatch(&edit), Some(Heard::Edit(s, d)) if s == "01SET" && d.remove == ["01EMOTE"])
+        );
+        let empty = json!({"op": 0, "d": {"type": "emote_set.update", "body": {"id": "01SET"}}});
+        assert!(dispatch(&empty).is_none());
+    }
+
+    #[test]
+    fn a_rooms_set_is_one_subscription_by_its_id_and_comes_before_the_rooms() {
+        let mut s = Subs::default();
+        s.want(Want {
+            rooms: vec![10],
+            sets: vec!["01SETB".into(), "01SETA".into(), "../bad".into()],
+        });
+        let (f, _) = s.hello(Some(&json!({"subscription_limit": 3})));
+        let kinds: Vec<(u64, String, String)> = f
+            .iter()
+            .map(|f| {
+                let v: Value = serde_json::from_str(f).unwrap();
+                let c = &v["d"]["condition"];
+                let id = c["object_id"].as_str().or(c["id"].as_str()).unwrap();
+                (
+                    v["op"].as_u64().unwrap(),
+                    v["d"]["type"].as_str().unwrap().into(),
+                    id.into(),
+                )
+            })
+            .collect();
+        let mut kinds = kinds;
+        kinds.sort();
+        assert_eq!(
+            kinds,
+            [
+                op(35, "emote_set.update", "01SETA"),
+                op(35, "emote_set.update", "01SETB"),
+            ],
+            "two sets fill three slots: no room fits its two, a bad id is never sent"
+        );
+        // a set let go is one unsubscribe
+        let f = s.want(Want {
+            rooms: Vec::new(),
+            sets: vec!["01SETA".into()],
+        });
+        assert_eq!(f.len(), 1);
+        assert!(f[0].contains("\"op\":36") && f[0].contains("01SETB"));
     }
 }

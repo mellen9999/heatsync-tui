@@ -217,7 +217,10 @@ pub fn emote_set(channel: &str, platform: Platform) -> Option<EmoteSet> {
     if chan.is_none() && owner.is_empty() {
         return None;
     }
-    Some(EmoteSet::from_parts(owner, chan.unwrap_or_default()))
+    let (chan, stv) = chan.unwrap_or_default();
+    let mut set = EmoteSet::from_parts(owner, chan);
+    set.set_stv(stv.as_deref());
+    Some(set)
 }
 
 /// re-read a channel's set for the refresh timer: the channel route is asked
@@ -285,15 +288,16 @@ fn settle(
                 .map(|(p, t)| (clean(p, 8), clean(t, 25)))
                 .collect();
             let all = heatsync_core::emote::degraded_merge(b.emotes, held);
-            Step::Done(Box::new(Outcome::Partial(
-                EmoteSet::from_parts(o, all),
-                kept,
-            )))
+            let mut set = EmoteSet::from_parts(o, all);
+            // a degraded answer names no 7tv set: the room's live edits stay heard by the one it held
+            set.set_stv(b.seventv_set.as_deref().or_else(|| held?.stv()));
+            Step::Done(Box::new(Outcome::Partial(set, kept)))
         }
-        (Chan::Body(b, tag), Some(o)) => Step::Done(Box::new(Outcome::Changed(
-            EmoteSet::from_parts(o, b.emotes),
-            tag,
-        ))),
+        (Chan::Body(b, tag), Some(o)) => {
+            let mut set = EmoteSet::from_parts(o, b.emotes);
+            set.set_stv(b.seventv_set.as_deref());
+            Step::Done(Box::new(Outcome::Changed(set, tag)))
+        }
     }
 }
 
@@ -334,7 +338,10 @@ fn channel_answer(channel: &str, platform: Platform, etag: Option<&str>) -> Chan
     }
 }
 
-fn channel_emotes(channel: &str, platform: Platform) -> Option<Vec<heatsync_core::emote::Emote>> {
+fn channel_emotes(
+    channel: &str,
+    platform: Platform,
+) -> Option<(Vec<heatsync_core::emote::Emote>, Option<String>)> {
     if !plain_channel(channel) {
         return None;
     }
@@ -343,7 +350,7 @@ fn channel_emotes(channel: &str, platform: Platform) -> Option<Vec<heatsync_core
         platform_q(platform)
     );
     let resp: EmoteSetResponse = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
-    Some(resp.emotes)
+    Some((resp.emotes, resp.seventv_set))
 }
 
 /// `/api/emotes/user/<channel>?platform=` — the same login is a different

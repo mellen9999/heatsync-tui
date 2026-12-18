@@ -161,6 +161,67 @@ fn pump_youtube_ids(app: &mut App, now: Instant) {
     }
 }
 
+/// a room's 7tv set changed live: every tab on that room draws by the edited set at once, and the room says
+/// who added, took out or renamed which emote (an olive stream row, the site's seventv-events.js rows).
+/// an edit heard twice, or one for a room not open, does nothing.
+pub(crate) fn stv_edit(app: &mut App, set: &str, d: &heatsync_core::stvlive::Delta) {
+    let now = Instant::now();
+    let hit = app.refresh.stv_edit(set, d, now);
+    if hit.is_empty() {
+        return;
+    }
+    let at = crate::clock::now_secs();
+    for (key, said) in hit {
+        swap_in(app, &key);
+        for c in &said {
+            let m = stv_row(key.0, &d.actor, c, at);
+            for i in 0..app.channels.len() {
+                if keys_of(&app.channels[i], &app.refresh).contains(&key) {
+                    app.channels[i].insert_by_ts(m.clone());
+                }
+            }
+        }
+    }
+    prefetch_focused(app);
+}
+
+/// one live 7tv change as its row: the editor's name, then what they did.
+fn stv_row(
+    platform: Platform,
+    who: &str,
+    c: &heatsync_core::stvlive::Change,
+    at: u64,
+) -> heatsync_core::Message {
+    use heatsync_core::stvlive::Change;
+    let what = match c {
+        Change::Added(n) => trf("stvlive.added", &[("name", n)]),
+        Change::Removed(n) => trf("stvlive.removed", &[("name", n)]),
+        Change::Renamed(from, to) => trf("stvlive.renamed", &[("from", from), ("to", to)]),
+    };
+    heatsync_core::Message {
+        platform,
+        user: who.to_string(),
+        text: String::new(),
+        color: None,
+        badges: Vec::new(),
+        reply_to: None,
+        id: None,
+        gone: None,
+        note: Some(heatsync_core::Note {
+            kind: heatsync_core::NoteKind::Emotes,
+            what,
+        }),
+        emotes: None,
+        tags: Vec::new(),
+        extra: heatsync_core::Extra {
+            ts: at,
+            ..Default::default()
+        },
+        uid: None,
+        heat: 0.0,
+    }
+}
+
 /// replace the set of every tab that draws from `key` with one rebuilt from its
 /// sources' latest sets + the globals.
 fn swap_in(app: &mut App, key: &Key) -> bool {
@@ -609,6 +670,80 @@ mod tests {
                 .map(|e| e.url.as_str()),
             Some("kick-pog")
         );
+    }
+
+    #[test]
+    fn a_live_7tv_edit_redraws_the_rooms_tabs_and_says_who_did_what() {
+        use heatsync_core::stvlive::Delta;
+        let stv = |name: &str, id: &str| Emote {
+            name: name.into(),
+            url: format!("https://cdn.7tv.app/emote/{id}/1x.webp"),
+            provider: "7tv".into(),
+            id: id.into(),
+            animated: false,
+            zero_width: false,
+            global: false,
+            kind: Default::default(),
+            season: None,
+            pop: 0,
+        };
+        let mut a = crate::special::tests::app();
+        a.channels = vec![
+            Channel::new("xqc", Platform::Twitch, 50),
+            Channel::new("other", Platform::Twitch, 50),
+        ];
+        a.emotes = vec![EmoteSet::new().into(), EmoteSet::new().into()];
+        let (k, other) = (
+            refresh::key(Platform::Twitch, "xqc"),
+            refresh::key(Platform::Twitch, "other"),
+        );
+        let mut set = EmoteSet::from_parts(Vec::new(), vec![stv("Old", "01OLD")]);
+        set.set_stv(Some("01SET"));
+        let now = Instant::now();
+        a.refresh.register(&[k.clone(), other.clone()], now);
+        a.refresh.seed(k.clone(), &set, now);
+        a.refresh.seed(other, &room("x"), now);
+        assert_eq!(
+            a.refresh.stv_sets(),
+            ["01SET"],
+            "the socket hears the room's set"
+        );
+        let d = Delta {
+            add: vec![stv("Pog", "01POG")],
+            remove: vec!["01OLD".into()],
+            rename: Vec::new(),
+            actor: "ModOne".into(),
+        };
+        stv_edit(&mut a, "01SET", &d);
+        assert!(a.emotes[0].get("Pog").is_some() && a.emotes[0].get("Old").is_none());
+        let said: Vec<(String, String)> = a.channels[0]
+            .messages
+            .iter()
+            .map(|m| (m.user.clone(), m.note.as_ref().unwrap().what.clone()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("ModOne".to_string(), "removed 7tv emote Old".to_string()),
+                ("ModOne".to_string(), "added 7tv emote Pog".to_string()),
+            ]
+        );
+        assert!(a.channels[0]
+            .messages
+            .iter()
+            .all(|m| m.note.as_ref().unwrap().kind == heatsync_core::NoteKind::Emotes));
+        assert!(
+            a.channels[1].messages.is_empty(),
+            "another room says nothing"
+        );
+        // heard twice: nothing more said
+        stv_edit(&mut a, "01SET", &d);
+        assert_eq!(a.channels[0].messages.len(), 2);
+        // heatsync's copy is up to an hour old: a read without the edit keeps it laid over
+        a.refresh
+            .apply(k.clone(), refresh::Outcome::Changed(set.clone(), None), now);
+        assert!(a.refresh.room_set(&k).get("Pog").is_some());
+        assert_eq!(a.refresh.room_set(&k).stv(), Some("01SET"));
     }
 
     const UC: &str = "UCaB3_-xyzABC01234567890";

@@ -82,6 +82,7 @@ pub mod shortcode;
 pub mod slash;
 pub mod social;
 pub mod streamev;
+pub mod stvlive;
 pub mod subemotes;
 pub mod tablegs;
 pub mod tabsets;
@@ -398,6 +399,8 @@ pub enum NoteKind {
     Ritual,
     /// room mode change: slow, emote-only, followers-only, sub-only.
     Mode,
+    /// the room's 7tv emotes changed live: added, removed, renamed.
+    Emotes,
 }
 
 /// an announcement's color, mapped onto the ansi palette: twitch's PRIMARY is

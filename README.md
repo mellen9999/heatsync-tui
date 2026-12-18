@@ -195,7 +195,7 @@ run it again any time to change the ticks. with an account login, sends go throu
 
 - reading chat needs no account.
 - no analytics, no telemetry. it talks to heatsync.org, the chat platforms (twitch's api only with a twitch login, for your emotes), the emote providers' image servers and 7tv's live feed.
-- 7tv's live feed is how a chatter's own 7tv emotes draw on their lines: with a twitch tab open it tells 7tv which twitch rooms are open, never who you are. `personal_emotes=off` (or `E` in the app) stops it.
+- 7tv's live feed: a room's 7tv emotes change the moment its editors change them (a line says who did what), and a chatter's own 7tv emotes draw on their lines. it tells 7tv which rooms are open, never who you are. `personal_emotes=off` (or `E` in the app) stops the second.
 - a line sent with a twitch or kick login files its emote picks with heatsync.org first (a hello, once a day, when it has none) and carries the answer on its end as a few characters that draw as nothing. that is how other heatsync apps draw your emotes. `share_emotes=off` stops both.
 - tab on a word asks heatsync.org which emotes carry it: that one word, with no login attached. nothing is asked while you type. `emote_search=off` (or `s` in the app) stops it, and tab then knows only the emotes already here.
 - with `holiday_emotes_first` on, in october and december, tab also asks heatsync.org for the season's own picture of the emote names the list shows: the season and those names, no login, never while you type. `holiday_emotes_first=off` (or `O` in the app) stops it.
