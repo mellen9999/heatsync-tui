@@ -132,6 +132,7 @@ mod tablabel;
 mod tablink;
 mod tablist;
 mod tabwin;
+mod tagact;
 #[cfg(test)]
 mod tagtests;
 mod talk;

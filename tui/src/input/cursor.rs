@@ -134,6 +134,11 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             }
         }
         KeyCode::Char('+' | 's' | 'S' | 'R' | '!' | 'Q') => {}
+        // a feed post's tag: follow it
+        KeyCode::Char('#') if !ctrl && k.kind != crossterm::event::KeyEventKind::Repeat => {
+            crate::tagact::key(app)
+        }
+        KeyCode::Char('#') => {}
         _ => {}
     }
     Flow::Continue

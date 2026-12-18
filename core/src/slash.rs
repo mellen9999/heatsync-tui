@@ -64,6 +64,8 @@ pub enum Cmd {
     },
     /// `/saved [more]` — the posts you saved, newest first (`more` = the next page).
     Saved(bool),
+    /// `/tags [follow|unfollow <tag>]` — the tags you follow, or follow / unfollow one.
+    Tags(TagCmd),
     /// `/quote <post> <words>` — post to the feed with another post quoted under it.
     Quote(String, String),
     /// `/react <post> <emote>` — react to a feed post with one of your emotes (again takes it back).
@@ -124,6 +126,14 @@ pub enum Len {
     /// this many seconds.
     For(u64),
     Forever,
+}
+
+/// `/tags`: the feed tags you follow, or follow / unfollow one (a lowercase name, no `#`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TagCmd {
+    List,
+    Follow(String),
+    Unfollow(String),
 }
 
 /// the word rules, as the desktop's `/rule` has them (the keyword kind of it).
@@ -458,6 +468,17 @@ pub fn parse(input: &str) -> Cmd {
             Some(a) if a.eq_ignore_ascii_case("more") => Cmd::Saved(true),
             Some(_) => Cmd::Usage(crate::i18n::tr("slash.usage_saved")),
         },
+        "tags" => {
+            let mut w = arg.unwrap_or_default().split_whitespace();
+            let (verb, tag) = (w.next(), w.next());
+            let tag = tag.and_then(crate::feedact::tag_name);
+            match (verb.map(str::to_ascii_lowercase).as_deref(), tag, w.next()) {
+                (None, _, _) => Cmd::Tags(TagCmd::List),
+                (Some("follow"), Some(t), None) => Cmd::Tags(TagCmd::Follow(t)),
+                (Some("unfollow"), Some(t), None) => Cmd::Tags(TagCmd::Unfollow(t)),
+                _ => Cmd::Usage(crate::i18n::tr("slash.usage_tags")),
+            }
+        }
         "quote" => {
             let (id, words) = arg
                 .and_then(|a| a.split_once(char::is_whitespace))
@@ -638,6 +659,23 @@ mod tests {
         );
         assert_eq!(parse("/saved"), Cmd::Saved(false));
         assert_eq!(parse("/saved More"), Cmd::Saved(true));
+        assert_eq!(parse("/tags"), Cmd::Tags(TagCmd::List));
+        assert_eq!(
+            parse("/tags follow #Linux"),
+            Cmd::Tags(TagCmd::Follow("linux".into()))
+        );
+        assert_eq!(
+            parse("/tags UNFOLLOW rust_lang"),
+            Cmd::Tags(TagCmd::Unfollow("rust_lang".into()))
+        );
+        for bad in [
+            "/tags follow",
+            "/tags follow a",
+            "/tags nope x",
+            "/tags follow x y",
+        ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
         assert!(matches!(parse("/saved all"), Cmd::Usage(_)));
         assert_eq!(
             parse("/quote k3x well said"),

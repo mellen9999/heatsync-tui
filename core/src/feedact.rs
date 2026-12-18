@@ -55,6 +55,96 @@ pub fn bookmark_path(id: &str) -> String {
 
 pub const REPORT_PATH: &str = "/api/cli/report";
 
+/// the tags you follow.
+pub const TAGS_PATH: &str = "/api/cli/tags/following";
+
+/// follow (POST) or unfollow (DELETE) one tag; `tag` is a `tag_name` (the route lowercases it, a path
+/// is no place for anything else).
+pub fn tag_follow_path(tag: &str) -> String {
+    format!("/api/cli/tags/{tag}/follow")
+}
+
+/// a tag as the route takes it: a leading `#` dropped, lowercase, a letter then 1 to 29 of letters,
+/// digits and `_`.
+pub fn tag_name(word: &str) -> Option<String> {
+    let t = word.trim().trim_start_matches('#').to_ascii_lowercase();
+    let mut b = t.bytes();
+    let ok = (2..=30).contains(&t.len())
+        && b.next().is_some_and(|c| c.is_ascii_lowercase())
+        && b.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_');
+    ok.then_some(t)
+}
+
+/// the `#tags` of a post's text, the way the site saves them (shared/message-tags.ts): links are cut
+/// out first, a `#` right after a letter, digit, `_` or `/` starts none, a tag is a letter and 1 to 29
+/// of letters, digits and `_` that no other letter follows. lowercase, each once, in order.
+pub fn post_tags(text: &str) -> Vec<String> {
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = ["https://", "http://"]
+        .iter()
+        .filter_map(|p| rest.find(p))
+        .min()
+    {
+        plain.push_str(&rest[..at]);
+        let end = rest[at..]
+            .find(char::is_whitespace)
+            .map_or(rest.len(), |e| at + e);
+        rest = &rest[end..];
+    }
+    plain.push_str(rest);
+    let chars: Vec<char> = plain.chars().collect();
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut out: Vec<String> = Vec::new();
+    for (i, c) in chars.iter().enumerate() {
+        if *c != '#' || (i > 0 && (word(chars[i - 1]) || chars[i - 1] == '/')) {
+            continue;
+        }
+        let run: Vec<char> = chars[i + 1..]
+            .iter()
+            .copied()
+            .take_while(|c| word(*c))
+            .collect();
+        if !run.first().is_some_and(char::is_ascii_alphabetic) {
+            continue;
+        }
+        // the longest name (2 to 30) that no letter follows; a name the cap cut short is followed by
+        // a word character, so it only stands when that one is a digit or `_`
+        let top = run.len().min(30);
+        let after = |n: usize| chars.get(i + 1 + n).copied();
+        let name = (2..=top)
+            .rev()
+            .find(|n| !after(*n).is_some_and(char::is_alphabetic));
+        if let Some(n) = name {
+            let t: String = run[..n].iter().collect::<String>().to_ascii_lowercase();
+            if !out.contains(&t) {
+                out.push(t);
+            }
+        }
+    }
+    out
+}
+
+/// the followed tags the list route answered: name and post count, in its order (newest follow first).
+pub fn tags_listed(v: &Value) -> Vec<(String, u64)> {
+    v.get("tags")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|t| {
+                    let n = t.get("name")?.as_str().and_then(tag_name)?;
+                    Some((n, t.get("post_count").and_then(Value::as_u64).unwrap_or(0)))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// the tag route's own 404 for a tag nobody has used (an older server's missing route says something else).
+pub fn tag_unknown(v: &Value) -> bool {
+    v.get("error").and_then(Value::as_str) == Some("Tag not found")
+}
+
 /// the one vote the route knows: an upvote.
 pub fn vote_body() -> Value {
     json!({"vote_type": 1})
@@ -131,6 +221,51 @@ pub fn inventory_emote_id(rows: &Value, name: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tag_is_read_the_way_the_site_saves_it() {
+        let t = |s: &str| post_tags(s);
+        assert_eq!(
+            t("love #Linux and #rust_lang #linux"),
+            ["linux", "rust_lang"]
+        );
+        // mid-token, mid-link, one letter, a digit first, a unicode letter after: none
+        assert!(t("a#b x#yz https://x.y/#anchor #a #1ab #café").is_empty());
+        assert_eq!(t("end #tag."), ["tag"]);
+        assert_eq!(t("#ab1é"), ["ab"]);
+        // 30 characters is the longest; a longer word of letters is no tag at all
+        assert_eq!(t(&format!("#{}", "a".repeat(30))), ["a".repeat(30)]);
+        assert!(t(&format!("#{}", "a".repeat(31))).is_empty());
+        assert_eq!(t("see http://a.b/c #ok"), ["ok"]);
+    }
+
+    #[test]
+    fn a_typed_tag_is_checked_before_it_goes_into_a_path() {
+        assert_eq!(tag_name("#Linux").as_deref(), Some("linux"));
+        assert_eq!(tag_name(" rust_2 ").as_deref(), Some("rust_2"));
+        for bad in [
+            "",
+            "#",
+            "a",
+            "1ab",
+            "a/b",
+            "a b",
+            "../x",
+            "é",
+            &"z".repeat(31),
+        ] {
+            assert_eq!(tag_name(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_followed_list_reads_name_and_count() {
+        let v = serde_json::json!({"tags": [{"name": "linux", "post_count": 12}, {"name": "../x"}, {"name": "a_b"}]});
+        assert_eq!(tags_listed(&v), [("linux".into(), 12), ("a_b".into(), 0)]);
+        assert!(tags_listed(&serde_json::json!({})).is_empty());
+        assert!(tag_unknown(&serde_json::json!({"error": "Tag not found"})));
+        assert!(!tag_unknown(&serde_json::json!({"error": "NOT_FOUND"})));
+    }
 
     #[test]
     fn only_a_plain_id_goes_into_a_path() {

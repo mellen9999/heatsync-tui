@@ -32,7 +32,7 @@ impl Client {
 }
 
 /// the feed post under the cursor, by the id the routes take; a chat line (or none) says so.
-fn post(app: &mut App) -> Option<String> {
+pub(crate) fn post(app: &mut App) -> Option<String> {
     let on_feed = app
         .channels
         .get(app.focus)
@@ -217,7 +217,7 @@ pub(crate) fn react(app: &mut App, id: String, emote: String) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::app::{Feed, InputMode};
     use crate::hsauth::testkit::{client, Fake};
@@ -228,7 +228,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     /// one row under the cursor, on a feed tab (`feed`) or a chat tab, with `hs` as its login.
-    fn on_a_post(f: &Arc<Fake>, feed: bool) -> App {
+    pub(crate) fn on_a_post(f: &Arc<Fake>, feed: bool) -> App {
         let mut a = crate::special::tests::app();
         a.feed = Feed::Live {
             rx: std::sync::mpsc::channel().1,
@@ -264,7 +264,7 @@ mod tests {
         a
     }
 
-    fn press(a: &mut App, c: char) {
+    pub(crate) fn press(a: &mut App, c: char) {
         let mods = if c.is_uppercase() || c == '+' || c == '!' {
             KeyModifiers::SHIFT
         } else {
@@ -274,7 +274,7 @@ mod tests {
     }
 
     /// the call's answer through the app's own drain, and what the status bar says.
-    fn said(a: &mut App) -> String {
+    pub(crate) fn said(a: &mut App) -> String {
         let m = a
             .special
             .social_rx
@@ -285,7 +285,7 @@ mod tests {
         a.status.clone().unwrap_or_default()
     }
 
-    fn seen(f: &Arc<Fake>) -> Vec<(String, String, Option<Value>)> {
+    pub(crate) fn seen(f: &Arc<Fake>) -> Vec<(String, String, Option<Value>)> {
         f.seen
             .lock()
             .unwrap()

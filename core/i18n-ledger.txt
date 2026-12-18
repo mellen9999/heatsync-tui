@@ -490,6 +490,7 @@ keys.emote_menu	ed320e17	d5caff57
 keys.enter	ab534480	8f31e448
 keys.feedact	7754bddf	444c79b1
 keys.feedquote	c157d539	513f9d72
+keys.feedtag	e0653084	ad242a3f
 keys.find	bdf4d593	6b4ef0a3
 keys.findmod	4c617c54	09375b46
 keys.findnext	78d383b2	8c3fb70d
@@ -937,6 +938,7 @@ slash.d_sharelayout	596b0d36	b86d14cc
 slash.d_shrug	80082c4e	c53542c8
 slash.d_streamer	5ff0e428	fbc95aa8
 slash.d_tableflip	d0d48bac	52e597d5
+slash.d_tags	4f4f5d94	3570fed1
 slash.d_timeout	c068b267	0871c6e2
 slash.d_unban	e42bad4a	69976007
 slash.d_unblock	16c85761	add960c3
@@ -973,6 +975,7 @@ slash.usage_re	83acf525	69756020
 slash.usage_react	79c952bf	e2a9c0b7
 slash.usage_report	b381c180	2ff9a5c4
 slash.usage_saved	75d175cd	8d3bae5d
+slash.usage_tags	dec58885	48413160
 slash.usage_unblock	554cc673	42d542a6
 slash.usage_unfollow	a838c6d8	5c6fe0e5
 slash.usage_user	e8ec9c97	e363608e
@@ -1010,6 +1013,13 @@ tabsync.login	68bdba63	dc9d51d9
 tabsync.none	6e8a03e8	f2cbeabe
 tabsync.opened	6b1cfaf9	7deb170f
 tabsync.same	77d7cb8d	741c7318
+tags.followed	4eccb0b9	4e8f0644
+tags.head	aa71964b	8882902e
+tags.none	d5bd19b7	3017ae41
+tags.none_here	9b0b6605	344f0869
+tags.pick	9753bea6	61d0f8db
+tags.unfollowed	0d46a01f	16a65168
+tags.unknown	7c5d648e	a184f186
 usercmd.added	5b790991	90d166f8
 usercmd.bad_name	514a1e2c	be4ca6b1
 usercmd.empty	c494ffdf	6eb263d7
