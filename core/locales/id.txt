@@ -1122,3 +1122,4 @@ archive.h_room=ruangan ini
 archive.h_all=semua ruangan
 draw.mode_archive=arsip
 keys.archive=ctrl+k mencari di seluruh arsip: tab membatasi ke ruangan ini, enter di sebuah baris membuka log ruangan di situ
+devsync.away=selama kamu pergi — balasan ke postinganmu: {replies} · postingan yang menyebutmu: {mentions}

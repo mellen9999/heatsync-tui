@@ -488,6 +488,7 @@ pub(crate) fn drain(app: &mut App) {
                 thread,
                 say,
             } => crate::devsync::thread_found(app, person, thread, say),
+            Msg::Away(a) => crate::devsync::away_landed(app, a),
             Msg::Say(t) => {
                 if hsauth::is_logged_out(&t) {
                     app.hs = None;

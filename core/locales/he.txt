@@ -1122,3 +1122,4 @@ archive.h_room=החדר הזה
 archive.h_all=כל החדרים
 draw.mode_archive=ארכיון
 keys.archive=ctrl+k מחפש בכל הארכיון: tab מגביל לחדר הזה, enter על שורה פותח שם את הלוג של החדר
+devsync.away=בזמן שלא היית — תגובות לפוסטים שלך: {replies} · פוסטים שמזכירים אותך: {mentions}

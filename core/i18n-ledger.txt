@@ -156,6 +156,7 @@ convos.unread	392dcb75	8e838f46
 copy.link	50a077b3	1c88f0cc
 copy.name	8b65e76e	ef274287
 copy.no_link	9b31e9fd	455acef5
+devsync.away	b1c530df	7c3f242f
 devsync.marked	58d315fe	478889ca
 devsync.none	30378e5c	c4a00a59
 devsync.only_whispers	ad000754	d8baee7c

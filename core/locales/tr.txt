@@ -1122,3 +1122,4 @@ archive.h_room=bu oda
 archive.h_all=tüm odalar
 draw.mode_archive=arşiv
 keys.archive=ctrl+k tüm arşivde arar: tab bu odayla sınırlar, bir satırda enter odanın kaydını orada açar
+devsync.away=sen yokken — gönderilerine yanıtlar: {replies} · senden bahseden gönderiler: {mentions}

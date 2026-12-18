@@ -1122,3 +1122,4 @@ archive.h_room=тази стая
 archive.h_all=всички стаи
 draw.mode_archive=архив
 keys.archive=ctrl+k търси в целия архив: tab го свежда до тази стая, enter на ред отваря лога на стаята там
+devsync.away=докато те нямаше — отговори на публикациите ти: {replies} · публикации, които те споменават: {mentions}

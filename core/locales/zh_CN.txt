@@ -1122,3 +1122,4 @@ archive.h_room=这个房间
 archive.h_all=所有房间
 draw.mode_archive=存档
 keys.archive=ctrl+k 搜索整个存档：tab 只看这个房间，在一行上 enter 打开那里的房间日志
+devsync.away=你不在时 — 你帖子的回复: {replies} · 提到你的帖子: {mentions}

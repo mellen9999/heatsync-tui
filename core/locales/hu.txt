@@ -1122,3 +1122,4 @@ archive.h_room=ez a szoba
 archive.h_all=minden szoba
 draw.mode_archive=archívum
 keys.archive=a ctrl+k az egész archívumban keres: a tab erre a szobára szűkít, az enter egy soron ott nyitja meg a szoba naplóját
+devsync.away=amíg távol voltál — válaszok a bejegyzéseidre: {replies} · téged említő bejegyzések: {mentions}

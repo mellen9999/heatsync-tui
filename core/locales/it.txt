@@ -1122,3 +1122,4 @@ archive.h_room=questa stanza
 archive.h_all=tutte le stanze
 draw.mode_archive=archivio
 keys.archive=ctrl+k cerca in tutto l'archivio: tab lo limita a questa stanza, enter su una riga apre lì il log della stanza
+devsync.away=mentre eri via — risposte ai tuoi post: {replies} · post che ti nominano: {mentions}

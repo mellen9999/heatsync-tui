@@ -1122,3 +1122,4 @@ archive.h_room=ห้องนี้
 archive.h_all=ทุกห้อง
 draw.mode_archive=คลัง
 keys.archive=ctrl+k ค้นทั้งคลัง: tab จำกัดแค่ห้องนี้, enter บนบรรทัดเปิดบันทึกของห้องตรงนั้น
+devsync.away=ระหว่างที่คุณไม่อยู่ — การตอบกลับโพสต์ของคุณ: {replies} · โพสต์ที่พูดถึงคุณ: {mentions}

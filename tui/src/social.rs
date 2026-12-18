@@ -114,6 +114,8 @@ pub(crate) enum Msg {
     },
     /// the tags you follow, name and post count.
     Tags(Vec<(String, u64)>),
+    /// what came in while the app was closed, as the server counts it.
+    Away(heatsync_core::devsync::Away),
     /// the thread list named the thread of two you share with `person`; `say` is the words of a refusal of
     /// the call made with it (empty = none).
     Thread {

@@ -1122,3 +1122,4 @@ archive.h_room=dieser raum
 archive.h_all=alle räume
 draw.mode_archive=archiv
 keys.archive=ctrl+k durchsucht das ganze archiv: tab nur dieser raum, enter auf einer zeile öffnet dort den log des raums
+devsync.away=während du weg warst — antworten auf deine posts: {replies} · posts, die dich nennen: {mentions}

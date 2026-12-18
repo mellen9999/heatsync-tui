@@ -1122,3 +1122,4 @@ archive.h_room=tahle místnost
 archive.h_all=všechny místnosti
 draw.mode_archive=archiv
 keys.archive=ctrl+k hledá v celém archivu: tab jen v téhle místnosti, enter na řádku otevře log místnosti u něj
+devsync.away=zatímco jsi byl pryč — odpovědi na tvoje příspěvky: {replies} · příspěvky, které tě zmiňují: {mentions}

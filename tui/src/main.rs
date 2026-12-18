@@ -581,6 +581,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         app.special.local_hidden = localhide::load();
         blocks::pull(&app);
         mutesync::pull(&app);
+        devsync::away(&app);
         localfollow::merge(&app);
         eventhide::merge(&app);
         app.line.set_history(config::load_history());

@@ -1122,3 +1122,4 @@ archive.h_room=このルーム
 archive.h_all=全ルーム
 draw.mode_archive=アーカイブ
 keys.archive=ctrl+k でアーカイブ全体を検索: tab でこのルームだけ、行で enter するとそこからルームのログを開く
+devsync.away=留守の間に — あなたの投稿への返信: {replies} · あなたに触れた投稿: {mentions}

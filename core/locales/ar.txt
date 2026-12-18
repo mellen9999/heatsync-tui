@@ -1122,3 +1122,4 @@ archive.h_room=هذه الغرفة
 archive.h_all=كل الغرف
 draw.mode_archive=الأرشيف
 keys.archive=ctrl+k يبحث في الأرشيف كله: tab يحصره في هذه الغرفة، و enter على سطر يفتح سجل الغرفة عنده
+devsync.away=أثناء غيابك — ردود على منشوراتك: {replies} · منشورات تذكرك: {mentions}

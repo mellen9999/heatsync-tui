@@ -1122,3 +1122,4 @@ archive.h_room=phòng này
 archive.h_all=mọi phòng
 draw.mode_archive=kho lưu
 keys.archive=ctrl+k tìm cả kho lưu: tab giới hạn trong phòng này, enter trên một dòng mở nhật ký phòng tại đó
+devsync.away=trong lúc bạn vắng mặt — trả lời bài của bạn: {replies} · bài nhắc tới bạn: {mentions}

@@ -1122,3 +1122,4 @@ archive.h_room=эта комната
 archive.h_all=все комнаты
 draw.mode_archive=архив
 keys.archive=ctrl+k ищет по всему архиву: tab сужает до этой комнаты, enter на строке открывает лог комнаты в этом месте
+devsync.away=пока тебя не было — ответы на твои посты: {replies} · посты, где тебя упомянули: {mentions}

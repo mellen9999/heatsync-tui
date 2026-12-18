@@ -1122,3 +1122,4 @@ archive.h_room=this room
 archive.h_all=all rooms
 draw.mode_archive=archive
 keys.archive=ctrl+k searches the whole archive: tab keeps it to this room, enter on a line opens the room's log there
+devsync.away=while you were away — replies to your posts: {replies} · posts naming you: {mentions}

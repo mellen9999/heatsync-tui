@@ -1,7 +1,8 @@
 //! what this terminal tells the account about what it did, so the person's other devices follow: a dm
-//! thread was read, a dm is being typed, every whisper was read, a post was opened. the routes, the
-//! shapes of what they take and answer, and the pace of the ones sent while someone types or browses
-//! live here as plain functions, so the app and its tests agree. nothing here waits on a network.
+//! thread was read, a dm is being typed, every whisper was read, a post was opened, what came in while
+//! the app was closed was seen. the routes, the shapes of what they take and answer, and the pace of the
+//! ones sent while someone types or browses live here as plain functions, so the app and its tests
+//! agree. nothing here waits on a network.
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -90,6 +91,76 @@ pub fn thread_with(v: &Value, user: &str) -> Option<String> {
 /// how many whispers the mark-all route says it changed.
 pub fn marked(v: &Value) -> u64 {
     v.get("marked").and_then(Value::as_u64).unwrap_or(0)
+}
+
+/// `GET`: what came in while the app was closed (the site's unread counts); `POST` + [`notifs_read_body`]: one kind read.
+pub const NOTIFS_PATH: &str = "/api/cli/notifications";
+pub const NOTIFS_READ_PATH: &str = "/api/cli/notifications/mark-read";
+/// the most the server counts of one kind; past it the kind reads one more and means "at least this".
+const NOTIFS_CAP: u64 = 200;
+
+/// what came in while the app was closed: replies to your posts (`op`), replies to your replies (`re`),
+/// and posts that named you. the server's own counts, each at most one past its cap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Away {
+    pub op: u64,
+    pub re: u64,
+    pub mentions: u64,
+}
+
+impl Away {
+    /// the counts route's answer; anything missing or not a count is none.
+    pub fn of(v: &Value) -> Away {
+        let n = |k: &str| v.get(k).and_then(Value::as_u64).unwrap_or(0);
+        Away {
+            op: n("op_replies"),
+            re: n("re_replies"),
+            mentions: n("mentions"),
+        }
+    }
+
+    pub fn any(&self) -> bool {
+        self.op + self.re + self.mentions > 0
+    }
+
+    /// the replies, as said: `3`, or `200+` past what the server counts.
+    pub fn replies_text(&self) -> String {
+        let past = self.op > NOTIFS_CAP || self.re > NOTIFS_CAP;
+        let n = self.op.min(NOTIFS_CAP) + self.re.min(NOTIFS_CAP);
+        if past {
+            format!("{n}+")
+        } else {
+            n.to_string()
+        }
+    }
+
+    /// the mentions, as said.
+    pub fn mentions_text(&self) -> String {
+        if self.mentions > NOTIFS_CAP {
+            format!("{NOTIFS_CAP}+")
+        } else {
+            self.mentions.to_string()
+        }
+    }
+
+    /// the kinds to mark read once they have been in front of the person, in the route's words: only the
+    /// ones counted (a kind this app never said, like fixed feedback, is left for the site).
+    pub fn kinds(&self) -> Vec<&'static str> {
+        [
+            (self.op, "op"),
+            (self.re, "re"),
+            (self.mentions, "mentions"),
+        ]
+        .into_iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(_, k)| k)
+        .collect()
+    }
+}
+
+/// the read route's body for one kind.
+pub fn notifs_read_body(kind: &str) -> Value {
+    json!({ "type": kind })
 }
 
 /// a dm being typed is told after this long without a key (the site's own pause), and never more often
@@ -208,6 +279,40 @@ mod tests {
             json!({"last_read_at": "2025-12-18T07:00:00Z"})
         );
         assert!(plain_id("k3x9_-") && !plain_id("") && !plain_id("a/b") && !plain_id("a?b"));
+    }
+
+    #[test]
+    fn what_came_in_while_away_is_the_servers_count_and_only_its_kinds_are_marked() {
+        let a = Away::of(
+            &json!({"mentions": 2, "op_replies": 1, "re_replies": 3, "feedback_fixed": 5, "total": 11}),
+        );
+        assert_eq!(
+            a,
+            Away {
+                op: 1,
+                re: 3,
+                mentions: 2
+            }
+        );
+        assert!(a.any());
+        assert_eq!(
+            (a.replies_text(), a.mentions_text()),
+            ("4".into(), "2".into())
+        );
+        assert_eq!(a.kinds(), ["op", "re", "mentions"]);
+        assert_eq!(notifs_read_body("op"), json!({"type": "op"}));
+        // only feedback (never said here), or nothing at all, or an answer that is not counts: none
+        assert!(!Away::of(&json!({"feedback_fixed": 4})).any());
+        assert!(!Away::of(&json!({"error": "x"})).any());
+        assert!(Away::of(&json!({"mentions": 1})).kinds() == ["mentions"]);
+        // past the cap the number is a floor
+        let big = Away::of(&json!({"mentions": 201, "op_replies": 201, "re_replies": 7}));
+        assert_eq!(
+            (big.replies_text(), big.mentions_text()),
+            ("207+".into(), "200+".into())
+        );
+        assert_eq!(NOTIFS_PATH, "/api/cli/notifications");
+        assert_eq!(NOTIFS_READ_PATH, "/api/cli/notifications/mark-read");
     }
 
     #[test]

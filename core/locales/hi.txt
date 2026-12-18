@@ -1122,3 +1122,4 @@ archive.h_room=यह कमरा
 archive.h_all=सारे कमरे
 draw.mode_archive=आर्काइव
 keys.archive=ctrl+k पूरे आर्काइव में खोजता है: tab इसे इस कमरे तक रखता है, किसी लाइन पर enter वहीं कमरे का लॉग खोलता है
+devsync.away=जब तुम दूर थे — तुम्हारी पोस्ट पर जवाब: {replies} · तुम्हारा नाम लेने वाली पोस्ट: {mentions}

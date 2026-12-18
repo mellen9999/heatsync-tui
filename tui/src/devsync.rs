@@ -1,6 +1,8 @@
 //! what this terminal tells the account about what it did, so the person's other devices follow:
 //! a dm thread read here is read there (the badge clears), a dm being typed shows as typing to the other
-//! side, `U` marks every whisper read, and opening a feed post's replies counts one click on it. all of
+//! side, `U` marks every whisper read, opening a feed post's replies counts one click on it, and what came in
+//! while the app was closed (replies to your posts, posts that named you) is said at a logged-in start and
+//! marked read once the feed tab is in front. all of
 //! it goes over the heatsync login on its own thread and never makes the screen wait.
 //!
 //! these are quiet calls, never asked for by name: an older server's 404, a busy server and a dead
@@ -40,6 +42,9 @@ pub(crate) struct State {
     said: Arc<AtomicBool>,
     /// somebody typing in one of your dm threads: their name (None = not a contact) and when it was told.
     heard: Option<(Option<String>, u64)>,
+    /// what came in while the app was closed, said and not yet in front of the person: marked read on the
+    /// account once the feed tab is.
+    away: Option<d::Away>,
 }
 
 /// how long a "typing…" frame is believed: the site's clear time (the sender repeats it while typing).
@@ -114,6 +119,7 @@ pub(crate) fn dm_landed(app: &mut App, person: Option<&str>, thread: Option<Stri
 /// note ran out and the screen needs drawing again.
 pub(crate) fn tick(app: &mut App) -> bool {
     read_due(app);
+    away_seen(app);
     let now = now_ms();
     typing_due(app, now);
     let s = &mut app.special.sync;
@@ -280,6 +286,71 @@ pub(crate) fn whispers_read(app: &mut App) {
             Ok((st, v)) => fail(c.base(), st, &v, false),
             Err(e) => e,
         })
+    });
+}
+
+/// a logged-in start: what came in while the app was closed is asked for once. an older server, a busy one
+/// or no network says nothing; a login to make again says so once.
+pub(crate) fn away(app: &App) {
+    let Some(c) = talk::client(app) else { return };
+    let said = app.special.sync.said.clone();
+    talk::spawn(app, c, move |c| {
+        match c.quiet("GET", d::NOTIFS_PATH, None, false) {
+            Ok(v) => Msg::Away(d::Away::of(&v)),
+            Err(w) => Msg::Say(once(&said, w)),
+        }
+    });
+}
+
+/// the counts came: said once in the status line, and the feed tab, when open behind, lights up.
+pub(crate) fn away_landed(app: &mut App, a: d::Away) {
+    if !a.any() {
+        return;
+    }
+    app.special.sync.away = Some(a);
+    app.status = Some(trf(
+        "devsync.away",
+        &[
+            ("replies", &a.replies_text()),
+            ("mentions", &a.mentions_text()),
+        ],
+    ));
+    if let Some(i) = crate::special::find(app, TabKind::Feed) {
+        if app.focus != i {
+            app.channels[i].ping();
+        }
+    }
+}
+
+/// what came in while away is in front of the person once the feed tab is: each kind it counted is read,
+/// on the account, so the site's badge and the other apps clear too.
+fn away_seen(app: &mut App) {
+    if app.special.sync.away.is_none()
+        || app
+            .channels
+            .get(app.focus)
+            .is_none_or(|c| c.kind != TabKind::Feed)
+    {
+        return;
+    }
+    let Some(a) = app.special.sync.away.take() else {
+        return;
+    };
+    let Some(c) = talk::client(app) else { return };
+    let said = app.special.sync.said.clone();
+    talk::spawn(app, c, move |c| {
+        for kind in a.kinds() {
+            let r = c.quiet(
+                "POST",
+                d::NOTIFS_READ_PATH,
+                Some(d::notifs_read_body(kind)),
+                false,
+            );
+            if let Err(w) = r {
+                return Msg::Say(once(&said, w));
+            }
+        }
+        Msg::Say(String::new())
     });
 }
 

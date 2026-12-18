@@ -471,3 +471,110 @@ fn the_typing_note_runs_out_after_three_seconds_and_asks_for_a_redraw() {
     assert_eq!(typing_note(&a), None);
     assert!(!tick(&mut a), "nothing left to run out");
 }
+
+/// the feed tab open, behind a chat tab, with no login while it opens so nothing else is asked.
+fn feed_behind(a: &mut App, f: &Arc<Fake>) -> usize {
+    a.hs = None;
+    let i = special::add(a, TabKind::Feed);
+    a.hs = Some(fake_client(f));
+    a.focus = a.channels.len() - 1;
+    assert_ne!(a.focus, i);
+    i
+}
+
+#[test]
+fn what_came_in_while_away_is_said_lights_the_feed_and_is_read_once_the_feed_is_in_front() {
+    let f = Fake::new(vec![
+        Ok((
+            200,
+            json!({"mentions": 1, "op_replies": 2, "re_replies": 0, "feedback_fixed": 3, "total": 6, "count": 6, "truncated": false}),
+        )),
+        Ok((200, json!({"success": true}))),
+        Ok((200, json!({"success": true}))),
+    ]);
+    let mut a = live(&f);
+    let feed = feed_behind(&mut a, &f);
+    away(&a);
+    let m = answer(&a);
+    a.special.social_tx.send(m).unwrap();
+    talk::drain(&mut a);
+    let said = a.status.clone().unwrap_or_default();
+    assert!(said.contains(": 2") && said.contains(": 1"), "{said}");
+    assert_eq!(
+        a.channels[feed].unread(),
+        heatsync_core::Unread::Ping,
+        "the feed tab lights"
+    );
+    assert_eq!(
+        seen(&f),
+        [("GET".to_string(), "/api/cli/notifications".to_string())]
+    );
+    // a chat tab in front: nothing is read yet
+    tick(&mut a);
+    assert_eq!(seen(&f).len(), 1);
+    // the feed comes to the front: the two kinds it counted are read, fixed feedback (never said here) is not
+    a.focus = feed;
+    tick(&mut a);
+    assert!(matches!(answer(&a), Msg::Say(t) if t.is_empty()));
+    let calls = f.seen.lock().unwrap().clone();
+    let read: Vec<_> = calls[1..]
+        .iter()
+        .map(|c| (c.1.replace("https://h.test", ""), c.3.clone().unwrap()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (
+                "/api/cli/notifications/mark-read".to_string(),
+                json!({"type": "op"})
+            ),
+            (
+                "/api/cli/notifications/mark-read".to_string(),
+                json!({"type": "mentions"})
+            ),
+        ]
+    );
+    // once: the next loop with the feed in front has nothing to tell
+    tick(&mut a);
+    assert_eq!(seen(&f).len(), 3);
+}
+
+#[test]
+fn nothing_while_away_says_nothing_and_an_older_server_is_silent() {
+    let f = Fake::new(vec![
+        Ok((
+            200,
+            json!({"mentions": 0, "op_replies": 0, "re_replies": 0, "total": 0}),
+        )),
+        Ok((
+            404,
+            json!({"error": "not found", "path": "/api/cli/notifications"}),
+        )),
+    ]);
+    let mut a = live(&f);
+    let feed = feed_behind(&mut a, &f);
+    for _ in 0..2 {
+        a.status = None;
+        away(&a);
+        let m = answer(&a);
+        a.special.social_tx.send(m).unwrap();
+        talk::drain(&mut a);
+        assert_eq!(a.status, None);
+    }
+    assert_eq!(a.channels[feed].unread(), heatsync_core::Unread::None);
+    a.focus = feed;
+    tick(&mut a);
+    assert_eq!(seen(&f).len(), 2, "nothing to mark read");
+}
+
+#[test]
+fn the_demo_and_a_run_with_no_login_never_ask() {
+    let f = Fake::new(vec![]);
+    let mut a = live(&f);
+    a.hs = None;
+    away(&a);
+    a.feed = Feed::Mock(heatsync_core::mock::Driver::new());
+    a.hs = Some(fake_client(&f));
+    away(&a);
+    assert!(seen(&f).is_empty());
+}

@@ -1122,3 +1122,4 @@ archive.h_room=camera asta
 archive.h_all=toate camerele
 draw.mode_archive=arhivă
 keys.archive=ctrl+k caută în toată arhiva: tab o restrânge la camera asta, enter pe un rând deschide acolo logul camerei
+devsync.away=cât ai fost plecat — răspunsuri la postările tale: {replies} · postări care te menționează: {mentions}
