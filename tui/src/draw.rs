@@ -1694,9 +1694,10 @@ mod big_draw_tests {
         store.begin_frame();
         let mode = EmoteMode::Term(&store);
         let p =
-            crate::tablist::Pick::open_colon(":po", 3, 0, |_| heatsync_core::complete::Ranked {
+            crate::tablist::Pick::open_colon(":po", 3, 0, |_, _| heatsync_core::complete::Ranked {
                 first: vec!["PogU".into(), "PogO".into()],
                 rest: Vec::new(),
+                glyphs: Vec::new(),
             })
             .unwrap();
         let mut t = Terminal::new(TestBackend::new(30, 4)).unwrap();

@@ -125,8 +125,8 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
     let text = app.line.text();
     // what heatsync's emote search has for the word (asked now, when it was never asked)
     let ask = crate::found::begin(app);
-    app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed| {
-        app.emotes[app.focus].offer_with(typed, Some((&app.usage, now)), &app.inventory, season)
+    app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed, ask| {
+        app.emotes[app.focus].offer_ask(typed, Some((&app.usage, now)), &app.inventory, season, ask)
     });
     let Some(ask) = ask else {
         return app.tab_pick.is_some();
@@ -222,12 +222,13 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
     let season = app.season();
     let found =
         crate::tablist::Pick::open_cmds(&text, app.line.cursor(), app.focus).or_else(|| {
-            crate::tablist::Pick::open_colon(&text, app.line.cursor(), app.focus, |typed| {
-                app.emotes[app.focus].offer_with(
+            crate::tablist::Pick::open_colon(&text, app.line.cursor(), app.focus, |typed, ask| {
+                app.emotes[app.focus].offer_ask(
                     typed,
                     Some((&app.usage, now)),
                     &app.inventory,
                     season,
+                    ask,
                 )
             })
         });
@@ -285,12 +286,13 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
         let mut walk = Completion::build(
             &text,
             app.line.cursor(),
-            |typed| {
-                app.emotes[app.focus].offer_with(
+            |typed, ask| {
+                app.emotes[app.focus].offer_ask(
                     typed,
                     Some((&app.usage, now)),
                     &app.inventory,
                     season,
+                    ask,
                 )
             },
             users.into_iter(),

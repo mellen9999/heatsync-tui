@@ -114,7 +114,8 @@ fn emoji_default(c: char) -> bool {
         | 0x2757 | 0x2795..=0x2797 | 0x27B0 | 0x27BF | 0x2B1B..=0x2B1C | 0x2B50 | 0x2B55
         | 0x1F004 | 0x1F0CF | 0x1F18E | 0x1F191..=0x1F19A | 0x1F201 | 0x1F21A | 0x1F22F
         | 0x1F232..=0x1F236 | 0x1F238..=0x1F23A | 0x1F250..=0x1F251
-        | 0x1F300..=0x1F64F | 0x1F680..=0x1F6FF | 0x1F900..=0x1F9FF | 0x1FA70..=0x1FAFF)
+        | 0x1F300..=0x1F64F | 0x1F680..=0x1F6FF | 0x1F7E0..=0x1F7EB | 0x1F7F0 | 0x1F900..=0x1F9FF
+        | 0x1FA70..=0x1FAFF)
 }
 
 #[cfg(test)]
@@ -127,8 +128,21 @@ mod tests {
 
     #[test]
     fn every_kind_of_emoji_is_one_cluster() {
-        for e in ["🌇", "👍🏽", "🇯🇵", "❤️", "👨‍👩‍👧", "1️⃣", "#️⃣", "🏳️‍🌈", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "🧑🏻‍❤️‍💋‍🧑🏼"]
-        {
+        for e in [
+            "🟦",
+            "🟥",
+            "🟰",
+            "🌇",
+            "👍🏽",
+            "🇯🇵",
+            "❤️",
+            "👨‍👩‍👧",
+            "1️⃣",
+            "#️⃣",
+            "🏳️‍🌈",
+            "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+            "🧑🏻‍❤️‍💋‍🧑🏼",
+        ] {
             assert_eq!(cluster(e), Some(e.len()), "{e}");
             assert_eq!(cut(e), vec![Piece::Emoji(e)], "{e}");
         }

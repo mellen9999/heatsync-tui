@@ -20,6 +20,34 @@ pub const MIN_EMOTE: usize = 2;
 pub struct Ranked {
     pub first: Vec<String>,
     pub rest: Vec<String>,
+    /// an emoji is offered as its glyph and named by its shortcode: `(glyph, shortcode)` for each one in
+    /// `first` and `rest`, so a list can say `💀 skull` and the box gets the 💀
+    pub glyphs: Vec<(String, String)>,
+}
+
+/// which list asks: what the law puts in the offer follows it. emoji are named only after a colon, and
+/// the `:` list alone lifts an emoji named exactly what was typed (Tab and the picker never do).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Ask {
+    /// a bare word under Tab
+    #[default]
+    Word,
+    /// Tab on a `:word`
+    ColonTab,
+    /// the `:` list that follows the box
+    ColonList,
+}
+
+impl Ask {
+    /// emoji join the offer
+    pub fn emoji(self) -> bool {
+        self != Ask::Word
+    }
+
+    /// an emoji named exactly what was typed stands with the exact name
+    pub fn exact_emoji(self) -> bool {
+        self == Ask::ColonList
+    }
 }
 
 use std::collections::HashSet;
@@ -34,6 +62,8 @@ pub struct Completion {
     /// candidate was last inserted).
     len: usize,
     items: Vec<String>,
+    /// `(glyph, shortcode)` of the items that are emoji
+    glyphs: Vec<(String, String)>,
     /// index of the item currently in the line; None until the first advance.
     idx: Option<usize>,
 }
@@ -44,7 +74,7 @@ impl Completion {
     pub fn build<'a>(
         text: &str,
         cursor: usize,
-        emotes: impl FnOnce(&str) -> Ranked,
+        emotes: impl FnOnce(&str, Ask) -> Ranked,
         users: impl Iterator<Item = &'a str>,
     ) -> Option<Completion> {
         // None: nothing typed to complete
@@ -71,11 +101,17 @@ impl Completion {
                 items.push(s);
             }
         };
-        let ranked = if !at && prefix.chars().count() >= MIN_EMOTE {
-            emotes(prefix)
+        // a `:word` is asked as the `:` list asks, colon left out: the pick replaces both
+        let (name, ask) = match prefix.strip_prefix(':') {
+            Some(n) if n.chars().all(|c| c.is_alphanumeric() || c == '_') => (n, Ask::ColonTab),
+            _ => (prefix, Ask::Word),
+        };
+        let ranked = if !at && name.chars().count() >= MIN_EMOTE {
+            emotes(name, ask)
         } else {
             Ranked::default()
         };
+        let glyphs = ranked.glyphs;
         for e in ranked.first {
             push(e);
         }
@@ -92,6 +128,7 @@ impl Completion {
             start,
             len: cursor - start,
             items,
+            glyphs,
             idx: None,
         })
     }
@@ -172,8 +209,23 @@ impl Completion {
             start,
             len,
             items,
+            glyphs: Vec::new(),
             idx: None,
         })
+    }
+
+    /// the shortcodes of the emoji among the items.
+    pub fn with_glyphs(mut self, glyphs: Vec<(String, String)>) -> Completion {
+        self.glyphs = glyphs;
+        self
+    }
+
+    /// the shortcode an emoji item is named by (`💀` → `skull`); none for anything else.
+    pub fn code_of(&self, item: &str) -> Option<&str> {
+        self.glyphs
+            .iter()
+            .find(|(g, _)| g == item)
+            .map(|(_, c)| c.as_str())
     }
 }
 
@@ -210,7 +262,7 @@ mod tests {
     }
 
     fn run(set: &EmoteSet, users: &[&str], text: &str, cursor: usize) -> Option<Completion> {
-        Completion::build(text, cursor, |t| set.offer(t), users.iter().copied())
+        Completion::build(text, cursor, |t, _| set.offer(t), users.iter().copied())
     }
 
     fn build(text: &str, cursor: usize) -> Option<Completion> {
@@ -223,6 +275,37 @@ mod tests {
         let mut c = run(set, &[], typed, typed.len()).unwrap();
         let n = c.items.len();
         (0..n).map(|_| c.advance(1).2.to_string()).collect()
+    }
+
+    #[test]
+    fn tab_on_a_colon_word_walks_the_emotes_and_the_emoji_and_puts_the_glyph_over_the_colon() {
+        let set = room(&["skullWave"]);
+        let mut c = Completion::build(
+            "hi :skull",
+            9,
+            |t, ask| set.offer_ask(t, None, &[], None, ask),
+            std::iter::empty(),
+        )
+        .unwrap();
+        let (lo, hi, s) = c.advance(1);
+        assert_eq!(
+            (lo, hi, s),
+            (3, 9, "skullWave"),
+            "the colon goes with the word"
+        );
+        let (lo, hi, s) = c.advance(1);
+        assert_eq!((lo, hi, s), (3, 12, "\u{1F480}"));
+        assert_eq!(c.code_of("\u{1F480}"), Some("skull"));
+        assert_eq!(c.code_of("skullWave"), None);
+        // a bare word names no emoji
+        let bare = Completion::build(
+            "skull",
+            5,
+            |t, ask| set.offer_ask(t, None, &[], None, ask),
+            std::iter::empty(),
+        )
+        .unwrap();
+        assert_eq!(bare.items(), ["skullWave"]);
     }
 
     #[test]

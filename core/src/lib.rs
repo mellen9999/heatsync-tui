@@ -63,6 +63,7 @@ pub mod seasons;
 pub mod sendfold;
 pub mod sendto;
 pub mod sharedroom;
+pub mod shortcode;
 pub mod slash;
 pub mod social;
 pub mod streamev;

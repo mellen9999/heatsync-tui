@@ -5,7 +5,7 @@
 
 use crate::palette;
 use heatsync_core::cmds;
-use heatsync_core::complete::{Completion, Ranked};
+use heatsync_core::complete::{Ask, Completion, Ranked};
 use heatsync_core::i18n::tr;
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
@@ -43,7 +43,7 @@ impl Pick {
         text: &str,
         cursor: usize,
         focus: usize,
-        emotes: impl FnOnce(&str) -> Ranked,
+        emotes: impl FnOnce(&str, Ask) -> Ranked,
     ) -> Option<Pick> {
         let comp = Completion::build(text, cursor, emotes, std::iter::empty())?;
         Some(Pick {
@@ -98,17 +98,18 @@ impl Pick {
         text: &str,
         cursor: usize,
         focus: usize,
-        emotes: impl FnOnce(&str) -> Ranked,
+        emotes: impl FnOnce(&str, Ask) -> Ranked,
     ) -> Option<Pick> {
         let (mark, word) = heatsync_core::complete::colon_word(text, cursor)?;
-        let r = emotes(&word);
+        let r = emotes(&word, Ask::ColonList);
         let items: Vec<String> = r
             .first
             .into_iter()
             .chain(r.rest)
             .take(heatsync_core::complete::COLON_MAX)
             .collect();
-        let comp = Completion::over(mark, cursor.min(text.chars().count()) - mark, items)?;
+        let comp = Completion::over(mark, cursor.min(text.chars().count()) - mark, items)?
+            .with_glyphs(r.glyphs);
         Some(Pick {
             src: Src::Emotes(comp),
             sel: 0,
@@ -277,7 +278,10 @@ impl Pick {
                     palette::TEXT
                 };
                 let text = match &self.src {
-                    Src::Emotes(c) => format!(" {gap}{}", c.items()[i]),
+                    Src::Emotes(c) => match c.code_of(&c.items()[i]) {
+                        Some(code) => format!(" {gap}{} {code}", c.items()[i]),
+                        None => format!(" {gap}{}", c.items()[i]),
+                    },
                     Src::Links(rows) => format!(" {}  {}", rows[i].0, rows[i].1),
                     Src::Cmds { rows, .. } => {
                         let (_, usage, desc) = &rows[i];
@@ -307,12 +311,13 @@ mod tests {
         Ranked {
             first: (0..n).map(|i| format!("pog{i:02}")).collect(),
             rest: Vec::new(),
+            glyphs: Vec::new(),
         }
     }
 
     #[test]
     fn the_window_follows_the_pick_and_the_pick_is_reversed() {
-        let mut p = Pick::open("pog", 3, 0, |_| ranked(12)).unwrap();
+        let mut p = Pick::open("pog", 3, 0, |_, _| ranked(12)).unwrap();
         assert_eq!(p.height() as usize, ROWS);
         for _ in 0..10 {
             p.step(1);
