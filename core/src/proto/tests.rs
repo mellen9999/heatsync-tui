@@ -2315,3 +2315,32 @@ fn every_stream_frame_names_the_switch_that_holds_it_and_chat_names_none() {
         assert_eq!(held(raw), sw, "{raw}");
     }
 }
+
+#[test]
+fn a_youtube_lines_role_badges_reach_the_row_and_an_unbadged_line_has_none() {
+    use crate::BadgeKind as K;
+    let raw = r#"{"type":"youtube:chat","videoId":"v","messages":[
+        {"id":"a","user":"boss","text":"hi","badges":[{"name":"broadcaster","version":"1"},{"name":"verified","version":"1"}]},
+        {"id":"b","user":"mod","text":"hi","badges":[{"name":"moderator","version":"1"},{"name":"member","version":"1","url":"https://yt3.example/x","title":"member (6 months)"}]},
+        {"id":"c","user":"new","type":"membership","text":"","systemMsg":"new became a member","badges":[{"name":"member","version":"1"}]},
+        {"id":"d","user":"plain","text":"hi"}]}"#;
+    let Event::Batch(es) = parse(raw) else {
+        panic!("a batch")
+    };
+    let kinds: Vec<Vec<K>> = es
+        .into_iter()
+        .map(|e| match e {
+            Event::Chat(l) => l.badges.iter().map(|b| b.kind).collect(),
+            e => panic!("{e:?}"),
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        vec![
+            vec![K::Broadcaster, K::Verified],
+            vec![K::Moderator, K::Member],
+            vec![K::Member],
+            vec![],
+        ]
+    );
+}
