@@ -18,6 +18,8 @@ mod copyto;
 mod subemotes;
 #[cfg_attr(test, allow(dead_code))]
 mod subemotes_live;
+#[cfg_attr(test, allow(dead_code))]
+mod subemotes_sets;
 mod update;
 mod usagestore;
 mod usercmd;

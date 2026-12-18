@@ -1,6 +1,9 @@
 //! the real doors of `subemotes`: twitch's own api with the terminal's twitch login, and the heatsync
 //! account's route. the twitch token is sent to twitch alone, as the bearer of its own api call.
 
+use std::sync::Mutex;
+
+use heatsync_core::emote::Emote;
 use serde_json::Value;
 
 use crate::grant::{agent, Check, Source};
@@ -12,10 +15,14 @@ const HELIX: &str = "https://api.twitch.tv/helix/chat/emotes/user";
 const SCOPE: &str = "user:read:emotes";
 /// one page is a few hundred rows; this is far past any real answer
 const MAX_BODY: u64 = 2 << 20;
+/// the sets a login holds change with a sub bought or lapsed: read again after this long
+const SETS_KEEP_SECS: u64 = 10 * 60;
 
 pub(crate) struct Live {
     pub twitch: Option<std::sync::Arc<Source>>,
     pub hs: Option<Client>,
+    /// the login's set emotes, and when they were read: every room's ask shares one read
+    pub sets: Mutex<Option<(u64, Vec<Emote>)>>,
 }
 
 impl Wire for Live {
@@ -83,5 +90,36 @@ impl Wire for Live {
             &format!("/api/cli/emotes/subscriptions?room={room}"),
             None,
         )))
+    }
+
+    fn sets(&self) -> Option<Said<Vec<Emote>>> {
+        let src = self.twitch.as_ref()?;
+        let now = crate::clock::now_secs();
+        if let Some((at, list)) = self.sets.lock().ok()?.as_ref() {
+            if now.saturating_sub(*at) < SETS_KEEP_SECS {
+                return Some(Said::Ok(list.clone()));
+            }
+        }
+        let (token, check) = src.look(now as i64)?;
+        let Check::Valid {
+            login, client_id, ..
+        } = check
+        else {
+            return Some(Said::Down);
+        };
+        if login.is_empty() || client_id.is_empty() {
+            return Some(Said::Down);
+        }
+        let Some(tag) = crate::subemotes_sets::hello(&login, &token) else {
+            return Some(Said::Down);
+        };
+        let ids = crate::subemotes_sets::ids(&tag);
+        let Some(list) = crate::subemotes_sets::read(&token, &client_id, &ids) else {
+            return Some(Said::Down);
+        };
+        if let Ok(mut kept) = self.sets.lock() {
+            *kept = Some((now, list.clone()));
+        }
+        Some(Said::Ok(list))
     }
 }

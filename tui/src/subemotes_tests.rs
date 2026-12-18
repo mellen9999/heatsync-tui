@@ -17,6 +17,7 @@ struct World {
     /// the pages twitch answers with, in order
     pages: Mutex<Vec<Said<Value>>>,
     account: Option<Said<Value>>,
+    sets: Option<Said<Vec<Emote>>>,
     asked: Mutex<Vec<String>>,
 }
 
@@ -48,6 +49,11 @@ impl Wire for World {
     fn account(&self, room: u64) -> Option<Said<Value>> {
         self.account.clone().inspect(|_| {
             self.asked.lock().unwrap().push(format!("account {room}"));
+        })
+    }
+    fn sets(&self) -> Option<Said<Vec<Emote>>> {
+        self.sets.clone().inspect(|_| {
+            self.asked.lock().unwrap().push("sets".into());
         })
     }
 }
@@ -158,6 +164,78 @@ fn an_account_that_has_the_emotes_makes_a_missing_twitch_permission_not_worth_sa
     let f = fetch(&w, "xqc", false);
     assert_eq!(w.asked(), ["account 55"]);
     assert_eq!(names(&f), ["xqcL"]);
+}
+
+/// nl_kripp's sub emote, as twitch's sets answer names it
+fn bird() -> Vec<Emote> {
+    from_helix(&json!({"data": [{"id": "29174", "name": "krippBird"}]})).0
+}
+
+#[test]
+fn a_chat_only_twitch_login_gets_its_subs_from_the_sets_twitch_names_it() {
+    // the no-account door's login holds chat alone: twitch's per-user answer refuses it, the sets do not
+    let w = World {
+        room: Some(55),
+        me: Some(Said::NoScope),
+        sets: Some(Said::Ok(bird())),
+        ..World::default()
+    };
+    let f = fetch(&w, "nl_kripp", true);
+    assert_eq!(names(&f), ["krippBird"]);
+    assert_eq!((f.hint, f.twitch_closed, f.down), (None, true, false));
+    // the next room, twitch's own answer closed: the sets again, never a nag to log in again
+    let f = fetch(&w, "nl_kripp", false);
+    assert_eq!(names(&f), ["krippBird"]);
+    assert_eq!(f.hint, None);
+    // twitch refusing the call itself is the same
+    let w = World {
+        room: Some(55),
+        me: Some(me()),
+        pages: Mutex::new(vec![Said::NoScope]),
+        sets: Some(Said::Ok(bird())),
+        ..World::default()
+    };
+    assert_eq!(names(&fetch(&w, "nl_kripp", true)), ["krippBird"]);
+}
+
+#[test]
+fn the_sets_join_the_accounts_answer_and_a_login_with_the_permission_never_asks_them() {
+    let w = World {
+        room: Some(55),
+        me: Some(Said::NoScope),
+        sets: Some(Said::Ok(bird())),
+        account: Some(account_rows()),
+        ..World::default()
+    };
+    assert_eq!(names(&fetch(&w, "xqc", true)), ["krippBird", "xqcL"]);
+    let w = World {
+        room: Some(55),
+        me: Some(me()),
+        pages: Mutex::new(vec![page(&[("1", "catJAM")], None)]),
+        sets: Some(Said::Ok(bird())),
+        ..World::default()
+    };
+    assert_eq!(names(&fetch(&w, "xqc", true)), ["catJAM"]);
+    assert_eq!(w.asked(), ["helix 55 -"]);
+    // sets with no answer: the room is asked again later, unless the account answered
+    let w = World {
+        room: Some(55),
+        me: Some(Said::NoScope),
+        sets: Some(Said::Down),
+        ..World::default()
+    };
+    let f = fetch(&w, "xqc", true);
+    assert!(f.down && f.list.is_none());
+    let w = World {
+        room: Some(55),
+        me: Some(Said::NoScope),
+        sets: Some(Said::Down),
+        account: Some(account_rows()),
+        ..World::default()
+    };
+    let f = fetch(&w, "xqc", true);
+    assert_eq!(names(&f), ["xqcL"]);
+    assert!(!f.down);
 }
 
 #[test]
@@ -280,6 +358,31 @@ fn an_open_twitch_room_asks_once_and_its_sub_emote_joins_the_offer() {
         a.found.subs.asked().is_empty(),
         "a known room is not asked again"
     );
+}
+
+#[test]
+fn krippbird_tabs_to_your_sub_emote_before_the_rooms_longer_krippbirdge() {
+    let mut a = live();
+    with_account(&mut a);
+    let bridge = heatsync_core::emote::msg_ref(
+        "krippBirdge",
+        "https://cdn.7tv.app/emote/01/2x.webp",
+        "7tv",
+        false,
+    )
+    .unwrap();
+    a.emotes[0] = EmoteSet::from_list([bridge]).into();
+    assert_eq!(offers(&a, "krippbird"), ["krippBirdge"]);
+    pump(&mut a);
+    a.found.subs.answer(
+        "xqc",
+        Fetched {
+            list: Some(bird()),
+            ..Fetched::default()
+        },
+    );
+    pump(&mut a);
+    assert_eq!(offers(&a, "krippbird"), ["krippBird", "krippBirdge"]);
 }
 
 #[test]

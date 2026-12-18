@@ -1,8 +1,9 @@
 //! your sub and follower emotes in a twitch room's offer. when a room opens, the emotes twitch itself lets
 //! you use there are asked for once and kept for the run (the law's native list): by twitch directly when this
 //! terminal holds a twitch login (the token goes to twitch and nowhere else), else by your heatsync account.
-//! nothing is asked with neither login, nor in the demo. a login made before the emote permission existed
-//! offers nothing extra and is told once, in the status line, how to get it. a failed ask is tried again after
+//! nothing is asked with neither login, nor in the demo. a twitch login without the emote permission (one made
+//! before it existed, or through the no-account door) still gets the sets twitch names at chat login
+//! (`subemotes_sets`): your subs everywhere, not a room's follower emotes. a failed ask is tried again after
 //! 1m, 2m, 4m … 30m; a missing permission is never tried again in this run.
 
 use std::collections::{HashMap, HashSet};
@@ -65,6 +66,8 @@ pub(crate) trait Wire: Send + Sync {
     fn helix(&self, me: &Me, room: u64, after: Option<&str>) -> Said<Value>;
     /// the heatsync account's answer for a room; None = no heatsync login.
     fn account(&self, room: u64) -> Option<Said<Value>>;
+    /// the emotes of the sets twitch names for the twitch login, any room; None = no twitch login.
+    fn sets(&self) -> Option<Said<Vec<Emote>>>;
 }
 
 /// the one thing said when a door needs the person to do something.
@@ -117,7 +120,7 @@ fn pages(w: &dyn Wire, me: &Me, room: u64) -> Said<Vec<Emote>> {
 }
 
 /// your emotes for one room: twitch's own answer when this terminal has a twitch login (and `helix` is
-/// still open), else the account's.
+/// still open); else, or when twitch refuses the login the permission, the login's sets; and the account's.
 pub(crate) fn fetch(w: &dyn Wire, login: &str, helix: bool) -> Fetched {
     let mut out = Fetched::default();
     let Some(room) = w.room_id(login) else {
@@ -145,10 +148,22 @@ pub(crate) fn fetch(w: &dyn Wire, login: &str, helix: bool) -> Fetched {
             None => {}
         }
     }
+    let mut sets = None;
+    if !helix || out.twitch_closed {
+        match w.sets() {
+            Some(Said::Ok(list)) => {
+                // the login's subs are in: what is left unoffered (a room's follower emotes) is not worth a nag
+                sets = Some(list);
+                out.hint = None;
+            }
+            Some(Said::Down) => out.down = true,
+            Some(Said::NoScope | Said::Relink) | None => {}
+        }
+    }
     match w.account(room) {
         Some(Said::Ok(v)) => {
             // the account answered: nothing is left to say about a twitch door that did not
-            out.list = Some(joined([from_account(&v)]));
+            out.list = Some(joined([sets.take().unwrap_or_default(), from_account(&v)]));
             out.hint = None;
             out.down = false;
         }
@@ -156,6 +171,10 @@ pub(crate) fn fetch(w: &dyn Wire, login: &str, helix: bool) -> Fetched {
         Some(Said::Relink) => out.hint = out.hint.or(Some(Hint::Relink)),
         Some(Said::Down) => out.down = true,
         None => {}
+    }
+    if let Some(list) = sets {
+        // no account answer to join: the sets stand for the room
+        out.list = Some(list);
     }
     out
 }
@@ -220,6 +239,7 @@ fn spawn(twitch: &Option<Arc<Source>>, hs: Option<crate::hsauth::Client>) -> Opt
     let wire = crate::subemotes_live::Live {
         twitch: twitch.clone(),
         hs,
+        sets: Default::default(),
     };
     let (ask, asks) = mpsc::channel::<Job>();
     let (tell, answers) = mpsc::channel();
