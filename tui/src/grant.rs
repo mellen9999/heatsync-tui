@@ -370,7 +370,13 @@ pub fn parse_refresh(st: u16, v: &Value, now: i64) -> Refreshed {
 
 #[derive(Debug, PartialEq)]
 pub enum Check {
-    Valid { login: String, client_id: String },
+    Valid {
+        login: String,
+        client_id: String,
+        /// twitch's number for the token's owner, and the permissions the token holds
+        user_id: String,
+        scopes: Vec<String>,
+    },
     Invalid,
     Down,
 }
@@ -388,7 +394,7 @@ pub trait Net: Send + Sync {
 /// the real calls: the renewal goes to heatsync.org, the check and the revoke to twitch.
 pub struct Live;
 
-fn agent() -> ureq::Agent {
+pub(crate) fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
         .max_redirects(0)
@@ -436,6 +442,16 @@ impl Net for Live {
                 Check::Valid {
                     login: s("login"),
                     client_id: s("client_id"),
+                    user_id: s("user_id"),
+                    scopes: v
+                        .get("scopes")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .take(64)
+                        .map(str::to_string)
+                        .collect(),
                 }
             }
             401 => Check::Invalid,
@@ -657,6 +673,18 @@ impl Source {
 
     pub fn platform(&self) -> Platform {
         self.platform
+    }
+
+    /// the token as twitch's own check reads it right now (renewed first when it is due): the token
+    /// and who it is. None when the login is over here.
+    #[cfg_attr(test, allow(dead_code))]
+    pub fn look(&self, now: i64) -> Option<(String, Check)> {
+        if self.ensure(now) == Fate::Dropped {
+            return None;
+        }
+        let (_, token) = self.creds();
+        let check = self.net.validate(&token);
+        Some((token, check))
     }
 
     /// renew when it is time (or the end is near). call before using the token.
@@ -1336,6 +1364,8 @@ pub(crate) mod tests {
         net.checks.lock().unwrap().push(Check::Valid {
             login: "amy".into(),
             client_id: "C".into(),
+            user_id: String::new(),
+            scopes: Vec::new(),
         });
         assert_eq!(s.check(end() - 86_400), Fate::Fine);
         net.checks.lock().unwrap().push(Check::Down);
@@ -1364,6 +1394,8 @@ pub(crate) mod tests {
         net.checks.lock().unwrap().push(Check::Valid {
             login: "amy".into(),
             client_id: "CID".into(),
+            user_id: String::new(),
+            scopes: Vec::new(),
         });
         net.revokes.lock().unwrap().push(true);
         let pasted = Held {
@@ -1391,6 +1423,8 @@ pub(crate) mod tests {
         Check::Valid {
             login: "amy".into(),
             client_id: "CID".into(),
+            user_id: String::new(),
+            scopes: Vec::new(),
         }
     }
 

@@ -73,6 +73,8 @@ pub(crate) struct Found {
     pub(crate) season: crate::seasonask::State,
     /// twitch cheer art by room, asked on a cheer line (`cheers`)
     pub(crate) cheers: crate::cheers::State,
+    /// your sub and follower emotes by twitch room (a twitch or heatsync login)
+    pub(crate) subs: crate::subemotes::State,
 }
 
 /// what a tab press has to go on: the word under the cursor and what the search has for it so far.
@@ -126,6 +128,12 @@ impl Found {
             on,
             ..Found::default()
         }
+    }
+
+    /// this run's twitch login, when it has one: the one that may ask twitch for your emotes.
+    pub(crate) fn with_twitch(mut self, twitch: Option<Arc<crate::grant::Source>>) -> Found {
+        self.subs = crate::subemotes::State::with_twitch(twitch);
+        self
     }
 
     fn kept(&self, q: &str) -> Option<Arc<[Emote]>> {

@@ -13,6 +13,9 @@ mod app;
 mod badgepics;
 mod card;
 mod copyto;
+mod subemotes;
+#[cfg_attr(test, allow(dead_code))]
+mod subemotes_live;
 mod update;
 mod usagestore;
 mod ytlive;
@@ -646,7 +649,9 @@ fn build_live(
     // a login made with `login twitch|kick` carries its renewal; each sender says what went wrong on its own channel
     let (twitch_note_tx, twitch_notes) = std::sync::mpsc::channel();
     let (kick_note_tx, kick_notes) = std::sync::mpsc::channel();
-    let twitch_tx = grant::twitch_of(&auth).map(|src| {
+    let twitch_src = grant::twitch_of(&auth);
+    let twitch_login = twitch_src.clone();
+    let twitch_tx = twitch_src.map(|src| {
         src.speak_to(twitch_note_tx.clone());
         grant::watch_twitch(src.clone(), twitch_note_tx.clone());
         twitch::spawn(src, twitch_note_tx)
@@ -715,7 +720,7 @@ fn build_live(
         share_emotes: true,
         confirm_ban: true,
         ban_ask: None,
-        found: crate::found::Found::new(true),
+        found: crate::found::Found::new(true).with_twitch(twitch_login),
         picks: Default::default(),
         month: crate::clock::month_now,
         alerts: Default::default(),
@@ -1254,6 +1259,7 @@ fn run(
             found::pump(&mut app);
             seasonask::pump(&mut app);
             cheers::pump(&mut app);
+            subemotes::pump(&mut app);
             people::tick(&mut app);
             if !app.paused {
                 tick_advance(&mut app, &mut sweep);
