@@ -940,6 +940,7 @@ panel.q_cancel=إلغاء التوقع في {chan} وإعادة كل الرها�
 panel.q_endpoll=إنهاء الاستطلاع في {chan}؟ y/n
 panel.q_lock=إيقاف الرهانات على التوقع في {chan}؟ y/n
 panel.q_remove=إزالة «{item}»؟ y/n
+panel.q_resolve=دفع الجوائز لـ«{winner}» (النتيجة {n}) في {chan}؟ أرسل /resolveprediction {n} مرة أخرى للتأكيد
 panel.q_shield_off=إيقاف وضع الدرع في {chan}؟ y/n
 panel.q_shield_on=تشغيل وضع الدرع في {chan}؟ y/n
 panel.resolve_range=لهذا التوقع {n} نتائج

@@ -940,6 +940,7 @@ panel.q_cancel=batalkan ramalan di {chan} dan pulangkan semua pertaruhan? y/n
 panel.q_endpoll=tamatkan tinjauan di {chan}? y/n
 panel.q_lock=berhenti menerima pertaruhan untuk ramalan di {chan}? y/n
 panel.q_remove=buang “{item}”? y/n
+panel.q_resolve=bayar “{winner}” (keputusan {n}) di {chan}? hantar /resolveprediction {n} sekali lagi untuk sahkan
 panel.q_shield_off=matikan mod perisai di {chan}? y/n
 panel.q_shield_on=hidupkan mod perisai di {chan}? y/n
 panel.resolve_range=ramalan itu ada {n} keputusan

@@ -940,6 +940,7 @@ panel.q_cancel={chan} の予想を取り消してベットを全て返します�
 panel.q_endpoll={chan} の投票を終了しますか？ y/n
 panel.q_lock={chan} の予想のベット受付を締め切りますか？ y/n
 panel.q_remove=「{item}」を削除しますか？ y/n
+panel.q_resolve={chan} で「{winner}」（結果 {n}）に払い戻しますか？ 確定するには /resolveprediction {n} をもう一度送信
 panel.q_shield_off={chan} のシールドモードをオフにしますか？ y/n
 panel.q_shield_on={chan} のシールドモードをオンにしますか？ y/n
 panel.resolve_range=その予想の結果は {n} 個です

@@ -940,6 +940,7 @@ panel.q_cancel=avbryt förutsägelsen i {chan} och ge tillbaka alla satsningar? 
 panel.q_endpoll=avsluta omröstningen i {chan}? y/n
 panel.q_lock=sluta ta emot satsningar på förutsägelsen i {chan}? y/n
 panel.q_remove=ta bort ”{item}”? y/n
+panel.q_resolve=betala ut ”{winner}” (utfall {n}) i {chan}? skicka /resolveprediction {n} igen för att bekräfta
 panel.q_shield_off=slå av sköldläge i {chan}? y/n
 panel.q_shield_on=slå på sköldläge i {chan}? y/n
 panel.resolve_range=den förutsägelsen har {n} utfall

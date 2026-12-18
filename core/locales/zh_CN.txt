@@ -940,6 +940,7 @@ panel.q_cancel=取消 {chan} 的预测并退回所有下注？ y/n
 panel.q_endpoll=结束 {chan} 的投票？ y/n
 panel.q_lock=停止接受 {chan} 的预测下注？ y/n
 panel.q_remove=删除“{item}”？ y/n
+panel.q_resolve=向“{winner}”（结果 {n}）派彩（{chan}）？再发送一次 /resolveprediction {n} 以确认
 panel.q_shield_off=关闭 {chan} 的护盾模式？ y/n
 panel.q_shield_on=开启 {chan} 的护盾模式？ y/n
 panel.resolve_range=该预测有 {n} 个结果

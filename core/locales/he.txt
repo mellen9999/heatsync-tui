@@ -940,6 +940,7 @@ panel.q_cancel=לבטל את התחזית ב-{chan} ולהחזיר את כל ה�
 panel.q_endpoll=לסיים את הסקר ב-{chan}? y/n
 panel.q_lock=להפסיק לקבל הימורים על התחזית ב-{chan}? y/n
 panel.q_remove=להסיר את "{item}"? y/n
+panel.q_resolve=לשלם על "{winner}" (תוצאה {n}) ב-{chan}? שלח שוב /resolveprediction {n} לאישור
 panel.q_shield_off=לכבות מצב מגן ב-{chan}? y/n
 panel.q_shield_on=להפעיל מצב מגן ב-{chan}? y/n
 panel.resolve_range=לתחזית הזו יש {n} תוצאות

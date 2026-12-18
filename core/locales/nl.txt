@@ -940,6 +940,7 @@ panel.q_cancel=voorspelling in {chan} annuleren en alle inzetten teruggeven? y/n
 panel.q_endpoll=poll in {chan} beëindigen? y/n
 panel.q_lock=inzetten op de voorspelling in {chan} stoppen? y/n
 panel.q_remove=“{item}” verwijderen? y/n
+panel.q_resolve=“{winner}” (uitkomst {n}) uitbetalen in {chan}? stuur /resolveprediction {n} nogmaals om te bevestigen
 panel.q_shield_off=schildmodus in {chan} uitzetten? y/n
 panel.q_shield_on=schildmodus in {chan} aanzetten? y/n
 panel.resolve_range=die voorspelling heeft {n} uitkomsten

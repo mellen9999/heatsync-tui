@@ -3,6 +3,7 @@
 //! belongs to a list that has since been closed or opened again is dropped.
 
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::time::Instant;
 
 use super::screen::{Op, Screen};
 use crate::hsauth::Client;
@@ -30,6 +31,9 @@ pub(crate) struct State {
     rx: Receiver<Msg>,
     /// which opening the answers belong to.
     gen: u64,
+    /// a payout that was asked about from the box: the room, the outcome's number, and when. the
+    /// same line sent again soon after, in the same room, pays out.
+    pub(crate) resolve_ask: Option<(String, usize, Instant)>,
 }
 
 impl Default for State {
@@ -42,6 +46,7 @@ impl Default for State {
             tx,
             rx,
             gen: 0,
+            resolve_ask: None,
         }
     }
 }

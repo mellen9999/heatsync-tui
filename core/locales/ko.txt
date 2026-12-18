@@ -940,6 +940,7 @@ panel.q_cancel={chan}의 예측을 취소하고 베팅을 모두 반환할까요
 panel.q_endpoll={chan}의 투표를 종료할까요? y/n
 panel.q_lock={chan}의 예측 베팅을 마감할까요? y/n
 panel.q_remove=“{item}” 삭제할까요? y/n
+panel.q_resolve={chan}에서 “{winner}”(결과 {n})에 지급할까요? 확인하려면 /resolveprediction {n} 을 다시 보내세요
 panel.q_shield_off={chan}의 실드 모드를 끌까요? y/n
 panel.q_shield_on={chan}의 실드 모드를 켤까요? y/n
 panel.resolve_range=그 예측의 결과는 {n}개입니다

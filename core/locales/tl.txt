@@ -940,6 +940,7 @@ panel.q_cancel=kanselahin ang prediction sa {chan} at ibalik ang lahat ng taya? 
 panel.q_endpoll=tapusin ang poll sa {chan}? y/n
 panel.q_lock=itigil ang pagtanggap ng taya sa prediction sa {chan}? y/n
 panel.q_remove=alisin ang “{item}”? y/n
+panel.q_resolve=bayaran ang “{winner}” (resulta {n}) sa {chan}? ipadala ulit ang /resolveprediction {n} para kumpirmahin
 panel.q_shield_off=isara ang shield mode sa {chan}? y/n
 panel.q_shield_on=buksan ang shield mode sa {chan}? y/n
 panel.resolve_range=may {n} resulta ang prediction na iyon

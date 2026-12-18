@@ -940,6 +940,7 @@ panel.q_cancel=perutaanko ennustus kanavalla {chan} ja palautetaanko kaikki vedo
 panel.q_endpoll=lopetetaanko kysely kanavalla {chan}? y/n
 panel.q_lock=lopetetaanko vedonlyönti ennustukseen kanavalla {chan}? y/n
 panel.q_remove=poistetaanko ”{item}”? y/n
+panel.q_resolve=maksetaanko ”{winner}” (vaihtoehto {n}) kanavalla {chan}? vahvista lähettämällä /resolveprediction {n} uudelleen
 panel.q_shield_off=kytketäänkö suojatila pois kanavalla {chan}? y/n
 panel.q_shield_on=kytketäänkö suojatila päälle kanavalla {chan}? y/n
 panel.resolve_range=tällä ennustuksella on {n} tulosta

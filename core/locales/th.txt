@@ -940,6 +940,7 @@ panel.q_cancel=ยกเลิกการทำนายใน {chan} และ
 panel.q_endpoll=จบโพลใน {chan} ไหม? y/n
 panel.q_lock=หยุดรับเดิมพันของการทำนายใน {chan} ไหม? y/n
 panel.q_remove=ลบ “{item}” ไหม? y/n
+panel.q_resolve=จ่ายรางวัลให้ “{winner}” (ผลลัพธ์ {n}) ใน {chan} ไหม? ส่ง /resolveprediction {n} อีกครั้งเพื่อยืนยัน
 panel.q_shield_off=ปิดโหมดโล่ใน {chan} ไหม? y/n
 panel.q_shield_on=เปิดโหมดโล่ใน {chan} ไหม? y/n
 panel.resolve_range=การทำนายนั้นมี {n} ผลลัพธ์

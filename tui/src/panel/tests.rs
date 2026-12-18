@@ -24,6 +24,7 @@ fn live(platform: Platform, fake: Option<&std::sync::Arc<Fake>>) -> App {
 
 /// type a line the way the box sends it, wait for the note it makes.
 fn typed(a: &mut App, line: &str) -> String {
+    a.line.reset();
     a.line.replace_range(0, 0, line);
     crate::input::send_focused(a);
     a.hs_notes
@@ -368,6 +369,15 @@ fn ending_a_poll_finds_the_running_one_and_patches_it_by_its_id() {
     assert_eq!(s.len(), 3, "nothing running: nothing patched");
 }
 
+/// send what is in the box again and wait for the note it makes.
+fn sent_again(a: &mut App) -> String {
+    crate::input::send_focused(a);
+    a.hs_notes
+        .recv_timeout(Duration::from_secs(5))
+        .map(|n| n.text)
+        .unwrap_or_default()
+}
+
 #[test]
 fn a_prediction_is_locked_then_paid_to_the_numbered_outcome_or_called_off() {
     let locked = json!({"predictions":[{"id":"p-lock","title":"win?","status":"LOCKED",
@@ -376,13 +386,13 @@ fn a_prediction_is_locked_then_paid_to_the_numbered_outcome_or_called_off() {
     let f = Fake::new(vec![
         Ok((200, preds())),
         done(),
-        Ok((200, locked.clone())),
+        Ok((200, locked.clone())), // /resolveprediction 2: the question
+        Ok((200, locked.clone())), // …and the same line again
         done(),
-        Ok((200, locked.clone())),
+        Ok((200, locked.clone())), // /resolveprediction 3: no such outcome
         Ok((200, locked)),
         done(),
         Ok((200, preds())),
-        done(),
     ]);
     let mut a = live(Platform::Twitch, Some(&f));
     assert_eq!(
@@ -391,8 +401,20 @@ fn a_prediction_is_locked_then_paid_to_the_numbered_outcome_or_called_off() {
     );
     assert_eq!(
         typed(&mut a, "/resolveprediction 2"),
-        "prediction paid out: win? → no in room"
+        "pay out “no” (outcome 2) in room? send /resolveprediction 2 again to confirm"
     );
+    assert_eq!(
+        a.line.text(),
+        "/resolveprediction 2",
+        "the line waits in the box"
+    );
+    assert_eq!(
+        seen(&f).iter().filter(|x| x.0 == "PATCH").count(),
+        1,
+        "the question paid nothing out"
+    );
+    assert_eq!(sent_again(&mut a), "prediction paid out: win? → no in room");
+    assert!(a.line.is_empty());
     assert_eq!(
         typed(&mut a, "/resolveprediction 3"),
         "that prediction has 2 outcomes"
@@ -420,6 +442,29 @@ fn a_prediction_is_locked_then_paid_to_the_numbered_outcome_or_called_off() {
         Some(json!({"channel":"room","id":"p-lock","status":"CANCELED"}))
     );
     assert_eq!(patches.len(), 3, "a refusal patches nothing");
+}
+
+#[test]
+fn a_payout_asked_about_for_one_outcome_or_one_room_is_not_paid_by_another_line() {
+    let locked = || {
+        Ok((
+            200,
+            json!({"predictions":[{"id":"p1","title":"win?","status":"LOCKED",
+            "outcomes":[{"id":"o1","title":"yes"},{"id":"o2","title":"no"}]}]}),
+        ))
+    };
+    let f = Fake::new(vec![locked(), locked(), locked(), locked()]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    typed(&mut a, "/resolveprediction 1");
+    // the other number is a new question, not a yes
+    assert!(typed(&mut a, "/resolveprediction 2").starts_with("pay out “no”"));
+    // another panel command between forgets the question
+    typed(&mut a, "/predictions");
+    assert!(typed(&mut a, "/resolveprediction 2").starts_with("pay out “no”"));
+    assert!(
+        seen(&f).iter().all(|x| x.0 == "GET"),
+        "nothing was paid out"
+    );
 }
 
 #[test]

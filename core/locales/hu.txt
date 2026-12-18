@@ -940,6 +940,7 @@ panel.q_cancel=lemondod a jóslatot itt: {chan}, és visszaadod a téteket? y/n
 panel.q_endpoll=befejezed a szavazást itt: {chan}? y/n
 panel.q_lock=leállítod a fogadást a jóslatra itt: {chan}? y/n
 panel.q_remove=törlöd: „{item}”? y/n
+panel.q_resolve=kifizeted: „{winner}” ({n}. kimenet) itt: {chan}? megerősítéshez küldd el újra: /resolveprediction {n}
 panel.q_shield_off=kikapcsolod a pajzs módot itt: {chan}? y/n
 panel.q_shield_on=bekapcsolod a pajzs módot itt: {chan}? y/n
 panel.resolve_range=ennek a jóslatnak {n} kimenete van

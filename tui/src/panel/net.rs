@@ -73,7 +73,8 @@ impl Client {
     }
 
     /// lock, pay out or call off the channel's prediction: the one twitch has open (or locked).
-    fn end_prediction(&self, chan: &str, cmd: &Cmd) -> Result<String, String> {
+    /// `ask`: a payout only says which outcome it would pay and changes nothing.
+    fn end_prediction(&self, chan: &str, cmd: &Cmd, ask: bool) -> Result<String, String> {
         let rows = self.listed("/api/cli/mod/predictions", "predictions", chan)?;
         let (wants, none): (&[&str], _) = match cmd {
             Cmd::Lock => (&["ACTIVE"], "panel.no_pred_open"),
@@ -97,7 +98,14 @@ impl Client {
                     trf("panel.resolve_range", &[("n", &have.to_string())])
                 })?;
                 body["winning_outcome_id"] = json!(id_of(pick).ok_or_else(odd)?);
-                ("RESOLVED", "panel.pred_resolved", tidy(pick.get("title")))
+                let winner = tidy(pick.get("title"));
+                if ask {
+                    return Ok(trf(
+                        "panel.q_resolve",
+                        &[("winner", &winner), ("chan", chan), ("n", &n.to_string())],
+                    ));
+                }
+                ("RESOLVED", "panel.pred_resolved", winner)
             }
             _ => unreachable!("only the three that end a prediction come here"),
         };
@@ -148,6 +156,15 @@ impl Client {
                 &[("chan", chan), ("list", &list.join(" · "))],
             )
         })
+    }
+
+    /// which outcome `/resolveprediction <n>` would pay out in `chan`, said back as a question.
+    /// nothing is changed.
+    pub(crate) fn panel_resolve_ask(&self, chan: &str, n: usize) -> Outcome {
+        match self.end_prediction(chan, &Cmd::Resolve(n), true) {
+            Ok(text) => Outcome { ok: true, text },
+            Err(text) => Outcome { ok: false, text },
+        }
     }
 
     /// run one parsed panel command in `chan` (a twitch login) and say how it went.
@@ -223,7 +240,9 @@ impl Client {
                 }))
             }
             Cmd::EndPoll => said(self.end_poll(chan)),
-            Cmd::Lock | Cmd::Cancel | Cmd::Resolve(_) => said(self.end_prediction(chan, cmd)),
+            Cmd::Lock | Cmd::Cancel | Cmd::Resolve(_) => {
+                said(self.end_prediction(chan, cmd, false))
+            }
             Cmd::Predictions => said(self.predictions(chan)),
             Cmd::Automod(want) => said(self.automod(chan, *want)),
             // a list screen is opened by the caller, never asked of the account here

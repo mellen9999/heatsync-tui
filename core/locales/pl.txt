@@ -940,6 +940,7 @@ panel.q_cancel=anulować przewidywanie w {chan} i zwrócić wszystkie zakłady? 
 panel.q_endpoll=zakończyć ankietę w {chan}? y/n
 panel.q_lock=przestać przyjmować zakłady na przewidywanie w {chan}? y/n
 panel.q_remove=usunąć „{item}”? y/n
+panel.q_resolve=wypłacić za „{winner}” (wynik {n}) w {chan}? wyślij /resolveprediction {n} jeszcze raz, by potwierdzić
 panel.q_shield_off=wyłączyć tryb tarczy w {chan}? y/n
 panel.q_shield_on=włączyć tryb tarczy w {chan}? y/n
 panel.resolve_range=to przewidywanie ma {n} wyniki

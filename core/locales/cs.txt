@@ -940,6 +940,7 @@ panel.q_cancel=zrušit předpověď v {chan} a vrátit všechny sázky? y/n
 panel.q_endpoll=ukončit anketu v {chan}? y/n
 panel.q_lock=přestat přijímat sázky na předpověď v {chan}? y/n
 panel.q_remove=odebrat „{item}“? y/n
+panel.q_resolve=vyplatit „{winner}“ (výsledek {n}) v {chan}? pro potvrzení pošli /resolveprediction {n} znovu
 panel.q_shield_off=vypnout štítový režim v {chan}? y/n
 panel.q_shield_on=zapnout štítový režim v {chan}? y/n
 panel.resolve_range=tato předpověď má {n} výsledky

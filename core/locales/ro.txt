@@ -940,6 +940,7 @@ panel.q_cancel=anulăm predicția din {chan} și returnăm toate pariurile? y/n
 panel.q_endpoll=încheiem sondajul din {chan}? y/n
 panel.q_lock=oprim pariurile la predicția din {chan}? y/n
 panel.q_remove=scoți „{item}”? y/n
+panel.q_resolve=plătim „{winner}” (rezultatul {n}) în {chan}? trimite din nou /resolveprediction {n} ca să confirmi
 panel.q_shield_off=oprim modul scut în {chan}? y/n
 panel.q_shield_on=pornim modul scut în {chan}? y/n
 panel.resolve_range=acea predicție are {n} rezultate

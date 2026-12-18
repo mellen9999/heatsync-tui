@@ -940,6 +940,7 @@ panel.q_cancel=vorhersage in {chan} abbrechen und alle einsätze zurückgeben? y
 panel.q_endpoll=umfrage in {chan} beenden? y/n
 panel.q_lock=einsätze auf die vorhersage in {chan} stoppen? y/n
 panel.q_remove=„{item}“ entfernen? y/n
+panel.q_resolve=„{winner}“ (ergebnis {n}) in {chan} auszahlen? zur bestätigung /resolveprediction {n} nochmal senden
 panel.q_shield_off=schildmodus in {chan} ausschalten? y/n
 panel.q_shield_on=schildmodus in {chan} einschalten? y/n
 panel.resolve_range=diese vorhersage hat {n} ergebnisse

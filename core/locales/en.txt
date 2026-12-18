@@ -940,6 +940,7 @@ panel.q_cancel=call off the prediction in {chan} and return every bet? y/n
 panel.q_endpoll=end the poll in {chan}? y/n
 panel.q_lock=stop bets on the prediction in {chan}? y/n
 panel.q_remove=remove “{item}”? y/n
+panel.q_resolve=pay out “{winner}” (outcome {n}) in {chan}? send /resolveprediction {n} again to confirm
 panel.q_shield_off=turn shield mode off in {chan}? y/n
 panel.q_shield_on=turn shield mode on in {chan}? y/n
 panel.resolve_range=that prediction has {n} outcomes

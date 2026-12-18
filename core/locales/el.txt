@@ -940,6 +940,7 @@ panel.q_cancel=να ακυρωθεί η πρόβλεψη στο {chan} και ν
 panel.q_endpoll=να τελειώσει η δημοσκόπηση στο {chan}; y/n
 panel.q_lock=να σταματήσουν τα στοιχήματα της πρόβλεψης στο {chan}; y/n
 panel.q_remove=αφαίρεση του «{item}»; y/n
+panel.q_resolve=πληρωμή για «{winner}» (έκβαση {n}) στο {chan}; στείλε ξανά /resolveprediction {n} για επιβεβαίωση
 panel.q_shield_off=να απενεργοποιηθεί η λειτουργία ασπίδας στο {chan}; y/n
 panel.q_shield_on=να ενεργοποιηθεί η λειτουργία ασπίδας στο {chan}; y/n
 panel.resolve_range=αυτή η πρόβλεψη έχει {n} αποτελέσματα

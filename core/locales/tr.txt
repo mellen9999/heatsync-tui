@@ -940,6 +940,7 @@ panel.q_cancel={chan} kanalındaki tahmin iptal edilip tüm bahisler iade edilsi
 panel.q_endpoll={chan} kanalındaki anket bitirilsin mi? y/n
 panel.q_lock={chan} kanalındaki tahminde bahisler durdurulsun mu? y/n
 panel.q_remove=“{item}” kaldırılsın mı? y/n
+panel.q_resolve={chan} kanalında “{winner}” (sonuç {n}) için ödeme yapılsın mı? onaylamak için /resolveprediction {n} komutunu tekrar gönder
 panel.q_shield_off={chan} kanalında kalkan modu kapatılsın mı? y/n
 panel.q_shield_on={chan} kanalında kalkan modu açılsın mı? y/n
 panel.resolve_range=bu tahminin {n} sonucu var

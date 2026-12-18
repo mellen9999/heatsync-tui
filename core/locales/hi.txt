@@ -940,6 +940,7 @@ panel.q_cancel={chan} में प्रेडिक्शन रद्द क�
 panel.q_endpoll={chan} में पोल खत्म करें? y/n
 panel.q_lock={chan} में प्रेडिक्शन पर दाँव बंद करें? y/n
 panel.q_remove=“{item}” हटाएँ? y/n
+panel.q_resolve={chan} में “{winner}” (नतीजा {n}) पर भुगतान करें? पक्का करने के लिए /resolveprediction {n} फिर भेजें
 panel.q_shield_off={chan} में शील्ड मोड बंद करें? y/n
 panel.q_shield_on={chan} में शील्ड मोड चालू करें? y/n
 panel.resolve_range=इस प्रेडिक्शन के {n} नतीजे हैं

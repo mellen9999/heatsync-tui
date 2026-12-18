@@ -18,6 +18,10 @@ use crate::hsauth;
 use heatsync_core::i18n::tr;
 use heatsync_core::modpanel::Cmd;
 use heatsync_core::Platform;
+use std::time::{Duration, Instant};
+
+/// how long a payout's question stays open.
+const RESOLVE_WINDOW: Duration = Duration::from_secs(60);
 
 /// run one typed panel command (or say how it is typed). acts in the room a ban would act in.
 pub(crate) fn run(app: &mut App, parsed: Result<Cmd, String>) {
@@ -52,6 +56,29 @@ pub(crate) fn run(app: &mut App, parsed: Result<Cmd, String>) {
         app.status = Some(tr("input.status_mod_login").into());
         return;
     };
+    // a payout cannot be taken back: the first send names the outcome and the room and waits, the
+    // same line sent again within the minute pays out
+    if let Cmd::Resolve(n) = cmd {
+        let said = app.panel.resolve_ask.take();
+        let asked = said.is_some_and(|(room, was, at)| {
+            room == name && was == n && at.elapsed() < RESOLVE_WINDOW
+        });
+        if !asked {
+            app.panel.resolve_ask = Some((name.clone(), n, Instant::now()));
+            app.status = Some(tr("input.status_working").into());
+            let chan = name.clone();
+            hsauth::spawn_note(
+                &client.clone(),
+                app.hs_tx.clone(),
+                platform,
+                name,
+                move || client.panel_resolve_ask(&chan, n),
+            );
+            return; // the line stays in the box: enter again says yes
+        }
+    } else {
+        app.panel.resolve_ask = None;
+    }
     app.line.accept();
     if let Cmd::Screen(kind) = cmd {
         app.status = None;

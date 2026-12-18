@@ -940,6 +940,7 @@ panel.q_cancel=aflys forudsigelsen i {chan} og returnér alle bets? y/n
 panel.q_endpoll=afslut afstemningen i {chan}? y/n
 panel.q_lock=stop bets på forudsigelsen i {chan}? y/n
 panel.q_remove=fjern “{item}”? y/n
+panel.q_resolve=udbetal “{winner}” (udfald {n}) i {chan}? send /resolveprediction {n} igen for at bekræfte
 panel.q_shield_off=slå skjoldtilstand fra i {chan}? y/n
 panel.q_shield_on=slå skjoldtilstand til i {chan}? y/n
 panel.resolve_range=den forudsigelse har {n} udfald

@@ -940,6 +940,7 @@ panel.q_cancel=¿cancelar la predicción de {chan} y devolver todas las apuestas
 panel.q_endpoll=¿terminar la encuesta en {chan}? y/n
 panel.q_lock=¿dejar de aceptar apuestas en la predicción de {chan}? y/n
 panel.q_remove=¿quitar «{item}»? y/n
+panel.q_resolve=¿pagar «{winner}» (resultado {n}) en {chan}? envía /resolveprediction {n} otra vez para confirmar
 panel.q_shield_off=¿desactivar el modo escudo en {chan}? y/n
 panel.q_shield_on=¿activar el modo escudo en {chan}? y/n
 panel.resolve_range=esa predicción tiene {n} resultados

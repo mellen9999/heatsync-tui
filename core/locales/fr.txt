@@ -940,6 +940,7 @@ panel.q_cancel=annuler la prédiction dans {chan} et rendre tous les paris ? y/n
 panel.q_endpoll=terminer le sondage dans {chan} ? y/n
 panel.q_lock=arrêter les paris de la prédiction dans {chan} ? y/n
 panel.q_remove=retirer « {item} » ? y/n
+panel.q_resolve=payer « {winner} » (issue {n}) dans {chan} ? renvoie /resolveprediction {n} pour confirmer
 panel.q_shield_off=désactiver le mode bouclier dans {chan} ? y/n
 panel.q_shield_on=activer le mode bouclier dans {chan} ? y/n
 panel.resolve_range=cette prédiction a {n} résultats

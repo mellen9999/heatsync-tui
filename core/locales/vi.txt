@@ -940,6 +940,7 @@ panel.q_cancel=hủy dự đoán trong {chan} và hoàn lại mọi cược? y/n
 panel.q_endpoll=kết thúc bình chọn trong {chan}? y/n
 panel.q_lock=ngừng nhận cược cho dự đoán trong {chan}? y/n
 panel.q_remove=xóa “{item}”? y/n
+panel.q_resolve=trả thưởng cho “{winner}” (kết quả {n}) trong {chan}? gửi lại /resolveprediction {n} để xác nhận
 panel.q_shield_off=tắt chế độ khiên trong {chan}? y/n
 panel.q_shield_on=bật chế độ khiên trong {chan}? y/n
 panel.resolve_range=dự đoán đó có {n} kết quả

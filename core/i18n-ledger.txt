@@ -615,6 +615,7 @@ panel.q_cancel	d7018665	52378c01
 panel.q_endpoll	822e94f2	fe280ca3
 panel.q_lock	05780a64	eb3f588c
 panel.q_remove	0b05640a	8f73d2ff
+panel.q_resolve	287e6eb3	02c052b6
 panel.q_shield_off	4bf12439	23fdb931
 panel.q_shield_on	6a00ce2d	6fecfe27
 panel.resolve_range	c391e162	7d4d0fc5

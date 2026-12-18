@@ -940,6 +940,7 @@ panel.q_cancel=avlyse spådommen i {chan} og gi alle innsatser tilbake? y/n
 panel.q_endpoll=avslutte avstemningen i {chan}? y/n
 panel.q_lock=slutte å ta imot spill på spådommen i {chan}? y/n
 panel.q_remove=fjerne «{item}»? y/n
+panel.q_resolve=utbetale «{winner}» (utfall {n}) i {chan}? send /resolveprediction {n} på nytt for å bekrefte
 panel.q_shield_off=slå av skjoldmodus i {chan}? y/n
 panel.q_shield_on=slå på skjoldmodus i {chan}? y/n
 panel.resolve_range=den spådommen har {n} utfall

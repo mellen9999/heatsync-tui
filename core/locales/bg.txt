@@ -940,6 +940,7 @@ panel.q_cancel=да отменя ли прогнозата в {chan} и да в�
 panel.q_endpoll=да приключа ли анкетата в {chan}? y/n
 panel.q_lock=да спра ли залозите за прогнозата в {chan}? y/n
 panel.q_remove=да махна ли „{item}“? y/n
+panel.q_resolve=да изплатя ли „{winner}“ (изход {n}) в {chan}? изпрати /resolveprediction {n} пак за потвърждение
 panel.q_shield_off=да изключа ли щит режим в {chan}? y/n
 panel.q_shield_on=да включа ли щит режим в {chan}? y/n
 panel.resolve_range=тази прогноза има {n} изхода
