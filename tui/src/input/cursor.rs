@@ -17,8 +17,9 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         app.mode = InputMode::Normal;
         return Flow::Continue;
     }
-    // a ban that was asked for waits on its second X: any other key is a no
-    if k.code != KeyCode::Char('X') {
+    // a ban that was asked for waits on its second X: any other key is a no (the line menu's own keys
+    // are not: its ban row is that X)
+    if k.code != KeyCode::Char('X') && k.code != KeyCode::Enter && !super::linemenu::is_up(app) {
         super::lineact::withdraw(app);
     }
     let half = i64::from((app.view_h.get() / 2).max(1));
@@ -28,6 +29,13 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     if app.emote_menu.is_some() {
         crate::emotemenu::key(app, k);
         return Flow::Continue;
+    }
+    // the line's menu, while it is up: it takes the keys, and a pick is that row's key
+    if super::linemenu::is_up(app) {
+        return match super::linemenu::key(app, k) {
+            Some(k) => cursor_key(app, k),
+            None => Flow::Continue,
+        };
     }
     // the links of the line, while that list is up: it takes the keys
     if app.tab_pick.as_ref().is_some_and(|p| p.is_links()) {
@@ -79,7 +87,7 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('k') | KeyCode::Up => mv(app, -1),
         KeyCode::Char('g') | KeyCode::Home => mv(app, i64::MIN),
         // the mod log: Enter goes to the room of the row under the cursor; the mentions: to that line in
-        // its room; anywhere else it folds a run
+        // its room; anywhere else it folds a run, or opens the line's menu
         KeyCode::Enter
             if app
                 .channels
@@ -95,7 +103,9 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             }
         }
         KeyCode::Enter => {
-            crate::runrow::toggle(app);
+            if !crate::runrow::toggle(app) {
+                super::linemenu::open(app);
+            }
         }
         KeyCode::Char('r') => cursor_reply(app),
         KeyCode::Char('y') => cursor_yank(app),

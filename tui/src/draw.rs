@@ -1562,9 +1562,23 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                 ));
             }
         }
-        // a folded run of timeouts is under the cursor: enter opens it
+        // the line's menu is up: how to move in it, pick and leave
+        if app.tab_pick.as_ref().is_some_and(|p| p.is_menu()) {
+            for pair in [
+                hint("jk", "draw.h_move"),
+                hint("enter", "draw.h_pick"),
+                hint("esc", "draw.h_close"),
+            ] {
+                spans.extend(pair);
+            }
+            put(f, area, spans);
+            return;
+        }
+        // a folded run of timeouts is under the cursor: enter opens it; any other line: its menu
         if crate::runrow::on_run(app) {
             spans.extend(act_hint("enter", "draw.h_open", "open"));
+        } else {
+            spans.extend(hint("enter", "draw.h_menu"));
         }
         spans.extend(hint("jk", "draw.h_move"));
         for (k, d, id) in CURSOR_ACTS {

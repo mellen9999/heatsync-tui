@@ -134,13 +134,19 @@ fn the_footer_names_enter_once_on_a_run_in_the_cursor_and_once_in_manage() {
     a.mode = InputMode::Manage;
     assert_eq!(foot(&a).matches("enter").count(), 1, "{}", foot(&a));
     a.mode = kept;
-    // not on a run: the cursor footer does not name enter
+    // not on a run: enter is the line's menu there, named once
     chatty(&mut a);
     handle_key(
         &mut a,
         KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
     );
-    assert!(!foot(&a).contains("enter"), "{}", foot(&a));
+    let menu = format!("enter {}", heatsync_core::i18n::tr("draw.h_menu"));
+    assert_eq!(foot(&a).matches("enter").count(), 1, "{}", foot(&a));
+    assert!(
+        foot(&a).contains(&menu) && !foot(&a).contains(&open),
+        "{}",
+        foot(&a)
+    );
 }
 
 #[test]

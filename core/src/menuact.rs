@@ -75,3 +75,137 @@ pub fn kind(id: &str) -> Option<Kind> {
         _ => return None,
     })
 }
+
+/// what the line under the message cursor allows, for its menu: each field turns on the rows it names.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Line {
+    /// someone said it (not an event row): the card, the person's rows.
+    pub person: bool,
+    /// it can be answered (a chat line with an id, or a dm row).
+    pub reply: bool,
+    /// it has a thread around it.
+    pub thread: bool,
+    /// it has a log link to copy.
+    pub log_link: bool,
+    /// it carries a link to open.
+    pub links: bool,
+    /// it carries an emote.
+    pub emotes: bool,
+    /// the person can be whispered from here.
+    pub whisper: bool,
+    /// the sender wears a paint: `Some(true)` when it is hidden on this machine.
+    pub paint: Option<bool>,
+    /// it is a feed post.
+    pub post: bool,
+    /// the mod rows: a login that can moderate, a chat room's line.
+    pub moderate: bool,
+}
+
+/// the rows of a line's menu, as action ids, in the order they show: who said it and answering first,
+/// then copying, then the person, the post, and a moderator's rows last (a login that is no mod there
+/// meets them least). the same order as the desktop app's line menu, less what a terminal has no key
+/// for. ids the colour map does not have (`emote_menu`, `react`, `tags`) draw in the plain colour.
+pub fn line_rows(l: &Line) -> Vec<&'static str> {
+    let mut rows = Vec::new();
+    let mut put = |on: bool, id: &'static str| {
+        if on {
+            rows.push(id);
+        }
+    };
+    put(l.person, "card");
+    put(l.reply, "reply");
+    put(l.thread, "thread");
+    put(l.person, "copy_name");
+    put(true, "copy_message");
+    put(l.log_link, "copy_link");
+    put(l.links, "open");
+    put(l.emotes, "emote_menu");
+    put(l.person, "mute");
+    put(l.person, "block");
+    put(l.person && l.whisper, "whisper");
+    put(l.person, "follow");
+    put(l.paint == Some(false), "paint_hide");
+    put(l.paint == Some(true), "paint_show");
+    put(l.emotes, "block_emote");
+    for id in [
+        "upvote",
+        "bookmark",
+        "remove_bookmark",
+        "react",
+        "quote",
+        "report",
+        "tags",
+    ] {
+        put(l.post, id);
+    }
+    for id in ["delete_message", "timeout", "ban", "pin"] {
+        put(l.moderate && l.person, id);
+    }
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plain_chat_line_offers_its_person_and_copying_and_no_post_or_mod_rows() {
+        let l = Line {
+            person: true,
+            reply: true,
+            log_link: true,
+            whisper: true,
+            ..Line::default()
+        };
+        assert_eq!(
+            line_rows(&l),
+            [
+                "card",
+                "reply",
+                "copy_name",
+                "copy_message",
+                "copy_link",
+                "mute",
+                "block",
+                "whisper",
+                "follow"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_event_row_is_only_copied_and_the_mod_rows_need_a_person() {
+        let l = Line {
+            moderate: true,
+            ..Line::default()
+        };
+        assert_eq!(line_rows(&l), ["copy_message"]);
+    }
+
+    #[test]
+    fn a_post_a_paint_emotes_and_a_mod_login_add_their_rows_in_place() {
+        let l = Line {
+            person: true,
+            emotes: true,
+            links: true,
+            paint: Some(true),
+            post: true,
+            moderate: true,
+            ..Line::default()
+        };
+        let rows = line_rows(&l);
+        assert!(!rows.contains(&"whisper") && !rows.contains(&"reply"));
+        assert!(rows.contains(&"paint_show") && !rows.contains(&"paint_hide"));
+        let at = |id| rows.iter().position(|r| *r == id).unwrap();
+        assert!(at("open") < at("emote_menu") && at("emote_menu") < at("mute"));
+        assert!(at("upvote") > at("block_emote") && at("tags") < at("delete_message"));
+        assert_eq!(rows.last(), Some(&"pin"), "a moderator's rows come last");
+        // every row has a colour of its own or is one of the three plain ones
+        for id in rows {
+            assert!(
+                kind(id).is_some() || ["emote_menu", "react", "tags"].contains(&id),
+                "{id}"
+            );
+        }
+    }
+}

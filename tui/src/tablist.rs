@@ -26,6 +26,9 @@ enum Src {
     },
     /// the links of one line, to pick which opens: (ascii host, url) per row.
     Links(Vec<(String, String)>),
+    /// the menu of one line (enter in the message cursor): (key, words, action id) per row. a row
+    /// does what its key does in the cursor.
+    Menu(Vec<(char, String, &'static str)>),
 }
 
 pub(crate) struct Pick {
@@ -231,6 +234,32 @@ impl Pick {
         matches!(self.src, Src::Links(_))
     }
 
+    /// a line's menu. enter on a row does what its key does.
+    pub fn open_menu(rows: Vec<(char, String, &'static str)>, focus: usize) -> Option<Pick> {
+        (!rows.is_empty()).then(|| Pick {
+            src: Src::Menu(rows),
+            sel: 0,
+            colon: false,
+            seen: (String::new(), focus),
+        })
+    }
+
+    /// a line's menu, not a list for the box.
+    pub fn is_menu(&self) -> bool {
+        matches!(self.src, Src::Menu(_))
+    }
+
+    /// the key of the highlighted menu row, or of the row whose key is `c` (`None` = the highlighted one).
+    pub fn menu_key(&self, c: Option<char>) -> Option<char> {
+        let Src::Menu(rows) = &self.src else {
+            return None;
+        };
+        match c {
+            Some(c) => rows.iter().find(|r| r.0 == c).map(|r| r.0),
+            None => rows.get(self.sel).map(|r| r.0),
+        }
+    }
+
     /// the box already holds the highlighted command whole (its name or an alias) and it needs no
     /// argument: nothing is left to complete, so enter should run it.
     pub fn runs_as_typed(&self, text: &str) -> bool {
@@ -257,6 +286,7 @@ impl Pick {
             Src::Emotes(c) => c.items().len(),
             Src::Cmds { rows, .. } => rows.len(),
             Src::Links(rows) => rows.len(),
+            Src::Menu(rows) => rows.len(),
         }
     }
 
@@ -283,8 +313,8 @@ impl Pick {
                 (lo, hi, s.to_string())
             }
             Src::Cmds { span, rows, .. } => (span.0, span.1, rows[self.sel].0.clone()),
-            // a link is opened, never put into the box
-            Src::Links(_) => (0, 0, String::new()),
+            // a link is opened and a menu row acted on, never put into the box
+            Src::Links(_) | Src::Menu(_) => (0, 0, String::new()),
         }
     }
 
@@ -312,7 +342,7 @@ impl Pick {
         // commands line up in two columns: the usage, then what it does
         let col = match &self.src {
             Src::Cmds { rows, .. } => rows.iter().map(|r| r.1.width()).max().unwrap_or(0).min(34),
-            Src::Emotes(_) | Src::Links(_) => 0,
+            Src::Emotes(_) | Src::Links(_) | Src::Menu(_) => 0,
         };
         (first..first + rows)
             .map(|i| {
@@ -321,7 +351,24 @@ impl Pick {
                 } else {
                     palette::TEXT
                 };
+                // a menu row: its key, then its words in the action's colour (the colour is never the
+                // only sign: the words are there)
+                if let Src::Menu(rows) = &self.src {
+                    let (k, words, id) = &rows[i];
+                    let text: String = format!(" {k}  {words}").chars().take(w as usize).collect();
+                    if i == self.sel {
+                        return Line::from(Span::styled(text, st));
+                    }
+                    let (head, rest) =
+                        text.split_at(text.char_indices().nth(2).map_or(text.len(), |c| c.0));
+                    let ink = heatsync_core::menuact::kind(id).map_or(palette::TEXT, palette::act);
+                    return Line::from(vec![
+                        Span::styled(head.to_string(), palette::HEAD),
+                        Span::styled(rest.to_string(), ink),
+                    ]);
+                }
                 let text = match &self.src {
+                    Src::Menu(_) => String::new(),
                     Src::Emotes(c) => match (c.code_of(&c.items()[i]), c.alt_at(i)) {
                         (Some(code), _) => format!(" {gap}{} {code}", c.items()[i]),
                         // the season's picture of the name, said in words for a terminal with no pictures
@@ -346,6 +393,15 @@ impl Pick {
                 Line::from(Span::styled(text, st))
             })
             .collect()
+    }
+
+    /// the action ids of a menu's rows, in order.
+    #[cfg(test)]
+    pub fn menu_ids(&self) -> Vec<&'static str> {
+        match &self.src {
+            Src::Menu(rows) => rows.iter().map(|r| r.2).collect(),
+            _ => Vec::new(),
+        }
     }
 
     #[cfg(test)]

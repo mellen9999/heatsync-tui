@@ -176,6 +176,7 @@ draw.h_live	07f017af	398e9b15
 draw.h_log	3f515151	d1454bec
 draw.h_manage	03a168f6	d8328b0f
 draw.h_match	7e202f96	f2d8db85
+draw.h_menu	99e4dd3a	222396dc
 draw.h_merge	b9764627	b30e0b8d
 draw.h_move	184b0014	29e80c38
 draw.h_mute	d6069f54	8ea1615f
@@ -517,6 +518,7 @@ keys.hide_events	dc646875	95e8d7a3
 keys.jump	01eb9ab0	48414a86
 keys.keys	60dabbfb	8814dc70
 keys.manage	137612ef	f0f071de
+keys.menu	f10c5d5a	15dd7f47
 keys.mod_person	622e703e	3dd9285e
 keys.modtools	cf3428b7	36dd5d19
 keys.note	e234d50d	4955cac9
@@ -552,6 +554,17 @@ layout.first_message	7d8f723a	08415002
 lock.ask	643db911	39a92129
 lock.banned	2ce97425	13cf63b2
 lock.timed_out	66c0e4ec	20f81a3c
+menu.copy_message	b1f27f6b	116aaf0c
+menu.follow	5b6c4f70	fc2da945
+menu.hide_paint	e3499098	a0ede607
+menu.links	a67ee712	3038c3e0
+menu.quote	b2887bd7	0c8e17a2
+menu.react	58fd635c	45af9d81
+menu.save	ccff7e48	ba9dd5ad
+menu.show_paint	aa1ecbc3	2287dd22
+menu.tags	f416eba0	cd646741
+menu.unsave	c7e91b27	fd14fc55
+menu.upvote	d14d2254	40d9d70e
 modlog.no_match	325882f6	fe62f26c
 note.file_refused	6eb9b125	4e8e40ce
 note.full	cb881f13	80adf495

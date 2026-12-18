@@ -7,6 +7,9 @@ mod cursor;
 mod lineact;
 #[cfg(test)]
 mod lineact_tests;
+mod linemenu;
+#[cfg(test)]
+mod linemenu_tests;
 mod lists;
 mod modrun;
 mod send;
