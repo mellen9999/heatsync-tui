@@ -71,7 +71,7 @@ pub fn kind(id: &str) -> Option<Kind> {
         "follow" | "unfollow" | "unblock" | "mute" | "unmute" | "hide" | "unhide"
         | "hide_in_tab" | "unhide_in_tab" | "no_pings" | "allow_pings" | "paint_hide"
         | "paint_show" | "hide_events" | "upvote" | "remove_upvote" | "bookmark"
-        | "remove_bookmark" | "edit" | "note" | "block_emote" | "cancel" => Kind::Plain,
+        | "remove_bookmark" | "edit" | "note" | "block_emote" | "clip" | "cancel" => Kind::Plain,
         _ => return None,
     })
 }

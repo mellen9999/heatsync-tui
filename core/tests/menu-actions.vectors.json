@@ -89,6 +89,7 @@
     "edit": "plain",
     "note": "plain",
     "block_emote": "plain",
+    "clip": "plain",
     "cancel": "plain"
   }
 }
