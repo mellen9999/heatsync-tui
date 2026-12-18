@@ -1052,3 +1052,4 @@ devsync.marked={n} szeptów oznaczono jako przeczytane
 devsync.none=brak nieprzeczytanych szeptów
 devsync.only_whispers=U działa na karcie szeptów
 keys.whispersread=na karcie szeptów: U oznacza wszystkie szepty jako przeczytane, także na twoich innych urządzeniach
+userlog.hidden=poprosili, by nie było ich w publicznym archiwum

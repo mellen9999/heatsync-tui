@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::InputMode;
+use crate::http::LogWhy;
 use crate::input::handle_key;
 use crate::special::tests::app;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -29,7 +30,7 @@ fn fake(_: Platform, _: String, cursor: Option<String>) -> Receiver<Answer> {
     let page = PAGES.with(|p| {
         let mut p = p.borrow_mut();
         if p.is_empty() {
-            None
+            Err(LogWhy::Failed)
         } else {
             p.remove(0)
         }
@@ -66,7 +67,7 @@ fn text(l: &Log) -> String {
 
 #[test]
 fn the_first_page_shows_newest_first_and_the_keys_scroll_it() {
-    serve(vec![Some((rows(0, 5), None))]);
+    serve(vec![Ok((rows(0, 5), None))]);
     let mut l = Log::open(Platform::Twitch, "bob", fake);
     l.pump();
     let t = text(&l);
@@ -88,8 +89,8 @@ fn the_first_page_shows_newest_first_and_the_keys_scroll_it() {
 #[test]
 fn near_the_end_the_next_page_is_asked_for_with_its_cursor_and_the_end_stops_it() {
     serve(vec![
-        Some((rows(0, 40), Some("c1".into()))),
-        Some((rows(40, 10), None)),
+        Ok((rows(0, 40), Some("c1".into()))),
+        Ok((rows(40, 10), None)),
     ]);
     let mut l = Log::open(Platform::Twitch, "bob", fake);
     l.pump();
@@ -112,8 +113,8 @@ fn near_the_end_the_next_page_is_asked_for_with_its_cursor_and_the_end_stops_it(
 #[test]
 fn a_cursor_that_comes_back_the_same_ends_the_walk() {
     serve(vec![
-        Some((rows(0, 5), Some("c1".into()))),
-        Some((rows(5, 5), Some("c1".into()))),
+        Ok((rows(0, 5), Some("c1".into()))),
+        Ok((rows(5, 5), Some("c1".into()))),
     ]);
     let mut l = Log::open(Platform::Twitch, "bob", fake);
     for _ in 0..6 {
@@ -127,7 +128,7 @@ fn a_cursor_that_comes_back_the_same_ends_the_walk() {
 fn pages_with_nothing_in_them_stop_after_a_few() {
     serve(
         (0..20)
-            .map(|i| Some((vec![], Some(format!("c{i}")))))
+            .map(|i| Ok((vec![], Some(format!("c{i}")))))
             .collect(),
     );
     let mut l = Log::open(Platform::Twitch, "bob", fake);
@@ -140,12 +141,24 @@ fn pages_with_nothing_in_them_stop_after_a_few() {
 
 #[test]
 fn a_page_that_does_not_come_says_so_and_asks_nothing_more() {
-    serve(vec![None]);
+    serve(vec![Err(LogWhy::Failed)]);
     let mut l = Log::open(Platform::Twitch, "bob", fake);
     l.pump();
     l.pump();
     assert!(text(&l).contains("could not load their log"));
     assert_eq!(asked().len(), 1);
+}
+
+#[test]
+fn a_person_who_left_the_public_archive_is_told_so_not_that_the_log_failed() {
+    serve(vec![Err(LogWhy::Hidden)]);
+    let mut l = Log::open(Platform::Twitch, "bob", fake);
+    l.pump();
+    l.pump();
+    let t = text(&l);
+    assert!(t.contains(heatsync_core::i18n::tr("userlog.hidden")), "{t}");
+    assert!(!t.contains("could not load"), "{t}");
+    assert_eq!(asked().len(), 1, "nothing more is asked");
 }
 
 #[test]

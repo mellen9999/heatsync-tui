@@ -1052,3 +1052,4 @@ devsync.marked={n} viskningar markerade som lästa
 devsync.none=inga olästa viskningar
 devsync.only_whispers=U fungerar på viskningsfliken
 keys.whispersread=på viskningsfliken: U markerar alla viskningar som lästa, även på dina andra enheter
+userlog.hidden=de har bett att stå utanför det offentliga arkivet

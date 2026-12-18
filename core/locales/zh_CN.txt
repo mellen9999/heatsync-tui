@@ -1052,3 +1052,4 @@ devsync.marked=已把 {n} 条悄悄话标为已读
 devsync.none=没有未读的悄悄话
 devsync.only_whispers=U 在悄悄话标签页里用
 keys.whispersread=在悄悄话标签页: U 把所有悄悄话标为已读，你的其他设备上也一样
+userlog.hidden=他们要求不出现在公开存档里

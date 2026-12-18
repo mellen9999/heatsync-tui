@@ -1052,3 +1052,4 @@ devsync.marked=ささやき{n}件を既読にしました
 devsync.none=未読のささやきはありません
 devsync.only_whispers=Uはささやきタブで使えます
 keys.whispersread=ささやきタブで: Uですべてのささやきを既読にします。ほかの端末でも既読になります
+userlog.hidden=公開アーカイブに載せないよう希望しています

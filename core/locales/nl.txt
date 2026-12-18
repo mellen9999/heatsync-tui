@@ -1052,3 +1052,4 @@ devsync.marked={n} whispers als gelezen gemarkeerd
 devsync.none=geen ongelezen whispers
 devsync.only_whispers=U werkt op het whispers-tabblad
 keys.whispersread=op het whispers-tabblad: U markeert alle whispers als gelezen, ook op je andere apparaten
+userlog.hidden=ze hebben gevraagd buiten het openbare archief te blijven

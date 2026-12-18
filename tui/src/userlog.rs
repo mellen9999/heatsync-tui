@@ -11,7 +11,7 @@ use heatsync_core::i18n::tr;
 use heatsync_core::Platform;
 use ratatui::text::{Line, Span};
 
-use crate::http::{self, ArchivePage};
+use crate::http::{self, ArchivePage, LogWhy};
 use crate::palette;
 
 /// the most lines held (the page keys never ask for more than this); a person's older lines stay on the site.
@@ -33,8 +33,8 @@ pub(crate) struct Row {
     text: String,
 }
 
-/// a page as rows, and where the next one starts. `None` = the archive did not answer.
-pub(crate) type Answer = Option<(Vec<Row>, Option<String>)>;
+/// a page as rows, and where the next one starts; or why there is none.
+pub(crate) type Answer = Result<(Vec<Row>, Option<String>), LogWhy>;
 /// how a page is asked for: over the network, or (the demo, a test) from somewhere else.
 pub(crate) type Start = fn(Platform, String, Option<String>) -> Receiver<Answer>;
 
@@ -48,7 +48,7 @@ pub(crate) struct Log {
     asked: Option<String>,
     rx: Option<Receiver<Answer>>,
     ended: bool,
-    failed: bool,
+    why: Option<LogWhy>,
     empties: u8,
     top: usize,
     start: Start,
@@ -90,7 +90,7 @@ pub(crate) fn mock_ask(_: Platform, _: String, _: Option<String>) -> Receiver<An
         room: room.into(),
         text: text.into(),
     };
-    let _ = tx.send(Some((
+    let _ = tx.send(Ok((
         vec![
             row(
                 "2026-12-17 20:14",
@@ -119,7 +119,7 @@ impl Log {
             asked: None,
             rx: Some(start(platform, name.to_string(), None)),
             ended: false,
-            failed: false,
+            why: None,
             empties: 0,
             top: 0,
             start,
@@ -130,9 +130,9 @@ impl Log {
     pub(crate) fn pump(&mut self) {
         if let Some(got) = self.rx.as_ref().map(Receiver::try_recv) {
             match got {
-                Ok(Some((rows, next))) => {
+                Ok(Ok((rows, next))) => {
                     self.rx = None;
-                    self.failed = false;
+                    self.why = None;
                     self.empties = if rows.is_empty() { self.empties + 1 } else { 0 };
                     let room = MAX_ROWS.saturating_sub(self.rows.len());
                     self.rows.extend(rows.into_iter().take(room));
@@ -143,14 +143,22 @@ impl Log {
                         || self.empties >= EMPTY_PAGES;
                     self.next = next;
                 }
-                Ok(None) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Ok(Err(why)) => {
                     self.rx = None;
-                    self.failed = true;
+                    self.why = Some(why);
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.rx = None;
+                    self.why = Some(LogWhy::Failed);
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
         }
-        if self.rx.is_none() && !self.ended && !self.failed && self.top + NEAR >= self.rows.len() {
+        if self.rx.is_none()
+            && !self.ended
+            && self.why.is_none()
+            && self.top + NEAR >= self.rows.len()
+        {
             if let Some(c) = self.next.clone() {
                 self.asked = Some(c.clone());
                 self.rx = Some((self.start)(self.platform, self.name.clone(), Some(c)));
@@ -201,8 +209,11 @@ impl Log {
                 Span::styled(line, palette::TEXT),
             ]));
         }
-        let word = if self.failed {
-            Some(tr("userlog.failed"))
+        let word = if let Some(why) = self.why {
+            Some(tr(match why {
+                LogWhy::Hidden => "userlog.hidden",
+                LogWhy::Failed => "userlog.failed",
+            }))
         } else if self.rx.is_some() {
             Some(tr("userlog.loading"))
         } else if self.rows.is_empty() {

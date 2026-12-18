@@ -1052,3 +1052,4 @@ devsync.marked={n} sussurri segnati come letti
 devsync.none=nessun sussurro da leggere
 devsync.only_whispers=U funziona nella scheda dei sussurri
 keys.whispersread=nella scheda dei sussurri: U segna tutti i sussurri come letti, anche sugli altri tuoi dispositivi
+userlog.hidden=hanno chiesto di restare fuori dall'archivio pubblico

@@ -1052,3 +1052,4 @@ devsync.marked={n} susurros marcados como leídos
 devsync.none=no hay susurros sin leer
 devsync.only_whispers=U funciona en la pestaña de susurros
 keys.whispersread=en la pestaña de susurros: U marca todos los susurros como leídos, también en tus otros dispositivos
+userlog.hidden=pidieron quedar fuera del archivo público

@@ -534,7 +534,11 @@ pub fn channel_log(channel: &str, from: &str, to: &str, limit: u32) -> Option<Ar
 
 /// one person's whole history, every room, newest first, one page from `cursor` when given (the
 /// page the log site reads: `/api/archive/user/<platform>/<name>/messages`). public, no login.
-pub fn user_log(platform: Platform, name: &str, cursor: Option<&str>) -> Option<ArchivePage> {
+pub fn user_log(
+    platform: Platform,
+    name: &str,
+    cursor: Option<&str>,
+) -> Result<ArchivePage, LogWhy> {
     let mut url = format!(
         "{BASE}/api/archive/user/{}/{}/messages?limit={ARCHIVE_MAX}",
         platform_q(platform),
@@ -543,7 +547,21 @@ pub fn user_log(platform: Platform, name: &str, cursor: Option<&str>) -> Option<
     if let Some(c) = cursor {
         url.push_str(&format!("&cursor={}", urlencode(c)));
     }
-    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+    match agent().get(&url).call() {
+        Ok(mut r) => r.body_mut().read_json().map_err(|_| LogWhy::Failed),
+        // the person asked to be left out of the public archive
+        Err(ureq::Error::StatusCode(410)) => Err(LogWhy::Hidden),
+        Err(_) => Err(LogWhy::Failed),
+    }
+}
+
+/// why a person's log did not come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LogWhy {
+    /// no answer, or one that is not a page.
+    Failed,
+    /// `410`: they opted out of the public archive, so there is nothing to show and nothing wrong.
+    Hidden,
 }
 
 /// where the newest `want` rows of one room on one platform are asked for: the archive

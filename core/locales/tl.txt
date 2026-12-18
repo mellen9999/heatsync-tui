@@ -1052,3 +1052,4 @@ devsync.marked={n} bulong ang namarkahang nabasa na
 devsync.none=walang hindi pa nababasang bulong
 devsync.only_whispers=gumagana ang U sa tab ng mga bulong
 keys.whispersread=sa tab ng mga bulong: minamarkahan ng U na nabasa na ang lahat ng bulong, pati sa iba mong device
+userlog.hidden=hiniling nilang huwag mapasama sa pampublikong archive

@@ -1052,3 +1052,4 @@ devsync.marked={n} kuiskausta merkitty luetuiksi
 devsync.none=ei lukemattomia kuiskauksia
 devsync.only_whispers=U toimii kuiskausvälilehdellä
 keys.whispersread=kuiskausvälilehdellä: U merkitsee kaikki kuiskaukset luetuiksi myös muilla laitteillasi
+userlog.hidden=he pyysivät jäämään pois julkisesta arkistosta

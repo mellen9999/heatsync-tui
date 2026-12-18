@@ -1051,6 +1051,7 @@ usercmd.too_long	a0f6dfdd	1bc93927
 usercmd.usage	be3871a2	d51c24de
 userlog.end	4c01144d	bfdcd74a
 userlog.failed	6a11d6d4	9a1f9957
+userlog.hidden	6f8821e7	f8ec1fd1
 userlog.loading	66612421	674a99b0
 userlog.none	42334503	7675fbef
 userlog.title	4dcd3a1e	6b6f95e0

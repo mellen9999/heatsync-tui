@@ -1052,3 +1052,4 @@ devsync.marked={n} fısıltı okundu olarak işaretlendi
 devsync.none=okunmamış fısıltı yok
 devsync.only_whispers=U fısıltı sekmesinde çalışır
 keys.whispersread=fısıltı sekmesinde: U tüm fısıltıları okundu yapar, diğer cihazlarında da
+userlog.hidden=herkese açık arşivin dışında kalmayı istedi

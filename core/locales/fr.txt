@@ -1052,3 +1052,4 @@ devsync.marked={n} chuchotements marqués comme lus
 devsync.none=aucun chuchotement non lu
 devsync.only_whispers=U marche sur l'onglet des chuchotements
 keys.whispersread=sur l'onglet des chuchotements: U marque tous les chuchotements comme lus, sur tes autres appareils aussi
+userlog.hidden=ils ont demandé à ne pas figurer dans l'archive publique

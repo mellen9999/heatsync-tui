@@ -1052,3 +1052,4 @@ devsync.marked={n} șoapte marcate ca citite
 devsync.none=nicio șoaptă necitită
 devsync.only_whispers=U merge pe fila de șoapte
 keys.whispersread=pe fila de șoapte: U marchează toate șoaptele ca citite, și pe celelalte dispozitive ale tale
+userlog.hidden=au cerut să fie lăsați în afara arhivei publice

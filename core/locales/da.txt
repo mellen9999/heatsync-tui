@@ -1052,3 +1052,4 @@ devsync.marked={n} hviskninger markeret som læst
 devsync.none=ingen ulæste hviskninger
 devsync.only_whispers=U virker på hviskefanen
 keys.whispersread=på hviskefanen: U markerer alle hviskninger som læst, også på dine andre enheder
+userlog.hidden=de har bedt om at stå uden for det offentlige arkiv

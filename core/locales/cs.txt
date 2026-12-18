@@ -1052,3 +1052,4 @@ devsync.marked={n} šepotů označeno jako přečtených
 devsync.none=žádné nepřečtené šepoty
 devsync.only_whispers=U funguje na kartě šepotů
 keys.whispersread=na kartě šepotů: U označí všechny šepoty jako přečtené, i na tvých dalších zařízeních
+userlog.hidden=požádali, aby nebyli ve veřejném archivu

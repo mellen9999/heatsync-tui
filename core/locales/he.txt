@@ -1052,3 +1052,4 @@ devsync.marked={n} לחישות סומנו כנקראו
 devsync.none=אין לחישות שלא נקראו
 devsync.only_whispers=U עובד בלשונית הלחישות
 keys.whispersread=בלשונית הלחישות: U מסמן את כל הלחישות כנקראו, גם במכשירים האחרים שלך
+userlog.hidden=הם ביקשו להישאר מחוץ לארכיון הציבורי

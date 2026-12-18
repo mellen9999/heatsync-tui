@@ -1052,3 +1052,4 @@ devsync.marked={n} bisikan ditandai sudah dibaca
 devsync.none=tidak ada bisikan yang belum dibaca
 devsync.only_whispers=U bekerja di tab bisikan
 keys.whispersread=di tab bisikan: U menandai semua bisikan sudah dibaca, juga di perangkatmu yang lain
+userlog.hidden=mereka meminta tidak ada di arsip publik
