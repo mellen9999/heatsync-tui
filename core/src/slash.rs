@@ -104,8 +104,8 @@ pub enum Cmd {
     Rule(RuleCmd),
     /// `/cmd` — your own slash commands.
     UserCmd(UserCmd),
-    /// `/alert` — list your word alerts.
-    Alert,
+    /// `/alert` — your word alerts.
+    Alert(AlertCmd),
     /// `/importsettings [file]` and `/exportsettings` — the settings backup file.
     Backup(Backup),
     /// `/pin` says how to pin a line; `/unpin` takes the room's pin down.
@@ -144,6 +144,21 @@ pub enum Backup {
     Export,
 }
 
+/// your word alerts: `/alert`, `/alert add [-c] <word, words or /regex/>`, `/alert pause|resume|del <n>`, where n
+/// is the number the list gives each one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AlertCmd {
+    List,
+    /// the pattern as typed, and whether upper and lower case count.
+    Add {
+        pattern: String,
+        case: bool,
+    },
+    Pause(usize),
+    Resume(usize),
+    Del(usize),
+}
+
 /// your own slash commands: `/cmd`, `/cmd add gg good game {1}`, `/cmd del gg`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UserCmd {
@@ -162,6 +177,41 @@ pub enum NoteCmd {
 }
 
 /// `/rule` and what follows it.
+/// `/alert` and what follows it.
+fn alert(arg: Option<&str>) -> Cmd {
+    let usage = || Cmd::Usage(crate::i18n::tr("alert.usage"));
+    let (verb, tail) = arg
+        .map(|a| a.split_once(char::is_whitespace).unwrap_or((a, "")))
+        .unwrap_or(("", ""));
+    let tail = tail.trim();
+    let n = || tail.parse::<usize>().ok().filter(|n| *n > 0);
+    match (verb.to_lowercase().as_str(), tail.is_empty()) {
+        ("" | "list", true) => Cmd::Alert(AlertCmd::List),
+        ("add", false) => {
+            // `-c` first: upper and lower case count
+            let (case, pattern) = match tail.split_once(char::is_whitespace) {
+                Some(("-c", rest)) => (true, rest.trim()),
+                None if tail == "-c" => (true, ""),
+                _ => (false, tail),
+            };
+            if pattern.is_empty() {
+                usage()
+            } else {
+                Cmd::Alert(AlertCmd::Add {
+                    pattern: pattern.into(),
+                    case,
+                })
+            }
+        }
+        ("pause" | "off", false) => n().map_or_else(usage, |n| Cmd::Alert(AlertCmd::Pause(n))),
+        ("resume" | "on", false) => n().map_or_else(usage, |n| Cmd::Alert(AlertCmd::Resume(n))),
+        ("del" | "rm" | "remove", false) => {
+            n().map_or_else(usage, |n| Cmd::Alert(AlertCmd::Del(n)))
+        }
+        _ => usage(),
+    }
+}
+
 fn rule(arg: Option<&str>) -> Cmd {
     use crate::rules::INKS;
     let usage = || Cmd::Usage(crate::i18n::tr("rule.usage"));
@@ -450,10 +500,7 @@ pub fn parse(input: &str) -> Cmd {
                 _ => Cmd::Usage(crate::i18n::tr("usercmd.usage")),
             }
         }
-        "alert" => match arg.map(str::to_lowercase).as_deref() {
-            None | Some("list") => Cmd::Alert,
-            Some(_) => Cmd::Usage(crate::i18n::tr("alert.usage")),
-        },
+        "alert" => alert(arg),
         "importsettings" => Cmd::Backup(Backup::Import(arg.map(str::to_string))),
         "exportsettings" => Cmd::Backup(Backup::Export),
         "pin" | "unpin" => Cmd::Pin(spec.name == "unpin"),
@@ -694,10 +741,39 @@ mod tests {
     }
 
     #[test]
-    fn alert_lists_and_nothing_else_yet() {
-        assert_eq!(parse("/alert"), Cmd::Alert);
-        assert_eq!(parse("/alerts list"), Cmd::Alert);
-        assert!(matches!(parse("/alert add gg"), Cmd::Usage(_)));
+    fn alert_lists_adds_pauses_resumes_and_removes_by_number() {
+        let a = |c| Cmd::Alert(c);
+        assert_eq!(parse("/alert"), a(AlertCmd::List));
+        assert_eq!(parse("/alerts list"), a(AlertCmd::List));
+        assert_eq!(
+            parse("/alert add gg wp"),
+            a(AlertCmd::Add {
+                pattern: "gg wp".into(),
+                case: false
+            })
+        );
+        assert_eq!(
+            parse("/alert add -c  Mellen "),
+            a(AlertCmd::Add {
+                pattern: "Mellen".into(),
+                case: true
+            })
+        );
+        assert_eq!(parse("/alert pause 2"), a(AlertCmd::Pause(2)));
+        assert_eq!(parse("/alert RESUME 10"), a(AlertCmd::Resume(10)));
+        assert_eq!(parse("/alert del 1"), a(AlertCmd::Del(1)));
+        for bad in [
+            "/alert add",
+            "/alert add -c",
+            "/alert pause",
+            "/alert pause 0",
+            "/alert pause x",
+            "/alert del -1",
+            "/alert list now",
+            "/alert nope",
+        ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
     }
 
     #[test]

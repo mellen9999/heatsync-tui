@@ -91,16 +91,15 @@ pub(crate) fn load_hits(app: &mut App) {
     });
 }
 
-/// `/alert`: your word alerts, as the account has them.
-pub(crate) fn list_alerts(app: &mut App) {
+/// `/alert ...`: your word alerts, as the account has them, or one written to it.
+pub(crate) fn alerts(app: &mut App, op: heatsync_core::slash::AlertCmd) {
     let Some(c) = client(app) else {
         app.status = Some(tr("input.talk_no_login").into());
         return;
     };
     app.status = Some(tr("input.status_working").into());
-    spawn(app, c, |c| match c.alert_list() {
-        Ok(a) => Msg::Say(a.say()),
-        Err(e) => Msg::Say(e),
+    spawn(app, c, move |c| match c.alert_run(&op) {
+        Ok(say) | Err(say) => Msg::Say(say),
     });
 }
 

@@ -2,12 +2,19 @@
 # the tests fail when an english line changed and no translation did, or when this file is behind the locales.
 # refresh it with: HS_LEDGER=write cargo test -p heatsync-core --lib ledger
 # an english edit that kept its meaning (a typo, a capital): HS_LEDGER=write HS_LEDGER_SAME=key1,key2 cargo test -p heatsync-core --lib ledger
+alert.armed	e6d18ba0	6f24c226
+alert.armed_back	bdd5f545	e12e5829
 alert.list	5c11f0a3	0b5e8db7
-alert.none	fee548c7	d9c7fcc7
+alert.no_such	5f978b41	9f77621d
+alert.none	c3701c01	9fbdfc6b
 alert.off	ab3a8a0a	4a096757
 alert.over	97467cff	6b66791e
+alert.paused	0d390d63	0707f0ba
 alert.pinged	b0df8407	1c10f758
-alert.usage	946835eb	c849eea9
+alert.removed	91907ad3	362889b1
+alert.resumed	451ace64	ab0a6154
+alert.too_long	36378e96	9464e307
+alert.usage	89f1980c	d1f6ea4c
 alert.went_live	c85bd1a1	4f64fbf2
 alert.whispered	fc4e0f33	19ae9193
 backup.bad_value	f5a82c2b	11dad91c
@@ -871,7 +878,7 @@ settings.sec_tabs	0c1dcd2d	9fc95a45
 settings.synced	1a083c88	d9891f5d
 settings.synced_note	5147aefd	fabc55ad
 settings.title	68067b08	e65540eb
-slash.d_alert	cce78e80	a01720b7
+slash.d_alert	b34e373b	007475c3
 slash.d_ban	9c604fed	51af97ef
 slash.d_block	e9469c86	2e930664
 slash.d_blocked	3aacb63d	6ca4a70c

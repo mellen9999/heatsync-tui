@@ -243,9 +243,9 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::rulecmd::run(app, c);
             return Flow::Continue;
         }
-        slash::Cmd::Alert => {
+        slash::Cmd::Alert(op) => {
             app.line.accept();
-            crate::talk::list_alerts(app);
+            crate::talk::alerts(app, op);
             return Flow::Continue;
         }
         slash::Cmd::Backup(op) => {

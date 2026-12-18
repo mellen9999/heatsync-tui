@@ -427,7 +427,7 @@ fn alert_reads_your_alerts_from_the_account_and_the_demo_says_to_log_in() {
     a.mode = InputMode::Insert;
     a.line.replace_range(0, 0, "/alert");
     handle_key(&mut a, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-    assert_eq!(answered(&mut a), "alerts 1/5: gg");
+    assert_eq!(answered(&mut a), "alerts 1/5: #1 gg");
     assert_eq!(
         calls(&f),
         [("GET".into(), "/api/cli/mention-rules".into(), None)]
@@ -437,6 +437,47 @@ fn alert_reads_your_alerts_from_the_account_and_the_demo_says_to_log_in() {
     d.line.replace_range(0, 0, "/alert");
     handle_key(&mut d, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert_eq!(d.status.as_deref(), Some(tr("input.talk_no_login")));
+}
+
+#[test]
+fn alert_add_and_pause_typed_in_the_box_write_to_the_account_and_a_bad_shape_says_the_usage() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"rule": {"id": 7, "pattern": "gg"}}))),
+        Ok((
+            200,
+            json!({"limit": 5, "rules": [{"id": 7, "pattern": "gg", "enabled": true}]}),
+        )),
+        Ok((
+            200,
+            json!({"limit": 5, "rules": [{"id": 7, "pattern": "gg", "enabled": true}]}),
+        )),
+        Ok((200, json!({"rule": {"id": 7}}))),
+        Ok((
+            200,
+            json!({"limit": 5, "rules": [{"id": 7, "pattern": "gg", "enabled": false}]}),
+        )),
+    ]);
+    let mut a = live_line(&f);
+    enter(&mut a, "/alert add gg");
+    assert_eq!(answered(&mut a), "armed: gg — alerts 1/5: #1 gg");
+    enter(&mut a, "/alert pause 1");
+    assert_eq!(answered(&mut a), "paused: gg — alerts 0/5: #1 gg (off)");
+    assert_eq!(
+        calls(&f)
+            .iter()
+            .map(|c| (c.0.as_str(), c.1.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("POST", "/api/cli/mention-rules"),
+            ("GET", "/api/cli/mention-rules"),
+            ("GET", "/api/cli/mention-rules"),
+            ("PUT", "/api/cli/mention-rules/7"),
+            ("GET", "/api/cli/mention-rules")
+        ]
+    );
+    enter(&mut a, "/alert pause x");
+    assert_eq!(a.status.as_deref(), Some(tr("alert.usage")));
+    assert_eq!(calls(&f).len(), 5, "nothing went out");
 }
 
 #[test]

@@ -3,9 +3,10 @@
 //! blocking and runs on its own thread; the answers come back as [`Msg`].
 
 use heatsync_core::i18n::{tr, trf};
+use heatsync_core::slash::AlertCmd;
 use heatsync_core::social::{self, Contact, Hit, Next, Page, Row};
 use heatsync_core::Platform;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::hsauth::{explain, Client};
 
@@ -212,6 +213,67 @@ impl Client {
             (200, v) => Ok(tw::saved(&v)),
             (409, v) => tw::conflict(&v).ok_or_else(|| fail(self.base(), 409, &v, false)),
             (st, v) => Err(fail(self.base(), st, &v, false)),
+        }
+    }
+
+    /// `/alert ...`: what the person asked of their word alerts, and the line to say: what was done and the
+    /// list as the account holds it now (so the numbers a next command names are the ones shown).
+    pub(crate) fn alert_run(&self, op: &AlertCmd) -> Result<String, String> {
+        let base = "/api/cli/mention-rules";
+        let done = match op {
+            AlertCmd::List => None,
+            AlertCmd::Add { pattern, case } => {
+                let body = social::alert_rule(pattern, *case).map_err(|k| tr(k).to_string())?;
+                let v = self.alert_call("POST", base, Some(body))?;
+                let what = social::alert_named(&v);
+                Some(match v.get("backfilling").and_then(Value::as_bool) {
+                    Some(true) => {
+                        let days = v.get("backfill_days").and_then(Value::as_u64).unwrap_or(0);
+                        trf(
+                            "alert.armed_back",
+                            &[("what", &what), ("days", &days.to_string())],
+                        )
+                    }
+                    _ => trf("alert.armed", &[("what", &what)]),
+                })
+            }
+            AlertCmd::Pause(n) | AlertCmd::Resume(n) | AlertCmd::Del(n) => {
+                let rules = self.alert_list()?.rules;
+                let Some(r) = n
+                    .checked_sub(1)
+                    .and_then(|i| rules.get(i))
+                    .filter(|r| !r.id.is_empty())
+                else {
+                    return Err(trf("alert.no_such", &[("n", &n.to_string())]));
+                };
+                let path = format!("{base}/{}", crate::http::urlencode(&r.id));
+                let (key, now_on) = match op {
+                    AlertCmd::Del(_) => {
+                        self.alert_call("DELETE", &path, None)?;
+                        ("alert.removed", None)
+                    }
+                    AlertCmd::Pause(_) => ("alert.paused", Some(false)),
+                    _ => ("alert.resumed", Some(true)),
+                };
+                if let Some(on) = now_on {
+                    self.alert_call("PUT", &path, Some(json!({ "enabled": on })))?;
+                }
+                Some(trf(key, &[("what", &r.pattern)]))
+            }
+        };
+        // the list as it is now; a write that went through is not undone by a list that did not come
+        let list = self.alert_list().map(|a| a.say());
+        match (done, list) {
+            (Some(d), Ok(l)) => Ok(format!("{d} — {l}")),
+            (Some(d), Err(_)) => Ok(d),
+            (None, l) => l,
+        }
+    }
+
+    fn alert_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+        match self.call(method, path, body)? {
+            (200, v) => Ok(v),
+            (st, v) => Err(explain(st, &v, self.base())),
         }
     }
 
@@ -677,5 +739,191 @@ mod tests {
             Ok((403, json!({"error_code": "scope_missing"}))),
         ]);
         assert!(client(&g).history().is_err());
+    }
+
+    fn rules() -> Value {
+        json!({"limit": 5, "rules": [
+            {"id": 11, "pattern": "gg", "enabled": true},
+            {"id": 12, "pattern": "pog", "enabled": false}]})
+    }
+
+    fn alerts(f: &std::sync::Arc<Fake>, op: AlertCmd) -> Result<String, String> {
+        client(f).alert_run(&op)
+    }
+
+    #[test]
+    fn alert_add_writes_one_rule_and_says_the_list_as_it_is_now() {
+        let f = Fake::new(vec![
+            Ok((
+                200,
+                json!({"rule": {"id": 13, "pattern": "good game"}, "backfilling": true, "backfill_days": 30}),
+            )),
+            Ok((200, rules())),
+        ]);
+        let say = alerts(
+            &f,
+            AlertCmd::Add {
+                pattern: "good game".into(),
+                case: false,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            say,
+            "armed: good game · looking back 30 days — alerts 1/5: #1 gg · #2 pog (off)"
+        );
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(
+            (seen[0].0.as_str(), seen[0].1.as_str()),
+            ("POST", "https://h.test/api/cli/mention-rules")
+        );
+        assert_eq!(
+            seen[0].3,
+            Some(json!({"rule_type": "phrase", "pattern": "good game"}))
+        );
+        assert_eq!(seen[1].1, "https://h.test/api/cli/mention-rules");
+        assert_eq!(seen[0].2.as_deref(), Some("hscli_SECRET"));
+    }
+
+    #[test]
+    fn alert_add_sends_a_regex_and_case_only_when_asked_and_a_too_long_one_never_goes() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"rule": {"pattern": "^gg"}}))),
+            Ok((200, rules())),
+        ]);
+        alerts(
+            &f,
+            AlertCmd::Add {
+                pattern: "/^gg/".into(),
+                case: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            f.seen.lock().unwrap()[0].3,
+            Some(json!({"rule_type": "regex", "pattern": "^gg", "case_sensitive": true}))
+        );
+        let g = Fake::new(vec![]);
+        let e = alerts(
+            &g,
+            AlertCmd::Add {
+                pattern: "x".repeat(201),
+                case: false,
+            },
+        )
+        .unwrap_err();
+        assert!(e.contains("200"), "{e}");
+        assert!(g.seen.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn alert_pause_resume_and_del_name_the_rule_by_the_number_the_list_shows() {
+        let f = Fake::new(vec![
+            Ok((200, rules())),
+            Ok((200, json!({"rule": {"id": 12}}))),
+            Ok((200, rules())),
+            Ok((200, rules())),
+            Ok((200, json!({"rule": {"id": 12}}))),
+            Ok((200, rules())),
+            Ok((200, rules())),
+            Ok((200, json!({"success": true}))),
+            Ok((200, json!({"limit": 5, "rules": []}))),
+        ]);
+        let say = alerts(&f, AlertCmd::Pause(2)).unwrap();
+        assert!(say.starts_with("paused: pog — alerts "), "{say}");
+        alerts(&f, AlertCmd::Resume(2)).unwrap();
+        let say = alerts(&f, AlertCmd::Del(1)).unwrap();
+        assert_eq!(
+            say,
+            "removed: gg — you have no word alerts yet — /alert add <word> makes one"
+        );
+        let s = f.seen.lock().unwrap();
+        assert_eq!(
+            (s[1].0.as_str(), s[1].1.as_str()),
+            ("PUT", "https://h.test/api/cli/mention-rules/12")
+        );
+        assert_eq!(s[1].3, Some(json!({"enabled": false})));
+        assert_eq!(s[4].3, Some(json!({"enabled": true})));
+        assert_eq!(
+            (s[7].0.as_str(), s[7].1.as_str()),
+            ("DELETE", "https://h.test/api/cli/mention-rules/11")
+        );
+    }
+
+    #[test]
+    fn a_number_that_is_not_on_the_list_writes_nothing() {
+        for n in [0, 3] {
+            let f = Fake::new(vec![Ok((200, rules()))]);
+            let e = alerts(&f, AlertCmd::Del(n)).unwrap_err();
+            assert_eq!(e, format!("no alert #{n} — /alert shows the numbers"));
+            assert_eq!(f.seen.lock().unwrap().len(), 1, "only the list was read");
+        }
+    }
+
+    #[test]
+    fn the_servers_own_words_for_a_refusal_are_shown_and_never_log_you_out() {
+        let add = |reply| {
+            alerts(
+                &Fake::new(vec![Ok(reply)]),
+                AlertCmd::Add {
+                    pattern: "/(/".into(),
+                    case: false,
+                },
+            )
+            .unwrap_err()
+        };
+        assert_eq!(
+            add((400, json!({"error": "invalid regex: unclosed group"}))),
+            "invalid regex: unclosed group"
+        );
+        let full = add((
+            403,
+            json!({"error": "free accounts run 5 alerts; plus runs 50", "error_code": "plus_required", "limit": 5, "plus_limit": 50}),
+        ));
+        assert_eq!(full, "free accounts run 5 alerts; plus runs 50");
+        let old = add((
+            403,
+            json!({"error": "this login needs the newest permission — run heatsync-tui login", "error_code": "consent_outdated"}),
+        ));
+        assert!(old.contains("newest permission"), "{old}");
+        assert!(!heatsync_core::sanitize::clean(&old).is_empty());
+        assert!(!crate::hsauth::is_logged_out(&old), "{old}");
+        // a rule that is gone by the time it is written: the server says so
+        let gone = alerts(
+            &Fake::new(vec![
+                Ok((200, rules())),
+                Ok((404, json!({"error": "rule not found"}))),
+            ]),
+            AlertCmd::Pause(1),
+        )
+        .unwrap_err();
+        assert_eq!(gone, "rule not found");
+    }
+
+    #[test]
+    fn a_write_that_went_through_is_said_even_if_the_list_after_it_does_not_come() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"rule": {"pattern": "gg"}}))),
+            Err("down".into()),
+        ]);
+        let say = alerts(
+            &f,
+            AlertCmd::Add {
+                pattern: "gg".into(),
+                case: false,
+            },
+        )
+        .unwrap();
+        assert_eq!(say, "armed: gg");
+    }
+
+    #[test]
+    fn plain_alert_is_the_list() {
+        let f = Fake::new(vec![Ok((200, rules()))]);
+        assert_eq!(
+            alerts(&f, AlertCmd::List).unwrap(),
+            "alerts 1/5: #1 gg · #2 pog (off)"
+        );
+        assert_eq!(f.seen.lock().unwrap().len(), 1);
     }
 }

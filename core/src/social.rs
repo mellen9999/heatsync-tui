@@ -551,6 +551,8 @@ pub fn hits(v: &Value) -> Vec<Hit> {
 /// one of your word alerts, as `GET /api/cli/mention-rules` lists it.
 #[derive(Debug, PartialEq)]
 pub struct Alert {
+    /// the account's id for it (empty when the row carried none): what a pause, resume or removal names.
+    pub id: String,
     pub pattern: String,
     pub on: bool,
     /// over the plan's limit: armed on the site's side only for the oldest ones.
@@ -578,6 +580,7 @@ pub fn alerts(v: &Value) -> Alerts {
                 .collect();
             let flag = |k: &str| r.get(k).and_then(Value::as_bool);
             (!pattern.is_empty()).then(|| Alert {
+                id: str_or_num(r, &["id"]).unwrap_or_default(),
                 pattern,
                 on: flag("enabled").unwrap_or(true),
                 over: flag("dormant").unwrap_or(false),
@@ -600,10 +603,11 @@ impl Alerts {
         let rows: Vec<String> = self
             .rules
             .iter()
-            .map(|r| match (r.on, r.over) {
-                (false, _) => format!("{} ({})", r.pattern, tr("alert.off")),
-                (_, true) => format!("{} ({})", r.pattern, tr("alert.over")),
-                _ => r.pattern.clone(),
+            .enumerate()
+            .map(|(i, r)| match (r.on, r.over) {
+                (false, _) => format!("#{} {} ({})", i + 1, r.pattern, tr("alert.off")),
+                (_, true) => format!("#{} {} ({})", i + 1, r.pattern, tr("alert.over")),
+                _ => format!("#{} {}", i + 1, r.pattern),
             })
             .collect();
         trf(
@@ -615,6 +619,41 @@ impl Alerts {
             ],
         )
     }
+}
+
+/// the longest pattern the account takes.
+const ALERT_PATTERN_MAX: usize = 200;
+
+/// `POST /api/cli/mention-rules` body for what was typed after `/alert add`: `/like this/` is a regex, words
+/// with a space in them are a phrase (anywhere in a message), one word is a word (whole words only, the
+/// site's own default). `case` = upper and lower case count. the locale key of why it is no rule, if it is none.
+pub fn alert_rule(typed: &str, case: bool) -> Result<Value, &'static str> {
+    let typed = crate::sanitize::clean(typed.trim());
+    let typed = typed.trim();
+    let (kind, pattern) = match typed.strip_prefix('/').and_then(|t| t.strip_suffix('/')) {
+        Some(re) if !re.is_empty() => ("regex", re),
+        _ if typed.contains(char::is_whitespace) => ("phrase", typed),
+        _ => ("word", typed),
+    };
+    if pattern.is_empty() {
+        return Err("alert.usage");
+    }
+    if pattern.chars().count() > ALERT_PATTERN_MAX {
+        return Err("alert.too_long");
+    }
+    let mut body = json!({"rule_type": kind, "pattern": pattern});
+    if case {
+        body["case_sensitive"] = json!(true);
+    }
+    Ok(body)
+}
+
+/// the pattern of the rule an answer carries (`{"rule":{"pattern"}}`), for the words that say what was done.
+pub fn alert_named(v: &Value) -> String {
+    crate::sanitize::clean(&field(&v["rule"], "pattern"))
+        .chars()
+        .take(40)
+        .collect()
 }
 
 fn at_of(v: &Value, k: &str) -> i64 {
@@ -689,16 +728,59 @@ mod tests {
         assert_eq!(a.rules.len(), 3);
         assert_eq!(
             a.say(),
-            "alerts 1/5: gg · pog[31m (off) · late (over the limit)"
+            "alerts 1/5: #1 gg · #2 pog[31m (off) · #3 late (over the limit)"
         );
         assert_eq!(
             alerts(&json!({"rules": []})).say(),
-            "you have no word alerts yet — add them on heatsync.org"
+            "you have no word alerts yet — /alert add <word> makes one"
         );
         assert_eq!(
             alerts(&json!({"rules": [{"pattern": "x"}]})).say(),
-            "alerts 1/—: x"
+            "alerts 1/—: #1 x"
         );
+    }
+
+    #[test]
+    fn a_listed_alert_keeps_the_id_the_account_names_it_by() {
+        let a = alerts(
+            &json!({"rules": [{"id": 12, "pattern": "gg"}, {"id": "a7", "pattern": "x"}, {"pattern": "y"}]}),
+        );
+        assert_eq!(
+            a.rules.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            ["12", "a7", ""]
+        );
+    }
+
+    #[test]
+    fn what_follows_alert_add_is_a_word_a_phrase_or_a_regex() {
+        let r = |t, c| alert_rule(t, c).unwrap();
+        assert_eq!(
+            r("gg", false),
+            json!({"rule_type": "word", "pattern": "gg"})
+        );
+        assert_eq!(
+            r("  good game \u{7}", false),
+            json!({"rule_type": "phrase", "pattern": "good game"})
+        );
+        assert_eq!(
+            r("/^gg+$/", true),
+            json!({"rule_type": "regex", "pattern": "^gg+$", "case_sensitive": true})
+        );
+        // a lone slash, or two with nothing between, is a word
+        assert_eq!(r("/", false)["rule_type"], "word");
+        assert_eq!(r("//", false)["pattern"], "//");
+        assert_eq!(alert_rule("   ", false), Err("alert.usage"));
+        assert_eq!(alert_rule(&"x".repeat(201), false), Err("alert.too_long"));
+        assert!(alert_rule(&"x".repeat(200), false).is_ok());
+    }
+
+    #[test]
+    fn an_answers_rule_is_named_by_its_cleaned_pattern() {
+        assert_eq!(
+            alert_named(&json!({"rule": {"pattern": "gg\u{1b}[0m"}})),
+            "gg[0m"
+        );
+        assert_eq!(alert_named(&json!({})), "");
     }
 
     use super::*;
