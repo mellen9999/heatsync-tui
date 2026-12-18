@@ -1108,6 +1108,13 @@ fn usernotice_kinds_and_announcement_tints() {
         ("mod_anniversary", "", NoteKind::ModAnniv),
         ("ritual", "", NoteKind::Ritual),
         ("new_chatter", "", NoteKind::Ritual),
+        // every subtype the site names (client/chat/notice-kind.js) is the kind it is there
+        ("extendsub", "", NoteKind::Sub),
+        ("primepaidupgrade", "", NoteKind::Sub),
+        ("anonsubgift", "", NoteKind::Gift),
+        ("anongiftpaidupgrade", "", NoteKind::Gift),
+        ("rewardgift", "", NoteKind::Gift),
+        ("bitsbadgetier", "", NoteKind::Cheer),
         ("somethingnew", "", NoteKind::Notice),
     ] {
         let raw = format!(
@@ -1218,6 +1225,21 @@ fn kick_removals_read_like_twitchs() {
     let l = l.unwrap();
     assert_eq!((l.platform, l.user.as_str()), (Platform::Kick, "Troll"));
     assert_eq!(l.note.unwrap().what, "timed out 10m");
+    // the moderator, when kick names one, is in the row and not in the struck tag
+    let (by, bd) = del(
+        r#"{"type":"kick-moderation","channel":"xqc","action":"timeout","username":"Troll",
+        "durationSec":600,"moderator":"Modguy"}"#,
+    );
+    let by = by.unwrap();
+    assert_eq!(by.note.as_ref().unwrap().what, "timed out 10m by Modguy");
+    assert_eq!(bd.label, "timed out 10m");
+    let run = by.extra.run.as_deref().unwrap();
+    assert_eq!(run.lines(), ["Troll timed out 10m by Modguy".into()]);
+    let (ban, _) = del(
+        r#"{"type":"kick-moderation","channel":"xqc","action":"ban","username":"troll",
+        "moderator":"Modguy"}"#,
+    );
+    assert_eq!(ban.unwrap().note.unwrap().what, "banned by Modguy");
     assert_eq!((d.platform, d.channel.as_str()), (Platform::Kick, "xqc"));
     assert_eq!(d.target, Target::User("Troll".into()));
 

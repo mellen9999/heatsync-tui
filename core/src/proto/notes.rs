@@ -91,13 +91,18 @@ pub(crate) fn note_line(
 pub(super) fn usernotice_line(m: &Value, channel: Option<&Value>) -> Option<ChatLine> {
     let sub = m.get("subType").and_then(Value::as_str).unwrap_or("");
     let kind = match sub {
-        "sub" | "resub" => NoteKind::Sub,
+        // the site's own map (client/chat/notice-kind.js): a prime upgrade and an extended sub are subs
+        "sub" | "resub" | "primepaidupgrade" | "extendsub" => NoteKind::Sub,
         "subgift"
+        | "anonsubgift"
         | "submysterygift"
         | "giftpaidupgrade"
-        | "primepaidupgrade"
+        | "anongiftpaidupgrade"
+        | "rewardgift"
         | "standardpayforward"
         | "communitypayforward" => NoteKind::Gift,
+        // a bits badge tier rings like bits
+        "bitsbadgetier" => NoteKind::Cheer,
         "raid" | "unraid" => NoteKind::Raid,
         "announcement" => NoteKind::Announce(Tint::from_name(&field(m, "announceColor"))),
         "watchstreak" => NoteKind::Streak,
