@@ -103,6 +103,29 @@ fn a_draft_longer_than_the_row_scrolls_so_the_end_and_the_cursor_show() {
 }
 
 #[test]
+fn a_reply_after_the_draft_never_moves_the_draft() {
+    // `not logged in` after a send: it takes the room the draft leaves, the draft stays where it was
+    let mut a = app();
+    a.mode = InputMode::Insert;
+    let draft = "abcdefghij".repeat(5);
+    a.line.replace_range(0, 0, &draft);
+    let bare = row(&a, 110);
+    a.status = Some(tr("input.status_no_login_twitch").to_string());
+    let with = row(&a, 110);
+    let col = |r: &str| r.chars().position(|c| c == 'a').unwrap();
+    assert_eq!(col(&bare), col(&with), "{bare:?} / {with:?}");
+    assert!(with.contains(&draft), "{with:?}");
+    assert!(with.contains("not logged in"), "{with:?}");
+    assert!(with.trim_end().chars().count() <= 110);
+    // a draft that fills the row still leaves the reply its first words
+    let long = "abcdefghij".repeat(9);
+    a.line.replace_range(0, draft.len(), &long);
+    let r = row(&a, 100);
+    assert!(r.contains("not logged in"), "{r:?}");
+    assert!(r.trim_end().chars().count() <= 100);
+}
+
+#[test]
 fn the_cursor_moved_back_into_a_long_draft_keeps_the_end_in_view() {
     use heatsync_core::key::{KeyCode, KeyEvent};
     let mut a = app();
