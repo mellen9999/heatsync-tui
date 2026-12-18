@@ -4,8 +4,8 @@
 use super::screen::Op;
 use crate::hsauth::Client;
 use crate::http::urlencode;
-use heatsync_core::i18n::tr;
-use heatsync_core::modpanel::lists::{self, Listing};
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::modpanel::lists::{self, Level, Listing, Tools};
 use heatsync_core::modpanel::Screen as Kind;
 use serde_json::json;
 
@@ -16,6 +16,9 @@ impl Client {
         if kind == Kind::Held {
             return self.held_list(&q);
         }
+        if kind == Kind::Tools {
+            return Ok(self.tools_list(&q));
+        }
         let (path, query, read): (_, _, fn(&_) -> Option<Listing>) = match kind {
             Kind::Blocked => ("/api/cli/mod/blocked-terms", q, lists::blocked),
             Kind::Unban => (
@@ -24,10 +27,39 @@ impl Client {
                 lists::unban,
             ),
             Kind::Chatters => ("/api/cli/mod/chatters", q, lists::chatters),
-            Kind::Held => unreachable!("answered above"),
+            Kind::Held | Kind::Tools => unreachable!("answered above"),
         };
         let v = self.panel("GET", path, &query, None)?;
         read(&v).ok_or_else(|| tr("hsauth.err_odd_answer").to_string())
+    }
+
+    /// shield mode and automod's level, each read on its own: one that cannot be read shows as
+    /// unknown and says why, and the commands still list.
+    fn tools_list(&self, q: &str) -> Listing {
+        let mut note = None;
+        let mut keep = |e: String| note = note.take().or(Some(e));
+        let shield = match self.panel("GET", "/api/cli/mod/shield", q, None) {
+            Ok(v) => lists::shield_on(&v),
+            Err(e) => {
+                keep(e);
+                None
+            }
+        };
+        let level = match self.panel("GET", "/api/cli/mod/automod-settings", q, None) {
+            Ok(v) => Some(match lists::automod_level(&v) {
+                Some(n) => Level::Overall(n),
+                None => Level::ByCategory,
+            }),
+            Err(e) => {
+                keep(e);
+                None
+            }
+        };
+        Listing {
+            tools: Some(Tools { shield, level }),
+            note,
+            ..Listing::default()
+        }
     }
 
     /// what automod is holding now: the channel's number first (the watch is asked by it), then
@@ -63,6 +95,21 @@ impl Client {
                 json!({"channel": chan, "id": id}),
                 "panel.did_remove",
             ),
+            Op::Shield(on) => {
+                let body = json!({"channel": chan, "is_active": on});
+                self.panel("POST", "/api/cli/mod/shield", "", Some(body))?;
+                return Ok(tr(if *on {
+                    "panel.shield_on"
+                } else {
+                    "panel.shield_off"
+                })
+                .to_string());
+            }
+            Op::Level(n) => {
+                let body = json!({"channel": chan, "overall_level": n});
+                self.panel("PUT", "/api/cli/mod/automod-settings", "", Some(body))?;
+                return Ok(trf("panel.automod_level", &[("n", &n.to_string())]));
+            }
             Op::Held { id, allow } => (
                 "POST",
                 "/api/cli/mod/automod-action",

@@ -417,6 +417,11 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             crate::quiet::toggle_streamer(app);
             Flow::Continue
         }
+        KeyCode::Char('M') => {
+            use heatsync_core::modpanel::{Cmd, Screen};
+            crate::panel::run(app, Ok(Cmd::Screen(Screen::Tools)));
+            Flow::Continue
+        }
         KeyCode::Char('s') => {
             crate::settings::open(app);
             Flow::Continue

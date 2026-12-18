@@ -53,6 +53,8 @@ pub enum Screen {
     Unban,
     Chatters,
     Held,
+    /// every mod thing in one list, with shield and automod live.
+    Tools,
 }
 
 /// the two roles a broadcaster hands out.
@@ -123,6 +125,7 @@ pub fn parse(line: &str) -> Option<Result<Cmd, String>> {
         "blocked" if arg.is_empty() => Ok(Cmd::Screen(Screen::Blocked)),
         "unbanrequests" if arg.is_empty() => Ok(Cmd::Screen(Screen::Unban)),
         "chatters" if arg.is_empty() => Ok(Cmd::Screen(Screen::Chatters)),
+        "modtools" if arg.is_empty() => Ok(Cmd::Screen(Screen::Tools)),
         "held" if arg.is_empty() => Ok(Cmd::Screen(Screen::Held)),
         "automod" if arg.is_empty() => Ok(Cmd::Automod(None)),
         "automod" => match arg.parse::<u8>() {
@@ -258,6 +261,7 @@ mod tests {
         assert_eq!(ok("/unbanrequests"), Cmd::Screen(Screen::Unban));
         assert_eq!(ok("/chatters"), Cmd::Screen(Screen::Chatters));
         assert_eq!(ok("/held"), Cmd::Screen(Screen::Held));
+        assert_eq!(ok("/modtools"), Cmd::Screen(Screen::Tools));
         assert_eq!(ok("/automod"), Cmd::Automod(None));
         assert_eq!(ok("/automod 0"), Cmd::Automod(Some(0)));
         assert_eq!(ok("/automod 4"), Cmd::Automod(Some(4)));

@@ -79,6 +79,22 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
             app.mode = InputMode::Normal;
         }
         Act::Refresh => app.panel.refresh(),
+        Act::Fill(cmd) => fill(app, &cmd),
         Act::Run(op) => app.panel.run(op),
+    }
+}
+
+/// leave the list with `cmd` in the box; one that takes nothing more runs at once.
+fn fill(app: &mut App, cmd: &str) {
+    app.panel.close();
+    app.mode = InputMode::Insert;
+    app.line.reset();
+    app.line.replace_range(0, 0, &format!("{cmd} "));
+    app.line.focus();
+    app.status = None;
+    let bare =
+        heatsync_core::cmds::find(cmd.trim_start_matches('/')).is_some_and(|s| s.args.is_empty());
+    if bare {
+        crate::input::send_focused(app);
     }
 }

@@ -5,12 +5,13 @@
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::modpanel::lists::{Listing, Row, NOTE_MAX, TERM_MAX, TERM_MIN};
+use heatsync_core::modpanel::lists::{Level, Listing, Row, Tools, NOTE_MAX, TERM_MAX, TERM_MIN};
 use heatsync_core::modpanel::Screen as Kind;
 use ratatui::text::{Line, Span};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::palette;
+use heatsync_core::cmds;
 
 /// a change to ask the server for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +28,10 @@ pub(crate) enum Op {
         id: String,
         allow: bool,
     },
+    /// shield mode on or off.
+    Shield(bool),
+    /// automod's overall level.
+    Level(u8),
 }
 
 /// what a key asks of the screen's owner.
@@ -36,6 +41,8 @@ pub(crate) enum Act {
     Close,
     Refresh,
     Run(Op),
+    /// leave the list and put this command in the box (run it when it takes nothing more).
+    Fill(String),
 }
 
 /// a line being typed or a yes/no waiting under the list.
@@ -69,6 +76,8 @@ pub(crate) struct Screen {
     ask: Option<Ask>,
     /// the channel's number, once a read has learned it (a held-message watch is asked by it).
     pub(crate) room: Option<String>,
+    /// what the tools screen last read: shield mode, automod's level.
+    tools: Tools,
 }
 
 impl Screen {
@@ -86,6 +95,7 @@ impl Screen {
             notice: None,
             ask: None,
             room: None,
+            tools: Tools::default(),
         }
     }
 
@@ -104,6 +114,13 @@ impl Screen {
         match got {
             Ok(l) => {
                 self.rows = l.rows;
+                if let Some(t) = l.tools {
+                    self.tools = t;
+                    self.rows = tool_rows(&t);
+                }
+                if let Some(n) = l.note {
+                    self.notice = Some((false, n));
+                }
                 self.total = l.total;
                 self.more = l.more;
                 self.room = l.room.or(self.room.take());
@@ -165,6 +182,7 @@ impl Screen {
             Kind::Blocked => h.extend([("a", "panel.h_add"), ("x", "panel.h_remove")]),
             Kind::Unban => h.extend([("y", "panel.h_approve"), ("x", "panel.h_deny")]),
             Kind::Held => h.extend([("a", "panel.h_allow"), ("x", "panel.h_deny")]),
+            Kind::Tools => h.extend([("enter", "panel.h_pick"), ("hl", "panel.h_level")]),
             Kind::Chatters => {}
         }
         h.extend([("r", "panel.h_refresh"), ("esc", "draw.h_close")]);
@@ -221,6 +239,24 @@ impl Screen {
                     });
                 }
             }
+            KeyCode::Enter if self.kind == Kind::Tools => return self.pick(),
+            KeyCode::Char('h' | 'l') | KeyCode::Left | KeyCode::Right
+                if self.kind == Kind::Tools =>
+            {
+                let more = matches!(k.code, KeyCode::Char('l') | KeyCode::Right);
+                if let (Some(r), Some(Level::Overall(n))) = (self.under(), self.tools.level) {
+                    if r.id == "automod" {
+                        let to = if more {
+                            n.saturating_add(1).min(4)
+                        } else {
+                            n.saturating_sub(1)
+                        };
+                        if to != n {
+                            return Act::Run(Op::Level(to));
+                        }
+                    }
+                }
+            }
             KeyCode::Char(c @ ('a' | 'x')) if !ctrl && self.kind == Kind::Held => {
                 if let Some(r) = self.under() {
                     return Act::Run(Op::Held {
@@ -254,6 +290,21 @@ impl Screen {
             _ => {}
         }
         Act::None
+    }
+
+    /// enter on a row of the tools screen: flip shield mode, or take the command to the box.
+    fn pick(&mut self) -> Act {
+        let Some(r) = self.under() else {
+            return Act::None;
+        };
+        match r.id.as_str() {
+            "shield" => match self.tools.shield {
+                Some(on) => Act::Run(Op::Shield(!on)),
+                None => Act::None,
+            },
+            "automod" => Act::None,
+            cmd => Act::Fill(cmd.to_string()),
+        }
     }
 
     /// a key while a line is being typed or a yes/no waits.
@@ -315,13 +366,14 @@ impl Screen {
     pub(crate) fn lines(&self, w: u16, h: u16) -> Vec<Line<'static>> {
         let w = w as usize;
         let n = self.visible().len();
-        let count = match self.total {
-            Some(t) => t.to_string(),
-            None => format!("{}{}", self.rows.len(), if self.more { "+" } else { "" }),
+        let count = match (self.kind, self.total) {
+            (Kind::Tools, _) => String::new(),
+            (_, Some(t)) => format!(" · {t}"),
+            (_, None) => format!(" · {}{}", self.rows.len(), if self.more { "+" } else { "" }),
         };
         let mut head = vec![
             Span::styled(format!(" {} ", self.title()), palette::TAG),
-            Span::styled(format!(" {} · {count}", self.chan), palette::DIM),
+            Span::styled(format!(" {}{count}", self.chan), palette::DIM),
         ];
         if self.typing || !self.filter.is_empty() {
             head.push(Span::styled(format!("  /{}", self.filter), palette::TEXT));
@@ -379,6 +431,7 @@ impl Screen {
             Kind::Unban => "panel.mode_unban",
             Kind::Chatters => "panel.mode_chatters",
             Kind::Held => "panel.mode_held",
+            Kind::Tools => "panel.mode_tools",
         })
     }
 
@@ -397,6 +450,52 @@ impl Screen {
         }
         Some(Line::from(spans))
     }
+}
+
+/// the tools screen: shield and automod live, then every mod command with what it does. a
+/// command's id is the command itself, so enter can take it to the box.
+fn tool_rows(t: &Tools) -> Vec<Row> {
+    let state = |on: Option<bool>| match on {
+        Some(true) => tr("panel.t_on"),
+        Some(false) => tr("panel.t_off"),
+        None => tr("panel.t_unknown"),
+    };
+    let level = match t.level {
+        Some(Level::Overall(n)) => format!("{n}/4 · {}", tr("panel.t_hl")),
+        Some(Level::ByCategory) => tr("panel.t_custom").to_string(),
+        None => tr("panel.t_unknown").to_string(),
+    };
+    let mut rows = vec![
+        Row {
+            id: "shield".into(),
+            text: tr("panel.t_shield").into(),
+            meta: format!("{} · {}", state(t.shield), tr("panel.t_flip")),
+        },
+        Row {
+            id: "automod".into(),
+            text: tr("panel.t_automod").into(),
+            meta: level,
+        },
+    ];
+    let mods: Vec<_> = cmds::TABLE
+        .iter()
+        .filter(|s| s.group == cmds::Group::Mod)
+        .collect();
+    let wide = mods.iter().map(|s| s.usage().width()).max().unwrap_or(0);
+    let wide = wide.max(rows.iter().map(|r| r.text.width()).max().unwrap_or(0));
+    for r in &mut rows {
+        let pad = wide.saturating_sub(r.text.width());
+        r.text.push_str(&" ".repeat(pad));
+    }
+    rows.extend(mods.iter().map(|s| {
+        let pad = wide.saturating_sub(s.usage().width());
+        Row {
+            id: format!("/{}", s.name),
+            text: format!("{}{}", s.usage(), " ".repeat(pad)),
+            meta: tr(s.desc).to_string(),
+        }
+    }));
+    rows
 }
 
 /// who a request is from: the name before its colon.
