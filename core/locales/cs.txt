@@ -658,6 +658,7 @@ settings.n_next=platí od příštího spuštění
 settings.n_update=jen stažené kopie · platí od příštího spuštění
 settings.n_share_emotes=aby je ostatní aplikace heatsync vykreslily a označily tvé jméno · jen s přihlášením přes twitch nebo kick · vyp: řádek odejde přesně tak, jak byl napsán
 settings.n_emote_search=slovo, na kterém stiskneš tab, jde na heatsync.org · při psaní se nic neposílá · vyp: jen emote, které už tu jsou
+settings.n_holiday_emotes_first=v říjnu a prosinci jdou jména emote, která tab vypíše, na heatsync.org · při psaní se nic neposílá · vyp: nic se nezjišťuje
 settings.d_timestamps=čas před každou zprávou
 settings.d_timestamp_format=hodiny 24h nebo 12h
 settings.d_big_emote_lines=řádky jen s emote se kreslí dvakrát větší

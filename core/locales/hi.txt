@@ -658,6 +658,7 @@ settings.n_next=अगली शुरुआत से लागू
 settings.n_update=सिर्फ़ डाउनलोड की गई कॉपी के लिए · अगली शुरुआत से लागू
 settings.n_share_emotes=ताकि heatsync के बाकी app उन्हें दिखाएँ और तुम्हारे नाम पर निशान लगाएँ · सिर्फ़ twitch या kick login के साथ · बंद: line ठीक वैसी ही जाती है जैसी लिखी गई
 settings.n_emote_search=जिस शब्द पर tab दबाओ वह heatsync.org को जाता है · लिखते समय कुछ नहीं भेजा जाता · बंद: सिर्फ़ वे emote जो यहाँ पहले से हैं
+settings.n_holiday_emotes_first=अक्टूबर और दिसंबर में tab जो emote नाम दिखाता है वे heatsync.org को जाते हैं · लिखते समय कुछ नहीं भेजा जाता · बंद: कुछ नहीं पूछा जाता
 settings.d_timestamps=हर मैसेज से पहले समय
 settings.d_timestamp_format=24h या 12h घड़ी
 settings.d_big_emote_lines=सिर्फ़ emote वाली लाइनें दोगुनी बड़ी बनती हैं

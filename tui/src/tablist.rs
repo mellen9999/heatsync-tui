@@ -6,6 +6,7 @@
 use crate::palette;
 use heatsync_core::cmds;
 use heatsync_core::complete::{Ask, Completion, Ranked};
+use heatsync_core::emote::Emote;
 use heatsync_core::i18n::tr;
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
@@ -104,12 +105,28 @@ impl Pick {
         let r = emotes(&word, Ask::ColonList);
         let items: Vec<String> = r
             .first
-            .into_iter()
-            .chain(r.rest)
+            .iter()
+            .chain(&r.rest)
             .take(heatsync_core::complete::COLON_MAX)
+            .cloned()
+            .collect();
+        // a row of `first` or `rest` that is the season's picture of its name
+        let alts = (0..items.len())
+            .map(|i| {
+                let (first, at) = if i < r.first.len() {
+                    (true, i)
+                } else {
+                    (false, i - r.first.len())
+                };
+                r.alts
+                    .iter()
+                    .find(|a| a.first == first && a.at == at)
+                    .map(|a| a.emote.clone())
+            })
             .collect();
         let comp = Completion::over(mark, cursor.min(text.chars().count()) - mark, items)?
-            .with_glyphs(r.glyphs);
+            .with_glyphs(r.glyphs)
+            .with_alts(alts);
         Some(Pick {
             src: Src::Emotes(comp),
             sel: 0,
@@ -147,6 +164,27 @@ impl Pick {
         match &self.src {
             Src::Emotes(c) => c.items(),
             _ => &[],
+        }
+    }
+
+    /// the season's picture row `i` is, when it is one (an emote list only).
+    pub fn alt_at(&self, i: usize) -> Option<&Emote> {
+        match &self.src {
+            Src::Emotes(c) => c.alt_at(i),
+            _ => None,
+        }
+    }
+
+    /// the season's picture the highlighted row is, when it is one.
+    pub fn alt(&self) -> Option<&Emote> {
+        self.alt_at(self.sel)
+    }
+
+    /// a season's picture that came after the list opened joins its end, as its name's second row.
+    pub fn append_alt(&mut self, e: Emote) -> bool {
+        match &mut self.src {
+            Src::Emotes(c) => c.append_alt(e),
+            _ => false,
         }
     }
 
@@ -278,9 +316,15 @@ impl Pick {
                     palette::TEXT
                 };
                 let text = match &self.src {
-                    Src::Emotes(c) => match c.code_of(&c.items()[i]) {
-                        Some(code) => format!(" {gap}{} {code}", c.items()[i]),
-                        None => format!(" {gap}{}", c.items()[i]),
+                    Src::Emotes(c) => match (c.code_of(&c.items()[i]), c.alt_at(i)) {
+                        (Some(code), _) => format!(" {gap}{} {code}", c.items()[i]),
+                        // the season's picture of the name, said in words for a terminal with no pictures
+                        (None, Some(e)) => format!(
+                            " {gap}{} {}",
+                            c.items()[i],
+                            e.season.map_or("", |s| s.mark())
+                        ),
+                        (None, None) => format!(" {gap}{}", c.items()[i]),
                     },
                     Src::Links(rows) => format!(" {}  {}", rows[i].0, rows[i].1),
                     Src::Cmds { rows, .. } => {
@@ -312,6 +356,7 @@ mod tests {
             first: (0..n).map(|i| format!("pog{i:02}")).collect(),
             rest: Vec::new(),
             glyphs: Vec::new(),
+            alts: Vec::new(),
         }
     }
 

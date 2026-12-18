@@ -658,6 +658,7 @@ settings.n_next=下次启动生效
 settings.n_update=仅限下载的副本 · 下次启动生效
 settings.n_share_emotes=这样其他 heatsync 应用会画出它们并在你的名字上加标记 · 仅限 twitch 或 kick 登录 · 关：消息按输入的原样发出
 settings.n_emote_search=你按 tab 的那个词会发到 heatsync.org · 输入时不发送任何内容 · 关：只有这里已有的 emote
+settings.n_holiday_emotes_first=10 月和 12 月，tab 列出的 emote 名称会发给 heatsync.org · 输入时不会发送任何东西 · 关闭：不问任何东西
 settings.d_timestamps=每条消息前显示时间
 settings.d_timestamp_format=24h 或 12h 时钟
 settings.d_big_emote_lines=纯 emote 的行画成两倍大

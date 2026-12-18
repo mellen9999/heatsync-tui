@@ -70,6 +70,7 @@ pub mod streamev;
 pub mod tablegs;
 pub mod tabsets;
 pub mod usage;
+pub mod variants;
 pub mod ytname;
 
 use std::collections::{HashSet, VecDeque};

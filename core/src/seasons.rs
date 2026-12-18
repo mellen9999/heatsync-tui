@@ -22,6 +22,22 @@ pub enum Season {
 const ORDER: [Season; 2] = [Season::Christmas, Season::Halloween];
 
 impl Season {
+    /// the word the server's routes spell it with
+    pub fn name(self) -> &'static str {
+        match self {
+            Season::Christmas => "christmas",
+            Season::Halloween => "halloween",
+        }
+    }
+
+    /// a one-cell mark for a row that is this season's picture of its name
+    pub fn mark(self) -> &'static str {
+        match self {
+            Season::Christmas => "\u{2744}",
+            Season::Halloween => "\u{1F383}",
+        }
+    }
+
     /// local months 1-12 the season is on
     fn months(self) -> &'static [u32] {
         match self {

@@ -83,6 +83,7 @@ fn pick(left: usize) -> (bool, usize) {
         first: vec!["Kappa".into()],
         rest: Vec::new(),
         glyphs: Vec::new(),
+        alts: Vec::new(),
     })
     .unwrap();
     let mut b = budget(mode);

@@ -658,6 +658,7 @@ settings.n_next=bir sonraki açılışta geçerli
 settings.n_update=yalnızca indirilen kopyalar · bir sonraki açılışta geçerli
 settings.n_share_emotes=diğer heatsync uygulamaları onları çizsin ve adını işaretlesin diye · yalnızca twitch veya kick girişiyle · kapalı: satır tam yazıldığı gibi gider
 settings.n_emote_search=tab'a bastığın kelime heatsync.org'a gider · yazarken hiçbir şey gönderilmez · kapalı: yalnızca zaten burada olan emote'lar
+settings.n_holiday_emotes_first=okt ve ara aylarında tab'ın listelediği emote adları heatsync.org'a gider · yazarken hiçbir şey gönderilmez · kapalı: hiçbir şey sorulmaz
 settings.d_timestamps=her mesajdan önce saat
 settings.d_timestamp_format=24h veya 12h saat
 settings.d_big_emote_lines=yalnızca emote içeren satırlar iki kat büyük çizilir

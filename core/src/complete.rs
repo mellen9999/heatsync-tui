@@ -16,13 +16,26 @@ pub const MIN_EMOTE: usize = 2;
 
 /// the emote names tab offers for a word, split around the people: `first` is
 /// the exact name and the room's own emotes, `rest` is everything else.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Ranked {
     pub first: Vec<String>,
     pub rest: Vec<String>,
     /// an emoji is offered as its glyph and named by its shortcode: `(glyph, shortcode)` for each one in
     /// `first` and `rest`, so a list can say `💀 skull` and the box gets the 💀
     pub glyphs: Vec<(String, String)>,
+    /// the season's own picture of a name stands in the offer as a second row of that name, right before the
+    /// plain one: which rows of `first` and `rest` are those, and the picture each is
+    pub alts: Vec<Alt>,
+}
+
+/// one row of a [`Ranked`] list that is the season's picture of its name.
+#[derive(Debug, PartialEq, Clone)]
+pub struct Alt {
+    /// in `first` (else `rest`)
+    pub first: bool,
+    /// the row's place in that list
+    pub at: usize,
+    pub emote: crate::emote::Emote,
 }
 
 /// which list asks: what the law puts in the offer follows it. emoji are named only after a colon, and
@@ -64,6 +77,8 @@ pub struct Completion {
     items: Vec<String>,
     /// `(glyph, shortcode)` of the items that are emoji
     glyphs: Vec<(String, String)>,
+    /// the season's picture an item is, by place in `items` (shorter than `items`: the rest are none)
+    alts: Vec<Option<crate::emote::Emote>>,
     /// index of the item currently in the line; None until the first advance.
     idx: Option<usize>,
 }
@@ -95,10 +110,13 @@ impl Completion {
                 .is_some_and(|h| h.eq_ignore_ascii_case(prefix))
         };
         let mut items: Vec<String> = Vec::new();
-        let mut seen: HashSet<String> = HashSet::new();
-        let mut push = |s: String| {
-            if seen.insert(s.clone()) {
+        let mut alts: Vec<Option<crate::emote::Emote>> = Vec::new();
+        // the season's picture of a name and the plain one are two rows of one word
+        let mut seen: HashSet<(String, bool)> = HashSet::new();
+        let mut push = |s: String, alt: Option<crate::emote::Emote>| {
+            if seen.insert((s.clone(), alt.is_some())) {
                 items.push(s);
+                alts.push(alt);
             }
         };
         // a `:word` is asked as the `:` list asks, colon left out: the pick replaces both
@@ -112,16 +130,23 @@ impl Completion {
             Ranked::default()
         };
         let glyphs = ranked.glyphs;
-        for e in ranked.first {
-            push(e);
+        let alt_of = |first: bool, at: usize| {
+            ranked
+                .alts
+                .iter()
+                .find(|a| a.first == first && a.at == at)
+                .map(|a| a.emote.clone())
+        };
+        for (i, e) in ranked.first.iter().enumerate() {
+            push(e.clone(), alt_of(true, i));
         }
         let mut hits: Vec<&str> = users.filter(|u| matches(u)).collect();
         hits.sort_unstable_by_key(|a| twin_key(a, prefix));
         for u in hits {
-            push(if at { format!("@{u}") } else { u.to_string() });
+            push(if at { format!("@{u}") } else { u.to_string() }, None);
         }
-        for e in ranked.rest {
-            push(e);
+        for (i, e) in ranked.rest.iter().enumerate() {
+            push(e.clone(), alt_of(false, i));
         }
 
         (!items.is_empty()).then_some(Completion {
@@ -129,6 +154,7 @@ impl Completion {
             len: cursor - start,
             items,
             glyphs,
+            alts,
             idx: None,
         })
     }
@@ -210,6 +236,7 @@ impl Completion {
             len,
             items,
             glyphs: Vec::new(),
+            alts: Vec::new(),
             idx: None,
         })
     }
@@ -218,6 +245,37 @@ impl Completion {
     pub fn with_glyphs(mut self, glyphs: Vec<(String, String)>) -> Completion {
         self.glyphs = glyphs;
         self
+    }
+
+    /// a season's picture that came after the walk began joins its end, as its name's second row. false =
+    /// the walk already holds it, or has no row of that name for it to follow.
+    pub fn append_alt(&mut self, e: crate::emote::Emote) -> bool {
+        let held = |this: &Completion, i: usize| this.items[i] == e.name;
+        let has_plain = (0..self.items.len()).any(|i| held(self, i) && self.alt_at(i).is_none());
+        let has_alt = (0..self.items.len()).any(|i| held(self, i) && self.alt_at(i).is_some());
+        if !has_plain || has_alt {
+            return false;
+        }
+        self.alts.resize(self.items.len(), None);
+        self.items.push(e.name.clone());
+        self.alts.push(Some(e));
+        true
+    }
+
+    /// the season's pictures of the items that are one (`alts[i]` is item `i`'s).
+    pub fn with_alts(mut self, alts: Vec<Option<crate::emote::Emote>>) -> Completion {
+        self.alts = alts;
+        self
+    }
+
+    /// the season's picture item `i` is, when it is one.
+    pub fn alt_at(&self, i: usize) -> Option<&crate::emote::Emote> {
+        self.alts.get(i).and_then(Option::as_ref)
+    }
+
+    /// the season's picture of the item in the line now, when it is one.
+    pub fn picked_alt(&self) -> Option<&crate::emote::Emote> {
+        self.idx.and_then(|i| self.alt_at(i))
     }
 
     /// the shortcode an emoji item is named by (`💀` → `skull`); none for anything else.
@@ -283,7 +341,7 @@ mod tests {
         let mut c = Completion::build(
             "hi :skull",
             9,
-            |t, ask| set.offer_ask(t, None, &[], None, ask),
+            |t, ask| set.offer_ask(t, None, &[], None, ask, None),
             std::iter::empty(),
         )
         .unwrap();
@@ -301,11 +359,37 @@ mod tests {
         let bare = Completion::build(
             "skull",
             5,
-            |t, ask| set.offer_ask(t, None, &[], None, ask),
+            |t, ask| set.offer_ask(t, None, &[], None, ask, None),
             std::iter::empty(),
         )
         .unwrap();
         assert_eq!(bare.items(), ["skullWave"]);
+    }
+
+    #[test]
+    fn a_season_picture_joins_a_walk_late_as_its_names_second_row_once() {
+        let set = room(&["KEKW", "kekHeim"]);
+        let mut c = run(&set, &[], "kek", 3).unwrap();
+        let n = c.items().len();
+        let mut santa = em("KEKW", "7tv");
+        santa.id = "santa".into();
+        assert!(c.append_alt(santa.clone()));
+        assert!(!c.append_alt(santa.clone()), "once");
+        assert!(
+            !c.append_alt(em("nothere", "7tv")),
+            "a name the walk does not hold gets none"
+        );
+        assert_eq!(c.items().len(), n + 1);
+        assert!(c.alt_at(n).is_some_and(|e| e.id == "santa") && c.alt_at(0).is_none());
+        // walking: the plain row has no alt, the alt row says so
+        let order: Vec<(String, bool)> = (0..=n)
+            .map(|_| {
+                let s = c.advance(1).2.to_string();
+                (s, c.picked_alt().is_some())
+            })
+            .collect();
+        assert_eq!(order.last(), Some(&("KEKW".to_string(), true)));
+        assert_eq!(order.iter().filter(|o| o.1).count(), 1);
     }
 
     #[test]

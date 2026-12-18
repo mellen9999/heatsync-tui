@@ -99,7 +99,7 @@ pub(super) const ROWS: &[Row] = &[
         0,
         Kind::Bool,
         "settings.d_holiday_emotes_first",
-        None,
+        Some("settings.n_holiday_emotes_first"),
     ),
     row(
         "share_emotes",

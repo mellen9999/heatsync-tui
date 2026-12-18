@@ -658,6 +658,7 @@ settings.n_next=ισχύει από την επόμενη εκκίνηση
 settings.n_update=μόνο για αντίγραφα που κατέβασες · ισχύει από την επόμενη εκκίνηση
 settings.n_share_emotes=για να τα σχεδιάζουν οι άλλες εφαρμογές του heatsync και να σημαδεύουν το όνομά σου · μόνο με σύνδεση twitch ή kick · ανενεργό: η γραμμή φεύγει ακριβώς όπως γράφτηκε
 settings.n_emote_search=η λέξη στην οποία πατάς tab πηγαίνει στο heatsync.org · τίποτα δεν στέλνεται όσο γράφεις · ανενεργό: μόνο τα emote που υπάρχουν ήδη εδώ
+settings.n_holiday_emotes_first=τον οκτ και τον δεκ τα ονόματα emote που δείχνει το tab πηγαίνουν στο heatsync.org · τίποτα δεν στέλνεται όσο γράφεις · ανενεργό: δεν ζητείται τίποτα
 settings.d_timestamps=ώρα πριν από κάθε μήνυμα
 settings.d_timestamp_format=ρολόι 24h ή 12h
 settings.d_big_emote_lines=οι γραμμές μόνο με emote σχεδιάζονται διπλάσιες
