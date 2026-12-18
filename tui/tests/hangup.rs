@@ -443,6 +443,8 @@ fn the_demo_starts_and_stays_up_with_no_network_at_all() {
     // and it stays up a while after
     seen.extend(drain(&master, Duration::from_secs(2)));
     let alive = child.try_wait().unwrap().is_none();
+    // the terminal goes before the kill (see `screens`)
+    drop(master);
     let _ = child.kill();
     let _ = child.wait();
     assert!(alive, "the demo stopped without a network");
@@ -483,6 +485,11 @@ fn screens(tag: &str, args: &[&str], env: &[(&str, &str)]) -> Vec<u8> {
     let rooms = ["pixelpond", "nightshift", "kettle"];
     let mut seen = drain_until(&master, UP, |s| rooms.iter().all(|r| has(s, r.as_bytes())));
     seen.extend(drain(&master, Duration::from_millis(500)));
+    // the terminal goes before the kill, as everywhere in this file: the demo draws until it is ended, and
+    // macos holds a program's exit until what it wrote has been read (see `gone_while_read`). killed with
+    // the terminal still open and nobody reading, it never finished exiting and the `wait` never returned:
+    // the macos job ran to its 20 minute cap inside the no-colour test
+    drop(master);
     let _ = child.kill();
     let _ = child.wait();
     assert!(has(&seen, ALT_ON), "{tag}: the ui never came up");
