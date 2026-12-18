@@ -1548,7 +1548,7 @@ mod send_tests {
         let n = notes(&a);
         assert!(n.contains(&tr("slash.g_mod").to_string()));
         assert!(n.iter().any(|r| r.contains("/join <channel>")));
-        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 8);
+        assert_eq!(n.len(), heatsync_core::cmds::TABLE.len() + 9);
         assert!(a.channels[0].messages.iter().all(|m| m.extra.local));
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
         typed(&mut a, "/help timeout");
@@ -1568,7 +1568,7 @@ mod send_tests {
         assert_eq!(a.line.text(), "/vip bob", "the draft stays in the box");
         assert_eq!(
             a.status.as_deref(),
-            Some("/vip is not a command — /help lists them")
+            Some("/vip is not a command — /help lists them, //word says /word")
         );
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
         assert!(notes(&a).is_empty());

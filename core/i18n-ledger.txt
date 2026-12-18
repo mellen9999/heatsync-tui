@@ -690,7 +690,8 @@ slash.g_mod	2617131b	989e9f71
 slash.g_tabs	0c1dcd2d	3fdd6de3
 slash.g_talk	d59a4b69	7c42ef20
 slash.help_also	365303da	8d57a926
-slash.unknown	d2c1c011	de56ada9
+slash.help_literal	159a93e9	26752c8e
+slash.unknown	4fcd789c	b3da025e
 slash.usage_block	8611d8be	a61b7a4a
 slash.usage_dm	523a3eec	84ed381b
 slash.usage_emote	60b0e9b4	3a449855
