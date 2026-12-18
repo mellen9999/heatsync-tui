@@ -255,32 +255,56 @@ fn fetch(ids: &[String]) -> Option<HashMap<String, UserLook>> {
     } else {
         http::cosmetics(&stv_ids)?
     };
-    // only twitch lines wear the flame, so only twitch ids are asked about
-    let twitch: Vec<String> = ids.iter().filter(|i| twitch_id(i)).cloned().collect();
-    let sets = if twitch.is_empty() {
+    // the flame sits on a twitch, kick or youtube name alike: every id the batch route knows is asked about
+    let keys: Vec<String> = ids.iter().filter_map(|i| sender_key(i)).collect();
+    let sets = if keys.is_empty() {
         Value::Null
     } else {
-        http::sender_sets(&twitch)?
+        http::sender_sets(&keys)?
     };
     let mut got = resolve(ids, &hs, &stv);
     for (id, look) in got.iter_mut() {
-        look.known = has_set(&sets, id);
+        look.known = is_known(&sets, id);
     }
     Some(got)
 }
 
-fn twitch_id(id: &str) -> bool {
-    !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())
+/// the key `/api/users/emotes/batch` knows a paint-space id by: a twitch id bare digits, `kick_<n>` as
+/// `kick:<n>`, `yt_UC…` as `ytc:UC…` (a youtube channel id, 24 characters). anything else (an id the
+/// route cannot resolve) is not asked.
+pub(crate) fn sender_key(id: &str) -> Option<String> {
+    let digits = |s: &str| !s.is_empty() && s.len() <= 20 && s.bytes().all(|b| b.is_ascii_digit());
+    if digits(id) {
+        return Some(format!("twitch:{id}"));
+    }
+    if let Some(n) = id.strip_prefix("kick_").filter(|n| digits(n)) {
+        return Some(format!("kick:{n}"));
+    }
+    let c = id.strip_prefix("yt_")?;
+    let shape = c.len() == 24
+        && c.starts_with("UC")
+        && c.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    shape.then(|| format!("ytc:{c}"))
 }
 
-/// `/api/users/emotes/batch` body → does this twitch id hold any heatsync emote.
-/// the answer is keyed by what was sent (`twitch:<id>`); an id that doesn't
-/// resolve comes back `[]`.
-fn has_set(sets: &Value, id: &str) -> bool {
-    sets.get("sets")
-        .and_then(|s| s.get(format!("twitch:{id}")))
+/// `/api/users/emotes/batch` body → is this sender a heatsync user: it holds an emote set, or the
+/// route knows it sends through heatsync with no account (`present`). the answer is keyed by what
+/// was sent; an id that doesn't resolve comes back `[]`.
+fn is_known(sets: &Value, id: &str) -> bool {
+    let Some(key) = sender_key(id) else {
+        return false;
+    };
+    let held = sets
+        .get("sets")
+        .and_then(|s| s.get(&key))
         .and_then(Value::as_array)
-        .is_some_and(|rows| !rows.is_empty())
+        .is_some_and(|rows| !rows.is_empty());
+    held || sets
+        .get("present")
+        .and_then(|p| p.get(&key))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 fn stv_known(id: &str) -> bool {
@@ -358,11 +382,43 @@ mod tests {
     #[test]
     fn a_held_emote_set_is_what_makes_a_chatter_known() {
         let sets = json!({"sets": {"twitch:1": [{"name": "catJAM"}], "twitch:2": []}});
-        assert!(has_set(&sets, "1"));
-        assert!(!has_set(&sets, "2"), "an empty set is a stranger");
-        assert!(!has_set(&sets, "3"), "never answered is a stranger");
-        assert!(!has_set(&Value::Null, "1"));
-        assert!(twitch_id("123") && !twitch_id("kick_1") && !twitch_id("yt_UC1") && !twitch_id(""));
+        assert!(is_known(&sets, "1"));
+        assert!(!is_known(&sets, "2"), "an empty set is a stranger");
+        assert!(!is_known(&sets, "3"), "never answered is a stranger");
+        assert!(!is_known(&Value::Null, "1"));
+    }
+
+    const UC: &str = "UCabcdefghijklmnopqrstuv";
+
+    #[test]
+    fn a_kick_or_youtube_chatter_is_asked_by_their_own_key_and_known_the_same_way() {
+        assert_eq!(sender_key("123").as_deref(), Some("twitch:123"));
+        assert_eq!(sender_key("kick_456").as_deref(), Some("kick:456"));
+        assert_eq!(
+            sender_key(&format!("yt_{UC}")).as_deref(),
+            Some(format!("ytc:{UC}").as_str())
+        );
+        for no in [
+            "",
+            "kick_",
+            "kick_x1",
+            "yt_",
+            "yt_UC1",
+            "yt_abcdefghijklmnopqrstuvwx",
+            "bob",
+            "kick_1,2",
+        ] {
+            assert_eq!(sender_key(no), None, "{no}");
+        }
+        let sets = json!({
+            "sets": {"kick:456": [{"name": "catJAM"}], format!("ytc:{UC}"): [], "kick:7": []},
+            "present": {format!("ytc:{UC}"): true, "kick:8": false}});
+        assert!(is_known(&sets, "kick_456"), "a held set");
+        assert!(is_known(&sets, &format!("yt_{UC}")), "present, no set");
+        assert!(!is_known(&sets, "kick_7"), "an empty set is a stranger");
+        assert!(!is_known(&sets, "kick_8"), "present false");
+        // a kick id is not the twitch id of the same number
+        assert!(!is_known(&sets, "456"));
     }
 
     #[test]

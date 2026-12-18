@@ -165,11 +165,11 @@ pub fn paints(ids: &[String]) -> Option<serde_json::Value> {
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
-/// `/api/users/emotes/batch` for twitch ids (<=50): each chatter's heatsync emote
-/// set, keyed `twitch:<id>`. `None` on any failure so the caller retries.
-pub fn sender_sets(ids: &[String]) -> Option<serde_json::Value> {
-    let ids: Vec<String> = ids.iter().map(|i| format!("twitch:{i}")).collect();
-    let url = format!("{BASE}/api/users/emotes/batch?ids={}", ids.join(","));
+/// `/api/users/emotes/batch` for sender keys (`twitch:<id>`, `kick:<id>`, `ytc:<channel id>`; <=50, see
+/// `paints::sender_key`): each chatter's heatsync emote set, keyed as sent, and `present` for the ones
+/// known to send through heatsync with no account. `None` on any failure so the caller retries.
+pub fn sender_sets(keys: &[String]) -> Option<serde_json::Value> {
+    let url = format!("{BASE}/api/users/emotes/batch?ids={}", keys.join(","));
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
