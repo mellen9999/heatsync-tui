@@ -16,6 +16,20 @@ use std::sync::Arc;
 #[path = "emote_browse.rs"]
 mod browse;
 pub use browse::{Row, Section, Shelf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// the viewer's "case-insensitive emotes" setting (the site's `caseInsensitiveEmotes`, off by default): a
+/// word that is no emote's exact name falls back to the one whose name differs only in case. one switch
+/// for the whole process, set at start and by the settings screen; a draw reads it every time.
+static FOLD: AtomicBool = AtomicBool::new(false);
+
+pub fn set_fold(on: bool) {
+    FOLD.store(on, Ordering::Relaxed);
+}
+
+pub fn fold_on() -> bool {
+    FOLD.load(Ordering::Relaxed)
+}
 
 /// the most refs one dm line carries: what the server keeps (`MAX_REFS`).
 const DM_REFS_MAX: usize = 48;
@@ -694,7 +708,7 @@ impl EmoteSet {
             own: &own,
             globals: &self.globals,
             picks: None,
-            fold: false,
+            fold: fold_on(),
             season: None,
         };
         let shipped = law::send_line(text, &ctx);
@@ -770,7 +784,7 @@ impl EmoteSet {
             own: &own,
             globals: &self.globals,
             picks: None,
-            fold: false,
+            fold: fold_on(),
             season: None,
         };
         law::send_line(text, &ctx)
@@ -1493,6 +1507,8 @@ impl<'a> LineView<'a> {
 struct Lookup<'a> {
     set: &'a EmoteSet,
     view: &'a LineView<'a>,
+    /// the case-insensitive reading is on (see [`set_fold`]).
+    fold: bool,
 }
 
 impl<'a> Lookup<'a> {
@@ -1503,7 +1519,7 @@ impl<'a> Lookup<'a> {
             refs: Some(&view.picks),
             sender: Some(&view.sender),
             globals: &set.globals,
-            fold: false,
+            fold: self.fold,
         }
     }
 
@@ -1602,7 +1618,11 @@ fn shown(e: &Emote) -> Option<&Emote> {
 /// each exact emote once.
 pub fn emotes_in(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Emote> {
     let view = LineView::new(refs);
-    let look = Lookup { set, view: &view };
+    let look = Lookup {
+        set,
+        view: &view,
+        fold: false,
+    };
     let mut out: Vec<Emote> = Vec::new();
     for w in content.split_whitespace() {
         if let Some(e) = look.get(w) {
@@ -1645,8 +1665,17 @@ enum Read<'a> {
 
 /// [`segments`] with a per-message ref set that outranks `set` — see `Lookup`.
 pub fn segments_with(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Segment> {
+    segments_fold(content, set, refs, fold_on())
+}
+
+/// [`segments_with`] with the case reading given, not read from the setting.
+pub fn segments_fold(content: &str, set: &EmoteSet, refs: &EmoteSet, fold: bool) -> Vec<Segment> {
     let view = LineView::new(refs);
-    let look = Lookup { set, view: &view };
+    let look = Lookup {
+        set,
+        view: &view,
+        fold,
+    };
     let words: Vec<&str> = content.split_whitespace().collect();
     let reads: Vec<Read> = words
         .iter()
@@ -1729,6 +1758,23 @@ pub fn segments_with(content: &str, set: &EmoteSet, refs: &EmoteSet) -> Vec<Segm
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_word_that_differs_only_in_case_is_an_emote_only_with_the_case_reading_on() {
+        let set = EmoteSet::from_list([e("Pepega")]);
+        let kinds = |fold: bool| -> Vec<bool> {
+            segments_fold("pepega Pepega PEPEGA", &set, &EmoteSet::new(), fold)
+                .iter()
+                .map(|g| matches!(g, Segment::Stack(_)))
+                .collect()
+        };
+        // off: the exact spelling alone is the emote (the words around it coalesce as text)
+        assert_eq!(kinds(false), [false, true, false]);
+        // on: all three are, as the site draws them
+        assert_eq!(kinds(true), [true, true, true]);
+        // the setting itself starts off
+        assert!(!fold_on());
+    }
 
     #[test]
     fn a_season_the_server_sends_is_read_and_absent_means_none() {

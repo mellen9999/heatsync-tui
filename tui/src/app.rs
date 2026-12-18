@@ -107,6 +107,8 @@ pub(crate) struct App {
     pub(crate) picks: heatsync_core::catalog::Picks,
     /// holiday emotes lead the list in october and december (`O`, persisted, off by default).
     pub(crate) holiday_first: bool,
+    /// a timeout or ban right under another folds into one row (`collapse_timeouts`, persisted, on by default).
+    pub(crate) collapse_timeouts: bool,
     /// the flame, the first-message tag and the platform bar (`flame`, `first_glow`, `platform_tags`).
     pub(crate) marks: crate::layout::Marks,
     /// a line sent with a login made here carries its emote ticket (`share_emotes`, persisted, on by

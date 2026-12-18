@@ -116,6 +116,12 @@ pub struct Config {
     pub first_glow: bool,
     /// the platform bar of a merged tab's lines (`platform_tags=off`; on by default).
     pub platform_tags: bool,
+    /// a typed word matches an emote that differs only in case (`case_insensitive_emotes=on`, the site's
+    /// `caseInsensitiveEmotes`; off by default, so only the on is written).
+    pub case_insensitive_emotes: bool,
+    /// a run of timeouts and bans folds into one row (`collapse_timeouts=off` keeps every one; on by
+    /// default, like the desktop app, so only the off is written).
+    pub collapse_timeouts: bool,
     /// halloween and christmas emotes lead the list in october and december (`holiday_emotes_first=on`; off by default, so only the on is written).
     pub holiday_first: bool,
     /// when a ping rings the terminal bell (`mention_bell=away|always`; off by default, like twitch, 7tv and ffz, so only the others are written).
@@ -707,6 +713,8 @@ pub(crate) fn parse(text: &str) -> Config {
         tab_list: false,
         holiday_first: false,
         account_tabs: false,
+        case_insensitive_emotes: false,
+        collapse_timeouts: true,
         flame: true,
         first_glow: true,
         platform_tags: true,
@@ -776,6 +784,12 @@ pub(crate) fn parse(text: &str) -> Config {
                 "tab_opens_list" => cfg.tab_list = flag(v).unwrap_or(cfg.tab_list),
                 "holiday_emotes_first" => cfg.holiday_first = flag(v).unwrap_or(cfg.holiday_first),
                 "account_tabs" => cfg.account_tabs = flag(v).unwrap_or(cfg.account_tabs),
+                "case_insensitive_emotes" => {
+                    cfg.case_insensitive_emotes = flag(v).unwrap_or(cfg.case_insensitive_emotes)
+                }
+                "collapse_timeouts" => {
+                    cfg.collapse_timeouts = flag(v).unwrap_or(cfg.collapse_timeouts)
+                }
                 "flame" => cfg.flame = flag(v).unwrap_or(cfg.flame),
                 "first_glow" => cfg.first_glow = flag(v).unwrap_or(cfg.first_glow),
                 "platform_tags" => cfg.platform_tags = flag(v).unwrap_or(cfg.platform_tags),
@@ -1086,6 +1100,12 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.personal_emotes {
         out.push_str("personal_emotes=off\n");
+    }
+    if cfg.case_insensitive_emotes {
+        out.push_str("case_insensitive_emotes=on\n");
+    }
+    if !cfg.collapse_timeouts {
+        out.push_str("collapse_timeouts=off\n");
     }
     if !cfg.share_emotes {
         out.push_str("share_emotes=off\n");
@@ -1494,6 +1514,24 @@ mod tests {
         assert!(!parse("timestamp_format=24h\n").twelve);
         assert!(
             !parse("timestamp_format=seconds\n").twelve,
+            "unknown keeps the default"
+        );
+    }
+
+    #[test]
+    fn the_case_reading_defaults_off_and_the_timeout_fold_on_and_only_a_change_is_written() {
+        let d = parse("");
+        assert!(!d.case_insensitive_emotes && d.collapse_timeouts);
+        let text = render(&d);
+        assert!(!text.contains("case_insensitive_emotes") && !text.contains("collapse_timeouts"));
+        let c = parse("case_insensitive_emotes=on\ncollapse_timeouts=off\n");
+        assert!(c.case_insensitive_emotes && !c.collapse_timeouts);
+        let text = render(&c);
+        assert!(text.contains("case_insensitive_emotes=on\n"), "{text}");
+        assert!(text.contains("collapse_timeouts=off\n"), "{text}");
+        let u = parse("case_insensitive_emotes=maybe\ncollapse_timeouts=maybe\n");
+        assert!(
+            !u.case_insensitive_emotes && u.collapse_timeouts,
             "unknown keeps the default"
         );
     }

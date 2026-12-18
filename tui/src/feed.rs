@@ -431,6 +431,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         rules,
         found,
         feed,
+        collapse_timeouts,
         ..
     } = app;
     // one platform message is one row: the server replays a joined room's backlog
@@ -522,6 +523,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
             } else {
                 crate::clock::now_ms().unsigned_abs()
             },
+            // a timeout or ban joins the run above it unless folding them is switched off
+            run: l.extra.run.filter(|_| *collapse_timeouts),
             ..l.extra
         },
         emotes: refs,
@@ -582,6 +585,11 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         if let Some(m) = mention {
             special::mention(app, m, live);
         }
+        return;
+    }
+    // a timeout or ban is not chat: it joins the run above it (no heat, no unread, nothing to ping)
+    if msg.extra.run.is_some() {
+        channels[i].system(msg);
         return;
     }
     channels[i].record(msg, now);
@@ -1222,6 +1230,34 @@ mod tests {
         frame(&mut a, &tx, &said("me"));
         frame(&mut a, &tx, &twitch_line("e1", "me", "YEPPERS", now));
         assert_eq!(picture_of_word(&a, 0, "e1"), None);
+    }
+
+    #[test]
+    fn timeouts_fold_into_one_row_unless_folding_them_is_switched_off() {
+        let out = |who: &str| {
+            format!(
+                r##"{{"type":"irc:message","channel":"xqc","message":{{"type":"clearchat","targetUsername":"{who}","banDuration":60}}}}"##
+            )
+        };
+        let (mut a, tx) = live();
+        assert!(
+            a.collapse_timeouts,
+            "folded by default, like the desktop app"
+        );
+        frame(&mut a, &tx, &out("bob"));
+        frame(&mut a, &tx, &out("cat"));
+        assert_eq!(a.channels[0].messages.len(), 1, "one run");
+        assert!(a.channels[0].messages[0]
+            .extra
+            .run
+            .as_deref()
+            .is_some_and(|r| r.many()));
+        let (mut a, tx) = live();
+        a.collapse_timeouts = false;
+        frame(&mut a, &tx, &out("bob"));
+        frame(&mut a, &tx, &out("cat"));
+        assert_eq!(a.channels[0].messages.len(), 2, "every one keeps its row");
+        assert!(a.channels[0].messages.iter().all(|m| m.extra.run.is_none()));
     }
 
     #[test]
