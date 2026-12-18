@@ -103,6 +103,13 @@ pub(crate) enum Msg {
     },
     /// the tags you follow, name and post count.
     Tags(Vec<(String, u64)>),
+    /// the thread list named the thread of two you share with `person`; `say` is the words of a refusal of
+    /// the call made with it (empty = none).
+    Thread {
+        person: String,
+        thread: String,
+        say: String,
+    },
     /// a line for the status bar (a send's outcome, or why a load failed).
     Say(String),
 }

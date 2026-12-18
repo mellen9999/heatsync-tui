@@ -31,7 +31,7 @@ where
     let tx = app.special.social_tx.clone();
     std::thread::spawn(move || {
         let m = f(&c);
-        if let Msg::Say(t) | Msg::Missing(t, _) = &m {
+        if let Msg::Say(t) | Msg::Missing(t, _) | Msg::Thread { say: t, .. } = &m {
             if hsauth::is_logged_out(t) {
                 c.forget();
             }
@@ -443,6 +443,11 @@ pub(crate) fn drain(app: &mut App) {
             Msg::Tags(tags) => crate::tagact::show(app, tags),
             Msg::Sets(sets) => crate::setact::show(app, sets),
             Msg::Starred { id, starred } => crate::setact::starred(app, id, starred),
+            Msg::Thread {
+                person,
+                thread,
+                say,
+            } => crate::devsync::thread_found(app, person, thread, say),
             Msg::Say(t) => {
                 if hsauth::is_logged_out(&t) {
                     app.hs = None;

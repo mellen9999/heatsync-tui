@@ -665,9 +665,11 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
             // somebody else's line in a thread: when the whispers tab is in front it is read
             if !mine {
                 match &place {
-                    proto::DmPlace::Group { thread, .. }
-                    | proto::DmPlace::Direct { thread, .. } => {
-                        crate::devsync::dm_landed(app, thread.clone())
+                    proto::DmPlace::Group { thread, .. } => {
+                        crate::devsync::dm_landed(app, None, thread.clone())
+                    }
+                    proto::DmPlace::Direct { thread, .. } => {
+                        crate::devsync::dm_landed(app, Some(&from), thread.clone())
                     }
                     proto::DmPlace::Unknown => {}
                 }

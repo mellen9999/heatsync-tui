@@ -7,27 +7,35 @@
 //! network say nothing. only a login that has to be made again speaks, once a run, in the words every
 //! other refusal uses, and it never signs the person out for it (a dead login still does, as anywhere).
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use heatsync_core::devsync as d;
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::TabKind;
+use heatsync_core::{slash, social, TabKind};
 use serde_json::Value;
 
-use crate::app::App;
+use crate::app::{App, InputMode};
 use crate::hsauth::{consent_old, Client};
 use crate::social::{fail, Msg};
 use crate::talk;
 
-/// threads waiting to be told read are kept this many at most.
+/// threads told as read are kept this many at most, people's threads likewise.
 const KEEP: usize = 64;
+/// a person with no thread yet is asked about again after this long.
+const NO_THREAD_MS: u64 = 60_000;
 
 #[derive(Default)]
 pub(crate) struct State {
+    typing: d::Typing,
     clicks: d::Clicks,
     /// threads a dm landed in since they were last told read: sent once the whispers tab is in front.
     unread: Vec<String>,
+    /// a person's id → the thread of two they are in with you, as frames and the thread list told it.
+    threads: HashMap<String, String>,
+    /// people the thread list had no thread for, and when it was asked.
+    none: HashMap<String, u64>,
     /// the refusal sentence went out this run (shared with the threads that send it).
     said: Arc<AtomicBool>,
 }
@@ -78,10 +86,17 @@ fn now_ms() -> u64 {
     crate::clock::now_ms().max(0) as u64
 }
 
-/// a dm landed in a thread (not yours): it is told read once the whispers tab is in front.
-pub(crate) fn dm_landed(app: &mut App, thread: Option<String>) {
+/// a dm landed in a thread (not yours): it is told read once the whispers tab is in front. a thread of
+/// two also teaches whose thread it is, so typing to them needs no lookup.
+pub(crate) fn dm_landed(app: &mut App, person: Option<&str>, thread: Option<String>) {
     let Some(t) = thread else { return };
     let s = &mut app.special.sync;
+    if let Some(p) = person {
+        if s.threads.len() >= KEEP {
+            s.threads.clear();
+        }
+        s.threads.insert(p.to_string(), t.clone());
+    }
     if !s.unread.contains(&t) {
         if s.unread.len() >= KEEP {
             s.unread.remove(0);
@@ -90,9 +105,10 @@ pub(crate) fn dm_landed(app: &mut App, thread: Option<String>) {
     }
 }
 
-/// every loop: tell the account what the screen now shows.
+/// every loop: tell the account what the screen now shows, and what is being typed.
 pub(crate) fn tick(app: &mut App) {
     read_due(app);
+    typing_due(app, now_ms());
 }
 
 /// the threads a dm landed in are on screen when the whispers tab is: read up to now.
@@ -116,6 +132,94 @@ fn read_due(app: &mut App) {
         }
         Msg::Say(String::new())
     });
+}
+
+/// who the draft is a dm for: a `/dm name words` line whose name is someone you can dm.
+fn typing_target(app: &App) -> Option<String> {
+    let text = app.line.text();
+    if !text.starts_with("/dm ") {
+        return None;
+    }
+    let slash::Cmd::Dm(to, _) = slash::parse(&text) else {
+        return None;
+    };
+    social::resolve(&app.special.contacts, true, &to).map(|c| c.id.clone())
+}
+
+/// a stand-in for the draft's text: it moved when the text did.
+fn mark(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    h.finish()
+}
+
+fn typing_due(app: &mut App, now: u64) {
+    let target = (app.mode == InputMode::Insert)
+        .then(|| typing_target(app))
+        .flatten();
+    let m = target.as_ref().map_or(0, |_| mark(&app.line.text()));
+    let s = &mut app.special.sync;
+    s.typing.see(target.as_deref(), m, now);
+    if let Some(who) = s.typing.fire(now) {
+        tell_typing(app, who, now);
+    }
+}
+
+/// tell the thread you share with `who` that you are typing: its id from a frame, else the thread list
+/// (asked at most once a minute per person: before the first dm there is no thread, and nothing to tell).
+fn tell_typing(app: &mut App, who: String, now: u64) {
+    let Some(c) = talk::client(app) else { return };
+    let s = &mut app.special.sync;
+    let said = s.said.clone();
+    if let Some(t) = s.threads.get(&who).cloned() {
+        talk::spawn(app, c, move |c| {
+            let r = c.quiet("POST", &d::typing_path(&t), None, true);
+            Msg::Say(once(&said, r.err().flatten()))
+        });
+        return;
+    }
+    if s.none
+        .get(&who)
+        .is_some_and(|at| now.saturating_sub(*at) < NO_THREAD_MS)
+    {
+        return;
+    }
+    if s.none.len() >= KEEP {
+        s.none.clear();
+    }
+    s.none.insert(who.clone(), now);
+    talk::spawn(app, c, move |c| {
+        let list = match c.quiet("GET", d::THREADS_PATH, None, false) {
+            Ok(v) => v,
+            Err(w) => return Msg::Say(once(&said, w)),
+        };
+        let Some(t) = d::thread_with(&list, &who) else {
+            return Msg::Say(String::new());
+        };
+        let r = c.quiet("POST", &d::typing_path(&t), None, true);
+        Msg::Thread {
+            person: who,
+            thread: t,
+            say: once(&said, r.err().flatten()),
+        }
+    });
+}
+
+/// the thread list named a thread for a person.
+pub(crate) fn thread_found(app: &mut App, person: String, thread: String, say: String) {
+    let s = &mut app.special.sync;
+    s.none.remove(&person);
+    if s.threads.len() >= KEEP {
+        s.threads.clear();
+    }
+    s.threads.insert(person, thread);
+    if !say.is_empty() {
+        if crate::hsauth::is_logged_out(&say) {
+            app.hs = None;
+        }
+        app.status = Some(say);
+    }
 }
 
 /// `U` on the whispers tab: every whisper is read, here and on the person's other devices.

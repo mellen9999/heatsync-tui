@@ -2,6 +2,7 @@ use super::*;
 use crate::app::Feed;
 use crate::hsauth::testkit::{client as fake_client, Fake};
 use crate::special;
+use heatsync_core::social::Contact;
 use serde_json::json;
 use std::time::{Duration, Instant};
 
@@ -48,8 +49,8 @@ fn a_dm_that_landed_is_told_read_when_the_whispers_tab_is_in_front_and_not_befor
     let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
     let mut a = live(&f);
     a.hs = Some(fake_client(&f));
-    dm_landed(&mut a, Some("4".into()));
-    dm_landed(&mut a, Some("4".into()));
+    dm_landed(&mut a, Some("u_12"), Some("4".into()));
+    dm_landed(&mut a, Some("u_12"), Some("4".into()));
     // a chat tab is in front: the thread is not read yet
     tick(&mut a);
     assert!(seen(&f).is_empty(), "{:?}", seen(&f));
@@ -78,9 +79,169 @@ fn a_dm_with_no_thread_in_its_frame_has_nothing_to_tell() {
     let f = Fake::new(vec![]);
     let mut a = live(&f);
     whispers(&mut a, &f);
-    dm_landed(&mut a, None);
+    dm_landed(&mut a, Some("u_12"), None);
     tick(&mut a);
     assert!(seen(&f).is_empty());
+}
+
+fn typing_app(f: &Arc<Fake>) -> App {
+    let mut a = live(f);
+    a.special.contacts.push(Contact {
+        name: "Cat".into(),
+        login: "cat".into(),
+        id: "u_12".into(),
+        dm: true,
+    });
+    a.mode = InputMode::Insert;
+    a
+}
+
+fn draft(a: &mut App, text: &str) {
+    let n = a.line.text().chars().count();
+    a.line.replace_range(0, n, text);
+}
+
+#[test]
+fn a_dm_being_typed_is_told_to_its_thread_after_a_pause_and_not_again_inside_the_gap() {
+    let f = Fake::new(vec![Ok((200, json!({"ok": true}))); 3]);
+    let mut a = typing_app(&f);
+    dm_landed(&mut a, Some("u_12"), Some("4".into()));
+    a.special.sync.unread.clear();
+    draft(&mut a, "/dm cat hel");
+    typing_due(&mut a, 1_000);
+    typing_due(&mut a, 1_200);
+    assert!(seen(&f).is_empty(), "inside the pause");
+    typing_due(&mut a, 1_500);
+    answer(&a);
+    assert_eq!(
+        seen(&f),
+        [(
+            "POST".to_string(),
+            "/api/cli/dm/threads/4/typing".to_string()
+        )]
+    );
+    // more words right after: the same person is not told again inside the gap
+    draft(&mut a, "/dm cat hello there");
+    typing_due(&mut a, 2_000);
+    typing_due(&mut a, 2_600);
+    assert_eq!(seen(&f).len(), 1);
+    // after it, they are
+    draft(&mut a, "/dm cat hello there friend");
+    typing_due(&mut a, 6_000);
+    typing_due(&mut a, 6_500);
+    answer(&a);
+    assert_eq!(seen(&f).len(), 2);
+}
+
+#[test]
+fn only_a_dm_line_to_someone_you_can_dm_is_told() {
+    let f = Fake::new(vec![]);
+    let mut a = typing_app(&f);
+    dm_landed(&mut a, Some("u_12"), Some("4".into()));
+    a.special.sync.unread.clear();
+    // an ordinary line, a whisper, a name nobody knows, a dm with no words yet
+    for text in ["hello", "/w cat hi", "/dm ghost hi", "/dm cat "] {
+        draft(&mut a, text);
+        typing_due(&mut a, 1_000);
+        typing_due(&mut a, 2_000);
+    }
+    // and a dm line while not typing at all
+    a.mode = InputMode::Normal;
+    draft(&mut a, "/dm cat hi");
+    typing_due(&mut a, 3_000);
+    typing_due(&mut a, 4_000);
+    assert!(seen(&f).is_empty(), "{:?}", seen(&f));
+}
+
+#[test]
+fn a_person_with_no_thread_known_is_looked_up_once_and_then_told() {
+    let f = Fake::new(vec![
+        Ok((
+            200,
+            json!({"threads": [
+                {"id": "3", "is_group": true, "members": [{"user_id": "u_12"}, {"user_id": "u_9"}]},
+                {"id": "8", "is_group": false, "members": [{"user_id": "u_me"}, {"user_id": "u_12"}]},
+            ]}),
+        )),
+        Ok((200, json!({"ok": true}))),
+        Ok((200, json!({"ok": true}))),
+    ]);
+    let mut a = typing_app(&f);
+    draft(&mut a, "/dm cat hi");
+    typing_due(&mut a, 1_000);
+    typing_due(&mut a, 1_500);
+    let m = answer(&a);
+    let Msg::Thread {
+        person,
+        thread,
+        say,
+    } = &m
+    else {
+        panic!("the lookup names the thread")
+    };
+    assert_eq!(
+        (person.as_str(), thread.as_str(), say.as_str()),
+        ("u_12", "8", "")
+    );
+    a.special.social_tx.send(m).unwrap();
+    crate::talk::drain(&mut a);
+    assert_eq!(
+        seen(&f),
+        [
+            ("GET".to_string(), "/api/cli/dm/threads".to_string()),
+            (
+                "POST".to_string(),
+                "/api/cli/dm/threads/8/typing".to_string()
+            )
+        ]
+    );
+    // the thread is known now: the next one needs no list
+    draft(&mut a, "/dm cat hi there");
+    typing_due(&mut a, 6_000);
+    typing_due(&mut a, 6_500);
+    answer(&a);
+    assert_eq!(seen(&f).len(), 3);
+    assert_eq!(seen(&f)[2].1, "/api/cli/dm/threads/8/typing");
+}
+
+#[test]
+fn a_person_the_list_has_no_thread_for_is_not_asked_again_inside_a_minute() {
+    let f = Fake::new(vec![Ok((200, json!({"threads": []})))]);
+    let mut a = typing_app(&f);
+    draft(&mut a, "/dm cat hi");
+    typing_due(&mut a, 1_000);
+    typing_due(&mut a, 1_500);
+    answer(&a);
+    draft(&mut a, "/dm cat hi again");
+    typing_due(&mut a, 6_000);
+    typing_due(&mut a, 6_500);
+    assert_eq!(seen(&f).len(), 1, "no second list inside the minute");
+}
+
+#[test]
+fn a_login_to_renew_says_so_once_and_signs_nobody_out_and_an_older_server_says_nothing() {
+    let old = json!({"error_code": "consent_outdated"});
+    let f = Fake::new(vec![
+        Ok((403, old.clone())),
+        Ok((403, old)),
+        Ok((404, json!({}))),
+    ]);
+    let mut a = live(&f);
+    a.hs = Some(fake_client(&f));
+    // the first refusal speaks
+    opened(&mut a, "k3x9");
+    let Msg::Say(first) = answer(&a) else {
+        panic!("a line")
+    };
+    assert!(first.contains("log in again to allow this"), "{first}");
+    assert!(!crate::hsauth::is_logged_out(&first), "{first}");
+    assert!(a.hs.is_some(), "never signed out for it");
+    // the second is silent, so is a 404 from an older server
+    opened(&mut a, "b2");
+    assert!(matches!(answer(&a), Msg::Say(t) if t.is_empty()));
+    opened(&mut a, "c3");
+    assert!(matches!(answer(&a), Msg::Say(t) if t.is_empty()));
+    assert!(a.hs.is_some());
 }
 
 #[test]
@@ -91,7 +252,7 @@ fn a_missing_permission_is_said_in_the_words_of_every_other_refusal() {
     ))]);
     let mut a = live(&f);
     whispers(&mut a, &f);
-    dm_landed(&mut a, Some("4".into()));
+    dm_landed(&mut a, None, Some("4".into()));
     tick(&mut a);
     let Msg::Say(t) = answer(&a) else {
         panic!("a line")
@@ -101,4 +262,122 @@ fn a_missing_permission_is_said_in_the_words_of_every_other_refusal() {
         tr("input.social_no_read_scope"),
         "an account route needs the account scope"
     );
+}
+
+#[test]
+fn every_whisper_is_marked_read_with_the_key_and_the_count_is_said() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"success": true, "marked": 3}))),
+        Ok((200, json!({"success": true, "marked": 0}))),
+        Ok((404, json!({}))),
+    ]);
+    let mut a = live(&f);
+    a.mode = InputMode::Normal;
+    // not on the whispers tab: it says where the key works and asks nothing
+    crate::input::handle_key(
+        &mut a,
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('U'),
+            crossterm::event::KeyModifiers::SHIFT,
+        ),
+    );
+    assert_eq!(a.status.as_deref(), Some(tr("devsync.only_whispers")));
+    assert!(seen(&f).is_empty());
+    whispers(&mut a, &f);
+    a.mode = InputMode::Normal;
+    let press = |a: &mut App| {
+        crate::input::handle_key(
+            a,
+            crossterm::event::KeyEvent::new(
+                crossterm::event::KeyCode::Char('U'),
+                crossterm::event::KeyModifiers::SHIFT,
+            ),
+        )
+    };
+    press(&mut a);
+    assert!(matches!(answer(&a), Msg::Say(t) if t == "3 whispers marked read"));
+    press(&mut a);
+    assert!(matches!(answer(&a), Msg::Say(t) if t == tr("devsync.none")));
+    press(&mut a);
+    assert!(
+        matches!(answer(&a), Msg::Say(t) if t.is_empty()),
+        "an older server: silent"
+    );
+    assert!(seen(&f).iter().all(|s| *s
+        == (
+            "POST".to_string(),
+            "/api/cli/whispers/mark-all-read".to_string()
+        )));
+}
+
+#[test]
+fn a_post_is_clicked_once_a_minute_however_often_it_is_opened() {
+    let f = Fake::new(vec![Ok((200, json!({"success": true}))); 2]);
+    let mut a = live(&f);
+    opened(&mut a, "k3x9");
+    answer(&a);
+    opened(&mut a, "k3x9");
+    opened(&mut a, "a/b");
+    opened(&mut a, "");
+    opened(&mut a, "z1");
+    answer(&a);
+    assert_eq!(
+        seen(&f),
+        [
+            (
+                "POST".to_string(),
+                "/api/cli/messages/k3x9/heat".to_string()
+            ),
+            ("POST".to_string(), "/api/cli/messages/z1/heat".to_string())
+        ]
+    );
+}
+
+#[test]
+fn opening_the_replies_of_a_feed_post_counts_one_click_and_a_chat_line_counts_none() {
+    use heatsync_core::scroll;
+    let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = live(&f);
+    let i = special::add(&mut a, TabKind::Feed);
+    let mk = |id: &str, parent: &str| {
+        let mut m = crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "x", "amy", "hi", 1);
+        m.extra.send = None;
+        m.id = Some(id.into());
+        if !parent.is_empty() {
+            m.reply_to = Some("amy".into());
+            m.extra.parent = parent.into();
+            m.extra.root = parent.into();
+        }
+        m
+    };
+    a.channels[i].deliver(mk("k3x9", ""));
+    a.channels[i].deliver(mk("k3xa", "k3x9"));
+    a.focus = i;
+    let ch = &a.channels[i];
+    a.cursor = scroll::abs_of(ch.seq, ch.messages.len(), 0);
+    crate::thread::open(&mut a);
+    assert_eq!(a.thread.as_deref(), Some("k3x9"));
+    answer(&a);
+    assert_eq!(
+        seen(&f),
+        [(
+            "POST".to_string(),
+            "/api/cli/messages/k3x9/heat".to_string()
+        )]
+    );
+    // a chat room's thread is not a post: nothing is sent
+    a.thread = None;
+    let chat = a
+        .channels
+        .iter()
+        .position(|c| c.kind == TabKind::Channel)
+        .unwrap();
+    a.channels[chat].deliver(mk("c1", ""));
+    a.channels[chat].deliver(mk("c2", "c1"));
+    a.focus = chat;
+    let ch = &a.channels[chat];
+    a.cursor = scroll::abs_of(ch.seq, ch.messages.len(), 0);
+    crate::thread::open(&mut a);
+    assert_eq!(a.thread.as_deref(), Some("c1"));
+    assert_eq!(seen(&f).len(), 1);
 }
