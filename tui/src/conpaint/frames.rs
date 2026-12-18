@@ -89,9 +89,9 @@ fn scene() -> App {
     a
 }
 
-#[test]
-fn every_row_kind_and_overlay_keeps_the_law_as_a_whole_frame() {
-    let mut cases: Vec<(&str, App)> = Vec::new();
+/// every row kind and overlay, each as an app ready to draw.
+pub(crate) fn cases() -> Vec<(&'static str, App)> {
+    let mut cases: Vec<(&'static str, App)> = Vec::new();
     cases.push(("busy tab, unread tab, showcase rows", busy()));
 
     let mut a = busy();
@@ -162,7 +162,30 @@ fn every_row_kind_and_overlay_keeps_the_law_as_a_whole_frame() {
     press(&mut a, KeyCode::Enter);
     cases.push(("scene: a folded run opened under the cursor", a));
 
-    for (label, a) in &cases {
+    let mut a = busy();
+    press(&mut a, KeyCode::Char('s'));
+    assert!(a.mode == InputMode::Settings, "the settings opened");
+    cases.push(("settings", a));
+
+    let mut a = busy();
+    press(&mut a, KeyCode::Char('m'));
+    assert!(a.mode == InputMode::Manage, "the tab list opened");
+    cases.push(("tab list", a));
+
+    let mut a = busy();
+    a.status = Some("couldn't send".into());
+    cases.push(("an error in the footer", a));
+
+    let mut a = busy();
+    press(&mut a, KeyCode::Char('o'));
+    cases.push(("channel picker", a));
+
+    cases
+}
+
+#[test]
+fn every_row_kind_and_overlay_keeps_the_law_as_a_whole_frame() {
+    for (label, a) in &cases() {
         assert_settled(label, &settled(a), false);
     }
 }

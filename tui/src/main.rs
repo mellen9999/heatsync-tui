@@ -25,6 +25,7 @@ mod blocks;
 mod cheers;
 mod cli;
 mod clock;
+mod colour;
 mod conemoji;
 mod config;
 mod conpaint;
@@ -156,7 +157,41 @@ use input::{drain_picker, handle_key, Flow};
 use net::Sub;
 use ratatui::Terminal;
 
+/// `--color <when>` / `--color=<when>` comes off the arguments (it is not a channel) and decides the colour
+/// for this run, over the setting and over `NO_COLOR`. a word that is none of the three ends the run.
+fn take_color_flag(args: &mut Vec<String>) {
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].clone();
+        let value = if a == "--color" {
+            args.remove(i);
+            if i < args.len() {
+                Some(args.remove(i))
+            } else {
+                Some(String::new())
+            }
+        } else if let Some(v) = a.strip_prefix("--color=") {
+            args.remove(i);
+            Some(v.to_string())
+        } else {
+            i += 1;
+            None
+        };
+        if let Some(v) = value {
+            match colour::When::parse(&v) {
+                Some(w) => colour::set_flag(w),
+                None => {
+                    eprintln!("{}", trf("color.bad", &[("value", &v)]));
+                    std::process::exit(2);
+                }
+            }
+        }
+    }
+}
+
 fn main() -> io::Result<()> {
+    // first, while this is still the only thread
+    colour::read_env();
     heap::tame();
     // before any text is looked up: a login command prints under the name the program was run as
     heatsync_core::i18n::set_program(&std::env::args().next().unwrap_or_default());
@@ -164,7 +199,8 @@ fn main() -> io::Result<()> {
     intr::install();
     http::ring_default();
     update::sweep();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    take_color_flag(&mut args);
     let first = args.first().map(String::as_str);
     let prints = [
         "log",
@@ -828,6 +864,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         confirm_ban: app.confirm_ban,
         tab_counter: app.tab_counter,
         readable: palette::readable(),
+        color: colour::setting(),
         hide_bots: app.filters.bots,
         hide_cmds: app.filters.cmds,
         hide_dupes: app.filters.dupes,
@@ -1092,6 +1129,8 @@ fn run(
             }
             let drew = terminal.draw(|f| {
                 ui(f, &app);
+                // colour off (NO_COLOR, `--color never`): every colour out before anything lowers it
+                colour::settle(f.buffer_mut());
                 // the console's colours are ours, never left to the kernel's fold
                 if zebra::console(emote_mode(&app)) {
                     conemoji::stand_in(f.buffer_mut());

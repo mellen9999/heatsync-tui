@@ -94,6 +94,8 @@ pub struct Config {
     /// a dark name colour is lifted until it reads on the zebra stripe (`readable=off` turns it off;
     /// on by default, like the desktop app, so only the off is written).
     pub readable: bool,
+    /// whether the app draws in colour (`color=never|always`; `auto` follows `NO_COLOR`, so only the others are written).
+    pub color: crate::colour::When,
     /// the number after a tab name (`tab_counter=unread|heat`; off by default, so only the others are written).
     pub tab_counter: crate::tablabel::Counter,
     /// hide known chat bots / `!commands` / repeated lines (`hide_bots=on`, ...; off by default, like
@@ -656,6 +658,7 @@ pub(crate) fn parse(text: &str) -> Config {
         emote_search: true,
         confirm_ban: true,
         readable: true,
+        color: Default::default(),
         tab_counter: Default::default(),
         hide_bots: false,
         hide_cmds: false,
@@ -725,6 +728,7 @@ pub(crate) fn parse(text: &str) -> Config {
                     cfg.tab_counter = crate::tablabel::Counter::parse(v).unwrap_or(cfg.tab_counter)
                 }
                 "readable" => cfg.readable = flag(v).unwrap_or(cfg.readable),
+                "color" => cfg.color = crate::colour::When::parse(v).unwrap_or(cfg.color),
                 "hide_bots" => cfg.hide_bots = flag(v).unwrap_or(cfg.hide_bots),
                 "hide_cmds" => cfg.hide_cmds = flag(v).unwrap_or(cfg.hide_cmds),
                 "hide_dupes" => cfg.hide_dupes = flag(v).unwrap_or(cfg.hide_dupes),
@@ -971,6 +975,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.readable {
         out.push_str("readable=off\n");
+    }
+    if cfg.color != crate::colour::When::Auto {
+        out.push_str(&format!("color={}\n", cfg.color.as_str()));
     }
     if cfg.tab_counter != crate::tablabel::Counter::Off {
         out.push_str(&format!("tab_counter={}\n", cfg.tab_counter.as_str()));
@@ -1407,6 +1414,19 @@ mod tests {
     fn the_timestamp_format_defaults_24h_and_reads_the_sites_two_values() {
         assert!(parse("").readable, "on by default, like the desktop");
         assert!(!parse("readable=off\n").readable);
+        use crate::colour::When;
+        assert_eq!(parse("").color, When::Auto);
+        assert_eq!(parse("color=never\n").color, When::Never);
+        assert_eq!(parse("color=always\n").color, When::Always);
+        assert_eq!(
+            parse("color=never\ncolor=sideways\n").color,
+            When::Never,
+            "a bad word changes nothing"
+        );
+        // only what is not the default is written, and it reads back
+        assert!(!render(&parse("")).contains("color="));
+        assert!(render(&parse("color=never\n")).contains("color=never\n"));
+        assert_eq!(parse(&render(&parse("color=always\n"))).color, When::Always);
         assert!(parse("readable=maybe\n").readable);
         assert!(!parse("").twelve);
         assert!(parse("timestamp_format=12h\n").twelve);

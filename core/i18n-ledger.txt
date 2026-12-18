@@ -99,6 +99,7 @@ cli.usage_log	6bf822a3	10d4f1ae
 cli.usage_search	660f4ded	cc8b8181
 cli.usage_top	5f1a9fa7	61b53c5e
 clip.no_stdin	f1d57de1	40d6e7d4
+color.bad	e611f547	40150e42
 config.channels_cut	f459be03	da1cb775
 config.kept	ca9a0a78	69746b95
 config.save_failed	16e3033f	aae3683e
@@ -294,7 +295,7 @@ input.main_emotes_tier	a9bda3a0	c8f77c83
 input.main_no_tty	2c115c79	f61fba91
 input.main_tier_fb	3e222e50	5b71e93b
 input.main_tier_text	72da3597	dcd779df
-input.main_usage	7292d8b9	cc93cbfe
+input.main_usage	a1d5452f	2bcb0736
 input.notice_msg_banned	9ba0c735	b8f5eef7
 input.notice_msg_channel_blocked	09b91c71	226892a6
 input.notice_msg_channel_suspended	149991f1	86a81a82
@@ -602,6 +603,7 @@ settings.bad	2bf25b0e	92e9c9c4
 settings.d_account_tabs	6b40bd24	ee6f9af0
 settings.d_badges	3427c992	0fab27af
 settings.d_big_emote_lines	4df4f597	d0e9de10
+settings.d_color	19b8488f	6f1ba1d0
 settings.d_confirm_ban	fbe79285	74a05023
 settings.d_emote_search	cfa1c790	e3f0f28e
 settings.d_emotes	b5857539	368d11d4
@@ -630,6 +632,7 @@ settings.d_zebra	2b990510	03c66142
 settings.local	d2f8b74d	b6519741
 settings.local_note	85398ada	6fcaac08
 settings.n_account_tabs	d282102f	d7d23707
+settings.n_color	3d7e4088	ff87c899
 settings.n_emote_search	9de63a92	d800434a
 settings.n_holiday_emotes_first	9d8211e3	d3424550
 settings.n_next	8231b648	93665cb4

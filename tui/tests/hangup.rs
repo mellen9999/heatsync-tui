@@ -75,6 +75,17 @@ fn start(slave: OwnedFd, tag: &str) -> Child {
 
 /// the same, behind `wrap` (a command that runs the rest of its line, like `unshare -rn`).
 fn start_in(slave: OwnedFd, tag: &str, wrap: &[&str]) -> Child {
+    start_with(slave, tag, wrap, &[], &[])
+}
+
+/// the same, with more arguments after `--mock` and more of the environment.
+fn start_with(
+    slave: OwnedFd,
+    tag: &str,
+    wrap: &[&str],
+    args: &[&str],
+    env: &[(&str, &str)],
+) -> Child {
     let home = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(tag);
     std::fs::create_dir_all(&home).unwrap();
     let bin = env!("CARGO_BIN_EXE_heatsync-tui");
@@ -89,7 +100,7 @@ fn start_in(slave: OwnedFd, tag: &str, wrap: &[&str]) -> Child {
     // the pty here is a plain terminal that answers nothing, so the program is told nothing else: with the
     // environment of the terminal the tests are run from (kitty's window id, wezterm's or iterm2's name) it
     // drew for that terminal instead, and three of these were red there (0.20.7, the arch package's check)
-    cmd.arg("--mock").env_clear();
+    cmd.arg("--mock").args(args).env_clear();
     for keep in ["PATH", "TMPDIR", "LANG"] {
         if let Some(v) = std::env::var_os(keep) {
             cmd.env(keep, v);
@@ -100,6 +111,7 @@ fn start_in(slave: OwnedFd, tag: &str, wrap: &[&str]) -> Child {
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("XDG_CACHE_HOME", home.join("cache"))
         .env("XDG_DATA_HOME", home.join("data"))
+        .envs(env.iter().copied())
         .stdin(Stdio::from(slave.try_clone().unwrap()))
         .stdout(Stdio::from(slave.try_clone().unwrap()))
         .stderr(Stdio::from(slave));
@@ -393,4 +405,72 @@ fn the_demo_starts_and_stays_up_with_no_network_at_all() {
     for room in rooms {
         assert!(has(&seen, room.as_bytes()), "{room} was never drawn");
     }
+}
+
+/// does this output pick a colour (an SGR 30-37, 40-47, 90-97, 100-107, 38 or 48).
+fn picks_a_colour(out: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(out);
+    let mut rest = text.as_ref();
+    while let Some(i) = rest.find("\x1b[") {
+        rest = &rest[i + 2..];
+        let Some(end) = rest.find(|c: char| !(c.is_ascii_digit() || c == ';' || c == ':')) else {
+            break;
+        };
+        if rest.as_bytes()[end] == b'm'
+            && rest[..end].split([';', ':']).any(|p| {
+                matches!(
+                    p.parse::<u16>(),
+                    Ok(30..=38 | 40..=48 | 90..=97 | 100..=107)
+                )
+            })
+        {
+            return true;
+        }
+        rest = &rest[end..];
+    }
+    false
+}
+
+/// the demo's first screens, as bytes, with `args` after `--mock` and `env` set.
+fn screens(tag: &str, args: &[&str], env: &[(&str, &str)]) -> Vec<u8> {
+    let (master, slave) = pty();
+    let mut child = start_with(slave, tag, &[], args, env);
+    let rooms = ["pixelpond", "nightshift", "kettle"];
+    let mut seen = drain_until(&master, UP, |s| rooms.iter().all(|r| has(s, r.as_bytes())));
+    seen.extend(drain(&master, Duration::from_millis(500)));
+    let _ = child.kill();
+    let _ = child.wait();
+    assert!(has(&seen, ALT_ON), "{tag}: the ui never came up");
+    seen
+}
+
+/// NO_COLOR (no-color.org) on the real program, on a real pty: no colour reaches the terminal, the flag
+/// can turn it back on (the library under the screen has its own NO_COLOR check, which has to be told
+/// to stand down for that), and an empty NO_COLOR counts as unset.
+#[test]
+fn no_color_takes_every_colour_out_and_the_flag_wins() {
+    assert!(
+        picks_a_colour(&screens("color-plain", &[], &[])),
+        "the demo draws in colour"
+    );
+    assert!(
+        !picks_a_colour(&screens("color-env", &[], &[("NO_COLOR", "1")])),
+        "NO_COLOR is set and colour was written"
+    );
+    assert!(
+        picks_a_colour(&screens("color-empty", &[], &[("NO_COLOR", "")])),
+        "an empty NO_COLOR is no NO_COLOR"
+    );
+    assert!(
+        !picks_a_colour(&screens("color-never", &["--color", "never"], &[])),
+        "--color never and colour was written"
+    );
+    assert!(
+        picks_a_colour(&screens(
+            "color-always",
+            &["--color=always"],
+            &[("NO_COLOR", "1")]
+        )),
+        "--color always did not beat NO_COLOR"
+    );
 }

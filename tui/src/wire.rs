@@ -3,7 +3,7 @@
 
 use crate::app::App;
 use crate::config::Config;
-use crate::{alert, badgepics, palette, rulecmd};
+use crate::{alert, badgepics, colour, palette, rulecmd};
 use heatsync_core::people::People;
 
 pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
@@ -18,6 +18,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.zebra = cfg.zebra;
     app.tab_counter = cfg.tab_counter;
     palette::set_readable(cfg.readable);
+    colour::set_setting(cfg.color);
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
     app.alerts.live = cfg.live_alert;
