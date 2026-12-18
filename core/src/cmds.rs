@@ -152,7 +152,7 @@ pub const TABLE: &[Spec] = &[
     c(
         "emote",
         &[],
-        "add|rm|mv|undo …",
+        "add|rm|mv|undo|import …",
         "slash.d_emote",
         Emotes,
         Ours,
