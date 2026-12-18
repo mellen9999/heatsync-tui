@@ -58,7 +58,7 @@ pub(super) fn line_from(
         id: id_of(m),
         user,
         color,
-        badges: badges_from(m.get("badges")),
+        badges: with_verified(badges_from(m.get("badges")), platform, m),
         reply_to: m
             .get("replyTo")
             .and_then(|r| r.get("username"))
@@ -411,6 +411,18 @@ pub(crate) fn platform_or_twitch(s: &str) -> Platform {
         "youtube" | "yt" => Platform::Youtube,
         _ => Platform::Twitch,
     }
+}
+
+/// kick's verified tick rides a kick line as `isVerified`, not as a badge entry: it is the same ✓ twitch's
+/// partner badge is, once, when the badges did not already carry one.
+fn with_verified(mut badges: Vec<Badge>, platform: Platform, m: &Value) -> Vec<Badge> {
+    let verified = platform == Platform::Kick
+        && m.get("isVerified").and_then(Value::as_bool) == Some(true)
+        && !badges.iter().any(|b| b.kind == crate::BadgeKind::Verified);
+    if verified {
+        badges.extend(Badge::from_name("verified", 0));
+    }
+    badges
 }
 
 /// badges in either platform shape → normalized [`Badge`]s, deduped, order kept.

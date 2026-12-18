@@ -816,6 +816,31 @@ fn kick_badge_array_parses() {
 }
 
 #[test]
+fn a_verified_kick_chatter_carries_the_tick_once() {
+    let kinds = |extra: &str, badges: &str| {
+        let raw = format!(
+            r##"{{"type":"kick-chat-message","data":{{"channel":"c","username":"u","content":"hi",
+            "badges":{badges}{extra}}}}}"##
+        );
+        match parse(&raw) {
+            Event::Chat(l) => l.badges.iter().map(|b| b.kind).collect::<Vec<_>>(),
+            _ => panic!("expected chat"),
+        }
+    };
+    let mo = r#"[{"name":"moderator","version":"1"}]"#;
+    assert_eq!(
+        kinds(r#","isVerified":true"#, mo),
+        [BadgeKind::Moderator, BadgeKind::Verified]
+    );
+    assert_eq!(kinds(r#","isVerified":true"#, "[]"), [BadgeKind::Verified]);
+    assert_eq!(kinds(r#","isVerified":false"#, mo), [BadgeKind::Moderator]);
+    assert_eq!(kinds("", mo), [BadgeKind::Moderator]);
+    // never twice
+    let both = r#"[{"name":"verified","version":"1"}]"#;
+    assert_eq!(kinds(r#","isVerified":true"#, both), [BadgeKind::Verified]);
+}
+
+#[test]
 fn reply_to_username_is_extracted_and_sanitized() {
     let raw = "{\"type\":\"irc:message\",\"channel\":\"c\",\"message\":{
         \"username\":\"u\",\"content\":\"hi\",
