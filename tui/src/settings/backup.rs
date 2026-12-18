@@ -6,6 +6,8 @@
 //! list of on/off rows and the stamp format, never a login, a token, a path or anything you wrote.
 //! the extension's shape is all or nothing (one value that does not fit refuses the file); the site's
 //! skips a value that does not fit and counts it, as the site does.
+//! a file chatterino, ffz, bttv or 7tv wrote is read for its highlights and hidden words and people, which
+//! join the filter rules (core's `rules::foreign`).
 
 use super::rows;
 use crate::app::{App, Feed};
@@ -242,7 +244,7 @@ pub(crate) fn imported(app: &mut App, found: Result<String, &'static str>) {
 fn apply(app: &mut App, text: &str) -> String {
     let plan = match read(text) {
         Ok(p) => p,
-        Err(Refused::NotBackup) => return tr("backup.not_backup").into(),
+        Err(Refused::NotBackup) => return foreign(app, text),
         Err(Refused::Version(v)) => return trf("backup.bad_version", &[("v", &v)]),
         Err(Refused::NoRows) => return tr("backup.no_rows").into(),
         Err(Refused::Value(k)) => return trf("backup.bad_value", &[("key", k)]),
@@ -269,6 +271,28 @@ fn apply(app: &mut App, text: &str) -> String {
             ("n", &plan.set.len().to_string()),
             ("c", &changed.to_string()),
             ("u", &(plan.left + plan.invalid).to_string()),
+        ],
+    )
+}
+
+/// a file another chat tool wrote (chatterino, ffz, bttv, 7tv): its highlights and hidden words and people
+/// join the rules, as the site's import takes them.
+fn foreign(app: &mut App, text: &str) -> String {
+    let v = serde_json::from_str::<Value>(text).unwrap_or_default();
+    let Some(found) = heatsync_core::rules::foreign::read(&v) else {
+        return tr("backup.not_backup").into();
+    };
+    let m = app.rules.merge(found.rules, crate::rulecmd::id_at);
+    if m.added > 0 {
+        crate::rulecmd::save(app);
+    }
+    trf(
+        "rule.imported",
+        &[
+            ("tool", found.tool),
+            ("n", &m.added.to_string()),
+            ("same", &m.duplicate.to_string()),
+            ("u", &(found.skipped + m.no_room).to_string()),
         ],
     )
 }

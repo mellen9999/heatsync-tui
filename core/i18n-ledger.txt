@@ -42,7 +42,7 @@ backup.imported	5f78c394	c235848f
 backup.imported_demo	2d1dfc3b	b3d3f571
 backup.no_file	8bf75bbd	2f7344e7
 backup.no_rows	5feedcb6	b776a009
-backup.not_backup	1ef9aa9a	cef74781
+backup.not_backup	ec4c1a86	621f1619
 backup.too_big	1403a126	c38a8b56
 card.ago_d	b5ff4493	a71bd2ba
 card.ago_h	9e268141	458d7fbe
@@ -906,6 +906,7 @@ rule.d_rule	ea45b9f5	b130afac
 rule.down	1894239c	cb5477d3
 rule.from_account	30630dfd	2f60fa4b
 rule.full	a4297228	4ca2b1e1
+rule.imported	ca40472a	182d8d61
 rule.no_such	a1ed9b22	4291ab65
 rule.none	92d405bd	ed526065
 rule.not_synced	fea3bb38	3e5edd59
@@ -1051,7 +1052,7 @@ slash.d_hidebots	917b4765	82cc4cc6
 slash.d_hidecmds	925df047	4dace154
 slash.d_hidedupes	c2fc8845	92e47ab5
 slash.d_holiday	fc3cb648	d4247c67
-slash.d_importsettings	58153066	d18e75b3
+slash.d_importsettings	403fa36a	1311f9a9
 slash.d_join	9d0165de	6724ec63
 slash.d_layout	e7ca9703	2e9e30da
 slash.d_lclear	d52eea83	2b1e2674

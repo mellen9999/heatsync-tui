@@ -115,6 +115,11 @@ fn lookahead(p: &str, ci: bool) -> Option<Pat> {
     })
 }
 
+/// the pattern runs as the regex it is, not as plain text.
+pub fn reads(p: &str, ci: bool) -> bool {
+    p.chars().count() <= MAX_REGEX && (build(p, ci).is_some() || lookahead(p, ci).is_some())
+}
+
 /// a user pattern as a regex, or as plain text when it is too long or not valid. `None` only if even
 /// the plain text won't compile (cannot happen inside the size limits).
 pub fn safe_regex(p: &str, ci: bool) -> Option<Pat> {

@@ -691,7 +691,9 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
 /// so a chat line shows on the very next frame instead of the next data tick.
 pub(crate) fn drain_feed(app: &mut App) -> bool {
     let Feed::Live { rx, start, .. } = &app.feed else {
-        return false; // mock advances on the tick — it's a synthetic cadence
+        // mock advances on the tick — it's a synthetic cadence; a finished call (a file read in) still lands
+        talk::drain(app);
+        return false;
     };
     let now = start.elapsed().as_millis() as u64;
     let mut got = false;

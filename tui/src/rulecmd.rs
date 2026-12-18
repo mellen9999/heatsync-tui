@@ -15,7 +15,11 @@ pub(crate) fn load(people: &People) -> Rules {
 
 /// a rule id of our own: the time and the place in the list, like the desktop's.
 fn id(app: &App) -> String {
-    format!("tui{:x}{:x}", crate::clock::now_ms(), app.rules.len())
+    id_at(app.rules.len())
+}
+
+pub(crate) fn id_at(place: usize) -> String {
+    format!("tui{:x}{place:x}", crate::clock::now_ms())
 }
 
 pub(crate) fn run(app: &mut App, cmd: RuleCmd) {
@@ -69,6 +73,12 @@ pub(crate) fn run(app: &mut App, cmd: RuleCmd) {
         app.status = Some(tr("rule.no_such").into());
         return;
     }
+    save(app);
+    app.status = Some(done);
+}
+
+/// the list into the filters file and out to the account.
+pub(crate) fn save(app: &mut App) {
     app.people.set_rules_text(if app.rules.is_empty() {
         String::new()
     } else {
@@ -76,7 +86,6 @@ pub(crate) fn run(app: &mut App, cmd: RuleCmd) {
     });
     crate::people::changed(app);
     crate::rulesync::push(app);
-    app.status = Some(done);
 }
 
 /// the words if the change happened, nothing if the rule is not there.

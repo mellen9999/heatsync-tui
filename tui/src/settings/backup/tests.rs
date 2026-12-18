@@ -121,6 +121,35 @@ fn importing_a_file_sets_the_rows_says_the_counts_and_leaves_the_rest() {
 }
 
 #[test]
+fn a_chatterino_file_brings_its_rules_once() {
+    let dir = crate::config::own_test_dir();
+    let f = dir.join("chatterino-settings");
+    let chatterino = json!({"highlighting": {"highlights2": [
+        {"id": "a", "type": "message", "pattern": "examplestreamer", "backgroundColor": "#7fff0000"},
+        {"id": "yourusername", "type": "yourusername", "enabled": true},
+    ]}, "ignore": {"phrases": [
+        {"pattern": "examplespam", "isBlock": true},
+        {"pattern": "x", "isBlock": false, "replaceWith": "*"},
+    ]}});
+    std::fs::write(&f, chatterino.to_string()).unwrap();
+    let mut a = app();
+    let had = a.rules.len();
+    import(&mut a, Some(f.to_string_lossy().into()));
+    assert_eq!(
+        a.status.as_deref(),
+        Some("chatterino: 2 rules added, 0 already there, 1 left out")
+    );
+    assert_eq!(a.rules.len(), had + 2);
+    assert!(a.people.rules_text().contains("examplespam"), "saved");
+    import(&mut a, Some(f.to_string_lossy().into()));
+    assert_eq!(
+        a.status.as_deref(),
+        Some("chatterino: 0 rules added, 2 already there, 1 left out")
+    );
+    assert_eq!(a.rules.len(), had + 2);
+}
+
+#[test]
 fn the_default_file_is_the_one_in_the_config_folder_and_a_big_one_is_not_read() {
     let dir = crate::config::own_test_dir();
     let mut a = app();

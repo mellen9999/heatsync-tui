@@ -11,6 +11,7 @@
 //! tab with that id (the tab's twitch name, else its kick slug).
 
 mod expr;
+pub mod foreign;
 mod pat;
 
 use crate::Message;
@@ -294,6 +295,33 @@ impl Compiled {
     }
 }
 
+/// what [`Rules::merge`] did with each rule it was given.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Merged {
+    pub added: usize,
+    pub duplicate: usize,
+    pub no_room: usize,
+}
+
+/// two rules that do the same thing: action, kind, value (any case unless it is case-sensitive), scope.
+fn same(raw: &Value) -> String {
+    let m = raw.get("match");
+    let ms = |k: &str| {
+        m.and_then(|m| m.get(k))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+    };
+    let cs = truthy(m.and_then(|m| m.get("caseSensitive")));
+    let v = if cs {
+        ms("value").to_owned()
+    } else {
+        ms("value").to_lowercase()
+    };
+    let scope = raw.get("scope").and_then(Value::as_str).unwrap_or("all");
+    let action = raw.get("action").and_then(Value::as_str).unwrap_or("");
+    format!("{action}\0{}\0{v}\0{cs}\0{scope}", ms("type"))
+}
+
 static NONE: Rules = Rules { list: Vec::new() };
 
 impl Rules {
@@ -468,6 +496,38 @@ impl Rules {
         Ok(())
     }
 
+    /// rules from another tool's file ([`foreign`]) at the end: one the list already has is not added
+    /// twice, and none goes past the caps. `id` names each new one by its place in the list.
+    pub fn merge(&mut self, incoming: Vec<Value>, mut id: impl FnMut(usize) -> String) -> Merged {
+        let mut seen: std::collections::HashSet<String> =
+            self.list.iter().map(|r| same(&r.raw)).collect();
+        let mut m = Merged::default();
+        for mut raw in incoming {
+            if !seen.insert(same(&raw)) {
+                m.duplicate += 1;
+                continue;
+            }
+            if self.list.len() >= MAX_RULES {
+                m.no_room += 1;
+                continue;
+            }
+            if let Some(o) = raw.as_object_mut() {
+                o.insert("id".into(), json!(id(self.list.len())));
+            }
+            self.list.push(Rule {
+                c: compile(&raw),
+                raw,
+            });
+            if self.json().len() > MAX_JSON {
+                self.list.pop();
+                m.no_room += 1;
+                continue;
+            }
+            m.added += 1;
+        }
+        m
+    }
+
     /// the rule a person means: its number in the list, or its id.
     fn find(&self, key: &str) -> Option<usize> {
         match key.parse::<usize>() {
@@ -543,6 +603,10 @@ impl Rules {
                         .unwrap_or("?")
                 };
                 let val: String = ms("value").chars().take(60).collect();
+                let val = match ms("type") {
+                    "keyword" | "?" => val,
+                    ty => format!("{ty}:{val}"),
+                };
                 let ink = match &r.c {
                     Some(c) if !c.hide => c.ink.map(|i| INKS[i].0),
                     _ => None,
