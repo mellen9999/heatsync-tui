@@ -944,6 +944,7 @@ pub(crate) mod tests {
             alerts: crate::alert::Alerts::default().plain(),
             tab_pick: None,
             me: Vec::new(),
+            me_twitch: Vec::new(),
             me_kick: Vec::new(),
             names_rx: channel().1,
             names_tx: channel().0,

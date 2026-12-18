@@ -8,14 +8,15 @@ use heatsync_core::lock::Lock;
 use heatsync_core::proto::{Delete, Target};
 use heatsync_core::Platform;
 
-/// a removal came by: when it names one of your own names (twitch or kick, each its own), that room is
+/// a removal came by: when it names one of your own names on its own platform (twitch names for a
+/// twitch room, kick names for a kick one: a name shared across the two is not you), that room is
 /// locked for the length it carried, or for good when it was a ban.
 pub(crate) fn told(app: &mut App, d: &Delete) {
     let Target::User(who) = &d.target else {
         return;
     };
     let mine = match d.platform {
-        Platform::Twitch => &app.me,
+        Platform::Twitch => &app.me_twitch,
         Platform::Kick => &app.me_kick,
         Platform::Youtube => return,
     };

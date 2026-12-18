@@ -930,6 +930,10 @@ pub(crate) fn drain_hs(app: &mut App) {
             if plat == Platform::Kick {
                 app.me_kick.push(n.clone());
             }
+            if plat == Platform::Twitch && !app.me_twitch.iter().any(|m| m.eq_ignore_ascii_case(&n))
+            {
+                app.me_twitch.push(n.clone());
+            }
             if !app.me.iter().any(|m| m.eq_ignore_ascii_case(&n)) {
                 app.me.push(n);
             }
@@ -1769,6 +1773,7 @@ mod tests {
     fn a_timeout_or_ban_aimed_at_one_of_your_names_locks_that_room_and_only_yours() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         let now = crate::clock::now_ms();
         frame(&mut a, &tx, &clearchat("other", Some(60)));
         assert!(a.locks.get(Platform::Twitch, "xqc", now).is_none());
@@ -1789,9 +1794,27 @@ mod tests {
     }
 
     #[test]
+    fn a_twitch_user_who_shares_your_kick_name_timed_out_does_not_lock_your_twitch_box() {
+        let (mut a, tx) = live();
+        // my twitch login is "me_tw"; my kick login is "bob" (both are in `me`, for mentions)
+        a.me = vec!["me_tw".into(), "bob".into()];
+        a.me_twitch = vec!["me_tw".into()];
+        a.me_kick = vec!["bob".into()];
+        let now = crate::clock::now_ms();
+        frame(&mut a, &tx, &clearchat("bob", Some(600)));
+        assert!(
+            a.locks.get(Platform::Twitch, "xqc", now).is_none(),
+            "a stranger on twitch named bob"
+        );
+        frame(&mut a, &tx, &clearchat("me_tw", Some(600)));
+        assert!(a.locks.get(Platform::Twitch, "xqc", now).is_some());
+    }
+
+    #[test]
     fn a_line_of_yours_landing_ends_the_lock_and_a_replay_of_one_does_not() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         let now = crate::clock::now_ms();
         let lock = heatsync_core::lock::Lock::timeout(600, now);
         a.locks.put(Platform::Kick, "kripp", lock, now);
@@ -1819,6 +1842,7 @@ mod tests {
     fn a_live_ping_rings_once_and_a_flood_of_them_rings_once_a_second() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         frame(&mut a, &tx, &kick_live("p1", "amy", "hey me"));
         assert_eq!(rung(&mut a), [7]);
@@ -1832,6 +1856,7 @@ mod tests {
     fn a_live_youtube_ping_rings_once_and_the_same_line_again_does_not() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         let live = r#"{"type":"youtube:chat","videoId":"vid1","messages":[
             {"id":"y9","user":"amy","text":"hey @me"}]}"#;
@@ -1845,6 +1870,7 @@ mod tests {
     fn a_youtube_subscribe_or_reconnect_batch_full_of_pings_rings_zero() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         let batch = r#"{"type":"youtube:chat","videoId":"vid1","replay":true,"messages":[
             {"id":"r1","user":"amy","text":"hey @me"},{"id":"r2","user":"bob","text":"me me"}]}"#;
@@ -1858,6 +1884,7 @@ mod tests {
     fn lines_that_do_not_ping_do_not_ring_and_neither_do_your_own() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         frame(&mut a, &tx, &kick_live("n1", "amy", "hello chat"));
         frame(&mut a, &tx, &kick_live("n2", "me", "talking to me"));
@@ -1868,6 +1895,7 @@ mod tests {
     fn a_replayed_backlog_full_of_pings_never_rings() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         let backlog = r#"{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[
             {"channel":"kripp","id":"b1","username":"amy","content":"hey me"},
@@ -1884,6 +1912,7 @@ mod tests {
     fn a_ping_while_away_flashes_the_title_and_asks_for_a_notification() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Off, true, true).plain();
         a.alerts.focus(false);
         frame(&mut a, &tx, &kick_live("w1", "amy", "hey me"));
@@ -1949,6 +1978,7 @@ mod tests {
     fn a_replayed_ping_does_not_light_a_tab_that_was_already_read() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
         let ping = r#"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","id":"p1","username":"amy","content":"hey me"}}"#;
         frame(&mut a, &tx, ping);
         assert_eq!(a.channels[0].unread(), Unread::Ping);

@@ -446,6 +446,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             alerts: Default::default(),
             tab_pick: None,
             me: vec![mock::VIEWER.to_string()],
+            me_twitch: Vec::new(),
             me_kick: Vec::new(),
             names_rx: std::sync::mpsc::channel().1,
             names_tx: std::sync::mpsc::channel().0,
@@ -709,6 +710,7 @@ fn build_live(
     // direct-to-platform sending if the user supplied their own platform tokens.
     let auth = config::load_auth();
     let me: Vec<String> = auth.twitch_user.iter().cloned().collect();
+    let me_twitch = me.clone();
     // a login made with `login twitch|kick` carries its renewal; each sender says what went wrong on its own channel
     let (twitch_note_tx, twitch_notes) = std::sync::mpsc::channel();
     let (kick_note_tx, kick_notes) = std::sync::mpsc::channel();
@@ -793,6 +795,7 @@ fn build_live(
         alerts: Default::default(),
         tab_pick: None,
         me,
+        me_twitch,
         me_kick,
         names_rx,
         names_tx,

@@ -132,6 +132,9 @@ pub(crate) struct App {
     pub(crate) tab_pick: Option<crate::tablist::Pick>,
     /// my names (twitch login, kick login) for mention + reply-to-me pings.
     pub(crate) me: Vec<String>,
+    /// my twitch logins alone (the terminal's own and the account's): a twitch timeout or ban that
+    /// names one of these locks the box. a twitch user who merely shares my kick name must not.
+    pub(crate) me_twitch: Vec<String>,
     /// my kick login alone: a kick line from this name is mine (it also sits in `me`).
     pub(crate) me_kick: Vec<String>,
     /// the heatsync login's names arrive here once, from a startup thread.
