@@ -249,3 +249,48 @@ fn a_shield_answer_that_does_not_say_is_never_flipped_blind() {
     assert_eq!(typed(&mut a, "/shield"), tr("hsauth.err_odd_answer"));
     assert_eq!(seen(&f).len(), 1, "no write after a read that said nothing");
 }
+
+#[test]
+fn the_roles_post_and_delete_with_a_json_body_and_say_who_got_what() {
+    let ok = || Ok((200, json!({"success": true})));
+    let f = Fake::new(vec![ok(), ok(), ok(), ok()]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(typed(&mut a, "/vip @Bob"), "bob is now a vip in room");
+    assert_eq!(
+        typed(&mut a, "/unvip bob"),
+        "bob is no longer a vip in room"
+    );
+    assert_eq!(typed(&mut a, "/mod bob"), "bob is now a moderator in room");
+    assert_eq!(
+        typed(&mut a, "/unmod bob"),
+        "bob is no longer a moderator in room"
+    );
+    let s = seen(&f);
+    let tail = |i: usize| s[i].1.rsplit("/api/cli/mod/").next().unwrap().to_string();
+    assert_eq!((s[0].0.as_str(), tail(0)), ("POST", "vip".to_string()));
+    assert_eq!((s[1].0.as_str(), tail(1)), ("DELETE", "vip".to_string()));
+    assert_eq!(
+        (s[2].0.as_str(), tail(2)),
+        ("POST", "moderator".to_string())
+    );
+    assert_eq!(
+        (s[3].0.as_str(), tail(3)),
+        ("DELETE", "moderator".to_string())
+    );
+    for x in &s {
+        assert_eq!(x.2, Some(json!({"channel":"room","user":"bob"})));
+    }
+}
+
+#[test]
+fn a_role_on_a_channel_that_is_not_yours_shows_the_servers_line_in_your_language() {
+    let f = Fake::new(vec![Ok((
+        403,
+        json!({"error":"only the broadcaster can do this"}),
+    ))]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(
+        typed(&mut a, "/vip bob"),
+        "only the broadcaster can do this"
+    );
+}

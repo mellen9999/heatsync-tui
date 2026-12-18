@@ -4,7 +4,7 @@ use super::words::refusal;
 use crate::hsauth::{Client, Outcome};
 use crate::http::urlencode;
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::modpanel::{modes::Modes, Cmd};
+use heatsync_core::modpanel::{modes::Modes, Cmd, Role};
 use serde_json::{json, Value};
 
 impl Client {
@@ -91,6 +91,21 @@ impl Client {
                     let what = trf("panel.shouted", &[("user", user)]);
                     trf("panel.done_in", &[("what", &what), ("chan", chan)])
                 }))
+            }
+            Cmd::Role { role, user, add } => {
+                let path = match role {
+                    Role::Vip => "/api/cli/mod/vip",
+                    Role::Mod => "/api/cli/mod/moderator",
+                };
+                let body = json!({"channel": chan, "user": user});
+                let r = self.panel(if *add { "POST" } else { "DELETE" }, path, "", Some(body));
+                let key = match (role, add) {
+                    (Role::Vip, true) => "panel.vip_on",
+                    (Role::Vip, false) => "panel.vip_off",
+                    (Role::Mod, true) => "panel.mod_on",
+                    (Role::Mod, false) => "panel.mod_off",
+                };
+                said(r.map(|_| trf(key, &[("user", user), ("chan", chan)])))
             }
             Cmd::Mode(set) => {
                 let body = json!({"platform": "twitch", "channel": chan, "settings": set.body()});

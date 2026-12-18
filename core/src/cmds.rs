@@ -285,6 +285,10 @@ pub const TABLE: &[Spec] = &[
         Mod,
         Route::Panel,
     ),
+    c("vip", &[], "<user>", "panel.d_vip", Mod, Route::Panel),
+    c("unvip", &[], "<user>", "panel.d_unvip", Mod, Route::Panel),
+    c("mod", &[], "<user>", "panel.d_mod", Mod, Route::Panel),
+    c("unmod", &[], "<user>", "panel.d_unmod", Mod, Route::Panel),
     c(
         "shoutout",
         &["so"],
@@ -365,7 +369,7 @@ mod tests {
     fn find_takes_names_and_aliases_in_any_case() {
         assert_eq!(find("J").map(|s| s.name), Some("join"));
         assert_eq!(find("Leave").map(|s| s.name), Some("part"));
-        assert!(find("vip").is_none());
+        assert!(find("raid").is_none());
     }
 
     #[test]
@@ -381,7 +385,9 @@ mod tests {
                 "unfollow",
                 "unhide",
                 "unique",
+                "unmod",
                 "unmute",
+                "unvip",
                 "announce"
             ]
         );
