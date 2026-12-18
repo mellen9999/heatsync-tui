@@ -1017,3 +1017,6 @@ alert.resumed=yeniden açıldı: {what}
 alert.removed=silindi: {what}
 alert.no_such=#{n} numaralı uyarı yok — /alert numaraları gösterir
 alert.too_long=bir uyarı en çok 200 karakter olur
+modlog.no_match=eşleşen mod işlemi yok
+draw.h_action=işlem
+keys.findmod=mod günlüğünde: tab ban, timeout veya delete seçer, esc önce sözcüğü sonra filtreyi siler

@@ -1017,3 +1017,6 @@ alert.resumed=aktif lagi: {what}
 alert.removed=dihapus: {what}
 alert.no_such=tidak ada peringatan #{n} — /alert menampilkan nomornya
 alert.too_long=satu peringatan paling banyak 200 karakter
+modlog.no_match=tidak ada aksi mod yang cocok
+draw.h_action=aksi
+keys.findmod=di log mod: tab memilih ban, timeout atau delete, esc menghapus kata lalu filternya

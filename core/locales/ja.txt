@@ -1017,3 +1017,6 @@ alert.resumed=再開: {what}
 alert.removed=削除: {what}
 alert.no_such=アラート #{n} はありません — /alert で番号が見られます
 alert.too_long=アラートは 200 文字までです
+modlog.no_match=一致するmod操作なし
+draw.h_action=操作
+keys.findmod=modログで: tab で ban、timeout、delete を選ぶ。esc で語、次にフィルターを消す

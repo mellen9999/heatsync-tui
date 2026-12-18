@@ -1017,3 +1017,6 @@ alert.resumed=फिर चालू: {what}
 alert.removed=हटाया: {what}
 alert.no_such=#{n} नंबर का अलर्ट नहीं है — /alert नंबर दिखाता है
 alert.too_long=अलर्ट ज़्यादा से ज़्यादा 200 अक्षर का होता है
+modlog.no_match=कोई मेल खाता मॉड एक्शन नहीं
+draw.h_action=कार्य
+keys.findmod=मॉड लॉग में: tab से ban, timeout या delete चुनें, esc पहले शब्द, फिर फ़िल्टर हटाता है

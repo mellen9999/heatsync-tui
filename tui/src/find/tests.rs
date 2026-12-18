@@ -47,3 +47,40 @@ fn a_slashed_pattern_is_plain_text_here() {
     assert!(f.test(&line("u", "see /a.b/ now")));
     assert!(!f.test(&line("u", "see axb now")));
 }
+
+#[test]
+fn a_mod_log_row_is_found_by_action_and_by_who_or_room() {
+    use heatsync_core::modlog::{Act, Kind};
+    let row = |kind, who: &str, room: &str| {
+        crate::modtab::msg(&Act {
+            at: 5,
+            platform: Platform::Twitch,
+            channel: room.into(),
+            kind,
+            who: who.into(),
+            label: "x".into(),
+        })
+    };
+    let ban = row(Kind::Ban, "Troll", "xqc");
+    let timeout = row(Kind::Timeout, "alice", "kripp");
+    let with = |q: &str, a| {
+        let mut s = Search {
+            action: a,
+            ..Search::default()
+        };
+        s.set(q);
+        s.on
+    };
+    // an action alone is a search; no action and no word is none
+    assert_eq!(with("", None), None);
+    let f = with("", Some(Kind::Ban)).unwrap();
+    assert!(f.test(&ban) && !f.test(&timeout));
+    let f = with("TROLL", None).unwrap();
+    assert!(f.test(&ban) && !f.test(&timeout));
+    let f = with("kripp", None).unwrap();
+    assert!(f.test(&timeout) && !f.test(&ban), "the room counts");
+    let f = with("troll", Some(Kind::Timeout)).unwrap();
+    assert!(!f.test(&ban) && !f.test(&timeout), "both have to hold");
+    let f = with("@tro", Some(Kind::Ban)).unwrap();
+    assert!(f.test(&ban) && !f.test(&timeout));
+}

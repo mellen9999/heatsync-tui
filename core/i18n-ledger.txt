@@ -136,6 +136,7 @@ draw.channels	fbe86875	5df6b904
 draw.edit_slot	167bd0df	0d3a173b
 draw.footer_count	2c184962	f406d3ed
 draw.footer_state	f1106b78	9540d4ff
+draw.h_action	c4642eff	4ec68775
 draw.h_add	3b391274	f727437a
 draw.h_back	5bb421a2	4e80e320
 draw.h_ban	5ab75106	36d654b8
@@ -484,6 +485,7 @@ keys.enter	ab534480	8f31e448
 keys.feedact	7754bddf	444c79b1
 keys.feedquote	c157d539	513f9d72
 keys.find	bdf4d593	6b4ef0a3
+keys.findmod	4c617c54	09375b46
 keys.findnext	78d383b2	8c3fb70d
 keys.flash	c2f780a6	2afcddf4
 keys.half	62724f83	cfe9d875
@@ -524,6 +526,7 @@ layout.first_message	7d8f723a	08415002
 lock.ask	643db911	39a92129
 lock.banned	2ce97425	13cf63b2
 lock.timed_out	66c0e4ec	20f81a3c
+modlog.no_match	325882f6	fe62f26c
 note.file_refused	6eb9b125	4e8e40ce
 note.full	cb881f13	80adf495
 note.none	88179fdd	5da586c9

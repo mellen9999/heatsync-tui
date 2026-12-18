@@ -1017,3 +1017,6 @@ alert.resumed=activada de nuevo: {what}
 alert.removed=quitada: {what}
 alert.no_such=no hay alerta #{n} — /alert muestra los números
 alert.too_long=una alerta tiene 200 caracteres como máximo
+modlog.no_match=no hay acciones de mod que coincidan
+draw.h_action=acción
+keys.findmod=en el registro de mods: tab elige ban, timeout o delete, esc borra la palabra y luego el filtro

@@ -1017,3 +1017,6 @@ alert.resumed=פעילה שוב: {what}
 alert.removed=נמחקה: {what}
 alert.no_such=אין התראה #{n} — /alert מציג את המספרים
 alert.too_long=התראה היא עד 200 תווים
+modlog.no_match=אין פעולות mod תואמות
+draw.h_action=פעולה
+keys.findmod=ביומן המודרציה: tab בוחר ban, timeout או delete, esc מנקה את המילה ואז את הסינון

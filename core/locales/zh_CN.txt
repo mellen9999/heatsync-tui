@@ -1017,3 +1017,6 @@ alert.resumed=已恢复：{what}
 alert.removed=已删除：{what}
 alert.no_such=没有 #{n} 号提醒 — /alert 会显示编号
 alert.too_long=一个提醒最多 200 个字符
+modlog.no_match=没有匹配的 mod 操作
+draw.h_action=操作
+keys.findmod=在 mod 日志里: tab 选 ban、timeout 或 delete, esc 先清词再清筛选

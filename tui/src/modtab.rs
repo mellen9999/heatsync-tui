@@ -4,7 +4,7 @@
 //! run, per room (`heatsync_core::modlog`).
 
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::modlog::{Act, Log};
+use heatsync_core::modlog::{Act, Kind, Log};
 use heatsync_core::proto::{Delete, Target};
 use heatsync_core::{Message, Note, NoteKind, Platform, TabKind, Tag, TagKind};
 
@@ -31,6 +31,7 @@ pub(crate) fn msg(a: &Act) -> Message {
         what: a.label.clone(),
     });
     m.extra.ts = a.at.max(0) as u64;
+    m.extra.act = Some(a.kind);
     m
 }
 
@@ -81,10 +82,17 @@ pub(crate) fn record(app: &mut App, d: &Delete) {
     } else {
         d.label.clone()
     };
+    let kind = match &d.target {
+        Target::All => Kind::Clear,
+        Target::Msg(_) => Kind::Delete,
+        Target::User(_) if d.secs.is_some() => Kind::Timeout,
+        Target::User(_) => Kind::Ban,
+    };
     let act = Act {
         at: crate::clock::now_secs() as i64,
         platform: d.platform,
         channel,
+        kind,
         who,
         label,
     };

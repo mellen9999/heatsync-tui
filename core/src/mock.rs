@@ -247,6 +247,15 @@ pub fn modlog(now: i64) -> Vec<crate::modlog::Act> {
         platform,
         channel: channel.into(),
         who: who.into(),
+        kind: if label == crate::i18n::tr("proto.deleted") {
+            crate::modlog::Kind::Delete
+        } else if label == crate::i18n::tr("proto.banned") {
+            crate::modlog::Kind::Ban
+        } else if label == crate::i18n::tr("proto.chat_cleared") {
+            crate::modlog::Kind::Clear
+        } else {
+            crate::modlog::Kind::Timeout
+        },
         label,
     };
     let (tw, kk) = (Platform::Twitch, Platform::Kick);

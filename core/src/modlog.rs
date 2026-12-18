@@ -18,12 +18,54 @@ const TWIN_SECS: i64 = 2;
 /// how far back a repeat is looked for.
 const TWIN_LOOK: usize = 16;
 
+/// what an action was: the site's filter names (ban, timeout, delete); a whole-chat clear is none of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Ban,
+    Timeout,
+    Delete,
+    Clear,
+}
+
+impl Kind {
+    /// the word the filter shows and the site's select uses.
+    pub fn word(self) -> &'static str {
+        match self {
+            Kind::Ban => "ban",
+            Kind::Timeout => "timeout",
+            Kind::Delete => "delete",
+            Kind::Clear => "clear",
+        }
+    }
+}
+
+/// the filter's next action: all → ban → timeout → delete → all. a clear is never picked.
+pub fn cycle(now: Option<Kind>) -> Option<Kind> {
+    match now {
+        None => Some(Kind::Ban),
+        Some(Kind::Ban) => Some(Kind::Timeout),
+        Some(Kind::Timeout) => Some(Kind::Delete),
+        Some(Kind::Delete | Kind::Clear) => None,
+    }
+}
+
+/// does a row pass the filter? the action matches exactly; the word is in who it was done to or in
+/// the room, ignoring case; no action and no word keeps everything (the extension's `filterModLog`).
+pub fn keep(kind: Kind, who: &str, channel: &str, action: Option<Kind>, word: &str) -> bool {
+    if action.is_some_and(|a| a != kind) {
+        return false;
+    }
+    let w = word.trim().to_lowercase();
+    w.is_empty() || who.to_lowercase().contains(&w) || channel.to_lowercase().contains(&w)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Act {
     /// unix seconds.
     pub at: i64,
     pub platform: Platform,
     pub channel: String,
+    pub kind: Kind,
     /// who it was done to; empty for a whole-chat clear or a line whose author is not known.
     pub who: String,
     /// "banned", "timed out 10m", "deleted", "cleared" — already in the reader's language.
@@ -84,6 +126,7 @@ mod tests {
             at,
             platform: Platform::Twitch,
             channel: room.into(),
+            kind: Kind::Ban,
             who: who.into(),
             label: label.into(),
         }
@@ -126,5 +169,47 @@ mod tests {
         }
         assert_eq!(l.len(), TOTAL);
         assert_eq!(l.rows().next().unwrap().channel, "room30");
+    }
+
+    #[test]
+    fn the_filter_keeps_what_the_extensions_filter_keeps() {
+        // the extension's cases: bans, timeouts and deletes of alice, bob, carol in two rooms
+        let log = [
+            (Kind::Ban, "alice", "chan1"),
+            (Kind::Timeout, "bob", "chan1"),
+            (Kind::Delete, "carol", "chan2"),
+            (Kind::Ban, "bob", "chan2"),
+        ];
+        let n = |a, w| log.iter().filter(|(k, u, c)| keep(*k, u, c, a, w)).count();
+        assert_eq!(n(None, ""), 4, "nothing asked keeps all");
+        assert_eq!(n(None, "   "), 4, "a blank word is no word");
+        assert_eq!(n(Some(Kind::Ban), ""), 2);
+        assert_eq!(n(Some(Kind::Delete), ""), 1);
+        assert_eq!(n(None, "bob"), 2, "the word is in who");
+        assert_eq!(n(None, "chan2"), 2, "or in the room");
+        assert_eq!(n(None, "BOB"), 2, "case is ignored");
+        assert_eq!(n(Some(Kind::Ban), "bob"), 1, "action and word both hold");
+        assert_eq!(n(Some(Kind::Timeout), "carol"), 0);
+        assert_eq!(n(None, "zed"), 0);
+    }
+
+    #[test]
+    fn the_action_cycles_through_ban_timeout_delete_and_back_to_all() {
+        let mut a = None;
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            a = cycle(a);
+            seen.push(a);
+        }
+        assert_eq!(
+            seen,
+            [
+                Some(Kind::Ban),
+                Some(Kind::Timeout),
+                Some(Kind::Delete),
+                None
+            ]
+        );
+        assert_eq!(cycle(Some(Kind::Clear)), None);
     }
 }

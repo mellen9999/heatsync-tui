@@ -1017,3 +1017,6 @@ alert.resumed=taas päällä: {what}
 alert.removed=poistettu: {what}
 alert.no_such=ei hälytystä #{n} — /alert näyttää numerot
 alert.too_long=hälytys on enintään 200 merkkiä
+modlog.no_match=ei täsmääviä mod-toimia
+draw.h_action=toiminto
+keys.findmod=mod-lokissa: tab valitsee ban, timeout tai delete, esc tyhjentää sanan ja sitten suodattimen

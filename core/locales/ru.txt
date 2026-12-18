@@ -1017,3 +1017,6 @@ alert.resumed=снова включено: {what}
 alert.removed=удалено: {what}
 alert.no_such=нет оповещения #{n} — /alert покажет номера
 alert.too_long=оповещение — не больше 200 символов
+modlog.no_match=нет подходящих действий модераторов
+draw.h_action=действие
+keys.findmod=в журнале модераторов: tab выбирает ban, timeout или delete, esc стирает слово, затем фильтр

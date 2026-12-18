@@ -1017,3 +1017,6 @@ alert.resumed=activată din nou: {what}
 alert.removed=ștearsă: {what}
 alert.no_such=nu există alerta #{n} — /alert arată numerele
 alert.too_long=o alertă are cel mult 200 de caractere
+modlog.no_match=nicio acțiune mod potrivită
+draw.h_action=acțiune
+keys.findmod=în jurnalul modurilor: tab alege ban, timeout sau delete, esc șterge cuvântul, apoi filtrul

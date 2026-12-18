@@ -926,10 +926,11 @@ fn heat_bar(heat: f64, width: usize) -> Line<'static> {
     ])
 }
 
-/// "3 found", "1 found" or "no match".
-fn found_text(n: usize, searching: bool) -> String {
+/// "3 found", "1 found" or "no match"; the mod log says which kind of thing there was none of.
+fn found_text(n: usize, searching: bool, modlog: bool) -> String {
     match (searching, n) {
         (false, _) => String::new(),
+        (true, 0) if modlog => tr("modlog.no_match").into(),
         (true, 0) => tr("find.none").into(),
         (true, 1) => tr("find.one").into(),
         (true, n) => trf("find.found", &[("n", &n.to_string())]),
@@ -1551,21 +1552,39 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         spans.push(Span::styled(
             format!(
                 "  {}",
-                found_text(crate::searchkeys::found(app), app.search.on.is_some())
+                found_text(
+                    crate::searchkeys::found(app),
+                    app.search.on.is_some(),
+                    crate::searchkeys::on_modlog(app)
+                )
             ),
             palette::DIM_TAG,
         ));
+        if crate::searchkeys::on_modlog(app) {
+            spans.push(Span::raw("  "));
+            if let Some(a) = app.search.action {
+                spans.push(Span::styled(format!("[{}]  ", a.word()), palette::HEAD));
+            }
+            spans.extend(hint("tab", "draw.h_action"));
+        }
         put(f, area, spans);
         return;
     }
     // a search kept: what it is, where n has got to, and its keys
     if app.search.on.is_some() {
         let note = if app.search.note.is_empty() {
-            found_text(crate::searchkeys::found(app), true)
+            found_text(
+                crate::searchkeys::found(app),
+                true,
+                crate::searchkeys::on_modlog(app),
+            )
         } else {
             app.search.note.clone()
         };
         spans.push(Span::raw(format!(" /{}  ", app.search.query)));
+        if let Some(a) = app.search.action {
+            spans.push(Span::styled(format!("[{}]  ", a.word()), palette::HEAD));
+        }
         spans.push(Span::styled(format!("{note}  "), palette::DIM_TAG));
         spans.extend(hint("n N", "draw.h_match"));
         spans.extend(hint("esc", "draw.h_clear"));

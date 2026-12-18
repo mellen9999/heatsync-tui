@@ -1017,3 +1017,6 @@ alert.resumed=เปิดอีกครั้ง: {what}
 alert.removed=ลบแล้ว: {what}
 alert.no_such=ไม่มีการแจ้งเตือน #{n} — /alert จะแสดงหมายเลข
 alert.too_long=การแจ้งเตือนยาวได้ไม่เกิน 200 ตัวอักษร
+modlog.no_match=ไม่พบการกระทำของ mod ที่ตรงกัน
+draw.h_action=การกระทำ
+keys.findmod=ในบันทึกม็อด: tab เลือก ban, timeout หรือ delete, esc ล้างคำก่อน แล้วจึงล้างตัวกรอง

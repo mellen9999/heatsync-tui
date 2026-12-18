@@ -1017,3 +1017,6 @@ alert.resumed=újra bekapcsolva: {what}
 alert.removed=törölve: {what}
 alert.no_such=nincs #{n}. riasztás — az /alert mutatja a számokat
 alert.too_long=egy riasztás legfeljebb 200 karakter
+modlog.no_match=nincs találat a mod műveletek közt
+draw.h_action=művelet
+keys.findmod=a mod naplóban: a tab ban, timeout vagy delete közt vált, az esc előbb a szót, aztán a szűrőt törli

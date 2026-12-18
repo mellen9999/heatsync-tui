@@ -1017,3 +1017,6 @@ alert.resumed=wieder scharf: {what}
 alert.removed=gelöscht: {what}
 alert.no_such=kein alarm #{n} — /alert zeigt die nummern
 alert.too_long=ein alarm hat höchstens 200 zeichen
+modlog.no_match=keine passenden mod-aktionen
+draw.h_action=aktion
+keys.findmod=im mod-log: tab wählt ban, timeout oder delete, esc löscht das wort, dann den filter

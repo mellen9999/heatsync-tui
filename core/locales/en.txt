@@ -1017,3 +1017,6 @@ alert.resumed=armed again: {what}
 alert.removed=removed: {what}
 alert.no_such=no alert #{n} — /alert shows the numbers
 alert.too_long=an alert is 200 characters at most
+modlog.no_match=no matching mod actions
+draw.h_action=action
+keys.findmod=on the mod log: tab picks ban, timeout or delete, esc clears the word, then the filter

@@ -149,3 +149,153 @@ fn at_name_keeps_one_persons_lines_in_the_tab() {
     assert!(s.iter().filter(|r| r.contains("POG ")).count() == 3);
     assert!(!s.iter().any(|r| r.contains("line ")));
 }
+
+/// an app on the mod log tab: bans of troll (twitch) and bob (kick), a timeout of alice, a delete.
+fn modlogged() -> App {
+    use heatsync_core::proto::{Delete, Target};
+    use heatsync_core::TabKind;
+    let mut a = app();
+    crate::special::add(&mut a, TabKind::ModLog);
+    let del = |p, ch: &str, t, secs, label: &str| Delete {
+        platform: p,
+        channel: ch.into(),
+        target: t,
+        label: label.into(),
+        secs,
+    };
+    let u = |n: &str| Target::User(n.into());
+    for d in [
+        del(Platform::Twitch, "xqc", u("troll"), None, "banned"),
+        del(
+            Platform::Twitch,
+            "xqc",
+            u("alice"),
+            Some(600),
+            "timed out 10m",
+        ),
+        del(Platform::Kick, "kripp", u("bob"), None, "banned"),
+        del(
+            Platform::Twitch,
+            "xqc",
+            Target::Msg("m1".into()),
+            None,
+            "deleted",
+        ),
+    ] {
+        crate::modtab::record(&mut a, &d);
+    }
+    a.focus = crate::special::find(&a, TabKind::ModLog).unwrap();
+    a.mode = InputMode::Normal;
+    a
+}
+
+fn shown(a: &App) -> String {
+    screen(a)[..23].join("\n")
+}
+
+#[test]
+fn on_the_mod_log_tab_cycles_the_action_all_ban_timeout_delete() {
+    let mut a = modlogged();
+    press(&mut a, KeyCode::Char('/'));
+    // all: every row
+    let s = shown(&a);
+    assert!(
+        s.contains("troll") && s.contains("alice") && s.contains("bob"),
+        "{s}"
+    );
+    press(&mut a, KeyCode::Tab);
+    let s = shown(&a);
+    assert!(
+        s.contains("troll") && s.contains("bob") && !s.contains("alice"),
+        "{s}"
+    );
+    assert!(screen(&a).last().unwrap().contains("[ban]"));
+    assert_eq!(a.mode, InputMode::Search, "tab keeps the filter line open");
+    press(&mut a, KeyCode::Tab);
+    let s = shown(&a);
+    assert!(
+        s.contains("alice") && !s.contains("troll") && !s.contains("bob"),
+        "{s}"
+    );
+    assert!(screen(&a).last().unwrap().contains("[timeout]"));
+    press(&mut a, KeyCode::Tab);
+    let s = shown(&a);
+    assert!(
+        !s.contains("alice") && !s.contains("troll") && !s.contains("bob"),
+        "{s}"
+    );
+    assert!(screen(&a).last().unwrap().contains("[delete]"));
+    press(&mut a, KeyCode::Tab);
+    assert!(shown(&a).contains("alice"), "back to all");
+    assert!(!screen(&a).last().unwrap().contains('['));
+}
+
+#[test]
+fn the_word_and_the_action_both_have_to_hold_and_an_empty_answer_is_said_in_words() {
+    let mut a = modlogged();
+    press(&mut a, KeyCode::Char('/'));
+    typed(&mut a, "bob");
+    let s = shown(&a);
+    assert!(s.contains("bob") && !s.contains("troll"), "{s}");
+    assert!(screen(&a).last().unwrap().contains("1 found"));
+    // the room counts as well as the name
+    for _ in 0..8 {
+        press(&mut a, KeyCode::Backspace);
+    }
+    typed(&mut a, "KRIPP");
+    assert!(shown(&a).contains("bob"));
+    press(&mut a, KeyCode::Tab); // ban: bob is one
+    assert!(shown(&a).contains("bob"));
+    press(&mut a, KeyCode::Tab); // timeout: not bob
+    let last = screen(&a).last().unwrap().clone();
+    assert!(
+        last.contains(heatsync_core::i18n::tr("modlog.no_match")),
+        "{last}"
+    );
+    // the plain "no match" is not what it says (the longer sentence holds those words)
+    let said = last.replace(heatsync_core::i18n::tr("modlog.no_match"), "");
+    assert!(
+        !said.contains(heatsync_core::i18n::tr("find.none")),
+        "{last}"
+    );
+}
+
+#[test]
+fn escape_clears_the_word_first_and_leaves_the_filter_second_and_none_is_kept() {
+    let mut a = modlogged();
+    press(&mut a, KeyCode::Char('/'));
+    typed(&mut a, "bob");
+    press(&mut a, KeyCode::Tab);
+    press(&mut a, KeyCode::Esc);
+    assert_eq!(
+        a.mode,
+        InputMode::Search,
+        "the first esc leaves the filter up"
+    );
+    assert!(a.search.query.is_empty());
+    assert!(
+        shown(&a).contains("troll"),
+        "the word is gone, the action stays"
+    );
+    assert!(!shown(&a).contains("alice"));
+    press(&mut a, KeyCode::Esc);
+    assert_eq!(a.mode, InputMode::Normal, "the second one leaves it");
+    assert!(a.search.on.is_none());
+    assert!(shown(&a).contains("alice"), "every row is back");
+    // not saved: the next `/` starts from all
+    press(&mut a, KeyCode::Char('/'));
+    assert_eq!(a.search.action, None);
+}
+
+#[test]
+fn tab_does_nothing_in_a_chat_and_escape_leaves_at_once() {
+    let mut a = fed();
+    press(&mut a, KeyCode::Char('/'));
+    typed(&mut a, "pog");
+    press(&mut a, KeyCode::Tab);
+    assert_eq!(a.search.action, None);
+    assert_eq!(a.search.query, "pog");
+    press(&mut a, KeyCode::Esc);
+    assert_eq!(a.mode, InputMode::Normal);
+    assert!(a.search.on.is_none());
+}

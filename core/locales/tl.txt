@@ -1017,3 +1017,6 @@ alert.resumed=naka-on ulit: {what}
 alert.removed=inalis: {what}
 alert.no_such=walang alert #{n} — ipinapakita ng /alert ang mga numero
 alert.too_long=hanggang 200 character lang ang isang alert
+modlog.no_match=walang tugmang mod action
+draw.h_action=aksyon
+keys.findmod=sa mod log: pinipili ng tab ang ban, timeout o delete, binubura ng esc ang salita at saka ang filter

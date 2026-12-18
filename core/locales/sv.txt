@@ -1017,3 +1017,6 @@ alert.resumed=på igen: {what}
 alert.removed=borttaget: {what}
 alert.no_such=inget larm #{n} — /alert visar numren
 alert.too_long=ett larm är högst 200 tecken
+modlog.no_match=inga matchande mod-åtgärder
+draw.h_action=åtgärd
+keys.findmod=i mod-loggen: tab väljer ban, timeout eller delete, esc rensar ordet och sedan filtret

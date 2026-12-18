@@ -5,7 +5,14 @@
 use crate::app::{App, InputMode};
 use crate::pager::TabId;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use heatsync_core::scroll;
+use heatsync_core::{scroll, TabKind};
+
+/// the focused tab is the mod log: its search has an action as well as a word.
+pub(crate) fn on_modlog(app: &App) -> bool {
+    app.channels
+        .get(app.focus)
+        .is_some_and(|c| c.kind == TabKind::ModLog)
+}
 
 /// `/` in normal mode.
 pub(crate) fn open(app: &mut App) {
@@ -23,7 +30,10 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     let mut q = app.search.query.clone();
     match k.code {
+        // on the mod log the word goes first and the filter second
+        KeyCode::Esc if on_modlog(app) && !q.is_empty() => q.clear(),
         KeyCode::Esc => return close(app),
+        KeyCode::Tab if on_modlog(app) => app.search.cycle_action(),
         KeyCode::Enter => {
             app.mode = InputMode::Normal;
             // nothing typed: nothing to keep
@@ -80,10 +90,16 @@ pub(crate) fn step(app: &mut App, dir: i64) {
         return;
     };
     let len = ch.messages.len();
+    let modlog = ch.kind == TabKind::ModLog;
     let hits: Vec<usize> = (0..len).filter(|&i| f.test(&ch.messages[i])).collect();
     let n = hits.len() as i64;
     if n == 0 {
-        app.search.note = heatsync_core::i18n::tr("find.none").into();
+        let none = if modlog {
+            "modlog.no_match"
+        } else {
+            "find.none"
+        };
+        app.search.note = heatsync_core::i18n::tr(none).into();
         return;
     }
     let here = ch

@@ -1017,3 +1017,6 @@ alert.resumed=عاد مفعّلًا: {what}
 alert.removed=محذوف: {what}
 alert.no_such=لا يوجد تنبيه #{n} — /alert يعرض الأرقام
 alert.too_long=التنبيه 200 حرف كحد أقصى
+modlog.no_match=لا إجراءات mod مطابقة
+draw.h_action=إجراء
+keys.findmod=في سجل الإشراف: tab يختار ban أو timeout أو delete، وesc يمسح الكلمة ثم المرشح

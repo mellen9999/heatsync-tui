@@ -1017,3 +1017,6 @@ alert.resumed=på igjen: {what}
 alert.removed=fjernet: {what}
 alert.no_such=ingen varsel #{n} — /alert viser numrene
 alert.too_long=et varsel er maks 200 tegn
+modlog.no_match=ingen mod-handlinger som passer
+draw.h_action=handling
+keys.findmod=i mod-loggen: tab velger ban, timeout eller delete, esc fjerner ordet og så filteret

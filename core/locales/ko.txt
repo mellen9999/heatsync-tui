@@ -1017,3 +1017,6 @@ alert.resumed=다시 켜짐: {what}
 alert.removed=삭제됨: {what}
 alert.no_such=#{n}번 알림이 없어요 — /alert 로 번호를 볼 수 있어요
 alert.too_long=알림은 최대 200자예요
+modlog.no_match=일치하는 mod 동작 없음
+draw.h_action=동작
+keys.findmod=mod 로그에서: tab 으로 ban, timeout, delete 선택, esc 는 단어, 그다음 필터를 지움

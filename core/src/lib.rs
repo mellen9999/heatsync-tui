@@ -439,6 +439,8 @@ pub struct SendLeg {
 /// only has to carry one field.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Extra {
+    /// a mod log row: what the action was, for the tab's filter.
+    pub act: Option<modlog::Kind>,
     /// the text of the message being replied to (sanitized, may be empty).
     pub reply_text: String,
     /// `/me` — rendered in the user's color, italic.

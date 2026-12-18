@@ -1017,3 +1017,6 @@ alert.resumed=đã bật lại: {what}
 alert.removed=đã xoá: {what}
 alert.no_such=không có cảnh báo #{n} — /alert cho thấy các số
 alert.too_long=một cảnh báo dài tối đa 200 ký tự
+modlog.no_match=không có hành động mod nào khớp
+draw.h_action=hành động
+keys.findmod=trong nhật ký mod: tab chọn ban, timeout hoặc delete, esc xóa từ rồi đến bộ lọc

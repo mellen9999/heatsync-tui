@@ -1017,3 +1017,6 @@ alert.resumed=aktif semula: {what}
 alert.removed=dibuang: {what}
 alert.no_such=tiada amaran #{n} — /alert tunjukkan nombornya
 alert.too_long=satu amaran paling banyak 200 aksara
+modlog.no_match=tiada tindakan mod yang sepadan
+draw.h_action=tindakan
+keys.findmod=dalam log mod: tab memilih ban, timeout atau delete, esc memadam perkataan kemudian penapis

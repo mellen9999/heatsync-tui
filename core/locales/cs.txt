@@ -1017,3 +1017,6 @@ alert.resumed=znovu zapnuto: {what}
 alert.removed=smazáno: {what}
 alert.no_such=upozornění #{n} neexistuje — /alert ukáže čísla
 alert.too_long=upozornění má nejvýš 200 znaků
+modlog.no_match=žádné odpovídající mod akce
+draw.h_action=akce
+keys.findmod=v mod logu: tab vybere ban, timeout nebo delete, esc smaže slovo a pak filtr

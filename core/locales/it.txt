@@ -1017,3 +1017,6 @@ alert.resumed=riattivato: {what}
 alert.removed=rimosso: {what}
 alert.no_such=nessun avviso #{n} — /alert mostra i numeri
 alert.too_long=un avviso è lungo al massimo 200 caratteri
+modlog.no_match=nessuna azione mod corrispondente
+draw.h_action=azione
+keys.findmod=nel registro mod: tab sceglie ban, timeout o delete, esc cancella la parola e poi il filtro
