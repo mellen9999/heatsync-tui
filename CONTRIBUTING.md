@@ -19,13 +19,14 @@ a picture of the real app, headless (needs `dwl foot grim libwebp wlr-randr`; no
 `--size WxH`, `--crop` (terminal only), `--frames N` (N pictures in a row, written as one looping animated webp, needs `img2webp`), `--keys jjj` (type keys first, needs wtype), `--home DIR` (a prepared config) are optional; everything it starts is stopped on exit
 
 
-ci runs `cargo fmt --check`, the clippy and test lines above on linux, windows and macos for every pull request.
+ci runs `cargo fmt --check`, the clippy and test lines above on linux, windows and macos for every push to a pull request, a draft included.
 
 ## commits and pull requests
 
 - conventional commits, lowercase, small and atomic: `fix(streamrow): went-live verb wears yellow`
 - one change per pull request. a behaviour change comes with a test
-- run the commands above before you open it
+- before you open it, run `cargo fmt`, then clippy and the tests for the crate you changed only: `-p heatsync-core` for `core/`, `-p heatsync-tui` for `tui/`, in place of `--workspace`. the whole workspace on three systems is ci's job, not your machine's
+- open it as a draft (`gh pr create --draft`): ci runs on every push to it. mark it ready when ci is green
 - chat text is untrusted: strip it with `core/src/sanitize.rs` before it reaches the terminal
 
 ## releasing (maintainer)
