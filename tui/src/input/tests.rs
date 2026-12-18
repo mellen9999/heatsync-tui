@@ -744,7 +744,7 @@ mod send_tests {
     #[test]
     fn a_pick_from_the_emote_list_is_followed_by_a_space_too() {
         let (mut a, _saved, _rx) = pog_app(0);
-        keys(&mut a, ":pog");
+        keys(&mut a, ":pogu");
         assert!(a.tab_pick.as_ref().is_some_and(|p| p.is_colon()));
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(a.line.text(), "PogU ");
@@ -1390,8 +1390,13 @@ mod send_tests {
         keys(&mut a, "o");
         let p = a.tab_pick.as_ref().expect("two letters open the list");
         assert!(p.is_colon());
-        assert_eq!(rows(&a).len(), 3, "{:?}", rows(&a));
+        assert!(rows(&a).len() > 3, "{:?}", rows(&a));
         assert_eq!(rows(&a)[0].trim(), "PogU", "the room's own first");
+        assert_eq!(
+            rows(&a)[2].trim(),
+            "MegaPog",
+            "then the globals, then the emoji"
+        );
         press(&mut a, KeyCode::Down, KeyModifiers::NONE);
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert!(a.tab_pick.is_none());
@@ -1403,10 +1408,42 @@ mod send_tests {
     }
 
     #[test]
+    fn a_colon_word_names_emoji_and_enter_puts_the_glyph_over_the_colon() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        keys(&mut a, "gg :skull");
+        let r = rows(&a);
+        assert!(
+            r[0].contains("\u{1F480} skull"),
+            "the emoji named exactly what was typed leads: {r:?}"
+        );
+        press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "gg \u{1F480} ", "the glyph, not the name");
+    }
+
+    #[test]
+    fn tab_on_a_colon_word_walks_the_emotes_then_the_emoji_and_a_bare_word_gets_none() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        // the room's emote of that name comes before the emoji: typing it sends the emote
+        keys(&mut a, ":pogu");
+        press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "PogU ", "the room first, the colon gone");
+        typed(&mut a, "");
+        keys(&mut a, ":skul");
+        press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "\u{1F480} ");
+        typed(&mut a, "");
+        keys(&mut a, "skul");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "skul", "no colon, no emoji");
+    }
+
+    #[test]
     fn the_colon_list_narrows_as_it_is_typed_and_esc_closes_it_until_the_text_changes() {
         let (mut a, _saved, _rx) = pog_app(0);
         keys(&mut a, ":po");
-        assert_eq!(rows(&a).len(), 3);
+        assert!(rows(&a).len() > 3, "the three emotes, then the emoji");
         keys(&mut a, "gc");
         assert_eq!(rows(&a).len(), 1, "{:?}", rows(&a));
         press(&mut a, KeyCode::Esc, KeyModifiers::NONE);

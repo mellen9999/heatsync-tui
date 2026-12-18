@@ -8,7 +8,7 @@
 
 use serde::Deserialize;
 
-use crate::complete::Ranked;
+use crate::complete::{Ask, Ranked};
 use crate::law::{self, Index, Own, Platform, Ref, Room, RoomLists};
 use std::collections::HashMap;
 
@@ -295,6 +295,16 @@ pub fn owner_list(v: &serde_json::Value, base: &str) -> Vec<Emote> {
         .collect()
 }
 
+/// what an offer reads besides what a room holds.
+#[derive(Default)]
+struct Pool<'a> {
+    /// heatsync's emote search answers: not loaded anywhere yet
+    found: &'a [Emote],
+    /// the shortcodes that hold the word
+    emoji: &'a [Emote],
+    ask: Ask,
+}
+
 impl EmoteSet {
     pub fn new() -> EmoteSet {
         EmoteSet::default()
@@ -442,7 +452,26 @@ impl EmoteSet {
         mine: &[Emote],
         season: Option<crate::seasons::Season>,
     ) -> Ranked {
+        self.offer_ask(typed, usage, mine, season, Ask::Word)
+    }
+
+    /// [`Self::offer_with`] for the list that asks: after a colon the emoji of that name join, last, and
+    /// the `:` list lifts the one named exactly what was typed (the law's `emoji_exact`). an emoji comes
+    /// back as its glyph, with its shortcode in `glyphs`.
+    pub fn offer_ask(
+        &self,
+        typed: &str,
+        usage: Option<(&crate::usage::Usage, u64)>,
+        mine: &[Emote],
+        season: Option<crate::seasons::Season>,
+        ask: Ask,
+    ) -> Ranked {
         let own = law::build_own(mine, &[], &[]);
+        let emoji = if ask.emoji() {
+            crate::shortcode::pool(typed)
+        } else {
+            Vec::new()
+        };
         let used = |name: &str| -> f64 {
             usage.map_or(0.0, |(u, now)| {
                 self.get(name)
@@ -451,16 +480,41 @@ impl EmoteSet {
         };
         let usage_fn: &dyn Fn(&str) -> f64 = &used;
         let mut out = Ranked::default();
-        for c in self.tiles(typed, &own, usage.map(|_| usage_fn), season, &[]) {
+        let tiles = self.tiles(
+            typed,
+            &own,
+            usage.map(|_| usage_fn),
+            season,
+            Pool {
+                emoji: &emoji,
+                ask,
+                ..Pool::default()
+            },
+        );
+        for c in tiles {
             // the people go after what leads: the exact name, a used name that
             // starts with the typed word, and the room's own emotes
             let jumped = c.matched == law::BUCKET_PREFIX && used(&c.emote.name) > 0.0;
-            let side = if c.matched == law::BUCKET_EXACT || c.tier == law::Tier::Room || jumped {
+            // an emoji stands with the exact name only when the `:` list lifts it (the law's emoji_exact)
+            let lifted =
+                c.matched == law::BUCKET_EXACT && (c.tier != law::Tier::Emoji || ask.exact_emoji());
+            let side = if lifted || c.tier == law::Tier::Room || jumped {
                 &mut out.first
             } else {
                 &mut out.rest
             };
-            side.push(c.emote.name.clone());
+            if c.tier == law::Tier::Emoji {
+                // two names of one glyph are one row: the better ranked name labels it
+                let Some(g) = crate::shortcode::glyph(&c.emote.name)
+                    .filter(|g| !out.glyphs.iter().any(|(h, _)| h == g))
+                else {
+                    continue;
+                };
+                out.glyphs.push((g.to_string(), c.emote.name.clone()));
+                side.push(g.to_string());
+            } else {
+                side.push(c.emote.name.clone());
+            }
         }
         out
     }
@@ -481,11 +535,20 @@ impl EmoteSet {
             return Vec::new();
         }
         let own = law::build_own(mine, &[], &[]);
-        self.tiles(typed, &own, None, season, found)
-            .into_iter()
-            .filter(|c| c.tier == law::Tier::Catalog && c.matched != law::BUCKET_NONE)
-            .map(|c| c.emote.name.clone())
-            .collect()
+        self.tiles(
+            typed,
+            &own,
+            None,
+            season,
+            Pool {
+                found,
+                ..Pool::default()
+            },
+        )
+        .into_iter()
+        .filter(|c| c.tier == law::Tier::Catalog && c.matched != law::BUCKET_NONE)
+        .map(|c| c.emote.name.clone())
+        .collect()
     }
 
     /// the law's offer for `typed` as tiles: one name, one picture, one tile.
@@ -499,14 +562,15 @@ impl EmoteSet {
         own: &'a Own<Emote>,
         usage: Option<&'a dyn Fn(&str) -> f64>,
         season: Option<crate::seasons::Season>,
-        found: &'a [Emote],
+        from: Pool<'a>,
     ) -> Vec<law::Candidate<'a, Emote>> {
+        let Pool { found, emoji, ask } = from;
         let ctx = law::OfferCtx {
             room: Some(&self.room),
             own,
             globals: &self.globals,
             catalog: found,
-            emoji: &[],
+            emoji,
             usage,
             pop: None,
             blocked: None,
@@ -514,7 +578,7 @@ impl EmoteSet {
             favorites: &[],
             emoji_first: false,
             emoji_only: false,
-            emoji_exact: false,
+            emoji_exact: ask.exact_emoji(),
             season,
             variants: None,
         };
@@ -534,7 +598,7 @@ impl EmoteSet {
             .into_iter()
             .filter(|c| {
                 !crate::block::is_blocked(c.emote)
-                    && !self.held_back(&c.emote.name)
+                    && (c.tier == law::Tier::Emoji || !self.held_back(&c.emote.name))
                     && crate::mark::offered(&send, c.emote)
             })
             .collect()
@@ -1981,10 +2045,45 @@ mod tests {
     }
 
     #[test]
+    fn emoji_are_named_after_a_colon_and_come_last_and_the_colon_list_lifts_the_exact_one() {
+        let set = EmoteSet::from_list([e("skullWave"), e("kulaa")]);
+        let all = |r: Ranked| [r.first, r.rest].concat();
+        // a bare word names no emoji
+        let word = set.offer_ask("skull", None, &[], None, Ask::Word);
+        assert_eq!(all(word), ["skullWave"]);
+        // tab after a colon: the room's, then the emoji that hold the word
+        let tab = set.offer_ask("skull", None, &[], None, Ask::ColonTab);
+        assert_eq!(all(tab), ["skullWave", "\u{1F480}", "\u{2620}\u{FE0F}"]);
+        // the `:` list: the emoji named exactly what was typed stands first
+        let list = set.offer_ask("skull", None, &[], None, Ask::ColonList);
+        assert_eq!(list.first, ["\u{1F480}", "skullWave"]);
+        assert!(list.glyphs.contains(&("\u{1F480}".into(), "skull".into())));
+    }
+
+    #[test]
+    fn two_names_of_one_glyph_are_one_row_labelled_by_the_better_name() {
+        let set = EmoteSet::from_list([e("PogU")]);
+        let r = set.offer_ask("pog", None, &[], None, Ask::ColonList);
+        let all = [r.first.clone(), r.rest.clone()].concat();
+        assert_eq!(
+            all.iter().filter(|g| *g == "\u{1F62E}").count(),
+            1,
+            "{all:?}"
+        );
+        assert_eq!(
+            r.glyphs
+                .iter()
+                .find(|(g, _)| g == "\u{1F62E}")
+                .map(|x| x.1.as_str()),
+            Some("pog")
+        );
+    }
+
+    #[test]
     fn tab_offers_one_tile_per_name_and_it_is_the_picture_the_room_sends() {
         let (set, mine) = pogu_twice();
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogu", &own, None, None, &[]);
+        let tiles = set.tiles("pogu", &own, None, None, Pool::default());
         // the room answers `PogU` with its own: the saved copy is no tile
         assert_eq!(
             tiles.len(),
@@ -2025,7 +2124,7 @@ mod tests {
         assert_eq!(got.first, ["HUGG", "hugahomie"]);
         assert_eq!(got.rest, ["hugme"]);
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("hug", &own, None, None, &[]);
+        let tiles = set.tiles("hug", &own, None, None, Pool::default());
         let tiers: Vec<_> = tiles.iter().map(|c| (&*c.emote.name, c.tier)).collect();
         assert_eq!(
             tiers,
@@ -2106,7 +2205,7 @@ mod tests {
     fn a_saved_copy_of_a_name_the_room_does_not_have_is_still_offered() {
         let (set, mine) = pogu_twice();
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogmine", &own, None, None, &[]);
+        let tiles = set.tiles("pogmine", &own, None, None, Pool::default());
         assert_eq!(tiles.len(), 1);
         assert_eq!(tiles[0].tier, law::Tier::Own);
     }
@@ -2122,7 +2221,7 @@ mod tests {
             ..e("Pogo")
         }];
         let own = law::build_own(&mine, &[], &[]);
-        let tiles = set.tiles("pogo", &own, None, None, &[]);
+        let tiles = set.tiles("pogo", &own, None, None, Pool::default());
         assert_eq!(tiles.len(), 1);
         assert_eq!(tiles[0].tier, law::Tier::Own);
     }
