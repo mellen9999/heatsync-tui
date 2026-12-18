@@ -74,6 +74,15 @@ impl RoomModes {
     }
 }
 
+impl RoomModes {
+    /// the modes on in `channel` now, said the way a change is (`slow mode 30s`, `emote-only on`); empty
+    /// when none is on, `None` before the room has said its state.
+    pub fn on_now(&self, channel: &str) -> Option<Vec<String>> {
+        let now = *self.seen.get(&channel.to_lowercase())?;
+        Some(changes(OFF, now))
+    }
+}
+
 fn on_off(on_key: &'static str, off_key: &'static str, on: bool) -> String {
     tr(if on { on_key } else { off_key }).to_string()
 }
@@ -164,6 +173,19 @@ mod tests {
                 .iter()
                 .all(|l| l.note.as_ref().unwrap().kind == NoteKind::Mode));
         }
+    }
+
+    #[test]
+    fn the_modes_on_now_are_said_like_a_change_and_none_before_the_room_spoke() {
+        let mut r = RoomModes::new();
+        assert_eq!(r.on_now("c"), None);
+        r.update("C", full(0, -1, false, false));
+        assert_eq!(r.on_now("c"), Some(Vec::new()));
+        r.update("c", full(30, 10, true, false));
+        assert_eq!(
+            r.on_now("C").unwrap(),
+            ["slow mode 30s", "followers-only 10m", "emote-only on"]
+        );
     }
 
     #[test]

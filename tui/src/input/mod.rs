@@ -20,6 +20,7 @@ mod nuke_tests;
 mod send;
 #[cfg(test)]
 mod slash_tests;
+mod status;
 mod tabs;
 #[cfg(test)]
 mod tests;

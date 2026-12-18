@@ -50,6 +50,8 @@ pub enum Cmd {
     ClearSent,
     /// `/set <setting> [value]` — a setting by its config name (lowercase); no value says what it is.
     Set(String, String),
+    /// `/status` — this tab's twitch channel: live or not, title, game, and the chat modes on.
+    Status,
     /// open (or focus) a virtual tab: `/mentions`, `/feed`, `/whispers`, `/modlog`.
     Tab(crate::TabKind),
     /// `/w <user> <text>` — a twitch whisper through heatsync.
@@ -498,6 +500,7 @@ pub fn parse(input: &str) -> Cmd {
         "tour" => Cmd::Tour,
         "lclear" => Cmd::Lclear,
         "clearsent" => Cmd::ClearSent,
+        "status" => Cmd::Status,
         "set" => match arg {
             Some(a) => {
                 let (k, v) = a.split_once(char::is_whitespace).unwrap_or((a, ""));
@@ -1409,6 +1412,7 @@ mod tests {
             parse("/set"),
             Cmd::Usage(crate::i18n::tr("slash.usage_set"))
         );
+        assert_eq!(parse("/STATUS"), Cmd::Status);
     }
 
     #[test]

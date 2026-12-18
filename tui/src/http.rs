@@ -768,6 +768,26 @@ const MAX_GQL: u64 = 1 << 20;
 /// (stream start in unix seconds, game) if `login` is live on twitch right now.
 /// `None` when offline, unknown, or anything at all goes wrong.
 pub fn twitch_live(login: &str) -> Option<(u64, String)> {
+    parse_live(&stream_of(login)?)
+}
+
+/// what `/status` says of a twitch channel: live (start in unix seconds, viewers) or not, and the title,
+/// game and language the channel has set. cleaned, one line each.
+#[derive(Debug, PartialEq)]
+pub struct StreamStatus {
+    pub live: Option<(u64, u64)>,
+    pub title: String,
+    pub game: String,
+    pub lang: String,
+}
+
+/// the channel's stream state from the same gql; `None` for an unknown login or anything going wrong.
+pub fn twitch_status(login: &str) -> Option<StreamStatus> {
+    parse_status(&stream_of(login)?)
+}
+
+/// the gql answer for `login`'s user, stream and broadcast settings.
+fn stream_of(login: &str) -> Option<serde_json::Value> {
     if !plain_login(login) {
         return None;
     }
@@ -783,9 +803,7 @@ pub fn twitch_live(login: &str) -> Option<(u64, String)> {
         .build()
         .send_json(body)
         .ok()?;
-    let v: serde_json::Value =
-        serde_json::from_reader(resp.into_body().into_reader().take(MAX_GQL)).ok()?;
-    parse_live(&v)
+    serde_json::from_reader(resp.into_body().into_reader().take(MAX_GQL)).ok()
 }
 
 /// a twitch login's numeric user id (the room id 7tv's event api speaks in),
@@ -869,6 +887,30 @@ fn parse_user_id(v: &serde_json::Value) -> Option<u64> {
 }
 
 /// gql answer → (start, game) of a live stream.
+fn parse_status(v: &serde_json::Value) -> Option<StreamStatus> {
+    let user = v.pointer("/data/user").filter(|u| u.is_object())?;
+    let text = |p: &str, max: usize| -> String {
+        let t = user.pointer(p).and_then(|t| t.as_str()).unwrap_or_default();
+        let one = t.split_whitespace().collect::<Vec<_>>().join(" ");
+        heatsync_core::sanitize::clean(&one)
+            .chars()
+            .take(max)
+            .collect()
+    };
+    let live = parse_live(v).map(|(at, _)| {
+        let n = user
+            .pointer("/stream/viewersCount")
+            .and_then(|n| n.as_u64());
+        (at, n.unwrap_or(0))
+    });
+    Some(StreamStatus {
+        live,
+        title: text("/broadcastSettings/title", 140),
+        game: text("/stream/game/name", 80),
+        lang: text("/broadcastSettings/language", 8).to_lowercase(),
+    })
+}
+
 fn parse_live(v: &serde_json::Value) -> Option<(u64, String)> {
     let s = v.pointer("/data/user/stream").filter(|s| s.is_object())?;
     if s.get("type").and_then(|t| t.as_str()) != Some("live") {
@@ -1356,7 +1398,41 @@ mod tests {
         );
     }
 
-    use super::{archived, parse_live, twitch_live, ArchiveMsg};
+    #[test]
+    fn the_gql_answer_gives_the_status_line_live_or_not() {
+        let live = serde_json::json!({"data": {"user": {"stream": {"type": "live", "viewersCount": 1234,
+            "createdAt": "2026-11-03T10:00:00Z", "game": {"name": "Doom"}},
+            "broadcastSettings": {"title": "  day \u{202e}one\n of  it ", "language": "EN"}}}});
+        assert_eq!(
+            parse_status(&live),
+            Some(StreamStatus {
+                live: Some((1_793_700_000, 1234)),
+                title: "day one of it".into(),
+                game: "Doom".into(),
+                lang: "en".into(),
+            })
+        );
+        let off = serde_json::json!({"data": {"user": {"stream": null,
+            "broadcastSettings": {"title": "later", "language": "de"}}}});
+        let s = parse_status(&off).unwrap();
+        assert_eq!(
+            (s.live, s.title.as_str(), s.game.as_str()),
+            (None, "later", "")
+        );
+        assert_eq!(
+            parse_status(&serde_json::json!({"data": {"user": null}})),
+            None
+        );
+        assert_eq!(
+            twitch_status("a b"),
+            None,
+            "a bad login never leaves the machine"
+        );
+    }
+
+    use super::{
+        archived, parse_live, parse_status, twitch_live, twitch_status, ArchiveMsg, StreamStatus,
+    };
     use heatsync_core::Platform;
 
     #[test]
