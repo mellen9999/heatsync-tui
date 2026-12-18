@@ -6,6 +6,7 @@ use super::*;
 use heatsync_core::emote::{msg_ref, Emote, EmoteSet};
 use heatsync_core::law::key_of;
 use std::sync::mpsc::channel;
+use std::sync::Arc;
 use std::time::Instant;
 
 fn em(n: &str, provider: &str) -> Emote {
@@ -213,4 +214,178 @@ fn the_account_answer_carries_its_pinned_emotes_and_an_old_server_has_none() {
     );
     let (flags, favs) = c.settings().expect("an old server is no error");
     assert!(flags.is_empty() && favs.is_empty());
+}
+
+// ---- pins reach the account ------------------------------------------------
+
+use crate::hsauth::testkit::{client as hs_client, Fake as HsFake};
+use serde_json::json;
+
+fn away() -> serde_json::Value {
+    json!({"name": "Away", "url": "https://cdn.example/7tv/Away.webp", "provider": "7tv", "hash": "h-away", "other": 1})
+}
+
+/// a live app with a heatsync login whose server answers `replies` in order.
+fn logged_in(replies: Vec<Result<(u16, serde_json::Value), String>>) -> (App, Arc<HsFake>) {
+    let f = HsFake::new(replies);
+    let mut a = app();
+    a.hs = Some(hs_client(&f));
+    (a, f)
+}
+
+/// keep draining what the filing worker says until `done` or five seconds pass.
+fn settle(a: &mut App, done: impl Fn(&App) -> bool) {
+    for _ in 0..500 {
+        crate::mutesync::drain(a);
+        if done(a) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("the account's answer never landed: {:?}", a.status);
+}
+
+fn settings(rows: Vec<serde_json::Value>) -> (u16, serde_json::Value) {
+    (
+        200,
+        json!({"settings": {"emoteFavorites": rows}, "updated_at": null}),
+    )
+}
+
+#[test]
+fn with_a_login_a_pin_reaches_the_account_and_keeps_what_another_app_pinned_since() {
+    let (mut a, f) = logged_in(vec![
+        Ok(settings(vec![away()])),
+        Ok((200, json!({"ok": true}))),
+    ]);
+    open(&mut a);
+    press(&mut a, KeyCode::Char('f'));
+    // it shows at once, on the account's side, and nothing is kept on this machine
+    assert!(a.shelf.account.iter().any(|e| e.name == "PogU"));
+    assert!(a.shelf.device.is_empty());
+    settle(&mut a, |a| a.shelf.account.iter().any(|e| e.name == "Away"));
+    let names: Vec<&str> = a.shelf.account.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Away", "PogU"],
+        "the account's own pin first, then this one"
+    );
+    let seen = f.seen.lock().unwrap();
+    assert_eq!(
+        (seen[0].0.as_str(), seen[0].1.as_str()),
+        ("GET", "https://h.test/api/cli/settings")
+    );
+    assert_eq!(
+        (seen[1].0.as_str(), seen[1].1.as_str()),
+        ("PUT", "https://h.test/api/cli/settings")
+    );
+    let rows = seen[1].3.as_ref().unwrap()["patches"]["emoteFavorites"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        rows[0],
+        away(),
+        "the record another app wrote is sent back as it was"
+    );
+    assert_eq!(rows[1]["name"], "PogU");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        seen[1].3.as_ref().unwrap()["patches"]
+            .as_object()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn an_unpin_of_an_account_pin_files_the_removal() {
+    let pogu = heatsync_core::favorites::account_record(&em("PogU", "7tv")).unwrap();
+    let (mut a, f) = logged_in(vec![
+        Ok(settings(vec![pogu.clone(), away()])),
+        Ok((200, json!({"ok": true}))),
+    ]);
+    a.shelf.account = vec![em("PogU", "7tv")];
+    open(&mut a);
+    press(&mut a, KeyCode::Char('f'));
+    assert!(a.shelf.account.is_empty(), "gone at once");
+    settle(&mut a, |a| a.shelf.account.iter().any(|e| e.name == "Away"));
+    let seen = f.seen.lock().unwrap();
+    assert_eq!(
+        seen[1].3.as_ref().unwrap()["patches"]["emoteFavorites"],
+        json!([away()])
+    );
+}
+
+#[test]
+fn a_pin_the_account_would_not_take_stays_pinned_here_and_is_said_once() {
+    let (mut a, _f) = logged_in(vec![Err("no answer".into()), Err("no answer".into())]);
+    open(&mut a);
+    press(&mut a, KeyCode::Char('f'));
+    settle(&mut a, |a| {
+        a.status
+            .as_deref()
+            .is_some_and(|s| s.contains("stays pinned on this machine"))
+    });
+    assert!(a.shelf.account.is_empty());
+    assert!(
+        a.shelf.device.has(&key_of(&em("PogU", "7tv"))),
+        "kept on this machine"
+    );
+    // the second failure of the run is not said again
+    a.status = None;
+    crate::shelf::toggle(&mut a, &em("PogChamp", "bttv"));
+    settle(&mut a, |a| a.shelf.device.list().len() == 2);
+    assert!(
+        a.status.as_deref().is_none_or(|s| !s.contains("couldn't")),
+        "{:?}",
+        a.status
+    );
+}
+
+#[test]
+fn a_login_without_the_account_tick_is_told_to_tick_it_and_the_pin_is_kept_here() {
+    let (mut a, _f) = logged_in(vec![Ok((
+        403,
+        json!({"error": "x", "error_code": "scope_missing"}),
+    ))]);
+    open(&mut a);
+    press(&mut a, KeyCode::Char('f'));
+    settle(&mut a, |a| a.status.is_some() && a.shelf.account.is_empty());
+    let s = a.status.clone().unwrap();
+    assert!(
+        s.contains("tick account") && s.contains("stays pinned on this machine"),
+        "{s}"
+    );
+    assert!(a.shelf.device.has(&key_of(&em("PogU", "7tv"))));
+}
+
+#[test]
+fn a_full_account_list_and_a_refused_unpin_are_put_right() {
+    // the account's list is full: the pin goes to this machine
+    let rows: Vec<serde_json::Value> = (0..32)
+        .map(|i| heatsync_core::favorites::account_record(&em(&format!("E{i}"), "7tv")).unwrap())
+        .collect();
+    let (mut a, _f) = logged_in(vec![Ok(settings(rows))]);
+    open(&mut a);
+    press(&mut a, KeyCode::Char('f'));
+    settle(&mut a, |a| a.shelf.device.has(&key_of(&em("PogU", "7tv"))));
+    assert!(
+        a.status.as_deref().unwrap().contains("no room"),
+        "{:?}",
+        a.status
+    );
+    // an unpin the account does not take puts the pin back in the list
+    let (mut a, _f) = logged_in(vec![Err("no answer".into())]);
+    a.shelf.account = vec![em("PogU", "7tv")];
+    open(&mut a);
+    press(&mut a, KeyCode::Char('f'));
+    assert!(a.shelf.account.is_empty());
+    settle(&mut a, |a| !a.shelf.account.is_empty());
+    assert!(
+        a.status.as_deref().unwrap().contains("couldn't unpin PogU"),
+        "{:?}",
+        a.status
+    );
 }

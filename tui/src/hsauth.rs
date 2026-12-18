@@ -387,6 +387,16 @@ pub fn poll_once(t: &dyn Transport, base: &str, device_code: &str) -> Poll {
 
 // ---- the signed-in client -------------------------------------------------
 
+/// what pinning on the account came to: the account's list after, or why this one did not go.
+#[derive(Debug, PartialEq)]
+pub enum Pinning {
+    Done(Vec<heatsync_core::emote::Emote>),
+    /// the account's list has no room for it.
+    Full,
+    /// the account would refuse this emote's record.
+    Cannot,
+}
+
 /// what `/api/cli/settings` says that the terminal reads: the flags it has an equal of, and the pinned emotes.
 pub type AcctSettings = (Vec<(&'static str, bool)>, Vec<heatsync_core::emote::Emote>);
 
@@ -683,6 +693,32 @@ impl Client {
             (403 | 404, _) => Ok((Vec::new(), Vec::new())),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
+    }
+
+    /// pin or unpin one emote on the account: its list is read now, only this emote is added or taken out,
+    /// and the whole list is written back (`PUT /api/cli/settings`), so a pin made in another app since the
+    /// last look is never lost. Err = the words for what went wrong.
+    pub fn pin(&self, e: &heatsync_core::emote::Emote, add: bool) -> Result<Pinning, String> {
+        use heatsync_core::favorites::{edit, from_account, Edit};
+        let words = |st: u16, v: &Value| Refused::of(st, v, &self.base).words;
+        let (st, v) = self.call("GET", "/api/cli/settings", None)?;
+        if st != 200 {
+            return Err(words(st, &v));
+        }
+        let rows = match edit(&v, e, add) {
+            Edit::Same => return Ok(Pinning::Done(from_account(&v))),
+            Edit::Full => return Ok(Pinning::Full),
+            Edit::Cannot => return Ok(Pinning::Cannot),
+            Edit::Write(rows) => rows,
+        };
+        let body = json!({"patches": {"emoteFavorites": rows}});
+        let (st, v) = self.call("PUT", "/api/cli/settings", Some(body))?;
+        if !(200..300).contains(&st) {
+            return Err(words(st, &v));
+        }
+        Ok(Pinning::Done(from_account(
+            &json!({"settings": {"emoteFavorites": rows}}),
+        )))
     }
 
     /// stop a followed channel's went-live / game / offline lines on the account (`/api/cli/follow-events/hide`);

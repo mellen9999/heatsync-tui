@@ -199,7 +199,11 @@ emotes.list_empty	0d27fc19	5678b7bc
 emotes.list_head	7104bc13	39cf09be
 emotes.nothing_to_refresh	4aba7c66	cf4ef0ed
 emotes.pin_account	1786a2a4	797765a3
+emotes.pin_account_cannot	477d68fe	965980d2
+emotes.pin_account_full	658bd3f7	d666ad66
 emotes.pin_full	329af1da	161032d4
+emotes.pin_kept	16204eae	7708eeb7
+emotes.pin_lost	8f4b319c	a9823ddf
 emotes.pinned	d9b15e0c	2c29dfd2
 emotes.refresh_failed	57890bfb	afe515cc
 emotes.refreshed	f27d183a	f77a2c40
@@ -211,6 +215,7 @@ emotes.sec_room	921f10c4	3fb1f159
 emotes.sec_yours	543b679b	50a820d7
 emotes.stale	fe85bd77	e8103aff
 emotes.stale_provider	e41cf4fd	94e9d29a
+emotes.unpin_failed	ddc4b70e	372d1cc5
 emotes.unpinned	5fff9251	22dbc15e
 filter.bots	e181e077	55782dd8
 filter.cmds	fc660422	872db409
