@@ -146,7 +146,7 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `v` then `E` or `d` on your own feed post — edit it (its first 10 minutes) or delete it (asks first); `d` on your own dm deletes it for everyone in the conversation (asks first)
 - `q` — quit
 
-press `?` in the app for every key and `/help` for every command.
+press `?` (or f1, ctrl+/) in the app for every key and `/help` for every command.
 
 while you write, tab completes an emote or a name. it also looks the word up in every emote heatsync knows (7tv, bttv, ffz), so an emote this room does not have still tabs: type 4shr, press tab, get 4Shrug.
 

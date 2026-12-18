@@ -488,7 +488,8 @@ mod send_tests {
         let n = a.channels.len();
         let (stamps, list, counter) = (a.stamps, a.tab_list, a.tab_counter);
         for m in [KeyModifiers::CONTROL, KeyModifiers::ALT] {
-            for c in "xlqtoamvQSLETHBAWD#/?npPgG ".chars() {
+            // (ctrl+/ is the key list's chord, like f1: tested apart)
+            for c in "xlqtoamvQSLETHBAWD#?npPgG ".chars() {
                 assert!(chord(&mut a, c, m) == Flow::Continue, "{c} with {m:?}");
                 assert_eq!(a.mode, InputMode::Normal, "{c} with {m:?} changed the mode");
             }
@@ -2064,3 +2065,29 @@ mod seasonask_tests;
 mod sendfan_tests;
 #[path = "../shelf_tests.rs"]
 mod shelf_tests;
+
+#[test]
+fn f1_and_ctrl_slash_open_the_key_list_from_the_box_and_close_it() {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let mut a = crate::special::tests::app();
+    a.mode = InputMode::Insert;
+    handle_key(&mut a, KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
+    assert_eq!(a.mode, InputMode::Keys(0));
+    handle_key(&mut a, KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
+    assert_eq!(a.mode, InputMode::Normal);
+    for c in ['/', '7'] {
+        a.mode = InputMode::Normal;
+        handle_key(
+            &mut a,
+            KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL),
+        );
+        assert_eq!(a.mode, InputMode::Keys(0), "ctrl+{c}");
+    }
+    a.mode = InputMode::Settings;
+    handle_key(&mut a, KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
+    assert_eq!(
+        a.mode,
+        InputMode::Settings,
+        "a screen of its own keeps its keys"
+    );
+}

@@ -74,7 +74,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("M", "keys.modtools"),
     ("P", "keys.pin"),
     ("space", "keys.pause"),
-    ("?", "keys.keys"),
+    ("? f1", "keys.keys"),
     ("q", "keys.quit"),
 ];
 
@@ -274,6 +274,7 @@ mod tests {
                     // `o *`: the star is the `o` list's key, not the chat view's
                     "*" => include_str!("./picker.rs")
                         .contains("KeyCode::Char('*') if !typing => Action::OpenFollows"),
+                    "f1" => include_str!("./input/mod.rs").contains("k.code == KeyCode::F(1)"),
                     "pgup" => include_str!("./input/mod.rs").contains("KeyCode::PageUp =>"),
                     "pgdn" => include_str!("./input/mod.rs").contains("KeyCode::PageDown =>"),
                     p if p.starts_with("ctrl+") => handled.contains(&p.chars().last().unwrap()),

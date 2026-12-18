@@ -159,6 +159,20 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         crate::intr::ask_redraw();
         return Flow::Continue;
     }
+    // f1 or ctrl+/ (most terminals send ctrl+/ as ctrl+7) opens the key list from the chat, the box or
+    // the cursor, as `?` does in the chat; again closes it
+    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+    if k.code == KeyCode::F(1) || (ctrl && matches!(k.code, KeyCode::Char('/' | '7'))) {
+        match app.mode {
+            InputMode::Keys(_) => app.mode = InputMode::Normal,
+            InputMode::Normal | InputMode::Insert | InputMode::Cursor => {
+                app.mode = InputMode::Keys(0);
+                app.status = None;
+            }
+            _ => {}
+        }
+        return Flow::Continue;
+    }
     match app.mode {
         // the composer is a vi line editor: it owns insert vs normal, and only
         // tells us when the line should be sent or put away.
