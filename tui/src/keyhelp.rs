@@ -31,6 +31,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("ctrl+k", "keys.archive"),
     ("/", "keys.findmod"),
     ("n N", "keys.findnext"),
+    ("f", "keys.hints"),
     ("v", "keys.cursor"),
     ("v 5j", "keys.count"),
     ("v v", "keys.visual"),

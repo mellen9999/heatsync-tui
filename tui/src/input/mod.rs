@@ -138,6 +138,11 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         crate::intr::ask_stop();
         return Flow::Continue;
     }
+    // the hint letters are up: this key picks one, or ends them
+    if app.hints {
+        crate::hints::key(app, k.code);
+        return Flow::Continue;
+    }
     if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('l') {
         crate::intr::ask_redraw();
         return Flow::Continue;
@@ -364,6 +369,10 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         KeyCode::Char('m') => {
             app.mode = InputMode::Manage;
             app.manage_cursor = app.focus;
+            Flow::Continue
+        }
+        KeyCode::Char('f') => {
+            crate::hints::start(app);
             Flow::Continue
         }
         KeyCode::Char('v') => {

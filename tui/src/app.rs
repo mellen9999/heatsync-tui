@@ -279,6 +279,8 @@ pub(crate) struct App {
     pub(crate) hits: std::cell::RefCell<Vec<crate::mouse::Hit>>,
     /// the terminal is asked for clicks (`mouse=on` in the config opts in; the console never is).
     pub(crate) mouse: bool,
+    /// the hint letters are up over the chat (`f`): the next key picks a link or a name on screen.
+    pub(crate) hints: bool,
     /// what the config says (kept so saving the config never loses it, on or off).
     pub(crate) mouse_pref: bool,
     /// stream-event pairing + anti-wall guards, between the feed and the tabs.

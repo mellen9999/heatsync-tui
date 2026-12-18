@@ -1092,6 +1092,7 @@ pub(crate) mod tests {
             view_h: std::cell::Cell::new(0),
             chat_body: Default::default(),
             hits: Default::default(),
+            hints: false,
             mouse: false,
             mouse_pref: true,
             page_fit: Default::default(),

@@ -64,6 +64,7 @@ mod groupdm;
 mod heap;
 mod held;
 mod helpcmd;
+mod hints;
 mod hsauth;
 mod http;
 mod input;
@@ -532,6 +533,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             view_h: std::cell::Cell::new(0),
             chat_body: Default::default(),
             hits: Default::default(),
+            hints: false,
             mouse: false,
             mouse_pref: cfg.mouse,
             page_fit: Default::default(),
@@ -895,6 +897,7 @@ fn build_live(
         view_h: std::cell::Cell::new(0),
         chat_body: Default::default(),
         hits: Default::default(),
+        hints: false,
         mouse: false,
         mouse_pref: false,
         page_fit: Default::default(),

@@ -14,6 +14,7 @@ pub(crate) const ON: &str = "\x1b[?1000h\x1b[?1006h";
 /// give the mouse back (also written by the panic hook, so safe twice).
 pub(crate) const OFF: &str = "\x1b[?1006l\x1b[?1000l";
 
+#[derive(PartialEq)]
 pub(crate) enum What {
     /// the whole url of the link, however many rows it wraps onto.
     Link(String),

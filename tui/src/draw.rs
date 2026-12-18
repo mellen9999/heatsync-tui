@@ -684,7 +684,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
 
     let mut y = body.y + (cap - used) as u16; // bottom-anchor
     for (rows, who) in plan.into_iter().zip(whos) {
-        if app.mouse {
+        if app.mouse || app.hints {
             let at: Vec<(u16, &Line)> = rows
                 .iter()
                 .scan(y, |y, r| {
@@ -704,6 +704,9 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
             draw_planned(f, mode, body, y, row.line, &row.places, row.h);
             y += row.h;
         }
+    }
+    if app.hints {
+        crate::hints::draw(f.buffer_mut(), body, &app.hits.borrow());
     }
 }
 
@@ -725,8 +728,7 @@ fn tail(rows: Vec<RowPlan>, room: usize) -> Vec<RowPlan> {
 
 /// who a line is from and what it says, kept for the clicks on its name and links (none while the mouse is off).
 fn owner(app: &App, m: &heatsync_core::Message) -> Option<(Platform, String, String)> {
-    app.mouse
-        .then(|| (m.platform, m.user.clone(), m.text.clone()))
+    (app.mouse || app.hints).then(|| (m.platform, m.user.clone(), m.text.clone()))
 }
 
 /// `chars[range]` as spans: `base` up to char `over`, red from there on.
