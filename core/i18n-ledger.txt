@@ -56,6 +56,7 @@ card.follow_you	3795eb75	6826067f
 card.looking_up	33081d1b	944e427b
 card.mutual	7252f187	df40cbf6
 card.no	62366ffa	1f29b91e
+card.no_stats	af85e3a4	15b3ef02
 card.not_registered	d3930574	174ddddd
 card.recent	0ad50ede	08a3d6ad
 card.report_ask	2dffca89	738a0c27
@@ -214,6 +215,7 @@ draw.h_say	c91c7e60	2ae56c06
 draw.h_scroll	dd4ec22c	86e5cc6e
 draw.h_settings	68067b08	e65540eb
 draw.h_star	d13b2f71	74c7b69f
+draw.h_stats	6a311cec	bb818a28
 draw.h_thread	a2026671	2da648fb
 draw.h_timeout	97f68388	9fe52adc
 draw.h_whisper	ee925bed	65d66a88

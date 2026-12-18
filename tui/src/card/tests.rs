@@ -401,3 +401,25 @@ fn nobody_to_report_without_an_account_and_no_login_says_how_to_get_one() {
     press(&mut c, KeyCode::Char('r'));
     assert_eq!(c.status.as_deref(), Some(tr("card.report_none")));
 }
+
+#[test]
+fn s_opens_their_chat_stats_page_and_a_display_name_has_none() {
+    let mut a = on_cursor();
+    open_with(&mut a, |_, _, _, _| channel().1);
+    press(&mut a, KeyCode::Char('s'));
+    assert_eq!(
+        crate::openurl::opened().last().map(String::as_str),
+        Some("https://heatsync.org/chatter/twitch/bob")
+    );
+    let page = crate::copyto::chatter_page;
+    assert_eq!(
+        page(Platform::Youtube, "@Zed").as_deref(),
+        Some("https://heatsync.org/chatter/youtube/%40Zed")
+    );
+    assert_eq!(page(Platform::Youtube, "Zed Smith"), None);
+    assert_eq!(page(Platform::Kick, "a/b"), None);
+    a.card.as_mut().unwrap().platform = Platform::Youtube;
+    a.card.as_mut().unwrap().user = "Zed Smith".into();
+    press(&mut a, KeyCode::Char('s'));
+    assert_eq!(a.status.as_deref(), Some(tr("card.no_stats")));
+}

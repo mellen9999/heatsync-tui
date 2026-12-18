@@ -72,6 +72,24 @@ pub(crate) fn link(m: &Message, room: &str) -> Option<String> {
     })
 }
 
+/// the person's chat stats page (`heatsync.org/chatter/<platform>/<name>`, the site's "chat wrapped"), when
+/// the name is one the page keys by: a twitch or kick login, a youtube `@handle` (never a display name).
+pub(crate) fn chatter_page(platform: Platform, user: &str) -> Option<String> {
+    let user = user.trim();
+    let (p, who) = match platform {
+        Platform::Twitch => ("twitch", user.trim_start_matches('@').to_ascii_lowercase()),
+        Platform::Kick => ("kick", user.trim_start_matches('@').to_ascii_lowercase()),
+        Platform::Youtube if ytname::kind(user) == Kind::Handle => ("youtube", user.to_owned()),
+        Platform::Youtube => return None,
+    };
+    let bare = who.trim_start_matches('@');
+    let ok = (1..=40).contains(&bare.len())
+        && bare
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b));
+    ok.then(|| format!("{PUBLIC}/chatter/{p}/{}", seg(&who)))
+}
+
 /// copy `text` and say so (`done` is the words for it, or the clipboard's own error).
 pub(crate) fn put(app: &mut App, text: &str, done: &str) {
     // the tests never touch the real clipboard

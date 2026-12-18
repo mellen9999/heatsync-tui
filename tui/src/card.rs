@@ -532,6 +532,16 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
         KeyCode::Char('r') => report::start(app),
         KeyCode::Char('y') => crate::copyto::put_card_name(app),
         KeyCode::Char('l') => crate::copyto::put_card_link(app),
+        KeyCode::Char('s') => {
+            let page = app
+                .card
+                .as_ref()
+                .and_then(|c| crate::copyto::chatter_page(c.platform, &c.user));
+            match page {
+                Some(url) => crate::input::open_link(app, &url),
+                None => app.status = Some(tr("card.no_stats").into()),
+            }
+        }
         code => {
             // the same keys as on the line: mute, block, whisper, timeout, ban
             let Some(c) = &app.card else { return };
