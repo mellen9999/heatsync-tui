@@ -807,6 +807,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         mention_bell: app.alerts.bell,
         mention_title: app.alerts.title,
         mention_notify: app.alerts.notify,
+        live_alert: app.alerts.live,
         streamer: app.alerts.streamer,
         quiet_tabs: {
             let mut q: Vec<String> = app.alerts.quiet.iter().cloned().collect();

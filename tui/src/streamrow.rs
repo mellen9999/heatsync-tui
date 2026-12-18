@@ -296,6 +296,62 @@ mod tests {
         message(chat_line(raw), 100)
     }
 
+    /// an app that is away with the title flash on: each alert is one more in `(n) heatsync`.
+    fn away() -> App {
+        let mut app = crate::special::tests::app();
+        app.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Off, true, true).plain();
+        app.alerts.focus(false);
+        app
+    }
+
+    fn rung(app: &mut App) -> String {
+        String::from_utf8(app.alerts.take()).unwrap()
+    }
+
+    #[test]
+    fn a_followed_channel_going_live_alerts_once_and_going_offline_does_not() {
+        let mut app = away();
+        let live = r#"{"type":"follow:stream:online","platform":"twitch","channel":"cyr","game":"Doom","title":"speedruns"}"#;
+        crate::feed::route(&mut app, chat_line(live), 0);
+        let out = rung(&mut app);
+        assert!(out.contains("(1) heatsync"), "the title counted: {out:?}");
+        assert!(out.contains("cyr went live"), "{out:?}");
+        assert!(out.contains("speedruns"), "{out:?}");
+        // the server's re-broadcast of the same go-live is the guards' to drop
+        crate::feed::route(&mut app, chat_line(live), 1);
+        assert!(rung(&mut app).is_empty(), "one go-live, one alert");
+        let off = r#"{"type":"follow:stream:offline","platform":"twitch","channel":"cyr"}"#;
+        crate::feed::route(&mut app, chat_line(off), 2);
+        assert!(rung(&mut app).is_empty(), "going offline is quiet");
+    }
+
+    #[test]
+    fn the_live_alert_switch_and_a_muted_tab_silence_a_go_live() {
+        let mut app = away();
+        app.alerts.live = false;
+        let live = r#"{"type":"follow:stream:online","platform":"twitch","channel":"cyr"}"#;
+        crate::feed::route(&mut app, chat_line(live), 0);
+        assert!(rung(&mut app).is_empty(), "switched off");
+        app.alerts.live = true;
+        // a room with a tab: its own go-live rings, the follow twin does not make it two
+        let own = r#"{"type":"stream:online","platform":"twitch","channel":"xqc"}"#;
+        let twin = r#"{"type":"follow:stream:online","platform":"twitch","channel":"xqc"}"#;
+        crate::feed::route(&mut app, chat_line(twin), 10);
+        crate::feed::route(&mut app, chat_line(own), 11);
+        let out = rung(&mut app);
+        assert_eq!(out.matches("went live").count(), 1, "{out:?}");
+        // the same room muted with Q: quiet
+        crate::feed::route(
+            &mut app,
+            chat_line(r#"{"type":"stream:offline","platform":"twitch","channel":"xqc"}"#),
+            20,
+        );
+        app.alerts.quiet.insert("twitch:xqc".into());
+        rung(&mut app);
+        crate::feed::route(&mut app, chat_line(own), 30);
+        assert!(rung(&mut app).is_empty(), "a muted tab stays quiet");
+    }
+
     #[test]
     fn the_verb_wears_its_colour_and_the_game_is_white() {
         for (raw, verb, hue, game) in [

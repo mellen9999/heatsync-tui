@@ -110,6 +110,8 @@ pub struct Config {
     pub mention_title: bool,
     /// a ping asks the terminal for a desktop notification (`mention_notify=on`; off by default).
     pub mention_notify: bool,
+    /// a channel going live rings, flashes and notifies like a ping (`live_alert=off`; on by default).
+    pub live_alert: bool,
     /// streamer mode (`streamer=on`; off by default, this machine only).
     pub streamer: bool,
     /// tabs whose pings are muted (`quiet_tabs=twitch:a,kick:b`; a merged tab is every source joined with `+`).
@@ -657,6 +659,7 @@ pub(crate) fn parse(text: &str) -> Config {
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         mention_notify: false,
+        live_alert: true,
         streamer: false,
         quiet_tabs: Vec::new(),
         channels: Vec::new(),
@@ -724,6 +727,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 }
                 "mention_title" => cfg.mention_title = flag(v).unwrap_or(cfg.mention_title),
                 "mention_notify" => cfg.mention_notify = flag(v).unwrap_or(cfg.mention_notify),
+                "live_alert" => cfg.live_alert = flag(v).unwrap_or(cfg.live_alert),
                 "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
                 "quiet_tabs" => cfg.quiet_tabs = parse_quiet(v),
                 "channels" => cfg.channels = parse_channels(v),
@@ -966,6 +970,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.mention_notify {
         out.push_str("mention_notify=on\n");
+    }
+    if !cfg.live_alert {
+        out.push_str("live_alert=off\n");
     }
     if cfg.streamer {
         out.push_str("streamer=on\n");
@@ -1403,6 +1410,21 @@ mod tests {
             (junk.mention_bell, junk.mention_title, junk.mention_notify),
             (Bell::Off, true, false)
         );
+    }
+
+    #[test]
+    fn the_go_live_alert_is_on_unless_the_config_says_off_and_only_the_off_is_written() {
+        assert!(
+            parse("").live_alert,
+            "on by default, like the site's online rows"
+        );
+        assert!(!parse("live_alert=off\n").live_alert);
+        assert!(
+            parse("live_alert=maybe\n").live_alert,
+            "unknown keeps the default"
+        );
+        assert!(!render(&parse("")).contains("live_alert"));
+        assert!(render(&parse("live_alert=off\n")).contains("live_alert=off\n"));
     }
 
     #[test]

@@ -3,6 +3,7 @@
 # refresh it with: HS_LEDGER=write cargo test -p heatsync-core --lib ledger
 # an english edit that kept its meaning (a typo, a capital): HS_LEDGER=write HS_LEDGER_SAME=key1,key2 cargo test -p heatsync-core --lib ledger
 alert.pinged	b0df8407	1c10f758
+alert.went_live	c85bd1a1	4f64fbf2
 alert.whispered	fc4e0f33	19ae9193
 card.ago_d	b5ff4493	a71bd2ba
 card.ago_h	9e268141	458d7fbe
@@ -565,6 +566,7 @@ settings.d_hide_cmds	9e49bedd	65813407
 settings.d_hide_dupes	405a82db	9a846b6a
 settings.d_holiday_emotes_first	93372466	d00fe02e
 settings.d_lang	6fcfae81	03b48b3c
+settings.d_live_alert	a1aea3e3	0aadd6ba
 settings.d_mention_bell	b416d789	a98b9597
 settings.d_mention_notify	67436844	4676917a
 settings.d_mention_title	f976e6a6	a8f91035

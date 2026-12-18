@@ -603,6 +603,9 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
         return Vec::new();
     }
     let out = app.streams.push(l, now);
+    for l in &out {
+        special::went_live(app, l);
+    }
     if follow {
         for l in &out {
             if let Some(n) = &l.note {

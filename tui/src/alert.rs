@@ -107,12 +107,16 @@ pub enum Kind<'a> {
     },
     /// a whisper or dm: only who. its words never leave the app.
     Whisper { user: &'a str },
+    /// a channel went live: which one, and the stream's own title.
+    Live { channel: &'a str, title: &'a str },
 }
 
 pub struct Alerts {
     pub bell: Bell,
     pub title: bool,
     pub notify: bool,
+    /// a channel going live (one you follow, or a room you have open) rings like a ping does (`live_alert`).
+    pub live: bool,
     /// streamer mode (`S`, persisted, this machine only): a ping makes no sound and a notification says
     /// who and where but never the words; whisper and dm words are held back where they are drawn.
     pub streamer: bool,
@@ -136,6 +140,7 @@ impl Default for Alerts {
             bell: Bell::Off,
             title: true,
             notify: false,
+            live: true,
             streamer: false,
             quiet: Default::default(),
             away: false,
@@ -258,8 +263,11 @@ impl Alerts {
         self.unseen = 0;
     }
 
-    /// a live line pinged me (or a whisper came). queues what the settings ask for.
+    /// a live line pinged me (or a whisper came, or a channel went live). queues what the settings ask for.
     pub fn ping(&mut self, kind: Kind, now: Instant) {
+        if matches!(kind, Kind::Live { .. }) && !self.live {
+            return;
+        }
         let ring = match self.bell {
             Bell::Off => false,
             Bell::Away => self.away,
@@ -298,6 +306,10 @@ impl Alerts {
                 Kind::Whisper { user } => (
                     trf("alert.whispered", &[("who", &field(user, WHO_CAP))]),
                     "",
+                ),
+                Kind::Live { channel, title } => (
+                    trf("alert.went_live", &[("who", &field(channel, WHO_CAP))]),
+                    if self.streamer { "" } else { title },
                 ),
             };
             let seq = notify_seq(self.style, &title, body);
@@ -537,6 +549,57 @@ mod tests {
         let s = String::from_utf8(a.take()).unwrap();
         assert!(s.contains("bob"), "{s:?}");
         assert_one_osc(s.as_bytes());
+    }
+
+    fn went_live(a: &mut Alerts, at: u64) {
+        a.ping(
+            Kind::Live {
+                channel: "xqc",
+                title: "ranked grind",
+            },
+            t(at),
+        );
+    }
+
+    #[test]
+    fn a_channel_going_live_rings_flashes_and_notifies_like_a_ping() {
+        let mut a = Alerts::from_config(Bell::Always, true, true).plain();
+        a.focus(false);
+        went_live(&mut a, 0);
+        let s = String::from_utf8(a.take()).unwrap();
+        assert!(s.starts_with('\u{7}'), "the bell rang: {s:?}");
+        assert!(
+            s.contains("\x1b]2;(1) heatsync\x1b\\"),
+            "the title counted: {s:?}"
+        );
+        assert!(s.contains("xqc went live"), "{s:?}");
+        assert!(
+            s.contains("ranked grind"),
+            "the stream's title rides along: {s:?}"
+        );
+    }
+
+    #[test]
+    fn the_live_switch_off_silences_a_go_live_and_leaves_pings_alone() {
+        let mut a = Alerts::from_config(Bell::Always, true, true).plain();
+        a.focus(false);
+        a.live = false;
+        went_live(&mut a, 0);
+        assert!(a.take().is_empty(), "nothing queued, not even the title");
+        pinged(&mut a, 5000);
+        assert!(!a.take().is_empty(), "a ping still rings");
+    }
+
+    #[test]
+    fn streamer_mode_keeps_a_go_lives_title_and_sound_off_the_stream() {
+        let mut a = Alerts::from_config(Bell::Always, false, true).plain();
+        a.streamer = true;
+        a.focus(false);
+        went_live(&mut a, 0);
+        let s = String::from_utf8(a.take()).unwrap();
+        assert!(!s.contains('\u{7}'), "no sound: {s:?}");
+        assert!(!s.contains("ranked grind"), "no words: {s:?}");
+        assert!(s.contains("xqc went live"), "who still shows: {s:?}");
     }
 
     #[test]

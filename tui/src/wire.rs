@@ -19,6 +19,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     palette::set_readable(cfg.readable);
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
+    app.alerts.live = cfg.live_alert;
     app.alerts.streamer = cfg.streamer;
     app.alerts.quiet = cfg.quiet_tabs.iter().cloned().collect();
     app.filters = cfg.filters();
@@ -35,7 +36,7 @@ mod tests {
     #[test]
     fn every_setting_and_the_people_file_reach_the_app() {
         let cfg = crate::config::parse(
-            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\n",
+            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\n",
         );
         let people = People::parse(
             "block twitch:troll\nmute kick:pest -\nrules [{\"id\":\"a\",\"enabled\":true,\"scope\":\"all\",\"action\":\"hide\",\"match\":{\"type\":\"keyword\",\"value\":\"spoiler\"}}]\n",
@@ -62,6 +63,7 @@ mod tests {
             !a.alerts.title && a.alerts.notify,
             "the alert switches reached the app"
         );
+        assert!(!a.alerts.live, "the go-live switch reached the app");
         assert!(a.filters.bots && a.filters.cmds && a.filters.dupes);
         assert!(a.zebra && a.tab_list && a.twelve);
         assert!(!a.share_emotes, "the send switch reached the app");

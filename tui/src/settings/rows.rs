@@ -161,6 +161,7 @@ pub(super) const ROWS: &[Row] = &[
         "settings.d_mention_notify",
         None,
     ),
+    row("live_alert", 3, Kind::Bool, "settings.d_live_alert", None),
     row("streamer", 4, Kind::Bool, "settings.d_streamer", None),
     row("mouse", 4, Kind::Bool, "settings.d_mouse", NEXT),
     row("lang", 4, Kind::Lang, "settings.d_lang", None),
@@ -251,6 +252,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "mention_bell" => app.alerts.bell.as_str().into(),
         "mention_title" => onoff(app.alerts.title),
         "mention_notify" => onoff(app.alerts.notify),
+        "live_alert" => onoff(app.alerts.live),
         "streamer" => onoff(app.alerts.streamer),
         "mouse" => onoff(app.mouse_pref),
         "lang" => crate::lang::setting(),
@@ -316,6 +318,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         }
         "mention_title" => app.alerts.set_title_on(on),
         "mention_notify" => app.alerts.notify = on,
+        "live_alert" => app.alerts.live = on,
         "streamer" => app.alerts.streamer = on,
         "mouse" => app.mouse_pref = on,
         "lang" => crate::lang::apply(word),

@@ -450,6 +450,27 @@ pub(crate) fn mention(app: &mut App, m: Mention, live: bool) {
     app.special.log.push(m);
 }
 
+/// a channel went live (a followed one, or a room that is open): the same bell, title flash and
+/// notification a ping asks for, unless `live_alert` is off or every tab holding the room is muted.
+/// the stream-event guards ran first, so a re-broadcast never gets here twice. the notification
+/// carries the stream's own title.
+pub(crate) fn went_live(app: &mut App, l: &ChatLine) {
+    let online = l
+        .stream
+        .as_ref()
+        .is_some_and(|s| s.kind == heatsync_core::proto::StreamKind::Online);
+    if !online || crate::quiet::tab_quiet(app, l.platform, &l.channel) {
+        return;
+    }
+    app.alerts.ping(
+        crate::alert::Kind::Live {
+            channel: &l.channel,
+            title: &l.content,
+        },
+        Instant::now(),
+    );
+}
+
 /// may this person not ping you (blocked, or on the no-pings list)?
 fn silenced(app: &App, m: &Mention) -> bool {
     app.people
