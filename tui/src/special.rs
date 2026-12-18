@@ -922,6 +922,7 @@ pub(crate) mod tests {
             picker: None,
             emote_list: crate::emotelist::State::new(),
             shelf: crate::shelf::State::default(),
+            emote_menu: None,
             refresh: crate::refresh::State::new(),
             pick_cache: picker::Cache(None),
             pick_tx,

@@ -1,0 +1,273 @@
+//! `e` in the message cursor: the menu of the emotes on the line under it. the page opens in the browser
+//! (the test opener only records it), add / remove go through the login's `/api/cli/emotes` calls (a fake
+//! transport records them), rename fills the box, block files a block.
+
+use super::*;
+use crate::hsauth::testkit::{client, Fake};
+use heatsync_core::emote::{msg_ref, Emote, EmoteSet};
+use serde_json::json;
+use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
+
+const ULID: &str = "01F6MQ33FG000FFJ97ZB8MWDBY";
+
+fn em(n: &str, provider: &str, id: &str) -> Emote {
+    let mut e = msg_ref(
+        n,
+        &format!("https://cdn.example/{provider}/{id}/2x.webp"),
+        provider,
+        false,
+    )
+    .unwrap();
+    e.id = id.into();
+    e
+}
+
+/// a live twitch tab, one line saying `text`, the message cursor on it. the room has PogU (7tv) and Kappa
+/// (twitch's own).
+fn app(text: &str) -> App {
+    let mut a = crate::special::tests::app();
+    a.feed = Feed::Live {
+        rx: channel().1,
+        start: Instant::now(),
+        connected: true,
+    };
+    a.emotes[0] =
+        EmoteSet::from_list([em("PogU", "7tv", ULID), em("Kappa", "twitch", "25")]).into();
+    let mut m = crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "xqc", "bob", text, 1);
+    m.extra.send = None;
+    m.id = Some("m1".into());
+    a.channels[0].record(m, 1);
+    a.focus = 0;
+    a.mode = InputMode::Normal;
+    a
+}
+
+fn press(a: &mut App, c: char) {
+    handle_key(
+        a,
+        crossterm::event::KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE),
+    );
+}
+
+/// the cursor on the line, then `e`.
+fn menu(a: &mut App) {
+    press(a, 'v');
+    assert_eq!(a.mode, InputMode::Cursor);
+    press(a, 'e');
+}
+
+fn seen(f: &std::sync::Arc<Fake>) -> Vec<(String, String)> {
+    f.seen
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|s| (s.0.clone(), s.1.clone()))
+        .collect()
+}
+
+/// the fake saw `n` calls (the account's thread ran).
+fn wait_for(f: &std::sync::Arc<Fake>, n: usize) {
+    let t = Instant::now();
+    while seen(f).len() < n {
+        assert!(t.elapsed() < Duration::from_secs(5), "calls: {:?}", seen(f));
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn e_opens_the_menu_on_the_emotes_of_the_line_and_h_l_pick_between_them() {
+    let mut a = app("hi PogU Kappa PogU");
+    menu(&mut a);
+    let m = a.emote_menu.as_ref().expect("a menu");
+    assert_eq!(m.head(), "PogU (7tv) 1/2");
+    press(&mut a, 'l');
+    assert_eq!(a.emote_menu.as_ref().unwrap().head(), "Kappa (twitch) 2/2");
+    press(&mut a, 'l');
+    assert_eq!(a.emote_menu.as_ref().unwrap().head(), "PogU (7tv) 1/2");
+    press(&mut a, 'h');
+    assert!(a.emote_menu.as_ref().unwrap().head().starts_with("Kappa"));
+    press(&mut a, 'x');
+    assert!(a.emote_menu.is_none(), "an action closes it");
+    assert_eq!(a.mode, InputMode::Cursor, "and the cursor stays");
+}
+
+#[test]
+fn a_line_with_no_emote_says_so_and_esc_closes_the_menu() {
+    let mut a = app("hi there");
+    menu(&mut a);
+    assert!(a.emote_menu.is_none());
+    assert_eq!(a.status.as_deref(), Some("no emote on this line"));
+    let mut a = app("PogU");
+    menu(&mut a);
+    handle_key(
+        &mut a,
+        crossterm::event::KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+    );
+    assert!(a.emote_menu.is_none());
+    assert_eq!(
+        a.mode,
+        InputMode::Cursor,
+        "esc closed the menu, not the cursor"
+    );
+}
+
+#[test]
+fn o_opens_its_page_on_the_providers_site_and_a_platforms_own_emote_has_none() {
+    let mut a = app("PogU");
+    menu(&mut a);
+    press(&mut a, 'o');
+    assert_eq!(
+        crate::openurl::opened(),
+        [format!("https://7tv.app/emotes/{ULID}")]
+    );
+    let mut a = app("Kappa");
+    menu(&mut a);
+    press(&mut a, 'o');
+    assert_eq!(
+        a.status.as_deref(),
+        Some("that emote has no page of its own")
+    );
+}
+
+#[test]
+fn y_copies_the_name() {
+    let mut a = app("PogU");
+    menu(&mut a);
+    press(&mut a, 'y');
+    assert_eq!(a.status.as_deref(), Some("name copied"));
+}
+
+#[test]
+fn a_adds_the_emote_on_the_line_to_your_emotes() {
+    let mut a = app("PogU");
+    let f = Fake::new(vec![Ok((
+        200,
+        json!({"success": true, "emote": {"slot_number": 4, "custom_name": "PogU"}}),
+    ))]);
+    a.hs = Some(client(&f));
+    menu(&mut a);
+    press(&mut a, 'a');
+    wait_for(&f, 1);
+    let sent = f.seen.lock().unwrap()[0].clone();
+    assert_eq!(
+        (sent.0.as_str(), sent.1.as_str()),
+        ("POST", "https://h.test/api/cli/emotes")
+    );
+    let body = sent.3.expect("a body");
+    assert_eq!(body["emoteName"], "PogU");
+    assert_eq!(body["source"], "7tv");
+    assert_eq!(body["sourceId"], ULID);
+    // signed out: said, nothing called
+    let mut b = app("PogU");
+    menu(&mut b);
+    press(&mut b, 'a');
+    assert!(
+        b.status
+            .as_deref()
+            .is_some_and(|s| s.contains("not logged in")),
+        "{:?}",
+        b.status
+    );
+}
+
+#[test]
+fn r_and_x_are_for_your_own_emotes_only() {
+    let mut a = app("PogU");
+    menu(&mut a);
+    press(&mut a, 'r');
+    assert!(
+        a.status
+            .as_deref()
+            .is_some_and(|s| s.contains("you don't have")),
+        "{:?}",
+        a.status
+    );
+    assert_eq!(a.mode, InputMode::Cursor);
+    let mut a = app("PogU");
+    menu(&mut a);
+    press(&mut a, 'x');
+    assert!(a
+        .status
+        .as_deref()
+        .is_some_and(|s| s.contains("you don't have")));
+}
+
+#[test]
+fn r_fills_the_box_for_the_new_name_and_x_removes_it_from_your_emotes() {
+    let mut a = app("PogU");
+    a.inventory = vec![em("PogU", "7tv", ULID)];
+    menu(&mut a);
+    press(&mut a, 'r');
+    assert_eq!(a.mode, InputMode::Insert);
+    assert_eq!(a.line.text(), "/emote mv PogU ");
+    assert_eq!(a.line.cursor(), 15);
+
+    let mut a = app("PogU");
+    a.inventory = vec![em("PogU", "7tv", ULID)];
+    let f = Fake::new(vec![
+        Ok((
+            200,
+            json!({"emotes": [{"slot_number": 7, "custom_name": "PogU", "source": "7tv"}]}),
+        )),
+        Ok((200, json!({"success": true}))),
+    ]);
+    a.hs = Some(client(&f));
+    menu(&mut a);
+    press(&mut a, 'x');
+    wait_for(&f, 2);
+    assert_eq!(
+        seen(&f),
+        [
+            (
+                "GET".to_string(),
+                "https://h.test/api/cli/emotes".to_string()
+            ),
+            (
+                "DELETE".to_string(),
+                "https://h.test/api/cli/emotes/7".to_string()
+            )
+        ]
+    );
+}
+
+#[test]
+fn b_blocks_the_one_the_menu_points_at() {
+    // the block store is process-wide: an emote of this test's own
+    let mut a = app("PogU Kappa");
+    a.emotes[0] = EmoteSet::from_list([
+        em("PogU", "7tv", "01F6MQ33FG000FFJ97ZB8MWDB1"),
+        em("MenuBlockMe", "7tv", "01F6MQ33FG000FFJ97ZB8MWDB2"),
+    ])
+    .into();
+    a.channels[0].messages.clear();
+    let mut m = crate::sendmark::stand_in(
+        heatsync_core::Platform::Twitch,
+        "xqc",
+        "bob",
+        "PogU MenuBlockMe",
+        1,
+    );
+    m.extra.send = None;
+    a.channels[0].record(m, 1);
+    menu(&mut a);
+    press(&mut a, 'l');
+    press(&mut a, 'b');
+    assert!(
+        a.status
+            .as_deref()
+            .is_some_and(|s| s.contains("MenuBlockMe")),
+        "{:?}",
+        a.status
+    );
+    assert!(heatsync_core::block::is_blocked(&em(
+        "MenuBlockMe",
+        "7tv",
+        "01F6MQ33FG000FFJ97ZB8MWDB2"
+    )));
+    assert!(!heatsync_core::block::is_blocked(&em(
+        "PogU",
+        "7tv",
+        "01F6MQ33FG000FFJ97ZB8MWDB1"
+    )));
+}

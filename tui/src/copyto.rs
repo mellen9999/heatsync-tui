@@ -73,7 +73,7 @@ pub(crate) fn link(m: &Message, room: &str) -> Option<String> {
 }
 
 /// copy `text` and say so (`done` is the words for it, or the clipboard's own error).
-fn put(app: &mut App, text: &str, done: &str) {
+pub(crate) fn put(app: &mut App, text: &str, done: &str) {
     // the tests never touch the real clipboard
     let r = if cfg!(test) {
         Ok("test")

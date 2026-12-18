@@ -1436,6 +1436,27 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         put(f, area, spans);
         return;
     }
+    // the emote menu of the line under the cursor: whose emote, and what each key does
+    if let (InputMode::Cursor, Some(menu)) = (app.mode, &app.emote_menu) {
+        spans.extend(crate::emotemenu::footer(menu));
+        for pair in [
+            hint("hl", "draw.h_move"),
+            hint("y", "draw.h_copy_name"),
+            hint("o", "draw.h_page"),
+            hint("a", "draw.h_add"),
+            hint("r", "draw.h_rename"),
+            hint("x", "draw.h_remove"),
+            hint("b", "draw.h_block_emote"),
+            hint("esc", "draw.h_close"),
+        ] {
+            spans.extend(pair);
+        }
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
+        put(f, area, spans);
+        return;
+    }
     if app.mode == InputMode::Cursor {
         if let Some(ch) = app.channels.get(app.focus) {
             let newer = scroll::newer(ch.seq, ch.messages.len(), app.cursor);
@@ -1454,6 +1475,8 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         for (k, d, id) in CURSOR_ACTS {
             spans.extend(act_hint(k, d, id));
         }
+        // the emote menu has no id in the colour map: a plain hint
+        spans.extend(hint("e", "draw.h_emote"));
         spans.extend(hint("G", "draw.h_live"));
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
