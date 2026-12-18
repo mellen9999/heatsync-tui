@@ -1942,6 +1942,8 @@ mod send_tests {
     }
 }
 
+#[path = "../cheers_tests.rs"]
+mod cheers_tests;
 #[path = "../found_tests.rs"]
 mod found_tests;
 #[path = "../heldtests.rs"]

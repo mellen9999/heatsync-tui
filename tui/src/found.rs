@@ -71,6 +71,8 @@ pub(crate) struct Found {
     passed: Option<(String, Option<Emote>)>,
     /// the season's own pictures of names (`holiday_emotes_first`): asked and kept here, read by the offer
     pub(crate) season: crate::seasonask::State,
+    /// twitch cheer art by room, asked on a cheer line (`cheers`)
+    pub(crate) cheers: crate::cheers::State,
 }
 
 /// what a tab press has to go on: the word under the cursor and what the search has for it so far.
