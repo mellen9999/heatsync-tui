@@ -1973,6 +1973,45 @@ mod tests {
     }
 
     #[test]
+    fn a_kick_line_the_relay_resent_after_a_drop_is_history_and_never_rings() {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        a.me_twitch = vec!["me".into()];
+        a.alerts.bell = crate::alert::Bell::Always;
+        let now = crate::clock::now_ms().unsigned_abs();
+        let kick = |seq: u64, id: &str, said: u64, text: &str| {
+            format!(
+                r#"{{"type":"kick-chat-message","_seq":{seq},"data":{{"channel":"kripp","id":"{id}","username":"amy","content":"{text}","timestamp":{said}}}}}"#
+            )
+        };
+        // the socket heard the room up to count 5, dropped, and asked for what came after
+        let mut seen = heatsync_core::resume::Seen::default();
+        let heard = proto::parse(&kick(5, "k5", now - 60_000, "before"));
+        if let proto::Event::Chat(l) = &heard {
+            seen.line(l);
+        }
+        seen.asked(&[(Platform::Kick, "kripp".to_string())], now);
+        let hear = |a: &mut App, raw: &str| {
+            let ev = crate::net::answers(&seen, proto::parse(raw), now + 200);
+            assert!(forward(ev, &tx));
+            drain_feed(a);
+        };
+        // said while it was down, resent as the very frame it was: drawn, not news
+        hear(&mut a, &kick(6, "k6", now - 20_000, "hey me"));
+        hear(&mut a, &kick(7, "k7", now - 10_000, "me me me"));
+        assert_eq!(
+            texts(&a, KICK_TAB),
+            ["hey me", "me me me"],
+            "drawn by its time"
+        );
+        assert!(rung(&mut a).is_empty(), "history is not news");
+        assert_eq!(a.channels[KICK_TAB].unread_count(), 0);
+        // said after the asking: live, and it rings
+        hear(&mut a, &kick(8, "k8", now + 100, "hey me again"));
+        assert_eq!(rung(&mut a), [7]);
+    }
+
+    #[test]
     fn a_ping_while_away_flashes_the_title_and_asks_for_a_notification() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];

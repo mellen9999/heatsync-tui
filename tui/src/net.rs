@@ -302,6 +302,18 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
     }
 }
 
+/// a kick line that is the relay's answer to what the socket asked it after a drop is history, like twitch's
+/// backlog: drawn where its time puts it, never ringing.
+pub(crate) fn answers(seen: &heatsync_core::resume::Seen, ev: Event, now_ms: u64) -> Event {
+    match ev {
+        Event::Chat(l) if seen.answer(&l, now_ms) => Event::Backfill(vec![l]),
+        Event::Batch(es) => {
+            Event::Batch(es.into_iter().map(|e| answers(seen, e, now_ms)).collect())
+        }
+        ev => ev,
+    }
+}
+
 /// the lines in a frame move what the socket knows it has heard.
 fn note_lines(seen: &mut heatsync_core::resume::Seen, ev: &Event) {
     match ev {
@@ -410,6 +422,9 @@ fn session(
     }
     // and what the twitch rooms said while there was no socket is asked for, once they are joined again
     queue.extend(carry.seen.asks(subs));
+    carry
+        .seen
+        .asked(subs, crate::clock::now_ms().unsigned_abs());
     if tx.send(ChatEvent::Connected).is_err() {
         return SessionEnd::ReceiverGone;
     }
@@ -493,6 +508,7 @@ fn session(
                     }
                     other => other,
                 };
+                let ev = answers(&carry.seen, ev, crate::clock::now_ms().unsigned_abs());
                 note_lines(&mut carry.seen, &ev);
                 if !forward(ev, tx) {
                     return SessionEnd::ReceiverGone;
