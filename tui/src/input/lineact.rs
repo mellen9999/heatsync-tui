@@ -114,7 +114,7 @@ fn target(app: &mut App, who: &Who) -> Option<((Platform, String), String)> {
 
 fn timeout(app: &mut App, who: &Who) {
     if let Some((room, login)) = target(app, who) {
-        let run = modcmd::Parsed::Run(hsauth::ModAction::Timeout(TIMEOUT_SECS), login);
+        let run = modcmd::Parsed::Run(hsauth::ModAction::Timeout(TIMEOUT_SECS, None), login);
         run_mod_in(app, run, false, Some(room));
     }
 }
@@ -133,7 +133,7 @@ fn ban(app: &mut App, who: &Who) {
     app.ban_ask = None;
     run_mod_in(
         app,
-        modcmd::Parsed::Run(hsauth::ModAction::Ban, login),
+        modcmd::Parsed::Run(hsauth::ModAction::Ban(None), login),
         false,
         Some(room),
     );

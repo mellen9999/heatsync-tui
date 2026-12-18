@@ -16,6 +16,8 @@ pub enum Parsed {
 }
 
 const MAX_TIMEOUT: u32 = 14 * 24 * 3600;
+/// what the server takes of a reason (`reason` in `POST /api/cli/mod`), in characters.
+const MAX_REASON: usize = 500;
 
 /// `Some` when the line is one of ours. `last_id_of(user)` finds that user's
 /// newest message id in the focused tab, for `/delete <user>`.
@@ -31,7 +33,7 @@ pub fn parse(line: &str, last_id_of: impl Fn(&str) -> Option<String>) -> Option<
     let first = it.next();
     match spec.name {
         "ban" => Some(match first.and_then(login) {
-            Some(u) => Parsed::Run(ModAction::Ban, u),
+            Some(u) => Parsed::Run(ModAction::Ban(reason(it)), u),
             None => Parsed::Usage(tr("input.usage_ban")),
         }),
         "unban" => Some(match first.and_then(login) {
@@ -39,14 +41,17 @@ pub fn parse(line: &str, last_id_of: impl Fn(&str) -> Option<String>) -> Option<
             None => Parsed::Usage(tr("input.usage_unban")),
         }),
         "timeout" => Some(match first.and_then(login) {
-            Some(u) => match it.next().map(secs) {
-                None => Parsed::Run(ModAction::Timeout(600), u),
-                Some(Dur::Secs(s)) => Parsed::Run(ModAction::Timeout(s), u),
-                // a length past twitch's limit (or zero) is said, never quietly turned into ten minutes
-                Some(Dur::OutOfRange) => Parsed::Usage(tr("input.timeout_limit")),
-                // a word that isn't a duration is the start of the reason
-                Some(Dur::NotOne) => Parsed::Run(ModAction::Timeout(600), u),
-            },
+            Some(u) => {
+                // a word that isn't a duration is the start of the reason: it stays in it
+                let rest = it.clone();
+                match it.next().map(secs) {
+                    None => Parsed::Run(ModAction::Timeout(600, None), u),
+                    Some(Dur::Secs(s)) => Parsed::Run(ModAction::Timeout(s, reason(it)), u),
+                    // a length past twitch's limit (or zero) is said, never quietly turned into ten minutes
+                    Some(Dur::OutOfRange) => Parsed::Usage(tr("input.timeout_limit")),
+                    Some(Dur::NotOne) => Parsed::Run(ModAction::Timeout(600, reason(rest)), u),
+                }
+            }
             None => Parsed::Usage(tr("input.usage_timeout")),
         }),
         "delete" => Some(match first {
@@ -59,6 +64,19 @@ pub fn parse(line: &str, last_id_of: impl Fn(&str) -> Option<String>) -> Option<
         }),
         _ => None,
     }
+}
+
+/// the words left after the name (and the length) are the reason, as typed with single spaces. twitch
+/// takes at most 500 characters of it, which is also what the server accepts: a longer one is cut there.
+/// none typed is none.
+fn reason<'a>(words: impl Iterator<Item = &'a str>) -> Option<String> {
+    let r: String = words
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(MAX_REASON)
+        .collect();
+    (!r.is_empty()).then_some(r)
 }
 
 /// a twitch login: letters, digits, underscore, 1..=25, optional leading @.
@@ -122,11 +140,14 @@ mod tests {
     fn ban_and_unban_take_a_user_and_ignore_the_at_and_case() {
         assert_eq!(
             parse("/ban @Troll", none),
-            Some(Parsed::Run(ModAction::Ban, "troll".into()))
+            Some(Parsed::Run(ModAction::Ban(None), "troll".into()))
         );
         assert_eq!(
             parse("/ban troll being rude", none),
-            Some(Parsed::Run(ModAction::Ban, "troll".into()))
+            Some(Parsed::Run(
+                ModAction::Ban(Some("being rude".into())),
+                "troll".into()
+            ))
         );
         assert_eq!(
             parse("/unban troll", none),
@@ -148,23 +169,29 @@ mod tests {
         let t = |l: &str| parse(l, none);
         assert_eq!(
             t("/timeout a"),
-            Some(Parsed::Run(ModAction::Timeout(600), "a".into()))
+            Some(Parsed::Run(ModAction::Timeout(600, None), "a".into()))
         );
         assert_eq!(
             t("/timeout a 30"),
-            Some(Parsed::Run(ModAction::Timeout(30), "a".into()))
+            Some(Parsed::Run(ModAction::Timeout(30, None), "a".into()))
         );
         assert_eq!(
             t("/timeout a 10m"),
-            Some(Parsed::Run(ModAction::Timeout(600), "a".into()))
+            Some(Parsed::Run(ModAction::Timeout(600, None), "a".into()))
         );
         assert_eq!(
             t("/timeout a 2h spam"),
-            Some(Parsed::Run(ModAction::Timeout(7200), "a".into()))
+            Some(Parsed::Run(
+                ModAction::Timeout(7200, Some("spam".into())),
+                "a".into()
+            ))
         );
         assert_eq!(
             t("/timeout a spamming"),
-            Some(Parsed::Run(ModAction::Timeout(600), "a".into()))
+            Some(Parsed::Run(
+                ModAction::Timeout(600, Some("spamming".into())),
+                "a".into()
+            ))
         );
         // past twitch's 14-day cap, zero, or too big to count: the limit is said, nothing is sent
         for len in ["99d", "15d", "0", "0m", "99999999999", "999999999d"] {
@@ -176,12 +203,18 @@ mod tests {
         }
         assert_eq!(
             t("/timeout a 14d"),
-            Some(Parsed::Run(ModAction::Timeout(14 * 86400), "a".into()))
+            Some(Parsed::Run(
+                ModAction::Timeout(14 * 86400, None),
+                "a".into()
+            ))
         );
         // a word with digits in it that is not a length is still the reason
         assert_eq!(
             t("/timeout a 2fast"),
-            Some(Parsed::Run(ModAction::Timeout(600), "a".into()))
+            Some(Parsed::Run(
+                ModAction::Timeout(600, Some("2fast".into())),
+                "a".into()
+            ))
         );
         assert!(matches!(t("/timeout"), Some(Parsed::Usage(_))));
     }
@@ -215,7 +248,40 @@ mod tests {
     fn verbs_are_case_insensitive() {
         assert_eq!(
             parse("/BAN x", none),
-            Some(Parsed::Run(ModAction::Ban, "x".into()))
+            Some(Parsed::Run(ModAction::Ban(None), "x".into()))
         );
+    }
+    #[test]
+    fn a_typed_reason_is_kept_whole_and_cut_where_the_server_cuts_it() {
+        let t = |l: &str| parse(l, none);
+        // spaces between words fold to one, the name and the length are not part of it
+        assert_eq!(
+            t("/ban @Troll   spamming   the   emote wall"),
+            Some(Parsed::Run(
+                ModAction::Ban(Some("spamming the emote wall".into())),
+                "troll".into()
+            ))
+        );
+        assert_eq!(
+            t("/timeout troll 10m links"),
+            Some(Parsed::Run(
+                ModAction::Timeout(600, Some("links".into())),
+                "troll".into()
+            ))
+        );
+        // a length alone is no reason; unban has none to carry
+        assert_eq!(
+            t("/timeout troll 10m"),
+            Some(Parsed::Run(ModAction::Timeout(600, None), "troll".into()))
+        );
+        assert_eq!(
+            t("/unban troll sorry"),
+            Some(Parsed::Run(ModAction::Unban, "troll".into()))
+        );
+        let long = "é".repeat(600);
+        let Some(Parsed::Run(ModAction::Ban(Some(r)), _)) = t(&format!("/ban troll {long}")) else {
+            panic!("a long reason still bans");
+        };
+        assert_eq!(r.chars().count(), 500);
     }
 }
