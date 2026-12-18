@@ -237,9 +237,11 @@ impl FbEmotes {
         self.inner.test_ready_emoji(fmt, key, img);
     }
 
-    /// wait (5s at most) for the emoji loader's answer on `key`.
+    /// wait for the emoji loader's answer on `key`: it returns the moment the answer lands. the ceiling is
+    /// only for a loader that died (a busy machine runs this test beside a thousand others and the
+    /// loader thread can wait a long time for a core; a short clock here went red without any fault).
     pub fn test_settle(&mut self, key: &str) -> Slot {
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
         loop {
             self.pump();
             let s = self.emoji(key);
