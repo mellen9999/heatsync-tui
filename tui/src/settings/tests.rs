@@ -240,6 +240,7 @@ fn a_saved_file_keeps_its_mode() {
         press(&mut a, KeyCode::Char('s'));
         go_to(&mut a, "zebra");
         press(&mut a, KeyCode::Enter);
+        crate::saver::flush();
         let mode = std::fs::metadata(&p).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
         std::fs::remove_dir_all(dir).ok();
