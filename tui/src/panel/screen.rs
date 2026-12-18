@@ -124,6 +124,12 @@ impl Screen {
         self.loading
     }
 
+    /// the id of the row under the cursor.
+    #[cfg(test)]
+    pub(crate) fn cursor_id(&self) -> Option<String> {
+        self.under().map(|r| r.id)
+    }
+
     pub(crate) fn busy(&mut self) {
         self.loading = true;
     }
@@ -133,11 +139,14 @@ impl Screen {
         self.loading = false;
         match got {
             Ok(l) => {
-                self.rows = l.rows;
-                if let Some(t) = l.tools {
-                    self.tools = t;
-                    self.rows = tool_rows(&t);
-                }
+                let rows = match l.tools {
+                    Some(t) => {
+                        self.tools = t;
+                        tool_rows(&t)
+                    }
+                    None => l.rows,
+                };
+                self.keeping(|s| s.rows = rows);
                 if let Some(n) = l.note {
                     self.notice = Some((false, n));
                 }
@@ -158,15 +167,26 @@ impl Screen {
     /// a message automod just held, shown at the top (one already shown stays as it is).
     pub(crate) fn hold(&mut self, row: Row) {
         if self.kind == Kind::Held && !self.rows.iter().any(|r| r.id == row.id) {
-            self.rows.insert(0, row);
-            self.cursor = self.cursor.saturating_add(1);
+            self.keeping(|s| s.rows.insert(0, row));
         }
     }
 
     /// a held message was settled (by anyone): it leaves the list.
     pub(crate) fn settle(&mut self, id: &str) {
-        self.rows.retain(|r| r.id != id);
-        self.clamp();
+        self.keeping(|s| s.rows.retain(|r| r.id != id));
+    }
+
+    /// change the rows, then put the cursor back on the message it was on, found by its id: the
+    /// cursor counts visible rows, so a row that came or went above it, or one a typed filter
+    /// hides, must not move what the next key acts on. a row that is gone leaves it where it was.
+    fn keeping(&mut self, change: impl FnOnce(&mut Screen)) {
+        let id = self.under().map(|r| r.id);
+        change(self);
+        let at = id.and_then(|id| self.visible().iter().position(|r| r.id == id));
+        match at {
+            Some(i) => self.cursor = i,
+            None => self.clamp(),
+        }
     }
 
     fn visible(&self) -> Vec<&Row> {

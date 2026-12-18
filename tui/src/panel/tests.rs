@@ -1150,3 +1150,95 @@ fn the_footer_says_what_enter_does_on_each_kind_of_row() {
     assert_eq!(enter(&mut a, "/blocked"), Some("panel.h_run"));
     assert_eq!(enter(&mut a, "/slow ["), Some("panel.h_box"));
 }
+
+fn held_row(id: &str, who: &str) -> heatsync_core::modpanel::lists::Row {
+    heatsync_core::modpanel::lists::Row {
+        id: id.into(),
+        text: format!("{who}: hello"),
+        meta: String::new(),
+    }
+}
+
+/// a held list on `room` already holding `rows`, the cursor on the row with id `on`.
+fn held_screen(rows: &[(&str, &str)], on: &str) -> screen::Screen {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use heatsync_core::modpanel::lists::Listing;
+    let mut s = screen::Screen::new(heatsync_core::modpanel::Screen::Held, "room".into());
+    s.set(Ok(Listing {
+        rows: rows.iter().map(|(id, who)| held_row(id, who)).collect(),
+        ..Listing::default()
+    }));
+    while s.cursor_id().as_deref() != Some(on) {
+        s.key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE), 5);
+    }
+    s
+}
+
+fn type_into_filter(s: &mut screen::Screen, text: &str) {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    for c in std::iter::once('/').chain(text.chars()) {
+        s.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE), 5);
+    }
+    s.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE), 5);
+}
+
+#[test]
+fn the_cursor_stays_on_its_message_when_another_mod_settles_a_row_above_it() {
+    let mut s = held_screen(&[("m1", "ann"), ("m2", "bob"), ("m3", "cat")], "m2");
+    s.settle("m1");
+    assert_eq!(s.cursor_id().as_deref(), Some("m2"));
+    // the row under the cursor itself is settled: the cursor stays in place on what is next
+    s.settle("m2");
+    assert_eq!(s.cursor_id().as_deref(), Some("m3"));
+}
+
+#[test]
+fn a_hold_that_lands_keeps_the_cursor_on_its_message_with_a_filter_typed_or_not() {
+    let mut s = held_screen(&[("m1", "ann"), ("m2", "bob")], "m2");
+    s.hold(held_row("m0", "dan"));
+    assert_eq!(s.cursor_id().as_deref(), Some("m2"), "no filter");
+    // a filter that hides the new row: the visible list did not change, the cursor must not move
+    let mut s = held_screen(&[("m1", "ann"), ("m2", "bob"), ("m3", "bob")], "m3");
+    type_into_filter(&mut s, "bob");
+    s.key(
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('j'),
+            crossterm::event::KeyModifiers::NONE,
+        ),
+        5,
+    );
+    assert_eq!(s.cursor_id().as_deref(), Some("m3"));
+    s.hold(held_row("m0", "dan"));
+    assert_eq!(
+        s.cursor_id().as_deref(),
+        Some("m3"),
+        "a hold the filter hides"
+    );
+    s.hold(held_row("m9", "bob"));
+    assert_eq!(
+        s.cursor_id().as_deref(),
+        Some("m3"),
+        "a hold the filter shows"
+    );
+    s.settle("m2");
+    assert_eq!(
+        s.cursor_id().as_deref(),
+        Some("m3"),
+        "a settle above, filtered"
+    );
+}
+
+#[test]
+fn a_refresh_keeps_the_cursor_on_its_message_too() {
+    use heatsync_core::modpanel::lists::Listing;
+    let mut s = held_screen(&[("m1", "ann"), ("m2", "bob"), ("m3", "cat")], "m2");
+    s.set(Ok(Listing {
+        rows: vec![
+            held_row("m0", "dan"),
+            held_row("m1", "ann"),
+            held_row("m2", "bob"),
+        ],
+        ..Listing::default()
+    }));
+    assert_eq!(s.cursor_id().as_deref(), Some("m2"));
+}
