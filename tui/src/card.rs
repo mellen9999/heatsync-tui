@@ -24,6 +24,8 @@ const RECENT: usize = 6;
 pub(crate) struct Info {
     /// false = no heatsync account behind this name.
     pub(crate) registered: bool,
+    /// their heatsync user id, when a real account (the id notes hang off).
+    pub(crate) profile_id: Option<String>,
     pub(crate) rows: Vec<(&'static str, String)>,
 }
 
@@ -50,6 +52,8 @@ pub(crate) struct Card {
     /// the room their line was said in: where a mod key on the card acts (none = this tab's own).
     pub(crate) room: Option<(Platform, String)>,
     pub(crate) load: Load,
+    /// your private note on them (`/note`).
+    pub(crate) note: Option<String>,
     /// what they set on pronoundb (twitch only), once known.
     pub(crate) pronouns: Option<Box<str>>,
     /// the mode the card came from, and goes back to.
@@ -234,6 +238,10 @@ pub(crate) fn parse(v: &Value, now: i64) -> Info {
     }
     Info {
         registered: real.is_some(),
+        profile_id: real
+            .and_then(|p| text(p, "/id"))
+            .filter(|id| heatsync_core::notes::server_id(id))
+            .map(str::to_string),
         rows,
     }
 }
@@ -404,6 +412,7 @@ pub(crate) fn open_named_with(
         badges: seen.map(|m| m.badges.clone()).unwrap_or_default(),
         recent: recent(ch, platform, &user),
         load: Load::Asking,
+        note: Some(app.notes.text(platform, &user).to_string()).filter(|t| !t.is_empty()),
         pronouns: None,
         back: app.mode,
         rx: start(platform, user.clone(), room, uid),
@@ -446,6 +455,7 @@ pub(crate) fn open_with(
         badges: m.badges.clone(),
         recent: recent(ch, platform, &user),
         load: Load::Asking,
+        note: Some(app.notes.text(platform, &user).to_string()).filter(|t| !t.is_empty()),
         pronouns: None,
         back: app.mode,
         rx: start(platform, user.clone(), room, uid),
@@ -458,13 +468,21 @@ pub(crate) fn open_with(
 
 /// merge a finished ask.
 pub(crate) fn pump(app: &mut App) {
+    let mut answered = false;
     if let Some(c) = &mut app.card {
         while let Ok(got) = c.rx.try_recv() {
             match got {
-                Got::Info(i) => c.load = i.map_or(Load::Failed, Load::Got),
+                Got::Info(i) => {
+                    c.load = i.map_or(Load::Failed, Load::Got);
+                    answered = true;
+                }
                 Got::Pronouns(p) => c.pronouns = p,
             }
         }
+    }
+    // a person with a heatsync account has a note on the account too: ask for it
+    if let Some(c) = app.card.as_ref().filter(|_| answered) {
+        crate::notes::card_answered(app, c.platform, &c.user);
     }
 }
 
@@ -506,6 +524,7 @@ fn label(key: &str) -> &'static str {
         "they" => tr("card.row_they"),
         "ch_follow" => tr("card.row_ch_follow"),
         "seen" => tr("card.row_seen"),
+        "note" => tr("card.row_note"),
         _ => "",
     }
 }
@@ -550,6 +569,18 @@ pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
                 fact(k, v.clone());
             }
         }
+    }
+    if let Some(n) = &c.note {
+        let cut: String = n.chars().take(w.saturating_sub(12)).collect();
+        let more = if cut.chars().count() < n.chars().count() {
+            "…"
+        } else {
+            ""
+        };
+        out.push(Line::from(vec![
+            Span::styled(format!(" {:<11}", label("note")), palette::DIM),
+            Span::styled(format!("{cut}{more}"), palette::TEXT),
+        ]));
     }
     if !c.recent.is_empty() {
         out.push(Line::raw(""));

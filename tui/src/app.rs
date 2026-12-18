@@ -162,6 +162,8 @@ pub(crate) struct App {
     pub(crate) filters: heatsync_core::filter::Filters,
     /// the people you muted or blocked (`~/.config/heatsync/filters`).
     pub(crate) people: heatsync_core::people::People,
+    /// the private notes on people (`~/.config/heatsync/notes`).
+    pub(crate) notes: heatsync_core::notes::Notes,
     /// what the account-sync threads say (mutes filed or read).
     pub(crate) sync: crate::mutesync::Pipe,
     /// the word rules (hide / highlight a phrase), kept in the same file.

@@ -210,6 +210,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::rulecmd::run(app, c);
             return Flow::Continue;
         }
+        slash::Cmd::Note(c) => {
+            app.line.accept();
+            crate::notes::run(app, c);
+            return Flow::Continue;
+        }
         slash::Cmd::UsageFor(u) => {
             app.status = Some(u);
             return Flow::Continue;

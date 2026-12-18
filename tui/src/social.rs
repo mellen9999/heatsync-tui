@@ -71,6 +71,19 @@ pub(crate) enum Msg {
         platform: Platform,
         channel: String,
     },
+    /// the account's note on a person with a heatsync account (empty = it has none).
+    NoteFrom {
+        platform: Platform,
+        login: String,
+        pid: String,
+        text: String,
+    },
+    /// the account holds this note now.
+    NoteAcked {
+        platform: Platform,
+        login: String,
+        text: String,
+    },
     /// a line for the status bar (a send's outcome, or why a load failed).
     Say(String),
 }

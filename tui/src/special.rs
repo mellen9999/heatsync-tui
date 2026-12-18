@@ -962,6 +962,7 @@ pub(crate) mod tests {
             tab_counter: Default::default(),
             filters: Default::default(),
             people: Default::default(),
+            notes: Default::default(),
             rules: Default::default(),
             sync: crate::mutesync::pipe(),
             personal: Default::default(),

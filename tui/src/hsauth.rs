@@ -654,6 +654,28 @@ impl Client {
         }
     }
 
+    /// the note the account keeps on a heatsync user (`/api/cli/user-notes/:id`, account scope); none = "".
+    pub fn user_note(&self, id: &str) -> Result<String, String> {
+        let path = format!("/api/cli/user-notes/{}", crate::http::urlencode(id));
+        match self.call("GET", &path, None)? {
+            (200, v) => Ok(v
+                .get("note")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string()),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
+    /// keep a note on a heatsync user on the account; an empty text takes it away there.
+    pub fn put_user_note(&self, id: &str, text: &str) -> Result<(), String> {
+        let path = format!("/api/cli/user-notes/{}", crate::http::urlencode(id));
+        match self.call("PUT", &path, Some(json!({ "note": text })))? {
+            (st, _) if (200..300).contains(&st) => Ok(()),
+            (st, v) => Err(explain(st, &v, &self.base)),
+        }
+    }
+
     /// the account's no-pings list (`/api/cli/ping-ignores`). a server that does not have it yet has none:
     /// that is an empty list, never an error.
     pub fn nopings(&self) -> Result<Vec<String>, String> {

@@ -98,6 +98,8 @@ pub enum Cmd {
     Usage(&'static str),
     /// `/rule ...` — the word rules.
     Rule(RuleCmd),
+    /// `/note <user> [text]` and `/delnote <user>` — a private note on a person.
+    Note(NoteCmd),
     /// the same, with the command named in it.
     UsageFor(String),
 }
@@ -121,6 +123,14 @@ pub enum RuleCmd {
     Del(String),
     Enable(String, bool),
     Shift(String, bool),
+}
+
+/// a private note on a person: the name as typed (`bob`, `kick:bob`), then the text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NoteCmd {
+    /// no text takes the note away.
+    Set(String, String),
+    Del(String),
 }
 
 /// `/rule` and what follows it.
@@ -357,6 +367,17 @@ pub fn parse(input: &str) -> Cmd {
         },
         "blockedemotes" => Cmd::BlockedEmotes,
         "rule" => rule(arg),
+        "note" | "delnote" => {
+            let (first, tail) = arg
+                .map(|a| a.split_once(char::is_whitespace).unwrap_or((a, "")))
+                .unwrap_or(("", ""));
+            match (spec.name == "note", first.is_empty()) {
+                (true, true) => Cmd::Usage(crate::i18n::tr("slash.usage_note")),
+                (false, true) => Cmd::Usage(crate::i18n::tr("slash.usage_delnote")),
+                (true, _) => Cmd::Note(NoteCmd::Set(first.into(), tail.trim().into())),
+                _ => Cmd::Note(NoteCmd::Del(first.into())),
+            }
+        }
         "mute" | "unmute" | "block" | "unblock" | "hide" | "unhide" | "mutes" | "blocks"
         | "nopings" | "pings" => people(spec.name, arg),
         "emote" => emote_op(arg),
@@ -494,6 +515,22 @@ mod tests {
         ] {
             assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
         }
+    }
+
+    #[test]
+    fn note_and_delnote_take_a_name_and_the_rest_is_the_text() {
+        use super::NoteCmd::{Del, Set};
+        assert_eq!(
+            parse("/note bob  likes cats "),
+            Cmd::Note(Set("bob".into(), "likes cats".into()))
+        );
+        assert_eq!(
+            parse("/note kick:bob"),
+            Cmd::Note(Set("kick:bob".into(), String::new()))
+        );
+        assert_eq!(parse("/delnote Bob x"), Cmd::Note(Del("Bob".into())));
+        assert!(matches!(parse("/note"), Cmd::Usage(_)));
+        assert!(matches!(parse("/delnote"), Cmd::Usage(_)));
     }
 
     #[test]

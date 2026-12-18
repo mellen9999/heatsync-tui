@@ -54,6 +54,7 @@ pub mod modlog;
 pub mod modpanel;
 pub mod namebook;
 pub mod namecolor;
+pub mod notes;
 pub mod notice;
 pub mod only;
 pub mod paint;

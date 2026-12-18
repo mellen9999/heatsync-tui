@@ -378,6 +378,17 @@ pub(crate) fn drain(app: &mut App) {
             Msg::LocalFollow { id, name } => {
                 app.status = Some(crate::localfollow::follow(app, &id, &name));
             }
+            Msg::NoteFrom {
+                platform,
+                login,
+                pid,
+                text,
+            } => crate::notes::from_account(app, platform, &login, &pid, &text),
+            Msg::NoteAcked {
+                platform,
+                login,
+                text,
+            } => crate::notes::acked(app, platform, &login, &text),
             Msg::LocalMoved(gone) => crate::localfollow::moved(app, gone),
             Msg::HiddenMoved(gone) => crate::eventhide::moved(app, gone),
             Msg::EventsHidden { platform, channel } => {

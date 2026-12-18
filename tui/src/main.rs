@@ -78,6 +78,7 @@ mod modtab;
 mod mouse;
 mod mutesync;
 mod net;
+mod notes;
 mod notices;
 mod openchan;
 mod openurl;
@@ -460,6 +461,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             tab_counter: Default::default(),
             filters: Default::default(),
             people: Default::default(),
+            notes: Default::default(),
             rules: Default::default(),
             sync: mutesync::pipe(),
             personal: personal::Hub::new(cfg.personal_emotes),
@@ -534,6 +536,9 @@ fn chat(args: &[String]) -> io::Result<()> {
             people::load()
         },
     );
+    if !mock_mode {
+        app.notes = notes::load();
+    }
     if mock_scene {
         filters::refilter(&mut app);
     }
@@ -801,6 +806,7 @@ fn build_live(
         tab_counter: Default::default(),
         filters: Default::default(),
         people: Default::default(),
+        notes: Default::default(),
         rules: Default::default(),
         sync: mutesync::pipe(),
         personal: personal::Hub::new(personal),
