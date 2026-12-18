@@ -27,6 +27,59 @@ pub struct Row {
     pub line: SpecialLine,
 }
 
+/// how far back one conversation has been read: not at all yet, as far as the cursor it was answered with
+/// (the next page older starts there), or to its first message.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Next {
+    Unloaded,
+    More(String),
+    Done,
+}
+
+/// one conversation and how much of it is held (the whispers tab loads more of it when asked).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Page {
+    pub who: Contact,
+    pub next: Next,
+}
+
+/// the cursor a thread page was answered with, for asking the page older than it. only what a cursor is made
+/// of (base64, short) goes back out: it goes into an address.
+pub fn next_cursor(v: &Value) -> Option<String> {
+    v.get("nextCursor")
+        .and_then(Value::as_str)
+        .filter(|c| {
+            !c.is_empty()
+                && c.len() <= 256
+                && c.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+        })
+        .map(str::to_string)
+}
+
+/// a cursor as an address carries it: base64's `+`, `/` and `=` written out.
+pub fn cursor_param(c: &str) -> String {
+    c.replace('+', "%2B")
+        .replace('/', "%2F")
+        .replace('=', "%3D")
+}
+
+/// the pages to ask for next, at most `n`: conversations not read at all first (newest first, as listed), then
+/// the ones with older messages left. a finished conversation is never asked.
+pub fn pages_to_ask(pages: &[Page], n: usize) -> Vec<usize> {
+    let pick = |want: fn(&Next) -> bool| {
+        pages
+            .iter()
+            .enumerate()
+            .filter(move |(_, p)| want(&p.next))
+            .map(|(i, _)| i)
+    };
+    pick(|n| matches!(n, Next::Unloaded))
+        .chain(pick(|n| matches!(n, Next::More(_))))
+        .take(n)
+        .collect()
+}
+
 /// one server-side mention-rule hit.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hit {
@@ -501,6 +554,51 @@ mod tests {
             whisper_body("42", "hi"),
             json!({"to_user_id": "42", "message": "hi"})
         );
+    }
+
+    fn page(id: &str, next: Next) -> Page {
+        Page {
+            who: Contact {
+                name: id.into(),
+                login: id.into(),
+                id: id.into(),
+                dm: false,
+            },
+            next,
+        }
+    }
+
+    #[test]
+    fn the_next_page_is_asked_by_its_cursor_and_only_a_plain_cursor_is_taken() {
+        let c = "eyJ0cyI6IjIwMjYtMTItMTciLCJpZCI6N30=";
+        assert_eq!(next_cursor(&json!({"nextCursor": c})), Some(c.to_string()));
+        assert_eq!(cursor_param("a+b/c=="), "a%2Bb%2Fc%3D%3D");
+        for bad in [
+            json!({}),
+            json!({"nextCursor": null}),
+            json!({"nextCursor": ""}),
+            json!({"nextCursor": "a&limit=500"}),
+            json!({"nextCursor": "a b"}),
+            json!({"nextCursor": "x".repeat(300)}),
+            json!({"nextCursor": 7}),
+        ] {
+            assert_eq!(next_cursor(&bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn older_asks_the_unread_conversations_first_then_the_ones_with_more_and_never_a_finished_one()
+    {
+        let pages = [
+            page("a", Next::More("c1".into())),
+            page("b", Next::Done),
+            page("c", Next::Unloaded),
+            page("d", Next::More("c2".into())),
+            page("e", Next::Unloaded),
+        ];
+        assert_eq!(pages_to_ask(&pages, 8), [2, 4, 0, 3]);
+        assert_eq!(pages_to_ask(&pages, 3), [2, 4, 0]);
+        assert!(pages_to_ask(&[page("b", Next::Done)], 8).is_empty());
     }
 
     #[test]

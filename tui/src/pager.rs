@@ -67,6 +67,20 @@ pub(crate) fn read_rule(width: u16) -> crate::layout::RowPlan {
     }
 }
 
+/// the view is at the oldest line held (or everything held fits the pane): going further back has nothing
+/// more to show unless the tab can load older lines.
+pub(crate) fn at_top(app: &App) -> bool {
+    let fit = app.page_fit.get().max(2) as i64;
+    let Some(ch) = app.channels.get(app.focus) else {
+        return false;
+    };
+    let len = ch.messages.len() as i64;
+    let floor = (fit - 1).min(len - 1);
+    ch.view
+        .and_then(|a| scroll::index_of(ch.seq, ch.messages.len(), a))
+        .map_or(len <= fit, |i| i as i64 <= floor)
+}
+
 /// move the focused tab's view. a view that reaches the newest line is live again.
 pub(crate) fn go(app: &mut App, step: Step) {
     let fit = app.page_fit.get().max(2) as i64;

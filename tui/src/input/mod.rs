@@ -247,6 +247,16 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
 /// move the focused tab's view by `step` (a page, half a page, the top, live).
 fn scrollback(app: &mut App, step: Step) -> Flow {
     crate::pager::go(app, step);
+    // past the oldest whisper held: ask for older ones
+    if matches!(step, Step::Top | Step::Page(..=-1) | Step::Half(..=-1))
+        && app
+            .channels
+            .get(app.focus)
+            .is_some_and(|c| c.kind == heatsync_core::TabKind::Whispers)
+        && crate::pager::at_top(app)
+    {
+        crate::talk::older(app);
+    }
     Flow::Continue
 }
 

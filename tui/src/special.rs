@@ -32,6 +32,10 @@ const FEED_BACKLOG: usize = 30;
 
 pub(crate) struct State {
     pub(crate) log: mentions::Log,
+    /// how far back each whispers / dm conversation is read; `None` until the history has loaded.
+    pub(crate) pages: Option<Vec<heatsync_core::social::Page>>,
+    /// older whispers are being asked for.
+    pub(crate) older_busy: bool,
     /// the tabs saved on the account, read here (`account_tabs`, `/mytabs`).
     pub(crate) tabs: crate::accounttabs::State,
     /// the mod log tab's actions this run (never persisted).
@@ -98,6 +102,8 @@ impl State {
         let (social_tx, social_rx) = channel();
         State {
             log,
+            pages: None,
+            older_busy: false,
             tabs: Default::default(),
             modlog: Default::default(),
             follow: FollowLog::default(),
