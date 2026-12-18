@@ -557,7 +557,11 @@ mod send_tests {
 
         // other tests save their own history into the same test folder while this one runs, so the
         // file is read for this test's own line, never for whether it exists
-        let holds = |w: &str| std::fs::read_to_string(&hist).is_ok_and(|t| t.contains(w));
+        // (and saves are written by their own thread: read once it has written what it was given)
+        let holds = |w: &str| {
+            crate::saver::flush();
+            std::fs::read_to_string(&hist).is_ok_and(|t| t.contains(w))
+        };
         let mut mock = crate::special::tests::app();
         assert!(matches!(mock.feed, Feed::Mock(_)));
         // the line a live app keeps, below; no other test types it
