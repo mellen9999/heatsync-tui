@@ -56,6 +56,14 @@ pub enum Cmd {
     Follow(String),
     /// `/unfollow <user>` — stop.
     Unfollow(String),
+    /// `/report <post> <reason> [details]` — report a feed post.
+    Report {
+        id: String,
+        reason: &'static str,
+        details: String,
+    },
+    /// `/react <post> <emote>` — react to a feed post with one of your emotes (again takes it back).
+    React(String, String),
     /// `/op <text>` — post to the heatsync feed.
     Op(String),
     /// `/re <text>` — reply to the last OP you posted.
@@ -317,6 +325,28 @@ pub fn parse(input: &str) -> Cmd {
                 _ => Cmd::Unfollow(who.into()),
             }
         }
+        "report" => {
+            let mut w = arg.unwrap_or_default().splitn(3, char::is_whitespace);
+            let id = w.next().unwrap_or_default();
+            let reason = w.next().and_then(crate::feedact::reason);
+            match reason {
+                Some(reason) if crate::feedact::post_id(id) => Cmd::Report {
+                    id: id.into(),
+                    reason,
+                    details: w.next().unwrap_or_default().trim().into(),
+                },
+                _ => Cmd::Usage(crate::i18n::tr("slash.usage_report")),
+            }
+        }
+        "react" => {
+            let mut w = arg.unwrap_or_default().split_whitespace();
+            match (w.next(), w.next(), w.next()) {
+                (Some(id), Some(emote), None) if crate::feedact::post_id(id) => {
+                    Cmd::React(id.into(), emote.into())
+                }
+                _ => Cmd::Usage(crate::i18n::tr("slash.usage_react")),
+            }
+        }
         "blockemote" => match arg {
             Some(a) => Cmd::BlockEmote(a.to_string()),
             None => Cmd::Usage(crate::i18n::tr("slash.usage_block")),
@@ -428,6 +458,42 @@ mod tests {
         assert_eq!(parse("/u bob"), Cmd::User("bob".into()));
         assert!(matches!(parse("/user"), Cmd::Usage(_)));
         assert!(matches!(parse("/user two words"), Cmd::Usage(_)));
+    }
+
+    #[test]
+    fn report_and_react_name_a_feed_post_first() {
+        assert_eq!(
+            parse("/report k3x spam"),
+            Cmd::Report {
+                id: "k3x".into(),
+                reason: "spam",
+                details: String::new()
+            }
+        );
+        assert_eq!(
+            parse("/report k3x Harassment he keeps  doing it"),
+            Cmd::Report {
+                id: "k3x".into(),
+                reason: "harassment",
+                details: "he keeps  doing it".into()
+            }
+        );
+        assert_eq!(
+            parse("/react k3x Pog"),
+            Cmd::React("k3x".into(), "Pog".into())
+        );
+        for bad in [
+            "/report",
+            "/report k3x",
+            "/report k3x rude",
+            "/report a/b spam",
+            "/react",
+            "/react k3x",
+            "/react k3x a b",
+            "/react a/b Pog",
+        ] {
+            assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
+        }
     }
 
     #[test]

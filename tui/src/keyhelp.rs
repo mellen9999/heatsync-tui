@@ -36,6 +36,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v h", "keys.hide_events"),
     ("v e", "keys.emote_menu"),
     ("v p", "keys.paint"),
+    ("v + s S R !", "keys.feedact"),
     ("enter", "keys.enter"),
     ("T", "keys.tabbar"),
     ("#", "keys.tabnum"),
@@ -236,6 +237,11 @@ mod tests {
                                 heatsync_core::i18n::trf("paintoff.hidden", &[("name", "bob")])
                                     .as_str(),
                             )
+                    }
+                    // a chat line is not a feed post: these say so and send nothing
+                    "+" | "!" => {
+                        in_the_cursor(part.chars().next().unwrap()).1.as_deref()
+                            == Some(tr("feedact.only_feed"))
                     }
                     "pgup" => include_str!("./input/mod.rs").contains("KeyCode::PageUp =>"),
                     "pgdn" => include_str!("./input/mod.rs").contains("KeyCode::PageDown =>"),

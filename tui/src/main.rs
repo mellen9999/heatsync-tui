@@ -42,6 +42,7 @@ mod eventhide;
 #[cfg(all(test, target_os = "linux"))]
 mod fbemoji_tests;
 mod feed;
+mod feedact;
 mod fill;
 #[cfg(test)]
 mod filltests;

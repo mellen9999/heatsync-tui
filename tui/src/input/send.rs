@@ -82,6 +82,20 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::follow::by_name(app, &who, false);
             return Flow::Continue;
         }
+        slash::Cmd::Report {
+            id,
+            reason,
+            details,
+        } => {
+            app.line.accept();
+            crate::feedact::report(app, id, reason, details);
+            return Flow::Continue;
+        }
+        slash::Cmd::React(id, emote) => {
+            app.line.accept();
+            crate::feedact::react(app, id, emote);
+            return Flow::Continue;
+        }
         slash::Cmd::Op(t) => {
             if talk::post(app, &t, None) {
                 app.line.accept();

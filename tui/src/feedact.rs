@@ -1,0 +1,399 @@
+//! what a heatsync feed post answers to from the message cursor: `+` upvotes it (again takes the vote
+//! back), `s` saves it and `S` unsaves, `R` and `!` start `/react` and `/report` with the post's id in
+//! the box. only a feed post has these: a chat line says so and nothing is sent. every one goes over the
+//! heatsync login on its own thread, and its answer is one line for the status bar. a missing permission
+//! says how to get it (never logs out); only a dead login does.
+
+use heatsync_core::feedact as fa;
+use heatsync_core::i18n::{tr, trf};
+use heatsync_core::TabKind;
+use serde_json::Value;
+
+use crate::app::App;
+use crate::hsauth::Client;
+use crate::social::{fail, Msg};
+use crate::talk;
+
+impl Client {
+    /// one call; a 200 answer, or the words for why not. `chat` = the route needs the chat permission,
+    /// otherwise the account one (the saved list is the person's own).
+    fn act(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        chat: bool,
+    ) -> Result<Value, String> {
+        match self.call(method, path, body)? {
+            (200, v) => Ok(v),
+            (st, v) => Err(fail(self.base(), st, &v, chat)),
+        }
+    }
+}
+
+/// the feed post under the cursor, by the id the routes take; a chat line (or none) says so.
+fn post(app: &mut App) -> Option<String> {
+    let on_feed = app
+        .channels
+        .get(app.focus)
+        .is_some_and(|c| c.kind == TabKind::Feed);
+    let id = crate::input::cursor_line(app)
+        .filter(|m| m.note.is_none())
+        .and_then(|m| m.id.clone())
+        .filter(|id| on_feed && fa::post_id(id));
+    if id.is_none() {
+        app.status = Some(tr("feedact.only_feed").into());
+    }
+    id
+}
+
+/// run `f` on the login's own thread; no login says how to get one.
+fn run<F>(app: &mut App, f: F)
+where
+    F: FnOnce(&Client) -> String + Send + 'static,
+{
+    match talk::client(app) {
+        Some(c) => talk::spawn(app, c, move |c| Msg::Say(f(c))),
+        None => app.status = Some(tr("input.talk_no_login").into()),
+    }
+}
+
+/// `+`: upvote the post (the route toggles: a second press takes the vote back).
+pub(crate) fn vote(app: &mut App) {
+    let Some(id) = post(app) else { return };
+    run(app, move |c| {
+        match c.act("POST", &fa::vote_path(&id), Some(fa::vote_body()), true) {
+            Ok(v) => tr(if fa::voted(&v) {
+                "feedact.voted"
+            } else {
+                "feedact.unvoted"
+            })
+            .into(),
+            Err(e) => e,
+        }
+    });
+}
+
+/// `s` / `S`: save the post to your saved list, or take it off.
+pub(crate) fn save(app: &mut App, on: bool) {
+    let Some(id) = post(app) else { return };
+    run(app, move |c| {
+        let method = if on { "POST" } else { "DELETE" };
+        match c.act(method, &fa::bookmark_path(&id), None, false) {
+            Ok(v) => tr(if fa::saved(&v) {
+                "feedact.saved"
+            } else {
+                "feedact.unsaved"
+            })
+            .into(),
+            Err(e) => e,
+        }
+    });
+}
+
+/// `!` / `R`: the command with the post's id in the box, and what is left to type said in the status.
+pub(crate) fn start(app: &mut App, report: bool) {
+    let Some(id) = post(app) else { return };
+    let (cmd, help) = if report {
+        ("report", "slash.usage_report")
+    } else {
+        ("react", "slash.usage_react")
+    };
+    crate::input::prefill(app, &format!("/{cmd} {id} "));
+    app.status = Some(tr(help).into());
+}
+
+/// `/report <post> <reason> [details]`.
+pub(crate) fn report(app: &mut App, id: String, reason: &'static str, details: String) {
+    run(app, move |c| {
+        let body = fa::report_body(&id, reason, &details);
+        match c.act("POST", fa::REPORT_PATH, Some(body), true) {
+            Ok(v) if fa::already_reported(&v) => tr("feedact.reported_again").into(),
+            Ok(_) => tr("feedact.reported").into(),
+            Err(e) => e,
+        }
+    });
+}
+
+/// `/react <post> <emote>`: react with one of your own emotes; the route says it was already there
+/// and the reaction is taken back, the way the site's own button works.
+pub(crate) fn react(app: &mut App, id: String, emote: String) {
+    run(app, move |c| {
+        let rows = match c.emote_call("GET", "/api/cli/emotes", None) {
+            Ok(v) => v,
+            Err(r) => return r.words,
+        };
+        let Some(eid) = fa::inventory_emote_id(&rows, &emote) else {
+            return trf("feedact.no_emote", &[("emote", &emote)]);
+        };
+        let said = |key: &str| trf(key, &[("emote", &emote)]);
+        match c.act(
+            "POST",
+            &fa::react_path(&id),
+            Some(fa::react_body(eid)),
+            true,
+        ) {
+            Ok(v) if fa::reaction_added(&v) => said("feedact.reacted"),
+            Ok(_) => match c.act("DELETE", &fa::unreact_path(&id, eid), None, true) {
+                Ok(_) => said("feedact.unreacted"),
+                Err(e) => e,
+            },
+            Err(e) => e,
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::{Feed, InputMode};
+    use crate::hsauth::testkit::{client, Fake};
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    use heatsync_core::{scroll, Message, Platform};
+    use serde_json::json;
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    /// one row under the cursor, on a feed tab (`feed`) or a chat tab, with `hs` as its login.
+    fn on_a_post(f: &Arc<Fake>, feed: bool) -> App {
+        let mut a = crate::special::tests::app();
+        a.feed = Feed::Live {
+            rx: std::sync::mpsc::channel().1,
+            start: Instant::now(),
+            connected: true,
+        };
+        a.hs = Some(client(f));
+        if feed {
+            a.channels[0].kind = TabKind::Feed;
+        }
+        a.channels[0].record(
+            Message {
+                platform: Platform::Twitch,
+                user: "amy".into(),
+                text: "a post".into(),
+                color: None,
+                badges: Vec::new(),
+                id: Some("k3x9".into()),
+                gone: None,
+                reply_to: None,
+                note: None,
+                extra: Default::default(),
+                emotes: None,
+                tags: Vec::new(),
+                heat: 0.0,
+                uid: None,
+            },
+            0,
+        );
+        a.focus = 0;
+        a.mode = InputMode::Cursor;
+        a.cursor = scroll::abs_of(a.channels[0].seq, 1, 0);
+        a
+    }
+
+    fn press(a: &mut App, c: char) {
+        let mods = if c.is_uppercase() || c == '+' || c == '!' {
+            KeyModifiers::SHIFT
+        } else {
+            KeyModifiers::NONE
+        };
+        crate::input::handle_key(a, KeyEvent::new(KeyCode::Char(c), mods));
+    }
+
+    /// the call's answer through the app's own drain, and what the status bar says.
+    fn said(a: &mut App) -> String {
+        let m = a
+            .special
+            .social_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the call answered");
+        a.special.social_tx.send(m).unwrap();
+        talk::drain(a);
+        a.status.clone().unwrap_or_default()
+    }
+
+    fn seen(f: &Arc<Fake>) -> Vec<(String, String, Option<Value>)> {
+        f.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|s| (s.0.clone(), s.1.replace("https://h.test", ""), s.3.clone()))
+            .collect()
+    }
+
+    fn ok(v: Value) -> Result<(u16, Value), String> {
+        Ok((200, v))
+    }
+
+    #[test]
+    fn plus_upvotes_the_post_and_again_takes_the_vote_back() {
+        let f = Fake::new(vec![
+            ok(json!({"success": true, "action": "added", "upvotes": 4})),
+            ok(json!({"success": true, "action": "removed", "upvotes": 3})),
+        ]);
+        let mut a = on_a_post(&f, true);
+        press(&mut a, '+');
+        assert_eq!(said(&mut a), tr("feedact.voted"));
+        press(&mut a, '+');
+        assert_eq!(said(&mut a), tr("feedact.unvoted"));
+        let s = seen(&f);
+        assert_eq!(s.len(), 2);
+        for c in &s {
+            assert_eq!(c.0, "POST");
+            assert_eq!(c.1, "/api/cli/messages/k3x9/vote");
+            assert_eq!(c.2, Some(json!({"vote_type": 1})));
+        }
+    }
+
+    #[test]
+    fn s_saves_and_capital_s_unsaves_under_the_account_permission() {
+        let f = Fake::new(vec![
+            ok(json!({"success": true, "bookmarked": true, "total_bookmarks": 1})),
+            ok(json!({"success": true, "bookmarked": false, "total_bookmarks": 0})),
+        ]);
+        let mut a = on_a_post(&f, true);
+        press(&mut a, 's');
+        assert_eq!(said(&mut a), tr("feedact.saved"));
+        press(&mut a, 'S');
+        assert_eq!(said(&mut a), tr("feedact.unsaved"));
+        let s = seen(&f);
+        assert_eq!(
+            (s[0].0.as_str(), s[0].1.as_str(), s[0].2.as_ref()),
+            ("POST", "/api/cli/bookmarks/k3x9", None)
+        );
+        assert_eq!(
+            (s[1].0.as_str(), s[1].1.as_str(), s[1].2.as_ref()),
+            ("DELETE", "/api/cli/bookmarks/k3x9", None)
+        );
+    }
+
+    #[test]
+    fn a_report_sends_the_reason_and_details_and_says_when_it_was_already_filed() {
+        let f = Fake::new(vec![
+            ok(json!({"success": true})),
+            ok(json!({"success": true, "message": "Already reported"})),
+        ]);
+        let mut a = on_a_post(&f, true);
+        report(&mut a, "k3x9".into(), "harassment", "keeps at it".into());
+        assert_eq!(said(&mut a), tr("feedact.reported"));
+        report(&mut a, "k3x9".into(), "spam", String::new());
+        assert_eq!(said(&mut a), tr("feedact.reported_again"));
+        let s = seen(&f);
+        assert_eq!(s[0].1, "/api/cli/report");
+        assert_eq!(
+            s[0].2,
+            Some(json!({"content_id": "k3x9", "content_type": "message",
+                "reason": "harassment", "details": "keeps at it"}))
+        );
+        assert_eq!(s[1].2.as_ref().unwrap().get("details"), None);
+    }
+
+    #[test]
+    fn a_reaction_names_the_emote_by_its_id_and_a_second_one_takes_it_back() {
+        let mine = || ok(json!({"emotes": [{"custom_name": "Pog", "emote_id": 12}]}));
+        let f = Fake::new(vec![
+            mine(),
+            ok(json!({"success": true, "added": true, "message_id": "k3x9", "emote_id": 12})),
+            mine(),
+            ok(json!({"success": true, "added": false, "message_id": "k3x9", "emote_id": 12})),
+            ok(json!({"success": true, "message_id": "k3x9", "emote_id": 12})),
+        ]);
+        let mut a = on_a_post(&f, true);
+        react(&mut a, "k3x9".into(), "Pog".into());
+        assert_eq!(said(&mut a), trf("feedact.reacted", &[("emote", "Pog")]));
+        react(&mut a, "k3x9".into(), "Pog".into());
+        assert_eq!(said(&mut a), trf("feedact.unreacted", &[("emote", "Pog")]));
+        let s = seen(&f);
+        assert_eq!(s[1].2, Some(json!({"emote_id": 12})));
+        assert_eq!(s[1].1, "/api/cli/messages/k3x9/react");
+        assert_eq!(
+            (s[4].0.as_str(), s[4].1.as_str()),
+            ("DELETE", "/api/cli/messages/k3x9/react/12")
+        );
+    }
+
+    #[test]
+    fn an_emote_you_do_not_have_reacts_with_nothing() {
+        let f = Fake::new(vec![ok(json!({"emotes": [{"custom_name": "Pog"}]}))]);
+        let mut a = on_a_post(&f, true);
+        react(&mut a, "k3x9".into(), "Pog".into());
+        assert_eq!(said(&mut a), trf("feedact.no_emote", &[("emote", "Pog")]));
+        react(&mut a, "k3x9".into(), "Gone".into());
+        assert_eq!(seen(&f).len(), 1, "only the list was asked");
+    }
+
+    #[test]
+    fn a_chat_line_is_not_a_feed_post_and_nothing_is_sent() {
+        let f = Fake::new(vec![]);
+        let mut a = on_a_post(&f, false);
+        for c in ['+', 's', 'S', 'R', '!'] {
+            a.status = None;
+            press(&mut a, c);
+            assert_eq!(a.status.as_deref(), Some(tr("feedact.only_feed")), "{c}");
+        }
+        assert!(seen(&f).is_empty());
+    }
+
+    #[test]
+    fn no_login_says_how_to_get_one() {
+        let f = Fake::new(vec![]);
+        let mut a = on_a_post(&f, true);
+        a.hs = None;
+        press(&mut a, '+');
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+    }
+
+    #[test]
+    fn bang_and_capital_r_start_the_command_with_the_posts_id() {
+        let f = Fake::new(vec![]);
+        let mut a = on_a_post(&f, true);
+        press(&mut a, '!');
+        assert_eq!(a.line.text(), "/report k3x9 ");
+        assert_eq!(a.mode, InputMode::Insert);
+        assert_eq!(a.status.as_deref(), Some(tr("slash.usage_report")));
+        let mut a = on_a_post(&f, true);
+        press(&mut a, 'R');
+        assert_eq!(a.line.text(), "/react k3x9 ");
+        assert_eq!(a.status.as_deref(), Some(tr("slash.usage_react")));
+    }
+
+    #[test]
+    fn a_refusal_says_what_to_do_and_only_a_dead_login_ends_it() {
+        let case = |status: u16, body: Value| {
+            let f = Fake::new(vec![Ok((status, body))]);
+            let mut a = on_a_post(&f, true);
+            press(&mut a, '+');
+            let said = said(&mut a);
+            assert!(a.hs.is_some(), "a refusal never ends the login");
+            said
+        };
+        let s = case(
+            403,
+            json!({"error": "no", "error_code": "scope_missing", "scope": "chat"}),
+        );
+        assert_eq!(s, tr("input.social_no_chat_scope"));
+        let s = case(
+            409,
+            json!({"error": "x", "error_code": "relink_required", "relink_required": true,
+                "platform": "twitch"}),
+        );
+        assert!(s.contains("/api/auth/login"), "{s}");
+        let s = case(429, json!({"error": "slow down"}));
+        assert_eq!(s, tr("hsauth.err_too_fast"));
+        let s = case(403, json!({"error": "you can't vote on your own post"}));
+        assert_eq!(s, "you can't vote on your own post");
+        let s = case(404, json!({"error": "Post not found"}));
+        assert_eq!(s, "Post not found");
+    }
+
+    #[test]
+    fn saving_without_the_account_permission_names_that_one() {
+        let f = Fake::new(vec![Ok((
+            403,
+            json!({"error": "no", "error_code": "scope_missing", "scope": "account"}),
+        ))]);
+        let mut a = on_a_post(&f, true);
+        press(&mut a, 's');
+        assert_eq!(said(&mut a), tr("input.social_no_read_scope"));
+    }
+}

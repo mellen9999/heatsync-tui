@@ -27,6 +27,7 @@ pub mod emote;
 pub mod entitle;
 pub mod events;
 pub mod favorites;
+pub mod feedact;
 pub mod filter;
 pub mod heat;
 pub mod hsbadge;

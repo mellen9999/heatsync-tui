@@ -138,7 +138,12 @@ pub fn add_body(e: &Emote) -> Value {
 
 impl Client {
     /// a 2xx answer, or why not: what the server answered and the words for it.
-    fn emote_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, Refused> {
+    pub(crate) fn emote_call(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value, Refused> {
         match self.call(method, path, body) {
             Err(e) => Err(Refused::none(e)),
             Ok((st, v)) if (200..300).contains(&st) => Ok(v),

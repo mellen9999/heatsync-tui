@@ -23,7 +23,7 @@ use cursor::cursor_key;
 pub(crate) use cursor::{cursor_line, drain_open_fails, open_link};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{edit, scroll};
-pub(crate) use lineact::{key as person_key, withdraw as withdraw_ban, Who};
+pub(crate) use lineact::{key as person_key, prefill, withdraw as withdraw_ban, Who};
 use lists::{
     complete_step, emotes_key, follow_cmd_list, list_key, open_picker, open_tab_list, pick_key,
 };
