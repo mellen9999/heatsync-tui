@@ -1123,3 +1123,4 @@ archive.h_all=모든 방
 draw.mode_archive=아카이브
 keys.archive=ctrl+k 는 아카이브 전체 검색: tab 은 이 방만, 줄에서 enter 는 그 자리의 방 로그 열기
 devsync.away=자리를 비운 사이 — 내 게시물에 달린 답글: {replies} · 나를 언급한 게시물: {mentions}
+people.block_unknown=heatsync에서 찾을 수 없어 차단은 이 기기에만 남아요

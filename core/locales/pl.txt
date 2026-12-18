@@ -1123,3 +1123,4 @@ archive.h_all=wszystkie pokoje
 draw.mode_archive=archiwum
 keys.archive=ctrl+k szuka w całym archiwum: tab zawęża do tego pokoju, enter na linii otwiera tam log pokoju
 devsync.away=gdy cię nie było — odpowiedzi na twoje posty: {replies} · posty, które cię wspominają: {mentions}
+people.block_unknown=heatsync nie może tej osoby znaleźć, więc blokada zostaje tylko na tym komputerze

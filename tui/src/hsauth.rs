@@ -640,6 +640,52 @@ impl Client {
         self.mute_answer(self.call("DELETE", &path, None), true)
     }
 
+    /// file a block on the account (`on`), or lift it. the route takes an id, so the name is looked up on its
+    /// own platform first (a bare name as a twitch login). a youtube name, or a person heatsync cannot find,
+    /// stays blocked on this machine: said, never tried again. Err(retry, words) as for a mute.
+    pub fn set_block(&self, key: &str, on: bool) -> Result<(), (bool, String)> {
+        let unknown = || Err((false, tr("people.block_unknown").to_string()));
+        let (user, platform) = heatsync_core::people::parts(key);
+        let on_platform = match platform {
+            None | Some("twitch") => "twitch",
+            Some("kick") => "kick",
+            _ => return unknown(),
+        };
+        if !heatsync_core::people::syncable(key) {
+            return unknown();
+        }
+        let path = format!(
+            "/api/cli/users/lookup?login={}&platform={on_platform}",
+            crate::http::urlencode(user)
+        );
+        let id = match self.call("GET", &path, None) {
+            Ok((200, v)) => heatsync_core::social::follow_id(&v),
+            Ok((404, _)) => None,
+            // a refusal: the same words and the same retry as a mute's
+            Ok((st, v)) => {
+                return Err((
+                    matches!(st, 408 | 425 | 429 | 500..),
+                    explain(st, &v, &self.base),
+                ))
+            }
+            Err(e) => return Err((true, e)),
+        };
+        let Some(id) = id.filter(|i| heatsync_core::localfollows::plain_id(i)) else {
+            return unknown();
+        };
+        let method = if on { "POST" } else { "DELETE" };
+        match self.call(method, &format!("/api/cli/blocks/{id}"), None) {
+            // the account had them blocked already: it holds what this machine does
+            Ok((400, v))
+                if on && v.get("error").and_then(Value::as_str) == Some("already blocked") =>
+            {
+                Ok(())
+            }
+            Ok((404, _)) => unknown(),
+            r => self.mute_answer(r, false),
+        }
+    }
+
     fn mute_answer(
         &self,
         r: Result<(u16, Value), String>,

@@ -1123,3 +1123,4 @@ archive.h_all=alle rum
 draw.mode_archive=arkiv
 keys.archive=ctrl+k søger i hele arkivet: tab holder det til dette rum, enter på en linje åbner rummets log der
 devsync.away=mens du var væk — svar på dine opslag: {replies} · opslag der nævner dig: {mentions}
+people.block_unknown=heatsync kan ikke finde dem, så blokeringen gælder kun på denne maskine

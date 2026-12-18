@@ -1123,3 +1123,4 @@ archive.h_all=tous les salons
 draw.mode_archive=archive
 keys.archive=ctrl+k cherche dans toute l'archive: tab la limite à ce salon, enter sur une ligne ouvre le log du salon à cet endroit
 devsync.away=pendant ton absence — réponses à tes posts : {replies} · posts qui te citent : {mentions}
+people.block_unknown=heatsync ne trouve pas cette personne, le blocage reste donc sur cette machine seulement

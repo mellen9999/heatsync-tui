@@ -1123,3 +1123,4 @@ archive.h_all=alle ruimtes
 draw.mode_archive=archief
 keys.archive=ctrl+k zoekt in het hele archief: tab houdt het bij deze ruimte, enter op een regel opent daar de log van de ruimte
 devsync.away=terwijl je weg was — antwoorden op je posts: {replies} · posts die je noemen: {mentions}
+people.block_unknown=heatsync kan die persoon niet vinden, dus de blokkade blijft alleen op deze machine

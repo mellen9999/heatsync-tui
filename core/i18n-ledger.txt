@@ -728,6 +728,7 @@ panel.vip_off	83355241	008f6a87
 panel.vip_on	d148ada1	279f1d13
 panel.warned	4f5265c1	0aae4b93
 people.already_hidden	0d8ffeb2	faf3dd77
+people.block_unknown	10c074f0	b98d138b
 people.blocked	cc238ed8	55aa9026
 people.d_block	a936a27e	61820949
 people.d_blocks	54e02fbb	84c17483

@@ -1123,3 +1123,4 @@ archive.h_all=semua bilik
 draw.mode_archive=arkib
 keys.archive=ctrl+k cari seluruh arkib: tab hadkan ke bilik ini, enter pada baris buka log bilik di situ
 devsync.away=semasa kamu tiada — balasan kepada siaranmu: {replies} · siaran yang menyebutmu: {mentions}
+people.block_unknown=heatsync tidak menjumpai orang itu, jadi sekatan kekal di mesin ini sahaja

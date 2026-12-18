@@ -1123,3 +1123,4 @@ archive.h_all=所有房間
 draw.mode_archive=存檔
 keys.archive=ctrl+k 搜尋整個存檔：tab 只看這個房間，在一行上 enter 開啟那裡的房間日誌
 devsync.away=你不在時 — 你貼文的回覆: {replies} · 提到你的貼文: {mentions}
+people.block_unknown=heatsync 找不到這個人，所以封鎖只在這台機器上有效

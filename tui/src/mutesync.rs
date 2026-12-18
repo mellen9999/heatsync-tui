@@ -3,10 +3,11 @@
 //! here filed there while you are logged in. logged out, or offline, the local file is the whole truth.
 //! your no-pings (`/api/cli/ping-ignores`) ride the same worker and the same rules, and an older
 //! server without them is not an error. the account never takes anything away from the local list, and a change that cannot be filed is
-//! said once and stays in the local list. the account's blocks are read at startup the same way (a
-//! block made here stays on this machine: the account's block list is read-only for a terminal login).
-//! a mute or no-ping made with no login is noted (`outbox`) and filed on the account at the next start
-//! that has one, ahead of reading the account's lists.
+//! said once and stays in the local list. the account's blocks are read at startup the same way, and a
+//! `/block` or `/unblock` made here is filed there too (looked up by name on its platform: a youtube name or
+//! a person heatsync cannot find stays blocked on this machine only, and says so). a mute, no-ping or block
+//! made with no login is noted (`outbox`) and filed on the account at the next start that has one, ahead of
+//! reading the account's lists.
 
 use crate::app::App;
 use crate::hsauth::{self, Client};
@@ -55,6 +56,9 @@ pub(crate) enum Op {
     /// no pings from this `platform:login`, and its undoing.
     PingOff(String),
     PingOn(String),
+    /// a block of this `platform:login` filed on the account, and its lifting.
+    Block(String),
+    Unblock(String),
 }
 
 /// tries per change before it is said.
@@ -96,6 +100,8 @@ fn file(client: &Client, op: &Op, out: &Sender<Msg>, keep: &mut dyn FnMut(Op)) {
             Op::Remove(k) => client.del_mute(k),
             Op::PingOff(k) => client.set_noping(k),
             Op::PingOn(k) => client.del_noping(k),
+            Op::Block(k) => client.set_block(k, true),
+            Op::Unblock(k) => client.set_block(k, false),
         };
         match r {
             Ok(()) => return,
@@ -116,8 +122,19 @@ fn file(client: &Client, op: &Op, out: &Sender<Msg>, keep: &mut dyn FnMut(Op)) {
     }
 }
 
+/// the `platform:login` a change is about.
+fn key_of(op: &Op) -> &str {
+    let (Op::Add(k, _)
+    | Op::Remove(k)
+    | Op::PingOff(k)
+    | Op::PingOn(k)
+    | Op::Block(k)
+    | Op::Unblock(k)) = op;
+    k
+}
+
 fn say_failed(client: &Client, op: &Op, why: &str, out: &Sender<Msg>) {
-    let (Op::Add(k, _) | Op::Remove(k) | Op::PingOff(k) | Op::PingOn(k)) = op;
+    let k = key_of(op);
     if hsauth::is_logged_out(why) {
         client.forget();
         let _ = out.send(Msg::LoggedOut);
@@ -138,16 +155,25 @@ pub(crate) fn pull(app: &App) {
 
 /// what the account has not been told yet, as the sets of names a pulled list must not bring back: a
 /// mute or no-ping lifted while there was no login is lifted for good, whatever the account still holds.
-fn lifted(owed: &[Op]) -> (HashSet<String>, HashSet<String>) {
-    let (mut mutes, mut pings) = (HashSet::new(), HashSet::new());
+fn lifted(owed: &[Op]) -> Lifted {
+    let mut l = Lifted::default();
     for op in owed {
         match op {
-            Op::Remove(k) => mutes.insert(k.clone()),
-            Op::PingOn(k) => pings.insert(k.clone()),
+            Op::Remove(k) => l.mutes.insert(k.clone()),
+            Op::PingOn(k) => l.pings.insert(k.clone()),
+            Op::Unblock(k) => l.blocks.insert(k.clone()),
             _ => false,
         };
     }
-    (mutes, pings)
+    l
+}
+
+/// the names whose mute, no-ping or block was lifted with no login: a pulled list must not bring them back.
+#[derive(Default)]
+struct Lifted {
+    mutes: HashSet<String>,
+    pings: HashSet<String>,
+    blocks: HashSet<String>,
 }
 
 /// `pull`, after filing `owed` (changes made with no login) in order through the same worker as every
@@ -190,7 +216,7 @@ pub(crate) fn pull_settings(app: &App) {
 fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
-    let (lift_mutes, lift_pings) = lifted(&owed);
+    let lift = lifted(&owed);
     let now = crate::clock::now_ms();
     for op in owed {
         // a mute that ran out while nobody was logged in has nothing left to say
@@ -209,13 +235,14 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
         };
         match client.mutes() {
             Ok(mut m) => {
-                m.retain(|(k, _)| !lift_mutes.contains(k));
+                m.retain(|(k, _)| !lift.mutes.contains(k));
                 let _ = out.send(Msg::Pulled(m));
             }
             Err(why) => return fail(why),
         }
         match client.blocks() {
-            Ok(b) => {
+            Ok(mut b) => {
+                b.retain(|k| !lift.blocks.contains(k));
                 let _ = out.send(Msg::PulledBlocks(b));
             }
             Err(why) => return fail(why),
@@ -224,7 +251,7 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
         // not worth a line: the local list is the truth either way)
         match client.nopings() {
             Ok(mut n) => {
-                n.retain(|k| !lift_pings.contains(k));
+                n.retain(|k| !lift.pings.contains(k));
                 let _ = out.send(Msg::PulledNoPings(n));
             }
             Err(why) if hsauth::is_logged_out(&why) => {
@@ -259,8 +286,7 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
 
 /// a mute or unmute made here goes to the account too, if it is logged in and the server takes the name.
 pub(crate) fn push(app: &App, op: Op) {
-    let (Op::Add(k, _) | Op::Remove(k) | Op::PingOff(k) | Op::PingOn(k)) = &op;
-    if !people::syncable(k) {
+    if !people::syncable(key_of(&op)) {
         return;
     }
     match app.hs.clone() {
@@ -770,5 +796,108 @@ mod tests {
             "it would only be refused again at every start"
         );
         assert!(said.iter().any(|m| matches!(m, Msg::Said(_))));
+    }
+
+    /// every call the fake saw, as (method, path after the host), once `n` have come.
+    fn calls(f: &std::sync::Arc<Fake>, n: usize) -> Vec<(String, String)> {
+        let t = Instant::now();
+        while f.seen.lock().unwrap().len() < n {
+            assert!(t.elapsed() < Duration::from_secs(5), "never called");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        f.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|c| (c.0.clone(), c.1.replace("https://h.test", "")))
+            .collect()
+    }
+
+    #[test]
+    fn logged_in_a_block_and_its_lifting_go_to_the_account_by_the_persons_id() {
+        let found = || Ok((200, json!({"heatsync_user_id": "u9"})));
+        let ok = || Ok((200, json!({"success": true, "twitch_synced": false})));
+        let f = Fake::new(vec![found(), ok(), found(), ok()]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        run(&mut a, "/block bob");
+        assert!(a.people.blocked("twitch:bob"), "blocked here at once");
+        // a second /block takes it back, on the account too, in that order
+        run(&mut a, "/block bob");
+        let get = |p: &str| ("GET".to_string(), p.to_string());
+        assert_eq!(
+            calls(&f, 4),
+            [
+                get("/api/cli/users/lookup?login=bob&platform=twitch"),
+                ("POST".into(), "/api/cli/blocks/u9".into()),
+                get("/api/cli/users/lookup?login=bob&platform=twitch"),
+                ("DELETE".into(), "/api/cli/blocks/u9".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_kick_name_is_looked_up_on_kick_and_one_the_account_already_blocks_is_no_error() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"heatsync_user_id": "u5"}))),
+            Ok((400, json!({"error": "already blocked"}))),
+        ]);
+        let mut a = crate::special::tests::app();
+        a.hs = Some(client(&f));
+        crate::people::run_on(
+            &mut a,
+            heatsync_core::slash::People::Block("Troll".into(), "Troll".into()),
+            Some(heatsync_core::Platform::Kick),
+        );
+        let said = a.status.clone();
+        assert_eq!(
+            calls(&f, 2)[0].1,
+            "/api/cli/users/lookup?login=troll&platform=kick"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+        drain(&mut a);
+        assert_eq!(a.status, said, "nothing more to say");
+        let (kept, told) = filed(
+            &Op::Block("kick:troll".into()),
+            vec![
+                Ok((200, json!({"heatsync_user_id": "u5"}))),
+                Ok((400, json!({"error": "already blocked"}))),
+            ],
+        );
+        assert!(kept.is_empty() && told.is_empty());
+    }
+
+    #[test]
+    fn a_person_heatsync_cannot_find_stays_blocked_here_and_it_is_said_once() {
+        let (kept, told) = filed(
+            &Op::Block("twitch:nobody".into()),
+            vec![Ok((404, json!({"error": "no twitch user named nobody"})))],
+        );
+        assert!(kept.is_empty(), "never tried again");
+        let [Msg::Said(t)] = told.as_slice() else {
+            panic!("one line")
+        };
+        assert!(t.contains(tr_block_unknown()), "{t}");
+        // a youtube name has no lookup at all: nothing is asked
+        let f = Fake::new(vec![]);
+        let (tx, _rx) = channel();
+        file(
+            &client(&f),
+            &Op::Block("youtube:someone".into()),
+            &tx,
+            &mut |_| {},
+        );
+        assert!(f.seen.lock().unwrap().is_empty());
+        // no answer at all: tried again, and kept for the next start
+        let down = || Err("offline".to_string());
+        let (kept, _) = filed(
+            &Op::Unblock("twitch:bob".into()),
+            vec![down(), down(), down()],
+        );
+        assert_eq!(kept, [Op::Unblock("twitch:bob".into())]);
+    }
+
+    fn tr_block_unknown() -> &'static str {
+        heatsync_core::i18n::tr("people.block_unknown")
     }
 }

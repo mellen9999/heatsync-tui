@@ -19,11 +19,13 @@ fn path() -> Option<PathBuf> {
     Some(crate::config::dir()?.join("unsent"))
 }
 
-/// what a change is about: a mute and its lifting are one thing, a no-ping and its undoing another.
-fn about(op: &Op) -> (bool, &str) {
+/// what a change is about: a mute and its lifting are one thing, a no-ping and its undoing another, a
+/// block and its lifting a third.
+fn about(op: &Op) -> (u8, &str) {
     match op {
-        Op::Add(k, _) | Op::Remove(k) => (false, k),
-        Op::PingOff(k) | Op::PingOn(k) => (true, k),
+        Op::Add(k, _) | Op::Remove(k) => (0, k),
+        Op::PingOff(k) | Op::PingOn(k) => (1, k),
+        Op::Block(k) | Op::Unblock(k) => (2, k),
     }
 }
 
@@ -49,6 +51,8 @@ pub(crate) fn render(ops: &[Op]) -> String {
             Op::Remove(k) => format!("unmute\t{k}\n"),
             Op::PingOff(k) => format!("pingoff\t{k}\n"),
             Op::PingOn(k) => format!("pingon\t{k}\n"),
+            Op::Block(k) => format!("block\t{k}\n"),
+            Op::Unblock(k) => format!("unblock\t{k}\n"),
         })
         .collect()
 }
@@ -69,6 +73,8 @@ pub(crate) fn parse(text: &str) -> Vec<Op> {
             "unmute" => Op::Remove(k),
             "pingoff" => Op::PingOff(k),
             "pingon" => Op::PingOn(k),
+            "block" => Op::Block(k),
+            "unblock" => Op::Unblock(k),
             _ => continue,
         };
         ops = fold(ops, op);
@@ -223,5 +229,33 @@ mod tests {
         note_at(&unwritable("outbox"), add("twitch:amy", None));
         let said = crate::config::take_note().expect("the failed write is said");
         assert!(said.contains("unsent"), "{said}");
+    }
+
+    #[test]
+    fn a_block_and_its_lifting_are_kept_apart_from_a_mute_of_the_same_name() {
+        let mut ops = Vec::new();
+        for op in [
+            add("kick:troll", None),
+            Op::Block("kick:troll".into()),
+            Op::Unblock("kick:troll".into()),
+        ] {
+            ops = fold(ops, op);
+        }
+        assert_eq!(
+            ops,
+            vec![add("kick:troll", None), Op::Unblock("kick:troll".into())]
+        );
+        let text = render(&[
+            Op::Block("twitch:amy".into()),
+            Op::Unblock("kick:bob".into()),
+        ]);
+        assert_eq!(text, "block\ttwitch:amy\nunblock\tkick:bob\n");
+        assert_eq!(
+            parse(&text),
+            vec![
+                Op::Block("twitch:amy".into()),
+                Op::Unblock("kick:bob".into())
+            ]
+        );
     }
 }

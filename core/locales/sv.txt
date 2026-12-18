@@ -1123,3 +1123,4 @@ archive.h_all=alla rum
 draw.mode_archive=arkiv
 keys.archive=ctrl+k söker i hela arkivet: tab håller det till det här rummet, enter på en rad öppnar rummets logg där
 devsync.away=medan du var borta — svar på dina inlägg: {replies} · inlägg som nämner dig: {mentions}
+people.block_unknown=heatsync hittar dem inte, så blockeringen gäller bara på den här datorn

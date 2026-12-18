@@ -1123,3 +1123,4 @@ archive.h_all=كل الغرف
 draw.mode_archive=الأرشيف
 keys.archive=ctrl+k يبحث في الأرشيف كله: tab يحصره في هذه الغرفة، و enter على سطر يفتح سجل الغرفة عنده
 devsync.away=أثناء غيابك — ردود على منشوراتك: {replies} · منشورات تذكرك: {mentions}
+people.block_unknown=لا يجد heatsync هذا الشخص، لذا يبقى الحظر على هذا الجهاز فقط

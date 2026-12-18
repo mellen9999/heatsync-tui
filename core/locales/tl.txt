@@ -1123,3 +1123,4 @@ archive.h_all=lahat ng room
 draw.mode_archive=archive
 keys.archive=hinahanap ng ctrl+k ang buong archive: nililimitahan ng tab sa room na ito, binubuksan ng enter sa isang linya ang log ng room doon
 devsync.away=habang wala ka — mga sagot sa mga post mo: {replies} · mga post na bumanggit sa iyo: {mentions}
+people.block_unknown=hindi sila mahanap ng heatsync, kaya sa makinang ito lang ang block

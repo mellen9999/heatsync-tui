@@ -1123,3 +1123,4 @@ archive.h_all=alle rom
 draw.mode_archive=arkiv
 keys.archive=ctrl+k søker i hele arkivet: tab holder det til dette rommet, enter på en linje åpner rommets logg der
 devsync.away=mens du var borte — svar på innleggene dine: {replies} · innlegg som nevner deg: {mentions}
+people.block_unknown=heatsync finner dem ikke, så blokkeringen gjelder bare på denne maskinen

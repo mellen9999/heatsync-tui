@@ -1123,3 +1123,4 @@ archive.h_all=alle räume
 draw.mode_archive=archiv
 keys.archive=ctrl+k durchsucht das ganze archiv: tab nur dieser raum, enter auf einer zeile öffnet dort den log des raums
 devsync.away=während du weg warst — antworten auf deine posts: {replies} · posts, die dich nennen: {mentions}
+people.block_unknown=heatsync findet die person nicht, die blockierung bleibt nur auf diesem gerät

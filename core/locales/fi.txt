@@ -1123,3 +1123,4 @@ archive.h_all=kaikki huoneet
 draw.mode_archive=arkisto
 keys.archive=ctrl+k hakee koko arkistosta: tab rajaa tähän huoneeseen, enter rivillä avaa huoneen lokin siitä kohtaa
 devsync.away=poissa ollessasi — vastauksia julkaisuihisi: {replies} · julkaisuja, jotka mainitsevat sinut: {mentions}
+people.block_unknown=heatsync ei löydä häntä, joten esto jää vain tälle koneelle

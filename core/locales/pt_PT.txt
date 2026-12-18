@@ -1123,3 +1123,4 @@ archive.h_all=todas as salas
 draw.mode_archive=arquivo
 keys.archive=ctrl+k procura no arquivo todo: tab limita a esta sala, enter numa linha abre aí o log da sala
 devsync.away=enquanto estiveste fora — respostas às tuas publicações: {replies} · publicações que te mencionam: {mentions}
+people.block_unknown=o heatsync não encontra essa pessoa, por isso o bloqueio fica só nesta máquina

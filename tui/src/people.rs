@@ -122,9 +122,11 @@ pub(crate) fn run_on(app: &mut App, cmd: Cmd, on: Option<Platform>) {
             if app.people.blocked(&k) {
                 app.people.unblock(&k);
                 changed(app);
+                crate::mutesync::push(app, crate::mutesync::Op::Unblock(k.clone()));
                 said("people.unblocked", &k)
             } else if app.people.block(&k) {
                 changed(app);
+                crate::mutesync::push(app, crate::mutesync::Op::Block(k.clone()));
                 let mut said = said("people.blocked", &k);
                 if looks_like_emote(app, &who, &typed) {
                     said.push(' ');
@@ -140,6 +142,7 @@ pub(crate) fn run_on(app: &mut App, cmd: Cmd, on: Option<Platform>) {
             let was = app.people.unblock(&k);
             if was {
                 changed(app);
+                crate::mutesync::push(app, crate::mutesync::Op::Unblock(k.clone()));
             }
             said(
                 if was {
