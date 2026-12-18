@@ -149,6 +149,9 @@ pub enum ChatEvent {
     Connected,
     Disconnected,
     Auth(bool),
+    /// the server closed the socket to say the login is over (4001: the session ended or was
+    /// revoked, 4003: the account is suspended): the thread reads as a guest from here on
+    LoginEnded(Ended),
     SendResult {
         ok: bool,
         error: Option<String>,
@@ -281,9 +284,27 @@ fn note_lines(seen: &mut heatsync_core::resume::Seen, ev: &Event) {
     }
 }
 
+/// why the server ended a login, from the socket's close code
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// 4001: the session expired or was revoked
+    Session,
+    /// 4003: the account is banned or suspended
+    Suspended,
+}
+
+/// the close codes the relay uses to end a login (`ws-handlers.ts`, `ws-connections.ts`)
+fn ended(code: u16) -> Option<Ended> {
+    match code {
+        4001 => Some(Ended::Session),
+        4003 => Some(Ended::Suspended),
+        _ => None,
+    }
+}
+
 fn run(
     mut subs: Vec<Sub>,
-    token: Option<String>,
+    mut token: Option<String>,
     mut feed: bool,
     tx: Sender<ChatEvent>,
     out: Receiver<Outbound>,
@@ -307,6 +328,16 @@ fn run(
                 let _ = tx.send(ChatEvent::Disconnected);
                 thread::sleep(backoff.wait(began.elapsed()));
             }
+            // the server said the login is over: the same token would be turned away every time,
+            // so come back as a guest (rooms and feed still read) and say so once
+            SessionEnd::LoginEnded(why) => {
+                token = None;
+                if tx.send(ChatEvent::LoginEnded(why)).is_err() {
+                    return;
+                }
+                let _ = tx.send(ChatEvent::Disconnected);
+                thread::sleep(backoff.wait(began.elapsed()));
+            }
         }
     }
 }
@@ -314,6 +345,7 @@ fn run(
 enum SessionEnd {
     ReceiverGone,
     Dropped,
+    LoginEnded(Ended),
 }
 
 fn session(
@@ -442,7 +474,14 @@ fn session(
                 last_rx = Instant::now();
                 let _ = ws.send(WsMsg::Pong(p));
             }
-            Ok(WsMsg::Close(_)) => return SessionEnd::Dropped,
+            Ok(WsMsg::Close(frame)) => {
+                let why = frame.and_then(|f| ended(u16::from(f.code)));
+                return match why {
+                    // only a login that was sent can have ended
+                    Some(w) if token.is_some() => SessionEnd::LoginEnded(w),
+                    _ => SessionEnd::Dropped,
+                };
+            }
             Ok(_) => last_rx = Instant::now(),
             // read timeout / would-block → not an error, go drain sends + heartbeat.
             Err(tungstenite::Error::Io(e))
@@ -735,6 +774,59 @@ mod tests {
             ["before the drop", "while it was down"],
             "the answer's lines come back as replays (a delete in it is no line)"
         );
+    }
+
+    // a server that ends a login says so with a close code; the same token would be turned away
+    // again, so the session reports it and the thread reads as a guest after
+    #[test]
+    fn a_close_that_ends_the_login_is_told_apart_from_a_plain_drop() {
+        use tungstenite::protocol::frame::coding::CloseCode;
+        use tungstenite::protocol::CloseFrame;
+        let close_with = |code: u16, token: Option<&str>| {
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("ws://{}/", l.local_addr().unwrap());
+            let server = thread::spawn(move || {
+                let (s, _) = l.accept().unwrap();
+                let mut ws = tungstenite::accept(s).unwrap();
+                let _ = ws.close(Some(CloseFrame {
+                    code: CloseCode::from(code),
+                    reason: "".into(),
+                }));
+                let _ = ws.flush();
+                // let the client read the close before the socket goes
+                thread::sleep(Duration::from_millis(300));
+            });
+            let (tx, _events) = mpsc::channel();
+            let (_out_tx, out) = mpsc::channel();
+            let token = token.map(String::from);
+            let mut subs = vec![(Platform::Twitch, "xqc".to_string())];
+            let (mut feed, mut carry) = (false, Carry::default());
+            let e = session(
+                &mut subs,
+                &token,
+                &mut feed,
+                &tx,
+                &out,
+                &mut carry,
+                (&url, Duration::from_secs(5)),
+            );
+            server.join().unwrap();
+            e
+        };
+        assert!(matches!(
+            close_with(4001, Some("hscli_x")),
+            SessionEnd::LoginEnded(Ended::Session)
+        ));
+        assert!(matches!(
+            close_with(4003, Some("hscli_x")),
+            SessionEnd::LoginEnded(Ended::Suspended)
+        ));
+        // any other code, and a guest's socket, is a plain drop to come back from
+        assert!(matches!(
+            close_with(1001, Some("hscli_x")),
+            SessionEnd::Dropped
+        ));
+        assert!(matches!(close_with(4001, None), SessionEnd::Dropped));
     }
 
     #[test]
