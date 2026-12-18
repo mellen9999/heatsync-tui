@@ -290,6 +290,55 @@ pub const TABLE: &[Spec] = &[
     c("mod", &[], "<user>", "panel.d_mod", Mod, Route::Panel),
     c("unmod", &[], "<user>", "panel.d_unmod", Mod, Route::Panel),
     c(
+        "poll",
+        &[],
+        "<title> | <choice> | <choice> [| seconds]",
+        "panel.d_poll",
+        Mod,
+        Route::Panel,
+    ),
+    c("endpoll", &[], "", "panel.d_endpoll", Mod, Route::Panel),
+    c(
+        "prediction",
+        &["pred", "predict"],
+        "<title> | <outcome> | <outcome> [| seconds]",
+        "panel.d_prediction",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "lockprediction",
+        &["lockpred"],
+        "",
+        "panel.d_lockprediction",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "resolveprediction",
+        &["resolvepred"],
+        "<n>",
+        "panel.d_resolveprediction",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "cancelprediction",
+        &["cancelpred"],
+        "",
+        "panel.d_cancelprediction",
+        Mod,
+        Route::Panel,
+    ),
+    c(
+        "predictions",
+        &[],
+        "",
+        "panel.d_predictions",
+        Mod,
+        Route::Panel,
+    ),
+    c(
         "shoutout",
         &["so"],
         "<user>",
@@ -375,7 +424,20 @@ mod tests {
     #[test]
     fn matching_puts_prefixes_first_then_contains() {
         let names = |w: &str| matching(w).iter().map(|s| s.name).collect::<Vec<_>>();
-        assert_eq!(names("ti"), ["timeout", "mentions", "unban"]);
+        assert_eq!(
+            names("ti"),
+            [
+                "timeout",
+                "cancelprediction",
+                "lockprediction",
+                "mentions",
+                "prediction",
+                "predictions",
+                "resolveprediction",
+                "unban"
+            ]
+        );
+        assert_eq!(names("tim"), ["timeout", "unban"]);
         assert_eq!(
             names("un"),
             [

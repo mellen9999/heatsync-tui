@@ -294,3 +294,148 @@ fn a_role_on_a_channel_that_is_not_yours_shows_the_servers_line_in_your_language
         "only the broadcaster can do this"
     );
 }
+
+fn preds() -> serde_json::Value {
+    json!({"predictions":[
+        {"id":"p-open","title":"win?","status":"ACTIVE","outcomes":[{"id":"o1","title":"yes"},{"id":"o2","title":"no"}]},
+        {"id":"p-old","title":"old one","status":"RESOLVED","outcomes":[]}]})
+}
+
+#[test]
+fn a_poll_and_a_prediction_post_their_pieces_and_say_what_started() {
+    let ok = || Ok((200, json!({"success": true})));
+    let f = Fake::new(vec![ok(), ok()]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(
+        typed(&mut a, "/poll best | a | b | 60"),
+        "poll started: best in room"
+    );
+    assert_eq!(
+        typed(&mut a, "/prediction win? | yes | no"),
+        "prediction started: win? in room"
+    );
+    let s = seen(&f);
+    assert!(s[0].1.ends_with("/api/cli/mod/polls"));
+    assert_eq!(
+        s[0].2,
+        Some(json!({"channel":"room","title":"best","choices":["a","b"],"duration":60}))
+    );
+    assert!(s[1].1.ends_with("/api/cli/mod/predictions"));
+    assert_eq!(
+        s[1].2,
+        Some(json!({"channel":"room","title":"win?","outcomes":["yes","no"],"window":120}))
+    );
+}
+
+#[test]
+fn ending_a_poll_finds_the_running_one_and_patches_it_by_its_id() {
+    let f = Fake::new(vec![
+        Ok((
+            200,
+            json!({"polls":[{"id":"x1","status":"COMPLETED"},{"id":"x2","status":"ACTIVE"}]}),
+        )),
+        Ok((200, json!({"success": true}))),
+        Ok((200, json!({"polls":[{"id":"x1","status":"COMPLETED"}]}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(typed(&mut a, "/endpoll"), "poll ended in room");
+    assert_eq!(typed(&mut a, "/endpoll"), "no poll is running");
+    let s = seen(&f);
+    assert_eq!((s[0].0.as_str(), s[1].0.as_str()), ("GET", "PATCH"));
+    assert!(s[0].1.ends_with("/api/cli/mod/polls?channel=room"));
+    assert_eq!(
+        s[1].2,
+        Some(json!({"channel":"room","id":"x2","status":"TERMINATED"}))
+    );
+    assert_eq!(s.len(), 3, "nothing running: nothing patched");
+}
+
+#[test]
+fn a_prediction_is_locked_then_paid_to_the_numbered_outcome_or_called_off() {
+    let locked = json!({"predictions":[{"id":"p-lock","title":"win?","status":"LOCKED",
+        "outcomes":[{"id":"o1","title":"yes"},{"id":"o2","title":"no"}]}]});
+    let done = || Ok((200, json!({"success": true})));
+    let f = Fake::new(vec![
+        Ok((200, preds())),
+        done(),
+        Ok((200, locked.clone())),
+        done(),
+        Ok((200, locked.clone())),
+        Ok((200, locked)),
+        done(),
+        Ok((200, preds())),
+        done(),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(
+        typed(&mut a, "/lockprediction"),
+        "prediction locked: win? in room"
+    );
+    assert_eq!(
+        typed(&mut a, "/resolveprediction 2"),
+        "prediction paid out: win? → no in room"
+    );
+    assert_eq!(
+        typed(&mut a, "/resolveprediction 3"),
+        "that prediction has 2 outcomes"
+    );
+    assert_eq!(
+        typed(&mut a, "/cancelprediction"),
+        "prediction called off: win? in room"
+    );
+    assert_eq!(
+        typed(&mut a, "/resolveprediction 1"),
+        "no locked prediction — /lockprediction first"
+    );
+    let s = seen(&f);
+    let patches: Vec<_> = s.iter().filter(|x| x.0 == "PATCH").collect();
+    assert_eq!(
+        patches[0].2,
+        Some(json!({"channel":"room","id":"p-open","status":"LOCKED"}))
+    );
+    assert_eq!(
+        patches[1].2,
+        Some(json!({"channel":"room","id":"p-lock","status":"RESOLVED","winning_outcome_id":"o2"}))
+    );
+    assert_eq!(
+        patches[2].2,
+        Some(json!({"channel":"room","id":"p-lock","status":"CANCELED"}))
+    );
+    assert_eq!(patches.len(), 3, "a refusal patches nothing");
+}
+
+#[test]
+fn predictions_lists_the_last_few_and_a_hostile_id_is_never_sent_back() {
+    let f = Fake::new(vec![
+        Ok((200, preds())),
+        Ok((200, json!({"predictions": []}))),
+        Ok((
+            200,
+            json!({"predictions":[{"id":"../../x","title":"t","status":"ACTIVE"}]}),
+        )),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    assert_eq!(
+        typed(&mut a, "/predictions"),
+        "predictions in room: win? (open) · old one (paid out)"
+    );
+    assert_eq!(typed(&mut a, "/predictions"), "no predictions in room");
+    assert_eq!(
+        typed(&mut a, "/lockprediction"),
+        "no open prediction to lock"
+    );
+    assert!(seen(&f).iter().all(|x| x.0 == "GET"));
+}
+
+#[test]
+fn polls_are_twitch_only_and_a_kick_tab_says_so() {
+    let f = Fake::new(vec![]);
+    let mut a = live(Platform::Kick, Some(&f));
+    a.line.replace_range(0, 0, "/poll t | a | b");
+    crate::input::send_focused(&mut a);
+    assert_eq!(
+        a.status.as_deref(),
+        Some("this works in twitch rooms only (kick has ban, timeout and delete)")
+    );
+    assert!(seen(&f).is_empty());
+}

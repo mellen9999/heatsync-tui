@@ -2,6 +2,7 @@
 //! terminal parses a line into a [`Cmd`], sends it through the account's mod routes and words the answer.
 
 pub mod modes;
+pub mod polls;
 pub mod tools;
 
 use crate::cmds::{self, Route};
@@ -24,6 +25,20 @@ pub enum Cmd {
     Shoutout(String),
     /// give or take a role in the broadcaster's own channel.
     Role { role: Role, user: String, add: bool },
+    /// start a poll.
+    Poll(polls::Made),
+    /// end the running poll.
+    EndPoll,
+    /// start a prediction.
+    Prediction(polls::Made),
+    /// stop taking bets on the open prediction.
+    Lock,
+    /// pay out the locked prediction to this outcome (from 1).
+    Resolve(usize),
+    /// call the prediction off, bets returned.
+    Cancel,
+    /// say what predictions the channel has.
+    Predictions,
 }
 
 /// the two roles a broadcaster hands out.
@@ -75,6 +90,20 @@ pub fn parse(line: &str) -> Option<Result<Cmd, String>> {
                 user,
                 add: !spec.name.starts_with("un"),
             })
+            .ok_or(())
+            .or_else(|_| usage()),
+        "poll" | "prediction" => match polls::make(spec.name == "poll", arg) {
+            Ok(m) if spec.name == "poll" => Ok(Cmd::Poll(m)),
+            Ok(m) => Ok(Cmd::Prediction(m)),
+            Err(Some(long)) => Err(long),
+            Err(None) => usage(),
+        },
+        "endpoll" if arg.is_empty() => Ok(Cmd::EndPoll),
+        "lockprediction" if arg.is_empty() => Ok(Cmd::Lock),
+        "cancelprediction" if arg.is_empty() => Ok(Cmd::Cancel),
+        "predictions" if arg.is_empty() => Ok(Cmd::Predictions),
+        "resolveprediction" => polls::winner(arg)
+            .map(Cmd::Resolve)
             .ok_or(())
             .or_else(|_| usage()),
         "announce" => match tools::announce(arg) {
@@ -161,6 +190,40 @@ mod tests {
             ("/vip", "usage: /vip <user>"),
             ("/unmod a b", "usage: /unmod <user>"),
             ("/mod b.o.b", "usage: /mod <user>"),
+        ] {
+            assert_eq!(parse(line), Some(Err(usage.to_string())), "{line}");
+        }
+    }
+
+    #[test]
+    fn the_poll_and_prediction_commands_parse() {
+        assert!(
+            matches!(ok("/poll best | a | b"), Cmd::Poll(m) if m.title == "best" && m.secs == 120)
+        );
+        assert!(
+            matches!(ok("/prediction win? | yes | no | 45"), Cmd::Prediction(m) if m.secs == 45)
+        );
+        assert!(matches!(ok("/pred t | a | b"), Cmd::Prediction(_)));
+        assert!(matches!(ok("/predict t | a | b"), Cmd::Prediction(_)));
+        assert_eq!(ok("/endpoll"), Cmd::EndPoll);
+        assert_eq!(ok("/lockprediction"), Cmd::Lock);
+        assert_eq!(ok("/lockpred"), Cmd::Lock);
+        assert_eq!(ok("/cancelprediction"), Cmd::Cancel);
+        assert_eq!(ok("/resolveprediction 2"), Cmd::Resolve(2));
+        assert_eq!(ok("/resolvepred 1"), Cmd::Resolve(1));
+        assert_eq!(ok("/predictions"), Cmd::Predictions);
+        for (line, usage) in [
+            (
+                "/poll",
+                "usage: /poll <title> | <choice> | <choice> [| seconds]",
+            ),
+            (
+                "/poll t | only",
+                "usage: /poll <title> | <choice> | <choice> [| seconds]",
+            ),
+            ("/endpoll now", "usage: /endpoll"),
+            ("/resolveprediction", "usage: /resolveprediction <n>"),
+            ("/resolveprediction 11", "usage: /resolveprediction <n>"),
         ] {
             assert_eq!(parse(line), Some(Err(usage.to_string())), "{line}");
         }

@@ -108,6 +108,14 @@ impl Preds {
         pred::row(self.map.get(login)?.pred.as_ref()?.as_ref()?, now)
     }
 
+    /// a prediction may have just changed (a mod action landed): ask twitch again at the next
+    /// tick instead of at the next slow look. never for a room not looked at, never twice at once.
+    pub(crate) fn ask_again(&mut self, login: &str) {
+        if let Some(e) = self.map.get_mut(login).filter(|e| !e.inflight) {
+            e.asked = None;
+        }
+    }
+
     /// land answers, ask if one is due, and say whether the row changed. `focus` is the
     /// focused tab; `now` is unix seconds.
     pub(crate) fn tick(&mut self, focus: Option<&Channel>, at: Instant, now: i64) -> bool {
@@ -196,6 +204,28 @@ mod tests {
             e.due(t0 + LOST),
             "a request that never came back is forgotten"
         );
+    }
+
+    #[test]
+    fn a_mod_action_makes_the_next_tick_ask_instead_of_waiting_the_slow_look() {
+        let mut e = Entry::default();
+        let t0 = Instant::now();
+        e.asked = Some(t0);
+        assert!(!e.due(t0 + Duration::from_secs(5)), "just asked: waits");
+        let mut p = Preds::default();
+        p.map.insert("forsen".into(), e);
+        p.ask_again("forsen");
+        assert!(p.map["forsen"].due(t0 + Duration::from_secs(5)));
+        // one still on its way is not asked a second time
+        let busy = Entry {
+            asked: Some(t0),
+            inflight: true,
+            ..Entry::default()
+        };
+        p.map.insert("busy".into(), busy);
+        p.ask_again("busy");
+        assert!(!p.map["busy"].due(t0 + Duration::from_secs(5)));
+        p.ask_again("nobody");
     }
 
     #[test]

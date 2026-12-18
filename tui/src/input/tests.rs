@@ -1194,11 +1194,11 @@ mod send_tests {
         keys(&mut a, "/");
         assert!(a.tab_pick.is_some(), "a slash at the start opens the list");
         assert_eq!(rows(&a).len(), ROWS_MAX, "all of them, the window shows 8");
-        keys(&mut a, "ti");
+        keys(&mut a, "tim");
         let r = rows(&a);
         assert!(r[0].contains("/timeout <user> [10m|1h] [reason]"), "{r:?}");
         assert!(r[0].contains(tr("slash.d_timeout")), "{r:?}");
-        assert_eq!(r.len(), 3, "narrowed to what holds `ti`: {r:?}");
+        assert_eq!(r.len(), 2, "narrowed to what holds `tim`: {r:?}");
         keys(&mut a, "x");
         assert!(a.tab_pick.is_none(), "nothing matches: no list");
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));

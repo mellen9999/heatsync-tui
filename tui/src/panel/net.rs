@@ -4,7 +4,7 @@ use super::words::refusal;
 use crate::hsauth::{Client, Outcome};
 use crate::http::urlencode;
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::modpanel::{modes::Modes, Cmd, Role};
+use heatsync_core::modpanel::{modes::Modes, polls::Made, Cmd, Role};
 use serde_json::{json, Value};
 
 impl Client {
@@ -47,6 +47,82 @@ impl Client {
         let body = json!({"channel": chan, "is_active": on});
         let v = self.panel("POST", "/api/cli/mod/shield", "", Some(body))?;
         Ok(v.get("is_active").and_then(Value::as_bool).unwrap_or(on))
+    }
+
+    /// the channel's polls or predictions, newest first, as twitch lists them.
+    fn listed(&self, path: &str, key: &str, chan: &str) -> Result<Vec<Value>, String> {
+        let v = self.panel("GET", path, &format!("channel={}", urlencode(chan)), None)?;
+        match v.get(key).and_then(Value::as_array) {
+            Some(rows) => Ok(rows.clone()),
+            None => Err(tr("hsauth.err_odd_answer").to_string()),
+        }
+    }
+
+    /// end the running poll (its results stay up, as twitch's own end does).
+    fn end_poll(&self, chan: &str) -> Result<String, String> {
+        let rows = self.listed("/api/cli/mod/polls", "polls", chan)?;
+        let poll = rows
+            .iter()
+            .find(|r| status(r) == "ACTIVE")
+            .and_then(|r| Some((id_of(r)?, r)))
+            .ok_or_else(|| tr("panel.no_poll").to_string())?;
+        let body = json!({"channel": chan, "id": poll.0, "status": "TERMINATED"});
+        self.panel("PATCH", "/api/cli/mod/polls", "", Some(body))?;
+        let what = tr("panel.poll_ended");
+        Ok(trf("panel.done_in", &[("what", what), ("chan", chan)]))
+    }
+
+    /// lock, pay out or call off the channel's prediction: the one twitch has open (or locked).
+    fn end_prediction(&self, chan: &str, cmd: &Cmd) -> Result<String, String> {
+        let rows = self.listed("/api/cli/mod/predictions", "predictions", chan)?;
+        let (wants, none): (&[&str], _) = match cmd {
+            Cmd::Lock => (&["ACTIVE"], "panel.no_pred_open"),
+            Cmd::Resolve(_) => (&["LOCKED"], "panel.no_pred_locked"),
+            _ => (&["ACTIVE", "LOCKED"], "panel.no_pred"),
+        };
+        let (id, row) = rows
+            .iter()
+            .find(|r| wants.contains(&status(r)))
+            .and_then(|r| Some((id_of(r)?, r)))
+            .ok_or_else(|| tr(none).to_string())?;
+        let title = tidy(row.get("title"));
+        let mut body = json!({"channel": chan, "id": id});
+        let (state, key, winner) = match cmd {
+            Cmd::Lock => ("LOCKED", "panel.pred_locked", String::new()),
+            Cmd::Cancel => ("CANCELED", "panel.pred_canceled", String::new()),
+            Cmd::Resolve(n) => {
+                let outcomes = row.get("outcomes").and_then(Value::as_array);
+                let pick = outcomes.and_then(|o| o.get(n - 1)).ok_or_else(|| {
+                    let have = outcomes.map_or(0, Vec::len);
+                    trf("panel.resolve_range", &[("n", &have.to_string())])
+                })?;
+                body["winning_outcome_id"] = json!(id_of(pick).ok_or_else(odd)?);
+                ("RESOLVED", "panel.pred_resolved", tidy(pick.get("title")))
+            }
+            _ => unreachable!("only the three that end a prediction come here"),
+        };
+        body["status"] = json!(state);
+        self.panel("PATCH", "/api/cli/mod/predictions", "", Some(body))?;
+        let what = trf(key, &[("title", &title), ("winner", &winner)]);
+        Ok(trf("panel.done_in", &[("what", &what), ("chan", chan)]))
+    }
+
+    /// the channel's last few predictions in a line: the title and where it stands.
+    fn predictions(&self, chan: &str) -> Result<String, String> {
+        let rows = self.listed("/api/cli/mod/predictions", "predictions", chan)?;
+        let list: Vec<String> = rows
+            .iter()
+            .take(LISTED)
+            .map(|r| format!("{} ({})", tidy(r.get("title")), standing(status(r))))
+            .collect();
+        Ok(if list.is_empty() {
+            trf("panel.preds_none", &[("chan", chan)])
+        } else {
+            trf(
+                "panel.preds_list",
+                &[("chan", chan), ("list", &list.join(" · "))],
+            )
+        })
     }
 
     /// run one parsed panel command in `chan` (a twitch login) and say how it went.
@@ -107,6 +183,23 @@ impl Client {
                 };
                 said(r.map(|_| trf(key, &[("user", user), ("chan", chan)])))
             }
+            Cmd::Poll(m) => {
+                let body = poll_body(m);
+                said(post("/api/cli/mod/polls", body).map(|_| {
+                    let what = trf("panel.poll_started", &[("title", &m.title)]);
+                    trf("panel.done_in", &[("what", &what), ("chan", chan)])
+                }))
+            }
+            Cmd::Prediction(m) => {
+                let body = prediction_body(m);
+                said(post("/api/cli/mod/predictions", body).map(|_| {
+                    let what = trf("panel.pred_started", &[("title", &m.title)]);
+                    trf("panel.done_in", &[("what", &what), ("chan", chan)])
+                }))
+            }
+            Cmd::EndPoll => said(self.end_poll(chan)),
+            Cmd::Lock | Cmd::Cancel | Cmd::Resolve(_) => said(self.end_prediction(chan, cmd)),
+            Cmd::Predictions => said(self.predictions(chan)),
             Cmd::Mode(set) => {
                 let body = json!({"platform": "twitch", "channel": chan, "settings": set.body()});
                 said(
@@ -127,4 +220,64 @@ impl Client {
             ),
         }
     }
+}
+
+/// how many predictions `/predictions` names.
+const LISTED: usize = 5;
+/// the longest title this says back.
+const SHOWN: usize = 60;
+
+fn odd() -> String {
+    tr("hsauth.err_odd_answer").to_string()
+}
+
+fn status(row: &Value) -> &str {
+    row.get("status").and_then(Value::as_str).unwrap_or("")
+}
+
+/// an id twitch gave, before it goes back in a request: nothing odd in it.
+fn id_of(row: &Value) -> Option<String> {
+    let id = row.get("id").and_then(Value::as_str)?;
+    let fine = !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    fine.then(|| id.to_string())
+}
+
+/// a title twitch gave, made safe to show: no control characters, cut to a line.
+fn tidy(v: Option<&Value>) -> String {
+    let t: String = v
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(SHOWN)
+        .collect();
+    t.trim().to_string()
+}
+
+/// where a prediction stands, in the person's words; a state this does not know shows as twitch spells it.
+fn standing(state: &str) -> String {
+    match state {
+        "ACTIVE" => tr("panel.st_active").to_string(),
+        "LOCKED" => tr("panel.st_locked").to_string(),
+        "RESOLVED" => tr("panel.st_resolved").to_string(),
+        "CANCELED" => tr("panel.st_canceled").to_string(),
+        other => other
+            .to_lowercase()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(20)
+            .collect(),
+    }
+}
+
+fn poll_body(m: &Made) -> Value {
+    json!({"title": m.title, "choices": m.items, "duration": m.secs})
+}
+
+fn prediction_body(m: &Made) -> Value {
+    json!({"title": m.title, "outcomes": m.items, "window": m.secs})
 }
