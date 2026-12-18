@@ -852,7 +852,7 @@ settings.d_update_check	0f2df838	c0224b8d
 settings.d_zebra	2b990510	03c66142
 settings.local	d2f8b74d	b6519741
 settings.local_note	85398ada	6fcaac08
-settings.n_account_tabs	d282102f	d7d23707
+settings.n_account_tabs	bbfba65b	4e2ce643
 settings.n_color	3d7e4088	ff87c899
 settings.n_emote_search	9de63a92	d800434a
 settings.n_event_poll	a0f2f746	b98ec487
@@ -981,6 +981,7 @@ streamrow.went_live_game	eac16669	6eb66d10
 subemotes.relink	49739286	ba06d7ff
 subemotes.relogin_account	1eeec26d	a4d71ae9
 subemotes.relogin_twitch	8867a419	9d4dcb79
+tabsync.conflict	bd0fdfac	b380d0a8
 tabsync.login	68bdba63	dc9d51d9
 tabsync.none	6e8a03e8	f2cbeabe
 tabsync.opened	6b1cfaf9	7deb170f

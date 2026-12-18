@@ -86,6 +86,11 @@ pub(crate) enum Msg {
     },
     /// a settings file the reading thread is done with: its text, or the locale key of why it was not taken.
     Imported(Result<String, &'static str>),
+    /// the answer to writing the tab list: what the server said, and the tabs open here when it was sent.
+    TabsPut(
+        Result<heatsync_core::tabwrite::Put, String>,
+        Vec<heatsync_core::tabwrite::Tab>,
+    ),
     /// a page of your saved posts; `more` = it is the next page, not the first.
     Saved(social::SavedPage),
     /// a line for the status bar (a send's outcome, or why a load failed).
@@ -193,6 +198,21 @@ impl Client {
     ) -> Result<bool, String> {
         self.write("/api/cli/messages", social::quote_body(text, quoted, refs))
             .map(|v| social::quote_kept(&v))
+    }
+
+    /// write the tab list (account permission). a stale revision comes back as a conflict carrying the list
+    /// the server holds, not as an error.
+    pub(crate) fn put_tabs(
+        &self,
+        list: &[heatsync_core::tabwrite::Raw],
+        rev: Option<f64>,
+    ) -> Result<heatsync_core::tabwrite::Put, String> {
+        use heatsync_core::tabwrite as tw;
+        match self.call("PUT", "/api/cli/multichat", Some(tw::body(list, rev)))? {
+            (200, v) => Ok(tw::saved(&v)),
+            (409, v) => tw::conflict(&v).ok_or_else(|| fail(self.base(), 409, &v, false)),
+            (st, v) => Err(fail(self.base(), st, &v, false)),
+        }
     }
 
     /// a page of the posts you saved (account permission): the first, or the one after `cursor`.

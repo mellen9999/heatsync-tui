@@ -80,6 +80,7 @@ pub mod streamev;
 pub mod subemotes;
 pub mod tablegs;
 pub mod tabsets;
+pub mod tabwrite;
 pub mod usage;
 pub mod usercmd;
 pub mod variants;

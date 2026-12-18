@@ -15,6 +15,25 @@ const MAX_ID: usize = 64;
 /// the whole entry: a few dozen bytes plus whatever another app adds
 const MAX_ENTRY: usize = 2048;
 
+/// the entries of a saved list that pass the site's own check, as they came (an entry this app cannot open
+/// rides along: it goes back untouched when the list is written), at most the server's 50.
+pub fn entries(v: &Value) -> Vec<Map<String, Value>> {
+    v.get("channels")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object)
+        .filter(|o| sound(o))
+        .take(MAX_CHANNELS)
+        .cloned()
+        .collect()
+}
+
+/// the tab one entry makes: its channels in order (none = an entry this app cannot open).
+pub fn tab_of(o: &Map<String, Value>) -> Option<Vec<(Platform, String)>> {
+    sound(o).then(|| tab(o)).flatten()
+}
+
 /// `multichat:config`: the tabs the list holds, each as its channels in the order the tab has them. an entry with
 /// no channel this app can open is left out. `None` when the frame carries no list.
 pub(super) fn config_event(v: &Value) -> Event {
@@ -30,6 +49,7 @@ pub(super) fn config_event(v: &Value) -> Event {
         .collect();
     Event::Tabs {
         tabs,
+        raw: entries(v),
         rev: v
             .get("rev")
             .and_then(Value::as_f64)

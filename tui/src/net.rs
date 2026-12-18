@@ -158,6 +158,8 @@ pub enum ChatEvent {
     /// the tabs the account has saved (`multichat:config`), and its revision.
     Tabs {
         tabs: Vec<Vec<(Platform, String)>>,
+        /// every entry of it, as it came (what a write of the list sends back).
+        raw: Vec<serde_json::Map<String, serde_json::Value>>,
         rev: Option<f64>,
     },
     /// the account has saved no tabs (the answer to a pull).
@@ -282,7 +284,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::Inventory => tx.send(ChatEvent::Inventory).is_ok(),
         Event::SettingsPatch(k) => tx.send(ChatEvent::SettingsPatch(k)).is_ok(),
         Event::EmoteBlocked => tx.send(ChatEvent::EmoteBlocked).is_ok(),
-        Event::Tabs { tabs, rev } => tx.send(ChatEvent::Tabs { tabs, rev }).is_ok(),
+        Event::Tabs { tabs, raw, rev } => tx.send(ChatEvent::Tabs { tabs, raw, rev }).is_ok(),
         Event::TabsNone => tx.send(ChatEvent::TabsNone).is_ok(),
         Event::EmoteUnblocked(k) => tx.send(ChatEvent::EmoteUnblocked(k)).is_ok(),
         Event::EmoteBlocksCleared => tx.send(ChatEvent::EmoteBlocksCleared).is_ok(),

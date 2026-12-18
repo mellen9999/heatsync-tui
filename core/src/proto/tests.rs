@@ -2257,7 +2257,7 @@ fn the_accounts_tab_list_is_read_as_channels_through_the_tab_rule() {
         {"id":"empty"},
         "junk"]}"#,
     );
-    let Event::Tabs { tabs, rev } = e else {
+    let Event::Tabs { tabs, rev, .. } = e else {
         panic!("{e:?}")
     };
     assert_eq!(rev, Some(7.0));
@@ -2296,7 +2296,7 @@ fn the_tab_list_is_bounded_and_a_pull_frame_asks_for_an_answer_only_when_told() 
         r#"{{"type":"multichat:config","channels":[{}]}}"#,
         many.join(",")
     ));
-    let Event::Tabs { tabs, rev } = e else {
+    let Event::Tabs { tabs, rev, .. } = e else {
         panic!("{e:?}")
     };
     assert_eq!((tabs.len(), rev), (50, None), "the server's own cap");
@@ -2308,6 +2308,7 @@ fn the_tab_list_is_bounded_and_a_pull_frame_asks_for_an_answer_only_when_told() 
         e,
         Event::Tabs {
             tabs: vec![],
+            raw: vec![],
             rev: None
         },
         "an entry past 2 kB is dropped"

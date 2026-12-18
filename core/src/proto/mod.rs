@@ -42,6 +42,7 @@ use stream::{
     follow_colors, follow_history, follow_snapshot, pin_event, roomstate_event, stream_line,
 };
 use tabs::config_event;
+pub use tabs::{entries as tab_entries, tab_of};
 pub use youtube::yt_connected;
 use youtube::{yt_key, yt_line, yt_status};
 
@@ -259,6 +260,8 @@ pub enum Event {
     /// revision (a list older than one already read is stale).
     Tabs {
         tabs: Vec<Vec<(Platform, String)>>,
+        /// every entry the list holds, as it came: what a write of the list sends back.
+        raw: Vec<serde_json::Map<String, Value>>,
         rev: Option<f64>,
     },
     /// `multichat:none`: the answer to a pull when the account has saved no tabs.

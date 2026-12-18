@@ -775,7 +775,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             ChatEvent::Inventory => crate::emotesync::inventory_changed(app),
             ChatEvent::SettingsPatch(keys) => special::settings_patched(app, &keys),
             ChatEvent::EmoteBlocked => crate::blocks::pushed(app),
-            ChatEvent::Tabs { tabs, rev } => crate::accounttabs::arrived(app, tabs, rev),
+            ChatEvent::Tabs { tabs, raw, rev } => crate::accounttabs::arrived(app, tabs, raw, rev),
             ChatEvent::TabsNone => crate::accounttabs::none(app),
             ChatEvent::EmoteUnblocked(key) => crate::blocks::unblocked(&key),
             ChatEvent::EmoteBlocksCleared => crate::blocks::cleared(),
@@ -827,6 +827,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     }
     special::drain_backlog(app);
     talk::drain(app);
+    crate::accounttabs::sync(app);
     got
 }
 
