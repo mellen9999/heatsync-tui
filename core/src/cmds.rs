@@ -143,6 +143,7 @@ pub const TABLE: &[Spec] = &[
     ),
     c("people", &[], "<name>", "slash.d_people", People, Ours),
     c("registry", &[], "[name]", "slash.d_registry", People, Ours),
+    c("summary", &["stats"], "", "slash.d_summary", Tabs, Ours),
     c(
         "category",
         &["categories"],

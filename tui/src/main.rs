@@ -149,6 +149,7 @@ mod special;
 mod streamrow;
 mod stv;
 mod sublink;
+mod summary;
 mod suspend;
 mod tablabel;
 mod tablink;

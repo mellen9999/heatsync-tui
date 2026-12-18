@@ -87,6 +87,7 @@ pub mod subemotes;
 pub mod tablegs;
 pub mod tabsets;
 pub mod tabwrite;
+pub mod tally;
 pub mod usage;
 pub mod usercmd;
 pub mod variants;
@@ -695,6 +696,8 @@ pub struct Channel {
     /// a merged tab showing one platform's lines only (`/only kick`), until it is cleared or the app
     /// ends; None shows every leg.
     pub only: Option<Platform>,
+    /// the stream's stats as this run saw its chat (`/summary`); None until a live line is counted.
+    pub tally: Option<Box<tally::Tally>>,
     /// a youtube tab named by a video or a channel id: the channel's own name once its stream
     /// says it (memory only). the label shows it; the name stays the key.
     pub owner: String,
@@ -738,6 +741,7 @@ impl Channel {
             hidden_users: HashSet::new(),
             crowd: HashSet::new(),
             only: None,
+            tally: None,
             owner: String::new(),
             fold: Default::default(),
             shown: Shown {

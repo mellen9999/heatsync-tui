@@ -1123,6 +1123,7 @@ slash.d_shrug	80082c4e	c53542c8
 slash.d_status	f4634536	889c9c16
 slash.d_streamer	5ff0e428	fbc95aa8
 slash.d_subscribe	64340002	f176a6da
+slash.d_summary	96425689	a0a09c72
 slash.d_tableflip	d0d48bac	52e597d5
 slash.d_tags	4f4f5d94	3570fed1
 slash.d_timeout	c068b267	0871c6e2
@@ -1222,6 +1223,14 @@ subemotes.relink	49739286	ba06d7ff
 subemotes.relogin_account	1eeec26d	a4d71ae9
 subemotes.relogin_twitch	8867a419	9d4dcb79
 sublink.none	51149a84	5277b55c
+summary.empty	8ea097f4	813eaf27
+summary.needs_tab	c66f81a0	ed68d403
+summary.since	e187d22b	391500b3
+summary.title	f5ab4654	33572d5a
+summary.title_ended	81728a18	4dcdc58c
+summary.top_chatters	673c8da8	4d5ab2d1
+summary.top_emotes	a9e57e6b	b48a63ca
+summary.totals	71de1dea	b94c5bf1
 tabonly.no_leg	8823fbf1	fa12805f
 tabonly.not_merged	f33c41dd	6c7c2c27
 tabonly.off	e0a3dfbe	a66851c1

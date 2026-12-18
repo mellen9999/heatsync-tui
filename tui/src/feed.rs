@@ -624,6 +624,14 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         channels[i].system(msg);
         return;
     }
+    let ch = &mut channels[i];
+    crate::summary::count(
+        &mut ch.tally,
+        &msg,
+        pinged,
+        emotes[i].for_line(msg.platform, &chan),
+        crate::clock::now_ms().unsigned_abs(),
+    );
     channels[i].record(msg, now);
     let mention = pinged
         .then(|| channels[i].messages.back())
@@ -654,8 +662,14 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
 pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
     // the tab's live mark moves the moment the socket says so, whatever is drawn of it
     match l.stream.as_ref().map(|s| &s.kind) {
-        Some(StreamKind::Online) => app.live_tabs.mark(l.platform, &l.channel, true),
-        Some(StreamKind::Offline) => app.live_tabs.mark(l.platform, &l.channel, false),
+        Some(StreamKind::Online) => {
+            crate::summary::stream(app, l.platform, &l.channel, true);
+            app.live_tabs.mark(l.platform, &l.channel, true)
+        }
+        Some(StreamKind::Offline) => {
+            crate::summary::stream(app, l.platform, &l.channel, false);
+            app.live_tabs.mark(l.platform, &l.channel, false)
+        }
         _ => false,
     };
     let follow = l.stream.as_ref().is_some_and(|s| s.follow);
@@ -1100,7 +1114,20 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
     } = app;
     match feed {
         Feed::Mock(driver) => {
+            let before: Vec<u64> = channels.iter().map(|c| c.seq).collect();
             driver.tick(channels);
+            // the demo's lines are counted for /summary as live ones are
+            let now = crate::clock::now_ms().unsigned_abs();
+            for (i, ch) in channels.iter_mut().enumerate() {
+                let new = ch.seq.saturating_sub(before[i]) as usize;
+                let set = emotes
+                    .get(i)
+                    .map_or(EmoteSet::none(), |e| e.for_line(ch.platform, &ch.name));
+                for m in ch.messages.iter().rev().take(new) {
+                    let pinged = crate::layout::pings_me(m, me);
+                    crate::summary::count(&mut ch.tally, m, pinged, set, now);
+                }
+            }
         }
         Feed::Live { start, .. } => {
             let now = start.elapsed().as_millis() as u64;
