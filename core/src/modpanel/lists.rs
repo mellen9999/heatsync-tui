@@ -1,8 +1,9 @@
 //! what the panel's list screens read out of the server's answers: blocked terms, unban requests,
-//! chatters. pure. every string in an answer is somebody else's text: control characters are
-//! blanked and long ones cut before they reach a screen, and an id is kept only if it is safe to
+//! chatters. pure. every string in an answer is somebody else's text: it goes through the app's
+//! sanitiser (controls, direction overrides, zero-width characters, accent piles) and long ones are cut before they reach a screen, and an id is kept only if it is safe to
 //! send back.
 
+use crate::sanitize;
 use serde_json::Value;
 
 /// the longest text one row keeps, in characters.
@@ -49,10 +50,16 @@ pub enum Level {
     ByCategory,
 }
 
-/// somebody else's text made safe to show: controls blanked, trimmed, cut at `max` characters.
+/// somebody else's text made safe to show: a control becomes a space (so two words stay two), then
+/// the app's own sanitiser drops what bends or hides text (direction overrides, zero-width and
+/// format characters, piles of stacked accents), then it is trimmed and cut at `max` characters.
 pub fn tidy(s: &str, max: usize) -> String {
-    s.chars()
+    let spaced: String = s
+        .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    sanitize::clean(&spaced)
+        .chars()
         .take(max)
         .collect::<String>()
         .trim()
@@ -77,7 +84,7 @@ fn text(v: &Value, key: &str) -> String {
 /// the day of an iso time (`2026-12-17T…` → `2026-12-17`).
 fn day(v: &Value, key: &str) -> String {
     let s = v.get(key).and_then(Value::as_str).unwrap_or("");
-    s.chars().take(10).filter(|c| !c.is_control()).collect()
+    sanitize::clean(&s.chars().take(10).collect::<String>())
 }
 
 fn array<'a>(v: &'a Value, key: &str) -> Option<&'a Vec<Value>> {

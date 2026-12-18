@@ -293,16 +293,9 @@ fn id_of(row: &Value) -> Option<String> {
     fine.then(|| id.to_string())
 }
 
-/// a title twitch gave, made safe to show: no control characters, cut to a line.
+/// a title twitch gave, made safe to show: the app's sanitiser, cut to a line.
 fn tidy(v: Option<&Value>) -> String {
-    let t: String = v
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .take(SHOWN)
-        .collect();
-    t.trim().to_string()
+    lists::tidy(v.and_then(Value::as_str).unwrap_or(""), SHOWN)
 }
 
 /// where a prediction stands, in the person's words; a state this does not know shows as twitch spells it.
@@ -312,12 +305,7 @@ fn standing(state: &str) -> String {
         "LOCKED" => tr("panel.st_locked").to_string(),
         "RESOLVED" => tr("panel.st_resolved").to_string(),
         "CANCELED" => tr("panel.st_canceled").to_string(),
-        other => other
-            .to_lowercase()
-            .chars()
-            .filter(|c| !c.is_control())
-            .take(20)
-            .collect(),
+        other => lists::tidy(&other.to_lowercase(), 20),
     }
 }
 

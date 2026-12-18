@@ -1127,7 +1127,10 @@ pub fn explain(status: u16, v: &Value, base: &str) -> String {
     match status {
         429 => tr("hsauth.err_too_fast").into(),
         s if s >= 500 => tr("hsauth.err_server").into(),
-        _ if !err.is_empty() => err.chars().filter(|c| !c.is_control()).take(160).collect(),
+        _ if !err.is_empty() => heatsync_core::sanitize::clean(err)
+            .chars()
+            .take(160)
+            .collect(),
         s => trf("hsauth.err_denied", &[("status", &s.to_string())]),
     }
 }
@@ -1853,6 +1856,13 @@ mod tests {
         );
         assert!(explain(502, &json!({}), base).contains("try again"));
         assert_eq!(explain(429, &json!({}), base), "too fast — wait a moment");
+        // a server's own words go through the sanitiser: a direction override, a zero-width
+        // character and a pile of accents do not reach the screen
+        let hostile = format!("a\u{202e}b\u{200b}c\u{1b}[31md{}", "\u{301}".repeat(30));
+        let said = explain(400, &json!({"error": hostile}), base);
+        assert_eq!(said.chars().filter(|c| *c == '\u{301}').count(), 4);
+        assert!(said.starts_with("abc[31md"), "{said}");
+        assert!(!said.contains(['\u{202e}', '\u{200b}', '\u{1b}']));
     }
 
     #[test]

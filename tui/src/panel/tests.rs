@@ -1287,3 +1287,41 @@ fn the_held_list_keeps_the_newest_five_hundred_and_works_out_what_shows_once_a_d
     s.lines(80, 30);
     assert_eq!(s.filtered() - before, 1, "one draw filters the rows once");
 }
+
+#[test]
+fn a_prediction_title_and_state_from_twitch_reach_the_screen_through_the_sanitiser() {
+    let evil = "a\u{202e}b\u{2066}c\u{200b}d\u{1b}e";
+    let f = Fake::new(vec![Ok((
+        200,
+        json!({"predictions":[
+            {"id":"p1","title":evil,"status":"X\u{202e}Y\u{200b}Z"},
+            {"id":"p2","title":format!("z{}", "\u{301}".repeat(40)),"status":"ACTIVE"}]}),
+    ))]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    let said = typed(&mut a, "/predictions");
+    assert!(said.contains("abcd e (xyz)"), "{said}");
+    assert!(!said.contains(['\u{202e}', '\u{2066}', '\u{200b}', '\u{1b}']));
+    assert_eq!(said.matches('\u{301}').count(), 4, "{said}");
+}
+
+#[test]
+fn a_held_message_and_a_term_from_outside_reach_the_list_through_the_sanitiser() {
+    use heatsync_core::modpanel::lists;
+    let held = lists::held(&json!({"pending":[{
+        "msgId":"m1","senderLogin":"bob","text":"ok\u{202e}gnorw\u{200b}x\u{2066}",
+        "category":"swear\u{202e}ing","level":3}]}))
+    .unwrap();
+    assert_eq!(held.rows[0].text, "bob: okgnorwx");
+    assert_eq!(held.rows[0].meta, "swearing 3");
+    let blocked = lists::blocked(&json!({"terms":[{"id":"t1",
+        "text":format!("sp\u{200b}am{}", "\u{300}".repeat(50)),
+        "created_at":"2026-12-17\u{202e}"}]}))
+    .unwrap();
+    assert_eq!(blocked.rows[0].text.matches('\u{300}').count(), 4);
+    assert!(blocked.rows[0].text.starts_with("spam"));
+    assert_eq!(blocked.rows[0].meta, "2026-12-17");
+    let unban = lists::unban(&json!({"requests":[{"id":"r1","user_login":"amy",
+        "user_name":"A\u{202e}my","text":"pl\u{200b}ease"}]}))
+    .unwrap();
+    assert_eq!(unban.rows[0].text, "Amy: please");
+}
