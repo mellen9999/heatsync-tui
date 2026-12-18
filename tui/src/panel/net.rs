@@ -227,7 +227,7 @@ impl Client {
             Cmd::Predictions => said(self.predictions(chan)),
             Cmd::Automod(want) => said(self.automod(chan, *want)),
             // a list screen is opened by the caller, never asked of the account here
-            Cmd::Screen(_) => said(Err(odd())),
+            Cmd::Screen(_) | Cmd::Color(_) | Cmd::Clip => said(Err(odd())),
             Cmd::Mode(set) => {
                 let body = json!({"platform": "twitch", "channel": chan, "settings": set.body()});
                 said(

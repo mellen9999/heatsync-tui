@@ -184,7 +184,7 @@ it adds what needs an account: sending to youtube, twitch and kick mod tools, dm
 your blocks and ten of your site settings are read from the account, not written back; your pinned emotes are read and written (the **account** tick below). on the approve page you tick what the terminal may do:
 
 - chat — always on
-- **mod** — ban, timeout, delete in twitch and kick rooms
+- **mod** — ban, timeout, delete in twitch and kick rooms; chat modes, shield, polls, lists and held messages in twitch rooms (`/modtools`)
 - **account** — your dms, whispers, mention hits and pinned emotes
 
 run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube sends only with this login, and only once you have linked youtube and allowed posting on heatsync.org.

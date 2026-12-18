@@ -372,6 +372,15 @@ pub const TABLE: &[Spec] = &[
         Route::Panel,
     ),
     c(
+        "color",
+        &["colour"],
+        "<name|#hex>",
+        "panel.d_color",
+        Talk,
+        Route::Panel,
+    ),
+    c("clip", &[], "", "panel.d_clip", Talk, Route::Panel),
+    c(
         "automod",
         &[],
         "[0-4]",

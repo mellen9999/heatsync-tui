@@ -1073,7 +1073,7 @@ fn run(
             app.status = Some(n);
             woke = true;
         }
-        if app.panel.drain() {
+        if panel::drain(&mut app) {
             woke = true;
         }
         // the focused tab is on screen — whatever it holds is now seen.

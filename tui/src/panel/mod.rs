@@ -3,6 +3,7 @@
 //! is the wiring: which room, who is logged in, what is said when it lands. every call runs off the
 //! screen's thread and its words come back as a note, as a ban's do.
 
+mod account;
 mod listnet;
 mod net;
 pub(crate) mod screen;
@@ -29,6 +30,11 @@ pub(crate) fn run(app: &mut App, parsed: Result<Cmd, String>) {
     };
     if matches!(app.feed, Feed::Mock(_)) {
         app.status = Some(tr("input.status_demo_mod").into());
+        return;
+    }
+    // your own colour and a clip are the account's, not a mod room's: no mod tick needed, any tab
+    if matches!(cmd, Cmd::Color(_) | Cmd::Clip) {
+        account::run(app, cmd);
         return;
     }
     let (platform, name) = match crate::input::mod_room(app, None) {
@@ -97,4 +103,11 @@ fn fill(app: &mut App, cmd: &str) {
     if bare {
         crate::input::send_focused(app);
     }
+}
+
+/// land what the threads found: the open list's answers, and a clip that was made. true when
+/// something on screen changed.
+pub(crate) fn drain(app: &mut App) -> bool {
+    let list = app.panel.drain();
+    list | account::drain(app)
 }

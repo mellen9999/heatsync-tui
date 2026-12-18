@@ -8,14 +8,23 @@ use super::screen::{Op, Screen};
 use crate::hsauth::Client;
 use heatsync_core::modpanel::lists::{Listing, Row};
 use heatsync_core::modpanel::Screen as Kind;
+use heatsync_core::Platform;
 
 enum Msg {
     Rows(u64, Result<Listing, String>),
     Said(u64, Result<String, String>),
 }
 
+/// a clip that was asked for: the room's tab it was asked from, and the link or why not.
+pub(crate) struct Clipped {
+    pub(crate) platform: Platform,
+    pub(crate) chan: String,
+    pub(crate) made: Result<String, String>,
+}
+
 pub(crate) struct State {
     pub(crate) open: Option<Screen>,
+    pub(crate) clips: (Sender<Clipped>, Receiver<Clipped>),
     who: Option<Client>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
@@ -28,6 +37,7 @@ impl Default for State {
         let (tx, rx) = channel();
         State {
             open: None,
+            clips: channel(),
             who: None,
             tx,
             rx,

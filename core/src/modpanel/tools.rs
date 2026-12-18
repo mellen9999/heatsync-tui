@@ -66,9 +66,67 @@ pub fn shield(arg: &str) -> Option<Option<bool>> {
     }
 }
 
+/// twitch's fifteen free chat colours, as the server wants them.
+pub const NAMED: [&str; 15] = [
+    "blue",
+    "blue_violet",
+    "cadet_blue",
+    "chocolate",
+    "coral",
+    "dodger_blue",
+    "firebrick",
+    "golden_rod",
+    "green",
+    "hot_pink",
+    "orange_red",
+    "red",
+    "sea_green",
+    "spring_green",
+    "yellow_green",
+];
+
+/// `/color <name|#hex>`: a twitch colour name (case, spaces, `_` and `-` do not matter) or
+/// `#rrggbb` (`#rgb` and the bare digits too), as the server takes it.
+pub fn color(arg: &str) -> Option<String> {
+    let low = arg.trim().to_ascii_lowercase();
+    let key: String = low
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '_' | '-'))
+        .collect();
+    if let Some(n) = NAMED.iter().find(|n| n.replace('_', "") == key) {
+        return Some((*n).to_string());
+    }
+    let hex = low.strip_prefix('#').unwrap_or(&low);
+    if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    match hex.len() {
+        6 => Some(format!("#{hex}")),
+        3 => Some(format!(
+            "#{}",
+            hex.chars().flat_map(|c| [c, c]).collect::<String>()
+        )),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_colour_is_a_twitch_name_or_hex() {
+        assert_eq!(color("Coral"), Some("coral".into()));
+        assert_eq!(color("orangered"), Some("orange_red".into()));
+        assert_eq!(color("blue violet"), Some("blue_violet".into()));
+        assert_eq!(color("Blue-Violet"), Some("blue_violet".into()));
+        assert_eq!(color("#FF8800"), Some("#ff8800".into()));
+        assert_eq!(color("f80"), Some("#ff8800".into()));
+        assert_eq!(color("#f80"), Some("#ff8800".into()));
+        for bad in ["", "mauve", "#12345", "#gg0000", "#1234567", "red blue"] {
+            assert_eq!(color(bad), None, "{bad:?}");
+        }
+    }
 
     #[test]
     fn a_login_is_lowercased_and_bounded() {
