@@ -206,6 +206,42 @@ mod tests {
         assert_eq!(first_link(&long), None);
     }
 
+    // a terminal plays nothing, so a clip or a channel link gets no player card: a clip's title row (the
+    // resolver reads twitch's and kick's clips alike), and for a channel link the bare label, the same on
+    // both platforms. every link goes to the resolver the same way: the platform picks nothing here.
+    #[test]
+    fn a_twitch_and_a_kick_link_are_treated_alike() {
+        for (twitch, kick) in [
+            (
+                "https://clips.twitch.tv/BlueFastSlug-abc",
+                "https://kick.com/xqc/clips/clip_01HZABCDEFGHJK",
+            ),
+            ("https://www.twitch.tv/xqc", "https://kick.com/xqc"),
+        ] {
+            for link in [twitch, kick] {
+                assert_eq!(
+                    first_link(&format!("look {link} lol")).as_deref(),
+                    Some(link)
+                );
+            }
+        }
+        // a clip's answer is a title row, whoever's clip it is
+        for (link, host) in [
+            (
+                "https://clips.twitch.tv/BlueFastSlug-abc",
+                "clips.twitch.tv",
+            ),
+            ("https://kick.com/xqc/clips/clip_01HZABCDEFGHJK", "kick.com"),
+        ] {
+            let c = card_of(link, &json!({"title": "a clip", "author": "xqc"})).unwrap();
+            assert_eq!((c.title.as_str(), c.host.as_str()), ("a clip", host));
+        }
+        // a channel link the resolver has no answer for (no title) draws nothing, on either
+        for link in ["https://www.twitch.tv/xqc", "https://kick.com/xqc"] {
+            assert_eq!(card_of(link, &json!({})), None);
+        }
+    }
+
     #[test]
     fn the_card_is_a_cleaned_title_and_the_links_own_host() {
         let c = card_of(
