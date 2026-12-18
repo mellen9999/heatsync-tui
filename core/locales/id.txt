@@ -131,6 +131,7 @@ grant.not_saved=login {platform} yang diperbarui tidak bisa disimpan — kamu mu
 hsauth.err_consent=masuk lagi untuk mengizinkan ini: heatsync-tui login
 hsauth.err_denied=heatsync menolak ({status})
 hsauth.err_http_plain={s} memakai http biasa — login kamu akan lewat jaringan tanpa enkripsi. pakai https.
+hsauth.err_kick_down=kick tidak merespons — coba lagi sebentar lagi
 hsauth.err_kick_refused=kick bilang kamu tidak boleh melakukannya di sini
 hsauth.err_kick_unknown=kick tidak menemukan kanal atau pengguna itu
 hsauth.err_link_first={what} di {platform} dulu — buka {url}

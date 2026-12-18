@@ -131,6 +131,7 @@ grant.not_saved=uusittua {platform}-kirjautumista ei voitu tallentaa — saatat 
 hsauth.err_consent=kirjaudu uudelleen salliaksesi tämän: heatsync-tui login
 hsauth.err_denied=heatsync sanoi ei ({status})
 hsauth.err_http_plain={s} on pelkkä http — kirjautumisesi kulkisi verkossa salaamattomana. käytä https:ää.
+hsauth.err_kick_down=kick ei vastaa — yritä hetken päästä uudelleen
 hsauth.err_kick_refused=kick sanoo, ettet voi tehdä sitä täällä
 hsauth.err_kick_unknown=kick ei löydä sitä kanavaa tai käyttäjää
 hsauth.err_link_first={what} palvelussa {platform} ensin — avaa {url}

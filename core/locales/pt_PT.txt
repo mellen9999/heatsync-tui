@@ -131,6 +131,7 @@ grant.not_saved=não foi possível guardar o teu início de sessão renovado no 
 hsauth.err_consent=inicia sessão de novo para permitir isto: heatsync-tui login
 hsauth.err_denied=o heatsync disse não ({status})
 hsauth.err_http_plain={s} é http simples — o teu login passaria na rede sem cifra. usa https.
+hsauth.err_kick_down=o kick não responde — tenta de novo daqui a pouco
 hsauth.err_kick_refused=a kick diz que não podes fazer isso aqui
 hsauth.err_kick_unknown=a kick não encontra esse canal ou utilizador
 hsauth.err_link_first={what} na {platform} primeiro — abre {url}

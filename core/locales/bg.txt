@@ -131,6 +131,7 @@ grant.not_saved=не успях да запазя подновения ти вх
 hsauth.err_consent=влез отново, за да позволиш това: heatsync-tui login
 hsauth.err_denied=heatsync отказа ({status})
 hsauth.err_http_plain={s} е обикновен http — входът ти би минал по мрежата некриптиран. ползвай https.
+hsauth.err_kick_down=kick не отговаря — опитай пак след малко
 hsauth.err_kick_refused=kick казва, че не можеш да го направиш тук
 hsauth.err_kick_unknown=kick не намира този канал или потребител
 hsauth.err_link_first=първо {what} в {platform} — отвори {url}

@@ -131,6 +131,7 @@ grant.not_saved=couldn't save your renewed {platform} login — you may need to 
 hsauth.err_consent=log in again to allow this: heatsync-tui login
 hsauth.err_denied=heatsync said no ({status})
 hsauth.err_http_plain={s} is plain http — your login would cross the network unencrypted. use https.
+hsauth.err_kick_down=kick is not answering — try again in a moment
 hsauth.err_kick_refused=kick says you can't do that here
 hsauth.err_kick_unknown=kick can't find that channel or user
 hsauth.err_link_first={what} on {platform} first — open {url}

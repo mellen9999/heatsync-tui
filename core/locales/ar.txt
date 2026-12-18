@@ -131,6 +131,7 @@ grant.not_saved=تعذّر حفظ دخولك المجدَّد إلى {platform} 
 hsauth.err_consent=سجّل الدخول من جديد للسماح بهذا: heatsync-tui login
 hsauth.err_denied=heatsync رفض ({status})
 hsauth.err_http_plain={s} يستخدم http العادي — سيعبر تسجيل دخولك الشبكة دون تشفير. استخدم https.
+hsauth.err_kick_down=كيك لا يردّ — حاول بعد قليل
 hsauth.err_kick_refused=كيك يقول إنك لا تستطيع فعل ذلك هنا
 hsauth.err_kick_unknown=كيك لا يجد هذه القناة أو هذا المستخدم
 hsauth.err_link_first={what} على {platform} أولًا — افتح {url}

@@ -990,6 +990,8 @@ fn kick_mod_words(platform: Platform, status: u16, v: &Value) -> Option<String> 
     }
     match (status, v.get("error_code").and_then(Value::as_str)) {
         (_, Some("kick_refused")) => Some(tr("hsauth.err_kick_refused").into()),
+        // kick itself is down: not a refused login, so no relink words and the login stays
+        (503, Some("kick_unreachable")) => Some(tr("hsauth.err_kick_down").into()),
         (404, _) => Some(tr("hsauth.err_kick_unknown").into()),
         _ => None,
     }
@@ -1876,6 +1878,18 @@ mod tests {
             json!({"error_code":"cli_token_invalid"})
         )));
         assert_eq!(said(429, json!({})), "too fast — wait a moment");
+        // kick not answering: outage words, no relink, login kept; a plain 503 keeps its wording
+        let down = said(
+            503,
+            json!({"error":"kick is not answering — try again in a moment","error_code":"kick_unreachable","platform":"kick"}),
+        );
+        assert_eq!(down, "kick is not answering — try again in a moment");
+        assert!(!is_logged_out(&down), "an outage is not a dead login");
+        assert!(!down.contains("allow mod tools"), "no relink words");
+        assert_eq!(
+            said(503, json!({"error":"x"})),
+            "heatsync had a problem — try again in a minute"
+        );
         // twitch's own 404 is not kick's words
         let f = Fake::new(vec![Ok((404, json!({"error":"no such user"})))]);
         let o = client(&f).mod_action(Platform::Twitch, "c", "x", &ModAction::Ban(None));

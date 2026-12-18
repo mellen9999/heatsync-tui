@@ -131,6 +131,7 @@ grant.not_saved=không lưu được đăng nhập {platform} đã gia hạn —
 hsauth.err_consent=hãy đăng nhập lại để cho phép việc này: heatsync-tui login
 hsauth.err_denied=heatsync từ chối ({status})
 hsauth.err_http_plain={s} là http thường — login của bạn sẽ đi qua mạng không mã hóa. dùng https.
+hsauth.err_kick_down=kick không phản hồi — hãy thử lại sau một lúc
 hsauth.err_kick_refused=kick nói bạn không thể làm việc đó ở đây
 hsauth.err_kick_unknown=kick không tìm thấy kênh hoặc người dùng đó
 hsauth.err_link_first={what} trên {platform} trước — mở {url}

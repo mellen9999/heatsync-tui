@@ -131,6 +131,7 @@ grant.not_saved=hindi nai-save ang na-renew mong {platform} login — baka kaila
 hsauth.err_consent=mag-login ulit para payagan ito: heatsync-tui login
 hsauth.err_denied=tumanggi ang heatsync ({status})
 hsauth.err_http_plain=plain http ang {s} — dadaan sa network nang walang encryption ang login mo. gumamit ng https.
+hsauth.err_kick_down=hindi sumasagot ang kick — subukan ulit sa ilang sandali
 hsauth.err_kick_refused=sabi ng kick hindi mo iyon magagawa rito
 hsauth.err_kick_unknown=hindi mahanap ng kick ang channel o user na iyon
 hsauth.err_link_first={what} sa {platform} muna — buksan ang {url}

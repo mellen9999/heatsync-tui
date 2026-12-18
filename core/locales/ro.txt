@@ -131,6 +131,7 @@ grant.not_saved=nu am putut salva autentificarea reînnoită la {platform} — p
 hsauth.err_consent=conectează-te din nou ca să permiți asta: heatsync-tui login
 hsauth.err_denied=heatsync a zis nu ({status})
 hsauth.err_http_plain={s} e http simplu — autentificarea ta ar trece necriptată prin rețea. folosește https.
+hsauth.err_kick_down=kick nu răspunde — încearcă din nou într-un moment
 hsauth.err_kick_refused=kick spune că nu poți face asta aici
 hsauth.err_kick_unknown=kick nu găsește canalul sau utilizatorul acela
 hsauth.err_link_first={what} pe {platform} mai întâi — deschide {url}

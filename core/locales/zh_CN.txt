@@ -131,6 +131,7 @@ grant.not_saved=无法保存你续期后的 {platform} 登录 — 下次可能�
 hsauth.err_consent=请重新登录以允许此操作：heatsync-tui login
 hsauth.err_denied=heatsync 拒绝了请求（{status}）
 hsauth.err_http_plain={s} 是普通 http — 你的登录信息会未加密地经过网络。请使用 https。
+hsauth.err_kick_down=kick 没有响应 — 请稍后再试
 hsauth.err_kick_refused=kick 说你在这里不能这样做
 hsauth.err_kick_unknown=kick 找不到该频道或用户
 hsauth.err_link_first=请先在 {platform} 上{what} — 打开 {url}

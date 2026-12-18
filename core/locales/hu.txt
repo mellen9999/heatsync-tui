@@ -131,6 +131,7 @@ grant.not_saved=a megújított {platform}-bejelentkezést nem sikerült elmenten
 hsauth.err_consent=jelentkezz be újra, hogy engedélyezd: heatsync-tui login
 hsauth.err_denied=a heatsync nemet mondott ({status})
 hsauth.err_http_plain={s} sima http — a bejelentkezésed titkosítatlanul menne át a hálózaton. használj https-t.
+hsauth.err_kick_down=a kick nem válaszol — próbáld újra egy pillanat múlva
 hsauth.err_kick_refused=a kick szerint ezt itt nem teheted meg
 hsauth.err_kick_unknown=a kick nem találja azt a csatornát vagy felhasználót
 hsauth.err_link_first={what} itt: {platform} először — nyisd meg: {url}

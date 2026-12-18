@@ -131,6 +131,7 @@ grant.not_saved=nie udało się zapisać odnowionego logowania do {platform} —
 hsauth.err_consent=zaloguj się ponownie, aby to zezwolić: heatsync-tui login
 hsauth.err_denied=heatsync odmówił ({status})
 hsauth.err_http_plain={s} to zwykłe http — logowanie szłoby siecią bez szyfrowania. użyj https.
+hsauth.err_kick_down=kick nie odpowiada — spróbuj za chwilę
 hsauth.err_kick_refused=kick mówi, że nie możesz tego tu zrobić
 hsauth.err_kick_unknown=kick nie znajduje tego kanału ani użytkownika
 hsauth.err_link_first=najpierw {what} na {platform} — otwórz {url}

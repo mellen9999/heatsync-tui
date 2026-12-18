@@ -131,6 +131,7 @@ grant.not_saved=לא ניתן היה לשמור את ההתחברות המחוד
 hsauth.err_consent=התחבר שוב כדי לאשר זאת: heatsync-tui login
 hsauth.err_denied=heatsync סירב ({status})
 hsauth.err_http_plain={s} הוא http רגיל — ההתחברות שלך תעבור ברשת בלי הצפנה. השתמש ב-https.
+hsauth.err_kick_down=kick לא עונה — נסה שוב עוד רגע
 hsauth.err_kick_refused=קיק אומר שאי אפשר לעשות את זה כאן
 hsauth.err_kick_unknown=קיק לא מוצא את הערוץ או המשתמש הזה
 hsauth.err_link_first={what} ב-{platform} קודם — פתח {url}

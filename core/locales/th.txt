@@ -131,6 +131,7 @@ grant.not_saved=บันทึกการเข้าสู่ระบบ {pl
 hsauth.err_consent=ล็อกอินอีกครั้งเพื่ออนุญาตสิ่งนี้: heatsync-tui login
 hsauth.err_denied=heatsync ปฏิเสธ ({status})
 hsauth.err_http_plain={s} เป็น http ธรรมดา — login ของคุณจะวิ่งบนเครือข่ายแบบไม่เข้ารหัส ใช้ https
+hsauth.err_kick_down=kick ไม่ตอบสนอง — ลองใหม่อีกครั้งในอีกสักครู่
 hsauth.err_kick_refused=kick บอกว่าคุณทำสิ่งนั้นที่นี่ไม่ได้
 hsauth.err_kick_unknown=kick หาช่องหรือผู้ใช้นั้นไม่พบ
 hsauth.err_link_first={what} บน {platform} ก่อน — เปิด {url}

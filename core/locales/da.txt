@@ -131,6 +131,7 @@ grant.not_saved=kunne ikke gemme dit fornyede {platform}-login — du skal måsk
 hsauth.err_consent=log ind igen for at tillade det: heatsync-tui login
 hsauth.err_denied=heatsync sagde nej ({status})
 hsauth.err_http_plain={s} er almindelig http — dit login ville krydse netværket ukrypteret. brug https.
+hsauth.err_kick_down=kick svarer ikke — prøv igen om lidt
 hsauth.err_kick_refused=kick siger, at du ikke må det her
 hsauth.err_kick_unknown=kick kan ikke finde den kanal eller bruger
 hsauth.err_link_first={what} på {platform} først — åbn {url}

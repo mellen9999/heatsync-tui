@@ -131,6 +131,7 @@ grant.not_saved=impossibile salvare il tuo login {platform} rinnovato — la pro
 hsauth.err_consent=accedi di nuovo per consentirlo: heatsync-tui login
 hsauth.err_denied=heatsync ha rifiutato ({status})
 hsauth.err_http_plain={s} è in http semplice — il tuo login viaggerebbe in chiaro sulla rete. usa https.
+hsauth.err_kick_down=kick non risponde — riprova tra un attimo
 hsauth.err_kick_refused=kick dice che qui non puoi farlo
 hsauth.err_kick_unknown=kick non trova quel canale o utente
 hsauth.err_link_first={what} su {platform} prima — apri {url}

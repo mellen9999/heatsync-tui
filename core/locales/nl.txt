@@ -131,6 +131,7 @@ grant.not_saved=je vernieuwde {platform}-login kon niet worden bewaard — mogel
 hsauth.err_consent=log opnieuw in om dit toe te staan: heatsync-tui login
 hsauth.err_denied=heatsync zei nee ({status})
 hsauth.err_http_plain={s} is gewoon http — je login zou onversleuteld over het netwerk gaan. gebruik https.
+hsauth.err_kick_down=kick antwoordt niet — probeer het zo opnieuw
 hsauth.err_kick_refused=kick zegt dat je dat hier niet mag
 hsauth.err_kick_unknown=kick kan dat kanaal of die gebruiker niet vinden
 hsauth.err_link_first={what} op {platform} eerst — open {url}

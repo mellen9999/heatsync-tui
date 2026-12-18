@@ -131,6 +131,7 @@ grant.not_saved=nepodarilo sa uložiť obnovené prihlásenie k {platform} — n
 hsauth.err_consent=prihlás sa znova, aby si to povolil: heatsync-tui login
 hsauth.err_denied=heatsync odmietol ({status})
 hsauth.err_http_plain={s} je obyčajné http — prihlásenie by išlo sieťou nešifrovane. použi https.
+hsauth.err_kick_down=kick neodpovedá — skús to o chvíľu znova
 hsauth.err_kick_refused=kick hovorí, že to tu nemôžeš urobiť
 hsauth.err_kick_unknown=kick ten kanál ani používateľa nenašiel
 hsauth.err_link_first={what} na {platform} najprv — otvor {url}

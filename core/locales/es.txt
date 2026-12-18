@@ -131,6 +131,7 @@ grant.not_saved=no se pudo guardar tu sesión renovada de {platform} — quizá 
 hsauth.err_consent=inicia sesión de nuevo para permitirlo: heatsync-tui login
 hsauth.err_denied=heatsync dijo que no ({status})
 hsauth.err_http_plain={s} es http plano — tu login viajaría sin cifrar por la red. usa https.
+hsauth.err_kick_down=kick no responde — inténtalo de nuevo en un momento
 hsauth.err_kick_refused=kick dice que no puedes hacer eso aquí
 hsauth.err_kick_unknown=kick no encuentra ese canal o usuario
 hsauth.err_link_first={what} en {platform} primero — abre {url}

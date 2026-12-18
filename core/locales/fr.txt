@@ -131,6 +131,7 @@ grant.not_saved=impossible d'enregistrer ta connexion {platform} renouvelée —
 hsauth.err_consent=reconnecte-toi pour l'autoriser : heatsync-tui login
 hsauth.err_denied=heatsync a refusé ({status})
 hsauth.err_http_plain={s} est en http simple — ta connexion passerait non chiffrée sur le réseau. utilise https.
+hsauth.err_kick_down=kick ne répond pas — réessaie dans un instant
 hsauth.err_kick_refused=kick dit que tu ne peux pas faire ça ici
 hsauth.err_kick_unknown=kick ne trouve pas cette chaîne ou cet utilisateur
 hsauth.err_link_first={what} sur {platform} d'abord — ouvre {url}

@@ -131,6 +131,7 @@ grant.not_saved=dein erneuerter {platform}-login ließ sich nicht speichern — 
 hsauth.err_consent=melde dich neu an, um das zu erlauben: heatsync-tui login
 hsauth.err_denied=heatsync hat abgelehnt ({status})
 hsauth.err_http_plain={s} ist plain http — dein login würde unverschlüsselt durchs netz gehen. nimm https.
+hsauth.err_kick_down=kick antwortet nicht — versuch es gleich nochmal
 hsauth.err_kick_refused=kick sagt, dass du das hier nicht darfst
 hsauth.err_kick_unknown=kick findet diesen kanal oder nutzer nicht
 hsauth.err_link_first={what} auf {platform} zuerst — öffne {url}

@@ -131,6 +131,7 @@ grant.not_saved=आपका नवीनीकृत {platform} लॉगिन
 hsauth.err_consent=इसकी अनुमति देने के लिए फिर से लॉग इन करें: heatsync-tui login
 hsauth.err_denied=heatsync ने मना किया ({status})
 hsauth.err_http_plain={s} सादा http है — तुम्हारा login नेटवर्क पर बिना encryption के जाएगा। https इस्तेमाल करो।
+hsauth.err_kick_down=kick जवाब नहीं दे रहा — थोड़ी देर में फिर कोशिश करो
 hsauth.err_kick_refused=kick कहता है कि आप यहाँ यह नहीं कर सकते
 hsauth.err_kick_unknown=kick को वह चैनल या यूज़र नहीं मिला
 hsauth.err_link_first=पहले {platform} पर {what} — {url} खोलो

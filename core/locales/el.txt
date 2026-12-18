@@ -131,6 +131,7 @@ grant.not_saved=δεν αποθηκεύτηκε η ανανεωμένη σύνδ
 hsauth.err_consent=συνδέσου ξανά για να το επιτρέψεις: heatsync-tui login
 hsauth.err_denied=το heatsync είπε όχι ({status})
 hsauth.err_http_plain=το {s} είναι απλό http — η σύνδεσή σου θα περνούσε αρρύπτογράφητη από το δίκτυο. χρησιμοποίησε https.
+hsauth.err_kick_down=το kick δεν απαντά — δοκίμασε ξανά σε λίγο
 hsauth.err_kick_refused=το kick λέει ότι δεν μπορείς να το κάνεις εδώ
 hsauth.err_kick_unknown=το kick δεν βρίσκει αυτό το κανάλι ή χρήστη
 hsauth.err_link_first={what} στο {platform} πρώτα — άνοιξε {url}

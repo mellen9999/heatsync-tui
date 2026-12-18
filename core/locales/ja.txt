@@ -131,6 +131,7 @@ grant.not_saved=更新した {platform} のログインを保存できません�
 hsauth.err_consent=これを許可するには、もう一度ログインしてください: heatsync-tui login
 hsauth.err_denied=heatsync に拒否されました ({status})
 hsauth.err_http_plain={s} は平文の http です — ログイン情報が暗号化されずに流れます。https を使ってください。
+hsauth.err_kick_down=kick が応答しません — しばらくしてからもう一度お試しください
 hsauth.err_kick_refused=kick は、ここではそれができないと言っています
 hsauth.err_kick_unknown=kick でそのチャンネルまたはユーザーが見つかりません
 hsauth.err_link_first=先に {platform} の {what} — {url} を開く
