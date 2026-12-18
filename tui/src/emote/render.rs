@@ -62,8 +62,11 @@ pub(crate) use super::pixels::{
 // the console framebuffer (linux only) and the zebra tests
 #[cfg(any(target_os = "linux", test))]
 pub(crate) use super::pixels::flatten_onto;
+// frame_in: the framebuffer, and the settings tests on every system (animate_emotes=off)
+#[cfg(any(target_os = "linux", test))]
+pub(crate) use super::pixels::frame_in;
 #[cfg(target_os = "linux")]
-pub(crate) use super::pixels::{frame_in, subsample};
+pub(crate) use super::pixels::subsample;
 // what the unit tests below reach by name, `super::` paths in them included
 #[cfg(test)]
 use super::{build::*, decode, detect::*, pixels::*, wrap::*};
