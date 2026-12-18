@@ -27,6 +27,8 @@ pub struct Listing {
     pub total: Option<u64>,
     /// the server kept only the first page.
     pub more: bool,
+    /// the channel's number, when the read had to learn it (a held-message watch is asked by it).
+    pub room: Option<String>,
 }
 
 /// somebody else's text made safe to show: controls blanked, trimmed, cut at `max` characters.
@@ -80,6 +82,7 @@ pub fn blocked(v: &Value) -> Option<Listing> {
         rows,
         total: None,
         more: v.get("truncated").and_then(Value::as_bool) == Some(true),
+        room: None,
     })
 }
 
@@ -124,7 +127,48 @@ pub fn chatters(v: &Value) -> Option<Listing> {
         more: total.is_some_and(|t| t as usize > rows.len()),
         rows,
         total,
+        room: None,
     })
+}
+
+/// one held message, as a list row and the login of the room it is held in. both the watch's
+/// backfill (`pending`) and an `automod:hold` frame carry this shape.
+pub fn held_row(v: &Value) -> Option<(String, Row)> {
+    let room = text(v, "broadcasterLogin").to_lowercase();
+    let who = match text(v, "senderName") {
+        n if n.is_empty() => text(v, "senderLogin"),
+        n => n,
+    };
+    let why = match (text(v, "category"), v.get("level").and_then(Value::as_u64)) {
+        (c, Some(l)) if !c.is_empty() => format!("{c} {l}"),
+        (c, None) if !c.is_empty() => c,
+        _ => text(v, "reason"),
+    };
+    Some((
+        room,
+        Row {
+            id: id_of(v, "msgId")?,
+            text: format!("{who}: {}", text(v, "text")),
+            meta: tidy(&why, 40),
+        },
+    ))
+}
+
+/// `POST automod-watch` → `{ok, pending:[…held…]}`, newest first.
+pub fn held(v: &Value) -> Option<Listing> {
+    let rows = array(v, "pending")?
+        .iter()
+        .filter_map(|h| held_row(h).map(|(_, r)| r))
+        .collect();
+    Some(Listing {
+        rows,
+        ..Listing::default()
+    })
+}
+
+/// the channel's number from `GET automod-settings` (twitch names it `broadcaster_id`).
+pub fn room_id(v: &Value) -> Option<String> {
+    id_of(v, "broadcaster_id")
 }
 
 /// the level of twitch's automod from `GET automod-settings`: the overall level when one is set,
@@ -182,6 +226,41 @@ mod tests {
         let all =
             chatters(&json!({"total":1,"chatters":[{"user_id":"1","user_login":"a"}]})).unwrap();
         assert!(!all.more);
+    }
+
+    #[test]
+    fn a_held_message_says_who_what_and_why_and_a_hostile_id_is_dropped() {
+        let h = |id: &str| {
+            json!({"broadcasterLogin":"Room","msgId":id,"senderLogin":"bob","senderName":"Bob",
+            "text":"bad\u{7}word","category":"swearing","level":3,"reason":"automod"})
+        };
+        let (room, row) = held_row(&h("m-1")).unwrap();
+        assert_eq!(room, "room");
+        assert_eq!(
+            row,
+            Row {
+                id: "m-1".into(),
+                text: "Bob: bad word".into(),
+                meta: "swearing 3".into()
+            }
+        );
+        assert!(held_row(&h("../x")).is_none());
+        let l = held(&json!({"ok":true,"pending":[h("a"), h("../b"), h("c")]})).unwrap();
+        assert_eq!(l.rows.len(), 2);
+        assert!(held(&json!({"ok":true})).is_none());
+        // no category: the reason stands in
+        let (_, r) =
+            held_row(&json!({"msgId":"z","senderLogin":"amy","text":"x","reason":"blocked term"}))
+                .unwrap();
+        assert_eq!(
+            (r.text.as_str(), r.meta.as_str()),
+            ("amy: x", "blocked term")
+        );
+        assert_eq!(
+            room_id(&json!({"broadcaster_id":"123"})),
+            Some("123".into())
+        );
+        assert_eq!(room_id(&json!({"broadcaster_id":"1 2"})), None);
     }
 
     #[test]

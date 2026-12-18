@@ -75,7 +75,7 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
     match s.key(k, half) {
         Act::None => {}
         Act::Close => {
-            app.panel.open = None;
+            app.panel.close();
             app.mode = InputMode::Normal;
         }
         Act::Refresh => app.panel.refresh(),

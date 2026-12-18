@@ -251,6 +251,16 @@ pub enum Event {
     EmoteBlocksCleared,
     /// `user-warned`: a moderator warned this account, with their reason (the frame never says who).
     Warned(String),
+    /// `automod:hold`: twitch's automod is holding a message in a room a moderator watches.
+    Held {
+        room: String,
+        row: crate::modpanel::lists::Row,
+    },
+    /// `automod:update`: a held message was settled (allowed, denied or lapsed) by anyone.
+    HeldSettled {
+        room: String,
+        id: String,
+    },
     /// `chat:origin`: the server posted one leg of a heatsync send and files platform message
     /// `id` under send `sid` (see [`crate::sendfold`]).
     Origin {
@@ -527,6 +537,20 @@ pub fn parse(raw: &str) -> Event {
             match reason.trim() {
                 "" => Event::Ignore,
                 r => Event::Warned(r.to_string()),
+            }
+        }
+        "automod:hold" => crate::modpanel::lists::held_row(&v)
+            .map(|(room, row)| Event::Held { room, row })
+            .unwrap_or(Event::Ignore),
+        "automod:update" => {
+            let room = v
+                .get("broadcasterLogin")
+                .and_then(Value::as_str)
+                .map(str::to_lowercase)
+                .unwrap_or_default();
+            match crate::modpanel::lists::id_of(&v, "msgId") {
+                Some(id) => Event::HeldSettled { room, id },
+                None => Event::Ignore,
             }
         }
         _ => Event::Ignore,

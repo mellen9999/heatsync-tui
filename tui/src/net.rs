@@ -200,6 +200,16 @@ pub enum ChatEvent {
     EmoteBlocksCleared,
     /// a moderator warned this account (the reason).
     Warned(String),
+    /// automod is holding a message in a room a moderator watches.
+    Held {
+        room: String,
+        row: heatsync_core::modpanel::lists::Row,
+    },
+    /// a held message was settled by anyone.
+    HeldSettled {
+        room: String,
+        id: String,
+    },
     /// a mute changed on another device.
     Mute(heatsync_core::people::Push),
 }
@@ -274,6 +284,8 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::EmoteUnblocked(k) => tx.send(ChatEvent::EmoteUnblocked(k)).is_ok(),
         Event::EmoteBlocksCleared => tx.send(ChatEvent::EmoteBlocksCleared).is_ok(),
         Event::Warned(r) => tx.send(ChatEvent::Warned(r)).is_ok(),
+        Event::Held { room, row } => tx.send(ChatEvent::Held { room, row }).is_ok(),
+        Event::HeldSettled { room, id } => tx.send(ChatEvent::HeldSettled { room, id }).is_ok(),
         Event::Mute(m) => tx.send(ChatEvent::Mute(m)).is_ok(),
         Event::FollowLive(v) => tx.send(ChatEvent::FollowLive(v)).is_ok(),
         Event::FollowHistory(h) => tx.send(ChatEvent::FollowHistory(h)).is_ok(),

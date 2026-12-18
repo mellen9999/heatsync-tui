@@ -643,3 +643,99 @@ fn automod_says_its_level_and_sets_one_from_zero_to_four() {
         ("PUT", Some(json!({"channel":"room","overall_level":4})))
     );
 }
+
+fn held(id: &str, who: &str) -> serde_json::Value {
+    json!({"broadcasterLogin":"room","msgId":id,"senderLogin":who,"text":"naughty",
+        "category":"swearing","level":3})
+}
+
+fn seen_n(f: &Fake, n: usize) -> Vec<(String, String, Option<serde_json::Value>)> {
+    let t0 = Instant::now();
+    while seen(f).len() < n && t0.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    seen(f)
+}
+
+#[test]
+fn held_asks_the_channels_number_then_watches_and_allow_and_deny_name_the_message() {
+    use crossterm::event::KeyCode::{Char, Esc};
+    let room = || Ok((200, json!({"broadcaster_id":"42","overall_level":2})));
+    let f = Fake::new(vec![
+        room(),
+        Ok((
+            200,
+            json!({"ok":true,"pending":[held("m1","bob"),held("m2","amy")]}),
+        )),
+        Ok((200, json!({"success":true}))),
+        room(),
+        Ok((200, json!({"ok":true,"pending":[held("m2","amy")]}))),
+        Ok((200, json!({"success":true}))),
+        room(),
+        Ok((200, json!({"ok":true,"pending":[]}))),
+        Ok((200, json!({"ok":true}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/held");
+    let t = shown(&mut a);
+    assert!(
+        t.contains("bob: naughty") && t.contains("swearing 3") && t.contains("room · 2"),
+        "{t}"
+    );
+    press(&mut a, Char('a'));
+    let t = shown(&mut a);
+    assert!(
+        t.contains("allowed") && !t.contains("bob: naughty") && t.contains("amy: naughty"),
+        "{t}"
+    );
+    press(&mut a, Char('x'));
+    let t = shown(&mut a);
+    assert!(t.contains("denied") && t.contains("nothing here"), "{t}");
+    press(&mut a, Esc);
+    let s = seen_n(&f, 9);
+    assert!(s[0]
+        .1
+        .ends_with("/api/cli/mod/automod-settings?channel=room"));
+    assert!(s[1].1.ends_with("/api/cli/mod/automod-watch"));
+    assert_eq!(s[1].2, Some(json!({"broadcaster_id":"42"})));
+    assert_eq!(s[2].2, Some(json!({"msg_id":"m1","action":"allow"})));
+    assert!(s[2].1.ends_with("/api/cli/mod/automod-action"));
+    assert_eq!(s[5].2, Some(json!({"msg_id":"m2","action":"deny"})));
+    // closing the list stops the watch
+    assert_eq!(
+        (s[8].0.as_str(), s[8].2.clone()),
+        ("DELETE", Some(json!({"broadcaster_id":"42"})))
+    );
+}
+
+#[test]
+fn a_held_message_someone_else_settled_says_already_handled_and_pushed_frames_move_the_list() {
+    use crossterm::event::KeyCode::Char;
+    let room = || Ok((200, json!({"broadcaster_id":"42"})));
+    let f = Fake::new(vec![
+        room(),
+        Ok((200, json!({"ok":true,"pending":[held("m1","bob")]}))),
+        Ok((404, json!({"error":"gone"}))),
+        room(),
+        Ok((200, json!({"ok":true,"pending":[]}))),
+    ]);
+    let mut a = live(Platform::Twitch, Some(&f));
+    open_list(&mut a, "/held");
+    shown(&mut a);
+    press(&mut a, Char('a'));
+    let t = shown(&mut a);
+    assert!(t.contains("already handled"), "{t}");
+    // frames, if the socket sends them: a new hold appears on top once, a settling removes it
+    let row = |id: &str| heatsync_core::modpanel::lists::Row {
+        id: id.into(),
+        text: "zed: hi".into(),
+        meta: String::new(),
+    };
+    a.panel.held("room", row("m9"));
+    a.panel.held("room", row("m9"));
+    a.panel.held("elsewhere", row("m8"));
+    let t = shown(&mut a);
+    assert_eq!(t.matches("zed: hi").count(), 1, "{t}");
+    a.panel.settled("room", "m9");
+    assert!(!shown(&mut a).contains("zed: hi"));
+}

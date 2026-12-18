@@ -22,6 +22,11 @@ pub(crate) enum Op {
         approve: bool,
         note: String,
     },
+    /// let a held message through, or throw it away.
+    Held {
+        id: String,
+        allow: bool,
+    },
 }
 
 /// what a key asks of the screen's owner.
@@ -62,6 +67,8 @@ pub(crate) struct Screen {
     /// what the last change or read said, and whether it went well.
     notice: Option<(bool, String)>,
     ask: Option<Ask>,
+    /// the channel's number, once a read has learned it (a held-message watch is asked by it).
+    pub(crate) room: Option<String>,
 }
 
 impl Screen {
@@ -78,6 +85,7 @@ impl Screen {
             loading: true,
             notice: None,
             ask: None,
+            room: None,
         }
     }
 
@@ -98,6 +106,7 @@ impl Screen {
                 self.rows = l.rows;
                 self.total = l.total;
                 self.more = l.more;
+                self.room = l.room.or(self.room.take());
             }
             Err(e) => self.notice = Some((false, e)),
         }
@@ -107,6 +116,20 @@ impl Screen {
     /// a change answered.
     pub(crate) fn said(&mut self, ok: bool, text: String) {
         self.notice = Some((ok, text));
+    }
+
+    /// a message automod just held, shown at the top (one already shown stays as it is).
+    pub(crate) fn hold(&mut self, row: Row) {
+        if self.kind == Kind::Held && !self.rows.iter().any(|r| r.id == row.id) {
+            self.rows.insert(0, row);
+            self.cursor = self.cursor.saturating_add(1);
+        }
+    }
+
+    /// a held message was settled (by anyone): it leaves the list.
+    pub(crate) fn settle(&mut self, id: &str) {
+        self.rows.retain(|r| r.id != id);
+        self.clamp();
     }
 
     fn visible(&self) -> Vec<&Row> {
@@ -141,6 +164,7 @@ impl Screen {
         match self.kind {
             Kind::Blocked => h.extend([("a", "panel.h_add"), ("x", "panel.h_remove")]),
             Kind::Unban => h.extend([("y", "panel.h_approve"), ("x", "panel.h_deny")]),
+            Kind::Held => h.extend([("a", "panel.h_allow"), ("x", "panel.h_deny")]),
             Kind::Chatters => {}
         }
         h.extend([("r", "panel.h_refresh"), ("esc", "draw.h_close")]);
@@ -194,6 +218,14 @@ impl Screen {
                     self.ask = Some(Ask::Sure {
                         op: Op::RemoveTerm(r.id),
                         words,
+                    });
+                }
+            }
+            KeyCode::Char(c @ ('a' | 'x')) if !ctrl && self.kind == Kind::Held => {
+                if let Some(r) = self.under() {
+                    return Act::Run(Op::Held {
+                        id: r.id,
+                        allow: c == 'a',
                     });
                 }
             }
@@ -346,6 +378,7 @@ impl Screen {
             Kind::Blocked => "panel.mode_blocked",
             Kind::Unban => "panel.mode_unban",
             Kind::Chatters => "panel.mode_chatters",
+            Kind::Held => "panel.mode_held",
         })
     }
 
