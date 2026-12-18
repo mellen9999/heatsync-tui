@@ -41,6 +41,7 @@ pub mod localfollows;
 pub mod mark;
 pub mod mention;
 mod mentionjoins;
+pub mod menuact;
 pub mod mock;
 mod mockchat;
 pub mod modlog;

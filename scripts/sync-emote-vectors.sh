@@ -8,7 +8,7 @@
 set -euo pipefail
 site="${1:-$HOME/projects/heatsync}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-for name in emote-law emote-mark emote-only emote-notice emote-mods send-targets mention-match filter-rules send-limits kick-leg tab-legs; do
+for name in emote-law emote-mark emote-only emote-notice emote-mods send-targets mention-match filter-rules send-limits kick-leg tab-legs menu-actions; do
   src="$site/shared/$name.vectors.json"
   dst="$root/core/tests/$name.vectors.json"
   [ -f "$src" ] || { echo "not found: $src" >&2; exit 1; }

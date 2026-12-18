@@ -48,6 +48,23 @@ pub const LIVE: Style = Style::new().fg(Color::Green);
 /// a tab with nothing unread: the extension's #808080, the read gray.
 pub const READ: Color = Color::Rgb(128, 128, 128);
 
+/// the word of a message action in the cursor's row of keys: bold, in its kind's colour. one map for
+/// every heatsync app (heatsync_core::menuact): reply blue, mention magenta, copy the read gray, open
+/// cyan, mod yellow, delete and ban red, the rest white. the ansi names, so the terminal's palette rules.
+pub const fn act(kind: heatsync_core::menuact::Kind) -> Style {
+    use heatsync_core::menuact::Kind;
+    let c = match kind {
+        Kind::Reply => Color::Blue,
+        Kind::Mention => Color::Magenta,
+        Kind::Copy => READ,
+        Kind::Open => Color::Cyan,
+        Kind::Mod => Color::Yellow,
+        Kind::Danger => Color::Red,
+        Kind::Plain => Color::White,
+    };
+    Style::new().fg(c).add_modifier(Modifier::BOLD)
+}
+
 /// reply context + `◇ first message`: the #808080 dim the thread line uses.
 pub const DIM_TAG: Style = Style::new().fg(READ);
 /// the `HH:MM` line prefix.

@@ -557,3 +557,78 @@ fn the_settings_hint_keeps_quit_on_an_80_column_row_and_goes_just_after_it() {
         }
     }
 }
+
+/// the message cursor's row is the terminal's twin of the other apps' message menu: each action's word
+/// is bold in the colour the one shared map gives its kind, and what is not an action on the message
+/// (moving, going back to live) is as it was.
+#[test]
+fn the_cursor_rows_action_words_are_bold_in_the_maps_colour() {
+    use ratatui::style::{Color, Modifier};
+    let map: serde_json::Value =
+        serde_json::from_str(include_str!("../../core/tests/menu-actions.vectors.json")).unwrap();
+    let mut a = app();
+    a.mode = InputMode::Cursor;
+    let mut t = Terminal::new(TestBackend::new(200, 1)).unwrap();
+    t.draw(|f| draw_footer(f, f.area(), &a, 6)).unwrap();
+    let b = t.backend().buffer();
+    let row: String = (0..200).map(|x| b[(x, 0)].symbol()).collect();
+    // the cell of a hint's label: the first letter after `key `
+    let label_at = |key: &str, label: &str| {
+        let hint = format!("{key} {}", tr(label));
+        let byte = row
+            .find(&hint)
+            .unwrap_or_else(|| panic!("{hint:?} is not in the row: {row:?}"));
+        (row[..byte].chars().count() + key.chars().count() + 1) as u16
+    };
+    for (key, label, id) in CURSOR_ACTS {
+        let kind = map["actions"][id]
+            .as_str()
+            .unwrap_or_else(|| panic!("{id} is not an action of the map"));
+        let want = match map["kinds"][kind].as_str().expect("the kind's slot") {
+            "blue" => Color::Blue,
+            "magenta" => Color::Magenta,
+            "dim" => palette::READ,
+            "cyan" => Color::Cyan,
+            "yellow" => Color::Yellow,
+            "red" => Color::Red,
+            "fg" => Color::White,
+            slot => panic!("a slot this terminal does not know: {slot}"),
+        };
+        let cell = &b[(label_at(key, label), 0)];
+        assert_eq!(cell.fg, want, "{id} ({kind})");
+        assert!(
+            cell.modifier.contains(Modifier::BOLD),
+            "{id}: the word is bold, colour is never the only sign"
+        );
+    }
+    for (key, label) in [("jk", "draw.h_move"), ("G", "draw.h_live")] {
+        let cell = &b[(label_at(key, label), 0)];
+        assert_eq!(cell.fg, Color::White, "{label}");
+        assert!(!cell.modifier.contains(Modifier::BOLD), "{label}");
+    }
+}
+
+#[test]
+fn a_coloured_action_hint_is_still_dropped_whole() {
+    let sp = |t: &'static str, s| Span::styled(t, s);
+    let line = vec![
+        sp(" tag ", palette::TAG),
+        sp("r", palette::HEAD),
+        sp(
+            " reply  ",
+            palette::act(heatsync_core::menuact::Kind::Reply),
+        ),
+        sp("b", palette::HEAD),
+        sp(
+            " block emote  ",
+            palette::act(heatsync_core::menuact::Kind::Plain),
+        ),
+    ];
+    let text = |v: Vec<Span>| v.iter().map(|s| s.content.to_string()).collect::<String>();
+    assert_eq!(
+        text(trim_hints(line.clone(), 40)),
+        " tag r reply  b block emote  "
+    );
+    assert_eq!(text(trim_hints(line.clone(), 16)), " tag r reply  ");
+    assert_eq!(text(trim_hints(line, 7)), " tag ");
+}

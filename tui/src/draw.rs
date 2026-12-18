@@ -902,6 +902,28 @@ fn hint(k: &'static str, d: &'static str) -> [Span<'static>; 2] {
     ]
 }
 
+/// the message cursor's actions, in the order the footer shows them: key, label, and the action's id in
+/// the map every heatsync app colours its message menu with (heatsync_core::menuact).
+pub(crate) const CURSOR_ACTS: [(&str, &str, &str); 6] = [
+    ("r", "draw.h_reply", "reply"),
+    ("t", "draw.h_thread", "thread"),
+    ("c", "draw.h_card", "card"),
+    ("y", "draw.h_yank", "copy_message"),
+    ("d", "draw.h_delete", "delete_message"),
+    ("b", "draw.h_block_emote", "block_emote"),
+];
+
+/// a hint for an action on the message under the cursor: its word is bold in the action's colour, so
+/// reply, copy and delete are found the same way as in the other apps' menus. the word is always there;
+/// the colour is never the only sign.
+fn act_hint(k: &'static str, d: &'static str, id: &str) -> [Span<'static>; 2] {
+    let style = heatsync_core::menuact::kind(id).map_or(palette::DIM, palette::act);
+    [
+        Span::styled(k, palette::HEAD),
+        Span::styled(format!(" {}  ", tr(d)), style),
+    ]
+}
+
 /// a live feed with nothing to send with: no heatsync login and no platform login on this machine
 /// either, so sends and mod tools won't work. a person who can send needs no reminder, and the demo
 /// feed never needs one.
@@ -985,9 +1007,12 @@ fn fit_footer(
 
 /// is span `i` a hint's label (the key is the span before it)?
 fn is_hint(spans: &[Span], i: usize) -> bool {
-    spans[i].style == palette::DIM
-        && spans[i].content.ends_with("  ")
-        && spans[i - 1].style == palette::HEAD
+    // a hint's label is dim, or (an action on a message) bold in the action's colour
+    let label = spans[i].style == palette::DIM
+        || heatsync_core::menuact::Kind::ALL
+            .iter()
+            .any(|k| spans[i].style == palette::act(*k));
+    label && spans[i].content.ends_with("  ") && spans[i - 1].style == palette::HEAD
 }
 
 fn trim_hints(mut spans: Vec<Span<'static>>, width: u16) -> Vec<Span<'static>> {
@@ -1372,20 +1397,13 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         }
         // a folded run of timeouts is under the cursor: enter opens it
         if crate::runrow::on_run(app) {
-            spans.extend(hint("enter", "draw.h_open"));
+            spans.extend(act_hint("enter", "draw.h_open", "open"));
         }
-        for pair in [
-            hint("jk", "draw.h_move"),
-            hint("r", "draw.h_reply"),
-            hint("t", "draw.h_thread"),
-            hint("c", "draw.h_card"),
-            hint("y", "draw.h_yank"),
-            hint("d", "draw.h_delete"),
-            hint("b", "draw.h_block_emote"),
-            hint("G", "draw.h_live"),
-        ] {
-            spans.extend(pair);
+        spans.extend(hint("jk", "draw.h_move"));
+        for (k, d, id) in CURSOR_ACTS {
+            spans.extend(act_hint(k, d, id));
         }
+        spans.extend(hint("G", "draw.h_live"));
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));
         }
