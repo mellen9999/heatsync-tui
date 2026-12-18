@@ -886,6 +886,7 @@ settings.d_emote_search=tab caută în toate emote cunoscute de heatsync
 settings.d_confirm_ban=întreabă înainte de un ban dintr-o tastă
 settings.d_link_previews=titlul linkului sub rând
 settings.d_hide_bots=ascunde boții de chat cunoscuți
+settings.d_hide_anon_posts=ascunde postările anonime
 settings.d_hide_cmds=ascunde rândurile care încep cu !
 settings.d_hide_dupes=ascunde mesajele repetate
 settings.d_inline_dms=un dm sau o șoaptă apare și ca rând în chatul de pe ecran

@@ -108,6 +108,8 @@ pub struct Config {
     /// hide known chat bots / `!commands` / repeated lines (`hide_bots=on`, ...; off by default, like
     /// the desktop app, so only the on is written).
     pub hide_bots: bool,
+    /// anonymous feed posts hidden (`hide_anon_posts=on`, the site's `hideAnonymousPosts`; off by default).
+    pub hide_anon_posts: bool,
     pub hide_cmds: bool,
     pub hide_dupes: bool,
     /// 7tv personal emotes on their owners' lines (`personal_emotes=off` turns
@@ -226,6 +228,7 @@ impl Config {
             "big_emote_lines" => on(self.big_lines),
             "zebra" => on(self.zebra),
             "hide_bots" => on(self.hide_bots),
+            "hide_anon_posts" => on(self.hide_anon_posts),
             "hide_cmds" => on(self.hide_cmds),
             "hide_dupes" => on(self.hide_dupes),
             "personal_emotes" => on(self.personal_emotes),
@@ -273,6 +276,7 @@ impl Config {
             "big_emote_lines" => self.big_lines = on,
             "zebra" => self.zebra = on,
             "hide_bots" => self.hide_bots = on,
+            "hide_anon_posts" => self.hide_anon_posts = on,
             "hide_cmds" => self.hide_cmds = on,
             "hide_dupes" => self.hide_dupes = on,
             "personal_emotes" => self.personal_emotes = on,
@@ -320,6 +324,7 @@ impl Config {
     /// the chat filters this config turns on.
     pub fn filters(&self) -> heatsync_core::filter::Filters {
         heatsync_core::filter::Filters {
+            anon: self.hide_anon_posts,
             bots: self.hide_bots,
             cmds: self.hide_cmds,
             dupes: self.hide_dupes,
@@ -834,6 +839,7 @@ pub(crate) fn parse(text: &str) -> Config {
         tab_counter: Default::default(),
         colon_order: Default::default(),
         hide_bots: false,
+        hide_anon_posts: false,
         hide_cmds: false,
         hide_dupes: false,
         personal_emotes: true,
@@ -921,6 +927,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "readable" => cfg.readable = flag(v).unwrap_or(cfg.readable),
                 "color" => cfg.color = crate::colour::When::parse(v).unwrap_or(cfg.color),
                 "hide_bots" => cfg.hide_bots = flag(v).unwrap_or(cfg.hide_bots),
+                "hide_anon_posts" => cfg.hide_anon_posts = flag(v).unwrap_or(cfg.hide_anon_posts),
                 "hide_cmds" => cfg.hide_cmds = flag(v).unwrap_or(cfg.hide_cmds),
                 "hide_dupes" => cfg.hide_dupes = flag(v).unwrap_or(cfg.hide_dupes),
                 "personal_emotes" => cfg.personal_emotes = flag(v).unwrap_or(cfg.personal_emotes),
@@ -1217,6 +1224,7 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     for (on, key) in [
         (cfg.hide_bots, "hide_bots"),
+        (cfg.hide_anon_posts, "hide_anon_posts"),
         (cfg.hide_cmds, "hide_cmds"),
         (cfg.hide_dupes, "hide_dupes"),
     ] {

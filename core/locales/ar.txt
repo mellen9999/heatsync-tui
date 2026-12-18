@@ -886,6 +886,7 @@ settings.d_emote_search=مفتاح tab يبحث في كل الإيموتات ا�
 settings.d_confirm_ban=اسأل قبل الحظر بمفتاح
 settings.d_link_previews=عنوان الرابط تحت السطر
 settings.d_hide_bots=إخفاء بوتات الدردشة المعروفة
+settings.d_hide_anon_posts=إخفاء المنشورات المجهولة
 settings.d_hide_cmds=إخفاء الأسطر التي تبدأ بـ !
 settings.d_hide_dupes=إخفاء الرسائل المكررة
 settings.d_inline_dms=تظهر الرسالة الخاصة أو الهمسة أيضًا كسطر في الدردشة المعروضة

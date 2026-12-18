@@ -886,6 +886,7 @@ settings.d_emote_search=tab cerca tra tutte le emote che heatsync conosce
 settings.d_confirm_ban=chiedi prima di un ban da tasto
 settings.d_link_previews=titolo del link sotto la riga
 settings.d_hide_bots=nascondi i bot di chat noti
+settings.d_hide_anon_posts=nascondi post anonimi
 settings.d_hide_cmds=nascondi le righe che iniziano con !
 settings.d_hide_dupes=nascondi i messaggi ripetuti
 settings.d_inline_dms=un dm o un sussurro appare anche come riga nella chat a schermo

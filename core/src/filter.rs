@@ -47,6 +47,8 @@ pub fn key(name: &str) -> String {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Filters {
+    /// anonymous feed posts (the site's `hideAnonymousPosts`).
+    pub anon: bool,
     pub bots: bool,
     pub cmds: bool,
     pub dupes: bool,
@@ -119,7 +121,13 @@ impl Filters {
         tab_hidden: &HashSet<String>,
         last: &mut String,
     ) -> u8 {
-        if m.note.is_some() || m.extra.local || m.extra.send.is_some() || m.user.is_empty() {
+        if m.note.is_some() || m.extra.local || m.extra.send.is_some() {
+            return 0;
+        }
+        if self.anon && m.extra.anon {
+            return HIDDEN;
+        }
+        if m.user.is_empty() {
             return 0;
         }
         let who = key(&m.user);
@@ -255,10 +263,29 @@ mod tests {
 
     fn all() -> Filters {
         Filters {
+            anon: true,
             bots: true,
             cmds: true,
             dupes: true,
         }
+    }
+
+    #[test]
+    fn an_anonymous_post_is_hidden_only_with_its_switch_even_with_no_name() {
+        let mut post = line("", "hi from nobody");
+        post.extra.anon = true;
+        let mut last = String::new();
+        assert_eq!(judge(&Filters::default(), &post, &[], &mut last), 0);
+        let anon = Filters {
+            anon: true,
+            ..Filters::default()
+        };
+        assert_eq!(judge(&anon, &post, &[], &mut last), HIDDEN);
+        assert_eq!(
+            judge(&anon, &line("amy", "hi"), &[], &mut last),
+            0,
+            "a named line stays"
+        );
     }
 
     #[test]

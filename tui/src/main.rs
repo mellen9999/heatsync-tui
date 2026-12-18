@@ -962,6 +962,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         readable: palette::readable(),
         color: colour::setting(),
         hide_bots: app.filters.bots,
+        hide_anon_posts: app.filters.anon,
         hide_cmds: app.filters.cmds,
         hide_dupes: app.filters.dupes,
         tab_list: app.tab_list,

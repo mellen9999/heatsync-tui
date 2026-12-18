@@ -886,6 +886,7 @@ settings.d_emote_search=tab ค้นหาใน emote ทั้งหมดท
 settings.d_confirm_ban=ถามก่อนแบนด้วยปุ่ม
 settings.d_link_previews=ชื่อของลิงก์ใต้บรรทัด
 settings.d_hide_bots=ซ่อนบอตแชทที่รู้จัก
+settings.d_hide_anon_posts=ซ่อนโพสต์นิรนาม
 settings.d_hide_cmds=ซ่อนบรรทัดที่ขึ้นต้นด้วย !
 settings.d_hide_dupes=ซ่อนข้อความซ้ำ
 settings.d_inline_dms=dm หรือกระซิบจะขึ้นเป็นแถวในแชตบนจอด้วย

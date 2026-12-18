@@ -2749,3 +2749,18 @@ fn a_typing_frame_names_who_is_typing() {
         assert_eq!(parse(raw), Event::Ignore, "{raw}");
     }
 }
+
+#[test]
+fn a_post_with_no_account_or_the_sites_anonymous_name_is_anonymous() {
+    let post = |extra: &str| {
+        let v: serde_json::Value = serde_json::from_str(&format!(
+            r#"{{"base36_id":"abc123","content":"hi","username":"amy"{extra}}}"#
+        ))
+        .unwrap();
+        crate::proto::feed_row(&v).unwrap().line.extra.anon
+    };
+    assert!(post(""), "no user id");
+    assert!(post(r#","user_id":null"#));
+    assert!(post(r#","user_id":"u1","display_name":"Anonymous""#));
+    assert!(!post(r#","user_id":"u1","display_name":"Amy""#));
+}

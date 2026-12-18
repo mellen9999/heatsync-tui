@@ -886,6 +886,7 @@ settings.d_emote_search=tab tìm trong mọi emote mà heatsync biết
 settings.d_confirm_ban=hỏi trước khi ban bằng phím
 settings.d_link_previews=tiêu đề liên kết dưới dòng
 settings.d_hide_bots=ẩn các bot chat đã biết
+settings.d_hide_anon_posts=ẩn bài đăng ẩn danh
 settings.d_hide_cmds=ẩn dòng bắt đầu bằng !
 settings.d_hide_dupes=ẩn tin nhắn lặp lại
 settings.d_inline_dms=tin nhắn riêng hoặc thì thầm cũng hiện thành một dòng trong khung chat

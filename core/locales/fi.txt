@@ -886,6 +886,7 @@ settings.d_emote_search=tab hakee kaikista emoteista, jotka heatsync tuntee
 settings.d_confirm_ban=kysy ennen porttikieltoa näppäimestä
 settings.d_link_previews=linkin otsikko rivin alla
 settings.d_hide_bots=piilota tunnetut chat-botit
+settings.d_hide_anon_posts=piilota anonyymit postaukset
 settings.d_hide_cmds=piilota !-alkuiset rivit
 settings.d_hide_dupes=piilota toistuvat viestit
 settings.d_inline_dms=yksityisviesti tai kuiskaus näkyy myös rivinä ruudulla olevassa chatissa

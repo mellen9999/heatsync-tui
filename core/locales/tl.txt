@@ -886,6 +886,7 @@ settings.d_emote_search=hinahanap ng tab ang lahat ng emote na alam ng heatsync
 settings.d_confirm_ban=magtanong bago ang ban mula sa key
 settings.d_link_previews=pamagat ng link sa ilalim ng linya
 settings.d_hide_bots=itago ang mga kilalang chat bot
+settings.d_hide_anon_posts=itago ang anonymous posts
 settings.d_hide_cmds=itago ang mga linyang nagsisimula sa !
 settings.d_hide_dupes=itago ang mga paulit-ulit na mensahe
 settings.d_inline_dms=lumalabas din ang dm o whisper bilang linya sa chat na nasa screen

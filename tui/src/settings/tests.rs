@@ -423,7 +423,7 @@ fn slash_filters_by_name_enter_keeps_it_and_esc_clears_it() {
     press(&mut a, KeyCode::Char('s'));
     type_keys(&mut a, "/hide");
     assert!(a.settings.typing);
-    assert_eq!(visible(&a.settings.filter).len(), 3);
+    assert_eq!(visible(&a.settings.filter).len(), 4);
     // while typing, j and q are letters
     type_keys(&mut a, "jq");
     assert_eq!(a.mode, InputMode::Settings);

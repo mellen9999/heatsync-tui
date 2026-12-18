@@ -886,6 +886,7 @@ settings.d_emote_search=tab търси във всички емоути, кои�
 settings.d_confirm_ban=питай преди бан с клавиш
 settings.d_link_previews=заглавие на връзката под реда
 settings.d_hide_bots=скрий познатите чат ботове
+settings.d_hide_anon_posts=скрий анонимни публикации
 settings.d_hide_cmds=скрий редове, започващи с !
 settings.d_hide_dupes=скрий повтарящи се съобщения
 settings.d_inline_dms=лично съобщение или шепот се показва и като ред в чата на екрана

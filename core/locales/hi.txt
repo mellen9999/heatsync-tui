@@ -886,6 +886,7 @@ settings.d_emote_search=tab उन सभी emote में खोजता ह
 settings.d_confirm_ban=कुंजी से बैन से पहले पूछें
 settings.d_link_previews=पंक्ति के नीचे लिंक का शीर्षक
 settings.d_hide_bots=जाने-माने चैट बॉट छुपाओ
+settings.d_hide_anon_posts=गुमनाम पोस्ट छिपाओ
 settings.d_hide_cmds=! से शुरू होने वाली लाइनें छुपाओ
 settings.d_hide_dupes=दोहराए गए मैसेज छुपाओ
 settings.d_inline_dms=डीएम या व्हिस्पर स्क्रीन वाली चैट में भी एक पंक्ति बनकर दिखे

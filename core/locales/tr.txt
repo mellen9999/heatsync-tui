@@ -886,6 +886,7 @@ settings.d_emote_search=tab, heatsync'in bildiği tüm emote'larda arar
 settings.d_confirm_ban=tuşla banlamadan önce sor
 settings.d_link_previews=satırın altında bağlantının başlığı
 settings.d_hide_bots=bilinen sohbet botlarını gizle
+settings.d_hide_anon_posts=anonim gönderileri gizle
 settings.d_hide_cmds=! ile başlayan satırları gizle
 settings.d_hide_dupes=tekrarlanan mesajları gizle
 settings.d_inline_dms=bir dm ya da fısıltı ekrandaki sohbette de satır olarak görünür

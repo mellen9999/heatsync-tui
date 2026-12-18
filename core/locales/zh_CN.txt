@@ -886,6 +886,7 @@ settings.d_emote_search=tab 键搜索 heatsync 知道的所有 emote
 settings.d_confirm_ban=用键封禁前先确认
 settings.d_link_previews=行下方显示链接标题
 settings.d_hide_bots=隐藏已知的聊天机器人
+settings.d_hide_anon_posts=隐藏匿名帖
 settings.d_hide_cmds=隐藏以 ! 开头的行
 settings.d_hide_dupes=隐藏重复的消息
 settings.d_inline_dms=私信或悄悄话也会作为一行显示在当前聊天中

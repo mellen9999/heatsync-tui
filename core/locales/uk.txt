@@ -886,6 +886,7 @@ settings.d_emote_search=tab шукає серед усіх емоутів, як�
 settings.d_confirm_ban=питати перед баном з клавіші
 settings.d_link_previews=назва посилання під рядком
 settings.d_hide_bots=ховати відомих чат-ботів
+settings.d_hide_anon_posts=ховати анонімні дописи
 settings.d_hide_cmds=ховати рядки, що починаються з !
 settings.d_hide_dupes=ховати повторювані повідомлення
 settings.d_inline_dms=особисте повідомлення чи шепіт також з’являється рядком у чаті на екрані

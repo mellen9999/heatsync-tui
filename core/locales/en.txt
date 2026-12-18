@@ -886,6 +886,7 @@ settings.d_emote_search=tab searches every emote heatsync knows
 settings.d_confirm_ban=ask before a ban from a key
 settings.d_link_previews=a link's title under its line
 settings.d_hide_bots=hide known chat bots
+settings.d_hide_anon_posts=hide anonymous posts
 settings.d_hide_cmds=hide lines starting with !
 settings.d_hide_dupes=hide repeated messages
 settings.d_inline_dms=a dm or whisper also shows as a row in the chat on screen

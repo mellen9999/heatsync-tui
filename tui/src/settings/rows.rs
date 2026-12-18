@@ -186,6 +186,13 @@ pub(super) const ROWS: &[Row] = &[
     row("hide_cmds", 1, Kind::Bool, "settings.d_hide_cmds", None),
     row("hide_dupes", 1, Kind::Bool, "settings.d_hide_dupes", None),
     row(
+        "hide_anon_posts",
+        1,
+        Kind::Bool,
+        "settings.d_hide_anon_posts",
+        None,
+    ),
+    row(
         "collapse_timeouts",
         1,
         Kind::Bool,
@@ -457,6 +464,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "confirm_ban" => onoff(app.confirm_ban),
         "link_previews" => onoff(app.previews.on),
         "hide_bots" => onoff(app.filters.bots),
+        "hide_anon_posts" => onoff(app.filters.anon),
         "hide_cmds" => onoff(app.filters.cmds),
         "hide_dupes" => onoff(app.filters.dupes),
         "tab_pos" => app.tab_pos.as_str().into(),
@@ -547,9 +555,10 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "emote_search" => app.found.on = on,
         "confirm_ban" => app.confirm_ban = on,
         "link_previews" => app.previews.on = on,
-        "hide_bots" | "hide_cmds" | "hide_dupes" => {
+        "hide_bots" | "hide_cmds" | "hide_dupes" | "hide_anon_posts" => {
             match key {
                 "hide_bots" => app.filters.bots = on,
+                "hide_anon_posts" => app.filters.anon = on,
                 "hide_cmds" => app.filters.cmds = on,
                 _ => app.filters.dupes = on,
             }

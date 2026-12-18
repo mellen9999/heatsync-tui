@@ -886,6 +886,7 @@ settings.d_emote_search=tab szuka wśród wszystkich emotek, które zna heatsync
 settings.d_confirm_ban=pytaj przed banem z klawisza
 settings.d_link_previews=tytuł linku pod wierszem
 settings.d_hide_bots=ukryj znane boty czatu
+settings.d_hide_anon_posts=ukryj anonimowe posty
 settings.d_hide_cmds=ukryj linie zaczynające się od !
 settings.d_hide_dupes=ukryj powtórzone wiadomości
 settings.d_inline_dms=dm lub szept pojawia się też jako wiersz w czacie na ekranie

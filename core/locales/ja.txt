@@ -886,6 +886,7 @@ settings.d_emote_search=tab で heatsync が知っているすべての emote �
 settings.d_confirm_ban=キーでの ban の前に確認する
 settings.d_link_previews=行の下にリンクのタイトル
 settings.d_hide_bots=既知のチャット bot を隠す
+settings.d_hide_anon_posts=匿名投稿を隠す
 settings.d_hide_cmds=! で始まる行を隠す
 settings.d_hide_dupes=繰り返しのメッセージを隠す
 settings.d_inline_dms=dmやささやきを画面のチャットにも1行で出す

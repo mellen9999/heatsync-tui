@@ -886,6 +886,7 @@ settings.d_emote_search=tab mencari di semua emote yang dikenal heatsync
 settings.d_confirm_ban=tanya dulu sebelum ban dari tombol
 settings.d_link_previews=judul tautan di bawah baris
 settings.d_hide_bots=sembunyikan bot obrolan yang dikenal
+settings.d_hide_anon_posts=sembunyikan postingan anonim
 settings.d_hide_cmds=sembunyikan baris yang diawali !
 settings.d_hide_dupes=sembunyikan pesan berulang
 settings.d_inline_dms=dm atau bisikan juga tampil sebagai baris di chat yang terbuka

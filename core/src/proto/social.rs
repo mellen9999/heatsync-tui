@@ -353,6 +353,8 @@ pub fn feed_row(v: &Value) -> Option<SpecialLine> {
     line.extra.author = str_or_num(v, &["user_id"])
         .filter(|a| a.len() <= 64)
         .unwrap_or_default();
+    // the site's own test (message-element.js): no account id, or the name it gives a post with none
+    line.extra.anon = line.extra.author.is_empty() || field(v, "display_name") == "Anonymous";
     Some(SpecialLine {
         tab: TabKind::Feed,
         line,

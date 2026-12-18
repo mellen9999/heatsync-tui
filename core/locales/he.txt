@@ -886,6 +886,7 @@ settings.d_emote_search=מקש tab מחפש בכל האימוטים ש-heatsync 
 settings.d_confirm_ban=לשאול לפני ban ממקש
 settings.d_link_previews=כותרת הקישור מתחת לשורה
 settings.d_hide_bots=הסתרת בוטים מוכרים בצ'אט
+settings.d_hide_anon_posts=הסתרת פוסטים אנונימיים
 settings.d_hide_cmds=הסתרת שורות שמתחילות ב-!
 settings.d_hide_dupes=הסתרת הודעות חוזרות
 settings.d_inline_dms=הודעה פרטית או לחישה מופיעה גם כשורה בצ'אט שעל המסך

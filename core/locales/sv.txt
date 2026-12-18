@@ -886,6 +886,7 @@ settings.d_emote_search=tab söker bland alla emotes heatsync känner till
 settings.d_confirm_ban=fråga före en ban från en tangent
 settings.d_link_previews=länkens titel under raden
 settings.d_hide_bots=dölj kända chattbotar
+settings.d_hide_anon_posts=dölj anonyma inlägg
 settings.d_hide_cmds=dölj rader som börjar med !
 settings.d_hide_dupes=dölj upprepade meddelanden
 settings.d_inline_dms=ett dm eller en viskning visas också som en rad i chatten på skärmen

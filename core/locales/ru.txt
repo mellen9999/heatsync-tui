@@ -886,6 +886,7 @@ settings.d_emote_search=tab ищет среди всех эмоутов, кот�
 settings.d_confirm_ban=спрашивать перед баном с клавиши
 settings.d_link_previews=название ссылки под строкой
 settings.d_hide_bots=скрывать известных чат-ботов
+settings.d_hide_anon_posts=скрыть анонимные посты
 settings.d_hide_cmds=скрывать строки, начинающиеся с !
 settings.d_hide_dupes=скрывать повторяющиеся сообщения
 settings.d_inline_dms=личное сообщение или шёпот также появляется строкой в чате на экране

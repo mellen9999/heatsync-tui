@@ -886,6 +886,7 @@ settings.d_emote_search=tab zoekt in alle emotes die heatsync kent
 settings.d_confirm_ban=vragen voor een ban met een toets
 settings.d_link_previews=titel van een link onder de regel
 settings.d_hide_bots=bekende chatbots verbergen
+settings.d_hide_anon_posts=anonieme posts verbergen
 settings.d_hide_cmds=regels die met ! beginnen verbergen
 settings.d_hide_dupes=herhaalde berichten verbergen
 settings.d_inline_dms=een dm of fluistering verschijnt ook als regel in de chat op het scherm

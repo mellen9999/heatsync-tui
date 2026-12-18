@@ -971,6 +971,7 @@ settings.d_first_glow	805f0d9e	d92303bf
 settings.d_flame	2c74423d	84789d2b
 settings.d_heat_bars	23ce2374	c6589b2d
 settings.d_heatsync_emotes	cf4166d2	9fc36600
+settings.d_hide_anon_posts	8e83854b	915bb8b0
 settings.d_hide_bots	505adc6e	92ea177d
 settings.d_hide_cmds	9e49bedd	65813407
 settings.d_hide_dupes	405a82db	9a846b6a
