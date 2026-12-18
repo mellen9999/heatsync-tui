@@ -1,9 +1,10 @@
 //! the filter rules, one list on the account (`chatFilterRules`, the text the site, the extension and the
 //! desktop app all hold) and in the `filters` file. the account is read at start and when it says it moved:
-//! its list replaces this one, as the desktop app does. two things never lose a rule: the account saying
-//! nothing while this machine holds rules sends them up, and at the first word of a run the rules only this
-//! terminal made (`tui…` ids) go back after the account's and up with them. a change made here goes up at
-//! once; a failed write says why and leaves the rules here as they are.
+//! its list replaces this one, as the desktop app does. a rule only this terminal made (`tui…` id) is never
+//! lost for being new: at the first word of a run the ones the account has never held (`rulesacked`: made
+//! logged out, or their write failed) go back after the account's and up with it, and the account saying
+//! nothing sends them up. one the account held once and no longer holds was deleted elsewhere, and goes
+//! here too. a change made here goes up at once; a failed write says why and leaves the rules as they are.
 
 use crate::app::App;
 use heatsync_core::i18n::{tr, trf};
@@ -31,21 +32,45 @@ pub(crate) fn pulled(app: &mut App, text: String) {
         return;
     }
     app.special.acct.rules_seen = Some(text.clone());
+    let theirs = Rules::parse(&text);
+    // every rule of ours the account sends is one it holds: a later absence is a delete made elsewhere
+    if let Some(t) = &theirs {
+        crate::rulesacked::add(&t.ids_with(MINE));
+    }
     let ours = mine(app);
-    // nothing on the account, rules here: the first word is not a delete, ours go up
+    // nothing on the account, rules here: the first word is not a delete for the rules it never held
     if first && blank(&text) && !blank(&ours) {
-        put(app, ours);
+        let mut left = app.rules.clone();
+        left.drop_ids(&crate::rulesacked::load());
+        let gone = left.len() != app.rules.len();
+        if gone {
+            // it held them before and holds none now: the clear-all is real
+            app.rules = left;
+            changed(app);
+        }
+        if !app.rules.is_empty() {
+            put(app, mine(app));
+        }
         return;
     }
-    let Some(mut theirs) = Rules::parse(&text) else {
+    let Some(mut theirs) = theirs else {
         return;
     };
     // the echo of what was sent from here, or the same list written another way
     if theirs.json() == app.rules.json() {
         return;
     }
-    let up = first && theirs.keep_missing_of(&app.rules, MINE);
+    let up = first && theirs.keep_missing_of(&app.rules, MINE, &crate::rulesacked::load());
     app.rules = theirs;
+    changed(app);
+    if up {
+        let now = mine(app);
+        put(app, now);
+    }
+}
+
+/// the rules are what they are now: the file, every tab and the status line follow.
+fn changed(app: &mut App) {
     app.people.set_rules_text(if app.rules.is_empty() {
         String::new()
     } else {
@@ -56,10 +81,6 @@ pub(crate) fn pulled(app: &mut App, text: String) {
         "rule.from_account",
         &[("n", &app.rules.len().to_string())],
     ));
-    if up {
-        let now = mine(app);
-        put(app, now);
-    }
 }
 
 /// a change made here goes to the account, if a login is here (without one the account hears of it at
@@ -72,8 +93,18 @@ fn put(app: &App, text: String) {
     let Some(c) = crate::talk::client(app) else {
         return;
     };
+    // the ids the account now holds, once it said ok (the path is read here: the call runs elsewhere)
+    let acked = crate::rulesacked::path();
+    let ids = Rules::parse(&text)
+        .map(|r| r.ids_with(MINE))
+        .unwrap_or_default();
     crate::talk::spawn(app, c, move |c| match c.put_rules(&text) {
-        Ok(()) => crate::social::Msg::Say(String::new()),
+        Ok(()) => {
+            if let Some(p) = &acked {
+                crate::rulesacked::add_at(p, &ids);
+            }
+            crate::social::Msg::Say(String::new())
+        }
         // a dead login's words stay first, as every caller reads them (`talk::spawn` forgets the login)
         Err(e) if crate::hsauth::is_logged_out(&e) => crate::social::Msg::Say(e),
         Err(e) => crate::social::Msg::Say(format!("{} — {e}", tr("rule.not_synced"))),
@@ -233,5 +264,122 @@ mod tests {
             "{s}"
         );
         assert_eq!(a.rules.len(), 2, "never undone here");
+    }
+
+    fn ids(a: &App) -> Vec<String> {
+        a.rules.ids_with("")
+    }
+
+    #[test]
+    fn a_rule_deleted_on_the_account_while_the_terminal_was_closed_stays_deleted_and_is_not_sent_up(
+    ) {
+        let _d = crate::config::own_test_dir();
+        let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        // made here, synced
+        let mut a = live(&f);
+        a.special.acct.rules_seen = Some("[]".into());
+        crate::rulecmd::run(
+            &mut a,
+            heatsync_core::slash::RuleCmd::Add("hide".into(), None, "spoilers".into()),
+        );
+        said(&mut a);
+        let id = ids(&a)[0].clone();
+        assert!(crate::rulesacked::load().contains(&id), "acknowledged");
+        // deleted on the account; next start, the account holds another list
+        let g = Fake::new(vec![]);
+        let mut b = live(&g);
+        give(&mut b, &[(&id, "spoilers")]);
+        pulled(&mut b, rules(&[("w1", "site")]).json());
+        assert_eq!(ids(&b), ["w1"], "gone here too");
+        assert!(sent(&g).is_empty(), "and not sent up");
+        // ...and when the account's list is empty, the clear-all wins
+        let h = Fake::new(vec![]);
+        let mut c = live(&h);
+        give(&mut c, &[(&id, "spoilers")]);
+        pulled(&mut c, "[]".into());
+        assert!(c.rules.is_empty());
+        assert!(sent(&h).is_empty());
+        assert_eq!(c.people.rules_text(), "");
+    }
+
+    #[test]
+    fn a_rule_the_account_never_held_goes_up_made_logged_out_or_its_write_failed() {
+        let _d = crate::config::own_test_dir();
+        // made logged out: no login, nothing written to the set
+        let mut a = crate::special::tests::app();
+        a.special.acct.rules_seen = Some("[]".into());
+        crate::rulecmd::run(
+            &mut a,
+            heatsync_core::slash::RuleCmd::Add("hide".into(), None, "late".into()),
+        );
+        let id = ids(&a)[0].clone();
+        assert!(!crate::rulesacked::load().contains(&id));
+        // a failed write acknowledges nothing either
+        let f = Fake::new(vec![Ok((429, json!({})))]);
+        let mut w = live(&f);
+        w.special.acct.rules_seen = Some("[]".into());
+        crate::rulecmd::run(
+            &mut w,
+            heatsync_core::slash::RuleCmd::Add("hide".into(), None, "failed".into()),
+        );
+        said(&mut w);
+        let failed = ids(&w)[0].clone();
+        assert!(!crate::rulesacked::load().contains(&failed));
+        // next start with a login, the account has other rules: both are kept and sent up
+        let g = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        let mut b = live(&g);
+        // (the two were made in one millisecond: their own ids can be the same)
+        give(&mut b, &[("tuiL", "late"), ("tuiF", "failed")]);
+        pulled(&mut b, rules(&[("w1", "site")]).json());
+        assert_eq!(ids(&b), ["w1", "tuiL", "tuiF"]);
+        said(&mut b);
+        assert_eq!(sent(&g).len(), 1, "sent up");
+        assert!(crate::rulesacked::load().contains("tuiL"), "held now");
+        // and on an empty account they go up, too
+        let h = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        let mut c = live(&h);
+        give(&mut c, &[("tui9never", "x")]);
+        pulled(&mut c, "[]".into());
+        assert_eq!(c.rules.len(), 1);
+        said(&mut c);
+        assert_eq!(sent(&h).len(), 1);
+    }
+
+    #[test]
+    fn a_missing_or_unreadable_set_loses_nothing() {
+        let _d = crate::config::own_test_dir();
+        let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        let mut a = live(&f);
+        give(&mut a, &[("tui1", "mine")]);
+        std::fs::write(crate::rulesacked::path().unwrap(), b"\xff\xfe\0").unwrap();
+        pulled(&mut a, rules(&[("w1", "site")]).json());
+        assert_eq!(
+            ids(&a),
+            ["w1", "tui1"],
+            "put back as before the set existed"
+        );
+        said(&mut a);
+        assert_eq!(sent(&f).len(), 1);
+    }
+
+    #[test]
+    fn a_mixed_empty_account_sends_up_the_rules_it_never_held_and_drops_the_ones_it_did() {
+        let _d = crate::config::own_test_dir();
+        crate::rulesacked::add(&["tui1".to_string()]);
+        let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        let mut a = live(&f);
+        give(
+            &mut a,
+            &[("tui1", "old"), ("tui2", "new"), ("d3", "desktop")],
+        );
+        pulled(&mut a, "[]".into());
+        assert_eq!(ids(&a), ["tui2", "d3"]);
+        said(&mut a);
+        let c = sent(&f);
+        assert_eq!(c.len(), 1);
+        assert_eq!(
+            c[0].2,
+            Some(json!({"patches": {"chatFilterRules": a.rules.json()}}))
+        );
     }
 }

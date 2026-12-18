@@ -107,6 +107,7 @@ mod quiet;
 mod readme_claims;
 mod refresh;
 mod rulecmd;
+mod rulesacked;
 mod rulesync;
 mod runrow;
 mod saver;

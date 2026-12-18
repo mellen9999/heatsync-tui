@@ -337,14 +337,42 @@ impl Rules {
         })
     }
 
+    /// the ids that start with `prefix`.
+    pub fn ids_with(&self, prefix: &str) -> Vec<String> {
+        self.list
+            .iter()
+            .filter_map(|r| r.raw.get("id").and_then(Value::as_str))
+            .filter(|i| i.starts_with(prefix))
+            .map(str::to_string)
+            .collect()
+    }
+
+    /// the rules whose id is in `gone` are dropped. true = some were.
+    pub fn drop_ids(&mut self, gone: &std::collections::HashSet<String>) -> bool {
+        let n = self.list.len();
+        self.list.retain(|r| {
+            !r.raw
+                .get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|i| gone.contains(i))
+        });
+        self.list.len() != n
+    }
+
     /// the account's rules replaced ours: the rules of `mine` whose id starts with `prefix` (the ones only
-    /// this app could have made, so the account cannot know them yet) that the account does not hold go back
-    /// after its own, as long as the list and its text stay within the caps. true = some did.
-    pub fn keep_missing_of(&mut self, mine: &Rules, prefix: &str) -> bool {
+    /// this app could have made) that the account does not hold go back after its own, as long as the list
+    /// and its text stay within the caps, unless `acked` has the id: the account held it once, so its
+    /// absence now is a delete made elsewhere. true = some went back.
+    pub fn keep_missing_of(
+        &mut self,
+        mine: &Rules,
+        prefix: &str,
+        acked: &std::collections::HashSet<String>,
+    ) -> bool {
         let id = |r: &Rule| r.raw.get("id").and_then(Value::as_str).map(str::to_string);
         let mut put = false;
         for r in &mine.list {
-            let Some(rid) = id(r).filter(|i| i.starts_with(prefix)) else {
+            let Some(rid) = id(r).filter(|i| i.starts_with(prefix) && !acked.contains(i)) else {
                 continue;
             };
             if self.list.iter().any(|x| id(x).as_deref() == Some(&rid))
@@ -716,7 +744,7 @@ mod tests {
         let mut theirs = Rules::default();
         theirs.add("tui2".into(), "hide", None, "both").unwrap();
         theirs.add("w9".into(), "highlight", None, "site").unwrap();
-        assert!(theirs.keep_missing_of(&mine, "tui"));
+        assert!(theirs.keep_missing_of(&mine, "tui", &Default::default()));
         let ids: Vec<_> = serde_json::from_str::<Vec<Value>>(&theirs.json())
             .unwrap()
             .iter()
@@ -727,6 +755,16 @@ mod tests {
             ["tui2", "w9", "tui1"],
             "after the account's, never the desktop's"
         );
-        assert!(!theirs.keep_missing_of(&mine, "tui"), "once");
+        assert!(
+            !theirs.keep_missing_of(&mine, "tui", &Default::default()),
+            "once"
+        );
+        // one the account held once and no longer does was deleted elsewhere: it stays gone
+        let mut again = Rules::default();
+        again.add("w9".into(), "highlight", None, "site").unwrap();
+        let acked: std::collections::HashSet<String> =
+            ["tui1".to_string(), "tui2".to_string()].into();
+        assert!(!again.keep_missing_of(&mine, "tui", &acked));
+        assert_eq!(again.len(), 1);
     }
 }

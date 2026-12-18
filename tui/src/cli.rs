@@ -14,6 +14,7 @@ use crate::hsauth;
 use crate::http;
 use crate::net::{self, ChatEvent};
 use crate::platlogin;
+use crate::rulesacked;
 
 /// a channel token read as the chat reads it (`name`, `kick:name`, `#name`, a pasted address):
 /// (platform, name). a bare name is twitch's.
@@ -641,6 +642,8 @@ pub fn logout() -> std::io::Result<()> {
     let client = hsauth::Client::new(&s, std::sync::Arc::new(hsauth::UreqTransport));
     let revoked = client.revoke();
     let removed = hsauth::delete_session();
+    // the next login may be another account's: nothing is known to be on it yet
+    rulesacked::clear();
     match (revoked, removed) {
         (true, true) => println!("{}", tr("cli.logged_out_ok")),
         (false, true) => println!("{}", tr("cli.logged_out_local")),
