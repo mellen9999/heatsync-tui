@@ -1950,5 +1950,7 @@ mod heldtests;
 mod mockofflinetests;
 #[path = "../modcmdtests.rs"]
 mod modcmdtests;
+#[path = "../seasonask_tests.rs"]
+mod seasonask_tests;
 #[path = "../sendfan_tests.rs"]
 mod sendfan_tests;

@@ -121,6 +121,21 @@ pub fn emote_search(base: &str, q: &str) -> Option<serde_json::Value> {
         .ok()
 }
 
+/// `core::variants::path`: the season's own picture of some emote names, as the answer came (`{variants}`),
+/// for `core::variants::parse` to check row by row. `None` for any trouble.
+#[cfg_attr(test, allow(dead_code))]
+pub fn season_variants(base: &str, path: &str) -> Option<serde_json::Value> {
+    agent()
+        .get(&format!("{base}{path}"))
+        .call()
+        .ok()?
+        .body_mut()
+        .with_config()
+        .limit(256 * 1024)
+        .read_json()
+        .ok()
+}
+
 /// `/api/emote-flags?p=7tv`: which of these 7tv emote ids heatsync flags (`{flags, gone}`, clean ids
 /// absent). `None` on any failure, a 503 `flags_unavailable` included: the caller then draws none of them.
 pub fn emote_flags(ids: &[&str]) -> Option<serde_json::Value> {

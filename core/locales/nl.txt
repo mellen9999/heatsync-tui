@@ -658,6 +658,7 @@ settings.n_next=geldt vanaf de volgende start
 settings.n_update=alleen gedownloade kopieën · geldt vanaf de volgende start
 settings.n_share_emotes=zodat andere heatsync-apps ze tekenen en je naam markeren · alleen met twitch- of kick-login · uit: de regel gaat precies zo weg als getypt
 settings.n_emote_search=het woord waarop je tab drukt gaat naar heatsync.org · tijdens het typen wordt niets verstuurd · uit: alleen de emotes die hier al zijn
+settings.n_holiday_emotes_first=in okt en dec gaan de emote-namen die tab toont naar heatsync.org · tijdens het typen wordt niets verstuurd · uit: er wordt niets gevraagd
 settings.d_timestamps=tijd voor elk bericht
 settings.d_timestamp_format=24h- of 12h-klok
 settings.d_big_emote_lines=regels met alleen emotes worden twee keer zo groot getekend

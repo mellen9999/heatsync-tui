@@ -658,6 +658,7 @@ settings.n_next=діє з наступного запуску
 settings.n_update=лише для завантажених копій · діє з наступного запуску
 settings.n_share_emotes=щоб інші застосунки heatsync малювали їх і позначали твоє ім'я · лише зі входом через twitch або kick · вимк.: рядок іде точно так, як набрано
 settings.n_emote_search=слово, на якому натиснуто tab, іде на heatsync.org · поки ти друкуєш, нічого не надсилається · вимк.: лише емоути, які вже тут
+settings.n_holiday_emotes_first=у жовт і груд імена emote, які показує tab, ідуть на heatsync.org · поки ти друкуєш, нічого не надсилається · вимк: нічого не питається
 settings.d_timestamps=час перед кожним повідомленням
 settings.d_timestamp_format=годинник 24h або 12h
 settings.d_big_emote_lines=рядки лише з емоутів малюються вдвічі більшими

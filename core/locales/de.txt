@@ -658,6 +658,7 @@ settings.n_next=gilt ab dem nächsten start
 settings.n_update=nur heruntergeladene kopien · gilt ab dem nächsten start
 settings.n_share_emotes=damit andere heatsync-apps sie zeichnen und deinen namen markieren · nur mit twitch- oder kick-login · aus: die zeile geht genau so raus, wie sie getippt wurde
 settings.n_emote_search=das wort, auf dem du tab drückst, geht an heatsync.org · beim tippen wird nichts gesendet · aus: nur die emotes, die schon hier sind
+settings.n_holiday_emotes_first=im okt und dez gehen die emote-namen, die tab zeigt, an heatsync.org · beim tippen wird nichts gesendet · aus: es wird nichts gefragt
 settings.d_timestamps=uhrzeit vor jeder nachricht
 settings.d_timestamp_format=24h- oder 12h-uhr
 settings.d_big_emote_lines=zeilen nur mit emotes werden doppelt so groß gezeichnet

@@ -658,6 +658,7 @@ settings.n_next=applies next start
 settings.n_update=downloaded copies only · applies next start
 settings.n_share_emotes=so other heatsync apps draw them and mark your name · twitch or kick login only · off: a line leaves exactly as typed
 settings.n_emote_search=the word you press tab on goes to heatsync.org · nothing is sent while you type · off: only the emotes already here
+settings.n_holiday_emotes_first=in oct and dec, the emote names tab lists go to heatsync.org · nothing is sent while you type · off: nothing is asked
 settings.d_timestamps=time before each message
 settings.d_timestamp_format=24h or 12h clock
 settings.d_big_emote_lines=emote-only lines draw twice as big

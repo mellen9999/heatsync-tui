@@ -126,8 +126,21 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
     // what heatsync's emote search has for the word (asked now, when it was never asked)
     let ask = crate::found::begin(app);
     app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed, ask| {
-        app.emotes[app.focus].offer_ask(typed, Some((&app.usage, now)), &app.inventory, season, ask)
+        app.emotes[app.focus].offer_ask(
+            typed,
+            Some((&app.usage, now)),
+            &app.inventory,
+            season,
+            ask,
+            Some(&app.found.season.vars),
+        )
     });
+    // the season's own pictures of the names it offers (holiday emotes first)
+    let listed = app
+        .tab_pick
+        .as_ref()
+        .map_or(Vec::new(), |p| p.emote_names().to_vec());
+    crate::seasonask::ask(app, &listed);
     let Some(ask) = ask else {
         return app.tab_pick.is_some();
     };
@@ -181,9 +194,10 @@ pub(super) fn list_key(app: &mut App, code: KeyCode) -> bool {
         KeyCode::BackTab | KeyCode::Up => p.step(-1),
         KeyCode::Enter => {
             if let Some(p) = app.tab_pick.take() {
+                let alt = p.alt().cloned();
                 let (lo, hi, name) = p.take();
                 put_pick(app, lo, hi, &name);
-                crate::found::stepped(app, &name);
+                crate::found::stepped(app, &name, alt);
             }
             crate::found::end_walk(app);
         }
@@ -229,6 +243,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
                     &app.inventory,
                     season,
                     ask,
+                    Some(&app.found.season.vars),
                 )
             })
         });
@@ -245,8 +260,8 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
 
 /// ask the image loader for the pictures a fresh `:` list wears (a picture in a row is one badge-sized image).
 fn request_colon_pics(app: &mut App, p: &crate::tablist::Pick) {
-    for name in p.colon_names() {
-        let Some(e) = app.emotes[app.focus].get(name) else {
+    for (i, name) in p.colon_names().iter().enumerate() {
+        let Some(e) = p.alt_at(i).or_else(|| app.emotes[app.focus].get(name)) else {
             continue;
         };
         let key = crate::emote::render::badge_key(&e.url);
@@ -293,10 +308,13 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
                     &app.inventory,
                     season,
                     ask,
+                    Some(&app.found.season.vars),
                 )
             },
             users.into_iter(),
         );
+        let listed = walk.as_ref().map_or(Vec::new(), |c| c.items().to_vec());
+        crate::seasonask::ask(app, &listed);
         // every other emote heatsync knows by that name goes after what is here. nothing here and no
         // answer yet: the press is made again when it lands
         if let Some(ask) = crate::found::begin(app) {
@@ -315,8 +333,9 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
     if let Some(c) = &mut app.completion {
         let (lo, hi, s) = c.advance(dir);
         let s = s.to_string();
+        let alt = c.picked_alt().cloned();
         put_pick(app, lo, hi, &s);
-        crate::found::stepped(app, &s);
+        crate::found::stepped(app, &s, alt);
     }
 }
 

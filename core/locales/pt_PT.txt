@@ -658,6 +658,7 @@ settings.n_next=vale a partir do próximo arranque
 settings.n_update=só cópias descarregadas · vale a partir do próximo arranque
 settings.n_share_emotes=para que as outras apps do heatsync os desenhem e marquem o teu nome · só com início de sessão twitch ou kick · desligado: a linha sai exatamente como foi escrita
 settings.n_emote_search=a palavra em que carregas em tab vai para o heatsync.org · nada é enviado enquanto escreves · desligado: só os emotes que já cá estão
+settings.n_holiday_emotes_first=em out e dez, os nomes de emotes que o tab lista vão para o heatsync.org · nada é enviado enquanto escreves · desligado: nada é perguntado
 settings.d_timestamps=hora antes de cada mensagem
 settings.d_timestamp_format=relógio de 24h ou 12h
 settings.d_big_emote_lines=as linhas só de emotes são desenhadas ao dobro

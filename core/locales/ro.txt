@@ -658,6 +658,7 @@ settings.n_next=se aplică de la următoarea pornire
 settings.n_update=doar copii descărcate · se aplică de la următoarea pornire
 settings.n_share_emotes=ca celelalte aplicații heatsync să le deseneze și să-ți marcheze numele · doar cu autentificare twitch sau kick · oprit: rândul pleacă exact cum a fost scris
 settings.n_emote_search=cuvântul pe care apeși tab merge la heatsync.org · nimic nu se trimite cât scrii · oprit: doar emote care sunt deja aici
+settings.n_holiday_emotes_first=în oct și dec, numele de emote pe care le listează tab ajung la heatsync.org · nimic nu se trimite cât scrii · oprit: nu se întreabă nimic
 settings.d_timestamps=ora înaintea fiecărui mesaj
 settings.d_timestamp_format=ceas de 24h sau 12h
 settings.d_big_emote_lines=rândurile doar cu emote se desenează de două ori mai mari

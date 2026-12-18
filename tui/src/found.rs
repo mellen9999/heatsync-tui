@@ -69,6 +69,8 @@ pub(crate) struct Found {
     wait: Option<Wait>,
     /// the find the last tab step put in the box, and what its name meant before.
     passed: Option<(String, Option<Emote>)>,
+    /// the season's own pictures of names (`holiday_emotes_first`): asked and kept here, read by the offer
+    pub(crate) season: crate::seasonask::State,
 }
 
 /// what a tab press has to go on: the word under the cursor and what the search has for it so far.
@@ -265,16 +267,20 @@ pub(crate) fn wait(app: &mut App, ask: &Ask, list: bool) {
 
 /// `name` was just put in the box by a tab step or the list's enter: a find is this draft's pick for its
 /// name, and the find the step before it put there gives its name back.
-pub(crate) fn stepped(app: &mut App, name: &str) {
+///
+/// `alt` is the season's picture of that name when the row stepped onto is one: it is picked the same way
+/// (the line carries it, so heatsync users see it and everyone else sees the room's own).
+pub(crate) fn stepped(app: &mut App, name: &str, alt: Option<Emote>) {
     if let Some((n, was)) = app.found.passed.take() {
         app.picks.restore(&n, was);
     }
-    let hit = app
-        .found
-        .walk
-        .as_ref()
-        .and_then(|w| w.offered.iter().find(|e| e.name == name))
-        .cloned();
+    let hit = alt.or_else(|| {
+        app.found
+            .walk
+            .as_ref()
+            .and_then(|w| w.offered.iter().find(|e| e.name == name))
+            .cloned()
+    });
     if let Some(e) = hit {
         app.found.passed = Some((name.to_string(), app.picks.put(e)));
     }

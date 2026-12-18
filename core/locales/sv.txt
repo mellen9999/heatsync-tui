@@ -658,6 +658,7 @@ settings.n_next=gäller från nästa start
 settings.n_update=bara nedladdade kopior · gäller från nästa start
 settings.n_share_emotes=så att andra heatsync-appar ritar dem och märker ditt namn · bara med twitch- eller kick-inloggning · av: raden skickas precis som den skrevs
 settings.n_emote_search=ordet du trycker tab på skickas till heatsync.org · inget skickas medan du skriver · av: bara de emotes som redan finns här
+settings.n_holiday_emotes_first=i okt och dec skickas de emote-namn tab listar till heatsync.org · inget skickas medan du skriver · av: inget frågas
 settings.d_timestamps=tid före varje meddelande
 settings.d_timestamp_format=24h- eller 12h-klocka
 settings.d_big_emote_lines=rader med bara emotes ritas dubbelt så stora

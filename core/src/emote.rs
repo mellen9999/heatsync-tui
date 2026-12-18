@@ -8,7 +8,7 @@
 
 use serde::Deserialize;
 
-use crate::complete::{Ask, Ranked};
+use crate::complete::{Alt, Ask, Ranked};
 use crate::law::{self, Index, Own, Platform, Ref, Room, RoomLists};
 use std::collections::HashMap;
 
@@ -295,6 +295,15 @@ pub fn owner_list(v: &serde_json::Value, base: &str) -> Vec<Emote> {
         .collect()
 }
 
+/// the tile is the season's fetched picture of its name: a search-tier copy of a name the room holds,
+/// and the very picture `variants` keeps for it.
+fn is_variant(c: &law::Candidate<Emote>, variants: Option<&law::VariantFn<Emote>>) -> bool {
+    c.tier == law::Tier::Catalog
+        && variants
+            .and_then(|f| f(&c.emote.name))
+            .is_some_and(|v| law::key_of(v) == law::key_of(c.emote))
+}
+
 /// what an offer reads besides what a room holds.
 #[derive(Default)]
 struct Pool<'a> {
@@ -303,6 +312,8 @@ struct Pool<'a> {
     /// the shortcodes that hold the word
     emoji: &'a [Emote],
     ask: Ask,
+    /// the season's fetched picture of a name: what the app has kept, never waited for
+    variants: Option<&'a law::VariantFn<'a, Emote>>,
 }
 
 impl EmoteSet {
@@ -452,7 +463,7 @@ impl EmoteSet {
         mine: &[Emote],
         season: Option<crate::seasons::Season>,
     ) -> Ranked {
-        self.offer_ask(typed, usage, mine, season, Ask::Word)
+        self.offer_ask(typed, usage, mine, season, Ask::Word, None)
     }
 
     /// [`Self::offer_with`] for the list that asks: after a colon the emoji of that name join, last, and
@@ -465,6 +476,7 @@ impl EmoteSet {
         mine: &[Emote],
         season: Option<crate::seasons::Season>,
         ask: Ask,
+        variants: Option<&crate::variants::Variants>,
     ) -> Ranked {
         let own = law::build_own(mine, &[], &[]);
         let emoji = if ask.emoji() {
@@ -480,6 +492,11 @@ impl EmoteSet {
         };
         let usage_fn: &dyn Fn(&str) -> f64 = &used;
         let mut out = Ranked::default();
+        let kept = season.zip(variants);
+        let get = |n: &str| kept.and_then(|(s, v)| v.get(s, n));
+        let fetched: Option<&law::VariantFn<Emote>> = kept.map(|_| &get as _);
+        // the season's picture of a name is held until the plain copy it stands before comes by
+        let mut waiting: Option<Emote> = None;
         let tiles = self.tiles(
             typed,
             &own,
@@ -488,21 +505,22 @@ impl EmoteSet {
             Pool {
                 emoji: &emoji,
                 ask,
+                variants: fetched,
                 ..Pool::default()
             },
         );
         for c in tiles {
+            if is_variant(&c, fetched) {
+                waiting = Some(c.emote.clone());
+                continue;
+            }
             // the people go after what leads: the exact name, a used name that
             // starts with the typed word, and the room's own emotes
             let jumped = c.matched == law::BUCKET_PREFIX && used(&c.emote.name) > 0.0;
             // an emoji stands with the exact name only when the `:` list lifts it (the law's emoji_exact)
             let lifted =
                 c.matched == law::BUCKET_EXACT && (c.tier != law::Tier::Emoji || ask.exact_emoji());
-            let side = if lifted || c.tier == law::Tier::Room || jumped {
-                &mut out.first
-            } else {
-                &mut out.rest
-            };
+            let first = lifted || c.tier == law::Tier::Room || jumped;
             if c.tier == law::Tier::Emoji {
                 // two names of one glyph are one row: the better ranked name labels it
                 let Some(g) = crate::shortcode::glyph(&c.emote.name)
@@ -511,10 +529,30 @@ impl EmoteSet {
                     continue;
                 };
                 out.glyphs.push((g.to_string(), c.emote.name.clone()));
+                let side = if first { &mut out.first } else { &mut out.rest };
                 side.push(g.to_string());
-            } else {
-                side.push(c.emote.name.clone());
+                continue;
             }
+            if let Some(v) = waiting.take_if(|v| v.name == c.emote.name) {
+                let side = if first { &mut out.first } else { &mut out.rest };
+                out.alts.push(Alt {
+                    first,
+                    at: side.len(),
+                    emote: v.clone(),
+                });
+                side.push(v.name);
+            }
+            let side = if first { &mut out.first } else { &mut out.rest };
+            side.push(c.emote.name.clone());
+        }
+        // a picture whose plain copy is not in the offer (held back, blocked) stands last
+        if let Some(v) = waiting {
+            out.alts.push(Alt {
+                first: false,
+                at: out.rest.len(),
+                emote: v.clone(),
+            });
+            out.rest.push(v.name);
         }
         out
     }
@@ -564,7 +602,13 @@ impl EmoteSet {
         season: Option<crate::seasons::Season>,
         from: Pool<'a>,
     ) -> Vec<law::Candidate<'a, Emote>> {
-        let Pool { found, emoji, ask } = from;
+        let Pool {
+            found,
+            emoji,
+            ask,
+            variants,
+        } = from;
+
         let ctx = law::OfferCtx {
             room: Some(&self.room),
             own,
@@ -580,7 +624,7 @@ impl EmoteSet {
             emoji_only: false,
             emoji_exact: ask.exact_emoji(),
             season,
-            variants: None,
+            variants,
         };
         // the box a tab press writes in: this room, no draft picks, nothing of
         // the platform's own to send (a tab word is typed text)
@@ -599,7 +643,7 @@ impl EmoteSet {
             .filter(|c| {
                 !crate::block::is_blocked(c.emote)
                     && (c.tier == law::Tier::Emoji || !self.held_back(&c.emote.name))
-                    && crate::mark::offered(&send, c.emote)
+                    && (is_variant(c, variants) || crate::mark::offered(&send, c.emote))
             })
             .collect()
     }
@@ -2049,13 +2093,13 @@ mod tests {
         let set = EmoteSet::from_list([e("skullWave"), e("kulaa")]);
         let all = |r: Ranked| [r.first, r.rest].concat();
         // a bare word names no emoji
-        let word = set.offer_ask("skull", None, &[], None, Ask::Word);
+        let word = set.offer_ask("skull", None, &[], None, Ask::Word, None);
         assert_eq!(all(word), ["skullWave"]);
         // tab after a colon: the room's, then the emoji that hold the word
-        let tab = set.offer_ask("skull", None, &[], None, Ask::ColonTab);
+        let tab = set.offer_ask("skull", None, &[], None, Ask::ColonTab, None);
         assert_eq!(all(tab), ["skullWave", "\u{1F480}", "\u{2620}\u{FE0F}"]);
         // the `:` list: the emoji named exactly what was typed stands first
-        let list = set.offer_ask("skull", None, &[], None, Ask::ColonList);
+        let list = set.offer_ask("skull", None, &[], None, Ask::ColonList, None);
         assert_eq!(list.first, ["\u{1F480}", "skullWave"]);
         assert!(list.glyphs.contains(&("\u{1F480}".into(), "skull".into())));
     }
@@ -2063,7 +2107,7 @@ mod tests {
     #[test]
     fn two_names_of_one_glyph_are_one_row_labelled_by_the_better_name() {
         let set = EmoteSet::from_list([e("PogU")]);
-        let r = set.offer_ask("pog", None, &[], None, Ask::ColonList);
+        let r = set.offer_ask("pog", None, &[], None, Ask::ColonList, None);
         let all = [r.first.clone(), r.rest.clone()].concat();
         assert_eq!(
             all.iter().filter(|g| *g == "\u{1F62E}").count(),
@@ -2077,6 +2121,38 @@ mod tests {
                 .map(|x| x.1.as_str()),
             Some("pog")
         );
+    }
+
+    #[test]
+    fn the_seasons_picture_of_a_name_is_a_second_row_right_before_the_plain_one() {
+        use crate::seasons::Season::Christmas as X;
+        let set = EmoteSet::from_list([e("PogU"), e("PogChamp")]);
+        let mut santa = e("PogU");
+        santa.id = "santa".into();
+        santa.url = "https://cdn/santa.webp".into();
+        santa.season = Some(X);
+        let mut kept = crate::variants::Variants::default();
+        kept.learn(X, vec![("PogU".into(), Some(santa.clone()))]);
+        let ask = |season, v| set.offer_ask("pog", None, &[], season, Ask::Word, v);
+        // a name with no season, or no fetched picture, changes nothing
+        let plain = ask(None, Some(&kept));
+        assert!(plain.alts.is_empty() && ask(Some(X), None).alts.is_empty());
+        let all = |r: &Ranked| [r.first.clone(), r.rest.clone()].concat();
+        assert_eq!(all(&plain), ["PogU", "PogChamp"]);
+        // in season: PogU twice, the santa picture first, and the pair's place is the plain copy's
+        let r = ask(Some(X), Some(&kept));
+        assert_eq!(all(&r), ["PogU", "PogU", "PogChamp"]);
+        assert_eq!(r.alts.len(), 1);
+        assert_eq!(r.alts[0].emote.id, "santa");
+        let at = r.alts[0].at + if r.alts[0].first { 0 } else { r.first.len() };
+        assert_eq!(all(&r)[at], "PogU", "the alt row names its word");
+        assert_eq!(
+            all(&r).iter().position(|n| n == "PogU"),
+            Some(at),
+            "before the plain copy"
+        );
+        // what a typed word sends is the room's own: the santa picture is only ever a pick
+        assert_eq!(set.get("PogU").map(|x| x.id.as_str()), Some("PogU"));
     }
 
     #[test]

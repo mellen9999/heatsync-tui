@@ -658,6 +658,7 @@ settings.n_next=次回の起動から有効
 settings.n_update=ダウンロード版のみ · 次回の起動から有効
 settings.n_share_emotes=ほかの heatsync アプリが emote を描き、名前に印を付けるため · twitch か kick のログインのみ · オフ: 行は入力したとおりに送られる
 settings.n_emote_search=tab を押した単語が heatsync.org に送られる · 入力中は何も送られない · オフ: すでにここにある emote のみ
+settings.n_holiday_emotes_first=10月と12月は、tab が一覧にする emote の名前が heatsync.org に送られる · 入力中は何も送られない · オフ: 何も問い合わせない
 settings.d_timestamps=各メッセージの前に時刻
 settings.d_timestamp_format=24h または 12h の時計
 settings.d_big_emote_lines=emote だけの行を2倍の大きさで描く

@@ -658,6 +658,7 @@ settings.n_next=prend effet au prochain démarrage
 settings.n_update=copies téléchargées seulement · prend effet au prochain démarrage
 settings.n_share_emotes=pour que les autres apps heatsync les dessinent et marquent ton nom · connexion twitch ou kick seulement · désactivé : la ligne part exactement comme tapée
 settings.n_emote_search=le mot sur lequel tu appuies sur tab part vers heatsync.org · rien n'est envoyé pendant la frappe · désactivé : seulement les emotes déjà là
+settings.n_holiday_emotes_first=en oct et déc, les noms d'emotes que tab liste partent vers heatsync.org · rien n'est envoyé pendant la frappe · désactivé : rien n'est demandé
 settings.d_timestamps=l'heure avant chaque message
 settings.d_timestamp_format=horloge 24h ou 12h
 settings.d_big_emote_lines=les lignes d'emotes seuls sont dessinées deux fois plus grandes

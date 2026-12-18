@@ -658,6 +658,7 @@ settings.n_next=magagamit sa susunod na start
 settings.n_update=mga na-download na kopya lang · magagamit sa susunod na start
 settings.n_share_emotes=para iguhit ng ibang heatsync app at markahan ang pangalan mo · sa twitch o kick login lang · naka-off: lalabas ang linya nang eksakto sa pagkaka-type
 settings.n_emote_search=ang salitang pinindutan mo ng tab ay ipinapadala sa heatsync.org · walang ipinapadala habang nagta-type · naka-off: ang mga emote lang na narito na
+settings.n_holiday_emotes_first=sa okt at dis, ang mga pangalan ng emote na inililista ng tab ay pupunta sa heatsync.org · walang ipinapadala habang nagta-type ka · naka-off: walang itinatanong
 settings.d_timestamps=oras bago ang bawat mensahe
 settings.d_timestamp_format=orasan na 24h o 12h
 settings.d_big_emote_lines=dalawang beses na laki ang mga linyang emote lang

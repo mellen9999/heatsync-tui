@@ -193,7 +193,7 @@ fn draw_pick(
     };
     let (first, rows) = p.window();
     for (n, name) in p.colon_names().iter().skip(first).take(rows).enumerate() {
-        let Some(e) = set.get(name) else {
+        let Some(e) = p.alt_at(first + n).or_else(|| set.get(name)) else {
             continue;
         };
         let key = crate::emote::render::badge_key(&e.url);
@@ -1705,6 +1705,7 @@ mod big_draw_tests {
                 first: vec!["PogU".into(), "PogO".into()],
                 rest: Vec::new(),
                 glyphs: Vec::new(),
+                alts: Vec::new(),
             })
             .unwrap();
         let mut t = Terminal::new(TestBackend::new(30, 4)).unwrap();
