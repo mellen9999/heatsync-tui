@@ -79,6 +79,7 @@ mod kick;
 mod lang;
 mod layout;
 mod linkstyle;
+mod livecat;
 mod livepick;
 mod livetabs;
 mod localfollow;

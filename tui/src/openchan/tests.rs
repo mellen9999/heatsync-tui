@@ -101,6 +101,7 @@ fn pick_row(a: &mut App, extra: serde_json::Value) {
     let f = crate::picker::Fetched {
         entries: vec![crate::picker::entry_of(&row).unwrap()],
         error: None,
+        ..Default::default()
     };
     a.picker = Some(crate::picker::Picker::new(Some(f), false));
     a.mode = crate::app::InputMode::Pick;
@@ -197,6 +198,7 @@ fn a_twitch_row_still_matches_by_its_login_only() {
     let f = crate::picker::Fetched {
         entries: vec![crate::picker::entry_of(&row).unwrap()],
         error: None,
+        ..Default::default()
     };
     a.focus = 1;
     a.picker = Some(crate::picker::Picker::new(Some(f), false));

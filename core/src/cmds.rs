@@ -142,6 +142,14 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c(
+        "category",
+        &["categories"],
+        "[name]",
+        "slash.d_category",
+        Tabs,
+        Ours,
+    ),
+    c(
         "subscribe",
         &[],
         "[twitch|kick|youtube]",

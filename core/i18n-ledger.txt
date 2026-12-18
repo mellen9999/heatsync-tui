@@ -635,6 +635,13 @@ lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869
 lang.unknown	81c2cd37	0ee40c74
 layout.first_message	7d8f723a	08415002
+livecat.bad_name	aed1acda	e772c753
+livecat.heading	d786cae1	26751e09
+livecat.live_in	301b6a07	b2b9dbe3
+livecat.load_failed	7b01ef0f	aca5d09a
+livecat.no_match	0606dd92	cb92e389
+livecat.nothing_live	132c249c	3c0648f2
+livecat.streams	885d20fb	a7e55e6f
 lock.ask	643db911	39a92129
 lock.banned	2ce97425	13cf63b2
 lock.timed_out	66c0e4ec	20f81a3c
@@ -1054,6 +1061,7 @@ slash.d_ban	9c604fed	51af97ef
 slash.d_banreason	da37f4a3	674cd8e2
 slash.d_block	e9469c86	2e930664
 slash.d_blocked	3aacb63d	6ca4a70c
+slash.d_category	45bb4f2a	264cfb16
 slash.d_clearsent	68af8517	414ff88f
 slash.d_cmd	0d6296a3	a2774db9
 slash.d_delete	0eb7becc	0477da10

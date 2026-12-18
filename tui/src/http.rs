@@ -1015,6 +1015,28 @@ pub struct LiveStream {
 struct LivePage {
     #[serde(default)]
     streams: Vec<LiveStream>,
+    /// with `category=`: the category's name, `null` when nothing live is filed under that slug.
+    #[serde(default)]
+    category: Option<String>,
+}
+
+/// one row of `/api/live/categories`: a category with what is live in it now.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct Category {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub slug: String,
+    #[serde(default)]
+    pub viewers: u64,
+    #[serde(default)]
+    pub streams: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct CategoryPage {
+    #[serde(default)]
+    categories: Vec<Category>,
 }
 
 /// `/api/messages/pinned` — the posts heatsync's admins pinned, as rows; `None` when the ask failed.
@@ -1031,6 +1053,30 @@ pub fn live_top(limit: u32, heat: bool) -> Option<Vec<LiveStream>> {
     let url = format!("{BASE}/api/live/top?limit={limit}&sort={sort}");
     let page: LivePage = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
     Some(page.streams)
+}
+
+/// `/api/live/top?category=` — what is live in one category (its slug), and the category's name (`None`
+/// when nothing live is filed under it).
+pub fn live_in(slug: &str, limit: u32, heat: bool) -> Option<(Vec<LiveStream>, Option<String>)> {
+    let sort = if heat { "heat" } else { "viewers" };
+    let page: LivePage = agent()
+        .get(&format!("{BASE}/api/live/top"))
+        .query("limit", limit.to_string())
+        .query("sort", sort)
+        .query("category", slug)
+        .call()
+        .ok()?
+        .body_mut()
+        .read_json()
+        .ok()?;
+    Some((page.streams, page.category))
+}
+
+/// `/api/live/categories` — the categories with something live in them, the most watched first.
+pub fn live_categories(limit: u32) -> Option<Vec<Category>> {
+    let url = format!("{BASE}/api/live/categories?limit={limit}");
+    let page: CategoryPage = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
+    Some(page.categories)
 }
 
 /// `/api/platform/live-status`'s answer: who is live, and (newer servers) the names it could not ask about.

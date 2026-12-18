@@ -129,12 +129,15 @@ pub(super) fn open_picker(app: &mut App) {
 
 pub(crate) fn drain_picker(app: &mut App) {
     while let Ok(f) = app.pick_rx.try_recv() {
-        app.pick_inflight = false;
-        // a failed fetch must not pin an empty list for 30s.
-        if f.error.is_none() {
-            app.pick_cache = picker::Cache(Some((Instant::now(), f.clone())));
+        if f.ask == picker::Ask::Live {
+            app.pick_inflight = false;
+            // a failed fetch must not pin an empty list for 30s.
+            if f.error.is_none() {
+                app.pick_cache = picker::Cache(Some((Instant::now(), f.clone())));
+            }
         }
-        if let Some(p) = &mut app.picker {
+        // a picker takes only the answer to its own question
+        if let Some(p) = app.picker.as_mut().filter(|p| p.ask == f.ask) {
             p.set(f);
         }
     }
@@ -156,6 +159,7 @@ pub(super) fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
             app.mode = InputMode::Normal;
             crate::openchan::open_row(app, &spec, &also);
         }
+        picker::Action::Category(slug) => crate::livecat::open(app, picker::Ask::In(slug)),
         picker::Action::OpenFollows(rows) => {
             app.picker = None;
             app.mode = InputMode::Normal;

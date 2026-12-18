@@ -1424,13 +1424,18 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             Span::styled(format!(" {} ", tr("draw.mode_pick")), tag),
             Span::raw("  "),
         ];
-        for pair in [
-            hint("type", "draw.h_filter"),
-            hint("↑↓", "draw.h_move"),
-            hint("enter", "draw.h_join"),
-            hint("+", "draw.h_merge"),
-        ] {
-            spans.extend(pair);
+        // the category list opens a category: nothing there joins or merges
+        let cats = app
+            .picker
+            .as_ref()
+            .is_some_and(|p| p.ask == crate::picker::Ask::Categories);
+        spans.extend(hint("type", "draw.h_filter"));
+        spans.extend(hint("↑↓", "draw.h_move"));
+        if cats {
+            spans.extend(hint("enter", "draw.h_open"));
+        } else {
+            spans.extend(hint("enter", "draw.h_join"));
+            spans.extend(hint("+", "draw.h_merge"));
         }
         // the live follows the list holds open with one key
         if app.picker.as_ref().is_some_and(|p| !p.follows().is_empty()) {

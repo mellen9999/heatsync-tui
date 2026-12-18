@@ -71,9 +71,25 @@ pub fn spec_of(p: Platform, name: &str) -> String {
 
 /// one fetch: your live channels first, then the busiest. the following section
 /// is absent until the server offers follows to a cli token.
+/// what a picker lists: the live list (`o`), the live categories, or what is live in one of them
+/// (its slug; `/category`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Ask {
+    #[default]
+    Live,
+    Categories,
+    In(String),
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Fetched {
+    /// the question this answers: a picker takes only the answer to its own.
+    pub ask: Ask,
     pub entries: Vec<Entry>,
+    /// `Ask::Categories`: the categories, the most watched first.
+    pub cats: Vec<http::Category>,
+    /// `Ask::In`: the category's name as the server spells it.
+    pub title: Option<String>,
     /// set when the main list failed, or some of your channels could not be checked (left out, never
     /// called offline) — shown as one line, literal entry still works.
     pub error: Option<String>,
@@ -451,6 +467,8 @@ pub enum Action {
     Merge(String),
     /// open every live follow not open yet (`*`): the following rows, whatever the filter shows.
     OpenFollows(Vec<Entry>),
+    /// list what is live in this category (its slug).
+    Category(String),
 }
 
 #[derive(Default)]
@@ -460,6 +478,7 @@ pub struct Picker {
     pub fetched: Option<Fetched>,
     /// a refresh is in flight (the list shown may be a stale copy, or empty).
     pub loading: bool,
+    pub ask: Ask,
 }
 
 impl Picker {
@@ -469,6 +488,32 @@ impl Picker {
             cursor: 0,
             fetched,
             loading,
+            ask: Ask::Live,
+        }
+    }
+
+    /// an empty picker waiting for the answer to `ask`.
+    pub fn asking(ask: Ask) -> Picker {
+        Picker {
+            ask,
+            ..Picker::new(None, true)
+        }
+    }
+
+    /// the categories passing the filter (`Ask::Categories`), in the server's order.
+    pub fn cats(&self) -> Vec<&http::Category> {
+        let q = self.filter.trim().to_lowercase();
+        self.fetched
+            .iter()
+            .flat_map(|f| &f.cats)
+            .filter(|c| q.is_empty() || c.name.to_lowercase().contains(&q) || fuzzy(&q, &c.slug))
+            .collect()
+    }
+
+    fn count(&self) -> usize {
+        match self.ask {
+            Ask::Categories => self.cats().len(),
+            _ => self.visible().len(),
         }
     }
 
@@ -509,7 +554,7 @@ impl Picker {
     }
 
     fn clamp(&mut self) {
-        self.cursor = self.cursor.min(self.visible().len().saturating_sub(1));
+        self.cursor = self.cursor.min(self.count().saturating_sub(1));
     }
 
     fn selected(&self) -> Option<String> {
@@ -530,7 +575,7 @@ impl Picker {
     }
 
     fn step(&mut self, delta: isize) -> Action {
-        let n = self.visible().len();
+        let n = self.count();
         if n > 0 {
             self.cursor = self.cursor.saturating_add_signed(delta).min(n - 1);
         }
@@ -542,6 +587,21 @@ impl Picker {
         let typing = !self.filter.is_empty();
         match k.code {
             KeyCode::Esc => Action::Close,
+            // a category row opens what is live in it; typed words name one by its slug
+            KeyCode::Enter if self.ask == Ask::Categories => {
+                let slug = match self.cats().get(self.cursor) {
+                    Some(c) => c.slug.clone(),
+                    None => crate::livecat::slug(&self.filter),
+                };
+                if slug.is_empty() {
+                    Action::None
+                } else {
+                    Action::Category(slug)
+                }
+            }
+            // `+` merges a stream and `*` opens follows: neither is on the category list, `*` not in a category
+            KeyCode::Char('+') if !typing && self.ask == Ask::Categories => Action::None,
+            KeyCode::Char('*') if !typing && self.ask != Ask::Live => Action::None,
             KeyCode::Enter
                 if k.modifiers
                     .intersects(KeyModifiers::SHIFT | KeyModifiers::ALT) =>
@@ -687,12 +747,38 @@ impl Picker {
         let mut body: Vec<Line<'static>> = Vec::new();
         let mut cursor_at = 0;
         let mut last: Option<Section> = None;
+        let bold = Style::new().add_modifier(Modifier::BOLD);
+        if self.ask == Ask::Categories {
+            let cats = self.cats();
+            if !cats.is_empty() {
+                body.push(Line::from(Span::styled(
+                    format!(" {}", tr("livecat.heading")),
+                    bold,
+                )));
+            }
+            for (i, c) in cats.iter().enumerate() {
+                if i == self.cursor {
+                    cursor_at = body.len();
+                }
+                body.push(crate::livecat::row(c, w, i == self.cursor));
+            }
+            if cats.is_empty() && self.fetched.is_some() {
+                body.push(Line::from(Span::styled(
+                    format!(" {}", tr("livecat.no_match")),
+                    palette::DIM,
+                )));
+            }
+        }
         for (i, e) in vis.iter().enumerate() {
             if last != Some(e.section) {
-                body.push(Line::from(Span::styled(
-                    format!(" {}", e.section.label()),
-                    Style::new().add_modifier(Modifier::BOLD),
-                )));
+                let label = match (
+                    &self.ask,
+                    self.fetched.as_ref().and_then(|f| f.title.as_deref()),
+                ) {
+                    (Ask::In(_), Some(t)) => trf("livecat.live_in", &[("name", t)]),
+                    _ => e.section.label().to_string(),
+                };
+                body.push(Line::from(Span::styled(format!(" {label}"), bold)));
                 last = Some(e.section);
             }
             if i == self.cursor {
@@ -700,7 +786,16 @@ impl Picker {
             }
             body.push(row(e, w, i == self.cursor));
         }
-        if vis.is_empty() && self.fetched.is_some() {
+        let none_live = self
+            .fetched
+            .as_ref()
+            .is_some_and(|f| f.entries.is_empty() && f.error.is_none());
+        if matches!(self.ask, Ask::In(_)) && none_live {
+            body.push(Line::from(Span::styled(
+                format!(" {}", tr("livecat.nothing_live")),
+                palette::DIM,
+            )));
+        } else if vis.is_empty() && self.fetched.is_some() && self.ask != Ask::Categories {
             let t = self.filter.trim();
             let msg = if looks_like_spec(t) {
                 format!(" {}", trf("picker.no_match_join", &[("spec", t)]))
@@ -785,6 +880,7 @@ mod tests {
             Some(Fetched {
                 entries,
                 error: None,
+                ..Default::default()
             }),
             false,
         )
@@ -1041,6 +1137,7 @@ mod tests {
         let f = Fetched {
             entries: vec![entry_of(&row).unwrap()],
             error: None,
+            ..Default::default()
         };
         let mut p = Picker::new(Some(f), false);
         match p.key(k(KeyCode::Enter)) {

@@ -270,6 +270,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::tabonly::run(app, which.as_deref());
             return Flow::Continue;
         }
+        slash::Cmd::Category(name) => {
+            app.line.accept();
+            crate::livecat::run(app, name.as_deref());
+            return Flow::Continue;
+        }
         slash::Cmd::Subscribe(which) => {
             app.line.accept();
             crate::sublink::run(app, which.as_deref());
