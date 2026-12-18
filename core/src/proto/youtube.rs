@@ -1,6 +1,6 @@
 //! youtube frames: the connected state, status lines and chat lines.
 
-use super::line::{color_of, field, msg_emotes, paint_id, send_id, wire_ms};
+use super::line::{badges_from, color_of, field, msg_emotes, paint_id, send_id, wire_ms};
 use super::moderation::id_of;
 use super::notes::{note_line, split_headline};
 use super::{ChatLine, Event};
@@ -165,7 +165,10 @@ pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
         id: id_of(m),
         user,
         color: color_of(m),
-        badges: Vec::new(),
+        // the server reads the owner / moderator / verified / member roles off the message and sends
+        // them under the site's own names (`badges: [{name, version}]`); the member's picture address
+        // is not followed: a letter, like every youtube badge here
+        badges: badges_from(m.get("badges")),
         reply_to: None,
         note,
         extra: Extra {

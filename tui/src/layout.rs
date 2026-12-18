@@ -1782,6 +1782,17 @@ mod wrap_tests {
     }
 
     #[test]
+    fn a_youtube_line_wears_its_role_badges_as_letters() {
+        let mut m = msg("hi");
+        m.user = "bob".into();
+        m.platform = heatsync_core::Platform::Youtube;
+        m.badges = heatsync_core::proto::badges_from(Some(&serde_json::json!(
+            [{"name":"moderator","version":"1"},{"name":"member","version":"1"},{"name":"verified","version":"1"}]
+        )));
+        assert_eq!(flat_row(&m, None, &[]), "Mm\u{2713} bob: hi");
+    }
+
+    #[test]
     fn a_line_you_just_sent_wears_its_mark_until_the_echo_replaces_it() {
         use heatsync_core::SendMark;
         let mut m = msg("hello");
