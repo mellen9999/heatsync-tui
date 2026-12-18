@@ -314,12 +314,18 @@ mod tests {
 
     #[test]
     fn an_emote_you_do_not_have_reacts_with_nothing() {
-        let f = Fake::new(vec![ok(json!({"emotes": [{"custom_name": "Pog"}]}))]);
+        // one list answer a try: the second try asks again, and both are waited for. the old shape
+        // counted the asks while the second one was still on its thread (red on linux, 1 in ~4 runs)
+        let list = || ok(json!({"emotes": [{"custom_name": "Pog"}]}));
+        let f = Fake::new(vec![list(), list()]);
         let mut a = on_a_post(&f, true);
         react(&mut a, "k3x9".into(), "Pog".into());
         assert_eq!(said(&mut a), trf("feedact.no_emote", &[("emote", "Pog")]));
         react(&mut a, "k3x9".into(), "Gone".into());
-        assert_eq!(seen(&f).len(), 1, "only the list was asked");
+        assert_eq!(said(&mut a), trf("feedact.no_emote", &[("emote", "Gone")]));
+        let s = seen(&f);
+        assert_eq!(s.len(), 2, "the list, once a try, and nothing else");
+        assert!(s.iter().all(|r| r.0 == "GET" && r.1 == "/api/cli/emotes"));
     }
 
     #[test]
