@@ -1688,7 +1688,8 @@ pub fn segments_fold(content: &str, set: &EmoteSet, refs: &EmoteSet, fold: bool)
                 Read::Emote(r)
             } else if let Some(r) = glued(w, &look) {
                 Read::Glued(r)
-            } else if crate::only::emoji_run(w).is_some() {
+            } else if crate::only::emoji_run(w).is_some() || crate::only::emoji_overlay(w).is_some()
+            {
                 Read::Emoji
             } else {
                 Read::Text
@@ -1723,8 +1724,13 @@ pub fn segments_fold(content: &str, set: &EmoteSet, refs: &EmoteSet, fold: bool)
             // a bound modifier changed its emote: it is not on the line
             Read::Mod(..) if to[i].is_some() => continue,
             Read::Mod(_, Some(r)) | Read::Emote(r) | Read::Glued(r) => r,
-            Read::Mod(_, None) | Read::Emoji | Read::Text => {
+            Read::Mod(_, None) | Read::Text => {
                 push_text(&mut text, word);
+                continue;
+            }
+            // an emoji with a 0 glued after it is drawn as the emoji (the overlay marker is not a word)
+            Read::Emoji => {
+                push_text(&mut text, crate::only::emoji_overlay(word).unwrap_or(word));
                 continue;
             }
         };
@@ -2831,6 +2837,20 @@ mod tests {
             ("GAMBA z!w! KEKW", "GAMBA KEKW[w]"),
             ("z!", "'z!'"),
         ]);
+    }
+
+    #[test]
+    fn an_emoji_with_a_zero_after_it_is_drawn_as_the_emoji() {
+        // alone, or after a word: the emoji inline as a base, without the 0
+        assert_eq!(show("\u{1F310}0"), "'\u{1F310}'");
+        assert_eq!(show("hello \u{1F310}0"), "'hello \u{1F310}'");
+        // a keycap, a digit and two emoji before the 0 are what was typed
+        assert_eq!(
+            show("\u{1F525} 0\u{FE0F}\u{20E3}"),
+            "'\u{1F525} 0\u{FE0F}\u{20E3}'"
+        );
+        assert_eq!(show("\u{1F310}\u{1F525}0"), "'\u{1F310}\u{1F525}0'");
+        assert_eq!(show("10"), "'10'");
     }
 
     #[test]

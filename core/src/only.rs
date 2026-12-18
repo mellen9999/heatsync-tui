@@ -125,10 +125,38 @@ pub(crate) fn emoji_run(word: &str) -> Option<usize> {
     (n > 0).then_some(n)
 }
 
+/// the emoji of a word that is one emoji with a `0` glued after it (`🌐0`): the overlay marker the site
+/// reads. the row draws the emoji without its 0. a keycap (`0️⃣`), a digit and a word of two emoji are not it.
+pub(crate) fn emoji_overlay(word: &str) -> Option<&str> {
+    let base = word.strip_suffix('0')?;
+    (emoji_run(base)? == 1).then_some(base)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use Kind::*;
+
+    #[test]
+    fn one_emoji_and_a_glued_zero_is_the_overlay_marker_and_nothing_else_is() {
+        assert_eq!(emoji_overlay("\u{1F310}0"), Some("\u{1F310}"));
+        assert_eq!(
+            emoji_overlay("\u{1F44D}\u{1F3FD}0"),
+            Some("\u{1F44D}\u{1F3FD}")
+        );
+        for w in [
+            "\u{1F310}",
+            "0",
+            "10",
+            "0\u{FE0F}\u{20E3}",
+            "\u{1F310}\u{1F525}0",
+            "\u{1F310}00",
+            "Kappa0",
+            "",
+        ] {
+            assert_eq!(emoji_overlay(w), None, "{w:?}");
+        }
+    }
 
     #[test]
     fn five_pictures_are_big_and_six_are_a_wall() {

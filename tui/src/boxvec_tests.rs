@@ -25,11 +25,13 @@ enum Mine {
 
 fn mine(id: &str) -> Mine {
     match id {
-        "held-overlay-tab" | "tab-through-zero-name" | "keycap-not-overlay" => Mine::Run,
+        "held-overlay-tab"
+        | "tab-through-zero-name"
+        | "keycap-not-overlay"
+        | "lone-emoji-overlay" => Mine::Run,
         "emoji-overlay-stack" => Mine::Gap(
             "a row of text cells draws `🔥 🌐0` as typed: an emoji with a 0 after it is not stacked",
         ),
-        "lone-emoji-overlay" => Mine::Gap("the row keeps the 0 after a lone emoji: `🌐0` shows as typed"),
         "catalog-only-base" => Mine::Gap(
             "tab asks heatsync's emote search for `name0`, never for its base `name`, so the base is no pick and the 0 stacks on nothing",
         ),
@@ -258,7 +260,7 @@ fn every_box_case_comes_out_as_the_site_says_or_is_a_gap_that_still_is_one() {
     }
     assert_eq!(
         (ran, gaps, nas),
-        (3, 3, 5),
+        (4, 2, 5),
         "a case was added or moved: say what the terminal does with it"
     );
 }
