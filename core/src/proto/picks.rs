@@ -127,8 +127,10 @@ fn heatsync_url(url: &str) -> Option<String> {
         .then(|| url.to_string())
 }
 
-/// an address on a host emote pictures are served from.
-fn emote_host(url: &str) -> bool {
+/// an address on a host emote pictures are served from: the three emote services, heatsync's own
+/// hosts (uploads and the mirror), twitch's and kick's. a picture is only ever fetched from one of
+/// them, whoever's frame or set names it.
+pub(crate) fn emote_host(url: &str) -> bool {
     if url.len() > 512 {
         return false;
     }

@@ -1581,8 +1581,8 @@ mod tests {
         assert!(!has(&a, 0, "catJAM") && !has(&a, 1, "catJAM"));
         // their set lands with the look batch: the line already on screen gets it, only for that sender
         let held = heatsync_core::senderset::parse(
-            &serde_json::json!([{"custom_name": "catJAM", "url": "https://cdn.hs/c.webp"},
-                {"custom_name": "Unused", "url": "https://cdn.hs/n.webp"}]),
+            &serde_json::json!([{"custom_name": "catJAM", "url": "https://cdn.heatsync.org/c.webp"},
+                {"custom_name": "Unused", "url": "https://cdn.heatsync.org/n.webp"}]),
             0,
         );
         a.paints.land_for_test(

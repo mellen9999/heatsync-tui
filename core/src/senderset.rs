@@ -83,6 +83,11 @@ pub fn parse(rows: &Value, now_ms: u64) -> Vec<Held> {
             .get("zero_width")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        // the same host rule as a sender's picks: a set row naming any other host is never fetched,
+        // or every terminal that sees the sender's line would send its address to that host
+        if !crate::proto::emote_host(url) {
+            continue;
+        }
         let Some(emote) = msg_ref(name, url, &provider(source, url), zw) else {
             continue;
         };
@@ -133,7 +138,7 @@ mod tests {
     const NOW: u64 = 1_800_000_000_000;
 
     fn row(name: &str, extra: Value) -> Value {
-        let mut r = json!({"custom_name": name, "url": format!("https://cdn.hs/{name}.webp"), "source": "upload"});
+        let mut r = json!({"custom_name": name, "url": format!("https://cdn.heatsync.org/{name}.webp"), "source": "upload"});
         r.as_object_mut()
             .unwrap()
             .extend(extra.as_object().unwrap().clone());
@@ -147,15 +152,43 @@ mod tests {
             {"name": "Hidden", "custom_name": "Hidden", "cw": "gore"},
             row("Flagged", json!({"cw": "nsfw"})),
             {"custom_name": "NoUrl"},
-            {"url": "https://cdn.hs/x.webp"},
+            {"url": "https://cdn.heatsync.org/x.webp"},
             row("bad name", json!({})),
             row("Plain", json!({"url": "http://insecure.example/p.webp"})),
+            row("Odd", json!({"url": "https://x.example/a.webp"})),
         ]);
         let held = parse(&rows, NOW);
         assert_eq!(held.len(), 1);
         assert_eq!(held[0].emote.name, "catJAM");
         assert!(held[0].emote.zero_width);
         assert_eq!(held[0].emote.provider, "upload");
+    }
+
+    #[test]
+    fn a_row_on_a_host_that_serves_no_emotes_is_dropped_and_the_known_hosts_are_kept() {
+        let at = |url: &str| parse(&json!([{"custom_name": "A", "url": url}]), NOW).len();
+        for ok in [
+            "https://cdn.7tv.app/emote/1/4x.webp",
+            "https://cdn.betterttv.net/emote/1/3x.webp",
+            "https://cdn.frankerfacez.com/emote/1/4",
+            "https://cdn.heatsync.org/e/a.webp",
+            "https://heatsync.org/e/a.webp",
+            "https://static-cdn.jtvnw.net/emoticons/v2/1/static/dark/3.0",
+            "https://files.kick.com/emotes/1/fullsize",
+        ] {
+            assert_eq!(at(ok), 1, "{ok}");
+        }
+        for bad in [
+            "https://tracker.example/pixel.webp",
+            "https://cdn.7tv.app.evil.example/a.webp",
+            "https://evil.example/cdn.7tv.app/a.webp",
+            "https://noththeheatsync.org/a.webp",
+            "https://user@cdn.7tv.app/a.webp",
+            "https://cdn.7tv.app:8443/a.webp",
+            "http://cdn.7tv.app/a.webp",
+        ] {
+            assert_eq!(at(bad), 0, "{bad}");
+        }
     }
 
     #[test]
@@ -167,15 +200,18 @@ mod tests {
         assert_eq!(p("https://cdn.7tv.app/emote/1/4x.webp", "upload"), "7tv");
         assert_eq!(p("https://cdn.betterttv.net/emote/1/3x", ""), "bttv");
         assert_eq!(p("https://cdn.frankerfacez.com/emote/1/4", ""), "ffz");
-        assert_eq!(p("https://x.example/a.webp", "extension"), "heatsync");
-        assert_eq!(p("https://x.example/a.webp", ""), "heatsync");
+        assert_eq!(
+            p("https://cdn.heatsync.org/a.webp", "extension"),
+            "heatsync"
+        );
+        assert_eq!(p("https://cdn.heatsync.org/a.webp", ""), "heatsync");
     }
 
     #[test]
     fn a_name_the_live_inventory_holds_is_not_shadowed_and_the_set_is_bounded() {
         let rows = json!([
-            {"custom_name": "Pog", "url": "https://cdn.hs/live.webp"},
-            {"custom_name": "Pog", "url": "https://cdn.hs/old.webp", "until": NOW},
+            {"custom_name": "Pog", "url": "https://cdn.heatsync.org/live.webp"},
+            {"custom_name": "Pog", "url": "https://cdn.heatsync.org/old.webp", "until": NOW},
         ]);
         let held = parse(&rows, NOW);
         assert_eq!(held.len(), 1);

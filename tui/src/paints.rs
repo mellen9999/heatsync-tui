@@ -485,10 +485,10 @@ mod tests {
     #[test]
     fn the_flame_batch_answer_also_yields_each_senders_set_by_sender_id() {
         let answer = json!({"sets": {
-            "twitch:1": [{"custom_name": "catJAM", "url": "https://cdn.hs/c.webp", "source": "upload"}],
+            "twitch:1": [{"custom_name": "catJAM", "url": "https://cdn.heatsync.org/c.webp", "source": "upload"}],
             "kick:2": [{"custom_name": "Hidden", "cw": "gore"}],
             "ytc:UClFe5TPbW1MVrOPpbNHTDoQ": [],
-            "twitch:9": [{"custom_name": "Unasked", "url": "https://cdn.hs/u.webp"}]}});
+            "twitch:9": [{"custom_name": "Unasked", "url": "https://cdn.heatsync.org/u.webp"}]}});
         let got = sets_of(
             &answer,
             &ids(&[
@@ -511,7 +511,7 @@ mod tests {
 
     fn one(name: &str) -> Vec<Held> {
         senderset::parse(
-            &json!([{"custom_name": name, "url": format!("https://cdn.hs/{name}.webp")}]),
+            &json!([{"custom_name": name, "url": format!("https://cdn.heatsync.org/{name}.webp")}]),
             0,
         )
     }

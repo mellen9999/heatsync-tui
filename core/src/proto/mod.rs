@@ -29,6 +29,7 @@ pub use out::{
     ack_channels, authenticate, feed_join, feed_leave, heartbeat, join, part, part_video, resume,
     send_kick, send_youtube, tab_pull,
 };
+pub(crate) use picks::emote_host;
 use picks::{broadcast_event, refs_event};
 use serde_json::Value;
 pub(crate) use social::special_chat;
