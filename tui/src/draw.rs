@@ -948,7 +948,7 @@ fn manage_name(ch: &Channel) -> String {
 
 fn heat_bar(heat: f64, width: usize) -> Line<'static> {
     let width = width.max(1);
-    let frac = (heat / heatsync_core::heat::MYTHIC).clamp(0.0, 1.0);
+    let frac = (heat / heatsync_core::heat::ERUPTING).clamp(0.0, 1.0);
     let filled = (frac * width as f64).round() as usize;
     let hue = palette::heat_fill(Tier::of(heat));
     Line::from(vec![
