@@ -2,6 +2,235 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.10 - 2026-12-18
+
+### chat
+
+- the message cursor's action words are bold in the action's colour
+- copy is green
+- mute, block, whisper, time out and ban the sender of a line from the v cursor and the user card
+- a settings save on a busy disk no longer freezes the app
+- the message box's vi keys
+- holiday emotes first fetches the season's own picture of a name
+- a cheer is drawn as twitch's art
+- on windows the line times are in local time
+- the typed line stays put when a reply shows after it
+- closing the terminal window ends the app by itself, not by abort
+- an idle screen writes nothing
+- if no thread can be had for the writer, the save is written in place
+- the windows build compiles again
+- the /emote help line names what the command does now
+- NO_COLOR, --color <when> and a color setting
+- the unknown-command line teaches //word, and /help lists the rule
+- every stream event has its switch
+- the flame draws on a kick or youtube chatter who uses heatsync
+- five more twitch notices draw as their event, and a kick ban or timeout names the moderator
+- a twitch chatter's heat draws as a bar before their name
+- a link's title can draw under its line
+- v p hides one chatter's name paint on this machine, v p again shows it
+- the stream-event switches are the shared hermesEvents ones
+- /color and /clip, and status says when a login predates the mod panel
+- a panic after the terminal is gone no longer aborts, and a closed terminal's stderr is kept so a red run says why
+- a twitch or kick line sent through a heatsync login files its emote picks with it (emote_refs), off with share_emotes=off, never on youtube
+- kick's broadcaster, moderator, vip, og, founder, staff and sub gifter badges are pictures
+- /shrug, /tableflip and /unflip, and /me goes out right on every door
+- /cmd
+- --help shows the one-tab form
+- the panic hook cleans what it writes to the terminal
+- notes and your own commands can no longer be wiped by a size cap or a second app
+- a command name that repeats in the shared file keeps its first line, as the desktop app reads it
+- a person who left the public archive is told so, not that their log failed to load
+- / in a person's log searches everything they said
+- the colour map's five new ids
+- a first-run tour walks a new install through the keys
+- with no tab open the box shows what you type and its lists no longer crash the app
+- enter on a line opens its menu
+- W dms whoever said a line and @ puts their name in the box
+- ctrl+k searches the whole archive in the app, and enter on a line opens its room's log there
+- a /block made here is filed on the heatsync account
+- a chatter's first line this session wears a yellow edge
+- a removed line goes grey, not struck through
+- counts and a visual range in the message cursor
+- f puts a letter on every link and name on screen
+- /lclear (/lc) empties the tab on screen for you only
+- /clearsent forgets the lines up and down bring back
+- /set <setting> [value] changes a setting by its config name
+- /status says the tab's twitch channel in one line
+- i in the message cursor puts the line's words into the box
+- C in the message cursor copies the whole reply thread
+- Q on a chat line starts a feed post that quotes it
+- a hidden paint rides the account
+- f1 and ctrl+/ open the key list
+- live_sort setting puts the hottest streams first in o and top
+- /category browses what is live by category
+- a video link plays in mpv when mpv and yt-dlp are installed
+- /people finds heatsync profiles by name
+- /registry names a streamer's channels on the other platforms
+- a chat spike line links its moment page
+- /summary shows a tab's stream stats, the recap once it ends
+- /feedback opens heatsync's feedback board
+- chat_logs saves each channel's live chat to day files on this machine
+
+### emotes
+
+- :skull offers the emoji, in the `:` list and on tab
+- another heatsync user's fresh pick draws as the picture on their line, and an emote unblocked on another device stops being hidden here
+- /emotes is the list of what you can use here, with pins and recents
+- e in the message cursor opens a menu for the emotes on the line
+- /emote import <channel> takes a streamer's 7tv, bttv and ffz emotes into yours, and /emote undo takes it back
+- your sub and follower emotes join the offer in a twitch room
+- a pin made in the terminal reaches your heatsync account
+- your kick channels past the twentieth are asked, and a check that got no answer says so
+- a channel the server could not check is not called offline
+- a heatsync sender's emotes draw on their first line even when the server's cache lacked them
+- a sender's heatsync emote set is used only from hosts that serve emotes
+- the sender-set time gates saturate
+- the twitch login the sub-emote ask holds prints [REDACTED] for its token in a debug print
+- flagged emotes follow the viewer's own switches like the other apps
+- your saved emote sets in the terminal
+- the emote menu's action words wear the map's colours
+- the : list takes the account's order
+- a lone emoji with a 0 after it is drawn as the emoji
+- an emoji laid on an emoji is a stack
+- a name ending in 0 asks the search for the name without it
+- tab's emote search asks heatsync's own uploads too
+- the terminal saves and deletes emote sets
+- a picture that failed to load is asked for again the moment another picture loads
+- turning an adult emote category on asks "are you 18 or older?" first
+- * in the o list opens every live follow at once
+- a chat-only twitch login gets its sub emotes from the sets twitch names it
+- animate_emotes=off holds animated emotes on their first frame
+- show heatsync emotes and suggest your heatsync emotes are two switches
+- a room's 7tv emotes change the moment its editors change them, and the room says so
+- o on a heatsync emote opens its page on heatsync.org
+
+### feed
+
+- a feed post carries the emotes its words are
+- upvote, save, react and report a feed post from the terminal
+- /note and /delnote
+- P on a line in the v cursor pins it for the whole room, /unpin takes it down
+- a profile id for a note is an allowlist of letters, digits, underscore, dash and colon, 64 at most
+- a note fetch that lands after you typed /note or /delnote no longer puts the older note back
+- quote a post
+- /saved lists the posts you saved
+- a post that quotes another shows the quoted author and first line under it
+- follow the feed's tags from the terminal
+- opening a post's replies counts one click on it, once a minute
+- **bold** and *underlined* words in a post draw bold and underlined
+- L on a post copies the post's own page
+- replies and mentions that came while the app was closed are said at start
+- your own post can be edited and deleted
+- /pinned lists the posts heatsync's admins pinned
+- hide anonymous posts is a switch
+- /feed hot, new, following or #tag shows that view of the feed
+- /feed mine lists your own posts
+- /feed search finds the posts that say some words
+- /feed @name lists the posts that mention a person
+
+### dms and whispers
+
+- a dm sent from the site's dm page shows live, a deleted dm is struck, and a dm sent again after a failure is stored once
+- enter on a mention goes to its line in the room, not just the room
+- the whispers tab can be read back past the newest 8 conversations and 15 lines each
+- a group dm is the group's and your own dm from the site draws
+- U on the whispers tab marks every whisper read, on the person's other devices too
+- a dm thread you read here is read on your other devices
+- a dm being typed shows as typing to the other side
+- the whispers tab says who is typing to you
+- r on your own whisper or dm answers the person it went to in every language
+- w on the whispers tab lists your conversations and enter opens one
+- your own dm can be deleted
+- /group starts a group dm and sends to one
+- a dm or whisper can show as a row in the chat on screen
+
+### mod
+
+- a reason typed after /ban or /timeout is sent
+- ban, unban, timeout and delete work in a kick room
+- chat modes from the box
+- /shield, /warn, /announce and /shoutout (/so) from the box
+- /vip, /unvip, /mod and /unmod from the box
+- polls and predictions from the box
+- /blocked, /unbanrequests, /chatters list screens and /automod
+- /held, the messages automod is holding, allow or deny
+- /modtools, one list of every mod tool (key M), shield and automod live
+- a kick-only login says kick's mod tools need the heatsync login
+- the mod panel's refusal says to log in again and tick moderate
+- a timeout or ban shows in the message box with the time left
+- enter on a mod tools row never changes anything at once
+- /resolveprediction names the outcome and the room before it pays out
+- the held list keeps the cursor on the same message when another mod settles a row above it, when a hold lands under a typed filter, and on a refresh
+- the held list keeps its newest 500 messages and works out what shows once per draw
+- everything the panel shows from outside goes through the app's sanitiser
+- a ban, timeout, unban or delete says the room and the platform it ran on
+- the panel starts no second call while one is out
+- a twitch timeout or ban locks your box only when it names your twitch login
+- a timeout a mod lifted early no longer holds your sends to the old end time
+- P asks before it pins for the whole room
+- /pin and /unpin in a mentions, feed, whispers or modlog tab are refused and send nothing
+- / on the mod log tab narrows by word and action like the site's filter
+- kick not answering says so
+- a removal the relay replays from over two minutes back is struck through and no new row
+- a timeout of you the relay replays runs from when it was given
+- a ban of you is said for an hour from when it was given, then the box is quiet
+- delete, time out and ban on youtube
+- /nuke <term> [seconds] deletes the recent lines that say it
+- /banreason keeps quick ban reasons; a ban asks with them and a digit picks one
+
+### tabs and settings
+
+- a channel going live rings
+- the user card's copy name and copy link are bold in the copy colour, as the message cursor's actions are
+- tabs can follow the heatsync account
+- the flame, the first-message tag and the platform bar each have a switch
+- the tab number and the letter badges follow the heatsync account
+- case-insensitive emotes and the timeout fold each have a switch, and a live timeout finally folds
+- the timestamp can count seconds
+- /alert lists your word alerts
+- h on a person's card reads everything they have said from the archive, newest first, a page at a time
+- /importsettings reads the extension's or the site's settings file and /exportsettings writes one both can read
+- /importsettings reads its file off the screen's thread with the size cap on the read itself, and in the demo it says nothing was saved
+- the title flash follows the account's mentionTitleFlash
+- tabs you open or close here go to your account's list
+- /alert add, pause, resume and del
+- the tab bar's place follows the account's tabPosition
+- the filter rules are one list with the account's chatFilterRules
+- the usage line is short enough to sit beside a draft on an 80 column row in every language
+- r on a card reports the person to heatsync's moderators
+- a rule deleted on the account stays deleted at every terminal start
+- the routes, paths and pace for telling the account what the terminal did
+- /alert try <word> | <a line> says whether an alert would catch that line, before you add it
+- a live channel's tab wears a ●
+- /rule notify <number> on|off makes a highlight rule ping
+- a switch for the tab light on stream events
+- /importsettings takes a chatterino, ffz, bttv or 7tv file's highlights and hidden words as rules
+- R puts every setting back to its default, after a yes
+- s opens the person's chat stats page
+- C clips the room from a user card
+- community mutes hide people many others muted in that channel
+- /subscribe opens the streamer's subscribe page
+- /only shows one platform's lines in a merged tab
+
+### kick and youtube
+
+- lines a room said while the connection was down come back when it does
+- a line to a youtube tab sends with a heatsync login
+- a youtube chatter's role badges draw
+- a refused kick line says why
+- a verified kick chatter shows the verified tick
+- a kick room's missed lines come back after a socket drop
+- a kick room's last day of subs, gifts and kicks lines is there when you open the tab
+- a line the relay resent after a drop is history, it never rings
+- a refused line is read by the shared case list
+- a refusal that says how long to wait is told with the number
+
+### login
+
+- a login the server ended is dropped and said so, not retried forever
+- a server's own error words can no longer read as a dead login
+- a login made before the newest approve wording says the server's own sentence on every route that asks again, never logs out, never retries
+
 ## 0.20.9 - 2026-12-17
 
 ### emotes
