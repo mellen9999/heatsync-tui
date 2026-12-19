@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: HeatSync.TUI
-PackageVersion: 0.20.9
+PackageVersion: 0.20.10
 PackageLocale: en-US
 Publisher: heatsync
 PublisherUrl: https://heatsync.org/
@@ -26,6 +26,6 @@ Tags:
 - tui
 - twitch
 - youtube
-ReleaseNotesUrl: https://github.com/mellen9999/heatsync-tui/releases/tag/v0.20.9
+ReleaseNotesUrl: https://github.com/mellen9999/heatsync-tui/releases/tag/v0.20.10
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0
