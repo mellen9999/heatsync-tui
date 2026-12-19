@@ -120,7 +120,10 @@ pr() {
   me=$(gh api user --jq .login) || fail "gh isn't logged in: gh auth login"
   fork="$me/winget-pkgs"
   gh repo view "$fork" >/dev/null 2>&1 || gh repo fork "$up" --clone=false >/dev/null || fail "can't fork $up"
-  gh repo sync "$fork" --branch master >/dev/null || fail "can't bring $fork up to date with $up"
+  # a sync that would carry winget's own workflow changes needs the token's workflow scope, which this never asks
+  # for: the branch then starts from the fork's master as it is, and the pull request still holds only these files
+  gh repo sync "$fork" --branch master >/dev/null ||
+    echo "couldn't bring $fork up to date with $up: building on its master as it is" >&2
   pub=${id%%.*}
   name=${id#*.}
   path="manifests/$(printf %s "$pub" | cut -c1 | tr '[:upper:]' '[:lower:]')/$pub/$name"
