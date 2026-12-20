@@ -44,11 +44,16 @@ fn who_and_room(app: &App, d: &Delete) -> Option<(String, String)> {
             .iter()
             .find(|m| m.platform == d.platform && m.id.as_deref() == Some(id.as_str()))
             .map(|m| m.user.clone()),
+        Target::Author(id) => c
+            .messages
+            .iter()
+            .find(|m| m.platform == d.platform && m.uid.as_deref() == Some(id.as_str()))
+            .map(|m| m.user.clone()),
         _ => None,
     };
     let who = |c: &heatsync_core::Channel| match &d.target {
         Target::User(u) => u.clone(),
-        Target::Msg(_) => held(c).unwrap_or_default(),
+        Target::Msg(_) | Target::Author(_) => held(c).unwrap_or_default(),
         Target::All => String::new(),
     };
     if !d.channel.is_empty() {
@@ -86,7 +91,7 @@ pub(crate) fn record(app: &mut App, d: &Delete) {
         Target::All => Kind::Clear,
         Target::Msg(_) => Kind::Delete,
         Target::User(_) if d.secs.is_some() => Kind::Timeout,
-        Target::User(_) => Kind::Ban,
+        Target::User(_) | Target::Author(_) => Kind::Ban,
     };
     let act = Act {
         at: crate::clock::now_secs() as i64,

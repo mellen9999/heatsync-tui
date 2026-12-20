@@ -111,6 +111,9 @@ pub enum Target {
     Msg(String),
     /// every line from one user (login or display name, case-insensitive).
     User(String),
+    /// every line from one author by their paint-space id (`yt_<UC id>`): a youtube ban names the person
+    /// by channel id, not by a name a line could be matched on.
+    Author(String),
     /// the whole channel.
     All,
 }

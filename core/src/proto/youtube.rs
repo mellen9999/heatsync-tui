@@ -140,7 +140,8 @@ pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
         } else {
             Switch::YtMembership
         }),
-        "giftpurchase" => Some(Switch::YtGifts),
+        "giftpurchase" | "gift" => Some(Switch::YtGifts),
+        "poll" => Some(Switch::Poll),
         _ => None,
     };
     let note = match kind {
@@ -182,6 +183,24 @@ pub(super) fn yt_line(m: &Value, video: &str) -> Option<ChatLine> {
                 } else {
                     what
                 },
+            })
+        }
+        // a jewel gift or a giving donation ("x sent Treat", "x donated $5.00 to <nonprofit>"), a poll
+        // ("poll: <question> — a / b"), a room mode change ("Slow mode is on"): the server's whole line.
+        // an anonymous donation names no chatter, its "Anonymous" is a word in the line
+        "gift" | "poll" | "mode" => {
+            let sys = field(m, "systemMsg");
+            if sys.is_empty() {
+                return None;
+            }
+            let what = split_headline(&mut user, &sys);
+            Some(Note {
+                kind: match kind {
+                    "gift" => NoteKind::Gift,
+                    "mode" => NoteKind::Mode,
+                    _ => NoteKind::Notice,
+                },
+                what,
             })
         }
         _ => None,

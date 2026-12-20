@@ -1356,6 +1356,96 @@ fn youtube_delete_batches_message_ids() {
     }
 }
 
+// a youtube ban frame names the person by channel id (`authorChannelIds`), not a line: every line that author said in
+// that room is struck, a bystander's and another room's are not
+#[test]
+fn a_youtube_ban_strikes_every_line_of_the_banned_author_in_that_room() {
+    let lines = |video: &str| -> Vec<ChatLine> {
+        let raw = format!(
+            r#"{{"type":"youtube:chat","videoId":"{video}","channelId":"c-{video}","messages":[
+            {{"id":"m1","user":"troll","text":"one","authorChannelId":"UCtrolltrolltrolltrolltr"}},
+            {{"id":"m2","user":"fan","text":"two","authorChannelId":"UCfanfanfanfanfanfanfanf"}},
+            {{"id":"m3","user":"troll","text":"three","authorChannelId":"UCtrolltrolltrolltrolltr"}}]}}"#
+        );
+        let Event::Batch(es) = parse(&raw) else {
+            panic!("a batch")
+        };
+        es.into_iter()
+            .map(|e| match e {
+                Event::Chat(l) => l,
+                e => panic!("{e:?}"),
+            })
+            .collect()
+    };
+    let held = |l: ChatLine| crate::Message {
+        platform: Platform::Youtube,
+        user: l.user,
+        text: l.content,
+        color: None,
+        badges: Vec::new(),
+        id: l.id,
+        gone: None,
+        reply_to: None,
+        note: None,
+        extra: crate::Extra {
+            channel: l.channel,
+            ..Default::default()
+        },
+        emotes: None,
+        tags: Vec::new(),
+        heat: 0.0,
+        uid: l.uid,
+    };
+    let mut room = crate::Channel::new("c-v1", Platform::Youtube, 16);
+    for l in lines("v1") {
+        room.record(held(l), 1);
+    }
+    let mut other = crate::Channel::new("c-v2", Platform::Youtube, 16);
+    for l in lines("v2") {
+        other.record(held(l), 1);
+    }
+    let Event::Batch(es) = parse(
+        r#"{"type":"youtube:delete","videoId":"v1","messageIds":[],"authorChannelIds":["UCtrolltrolltrolltrolltr"],"channelId":"c-v1"}"#,
+    ) else {
+        panic!("a batch")
+    };
+    assert_eq!(es.len(), 1);
+    let Event::Delete { del, .. } = &es[0] else {
+        panic!("a delete")
+    };
+    assert_eq!(
+        del.target,
+        Target::Author("yt_UCtrolltrolltrolltrolltr".into())
+    );
+    assert_eq!(
+        (del.label.as_str(), del.channel.as_str()),
+        ("banned", "c-v1")
+    );
+    assert_eq!(room.apply(del), 2);
+    let gone = |c: &crate::Channel| {
+        c.messages
+            .iter()
+            .map(|m| m.gone.is_some())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(gone(&room), [true, false, true]);
+    assert_eq!(
+        gone(&other),
+        [false, false, false],
+        "another room keeps its lines"
+    );
+    // a hostile list is bounded and a junk id is no target
+    let many: Vec<String> = (0..80).map(|i| format!("\"UC{i:022}\"")).collect();
+    let big = format!(
+        r#"{{"type":"youtube:delete","videoId":"v1","authorChannelIds":[{},"bad id"]}}"#,
+        many.join(",")
+    );
+    let Event::Batch(es) = parse(&big) else {
+        panic!("a batch")
+    };
+    assert_eq!(es.len(), 50);
+}
+
 #[test]
 fn kick_and_youtube_lines_carry_their_ids() {
     let raw = r##"{"type":"kick-chat-message","data":{
@@ -2447,7 +2537,10 @@ fn each_youtube_event_names_its_switch_and_a_plain_line_or_a_redeemed_gift_names
         {"type":"membership","user":"f","text":"","systemMsg":"f: 2 years"},
         {"type":"membership","user":"g","text":""},
         {"type":"giftpurchase","user":"h","text":"","systemMsg":"h gifted 5 memberships"},
-        {"type":"giftredemption","user":"i","text":"","systemMsg":"i was gifted a membership"}]}"##;
+        {"type":"giftredemption","user":"i","text":"","systemMsg":"i was gifted a membership"},
+        {"type":"gift","user":"j","text":"","systemMsg":"j sent Treat"},
+        {"type":"poll","user":"","text":"","systemMsg":"poll: tacos or pizza? — tacos / pizza"},
+        {"type":"mode","user":"","text":"","systemMsg":"Slow mode is on"}]}"##;
     let Event::Batch(lines) = parse(raw) else {
         panic!("a batch");
     };
@@ -2470,7 +2563,86 @@ fn each_youtube_event_names_its_switch_and_a_plain_line_or_a_redeemed_gift_names
             Some(Switch::YtMembership),
             Some(Switch::YtGifts),
             None,
+            Some(Switch::YtGifts),
+            Some(Switch::Poll),
+            None,
         ]
+    );
+}
+
+#[test]
+fn a_youtube_poll_and_a_room_mode_change_are_notes_with_their_own_words() {
+    let raw = r##"{"type":"youtube:chat","videoId":"v","messages":[
+        {"id":"poll-1","type":"poll","user":"","text":"","systemMsg":"poll: tacos or pizza? — tacos / pizza"},
+        {"id":"m","type":"mode","user":"","text":"","systemMsg":"Slow mode is on — Viewers can post every 30 seconds"},
+        {"id":"x","type":"mode","user":"","text":""}]}"##;
+    let Event::Batch(es) = parse(raw) else {
+        panic!("a batch")
+    };
+    let rows: Vec<(String, NoteKind, String)> = es
+        .into_iter()
+        .map(|e| match e {
+            Event::Chat(l) => {
+                let n = l.note.expect("a note");
+                (l.user, n.kind, n.what)
+            }
+            e => panic!("{e:?}"),
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                String::new(),
+                NoteKind::Notice,
+                "poll: tacos or pizza? — tacos / pizza".into()
+            ),
+            (
+                String::new(),
+                NoteKind::Mode,
+                "Slow mode is on — Viewers can post every 30 seconds".into()
+            ),
+        ],
+        "a mode change with no words draws no row"
+    );
+}
+
+#[test]
+fn a_youtube_jewel_gift_and_a_giving_donation_are_gift_notes_even_with_no_name() {
+    let raw = r##"{"type":"youtube:chat","videoId":"v","messages":[
+        {"id":"a","type":"gift","user":"zed","text":"","systemMsg":"zed sent Treat"},
+        {"id":"b","type":"gift","user":"amy","text":"","systemMsg":"amy donated $5.00 to Chain of Hope Kc"},
+        {"id":"c","type":"gift","user":"","text":"","systemMsg":"Anonymous donated $50.00 to Chain of Hope Kc"},
+        {"id":"d","type":"gift","user":"nobody","text":""}]}"##;
+    let Event::Batch(es) = parse(raw) else {
+        panic!("a batch")
+    };
+    let rows: Vec<(String, NoteKind, String)> = es
+        .into_iter()
+        .map(|e| match e {
+            Event::Chat(l) => {
+                let n = l.note.expect("a note");
+                (l.user, n.kind, n.what)
+            }
+            e => panic!("{e:?}"),
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("zed".into(), NoteKind::Gift, "sent Treat".into()),
+            (
+                "amy".into(),
+                NoteKind::Gift,
+                "donated $5.00 to Chain of Hope Kc".into()
+            ),
+            (
+                String::new(),
+                NoteKind::Gift,
+                "Anonymous donated $50.00 to Chain of Hope Kc".into()
+            ),
+        ],
+        "a gift with no words draws no row"
     );
 }
 

@@ -1,6 +1,6 @@
 //! moderation frames: deleted lines, clears, bans and timeouts on every platform.
 
-use super::line::{field, fmt_secs, wire_secs};
+use super::line::{field, fmt_secs, paint_id, wire_secs};
 use super::notes::note_line;
 use super::youtube::yt_key;
 use super::{ChatLine, Delete, Event, Target};
@@ -167,26 +167,39 @@ fn removal(
     }
 }
 
-/// youtube delete frame: message ids only (no author handle we can match).
+/// youtube delete frame: lines by message id, and every line of a banned author (`authorChannelIds`, the
+/// channel ids youtube names; a line holds the same id as its `yt_` paint id). a bounded list: a hostile
+/// frame cannot fan out into thousands of passes over the buffer.
 pub(super) fn youtube_delete_event(v: &Value) -> Event {
-    let ids: Vec<&str> = v
-        .get("messageIds")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
-    let dels: Vec<Event> = ids
+    const MAX_AUTHORS: usize = 50;
+    let strs = |k: &str| -> Vec<&str> {
+        v.get(k)
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default()
+    };
+    let channel = yt_key(v);
+    let del = |target: Target, label: &str| Event::Delete {
+        line: None,
+        del: Delete {
+            platform: Platform::Youtube,
+            channel: channel.clone(),
+            target,
+            label: label.into(),
+            secs: None,
+            at: 0,
+        },
+    };
+    let mut dels: Vec<Event> = strs("messageIds")
         .into_iter()
-        .map(|id| Event::Delete {
-            line: None,
-            del: Delete {
-                platform: Platform::Youtube,
-                channel: yt_key(v),
-                target: Target::Msg(id.to_string()),
-                label: tr("proto.deleted").into(),
-                secs: None,
-                at: 0,
-            },
-        })
+        .map(|id| del(Target::Msg(id.to_string()), tr("proto.deleted")))
         .collect();
+    dels.extend(
+        strs("authorChannelIds")
+            .into_iter()
+            .take(MAX_AUTHORS)
+            .filter_map(|c| paint_id("yt_", c))
+            .map(|who| del(Target::Author(who), tr("proto.banned"))),
+    );
     Event::Batch(dels)
 }

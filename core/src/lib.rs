@@ -1041,6 +1041,7 @@ impl Channel {
             let hit = match &d.target {
                 proto::Target::Msg(id) => m.id.as_deref() == Some(id.as_str()),
                 proto::Target::User(u) => !m.user.is_empty() && m.user.eq_ignore_ascii_case(u),
+                proto::Target::Author(id) => m.uid.as_deref() == Some(id.as_str()),
                 proto::Target::All => true,
             };
             if hit {
