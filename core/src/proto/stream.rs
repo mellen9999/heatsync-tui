@@ -317,6 +317,27 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
             String::new(),
         )
         .map(|l| held_by(l, Switch::Hype)),
+        // a twitch poll or prediction in a streamer's room: the server's whole line ("poll: <question> — a / b",
+        // like youtube's), one switch each
+        "stream:poll" | "stream:prediction" => note_line(
+            platform,
+            channel,
+            String::new(),
+            None,
+            NoteKind::Notice,
+            field(v, "message"),
+            String::new(),
+        )
+        .map(|l| {
+            held_by(
+                l,
+                if ty == "stream:poll" {
+                    Switch::Poll
+                } else {
+                    Switch::Pred
+                },
+            )
+        }),
         "moment:spike" => {
             let rate = v.get("rate").and_then(Value::as_f64)?;
             let base = v.get("baseline").and_then(Value::as_f64).unwrap_or(0.0);

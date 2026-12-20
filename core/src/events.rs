@@ -21,9 +21,9 @@ pub enum Switch {
     Sub,
     /// someone's channel point redeem.
     Redeem,
-    /// the prediction row under the heat bar.
+    /// the prediction row under the heat bar, and a connected twitch streamer's prediction notes (`stream:prediction`).
     Pred,
-    /// a poll (the terminal has no way to ask twitch for one, so no row is held yet).
+    /// a poll: youtube's, and a connected twitch streamer's (`stream:poll`).
     Poll,
     /// a youtube super chat.
     YtSuperchat,

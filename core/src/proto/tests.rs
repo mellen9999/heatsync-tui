@@ -2571,6 +2571,49 @@ fn each_youtube_event_names_its_switch_and_a_plain_line_or_a_redeemed_gift_names
 }
 
 #[test]
+fn a_twitch_poll_and_prediction_are_notes_in_the_streamers_room_each_with_its_switch() {
+    use crate::events::Switch;
+    let one = |raw: &str| match parse(raw) {
+        Event::Chat(l) => l,
+        e => panic!("{e:?}"),
+    };
+    let poll = one(
+        r##"{"type":"stream:poll","platform":"twitch","channel":"Alpha","phase":"begin","id":"p1","message":"poll: best pizza? — pepperoni / cheese"}"##,
+    );
+    assert_eq!(
+        (poll.platform, poll.channel.as_str()),
+        (Platform::Twitch, "Alpha")
+    );
+    let n = poll.note.expect("a note");
+    assert_eq!(
+        (n.kind, n.what.as_str()),
+        (NoteKind::Notice, "poll: best pizza? — pepperoni / cheese")
+    );
+    assert_eq!(poll.extra.event, Some(Switch::Poll));
+    let pred = one(
+        r##"{"type":"stream:prediction","platform":"twitch","channel":"alpha","phase":"end","id":"r1","message":"prediction result: win? — no won"}"##,
+    );
+    assert_eq!(
+        pred.note.expect("a note").what,
+        "prediction result: win? — no won"
+    );
+    assert_eq!(pred.extra.event, Some(Switch::Pred));
+}
+
+#[test]
+fn a_poll_frame_with_no_words_no_room_or_no_platform_draws_nothing() {
+    for raw in [
+        r##"{"type":"stream:poll","platform":"twitch","channel":"alpha","message":""}"##,
+        r##"{"type":"stream:poll","platform":"twitch","channel":"alpha"}"##,
+        r##"{"type":"stream:poll","platform":"twitch","channel":"","message":"poll: x"}"##,
+        r##"{"type":"stream:prediction","channel":"alpha","message":"prediction: x"}"##,
+        r##"{"type":"stream:prediction","platform":"myspace","channel":"alpha","message":"prediction: x"}"##,
+    ] {
+        assert!(matches!(parse(raw), Event::Ignore), "{raw}");
+    }
+}
+
+#[test]
 fn a_youtube_poll_and_a_room_mode_change_are_notes_with_their_own_words() {
     let raw = r##"{"type":"youtube:chat","videoId":"v","messages":[
         {"id":"poll-1","type":"poll","user":"","text":"","systemMsg":"poll: tacos or pizza? — tacos / pizza"},
