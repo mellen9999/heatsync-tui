@@ -501,6 +501,13 @@ pub fn search(
     limit: u32,
     cursor: Option<&str>,
 ) -> Option<ArchivePage> {
+    let url = search_url(q, channel, limit, cursor);
+    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+}
+
+/// the archive search's address: words, then the room and the page when given; never more rows than the
+/// server hands out.
+fn search_url(q: &str, channel: Option<&str>, limit: u32, cursor: Option<&str>) -> String {
     let limit = limit.clamp(1, ARCHIVE_MAX);
     let mut url = format!("{BASE}/api/archive/search?limit={limit}&q={}", urlencode(q));
     if let Some(c) = channel {
@@ -509,7 +516,7 @@ pub fn search(
     if let Some(c) = cursor {
         url.push_str(&format!("&cursor={}", urlencode(c)));
     }
-    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+    url
 }
 
 /// the site feed's latest `want` rows, oldest first — the feed tab's backlog.
@@ -611,10 +618,19 @@ pub const ARCHIVE_MAX: u32 = 100;
 
 /// a channel's log between two instants, oldest first.
 pub fn channel_log(channel: &str, from: &str, to: &str, limit: u32) -> Option<ArchivePage> {
-    let limit = limit.clamp(1, ARCHIVE_MAX);
-    let url =
-        format!("{BASE}/api/archive/channel/{channel}/messages?from={from}&to={to}&limit={limit}");
+    let url = channel_log_url(channel, from, to, limit);
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
+}
+
+/// a channel's log address. a typed name or date is one path piece or one value, whatever it holds.
+fn channel_log_url(channel: &str, from: &str, to: &str, limit: u32) -> String {
+    let limit = limit.clamp(1, ARCHIVE_MAX);
+    format!(
+        "{BASE}/api/archive/channel/{}/messages?from={}&to={}&limit={limit}",
+        urlencode(channel),
+        urlencode(from),
+        urlencode(to)
+    )
 }
 
 /// one room's log on one platform between two instants, oldest first, a page from `cursor` when given: what
@@ -626,6 +642,18 @@ pub fn room_log(
     to: &str,
     cursor: Option<&str>,
 ) -> Option<ArchivePage> {
+    let url = room_log_url(platform, room, from, to, cursor);
+    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+}
+
+/// one room's log address on one platform between two instants.
+fn room_log_url(
+    platform: Platform,
+    room: &str,
+    from: &str,
+    to: &str,
+    cursor: Option<&str>,
+) -> String {
     let mut url = format!(
         "{BASE}/api/archive/channel/{}/messages?platform={}&from={}&to={}&limit={ARCHIVE_MAX}",
         urlencode(&room.to_lowercase()),
@@ -636,7 +664,7 @@ pub fn room_log(
     if let Some(c) = cursor {
         url.push_str(&format!("&cursor={}", urlencode(c)));
     }
-    agent().get(&url).call().ok()?.body_mut().read_json().ok()
+    url
 }
 
 /// one person's whole history, every room, newest first, one page from `cursor` when given (the
@@ -647,6 +675,18 @@ pub fn user_log(
     cursor: Option<&str>,
     q: Option<&str>,
 ) -> Result<ArchivePage, LogWhy> {
+    let url = user_log_url(platform, name, cursor, q);
+    match agent().get(&url).call() {
+        Ok(mut r) => r.body_mut().read_json().map_err(|_| LogWhy::Failed),
+        // the person asked to be left out of the public archive
+        Err(ureq::Error::StatusCode(410)) => Err(LogWhy::Hidden),
+        Err(_) => Err(LogWhy::Failed),
+    }
+}
+
+/// one person's history address: a page from `cursor`, and a word to look for in everything they said (the
+/// archive's own deep search, its length cut).
+fn user_log_url(platform: Platform, name: &str, cursor: Option<&str>, q: Option<&str>) -> String {
     let mut url = format!(
         "{BASE}/api/archive/user/{}/{}/messages?limit={ARCHIVE_MAX}",
         platform_q(platform),
@@ -655,17 +695,11 @@ pub fn user_log(
     if let Some(c) = cursor {
         url.push_str(&format!("&cursor={}", urlencode(c)));
     }
-    // a word to look for in everything they said (the archive's own deep search, its length cut)
     if let Some(q) = q.filter(|q| !q.trim().is_empty()) {
         let q: String = q.trim().chars().take(200).collect();
         url.push_str(&format!("&q={}", urlencode(&q)));
     }
-    match agent().get(&url).call() {
-        Ok(mut r) => r.body_mut().read_json().map_err(|_| LogWhy::Failed),
-        // the person asked to be left out of the public archive
-        Err(ureq::Error::StatusCode(410)) => Err(LogWhy::Hidden),
-        Err(_) => Err(LogWhy::Failed),
-    }
+    url
 }
 
 /// why a person's log did not come.
@@ -1048,8 +1082,12 @@ impl HotPage {
     }
 }
 
+fn hot_path(limit: u32, hours: u32) -> String {
+    format!("/api/messages/hot?limit={limit}&hours={hours}")
+}
+
 pub fn hot(limit: u32, hours: u32) -> Option<HotPage> {
-    let url = format!("{BASE}/api/messages/hot?limit={limit}&hours={hours}");
+    let url = format!("{BASE}{}", hot_path(limit, hours));
     agent().get(&url).call().ok()?.body_mut().read_json().ok()
 }
 
@@ -1119,11 +1157,15 @@ pub fn pinned_posts() -> Option<Vec<(String, String, String)>> {
     Some(heatsync_core::social::pinned_rows(&v))
 }
 
+fn live_top_path(limit: u32, heat: bool) -> String {
+    let sort = if heat { "heat" } else { "viewers" };
+    format!("/api/live/top?limit={limit}&sort={sort}")
+}
+
 /// `/api/live/top` — the busiest live streams across twitch/kick/youtube: the most watched first, or with
 /// `heat` the hottest first.
 pub fn live_top(limit: u32, heat: bool) -> Option<Vec<LiveStream>> {
-    let sort = if heat { "heat" } else { "viewers" };
-    let url = format!("{BASE}/api/live/top?limit={limit}&sort={sort}");
+    let url = format!("{BASE}{}", live_top_path(limit, heat));
     let page: LivePage = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
     Some(page.streams)
 }
@@ -1792,5 +1834,52 @@ mod tests {
         let edge = MAX_IMAGE_BYTES as usize;
         assert_eq!(image_bytes(&serve(edge)).map(|b| b.len()), Some(edge));
         assert_eq!(image_bytes(&serve(edge + 10)), None);
+    }
+
+    #[test]
+    fn the_archive_addresses_hold_what_was_typed_to_its_own_piece_and_never_ask_for_more_than_the_server_gives(
+    ) {
+        // a name or a date typed with a slash, a query mark or a space stays one piece of one address
+        assert_eq!(
+            channel_log_url("a/../b?x=1 y", "2026-12-20T00:00:00Z", "2026-12-20T23:59:59Z", 9999),
+            format!(
+                "{BASE}/api/archive/channel/a%2F..%2Fb%3Fx%3D1%20y/messages?from=2026-12-20T00%3A00%3A00Z&to=2026-12-20T23%3A59%3A59Z&limit=100"
+            )
+        );
+        assert!(channel_log_url("x", "a", "b", 0).ends_with("&limit=1"));
+        assert_eq!(
+            search_url("two words & more", Some("Room"), 500, Some("c=1")),
+            format!("{BASE}/api/archive/search?limit=100&q=two%20words%20%26%20more&channel=Room&cursor=c%3D1")
+        );
+        assert_eq!(
+            search_url("x", None, 20, None),
+            format!("{BASE}/api/archive/search?limit=20&q=x")
+        );
+        assert_eq!(
+            room_log_url(Platform::Kick, "XQC", "f", "t", Some("a b")),
+            format!("{BASE}/api/archive/channel/xqc/messages?platform=kick&from=f&to=t&limit=100&cursor=a%20b")
+        );
+        assert_eq!(
+            user_log_url(Platform::Twitch, "A/B", None, None),
+            format!("{BASE}/api/archive/user/twitch/a%2Fb/messages?limit=100")
+        );
+        // a word to look for is trimmed and cut at 200; an empty one is left out
+        let long = format!("  {}  ", "w".repeat(300));
+        let u = user_log_url(Platform::Youtube, "n", Some("c"), Some(&long));
+        assert!(
+            u.ends_with(&format!("&cursor=c&q={}", "w".repeat(200))),
+            "{u}"
+        );
+        assert!(!user_log_url(Platform::Kick, "n", None, Some("   ")).contains("&q="));
+    }
+
+    #[test]
+    fn the_live_and_hot_lists_ask_for_the_sort_and_size_the_picker_wants() {
+        assert_eq!(
+            live_top_path(25, false),
+            "/api/live/top?limit=25&sort=viewers"
+        );
+        assert_eq!(live_top_path(10, true), "/api/live/top?limit=10&sort=heat");
+        assert_eq!(hot_path(5, 24), "/api/messages/hot?limit=5&hours=24");
     }
 }

@@ -288,6 +288,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_action_goes_to_the_cli_routes_the_server_has() {
+        assert_eq!(vote_path("k3x"), "/api/cli/messages/k3x/vote");
+        assert_eq!(react_path("k3x"), "/api/cli/messages/k3x/react");
+        assert_eq!(unreact_path("k3x", 42), "/api/cli/messages/k3x/react/42");
+        assert_eq!(bookmark_path("k3x"), "/api/cli/bookmarks/k3x");
+        assert_eq!(tag_follow_path("linux"), "/api/cli/tags/linux/follow");
+        assert_eq!(REPORT_PATH, "/api/cli/report");
+        assert_eq!(TAGS_PATH, "/api/cli/tags/following");
+        // the bodies: one vote the route knows, a reaction by its emote id
+        assert_eq!(vote_body(), json!({"vote_type": 1}));
+        assert_eq!(react_body(42), json!({"emote_id": 42}));
+        // a path is only ever built from an id the shape check let through
+        for id in ["k3x", "A_b-1"] {
+            assert!(post_id(id) && vote_path(id).starts_with("/api/cli/messages/"));
+        }
+    }
+
+    #[test]
     fn a_tag_is_read_the_way_the_site_saves_it() {
         let t = |s: &str| post_tags(s);
         assert_eq!(
