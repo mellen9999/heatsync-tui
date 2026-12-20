@@ -9,6 +9,10 @@ use crate::i18n::{tr, trf};
 use crate::{NoteKind, Pin, Platform};
 use serde_json::Value;
 
+/// the most characters of what a viewer typed with a redeem that a row carries (the site and the
+/// extension cut it there too).
+const REDEEM_INPUT_MAX: usize = 500;
+
 /// a pin object (`pin:set`'s `pin`, or `/api/pin`'s) → [`Pin`]; none without text.
 pub fn pin_from(p: &Value, platform: Platform) -> Option<Pin> {
     let user = {
@@ -272,7 +276,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
         "stream:redeem" => {
             let title = field(v, "title");
             let cost = n("cost");
-            let what = match (title.is_empty(), cost) {
+            let mut what = match (title.is_empty(), cost) {
                 (false, c) if c > 0 => trf(
                     "proto.redeemed_cost",
                     &[("title", &title), ("cost", &c.to_string())],
@@ -280,6 +284,14 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 (false, _) => trf("proto.redeemed_title", &[("title", &title)]),
                 _ => tr("proto.redeemed").to_string(),
             };
+            // kick sends what the viewer typed only inside the redeem, never as a chat
+            // line: it follows the cost (the site's redeemLine), the words only when
+            // they typed some
+            let typed: String = field(v, "input").chars().take(REDEEM_INPUT_MAX).collect();
+            let typed = typed.trim();
+            if !typed.is_empty() {
+                what = format!("{what}: {typed}");
+            }
             note_line(
                 platform,
                 channel,

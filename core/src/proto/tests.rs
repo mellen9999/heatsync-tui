@@ -1531,6 +1531,49 @@ fn stream_frames_route_by_platform_and_channel() {
     }
 }
 
+// kick sends what the viewer typed with a redeem only inside the redeem frame: it follows the cost like the
+// site's redeemLine (`<user> redeemed <title> (<cost>): <input>`), the words only when they typed some
+#[test]
+fn a_redeem_carries_what_the_viewer_typed() {
+    let what = |frame: &str| match parse(frame) {
+        Event::Chat(l) => l.note.unwrap().what,
+        _ => panic!("expected a row for {frame}"),
+    };
+    let redeem = |extra: &str| {
+        format!(
+            r#"{{"type":"stream:redeem","platform":"kick","channel":"c","user":"viewer","title":"Hydrate"{extra}}}"#
+        )
+    };
+    assert_eq!(
+        what(&redeem(r#","cost":500,"input":"  drink up now ""#)),
+        "redeemed Hydrate (500): drink up now"
+    );
+    assert_eq!(
+        what(&redeem(r#","input":"hi""#)),
+        "redeemed Hydrate: hi",
+        "no cost known: the words still follow the title"
+    );
+    for input in [r#""""#, r#""   ""#, "null", "7"] {
+        assert_eq!(
+            what(&redeem(&format!(r#","cost":5,"input":{input}"#))),
+            "redeemed Hydrate (5)",
+            "input {input} is nothing typed"
+        );
+    }
+    assert_eq!(what(&redeem(r#","cost":5"#)), "redeemed Hydrate (5)");
+    let long = "é".repeat(900);
+    let got = what(&redeem(&format!(r#","input":"{long}""#)));
+    assert_eq!(
+        got.chars().count(),
+        "redeemed Hydrate: ".chars().count() + 500
+    );
+    let ctl = what(&redeem(r#","input":"a\u001b[31mb""#));
+    assert!(
+        !ctl.contains('\u{1b}'),
+        "controls never reach the row: {ctl:?}"
+    );
+}
+
 #[test]
 fn title_only_update_and_same_game_make_no_line() {
     let t = r#"{"type":"stream:update","platform":"twitch","channel":"c",
