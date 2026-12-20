@@ -2,6 +2,19 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.11 - 2026-12-20
+
+### chat
+
+- hype train rows are on by default, like redeems; the switch keeps its settings row
+- a connected streamer's twitch polls and predictions draw as notes in their room, each behind its own event switch
+- youtube: jewel gifts and giving donations (an anonymous one too), polls and room mode changes draw as notes, and a banned viewer's lines are struck out
+- heat has five levels like the site: spark 10, warm 100, hot 500, blowing up 2000; the tab's heat bar fills at blowing up
+- a kick redeem's typed words follow its cost, like the site's redeem line
+- a regex rule runs by the site's engine: what it refuses matches nothing
+- /erase opens the page that removes your messages from the public archive, /account opens the account settings
+- a typed channel, name or date stays one piece of its archive address
+
 ## 0.20.10 - 2026-12-18
 
 ### chat
