@@ -520,6 +520,8 @@ pub const TABLE: &[Spec] = &[
     ),
     c("help", &[], "[command]", "slash.d_help", Help, Ours),
     c("feedback", &[], "", "slash.d_feedback", Help, Ours),
+    c("erase", &[], "", "slash.d_erase", Help, Ours),
+    c("account", &[], "", "slash.d_account", Help, Ours),
     c("status", &[], "", "slash.d_status", Channels, Ours),
     c("set", &[], "<setting> [value]", "slash.d_set", Help, Ours),
 ];
@@ -630,6 +632,7 @@ mod tests {
                 "unmute",
                 "unpin",
                 "unvip",
+                "account",
                 "announce"
             ]
         );

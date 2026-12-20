@@ -1072,6 +1072,7 @@ settings.synced	1a083c88	d9891f5d
 settings.synced_note	5147aefd	fabc55ad
 settings.title	68067b08	e65540eb
 slash.clearsent_done	b0a812a3	6b5f6a55
+slash.d_account	cb037d73	ee3803c4
 slash.d_alert	97243ef0	412643cb
 slash.d_ban	9c604fed	51af97ef
 slash.d_banreason	da37f4a3	674cd8e2
@@ -1086,6 +1087,7 @@ slash.d_dm	e99a1036	c60bca0f
 slash.d_edit	96146d0d	bc4af649
 slash.d_emote	d18bcd0a	89bfa082
 slash.d_emotes	4531ad39	3e3cfc44
+slash.d_erase	24fc83aa	e4254dad
 slash.d_exportsettings	14b8473b	1032df73
 slash.d_feed	6ec574e5	52877a3c
 slash.d_feedback	f8024e21	cd566b5b

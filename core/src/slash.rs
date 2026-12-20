@@ -72,6 +72,10 @@ pub enum Cmd {
     Summary,
     /// `/feedback`: heatsync's feedback board, in the browser.
     Feedback,
+    /// `/erase`: the page that removes your messages from the public archive, in the browser.
+    Erase,
+    /// `/account`: your account settings (export your data, delete the account), in the browser.
+    Account,
     /// `/w <user> <text>` — a twitch whisper through heatsync.
     Whisper(String, String),
     /// `/dm <user> <text>` — a heatsync direct message.
@@ -562,6 +566,8 @@ pub fn parse(input: &str) -> Cmd {
         "registry" => Cmd::Registry(arg.map(|a| a.trim().to_string())),
         "summary" | "stats" => Cmd::Summary,
         "feedback" => Cmd::Feedback,
+        "erase" => Cmd::Erase,
+        "account" => Cmd::Account,
         "mentions" | "feed" | "whispers" | "modlog" => match crate::TabKind::parse(spec.name) {
             Some(k) => Cmd::Tab(k),
             None => Cmd::Send(line.to_string()),
@@ -1385,6 +1391,8 @@ mod tests {
         assert_eq!(parse("/registry"), Cmd::Registry(None));
         assert_eq!(parse("/stats"), Cmd::Summary);
         assert_eq!(parse("/feedback"), Cmd::Feedback);
+        assert_eq!(parse("/erase"), Cmd::Erase);
+        assert_eq!(parse("/account"), Cmd::Account);
         assert_eq!(
             parse("/category Just Chatting "),
             Cmd::Category(Some("Just Chatting".into()))

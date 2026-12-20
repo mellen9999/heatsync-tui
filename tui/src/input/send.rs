@@ -277,6 +277,17 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::input::open_link(app, "https://heatsync.org/feedback");
             return Flow::Continue;
         }
+        // the account's three doors live on the site, signed in there: the terminal opens them
+        slash::Cmd::Erase => {
+            app.line.accept();
+            crate::input::open_link(app, "https://heatsync.org/erase");
+            return Flow::Continue;
+        }
+        slash::Cmd::Account => {
+            app.line.accept();
+            crate::input::open_link(app, "https://heatsync.org/settings");
+            return Flow::Continue;
+        }
         slash::Cmd::Summary => {
             app.line.accept();
             crate::summary::run(app);
