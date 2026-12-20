@@ -87,6 +87,11 @@ fn every_key_of_the_map_is_one_the_account_carries_in_the_shape_the_terminal_rea
     }
 }
 
+// switches that start on here while the extension's registry still starts them off (hype trains: on in every app,
+// 12-20). the account keeps no default, each app keeps its own; the day the vector file flips this list fails and
+// the switch leaves it
+const AHEAD_OF_THE_EXT: [&str; 1] = ["hype"];
+
 #[test]
 fn the_stream_event_switches_are_the_accounts_own_map_with_its_defaults() {
     let f = file();
@@ -106,11 +111,19 @@ fn the_stream_event_switches_are_the_accounts_own_map_with_its_defaults() {
             options.contains(&o),
             "{o}: not an option of the account's map"
         );
-        assert_eq!(
-            e["default"][o],
-            sw.default_on(),
-            "{o}: what a new login starts as"
-        );
+        if AHEAD_OF_THE_EXT.contains(&o) {
+            assert_ne!(
+                e["default"][o],
+                sw.default_on(),
+                "{o} agrees with the account now: take it off AHEAD_OF_THE_EXT"
+            );
+        } else {
+            assert_eq!(
+                e["default"][o],
+                sw.default_on(),
+                "{o}: what a new login starts as"
+            );
+        }
         read.push(o);
     }
     // an option the account has and the terminal does not read is the terminal's gap, named here so a
