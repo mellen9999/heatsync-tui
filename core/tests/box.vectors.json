@@ -74,6 +74,16 @@
       }
     },
     {
+      "id": "emoji-overlay-on-emote",
+      "name": "Kappa 🔥0: the emoji is laid on the emote's picture as one stack, the 0 is never shown, and the line is sent as typed",
+      "world": { "room": ["Kappa"], "catalog": [], "zeroWidth": [] },
+      "steps": [{ "type": "Kappa 🔥0", "text": "Kappa 🔥0" }],
+      "sent": { "line": "Kappa 🔥0", "stacks": [{ "emoji": null, "pics": 1, "over": ["🔥"] }] },
+      "apps": {
+        "site": { "neverBroken": true }
+      }
+    },
+    {
       "id": "keycap-not-overlay",
       "name": "a keycap 0️⃣ after an emoji is never the overlay marker",
       "world": { "room": [], "catalog": [], "zeroWidth": [] },

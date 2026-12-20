@@ -10,6 +10,7 @@
 //! message type or a boolean expression of those. a rule scoped to a channel applies only to lines of the
 //! tab with that id (the tab's twitch name, else its kick slug).
 
+mod engine;
 mod expr;
 pub mod foreign;
 mod pat;
@@ -227,7 +228,8 @@ fn compile(raw: &Value) -> Option<Compiled> {
             val: lower(val),
             cs,
         },
-        "regex" => Test::Re(safe_regex(val, !cs)?),
+        // a pattern the engine refuses is kept and matches nothing, until it is fixed
+        "regex" => Test::Re(safe_regex(val, !cs).unwrap_or(Pat::Never)),
         "expr" => Test::Expr(expr::parse(val)?),
         "user" => Test::User {
             val: bare(&lower(val)).to_owned(),

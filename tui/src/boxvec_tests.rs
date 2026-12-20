@@ -18,8 +18,6 @@ enum Mine {
     /// every key, text and row of it must come out as the file says
     Run,
     /// the terminal differs, and says so here; the run must still differ
-    // none is one now: the place a new case the terminal does not match yet is written down, and kept honest
-    #[allow(dead_code)]
     Gap(&'static str),
     /// the case is about something the terminal has no such thing as
     Na(&'static str),
@@ -32,6 +30,9 @@ fn mine(id: &str) -> Mine {
         | "keycap-not-overlay"
         | "lone-emoji-overlay"
         | "emoji-overlay-stack" => Mine::Run,
+        "emoji-overlay-on-emote" => Mine::Gap(
+            "a text terminal cannot lay a glyph on a picture: the emoji is drawn beside the emote, the 0 never shown (the test below)",
+        ),
         "catalog-only-base" => Mine::Run,
         "twitch-own-box-zero-name" => Mine::Na("twitch's own box is the extension's"),
         "me-line" => Mine::Na("the archive is the site's server"),
@@ -270,7 +271,7 @@ fn every_box_case_comes_out_as_the_site_says_or_is_a_gap_that_still_is_one() {
     }
     assert_eq!(
         (ran, gaps, nas),
-        (6, 0, 5),
+        (6, 1, 5),
         "a case was added or moved: say what the terminal does with it"
     );
 }
