@@ -348,11 +348,11 @@ mod tests {
     #[test]
     fn each_event_answers_to_its_own_switch_with_the_shared_defaults() {
         let mut app = crate::special::tests::app();
-        // the shared contract ships offline and hype off, the rest on (redeems too)
+        // the shared contract ships offline off, the rest on (hype trains and redeems too)
         assert_eq!(
             [OFFLINE, HYPE, REDEEM, RAID, KICK_SUB, SPIKE, SWITCHED, ONLINE]
                 .map(|r| shown(&mut app, r)),
-            [0, 0, 1, 1, 1, 1, 1, 1]
+            [0, 1, 1, 1, 1, 1, 1, 1]
         );
         for (raw, sw) in [
             (OFFLINE, Switch::Offline),

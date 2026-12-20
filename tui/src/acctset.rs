@@ -451,7 +451,7 @@ mod tests {
         );
         assert!(reads_site_key("hermesEvents") && reads_site_key("flame"));
         assert!(!reads_site_key("unknownThing"));
-        assert_eq!(default_of("event_hype"), 0);
+        assert_eq!(default_of("event_hype"), 1);
         assert_eq!(default_of("event_redeem"), 1);
         assert!(Switch::of_key("event_spike").is_some());
     }

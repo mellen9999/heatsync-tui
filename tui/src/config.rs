@@ -1999,17 +1999,17 @@ mod tests {
         let d = parse("");
         assert_eq!(d.events, Default::default());
         assert!(d.events.get(Switch::Online) && d.events.get(Switch::Redeem));
-        assert!(!d.events.get(Switch::Offline) && !d.events.get(Switch::Hype));
+        assert!(!d.events.get(Switch::Offline) && d.events.get(Switch::Hype));
         assert!(!render(&d).contains("event_"), "defaults write nothing");
         let c = parse(
-            "event_offline=on\nevent_raid=off\nevent_redeem=maybe\nevent_hype=on\nevent_yt_gifts=off\n",
+            "event_offline=on\nevent_raid=off\nevent_redeem=maybe\nevent_hype=off\nevent_yt_gifts=off\n",
         );
         assert!(c.events.get(Switch::Offline) && !c.events.get(Switch::Raid));
-        assert!(c.events.get(Switch::Hype) && !c.events.get(Switch::YtGifts));
+        assert!(!c.events.get(Switch::Hype) && !c.events.get(Switch::YtGifts));
         assert!(c.events.get(Switch::Redeem), "a bad word keeps the default");
         let out = render(&c);
         assert!(out.contains("event_offline=on\n") && out.contains("event_raid=off\n"));
-        assert!(out.contains("event_hype=on\n") && out.contains("event_yt_gifts=off\n"));
+        assert!(out.contains("event_hype=off\n") && out.contains("event_yt_gifts=off\n"));
         assert!(!out.contains("event_redeem") && !out.contains("event_online"));
         assert_eq!(parse(&out).events, c.events, "it reads back as written");
         let edited = edit_in_place("# mine\nzebra=on\n", &parse("zebra=on\nevent_raid=off\n"));

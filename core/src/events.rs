@@ -1,6 +1,6 @@
 //! which stream events draw a row: the shared `hermesEvents` setting every heatsync app reads (a map of
 //! these options to on or off; the contract is `shared/settings-sync.vectors.json` of the site), with its
-//! defaults: offline and hype rows off, everything else on. a parsed line says which switch holds it
+//! defaults: the offline row off, everything else on (hype trains too). a parsed line says which switch holds it
 //! (`Extra::event`); a line no switch holds (chat, a twitch usernotice, a mod action) always shows.
 //! `spike` is the terminal's own (the site's `inlineNotifMoment`): it has no `hermesEvents` option.
 
@@ -111,7 +111,7 @@ pub const TABLE: [Entry; COUNT] = [
         "event_hype",
         Some("hype"),
         "settings.d_event_hype",
-        false,
+        true,
     ),
     e(
         Switch::Sub,
@@ -247,7 +247,7 @@ impl Switch {
         TABLE.iter().find(|e| e.key == key).map(|e| e.switch)
     }
 
-    /// what the contract ships: everything on but offline and hype.
+    /// what the contract ships: everything on but offline.
     pub fn default_on(self) -> bool {
         self.entry().default_on
     }
@@ -292,7 +292,7 @@ mod tests {
         ("offline", false),
         ("gameSwitch", true),
         ("raid", true),
-        ("hype", false),
+        ("hype", true),
         ("sub", true),
         ("redeem", true),
         ("pred", true),
@@ -322,20 +322,15 @@ mod tests {
     }
 
     #[test]
-    fn offline_and_hype_are_off_by_default_and_a_line_no_switch_holds_always_shows() {
+    fn offline_is_off_by_default_and_a_line_no_switch_holds_always_shows() {
         let d = Switches::default();
         for s in ALL {
-            assert_eq!(
-                d.get(s),
-                !matches!(s, Switch::Offline | Switch::Hype),
-                "{}",
-                s.name()
-            );
+            assert_eq!(d.get(s), !matches!(s, Switch::Offline), "{}", s.name());
         }
         assert!(d.shows(None));
         assert!(d.shows(Some(Switch::Online)));
         assert!(d.shows(Some(Switch::Redeem)));
-        assert!(!d.shows(Some(Switch::Offline)) && !d.shows(Some(Switch::Hype)));
+        assert!(!d.shows(Some(Switch::Offline)) && d.shows(Some(Switch::Hype)));
     }
 
     #[test]
