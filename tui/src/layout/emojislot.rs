@@ -66,7 +66,7 @@ impl Rows {
             self.big_miss |= self.big;
             return;
         }
-        let key = crate::zebra::picture_key(emojikey::key(e, self.big), self.zebra);
+        let key = crate::zebra::picture_key(emojikey::key(e, self.big), self.under);
         self.pic_h = self.pic_h.max(rows);
         let pad = |n: u16| Span::raw(" ".repeat(usize::from(n)));
         match fb.emoji(&key) {
@@ -201,7 +201,7 @@ mod tests {
         big_rows: 40,
         badges: None,
         zebra: false,
-        striped: false,
+        under: crate::zebra::Under::Black,
         tagged: None,
     };
 

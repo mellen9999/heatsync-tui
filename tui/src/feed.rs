@@ -250,7 +250,7 @@ pub(crate) fn drain_history(app: &mut App) {
                         m.refs(),
                         &m.text,
                         *big_lines,
-                        crate::zebra::striped(m, me, *zebra),
+                        crate::zebra::under(m, me, *zebra),
                     );
                 }
             }
@@ -313,7 +313,7 @@ pub(crate) fn drain_emotes(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
-                crate::zebra::striped(m, me, *zebra),
+                crate::zebra::under(m, me, *zebra),
             );
         }
     }
@@ -336,15 +336,15 @@ pub(crate) fn request_stacks(
     refs: &EmoteSet,
     text: &str,
     big: bool,
-    striped: bool,
+    under: crate::zebra::Under,
 ) {
     // per-message refs can resolve emotes the channel set doesn't have.
     if set.is_empty() && refs.is_empty() {
         return;
     }
-    // on a stripe, the tiers that flatten onto a background load their own copy
-    let on = striped && store.is_none() && fb.is_some();
-    let key = |k: &str| crate::zebra::picture_key(k.to_string(), on);
+    // on a stripe or a fill, the tiers that flatten onto a background load their own copy
+    let under = under.for_loader(store, fb);
+    let key = |k: &str| crate::zebra::picture_key(k.to_string(), under);
     if let Some(s) = store {
         each_stack(text, set, refs, big, |k| s.request(&key(k)));
     } else if let Some(f) = fb {
@@ -514,7 +514,11 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
             &l.content,
             *big_lines,
             // the stripe it is about to be stamped with: a filled line corrects at the next tick
-            *zebra && channels[i].next_stripe(),
+            if *zebra && channels[i].next_stripe() {
+                crate::zebra::Under::Stripe
+            } else {
+                crate::zebra::Under::Black
+            },
         );
     }
     let evented = l.stream.is_some();
@@ -1157,7 +1161,7 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
     let due = sweep.due((*focus, *zebra, *big_lines), Instant::now());
     if let Some(ch) = channels.get(*focus).filter(|_| due) {
         for m in backlog(ch) {
-            let striped = crate::zebra::striped(m, me, *zebra);
+            let under = crate::zebra::under(m, me, *zebra);
             request_stacks(
                 store,
                 fb,
@@ -1165,9 +1169,9 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
                 m.refs(),
                 &m.text,
                 *big_lines,
-                striped,
+                under,
             );
-            badges.request(store, fb, ch, m, striped);
+            badges.request(store, fb, ch, m, under);
             // a link in what is on screen: ask heatsync what it is (only when the switch is on)
             if previews.active(alerts.streamer) {
                 previews.want(&m.text);

@@ -19,7 +19,7 @@ use super::emojikey;
 use super::fbload::{Anim, Done, FbFrame, Job};
 use super::fbpack::{pack_image, Format};
 use super::pixels::{fit_center_in, flatten_onto};
-use super::render::{is_zebra_key, MIN_DELAY_MS};
+use super::render::{split_under, MIN_DELAY_MS};
 
 /// the emoji picture thread: one job at a time, the font found on the first.
 pub fn loader(cw: u16, ch: u16, fmt: Format, jobs: Receiver<Job>, done: Sender<Done>) {
@@ -60,12 +60,7 @@ pub fn build(
     );
     let img = picture(cluster, u16::try_from(th).ok()?)?;
     let mut placed = fit_center_in(&img, tw, th, true);
-    let under = if is_zebra_key(key) {
-        crate::zebra::CONSOLE_PX
-    } else {
-        [0, 0, 0]
-    };
-    flatten_onto(&mut placed, under);
+    flatten_onto(&mut placed, split_under(key).1.unwrap_or([0, 0, 0]));
     Some(Anim {
         frames: vec![FbFrame {
             packed: Arc::new(pack_image(fmt, &placed)),

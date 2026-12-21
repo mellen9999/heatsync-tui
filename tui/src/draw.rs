@@ -565,7 +565,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
                 user: user.as_deref(),
                 big_rows: if app.big_lines { body.height } else { 0 },
                 zebra: app.zebra,
-                striped: false,
+                under: Default::default(),
                 badges: (app.badges.on() && !counted).then_some(crate::badgepics::BadgeView {
                     pics: &app.badges,
                     ch,

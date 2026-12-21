@@ -104,29 +104,37 @@ pub(crate) fn badge_key(url: &str) -> String {
 }
 
 pub(crate) fn is_badge_key(key: &str) -> bool {
-    key.strip_suffix(ZEBRA_TAG)
-        .unwrap_or(key)
-        .ends_with(BADGE_TAG)
+    split_under(key).0.ends_with(BADGE_TAG)
 }
 
-/// the cache key of a picture drawn on a zebra stripe: its own key plus a tag, so
-/// it is its own image, flattened onto the stripe colour instead of black. only
-/// the tiers that cannot blend alpha (sixel, the console) ever ask for one.
-const ZEBRA_TAG: &str = "\n\u{1}z";
+/// the cache key of a picture drawn on a stripe or a fill: its own key plus a tag and the pixel it is
+/// flattened onto (six hex digits), so it is its own image, flattened onto what the cells show instead of
+/// black. only the tiers that cannot blend alpha (sixel, the console) ever ask for one. the pixel is in
+/// the key, not read at build time, so a picture is always the one the key names.
+const UNDER_TAG: &str = "\n\u{1}z";
 
-pub(crate) fn zebra_key(key: &str) -> String {
-    format!("{key}{ZEBRA_TAG}")
+pub(crate) fn under_key(key: &str, px: [u8; 3]) -> String {
+    format!("{key}{UNDER_TAG}{:02x}{:02x}{:02x}", px[0], px[1], px[2])
 }
 
-/// read by the console tier alone (a sixel keeps its clear pixels and needs no stripe copy)
-#[cfg(target_os = "linux")]
-pub(crate) fn is_zebra_key(key: &str) -> bool {
-    key.ends_with(ZEBRA_TAG)
+/// a key's own part and the pixel its picture sits on (`None` = black, the key has no tag).
+pub(crate) fn split_under(key: &str) -> (&str, Option<[u8; 3]>) {
+    let n = key.len();
+    if n >= UNDER_TAG.len() + 6 && key.is_char_boundary(n - 6) {
+        let (head, hex) = key.split_at(n - 6);
+        if let Some(base) = head.strip_suffix(UNDER_TAG) {
+            if hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                let c = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0);
+                return (base, Some([c(0), c(2), c(4)]));
+            }
+        }
+    }
+    (key, None)
 }
 
 /// a cache key's own stack key and the rows it is drawn at.
 pub(crate) fn split_big(key: &str) -> (&str, u16) {
-    let key = key.strip_suffix(ZEBRA_TAG).unwrap_or(key);
+    let key = split_under(key).0;
     if let Some(k) = key.strip_suffix(BADGE_TAG) {
         return (k, BADGE_H);
     }

@@ -234,8 +234,8 @@ pub(crate) struct Look<'a> {
     pub(crate) big_rows: u16,
     /// `zebra=on`: every other message is on a stripe.
     pub(crate) zebra: bool,
-    /// set by the layout itself for the message in hand: it sits on a stripe.
-    pub(crate) striped: bool,
+    /// set by the layout itself for the message in hand: what its pictures sit on.
+    pub(crate) under: crate::zebra::Under,
     /// the tab's badge pictures; `None` = badges stay letters (the setting is off).
     pub(crate) badges: Option<crate::badgepics::BadgeView<'a>>,
     /// the colour a tagged name wears: this tab's chatter of that name, or None = plain.
@@ -373,8 +373,8 @@ pub(crate) struct Rows {
     pub(crate) full: bool, // hit MAX_MSG_ROWS — stop consuming
     /// the row wears a fill: names sit on a black cutout.
     pub(crate) cut: bool,
-    /// its pictures are the copies flattened onto a stripe.
-    pub(crate) zebra: bool,
+    /// its pictures are the copies flattened onto this.
+    pub(crate) under: crate::zebra::Under,
 }
 
 impl Rows {
@@ -394,7 +394,7 @@ impl Rows {
             big_miss: false,
             full: false,
             cut: false,
-            zebra: false,
+            under: crate::zebra::Under::Black,
         }
     }
 
@@ -540,7 +540,7 @@ impl Rows {
         }
         // a big line draws every emote from its own, larger image
         let key = if self.big { big_key(&s.key()) } else { s.key() };
-        let key = crate::zebra::picture_key(key, self.zebra);
+        let key = crate::zebra::picture_key(key, self.under);
         // a loaded emote knows its width; a loading one is laid out at the
         // provisional square footprint (doubled for w!/ffzW) so nothing
         // reflows when the image lands.
@@ -913,8 +913,9 @@ pub(crate) fn layout_message(
 ) -> Vec<RowPlan> {
     let pinged = pings_me(m, look.me);
     let fill = crate::fill::of(m, pinged);
-    let striped = fill.is_none() && crate::zebra::striped(m, look.me, look.zebra);
-    let look = &Look { striped, ..*look };
+    let under = crate::zebra::under_with(m, fill, look.zebra);
+    let striped = under == crate::zebra::Under::Stripe;
+    let look = &Look { under, ..*look };
     let (mut rows, retry) = layout_rows(m, set, mode, maxw, look, pinged, fill.is_some());
     if retry {
         let normal = Look {
@@ -948,7 +949,11 @@ fn layout_rows(
     let paint = look.user.and_then(|l| l.paint.as_ref());
     let mut b = Rows::new(maxw);
     b.cut = cut;
-    b.zebra = look.striped && mode.needs_bg();
+    b.under = if mode.needs_bg() {
+        look.under
+    } else {
+        Default::default()
+    };
     for t in &m.tags {
         let (text, style) = tag_look(t, m);
         let w = UnicodeWidthStr::width(text.as_str()) as u16;
@@ -2639,7 +2644,7 @@ mod big_tests {
         big_rows: 40,
         badges: None,
         zebra: false,
-        striped: false,
+        under: crate::zebra::Under::Black,
         tagged: None,
     };
 

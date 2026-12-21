@@ -9,9 +9,9 @@
 //! is [`style`]'s `console` arm — the one place to change if a console shows it
 //! differently.
 
-use crate::emote::render::zebra_key;
+use crate::emote::render::under_key;
 use crate::layout::{pings_me, truecolor, EmoteMode, RowPlan};
-use crate::palette;
+use crate::palette::{self, Fill};
 use heatsync_core::Message;
 use ratatui::style::{Color, Modifier, Style};
 
@@ -20,15 +20,68 @@ pub(crate) const STRIPE_PX: [u8; 3] = {
     let s = heatsync_core::namecolor::STRIPE;
     [(s >> 16) as u8, (s >> 8) as u8, s as u8]
 };
-/// what the console really shows for the stripe: palette entry 8, left alone.
-#[cfg(target_os = "linux")]
-pub(crate) const CONSOLE_PX: [u8; 3] = [85, 85, 85];
+
+/// what a picture sits on. the console cannot blend a picture into its row, so each is flattened onto
+/// the colour the row's cells show; that colour is a slot of the console's palette, which is heatsync's
+/// own or the kernel's, so it is read from the palette as it is now ([`Under::px`]), never kept as a number.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Under {
+    /// the plain black of the console
+    #[default]
+    Black,
+    /// the zebra stripe
+    Stripe,
+    /// a notification row's fill
+    Fill(Fill),
+}
+
+impl Under {
+    /// what a picture asked for through these loaders sits on: only the console's own loader flattens
+    /// onto a backdrop (a sixel keeps its clear pixels and lets the cell show through).
+    pub(crate) fn for_loader(
+        self,
+        store: &Option<crate::emote::render::EmoteStore>,
+        fb: &Option<crate::emote::fb::FbEmotes>,
+    ) -> Under {
+        if store.is_none() && fb.is_some() {
+            self
+        } else {
+            Under::Black
+        }
+    }
+
+    /// the pixel the console shows there, with the palette in the console now.
+    pub(crate) fn px(self) -> [u8; 3] {
+        let t = crate::conpal::tier();
+        match self {
+            Under::Black => [0, 0, 0],
+            Under::Stripe => crate::conpaint::bg_px(palette::STRIPE, t),
+            Under::Fill(f) => crate::conpaint::bg_px(f.bg(), t),
+        }
+    }
+}
+
+/// what this line's pictures sit on: its fill if it wears one (a notification, a ping, a first message),
+/// else the stripe when its turn has come, else black.
+pub(crate) fn under(m: &Message, me: &[String], on: bool) -> Under {
+    under_with(m, crate::fill::of(m, pings_me(m, me)), on)
+}
+
+/// [`under`] for a line whose fill is already known.
+pub(crate) fn under_with(m: &Message, fill: Option<Fill>, on: bool) -> Under {
+    match fill {
+        Some(f) => Under::Fill(f),
+        None if on && m.extra.stripe && !red_row(m) => Under::Stripe,
+        None => Under::Black,
+    }
+}
 
 /// does this line sit on a stripe? it does when the setting is on, its stripe
 /// turn has come, and it wears no solid fill (a notification, a ping, a first
 /// message): a filled row keeps its turn but is not striped.
+#[cfg(test)]
 pub(crate) fn striped(m: &Message, me: &[String], on: bool) -> bool {
-    on && m.extra.stripe && !red_row(m) && { crate::fill::of(m, pings_me(m, me)).is_none() }
+    under(m, me, on) == Under::Stripe
 }
 
 /// a row drawn in red (a timeout or ban line, a run with a ban in it) is not striped: red on
@@ -117,12 +170,13 @@ pub(crate) fn apply(rows: &mut [RowPlan], style: Style, reply: bool) {
     }
 }
 
-/// the cache key of a picture on a stripe, where this tier needs its own.
-pub(crate) fn picture_key(key: String, on_stripe: bool) -> String {
-    if on_stripe {
-        zebra_key(&key)
-    } else {
-        key
+/// the cache key of a picture on a stripe or a fill, where this tier needs its own. the key says the
+/// pixel the picture is flattened onto, so a palette that changes while the app runs (the setting
+/// turned on or off, a resume, a passthrough that was blocked) asks for a new copy and never shows an old one.
+pub(crate) fn picture_key(key: String, under: Under) -> String {
+    match under {
+        Under::Black => key,
+        u => under_key(&key, u.px()),
     }
 }
 

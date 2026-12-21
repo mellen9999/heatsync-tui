@@ -197,7 +197,7 @@ fn a_tier_that_blends_alpha_needs_no_copy() {
 #[test]
 fn a_badge_on_a_stripe_asks_for_the_stripe_copy_and_stays_a_badge_key() {
     let url = "https://static-cdn.jtvnw.net/badges/v1/x/2";
-    let k = zebra_key(&badge_key(url));
+    let k = crate::emote::render::under_key(&badge_key(url), [68, 68, 68]);
     assert!(
         crate::emote::render::is_badge_key(&k),
         "still drawn one row tall"

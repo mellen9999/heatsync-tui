@@ -297,7 +297,7 @@ fn prefetch_focused(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
-                crate::zebra::striped(m, me, *zebra),
+                crate::zebra::under(m, me, *zebra),
             );
         }
     }

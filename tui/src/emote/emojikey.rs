@@ -41,7 +41,7 @@ mod tests {
         assert_eq!(parse(&key("🌇", false)), Some(("🌇", 1)));
         assert_eq!(parse(&key("👨‍👩‍👧", true)), Some(("👨‍👩‍👧", BIG_SCALE)));
         // on a stripe the tier appends its own tag after the emoji
-        let striped = crate::zebra::picture_key(key("🇯🇵", false), true);
+        let striped = crate::zebra::picture_key(key("🇯🇵", false), crate::zebra::Under::Stripe);
         assert_eq!(parse(&striped), Some(("🇯🇵", 1)));
         for k in [
             "",

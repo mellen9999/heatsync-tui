@@ -181,6 +181,8 @@ mod tmuxenv;
 mod tokens;
 mod tour;
 mod twitch;
+#[cfg(all(test, target_os = "linux"))]
+mod underpx_tests;
 mod userheat;
 mod wire;
 mod ytid;
@@ -1273,7 +1275,15 @@ fn run(
             let App {
                 store, fb, emotes, ..
             } = &mut app;
-            request_stacks(store, fb, &emotes[focus], &refs, &text, false, false);
+            request_stacks(
+                store,
+                fb,
+                &emotes[focus],
+                &refs,
+                &text,
+                false,
+                Default::default(),
+            );
         }
         // an animation frame came due and nothing else changed: only the frames that advanced are
         // written (see EmoteStore::animate), no layout and no text. anything new draws in full

@@ -315,7 +315,15 @@ fn the_system_fonts_emoji_under_an_overlay_reaches_the_console_as_one_picture() 
         let crate::app::App {
             store, fb, emotes, ..
         } = &mut c.app;
-        crate::feed::request_stacks(store, fb, &emotes[0], EmoteSet::none(), &text, false, false);
+        crate::feed::request_stacks(
+            store,
+            fb,
+            &emotes[0],
+            EmoteSet::none(),
+            &text,
+            false,
+            Default::default(),
+        );
     }
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
     let mut lit;

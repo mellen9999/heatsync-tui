@@ -95,6 +95,12 @@ fn bg_slot(c: Color, t: Tier) -> Option<usize> {
     }
 }
 
+/// the pixel a backdrop colour shows on the console, in the palette the console holds (`t`): the slot
+/// `bg_slot` settles it to, as that palette draws it.
+pub(crate) fn bg_px(c: Color, t: Tier) -> slots::Px {
+    bg_slot(c, t).map_or([0, 0, 0], |s| t.px(s))
+}
+
 fn xterm(n: u8) -> (u8, u8, u8) {
     match n {
         16..=231 => {

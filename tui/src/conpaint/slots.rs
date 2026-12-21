@@ -72,6 +72,15 @@ pub(crate) struct Tier {
 }
 
 impl Tier {
+    /// the pixel slot `s` shows: heatsync's colour when it set the palette, the kernel's otherwise.
+    pub(crate) fn px(self, s: usize) -> Px {
+        if self.exact {
+            EXACT[s]
+        } else {
+            VGA[s]
+        }
+    }
+
     /// the slot that holds the dim text gray (`palette::READ`).
     pub(crate) fn dim(self) -> usize {
         if self.exact {
