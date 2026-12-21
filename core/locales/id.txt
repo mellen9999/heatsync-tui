@@ -1329,3 +1329,5 @@ keys.followevents=di layar s, f mengatur kanal dan game yang diikuti mana yang m
 proto.unbanned=ban dicabut
 proto.untimedout=timeout dicabut
 modlog.by={what} oleh {by}
+settings.d_sub_flair=hiasan sub sebelum nama
+settings.d_third_party_badges=lencana pihak ketiga

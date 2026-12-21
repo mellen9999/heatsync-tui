@@ -1329,3 +1329,5 @@ keys.followevents=s画面で f は、フォロー中のどのチャンネルと�
 proto.unbanned=BAN解除
 proto.untimedout=タイムアウト解除
 modlog.by={what} ({by})
+settings.d_sub_flair=名前の前のサブ飾り
+settings.d_third_party_badges=サードパーティのバッジ

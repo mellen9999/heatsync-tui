@@ -1329,3 +1329,5 @@ keys.followevents=na obrazovce s f nastavuje, které sledované kanály a hry uk
 proto.unbanned=zrušen ban
 proto.untimedout=timeout zrušen
 modlog.by={what} · {by}
+settings.d_sub_flair=sub ozdoba před jmény
+settings.d_third_party_badges=odznaky třetích stran

@@ -1329,3 +1329,5 @@ keys.followevents=במסך s האות f קובעת אילו ערוצים ומש�
 proto.unbanned=הבאן הוסר
 proto.untimedout=הטיימאאוט הוסר
 modlog.by={what} על ידי {by}
+settings.d_sub_flair=תג מנוי לפני שמות
+settings.d_third_party_badges=תגים של צד שלישי

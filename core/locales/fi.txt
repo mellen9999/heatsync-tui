@@ -1329,3 +1329,5 @@ keys.followevents=s-näkymässä f valitsee, mitkä seurattavat kanavat ja pelit
 proto.unbanned=esto poistettu
 proto.untimedout=aikalisä poistettu
 modlog.by={what} · {by}
+settings.d_sub_flair=tilaajamerkki ennen nimiä
+settings.d_third_party_badges=kolmansien osapuolten merkit

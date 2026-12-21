@@ -1329,3 +1329,5 @@ keys.followevents=s स्क्रीन पर f तय करता है �
 proto.unbanned=बैन हटाया गया
 proto.untimedout=टाइमआउट हटाया गया
 modlog.by={what} — {by} द्वारा
+settings.d_sub_flair=नामों से पहले सब्सक्राइबर चिह्न
+settings.d_third_party_badges=तीसरे पक्ष के बैज

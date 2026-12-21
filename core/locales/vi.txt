@@ -1329,3 +1329,5 @@ keys.followevents=ở màn hình s, f chọn kênh và game đang theo dõi nào
 proto.unbanned=đã gỡ ban
 proto.untimedout=đã gỡ timeout
 modlog.by={what} bởi {by}
+settings.d_sub_flair=huy hiệu sub trước tên
+settings.d_third_party_badges=huy hiệu bên thứ ba

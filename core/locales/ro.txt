@@ -1329,3 +1329,5 @@ keys.followevents=pe ecranul s, f alege ce canale și jocuri urmărite arată r�
 proto.unbanned=debanat
 proto.untimedout=timeout ridicat
 modlog.by={what} de {by}
+settings.d_sub_flair=ornament de abonat înaintea numelor
+settings.d_third_party_badges=insigne de la terți

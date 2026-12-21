@@ -158,6 +158,10 @@ no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the a
 
 where the console shows pictures, the flame and the heatsync badge you picked are pictures too (the flame from your colour emoji font); the ascii mark holds their place until they are built.
 
+beside a chatter's role badges, on a picture tier with `badges=pictures`: the sub badge they picked on heatsync (`sub_flair=off` hides it), chatterino's badges (`third_party_badges=off`) and their 7tv badge (`seventv_paints=off`). a text-only terminal draws none.
+
+both lists come through heatsync.org, so chatterino and 7tv never see you. betterttv's badges are svg and frankerfacez has no list on heatsync, so neither shows.
+
 while it runs, the console's sixteen colours are heatsync's own: true yellow, the link blue, the gray, every row fill. quit, a crash, `kill` and ctrl-z all give the console its own colours back.
 
 the colours belong to the whole screen: other tmux panes and anything else on that console change colour while heatsync runs. `console_palette=off` in `~/.config/heatsync/config` keeps the console's own.
@@ -249,7 +253,9 @@ your account's settings are read at start and when they change, and a switch you
 - **mod** — ban, timeout, delete, pin in twitch and kick rooms; chat modes, shield, polls, lists and held messages in twitch rooms (`/modtools`)
 - **account** — your dms, whispers, notes on people, pins, mention hits and pinned emotes
 
-the mod log (`/modlog`) names the mod on each action: kick says who, and twitch does while another heatsync app of yours (the site, the desktop app) keeps the mod log watch on for that room, which needs the `modlog` grant from the site's mod log tab. the same frame adds the unbans and lifted timeouts twitch's chat never shows, as rows of their own (`tab` in the filter picks `unban`).
+the mod log (`/modlog`) names the mod on each action. kick says who. twitch does while another heatsync app of yours (the site, the desktop app) keeps the mod log watch on for that room; that needs the `modlog` grant from the site's mod log tab.
+
+the same frame adds the unbans and lifted timeouts twitch's chat never shows, as rows of their own (`tab` in the filter picks `unban`).
 
 run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube sends only with this login, and only once you have linked youtube and allowed posting on heatsync.org.
 

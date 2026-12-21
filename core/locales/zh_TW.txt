@@ -1329,3 +1329,5 @@ keys.followevents=在 s 畫面，f 設定哪些已追蹤的頻道和遊戲顯示
 proto.unbanned=已解封
 proto.untimedout=已解除禁言
 modlog.by={what}（{by}）
+settings.d_sub_flair=名字前的訂閱裝飾
+settings.d_third_party_badges=第三方徽章

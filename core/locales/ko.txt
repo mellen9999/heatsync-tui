@@ -1329,3 +1329,5 @@ keys.followevents=s 화면에서 f는 팔로우한 어떤 채널과 게임이 �
 proto.unbanned=차단 해제
 proto.untimedout=타임아웃 해제
 modlog.by={what} ({by})
+settings.d_sub_flair=이름 앞 구독 장식
+settings.d_third_party_badges=서드파티 배지

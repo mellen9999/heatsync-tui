@@ -10,19 +10,27 @@ use crate::app::App;
 use crate::config::HIDDEN_PAINTS_MAX;
 
 /// a chatter's look as it draws: without its paint when this machine hid it, or when it is a 7tv paint and
-/// 7tv paints are off. what else the look holds (the picked colour, the badge, the flame) stays.
+/// 7tv paints are off (which also takes the 7tv badge). what else the look holds (the picked colour, the badge, the flame) stays.
 pub(crate) fn unpainted<'a>(
     look: Option<std::borrow::Cow<'a, crate::paints::UserLook>>,
     hide: bool,
     no_stv: bool,
 ) -> Option<std::borrow::Cow<'a, crate::paints::UserLook>> {
     match look {
-        Some(l) if l.paint.is_some() && (hide || (no_stv && l.stv)) => {
-            Some(std::borrow::Cow::Owned(crate::paints::UserLook {
-                paint: None,
-                stv: false,
-                ..l.into_owned()
-            }))
+        Some(l)
+            if (l.paint.is_some() && (hide || (no_stv && l.stv)))
+                || (no_stv && l.stv_badge.is_some()) =>
+        {
+            let cut = l.paint.is_some() && (hide || (no_stv && l.stv));
+            let mut own = l.into_owned();
+            if cut {
+                own.paint = None;
+                own.stv = false;
+            }
+            if no_stv {
+                own.stv_badge = None;
+            }
+            Some(std::borrow::Cow::Owned(own))
         }
         other => other,
     }

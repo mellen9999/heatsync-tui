@@ -1329,3 +1329,5 @@ keys.followevents=ในหน้าจอ s ปุ่ม f เลือกว�
 proto.unbanned=ปลดแบน
 proto.untimedout=ยกเลิกไทม์เอาต์
 modlog.by={what} โดย {by}
+settings.d_sub_flair=ตราสมาชิกก่อนชื่อ
+settings.d_third_party_badges=ป้ายจากบุคคลที่สาม

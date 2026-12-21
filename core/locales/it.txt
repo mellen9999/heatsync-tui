@@ -1329,3 +1329,5 @@ keys.followevents=nella schermata s, f sceglie quali canali e giochi seguiti mos
 proto.unbanned=sbannato
 proto.untimedout=timeout revocato
 modlog.by={what} da {by}
+settings.d_sub_flair=distintivo sub prima dei nomi
+settings.d_third_party_badges=badge di terze parti

@@ -103,6 +103,14 @@ pub(super) const ROWS: &[Row] = &[
         "settings.d_seventv_paints",
         None,
     ),
+    row("sub_flair", 0, Kind::Bool, "settings.d_sub_flair", None),
+    row(
+        "third_party_badges",
+        0,
+        Kind::Bool,
+        "settings.d_third_party_badges",
+        None,
+    ),
     row("first_glow", 0, Kind::Bool, "settings.d_first_glow", None),
     row(
         "platform_tags",
@@ -506,6 +514,8 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "link_previews" => onoff(app.previews.on),
         "pronouns" => onoff(app.show.pronouns),
         "seventv_paints" => onoff(app.show.seventv),
+        "sub_flair" => onoff(app.badges.extra.flair_on()),
+        "third_party_badges" => onoff(app.badges.extra.third_on()),
         "hide_bots" => onoff(app.filters.bots),
         "hide_anon_posts" => onoff(app.filters.anon),
         "community_mutes" => onoff(app.crowd.on),
@@ -609,6 +619,8 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "link_previews" => app.previews.on = on,
         "pronouns" => app.show.pronouns = on,
         "seventv_paints" => app.show.seventv = on,
+        "sub_flair" => app.badges.extra.set_flair(on),
+        "third_party_badges" => app.badges.extra.set_third(on),
         "chat_logs" => app.chatlog.set(on),
         "live_sort" => {
             app.live_heat = word == "heat";

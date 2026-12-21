@@ -1329,3 +1329,5 @@ keys.followevents=在 s 界面，f 设置哪些已关注的频道和游戏显示
 proto.unbanned=已解封
 proto.untimedout=已解除禁言
 modlog.by={what}（{by}）
+settings.d_sub_flair=名字前的订阅装饰
+settings.d_third_party_badges=第三方徽章

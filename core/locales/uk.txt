@@ -1329,3 +1329,5 @@ keys.followevents=на екрані s клавіша f вибирає, які к
 proto.unbanned=розбанено
 proto.untimedout=таймаут знято
 modlog.by={what} · {by}
+settings.d_sub_flair=значок підписника перед іменами
+settings.d_third_party_badges=значки сторонніх сервісів

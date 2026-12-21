@@ -40,6 +40,8 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("animate_emotes", "animateEmotes"),
     ("pronouns", "hs_show_pronouns"),
     ("seventv_paints", "sevenTvPaints"),
+    ("sub_flair", "subFlair"),
+    ("third_party_badges", "thirdPartyBadges"),
     ("picker_here", "pickerRoomOnly"),
 ];
 
@@ -186,6 +188,8 @@ pub(crate) fn default_of(key: &str) -> Pick {
             | "animate_emotes"
             | "pronouns"
             | "seventv_paints"
+            | "sub_flair"
+            | "third_party_badges"
             | "inline_op"
             | "inline_mop"
             | "inline_re"
@@ -369,6 +373,8 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             "animate_emotes" => crate::emote::switch::set_still(!on),
             "pronouns" => app.show.pronouns = on,
             "seventv_paints" => app.show.seventv = on,
+            "sub_flair" => app.badges.extra.set_flair(on),
+            "third_party_badges" => app.badges.extra.set_third(on),
             "picker_here" => app.show.here = on,
             k if crate::inline::KEYS.iter().any(|(key, _)| *key == k) => {
                 app.inline.set(k, on);

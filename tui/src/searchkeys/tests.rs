@@ -196,7 +196,7 @@ fn shown(a: &App) -> String {
 }
 
 #[test]
-fn on_the_mod_log_tab_cycles_the_action_all_ban_timeout_delete() {
+fn on_the_mod_log_tab_cycles_the_action_all_ban_timeout_delete_unban() {
     let mut a = modlogged();
     press(&mut a, KeyCode::Char('/'));
     // all: every row
@@ -227,6 +227,10 @@ fn on_the_mod_log_tab_cycles_the_action_all_ban_timeout_delete() {
         "{s}"
     );
     assert!(screen(&a).last().unwrap().contains("[delete]"));
+    // the unban action: this log holds none
+    press(&mut a, KeyCode::Tab);
+    assert!(!shown(&a).contains("alice"), "{}", shown(&a));
+    assert!(screen(&a).last().unwrap().contains("[unban]"));
     press(&mut a, KeyCode::Tab);
     assert!(shown(&a).contains("alice"), "back to all");
     assert!(!screen(&a).last().unwrap().contains('['));

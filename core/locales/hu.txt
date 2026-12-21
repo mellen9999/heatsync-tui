@@ -1329,3 +1329,5 @@ keys.followevents=az s képernyőn az f állítja be, mely követett csatornák 
 proto.unbanned=tiltás feloldva
 proto.untimedout=timeout feloldva
 modlog.by={what} · {by}
+settings.d_sub_flair=feliratkozói jelvény a nevek előtt
+settings.d_third_party_badges=harmadik felek jelvényei

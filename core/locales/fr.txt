@@ -1329,3 +1329,5 @@ keys.followevents=sur l'écran s, f règle quelles chaînes et quels jeux suivis
 proto.unbanned=débanni
 proto.untimedout=timeout levé
 modlog.by={what} par {by}
+settings.d_sub_flair=ornement d'abonné avant les noms
+settings.d_third_party_badges=badges tiers

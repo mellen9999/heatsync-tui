@@ -1329,3 +1329,5 @@ keys.followevents=na tela s, f escolhe quais canais e jogos seguidos mostram lin
 proto.unbanned=desbanido
 proto.untimedout=timeout removido
 modlog.by={what} por {by}
+settings.d_sub_flair=enfeite de sub antes dos nomes
+settings.d_third_party_badges=emblemas de terceiros

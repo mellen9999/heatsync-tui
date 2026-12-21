@@ -1329,3 +1329,5 @@ keys.followevents=στην οθόνη s το f ρυθμίζει ποια καν�
 proto.unbanned=άρση ban
 proto.untimedout=άρση timeout
 modlog.by={what} από {by}
+settings.d_sub_flair=διακόσμηση sub πριν από ονόματα
+settings.d_third_party_badges=badges τρίτων

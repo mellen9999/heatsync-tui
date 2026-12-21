@@ -1329,3 +1329,5 @@ keys.followevents=auf dem s-bildschirm stellt f ein, welche gefolgten kanäle un
 proto.unbanned=entbannt
 proto.untimedout=timeout aufgehoben
 modlog.by={what} von {by}
+settings.d_sub_flair=sub-zierde vor namen
+settings.d_third_party_badges=drittanbieter-badges

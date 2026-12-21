@@ -45,6 +45,9 @@ pub(crate) struct UserLook {
     pub(crate) color: Option<String>,
     /// the heatsync badge they picked to show (draws nothing for an unknown id).
     pub(crate) badge: Option<&'static heatsync_core::hsbadge::HsBadge>,
+    /// the badge picture 7tv gives them (an address on 7tv's own badge path): drawn beside the room's badges
+    /// unless 7tv's are off.
+    pub(crate) stv_badge: Option<String>,
     /// we hold a non-empty heatsync emote set for them: a heatsync user, as far as this
     /// app can tell. it draws the flame, unless a badge stands in for it.
     pub(crate) known: bool,
@@ -417,6 +420,27 @@ fn stv_known(id: &str) -> bool {
     !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// the picture of a 7tv badge (`{host: {url, files: [{name}]}}`): the 2x webp when there is one, else the
+/// first webp, on 7tv's own badge path. anything else is none.
+fn stv_badge_url(b: &Value) -> Option<String> {
+    let host = b.get("host")?;
+    let base = host.get("url")?.as_str()?;
+    let base = match base.strip_prefix("//") {
+        Some(rest) => format!("https://{rest}"),
+        None => base.to_string(),
+    };
+    let names: Vec<&str> = host
+        .get("files")?
+        .as_array()?
+        .iter()
+        .filter_map(|f| f.get("name")?.as_str())
+        .filter(|n| n.ends_with(".webp"))
+        .collect();
+    let name = names.iter().find(|n| **n == "2x.webp").or(names.first())?;
+    let url = format!("{}/{name}", base.trim_end_matches('/'));
+    crate::badgepics::stv_art(&url).then_some(url)
+}
+
 /// `/api/paints` + `/api/cosmetics/batch` bodies → one look per id. a
 /// heatsync paint beats a 7tv one.
 fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook> {
@@ -449,6 +473,11 @@ fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook>
                 .and_then(|b| b.get(id))
                 .and_then(Value::as_str)
                 .and_then(heatsync_core::hsbadge::by_id);
+            let stv_badge = stv
+                .get("cosmetics")
+                .and_then(|c| c.get(id))
+                .and_then(|c| c.get("badge"))
+                .and_then(stv_badge_url);
             (
                 id.clone(),
                 UserLook {
@@ -456,6 +485,7 @@ fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook>
                     paint,
                     color,
                     badge,
+                    stv_badge,
                     known: false,
                 },
             )
@@ -470,6 +500,54 @@ mod tests {
 
     fn ids(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn a_7tv_badge_is_its_2x_webp_on_7tvs_own_badge_path_and_nothing_else() {
+        let badge = |url: &str, files: Value| json!({"host": {"url": url, "files": files}});
+        let files = json!([{"name": "1x.webp"}, {"name": "2x.webp"}, {"name": "3x.avif"}]);
+        assert_eq!(
+            stv_badge_url(&badge("//cdn.7tv.app/badge/01ABC", files.clone())).as_deref(),
+            Some("https://cdn.7tv.app/badge/01ABC/2x.webp")
+        );
+        // no 2x: the first webp; no webp: none
+        assert_eq!(
+            stv_badge_url(&badge("https://cdn.7tv.app/badge/01ABC/", json!([{"name": "1x.webp"}])))
+                .as_deref(),
+            Some("https://cdn.7tv.app/badge/01ABC/1x.webp")
+        );
+        assert_eq!(stv_badge_url(&badge("//cdn.7tv.app/badge/x", json!([{"name": "1x.avif"}]))), None);
+        // off 7tv's path, off https, or a name that climbs out of it: none
+        for bad in [
+            badge("//evil.example/badge/01ABC", files.clone()),
+            badge("http://cdn.7tv.app/badge/01ABC", files.clone()),
+            badge("//cdn.7tv.app/emote/01ABC", files.clone()),
+            badge("//cdn.7tv.app/badge/a b", files.clone()),
+            badge("//cdn.7tv.app/badge/x", json!([{"name": "../../x.webp"}])),
+            json!({}),
+            json!({"host": 3}),
+        ] {
+            assert_eq!(stv_badge_url(&bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_cosmetics_answers_badge_rides_on_the_look() {
+        let stv = json!({"cosmetics": {
+            "1": {"paint": null, "badge": {"host": {"url": "//cdn.7tv.app/badge/B1", "files": [{"name": "2x.webp"}]}}},
+            "2": {"paint": null, "badge": null}}});
+        let got = resolve(&ids(&["1", "2", "3"]), &json!({}), &stv);
+        assert_eq!(
+            got["1"].stv_badge.as_deref(),
+            Some("https://cdn.7tv.app/badge/B1/2x.webp")
+        );
+        assert_eq!((&got["2"].stv_badge, &got["3"].stv_badge), (&None, &None));
+        // 7tv's paints off takes the badge with them; the picked colour and the rest stay
+        let look = std::borrow::Cow::<UserLook>::Owned(got["1"].clone());
+        let off = crate::paintoff::unpainted(Some(look.clone()), false, true).unwrap();
+        assert_eq!(off.stv_badge, None);
+        let on = crate::paintoff::unpainted(Some(look), false, false).unwrap();
+        assert!(on.stv_badge.is_some());
     }
 
     #[test]

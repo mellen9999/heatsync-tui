@@ -536,7 +536,12 @@ fn chat(args: &[String]) -> io::Result<()> {
             stamps: cfg.timestamps,
             twelve: cfg.twelve,
             big_lines: cfg.big_lines,
-            badges: badgepics::BadgePics::new(cfg.badge_pics),
+            badges: {
+                let mut b = badgepics::BadgePics::new(cfg.badge_pics);
+                b.extra.set_flair(cfg.sub_flair);
+                b.extra.set_third(cfg.third_party_badges);
+                b
+            },
             zebra: cfg.zebra,
             tab_counter: Default::default(),
             colon_order: cfg.colon_order,
@@ -1037,6 +1042,8 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         confirm_ban: app.confirm_ban,
         pronouns: app.show.pronouns,
         seventv_paints: app.show.seventv,
+        sub_flair: app.badges.extra.flair_on(),
+        third_party_badges: app.badges.extra.third_on(),
         picker_here: app.show.here,
         ban_reasons: app.ban_reasons.clone(),
         community_mutes: app.crowd.on,

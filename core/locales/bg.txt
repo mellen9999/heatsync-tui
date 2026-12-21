@@ -1329,3 +1329,5 @@ keys.followevents=на екрана s f избира кои последвани
 proto.unbanned=отбанен
 proto.untimedout=изтичане на таймаут
 modlog.by={what} от {by}
+settings.d_sub_flair=знак за абонат пред имената
+settings.d_third_party_badges=значки от трети страни

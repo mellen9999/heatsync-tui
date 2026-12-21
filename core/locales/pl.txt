@@ -1329,3 +1329,5 @@ keys.followevents=na ekranie s klawisz f ustawia, które obserwowane kanały i g
 proto.unbanned=odbanowany
 proto.untimedout=timeout zdjęty
 modlog.by={what} · {by}
+settings.d_sub_flair=ozdoba suba przed nazwami
+settings.d_third_party_badges=odznaki stron trzecich

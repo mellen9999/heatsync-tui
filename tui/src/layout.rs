@@ -1044,7 +1044,7 @@ fn layout_rows(
         return (b.finish(), false);
     }
     // role badges, capped — a badge wall must not eat the line.
-    crate::badgepics::lay(&mut b, m, look, mode);
+    let extra = crate::badgepics::lay(&mut b, m, look, mode);
     // the flame: the default heatsync mark. a picked badge takes its place (one
     // heatsync mark per name), so it only shows without one. it sits right against
     // the badges, one run with them: the one gap is before the name.
@@ -1058,7 +1058,7 @@ fn layout_rows(
         bar_slot(&mut b, glyph, ink, crate::zebra::console(mode));
     } else if wears_flame(m, look) {
         flame_slot(&mut b, mode);
-    } else if !m.badges.is_empty() {
+    } else if !m.badges.is_empty() || extra {
         b.prefix(Span::raw(" "), 1);
     }
     name(&mut b, &m.user, user_color, paint);

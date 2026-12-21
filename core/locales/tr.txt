@@ -1329,3 +1329,5 @@ keys.followevents=s ekranında f, takip edilen hangi kanalların ve oyunların c
 proto.unbanned=yasak kaldırıldı
 proto.untimedout=timeout kaldırıldı
 modlog.by={what} · {by}
+settings.d_sub_flair=adlardan önce abone süsü
+settings.d_third_party_badges=üçüncü taraf rozetleri

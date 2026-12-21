@@ -1329,3 +1329,5 @@ keys.followevents=في شاشة s يحدد f أي القنوات والألعا�
 proto.unbanned=رُفع الحظر
 proto.untimedout=رُفع الكتم المؤقت
 modlog.by={what} بواسطة {by}
+settings.d_sub_flair=شارة المشترك قبل الأسماء
+settings.d_third_party_badges=شارات الأطراف الثالثة

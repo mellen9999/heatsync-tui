@@ -1329,3 +1329,5 @@ keys.followevents=på s-skärmen väljer f vilka följda kanaler och spel som vi
 proto.unbanned=avbannad
 proto.untimedout=timeout hävd
 modlog.by={what} av {by}
+settings.d_sub_flair=prenumerantmärke före namn
+settings.d_third_party_badges=tredjepartsmärken

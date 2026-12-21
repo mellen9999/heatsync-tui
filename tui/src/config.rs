@@ -99,6 +99,12 @@ pub struct Config {
     /// a 7tv name paint colours a name (`seventv_paints=off`; the account's `sevenTvPaints`; on by default, so
     /// only the off is written).
     pub seventv_paints: bool,
+    /// the sub badge a chatter picked on heatsync draws before their name (`sub_flair=off`; the account's
+    /// `subFlair`; on by default, so only the off is written).
+    pub sub_flair: bool,
+    /// chatterino's badges draw on a chatter (`third_party_badges=off`; the account's `thirdPartyBadges`; on by
+    /// default, so only the off is written).
+    pub third_party_badges: bool,
     /// the emote list holds only what works in this room (`picker_here=on`, its `h` key; the account's
     /// `pickerRoomOnly`; off by default, so only the on is written).
     pub picker_here: bool,
@@ -290,6 +296,8 @@ impl Config {
             "animate_emotes" => on(self.animate_emotes),
             "pronouns" => on(self.pronouns),
             "seventv_paints" => on(self.seventv_paints),
+            "sub_flair" => on(self.sub_flair),
+            "third_party_badges" => on(self.third_party_badges),
             "picker_here" => on(self.picker_here),
             k if crate::inline::Inline::default().get(k).is_some() => on(self.inline.get(k)?),
             "colon_list" => Some(match self.colon_order {
@@ -344,6 +352,8 @@ impl Config {
             "animate_emotes" => self.animate_emotes = on,
             "pronouns" => self.pronouns = on,
             "seventv_paints" => self.seventv_paints = on,
+            "sub_flair" => self.sub_flair = on,
+            "third_party_badges" => self.third_party_badges = on,
             "picker_here" => self.picker_here = on,
             k if self.inline.set(k, on) => {}
             "colon_list" => {
@@ -922,6 +932,8 @@ pub(crate) fn parse(text: &str) -> Config {
         confirm_ban: true,
         pronouns: true,
         seventv_paints: true,
+        sub_flair: true,
+        third_party_badges: true,
         picker_here: false,
         ban_reasons: Vec::new(),
         community_mutes: false,
@@ -1021,6 +1033,10 @@ pub(crate) fn parse(text: &str) -> Config {
                 "confirm_ban" => cfg.confirm_ban = flag(v).unwrap_or(cfg.confirm_ban),
                 "pronouns" => cfg.pronouns = flag(v).unwrap_or(cfg.pronouns),
                 "seventv_paints" => cfg.seventv_paints = flag(v).unwrap_or(cfg.seventv_paints),
+                "sub_flair" => cfg.sub_flair = flag(v).unwrap_or(cfg.sub_flair),
+                "third_party_badges" => {
+                    cfg.third_party_badges = flag(v).unwrap_or(cfg.third_party_badges)
+                }
                 "picker_here" => cfg.picker_here = flag(v).unwrap_or(cfg.picker_here),
                 "ban_reasons" => cfg.ban_reasons = parse_reasons(v),
                 "community_mutes" => cfg.community_mutes = flag(v).unwrap_or(cfg.community_mutes),
@@ -1461,6 +1477,12 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.seventv_paints {
         out.push_str("seventv_paints=off\n");
+    }
+    if !cfg.sub_flair {
+        out.push_str("sub_flair=off\n");
+    }
+    if !cfg.third_party_badges {
+        out.push_str("third_party_badges=off\n");
     }
     if cfg.picker_here {
         out.push_str("picker_here=on\n");

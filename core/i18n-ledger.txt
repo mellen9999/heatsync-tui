@@ -1077,11 +1077,13 @@ settings.d_show_hate	bdcb4ce1	185d6265
 settings.d_show_nsfw	158b816d	ca2d2fb8
 settings.d_show_violence	5cd1478a	de8d1ba8
 settings.d_streamer	e8b4c172	c23e8191
+settings.d_sub_flair	b0646186	e761c5c0
 settings.d_suggest_heatsync_emotes	c4ad8aa2	86859452
 settings.d_tab_counter	08f4740a	460a014d
 settings.d_tab_event_light	8411d288	f25052a7
 settings.d_tab_opens_list	ab00583f	5ffc45ce
 settings.d_tab_pos	ed0dc9ae	b2ae72c3
+settings.d_third_party_badges	a08d5fe5	a6db72cf
 settings.d_timestamp_format	7db7f67d	d966b628
 settings.d_timestamp_seconds	4ad1b8ba	04db6e9a
 settings.d_timestamps	8a8cb95f	06517b59

@@ -900,6 +900,11 @@ fn test_frames(delays: &[u32]) -> Vec<(RgbaImage, u32)> {
 /// nothing draws, `test_ready` says which keys count as decoded.
 #[cfg(test)]
 impl EmoteStore {
+    /// has this key been asked of the loader (loading, built or failed)?
+    pub(crate) fn test_asked(&self, key: &str) -> bool {
+        self.cache.contains_key(key)
+    }
+
     pub(crate) fn test_store(cw: u16, ch: u16) -> EmoteStore {
         EmoteStore {
             proto: ProtocolType::Halfblocks,

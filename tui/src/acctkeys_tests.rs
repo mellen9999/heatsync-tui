@@ -151,3 +151,27 @@ fn the_ban_reasons_text_is_a_list_one_a_line_kept_to_what_the_terminal_keeps() {
     let nine: String = (0..12).map(|i| format!("r{i}\n")).collect();
     assert_eq!(reasons_of(&nine).len(), 9);
 }
+
+#[test]
+fn the_accounts_sub_flair_and_third_party_badge_switches_move_the_badge_pictures() {
+    let v = json!({"settings": {"subFlair": false, "thirdPartyBadges": false}});
+    let mut got = read(&v);
+    got.sort();
+    assert_eq!(got, vec![("sub_flair", 0), ("third_party_badges", 0)]);
+    for site in ["subFlair", "thirdPartyBadges"] {
+        assert!(reads_site_key(site), "{site}");
+    }
+    let mut a = app();
+    assert!(a.badges.extra.flair_on() && a.badges.extra.third_on());
+    apply(&mut a, got);
+    assert!(!a.badges.extra.flair_on() && !a.badges.extra.third_on());
+    apply(&mut a, vec![("sub_flair", 1), ("third_party_badges", 1)]);
+    assert!(a.badges.extra.flair_on() && a.badges.extra.third_on());
+    // a local word in the file stands against the account, as for the other switches
+    let c = cfg("sub_flair=off\nthird_party_badges=off\n");
+    assert!(!c.sub_flair && !c.third_party_badges);
+    let text = crate::config::render(&c);
+    assert!(text.contains("sub_flair=off\n") && text.contains("third_party_badges=off\n"));
+    let on = crate::config::render(&cfg(""));
+    assert!(!on.contains("sub_flair") && !on.contains("third_party_badges"));
+}

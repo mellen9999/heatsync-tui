@@ -1133,6 +1133,8 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
         zebra,
         previews,
         alerts,
+        paints,
+        show,
         ..
     } = app;
     match feed {
@@ -1176,7 +1178,13 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
                 *big_lines,
                 under,
             );
-            badges.request(store, fb, ch, m, under);
+            badges.want_extras(m);
+            let stv = show
+                .seventv
+                .then(|| paints.look_for(m.uid.as_deref(), &m.user, m.color.is_some()))
+                .flatten()
+                .and_then(|l| l.stv_badge.clone());
+            badges.request(store, fb, ch, m, under, stv.as_deref());
             // a link in what is on screen: ask heatsync what it is (only when the switch is on)
             if previews.active(alerts.streamer) {
                 previews.want(&m.text);

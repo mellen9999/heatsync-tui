@@ -549,3 +549,112 @@ fn a_set_the_room_has_no_picture_for_is_its_letter_alone_no_gap() {
     let early = fixture(Platform::Twitch, None);
     assert!(text(&early, badge("enchantedbigboi", 1)).starts_with("E  u"));
 }
+
+// ---- what a chatter wears beside the room's badges (extra.rs) ----
+
+const FLAIR: &str = "https://static-cdn.jtvnw.net/badges/v1/flair/1";
+const STV: &str = "https://cdn.7tv.app/badge/01ABC/2x.webp";
+
+fn chatter(platform: Platform, badges: Vec<Badge>) -> Message {
+    let mut m = msg(platform, badges);
+    m.uid = Some("5".into());
+    m
+}
+
+fn lay_with(
+    f: &Fixture,
+    m: &Message,
+    mode: EmoteMode,
+    stv: Option<&str>,
+) -> Vec<crate::layout::RowPlan> {
+    let user = crate::paints::UserLook {
+        stv_badge: stv.map(str::to_string),
+        ..Default::default()
+    };
+    let look = Look {
+        badges: Some(BadgeView {
+            pics: &f.pics,
+            ch: &f.ch,
+        }),
+        user: Some(&user),
+        ..Look::default()
+    };
+    layout_message(m, EmoteSet::none(), mode, 40, &look)
+}
+
+fn text_of(r: &[crate::layout::RowPlan]) -> String {
+    r[0].line.spans.iter().map(|s| s.content.as_ref()).collect()
+}
+
+#[test]
+fn a_sub_flair_and_a_7tv_badge_draw_after_the_room_badges_with_the_name_a_gap_behind() {
+    let mut f = fixture(Platform::Twitch, Some(twitch_map()));
+    f.pics.extra.seed_flair(5, Some(FLAIR));
+    let s = store(&[MOD, FLAIR, STV]);
+    let m = chatter(Platform::Twitch, vec![badge("moderator", 1)]);
+    let rows = lay_with(&f, &m, EmoteMode::Term(&s), Some(STV));
+    let at: Vec<_> = rows[0].places.iter().map(|p| (p.col, p.w)).collect();
+    assert_eq!(at, [(0, 2), (2, 2), (4, 2)], "mod, 7tv, then the flair");
+    assert_eq!(rows[0].places[1].key, badge_key(STV));
+    assert_eq!(rows[0].places[2].key, badge_key(FLAIR));
+    assert!(text_of(&rows).starts_with("       u"), "{:?}", text_of(&rows));
+    // a chatter with a flair and no room badge at all keeps the gap before the name
+    let bare = chatter(Platform::Twitch, Vec::new());
+    let rows = lay_with(&f, &bare, EmoteMode::Term(&s), None);
+    assert_eq!(rows[0].places.len(), 1);
+    assert!(text_of(&rows).starts_with("   u"), "{:?}", text_of(&rows));
+}
+
+#[test]
+fn an_extra_picture_landing_moves_nothing_and_a_chatter_with_none_costs_no_cell() {
+    let mut f = fixture(Platform::Twitch, Some(twitch_map()));
+    f.pics.extra.seed_flair(5, Some(FLAIR));
+    let m = chatter(Platform::Twitch, Vec::new());
+    let (a, b) = (
+        lay_with(&f, &m, EmoteMode::Term(&store(&[])), None),
+        lay_with(&f, &m, EmoteMode::Term(&store(&[FLAIR])), None),
+    );
+    assert!(a[0].places.is_empty() && b[0].places.len() == 1);
+    assert_eq!(a[0].line.width(), b[0].line.width());
+    // no flair: the line is what it was
+    let g = fixture(Platform::Twitch, Some(twitch_map()));
+    let none = lay_with(&g, &m, EmoteMode::Term(&store(&[])), None);
+    assert!(none[0].places.is_empty());
+    assert_eq!(none[0].line.width(), lay_out(&g, &m, EmoteMode::Term(&store(&[])), true)[0].line.width());
+}
+
+#[test]
+fn letters_a_text_tier_and_each_switch_draw_no_extra_picture() {
+    let mut f = fixture(Platform::Twitch, Some(twitch_map()));
+    f.pics.extra.seed_flair(5, Some(FLAIR));
+    let m = chatter(Platform::Twitch, Vec::new());
+    let s = store(&[FLAIR]);
+    let plain = lay_out(&f, &m, EmoteMode::Term(&s), false);
+    assert!(plain[0].places.is_empty(), "badges=letters");
+    let text = lay_with(&f, &m, EmoteMode::Text, None);
+    assert!(text[0].places.is_empty() && !text_of(&text).starts_with(' '));
+    f.pics.extra.set_flair(false);
+    let off = lay_with(&f, &m, EmoteMode::Term(&s), None);
+    assert!(off[0].places.is_empty());
+    assert_eq!(off[0].line.width(), plain[0].line.width());
+}
+
+#[test]
+fn the_screen_asks_the_loader_for_an_extra_picture_unless_letters_are_on() {
+    let mut f = fixture(Platform::Twitch, Some(twitch_map()));
+    f.pics.extra.seed_flair(5, Some(FLAIR));
+    let m = chatter(Platform::Twitch, Vec::new());
+    let mut st = Some(EmoteStore::test_store(8, 16));
+    let fb = None;
+    f.pics
+        .request(&mut st, &fb, &f.ch, &m, crate::zebra::Under::default(), Some(STV));
+    let sent = st.as_ref().unwrap();
+    assert!(sent.test_asked(&badge_key(FLAIR)) && sent.test_asked(&badge_key(STV)));
+    let mut off = fixture(Platform::Twitch, Some(twitch_map()));
+    off.pics.set_on(false);
+    off.pics.extra.seed_flair(5, Some(FLAIR));
+    let mut st = Some(EmoteStore::test_store(8, 16));
+    off.pics
+        .request(&mut st, &fb, &off.ch, &m, crate::zebra::Under::default(), None);
+    assert!(!st.as_ref().unwrap().test_asked(&badge_key(FLAIR)));
+}

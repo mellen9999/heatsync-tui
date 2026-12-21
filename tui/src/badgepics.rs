@@ -16,6 +16,10 @@
 //! channel has no tier art) are the generic pictures heatsync.org serves at `/badges/kick/<name>.png`. each is
 //! asked for ONCE per run; a name that does not answer with a png stays its letter for the session.
 
+mod extra;
+
+pub(crate) use extra::stv_art;
+
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -193,6 +197,8 @@ pub(crate) struct BadgePics {
     roles: Vec<Role>,
     role_tx: Sender<(usize, bool)>,
     role_rx: Receiver<(usize, bool)>,
+    /// what a chatter wears beside the room's badges: the sub flair, chatterino's, the 7tv badge.
+    pub(crate) extra: extra::Extras,
 }
 
 impl BadgePics {
@@ -214,6 +220,7 @@ impl BadgePics {
                 .collect(),
             role_tx,
             role_rx,
+            extra: extra::Extras::new(),
         }
     }
 
@@ -274,6 +281,7 @@ impl BadgePics {
         if !tier {
             return;
         }
+        self.extra.sweep(tier, self.on);
         if channels
             .iter()
             .flat_map(Channel::subs)
@@ -315,6 +323,7 @@ impl BadgePics {
 
     /// merge finished fetches. a failure keeps the last good map.
     pub(crate) fn pump(&mut self) {
+        self.extra.pump(self.on);
         while let Ok((i, yes)) = self.role_rx.try_recv() {
             if let Some(r) = self.roles.get_mut(i) {
                 r.known = if yes { Known::Yes } else { Known::No };
@@ -373,7 +382,15 @@ impl BadgePics {
         }
     }
 
-    /// ask the image loader for the pictures this line's badges wear.
+    /// a line is on screen: its chatter's sub flair is asked for (letters ask for nothing).
+    pub(crate) fn want_extras(&mut self, m: &Message) {
+        if self.on {
+            self.extra.want(m);
+        }
+    }
+
+    /// ask the image loader for the pictures this line's badges wear. `stv` is the 7tv badge the paint
+    /// lookup holds for the chatter (none when 7tv's are off).
     pub(crate) fn request(
         &self,
         store: &mut Option<EmoteStore>,
@@ -381,9 +398,18 @@ impl BadgePics {
         ch: &Channel,
         m: &Message,
         under: crate::zebra::Under,
+        stv: Option<&str>,
     ) {
         if !self.on {
             return;
+        }
+        for url in self.extra.urls(m, stv) {
+            let key = crate::zebra::picture_key(badge_key(url), under.for_loader(store, fb));
+            if let Some(s) = store {
+                s.request(&key);
+            } else if let Some(f) = fb {
+                f.request(&key);
+            }
         }
         let Some(room) = room_of(ch, m.platform) else {
             return;
@@ -448,7 +474,7 @@ fn fetch(platform: Platform, channel: &str) -> Option<Map> {
 /// a name's badges, in the row: a letter as before, or (pictures on, a graphics
 /// tier) a slot of one fixed width holding the picture once it is ready, else the
 /// letter. a badge whose room has no picture for it is its letter alone. at most [`MAX_BADGES`].
-pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) {
+pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bool {
     let slot = look.badges.and(mode.badge_cells());
     for &bd in m.badges.iter().take(MAX_BADGES) {
         let Some(w) = slot.filter(|_| can_pic(m.platform, &bd)) else {
@@ -477,6 +503,23 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) {
             }
         }
     }
+    // beside them, what the chatter picked or earned elsewhere: a picture once it is ready, the same width of
+    // blank until then (a picture landing moves nothing); a chatter with none costs no cell. true when any
+    // holds a slot, so the name keeps its gap
+    let (Some(w), Some(view)) = (slot, look.badges) else {
+        return false;
+    };
+    let stv = look.user.and_then(|u| u.stv_badge.as_deref());
+    let mut drew = false;
+    for url in view.pics.extra.urls(m, stv) {
+        let key = crate::zebra::picture_key(badge_key(url), b.under);
+        if mode.cells(&key) == Some(w) {
+            b.places.push(Place { col: b.col, w, key });
+        }
+        b.prefix(Span::raw(" ".repeat(w as usize)), w);
+        drew = true;
+    }
+    drew
 }
 
 #[cfg(test)]
