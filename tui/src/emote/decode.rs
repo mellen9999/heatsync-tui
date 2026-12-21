@@ -94,6 +94,11 @@ fn decode_inner(bytes: &[u8]) -> Result<Decoded, BoxErr> {
             let mut dec = WebPDecoder::new(Cursor::new(bytes))?;
             dec.set_limits(limits())?;
             if dec.has_animation() {
+                // a file names a background colour, but the format only hints at it: every browser
+                // and libwebp's own animation decoder clear to see-through, and the decoder here
+                // clears NOTHING unless it is told a colour, so each frame kept what the one before
+                // it drew wherever it was see-through (the trail behind a moving emote).
+                dec.set_background_color(image::Rgba([0, 0, 0, 0]))?;
                 collect(dec)?
             } else {
                 single(bytes)?
@@ -244,5 +249,169 @@ mod tests {
     #[test]
     fn garbage_bytes_error_not_panic() {
         assert!(decode(b"not an image at all").is_err());
+    }
+
+    /// the lossless bitstream chunk of a picture (what an animation frame carries).
+    fn vp8l(img: &RgbaImage) -> Vec<u8> {
+        use image::codecs::webp::WebPEncoder;
+        use image::ExtendedColorType;
+        let mut buf = Vec::new();
+        WebPEncoder::new_lossless(&mut buf)
+            .encode(
+                img.as_raw(),
+                img.width(),
+                img.height(),
+                ExtendedColorType::Rgba8,
+            )
+            .unwrap();
+        let mut at = 12;
+        while at + 8 <= buf.len() {
+            let n = u32::from_le_bytes(buf[at + 4..at + 8].try_into().unwrap()) as usize;
+            if &buf[at..at + 4] == b"VP8L" {
+                return buf[at + 8..at + 8 + n].to_vec();
+            }
+            at += 8 + n + (n & 1);
+        }
+        panic!("no VP8L chunk");
+    }
+
+    fn chunk(tag: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut c = tag.to_vec();
+        c.extend_from_slice(&(body.len() as u32).to_le_bytes());
+        c.extend_from_slice(body);
+        if body.len() % 2 == 1 {
+            c.push(0);
+        }
+        c
+    }
+
+    fn le24(v: u32) -> [u8; 3] {
+        [v as u8, (v >> 8) as u8, (v >> 16) as u8]
+    }
+
+    /// an animated webp the way an encoder writes one: a canvas, then frames that each cover a
+    /// rectangle (`x`, `y`, picture) with their own dispose and blend flags. the file names an
+    /// opaque white background, as the cdn's files do (a hint every browser ignores).
+    fn animated_webp(canvas: (u32, u32), frames: &[(u32, u32, RgbaImage, bool, bool)]) -> Vec<u8> {
+        let mut body = b"WEBP".to_vec();
+        let mut vp8x = vec![0x12, 0, 0, 0];
+        vp8x.extend_from_slice(&le24(canvas.0 - 1));
+        vp8x.extend_from_slice(&le24(canvas.1 - 1));
+        body.extend(chunk(b"VP8X", &vp8x));
+        body.extend(chunk(b"ANIM", &[255, 255, 255, 255, 0, 0]));
+        for (x, y, img, dispose, no_blend) in frames {
+            let mut a = Vec::new();
+            a.extend_from_slice(&le24(x / 2));
+            a.extend_from_slice(&le24(y / 2));
+            a.extend_from_slice(&le24(img.width() - 1));
+            a.extend_from_slice(&le24(img.height() - 1));
+            a.extend_from_slice(&le24(100));
+            a.push(u8::from(*dispose) | (u8::from(*no_blend) << 1));
+            a.extend(chunk(b"VP8L", &vp8l(img)));
+            body.extend(chunk(b"ANMF", &a));
+        }
+        let mut out = b"RIFF".to_vec();
+        out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+        out.extend(body);
+        out
+    }
+
+    fn square(side: u32, px: [u8; 4]) -> RgbaImage {
+        solid(side, side, px)
+    }
+
+    /// every frame is a lone 6x6 square somewhere on a 24x12 canvas and the picture says to
+    /// dispose to background after each: so frame n shows its own square and nothing else.
+    fn assert_only_its_own_square(frames: &[Frame], squares: &[(u32, u32)]) {
+        assert_eq!(frames.len(), squares.len());
+        for (f, (sx, sy)) in frames.iter().zip(squares) {
+            for (x, y, px) in f.img.enumerate_pixels() {
+                let inside = (*sx..*sx + 6).contains(&x) && (*sy..*sy + 6).contains(&y);
+                assert_eq!(
+                    px[3] == 255,
+                    inside,
+                    "pixel ({x},{y}) of the frame with its square at ({sx},{sy}) is {px:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_webp_frame_that_disposes_to_background_leaves_no_trail() {
+        // frames cover only their own square: the old square must be wiped, not kept
+        let moves = [(0, 0), (6, 4), (14, 6)];
+        let colours = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]];
+        let frames: Vec<_> = moves
+            .iter()
+            .zip(colours)
+            .map(|((x, y), c)| (*x, *y, square(6, c), true, true))
+            .collect();
+        let d = decode(&animated_webp((24, 12), &frames)).unwrap();
+        assert_only_its_own_square(&d.frames, &moves);
+    }
+
+    #[test]
+    fn a_full_canvas_webp_frame_blends_onto_a_clear_canvas_after_dispose() {
+        // each frame is the whole canvas, mostly see-through, one square drawn: with blending on,
+        // what shows through is what the canvas holds, which dispose must have emptied
+        let moves = [(0, 0), (6, 4), (14, 6)];
+        let frames: Vec<_> = moves
+            .iter()
+            .map(|(sx, sy)| {
+                let mut img = RgbaImage::new(24, 12);
+                for y in *sy..*sy + 6 {
+                    for x in *sx..*sx + 6 {
+                        img.put_pixel(x, y, Rgba([200, 30, 30, 255]));
+                    }
+                }
+                (0, 0, img, true, false)
+            })
+            .collect();
+        let d = decode(&animated_webp((24, 12), &frames)).unwrap();
+        assert_only_its_own_square(&d.frames, &moves);
+    }
+
+    #[test]
+    fn a_webp_frame_that_keeps_the_last_picture_still_keeps_it() {
+        // no dispose: the old square stays under the new one, that is the format
+        let frames = vec![
+            (0, 0, square(6, [255, 0, 0, 255]), false, false),
+            (14, 6, square(6, [0, 255, 0, 255]), false, false),
+        ];
+        let d = decode(&animated_webp((24, 12), &frames)).unwrap();
+        assert_eq!(d.frames[1].img.get_pixel(2, 2)[3], 255);
+        assert_eq!(d.frames[1].img.get_pixel(16, 8)[3], 255);
+    }
+
+    /// 32x32, three opaque lossy frames (red 16x16 at 0,0; green at 8,4; blue at 16,16), each
+    /// disposed to background and not blended. written by libwebp's own tools. the first
+    /// decoder release that composited these cleared the wrong rectangle (a stride of 3 on a
+    /// canvas of 4), so the old picture stayed.
+    fn opaque_lossy_animation() -> Vec<u8> {
+        let hex = concat!(
+            "524946461401000057454250565038580a000000020000001f00001f0000414e494d06000000",
+            "ffffffff0000414e4d46480000000000000000000f00000f0000640000015650382030000000",
+            "d001009d012a1000100001402625a00274ba01f80003b000fef2eb7ffcd815cd73eff7ffd2e0",
+            "fd2e0fd2e0ffd2900000414e4d464a0000000400000200000f00000f00006400000156503820",
+            "32000000d001009d012a1000100001402625a00274ba01f80003b000fee9221ffbcf9fb9f3f7",
+            "3e7fd19fff94fdf238fe471ffca04000414e4d46460000000800000800000f00000f00006400",
+            "0001565038202e0000009001009d012a1000100001402625a00274ba00039800fefb55e3ffa5",
+            "c1ffd2e0ffe9707fe9707f1bb2ce1ba40000",
+        );
+        (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn an_opaque_lossy_webp_frame_wipes_the_rectangle_it_disposed() {
+        let d = decode(&opaque_lossy_animation()).unwrap();
+        assert_eq!(d.frames.len(), 3);
+        // frame 1 (green at 8,4): (2,2) was red in frame 0, outside green's rectangle now
+        assert_eq!(d.frames[1].img.get_pixel(2, 2).0[..3], [0, 0, 0]);
+        assert!(d.frames[1].img.get_pixel(12, 8)[1] > 200);
+        // frame 2 (blue at 16,16): the green one is gone too
+        assert_eq!(d.frames[2].img.get_pixel(10, 6).0[..3], [0, 0, 0]);
     }
 }
