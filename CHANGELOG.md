@@ -2,6 +2,33 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.15 - 2026-12-21
+
+### chat
+
+- `/gif` finds a gif in heatsync's library; enter puts its link in the box, no login
+- `/trending` lists the people with the most heat on heatsync into the tab
+- `@` lists the lines that said your name while you were away; enter opens the room log, opening marks them seen
+- `U` on the whispers tab marks every dm read
+- a heatsync chat-log link draws the line it names under its row, behind the link previews switch
+- kick: an unban, a room mode change and a raid in are rows of their own, the raid under the raid switch
+- tab takes the highlighted row of the `:emoji` list, like enter does
+
+### mod log
+
+- the twitch mod-log watch starts itself for the open rooms you mod
+
+### console
+
+- emoji in a line are twice as big, as tall as an emote; `emoji_size=1x` in settings brings the small size back
+- a reply's quote line draws its emoji as pictures
+- a reply aimed at you keeps its quote line dim on black, not white on red
+- the look follows the terminal tmux is attached to: reattach from foot and the striped rows stop flashing
+
+### box
+
+- an emote in the message box no longer scrolls the screen up a row on sixel terminals (foot, tmux); switching tmux windows and back no longer leaves the screen scrambled
+
 ## 0.20.14 - 2026-12-20
 
 ### chat
