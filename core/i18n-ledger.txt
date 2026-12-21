@@ -1199,6 +1199,7 @@ slash.d_tableflip	d0d48bac	52e597d5
 slash.d_tags	4f4f5d94	3570fed1
 slash.d_timeout	c068b267	0871c6e2
 slash.d_tour	71f05421	c5ea726f
+slash.d_trending	8f955f37	f0ab89f2
 slash.d_unban	e42bad4a	69976007
 slash.d_unblock	16c85761	add960c3
 slash.d_unflip	02e846c0	d188e51b
@@ -1332,6 +1333,9 @@ tour.c6	0e8a1739	3d15cb7f
 tour.hint	2ee22821	d21be212
 tour.hint_last	66b6af28	9475deee
 tour.title	27e17df3	9f4b5140
+trending.demo	2fa0c9e6	26c007cf
+trending.failed	ddb135f2	48ed272e
+trending.head	e9fdc0ca	da953d31
 usercmd.added	5b790991	90d166f8
 usercmd.bad_name	514a1e2c	be4ca6b1
 usercmd.empty	c494ffdf	6eb263d7

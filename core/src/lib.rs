@@ -94,6 +94,7 @@ pub mod tablegs;
 pub mod tabsets;
 pub mod tabwrite;
 pub mod tally;
+pub mod trending;
 pub mod usage;
 pub mod usercmd;
 pub mod variants;

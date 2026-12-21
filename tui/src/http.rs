@@ -1217,6 +1217,15 @@ pub fn pinned_posts() -> Option<Vec<(String, String, String)>> {
     Some(heatsync_core::social::pinned_rows(&v))
 }
 
+/// `/api/profiles/trending` — the people with the most heat on heatsync, hottest first, as the list shows them; `None` when
+/// the ask failed. no limit is sent: the route's own default (fifty) is the one its cache holds, which the site and the
+/// extension ask for too.
+pub fn trending() -> Option<Vec<heatsync_core::trending::Trend>> {
+    let url = format!("{BASE}/api/profiles/trending");
+    let v: serde_json::Value = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
+    Some(heatsync_core::trending::rows(&v))
+}
+
 fn live_top_path(limit: u32, heat: bool) -> String {
     let sort = if heat { "heat" } else { "viewers" };
     format!("/api/live/top?limit={limit}&sort={sort}")

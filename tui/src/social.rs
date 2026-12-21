@@ -101,6 +101,8 @@ pub(crate) enum Msg {
     Saved(social::SavedPage),
     /// the posts heatsync's admins pinned (`/pinned`): the rows, or `None` when the ask failed.
     Pinned(Option<Vec<(String, String, String)>>),
+    /// the people with the most heat (`/trending`): the list, or `None` when the ask failed.
+    Trending(Option<Vec<heatsync_core::trending::Trend>>),
     /// your saved emote sets, from the list route: open the list.
     Sets(Vec<heatsync_core::emotesets::Set>),
     /// your current emotes were kept as a set (`existed` = that name was already saved, nothing new).

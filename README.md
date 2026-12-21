@@ -203,6 +203,8 @@ the yellow number at the end of the tab bar is how many lines a minute this chat
 
 press `?` (or f1, ctrl+/) in the app for every key and `/help` for every command.
 
+`/trending` lists the people with the most heat on heatsync into the tab you are in, no login needed: place, name, heat, and a dot for each platform they are live on.
+
 while you write, tab completes an emote or a name. it also looks the word up in every emote heatsync knows (7tv, bttv, ffz), so an emote this room does not have still tabs: type 4shr, press tab, get 4Shrug.
 
 type a colon and a name, like :skull, and the emoji of that name join the list after the emotes (an exact name puts it first), and tab or enter puts the emoji in the box. the names are the site's, kept in the app: nothing is asked over the network.

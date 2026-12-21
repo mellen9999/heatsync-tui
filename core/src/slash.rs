@@ -52,6 +52,8 @@ pub enum Cmd {
     Set(String, String),
     /// `/pinned` — the posts heatsync's admins pinned, listed in this tab.
     Pinned,
+    /// `/trending` — the people with the most heat on heatsync, listed in this tab.
+    Trending,
     /// `/status` — this tab's twitch channel: live or not, title, game, and the chat modes on.
     Status,
     /// `/watch` — play this tab's live stream in mpv: a window, a tmux pane, or the whole screen.
@@ -556,6 +558,7 @@ pub fn parse(input: &str) -> Cmd {
         "status" => Cmd::Status,
         "watch" => Cmd::Watch,
         "pinned" => Cmd::Pinned,
+        "trending" => Cmd::Trending,
         "set" => match arg {
             Some(a) => {
                 let (k, v) = a.split_once(char::is_whitespace).unwrap_or((a, ""));
@@ -1531,6 +1534,8 @@ mod tests {
         assert_eq!(parse("/STATUS"), Cmd::Status);
         assert_eq!(parse("/watch"), Cmd::Watch);
         assert_eq!(parse("/pinned"), Cmd::Pinned);
+        assert_eq!(parse("/trending"), Cmd::Trending);
+        assert_eq!(parse("/TRENDING  "), Cmd::Trending);
     }
 
     #[test]

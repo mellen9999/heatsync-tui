@@ -193,6 +193,7 @@ mod ticketread;
 mod tmuxenv;
 mod tokens;
 mod tour;
+mod trending;
 mod twitch;
 #[cfg(all(test, target_os = "linux"))]
 mod underpx_tests;
