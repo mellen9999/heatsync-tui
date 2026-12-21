@@ -303,6 +303,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::profiles::run(app, &words);
             return Flow::Continue;
         }
+        slash::Cmd::FindGif(words) => {
+            app.line.accept();
+            crate::gifpick::run(app, &words);
+            return Flow::Continue;
+        }
         slash::Cmd::Category(name) => {
             app.line.accept();
             crate::livecat::run(app, name.as_deref());

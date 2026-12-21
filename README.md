@@ -215,6 +215,8 @@ the letter after a name says who sees it when it is sent here: H heatsync users,
 
 pins from your heatsync account show too, and with that login a pin you make here goes to the account (its list is read first, so a pin made in another app since is kept); if the account will not take one, it stays pinned on this machine and the app says so.
 
+/gif cat jam searches heatsync's gif library, and /gif alone lists the busiest. no login needed. j and k move, typing narrows what came, enter puts the gif's link in the box and enter again sends it. nothing is asked in the demo.
+
 with no login, pins and your last sends stay in two small files next to the config and go nowhere.
 
 with a heatsync login, /emote import xqc takes a streamer's 7tv, bttv and ffz emotes into yours (add kick for a kick channel, or 7tv, bttv, ffz to pick providers); /emote undo takes the whole import back.

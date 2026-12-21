@@ -621,6 +621,23 @@ pub fn profile_id(name: &str) -> Option<String> {
     }
 }
 
+/// `/api/gifs/search?q=` (no words: `/api/gifs/top`) — heatsync's own gif library, no login; the answer as
+/// it came, `None` when the ask failed.
+pub fn gif_search(q: &str, limit: u32) -> Option<serde_json::Value> {
+    let a = agent();
+    let call = if q.is_empty() {
+        a.get(&format!("{BASE}/api/gifs/top"))
+    } else {
+        a.get(&format!("{BASE}/api/gifs/search")).query("q", q)
+    };
+    call.query("limit", limit.to_string())
+        .call()
+        .ok()?
+        .body_mut()
+        .read_json()
+        .ok()
+}
+
 /// a post search's answer as feed rows, the best match last. no `results` list is a failed ask.
 pub(crate) fn search_rows(v: &serde_json::Value) -> Option<Vec<heatsync_core::proto::SpecialLine>> {
     let mut rows: Vec<_> = v

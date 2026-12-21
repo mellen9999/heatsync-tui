@@ -77,6 +77,7 @@ mod follow;
 mod followevents;
 mod followlog;
 mod found;
+mod gifpick;
 mod grant;
 mod groupdm;
 mod heap;

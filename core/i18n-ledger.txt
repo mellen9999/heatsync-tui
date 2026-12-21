@@ -364,6 +364,11 @@ followev.new_show	b52fc6b6	53ae71b6
 followev.no_follows	ce9a8532	a87d47b6
 followev.not_saved	182dc2cf	d4d3790a
 followev.title	926fd731	386fe87f
+gifs.failed	b3640a71	6d29ff11
+gifs.heading	6dd49783	32ffa065
+gifs.none	04833293	a36c3593
+gifs.put	7676b967	bca2ac65
+gifs.top	d84d826f	5889fb68
 grant.log_in_again	6135852d	b2b404f5
 grant.not_saved	9cdf4f11	57a01dba
 group.blocked	c9c59ba0	e3f558df
@@ -1148,6 +1153,7 @@ slash.d_exportsettings	14b8473b	1032df73
 slash.d_feed	6ec574e5	52877a3c
 slash.d_feedback	f8024e21	cd566b5b
 slash.d_follow	95ad8832	d5dedb5b
+slash.d_gif	44624c7a	25d37247
 slash.d_group	f4337e51	43726be9
 slash.d_help	6b857809	37123544
 slash.d_hidebots	917b4765	82cc4cc6

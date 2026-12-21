@@ -142,6 +142,7 @@ pub const TABLE: &[Spec] = &[
         Ours,
     ),
     c("people", &[], "<name>", "slash.d_people", People, Ours),
+    c("gif", &["gifs"], "[words]", "slash.d_gif", Emotes, Ours),
     c("registry", &[], "[name]", "slash.d_registry", People, Ours),
     c("summary", &["stats"], "", "slash.d_summary", Tabs, Ours),
     c(

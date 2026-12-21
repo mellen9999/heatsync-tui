@@ -191,6 +191,10 @@ pub(super) fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
             app.mode = InputMode::Normal;
             crate::input::open_link(app, &crate::copyto::profile_page(&user));
         }
+        picker::Action::Gif(url) => {
+            app.picker = None;
+            crate::gifpick::put(app, &url);
+        }
         picker::Action::OpenFollows(rows) => {
             app.picker = None;
             app.mode = InputMode::Normal;

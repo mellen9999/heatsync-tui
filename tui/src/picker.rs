@@ -81,6 +81,8 @@ pub enum Ask {
     In(String),
     /// heatsync profiles whose name has these words (`/people`)
     People(String),
+    /// heatsync's gif library: the words searched (none: the busiest) (`/gif`)
+    Gifs(String),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -473,6 +475,8 @@ pub enum Action {
     Category(String),
     /// open this heatsync profile's page (its username).
     Profile(String),
+    /// put this gif's link in the message box (its address).
+    Gif(String),
 }
 
 pub struct Picker {
@@ -672,6 +676,14 @@ impl Picker {
                     .visible()
                     .get(self.cursor)
                     .map_or(Action::None, |e| Action::Profile(e.name.clone()));
+            }
+            // a gif row puts its link in the box: nothing on the gif list joins or merges
+            KeyCode::Enter if matches!(self.ask, Ask::Gifs(_)) => {
+                return self
+                    .visible()
+                    .get(self.cursor)
+                    .and_then(|e| e.also.first())
+                    .map_or(Action::None, |u| Action::Gif(u.clone()));
             }
             KeyCode::Enter
                 if k.modifiers
@@ -896,6 +908,8 @@ impl Picker {
                 ) {
                     (Ask::In(_), Some(t)) => trf("livecat.live_in", &[("name", t)]),
                     (Ask::People(q), _) => trf("profiles.heading", &[("q", q)]),
+                    (Ask::Gifs(q), _) if q.is_empty() => tr("gifs.top").to_string(),
+                    (Ask::Gifs(q), _) => trf("gifs.heading", &[("q", q)]),
                     _ => e.section.label().to_string(),
                 };
                 body.push(Line::from(Span::styled(format!(" {label}"), bold)));
@@ -904,7 +918,11 @@ impl Picker {
             if i == self.cursor {
                 cursor_at = body.len();
             }
-            body.push(row(e, w, i == self.cursor));
+            body.push(if matches!(self.ask, Ask::Gifs(_)) {
+                crate::gifpick::row(e, w, i == self.cursor)
+            } else {
+                row(e, w, i == self.cursor)
+            });
         }
         let none_live = self
             .fetched
@@ -913,6 +931,11 @@ impl Picker {
         if matches!(self.ask, Ask::In(_)) && none_live {
             body.push(Line::from(Span::styled(
                 format!(" {}", tr("livecat.nothing_live")),
+                palette::DIM,
+            )));
+        } else if matches!(self.ask, Ask::Gifs(_)) && none_live {
+            body.push(Line::from(Span::styled(
+                format!(" {}", tr("gifs.none")),
                 palette::DIM,
             )));
         } else if matches!(self.ask, Ask::People(_)) && none_live {

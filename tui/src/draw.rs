@@ -1471,18 +1471,25 @@ pub(crate) fn draw_footer(
         let cats = app.picker.as_ref().is_some_and(|p| {
             matches!(
                 p.ask,
-                crate::picker::Ask::Categories | crate::picker::Ask::People(_)
+                crate::picker::Ask::Categories
+                    | crate::picker::Ask::People(_)
+                    | crate::picker::Ask::Gifs(_)
             )
         });
+        let gifs = app
+            .picker
+            .as_ref()
+            .is_some_and(|p| matches!(p.ask, crate::picker::Ask::Gifs(_)));
+        let open = if gifs { "draw.h_put" } else { "draw.h_open" };
         // typing: the keys are letters, and esc steps back to the list. else the list's own keys
         if app.picker.as_ref().is_some_and(|p| p.typing()) {
             spans.extend(hint("type", "draw.h_filter"));
-            spans.extend(hint("enter", "draw.h_open"));
+            spans.extend(hint("enter", open));
             spans.extend(hint("esc", "draw.h_done"));
         } else {
             spans.extend(hint("jk", "draw.h_move"));
             spans.extend(hint("i", "draw.h_type"));
-            spans.extend(hint("enter", "draw.h_open"));
+            spans.extend(hint("enter", open));
             if !cats {
                 spans.extend(hint("+", "draw.h_merge"));
             }
