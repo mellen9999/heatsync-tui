@@ -360,7 +360,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                 spans.extend(crate::tablabel::spans(
                     &crate::tablabel::Label {
                         name: ch.label(),
-                        mid: &format!("·{}", ch.platform.tag()),
+                        mid: &format!("·{}", ch.platform.letter()),
                         plus: &plus(ch),
                         count: &app
                             .tab_counter
@@ -936,7 +936,7 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
 fn manage_name(ch: &Channel) -> String {
     let tags = ch
         .subs()
-        .map(|(p, _)| p.tag())
+        .map(|(p, _)| p.letter().to_string())
         .collect::<Vec<_>>()
         .join("+");
     // a tab with no source (whispers, mentions, feed) is just its name, no dangling dot
@@ -1225,7 +1225,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             for (n, (p, name)) in ch.subs().enumerate() {
                 spans.push(Span::styled((n + 1).to_string(), palette::HEAD));
                 spans.push(Span::styled(
-                    format!(" {}:{name}  ", ch.leg_tag(p, name)),
+                    format!(" {}:{name}  ", ch.leg_name(p, name)),
                     palette::DIM,
                 ));
             }
@@ -1236,7 +1236,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             ] {
                 if slot_of(ch, p).is_none() {
                     spans.push(Span::styled(key, palette::HEAD));
-                    spans.push(Span::styled(format!(" {}:—  ", p.tag()), palette::DIM));
+                    spans.push(Span::styled(format!(" {}:—  ", p.id()), palette::DIM));
                 }
             }
             spans.extend(hint("+", "draw.h_add"));
@@ -1250,9 +1250,9 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         let on = app.channels.get(app.manage_cursor);
         let title = match slot {
             Slot::New => tr("draw.add_slot").to_string(),
-            Slot::Of(p) => trf("draw.edit_slot", &[("tag", p.tag())]),
+            Slot::Of(p) => trf("draw.edit_slot", &[("tag", p.id())]),
             Slot::At(at) => {
-                let leg = on.and_then(|c| c.source(at).map(|(p, n)| c.leg_tag(p, &n)));
+                let leg = on.and_then(|c| c.source(at).map(|(p, n)| c.leg_name(p, &n)));
                 trf("draw.edit_slot", &[("tag", leg.as_deref().unwrap_or(""))])
             }
         };
@@ -1467,11 +1467,11 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
         // the tag names the mode as well as the target, so `esc` never leaves
         // you guessing whether a keystroke will type or command.
         let normal = app.line.mode() == edit::Mode::Normal;
-        // a virtual tab has no platform, so it carries no ·tw.
+        // a virtual tab has no platform, so it carries no ·T.
         let target = if let Some(ch) = here.filter(|ch| ch.kind.is_special()) {
             ch.label().to_owned()
         } else if let Some(ch) = here.filter(|ch| ch.merged()) {
-            // a merged tab names the feeds the line goes to: xqc·tw+kk (a reply goes where its line came from)
+            // a merged tab names the feeds the line goes to: xqc·T+K (a reply goes where its line came from)
             let from = app
                 .reply
                 .as_ref()
@@ -1483,7 +1483,7 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                     .collect();
             format!("{}·{}", ch.label(), tags.join("+"))
         } else if let Some(ch) = here {
-            format!("{}·{}", ch.label(), ch.platform.tag())
+            format!("{}·{}", ch.label(), ch.platform.letter())
         } else {
             "heatsync".to_owned()
         };

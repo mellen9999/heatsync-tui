@@ -113,14 +113,6 @@ pub enum Platform {
 }
 
 impl Platform {
-    pub fn tag(self) -> &'static str {
-        match self {
-            Platform::Twitch => "tw",
-            Platform::Kick => "kk",
-            Platform::Youtube => "yt",
-        }
-    }
-
     /// the platform's name as the site writes it in a tab entry and a leg id.
     pub const fn id(self) -> &'static str {
         match self {
@@ -234,7 +226,7 @@ impl Tag {
 }
 
 impl Platform {
-    /// one-letter label for line prefixes.
+    /// one-letter label: the `[T]` line mark and a tab's `·T` (the one source for both).
     pub fn letter(self) -> char {
         match self {
             Platform::Twitch => 'T',
@@ -1087,11 +1079,19 @@ impl Channel {
             .map(|i| i + 1)
     }
 
-    /// a source's short mark: `tw`, or `tw2` when the tab holds two or more of that platform.
+    /// a source's short mark in a tab name: `T`, or `T2` when the tab holds two or more of that platform.
     pub fn leg_tag(&self, platform: Platform, name: &str) -> String {
         match self.leg_no(platform, name) {
-            Some(n) => format!("{}{n}", platform.tag()),
-            None => platform.tag().to_string(),
+            Some(n) => format!("{}{n}", platform.letter()),
+            None => platform.letter().to_string(),
+        }
+    }
+
+    /// a source's name in prose: `twitch`, or `twitch2` when the tab holds two or more of that platform.
+    pub fn leg_name(&self, platform: Platform, name: &str) -> String {
+        match self.leg_no(platform, name) {
+            Some(n) => format!("{}{n}", platform.id()),
+            None => platform.id().to_string(),
         }
     }
 
@@ -1465,8 +1465,10 @@ mod channel_tests {
         );
         assert_eq!(c.leg_no(Platform::Twitch, "nope"), None);
         assert_eq!(c.leg_no(Platform::Kick, "xqc"), None, "one kick channel");
-        assert_eq!(c.leg_tag(Platform::Twitch, "poke"), "tw2");
-        assert_eq!(c.leg_tag(Platform::Kick, "xqc"), "kk");
+        assert_eq!(c.leg_tag(Platform::Twitch, "poke"), "T2");
+        assert_eq!(c.leg_tag(Platform::Kick, "xqc"), "K");
+        assert_eq!(c.leg_name(Platform::Twitch, "poke"), "twitch2");
+        assert_eq!(c.leg_name(Platform::Kick, "xqc"), "kick");
     }
 
     #[test]

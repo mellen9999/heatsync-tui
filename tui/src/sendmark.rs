@@ -536,7 +536,7 @@ mod tests {
         ch.messages[4].extra.send = None;
         let got = redo(&mut ch, &none, 0);
         let mut who: Vec<_> = got.iter().map(|g| (g.platform, g.text.as_str())).collect();
-        who.sort_by_key(|g| g.0.tag());
+        who.sort_by_key(|g| g.0.id());
         assert_eq!(who, [(Platform::Kick, "new"), (Platform::Twitch, "new")]);
         assert_eq!(
             ch.messages.len(),

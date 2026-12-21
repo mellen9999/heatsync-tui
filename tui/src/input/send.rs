@@ -634,7 +634,7 @@ pub(super) fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool
             };
             let now = ch.send_legs(&skip, &live, None).iter().any(|s| s.0 == p);
             if !ch.toggle_send(&leg, !now, &skip, &live) {
-                app.status = Some(trf("input.status_send_last", &[("platform", p.tag())]));
+                app.status = Some(trf("input.status_send_last", &[("platform", p.id())]));
             }
         }
         _ => return false,

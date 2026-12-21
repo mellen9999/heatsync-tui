@@ -158,7 +158,7 @@ fn one_feed_held_among_several_names_that_feed_and_is_not_a_refusal() {
     assert_eq!(m.extra.send, Some(SendMark::Held));
     assert_eq!(
         m.extra.send_note,
-        format!("tw: {}", tr("input.notice_msg_rejected"))
+        format!("twitch: {}", tr("input.notice_msg_rejected"))
     );
 }
 
@@ -178,14 +178,14 @@ fn two_feeds_on_one_platform_are_named_by_room_in_the_row_note() {
         leg(Platform::Kick, "xqc", None),
     ];
     crate::sendfan::refresh(&mut m);
-    assert_eq!(m.extra.send_note, "out on tw:xqc+tw:poke");
+    assert_eq!(m.extra.send_note, "out on twitch:xqc+twitch:poke");
     m.extra.send_legs[1].mark = Some(SendMark::Refused("slow mode".into()));
     crate::sendfan::refresh(&mut m);
     let Some(SendMark::Refused(why)) = &m.extra.send else {
         panic!("a refusal")
     };
     assert!(
-        why.contains("tw:poke") && !why.contains("tw refused"),
+        why.contains("twitch:poke") && !why.contains("twitch refused"),
         "{why}"
     );
 }

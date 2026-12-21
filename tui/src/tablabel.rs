@@ -76,7 +76,7 @@ impl Counter {
 /// what a tab is called and how it stands.
 pub(crate) struct Label<'a> {
     pub name: &'a str,
-    /// `·tw` (tab bar) or empty (tab column).
+    /// `·T` (tab bar) or empty (tab column).
     pub mid: &'a str,
     /// `+2` on a merged tab.
     pub plus: &'a str,

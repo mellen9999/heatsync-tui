@@ -110,13 +110,13 @@ fn a_feed_still_out_is_named_on_the_row_and_the_other_feeds_echo_does_not_settle
     let r = rows(&a);
     assert_eq!(r.len(), 1, "stand-in: one row for two feeds");
     assert_eq!(r[0].extra.send, Some(SendMark::Pending));
-    assert_eq!(r[0].extra.send_note, "out on tw+kk");
+    assert_eq!(r[0].extra.send_note, "out on twitch+kick");
     echo(&mut a, Platform::Twitch, "t1", "me_tw", WORDS);
     let r = rows(&a);
     assert_eq!(r.len(), 1);
     assert_eq!(r[0].id.as_deref(), Some("t1"));
     assert_eq!(r[0].extra.send, Some(SendMark::Pending));
-    assert_eq!(r[0].extra.send_note, "out on kk");
+    assert_eq!(r[0].extra.send_note, "out on kick");
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn a_refusal_on_one_feed_says_which_and_why_on_the_same_row() {
     assert_eq!(
         r[0].extra.send,
         Some(SendMark::Refused(
-            "sent on tw · refused on kk: slow mode: wait 30s".into()
+            "sent on twitch · refused on kick: slow mode: wait 30s".into()
         ))
     );
 }
@@ -149,7 +149,7 @@ fn alt_enter_sends_only_the_refused_feed_and_it_stays_one_row() {
     let r = rows(&a);
     assert_eq!(r.len(), 1, "still one row");
     assert_eq!(r[0].extra.send, Some(SendMark::Pending));
-    assert_eq!(r[0].extra.send_note, "out on kk");
+    assert_eq!(r[0].extra.send_note, "out on kick");
     echo(&mut a, Platform::Kick, "k2", "me_kk", WORDS);
     let r = rows(&a);
     assert_eq!((r.len(), r[0].extra.send.clone()), (1, None));
@@ -166,7 +166,7 @@ fn alt_enter_on_a_send_where_both_feeds_refused_is_one_row_with_both_out() {
     assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (1, 1));
     let r = rows(&a);
     assert_eq!(r.len(), 1);
-    assert_eq!(r[0].extra.send_note, "out on tw+kk");
+    assert_eq!(r[0].extra.send_note, "out on twitch+kick");
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn someone_elses_identical_words_are_their_own_rows_and_settle_nothing() {
     let r = rows(&a);
     assert_eq!(r.len(), 4, "mine, plus three others");
     assert_eq!(r[0].extra.send, Some(SendMark::Pending), "still out");
-    assert_eq!(r[0].extra.send_note, "out on tw+kk");
+    assert_eq!(r[0].extra.send_note, "out on twitch+kick");
 }
 
 #[test]
@@ -216,7 +216,7 @@ fn a_feed_with_no_answer_in_20_seconds_is_named() {
     assert!(crate::sendmark::lapse(&mut a.channels[0], at));
     let r = rows(&a);
     assert_eq!(r[0].extra.send, Some(SendMark::Unconfirmed));
-    assert_eq!(r[0].extra.send_note, "no word from kk");
+    assert_eq!(r[0].extra.send_note, "no word from kick");
 }
 
 #[test]
@@ -230,4 +230,12 @@ fn a_feed_with_no_link_leaves_a_plain_single_row() {
     assert_eq!(r[0].extra.send, Some(SendMark::Pending));
     echo(&mut a, Platform::Twitch, "t1", "me_tw", WORDS);
     assert_eq!(rows(&a).len(), 1);
+}
+
+#[test]
+fn a_send_note_names_kick_in_full_never_kk() {
+    let (mut a, _rx, _trx) = merged();
+    say(&mut a, WORDS);
+    let note = &rows(&a)[0].extra.send_note;
+    assert!(note.contains("kick") && !note.contains("kk"), "{note:?}");
 }

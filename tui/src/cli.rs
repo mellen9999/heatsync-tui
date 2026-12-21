@@ -809,7 +809,7 @@ pub fn probe(args: &[String]) -> std::io::Result<()> {
             Ok(ChatEvent::Line(l) | ChatEvent::Replay(l)) => {
                 println!(
                     "[{}/{}] {}: {}",
-                    plat_tag(l.platform),
+                    l.platform.id(),
                     l.channel,
                     l.user,
                     l.content
@@ -824,10 +824,6 @@ pub fn probe(args: &[String]) -> std::io::Result<()> {
     }
     eprintln!("{n} lines in 8s");
     Ok(())
-}
-
-fn plat_tag(p: Platform) -> &'static str {
-    p.tag()
 }
 
 /// trim an ISO timestamp to `HH:MM:SS` for terminal density.

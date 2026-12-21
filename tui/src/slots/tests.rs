@@ -18,7 +18,7 @@ fn add(a: &mut App, text: &str) {
 fn names(a: &App) -> Vec<String> {
     a.channels[0]
         .subs()
-        .map(|(p, n)| format!("{}:{n}", p.tag()))
+        .map(|(p, n)| format!("{}:{n}", p.id()))
         .collect()
 }
 
@@ -26,10 +26,10 @@ fn sent(rx: &Receiver<net::Outbound>) -> Vec<String> {
     rx.try_iter()
         .map(|o| match o {
             net::Outbound::Join { platform, channel } => {
-                format!("join {}:{channel}", platform.tag())
+                format!("join {}:{channel}", platform.id())
             }
             net::Outbound::Part { platform, channel } => {
-                format!("part {}:{channel}", platform.tag())
+                format!("part {}:{channel}", platform.id())
             }
             _ => "other".into(),
         })
@@ -40,11 +40,11 @@ fn sent(rx: &Receiver<net::Outbound>) -> Vec<String> {
 fn plus_adds_a_second_channel_of_the_same_platform_and_joins_it() {
     let (mut a, rx) = rig();
     add(&mut a, "poke");
-    assert_eq!(names(&a), ["tw:xqc", "tw:poke"]);
-    assert_eq!(sent(&rx), ["join tw:poke"]);
+    assert_eq!(names(&a), ["twitch:xqc", "twitch:poke"]);
+    assert_eq!(sent(&rx), ["join twitch:poke"]);
     // the tab names them apart now
-    assert_eq!(a.channels[0].leg_tag(Platform::Twitch, "xqc"), "tw1");
-    assert_eq!(a.channels[0].leg_tag(Platform::Twitch, "poke"), "tw2");
+    assert_eq!(a.channels[0].leg_tag(Platform::Twitch, "xqc"), "T1");
+    assert_eq!(a.channels[0].leg_tag(Platform::Twitch, "poke"), "T2");
     assert_eq!(a.mode, InputMode::Manage);
 }
 
@@ -52,20 +52,23 @@ fn plus_adds_a_second_channel_of_the_same_platform_and_joins_it() {
 fn plus_takes_the_join_prompts_words_for_the_other_platforms() {
     let (mut a, rx) = rig();
     add(&mut a, "kick:amy");
-    add(&mut a, "yt:@lofi");
-    assert_eq!(names(&a), ["tw:xqc", "kk:amy", "yt:@lofi"]);
-    assert_eq!(sent(&rx), ["join kk:amy", "join yt:@lofi"]);
+    add(&mut a, "youtube:@lofi");
+    assert_eq!(names(&a), ["twitch:xqc", "kick:amy", "youtube:@lofi"]);
+    assert_eq!(sent(&rx), ["join kick:amy", "join youtube:@lofi"]);
 }
 
 #[test]
 fn a_channel_already_in_the_tab_or_open_in_another_is_not_added_twice() {
     let (mut a, rx) = rig();
     add(&mut a, "XQC");
-    assert_eq!(names(&a), ["tw:xqc"]);
-    assert!(a.status.as_deref().is_some_and(|s| s.contains("tw:XQC")));
+    assert_eq!(names(&a), ["twitch:xqc"]);
+    assert!(a
+        .status
+        .as_deref()
+        .is_some_and(|s| s.contains("twitch:XQC")));
     a.status = None;
     add(&mut a, "kick:kripp");
-    assert_eq!(names(&a), ["tw:xqc"], "kripp is open in the second tab");
+    assert_eq!(names(&a), ["twitch:xqc"], "kripp is open in the second tab");
     assert!(a.status.is_some());
     assert!(sent(&rx).is_empty());
 }
@@ -92,11 +95,11 @@ fn a_tab_stops_at_six_channels_and_says_so() {
 #[test]
 fn a_tab_takes_two_youtube_channels_not_three() {
     let (mut a, rx) = rig();
-    add(&mut a, "yt:@one");
-    add(&mut a, "yt:@two");
+    add(&mut a, "youtube:@one");
+    add(&mut a, "youtube:@two");
     sent(&rx);
     a.status = None;
-    add(&mut a, "yt:@three");
+    add(&mut a, "youtube:@three");
     assert_eq!(a.channels[0].subs().count(), 3);
     assert!(a.status.as_deref().is_some_and(|s| s.contains('2')));
     assert!(sent(&rx).is_empty());
@@ -117,8 +120,8 @@ fn a_number_picks_one_channel_to_retype_in_place() {
     assert_eq!(a.input, "poke", "prefilled with its name");
     a.input = "pokimane".into();
     apply(&mut a, Slot::At(1));
-    assert_eq!(names(&a), ["tw:xqc", "tw:pokimane", "kk:amy"]);
-    assert_eq!(sent(&rx), ["part tw:poke", "join tw:pokimane"]);
+    assert_eq!(names(&a), ["twitch:xqc", "twitch:pokimane", "kick:amy"]);
+    assert_eq!(sent(&rx), ["part twitch:poke", "join twitch:pokimane"]);
 }
 
 #[test]
@@ -129,16 +132,16 @@ fn empty_takes_the_picked_channel_out_and_the_rest_keep_their_place() {
     sent(&rx);
     a.input = String::new();
     apply(&mut a, Slot::At(1));
-    assert_eq!(names(&a), ["tw:xqc", "kk:amy"]);
-    assert_eq!(sent(&rx), ["part tw:poke"]);
+    assert_eq!(names(&a), ["twitch:xqc", "kick:amy"]);
+    assert_eq!(sent(&rx), ["part twitch:poke"]);
     // the primary can go too: the next one leads
     apply(&mut a, Slot::At(0));
-    assert_eq!(names(&a), ["kk:amy"]);
+    assert_eq!(names(&a), ["kick:amy"]);
     assert_eq!(
         (a.channels[0].platform, a.channels[0].name.as_str()),
         (Platform::Kick, "amy")
     );
-    assert_eq!(sent(&rx), ["part tw:xqc"]);
+    assert_eq!(sent(&rx), ["part twitch:xqc"]);
 }
 
 #[test]
@@ -146,7 +149,7 @@ fn the_last_channel_stays() {
     let (mut a, rx) = rig();
     a.input = String::new();
     apply(&mut a, Slot::At(0));
-    assert_eq!(names(&a), ["tw:xqc"]);
+    assert_eq!(names(&a), ["twitch:xqc"]);
     assert!(a.status.is_some());
     assert!(sent(&rx).is_empty());
 }
@@ -161,11 +164,11 @@ fn a_platform_key_still_edits_the_first_channel_of_that_platform() {
     assert_eq!(a.input, "xqc");
     a.input = "forsen".into();
     apply(&mut a, Slot::Of(Platform::Twitch));
-    assert_eq!(names(&a), ["tw:forsen", "tw:poke"]);
+    assert_eq!(names(&a), ["twitch:forsen", "twitch:poke"]);
     // a platform with none yet gets one
     a.input = "amy".into();
     apply(&mut a, Slot::Of(Platform::Kick));
-    assert_eq!(names(&a), ["tw:forsen", "tw:poke", "kk:amy"]);
+    assert_eq!(names(&a), ["twitch:forsen", "twitch:poke", "kick:amy"]);
 }
 
 #[test]
@@ -211,10 +214,10 @@ fn a_renamed_slot_takes_a_pasted_address_and_refuses_what_is_no_channel() {
     sent(&rx);
     a.input = "https://www.twitch.tv/forsen".into();
     apply(&mut a, Slot::Of(Platform::Twitch));
-    assert_eq!(names(&a), ["tw:forsen"]);
+    assert_eq!(names(&a), ["twitch:forsen"]);
     a.input = "forsenhttps://www.twitch.tv/xqc".into();
     apply(&mut a, Slot::Of(Platform::Twitch));
-    assert_eq!(names(&a), ["tw:forsen"], "the tab is unchanged");
+    assert_eq!(names(&a), ["twitch:forsen"], "the tab is unchanged");
     assert!(a
         .status
         .as_deref()

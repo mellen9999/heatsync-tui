@@ -21,13 +21,13 @@ fn rank(p: Platform) -> u8 {
     }
 }
 
-/// a leg's short name on a row: its platform (`tw`), or with its room (`tw:poke`) when two legs of this send
-/// are on the same platform, so a note never says "tw" of two.
+/// a leg's short name on a row: its platform (`twitch`), or with its room (`twitch:poke`) when two legs of this send
+/// are on the same platform, so a note never says "twitch" of two.
 fn named(l: &SendLeg, all: &[SendLeg]) -> String {
     if all.iter().filter(|o| o.platform == l.platform).count() > 1 {
-        format!("{}:{}", l.platform.tag(), l.channel)
+        format!("{}:{}", l.platform.id(), l.channel)
     } else {
-        l.platform.tag().to_string()
+        l.platform.id().to_string()
     }
 }
 
@@ -329,7 +329,7 @@ mod tests {
             "the kick echo is the row's kick leg; twitch is still out"
         );
         let row = &ch.messages[2];
-        assert_eq!(row.extra.send_note, "out on tw");
+        assert_eq!(row.extra.send_note, "out on twitch");
     }
 
     #[test]
@@ -355,6 +355,6 @@ mod tests {
         assert_eq!(row.id.as_deref(), Some("t1"));
         assert_eq!(row.extra.ts, 7, "the clock stays the send's");
         assert_eq!(row.extra.send_legs.len(), 2);
-        assert_eq!(row.extra.send_note, "out on kk");
+        assert_eq!(row.extra.send_note, "out on kick");
     }
 }

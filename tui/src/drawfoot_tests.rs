@@ -173,7 +173,7 @@ fn a_tab_with_no_source_is_just_its_name_in_manage() {
     assert_eq!(manage_name(&special), special.name);
     assert!(!manage_name(&special).ends_with('·'));
     let a = app();
-    assert_eq!(manage_name(&a.channels[0]), "xqc·tw");
+    assert_eq!(manage_name(&a.channels[0]), "xqc·T");
 }
 
 fn parked(cursor: u64) -> String {
@@ -250,11 +250,11 @@ fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at()
     }
     let r = bar(&a, 200);
     for want in [
-        " forsen·tw ",
-        " slug·kk ",
-        " drdisrespect·yt ",
-        &format!(" {UC}·yt "),
-        " mix·tw+2 ",
+        " forsen·T ",
+        " slug·K ",
+        " drdisrespect·Y ",
+        &format!(" {UC}·Y "),
+        " mix·T+2 ",
     ] {
         assert!(r.contains(want), "{want:?} in {r:?}");
     }
@@ -272,15 +272,15 @@ fn the_box_tag_numbers_a_platform_the_tab_holds_twice_and_names_where_the_line_g
     a.channels[0].extra = vec![(Platform::Twitch, "poke".into())];
     a.mode = InputMode::Insert;
     // an untouched tab sends to its one channel: the first
-    assert!(row(&a, 80).contains("xqc·tw1 "), "{}", row(&a, 80));
+    assert!(row(&a, 80).contains("xqc·T1 "), "{}", row(&a, 80));
     // both on: both named
     assert!(a.channels[0].toggle_send("twitch:poke", true, &[], &|_, _| false));
-    assert!(row(&a, 80).contains("xqc·tw1+tw2 "), "{}", row(&a, 80));
+    assert!(row(&a, 80).contains("xqc·T1+T2 "), "{}", row(&a, 80));
     // a lone channel of its platform stays bare
     let mut b = app();
     b.channels[0].extra = vec![(Platform::Kick, "xqc".into())];
     b.mode = InputMode::Insert;
-    assert!(row(&b, 80).contains("xqc·tw "), "{}", row(&b, 80));
+    assert!(row(&b, 80).contains("xqc·T "), "{}", row(&b, 80));
 }
 
 /// connected is the green dot and the channel count, no word: the word that stood there, "live", read as
@@ -803,4 +803,16 @@ fn the_key_row_names_v_where_there_is_a_line_to_pick() {
     typing.channels[typing.focus].system(a.channels[a.focus].messages[0].clone());
     typing.mode = InputMode::Insert;
     assert!(!row(&typing, 160).contains(&v), "{:?}", row(&typing, 160));
+}
+
+#[test]
+fn a_kick_tab_reads_k_in_the_tab_bar_never_kk() {
+    let mut a = app();
+    a.channels.clear();
+    a.emotes.clear();
+    a.channels.push(Channel::new("slug", Platform::Kick, 5));
+    a.emotes.push(EmoteSet::new().into());
+    let r = bar(&a, 80);
+    assert!(r.contains(" slug·K "), "{r:?}");
+    assert!(!r.contains("kk"), "{r:?}");
 }

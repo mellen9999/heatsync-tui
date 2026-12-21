@@ -154,7 +154,7 @@ fn apply(app: &mut App, slot: Slot) {
     }
     // duplicate guards: same source twice in one tab, or open in another tab
     // (inbound lines route to the first matching tab — a dupe would shadow it).
-    let src = format!("{}:{new}", p.tag());
+    let src = format!("{}:{new}", p.id());
     if app.channels[i].matches(p, &new) {
         app.status = Some(trf("input.status_dup_here", &[("src", &src)]));
         return;

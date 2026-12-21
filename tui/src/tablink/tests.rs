@@ -6,10 +6,10 @@ fn a_link_with_extras_opens_one_tab_holding_every_channel_in_order() {
     let mut a = app();
     open(&mut a, "t:a,k:c,t2:b,k2:d");
     let ch = a.channels.last().unwrap();
-    let subs: Vec<String> = ch.subs().map(|(p, n)| format!("{}:{n}", p.tag())).collect();
-    assert_eq!(subs, ["tw:a", "kk:c", "tw:b", "kk:d"]);
-    assert_eq!(ch.leg_tag(Platform::Twitch, "b"), "tw2");
-    assert_eq!(ch.leg_tag(Platform::Kick, "d"), "kk2");
+    let subs: Vec<String> = ch.subs().map(|(p, n)| format!("{}:{n}", p.id())).collect();
+    assert_eq!(subs, ["twitch:a", "kick:c", "twitch:b", "kick:d"]);
+    assert_eq!(ch.leg_tag(Platform::Twitch, "b"), "T2");
+    assert_eq!(ch.leg_tag(Platform::Kick, "d"), "K2");
 }
 
 #[test]
