@@ -101,7 +101,8 @@ const DROPPED: Modifier = Modifier::BOLD
     .union(Modifier::UNDERLINED)
     .union(Modifier::ITALIC);
 
-/// settle every cell of a finished frame, for the console itself.
+/// settle every cell of a finished frame, for the console itself (what the tests read).
+#[cfg(test)]
 pub(crate) fn settle(buf: &mut Buffer) {
     settle_in(buf, false);
 }

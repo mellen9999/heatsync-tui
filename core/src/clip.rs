@@ -34,6 +34,9 @@ const HELPERS: &[Helper] = &[
 /// whenever it ends.
 const WAIT: Duration = Duration::from_secs(2);
 
+/// hands the text to tmux; true = tmux took it
+type GiveToTmux = fn(&str) -> bool;
+
 /// the label of a copy that only tmux holds: paste it inside tmux, nowhere else.
 pub const TMUX_ONLY: &str = "tmux only";
 
@@ -56,7 +59,7 @@ pub fn copy_in(
     copy_with(
         HELPERS,
         text,
-        in_tmux.then_some((tmux_buffer as fn(&str) -> bool, tmux_passes_it_on)),
+        in_tmux.then_some((tmux_buffer as GiveToTmux, tmux_passes_it_on)),
         osc52,
     )
 }
@@ -67,7 +70,7 @@ pub fn copy_in(
 fn copy_with<F: FnOnce() -> bool>(
     helpers: &[Helper],
     text: &str,
-    tmux: Option<(fn(&str) -> bool, F)>,
+    tmux: Option<(GiveToTmux, F)>,
     ask_terminal: impl FnOnce(&str) -> Result<(), String>,
 ) -> Result<&'static str, String> {
     for &(bin, args, utf16) in helpers {
@@ -196,7 +199,7 @@ mod tests {
     }
 
     /// not inside tmux
-    const NO_TMUX: Option<(fn(&str) -> bool, fn() -> bool)> = None;
+    const NO_TMUX: Option<(GiveToTmux, fn() -> bool)> = None;
 
     #[test]
     fn inside_tmux_a_copy_tmux_took_is_named_for_how_far_it_goes() {
