@@ -67,6 +67,7 @@ pub mod people;
 pub mod personal;
 pub mod pred;
 pub mod proto;
+pub mod rate;
 pub mod resume;
 pub mod room;
 pub mod rules;
@@ -645,6 +646,8 @@ pub struct Channel {
     pub heat: f64,
     /// wall-clock ms of the last heat update — decay is computed against it.
     pub last_ms: u64,
+    /// chat lines a minute, for the tab bar (see [`rate`]).
+    pub rate: rate::Rate,
     pub messages: VecDeque<Message>,
     /// live lines recorded since the tab was last on screen.
     unread: u32,
@@ -718,6 +721,7 @@ impl Channel {
             send: sendto::Targets::default(),
             heat: 0.0,
             last_ms: 0,
+            rate: rate::Rate::default(),
             messages: VecDeque::with_capacity(cap),
             unread: 0,
             pinged: false,
@@ -1414,12 +1418,17 @@ impl Channel {
             msg.extra.session_first = first && !msg.extra.first;
         }
         let said = msg.extra.said_ms;
+        let is_event = msg.note.is_some();
         self.messages.push_back(msg);
         self.seq += 1;
         self.by_said(said);
         // a line the filters hide is not news: it is not counted as unread
         if shown {
             self.unread = self.unread.saturating_add(1);
+            // chat only: an event row (sub, raid, went live) is not how fast people talk
+            if !is_event {
+                self.rate.hit(now_ms);
+            }
         }
     }
 }
@@ -1902,6 +1911,35 @@ mod channel_tests {
         let mut c = Channel::new("x", Platform::Twitch, 8);
         c.backfill("x", vec![msg("a", "old")]);
         assert_eq!(c.unread(), Unread::None);
+    }
+
+    #[test]
+    fn only_arriving_chat_feeds_the_rate_not_events_system_rows_or_history() {
+        let mut c = Channel::new("x", Platform::Twitch, 8);
+        c.record(msg("a", "hi"), 5_000);
+        c.record(msg("b", "yo"), 5_100);
+        let mut ev = msg("", "someone subbed");
+        ev.note = Some(Note {
+            kind: NoteKind::Sub,
+            what: String::new(),
+        });
+        c.record(ev, 5_200);
+        c.system(msg("", "not chat"));
+        c.backfill("x", vec![msg("old", "older")]);
+        c.deliver_own(msg("me", "mine"));
+        assert_eq!(c.rate.per_minute(6_000), 2);
+        assert_eq!(c.rate.per_minute(64_999), 2, "still inside the minute");
+        assert_eq!(c.rate.per_minute(65_000), 0, "a minute on it has gone");
+    }
+
+    #[test]
+    fn a_merged_tab_counts_every_leg() {
+        let mut c = crowd();
+        c.record(msg("a", "from twitch"), 5_000);
+        let mut k = msg("b", "from kick");
+        k.platform = Platform::Kick;
+        c.record(k, 5_000);
+        assert_eq!(c.rate.per_minute(5_000), 2);
     }
 
     fn msg(user: &str, text: &str) -> Message {

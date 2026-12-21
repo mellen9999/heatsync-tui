@@ -380,6 +380,16 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
             .map(|t| t.iter().map(|s| s.content.width()).sum())
             .collect();
         let (from, to) = crate::tabwin::window(&widths, app.focus, area.width as usize);
+        // the speed of the chat in front, at the right end: only when every tab is on the row and
+        // there is room left over (a cut bar means the row is full)
+        let speed = (from == 0 && to == widths.len())
+            .then(|| {
+                let lines = app.channels[app.focus]
+                    .rate
+                    .per_minute(crate::clock::now_ms().unsigned_abs());
+                crate::tablabel::rate(lines, widths.iter().sum(), area.width as usize)
+            })
+            .flatten();
         let mut spans = Vec::new();
         if from > 0 {
             spans.push(Span::styled("\u{2039}", palette::DIM));
@@ -389,6 +399,14 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
             spans.push(Span::styled("\u{203a}", palette::DIM));
         }
         f.render_widget(Paragraph::new(Line::from(spans)), area);
+        if let Some((span, w)) = speed {
+            let at = Rect {
+                x: area.x + area.width - w,
+                width: w,
+                ..area
+            };
+            f.render_widget(Paragraph::new(Line::from(span)), at);
+        }
     }
 }
 
@@ -2131,6 +2149,10 @@ mod over_limit_tests {
         assert!(red_cells(&kick(81), 700).is_empty());
     }
 }
+
+#[cfg(test)]
+#[path = "raterow_tests.rs"]
+mod raterow_tests;
 
 #[cfg(test)]
 #[path = "drawtop_tests.rs"]

@@ -105,6 +105,15 @@ pub(crate) fn spans(l: &Label, width: Option<u16>, tab: Style) -> Vec<Span<'stat
     ]
 }
 
+/// the chat's speed for the end of a horizontal tab bar: `237/m` in yellow, flush right. None when
+/// the room is quiet (`lines` = 0) or when it does not fit beside the tabs: the tabs, `used` columns
+/// of the `width`, always win, so the speed is the first thing dropped.
+pub(crate) fn rate(lines: u32, used: usize, width: usize) -> Option<(Span<'static>, u16)> {
+    let text = heatsync_core::rate::label(lines);
+    let w = unicode_width::UnicodeWidthStr::width(text.as_str());
+    (w > 0 && used + w <= width).then(|| (Span::styled(text, crate::palette::WARN), w as u16))
+}
+
 /// the live mark.
 pub(crate) const LIVE: &str = "\u{25cf}";
 

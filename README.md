@@ -166,6 +166,8 @@ no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the a
 - `v` then `E` or `d` on your own feed post — edit it (its first 10 minutes) or delete it (asks first); `d` on your own dm deletes it for everyone in the conversation (asks first)
 - `q` — quit
 
+the yellow number at the end of the tab bar is how many lines a minute this chat is getting.
+
 press `?` (or f1, ctrl+/) in the app for every key and `/help` for every command.
 
 while you write, tab completes an emote or a name. it also looks the word up in every emote heatsync knows (7tv, bttv, ffz), so an emote this room does not have still tabs: type 4shr, press tab, get 4Shrug.
