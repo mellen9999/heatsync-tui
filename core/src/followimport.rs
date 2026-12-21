@@ -3,6 +3,7 @@
 //! as a tab is skipped, and the tabs stop at the site's own cap.
 
 use crate::Platform;
+use serde_json::Value;
 
 /// the most channel tabs an import fills up to: the site's (its chat buffers connect ten rooms).
 pub const TAB_CAP: usize = 10;
@@ -31,9 +32,112 @@ pub fn plan(
     (total, fresh)
 }
 
+/// the one permission "import my follows" asks twitch for, on top of what a chat login holds.
+pub const FOLLOWS_SCOPE: &str = "user:read:follows";
+
+/// may a login with these scopes read who it follows?
+pub fn may_read(scopes: &[String]) -> bool {
+    scopes.iter().any(|s| s == FOLLOWS_SCOPE)
+}
+
+fn twitch_login(s: &str) -> bool {
+    (1..=25).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+fn digits(s: &str) -> bool {
+    (1..=20).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// a person twitch names: (twitch id, lowercase login)
+pub type Person = (String, String);
+
+/// one page of twitch's Get Followed Channels: the people (twitch id, lowercase login) it names and the
+/// cursor of the next page. every row is hostile: a row that is not a real id and login is dropped, and a
+/// cursor that is not twitch's own shape is no cursor (it goes back into a url). None = no list in the body.
+pub fn helix_page(v: &Value) -> Option<(Vec<Person>, Option<String>)> {
+    let rows = v.get("data")?.as_array()?;
+    let people = rows
+        .iter()
+        .filter_map(|r| {
+            let id = r.get("broadcaster_id")?.as_str()?;
+            let login = r.get("broadcaster_login")?.as_str()?.to_ascii_lowercase();
+            (digits(id) && twitch_login(&login)).then(|| (id.to_string(), login))
+        })
+        .collect();
+    let cursor = v
+        .get("pagination")
+        .and_then(|p| p.get("cursor"))
+        .and_then(Value::as_str)
+        .filter(|c| {
+            !c.is_empty()
+                && c.len() <= 512
+                && c.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_=.".contains(&b))
+        })
+        .map(str::to_string);
+    Some((people, cursor))
+}
+
+/// which of `people` have a heatsync account: the public id answer (`ids`, login -> {uid, paintUid}) must name
+/// the SAME twitch id (a heatsync handle that equals somebody else's twitch login is another person), and a
+/// paint id means a kick or youtube account that only shares the name. nobody gets an account made by this.
+pub fn on_heatsync(people: &[Person], ids: &Value) -> Vec<Person> {
+    people
+        .iter()
+        .filter(|(id, login)| {
+            ids.get(login.as_str()).is_some_and(|h| {
+                h.get("uid").and_then(Value::as_str) == Some(id.as_str())
+                    && h.get("paintUid").is_none()
+            })
+        })
+        .cloned()
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn helix_rows_are_checked_and_a_follow_is_a_heatsync_person_only_by_the_same_twitch_id() {
+        let page = json!({
+            "data": [
+                {"broadcaster_id": "11", "broadcaster_login": "Alpha"},
+                {"broadcaster_id": "12", "broadcaster_login": "beta"},
+                {"broadcaster_id": "x1", "broadcaster_login": "bad"},
+                {"broadcaster_id": "13", "broadcaster_login": "not a login"},
+                {"broadcaster_login": "noid"}
+            ],
+            "pagination": {"cursor": "eyJiIjp9"}
+        });
+        let (people, next) = helix_page(&page).unwrap();
+        assert_eq!(
+            people,
+            [("11".into(), "alpha".into()), ("12".into(), "beta".into())]
+        );
+        assert_eq!(next.as_deref(), Some("eyJiIjp9"));
+        assert!(helix_page(&json!({"data": "x"})).is_none());
+        for bad in ["a&b=1", "a b", ""] {
+            let (_, c) = helix_page(&json!({"data": [], "pagination": {"cursor": bad}})).unwrap();
+            assert_eq!(c, None, "{bad:?}");
+        }
+        let ids = json!({"alpha": {"uid": "11"}, "beta": {"uid": "99"}});
+        assert_eq!(
+            on_heatsync(&people, &ids),
+            [("11".to_string(), "alpha".to_string())]
+        );
+        let paint = json!({"alpha": {"uid": "11", "paintUid": "kick_1"}});
+        assert!(on_heatsync(&people, &paint).is_empty());
+    }
+
+    #[test]
+    fn only_a_login_holding_the_follows_permission_may_read() {
+        assert!(may_read(&["chat:read".into(), "user:read:follows".into()]));
+        assert!(!may_read(&["chat:read".into(), "user:read:emotes".into()]));
+    }
 
     #[test]
     fn the_busiest_open_first_an_open_one_or_a_repeat_is_skipped_and_the_cap_holds() {

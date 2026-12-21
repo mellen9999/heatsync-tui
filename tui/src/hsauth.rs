@@ -299,12 +299,20 @@ pub struct Pair {
 
 /// `grant` = a platform login with no heatsync account (`login twitch|kick`): the approval hands this
 /// terminal that platform's own token instead of a heatsync one.
-pub fn pair_start(t: &dyn Transport, base: &str, grant: Option<Platform>) -> Result<Pair, String> {
+///
+/// `follows` (twitch only) is the person pressing `import follows`: the pairing page then says so, and twitch is
+/// asked for the one permission more that reads who they follow. `login twitch` never sets it.
+pub fn pair_start(
+    t: &dyn Transport,
+    base: &str,
+    grant: Option<Platform>,
+    follows: bool,
+) -> Result<Pair, String> {
     let (st, v) = t.call(
         "POST",
         &format!("{base}/api/cli/pair/start"),
         None,
-        Some(&pair_body(&label(), grant)),
+        Some(&pair_body(&label(), grant, follows)),
     )?;
     if st != 200 {
         return Err(explain(st, &v, base));
@@ -325,8 +333,11 @@ pub fn pair_start(t: &dyn Transport, base: &str, grant: Option<Platform>) -> Res
     })
 }
 
-fn pair_body(label: &str, grant: Option<Platform>) -> Value {
+fn pair_body(label: &str, grant: Option<Platform>, follows: bool) -> Value {
     match grant {
+        Some(p) if follows && p == Platform::Twitch => {
+            json!({ "label": label, "grant": p.id(), "follows": true })
+        }
         Some(p) => json!({ "label": label, "grant": p.id() }),
         None => json!({ "label": label }),
     }
@@ -1819,7 +1830,7 @@ mod tests {
             200,
             json!({"device_code":"dev","user_code":"ABCD-EFGH","verification_uri":"https://h.test/cli","interval":999,"expires_in":600}),
         ))]);
-        let p = pair_start(f.as_ref(), "https://h.test", None).unwrap();
+        let p = pair_start(f.as_ref(), "https://h.test", None, false).unwrap();
         assert_eq!(p.user_code, "ABCD-EFGH");
         assert_eq!(p.interval, 30);
         let seen = f.seen.lock().unwrap();
@@ -1835,7 +1846,7 @@ mod tests {
                 200,
                 json!({"device_code":"d","user_code":"U","interval":3,"expires_in":600}),
             ))]);
-            pair_start(f.as_ref(), "https://h.test", Some(p)).unwrap();
+            pair_start(f.as_ref(), "https://h.test", Some(p), false).unwrap();
             let seen = f.seen.lock().unwrap();
             let body = seen[0].3.clone().unwrap();
             assert_eq!(body["grant"], word);
@@ -1843,6 +1854,28 @@ mod tests {
             assert_eq!(body.as_object().unwrap().len(), 2);
             assert_eq!(seen[0].2, None, "a platform login starts signed out");
         }
+    }
+
+    // "import follows" is the only start that carries the ask, on twitch alone (kick has no follows read)
+    #[test]
+    fn only_the_import_asks_for_follows_and_only_on_twitch() {
+        let one = |p, follows| {
+            let f = Fake::new(vec![Ok((
+                200,
+                json!({"device_code":"d","user_code":"U","interval":3,"expires_in":600}),
+            ))]);
+            pair_start(f.as_ref(), "https://h.test", p, follows).unwrap();
+            let body = f.seen.lock().unwrap()[0].3.clone().unwrap();
+            body
+        };
+        assert_eq!(one(Some(Platform::Twitch), true)["follows"], true);
+        assert_eq!(
+            one(Some(Platform::Twitch), true).as_object().unwrap().len(),
+            3
+        );
+        assert_eq!(one(Some(Platform::Twitch), false).get("follows"), None);
+        assert_eq!(one(Some(Platform::Kick), true).get("follows"), None);
+        assert_eq!(one(None, true).get("follows"), None);
     }
 
     #[test]

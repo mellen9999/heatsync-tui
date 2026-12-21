@@ -365,6 +365,10 @@ followev.new_show	b52fc6b6	53ae71b6
 followev.no_follows	ce9a8532	a87d47b6
 followev.not_saved	182dc2cf	d4d3790a
 followev.title	926fd731	386fe87f
+follows.ask	1ad0fc86	79ba143e
+follows.done	3746f0b0	ad7d1677
+follows.failed	d1927d7d	ecc2bc2a
+follows.what	676bb4b6	609fe8bb
 gifs.failed	b3640a71	6d29ff11
 gifs.heading	6dd49783	32ffa065
 gifs.none	04833293	a36c3593
@@ -459,7 +463,7 @@ input.main_emotes_tier	a9bda3a0	c8f77c83
 input.main_no_tty	2c115c79	f61fba91
 input.main_tier_fb	3e222e50	5b71e93b
 input.main_tier_text	72da3597	dcd779df
-input.main_usage	1a860e74	10d2b03a
+input.main_usage	9ca7aafe	6c8ed9a7
 input.notice_msg_banned	9ba0c735	b8f5eef7
 input.notice_msg_channel_blocked	09b91c71	226892a6
 input.notice_msg_channel_suspended	149991f1	86a81a82

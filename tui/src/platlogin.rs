@@ -72,13 +72,20 @@ pub fn what(word: &str) -> String {
 /// `login twitch|kick`: print the code, wait for the approval, keep the token. true = a person is at a
 /// terminal, so the chat opens next with the login ready to send.
 pub fn login(p: Platform) -> std::io::Result<bool> {
+    login_with(p, false)
+}
+
+/// the same login. `follows` (twitch only) is `import follows`: the page says the terminal also reads who the person
+/// follows, and twitch is asked for that one permission more. a login that is not finished (a "no" at twitch, a code
+/// that ran out, "not you") keeps nothing and leaves the login already held exactly as it was.
+pub fn login_with(p: Platform, follows: bool) -> std::io::Result<bool> {
     let fail = |e: String| -> ! {
         eprintln!("{e}");
         std::process::exit(1)
     };
     let base = hsauth::base_url().unwrap_or_else(|e| fail(e));
     let t = hsauth::UreqTransport;
-    let pair = hsauth::pair_start(&t, &base, Some(p)).unwrap_or_else(|e| fail(e));
+    let pair = hsauth::pair_start(&t, &base, Some(p), follows).unwrap_or_else(|e| fail(e));
     let plat = p.id();
     println!(
         "{}\n",

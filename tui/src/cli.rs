@@ -403,7 +403,7 @@ pub fn login() -> std::io::Result<bool> {
     };
     let base = hsauth::base_url().unwrap_or_else(|e| fail(e));
     let t = hsauth::UreqTransport;
-    let pair = hsauth::pair_start(&t, &base, None).unwrap_or_else(|e| fail(e));
+    let pair = hsauth::pair_start(&t, &base, None, false).unwrap_or_else(|e| fail(e));
     println!("{}\n", tr("cli.login_title"));
     println!("  {}", trf("cli.login_step1", &[("url", &pair.url)]));
     println!("  {}", tr("cli.login_step2"));

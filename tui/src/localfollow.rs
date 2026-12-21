@@ -56,6 +56,13 @@ fn keep_at(p: &Path, f: &Follows) {
     }
 }
 
+/// the list, kept (`import follows` writes it from outside the chat): an empty list removes the file.
+pub(crate) fn save_list(f: &Follows) {
+    if let Some(p) = path() {
+        keep_at(&p, f);
+    }
+}
+
 /// follow `id` on this machine; the words for the status line.
 pub(crate) fn follow(app: &mut App, id: &str, name: &str) -> String {
     match app.special.local_follows.add(id, name) {

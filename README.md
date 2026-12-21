@@ -108,6 +108,7 @@ heatsync-tui xqc forsen kick:trainwreckstv     # pick channels (youtube: yt:@han
 heatsync-tui xqc+kick:xqc forsen               # + puts rooms in one tab, up to six: xqc's twitch and kick together, forsen beside it
 heatsync-tui top                               # the busiest live channels, by the name that opens each
 heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
+heatsync-tui import follows                    # read who you follow on twitch into your follow list (asks twitch first, keeps nothing on heatsync)
 heatsync-tui login                             # pair this terminal with your heatsync account
 heatsync-tui --mock                            # offline demo: fake chat, no network
 heatsync-tui --color never                     # no colour at all, bold and reverse instead (NO_COLOR works too; `--color always` ignores it)
@@ -247,6 +248,7 @@ two logins. have one, both or neither. neither = read-only.
 - heatsync.org only helps you sign in and renews the login. when you send it also gets your emote picks, so other heatsync apps draw them on your line and your name wears the heatsync mark (heatsync keeps your id and name for that, 30 days past your last line)
 - `share_emotes=off` (press `s` in the app, or write it in the config file) stops that: nothing is asked and your line leaves exactly as you typed it
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
+- `heatsync-tui import follows` reads who you follow on twitch into your follow list on this machine. the first sign-in never asks for it: this one asks twitch for one more permission (read who you follow), after saying so. a no leaves everything as it was. kick has no way to read who you follow
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
 it adds what needs an account: sending to youtube, mod tools on twitch, kick and youtube, dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.

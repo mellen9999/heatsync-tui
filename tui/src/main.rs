@@ -55,6 +55,7 @@ mod conpal;
 mod convos;
 mod crowd;
 mod depth;
+mod devfollows;
 mod devsync;
 mod dial;
 mod drafts;
@@ -299,7 +300,7 @@ fn main() -> io::Result<()> {
     // `<command> --help` is the usage, never the command run with "--help" for its argument: `update --help`
     // went and looked for a new version (and would have replaced the program with it), `search --help`
     // searched the archive for the word
-    if first.is_some_and(|a| prints.contains(&a) || matches!(a, "login" | "logout"))
+    if first.is_some_and(|a| prints.contains(&a) || matches!(a, "login" | "logout" | "import"))
         && args[1..].iter().any(|a| a == "-h" || a == "--help")
     {
         print!("{}", tr("input.main_usage"));
@@ -335,6 +336,26 @@ fn main() -> io::Result<()> {
                 return Ok(());
             }
             return chat(&[]);
+        }
+        // `import follows`: your twitch follows onto this machine's follow list, asked for in plain words first
+        Some("import") => {
+            if args.get(1).map(String::as_str) != Some("follows") {
+                let word: String = args
+                    .get(1)
+                    .map_or("", String::as_str)
+                    .chars()
+                    .take(40)
+                    .collect();
+                eprintln!(
+                    "{}",
+                    heatsync_core::i18n::trf("follows.what", &[("word", &word)])
+                );
+                std::process::exit(2);
+            }
+            intr::login_phase();
+            let done = devfollows::run();
+            intr::plain_phase();
+            return done;
         }
         Some("logout") => {
             return match platlogin::target(args.get(1).map(String::as_str)) {
