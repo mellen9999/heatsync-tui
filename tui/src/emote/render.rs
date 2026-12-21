@@ -713,6 +713,13 @@ impl EmoteStore {
         std::mem::take(&mut *self.uploads.borrow_mut())
     }
 
+    /// are pictures written at the cursor, which the terminal then leaves on the row BELOW the picture?
+    /// (sixel and iterm2. a picture that ends on the screen's last row has no row below it, so the terminal
+    /// scrolls the whole screen to make one: nothing may end there. kitty draws cells, halfblocks a widget.)
+    pub fn leaves_cursor_below(&self) -> bool {
+        matches!(self.proto, ProtocolType::Sixel | ProtocolType::Iterm2)
+    }
+
     /// can rows of this pane be scrolled for real? sixel only, and only where
     /// the terminal (or tmux, which keeps sixel in its own grid) owns the
     /// pixels — passthrough images are invisible to tmux's scroll.

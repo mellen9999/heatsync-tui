@@ -81,11 +81,19 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // box grows to hold it. one row (and zero cost) when the draft holds none.
     let pics = crate::boxpics::pictures(app, mode, &mut budget);
     let box_h = if pics.is_empty() { 1 } else { EMOTE_H };
+    // a sixel picture in the box would end on the screen's last row, and the terminal scrolls the whole
+    // screen to put its cursor under the picture: one blank row is kept under the box while it holds one
+    let spare = u16::from(
+        !pics.is_empty()
+            && matches!(mode, EmoteMode::Term(s) if s.leaves_cursor_below())
+            && f.area().height > box_h + 2,
+    );
     let list_h = app.tab_pick.as_ref().map_or(0, |p| p.height());
-    let [main, list, footer] = Layout::vertical([
+    let [main, list, footer, _] = Layout::vertical([
         Constraint::Min(0),
         Constraint::Length(list_h),
         Constraint::Length(box_h),
+        Constraint::Length(spare),
     ])
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
