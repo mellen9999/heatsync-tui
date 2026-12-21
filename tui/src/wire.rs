@@ -20,6 +20,11 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.share_emotes = cfg.share_emotes;
     app.found.on = cfg.emote_search;
     app.confirm_ban = cfg.confirm_ban;
+    app.show = crate::show::Show {
+        pronouns: cfg.pronouns,
+        seventv: cfg.seventv_paints,
+        here: cfg.picker_here,
+    };
     app.ban_reasons = cfg.ban_reasons.clone();
     app.crowd.on = cfg.community_mutes;
     app.crowd.threshold = cfg.community_mute_threshold;

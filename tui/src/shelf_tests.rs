@@ -209,13 +209,13 @@ fn the_account_answer_carries_its_pinned_emotes_and_an_old_server_has_none() {
         {"name": "Bad", "url": "javascript:1"}]}});
     let f = Fake::new(vec![Ok((200, body)), Ok((404, serde_json::json!({})))]);
     let c = client(&f);
-    let (flags, favs, _, _) = c.settings().expect("an answer");
+    let (flags, favs, _, _, _) = c.settings().expect("an answer");
     assert_eq!(flags, [("zebra", 1)]);
     assert_eq!(
         favs.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
         ["Away"]
     );
-    let (flags, favs, _, _) = c.settings().expect("an old server is no error");
+    let (flags, favs, _, _, _) = c.settings().expect("an old server is no error");
     assert!(flags.is_empty() && favs.is_empty());
 }
 
@@ -390,5 +390,62 @@ fn a_full_account_list_and_a_refused_unpin_are_put_right() {
         a.status.as_deref().unwrap().contains("couldn't unpin PogU"),
         "{:?}",
         a.status
+    );
+}
+
+#[test]
+fn the_here_chip_holds_the_list_to_what_works_in_this_room_and_goes_to_the_account() {
+    use crate::hsauth::testkit::{client, Fake};
+    let f = Fake::new(vec![
+        Ok((200, serde_json::json!({"ok": true}))),
+        Ok((200, serde_json::json!({"ok": true}))),
+    ]);
+    let mut a = app();
+    a.hs = Some(client(&f));
+    // a pin nothing here holds, and one the room does
+    a.shelf.account = vec![em("Away", "7tv"), em("PogChamp", "bttv")];
+    open(&mut a);
+    let lines = shown(&a);
+    assert!(
+        lines[0].contains("[h here]"),
+        "the chip is drawn: {lines:?}"
+    );
+    assert!(lines[1].contains("favorites (2)"), "{lines:?}");
+    assert!(!a.show.here);
+    press(&mut a, KeyCode::Char('h'));
+    assert!(a.show.here);
+    assert_eq!(
+        a.status.as_deref(),
+        Some("only what works in this room: its emotes, the globals and yours")
+    );
+    let lines = shown(&a);
+    assert!(
+        lines[1].contains("favorites (1)"),
+        "the pin nothing here holds is left out: {lines:?}"
+    );
+    assert!(!lines.iter().any(|l| l.contains("Away")), "{lines:?}");
+    assert!(
+        lines.iter().any(|l| l.contains("this room (1)")),
+        "the room stays: {lines:?}"
+    );
+    // opened again, it is still on (the choice is kept)
+    press(&mut a, KeyCode::Esc);
+    a.mode = InputMode::Insert;
+    open(&mut a);
+    assert!(shown(&a)[1].contains("favorites (1)"));
+    press(&mut a, KeyCode::Char('h'));
+    assert!(!a.show.here);
+    assert!(shown(&a)[1].contains("favorites (2)"));
+    let end = Instant::now() + std::time::Duration::from_secs(3);
+    while Instant::now() < end && f.seen.lock().unwrap().len() < 2 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let bodies: Vec<_> = f.seen.lock().unwrap().iter().map(|s| s.3.clone()).collect();
+    assert_eq!(
+        bodies,
+        [
+            Some(serde_json::json!({"patches": {"pickerRoomOnly": true}})),
+            Some(serde_json::json!({"patches": {"pickerRoomOnly": false}})),
+        ]
     );
 }

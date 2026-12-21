@@ -9,16 +9,18 @@ use heatsync_core::i18n::{tr, trf};
 use crate::app::App;
 use crate::config::HIDDEN_PAINTS_MAX;
 
-/// a chatter's look as it draws: without its paint when this machine hid it. what else the look holds
-/// (the picked colour, the badge, the flame) stays.
+/// a chatter's look as it draws: without its paint when this machine hid it, or when it is a 7tv paint and
+/// 7tv paints are off. what else the look holds (the picked colour, the badge, the flame) stays.
 pub(crate) fn unpainted<'a>(
     look: Option<std::borrow::Cow<'a, crate::paints::UserLook>>,
     hide: bool,
+    no_stv: bool,
 ) -> Option<std::borrow::Cow<'a, crate::paints::UserLook>> {
     match look {
-        Some(l) if hide && l.paint.is_some() => {
+        Some(l) if l.paint.is_some() && (hide || (no_stv && l.stv)) => {
             Some(std::borrow::Cow::Owned(crate::paints::UserLook {
                 paint: None,
+                stv: false,
                 ..l.into_owned()
             }))
         }
@@ -144,7 +146,7 @@ mod tests {
         let hidden: std::collections::BTreeSet<String> = ["123".to_string()].into();
         let drawn = |uid: Option<&str>| {
             let hide = uid.is_some_and(|u| hidden.contains(u));
-            unpainted(Some(std::borrow::Cow::Borrowed(&look)), hide)
+            unpainted(Some(std::borrow::Cow::Borrowed(&look)), hide, false)
                 .unwrap()
                 .into_owned()
         };
@@ -155,7 +157,85 @@ mod tests {
         assert!(drawn(Some("456")).paint.is_some());
         assert!(drawn(None).paint.is_some());
         // no look at all stays none
-        assert!(unpainted(None, true).is_none());
+        assert!(unpainted(None, true, false).is_none());
+    }
+
+    /// the colours of the cells of the row naming `bob`, left to right over his name.
+    fn name_colours(a: &App) -> Vec<ratatui::style::Color> {
+        let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 12)).unwrap();
+        t.draw(|f| crate::draw::ui(f, a)).unwrap();
+        let b = t.backend().buffer();
+        for y in 0..12 {
+            let row: String = (0..60).map(|x| b[(x, y)].symbol()).collect();
+            if let Some(at) = row.find("bob") {
+                return (at..at + 3).map(|x| b[(x as u16, y)].fg).collect();
+            }
+        }
+        panic!("the name is on screen");
+    }
+
+    #[test]
+    fn the_seventv_switch_turns_a_name_paint_off_on_screen_and_a_heatsync_paint_stays() {
+        use heatsync_core::paint::Paint;
+        let paint = Paint::from_7tv(
+            &serde_json::json!({"function": "LINEAR_GRADIENT", "angle": 90, "repeat": false,
+            "stops": [{"at": 0.0, "color": 0xff0000ffu32 as i32}, {"at": 1.0, "color": 0x0000ffffu32 as i32}]}),
+        );
+        assert!(paint.is_some());
+        let look = |stv: bool| UserLook {
+            paint: paint.clone(),
+            stv,
+            ..Default::default()
+        };
+        let mut a = app_with_a_chatter();
+        a.paints.insert_for_test("123", look(true));
+        let painted = name_colours(&a);
+        a.show.seventv = false;
+        let plain = name_colours(&a);
+        assert_ne!(painted, plain, "the paint's colours are gone");
+        assert!(
+            plain.windows(2).all(|w| w[0] == w[1]),
+            "a plain name is one colour: {plain:?}"
+        );
+        // a heatsync paint is not 7tv's: the switch leaves it
+        let mut b = app_with_a_chatter();
+        b.paints.insert_for_test("123", look(false));
+        b.show.seventv = false;
+        assert_eq!(name_colours(&b), painted);
+    }
+
+    #[test]
+    fn seventv_paints_off_plain_names_only_the_7tv_ones() {
+        use heatsync_core::paint::Paint;
+        let paint = Paint::from_7tv(
+            &serde_json::json!({"function": "SOLID", "color": 0xff0000ffu32 as i32}),
+        );
+        assert!(paint.is_some());
+        let theirs = UserLook {
+            paint: paint.clone(),
+            stv: true,
+            color: Some("#00ff00".into()),
+            ..Default::default()
+        };
+        let ours = UserLook {
+            stv: false,
+            ..theirs.clone()
+        };
+        let drawn = |l: &UserLook, no_stv: bool| {
+            unpainted(Some(std::borrow::Cow::Borrowed(l)), false, no_stv)
+                .unwrap()
+                .into_owned()
+        };
+        assert!(
+            drawn(&theirs, false).paint.is_some(),
+            "on: 7tv's paint shows"
+        );
+        let plain = drawn(&theirs, true);
+        assert!(plain.paint.is_none() && plain.color.as_deref() == Some("#00ff00"));
+        assert!(
+            drawn(&ours, true).paint.is_some(),
+            "a heatsync paint still shows"
+        );
     }
 
     #[test]

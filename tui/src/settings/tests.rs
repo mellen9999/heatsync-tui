@@ -301,7 +301,7 @@ fn a_bad_value_in_the_file_shows_the_default_and_says_so() {
         ]
     );
     press(&mut a, KeyCode::Char('s'));
-    let rows_on_screen = screen(&a, 100, 30);
+    let rows_on_screen = screen(&a, 100, 60);
     let zebra = rows_on_screen
         .iter()
         .find(|l| l.contains("zebra"))
@@ -387,6 +387,8 @@ fn the_screen_lists_every_key_the_config_file_understands() {
         "block",
         "hidden_paints",
         "ban_reasons",
+        // the site's "here" chip has no row anywhere: the `h` key in the emote list is its only switch
+        "picker_here",
     ];
     for k in &keys {
         if !state.contains(k) {
@@ -861,5 +863,121 @@ fn live_sort_heat_is_written_and_the_kept_live_list_is_asked_again() {
         a.pick_cache.any().is_some(),
         "its rows stay on screen till the new answer"
     );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// wait until the account's write worker has made `calls` calls to the fake, and told the app what it had to say.
+fn wait_calls(
+    a: &mut App,
+    f: &std::sync::Arc<crate::hsauth::testkit::Fake>,
+    calls: usize,
+    says: bool,
+) {
+    let end = Instant::now() + std::time::Duration::from_secs(3);
+    while Instant::now() < end {
+        crate::mutesync::drain(a);
+        if f.seen.lock().unwrap().len() >= calls
+            && (!says
+                || a.status
+                    .as_deref()
+                    .is_some_and(|s| s.contains("your account")))
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    crate::mutesync::drain(a);
+}
+
+#[test]
+fn a_toggle_on_the_screen_reaches_the_account_for_a_synced_key() {
+    use crate::hsauth::testkit::{client, Fake};
+    let f = Fake::new(vec![
+        Ok((200, serde_json::json!({"ok": true}))),
+        Ok((200, serde_json::json!({"ok": true}))),
+        Ok((200, serde_json::json!({"ok": true}))),
+    ]);
+    let (mut a, dir) = saving();
+    a.hs = Some(client(&f));
+    a.zebra = false;
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "zebra");
+    press(&mut a, KeyCode::Enter);
+    go_to(&mut a, "event_raid");
+    press(&mut a, KeyCode::Enter);
+    // a switch only the terminal has goes nowhere
+    go_to(&mut a, "timestamp_seconds");
+    press(&mut a, KeyCode::Enter);
+    go_to(&mut a, "link_previews");
+    press(&mut a, KeyCode::Enter);
+    wait_calls(&mut a, &f, 3, false);
+    let sent: Vec<_> = f
+        .seen
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|s| (s.0.clone(), s.1.replace("https://h.test", ""), s.3.clone()))
+        .collect();
+    assert_eq!(sent.len(), 3, "{sent:?}");
+    for c in &sent {
+        assert_eq!((c.0.as_str(), c.1.as_str()), ("PUT", "/api/cli/settings"));
+    }
+    assert_eq!(
+        sent[0].2,
+        Some(serde_json::json!({"patches": {"alternatingLines": true}}))
+    );
+    assert_eq!(
+        sent[1].2,
+        Some(serde_json::json!({"patches": {"hermesEvents": {"raid": false}}}))
+    );
+    assert_eq!(
+        sent[2].2,
+        Some(serde_json::json!({"patches": {"linkPreviewsEnabled": true}}))
+    );
+    assert!(a.zebra);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn signed_out_a_toggle_stays_local_and_says_only_what_it_set() {
+    let (mut a, dir) = saving();
+    assert!(a.hs.is_none());
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "zebra");
+    press(&mut a, KeyCode::Enter);
+    assert!(a.zebra);
+    assert_eq!(a.status.as_deref(), Some("zebra: on"));
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    crate::mutesync::drain(&mut a);
+    assert_eq!(
+        a.status.as_deref(),
+        Some("zebra: on"),
+        "no error, no account word"
+    );
+    assert!(file_in(&dir).contains("zebra=on\n"));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn a_write_the_account_refuses_says_so_in_plain_words_and_keeps_the_local_value() {
+    use crate::hsauth::testkit::{client, Fake};
+    let f = Fake::new(vec![Ok((
+        400,
+        serde_json::json!({"error": "not a value that setting takes"}),
+    ))]);
+    let (mut a, dir) = saving();
+    a.hs = Some(client(&f));
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "zebra");
+    press(&mut a, KeyCode::Enter);
+    wait_calls(&mut a, &f, 1, true);
+    let said = a.status.clone().unwrap_or_default();
+    assert!(
+        said.starts_with("kept on this machine, your account did not take it"),
+        "{said}"
+    );
+    assert!(a.zebra, "the value set here stays");
+    assert!(file_in(&dir).contains("zebra=on\n"), "and so does the file");
     std::fs::remove_dir_all(dir).ok();
 }

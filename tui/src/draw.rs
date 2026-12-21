@@ -542,7 +542,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
             .flatten();
         // a chatter whose paint is hidden here draws with a plain name (their picked colour stays)
         let hide = crate::paintoff::is_hidden(app, m.uid.as_deref());
-        let user = crate::paintoff::unpainted(user, hide);
+        let user = crate::paintoff::unpainted(user, hide, !app.show.seventv);
         let mut rows = layout_message(
             m,
             set.for_row(m),

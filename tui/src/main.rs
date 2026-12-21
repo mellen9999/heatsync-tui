@@ -7,6 +7,7 @@
 
 mod accounttabs;
 mod acctset;
+mod acctwrite;
 mod adult;
 mod alert;
 mod anon;
@@ -163,6 +164,7 @@ mod sharedname;
 #[cfg(test)]
 mod sharedtests;
 mod shelf;
+mod show;
 mod slots;
 mod social;
 mod special;
@@ -498,6 +500,11 @@ fn chat(args: &[String]) -> io::Result<()> {
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: cfg.confirm_ban,
+            show: crate::show::Show {
+                pronouns: cfg.pronouns,
+                seventv: cfg.seventv_paints,
+                here: cfg.picker_here,
+            },
             ban_reasons: cfg.ban_reasons.clone(),
             crowd: Default::default(),
             locks: Default::default(),
@@ -887,6 +894,7 @@ fn build_live(
         stamp_seconds: false,
         share_emotes: true,
         confirm_ban: true,
+        show: Default::default(),
         ban_reasons: Vec::new(),
         crowd: Default::default(),
         locks: Default::default(),
@@ -1021,6 +1029,9 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         share_emotes: app.share_emotes,
         emote_search: app.found.on,
         confirm_ban: app.confirm_ban,
+        pronouns: app.show.pronouns,
+        seventv_paints: app.show.seventv,
+        picker_here: app.show.here,
         ban_reasons: app.ban_reasons.clone(),
         community_mutes: app.crowd.on,
         community_mute_threshold: app.crowd.threshold,

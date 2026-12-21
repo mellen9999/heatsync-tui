@@ -427,10 +427,11 @@ pub(crate) fn open_named_with(
         .subs()
         .find(|(p, _)| *p == platform)
         .map(|(_, n)| n.to_string());
+    // pronoundb knows twitch ids only, and nothing is asked when the account's pronouns switch is off
     let uid = seen
         .and_then(|m| m.uid.as_deref())
         .and_then(|u| u.parse::<u64>().ok())
-        .filter(|_| platform == Platform::Twitch);
+        .filter(|_| platform == Platform::Twitch && app.show.pronouns);
     let card = Card {
         link: None,
         room: ch
@@ -474,12 +475,12 @@ pub(crate) fn open_with(
         .map(|(_, n)| n.to_string());
     let (platform, user) = (m.platform, m.user.clone());
     let link = crate::copyto::line_link(app);
-    // pronoundb knows twitch ids only
+    // pronoundb knows twitch ids only, and nothing is asked when the account's pronouns switch is off
     let uid = m
         .uid
         .as_deref()
         .and_then(|u| u.parse::<u64>().ok())
-        .filter(|_| m.platform == Platform::Twitch);
+        .filter(|_| m.platform == Platform::Twitch && app.show.pronouns);
     let card = Card {
         link,
         room: crate::input::row_room(ch, m),
@@ -504,6 +505,7 @@ pub(crate) fn open_with(
 /// merge a finished ask.
 pub(crate) fn pump(app: &mut App) {
     let mut answered = false;
+    let pronouns = app.show.pronouns;
     if let Some(c) = &mut app.card {
         while let Ok(got) = c.rx.try_recv() {
             match got {
@@ -511,7 +513,7 @@ pub(crate) fn pump(app: &mut App) {
                     c.load = i.map_or(Load::Failed, Load::Got);
                     answered = true;
                 }
-                Got::Pronouns(p) => c.pronouns = p,
+                Got::Pronouns(p) => c.pronouns = p.filter(|_| pronouns),
             }
         }
     }

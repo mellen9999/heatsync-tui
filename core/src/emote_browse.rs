@@ -48,13 +48,15 @@ impl EmoteSet {
     /// `recents` (picture keys, newest first), `mine` (your inventory), the room's own and the globals. an
     /// emote this room would send as another picture, a blocked one and a taken-down one are left out; a
     /// favorite is never left out for being unloaded here, it is a search-style pick. empty sections are
-    /// not returned.
+    /// not returned. `here` is the site's "here" chip: only what this room already holds (its own, yours, the
+    /// globals), so a favorite nothing here holds is left out too.
     pub fn browse(
         &self,
         mine: &[Emote],
         favorites: &[Emote],
         recents: &[String],
         season: Option<crate::seasons::Season>,
+        here: bool,
     ) -> Vec<Section> {
         let own = self.own_for(mine);
         let ctx = law::OfferCtx {
@@ -87,7 +89,10 @@ impl EmoteSet {
         let rows = |list: Vec<law::Candidate<'_, Emote>>, pinned: bool| -> Vec<Row> {
             list.into_iter()
                 .filter(|c| {
-                    !crate::block::is_blocked(c.emote)
+                    // the chip: a favorite nothing here holds is the only catalog copy in these lists
+                    let away = here && c.tier == Tier::Catalog;
+                    !away
+                        && !crate::block::is_blocked(c.emote)
                         && !self.held_back(&c.emote.name)
                         && (pinned || crate::mark::offered(&send, c.emote))
                 })
@@ -204,7 +209,7 @@ mod tests {
         let mine = [em("Mine", "hs")];
         let fav = [em("GlobT", "twitch"), em("Away", "7tv")];
         let recent = ["7tv:7tvRoomA".to_string(), "bttv:bttvGone".to_string()];
-        let got = s.browse(&mine, &fav, &recent, None);
+        let got = s.browse(&mine, &fav, &recent, None, false);
         let shelves: Vec<_> = got.iter().map(|s| s.shelf.clone()).collect();
         assert_eq!(
             shelves,
@@ -234,15 +239,35 @@ mod tests {
     }
 
     #[test]
+    fn the_here_chip_drops_a_favorite_nothing_here_holds_and_nothing_else() {
+        let s = set();
+        let mine = [em("Mine", "hs")];
+        let fav = [em("GlobT", "twitch"), em("Away", "7tv"), em("Mine", "hs")];
+        let recent = ["7tv:7tvRoomA".to_string()];
+        let all = s.browse(&mine, &fav, &recent, None, false);
+        let here = s.browse(&mine, &fav, &recent, None, true);
+        assert_eq!(names(&all[0]), ["GlobT", "Away", "Mine"]);
+        assert_eq!(
+            names(&here[0]),
+            ["GlobT", "Mine"],
+            "the one nothing here holds is left out; one a global or yours holds stays"
+        );
+        // every other section is what it was
+        assert_eq!(all[1..], here[1..]);
+    }
+
+    #[test]
     fn nothing_is_listed_for_an_empty_room_and_no_one() {
-        assert!(EmoteSet::new().browse(&[], &[], &[], None).is_empty());
+        assert!(EmoteSet::new()
+            .browse(&[], &[], &[], None, false)
+            .is_empty());
     }
 
     #[test]
     fn the_mark_says_who_sees_it_here() {
         let s = set();
         // a 7tv emote of the room goes out as the word: only an addon's users see 7tv's picture
-        let got = s.browse(&[], &[], &[], None);
+        let got = s.browse(&[], &[], &[], None, false);
         let room = got.iter().find(|x| x.shelf == Shelf::Room).unwrap();
         assert_eq!(room.rows[0].mark, Some('7'));
         assert_eq!(room.rows[1].mark, Some('B'));

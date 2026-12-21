@@ -403,6 +403,7 @@ pub type AcctSettings = (
     Vec<heatsync_core::emote::Emote>,
     Option<String>,
     Option<Vec<String>>,
+    Option<String>,
 );
 
 /// the account's list of people whose name paint is hidden (`hiddenPaintUsers`, the site's and the
@@ -842,8 +843,13 @@ impl Client {
                     .filter(|t| t.len() <= heatsync_core::rules::MAX_JSON)
                     .map(str::to_string),
                 hidden_paints_of(&v),
+                v.get("settings")
+                    .and_then(|s| s.get(crate::acctset::REASONS))
+                    .and_then(Value::as_str)
+                    .filter(|t| t.len() <= crate::acctset::REASONS_MAX)
+                    .map(str::to_string),
             )),
-            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), Vec::new(), None, None)),
+            (403 | 404, v) if !consent_old(&v) => Ok((Vec::new(), Vec::new(), None, None, None)),
             (st, v) => Err(explain(st, &v, &self.base)),
         }
     }
@@ -851,8 +857,14 @@ impl Client {
     /// keep the filter rules on the account (`PUT /api/cli/settings`, `chatFilterRules`): the whole list as
     /// text, which is what every app holds it as. Err = the words for what went wrong.
     pub fn put_rules(&self, text: &str) -> Result<(), String> {
-        let body = json!({"patches": {"chatFilterRules": text}});
-        match self.call("PUT", "/api/cli/settings", Some(body))? {
+        self.put_settings(&json!({"patches": {"chatFilterRules": text}}))
+    }
+
+    /// change settings on the account (`PUT /api/cli/settings`, `{ patches: { <key>: <value> } }`): the
+    /// account checks every key and value and takes the batch whole or not at all. Err = the words for what
+    /// went wrong.
+    pub fn put_settings(&self, body: &Value) -> Result<(), String> {
+        match self.call("PUT", "/api/cli/settings", Some(body.clone()))? {
             (st, _) if (200..300).contains(&st) => Ok(()),
             (st, v) => Err(explain(st, &v, &self.base)),
         }

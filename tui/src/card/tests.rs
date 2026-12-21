@@ -579,3 +579,38 @@ fn the_cursor_key_and_the_line_menu_row_both_reach_it_and_a_post_keeps_its_own_r
     let at = |id| ids.iter().position(|r| *r == id).unwrap();
     assert!(at("block") < at("report"), "beside mute and block");
 }
+
+#[test]
+fn pronouns_off_on_the_account_asks_for_none_and_shows_none() {
+    let open_on = |a: &mut App| {
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "kim", "hey", 1);
+        m.extra.send = None;
+        m.uid = Some("42".to_string());
+        a.channels[0].record(m, 1);
+        a.mode = InputMode::Normal;
+        a.focus = 0;
+        press(a, KeyCode::Char('v'));
+        let asked = std::cell::Cell::new(None);
+        let (tx, rx) = channel();
+        open_with(a, |_, _, _, uid| {
+            asked.set(Some(uid));
+            rx
+        });
+        (asked.get(), tx)
+    };
+    let mut a = app();
+    let (asked, _tx) = open_on(&mut a);
+    assert_eq!(
+        asked,
+        Some(Some(42)),
+        "on by default: pronoundb is asked by the twitch id"
+    );
+    let mut a = app();
+    a.show.pronouns = false;
+    let (asked, tx) = open_on(&mut a);
+    assert_eq!(asked, Some(None), "off: nothing is asked");
+    // an answer that still comes (the demo) is dropped
+    tx.send(Got::Pronouns(Some("he/they".into()))).unwrap();
+    pump(&mut a);
+    assert_eq!(a.card.as_ref().unwrap().pronouns, None);
+}

@@ -130,7 +130,7 @@
   ],
   "bridgedMaps": [
     {"ext":"hermesEvents","flags":{"online":"onlineEvents","offline":"offlineEvents","gameSwitch":"gameSwitchEvents","raid":"raidEvents","hype":"hypeEvents","sub":"subGiftEvents","redeem":"redeemEvents","ytSuperchat":"ytSuperchatEvents","ytSupersticker":"ytSuperstickerEvents","ytMembership":"ytMembershipEvents","ytMilestone":"ytMilestoneEvents","ytGiftMemberships":"ytGiftEvents"}},
-    {"ext":"inlineNotifs","flags":{"dm":"inlineNotifDm","moment":"inlineNotifMoment"}}
+    {"ext":"inlineNotifs","flags":{"op":"inlineNotifOp","mop":"inlineNotifMop","re":"inlineNotifRe","dm":"inlineNotifDm","moment":"inlineNotifMoment"}}
   ],
   "extOnly": {
     "same key on the site with another type or default (or kept per device there); the bridge does not carry it, so it must never be added without making both sides one shape first": ["animateEmotes","customFontName","fontFamily","fontSize","hiddenTabs","showNamePaints"],

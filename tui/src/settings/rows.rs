@@ -96,6 +96,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row("flame", 0, Kind::Bool, "settings.d_flame", None),
+    row(
+        "seventv_paints",
+        0,
+        Kind::Bool,
+        "settings.d_seventv_paints",
+        None,
+    ),
     row("first_glow", 0, Kind::Bool, "settings.d_first_glow", None),
     row(
         "platform_tags",
@@ -182,6 +189,7 @@ pub(super) const ROWS: &[Row] = &[
         "settings.d_link_previews",
         Some("settings.n_link_previews"),
     ),
+    row("pronouns", 0, Kind::Bool, "settings.d_pronouns", None),
     row("hide_bots", 1, Kind::Bool, "settings.d_hide_bots", None),
     row("hide_cmds", 1, Kind::Bool, "settings.d_hide_cmds", None),
     row("hide_dupes", 1, Kind::Bool, "settings.d_hide_dupes", None),
@@ -496,6 +504,8 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "emote_search" => onoff(app.found.on),
         "confirm_ban" => onoff(app.confirm_ban),
         "link_previews" => onoff(app.previews.on),
+        "pronouns" => onoff(app.show.pronouns),
+        "seventv_paints" => onoff(app.show.seventv),
         "hide_bots" => onoff(app.filters.bots),
         "hide_anon_posts" => onoff(app.filters.anon),
         "community_mutes" => onoff(app.crowd.on),
@@ -597,6 +607,8 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
             crate::crowd::set_threshold(app, word.parse().unwrap_or(app.crowd.threshold))
         }
         "link_previews" => app.previews.on = on,
+        "pronouns" => app.show.pronouns = on,
+        "seventv_paints" => app.show.seventv = on,
         "chat_logs" => app.chatlog.set(on),
         "live_sort" => {
             app.live_heat = word == "heat";

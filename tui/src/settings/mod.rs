@@ -146,6 +146,7 @@ fn put(app: &mut App, row: &'static Row, next: &'static str) {
         return;
     }
     rows::apply(app, row.key, next);
+    crate::acctwrite::push(app, row.key, next);
     app.settings.bad.retain(|(k, _)| *k != row.key);
     let state = match next {
         "on" => tr("input.state_on"),
@@ -180,6 +181,7 @@ pub(crate) fn flip(app: &mut App, key: &str) {
     }
     let next = if is_on(app, key) { "off" } else { "on" };
     rows::apply(app, key, next);
+    crate::acctwrite::push(app, key, next);
     save_state(app);
 }
 

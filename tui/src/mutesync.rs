@@ -32,6 +32,8 @@ pub(crate) enum Msg {
     MovedSettings(Vec<(&'static str, crate::acctset::Pick)>),
     /// the filter rules the account holds, as text (`rulesync` takes them in).
     PulledRules(String),
+    /// the quick ban reasons the account holds, as text (`banreason` takes them in).
+    PulledReasons(String),
     /// the emotes the account pinned (its whole list, every pull).
     PulledFavorites(Vec<heatsync_core::emote::Emote>),
     /// the people whose name paint the account hides (its whole list, every pull).
@@ -199,7 +201,7 @@ pub(crate) fn pull_settings(app: &App) {
     let Some(client) = app.hs.clone() else { return };
     let out = app.sync.0.clone();
     std::thread::spawn(move || match client.settings() {
-        Ok((set, favs, rules, paints)) => {
+        Ok((set, favs, rules, paints, reasons)) => {
             if !set.is_empty() {
                 let _ = out.send(Msg::MovedSettings(set));
             }
@@ -209,6 +211,9 @@ pub(crate) fn pull_settings(app: &App) {
             }
             if let Some(r) = rules {
                 let _ = out.send(Msg::PulledRules(r));
+            }
+            if let Some(r) = reasons {
+                let _ = out.send(Msg::PulledReasons(r));
             }
         }
         Err(why) if hsauth::is_logged_out(&why) => {
@@ -269,7 +274,7 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
         }
         // the account's settings: same rules, an older server has none and says nothing about it
         match client.settings() {
-            Ok((set, favs, rules, paints)) => {
+            Ok((set, favs, rules, paints, reasons)) => {
                 if !set.is_empty() {
                     let _ = out.send(if live {
                         Msg::MovedSettings(set)
@@ -283,6 +288,9 @@ fn pull_with(app: &App, owed: Vec<Op>, live: bool) {
                 }
                 if let Some(r) = rules {
                     let _ = out.send(Msg::PulledRules(r));
+                }
+                if let Some(r) = reasons {
+                    let _ = out.send(Msg::PulledReasons(r));
                 }
             }
             Err(why) if hsauth::is_logged_out(&why) => {
@@ -359,6 +367,7 @@ pub(crate) fn drain(app: &mut App) {
                 }
             }
             Msg::PulledRules(text) => crate::rulesync::pulled(app, text),
+            Msg::PulledReasons(text) => crate::banreason::pulled(app, text),
             Msg::PinFailed(e, added, why) => crate::shelf::failed(app, &e, added, &why),
             Msg::Said(s) => app.status = Some(s),
             Msg::LoggedOut => app.hs = None,

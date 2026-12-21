@@ -1,7 +1,7 @@
 //! `/emotes`: the emotes you can use here, in the law's order with nothing typed: what you pinned, what you
 //! sent last, yours, this room's, then the globals of each provider (`heatsync_core::emote::EmoteSet::browse`).
 //! j/k move, ctrl-d/ctrl-u half pages, g/G ends, `/` filters by name, enter puts the emote in the box, `f`
-//! pins or unpins it, esc or q closes. the letter after a name says who sees it when it is sent in this room
+//! pins or unpins it, `h` is the site's "here" chip (only what works in this room), esc or q closes. the letter after a name says who sees it when it is sent in this room
 //! (`H` heatsync users, `7` `B` `F` that addon's users, `T` `K` `Y` that platform's viewers, none = everyone).
 //! it reads what the app already holds; nothing here touches the network.
 
@@ -23,6 +23,8 @@ pub enum Action {
     Put(Emote),
     /// `f`: pin it, or take it off.
     Pin(Emote),
+    /// `h`: the "here" chip: only what works in this room, or everything again.
+    Here,
 }
 
 #[derive(Default)]
@@ -34,19 +36,23 @@ pub struct EmoteList {
     filter: String,
     /// typing after `/`: keys edit the filter instead of moving.
     typing: bool,
+    /// the "here" chip is on: the sections hold only what this room already has.
+    here: bool,
 }
 
 impl EmoteList {
-    pub fn new(sections: Vec<Section>, pinned: HashSet<String>) -> EmoteList {
+    pub fn new(sections: Vec<Section>, pinned: HashSet<String>, here: bool) -> EmoteList {
         EmoteList {
             sections,
             pinned,
+            here,
             ..EmoteList::default()
         }
     }
 
     /// the list again after a pin: the cursor stays on the emote it was on (or the nearest row).
-    pub fn replace(&mut self, sections: Vec<Section>, pinned: HashSet<String>) {
+    pub fn replace(&mut self, sections: Vec<Section>, pinned: HashSet<String>, here: bool) {
+        self.here = here;
         let on = self.current().map(key_of);
         self.sections = sections;
         self.pinned = pinned;
@@ -141,6 +147,7 @@ impl EmoteList {
                     return Action::Pin(e.clone());
                 }
             }
+            KeyCode::Char('h') => return Action::Here,
             _ => {}
         }
         Action::None
@@ -158,6 +165,15 @@ impl EmoteList {
             ),
             palette::TAG,
         )];
+        // the chip: lit while it is on, dim while it is off
+        head.push(Span::styled(
+            format!(" [h {}] ", tr("emotes.list_here")),
+            if self.here {
+                palette::SEL
+            } else {
+                palette::DIM
+            },
+        ));
         if self.typing || !self.filter.is_empty() {
             head.push(Span::styled(" /", palette::TEXT));
             head.push(Span::styled(self.filter.clone(), palette::TEXT));
@@ -290,7 +306,7 @@ mod tests {
     fn list(n: u32) -> EmoteList {
         let names: Vec<String> = (0..n).map(|i| format!("emote{i}")).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        EmoteList::new(vec![sec(Shelf::Room, &refs)], HashSet::new())
+        EmoteList::new(vec![sec(Shelf::Room, &refs)], HashSet::new(), false)
     }
 
     fn key(c: KeyCode) -> KeyEvent {
@@ -349,6 +365,7 @@ mod tests {
         let mut l = EmoteList::new(
             vec![sec(Shelf::Room, &["Kappa", "jk", "Pog"])],
             HashSet::new(),
+            false,
         );
         l.key(key(KeyCode::Char('/')), 5);
         l.key(key(KeyCode::Char('k')), 5);
@@ -374,6 +391,7 @@ mod tests {
                 sec(Shelf::Global("bttv".into()), &["GlobA"]),
             ],
             HashSet::new(),
+            false,
         );
         let lines: Vec<String> = l.lines(60, 20).iter().map(text).collect();
         assert!(lines[0].contains("emotes (4)"), "{lines:?}");
@@ -400,6 +418,7 @@ mod tests {
         let l = EmoteList::new(
             vec![sec(Shelf::Favorites, &["A"]), sec(Shelf::Room, &["A", "B"])],
             HashSet::new(),
+            false,
         );
         assert!(text(&l.lines(60, 5)[0]).contains("emotes (2)"));
     }
@@ -433,7 +452,11 @@ mod tests {
 
     #[test]
     fn a_rebuilt_list_keeps_the_cursor_on_its_emote() {
-        let mut l = EmoteList::new(vec![sec(Shelf::Room, &["A", "B", "C"])], HashSet::new());
+        let mut l = EmoteList::new(
+            vec![sec(Shelf::Room, &["A", "B", "C"])],
+            HashSet::new(),
+            false,
+        );
         l.key(key(KeyCode::Char('j')), 5);
         l.key(key(KeyCode::Char('j')), 5);
         assert_eq!(l.current().unwrap().name, "C");
@@ -443,6 +466,7 @@ mod tests {
                 sec(Shelf::Room, &["A", "B", "C"]),
             ],
             HashSet::new(),
+            false,
         );
         assert_eq!(l.current().unwrap().name, "C");
     }

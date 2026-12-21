@@ -141,6 +141,8 @@ pub(crate) struct App {
     pub(crate) crowd: crate::crowd::State,
     /// the quick reasons a ban offers (`/banreason`); with any, a ban always asks and a digit picks one.
     pub(crate) ban_reasons: Vec<String>,
+    /// what a card, a name and the emote list show (`pronouns`, `seventv_paints`, `picker_here`).
+    pub(crate) show: crate::show::Show,
     /// the rooms you are timed out of or banned from, said in the box (see `lock`).
     pub(crate) locks: heatsync_core::lock::Locks,
     /// the line a lock refused once: a second enter on it within seconds sends it anyway.

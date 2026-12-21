@@ -6,7 +6,7 @@
 //! or has retired fails here, not on someone's machine.
 
 use super::*;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 const FILE: &str = heatsync_core::vectors::SETTINGS_SYNC;
 
@@ -75,6 +75,28 @@ fn every_key_of_the_map_is_one_the_account_carries_in_the_shape_the_terminal_rea
                     "{at}: what a new login starts as"
                 );
             }
+            // the account's three words for an emote's motion: the terminal plays or holds still (hover plays)
+            None if *key == "animate_emotes" => {
+                assert_eq!(e["type"], "enum", "{at}");
+                assert_eq!(e["options"], json!(["always", "hover", "never"]), "{at}");
+                assert_eq!(e["default"], "always", "{at}");
+                assert_eq!(
+                    default_of(key),
+                    1,
+                    "{at}: plays by default, like a new login"
+                );
+            }
+            // two switches where the terminal starts the other way on purpose (mellen's call, 12-21): a
+            // link's title asks heatsync.org about the link, so it is opt-in here; a ban from a key asks
+            // first. the account's word still moves both once it has one.
+            None if DELIBERATE.contains(key) => {
+                assert_eq!(e["type"], "bool", "{at}");
+                assert_ne!(
+                    e["default"],
+                    default_of(key) == 1,
+                    "{at}: listed as a deliberate difference, so it must differ"
+                );
+            }
             None => {
                 assert_eq!(e["type"], "bool", "{at}");
                 assert_eq!(
@@ -85,6 +107,107 @@ fn every_key_of_the_map_is_one_the_account_carries_in_the_shape_the_terminal_rea
             }
         }
     }
+}
+
+/// the keys whose terminal default is on purpose not the account's.
+const DELIBERATE: [&str; 2] = ["link_previews", "confirm_ban"];
+
+/// the extension-side keys a terminal login may change on the account besides the site's own settings
+/// (`CLI_UI_WRITABLE` of the site's `server/lib/cli-settings.ts`): the rest are the extension's layout and
+/// tab state and the account refuses them from a terminal.
+const UI_WRITABLE: [&str; 7] = [
+    "hermesEvents",
+    "inlineNotifs",
+    "linkPreviewsEnabled",
+    "mediaEmbedsEnabled",
+    "hs_show_pronouns",
+    "animateEmotes",
+    "animatePaints",
+];
+
+/// does `v` have the shape the catalog gives `spec` (the account checks the same).
+fn shape_ok(spec: &Value, v: &Value) -> bool {
+    let opts = spec["options"].as_array().cloned().unwrap_or_default();
+    match spec["type"].as_str().unwrap() {
+        "bool" => v.is_boolean(),
+        "enum" => opts.contains(v),
+        "text" => v
+            .as_str()
+            .is_some_and(|t| t.len() <= spec["maxLen"].as_u64().unwrap_or(10240) as usize),
+        "boolmap" => v.as_object().is_some_and(|m| {
+            !m.is_empty()
+                && m.iter()
+                    .all(|(k, x)| opts.contains(&json!(k)) && x.is_boolean())
+        }),
+        t => panic!("a type the pin does not know: {t}"),
+    }
+}
+
+#[test]
+fn every_write_the_terminal_makes_is_a_key_the_account_lets_a_terminal_change_in_a_shape_it_takes()
+{
+    let f = file();
+    let mut keys: Vec<&str> = MAP.iter().map(|m| m.0).collect();
+    keys.extend(heatsync_core::events::ALL.into_iter().map(|sw| sw.key()));
+    keys.extend(crate::inline::KEYS.iter().map(|k| k.0));
+    let mut wrote = 0;
+    for key in keys {
+        for pick in [0, 1, 2, 3] {
+            // a pick the key has no word for is not one the screen can make
+            let Some((site, value)) = crate::acctwrite::patch(key, pick) else {
+                continue;
+            };
+            let at = format!("{key}={pick} -> {site}: {value}");
+            let ext = catalog_key(&f, site);
+            let spec = f["synced"]
+                .get(&ext)
+                .unwrap_or_else(|| panic!("{at}: the account does not carry this key"));
+            assert!(
+                UI_WRITABLE.contains(&site) || f["bridged"].as_array().unwrap().iter().any(|b| b["site"] == site),
+                "{at}: the account takes this from a terminal only for its own settings and the extension's listed keys"
+            );
+            assert!(
+                shape_ok(spec, &value),
+                "{at}: not a value the catalog takes"
+            );
+            for list in ["retired", "local", "deviceLocal"] {
+                assert!(!has(&f, list, &ext), "{at}: the catalog lists it as {list}");
+            }
+            wrote += 1;
+        }
+    }
+    assert!(wrote > 80, "the scan saw the writes: {wrote}");
+    // the tab bar's side is the extension's own layout: read, never written
+    assert!(crate::acctwrite::patch("tab_pos", 1).is_none());
+    assert!(f["extOnly"].to_string().contains("tabPosition"));
+}
+
+#[test]
+fn the_account_keys_read_late_are_read_and_each_has_a_thing_to_do_here() {
+    let f = file();
+    // (the account's key, the config key that acts on it)
+    for (site, key) in [
+        ("confirmBan", "confirm_ban"),
+        ("linkPreviewsEnabled", "link_previews"),
+        ("animateEmotes", "animate_emotes"),
+        ("hs_show_pronouns", "pronouns"),
+        ("sevenTvPaints", "seventv_paints"),
+        ("pickerRoomOnly", "picker_here"),
+    ] {
+        assert!(MAP.contains(&(key, site)), "{key} reads {site}");
+        assert!(reads_site_key(site), "{site}: a patch naming it is read");
+        assert!(f["synced"].get(catalog_key(&f, site)).is_some());
+    }
+    // the ban reasons are a list, not a switch: the account's text, one reason a line
+    let e = &f["synced"]["modBanReasons"];
+    assert_eq!(e["type"], "text");
+    assert_eq!(e["maxLen"], REASONS_MAX);
+    assert!(f["bridged"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|b| b["ext"] == "modBanReasons" && b["site"] == REASONS));
+    assert!(reads_site_key(REASONS));
 }
 
 #[test]
@@ -156,6 +279,19 @@ fn the_inline_rows_are_the_accounts_own_map_with_its_defaults() {
         );
         assert_eq!(default_of(key) == 1, base.get(key).unwrap(), "{key}");
         assert_eq!(synced_key(key), Some(key));
+    }
+    // the site's bridge carries every option as its own site key: op, mop and re too
+    let flags = &f["bridgedMaps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["ext"] == INLINE)
+        .expect("the bridge names the map")["flags"];
+    for (key, option) in crate::inline::KEYS {
+        assert!(
+            flags[option].is_string(),
+            "{key}: the bridge carries {option} as a site key"
+        );
     }
     // `moment` is the one option the terminal keeps for its own spike switch
     let read: Vec<&str> = crate::inline::KEYS.iter().map(|k| k.1).collect();

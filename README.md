@@ -202,6 +202,8 @@ type a colon and a name, like :skull, and the emoji of that name join the list a
 
 /emotes opens the list of what you can use here, no login needed: what you pinned, the last 24 you sent, yours, this room's, then the globals of each provider. j and k move, enter puts the emote in the box, f pins or unpins it, / filters.
 
+h is the site's "here" chip: only what works in this room. it is kept, and shared with your account.
+
 the letter after a name says who sees it when it is sent here: H heatsync users, 7 B F that addon's users, T K Y that platform's viewers, none everyone. tab's list wears the same letters.
 
 pins from your heatsync account show too, and with that login a pin you make here goes to the account (its list is read first, so a pin made in another app since is kept); if the account will not take one, it stays pinned on this machine and the app says so.
@@ -235,7 +237,7 @@ two logins. have one, both or neither. neither = read-only.
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
 it adds what needs an account: sending to youtube, mod tools on twitch, kick and youtube, dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.
-ten of your site settings are read from the account, not written back; your pinned emotes are read and written (the **account** tick below). on the approve page you tick what the terminal may do:
+your account's settings are read at start and when they change, and a switch you flip on the `s` screen goes back to it (a failed write says so; the switch stays as you set it). pinned emotes too (the **account** tick). on the approve page you tick what the terminal may do:
 
 - chat — always on
 - **mod** — ban, timeout, delete, pin in twitch and kick rooms; chat modes, shield, polls, lists and held messages in twitch rooms (`/modtools`)

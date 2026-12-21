@@ -93,6 +93,15 @@ pub struct Config {
     /// a ban from a key on a line or a card asks once first (`confirm_ban=off` bans at once; on is the
     /// default, so only the off is written).
     pub confirm_ban: bool,
+    /// a card names the chatter's pronouns (`pronouns=off`; the account's `hs_show_pronouns`; on by default,
+    /// so only the off is written).
+    pub pronouns: bool,
+    /// a 7tv name paint colours a name (`seventv_paints=off`; the account's `sevenTvPaints`; on by default, so
+    /// only the off is written).
+    pub seventv_paints: bool,
+    /// the emote list holds only what works in this room (`picker_here=on`, its `h` key; the account's
+    /// `pickerRoomOnly`; off by default, so only the on is written).
+    pub picker_here: bool,
     /// the quick reasons a ban offers (`ban_reasons=spam|harassment`, at most nine; `/banreason`): with any
     /// set, a ban always asks first and a digit picks one.
     pub ban_reasons: Vec<String>,
@@ -276,6 +285,12 @@ impl Config {
             "heat_bars" => on(self.heat_bars),
             "mention_title" => on(self.mention_title),
             "tab_event_light" => on(self.tab_event_light),
+            "confirm_ban" => on(self.confirm_ban),
+            "link_previews" => on(self.link_previews),
+            "animate_emotes" => on(self.animate_emotes),
+            "pronouns" => on(self.pronouns),
+            "seventv_paints" => on(self.seventv_paints),
+            "picker_here" => on(self.picker_here),
             k if crate::inline::Inline::default().get(k).is_some() => on(self.inline.get(k)?),
             "colon_list" => Some(match self.colon_order {
                 ColonOrder::Emotes => 0,
@@ -324,6 +339,12 @@ impl Config {
             "heat_bars" => self.heat_bars = on,
             "mention_title" => self.mention_title = on,
             "tab_event_light" => self.tab_event_light = on,
+            "confirm_ban" => self.confirm_ban = on,
+            "link_previews" => self.link_previews = on,
+            "animate_emotes" => self.animate_emotes = on,
+            "pronouns" => self.pronouns = on,
+            "seventv_paints" => self.seventv_paints = on,
+            "picker_here" => self.picker_here = on,
             k if self.inline.set(k, on) => {}
             "colon_list" => {
                 self.colon_order = match pick {
@@ -899,6 +920,9 @@ pub(crate) fn parse(text: &str) -> Config {
         share_emotes: true,
         emote_search: true,
         confirm_ban: true,
+        pronouns: true,
+        seventv_paints: true,
+        picker_here: false,
         ban_reasons: Vec::new(),
         community_mutes: false,
         community_mute_threshold: DEFAULT_CROWD,
@@ -995,6 +1019,9 @@ pub(crate) fn parse(text: &str) -> Config {
                 "share_emotes" => cfg.share_emotes = flag(v).unwrap_or(cfg.share_emotes),
                 "emote_search" => cfg.emote_search = flag(v).unwrap_or(cfg.emote_search),
                 "confirm_ban" => cfg.confirm_ban = flag(v).unwrap_or(cfg.confirm_ban),
+                "pronouns" => cfg.pronouns = flag(v).unwrap_or(cfg.pronouns),
+                "seventv_paints" => cfg.seventv_paints = flag(v).unwrap_or(cfg.seventv_paints),
+                "picker_here" => cfg.picker_here = flag(v).unwrap_or(cfg.picker_here),
                 "ban_reasons" => cfg.ban_reasons = parse_reasons(v),
                 "community_mutes" => cfg.community_mutes = flag(v).unwrap_or(cfg.community_mutes),
                 "community_mute_threshold" => {
@@ -1428,6 +1455,15 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.confirm_ban {
         out.push_str("confirm_ban=off\n");
+    }
+    if !cfg.pronouns {
+        out.push_str("pronouns=off\n");
+    }
+    if !cfg.seventv_paints {
+        out.push_str("seventv_paints=off\n");
+    }
+    if cfg.picker_here {
+        out.push_str("picker_here=on\n");
     }
     if cfg.community_mutes {
         out.push_str("community_mutes=on\n");

@@ -1,5 +1,5 @@
-//! the account's synced settings (`GET /api/cli/settings`, read-only for a terminal login), read once at
-//! start. only the ones the terminal has an equal of are taken (`MAP`); the rest of the blob is none of
+//! the account's synced settings (`GET /api/cli/settings`; a switch changed on the `s` screen goes back up by
+//! `acctwrite`), read at start and when the account says one moved. only the ones the terminal has an equal of are taken (`MAP`); the rest of the blob is none of
 //! its business. the config file stays the terminal's own word: a key written there (or toggled here
 //! since the account answered) is this machine's call and the account never moves it. a key the file
 //! does not mention follows the account, and the account's value is never written into the file.
@@ -33,7 +33,63 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("mention_title", "mentionTitleFlash"),
     ("tab_event_light", "streamEventTabHighlight"),
     ("tab_pos", "tabPosition"),
+    // what the terminal does with the account's other switches: a ban asks first, a link shows its title,
+    // an emote plays, a card names pronouns, a 7tv paint colours a name, the emote list shows only what works here
+    ("confirm_ban", "confirmBan"),
+    ("link_previews", "linkPreviewsEnabled"),
+    ("animate_emotes", "animateEmotes"),
+    ("pronouns", "hs_show_pronouns"),
+    ("seventv_paints", "sevenTvPaints"),
+    ("picker_here", "pickerRoomOnly"),
 ];
+
+/// the account's list of quick ban reasons (`banReasons`, one reason a line): `banreasons` reads and writes it.
+pub(crate) const REASONS: &str = "banReasons";
+/// the longest the account takes that text (`maxLen` of `modBanReasons` in the shared vectors).
+pub(crate) const REASONS_MAX: usize = 4096;
+
+/// the account's list of quick ban reasons, as the terminal keeps them: one a line, a line the terminal
+/// would not keep (empty, too long, a `|`) and a repeat are left out, at most nine.
+pub(crate) fn reasons_of(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for r in text
+        .lines()
+        .map(str::trim)
+        .filter(|r| crate::config::reason_ok(r))
+    {
+        if out.len() < crate::config::MAX_REASONS && !out.iter().any(|o| o == r) {
+            out.push(r.to_string());
+        }
+    }
+    out
+}
+
+/// the keys of [`MAP`] a terminal reads and may not change: the account refuses them from a terminal login
+/// (the extension's own layout, `cli-settings.ts`).
+const READ_ONLY: &[&str] = &["tab_pos"];
+
+/// the account's key for `key` when a terminal may change it there.
+pub(crate) fn writable_site_key(key: &str) -> Option<&'static str> {
+    if READ_ONLY.contains(&key) {
+        return None;
+    }
+    MAP.iter().find(|m| m.0 == key).map(|m| m.1)
+}
+
+/// the value the account holds `key` as, for a pick: a bool, or the word of a key with words. `badges` is the
+/// account's `textBadges` bool (on is letters), `colon_list` spells its third word `emojiOnly`, and
+/// `animate_emotes` is the account's always / hover / never (the terminal has no hover: on is always).
+pub(crate) fn account_value(key: &str, pick: Pick) -> Value {
+    let on = pick > 0;
+    match key {
+        "badges" => Value::Bool(on),
+        "animate_emotes" => Value::from(if on { "always" } else { "never" }),
+        k if words_of(k).is_some() => {
+            Value::from(word_of(k, pick).replace("emoji_only", "emojiOnly"))
+        }
+        _ => Value::Bool(on),
+    }
+}
 
 /// the account's own name for the stream-event switches: one map of the contract's option names to on or
 /// off (`hermesEvents`), read into the `event_<word>` keys of `heatsync_core::events::TABLE`.
@@ -70,6 +126,7 @@ pub(crate) fn synced_key(k: &str) -> Option<&'static str> {
 pub(crate) fn reads_site_key(site_key: &str) -> bool {
     site_key == EVENTS
         || site_key == RULES
+        || site_key == REASONS
         || site_key == INLINE
         || MAP.iter().any(|m| m.1 == site_key)
 }
@@ -125,6 +182,10 @@ pub(crate) fn default_of(key: &str) -> Pick {
             | "heat_bars"
             | "mention_title"
             | "tab_event_light"
+            | "confirm_ban"
+            | "animate_emotes"
+            | "pronouns"
+            | "seventv_paints"
             | "inline_op"
             | "inline_mop"
             | "inline_re"
@@ -143,6 +204,13 @@ pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
         .filter_map(|(key, site)| {
             let pick = match (*key, s.get(*site)?) {
                 ("badges", Value::Bool(b)) => Pick::from(*b),
+                // the account's three words for an emote's motion: the terminal plays or holds still, so
+                // hover (which it has no pointer for) plays
+                ("animate_emotes", Value::String(w)) => match w.as_str() {
+                    "always" | "hover" => 1,
+                    "never" => 0,
+                    _ => return None,
+                },
                 // the account spells the third word `emojiOnly`, the file `emoji_only`
                 ("colon_list", Value::String(w)) => {
                     pick_of("colon_list", &w.replace("emojiOnly", "emoji_only"))?
@@ -182,6 +250,8 @@ pub(crate) struct State {
     applied: HashMap<&'static str, Pick>,
     /// the filter rules text the account held when it last said (none yet: its first word is still to come).
     pub(crate) rules_seen: Option<String>,
+    /// the ban reasons text the account held when it last said (none yet: its first word is still to come).
+    pub(crate) reasons_seen: Option<String>,
 }
 
 /// where a setting stands against the account, for the settings screen.
@@ -294,6 +364,12 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
             "tab_event_light" => {
                 swap(&mut app.event_light, on);
             }
+            "confirm_ban" => app.confirm_ban = on,
+            "link_previews" => app.previews.on = on,
+            "animate_emotes" => crate::emote::switch::set_still(!on),
+            "pronouns" => app.show.pronouns = on,
+            "seventv_paints" => app.show.seventv = on,
+            "picker_here" => app.show.here = on,
             k if crate::inline::KEYS.iter().any(|(key, _)| *key == k) => {
                 app.inline.set(k, on);
             }
@@ -776,3 +852,7 @@ mod tests {
 #[cfg(test)]
 #[path = "acctsync_tests.rs"]
 mod acctsync_tests;
+
+#[cfg(test)]
+#[path = "acctkeys_tests.rs"]
+mod acctkeys_tests;

@@ -14,7 +14,11 @@ pub(super) fn open_emotes(app: &mut App) {
     app.status = None;
     app.mode = InputMode::Emotes;
     let (sections, pinned) = emote_shelves(app);
-    app.emote_list.open = Some(crate::emotelist::EmoteList::new(sections, pinned));
+    app.emote_list.open = Some(crate::emotelist::EmoteList::new(
+        sections,
+        pinned,
+        app.show.here,
+    ));
 }
 
 /// the list's sections for the focused tab, and the keys of what is pinned.
@@ -31,6 +35,7 @@ fn emote_shelves(
         &favorites,
         app.shelf.recents.keys(),
         app.season(),
+        app.show.here,
     );
     let pinned = favorites.iter().map(heatsync_core::law::key_of).collect();
     (sections, pinned)
@@ -54,6 +59,25 @@ pub(super) fn emotes_key(app: &mut App, k: crossterm::event::KeyEvent) {
             app.mode = InputMode::Insert;
             put_emote(app, e);
         }
+        Action::Here => {
+            app.show.here = !app.show.here;
+            let word = if app.show.here { "on" } else { "off" };
+            crate::acctwrite::push(app, "picker_here", word);
+            app.status = Some(
+                heatsync_core::i18n::tr(if app.show.here {
+                    "emotes.here_on"
+                } else {
+                    "emotes.here_off"
+                })
+                .into(),
+            );
+            crate::save_state(app);
+            let (sections, pinned) = emote_shelves(app);
+            let here = app.show.here;
+            if let Some(l) = &mut app.emote_list.open {
+                l.replace(sections, pinned, here);
+            }
+        }
         Action::Pin(e) => {
             let words = match crate::shelf::toggle(app, &e) {
                 crate::shelf::Pinned::Added => "emotes.pinned",
@@ -63,8 +87,9 @@ pub(super) fn emotes_key(app: &mut App, k: crossterm::event::KeyEvent) {
             };
             app.status = Some(heatsync_core::i18n::trf(words, &[("name", &e.name)]));
             let (sections, pinned) = emote_shelves(app);
+            let here = app.show.here;
             if let Some(l) = &mut app.emote_list.open {
-                l.replace(sections, pinned);
+                l.replace(sections, pinned, here);
             }
         }
     }

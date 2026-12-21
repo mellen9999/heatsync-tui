@@ -39,6 +39,8 @@ const SPACING: Duration = Duration::from_millis(500);
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct UserLook {
     pub(crate) paint: Option<Paint>,
+    /// the paint is 7tv's (a heatsync paint beats it): `seventv_paints=off` draws the name plain.
+    pub(crate) stv: bool,
     /// the heatsync-picked `#rrggbb` name color.
     pub(crate) color: Option<String>,
     /// the heatsync badge they picked to show (draws nothing for an unknown id).
@@ -420,16 +422,18 @@ fn stv_known(id: &str) -> bool {
 fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook> {
     ids.iter()
         .map(|id| {
-            let paint = hs
+            let own = hs
                 .get("paints")
                 .and_then(|p| p.get(id))
-                .and_then(Paint::from_heatsync)
-                .or_else(|| {
-                    stv.get("cosmetics")
-                        .and_then(|c| c.get(id))
-                        .and_then(|c| c.get("paint"))
-                        .and_then(Paint::from_7tv)
-                });
+                .and_then(Paint::from_heatsync);
+            let theirs = || {
+                stv.get("cosmetics")
+                    .and_then(|c| c.get(id))
+                    .and_then(|c| c.get("paint"))
+                    .and_then(Paint::from_7tv)
+            };
+            let stv_paint = own.is_none();
+            let paint = own.or_else(theirs);
             let color = hs
                 .get("colors")
                 .and_then(|c| c.get(id))
@@ -448,6 +452,7 @@ fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook>
             (
                 id.clone(),
                 UserLook {
+                    stv: paint.is_some() && stv_paint,
                     paint,
                     color,
                     badge,
@@ -480,6 +485,10 @@ mod tests {
         assert_eq!(got["2"].paint.as_ref().unwrap().sample(0.0), [0, 255, 0]);
         assert_eq!(got["2"].color, None, "malformed color dropped");
         assert_eq!(got["3"], UserLook::default());
+        // which paint is 7tv's is kept, for the switch that turns 7tv's paints off
+        assert!(!got["1"].stv, "a heatsync paint is not 7tv's");
+        assert!(got["2"].stv);
+        assert!(!got["3"].stv);
     }
 
     #[test]
