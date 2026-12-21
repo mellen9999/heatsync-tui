@@ -223,7 +223,11 @@ fn a_feed_with_no_answer_in_20_seconds_is_named() {
 fn a_feed_with_no_link_leaves_a_plain_single_row() {
     let (mut a, _rx, _trx) = merged();
     say(&mut a, WORDS);
-    assert!(crate::sendmark::retire(&mut a.channels[0], Platform::Kick));
+    assert!(crate::sendmark::retire(
+        &mut a.channels[0],
+        Platform::Kick,
+        "xqc"
+    ));
     let r = rows(&a);
     assert_eq!(r.len(), 1);
     assert!(r[0].extra.send_legs.is_empty());

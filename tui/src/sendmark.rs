@@ -186,13 +186,28 @@ pub(crate) fn keep_picks(stand_in: &Message, echo: &mut Message) {
     echo.emotes = Some(std::sync::Arc::new(set));
 }
 
+/// the oldest stand-in still pending on `platform` in `channel` (a tab can read two channels of one platform:
+/// the answer belongs to the one it names). no channel named = any channel of that platform.
+fn oldest_pending(ch: &Channel, platform: Platform, channel: &str) -> Option<Slot> {
+    let from = ch.messages.len().saturating_sub(WINDOW);
+    slots(ch, from).find(|&(i, k)| {
+        let (p, c) = room_of(&ch.messages[i], k);
+        pending(&ch.messages[i], k)
+            && p == platform
+            && (channel.is_empty() || c.eq_ignore_ascii_case(channel))
+    })
+}
+
 /// the room turned a send down: the oldest stand-in still pending there says why.
 /// the words of that line come back (they may belong in the box again); none = there was no
 /// such stand-in (the caller says it some other way).
-pub(crate) fn refuse(ch: &mut Channel, platform: Platform, why: &str) -> Option<String> {
-    let from = ch.messages.len().saturating_sub(WINDOW);
-    let (i, k) = slots(ch, from)
-        .find(|&(i, k)| pending(&ch.messages[i], k) && room_of(&ch.messages[i], k).0 == platform)?;
+pub(crate) fn refuse(
+    ch: &mut Channel,
+    platform: Platform,
+    channel: &str,
+    why: &str,
+) -> Option<String> {
+    let (i, k) = oldest_pending(ch, platform, channel)?;
     let m = &mut ch.messages[i];
     set_mark(m, k, SendMark::Refused(why.to_string()));
     Some(m.text.clone())
@@ -217,11 +232,8 @@ pub(crate) fn refuse_relayed(ch: &mut Channel, why: &str) -> Option<(Platform, S
 /// and stays, open, for the room's echo to settle if a mod lets it through. unlike a refusal
 /// the words do not go back to the box: the line may still post, and sending it again would
 /// post it twice. false = there was no such stand-in.
-pub(crate) fn hold(ch: &mut Channel, platform: Platform) -> bool {
-    let from = ch.messages.len().saturating_sub(WINDOW);
-    let Some((i, k)) = slots(ch, from)
-        .find(|&(i, k)| pending(&ch.messages[i], k) && room_of(&ch.messages[i], k).0 == platform)
-    else {
+pub(crate) fn hold(ch: &mut Channel, platform: Platform, channel: &str) -> bool {
+    let Some((i, k)) = oldest_pending(ch, platform, channel) else {
         return false;
     };
     set_mark(&mut ch.messages[i], k, SendMark::Held);
@@ -236,11 +248,8 @@ pub(crate) fn held_for(ch: &Channel, platform: Platform, channel: &str, text: &s
 }
 
 /// a leg that was skipped for want of a link: its stand-in goes, with no row in its place.
-pub(crate) fn retire(ch: &mut Channel, platform: Platform) -> bool {
-    let from = ch.messages.len().saturating_sub(WINDOW);
-    let Some((i, k)) = slots(ch, from)
-        .find(|&(i, k)| pending(&ch.messages[i], k) && room_of(&ch.messages[i], k).0 == platform)
-    else {
+pub(crate) fn retire(ch: &mut Channel, platform: Platform, channel: &str) -> bool {
+    let Some((i, k)) = oldest_pending(ch, platform, channel) else {
         return false;
     };
     let gone = match k {
@@ -484,7 +493,7 @@ mod tests {
         let mut ch = tab();
         sent(&mut ch, "hello", 0);
         assert_eq!(
-            refuse(&mut ch, Platform::Twitch, "slow mode: wait 30s").as_deref(),
+            refuse(&mut ch, Platform::Twitch, "xqc", "slow mode: wait 30s").as_deref(),
             Some("hello")
         );
         assert_eq!(
@@ -493,7 +502,7 @@ mod tests {
         );
         assert_eq!(claim(&ch, Platform::Twitch, "xqc", "hello"), None);
         assert!(
-            refuse(&mut ch, Platform::Twitch, "again").is_none(),
+            refuse(&mut ch, Platform::Twitch, "xqc", "again").is_none(),
             "nothing pending is left"
         );
     }

@@ -948,9 +948,9 @@ fn drain_notes(app: &mut App, platform: Platform) {
             let mut back = None;
             if let Some(ch) = app.channels.iter_mut().find(|c| c.matches(platform, name)) {
                 // automod holding a line is not a refusal: it stays, marked, and may still post
-                let held = n.held && crate::sendmark::hold(ch, platform);
+                let held = n.held && crate::sendmark::hold(ch, platform, name);
                 if !held {
-                    match crate::sendmark::refuse(ch, platform, &n.text) {
+                    match crate::sendmark::refuse(ch, platform, name, &n.text) {
                         Some(words) => back = Some(words),
                         None => ch.system(note_row(platform, &n.text)),
                     }
@@ -1029,7 +1029,7 @@ pub(crate) fn drain_hs(app: &mut App) {
                     .iter_mut()
                     .find(|c| c.matches(n.platform, &n.channel))
                 {
-                    crate::sendmark::retire(ch, n.platform);
+                    crate::sendmark::retire(ch, n.platform, &n.channel);
                 }
                 continue;
             }
@@ -1042,7 +1042,7 @@ pub(crate) fn drain_hs(app: &mut App) {
         {
             match n
                 .is_send
-                .then(|| crate::sendmark::refuse(ch, n.platform, &n.text))
+                .then(|| crate::sendmark::refuse(ch, n.platform, &n.channel, &n.text))
             {
                 Some(Some(words)) => back = Some(words),
                 _ => ch.system(note_row(n.platform, &n.text)),
