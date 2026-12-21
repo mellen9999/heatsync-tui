@@ -1780,14 +1780,20 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     {
         spans.extend(hint("r", "draw.h_read"));
     }
-    for pair in [
-        hint("jk", "draw.h_chan"),
-        hint("i", "draw.h_say"),
-        hint("o", "draw.h_pick"),
-        hint("m", "draw.h_manage"),
-    ] {
-        spans.extend(pair);
+    spans.extend(hint("jk", "draw.h_chan"));
+    spans.extend(hint("i", "draw.h_say"));
+    // `v` is the door to everything a line can do (reply, whisper, card, copy): named where it is a
+    // command and there is a line to stand on.
+    if app.mode == InputMode::Normal
+        && app
+            .channels
+            .get(app.focus)
+            .is_some_and(|c| !c.messages.is_empty())
+    {
+        spans.extend(hint("v", "draw.h_lines"));
     }
+    spans.extend(hint("o", "draw.h_pick"));
+    spans.extend(hint("m", "draw.h_manage"));
     // right before `?`, so a row too narrow for everything loses `q quit` first, then this, then the
     // rest. only where the key is a command: a composer with no tab open (Insert) types an s.
     if app.mode == InputMode::Normal {

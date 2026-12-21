@@ -121,6 +121,7 @@ draw.h_quit=stop
 draw.h_reorder=sorteer
 draw.h_reply=reageer
 draw.h_say=zeg
+draw.h_lines=berichten
 draw.h_settings=instellingen
 draw.h_yank=kopieer
 draw.manage_empty=leeg — druk op a om een kanaal toe te voegen

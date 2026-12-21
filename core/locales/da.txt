@@ -121,6 +121,7 @@ draw.h_quit=afslut
 draw.h_reorder=sortér
 draw.h_reply=svar
 draw.h_say=skriv
+draw.h_lines=beskeder
 draw.h_settings=indstillinger
 draw.h_yank=kopiér
 draw.manage_empty=tom — tryk a for at tilføje en kanal

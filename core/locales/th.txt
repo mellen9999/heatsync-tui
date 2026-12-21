@@ -121,6 +121,7 @@ draw.h_quit=ออก
 draw.h_reorder=เรียงใหม่
 draw.h_reply=ตอบ
 draw.h_say=พูด
+draw.h_lines=ข้อความ
 draw.h_settings=ตั้งค่า
 draw.h_yank=คัดลอก
 draw.manage_empty=ว่าง — กด a เพื่อเพิ่มช่อง

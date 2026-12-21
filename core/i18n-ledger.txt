@@ -199,6 +199,7 @@ draw.h_filter	c7e16877	26cad514
 draw.h_follows	e7aa2317	bacfdfee
 draw.h_join	c922bc79	b48d5703
 draw.h_keys	f94a08cd	e3f6dab6
+draw.h_lines	e1e4263c	72777b6c
 draw.h_live	07f017af	398e9b15
 draw.h_log	3f515151	d1454bec
 draw.h_manage	03a168f6	d8328b0f

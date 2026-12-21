@@ -121,6 +121,7 @@ draw.h_quit=離開
 draw.h_reorder=排序
 draw.h_reply=回覆
 draw.h_say=發言
+draw.h_lines=訊息
 draw.h_settings=設定
 draw.h_yank=複製
 draw.manage_empty=空的 — 按 a 新增頻道

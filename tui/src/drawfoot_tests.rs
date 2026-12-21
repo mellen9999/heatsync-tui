@@ -757,3 +757,50 @@ fn the_box_with_no_tab_open_takes_a_command_and_its_lists_without_a_crash() {
     draw(&a);
     assert_eq!(a.mode, InputMode::Insert);
 }
+
+/// `v` opens everything a line can do (reply, whisper, card, copy), so the key row names it — but only
+/// where it is a command and there is a line to stand on.
+#[test]
+fn the_key_row_names_v_where_there_is_a_line_to_pick() {
+    let v = format!("v {}", tr("draw.h_lines"));
+    let line = heatsync_core::Message {
+        platform: Platform::Twitch,
+        user: "u".into(),
+        text: "hi".into(),
+        color: None,
+        badges: Vec::new(),
+        id: None,
+        gone: None,
+        reply_to: None,
+        note: None,
+        extra: Default::default(),
+        emotes: None,
+        tags: Vec::new(),
+        heat: 0.0,
+        uid: None,
+    };
+    let empty = app();
+    assert!(!row(&empty, 160).contains(&v), "{:?}", row(&empty, 160));
+    let mut a = app();
+    a.channels[a.focus].system(line);
+    let r = row(&a, 160);
+    assert!(
+        r.contains(&format!(
+            "i {}  {v}  o {}",
+            tr("draw.h_say"),
+            tr("draw.h_pick")
+        )),
+        "{r:?}"
+    );
+    // on an 80 column terminal it stays: `q quit` is the one that gives way (q is on the keys screen)
+    let r = row(&a, 80);
+    assert!(
+        r.contains(&v) && r.contains(&format!("? {}", tr("draw.h_keys"))),
+        "{r:?}"
+    );
+    // typing: v is a letter, not a key
+    let mut typing = app();
+    typing.channels[typing.focus].system(a.channels[a.focus].messages[0].clone());
+    typing.mode = InputMode::Insert;
+    assert!(!row(&typing, 160).contains(&v), "{:?}", row(&typing, 160));
+}

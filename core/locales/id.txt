@@ -121,6 +121,7 @@ draw.h_quit=keluar
 draw.h_reorder=urutkan
 draw.h_reply=balas
 draw.h_say=kirim
+draw.h_lines=pesan
 draw.h_settings=pengaturan
 draw.h_yank=salin
 draw.manage_empty=kosong — tekan a untuk menambah channel

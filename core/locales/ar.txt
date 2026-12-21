@@ -121,6 +121,7 @@ draw.h_quit=خروج
 draw.h_reorder=ترتيب
 draw.h_reply=رد
 draw.h_say=قول
+draw.h_lines=رسائل
 draw.h_settings=الإعدادات
 draw.h_yank=نسخ
 draw.manage_empty=فارغ — اضغط a لإضافة قناة
