@@ -3,7 +3,7 @@ use crate::config::TabPos;
 use crate::emote::render::{is_badge_key, PicKind, EMOTE_H};
 use crate::layout::{fit, layout_message, EmoteMode, Look, Place, RowPlan};
 use crate::palette;
-use crate::picbudget::Budget;
+use crate::picbudget::{Budget, Pics};
 use crate::slots::slot_of;
 use heatsync_core::edit;
 use heatsync_core::emote::EmoteSet;
@@ -57,16 +57,24 @@ pub(crate) fn budget(mode: EmoteMode) -> Budget {
     })
 }
 
-/// a line's rows with its pictures when the budget has room for them all, else as words.
-fn pictured(budget: &mut Budget, lay: impl Fn(bool) -> Vec<RowPlan>) -> Vec<RowPlan> {
+/// a line's rows with every picture when the budget has room for them all; else with its emotes and its
+/// badges as letters when it has room for those; else as words.
+fn pictured(budget: &mut Budget, lay: impl Fn(Pics) -> Vec<RowPlan>) -> Vec<RowPlan> {
+    let count = |rows: &[RowPlan]| rows.iter().map(|r| r.places.len()).sum::<usize>();
     if !budget.open() {
-        return lay(false);
+        return lay(Pics::Words);
     }
-    let rows = lay(true);
-    if budget.take(rows.iter().map(|r| r.places.len()).sum()) {
-        rows
+    let rows = lay(Pics::Full);
+    let n = count(&rows);
+    if budget.fits(n) {
+        budget.take(n);
+        return rows;
+    }
+    let held = lay(Pics::Letters);
+    if budget.take(count(&held)) {
+        held
     } else {
-        lay(false)
+        lay(Pics::Words)
     }
 }
 
@@ -527,10 +535,9 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
                 .as_ref()
                 .is_none_or(|t| m.id.as_deref().is_some_and(|i| t.contains(i)))
     };
-    // inside tmux the pictures are counted: the newest lines get them, badges are letters (see picbudget.rs)
-    let counted = budget.counted();
-    // one message as its rows; `cursor` = the message cursor sits on it, `pics` = it may have pictures
-    let rows_of = |m: &heatsync_core::Message, cursor: bool, pics: bool| -> Vec<RowPlan> {
+    // one message as its rows; `cursor` = the message cursor sits on it, `pics` = which of its pictures
+    // it may have (inside tmux the pictures are counted, see picbudget.rs)
+    let rows_of = |m: &heatsync_core::Message, cursor: bool, pics: Pics| -> Vec<RowPlan> {
         // a muted sender's line keeps its name and time; the words and pictures go
         let stripped;
         let m = if heatsync_core::filter::muted(m) {
@@ -576,7 +583,11 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
         let mut rows = layout_message(
             m,
             set.for_row(m),
-            if pics { mode } else { EmoteMode::Text },
+            if pics == Pics::Words {
+                EmoteMode::Text
+            } else {
+                mode
+            },
             body.width,
             &Look {
                 marks: app.marks,
@@ -596,9 +607,10 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
                 big_rows: if app.big_lines { body.height } else { 0 },
                 zebra: app.zebra,
                 under: Default::default(),
-                badges: (app.badges.on() && !counted).then_some(crate::badgepics::BadgeView {
+                badges: app.badges.on().then_some(crate::badgepics::BadgeView {
                     pics: &app.badges,
                     ch,
+                    held: pics == Pics::Letters,
                 }),
                 tagged: Some(&tagged),
                 emoji_small: app.emoji_small,
@@ -2211,6 +2223,7 @@ mod big_draw_tests {
             badges: Some(BadgeView {
                 pics: &pics,
                 ch: &ch,
+                held: false,
             }),
             ..Look::default()
         };

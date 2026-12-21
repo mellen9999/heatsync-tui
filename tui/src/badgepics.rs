@@ -438,6 +438,9 @@ fn room_of(ch: &Channel, platform: Platform) -> Option<&str> {
 pub(crate) struct BadgeView<'a> {
     pub(crate) pics: &'a BadgePics,
     pub(crate) ch: &'a Channel,
+    /// the picture budget has none left for this line (inside tmux): every badge stays its letter,
+    /// in the slot its picture would have, so the line does not move.
+    pub(crate) held: bool,
 }
 
 impl<'a> BadgeView<'a> {
@@ -476,6 +479,7 @@ fn fetch(platform: Platform, channel: &str) -> Option<Map> {
 /// letter. a badge whose room has no picture for it is its letter alone. at most [`MAX_BADGES`].
 pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bool {
     let slot = look.badges.and(mode.badge_cells());
+    let held = look.badges.is_some_and(|v| v.held);
     for &bd in m.badges.iter().take(MAX_BADGES) {
         let Some(w) = slot.filter(|_| can_pic(m.platform, &bd)) else {
             b.prefix(badge_span(bd), 1);
@@ -490,7 +494,7 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bo
                 continue;
             }
         };
-        match key.filter(|k| mode.cells(k) == Some(w)) {
+        match key.filter(|k| !held && mode.cells(k) == Some(w)) {
             Some(key) => {
                 b.places.push(Place { col: b.col, w, key });
                 b.prefix(Span::raw(" ".repeat(w as usize)), w);
@@ -513,7 +517,7 @@ pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bo
     let mut drew = false;
     for url in view.pics.extra.urls(m, stv) {
         let key = crate::zebra::picture_key(badge_key(url), b.under);
-        if mode.cells(&key) == Some(w) {
+        if !held && mode.cells(&key) == Some(w) {
             b.places.push(Place { col: b.col, w, key });
         }
         b.prefix(Span::raw(" ".repeat(w as usize)), w);

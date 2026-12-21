@@ -1,11 +1,21 @@
 //! how many pictures a frame may hold at once. tmux keeps at most 20 sixel pictures, every pane
 //! together (its MAX_IMAGE_COUNT), and forgets the oldest past that: its next repaint leaves them
 //! as holes. so inside tmux the draft being typed takes its pictures first, the newest lines get
-//! the rest, an older line shows its emotes as words, and badges are letters (two a line would eat the 20 by themselves).
+//! the rest. a line that cannot have every picture keeps its emotes and wears its badges as letters
+//! (they hold the same slot, nothing moves); one that cannot have even those shows its emotes as words,
+//! and so does every older line.
 
 /// pictures one frame may hold inside tmux, the composer preview and the `:` list first, then the
 /// chat: under tmux's 20, with room for a picture in another pane.
 pub(crate) const TMUX: usize = 16;
+
+/// how a line is dressed: every picture it has, its emotes with its badges as letters, or all as words.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Pics {
+    Full,
+    Letters,
+    Words,
+}
 
 /// what is left of a pane's pictures as its lines are laid out, newest first. `None` = no cap.
 pub(crate) struct Budget(Option<usize>);
@@ -15,14 +25,14 @@ impl Budget {
         Budget(cap)
     }
 
-    /// are pictures counted here at all (inside tmux).
-    pub(crate) fn counted(&self) -> bool {
-        self.0.is_some()
-    }
-
     /// may the next line be laid out with pictures at all.
     pub(crate) fn open(&self) -> bool {
         self.0 != Some(0)
+    }
+
+    /// would `n` pictures fit? nothing is taken and nothing closes.
+    pub(crate) fn fits(&self, n: usize) -> bool {
+        self.0.is_none_or(|left| n <= left)
     }
 
     /// a line laid out with `n` pictures: true when they fit (and are counted). false = the line
@@ -77,6 +87,14 @@ mod tests {
             !b.open(),
             "an older line with one picture does not slip in after a miss"
         );
+    }
+
+    #[test]
+    fn fits_asks_without_taking_or_closing() {
+        let mut b = Budget::new(Some(5));
+        assert!(b.fits(5) && !b.fits(6));
+        assert!(b.open() && b.take(5), "still all there");
+        assert!(Budget::new(None).fits(1000));
     }
 
     #[test]

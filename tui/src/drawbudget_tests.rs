@@ -178,3 +178,94 @@ fn a_tab_list_row_carries_its_source_when_it_has_room() {
     assert_eq!(row(30), " Kappa           twitch global");
     assert_eq!(row(14), " Kappa", "no room: the name alone");
 }
+
+const MOD_ART: &str = "https://static-cdn.jtvnw.net/badges/v1/mod/2";
+
+/// the first tab holds `n` lines from a moderator saying `text` (a mod badge, a picture ready for it
+/// in the store the caller makes), the room's badge map already in.
+fn mods_say(n: usize, text: &str) -> App {
+    let mut a = crate::special::tests::app();
+    a.focus = 0;
+    a.emotes[0] = EmoteSet::from_list([kappa()]).into();
+    a.badges = crate::badgepics::BadgePics::new(true);
+    a.badges.seed(
+        Platform::Twitch,
+        "xqc",
+        crate::badgepics::Map::twitch(&serde_json::json!({"badges": {"moderator/1": MOD_ART}})),
+    );
+    a.channels[0].messages.clear();
+    for i in 0..n {
+        let mut m =
+            crate::sendmark::stand_in(Platform::Twitch, "xqc", "u", &format!("{text} {i}"), 1);
+        m.extra.send = None;
+        m.badges = vec![heatsync_core::Badge::from_name("moderator", 1).unwrap()];
+        a.channels[0].record(m, 1);
+    }
+    a
+}
+
+fn tmux_store_with_badge() -> EmoteStore {
+    let mut s = EmoteStore::test_store(8, 16).test_in_tmux();
+    s.test_ready_sixel("u/Kappa", &[60]);
+    s.test_ready_sixel(&crate::emote::render::badge_key(MOD_ART), &[60]);
+    s.begin_frame();
+    s
+}
+
+/// the chat body drawn at 40 x `h`, one string per row.
+fn chat(a: &App, mode: EmoteMode, h: u16) -> Vec<String> {
+    let mut t = Terminal::new(TestBackend::new(40, h)).unwrap();
+    t.draw(|f| draw_active(f, f.area(), a, mode)).unwrap();
+    let b = t.backend().buffer();
+    (0..h)
+        .map(|y| (0..40).map(|x| b[(x, y)].symbol()).collect::<String>())
+        .collect()
+}
+
+/// a badge is a picture inside tmux's own sixel, as it is on every other graphics tier: its slot holds
+/// the picture's cells, not the letter.
+#[test]
+fn a_badge_is_a_picture_inside_tmux_that_keeps_the_sixel_itself() {
+    let store = tmux_store_with_badge();
+    let rows = chat(&mods_say(1, "hello"), EmoteMode::Term(&store), 3);
+    let line = rows.iter().find(|r| r.contains("hello")).expect("the line");
+    assert!(line.contains('\u{a0}'), "the picture's cells: {rows:?}");
+    assert!(!line.contains('M'), "not the letter: {rows:?}");
+}
+
+/// the cap is tmux's: the newest lines take the pictures. a line whose emote and badges do not all fit
+/// keeps its emote and shows the badges as letters; past that, words.
+#[test]
+fn the_newest_lines_keep_badges_then_emotes_then_words_inside_tmux() {
+    let store = tmux_store_with_badge();
+    // each line: an emote and two badges = 3 pictures; the cap is 16, so five lines fit whole, the sixth
+    // has room for its emote alone, the seventh for nothing
+    let mut a = mods_say(7, "Kappa");
+    for m in a.channels[0].messages.iter_mut() {
+        m.badges = vec![heatsync_core::Badge::from_name("moderator", 1).unwrap(); 2];
+    }
+    let rows = chat(&a, EmoteMode::Term(&store), 20);
+    let text = |i: usize| {
+        rows.iter()
+            .find(|r| r.trim_end().ends_with(&format!(" {i}")))
+            .unwrap_or_else(|| panic!("line {i}: {rows:?}"))
+            .clone()
+    };
+    for i in 2..7 {
+        assert!(
+            !text(i).contains('M') && text(i).contains('\u{a0}'),
+            "{:?}",
+            text(i)
+        );
+    }
+    assert!(
+        text(1).contains("M M") && text(1).contains('\u{a0}'),
+        "{:?}",
+        text(1)
+    );
+    assert!(
+        text(0).contains("Kappa") && !text(0).contains('\u{a0}'),
+        "{:?}",
+        text(0)
+    );
+}

@@ -184,6 +184,7 @@ fn lay_out(
         badges: pictures.then_some(BadgeView {
             pics: &f.pics,
             ch: &f.ch,
+            held: false,
         }),
         ..Look::default()
     };
@@ -575,6 +576,7 @@ fn lay_with(
         badges: Some(BadgeView {
             pics: &f.pics,
             ch: &f.ch,
+            held: false,
         }),
         user: Some(&user),
         ..Look::default()
