@@ -1326,3 +1326,6 @@ draw.h_none=skjul alle
 draw.h_games=spil
 draw.h_followevents=begivenheder
 keys.followevents=på s-skærmen vælger f hvilke fulgte kanaler og spil der viser live-, spil- og offlinelinjer: mellemrum viser eller skjuler en kanal, a viser og n skjuler alle i billedet, / søger, tab går til spillene, a tilføjer et spil, d fjerner et, esc forlader
+proto.unbanned=ban ophævet
+proto.untimedout=timeout ophævet
+modlog.by={what} af {by}

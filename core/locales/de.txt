@@ -1326,3 +1326,6 @@ draw.h_none=alle verstecken
 draw.h_games=spiele
 draw.h_followevents=ereignisse
 keys.followevents=auf dem s-bildschirm stellt f ein, welche gefolgten kanäle und spiele live-, spiel- und offline-zeilen zeigen: leertaste zeigt oder versteckt einen kanal, a zeigt und n versteckt alle in sicht, / sucht, tab wechselt zu den spielen, a fügt ein spiel hinzu, d nimmt eins heraus, esc verlässt
+proto.unbanned=entbannt
+proto.untimedout=timeout aufgehoben
+modlog.by={what} von {by}

@@ -1326,3 +1326,6 @@ draw.h_none=alles verbergen
 draw.h_games=games
 draw.h_followevents=events
 keys.followevents=op het s-scherm stelt f in welke gevolgde kanalen en games live-, spel- en offlineregels tonen: spatie toont of verbergt een kanaal, a toont en n verbergt alles in beeld, / zoekt, tab gaat naar de games, a voegt een game toe, d haalt er een weg, esc sluit
+proto.unbanned=ban opgeheven
+proto.untimedout=timeout opgeheven
+modlog.by={what} door {by}

@@ -1326,3 +1326,6 @@ draw.h_none=skrýt vše
 draw.h_games=hry
 draw.h_followevents=události
 keys.followevents=na obrazovce s f nastavuje, které sledované kanály a hry ukazují řádky o startu, hře a konci vysílání: mezerník ukáže nebo skryje kanál, a ukáže a n skryje všechny na očích, / hledá, tab přejde na hry, a přidá hru, d jednu odebere, esc odejde
+proto.unbanned=zrušen ban
+proto.untimedout=timeout zrušen
+modlog.by={what} · {by}

@@ -800,6 +800,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                     }
                 }
             }
+            ChatEvent::ModBy(n) => crate::modtab::named(app, n),
             ChatEvent::Me(id) => app.special.my_id = Some(id),
             ChatEvent::Refs {
                 platform,

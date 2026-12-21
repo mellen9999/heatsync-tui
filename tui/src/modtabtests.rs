@@ -12,6 +12,7 @@ fn del(platform: Platform, channel: &str, target: Target, label: &str) -> Delete
         label: label.into(),
         secs: None,
         at: 0,
+        by: String::new(),
     }
 }
 
@@ -398,4 +399,76 @@ fn in_the_cursor_enter_takes_the_row_under_it_not_the_newest() {
     assert_ne!(a.focus, tab, "went to the room");
     assert_eq!(a.mode, InputMode::Cursor);
     assert_eq!(under_cursor(&a), "first ping");
+}
+
+fn frame(raw: &str) -> Named {
+    match heatsync_core::proto::parse(raw) {
+        heatsync_core::proto::Event::ModBy(n) => n,
+        e => panic!("{e:?}"),
+    }
+}
+
+fn act_frame(action: &str, target: &str, by: &str) -> Named {
+    frame(&format!(
+        r#"{{"type":"modlog:action","broadcasterLogin":"xqc","action":"{action}","target":"{target}","actor":"{by}","at":{}}}"#,
+        crate::clock::now_secs() * 1000
+    ))
+}
+
+#[test]
+fn twitchs_frame_names_the_mod_on_the_row_its_echo_wrote_either_way_round() {
+    let mut a = app();
+    special::add(&mut a, TabKind::ModLog);
+    let ban = |who: &str| del(Platform::Twitch, "xqc", Target::User(who.into()), "banned");
+    // the echo first, the frame after
+    record(&mut a, &ban("troll"));
+    assert_eq!(texts(&a), ["xqc troll banned"]);
+    named(&mut a, act_frame("ban", "troll", "modman"));
+    assert_eq!(texts(&a), ["xqc troll banned by modman"]);
+    // the frame first, the echo after
+    named(&mut a, act_frame("ban", "cat", "othermod"));
+    assert_eq!(texts(&a).len(), 1, "a frame alone adds no row");
+    record(&mut a, &ban("cat"));
+    assert_eq!(texts(&a)[1], "xqc cat banned by othermod");
+}
+
+#[test]
+fn an_unban_and_a_lifted_timeout_are_rows_of_their_own_naming_the_mod() {
+    let mut a = app();
+    special::add(&mut a, TabKind::ModLog);
+    named(&mut a, act_frame("unban", "troll", "modman"));
+    named(&mut a, act_frame("untimeout", "cat", "modman"));
+    assert_eq!(
+        texts(&a),
+        ["xqc troll unbanned by modman", "xqc cat timeout lifted by modman"]
+    );
+    // the filter's unban action finds both
+    let rows: Vec<_> = a.special.modlog.rows().map(|r| r.kind).collect();
+    assert_eq!(rows, [Kind::Unban, Kind::Unban]);
+}
+
+#[test]
+fn a_frame_for_a_room_not_open_here_files_nothing() {
+    let mut a = app();
+    special::add(&mut a, TabKind::ModLog);
+    let n = frame(
+        r#"{"type":"modlog:action","broadcasterLogin":"nowhere","action":"unban","target":"b","actor":"c"}"#,
+    );
+    named(&mut a, n);
+    assert!(a.special.modlog.is_empty());
+}
+
+#[test]
+fn kicks_own_moderator_name_is_on_its_row() {
+    let mut a = app();
+    special::add(&mut a, TabKind::ModLog);
+    let mut d = del(
+        Platform::Kick,
+        "kripp",
+        Target::User("spam".into()),
+        "timed out 10m",
+    );
+    d.by = "Modguy".into();
+    record(&mut a, &d);
+    assert_eq!(texts(&a), ["kripp spam timed out 10m by Modguy"]);
 }

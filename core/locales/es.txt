@@ -1326,3 +1326,6 @@ draw.h_none=ocultar todos
 draw.h_games=juegos
 draw.h_followevents=eventos
 keys.followevents=en la pantalla s, f edita qué canales y juegos seguidos muestran líneas de directo, juego y desconexión: espacio muestra u oculta un canal, a muestra y n oculta todos los visibles, / busca, tab va a los juegos, a añade un juego, d quita uno, esc sale
+proto.unbanned=desbaneado
+proto.untimedout=timeout levantado
+modlog.by={what} por {by}

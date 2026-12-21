@@ -1326,3 +1326,6 @@ draw.h_none=모두 숨기기
 draw.h_games=게임
 draw.h_followevents=이벤트
 keys.followevents=s 화면에서 f는 팔로우한 어떤 채널과 게임이 방송 시작, 게임, 종료 줄을 보여줄지 정합니다: 스페이스는 채널을 보이거나 숨기고, a는 보이는 것 전부 보이기, n은 전부 숨기기, /는 검색, tab은 게임으로, a는 게임 추가, d는 하나 제거, esc는 나가기
+proto.unbanned=차단 해제
+proto.untimedout=타임아웃 해제
+modlog.by={what} ({by})

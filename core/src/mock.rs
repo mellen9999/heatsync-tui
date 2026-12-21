@@ -267,6 +267,7 @@ pub fn modlog(now: i64) -> Vec<crate::modlog::Act> {
             crate::modlog::Kind::Timeout
         },
         label,
+        by: String::new(),
     };
     let (tw, kk) = (Platform::Twitch, Platform::Kick);
     vec![

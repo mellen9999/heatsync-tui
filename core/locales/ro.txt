@@ -1326,3 +1326,6 @@ draw.h_none=ascunde tot
 draw.h_games=jocuri
 draw.h_followevents=evenimente
 keys.followevents=pe ecranul s, f alege ce canale și jocuri urmărite arată rândurile de live, joc și offline: spațiu arată sau ascunde un canal, a arată și n ascunde tot ce se vede, / caută, tab merge la jocuri, a adaugă un joc, d scoate unul, esc iese
+proto.unbanned=debanat
+proto.untimedout=timeout ridicat
+modlog.by={what} de {by}

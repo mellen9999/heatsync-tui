@@ -1326,3 +1326,6 @@ draw.h_none=hide all
 draw.h_games=games
 draw.h_followevents=events
 keys.followevents=on the s screen, f edits which followed channels and games show their went-live, game and offline lines: space shows or hides a channel, a shows and n hides all in view, / searches, tab goes to the games, a adds a game, d takes one out, esc leaves
+proto.unbanned=unbanned
+proto.untimedout=timeout lifted
+modlog.by={what} by {by}

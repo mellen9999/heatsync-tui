@@ -1326,3 +1326,6 @@ draw.h_none=mind rejtve
 draw.h_games=játékok
 draw.h_followevents=események
 keys.followevents=az s képernyőn az f állítja be, mely követett csatornák és játékok mutatják az élő, játék- és offline sorokat: szóköz mutat vagy elrejt egy csatornát, az a mutatja, az n elrejti az összeset a nézetben, / keres, tab a játékokra lép, a hozzáad egy játékot, d kivesz egyet, esc kilép
+proto.unbanned=tiltás feloldva
+proto.untimedout=timeout feloldva
+modlog.by={what} · {by}

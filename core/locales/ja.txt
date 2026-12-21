@@ -1326,3 +1326,6 @@ draw.h_none=すべて非表示
 draw.h_games=ゲーム
 draw.h_followevents=イベント
 keys.followevents=s画面で f は、フォロー中のどのチャンネルとゲームが配信開始・ゲーム・終了の行を表示するかを決めます: スペースでチャンネルを表示/非表示、a で見えている分をすべて表示、n で非表示、/ で検索、tab でゲームへ、a でゲーム追加、d で1件削除、esc で戻る
+proto.unbanned=BAN解除
+proto.untimedout=タイムアウト解除
+modlog.by={what} ({by})

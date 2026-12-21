@@ -1326,3 +1326,6 @@ draw.h_none=itago lahat
 draw.h_games=mga laro
 draw.h_followevents=mga event
 keys.followevents=sa s screen, pinipili ng f kung aling sinusundang channel at laro ang magpapakita ng live, laro, at offline na linya: ipinapakita o itinatago ng space ang channel, ipinapakita ng a at itinatago ng n ang lahat ng nakikita, humahanap ang /, pumupunta ang tab sa mga laro, nagdadagdag ng laro ang a, nag-aalis ng isa ang d, lumalabas ang esc
+proto.unbanned=na-unban
+proto.untimedout=inalis ang timeout
+modlog.by={what} ni {by}

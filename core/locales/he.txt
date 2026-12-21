@@ -1326,3 +1326,6 @@ draw.h_none=הסתר הכול
 draw.h_games=משחקים
 draw.h_followevents=אירועים
 keys.followevents=במסך s האות f קובעת אילו ערוצים ומשחקים במעקב מציגים שורות שידור חי, משחק וסיום: רווח מציג או מסתיר ערוץ, a מציג ו-n מסתיר את כל הנראים, / מחפש, tab עובר למשחקים, a מוסיף משחק, d מסיר אחד, esc יוצא
+proto.unbanned=הבאן הוסר
+proto.untimedout=הטיימאאוט הוסר
+modlog.by={what} על ידי {by}

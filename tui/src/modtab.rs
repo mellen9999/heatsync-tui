@@ -4,7 +4,7 @@
 //! run, per room (`heatsync_core::modlog`).
 
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::modlog::{Act, Kind, Log};
+use heatsync_core::modlog::{Act, Heard, Kind, Log, Named};
 use heatsync_core::proto::{Delete, Target};
 use heatsync_core::{Message, Note, NoteKind, Platform, TabKind, Tag, TagKind};
 
@@ -28,11 +28,20 @@ pub(crate) fn msg(a: &Act) -> Message {
     );
     m.note = Some(Note {
         kind: NoteKind::Mod,
-        what: a.label.clone(),
+        what: said(a),
     });
     m.extra.ts = a.at.max(0) as u64;
     m.extra.act = Some(a.kind);
     m
+}
+
+/// what the row says happened: the label, and who did it when someone said.
+fn said(a: &Act) -> String {
+    if a.by.is_empty() {
+        a.label.clone()
+    } else {
+        trf("modlog.by", &[("what", &a.label), ("by", &a.by)])
+    }
 }
 
 /// the room and author a removal belongs to: the tab it was reported in, and for one deleted line
@@ -100,18 +109,52 @@ pub(crate) fn record(app: &mut App, d: &Delete) {
         kind,
         who,
         label,
+        by: d.by.clone(),
     };
-    if !app.special.modlog.push(act.clone()) {
-        return;
+    // the log may name the mod on the way in (a frame came first): the tab shows what was filed
+    if app.special.modlog.push(act) {
+        if let Some(filed) = app.special.modlog.rows().last().cloned() {
+            show(app, &filed);
+        }
     }
+}
+
+/// one filed action, as a new row of the tab when it is open.
+fn show(app: &mut App, act: &Act) {
     if let Some(i) = special::find(app, TabKind::ModLog) {
         let ch = &mut app.channels[i];
-        ch.deliver(msg(&act));
+        ch.deliver(msg(act));
         if app.focus != i {
             ch.flag_event();
         } else {
             ch.mark_seen();
         }
+    }
+}
+
+/// twitch says which mod did an action (`modlog:action`): the row the chat wrote names them, a lifted ban is
+/// a row of its own, and a frame that came first waits for its row.
+pub(crate) fn named(app: &mut App, n: Named) {
+    // a room not open here has no rows to name and none to add, as a removal there is not filed
+    if !app.channels.iter().any(|c| c.matches(Platform::Twitch, &n.channel)) {
+        return;
+    }
+    match app.special.modlog.heard(n, crate::clock::now_secs() as i64) {
+        Heard::Row(act) => show(app, &act),
+        Heard::Named(act) => {
+            if let Some(i) = special::find(app, TabKind::ModLog) {
+                let at = act.at.max(0) as u64;
+                let row = app.channels[i].messages.iter_mut().rev().find(|m| {
+                    m.extra.ts == at
+                        && m.user.eq_ignore_ascii_case(&act.who)
+                        && room_of(m).eq_ignore_ascii_case(&act.channel)
+                });
+                if let Some(note) = row.and_then(|m| m.note.as_mut()) {
+                    note.what = said(&act);
+                }
+            }
+        }
+        Heard::Held | Heard::Twin => {}
     }
 }
 

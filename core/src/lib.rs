@@ -1655,6 +1655,7 @@ mod channel_tests {
             label: label.into(),
             secs: None,
             at: 0,
+            by: String::new(),
         }
     }
 

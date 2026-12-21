@@ -1326,3 +1326,6 @@ draw.h_none=nascondi tutti
 draw.h_games=giochi
 draw.h_followevents=eventi
 keys.followevents=nella schermata s, f sceglie quali canali e giochi seguiti mostrano le righe di diretta, gioco e offline: spazio mostra o nasconde un canale, a mostra e n nasconde tutti quelli in vista, / cerca, tab va ai giochi, a aggiunge un gioco, d ne toglie uno, esc esce
+proto.unbanned=sbannato
+proto.untimedout=timeout revocato
+modlog.by={what} da {by}

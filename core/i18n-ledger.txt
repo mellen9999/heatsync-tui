@@ -700,6 +700,7 @@ menu.show_paint	aa1ecbc3	2287dd22
 menu.tags	f416eba0	cd646741
 menu.unsave	c7e91b27	fd14fc55
 menu.upvote	d14d2254	40d9d70e
+modlog.by	dcc1e97b	2d63eeed
 modlog.no_match	325882f6	fe62f26c
 note.file_refused	6eb9b125	4e8e40ce
 note.full	cb881f13	80adf495
@@ -948,6 +949,8 @@ proto.supersticker_amount	c1d835d5	36a03630
 proto.switched_to	c1fb8505	1837beef
 proto.timed_out	38808277	c2a2bbb9
 proto.timed_out_by	f5a80b3b	4b1b804b
+proto.unbanned	1ef98562	abd1a341
+proto.untimedout	90e93a74	678ab5db
 proto.went_live	7559e1eb	56988e94
 proto.went_live_game	eac16669	6eb66d10
 proto.went_offline	63820934	0da08440

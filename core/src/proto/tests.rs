@@ -3119,3 +3119,76 @@ fn chat_gif_names_the_pictures_of_a_line_by_its_id() {
         assert!(matches!(parse(bad), Event::Ignore), "{bad}");
     }
 }
+
+#[test]
+fn kick_names_the_mod_on_the_removal_it_reports_and_twitchs_chat_never_does() {
+    let (_, d) = del(
+        r#"{"type":"kick-moderation","channel":"xqc","action":"ban","username":"troll","moderator":"Modguy"}"#,
+    );
+    assert_eq!(d.by, "Modguy");
+    let (_, d) = del(
+        r#"{"type":"kick-moderation","channel":"xqc","action":"delete","messageId":"k-1","moderator":"Modguy"}"#,
+    );
+    assert_eq!(d.by, "Modguy");
+    let (_, d) =
+        del(r#"{"type":"kick-moderation","channel":"xqc","action":"ban","username":"troll"}"#);
+    assert_eq!(d.by, "");
+    let (_, d) = del(
+        r#"{"type":"irc:message","channel":"xqc","message":{"type":"clearchat","targetUsername":"troll"}}"#,
+    );
+    assert_eq!(d.by, "");
+}
+
+#[test]
+fn a_mod_log_frame_names_the_mod_behind_a_twitch_action() {
+    use crate::modlog::Kind;
+    let named = |raw: &str| match parse(raw) {
+        Event::ModBy(n) => n,
+        e => panic!("{e:?}"),
+    };
+    let n = named(
+        r#"{"type":"modlog:action","broadcasterId":"1","broadcasterLogin":"Alpha","action":"timeout","target":"Troll","msgId":"","actor":"ModMan","at":1500000}"#,
+    );
+    assert_eq!(
+        (n.channel.as_str(), n.kind, n.target.as_str(), n.by.as_str(), n.at),
+        ("alpha", Kind::Timeout, "troll", "modman", 1500)
+    );
+    let n = named(
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"unban","target":"b","actor":"c","at":2000}"#,
+    );
+    assert_eq!((n.kind, n.label.as_str()), (Kind::Unban, "unbanned"));
+    let n = named(
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"untimeout","target":"b","actor":"c"}"#,
+    );
+    assert_eq!((n.kind, n.label.as_str()), (Kind::Unban, "timeout lifted"));
+    // a deleted line may name no author; any other action must name its person
+    let n = named(
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"delete","actor":"c","msgId":"m1"}"#,
+    );
+    assert_eq!((n.kind, n.target.as_str()), (Kind::Delete, ""));
+    for raw in [
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"ban","actor":"c"}"#,
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"ban","target":"b"}"#,
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"kill","target":"b","actor":"c"}"#,
+        r#"{"type":"modlog:action","broadcasterLogin":"a b","action":"ban","target":"b","actor":"c"}"#,
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"ban","target":"b\n","actor":"c"}"#,
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"ban","target":"b","actor":"../c"}"#,
+        r#"{"type":"modlog:action","broadcasterLogin":7,"action":"ban","target":"b","actor":"c"}"#,
+        r#"{"type":"modlog:action","broadcasterLogin":"a","action":"ban","target":"b","actor":"cccccccccccccccccccccccccc"}"#,
+    ] {
+        assert!(matches!(parse(raw), Event::Ignore), "{raw}");
+    }
+}
+
+#[test]
+fn a_kick_poll_the_server_reads_off_the_room_is_a_poll_note_in_that_room() {
+    use crate::events::Switch;
+    let Event::Chat(l) = parse(
+        r##"{"type":"stream:poll","platform":"kick","channel":"scene","phase":"begin","id":"k1","message":"poll: best pizza? — pepperoni / cheese"}"##,
+    ) else {
+        panic!("a note")
+    };
+    assert_eq!((l.platform, l.channel.as_str()), (Platform::Kick, "scene"));
+    assert_eq!(l.note.expect("a note").what, "poll: best pizza? — pepperoni / cheese");
+    assert_eq!(l.extra.event, Some(Switch::Poll));
+}

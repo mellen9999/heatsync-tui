@@ -21,7 +21,7 @@ pub use line::{archive_refs, badges_from, hex_color, ticket_refs};
 use line::{color_str, line_from, paint_id};
 pub(crate) use line::{field, fmt_secs, platform_or_twitch, str_or_num};
 use moderation::{
-    clearchat_event, clearmsg_event, is_irc, kick_moderation_event, youtube_delete_event,
+    clearchat_event, clearmsg_event, is_irc, kick_moderation_event, mod_by, youtube_delete_event,
 };
 pub use moderation::{stale_removal, STALE_SECS};
 pub(crate) use notes::note_line;
@@ -132,6 +132,8 @@ pub struct Delete {
     pub secs: Option<u64>,
     /// when the frame says it happened, in unix seconds (0 = it does not say): a replay is older than now.
     pub at: u64,
+    /// the moderator's name when the platform says (kick does; twitch's chat does not), else empty.
+    pub by: String,
 }
 
 /// the thread a `dm:message` is in, as far as the frame says.
@@ -163,6 +165,8 @@ pub enum Event {
         line: Option<ChatLine>,
         del: Delete,
     },
+    /// twitch's word on which mod did an action (`modlog:action`), pushed only to a moderator's own sockets.
+    ModBy(crate::modlog::Named),
     /// a mention-rule hit, whisper, DM or feed row for a virtual tab.
     Special(SpecialLine),
     /// your own whisper or dm, said on the site, another device or here (`whisper:sent`, `dm:sent`): the
@@ -444,6 +448,7 @@ pub fn parse(raw: &str) -> Event {
         }
         "youtube:delete" => youtube_delete_event(&v),
         "kick-moderation" => kick_moderation_event(&v),
+        "modlog:action" => mod_by(&v).map_or(Event::Ignore, Event::ModBy),
         "mention:rule-match" => mention_event(&v),
         "whisper:new" => whisper_event(&v, TabKind::Whispers),
         "dm:new" => whisper_event(&v, TabKind::Whispers),

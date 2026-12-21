@@ -1326,3 +1326,6 @@ draw.h_none=dölj alla
 draw.h_games=spel
 draw.h_followevents=händelser
 keys.followevents=på s-skärmen väljer f vilka följda kanaler och spel som visar live-, spel- och offlinerader: mellanslag visar eller döljer en kanal, a visar och n döljer alla i bild, / söker, tab går till spelen, a lägger till ett spel, d tar bort ett, esc lämnar
+proto.unbanned=avbannad
+proto.untimedout=timeout hävd
+modlog.by={what} av {by}

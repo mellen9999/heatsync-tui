@@ -1326,3 +1326,6 @@ draw.h_none=tout masquer
 draw.h_games=jeux
 draw.h_followevents=événements
 keys.followevents=sur l'écran s, f règle quelles chaînes et quels jeux suivis montrent les lignes de direct, de jeu et de fin : espace affiche ou masque une chaîne, a affiche et n masque toutes celles en vue, / cherche, tab va aux jeux, a ajoute un jeu, d en retire un, échap quitte
+proto.unbanned=débanni
+proto.untimedout=timeout levé
+modlog.by={what} par {by}

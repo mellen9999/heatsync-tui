@@ -163,6 +163,7 @@ fn modlogged() -> App {
         label: label.into(),
         secs,
         at: 0,
+        by: String::new(),
     };
     let u = |n: &str| Target::User(n.into());
     for d in [

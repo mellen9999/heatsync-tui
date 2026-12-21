@@ -1326,3 +1326,6 @@ draw.h_none=ซ่อนทั้งหมด
 draw.h_games=เกม
 draw.h_followevents=เหตุการณ์
 keys.followevents=ในหน้าจอ s ปุ่ม f เลือกว่าช่องและเกมที่ติดตามใดแสดงบรรทัดไลฟ์ เกม และออฟไลน์: วรรคแสดงหรือซ่อนช่อง a แสดงและ n ซ่อนทั้งหมดที่เห็น / ค้นหา tab ไปที่เกม a เพิ่มเกม d เอาออกหนึ่งเกม esc ออก
+proto.unbanned=ปลดแบน
+proto.untimedout=ยกเลิกไทม์เอาต์
+modlog.by={what} โดย {by}

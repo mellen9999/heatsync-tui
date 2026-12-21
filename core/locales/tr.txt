@@ -1326,3 +1326,6 @@ draw.h_none=hepsini gizle
 draw.h_games=oyunlar
 draw.h_followevents=olaylar
 keys.followevents=s ekranında f, takip edilen hangi kanalların ve oyunların canlı, oyun ve çevrimdışı satırlarını göstereceğini seçer: boşluk bir kanalı gösterir ya da gizler, a görünenlerin hepsini gösterir, n gizler, / arar, tab oyunlara geçer, a oyun ekler, d birini çıkarır, esc çıkar
+proto.unbanned=yasak kaldırıldı
+proto.untimedout=timeout kaldırıldı
+modlog.by={what} · {by}

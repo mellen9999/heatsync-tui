@@ -59,6 +59,7 @@ fn a_mod_log_row_is_found_by_action_and_by_who_or_room() {
             kind,
             who: who.into(),
             label: "x".into(),
+            by: String::new(),
         })
     };
     let ban = row(Kind::Ban, "Troll", "xqc");

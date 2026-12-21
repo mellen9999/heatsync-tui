@@ -249,6 +249,8 @@ your account's settings are read at start and when they change, and a switch you
 - **mod** — ban, timeout, delete, pin in twitch and kick rooms; chat modes, shield, polls, lists and held messages in twitch rooms (`/modtools`)
 - **account** — your dms, whispers, notes on people, pins, mention hits and pinned emotes
 
+the mod log (`/modlog`) names the mod on each action: kick says who, and twitch does while another heatsync app of yours (the site, the desktop app) keeps the mod log watch on for that room, which needs the `modlog` grant from the site's mod log tab. the same frame adds the unbans and lifted timeouts twitch's chat never shows, as rows of their own (`tab` in the filter picks `unban`).
+
 run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube sends only with this login, and only once you have linked youtube and allowed posting on heatsync.org.
 
 ## privacy

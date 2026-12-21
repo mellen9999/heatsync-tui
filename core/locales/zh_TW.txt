@@ -1326,3 +1326,6 @@ draw.h_none=全部隱藏
 draw.h_games=遊戲
 draw.h_followevents=事件
 keys.followevents=在 s 畫面，f 設定哪些已追蹤的頻道和遊戲顯示開台、換遊戲和下台的行：空白鍵顯示或隱藏一個頻道，a 顯示、n 隱藏目前所見全部，/ 搜尋，tab 切到遊戲，a 新增遊戲，d 刪除一個，esc 離開
+proto.unbanned=已解封
+proto.untimedout=已解除禁言
+modlog.by={what}（{by}）

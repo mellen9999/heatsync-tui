@@ -1326,3 +1326,6 @@ draw.h_none=sembunyikan semua
 draw.h_games=game
 draw.h_followevents=peristiwa
 keys.followevents=di layar s, f mengatur kanal dan game yang diikuti mana yang menampilkan baris live, game, dan offline: spasi menampilkan atau menyembunyikan kanal, a menampilkan dan n menyembunyikan semua yang terlihat, / mencari, tab ke daftar game, a menambah game, d menghapus satu, esc keluar
+proto.unbanned=ban dicabut
+proto.untimedout=timeout dicabut
+modlog.by={what} oleh {by}

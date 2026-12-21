@@ -1326,3 +1326,6 @@ draw.h_none=ukryj wszystkie
 draw.h_games=gry
 draw.h_followevents=zdarzenia
 keys.followevents=na ekranie s klawisz f ustawia, które obserwowane kanały i gry pokazują wiersze o starcie, grze i końcu transmisji: spacja pokazuje lub ukrywa kanał, a pokazuje, a n ukrywa wszystkie widoczne, / szuka, tab przechodzi do gier, a dodaje grę, d usuwa jedną, esc wychodzi
+proto.unbanned=odbanowany
+proto.untimedout=timeout zdjęty
+modlog.by={what} · {by}

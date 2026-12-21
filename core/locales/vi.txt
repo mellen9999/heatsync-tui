@@ -1326,3 +1326,6 @@ draw.h_none=ẩn tất cả
 draw.h_games=game
 draw.h_followevents=sự kiện
 keys.followevents=ở màn hình s, f chọn kênh và game đang theo dõi nào hiện dòng phát trực tiếp, game và ngoại tuyến: dấu cách hiện hoặc ẩn một kênh, a hiện và n ẩn tất cả đang thấy, / tìm, tab sang game, a thêm game, d bỏ một game, esc thoát
+proto.unbanned=đã gỡ ban
+proto.untimedout=đã gỡ timeout
+modlog.by={what} bởi {by}

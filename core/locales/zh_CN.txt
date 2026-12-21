@@ -1326,3 +1326,6 @@ draw.h_none=全部隐藏
 draw.h_games=游戏
 draw.h_followevents=事件
 keys.followevents=在 s 界面，f 设置哪些已关注的频道和游戏显示开播、换游戏和下播的行：空格显示或隐藏一个频道，a 显示、n 隐藏当前所见全部，/ 搜索，tab 切到游戏，a 添加游戏，d 删除一个，esc 退出
+proto.unbanned=已解封
+proto.untimedout=已解除禁言
+modlog.by={what}（{by}）

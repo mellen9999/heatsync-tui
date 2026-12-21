@@ -99,6 +99,8 @@ pub enum ChatEvent {
     Replay(proto::ChatLine),
     /// a mod removed lines (the mod-log note, if any, arrives as a Line).
     Delete(proto::Delete),
+    /// which mod did a twitch action (`modlog:action`).
+    ModBy(heatsync_core::modlog::Named),
     /// followed channels already live at connect (the server's catch-up).
     FollowLive(Vec<Sub>),
     /// the server's last day of follow events (oldest first, unix ms).
@@ -247,6 +249,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
             line.is_none_or(|l| tx.send(ChatEvent::Line(l)).is_ok())
                 && tx.send(ChatEvent::Delete(del)).is_ok()
         }
+        Event::ModBy(n) => tx.send(ChatEvent::ModBy(n)).is_ok(),
         Event::Special(s) => tx.send(ChatEvent::Special(s)).is_ok(),
         Event::Echo(e) => tx.send(ChatEvent::Echo(e)).is_ok(),
         Event::DmMessage { from, place, line } => {

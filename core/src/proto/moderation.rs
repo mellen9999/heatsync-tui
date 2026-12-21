@@ -5,6 +5,7 @@ use super::notes::note_line;
 use super::youtube::yt_key;
 use super::{ChatLine, Delete, Event, Target};
 use crate::i18n::{tr, trf};
+use crate::modlog::{Kind, Named};
 use crate::{NoteKind, Platform};
 use serde_json::Value;
 
@@ -39,11 +40,12 @@ pub(super) fn clearmsg_event(v: &Value) -> Event {
         Platform::Twitch,
         field(v, "channel"),
         field(&v["message"], "targetMsgId"),
+        String::new(),
     )
 }
 
 /// one line a mod removed, by the id it arrived with.
-fn line_gone(platform: Platform, channel: String, id: String) -> Event {
+fn line_gone(platform: Platform, channel: String, id: String, by: String) -> Event {
     if id.is_empty() {
         return Event::Ignore;
     }
@@ -56,6 +58,7 @@ fn line_gone(platform: Platform, channel: String, id: String) -> Event {
             label: tr("proto.deleted").into(),
             secs: None,
             at: 0,
+            by,
         },
     }
 }
@@ -80,7 +83,12 @@ pub(super) fn clearchat_event(v: &Value) -> Event {
 pub(super) fn kick_moderation_event(v: &Value) -> Event {
     let channel = field(v, "channel");
     match v.get("action").and_then(Value::as_str) {
-        Some("delete") => line_gone(Platform::Kick, channel, field(v, "messageId")),
+        Some("delete") => line_gone(
+            Platform::Kick,
+            channel,
+            field(v, "messageId"),
+            field(v, "moderator"),
+        ),
         Some(a @ ("ban" | "timeout")) => {
             let who = field(v, "username");
             if who.is_empty() {
@@ -163,8 +171,52 @@ fn removal(
             label,
             secs,
             at,
+            by,
         },
     }
+}
+
+/// a twitch login as heatsync spells one: lowercase letters, digits, underscore, 1 to 25.
+fn login(s: &str) -> Option<String> {
+    let ok = (1..=25).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_');
+    ok.then(|| s.to_ascii_lowercase())
+}
+
+/// `modlog:action`: which mod did a twitch ban, timeout, unban, lifted timeout or delete in a room the
+/// viewer moderates (pushed to their own sockets while a client of theirs keeps the mod log watch alive).
+/// never the line's words and never the reason. hostile json: every name is a plain login or the frame
+/// is nothing.
+pub(super) fn mod_by(v: &Value) -> Option<Named> {
+    let name = |k: &str| v.get(k).and_then(Value::as_str).and_then(login);
+    let channel = name("broadcasterLogin")?;
+    let by = name("actor")?;
+    let target = name("target");
+    let (kind, label) = match v.get("action").and_then(Value::as_str)? {
+        "ban" => (Kind::Ban, String::new()),
+        "timeout" => (Kind::Timeout, String::new()),
+        "delete" => (Kind::Delete, String::new()),
+        "unban" => (Kind::Unban, tr("proto.unbanned").to_string()),
+        "untimeout" => (Kind::Unban, tr("proto.untimedout").to_string()),
+        _ => return None,
+    };
+    // everything but a deleted line is done to someone; a delete's author only helps the match
+    if target.is_none() && kind != Kind::Delete {
+        return None;
+    }
+    // the frame stamps milliseconds
+    let at = v
+        .get("at")
+        .and_then(Value::as_i64)
+        .filter(|t| *t > 0)
+        .map_or(i64::MAX, |t| t / 1000);
+    Some(Named {
+        channel,
+        kind,
+        target: target.unwrap_or_default(),
+        by,
+        at,
+        label,
+    })
 }
 
 /// youtube delete frame: lines by message id, and every line of a banned author (`authorChannelIds`, the
@@ -188,6 +240,7 @@ pub(super) fn youtube_delete_event(v: &Value) -> Event {
             label: label.into(),
             secs: None,
             at: 0,
+            by: String::new(),
         },
     };
     let mut dels: Vec<Event> = strs("messageIds")

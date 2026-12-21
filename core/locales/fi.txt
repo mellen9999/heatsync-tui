@@ -1326,3 +1326,6 @@ draw.h_none=piilota kaikki
 draw.h_games=pelit
 draw.h_followevents=tapahtumat
 keys.followevents=s-näkymässä f valitsee, mitkä seurattavat kanavat ja pelit näyttävät live-, peli- ja offline-rivit: välilyönti näyttää tai piilottaa kanavan, a näyttää ja n piilottaa kaikki näkyvissä olevat, / hakee, tab siirtyy peleihin, a lisää pelin, d poistaa yhden, esc poistuu
+proto.unbanned=esto poistettu
+proto.untimedout=aikalisä poistettu
+modlog.by={what} · {by}
