@@ -1,6 +1,6 @@
 //! what this terminal tells the account about what it did, so the person's other devices follow:
 //! a dm thread read here is read there (the badge clears), a dm being typed shows as typing to the other
-//! side, `U` marks every whisper read, opening a feed post's replies counts one click on it, and what came in
+//! side, `U` marks every whisper and dm thread read, opening a feed post's replies counts one click on it, and what came in
 //! while the app was closed (replies to your posts, posts that named you) is said at a logged-in start and
 //! marked read once the feed tab is in front. all of
 //! it goes over the heatsync login on its own thread and never makes the screen wait.
@@ -266,7 +266,7 @@ pub(crate) fn thread_found(app: &mut App, person: String, thread: String, say: S
     }
 }
 
-/// `U` on the whispers tab: every whisper is read, here and on the person's other devices.
+/// `U` on the whispers tab: every whisper and every dm thread is read, here and on the person's other devices.
 pub(crate) fn whispers_read(app: &mut App) {
     if app
         .channels
@@ -280,18 +280,56 @@ pub(crate) fn whispers_read(app: &mut App) {
         app.status = Some(tr("input.talk_no_login").into());
         return;
     };
-    talk::spawn(app, c, |c| {
-        Msg::Say(match c.call("POST", d::WHISPERS_READ_PATH, None) {
-            Ok((200, v)) => match d::marked(&v) {
-                0 => tr("devsync.none").into(),
-                n => trf("devsync.marked", &[("n", &n.to_string())]),
-            },
-            // an older server has no such route: nothing to say about it
-            Ok((404, _)) => String::new(),
-            Ok((st, v)) => fail(c.base(), st, &v, false),
-            Err(e) => e,
-        })
-    });
+    let at = crate::clock::now_secs();
+    talk::spawn(app, c, move |c| Msg::Say(read_all(c, at)));
+}
+
+/// the twitch whispers (one route marks every one), then each dm thread the list says has unread lines
+/// (the site's one mark-all-dms route takes no cli login, so each thread is read the way opening it reads it).
+/// the words: what was marked, "nothing unread" when nothing was, and none at all from a server that has neither route.
+fn read_all(c: &Client, at: u64) -> String {
+    let mut said: Vec<String> = Vec::new();
+    let mut answered = false;
+    match c.call("POST", d::WHISPERS_READ_PATH, None) {
+        Ok((200, v)) => {
+            answered = true;
+            match d::marked(&v) {
+                0 => {}
+                n => said.push(trf("devsync.marked", &[("n", &n.to_string())])),
+            }
+        }
+        // an older server has no such route: nothing to say about it
+        Ok((404, _)) => {}
+        Ok((st, v)) => return fail(c.base(), st, &v, false),
+        Err(e) => return e,
+    }
+    match c.call("GET", d::THREADS_PATH, None) {
+        Ok((200, v)) => {
+            answered = true;
+            let unread = d::unread_threads(&v);
+            for t in &unread {
+                match c.call("PUT", &d::read_path(t), Some(d::read_body(at))) {
+                    Ok((200, _)) => {}
+                    Ok((st, v)) => return fail(c.base(), st, &v, false),
+                    Err(e) => return e,
+                }
+            }
+            if !unread.is_empty() {
+                said.push(trf(
+                    "devsync.marked_dms",
+                    &[("n", &unread.len().to_string())],
+                ));
+            }
+        }
+        Ok((404, _)) => {}
+        Ok((st, v)) => return fail(c.base(), st, &v, false),
+        Err(e) => return e,
+    }
+    match (said.is_empty(), answered) {
+        (false, _) => said.join(" · "),
+        (true, true) => tr("devsync.none").into(),
+        (true, false) => String::new(),
+    }
 }
 
 /// a logged-in start: what came in while the app was closed is asked for once. an older server, a busy one

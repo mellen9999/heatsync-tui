@@ -266,10 +266,29 @@ fn a_missing_permission_is_said_in_the_words_of_every_other_refusal() {
 }
 
 #[test]
-fn every_whisper_is_marked_read_with_the_key_and_the_count_is_said() {
+fn every_whisper_and_dm_is_marked_read_with_the_key_and_the_counts_are_said() {
     let f = Fake::new(vec![
+        // press 1: three whispers, then two of three dm threads have unread lines
         Ok((200, json!({"success": true, "marked": 3}))),
+        Ok((
+            200,
+            json!({"threads": [
+                {"id": 4, "unread_count": "2"},
+                {"id": 9, "unread_count": 0},
+                {"id": 5, "unread_count": 1},
+            ]}),
+        )),
+        Ok((200, json!({"ok": true}))),
+        Ok((200, json!({"ok": true}))),
+        // press 2: nothing of either
         Ok((200, json!({"success": true, "marked": 0}))),
+        Ok((200, json!({"threads": [{"id": 4, "unread_count": 0}]}))),
+        // press 3: only dms
+        Ok((200, json!({"success": true, "marked": 0}))),
+        Ok((200, json!({"threads": [{"id": 4, "unread_count": 7}]}))),
+        Ok((200, json!({"ok": true}))),
+        // press 4: an older server has neither route
+        Ok((404, json!({}))),
         Ok((404, json!({}))),
     ]);
     let mut a = live(&f);
@@ -296,19 +315,61 @@ fn every_whisper_is_marked_read_with_the_key_and_the_count_is_said() {
         )
     };
     press(&mut a);
-    assert!(matches!(answer(&a), Msg::Say(t) if t == "3 whispers marked read"));
+    assert!(
+        matches!(answer(&a), Msg::Say(t) if t == "3 whispers marked read · 2 dm threads marked read")
+    );
     press(&mut a);
     assert!(matches!(answer(&a), Msg::Say(t) if t == tr("devsync.none")));
+    press(&mut a);
+    assert!(matches!(answer(&a), Msg::Say(t) if t == "1 dm threads marked read"));
     press(&mut a);
     assert!(
         matches!(answer(&a), Msg::Say(t) if t.is_empty()),
         "an older server: silent"
     );
-    assert!(seen(&f).iter().all(|s| *s
-        == (
-            "POST".to_string(),
-            "/api/cli/whispers/mark-all-read".to_string()
-        )));
+    let want = |m: &str, p: &str| (m.to_string(), p.to_string());
+    assert_eq!(
+        seen(&f),
+        vec![
+            want("POST", "/api/cli/whispers/mark-all-read"),
+            want("GET", "/api/cli/dm/threads"),
+            want("PUT", "/api/cli/dm/threads/4/read"),
+            want("PUT", "/api/cli/dm/threads/5/read"),
+            want("POST", "/api/cli/whispers/mark-all-read"),
+            want("GET", "/api/cli/dm/threads"),
+            want("POST", "/api/cli/whispers/mark-all-read"),
+            want("GET", "/api/cli/dm/threads"),
+            want("PUT", "/api/cli/dm/threads/4/read"),
+            want("POST", "/api/cli/whispers/mark-all-read"),
+            want("GET", "/api/cli/dm/threads"),
+        ]
+    );
+    // each thread is read up to now, the way a thread opened is
+    let body = f.seen.lock().unwrap()[2].3.clone().unwrap();
+    assert!(body["last_read_at"].as_str().is_some_and(|t| t.ends_with('Z')));
+}
+
+#[test]
+fn a_dm_thread_the_server_refuses_says_why() {
+    let f = Fake::new(vec![
+        Ok((200, json!({"success": true, "marked": 0}))),
+        Ok((200, json!({"threads": [{"id": 4, "unread_count": 2}]}))),
+        Ok((
+            401,
+            json!({"error": "gone", "error_code": "cli_token_invalid"}),
+        )),
+    ]);
+    let mut a = live(&f);
+    whispers(&mut a, &f);
+    a.mode = InputMode::Normal;
+    crate::input::handle_key(
+        &mut a,
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Char('U'),
+            crossterm::event::KeyModifiers::SHIFT,
+        ),
+    );
+    assert!(matches!(answer(&a), Msg::Say(t) if !t.is_empty() && t != tr("devsync.none")));
 }
 
 #[test]

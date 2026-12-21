@@ -169,6 +169,33 @@ pub fn thread_with(v: &Value, user: &str) -> Option<String> {
         .filter(|id| plain_id(id))
 }
 
+/// how many threads one press of `U` marks read: the read route has its own pace, so a long inbox is
+/// taken in turns.
+pub const MAX_READ_THREADS: usize = 40;
+
+/// the threads of the list that hold lines you have not read, as ids the read route takes: the count
+/// comes as a number or as the digits of a bigint; no count, none, or an id that is not a plain one is left.
+pub fn unread_threads(v: &Value) -> Vec<String> {
+    let count = |t: &Value| match t.get("unread_count")? {
+        Value::Number(n) => n.as_u64(),
+        Value::String(s) => s.parse().ok(),
+        _ => None,
+    };
+    v.get("threads")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|t| count(t).is_some_and(|n| n > 0))
+        .filter_map(|t| match t.get("id")? {
+            Value::String(s) => Some(s.clone()),
+            Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        })
+        .filter(|id| plain_id(id))
+        .take(MAX_READ_THREADS)
+        .collect()
+}
+
 /// how many whispers the mark-all route says it changed.
 pub fn marked(v: &Value) -> u64 {
     v.get("marked").and_then(Value::as_u64).unwrap_or(0)
@@ -348,6 +375,29 @@ mod tests {
         // a leap day and the end of a year
         assert_eq!(iso(1_709_164_800), "2024-02-29T00:00:00Z");
         assert_eq!(iso(1_798_761_599), "2026-12-31T23:59:59Z");
+    }
+
+    #[test]
+    fn the_threads_with_unread_lines_are_the_ones_to_mark_read() {
+        // the count comes as a number or as the digits of a bigint; a thread with none, a bad id or no count is left
+        let v = json!({"threads": [
+            {"id": 4, "unread_count": "3"},
+            {"id": "5", "unread_count": 0},
+            {"id": 6, "unread_count": 2},
+            {"id": "a/b", "unread_count": 1},
+            {"id": 7},
+            {"id": 8, "unread_count": "x"},
+        ]});
+        assert_eq!(unread_threads(&v), vec!["4", "6"]);
+        assert!(unread_threads(&json!({})).is_empty());
+        // one press marks at most this many; the next press takes the rest
+        let many: Vec<Value> = (1..=MAX_READ_THREADS + 9)
+            .map(|i| json!({"id": i, "unread_count": 1}))
+            .collect();
+        assert_eq!(
+            unread_threads(&json!({ "threads": many })).len(),
+            MAX_READ_THREADS
+        );
     }
 
     #[test]

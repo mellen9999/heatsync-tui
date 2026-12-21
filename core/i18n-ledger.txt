@@ -169,7 +169,8 @@ copy.no_link	9b31e9fd	455acef5
 copy.tmux_only	48585c0e	5a110f9e
 devsync.away	b1c530df	7c3f242f
 devsync.marked	58d315fe	478889ca
-devsync.none	30378e5c	c4a00a59
+devsync.marked_dms	12f3b307	fab3a8f1
+devsync.none	a054ce0d	be5cade5
 devsync.only_whispers	ad000754	d8baee7c
 dm.typing	1a4853d1	94309756
 dm.typing_some	54886946	b331e433
@@ -676,7 +677,7 @@ keys.title	f94a08cd	dc9fc779
 keys.user_log	370d9616	69ba41ff
 keys.visual	2053696a	bac9a06e
 keys.watch	c0ae1a3d	e7c94529
-keys.whispersread	7018d732	4bafed29
+keys.whispersread	4a52f7a8	f1ac7887
 lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869
 lang.unknown	81c2cd37	0ee40c74
