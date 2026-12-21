@@ -74,11 +74,12 @@ fn where_the_program_sits_says_what_installed_it() {
         Kind::Scoop,
         Kind::Winget,
         Kind::Cargo,
-        Kind::Deb,
-        Kind::Rpm,
-        Kind::Apk,
     ] {
         assert!(kind.command().is_some(), "{kind:?} says how it updates");
+    }
+    // a package file is fetched and checked by the program, never handed to a shell as a fetch line
+    for kind in [Kind::Deb, Kind::Rpm, Kind::Apk] {
+        assert_eq!(kind.command(), None, "{kind:?}");
     }
 }
 
@@ -117,49 +118,55 @@ fn a_copy_a_deb_rpm_or_apk_installed_is_told_from_the_aur_and_a_downloaded_one()
 }
 
 #[test]
-fn a_package_file_has_no_repository_so_it_is_told_to_fetch_the_newest_file() {
+fn a_package_file_is_installed_only_from_the_checked_local_copy() {
+    let os = "ID=fedora\n";
+    let path = "/tmp/heatsync-tui-update-1-2/heatsync-tui-x86_64.deb";
     for kind in [Kind::Deb, Kind::Rpm, Kind::Apk] {
-        let cmd = kind.command().unwrap();
+        let cmd = kind.install_command(os, path).unwrap();
         assert!(
-            cmd.contains("/releases/latest/download/heatsync-tui-"),
-            "{kind:?}: {cmd}"
-        );
-        assert!(!cmd.contains("paru"), "{kind:?} is no arch package: {cmd}");
-        assert!(
-            cmd.contains("sudo "),
+            cmd.starts_with("sudo "),
             "{kind:?}: installing is root's: {cmd}"
         );
+        assert!(cmd.ends_with(&format!("'{path}'")), "{kind:?}: {cmd}");
+        assert!(
+            !cmd.contains("curl"),
+            "{kind:?} never fetches as root's line: {cmd}"
+        );
+        assert!(!cmd.contains("http"), "{kind:?}: {cmd}");
         assert!(kind.is_package_file());
     }
-    assert!(Kind::Deb.command().unwrap().contains("apt install ./"));
-    assert!(Kind::Rpm.command().unwrap().contains("sudo "));
-    assert!(Kind::Apk
-        .command()
+    assert!(Kind::Deb
+        .install_command(os, path)
         .unwrap()
-        .contains("apk add --allow-untrusted ./"));
-    // the aur copy keeps its own command, and no other manager's copy is a package file
+        .contains("apt install '"));
+    assert!(Kind::Apk
+        .install_command(os, path)
+        .unwrap()
+        .contains("apk add --allow-untrusted '"));
+    // a quote in the path cannot end the word early
+    let odd = Kind::Deb.install_command(os, "/a'b c/x.deb").unwrap();
+    assert_eq!(odd, "sudo apt install '/a'\\''b c/x.deb'");
+    // no other kind installs a package file
+    for kind in [Kind::System, Kind::Brew, Kind::Source, Kind::Downloaded] {
+        assert!(!kind.is_package_file(), "{kind:?}");
+        assert_eq!(kind.install_command(os, path), None, "{kind:?}");
+    }
+    // the aur copy keeps its own command
     assert_eq!(
         Kind::System.command().as_deref(),
         Some("paru -Syu heatsync-tui")
     );
-    for kind in [Kind::System, Kind::Brew, Kind::Source, Kind::Downloaded] {
-        assert!(!kind.is_package_file(), "{kind:?}");
-    }
 }
 
 #[test]
 fn an_rpm_installs_with_the_tool_its_distro_has_and_never_with_a_bare_rpm_u() {
-    let f = "heatsync-tui-x86_64.rpm";
+    let f = "'/x/heatsync-tui-x86_64.rpm'";
     for os in [
         "NAME=\"Fedora Linux\"\nID=fedora\n",
         "ID=\"rhel\"\nID_LIKE=\"fedora\"\n",
         "",
     ] {
-        assert_eq!(
-            rpm_install(os, f),
-            format!("sudo dnf install ./{f}"),
-            "{os}"
-        );
+        assert_eq!(rpm_install(os, f), format!("sudo dnf install {f}"), "{os}");
     }
     for os in [
         "NAME=\"openSUSE Leap\"\nID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"\n",
@@ -168,7 +175,7 @@ fn an_rpm_installs_with_the_tool_its_distro_has_and_never_with_a_bare_rpm_u() {
     ] {
         assert_eq!(
             rpm_install(os, f),
-            format!("sudo zypper install --allow-unsigned-rpm ./{f}"),
+            format!("sudo zypper install --allow-unsigned-rpm {f}"),
             "{os}"
         );
     }
@@ -565,6 +572,86 @@ fn an_update_is_refused_unless_the_release_key_signed_this_versions_list() {
     );
     assert_eq!(std::fs::read(&exe).unwrap(), new);
     let _ = std::fs::remove_dir_all(exe.parent().unwrap());
+}
+
+/// a package file as the release serves it: the bytes are no program, only bytes the sums name
+#[cfg(unix)]
+#[test]
+fn a_package_is_handed_on_only_when_the_signed_list_names_exactly_those_bytes() {
+    let key = Key::new();
+    let keys = [key.public()];
+    let pkg = b"pretend this is a package".to_vec();
+    let sums = format!("{}  {FILE}\n", sha(&pkg));
+    let signed = |sums: &str| Some(key.sign("9.9.9", sums));
+
+    // the real thing: it lands in a folder only this user can enter, byte for byte
+    let base = release_with(&pkg, &sums, signed(&sums));
+    let at = fetch_package(&keys, &base, "9.9.9", FILE).unwrap();
+    assert_eq!(std::fs::read(&at).unwrap(), pkg);
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = at.parent().unwrap();
+        assert_eq!(
+            std::fs::metadata(dir).unwrap().permissions().mode() & 0o777,
+            0o700,
+            "{dir:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(at.parent().unwrap());
+
+    // a file swapped on the release page: its sum is not the list's. refused, and nothing left behind
+    let evil = b"pretend this is something else".to_vec();
+    let base = release_with(&evil, &sums, signed(&sums));
+    let err = fetch_package(&keys, &base, "9.9.9", FILE).unwrap_err();
+    assert!(
+        err.contains("doesn't match the release's SHA256SUMS"),
+        "{err}"
+    );
+    assert!(no_folder_left(), "a refused file is deleted");
+
+    // their file with their own list, and a signature made by a key that is not ours
+    let stranger = Key::new();
+    let their_sums = format!("{}  {FILE}\n", sha(&evil));
+    let base = release_with(
+        &evil,
+        &their_sums,
+        Some(stranger.sign("9.9.9", &their_sums)),
+    );
+    let err = fetch_package(&keys, &base, "9.9.9", FILE).unwrap_err();
+    assert!(
+        err.contains("not signed with the heatsync release key"),
+        "{err}"
+    );
+
+    // their file with their list and the real signature of the list it replaced
+    let base = release_with(&evil, &their_sums, signed(&sums));
+    let err = fetch_package(&keys, &base, "9.9.9", FILE).unwrap_err();
+    assert!(
+        err.contains("not signed with the heatsync release key"),
+        "{err}"
+    );
+
+    // no signature at all (not published yet, or stripped)
+    let base = release_with(&pkg, &sums, None);
+    let err = fetch_package(&keys, &base, "9.9.9", FILE).unwrap_err();
+    assert!(err.contains("no signature yet"), "{err}");
+
+    // a signed list that does not name the package
+    let other = format!("{}  heatsync-tui-other\n", sha(&pkg));
+    let base = release_with(&pkg, &other, signed(&other));
+    let err = fetch_package(&keys, &base, "9.9.9", FILE).unwrap_err();
+    assert!(err.contains(FILE), "{err}");
+    assert!(no_folder_left());
+}
+
+/// no download folder of this process is still in the temp dir
+#[cfg(unix)]
+fn no_folder_left() -> bool {
+    let mine = format!("heatsync-tui-update-{}-", std::process::id());
+    !std::fs::read_dir(std::env::temp_dir())
+        .unwrap()
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().starts_with(&mine))
 }
 
 /// the bytes a signature covers, spelled out: packaging/sign.sh builds the same with printf and sha256sum

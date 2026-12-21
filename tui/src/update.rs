@@ -5,8 +5,9 @@
 //! says it is, then swaps it in. a copy a package manager
 //! installed (aur, brew, scoop, winget, cargo) never asks: its manager updates it, and `update` says how.
 //! the .deb, .rpm and .apk from the release page are the exception: they have no repository to update
-//! from, so they ask like a downloaded copy and `update` prints the two commands that fetch and install
-//! the newest file.
+//! from, so they ask like a downloaded copy, and `update` fetches the newest file itself, checks it the
+//! same way (the signed SHA256SUMS), and only then prints the one command that installs that checked
+//! file. a file that fails any check is deleted and nothing is printed to install.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -90,7 +91,6 @@ pub(crate) enum Kind {
 impl Kind {
     /// the command that updates a copy its manager owns. `None` for a downloaded copy.
     pub(crate) fn command(self) -> Option<String> {
-        let url = |file: &str| format!("{LATEST}/{file}");
         Some(match self {
             Kind::Downloaded => return None,
             Kind::Source => "git pull && cargo build --release".into(),
@@ -99,25 +99,23 @@ impl Kind {
             Kind::Scoop => "scoop update heatsync-tui".into(),
             Kind::Winget => "winget upgrade HeatSync.TUI".into(),
             Kind::Cargo => "cargo install heatsync-tui".into(),
-            // the file names carry no version, so these urls are always the newest package.
-            // packaging/pkg.sh names the files (a test keeps the two in step)
-            Kind::Deb => {
-                let f = package_file("deb");
-                format!("curl -fLO {} && sudo apt install ./{f}", url(&f))
-            }
-            Kind::Rpm => {
-                let f = package_file("rpm");
-                let os = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-                format!("curl -fLO {} && {}", url(&f), rpm_install(&os, &f))
-            }
-            Kind::Apk => {
-                let f = package_file("apk");
-                format!(
-                    "curl -fLO {} && sudo apk add --allow-untrusted ./{f}",
-                    url(&f)
-                )
-            }
+            // a package file updates through `run_package`: it fetches and checks the file first
+            Kind::Deb | Kind::Rpm | Kind::Apk => return None,
         })
+    }
+
+    /// the command that installs the checked package file at `path`, or `None` for a kind that is no
+    /// package file. the file is unsigned (rpm and apk need to be told to take it), which is why
+    /// `run_package` has already checked it against the release's signed list: these flags are only
+    /// ever printed for a file that passed.
+    pub(crate) fn install_command(self, os_release: &str, path: &str) -> Option<String> {
+        let at = quote(path);
+        match self {
+            Kind::Deb => Some(format!("sudo apt install {at}")),
+            Kind::Rpm => Some(rpm_install(os_release, &at)),
+            Kind::Apk => Some(format!("sudo apk add --allow-untrusted {at}")),
+            _ => None,
+        }
     }
 
     /// a copy a package file installed, which only a newer package file updates.
@@ -132,21 +130,24 @@ pub(crate) fn asks(kind: Kind) -> bool {
     kind == Kind::Downloaded || kind.is_package_file()
 }
 
-/// the newest release's files, whatever its version.
-const LATEST: &str = "https://github.com/mellen9999/heatsync-tui/releases/latest/download";
-
-/// how this distro installs a downloaded .rpm. `rpm -U` is no answer: a current rpm refuses an unsigned
-/// file, and these are unsigned. dnf takes it as is, zypper asks for the flag. `os_release` is `/etc/os-release`.
+/// how this distro installs a checked .rpm at `file` (already shell-quoted). `rpm -U` is no answer: a
+/// current rpm refuses an unsigned file, and these are unsigned. dnf takes it as is, zypper asks for the
+/// flag. `os_release` is `/etc/os-release`.
 pub(crate) fn rpm_install(os_release: &str, file: &str) -> String {
     let suse = os_release.lines().any(|l| {
         let l = l.to_ascii_lowercase();
         (l.starts_with("id=") || l.starts_with("id_like=")) && l.contains("suse")
     });
     if suse {
-        format!("sudo zypper install --allow-unsigned-rpm ./{file}")
+        format!("sudo zypper install --allow-unsigned-rpm {file}")
     } else {
-        format!("sudo dnf install ./{file}")
+        format!("sudo dnf install {file}")
     }
+}
+
+/// `s` as one word for a shell: single quotes, with any quote in it closed and escaped.
+fn quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
 }
 
 /// the release's package file for this machine, named like its other files: `heatsync-tui-x86_64.deb`.
@@ -468,14 +469,10 @@ fn old_beside(exe: &Path) -> PathBuf {
 pub fn run() -> std::io::Result<()> {
     let have = env!("CARGO_PKG_VERSION");
     let kind = this_kind();
+    if kind.is_package_file() {
+        return run_package(kind, have);
+    }
     if let Some(cmd) = kind.command() {
-        // a package file has no repository to say a newer one is out: ask here, and name the commands
-        // only when there is something to install
-        if kind.is_package_file() && ask(Duration::from_secs(10)).is_some_and(|l| !newer(&l, have))
-        {
-            println!("{}", trf("cli.update_newest", &[("version", have)]));
-            return Ok(());
-        }
         let key = if kind == Kind::System {
             "cli.update_system"
         } else {
@@ -535,6 +532,54 @@ pub fn run() -> std::io::Result<()> {
     }
 }
 
+/// `update` for a .deb, .rpm or .apk copy: ask for the newest version, fetch that release's package into
+/// a folder of its own, check it, and print the command that installs it. nothing is installed from here.
+fn run_package(kind: Kind, have: &str) -> std::io::Result<()> {
+    let ext = match kind {
+        Kind::Deb => "deb",
+        Kind::Rpm => "rpm",
+        _ => "apk",
+    };
+    let file = package_file(ext);
+    let Some(latest) = ask(Duration::from_secs(10)) else {
+        eprintln!(
+            "{}",
+            trf("cli.update_no_answer", &[("cmd", &manual_line(&file))])
+        );
+        std::process::exit(1);
+    };
+    save_seen(&Seen {
+        checked: crate::clock::now_secs(),
+        latest: Some(latest.clone()),
+    });
+    if !newer(&latest, have) {
+        println!("{}", trf("cli.update_newest", &[("version", have)]));
+        return Ok(());
+    }
+    println!(
+        "{}",
+        trf(
+            "cli.update_getting",
+            &[("version", &latest), ("have", have)]
+        )
+    );
+    let got = releases().and_then(|base| fetch_package(&KEYS, &base, &latest, &file));
+    match got {
+        Ok(path) => {
+            let os = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+            let cmd = kind
+                .install_command(&os, &path.to_string_lossy())
+                .unwrap_or_default();
+            println!("{}", trf("cli.update_managed", &[("cmd", &cmd)]));
+            Ok(())
+        }
+        Err(why) => {
+            eprintln!("{}", trf("cli.update_failed", &[("why", &why)]));
+            std::process::exit(1);
+        }
+    }
+}
+
 /// the README's download line for this file, for when the site can't be asked.
 fn manual_line(asset: &str) -> String {
     format!("https://github.com/mellen9999/heatsync-tui/releases/latest/download/{asset}")
@@ -554,6 +599,22 @@ fn replace_signed(
     asset: &str,
 ) -> Result<(), String> {
     let url = |f: &str| format!("{base}/v{version}/{f}");
+    let want = signed_sum(keys, base, version, asset)?;
+    let new = temp_beside(exe);
+    let done = fetch_to(&url(asset), &new)
+        .and_then(|got| same_sum(&got, &want, asset))
+        .and_then(|()| runs_as(&new, version))
+        .and_then(|()| swap(exe, &new));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done
+}
+
+/// the sha256 the release's SHA256SUMS lists for `asset`, once the release key's signature over that
+/// list (for exactly this version) has checked out. nothing is fetched or run on a list that fails it.
+fn signed_sum(keys: &[[u8; 32]], base: &str, version: &str, asset: &str) -> Result<String, String> {
+    let url = |f: &str| format!("{base}/v{version}/{f}");
     let sums = get(&url("SHA256SUMS"), MAX_SUMS)?;
     // the list of sums is only worth believing when the release key signed it: github's own word that a
     // file belongs to the release is not enough to run it (a stolen login could put one there)
@@ -565,23 +626,67 @@ fn replace_signed(
             "release {version} is not signed with the heatsync release key"
         ));
     }
-    let want = sum_for(&String::from_utf8_lossy(&sums), asset)
-        .ok_or_else(|| format!("the release lists no {asset}"))?;
-    let new = temp_beside(exe);
-    let done = fetch_to(&url(asset), &new)
-        .and_then(|got| {
-            if got == want {
-                Ok(())
-            } else {
-                Err(format!("{asset} doesn't match the release's SHA256SUMS"))
-            }
-        })
-        .and_then(|()| runs_as(&new, version))
-        .and_then(|()| swap(exe, &new));
-    if done.is_err() {
-        let _ = std::fs::remove_file(&new);
+    sum_for(&String::from_utf8_lossy(&sums), asset)
+        .ok_or_else(|| format!("the release lists no {asset}"))
+}
+
+fn same_sum(got: &str, want: &str, asset: &str) -> Result<(), String> {
+    if got == want {
+        Ok(())
+    } else {
+        Err(format!("{asset} doesn't match the release's SHA256SUMS"))
     }
-    done
+}
+
+/// fetch `version`'s package `file` from `base` into a new private folder, and return where it landed
+/// only when it is the file the release key's signed list names. on any failure the folder is gone and
+/// the reason is in words: no package is ever handed on unchecked.
+pub(crate) fn fetch_package(
+    keys: &[[u8; 32]],
+    base: &str,
+    version: &str,
+    file: &str,
+) -> Result<PathBuf, String> {
+    let want = signed_sum(keys, base, version, file)?;
+    let dir = package_dir()?;
+    let at = dir.join(file);
+    let done = fetch_to(&format!("{base}/v{version}/{file}"), &at)
+        .and_then(|got| same_sum(&got, &want, file));
+    match done {
+        Ok(()) => Ok(at),
+        Err(why) => {
+            let _ = std::fs::remove_dir_all(&dir);
+            Err(why)
+        }
+    }
+}
+
+/// a folder no one else can enter, new for this run, for the package to sit in until it is installed.
+/// it must not exist yet: a link planted at a guessable name is never written through.
+fn package_dir() -> Result<PathBuf, String> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    let dir = std::env::temp_dir().join(format!(
+        "heatsync-tui-update-{}-{nanos}",
+        std::process::id()
+    ));
+    #[cfg(unix)]
+    let b = {
+        use std::os::unix::fs::DirBuilderExt;
+        let mut b = std::fs::DirBuilder::new();
+        b.mode(0o700);
+        b
+    };
+    #[cfg(not(unix))]
+    let b = std::fs::DirBuilder::new();
+    b.create(&dir).map_err(|e| {
+        format!(
+            "can't make a folder for the download ({}): {e}",
+            dir.display()
+        )
+    })?;
+    Ok(dir)
 }
 
 /// the sha256 SHA256SUMS lists for `file` (`<hex>  <name>` lines), lowercase.
