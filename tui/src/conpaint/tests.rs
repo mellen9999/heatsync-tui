@@ -576,3 +576,29 @@ fn the_folded_timeout_rows_read_on_the_console() {
         assert_settled(label, &buf, false);
     }
 }
+
+/// the `[T]` of a twitch line is twitch's purple on every terminal; the console's fold would send it to
+/// blue (its blue channel is the strong one), so it is magenta there, the nearest console colour to purple.
+/// the other terminals keep the exact `#c8a8ff` (this pass runs on the console tier only).
+#[test]
+fn the_twitch_tag_is_magenta_on_the_console() {
+    let fg = |c: Color, bg: Color| {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.content[0].set_symbol("T").set_fg(c).set_bg(bg);
+        settle(&mut buf);
+        (buf.content[0].fg, buf.content[0].bg)
+    };
+    assert_eq!(fg(crate::palette::TWITCH, Color::Reset).0, Color::Magenta);
+    // on the dark fills: the text never lands on its own background
+    assert_eq!(fg(crate::palette::TWITCH, Color::Black).0, Color::Magenta);
+    assert_eq!(
+        fg(crate::palette::TWITCH, FILL_PURPLE).0,
+        Color::White,
+        "magenta on the purple fill would vanish: the fill rule takes it to white"
+    );
+    // a colour that merely sits near it is still folded by hue, not caught by the twitch rule
+    assert_eq!(
+        fg(Color::Rgb(200, 168, 250), Color::Black).0,
+        Color::LightBlue
+    );
+}

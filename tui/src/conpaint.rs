@@ -35,6 +35,10 @@ const NAMED: [Color; 16] = [
 fn index(c: Color) -> Option<usize> {
     match c {
         Color::Reset => None,
+        // twitch's purple: its blue channel is the strong one, so the fold would say blue. magenta is the
+        // console colour nearest to purple (it is also a mention, a vip and a gift: the `[T]` beside it
+        // tells them apart)
+        c if c == crate::palette::TWITCH => Some(5),
         Color::Rgb(r, g, b) => Some(fold(r, g, b)),
         Color::Indexed(n) if n < 16 => Some(n as usize),
         Color::Indexed(n) => {
