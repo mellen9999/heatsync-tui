@@ -883,14 +883,11 @@ fn tag_look(t: &Tag, m: &Message) -> (String, Style) {
             format!("[{}]", m.platform.letter()),
             palette::platform(m.platform),
         ),
-        TagKind::Op => (t.text.clone(), palette::TEXT),
-        TagKind::ThreadOp => (
-            t.text.clone(),
-            Style::default()
-                .fg(Color::Magenta)
-                .add_modifier(Modifier::BOLD),
-        ),
-        TagKind::Reply => (t.text.clone(), palette::DIM),
+        // the feed's three tags in the site's colours (messages.css post-type-*): a post red, a reply
+        // cyan, the thread's starter magenta
+        TagKind::Op => (t.text.clone(), Style::default().fg(Color::Red)),
+        TagKind::ThreadOp => (t.text.clone(), Style::default().fg(Color::Magenta)),
+        TagKind::Reply => (t.text.clone(), Style::default().fg(Color::Cyan)),
         TagKind::Heat => (
             format!("{:.0}", m.heat),
             palette::heat(heatsync_core::heat::Tier::of(m.heat)),
@@ -1486,6 +1483,28 @@ mod wrap_tests {
         assert_eq!(of("[OP]").fg, Some(Color::Magenta));
         assert_eq!(of("120").fg, Some(Color::Yellow));
         assert_eq!(of("[xqc]"), palette::DIM);
+    }
+
+    #[test]
+    fn the_feed_tags_wear_the_sites_colours() {
+        use heatsync_core::{Tag, TagKind};
+        let set = EmoteSet::new();
+        for (text, kind, hue) in [
+            ("[OP]", TagKind::Op, Color::Red),
+            ("[RE]", TagKind::Reply, Color::Cyan),
+            ("[OP]", TagKind::ThreadOp, Color::Magenta),
+        ] {
+            let mut m = msg("hello");
+            m.tags = vec![Tag::new(text, kind)];
+            let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
+            let tag = rows[0]
+                .line
+                .spans
+                .iter()
+                .find(|s| s.content == text)
+                .unwrap();
+            assert_eq!(tag.style.fg, Some(hue), "{text} {kind:?}");
+        }
     }
 
     fn flat(rows: &[RowPlan]) -> Vec<String> {
