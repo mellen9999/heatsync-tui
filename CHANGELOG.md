@@ -2,6 +2,22 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.16 - 2026-12-21
+
+### chat
+
+- the not-live and stream-ended row has no leading mark, its words start the row
+
+### console
+
+- inside tmux, badges draw as pictures again, on the newest lines first; a line past tmux's 20-picture cap keeps its emotes and wears its badges as letters
+- a wide overlay on a narrow emote keeps its whole width, centred over the emote, in chat and in the box
+- a text emoji with a variation selector (❤️ 🏳️‍🌈) no longer pushes the rest of its line one column right or leaves a stray letter behind on the next tab
+
+### update
+
+- a `.deb`, `.rpm` or `.apk` update is checked against the release's signed list of sums before it is offered
+
 ## 0.20.15 - 2026-12-21
 
 ### chat
