@@ -453,7 +453,11 @@ fn an_italic_line_on_the_green_fill_keeps_its_own_colour() {
     assert!(!reads(&raw), "the kernel makes it green on green");
     let c = settled(raw);
     assert!(reads(&c), "{c:?}");
-    assert_eq!(c.fg, Color::Yellow, "no surprise green");
+    assert_eq!(
+        c.fg,
+        Color::LightYellow,
+        "its own yellow (the bright one), no surprise green"
+    );
 }
 
 #[test]
@@ -601,4 +605,32 @@ fn the_twitch_tag_is_magenta_on_the_console() {
         fg(Color::Rgb(200, 168, 250), Color::Black).0,
         Color::LightBlue
     );
+}
+
+/// plain colour 3 is BROWN on the linux console (only the bright twin is yellow), so the heat bar's fill and
+/// every other yellow text read orange there. yellow is the bright one on the console, and only there.
+#[test]
+fn yellow_text_is_the_bright_yellow_on_the_console() {
+    let fg = |c: Color| {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.content[0].set_symbol("\u{2588}").set_fg(c);
+        settle(&mut buf);
+        buf.content[0].fg
+    };
+    assert_eq!(fg(Color::Yellow), Color::LightYellow, "the heat bar's fill");
+    assert_eq!(fg(Color::Indexed(3)), Color::LightYellow);
+    assert_eq!(fg(Color::LightYellow), Color::LightYellow);
+    // the dim yellow of a fill (olive) is a background, and stays the console's dark yellow
+    let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+    buf.content[0].set_bg(Color::Rgb(128, 128, 0));
+    settle(&mut buf);
+    assert_eq!(buf.content[0].bg, Color::Yellow);
+    // yellow on a yellow-backed cell is still told apart from it
+    let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+    buf.content[0]
+        .set_symbol("x")
+        .set_fg(Color::Yellow)
+        .set_bg(Color::Yellow);
+    settle(&mut buf);
+    assert_ne!(buf.content[0].fg, buf.content[0].bg);
 }

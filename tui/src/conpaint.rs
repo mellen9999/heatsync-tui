@@ -39,6 +39,9 @@ fn index(c: Color) -> Option<usize> {
         // console colour nearest to purple (it is also a mention, a vip and a gift: the `[T]` beside it
         // tells them apart)
         c if c == crate::palette::TWITCH => Some(5),
+        // plain yellow (3) is brown on the console: only the bright twin is yellow. a background is read
+        // `& 7`, so the dim yellow of a fill stays as it is
+        Color::Yellow | Color::Indexed(3) => Some(11),
         Color::Rgb(r, g, b) => Some(fold(r, g, b)),
         Color::Indexed(n) if n < 16 => Some(n as usize),
         Color::Indexed(n) => {
