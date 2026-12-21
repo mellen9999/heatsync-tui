@@ -924,7 +924,10 @@ pub(crate) fn layout_message(
         rows = layout_rows(m, set, mode, maxw, &normal, pinged, fill.is_some()).0;
     }
     if let Some(f) = fill {
-        crate::fill::paint(&mut rows, f, crate::zebra::console(mode));
+        // a reply's dim context row stays on black, like it stays off the stripe: dim text on a fill
+        // would have to turn white, and read as the line itself
+        let skip = usize::from(m.reply_to.is_some()).min(rows.len());
+        crate::fill::paint(&mut rows[skip..], f, crate::zebra::console(mode));
     } else if striped {
         crate::zebra::apply(&mut rows, crate::zebra::style(mode), m.reply_to.is_some());
     }
@@ -2059,6 +2062,35 @@ mod wrap_tests {
         };
         let rows = layout_message(&msg("hey @mellen"), &set, EmoteMode::Text, 40, &look);
         assert_eq!(rows[0].line.style.bg, Some(palette::FILL_RED));
+    }
+
+    #[test]
+    fn a_reply_aimed_at_you_keeps_its_dim_context_row_on_black_and_fills_its_own_row() {
+        let set = EmoteSet::new();
+        let me = vec!["mellen".to_string()];
+        let look = Look {
+            me: &me,
+            ..Look::default()
+        };
+        let mut m = msg("yes");
+        m.reply_to = Some("mellen".into());
+        m.extra.reply_text = "you there?".into();
+        let rows = layout_message(&m, &set, EmoteMode::Text, 40, &look);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(
+            rows[0].line.style.bg, None,
+            "the context row stays on black"
+        );
+        assert!(
+            rows[0]
+                .line
+                .spans
+                .iter()
+                .all(|s| s.style.fg != Some(Color::White)),
+            "its text stays dim: {:?}",
+            rows[0].line.spans
+        );
+        assert_eq!(rows[1].line.style.bg, Some(palette::FILL_RED));
     }
 
     #[test]
