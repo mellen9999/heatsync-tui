@@ -276,3 +276,41 @@ fn on_the_console_a_replys_context_row_is_black_and_its_own_row_is_the_stripe() 
         }
     }
 }
+
+/// a reply's context row (`↪@bob: so 🌆`) draws its emoji as a picture in its two cells, on the first
+/// row, and no `::` is left in it.
+#[test]
+fn on_the_console_a_replys_context_row_paints_its_emoji_and_keeps_no_stand_in() {
+    let mut c = console();
+    let key = emojikey::key("🌆", false);
+    c.fb.test_ready_emoji(
+        &c.fmt,
+        &key,
+        RgbaImage::from_pixel(17, 16, Rgba([255, 120, 0, 255])),
+    );
+    let mut m = msg("yes");
+    m.reply_to = Some("bob".into());
+    m.extra.reply_text = "so 🌆".into();
+    c.fb.pump();
+    c.fb.tick();
+    let mut out = Buffer::empty(ratatui::layout::Rect::new(0, 0, COLS, ROWS));
+    c.term
+        .draw(|f| {
+            let mode = EmoteMode::Fb(&c.fb);
+            let area = f.area();
+            let mut y = 0;
+            for row in layout_message(&m, EmoteSet::none(), mode, COLS, &Look::default()) {
+                draw_planned(f, mode, area, y, row.line, &row.places, row.h);
+                y += row.h;
+            }
+            crate::conemoji::stand_in(f.buffer_mut());
+            c.fb.seal(f.buffer_mut());
+            out = f.buffer_mut().clone();
+        })
+        .unwrap();
+    c.fb.paint();
+    let ctx: String = (0..COLS).map(|x| out[(x, 0)].symbol()).collect();
+    assert!(!ctx.contains("::"), "{ctx:?}");
+    // "↪@bob: so " is 10 cells: the picture is the next two, on the context row only
+    assert_eq!(c.lit_cells(), [(10, 0), (11, 0)]);
+}

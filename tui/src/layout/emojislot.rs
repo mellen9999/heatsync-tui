@@ -6,13 +6,13 @@
 //! picture swaps in place; an emoji with no picture shows the console's stand-in
 //! (conemoji.rs) in the same cells, so a line never moves either way.
 
-use super::{cols, Place, Rows};
+use super::{cols, Place, RowPlan, Rows};
 use crate::emote::emojikey;
 use crate::emote::fb::{FbEmotes, Slot};
 use heatsync_core::emoji::{pieces, Piece};
 use heatsync_core::only::BIG_SCALE;
 use ratatui::style::Style;
-use ratatui::text::Span;
+use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthChar;
 
 impl Rows {
@@ -49,6 +49,52 @@ impl Rows {
                 Piece::Emoji(e) => self.emoji(e, rows, ew, style, fb),
                 Piece::Text(t) => self.text_piece(t, style),
             }
+        }
+    }
+
+    /// a reply's context row on the picture tier: its dim runs as text, each emoji a picture slot, all on
+    /// one row cut to the pane. never big, and always on black: the row stays off the stripe and off every
+    /// fill, so its pictures are the black copies whatever the message under it wears.
+    pub(super) fn reply_row(spans: Vec<Span<'static>>, maxw: u16, fb: &FbEmotes) -> RowPlan {
+        let mut b = Rows::new(maxw);
+        let ew = emojikey::width(1);
+        'row: for sp in &spans {
+            for p in pieces(&sp.content) {
+                match p {
+                    Piece::Emoji(e) => {
+                        if b.col.saturating_add(ew) > b.maxw {
+                            break 'row;
+                        }
+                        b.emoji(e, 1, ew, sp.style, fb);
+                    }
+                    Piece::Text(t) => {
+                        let avail = b.maxw.saturating_sub(b.col);
+                        let mut used = 0u16;
+                        let chunk: String =
+                            t.chars()
+                                .take_while(|c| {
+                                    used = used.saturating_add(
+                                        UnicodeWidthChar::width(*c).unwrap_or(0) as u16,
+                                    );
+                                    used <= avail
+                                })
+                                .collect();
+                        let cut = chunk.len() < t.len();
+                        b.col += cols(&chunk);
+                        if !chunk.is_empty() {
+                            b.spans.push(Span::styled(chunk, sp.style));
+                        }
+                        if cut {
+                            break 'row;
+                        }
+                    }
+                }
+            }
+        }
+        RowPlan {
+            line: Line::from(b.spans),
+            places: b.places,
+            h: 1,
         }
     }
 
@@ -250,6 +296,77 @@ mod tests {
         let glued = layout_message(&msg("lol🌇!"), EmoteSet::none(), mode, 40, &Look::default());
         assert_eq!(text(&glued[0]), "u: lol  !");
         assert_eq!(glued[0].places[0].col, 6);
+    }
+
+    fn reply(text: &str) -> Message {
+        let mut m = msg("yes");
+        m.reply_to = Some("tar".into());
+        m.extra.reply_text = text.into();
+        m
+    }
+
+    #[test]
+    fn a_replys_context_row_draws_its_emoji_as_pictures_on_black_and_stays_one_dim_row() {
+        let (fb, fmt) = console();
+        let mode = EmoteMode::Fb(&fb);
+        let m = reply("so 🌆 nice");
+        let key = emojikey::key("🌆", false);
+        let on_stripe = Look {
+            under: crate::zebra::Under::Stripe,
+            ..Look::default()
+        };
+        // asked for and still being built: the two cells are held blank, never the `::`
+        let loading = layout_message(&m, EmoteSet::none(), mode, 40, &on_stripe);
+        assert_eq!(text(&loading[0]), "↪@tar: so    nice");
+        assert!(loading[0].places.is_empty());
+        // built: a picture in exactly those cells, the black one (the row is never on a stripe)
+        fb.test_ready_emoji(&fmt, &key, red());
+        let ready = layout_message(&m, EmoteSet::none(), mode, 40, &on_stripe);
+        assert_eq!(
+            text(&ready[0]),
+            text(&loading[0]),
+            "nothing moves when it lands"
+        );
+        assert!(!text(&ready[0]).contains("::"));
+        assert_eq!(ready.len(), 2);
+        assert_eq!(ready[0].h, 1);
+        let p = &ready[0].places[0];
+        assert_eq!((p.col, p.w, p.key.as_str()), (10, 2, key.as_str()));
+        // the words around it stay dim
+        assert!(ready[0]
+            .line
+            .spans
+            .iter()
+            .filter(|s| !s.content.trim().is_empty())
+            .all(|s| s.style == crate::palette::DIM_TAG));
+        // cut to the pane: one row, the picture never past its edge
+        for w in 8..24 {
+            let rows = layout_message(&m, EmoteSet::none(), mode, w, &Look::default());
+            assert_eq!(rows.len(), 2, "{w}");
+            assert!(rows[0].line.width() <= usize::from(w), "{w}");
+            assert!(rows[0].places.iter().all(|p| p.col + p.w <= w), "{w}");
+        }
+    }
+
+    #[test]
+    fn a_replys_emoji_with_no_picture_keeps_the_stand_in_and_every_other_tier_keeps_it_as_text() {
+        let (mut fb, _) = console();
+        let key = emojikey::key("🇯🇯", false);
+        assert_eq!(fb.test_settle(&key), Slot::Missing);
+        let rows = layout_message(
+            &reply("a 🇯🇯 b"),
+            EmoteSet::none(),
+            EmoteMode::Fb(&fb),
+            40,
+            &Look::default(),
+        );
+        assert_eq!(text(&rows[0]), "↪@tar: a :: b");
+        let store = EmoteStore::test_store(8, 16);
+        for mode in [EmoteMode::Term(&store), EmoteMode::Text] {
+            let rows = layout_message(&reply("a 🌆"), EmoteSet::none(), mode, 40, &Look::default());
+            assert_eq!(text(&rows[0]), "↪@tar: a 🌆");
+            assert!(rows[0].places.is_empty());
+        }
     }
 
     #[test]

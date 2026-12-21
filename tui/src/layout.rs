@@ -1190,14 +1190,19 @@ fn layout_rows(
         } else {
             format!("↪@{r}: {}", m.extra.reply_text)
         };
-        rows.insert(
-            0,
-            RowPlan {
-                line: Line::from(reply_spans(fit(ctx, maxw), m.platform, look)),
+        let spans = reply_spans(fit(ctx, maxw), m.platform, look);
+        // the console draws an emoji of it as a picture, as the line's own body does
+        let plan = match mode {
+            EmoteMode::Fb(fb) if spans.iter().any(|s| heatsync_core::emoji::any(&s.content)) => {
+                Rows::reply_row(spans, maxw, fb)
+            }
+            _ => RowPlan {
+                line: Line::from(spans),
                 places: Vec::new(),
                 h: 1,
             },
-        );
+        };
+        rows.insert(0, plan);
     }
     // a feed post's quoted post: who wrote it and its first line, on a dim row under the post (a deleted
     // post shows none; a quote the server left off, being gone or hidden, was never here)
