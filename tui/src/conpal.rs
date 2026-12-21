@@ -230,13 +230,15 @@ pub(crate) fn release(out: &mut impl Write) {
     }
 }
 
-/// is the palette set now (a suspend asks, to set it again after).
+/// is the palette set now (a suspend asks, to set it again after). a suspend is unix's.
+#[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn live() -> bool {
     LIVE.load(Ordering::SeqCst)
 }
 
 /// how long after a resume the palette is set again. tmux holds a client's passthrough back while it redraws
 /// the window (it does after the app took the screen back): sent at once, the bytes were dropped.
+#[cfg_attr(not(unix), allow(dead_code))]
 const RESUME_WAIT_MS: u64 = 250;
 /// when the palette is to be set again (milliseconds since start, + 1; 0 = never).
 static AGAIN: AtomicU64 = AtomicU64::new(0);
@@ -250,6 +252,7 @@ fn now_ms() -> u64 {
 }
 
 /// after a suspend: set the palette again, a moment later (see `tick`).
+#[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn resume() {
     AGAIN.store(now_ms() + RESUME_WAIT_MS + 1, Ordering::SeqCst);
 }
