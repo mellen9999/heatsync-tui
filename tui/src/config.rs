@@ -173,9 +173,10 @@ pub struct Config {
     /// a stream event (raid, went live, a sub…) lights its tab when the tab is not on screen
     /// (`tab_event_light=off`, the site's `streamEventTabHighlight`; on by default).
     pub tab_event_light: bool,
-    /// a dm or whisper that lands also shows as a row in the chat on screen (`inline_dms=on`, the site's
-    /// `inlineNotifDm`; off by default, so only the on is written).
-    pub inline_dms: bool,
+    /// the inline rows in the chat tabs (`inline_op`, `inline_mop`, `inline_re`, `inline_dm`: the account's
+    /// `inlineNotifs` map; posts on and dms off by default, so only what differs is written). the old
+    /// `inline_dms=` is read as `inline_dm`.
+    pub inline: crate::inline::Inline,
     /// a ping asks the terminal for a desktop notification (`mention_notify=on`; off by default).
     pub mention_notify: bool,
     /// a channel going live rings, flashes and notifies like a ping (`live_alert=off`; on by default).
@@ -275,7 +276,7 @@ impl Config {
             "heat_bars" => on(self.heat_bars),
             "mention_title" => on(self.mention_title),
             "tab_event_light" => on(self.tab_event_light),
-            "inline_dms" => on(self.inline_dms),
+            k if crate::inline::Inline::default().get(k).is_some() => on(self.inline.get(k)?),
             "colon_list" => Some(match self.colon_order {
                 ColonOrder::Emotes => 0,
                 ColonOrder::Emoji => 1,
@@ -323,7 +324,7 @@ impl Config {
             "heat_bars" => self.heat_bars = on,
             "mention_title" => self.mention_title = on,
             "tab_event_light" => self.tab_event_light = on,
-            "inline_dms" => self.inline_dms = on,
+            k if self.inline.set(k, on) => {}
             "colon_list" => {
                 self.colon_order = match pick {
                     1 => ColonOrder::Emoji,
@@ -931,7 +932,7 @@ pub(crate) fn parse(text: &str) -> Config {
         mention_bell: crate::alert::Bell::Off,
         mention_title: true,
         tab_event_light: true,
-        inline_dms: false,
+        inline: Default::default(),
         mention_notify: false,
         live_alert: true,
         events: Default::default(),
@@ -947,6 +948,12 @@ pub(crate) fn parse(text: &str) -> Config {
     };
     for line in text.lines() {
         if let Some((k, v)) = line.split_once('=') {
+            // the old name of `inline_dm` is the same switch
+            let k = if k.trim() == "inline_dms" {
+                "inline_dm"
+            } else {
+                k
+            };
             if let Some(key) = crate::acctset::synced_key(k.trim()) {
                 if crate::acctset::pick_of(key, v).is_some() && !cfg.pinned.iter().any(|p| p == key)
                 {
@@ -1044,7 +1051,10 @@ pub(crate) fn parse(text: &str) -> Config {
                 }
                 "mention_title" => cfg.mention_title = flag(v).unwrap_or(cfg.mention_title),
                 "tab_event_light" => cfg.tab_event_light = flag(v).unwrap_or(cfg.tab_event_light),
-                "inline_dms" => cfg.inline_dms = flag(v).unwrap_or(cfg.inline_dms),
+                "inline_op" => cfg.inline.op = flag(v).unwrap_or(cfg.inline.op),
+                "inline_mop" => cfg.inline.mop = flag(v).unwrap_or(cfg.inline.mop),
+                "inline_re" => cfg.inline.re = flag(v).unwrap_or(cfg.inline.re),
+                "inline_dm" => cfg.inline.dm = flag(v).unwrap_or(cfg.inline.dm),
                 "mention_notify" => cfg.mention_notify = flag(v).unwrap_or(cfg.mention_notify),
                 "live_alert" => cfg.live_alert = flag(v).unwrap_or(cfg.live_alert),
                 "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
@@ -1194,6 +1204,15 @@ pub(crate) fn edit_in_place(old: &str, cfg: &Config) -> String {
     let eol = if old.contains("\r\n") { "\r\n" } else { "\n" };
     let mut lines: Vec<String> = old.split_inclusive('\n').map(String::from).collect();
     let key_of = |l: &str| l.split_once('=').map(|(k, _)| k.trim().to_string());
+    // the old `inline_dms=` line is the `inline_dm` of today: renamed where it stands, so a later edit of
+    // the one switch can never leave the old name behind to be read again
+    for l in lines.iter_mut() {
+        if key_of(l).as_deref() == Some("inline_dms") {
+            if let Some(at) = l.find("inline_dms") {
+                l.replace_range(at..at + "inline_dms".len(), "inline_dm");
+            }
+        }
+    }
     let value_of = |pairs: &[(String, String)], k: &str| {
         pairs
             .iter()
@@ -1339,8 +1358,16 @@ pub(crate) fn render(cfg: &Config) -> String {
     if !cfg.tab_event_light {
         out.push_str("tab_event_light=off\n");
     }
-    if cfg.inline_dms {
-        out.push_str("inline_dms=on\n");
+    let base = crate::inline::Inline::default();
+    for (key, _) in crate::inline::KEYS {
+        if cfg.inline.get(key) != base.get(key) {
+            let word = if cfg.inline.get(key) == Some(true) {
+                "on"
+            } else {
+                "off"
+            };
+            out.push_str(&format!("{key}={word}\n"));
+        }
     }
     if cfg.mention_notify {
         out.push_str("mention_notify=on\n");

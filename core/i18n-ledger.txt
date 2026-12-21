@@ -1027,6 +1027,9 @@ settings.d_hide_cmds	9e49bedd	65813407
 settings.d_hide_dupes	405a82db	9a846b6a
 settings.d_holiday_emotes_first	93372466	d00fe02e
 settings.d_inline_dms	951d1a6b	1f3938c3
+settings.d_inline_mop	63e07266	636da8ed
+settings.d_inline_op	ee5df771	f8cdb45a
+settings.d_inline_re	606b0ef9	e59146f4
 settings.d_lang	6fcfae81	03b48b3c
 settings.d_link_previews	56b7e372	f34e8063
 settings.d_live_alert	a1aea3e3	0aadd6ba

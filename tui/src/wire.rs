@@ -27,7 +27,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.chatlog.set(cfg.chat_logs);
     app.collapse_timeouts = cfg.collapse_timeouts;
     app.event_light = cfg.tab_event_light;
-    app.inline_dms = cfg.inline_dms;
+    app.inline = cfg.inline;
     heatsync_core::emote::set_fold(cfg.case_insensitive_emotes);
     heatsync_core::emote::set_inventory(cfg.heatsync_emotes);
     app.suggest_mine = cfg.suggest_heatsync_emotes;

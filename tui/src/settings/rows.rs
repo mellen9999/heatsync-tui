@@ -306,7 +306,10 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row("live_alert", 3, Kind::Bool, "settings.d_live_alert", None),
-    row("inline_dms", 3, Kind::Bool, "settings.d_inline_dms", None),
+    row("inline_op", 3, Kind::Bool, "settings.d_inline_op", None),
+    row("inline_mop", 3, Kind::Bool, "settings.d_inline_mop", None),
+    row("inline_re", 3, Kind::Bool, "settings.d_inline_re", None),
+    row("inline_dm", 3, Kind::Bool, "settings.d_inline_dms", None),
     row(
         "event_online",
         4,
@@ -483,7 +486,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         ),
         "collapse_timeouts" => onoff(app.collapse_timeouts),
         "tab_event_light" => onoff(app.event_light),
-        "inline_dms" => onoff(app.inline_dms),
+        k if app.inline.get(k).is_some() => onoff(app.inline.get(k) == Some(true)),
         "dim_timeouts" => onoff(app.marks.dim),
         "flame" => onoff(app.marks.flame),
         "first_glow" => onoff(app.marks.first),
@@ -580,7 +583,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         }
         "collapse_timeouts" => app.collapse_timeouts = on,
         "tab_event_light" => app.event_light = on,
-        "inline_dms" => app.inline_dms = on,
+        k if app.inline.set(k, on) => {}
         "dim_timeouts" => app.marks.dim = on,
         "flame" => app.marks.flame = on,
         "first_glow" => app.marks.first = on,

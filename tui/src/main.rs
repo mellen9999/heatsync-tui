@@ -83,6 +83,9 @@ mod helpcmd;
 mod hints;
 mod hsauth;
 mod http;
+mod inline;
+#[cfg(test)]
+mod inline_tests;
 mod input;
 mod intr;
 mod inventory;
@@ -488,7 +491,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             marks: Default::default(),
             collapse_timeouts: true,
             event_light: true,
-            inline_dms: false,
+            inline: Default::default(),
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: cfg.confirm_ban,
@@ -877,7 +880,7 @@ fn build_live(
         marks: Default::default(),
         collapse_timeouts: true,
         event_light: true,
-        inline_dms: false,
+        inline: Default::default(),
         stamp_seconds: false,
         share_emotes: true,
         confirm_ban: true,
@@ -1037,7 +1040,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         show_content: heatsync_core::cw::shown(),
         collapse_timeouts: app.collapse_timeouts,
         tab_event_light: app.event_light,
-        inline_dms: app.inline_dms,
+        inline: app.inline,
         dim_timeouts: app.marks.dim,
         flame: app.marks.flame,
         first_glow: app.marks.first,

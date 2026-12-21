@@ -127,8 +127,9 @@ pub(crate) struct App {
     pub(crate) collapse_timeouts: bool,
     /// a stream event lights its tab while the tab is not on screen (`tab_event_light`, persisted, on by default).
     pub(crate) event_light: bool,
-    /// a dm or whisper also lands as a row in the chat tab on screen (`inline_dms`, persisted, off by default).
-    pub(crate) inline_dms: bool,
+    /// which inline rows the chat tabs take: feed posts (`inline_op`, `inline_mop`, `inline_re`) and a dm or
+    /// whisper (`inline_dm`), the account's `inlineNotifs` map (persisted; posts on, dms off by default).
+    pub(crate) inline: crate::inline::Inline,
     /// the flame, the first-message tag and the platform bar (`flame`, `first_glow`, `platform_tags`).
     pub(crate) marks: crate::layout::Marks,
     /// a line sent with a login made here carries its emote ticket (`share_emotes`, persisted, on by

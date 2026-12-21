@@ -524,6 +524,9 @@ pub struct Extra {
     /// a feed post with no account behind it (no author id, or the site's "Anonymous"): what the "hide
     /// anonymous posts" switch hides.
     pub anon: bool,
+    /// the feed post a chat tab's inline row repeats (its base36 id; empty on every other line): the row
+    /// carries no room id, so no room action can reach it, and `r` on it answers this post.
+    pub post: String,
     /// a group dm line's thread (empty on every other line): where an answer or a delete goes.
     pub dm_thread: String,
     /// the chatter's first line in this tab since the app opened (the site's session-first mark);

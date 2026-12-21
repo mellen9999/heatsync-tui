@@ -432,12 +432,14 @@ pub(crate) fn drain(app: &mut App) {
                 crate::localfollow::forget(app, &id);
                 let key = name.to_lowercase();
                 app.special.followed.retain(|f| f.1 != id && f.0 != key);
+                app.special.follow_ids.insert(id.clone());
                 app.special.followed.push((key, id));
                 app.status = Some(say);
             }
             Msg::Unfollowed { id, say } => {
                 crate::localfollow::forget(app, &id);
                 app.special.followed.retain(|f| f.1 != id);
+                app.special.follow_ids.remove(&id);
                 app.status = Some(say);
             }
             Msg::LocalFollow { id, name } => {
@@ -540,6 +542,8 @@ pub(crate) fn drain(app: &mut App) {
                 }
             }
             Msg::Follows(found) => {
+                // the whole list as the account said it: who the chat tabs show posts of
+                app.special.follow_ids = found.iter().map(|f| f.id.clone()).collect();
                 for f in found {
                     if !app.special.contacts.iter().any(|c| c.dm && c.id == f.id) {
                         learn(app, f);

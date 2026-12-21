@@ -327,7 +327,13 @@ fn cursor_block_emote(app: &mut App) {
 fn cursor_reply(app: &mut App) {
     let target = cursor_line(app)
         .filter(|m| m.note.is_none() && !m.user.is_empty())
-        .and_then(|m| Some((m.id.clone()?, m.user.clone())));
+        // a feed post's row in a chat tab has no room id: its answer goes to the post
+        .and_then(|m| {
+            let id =
+                m.id.clone()
+                    .or_else(|| (!m.extra.post.is_empty()).then(|| m.extra.post.clone()))?;
+            Some((id, m.user.clone()))
+        });
     // a group dm's line is the group's: the answer goes to its thread
     if let Some(m) = cursor_line(app).filter(|m| {
         m.tags

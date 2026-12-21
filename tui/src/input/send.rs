@@ -424,6 +424,16 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     if text.is_empty() || app.channels.is_empty() {
         return Flow::Continue;
     }
+    // a reply started on a feed post's row in this chat answers the post on the feed, not the room
+    if let Some(id) = reply
+        .clone()
+        .filter(|id| crate::inline::is_post_row(app, id))
+    {
+        if talk::post(app, &text, Some(id)) {
+            app.line.accept();
+        }
+        return Flow::Continue;
+    }
     // a virtual tab has no channel to send to.
     let kind = app.channels[app.focus].kind;
     if kind.is_special() {

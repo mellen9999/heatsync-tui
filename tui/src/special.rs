@@ -87,6 +87,9 @@ pub(crate) struct State {
     /// who `/follow` and `f` followed this run (lowercase name, id): `/unfollow` takes the same
     /// person back by the id it followed, not by looking the name up again.
     pub(crate) followed: Vec<(String, String)>,
+    /// the heatsync ids of everyone the account follows, as the account last said (`talk::refresh_follows`):
+    /// whose feed posts show inline in the chat tabs while signed in (`inline`).
+    pub(crate) follow_ids: std::collections::HashSet<String>,
     /// follows made with no login, kept on this machine until the account can take them.
     pub(crate) local_follows: heatsync_core::localfollows::Follows,
     /// channels whose event lines are hidden with no login, kept on this machine (`localhide`).
@@ -154,6 +157,7 @@ impl State {
             last_from: None,
             group_last: false,
             followed: Vec::new(),
+            follow_ids: Default::default(),
             local_follows: Default::default(),
             local_hidden: Default::default(),
             public: std::sync::Arc::new(crate::hsauth::UreqTransport),
@@ -347,32 +351,6 @@ fn special_msg(s: SpecialLine) -> Message {
     m.extra.author = l.extra.author;
     m.extra.dm_thread = l.extra.dm_thread;
     m
-}
-
-/// a dm or whisper that lands while a chat tab is on screen: with `inline_dms` on, a copy of its row goes in
-/// that chat too (the site's inline dm row), never news there (no unread, no heat). it keeps its `[whisper]` /
-/// `[dm]` tag, so `r` on it answers in private and streamer mode holds its words back; it carries no id, so no
-/// action meant for the room's own lines can reach the room with it. someone you muted gets none.
-fn inline_dm(app: &mut App, whispers: usize, m: &Message) {
-    if !app.inline_dms || app.focus == whispers {
-        return;
-    }
-    let now = crate::clock::now_secs() as i64;
-    if app.people.is_muted(m.platform, &m.user, now) || app.people.is_blocked(m.platform, &m.user) {
-        return;
-    }
-    let Some(ch) = app
-        .channels
-        .get_mut(app.focus)
-        .filter(|c| c.kind == TabKind::Channel)
-    else {
-        return;
-    };
-    let mut row = m.clone();
-    row.id = None;
-    row.extra.local = true;
-    row.extra.ts = crate::clock::now_secs();
-    ch.system(row);
 }
 
 /// make sure the tab exists (pinned in order) and return its index. fills it
@@ -715,8 +693,10 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 }
                 let who = s.line.user.clone();
                 let msg = special_msg(s);
-                if tab == TabKind::Whispers {
-                    inline_dm(app, i, &msg);
+                match tab {
+                    TabKind::Whispers => crate::inline::dm(app, i, &msg),
+                    // the live feed only (the view check above): a post you follow is news in every chat
+                    _ => crate::inline::feed(app, &msg),
                 }
                 let ch = &mut app.channels[i];
                 ch.deliver(msg);
@@ -1063,7 +1043,7 @@ pub(crate) mod tests {
             marks: Default::default(),
             collapse_timeouts: true,
             event_light: true,
-            inline_dms: false,
+            inline: Default::default(),
             stamp_seconds: false,
             share_emotes: true,
             confirm_ban: true,
@@ -2127,7 +2107,7 @@ pub(crate) mod tests {
         a.focus = 1;
         event(&mut a, w("off by default"));
         assert!(in_chat(&a, "off by default").is_empty());
-        a.inline_dms = true;
+        a.inline.dm = true;
         event(&mut a, w("hi there"));
         let rows = in_chat(&a, "hi there");
         assert_eq!(rows.len(), 1, "one row in the chat on screen");
