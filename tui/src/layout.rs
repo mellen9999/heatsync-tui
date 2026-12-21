@@ -1243,14 +1243,22 @@ fn strike(rows: &mut [RowPlan], cross: bool) {
     }
 }
 
-/// does this terminal take 24-bit color? decided once from `COLORTERM`.
+/// does this terminal take 24-bit color? decided once from `COLORTERM`, and never on the linux console:
+/// it has 8 colours whatever the variable says (tmux sets `COLORTERM=truecolor` in every pane, even one
+/// attached from a console), and its colours are settled by `conpaint` instead.
 pub(crate) fn truecolor() -> bool {
     static TRUECOLOR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *TRUECOLOR.get_or_init(|| {
-        std::env::var("COLORTERM")
-            .map(|v| v.contains("truecolor") || v.contains("24bit"))
-            .unwrap_or(false)
+        rgb_wanted(
+            std::env::var("COLORTERM").ok().as_deref(),
+            crate::zebra::started_on_the_console(),
+        )
     })
+}
+
+/// 24-bit colour is sent when `COLORTERM` says the terminal takes it and the screen is not the console.
+fn rgb_wanted(colorterm: Option<&str>, console: bool) -> bool {
+    !console && colorterm.is_some_and(|v| v.contains("truecolor") || v.contains("24bit"))
 }
 
 /// a 24-bit colour as this terminal takes it: exact on truecolor, else the nearest of 256.
@@ -2915,5 +2923,15 @@ mod big_tests {
         );
         assert_eq!(keys("lol Kappa", true), vec!["u/Kappa"]);
         assert_eq!(keys("Kappa Keepo PogU KEKW LUL OMEGALUL", true).len(), 6);
+    }
+    #[test]
+    fn the_console_takes_no_24_bit_colour_whatever_colorterm_says() {
+        // tmux puts COLORTERM=truecolor in every pane, one attached from a console too
+        assert!(!rgb_wanted(Some("truecolor"), true));
+        assert!(!rgb_wanted(Some("24bit"), true));
+        assert!(rgb_wanted(Some("truecolor"), false));
+        assert!(rgb_wanted(Some("24bit"), false));
+        assert!(!rgb_wanted(Some("256"), false));
+        assert!(!rgb_wanted(None, false));
     }
 }

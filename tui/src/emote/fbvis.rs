@@ -57,12 +57,9 @@ impl Host {
             // only when the ATTACHED CLIENT is a kernel console. a tmux
             // session also reachable from foot/ssh answers something else,
             // and blitting then would paint over whatever VT is up.
-            return match tmux(&["display", "-p", "#{client_termname}"])?.trim() {
-                "linux" => Some(Host::Tmux {
-                    pane: std::env::var("TMUX_PANE").unwrap_or_default(),
-                }),
-                _ => None,
-            };
+            return crate::tmuxenv::ask()?.on_the_console().then(|| Host::Tmux {
+                pane: std::env::var("TMUX_PANE").unwrap_or_default(),
+            });
         }
         // bare console: no multiplexer, and no compositor holding the scanout.
         if term == "linux"

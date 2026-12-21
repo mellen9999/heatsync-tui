@@ -21,10 +21,12 @@ pub(super) fn cell_pixels() -> Option<(u16, u16)> {
 /// None → the outer terminal isn't a known graphics-capable one → text tier.
 /// this is how we get inline emotes in tmux without a stdin-stealing query.
 pub(super) fn tmux_outer_protocol() -> Option<(ProtocolType, bool)> {
-    tmux_outer_protocol_now().flatten()
+    // the answer from the start of the run: the one read the console look and the hints share too
+    let f = crate::tmuxenv::started()?;
+    outer_protocol(&f.termname, &f.termtype, &f.features)
 }
 
-/// like [`tmux_outer_protocol`], but keeps "couldn't ask tmux / no client
+/// like [`tmux_outer_protocol`], but asks again now, and keeps "couldn't ask tmux / no client
 /// attached" (outer None) apart from "a client is attached and it has no
 /// graphics" (Some(None)) — the runtime re-check must not flip the tier on a
 /// momentary detach.
@@ -34,22 +36,8 @@ pub(super) fn tmux_outer_protocol() -> Option<(ProtocolType, bool)> {
 /// pane, keeps it in its own grid and re-emits it on every redraw. raw sixel
 /// then survives pane repaints; passthrough sixel (invisible to tmux) doesn't.
 pub(super) fn tmux_outer_protocol_now() -> Option<Option<(ProtocolType, bool)>> {
-    let text = crate::emote::tmuxpass::tmux_bounded(
-        &[],
-        &[
-            "display-message",
-            "-p",
-            "#{client_termname}|#{client_termtype}|#{client_termfeatures}",
-        ],
-    )?
-    .to_lowercase();
-    let mut f = text.splitn(3, '|');
-    let (term, kind, feats) = (
-        f.next().unwrap_or(""),
-        f.next().unwrap_or(""),
-        f.next().unwrap_or(""),
-    );
-    Some(outer_protocol(term, kind, feats))
+    let f = crate::tmuxenv::ask()?;
+    Some(outer_protocol(&f.termname, &f.termtype, &f.features))
 }
 
 /// the protocol for the terminal around tmux. `termtype` is what the terminal answered when tmux asked

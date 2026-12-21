@@ -48,18 +48,30 @@ pub(crate) fn console(mode: EmoteMode) -> bool {
     matches!(mode, EmoteMode::Fb(_)) || started_on_the_console()
 }
 
-/// did the terminal this run started in name itself the linux console? read once.
+/// the screen is the kernel console: `TERM` says `linux`, or this is tmux and the terminal tmux is
+/// attached to says so (inside tmux `TERM` is `tmux-256color` whatever is outside).
+fn is_console(term: &str, tmux_client: Option<&crate::tmuxenv::Facts>) -> bool {
+    term == "linux" || tmux_client.is_some_and(|f| f.on_the_console())
+}
+
+/// did this run start on the linux console, bare or through tmux? read once, from `TERM` and, in tmux,
+/// from the one question tmux is asked at the start (`tmuxenv`).
 #[cfg(not(test))]
-fn started_on_the_console() -> bool {
+pub(crate) fn started_on_the_console() -> bool {
     static TTY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *TTY.get_or_init(|| std::env::var("TERM").is_ok_and(|t| t == "linux"))
+    *TTY.get_or_init(|| {
+        is_console(
+            &std::env::var("TERM").unwrap_or_default(),
+            crate::tmuxenv::started(),
+        )
+    })
 }
 
 /// a test's rows are a terminal emulator's, whatever terminal the tests are run from: read from the real
 /// `TERM`, the suite went red on the console itself, and with it the arch package's check step (0.20.7).
 /// a test that wants the console's rows draws with `EmoteMode::Fb`.
 #[cfg(test)]
-fn started_on_the_console() -> bool {
+pub(crate) fn started_on_the_console() -> bool {
     false
 }
 

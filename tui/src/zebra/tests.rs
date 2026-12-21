@@ -261,3 +261,20 @@ fn a_red_row_is_never_on_the_stripe_a_green_one_is() {
         "all timeouts read green: they keep the stripe"
     );
 }
+
+#[test]
+fn tmux_on_the_console_is_the_console_and_tmux_around_a_terminal_is_not() {
+    let on = |client: &str| crate::tmuxenv::parse(&format!("{client}|||1|external"));
+    // the bare console, and the console seen through tmux (whose own TERM says nothing)
+    assert!(is_console("linux", None));
+    assert!(is_console("tmux-256color", Some(&on("linux"))));
+    // a terminal around tmux, tmux that could not be asked, and no tmux at all
+    assert!(!is_console("tmux-256color", Some(&on("xterm-kitty"))));
+    assert!(!is_console("tmux-256color", None));
+    assert!(!is_console("xterm-256color", None));
+    // a tmux with nobody attached says nothing about the screen
+    assert!(!is_console(
+        "tmux-256color",
+        Some(&crate::tmuxenv::parse(""))
+    ));
+}
