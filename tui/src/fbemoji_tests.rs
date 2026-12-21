@@ -183,3 +183,36 @@ fn an_emoji_with_no_picture_never_reaches_the_console_as_a_block() {
     assert_eq!(row.trim_end(), "u: a :: b");
     assert!(c.lit_cells().is_empty());
 }
+
+/// the console draws neither name mark: every name ends in a white ": ", a first line and a line that
+/// pings you alike (a stand-in after nearly every name read as noise).
+#[test]
+fn every_name_on_the_console_ends_in_a_white_colon() {
+    let c = console();
+    let set = heatsync_core::emote::EmoteSet::default();
+    let mode = EmoteMode::Fb(&c.fb);
+    let look = crate::layout::Look::default();
+    for (first, ping) in [(false, false), (true, false), (false, true)] {
+        let mut m = msg(if ping { "hello me" } else { "hello" });
+        m.extra.session_first = first;
+        let me: Vec<String> = if ping { vec!["me".into()] } else { Vec::new() };
+        let look = crate::layout::Look { me: &me, ..look };
+        let rows = crate::layout::layout_message(&m, &set, mode, 60, &look);
+        let sep = rows[0]
+            .line
+            .spans
+            .iter()
+            .find(|s| s.content == ": ")
+            .unwrap_or_else(|| panic!("first={first} ping={ping}: {:?}", rows[0].line));
+        assert_eq!(sep.style.fg, crate::palette::TEXT.fg, "first={first} ping={ping}");
+        assert!(
+            !rows[0]
+                .line
+                .spans
+                .iter()
+                .any(|s| s.content.contains('▌') || s.content.contains('▏')),
+            "{:?}",
+            rows[0].line
+        );
+    }
+}

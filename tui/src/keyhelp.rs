@@ -145,14 +145,17 @@ fn all_lines(width: u16) -> Vec<Line<'static>> {
     }
     all.push(Line::raw(""));
     let note_w = (width as usize).saturating_sub(2).max(8);
-    // the two marks after a name, drawn as chat draws them (the console shows its plain stand-ins)
-    let marks = trf("keys.marks", &[("first", "▏"), ("ping", "▌")]);
-    for part in marks.split(" · ") {
-        for piece in wrap(part, note_w) {
-            all.push(mark_line(&format!("  {piece}")));
+    // the two marks after a name, drawn as chat draws them. the console draws neither (layout: a white
+    // ": " after every name there), so there is nothing to explain there
+    if !crate::zebra::started_on_the_console() {
+        let marks = trf("keys.marks", &[("first", "▏"), ("ping", "▌")]);
+        for part in marks.split(" · ") {
+            for piece in wrap(part, note_w) {
+                all.push(mark_line(&format!("  {piece}")));
+            }
         }
+        all.push(Line::raw(""));
     }
-    all.push(Line::raw(""));
     // what the feed tab is, and how to change its view
     for part in tr("keys.feed").split(" · ") {
         for piece in wrap(part, note_w) {

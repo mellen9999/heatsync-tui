@@ -212,7 +212,7 @@ made for dark terminals: chat is light text on your terminal's own background. e
 
 ## the marks after a name
 
-a thin bar `▏` is their first line since you opened the app. a thick bar `▌` is a line that said your name. on the linux console the first is a yellow `:` and the second is `@`. `?` in the app explains them too.
+a thin bar `▏` is their first line since you opened the app. a thick bar `▌` is a line that said your name. on the linux console every name ends in a plain white `:` (a line that said your name still has its red row). `?` in the app explains them too.
 
 ## login
 

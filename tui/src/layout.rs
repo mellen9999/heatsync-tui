@@ -1064,9 +1064,14 @@ fn layout_rows(
         b.prefix(Span::styled(hb.glyph.to_string(), palette::hs_badge(hb)), 1);
     }
     // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first
-    // line here this session gets a thin yellow edge instead (the site's session-first mark).
+    // line here this session gets a thin yellow edge instead (the site's session-first mark). the
+    // linux console has neither bar: there every name ends in a plain white ": " (its owner's call — a
+    // stand-in after nearly every name read as noise; a line for you still wears its red fill).
+    let console = crate::zebra::console(mode);
     b.prefix(
-        if pinged {
+        if console {
+            Span::styled(": ", palette::TEXT)
+        } else if pinged {
             Span::styled("▌ ", palette::PING)
         } else if m.extra.session_first && look.marks.first {
             Span::styled("▏ ", palette::WARN)
