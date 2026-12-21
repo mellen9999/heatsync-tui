@@ -36,6 +36,8 @@ pub mod fbvideo;
 #[cfg(target_os = "linux")]
 pub mod fbvis;
 pub mod fx;
+#[cfg(target_os = "linux")]
+pub mod hsmark;
 pub mod kittycells;
 mod pixels;
 pub mod render;

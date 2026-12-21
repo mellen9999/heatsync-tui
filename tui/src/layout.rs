@@ -275,17 +275,19 @@ pub(crate) fn name_color(
     })
 }
 
-/// the flame's slot: 2 cells + a space, whatever fills it. a 256-glyph console font has no
-/// flame (it draws a grey block), so there the `[H]` mark stands in: same width, a line never moves.
-fn flame_slot(b: &mut Rows, console: bool) {
-    if console {
-        b.prefix(
-            Span::styled(crate::conglyph::FLAME, palette::HS_MARK_CONSOLE),
-            1,
-        );
-        b.prefix(Span::raw(" "), 1);
-    } else {
-        b.prefix(Span::raw("\u{1f525}"), 2);
+/// the flame's slot: 2 cells + a space, whatever fills it. a 256-glyph console font has no flame (it
+/// draws a grey block), so on the console's picture tier it is the colour emoji's picture, and until that
+/// is built (or where no emoji font can draw it) the `[H]` mark stands in; a console with no pictures at
+/// all shows the `[H]`. same width in every case: a line never moves.
+fn flame_slot(b: &mut Rows, mode: EmoteMode) {
+    let stand = || Span::styled(crate::conglyph::FLAME, palette::HS_MARK_CONSOLE);
+    match mode {
+        EmoteMode::Fb(fb) => b.mark_slot("\u{1f525}", stand(), fb),
+        _ if crate::zebra::console(mode) => {
+            b.prefix(stand(), 1);
+            b.prefix(Span::raw(" "), 1);
+        }
+        _ => b.prefix(Span::raw("\u{1f525}"), 2),
     }
     b.prefix(Span::raw(" "), 1);
 }
@@ -1055,7 +1057,7 @@ fn layout_rows(
     if let Some((glyph, ink)) = bar {
         bar_slot(&mut b, glyph, ink, crate::zebra::console(mode));
     } else if wears_flame(m, look) {
-        flame_slot(&mut b, crate::zebra::console(mode));
+        flame_slot(&mut b, mode);
     } else if !m.badges.is_empty() {
         b.prefix(Span::raw(" "), 1);
     }
@@ -1063,7 +1065,12 @@ fn layout_rows(
     // the heatsync badge they picked, right after the name.
     if let Some(hb) = look.user.and_then(|l| l.badge) {
         b.prefix(Span::raw(" "), 1);
-        b.prefix(Span::styled(hb.glyph.to_string(), palette::hs_badge(hb)), 1);
+        let glyph = Span::styled(hb.glyph.to_string(), palette::hs_badge(hb));
+        match mode {
+            // the console's picture tier draws it (the font has no such shapes), two cells wide
+            EmoteMode::Fb(fb) => b.mark_slot(&crate::emote::emojikey::mark(hb.id), glyph, fb),
+            _ => b.prefix(glyph, 1),
+        }
     }
     // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first
     // line here this session gets a thin yellow edge instead (the site's session-first mark). the
@@ -2094,24 +2101,16 @@ mod wrap_tests {
     }
 
     #[test]
-    fn the_console_flame_slot_is_an_h_mark_of_the_same_width() {
-        let slot = |console| {
+    fn a_plain_terminals_flame_slot_is_the_emoji_and_a_space() {
+        let slot = |mode: EmoteMode| {
             let mut b = Rows::new(80);
-            flame_slot(&mut b, console);
+            flame_slot(&mut b, mode);
             let text: String = b.spans.iter().map(|s| s.content.to_string()).collect();
             (b.col, text, b.spans)
         };
-        let (cw, ct, cs) = slot(true);
-        let (ew, et, _) = slot(false);
-        assert_eq!((cw, ew), (3, 3), "no reflow");
-        assert!(!ct.contains('\u{1f525}') && ct.starts_with("H "), "{ct:?}");
-        assert_eq!(UnicodeWidthStr::width(ct.as_str()), 3);
-        assert_eq!(et, "\u{1f525} ");
-        // black on yellow, indexed colours only: no 24-bit path on the console
-        assert_eq!(
-            (cs[0].style.fg, cs[0].style.bg),
-            (Some(Color::Black), Some(Color::Yellow))
-        );
+        let store = crate::emote::render::EmoteStore::test_store(8, 16);
+        let (ew, et, _) = slot(EmoteMode::Term(&store));
+        assert_eq!((ew, et.as_str()), (3, "\u{1f525} "));
     }
 
     #[test]

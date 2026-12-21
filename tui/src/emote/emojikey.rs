@@ -11,6 +11,15 @@ pub(crate) const W: u16 = 2;
 /// a tag no chat text can hold (a control byte) before the rows and the emoji.
 const TAG: &str = "\u{1}emoji";
 
+/// the first character of a heatsync badge's own picture: a cluster no chat text can hold (a control
+/// byte), so the font is never asked for it and nothing a chatter sends can forge one.
+pub(crate) const MARK: char = '\u{2}';
+
+/// the cluster of a heatsync badge's picture (`hsbadge` id): drawn by us, not found in a font.
+pub(crate) fn mark(id: &str) -> String {
+    format!("{MARK}{id}")
+}
+
 /// the picture key of `cluster`: one row tall, or `BIG_SCALE` rows on a big line.
 pub(crate) fn key(cluster: &str, big: bool) -> String {
     let rows = if big { BIG_SCALE } else { 1 };
@@ -55,6 +64,9 @@ mod tests {
         ] {
             assert_eq!(parse(k), None, "{k:?}");
         }
+        // a heatsync badge's picture is a key like any emoji's, on its own cluster
+        let m = key(&mark("ember"), false);
+        assert_eq!(parse(&m), Some(("\u{2}ember", 1)));
         assert_eq!(width(1), 2);
         assert_eq!(width(BIG_SCALE), 2 * BIG_SCALE);
     }

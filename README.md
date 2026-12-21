@@ -154,6 +154,8 @@ the app tells you once, when it starts, if `focus-events` is off. a copy that on
 
 no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the app knows, even through tmux. it uses all 16 console colours and draws plain ascii marks where a console font has no glyph (`*` `+` `o` `!` for events, `H` for the heatsync flame), so a line never moves.
 
+where the console shows pictures, the flame and the heatsync badge you picked are pictures too (the flame from your colour emoji font); the ascii mark holds their place until they are built.
+
 while it runs, the console's sixteen colours are heatsync's own: true yellow, the link blue, the gray, every row fill. quit, a crash, `kill` and ctrl-z all give the console its own colours back.
 
 the colours belong to the whole screen: other tmux panes and anything else on that console change colour while heatsync runs. `console_palette=off` in `~/.config/heatsync/config` keeps the console's own.

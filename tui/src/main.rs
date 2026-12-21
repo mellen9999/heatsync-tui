@@ -82,6 +82,8 @@ mod held;
 mod helpcmd;
 mod hints;
 mod hsauth;
+#[cfg(all(test, target_os = "linux"))]
+mod hsmarkfb_tests;
 mod http;
 mod inline;
 #[cfg(test)]

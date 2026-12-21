@@ -1,6 +1,6 @@
 //! console emoji pictures: built on their own thread from the system's colour
 //! emoji font (emojifont.rs), packed into the device's bytes like an emote, and
-//! kept in the same cache. their own thread, so an emoji never waits behind an
+//! kept in the same cache. the heatsync badges (hsmark.rs) ride the same path. their own thread, so an emoji never waits behind an
 //! emote download; the font is found on the first emoji, never at start-up.
 //!
 //! chat is untrusted, and every new emoji sequence is a new key, so what they
@@ -26,15 +26,20 @@ pub fn loader(cw: u16, ch: u16, fmt: Format, jobs: Receiver<Job>, done: Sender<D
     let mut font: Option<Option<Font>> = None;
     for job in jobs {
         let anim = super::decode::guarded(|| {
-            // a font replaced on disk (an update) is found again, never read half-written
-            if font
-                .as_ref()
-                .is_some_and(|f| f.as_ref().is_some_and(Font::stale))
-            {
-                font = None;
-            }
-            let f = font.get_or_insert_with(find).as_ref()?;
-            build(cw, ch, &fmt, &job.url, |c, px| f.picture(c, px))
+            build(cw, ch, &fmt, &job.url, |c, px| {
+                // a heatsync badge is drawn here, no font asked
+                if let Some(img) = super::hsmark::picture(c, px) {
+                    return Some(img);
+                }
+                // a font replaced on disk (an update) is found again, never read half-written
+                if font
+                    .as_ref()
+                    .is_some_and(|f| f.as_ref().is_some_and(Font::stale))
+                {
+                    font = None;
+                }
+                font.get_or_insert_with(find).as_ref()?.picture(c, px)
+            })
         });
         if done.send(Done { url: job.url, anim }).is_err() {
             return;

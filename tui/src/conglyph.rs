@@ -6,14 +6,15 @@
 //! in every font and are left alone.
 //!
 //! the name marks: after a name `:` is a line, `|` (yellow) is their first line since you opened the app,
-//! `@` (blue) is a line that said your name. the flame is an `H`, a heat bar is `=`, links are not underlined
+//! `@` (blue) is a line that said your name. the flame is an `H` (a picture where the console draws pictures, the `H`
+//! holding its place: layout/emojislot.rs), a heat bar is `=`, links are not underlined
 //! (the underline eats the colour on the console, so a link is its blue alone).
 //!
 //! the text underneath is never touched: copy, search and sending read the message, not the screen.
 
 use ratatui::buffer::Buffer;
 
-/// what the heatsync flame is on the console (the colour emoji is two cells: `H` and a space).
+/// what the heatsync flame is on the console where no picture draws it (the colour emoji is two cells: `H` and a space).
 pub(crate) const FLAME: &str = "H";
 /// what every level of a heat bar is on the console; its colour says how hot.
 pub(crate) const HEAT_BAR: char = '=';

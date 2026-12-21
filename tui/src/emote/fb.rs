@@ -297,6 +297,11 @@ impl FbEmotes {
         self.inner.test_ready_emoji(fmt, key, img);
     }
 
+    /// no font draws this emoji: the answer the loader gives a machine with no colour emoji font.
+    pub fn test_missing_emoji(&self, key: &str) {
+        self.inner.test_missing_emoji(key);
+    }
+
     /// `key` is ready as `img`, `w_cells` wide.
     pub fn test_ready(
         &self,
@@ -538,6 +543,14 @@ mod linux {
             self.cache
                 .borrow_mut()
                 .insert(key.to_string(), Entry::Ready(a));
+        }
+
+        #[cfg(test)]
+        pub fn test_missing_emoji(&self, key: &str) {
+            self.cache.borrow_mut().insert(
+                key.to_string(),
+                Entry::Failed(crate::emote::retry::Failed::for_good(Instant::now())),
+            );
         }
 
         /// a stack (or any key but an emoji's) is ready as `img`, `w_cells` wide, as the loader packs it.
