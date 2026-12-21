@@ -398,7 +398,7 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
     draw_active_with(f, area, app, mode, budget(mode));
 }
 
-/// the active channel: a heat bar, then its chat. messages with a ready emote
+/// the active channel: its pin and prediction rows when there are any, then its chat. messages with a ready emote
 /// occupy EMOTE_H rows (text on the bottom row, emote painted across the block),
 /// so emotes render big without colliding with neighbouring lines. bottom-anchored.
 /// `budget`: the pictures the frame has left for it.
@@ -409,17 +409,12 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     let pred = crate::prednet::login_of(ch)
         .filter(|_| app.events.get(heatsync_core::events::Switch::Pred))
         .and_then(|l| app.preds.row(&l, crate::clock::now_secs() as i64));
-    let [barrow, pinrow, predrow, body] = Layout::vertical([
-        Constraint::Length(1),
+    let [pinrow, predrow, body] = Layout::vertical([
         Constraint::Length(u16::from(pin.is_some())),
         Constraint::Length(u16::from(pred.is_some())),
         Constraint::Min(0),
     ])
     .areas(area);
-    f.render_widget(
-        Paragraph::new(heat_bar(ch.heat, barrow.width as usize)),
-        barrow,
-    );
     if let Some(p) = pin {
         let line = fit(format!("◉ {}: {}", p.user, p.text), pinrow.width);
         f.render_widget(
@@ -944,17 +939,6 @@ fn manage_name(ch: &Channel) -> String {
         return ch.label().to_owned();
     }
     format!("{}·{tags}", ch.label())
-}
-
-fn heat_bar(heat: f64, width: usize) -> Line<'static> {
-    let width = width.max(1);
-    let frac = (heat / heatsync_core::heat::ERUPTING).clamp(0.0, 1.0);
-    let filled = (frac * width as f64).round() as usize;
-    let hue = palette::heat_fill(Tier::of(heat));
-    Line::from(vec![
-        Span::styled("\u{2588}".repeat(filled), hue),
-        Span::styled("\u{2591}".repeat(width - filled), palette::TRACK),
-    ])
 }
 
 /// "3 found", "1 found" or "no match"; the mod log says which kind of thing there was none of.

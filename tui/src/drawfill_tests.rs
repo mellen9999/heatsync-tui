@@ -22,16 +22,16 @@ fn fed(n: usize) -> App {
     a
 }
 
-/// the chat body (everything under the heat bar) drawn at 30 x `h`.
+/// the chat body drawn at 30 x `h`.
 fn body(a: &App, h: u16) -> Vec<String> {
-    let mut t = Terminal::new(TestBackend::new(30, 1 + h)).unwrap();
+    let mut t = Terminal::new(TestBackend::new(30, h)).unwrap();
     t.draw(|f| {
         let mode = emote_mode(a);
         draw_active(f, f.area(), a, mode)
     })
     .unwrap();
     let b = t.backend().buffer();
-    (1..=h)
+    (0..h)
         .map(|y| (0..30).map(|x| b[(x, y)].symbol()).collect::<String>())
         .collect()
 }

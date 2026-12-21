@@ -1,4 +1,4 @@
-//! the prediction row sits under the heat bar (and the pin), keeps its clock at the right edge
+//! the prediction row sits at the top of the chat (under the pin), keeps its clock at the right edge
 //! at any width, and is gone when there is nothing to show.
 
 use crate::app::App;
@@ -53,14 +53,14 @@ fn screen(a: &App, w: u16, h: u16) -> Vec<String> {
 }
 
 #[test]
-fn an_open_one_is_one_row_under_the_heat_bar_with_the_clock_at_the_right_edge() {
+fn an_open_one_is_one_row_at_the_top_with_the_clock_at_the_right_edge() {
     let rows = screen(&with(pred(State::Active, 0)), 60, 6);
     assert!(
-        rows[1].starts_with("prediction clutch it? · yes 75% vs no 25%"),
+        rows[0].starts_with("prediction clutch it? · yes 75% vs no 25%"),
         "{rows:?}"
     );
-    assert!(rows[1].trim_end().ends_with("1:40"), "{rows:?}");
-    assert_eq!(rows[1].width(), 60);
+    assert!(rows[0].trim_end().ends_with("1:40"), "{rows:?}");
+    assert_eq!(rows[0].width(), 60);
     assert!(
         rows[5].contains("hello there"),
         "chat still sits at the bottom: {rows:?}"
@@ -70,7 +70,7 @@ fn an_open_one_is_one_row_under_the_heat_bar_with_the_clock_at_the_right_edge() 
 #[test]
 fn the_prediction_switch_off_takes_the_row_away_and_the_chat_gets_the_room() {
     let mut a = with(pred(State::Active, 0));
-    assert!(screen(&a, 60, 6)[1].starts_with("prediction"));
+    assert!(screen(&a, 60, 6)[0].starts_with("prediction"));
     a.events.set(heatsync_core::events::Switch::Pred, false);
     let rows = screen(&a, 60, 6);
     assert!(rows.iter().all(|r| !r.contains("prediction")), "{rows:?}");
@@ -86,9 +86,9 @@ fn a_pin_stays_above_it() {
         text: "read the rules".into(),
     }));
     let rows = screen(&a, 60, 6);
-    assert!(rows[1].contains("read the rules"), "{rows:?}");
-    assert!(rows[2].starts_with("prediction"), "{rows:?}");
-    assert!(rows[2].trim_end().ends_with("locked"), "{rows:?}");
+    assert!(rows[0].contains("read the rules"), "{rows:?}");
+    assert!(rows[1].starts_with("prediction"), "{rows:?}");
+    assert!(rows[1].trim_end().ends_with("locked"), "{rows:?}");
 }
 
 #[test]
@@ -106,6 +106,6 @@ fn nothing_open_means_no_row_and_the_chat_gets_the_room() {
 #[test]
 fn a_narrow_pane_cuts_the_words_never_the_clock() {
     let rows = screen(&with(pred(State::Active, 0)), 24, 4);
-    assert!(rows[1].trim_end().ends_with("1:40"), "{rows:?}");
-    assert!(rows[1].width() <= 24, "{rows:?}");
+    assert!(rows[0].trim_end().ends_with("1:40"), "{rows:?}");
+    assert!(rows[0].width() <= 24, "{rows:?}");
 }

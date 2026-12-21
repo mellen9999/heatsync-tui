@@ -39,10 +39,8 @@ pub const SEND_REFUSED: Style = Style::new().fg(Color::Red);
 /// status messages, errors, pending.
 pub const WARN: Style = Style::new().fg(Color::Yellow);
 pub const WARN_BOLD: Style = Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD);
-/// blue is text-on-black only, never a background: the ping bar and the
-/// empty heat-bar track.
+/// blue is text-on-black only, never a background: the ping bar.
 pub const PING: Style = Style::new().fg(Color::Blue).add_modifier(Modifier::BOLD);
-pub const TRACK: Style = Style::new().fg(Color::Blue);
 pub const LIVE: Style = Style::new().fg(Color::Green);
 
 /// a tab with nothing unread: the extension's #808080, the read gray.
@@ -185,14 +183,6 @@ fn style(l: Look) -> Style {
 /// a tier's style on the heat ladder.
 pub fn heat(t: Tier) -> Style {
     style(t.look())
-}
-
-/// the ladder for solid fills: reverse/blink on block glyphs would hollow them.
-pub fn heat_fill(t: Tier) -> Style {
-    let mut l = t.look();
-    l.reversed = false;
-    l.blink = false;
-    style(l)
 }
 
 /// the merged-tab line marker. youtube's red is trade dress no one may borrow (only its unmodified logo),

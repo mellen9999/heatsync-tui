@@ -103,7 +103,7 @@ impl Preds {
         p
     }
 
-    /// what the row under the heat bar says for `login` at `now` (unix seconds).
+    /// what the prediction row says for `login` at `now` (unix seconds).
     pub(crate) fn row(&self, login: &str, now: i64) -> Option<Row> {
         pred::row(self.map.get(login)?.pred.as_ref()?.as_ref()?, now)
     }

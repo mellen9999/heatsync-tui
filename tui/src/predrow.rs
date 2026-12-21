@@ -1,4 +1,4 @@
-//! the prediction row under the heat bar: `prediction title · a 45% vs b 55%`, the clock (or
+//! the prediction row at the top of the chat: `prediction title · a 45% vs b 55%`, the clock (or
 //! `locked`, `ended`, `refunded`) held at the right edge.
 
 use heatsync_core::pred::Row;

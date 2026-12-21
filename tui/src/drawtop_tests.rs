@@ -11,7 +11,7 @@ fn say(a: &mut App, user: &str, text: &str) {
     a.channels[0].record(m, 1);
 }
 
-/// the chat body (everything under the heat bar) drawn at `w` x `h`.
+/// the chat body drawn at `w` x `h`.
 fn body(a: &App, w: u16, h: u16) -> Vec<String> {
     let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
     t.draw(|f| {
