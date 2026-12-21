@@ -99,7 +99,7 @@ draw.h_report=รายงาน
 draw.h_star=ดาว
 draw.hint_channel=tab เติม emotes/@users  ·  / แสดงรายการคำสั่ง  ·  ข้อความไปที่แชท
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  เลือกว่าจะส่งไปที่ไหน
-draw.hint_feed=ข้อความโพสต์ลง feed  ·  /op /re  ·  กด r บนแถวเพื่อตอบ
+draw.hint_feed=โพสต์ของทุกคนบน heatsync  ·  พิมพ์เพื่อโพสต์  ·  /feed hot new mine  ·  r ตอบกลับ
 draw.hint_mentions=คำสั่งเท่านั้น  ·  /join /w /dm  ·  esc, enter ไปที่ต้นทาง
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  กด r บนแถวเพื่อตอบ
 draw.h_join=เข้าร่วม
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=ไม่มีบรรทัดของเขา�
 copy.tmux_only=คัดลอกไว้ในเฉพาะ tmux · วางด้วยปุ่ม tmux ของคุณ แล้วกด ]
 keys.marks=เครื่องหมายหลังชื่อ · {first} = บรรทัดแรกของเขาตั้งแต่คุณเปิดแอป · {ping} = บรรทัดที่พูดชื่อของคุณ
 tmux.focus_hint=tmux ไม่บอก heatsync เมื่อคุณออกจากหน้าต่างนี้ กระดิ่งตอนไม่อยู่จึงเงียบ · เพิ่ม `set -g focus-events on` ใน ~/.tmux.conf
+keys.feed=แท็บ feed คือโพสต์ของทุกคนบน heatsync · พิมพ์เพื่อโพสต์ ไม่ต้องล็อกอิน · /feed hot|new|following|mine|#tag สลับมุมมอง

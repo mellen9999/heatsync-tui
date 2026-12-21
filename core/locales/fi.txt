@@ -99,7 +99,7 @@ draw.h_report=ilmoita
 draw.h_star=tähti
 draw.hint_channel=tab täydentää emotet/@käyttäjät  ·  / listaa komennot  ·  teksti menee chattiin
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  valitse minne se menee
-draw.hint_feed=teksti menee syötteeseen  ·  /op /re  ·  r rivillä vastaa
+draw.hint_feed=kaikkien julkaisut heatsyncissä  ·  kirjoita julkaistaksesi  ·  /feed hot new mine  ·  r vastaa
 draw.hint_mentions=vain komennot  ·  /join /w /dm  ·  esc, enter hyppää lähteeseen
 draw.hint_whispers=/w <käyttäjä> <viesti>  ·  /dm <käyttäjä> <viesti>  ·  r rivillä vastaa
 draw.h_join=liity
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=täällä ei ole heidän riviään · youtube modero
 copy.tmux_only=kopioitu vain tmuxin sisälle · liitä tmuxin näppäimellä ja sitten ]
 keys.marks=merkki nimen perässä · {first} = heidän ensimmäinen rivinsä sen jälkeen, kun avasit sovelluksen · {ping} = rivi, jossa sanottiin nimesi
 tmux.focus_hint=tmux ei kerro heatsyncille, kun poistut tästä ikkunasta, joten poissaolokello on hiljaa · lisää `set -g focus-events on` tiedostoon ~/.tmux.conf
+keys.feed=feed-välilehti on kaikkien julkaisut heatsyncissä · kirjoita julkaistaksesi, kirjautumista ei tarvita · /feed hot|new|following|mine|#tag vaihtaa näkymän

@@ -192,6 +192,9 @@ pub struct Config {
     pub channels: Vec<Vec<(Platform, String)>>,
     /// open virtual tabs (mentions / feed / whispers), in pin order.
     pub special: Vec<heatsync_core::TabKind>,
+    /// the feed tab was opened for this install once (`feed_seeded=on`): from then on only the person's
+    /// own `x` on it, or `/feed`, changes whether it is open.
+    pub feed_seeded: bool,
     /// blocked emotes: (key, name the block was filed under).
     pub blocks: Vec<(String, String)>,
     /// ui language: `auto` (os locale) or one of the shipped codes.
@@ -224,6 +227,20 @@ pub(crate) fn content_bit(key: &str) -> Option<u8> {
 }
 
 impl Config {
+    /// the feed is a tab on every install, like the site's navbar: opened once, on the first run that
+    /// has no `feed_seeded` mark (a fresh install, or a config from before the feed was a default).
+    /// the mark is saved with the tabs, so an `x` on it stays an `x`.
+    pub fn seed_feed(&mut self) {
+        if self.feed_seeded {
+            return;
+        }
+        self.feed_seeded = true;
+        if !self.special.contains(&heatsync_core::TabKind::Feed) {
+            self.special.push(heatsync_core::TabKind::Feed);
+            self.special.sort();
+        }
+    }
+
     /// the value of a key of `acctset::MAP`, as the pick the account would hold.
     pub(crate) fn val(&self, key: &str) -> Option<crate::acctset::Pick> {
         use crate::tablabel::Counter;
@@ -919,6 +936,7 @@ pub(crate) fn parse(text: &str) -> Config {
         quiet_tabs: Vec::new(),
         channels: Vec::new(),
         special: Vec::new(),
+        feed_seeded: false,
         blocks: Vec::new(),
         lang: "auto".into(),
         pinned: Vec::new(),
@@ -1029,6 +1047,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "hidden_paints" => cfg.hidden_paints = parse_paint_ids(v),
                 "channels" => cfg.channels = parse_channels(v),
                 "special" => cfg.special = parse_special(v),
+                "feed_seeded" => cfg.feed_seeded = flag(v).unwrap_or(cfg.feed_seeded),
                 "block" => cfg.blocks.extend(parse_block(v)),
                 "lang" => cfg.lang = v.trim().to_string(),
                 k => {
@@ -1410,6 +1429,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     if !cfg.special.is_empty() {
         let names: Vec<&str> = cfg.special.iter().map(|k| k.name()).collect();
         out.push_str(&format!("special={}\n", names.join(",")));
+    }
+    if cfg.feed_seeded {
+        out.push_str("feed_seeded=on\n");
     }
     out.push_str(&block_lines(&cfg.blocks));
     for key in &cfg.pinned {
@@ -2101,13 +2123,58 @@ mod tests {
     }
 
     #[test]
+    fn a_fresh_install_gets_the_feed_tab_once() {
+        use heatsync_core::TabKind::*;
+        let mut c = parse("");
+        assert!(c.special.is_empty() && !c.feed_seeded);
+        c.seed_feed();
+        assert_eq!(c.special, vec![Feed]);
+        assert!(c.feed_seeded);
+    }
+
+    #[test]
+    fn an_old_config_gets_the_feed_added_beside_its_tabs_and_keeps_them() {
+        use heatsync_core::TabKind::*;
+        let mut c = parse("special=whispers,mentions\nchannels=xqc\n");
+        c.seed_feed();
+        assert_eq!(c.special, vec![Feed, Mentions, Whispers]);
+        assert_eq!(c.channels.len(), 1);
+    }
+
+    #[test]
+    fn a_feed_closed_after_the_first_time_stays_closed() {
+        let mut c = parse("feed_seeded=on\nchannels=xqc\n");
+        c.seed_feed();
+        assert!(
+            c.special.is_empty(),
+            "the mark says it was already given once"
+        );
+        // and the mark survives the file: saved, read back, still closed
+        let mut back = parse(&render(&c));
+        assert!(back.feed_seeded);
+        back.seed_feed();
+        assert!(back.special.is_empty());
+    }
+
+    #[test]
+    fn seeding_the_feed_twice_changes_nothing() {
+        let mut c = parse("");
+        c.seed_feed();
+        let once = render(&c);
+        c.seed_feed();
+        assert_eq!(render(&c), once);
+        assert!(once.contains("special=feed\n") && once.contains("feed_seeded=on\n"));
+    }
+
+    #[test]
     fn special_tabs_parse_sorted_deduped_and_drop_unknowns() {
         use heatsync_core::TabKind::*;
         assert_eq!(
             parse_special("feed, mentions,feed,bogus,"),
-            vec![Mentions, Feed]
+            vec![Feed, Mentions]
         );
         assert_eq!(parse_special("whispers,mentions"), vec![Mentions, Whispers]);
+        assert_eq!(parse_special("whispers,feed"), vec![Feed, Whispers]);
         assert!(parse_special("").is_empty());
         assert!(parse_special("channel").is_empty());
     }

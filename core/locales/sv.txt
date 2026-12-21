@@ -99,7 +99,7 @@ draw.h_report=rapportera
 draw.h_star=stjärna
 draw.hint_channel=tab kompletterar emotes/@användare  ·  / listar kommandona  ·  text går till chatten
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  välj vart den går
-draw.hint_feed=text postas i flödet  ·  /op /re  ·  r på en rad svarar
+draw.hint_feed=inlägg från alla på heatsync  ·  skriv för att posta  ·  /feed hot new mine  ·  r svarar
 draw.hint_mentions=bara kommandon  ·  /join /w /dm  ·  esc, enter hoppar till källan
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r på en rad svarar
 draw.h_join=join
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=ingen rad från dem här · youtube modererar en per
 copy.tmux_only=bara kopierat inuti tmux · klistra in med din tmux-tangent och sedan ]
 keys.marks=märket efter ett namn · {first} = deras första rad sedan du öppnade appen · {ping} = en rad som sa ditt namn
 tmux.focus_hint=tmux säger inte till heatsync när du lämnar det här fönstret, så frånvaroklockan är tyst · lägg till `set -g focus-events on` i ~/.tmux.conf
+keys.feed=feed-fliken är inlägg från alla på heatsync · skriv för att posta, ingen inloggning behövs · /feed hot|new|following|mine|#tag byter vy

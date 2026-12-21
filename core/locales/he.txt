@@ -99,7 +99,7 @@ draw.h_report=דווח
 draw.h_star=כוכב
 draw.hint_channel=tab משלים emotes/@users  ·  / מציג את הפקודות  ·  טקסט נשלח לצ'אט
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  בחר לאן זה הולך
-draw.hint_feed=טקסט מתפרסם בפיד  ·  /op /re  ·  r על שורה להגבה
+draw.hint_feed=פוסטים של כולם ב-heatsync  ·  כתוב כדי לפרסם  ·  /feed hot new mine  ·  r משיב
 draw.hint_mentions=פקודות בלבד  ·  /join /w /dm  ·  esc, enter קופץ למקור
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r על שורה להגבה
 draw.h_join=הצטרף
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=אין כאן שורה שלו · יוטיוב מנה
 copy.tmux_only=הועתק רק בתוך tmux · הדבק עם מקש ה-tmux שלך ואז ]
 keys.marks=הסימן אחרי שם · {first} = השורה הראשונה שלהם מאז שפתחת את האפליקציה · {ping} = שורה שאמרה את השם שלך
 tmux.focus_hint=tmux לא אומר ל-heatsync מתי עזבת את החלון הזה, אז פעמון ההיעדרות שותק · הוסף `set -g focus-events on` אל ~/.tmux.conf
+keys.feed=לשונית feed היא פוסטים של כולם ב-heatsync · כתוב כדי לפרסם, בלי התחברות · /feed hot|new|following|mine|#tag מחליף תצוגה

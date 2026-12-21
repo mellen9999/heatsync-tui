@@ -1461,7 +1461,9 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             (Feed::Mock(_), ..) => false,
             // mentions still takes slash commands.
             (_, TabKind::Mentions | TabKind::ModLog, _) => false,
-            (_, TabKind::Feed | TabKind::Whispers, _) => !hs,
+            // the site takes a feed post with no account (talk::post_anon): only a whisper needs the login
+            (_, TabKind::Feed, _) => false,
+            (_, TabKind::Whispers, _) => !hs,
             (_, _, Platform::Twitch) => !hs && app.twitch_tx.is_none(),
             (_, _, Platform::Kick) => !hs && app.kick_tx.is_none() && app.out.is_none(),
             (_, _, Platform::Youtube) => !hs && app.out.is_none(),

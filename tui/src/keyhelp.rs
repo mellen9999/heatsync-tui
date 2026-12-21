@@ -152,6 +152,13 @@ fn all_lines(width: u16) -> Vec<Line<'static>> {
         }
     }
     all.push(Line::raw(""));
+    // what the feed tab is, and how to change its view
+    for part in tr("keys.feed").split(" · ") {
+        for piece in wrap(part, note_w) {
+            all.push(Line::from(Span::styled(format!("  {piece}"), palette::DIM)));
+        }
+    }
+    all.push(Line::raw(""));
     for part in tr("keys.note").split(" · ") {
         for piece in wrap(part, note_w) {
             all.push(Line::from(Span::styled(format!("  {piece}"), palette::DIM)));

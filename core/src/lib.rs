@@ -147,8 +147,8 @@ impl Platform {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TabKind {
     Channel,
-    Mentions,
     Feed,
+    Mentions,
     Whispers,
     ModLog,
 }
@@ -156,8 +156,8 @@ pub enum TabKind {
 impl TabKind {
     /// every virtual tab, in pin order.
     pub const SPECIAL: [TabKind; 4] = [
-        TabKind::Mentions,
         TabKind::Feed,
+        TabKind::Mentions,
         TabKind::Whispers,
         TabKind::ModLog,
     ];
@@ -2301,7 +2301,7 @@ mod channel_tests {
         assert_eq!(TabKind::parse("Feed"), Some(TabKind::Feed));
         assert_eq!(TabKind::parse("xqc"), None);
         assert_eq!(TabKind::parse("channel"), None);
-        assert!(TabKind::Mentions < TabKind::Feed && TabKind::Feed < TabKind::Whispers);
+        assert!(TabKind::Feed < TabKind::Mentions && TabKind::Mentions < TabKind::Whispers);
         assert!(TabKind::Whispers < TabKind::ModLog);
         assert_eq!(TabKind::parse("ModLog"), Some(TabKind::ModLog));
         assert!(!TabKind::Channel.is_special());

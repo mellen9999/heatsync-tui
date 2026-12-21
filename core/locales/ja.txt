@@ -99,7 +99,7 @@ draw.h_report=通報
 draw.h_star=スター
 draw.hint_channel=tab で emote/@ユーザー補完  ·  / でコマンド一覧  ·  文字はチャットへ送信
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  送り先を選ぶ
-draw.hint_feed=文字はフィードに投稿  ·  /op /re  ·  行で r を押すと返信
+draw.hint_feed=heatsync の全員の投稿  ·  入力して投稿  ·  /feed hot new mine  ·  r で返信
 draw.hint_mentions=コマンドのみ  ·  /join /w /dm  ·  esc、enter で元の場所へ
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  行で r を押すと返信
 draw.h_join=参加
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=ここにその人の行がありません · youtub
 copy.tmux_only=tmux の中だけにコピーしました · tmux のキーを押してから ] で貼り付け
 keys.marks=名前のあとの印 · {first} = アプリを開いてから初めての発言 · {ping} = あなたの名前を呼んだ発言
 tmux.focus_hint=tmux はこのウィンドウから離れたことを heatsync に伝えないので、離席ベルは鳴りません · ~/.tmux.conf に `set -g focus-events on` を足してください
+keys.feed=feed タブは heatsync の全員の投稿です · 入力して投稿、ログイン不要 · /feed hot|new|following|mine|#tag で表示を切り替え

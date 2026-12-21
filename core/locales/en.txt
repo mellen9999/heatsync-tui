@@ -99,7 +99,7 @@ draw.h_report=report
 draw.h_star=star
 draw.hint_channel=tab completes emotes/@users  ·  / lists the commands  ·  text goes to chat
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  pick where it goes
-draw.hint_feed=text posts to the feed  ·  /op /re  ·  r on a row replies
+draw.hint_feed=posts from everyone on heatsync  ·  type to post  ·  /feed hot new mine  ·  r replies
 draw.hint_mentions=commands only  ·  /join /w /dm  ·  esc, enter jumps to the source
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r on a row replies
 draw.h_join=join
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=no line of theirs here · youtube moderates a person
 copy.tmux_only=copied inside tmux only · paste it with your tmux key, then ]
 keys.marks=the mark after a name · {first} = their first line since you opened the app · {ping} = a line that said your name
 tmux.focus_hint=tmux does not tell heatsync when you leave this window, so the away bell stays quiet · add `set -g focus-events on` to ~/.tmux.conf
+keys.feed=the feed tab is posts from everyone on heatsync · type to post, no login needed · /feed hot|new|following|mine|#tag changes the view

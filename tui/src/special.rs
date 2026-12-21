@@ -1418,10 +1418,57 @@ pub(crate) mod tests {
         add(&mut a, TabKind::Feed);
         assert_eq!(
             kinds(&a)[..3],
-            [TabKind::Mentions, TabKind::Feed, TabKind::Whispers]
+            [TabKind::Feed, TabKind::Mentions, TabKind::Whispers]
         );
         assert_eq!(a.channels[a.focus].name, "xqc");
         assert_eq!(a.emotes.len(), a.channels.len(), "emote sets stay aligned");
+    }
+
+    // the row reads `feed  whispers  tab1  tab2`: the feed is the leftmost tab, whichever opened first
+    #[test]
+    fn the_feed_pins_first_left_of_whispers_and_the_channels() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        add(&mut a, TabKind::Feed);
+        assert_eq!(
+            kinds(&a),
+            vec![
+                TabKind::Feed,
+                TabKind::Whispers,
+                TabKind::Channel,
+                TabKind::Channel
+            ]
+        );
+        assert_eq!(a.channels[2].name, "xqc");
+        // and the saved set restores into the same row
+        let mut b = app();
+        restore(&mut b, &[TabKind::Feed, TabKind::Whispers]);
+        assert_eq!(kinds(&b)[..2], [TabKind::Feed, TabKind::Whispers]);
+    }
+
+    // `x` on the feed is the person's word: the save says so and the next start does not bring it back
+    #[test]
+    fn a_closed_feed_stays_closed_through_the_save_and_the_next_start() {
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let mut a = app();
+        let mut cfg = crate::config::parse("");
+        cfg.seed_feed();
+        restore(&mut a, &cfg.special);
+        a.focus = find(&a, TabKind::Feed).expect("the feed is open");
+        assert!(crate::persisted(&a).special.contains(&TabKind::Feed));
+        crate::input::handle_key(
+            &mut a,
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE),
+        );
+        assert!(find(&a, TabKind::Feed).is_none(), "x closed it");
+        let saved = crate::persisted(&a);
+        assert!(saved.special.is_empty() && saved.feed_seeded);
+        let mut next = crate::config::parse(&crate::config::render(&saved));
+        next.seed_feed();
+        assert!(!next.special.contains(&TabKind::Feed));
+        let mut b = app();
+        restore(&mut b, &next.special);
+        assert!(find(&b, TabKind::Feed).is_none());
     }
 
     #[test]

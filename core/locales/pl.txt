@@ -99,7 +99,7 @@ draw.h_report=zgłoś
 draw.h_star=gwiazdka
 draw.hint_channel=tab uzupełnia emotki/@użytkowników  ·  / wypisuje polecenia  ·  tekst idzie na czat
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  wybierz, dokąd idzie
-draw.hint_feed=tekst idzie do feedu  ·  /op /re  ·  r na wierszu odpowiada
+draw.hint_feed=wpisy wszystkich na heatsync  ·  pisz, aby opublikować  ·  /feed hot new mine  ·  r odpowiada
 draw.hint_mentions=tylko komendy  ·  /join /w /dm  ·  esc, enter skacze do źródła
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r na wierszu odpowiada
 draw.h_join=dołącz
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=nie ma tu żadnej jego linii · youtube moderuje oso
 copy.tmux_only=skopiowano tylko w tmuxie · wklej klawiszem tmuxa, a potem ]
 keys.marks=znak po nazwie · {first} = ich pierwsza linia od otwarcia aplikacji · {ping} = linia, która wspomniała twoje imię
 tmux.focus_hint=tmux nie mówi heatsyncowi, że opuszczasz to okno, więc dzwonek nieobecności milczy · dodaj `set -g focus-events on` do ~/.tmux.conf
+keys.feed=karta feed to wpisy wszystkich na heatsync · pisz, aby opublikować, bez logowania · /feed hot|new|following|mine|#tag zmienia widok

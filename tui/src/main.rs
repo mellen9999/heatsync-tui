@@ -407,7 +407,11 @@ fn chat(args: &[String]) -> io::Result<()> {
         eprintln!("{}", trf("open.bad", &[("name", bad)]));
         std::process::exit(2);
     }
-    let cfg = config::load();
+    let mut cfg = config::load();
+    // the feed is a tab from the first run, as it is in the site's navbar; the demo keeps its own set
+    if !mock_mode {
+        cfg.seed_feed();
+    }
     // the demo reads the saved settings above and then lives in a throwaway folder: nothing it does
     // (history, mutes, logins) can reach the real files
     let mock_dir = mock_mode.then(|| {
@@ -1031,6 +1035,8 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         personal_emotes: app.personal.on(),
         channels,
         special,
+        // the feed was opened once for this install (config::seed_feed): an `x` on it stays closed
+        feed_seeded: true,
         blocks: heatsync_core::block::list(),
         lang: config::lang_setting(),
         pinned: Vec::new(),

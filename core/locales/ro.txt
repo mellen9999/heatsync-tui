@@ -99,7 +99,7 @@ draw.h_report=raportează
 draw.h_star=stea
 draw.hint_channel=tab completează emote/@utilizatori  ·  / listează comenzile  ·  textul merge în chat
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  alege unde merge
-draw.hint_feed=textul se postează în feed  ·  /op /re  ·  r pe un rând răspunde
+draw.hint_feed=postările tuturor pe heatsync  ·  scrie ca să postezi  ·  /feed hot new mine  ·  r răspunde
 draw.hint_mentions=doar comenzi  ·  /join /w /dm  ·  esc, enter sare la sursă
 draw.hint_whispers=/w <utilizator> <mesaj>  ·  /dm <utilizator> <mesaj>  ·  r pe un rând răspunde
 draw.h_join=intră
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=niciun rând de-al lor aici · youtube moderează o 
 copy.tmux_only=copiat doar în tmux · lipește cu tasta ta tmux, apoi ]
 keys.marks=semnul de după un nume · {first} = prima lor linie de când ai deschis aplicația · {ping} = o linie care ți-a spus numele
 tmux.focus_hint=tmux nu îi spune lui heatsync când părăsești această fereastră, așa că clopoțelul de absență tace · adaugă `set -g focus-events on` în ~/.tmux.conf
+keys.feed=fila feed are postările tuturor pe heatsync · scrie ca să postezi, fără autentificare · /feed hot|new|following|mine|#tag schimbă vederea

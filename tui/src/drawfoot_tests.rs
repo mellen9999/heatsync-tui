@@ -816,3 +816,44 @@ fn a_kick_tab_reads_k_in_the_tab_bar_never_kk() {
     assert!(r.contains(" slug·K "), "{r:?}");
     assert!(!r.contains("kk"), "{r:?}");
 }
+
+fn signed_out_live() -> App {
+    let mut a = app();
+    a.feed = Feed::Live {
+        rx: std::sync::mpsc::channel().1,
+        start: std::time::Instant::now(),
+        connected: true,
+    };
+    a.hs = None;
+    a.mode = InputMode::Insert;
+    a
+}
+
+// the site takes a feed post with no account, so the composer says what the feed is, not "read-only"
+#[test]
+fn signed_out_the_feed_composer_invites_a_post_and_never_says_read_only() {
+    let mut a = signed_out_live();
+    a.focus = crate::special::add(&mut a, TabKind::Feed);
+    let r = row(&a, 200);
+    assert!(!r.contains(tr("draw.readonly")), "{r:?}");
+    assert!(r.contains(tr("draw.hint_feed")), "{r:?}");
+}
+
+// whispers are twitch's: they stay closed to someone with no login
+#[test]
+fn signed_out_whispers_stay_read_only() {
+    let mut a = signed_out_live();
+    a.focus = crate::special::add(&mut a, TabKind::Whispers);
+    let r = row(&a, 200);
+    assert!(r.contains(tr("draw.readonly")), "{r:?}");
+}
+
+#[test]
+fn the_feed_hint_says_what_the_feed_is_and_how_to_change_the_view() {
+    let h = tr("draw.hint_feed");
+    assert!(
+        h.contains("everyone on heatsync") && h.contains("type to post"),
+        "{h}"
+    );
+    assert!(h.contains("/feed hot"), "{h}");
+}

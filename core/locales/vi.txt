@@ -99,7 +99,7 @@ draw.h_report=báo cáo
 draw.h_star=sao
 draw.hint_channel=tab tự điền emotes/@users  ·  / liệt kê các lệnh  ·  văn bản gửi vào chat
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  chọn nơi gửi
-draw.hint_feed=văn bản đăng lên feed  ·  /op /re  ·  r trên một dòng để trả lời
+draw.hint_feed=bài đăng của mọi người trên heatsync  ·  gõ để đăng  ·  /feed hot new mine  ·  r trả lời
 draw.hint_mentions=chỉ lệnh  ·  /join /w /dm  ·  esc, enter nhảy tới nguồn
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r trên một dòng để trả lời
 draw.h_join=vào
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=không có dòng nào của họ ở đây · youtub
 copy.tmux_only=chỉ sao chép trong tmux · dán bằng phím tmux của bạn, rồi ]
 keys.marks=dấu sau một cái tên · {first} = dòng đầu tiên của họ từ khi bạn mở ứng dụng · {ping} = dòng có nhắc tên bạn
 tmux.focus_hint=tmux không báo cho heatsync khi bạn rời cửa sổ này, nên chuông khi vắng mặt im lặng · thêm `set -g focus-events on` vào ~/.tmux.conf
+keys.feed=tab feed là bài đăng của mọi người trên heatsync · gõ để đăng, không cần đăng nhập · /feed hot|new|following|mine|#tag đổi chế độ xem

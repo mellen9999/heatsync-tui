@@ -233,7 +233,7 @@ draw.h_timeout	97f68388	9fe52adc
 draw.h_whisper	ee925bed	65d66a88
 draw.h_yank	7436a488	67dd2725
 draw.hint_channel	d53b9f25	80006d99
-draw.hint_feed	3e85b0e1	48406c35
+draw.hint_feed	24f639a8	d00f7623
 draw.hint_mentions	9ec141bf	462d1ede
 draw.hint_merged	d4a37048	65b39f16
 draw.hint_modlog	b4dcaef8	5ab92d50
@@ -594,6 +594,7 @@ keys.dmdelete	d3e1f8c8	06101e4a
 keys.edge	c55d9f2f	1f67ce74
 keys.emote_menu	ed320e17	d5caff57
 keys.enter	ab534480	8f31e448
+keys.feed	9b675cc5	fca638c9
 keys.feedact	7754bddf	444c79b1
 keys.feedown	86dbc831	37d7cae4
 keys.feedquote	c157d539	513f9d72

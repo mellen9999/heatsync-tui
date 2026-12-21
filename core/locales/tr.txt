@@ -99,7 +99,7 @@ draw.h_report=bildir
 draw.h_star=yıldız
 draw.hint_channel=tab emote/@kullanıcı tamamlar  ·  / komutları listeler  ·  yazı sohbete gider
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  nereye gideceğini seç
-draw.hint_feed=yazı akışa gönderilir  ·  /op /re  ·  satırda r yanıtlar
+draw.hint_feed=heatsync'teki herkesin gönderileri  ·  yazarak paylaş  ·  /feed hot new mine  ·  r yanıtlar
 draw.hint_mentions=yalnız komutlar  ·  /join /w /dm  ·  esc, enter kaynağa gider
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  satırda r yanıtlar
 draw.h_join=katıl
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=burada onun satırı yok · youtube birini yazdığ�
 copy.tmux_only=yalnızca tmux içine kopyalandı · tmux tuşuna basıp ardından ] ile yapıştır
 keys.marks=addan sonraki işaret · {first} = uygulamayı açtığından beri onların ilk satırı · {ping} = adını söyleyen bir satır
 tmux.focus_hint=tmux, bu pencereden ayrıldığını heatsync'e söylemez, bu yüzden uzakta zili sessiz kalır · ~/.tmux.conf dosyasına `set -g focus-events on` ekle
+keys.feed=feed sekmesi heatsync'teki herkesin gönderileridir · yazarak paylaş, giriş gerekmez · /feed hot|new|following|mine|#tag görünümü değiştirir

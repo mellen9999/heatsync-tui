@@ -99,7 +99,7 @@ draw.h_report=रिपोर्ट
 draw.h_star=स्टार
 draw.hint_channel=tab से emotes/@users पूरे होते हैं  ·  / कमांड की सूची दिखाता है  ·  टेक्स्ट चैट में जाता है
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  चुनो कहाँ जाए
-draw.hint_feed=टेक्स्ट feed में पोस्ट होता है  ·  /op /re  ·  row पर r से reply
+draw.hint_feed=heatsync पर सबकी पोस्ट  ·  पोस्ट करने के लिए लिखें  ·  /feed hot new mine  ·  r जवाब देता है
 draw.hint_mentions=सिर्फ़ commands  ·  /join /w /dm  ·  esc, enter से सोर्स पर जाओ
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  row पर r से reply
 draw.h_join=जुड़ो
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=यहाँ उनकी कोई पंक्त�
 copy.tmux_only=सिर्फ़ tmux के अंदर कॉपी हुआ · अपनी tmux कुंजी दबाकर फिर ] से पेस्ट करो
 keys.marks=नाम के बाद का निशान · {first} = ऐप खोलने के बाद उनकी पहली लाइन · {ping} = वह लाइन जिसमें तुम्हारा नाम लिया गया
 tmux.focus_hint=tmux heatsync को नहीं बताता कि तुमने यह विंडो छोड़ दी, इसलिए अनुपस्थिति की घंटी चुप रहती है · ~/.tmux.conf में `set -g focus-events on` जोड़ो
+keys.feed=feed टैब में heatsync पर सबकी पोस्ट हैं · पोस्ट करने के लिए लिखें, लॉगिन ज़रूरी नहीं · /feed hot|new|following|mine|#tag दृश्य बदलता है

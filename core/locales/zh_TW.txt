@@ -99,7 +99,7 @@ draw.h_report=檢舉
 draw.h_star=星號
 draw.hint_channel=tab 補全 emote/@使用者  ·  / 列出指令  ·  文字會傳送到聊天室
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  選擇送往哪裡
-draw.hint_feed=文字發佈到動態  ·  /op /re  ·  在某列按 r 回覆
+draw.hint_feed=heatsync 上所有人的貼文  ·  輸入即可發文  ·  /feed hot new mine  ·  r 回覆
 draw.hint_mentions=僅限指令  ·  /join /w /dm  ·  esc，enter 跳到來源
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  在某列按 r 回覆
 draw.h_join=加入
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=這裡沒有對方的訊息 · youtube 依據對方�
 copy.tmux_only=只複製到了 tmux 裡面 · 按你的 tmux 鍵再按 ] 貼上
 keys.marks=名字後面的標記 · {first} = 開啟應用後他們的第一行 · {ping} = 提到你名字的一行
 tmux.focus_hint=tmux 不會告訴 heatsync 你離開了這個視窗，所以離開提醒鈴不會響 · 把 `set -g focus-events on` 加到 ~/.tmux.conf
+keys.feed=feed 分頁是 heatsync 上所有人的貼文 · 輸入即可發文，無需登入 · /feed hot|new|following|mine|#tag 切換檢視

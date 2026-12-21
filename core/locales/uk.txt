@@ -99,7 +99,7 @@ draw.h_report=скарга
 draw.h_star=зірка
 draw.hint_channel=tab доповнює емоути/@users  ·  / показує команди  ·  текст іде в чат
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  обери, куди піде
-draw.hint_feed=текст публікується у стрічку  ·  /op /re  ·  r на рядку відповідає
+draw.hint_feed=дописи всіх на heatsync  ·  пиши, щоб опублікувати  ·  /feed hot new mine  ·  r відповідає
 draw.hint_mentions=лише команди  ·  /join /w /dm  ·  esc, enter переходить до джерела
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r на рядку відповідає
 draw.h_join=увійти
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=тут немає його рядка · youtube м�
 copy.tmux_only=скопійовано лише всередині tmux · встав клавішею tmux, потім ]
 keys.marks=знак після імені · {first} = його перший рядок відтоді, як ти відкрив застосунок · {ping} = рядок, де назвали твоє ім'я
 tmux.focus_hint=tmux не каже heatsync, що ти пішов із цього вікна, тому дзвінок відсутності мовчить · додай `set -g focus-events on` у ~/.tmux.conf
+keys.feed=вкладка feed показує дописи всіх на heatsync · пиши, щоб опублікувати, вхід не потрібен · /feed hot|new|following|mine|#tag змінює вигляд

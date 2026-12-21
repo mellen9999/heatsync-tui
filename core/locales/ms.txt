@@ -99,7 +99,7 @@ draw.h_report=lapor
 draw.h_star=bintang
 draw.hint_channel=tab lengkapkan emote/@pengguna  ·  / menyenaraikan arahan  ·  teks dihantar ke sembang
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  pilih ke mana ia dihantar
-draw.hint_feed=teks dihantar ke suapan  ·  /op /re  ·  r pada baris untuk balas
+draw.hint_feed=siaran semua orang di heatsync  ·  taip untuk menyiarkan  ·  /feed hot new mine  ·  r membalas
 draw.hint_mentions=arahan sahaja  ·  /join /w /dm  ·  esc, enter lompat ke sumber
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r pada baris untuk balas
 draw.h_join=sertai
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=tiada baris mereka di sini · youtube menyederhana s
 copy.tmux_only=disalin dalam tmux sahaja · tampal dengan kekunci tmux anda, kemudian ]
 keys.marks=tanda selepas nama · {first} = baris pertama mereka sejak anda membuka aplikasi · {ping} = baris yang menyebut nama anda
 tmux.focus_hint=tmux tidak memberitahu heatsync apabila anda meninggalkan tetingkap ini, jadi loceng ketiadaan senyap · tambah `set -g focus-events on` ke ~/.tmux.conf
+keys.feed=tab feed ialah siaran semua orang di heatsync · taip untuk menyiarkan, tanpa log masuk · /feed hot|new|following|mine|#tag menukar paparan

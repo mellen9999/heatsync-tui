@@ -99,7 +99,7 @@ draw.h_report=αναφορά
 draw.h_star=αστέρι
 draw.hint_channel=tab συμπληρώνει emotes/@χρήστες  ·  / εμφανίζει τις εντολές  ·  το κείμενο πάει στη συνομιλία
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  διάλεξε πού πηγαίνει
-draw.hint_feed=το κείμενο δημοσιεύεται στο feed  ·  /op /re  ·  r σε γραμμή απαντά
+draw.hint_feed=δημοσιεύσεις όλων στο heatsync  ·  γράψε για να δημοσιεύσεις  ·  /feed hot new mine  ·  r απαντά
 draw.hint_mentions=μόνο εντολές  ·  /join /w /dm  ·  esc, enter πάει στην πηγή
 draw.hint_whispers=/w <χρήστης> <μήνυμα>  ·  /dm <χρήστης> <μήνυμα>  ·  r σε γραμμή απαντά
 draw.h_join=είσοδος
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=δεν υπάρχει γραμμή του εδώ · 
 copy.tmux_only=αντιγράφηκε μόνο μέσα στο tmux · επικόλλησέ το με το πλήκτρο του tmux και μετά ]
 keys.marks=το σημάδι μετά από ένα όνομα · {first} = η πρώτη τους γραμμή από τότε που άνοιξες την εφαρμογή · {ping} = μια γραμμή που είπε το όνομά σου
 tmux.focus_hint=το tmux δεν λέει στο heatsync πότε φεύγεις από αυτό το παράθυρο, οπότε το κουδούνι απουσίας μένει σιωπηλό · πρόσθεσε `set -g focus-events on` στο ~/.tmux.conf
+keys.feed=η καρτέλα feed έχει δημοσιεύσεις όλων στο heatsync · γράψε για να δημοσιεύσεις, χωρίς σύνδεση · /feed hot|new|following|mine|#tag αλλάζει την προβολή

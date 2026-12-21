@@ -378,11 +378,12 @@ fn the_screen_lists_every_key_the_config_file_understands() {
         }
     }
     assert!(keys.len() >= 20, "the scan sees the reader: {keys:?}");
-    // saved state, not settings: the open tabs, the open virtual tabs, blocked emotes; lists with a
+    // saved state, not settings: the open tabs, the open virtual tabs, the mark that the feed was opened once, blocked emotes; lists with a
     // command of their own (`/banreason`)
     let state = [
         "channels",
         "special",
+        "feed_seeded",
         "block",
         "hidden_paints",
         "ban_reasons",

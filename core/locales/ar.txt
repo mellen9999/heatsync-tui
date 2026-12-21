@@ -99,7 +99,7 @@ draw.h_report=أبلِغ
 draw.h_star=نجمة
 draw.hint_channel=tab يكمل emotes/@users  ·  / يعرض الأوامر  ·  النص يذهب إلى الدردشة
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  اختر وجهة الرسالة
-draw.hint_feed=النص يُنشر في الخلاصة  ·  /op /re  ·  r على سطر للرد
+draw.hint_feed=منشورات الجميع على heatsync  ·  اكتب لتنشر  ·  /feed hot new mine  ·  r للرد
 draw.hint_mentions=أوامر فقط  ·  /join /w /dm  ·  esc، وenter يذهب إلى المصدر
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r على سطر للرد
 draw.h_join=انضمام
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=لا يوجد سطر له هنا · يوتيوب ي�
 copy.tmux_only=نُسخ داخل tmux فقط · الصقه بمفتاح tmux ثم ]
 keys.marks=العلامة بعد الاسم · {first} = أول سطر لهم منذ فتحت التطبيق · {ping} = سطر ذكر اسمك
 tmux.focus_hint=tmux لا يخبر heatsync عندما تغادر هذه النافذة، فيبقى جرس الغياب صامتًا · أضف `set -g focus-events on` إلى ~/.tmux.conf
+keys.feed=تبويب feed فيه منشورات الجميع على heatsync · اكتب لتنشر، دون حاجة إلى تسجيل دخول · /feed hot|new|following|mine|#tag يغيّر العرض

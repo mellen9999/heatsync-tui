@@ -99,7 +99,7 @@ draw.h_report=nahlásiť
 draw.h_star=hviezdička
 draw.hint_channel=tab doplní emotes/@používateľov  ·  / vypíše príkazy  ·  text ide do chatu
 draw.hint_merged=ctrl+n  ·  alt+t alt+k alt+y  ·  vyber, kam to pôjde
-draw.hint_feed=text sa pošle do feedu  ·  /op /re  ·  r na riadku odpovie
+draw.hint_feed=príspevky všetkých na heatsyncu  ·  píš a pridáš príspevok  ·  /feed hot new mine  ·  r odpovie
 draw.hint_mentions=iba príkazy  ·  /join /w /dm  ·  esc, enter skočí na zdroj
 draw.hint_whispers=/w <user> <msg>  ·  /dm <user> <msg>  ·  r na riadku odpovie
 draw.h_join=pripojiť
@@ -1286,3 +1286,4 @@ input.status_mod_yt_no_line=nevidím tu jeho riadok · youtube moderuje človeka
 copy.tmux_only=skopírované len v tmuxe · vlož klávesom tmuxu a potom ]
 keys.marks=značka za menom · {first} = ich prvý riadok od otvorenia aplikácie · {ping} = riadok, ktorý povedal tvoje meno
 tmux.focus_hint=tmux nehovorí heatsyncu, že si opustil toto okno, takže zvonček neprítomnosti mlčí · pridaj `set -g focus-events on` do ~/.tmux.conf
+keys.feed=karta feed sú príspevky všetkých na heatsyncu · píš a pridáš príspevok, prihlásenie netreba · /feed hot|new|following|mine|#tag zmení pohľad
