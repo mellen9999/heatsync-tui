@@ -37,7 +37,7 @@ pub(crate) fn emote_mode(app: &App) -> EmoteMode<'_> {
 }
 
 /// the frame's pictures, counted only inside tmux, which keeps them itself (see picbudget.rs).
-fn budget(mode: EmoteMode) -> Budget {
+pub(crate) fn budget(mode: EmoteMode) -> Budget {
     Budget::new(match mode {
         EmoteMode::Term(s) => s.picture_cap(),
         _ => None,
@@ -1549,13 +1549,35 @@ pub(crate) fn draw_footer(
             let over =
                 heatsync_core::sendto::over_at(&app.line.text(), &legs).unwrap_or(chars.len());
             let draw = |r: std::ops::Range<usize>| runs(&chars, r, over, body);
-            spans.extend(crate::boxpics::split(0..at.min(chars.len()), pics, draw));
-            cursor_at = Some(spans.len());
-            if at < chars.len() {
-                spans.push(Span::styled(chars[at].to_string(), block));
-                spans.extend(crate::boxpics::split(at + 1..chars.len(), pics, draw));
+            // normal mode on an emote: the picture is the cursor (framed), or, with no picture drawn, its words
+            let on_pic = (app.line.mode() == edit::Mode::Normal)
+                .then(|| pics.iter().find(|p| p.lo <= at && at < p.hi))
+                .flatten();
+            let on_words = (app.line.mode() == edit::Mode::Normal && on_pic.is_none())
+                .then(|| crate::boxpics::emote_words(app, at))
+                .flatten();
+            if let Some(p) = on_pic {
+                spans.extend(crate::boxpics::split(0..p.lo, pics, draw));
+                cursor_at = Some(spans.len());
+                spans.push(crate::boxpics::lit_cells(p));
+                spans.extend(crate::boxpics::split(p.hi..chars.len(), pics, draw));
+            } else if let Some(r) = on_words {
+                spans.extend(crate::boxpics::split(0..r.start, pics, draw));
+                cursor_at = Some(spans.len());
+                spans.push(Span::styled(
+                    chars[r.clone()].iter().collect::<String>(),
+                    block,
+                ));
+                spans.extend(crate::boxpics::split(r.end..chars.len(), pics, draw));
             } else {
-                spans.push(Span::styled(" ", block));
+                spans.extend(crate::boxpics::split(0..at.min(chars.len()), pics, draw));
+                cursor_at = Some(spans.len());
+                if at < chars.len() {
+                    spans.push(Span::styled(chars[at].to_string(), block));
+                    spans.extend(crate::boxpics::split(at + 1..chars.len(), pics, draw));
+                } else {
+                    spans.push(Span::styled(" ", block));
+                }
             }
             if !app.line.pending().is_empty() {
                 spans.push(Span::styled(
@@ -1622,7 +1644,7 @@ pub(crate) fn draw_footer(
         }
         // the draft's pictures where their words stand; on the console an emoji is its picture too
         let mode = emote_mode(app);
-        let (spans, mut places) = crate::boxpics::place(spans, pics, area.width);
+        let (spans, mut places, lit) = crate::boxpics::place(spans, pics, area.width);
         let spans = if let EmoteMode::Fb(fb) = mode {
             let (spans, emoji) = crate::boxemoji::lay(spans, fb, palette::SEL, area.width);
             places.extend(emoji);
@@ -1644,6 +1666,10 @@ pub(crate) fn draw_footer(
                 &places,
                 area.height,
             );
+        }
+        // the emote the vi cursor is on wears a frame
+        if let Some(lit) = lit {
+            crate::boxpics::frame(f.buffer_mut(), area, lit);
         }
         return;
     }

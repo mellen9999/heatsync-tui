@@ -1,6 +1,8 @@
 //! an emote in the draft the box draws as a picture is one position: motions step over it whole, edits take
 //! it whole (its overlays with it, and the one space that parted it), the cursor never rests inside it.
 
+#![allow(clippy::single_range_in_vec_init)]
+
 use super::*;
 
 fn key(c: char) -> KeyEvent {
@@ -169,7 +171,7 @@ fn backspace_in_insert_removes_the_unit_and_only_the_unit() {
     run(&mut l, "<bs>");
     assert_eq!(l.text(), "Kappa");
     // (the face reads the pictures again before every key)
-    l.set_units(vec![0..5]);
+    l.set_units([0..5]);
     run(&mut l, "<bs>");
     assert_eq!(l.text(), "");
     // one undo step
@@ -217,7 +219,11 @@ fn word_motions_treat_the_stack_as_one_word() {
     assert_eq!(l.cursor(), 0);
     let mut l = normal("a Kappa notL b", &[STACK]);
     run(&mut l, "e");
-    assert_eq!(l.cursor(), 2, "its end is the stack's end: the unit is one position");
+    assert_eq!(
+        l.cursor(),
+        2,
+        "its end is the stack's end: the unit is one position"
+    );
     run(&mut l, "e");
     assert_eq!(l.cursor(), 13);
 }

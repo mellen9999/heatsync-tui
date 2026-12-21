@@ -5,19 +5,27 @@
 //! tall, its text on the bottom row and the picture across the block; with none it is one row, as ever.
 //!
 //! the draft is never changed, only how the row shows it. a picture takes the cells of its words'
-//! footprint; the word under the cursor is shown as typed (an edit has to see what it edits), and a
-//! picture not built yet shows its words, so nothing is ever hidden that is not drawn.
+//! footprint; a word being typed in (the caret inside it) is shown as typed, and a picture not built yet
+//! shows its words, so nothing is ever hidden that is not drawn.
+//!
+//! a drawn picture is also ONE POSITION of the vi box: `units` hands the editor the very ranges drawn, so
+//! a motion, a delete and the highlight cannot disagree about where an emote is. in normal mode the cursor
+//! sits on the picture and it is framed by two bars (`frame`); an emote that is only words is lit as words.
 
 use crate::app::{App, InputMode};
 use crate::layout::{EmoteMode, Place};
 use crate::picbudget::Budget;
 use heatsync_core::edit;
 use heatsync_core::emote::{stack_ranges, EmoteSet};
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
 use ratatui::text::Span;
 use unicode_width::UnicodeWidthStr;
 
 /// one cell a picture stands on in the row's text while the row is cut to the screen: private-use, one column.
 const HELD: char = '\u{e000}';
+/// the same cell of the picture the normal-mode cursor is on: `place` tells the footer which one to frame.
+const HELD_LIT: char = '\u{e001}';
 
 /// a stack of the draft that is drawn: the draft's chars `lo..hi` give way to `w` cells of `key`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,7 +53,9 @@ pub(crate) fn pictures(app: &App, mode: EmoteMode, budget: &mut Budget) -> Vec<B
         return Vec::new();
     }
     let at = app.line.cursor();
-    let normal = app.line.mode() == edit::Mode::Normal;
+    // typing inside a word: it is what is being edited, so it shows as typed. in normal mode a picture is
+    // a position of its own and stays drawn (the cursor on it is framed).
+    let typing = app.line.mode() == edit::Mode::Insert;
     let chars = |bytes: usize| text[..bytes].chars().count();
     let set: &EmoteSet = &app.emotes[app.focus];
     let pics: Vec<BoxPic> = stack_ranges(&text, set, &refs(app, &text))
@@ -54,12 +64,7 @@ pub(crate) fn pictures(app: &App, mode: EmoteMode, budget: &mut Budget) -> Vec<B
             let key = stack.key();
             let w = mode.cells(&key)?;
             let (lo, hi) = (chars(r.start), chars(r.end));
-            // the cursor in the words (the block on one, or between two): they show as typed
-            let inside = if normal {
-                (lo..hi).contains(&at)
-            } else {
-                lo < at && at < hi
-            };
+            let inside = typing && lo < at && at < hi;
             (!inside).then_some(BoxPic { lo, hi, key, w })
         })
         .collect();
@@ -67,6 +72,65 @@ pub(crate) fn pictures(app: &App, mode: EmoteMode, budget: &mut Budget) -> Vec<B
         return Vec::new();
     }
     pics
+}
+
+/// the pictures as the vi box's positions: the draft's char ranges the box draws now, handed to the editor
+/// before each key (they are the ones `pictures` returns, so what a key moves over is what is on screen).
+pub(crate) fn units(app: &App) -> Vec<std::ops::Range<usize>> {
+    let mode = crate::draw::emote_mode(app);
+    let mut budget = crate::draw::budget(mode);
+    pictures(app, mode, &mut budget)
+        .iter()
+        .map(|p| p.lo..p.hi)
+        .collect()
+}
+
+/// read the pictures again into the box's editor: run before every key, so a move or an edit sees the
+/// emotes as they are drawn this instant (a picture that finished loading, a word that stopped being one).
+pub(crate) fn sync(app: &mut App) {
+    let units = units(app);
+    app.line.set_units(units);
+}
+
+/// the chars of the emote (its words and its overlays) the normal-mode cursor is on, drawn as a picture or
+/// not: the words to light when there is no picture to frame.
+pub(crate) fn emote_words(app: &App, at: usize) -> Option<std::ops::Range<usize>> {
+    if app.channels.is_empty() {
+        return None;
+    }
+    let text = app.line.text();
+    let set: &EmoteSet = &app.emotes[app.focus];
+    let chars = |bytes: usize| text[..bytes].chars().count();
+    stack_ranges(&text, set, &refs(app, &text))
+        .into_iter()
+        .map(|(r, _)| chars(r.start)..chars(r.end))
+        .find(|r| r.contains(&at))
+}
+
+/// the cells of the picture the cursor is on, held like any picture's but told apart for `place`.
+pub(crate) fn lit_cells(p: &BoxPic) -> Span<'static> {
+    Span::raw(HELD_LIT.to_string().repeat(usize::from(p.w)))
+}
+
+/// the frame of the picture the cursor is on: its block's left and right neighbours, on every row of the
+/// box, in reverse video (the cursor block's own look). cells beside it, not under it, so a picture that
+/// covers its whole block (sixel, kitty, the console's pixels) is still framed on every tier.
+pub(crate) fn frame(buf: &mut Buffer, area: Rect, (col, w): (u16, u16)) {
+    let x = area.x + col;
+    for side in [x.checked_sub(1).filter(|_| col > 0), Some(x + w)] {
+        let Some(x) = side.filter(|x| *x < area.right()) else {
+            continue;
+        };
+        buf.set_style(
+            Rect {
+                x,
+                y: area.y,
+                width: 1,
+                height: area.height,
+            },
+            crate::palette::SEL,
+        );
+    }
 }
 
 /// the draft's chars `range` as spans: `text` is how a run of them is drawn, `pic` the stand-in for a picture's cells.
@@ -91,14 +155,17 @@ pub(crate) fn split<'a>(
 
 /// the row's spans, cut to the screen, with each picture's held cells made blank and placed. a picture the
 /// cut took a part of is blank and not placed (its cells are all there is of it), and so is one the width ends.
+///
+/// the third answer is the placed picture the cursor is on, if it was placed (it is also in the list), as
+/// (column, width).
 pub(crate) fn place(
     spans: Vec<Span<'static>>,
     pics: &[BoxPic],
     width: u16,
-) -> (Vec<Span<'static>>, Vec<Place>) {
-    let held = |c: char| c == HELD;
+) -> (Vec<Span<'static>>, Vec<Place>, Option<(u16, u16)>) {
+    let held = |c: char| c == HELD || c == HELD_LIT;
     // the runs of held cells, in order: the cut takes from the front, so they are the last pictures
-    let mut runs: Vec<(u16, u16)> = Vec::new(); // (col, len)
+    let mut runs: Vec<(u16, u16, bool)> = Vec::new(); // (col, len, lit)
     let mut col = 0u16;
     for sp in &spans {
         let mut run = false;
@@ -106,7 +173,7 @@ pub(crate) fn place(
             if held(c) {
                 match (run, runs.last_mut()) {
                     (true, Some(r)) => r.1 += 1,
-                    _ => runs.push((col, 1)),
+                    _ => runs.push((col, 1, c == HELD_LIT)),
                 }
             }
             run = held(c);
@@ -114,28 +181,35 @@ pub(crate) fn place(
         }
     }
     let first = pics.len().saturating_sub(runs.len());
+    let mut lit = None;
     let places: Vec<Place> = runs
         .iter()
         .zip(&pics[first..])
-        .filter(|((c, n), p)| *n == p.w && c + p.w <= width)
-        .map(|((c, _), p)| Place {
-            col: *c,
-            w: p.w,
-            key: p.key.clone(),
+        .filter(|((c, n, _), p)| *n == p.w && c + p.w <= width)
+        .map(|((c, _, on), p)| {
+            let at = Place {
+                col: *c,
+                w: p.w,
+                key: p.key.clone(),
+            };
+            if *on {
+                lit = Some((at.col, at.w));
+            }
+            at
         })
         .collect();
     let spans = spans
         .into_iter()
         .map(|sp| {
-            if sp.content.contains(HELD) {
-                let blank = sp.content.replace(HELD, " ");
+            if sp.content.contains([HELD, HELD_LIT]) {
+                let blank = sp.content.replace([HELD, HELD_LIT], " ");
                 Span::styled(blank, sp.style)
             } else {
                 sp
             }
         })
         .collect();
-    (spans, places)
+    (spans, places, lit)
 }
 
 /// cells of the row's spans (what `place` counts)

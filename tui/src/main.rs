@@ -35,6 +35,8 @@ mod boxemoji_tests;
 mod boxpics;
 #[cfg(test)]
 mod boxsource_tests;
+#[cfg(test)]
+mod boxvi_tests;
 mod chatlog;
 mod cheers;
 mod cli;

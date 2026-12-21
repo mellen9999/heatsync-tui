@@ -217,6 +217,8 @@ fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                 return Flow::Continue;
             };
             let before = app.line.text();
+            // the box's pictures are its editor's positions: read as drawn, before the key moves over them
+            crate::boxpics::sync(app);
             match app.line.key(ck) {
                 edit::Act::Continue => {
                     // a pick whose word left the box is over: the name typed again is a typed word

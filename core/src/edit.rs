@@ -273,7 +273,7 @@ impl Line {
     /// the stretches of the draft the box draws as one picture, as char ranges: each is one position (a
     /// motion steps over it whole, an edit takes it whole, the cursor never rests inside it in normal
     /// mode). the face gives them before each key, read off what it draws; an empty list is plain text.
-    pub fn set_units(&mut self, units: Vec<Range<usize>>) {
+    pub fn set_units(&mut self, units: impl IntoIterator<Item = Range<usize>>) {
         let len = self.text.len();
         let mut units: Vec<Range<usize>> = units
             .into_iter()
@@ -305,7 +305,10 @@ impl Line {
 
     /// the unit holding char `i`.
     fn unit_at(&self, i: usize) -> Option<Range<usize>> {
-        self.live().iter().find(|u| u.start <= i && i < u.end).cloned()
+        self.live()
+            .iter()
+            .find(|u| u.start <= i && i < u.end)
+            .cloned()
     }
 
     /// `n` positions forward from `i`: a unit is one, so a step from inside one leaves by its end.

@@ -18,21 +18,21 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::Terminal;
 
-const CW: usize = 8;
+pub(crate) const CW: usize = 8;
 const CH: usize = 16;
-const COLS: u16 = 60;
-const ROWS: u16 = 10;
+pub(crate) const COLS: u16 = 60;
+pub(crate) const ROWS: u16 = 10;
 /// the box is the last row of the screen
-const BOX: usize = ROWS as usize - 1;
+pub(crate) const BOX: usize = ROWS as usize - 1;
 
-struct Console {
-    dev: Arc<MemDev>,
-    fmt: Format,
-    app: App,
-    term: Terminal<TestBackend>,
+pub(crate) struct Console {
+    pub(crate) dev: Arc<MemDev>,
+    pub(crate) fmt: Format,
+    pub(crate) app: App,
+    pub(crate) term: Terminal<TestBackend>,
 }
 
-fn console(draft: &str) -> Console {
+pub(crate) fn console(draft: &str) -> Console {
     let fmt = Format {
         xres: usize::from(COLS) * CW,
         yres: usize::from(ROWS) * CH,
@@ -81,7 +81,7 @@ fn console(draft: &str) -> Console {
 }
 
 impl Console {
-    fn fb(&self) -> &FbEmotes {
+    pub(crate) fn fb(&self) -> &FbEmotes {
         self.app.fb.as_ref().unwrap()
     }
 
@@ -95,7 +95,7 @@ impl Console {
     }
 
     /// one frame of the main loop's console path: the real draw, the seal, the painter.
-    fn frame(&mut self) -> Buffer {
+    pub(crate) fn frame(&mut self) -> Buffer {
         let mut out = Buffer::empty(ratatui::layout::Rect::new(0, 0, COLS, ROWS));
         let fb = self.app.fb.as_mut().unwrap();
         fb.pump();
@@ -124,7 +124,7 @@ impl Console {
     }
 
     /// the cells with a picture's pixels in them, as (col, row).
-    fn lit_cells(&self) -> Vec<(usize, usize)> {
+    pub(crate) fn lit_cells(&self) -> Vec<(usize, usize)> {
         (0..usize::from(ROWS))
             .flat_map(|r| (0..usize::from(COLS)).map(move |c| (c, r)))
             .filter(|&(c, r)| self.lit(c, r))
@@ -132,7 +132,7 @@ impl Console {
     }
 }
 
-fn row(b: &Buffer, y: usize) -> String {
+pub(crate) fn row(b: &Buffer, y: usize) -> String {
     (0..COLS).map(|x| b[(x, y as u16)].symbol()).collect()
 }
 
@@ -200,7 +200,7 @@ fn the_emoji_under_the_cursor_stays_text() {
 
 /// the draft's first cell: the cell after the prompt's `❯ `, read off the drawn row so a wider or
 /// narrower prompt moves it, not these tests
-fn draft_col(shown: &ratatui::prelude::Buffer) -> usize {
+pub(crate) fn draft_col(shown: &ratatui::prelude::Buffer) -> usize {
     let text = row(shown, BOX);
     let at = text.chars().position(|ch| ch == '❯').expect("a prompt");
     at + 2
@@ -271,7 +271,7 @@ fn an_emote_in_the_draft_is_its_picture_where_its_word_stands_and_the_text_stays
 }
 
 #[test]
-fn the_word_under_the_cursor_is_shown_as_typed_so_an_edit_sees_what_it_edits() {
+fn the_word_being_typed_in_is_shown_as_typed_so_an_edit_sees_what_it_edits() {
     let mut c = console("hi hsFire bye");
     c.fb().test_ready(
         &c.fmt,
@@ -279,10 +279,9 @@ fn the_word_under_the_cursor_is_shown_as_typed_so_an_edit_sees_what_it_edits() {
         3,
         &RgbaImage::from_pixel(24, 32, Rgba([255, 0, 0, 255])),
     );
-    // normal mode, the block on the word's second letter
-    c.app.line.key(KeyEvent::bare(KeyCode::Esc));
-    for _ in 0..8 {
-        c.app.line.key(KeyEvent::bare(KeyCode::Char('h')));
+    // typing, the caret inside the word
+    for _ in 0..6 {
+        c.app.line.key(KeyEvent::bare(KeyCode::Left));
     }
     let shown = c.frame();
     assert!(
@@ -291,11 +290,10 @@ fn the_word_under_the_cursor_is_shown_as_typed_so_an_edit_sees_what_it_edits() {
         row(&shown, BOX)
     );
     assert!(c.lit_cells().is_empty());
-    // the cursor leaves it and the picture is back
-    for _ in 0..8 {
-        c.app.line.key(KeyEvent::bare(KeyCode::Char('l')));
+    // the caret leaves it and the picture is back
+    for _ in 0..6 {
+        c.app.line.key(KeyEvent::bare(KeyCode::Right));
     }
-    c.app.line.key(KeyEvent::bare(KeyCode::Char('$')));
     c.frame();
     assert_eq!(c.lit_cells().len(), 6);
 }
