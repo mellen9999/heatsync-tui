@@ -283,3 +283,47 @@ pub(super) fn encode(
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::{ImageFormat, Rgba};
+    use std::io::Cursor;
+
+    fn png(img: &RgbaImage) -> Vec<u8> {
+        let mut out = Cursor::new(Vec::new());
+        img.write_to(&mut out, ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    /// `Kappa fog0` is ONE picture: the overlay lies on the base, and where the overlay is see-through the
+    /// base shows (the same composite the chat rows and the message box both draw).
+    #[test]
+    fn an_overlay_lies_on_its_base_and_its_clear_pixels_show_it() {
+        let base = RgbaImage::from_pixel(32, 32, Rgba([255, 0, 0, 255]));
+        // the overlay: clear on the left half, solid blue on the right
+        let over = RgbaImage::from_fn(32, 32, |x, _| {
+            if x < 16 {
+                Rgba([0, 0, 0, 0])
+            } else {
+                Rgba([0, 0, 255, 255])
+            }
+        });
+        let layers = heatsync_core::emote::split_key("u/Kappa\nu/fog0");
+        let frames = composite_fetched(layers.into_iter().zip([png(&base), png(&over)]).collect())
+            .expect("a stack composites");
+        assert_eq!(frames.len(), 1, "one picture, not one per layer");
+        let img = &frames[0].0;
+        assert_eq!(img.dimensions(), (32, 32));
+        assert_eq!(
+            *img.get_pixel(4, 16),
+            Rgba([255, 0, 0, 255]),
+            "the base shows through"
+        );
+        assert_eq!(
+            *img.get_pixel(28, 16),
+            Rgba([0, 0, 255, 255]),
+            "the overlay is on top"
+        );
+    }
+}
