@@ -84,7 +84,10 @@ mod tests {
         ]});
         let r = rows(&v);
         assert_eq!(
-            r.iter().enumerate().map(|(i, t)| t.line(i + 1)).collect::<Vec<_>>(),
+            r.iter()
+                .enumerate()
+                .map(|(i, t)| t.line(i + 1))
+                .collect::<Vec<_>>(),
             [
                 " 1  Amy  1200°  ●twitch  ●kick",
                 " 2  bob  7  ●kick",

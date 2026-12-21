@@ -86,7 +86,12 @@ pub fn row(v: &Value, max: usize) -> Option<(String, String)> {
     let text = |k: &str| {
         m.get(k)
             .and_then(Value::as_str)
-            .map(|t| crate::sanitize::clean(t).split_whitespace().collect::<Vec<_>>().join(" "))
+            .map(|t| {
+                crate::sanitize::clean(t)
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
             .filter(|t| !t.is_empty())
     };
     let words = text("message")?;
@@ -168,7 +173,10 @@ mod tests {
         ] {
             assert_eq!(parse(no), None, "{no}");
         }
-        let long = format!("https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m={}", "a".repeat(MAX_ID + 1));
+        let long = format!(
+            "https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m={}",
+            "a".repeat(MAX_ID + 1)
+        );
         assert_eq!(parse(&long), None);
     }
 
@@ -191,13 +199,22 @@ mod tests {
         }});
         assert_eq!(
             row(&v, 120),
-            Some(("Bob: hello[31m there friend".into(), "#xqc · 2026-12-20".into()))
+            Some((
+                "Bob: hello[31m there friend".into(),
+                "#xqc · 2026-12-20".into()
+            ))
         );
         assert_eq!(row(&v, 6).unwrap().0, "Bob: h");
         // no display name: the login; no day or channel: what there is; no words or no name: no line
         let bare = json!({"message": {"username": "bob", "message": "hi", "timestamp": "soon"}});
         assert_eq!(row(&bare, 120), Some(("bob: hi".into(), String::new())));
-        assert_eq!(row(&json!({"message": {"username": "bob", "message": " "}}), 120), None);
+        assert_eq!(
+            row(
+                &json!({"message": {"username": "bob", "message": " "}}),
+                120
+            ),
+            None
+        );
         assert_eq!(row(&json!({"message": {"message": "hi"}}), 120), None);
         assert_eq!(row(&json!({}), 120), None);
     }

@@ -346,7 +346,9 @@ fn every_whisper_and_dm_is_marked_read_with_the_key_and_the_counts_are_said() {
     );
     // each thread is read up to now, the way a thread opened is
     let body = f.seen.lock().unwrap()[2].3.clone().unwrap();
-    assert!(body["last_read_at"].as_str().is_some_and(|t| t.ends_with('Z')));
+    assert!(body["last_read_at"]
+        .as_str()
+        .is_some_and(|t| t.ends_with('Z')));
 }
 
 #[test]

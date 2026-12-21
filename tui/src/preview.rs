@@ -356,7 +356,10 @@ mod tests {
             },
             |_| panic!("the resolver is not asked about a chat line"),
         );
-        assert_eq!(asked.into_inner(), ["/api/archive/message/twitch/xqc?id=a1"]);
+        assert_eq!(
+            asked.into_inner(),
+            ["/api/archive/message/twitch/xqc?id=a1"]
+        );
         let mut p = Previews::new(true);
         p.store(log.to_string(), got.unwrap());
         assert_eq!(
@@ -370,7 +373,11 @@ mod tests {
         assert_eq!(lookup(log, |_| Err(()), |_| panic!("no resolver")), Err(()));
         // a heatsync page that is not a line goes to the resolver, as every other link does
         let page = "https://heatsync.org/search/logs/twitch/xqc/2026-12-20";
-        let got = lookup(page, |_| panic!("no archive"), |_| Ok(Some(json!({"title": "a day"}))));
+        let got = lookup(
+            page,
+            |_| panic!("no archive"),
+            |_| Ok(Some(json!({"title": "a day"}))),
+        );
         assert_eq!(got.unwrap().map(|c| c.title), Some("a day".into()));
     }
 
