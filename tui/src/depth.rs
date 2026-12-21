@@ -153,7 +153,7 @@ mod tests {
                 if code.contains("Color::Rgb(")
                     && !matches!(
                         name.trim_end_matches(".rs"),
-                        "palette" | "layout" | "conpaint" | "depth" | "kittycells"
+                        "palette" | "layout" | "conpaint" | "slots" | "depth" | "kittycells"
                     )
                 {
                     seen.push(name);

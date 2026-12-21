@@ -2,7 +2,7 @@
 //! frame, settled the way main settles it, then held to the same law as the row tests (no cell its own
 //! backdrop, nothing left for the kernel to fold) in BOTH colour modes the console has.
 
-use super::tests::assert_settled;
+use super::tests::{assert_settled, TIERS};
 use super::*;
 use crate::app::{App, InputMode};
 use crate::input::handle_key;
@@ -30,11 +30,11 @@ fn say(a: &mut App, user: &str, text: &str) {
 }
 
 /// the frame as main hands it to the terminal: drawn, then settled.
-fn settled(a: &App) -> Buffer {
+fn settled(a: &App, tier: Tier) -> Buffer {
     let mut t = Terminal::new(TestBackend::new(100, 30)).unwrap();
     t.draw(|f| {
         crate::draw::ui(f, a);
-        settle(f.buffer_mut());
+        settle_in(f.buffer_mut(), tier);
     })
     .unwrap();
     t.backend().buffer().clone()
@@ -186,6 +186,8 @@ pub(crate) fn cases() -> Vec<(&'static str, App)> {
 #[test]
 fn every_row_kind_and_overlay_keeps_the_law_as_a_whole_frame() {
     for (label, a) in &cases() {
-        assert_settled(label, &settled(a), false);
+        for t in TIERS {
+            assert_settled(label, &settled(a, t), false, t);
+        }
     }
 }

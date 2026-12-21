@@ -62,7 +62,13 @@ pub(crate) fn plain(c: char) -> Option<char> {
 pub(crate) fn console_frame(buf: &mut Buffer) {
     settle(buf);
     crate::conemoji::stand_in(buf);
-    crate::conpaint::settle_in(buf, crate::zebra::console_via_tmux());
+    crate::conpaint::settle_in(
+        buf,
+        crate::conpaint::Tier {
+            via_tmux: crate::zebra::console_via_tmux(),
+            exact: false,
+        },
+    );
 }
 
 /// on the finished console frame, before its colours are settled: every cell holding one of the table's
