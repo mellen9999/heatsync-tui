@@ -100,6 +100,7 @@ mod layout;
 mod linkedlegs;
 mod linkstyle;
 mod livecat;
+mod livegif;
 mod livepick;
 mod livetabs;
 mod localfollow;
@@ -547,6 +548,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             personal: personal::Hub::new(cfg.personal_emotes),
             tickets: Default::default(),
             livepicks: Default::default(),
+            livegifs: Default::default(),
             emote_tx,
             emote_rx,
             hist_tx,
@@ -937,6 +939,7 @@ fn build_live(
         personal: personal::Hub::new(personal),
         tickets: Default::default(),
         livepicks: Default::default(),
+        livegifs: Default::default(),
         emote_tx,
         emote_rx,
         hist_tx,

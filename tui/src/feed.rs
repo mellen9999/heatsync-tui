@@ -410,7 +410,7 @@ fn fan_out(app: &mut App, l: &ChatLine, now: u64) {
 
 /// land `l` in tab `i`. `own` = the line belongs to this tab (it counts as chat
 /// activity); otherwise it is only shown. `live` = it just happened (a replay never rings).
-fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: bool) {
+fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, live: bool) {
     let App {
         channels,
         emotes,
@@ -425,6 +425,7 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
         personal,
         tickets,
         livepicks,
+        livegifs,
         seen,
         big_lines,
         zebra,
@@ -446,6 +447,8 @@ fn deliver_at(app: &mut App, i: usize, l: ChatLine, now: u64, own: bool, live: b
     if !channels[i].first_sight(l.platform, &l.channel, l.id.as_deref()) {
         return;
     }
+    // a gif-keyboard line whose pictures the room told first: its caption is the picture's word
+    livegifs.born(&mut l);
     // fetch starts the instant the line lands — but only for
     // the channel on screen. prefetching every background
     // channel's emotes burned network + decode for images
@@ -804,6 +807,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 id,
                 emotes,
             } => crate::livepick::refs(app, platform, &channel, &id, emotes),
+            ChatEvent::Gifs { channel, id, gifs } => crate::livegif::told(app, &channel, &id, gifs),
             ChatEvent::SenderPick { login, pick } => crate::livepick::sender(app, &login, pick),
             ev @ (ChatEvent::Special(_)
             | ChatEvent::Echo(_)
@@ -1317,6 +1321,56 @@ mod tests {
         // a room no tab holds is never kept
         frame(&mut a, &tx, &refs_frame("nobody", "m9"));
         assert_eq!(a.livepicks.lines(), 2, "only the rooms here are kept");
+    }
+
+    fn gif_frame(room: &str, id: &str, text: &str) -> String {
+        format!(
+            r#"{{"type":"chat:gif","platform":"twitch","channel":"{room}","messageId":"{id}","gifs":[{{"text":"{text}","url":"https://media4.giphy.com/media/abc/giphy.gif?cid=x"}}]}}"#
+        )
+    }
+
+    fn gif_of_line(a: &App, id: &str) -> Option<(String, Option<String>)> {
+        let m = a.channels[0]
+            .messages
+            .iter()
+            .find(|m| m.id.as_deref() == Some(id))?;
+        let url = m.refs().get("[Mood_GIF]").map(|e| e.url.clone());
+        Some((m.text.clone(), url))
+    }
+
+    // twitch's gif keyboard says only a caption; the room's `chat:gif` frame names the picture by the line's
+    // id, before or after the line, and the caption becomes the picture's word: never another line's with the
+    // same words, never an address off the gif hosts
+    #[test]
+    fn a_gif_told_to_the_room_dresses_the_caption_in_either_order() {
+        let (mut a, tx) = live();
+        let now = crate::clock::now_ms().unsigned_abs();
+        frame(&mut a, &tx, &twitch_line("g1", "amy", "[Mood GIF]", now));
+        assert_eq!(gif_of_line(&a, "g1").unwrap().1, None, "the caption alone");
+        frame(&mut a, &tx, &gif_frame("XQC", "g1", "[Mood GIF]"));
+        let (text, url) = gif_of_line(&a, "g1").unwrap();
+        assert_eq!(text, "[Mood_GIF]");
+        assert_eq!(
+            url.as_deref(),
+            Some("https://media4.giphy.com/media/abc/giphy.gif"),
+            "the line already on screen takes the picture, the query gone"
+        );
+        // told first: it waits for its line, and the line after it with the same words is its own
+        frame(&mut a, &tx, &gif_frame("xqc", "g2", "[Mood GIF]"));
+        frame(&mut a, &tx, &twitch_line("g2", "bob", "[Mood GIF]", now));
+        frame(&mut a, &tx, &twitch_line("g3", "bob", "[Mood GIF]", now));
+        assert_eq!(gif_of_line(&a, "g2").unwrap().0, "[Mood_GIF]");
+        assert_eq!(gif_of_line(&a, "g3").unwrap(), ("[Mood GIF]".into(), None));
+        // a room no tab holds is never kept, and an address off the gif hosts draws nothing
+        frame(&mut a, &tx, &gif_frame("nobody", "g9", "[Mood GIF]"));
+        assert_eq!(a.livegifs.lines(), 2, "only the rooms here are kept");
+        frame(&mut a, &tx, &twitch_line("g4", "cy", "[Mood GIF]", now));
+        frame(
+            &mut a,
+            &tx,
+            r#"{"type":"chat:gif","platform":"twitch","channel":"xqc","messageId":"g4","gifs":[{"text":"[Mood GIF]","url":"https://evil.example/a.gif"}]}"#,
+        );
+        assert_eq!(gif_of_line(&a, "g4").unwrap(), ("[Mood GIF]".into(), None));
     }
 
     // `emote:broadcast` names no line, only who said the word: it dresses their line of the last moments

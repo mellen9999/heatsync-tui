@@ -1090,6 +1090,7 @@ pub(crate) mod tests {
             personal: Default::default(),
             tickets: Default::default(),
             livepicks: Default::default(),
+            livegifs: Default::default(),
             streams: StreamEvents::new(),
             events: Default::default(),
             rooms: RoomModes::new(),

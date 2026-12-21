@@ -132,6 +132,8 @@ foot, mlterm, contour, xterm, kitty, ghostty, wezterm, st, alacritty and gnome t
 
 tmux that draws sixel itself (foot around it) keeps 20 pictures at most, for every pane together: there the newest lines get the pictures, older lines show emote names, and badges are letters.
 
+twitch's gif keyboard sends a line that is only a caption (`[Mood Lol GIF by Giphy]`). where the table says pictures the gif draws in the caption's place, from giphy or tenor like the site's, and the caption stays as its words everywhere else.
+
 no pictures where the table says pictures? `heatsync-tui diag` says what your terminal answered and why. `heatsync-tui --mock` shows what your terminal does, with no network.
 
 ## inside tmux

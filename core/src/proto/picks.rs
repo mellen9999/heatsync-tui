@@ -47,6 +47,25 @@ pub(super) fn refs_event(v: &Value) -> Event {
     }
 }
 
+/// `chat:gif` {platform: twitch, channel, messageId, gifs: [{text, url}]}: the pictures of a gif-keyboard line,
+/// whose text is only a caption. each is checked as the site checks it (`gif::one`) before it can be fetched.
+pub(super) fn gif_event(v: &Value) -> Event {
+    let channel = field(v, "channel");
+    let id = v
+        .get("messageId")
+        .and_then(Value::as_str)
+        .filter(|i| !i.is_empty() && i.len() <= 128 && !i.chars().any(char::is_control));
+    let gifs = crate::gif::list(v.get("gifs"));
+    match (v.get("platform").and_then(Value::as_str), id) {
+        (Some("twitch"), Some(id)) if !channel.is_empty() && !gifs.is_empty() => Event::Gifs {
+            channel: channel.trim_start_matches('#').to_ascii_lowercase(),
+            id: id.to_string(),
+            gifs,
+        },
+        _ => Event::Ignore,
+    }
+}
+
 /// one ref of a `chat:refs` frame as the sender's pick for its word.
 fn ref_pick(name: &str, r: &Value) -> Option<Emote> {
     if !clean_name(name) {

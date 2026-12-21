@@ -184,6 +184,12 @@ pub(super) fn msg_emotes(m: &Value, platform: Platform, content: &str) -> (Strin
                     }
                 }
             }
+            // the gif keyboard: the caption is the text, the picture rides beside it
+            let (dressed, pics) = crate::gif::dress(&text, &crate::gif::list(m.get("gifs")));
+            text = dressed;
+            for e in pics {
+                add(e);
+            }
         }
         Platform::Kick => {
             let (rewritten, native) = emote::kick_native(content);

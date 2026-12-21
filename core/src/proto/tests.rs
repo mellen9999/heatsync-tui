@@ -3057,3 +3057,65 @@ fn a_post_with_no_account_or_the_sites_anonymous_name_is_anonymous() {
     assert!(post(r#","user_id":"u1","display_name":"Anonymous""#));
     assert!(!post(r#","user_id":"u1","display_name":"Amy""#));
 }
+
+// twitch's gif keyboard: the line says a caption, the gifs say the picture. the caption becomes one word
+// that names the picture, the way the site puts the picture where the caption was
+const GIF_URL: &str = "https://media4.giphy.com/media/laZIDKBrsr3kc1Po9o/giphy.gif?cid=abc";
+
+#[test]
+fn a_twitch_line_with_gifs_draws_its_caption_as_one_picture_word() {
+    let raw = format!(
+        r##"{{"type":"irc:message","channel":"hasanabi","message":{{"username":"u","displayName":"U","id":"g1",
+        "content":"[Angry Music Video GIF by Korn]",
+        "gifs":[{{"text":"[Angry Music Video GIF by Korn]","url":"{GIF_URL}"}}]}}}}"##
+    );
+    let Event::Chat(l) = parse(&raw) else {
+        panic!("a line")
+    };
+    assert_eq!(l.content, "[Angry_Music_Video_GIF_by_Korn]");
+    let e = &l.emotes[0];
+    assert_eq!(e.name, "[Angry_Music_Video_GIF_by_Korn]");
+    assert_eq!(
+        e.url,
+        "https://media4.giphy.com/media/laZIDKBrsr3kc1Po9o/giphy.gif"
+    );
+}
+
+#[test]
+fn a_gif_off_the_gif_hosts_or_one_the_line_does_not_name_changes_nothing() {
+    for gifs in [
+        r#"[{"text":"[Mood GIF]","url":"https://evil.example/a.gif"}]"#,
+        r#"[{"text":"[not here]","url":"https://media.giphy.com/media/a/giphy.gif"}]"#,
+    ] {
+        let raw = format!(
+            r##"{{"type":"irc:message","channel":"c","message":{{"username":"u","content":"[Mood GIF]","gifs":{gifs}}}}}"##
+        );
+        let Event::Chat(l) = parse(&raw) else {
+            panic!("a line")
+        };
+        assert_eq!(l.content, "[Mood GIF]");
+        assert!(l.emotes.is_empty());
+    }
+}
+
+#[test]
+fn chat_gif_names_the_pictures_of_a_line_by_its_id() {
+    let raw = format!(
+        r##"{{"type":"chat:gif","platform":"twitch","channel":"#HasanAbi","messageId":"g1",
+        "gifs":[{{"text":"[Mood GIF]","url":"{GIF_URL}"}},{{"text":"[x]","url":"http://evil.example/a.gif"}}]}}"##
+    );
+    let Event::Gifs { channel, id, gifs } = parse(&raw) else {
+        panic!("gifs")
+    };
+    assert_eq!((channel.as_str(), id.as_str()), ("hasanabi", "g1"));
+    assert_eq!(gifs.len(), 1, "the one off the gif hosts is dropped");
+    for bad in [
+        r#"{"type":"chat:gif","platform":"kick","channel":"c","messageId":"1","gifs":[{"text":"a","url":"https://media.giphy.com/a/b.gif"}]}"#,
+        r#"{"type":"chat:gif","platform":"twitch","channel":"","messageId":"1","gifs":[{"text":"a","url":"https://media.giphy.com/a/b.gif"}]}"#,
+        r#"{"type":"chat:gif","platform":"twitch","channel":"c","gifs":[{"text":"a","url":"https://media.giphy.com/a/b.gif"}]}"#,
+        r#"{"type":"chat:gif","platform":"twitch","channel":"c","messageId":"1","gifs":[]}"#,
+        r#"{"type":"chat:gif","platform":"twitch","channel":"c","messageId":"1","gifs":"x"}"#,
+    ] {
+        assert!(matches!(parse(bad), Event::Ignore), "{bad}");
+    }
+}

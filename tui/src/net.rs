@@ -139,6 +139,12 @@ pub enum ChatEvent {
         id: String,
         emotes: Vec<heatsync_core::emote::Emote>,
     },
+    /// the pictures of a twitch gif-keyboard line of a room (`chat:gif`).
+    Gifs {
+        channel: String,
+        id: String,
+        gifs: Vec<heatsync_core::gif::Gif>,
+    },
     /// a signed-in sender's word and its picture (`emote:broadcast`), `login` lowercase.
     SenderPick {
         login: String,
@@ -262,6 +268,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
                 emotes,
             })
             .is_ok(),
+        Event::Gifs { channel, id, gifs } => tx.send(ChatEvent::Gifs { channel, id, gifs }).is_ok(),
         Event::SenderPick { login, pick } => tx.send(ChatEvent::SenderPick { login, pick }).is_ok(),
         Event::FeedHeat { id, heat } => tx.send(ChatEvent::FeedHeat { id, heat }).is_ok(),
         Event::FeedHidden { id } => tx.send(ChatEvent::FeedHidden { id }).is_ok(),

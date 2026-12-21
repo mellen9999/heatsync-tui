@@ -221,6 +221,8 @@ pub(crate) struct App {
     pub(crate) tickets: crate::ticketread::Tickets,
     /// the picks a sender's app told the room for lines on their way (see `livepick`).
     pub(crate) livepicks: crate::livepick::LivePicks,
+    /// the pictures of a gif-keyboard line told to the room before the line came (see `livegif`).
+    pub(crate) livegifs: crate::livegif::LiveGifs,
     // emote sets are fetched off-thread (a blocking HTTP call would freeze the
     // UI); results arrive here keyed by (platform, name) and merge in.
     pub(crate) emote_tx: Sender<(Platform, String, EmoteSet)>,

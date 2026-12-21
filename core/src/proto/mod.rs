@@ -33,7 +33,7 @@ pub use out::{
     send_kick, send_youtube, tab_pull,
 };
 pub(crate) use picks::emote_host;
-use picks::{broadcast_event, refs_event};
+use picks::{broadcast_event, gif_event, refs_event};
 use serde_json::Value;
 pub(crate) use social::special_chat;
 use social::{
@@ -186,6 +186,12 @@ pub enum Event {
         channel: String,
         id: String,
         emotes: Vec<Emote>,
+    },
+    /// `chat:gif`: the pictures of a twitch gif-keyboard line `id` of a room, whose caption came without them.
+    Gifs {
+        channel: String,
+        id: String,
+        gifs: Vec<crate::gif::Gif>,
     },
     /// `emote:broadcast`: the picture a signed-in sender's word is, for their lines (`login` lowercase).
     SenderPick {
@@ -463,6 +469,7 @@ pub fn parse(raw: &str) -> Event {
             None => Event::Ignore,
         },
         "chat:refs" => refs_event(&v),
+        "chat:gif" => gif_event(&v),
         "emote:broadcast" => broadcast_event(&v),
         "authenticated" => match str_or_num(&v, &["userId"]) {
             Some(id) => Event::Batch(vec![Event::Auth(true), Event::Me(id)]),
