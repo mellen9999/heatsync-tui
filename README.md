@@ -132,6 +132,26 @@ tmux that draws sixel itself (foot around it) keeps 20 pictures at most, for eve
 
 no pictures where the table says pictures? `heatsync-tui diag` says what your terminal answered and why. `heatsync-tui --mock` shows what your terminal does, with no network.
 
+## inside tmux
+
+tmux works with nothing set, and these lines in `~/.tmux.conf` make the rest work (then `tmux source ~/.tmux.conf`):
+
+```
+set -g focus-events on                  # the away bell, the title flash and notifications know when you leave
+set -g set-clipboard on                 # copying (v then y) reaches your clipboard, even over ssh
+set -g allow-passthrough on             # desktop notifications (D) get out of tmux
+set -sg escape-time 10                  # esc is instant, not half a second late
+set -g set-titles on                    # a ping shows in your window's title, not only in tmux
+set -g extended-keys on                 # more key combinations reach the app (nothing needs it yet)
+set -as terminal-features ',*:RGB'      # full colour, when your terminal has it
+```
+
+the app tells you once, when it starts, if `focus-events` is off. a copy that only tmux holds says so (`copied inside tmux only`): paste it with your tmux key, then `]`.
+
+## on the linux console
+
+no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the app knows, even through tmux. it uses the 8 console colours and draws plain ascii marks where a console font has no glyph: `|` after a name is their first line since you opened the app, `@` is a line that said your name, `*` `+` `o` `!` mark the events, `H` is the heatsync flame. the line never moves.
+
 ## keys
 
 - `j`/`k` — switch channel
@@ -145,6 +165,8 @@ no pictures where the table says pictures? `heatsync-tui diag` says what your te
 - `v` — message cursor: reply, copy, follow, mute, block, whisper, dm or @mention the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu · `5j` moves 5 lines · `v` again picks a range to copy
 - `v` then `E` or `d` on your own feed post — edit it (its first 10 minutes) or delete it (asks first); `d` on your own dm deletes it for everyone in the conversation (asks first)
 - `q` — quit
+
+the mark after a name: a thin bar `▏` is their first line since you opened the app, a thick bar `▌` is a line that said your name (`|` and `@` on the linux console). `?` explains them too.
 
 press `?` (or f1, ctrl+/) in the app for every key and `/help` for every command.
 
