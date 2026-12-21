@@ -144,11 +144,12 @@ pub(crate) fn drain_picker(app: &mut App) {
 }
 
 pub(super) fn pick_key(app: &mut App, k: crossterm::event::KeyEvent) {
+    let half = (app.view_h.get() as usize / 2).max(1);
     let Some(p) = &mut app.picker else {
         app.mode = InputMode::Normal;
         return;
     };
-    match p.key(k) {
+    match p.key(k, half) {
         picker::Action::None => {}
         picker::Action::Close => {
             app.picker = None;

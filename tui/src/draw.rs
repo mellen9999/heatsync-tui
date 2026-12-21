@@ -1450,19 +1450,24 @@ pub(crate) fn draw_footer(
                 crate::picker::Ask::Categories | crate::picker::Ask::People(_)
             )
         });
-        spans.extend(hint("type", "draw.h_filter"));
-        spans.extend(hint("↑↓", "draw.h_move"));
-        if cats {
+        // typing: the keys are letters, and esc steps back to the list. else the list's own keys
+        if app.picker.as_ref().is_some_and(|p| p.typing()) {
+            spans.extend(hint("type", "draw.h_filter"));
             spans.extend(hint("enter", "draw.h_open"));
+            spans.extend(hint("esc", "draw.h_done"));
         } else {
-            spans.extend(hint("enter", "draw.h_join"));
-            spans.extend(hint("+", "draw.h_merge"));
+            spans.extend(hint("jk", "draw.h_move"));
+            spans.extend(hint("i", "draw.h_type"));
+            spans.extend(hint("enter", "draw.h_open"));
+            if !cats {
+                spans.extend(hint("+", "draw.h_merge"));
+            }
+            // the live follows the list holds open with one key
+            if app.picker.as_ref().is_some_and(|p| !p.follows().is_empty()) {
+                spans.extend(hint("*", "draw.h_follows"));
+            }
+            spans.extend(hint("esc", "draw.h_close"));
         }
-        // the live follows the list holds open with one key
-        if app.picker.as_ref().is_some_and(|p| !p.follows().is_empty()) {
-            spans.extend(hint("*", "draw.h_follows"));
-        }
-        spans.extend(hint("esc", "draw.h_close"));
         put(f, area, spans);
         return;
     }

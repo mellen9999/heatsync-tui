@@ -194,11 +194,11 @@ draw.h_copy_link	d32d2a3c	4d7b566f
 draw.h_copy_name	a8b8d8a7	06c5dc99
 draw.h_delete	67c2444a	39f4c0e9
 draw.h_dm	641cdb3a	44571135
+draw.h_done	26f38071	fa6c842b
 draw.h_edit	5be7d591	0109095e
 draw.h_emote	65eea2ce	4d51dfc4
 draw.h_filter	c7e16877	26cad514
 draw.h_follows	e7aa2317	bacfdfee
-draw.h_join	c922bc79	b48d5703
 draw.h_keys	f94a08cd	e3f6dab6
 draw.h_lines	e1e4263c	72777b6c
 draw.h_live	07f017af	398e9b15
@@ -230,6 +230,7 @@ draw.h_star	d13b2f71	74c7b69f
 draw.h_stats	6a311cec	bb818a28
 draw.h_thread	a2026671	2da648fb
 draw.h_timeout	97f68388	9fe52adc
+draw.h_type	5127f14d	fb7f5db5
 draw.h_whisper	ee925bed	65d66a88
 draw.h_yank	7436a488	67dd2725
 draw.hint_channel	d53b9f25	80006d99
@@ -625,6 +626,7 @@ keys.pause	b3a5f708	a04b89cb
 keys.person	f686e30b	1013e04d
 keys.personal	897c8b6a	a53a6ccf
 keys.pick	ea0d4d90	efb91e46
+keys.pick_type	a6b6e098	1d304589
 keys.pin	855522f7	2cda35c7
 keys.pin_line	58f2b3b3	40fa96a2
 keys.quiet	66fd0759	5cd7f923
@@ -860,7 +862,7 @@ picker.follows_none	fb31729b	e2fdbe7d
 picker.follows_opened	04ae674c	be108e44
 picker.follows_some	2534aa17	191f17d6
 picker.live	07f017af	398e9b15
-picker.load_failed	f9b92331	591d3569
+picker.load_failed	c4fd27c1	ebff8ddd
 picker.loading	66612421	b998e2cc
 picker.mode_pick	fa41edf8	f7bdf61c
 picker.no_match	997e7de7	3be135ba

@@ -280,6 +280,7 @@ fn the_tabs_stop_at_ten_and_a_typed_star_is_only_a_letter() {
     // a filter being typed takes `*` as a letter, and nothing opens
     let mut b = app();
     list_open(&mut b);
+    press(&mut b, KeyCode::Char('i'));
     press(&mut b, KeyCode::Char('m'));
     press(&mut b, KeyCode::Char('*'));
     assert_eq!(b.picker.as_ref().unwrap().filter, "m*");

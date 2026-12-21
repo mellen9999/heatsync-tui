@@ -19,6 +19,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("i", "keys.say"),
     ("o", "keys.pick"),
     ("o *", "keys.follows_all"),
+    ("o i", "keys.pick_type"),
     ("x", "keys.close"),
     ("U", "keys.whispersread"),
     ("w", "keys.convos"),
@@ -318,8 +319,14 @@ mod tests {
                             == Some(tr("feedact.only_feed"))
                     }
                     // `o *`: the star is the `o` list's key, not the chat view's
-                    "*" => include_str!("./picker.rs")
-                        .contains("KeyCode::Char('*') if !typing => Action::OpenFollows"),
+                    "*" => {
+                        let mut p = crate::picker::Picker::new(None, false);
+                        let star = crossterm::event::KeyEvent::new(
+                            crossterm::event::KeyCode::Char('*'),
+                            crossterm::event::KeyModifiers::NONE,
+                        );
+                        matches!(p.key(star, 5), crate::picker::Action::OpenFollows(_))
+                    }
                     "f1" => include_str!("./input/mod.rs").contains("k.code == KeyCode::F(1)"),
                     "pgup" => include_str!("./input/mod.rs").contains("KeyCode::PageUp =>"),
                     "pgdn" => include_str!("./input/mod.rs").contains("KeyCode::PageDown =>"),

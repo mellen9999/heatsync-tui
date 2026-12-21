@@ -121,8 +121,7 @@ pub(crate) fn paste(app: &mut App, text: &str) {
         // the `o` box and a channel being renamed take a pasted name or channel address
         InputMode::Pick => {
             if let Some(p) = app.picker.as_mut() {
-                p.filter.push_str(flat.trim());
-                p.cursor = 0;
+                p.paste(flat.trim());
             }
         }
         // a pasted address names the whole channel: it replaces the name being edited

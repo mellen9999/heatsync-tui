@@ -175,7 +175,7 @@ the console picture is a small copy of the stream (360p at most, 15 frames a sec
 
 - `j`/`k` — switch channel
 - `i` — write a message (start with `/` for the commands)
-- `o` — pick a live channel · `x` closes this tab
+- `o` — pick a live channel: `j` `k` move, `i` types a filter (the box's vi keys edit it), `+` merges, `*` opens your live follows · `x` closes this tab
 - `m` — manage your channels
 - `p` — watch this tab's live stream (the same as `/watch`, see watching a stream) · `p` again stops a video on the console
 - `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first)

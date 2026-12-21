@@ -5,7 +5,7 @@
 use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use heatsync_core::{sanitize, Platform};
+use heatsync_core::{edit, sanitize, Platform};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthChar;
@@ -475,9 +475,12 @@ pub enum Action {
     Profile(String),
 }
 
-#[derive(Default)]
 pub struct Picker {
+    /// what is typed, as text: always `line`'s text (read it, never set it: `paste` and the keys edit it).
     pub filter: String,
+    /// the filter's editor: the message box's own vi line, so every editing key works the same here.
+    /// it starts in normal mode; `i`, `a`, `I`, `A` or `/` start typing.
+    line: edit::Line,
     pub cursor: usize,
     pub fetched: Option<Fetched>,
     /// a refresh is in flight (the list shown may be a stale copy, or empty).
@@ -485,10 +488,18 @@ pub struct Picker {
     pub ask: Ask,
 }
 
+fn core_key(code: heatsync_core::key::KeyCode) -> heatsync_core::key::KeyEvent {
+    heatsync_core::key::KeyEvent::bare(code)
+}
+
 impl Picker {
     pub fn new(fetched: Option<Fetched>, loading: bool) -> Picker {
+        let mut line = edit::Line::default();
+        // the editor opens in insert; the picker opens in normal
+        line.key(core_key(heatsync_core::key::KeyCode::Esc));
         Picker {
             filter: String::new(),
+            line,
             cursor: 0,
             fetched,
             loading,
@@ -586,75 +597,150 @@ impl Picker {
         Action::None
     }
 
-    pub fn key(&mut self, k: KeyEvent) -> Action {
+    /// typing: keys edit the filter. the other mode (normal) moves the list and edits with vi's keys.
+    pub fn typing(&self) -> bool {
+        self.line.mode() == edit::Mode::Insert
+    }
+
+    /// a half-typed vi command (`d`, `3`, `f`…), for the header to echo.
+    pub fn pending(&self) -> String {
+        self.line.pending()
+    }
+
+    /// where the filter's cursor is, as a char index.
+    pub fn at(&self) -> usize {
+        self.line.cursor()
+    }
+
+    /// bring `filter` in line with the editor; a changed filter puts the list cursor back on top.
+    fn sync(&mut self) {
+        let t = self.line.text();
+        if t != self.filter {
+            self.filter = t;
+            self.cursor = 0;
+            self.clamp();
+        }
+    }
+
+    /// hand a key to the filter's editor. the editor's own enter and esc never get here.
+    fn edit(&mut self, k: KeyEvent) -> Action {
+        if let Some(ck) = crate::key::to_core(k) {
+            self.line.key(ck);
+            self.sync();
+        }
+        Action::None
+    }
+
+    /// emptied, and back in normal mode.
+    fn clear(&mut self) {
+        self.line.reset();
+        self.line.key(core_key(heatsync_core::key::KeyCode::Esc));
+        self.sync();
+    }
+
+    /// a paste lands at the end of the filter, as typed text.
+    pub fn paste(&mut self, s: &str) {
+        if !self.typing() {
+            self.edit(KeyEvent::new(KeyCode::Char('A'), KeyModifiers::SHIFT));
+        }
+        let at = self.line.cursor();
+        self.line.replace_range(at, at, s);
+        self.sync();
+    }
+
+    /// one key. `half` is how far ctrl-d and ctrl-u move: half the list's height.
+    pub fn key(&mut self, k: KeyEvent, half: usize) -> Action {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        let typing = !self.filter.is_empty();
+        let alt = k.modifiers.contains(KeyModifiers::ALT);
+        // what both modes do the same: open, merge, move with the arrows
         match k.code {
-            KeyCode::Esc => Action::Close,
             // a category row opens what is live in it; typed words name one by its slug
             KeyCode::Enter if self.ask == Ask::Categories => {
                 let slug = match self.cats().get(self.cursor) {
                     Some(c) => c.slug.clone(),
                     None => crate::livecat::slug(&self.filter),
                 };
-                if slug.is_empty() {
+                return if slug.is_empty() {
                     Action::None
                 } else {
                     Action::Category(slug)
-                }
+                };
             }
-            // `+` merges a stream and `*` opens follows: neither is on the category list, `*` not in a category
             // a profile row opens its page: nothing on the people list joins or merges
-            KeyCode::Enter if matches!(self.ask, Ask::People(_)) => self
-                .visible()
-                .get(self.cursor)
-                .map_or(Action::None, |e| Action::Profile(e.name.clone())),
-            KeyCode::Char('+')
-                if !typing && self.ask != Ask::Live && !matches!(self.ask, Ask::In(_)) =>
-            {
-                Action::None
+            KeyCode::Enter if matches!(self.ask, Ask::People(_)) => {
+                return self
+                    .visible()
+                    .get(self.cursor)
+                    .map_or(Action::None, |e| Action::Profile(e.name.clone()));
             }
-            KeyCode::Char('*') if !typing && self.ask != Ask::Live => Action::None,
             KeyCode::Enter
                 if k.modifiers
                     .intersects(KeyModifiers::SHIFT | KeyModifiers::ALT) =>
             {
-                self.target()
-                    .map_or(Action::None, |(s, _)| Action::Merge(s))
+                return self
+                    .target()
+                    .map_or(Action::None, |(s, _)| Action::Merge(s));
             }
-            KeyCode::Enter => self
-                .target()
-                .map_or(Action::None, |(s, a)| Action::Join(s, a)),
-            KeyCode::Down => self.step(1),
-            KeyCode::Up => self.step(-1),
-            KeyCode::Char('n') if ctrl => self.step(1),
-            KeyCode::Char('p') if ctrl => self.step(-1),
-            // j/k are LETTERS here (kaicenat, jynxzi…); vim-style moves are
-            // ctrl-j/ctrl-k, alongside ctrl-n/ctrl-p, arrows, tab. `+` merges
-            // only on an empty filter — mid-text it types a literal merge spec.
-            KeyCode::Char('j') if ctrl => self.step(1),
-            KeyCode::Char('k') if ctrl => self.step(-1),
-            KeyCode::Tab => self.step(1),
-            KeyCode::BackTab => self.step(-1),
-            KeyCode::Char('+') if !typing => self.selected().map_or(Action::None, Action::Merge),
-            // `*` is in no channel's name: on an empty filter it opens the live follows
-            KeyCode::Char('*') if !typing => Action::OpenFollows(self.follows()),
-            KeyCode::Backspace => {
-                self.filter.pop();
+            KeyCode::Enter => {
+                return self
+                    .target()
+                    .map_or(Action::None, |(s, a)| Action::Join(s, a));
+            }
+            KeyCode::Down | KeyCode::Tab => return self.step(1),
+            KeyCode::Up | KeyCode::BackTab => return self.step(-1),
+            KeyCode::Char('n' | 'j') if ctrl => return self.step(1),
+            KeyCode::Char('p' | 'k') if ctrl => return self.step(-1),
+            _ => {}
+        }
+        // typing: the editor has every other key (letters, backspace, ctrl-w, left, right, esc to normal)
+        // and `+` and `*` are letters
+        if self.typing() {
+            return self.edit(k);
+        }
+        // a half-typed vi command (`d`, `3`, `f`, `r`…) takes the next key whatever it is: `fj` finds a j
+        if !self.line.pending().is_empty() {
+            return self.edit(k);
+        }
+        let plain = !ctrl && !alt;
+        match k.code {
+            // esc clears a filter, and closes once there is none
+            KeyCode::Esc if self.filter.is_empty() => Action::Close,
+            KeyCode::Esc => {
+                self.clear();
+                Action::None
+            }
+            KeyCode::Char('j') if plain => self.step(1),
+            KeyCode::Char('k') if plain => self.step(-1),
+            KeyCode::Char('g') if plain => {
                 self.cursor = 0;
                 Action::None
             }
-            KeyCode::Char('u') if ctrl => {
-                self.filter.clear();
-                self.cursor = 0;
+            KeyCode::Char('G') if plain => {
+                self.cursor = self.count().saturating_sub(1);
                 Action::None
             }
-            KeyCode::Char(c) if !ctrl && !k.modifiers.contains(KeyModifiers::ALT) => {
-                self.filter.push(c);
-                self.cursor = 0;
-                Action::None
+            KeyCode::Char('d') if ctrl => self.step(half as isize),
+            KeyCode::Char('u') if ctrl => self.step(-(half as isize)),
+            // `/` types at the end of the filter, like `A`
+            KeyCode::Char('/') if plain => {
+                self.edit(KeyEvent::new(KeyCode::Char('A'), KeyModifiers::SHIFT))
             }
-            _ => Action::None,
+            // `+` merges a stream and `*` opens follows: neither is on the category list, `*` not in a category
+            KeyCode::Char('+') if plain => {
+                if self.ask != Ask::Live && !matches!(self.ask, Ask::In(_)) {
+                    Action::None
+                } else {
+                    self.selected().map_or(Action::None, Action::Merge)
+                }
+            }
+            KeyCode::Char('*') if plain => {
+                if self.ask == Ask::Live {
+                    Action::OpenFollows(self.follows())
+                } else {
+                    Action::None
+                }
+            }
+            _ => self.edit(k),
         }
     }
 }
@@ -739,12 +825,32 @@ impl Picker {
     /// cursor on screen. section headers are bold; the cursor row is reversed.
     pub fn lines(&self, w: u16, h: u16) -> Vec<Line<'static>> {
         let w = w as usize;
+        // the tag names the mode, as the message box does: the filter is edited the same way
+        let tag = if self.typing() {
+            format!(" {} ", tr("picker.mode_pick"))
+        } else {
+            format!(" {} {} ", tr("picker.mode_pick"), tr("draw.normal"))
+        };
         let mut head = vec![
-            Span::styled(format!(" {} ", tr("picker.mode_pick")), palette::TAG),
+            Span::styled(tag, palette::TAG),
             Span::styled(" ❯ ", palette::TEXT),
-            Span::styled(self.filter.clone(), palette::TEXT),
-            Span::styled("\u{2588}", palette::TEXT),
         ];
+        // the cursor is a reversed cell on the character it stands on, or past the end: the box's own
+        let chars: Vec<char> = self.filter.chars().collect();
+        let at = self.at().min(chars.len());
+        let text = |r: std::ops::Range<usize>| {
+            Span::styled(chars[r].iter().collect::<String>(), palette::TEXT)
+        };
+        head.push(text(0..at));
+        if at < chars.len() {
+            head.push(Span::styled(chars[at].to_string(), palette::SEL));
+            head.push(text(at + 1..chars.len()));
+        } else {
+            head.push(Span::styled(" ", palette::SEL));
+        }
+        if !self.pending().is_empty() {
+            head.push(Span::styled(format!("  {}", self.pending()), palette::HEAD));
+        }
         if self.loading {
             head.push(Span::styled(
                 format!("   {}", tr("picker.loading")),
@@ -909,9 +1015,11 @@ mod tests {
         KeyEvent::new(c, KeyModifiers::NONE)
     }
 
+    /// `i`, then the letters.
     fn type_str(p: &mut Picker, s: &str) {
+        p.key(k(KeyCode::Char('i')), 4);
         for c in s.chars() {
-            p.key(k(KeyCode::Char(c)));
+            p.key(k(KeyCode::Char(c)), 4);
         }
     }
 
@@ -1159,7 +1267,7 @@ mod tests {
             ..Default::default()
         };
         let mut p = Picker::new(Some(f), false);
-        match p.key(k(KeyCode::Enter)) {
+        match p.key(k(KeyCode::Enter), 4) {
             Action::Join(s, also) => {
                 assert_eq!(s, "yt:EnqVvJ6PExE");
                 assert_eq!(also, [uc, "@streamer"]);
@@ -1252,7 +1360,7 @@ mod tests {
     #[test]
     fn filter_narrows_and_resets_the_cursor() {
         let mut p = picker();
-        p.key(k(KeyCode::Down));
+        p.key(k(KeyCode::Down), 4);
         type_str(&mut p, "kc");
         let names: Vec<_> = p.visible().iter().map(|e| e.name.clone()).collect();
         assert_eq!(names, vec!["kaicenat"]);
@@ -1262,14 +1370,14 @@ mod tests {
     #[test]
     fn enter_joins_the_selected_row_with_its_platform_prefix() {
         let mut p = picker();
-        p.key(k(KeyCode::Down));
-        match p.key(k(KeyCode::Enter)) {
+        p.key(k(KeyCode::Down), 4);
+        match p.key(k(KeyCode::Enter), 4) {
             Action::Join(s, _) => assert_eq!(s, "kick:absi"),
             _ => panic!("expected join"),
         }
         let mut p = picker();
         type_str(&mut p, "vid");
-        match p.key(k(KeyCode::Enter)) {
+        match p.key(k(KeyCode::Enter), 4) {
             Action::Join(s, _) => assert_eq!(s, "yt:VID123"),
             _ => panic!("expected join"),
         }
@@ -1339,9 +1447,9 @@ mod tests {
         let mut f = demo();
         f.entries[0].info = "follow me at https://www.twitch.tv/xqc".into();
         let mut p = Picker::new(Some(f), false);
-        p.filter = "https://www.twitch.tv/xqc".into();
+        p.paste("https://www.twitch.tv/xqc");
         assert_eq!(p.visible().len(), 1, "the title matches");
-        match p.key(k(KeyCode::Enter)) {
+        match p.key(k(KeyCode::Enter), 4) {
             Action::Join(s, _) => assert_eq!(s, "https://www.twitch.tv/xqc"),
             _ => panic!("expected the address joined"),
         }
@@ -1352,13 +1460,13 @@ mod tests {
         let mut p = picker();
         type_str(&mut p, "kick:someone_new");
         assert!(p.visible().is_empty());
-        match p.key(k(KeyCode::Enter)) {
+        match p.key(k(KeyCode::Enter), 4) {
             Action::Join(s, _) => assert_eq!(s, "kick:someone_new"),
             _ => panic!("expected literal join"),
         }
         let mut p = picker();
         type_str(&mut p, "a b!");
-        assert!(matches!(p.key(k(KeyCode::Enter)), Action::None));
+        assert!(matches!(p.key(k(KeyCode::Enter), 4), Action::None));
     }
 
     #[test]
@@ -1378,61 +1486,352 @@ mod tests {
     }
 
     #[test]
-    fn jk_type_letters_ctrl_jk_move() {
-        let mut p = picker();
-        type_str(&mut p, "k");
-        assert_eq!(p.filter, "k");
-        p.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
-        let ctrl = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
-        p.key(ctrl('j'));
-        assert_eq!(p.cursor, 1);
-        p.key(ctrl('k'));
-        assert_eq!(p.cursor, 0);
-        p.key(k(KeyCode::Tab));
-        assert_eq!(p.cursor, 1);
-        p.key(k(KeyCode::BackTab));
-        assert_eq!(p.cursor, 0);
-    }
-
-    #[test]
     fn arrows_and_ctrl_np_clamp_at_the_ends() {
         let mut p = picker();
-        p.key(k(KeyCode::Up));
+        p.key(k(KeyCode::Up), 4);
         assert_eq!(p.cursor, 0);
         for _ in 0..10 {
-            p.key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL));
+            p.key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL), 4);
         }
         assert_eq!(p.cursor, 3);
-        p.key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL));
+        p.key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL), 4);
         assert_eq!(p.cursor, 2);
     }
 
-    #[test]
-    fn plus_and_shift_enter_merge_esc_closes() {
-        let mut p = picker();
-        match p.key(k(KeyCode::Char('+'))) {
-            Action::Merge(s) => assert_eq!(s, "xqc"),
-            _ => panic!("expected merge"),
-        }
-        match p.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT)) {
-            Action::Merge(s) => assert_eq!(s, "xqc"),
-            _ => panic!("expected merge"),
-        }
-        assert!(matches!(p.key(k(KeyCode::Esc)), Action::Close));
-        // mid-filter '+' is just text (a literal merge spec).
-        let mut p = picker();
-        type_str(&mut p, "a+");
-        assert_eq!(p.filter, "a+");
+    fn ch(p: &mut Picker, c: char) -> Action {
+        p.key(k(KeyCode::Char(c)), 4)
+    }
+
+    fn names_of(p: &Picker) -> Vec<String> {
+        p.visible().iter().map(|e| e.name.clone()).collect()
     }
 
     #[test]
-    fn backspace_and_ctrl_u_edit_the_filter() {
+    fn normal_j_and_k_move_and_g_big_g_jump() {
         let mut p = picker();
-        type_str(&mut p, "xq");
-        p.key(k(KeyCode::Backspace));
-        assert_eq!(p.filter, "x");
-        p.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+        ch(&mut p, 'j');
+        assert_eq!(p.cursor, 1);
+        ch(&mut p, 'j');
+        assert_eq!(p.cursor, 2);
+        ch(&mut p, 'k');
+        assert_eq!(p.cursor, 1);
+        ch(&mut p, 'G');
+        assert_eq!(p.cursor, 3);
+        ch(&mut p, 'j');
+        assert_eq!(p.cursor, 3, "stops at the bottom");
+        ch(&mut p, 'g');
+        assert_eq!(p.cursor, 0);
+        p.key(k(KeyCode::Down), 4);
+        assert_eq!(p.cursor, 1, "arrows move too");
+        p.key(k(KeyCode::Up), 4);
+        assert_eq!(p.cursor, 0);
+    }
+
+    #[test]
+    fn a_letter_in_normal_mode_never_types() {
+        let mut p = picker();
+        for c in ['q', 'z', 'm', 'n', 'v', 'o', 'Z', 'H', 'Q', 'U'] {
+            assert!(matches!(ch(&mut p, c), Action::None));
+        }
         assert!(p.filter.is_empty());
+        assert_eq!(p.visible().len(), 4);
+        assert!(!p.typing());
+    }
+
+    #[test]
+    fn i_a_and_slash_start_typing_then_letters_filter() {
+        for start in ['i', 'a', '/'] {
+            let mut p = picker();
+            ch(&mut p, start);
+            assert!(p.filter.is_empty(), "{start} itself types nothing");
+            // j and k are letters now, and `+` and `*` too
+            for c in ['k', 'c'] {
+                ch(&mut p, c);
+            }
+            assert_eq!(p.filter, "kc", "{start}");
+            assert_eq!(names_of(&p), vec!["kaicenat"]);
+            assert_eq!(p.cursor, 0);
+        }
+    }
+
+    #[test]
+    fn insert_keeps_moving_with_arrows_and_ctrl_np_and_enter_opens_the_row() {
+        let mut p = picker();
+        ch(&mut p, 'i');
+        ch(&mut p, 'k');
+        assert_eq!(names_of(&p), vec!["absi", "kaicenat"]);
+        p.key(k(KeyCode::Down), 4);
+        assert_eq!(p.cursor, 1);
+        p.key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL), 4);
+        assert_eq!(p.cursor, 0);
+        p.key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL), 4);
+        match p.key(k(KeyCode::Enter), 4) {
+            Action::Join(s, _) => assert!(s.ends_with("kaicenat"), "{s}"),
+            _ => panic!("expected the highlighted row joined"),
+        }
+        assert_eq!(p.filter, "k", "the letter typed, not moved on");
+    }
+
+    #[test]
+    fn esc_in_insert_keeps_the_filter_then_esc_clears_then_esc_closes() {
+        let mut p = picker();
+        ch(&mut p, 'i');
+        ch(&mut p, 'k');
+        assert!(
+            matches!(p.key(k(KeyCode::Esc), 4), Action::None),
+            "back to normal"
+        );
+        assert_eq!(p.filter, "k", "the filter is kept");
+        // normal now: a letter does not type, j moves
+        ch(&mut p, 'z');
+        assert_eq!(p.filter, "k");
+        ch(&mut p, 'j');
+        assert_eq!(p.cursor, 1);
+        assert!(
+            matches!(p.key(k(KeyCode::Esc), 4), Action::None),
+            "first clears"
+        );
+        assert!(p.filter.is_empty());
+        assert_eq!(p.cursor, 0);
+        assert!(
+            matches!(p.key(k(KeyCode::Esc), 4), Action::Close),
+            "second closes"
+        );
+    }
+
+    #[test]
+    fn esc_closes_at_once_when_there_is_no_filter() {
+        let mut p = picker();
+        assert!(matches!(p.key(k(KeyCode::Esc), 4), Action::Close));
+        let mut p = picker();
+        ch(&mut p, 'i');
+        assert!(matches!(p.key(k(KeyCode::Esc), 4), Action::None));
+        assert!(matches!(p.key(k(KeyCode::Esc), 4), Action::Close));
+    }
+
+    #[test]
+    fn plus_merges_and_star_opens_follows_in_normal_but_type_in_insert() {
+        let mut p = picker();
+        match ch(&mut p, '+') {
+            Action::Merge(s) => assert_eq!(s, "xqc"),
+            _ => panic!("expected merge"),
+        }
+        assert!(matches!(ch(&mut p, '*'), Action::OpenFollows(_)));
+        // a filter kept from insert does not turn them into text
+        ch(&mut p, 'i');
+        ch(&mut p, 'x');
+        p.key(k(KeyCode::Esc), 4);
+        assert!(matches!(ch(&mut p, '+'), Action::Merge(_)));
+        assert!(matches!(ch(&mut p, '*'), Action::OpenFollows(_)));
+        assert_eq!(p.filter, "x");
+        // in insert they are text: a literal merge spec
+        ch(&mut p, 'a');
+        ch(&mut p, '+');
+        assert_eq!(p.filter, "x+");
+    }
+
+    #[test]
+    fn enter_with_a_name_not_in_the_list_joins_it_from_either_mode() {
+        let mut p = picker();
+        ch(&mut p, 'i');
+        for c in "newperson".chars() {
+            ch(&mut p, c);
+        }
+        assert!(p.visible().is_empty());
+        match p.key(k(KeyCode::Enter), 4) {
+            Action::Join(s, _) => assert_eq!(s, "newperson"),
+            _ => panic!("expected a join"),
+        }
+        let mut p = picker();
+        ch(&mut p, 'i');
+        for c in "newperson".chars() {
+            ch(&mut p, c);
+        }
+        p.key(k(KeyCode::Esc), 4);
+        match p.key(k(KeyCode::Enter), 4) {
+            Action::Join(s, _) => assert_eq!(s, "newperson"),
+            _ => panic!("expected a join from normal mode too"),
+        }
+    }
+
+    #[test]
+    fn a_pasted_name_is_typed_text() {
+        let mut p = picker();
+        p.paste("newperson");
+        assert_eq!(p.filter, "newperson");
+        ch(&mut p, 'x');
+        assert_eq!(p.filter, "newpersonx", "paste leaves it typing");
+        // pasted from normal mode it still lands at the end
+        p.key(k(KeyCode::Esc), 4);
+        ch(&mut p, '0');
+        p.paste("!");
+        assert_eq!(p.filter, "newpersonx!");
+    }
+
+    /// a filter of `s` typed, then esc: normal mode, the cursor on the last character.
+    fn filtered(s: &str) -> Picker {
+        let mut p = picker();
+        type_str(&mut p, s);
+        p.key(k(KeyCode::Esc), 4);
+        p
+    }
+
+    fn keys(p: &mut Picker, s: &str) {
+        for c in s.chars() {
+            ch(p, c);
+        }
+    }
+
+    #[test]
+    fn dw_x_and_cw_edit_the_filter_like_the_box() {
+        // dw: the word under the cursor goes
+        let mut p = filtered("kai cen");
+        keys(&mut p, "0dw");
+        assert_eq!(p.filter, "cen");
+        // x: one character
+        keys(&mut p, "x");
+        assert_eq!(p.filter, "en");
+        // cw: the word goes and typing starts
+        let mut p = filtered("kai cen");
+        keys(&mut p, "0cw");
+        assert!(p.typing());
+        keys(&mut p, "x");
+        assert_eq!(p.filter, "xcen");
+        assert!(p.cursor == 0, "an edited filter puts the list back on top");
+    }
+
+    #[test]
+    fn the_vi_keys_of_the_box_work_on_the_filter() {
+        let mut p = filtered("abc def");
+        keys(&mut p, "0");
+        assert_eq!(p.at(), 0);
+        keys(&mut p, "$");
+        assert_eq!(p.at(), 6, "on the last character");
+        keys(&mut p, "b");
+        assert_eq!(p.at(), 4);
+        keys(&mut p, "D");
+        assert_eq!(p.filter, "abc ");
+        keys(&mut p, "0rX");
+        assert_eq!(p.filter, "Xbc ");
+        keys(&mut p, "~");
+        assert_eq!(p.filter, "xbc ");
+        keys(&mut p, "u");
+        assert_eq!(p.filter, "Xbc ");
+        // A and I start typing at the ends, 2x takes a count
+        keys(&mut p, "A");
+        keys(&mut p, "z");
+        assert_eq!(p.filter, "Xbc z");
+        p.key(k(KeyCode::Esc), 4);
+        keys(&mut p, "02x");
+        assert_eq!(p.filter, "c z");
+        keys(&mut p, "Iq");
+        assert_eq!(p.filter, "qc z");
+        p.key(k(KeyCode::Esc), 4);
+        keys(&mut p, "$X");
+        assert_eq!(p.filter, "qcz");
+    }
+
+    #[test]
+    fn j_and_k_still_move_the_list_and_do_not_walk_history() {
+        let mut p = filtered("x");
+        // the filter has an x: xqc is the only row, so use the empty one
+        let mut q = picker();
+        ch(&mut q, 'j');
+        ch(&mut q, 'j');
+        assert_eq!(q.cursor, 2);
+        ch(&mut q, 'k');
+        assert_eq!(q.cursor, 1);
+        assert!(q.filter.is_empty());
+        // with a filter kept, they still move and leave it be
+        keys(&mut p, "j");
+        assert_eq!(p.filter, "x");
+    }
+
+    #[test]
+    fn a_half_typed_vi_command_takes_the_next_key_even_j_or_k() {
+        let mut p = filtered("abc");
+        // r then j puts a j in the filter; fj would find one
+        keys(&mut p, "0rj");
+        assert_eq!(p.filter, "jbc");
+        assert_eq!(p.cursor, 0);
+        keys(&mut p, "d");
+        assert_eq!(p.pending(), "d");
+        keys(&mut p, "k");
+        assert_eq!(p.cursor, 0);
+        // esc cancels the half command before it clears the filter
+        let mut p = filtered("abc");
+        keys(&mut p, "d");
+        assert_eq!(p.pending(), "d");
+        assert!(matches!(p.key(k(KeyCode::Esc), 4), Action::None));
+        assert_eq!(p.filter, "abc", "the first esc only cancels the command");
+        assert!(p.pending().is_empty());
+        assert!(matches!(p.key(k(KeyCode::Esc), 4), Action::None));
+        assert!(p.filter.is_empty());
+        assert!(matches!(p.key(k(KeyCode::Esc), 4), Action::Close));
+    }
+
+    #[test]
+    fn insert_has_the_boxs_keys_left_right_backspace_ctrl_w_ctrl_u() {
+        let ctrl = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
+        let mut p = picker();
+        type_str(&mut p, "ab cd");
+        p.key(ctrl('w'), 4);
+        assert_eq!(p.filter, "ab ");
+        p.key(k(KeyCode::Backspace), 4);
+        assert_eq!(p.filter, "ab");
+        p.key(k(KeyCode::Left), 4);
+        ch(&mut p, 'X');
+        assert_eq!(p.filter, "aXb");
+        p.key(k(KeyCode::Right), 4);
+        ch(&mut p, 'Y');
+        assert_eq!(p.filter, "aXbY");
+        p.key(ctrl('u'), 4);
+        assert!(p.filter.is_empty());
+        assert!(p.typing());
+    }
+
+    #[test]
+    fn slash_types_at_the_end_of_the_filter() {
+        let mut p = filtered("ab");
+        keys(&mut p, "0/");
+        assert!(p.typing());
+        ch(&mut p, 'c');
+        assert_eq!(p.filter, "abc");
+    }
+
+    #[test]
+    fn ctrl_d_and_ctrl_u_move_half_a_page() {
+        let mut p = picker();
+        p.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL), 2);
+        assert_eq!(p.cursor, 2);
+        p.key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL), 2);
+        assert_eq!(p.cursor, 3, "stops at the bottom");
+        p.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL), 2);
+        assert_eq!(p.cursor, 1);
+    }
+
+    #[test]
+    fn the_header_shows_the_mode_the_cursor_and_the_pending_command() {
+        let text = |p: &Picker| -> String {
+            p.lines(60, 3)[0]
+                .spans
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect()
+        };
+        let mut p = picker();
+        assert!(text(&p).contains(tr("draw.normal")));
+        type_str(&mut p, "ab");
+        assert!(!text(&p).contains(tr("draw.normal")));
+        p.key(k(KeyCode::Esc), 4);
+        assert!(text(&p).contains(tr("draw.normal")));
+        keys(&mut p, "d");
+        assert!(text(&p).trim_end().ends_with('d'));
+        // the cursor cell is reversed, on the character it stands on
+        let spans = &p.lines(60, 3)[0].spans;
+        assert!(spans
+            .iter()
+            .any(|s| s.style == palette::SEL && s.content == "b"));
     }
 
     #[test]
@@ -1463,7 +1862,7 @@ mod tests {
     fn the_list_scrolls_with_the_cursor() {
         let mut p = picker();
         for _ in 0..3 {
-            p.key(k(KeyCode::Down));
+            p.key(k(KeyCode::Down), 4);
         }
         let lines = p.lines(60, 4);
         assert!(lines.len() <= 4);

@@ -857,3 +857,28 @@ fn the_feed_hint_says_what_the_feed_is_and_how_to_change_the_view() {
     );
     assert!(h.contains("/feed hot"), "{h}");
 }
+
+#[test]
+fn the_picker_footer_names_the_keys_of_its_mode() {
+    let mut a = app();
+    a.mode = InputMode::Pick;
+    a.picker = Some(crate::picker::Picker::new(
+        Some(crate::picker::demo()),
+        false,
+    ));
+    let r = row(&a, 120);
+    for want in ["jk move", "i type", "enter open", "+ merge", "esc close"] {
+        assert!(r.contains(want), "normal: {want} in {r:?}");
+    }
+    // typing: the keys are letters, and esc steps back
+    let key = |c| crossterm::event::KeyEvent::new(c, crossterm::event::KeyModifiers::NONE);
+    a.picker
+        .as_mut()
+        .unwrap()
+        .key(key(crossterm::event::KeyCode::Char('i')), 4);
+    let r = row(&a, 120);
+    for want in ["type filter", "enter open", "esc done"] {
+        assert!(r.contains(want), "typing: {want} in {r:?}");
+    }
+    assert!(!r.contains("jk move") && !r.contains("esc close"), "{r:?}");
+}
