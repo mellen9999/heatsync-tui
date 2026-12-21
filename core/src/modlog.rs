@@ -163,11 +163,9 @@ impl Log {
             }
         }
         if a.by.is_empty() && a.platform == Platform::Twitch {
-            if let Some(i) = self
-                .told
-                .iter()
-                .position(|n| fits(a.kind, &a.channel, &a.who, n) && (a.at - n.at).abs() <= NAME_SECS)
-            {
+            if let Some(i) = self.told.iter().position(|n| {
+                fits(a.kind, &a.channel, &a.who, n) && (a.at - n.at).abs() <= NAME_SECS
+            }) {
                 a.by = self.told.remove(i).by;
             }
         }
@@ -322,7 +320,11 @@ mod tests {
             target: target.into(),
             by: by.into(),
             at,
-            label: if kind == Kind::Unban { "unbanned".into() } else { String::new() },
+            label: if kind == Kind::Unban {
+                "unbanned".into()
+            } else {
+                String::new()
+            },
         }
     }
 
@@ -345,21 +347,30 @@ mod tests {
         }
         assert_eq!(l.rows().next().unwrap().by, "modman");
         // a row is named once: a second frame for it waits
-        assert_eq!(l.heard(named("c", Kind::Ban, "troll", "other", 101), 102), Heard::Held);
+        assert_eq!(
+            l.heard(named("c", Kind::Ban, "troll", "other", 101), 102),
+            Heard::Held
+        );
         assert_eq!(l.rows().next().unwrap().by, "modman");
     }
 
     #[test]
     fn a_frame_before_the_echo_waits_and_names_the_row_when_it_comes() {
         let mut l = Log::default();
-        assert_eq!(l.heard(named("c", Kind::Ban, "troll", "modman", 100), 100), Heard::Held);
+        assert_eq!(
+            l.heard(named("c", Kind::Ban, "troll", "modman", 100), 100),
+            Heard::Held
+        );
         assert!(l.push(act("c", "Troll", "banned", 101)));
         assert_eq!(l.rows().next().unwrap().by, "modman");
         // spent: the next echo of the same person is not named by it
         assert!(l.push(act("c", "Troll", "banned", 140)));
         assert_eq!(l.rows().nth(1).unwrap().by, "");
         // a frame that waited past the window names nothing
-        assert_eq!(l.heard(named("c", Kind::Ban, "late", "m", 100), 100), Heard::Held);
+        assert_eq!(
+            l.heard(named("c", Kind::Ban, "late", "m", 100), 100),
+            Heard::Held
+        );
         assert!(l.push(act("c", "late", "banned", 100 + NAME_SECS + 1)));
         assert_eq!(l.rows().nth(2).unwrap().by, "");
     }
@@ -367,12 +378,30 @@ mod tests {
     #[test]
     fn a_deleted_line_that_names_no_author_is_named_by_room_alone() {
         let mut l = Log::default();
-        l.push(Act { kind: Kind::Delete, ..act("c", "", "deleted", 100) });
-        assert!(matches!(l.heard(named("c", Kind::Delete, "someone", "modman", 100), 100), Heard::Named(_)));
-        l.push(Act { kind: Kind::Delete, ..act("c", "bob", "deleted", 200) });
-        assert!(matches!(l.heard(named("c", Kind::Delete, "", "modman", 200), 200), Heard::Named(_)));
-        l.push(Act { kind: Kind::Delete, ..act("c", "bob", "deleted", 300) });
-        assert_eq!(l.heard(named("c", Kind::Delete, "carol", "modman", 300), 300), Heard::Held);
+        l.push(Act {
+            kind: Kind::Delete,
+            ..act("c", "", "deleted", 100)
+        });
+        assert!(matches!(
+            l.heard(named("c", Kind::Delete, "someone", "modman", 100), 100),
+            Heard::Named(_)
+        ));
+        l.push(Act {
+            kind: Kind::Delete,
+            ..act("c", "bob", "deleted", 200)
+        });
+        assert!(matches!(
+            l.heard(named("c", Kind::Delete, "", "modman", 200), 200),
+            Heard::Named(_)
+        ));
+        l.push(Act {
+            kind: Kind::Delete,
+            ..act("c", "bob", "deleted", 300)
+        });
+        assert_eq!(
+            l.heard(named("c", Kind::Delete, "carol", "modman", 300), 300),
+            Heard::Held
+        );
     }
 
     #[test]
@@ -380,24 +409,39 @@ mod tests {
         let mut l = Log::default();
         match l.heard(named("c", Kind::Unban, "troll", "modman", 100), 100) {
             Heard::Row(a) => {
-                assert_eq!((a.kind, a.who.as_str(), a.by.as_str(), a.label.as_str()), (Kind::Unban, "troll", "modman", "unbanned"));
+                assert_eq!(
+                    (a.kind, a.who.as_str(), a.by.as_str(), a.label.as_str()),
+                    (Kind::Unban, "troll", "modman", "unbanned")
+                );
             }
             h => panic!("{h:?}"),
         }
-        assert_eq!(l.heard(named("c", Kind::Unban, "troll", "modman", 101), 101), Heard::Twin);
+        assert_eq!(
+            l.heard(named("c", Kind::Unban, "troll", "modman", 101), 101),
+            Heard::Twin
+        );
         assert_eq!(l.len(), 1);
     }
 
     #[test]
     fn a_frame_never_names_a_kick_row_and_never_reaches_into_the_future() {
         let mut l = Log::default();
-        l.push(Act { platform: Platform::Kick, ..act("c", "troll", "banned", 100) });
-        assert_eq!(l.heard(named("c", Kind::Ban, "troll", "modman", 100), 100), Heard::Held);
+        l.push(Act {
+            platform: Platform::Kick,
+            ..act("c", "troll", "banned", 100)
+        });
+        assert_eq!(
+            l.heard(named("c", Kind::Ban, "troll", "modman", 100), 100),
+            Heard::Held
+        );
         assert_eq!(l.rows().next().unwrap().by, "");
         // a frame stamped far ahead of now counts as now
         let mut l = Log::default();
         l.push(act("c", "troll", "banned", 100));
-        assert!(matches!(l.heard(named("c", Kind::Ban, "troll", "m", 9_999_999), 105), Heard::Named(_)));
+        assert!(matches!(
+            l.heard(named("c", Kind::Ban, "troll", "m", 9_999_999), 105),
+            Heard::Named(_)
+        ));
     }
 
     #[test]

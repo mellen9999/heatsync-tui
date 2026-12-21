@@ -3150,7 +3150,13 @@ fn a_mod_log_frame_names_the_mod_behind_a_twitch_action() {
         r#"{"type":"modlog:action","broadcasterId":"1","broadcasterLogin":"Alpha","action":"timeout","target":"Troll","msgId":"","actor":"ModMan","at":1500000}"#,
     );
     assert_eq!(
-        (n.channel.as_str(), n.kind, n.target.as_str(), n.by.as_str(), n.at),
+        (
+            n.channel.as_str(),
+            n.kind,
+            n.target.as_str(),
+            n.by.as_str(),
+            n.at
+        ),
         ("alpha", Kind::Timeout, "troll", "modman", 1500)
     );
     let n = named(
@@ -3189,6 +3195,9 @@ fn a_kick_poll_the_server_reads_off_the_room_is_a_poll_note_in_that_room() {
         panic!("a note")
     };
     assert_eq!((l.platform, l.channel.as_str()), (Platform::Kick, "scene"));
-    assert_eq!(l.note.expect("a note").what, "poll: best pizza? — pepperoni / cheese");
+    assert_eq!(
+        l.note.expect("a note").what,
+        "poll: best pizza? — pepperoni / cheese"
+    );
     assert_eq!(l.extra.event, Some(Switch::Poll));
 }

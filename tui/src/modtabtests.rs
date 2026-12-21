@@ -440,7 +440,10 @@ fn an_unban_and_a_lifted_timeout_are_rows_of_their_own_naming_the_mod() {
     named(&mut a, act_frame("untimeout", "cat", "modman"));
     assert_eq!(
         texts(&a),
-        ["xqc troll unbanned by modman", "xqc cat timeout lifted by modman"]
+        [
+            "xqc troll unbanned by modman",
+            "xqc cat timeout lifted by modman"
+        ]
     );
     // the filter's unban action finds both
     let rows: Vec<_> = a.special.modlog.rows().map(|r| r.kind).collect();

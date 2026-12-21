@@ -512,11 +512,20 @@ mod tests {
         );
         // no 2x: the first webp; no webp: none
         assert_eq!(
-            stv_badge_url(&badge("https://cdn.7tv.app/badge/01ABC/", json!([{"name": "1x.webp"}])))
-                .as_deref(),
+            stv_badge_url(&badge(
+                "https://cdn.7tv.app/badge/01ABC/",
+                json!([{"name": "1x.webp"}])
+            ))
+            .as_deref(),
             Some("https://cdn.7tv.app/badge/01ABC/1x.webp")
         );
-        assert_eq!(stv_badge_url(&badge("//cdn.7tv.app/badge/x", json!([{"name": "1x.avif"}]))), None);
+        assert_eq!(
+            stv_badge_url(&badge(
+                "//cdn.7tv.app/badge/x",
+                json!([{"name": "1x.avif"}])
+            )),
+            None
+        );
         // off 7tv's path, off https, or a name that climbs out of it: none
         for bad in [
             badge("//evil.example/badge/01ABC", files.clone()),

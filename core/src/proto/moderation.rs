@@ -178,7 +178,8 @@ fn removal(
 
 /// a twitch login as heatsync spells one: lowercase letters, digits, underscore, 1 to 25.
 fn login(s: &str) -> Option<String> {
-    let ok = (1..=25).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_');
+    let ok =
+        (1..=25).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_');
     ok.then(|| s.to_ascii_lowercase())
 }
 

@@ -136,7 +136,11 @@ fn show(app: &mut App, act: &Act) {
 /// a row of its own, and a frame that came first waits for its row.
 pub(crate) fn named(app: &mut App, n: Named) {
     // a room not open here has no rows to name and none to add, as a removal there is not filed
-    if !app.channels.iter().any(|c| c.matches(Platform::Twitch, &n.channel)) {
+    if !app
+        .channels
+        .iter()
+        .any(|c| c.matches(Platform::Twitch, &n.channel))
+    {
         return;
     }
     match app.special.modlog.heard(n, crate::clock::now_secs() as i64) {

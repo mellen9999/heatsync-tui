@@ -98,7 +98,12 @@ fn parse_chatterino(v: &Value) -> HashMap<u64, Vec<String>> {
         else {
             continue;
         };
-        for u in b.get("users").and_then(Value::as_array).into_iter().flatten() {
+        for u in b
+            .get("users")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
             let id = u.as_u64().or_else(|| u.as_str()?.parse().ok());
             if let Some(id) = id {
                 if people >= LIST_USERS {

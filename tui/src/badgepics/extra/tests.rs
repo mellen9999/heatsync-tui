@@ -24,7 +24,10 @@ fn a_flair_is_the_twitch_sub_badge_on_twitchs_cdn_and_nothing_else() {
     for id in [2, 3, 4, 5] {
         assert_eq!(got[&id], None, "{id}");
     }
-    assert!(!got.contains_key(&9), "an id nobody asked about is not read");
+    assert!(
+        !got.contains_key(&9),
+        "an id nobody asked about is not read"
+    );
     // not the shape the route answers with: asked again later, never "wears none"
     for bad in [json!({}), json!({"flairs": []}), json!(3), json!(null)] {
         assert!(parse_flairs(&bad, &[1]).is_none(), "{bad}");
@@ -65,12 +68,19 @@ fn a_chatter_wears_the_7tv_badge_then_chatterinos_then_the_flair_at_most_three()
     assert_eq!(x.urls(&m, None), [CHAT, SUB]);
     // a 7tv address off 7tv's badge path is nothing
     assert_eq!(x.urls(&m, Some("https://evil.example/b.webp")), [CHAT, SUB]);
-    assert_eq!(x.urls(&m, Some("https://cdn.7tv.app/badge/x/../../emote/y.webp")), [CHAT, SUB]);
+    assert_eq!(
+        x.urls(&m, Some("https://cdn.7tv.app/badge/x/../../emote/y.webp")),
+        [CHAT, SUB]
+    );
     // the three that never are: a chatter of another id, a kick line, and an id that is not a number
     assert!(x.urls(&line("6"), None).is_empty());
     let mut k = line("5");
     k.platform = Platform::Kick;
-    assert_eq!(x.urls(&k, Some(STV)), [STV], "chatterino and flair are twitch's");
+    assert_eq!(
+        x.urls(&k, Some(STV)),
+        [STV],
+        "chatterino and flair are twitch's"
+    );
     assert_eq!(x.urls(&line("kick_5"), None), Vec::<&str>::new());
 }
 
@@ -125,7 +135,11 @@ fn the_chatters_held_are_bounded() {
     for i in 0..(MAX_CHATTERS as u64 + 50) {
         x.want(&line(&i.to_string()));
     }
-    assert_eq!(x.flairs.len(), MAX_CHATTERS, "every slot in flight: no more are asked");
+    assert_eq!(
+        x.flairs.len(),
+        MAX_CHATTERS,
+        "every slot in flight: no more are asked"
+    );
     // answers land: the oldest makes room for a new chatter
     for e in x.flairs.values_mut() {
         e.asked = false;

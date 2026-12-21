@@ -597,7 +597,11 @@ fn a_sub_flair_and_a_7tv_badge_draw_after_the_room_badges_with_the_name_a_gap_be
     assert_eq!(at, [(0, 2), (2, 2), (4, 2)], "mod, 7tv, then the flair");
     assert_eq!(rows[0].places[1].key, badge_key(STV));
     assert_eq!(rows[0].places[2].key, badge_key(FLAIR));
-    assert!(text_of(&rows).starts_with("       u"), "{:?}", text_of(&rows));
+    assert!(
+        text_of(&rows).starts_with("       u"),
+        "{:?}",
+        text_of(&rows)
+    );
     // a chatter with a flair and no room badge at all keeps the gap before the name
     let bare = chatter(Platform::Twitch, Vec::new());
     let rows = lay_with(&f, &bare, EmoteMode::Term(&s), None);
@@ -620,7 +624,12 @@ fn an_extra_picture_landing_moves_nothing_and_a_chatter_with_none_costs_no_cell(
     let g = fixture(Platform::Twitch, Some(twitch_map()));
     let none = lay_with(&g, &m, EmoteMode::Term(&store(&[])), None);
     assert!(none[0].places.is_empty());
-    assert_eq!(none[0].line.width(), lay_out(&g, &m, EmoteMode::Term(&store(&[])), true)[0].line.width());
+    assert_eq!(
+        none[0].line.width(),
+        lay_out(&g, &m, EmoteMode::Term(&store(&[])), true)[0]
+            .line
+            .width()
+    );
 }
 
 #[test]
@@ -646,15 +655,27 @@ fn the_screen_asks_the_loader_for_an_extra_picture_unless_letters_are_on() {
     let m = chatter(Platform::Twitch, Vec::new());
     let mut st = Some(EmoteStore::test_store(8, 16));
     let fb = None;
-    f.pics
-        .request(&mut st, &fb, &f.ch, &m, crate::zebra::Under::default(), Some(STV));
+    f.pics.request(
+        &mut st,
+        &fb,
+        &f.ch,
+        &m,
+        crate::zebra::Under::default(),
+        Some(STV),
+    );
     let sent = st.as_ref().unwrap();
     assert!(sent.test_asked(&badge_key(FLAIR)) && sent.test_asked(&badge_key(STV)));
     let mut off = fixture(Platform::Twitch, Some(twitch_map()));
     off.pics.set_on(false);
     off.pics.extra.seed_flair(5, Some(FLAIR));
     let mut st = Some(EmoteStore::test_store(8, 16));
-    off.pics
-        .request(&mut st, &fb, &off.ch, &m, crate::zebra::Under::default(), None);
+    off.pics.request(
+        &mut st,
+        &fb,
+        &off.ch,
+        &m,
+        crate::zebra::Under::default(),
+        None,
+    );
     assert!(!st.as_ref().unwrap().test_asked(&badge_key(FLAIR)));
 }
