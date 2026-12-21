@@ -437,6 +437,7 @@ proto.hype_end=το hype train τελείωσε — επίπεδο {level}
 proto.hype_start=hype train — επίπεδο {level}
 proto.raided=έκανε raid στον {target}
 proto.raided_viewers=έκανε raid στον {target} με {viewers} θεατές
+proto.raided_in=ο/η {from} έκανε raid με {viewers} θεατές
 proto.redeemed=εξαργύρωσε
 proto.redeemed_cost=εξαργύρωσε {title} ({cost})
 proto.redeemed_title=εξαργύρωσε {title}

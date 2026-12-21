@@ -437,6 +437,7 @@ proto.hype_end=hype train slut — niveau {level}
 proto.hype_start=hype train — niveau {level}
 proto.raided=raidede {target}
 proto.raided_viewers=raidede {target} med {viewers} seere
+proto.raided_in={from} raidede ind med {viewers} seere
 proto.redeemed=indløste
 proto.redeemed_cost=indløste {title} ({cost})
 proto.redeemed_title=indløste {title}

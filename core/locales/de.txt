@@ -437,6 +437,7 @@ proto.hype_end=hype train beendet — level {level}
 proto.hype_start=hype train — level {level}
 proto.raided={target} geraidet
 proto.raided_viewers={target} mit {viewers} zuschauern geraidet
+proto.raided_in={from} ist mit {viewers} zuschauern reingeraidet
 proto.redeemed=eingelöst
 proto.redeemed_cost={title} eingelöst ({cost})
 proto.redeemed_title={title} eingelöst

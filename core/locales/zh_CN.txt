@@ -437,6 +437,7 @@ proto.hype_end=hype train 结束 — 等级 {level}
 proto.hype_start=hype train — 等级 {level}
 proto.raided=raid 了 {target}
 proto.raided_viewers=带着 {viewers} 位观众 raid 了 {target}
+proto.raided_in={from} 带着 {viewers} 位观众突袭而来
 proto.redeemed=兑换了
 proto.redeemed_cost=兑换了 {title} ({cost})
 proto.redeemed_title=兑换了 {title}

@@ -437,6 +437,7 @@ proto.hype_end=انتهى hype train — المستوى {level}
 proto.hype_start=hype train — المستوى {level}
 proto.raided=شنّ raid على {target}
 proto.raided_viewers=شنّ raid على {target} بـ {viewers} مشاهد
+proto.raided_in={from} شنّ raid بـ {viewers} مشاهد
 proto.redeemed=استبدل
 proto.redeemed_cost=استبدل {title} ({cost})
 proto.redeemed_title=استبدل {title}

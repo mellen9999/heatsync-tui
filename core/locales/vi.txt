@@ -437,6 +437,7 @@ proto.hype_end=hype train kết thúc — cấp {level}
 proto.hype_start=hype train — cấp {level}
 proto.raided=raid {target}
 proto.raided_viewers=raid {target} với {viewers} người xem
+proto.raided_in={from} raid vào với {viewers} người xem
 proto.redeemed=đã đổi
 proto.redeemed_cost=đã đổi {title} ({cost})
 proto.redeemed_title=đã đổi {title}

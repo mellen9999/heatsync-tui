@@ -941,6 +941,7 @@ proto.gifted_subs	e76b5921	f060de92
 proto.hype_end	42986713	c6e3fe5b
 proto.hype_start	302b50b7	f9ef771c
 proto.raided	8e732443	95cca641
+proto.raided_in	bebe75db	0a962f1f
 proto.raided_viewers	fe79ece9	fa1e23a4
 proto.redeemed	21b7fd7c	c0eb6b5f
 proto.redeemed_cost	ee449492	fb8aa86b

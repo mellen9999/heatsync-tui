@@ -43,7 +43,8 @@ use social::{
 pub use social::{dm_refs, dm_row_id, feed_row, origins_from};
 pub use stream::pin_from;
 use stream::{
-    follow_colors, follow_history, follow_snapshot, pin_event, roomstate_event, stream_line,
+    follow_colors, follow_history, follow_snapshot, pin_event, room_mode_event, roomstate_event,
+    stream_line,
 };
 use tabs::config_event;
 pub use tabs::{entries as tab_entries, tab_of};
@@ -116,6 +117,9 @@ pub enum Target {
     Author(String),
     /// the whole channel.
     All,
+    /// a ban or timeout lifted from this person (kick's unban): their struck lines come back, except a line a mod
+    /// deleted (that one stays struck).
+    Unban(String),
 }
 
 /// a moderation event: the lines stay on screen, struck through and tagged
@@ -394,12 +398,15 @@ pub fn parse(raw: &str) -> Event {
         // carries its platform). twitch stream:sub / stream:sub-gift are
         // deliberately NOT parsed — the IRC usernotice already covers every
         // channel, and connected broadcasters would double-post.
-        "stream:online" | "stream:offline" | "stream:update" | "stream:raid" | "stream:redeem"
-        | "stream:hype-start" | "stream:hype-end" | "stream:poll" | "stream:prediction"
-        | "moment:spike" => stream_line(&v).map(Event::Chat).unwrap_or(Event::Ignore),
+        "stream:online" | "stream:offline" | "stream:update" | "stream:raid" | "stream:raid-in"
+        | "stream:redeem" | "stream:hype-start" | "stream:hype-end" | "stream:poll"
+        | "stream:prediction" | "moment:spike" => {
+            stream_line(&v).map(Event::Chat).unwrap_or(Event::Ignore)
+        }
         "follow:stream:online" | "follow:stream:offline" | "follow:stream:update" => {
             stream_line(&v).map(Event::Chat).unwrap_or(Event::Ignore)
         }
+        "stream:room-mode" => room_mode_event(&v),
         "follow:history" => follow_history(&v),
         "follow:colors" => follow_colors(&v),
         "pin:set" | "pin:clear" => pin_event(&v),

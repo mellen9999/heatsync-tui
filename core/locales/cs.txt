@@ -437,6 +437,7 @@ proto.hype_end=hype train skončil — úroveň {level}
 proto.hype_start=hype train — úroveň {level}
 proto.raided=raid na {target}
 proto.raided_viewers=raid na {target} s {viewers} diváky
+proto.raided_in={from} udělal raid s {viewers} diváky
 proto.redeemed=uplatnil
 proto.redeemed_cost=uplatnil {title} ({cost})
 proto.redeemed_title=uplatnil {title}

@@ -437,6 +437,7 @@ proto.hype_end=hype train จบ — level {level}
 proto.hype_start=hype train — level {level}
 proto.raided=raid ไป {target}
 proto.raided_viewers=raid ไป {target} พร้อมผู้ชม {viewers} คน
+proto.raided_in={from} เรดมาพร้อมผู้ชม {viewers}
 proto.redeemed=แลกรางวัล
 proto.redeemed_cost=แลก {title} ({cost})
 proto.redeemed_title=แลก {title}

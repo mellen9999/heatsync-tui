@@ -437,6 +437,7 @@ proto.hype_end=hype train päättyi — taso {level}
 proto.hype_start=hype train — taso {level}
 proto.raided=raidasi kanavalle {target}
 proto.raided_viewers=raidasi kanavalle {target} {viewers} katsojalla
+proto.raided_in={from} raidasi tänne {viewers} katsojan kanssa
 proto.redeemed=lunasti
 proto.redeemed_cost=lunasti {title} ({cost})
 proto.redeemed_title=lunasti {title}

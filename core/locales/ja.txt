@@ -437,6 +437,7 @@ proto.hype_end=ハイプトレイン終了 — レベル {level}
 proto.hype_start=ハイプトレイン — レベル {level}
 proto.raided={target} を raid
 proto.raided_viewers={target} を {viewers} 人で raid
+proto.raided_in={from} が視聴者 {viewers} 人でレイドしてきた
 proto.redeemed=交換
 proto.redeemed_cost={title} を交換 ({cost})
 proto.redeemed_title={title} を交換

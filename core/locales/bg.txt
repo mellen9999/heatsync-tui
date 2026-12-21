@@ -437,6 +437,7 @@ proto.hype_end=hype train свърши — ниво {level}
 proto.hype_start=hype train — ниво {level}
 proto.raided=рейд към {target}
 proto.raided_viewers=рейд към {target} с {viewers} зрители
+proto.raided_in={from} направи raid с {viewers} зрители
 proto.redeemed=осребри
 proto.redeemed_cost=осребри {title} ({cost})
 proto.redeemed_title=осребри {title}

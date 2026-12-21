@@ -437,6 +437,7 @@ proto.hype_end=hype train खत्म — level {level}
 proto.hype_start=hype train — level {level}
 proto.raided={target} को raid किया
 proto.raided_viewers={viewers} दर्शकों के साथ {target} को raid किया
+proto.raided_in={from} ने {viewers} दर्शकों के साथ raid किया
 proto.redeemed=redeem किया
 proto.redeemed_cost={title} redeem किया ({cost})
 proto.redeemed_title={title} redeem किया

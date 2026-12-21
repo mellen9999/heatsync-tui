@@ -437,6 +437,7 @@ proto.hype_end=hype train bitti — seviye {level}
 proto.hype_start=hype train — seviye {level}
 proto.raided={target} kanalına raid yaptı
 proto.raided_viewers={target} kanalına {viewers} izleyiciyle raid yaptı
+proto.raided_in={from} {viewers} izleyiciyle baskın yaptı
 proto.redeemed=ödül kullandı
 proto.redeemed_cost={title} kullandı ({cost})
 proto.redeemed_title={title} kullandı

@@ -83,6 +83,33 @@ impl RoomModes {
     }
 }
 
+/// kick's moved modes (`stream:room-mode`): the words for each mode the frame names, never a diff. the server
+/// keeps kick's baseline and sends only what changed, so each named mode is the news.
+pub fn named(now: RoomState) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(s) = now.slow {
+        out.push(if s == 0 {
+            tr("room.slow_off").to_string()
+        } else {
+            trf("room.slow_on", &[("dur", &fmt_secs(s as u64))])
+        });
+    }
+    if let Some(f) = now.followers {
+        out.push(match f {
+            n if n < 0 => tr("room.followers_off").to_string(),
+            0 => tr("room.followers_on").to_string(),
+            n => trf("room.followers_dur", &[("dur", &fmt_secs(n as u64 * 60))]),
+        });
+    }
+    if let Some(e) = now.emote_only {
+        out.push(on_off("room.emote_only_on", "room.emote_only_off", e));
+    }
+    if let Some(s) = now.subs_only {
+        out.push(on_off("room.sub_only_on", "room.sub_only_off", s));
+    }
+    out
+}
+
 fn on_off(on_key: &'static str, off_key: &'static str, on: bool) -> String {
     tr(if on { on_key } else { off_key }).to_string()
 }

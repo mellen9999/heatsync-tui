@@ -108,7 +108,56 @@ pub(super) fn kick_moderation_event(v: &Value) -> Event {
                 wire_secs(v),
             )
         }
+        // a lifted ban or timeout: the person's struck lines come back, and one note says so
+        Some("unban") => {
+            let who = field(v, "username");
+            if who.is_empty() {
+                return Event::Ignore;
+            }
+            unban(
+                Platform::Kick,
+                channel,
+                who,
+                field(v, "moderator"),
+                wire_secs(v),
+            )
+        }
         _ => Event::Ignore,
+    }
+}
+
+/// a ban or timeout lifted from `who`: a mod-log note ("unbanned", "by name" when the platform says who), and
+/// their struck lines un-struck.
+fn unban(platform: Platform, channel: String, who: String, by: String, at: u64) -> Event {
+    let label = tr("proto.unbanned").to_string();
+    let said = if by.is_empty() {
+        label.clone()
+    } else {
+        trf("modlog.by", &[("what", &label), ("by", &by)])
+    };
+    let mut line = note_line(
+        platform,
+        channel.clone(),
+        who.clone(),
+        None,
+        NoteKind::Mod,
+        said,
+        String::new(),
+    );
+    if let Some(l) = line.as_mut() {
+        l.extra.ts = at;
+    }
+    Event::Delete {
+        line,
+        del: Delete {
+            platform,
+            channel,
+            target: Target::Unban(who),
+            label,
+            secs: None,
+            at,
+            by,
+        },
     }
 }
 

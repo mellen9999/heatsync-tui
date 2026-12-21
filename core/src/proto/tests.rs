@@ -1301,7 +1301,7 @@ fn kick_removals_read_like_twitchs() {
     for raw in [
         r#"{"type":"kick-moderation","channel":"xqc","action":"ban"}"#,
         r#"{"type":"kick-moderation","channel":"xqc","action":"delete"}"#,
-        r#"{"type":"kick-moderation","channel":"xqc","action":"unban","username":"troll"}"#,
+        r#"{"type":"kick-moderation","channel":"xqc","action":"unban"}"#,
     ] {
         assert!(matches!(parse(raw), Event::Ignore), "{raw}");
     }
@@ -3200,4 +3200,108 @@ fn a_kick_poll_the_server_reads_off_the_room_is_a_poll_note_in_that_room() {
         "poll: best pizza? — pepperoni / cheese"
     );
     assert_eq!(l.extra.event, Some(Switch::Poll));
+}
+
+#[test]
+fn a_kick_unban_names_the_person_and_lifts_their_strike() {
+    let (l, d) = del(
+        r#"{"type":"kick-moderation","platform":"kick","channel":"xqc","action":"unban",
+        "username":"Troll","moderator":"Modguy","timestamp":1}"#,
+    );
+    let l = l.unwrap();
+    assert_eq!((l.platform, l.user.as_str()), (Platform::Kick, "Troll"));
+    assert_eq!(l.note.unwrap().what, "unbanned by Modguy");
+    assert_eq!(
+        (d.platform, d.channel.as_str(), d.target),
+        (Platform::Kick, "xqc", Target::Unban("Troll".into()))
+    );
+    assert_eq!(d.label, "unbanned");
+    let (bare, _) =
+        del(r#"{"type":"kick-moderation","channel":"xqc","action":"unban","username":"troll"}"#);
+    assert_eq!(
+        bare.unwrap().note.unwrap().what,
+        "unbanned",
+        "no moderator, no by"
+    );
+}
+
+#[test]
+fn a_kick_raid_in_is_a_raid_row_held_by_the_raid_switch() {
+    let raid = r#"{"type":"stream:raid-in","platform":"kick","channel":"alpha","from":"Big_Raider","viewers":346}"#;
+    let l = match parse(raid) {
+        Event::Chat(l) => l,
+        e => panic!("expected a row, got {e:?}"),
+    };
+    assert_eq!((l.platform, l.channel.as_str()), (Platform::Kick, "alpha"));
+    let n = l.note.as_ref().unwrap();
+    assert_eq!(
+        (n.kind, n.what.as_str()),
+        (NoteKind::Raid, "Big_Raider raided in with 346 viewers")
+    );
+    assert_eq!(l.extra.event, Some(crate::events::Switch::Raid));
+    for junk in [
+        r#"{"type":"stream:raid-in","platform":"kick","channel":"alpha"}"#,
+        r#"{"type":"stream:raid-in","platform":"kick","channel":"alpha","from":""}"#,
+        r#"{"type":"stream:raid-in","platform":"twitch","channel":"alpha","from":"x","viewers":1}"#,
+        r#"{"type":"stream:raid-in","platform":"kick","from":"x","viewers":1}"#,
+    ] {
+        assert!(matches!(parse(junk), Event::Ignore), "{junk}");
+    }
+}
+
+#[test]
+fn a_kick_room_mode_frame_is_one_note_per_mode_that_moved() {
+    let said = |raw: &str| match parse(raw) {
+        Event::Batch(es) => es
+            .into_iter()
+            .map(|e| match e {
+                Event::Chat(l) => {
+                    assert_eq!(
+                        (l.platform, l.note.as_ref().unwrap().kind),
+                        (Platform::Kick, NoteKind::Mode)
+                    );
+                    l.note.unwrap().what
+                }
+                e => panic!("expected a row, got {e:?}"),
+            })
+            .collect::<Vec<_>>(),
+        Event::Ignore => Vec::new(),
+        e => panic!("unexpected {e:?}"),
+    };
+    assert_eq!(
+        said(
+            r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","slow":30,"followers":10,"emote":true,"subs":false}"#
+        ),
+        [
+            "slow mode 30s",
+            "followers-only 10m",
+            "emote-only on",
+            "sub-only off"
+        ]
+    );
+    assert_eq!(
+        said(
+            r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","slow":0,"followers":-1}"#
+        ),
+        ["slow mode off", "followers-only off"]
+    );
+    assert_eq!(
+        said(r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","followers":0}"#),
+        ["followers-only on"]
+    );
+    // nothing named, the wrong type, not kick, no room: nothing
+    for junk in [
+        r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc"}"#,
+        r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","slow":"3","emote":1,"subs":null}"#,
+        r#"{"type":"stream:room-mode","platform":"twitch","channel":"xqc","slow":3}"#,
+        r#"{"type":"stream:room-mode","platform":"kick","slow":3}"#,
+    ] {
+        assert!(said(junk).is_empty(), "{junk}");
+    }
+    // a long wait is bounded
+    assert_eq!(
+        said(r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","slow":9000000000}"#)
+            .len(),
+        1
+    );
 }

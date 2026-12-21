@@ -437,6 +437,7 @@ proto.hype_end=natapos ang hype train — level {level}
 proto.hype_start=hype train — level {level}
 proto.raided=nag-raid sa {target}
 proto.raided_viewers=nag-raid sa {target} kasama ang {viewers} viewers
+proto.raided_in=nag-raid si {from} kasama ang {viewers} viewers
 proto.redeemed=nag-redeem
 proto.redeemed_cost=nag-redeem ng {title} ({cost})
 proto.redeemed_title=nag-redeem ng {title}

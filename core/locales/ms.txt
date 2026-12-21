@@ -437,6 +437,7 @@ proto.hype_end=hype train tamat — tahap {level}
 proto.hype_start=hype train — tahap {level}
 proto.raided=raid {target}
 proto.raided_viewers=raid {target} dengan {viewers} penonton
+proto.raided_in={from} raid masuk dengan {viewers} penonton
 proto.redeemed=tebus
 proto.redeemed_cost=tebus {title} ({cost})
 proto.redeemed_title=tebus {title}

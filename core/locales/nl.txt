@@ -437,6 +437,7 @@ proto.hype_end=hype train afgelopen — level {level}
 proto.hype_start=hype train — level {level}
 proto.raided={target} geraid
 proto.raided_viewers={target} geraid met {viewers} kijkers
+proto.raided_in={from} raidde binnen met {viewers} kijkers
 proto.redeemed=ingewisseld
 proto.redeemed_cost={title} ingewisseld ({cost})
 proto.redeemed_title={title} ingewisseld

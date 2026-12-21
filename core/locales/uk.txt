@@ -437,6 +437,7 @@ proto.hype_end=хайп-трейн закінчився — рівень {level}
 proto.hype_start=хайп-трейн — рівень {level}
 proto.raided=рейд на {target}
 proto.raided_viewers=рейд на {target} з {viewers} глядачами
+proto.raided_in={from} зарейдив із {viewers} глядачами
 proto.redeemed=активував
 proto.redeemed_cost=активував {title} ({cost})
 proto.redeemed_title=активував {title}

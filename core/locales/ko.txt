@@ -437,6 +437,7 @@ proto.hype_end=하이프 트레인 종료 — 레벨 {level}
 proto.hype_start=하이프 트레인 — 레벨 {level}
 proto.raided={target} raid
 proto.raided_viewers={target} 으로 시청자 {viewers}명과 raid
+proto.raided_in={from}이(가) 시청자 {viewers}명과 레이드 옴
 proto.redeemed=교환
 proto.redeemed_cost={title} 교환 ({cost})
 proto.redeemed_title={title} 교환

@@ -437,6 +437,7 @@ proto.hype_end=hype train vége — szint: {level}
 proto.hype_start=hype train — szint: {level}
 proto.raided=raidelte: {target}
 proto.raided_viewers=raidelte: {target}, {viewers} nézővel
+proto.raided_in={from} raidelt ide {viewers} nézővel
 proto.redeemed=beváltott
 proto.redeemed_cost=beváltotta: {title} ({cost})
 proto.redeemed_title=beváltotta: {title}

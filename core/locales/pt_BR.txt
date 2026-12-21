@@ -437,6 +437,7 @@ proto.hype_end=hype train acabou — nível {level}
 proto.hype_start=hype train — nível {level}
 proto.raided=fez raid em {target}
 proto.raided_viewers=fez raid em {target} com {viewers} espectadores
+proto.raided_in={from} chegou de raid com {viewers} espectadores
 proto.redeemed=resgatou
 proto.redeemed_cost=resgatou {title} ({cost})
 proto.redeemed_title=resgatou {title}

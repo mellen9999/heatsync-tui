@@ -1047,12 +1047,33 @@ impl Channel {
     /// that names no room matches any.
     pub fn apply(&mut self, d: &proto::Delete) -> usize {
         let mut n = 0;
+        // an unban takes the strike off a person's lines a ban or timeout put it on; a line a mod deleted, or a
+        // clear of the whole chat took, stays struck
+        let (deleted, cleared) = (
+            crate::i18n::tr("proto.deleted"),
+            crate::i18n::tr("proto.cleared"),
+        );
         for m in self.messages.iter_mut() {
-            if m.platform != d.platform || m.note.is_some() || m.gone.is_some() {
+            if m.platform != d.platform || m.note.is_some() {
                 continue;
             }
             let room = m.extra.channel.as_str();
             if !d.channel.is_empty() && !room.is_empty() && !room.eq_ignore_ascii_case(&d.channel) {
+                continue;
+            }
+            if let proto::Target::Unban(u) = &d.target {
+                if !m.user.is_empty()
+                    && m.user.eq_ignore_ascii_case(u)
+                    && m.gone
+                        .as_deref()
+                        .is_some_and(|g| g != deleted && g != cleared)
+                {
+                    m.gone = None;
+                    n += 1;
+                }
+                continue;
+            }
+            if m.gone.is_some() {
                 continue;
             }
             let hit = match &d.target {
@@ -1060,6 +1081,7 @@ impl Channel {
                 proto::Target::User(u) => !m.user.is_empty() && m.user.eq_ignore_ascii_case(u),
                 proto::Target::Author(id) => m.uid.as_deref() == Some(id.as_str()),
                 proto::Target::All => true,
+                proto::Target::Unban(_) => false,
             };
             if hit {
                 m.gone = Some(d.label.clone());
@@ -1677,6 +1699,47 @@ mod channel_tests {
             c.apply(&del(proto::Target::Msg("id1".into()), "deleted")),
             0,
             "already marked"
+        );
+    }
+
+    #[test]
+    fn an_unban_takes_the_strike_off_a_ban_but_not_a_delete_or_a_clear() {
+        let mut c = Channel::new("x", Platform::Twitch, 8);
+        for (i, t) in ["a", "b", "c", "d"].iter().enumerate() {
+            let mut m = msg(if i == 3 { "other" } else { "Troll" }, t);
+            m.id = Some(format!("id{i}"));
+            c.record(m, 1);
+        }
+        c.apply(&del(proto::Target::Msg("id1".into()), "deleted"));
+        c.apply(&del(proto::Target::User("troll".into()), "banned"));
+        c.apply(&del(proto::Target::All, "cleared"));
+        assert_eq!(
+            gone_after(&c),
+            vec![
+                Some("banned".into()),
+                Some("deleted".into()),
+                Some("banned".into()),
+                Some("cleared".into())
+            ]
+        );
+        // a ban earlier than the clear: the first line was banned, the last was cleared
+        let mut c = Channel::new("x", Platform::Twitch, 8);
+        for (i, t) in ["a", "b", "c"].iter().enumerate() {
+            let mut m = msg("Troll", t);
+            m.id = Some(format!("id{i}"));
+            c.record(m, 1);
+        }
+        c.apply(&del(proto::Target::Msg("id1".into()), "deleted"));
+        c.apply(&del(proto::Target::User("troll".into()), "timed out 10m"));
+        assert_eq!(
+            c.apply(&del(proto::Target::Unban("TROLL".into()), "unbanned")),
+            2
+        );
+        assert_eq!(gone_after(&c), vec![None, Some("deleted".into()), None]);
+        assert_eq!(
+            c.apply(&del(proto::Target::Unban("troll".into()), "unbanned")),
+            0,
+            "nothing left to lift"
         );
     }
 

@@ -69,6 +69,47 @@ pub(super) fn roomstate_event(v: &Value) -> Event {
     )
 }
 
+/// kick's `stream:room-mode`: the modes that moved (slow seconds, followers minutes with -1 off, subs, emote), one
+/// note each in the words a twitch room's own change gets. hostile: a mode of the wrong type is left out, numbers bounded.
+pub(super) fn room_mode_event(v: &Value) -> Event {
+    let channel = field(v, "channel");
+    if channel.is_empty() || v.get("platform").and_then(Value::as_str) != Some("kick") {
+        return Event::Ignore;
+    }
+    let state = RoomState {
+        slow: v
+            .get("slow")
+            .and_then(Value::as_i64)
+            .map(|x| x.clamp(0, 86_400) as u32),
+        followers: v
+            .get("followers")
+            .and_then(Value::as_i64)
+            .map(|x| x.clamp(-1, 129_600) as i32),
+        emote_only: v.get("emote").and_then(Value::as_bool),
+        subs_only: v.get("subs").and_then(Value::as_bool),
+    };
+    let notes: Vec<Event> = crate::room::named(state)
+        .into_iter()
+        .filter_map(|what| {
+            note_line(
+                Platform::Kick,
+                channel.clone(),
+                String::new(),
+                None,
+                NoteKind::Mode,
+                what,
+                String::new(),
+            )
+        })
+        .map(Event::Chat)
+        .collect();
+    if notes.is_empty() {
+        Event::Ignore
+    } else {
+        Event::Batch(notes)
+    }
+}
+
 /// the line, held by the stream-event switch `s`.
 pub(super) fn held_by(mut l: ChatLine, s: Switch) -> ChatLine {
     l.extra.event = Some(s);
@@ -269,6 +310,29 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 None,
                 NoteKind::Raid,
                 what,
+                String::new(),
+            )
+            .map(|l| held_by(l, Switch::Raid))
+        }
+        // a kick channel landing on this room: the same row and switch as a raid out
+        "stream:raid-in" => {
+            let from = field(v, "from");
+            if from.is_empty() || platform != Platform::Kick {
+                return None;
+            }
+            note_line(
+                platform,
+                channel,
+                String::new(),
+                None,
+                NoteKind::Raid,
+                trf(
+                    "proto.raided_in",
+                    &[
+                        ("from", &from),
+                        ("viewers", &n("viewers").min(10_000_000).to_string()),
+                    ],
+                ),
                 String::new(),
             )
             .map(|l| held_by(l, Switch::Raid))
