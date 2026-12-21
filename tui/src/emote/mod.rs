@@ -11,6 +11,7 @@ pub mod emojifind;
 #[cfg(target_os = "linux")]
 pub mod emojifont;
 pub mod emojikey;
+mod emojilayer;
 pub mod fb;
 #[cfg(target_os = "linux")]
 pub mod fbcells;

@@ -61,6 +61,21 @@ pub fn cluster(s: &str) -> Option<usize> {
     Some(end(&mut it))
 }
 
+/// a tag no chat text can hold (a control byte): the url of a stack's layer that is an emoji, not a download.
+const LAYER_TAG: &str = "\u{1}emoji:";
+
+/// the layer url of `cluster` as the base of a stack: an overlay emote laid on an emoji is one picture,
+/// the emoji under the emote. the loader makes it from the system's colour emoji font, never fetches it.
+pub fn layer_url(cluster: &str) -> String {
+    format!("{LAYER_TAG}{cluster}")
+}
+
+/// the emoji a layer url stands for; None for any other url.
+pub fn layer_cluster(url: &str) -> Option<&str> {
+    url.strip_prefix(LAYER_TAG)
+        .filter(|c| !c.is_empty() && !c.contains(['\n', '#']))
+}
+
 /// does `s` hold an emoji anywhere.
 pub fn any(s: &str) -> bool {
     s.char_indices().any(|(i, _)| cluster(&s[i..]).is_some())

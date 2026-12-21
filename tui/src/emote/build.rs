@@ -61,6 +61,10 @@ pub(super) fn source_url(url: &str, min_px: u32) -> Option<String> {
 /// fetch an emote at a resolution that covers `min_px`, falling back to the url
 /// we were given if the higher tier 404s or the host is unknown.
 fn fetch_at(url: &str, min_px: u32) -> Option<Vec<u8>> {
+    // an emoji under an overlay is made from the system's font, never downloaded
+    if let Some(cluster) = heatsync_core::emoji::layer_cluster(url) {
+        return super::emojilayer::bytes(cluster, min_px);
+    }
     if let Some(alt) = source_url(url, min_px) {
         if let Some(bytes) = http::image_bytes(&alt) {
             return Some(bytes);

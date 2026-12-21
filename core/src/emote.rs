@@ -1909,6 +1909,8 @@ pub fn segments_read(
     // the last word drawn was an emoji: a `0` overlay after it lays on it
     let mut on_emoji = false;
     for (i, (read, &word)) in reads.iter().zip(&words).enumerate() {
+        // the word just before this one was an emoji: an overlay emote lays on it as it does on an emote
+        let after_emoji = on_emoji;
         if !matches!(read, Read::Emoji) {
             on_emoji = false;
         }
@@ -1949,6 +1951,22 @@ pub fn segments_read(
         if r.overlay && text.is_empty() {
             if let Some(Segment::Stack(s)) = out.last_mut() {
                 s.layers.push(layer);
+                continue;
+            }
+        }
+        // an overlay right after one emoji lays on it: the emoji is the base of the stack, the words
+        // before it stay text. two emoji glued by a `0` are not one base: the overlay draws inline
+        if r.overlay && after_emoji {
+            let (head, base) = text.rsplit_once(' ').unwrap_or(("", &text));
+            if crate::only::emoji_run(base) == Some(1) {
+                let (head, base) = (head.to_string(), base.to_string());
+                text.clear();
+                if !head.is_empty() {
+                    out.push(Segment::Text(head));
+                }
+                let mut stack = Stack::new(&base, Layer::new(crate::emoji::layer_url(&base)));
+                stack.layers.push(layer);
+                out.push(Segment::Stack(stack));
                 continue;
             }
         }
@@ -3024,6 +3042,57 @@ mod tests {
             ("GAMBA w! notL", "GAMBA+notL[w]"),
             ("GAMBA notL w!", "GAMBA+notL[w]"),
         ]);
+    }
+
+    /// the law: an overlay stacks on an emote or an emoji right before it. an emoji is the base of
+    /// the stack (its layer is the emoji's own url, see `emoji::layer_url`), the words before stay text.
+    #[test]
+    fn an_overlay_emote_stacks_on_the_emoji_before_it() {
+        let set = cast();
+        let on = |msg: &str| -> Vec<String> {
+            segments(msg, &set)
+                .iter()
+                .map(|s| match s {
+                    Segment::Text(t) => format!("'{t}'"),
+                    Segment::Stack(st) => st
+                        .layers
+                        .iter()
+                        .map(|l| match crate::emoji::layer_cluster(&l.url) {
+                            Some(c) => format!("emoji:{c}"),
+                            None => l.url.rsplit('/').next().unwrap().replace(".webp", ""),
+                        })
+                        .collect::<Vec<_>>()
+                        .join("+"),
+                })
+                .collect()
+        };
+        assert_eq!(on("\u{1F306} notL"), ["emoji:\u{1F306}+notL"]);
+        assert_eq!(on("hi \u{1F306} notL"), ["'hi'", "emoji:\u{1F306}+notL"]);
+        assert_eq!(
+            on("\u{1F306} notL notL"),
+            ["emoji:\u{1F306}+notL+notL"],
+            "a second overlay joins the stack"
+        );
+        assert_eq!(on("\u{1F306} notL bye"), ["emoji:\u{1F306}+notL", "'bye'"]);
+        // a skin tone, a joined sequence and a flag are one emoji, so one base
+        assert_eq!(
+            on("\u{1F44D}\u{1F3FD} notL"),
+            ["emoji:\u{1F44D}\u{1F3FD}+notL"]
+        );
+        // still inline: after a word, after two emoji, and after an emoji with a word between
+        assert_eq!(on("hi notL"), ["'hi'", "notL"]);
+        assert_eq!(
+            on("\u{1F306}\u{1F525} notL"),
+            ["'\u{1F306}\u{1F525}'", "notL"]
+        );
+        assert_eq!(on("\u{1F306} hi notL"), ["'\u{1F306} hi'", "notL"]);
+        assert_eq!(
+            on("\u{1F306} \u{1F310}0 notL"),
+            ["'\u{1F306}\u{1F310}'", "notL"],
+            "an emoji laid on an emoji is a pair, not a base"
+        );
+        // an emote base is untouched
+        assert_eq!(on("GAMBA notL"), ["GAMBA+notL"]);
     }
 
     /// the extension's tests/modifier-binding.test.js, case for case: every
