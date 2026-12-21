@@ -198,8 +198,13 @@ fn the_emoji_under_the_cursor_stays_text() {
     assert!(row(&shown, BOX).contains("::"), "{:?}", row(&shown, BOX));
 }
 
-/// the box's prompt: ` xqc·tw  ❯ ` is the first 11 cells, the draft starts after it
-const DRAFT: usize = 11;
+/// the draft's first cell: the cell after the prompt's `❯ `, read off the drawn row so a wider or
+/// narrower prompt moves it, not these tests
+fn draft_col(shown: &ratatui::prelude::Buffer) -> usize {
+    let text = row(shown, BOX);
+    let at = text.chars().position(|ch| ch == '❯').expect("a prompt");
+    at + 2
+}
 
 #[test]
 fn an_overlay_emote_after_an_emoji_is_one_stack_on_it_in_the_box() {
@@ -216,14 +221,15 @@ fn an_overlay_emote_after_an_emoji_is_one_stack_on_it_in_the_box() {
         &RgbaImage::from_pixel(32, 32, Rgba([0, 200, 255, 255])),
     );
     let shown = c.frame();
+    let draft = draft_col(&shown);
     // one picture, two cells by the box's two rows, where the draft's words stand: no strip, no second picture
     assert_eq!(
         c.lit_cells(),
         [
-            (DRAFT, BOX - 1),
-            (DRAFT + 1, BOX - 1),
-            (DRAFT, BOX),
-            (DRAFT + 1, BOX)
+            (draft, BOX - 1),
+            (draft + 1, BOX - 1),
+            (draft, BOX),
+            (draft + 1, BOX)
         ]
     );
     // the words give way to it: the text row holds the prompt and blank cells, no `::`, no `fog0`
@@ -243,11 +249,12 @@ fn an_emote_in_the_draft_is_its_picture_where_its_word_stands_and_the_text_stays
         &RgbaImage::from_pixel(24, 32, Rgba([255, 0, 0, 255])),
     );
     let shown = c.frame();
+    let draft = draft_col(&shown);
     let lit = c.lit_cells();
     assert_eq!(lit.len(), 6, "{lit:?}");
     assert!(
         lit.iter()
-            .all(|&(c, r)| (DRAFT + 3..DRAFT + 6).contains(&c) && r >= BOX - 1),
+            .all(|&(c, r)| (draft + 3..draft + 6).contains(&c) && r >= BOX - 1),
         "{lit:?}"
     );
     let text = row(&shown, BOX);
@@ -314,8 +321,9 @@ fn the_system_fonts_emoji_under_an_overlay_reaches_the_console_as_one_picture() 
     }
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
     let mut lit;
+    let mut shown;
     loop {
-        c.frame();
+        shown = c.frame();
         lit = c.lit_cells();
         if lit.iter().any(|&(_, r)| r < BOX) || std::time::Instant::now() > until {
             break;
@@ -325,6 +333,10 @@ fn the_system_fonts_emoji_under_an_overlay_reaches_the_console_as_one_picture() 
     // one picture of the emoji with the fire on it, four cells by the box's two rows, at the draft's first cell
     assert!(lit.iter().any(|&(_, r)| r < BOX), "{lit:?}");
     assert!(lit.iter().all(|&(_, r)| r >= BOX - 1), "{lit:?}");
-    assert_eq!(lit.iter().map(|&(c, _)| c).min(), Some(DRAFT), "{lit:?}");
+    assert_eq!(
+        lit.iter().map(|&(c, _)| c).min(),
+        Some(draft_col(&shown)),
+        "{lit:?}"
+    );
     assert_eq!(lit.len(), 8, "{lit:?}");
 }
