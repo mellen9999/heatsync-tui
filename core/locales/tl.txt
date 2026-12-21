@@ -1287,3 +1287,10 @@ copy.tmux_only=nakopya lang sa loob ng tmux · i-paste gamit ang tmux key mo, ta
 keys.marks=ang marka pagkatapos ng pangalan · {first} = ang una nilang linya mula nang buksan mo ang app · {ping} = linyang bumanggit ng pangalan mo
 tmux.focus_hint=hindi sinasabi ng tmux sa heatsync kapag umalis ka sa window na ito, kaya tahimik ang away bell · idagdag ang `set -g focus-events on` sa ~/.tmux.conf
 keys.feed=ang feed tab ay mga post ng lahat sa heatsync · mag-type para mag-post, hindi kailangan ng login · /feed hot|new|following|mine|#tag nagpapalit ng view
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=panoorin ang live stream ng tab na ito: isang window, isang tmux pane, o ang buong screen sa hubad na tty
+keys.watch=panoorin ang live stream ng tab na ito (pinapatigil ito ng q)
+slash.watch_needs_tab=kailangan ng /watch ang tab ng channel
+slash.watch_needs_player=para manood, i-install ang mpv at yt-dlp
+input.status_watch_pane=tumutugtog sa bagong pane · patitigilin ito ng q doon
+input.watch_failed=hindi napatugtog: live ba ang channel? · dapat updated ang mpv at yt-dlp

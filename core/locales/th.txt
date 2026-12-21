@@ -1287,3 +1287,10 @@ copy.tmux_only=คัดลอกไว้ในเฉพาะ tmux · วา�
 keys.marks=เครื่องหมายหลังชื่อ · {first} = บรรทัดแรกของเขาตั้งแต่คุณเปิดแอป · {ping} = บรรทัดที่พูดชื่อของคุณ
 tmux.focus_hint=tmux ไม่บอก heatsync เมื่อคุณออกจากหน้าต่างนี้ กระดิ่งตอนไม่อยู่จึงเงียบ · เพิ่ม `set -g focus-events on` ใน ~/.tmux.conf
 keys.feed=แท็บ feed คือโพสต์ของทุกคนบน heatsync · พิมพ์เพื่อโพสต์ ไม่ต้องล็อกอิน · /feed hot|new|following|mine|#tag สลับมุมมอง
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=ดูไลฟ์สดของแท็บนี้: หน้าต่าง เพน tmux หรือทั้งหน้าจอบน tty เปล่า ๆ
+keys.watch=ดูไลฟ์สดของแท็บนี้ (กด q เพื่อหยุด)
+slash.watch_needs_tab=/watch ต้องใช้แท็บช่อง
+slash.watch_needs_player=จะดูต้องติดตั้ง mpv และ yt-dlp
+input.status_watch_pane=กำลังเล่นในเพนใหม่ · กด q ตรงนั้นเพื่อหยุด
+input.watch_failed=เล่นไม่ได้: ช่องไลฟ์อยู่ไหม · mpv และ yt-dlp ต้องเป็นรุ่นล่าสุด

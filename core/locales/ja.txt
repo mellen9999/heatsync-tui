@@ -1287,3 +1287,10 @@ copy.tmux_only=tmux の中だけにコピーしました · tmux のキーを押
 keys.marks=名前のあとの印 · {first} = アプリを開いてから初めての発言 · {ping} = あなたの名前を呼んだ発言
 tmux.focus_hint=tmux はこのウィンドウから離れたことを heatsync に伝えないので、離席ベルは鳴りません · ~/.tmux.conf に `set -g focus-events on` を足してください
 keys.feed=feed タブは heatsync の全員の投稿です · 入力して投稿、ログイン不要 · /feed hot|new|following|mine|#tag で表示を切り替え
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=このタブのライブ配信を見る: ウィンドウ、tmux ペイン、素の tty では画面全体
+keys.watch=このタブのライブ配信を見る (q で止める)
+slash.watch_needs_tab=/watch にはチャンネルのタブが必要です
+slash.watch_needs_player=見るには mpv と yt-dlp を入れてください
+input.status_watch_pane=新しいペインで再生中 · そこで q を押すと止まります
+input.watch_failed=再生できませんでした: チャンネルは配信中? · mpv と yt-dlp を最新にしてください

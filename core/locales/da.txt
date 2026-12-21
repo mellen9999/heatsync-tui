@@ -1287,3 +1287,10 @@ copy.tmux_only=kun kopieret inde i tmux · sæt det ind med din tmux-tast og så
 keys.marks=mærket efter et navn · {first} = deres første linje, siden du åbnede appen · {ping} = en linje der sagde dit navn
 tmux.focus_hint=tmux fortæller ikke heatsync, når du forlader dette vindue, så fraværsklokken er stille · tilføj `set -g focus-events on` til ~/.tmux.conf
 keys.feed=feed-fanen er opslag fra alle på heatsync · skriv for at poste, ingen login nødvendig · /feed hot|new|following|mine|#tag skifter visning
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=se denne fanes livestream: et vindue, et tmux-panel eller hele skærmen på en bar tty
+keys.watch=se denne fanes livestream (q stopper den)
+slash.watch_needs_tab=/watch kræver en kanalfane
+slash.watch_needs_player=for at se, installér mpv og yt-dlp
+input.status_watch_pane=spiller i et nyt panel · q der stopper den
+input.watch_failed=kunne ikke afspille: er kanalen live? · mpv og yt-dlp skal være opdateret

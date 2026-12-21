@@ -152,12 +152,23 @@ the app tells you once, when it starts, if `focus-events` is off. a copy that on
 
 no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the app knows, even through tmux. it uses the 8 console colours and draws plain ascii marks where a console font has no glyph (`*` `+` `o` `!` for events, `H` for the heatsync flame), so a line never moves.
 
+## watching a stream
+
+`p` (or `/watch`) plays the open tab's live stream in mpv. it needs mpv and yt-dlp installed, and it picks where to play from where you are:
+
+- on a desktop: a window of its own, like a video link.
+- in tmux with no desktop (the linux console, an ssh login): a new pane next to the chat, with the picture drawn as text. `q` in that pane stops it and the pane goes away.
+- on a bare tty with no tmux: the video takes the whole screen and the chat comes back when it ends (`q`). on the linux console it draws on the display itself, anywhere else as text.
+
+a text picture plays a small copy of the stream (240p at most): a text screen cannot show more, and a small box stays cool.
+
 ## keys
 
 - `j`/`k` — switch channel
 - `i` — write a message (start with `/` for the commands)
 - `o` — pick a live channel · `x` closes this tab
 - `m` — manage your channels
+- `p` — watch this tab's live stream (the same as `/watch`: video in mpv, see watching a stream)
 - `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first)
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
 - `f` — a letter on every link and name on screen: type one to open it (a name opens its card) · a video link (youtube, a twitch clip or vod, a video file) plays in mpv when mpv and yt-dlp are installed, anything else opens in the browser

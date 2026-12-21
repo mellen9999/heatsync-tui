@@ -54,3 +54,22 @@ fn lclear_empties_the_tab_on_screen_only_and_says_so() {
     run(&mut a, "/lc");
     assert_eq!(a.status.as_deref(), Some(tr("slash.lclear_none")));
 }
+
+#[test]
+fn watch_says_what_is_missing_and_p_is_the_same_door() {
+    // a channel tab, no player in the tests: it says to install one
+    let mut a = with_lines();
+    run(&mut a, "/watch");
+    assert_eq!(a.status.as_deref(), Some(tr("slash.watch_needs_player")));
+    a.status = None;
+    a.mode = InputMode::Normal;
+    handle_key(
+        &mut a,
+        KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE),
+    );
+    assert_eq!(a.status.as_deref(), Some(tr("slash.watch_needs_player")));
+    // a tab that is no channel has no stream
+    a.channels[0].kind = heatsync_core::TabKind::Feed;
+    run(&mut a, "/watch");
+    assert_eq!(a.status.as_deref(), Some(tr("slash.watch_needs_tab")));
+}

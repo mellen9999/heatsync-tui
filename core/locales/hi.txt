@@ -1287,3 +1287,10 @@ copy.tmux_only=सिर्फ़ tmux के अंदर कॉपी हु�
 keys.marks=नाम के बाद का निशान · {first} = ऐप खोलने के बाद उनकी पहली लाइन · {ping} = वह लाइन जिसमें तुम्हारा नाम लिया गया
 tmux.focus_hint=tmux heatsync को नहीं बताता कि तुमने यह विंडो छोड़ दी, इसलिए अनुपस्थिति की घंटी चुप रहती है · ~/.tmux.conf में `set -g focus-events on` जोड़ो
 keys.feed=feed टैब में heatsync पर सबकी पोस्ट हैं · पोस्ट करने के लिए लिखें, लॉगिन ज़रूरी नहीं · /feed hot|new|following|mine|#tag दृश्य बदलता है
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=इस टैब की लाइव स्ट्रीम देखो: एक विंडो, tmux पेन, या सादे tty पर पूरी स्क्रीन
+keys.watch=इस टैब की लाइव स्ट्रीम देखो (q रोकता है)
+slash.watch_needs_tab=/watch को चैनल टैब चाहिए
+slash.watch_needs_player=देखने के लिए mpv और yt-dlp इंस्टॉल करो
+input.status_watch_pane=नए पेन में चल रहा है · वहाँ q रोकता है
+input.watch_failed=चला नहीं सका: क्या चैनल लाइव है? · mpv और yt-dlp अपडेट होने चाहिए

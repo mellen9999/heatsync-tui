@@ -1287,3 +1287,10 @@ copy.tmux_only=αντιγράφηκε μόνο μέσα στο tmux · επικ�
 keys.marks=το σημάδι μετά από ένα όνομα · {first} = η πρώτη τους γραμμή από τότε που άνοιξες την εφαρμογή · {ping} = μια γραμμή που είπε το όνομά σου
 tmux.focus_hint=το tmux δεν λέει στο heatsync πότε φεύγεις από αυτό το παράθυρο, οπότε το κουδούνι απουσίας μένει σιωπηλό · πρόσθεσε `set -g focus-events on` στο ~/.tmux.conf
 keys.feed=η καρτέλα feed έχει δημοσιεύσεις όλων στο heatsync · γράψε για να δημοσιεύσεις, χωρίς σύνδεση · /feed hot|new|following|mine|#tag αλλάζει την προβολή
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=δες τη ζωντανή μετάδοση αυτής της καρτέλας: παράθυρο, πάνελ tmux ή ολόκληρη η οθόνη σε γυμνό tty
+keys.watch=δες τη ζωντανή μετάδοση αυτής της καρτέλας (το q τη σταματά)
+slash.watch_needs_tab=το /watch θέλει καρτέλα καναλιού
+slash.watch_needs_player=για να δεις, εγκατέστησε mpv και yt-dlp
+input.status_watch_pane=παίζει σε νέο πάνελ · το q εκεί το σταματά
+input.watch_failed=δεν έπαιξε: είναι το κανάλι ζωντανά; · το mpv και το yt-dlp πρέπει να είναι ενημερωμένα

@@ -523,6 +523,7 @@ pub const TABLE: &[Spec] = &[
     c("erase", &[], "", "slash.d_erase", Help, Ours),
     c("account", &[], "", "slash.d_account", Help, Ours),
     c("status", &[], "", "slash.d_status", Channels, Ours),
+    c("watch", &[], "", "slash.d_watch", Channels, Ours),
     c("set", &[], "<setting> [value]", "slash.d_set", Help, Ours),
 ];
 

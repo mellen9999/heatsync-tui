@@ -114,6 +114,7 @@ mod pin;
 mod plate;
 mod platlogin;
 mod player;
+mod playplan;
 #[cfg(test)]
 mod postmarks_tests;
 mod prednet;
@@ -1399,8 +1400,10 @@ fn run(
         if stopped {
             suspend::now(app.mouse);
         }
+        // a video that has the whole screen (`/watch` on a bare tty): the chat is away until it ends
+        let played = player::run_screen_job(app.mouse, &app.open_tx);
         // and ctrl-l: nothing on the screen is trusted, every cell and picture is written again
-        if intr::redraw_asked() || stopped {
+        if intr::redraw_asked() || stopped || played {
             terminal.clear()?;
             terminal.backend_mut().forget_cursor();
             if let Some(store) = &app.store {

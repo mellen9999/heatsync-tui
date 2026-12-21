@@ -328,6 +328,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             super::status::run(app);
             return Flow::Continue;
         }
+        slash::Cmd::Watch => {
+            app.line.accept();
+            super::watch::run(app);
+            return Flow::Continue;
+        }
         slash::Cmd::Set(key, value) => {
             app.line.accept();
             crate::settings::set(app, &key, &value);

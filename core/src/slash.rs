@@ -54,6 +54,8 @@ pub enum Cmd {
     Pinned,
     /// `/status` — this tab's twitch channel: live or not, title, game, and the chat modes on.
     Status,
+    /// `/watch` — play this tab's live stream in mpv: a window, a tmux pane, or the whole screen.
+    Watch,
     /// open (or focus) a virtual tab: `/mentions`, `/feed`, `/whispers`, `/modlog`.
     Tab(crate::TabKind),
     /// `/feed <view>`: the feed tab showing one view (hot, new, following, #tag).
@@ -550,6 +552,7 @@ pub fn parse(input: &str) -> Cmd {
         "lclear" => Cmd::Lclear,
         "clearsent" => Cmd::ClearSent,
         "status" => Cmd::Status,
+        "watch" => Cmd::Watch,
         "pinned" => Cmd::Pinned,
         "set" => match arg {
             Some(a) => {
@@ -1521,6 +1524,7 @@ mod tests {
             Cmd::Usage(crate::i18n::tr("slash.usage_set"))
         );
         assert_eq!(parse("/STATUS"), Cmd::Status);
+        assert_eq!(parse("/watch"), Cmd::Watch);
         assert_eq!(parse("/pinned"), Cmd::Pinned);
     }
 

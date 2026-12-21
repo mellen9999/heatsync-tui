@@ -1287,3 +1287,10 @@ copy.tmux_only=copié dans tmux seulement · colle avec ta touche tmux, puis ]
 keys.marks=la marque après un nom · {first} = sa première ligne depuis que tu as ouvert l'appli · {ping} = une ligne qui a dit ton nom
 tmux.focus_hint=tmux ne dit pas à heatsync quand tu quittes cette fenêtre, donc la cloche d'absence reste muette · ajoute `set -g focus-events on` dans ~/.tmux.conf
 keys.feed=l'onglet feed montre les publications de tout le monde sur heatsync · écris pour publier, sans connexion · /feed hot|new|following|mine|#tag change la vue
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=regarde le direct de cet onglet : une fenêtre, un volet tmux ou tout l'écran sur un tty nu
+keys.watch=regarde le direct de cet onglet (q l'arrête)
+slash.watch_needs_tab=/watch demande un onglet de chaîne
+slash.watch_needs_player=pour regarder, installe mpv et yt-dlp
+input.status_watch_pane=lecture dans un nouveau volet · q là-bas l'arrête
+input.watch_failed=lecture impossible : la chaîne est-elle en direct ? · mpv et yt-dlp doivent être à jour

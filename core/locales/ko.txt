@@ -1287,3 +1287,10 @@ copy.tmux_only=tmux 안에만 복사했어요 · tmux 키를 누른 뒤 ] 로 �
 keys.marks=이름 뒤의 표시 · {first} = 앱을 연 뒤 그 사람의 첫 줄 · {ping} = 내 이름을 말한 줄
 tmux.focus_hint=tmux가 이 창을 떠난 걸 heatsync에 알려주지 않아서 자리비움 벨이 울리지 않아요 · ~/.tmux.conf 에 `set -g focus-events on` 을 추가하세요
 keys.feed=feed 탭은 heatsync 모두의 글입니다 · 입력해서 글 올리기, 로그인 불필요 · /feed hot|new|following|mine|#tag 로 보기 전환
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=이 탭의 라이브 방송 보기: 창, tmux 창, 맨 tty에서는 전체 화면
+keys.watch=이 탭의 라이브 방송 보기 (q로 멈춤)
+slash.watch_needs_tab=/watch에는 채널 탭이 필요해요
+slash.watch_needs_player=보려면 mpv와 yt-dlp를 설치하세요
+input.status_watch_pane=새 창에서 재생 중 · 거기서 q를 누르면 멈춰요
+input.watch_failed=재생하지 못했어요: 채널이 방송 중인가요? · mpv와 yt-dlp는 최신이어야 해요

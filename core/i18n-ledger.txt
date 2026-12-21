@@ -536,6 +536,7 @@ input.status_twitch_stopped	5ae4a4b7	5fb850e5
 input.status_visual	0a3bcb51	afe30a4f
 input.status_visual_lines	bcbabab4	04e662a1
 input.status_visual_links	9f7bbe62	f6b24c6a
+input.status_watch_pane	206edd15	f6322a0c
 input.status_whisper_twitch	382455c0	ef4de4e4
 input.status_working	2d8933f4	b3560f8a
 input.status_working_in	b89dfa89	4dc9b9b0
@@ -561,6 +562,7 @@ input.usage_delete_none	65f96d36	9150064d
 input.usage_nuke	02e9b767	22d0528e
 input.usage_timeout	18bc58de	f9677a33
 input.usage_unban	953e2fd4	bbda5e41
+input.watch_failed	e0724640	9e2a12fb
 inventory.add_no_emote	c80acaf7	32f9ccf6
 inventory.added	09602e0f	de6415da
 inventory.added_replaced	3fcab45b	4ab1f3f9
@@ -642,6 +644,7 @@ keys.thread	5a060cea	b2a7e319
 keys.title	f94a08cd	dc9fc779
 keys.user_log	370d9616	69ba41ff
 keys.visual	2053696a	bac9a06e
+keys.watch	5d4345cb	0d1209e7
 keys.whispersread	7018d732	4bafed29
 lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869
@@ -1147,6 +1150,7 @@ slash.d_unfollow	f357dece	a3b1a9eb
 slash.d_unpin	4d7ac2af	ca37f466
 slash.d_user	967eff5f	8e2d0015
 slash.d_w	49f2cb21	12d1d6eb
+slash.d_watch	00f3a3a3	afa1a08b
 slash.d_whispers	5972553e	b4b78edf
 slash.g_channels	fbe86875	435cfd38
 slash.g_emotes	a59d2910	1f92a9a1
@@ -1203,6 +1207,8 @@ slash.usage_unblock	554cc673	42d542a6
 slash.usage_unfollow	a838c6d8	5c6fe0e5
 slash.usage_user	e8ec9c97	e363608e
 slash.usage_w	0c042418	60ac7f41
+slash.watch_needs_player	f7b891ca	35f46542
+slash.watch_needs_tab	d748d057	2ca478c7
 social.dm_in	0a7a4038	a8fa3fb9
 social.dm_out	018fa3dd	40fc0b80
 social.group_in	f4d94281	4370e712

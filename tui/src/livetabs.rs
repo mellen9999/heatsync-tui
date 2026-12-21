@@ -85,6 +85,14 @@ impl LiveTabs {
         ch.kind == TabKind::Channel && ch.subs().any(|(p, n)| self.live.has(p, n))
     }
 
+    /// the leg of this tab to play: the first one the dot says is live, else the first leg (youtube legs
+    /// carry no dot, and a stream the dot has not caught yet is still worth trying). a virtual tab has none.
+    pub(crate) fn watch_leg<'a>(&self, ch: &'a Channel) -> Option<(Platform, &'a str)> {
+        ch.subs()
+            .find(|(p, n)| self.live.has(*p, n))
+            .or_else(|| ch.subs().next())
+    }
+
     /// the socket said so: now, not at the next ask. true when a mark moved.
     pub(crate) fn mark(&mut self, p: Platform, name: &str, on: bool) -> bool {
         self.live.set(p, name, on)

@@ -145,3 +145,21 @@ fn the_tab_bar_draws_the_mark_after_a_live_tab_only() {
     assert!(dot > kripp && kripp > xqc, "{row}");
     assert_eq!(row.matches(crate::tablabel::LIVE).count(), 1, "{row}");
 }
+
+#[test]
+fn watch_plays_the_live_leg_of_a_merged_tab_else_the_first() {
+    let ch = tabs();
+    let mut t = LiveTabs::seeded(&[(Platform::Kick, "onkick".into())]);
+    // the merged tab's kick leg is the live one, though twitch is its first
+    assert_eq!(t.watch_leg(&ch[2]), Some((Platform::Kick, "onkick")));
+    // nothing live in a tab, or no dot at all (youtube): the first leg
+    assert_eq!(t.watch_leg(&ch[1]), Some((Platform::Twitch, "quiet")));
+    assert_eq!(t.watch_leg(&ch[3]), Some((Platform::Youtube, "@onyt")));
+    // it goes off air: back to the first leg
+    t.mark(Platform::Kick, "onkick", false);
+    assert_eq!(t.watch_leg(&ch[2]), Some((Platform::Twitch, "quiet2")));
+    // a tab that is no channel has nothing to play
+    let mut feed = Channel::new("feed", Platform::Twitch, 5);
+    feed.kind = TabKind::Feed;
+    assert_eq!(t.watch_leg(&feed), None);
+}

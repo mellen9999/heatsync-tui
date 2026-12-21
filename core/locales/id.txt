@@ -1287,3 +1287,10 @@ copy.tmux_only=disalin hanya di dalam tmux · tempel dengan tombol tmux-mu, lalu
 keys.marks=tanda setelah nama · {first} = baris pertama mereka sejak kamu membuka aplikasi · {ping} = baris yang menyebut namamu
 tmux.focus_hint=tmux tidak memberi tahu heatsync saat kamu meninggalkan jendela ini, jadi bel saat pergi diam saja · tambahkan `set -g focus-events on` ke ~/.tmux.conf
 keys.feed=tab feed berisi kiriman semua orang di heatsync · ketik untuk memposting, tanpa login · /feed hot|new|following|mine|#tag mengganti tampilan
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=tonton siaran langsung tab ini: jendela, panel tmux, atau seluruh layar di tty polos
+keys.watch=tonton siaran langsung tab ini (q menghentikannya)
+slash.watch_needs_tab=/watch butuh tab channel
+slash.watch_needs_player=untuk menonton, pasang mpv dan yt-dlp
+input.status_watch_pane=diputar di panel baru · q di sana menghentikannya
+input.watch_failed=tidak bisa diputar: apakah channel sedang live? · mpv dan yt-dlp harus yang terbaru

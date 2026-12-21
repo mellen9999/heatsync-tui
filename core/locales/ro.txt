@@ -1287,3 +1287,10 @@ copy.tmux_only=copiat doar în tmux · lipește cu tasta ta tmux, apoi ]
 keys.marks=semnul de după un nume · {first} = prima lor linie de când ai deschis aplicația · {ping} = o linie care ți-a spus numele
 tmux.focus_hint=tmux nu îi spune lui heatsync când părăsești această fereastră, așa că clopoțelul de absență tace · adaugă `set -g focus-events on` în ~/.tmux.conf
 keys.feed=fila feed are postările tuturor pe heatsync · scrie ca să postezi, fără autentificare · /feed hot|new|following|mine|#tag schimbă vederea
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=urmărește transmisiunea live a acestui tab: o fereastră, un panou tmux sau tot ecranul pe un tty simplu
+keys.watch=urmărește transmisiunea live a acestui tab (q o oprește)
+slash.watch_needs_tab=/watch are nevoie de un tab de canal
+slash.watch_needs_player=ca să urmărești, instalează mpv și yt-dlp
+input.status_watch_pane=rulează într-un panou nou · q acolo îl oprește
+input.watch_failed=nu s-a putut reda: canalul e live? · mpv și yt-dlp trebuie să fie la zi

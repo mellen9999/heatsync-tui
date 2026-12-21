@@ -41,6 +41,18 @@ pub fn channel(tok: &str) -> Option<(Platform, String)> {
     (!page && crate::tablegs::value_ok(platform, &name)).then_some((platform, name))
 }
 
+/// a channel's live page, as a player takes it (the desktop app's `/watch` plays the same pages): twitch
+/// and kick by name, youtube by what its tab holds (a video id, a handle or a channel id). `None` = a
+/// name no page can be made from.
+pub fn stream(platform: Platform, name: &str) -> Option<String> {
+    match platform {
+        Platform::Twitch | Platform::Kick if !crate::tablegs::value_ok(platform, name) => None,
+        Platform::Twitch => Some(format!("https://www.twitch.tv/{name}")),
+        Platform::Kick => Some(format!("https://kick.com/{name}")),
+        Platform::Youtube => crate::ytname::name(name).map(|n| crate::ytname::subscribe(&n).0),
+    }
+}
+
 /// the site's own pages, which sit where a channel's name would: `twitch.tv/directory` is no channel.
 const TWITCH_PAGES: &[&str] = &[
     "directory",
@@ -120,6 +132,41 @@ mod tests {
             tw("xqc")
         );
         assert_eq!(channel("www.kick.com/xqc#chat"), kk("xqc"));
+    }
+
+    #[test]
+    fn a_tab_names_the_page_a_player_takes() {
+        let uc = "UCabcdefghijklmnopqrstuv";
+        for (p, n, want) in [
+            (Platform::Twitch, "xqc", Some("https://www.twitch.tv/xqc")),
+            (
+                Platform::Kick,
+                "train-wreck",
+                Some("https://kick.com/train-wreck"),
+            ),
+            (
+                Platform::Youtube,
+                "@pgl",
+                Some("https://www.youtube.com/@pgl/live"),
+            ),
+            (
+                Platform::Youtube,
+                "dQw4w9WgXcQ",
+                Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+            ),
+            (
+                Platform::Youtube,
+                uc,
+                Some("https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv/live"),
+            ),
+            // not a name: nothing is made from it
+            (Platform::Twitch, "x/../y", None),
+            (Platform::Twitch, "", None),
+            (Platform::Kick, "a b", None),
+            (Platform::Youtube, "a b/c", None),
+        ] {
+            assert_eq!(stream(p, n).as_deref(), want, "{p:?} {n}");
+        }
     }
 
     #[test]

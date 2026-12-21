@@ -1287,3 +1287,10 @@ copy.tmux_only=копирано само в tmux · постави го с кл�
 keys.marks=знакът след името · {first} = първият им ред, откакто отвори приложението · {ping} = ред, който спомена името ти
 tmux.focus_hint=tmux не казва на heatsync кога напускаш този прозорец, затова звънецът за отсъствие мълчи · добави `set -g focus-events on` в ~/.tmux.conf
 keys.feed=табът feed са публикациите на всички в heatsync · пиши, за да публикуваш, без вход · /feed hot|new|following|mine|#tag сменя изгледа
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=гледай стрийма на този таб на живо: прозорец, tmux панел или целия екран на чист tty
+keys.watch=гледай стрийма на този таб на живо (q го спира)
+slash.watch_needs_tab=/watch иска таб с канал
+slash.watch_needs_player=за да гледаш, инсталирай mpv и yt-dlp
+input.status_watch_pane=пуска се в нов панел · q там го спира
+input.watch_failed=не тръгна: каналът на живо ли е? · mpv и yt-dlp трябва да са актуални

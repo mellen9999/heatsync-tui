@@ -1287,3 +1287,10 @@ copy.tmux_only=copied inside tmux only · paste it with your tmux key, then ]
 keys.marks=the mark after a name · {first} = their first line since you opened the app · {ping} = a line that said your name
 tmux.focus_hint=tmux does not tell heatsync when you leave this window, so the away bell stays quiet · add `set -g focus-events on` to ~/.tmux.conf
 keys.feed=the feed tab is posts from everyone on heatsync · type to post, no login needed · /feed hot|new|following|mine|#tag changes the view
+||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
+slash.d_watch=watch this tab's live stream: a window, a tmux pane, or the whole screen on a bare tty
+keys.watch=watch this tab's live stream (q stops it)
+slash.watch_needs_tab=/watch needs a channel tab
+slash.watch_needs_player=to watch, install mpv and yt-dlp
+input.status_watch_pane=playing in a new pane · q there stops it
+input.watch_failed=couldn't play it: is the channel live? · mpv and yt-dlp need to be up to date

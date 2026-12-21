@@ -27,6 +27,7 @@ mod tests;
 mod visual;
 #[cfg(test)]
 mod visual_tests;
+mod watch;
 
 use crate::app::{App, Feed, InputMode};
 use crate::pager::Step;
@@ -477,6 +478,10 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Char('S') => {
             crate::quiet::toggle_streamer(app);
+            Flow::Continue
+        }
+        KeyCode::Char('p') => {
+            watch::run(app);
             Flow::Continue
         }
         KeyCode::Char('M') => {
