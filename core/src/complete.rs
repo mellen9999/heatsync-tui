@@ -224,6 +224,12 @@ impl Completion {
     }
 
     /// every match, in the order tab walks them.
+    /// where the walk's word stands in the line: its first char and its length in chars (the candidate now
+    /// in the line, once one has been put there).
+    pub fn span(&self) -> (usize, usize) {
+        (self.start, self.len)
+    }
+
     pub fn items(&self) -> &[String] {
         &self.items
     }

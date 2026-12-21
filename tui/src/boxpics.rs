@@ -147,6 +147,13 @@ pub(crate) fn width(spans: &[Span]) -> usize {
 /// the word the cursor is on (the one it is in or just after, as the box edits it): None between words.
 fn cursor_word(app: &App) -> Option<String> {
     let chars: Vec<char> = app.line.text().chars().collect();
+    // a tab walk in progress: its word is the one the walk put in the line (a space follows it)
+    if let Some(c) = &app.completion {
+        let (start, len) = c.span();
+        if let Some(w) = chars.get(start..start + len).filter(|w| !w.is_empty()) {
+            return Some(w.iter().collect());
+        }
+    }
     let at = app.line.cursor().min(chars.len());
     // normal mode: the block is on a char; insert: the char before the caret
     let on = if app.line.mode() == edit::Mode::Normal

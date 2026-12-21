@@ -101,3 +101,22 @@ fn a_box_too_narrow_for_the_text_and_the_label_keeps_the_text() {
         "{narrow:?}"
     );
 }
+
+#[test]
+fn a_tab_walk_says_where_the_candidate_in_the_box_comes_from() {
+    let mut a = app("Pe");
+    crate::input::handle_key(
+        &mut a,
+        crossterm::event::KeyEvent::new(
+            crossterm::event::KeyCode::Tab,
+            crossterm::event::KeyModifiers::NONE,
+        ),
+    );
+    assert!(a.completion.is_some());
+    let row = footer(&a, 60);
+    // the walk put `Pepe ` in the line: the caret is after the space, the label is still the walk's word
+    assert!(
+        row.contains("Pepe") && row.trim_end().ends_with("7tv"),
+        "{row:?}"
+    );
+}
