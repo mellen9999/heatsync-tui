@@ -146,11 +146,9 @@ mod tests {
     }
 
     fn said(a: &mut App) -> String {
-        let m = a
-            .special
-            .social_rx
-            .recv_timeout(Duration::from_secs(2))
-            .expect("the call answered");
+        // the call is done when it says so, not after a time: a slow disk is not a failed sync
+        crate::talk::finish_calls();
+        let m = a.special.social_rx.try_recv().expect("the call answered");
         a.special.social_tx.send(m).unwrap();
         crate::talk::drain(a);
         a.status.clone().unwrap_or_default()
@@ -343,6 +341,31 @@ mod tests {
         assert_eq!(c.rules.len(), 1);
         said(&mut c);
         assert_eq!(sent(&h).len(), 1);
+    }
+
+    #[test]
+    fn a_write_held_up_by_a_slow_disk_is_still_answered_and_the_ids_are_kept() {
+        let _d = crate::config::own_test_dir();
+        let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        let mut a = live(&f);
+        a.special.acct.rules_seen = Some("[]".into());
+        // the disk stops answering the acknowledgement for longer than a test ever waited on a clock
+        let stuck = crate::saver::stall::disk(&crate::rulesacked::path().unwrap());
+        let letgo = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(2300));
+            drop(stuck);
+        });
+        crate::rulecmd::run(
+            &mut a,
+            heatsync_core::slash::RuleCmd::Add("hide".into(), None, "spoilers".into()),
+        );
+        said(&mut a);
+        letgo.join().unwrap();
+        assert!(
+            crate::rulesacked::load().contains(&ids(&a)[0]),
+            "acknowledged"
+        );
+        assert_eq!(sent(&f).len(), 1);
     }
 
     #[test]

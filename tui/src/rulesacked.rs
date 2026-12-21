@@ -5,17 +5,26 @@
 //! never inside a rule's own json. a missing or unreadable file reads as nothing acknowledged: the safe
 //! side, where no rule is dropped.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// older ids fall off the front past this; a rule that old and still only here reads as never sent.
 const KEEP: usize = 1000;
 /// a file bigger than this is not ours; it reads as empty.
 const MAX_FILE: u64 = 256 * 1024;
 
-/// two writers (the main loop and a finished write) never lose each other's ids.
-static WRITE: Mutex<()> = Mutex::new(());
+/// one lock per file: two writers of the same file (the main loop and a finished write) never lose each
+/// other's ids, and writers of different files (a test's own folder) never wait on each other's disk.
+static WRITE: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+
+fn lock_of(p: &Path) -> Arc<Mutex<()>> {
+    let mut all = WRITE
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    Arc::clone(all.entry(p.to_path_buf()).or_default())
+}
 
 pub(crate) fn path() -> Option<PathBuf> {
     Some(crate::config::dir()?.join("filters.acked"))
@@ -48,7 +57,8 @@ pub(crate) fn add_at(p: &Path, ids: &[String]) {
     if ids.is_empty() {
         return;
     }
-    let _g = WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    let lock = lock_of(p);
+    let _g = lock.lock().unwrap_or_else(|e| e.into_inner());
     let mut all = read(p);
     let before = all.len();
     let have: HashSet<String> = all.iter().cloned().collect();
@@ -73,7 +83,8 @@ pub(crate) fn add(ids: &[String]) {
 /// the login that knew them is over: the next one starts from nothing acknowledged.
 pub(crate) fn clear() {
     if let Some(p) = path() {
-        let _g = WRITE.lock().unwrap_or_else(|e| e.into_inner());
+        let lock = lock_of(&p);
+        let _g = lock.lock().unwrap_or_else(|e| e.into_inner());
         let _ = std::fs::remove_file(p);
     }
 }

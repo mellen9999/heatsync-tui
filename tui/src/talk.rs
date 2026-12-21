@@ -29,7 +29,7 @@ where
     F: FnOnce(&Client) -> Msg + Send + 'static,
 {
     let tx = app.special.social_tx.clone();
-    std::thread::spawn(move || {
+    let _call = std::thread::spawn(move || {
         let m = f(&c);
         if let Msg::Say(t) | Msg::Missing(t, _) | Msg::Thread { say: t, .. } = &m {
             if hsauth::is_logged_out(t) {
@@ -38,6 +38,22 @@ where
         }
         let _ = tx.send(m);
     });
+    #[cfg(test)]
+    CALLS.with(|l| l.borrow_mut().push(_call));
+}
+
+#[cfg(test)]
+thread_local! {
+    static CALLS: std::cell::RefCell<Vec<std::thread::JoinHandle<()>>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// test only: wait for every call this test thread started to finish, however long its disk takes: a test that
+/// reads the answer back needs the call done, not a clock. A call that panicked fails the test saying so.
+#[cfg(test)]
+pub(crate) fn finish_calls() {
+    for h in CALLS.with(|l| std::mem::take(&mut *l.borrow_mut())) {
+        h.join().expect("a call on its own thread panicked");
+    }
 }
 
 /// whispers tab opened: load conversations and the newest messages of each.
