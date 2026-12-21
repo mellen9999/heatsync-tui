@@ -101,8 +101,16 @@ const DROPPED: Modifier = Modifier::BOLD
     .union(Modifier::UNDERLINED)
     .union(Modifier::ITALIC);
 
-/// settle every cell of a finished frame.
+/// settle every cell of a finished frame, for the console itself.
 pub(crate) fn settle(buf: &mut Buffer) {
+    settle_in(buf, false);
+}
+
+/// settle every cell of a finished frame. `via_tmux`: the console is reached through tmux, whose client has
+/// 8 colours and drops a bright colour to its dark twin (bright cyan on cyan became cyan on cyan). the
+/// console's own way to say bright is bold, which tmux passes on, so a bright text colour is written as
+/// its dark twin made bold. the picture on screen is the same.
+pub(crate) fn settle_in(buf: &mut Buffer, via_tmux: bool) {
     for cell in &mut buf.content {
         if cell.modifier.contains(Modifier::REVERSED) {
             settle_reversed(cell);
@@ -143,7 +151,12 @@ pub(crate) fn settle(buf: &mut Buffer) {
             cell.bg = NAMED[b];
         }
         if let Some(f) = fg {
-            cell.fg = NAMED[f];
+            if via_tmux && f >= 8 {
+                cell.fg = NAMED[f & 7];
+                cell.modifier.insert(Modifier::BOLD);
+            } else {
+                cell.fg = NAMED[f];
+            }
         }
     }
 }

@@ -75,6 +75,11 @@ pub(crate) fn started_on_the_console() -> bool {
     false
 }
 
+/// the console is reached through tmux (whose client has 8 colours).
+pub(crate) fn console_via_tmux() -> bool {
+    crate::tmuxenv::started().is_some_and(|f| f.on_the_console())
+}
+
 /// the style a striped row wears.
 pub(crate) fn style(mode: EmoteMode) -> Style {
     if console(mode) {

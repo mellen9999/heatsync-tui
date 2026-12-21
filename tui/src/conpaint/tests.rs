@@ -634,3 +634,35 @@ fn yellow_text_is_the_bright_yellow_on_the_console() {
     settle(&mut buf);
     assert_ne!(buf.content[0].fg, buf.content[0].bg);
 }
+
+/// tmux hands its console client 8 colours and drops a bright one to its dark twin: bright cyan text on the
+/// cyan fill came out cyan on cyan (the audit counted 105 such cells). through tmux a bright text colour is
+/// its dark twin made bold, which tmux passes on and the console draws bright. the same colours, said another way.
+#[test]
+fn through_tmux_a_bright_text_colour_is_its_dark_twin_made_bold() {
+    let cell = |fg: Color, bg: Color, via_tmux: bool| {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buf.content[0].set_symbol("o").set_fg(fg).set_bg(bg);
+        settle_in(&mut buf, via_tmux);
+        buf.content[0].clone()
+    };
+    let teal = crate::palette::FILL_TEAL;
+    // the console itself keeps the bright colour as a colour
+    let bare = cell(Color::LightCyan, teal, false);
+    assert_eq!(bare.fg, Color::LightCyan);
+    assert!(!bare.modifier.contains(Modifier::BOLD));
+    // through tmux it is cyan + bold on the cyan fill: tmux keeps both, the console draws it bright
+    let t = cell(Color::LightCyan, teal, true);
+    assert_eq!((t.fg, t.bg), (Color::Cyan, Color::Cyan));
+    assert!(
+        t.modifier.contains(Modifier::BOLD),
+        "bold is what tells it from its backdrop"
+    );
+    // a dark colour stays plain, and yellow (brown on the console) is bold yellow
+    let d = cell(Color::Green, Color::Black, true);
+    assert_eq!(d.fg, Color::Green);
+    assert!(!d.modifier.contains(Modifier::BOLD));
+    let y = cell(Color::Yellow, Color::Black, true);
+    assert_eq!(y.fg, Color::Yellow);
+    assert!(y.modifier.contains(Modifier::BOLD));
+}
