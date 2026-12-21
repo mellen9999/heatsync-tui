@@ -3,6 +3,9 @@ name: ci
 on:
   push:
     branches: [main]
+    # a tag also gets the release-profile build below. release.yml builds and publishes the files; this is the same
+    # build on all three systems before anyone looks at that run
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -11,7 +14,7 @@ permissions:
 # a new push to a pull request replaces that pull request's older run: only the newest commit is worth a machine.
 # a push to main is a group of its own (the commit) and is never cancelled: every commit on main gets its answer
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}-${{ github.ref_type }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -43,16 +46,41 @@ jobs:
 
       - run: cargo test --workspace --locked
 
-      # the same tests, told they run on the linux console, in kitty, wezterm, iterm2 and the rest: a test must not
-      # read the terminal it is run from (0.20.7's did, and the arch package would not build in those)
-      - if: matrix.os == 'ubuntu-latest'
-        run: sh scripts/test-any-terminal.sh --workspace --locked
+      # the release profile (lto, one codegen unit) is the slowest build here, 3 to 4 minutes on each system. a plain
+      # push does not need it: the code it builds is the code clippy and the tests just built. a tag does: the
+      # release it is about to become has to build on all three, and cargo.lock has to follow the version
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: cargo build --release --locked
 
-      # the crate as crates.io serves it has to pass its own tests: a packager runs them from that tarball
-      - if: matrix.os == 'ubuntu-latest'
-        run: sh scripts/packaged-test.sh
+  # the same tests, told they run on the linux console, in kitty, wezterm, iterm2 and the rest: a test must not
+  # read the terminal it is run from (0.20.7's did, and the arch package would not build in those). its own job,
+  # linux only, beside the three-system one above instead of after it
+  any-terminal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sh scripts/test-any-terminal.sh --workspace --locked
 
-      - run: cargo build --release --locked
+  # the crate as crates.io serves it has to pass its own tests: a packager runs them from that tarball
+  packaged:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sh scripts/packaged-test.sh
 
   # a crate in the lock with a known vulnerability fails here, before a release is cut from it. the weekly
   # run of the same script is audit.yml: advisories come out between commits too
