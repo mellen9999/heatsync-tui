@@ -45,6 +45,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.tab_counter = cfg.tab_counter;
     app.colon_order = cfg.colon_order;
     palette::set_readable(cfg.readable);
+    crate::conpal::set_wanted(cfg.console_palette);
     colour::set_setting(cfg.color);
     app.alerts =
         alert::Alerts::from_config(cfg.mention_bell, cfg.mention_title, cfg.mention_notify);
@@ -61,6 +62,23 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// the one switch this device keeps for the console's palette reaches the console module.
+    #[test]
+    fn console_palette_reaches_the_console() {
+        let mut a = crate::special::tests::app();
+        let _s = crate::conpal::SERIAL
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        from_config(
+            &mut a,
+            &crate::config::parse("console_palette=off\n"),
+            Default::default(),
+        );
+        assert!(!crate::conpal::wanted());
+        from_config(&mut a, &crate::config::parse(""), Default::default());
+        assert!(crate::conpal::wanted(), "on again from the default");
+    }
 
     /// the live path builds its app with defaults, then this sets what the files say: every setting of the
     /// quiet-the-noise wave must show on the app (a key read only under `--mock` once shipped dead).

@@ -349,7 +349,7 @@ pub fn restore_terminal() {
     let _ = o.flush();
 }
 
-/// the bytes `restore_terminal` writes: focus reporting and bracketed paste off, the mouse off, the title back.
+/// the bytes `restore_terminal` writes: focus reporting and bracketed paste off, the mouse off, the title back, the console's colours back.
 pub(crate) fn restore_terminal_to(o: &mut impl std::io::Write) {
     let _ = o.write_all(b"\x1b[?1004l");
     let _ = o.write_all(b"\x1b[?2004l");
@@ -357,6 +357,8 @@ pub(crate) fn restore_terminal_to(o: &mut impl std::io::Write) {
     if TITLE_PUSHED.swap(false, Ordering::SeqCst) {
         let _ = o.write_all(b"\x1b[23;2t");
     }
+    // the linux console gets its own colours back (nothing when the app never set them)
+    crate::conpal::release(o);
 }
 
 #[cfg(test)]
@@ -400,6 +402,9 @@ mod tests {
 
     #[test]
     fn the_terminal_gets_paste_and_focus_reports_back_on_the_way_out() {
+        let _s = crate::conpal::SERIAL
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let mut o = Vec::new();
         restore_terminal_to(&mut o);
         let out = String::from_utf8(o).unwrap();

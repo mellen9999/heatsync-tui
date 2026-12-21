@@ -393,6 +393,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row("mouse", 5, Kind::Bool, "settings.d_mouse", NEXT),
+    row(
+        "console_palette",
+        5,
+        Kind::Bool,
+        "settings.d_console_palette",
+        None,
+    ),
     row("lang", 5, Kind::Lang, "settings.d_lang", None),
     row(
         "update_check",
@@ -452,6 +459,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "zebra" => onoff(app.zebra),
         "readable" => onoff(crate::palette::readable()),
         "color" => crate::colour::setting().as_str().into(),
+        "console_palette" => onoff(crate::conpal::wanted()),
         "badges" => if app.badges.on() {
             "pictures"
         } else {
@@ -548,6 +556,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "big_emote_lines" => app.big_lines = on,
         "zebra" => app.zebra = on,
         "readable" => crate::palette::set_readable(on),
+        "console_palette" => crate::conpal::set(on),
         "color" => {
             if let Some(w) = crate::colour::When::parse(word) {
                 crate::colour::set_setting(w);

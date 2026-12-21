@@ -472,6 +472,7 @@ room.sub_only_on=лише саби увімк.
 settings.d_chat_logs=зберігати логи чату на цьому комп'ютері (тека налаштувань › logs, файл на день)
 settings.d_colon_list=що йде першим у списку після : — емоути, емодзі або лише емодзі
 settings.d_color=колір: auto, never або always
+settings.d_console_palette=точні кольори в консолі linux, повертаються при виході · інші панелі tmux змінюють колір, поки вона працює
 settings.d_show_drugs=показувати емоути з наркотиками
 settings.d_show_hate=показувати емоути із символами ненависті
 settings.d_show_nsfw=показувати nsfw-емоути
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=тут немає його рядка · youtube м�
 copy.tmux_only=скопійовано лише всередині tmux · встав клавішею tmux, потім ]
 keys.marks=знак після імені · {first} = його перший рядок відтоді, як ти відкрив застосунок · {ping} = рядок, де назвали твоє ім'я
 tmux.focus_hint=tmux не каже heatsync, що ти пішов із цього вікна, тому дзвінок відсутності мовчить · додай `set -g focus-events on` у ~/.tmux.conf
+tmux.palette_hint=tmux затримує точні кольори консолі · додай `set -g allow-passthrough on` до ~/.tmux.conf (до того видно власні кольори консолі)
 keys.feed=вкладка feed показує дописи всіх на heatsync · пиши, щоб опублікувати, вхід не потрібен · /feed hot|new|following|mine|#tag змінює вигляд
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=дивись пряму трансляцію цієї вкладки: вікно, панель tmux або весь екран на голому tty

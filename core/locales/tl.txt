@@ -472,6 +472,7 @@ room.sub_only_on=naka-on ang sub-only
 settings.d_chat_logs=i-save ang chat logs sa makinang ito (settings folder › logs, isang file bawat araw)
 settings.d_colon_list=ano ang nauuna sa listahan ng : — emote, emoji, o emoji lang
 settings.d_color=kulay: auto, never o always
+settings.d_console_palette=eksaktong kulay sa linux console, ibinabalik paglabas · nagbabago ng kulay ang ibang tmux pane habang tumatakbo
 settings.d_show_drugs=ipakita ang mga emote ng droga
 settings.d_show_hate=ipakita ang mga emote ng simbolo ng galit
 settings.d_show_nsfw=ipakita ang mga nsfw emote
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=walang linya nila rito · minomoderate ng youtube an
 copy.tmux_only=nakopya lang sa loob ng tmux · i-paste gamit ang tmux key mo, tapos ]
 keys.marks=ang marka pagkatapos ng pangalan · {first} = ang una nilang linya mula nang buksan mo ang app · {ping} = linyang bumanggit ng pangalan mo
 tmux.focus_hint=hindi sinasabi ng tmux sa heatsync kapag umalis ka sa window na ito, kaya tahimik ang away bell · idagdag ang `set -g focus-events on` sa ~/.tmux.conf
+tmux.palette_hint=pinipigilan ng tmux ang eksaktong kulay ng console · idagdag ang `set -g allow-passthrough on` sa ~/.tmux.conf (hanggang doon, kulay ng console mismo ang makikita)
 keys.feed=ang feed tab ay mga post ng lahat sa heatsync · mag-type para mag-post, hindi kailangan ng login · /feed hot|new|following|mine|#tag nagpapalit ng view
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=panoorin ang live stream ng tab na ito: isang window, isang tmux pane, o ang buong screen sa hubad na tty

@@ -472,6 +472,7 @@ room.sub_only_on=sub-only bật
 settings.d_chat_logs=lưu nhật ký chat trên máy này (thư mục cài đặt › logs, mỗi ngày một tệp)
 settings.d_colon_list=thứ dẫn đầu danh sách : — emote, emoji hoặc chỉ emoji
 settings.d_color=màu: auto, never hoặc always
+settings.d_console_palette=màu chính xác trên console linux, trả lại khi thoát · các ô tmux khác đổi màu khi nó chạy
 settings.d_show_drugs=hiện emote ma túy
 settings.d_show_hate=hiện emote biểu tượng thù ghét
 settings.d_show_nsfw=hiện emote nsfw
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=không có dòng nào của họ ở đây · youtub
 copy.tmux_only=chỉ sao chép trong tmux · dán bằng phím tmux của bạn, rồi ]
 keys.marks=dấu sau một cái tên · {first} = dòng đầu tiên của họ từ khi bạn mở ứng dụng · {ping} = dòng có nhắc tên bạn
 tmux.focus_hint=tmux không báo cho heatsync khi bạn rời cửa sổ này, nên chuông khi vắng mặt im lặng · thêm `set -g focus-events on` vào ~/.tmux.conf
+tmux.palette_hint=tmux đang giữ lại màu chính xác của console · thêm `set -g allow-passthrough on` vào ~/.tmux.conf (đến lúc đó hiện màu gốc của console)
 keys.feed=tab feed là bài đăng của mọi người trên heatsync · gõ để đăng, không cần đăng nhập · /feed hot|new|following|mine|#tag đổi chế độ xem
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=xem luồng trực tiếp của tab này: một cửa sổ, một ô tmux, hoặc cả màn hình trên tty trần

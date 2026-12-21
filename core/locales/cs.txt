@@ -472,6 +472,7 @@ room.sub_only_on=jen suby zapnuto
 settings.d_chat_logs=ukládat logy chatu na tomto počítači (složka nastavení › logs, soubor na den)
 settings.d_colon_list=co vede seznam po : — emotikony, emoji nebo jen emoji
 settings.d_color=barva: auto, never nebo always
+settings.d_console_palette=přesné barvy na linuxové konzoli, po ukončení se vrátí · ostatní panely tmuxu mění barvu, dokud běží
 settings.d_show_drugs=zobrazovat emotikony s drogami
 settings.d_show_hate=zobrazovat emotikony se symboly nenávisti
 settings.d_show_nsfw=zobrazovat nsfw emotikony
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=nevidím tu jeho řádek · youtube moderuje člově
 copy.tmux_only=zkopírováno jen v tmuxu · vlož to klávesou tmuxu a pak ]
 keys.marks=značka za jménem · {first} = jejich první řádek od otevření aplikace · {ping} = řádek, který řekl tvé jméno
 tmux.focus_hint=tmux neříká heatsyncu, že jsi opustil toto okno, takže zvonek nepřítomnosti mlčí · přidej `set -g focus-events on` do ~/.tmux.conf
+tmux.palette_hint=tmux drží přesné barvy konzole zpátky · přidej `set -g allow-passthrough on` do ~/.tmux.conf (do té doby platí barvy konzole)
 keys.feed=karta feed jsou příspěvky všech na heatsyncu · piš a přidáš příspěvek, přihlášení netřeba · /feed hot|new|following|mine|#tag změní pohled
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=sleduj živý přenos tohoto tabu: okno, panel tmuxu, nebo celá obrazovka na holém tty

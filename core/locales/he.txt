@@ -472,6 +472,7 @@ room.sub_only_on=מנויים בלבד פעיל
 settings.d_chat_logs=שמור יומני צ'אט במחשב הזה (תיקיית ההגדרות › logs, קובץ ליום)
 settings.d_colon_list=מה פותח את רשימת ה־: — אימוטים, אימוג'י או רק אימוג'י
 settings.d_color=צבע: auto, never או always
+settings.d_console_palette=צבעים מדויקים בקונסולת לינוקס, מוחזרים ביציאה · חלוניות tmux אחרות משנות צבע בזמן שהיא רצה
 settings.d_show_drugs=הצג אימוטים של סמים
 settings.d_show_hate=הצג אימוטים של סמלי שנאה
 settings.d_show_nsfw=הצג אימוטים nsfw
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=אין כאן שורה שלו · יוטיוב מנה
 copy.tmux_only=הועתק רק בתוך tmux · הדבק עם מקש ה-tmux שלך ואז ]
 keys.marks=הסימן אחרי שם · {first} = השורה הראשונה שלהם מאז שפתחת את האפליקציה · {ping} = שורה שאמרה את השם שלך
 tmux.focus_hint=tmux לא אומר ל-heatsync מתי עזבת את החלון הזה, אז פעמון ההיעדרות שותק · הוסף `set -g focus-events on` אל ~/.tmux.conf
+tmux.palette_hint=tmux מונע את צבעי הקונסולה המדויקים · הוסף `set -g allow-passthrough on` ל-~/.tmux.conf (עד אז מוצגים צבעי הקונסולה עצמה)
 keys.feed=לשונית feed היא פוסטים של כולם ב-heatsync · כתוב כדי לפרסם, בלי התחברות · /feed hot|new|following|mine|#tag מחליף תצוגה
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=צפה בשידור החי של הלשונית הזו: חלון, חלונית tmux או כל המסך ב-tty חשוף

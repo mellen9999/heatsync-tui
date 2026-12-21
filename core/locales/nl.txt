@@ -472,6 +472,7 @@ room.sub_only_on=alleen subs aan
 settings.d_chat_logs=chatlogs op deze computer bewaren (instellingenmap › logs, één bestand per dag)
 settings.d_colon_list=wat de :-lijst aanvoert: emotes, emoji of alleen emoji
 settings.d_color=kleur: auto, never of always
+settings.d_console_palette=exacte kleuren op de linux-console, teruggegeven bij afsluiten · andere tmux-panelen veranderen van kleur zolang het draait
 settings.d_show_drugs=drugsemotes tonen
 settings.d_show_hate=emotes met haatsymbolen tonen
 settings.d_show_nsfw=nsfw-emotes tonen
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=hier staat geen regel van hen · youtube modereert i
 copy.tmux_only=alleen in tmux gekopieerd · plak met je tmux-toets en dan ]
 keys.marks=het teken na een naam · {first} = hun eerste regel sinds je de app opende · {ping} = een regel die je naam zei
 tmux.focus_hint=tmux vertelt heatsync niet dat je dit venster verlaat, dus de afwezigheidsbel blijft stil · zet `set -g focus-events on` in ~/.tmux.conf
+tmux.palette_hint=tmux houdt de exacte consolekleuren tegen · voeg `set -g allow-passthrough on` toe aan ~/.tmux.conf (tot dan zie je de eigen kleuren van de console)
 keys.feed=het feed-tabblad toont berichten van iedereen op heatsync · typ om te posten, geen login nodig · /feed hot|new|following|mine|#tag wisselt de weergave
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=kijk naar de livestream van dit tabblad: een venster, een tmux-paneel of het hele scherm op een kale tty

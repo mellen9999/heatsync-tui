@@ -472,6 +472,7 @@ room.sub_only_on=solo sub attivato
 settings.d_chat_logs=salva i log della chat su questo computer (cartella impostazioni › logs, un file al giorno)
 settings.d_colon_list=cosa guida la lista di : — emote, emoji o solo emoji
 settings.d_color=colore: auto, never o always
+settings.d_console_palette=colori esatti sulla console linux, restituiti all'uscita · gli altri pannelli tmux cambiano colore finché gira
 settings.d_show_drugs=mostra le emote di droga
 settings.d_show_hate=mostra le emote di simboli d'odio
 settings.d_show_nsfw=mostra le emote nsfw
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=nessuna sua riga qui · youtube modera una persona d
 copy.tmux_only=copiato solo dentro tmux · incolla con il tuo tasto tmux, poi ]
 keys.marks=il segno dopo un nome · {first} = la sua prima riga da quando hai aperto l'app · {ping} = una riga che ha detto il tuo nome
 tmux.focus_hint=tmux non dice a heatsync quando lasci questa finestra, quindi il campanello di assenza resta muto · aggiungi `set -g focus-events on` a ~/.tmux.conf
+tmux.palette_hint=tmux trattiene i colori esatti della console · aggiungi `set -g allow-passthrough on` a ~/.tmux.conf (fino ad allora si vedono i colori della console)
 keys.feed=la scheda feed mostra i post di tutti su heatsync · scrivi per pubblicare, senza login · /feed hot|new|following|mine|#tag cambia la vista
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=guarda la diretta di questa scheda: una finestra, un pannello tmux o tutto lo schermo su un tty nudo

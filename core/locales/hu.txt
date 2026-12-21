@@ -472,6 +472,7 @@ room.sub_only_on=sub-only be
 settings.d_chat_logs=chatnaplók mentése ezen a gépen (beállítások mappa › logs, napi egy fájl)
 settings.d_colon_list=mi vezeti a : listát: emote, emoji vagy csak emoji
 settings.d_color=szín: auto, never vagy always
+settings.d_console_palette=pontos színek a linux konzolon, kilépéskor visszaadja · a többi tmux panel színe megváltozik, amíg fut
 settings.d_show_drugs=drogos emote-ok mutatása
 settings.d_show_hate=gyűlöletszimbólumos emote-ok mutatása
 settings.d_show_nsfw=nsfw emote-ok mutatása
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=itt nincs tőle sor · a youtube egy általa írt so
 copy.tmux_only=csak a tmuxon belül másolva · illeszd be a tmux-billentyűddel, majd ]
 keys.marks=a név utáni jel · {first} = az első soruk, mióta megnyitottad az appot · {ping} = olyan sor, amely a te nevedet mondta
 tmux.focus_hint=a tmux nem szól a heatsyncnek, ha elhagyod ezt az ablakot, ezért a távollét-csengő néma marad · add hozzá a `set -g focus-events on` sort a ~/.tmux.conf fájlhoz
+tmux.palette_hint=a tmux visszatartja a konzol pontos színeit · add hozzá a `set -g allow-passthrough on` sort a ~/.tmux.conf fájlhoz (addig a konzol saját színei látszanak)
 keys.feed=a feed fül mindenki bejegyzése a heatsyncen · írj a közzétételhez, belépés nélkül · /feed hot|new|following|mine|#tag nézetet vált
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=nézd az ennek a fülnek az élő adását: ablak, tmux-panel vagy a teljes képernyő puszta tty-n

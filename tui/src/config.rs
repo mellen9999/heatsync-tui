@@ -112,6 +112,9 @@ pub struct Config {
     /// a dark name colour is lifted until it reads on the zebra stripe (`readable=off` turns it off;
     /// on by default, like the desktop app, so only the off is written).
     pub readable: bool,
+    /// on the linux console the app sets the console's sixteen colours to heatsync's own, and gives them back
+    /// when it ends (`console_palette=off` keeps the console's; on by default, so only the off is written).
+    pub console_palette: bool,
     /// whether the app draws in colour (`color=never|always`; `auto` follows `NO_COLOR`, so only the others are written).
     pub color: crate::colour::When,
     /// the number after a tab name (`tab_counter=unread|heat`; off by default, so only the others are written).
@@ -901,6 +904,7 @@ pub(crate) fn parse(text: &str) -> Config {
         live_heat: false,
         chat_logs: false,
         readable: true,
+        console_palette: true,
         color: Default::default(),
         tab_counter: Default::default(),
         colon_order: Default::default(),
@@ -1005,6 +1009,7 @@ pub(crate) fn parse(text: &str) -> Config {
                         heatsync_core::complete::ColonOrder::parse(v).unwrap_or(cfg.colon_order)
                 }
                 "readable" => cfg.readable = flag(v).unwrap_or(cfg.readable),
+                "console_palette" => cfg.console_palette = flag(v).unwrap_or(cfg.console_palette),
                 "color" => cfg.color = crate::colour::When::parse(v).unwrap_or(cfg.color),
                 "hide_bots" => cfg.hide_bots = flag(v).unwrap_or(cfg.hide_bots),
                 "hide_anon_posts" => cfg.hide_anon_posts = flag(v).unwrap_or(cfg.hide_anon_posts),
@@ -1293,6 +1298,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.readable {
         out.push_str("readable=off\n");
+    }
+    if !cfg.console_palette {
+        out.push_str("console_palette=off\n");
     }
     if cfg.color != crate::colour::When::Auto {
         out.push_str(&format!("color={}\n", cfg.color.as_str()));
@@ -1813,8 +1821,26 @@ mod tests {
         );
     }
 
+    /// the console's own colours are heatsync's by default; this device can turn that off (the site has no such setting).
+    #[test]
+    fn console_palette_is_on_by_default_and_only_the_off_is_written() {
+        assert!(parse("").console_palette);
+        assert!(!parse("console_palette=off\n").console_palette);
+        assert!(parse("console_palette=maybe\n").console_palette);
+        assert!(render(&parse("console_palette=off\n")).contains("console_palette=off\n"));
+        assert!(!render(&parse("")).contains("console_palette"));
+        assert!(!parse(&render(&parse("console_palette=off\n"))).console_palette);
+        assert!(crate::acctset::synced_key("console_palette").is_none());
+    }
+
     #[test]
     fn the_timestamp_format_defaults_24h_and_reads_the_sites_two_values() {
+        assert!(
+            !render(&parse("console_palette=off\n")).is_empty()
+                && render(&parse("console_palette=off\n")).contains("console_palette=off"),
+            "off is written"
+        );
+        assert!(!render(&parse("")).contains("console_palette"), "on is not");
         assert!(parse("").readable, "on by default, like the desktop");
         assert!(!parse("readable=off\n").readable);
         use crate::colour::When;

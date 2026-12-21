@@ -997,6 +997,7 @@ settings.d_color	19b8488f	6f1ba1d0
 settings.d_community_mute_threshold	4f67f140	ca1298a7
 settings.d_community_mutes	7f55e6df	1fc13451
 settings.d_confirm_ban	fbe79285	74a05023
+settings.d_console_palette	8463b0ca	c6d8082b
 settings.d_dim_timeouts	89c702a0	bc5b83fb
 settings.d_emote_search	cfa1c790	e3f0f28e
 settings.d_emotes	b5857539	368d11d4
@@ -1266,6 +1267,7 @@ tags.pick	9753bea6	61d0f8db
 tags.unfollowed	0d46a01f	16a65168
 tags.unknown	7c5d648e	a184f186
 tmux.focus_hint	be9274ea	5d533857
+tmux.palette_hint	44544b01	ac8cafd2
 tour.c1	bf1f5d57	f1a0bd35
 tour.c2	46fbf103	9cce6f51
 tour.c3	77f84cbc	33fa5aac

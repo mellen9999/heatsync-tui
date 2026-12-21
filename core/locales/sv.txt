@@ -472,6 +472,7 @@ room.sub_only_on=endast prenumeranter på
 settings.d_chat_logs=spara chattloggar på den här datorn (inställningsmappen › logs, en fil per dag)
 settings.d_colon_list=vad :-listan börjar med: emotes, emoji eller bara emoji
 settings.d_color=färg: auto, never eller always
+settings.d_console_palette=exakta färger på linux-konsolen, lämnas tillbaka när du avslutar · andra tmux-rutor byter färg medan den körs
 settings.d_show_drugs=visa emotes med droger
 settings.d_show_hate=visa emotes med hatsymboler
 settings.d_show_nsfw=visa nsfw-emotes
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=ingen rad från dem här · youtube modererar en per
 copy.tmux_only=bara kopierat inuti tmux · klistra in med din tmux-tangent och sedan ]
 keys.marks=märket efter ett namn · {first} = deras första rad sedan du öppnade appen · {ping} = en rad som sa ditt namn
 tmux.focus_hint=tmux säger inte till heatsync när du lämnar det här fönstret, så frånvaroklockan är tyst · lägg till `set -g focus-events on` i ~/.tmux.conf
+tmux.palette_hint=tmux håller tillbaka konsolens exakta färger · lägg till `set -g allow-passthrough on` i ~/.tmux.conf (tills dess syns konsolens egna färger)
 keys.feed=feed-fliken är inlägg från alla på heatsync · skriv för att posta, ingen inloggning behövs · /feed hot|new|following|mine|#tag byter vy
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=titta på den här flikens livesändning: ett fönster, en tmux-ruta eller hela skärmen på en bar tty

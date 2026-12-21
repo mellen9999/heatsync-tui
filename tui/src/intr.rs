@@ -26,6 +26,8 @@ const GRACE: libc::c_uint = 2;
 /// async-signal-safe: note the request and start the clock on it.
 #[cfg(unix)]
 fn ask() {
+    // the alarm below may end a stuck loop without it: the console's colours go back first
+    crate::conpal::restore_from_signal();
     STATE.store(SEEN, Ordering::SeqCst);
     unsafe { libc::alarm(GRACE) };
 }

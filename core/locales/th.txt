@@ -472,6 +472,7 @@ room.sub_only_on=เปิด sub-only
 settings.d_chat_logs=บันทึกล็อกแชทไว้ในเครื่องนี้ (โฟลเดอร์การตั้งค่า › logs วันละไฟล์)
 settings.d_colon_list=สิ่งที่นำในรายการ : — emote, emoji หรือเฉพาะ emoji
 settings.d_color=สี: auto, never หรือ always
+settings.d_console_palette=ใช้สีที่แม่นยำบนคอนโซล linux แล้วคืนค่าเมื่อออก · แผง tmux อื่นจะเปลี่ยนสีระหว่างที่ทำงาน
 settings.d_show_drugs=แสดงอีโมตยาเสพติด
 settings.d_show_hate=แสดงอีโมตสัญลักษณ์เกลียดชัง
 settings.d_show_nsfw=แสดงอีโมต nsfw
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=ไม่มีบรรทัดของเขา�
 copy.tmux_only=คัดลอกไว้ในเฉพาะ tmux · วางด้วยปุ่ม tmux ของคุณ แล้วกด ]
 keys.marks=เครื่องหมายหลังชื่อ · {first} = บรรทัดแรกของเขาตั้งแต่คุณเปิดแอป · {ping} = บรรทัดที่พูดชื่อของคุณ
 tmux.focus_hint=tmux ไม่บอก heatsync เมื่อคุณออกจากหน้าต่างนี้ กระดิ่งตอนไม่อยู่จึงเงียบ · เพิ่ม `set -g focus-events on` ใน ~/.tmux.conf
+tmux.palette_hint=tmux กั้นสีที่แม่นยำของคอนโซลไว้ · เพิ่ม `set -g allow-passthrough on` ใน ~/.tmux.conf (ก่อนหน้านั้นจะเห็นสีเดิมของคอนโซล)
 keys.feed=แท็บ feed คือโพสต์ของทุกคนบน heatsync · พิมพ์เพื่อโพสต์ ไม่ต้องล็อกอิน · /feed hot|new|following|mine|#tag สลับมุมมอง
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=ดูไลฟ์สดของแท็บนี้: หน้าต่าง เพน tmux หรือทั้งหน้าจอบน tty เปล่า ๆ

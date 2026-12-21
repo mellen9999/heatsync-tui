@@ -472,6 +472,7 @@ room.sub_only_on=サブ限定 オン
 settings.d_chat_logs=このマシンにチャットログを保存 (設定フォルダ › logs、1日1ファイル)
 settings.d_colon_list=: リストの先頭 — emote、emoji、emoji のみ
 settings.d_color=色: auto、never、always
+settings.d_console_palette=linux コンソールで正確な色を使い、終了時に元に戻す · 動作中は他の tmux ペインの色も変わります
 settings.d_show_drugs=薬物のエモートを表示
 settings.d_show_hate=ヘイトの象徴のエモートを表示
 settings.d_show_nsfw=nsfw エモートを表示
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=ここにその人の行がありません · youtub
 copy.tmux_only=tmux の中だけにコピーしました · tmux のキーを押してから ] で貼り付け
 keys.marks=名前のあとの印 · {first} = アプリを開いてから初めての発言 · {ping} = あなたの名前を呼んだ発言
 tmux.focus_hint=tmux はこのウィンドウから離れたことを heatsync に伝えないので、離席ベルは鳴りません · ~/.tmux.conf に `set -g focus-events on` を足してください
+tmux.palette_hint=tmux がコンソールの正確な色を止めています · ~/.tmux.conf に `set -g allow-passthrough on` を足してください(それまではコンソール本来の色です)
 keys.feed=feed タブは heatsync の全員の投稿です · 入力して投稿、ログイン不要 · /feed hot|new|following|mine|#tag で表示を切り替え
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=このタブのライブ配信を見る: ウィンドウ、tmux ペイン、素の tty では画面全体

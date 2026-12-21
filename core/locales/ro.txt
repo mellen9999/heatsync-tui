@@ -472,6 +472,7 @@ room.sub_only_on=sub-only pornit
 settings.d_chat_logs=salvează jurnalele chatului pe acest calculator (dosarul setărilor › logs, un fișier pe zi)
 settings.d_colon_list=ce deschide lista de : — emote-uri, emoji sau doar emoji
 settings.d_color=culoare: auto, never sau always
+settings.d_console_palette=culori exacte în consola linux, înapoiate la ieșire · celelalte panouri tmux își schimbă culoarea cât rulează
 settings.d_show_drugs=arată emoticoanele cu droguri
 settings.d_show_hate=arată emoticoanele cu simboluri de ură
 settings.d_show_nsfw=arată emoticoanele nsfw
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=niciun rând de-al lor aici · youtube moderează o 
 copy.tmux_only=copiat doar în tmux · lipește cu tasta ta tmux, apoi ]
 keys.marks=semnul de după un nume · {first} = prima lor linie de când ai deschis aplicația · {ping} = o linie care ți-a spus numele
 tmux.focus_hint=tmux nu îi spune lui heatsync când părăsești această fereastră, așa că clopoțelul de absență tace · adaugă `set -g focus-events on` în ~/.tmux.conf
+tmux.palette_hint=tmux reține culorile exacte ale consolei · adaugă `set -g allow-passthrough on` în ~/.tmux.conf (până atunci se văd culorile consolei)
 keys.feed=fila feed are postările tuturor pe heatsync · scrie ca să postezi, fără autentificare · /feed hot|new|following|mine|#tag schimbă vederea
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=urmărește transmisiunea live a acestui tab: o fereastră, un panou tmux sau tot ecranul pe un tty simplu

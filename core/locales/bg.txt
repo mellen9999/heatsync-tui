@@ -472,6 +472,7 @@ room.sub_only_on=само абонати вкл.
 settings.d_chat_logs=пази чат логове на тази машина (папка с настройки › logs, файл на ден)
 settings.d_colon_list=какво води в списъка с : — емотикони, емоджита или само емоджита
 settings.d_color=цвят: auto, never или always
+settings.d_console_palette=точни цветове на линукс конзолата, връщат се при изход · другите tmux панели сменят цвета си, докато работи
 settings.d_show_drugs=показвай емотикони с наркотици
 settings.d_show_hate=показвай емотикони със символи на омраза
 settings.d_show_nsfw=показвай nsfw емотикони
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=няма негов ред тук · youtube мод�
 copy.tmux_only=копирано само в tmux · постави го с клавиша на tmux, после ]
 keys.marks=знакът след името · {first} = първият им ред, откакто отвори приложението · {ping} = ред, който спомена името ти
 tmux.focus_hint=tmux не казва на heatsync кога напускаш този прозорец, затова звънецът за отсъствие мълчи · добави `set -g focus-events on` в ~/.tmux.conf
+tmux.palette_hint=tmux задържа точните цветове на конзолата · добави `set -g allow-passthrough on` в ~/.tmux.conf (дотогава се виждат собствените цветове на конзолата)
 keys.feed=табът feed са публикациите на всички в heatsync · пиши, за да публикуваш, без вход · /feed hot|new|following|mine|#tag сменя изгледа
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=гледай стрийма на този таб на живо: прозорец, tmux панел или целия екран на чист tty

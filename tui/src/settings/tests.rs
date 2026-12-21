@@ -62,7 +62,7 @@ fn screen(a: &App, w: u16, h: u16) -> Vec<String> {
 
 /// the rows that flip a process-wide switch (the palette, the emote tier, the language): a test must not
 /// flip them under the tests running beside it.
-const GLOBAL: [&str; 3] = ["readable", "emotes", "lang"];
+const GLOBAL: [&str; 4] = ["readable", "console_palette", "emotes", "lang"];
 
 #[test]
 fn s_opens_the_screen_and_esc_or_q_close_it() {

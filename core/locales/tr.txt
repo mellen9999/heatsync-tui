@@ -472,6 +472,7 @@ room.sub_only_on=yalnız abone açık
 settings.d_chat_logs=sohbet kayıtlarını bu makinede sakla (ayarlar klasörü › logs, günde bir dosya)
 settings.d_colon_list=: listesinde ne önde gelir: emote, emoji ya da yalnız emoji
 settings.d_color=renk: auto, never veya always
+settings.d_console_palette=linux konsolunda tam renkler, çıkışta geri verilir · çalışırken diğer tmux panellerinin rengi değişir
 settings.d_show_drugs=uyuşturucu emote'larını göster
 settings.d_show_hate=nefret sembolü emote'larını göster
 settings.d_show_nsfw=nsfw emote'ları göster
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=burada onun satırı yok · youtube birini yazdığ�
 copy.tmux_only=yalnızca tmux içine kopyalandı · tmux tuşuna basıp ardından ] ile yapıştır
 keys.marks=addan sonraki işaret · {first} = uygulamayı açtığından beri onların ilk satırı · {ping} = adını söyleyen bir satır
 tmux.focus_hint=tmux, bu pencereden ayrıldığını heatsync'e söylemez, bu yüzden uzakta zili sessiz kalır · ~/.tmux.conf dosyasına `set -g focus-events on` ekle
+tmux.palette_hint=tmux konsolun tam renklerini tutuyor · ~/.tmux.conf dosyasına `set -g allow-passthrough on` ekle (o zamana kadar konsolun kendi renkleri görünür)
 keys.feed=feed sekmesi heatsync'teki herkesin gönderileridir · yazarak paylaş, giriş gerekmez · /feed hot|new|following|mine|#tag görünümü değiştirir
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=bu sekmenin canlı yayınını izle: bir pencere, bir tmux paneli ya da yalın tty'de tüm ekran

@@ -6,20 +6,27 @@
 //!
 //! the same hand-over plays a video on the whole screen (`run_foreground`): a bare tty has no second pane.
 
-/// the terminal is the shell's again: focus reports, paste mode and the mouse off, the screen restored.
+/// the terminal is the shell's again: focus reports, paste mode and the mouse off, the console's colours
+/// back, the screen restored. says whether the console had heatsync's colours (`take_back` sets them again).
 #[cfg(unix)]
-fn give_back() {
+fn give_back() -> bool {
+    let palette = crate::conpal::live();
     crate::alert::restore_terminal();
     let _ = ratatui::try_restore();
+    palette
 }
 
-/// the terminal is ours again: raw mode, the alternate screen, reports, and the mouse if it was on.
+/// the terminal is ours again: raw mode, the alternate screen, reports, the console's colours if it had
+/// them (a moment later: see `conpal::resume`), and the mouse if it was on.
 #[cfg(unix)]
-fn take_back(mouse: bool) {
+fn take_back(mouse: bool, palette: bool) {
     use std::io::Write;
     let _ = crossterm::terminal::enable_raw_mode();
     let _ = crossterm::execute!(std::io::stdout(), crossterm::terminal::EnterAlternateScreen);
     crate::alert::enable_reports();
+    if palette {
+        crate::conpal::resume();
+    }
     if mouse {
         let _ = std::io::stdout().write_all(crate::mouse::ON.as_bytes());
         let _ = std::io::stdout().flush();
@@ -29,14 +36,14 @@ fn take_back(mouse: bool) {
 /// give the terminal back, stop until continued, take it again. the caller redraws everything after.
 #[cfg(unix)]
 pub fn now(mouse: bool) {
-    give_back();
+    let palette = give_back();
     unsafe {
         libc::signal(libc::SIGTSTP, libc::SIG_DFL);
         libc::raise(libc::SIGTSTP);
     }
     // continued (`fg`): the signal is ours again, the terminal is ours again
     crate::intr::stop_handler_on();
-    take_back(mouse);
+    take_back(mouse, palette);
 }
 
 #[cfg(not(unix))]
@@ -50,7 +57,7 @@ pub fn run_foreground(
     mouse: bool,
     mut cmd: std::process::Command,
 ) -> Option<std::process::ExitStatus> {
-    give_back();
+    let palette = give_back();
     let old = unsafe { libc::signal(libc::SIGINT, libc::SIG_IGN) };
     // the program's own handlers are its own: ignored signals would be inherited, so it is put back at once
     let status = unsafe {
@@ -62,7 +69,7 @@ pub fn run_foreground(
     .status()
     .ok();
     unsafe { libc::signal(libc::SIGINT, old) };
-    take_back(mouse);
+    take_back(mouse, palette);
     status
 }
 

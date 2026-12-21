@@ -472,6 +472,7 @@ room.sub_only_on=sub-only चालू
 settings.d_chat_logs=इस मशीन पर चैट लॉग सहेजें (सेटिंग्स फ़ोल्डर › logs, हर दिन एक फ़ाइल)
 settings.d_colon_list=: सूची में पहले क्या आए — emote, emoji या सिर्फ़ emoji
 settings.d_color=रंग: auto, never या always
+settings.d_console_palette=लिनक्स कंसोल पर सटीक रंग, बाहर निकलने पर लौटा दिए जाते हैं · चलते समय दूसरे tmux पैनल का रंग बदल जाता है
 settings.d_show_drugs=ड्रग्स वाले इमोट दिखाओ
 settings.d_show_hate=नफ़रत के प्रतीक वाले इमोट दिखाओ
 settings.d_show_nsfw=nsfw इमोट दिखाओ
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=यहाँ उनकी कोई पंक्त�
 copy.tmux_only=सिर्फ़ tmux के अंदर कॉपी हुआ · अपनी tmux कुंजी दबाकर फिर ] से पेस्ट करो
 keys.marks=नाम के बाद का निशान · {first} = ऐप खोलने के बाद उनकी पहली लाइन · {ping} = वह लाइन जिसमें तुम्हारा नाम लिया गया
 tmux.focus_hint=tmux heatsync को नहीं बताता कि तुमने यह विंडो छोड़ दी, इसलिए अनुपस्थिति की घंटी चुप रहती है · ~/.tmux.conf में `set -g focus-events on` जोड़ो
+tmux.palette_hint=tmux कंसोल के सटीक रंग रोक रहा है · ~/.tmux.conf में `set -g allow-passthrough on` जोड़ें (तब तक कंसोल के अपने रंग दिखेंगे)
 keys.feed=feed टैब में heatsync पर सबकी पोस्ट हैं · पोस्ट करने के लिए लिखें, लॉगिन ज़रूरी नहीं · /feed hot|new|following|mine|#tag दृश्य बदलता है
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=इस टैब की लाइव स्ट्रीम देखो: एक विंडो, tmux पेन, या सादे tty पर पूरी स्क्रीन

@@ -472,6 +472,7 @@ room.sub_only_on=구독자 전용 켜짐
 settings.d_chat_logs=이 컴퓨터에 채팅 로그 저장 (설정 폴더 › logs, 하루 한 파일)
 settings.d_colon_list=: 목록의 앞순서 — emote, emoji, emoji만
 settings.d_color=색: auto, never, always
+settings.d_console_palette=리눅스 콘솔에서 정확한 색을 쓰고 종료하면 되돌립니다 · 실행 중에는 다른 tmux 창의 색도 바뀝니다
 settings.d_show_drugs=마약 이모트 보기
 settings.d_show_hate=혐오 상징 이모트 보기
 settings.d_show_nsfw=nsfw 이모트 보기
@@ -1286,6 +1287,7 @@ input.status_mod_yt_no_line=여기에 그 사람의 줄이 없습니다 · youtu
 copy.tmux_only=tmux 안에만 복사했어요 · tmux 키를 누른 뒤 ] 로 붙여넣으세요
 keys.marks=이름 뒤의 표시 · {first} = 앱을 연 뒤 그 사람의 첫 줄 · {ping} = 내 이름을 말한 줄
 tmux.focus_hint=tmux가 이 창을 떠난 걸 heatsync에 알려주지 않아서 자리비움 벨이 울리지 않아요 · ~/.tmux.conf 에 `set -g focus-events on` 을 추가하세요
+tmux.palette_hint=tmux가 콘솔의 정확한 색을 막고 있습니다 · ~/.tmux.conf에 `set -g allow-passthrough on`을 추가하세요 (그때까지는 콘솔 기본 색이 보입니다)
 keys.feed=feed 탭은 heatsync 모두의 글입니다 · 입력해서 글 올리기, 로그인 불필요 · /feed hot|new|following|mine|#tag 로 보기 전환
 ||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
 slash.d_watch=이 탭의 라이브 방송 보기: 창, tmux 창, 맨 tty에서는 전체 화면

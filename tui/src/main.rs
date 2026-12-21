@@ -44,6 +44,7 @@ mod conemoji;
 mod config;
 mod conglyph;
 mod conpaint;
+mod conpal;
 mod convos;
 mod crowd;
 mod depth;
@@ -650,6 +651,10 @@ fn chat(args: &[String]) -> io::Result<()> {
     drop(ratatui::init());
     intr::tui_panic_hook();
     alert::enable_focus();
+    // the linux console gets heatsync's own sixteen colours, and gives them back on every way out (the
+    // panic hook, a signal and a suspend have theirs; this guard is the normal return)
+    let palette = conpal::start();
+    let _palette = conpal::guard();
     // tmux that will not pass focus on makes the away bell, title flash and notifications do nothing:
     // said once, with the line that fixes it (the answer is the one asked when the app started)
     if app.status.is_none() {
@@ -658,6 +663,10 @@ fn chat(args: &[String]) -> io::Result<()> {
         let hint = tmuxenv::started()
             .and_then(|f| f.hint(wants_away, app.alerts.notify, app.store.is_some()));
         app.status = hint.map(|k| heatsync_core::i18n::tr(k).to_string());
+    }
+    // tmux holds the console's colours back: said once, with the line that lets them out
+    if app.status.is_none() && palette == conpal::Start::Blocked {
+        app.status = Some(heatsync_core::i18n::tr("tmux.palette_hint").to_string());
     }
     app.mouse = mouse::wanted(
         app.mouse_pref,
@@ -1009,6 +1018,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         tab_counter: app.tab_counter,
         colon_order: app.colon_order,
         readable: palette::readable(),
+        console_palette: conpal::wanted(),
         color: colour::setting(),
         hide_bots: app.filters.bots,
         hide_anon_posts: app.filters.anon,
@@ -1398,6 +1408,8 @@ fn run(
         if intr::requested() {
             return Ok(());
         }
+        // the console's colours after a resume, once the screen is back
+        conpal::tick();
         // ctrl-z, or a stop sent from outside: the shell gets its terminal for as long as we are stopped
         let stopped = intr::stop_asked();
         if stopped {
