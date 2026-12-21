@@ -29,6 +29,8 @@ mod userlog;
 mod ytlive;
 mod ytnamed;
 
+#[cfg(test)]
+mod attach_tests;
 mod blocks;
 mod boxemoji;
 #[cfg(all(test, target_os = "linux"))]
@@ -377,6 +379,9 @@ fn main() -> io::Result<()> {
 
 /// the chat ui, for plain `hs` and for the end of an interactive `hs login`.
 fn chat(args: &[String]) -> io::Result<()> {
+    // in tmux, which terminal is attached is asked for as long as the app runs (tmuxenv): everything
+    // that is the console's alone follows it
+    tmuxenv::watch();
     // the last thing on every way out (an error included): the tmux pane gets its setting back once the
     // terminal is whole. declared first, so it is dropped last. safe to run twice.
     struct TmuxBack;
@@ -702,11 +707,13 @@ fn chat(args: &[String]) -> io::Result<()> {
     if app.status.is_none() && palette == conpal::Start::Blocked {
         app.status = Some(heatsync_core::i18n::tr("tmux.palette_hint").to_string());
     }
-    app.mouse = mouse::wanted(
-        app.mouse_pref,
-        &std::env::var("TERM").unwrap_or_default(),
-        app.fb.is_some(),
-    );
+    // inside tmux `TERM` is tmux's own setting, not the screen's
+    let term = if std::env::var_os("TMUX").is_some() {
+        String::from("tmux-256color")
+    } else {
+        std::env::var("TERM").unwrap_or_default()
+    };
+    app.mouse = mouse::wanted(app.mouse_pref, &term, app.fb.is_some());
     if app.mouse {
         let _ = io::Write::write_all(&mut io::stdout(), mouse::ON.as_bytes());
         let _ = io::Write::flush(&mut io::stdout());
@@ -1363,14 +1370,7 @@ fn run(
             }
             let drew = terminal.draw(|f| {
                 ui(f, &app);
-                // colour off (NO_COLOR, `--color never`): every colour out before anything lowers it
-                colour::settle(f.buffer_mut());
-                // the console's colours are ours, never left to the kernel's fold
-                if zebra::console(emote_mode(&app)) {
-                    conglyph::console_frame(f.buffer_mut());
-                } else {
-                    depth::settle(f.buffer_mut(), layout::truecolor());
-                }
+                draw::settle_frame(f.buffer_mut(), emote_mode(&app));
                 // console tier: keep the emotes whose cells survived the whole
                 // frame and mark them, so the text below never writes over them.
                 if let Some(fb) = &app.fb {
@@ -1468,6 +1468,9 @@ fn run(
         }
         // the console's colours after a resume, once the screen is back
         conpal::tick();
+        // tmux attached again from another terminal: the colours go where the console is, and the next
+        // pass (the redraw asked for) writes every cell and picture for the terminal that is there now
+        conpal::follow();
         // ctrl-z, or a stop sent from outside: the shell gets its terminal for as long as we are stopped
         let stopped = intr::stop_asked();
         if stopped {
@@ -1512,6 +1515,7 @@ fn run(
                 }
                 Event::FocusGained => {
                     app.alerts.focus(true);
+                    tmuxenv::nudge();
                     if let Some(fb) = &app.fb {
                         fb.ask();
                     }

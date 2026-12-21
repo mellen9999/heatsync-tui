@@ -1279,17 +1279,34 @@ fn strike(rows: &mut [RowPlan], cross: bool) {
     }
 }
 
-/// does this terminal take 24-bit color? decided once from `COLORTERM`, and never on the linux console:
+/// does this terminal take 24-bit color? `COLORTERM` says (read once), and never on the linux console:
 /// it has 8 colours whatever the variable says (tmux sets `COLORTERM=truecolor` in every pane, even one
-/// attached from a console), and its colours are settled by `conpaint` instead.
+/// attached from a console), and its colours are settled by `conpaint` instead. whether the screen is
+/// the console is the terminal attached now, so this follows a session moved from one to the other.
 pub(crate) fn truecolor() -> bool {
-    static TRUECOLOR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *TRUECOLOR.get_or_init(|| {
-        rgb_wanted(
-            std::env::var("COLORTERM").ok().as_deref(),
-            crate::zebra::started_on_the_console(),
-        )
-    })
+    colorterm_rgb() && !crate::zebra::console_now()
+}
+
+#[cfg(not(test))]
+fn colorterm_rgb() -> bool {
+    static RGB: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *RGB.get_or_init(|| rgb_wanted(std::env::var("COLORTERM").ok().as_deref(), false))
+}
+
+// a test's `COLORTERM`: unset (what CI has) unless the test says otherwise, on its own thread.
+#[cfg(test)]
+thread_local! {
+    static COLORTERM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn colorterm_rgb() -> bool {
+    COLORTERM.with(|c| c.get())
+}
+
+#[cfg(test)]
+pub(crate) fn pretend_colorterm(on: bool) {
+    COLORTERM.with(|c| c.set(on));
 }
 
 /// 24-bit colour is sent when `COLORTERM` says the terminal takes it and the screen is not the console.

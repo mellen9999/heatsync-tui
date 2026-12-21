@@ -40,6 +40,13 @@ pub(super) fn tmux_outer_protocol_now() -> Option<Option<(ProtocolType, bool)>> 
     Some(outer_protocol(&f.termname, &f.termtype, &f.features))
 }
 
+/// [`tmux_outer_protocol_now`] from the watcher's last look (`tmuxenv`), for the thread that keeps the
+/// picture tier honest: the one question to tmux is asked in one place, nobody asks it twice.
+pub(super) fn tmux_outer_protocol_live() -> Option<Option<(ProtocolType, bool)>> {
+    let f = crate::tmuxenv::live()?;
+    Some(outer_protocol(&f.termname, &f.termtype, &f.features))
+}
+
 /// the protocol for the terminal around tmux. `termtype` is what the terminal answered when tmux asked
 /// it who it is (xterm's version query: "kitty(0.51.1)", "ghostty 1.4.0", "WezTerm 2026…") and is the one
 /// signal that survives tmux: `termname` is the outer TERM, and wezterm's is plain xterm-256color unless

@@ -290,17 +290,50 @@ fn a_red_row_is_never_on_the_stripe_a_green_one_is() {
 
 #[test]
 fn tmux_on_the_console_is_the_console_and_tmux_around_a_terminal_is_not() {
-    let on = |client: &str| crate::tmuxenv::parse(&format!("{client}|||1|external"));
-    // the bare console, and the console seen through tmux (whose own TERM says nothing)
-    assert!(is_console("linux", None));
-    assert!(is_console("tmux-256color", Some(&on("linux"))));
-    // a terminal around tmux, tmux that could not be asked, and no tmux at all
-    assert!(!is_console("tmux-256color", Some(&on("xterm-kitty"))));
-    assert!(!is_console("tmux-256color", None));
-    assert!(!is_console("xterm-256color", None));
-    // a tmux with nobody attached says nothing about the screen
-    assert!(!is_console(
-        "tmux-256color",
-        Some(&crate::tmuxenv::parse(""))
-    ));
+    use crate::tmuxenv::pretend_client;
+    // the bare console says so in TERM; inside tmux the client says it
+    {
+        let _c = pretend_client("linux", "/dev/tty1");
+        assert!(console_now());
+        assert!(!left_the_console());
+    }
+    // a terminal around tmux, and tmux with nobody attached (the screen is gone)
+    {
+        let _c = pretend_client("xterm-kitty", "/dev/pts/2");
+        assert!(!console_now());
+        assert!(left_the_console());
+    }
+    {
+        let _c = crate::tmuxenv::pretend_facts(crate::tmuxenv::parse(""));
+        assert!(!console_now());
+        assert!(left_the_console());
+    }
+    // no tmux at all: TERM decides (a test's TERM is never the console), and nothing was left
+    assert!(!console_now());
+    assert!(!left_the_console());
+}
+
+#[test]
+fn term_names_the_console_only_outside_tmux() {
+    assert!(term_names_console(false, "linux"));
+    assert!(!term_names_console(false, "xterm-256color"));
+    // a tmux server started on the console keeps TERM=linux for every client after it
+    assert!(!term_names_console(true, "linux"));
+}
+
+#[test]
+fn a_foot_client_wins_over_a_term_of_linux_and_a_console_tty_wins_over_any_name() {
+    use crate::tmuxenv::{parse, pretend_facts};
+    // the session's TERM says linux (tmux's default-terminal), the client is foot on a pty
+    let _foot = pretend_facts(parse("foot|foot(1.16)|sixel|1|external|on|/dev/pts/3"));
+    assert!(!console_now());
+    assert!(!is_stripe_blink(&style(EmoteMode::Text)));
+    // a client on a console tty is the console, whatever name it gives
+    let _tty = pretend_facts(parse("|||1|external|on|/dev/tty2"));
+    assert!(console_now());
+    assert!(is_stripe_blink(&style(EmoteMode::Text)));
+}
+
+fn is_stripe_blink(s: &Style) -> bool {
+    s.add_modifier.contains(Modifier::SLOW_BLINK)
 }

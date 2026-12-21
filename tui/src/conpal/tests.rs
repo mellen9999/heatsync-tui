@@ -234,3 +234,195 @@ fn a_resume_sets_the_colours_again_after_its_wait_not_before() {
     assert!(again_due(due, 1_000 + RESUME_WAIT_MS));
     assert!(again_due(due, 60_000));
 }
+
+// ---- the palette follows the client tmux is attached to ----
+
+fn client(term: &str, tty: &str) -> Facts {
+    crate::tmuxenv::parse(&format!("{term}|||1|external|on|{tty}"))
+}
+
+/// the process palette is shared: each of these starts clean and leaves it clean.
+fn clean() -> std::sync::MutexGuard<'static, ()> {
+    let g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    pretend_unset();
+    *HELD.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_wanted(true);
+    g
+}
+
+#[test]
+fn only_the_consoles_own_ttys_take_the_palette() {
+    assert!(is_console_tty("/dev/tty1"));
+    assert!(is_console_tty("/dev/tty12"));
+    for no in [
+        "/dev/pts/4",
+        "/dev/tty",
+        "/dev/ttyS0",
+        "",
+        "/etc/passwd",
+        "/dev/tty1/../x",
+    ] {
+        assert!(!is_console_tty(no), "{no}");
+    }
+}
+
+#[test]
+fn the_palette_is_given_back_on_leaving_and_set_on_arriving_and_on_a_move_between_consoles() {
+    // (set, held, console, tty) -> (give back, set)
+    assert_eq!(
+        plan(true, Some("/dev/tty1"), false, "/dev/pts/3"),
+        (true, false)
+    );
+    assert_eq!(
+        plan(true, Some("/dev/tty1"), false, ""),
+        (true, false),
+        "detached"
+    );
+    assert_eq!(plan(false, None, true, "/dev/tty1"), (false, true));
+    assert_eq!(
+        plan(true, Some("/dev/tty1"), true, "/dev/tty1"),
+        (false, false)
+    );
+    assert_eq!(
+        plan(true, Some("/dev/tty1"), true, "/dev/tty2"),
+        (true, true)
+    );
+    assert_eq!(plan(false, None, false, "/dev/pts/3"), (false, false));
+}
+
+#[test]
+fn leaving_the_console_for_foot_gives_the_colours_back_on_the_tty_that_had_them() {
+    let _s = clean();
+    // set on tty1 through tmux, as the app starts there
+    let on_tty = client("linux", "/dev/tty1");
+    let mut out = Vec::new();
+    store_route(Some(Route::Tmux));
+    assert!(engage_to(&mut out, Route::Tmux, &LIVE));
+    hold_tty(Route::Tmux, &on_tty.client_tty);
+    out.clear();
+    // attached again from foot
+    let mut back: Vec<String> = Vec::new();
+    let moved = fit(
+        false,
+        true,
+        Some(&client("foot", "/dev/pts/3")),
+        &mut out,
+        |tty| back.push(tty.to_string()),
+    );
+    assert!(moved);
+    assert_eq!(back, ["/dev/tty1"], "given back where they were set");
+    assert!(out.is_empty(), "nothing is passed through to foot");
+    assert!(!exact(), "the app no longer holds the palette");
+    assert_eq!(route_now(), None, "no console, no route");
+    // a way out now has nothing to give back
+    release(&mut out);
+    assert!(out.is_empty());
+    pretend_unset();
+}
+
+#[test]
+fn coming_back_to_a_console_sets_them_again_through_tmux_and_a_move_between_ttys_hands_over() {
+    let _s = clean();
+    let mut out = Vec::new();
+    let mut back: Vec<String> = Vec::new();
+    // from foot to tty1: set through the passthrough, tty1 remembered
+    assert!(fit(
+        true,
+        true,
+        Some(&client("linux", "/dev/tty1")),
+        &mut out,
+        |t| back.push(t.into())
+    ));
+    assert_eq!(out, wrap(&set_bytes()));
+    assert!(back.is_empty());
+    assert!(exact());
+    assert_eq!(route_now(), Some(Route::Tmux));
+    // tty1 to tty2: tty1 gets its own back, tty2 gets ours
+    out.clear();
+    assert!(fit(
+        true,
+        true,
+        Some(&client("linux", "/dev/tty2")),
+        &mut out,
+        |t| back.push(t.into())
+    ));
+    assert_eq!(back, ["/dev/tty1"]);
+    assert_eq!(out, wrap(&set_bytes()));
+    // the same client again: nothing to do
+    out.clear();
+    assert!(!fit(
+        true,
+        true,
+        Some(&client("linux", "/dev/tty2")),
+        &mut out,
+        |_| { panic!("nothing to give back") }
+    ));
+    assert!(out.is_empty());
+    pretend_unset();
+}
+
+#[test]
+fn the_setting_off_keeps_the_palette_off_wherever_the_client_goes() {
+    let _s = clean();
+    set_wanted(false);
+    let mut out = Vec::new();
+    fit(
+        true,
+        true,
+        Some(&client("linux", "/dev/tty1")),
+        &mut out,
+        |_| {},
+    );
+    assert!(out.is_empty());
+    assert!(!exact());
+    set_wanted(true);
+    pretend_unset();
+}
+
+#[test]
+fn tmux_holding_the_bytes_back_sets_nothing_on_arriving() {
+    let _s = clean();
+    let mut f = client("linux", "/dev/tty1");
+    f.passthrough = "off".into();
+    let mut out = Vec::new();
+    fit(true, true, Some(&f), &mut out, |_| {});
+    assert!(out.is_empty());
+    assert_eq!(route_now(), Some(Route::Blocked));
+    pretend_unset();
+}
+
+#[test]
+fn a_picture_made_for_one_look_is_never_shown_on_the_other() {
+    use crate::zebra::{picture_key, Under};
+    let _s = clean();
+    let _c = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
+    let mut out = Vec::new();
+    fit(
+        true,
+        true,
+        Some(&client("linux", "/dev/tty1")),
+        &mut out,
+        |_| {},
+    );
+    let on_console = picture_key("e".into(), Under::Stripe);
+    // away: the kernel's own palette is what a stripe would show (and nothing is flattened onto one)
+    fit(
+        false,
+        true,
+        Some(&client("foot", "/dev/pts/3")),
+        &mut out,
+        |_| {},
+    );
+    let away = picture_key("e".into(), Under::Stripe);
+    assert_ne!(on_console, away, "the old copy is not asked for");
+    // back: the same copy as before
+    fit(
+        true,
+        true,
+        Some(&client("linux", "/dev/tty1")),
+        &mut out,
+        |_| {},
+    );
+    assert_eq!(picture_key("e".into(), Under::Stripe), on_console);
+    pretend_unset();
+}

@@ -11,7 +11,8 @@
 use crate::conpaint::{Tier, EXACT};
 use crate::tmuxenv::Facts;
 use std::io::Write;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
+use std::sync::Mutex;
 
 /// how the bytes reach the console.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,6 +131,11 @@ static WANTED: AtomicBool = AtomicBool::new(true);
 static LIVE: AtomicBool = AtomicBool::new(false);
 /// the route, once known: 0 = not a console, 1 = bare, 2 = tmux, 3 = blocked.
 static ROUTE: AtomicU8 = AtomicU8::new(0);
+/// the console tty the palette was set on through tmux: the one place to give it back from once the
+/// client has moved to another terminal (see `follow`).
+static HELD: Mutex<Option<String>> = Mutex::new(None);
+/// the client epoch (`tmuxenv::epoch`) the palette was last made to fit.
+static FITTED: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) fn wanted() -> bool {
     WANTED.load(Ordering::Relaxed)
@@ -147,7 +153,7 @@ pub(crate) fn exact() -> bool {
 /// how the console frame is settled right now.
 pub(crate) fn tier() -> Tier {
     Tier {
-        via_tmux: crate::zebra::console_via_tmux(),
+        via_tmux: crate::tmuxenv::console_now() == Some(true),
         exact: exact(),
     }
 }
@@ -187,11 +193,12 @@ pub(crate) enum Start {
 /// at start, on the finished route: learn the way to the console and set the palette if the setting is on.
 pub(crate) fn start() -> Start {
     let r = route(
-        crate::zebra::started_on_the_console(),
+        crate::zebra::console_now(),
         std::env::var_os("TMUX").is_some(),
-        crate::tmuxenv::started(),
+        crate::tmuxenv::live().as_ref(),
     );
     store_route(r);
+    FITTED.store(crate::tmuxenv::epoch(), Ordering::SeqCst);
     match r {
         None => Start::Skipped,
         Some(Route::Blocked) if wanted() => Start::Blocked,
@@ -203,12 +210,24 @@ pub(crate) fn start() -> Start {
     }
 }
 
-/// set the palette now (start, the setting turned on, a resume). nothing when it is already set.
+/// set the palette now (start, the setting turned on, a resume). nothing when it is already set, and
+/// nothing through tmux while the client is not a console: the bytes would go to another terminal.
 pub(crate) fn engage() {
-    if let Some(r) = route_now() {
-        if wanted() {
-            engage_to(&mut std::io::stdout(), r, &LIVE);
-        }
+    let Some(r) = route_now() else { return };
+    if wanted()
+        && (r == Route::Bare || crate::zebra::console_now())
+        && engage_to(&mut std::io::stdout(), r, &LIVE)
+    {
+        let tty = crate::tmuxenv::live().map_or_else(String::new, |f| f.client_tty);
+        hold_tty(r, &tty);
+    }
+}
+
+/// through tmux, remember which console the colours went to: it is where they come back from.
+fn hold_tty(r: Route, tty: &str) {
+    if r == Route::Tmux {
+        let held = is_console_tty(tty).then(|| tty.to_string());
+        *HELD.lock().unwrap_or_else(|e| e.into_inner()) = held;
     }
 }
 
@@ -228,6 +247,97 @@ pub(crate) fn release(out: &mut impl Write) {
     if let Some(r) = route_now() {
         restore_to(out, r, &LIVE);
     }
+}
+
+/// what the palette does when the client moves: given back (`true`) when it was set and the client is
+/// no console any more, or is another console than the one that has it; set (`true`) when the client is
+/// a console and the palette is not on it. `held`: the console it was set on.
+fn plan(set: bool, held: Option<&str>, console: bool, tty: &str) -> (bool, bool) {
+    let leave = set && (!console || held.is_some_and(|h| h != tty));
+    let enter = console && (!set || leave);
+    (leave, enter)
+}
+
+/// only the linux console's own ttys take the palette: `/dev/tty1`, not `/dev/pts/4` or `/dev/tty`.
+fn is_console_tty(tty: &str) -> bool {
+    tty.strip_prefix("/dev/tty")
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// the console tty gets the kernel's colours back by writing to the tty itself: the client that had them
+/// is gone (detached, or another terminal now), so tmux has nowhere to pass them. best effort, quiet.
+#[cfg(unix)]
+fn reset_on(tty: &str) {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    if !is_console_tty(tty) {
+        return;
+    }
+    let opened = std::fs::OpenOptions::new()
+        .write(true)
+        .custom_flags(libc::O_NOCTTY | libc::O_NONBLOCK)
+        .open(tty);
+    if let Ok(mut f) = opened {
+        let _ = f.write_all(RESET);
+    }
+}
+
+#[cfg(not(unix))]
+fn reset_on(_tty: &str) {}
+
+/// the client moved (`tmuxenv`): the palette goes where the console is. leaving the console gives the
+/// kernel's colours back on the tty it had them, and a console again sets them (through tmux's
+/// passthrough, to the client that is there now). `give_back` gets that tty. says whether anything moved.
+fn fit(
+    console: bool,
+    in_tmux: bool,
+    facts: Option<&Facts>,
+    out: &mut impl Write,
+    give_back: impl FnOnce(&str),
+) -> bool {
+    let tty = facts.map_or("", |f| f.client_tty.as_str());
+    let held = HELD.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let (leave, enter) = plan(LIVE.load(Ordering::SeqCst), held.as_deref(), console, tty);
+    if leave {
+        LIVE.store(false, Ordering::SeqCst);
+        match held.as_deref() {
+            Some(old) => give_back(old),
+            // no tty to go to: the bytes ride tmux to whatever client there is (nothing is lost)
+            None => {
+                let _ = out.write_all(&through(Route::Tmux, RESET));
+                let _ = out.flush();
+            }
+        }
+    } else {
+        *HELD.lock().unwrap_or_else(|e| e.into_inner()) = held;
+    }
+    store_route(route(console, in_tmux, facts));
+    if enter && wanted() {
+        if let Some(r) = route_now() {
+            if engage_to(out, r, &LIVE) {
+                hold_tty(r, tty);
+            }
+        }
+    }
+    leave || enter
+}
+
+/// the main loop calls this every pass: when the client tmux is attached to has moved, the console's
+/// colours go with it, and the whole screen is drawn again for the terminal that is there now.
+pub(crate) fn follow() -> bool {
+    let e = crate::tmuxenv::epoch();
+    if FITTED.swap(e, Ordering::SeqCst) == e {
+        return false;
+    }
+    fit(
+        crate::zebra::console_now(),
+        std::env::var_os("TMUX").is_some(),
+        crate::tmuxenv::live().as_ref(),
+        &mut std::io::stdout(),
+        reset_on,
+    );
+    crate::intr::ask_redraw();
+    true
 }
 
 /// is the palette set now (a suspend asks, to set it again after). a suspend is unix's.

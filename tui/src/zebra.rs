@@ -98,42 +98,54 @@ fn red_row(m: &Message) -> bool {
 
 /// is this the linux console (text, or the framebuffer tier)?
 pub(crate) fn console(mode: EmoteMode) -> bool {
-    matches!(mode, EmoteMode::Fb(_)) || started_on_the_console()
+    matches!(mode, EmoteMode::Fb(_)) || console_now()
 }
 
-/// the screen is the kernel console: `TERM` says `linux`, or this is tmux and the terminal tmux is
-/// attached to says so (inside tmux `TERM` is `tmux-256color` whatever is outside).
-fn is_console(term: &str, tmux_client: Option<&crate::tmuxenv::Facts>) -> bool {
-    term == "linux" || tmux_client.is_some_and(|f| f.on_the_console())
+/// is the screen the kernel console RIGHT NOW? bare, `TERM` says `linux`. inside tmux `TERM` is
+/// `tmux-256color` whatever is outside, and the screen is whatever terminal tmux is attached to at this
+/// moment (`tmuxenv`): a session started on the console and attached again from a terminal emulator is
+/// no console, and one started in a terminal emulator and attached from a tty is one. every choice
+/// that only the console needs reads this, per frame (an atomic load), never a value kept from the start.
+pub(crate) fn console_now() -> bool {
+    crate::tmuxenv::console_now().unwrap_or_else(term_is_linux)
 }
 
-/// did this run start on the linux console, bare or through tmux? read once, from `TERM` and, in tmux,
-/// from the one question tmux is asked at the start (`tmuxenv`).
+/// `TERM` says `linux`, outside tmux (read once: a bare console never turns into something else).
+/// inside tmux `TERM` is tmux's `default-terminal`, which says nothing of the screen: a server started
+/// on the console keeps `linux` there for every client that attaches after, a terminal emulator too.
 #[cfg(not(test))]
-pub(crate) fn started_on_the_console() -> bool {
+fn term_is_linux() -> bool {
     static TTY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *TTY.get_or_init(|| {
-        is_console(
+        term_names_console(
+            std::env::var_os("TMUX").is_some(),
             &std::env::var("TERM").unwrap_or_default(),
-            crate::tmuxenv::started(),
         )
     })
 }
 
+/// `TERM` names the console only where it is the terminal's own: outside tmux.
+fn term_names_console(in_tmux: bool, term: &str) -> bool {
+    !in_tmux && term == "linux"
+}
+
 /// a test's rows are a terminal emulator's, whatever terminal the tests are run from: read from the real
 /// `TERM`, the suite went red on the console itself, and with it the arch package's check step (0.20.7).
-/// a test that wants the console's rows draws with `EmoteMode::Fb`.
+/// a test that wants the console's rows draws with `EmoteMode::Fb`, or pretends a client on a tty
+/// (`tmuxenv::pretend_client`).
 #[cfg(test)]
-pub(crate) fn started_on_the_console() -> bool {
+fn term_is_linux() -> bool {
     false
 }
 
-/// the console is reached through tmux (whose client has 8 colours).
-pub(crate) fn console_via_tmux() -> bool {
-    crate::tmuxenv::started().is_some_and(|f| f.on_the_console())
+/// the framebuffer tier needs the console to be what is on screen. tmux says it is not (the session was
+/// attached again from a terminal emulator): its pictures would land in /dev/fb0 under another
+/// program's screen, so the tier draws names, and the pictures return with the console.
+pub(crate) fn left_the_console() -> bool {
+    crate::tmuxenv::console_now() == Some(false)
 }
 
-/// the style a striped row wears.
+/// the style a striped row wears, for the terminal that is attached now.
 pub(crate) fn style(mode: EmoteMode) -> Style {
     if console(mode) {
         // no 24-bit background here: blink = bright background on fbcon

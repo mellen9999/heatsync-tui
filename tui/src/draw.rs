@@ -31,8 +31,21 @@ pub(crate) fn emote_mode(app: &App) -> EmoteMode<'_> {
         // client on a TTL, so those frames draw emote names instead — and the
         // images come straight back when a graphics terminal reattaches.
         (Some(s), _) if s.usable() => EmoteMode::Term(s),
-        (None, Some(f)) => EmoteMode::Fb(f),
+        // the framebuffer is the console's: tmux attached again from a terminal emulator has none to draw into
+        (None, Some(f)) if !crate::zebra::left_the_console() => EmoteMode::Fb(f),
         _ => EmoteMode::Text,
+    }
+}
+
+/// a drawn frame as this terminal takes it: colour off, or the console's colours, or the depth it has.
+pub(crate) fn settle_frame(buf: &mut ratatui::buffer::Buffer, mode: EmoteMode) {
+    // colour off (NO_COLOR, `--color never`): every colour out before anything lowers it
+    crate::colour::settle(buf);
+    // the console's colours are ours, never left to the kernel's fold
+    if crate::zebra::console(mode) {
+        crate::conglyph::console_frame(buf);
+    } else {
+        crate::depth::settle(buf, crate::layout::truecolor());
     }
 }
 

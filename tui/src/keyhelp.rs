@@ -152,7 +152,7 @@ fn all_lines(width: u16) -> Vec<Line<'static>> {
     let note_w = (width as usize).saturating_sub(2).max(8);
     // the two marks after a name, drawn as chat draws them. the console draws neither (layout: a white
     // ": " after every name there), so there is nothing to explain there
-    if !crate::zebra::started_on_the_console() {
+    if !crate::zebra::console_now() {
         let marks = trf("keys.marks", &[("first", "▏"), ("ping", "▌")]);
         for part in marks.split(" · ") {
             for piece in wrap(part, note_w) {

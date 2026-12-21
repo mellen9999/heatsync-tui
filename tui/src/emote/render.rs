@@ -30,7 +30,7 @@ use super::blit::Blitter;
 use super::build::{builder, fetcher};
 use super::detect::{
     answer_is_trusted, cell_pixels, graphics_capable_env, kitty_placeholders_ok,
-    terminal_says_sixel, tmux_outer_protocol, tmux_outer_protocol_now,
+    terminal_says_sixel, tmux_outer_protocol, tmux_outer_protocol_live, tmux_outer_protocol_now,
 };
 use super::kittycells::KittyPic;
 use super::pixels::frame_at;
@@ -406,7 +406,7 @@ impl EmoteStore {
             let off = Arc::clone(&pane_off);
             let h = thread::spawn(move || loop {
                 // no client attached → keep the last answer (nobody is looking).
-                if let Some(o) = tmux_outer_protocol_now() {
+                if let Some(o) = tmux_outer_protocol_live() {
                     let same = o.is_some_and(|(p, n)| {
                         p == proto && (n == native || proto != ProtocolType::Sixel)
                     });
