@@ -637,6 +637,15 @@ fn chat(args: &[String]) -> io::Result<()> {
     drop(ratatui::init());
     intr::tui_panic_hook();
     alert::enable_focus();
+    // tmux that will not pass focus on makes the away bell, title flash and notifications do nothing:
+    // said once, with the line that fixes it (the answer is the one asked when the app started)
+    if app.status.is_none() {
+        let wants_away =
+            app.alerts.bell == alert::Bell::Away || app.alerts.title || app.alerts.notify;
+        let hint = tmuxenv::started()
+            .and_then(|f| f.hint(wants_away, app.alerts.notify, app.store.is_some()));
+        app.status = hint.map(|k| heatsync_core::i18n::tr(k).to_string());
+    }
     app.mouse = mouse::wanted(
         app.mouse_pref,
         &std::env::var("TERM").unwrap_or_default(),

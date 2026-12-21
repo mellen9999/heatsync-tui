@@ -1283,3 +1283,6 @@ group.blocked=jemand davon hat dich blockiert oder du ihn · kann nicht dazu
 group.not_member=du bist nicht in dieser gruppe
 group.nobody=keiner dieser namen ist auf heatsync
 input.status_mod_yt_no_line=hier ist keine zeile von ihnen · youtube moderiert eine person über eine zeile, die sie schrieb · nimm den cursor v auf ihrer zeile
+copy.tmux_only=nur in tmux kopiert · einfügen mit deiner tmux-taste, dann ]
+keys.marks=das zeichen nach einem namen · {first} = ihre erste zeile, seit du die app geöffnet hast · {ping} = eine zeile, die deinen namen sagte
+tmux.focus_hint=tmux sagt heatsync nicht, wenn du dieses fenster verlässt, darum bleibt die abwesenheitsglocke still · setze `set -g focus-events on` in ~/.tmux.conf

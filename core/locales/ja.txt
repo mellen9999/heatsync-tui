@@ -1283,3 +1283,6 @@ group.blocked=誰かがあなたをブロックしているか、あなたがブ
 group.not_member=そのグループに参加していません
 group.nobody=どの名前も heatsync にありません
 input.status_mod_yt_no_line=ここにその人の行がありません · youtube は本人の発言行でモデレートします · その行で v カーソルを使ってください
+copy.tmux_only=tmux の中だけにコピーしました · tmux のキーを押してから ] で貼り付け
+keys.marks=名前のあとの印 · {first} = アプリを開いてから初めての発言 · {ping} = あなたの名前を呼んだ発言
+tmux.focus_hint=tmux はこのウィンドウから離れたことを heatsync に伝えないので、離席ベルは鳴りません · ~/.tmux.conf に `set -g focus-events on` を足してください

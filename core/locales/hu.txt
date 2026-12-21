@@ -1283,3 +1283,6 @@ group.blocked=valamelyikük letiltott, vagy te őt · nem adható hozzá
 group.not_member=nem vagy abban a csoportban
 group.nobody=egyik név sincs a heatsyncen
 input.status_mod_yt_no_line=itt nincs tőle sor · a youtube egy általa írt soron át moderál valakit · használd a v kurzort a során
+copy.tmux_only=csak a tmuxon belül másolva · illeszd be a tmux-billentyűddel, majd ]
+keys.marks=a név utáni jel · {first} = az első soruk, mióta megnyitottad az appot · {ping} = olyan sor, amely a te nevedet mondta
+tmux.focus_hint=a tmux nem szól a heatsyncnek, ha elhagyod ezt az ablakot, ezért a távollét-csengő néma marad · add hozzá a `set -g focus-events on` sort a ~/.tmux.conf fájlhoz

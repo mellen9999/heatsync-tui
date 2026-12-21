@@ -1283,3 +1283,6 @@ group.blocked=een van hen heeft je geblokkeerd, of jij hen · kan niet worden to
 group.not_member=je zit niet in die groep
 group.nobody=geen van die namen staat op heatsync
 input.status_mod_yt_no_line=hier staat geen regel van hen · youtube modereert iemand via een regel die die zei · gebruik de v-cursor op hun regel
+copy.tmux_only=alleen in tmux gekopieerd · plak met je tmux-toets en dan ]
+keys.marks=het teken na een naam · {first} = hun eerste regel sinds je de app opende · {ping} = een regel die je naam zei
+tmux.focus_hint=tmux vertelt heatsync niet dat je dit venster verlaat, dus de afwezigheidsbel blijft stil · zet `set -g focus-events on` in ~/.tmux.conf

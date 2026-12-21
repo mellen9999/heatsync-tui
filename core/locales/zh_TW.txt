@@ -1283,3 +1283,6 @@ group.blocked=其中有人封鎖了你，或你封鎖了對方 · 無法加入
 group.not_member=你不在那個群組裡
 group.nobody=這些名字都不在 heatsync 上
 input.status_mod_yt_no_line=這裡沒有對方的訊息 · youtube 依據對方說過的一行來管理 · 在那行上用 v 游標
+copy.tmux_only=只複製到了 tmux 裡面 · 按你的 tmux 鍵再按 ] 貼上
+keys.marks=名字後面的標記 · {first} = 開啟應用後他們的第一行 · {ping} = 提到你名字的一行
+tmux.focus_hint=tmux 不會告訴 heatsync 你離開了這個視窗，所以離開提醒鈴不會響 · 把 `set -g focus-events on` 加到 ~/.tmux.conf

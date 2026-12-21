@@ -166,6 +166,7 @@ convos.unread	392dcb75	8e838f46
 copy.link	50a077b3	1c88f0cc
 copy.name	8b65e76e	ef274287
 copy.no_link	9b31e9fd	455acef5
+copy.tmux_only	48585c0e	5a110f9e
 devsync.away	b1c530df	7c3f242f
 devsync.marked	58d315fe	478889ca
 devsync.none	30378e5c	c4a00a59
@@ -609,6 +610,7 @@ keys.into_box	91fa89cb	6132c29f
 keys.jump	01eb9ab0	48414a86
 keys.keys	60dabbfb	8814dc70
 keys.manage	137612ef	f0f071de
+keys.marks	b7fd4fbc	0906b26f
 keys.menu	f10c5d5a	15dd7f47
 keys.mod_person	622e703e	3dd9285e
 keys.modtools	cf3428b7	36dd5d19
@@ -1256,6 +1258,7 @@ tags.none_here	9b0b6605	344f0869
 tags.pick	9753bea6	61d0f8db
 tags.unfollowed	0d46a01f	16a65168
 tags.unknown	7c5d648e	a184f186
+tmux.focus_hint	be9274ea	5d533857
 tour.c1	bf1f5d57	f1a0bd35
 tour.c2	46fbf103	9cce6f51
 tour.c3	77f84cbc	33fa5aac

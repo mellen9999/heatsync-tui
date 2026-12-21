@@ -1283,3 +1283,6 @@ group.blocked=alguém te bloqueou, ou tu a ele · não dá para adicionar
 group.not_member=não estás nesse grupo
 group.nobody=nenhum desses nomes está no heatsync
 input.status_mod_yt_no_line=nenhuma linha dessa pessoa aqui · o youtube modera alguém por uma linha que disse · usa o cursor v na linha dela
+copy.tmux_only=copiado só dentro do tmux · cola com a tua tecla do tmux e depois ]
+keys.marks=a marca depois de um nome · {first} = a primeira linha dela desde que abriste a app · {ping} = uma linha que disse o teu nome
+tmux.focus_hint=o tmux não avisa o heatsync quando sais desta janela, por isso o sino de ausência fica mudo · adiciona `set -g focus-events on` ao ~/.tmux.conf

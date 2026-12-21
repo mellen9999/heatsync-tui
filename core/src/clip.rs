@@ -1,8 +1,10 @@
-//! yank target. tries the system clipboard first, then falls back to OSC 52 so
-//! a yank still lands over ssh, where there is no local clipboard daemon to talk
-//! to. returns a short label naming which path worked, for the status line: a
-//! helper's own name when it took the text and exited well, `"osc52 sent"` when
-//! only the terminal was asked (a terminal gives no answer, and many ignore it).
+//! yank target. tries the system clipboard first, then, inside tmux, tmux's own copy (which also asks
+//! the terminal around it), then OSC 52 so a yank still lands over ssh, where there is no local
+//! clipboard daemon to talk to. returns a short label naming which path worked, for the status line: a
+//! helper's own name when it took the text and exited well, `"tmux"` when tmux took it and passes it on
+//! to the terminal, [`TMUX_ONLY`] when tmux took it and nothing outside tmux will see it (the caller
+//! must not say it was copied to the clipboard), `"osc52 sent"` when only the terminal was asked (a
+//! terminal gives no answer, and many ignore it).
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -32,16 +34,40 @@ const HELPERS: &[Helper] = &[
 /// whenever it ends.
 const WAIT: Duration = Duration::from_secs(2);
 
-/// copy `text` to the clipboard. `Err` carries something worth showing the user.
+/// the label of a copy that only tmux holds: paste it inside tmux, nowhere else.
+pub const TMUX_ONLY: &str = "tmux only";
+
+/// how long tmux gets to take a copy: a stuck server never holds the screen longer than this.
+const TMUX_WAIT: Duration = Duration::from_secs(2);
+
+/// copy `text` to the clipboard. `Err` carries something worth showing the user. inside tmux a copy
+/// that tmux took is [`TMUX_ONLY`]: this caller cannot tell whether tmux passes it on.
 pub fn copy(text: &str) -> Result<&'static str, String> {
-    copy_with(HELPERS, text, osc52)
+    copy_in(text, || false)
 }
 
-/// the helpers in order: one that is missing or fails hands over to the next, and when none
-/// took it the terminal is asked. the error is only the terminal's own (a write that failed).
-fn copy_with(
+/// [`copy`], where the caller knows whether tmux passes a copy on to the terminal around it
+/// (asked only when tmux took the text).
+pub fn copy_in(
+    text: &str,
+    tmux_passes_it_on: impl FnOnce() -> bool,
+) -> Result<&'static str, String> {
+    let in_tmux = std::env::var_os("TMUX").is_some();
+    copy_with(
+        HELPERS,
+        text,
+        in_tmux.then_some((tmux_buffer as fn(&str) -> bool, tmux_passes_it_on)),
+        osc52,
+    )
+}
+
+/// the helpers in order: one that is missing or fails hands over to the next, then tmux (when this
+/// is tmux: `Some((how to give it to tmux, whether tmux passes it on))`), and when none took it the
+/// terminal is asked. the error is only the terminal's own (a write that failed).
+fn copy_with<F: FnOnce() -> bool>(
     helpers: &[Helper],
     text: &str,
+    tmux: Option<(fn(&str) -> bool, F)>,
     ask_terminal: impl FnOnce(&str) -> Result<(), String>,
 ) -> Result<&'static str, String> {
     for &(bin, args, utf16) in helpers {
@@ -49,7 +75,42 @@ fn copy_with(
             return Ok(bin);
         }
     }
+    if let Some((give, passes_on)) = tmux {
+        if give(text) {
+            return Ok(if passes_on() { "tmux" } else { TMUX_ONLY });
+        }
+    }
     ask_terminal(text).map(|_| "osc52 sent")
+}
+
+/// `tmux set-buffer -w -- text`: tmux keeps the text in its own paste buffer and, with the default
+/// `set-clipboard external`, sends it to the clipboard of the terminal around it. a plain OSC 52 is
+/// eaten by a default tmux, so this is the way a copy gets out of one. true = tmux took it, in time.
+fn tmux_buffer(text: &str) -> bool {
+    use std::time::Instant;
+    let Ok(mut child) = Command::new("tmux")
+        .args(["set-buffer", "-w", "--", text])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let deadline = Instant::now() + TMUX_WAIT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(st)) => return st.success(),
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
 }
 
 /// spawn `bin`, hand it `text` on stdin, and wait for it to say it took it. `Ok(false)` = not
@@ -134,6 +195,33 @@ mod tests {
         ("sh", args, false)
     }
 
+    /// not inside tmux
+    const NO_TMUX: Option<(fn(&str) -> bool, fn() -> bool)> = None;
+
+    #[test]
+    fn inside_tmux_a_copy_tmux_took_is_named_for_how_far_it_goes() {
+        let took: fn(&str) -> bool = |t| t == "hi";
+        let sent = copy_with(&[], "hi", Some((took, || true)), |_| unreachable!());
+        assert_eq!(sent, Ok("tmux"));
+        let kept = copy_with(&[], "hi", Some((took, || false)), |_| unreachable!());
+        assert_eq!(kept, Ok(TMUX_ONLY));
+        // whether tmux passes it on is only asked when tmux took it
+        let refused: fn(&str) -> bool = |_| false;
+        let r = copy_with(&[], "hi", Some((refused, || unreachable!())), |_| Ok(()));
+        assert_eq!(r, Ok("osc52 sent"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_still_comes_before_tmux() {
+        let took: fn(&str) -> bool = |_| unreachable!();
+        let h = [sh("cat >/dev/null")];
+        assert_eq!(
+            copy_with(&h, "hi", Some((took, || true)), |_| unreachable!()),
+            Ok("sh")
+        );
+    }
+
     #[test]
     fn a_missing_helper_is_not_an_error() {
         assert_eq!(
@@ -146,7 +234,10 @@ mod tests {
     #[test]
     fn a_helper_that_took_it_and_exited_well_is_named() {
         let h = [sh("cat >/dev/null")];
-        assert_eq!(copy_with(&h, "hello", |_| panic!("no osc")), Ok("sh"));
+        assert_eq!(
+            copy_with(&h, "hello", NO_TMUX, |_| panic!("no osc")),
+            Ok("sh")
+        );
     }
 
     #[cfg(unix)]
@@ -156,8 +247,11 @@ mod tests {
         assert!(pipe_to(bad.0, bad.1, false, "x").is_err());
         let asked = std::cell::Cell::new(false);
         let ok = sh("cat >/dev/null");
-        assert_eq!(copy_with(&[bad, ok], "x", |_| unreachable!()), Ok("sh"));
-        let r = copy_with(&[bad, bad], "x", |t| {
+        assert_eq!(
+            copy_with(&[bad, ok], "x", NO_TMUX, |_| unreachable!()),
+            Ok("sh")
+        );
+        let r = copy_with(&[bad, bad], "x", NO_TMUX, |t| {
             asked.set(t == "x");
             Ok(())
         });
@@ -166,7 +260,12 @@ mod tests {
         // a helper that dies without reading is a failure too, not an abort of the chain
         let dead = sh("exit 1");
         assert_eq!(
-            copy_with(&[dead, ok], &"y".repeat(1 << 20), |_| unreachable!()),
+            copy_with(
+                &[dead, ok],
+                &"y".repeat(1 << 20),
+                NO_TMUX,
+                |_| unreachable!()
+            ),
             Ok("sh")
         );
     }
@@ -177,13 +276,13 @@ mod tests {
         // gives the text to nobody but stays running past the wait: copied, and reaped later
         let h = sh("cat >/dev/null; sleep 3");
         let t = std::time::Instant::now();
-        assert_eq!(copy_with(&[h], "x", |_| unreachable!()), Ok("sh"));
+        assert_eq!(copy_with(&[h], "x", NO_TMUX, |_| unreachable!()), Ok("sh"));
         assert!(t.elapsed() < Duration::from_secs(3));
     }
 
     #[test]
     fn the_terminals_own_failure_is_the_error_when_nothing_else_took_it() {
-        let r = copy_with(&[], "x", |_| Err("closed".into()));
+        let r = copy_with(&[], "x", NO_TMUX, |_| Err("closed".into()));
         assert_eq!(r, Err("closed".to_string()));
     }
 

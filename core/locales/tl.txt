@@ -1283,3 +1283,6 @@ group.blocked=may nag-block sa iyo, o ikaw sa kanila · hindi maidadagdag
 group.not_member=wala ka sa grupong iyan
 group.nobody=wala sa heatsync ang alinman sa mga pangalang iyan
 input.status_mod_yt_no_line=walang linya nila rito · minomoderate ng youtube ang tao batay sa linyang sinabi nila · gamitin ang v cursor sa linya nila
+copy.tmux_only=nakopya lang sa loob ng tmux · i-paste gamit ang tmux key mo, tapos ]
+keys.marks=ang marka pagkatapos ng pangalan · {first} = ang una nilang linya mula nang buksan mo ang app · {ping} = linyang bumanggit ng pangalan mo
+tmux.focus_hint=hindi sinasabi ng tmux sa heatsync kapag umalis ka sa window na ito, kaya tahimik ang away bell · idagdag ang `set -g focus-events on` sa ~/.tmux.conf

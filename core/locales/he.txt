@@ -1283,3 +1283,6 @@ group.blocked=מישהו מהם חסם אותך, או אתה אותו · אי א
 group.not_member=אתה לא בקבוצה הזו
 group.nobody=אף אחד מהשמות האלה לא ב-heatsync
 input.status_mod_yt_no_line=אין כאן שורה שלו · יוטיוב מנהל אדם לפי שורה שכתב · השתמש בסמן v על השורה שלו
+copy.tmux_only=הועתק רק בתוך tmux · הדבק עם מקש ה-tmux שלך ואז ]
+keys.marks=הסימן אחרי שם · {first} = השורה הראשונה שלהם מאז שפתחת את האפליקציה · {ping} = שורה שאמרה את השם שלך
+tmux.focus_hint=tmux לא אומר ל-heatsync מתי עזבת את החלון הזה, אז פעמון ההיעדרות שותק · הוסף `set -g focus-events on` אל ~/.tmux.conf

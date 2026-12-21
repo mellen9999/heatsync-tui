@@ -7,7 +7,7 @@
 //! name. the readme names only a few keys; `readme_claims` checks those exist.
 
 use crate::palette;
-use heatsync_core::i18n::tr;
+use heatsync_core::i18n::{tr, trf};
 use ratatui::text::{Line, Span};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -144,6 +144,14 @@ fn all_lines(width: u16) -> Vec<Line<'static>> {
     }
     all.push(Line::raw(""));
     let note_w = (width as usize).saturating_sub(2).max(8);
+    // the two marks after a name, drawn as chat draws them (the console shows its plain stand-ins)
+    let marks = trf("keys.marks", &[("first", "▏"), ("ping", "▌")]);
+    for part in marks.split(" · ") {
+        for piece in wrap(part, note_w) {
+            all.push(Line::from(Span::styled(format!("  {piece}"), palette::DIM)));
+        }
+    }
+    all.push(Line::raw(""));
     for part in tr("keys.note").split(" · ") {
         for piece in wrap(part, note_w) {
             all.push(Line::from(Span::styled(format!("  {piece}"), palette::DIM)));
@@ -360,5 +368,22 @@ mod tests {
         assert_eq!(wrap("", 4), [""]);
         // double-width characters count as two columns
         assert_eq!(wrap("表示切替", 4), ["表示", "切替"]);
+    }
+    /// the `?` screen says what the two marks after a name mean, in plain words, in every width.
+    #[test]
+    fn the_help_says_what_the_marks_after_a_name_mean() {
+        for w in [34u16, 60, 120] {
+            let text: String = lines(w, 0, u16::MAX)
+                .iter()
+                .flat_map(|l| l.spans.iter().map(|s| s.content.to_string()))
+                .collect::<Vec<_>>()
+                .join(" ");
+            // a narrow pane wraps the words: read them as one line
+            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(text.contains("▏ ="), "{w}: the first-line mark: {text}");
+            assert!(text.contains("▌ ="), "{w}: the pinged mark: {text}");
+            assert!(text.contains("since you opened the app"), "{w}: {text}");
+            assert!(text.contains("said your name"), "{w}: {text}");
+        }
     }
 }

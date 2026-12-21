@@ -1283,3 +1283,6 @@ group.blocked=أحدهم حظرك أو حظرته · لا يمكن إضافته
 group.not_member=لست في تلك المجموعة
 group.nobody=لا أحد من هذه الأسماء على heatsync
 input.status_mod_yt_no_line=لا يوجد سطر له هنا · يوتيوب يدير الشخص عبر سطر قاله · استخدم المؤشر v على سطره
+copy.tmux_only=نُسخ داخل tmux فقط · الصقه بمفتاح tmux ثم ]
+keys.marks=العلامة بعد الاسم · {first} = أول سطر لهم منذ فتحت التطبيق · {ping} = سطر ذكر اسمك
+tmux.focus_hint=tmux لا يخبر heatsync عندما تغادر هذه النافذة، فيبقى جرس الغياب صامتًا · أضف `set -g focus-events on` إلى ~/.tmux.conf

@@ -1283,3 +1283,6 @@ group.blocked=někdo z nich tě blokuje nebo ty jeho · nejde přidat
 group.not_member=v té skupině nejsi
 group.nobody=žádné z těch jmen není na heatsync
 input.status_mod_yt_no_line=nevidím tu jeho řádek · youtube moderuje člověka podle řádku, který napsal · použij kurzor v na jeho řádku
+copy.tmux_only=zkopírováno jen v tmuxu · vlož to klávesou tmuxu a pak ]
+keys.marks=značka za jménem · {first} = jejich první řádek od otevření aplikace · {ping} = řádek, který řekl tvé jméno
+tmux.focus_hint=tmux neříká heatsyncu, že jsi opustil toto okno, takže zvonek nepřítomnosti mlčí · přidej `set -g focus-events on` do ~/.tmux.conf

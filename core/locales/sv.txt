@@ -1283,3 +1283,6 @@ group.blocked=någon av dem har blockerat dig, eller du dem · kan inte läggas 
 group.not_member=du är inte med i den gruppen
 group.nobody=inget av de namnen finns på heatsync
 input.status_mod_yt_no_line=ingen rad från dem här · youtube modererar en person utifrån en rad de skrev · använd markören v på deras rad
+copy.tmux_only=bara kopierat inuti tmux · klistra in med din tmux-tangent och sedan ]
+keys.marks=märket efter ett namn · {first} = deras första rad sedan du öppnade appen · {ping} = en rad som sa ditt namn
+tmux.focus_hint=tmux säger inte till heatsync när du lämnar det här fönstret, så frånvaroklockan är tyst · lägg till `set -g focus-events on` i ~/.tmux.conf

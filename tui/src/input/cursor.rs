@@ -7,7 +7,7 @@ use crate::{hsauth, modcmd, talk};
 use crossterm::event::{KeyCode, KeyModifiers};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::Message;
-use heatsync_core::{clip, scroll, TabKind};
+use heatsync_core::{scroll, TabKind};
 
 /// the message cursor: j/k step a line, ctrl-d/u half a page, g top, G (or esc)
 /// back to live. r replies, y yanks, d deletes (mod) — on the line under it; m mutes, B blocks, w
@@ -370,8 +370,8 @@ fn cursor_yank(app: &mut App) {
     } else {
         m.text.clone()
     };
-    app.status = Some(match clip::copy(&text) {
-        Ok(via) => trf("input.status_yanked", &[("via", via)]),
+    app.status = Some(match crate::copyto::clip(&text) {
+        Ok(via) => crate::copyto::said(via, trf("input.status_yanked", &[("via", via)])),
         Err(e) => e,
     });
 }

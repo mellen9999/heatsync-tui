@@ -1283,3 +1283,6 @@ group.blocked=one of them blocked you, or you them · they can't be added
 group.not_member=you're not in that group
 group.nobody=none of those names is on heatsync
 input.status_mod_yt_no_line=no line of theirs here · youtube moderates a person by a line they said · use the v cursor on their line
+copy.tmux_only=copied inside tmux only · paste it with your tmux key, then ]
+keys.marks=the mark after a name · {first} = their first line since you opened the app · {ping} = a line that said your name
+tmux.focus_hint=tmux does not tell heatsync when you leave this window, so the away bell stays quiet · add `set -g focus-events on` to ~/.tmux.conf

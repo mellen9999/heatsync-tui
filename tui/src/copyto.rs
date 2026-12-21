@@ -95,16 +95,33 @@ pub(crate) fn profile_page(username: &str) -> String {
     format!("{PUBLIC}/profile/{}", seg(username.trim()))
 }
 
+/// copy `text` to the clipboard. inside tmux, tmux is asked whether it passes a copy on to the terminal
+/// around it; a copy it keeps for itself is [`clip::TMUX_ONLY`], and [`said`] tells the person so.
+pub(crate) fn clip(text: &str) -> Result<&'static str, String> {
+    clip::copy_in(text, || {
+        crate::tmuxenv::ask().is_some_and(|f| f.passes_a_copy_on())
+    })
+}
+
+/// the words for a copy that worked: `done`, unless only tmux holds it, then what that means.
+pub(crate) fn said(via: &str, done: String) -> String {
+    if via == clip::TMUX_ONLY {
+        tr("copy.tmux_only").to_string()
+    } else {
+        done
+    }
+}
+
 /// copy `text` and say so (`done` is the words for it, or the clipboard's own error).
 pub(crate) fn put(app: &mut App, text: &str, done: &str) {
     // the tests never touch the real clipboard
     let r = if cfg!(test) {
         Ok("test")
     } else {
-        clip::copy(text)
+        self::clip(text)
     };
     app.status = Some(match r {
-        Ok(_) => done.to_string(),
+        Ok(via) => said(via, done.to_string()),
         Err(e) => e,
     });
 }

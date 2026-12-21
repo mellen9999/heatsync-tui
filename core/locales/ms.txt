@@ -1283,3 +1283,6 @@ group.blocked=salah seorang menyekat anda, atau anda menyekatnya · tidak boleh 
 group.not_member=anda tiada dalam kumpulan itu
 group.nobody=tiada satu pun nama itu di heatsync
 input.status_mod_yt_no_line=tiada baris mereka di sini · youtube menyederhana seseorang melalui baris yang mereka tulis · guna kursor v pada baris mereka
+copy.tmux_only=disalin dalam tmux sahaja · tampal dengan kekunci tmux anda, kemudian ]
+keys.marks=tanda selepas nama · {first} = baris pertama mereka sejak anda membuka aplikasi · {ping} = baris yang menyebut nama anda
+tmux.focus_hint=tmux tidak memberitahu heatsync apabila anda meninggalkan tetingkap ini, jadi loceng ketiadaan senyap · tambah `set -g focus-events on` ke ~/.tmux.conf

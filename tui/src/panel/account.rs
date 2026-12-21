@@ -130,10 +130,10 @@ pub(super) fn drain(app: &mut App) -> bool {
                 let copied = if cfg!(test) {
                     Ok("test")
                 } else {
-                    heatsync_core::clip::copy(&url)
+                    crate::copyto::clip(&url)
                 };
                 match copied {
-                    Ok(_) => trf("panel.clip_copied", &[("url", &url)]),
+                    Ok(via) => crate::copyto::said(via, trf("panel.clip_copied", &[("url", &url)])),
                     Err(_) => trf("panel.clip_made", &[("url", &url)]),
                 }
             }

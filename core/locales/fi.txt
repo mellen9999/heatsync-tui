@@ -1283,3 +1283,6 @@ group.blocked=joku heistä on estänyt sinut tai sinä hänet · ei voi lisätä
 group.not_member=et ole siinä ryhmässä
 group.nobody=mikään niistä nimistä ei ole heatsyncissä
 input.status_mod_yt_no_line=täällä ei ole heidän riviään · youtube moderoi henkilöä hänen kirjoittamansa rivin kautta · käytä v-kursoria hänen rivillään
+copy.tmux_only=kopioitu vain tmuxin sisälle · liitä tmuxin näppäimellä ja sitten ]
+keys.marks=merkki nimen perässä · {first} = heidän ensimmäinen rivinsä sen jälkeen, kun avasit sovelluksen · {ping} = rivi, jossa sanottiin nimesi
+tmux.focus_hint=tmux ei kerro heatsyncille, kun poistut tästä ikkunasta, joten poissaolokello on hiljaa · lisää `set -g focus-events on` tiedostoon ~/.tmux.conf

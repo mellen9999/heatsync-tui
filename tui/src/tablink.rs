@@ -6,7 +6,7 @@
 use crate::app::App;
 use crate::input::open_channel;
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::{clip, layout, Channel, Platform};
+use heatsync_core::{layout, Channel, Platform};
 
 /// one tab as a link's tab: the first channel of a platform is the tab's own, a later one rides as an extra.
 pub(crate) fn tab_of(c: &Channel) -> layout::Tab {
@@ -37,8 +37,11 @@ pub(crate) fn share(app: &mut App) {
         return;
     }
     let link = format!("https://heatsync.org/m/{l}");
-    app.status = Some(match clip::copy(&link) {
-        Ok(via) => trf("input.status_copied", &[("via", via), ("link", &link)]),
+    app.status = Some(match crate::copyto::clip(&link) {
+        Ok(via) => crate::copyto::said(
+            via,
+            trf("input.status_copied", &[("via", via), ("link", &link)]),
+        ),
         Err(e) => format!("{e} — {link}"),
     });
 }

@@ -1283,3 +1283,6 @@ group.blocked=uno di loro ti ha bloccato, o tu lui · non si può aggiungere
 group.not_member=non sei in quel gruppo
 group.nobody=nessuno di quei nomi è su heatsync
 input.status_mod_yt_no_line=nessuna sua riga qui · youtube modera una persona da una riga che ha scritto · usa il cursore v sulla sua riga
+copy.tmux_only=copiato solo dentro tmux · incolla con il tuo tasto tmux, poi ]
+keys.marks=il segno dopo un nome · {first} = la sua prima riga da quando hai aperto l'app · {ping} = una riga che ha detto il tuo nome
+tmux.focus_hint=tmux non dice a heatsync quando lasci questa finestra, quindi il campanello di assenza resta muto · aggiungi `set -g focus-events on` a ~/.tmux.conf

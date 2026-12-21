@@ -1283,3 +1283,6 @@ group.blocked=cineva te-a blocat sau tu pe el · nu poate fi adăugat
 group.not_member=nu ești în acel grup
 group.nobody=niciunul dintre aceste nume nu e pe heatsync
 input.status_mod_yt_no_line=niciun rând de-al lor aici · youtube moderează o persoană după un rând spus de ea · folosește cursorul v pe rândul ei
+copy.tmux_only=copiat doar în tmux · lipește cu tasta ta tmux, apoi ]
+keys.marks=semnul de după un nume · {first} = prima lor linie de când ai deschis aplicația · {ping} = o linie care ți-a spus numele
+tmux.focus_hint=tmux nu îi spune lui heatsync când părăsești această fereastră, așa că clopoțelul de absență tace · adaugă `set -g focus-events on` în ~/.tmux.conf
