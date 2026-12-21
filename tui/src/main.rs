@@ -36,6 +36,7 @@ mod clock;
 mod colour;
 mod conemoji;
 mod config;
+mod conglyph;
 mod conpaint;
 mod convos;
 mod crowd;
@@ -164,6 +165,7 @@ mod talk;
 mod thread;
 mod ticket;
 mod ticketread;
+mod tmuxenv;
 mod tokens;
 mod tour;
 mod twitch;
@@ -1278,8 +1280,7 @@ fn run(
                 colour::settle(f.buffer_mut());
                 // the console's colours are ours, never left to the kernel's fold
                 if zebra::console(emote_mode(&app)) {
-                    conemoji::stand_in(f.buffer_mut());
-                    conpaint::settle(f.buffer_mut());
+                    conglyph::console_frame(f.buffer_mut());
                 } else {
                     depth::settle(f.buffer_mut(), layout::truecolor());
                 }
@@ -1598,4 +1599,3 @@ mod spec_tests {
         );
     }
 }
-mod tmuxenv;

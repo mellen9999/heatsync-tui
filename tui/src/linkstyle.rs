@@ -18,7 +18,7 @@ pub(crate) fn style(base: Style, filled: bool, console: bool) -> Style {
         Color::Blue
     };
     let s = base.fg(fg);
-    if console {
+    if console && !crate::conglyph::LINK_UNDERLINE {
         s
     } else {
         s.add_modifier(Modifier::UNDERLINED)

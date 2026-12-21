@@ -279,7 +279,10 @@ pub(crate) fn name_color(
 /// flame (it draws a grey block), so there the `[H]` mark stands in: same width, a line never moves.
 fn flame_slot(b: &mut Rows, console: bool) {
     if console {
-        b.prefix(Span::styled("H", palette::HS_MARK_CONSOLE), 1);
+        b.prefix(
+            Span::styled(crate::conglyph::FLAME, palette::HS_MARK_CONSOLE),
+            1,
+        );
         b.prefix(Span::raw(" "), 1);
     } else {
         b.prefix(Span::raw("\u{1f525}"), 2);
@@ -287,10 +290,14 @@ fn flame_slot(b: &mut Rows, console: bool) {
     b.prefix(Span::raw(" "), 1);
 }
 
-/// the heat bar's slot: its glyph and a space. a console font has the half block only, so every level
-/// draws that one there and the colour says how hot.
+/// the heat bar's slot: its glyph and a space. a console font has no partial block, so every level
+/// draws one plain mark there (`conglyph`) and the colour says how hot.
 fn bar_slot(b: &mut Rows, glyph: char, ink: ratatui::style::Color, console: bool) {
-    let glyph = if console { '\u{258c}' } else { glyph };
+    let glyph = if console {
+        crate::conglyph::HEAT_BAR
+    } else {
+        glyph
+    };
     b.prefix(Span::styled(glyph.to_string(), Style::new().fg(ink)), 1);
     b.prefix(Span::raw(" "), 1);
 }
