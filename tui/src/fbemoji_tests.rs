@@ -204,7 +204,11 @@ fn every_name_on_the_console_ends_in_a_white_colon() {
             .iter()
             .find(|s| s.content == ": ")
             .unwrap_or_else(|| panic!("first={first} ping={ping}: {:?}", rows[0].line));
-        assert_eq!(sep.style.fg, crate::palette::TEXT.fg, "first={first} ping={ping}");
+        assert_eq!(
+            sep.style.fg,
+            crate::palette::TEXT.fg,
+            "first={first} ping={ping}"
+        );
         assert!(
             !rows[0]
                 .line
