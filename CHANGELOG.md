@@ -2,6 +2,29 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.12 - 2026-12-20
+
+### chat
+
+- a bare youtube name follows the channel
+- picking or joining a channel opens every account the streamer holds (twitch, kick, youtube); a leg you take out stays out
+- the feed tab is on by default, left of whispers, and can post signed out
+- no heat bar across the top of the chat; the tab bar ends with the yellow lines a minute
+- kick reads kick, not kk; tab names use T, K and Y
+- the key row names v (lines) when there is a line to pick
+
+### emotes
+
+- emotes draw in the message box, overlays stack on emoji, the tab list shows the pictures and where each emote comes from
+- your own sub emotes draw on the line you just sent
+- animated webp trails fixed
+
+### console
+
+- tmux on the linux console counts as the console: 8 colours, ascii marks, real yellow, magenta [T], copy through tmux, a hint when tmux hides focus
+- all 16 console colours, and heatsync's own palette while it runs
+- /watch and p play the stream: a window on a desktop, full colour at the top of the chat on the linux console
+
 ## 0.20.11 - 2026-12-20
 
 ### chat
