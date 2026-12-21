@@ -45,22 +45,34 @@ pub(crate) fn push(app: &App, key: &str, word: &str) {
 
 /// one key of the account set to `value`.
 pub(crate) fn send(app: &App, client: Client, site: &str, value: Value) {
+    send_said(app, client, site, value, "settings.not_synced");
+}
+
+/// [`send`], with the words (a locale key) that open the line said when the account does not take it: for a
+/// value that has no copy on this machine to fall back to, where "kept on this device" would be untrue.
+pub(crate) fn send_said(
+    app: &App,
+    client: Client,
+    site: &str,
+    value: Value,
+    refused: &'static str,
+) {
     let body = json!({ "patches": { site: value } });
-    let _ = queue().send((client, body, app.sync.0.clone()));
+    let _ = queue().send((client, body, app.sync.0.clone(), refused));
 }
 
 /// one write to the account, filed by the one worker in the order it was made.
-type Job = (Client, Value, Sender<Msg>);
+type Job = (Client, Value, Sender<Msg>, &'static str);
 
 fn queue() -> &'static Sender<Job> {
     static Q: OnceLock<Sender<Job>> = OnceLock::new();
     Q.get_or_init(|| {
         let (tx, rx) = channel::<Job>();
         std::thread::spawn(move || {
-            while let Ok((client, body, out)) = rx.recv() {
+            while let Ok((client, body, out, refused)) = rx.recv() {
                 // one write that blows up must not stop the ones behind it
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    file(&client, &body, &out)
+                    file(&client, &body, &out, refused)
                 }));
             }
         });
@@ -70,7 +82,7 @@ fn queue() -> &'static Sender<Job> {
 
 /// file one write, and say so when the account did not take it. the value set here stays: it is this
 /// machine's call, and the settings screen marks it `(local)`.
-fn file(client: &Client, body: &Value, out: &Sender<Msg>) {
+fn file(client: &Client, body: &Value, out: &Sender<Msg>, refused: &str) {
     let Err(why) = client.put_settings(body) else {
         return;
     };
@@ -81,7 +93,7 @@ fn file(client: &Client, body: &Value, out: &Sender<Msg>) {
         let _ = out.send(Msg::Said(why));
         return;
     }
-    let _ = out.send(Msg::Said(format!("{} — {why}", tr("settings.not_synced"))));
+    let _ = out.send(Msg::Said(format!("{} — {why}", tr(refused))));
 }
 
 #[cfg(test)]

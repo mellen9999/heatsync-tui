@@ -185,7 +185,7 @@ the console picture is a small copy of the stream (360p at most, 15 frames a sec
 - `m` — manage your channels
 - a merged tab shows a chip per channel in the box, like [T] [K] [Y], lit where the line goes: `alt+shift+1-6` flips that chip in or out (never the last one) · `ctrl+n` sends to the next channel alone · alt-t, alt-k and alt-y flip twitch, kick and youtube
 - `p` — watch this tab's live stream (the same as `/watch`, see watching a stream) · `p` again stops a video on the console
-- `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first)
+- `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first); `f` there picks which followed channels and games show their event lines (needs a heatsync login)
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
 - `f` — a letter on every link and name on screen: type one to open it (a name opens its card) · a video link (youtube, a twitch clip or vod, a video file) plays in mpv when mpv and yt-dlp are installed, anything else opens in the browser
 - `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
@@ -239,6 +239,10 @@ two logins. have one, both or neither. neither = read-only.
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
 it adds what needs an account: sending to youtube, mod tools on twitch, kick and youtube, dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.
+the follow-events checklist (`f` on the settings screen) lists every channel you follow with a box: space shows or hides its went-live, game and offline lines, a and n show and hide all in view, / searches, tab goes to the games a game switch shows for.
+
+it edits your account's `followEventChannels` and `followEventGames`, the same two the site's chat settings edit, and heatsync's server applies them before a line is sent.
+
 your account's settings are read at start and when they change, and a switch you flip on the `s` screen goes back to it (a failed write says so; the switch stays as you set it). pinned emotes too (the **account** tick). on the approve page you tick what the terminal may do:
 
 - chat — always on

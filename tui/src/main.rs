@@ -74,6 +74,7 @@ mod filltests;
 mod filters;
 mod find;
 mod follow;
+mod followevents;
 mod followlog;
 mod found;
 mod grant;
@@ -549,6 +550,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             tickets: Default::default(),
             livepicks: Default::default(),
             livegifs: Default::default(),
+            fev: Default::default(),
             emote_tx,
             emote_rx,
             hist_tx,
@@ -940,6 +942,7 @@ fn build_live(
         tickets: Default::default(),
         livepicks: Default::default(),
         livegifs: Default::default(),
+        fev: Default::default(),
         emote_tx,
         emote_rx,
         hist_tx,

@@ -60,6 +60,8 @@ pub(crate) enum InputMode {
     Card,
     /// `s`: every setting in one list (settings/).
     Settings,
+    /// `f` on the `s` screen: which followed channels and games show their event lines (followevents.rs).
+    FollowEvents,
     /// the first-run tour, and `/tour` (tour.rs).
     Tour,
     /// a moderator's list over the chat (panel/screen.rs).
@@ -223,6 +225,8 @@ pub(crate) struct App {
     pub(crate) livepicks: crate::livepick::LivePicks,
     /// the pictures of a gif-keyboard line told to the room before the line came (see `livegif`).
     pub(crate) livegifs: crate::livegif::LiveGifs,
+    /// the follow-events checklist (`f` on the `s` screen).
+    pub(crate) fev: crate::followevents::State,
     // emote sets are fetched off-thread (a blocking HTTP call would freeze the
     // UI); results arrive here keyed by (platform, name) and merge in.
     pub(crate) emote_tx: Sender<(Platform, String, EmoteSet)>,

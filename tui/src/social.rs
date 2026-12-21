@@ -43,6 +43,8 @@ pub(crate) enum Msg {
         failed: Option<String>,
     },
     Hits(Vec<Hit>),
+    /// the follow-events checklist's read of the account (followevents.rs).
+    FollowEvents(Result<crate::followevents::Loaded, String>),
     /// the follow list, refetched after `follows:changed`.
     Follows(Vec<Contact>),
     /// a whisper / dm went out to them — remembered so the next one skips any lookup.
@@ -206,6 +208,27 @@ impl Client {
     pub(crate) fn follow_contacts(&self) -> Result<Vec<Contact>, String> {
         self.read("/api/cli/following")
             .map(|v| social::following_contacts(&v))
+    }
+
+    /// the follow-events checklist: who the account follows and its two lists (`/api/cli/following`,
+    /// `/api/cli/settings`). a list the account does not hold, or holds in a shape the site would not take, is
+    /// the default: every channel shows, every game.
+    pub(crate) fn follow_event_state(&self) -> Result<crate::followevents::Loaded, String> {
+        use heatsync_core::followevents as fe;
+        let follows = fe::follows_of(&self.read("/api/cli/following")?);
+        let v = self.read("/api/cli/settings")?;
+        let s = v.get("settings");
+        Ok(crate::followevents::Loaded {
+            follows,
+            channels: s
+                .and_then(|s| s.get(fe::CHANNELS_KEY))
+                .and_then(fe::parse_channels)
+                .unwrap_or_default(),
+            games: s
+                .and_then(|s| s.get(fe::GAMES_KEY))
+                .and_then(fe::parse_games)
+                .unwrap_or_default(),
+        })
     }
 
     fn write(&self, path: &str, body: Value) -> Result<Value, String> {

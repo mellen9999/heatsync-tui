@@ -5,7 +5,8 @@
 //! these (`t` `H` `B` `L` `A` `W` `D` `S` `Q` ...) keep working and reach the same places.
 //!
 //! j/k move, enter or space cycles a row, h/l step it, g/G go to the ends, `/` filters by name, `R` puts
-//! every row back to its default (after a yes), esc or q close.
+//! every row back to its default (after a yes), `f` opens which followed channels show their event lines
+//! (followevents.rs), esc or q close.
 
 mod backup;
 mod reset;
@@ -109,6 +110,7 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
         KeyCode::Char('l') | KeyCode::Right => change(app, 1, false),
         KeyCode::Char('h') | KeyCode::Left => change(app, -1, false),
         KeyCode::Char('R') => reset::ask(app),
+        KeyCode::Char('f') => crate::followevents::open(app),
         _ => {}
     }
 }

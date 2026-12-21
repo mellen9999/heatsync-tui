@@ -1091,6 +1091,7 @@ pub(crate) mod tests {
             tickets: Default::default(),
             livepicks: Default::default(),
             livegifs: Default::default(),
+            fev: Default::default(),
             streams: StreamEvents::new(),
             events: Default::default(),
             rooms: RoomModes::new(),

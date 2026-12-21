@@ -124,6 +124,15 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         return;
     }
 
+    if app.mode == InputMode::FollowEvents {
+        f.render_widget(
+            Paragraph::new(crate::followevents::lines(app, main.width, main.height)),
+            main,
+        );
+        draw_footer(f, footer, app, app.channels.len(), &pics);
+        return;
+    }
+
     if let (InputMode::Card, Some(c)) = (app.mode, &app.card) {
         let lines = match &c.log {
             Some(l) => l.lines(main.width, main.height),
@@ -1341,9 +1350,24 @@ pub(crate) fn draw_footer(
             hint("enter", "draw.h_change"),
             hint("/", "draw.h_filter"),
             hint("R", "draw.h_reset"),
+            hint("f", "draw.h_followevents"),
             hint("esc", "draw.h_close"),
         ] {
             spans.extend(pair);
+        }
+        if let Some(msg) = &app.status {
+            spans.push(Span::styled(format!("  {msg}"), palette::WARN));
+        }
+        put(f, area, spans);
+        return;
+    }
+    if app.mode == InputMode::FollowEvents {
+        let mut spans = vec![
+            Span::styled(format!(" {} ", tr("followev.title")), tag),
+            Span::raw("  "),
+        ];
+        for (k, d) in crate::followevents::hints(app) {
+            spans.extend(hint(k, d));
         }
         if let Some(msg) = &app.status {
             spans.push(Span::styled(format!("  {msg}"), palette::WARN));

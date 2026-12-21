@@ -180,6 +180,7 @@ draw.footer_count	2c184962	f406d3ed
 draw.footer_state	f1106b78	9540d4ff
 draw.h_action	c4642eff	4ec68775
 draw.h_add	3b391274	f727437a
+draw.h_all	f4d5ca0f	8a6ab175
 draw.h_back	5bb421a2	4e80e320
 draw.h_ban	5ab75106	36d654b8
 draw.h_block	eb0cbd62	bc19c782
@@ -198,7 +199,9 @@ draw.h_done	26f38071	fa6c842b
 draw.h_edit	5be7d591	0109095e
 draw.h_emote	65eea2ce	4d51dfc4
 draw.h_filter	c7e16877	26cad514
+draw.h_followevents	12d8e384	5db20f2f
 draw.h_follows	e7aa2317	bacfdfee
+draw.h_games	ce3e2b9c	07a6969b
 draw.h_keys	f94a08cd	e3f6dab6
 draw.h_lines	e1e4263c	72777b6c
 draw.h_live	07f017af	398e9b15
@@ -210,6 +213,7 @@ draw.h_menu	99e4dd3a	222396dc
 draw.h_merge	b9764627	b30e0b8d
 draw.h_move	184b0014	29e80c38
 draw.h_mute	d6069f54	8ea1615f
+draw.h_none	65d5bd52	9e5e3de7
 draw.h_open	d35ec4c9	23a841ca
 draw.h_page	019d26c0	48363239
 draw.h_pick	fa41edf8	09e38bf4
@@ -350,6 +354,16 @@ filter.dupes	e90a041b	eececd28
 find.found	daefa3c3	0324ecfd
 find.none	997e7de7	62a47273
 find.one	6e4a3ed8	812ea1c9
+followev.any_game	801fc93c	65e1aad9
+followev.channels_head	23c89eb2	ee6837c5
+followev.failed	70fcf17c	e7d3c8e6
+followev.full	f79fc809	4fcd6ae6
+followev.games_head	6e37341c	349f83ad
+followev.new_hide	33b752a2	6b59c3e8
+followev.new_show	b52fc6b6	53ae71b6
+followev.no_follows	ce9a8532	a87d47b6
+followev.not_saved	182dc2cf	d4d3790a
+followev.title	926fd731	386fe87f
 grant.log_in_again	6135852d	b2b404f5
 grant.not_saved	9cdf4f11	57a01dba
 group.blocked	c9c59ba0	e3f558df
@@ -612,6 +626,7 @@ keys.find	bdf4d593	6b4ef0a3
 keys.findmod	4c617c54	09375b46
 keys.findnext	78d383b2	8c3fb70d
 keys.flash	c2f780a6	2afcddf4
+keys.followevents	854642c7	11945cab
 keys.follows_all	b8f1cb99	c4fdbecb
 keys.half	62724f83	cfe9d875
 keys.hide_events	dc646875	95e8d7a3

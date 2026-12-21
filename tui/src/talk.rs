@@ -541,6 +541,7 @@ pub(crate) fn drain(app: &mut App) {
                     app.status = Some(tr("whispers.all").into());
                 }
             }
+            Msg::FollowEvents(got) => crate::followevents::loaded(app, got),
             Msg::Follows(found) => {
                 // the whole list as the account said it: who the chat tabs show posts of
                 app.special.follow_ids = found.iter().map(|f| f.id.clone()).collect();
