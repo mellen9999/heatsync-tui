@@ -29,6 +29,9 @@ mod ytlive;
 mod ytnamed;
 
 mod blocks;
+mod boxemoji;
+#[cfg(all(test, target_os = "linux"))]
+mod boxemoji_tests;
 mod chatlog;
 mod cheers;
 mod cli;

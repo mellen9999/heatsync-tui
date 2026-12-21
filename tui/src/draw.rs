@@ -276,13 +276,10 @@ fn preview_row(app: &App, mode: EmoteMode, width: u16, budget: &mut Budget) -> O
         return None;
     }
     let set = &app.emotes[app.focus];
-    // on the console an emoji is a picture too: the composer row itself is text,
-    // where it can only be the stand-in
-    let emoji = matches!(mode, EmoteMode::Fb(_)) && heatsync_core::emoji::any(&text);
-    if !emoji
-        && !segments(&text, set)
-            .iter()
-            .any(|s| matches!(s, Segment::Stack(_)))
+    // an emoji alone is no strip: on the console it is a picture in the box's own row (boxemoji.rs)
+    if !segments(&text, set)
+        .iter()
+        .any(|s| matches!(s, Segment::Stack(_)))
     {
         return None;
     }
@@ -1588,6 +1585,20 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
             let room =
                 (area.width as usize).saturating_sub(spans.iter().map(|s| s.content.width()).sum());
             spans.push(Span::styled(crate::picker::clip(&t, room), style));
+        }
+        // on the console an emoji in the box is its picture, on the box's own row
+        if let EmoteMode::Fb(fb) = emote_mode(app) {
+            let (spans, places) = crate::boxemoji::lay(spans, fb, palette::SEL, area.width);
+            draw_planned(
+                f,
+                EmoteMode::Fb(fb),
+                area,
+                area.y,
+                Line::from(spans),
+                &places,
+                1,
+            );
+            return;
         }
         f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;

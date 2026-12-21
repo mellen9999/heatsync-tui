@@ -237,6 +237,17 @@ impl FbEmotes {
         self.inner.test_ready_emoji(fmt, key, img);
     }
 
+    /// `key` is ready as `img`, `w_cells` wide.
+    pub fn test_ready(
+        &self,
+        fmt: &super::fbpack::Format,
+        key: &str,
+        w_cells: u16,
+        img: &image::RgbaImage,
+    ) {
+        self.inner.test_ready(fmt, key, w_cells, img);
+    }
+
     /// wait for the emoji loader's answer on `key`: it returns the moment the answer lands. the ceiling is
     /// only for a loader that died (a busy machine runs this test beside a thousand others and the
     /// loader thread can wait a long time for a core; a short clock here went red without any fault).
@@ -441,6 +452,23 @@ mod linux {
             self.cache
                 .borrow_mut()
                 .insert(key.to_string(), Entry::Ready(a));
+        }
+
+        /// a stack (or any key but an emoji's) is ready as `img`, `w_cells` wide, as the loader packs it.
+        #[cfg(test)]
+        pub fn test_ready(&self, fmt: &Format, key: &str, w_cells: u16, img: &image::RgbaImage) {
+            let frame = crate::emote::fbload::FbFrame {
+                packed: Arc::new(crate::emote::fbpack::pack_image(fmt, img)),
+                delay_ms: crate::emote::render::MIN_DELAY_MS,
+            };
+            let anim = crate::emote::fbload::Anim {
+                frames: vec![frame],
+                w_cells,
+                total_ms: u64::from(crate::emote::render::MIN_DELAY_MS),
+            };
+            self.cache
+                .borrow_mut()
+                .insert(key.to_string(), Entry::Ready(anim));
         }
 
         #[cfg(test)]
