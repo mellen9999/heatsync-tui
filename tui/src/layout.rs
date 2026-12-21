@@ -1025,8 +1025,11 @@ fn layout_rows(
     }
     if let Some(n) = &m.note {
         let (glyph, hue) = palette::note(n.kind);
-        b.prefix(Span::styled(glyph, hue), 1);
-        b.prefix(Span::raw(" "), 1);
+        // an empty glyph = no mark: the olive fill already says what the row is
+        if !glyph.is_empty() {
+            b.prefix(Span::styled(glyph, hue), 1);
+            b.prefix(Span::raw(" "), 1);
+        }
         if !m.user.is_empty() {
             name(&mut b, &m.user, user_color, paint);
             b.prefix(Span::raw(" "), 1);
@@ -1436,6 +1439,49 @@ mod wrap_tests {
             heat: 0.0,
             uid: None,
         }
+    }
+
+    #[test]
+    fn an_offline_row_draws_no_mark_and_its_words_start_the_row() {
+        use heatsync_core::{Note, NoteKind};
+        let set = EmoteSet::new();
+        let mut m = msg("");
+        m.user.clear();
+        m.platform = heatsync_core::Platform::Youtube;
+        m.note = Some(Note {
+            kind: NoteKind::Offline,
+            what: "youtube: not live right now".into(),
+        });
+        let rows = layout_message(&m, &set, EmoteMode::Text, 40, &Look::default());
+        assert_eq!(flat(&rows), vec!["youtube: not live right now".to_string()]);
+        assert!(
+            !rows[0]
+                .line
+                .spans
+                .iter()
+                .any(|s| s.content.contains(['○', 'o']) && s.content.trim().chars().count() == 1),
+            "{:?}",
+            rows[0].line.spans
+        );
+        // the console swaps glyphs on the finished frame: the row still starts with its words
+        let mut buf = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, 40, 1));
+        buf.set_line(0, 0, &rows[0].line, 40);
+        crate::conglyph::settle(&mut buf);
+        let drawn: String = buf.content.iter().map(|c| c.symbol()).collect();
+        assert!(drawn.starts_with("youtube:"), "{drawn:?}");
+        // the other notes keep theirs
+        m.note = Some(Note {
+            kind: NoteKind::Live,
+            what: "live".into(),
+        });
+        assert!(flat(&layout_message(
+            &m,
+            &set,
+            EmoteMode::Text,
+            40,
+            &Look::default()
+        ))[0]
+            .starts_with("● "));
     }
 
     #[test]

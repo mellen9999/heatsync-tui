@@ -229,7 +229,7 @@ pub fn hs_badge(b: &heatsync_core::hsbadge::HsBadge) -> Style {
     Style::new().fg(color(b.hue))
 }
 
-/// glyph + style per event kind. green=live, red=mod/danger, yellow=money+hype,
+/// glyph + style per event kind (an empty glyph draws no mark). green=live, red=mod/danger, yellow=money+hype,
 /// magenta=social, cyan=info, white=gone.
 pub fn note(k: NoteKind) -> (&'static str, Style) {
     use NoteKind as K;
@@ -241,7 +241,8 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Raid => ("⚑", s.fg(Color::Magenta).add_modifier(Modifier::BOLD)),
         K::Redeem => ("◇", s.fg(Color::Cyan)),
         K::Live => ("●", s.fg(Color::Green)),
-        K::Offline => ("○", s.fg(Color::White)),
+        // no mark: the stream-event fill says it (the desktop draws none either)
+        K::Offline => ("", s.fg(Color::White)),
         K::Category => ("→", s.fg(Color::Cyan)),
         K::Notice => ("»", s.fg(Color::Cyan)),
         K::Spike | K::Hype => ("▲", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
