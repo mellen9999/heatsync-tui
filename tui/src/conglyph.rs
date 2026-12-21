@@ -160,7 +160,6 @@ mod tests {
             ("picker", include_str!("./picker.rs")),
             ("sendmark", include_str!("./sendmark.rs")),
             ("fill", include_str!("./fill.rs")),
-            ("hsbadge", include_str!("../../core/src/hsbadge.rs")),
         ];
         // heat bar levels are partial blocks: the console draws `HEAT_BAR` for every one
         let ok = |c: char| {
@@ -172,6 +171,13 @@ mod tests {
                 || matches!(c, '—' | '–' | '’' | '“' | '”' | 'é')
         };
         let mut bad = Vec::new();
+        // the badge catalogue's glyphs (in core, beside the crate when published, so read from the list)
+        bad.extend(
+            heatsync_core::hsbadge::BADGES
+                .iter()
+                .filter(|b| !ok(b.glyph))
+                .map(|b| format!("badge {}: {}", b.id, b.glyph)),
+        );
         for (name, src) in files {
             // the code, not its tests: a test's text is not drawn
             let code = src.split("#[cfg(test)]").next().unwrap_or(src);
