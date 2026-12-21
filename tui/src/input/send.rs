@@ -822,7 +822,18 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &st
         sent.id = sid.into();
     }
     // the emotes picked in the line draw on it at once, and stay on the row when its echo lands
-    let picked = app.picks.sent(typed);
+    let mut picked = app.picks.sent(typed);
+    // and the sub emotes twitch lets you use there, which are sent as typed (twitch draws them) and so
+    // are no pick: the room's public list does not hold them
+    if platform == Platform::Twitch {
+        if let Some(set) = app.emotes.get(app.focus) {
+            for e in set.for_line(platform, name).native_refs(typed) {
+                if !picked.iter().any(|p| p.name == e.name) {
+                    picked.push(e);
+                }
+            }
+        }
+    }
     if !picked.is_empty() {
         row.emotes = Some(std::sync::Arc::new(
             heatsync_core::emote::EmoteSet::none().with_picks(&picked),

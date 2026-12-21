@@ -507,6 +507,25 @@ impl EmoteSet {
         &self.native
     }
 
+    /// the twitch emotes `text` names that twitch itself lets this person use here (the native list), as
+    /// refs, once per word: what twitch will draw on a line sent as typed, so the line shown before its echo
+    /// comes can draw them too. a word the room's public list holds is left to it.
+    pub fn native_refs(&self, text: &str) -> Vec<Emote> {
+        let mut out: Vec<Emote> = Vec::new();
+        for w in text.split_whitespace() {
+            if out.len() >= 64 || out.iter().any(|o| o.name == w) {
+                continue;
+            }
+            let Some(n) = self.native.iter().find(|n| n.name == w) else {
+                continue;
+            };
+            if n.provider == "twitch" {
+                push_ref(&mut out, twitch_ref(w, &n.id));
+            }
+        }
+        out
+    }
+
     /// the law's own emotes for this room: yours, and what twitch lets you use.
     fn own_for(&self, mine: &[Emote]) -> law::Own<Emote> {
         let native = [(Platform::Twitch, self.native.to_vec())];
@@ -3623,6 +3642,29 @@ mod tests {
             .offer("catj")
             .rest
             .is_empty());
+    }
+
+    #[test]
+    fn the_native_emotes_a_line_names_are_twitch_refs_once_each() {
+        let nat = |n: &str, id: &str, p: &str| Emote {
+            provider: p.into(),
+            id: id.into(),
+            ..e(n)
+        };
+        let mut set = EmoteSet::new();
+        assert!(set.native_refs("catJAM").is_empty(), "no list, no refs");
+        set.set_native(Arc::from(vec![
+            nat("catJAM", "emotesv2_9", "twitch"),
+            nat("Other", "x", "7tv"),
+            nat("Bad", "a/b", "twitch"),
+        ]));
+        let got = set.native_refs("hi catJAM catJAM catjam Other Bad");
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].name, "catJAM");
+        assert_eq!(
+            got[0].url,
+            "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_9/default/dark/2.0"
+        );
     }
 
     #[test]

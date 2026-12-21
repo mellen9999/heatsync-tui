@@ -1964,6 +1964,63 @@ mod send_tests {
         assert_eq!(row.extra.send, Some(heatsync_core::SendMark::Pending));
     }
 
+    /// a twitch emote of yours that the room's public list does not hold (your sub emote: it is in
+    /// twitch's own list for you), as the word `dellorChat` on the first tab's newest row.
+    fn draws_sub_emote(a: &App) -> bool {
+        let m = a.channels[0].messages.back().unwrap();
+        heatsync_core::emote::segments_with(&m.text, a.emotes[0].for_row(m), m.refs())
+            .iter()
+            .any(|s| matches!(s, heatsync_core::emote::Segment::Stack(_)))
+    }
+
+    // a sub emote is sent as typed (twitch draws it), so it is no pick and the room's public list does not
+    // hold it: the line shown before its echo came was plain words, and an echo with no positions on it
+    // would leave it so
+    #[test]
+    fn a_sub_emote_you_own_draws_on_the_line_you_just_sent_and_stays_when_the_echo_has_no_positions(
+    ) {
+        let (mut a, _rx) = app();
+        let (ttx, _trx) = channel();
+        a.twitch_tx = Some(ttx);
+        a.me = vec!["me".into()];
+        a.focus = 0;
+        let sub = heatsync_core::subemotes::from_helix(
+            &json!({"data": [{"id": "emotesv2_abc123", "name": "dellorChat"}]}),
+        )
+        .0;
+        a.emotes[0].set_native(std::sync::Arc::from(sub), |_, _| None);
+        enter(&mut a, "dellorChat hi", 1);
+        let row = a.channels[0].messages.back().unwrap();
+        assert_eq!(row.extra.send, Some(heatsync_core::SendMark::Pending));
+        assert!(draws_sub_emote(&a), "the stand-in");
+        // a word that is not yours is plain
+        enter(&mut a, "otherChat hi", 1);
+        assert!(!draws_sub_emote(&a), "not in your list");
+        // the echo, with no positions: what the stand-in drew stays
+        let (tx, rx) = channel();
+        a.feed = Feed::Live {
+            rx,
+            start: Instant::now(),
+            connected: true,
+        };
+        let echo = r#"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","id":"e1","username":"me","content":"dellorChat hi"}}"#;
+        assert!(net::forward(heatsync_core::proto::parse(echo), &tx));
+        crate::feed::drain_feed(&mut a);
+        let row = a.channels[0]
+            .messages
+            .iter()
+            .find(|m| m.id.as_deref() == Some("e1"))
+            .unwrap();
+        assert_eq!(row.extra.send, None, "settled");
+        assert!(heatsync_core::emote::segments_with(
+            &row.text,
+            a.emotes[0].for_row(row),
+            row.refs()
+        )
+        .iter()
+        .any(|s| matches!(s, heatsync_core::emote::Segment::Stack(_))));
+    }
+
     /// the heatsync answer for the kick leg of a send: the account is not linked there
     fn kick_unlinked(a: &mut App) {
         a.hs_tx

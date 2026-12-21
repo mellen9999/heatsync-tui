@@ -1948,6 +1948,39 @@ mod tests {
         );
     }
 
+    /// does the word `dellorChat` draw as a picture on this tab's first row?
+    fn draws_sub_emote(a: &App, row: usize) -> bool {
+        let m = &a.channels[0].messages[row];
+        heatsync_core::emote::segments_with(&m.text, a.emotes[0].for_row(m), m.refs())
+            .iter()
+            .any(|s| matches!(s, heatsync_core::emote::Segment::Stack(_)))
+    }
+
+    fn with_sub_emote() -> (App, Sender<ChatEvent>) {
+        let (mut a, tx) = live();
+        a.me = vec!["me".into()];
+        let sub = heatsync_core::subemotes::from_helix(
+            &serde_json::json!({"data": [{"id": "emotesv2_abc123", "name": "dellorChat"}]}),
+        )
+        .0;
+        a.emotes[0].set_native(std::sync::Arc::from(sub), |_, _| None);
+        (a, tx)
+    }
+
+    const SUB_ECHO: &str = r#"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","id":"e1","username":"me","content":"dellorChat hi","emotes":"emotesv2_abc123:0-9"}}"#;
+
+    // twitch's own positions on the echo draw it, whatever the room's public list holds
+    #[test]
+    fn a_sub_emote_you_own_draws_on_the_echo_that_replaces_the_stand_in() {
+        let (mut a, tx) = with_sub_emote();
+        let row = crate::sendmark::stand_in(Platform::Twitch, "xqc", "me", "dellorChat hi", 1);
+        a.channels[0].system(row);
+        frame(&mut a, &tx, SUB_ECHO);
+        assert_eq!(a.channels[0].messages.len(), 1, "settled in place");
+        assert_eq!(a.channels[0].messages[0].id.as_deref(), Some("e1"));
+        assert!(draws_sub_emote(&a, 0));
+    }
+
     fn clearchat(who: &str, secs: Option<u32>) -> String {
         let dur = secs.map_or(String::new(), |s| format!(r#","banDuration":{s}"#));
         format!(
