@@ -80,6 +80,7 @@ mod keyhelp;
 mod kick;
 mod lang;
 mod layout;
+mod linkedlegs;
 mod linkstyle;
 mod livecat;
 mod livepick;
@@ -546,6 +547,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             previews: preview::Previews::new(false),
             pin_tx: std::sync::mpsc::channel().0,
             pin_rx: std::sync::mpsc::channel().1,
+            linked: Default::default(),
             preds: prednet::Preds::seeded(mock::predictions(clock::now_secs() as i64)),
             live_tabs: livetabs::LiveTabs::seeded(&mock::live()),
             open_tx: std::sync::mpsc::channel().0,
@@ -926,6 +928,7 @@ fn build_live(
         previews: preview::Previews::new(false),
         pin_tx,
         pin_rx,
+        linked: linkedlegs::Linked::live(),
         preds: Default::default(),
         live_tabs: Default::default(),
         open_tx,
@@ -1187,6 +1190,7 @@ fn run(
         drain_emotes(&mut app);
         drain_history(&mut app);
         drain_pins(&mut app);
+        linkedlegs::drain(&mut app);
         input::drain_open_fails(&mut app);
         drain_twitch(&mut app);
         drain_hs(&mut app);

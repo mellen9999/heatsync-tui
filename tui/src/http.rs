@@ -579,6 +579,36 @@ pub fn profile_search(q: &str, limit: u32) -> Option<serde_json::Value> {
         .ok()
 }
 
+/// `/api/profile/<name>?platform=…`: the accounts the streamer holds on the three platforms (the one
+/// answer the site and the desktop app read, signed out too). a name the site knows no profile for is
+/// no accounts; `None` only when the ask itself failed, so a later pick asks again.
+pub fn profile_accounts(
+    platform: Platform,
+    name: &str,
+) -> Option<heatsync_core::accounts::Accounts> {
+    profile_accounts_at(BASE, platform, name)
+}
+
+pub(crate) fn profile_accounts_at(
+    base: &str,
+    platform: Platform,
+    name: &str,
+) -> Option<heatsync_core::accounts::Accounts> {
+    let url = format!(
+        "{base}/api/profile/{}?platform={}",
+        urlencode(name),
+        platform_q(platform)
+    );
+    match agent().get(&url).call() {
+        Ok(mut r) => {
+            let v: serde_json::Value = r.body_mut().read_json().ok()?;
+            Some(heatsync_core::accounts::Accounts::from_profile(&v))
+        }
+        Err(ureq::Error::StatusCode(404)) => Some(Default::default()),
+        Err(_) => None,
+    }
+}
+
 /// `/api/profile/<name>`: the heatsync account id of a profile name (`profile.id`); `None` when there is
 /// no such profile or the ask failed.
 pub fn profile_id(name: &str) -> Option<String> {
@@ -1826,6 +1856,60 @@ mod tests {
             let _ = s.write_all(&vec![7u8; len]);
         });
         url
+    }
+
+    /// serve one canned answer on a local port; (the base to ask, what the request line said).
+    fn serve_json(status: &str, body: &'static str) -> (String, std::sync::mpsc::Receiver<String>) {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let status = status.to_string();
+        std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut req = [0u8; 2048];
+            let n = s.read(&mut req).unwrap_or(0);
+            let line = String::from_utf8_lossy(&req[..n]);
+            let _ = tx.send(line.lines().next().unwrap_or("").to_string());
+            let head = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = s.write_all(head.as_bytes());
+            let _ = s.write_all(body.as_bytes());
+        });
+        (base, rx)
+    }
+
+    #[test]
+    fn the_profile_route_is_asked_by_name_and_platform_and_read_as_accounts() {
+        let (base, req) = serve_json(
+            "200 OK",
+            r#"{"profile":{"twitch_username":"zackrawrr","kick_username":"asmongold","youtube_username":null}}"#,
+        );
+        let a = profile_accounts_at(&base, Platform::Twitch, "zackrawrr").unwrap();
+        assert_eq!(
+            req.recv().unwrap(),
+            "GET /api/profile/zackrawrr?platform=twitch HTTP/1.1"
+        );
+        assert_eq!(a.kick.as_deref(), Some("asmongold"));
+        assert_eq!(a.twitch.as_deref(), Some("zackrawrr"));
+        assert_eq!(a.youtube, None);
+    }
+
+    #[test]
+    fn no_profile_is_no_accounts_and_a_dead_server_is_a_failed_ask() {
+        let (base, _) = serve_json("404 Not Found", r#"{"error":"User not found"}"#);
+        assert_eq!(
+            profile_accounts_at(&base, Platform::Kick, "nobody"),
+            Some(Default::default())
+        );
+        let (base, _) = serve_json("500 Internal Server Error", "{}");
+        assert_eq!(profile_accounts_at(&base, Platform::Kick, "x"), None);
+        assert_eq!(
+            profile_accounts_at("http://127.0.0.1:1", Platform::Kick, "x"),
+            None
+        );
     }
 
     #[test]

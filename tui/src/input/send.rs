@@ -2,7 +2,7 @@
 
 use super::lists::open_emotes;
 use super::modrun::{last_id_of, mod_room, run_mod};
-use super::tabs::{open_channel, part_channel};
+use super::tabs::part_channel;
 use super::Flow;
 use crate::app::{App, Feed};
 use crate::save_state;
@@ -53,7 +53,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     let text = match slash::parse(&app.line.text()) {
         slash::Cmd::Join(ch) => {
             app.line.accept();
-            open_channel(app, &ch);
+            crate::openchan::join(app, &ch);
             return Flow::Continue;
         }
         slash::Cmd::Open(ch) => {

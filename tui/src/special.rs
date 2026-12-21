@@ -1120,6 +1120,7 @@ pub(crate) mod tests {
             previews: crate::preview::Previews::new(false),
             pin_tx: channel().0,
             pin_rx: channel().1,
+            linked: Default::default(),
             preds: Default::default(),
             live_tabs: Default::default(),
             open_tx: channel().0,

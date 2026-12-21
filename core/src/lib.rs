@@ -10,6 +10,7 @@
 //! key type, which `key` now replaces — a face maps its own keystrokes into
 //! `key::KeyEvent` and gets the same editor.
 
+pub mod accounts;
 pub mod block;
 pub mod blockid;
 pub mod catalog;

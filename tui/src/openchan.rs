@@ -3,18 +3,39 @@
 //! selected. a token with a part that names nothing is refused whole, never half-opened.
 
 use crate::app::App;
-use crate::{bad_part, input, parse_tab};
+use crate::{bad_part, input, linkedlegs, parse_tab};
 use heatsync_core::i18n::trf;
 use heatsync_core::Platform;
 
 pub(crate) fn open(app: &mut App, tok: &str) {
+    open_with(app, tok, &[]);
+}
+
+/// `/join <channel>`: the same open, with no check of the token's parts (`open_channel` reads it as typed).
+pub(crate) fn join(app: &mut App, tok: &str) {
+    let anchor = linkedlegs::anchor_of(tok, &[]);
+    open_asking(app, tok, anchor);
+}
+
+/// open `tok`, and (one channel named) fill the tab with the streamer's other accounts when heatsync answers.
+/// `also` is a youtube row's other names (its `@handle` names the streamer).
+fn open_with(app: &mut App, tok: &str, also: &[String]) {
     // every `+`-joined feed of the token (the config's `channels=` is read by config::parse_channels, which also checks it)
     let subs = parse_tab(tok);
     if subs.is_empty() || bad_part(tok).is_some() {
         app.status = Some(trf("open.bad", &[("name", tok.trim())]));
         return;
     }
+    let anchor = linkedlegs::anchor_of(tok, also);
+    open_asking(app, tok, anchor);
+}
+
+fn open_asking(app: &mut App, tok: &str, anchor: Option<linkedlegs::Anchor>) {
+    let existed = anchor.as_ref().is_some_and(|a| linkedlegs::held(app, a));
     input::open_channel(app, tok);
+    if let Some(a) = anchor {
+        linkedlegs::ask(app, a, !existed);
+    }
 }
 
 /// `*` in the `o` list: every live follow not open yet becomes a tab, busiest first, up to the site's cap
@@ -88,7 +109,7 @@ pub(crate) fn open_row(app: &mut App, spec: &str, also: &[String]) {
             app.focus = i;
             crate::save_state(app);
         }
-        None => open(app, spec),
+        None => open_with(app, spec, also),
     }
 }
 

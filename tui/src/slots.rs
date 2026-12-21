@@ -143,6 +143,11 @@ fn apply(app: &mut App, slot: Slot) {
         match app.channels[i].remove_source(at) {
             Some((rp, rn)) => {
                 part(app, rp, rn);
+                let left: Vec<_> = app.channels[i]
+                    .subs()
+                    .map(|(p, n)| (p, n.to_string()))
+                    .collect();
+                crate::linkedlegs::removed(app, rp, &left);
                 save_state(app);
             }
             None => app.status = Some(tr("input.status_last_source").to_string()),
@@ -185,6 +190,12 @@ fn apply(app: &mut App, slot: Slot) {
     }
     input::start_sub(app, p, &new);
     save_state(app);
+}
+
+/// the t/k/y slot of the tab under the cursor emptied, as typing nothing in the editor does.
+#[cfg(test)]
+pub(crate) fn apply_for_test(app: &mut App, p: Platform) {
+    apply(app, Slot::Of(p));
 }
 
 #[cfg(test)]

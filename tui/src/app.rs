@@ -256,6 +256,8 @@ pub(crate) struct App {
     /// pins fetched on join arrive here from their own threads.
     pub(crate) pin_tx: Sender<PinMsg>,
     pub(crate) pin_rx: Receiver<PinMsg>,
+    /// the other accounts of a streamer a tab was opened for (linkedlegs.rs).
+    pub(crate) linked: crate::linkedlegs::Linked,
     /// the focused twitch tab's prediction, shown as one row at the top of the chat.
     pub(crate) preds: crate::prednet::Preds,
     /// which open channels are live, for the mark on their tab (livetabs.rs).
