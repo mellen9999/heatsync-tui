@@ -111,16 +111,42 @@ fn zebra_off_lays_out_exactly_as_before() {
     }
 }
 
+/// a reply's context row (the dim line above it) is off the stripe, on the plain background, in the
+/// normal dim gray; its own rows wear the stripe.
 #[test]
-fn the_reply_line_lifts_to_the_lighter_gray_on_a_stripe_only() {
-    let reply = |stripe| {
+fn a_replys_context_row_has_no_stripe_and_its_own_row_has() {
+    let rows = |stripe| {
         let mut m = msg("yes", stripe);
         m.reply_to = Some("bob".into());
-        let rows = layout_message(&m, EmoteSet::none(), EmoteMode::Text, 40, &look(true));
-        rows[0].line.spans[0].style.fg
+        layout_message(&m, EmoteSet::none(), EmoteMode::Text, 40, &look(true))
     };
-    assert_eq!(reply(true), Some(palette::READ_ON_STRIPE));
-    assert_eq!(reply(false), Some(palette::READ));
+    let on = rows(true);
+    assert_eq!(on.len(), 2);
+    assert!(!is_stripe(&on[0].line.style), "the context row");
+    assert_eq!(on[0].line.style.bg, None);
+    assert!(on[0]
+        .line
+        .spans
+        .iter()
+        .all(|s| s.style.fg == Some(palette::READ)));
+    assert!(is_stripe(&on[1].line.style), "the reply's own row");
+    let off = rows(false);
+    assert!(off.iter().all(|r| !is_stripe(&r.line.style)));
+    assert_eq!(off[0].line.spans[0].style.fg, Some(palette::READ));
+}
+
+/// a message that answers nothing wears the stripe on every row, as before.
+#[test]
+fn a_message_that_is_no_reply_is_striped_from_its_first_row() {
+    let rows = layout_message(
+        &msg("hello", true),
+        EmoteSet::none(),
+        EmoteMode::Text,
+        40,
+        &look(true),
+    );
+    assert_eq!(rows.len(), 1);
+    assert!(is_stripe(&rows[0].line.style));
 }
 
 /// the message drawn on a 40x6 screen through the real draw path.

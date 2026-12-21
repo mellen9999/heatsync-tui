@@ -130,7 +130,7 @@ pub(crate) fn strip(buf: &mut Buffer) {
         } else if is_fill(bg) {
             add |= Modifier::BOLD;
         }
-        if fg == crate::palette::READ || fg == crate::palette::READ_ON_STRIPE {
+        if fg == crate::palette::READ {
             add |= Modifier::DIM;
         }
         if matches!(

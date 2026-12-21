@@ -758,9 +758,7 @@ const EXACT_T: Tier = TIERS[2];
 /// console's own colours and with heatsync's. one table, the whole law.
 #[test]
 fn the_mapping_table() {
-    use crate::palette::{
-        FILL_GREEN, FILL_NAVY, FILL_OLIVE, FILL_RED, FILL_TEAL, READ_ON_STRIPE, STRIPE, TWITCH,
-    };
+    use crate::palette::{FILL_GREEN, FILL_NAVY, FILL_OLIVE, FILL_RED, FILL_TEAL, STRIPE, TWITCH};
     // (colour, text slot with the console's colours, text slot with heatsync's)
     let text = [
         (Color::White, 15, 15),
@@ -772,7 +770,6 @@ fn the_mapping_table() {
         (Color::Cyan, 14, 14),
         (TWITCH, 13, 13),
         (READ, 8, 7),
-        (READ_ON_STRIPE, 7, 15),
         (Color::Rgb(255, 0, 0), 9, 9),
         (Color::Rgb(0, 255, 0), 10, 10),
         (Color::Rgb(255, 255, 0), 11, 11),
@@ -979,27 +976,22 @@ fn oranges_are_the_consoles_brown_and_red_in_heatsyncs_palette() {
     assert_eq!(backdrop_of(crate::palette::FILL_RED, VGA_T), 1);
 }
 
-/// the stripe: dim text on it reads as the lighter gray, or white when the palette has no light gray.
+/// the stripe: dim text on it reads with both palettes.
 #[test]
 fn dim_text_on_the_stripe_reads_with_both_palettes() {
     for t in TIERS {
-        let mut buf = Buffer::empty(Rect::new(0, 0, 2, 1));
+        let mut buf = Buffer::empty(Rect::new(0, 0, 1, 1));
         buf.set_style(
-            Rect::new(0, 0, 2, 1),
+            Rect::new(0, 0, 1, 1),
             ratatui::style::Style::new()
                 .bg(Color::Black)
                 .add_modifier(Modifier::SLOW_BLINK),
         );
         buf.content[0].set_symbol("a").set_fg(READ);
-        buf.content[1]
-            .set_symbol("a")
-            .set_fg(crate::palette::READ_ON_STRIPE);
         settle_in(&mut buf, t);
-        for c in &buf.content {
-            let (over, under) = kernel(c);
-            assert_eq!(under, 8, "the stripe");
-            assert!(t.reads(over, under), "{t:?}: {over} on the stripe");
-        }
+        let (over, under) = kernel(&buf.content[0]);
+        assert_eq!(under, 8, "the stripe");
+        assert!(t.reads(over, under), "{t:?}: {over} on the stripe");
     }
 }
 

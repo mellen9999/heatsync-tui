@@ -41,8 +41,7 @@ pub(crate) const VGA: [Px; 16] = [
 
 /// the console with heatsync's own colours in it: the six dim row fills in 1-6 (a fill is a dark
 /// background, and the console has only the eight dark ones), the zebra stripe in 8 (black with blink),
-/// the read gray in 7 and the brand's seven accents in 9-15. 16 slots, 16 colours: the lighter gray of
-/// a reply line on a stripe (`#bcbcbc`) has no slot, so it is white there.
+/// the read gray in 7 and the brand's seven accents in 9-15. 16 slots, 16 colours.
 pub(crate) const EXACT: [Px; 16] = [
     [0x00, 0x00, 0x00],
     px(FILL_RED),

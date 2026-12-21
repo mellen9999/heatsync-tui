@@ -220,3 +220,59 @@ fn every_name_on_the_console_ends_in_a_white_colon() {
         );
     }
 }
+
+/// a reply's context row is off the stripe on the console too: its cells are on slot 0 (black, no
+/// blink), the reply's own row on slot 8 (black + blink, the console's bright background).
+#[test]
+fn on_the_console_a_replys_context_row_is_black_and_its_own_row_is_the_stripe() {
+    use crate::conpaint::{settle_in, Tier};
+    use ratatui::style::{Color, Modifier};
+    let c = console();
+    let mode = EmoteMode::Fb(&c.fb);
+    let mut m = msg("yes");
+    m.reply_to = Some("bob".into());
+    m.extra.stripe = true;
+    let look = Look {
+        zebra: true,
+        ..Look::default()
+    };
+    let rows = layout_message(&m, EmoteSet::none(), mode, COLS, &look);
+    assert_eq!(rows.len(), 2);
+    let mut t = Terminal::new(TestBackend::new(COLS, ROWS)).unwrap();
+    t.draw(|f| {
+        let area = f.area();
+        let mut y = 0;
+        for r in rows {
+            draw_planned(f, mode, area, y, r.line, &r.places, r.h);
+            y += r.h;
+        }
+    })
+    .unwrap();
+    for exact in [false, true] {
+        let mut buf = t.backend().buffer().clone();
+        settle_in(
+            &mut buf,
+            Tier {
+                via_tmux: false,
+                exact,
+            },
+        );
+        for x in 0..COLS {
+            let (ctx, own) = (&buf[(x, 0)], &buf[(x, 1)]);
+            assert!(
+                matches!(ctx.bg, Color::Black | Color::Reset),
+                "{x}: {:?}",
+                ctx.bg
+            );
+            assert!(
+                !ctx.modifier.contains(Modifier::SLOW_BLINK),
+                "context cell {x} is on slot 8"
+            );
+            assert_eq!(own.bg, Color::Black, "{x}");
+            assert!(
+                own.modifier.contains(Modifier::SLOW_BLINK),
+                "own cell {x} is not on slot 8"
+            );
+        }
+    }
+}

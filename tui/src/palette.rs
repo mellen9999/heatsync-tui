@@ -3,8 +3,7 @@
 //! truecolor on a truecolor terminal: `depth::settle` lowers every other frame to the
 //! nearest xterm-256 (the console tier has its own fold in `conpaint`).
 //! non-ansi colors allowed, exactly these and no others (a test pins the list):
-//! the twitch marker, the read-tab gray, the zebra stripe and the lighter gray the reply line
-//! wears on it, and the brand's six dim row fills (olive, purple, navy, green, teal, dim red) —
+//! the twitch marker, the read-tab gray, the zebra stripe, and the brand's six dim row fills (olive, purple, navy, green, teal, dim red) —
 //! solid backgrounds for notification rows, never text colors.
 
 use crate::zebra::STRIPE_PX;
@@ -133,10 +132,8 @@ impl Fill {
     }
 }
 
-/// the zebra stripe behind every other message, and the lighter gray the dim
-/// reply-context line wears on it.
+/// the zebra stripe behind every other message.
 pub const STRIPE: Color = Color::Rgb(STRIPE_PX[0], STRIPE_PX[1], STRIPE_PX[2]);
-pub const READ_ON_STRIPE: Color = Color::Rgb(188, 188, 188);
 
 /// twitch's brand purple — a non-ansi color (see top).
 /// a cheer's amount: one palette colour per tier (core's rungs), the line's own white under 100.
@@ -292,7 +289,6 @@ mod tests {
             (0, 128, 128),   // teal
             (95, 0, 0),      // dim red
             (68, 68, 68),    // zebra stripe
-            (188, 188, 188), // reply line on a stripe
         ];
         for c in [
             READ,
@@ -304,7 +300,6 @@ mod tests {
             FILL_TEAL,
             FILL_RED,
             STRIPE,
-            READ_ON_STRIPE,
         ] {
             let Color::Rgb(r, g, b) = c else {
                 panic!("{c:?}")

@@ -155,18 +155,11 @@ pub(crate) fn is_stripe(s: &Style) -> bool {
         || (s.bg == Some(Color::Black) && s.add_modifier.contains(Modifier::SLOW_BLINK))
 }
 
-/// put a message's rows on the stripe. the dim reply-context row above a reply
-/// lifts to the lighter gray so it still reads.
+/// put a message's rows on the stripe. the dim reply-context row above a reply stays off it, on the
+/// plain background with its normal dim gray: only the message's own rows wear the stripe.
 pub(crate) fn apply(rows: &mut [RowPlan], style: Style, reply: bool) {
-    for (i, r) in rows.iter_mut().enumerate() {
+    for r in rows.iter_mut().skip(usize::from(reply)) {
         r.line.style = style;
-        if reply && i == 0 {
-            for sp in &mut r.line.spans {
-                if sp.style.fg == Some(palette::READ) {
-                    sp.style = sp.style.fg(palette::READ_ON_STRIPE);
-                }
-            }
-        }
     }
 }
 
