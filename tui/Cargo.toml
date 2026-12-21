@@ -1,6 +1,6 @@
 [package]
 name = "heatsync-tui"
-version = "0.20.12"
+version = "0.20.13"
 edition = "2021"
 rust-version = "1.90"
 description = "live multichat in the terminal — twitch, kick + youtube (read-only), real emotes, vim keys"
@@ -45,7 +45,7 @@ pkg-url = "{ repo }/releases/download/v{ version }/{ name }-aarch64-macos"
 
 [dependencies]
 # crates.io rejects a bare `path` dep — the version is what it publishes against.
-heatsync-core = { path = "../core", version = "0.20.12" }
+heatsync-core = { path = "../core", version = "0.20.13" }
 ratatui = "0.30"
 crossterm = "0.29"
 # animated emote decode — pure-Rust, no libwebp/libgif C deps. lean feature set.
@@ -86,4 +86,4 @@ ttf-parser = { version = "0.25", default-features = false, features = ["std", "o
 
 [dev-dependencies]
 # core's copies of the site's vector files, run against this crate's own code (the tests read nothing outside the crate)
-heatsync-core = { path = "../core", version = "0.20.12", features = ["vectors", "test-switches"] }
+heatsync-core = { path = "../core", version = "0.20.13", features = ["vectors", "test-switches"] }

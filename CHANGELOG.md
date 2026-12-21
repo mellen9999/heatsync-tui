@@ -2,6 +2,22 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.13 - 2026-12-20
+
+### chat
+
+- followed people's feed posts (and your own) show inline in chat: [OP] red, [RE] cyan, the thread starter's [OP] magenta. the account's inlineNotifs map (op, mop, re, dm) sets what shows
+- the `o` picker is vi-modal: full vi editing of the name, `i` `a` `I` `A` to type, esc clears then closes
+- the vi message box treats a drawn emote and its overlays as one unit: h l w b e step over it, x s dw take it whole
+- the key row shows `p watch` while the tab is live; the readme intro mentions `p`
+
+### console
+
+- the name marks are a plain white `:`
+- with zebra on, a reply's quote line sits off the stripe
+- emote pictures sit on the real stripe or fill colour, no grey square around them
+- the heatsync flame and a picked heatsync badge draw as pictures, the ascii mark holding the place until built
+
 ## 0.20.12 - 2026-12-20
 
 ### chat
