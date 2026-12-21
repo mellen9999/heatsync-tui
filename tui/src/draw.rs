@@ -77,7 +77,18 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
         let marker = app.set_here().marker(&app.inventory);
-        draw_pick(f, list, p, app.set_here(), mode, &mut budget, &marker);
+        draw_pick(
+            f,
+            list,
+            p,
+            app.set_here(),
+            mode,
+            &mut budget,
+            &Said {
+                mark: &marker,
+                source: &|e| Some(app.set_here().source_of(e, &app.inventory)),
+            },
+        );
     }
     if let (InputMode::Pick, Some(p)) = (app.mode, &app.picker) {
         f.render_widget(Paragraph::new(p.lines(main.width, main.height)), main);
@@ -203,6 +214,12 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     draw_footer(f, footer, app, app.channels.len(), &pics);
 }
 
+/// what a list row says of its emote beside the name: who sees it (a letter) and where it comes from.
+struct Said<'a> {
+    mark: &'a dyn Fn(&heatsync_core::emote::Emote) -> Option<char>,
+    source: &'a dyn Fn(&heatsync_core::emote::Emote) -> Option<String>,
+}
+
 /// the list above the box. the `:` emote list wears each emote's picture (one row tall, like a badge) in
 /// a slot kept blank until it is ready; any other list, a text-only terminal, or a list the picture
 /// budget has no room for, is just its rows.
@@ -213,27 +230,33 @@ fn draw_pick(
     set: &EmoteSet,
     mode: EmoteMode,
     budget: &mut Budget,
-    marker: &dyn Fn(&heatsync_core::emote::Emote) -> Option<char>,
+    said: &Said,
 ) {
     let pic = mode
         .badge_cells()
-        .filter(|_| p.is_colon() && budget.claim(p.window().1));
+        .filter(|_| !p.pic_names().is_empty() && budget.claim(p.window().1));
     // who sees the emote of each row when it is sent here: the letter after its name
     let names = p.emote_names();
     let mark = |i: usize| {
         let name = names.get(i)?;
         let e = p.alt_at(i).or_else(|| set.get(name))?;
-        marker(e)
+        (said.mark)(e)
+    };
+    // where the emote of each row comes from, in core's words
+    let source = |i: usize| {
+        let name = names.get(i)?;
+        let e = p.alt_at(i).or_else(|| set.get(name))?;
+        (said.source)(e)
     };
     f.render_widget(
-        Paragraph::new(p.lines_with(area.width, pic.unwrap_or(0), &mark)),
+        Paragraph::new(p.lines_with(area.width, pic.unwrap_or(0), &mark, &source)),
         area,
     );
     let Some(w) = pic else {
         return;
     };
     let (first, rows) = p.window();
-    for (n, name) in p.colon_names().iter().skip(first).take(rows).enumerate() {
+    for (n, name) in p.pic_names().iter().skip(first).take(rows).enumerate() {
         let Some(e) = p.alt_at(first + n).or_else(|| set.get(name)) else {
             continue;
         };
@@ -1155,7 +1178,13 @@ fn keep_cursor(
     out
 }
 
-fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize, pics: &[crate::boxpics::BoxPic]) {
+pub(crate) fn draw_footer(
+    f: &mut Frame,
+    area: Rect,
+    app: &App,
+    n: usize,
+    pics: &[crate::boxpics::BoxPic],
+) {
     let tag = palette::TAG;
     // Manage mode → rover-style key hints.
     if app.mode == InputMode::Manage {
@@ -1554,6 +1583,17 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize, pics: &[crate::bo
             let room =
                 (area.width as usize).saturating_sub(spans.iter().map(|s| s.content.width()).sum());
             spans.push(Span::styled(crate::picker::clip(&t, room), style));
+        }
+        // where the emote under the cursor comes from, dim at the box's right end: the text wins, the label
+        // goes first when there is no room for both
+        if let Some(word) = crate::boxpics::source_label(app) {
+            let used: usize = spans.iter().map(|s| s.content.width()).sum();
+            let room = (area.width as usize).saturating_sub(used);
+            if room > word.width() + 1 {
+                let gap = room - word.width();
+                spans.push(Span::raw(" ".repeat(gap)));
+                spans.push(Span::styled(word, palette::DIM));
+            }
         }
         // the draft's pictures where their words stand; on the console an emoji is its picture too
         let mode = emote_mode(app);
@@ -1992,7 +2032,10 @@ mod big_draw_tests {
                 &set,
                 mode,
                 &mut budget(mode),
-                &|_| None,
+                &Said {
+                    mark: &|_| None,
+                    source: &|_| None,
+                },
             )
         })
         .unwrap();

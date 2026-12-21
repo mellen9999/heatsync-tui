@@ -16,6 +16,8 @@ use std::sync::Arc;
 #[path = "emote_browse.rs"]
 mod browse;
 pub use browse::{Row, Section, Shelf};
+#[path = "emote_source.rs"]
+pub mod source;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// the viewer's "case-insensitive emotes" setting (the site's `caseInsensitiveEmotes`, off by default): a

@@ -191,9 +191,12 @@ fn the_tab_list_says_who_sees_a_name() {
             .cloned()
             .unwrap_or_default()
     };
-    assert!(row("PogU").trim_end().ends_with("PogU  7"), "{rows:?}");
+    // the letter after the name, and where the emote comes from at the row's right end
+    assert!(row("PogU").contains("PogU  7"), "{rows:?}");
+    assert!(row("PogU").trim_end().ends_with("7tv"), "{rows:?}");
+    assert!(row("PogChamp").contains("PogChamp  B"), "{rows:?}");
     assert!(
-        row("PogChamp").trim_end().ends_with("PogChamp  B"),
+        row("PogChamp").trim_end().ends_with("bttv global"),
         "{rows:?}"
     );
 }

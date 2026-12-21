@@ -28,6 +28,12 @@ pub(crate) struct BoxPic {
     pub(crate) w: u16,
 }
 
+/// the emotes the draft names that the room does not hold (picked from heatsync's search): what is sent with it,
+/// so what the box draws and what the line asks the loader for.
+pub(crate) fn refs(app: &App, text: &str) -> EmoteSet {
+    EmoteSet::from_list(app.picks.sent(text))
+}
+
 /// the pictures the box shows now: every stack of the draft that is built, but the one the cursor is in.
 /// inside tmux they are counted, all or none (the chat keeps what they leave).
 pub(crate) fn pictures(app: &App, mode: EmoteMode, budget: &mut Budget) -> Vec<BoxPic> {
@@ -42,7 +48,7 @@ pub(crate) fn pictures(app: &App, mode: EmoteMode, budget: &mut Budget) -> Vec<B
     let normal = app.line.mode() == edit::Mode::Normal;
     let chars = |bytes: usize| text[..bytes].chars().count();
     let set: &EmoteSet = &app.emotes[app.focus];
-    let pics: Vec<BoxPic> = stack_ranges(&text, set, EmoteSet::none())
+    let pics: Vec<BoxPic> = stack_ranges(&text, set, &refs(app, &text))
         .into_iter()
         .filter_map(|(r, stack)| {
             let key = stack.key();
@@ -136,4 +142,64 @@ pub(crate) fn place(
 #[allow(dead_code)]
 pub(crate) fn width(spans: &[Span]) -> usize {
     spans.iter().map(|s| s.content.width()).sum()
+}
+
+/// the word the cursor is on (the one it is in or just after, as the box edits it): None between words.
+fn cursor_word(app: &App) -> Option<String> {
+    let chars: Vec<char> = app.line.text().chars().collect();
+    let at = app.line.cursor().min(chars.len());
+    // normal mode: the block is on a char; insert: the char before the caret
+    let on = if app.line.mode() == edit::Mode::Normal
+        || at >= chars.len()
+        || chars[at].is_whitespace()
+    {
+        if app.line.mode() == edit::Mode::Normal {
+            at
+        } else {
+            at.checked_sub(1)?
+        }
+    } else {
+        at
+    };
+    let c = *chars.get(on)?;
+    if c.is_whitespace() {
+        return None;
+    }
+    let lo = chars[..on]
+        .iter()
+        .rposition(|c| c.is_whitespace())
+        .map_or(0, |i| i + 1);
+    let hi = chars[on..]
+        .iter()
+        .position(|c| c.is_whitespace())
+        .map_or(chars.len(), |i| on + i);
+    Some(chars[lo..hi].iter().collect())
+}
+
+/// where the emote under the cursor comes from, in the words of core's table (`emote::source`): `None` when
+/// the word under the cursor is no emote (or an emoji: `emoji`).
+pub(crate) fn source_label(app: &App) -> Option<String> {
+    if app.mode != InputMode::Insert || app.channels.is_empty() {
+        return None;
+    }
+    let word = cursor_word(app)?;
+    let set = app.set_here();
+    let named = |w: &str| {
+        set.get(w)
+            .cloned()
+            .or_else(|| app.picks.sent(w).into_iter().next())
+    };
+    // `name0` is the overlay of `name` unless an emote is really named so
+    let emote = named(&word).or_else(|| word.strip_suffix('0').and_then(named));
+    if let Some(e) = emote {
+        return Some(set.source_of(&e, &app.inventory));
+    }
+    let bare = word.strip_suffix('0').unwrap_or(&word);
+    let one_emoji = |w: &str| {
+        matches!(
+            heatsync_core::emoji::pieces(w).collect::<Vec<_>>()[..],
+            [heatsync_core::emoji::Piece::Emoji(_)]
+        )
+    };
+    (one_emoji(&word) || one_emoji(bare)).then(|| heatsync_core::emote::source::EMOJI.to_string())
 }

@@ -91,8 +91,21 @@ fn pick(left: usize) -> (bool, usize) {
     let mut b = budget(mode);
     assert!(b.take(TMUX - left));
     let mut t = Terminal::new(TestBackend::new(30, 1)).unwrap();
-    t.draw(|f| draw_pick(f, f.area(), &p, &set, mode, &mut b, &|_| None))
-        .unwrap();
+    t.draw(|f| {
+        draw_pick(
+            f,
+            f.area(),
+            &p,
+            &set,
+            mode,
+            &mut b,
+            &Said {
+                mark: &|_| None,
+                source: &|_| None,
+            },
+        )
+    })
+    .unwrap();
     let pictured = t.backend().buffer()[(1, 0)].symbol() == "\u{a0}";
     let mut rest = 0;
     while b.claim(1) {
@@ -105,4 +118,63 @@ fn pick(left: usize) -> (bool, usize) {
 fn the_list_shows_its_pictures_only_when_the_cap_has_room() {
     assert_eq!(pick(4), (true, 3), "one row, one picture taken");
     assert_eq!(pick(0), (false, 0), "no room: the names alone");
+}
+
+/// the tab list (not the `:` list) wears its pictures too: someone cycling emotes sees how each looks.
+#[test]
+fn the_tab_list_wears_its_pictures_like_the_colon_list() {
+    let store = tmux_store();
+    let mode = EmoteMode::Term(&store);
+    let set = EmoteSet::from_list([kappa()]);
+    let p = crate::tablist::Pick::open("Ka", 2, 0, |_, _| heatsync_core::complete::Ranked {
+        first: vec!["Kappa".into()],
+        rest: Vec::new(),
+        glyphs: Vec::new(),
+        alts: Vec::new(),
+    })
+    .unwrap();
+    assert!(!p.is_colon());
+    let mut t = Terminal::new(TestBackend::new(30, 1)).unwrap();
+    t.draw(|f| {
+        draw_pick(
+            f,
+            f.area(),
+            &p,
+            &set,
+            mode,
+            &mut budget(mode),
+            &Said {
+                mark: &|_| None,
+                source: &|_| None,
+            },
+        )
+    })
+    .unwrap();
+    assert_eq!(
+        t.backend().buffer()[(1, 0)].symbol(),
+        "\u{a0}",
+        "a picture's cells"
+    );
+}
+
+/// each emote row of the tab list says where it comes from, dim at its right end, when it has room.
+#[test]
+fn a_tab_list_row_carries_its_source_when_it_has_room() {
+    let p = crate::tablist::Pick::open("Ka", 2, 0, |_, _| heatsync_core::complete::Ranked {
+        first: vec!["Kappa".into()],
+        rest: Vec::new(),
+        glyphs: Vec::new(),
+        alts: Vec::new(),
+    })
+    .unwrap();
+    let row = |w: u16| -> String {
+        let said = |_: usize| Some("twitch global".to_string());
+        p.lines_with(w, 0, &|_| None, &said)[0]
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect()
+    };
+    assert_eq!(row(30), " Kappa           twitch global");
+    assert_eq!(row(14), " Kappa", "no room: the name alone");
 }

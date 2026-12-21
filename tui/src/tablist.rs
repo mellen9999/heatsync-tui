@@ -192,12 +192,10 @@ impl Pick {
         }
     }
 
-    /// the emote names of the `:` list, in row order (empty for any other list).
-    pub fn colon_names(&self) -> &[String] {
-        match &self.src {
-            Src::Emotes(c) if self.colon => c.items(),
-            _ => &[],
-        }
+    /// the names of the rows that wear a picture, in row order: every emote list's (the `:` list and the
+    /// tab list), none for commands, links or a menu.
+    pub fn pic_names(&self) -> &[String] {
+        self.emote_names()
     }
 
     /// the index of the first visible row, and how many rows show.
@@ -326,19 +324,24 @@ impl Pick {
     /// the visible rows, the pick reversed; the window follows it.
     #[cfg(test)]
     pub fn lines(&self, w: u16) -> Vec<Line<'static>> {
-        self.lines_with(w, 0, &|_| None)
+        self.lines_with(w, 0, &|_| None, &|_| None)
     }
 
-    /// `lines` (the test helper) with `pic` cells kept blank before each emote name, for its picture. the gap is
+    /// `lines` (the test helper) with `source`, the words for where row `i`'s emote comes from, and `pic` cells kept blank before each emote name, for its picture. the gap is
     /// there picture or no picture, so a row never moves when one lands.
     pub fn lines_with(
         &self,
         w: u16,
         pic: u16,
         mark: &dyn Fn(usize) -> Option<char>,
+        source: &dyn Fn(usize) -> Option<String>,
     ) -> Vec<Line<'static>> {
         let (first, rows) = self.window();
-        let gap = " ".repeat(if self.colon { pic as usize } else { 0 });
+        let gap = " ".repeat(if matches!(self.src, Src::Emotes(_)) {
+            pic as usize
+        } else {
+            0
+        });
         // commands line up in two columns: the usage, then what it does
         let col = match &self.src {
             Src::Cmds { rows, .. } => rows.iter().map(|r| r.1.width()).max().unwrap_or(0).min(34),
@@ -390,7 +393,24 @@ impl Pick {
                     }
                 };
                 let text: String = text.chars().take(w as usize).collect();
-                Line::from(Span::styled(text, st))
+                // where an emote comes from, dim at the row's right end, when the row has room for it
+                let said = source(i).filter(|_| matches!(self.src, Src::Emotes(_)));
+                match said {
+                    Some(word) if text.width() + word.width() + 2 <= w as usize => {
+                        let pad = w as usize - text.width() - word.width();
+                        let fill = if i == self.sel {
+                            st
+                        } else {
+                            ratatui::style::Style::default()
+                        };
+                        Line::from(vec![
+                            Span::styled(text, st),
+                            Span::styled(" ".repeat(pad), fill),
+                            Span::styled(word, palette::DIM),
+                        ])
+                    }
+                    _ => Line::from(Span::styled(text, st)),
+                }
             })
             .collect()
     }

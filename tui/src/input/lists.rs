@@ -211,6 +211,10 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
             Some(&app.found.season.vars),
         )
     });
+    if let Some(p) = app.tab_pick.take() {
+        request_list_pics(app, &p);
+        app.tab_pick = Some(p);
+    }
     // the season's own pictures of the names it offers (holiday emotes first)
     let listed = app
         .tab_pick
@@ -332,7 +336,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
         });
     match found {
         Some(p) if text != before || !open => {
-            request_colon_pics(app, &p);
+            request_list_pics(app, &p);
             app.tab_pick = Some(p)
         }
         Some(_) => {}
@@ -341,9 +345,9 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
     }
 }
 
-/// ask the image loader for the pictures a fresh `:` list wears (a picture in a row is one badge-sized image).
-fn request_colon_pics(app: &mut App, p: &crate::tablist::Pick) {
-    for (i, name) in p.colon_names().iter().enumerate() {
+/// ask the image loader for the pictures a fresh emote list wears (the `:` list and the tab list) (a picture in a row is one badge-sized image).
+pub(super) fn request_list_pics(app: &mut App, p: &crate::tablist::Pick) {
+    for (i, name) in p.pic_names().iter().enumerate() {
         let Some(e) = p.alt_at(i).or_else(|| app.set_here().get(name)) else {
             continue;
         };
