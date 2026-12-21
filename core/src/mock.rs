@@ -167,7 +167,8 @@ pub fn emotes() -> Vec<crate::emote::Emote> {
         .collect()
 }
 
-/// the test scene's set: the demo's, and palette squares, a 3:1 wide one and one with two frames.
+/// the test scene's set: the demo's, and palette squares, a 3:1 wide one, one with two frames and a 3:1
+/// zero-width overlay (`MockBand`, a frame with the middle left clear) to stack on a narrow base.
 pub fn scene_emotes() -> Vec<crate::emote::Emote> {
     let mut all = emotes();
     all.extend(
@@ -180,6 +181,10 @@ pub fn scene_emotes() -> Vec<crate::emote::Emote> {
         .into_iter()
         .map(|(name, url, animated)| emote(name, url, animated, "mock")),
     );
+    all.push(crate::emote::Emote {
+        zero_width: true,
+        ..emote("MockBand", "mock:band", false, "mock")
+    });
     all
 }
 

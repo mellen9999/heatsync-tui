@@ -1,6 +1,6 @@
 //! the pictures of a `--mock` run, made here so a run with no network still shows emote rows: the demo's
 //! own art by name (`mock:hsFire`, see `mockart`), and for the test scene `mock:sq:<0-6>` (a palette
-//! square), `mock:wide` (3:1) and `mock:spin` (two frames). a url the live feed hands out is never
+//! square), `mock:wide` (3:1), `mock:band` (3:1, a frame round a clear middle) and `mock:spin` (two frames). a url the live feed hands out is never
 //! `mock:`, so nothing outside `--mock` reaches this.
 
 use image::codecs::gif::GifEncoder;
@@ -25,6 +25,16 @@ fn block(w: u32, h: u32, ink: [u8; 3]) -> RgbaImage {
         let on = x < edge || y < edge || x >= w - edge || y >= h - edge;
         let c = if on { [255, 255, 255] } else { ink };
         Rgba([c[0], c[1], c[2], 255])
+    })
+}
+
+/// a frame round a see-through middle: laid over a narrow picture, it shows how wide the stack is and
+/// that the base under it sits in the centre.
+fn band(w: u32, h: u32, ink: [u8; 3]) -> RgbaImage {
+    let edge = (h / 4).max(1);
+    RgbaImage::from_fn(w, h, |x, y| {
+        let on = x < edge || y < edge || x >= w - edge || y >= h - edge;
+        Rgba([ink[0], ink[1], ink[2], if on { 255 } else { 0 }])
     })
 }
 
@@ -57,6 +67,7 @@ pub(crate) fn bytes(url: &str) -> Option<Vec<u8>> {
     let img = match what.split_once(':') {
         Some(("sq", n)) => block(64, 64, INKS[n.parse::<usize>().ok()? % INKS.len()]),
         None if what == "wide" => block(192, 64, INKS[5]),
+        None if what == "band" => band(192, 64, INKS[2]),
         _ => return None,
     };
     img.write_to(&mut out, ImageFormat::Png).ok()?;
@@ -75,6 +86,13 @@ mod tests {
         assert_eq!(d.frames.len(), 1);
         let d = decode(&bytes("mock:wide").unwrap()).unwrap();
         assert_eq!(d.frames[0].img.dimensions(), (192, 64));
+        let d = decode(&bytes("mock:band").unwrap()).unwrap();
+        assert_eq!(d.frames[0].img.dimensions(), (192, 64));
+        assert_eq!(
+            d.frames[0].img.get_pixel(96, 32)[3],
+            0,
+            "the middle is clear"
+        );
         let d = decode(&bytes("mock:spin").unwrap()).unwrap();
         assert_eq!(d.frames.len(), 2);
     }

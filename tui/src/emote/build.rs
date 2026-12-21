@@ -168,8 +168,16 @@ fn composite_fetched(fetched: Vec<(Layer, Vec<u8>)>) -> Option<Vec<(RgbaImage, u
     if layers.is_empty() {
         return None;
     }
-    // canvas = base (first layer) native size; overlays resize onto it.
-    let (tw, th) = layers[0].frames.first()?.img.dimensions();
+    // canvas = the base's height and the WIDEST layer's width: every layer is scaled to the base's
+    // height at its own proportions and centred, so a wide overlay is whole over a narrow base and a
+    // narrow overlay sits in the middle of a wide one. the cells the line reserves follow this width.
+    let (_, th) = layers[0].frames.first()?.img.dimensions();
+    let th = th.max(1);
+    let mut wide = Vec::with_capacity(layers.len());
+    for layer in &layers {
+        wide.push(width_at(layer.frames.first()?.img.dimensions(), th));
+    }
+    let tw = wide.iter().copied().max().unwrap_or(1);
     let single = layers.len() == 1;
     let driver = layers
         .iter()
@@ -184,14 +192,9 @@ fn composite_fetched(fetched: Vec<(Layer, Vec<u8>)>) -> Option<Vec<(RgbaImage, u
                 .clone()
         } else {
             let mut c = RgbaImage::new(tw, th);
-            for layer in &layers {
+            for (layer, w) in layers.iter().zip(&wide) {
                 let f = &layer.frames[sample_frame(&layer.frames, t)];
-                if f.img.dimensions() == (tw, th) {
-                    alpha_over(&mut c, &f.img);
-                } else {
-                    let r = image::imageops::resize(&f.img, tw, th, FilterType::Lanczos3);
-                    alpha_over(&mut c, &r);
-                }
+                alpha_over(&mut c, &centred(&f.img, *w, tw, th));
             }
             c
         };
@@ -203,6 +206,33 @@ fn composite_fetched(fetched: Vec<(Layer, Vec<u8>)>) -> Option<Vec<(RgbaImage, u
     } else {
         Some(out)
     }
+}
+
+/// how wide a `(w, h)` picture is once scaled to height `th` at its own proportions.
+fn width_at((w, h): (u32, u32), th: u32) -> u32 {
+    if h == th {
+        return w.max(1);
+    }
+    let w = (u64::from(w) * u64::from(th) + u64::from(h) / 2) / u64::from(h.max(1));
+    // a sliver of a picture would make a canvas wider than any row
+    w.clamp(1, u64::from(th) * 16) as u32
+}
+
+/// `img` scaled to height `th` (`w` wide), centred on a clear `tw`x`th` canvas.
+fn centred(img: &RgbaImage, w: u32, tw: u32, th: u32) -> RgbaImage {
+    let scaled;
+    let img = if img.dimensions() == (w, th) {
+        img
+    } else {
+        scaled = image::imageops::resize(img, w, th, FilterType::Lanczos3);
+        &scaled
+    };
+    if w == tw {
+        return img.clone();
+    }
+    let mut c = RgbaImage::new(tw, th);
+    image::imageops::replace(&mut c, img, i64::from((tw - w) / 2), 0);
+    c
 }
 
 /// scale every frame to exactly its `rows`-tall cell block, share one palette
@@ -324,6 +354,82 @@ mod tests {
             *img.get_pixel(28, 16),
             Rgba([0, 0, 255, 255]),
             "the overlay is on top"
+        );
+    }
+
+    /// the stack's footprint is its WIDEST picture: a wide overlay on a narrow base keeps its own width
+    /// (it was cut to the base's), and the base sits centred under it.
+    #[test]
+    fn a_wide_overlay_keeps_its_width_and_the_narrow_base_is_centred_under_it() {
+        let base = RgbaImage::from_pixel(32, 32, Rgba([255, 0, 0, 255]));
+        // 96 wide: solid blue at both ends, clear between
+        let over = RgbaImage::from_fn(96, 32, |x, _| {
+            if !(16..80).contains(&x) {
+                Rgba([0, 0, 255, 255])
+            } else {
+                Rgba([0, 0, 0, 0])
+            }
+        });
+        let layers = heatsync_core::emote::split_key("u/Kappa\nu/band0");
+        let frames = composite_fetched(layers.into_iter().zip([png(&base), png(&over)]).collect())
+            .expect("a stack composites");
+        let img = &frames[0].0;
+        assert_eq!(
+            img.dimensions(),
+            (96, 32),
+            "the widest picture sets the width"
+        );
+        assert_eq!(
+            *img.get_pixel(4, 16),
+            Rgba([0, 0, 255, 255]),
+            "the overlay is whole"
+        );
+        assert_eq!(
+            *img.get_pixel(92, 16),
+            Rgba([0, 0, 255, 255]),
+            "the overlay is whole"
+        );
+        assert_eq!(
+            *img.get_pixel(48, 16),
+            Rgba([255, 0, 0, 255]),
+            "the base is centred"
+        );
+        assert_eq!(
+            *img.get_pixel(20, 16),
+            Rgba([0, 0, 0, 0]),
+            "nothing left of the base"
+        );
+        assert_eq!(
+            *img.get_pixel(76, 16),
+            Rgba([0, 0, 0, 0]),
+            "nothing right of the base"
+        );
+    }
+
+    /// and the other way round: a narrow overlay is centred on a wide base, at its own proportions.
+    #[test]
+    fn a_narrow_overlay_is_centred_on_a_wide_base() {
+        let base = RgbaImage::from_pixel(96, 32, Rgba([255, 0, 0, 255]));
+        let over = RgbaImage::from_pixel(32, 32, Rgba([0, 0, 255, 255]));
+        let layers = heatsync_core::emote::split_key("u/Wide\nu/dot0");
+        let frames = composite_fetched(layers.into_iter().zip([png(&base), png(&over)]).collect())
+            .expect("a stack composites");
+        let img = &frames[0].0;
+        assert_eq!(img.dimensions(), (96, 32));
+        assert_eq!(
+            *img.get_pixel(4, 16),
+            Rgba([255, 0, 0, 255]),
+            "the base shows at the sides"
+        );
+        assert_eq!(
+            *img.get_pixel(48, 16),
+            Rgba([0, 0, 255, 255]),
+            "the overlay is in the middle"
+        );
+        assert_eq!(
+            *img.get_pixel(20, 16),
+            Rgba([255, 0, 0, 255]),
+            "not stretched across the base"
         );
     }
 }
