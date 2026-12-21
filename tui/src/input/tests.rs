@@ -1515,6 +1515,23 @@ mod send_tests {
     }
 
     #[test]
+    fn tab_picks_the_highlighted_row_of_the_open_colon_list_like_enter() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        keys(&mut a, "gg :skull");
+        assert!(a.tab_pick.as_ref().is_some_and(|p| p.is_colon()));
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert!(a.tab_pick.is_none(), "the list is spent");
+        assert_eq!(a.line.text(), "gg \u{1F480} ", "the glyph, not the name");
+        // the arrows still move the highlight, and tab then takes that row
+        typed(&mut a, "");
+        keys(&mut a, ":po");
+        press(&mut a, KeyCode::Down, KeyModifiers::NONE);
+        let want = rows(&a)[1].trim().to_string();
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert!(a.line.text().starts_with(&want), "{:?}", a.line.text());
+    }
+
+    #[test]
     fn tab_on_a_colon_word_walks_the_emotes_then_the_emoji_and_a_bare_word_gets_none() {
         let (mut a, _saved, _rx) = pog_app(0);
         // the room's emote of that name comes before the emoji: typing it sends the emote

@@ -294,9 +294,10 @@ pub(super) fn list_key(app: &mut App, code: KeyCode) -> bool {
         app.tab_pick = None;
         return false;
     }
-    // tab on the one command left picks it: there is nowhere else for tab to go
+    // tab on the one command left picks it: there is nowhere else for tab to go; on the `:` list
+    // (it follows the box, no tab opened it) tab takes the highlighted row, as enter does
     let code = match code {
-        KeyCode::Tab if p.single() && p.is_cmds() => KeyCode::Enter,
+        KeyCode::Tab if p.single() && p.is_cmds() || p.is_colon() => KeyCode::Enter,
         c => c,
     };
     match code {
