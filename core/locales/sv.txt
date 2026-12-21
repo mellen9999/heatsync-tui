@@ -1289,10 +1289,10 @@ keys.marks=märket efter ett namn · {first} = deras första rad sedan du öppna
 tmux.focus_hint=tmux säger inte till heatsync när du lämnar det här fönstret, så frånvaroklockan är tyst · lägg till `set -g focus-events on` i ~/.tmux.conf
 tmux.palette_hint=tmux håller tillbaka konsolens exakta färger · lägg till `set -g allow-passthrough on` i ~/.tmux.conf (tills dess syns konsolens egna färger)
 keys.feed=feed-fliken är inlägg från alla på heatsync · skriv för att posta, ingen inloggning behövs · /feed hot|new|following|mine|#tag byter vy
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=titta på den här flikens livesändning: ett fönster, en tmux-ruta eller hela skärmen på en bar tty
-keys.watch=titta på den här flikens livesändning (q stoppar den)
+slash.d_watch=titta på den här flikens livesändning: på linux-konsolen spelas den här i färg, på ett skrivbord i ett mpv-fönster
+keys.watch=titta på den här flikens livesändning (p eller esc stoppar den på konsolen)
 slash.watch_needs_tab=/watch behöver en kanalflik
 slash.watch_needs_player=för att titta, installera mpv och yt-dlp
-input.status_watch_pane=spelar i en ny ruta · q där stoppar den
 input.watch_failed=kunde inte spela upp: är kanalen live? · mpv och yt-dlp måste vara uppdaterade
+input.status_watch_nodesktop=video kräver ett skrivbord eller linux-konsolen · chatten stannar här
+input.status_video_on=video på · p eller esc stoppar den

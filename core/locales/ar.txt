@@ -1289,10 +1289,10 @@ keys.marks=العلامة بعد الاسم · {first} = أول سطر لهم م
 tmux.focus_hint=tmux لا يخبر heatsync عندما تغادر هذه النافذة، فيبقى جرس الغياب صامتًا · أضف `set -g focus-events on` إلى ~/.tmux.conf
 tmux.palette_hint=tmux يحجب ألوان الشاشة النصية الدقيقة · أضف `set -g allow-passthrough on` إلى ~/.tmux.conf (حتى ذلك الحين تظهر ألوان الشاشة الأصلية)
 keys.feed=تبويب feed فيه منشورات الجميع على heatsync · اكتب لتنشر، دون حاجة إلى تسجيل دخول · /feed hot|new|following|mine|#tag يغيّر العرض
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=شاهد البث المباشر لهذا التبويب: نافذة أو لوحة tmux أو الشاشة كلها على tty عاري
-keys.watch=شاهد البث المباشر لهذا التبويب (q يوقفه)
+slash.d_watch=شاهد البث المباشر لهذا التبويب: على كونسول لينكس يُعرض هنا بالألوان، وعلى سطح المكتب في نافذة mpv
+keys.watch=شاهد البث المباشر لهذا التبويب (p أو esc يوقفه على الكونسول)
 slash.watch_needs_tab=/watch يحتاج تبويب قناة
 slash.watch_needs_player=للمشاهدة، ثبّت mpv و yt-dlp
-input.status_watch_pane=يعمل في لوحة جديدة · q هناك يوقفه
 input.watch_failed=تعذّر التشغيل: هل القناة مباشرة؟ · يجب تحديث mpv و yt-dlp
+input.status_watch_nodesktop=الفيديو يحتاج سطح مكتب أو كونسول لينكس · الدردشة تبقى هنا
+input.status_video_on=الفيديو يعمل · p أو esc يوقفه

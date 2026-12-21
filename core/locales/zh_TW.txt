@@ -1289,10 +1289,10 @@ keys.marks=名字後面的標記 · {first} = 開啟應用後他們的第一行 
 tmux.focus_hint=tmux 不會告訴 heatsync 你離開了這個視窗，所以離開提醒鈴不會響 · 把 `set -g focus-events on` 加到 ~/.tmux.conf
 tmux.palette_hint=tmux 擋住了主控台的精確顏色 · 在 ~/.tmux.conf 加上 `set -g allow-passthrough on`(在那之前顯示主控台原本的顏色)
 keys.feed=feed 分頁是 heatsync 上所有人的貼文 · 輸入即可發文，無需登入 · /feed hot|new|following|mine|#tag 切換檢視
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=觀看這個分頁的直播: 視窗、tmux 窗格,或在純 tty 上佔滿整個螢幕
-keys.watch=觀看這個分頁的直播 (按 q 停止)
+slash.d_watch=觀看此分頁的直播: 在 linux 主控台上就在這裡彩色播放, 在桌面上則用 mpv 視窗
+keys.watch=觀看此分頁的直播 (在主控台按 p 或 esc 停止)
 slash.watch_needs_tab=/watch 需要一個頻道分頁
 slash.watch_needs_player=要觀看,請先安裝 mpv 和 yt-dlp
-input.status_watch_pane=正在新窗格中播放 · 在那裡按 q 停止
 input.watch_failed=無法播放: 頻道在直播嗎? · mpv 和 yt-dlp 需要是最新版
+input.status_watch_nodesktop=影片需要桌面或 linux 主控台 · 聊天留在這裡
+input.status_video_on=影片播放中 · 按 p 或 esc 停止

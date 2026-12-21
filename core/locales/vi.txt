@@ -1289,10 +1289,10 @@ keys.marks=dấu sau một cái tên · {first} = dòng đầu tiên của họ 
 tmux.focus_hint=tmux không báo cho heatsync khi bạn rời cửa sổ này, nên chuông khi vắng mặt im lặng · thêm `set -g focus-events on` vào ~/.tmux.conf
 tmux.palette_hint=tmux đang giữ lại màu chính xác của console · thêm `set -g allow-passthrough on` vào ~/.tmux.conf (đến lúc đó hiện màu gốc của console)
 keys.feed=tab feed là bài đăng của mọi người trên heatsync · gõ để đăng, không cần đăng nhập · /feed hot|new|following|mine|#tag đổi chế độ xem
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=xem luồng trực tiếp của tab này: một cửa sổ, một ô tmux, hoặc cả màn hình trên tty trần
-keys.watch=xem luồng trực tiếp của tab này (q để dừng)
+slash.d_watch=xem phát trực tiếp của tab này: trên console linux nó chạy ngay đây có màu, trên desktop thì trong cửa sổ mpv
+keys.watch=xem phát trực tiếp của tab này (p hoặc esc dừng nó trên console)
 slash.watch_needs_tab=/watch cần một tab kênh
 slash.watch_needs_player=để xem, hãy cài mpv và yt-dlp
-input.status_watch_pane=đang phát trong ô mới · nhấn q ở đó để dừng
 input.watch_failed=không phát được: kênh có đang phát trực tiếp không? · mpv và yt-dlp cần được cập nhật
+input.status_watch_nodesktop=video cần desktop hoặc console linux · chat ở lại đây
+input.status_video_on=video đang chạy · p hoặc esc để dừng

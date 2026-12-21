@@ -136,6 +136,12 @@ pub(crate) fn session_ok() -> bool {
     )
 }
 
+/// the tests have no desktop.
+#[cfg(test)]
+pub(crate) fn session_ok() -> bool {
+    false
+}
+
 #[cfg(test)]
 thread_local! {
     static OPENED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };

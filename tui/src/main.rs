@@ -60,6 +60,8 @@ mod emotesync;
 mod eventhide;
 #[cfg(all(test, target_os = "linux"))]
 mod fbemoji_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod fbvideo_tests;
 mod feed;
 mod feedact;
 mod feedview;
@@ -122,7 +124,6 @@ mod pin;
 mod plate;
 mod platlogin;
 mod player;
-mod playplan;
 #[cfg(test)]
 mod postmarks_tests;
 mod prednet;
@@ -1255,6 +1256,11 @@ fn run(
             }
             dirty |= t.redraw;
         }
+        // a console video whose stream is over (or never opened) is gone: the rows are the chat's again
+        if app.fb.as_ref().is_some_and(|fb| fb.video_ended()) {
+            app.status = Some(tr("input.watch_failed").into());
+            dirty = true;
+        }
         let loaded = pump_loads(&mut app);
         // composer preview: load images for emotes in the draft as it's typed
         // (idempotent per key — a cached emote costs a hash lookup).
@@ -1415,10 +1421,8 @@ fn run(
         if stopped {
             suspend::now(app.mouse);
         }
-        // a video that has the whole screen (`/watch` on a bare tty): the chat is away until it ends
-        let played = player::run_screen_job(app.mouse, &app.open_tx);
         // and ctrl-l: nothing on the screen is trusted, every cell and picture is written again
-        if intr::redraw_asked() || stopped || played {
+        if intr::redraw_asked() || stopped {
             terminal.clear()?;
             terminal.backend_mut().forget_cursor();
             if let Some(store) = &app.store {

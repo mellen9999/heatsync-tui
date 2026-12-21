@@ -1289,10 +1289,10 @@ keys.marks=semnul de după un nume · {first} = prima lor linie de când ai desc
 tmux.focus_hint=tmux nu îi spune lui heatsync când părăsești această fereastră, așa că clopoțelul de absență tace · adaugă `set -g focus-events on` în ~/.tmux.conf
 tmux.palette_hint=tmux reține culorile exacte ale consolei · adaugă `set -g allow-passthrough on` în ~/.tmux.conf (până atunci se văd culorile consolei)
 keys.feed=fila feed are postările tuturor pe heatsync · scrie ca să postezi, fără autentificare · /feed hot|new|following|mine|#tag schimbă vederea
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=urmărește transmisiunea live a acestui tab: o fereastră, un panou tmux sau tot ecranul pe un tty simplu
-keys.watch=urmărește transmisiunea live a acestui tab (q o oprește)
+slash.d_watch=urmărește transmisiunea live a acestui tab: pe consola linux rulează aici în culori, pe desktop într-o fereastră mpv
+keys.watch=urmărește transmisiunea live a acestui tab (p sau esc o oprește pe consolă)
 slash.watch_needs_tab=/watch are nevoie de un tab de canal
 slash.watch_needs_player=ca să urmărești, instalează mpv și yt-dlp
-input.status_watch_pane=rulează într-un panou nou · q acolo îl oprește
 input.watch_failed=nu s-a putut reda: canalul e live? · mpv și yt-dlp trebuie să fie la zi
+input.status_watch_nodesktop=videoul are nevoie de un desktop sau de consola linux · chatul rămâne aici
+input.status_video_on=video pornit · p sau esc îl oprește

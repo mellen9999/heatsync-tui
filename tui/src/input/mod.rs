@@ -575,6 +575,8 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
         }
         KeyCode::Esc => {
             app.status = None;
+            // a video on the console stops, and its rows go back to the chat
+            watch::stop(app);
             if app.search.on.is_some() {
                 crate::searchkeys::close(app);
             }

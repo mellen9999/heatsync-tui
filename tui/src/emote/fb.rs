@@ -42,6 +42,19 @@ pub enum Slot {
     Missing,
 }
 
+/// why a video did not start (off linux nothing does, the console tier is not there).
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub enum VideoErr {
+    /// libmpv is not installed.
+    NoLib,
+    /// the player would not start.
+    Failed,
+}
+
+/// the placement key of the one video rectangle (an emote's key is a url, so this never collides).
+pub const VIDEO_KEY: &str = "video:";
+
 /// what the loop must do before this frame's draw.
 #[derive(Default, Debug, PartialEq)]
 pub struct Tick {
@@ -156,6 +169,53 @@ impl FbEmotes {
         None
     }
 
+    /// play `url` (a live page) as a picture at the top of the chat. what is missing says so: no
+    /// libmpv, or a player that would not start. a video already playing is replaced.
+    pub fn video_open(&self, _url: &str) -> Result<(), VideoErr> {
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.video_open(_url)
+        }
+        #[cfg(not(target_os = "linux"))]
+        Err(VideoErr::NoLib)
+    }
+
+    /// stop the video: its rows go back to the chat at the next draw.
+    pub fn video_stop(&self) {
+        #[cfg(target_os = "linux")]
+        self.inner.video_stop();
+    }
+
+    pub fn video_on(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.video_on()
+        }
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
+    /// the rectangle in cells the video takes of a chat area `cols` x `rows`, or None while nothing
+    /// plays or the pane is too small (then the picture waits).
+    pub fn video_rect(&self, _cols: u16, _rows: u16) -> Option<(u16, u16)> {
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.video_rect(_cols, _rows)
+        }
+        #[cfg(not(target_os = "linux"))]
+        None
+    }
+
+    /// true once when the stream is over (or never opened): the video is gone, say so.
+    pub fn video_ended(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.video_ended()
+        }
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
     /// once per loop turn, before the draw: re-ask whether the console is
     /// showing us (on a short ttl), and say what the draw must do about it.
     pub fn tick(&self) -> Tick {
@@ -267,6 +327,21 @@ impl FbEmotes {
     pub fn test_cached(&self) -> usize {
         self.inner.test_cached()
     }
+
+    /// a video that plays from `src`, with no player.
+    pub fn test_video(&self, src: Box<dyn super::fbvideo::Source>) {
+        self.inner.test_video(src);
+    }
+
+    /// the number of the picture last painted (0: none yet).
+    pub fn test_seq(&self) -> u64 {
+        self.inner.test_seq()
+    }
+
+    /// whether the pretend console shows us (it always did; this lets a test look away).
+    pub fn test_shown(&self, shown: bool) {
+        self.inner.test_shown(shown);
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -280,7 +355,7 @@ mod linux {
 
     use ratatui::buffer::Buffer;
 
-    use super::{Placement, Slot, Tick};
+    use super::{Placement, Slot, Tick, VideoErr, VIDEO_KEY};
     use crate::emote::fbcells::claim;
     use crate::emote::fbdev::{Dev, Framebuffer};
     use crate::emote::fbemoji::Ledger;
@@ -289,6 +364,7 @@ mod linux {
     use crate::emote::fbpack::Format;
     use crate::emote::fbpaint::{Item, Painter};
     use crate::emote::fbstage::{Edge, Stage};
+    use crate::emote::fbvideo::{self, Source, Video};
     use crate::emote::fbvis::Host;
     use crate::emote::render::{width_cells, width_cells_in, BADGE_H, BIG_H};
     use crate::emote::retry::Failed;
@@ -336,6 +412,12 @@ mod linux {
         /// ms until the soonest flip among animations painted last — what the
         /// event loop sleeps on. off-screen animations schedule nothing.
         next_flip: Cell<u64>,
+        fmt: Format,
+        /// the stream playing at the top of the chat, if any.
+        video: RefCell<Option<Video>>,
+        /// a test's say on whether the console shows us (None: ask the host).
+        #[cfg(test)]
+        look: Cell<Option<bool>>,
     }
 
     impl Inner {
@@ -397,7 +479,7 @@ mod linux {
                 ask_now: Cell::new(true),
                 tty: RefCell::new(None),
                 stage: RefCell::new(Stage::default()),
-                painter: RefCell::new(Painter::new(dev, fmt, meter)),
+                painter: RefCell::new(Painter::new(dev, fmt.clone(), meter)),
                 sealed: RefCell::new(Vec::new()),
                 cell_w,
                 cell_h,
@@ -411,6 +493,10 @@ mod linux {
                 big_square_w: width_cells_in(1.0, cw, ch, BIG_H),
                 badge_w: width_cells_in(1.0, cw, ch, BADGE_H),
                 next_flip: Cell::new(u64::MAX),
+                fmt,
+                video: RefCell::new(None),
+                #[cfg(test)]
+                look: Cell::new(None),
             }
         }
 
@@ -565,7 +651,71 @@ mod linux {
         }
 
         pub fn next_flip_in(&self) -> Option<Duration> {
-            self.stage.borrow().flip_in(self.next_flip.get())
+            let flip = self.stage.borrow().flip_in(self.next_flip.get());
+            let video = self.video.borrow().as_ref().and_then(Video::wake);
+            match (flip, video) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            }
+        }
+
+        /// start `url` playing; whatever played before stops.
+        pub fn video_open(&self, url: &str) -> Result<(), VideoErr> {
+            if !crate::emote::fbmpv::available() {
+                return Err(VideoErr::NoLib);
+            }
+            let src = crate::emote::fbmpv::open(url, &self.fmt, "").ok_or(VideoErr::Failed)?;
+            self.video_start(Box::new(src));
+            Ok(())
+        }
+
+        fn video_start(&self, src: Box<dyn Source>) {
+            let shown = self.stage.borrow().visible;
+            *self.video.borrow_mut() = Some(Video::new(src, shown));
+            self.stage.borrow_mut().force_repaint();
+        }
+
+        #[cfg(test)]
+        pub fn test_video(&self, src: Box<dyn Source>) {
+            self.video_start(src);
+        }
+
+        #[cfg(test)]
+        pub fn test_seq(&self) -> u64 {
+            self.video.borrow().as_ref().map_or(0, Video::seq)
+        }
+
+        #[cfg(test)]
+        pub fn test_shown(&self, shown: bool) {
+            self.look.set(Some(shown));
+            self.ask_now.set(true);
+        }
+
+        pub fn video_stop(&self) {
+            // dropping the source ends the player; the rectangle's cells fall back to the chat
+            if self.video.borrow_mut().take().is_some() {
+                self.stage.borrow_mut().force_repaint();
+            }
+        }
+
+        pub fn video_on(&self) -> bool {
+            self.video.borrow().is_some()
+        }
+
+        pub fn video_rect(&self, cols: u16, rows: u16) -> Option<(u16, u16)> {
+            let mut v = self.video.borrow_mut();
+            let v = v.as_mut()?;
+            let r = fbvideo::rect(cols, rows, self.cell_w, self.cell_h);
+            v.set_rect(r, self.cell_w, self.cell_h);
+            r
+        }
+
+        pub fn video_ended(&self) -> bool {
+            let over = self.video.borrow_mut().as_mut().is_some_and(Video::ended);
+            if over {
+                self.video_stop();
+            }
+            over
         }
 
         pub fn ask(&self) {
@@ -583,6 +733,8 @@ mod linux {
                 // a failed question is "not visible": painting blind is the bug
                 let reading = self.host.read();
                 let seen = reading.as_ref().is_some_and(|r| r.visible);
+                #[cfg(test)]
+                let seen = self.look.get().unwrap_or(seen);
                 let in_mode = reading.as_ref().is_some_and(|r| r.in_mode);
                 if let Some(r) = reading {
                     if seen {
@@ -619,12 +771,23 @@ mod linux {
                     Edge::Same => {}
                 }
             }
+            // the picture and its sound run only while the console shows this pane
+            if let Some(v) = self.video.borrow_mut().as_mut() {
+                v.set_shown(st.visible);
+            }
             t
         }
 
         /// at layout time: will this placement really be painted this frame?
         pub fn admit(&self, url: &str) -> bool {
-            let ready = matches!(self.cache.borrow().get(url), Some(Entry::Ready(_)));
+            let ready = if url == VIDEO_KEY {
+                self.video
+                    .borrow_mut()
+                    .as_mut()
+                    .is_some_and(|v| v.frame().is_some())
+            } else {
+                matches!(self.cache.borrow().get(url), Some(Entry::Ready(_)))
+            };
             self.stage.borrow_mut().admit(ready)
         }
 
@@ -650,9 +813,29 @@ mod linux {
             let (ox, oy) = self.origin.get();
             let (cw, ch) = (self.cell_w as usize, self.cell_h as usize);
             let cache = self.cache.borrow();
+            let shot = sealed
+                .iter()
+                .any(|s| s.url == VIDEO_KEY)
+                .then(|| self.video.borrow_mut().as_mut().and_then(Video::frame))
+                .flatten();
             let mut items = Vec::with_capacity(sealed.len());
             let mut soonest = u64::MAX;
             for s in &sealed {
+                if s.url == VIDEO_KEY {
+                    // the newest picture: a new one has a new idx, so the painter writes it
+                    if let Some(shot) = &shot {
+                        items.push(Item {
+                            x: (s.col as usize + ox as usize) * cw,
+                            y: (s.row as usize + oy as usize) * ch,
+                            w: s.w as usize * cw,
+                            h: s.h as usize * ch,
+                            url: &s.url,
+                            idx: shot.seq as usize,
+                            frame: &shot.pic,
+                        });
+                    }
+                    continue;
+                }
                 let Some(Entry::Ready(a)) = cache.get(&s.url) else {
                     continue;
                 };

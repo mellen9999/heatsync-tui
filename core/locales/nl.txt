@@ -1289,10 +1289,10 @@ keys.marks=het teken na een naam · {first} = hun eerste regel sinds je de app o
 tmux.focus_hint=tmux vertelt heatsync niet dat je dit venster verlaat, dus de afwezigheidsbel blijft stil · zet `set -g focus-events on` in ~/.tmux.conf
 tmux.palette_hint=tmux houdt de exacte consolekleuren tegen · voeg `set -g allow-passthrough on` toe aan ~/.tmux.conf (tot dan zie je de eigen kleuren van de console)
 keys.feed=het feed-tabblad toont berichten van iedereen op heatsync · typ om te posten, geen login nodig · /feed hot|new|following|mine|#tag wisselt de weergave
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=kijk naar de livestream van dit tabblad: een venster, een tmux-paneel of het hele scherm op een kale tty
-keys.watch=kijk naar de livestream van dit tabblad (q stopt hem)
+slash.d_watch=kijk naar de livestream van dit tabblad: op de linux-console speelt hij hier in kleur, op een desktop in een mpv-venster
+keys.watch=kijk naar de livestream van dit tabblad (p of esc stopt hem op de console)
 slash.watch_needs_tab=/watch heeft een kanaaltabblad nodig
 slash.watch_needs_player=om te kijken, installeer mpv en yt-dlp
-input.status_watch_pane=speelt in een nieuw paneel · q daar stopt het
 input.watch_failed=afspelen lukte niet: is het kanaal live? · mpv en yt-dlp moeten up-to-date zijn
+input.status_watch_nodesktop=video heeft een desktop of de linux-console nodig · de chat blijft hier
+input.status_video_on=video aan · p of esc stopt het

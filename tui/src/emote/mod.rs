@@ -24,11 +24,15 @@ pub mod fbload;
 #[cfg(target_os = "linux")]
 pub mod fbmeter;
 #[cfg(target_os = "linux")]
+pub mod fbmpv;
+#[cfg(target_os = "linux")]
 pub mod fbpack;
 #[cfg(target_os = "linux")]
 pub mod fbpaint;
 #[cfg(target_os = "linux")]
 pub mod fbstage;
+#[cfg(target_os = "linux")]
+pub mod fbvideo;
 #[cfg(target_os = "linux")]
 pub mod fbvis;
 pub mod fx;

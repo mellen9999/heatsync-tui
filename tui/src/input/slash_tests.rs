@@ -56,18 +56,25 @@ fn lclear_empties_the_tab_on_screen_only_and_says_so() {
 }
 
 #[test]
-fn watch_says_what_is_missing_and_p_is_the_same_door() {
-    // a channel tab, no player in the tests: it says to install one
+fn with_no_desktop_watch_plays_nothing_and_says_so_and_p_is_the_same_door() {
+    // the tests have no desktop: nothing may be started, whatever is installed
     let mut a = with_lines();
     run(&mut a, "/watch");
-    assert_eq!(a.status.as_deref(), Some(tr("slash.watch_needs_player")));
+    assert_eq!(
+        a.status.as_deref(),
+        Some("video needs a desktop or the linux console · chat stays here")
+    );
+    assert!(a.open_rx.try_recv().is_err(), "no player said anything");
     a.status = None;
     a.mode = InputMode::Normal;
     handle_key(
         &mut a,
         KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE),
     );
-    assert_eq!(a.status.as_deref(), Some(tr("slash.watch_needs_player")));
+    assert_eq!(
+        a.status.as_deref(),
+        Some("video needs a desktop or the linux console · chat stays here")
+    );
     // a tab that is no channel has no stream
     a.channels[0].kind = heatsync_core::TabKind::Feed;
     run(&mut a, "/watch");

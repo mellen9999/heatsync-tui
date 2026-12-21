@@ -1289,10 +1289,10 @@ keys.marks=a marca depois de um nome · {first} = a primeira linha dela desde qu
 tmux.focus_hint=o tmux não avisa o heatsync quando você sai desta janela, então o sino de ausência fica mudo · adicione `set -g focus-events on` ao ~/.tmux.conf
 tmux.palette_hint=o tmux segura as cores exatas do console · adicione `set -g allow-passthrough on` ao ~/.tmux.conf (até lá aparecem as cores do próprio console)
 keys.feed=a aba feed mostra os posts de todo mundo no heatsync · digite para postar, sem login · /feed hot|new|following|mine|#tag troca a visão
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=assista à transmissão ao vivo desta aba: uma janela, um painel do tmux ou a tela toda num tty puro
-keys.watch=assista à transmissão ao vivo desta aba (q para)
+slash.d_watch=assista à transmissão ao vivo desta aba: no console do linux toca aqui em cores, numa área de trabalho numa janela do mpv
+keys.watch=assista à transmissão ao vivo desta aba (p ou esc para no console)
 slash.watch_needs_tab=/watch precisa de uma aba de canal
 slash.watch_needs_player=para assistir, instale o mpv e o yt-dlp
-input.status_watch_pane=tocando em um painel novo · q lá para
 input.watch_failed=não deu para tocar: o canal está ao vivo? · mpv e yt-dlp precisam estar atualizados
+input.status_watch_nodesktop=o vídeo precisa de uma área de trabalho ou do console do linux · o chat fica aqui
+input.status_video_on=vídeo ligado · p ou esc para

@@ -1289,10 +1289,10 @@ keys.marks=a név utáni jel · {first} = az első soruk, mióta megnyitottad az
 tmux.focus_hint=a tmux nem szól a heatsyncnek, ha elhagyod ezt az ablakot, ezért a távollét-csengő néma marad · add hozzá a `set -g focus-events on` sort a ~/.tmux.conf fájlhoz
 tmux.palette_hint=a tmux visszatartja a konzol pontos színeit · add hozzá a `set -g allow-passthrough on` sort a ~/.tmux.conf fájlhoz (addig a konzol saját színei látszanak)
 keys.feed=a feed fül mindenki bejegyzése a heatsyncen · írj a közzétételhez, belépés nélkül · /feed hot|new|following|mine|#tag nézetet vált
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=nézd az ennek a fülnek az élő adását: ablak, tmux-panel vagy a teljes képernyő puszta tty-n
-keys.watch=nézd az ennek a fülnek az élő adását (q leállítja)
+slash.d_watch=nézd az ennek a fülnek az élő adását: linux konzolon itt játszik színesben, asztali gépen mpv-ablakban
+keys.watch=nézd az ennek a fülnek az élő adását (p vagy esc leállítja a konzolon)
 slash.watch_needs_tab=a /watch csatornafület kér
 slash.watch_needs_player=a nézéshez telepítsd az mpv-t és a yt-dlp-t
-input.status_watch_pane=új panelben megy · ott a q leállítja
 input.watch_failed=nem sikerült lejátszani: él a csatorna? · az mpv-nek és a yt-dlp-nek naprakésznek kell lennie
+input.status_watch_nodesktop=a videóhoz asztali gép vagy linux konzol kell · a chat itt marad
+input.status_video_on=videó megy · p vagy esc leállítja

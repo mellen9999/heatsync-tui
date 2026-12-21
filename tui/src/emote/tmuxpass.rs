@@ -2,9 +2,6 @@
 //! pane's own option, never the server's or the config file's) and never puts it back, so the shell in
 //! that pane would keep it after the app is gone. the value the pane had is noted before the library
 //! runs and put back on exit: unset again if the pane had none of its own.
-//!
-//! it is also the one place the app asks tmux to do something (`tmux_bounded`), so the video pane of
-//! `/watch` is opened here too: a split of the chat's own pane, beside it or under it.
 
 use std::io::Read;
 use std::process::{Command, Stdio};
@@ -121,147 +118,12 @@ pub fn restore() {
     }
 }
 
-/// does a 16:9 picture get wider beside the chat (half the width, the whole height) than under it (the
-/// whole width, half the height)? a text picture is two pixels to a row and one to a column, so the
-/// width a pane can show is `min(columns, rows * 2 * 16 / 9)`.
-pub(crate) fn beside(cols: u16, rows: u16) -> bool {
-    let wide = |c: u32, r: u32| c.min(r * 32 / 9);
-    let (cols, rows) = (u32::from(cols), u32::from(rows));
-    wide(cols / 2, rows) > wide(cols, rows / 2)
-}
-
-/// tmux's arguments for a new pane that runs `cmd` (a program and its arguments, run as they are, never
-/// through a shell), split from `target` (the chat's own pane): beside it or under it, half the room.
-/// the new pane has the keys, so `q` reaches the player, and it closes when the program ends.
-pub(crate) fn split_args(target: &str, cols: u16, rows: u16, cmd: &[String]) -> Vec<String> {
-    let mut a: Vec<String> = [
-        "split-window",
-        if beside(cols, rows) { "-h" } else { "-v" },
-        "-l",
-        "50%",
-        "-t",
-        target,
-        "--",
-    ]
-    .map(String::from)
-    .to_vec();
-    a.extend(cmd.iter().cloned());
-    a
-}
-
-/// open a pane next to the chat running `cmd`. `false` = there is no tmux pane to split, tmux did not
-/// answer in time, or there is no room (the caller plays on the whole screen instead).
-#[cfg(not(test))]
-pub(crate) fn split(cols: u16, rows: u16, cmd: &[String]) -> bool {
-    let Some(p) = pane() else { return false };
-    let a = split_args(&p, cols, rows, cmd);
-    let a: Vec<&str> = a.iter().map(String::as_str).collect();
-    tmux(&a).is_some()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn s(v: &str) -> Option<String> {
         Some(v.to_string())
-    }
-
-    #[test]
-    fn the_video_goes_where_it_shows_wider() {
-        // 80x24: beside is 40 wide, under is 80 columns of 12 rows = 42 wide worth of picture
-        assert!(!beside(80, 24));
-        assert!(!beside(160, 48));
-        // a wide, short window: beside wins
-        assert!(beside(200, 50));
-        assert!(beside(240, 40));
-        // a tall narrow one: under
-        assert!(!beside(60, 60));
-    }
-
-    #[test]
-    fn a_pane_is_a_split_of_the_chat_that_runs_the_program_as_given() {
-        let cmd = [
-            "mpv".to_string(),
-            "--".to_string(),
-            "https://x.test/a b;c".to_string(),
-        ];
-        let a = split_args("%4", 80, 24, &cmd);
-        assert_eq!(
-            a[..7],
-            ["split-window", "-v", "-l", "50%", "-t", "%4", "--"]
-        );
-        // the program and each argument are one word of their own after `--`
-        assert_eq!(a[7..], cmd);
-        assert_eq!(split_args("%4", 200, 50, &cmd)[1], "-h");
-    }
-
-    /// tmux itself takes the words: a pane opens beside the first, runs the program with the odd
-    /// argument as one word, and is gone when the program is.
-    #[cfg(unix)]
-    #[test]
-    fn a_real_tmux_opens_the_pane_and_runs_the_arguments_whole() {
-        if run_bounded("tmux", &["-V"], Duration::from_secs(2)).is_none() {
-            return;
-        }
-        let dir = std::env::temp_dir().join(format!("hs-split-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let out = dir.join("args");
-        let base = [
-            "-L",
-            &format!("hs-split-{}", std::process::id()),
-            "-f",
-            "/dev/null",
-        ];
-        let wait = Duration::from_secs(10);
-        let up = tmux_bounded_wait(
-            &base,
-            &[
-                "new-session",
-                "-d",
-                "-s",
-                "t",
-                "-x",
-                "80",
-                "-y",
-                "24",
-                "cat",
-            ],
-            wait,
-        );
-        assert!(up.is_some(), "a private tmux starts");
-        let target = tmux_bounded_wait(
-            &base,
-            &["display-message", "-p", "-t", "t", "#{pane_id}"],
-            wait,
-        )
-        .unwrap();
-        let cmd: Vec<String> = [
-            "sh",
-            "-c",
-            "for a in \"$@\"; do echo \"[$a]\" >> \"$0\"; done",
-            out.to_str().unwrap(),
-            "one word",
-            "https://x.test/a b;c",
-        ]
-        .map(String::from)
-        .to_vec();
-        let args = split_args(&target, 80, 24, &cmd);
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        assert!(
-            tmux_bounded_wait(&base, &args, wait).is_some(),
-            "tmux took the split"
-        );
-        for _ in 0..100 {
-            if std::fs::read_to_string(&out).is_ok_and(|t| t.lines().count() >= 2) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        let got = std::fs::read_to_string(&out).unwrap_or_default();
-        tmux_bounded_wait(&base, &["kill-server"], wait);
-        let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(got, "[one word]\n[https://x.test/a b;c]\n");
     }
 
     #[test]

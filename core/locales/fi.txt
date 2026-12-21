@@ -1289,10 +1289,10 @@ keys.marks=merkki nimen perässä · {first} = heidän ensimmäinen rivinsä sen
 tmux.focus_hint=tmux ei kerro heatsyncille, kun poistut tästä ikkunasta, joten poissaolokello on hiljaa · lisää `set -g focus-events on` tiedostoon ~/.tmux.conf
 tmux.palette_hint=tmux pidättää konsolin tarkat värit · lisää `set -g allow-passthrough on` tiedostoon ~/.tmux.conf (siihen asti näkyvät konsolin omat värit)
 keys.feed=feed-välilehti on kaikkien julkaisut heatsyncissä · kirjoita julkaistaksesi, kirjautumista ei tarvita · /feed hot|new|following|mine|#tag vaihtaa näkymän
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=katso tämän välilehden livelähetystä: ikkuna, tmux-ruutu tai koko näyttö paljaalla tty:llä
-keys.watch=katso tämän välilehden livelähetystä (q pysäyttää sen)
+slash.d_watch=katso tämän välilehden livelähetystä: linuxin konsolilla se toistuu tässä värillisenä, työpöydällä mpv-ikkunassa
+keys.watch=katso tämän välilehden livelähetystä (p tai esc pysäyttää sen konsolilla)
 slash.watch_needs_tab=/watch tarvitsee kanavavälilehden
 slash.watch_needs_player=katsomiseen asenna mpv ja yt-dlp
-input.status_watch_pane=toistuu uudessa ruudussa · q siellä pysäyttää sen
 input.watch_failed=ei voitu toistaa: onko kanava livenä? · mpv:n ja yt-dlp:n pitää olla ajan tasalla
+input.status_watch_nodesktop=video tarvitsee työpöydän tai linuxin konsolin · chat pysyy tässä
+input.status_video_on=video päällä · p tai esc pysäyttää sen

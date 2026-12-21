@@ -1289,10 +1289,10 @@ keys.marks=značka za menom · {first} = ich prvý riadok od otvorenia aplikáci
 tmux.focus_hint=tmux nehovorí heatsyncu, že si opustil toto okno, takže zvonček neprítomnosti mlčí · pridaj `set -g focus-events on` do ~/.tmux.conf
 tmux.palette_hint=tmux zadržiava presné farby konzoly · pridaj `set -g allow-passthrough on` do ~/.tmux.conf (dovtedy platia farby konzoly)
 keys.feed=karta feed sú príspevky všetkých na heatsyncu · píš a pridáš príspevok, prihlásenie netreba · /feed hot|new|following|mine|#tag zmení pohľad
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=sleduj živé vysielanie tejto karty: okno, panel tmuxu alebo celú obrazovku na holom tty
-keys.watch=sleduj živé vysielanie tejto karty (q ho zastaví)
+slash.d_watch=sleduj živé vysielanie tejto karty: na konzole linuxu sa hrá tu vo farbe, na desktope v okne mpv
+keys.watch=sleduj živé vysielanie tejto karty (p alebo esc ho na konzole zastaví)
 slash.watch_needs_tab=/watch potrebuje kartu kanála
 slash.watch_needs_player=na sledovanie nainštaluj mpv a yt-dlp
-input.status_watch_pane=hrá v novom paneli · q tam to zastaví
 input.watch_failed=nepodarilo sa prehrať: je kanál živo? · mpv a yt-dlp musia byť aktuálne
+input.status_watch_nodesktop=video potrebuje desktop alebo konzolu linuxu · chat ostáva tu
+input.status_video_on=video beží · p alebo esc ho zastaví

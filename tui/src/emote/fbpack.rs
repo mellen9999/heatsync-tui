@@ -74,6 +74,35 @@ impl PackedFrame {
     }
 }
 
+impl PackedFrame {
+    /// an all-black frame, to be filled again and again (see [`Self::fill_bgr0`]).
+    pub fn blank(f: &Format, w: usize, h: usize) -> PackedFrame {
+        PackedFrame {
+            w,
+            h,
+            bytes: vec![0; w * h * f.bpp],
+            bpp: f.bpp,
+        }
+    }
+
+    /// is this screen's pixel exactly the bytes `b, g, r, 0`: the layout a decoder can write into the
+    /// frame directly, with no conversion at all.
+    pub fn is_bgr0(f: &Format) -> bool {
+        f.bpp == 4 && f.r == (16, 8) && f.g == (8, 8) && f.b == (0, 8)
+    }
+
+    /// this frame's pixels from a decoder's `bgr0` rows (4 bytes a pixel: b, g, r, unused), packed
+    /// into the device's bytes in place. nothing is allocated.
+    pub fn fill_bgr0(&mut self, f: &Format, src: &[u8]) {
+        let n = f.bpp.min(4);
+        for (px, out) in src.chunks_exact(4).zip(self.bytes.chunks_exact_mut(f.bpp)) {
+            let le = pack(f, px[2], px[1], px[0]).to_le_bytes();
+            out[..n].copy_from_slice(&le[..n]);
+            out[n..].fill(0);
+        }
+    }
+}
+
 /// opaque pixels as they are, transparent → black, so the reserved cells stay
 /// clean (no ghosting) every frame.
 pub fn pack_image(f: &Format, img: &RgbaImage) -> PackedFrame {
@@ -188,6 +217,26 @@ mod tests {
         assert_eq!((p.w, p.h), (2, 2));
         assert_eq!(p.row(0), &[0; 8]);
         assert_eq!(p.row(1), &[0, 0, 0, 0, 9, 9, 9, 0]);
+    }
+
+    #[test]
+    fn a_decoders_bgr0_rows_pack_into_the_screens_bytes_in_place() {
+        let src = [8, 4, 8, 0, 0, 0, 255, 0];
+        let f = test_format(2);
+        let mut p = PackedFrame::blank(&f, 2, 1);
+        p.fill_bgr0(&f, &src);
+        assert_eq!(
+            p.row(0),
+            &[0x21, 0x08, 0x00, 0xf8][..],
+            "rgb565 of a dim colour and red"
+        );
+        let f = test_format(4);
+        let mut p = PackedFrame::blank(&f, 2, 1);
+        p.fill_bgr0(&f, &src);
+        assert_eq!(p.row(0), &[8, 4, 8, 0, 0, 0, 255, 0], "the same bytes");
+        assert!(PackedFrame::is_bgr0(&f));
+        assert!(!PackedFrame::is_bgr0(&test_format(2)));
+        assert!(!PackedFrame::is_bgr0(&test_format(3)));
     }
 
     #[test]

@@ -162,13 +162,14 @@ through tmux the colours only reach the console when tmux lets them out: add `se
 
 ## watching a stream
 
-`p` (or `/watch`) plays the open tab's live stream in mpv. it needs mpv and yt-dlp installed, and it picks where to play from where you are:
+`p` (or `/watch`) plays the open tab's live stream. it needs yt-dlp and mpv installed, and it picks where to play from where you are:
 
+- on the linux console (bare, or tmux on it): in full colour at the top of the chat, drawn to the display itself like an emote, with the sound in step. it takes about 40% of the height and the chat keeps the rest.
+- `p` again, or the escape key, stops it and the chat gets its rows back. it pauses by itself while the console shows something else (another tmux window, another tty).
 - on a desktop: a window of its own, like a video link.
-- in tmux with no desktop (the linux console, an ssh login): a new pane next to the chat, with the picture drawn as text. `q` in that pane stops it and the pane goes away.
-- on a bare tty with no tmux: the video takes the whole screen and the chat comes back when it ends (`q`). on the linux console it draws on the display itself, anywhere else as text.
+- on any other text screen (an ssh login): nothing plays, the status line says so and the chat stays.
 
-a text picture plays a small copy of the stream (240p at most): a text screen cannot show more, and a small box stays cool.
+the console picture is a small copy of the stream (360p at most, 15 frames a second) so it stays light on a small machine.
 
 ## keys
 
@@ -176,7 +177,7 @@ a text picture plays a small copy of the stream (240p at most): a text screen ca
 - `i` — write a message (start with `/` for the commands)
 - `o` — pick a live channel · `x` closes this tab
 - `m` — manage your channels
-- `p` — watch this tab's live stream (the same as `/watch`: video in mpv, see watching a stream)
+- `p` — watch this tab's live stream (the same as `/watch`, see watching a stream) · `p` again stops a video on the console
 - `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first)
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
 - `f` — a letter on every link and name on screen: type one to open it (a name opens its card) · a video link (youtube, a twitch clip or vod, a video file) plays in mpv when mpv and yt-dlp are installed, anything else opens in the browser

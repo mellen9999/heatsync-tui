@@ -1289,10 +1289,10 @@ keys.marks=addan sonraki işaret · {first} = uygulamayı açtığından beri on
 tmux.focus_hint=tmux, bu pencereden ayrıldığını heatsync'e söylemez, bu yüzden uzakta zili sessiz kalır · ~/.tmux.conf dosyasına `set -g focus-events on` ekle
 tmux.palette_hint=tmux konsolun tam renklerini tutuyor · ~/.tmux.conf dosyasına `set -g allow-passthrough on` ekle (o zamana kadar konsolun kendi renkleri görünür)
 keys.feed=feed sekmesi heatsync'teki herkesin gönderileridir · yazarak paylaş, giriş gerekmez · /feed hot|new|following|mine|#tag görünümü değiştirir
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=bu sekmenin canlı yayınını izle: bir pencere, bir tmux paneli ya da yalın tty'de tüm ekran
-keys.watch=bu sekmenin canlı yayınını izle (q durdurur)
+slash.d_watch=bu sekmenin canlı yayınını izle: linux konsolunda burada renkli oynar, masaüstünde bir mpv penceresinde
+keys.watch=bu sekmenin canlı yayınını izle (konsolda p veya esc durdurur)
 slash.watch_needs_tab=/watch bir kanal sekmesi ister
 slash.watch_needs_player=izlemek için mpv ve yt-dlp kur
-input.status_watch_pane=yeni bir panelde oynuyor · oradaki q durdurur
 input.watch_failed=oynatılamadı: kanal canlı mı? · mpv ve yt-dlp güncel olmalı
+input.status_watch_nodesktop=video için masaüstü ya da linux konsolu gerekir · sohbet burada kalır
+input.status_video_on=video açık · p veya esc durdurur

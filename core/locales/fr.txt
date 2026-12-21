@@ -1289,10 +1289,10 @@ keys.marks=la marque après un nom · {first} = sa première ligne depuis que tu
 tmux.focus_hint=tmux ne dit pas à heatsync quand tu quittes cette fenêtre, donc la cloche d'absence reste muette · ajoute `set -g focus-events on` dans ~/.tmux.conf
 tmux.palette_hint=tmux retient les couleurs exactes de la console · ajoute `set -g allow-passthrough on` à ~/.tmux.conf (d'ici là, ce sont les couleurs de la console)
 keys.feed=l'onglet feed montre les publications de tout le monde sur heatsync · écris pour publier, sans connexion · /feed hot|new|following|mine|#tag change la vue
-||||||| parent of a3f64747 (feat(watch): /watch and p play the open tab's live stream in mpv — a window on a desktop, a tmux pane beside the chat on a text screen, the whole screen on a bare tty. text pictures are half blocks, 256 colours, 15 fps, 240p at most (5% of a core in an 80x24 pane, measured))
-slash.d_watch=regarde le direct de cet onglet : une fenêtre, un volet tmux ou tout l'écran sur un tty nu
-keys.watch=regarde le direct de cet onglet (q l'arrête)
+slash.d_watch=regarde le direct de cet onglet : sur la console linux il se joue ici en couleur, sur un bureau dans une fenêtre mpv
+keys.watch=regarde le direct de cet onglet (p ou esc l'arrête sur la console)
 slash.watch_needs_tab=/watch demande un onglet de chaîne
 slash.watch_needs_player=pour regarder, installe mpv et yt-dlp
-input.status_watch_pane=lecture dans un nouveau volet · q là-bas l'arrête
 input.watch_failed=lecture impossible : la chaîne est-elle en direct ? · mpv et yt-dlp doivent être à jour
+input.status_watch_nodesktop=la vidéo demande un bureau ou la console linux · le chat reste ici
+input.status_video_on=vidéo en cours · p ou esc l'arrête

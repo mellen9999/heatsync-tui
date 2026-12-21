@@ -435,6 +435,8 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     if body.height == 0 || body.width == 0 {
         return;
     }
+    // a video on the console takes the top of the chat; the chat keeps the rest
+    let body = carve_video(f, body, mode);
 
     let cap = body.height as usize;
     // plan visible messages newest-first, honouring per-message height (wrapped
@@ -844,6 +846,29 @@ pub(crate) fn draw_planned(
             }
             EmoteMode::Text => {}
         }
+    }
+}
+
+/// the rows a console video takes off the top of `body`: its cells are reserved like an emote's and
+/// the painter fills them. the rest is the chat's.
+fn carve_video(f: &mut Frame, body: Rect, mode: EmoteMode) -> Rect {
+    let EmoteMode::Fb(fb) = mode else {
+        return body;
+    };
+    let Some((w, h)) = fb.video_rect(body.width, body.height) else {
+        return body;
+    };
+    let top = Rect {
+        height: h,
+        width: w,
+        ..body
+    };
+    fill_nbsp(f, top);
+    fb.push(top.x, top.y, w, h, crate::emote::fb::VIDEO_KEY);
+    Rect {
+        y: body.y + h,
+        height: body.height - h,
+        ..body
     }
 }
 
