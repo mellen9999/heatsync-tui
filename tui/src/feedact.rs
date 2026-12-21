@@ -31,16 +31,21 @@ impl Client {
     }
 }
 
-/// the feed post under the cursor, by the id the routes take; a chat line (or none) says so.
-pub(crate) fn post(app: &mut App) -> Option<String> {
+/// the feed post under the cursor, by the id the routes take (none on a chat line, an event or no line).
+pub(crate) fn post_here(app: &App) -> Option<String> {
     let on_feed = app
         .channels
         .get(app.focus)
         .is_some_and(|c| c.kind == TabKind::Feed);
-    let id = crate::input::cursor_line(app)
+    crate::input::cursor_line(app)
         .filter(|m| m.note.is_none())
         .and_then(|m| m.id.clone())
-        .filter(|id| on_feed && fa::post_id(id));
+        .filter(|id| on_feed && fa::post_id(id))
+}
+
+/// the feed post under the cursor; a chat line (or none) says so.
+pub(crate) fn post(app: &mut App) -> Option<String> {
+    let id = post_here(app);
     if id.is_none() {
         app.status = Some(tr("feedact.only_feed").into());
     }
@@ -468,7 +473,7 @@ pub(crate) mod tests {
     fn a_chat_line_is_not_a_feed_post_and_nothing_is_sent() {
         let f = Fake::new(vec![]);
         let mut a = on_a_post(&f, false);
-        for c in ['+', 's', 'S', 'R', '!'] {
+        for c in ['+', 's', 'S', 'R'] {
             a.status = None;
             press(&mut a, c);
             assert_eq!(a.status.as_deref(), Some(tr("feedact.only_feed")), "{c}");

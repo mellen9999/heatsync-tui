@@ -462,3 +462,120 @@ fn with_ban_reasons_x_always_asks_and_a_digit_bans_with_that_reason() {
     assert_ne!(a.status.as_deref(), Some(tr("input.ban_not")));
     assert_eq!(a.mode, InputMode::Card);
 }
+
+// ---- report a person from the cursor -----------------------------------------
+
+#[test]
+fn bang_on_a_chat_line_reports_the_person_through_the_cards_own_report() {
+    use crate::hsauth::testkit::Fake;
+    let f = Fake::new(vec![
+        Ok((200, json!({"note": ""}))),
+        Ok((200, json!({"success": true}))),
+    ]);
+    let mut a = on_cursor();
+    a.feed = crate::app::Feed::Live {
+        rx: channel().1,
+        start: std::time::Instant::now(),
+        connected: true,
+    };
+    a.hs = Some(crate::hsauth::testkit::client(&f));
+    let (tx, rx) = channel();
+    report_person_with(&mut a, |_, _, _, _| rx);
+    assert_eq!(
+        a.mode,
+        InputMode::Card,
+        "the card opens on the line's person"
+    );
+    assert!(
+        a.card.as_ref().is_some_and(|c| c.report.is_none()),
+        "nothing to ask until the card knows an account"
+    );
+    tx.send(Got::Info(Some(Info {
+        registered: true,
+        profile_id: Some("u7".into()),
+        rows: Vec::new(),
+    })))
+    .unwrap();
+    pump(&mut a);
+    assert!(
+        matches!(
+            a.card.as_ref().and_then(|c| c.report.as_ref()),
+            Some(report::Report::Reason)
+        ),
+        "the reason list is up"
+    );
+    // the card's own steps, unchanged: reason, note, y
+    press(&mut a, KeyCode::Char('1'));
+    press(&mut a, KeyCode::Enter);
+    press(&mut a, KeyCode::Char('y'));
+    for _ in 0..4 {
+        if a.status.as_deref() == Some(tr("feedact.reported")) {
+            break;
+        }
+        let m = a
+            .special
+            .social_rx
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .expect("the report answered");
+        a.special.social_tx.send(m).unwrap();
+        crate::talk::drain(&mut a);
+    }
+    assert_eq!(a.status.as_deref(), Some(tr("feedact.reported")));
+    let seen = f.seen.lock().unwrap();
+    let sent: Vec<_> = seen
+        .iter()
+        .filter(|s| s.1.ends_with("/api/cli/report"))
+        .collect();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].3.as_ref().unwrap()["content_id"], "u7");
+    assert_eq!(sent[0].3.as_ref().unwrap()["content_type"], "user");
+}
+
+#[test]
+fn a_report_from_the_cursor_with_no_login_never_opens_a_card_and_a_stranger_says_so() {
+    let mut a = on_cursor();
+    a.hs = None;
+    report_person_with(&mut a, |_, _, _, _| channel().1);
+    assert_eq!(a.mode, InputMode::Cursor);
+    assert!(a.card.is_none());
+    assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+    // a login, but the card finds no heatsync account behind them
+    use crate::hsauth::testkit::Fake;
+    let f = Fake::new(vec![]);
+    let mut b = on_cursor();
+    b.feed = crate::app::Feed::Live {
+        rx: channel().1,
+        start: std::time::Instant::now(),
+        connected: true,
+    };
+    b.hs = Some(crate::hsauth::testkit::client(&f));
+    let (tx, rx) = channel();
+    report_person_with(&mut b, |_, _, _, _| rx);
+    tx.send(Got::Info(Some(Info {
+        registered: false,
+        profile_id: None,
+        rows: Vec::new(),
+    })))
+    .unwrap();
+    pump(&mut b);
+    assert_eq!(b.status.as_deref(), Some(tr("card.report_none")));
+    assert!(b.card.as_ref().is_some_and(|c| c.report.is_none()));
+}
+
+#[test]
+fn the_cursor_key_and_the_line_menu_row_both_reach_it_and_a_post_keeps_its_own_report() {
+    // the key reaches the person's report (not the feed post's "only on a feed post"): with no login it says so
+    let mut a = on_cursor();
+    a.hs = None;
+    press(&mut a, KeyCode::Char('!'));
+    assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+    // the menu lists it beside mute and block, with the key that runs it
+    let mut b = on_cursor();
+    press(&mut b, KeyCode::Enter);
+    let p = b.tab_pick.as_ref().expect("the line menu is up");
+    let ids = p.menu_ids();
+    assert!(ids.contains(&"report"), "{ids:?}");
+    assert_eq!(p.menu_key(Some('!')), Some('!'));
+    let at = |id| ids.iter().position(|r| *r == id).unwrap();
+    assert!(at("block") < at("report"), "beside mute and block");
+}

@@ -60,6 +60,9 @@ pub(crate) struct Card {
     pub(crate) log: Option<crate::userlog::Log>,
     /// a report of this person that is being put together (`r`).
     pub(crate) report: Option<report::Report>,
+    /// the report was asked for from the cursor (`!`) before the card had loaded: it starts when the
+    /// answer says whether they have an account to report.
+    report_when_loaded: bool,
     /// the mode the card came from, and goes back to.
     back: InputMode,
     rx: Receiver<Got>,
@@ -364,6 +367,28 @@ pub(crate) fn open(app: &mut App) {
     open_with(app, start);
 }
 
+/// `!` on a chat line, or its menu's report row: the card of whoever said it opens and goes straight into the
+/// card's own report (reason, note, y), the one `r` begins, once the card knows their account.
+pub(crate) fn report_person(app: &mut App) {
+    let start = asker(app);
+    report_person_with(app, start);
+}
+
+pub(crate) fn report_person_with(
+    app: &mut App,
+    start: impl FnOnce(Platform, String, Option<String>, Option<u64>) -> Receiver<Got>,
+) {
+    // no login: say so before a card opens just to say it
+    if crate::talk::client(app).is_none() {
+        app.status = Some(tr("input.talk_no_login").into());
+        return;
+    }
+    open_with(app, start);
+    if let Some(c) = app.card.as_mut() {
+        c.report_when_loaded = true;
+    }
+}
+
 /// `/user <name>`: the card of a person by name, on this tab's platform (what a line of theirs says
 /// about their badges and id is used when this tab has one).
 pub(crate) fn open_named(app: &mut App, name: &str) {
@@ -420,6 +445,7 @@ pub(crate) fn open_named_with(
         pronouns: None,
         log: None,
         report: None,
+        report_when_loaded: false,
         back: app.mode,
         rx: start(platform, user.clone(), room, uid),
         user,
@@ -465,6 +491,7 @@ pub(crate) fn open_with(
         pronouns: None,
         log: None,
         report: None,
+        report_when_loaded: false,
         back: app.mode,
         rx: start(platform, user.clone(), room, uid),
         user,
@@ -490,6 +517,15 @@ pub(crate) fn pump(app: &mut App) {
     }
     if let Some(l) = app.card.as_mut().and_then(|c| c.log.as_mut()) {
         l.pump();
+    }
+    // a report asked for from the cursor begins now that the card knows who they are
+    if answered
+        && app
+            .card
+            .as_mut()
+            .is_some_and(|c| std::mem::take(&mut c.report_when_loaded))
+    {
+        report::start(app);
     }
     // a person with a heatsync account has a note on the account too: ask for it
     if let Some(c) = app.card.as_ref().filter(|_| answered) {

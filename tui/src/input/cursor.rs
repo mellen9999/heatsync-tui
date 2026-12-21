@@ -181,6 +181,8 @@ pub(super) fn cursor_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
                 'S' => crate::feedact::save(app, false),
                 'R' => crate::feedact::start(app, "react"),
                 'Q' => crate::feedact::quote_key(app),
+                // a feed post is reported as a post; a chat line reports the person who said it
+                _ if crate::feedact::post_here(app).is_none() => crate::card::report_person(app),
                 _ => crate::feedact::start(app, "report"),
             }
         }

@@ -96,6 +96,7 @@ fn enter_on_a_chat_line_opens_its_menu_and_the_footer_says_so_first() {
             "open",
             "mute",
             "block",
+            "report",
             "whisper",
             "follow",
             "quote"

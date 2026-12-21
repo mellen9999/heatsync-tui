@@ -133,6 +133,7 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
     put(l.emotes, "emote_menu");
     put(l.person, "mute");
     put(l.person, "block");
+    put(l.person && !l.post, "report");
     put(l.person && l.whisper, "whisper");
     put(l.person && l.dm, "dm");
     put(l.person, "follow");
@@ -186,6 +187,7 @@ mod tests {
                 "copy_link",
                 "mute",
                 "block",
+                "report",
                 "whisper",
                 "dm",
                 "follow",
