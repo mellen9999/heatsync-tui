@@ -187,6 +187,10 @@ mod tests {
             stv,
             ..Default::default()
         };
+        // a paint colours a name only where 24-bit colour is sent (the same gate the layout holds)
+        if !crate::layout::truecolor() {
+            return;
+        }
         let mut a = app_with_a_chatter();
         a.paints.insert_for_test("123", look(true));
         let painted = name_colours(&a);
