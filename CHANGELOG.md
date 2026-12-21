@@ -2,6 +2,27 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.14 - 2026-12-20
+
+### chat
+
+- settings you change on the `s` screen save to your account, and the six account settings the tui never read now work: ban confirm, ban reasons, link previews, emote motion, pronouns and 7tv paints
+- the emote list has the site's `here` chip
+- a merged tab's message box has a chip per channel: `alt+shift+1` to `6` flips one in or out
+- a send that is refused, held or dropped names the channel it happened on, not the platform's first
+- `!` on a chat line reports that person through their card; the line menu has a report row
+- twitch gif lines draw the gif where the caption was
+- `s` then `f` opens the follow-events checklist: every channel you follow with a box for its went-live, game and offline lines, and the games a game switch shows for. it saves to your account
+
+### mod log
+
+- the mod log names the moderator, on kick and twitch
+- an unban or a lifted timeout is a row of its own
+
+### console
+
+- a chatter's sub flair, chatterino badge and 7tv badge draw as pictures beside the room's badges, a blank slot until they are built
+
 ## 0.20.13 - 2026-12-20
 
 ### chat
