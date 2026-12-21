@@ -150,17 +150,17 @@ mod tests {
     #[test]
     fn every_glyph_the_chat_view_draws_has_a_stand_in_or_is_safe() {
         let files = [
-            ("layout.rs", include_str!("layout.rs")),
-            ("palette.rs", include_str!("palette.rs")),
-            ("draw.rs", include_str!("draw.rs")),
-            ("streamrow.rs", include_str!("streamrow.rs")),
-            ("runrow.rs", include_str!("runrow.rs")),
-            ("userheat.rs", include_str!("userheat.rs")),
-            ("tablabel.rs", include_str!("tablabel.rs")),
-            ("picker.rs", include_str!("picker.rs")),
-            ("sendmark.rs", include_str!("sendmark.rs")),
-            ("fill.rs", include_str!("fill.rs")),
-            ("hsbadge.rs", include_str!("../../core/src/hsbadge.rs")),
+            ("layout", include_str!("./layout.rs")),
+            ("palette", include_str!("./palette.rs")),
+            ("draw", include_str!("./draw.rs")),
+            ("streamrow", include_str!("./streamrow.rs")),
+            ("runrow", include_str!("./runrow.rs")),
+            ("userheat", include_str!("./userheat.rs")),
+            ("tablabel", include_str!("./tablabel.rs")),
+            ("picker", include_str!("./picker.rs")),
+            ("sendmark", include_str!("./sendmark.rs")),
+            ("fill", include_str!("./fill.rs")),
+            ("hsbadge", include_str!("../../core/src/hsbadge.rs")),
         ];
         // heat bar levels are partial blocks: the console draws `HEAT_BAR` for every one
         let ok = |c: char| {
