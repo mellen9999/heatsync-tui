@@ -22,8 +22,9 @@ pub(crate) const LINK_UNDERLINE: bool = false;
 
 /// each glyph the fonts lack and the one ascii character that stands in for it. one cell each.
 const TABLE: &[(char, char)] = &[
-    // the name marks
-    ('▏', '|'),
+    // the name marks: a first line keeps the plain `:` and says so by its yellow alone (a `|` after
+    // nearly every name once the app opens read as noise); a line that said your name is `@`
+    ('▏', ':'),
     ('▌', '@'),
     // event marks and badges
     ('★', '*'),
@@ -105,10 +106,10 @@ mod tests {
     }
 
     #[test]
-    fn the_name_marks_stay_apart_on_the_console() {
+    fn a_first_line_is_a_plain_colon_on_the_console_and_a_ping_stands_apart() {
         let after = |g| plain(g).unwrap();
-        let marks = [':', after('▏'), after('▌')];
-        assert_eq!(marks, [':', '|', '@']);
+        // the first-line mark is told by its yellow (layout draws it in palette::WARN), not its shape
+        assert_eq!([after('▏'), after('▌')], [':', '@']);
     }
 
     #[test]
@@ -246,7 +247,7 @@ mod tests {
             .filter(|g| text.contains(*g))
             .collect();
         assert!(left.is_empty(), "still drawn: {left:?}\n{text}");
-        assert!(text.contains("amy| hello"), "{text}");
+        assert!(text.contains("amy: hello"), "{text}");
         assert!(text.contains("bob@ hey"), "{text}");
         assert!(text.contains("* dan"), "{text}");
     }

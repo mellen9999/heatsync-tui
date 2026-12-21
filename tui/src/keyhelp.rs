@@ -149,7 +149,7 @@ fn all_lines(width: u16) -> Vec<Line<'static>> {
     let marks = trf("keys.marks", &[("first", "▏"), ("ping", "▌")]);
     for part in marks.split(" · ") {
         for piece in wrap(part, note_w) {
-            all.push(Line::from(Span::styled(format!("  {piece}"), palette::DIM)));
+            all.push(mark_line(&format!("  {piece}")));
         }
     }
     all.push(Line::raw(""));
@@ -180,6 +180,33 @@ pub(crate) fn lines(width: u16, scroll: usize, height: u16) -> Vec<Line<'static>
 /// how far the list can scroll in a pane `width` x `height`.
 pub(crate) fn max_scroll(width: u16, height: u16) -> usize {
     all_lines(width).len().saturating_sub(height as usize)
+}
+
+/// a legend line, dim, with each name mark in the colour chat draws it in: on the console the first-line
+/// mark is a plain `:`, so its yellow is the whole difference.
+fn mark_line(text: &str) -> Line<'static> {
+    let mut spans = Vec::new();
+    let mut run = String::new();
+    for c in text.chars() {
+        let style = match c {
+            '▏' => Some(palette::WARN),
+            '▌' => Some(palette::PING),
+            _ => None,
+        };
+        match style {
+            Some(s) => {
+                if !run.is_empty() {
+                    spans.push(Span::styled(std::mem::take(&mut run), palette::DIM));
+                }
+                spans.push(Span::styled(c.to_string(), s));
+            }
+            None => run.push(c),
+        }
+    }
+    if !run.is_empty() {
+        spans.push(Span::styled(run, palette::DIM));
+    }
+    Line::from(spans)
 }
 
 #[cfg(test)]
@@ -393,5 +420,26 @@ mod tests {
             assert!(text.contains("since you opened the app"), "{w}: {text}");
             assert!(text.contains("said your name"), "{w}: {text}");
         }
+    }
+
+    #[test]
+    fn the_legend_draws_each_mark_in_its_chat_colour() {
+        let l = super::mark_line("  ▏ = first · ▌ = ping");
+        let first = l
+            .spans
+            .iter()
+            .find(|s| s.content == "▏")
+            .expect("first mark");
+        let ping = l
+            .spans
+            .iter()
+            .find(|s| s.content == "▌")
+            .expect("ping mark");
+        assert_eq!(first.style, palette::WARN);
+        assert_eq!(ping.style, palette::PING);
+        assert!(l
+            .spans
+            .iter()
+            .any(|s| s.content.contains("= first") && s.style == palette::DIM));
     }
 }
