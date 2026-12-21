@@ -17,6 +17,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("j k", "keys.chan"),
     ("alt+1-9", "keys.jump"),
     ("i", "keys.say"),
+    ("alt+shift+1-6", "keys.send_chips"),
     ("o", "keys.pick"),
     ("o *", "keys.follows_all"),
     ("o i", "keys.pick_type"),
@@ -46,6 +47,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("v i", "keys.into_box"),
     ("v C", "keys.copy_thread"),
     ("v m B w", "keys.person"),
+    ("v !", "keys.report_line"),
     ("v W @", "keys.dm_mention"),
     ("v T X", "keys.mod_person"),
     ("v P", "keys.pin_line"),
@@ -285,6 +287,8 @@ mod tests {
                     "enter" => include_str!("./input/mod.rs")
                         .contains("KeyCode::Enter => {\n            special::enter"),
                     "alt+1-9" => true,
+                    // the chips' keys are driven in input::tests (alt_shift_digits_flip_that_chip...)
+                    "alt+shift+1-6" => true,
                     // the three keys of the message cursor (spelled `v c`, `v Y`, `v L`) are driven on a
                     // line and must do what the list says, not just appear in the source
                     "c" => in_the_cursor('c').0 == crate::app::InputMode::Card,
@@ -314,10 +318,9 @@ mod tests {
                     // a chat line quotes to the feed: the box opens with /op and its log link
                     "Q" => in_the_cursor('Q').0 == crate::app::InputMode::Insert,
                     // a chat line is not a feed post: these say so and send nothing
-                    "+" | "!" => {
-                        in_the_cursor(part.chars().next().unwrap()).1.as_deref()
-                            == Some(tr("feedact.only_feed"))
-                    }
+                    "+" => in_the_cursor('+').1.as_deref() == Some(tr("feedact.only_feed")),
+                    // ... and `!` on one reports the person: it needs a login, said first
+                    "!" => in_the_cursor('!').1.as_deref() == Some(tr("input.talk_no_login")),
                     // `o *`: the star is the `o` list's key, not the chat view's
                     "*" => {
                         let mut p = crate::picker::Picker::new(None, false);

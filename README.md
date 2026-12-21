@@ -181,12 +181,14 @@ the console picture is a small copy of the stream (360p at most, 15 frames a sec
 - `i` — write a message (start with `/` for the commands)
 - `o` — pick a live channel: `j` `k` move, `i` types a filter (the box's vi keys edit it), `+` merges, `*` opens your live follows · `x` closes this tab
 - `m` — manage your channels
+- a merged tab shows a chip per channel in the box, like [T] [K] [Y], lit where the line goes: `alt+shift+1-6` flips that chip in or out (never the last one) · `ctrl+n` sends to the next channel alone · alt-t, alt-k and alt-y flip twitch, kick and youtube
 - `p` — watch this tab's live stream (the same as `/watch`, see watching a stream) · `p` again stops a video on the console
 - `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first)
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
 - `f` — a letter on every link and name on screen: type one to open it (a name opens its card) · a video link (youtube, a twitch clip or vod, a video file) plays in mpv when mpv and yt-dlp are installed, anything else opens in the browser
 - `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
-- `v` — message cursor: reply, copy, follow, mute, block, whisper, dm or @mention the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu · `5j` moves 5 lines · `v` again picks a range to copy
+- `v` — message cursor: reply, copy, follow, mute, block, report, whisper, dm or @mention the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu · `5j` moves 5 lines · `v` again picks a range to copy
+- `v` then `!` — report the person who said the line to heatsync's moderators: the same reason, note and send steps as `r` on their card
 - `v` then `E` or `d` on your own feed post — edit it (its first 10 minutes) or delete it (asks first); `d` on your own dm deletes it for everyone in the conversation (asks first)
 - `q` — quit
 

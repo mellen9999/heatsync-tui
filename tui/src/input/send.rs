@@ -618,41 +618,83 @@ pub(crate) fn legs_here<'a>(
     ch.send_legs(&skip, &|p, n| app.streams.is_live(p, n), reply)
 }
 
-/// ctrl-n steps a merged tab's send to the next source; alt-t / alt-k / alt-y flip one platform's first
-/// source in or out, never the last one out. true = the key was ours (a tab with one source passes it on).
+/// the chip an alt+shift+digit names: 1..6 are the first six chips of a merged tab, as on the site and the
+/// desktop app. a terminal reports the shifted digit as the symbol on a us layout (`!` is shift-1) and as the
+/// digit itself when it speaks the kitty keyboard protocol, so both are read.
+fn chip_at(c: char) -> Option<usize> {
+    "!@#$%^".find(c).or_else(|| match c {
+        '1'..='6' => Some(c as usize - '1' as usize),
+        _ => None,
+    })
+}
+
+/// ctrl-n steps a merged tab's send to the next source; alt+shift+1..6 flip that chip in or out of the
+/// send, and alt-t / alt-k / alt-y the first source of that platform; never the last one out. true = the
+/// key was ours (a tab with one source passes it on).
 pub(super) fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool {
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     let alt = k.modifiers.contains(KeyModifiers::ALT);
     let skip: Vec<Platform> = app.unlinked.iter().copied().collect();
     let streams = &app.streams;
     let live = |p: Platform, n: &str| streams.is_live(p, n);
+    let reply = app
+        .reply
+        .as_ref()
+        .and_then(|(id, _)| answered_from(app.channels.get(app.focus)?, id));
     let Some(ch) = app.channels.get_mut(app.focus).filter(|c| c.merged()) else {
         return false;
     };
-    match k.code {
+    let held = |ch: &heatsync_core::Channel,
+                live: &dyn Fn(Platform, &str) -> bool|
+     -> Vec<(Platform, String)> {
+        ch.send_legs(&skip, live, reply.as_ref().map(|(p, c)| (*p, c.as_str())))
+            .into_iter()
+            .map(|(p, n)| (p, n.to_string()))
+            .collect()
+    };
+    let before = held(ch, &live);
+    // the chip to flip: by its place (alt+shift+digit) or by its platform's first source (alt+t/k/y)
+    let at = match k.code {
         KeyCode::Char('n') if ctrl => {
             ch.step_send(&skip, &live);
+            return true;
         }
+        KeyCode::Char(c) if alt && !ctrl && chip_at(c).is_some() => chip_at(c),
         KeyCode::Char(c @ ('t' | 'k' | 'y')) if alt && !ctrl => {
             let p = match c {
                 't' => Platform::Twitch,
                 'k' => Platform::Kick,
                 _ => Platform::Youtube,
             };
-            let Some(leg) = ch
-                .legs()
-                .into_iter()
-                .find(|l| l.platform == p)
-                .map(|l| l.id)
-            else {
+            let Some(at) = ch.legs().iter().position(|l| l.platform == p) else {
                 return false;
             };
-            let now = ch.send_legs(&skip, &live, None).iter().any(|s| s.0 == p);
-            if !ch.toggle_send(&leg, !now, &skip, &live) {
-                app.status = Some(trf("input.status_send_last", &[("platform", p.id())]));
-            }
+            Some(at)
         }
         _ => return false,
+    };
+    let Some(at) = at else { return false };
+    let named = ch
+        .send_chips(&skip, &live, None)
+        .get(at)
+        .map(|c| ch.leg_name(c.platform, &c.name));
+    match ch.flip_chip(at, &skip, &live) {
+        // no such chip on this tab: the key is spent, nothing moves
+        None => {}
+        Some(false) => {
+            let name = named.unwrap_or_default();
+            app.status = Some(trf("input.status_send_last", &[("platform", &name)]));
+        }
+        // a reply is held to the line it answers: a flip that changes nothing there says why
+        Some(true) => {
+            let after = app
+                .channels
+                .get(app.focus)
+                .map(|ch| held(ch, &|p, n| app.streams.is_live(p, n)));
+            if reply.is_some() && after.as_ref() == Some(&before) {
+                app.status = Some(tr("input.status_send_reply").into());
+            }
+        }
     }
     true
 }

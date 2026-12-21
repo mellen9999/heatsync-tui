@@ -108,10 +108,8 @@ fn section<'a>(text: &'a str, name: &str) -> Vec<&'a str> {
 
 /// is `key` (as a readme code span spells it) a key the `?` list names?
 fn is_listed_key(key: &str) -> bool {
-    if let Some(n) = key.strip_prefix("alt+") {
-        return n.len() == 1
-            && "123456789".contains(n)
-            && NORMAL.iter().any(|(k, _)| *k == "alt+1-9");
+    if let Some(n) = key.strip_prefix("alt+").filter(|n| n.len() == 1) {
+        return "123456789".contains(n) && NORMAL.iter().any(|(k, _)| *k == "alt+1-9");
     }
     let name = key.strip_prefix("ctrl+").unwrap_or(key);
     NORMAL

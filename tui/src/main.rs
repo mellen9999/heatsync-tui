@@ -153,6 +153,7 @@ mod sched;
 mod scroll;
 mod searchkeys;
 mod seasonask;
+mod sendchips;
 mod sendfan;
 mod sendmark;
 mod setact;

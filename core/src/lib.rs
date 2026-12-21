@@ -632,6 +632,20 @@ impl Shown {
 /// first heard is forgotten first.
 const MET_CAP: usize = 5000;
 
+/// one chip of a merged tab's send row: a source, and whether the line goes there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendChip {
+    /// the send rule's id for the source (`twitch`, or `twitch:forsen` for a second channel of a platform).
+    pub leg: String,
+    pub platform: Platform,
+    pub name: String,
+    /// its mark on screen: `T`, or `T2` when the tab holds two or more of that platform.
+    pub tag: String,
+    pub on: bool,
+    /// this account cannot send on that platform.
+    pub unlinked: bool,
+}
+
 /// live state for a single channel. bounded ring buffer — a raid can flood
 /// forever and we never grow past `cap` (resource-conscious).
 /// heat is a decaying counter driven by message arrivals.
@@ -1252,6 +1266,41 @@ impl Channel {
             }
             None => false,
         }
+    }
+
+    /// one chip per source of the tab, in the tab's order (the site's send strip): its short mark (`T`, `T2`),
+    /// whether the line goes there now, and whether this account cannot send on its platform. fewer than two
+    /// chips = nothing to choose.
+    pub fn send_chips(
+        &self,
+        skip: &[Platform],
+        live: &dyn Fn(Platform, &str) -> bool,
+        reply: Option<(Platform, &str)>,
+    ) -> Vec<SendChip> {
+        let on = self.send_legs(skip, live, reply);
+        self.legs()
+            .into_iter()
+            .map(|l| SendChip {
+                tag: self.leg_tag(l.platform, l.name),
+                on: on.iter().any(|(p, n)| *p == l.platform && *n == l.name),
+                unlinked: skip.contains(&l.platform),
+                leg: l.id,
+                platform: l.platform,
+                name: l.name.to_string(),
+            })
+            .collect()
+    }
+
+    /// the key of chip `at` (0 = the first in the tab's order): that source in or out of the send. `None` = no
+    /// such chip; `Some(false)` = it is the last one on and stays; `Some(true)` = flipped.
+    pub fn flip_chip(
+        &mut self,
+        at: usize,
+        skip: &[Platform],
+        live: &dyn Fn(Platform, &str) -> bool,
+    ) -> Option<bool> {
+        let chip = self.send_chips(skip, live, None).into_iter().nth(at)?;
+        Some(self.toggle_send(&chip.leg, !chip.on, skip, live))
     }
 
     /// what the tab is called on screen: the name without a youtube handle's `@`, or the channel's

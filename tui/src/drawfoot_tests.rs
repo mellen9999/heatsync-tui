@@ -266,20 +266,67 @@ fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at()
     assert_eq!(a.channels[2].name, "@drdisrespect");
 }
 
+/// the lit state of each `[x]` chip in the box's row, by its words: true = reverse video.
+fn chips_lit(a: &App, w: u16) -> Vec<(String, bool)> {
+    use ratatui::style::Modifier;
+    let mut t = Terminal::new(TestBackend::new(w, 1)).unwrap();
+    t.draw(|f| draw_footer(f, f.area(), a, 6, &[])).unwrap();
+    let b = t.backend().buffer();
+    let line: Vec<&str> = (0..w).map(|x| b[(x, 0)].symbol()).collect();
+    let mut out = Vec::new();
+    let mut x = 0;
+    while x < line.len() {
+        if line[x] == "[" {
+            let end = (x..line.len()).find(|i| line[*i] == "]").unwrap();
+            let word: String = line[x + 1..end].concat();
+            let lit = b[(x as u16 + 1, 0)].modifier.contains(Modifier::REVERSED);
+            out.push((word, lit));
+            x = end;
+        }
+        x += 1;
+    }
+    out
+}
+
 #[test]
-fn the_box_tag_numbers_a_platform_the_tab_holds_twice_and_names_where_the_line_goes() {
+fn a_merged_tabs_box_draws_a_chip_per_source_lit_where_the_line_goes() {
     let mut a = app();
-    a.channels[0].extra = vec![(Platform::Twitch, "poke".into())];
+    a.channels[0].extra = vec![
+        (Platform::Twitch, "poke".into()),
+        (Platform::Kick, "xqc".into()),
+    ];
     a.mode = InputMode::Insert;
-    // an untouched tab sends to its one channel: the first
-    assert!(row(&a, 80).contains("xqc·T1 "), "{}", row(&a, 80));
-    // both on: both named
+    // an untouched tab sends to its one channel; the others are there, dim, so you can see what you could add
+    assert_eq!(
+        chips_lit(&a, 80),
+        [
+            ("T1".into(), true),
+            ("K".into(), false),
+            ("T2".into(), false)
+        ]
+    );
     assert!(a.channels[0].toggle_send("twitch:poke", true, &[], &|_, _| false));
-    assert!(row(&a, 80).contains("xqc·T1+T2 "), "{}", row(&a, 80));
-    // a lone channel of its platform stays bare
+    assert_eq!(
+        chips_lit(&a, 80),
+        [
+            ("T1".into(), true),
+            ("K".into(), false),
+            ("T2".into(), true)
+        ]
+    );
+    // a platform this account cannot send on is struck through
+    a.unlinked.insert(Platform::Kick);
+    let mut t = Terminal::new(TestBackend::new(80, 1)).unwrap();
+    t.draw(|f| draw_footer(f, f.area(), &a, 6, &[])).unwrap();
+    let b = t.backend().buffer();
+    let k = (0..80u16).find(|x| b[(*x, 0)].symbol() == "K").unwrap();
+    assert!(b[(k, 0)]
+        .modifier
+        .contains(ratatui::style::Modifier::CROSSED_OUT));
+    // a tab with one source has no chips: its tag is the old `xqc·T`
     let mut b = app();
-    b.channels[0].extra = vec![(Platform::Kick, "xqc".into())];
     b.mode = InputMode::Insert;
+    assert!(chips_lit(&b, 80).is_empty());
     assert!(row(&b, 80).contains("xqc·T "), "{}", row(&b, 80));
 }
 

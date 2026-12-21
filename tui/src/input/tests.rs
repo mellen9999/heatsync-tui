@@ -1762,6 +1762,114 @@ mod send_tests {
         assert!(a.status.is_some(), "it says why");
     }
 
+    /// alt+shift+`n`: a us terminal reports the shifted digit row as these symbols.
+    fn chip(a: &mut App, n: usize) {
+        let sym = "!@#$%^".chars().nth(n - 1).unwrap();
+        press(
+            a,
+            KeyCode::Char(sym),
+            KeyModifiers::ALT | KeyModifiers::SHIFT,
+        );
+    }
+
+    #[test]
+    fn alt_shift_digits_flip_that_chip_in_or_out_by_its_place_and_kitty_reports_the_digit() {
+        let (mut a, rx, trx, _n) = merged();
+        chip(&mut a, 2);
+        assert_eq!(goes_to(&a), vec![Platform::Twitch], "chip 2 is kick");
+        enter(&mut a, "just twitch", 1);
+        assert_eq!((trx.try_iter().count(), chats(&rx).len()), (1, 0));
+        // a terminal that speaks the kitty protocol sends the digit itself, still with shift
+        press(
+            &mut a,
+            KeyCode::Char('2'),
+            KeyModifiers::ALT | KeyModifiers::SHIFT,
+        );
+        assert_eq!(goes_to(&a), vec![Platform::Twitch, Platform::Kick]);
+        // the first chip is twitch: it cannot be the one that leaves the send empty
+        chip(&mut a, 2);
+        chip(&mut a, 1);
+        assert_eq!(goes_to(&a), vec![Platform::Twitch], "the last one stays");
+        assert_eq!(
+            a.status.as_deref(),
+            Some(trf("input.status_send_last", &[("platform", "twitch")]).as_str())
+        );
+    }
+
+    #[test]
+    fn a_second_channel_of_a_platform_gets_its_own_chip_and_the_line_goes_to_each() {
+        let (mut a, rx, trx, _n) = merged();
+        a.channels[0].extra = vec![
+            (Platform::Kick, "xqc".into()),
+            (Platform::Twitch, "poke".into()),
+        ];
+        a.channels[0].send = Default::default();
+        // chips in the tab's order: twitch, kick, then the extra twitch channel; only the first is on
+        let chips = a.channels[0].send_chips(&[], &|_, _| false, None);
+        let marks: Vec<_> = chips.iter().map(|c| (c.tag.as_str(), c.on)).collect();
+        assert_eq!(marks, [("T1", true), ("K", false), ("T2", false)]);
+        chip(&mut a, 3);
+        enter(&mut a, "both twitches", 1);
+        let to: Vec<_> = trx.try_iter().map(|t| t.0).collect();
+        assert_eq!(to, ["xqc", "poke"], "each twitch channel gets its copy");
+        assert!(chats(&rx).is_empty(), "kick was not asked");
+    }
+
+    #[test]
+    fn a_refusal_on_a_second_channel_is_said_for_that_channel_alone() {
+        let (mut a, _rx, _trx, ntx) = merged();
+        a.channels[0].extra = vec![
+            (Platform::Kick, "xqc".into()),
+            (Platform::Twitch, "poke".into()),
+        ];
+        chip(&mut a, 3);
+        enter(&mut a, "hello", 1);
+        ntx.send(crate::twitch::Note {
+            channel: Some("poke".into()),
+            text: "slow mode".into(),
+            held: false,
+            lock: None,
+        })
+        .unwrap();
+        crate::feed::drain_twitch(&mut a);
+        let said: Vec<String> = a.channels[0]
+            .messages
+            .iter()
+            .filter_map(|m| match &m.extra.send {
+                Some(heatsync_core::SendMark::Refused(w)) => Some(w.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(
+            said[0].contains("refused on twitch:poke: slow mode"),
+            "{said:?}"
+        );
+        assert!(
+            !said[0].contains("refused on twitch:xqc") && !said[0].contains("refused on kick"),
+            "{said:?}"
+        );
+    }
+
+    #[test]
+    fn a_chip_past_the_tabs_last_does_nothing_and_a_reply_held_to_its_line_says_so() {
+        let (mut a, _rx, _t, _n) = merged();
+        let before = goes_to(&a);
+        chip(&mut a, 5);
+        assert_eq!(goes_to(&a), before);
+        assert!(a.status.is_none());
+        // a reply goes only to the leg of the line it answers: flipping a chip changes nothing
+        let mut m = crate::sendmark::stand_in(Platform::Kick, "xqc", "bob", "yo", 1);
+        m.extra.send = None;
+        m.id = Some("k-1".into());
+        m.platform = Platform::Kick;
+        a.channels[0].messages.push_back(m);
+        a.channels[0].extra.push((Platform::Kick, "other".into()));
+        a.reply = Some(("k-1".into(), "bob".into()));
+        chip(&mut a, 1);
+        assert_eq!(a.status.as_deref(), Some(tr("input.status_send_reply")));
+    }
+
     #[test]
     fn an_untouched_tab_sends_to_its_one_channel() {
         let (mut a, rx, trx, _n) = merged();

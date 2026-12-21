@@ -237,7 +237,7 @@ draw.h_yank	7436a488	67dd2725
 draw.hint_channel	d53b9f25	80006d99
 draw.hint_feed	24f639a8	d00f7623
 draw.hint_mentions	9ec141bf	462d1ede
-draw.hint_merged	d4a37048	65b39f16
+draw.hint_merged	1a22293d	353ee351
 draw.hint_modlog	b4dcaef8	5ab92d50
 draw.hint_whispers	26b0e44f	e8e82500
 draw.manage_empty	717bc3c2	c8cd6b70
@@ -519,6 +519,7 @@ input.status_play_fallback	f5bfe009	4a4b56df
 input.status_playing	a132b2f1	b3144eba
 input.status_resend_none	b81b0d43	c0983463
 input.status_send_last	c3817afc	e5d0faf9
+input.status_send_reply	3cab7591	8292d9a0
 input.status_sent	6d96736a	a42f4b45
 input.status_sent_ext	d1b65f9c	b0427cb2
 input.status_share_none	faf55242	5d3c207e
@@ -634,10 +635,12 @@ keys.quiet	66fd0759	5cd7f923
 keys.quit	47878736	ee96c01f
 keys.quote_line	f5f98be9	aa8caa9e
 keys.readline	f75b20ae	422b07f8
+keys.report_line	7689b43c	279e4512
 keys.report_person	0b1edf4c	ecacd9d6
 keys.run	672dc2d2	d6709136
 keys.say	f3f92e60	11d0eaf4
 keys.scroll	46ada9da	7df06a35
+keys.send_chips	9fcca09d	77dc1686
 keys.settings	a299d859	5ec0fcb9
 keys.stamps	7a0c62fb	756c1b67
 keys.streamer	86af5b95	0ca7acaf

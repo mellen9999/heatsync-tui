@@ -1496,20 +1496,17 @@ pub(crate) fn draw_footer(
         // you guessing whether a keystroke will type or command.
         let normal = app.line.mode() == edit::Mode::Normal;
         // a virtual tab has no platform, so it carries no ·T.
+        let mut chips: Vec<Span> = Vec::new();
         let target = if let Some(ch) = here.filter(|ch| ch.kind.is_special()) {
             ch.label().to_owned()
         } else if let Some(ch) = here.filter(|ch| ch.merged()) {
-            // a merged tab names the feeds the line goes to: xqc·T+K (a reply goes where its line came from)
+            // a merged tab shows a chip per feed, lit where the line goes (a reply goes where its line came from)
             let from = app
                 .reply
                 .as_ref()
                 .and_then(|(id, _)| crate::input::answered_from(ch, id));
-            let tags: Vec<String> =
-                crate::input::legs_here(app, ch, from.as_ref().map(|(p, c)| (*p, c.as_str())))
-                    .iter()
-                    .map(|l| ch.leg_tag(l.0, l.1))
-                    .collect();
-            format!("{}·{}", ch.label(), tags.join("+"))
+            chips = crate::sendchips::spans(app, ch, from.as_ref().map(|(p, c)| (*p, c.as_str())));
+            ch.label().to_owned()
         } else if let Some(ch) = here {
             format!("{}·{}", ch.label(), ch.platform.letter())
         } else {
@@ -1521,10 +1518,9 @@ pub(crate) fn draw_footer(
             format!(" {target} ")
         };
         let tag = palette::TAG;
-        let mut spans = vec![
-            Span::styled(prompt, tag),
-            Span::styled(" ❯ ", palette::TEXT),
-        ];
+        let mut spans = vec![Span::styled(prompt, tag)];
+        spans.extend(chips);
+        spans.push(Span::styled(" ❯ ", palette::TEXT));
         // replying: a dim chip names who, and goes with the message.
         if let Some((_, user)) = &app.reply {
             spans.push(Span::styled(format!("↪@{user} "), palette::DIM_TAG));
