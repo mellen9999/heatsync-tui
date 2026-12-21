@@ -10,6 +10,7 @@
 //! the result, which is what lets every motion below be tested directly.
 
 use crate::key::{KeyCode, KeyEvent, KeyModifiers};
+use std::ops::Range;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Mode {
@@ -105,6 +106,12 @@ pub struct Line {
     hist: Option<usize>,
     /// the draft we set aside when history walking started.
     stash: Vec<char>,
+    /// the stretches of the draft the box draws as one picture (an emote with its overlays), as char
+    /// ranges: each is ONE position to every motion and edit. only good for the text in `units_of`.
+    units: Vec<Range<usize>>,
+    /// the text `units` were read from: when the text is anything else the units are not used, so a
+    /// change that moved the words can never leave a motion standing on a stale range.
+    units_of: Vec<char>,
 }
 
 impl Default for Line {
@@ -130,6 +137,8 @@ impl Default for Line {
             hist_rev: 0,
             hist: None,
             stash: Vec::new(),
+            units: Vec::new(),
+            units_of: Vec::new(),
         }
     }
 }
@@ -261,6 +270,90 @@ impl Line {
         self.clamp();
     }
 
+    /// the stretches of the draft the box draws as one picture, as char ranges: each is one position (a
+    /// motion steps over it whole, an edit takes it whole, the cursor never rests inside it in normal
+    /// mode). the face gives them before each key, read off what it draws; an empty list is plain text.
+    pub fn set_units(&mut self, units: Vec<Range<usize>>) {
+        let len = self.text.len();
+        let mut units: Vec<Range<usize>> = units
+            .into_iter()
+            .filter(|u| u.start < u.end && u.end <= len)
+            .collect();
+        units.sort_by_key(|u| u.start);
+        // overlapping ranges are one reader's mistake: keep the first, never two claims on a char
+        let mut end = 0;
+        units.retain(|u| {
+            let ok = u.start >= end;
+            if ok {
+                end = u.end;
+            }
+            ok
+        });
+        self.units = units;
+        self.units_of = self.text.clone();
+        self.clamp();
+    }
+
+    /// the units that still stand on this text.
+    fn live(&self) -> &[Range<usize>] {
+        if self.units_of == self.text {
+            &self.units
+        } else {
+            &[]
+        }
+    }
+
+    /// the unit holding char `i`.
+    fn unit_at(&self, i: usize) -> Option<Range<usize>> {
+        self.live().iter().find(|u| u.start <= i && i < u.end).cloned()
+    }
+
+    /// `n` positions forward from `i`: a unit is one, so a step from inside one leaves by its end.
+    fn fwd(&self, mut i: usize, n: usize) -> usize {
+        for _ in 0..n {
+            if i >= self.text.len() {
+                break;
+            }
+            i = self.unit_at(i).map_or(i + 1, |u| u.end);
+        }
+        i.min(self.text.len())
+    }
+
+    /// `n` positions back from `i`: landing in a unit is landing on its first char.
+    fn back(&self, mut i: usize, n: usize) -> usize {
+        for _ in 0..n {
+            if i == 0 {
+                break;
+            }
+            i = self.unit_at(i).map_or(i, |u| u.start).saturating_sub(1);
+            if let Some(u) = self.unit_at(i) {
+                i = u.start;
+            }
+        }
+        i
+    }
+
+    /// `lo..hi` with an end that is inside a unit moved out to the unit's edge: an edit never takes half.
+    fn whole(&self, lo: usize, hi: usize) -> (usize, usize) {
+        let units = self.live();
+        let lo = units
+            .iter()
+            .find(|u| u.start < lo && lo < u.end)
+            .map_or(lo, |u| u.start);
+        let hi = units
+            .iter()
+            .find(|u| u.start < hi && hi < u.end)
+            .map_or(hi, |u| u.end);
+        (lo, hi)
+    }
+
+    /// normal mode rests on a unit's first char, never inside it.
+    fn snap(&mut self) {
+        if let Some(u) = self.unit_at(self.cursor) {
+            self.cursor = u.start;
+        }
+    }
+
     fn snapshot(&mut self) {
         self.redo.clear();
         self.undo.push((self.text.clone(), self.cursor));
@@ -277,6 +370,9 @@ impl Line {
             Mode::Normal => self.text.len().saturating_sub(1),
         };
         self.cursor = self.cursor.min(max);
+        if self.mode == Mode::Normal {
+            self.snap();
+        }
     }
 
     fn take_count(&mut self) -> usize {
@@ -288,6 +384,10 @@ impl Line {
     pub fn key(&mut self, k: KeyEvent) -> Act {
         if self.replaying {
             return self.dispatch(k);
+        }
+        // a picture that finished loading since the last key may hold the cursor: it moves to its edge
+        if self.mode == Mode::Normal {
+            self.snap();
         }
         let plain = !k.modifiers.contains(KeyModifiers::CONTROL)
             && !k.modifiers.contains(KeyModifiers::ALT);
@@ -404,21 +504,29 @@ impl Line {
                 self.clamp();
             }
             KeyCode::Enter => return Act::Send,
-            KeyCode::Backspace => {
-                if self.cursor > 0 {
-                    self.snapshot();
-                    self.cursor -= 1;
-                    self.text.remove(self.cursor);
-                }
-            }
+            KeyCode::Backspace => self.backspace(),
             KeyCode::Delete => {
-                if self.cursor < self.text.len() {
+                // right before a picture: the whole emote goes
+                if let Some(u) = self.live().iter().find(|u| u.start == self.cursor).cloned() {
+                    self.remove_unit(&u);
+                } else if self.cursor < self.text.len() {
                     self.snapshot();
                     self.text.remove(self.cursor);
                 }
             }
-            KeyCode::Left => self.cursor = self.cursor.saturating_sub(1),
-            KeyCode::Right => self.cursor = (self.cursor + 1).min(self.text.len()),
+            // a picture is one step: the caret crosses it from either edge
+            KeyCode::Left => {
+                self.cursor = match self.live().iter().find(|u| u.end == self.cursor) {
+                    Some(u) => u.start,
+                    None => self.cursor.saturating_sub(1),
+                }
+            }
+            KeyCode::Right => {
+                self.cursor = match self.live().iter().find(|u| u.start == self.cursor) {
+                    Some(u) => u.end,
+                    None => (self.cursor + 1).min(self.text.len()),
+                }
+            }
             KeyCode::Home => self.cursor = 0,
             KeyCode::End => self.cursor = self.text.len(),
             // the lines you sent, without leaving insert (vi's k and j do it from normal mode)
@@ -437,6 +545,25 @@ impl Line {
         Act::Continue
     }
 
+    /// backspace: the char before the caret, or the whole emote when the caret is right after one.
+    fn backspace(&mut self) {
+        if let Some(u) = self.live().iter().find(|u| u.end == self.cursor).cloned() {
+            self.remove_unit(&u);
+        } else if self.cursor > 0 {
+            self.snapshot();
+            self.cursor -= 1;
+            self.text.remove(self.cursor);
+        }
+    }
+
+    /// take a unit out of the draft, and only it (the space beside it stays: the next key takes that, as
+    /// in plain vi), as one undo step.
+    fn remove_unit(&mut self, u: &Range<usize>) {
+        self.snapshot();
+        self.text.drain(u.clone());
+        self.cursor = u.start;
+    }
+
     /// the line keys a shell has, which are vi's own in insert mode: ctrl-w takes the word before the
     /// cursor (to the space, as a shell does), ctrl-u everything before it, ctrl-k everything after it,
     /// ctrl-h one character, ctrl-a and ctrl-e go to the line's ends. every cut is one undo step. any
@@ -447,7 +574,10 @@ impl Line {
             'w' => self.word_back(1, true)..at,
             'u' => 0..at,
             'k' => at..self.text.len(),
-            'h' => at.saturating_sub(1)..at,
+            'h' => {
+                self.backspace();
+                return;
+            }
             'a' => {
                 self.cursor = 0;
                 return;
@@ -458,12 +588,14 @@ impl Line {
             }
             _ => return,
         };
-        if cut.is_empty() {
+        // a cut that reaches into a picture takes all of it
+        let (lo, hi) = self.whole(cut.start, cut.end);
+        if lo >= hi {
             return;
         }
         self.snapshot();
-        self.cursor = cut.start;
-        self.text.drain(cut);
+        self.cursor = lo;
+        self.text.drain(lo..hi);
     }
 
     fn normal_key(&mut self, k: KeyEvent) -> Act {
@@ -497,7 +629,12 @@ impl Line {
                     }
                 }
                 Await::Replace => {
-                    if self.cursor < self.text.len() {
+                    if let Some(u) = self.unit_at(self.cursor) {
+                        // a picture is one position: the one char takes its whole place
+                        self.snapshot();
+                        self.text.splice(u.clone(), [c]);
+                        self.cursor = u.start;
+                    } else if self.cursor < self.text.len() {
                         self.snapshot();
                         self.text[self.cursor] = c;
                     }
@@ -527,11 +664,11 @@ impl Line {
             // ---- motions ------------------------------------------------
             'h' => {
                 let n = self.take_count();
-                self.apply_motion(self.cursor.saturating_sub(n), false)
+                self.apply_motion(self.back(self.cursor, n), false)
             }
             'l' | ' ' => {
                 let n = self.take_count();
-                self.apply_motion((self.cursor + n).min(self.text.len()), false)
+                self.apply_motion(self.fwd(self.cursor, n), false)
             }
             '0' => self.apply_motion(0, false),
             '^' => {
@@ -577,18 +714,18 @@ impl Line {
             // ---- edits ----------------------------------------------------
             'x' => {
                 let n = self.take_count();
-                let end = (self.cursor + n).min(self.text.len());
+                let end = self.fwd(self.cursor, n);
                 self.cut(self.cursor, end, false);
             }
             'X' => {
                 let n = self.take_count();
-                let start = self.cursor.saturating_sub(n);
+                let start = self.back(self.cursor, n);
                 self.cut(start, self.cursor, false);
             }
             'r' => self.awaiting = Some(Await::Replace),
             'i' => self.mode = Mode::Insert,
             'a' => {
-                self.cursor = (self.cursor + 1).min(self.text.len());
+                self.cursor = self.fwd(self.cursor, 1);
                 self.mode = Mode::Insert;
             }
             'I' => {
@@ -603,7 +740,7 @@ impl Line {
                 if !self.reg.is_empty() {
                     self.snapshot();
                     let at = if c == 'p' {
-                        (self.cursor + 1).min(self.text.len())
+                        self.fwd(self.cursor, 1)
                     } else {
                         self.cursor
                     };
@@ -621,11 +758,16 @@ impl Line {
                     return Act::Continue;
                 }
                 let n = self.take_count();
-                let end = (self.cursor + n).min(self.text.len());
+                let end = self.fwd(self.cursor, n);
                 if self.cursor < end {
                     self.snapshot();
-                    for c in &mut self.text[self.cursor..end] {
-                        *c = flip(*c);
+                    // an emote's letters are its name: flipped, it would be another word
+                    let from = self.cursor;
+                    // (read before the first flip: a changed text takes the units' standing away)
+                    let flip_at: Vec<usize> =
+                        (from..end).filter(|&i| self.unit_at(i).is_none()).collect();
+                    for i in flip_at {
+                        self.text[i] = flip(self.text[i]);
                     }
                     self.cursor = end;
                     self.clamp();
@@ -638,7 +780,7 @@ impl Line {
                     return Act::Continue;
                 }
                 let n = self.take_count();
-                let end = (self.cursor + n).min(self.text.len());
+                let end = self.fwd(self.cursor, n);
                 self.cut(self.cursor, end, true);
             }
             'S' => {
@@ -679,11 +821,12 @@ impl Line {
                 }
             }
             KeyCode::Left => {
-                self.cursor = self.cursor.saturating_sub(1);
+                self.cursor = self.back(self.cursor, 1);
+                self.clamp();
                 Act::Continue
             }
             KeyCode::Right => {
-                self.cursor += 1;
+                self.cursor = self.fwd(self.cursor, 1);
                 self.clamp();
                 Act::Continue
             }
@@ -705,7 +848,8 @@ impl Line {
                 Act::Continue
             }
             KeyCode::Backspace => {
-                self.cursor = self.cursor.saturating_sub(1);
+                self.cursor = self.back(self.cursor, 1);
+                self.clamp();
                 Act::Continue
             }
             _ => Act::Continue,
@@ -735,7 +879,10 @@ impl Line {
                     (target, self.cursor)
                 };
                 match op {
-                    'y' => self.reg = self.text[lo..hi].to_vec(),
+                    'y' => {
+                        let (lo, hi) = self.whole(lo, hi);
+                        self.reg = self.text[lo..hi].to_vec();
+                    }
                     'd' => self.cut(lo, hi, false),
                     'c' => self.cut(lo, hi, true),
                     _ => {}
@@ -761,8 +908,10 @@ impl Line {
     }
 
     /// remove `lo..hi` into the register. `into_insert` is the `c` behaviour.
+    /// a range that reaches into a picture takes all of it.
     fn cut(&mut self, lo: usize, hi: usize, into_insert: bool) {
         let hi = hi.min(self.text.len());
+        let (lo, hi) = self.whole(lo.min(hi), hi);
         if lo < hi {
             self.snapshot();
             self.reg = self.text[lo..hi].to_vec();
@@ -808,6 +957,10 @@ impl Line {
             if i >= len {
                 break;
             }
+            // a picture is one word: past it whole, then over the blanks
+            if let Some(u) = self.unit_at(i) {
+                i = u.end;
+            }
             let start = if big {
                 1.min(class(self.text[i]))
             } else {
@@ -831,9 +984,18 @@ impl Line {
             if i == 0 {
                 break;
             }
+            i = self.unit_at(i).map_or(i, |u| u.start);
+            if i == 0 {
+                break;
+            }
             i -= 1;
             while i > 0 && self.text[i].is_whitespace() {
                 i -= 1;
+            }
+            // landing in a picture is landing on it
+            if let Some(u) = self.unit_at(i) {
+                i = u.start;
+                continue;
             }
             let c = cls(self.text[i], big);
             while i > 0 && cls(self.text[i - 1], big) == c && c != 0 {
@@ -847,6 +1009,10 @@ impl Line {
         let mut i = self.cursor;
         let len = self.text.len();
         for _ in 0..n {
+            // from a picture the walk starts at its end
+            if let Some(u) = self.unit_at(i) {
+                i = u.end - 1;
+            }
             if i + 1 >= len {
                 break;
             }
@@ -860,6 +1026,10 @@ impl Line {
             let c = cls(self.text[i], big);
             while i + 1 < len && cls(self.text[i + 1], big) == c {
                 i += 1;
+            }
+            // a picture is one word: its end is the word's end
+            if let Some(u) = self.unit_at(i) {
+                i = u.end - 1;
             }
         }
         i.min(len.saturating_sub(1))
@@ -900,6 +1070,9 @@ fn cls(c: char, big: bool) -> u8 {
         k
     }
 }
+
+#[cfg(test)]
+mod units_tests;
 
 #[cfg(test)]
 mod tests {
