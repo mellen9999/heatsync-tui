@@ -10,7 +10,6 @@ use super::{cols, Place, RowPlan, Rows};
 use crate::emote::emojikey;
 use crate::emote::fb::{FbEmotes, Slot};
 use heatsync_core::emoji::{pieces, Piece};
-use heatsync_core::only::BIG_SCALE;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthChar;
@@ -22,7 +21,7 @@ impl Rows {
         if self.full {
             return;
         }
-        let rows = if self.big { BIG_SCALE } else { 1 };
+        let rows = emojikey::rows(self.big, self.small_emoji);
         let ew = emojikey::width(rows);
         let ww = pieces(word).fold(0u16, |n, p| {
             n.saturating_add(match p {
@@ -112,7 +111,7 @@ impl Rows {
             self.big_miss |= self.big;
             return;
         }
-        let key = crate::zebra::picture_key(emojikey::key(e, self.big), self.under);
+        let key = crate::zebra::picture_key(emojikey::key(e, rows), self.under);
         self.pic_h = self.pic_h.max(rows);
         let pad = |n: u16| Span::raw(" ".repeat(usize::from(n)));
         match fb.emoji(&key) {
@@ -141,7 +140,7 @@ impl Rows {
     /// blank: the same width as the picture, so a line never moves either way.
     pub(super) fn mark_slot(&mut self, cluster: &str, stand: Span<'static>, fb: &FbEmotes) {
         let w = emojikey::W;
-        let key = crate::zebra::picture_key(emojikey::key(cluster, false), self.under);
+        let key = crate::zebra::picture_key(emojikey::key(cluster, 1), self.under);
         if fb.emoji(&key) == Slot::Ready {
             self.places.push(Place {
                 col: self.col,
@@ -189,6 +188,7 @@ mod tests {
     use crate::emote::fb::Slot;
     use crate::emote::fbdev::MemDev;
     use crate::emote::fbpack::{test_format, Format};
+    use crate::emote::render::EMOTE_H;
     use heatsync_core::emote::Emote;
     use image::{Rgba, RgbaImage};
     use std::sync::Arc;
@@ -269,19 +269,20 @@ mod tests {
         zebra: false,
         under: crate::zebra::Under::Black,
         tagged: None,
+        emoji_small: false,
     };
 
     #[test]
-    fn on_the_console_an_emoji_holds_its_two_cells_and_becomes_a_picture() {
+    fn on_the_console_an_emoji_holds_its_four_cells_and_becomes_a_picture() {
         let (fb, fmt) = console();
         let mode = EmoteMode::Fb(&fb);
         let m = msg("hi 🌇 you");
-        // asked for and still being built: the two cells are held blank
+        // asked for and still being built: its four cells are held blank
         let loading = layout_message(&m, EmoteSet::none(), mode, 40, &Look::default());
-        assert_eq!(text(&loading[0]), "u: hi    you");
+        assert_eq!(text(&loading[0]), "u: hi      you");
         assert!(loading[0].places.is_empty());
-        // built: a picture in exactly those cells, on a one-row line
-        let key = emojikey::key("🌇", false);
+        // built: a picture in exactly those cells, two rows tall
+        let key = emojikey::key("🌇", 2);
         fb.test_ready_emoji(&fmt, &key, red());
         let ready = layout_message(&m, EmoteSet::none(), mode, 40, &Look::default());
         assert_eq!(
@@ -289,12 +290,12 @@ mod tests {
             text(&loading[0]),
             "nothing moves when it lands"
         );
-        assert_eq!(ready[0].h, 1);
+        assert_eq!(ready[0].h, 2);
         let p = &ready[0].places[0];
-        assert_eq!((p.col, p.w, p.key.as_str()), (6, 2, key.as_str()));
+        assert_eq!((p.col, p.w, p.key.as_str()), (6, 4, key.as_str()));
         // glued to a word: still a picture, the word's letters around it
         let glued = layout_message(&msg("lol🌇!"), EmoteSet::none(), mode, 40, &Look::default());
-        assert_eq!(text(&glued[0]), "u: lol  !");
+        assert_eq!(text(&glued[0]), "u: lol    !");
         assert_eq!(glued[0].places[0].col, 6);
     }
 
@@ -310,12 +311,12 @@ mod tests {
         let (fb, fmt) = console();
         let mode = EmoteMode::Fb(&fb);
         let m = reply("so 🌆 nice");
-        let key = emojikey::key("🌆", false);
+        let key = emojikey::key("🌆", 1);
         let on_stripe = Look {
             under: crate::zebra::Under::Stripe,
             ..Look::default()
         };
-        // asked for and still being built: the two cells are held blank, never the `::`
+        // asked for and still being built: its four cells are held blank, never the `::`
         let loading = layout_message(&m, EmoteSet::none(), mode, 40, &on_stripe);
         assert_eq!(text(&loading[0]), "↪@tar: so    nice");
         assert!(loading[0].places.is_empty());
@@ -351,7 +352,7 @@ mod tests {
     #[test]
     fn a_replys_emoji_with_no_picture_keeps_the_stand_in_and_every_other_tier_keeps_it_as_text() {
         let (mut fb, _) = console();
-        let key = emojikey::key("🇯🇯", false);
+        let key = emojikey::key("🇯🇯", 1);
         assert_eq!(fb.test_settle(&key), Slot::Missing);
         let rows = layout_message(
             &reply("a 🇯🇯 b"),
@@ -370,6 +371,32 @@ mod tests {
     }
 
     #[test]
+    fn an_emoji_in_a_line_is_the_emotes_height_by_default_and_a_big_line_gets_four_rows() {
+        let (fb, _) = console();
+        let mode = EmoteMode::Fb(&fb);
+        let rows = layout_message(
+            &msg("hi 🌇 you"),
+            EmoteSet::none(),
+            mode,
+            40,
+            &Look::default(),
+        );
+        assert_eq!(rows[0].h, crate::emote::render::EMOTE_H, "two rows tall");
+        let at = rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect::<String>();
+        assert_eq!(
+            at, "u: hi      you",
+            "four cells held, the line does not move"
+        );
+        let big = layout_message(&msg("🌇"), EmoteSet::none(), mode, 40, &BIG);
+        assert_eq!(big[0].h, crate::emote::render::BIG_H, "four rows tall");
+    }
+
+    #[test]
     fn every_other_tier_keeps_the_emoji_as_text() {
         let store = EmoteStore::test_store(8, 16);
         for mode in [EmoteMode::Term(&store), EmoteMode::Text] {
@@ -383,7 +410,7 @@ mod tests {
     fn an_emoji_with_no_picture_is_the_stand_in_in_the_same_cells() {
         let (mut fb, _) = console();
         // no font joins this, on any machine (no such flag)
-        let key = emojikey::key("🇯🇯", false);
+        let key = emojikey::key("🇯🇯", 2);
         assert_eq!(fb.test_settle(&key), Slot::Missing);
         let rows = layout_message(
             &msg("a 🇯🇯 b"),
@@ -392,7 +419,7 @@ mod tests {
             40,
             &Look::default(),
         );
-        assert_eq!(text(&rows[0]), "u: a :: b");
+        assert_eq!(text(&rows[0]), "u: a ::   b");
         assert!(rows[0].places.is_empty());
     }
 
@@ -400,27 +427,36 @@ mod tests {
     fn a_big_line_draws_its_emoji_at_the_emote_scale_on_the_text_rows() {
         let (fb, fmt) = console();
         let mode = EmoteMode::Fb(&fb);
-        let big = emojikey::key("🌇", true);
+        let big = emojikey::key("🌇", 4);
         fb.test_ready_emoji(&fmt, &big, red());
-        // emoji alone: two rows, four cells each
-        let alone = layout_message(&msg("🌇🌇"), EmoteSet::none(), mode, 40, &BIG);
-        assert_eq!(alone[0].h, BIG_SCALE);
+        // emoji alone: four rows (the big emote's), eight cells each
+        let alone = layout_message(&msg("🌇🌇"), EmoteSet::none(), mode, 80, &BIG);
+        assert_eq!(alone[0].h, BIG_H);
         let w: Vec<(u16, u16)> = alone[0].places.iter().map(|p| (p.col, p.w)).collect();
-        assert_eq!(w, [(3, 4), (7, 4)]);
+        assert_eq!(w, [(3, 8), (11, 8)]);
         assert!(alone[0].places.iter().all(|p| p.key == big));
         // beside a big emote the row is the emote's height and the emoji keeps its own
         let with = layout_message(&msg("Kappa 🌇"), &kappa(), mode, 40, &BIG);
         assert_eq!(with[0].h, BIG_H);
-        assert!(with[0].places.iter().any(|p| p.key == big && p.w == 4));
-        // a word makes the line normal: one row, two cells
+        assert!(with[0].places.iter().any(|p| p.key == big && p.w == 8));
+        // a word makes the line normal: the emotes' height, four cells
         let normal = layout_message(&msg("🌇 hi"), EmoteSet::none(), mode, 40, &BIG);
+        assert_eq!(normal[0].h, EMOTE_H);
+        // the 1x setting takes it back to a row of text and the old big size
+        let small = Look {
+            emoji_small: true,
+            ..BIG
+        };
+        let normal = layout_message(&msg("🌇 hi"), EmoteSet::none(), mode, 40, &small);
         assert_eq!(normal[0].h, 1);
+        let big = layout_message(&msg("🌇"), EmoteSet::none(), mode, 40, &small);
+        assert_eq!(big[0].h, BIG_SCALE);
     }
 
     #[test]
     fn a_run_of_emoji_wider_than_the_row_wraps_between_them() {
         let (fb, fmt) = console();
-        let key = emojikey::key("😂", false);
+        let key = emojikey::key("😂", 2);
         fb.test_ready_emoji(&fmt, &key, red());
         let rows = layout_message(
             &msg(&"😂".repeat(30)),
@@ -472,7 +508,7 @@ mod tests {
     #[test]
     fn on_the_console_a_heatsync_users_flame_is_a_picture_and_never_an_h() {
         let (fb, fmt) = console();
-        let flame = emojikey::key("\u{1f525}", false);
+        let flame = emojikey::key("\u{1f525}", 1);
         // asked for, still being built: the `H` holds the cells (and the picture is requested)
         let before = fb.test_cached();
         let (loading, places) = flame_row(&fb, &known(), false);
@@ -502,7 +538,7 @@ mod tests {
     #[test]
     fn with_no_emoji_font_the_flame_stays_the_h() {
         let (fb, _) = console();
-        fb.test_missing_emoji(&emojikey::key("\u{1f525}", false));
+        fb.test_missing_emoji(&emojikey::key("\u{1f525}", 1));
         let (row, places) = flame_row(&fb, &known(), false);
         assert_eq!(row, "H  u: hi");
         assert!(places.is_empty());
@@ -511,8 +547,8 @@ mod tests {
     #[test]
     fn a_picked_badge_is_a_picture_that_replaces_the_flame() {
         let (fb, fmt) = console();
-        let flame = emojikey::key("\u{1f525}", false);
-        let star = emojikey::key(&emojikey::mark("plus_12m"), false);
+        let flame = emojikey::key("\u{1f525}", 1);
+        let star = emojikey::key(&emojikey::mark("plus_12m"), 1);
         fb.test_ready_emoji(&fmt, &flame, red());
         fb.test_ready_emoji(&fmt, &star, red());
         let picked = UserLook {
@@ -543,7 +579,7 @@ mod tests {
         assert!(none.is_empty());
         // the glyph (the console turns it into ascii at the frame) holds the first cell
         assert_eq!(waiting, "u \u{25b2} : hi");
-        fb.test_ready_emoji(&fmt, &emojikey::key(&emojikey::mark("ember"), false), red());
+        fb.test_ready_emoji(&fmt, &emojikey::key(&emojikey::mark("ember"), 1), red());
         let (ready, places) = flame_row(&fb, &picked, false);
         assert_eq!(
             ready.chars().count(),

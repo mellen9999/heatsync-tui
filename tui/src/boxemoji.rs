@@ -38,7 +38,7 @@ pub(crate) fn lay(
                 // a picture is two cells: an emoji the text draws in one or three keeps its text
                 Piece::Emoji(e) if e.width() != usize::from(emojikey::W) => text.push_str(e),
                 Piece::Emoji(e) => {
-                    let key = emojikey::key(e, false);
+                    let key = emojikey::key(e, 1);
                     match fb.emoji(&key) {
                         Slot::Ready if at.saturating_add(emojikey::W) <= width => {
                             places.push(Place {

@@ -477,6 +477,7 @@ room.sub_only_off=仅限 sub 已关闭
 room.sub_only_on=仅限 sub 已开启
 settings.d_chat_logs=在本机保存聊天记录（设置文件夹 › logs，每天一个文件）
 settings.d_colon_list=: 列表的排序 — emote、emoji 或仅 emoji
+settings.d_emoji_size=linux 控制台里的 emoji 大小：2x 与表情同高，1x 为一行
 settings.d_color=颜色：auto、never 或 always
 settings.d_console_palette=在 linux 控制台上使用精确的颜色,退出时还原 · 运行期间其他 tmux 窗格的颜色也会变
 settings.d_show_drugs=显示毒品表情

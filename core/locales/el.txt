@@ -477,6 +477,7 @@ room.sub_only_off=sub-only off
 room.sub_only_on=sub-only on
 settings.d_chat_logs=αποθήκευση logs chat σε αυτό το μηχάνημα (φάκελος ρυθμίσεων › logs, ένα αρχείο τη μέρα)
 settings.d_colon_list=τι προηγείται στη λίστα με : — emotes, emoji ή μόνο emoji
+settings.d_emoji_size=μέγεθος emoji στην κονσόλα linux: 2x είναι το ύψος των emotes, 1x είναι μία γραμμή
 settings.d_color=χρώμα: auto, never ή always
 settings.d_console_palette=ακριβή χρώματα στην κονσόλα linux, επιστρέφονται στην έξοδο · τα άλλα πάνελ του tmux αλλάζουν χρώμα όσο τρέχει
 settings.d_show_drugs=εμφάνιση emotes ναρκωτικών

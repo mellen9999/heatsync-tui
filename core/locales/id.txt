@@ -477,6 +477,7 @@ room.sub_only_off=hanya sub mati
 room.sub_only_on=hanya sub nyala
 settings.d_chat_logs=simpan log chat di mesin ini (folder pengaturan › logs, satu file per hari)
 settings.d_colon_list=apa yang memimpin daftar : — emote, emoji, atau hanya emoji
+settings.d_emoji_size=ukuran emoji di konsol linux: 2x setinggi emote, 1x satu baris
 settings.d_color=warna: auto, never atau always
 settings.d_console_palette=warna persis di konsol linux, dikembalikan saat keluar · panel tmux lain berubah warna selama berjalan
 settings.d_show_drugs=tampilkan emote narkoba

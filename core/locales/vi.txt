@@ -477,6 +477,7 @@ room.sub_only_off=sub-only tắt
 room.sub_only_on=sub-only bật
 settings.d_chat_logs=lưu nhật ký chat trên máy này (thư mục cài đặt › logs, mỗi ngày một tệp)
 settings.d_colon_list=thứ dẫn đầu danh sách : — emote, emoji hoặc chỉ emoji
+settings.d_emoji_size=cỡ emoji trong console linux: 2x cao bằng emote, 1x là một dòng
 settings.d_color=màu: auto, never hoặc always
 settings.d_console_palette=màu chính xác trên console linux, trả lại khi thoát · các ô tmux khác đổi màu khi nó chạy
 settings.d_show_drugs=hiện emote ma túy

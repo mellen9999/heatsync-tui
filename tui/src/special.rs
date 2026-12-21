@@ -1082,6 +1082,7 @@ pub(crate) mod tests {
             zebra: false,
             tab_counter: Default::default(),
             colon_order: Default::default(),
+            emoji_small: false,
             filters: Default::default(),
             people: Default::default(),
             notes: Default::default(),

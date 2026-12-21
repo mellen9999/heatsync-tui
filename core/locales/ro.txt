@@ -477,6 +477,7 @@ room.sub_only_off=sub-only oprit
 room.sub_only_on=sub-only pornit
 settings.d_chat_logs=salvează jurnalele chatului pe acest calculator (dosarul setărilor › logs, un fișier pe zi)
 settings.d_colon_list=ce deschide lista de : — emote-uri, emoji sau doar emoji
+settings.d_emoji_size=mărimea emoji în consola linux: 2x este înălțimea emote-urilor, 1x este un rând
 settings.d_color=culoare: auto, never sau always
 settings.d_console_palette=culori exacte în consola linux, înapoiate la ieșire · celelalte panouri tmux își schimbă culoarea cât rulează
 settings.d_show_drugs=arată emoticoanele cu droguri

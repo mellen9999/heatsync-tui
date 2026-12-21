@@ -477,6 +477,7 @@ room.sub_only_off=kun for abonnenter fra
 room.sub_only_on=kun for abonnenter til
 settings.d_chat_logs=gem chatlogs på denne maskine (indstillingsmappen › logs, én fil pr. dag)
 settings.d_colon_list=hvad : listen starter med: emotes, emoji eller kun emoji
+settings.d_emoji_size=emoji-størrelse i linux-konsollen: 2x er emotens højde, 1x er én række
 settings.d_color=farve: auto, never eller always
 settings.d_console_palette=præcise farver på linux-konsollen, gives tilbage når du afslutter · andre tmux-ruder skifter farve, mens den kører
 settings.d_show_drugs=vis emotes med stoffer

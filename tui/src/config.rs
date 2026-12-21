@@ -136,6 +136,8 @@ pub struct Config {
     pub tab_counter: crate::tablabel::Counter,
     /// what leads the `:` list (`colon_list=emoji|emoji_only`; emotes first is the default, so only the others are written).
     pub colon_order: heatsync_core::complete::ColonOrder,
+    /// a line's emoji on the linux console stay one row tall (`emoji_size=1x`; the emotes' height, `2x`, is the default, so only `1x` is written).
+    pub emoji_small: bool,
     /// hide known chat bots / `!commands` / repeated lines (`hide_bots=on`, ...; off by default, like
     /// the desktop app, so only the on is written).
     pub hide_bots: bool,
@@ -945,6 +947,7 @@ pub(crate) fn parse(text: &str) -> Config {
         color: Default::default(),
         tab_counter: Default::default(),
         colon_order: Default::default(),
+        emoji_small: false,
         hide_bots: false,
         hide_anon_posts: false,
         hide_cmds: false,
@@ -1058,6 +1061,11 @@ pub(crate) fn parse(text: &str) -> Config {
                     cfg.colon_order =
                         heatsync_core::complete::ColonOrder::parse(v).unwrap_or(cfg.colon_order)
                 }
+                "emoji_size" => match v {
+                    "1x" => cfg.emoji_small = true,
+                    "2x" => cfg.emoji_small = false,
+                    _ => {}
+                },
                 "readable" => cfg.readable = flag(v).unwrap_or(cfg.readable),
                 "console_palette" => cfg.console_palette = flag(v).unwrap_or(cfg.console_palette),
                 "color" => cfg.color = crate::colour::When::parse(v).unwrap_or(cfg.color),
@@ -1372,6 +1380,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.colon_order != heatsync_core::complete::ColonOrder::Emotes {
         out.push_str(&format!("colon_list={}\n", cfg.colon_order.word()));
+    }
+    if cfg.emoji_small {
+        out.push_str("emoji_size=1x\n");
     }
     for (on, key) in [
         (cfg.hide_bots, "hide_bots"),
@@ -1740,6 +1751,18 @@ mod tests {
         );
         assert_eq!(a.twitch_oauth.as_deref(), Some("PASTED"));
         assert!(a.twitch_refresh.is_none() && a.kick_token.is_none());
+    }
+
+    #[test]
+    fn emoji_are_the_emotes_height_by_default_and_only_the_small_size_is_written() {
+        assert!(!parse("").emoji_small);
+        assert!(!parse("emoji_size=2x\n").emoji_small);
+        assert!(parse("emoji_size=1x\n").emoji_small);
+        assert!(!parse("emoji_size=huge\n").emoji_small);
+        assert!(!render(&parse("")).contains("emoji_size"));
+        let c = parse("emoji_size=1x\n");
+        assert!(render(&c).contains("emoji_size=1x\n"));
+        assert!(parse(&render(&c)).emoji_small);
     }
 
     #[test]

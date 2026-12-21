@@ -477,6 +477,7 @@ room.sub_only_off=ปิด sub-only
 room.sub_only_on=เปิด sub-only
 settings.d_chat_logs=บันทึกล็อกแชทไว้ในเครื่องนี้ (โฟลเดอร์การตั้งค่า › logs วันละไฟล์)
 settings.d_colon_list=สิ่งที่นำในรายการ : — emote, emoji หรือเฉพาะ emoji
+settings.d_emoji_size=ขนาดอีโมจิในคอนโซล linux: 2x สูงเท่าอีโมต, 1x คือหนึ่งแถว
 settings.d_color=สี: auto, never หรือ always
 settings.d_console_palette=ใช้สีที่แม่นยำบนคอนโซล linux แล้วคืนค่าเมื่อออก · แผง tmux อื่นจะเปลี่ยนสีระหว่างที่ทำงาน
 settings.d_show_drugs=แสดงอีโมตยาเสพติด

@@ -112,8 +112,18 @@ impl Console {
     }
 }
 
-/// `u: a 🌇 b`: the emoji takes columns 5 and 6 of the first row.
-const EMOJI_CELLS: [(usize, usize); 2] = [(5, 0), (6, 0)];
+/// `u: a 🌇 b`: the emoji is the emotes' height, two rows of four cells, from column 5 (the text sits on
+/// the row below the first, on the picture's bottom row).
+const EMOJI_CELLS: [(usize, usize); 8] = [
+    (5, 0),
+    (6, 0),
+    (7, 0),
+    (8, 0),
+    (5, 1),
+    (6, 1),
+    (7, 1),
+    (8, 1),
+];
 
 fn paints_exactly_its_cells_and_leaves_them_clean(c: &mut Console) {
     let before = c.frame(None);
@@ -130,15 +140,19 @@ fn paints_exactly_its_cells_and_leaves_them_clean(c: &mut Console) {
         .map(|(x, y, _)| (*x, *y))
         .collect();
     assert!(
-        !wrote.contains(&(5, 0)) && !wrote.contains(&(6, 0)),
+        EMOJI_CELLS
+            .iter()
+            .all(|&(c, r)| !wrote.contains(&(c as u16, r as u16))),
         "{wrote:?}"
     );
-    assert!(wrote.contains(&(3, 0)) && wrote.contains(&(8, 0)));
+    assert!(wrote.contains(&(3, 1)) && wrote.contains(&(9, 1)));
     // the line scrolls away: both cells are written again, so the console wipes the pixels
     let gone = c.frame(None);
     let wrote: Vec<(u16, u16)> = shown.diff(&gone).iter().map(|(x, y, _)| (*x, *y)).collect();
     assert!(
-        wrote.contains(&(5, 0)) && wrote.contains(&(6, 0)),
+        EMOJI_CELLS
+            .iter()
+            .all(|&(c, r)| wrote.contains(&(c as u16, r as u16))),
         "{wrote:?}"
     );
 }
@@ -146,7 +160,7 @@ fn paints_exactly_its_cells_and_leaves_them_clean(c: &mut Console) {
 #[test]
 fn an_emoji_paints_its_own_two_cells_and_they_are_wiped_when_it_leaves() {
     let mut c = console();
-    let key = emojikey::key("🌇", false);
+    let key = emojikey::key("🌇", 2);
     c.fb.test_ready_emoji(
         &c.fmt,
         &key,
@@ -158,7 +172,7 @@ fn an_emoji_paints_its_own_two_cells_and_they_are_wiped_when_it_leaves() {
 #[test]
 fn the_system_fonts_sunset_reaches_the_screen() {
     let mut c = console();
-    let key = emojikey::key("🌇", false);
+    let key = emojikey::key("🌇", 2);
     if c.fb.test_settle(&key) != Slot::Ready {
         let _ = writeln!(
             std::io::stderr(),
@@ -177,10 +191,11 @@ fn the_system_fonts_sunset_reaches_the_screen() {
 fn an_emoji_with_no_picture_never_reaches_the_console_as_a_block() {
     let mut c = console();
     // no font joins it (no such flag): the stand-in, in the same two cells
-    assert_eq!(c.fb.test_settle(&emojikey::key("🇯🇯", false)), Slot::Missing);
+    assert_eq!(c.fb.test_settle(&emojikey::key("🇯🇯", 2)), Slot::Missing);
     let shown = c.frame(Some("a 🇯🇯 b"));
-    let row: String = (0..COLS).map(|x| shown[(x, 0)].symbol()).collect();
-    assert_eq!(row.trim_end(), "u: a :: b");
+    // two rows tall like its picture would be: the text is on the bottom one
+    let row: String = (0..COLS).map(|x| shown[(x, 1)].symbol()).collect();
+    assert_eq!(row.trim_end(), "u: a ::   b");
     assert!(c.lit_cells().is_empty());
 }
 
@@ -282,7 +297,7 @@ fn on_the_console_a_replys_context_row_is_black_and_its_own_row_is_the_stripe() 
 #[test]
 fn on_the_console_a_replys_context_row_paints_its_emoji_and_keeps_no_stand_in() {
     let mut c = console();
-    let key = emojikey::key("🌆", false);
+    let key = emojikey::key("🌆", 1);
     c.fb.test_ready_emoji(
         &c.fmt,
         &key,

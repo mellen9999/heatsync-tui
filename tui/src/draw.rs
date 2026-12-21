@@ -580,6 +580,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
                     ch,
                 }),
                 tagged: Some(&tagged),
+                emoji_small: app.emoji_small,
             },
         );
         if let Some(f) = find {

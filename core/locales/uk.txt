@@ -477,6 +477,7 @@ room.sub_only_off=лише саби вимк.
 room.sub_only_on=лише саби увімк.
 settings.d_chat_logs=зберігати логи чату на цьому комп'ютері (тека налаштувань › logs, файл на день)
 settings.d_colon_list=що йде першим у списку після : — емоути, емодзі або лише емодзі
+settings.d_emoji_size=розмір емодзі в консолі linux: 2x — висота емоутів, 1x — один рядок
 settings.d_color=колір: auto, never або always
 settings.d_console_palette=точні кольори в консолі linux, повертаються при виході · інші панелі tmux змінюють колір, поки вона працює
 settings.d_show_drugs=показувати емоути з наркотиками

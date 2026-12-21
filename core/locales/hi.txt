@@ -477,6 +477,7 @@ room.sub_only_off=sub-only बंद
 room.sub_only_on=sub-only चालू
 settings.d_chat_logs=इस मशीन पर चैट लॉग सहेजें (सेटिंग्स फ़ोल्डर › logs, हर दिन एक फ़ाइल)
 settings.d_colon_list=: सूची में पहले क्या आए — emote, emoji या सिर्फ़ emoji
+settings.d_emoji_size=लिनक्स कंसोल में इमोजी का आकार: 2x इमोट की ऊँचाई है, 1x एक पंक्ति है
 settings.d_color=रंग: auto, never या always
 settings.d_console_palette=लिनक्स कंसोल पर सटीक रंग, बाहर निकलने पर लौटा दिए जाते हैं · चलते समय दूसरे tmux पैनल का रंग बदल जाता है
 settings.d_show_drugs=ड्रग्स वाले इमोट दिखाओ

@@ -286,6 +286,13 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row(
+        "emoji_size",
+        2,
+        Kind::Words(&["2x", "1x"]),
+        "settings.d_emoji_size",
+        None,
+    ),
+    row(
         "tab_opens_list",
         2,
         Kind::Bool,
@@ -527,6 +534,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "tab_pos" => app.tab_pos.as_str().into(),
         "tab_counter" => app.tab_counter.as_str().into(),
         "colon_list" => app.colon_order.word().into(),
+        "emoji_size" => if app.emoji_small { "1x" } else { "2x" }.into(),
         "tab_opens_list" => onoff(app.tab_list),
         "quiet_tabs" => onoff(
             app.channels
@@ -651,6 +659,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
                 app.colon_order = o;
             }
         }
+        "emoji_size" => app.emoji_small = word == "1x",
         "tab_opens_list" => app.tab_list = on,
         "mention_bell" => {
             if let Some(b) = crate::alert::Bell::parse(word) {

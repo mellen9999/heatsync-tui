@@ -89,7 +89,7 @@ impl Console {
     fn ready_emoji(&self, emoji: &str, ink: [u8; 3]) {
         self.fb().test_ready_emoji(
             &self.fmt,
-            &emojikey::key(emoji, false),
+            &emojikey::key(emoji, 1),
             RgbaImage::from_pixel(17, 16, Rgba([ink[0], ink[1], ink[2], 255])),
         );
     }
@@ -176,7 +176,7 @@ fn an_emoji_still_loading_holds_its_cells_blank_and_one_with_no_picture_is_the_s
     assert!(c.lit_cells().is_empty());
     // the font has none for it: the dim `::` the console always showed
     let mut c = console("a \u{1F1EF}\u{1F1EF} b");
-    let key = emojikey::key("\u{1F1EF}\u{1F1EF}", false);
+    let key = emojikey::key("\u{1F1EF}\u{1F1EF}", 1);
     c.app.fb.as_mut().unwrap().test_settle(&key);
     let shown = c.frame();
     assert!(

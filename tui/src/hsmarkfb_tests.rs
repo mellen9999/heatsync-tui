@@ -139,10 +139,10 @@ fn row_text(b: &Buffer, y: u16) -> String {
 /// let the loader answer for a badge and the flame (the flame needs the system's emoji font).
 fn settle_all(c: &mut Console) -> bool {
     for b in &BADGES {
-        let key = emojikey::key(&emojikey::mark(b.id), false);
+        let key = emojikey::key(&emojikey::mark(b.id), 1);
         assert_eq!(c.fb.test_settle(&key), Slot::Ready, "{}", b.id);
     }
-    c.fb.test_settle(&emojikey::key("\u{1f525}", false)) == Slot::Ready
+    c.fb.test_settle(&emojikey::key("\u{1f525}", 1)) == Slot::Ready
 }
 
 #[test]
@@ -220,14 +220,14 @@ fn a_heatsync_users_flame_reaches_the_screen_and_a_picked_badge_replaces_it() {
 #[test]
 fn with_no_emoji_font_the_flame_is_the_h_and_a_badge_still_draws() {
     let mut c = console();
-    c.fb.test_missing_emoji(&emojikey::key("\u{1f525}", false));
+    c.fb.test_missing_emoji(&emojikey::key("\u{1f525}", 1));
     let k = known();
     let p = picked("plus_24m");
     let shown = c.frame(&[("bob", &k), ("bob", &p)]);
     assert_eq!(row_text(&shown, 0).trim_end(), "H  bob: hi");
     assert!(c.lit_cols(0).is_empty(), "no pixels: the H is text");
     // a badge needs no font: it is drawn all the same
-    c.fb.test_settle(&emojikey::key(&emojikey::mark("plus_24m"), false));
+    c.fb.test_settle(&emojikey::key(&emojikey::mark("plus_24m"), 1));
     c.frame(&[("bob", &k), ("bob", &p)]);
     assert!(c.lit_cols(0).is_empty());
     assert_eq!(c.lit_cols(1), [4, 5]);

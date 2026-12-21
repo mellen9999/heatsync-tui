@@ -477,6 +477,7 @@ room.sub_only_off=vain tilaajat pois
 room.sub_only_on=vain tilaajat päällä
 settings.d_chat_logs=tallenna chat-lokit tälle koneelle (asetuskansio › logs, tiedosto päivässä)
 settings.d_colon_list=mikä johtaa :-listaa: emotet, emoji tai vain emoji
+settings.d_emoji_size=emojin koko linuxin konsolissa: 2x on emoten korkeus, 1x on yksi rivi
 settings.d_color=väri: auto, never tai always
 settings.d_console_palette=tarkat värit linuxin konsolissa, palautetaan lopetettaessa · muut tmux-paneelit vaihtavat väriä sen ollessa käynnissä
 settings.d_show_drugs=näytä huumeemotet

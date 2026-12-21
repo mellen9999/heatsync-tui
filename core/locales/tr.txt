@@ -477,6 +477,7 @@ room.sub_only_off=yalnız abone kapalı
 room.sub_only_on=yalnız abone açık
 settings.d_chat_logs=sohbet kayıtlarını bu makinede sakla (ayarlar klasörü › logs, günde bir dosya)
 settings.d_colon_list=: listesinde ne önde gelir: emote, emoji ya da yalnız emoji
+settings.d_emoji_size=linux konsolunda emoji boyutu: 2x emote yüksekliği, 1x tek satır
 settings.d_color=renk: auto, never veya always
 settings.d_console_palette=linux konsolunda tam renkler, çıkışta geri verilir · çalışırken diğer tmux panellerinin rengi değişir
 settings.d_show_drugs=uyuşturucu emote'larını göster

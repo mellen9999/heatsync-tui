@@ -205,6 +205,8 @@ pub(crate) struct App {
     pub(crate) tab_counter: crate::tablabel::Counter,
     /// what leads the `:` list (`colon_list=emoji|emoji_only`, emotes first by default; the account's `colonListOrder`).
     pub(crate) colon_order: heatsync_core::complete::ColonOrder,
+    /// a line's emoji on the console stay one row tall (`emoji_size=1x`, persisted; the emotes' height by default).
+    pub(crate) emoji_small: bool,
     /// what the chat hides (bots, `!commands`, repeats; `hide_bots=` ... persisted, all off by default).
     pub(crate) filters: heatsync_core::filter::Filters,
     /// the people you muted or blocked (`~/.config/heatsync/filters`).

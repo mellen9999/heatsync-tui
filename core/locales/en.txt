@@ -477,6 +477,7 @@ room.sub_only_off=sub-only off
 room.sub_only_on=sub-only on
 settings.d_chat_logs=save chat logs on this machine (settings folder › logs, one file a day)
 settings.d_colon_list=the : list leads with: emotes, emoji, or emoji only
+settings.d_emoji_size=emoji size on the linux console: 2x is the emote height, 1x is one row
 settings.d_color=color: auto, never or always
 settings.d_console_palette=exact colours on the linux console, given back when you quit · other tmux panes change colour while it runs
 settings.d_show_drugs=show drug emotes

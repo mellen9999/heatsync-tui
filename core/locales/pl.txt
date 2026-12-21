@@ -477,6 +477,7 @@ room.sub_only_off=tylko suby wył.
 room.sub_only_on=tylko suby wł.
 settings.d_chat_logs=zapisuj logi czatu na tym komputerze (folder ustawień › logs, plik na dzień)
 settings.d_colon_list=co otwiera listę po : — emotki, emoji albo tylko emoji
+settings.d_emoji_size=rozmiar emoji w konsoli linuxa: 2x to wysokość emotek, 1x to jeden wiersz
 settings.d_color=kolor: auto, never lub always
 settings.d_console_palette=dokładne kolory na konsoli linuksa, oddawane przy wyjściu · inne panele tmuksa zmieniają kolor, gdy działa
 settings.d_show_drugs=pokazuj emotki z narkotykami

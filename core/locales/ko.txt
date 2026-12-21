@@ -477,6 +477,7 @@ room.sub_only_off=구독자 전용 꺼짐
 room.sub_only_on=구독자 전용 켜짐
 settings.d_chat_logs=이 컴퓨터에 채팅 로그 저장 (설정 폴더 › logs, 하루 한 파일)
 settings.d_colon_list=: 목록의 앞순서 — emote, emoji, emoji만
+settings.d_emoji_size=리눅스 콘솔의 이모지 크기: 2x는 이모트 높이, 1x는 한 줄
 settings.d_color=색: auto, never, always
 settings.d_console_palette=리눅스 콘솔에서 정확한 색을 쓰고 종료하면 되돌립니다 · 실행 중에는 다른 tmux 창의 색도 바뀝니다
 settings.d_show_drugs=마약 이모트 보기

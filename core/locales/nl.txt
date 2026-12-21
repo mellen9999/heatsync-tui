@@ -477,6 +477,7 @@ room.sub_only_off=alleen subs uit
 room.sub_only_on=alleen subs aan
 settings.d_chat_logs=chatlogs op deze computer bewaren (instellingenmap › logs, één bestand per dag)
 settings.d_colon_list=wat de :-lijst aanvoert: emotes, emoji of alleen emoji
+settings.d_emoji_size=emoji-grootte in de linux-console: 2x is de hoogte van emotes, 1x is één regel
 settings.d_color=kleur: auto, never of always
 settings.d_console_palette=exacte kleuren op de linux-console, teruggegeven bij afsluiten · andere tmux-panelen veranderen van kleur zolang het draait
 settings.d_show_drugs=drugsemotes tonen

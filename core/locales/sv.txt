@@ -477,6 +477,7 @@ room.sub_only_off=endast prenumeranter av
 room.sub_only_on=endast prenumeranter på
 settings.d_chat_logs=spara chattloggar på den här datorn (inställningsmappen › logs, en fil per dag)
 settings.d_colon_list=vad :-listan börjar med: emotes, emoji eller bara emoji
+settings.d_emoji_size=emoji-storlek i linux-konsolen: 2x är emotens höjd, 1x är en rad
 settings.d_color=färg: auto, never eller always
 settings.d_console_palette=exakta färger på linux-konsolen, lämnas tillbaka när du avslutar · andra tmux-rutor byter färg medan den körs
 settings.d_show_drugs=visa emotes med droger

@@ -477,6 +477,7 @@ room.sub_only_off=サブ限定 オフ
 room.sub_only_on=サブ限定 オン
 settings.d_chat_logs=このマシンにチャットログを保存 (設定フォルダ › logs、1日1ファイル)
 settings.d_colon_list=: リストの先頭 — emote、emoji、emoji のみ
+settings.d_emoji_size=linuxコンソールの絵文字の大きさ: 2xはエモートの高さ、1xは1行
 settings.d_color=色: auto、never、always
 settings.d_console_palette=linux コンソールで正確な色を使い、終了時に元に戻す · 動作中は他の tmux ペインの色も変わります
 settings.d_show_drugs=薬物のエモートを表示

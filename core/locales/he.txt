@@ -477,6 +477,7 @@ room.sub_only_off=מנויים בלבד כבוי
 room.sub_only_on=מנויים בלבד פעיל
 settings.d_chat_logs=שמור יומני צ'אט במחשב הזה (תיקיית ההגדרות › logs, קובץ ליום)
 settings.d_colon_list=מה פותח את רשימת ה־: — אימוטים, אימוג'י או רק אימוג'י
+settings.d_emoji_size=גודל האימוג'י בקונסולת לינוקס: 2x הוא גובה האימוטים, 1x הוא שורה אחת
 settings.d_color=צבע: auto, never או always
 settings.d_console_palette=צבעים מדויקים בקונסולת לינוקס, מוחזרים ביציאה · חלוניות tmux אחרות משנות צבע בזמן שהיא רצה
 settings.d_show_drugs=הצג אימוטים של סמים

@@ -477,6 +477,7 @@ room.sub_only_off=subs seulement désactivé
 room.sub_only_on=subs seulement activé
 settings.d_chat_logs=enregistrer les logs du chat sur cette machine (dossier des réglages › logs, un fichier par jour)
 settings.d_colon_list=ce qui ouvre la liste de : — emotes, emoji ou emoji seuls
+settings.d_emoji_size=taille des emoji dans la console linux : 2x est la hauteur des emotes, 1x est une ligne
 settings.d_color=couleur : auto, never ou always
 settings.d_console_palette=couleurs exactes sur la console linux, rendues à la sortie · les autres panneaux tmux changent de couleur pendant l'exécution
 settings.d_show_drugs=montrer les emotes de drogue

@@ -243,6 +243,8 @@ pub(crate) struct Look<'a> {
     /// a row's channel (platform, room) → its number among that platform's in the tab, when the tab holds
     /// two or more: the `[T2]` mark. None = no numbers (a lone channel of a platform wears none).
     pub(crate) leg: Option<LegNo<'a>>,
+    /// `emoji_size=1x`: a line's emoji on the console stay one row tall, not the emotes' height.
+    pub(crate) emoji_small: bool,
 }
 
 /// (platform of the line, the room it was said in) → the channel's number among that platform's in the tab.
@@ -369,6 +371,8 @@ pub(crate) struct Rows {
     pic_h: u16,
     /// this line draws its emotes big.
     big: bool,
+    /// a line's emoji are one row tall, not the emotes' height (`emoji_size=1x`).
+    small_emoji: bool,
     /// a big emote found no room even on a row of its own: the line has to be
     /// laid out normal instead.
     big_miss: bool,
@@ -393,6 +397,7 @@ impl Rows {
             stack_h: EMOTE_H,
             pic_h: 1,
             big: false,
+            small_emoji: false,
             big_miss: false,
             full: false,
             cut: false,
@@ -951,6 +956,7 @@ fn layout_rows(
     let paint = look.user.and_then(|l| l.paint.as_ref());
     let mut b = Rows::new(maxw);
     b.cut = cut;
+    b.small_emoji = look.emoji_small;
     b.under = if mode.needs_bg() {
         look.under
     } else {
@@ -2701,6 +2707,7 @@ mod big_tests {
         zebra: false,
         under: crate::zebra::Under::Black,
         tagged: None,
+        emoji_small: false,
     };
 
     fn plan(m: &Message, s: &EmoteStore, maxw: u16, look: &Look) -> Vec<RowPlan> {

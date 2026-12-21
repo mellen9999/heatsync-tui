@@ -477,6 +477,7 @@ room.sub_only_off=naka-off ang sub-only
 room.sub_only_on=naka-on ang sub-only
 settings.d_chat_logs=i-save ang chat logs sa makinang ito (settings folder › logs, isang file bawat araw)
 settings.d_colon_list=ano ang nauuna sa listahan ng : — emote, emoji, o emoji lang
+settings.d_emoji_size=laki ng emoji sa linux console: 2x ang taas ng emote, 1x ay isang hanay
 settings.d_color=kulay: auto, never o always
 settings.d_console_palette=eksaktong kulay sa linux console, ibinabalik paglabas · nagbabago ng kulay ang ibang tmux pane habang tumatakbo
 settings.d_show_drugs=ipakita ang mga emote ng droga

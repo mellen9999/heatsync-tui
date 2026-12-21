@@ -477,6 +477,7 @@ room.sub_only_off=iba suby vypnuté
 room.sub_only_on=iba suby zapnuté
 settings.d_chat_logs=ukladať logy chatu na tomto počítači (priečinok nastavení › logs, súbor na deň)
 settings.d_colon_list=čo vedie zoznam po : — emotikony, emoji alebo iba emoji
+settings.d_emoji_size=veľkosť emoji v konzole linuxu: 2x je výška emotov, 1x je jeden riadok
 settings.d_color=farba: auto, never alebo always
 settings.d_console_palette=presné farby na linuxovej konzole, po ukončení sa vrátia · ostatné panely tmuxu menia farbu, kým beží
 settings.d_show_drugs=zobrazovať emotikony s drogami

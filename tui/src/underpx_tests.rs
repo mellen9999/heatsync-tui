@@ -92,7 +92,7 @@ impl Console {
     /// picture, so every pixel of it is the backdrop.
     fn ready(&self, m: &Message, look: &Look) {
         let under = crate::zebra::under_with(m, crate::fill::of(m, false), look.zebra);
-        let key = picture_key(emojikey::key("🌇", false), under);
+        let key = picture_key(emojikey::key("🌇", 2), under);
         self.fb.test_ready_emoji(
             &self.fmt,
             &key,
@@ -216,7 +216,7 @@ fn a_palette_that_changes_mid_run_never_leaves_the_old_square() {
     // the setting turns on: the layout asks for the stripe's new key, which is not built yet, so the
     // #555555 copy is not laid out on a #444444 stripe
     exact(true);
-    let key = picture_key(emojikey::key("🌇", false), Under::Stripe);
+    let key = picture_key(emojikey::key("🌇", 2), Under::Stripe);
     assert!(key.ends_with("444444"), "{key:?}");
     assert_eq!(places(&c), 0, "the old copy is not drawn");
     // it lands

@@ -477,6 +477,7 @@ room.sub_only_off=للمشتركين فقط متوقف
 room.sub_only_on=للمشتركين فقط مفعّل
 settings.d_chat_logs=احفظ سجلات الدردشة على هذا الجهاز (مجلد الإعدادات › logs، ملف لكل يوم)
 settings.d_colon_list=ما تبدأ به قائمة : — الإيموت أو الإيموجي أو الإيموجي فقط
+settings.d_emoji_size=حجم الإيموجي في كونسول لينكس: 2x بارتفاع الإيموتس، 1x صف واحد
 settings.d_color=اللون: auto أو never أو always
 settings.d_console_palette=ألوان دقيقة على شاشة لينكس النصية، تُعاد عند الخروج · تتغير ألوان لوحات tmux الأخرى أثناء التشغيل
 settings.d_show_drugs=أظهر إيموجي المخدرات

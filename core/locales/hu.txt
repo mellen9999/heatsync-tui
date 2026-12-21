@@ -477,6 +477,7 @@ room.sub_only_off=sub-only ki
 room.sub_only_on=sub-only be
 settings.d_chat_logs=chatnaplók mentése ezen a gépen (beállítások mappa › logs, napi egy fájl)
 settings.d_colon_list=mi vezeti a : listát: emote, emoji vagy csak emoji
+settings.d_emoji_size=emoji mérete a linux konzolon: 2x az emote magassága, 1x egy sor
 settings.d_color=szín: auto, never vagy always
 settings.d_console_palette=pontos színek a linux konzolon, kilépéskor visszaadja · a többi tmux panel színe megváltozik, amíg fut
 settings.d_show_drugs=drogos emote-ok mutatása

@@ -144,23 +144,30 @@ mod tests {
     }
 
     #[test]
-    fn an_emoji_fills_the_two_cells_its_text_takes() {
+    fn an_emoji_fills_two_cells_for_each_row_it_is_tall() {
         let fmt = test_format(4);
-        let a = build(8, 16, &fmt, &emojikey::key("🌇", false), red).unwrap();
+        let a = build(8, 16, &fmt, &emojikey::key("🌇", 1), red).unwrap();
         assert_eq!(a.w_cells, 2);
         assert_eq!((a.frames[0].packed.w, a.frames[0].packed.h), (16, 16));
-        let big = build(8, 16, &fmt, &emojikey::key("🌇", true), red).unwrap();
+        let big = build(8, 16, &fmt, &emojikey::key("🌇", 2), red).unwrap();
         assert_eq!(big.w_cells, 4);
         assert_eq!((big.frames[0].packed.w, big.frames[0].packed.h), (32, 32));
+        // the emotes' height: four cells, two rows; a big line's, eight and four
+        let body = build(8, 16, &fmt, &emojikey::key("🌇", 2), red).unwrap();
+        assert_eq!(body.w_cells, 4);
+        assert_eq!((body.frames[0].packed.w, body.frames[0].packed.h), (32, 32));
+        let giga = build(8, 16, &fmt, &emojikey::key("🌇", 4), red).unwrap();
+        assert_eq!(giga.w_cells, 8);
+        assert_eq!((giga.frames[0].packed.w, giga.frames[0].packed.h), (64, 64));
         // a cell twice as wide as tall still holds two cells: the picture is centred in them
-        let wide = build(16, 16, &fmt, &emojikey::key("🌇", false), red).unwrap();
+        let wide = build(16, 16, &fmt, &emojikey::key("🌇", 1), red).unwrap();
         assert_eq!((wide.w_cells, wide.frames[0].packed.w), (2, 32));
     }
 
     #[test]
     fn no_picture_or_another_key_builds_nothing() {
         let fmt = test_format(4);
-        assert!(build(8, 16, &fmt, &emojikey::key("🌇", false), |_, _| None).is_none());
+        assert!(build(8, 16, &fmt, &emojikey::key("🌇", 1), |_, _| None).is_none());
         assert!(build(8, 16, &fmt, "u/Kappa", red).is_none());
     }
 

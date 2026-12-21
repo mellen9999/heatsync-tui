@@ -477,6 +477,7 @@ room.sub_only_off=само абонати изкл.
 room.sub_only_on=само абонати вкл.
 settings.d_chat_logs=пази чат логове на тази машина (папка с настройки › logs, файл на ден)
 settings.d_colon_list=какво води в списъка с : — емотикони, емоджита или само емоджита
+settings.d_emoji_size=размер на емоджитата в конзолата на linux: 2x е височината на емотиконите, 1x е един ред
 settings.d_color=цвят: auto, never или always
 settings.d_console_palette=точни цветове на линукс конзолата, връщат се при изход · другите tmux панели сменят цвета си, докато работи
 settings.d_show_drugs=показвай емотикони с наркотици
