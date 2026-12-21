@@ -1,12 +1,12 @@
 use crate::app::{App, Feed, InputMode, Slot};
 use crate::config::TabPos;
 use crate::emote::render::{is_badge_key, PicKind, EMOTE_H};
-use crate::layout::{fit, layout_message, layout_text, EmoteMode, Look, Place, RowPlan, Rows};
+use crate::layout::{fit, layout_message, EmoteMode, Look, Place, RowPlan};
 use crate::palette;
 use crate::picbudget::Budget;
 use crate::slots::slot_of;
 use heatsync_core::edit;
-use heatsync_core::emote::{segments, EmoteSet, Segment};
+use heatsync_core::emote::EmoteSet;
 use heatsync_core::heat::Tier;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::scroll;
@@ -64,30 +64,24 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // inside tmux one cap counts every picture on screen: what is being typed takes its pictures
     // first (the preview, then the `:` list), the chat the rest
     let mut budget = budget(mode);
-    // wysiwyg strip: while composing, a draft that resolves an emote gets a
-    // live preview row above the footer — the message as it will actually
-    // render, images included. zero rows (and zero cost) otherwise.
-    let preview_row = preview_row(app, mode, f.area().width, &mut budget);
-    let preview_h = if preview_row.is_some() { EMOTE_H } else { 0 };
+    // wysiwyg box: while composing, an emote of the draft is its picture where its word stands, and the
+    // box grows to hold it. one row (and zero cost) when the draft holds none.
+    let pics = crate::boxpics::pictures(app, mode, &mut budget);
+    let box_h = if pics.is_empty() { 1 } else { EMOTE_H };
     let list_h = app.tab_pick.as_ref().map_or(0, |p| p.height());
-    let [main, preview, list, footer] = Layout::vertical([
+    let [main, list, footer] = Layout::vertical([
         Constraint::Min(0),
-        Constraint::Length(preview_h),
         Constraint::Length(list_h),
-        Constraint::Length(1),
+        Constraint::Length(box_h),
     ])
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
         let marker = app.set_here().marker(&app.inventory);
         draw_pick(f, list, p, app.set_here(), mode, &mut budget, &marker);
     }
-    if let Some(row) = preview_row {
-        draw_planned(f, mode, preview, preview.y, row.line, &row.places, EMOTE_H);
-    }
-
     if let (InputMode::Pick, Some(p)) = (app.mode, &app.picker) {
         f.render_widget(Paragraph::new(p.lines(main.width, main.height)), main);
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
@@ -97,7 +91,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
             Paragraph::new(crate::keyhelp::lines(main.width, at, main.height)),
             main,
         );
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
@@ -106,7 +100,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
             Paragraph::new(crate::tour::lines(app, main.width, main.height)),
             main,
         );
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
@@ -115,7 +109,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
             Paragraph::new(crate::settings::lines(app, main.width, main.height)),
             main,
         );
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
@@ -125,38 +119,38 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
             None => crate::card::lines(c, main.width),
         };
         f.render_widget(Paragraph::new(lines), main);
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
     if let (InputMode::Emotes, Some(l)) = (app.mode, &app.emote_list.open) {
         f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
     if let (InputMode::Sets, Some(l)) = (app.mode, &app.special.sets) {
         f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
     if let (InputMode::Archive, Some(l)) = (app.mode, &app.archive) {
         f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
     if app.mode == InputMode::Convos {
         let rows = crate::convos::lines(app, main.width, main.height);
         f.render_widget(Paragraph::new(rows), main);
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
     if let (InputMode::Panel, Some(l)) = (app.mode, &app.panel.open) {
         f.render_widget(Paragraph::new(l.lines(main.width, main.height)), main);
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
@@ -165,7 +159,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
         InputMode::Manage | InputMode::SlotPick | InputMode::SlotEdit(_)
     ) {
         draw_manage(f, main, app);
-        draw_footer(f, footer, app, app.channels.len());
+        draw_footer(f, footer, app, app.channels.len(), &pics);
         return;
     }
 
@@ -178,7 +172,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
             ])),
             main,
         );
-        draw_footer(f, footer, app, 0);
+        draw_footer(f, footer, app, 0, &pics);
         return;
     }
 
@@ -206,7 +200,7 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
 
     draw_tabs(f, tabs, app);
     draw_active_with(f, chat, app, mode, budget);
-    draw_footer(f, footer, app, app.channels.len());
+    draw_footer(f, footer, app, app.channels.len(), &pics);
 }
 
 /// the list above the box. the `:` emote list wears each emote's picture (one row tall, like a badge) in
@@ -262,34 +256,6 @@ fn draw_pick(
             1,
         );
     }
-}
-
-/// the draft as it will render, when it resolves at least one emote on a graphics tier and its
-/// pictures fit the budget: the same layout path as a real chat row (its first visual row; the
-/// preview strip is one emote-row tall). plain text needs no preview: the composer already IS the text.
-fn preview_row(app: &App, mode: EmoteMode, width: u16, budget: &mut Budget) -> Option<RowPlan> {
-    if app.mode != InputMode::Insert || app.channels.is_empty() || mode.square_cells().is_none() {
-        return None;
-    }
-    let text = app.line.text();
-    if text.is_empty() {
-        return None;
-    }
-    let set = &app.emotes[app.focus];
-    // an emoji alone is no strip: on the console it is a picture in the box's own row (boxemoji.rs)
-    if !segments(&text, set)
-        .iter()
-        .any(|s| matches!(s, Segment::Stack(_)))
-    {
-        return None;
-    }
-    let mut b = Rows::new(width);
-    b.prefix(Span::styled(" ❯ ", palette::TEXT), 3);
-    layout_text(&mut b, &text, set, EmoteSet::none(), mode);
-    b.finish()
-        .into_iter()
-        .next()
-        .filter(|row| budget.claim(row.places.len()))
 }
 
 /// the channel tab bar — horizontal row (top/bottom) or vertical list (left/right).
@@ -1189,7 +1155,7 @@ fn keep_cursor(
     out
 }
 
-fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
+fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize, pics: &[crate::boxpics::BoxPic]) {
     let tag = palette::TAG;
     // Manage mode → rover-style key hints.
     if app.mode == InputMode::Manage {
@@ -1449,6 +1415,8 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
     // Insert mode → the message composer for the focused channel.
     // with no tab open the box still takes a command (`/join`): it is drawn with the app's name for a target
     if app.mode == InputMode::Insert {
+        // a screen too short for the picture block shows the words
+        let pics = if area.height >= EMOTE_H { pics } else { &[] };
         let here = app.channels.get(app.focus);
         // read-only only when there's genuinely no send path — the same order
         // send_line tries: heatsync login, then the user's own token, then the
@@ -1526,11 +1494,12 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                 .collect();
             let over =
                 heatsync_core::sendto::over_at(&app.line.text(), &legs).unwrap_or(chars.len());
-            spans.extend(runs(&chars, 0..at.min(chars.len()), over, body));
+            let draw = |r: std::ops::Range<usize>| runs(&chars, r, over, body);
+            spans.extend(crate::boxpics::split(0..at.min(chars.len()), pics, draw));
             cursor_at = Some(spans.len());
             if at < chars.len() {
                 spans.push(Span::styled(chars[at].to_string(), block));
-                spans.extend(runs(&chars, at + 1..chars.len(), over, body));
+                spans.extend(crate::boxpics::split(at + 1..chars.len(), pics, draw));
             } else {
                 spans.push(Span::styled(" ", block));
             }
@@ -1586,21 +1555,31 @@ fn draw_footer(f: &mut Frame, area: Rect, app: &App, n: usize) {
                 (area.width as usize).saturating_sub(spans.iter().map(|s| s.content.width()).sum());
             spans.push(Span::styled(crate::picker::clip(&t, room), style));
         }
-        // on the console an emoji in the box is its picture, on the box's own row
-        if let EmoteMode::Fb(fb) = emote_mode(app) {
-            let (spans, places) = crate::boxemoji::lay(spans, fb, palette::SEL, area.width);
+        // the draft's pictures where their words stand; on the console an emoji is its picture too
+        let mode = emote_mode(app);
+        let (spans, mut places) = crate::boxpics::place(spans, pics, area.width);
+        let spans = if let EmoteMode::Fb(fb) = mode {
+            let (spans, emoji) = crate::boxemoji::lay(spans, fb, palette::SEL, area.width);
+            places.extend(emoji);
+            spans
+        } else {
+            spans
+        };
+        if area.height == 0
+            || (places.is_empty() && area.height == 1 && !matches!(mode, EmoteMode::Fb(_)))
+        {
+            f.render_widget(Paragraph::new(Line::from(spans)), area);
+        } else {
             draw_planned(
                 f,
-                EmoteMode::Fb(fb),
+                mode,
                 area,
                 area.y,
                 Line::from(spans),
                 &places,
-                1,
+                area.height,
             );
-            return;
         }
-        f.render_widget(Paragraph::new(Line::from(spans)), area);
         return;
     }
 
@@ -2122,7 +2101,7 @@ mod over_limit_tests {
     /// the footer drawn for a typed line: the columns of every red cell.
     fn red_cells(a: &App, w: u16) -> Vec<u16> {
         let mut t = Terminal::new(TestBackend::new(w, 1)).unwrap();
-        t.draw(|f| draw_footer(f, f.area(), a, a.channels.len()))
+        t.draw(|f| draw_footer(f, f.area(), a, a.channels.len(), &[]))
             .unwrap();
         let buf = t.backend().buffer();
         (0..w).filter(|&x| buf[(x, 0)].fg == Color::Red).collect()

@@ -627,6 +627,7 @@ impl Rows {
 }
 
 /// flow `text`'s segments (words + emote stacks) into the layouter.
+#[cfg(test)]
 pub(crate) fn layout_text(
     b: &mut Rows,
     text: &str,

@@ -7,7 +7,7 @@ use ratatui::Terminal;
 
 fn row(a: &App, w: u16) -> String {
     let mut t = Terminal::new(TestBackend::new(w, 1)).unwrap();
-    t.draw(|f| draw_footer(f, f.area(), a, 6)).unwrap();
+    t.draw(|f| draw_footer(f, f.area(), a, 6, &[])).unwrap();
     let b = t.backend().buffer();
     (0..w).map(|x| b[(x, 0)].symbol()).collect()
 }
@@ -610,7 +610,7 @@ fn action_words_wear_the_map(mode: InputMode, acts: &[(&str, &str, &str)], plain
 fn action_words_wear_the_map_in(a: &App, acts: &[(&str, &str, &str)], plain: &[(&str, &str)]) {
     use ratatui::style::{Color, Modifier};
     let mut t = Terminal::new(TestBackend::new(200, 1)).unwrap();
-    t.draw(|f| draw_footer(f, f.area(), a, 6)).unwrap();
+    t.draw(|f| draw_footer(f, f.area(), a, 6, &[])).unwrap();
     let b = t.backend().buffer();
     let row: String = (0..200).map(|x| b[(x, 0)].symbol()).collect();
     // the cell of a hint's label: the first letter after `key `

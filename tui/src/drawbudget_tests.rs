@@ -1,5 +1,5 @@
 //! inside tmux one cap counts every picture a frame shows: the draft being typed takes its
-//! pictures first (the preview, then the `:` list), the chat what is left.
+//! pictures first (the box, then the `:` list), the chat what is left.
 
 use super::*;
 use crate::emote::render::EmoteStore;
@@ -45,22 +45,22 @@ fn kappas(n: usize) -> String {
 }
 
 #[test]
-fn the_preview_takes_its_pictures_first_and_the_chat_gets_the_rest() {
+fn the_box_takes_its_pictures_first_and_the_chat_gets_the_rest() {
     let store = tmux_store();
     let mode = EmoteMode::Term(&store);
     let mut b = budget(mode);
-    let row = preview_row(&typing(&kappas(3)), mode, 200, &mut b).expect("three fit");
-    assert_eq!(row.places.len(), 3);
+    let pics = crate::boxpics::pictures(&typing(&kappas(3)), mode, &mut b);
+    assert_eq!(pics.len(), 3, "three fit");
     assert!(b.take(TMUX - 3), "the chat has the rest");
     assert!(!b.open(), "and no more");
 }
 
 #[test]
-fn a_preview_too_big_for_the_cap_is_not_shown_and_takes_nothing() {
+fn a_box_too_full_for_the_cap_shows_words_and_takes_nothing() {
     let store = tmux_store();
     let mode = EmoteMode::Term(&store);
     let mut b = budget(mode);
-    assert!(preview_row(&typing(&kappas(TMUX + 1)), mode, 400, &mut b).is_none());
+    assert!(crate::boxpics::pictures(&typing(&kappas(TMUX + 1)), mode, &mut b).is_empty());
     assert!(b.take(TMUX), "the chat keeps the whole cap");
 }
 
@@ -70,8 +70,8 @@ fn outside_tmux_nothing_is_counted() {
     store.test_ready_sixel("u/Kappa", &[60]);
     store.begin_frame();
     let mode = EmoteMode::Term(&store);
-    let row = preview_row(&typing(&kappas(TMUX + 1)), mode, 400, &mut budget(mode));
-    assert_eq!(row.map(|r| r.places.len()), Some(TMUX + 1));
+    let pics = crate::boxpics::pictures(&typing(&kappas(TMUX + 1)), mode, &mut budget(mode));
+    assert_eq!(pics.len(), TMUX + 1);
 }
 
 /// the `:` list drawn with what is left: its rows' pictures when they all fit, else none.

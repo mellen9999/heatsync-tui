@@ -198,10 +198,12 @@ fn the_emoji_under_the_cursor_stays_text() {
     assert!(row(&shown, BOX).contains("::"), "{:?}", row(&shown, BOX));
 }
 
+/// the box's prompt: ` xqc·tw  ❯ ` is the first 11 cells, the draft starts after it
+const DRAFT: usize = 11;
+
 #[test]
-fn an_overlay_emote_after_an_emoji_is_one_stack_on_it_in_the_strip() {
+fn an_overlay_emote_after_an_emoji_is_one_stack_on_it_in_the_box() {
     let mut c = console("\u{1F306} fog0");
-    c.ready_emoji("\u{1F306}", [255, 120, 0]);
     // the stack's own picture: the emoji with the overlay laid on it
     let key = format!(
         "{}\nhttps://cdn/fog0.webp",
@@ -213,21 +215,82 @@ fn an_overlay_emote_after_an_emoji_is_one_stack_on_it_in_the_strip() {
         2,
         &RgbaImage::from_pixel(32, 32, Rgba([0, 200, 255, 255])),
     );
-    c.frame();
+    let shown = c.frame();
+    // one picture, two cells by the box's two rows, where the draft's words stand: no strip, no second picture
+    assert_eq!(
+        c.lit_cells(),
+        [
+            (DRAFT, BOX - 1),
+            (DRAFT + 1, BOX - 1),
+            (DRAFT, BOX),
+            (DRAFT + 1, BOX)
+        ]
+    );
+    // the words give way to it: the text row holds the prompt and blank cells, no `::`, no `fog0`
+    let text = row(&shown, BOX);
+    assert!(!text.contains("::") && !text.contains("fog0"), "{text:?}");
+    assert_eq!(row(&shown, BOX - 2).trim(), "", "nothing above the box");
+}
+
+#[test]
+fn an_emote_in_the_draft_is_its_picture_where_its_word_stands_and_the_text_stays_on_the_bottom_row()
+{
+    let mut c = console("hi hsFire bye");
+    c.fb().test_ready(
+        &c.fmt,
+        "mock:hsFire",
+        3,
+        &RgbaImage::from_pixel(24, 32, Rgba([255, 0, 0, 255])),
+    );
+    let shown = c.frame();
     let lit = c.lit_cells();
-    // the box shows the emoji; the strip above shows the one stack (two cells by the strip's two rows)
-    let in_box: Vec<_> = lit.iter().filter(|&&(_, r)| r == BOX).collect();
-    let strip: Vec<_> = lit.iter().filter(|&&(_, r)| r != BOX).collect();
-    assert_eq!(in_box.len(), 2, "{lit:?}");
-    assert_eq!(strip.len(), 4, "{lit:?}");
+    assert_eq!(lit.len(), 6, "{lit:?}");
     assert!(
-        strip.iter().all(|&&(_, r)| r == BOX - 1 || r == BOX - 2),
+        lit.iter()
+            .all(|&(c, r)| (DRAFT + 3..DRAFT + 6).contains(&c) && r >= BOX - 1),
         "{lit:?}"
     );
-    // one picture: its cells start where the line starts, nothing drawn beside it
-    let first = strip.iter().map(|&&(c, _)| c).min().unwrap();
-    let last = strip.iter().map(|&&(c, _)| c).max().unwrap();
-    assert_eq!(last - first, 1, "{lit:?}");
+    let text = row(&shown, BOX);
+    assert!(
+        text.contains("hi ") && text.contains(" bye") && !text.contains("hsFire"),
+        "{text:?}"
+    );
+    // the box is two rows while it holds a picture and one when it does not
+    let mut plain = console("hi bye");
+    let shown = plain.frame();
+    assert_eq!(row(&shown, BOX - 1).trim(), "");
+    assert!(row(&shown, BOX).contains("hi bye"));
+    assert!(plain.lit_cells().is_empty());
+}
+
+#[test]
+fn the_word_under_the_cursor_is_shown_as_typed_so_an_edit_sees_what_it_edits() {
+    let mut c = console("hi hsFire bye");
+    c.fb().test_ready(
+        &c.fmt,
+        "mock:hsFire",
+        3,
+        &RgbaImage::from_pixel(24, 32, Rgba([255, 0, 0, 255])),
+    );
+    // normal mode, the block on the word's second letter
+    c.app.line.key(KeyEvent::bare(KeyCode::Esc));
+    for _ in 0..8 {
+        c.app.line.key(KeyEvent::bare(KeyCode::Char('h')));
+    }
+    let shown = c.frame();
+    assert!(
+        row(&shown, BOX).contains("hsFire"),
+        "{:?}",
+        row(&shown, BOX)
+    );
+    assert!(c.lit_cells().is_empty());
+    // the cursor leaves it and the picture is back
+    for _ in 0..8 {
+        c.app.line.key(KeyEvent::bare(KeyCode::Char('l')));
+    }
+    c.app.line.key(KeyEvent::bare(KeyCode::Char('$')));
+    c.frame();
+    assert_eq!(c.lit_cells().len(), 6);
 }
 
 /// the real path end to end: the draft asks for its stack, the console's loader makes it from the system's
@@ -242,7 +305,6 @@ fn the_system_fonts_emoji_under_an_overlay_reaches_the_console_as_one_picture() 
         );
         return;
     }
-    c.ready_emoji("\u{1F306}", [255, 120, 0]);
     let text = c.app.line.text();
     {
         let crate::app::App {
@@ -255,19 +317,14 @@ fn the_system_fonts_emoji_under_an_overlay_reaches_the_console_as_one_picture() 
     loop {
         c.frame();
         lit = c.lit_cells();
-        if lit.iter().any(|&(_, r)| r != BOX) || std::time::Instant::now() > until {
+        if lit.iter().any(|&(_, r)| r < BOX) || std::time::Instant::now() > until {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    let strip: Vec<_> = lit.iter().filter(|&&(_, r)| r != BOX).collect();
-    assert!(
-        !strip.is_empty(),
-        "the stack never reached the screen: {lit:?}"
-    );
-    assert!(strip.iter().all(|&&(_, r)| r >= BOX - 2), "{lit:?}");
-    // the strip's picture starts at the line's first cell, the box row holds the emoji's own two cells
-    let first = strip.iter().map(|&&(c, _)| c).min().unwrap();
-    assert_eq!(first, 3, "{lit:?}");
-    assert_eq!(lit.iter().filter(|&&(_, r)| r == BOX).count(), 2, "{lit:?}");
+    // one picture of the emoji with the fire on it, four cells by the box's two rows, at the draft's first cell
+    assert!(lit.iter().any(|&(_, r)| r < BOX), "{lit:?}");
+    assert!(lit.iter().all(|&(_, r)| r >= BOX - 1), "{lit:?}");
+    assert_eq!(lit.iter().map(|&(c, _)| c).min(), Some(DRAFT), "{lit:?}");
+    assert_eq!(lit.len(), 8, "{lit:?}");
 }

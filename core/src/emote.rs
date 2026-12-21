@@ -1859,6 +1859,37 @@ pub fn segments_read(
     fold: bool,
     all: bool,
 ) -> Vec<Segment> {
+    read_ranged(content, set, refs, fold, all)
+        .into_iter()
+        .map(|(seg, _)| seg)
+        .collect()
+}
+
+/// the stacks of a line with the bytes of `content` each one stands on: its base word, the words bound
+/// to it (a modifier before or after) and every overlay laid on it. the box draws a stack in place of
+/// exactly these bytes. in order, and each range is whole words.
+pub fn stack_ranges(
+    content: &str,
+    set: &EmoteSet,
+    refs: &EmoteSet,
+) -> Vec<(std::ops::Range<usize>, Stack)> {
+    read_ranged(content, set, refs, fold_on(), inventory_on())
+        .into_iter()
+        .filter_map(|(seg, at)| match seg {
+            Segment::Stack(s) => Some((at, s)),
+            Segment::Text(_) => None,
+        })
+        .collect()
+}
+
+/// [`segments_read`] with the bytes each segment stands on (a text segment's are empty).
+fn read_ranged(
+    content: &str,
+    set: &EmoteSet,
+    refs: &EmoteSet,
+    fold: bool,
+    all: bool,
+) -> Vec<(Segment, std::ops::Range<usize>)> {
     let view = LineView::new(refs, all);
     let look = Lookup {
         set,
@@ -1866,6 +1897,14 @@ pub fn segments_read(
         fold,
     };
     let words: Vec<&str> = content.split_whitespace().collect();
+    // where each word stands in `content`
+    let at: Vec<std::ops::Range<usize>> = words
+        .iter()
+        .map(|w| {
+            let from = w.as_ptr() as usize - content.as_ptr() as usize;
+            from..from + w.len()
+        })
+        .collect();
     let reads: Vec<Read> = words
         .iter()
         .map(|&w| {
@@ -1898,7 +1937,7 @@ pub fn segments_read(
         .collect();
     let to = bind(&kinds);
 
-    let mut out: Vec<Segment> = Vec::new();
+    let mut out: Vec<(Segment, std::ops::Range<usize>)> = Vec::new();
     let mut text = String::new();
     let push_text = |text: &mut String, w: &str| {
         if !text.is_empty() {
@@ -1908,6 +1947,8 @@ pub fn segments_read(
     };
     // the last word drawn was an emoji: a `0` overlay after it lays on it
     let mut on_emoji = false;
+    // the last emoji word's place: the base an overlay may lay on
+    let mut emoji_at = 0..0;
     for (i, (read, &word)) in reads.iter().zip(&words).enumerate() {
         // the word just before this one was an emoji: an overlay emote lays on it as it does on an emote
         let after_emoji = on_emoji;
@@ -1932,6 +1973,7 @@ pub fn segments_read(
                     push_text(&mut text, over.unwrap_or(word));
                 }
                 on_emoji = true;
+                emoji_at = at[i].clone();
                 continue;
             }
         };
@@ -1942,15 +1984,18 @@ pub fn segments_read(
         }
         let mut layer = Layer::new(r.emote.url.clone());
         layer.apply(&r.glued.fx, r.glued.hue);
-        // the words bound to this one, in the order typed
+        // the words bound to this one, in the order typed; the stack stands on them too
+        let mut here = at[i].clone();
         for (k, _) in to.iter().enumerate().filter(|(_, t)| **t == Some(i)) {
             if let Read::Mod(m, _) = &reads[k] {
                 layer.apply(&m.fx, m.hue);
+                here = here.start.min(at[k].start)..here.end.max(at[k].end);
             }
         }
         if r.overlay && text.is_empty() {
-            if let Some(Segment::Stack(s)) = out.last_mut() {
+            if let Some((Segment::Stack(s), span)) = out.last_mut() {
                 s.layers.push(layer);
+                *span = span.start.min(here.start)..span.end.max(here.end);
                 continue;
             }
         }
@@ -1962,21 +2007,22 @@ pub fn segments_read(
                 let (head, base) = (head.to_string(), base.to_string());
                 text.clear();
                 if !head.is_empty() {
-                    out.push(Segment::Text(head));
+                    out.push((Segment::Text(head), 0..0));
                 }
                 let mut stack = Stack::new(&base, Layer::new(crate::emoji::layer_url(&base)));
                 stack.layers.push(layer);
-                out.push(Segment::Stack(stack));
+                let span = emoji_at.start.min(here.start)..emoji_at.end.max(here.end);
+                out.push((Segment::Stack(stack), span));
                 continue;
             }
         }
         if !text.is_empty() {
-            out.push(Segment::Text(std::mem::take(&mut text)));
+            out.push((Segment::Text(std::mem::take(&mut text)), 0..0));
         }
-        out.push(Segment::Stack(Stack::new(&r.emote.name, layer)));
+        out.push((Segment::Stack(Stack::new(&r.emote.name, layer)), here));
     }
     if !text.is_empty() {
-        out.push(Segment::Text(text));
+        out.push((Segment::Text(text), 0..0));
     }
     out
 }
@@ -3093,6 +3139,24 @@ mod tests {
         );
         // an emote base is untouched
         assert_eq!(on("GAMBA notL"), ["GAMBA+notL"]);
+    }
+
+    /// the box draws a stack in place of the words it stands on: base, bound modifiers, overlays.
+    #[test]
+    fn a_stack_says_the_bytes_it_stands_on() {
+        let set = cast();
+        let on = |msg: &str| -> Vec<String> {
+            stack_ranges(msg, &set, &EmoteSet::new())
+                .into_iter()
+                .map(|(r, _)| msg[r].to_string())
+                .collect()
+        };
+        assert_eq!(on("hi GAMBA notL bye"), ["GAMBA notL"]);
+        assert_eq!(on("GAMBA notL notL KEKW"), ["GAMBA notL notL", "KEKW"]);
+        assert_eq!(on("go w! KEKW now"), ["w! KEKW"]);
+        assert_eq!(on("KEKW ffzX  Kappa"), ["KEKW ffzX", "Kappa"]);
+        assert_eq!(on("hi \u{1F306} notL ok"), ["\u{1F306} notL"]);
+        assert!(on("just words \u{1F306}").is_empty());
     }
 
     /// the extension's tests/modifier-binding.test.js, case for case: every
