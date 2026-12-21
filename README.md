@@ -150,7 +150,7 @@ the app tells you once, when it starts, if `focus-events` is off. a copy that on
 
 ## on the linux console
 
-no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the app knows, even through tmux. it uses the 8 console colours and draws plain ascii marks where a console font has no glyph: `|` after a name is their first line since you opened the app, `@` is a line that said your name, `*` `+` `o` `!` mark the events, `H` is the heatsync flame. the line never moves.
+no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the app knows, even through tmux. it uses the 8 console colours and draws plain ascii marks where a console font has no glyph (`*` `+` `o` `!` for events, `H` for the heatsync flame), so a line never moves.
 
 ## keys
 
@@ -165,8 +165,6 @@ no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the a
 - `v` — message cursor: reply, copy, follow, mute, block, whisper, dm or @mention the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu · `5j` moves 5 lines · `v` again picks a range to copy
 - `v` then `E` or `d` on your own feed post — edit it (its first 10 minutes) or delete it (asks first); `d` on your own dm deletes it for everyone in the conversation (asks first)
 - `q` — quit
-
-the mark after a name: a thin bar `▏` is their first line since you opened the app, a thick bar `▌` is a line that said your name (`|` and `@` on the linux console). `?` explains them too.
 
 press `?` (or f1, ctrl+/) in the app for every key and `/help` for every command.
 
@@ -189,6 +187,10 @@ the box takes a shell's line keys (ctrl-w, ctrl-u, ctrl-k, ctrl-a, ctrl-e), and 
 ctrl-z suspends to the shell and fg brings it back (not on windows); ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.
 
 made for dark terminals: chat is light text on your terminal's own background. event rows (subs, raids, pings), badges and the heat bar get a fill of their own.
+
+## the marks after a name
+
+a thin bar `▏` is their first line since you opened the app. a thick bar `▌` is a line that said your name. on the linux console they are `|` and `@`. `?` in the app explains them too.
 
 ## login
 
