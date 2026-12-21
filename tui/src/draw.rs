@@ -1882,6 +1882,15 @@ pub(crate) fn draw_footer(
     {
         spans.extend(hint("v", "draw.h_lines"));
     }
+    // `p` plays the tab's stream: named only while the tab is live, so the row says it when it can work
+    if app.mode == InputMode::Normal
+        && app
+            .channels
+            .get(app.focus)
+            .is_some_and(|c| app.live_tabs.has(c))
+    {
+        spans.extend(hint("p", "draw.h_watch"));
+    }
     spans.extend(hint("o", "draw.h_pick"));
     spans.extend(hint("m", "draw.h_manage"));
     // right before `?`, so a row too narrow for everything loses `q quit` first, then this, then the

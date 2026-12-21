@@ -121,6 +121,7 @@ draw.h_reorder=reordenar
 draw.h_reply=responder
 draw.h_say=dizer
 draw.h_lines=mensagens
+draw.h_watch=ver
 draw.h_settings=definições
 draw.h_yank=copiar
 draw.manage_empty=vazio — carrega em a para adicionar um canal

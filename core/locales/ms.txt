@@ -121,6 +121,7 @@ draw.h_reorder=susun
 draw.h_reply=balas
 draw.h_say=cakap
 draw.h_lines=mesej
+draw.h_watch=tonton
 draw.h_settings=tetapan
 draw.h_yank=salin
 draw.manage_empty=kosong — tekan a untuk tambah saluran

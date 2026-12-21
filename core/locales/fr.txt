@@ -121,6 +121,7 @@ draw.h_reorder=réordonner
 draw.h_reply=répondre
 draw.h_say=dire
 draw.h_lines=messages
+draw.h_watch=regarder
 draw.h_settings=réglages
 draw.h_yank=copier
 draw.manage_empty=vide — appuie sur a pour ajouter une chaîne

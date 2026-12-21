@@ -121,6 +121,7 @@ draw.h_reorder=순서
 draw.h_reply=답장
 draw.h_say=말하기
 draw.h_lines=메시지
+draw.h_watch=시청
 draw.h_settings=설정
 draw.h_yank=복사
 draw.manage_empty=비어 있음 — a 로 채널 추가

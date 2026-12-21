@@ -121,6 +121,7 @@ draw.h_reorder=sırala
 draw.h_reply=yanıtla
 draw.h_say=söyle
 draw.h_lines=mesajlar
+draw.h_watch=izle
 draw.h_settings=ayarlar
 draw.h_yank=kopyala
 draw.manage_empty=boş — kanal eklemek için a'ya bas

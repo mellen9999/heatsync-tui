@@ -231,6 +231,7 @@ draw.h_stats	6a311cec	bb818a28
 draw.h_thread	a2026671	2da648fb
 draw.h_timeout	97f68388	9fe52adc
 draw.h_type	5127f14d	fb7f5db5
+draw.h_watch	5fb7b228	9493d4fa
 draw.h_whisper	ee925bed	65d66a88
 draw.h_yank	7436a488	67dd2725
 draw.hint_channel	d53b9f25	80006d99

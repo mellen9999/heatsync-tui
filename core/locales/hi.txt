@@ -121,6 +121,7 @@ draw.h_reorder=क्रम बदलो
 draw.h_reply=reply
 draw.h_say=बोलो
 draw.h_lines=संदेश
+draw.h_watch=देखो
 draw.h_settings=सेटिंग
 draw.h_yank=कॉपी
 draw.manage_empty=खाली — चैनल जोड़ने के लिए a दबाओ

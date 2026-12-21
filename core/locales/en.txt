@@ -121,6 +121,7 @@ draw.h_reorder=reorder
 draw.h_reply=reply
 draw.h_say=say
 draw.h_lines=lines
+draw.h_watch=watch
 draw.h_settings=settings
 draw.h_yank=yank
 draw.manage_empty=empty — press a to add a channel

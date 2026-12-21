@@ -6,6 +6,8 @@ the offline demo, `heatsync-tui --mock` · [a short loop of it](https://raw.gith
 
 live multichat in the terminal — twitch, kick and youtube, real emotes, vim keys. it follows your terminal's colour scheme: that is its theme.
 
+`p` plays the open tab's stream: an mpv window on a desktop, or in full colour above the chat on the linux console. see [watching a stream](#watching-a-stream).
+
 ## install
 
 pick one. each gives you the same `heatsync-tui`.

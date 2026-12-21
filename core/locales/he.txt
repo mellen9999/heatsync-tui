@@ -121,6 +121,7 @@ draw.h_reorder=סדר
 draw.h_reply=הגב
 draw.h_say=אמור
 draw.h_lines=הודעות
+draw.h_watch=צפה
 draw.h_settings=הגדרות
 draw.h_yank=העתק
 draw.manage_empty=ריק — לחץ a להוספת ערוץ

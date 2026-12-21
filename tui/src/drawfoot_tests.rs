@@ -882,3 +882,19 @@ fn the_picker_footer_names_the_keys_of_its_mode() {
     }
     assert!(!r.contains("jk move") && !r.contains("esc close"), "{r:?}");
 }
+
+/// `p` plays the tab's stream: the key row names it while the tab is live, never otherwise.
+#[test]
+fn the_key_row_names_p_watch_only_while_the_tab_is_live() {
+    let p = format!("p {}", tr("draw.h_watch"));
+    let mut a = app();
+    assert!(!row(&a, 160).contains(&p), "{:?}", row(&a, 160));
+    let (plat, name) = {
+        let (pl, n) = a.channels[a.focus].subs().next().expect("a leg");
+        (pl, n.to_string())
+    };
+    a.live_tabs.mark(plat, &name, true);
+    assert!(row(&a, 160).contains(&p), "{:?}", row(&a, 160));
+    a.mode = InputMode::Insert;
+    assert!(!row(&a, 160).contains(&p), "{:?}", row(&a, 160));
+}

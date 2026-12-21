@@ -121,6 +121,7 @@ draw.h_reorder=sorrend
 draw.h_reply=válasz
 draw.h_say=mondd
 draw.h_lines=üzenetek
+draw.h_watch=nézd
 draw.h_settings=beállítások
 draw.h_yank=másol
 draw.manage_empty=üres — nyomj a-t csatorna hozzáadásához
