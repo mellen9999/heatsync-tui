@@ -739,6 +739,8 @@ pub(crate) enum LogWhy {
     Failed,
     /// `410`: they opted out of the public archive, so there is nothing to show and nothing wrong.
     Hidden,
+    /// the said-your-name list has no rows, and why: the key of the sentence that says it.
+    Named(&'static str),
 }
 
 /// where the newest `want` rows of one room on one platform are asked for: the archive

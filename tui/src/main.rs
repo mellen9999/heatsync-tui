@@ -112,8 +112,10 @@ mod mockart;
 mod mockimg;
 mod modcmd;
 mod modtab;
+mod modwatch;
 mod mouse;
 mod mutesync;
+mod named;
 mod net;
 mod notes;
 mod notices;
@@ -509,6 +511,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             },
             ban_reasons: cfg.ban_reasons.clone(),
             crowd: Default::default(),
+            modwatch: Default::default(),
             locks: Default::default(),
             ban_ask: None,
             nuke_ask: None,
@@ -654,6 +657,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         blocks::pull(&app);
         mutesync::pull(&app);
         devsync::away(&app);
+        named::peek(&app);
         localfollow::merge(&app);
         eventhide::merge(&app);
         app.line.set_history(config::load_history());
@@ -906,6 +910,7 @@ fn build_live(
         show: Default::default(),
         ban_reasons: Vec::new(),
         crowd: Default::default(),
+        modwatch: Default::default(),
         locks: Default::default(),
         ban_ask: None,
         nuke_ask: None,
@@ -1524,6 +1529,7 @@ fn run(
             seasonask::pump(&mut app);
             cheers::pump(&mut app);
             crowd::pump(&mut app);
+            modwatch::pump(&mut app);
             subemotes::pump(&mut app);
             people::tick(&mut app);
             if !app.paused {

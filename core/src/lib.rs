@@ -65,6 +65,7 @@ pub mod namecolor;
 pub mod notes;
 pub mod notice;
 pub mod only;
+pub mod ownname;
 pub mod paint;
 pub mod people;
 pub mod personal;

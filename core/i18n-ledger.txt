@@ -639,6 +639,7 @@ keys.marks	b7fd4fbc	0906b26f
 keys.menu	f10c5d5a	15dd7f47
 keys.mod_person	622e703e	3dd9285e
 keys.modtools	cf3428b7	36dd5d19
+keys.named	ff14b912	9558e8cd
 keys.note	e234d50d	4955cac9
 keys.notify	e3239c0f	5f08a03e
 keys.paint	4f2510c2	3f7a10e5
@@ -702,6 +703,16 @@ menu.unsave	c7e91b27	fd14fc55
 menu.upvote	d14d2254	40d9d70e
 modlog.by	dcc1e97b	2d63eeed
 modlog.no_match	325882f6	fe62f26c
+named.failed	8b013f97	4ac27969
+named.no_name	15b37439	8a15bd9b
+named.no_scope	add226ee	530314ad
+named.none	4b41a864	1f1a48c1
+named.not_deployed	c3404bae	cccb1f69
+named.off	5b32e101	32c2e720
+named.pending	71198d83	2d7d5718
+named.setting_up	452d6d2e	0fce7443
+named.title	6e94081e	0553a716
+named.unread	8446a11f	0ad2dd98
 note.file_refused	6eb9b125	4e8e40ce
 note.full	cb881f13	80adf495
 note.none	88179fdd	5da586c9

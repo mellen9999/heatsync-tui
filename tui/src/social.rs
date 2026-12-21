@@ -118,6 +118,8 @@ pub(crate) enum Msg {
     },
     /// the tags you follow, name and post count.
     Tags(Vec<(String, u64)>),
+    /// how many lines said your name since the list was last looked at (`named.rs`).
+    Named(u32),
     /// what came in while the app was closed, as the server counts it.
     Away(heatsync_core::devsync::Away),
     /// your post may still be edited for `left` seconds: it goes in the box.

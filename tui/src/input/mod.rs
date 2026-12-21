@@ -332,6 +332,11 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             crate::archive::open(app);
             Flow::Continue
         }
+        // the lines that said your name while you were away
+        KeyCode::Char('@') if !chord => {
+            crate::named::open(app);
+            Flow::Continue
+        }
         KeyCode::Char(_) if chord => Flow::Continue,
         KeyCode::Char('q') => Flow::Quit,
         KeyCode::PageUp => scrollback(app, Step::Page(-1)),

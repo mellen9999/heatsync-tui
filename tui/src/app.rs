@@ -141,6 +141,8 @@ pub(crate) struct App {
     pub(crate) confirm_ban: bool,
     /// community mutes: the switch, the threshold and each channel's list (`crowd.rs`).
     pub(crate) crowd: crate::crowd::State,
+    /// the mod log watch kept alive for the twitch rooms you moderate (`modwatch.rs`).
+    pub(crate) modwatch: crate::modwatch::State,
     /// the quick reasons a ban offers (`/banreason`); with any, a ban always asks and a digit picks one.
     pub(crate) ban_reasons: Vec<String>,
     /// what a card, a name and the emote list show (`pronouns`, `seventv_paints`, `picker_here`).

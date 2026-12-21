@@ -492,6 +492,7 @@ pub(crate) fn drain(app: &mut App) {
                 say,
             } => crate::devsync::thread_found(app, person, thread, say),
             Msg::Away(a) => crate::devsync::away_landed(app, a),
+            Msg::Named(n) => crate::named::landed(app, n),
             Msg::EditOpen { id, text, left } => crate::ownact::edit_open(app, &id, &text, left),
             Msg::Say(t) => {
                 if hsauth::is_logged_out(&t) {

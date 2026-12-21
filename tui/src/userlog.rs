@@ -40,6 +40,8 @@ pub(crate) enum Src {
     Person(Platform, String),
     /// the whole archive, or one room of it (by name): a search, nothing until there is a word.
     Archive(Option<String>),
+    /// the lines that said your name while you were away: the account's list, one page.
+    Named,
     /// one room around one line (its time, and its id to mark it).
     Around {
         platform: Platform,
@@ -124,6 +126,25 @@ fn rows_of(p: ArchivePage) -> (Vec<Row>, Option<String>) {
     (rows, p.next_cursor.filter(|c| c.len() <= CURSOR_MAX))
 }
 
+/// the said-your-name list as rows.
+pub(crate) fn rows_of_named(hits: Vec<heatsync_core::ownname::Hit>) -> Vec<Row> {
+    hits.into_iter()
+        .map(|h| Row {
+            stamp: h
+                .at
+                .get(..16)
+                .map(|t| t.replace('T', " "))
+                .unwrap_or_default(),
+            room: h.room,
+            text: h.text,
+            who: h.who,
+            platform: Some(h.platform),
+            at: h.at,
+            id: h.id,
+        })
+        .collect()
+}
+
 /// a room's log opens this long before the line, so the line has the lines before it above it.
 const BEFORE_SECS: i64 = 120;
 /// and reads on this long after it, a page at a time.
@@ -154,6 +175,12 @@ pub(crate) fn ask(src: &Src, cursor: Option<String>, q: Option<String>) -> Recei
             Src::Person(platform, name) => {
                 http::user_log(*platform, name, cursor.as_deref(), q.as_deref())
             }
+            // read by `named` on its own thread, which holds the login; never asked for again
+            Src::Named => Ok(ArchivePage {
+                results: Vec::new(),
+                next_cursor: None,
+                coverage: None,
+            }),
             Src::Archive(room) => {
                 let q: String = q
                     .unwrap_or_default()
@@ -260,6 +287,14 @@ impl Log {
         let mut l = Log::new(Src::Archive(None), start);
         l.typing = Some(String::new());
         l.here = here;
+        l
+    }
+
+    /// the said-your-name list: `page` is the account's answer, read on its own thread (it holds the login);
+    /// a room's log opened from a line is asked the ordinary way, with `start`.
+    pub(crate) fn named(page: Receiver<Answer>, start: Start) -> Log {
+        let mut l = Log::new(Src::Named, start);
+        l.rx = Some(page);
         l
     }
 
@@ -422,6 +457,7 @@ impl Log {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let around = matches!(self.src, Src::Around { .. });
         let archive = matches!(self.src, Src::Archive(_));
+        let named = matches!(self.src, Src::Named);
         match k.code {
             // a room's log goes back to the view it was opened from
             KeyCode::Esc | KeyCode::Char('q' | 'h') if self.back.is_some() => {
@@ -432,7 +468,9 @@ impl Log {
             KeyCode::Enter => self.open_around(),
             KeyCode::Tab if archive => self.toggle_room(),
             // the archive search has no "all of it" to fall back to: esc closes it
-            KeyCode::Char('/') if !around => self.typing = Some(self.q.clone().unwrap_or_default()),
+            KeyCode::Char('/') if !around && !named => {
+                self.typing = Some(self.q.clone().unwrap_or_default())
+            }
             // esc takes a person's search off first: the whole log again, then it goes back
             KeyCode::Esc if self.q.is_some() && !archive => self.search(None),
             KeyCode::Esc | KeyCode::Char('q' | 'h') => return true,
@@ -473,6 +511,10 @@ impl Log {
                 }
                 v
             }
+            Src::Named => vec![
+                Span::raw(" "),
+                Span::styled(tr("named.title").to_string(), strong),
+            ],
             Src::Around { room, at, .. } => vec![
                 Span::raw(" "),
                 Span::styled(format!("#{room}"), strong),
@@ -494,7 +536,7 @@ impl Log {
                 ));
             }
             (None, Some(q), _) => out.push(Span::raw(format!("  /{q}"))),
-            (None, None, Src::Around { .. }) => {}
+            (None, None, Src::Around { .. } | Src::Named) => {}
             (None, None, _) => out.push(Span::styled(
                 format!("  / {}", tr("draw.h_filter")),
                 palette::DIM,
@@ -516,7 +558,9 @@ impl Log {
         for (i, r) in self.rows.iter().enumerate().skip(self.top).take(room) {
             let text = match &self.src {
                 Src::Person(..) => format!("{}  #{}  {}", r.stamp, r.room, r.text),
-                Src::Archive(_) => format!("{}  #{}  {}: {}", r.stamp, r.room, r.who, r.text),
+                Src::Archive(_) | Src::Named => {
+                    format!("{}  #{}  {}: {}", r.stamp, r.room, r.who, r.text)
+                }
                 Src::Around { .. } => {
                     format!("{}  {}: {}", r.at.get(11..19).unwrap_or(""), r.who, r.text)
                 }
@@ -534,6 +578,7 @@ impl Log {
             Some(match (why, &self.src) {
                 (LogWhy::Hidden, _) => tr("userlog.hidden"),
                 (LogWhy::Failed, Src::Person(..)) => tr("userlog.failed"),
+                (LogWhy::Named(key), _) => tr(key),
                 (LogWhy::Failed, _) => tr("archive.failed"),
             })
         } else if self.rx.is_some() {

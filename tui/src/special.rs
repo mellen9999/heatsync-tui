@@ -1050,6 +1050,7 @@ pub(crate) mod tests {
             ban_reasons: Vec::new(),
             show: Default::default(),
             crowd: Default::default(),
+            modwatch: Default::default(),
             locks: Default::default(),
             ban_ask: None,
             nuke_ask: None,
