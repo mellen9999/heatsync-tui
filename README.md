@@ -130,7 +130,7 @@ your open channels and settings persist in `~/.config/heatsync/config` (windows:
 
 foot, mlterm, contour, xterm, kitty, ghostty, wezterm, st, alacritty and gnome terminal were each run, bare and around tmux where the table says so, and looked at (`scripts/term-matrix`). want names anyway? put `emotes=names` in `~/.config/heatsync/config`.
 
-tmux that draws sixel itself (foot around it) keeps 20 pictures at most, for every pane together: there the newest lines get the pictures, older lines show emote names, and badges are letters.
+tmux that draws sixel itself (foot around it) keeps 20 pictures at most, for every pane together: there the newest lines get the pictures; a line past the cap keeps its emotes and shows its badges as letters, and older lines show emote names.
 
 twitch's gif keyboard sends a line that is only a caption (`[Mood Lol GIF by Giphy]`). where the table says pictures the gif draws in the caption's place, from giphy or tenor like the site's, and the caption stays as its words everywhere else.
 
