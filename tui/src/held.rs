@@ -7,6 +7,7 @@ use ratatui::backend::{Backend, ClearType, CrosstermBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::layout::{Position, Size};
 use std::io::{self, Stdout, Write};
+use unicode_width::UnicodeWidthStr;
 
 use crate::sched::FrameOut;
 use crate::scroll::Shift;
@@ -98,10 +99,31 @@ impl<W: Write> HeldBackend<W> {
     fn paint(&mut self, cells: &[(u16, u16, Cell)]) -> io::Result<()> {
         // no cells, no bytes: the writer ends every draw with a colour reset, even for none
         if !cells.is_empty() {
-            self.inner.draw(cells.iter().map(|(x, y, c)| (*x, *y, c)))?;
+            self.inner.draw(no_trailing_blanks(cells))?;
         }
         Backend::flush(&mut self.inner)
     }
+}
+
+/// the cells to write, less the blank ratatui adds after an emoji sequence with U+FE0F (a wide cell). it
+/// writes that blank straight after the emoji as if the emoji took one cell; a terminal that draws it in
+/// two (foot, kitty, wezterm) has already covered that column, so the blank landed one column on and
+/// moved the rest of the line right, and the next frame cleared one column too few. skipped, the cell
+/// after is written with a move of its own, and the terminal clears the emoji's second cell itself.
+fn no_trailing_blanks(cells: &[(u16, u16, Cell)]) -> impl Iterator<Item = (u16, u16, &Cell)> {
+    let mut wide_end: Option<(u16, u16)> = None;
+    cells.iter().filter_map(move |(x, y, c)| {
+        let trail = wide_end.is_some_and(|(wx, wy)| wy == *y && *x == wx);
+        wide_end = None;
+        if trail && c.symbol() == " " {
+            return None;
+        }
+        let s = c.symbol();
+        if s.contains('\u{FE0F}') && UnicodeWidthStr::width(s) > 1 {
+            wide_end = Some((*x + 1, *y));
+        }
+        Some((*x, *y, c))
+    })
 }
 
 impl<W: Write> Backend for HeldBackend<W> {
@@ -239,6 +261,88 @@ mod tests {
         // the terminal's cursor may have been shown by something else: it is hidden again
         t.backend_mut().forget_cursor();
         assert!(frame(&mut t, &gate, &sink, "hullo").contains("\x1b[?25l"));
+    }
+
+    /// the screen of a terminal that draws an emoji presentation sequence (a base + U+FE0F, joined
+    /// or not) in two cells, as foot, kitty and wezterm do: the bytes of one frame run through it.
+    /// a char of width 0 rides the cell before it; a joiner makes the next char ride too.
+    fn screen(bytes: &str, rows: &mut [Vec<char>]) {
+        let (mut x, mut y, mut join) = (0usize, 0usize, false);
+        let mut it = bytes.chars().peekable();
+        while let Some(c) = it.next() {
+            if c == '\x1b' {
+                let mut csi = String::new();
+                for n in it.by_ref() {
+                    if n.is_ascii_alphabetic() {
+                        if n == 'H' {
+                            let mut p = csi.split(';').map(|v| v.parse::<usize>().unwrap_or(1));
+                            y = p.next().unwrap_or(1) - 1;
+                            x = p.next().unwrap_or(1) - 1;
+                        }
+                        break;
+                    }
+                    csi.push(n);
+                }
+                continue;
+            }
+            let w = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+            if c == '\u{200d}' {
+                join = true;
+            } else if c == '\u{fe0f}' {
+                // widens the one-cell char before it to two
+                if x > 0 && x < rows[y].len() && rows[y][x - 1] != '\0' && rows[y][x] != '\0' {
+                    rows[y][x] = '\0';
+                    x += 1;
+                }
+            } else if w == 0 || join {
+                join = false;
+            } else if x + w <= rows[y].len() {
+                rows[y][x] = c;
+                // the second cell of a wide char holds nothing
+                for k in 1..w {
+                    rows[y][x + k] = '\0';
+                }
+                x += w;
+            }
+        }
+    }
+
+    fn text(rows: &[Vec<char>], y: usize) -> String {
+        rows[y]
+            .iter()
+            .filter(|c| **c != '\0')
+            .collect::<String>()
+            .trim_end()
+            .to_string()
+    }
+
+    /// ratatui writes the blank cell after an emoji sequence with U+FE0F straight after it, as if the
+    /// emoji took one cell: on a terminal that draws it in two, everything after it on the line sat one
+    /// column right of where the frame put it, and the next frame cleared one column too few, leaving
+    /// the line's last letter on the screen for good.
+    #[test]
+    fn a_text_emoji_does_not_move_the_words_after_it_and_leaves_nothing_behind() {
+        let (gate, sink) = (SyncGate::default(), Sink::default());
+        let mut t = Terminal::with_options(
+            HeldBackend::new(gate.out(sink.clone())),
+            TerminalOptions {
+                viewport: Viewport::Fixed(Rect::new(0, 0, 24, 2)),
+            },
+        )
+        .unwrap();
+        let mut rows = vec![vec![' '; 24]; 2];
+        // a tab switch: the line goes over another tab's text
+        screen(&frame(&mut t, &gate, &sink, &"x".repeat(24)), &mut rows);
+        let line = "ab \u{1F3F3}\u{FE0F}\u{200D}\u{1F308} done \u{2764}\u{FE0F} end";
+        screen(&frame(&mut t, &gate, &sink, line), &mut rows);
+        // the words sit where the frame put them: each emoji is two cells wide
+        assert_eq!(text(&rows, 0), "ab \u{1F3F3} done \u{2764} end");
+        assert_eq!(rows[0][6], 'd', "{:?}", rows[0]);
+        assert_eq!(rows[0][11], '\u{2764}', "{:?}", rows[0]);
+        assert_eq!(rows[0][14], 'e', "{:?}", rows[0]);
+        // the next frame is empty: the line is gone, all of it
+        screen(&frame(&mut t, &gate, &sink, ""), &mut rows);
+        assert_eq!(text(&rows, 0), "");
     }
 
     /// a clear asks where the cursor is; that answer comes from what we set, never
