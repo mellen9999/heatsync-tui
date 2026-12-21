@@ -2430,6 +2430,35 @@ fn an_unblock_or_a_clear_on_another_device_is_read() {
     }
 }
 
+// the account keeps a youtube handle bare (the extension and the site write it that way): it reads as a
+// handle even at the length of a video id, and a channel id or a url is left alone
+#[test]
+fn a_bare_youtube_value_in_the_accounts_list_is_a_handle() {
+    let uc = "UCabcdefghijklmnopqrstuv";
+    let e = parse(&format!(
+        r#"{{"type":"multichat:config","channels":[
+        {{"id":"a","twitch":"nl_kripp","youtube":"kripparrian"}},
+        {{"id":"b","youtube":"mellen"}},
+        {{"id":"c","youtube":"{uc}"}},
+        {{"id":"d","youtube":"https://www.youtube.com/@x/live"}}]}}"#
+    ));
+    let Event::Tabs { tabs, .. } = e else {
+        panic!("{e:?}")
+    };
+    let yt = |i: usize| {
+        tabs[i]
+            .iter()
+            .find(|(p, _)| *p == Platform::Youtube)
+            .unwrap()
+            .1
+            .clone()
+    };
+    assert_eq!(yt(0), "@kripparrian");
+    assert_eq!(yt(1), "@mellen");
+    assert_eq!(yt(2), uc);
+    assert_eq!(yt(3), "https://www.youtube.com/@x/live");
+}
+
 // the account's saved tab list: each entry is its channels in order, through the one tab rule
 #[test]
 fn the_accounts_tab_list_is_read_as_channels_through_the_tab_rule() {

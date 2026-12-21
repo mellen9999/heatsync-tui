@@ -31,6 +31,31 @@ fn a_saved_tab_is_its_channels_joined_the_way_open_takes_them() {
 }
 
 #[test]
+fn a_bare_youtube_name_in_a_saved_tab_opens_as_a_handle_even_at_video_id_length() {
+    // `kripparrian` is 11 characters, the shape of a video id: the account means the channel
+    assert_eq!(
+        spec(&tab(&[
+            (Platform::Twitch, "nl_kripp"),
+            (Platform::Youtube, "kripparrian")
+        ])),
+        "nl_kripp+yt:@kripparrian"
+    );
+    let mut a = app();
+    a.special.tabs.on = true;
+    arrived(
+        &mut a,
+        vec![tab(&[(Platform::Youtube, "kripparrian")])],
+        Vec::new(),
+        Some(3.0),
+    );
+    assert!(
+        names(&a).contains(&"@kripparrian".to_string()),
+        "{:?}",
+        names(&a)
+    );
+}
+
+#[test]
 fn with_the_setting_off_a_list_that_arrives_opens_nothing() {
     let mut a = app();
     let before = names(&a);

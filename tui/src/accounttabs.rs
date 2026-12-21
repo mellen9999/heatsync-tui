@@ -261,7 +261,8 @@ fn spec(tab: &[(Platform, String)]) -> String {
         .map(|(p, n)| match p {
             Platform::Twitch => n.clone(),
             Platform::Kick => format!("kick:{n}"),
-            Platform::Youtube => format!("yt:{n}"),
+            // the account holds a handle bare: it goes in as a handle, never as a video id
+            Platform::Youtube => format!("yt:{}", heatsync_core::ytname::account_name(n)),
         })
         .collect::<Vec<_>>()
         .join("+")

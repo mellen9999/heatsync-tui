@@ -109,7 +109,8 @@ fn tab(o: &Map<String, Value>) -> Option<Vec<(Platform, String)>> {
         .into_iter()
         .map(|l| {
             let v = if l.platform == Platform::Youtube {
-                l.value
+                // the account keeps a handle as a bare name: it is a handle, never a video id
+                crate::ytname::account_name(&l.value)
             } else {
                 l.value.to_ascii_lowercase()
             };

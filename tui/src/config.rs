@@ -2306,6 +2306,19 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_bare_youtube_name_of_video_id_length_is_the_channel() {
+        // `nl_kripp+yt:kripparrian`: 11 characters, a handle, not a video
+        let got = parse_channels("twitch:nl_kripp+yt:kripparrian");
+        assert_eq!(
+            got[0],
+            vec![
+                (Platform::Twitch, "nl_kripp".to_string()),
+                (Platform::Youtube, "@kripparrian".to_string())
+            ]
+        );
+    }
+
+    #[test]
     fn streamer_mode_and_quiet_tabs_are_read_and_a_bad_name_is_dropped() {
         let c = parse("");
         assert!(!c.streamer && c.quiet_tabs.is_empty(), "off by default");

@@ -1588,6 +1588,11 @@ mod spec_tests {
         );
         assert_eq!(parse_sub("yt:@4tDC0sKhTnA"), yt("@4tDC0sKhTnA"));
         assert_eq!(
+            parse_sub("yt:kripparrian"),
+            yt("@kripparrian"),
+            "a plain lowercase 11-character word is a handle"
+        );
+        assert_eq!(
             parse_tab("nl_kripp+yt:@nl_kripp"),
             vec![(Platform::Twitch, "nl_kripp".to_string()), yt("@nl_kripp")]
         );

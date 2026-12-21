@@ -1458,6 +1458,41 @@ mod tests {
         assert!(a.channels[0].messages.iter().all(|m| m.extra.run.is_none()));
     }
 
+    // a youtube line in a merged tab wears the platform its own frame names, never the tab's first leg
+    #[test]
+    fn a_youtube_line_in_a_twitch_and_youtube_tab_wears_y_not_t() {
+        use crate::layout::{layout_message, EmoteMode, Look};
+        let (mut a, tx) = live();
+        let mut tab = heatsync_core::Channel::new("nl_kripp", Platform::Twitch, 50);
+        tab.extra = vec![(Platform::Youtube, "@kripparrian".into())];
+        a.channels.push(tab);
+        a.emotes.push(EmoteSet::new().into());
+        let i = a.channels.len() - 1;
+        frame(
+            &mut a,
+            &tx,
+            r#"{"type":"youtube:chat","videoId":"W4c5CM1el64","channelId":"@kripparrian",
+                "messages":[{"id":"y1","user":"zed","authorChannelId":"UCzed","text":"yo"}]}"#,
+        );
+        let m = a.channels[i]
+            .messages
+            .back()
+            .expect("the youtube line lands in the merged tab");
+        assert_eq!(m.platform, Platform::Youtube);
+        let look = Look {
+            tag_platform: true,
+            ..Look::default()
+        };
+        let rows = layout_message(m, &EmoteSet::new(), EmoteMode::Text, 60, &look);
+        let row: String = rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect();
+        assert!(row.starts_with("[Y] "), "{row}");
+    }
+
     #[test]
     fn a_line_with_a_known_ticket_draws_its_senders_picks() {
         let (mut a, tx) = live();
