@@ -2,6 +2,8 @@
 //! heatsync's own resolver answers (`GET /api/embed/resolve?url=…`, the one the site's embeds use): the
 //! link goes to heatsync.org and nowhere else, never to the link's own host, so a chatter's page learns
 //! nothing about you. what comes back is a title (and a host to say where it is), drawn as one dim row.
+//! a link to one archived chat line of heatsync's own (`heatsync.org/search/logs/…?m=`) is asked of the
+//! archive instead, as the site and the extension do, and the row is the line: who said what, and where.
 //! like [`crate::paints`], drawing only ever reads the cache and never waits on the network.
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -81,6 +83,25 @@ fn card_of(link: &str, v: &Value) -> Option<Card> {
     Some(Card { title, host })
 }
 
+/// the archive's answer as a card: who said what is the title, where and when is the host.
+fn log_card(v: &Value) -> Option<Card> {
+    let (title, host) = heatsync_core::logline::row(v, TITLE_MAX)?;
+    Some(Card { title, host })
+}
+
+/// what a link is: a chat line of the archive when it names one (`log` is asked for it), else whatever the
+/// resolver says (`embed`). the two asks are the caller's, so this never waits on a network by itself.
+fn lookup(
+    link: &str,
+    log: impl FnOnce(&str) -> Result<Option<Value>, ()>,
+    embed: impl FnOnce(&str) -> Result<Option<Value>, ()>,
+) -> Result<Option<Card>, ()> {
+    match heatsync_core::logline::parse(link) {
+        Some(r) => log(&r.path()).map(|v| v.and_then(|v| log_card(&v))),
+        None => embed(link).map(|v| v.and_then(|v| card_of(link, &v))),
+    }
+}
+
 impl Previews {
     pub(crate) fn new(on: bool) -> Previews {
         let (tx, rx) = channel();
@@ -119,7 +140,10 @@ impl Previews {
     pub(crate) fn row_for(&self, text: &str) -> Option<String> {
         let link = first_link(text)?;
         let card = self.held.get(&link)?.as_ref()?;
-        Some(format!("↳ {} — {}", card.title, card.host))
+        Some(match card.host.is_empty() {
+            true => format!("↳ {}", card.title),
+            false => format!("↳ {} — {}", card.title, card.host),
+        })
     }
 
     /// merge finished answers; start the next ask when due.
@@ -151,7 +175,7 @@ impl Previews {
         self.next_at = Instant::now() + SPACING;
         let tx = self.tx.clone();
         std::thread::spawn(move || {
-            let got = crate::http::embed_resolve(&link).map(|v| v.and_then(|v| card_of(&link, &v)));
+            let got = lookup(&link, crate::http::archive_line, crate::http::embed_resolve);
             let _ = tx.send((link, got));
         });
     }
@@ -314,5 +338,65 @@ mod tests {
             p.store(format!("https://e.org/{i}"), None);
         }
         assert_eq!(p.held.len(), CAP);
+    }
+
+    // a heatsync chat-log link is one archived line: the archive route answers it, the resolver is never asked,
+    // and the row says who said what and where. any other link (a heatsync page included) goes to the resolver.
+    #[test]
+    fn a_log_link_asks_the_archive_and_draws_the_line_and_any_other_asks_the_resolver() {
+        let log = "https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=a1";
+        let line = json!({"message": {"channel": "xqc", "username": "bob", "display_name": "Bob",
+            "message": "hello there", "timestamp": "2026-12-20T10:00:00.000Z"}});
+        let asked = std::cell::RefCell::new(Vec::new());
+        let got = lookup(
+            log,
+            |p| {
+                asked.borrow_mut().push(p.to_string());
+                Ok(Some(line.clone()))
+            },
+            |_| panic!("the resolver is not asked about a chat line"),
+        );
+        assert_eq!(asked.into_inner(), ["/api/archive/message/twitch/xqc?id=a1"]);
+        let mut p = Previews::new(true);
+        p.store(log.to_string(), got.unwrap());
+        assert_eq!(
+            p.row_for(&format!("look {log}")).as_deref(),
+            Some("↳ Bob: hello there — #xqc · 2026-12-20")
+        );
+        // the archive does not hold it (cold, taken down, left out): no row, and not asked again
+        let none = lookup(log, |_| Ok(None), |_| panic!("no resolver"));
+        assert_eq!(none, Ok(None));
+        // a busy archive: try again later
+        assert_eq!(lookup(log, |_| Err(()), |_| panic!("no resolver")), Err(()));
+        // a heatsync page that is not a line goes to the resolver, as every other link does
+        let page = "https://heatsync.org/search/logs/twitch/xqc/2026-12-20";
+        let got = lookup(page, |_| panic!("no archive"), |_| Ok(Some(json!({"title": "a day"}))));
+        assert_eq!(got.unwrap().map(|c| c.title), Some("a day".into()));
+    }
+
+    #[test]
+    fn a_line_with_no_day_or_channel_still_draws_and_never_ends_on_a_dash() {
+        let mut p = Previews::new(true);
+        let link = "https://heatsync.org/logs/kick/xqc/2026-12-20?m=7";
+        let line = json!({"message": {"username": "bob", "message": "hi"}});
+        p.store(link.to_string(), log_card(&line));
+        assert_eq!(p.row_for(link).as_deref(), Some("↳ bob: hi"));
+    }
+
+    // the link as people paste it (a full stop behind it, a word either side) is the same line the archive holds
+    #[test]
+    fn a_pasted_log_link_reads_as_the_line_it_names() {
+        for said in [
+            "look https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=a1 lol",
+            "look https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=a1.",
+        ] {
+            let link = first_link(said).unwrap_or_default();
+            let got = heatsync_core::logline::parse(&link).map(|r| r.path());
+            assert_eq!(
+                got.as_deref(),
+                Some("/api/archive/message/twitch/xqc?id=a1"),
+                "{said} -> {link}"
+            );
+        }
     }
 }

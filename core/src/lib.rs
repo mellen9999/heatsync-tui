@@ -51,6 +51,7 @@ pub mod links;
 pub mod livedots;
 pub mod localfollows;
 pub mod lock;
+pub mod logline;
 pub mod mark;
 pub mod markup;
 pub mod mention;

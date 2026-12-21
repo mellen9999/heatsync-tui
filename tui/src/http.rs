@@ -185,6 +185,17 @@ pub fn embed_resolve(link: &str) -> Result<Option<serde_json::Value>, ()> {
     }
 }
 
+/// `GET <path>` of the archive's one-line route (`/api/archive/message/<platform>/<channel>?id=<id>`, see
+/// [`heatsync_core::logline`]): one archived chat line, no login needed. `Ok(Some)` it holds the line, `Ok(None)`
+/// it does not (cold storage, taken down, left out of the archive: 400 / 404), `Err` try again later.
+pub fn archive_line(path: &str) -> Result<Option<serde_json::Value>, ()> {
+    match agent().get(&format!("{BASE}{path}")).call() {
+        Ok(mut r) => r.body_mut().read_json().map(Some).map_err(|_| ()),
+        Err(ureq::Error::StatusCode(400 | 404)) => Ok(None),
+        Err(_) => Err(()),
+    }
+}
+
 /// `GET /api/registry/<platform>/<handle>`: the streamer's channels on the other platforms, as heatsync's
 /// public registry holds them. `Ok(None)` it holds nothing (404, or a handle it refuses), `Err` try again
 /// later.
