@@ -24,7 +24,6 @@ alert.try_usage	764b0c32	2f63c7d3
 alert.try_yes	2d5600f4	5ed4460f
 alert.usage	3ea66d76	896b425e
 alert.went_live	c85bd1a1	4f64fbf2
-alert.whispered	fc4e0f33	19ae9193
 archive.around	3b36bbc9	f309d0b2
 archive.around_none	c74cfe22	3446cbb1
 archive.failed	a7c71196	82f7890f
@@ -427,6 +426,8 @@ hsauth.yt_quota	f3cebae5	3cfcaddc
 hsauth.yt_rejected	44de5f39	53db0aa6
 hsauth.yt_too_long	93023180	e8613130
 hsauth.yt_upstream	35ca9ece	a44eafcc
+inline.dm_in	fd8a274a	4659a333
+inline.whisper_in	2774112b	e90cc927
 input.anon_slow	b9c72527	4ac07594
 input.ban_ask	7c8d3582	a21e4e36
 input.ban_ask_reasons	722fb826	5099dff8

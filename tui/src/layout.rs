@@ -747,7 +747,11 @@ fn layout_text_in(
                         at = here + w.len();
                         // a link keeps its own look under a mark
                         let hue = if crate::linkstyle::is_link(w) {
-                            crate::linkstyle::style(text_hue, b.cut || b.white_links, crate::zebra::console(mode))
+                            crate::linkstyle::style(
+                                text_hue,
+                                b.cut || b.white_links,
+                                crate::zebra::console(mode),
+                            )
                         } else {
                             text_hue
                         };
@@ -758,8 +762,11 @@ fn layout_text_in(
                         }
                     }
                     if crate::linkstyle::is_link(w) {
-                        let st =
-                            crate::linkstyle::style(text_hue, b.cut || b.white_links, crate::zebra::console(mode));
+                        let st = crate::linkstyle::style(
+                            text_hue,
+                            b.cut || b.white_links,
+                            crate::zebra::console(mode),
+                        );
                         b.word(w, st);
                         continue;
                     }

@@ -288,7 +288,8 @@ impl Alerts {
             self.unseen = self.unseen.saturating_add(1);
             self.out.extend(set_title(self.unseen));
         }
-        if self.notify && !matches!(kind, Kind::Whisper) && due(&mut self.last_note, now, NOTE_GAP) {
+        if self.notify && !matches!(kind, Kind::Whisper) && due(&mut self.last_note, now, NOTE_GAP)
+        {
             let (title, body) = match kind {
                 Kind::Ping {
                     user,
@@ -551,8 +552,14 @@ mod tests {
         a.ping(Kind::Whisper, t(0));
         let s = String::from_utf8(a.take()).unwrap();
         assert!(s.starts_with('\u{7}'), "the bell rang: {s:?}");
-        assert!(s.contains("\x1b]2;(1) heatsync\x1b\\"), "the title counted: {s:?}");
-        assert!(!s.contains("\x1b]9;") && !s.contains("\x1b]777;") && !s.contains("\x1b]99;"), "no popup: {s:?}");
+        assert!(
+            s.contains("\x1b]2;(1) heatsync\x1b\\"),
+            "the title counted: {s:?}"
+        );
+        assert!(
+            !s.contains("\x1b]9;") && !s.contains("\x1b]777;") && !s.contains("\x1b]99;"),
+            "no popup: {s:?}"
+        );
     }
 
     fn went_live(a: &mut Alerts, at: u64) {

@@ -700,8 +700,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 let ch = &mut app.channels[i];
                 ch.deliver(msg);
                 if tab == TabKind::Whispers {
-                    app.alerts
-                        .ping(crate::alert::Kind::Whisper, Instant::now());
+                    app.alerts.ping(crate::alert::Kind::Whisper, Instant::now());
                 }
                 let ch = &mut app.channels[i];
                 if tab == TabKind::Whispers && app.focus != i {
@@ -850,8 +849,7 @@ fn group_line(app: &mut App, mut s: SpecialLine, mine: bool) {
     }
     ch.deliver(msg);
     app.special.group_last = true;
-    app.alerts
-        .ping(crate::alert::Kind::Whisper, Instant::now());
+    app.alerts.ping(crate::alert::Kind::Whisper, Instant::now());
     let ch = &mut app.channels[i];
     if app.focus != i {
         ch.ping();
