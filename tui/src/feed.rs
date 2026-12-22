@@ -821,6 +821,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             | ChatEvent::FeedEdit { .. }) => specials.push(ev),
             ChatEvent::Account => special::account_changed(app),
             ChatEvent::Follows => talk::refresh_follows(app),
+            ChatEvent::AccountSync => special::account_catch_up(app),
             ChatEvent::Inventory => crate::emotesync::inventory_changed(app),
             ChatEvent::SettingsPatch(keys) => special::settings_patched(app, &keys),
             ChatEvent::EmoteBlocked => crate::blocks::pushed(app),
@@ -1234,6 +1235,39 @@ mod tests {
 
     const KICK_TAB: usize = 1;
     const YT_TAB: usize = 2;
+
+    // a block, a ping rule or a name change made on another device reaches the terminal as it happens, not at
+    // the next reconnect: each frame ends in the same account catch-up a reconnect runs
+    #[test]
+    fn an_account_frame_from_another_device_reads_the_account_again() {
+        use crate::hsauth::testkit::{client as fake_client, Fake};
+        for raw in [
+            r#"{"type":"user:blocked","blocked_user_id":"7","timestamp":1}"#,
+            r#"{"type":"user:unblocked","blocked_user_id":"7","timestamp":1}"#,
+            r#"{"type":"mention-rules:changed"}"#,
+            r#"{"type":"own-name:changed"}"#,
+            r#"{"type":"you:changed","what":"display"}"#,
+        ] {
+            let f = Fake::new((0..24).map(|_| Ok((200, serde_json::json!({})))).collect());
+            let (mut a, tx) = live();
+            a.hs = Some(fake_client(&f));
+            frame(&mut a, &tx, raw);
+            let t = Instant::now();
+            while !f
+                .seen
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|s| s.1.ends_with("/api/cli/blocks"))
+            {
+                assert!(
+                    t.elapsed() < Duration::from_secs(5),
+                    "{raw}: nothing was read"
+                );
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        }
+    }
 
     // an emote unblocked on the site (or the account's blocks cleared) stops being hidden here: before this
     // the union saved in the config only ever grew

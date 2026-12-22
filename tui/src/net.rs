@@ -204,6 +204,8 @@ pub enum ChatEvent {
     },
     /// the follow list moved.
     Follows,
+    /// a block, a ping rule or the name changed on another device: read the account again.
+    AccountSync,
     /// your own emotes changed elsewhere: read the inventory now.
     Inventory,
     /// the site changed these settings keys.
@@ -301,6 +303,7 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
             tx.send(ChatEvent::EmoteChanged { keys, username }).is_ok()
         }
         Event::Follows => tx.send(ChatEvent::Follows).is_ok(),
+        Event::AccountSync => tx.send(ChatEvent::AccountSync).is_ok(),
         Event::Inventory => tx.send(ChatEvent::Inventory).is_ok(),
         Event::SettingsPatch(k) => tx.send(ChatEvent::SettingsPatch(k)).is_ok(),
         Event::EmoteBlocked => tx.send(ChatEvent::EmoteBlocked).is_ok(),

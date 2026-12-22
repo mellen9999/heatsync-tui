@@ -276,6 +276,9 @@ pub enum Event {
     },
     /// `follows:changed`: the follow list moved — refetch it.
     Follows,
+    /// `user:blocked`, `user:unblocked`, `mention-rules:changed`, `own-name:changed`, `you:changed`: the
+    /// account moved on another device — read its lists again (what a reconnect does).
+    AccountSync,
     /// a mute made, lifted, ended or cleared on another device.
     Mute(crate::people::Push),
     /// `emote:added` / `emote:removed` for a named account: the platform tokens that account
@@ -541,6 +544,13 @@ pub fn parse(raw: &str) -> Event {
         "chat:origin_broadcast" => announce_event(&v),
         "account:changed" => Event::Account,
         "follows:changed" => Event::Follows,
+        // the account's own lists moved on another device (the block frames ride the same private room as
+        // `account:changed`, which a terminal login joins): the catch-up a reconnect runs reads them again
+        "user:blocked"
+        | "user:unblocked"
+        | "mention-rules:changed"
+        | "own-name:changed"
+        | "you:changed" => Event::AccountSync,
         ty @ ("mute:added" | "mute:removed" | "mute:expired" | "mute:cleared"
         | "pingignore:added" | "pingignore:removed") => {
             crate::people::push_of(&v, ty).map_or(Event::Ignore, Event::Mute)

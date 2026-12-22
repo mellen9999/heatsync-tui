@@ -680,6 +680,19 @@ fn account_and_follow_pushes_are_bare_signals() {
 }
 
 #[test]
+fn a_block_a_ping_rule_or_a_name_change_from_another_device_is_a_bare_account_signal() {
+    for f in [
+        r#"{"type":"user:blocked","blocked_user_id":"7","timestamp":1}"#,
+        r#"{"type":"user:unblocked","blocked_user_id":"7","timestamp":1}"#,
+        r#"{"type":"mention-rules:changed"}"#,
+        r#"{"type":"own-name:changed"}"#,
+        r#"{"type":"you:changed","what":"display"}"#,
+    ] {
+        assert_eq!(parse(f), Event::AccountSync, "{f}");
+    }
+}
+
+#[test]
 fn your_own_emote_changes_are_told_from_a_streamers_by_having_no_account_name() {
     for f in [
         r#"{"type":"emote:added","slot":3,"name":"Pog","hash":"ab"}"#,
