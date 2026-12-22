@@ -707,6 +707,34 @@ mod send_tests {
         assert!(!a.holiday_first, "no key of its own");
     }
 
+    // tab reads the pins like the picker and the site: a pinned name leads the names around it (the
+    // room's own emotes still go first), in the walk and in the list
+    #[test]
+    fn tab_puts_a_pinned_favorite_ahead_of_the_names_around_it() {
+        use heatsync_core::emote::EmoteSet;
+        let (mut a, _saved, _rx) = pog_app(0);
+        let mut set = EmoteSet::from_list([em7("PogU")]);
+        set.merge(EmoteSet::from_global_list([em7("PogChamp"), em7("PogZed")]));
+        a.emotes[0] = set.into();
+        let second = |a: &mut App| {
+            a.line
+                .replace_range(0, a.line.text().chars().count(), "pog");
+            a.completion = None;
+            complete_step(a, 1);
+            complete_step(a, 1);
+            a.line.text().trim_end().to_string()
+        };
+        assert_eq!(second(&mut a), "PogZed", "unpinned: the shorter name first");
+        a.shelf.device.toggle(&em7("PogChamp"));
+        assert_eq!(second(&mut a), "PogChamp", "pinned: the pin leads");
+        a.tab_list = true;
+        a.line
+            .replace_range(0, a.line.text().chars().count(), "pog");
+        assert!(open_tab_list(&mut a));
+        let names = a.tab_pick.as_ref().unwrap().emote_names().to_vec();
+        assert_eq!(names, ["PogU", "PogChamp", "PogZed"]);
+    }
+
     #[test]
     fn tab_leads_a_christmas_emote_only_with_the_setting_on_in_december() {
         let mut a = xmas_app();

@@ -373,6 +373,8 @@ struct Pool<'a> {
     ask: Ask,
     /// the season's fetched picture of a name: what the app has kept, never waited for
     variants: Option<&'a law::VariantFn<'a, Emote>>,
+    /// the person's pins, in their order: they lead their tier, a pin nothing here holds is offered
+    favorites: &'a [Emote],
 }
 
 impl EmoteSet {
@@ -642,6 +644,22 @@ impl EmoteSet {
         ask: Ask,
         variants: Option<&crate::variants::Variants>,
     ) -> Ranked {
+        self.offer_pinned(typed, usage, mine, season, ask, variants, &[])
+    }
+
+    /// [`Self::offer_ask`] with the person's pins (`favorites`, in their order): a pinned name that starts
+    /// with what was typed leads its tier, as on the site.
+    #[allow(clippy::too_many_arguments)]
+    pub fn offer_pinned(
+        &self,
+        typed: &str,
+        usage: Option<(&crate::usage::Usage, u64)>,
+        mine: &[Emote],
+        season: Option<crate::seasons::Season>,
+        ask: Ask,
+        variants: Option<&crate::variants::Variants>,
+        favorites: &[Emote],
+    ) -> Ranked {
         let own = self.own_for(mine);
         let emoji = if ask.emoji() {
             crate::shortcode::pool(typed)
@@ -670,6 +688,7 @@ impl EmoteSet {
                 emoji: &emoji,
                 ask,
                 variants: fetched,
+                favorites,
                 ..Pool::default()
             },
         );
@@ -773,6 +792,7 @@ impl EmoteSet {
             emoji,
             ask,
             variants,
+            favorites,
         } = from;
 
         let ctx = law::OfferCtx {
@@ -785,7 +805,7 @@ impl EmoteSet {
             pop: None,
             blocked: None,
             suggest_own: true,
-            favorites: &[],
+            favorites,
             emoji_first: ask.order() == ColonOrder::Emoji,
             emoji_only: ask.order() == ColonOrder::EmojiOnly,
             emoji_exact: ask.exact_emoji(),
@@ -2507,6 +2527,27 @@ mod tests {
         let plain = set.offer("pog");
         assert_eq!(plain.first, ["PogU"]);
         assert_eq!(plain.rest, ["PogChamp", "MegaPog"]);
+    }
+
+    #[test]
+    fn a_pinned_favorite_leads_its_tier_in_tab_like_the_site() {
+        let mut set = EmoteSet::from_list([e("PogU")]);
+        set.merge(EmoteSet::from_global_list([e("PogChamp"), e("PogZed")]));
+        let pins = [e("PogChamp")];
+        // nothing pinned: shorter first
+        let none = set.offer_pinned("pog", None, &[], None, Ask::Word, None, &[]);
+        assert_eq!(none.rest, ["PogZed", "PogChamp"]);
+        // the pin leads the globals, the room still leads the pin
+        let got = set.offer_pinned("pog", None, &[], None, Ask::Word, None, &pins);
+        assert_eq!(got.first, ["PogU"]);
+        assert_eq!(got.rest, ["PogChamp", "PogZed"]);
+        // a pin nothing here holds is offered like a search answer
+        let far = [Emote {
+            id: "far".into(),
+            ..e("PogFar")
+        }];
+        let got = set.offer_pinned("pog", None, &[], None, Ask::Word, None, &far);
+        assert!(got.rest.contains(&"PogFar".to_string()), "{got:?}");
     }
 
     #[test]

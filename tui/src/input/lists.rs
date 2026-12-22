@@ -231,14 +231,17 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
     let text = app.line.text();
     // what heatsync's emote search has for the word (asked now, when it was never asked)
     let ask = crate::found::begin(app);
+    // the pins lead their tier, as on the site (and as the picker lists them)
+    let pins = app.shelf.favorites();
     app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed, ask| {
-        app.set_here().offer_ask(
+        app.set_here().offer_pinned(
             typed,
             Some((&app.usage, now)),
             app.offered(),
             season,
             ask,
             Some(&app.found.season.vars),
+            &pins,
         )
     });
     if let Some(p) = app.tab_pick.take() {
@@ -346,6 +349,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
     let now = crate::clock::now_secs();
     let season = app.season();
     let order = app.colon_order;
+    let pins = app.shelf.favorites();
     let found =
         crate::tablist::Pick::open_cmds(&text, app.line.cursor(), app.focus).or_else(|| {
             crate::tablist::Pick::open_colon(
@@ -354,13 +358,14 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
                 app.focus,
                 order,
                 |typed, ask| {
-                    app.set_here().offer_ask(
+                    app.set_here().offer_pinned(
                         typed,
                         Some((&app.usage, now)),
                         app.offered(),
                         season,
                         ask,
                         Some(&app.found.season.vars),
+                        &pins,
                     )
                 },
             )
@@ -416,17 +421,19 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
         let text = app.line.text();
         let now = crate::clock::now_secs();
         let season = app.season();
+        let pins = app.shelf.favorites();
         let mut walk = Completion::build(
             &text,
             app.line.cursor(),
             |typed, ask| {
-                app.set_here().offer_ask(
+                app.set_here().offer_pinned(
                     typed,
                     Some((&app.usage, now)),
                     app.offered(),
                     season,
                     ask,
                     Some(&app.found.season.vars),
+                    &pins,
                 )
             },
             users.into_iter(),
