@@ -379,6 +379,8 @@ pub(crate) struct Rows {
     pub(crate) full: bool, // hit MAX_MSG_ROWS — stop consuming
     /// the row wears a fill: names sit on a black cutout.
     pub(crate) cut: bool,
+    /// a whisper or dm copy in the chat on screen: cyan words, a link white and underlined (never blue or cyan).
+    pub(crate) white_links: bool,
     /// its pictures are the copies flattened onto this.
     pub(crate) under: crate::zebra::Under,
 }
@@ -401,6 +403,7 @@ impl Rows {
             big_miss: false,
             full: false,
             cut: false,
+            white_links: false,
             under: crate::zebra::Under::Black,
         }
     }
@@ -744,7 +747,7 @@ fn layout_text_in(
                         at = here + w.len();
                         // a link keeps its own look under a mark
                         let hue = if crate::linkstyle::is_link(w) {
-                            crate::linkstyle::style(text_hue, b.cut, crate::zebra::console(mode))
+                            crate::linkstyle::style(text_hue, b.cut || b.white_links, crate::zebra::console(mode))
                         } else {
                             text_hue
                         };
@@ -756,7 +759,7 @@ fn layout_text_in(
                     }
                     if crate::linkstyle::is_link(w) {
                         let st =
-                            crate::linkstyle::style(text_hue, b.cut, crate::zebra::console(mode));
+                            crate::linkstyle::style(text_hue, b.cut || b.white_links, crate::zebra::console(mode));
                         b.word(w, st);
                         continue;
                     }
@@ -876,6 +879,14 @@ fn wears_mark(look: &Look, m: &Message) -> bool {
     look.tag_platform && look.marks.platform && !m.extra.local
 }
 
+/// a whisper or dm copied into the chat on screen (inline.rs)
+fn is_whisper_copy(m: &Message) -> bool {
+    m.extra.local
+        && m.tags
+            .iter()
+            .any(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm | TagKind::Group))
+}
+
 /// a line's leading label → its text and look. the ladder / hues are the
 /// ANSI-0-7 palette: heat numbers wear their tier, `[OP]` of a thread is
 /// magenta, whispers and DMs cyan, mention origins dim.
@@ -957,6 +968,7 @@ fn layout_rows(
     let paint = look.user.and_then(|l| l.paint.as_ref());
     let mut b = Rows::new(maxw);
     b.cut = cut;
+    b.white_links = is_whisper_copy(m);
     b.small_emoji = look.emoji_small;
     b.under = if mode.needs_bg() {
         look.under
@@ -1106,11 +1118,7 @@ fn layout_rows(
     // reversed on top of the fill it read teal on a white band, not white on teal like every other fill.
     let mut hue = palette::TEXT;
     // a whisper or dm copied into the chat on screen (inline.rs): its words are cyan too
-    if m.extra.local
-        && m.tags
-            .iter()
-            .any(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm | TagKind::Group))
-    {
+    if is_whisper_copy(m) {
         hue = Style::default().fg(Color::Cyan);
     }
     if m.extra.action {
@@ -1554,6 +1562,28 @@ mod wrap_tests {
         assert!(!sp[gap].style.add_modifier.contains(Modifier::UNDERLINED));
         let ok = sp.iter().find(|s| s.content.contains("ok")).unwrap();
         assert!(!ok.style.add_modifier.contains(Modifier::UNDERLINED));
+    }
+
+    #[test]
+    fn a_whisper_copy_has_cyan_words_and_a_white_underlined_link() {
+        use heatsync_core::{Tag, TagKind};
+        let set = EmoteSet::new();
+        let mut m = msg("psst see https://example.com/a ok");
+        m.extra.local = true;
+        m.tags.push(Tag {
+            text: "whisper from".into(),
+            kind: TagKind::Whisper,
+        });
+        let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
+        let sp = &rows[0].line.spans;
+        let link = sp
+            .iter()
+            .find(|s| s.content.contains("example.com"))
+            .unwrap();
+        assert_eq!(link.style.fg, Some(Color::White));
+        assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
+        let word = sp.iter().find(|s| s.content.contains("psst")).unwrap();
+        assert_eq!(word.style.fg, Some(Color::Cyan));
     }
 
     #[test]
