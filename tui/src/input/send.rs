@@ -228,6 +228,21 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             open_emotes(app);
             return Flow::Continue;
         }
+        slash::Cmd::EmotesCode => {
+            app.line.accept();
+            crate::listcode::copy(app);
+            return Flow::Continue;
+        }
+        slash::Cmd::EmotesLoad(code) => {
+            app.line.accept();
+            crate::listcode::load(app, &code);
+            return Flow::Continue;
+        }
+        slash::Cmd::EmotesBring => {
+            app.line.accept();
+            crate::listsync::bring(app, None);
+            return Flow::Continue;
+        }
         slash::Cmd::EmotesRefresh => {
             app.line.accept();
             crate::emotesync::manual(app);
@@ -539,6 +554,8 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         None => text,
     };
     let typed = text.clone();
+    // a saved emote under a private alias of yours goes out as its picture's own name (law v9)
+    let text = shipped(app, &typed).sent;
     for (i, (platform, name)) in legs.iter().enumerate() {
         let leg_reply = reply.clone().filter(|_| threads(i, *platform, name));
         // the pictures count once, however many feeds the line went to
@@ -872,8 +889,21 @@ fn send_leg(
 /// what a line sent with a login made here files for its emote ticket: the picks it names (none = a hello).
 /// `None` with `share_emotes=off`: the sender asks heatsync.org nothing and the line leaves exactly as typed.
 fn ticket_tag(app: &App, typed: &str) -> Option<crate::ticket::Tag> {
-    app.share_emotes
-        .then(|| crate::ticket::picks(app.set_here(), &app.picks.sent(typed), typed))
+    app.share_emotes.then(|| {
+        crate::ticket::picks(
+            app.set_here(),
+            &app.picks.sent(typed),
+            &app.inventory,
+            typed,
+        )
+    })
+}
+
+/// what the line typed here ships, by the law: its text (a private alias is its picture's own name) and the
+/// pictures its words are.
+fn shipped(app: &App, typed: &str) -> heatsync_core::emote::Line {
+    app.set_here()
+        .ship(typed, &app.inventory, &app.picks.sent(typed))
 }
 
 fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &str) {
@@ -884,12 +914,22 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &st
     }
     .cloned()
     .unwrap_or_else(|| "you".into());
-    let mut row = crate::sendmark::stand_in(platform, name, &who, typed, crate::clock::now_secs());
+    // your own row shows what went out: the text the law shipped, and the pictures its words are
+    let line = shipped(app, typed);
+    let mut row =
+        crate::sendmark::stand_in(platform, name, &who, &line.sent, crate::clock::now_secs());
     if let Some(sent) = row.extra.sent.as_mut() {
         sent.id = sid.into();
     }
     // the emotes picked in the line draw on it at once, and stay on the row when its echo lands
     let mut picked = app.picks.sent(typed);
+    for (word, e) in &line.refs {
+        if !picked.iter().any(|p| p.name == *word) {
+            let mut e = e.clone();
+            e.name = word.clone();
+            picked.push(e);
+        }
+    }
     // and the sub emotes twitch lets you use there, which are sent as typed (twitch draws them) and so
     // are no pick: the room's public list does not hold them
     if platform == Platform::Twitch {
@@ -921,6 +961,13 @@ fn used_keys(app: &App, text: &str) -> Vec<String> {
         .filter_map(|w| app.picks.get(w).or_else(|| app.set_here().get(w)))
     {
         let k = heatsync_core::law::key_of(e);
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    // and the pictures of yours the line's words are, however you named them
+    for (_, e) in shipped(app, text).refs {
+        let k = heatsync_core::law::key_of(&e);
         if !keys.contains(&k) {
             keys.push(k);
         }

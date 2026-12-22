@@ -407,12 +407,17 @@ fn join(app: &mut App) {
     }
 }
 
-/// a sent line's picks that are not yours yet join your heatsync emotes, as the site and the desktop
-/// app do: the same call as `/emote add`, off the drawing thread, its words the tab's note. the line
-/// never waits for it. `None` login (a line sent with a twitch or kick login made here): the picks
-/// travel on the line's ticket instead and nothing is added anywhere.
+/// a sent line's picks that are not yours yet join your emotes, as the site and the desktop app do. with a
+/// heatsync login: the same call as `/emote add`, off the drawing thread, its words the tab's note, and the
+/// line never waits for it. with none: they join this machine's list (a pick you send becomes yours, signed
+/// out too), and the picks travel on the line's ticket as well.
 pub(crate) fn keep_picks(app: &mut App, sent: &[Emote]) {
     let Some(c) = crate::inventory::client(app) else {
+        if matches!(app.feed, Feed::Live { .. }) {
+            if let Some(said) = crate::liststore::keep_picks(app, sent) {
+                app.status = Some(said);
+            }
+        }
         return;
     };
     let Some((platform, name)) = app

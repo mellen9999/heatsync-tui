@@ -109,6 +109,7 @@ heatsync-tui xqc+kick:xqc forsen               # + puts rooms in one tab, up to 
 heatsync-tui top                               # the busiest live channels, by the name that opens each
 heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
 heatsync-tui import follows                    # read who you follow on twitch into your follow list (asks twitch first, keeps nothing on heatsync)
+heatsync-tui emotes export                    # your saved emotes as one line of text (emotes import reads one back)
 heatsync-tui login                             # pair this terminal with your heatsync account
 heatsync-tui --mock                            # offline demo: fake chat, no network
 heatsync-tui --color never                     # no colour at all, bold and reverse instead (NO_COLOR works too; `--color always` ignores it)
@@ -196,7 +197,7 @@ the console picture is a small copy of the stream (360p at most, 15 frames a sec
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
 - `@` — the lines that said your name while you were away (needs a heatsync login): `j` `k` move, enter opens that room's log at the line, and opening the list marks it read on your account
 - `f` — a letter on every link and name on screen: type one to open it (a name opens its card) · a video link (youtube, a twitch clip or vod, a video file) plays in mpv when mpv and yt-dlp are installed, anything else opens in the browser
-- `v` then `e` — the line's emotes: copy the name, open its page, add it to yours, rename, remove, block
+- `v` then `e` — the line's emotes: copy the name, open its page, save it to your list, rename, remove, block
 - `v` — message cursor: reply, copy, follow, mute, block, report, whisper, dm or @mention the sender, delete, pin, time out and ban (mods; a ban asks first, `s` turns that off) · `enter` on a line lists what it can do as a menu · `5j` moves 5 lines · `v` again picks a range to copy
 - `v` then `!` — report the person who said the line to heatsync's moderators: the same reason, note and send steps as `r` on their card
 - `v` then `E` or `d` on your own feed post — edit it (its first 10 minutes) or delete it (asks first); `d` on your own dm deletes it for everyone in the conversation (asks first)
@@ -225,6 +226,14 @@ pins from your heatsync account show too, and with that login a pin you make her
 with no login, pins and your last sends stay in two small files next to the config and go nowhere.
 
 with a heatsync login, /emote import xqc takes a streamer's 7tv, bttv and ffz emotes into yours (add kick for a kick channel, or 7tv, bttv, ffz to pick providers); /emote undo takes the whole import back.
+
+with no login your emotes still work: on a chat line press v, then e, to save one, rename it or remove it. the list is a file called emotes next to the config, up to 5,000, tab-completable and under yours in /emotes. /emote add, rm, mv and import work the same (import takes a room open in a tab).
+
+a saved word is typed as the emote it is. one you gave another name sends under its real name, so the room sees the picture. a recent or a browse pick never becomes a typed word: only a pick you sent is saved.
+
+/emotes code copies your whole list as one line of text (it starts hsl1), /emotes load <code> merges one in, and the site reads the same code. from a shell, heatsync-tui emotes export prints it and heatsync-tui emotes import reads it as an argument or on stdin, which is how a long one gets in.
+
+the first time you log in to heatsync with emotes saved on this machine, the bottom line asks once whether to bring them into your account (y or n). nothing is sent before y, and /emotes bring does it later. logging out clears your recent sends and counts, never your list.
 
 the box takes a shell's line keys (ctrl-w, ctrl-u, ctrl-k, ctrl-a, ctrl-e), and up and down bring back the lines you sent.
 

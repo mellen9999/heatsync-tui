@@ -154,6 +154,7 @@ fn emote(name: &str, url: &str, animated: bool, provider: &str) -> crate::emote:
         kind: Default::default(),
         season: None,
         pop: 0,
+        real: None,
     }
 }
 

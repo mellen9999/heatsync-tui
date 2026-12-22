@@ -251,7 +251,14 @@ pub const TABLE: &[Spec] = &[
         Emotes,
         Ours,
     ),
-    c("emotes", &[], "[refresh]", "slash.d_emotes", Emotes, Ours),
+    c(
+        "emotes",
+        &[],
+        "[refresh|code|load <code>|bring]",
+        "slash.d_emotes",
+        Emotes,
+        Ours,
+    ),
     c(
         "rule",
         &[],

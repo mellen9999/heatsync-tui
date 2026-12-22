@@ -631,6 +631,7 @@ mod send_tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         }
     }
 
@@ -893,6 +894,7 @@ mod send_tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         };
         let k = crate::refresh::key(Platform::Kick, "kripp");
         a.refresh.prove(&k, &e);

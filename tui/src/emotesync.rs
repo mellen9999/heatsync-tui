@@ -243,7 +243,7 @@ fn pump_inventory(app: &mut App, now: Instant) {
     while let Ok(got) = app.inv_rx.try_recv() {
         app.inv_busy = false;
         if let Some(list) = got {
-            app.inventory = list;
+            crate::liststore::account_is(app, list);
         }
         // a change that landed while this read was out may be newer than it: read once more
         app.inv_due = if std::mem::take(&mut app.special.inv_again) {
@@ -382,6 +382,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         }])
     }
 
@@ -686,6 +687,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         };
         let mut a = crate::special::tests::app();
         a.channels = vec![

@@ -45,6 +45,7 @@ pub(crate) struct State {
 }
 
 /// what a press of the favorite key did, for the status line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Pinned {
     Added,
     Removed,
@@ -67,6 +68,20 @@ impl State {
     /// the account's pins, then this machine's.
     pub(crate) fn favorites(&self) -> Vec<Emote> {
         favorites::merged(&self.account, &self.device)
+    }
+}
+
+/// this machine's pins as the file holds them (the command line has no app to ask).
+pub(crate) fn device_favorites() -> Favorites {
+    path("favorites").map_or_else(Favorites::default, |p| Favorites::parse(&read(&p)))
+}
+
+/// this machine's pins, written (the command line's `emotes import`).
+pub(crate) fn keep_device_favorites(f: &Favorites) {
+    let Some(p) = path("favorites") else { return };
+    let text = f.render();
+    if let Err(e) = crate::usagestore::write_atomic(&p, &text) {
+        crate::config::save_failed("favorites", &e);
     }
 }
 

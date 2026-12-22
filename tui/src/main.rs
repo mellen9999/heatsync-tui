@@ -109,6 +109,9 @@ mod lang;
 mod layout;
 mod linkedlegs;
 mod linkstyle;
+mod listcode;
+mod liststore;
+mod listsync;
 mod livecat;
 mod livegif;
 mod livepick;
@@ -320,6 +323,12 @@ fn main() -> io::Result<()> {
         Some("render-test") => return cli::render_test(&args[1..]),
         Some("status") => return cli::status(),
         Some("lang") => return lang::run(&args[1..]),
+        // a channel can be called "emotes": only the two verbs are the command
+        Some("emotes") if matches!(args.get(1).map(String::as_str), Some("export" | "import")) => {
+            intr::quiet_pipe();
+            intr::quiet_write_errors();
+            return listcode::run(&args[1..]);
+        }
         Some("update") => return update::run(),
         Some("login") => {
             let which = match platlogin::target(args.get(1).map(String::as_str)) {
@@ -573,6 +582,8 @@ fn chat(args: &[String]) -> io::Result<()> {
             names_tx: std::sync::mpsc::channel().0,
             usage: Default::default(),
             inventory: Vec::new(),
+            inv_account: Vec::new(),
+            device: Default::default(),
             suggest_mine: true,
             inv_rx: std::sync::mpsc::channel().1,
             inv_tx: std::sync::mpsc::channel().0,
@@ -704,6 +715,13 @@ fn chat(args: &[String]) -> io::Result<()> {
         devsync::away(&app);
         named::peek(&app);
         localfollow::merge(&app);
+        // your emotes kept on this machine are yours at once, signed in or not; a signed-in start asks once
+        // whether to bring them into the account
+        liststore::rebuild(&mut app);
+        if let Some(note) = app.device.note.take() {
+            app.status = Some(note);
+        }
+        listsync::start(&app);
         eventhide::merge(&app);
         app.line.set_history(config::load_history());
         app.update = update::Note::start(cfg.update_check);
@@ -980,6 +998,8 @@ fn build_live(
         names_tx,
         usage: usagestore::load(),
         inventory: Vec::new(),
+        inv_account: Vec::new(),
+        device: liststore::Device::load(),
         suggest_mine: true,
         inv_rx,
         inv_tx,

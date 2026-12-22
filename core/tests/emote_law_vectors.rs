@@ -959,6 +959,7 @@ fn tui_emote(w: &World, alias: &str, kind: RefKind) -> Res<Emote> {
         kind,
         season: e.season,
         pop: 0,
+        real: None,
     })
 }
 

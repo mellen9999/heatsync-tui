@@ -1,7 +1,7 @@
 {
   "about": [
     "what every app says when you change your own emotes: add, remove, rename, swap, block, unblock. one file for every app.",
-    "words: the line, by id, in english. {name} is the emote's name, {slot} the slot the server filed it in. lowercase, no trailing period.",
+    "words: the line, by id, in english. {name} is the emote's name. lowercase, no trailing period.",
     "an app says it in its own notice (a toast on the site and the extension, a status line on the desktop and the terminal client) and in its own language: the english is the contract, the other languages translate it.",
     "answers: what the server's answer to a request is told as. op is the request, status the http status (0 = no answer at all: offline, timed out, blocked),",
     "says the id of the line. an answer this table does not list is read as the op's failed id. a runner that meets an id, an op or a field it does not know must fail, never skip.",
@@ -9,15 +9,15 @@
   ],
   "sample": {"name": "MeN", "slot": 12},
   "words": {
-    "add.ok": "added {name} to slot {slot}",
+    "add.ok": "saved {name}",
     "add.login": "log in to add emotes",
     "add.dupe": "already have an emote named {name}",
-    "add.full": "emote slots full — remove some first",
+    "add.full": "your list is full. remove some first",
     "add.busy": "moderation busy, try again",
     "add.failed": "couldn't add {name}",
     "remove.ok": "removed {name}",
     "remove.failed": "remove failed: {name}",
-    "manage.login": "log in to manage inventory",
+    "manage.login": "sign in to keep your emotes everywhere",
     "rename.ok": "renamed to {name}",
     "rename.failed": "rename failed — try again",
     "swap.ok": "{name} swapped to your pick",

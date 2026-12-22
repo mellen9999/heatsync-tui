@@ -134,6 +134,12 @@ pub enum Cmd {
     Emotes,
     /// `/emotes refresh` — re-read this tab's channel emotes now.
     EmotesRefresh,
+    /// `/emotes code` — copy your list as a code (plain text, nothing is sent anywhere).
+    EmotesCode,
+    /// `/emotes load <code>` — add the pictures of a pasted code to your list.
+    EmotesLoad(String),
+    /// `/emotes bring` — bring the emotes kept on this device into your account.
+    EmotesBring,
     /// `/sharelayout` (`/sl`, `/share`) — copy the open channels as a heatsync.org/m/ link.
     Share,
     /// `/layout <link>` — open the channels in a share link.
@@ -736,11 +742,7 @@ pub fn parse(input: &str) -> Cmd {
         "mute" | "unmute" | "block" | "unblock" | "hide" | "unhide" | "mutes" | "blocks"
         | "nopings" | "pings" => people(spec.name, arg),
         "emote" => emote_op(arg),
-        "emotes" => match arg.map(str::to_lowercase).as_deref() {
-            None => Cmd::Emotes,
-            Some("refresh") => Cmd::EmotesRefresh,
-            Some(_) => Cmd::Usage(crate::i18n::tr("slash.usage_emotes")),
-        },
+        "emotes" => emotes_op(arg),
         "sharelayout" => Cmd::Share,
         "mytabs" => Cmd::MyTabs,
         "layout" => match arg {
@@ -758,6 +760,25 @@ pub fn parse(input: &str) -> Cmd {
         "help" => Cmd::Help(arg.map(str::to_string)),
         // a table row with no arm here is a bug the parity test names.
         _ => Cmd::Unknown(format!("/{verb}")),
+    }
+}
+
+/// the rest of `/emotes …`: the list itself, or one of its few verbs. a code is read as typed (its case is
+/// part of it), whatever the verb's case.
+fn emotes_op(arg: Option<&str>) -> Cmd {
+    let usage = || Cmd::Usage(crate::i18n::tr("slash.usage_emotes"));
+    let words: Vec<&str> = arg.unwrap_or_default().split_whitespace().collect();
+    match (
+        words.first().map(|v| v.to_lowercase()).as_deref(),
+        words.len(),
+    ) {
+        (None, _) => Cmd::Emotes,
+        (Some("refresh"), 1) => Cmd::EmotesRefresh,
+        (Some("code"), 1) => Cmd::EmotesCode,
+        (Some("bring"), 1) => Cmd::EmotesBring,
+        // a code is one token once its line breaks are gone; a wrapped paste arrives as several words
+        (Some("load"), n) if n > 1 => Cmd::EmotesLoad(words[1..].concat()),
+        _ => usage(),
     }
 }
 
@@ -1336,6 +1357,15 @@ mod tests {
         assert_eq!(parse("/emotes"), Cmd::Emotes);
         assert_eq!(parse("/emotes refresh"), Cmd::EmotesRefresh);
         assert_eq!(parse("/Emotes  REFRESH "), Cmd::EmotesRefresh);
+        assert_eq!(parse("/emotes code"), Cmd::EmotesCode);
+        assert_eq!(parse("/emotes BRING"), Cmd::EmotesBring);
+        // a code keeps its case, and a paste a chat app wrapped is one code again
+        assert_eq!(
+            parse("/emotes LOAD hsl1.ab12CD34.s=7:x  :KEKW"),
+            Cmd::EmotesLoad("hsl1.ab12CD34.s=7:x:KEKW".into())
+        );
+        assert!(matches!(parse("/emotes load"), Cmd::Usage(_)));
+        assert!(matches!(parse("/emotes code now"), Cmd::Usage(_)));
         assert!(matches!(parse("/emotes now"), Cmd::Usage(_)));
         // each one is explained when typed short or with extras
         for bad in [

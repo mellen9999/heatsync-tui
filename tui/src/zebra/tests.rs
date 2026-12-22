@@ -39,6 +39,7 @@ fn kappa() -> EmoteSet {
         kind: Default::default(),
         season: None,
         pop: 0,
+        real: None,
     }])
 }
 

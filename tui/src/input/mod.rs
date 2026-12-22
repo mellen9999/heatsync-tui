@@ -138,6 +138,10 @@ pub(crate) fn paste(app: &mut App, text: &str) {
 }
 
 fn handle_key_inner(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
+    // the one question a sign-in asks (bring this machine's emotes into the account?) while it shows
+    if crate::listsync::answer(app, &k) {
+        return Flow::Continue;
+    }
     if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c') {
         return Flow::Quit;
     }

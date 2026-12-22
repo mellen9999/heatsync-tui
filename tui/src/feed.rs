@@ -998,7 +998,7 @@ pub(crate) fn drain_hs(app: &mut App) {
     while let Ok(n) = app.hs_notes.try_recv() {
         if n.logged_out {
             app.hs = None; // the session file is already gone; stop using the dead login
-            app.inventory.clear(); // and what it listed is not whoever signs in next's
+            crate::liststore::account_gone(app); // and what it listed is not whoever signs in next's
         }
         // the account would not take a block change made here: put it back before saying so
         if let Some(u) = n.undo {
@@ -2649,6 +2649,7 @@ mod tests {
                 kind: Default::default(),
                 season: None,
                 pop: 0,
+                real: None,
             }])
         };
         for (p, n) in order {

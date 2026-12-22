@@ -487,6 +487,8 @@ pub(crate) fn drain(app: &mut App) {
                 text,
             } => crate::notes::acked(app, platform, &login, &text),
             Msg::Imported(found) => crate::settings::imported(app, found),
+            Msg::BringAsk(id) => crate::listsync::ask(app, id),
+            Msg::Brought(b) => crate::listsync::brought(app, *b),
             Msg::LocalMoved(gone) => crate::localfollow::moved(app, gone),
             Msg::HiddenMoved(gone) => crate::eventhide::moved(app, gone),
             Msg::EventsHidden { platform, channel } => {
@@ -728,6 +730,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         };
         a.globals = EmoteSet::from_global_list([emote("Pog", "7tv")]);
         a.inventory = vec![emote("Mine", "hs")];
@@ -1361,6 +1364,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         };
         a.globals = EmoteSet::from_global_list([emote("Pog", "7tv")]);
         a.inventory = vec![emote("Mine", "hs")];

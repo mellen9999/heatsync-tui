@@ -28,6 +28,7 @@ fn emote(name: &str, zero: bool) -> Emote {
         kind: Default::default(),
         season: None,
         pop: 0,
+        real: None,
     }
 }
 

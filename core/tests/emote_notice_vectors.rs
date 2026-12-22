@@ -95,7 +95,7 @@ fn every_line_the_file_names_is_said_in_these_words() {
         let i = Id::parse(id).unwrap_or_else(|| panic!("id {id} is not one this runner knows"));
         carried.insert(i);
         assert_eq!(
-            line(i, &name, Some(slot)),
+            line(i, &name),
             expected(template.as_str().expect("a line is a string"), &name, slot),
             "{id}"
         );
@@ -154,11 +154,11 @@ fn an_answer_the_file_does_not_list_is_the_ops_failed_line() {
 }
 
 #[test]
-fn a_missing_slot_still_says_what_was_added() {
-    // the server always sends the slot; an answer without one must not read as a failed add
-    let said = line(Id::AddOk, "MeN", None);
+fn an_add_says_what_was_saved_and_never_where() {
+    // a list has no slots: the words name the emote and nothing else
+    let said = line(Id::AddOk, "MeN");
     assert!(said.contains("MeN") && !said.contains("slot"), "{said}");
-    assert_ne!(said, line(Id::AddFailed, "MeN", None));
+    assert_ne!(said, line(Id::AddFailed, "MeN"));
 }
 
 #[test]

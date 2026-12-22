@@ -167,6 +167,7 @@ fn em(name: &str, zero_width: bool, kind: RefKind) -> Emote {
         kind,
         season: None,
         pop: 0,
+        real: None,
     }
 }
 

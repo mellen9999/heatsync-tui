@@ -34,6 +34,7 @@ fn emote_shelves(
         &app.inventory,
         &favorites,
         app.shelf.recents.keys(),
+        Some((&app.usage, crate::clock::now_secs())),
         app.season(),
         app.show.here,
     );

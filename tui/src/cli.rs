@@ -644,6 +644,7 @@ pub fn logout() -> std::io::Result<()> {
     let removed = hsauth::delete_session();
     // the next login may be another account's: nothing is known to be on it yet
     rulesacked::clear();
+    crate::liststore::forget_use();
     match (revoked, removed) {
         (true, true) => println!("{}", tr("cli.logged_out_ok")),
         (false, true) => println!("{}", tr("cli.logged_out_local")),

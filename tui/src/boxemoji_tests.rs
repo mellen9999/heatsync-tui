@@ -59,6 +59,7 @@ pub(crate) fn console(draft: &str) -> Console {
         kind: Default::default(),
         season: None,
         pop: 0,
+        real: None,
     };
     let fire = Emote {
         name: "hsFire".into(),

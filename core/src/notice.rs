@@ -168,18 +168,13 @@ pub fn says(op: Op, status: u16) -> Id {
     }
 }
 
-/// the words of a line, for the emote's `name` and, for a finished add, the `slot` the server
-/// filed it in. an add that came back with no slot says the plain "added" instead of a slot
-/// that was never given.
-pub fn line(id: Id, name: &str, slot: Option<u64>) -> String {
-    match (id, slot) {
-        (Id::AddOk, None) => trf("inventory.added", &[("name", name)]),
-        (Id::AddOk, Some(s)) => trf(id.key(), &[("name", name), ("slot", &s.to_string())]),
-        _ => trf(id.key(), &[("name", name)]),
-    }
+/// the words of a line, for the emote's `name`. an add says what was saved and nothing of where: a list has
+/// no slots.
+pub fn line(id: Id, name: &str) -> String {
+    trf(id.key(), &[("name", name)])
 }
 
 /// the words of the line an answer is told as.
-pub fn say(op: Op, status: u16, name: &str, slot: Option<u64>) -> String {
-    line(says(op, status), name, slot)
+pub fn say(op: Op, status: u16, name: &str) -> String {
+    line(says(op, status), name)
 }

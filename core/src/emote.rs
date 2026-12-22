@@ -80,6 +80,11 @@ pub struct Emote {
     /// cannot fail a whole set.
     #[serde(skip)]
     pub pop: u64,
+    /// the picture's own name, set only on a device entry that carries a private alias (`name` is the
+    /// alias): a line that sends it ships this name, never the alias. none on room, global and account
+    /// emotes. never serialized.
+    #[serde(skip)]
+    pub real: Option<String>,
 }
 
 /// what a line's own emote ref is. the law reads them in different tiers.
@@ -98,6 +103,15 @@ pub enum RefKind {
     /// the sender's own 7tv personal emote: read where a [`RefKind::Sender`] is, but it never came through
     /// heatsync, so "show heatsync emotes" off keeps it.
     Personal,
+}
+
+/// a typed line as it ships ([`EmoteSet::ship`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line {
+    /// the text that goes out
+    pub sent: String,
+    /// the pictures its words are, filed under the word they carry in `sent`
+    pub refs: Vec<(String, Emote)>,
 }
 
 impl Emote {
@@ -137,6 +151,9 @@ impl crate::law::Pic for Emote {
     }
     fn pop(&self) -> u64 {
         self.pop
+    }
+    fn real(&self) -> Option<&str> {
+        self.real.as_deref()
     }
     /// the picture the address names, a size, a format and a host aside.
     fn pic(&self) -> String {
@@ -349,6 +366,7 @@ pub fn owner_list(v: &serde_json::Value, base: &str) -> Vec<Emote> {
                 kind: Default::default(),
                 season: None,
                 pop: 0,
+                real: None,
             })
         })
         .collect()
@@ -531,6 +549,22 @@ impl EmoteSet {
     }
 
     /// the law's own emotes for this room: yours, and what twitch lets you use.
+    /// the person's own decayed use of a name, by the picture it means here: the room's or a global's, else
+    /// the one in `mine` (a saved emote under an alias of yours is no word of the room).
+    fn used_by<'a>(
+        &'a self,
+        usage: Option<(&'a crate::usage::Usage, u64)>,
+        mine: &'a [Emote],
+    ) -> impl Fn(&str) -> f64 + 'a {
+        move |name: &str| {
+            usage.map_or(0.0, |(u, now)| {
+                self.get(name)
+                    .or_else(|| mine.iter().find(|e| e.name == name))
+                    .map_or(0.0, |e| u.score(&law::key_of(e), now))
+            })
+        }
+    }
+
     fn own_for(&self, mine: &[Emote]) -> law::Own<Emote> {
         let native = [(Platform::Twitch, self.native.to_vec())];
         law::build_own(
@@ -593,6 +627,19 @@ impl EmoteSet {
             Some(e) => shown(e),
             None => self.global_get(name),
         }
+    }
+
+    /// every emote of this room's own set, a-z: what a person can save from it.
+    pub fn room_emotes(&self) -> Vec<Emote> {
+        let mut all: Vec<Emote> = self
+            .room
+            .names
+            .values()
+            .filter_map(|e| shown(e))
+            .cloned()
+            .collect();
+        all.sort_by(|a, b| law::cmp_cp(&a.name, &b.name));
+        all
     }
 
     /// the word is a flagged emote's here (the room's, else a global's): no tile may carry it.
@@ -666,12 +713,7 @@ impl EmoteSet {
         } else {
             Vec::new()
         };
-        let used = |name: &str| -> f64 {
-            usage.map_or(0.0, |(u, now)| {
-                self.get(name)
-                    .map_or(0.0, |e| u.score(&law::key_of(e), now))
-            })
-        };
+        let used = self.used_by(usage, mine);
         let usage_fn: &dyn Fn(&str) -> f64 = &used;
         let mut out = Ranked::default();
         let kept = season.zip(variants);
@@ -843,6 +885,17 @@ impl EmoteSet {
         text: &str,
         mine: &[Emote],
     ) -> serde_json::Map<String, serde_json::Value> {
+        self.dm_ship(text, mine).1
+    }
+
+    /// [`Self::dm_refs`] and the text that ships with them: a saved emote under a private alias of yours is
+    /// sent as its picture's own name (law v9), and the refs are filed under that name. the text is `text`
+    /// itself when nothing was rewritten.
+    pub fn dm_ship(
+        &self,
+        text: &str,
+        mine: &[Emote],
+    ) -> (String, serde_json::Map<String, serde_json::Value>) {
         let own = law::build_own(mine, &[], &[]);
         let ctx = law::SendCtx {
             room: None,
@@ -855,7 +908,7 @@ impl EmoteSet {
         };
         let shipped = law::send_line(text, &ctx);
         let mut out = serde_json::Map::new();
-        for w in text.split(law::is_space).filter(|w| !w.is_empty()) {
+        for w in shipped.sent.split(law::is_space).filter(|w| !w.is_empty()) {
             if out.len() >= DM_REFS_MAX {
                 break;
             }
@@ -888,7 +941,43 @@ impl EmoteSet {
             }
             out.insert(key.to_string(), r);
         }
-        out
+        (shipped.sent, out)
+    }
+
+    /// what a line typed in this room ships, by the law's one send: `sent` is the text that goes out (a saved
+    /// emote under a private alias of yours is its picture's own name there, law v9) and `refs` the pictures
+    /// its words are, each once, filed under the word they carry in `sent`, in line order. `picked` are the
+    /// pictures put in the line on purpose. a platform's own emote is the platform's to mark: no ref.
+    pub fn ship(&self, text: &str, mine: &[Emote], picked: &[Emote]) -> Line {
+        let own = self.own_for(mine);
+        let picks: Index<Emote> = picked.iter().map(|e| (e.name.clone(), e.clone())).collect();
+        let ctx = law::SendCtx {
+            room: Some(&self.room),
+            legs: &[],
+            own: &own,
+            globals: &self.globals,
+            picks: (!picks.is_empty()).then_some(&picks),
+            fold: fold_on(),
+            season: None,
+        };
+        let shipped = law::send_line(text, &ctx);
+        let mut refs: Vec<(String, Emote)> = Vec::new();
+        for w in shipped.sent.split(law::is_space).filter(|w| !w.is_empty()) {
+            let key = if shipped.refs.contains_key(w) {
+                w
+            } else {
+                w.strip_suffix('0').unwrap_or(w)
+            };
+            if let Some(Ref::Pic(e)) = shipped.refs.get(key) {
+                if !refs.iter().any(|(k, _)| k == key) {
+                    refs.push((key.to_string(), (*e).clone()));
+                }
+            }
+        }
+        Line {
+            sent: shipped.sent,
+            refs,
+        }
     }
 
     /// the text kick receives for `text`: kick draws its own emotes only from
@@ -1469,6 +1558,7 @@ pub fn msg_ref(name: &str, url: &str, provider: &str, zero_width: bool) -> Optio
         kind: Default::default(),
         season: None,
         pop: 0,
+        real: None,
     })
 }
 
@@ -2236,6 +2326,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         }
     }
 

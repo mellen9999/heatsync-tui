@@ -79,6 +79,10 @@ pub(crate) enum Msg {
         id: String,
         say: String,
     },
+    /// signed in with emotes kept on this machine, and this account has not been asked: ask once.
+    BringAsk(String),
+    /// what bringing this machine's emotes into the account did.
+    Brought(Box<crate::listsync::Brought>),
     /// these local follows are on the account now (or never could be): off the device list.
     LocalMoved(Vec<String>),
     /// these locally hidden channels are hidden on the account now (or never could be): off the device list.

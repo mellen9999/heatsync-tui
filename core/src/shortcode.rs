@@ -43,6 +43,7 @@ pub fn pool(typed: &str) -> Vec<Emote> {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         })
         .collect()
 }

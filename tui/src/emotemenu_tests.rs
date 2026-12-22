@@ -158,17 +158,12 @@ fn a_adds_the_emote_on_the_line_to_your_emotes() {
     assert_eq!(body["emoteName"], "PogU");
     assert_eq!(body["source"], "7tv");
     assert_eq!(body["sourceId"], ULID);
-    // signed out: said, nothing called
+    // signed out: it is saved on this device, nothing called
     let mut b = app("PogU");
     menu(&mut b);
     press(&mut b, 'a');
-    assert!(
-        b.status
-            .as_deref()
-            .is_some_and(|s| s.contains("not logged in")),
-        "{:?}",
-        b.status
-    );
+    assert_eq!(b.status.as_deref(), Some("saved PogU"));
+    assert!(b.inventory.iter().any(|e| e.name == "PogU"));
 }
 
 #[test]

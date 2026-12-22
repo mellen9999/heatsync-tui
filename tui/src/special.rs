@@ -582,7 +582,7 @@ pub(crate) fn account_changed(app: &mut App) {
     }
     let Some(c) = app.hs.clone() else { return };
     // a different account may be signed in now: its emotes are read again at once
-    app.inventory.clear();
+    crate::liststore::account_gone(app);
     app.inv_due = Instant::now();
     let tx = app.names_tx.clone();
     std::thread::spawn(move || {
@@ -643,7 +643,7 @@ pub(crate) fn auth(app: &mut App, ok: bool) {
 pub(crate) fn login_ended(app: &mut App, why: crate::net::Ended) {
     use crate::net::Ended;
     app.hs = None;
-    app.inventory.clear();
+    crate::liststore::account_gone(app);
     let was_cli = std::mem::replace(&mut app.special.ws_cli, false);
     app.status = Some(
         match why {
@@ -1074,6 +1074,8 @@ pub(crate) mod tests {
             names_tx: channel().0,
             usage: Default::default(),
             inventory: Vec::new(),
+            inv_account: Vec::new(),
+            device: Default::default(),
             suggest_mine: true,
             inv_rx: channel().1,
             inv_tx: channel().0,

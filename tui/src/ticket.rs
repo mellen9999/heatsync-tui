@@ -36,19 +36,18 @@ pub struct Tag {
     pub refs: Map<String, Value>,
 }
 
-/// the emotes of a third-party set or our own uploads that `text` names, once per word.
+/// the emotes of a third-party set or our own uploads that `text` names, once per word, as the law's one send
+/// reads the line (`EmoteSet::ship`): a pick, the room's own, then yours, then a global. `mine` is your own
+/// list (a saved emote under a private alias is filed under the picture's own name, the word the line ships).
 /// platform emotes (twitch, kick) are not picks: the platform draws them itself. `picked` are the
 /// pictures put in the line on purpose (heatsync's emote search found them: `found.rs`): a word that is
 /// one of them is that picture, whatever the tab's set says of the name.
-pub fn picks(set: &EmoteSet, picked: &[Emote], text: &str) -> Tag {
+pub fn picks(set: &EmoteSet, picked: &[Emote], mine: &[Emote], text: &str) -> Tag {
     let mut refs = Map::new();
-    for w in text.split_whitespace() {
-        if refs.len() >= MAX_REFS || w.chars().count() > MAX_NAME || refs.contains_key(w) {
+    for (w, e) in set.ship(text, mine, picked).refs {
+        if refs.len() >= MAX_REFS || w.chars().count() > MAX_NAME || refs.contains_key(&w) {
             continue;
         }
-        let Some(e) = picked.iter().find(|e| e.name == w).or_else(|| set.get(w)) else {
-            continue;
-        };
         let p = match e.provider.as_str() {
             p @ ("7tv" | "bttv" | "ffz") => p,
             "hs" | "heatsync" | "upload" | "inventory" => "hs",
@@ -62,7 +61,7 @@ pub fn picks(set: &EmoteSet, picked: &[Emote], text: &str) -> Tag {
         if e.animated {
             r["a"] = json!(true);
         }
-        refs.insert(w.to_string(), r);
+        refs.insert(w, r);
     }
     Tag { refs }
 }
@@ -197,6 +196,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         }
     }
 
@@ -234,6 +234,7 @@ mod tests {
         let t = picks(
             &s,
             &[],
+            &[],
             "KEKW KEKW monkaS OMEGALUL mine Kappa KomodoHype noid hello",
         );
         let names: Vec<&str> = t.refs.keys().map(String::as_str).collect();
@@ -246,19 +247,36 @@ mod tests {
             json!({"p":"hs","id":"hash1"}),
             "our own name for our own"
         );
-        assert!(picks(&s, &[], "just words").refs.is_empty());
+        assert!(picks(&s, &[], &[], "just words").refs.is_empty());
+    }
+
+    #[test]
+    fn a_saved_emote_under_your_own_name_is_filed_under_the_pictures_name() {
+        // `kek` is yours for KEKW: the line ships KEKW, so the gate sees a name the picture carries
+        let mut mine = emote("kek", "7tv", "AAA", false);
+        mine.real = Some("KEKW".into());
+        let t = picks(&set(vec![]), &[], &[mine.clone()], "kek hi");
+        assert_eq!(t.refs.len(), 1, "{:?}", t.refs);
+        assert_eq!(t.refs["KEKW"], json!({"p":"7tv","id":"AAA"}));
+        // the room's own word wins over yours (law v2): the alias is the room's emote there
+        let room = set(vec![emote("kek", "bttv", "ROOM", false)]);
+        let t = picks(&room, &[], &[mine], "kek hi");
+        assert_eq!(t.refs["kek"], json!({"p":"bttv","id":"ROOM"}));
     }
 
     #[test]
     fn a_name_the_server_cannot_hold_is_never_asked_about() {
         let long = "x".repeat(51);
         let s = set(vec![emote(&long, "7tv", "A", false)]);
-        assert!(picks(&s, &[], &long).refs.is_empty());
+        assert!(picks(&s, &[], &[], &long).refs.is_empty());
         let many: Vec<Emote> = (0..60)
             .map(|i| emote(&format!("e{i}"), "7tv", "A", false))
             .collect();
         let text: Vec<String> = (0..60).map(|i| format!("e{i}")).collect();
-        assert_eq!(picks(&set(many), &[], &text.join(" ")).refs.len(), MAX_REFS);
+        assert_eq!(
+            picks(&set(many), &[], &[], &text.join(" ")).refs.len(),
+            MAX_REFS
+        );
     }
 
     #[test]

@@ -373,11 +373,12 @@ fn a_line_sent_with_a_login_made_here_files_the_pick_and_its_row_draws_it() {
         Some(RefKind::Pick)
     );
 
-    // the same name typed by hand in the next line is a typed word: nothing is filed for it
+    // the pick was saved to your list by that send: the same word typed by hand in the next line is a saved
+    // word, and the law ships its picture
     keys(&mut a, "4Shrug again");
     press(&mut a, KeyCode::Enter);
     let tag = trx.try_recv().unwrap().3.unwrap();
-    assert!(!tag.refs.contains_key("4Shrug"), "{:?}", tag.refs);
+    assert_eq!(tag.refs["4Shrug"]["id"], id(1), "{:?}", tag.refs);
 }
 
 #[test]

@@ -39,7 +39,7 @@ fn settle(
         let text = if r.own {
             r.words
         } else {
-            notice::line(id, name, None)
+            notice::line(id, name)
         };
         let undo = hsauth::Undo {
             was_block: on,
@@ -51,7 +51,7 @@ fn settle(
     (
         Outcome {
             ok: true,
-            text: notice::line(id, name, None),
+            text: notice::line(id, name),
         },
         false,
         None,
@@ -75,7 +75,7 @@ fn file(app: &mut App, keys: Vec<(String, String)>, on: bool, name: &str) -> Opt
         return None;
     }
     let id = if on { Id::BlockOk } else { Id::UnblockOk };
-    let text = notice::line(id, name, None);
+    let text = notice::line(id, name);
     if let Some(ch) = app.channels.get_mut(app.focus) {
         ch.system(crate::feed::note_row(ch.platform, &text));
     }
@@ -250,6 +250,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         }
     }
 

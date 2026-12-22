@@ -629,6 +629,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         }];
         assert_eq!(a.offered().len(), 1, "on by default");
         apply(&mut a, vec![("suggest_heatsync_emotes", 0)]);

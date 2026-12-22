@@ -187,6 +187,10 @@ pub(crate) struct App {
     /// your own heatsync emotes ("yours" in Tab), empty until the server says;
     /// refreshed on the emote cadence. a server without the route leaves it empty.
     pub(crate) inventory: Vec<heatsync_core::emote::Emote>,
+    /// what the account's list said, as it said it: the part of `inventory` that is the account's.
+    pub(crate) inv_account: Vec<heatsync_core::emote::Emote>,
+    /// this machine's list (`liststore`): the rest of `inventory`, kept on the device for everyone.
+    pub(crate) device: crate::liststore::Device,
     /// your own heatsync emotes are offered as you type and at tab (`suggest_heatsync_emotes`)
     pub(crate) suggest_mine: bool,
     pub(crate) inv_rx: Receiver<Option<Vec<heatsync_core::emote::Emote>>>,

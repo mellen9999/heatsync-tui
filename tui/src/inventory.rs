@@ -70,43 +70,49 @@ pub fn parse_own(v: &Value, base: &str) -> Vec<Emote> {
         .into_iter()
         .flatten()
         .take(MAX_ROWS)
-        .filter(|r| !heatsync_core::cw::flagged(r))
-        .filter_map(|r| {
-            let s = |k: &str| r.get(k).and_then(Value::as_str).filter(|x| !x.is_empty());
-            let name: String = s("custom_name")
-                .or_else(|| s("name"))?
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(MAX_NAME)
-                .collect();
-            if !valid_name(&name) {
-                return None;
-            }
-            let url = s("url")?;
-            let url = if url.starts_with('/') && !url.starts_with("//") {
-                format!("{base}{url}")
-            } else if url.starts_with("https://") {
-                url.to_string()
-            } else {
-                return None;
-            };
-            Some(Emote {
-                name,
-                url,
-                provider: s("source").unwrap_or("hs").chars().take(32).collect(),
-                id: s("hash").unwrap_or_default().chars().take(200).collect(),
-                animated: false,
-                zero_width: r
-                    .get("zero_width")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                global: false,
-                kind: Default::default(),
-                season: None,
-                pop: 0,
-            })
-        })
+        .filter_map(|r| own_row(r, base))
         .collect()
+}
+
+/// one row of your list as a picture, or `None` for a row that cannot be one.
+pub(crate) fn own_row(r: &Value, base: &str) -> Option<Emote> {
+    if heatsync_core::cw::flagged(r) {
+        return None;
+    }
+    let s = |k: &str| r.get(k).and_then(Value::as_str).filter(|x| !x.is_empty());
+    let name: String = s("custom_name")
+        .or_else(|| s("name"))?
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_NAME)
+        .collect();
+    if !valid_name(&name) {
+        return None;
+    }
+    let url = s("url")?;
+    let url = if url.starts_with('/') && !url.starts_with("//") {
+        format!("{base}{url}")
+    } else if url.starts_with("https://") {
+        url.to_string()
+    } else {
+        return None;
+    };
+    Some(Emote {
+        name,
+        url,
+        provider: s("source").unwrap_or("hs").chars().take(32).collect(),
+        id: s("hash").unwrap_or_default().chars().take(200).collect(),
+        animated: false,
+        zero_width: r
+            .get("zero_width")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        global: false,
+        kind: Default::default(),
+        season: None,
+        pop: 0,
+        real: None,
+    })
 }
 
 /// the slot that holds exactly this name.
@@ -164,12 +170,12 @@ impl Client {
     }
 
     /// add the emote as it is drawn: what the server did with it.
-    fn emote_add(&self, e: &Emote) -> Result<Added, Refused> {
+    pub(crate) fn emote_add(&self, e: &Emote) -> Result<Added, Refused> {
         let v = self.emote_call("POST", "/api/cli/emotes", Some(add_body(e)))?;
         Ok(added_from(&v, &e.name))
     }
 
-    fn emote_rename(&self, slot: u32, new: &str) -> Result<String, Refused> {
+    pub(crate) fn emote_rename(&self, slot: u32, new: &str) -> Result<String, Refused> {
         let v = self.emote_call(
             "PUT",
             &format!("/api/cli/emotes/{slot}/rename"),
@@ -249,17 +255,17 @@ fn import_refused(r: &Refused) -> Outcome {
     }
     failed(match r.status {
         503 => tr("inventory.import_down").into(),
-        401 => notice::line(Id::ManageLogin, "", None),
+        401 => notice::line(Id::ManageLogin, ""),
         _ => r.words.clone(),
     })
 }
 
-/// what an add did: the name it landed under, the emote a full inventory gave
-/// up to make room, or that it was already there.
+/// what an add did: the name it landed under, the emote a full list gave
+/// up to make room, or that it was already there. `slot` is the server's own number for the row: kept
+/// for the rename that follows an add, never shown.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Added {
     pub name: String,
-    /// the slot the server filed it in; None when the answer named none it could have stored.
     pub slot: Option<u64>,
     pub replaced: Option<String>,
     pub already: bool,
@@ -322,7 +328,7 @@ fn told(op: Op, name: &str, r: &Refused) -> Outcome {
         return failed(r.words.clone());
     }
     let id = notice::says(op, r.status);
-    let text = notice::line(id, name, None);
+    let text = notice::line(id, name);
     Outcome {
         ok: matches!(id, Id::RemoveOk),
         text,
@@ -354,20 +360,16 @@ pub fn run(c: &Client, op: &EmoteOp, add: Option<&Emote>) -> hsauth::Said {
                 ),
                 Ok(Added {
                     name,
-                    slot,
                     replaced: Some(old),
                     ..
                 }) => (
                     done(trf(
                         "inventory.added_replaced",
-                        &[
-                            ("added", &notice::line(Id::AddOk, &name, slot)),
-                            ("old", &old),
-                        ],
+                        &[("added", &notice::line(Id::AddOk, &name)), ("old", &old)],
                     )),
                     false,
                 ),
-                Ok(a) => (done(notice::line(Id::AddOk, &a.name, a.slot)), false),
+                Ok(a) => (done(notice::line(Id::AddOk, &a.name)), false),
                 Err(r) => (told(Op::Add, name, &r), dead(&r)),
             },
         },
@@ -379,7 +381,7 @@ pub fn run(c: &Client, op: &EmoteOp, add: Option<&Emote>) -> hsauth::Said {
                 c.emote_remove(slot)
             };
             match go() {
-                Ok(()) => (done(notice::line(Id::RemoveOk, name, None)), false),
+                Ok(()) => (done(notice::line(Id::RemoveOk, name)), false),
                 Err(r) => (told(Op::Remove, name, &r), dead(&r)),
             }
         }
@@ -398,7 +400,7 @@ pub fn run(c: &Client, op: &EmoteOp, add: Option<&Emote>) -> hsauth::Said {
                 c.emote_rename(slot, new)
             };
             match go() {
-                Ok(n) => (done(notice::line(Id::RenameOk, &n, None)), false),
+                Ok(n) => (done(notice::line(Id::RenameOk, &n)), false),
                 Err(r) => (told(Op::Rename, new, &r), dead(&r)),
             }
         }
@@ -466,12 +468,10 @@ pub(crate) fn emote_cmd(app: &mut App, op: EmoteOp) {
 }
 
 /// `emote_cmd`, with the emote an add is for already in hand (the emote menu: the one on the line under
-/// the cursor). without it, the name is read as this tab draws it.
+/// the cursor). without it, the name is read as this tab draws it. with a heatsync login the change goes to
+/// the account; with none (or for an emote only this machine's list holds) it is made on this machine's
+/// list, which needs no login at all.
 pub(crate) fn emote_cmd_drawn(app: &mut App, op: EmoteOp, given: Option<Emote>) {
-    let Some(c) = client(app) else {
-        app.status = Some(tr("input.talk_no_login").into());
-        return;
-    };
     let Some(ch) = app.channels.get(app.focus) else {
         return;
     };
@@ -486,9 +486,78 @@ pub(crate) fn emote_cmd_drawn(app: &mut App, op: EmoteOp, given: Option<Emote>) 
         _ => None,
     });
     let (platform, name) = (ch.platform, ch.name.clone());
+    let account = client(app);
+    // a word the account holds is the account's to change; one only this machine's list holds is this machine's
+    let theirs = |app: &App, w: &str| app.inv_account.iter().any(|e| e.name == w);
+    let here = match &op {
+        EmoteOp::Add(_) => account.is_none(),
+        EmoteOp::Rm(w) | EmoteOp::Mv(w, _) => !theirs(app, w) && crate::liststore::has_word(app, w),
+        EmoteOp::Undo | EmoteOp::Import { .. } => false,
+    };
+    if here || (account.is_none() && matches!(op, EmoteOp::Rm(_) | EmoteOp::Mv(..))) {
+        app.status = Some(device_op(app, &op, drawn.as_ref()));
+        return;
+    }
+    let Some(c) = account else {
+        app.status = Some(match &op {
+            EmoteOp::Import {
+                channel,
+                platform,
+                providers,
+            } => device_import(app, channel, platform.as_deref(), providers),
+            _ => tr("input.talk_no_login").into(),
+        });
+        return;
+    };
     hsauth::spawn_emote(&c.clone(), app.hs_tx.clone(), platform, name, move || {
         run(&c, &op, drawn.as_ref())
     });
+}
+
+/// a change to this machine's list, and the words for it.
+fn device_op(app: &mut App, op: &EmoteOp, drawn: Option<&Emote>) -> String {
+    match op {
+        EmoteOp::Add(name) => match drawn {
+            None => trf("inventory.add_no_emote", &[("name", name)]),
+            Some(e) => crate::liststore::save(app, e, false),
+        },
+        EmoteOp::Rm(w) => crate::liststore::remove(app, w),
+        EmoteOp::Mv(old, new) => crate::liststore::rename(app, old, new),
+        EmoteOp::Undo | EmoteOp::Import { .. } => tr("input.talk_no_login").into(),
+    }
+}
+
+/// `/emote import <channel>` with no login: the third-party emotes of a room this run has loaded (one open
+/// in a tab), saved on this machine's list. a room that is not loaded has nothing here to save.
+fn device_import(
+    app: &mut App,
+    channel: &str,
+    platform: Option<&str>,
+    providers: &[String],
+) -> String {
+    let plat = platform
+        .and_then(heatsync_core::Platform::from_id)
+        .unwrap_or(heatsync_core::Platform::Twitch);
+    let set = app.refresh.room_set(&crate::refresh::key(plat, channel));
+    let room: Vec<Emote> = set
+        .room_emotes()
+        .into_iter()
+        .filter(|e| matches!(e.provider.as_str(), "7tv" | "bttv" | "ffz"))
+        .filter(|e| providers.is_empty() || providers.contains(&e.provider))
+        .collect();
+    if room.is_empty() {
+        return trf("list.import_closed", &[("channel", channel)]);
+    }
+    let (new, have, left) = crate::liststore::save_many(app, &room);
+    trf(
+        "list.imported",
+        &[
+            ("n", &new.to_string()),
+            ("channel", channel),
+            ("have", &have.to_string()),
+            ("left", &left.to_string()),
+        ],
+    )
 }
 
 #[cfg(test)]
@@ -508,6 +577,7 @@ mod tests {
             kind: Default::default(),
             season: None,
             pop: 0,
+            real: None,
         }
     }
 
@@ -592,7 +662,7 @@ mod tests {
             o,
             Outcome {
                 ok: true,
-                text: "added catJAM to slot 4".into()
+                text: "saved catJAM".into()
             }
         );
         let s = seen(&f);
@@ -620,21 +690,21 @@ mod tests {
         assert!(o.ok);
         assert_eq!(
             o.text,
-            "added catJAM to slot 4 (replaced oldone — your slots were full)"
+            "saved catJAM (replaced oldone — your list was full)"
         );
         // no eviction: the plain line
         let o = add_answer(json!({"success": true, "slot": 4, "name": "catJAM", "evicted": null}));
-        assert_eq!(o.text, "added catJAM to slot 4");
+        assert_eq!(o.text, "saved catJAM");
     }
 
     #[test]
     fn an_add_answered_without_a_slot_still_says_it_was_added() {
         let o = add_answer(json!({"success": true, "name": "catJAM"}));
         assert!(o.ok);
-        assert_eq!(o.text, "added catJAM to your emotes");
+        assert_eq!(o.text, "saved catJAM");
         // a slot nobody could have stored is no slot
         let o = add_answer(json!({"success": true, "name": "catJAM", "slot": 999999}));
-        assert_eq!(o.text, "added catJAM to your emotes");
+        assert_eq!(o.text, "saved catJAM");
     }
 
     #[test]
@@ -808,7 +878,7 @@ mod tests {
             (
                 403,
                 json!({"error": "slot_limit_reached", "max": 5000}),
-                "emote slots full — remove some first",
+                "your list is full. remove some first",
             ),
             (
                 503,
@@ -884,7 +954,7 @@ mod tests {
         let (o, dead, _) = run(&client(&f), &EmoteOp::Rm("a".into()), None);
         assert_eq!(
             (o.text.as_str(), dead),
-            ("log in to manage inventory", true)
+            ("sign in to keep your emotes everywhere", true)
         );
     }
 

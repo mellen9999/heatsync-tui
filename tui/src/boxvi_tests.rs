@@ -176,6 +176,7 @@ fn text_app(draft: &str) -> App {
         kind: Default::default(),
         season: None,
         pop: 0,
+        real: None,
     };
     a.emotes[0] = EmoteSet::from_list([kappa]).into();
     a.line.focus();
