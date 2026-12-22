@@ -401,6 +401,17 @@ pub enum NoteKind {
     Mode,
     /// the room's 7tv emotes changed live: added, removed, renamed.
     Emotes,
+    /// a twitch shoutout the room gave or got.
+    Shout,
+}
+
+/// where a hype train line stands. the start and the standing frames after it are ONE row (the standing re-words
+/// the open one in place, see [`Channel::record`]); the end is a row of its own and closes the train.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Train {
+    Running,
+    Standing,
+    Ended,
 }
 
 /// an announcement's color, mapped onto the ansi palette: twitch's PRIMARY is
@@ -455,6 +466,8 @@ pub struct SendLeg {
 /// only has to carry one field.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Extra {
+    /// a hype train line: the start, a standing (which re-words the open start) or the end.
+    pub train: Option<Train>,
     /// a mod log row: what the action was, for the tab's filter.
     pub act: Option<modlog::Kind>,
     /// the text of the message being replied to (sanitized, may be empty).
@@ -1478,6 +1491,23 @@ impl Channel {
     /// record a message: decay to now, add one increment, snapshot heat onto
     /// the line, then store it (evicting the oldest past the cap).
     pub fn record(&mut self, mut msg: Message, now_ms: u64) {
+        // a hype train's standing re-words the train's open line where it sits: no new row, no unread, no heat. a
+        // train with no open line left (it was never seen, or it aged out of the ring) gets this one as its line
+        if msg.extra.train == Some(Train::Standing) {
+            let open = self.messages.iter_mut().rev().find(|m| {
+                m.platform == msg.platform
+                    && m.extra.channel.eq_ignore_ascii_case(&msg.extra.channel)
+                    && m.extra.train.is_some()
+            });
+            if let Some(m) = open {
+                if m.extra.train != Some(Train::Ended) {
+                    m.text = msg.text;
+                    m.note = msg.note;
+                    return;
+                }
+            }
+            msg.extra.train = Some(Train::Running);
+        }
         self.cool(now_ms);
         self.heat += heat::INCREMENT;
         msg.heat = self.heat;

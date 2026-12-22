@@ -1787,6 +1787,127 @@ fn hype_train_frames_are_hype_not_spike() {
     }
 }
 
+fn chat_line(raw: &str) -> Option<ChatLine> {
+    match parse(raw) {
+        Event::Chat(l) => Some(l),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_hype_standing_says_level_and_percent_and_a_shoutout_names_who() {
+    let say = |raw: &str| {
+        chat_line(raw)
+            .and_then(|l| l.note)
+            .map(|n| (n.what, Some(n.kind)))
+    };
+    assert_eq!(
+        say(
+            r##"{"type":"stream:hype-progress","platform":"twitch","channel":"c","level":3,"percent":62}"##
+        ),
+        Some(("hype train — level 3 · 62%".into(), Some(NoteKind::Hype)))
+    );
+    assert_eq!(
+        say(r##"{"type":"stream:hype-progress","platform":"twitch","channel":"c","percent":0}"##)
+            .unwrap()
+            .0,
+        "hype train — level 1 · 0%"
+    );
+    for bad in [
+        r##"{"type":"stream:hype-progress","platform":"twitch","channel":"c","level":2}"##,
+        r##"{"type":"stream:hype-progress","platform":"twitch","channel":"c","level":2,"percent":101}"##,
+        r##"{"type":"stream:hype-progress","platform":"twitch","channel":"c","level":2,"percent":"5"}"##,
+        r##"{"type":"stream:hype-progress","platform":"twitch","level":2,"percent":5}"##,
+        r##"{"type":"stream:shoutout","platform":"twitch","channel":"c","dir":"sideways","user":"x"}"##,
+        r##"{"type":"stream:shoutout","platform":"twitch","channel":"c","dir":"out","user":" "}"##,
+        r##"{"type":"stream:shoutout","platform":"twitch","channel":"c","user":"x"}"##,
+    ] {
+        assert!(chat_line(bad).is_none(), "{bad}");
+    }
+    assert_eq!(
+        say(
+            r##"{"type":"stream:shoutout","platform":"twitch","channel":"c","dir":"out","user":"Beta"}"##
+        ),
+        Some(("shoutout to Beta".into(), Some(NoteKind::Shout)))
+    );
+    assert_eq!(
+        say(r##"{"type":"stream:shoutout","platform":"twitch","channel":"c","dir":"in","user":"Gamma"}"##).unwrap().0,
+        "Gamma shouted us out"
+    );
+}
+
+#[test]
+fn a_hype_trains_standing_re_words_its_one_line_and_the_end_closes_it() {
+    let frame = |t: &str, extra: &str| {
+        format!(r##"{{"type":"{t}","platform":"twitch","channel":"c","level":2{extra}}}"##)
+    };
+    // the room's line as the app files it: the frame's own facts and the room it came from
+    let line = |raw: String| {
+        let l = chat_line(&raw).unwrap();
+        crate::Message {
+            platform: l.platform,
+            user: l.user,
+            text: l.content,
+            color: None,
+            badges: Vec::new(),
+            reply_to: None,
+            id: None,
+            gone: None,
+            note: l.note,
+            extra: crate::Extra {
+                channel: l.channel,
+                train: l.extra.train,
+                ..Default::default()
+            },
+            emotes: None,
+            tags: Vec::new(),
+            heat: 0.0,
+            uid: None,
+        }
+    };
+    // a note's words ride the note, not the line's text
+    let what = |m: &crate::Message| m.note.as_ref().map(|n| n.what.clone()).unwrap_or_default();
+    let mut room = crate::Channel::new("c", Platform::Twitch, 16);
+    room.record(line(frame("stream:hype-start", "")), 1);
+    let seq = room.seq;
+    for p in [10, 40, 85] {
+        room.record(
+            line(frame("stream:hype-progress", &format!(r#","percent":{p}"#))),
+            2,
+        );
+    }
+    assert_eq!(
+        (room.messages.len(), room.seq),
+        (1, seq),
+        "the standing adds no row and moves nothing"
+    );
+    assert_eq!(what(&room.messages[0]), "hype train — level 2 · 85%");
+    room.record(line(frame("stream:hype-end", "")), 3);
+    assert_eq!(room.messages.len(), 2, "the end is a row of its own");
+    room.record(line(frame("stream:hype-progress", r#","percent":5"#)), 4);
+    assert_eq!(
+        room.messages.len(),
+        3,
+        "a standing after the end is a new train's line"
+    );
+    room.record(line(frame("stream:hype-progress", r#","percent":9"#)), 5);
+    assert_eq!(room.messages.len(), 3);
+    assert_eq!(what(&room.messages[2]), "hype train — level 2 · 9%");
+    // a room that never saw the start gets the standing as its line, which the next one re-words
+    let mut late = crate::Channel::new("c", Platform::Twitch, 16);
+    late.record(line(frame("stream:hype-progress", r#","percent":50"#)), 1);
+    late.record(line(frame("stream:hype-progress", r#","percent":60"#)), 2);
+    assert_eq!(
+        (late.messages.len(), what(&late.messages[0]).as_str()),
+        (1, "hype train — level 2 · 60%")
+    );
+    // another room's train is not this one's
+    let mut other = line(frame("stream:hype-progress", r#","percent":70"#));
+    other.extra.channel = "d".into();
+    late.record(other, 3);
+    assert_eq!(late.messages.len(), 2);
+}
+
 #[test]
 fn a_reply_carries_its_parent_and_thread_ids_and_hostile_ids_are_dropped() {
     let raw = r##"{"type":"irc:message","channel":"c","message":{"type":"privmsg",
@@ -2599,6 +2720,14 @@ fn every_stream_frame_names_the_switch_that_holds_it_and_chat_names_none() {
         (
             r#"{"type":"stream:hype-end","platform":"twitch","channel":"c","level":2}"#,
             Some(Switch::Hype),
+        ),
+        (
+            r#"{"type":"stream:hype-progress","platform":"twitch","channel":"c","level":2,"percent":40}"#,
+            Some(Switch::Hype),
+        ),
+        (
+            r#"{"type":"stream:shoutout","platform":"twitch","channel":"c","dir":"out","user":"Beta","viewers":9}"#,
+            Some(Switch::Raid),
         ),
         // no switch holds a chat line
         (

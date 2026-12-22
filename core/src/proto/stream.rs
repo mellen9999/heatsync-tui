@@ -6,7 +6,7 @@ use super::{ChatLine, Event, RoomState, StreamEv, StreamKind};
 use crate::emote;
 use crate::events::Switch;
 use crate::i18n::{tr, trf};
-use crate::{NoteKind, Pin, Platform};
+use crate::{NoteKind, Pin, Platform, Train};
 use serde_json::Value;
 
 /// the most characters of what a viewer typed with a redeem that a row carries (the site and the
@@ -367,32 +367,57 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
             )
             .map(|l| held_by(l, Switch::Redeem))
         }
-        "stream:hype-start" => note_line(
-            platform,
-            channel,
-            String::new(),
-            None,
-            NoteKind::Hype,
-            trf(
-                "proto.hype_start",
-                &[("level", &n("level").max(1).to_string())],
-            ),
-            String::new(),
-        )
-        .map(|l| held_by(l, Switch::Hype)),
-        "stream:hype-end" => note_line(
-            platform,
-            channel,
-            String::new(),
-            None,
-            NoteKind::Hype,
-            trf(
-                "proto.hype_end",
-                &[("level", &n("level").max(1).to_string())],
-            ),
-            String::new(),
-        )
-        .map(|l| held_by(l, Switch::Hype)),
+        "stream:hype-start" | "stream:hype-end" | "stream:hype-progress" => {
+            let level = n("level").clamp(1, 1000).to_string();
+            let (key, step) = match ty {
+                "stream:hype-start" => ("proto.hype_start", Train::Running),
+                "stream:hype-end" => ("proto.hype_end", Train::Ended),
+                _ => ("proto.hype_standing", Train::Standing),
+            };
+            // where the train stands: a whole percent, or nothing to say
+            let what = if step == Train::Standing {
+                let percent = v
+                    .get("percent")
+                    .and_then(Value::as_u64)
+                    .filter(|p| *p <= 100)?;
+                trf(key, &[("level", &level), ("percent", &percent.to_string())])
+            } else {
+                trf(key, &[("level", &level)])
+            };
+            let mut l = note_line(
+                platform,
+                channel,
+                String::new(),
+                None,
+                NoteKind::Hype,
+                what,
+                String::new(),
+            )?;
+            l.extra.train = Some(step);
+            Some(held_by(l, Switch::Hype))
+        }
+        // a twitch shoutout the room gave (`out`) or got (`in`): the other channel's name, cleaned
+        "stream:shoutout" => {
+            let who = field(v, "user");
+            let key = match v.get("dir").and_then(Value::as_str)? {
+                "out" => "proto.shout_out",
+                "in" => "proto.shout_in",
+                _ => return None,
+            };
+            if who.trim().is_empty() {
+                return None;
+            }
+            note_line(
+                platform,
+                channel,
+                String::new(),
+                None,
+                NoteKind::Shout,
+                trf(key, &[("who", &who)]),
+                String::new(),
+            )
+            .map(|l| held_by(l, Switch::Raid))
+        }
         // a twitch poll or prediction in a streamer's room: the server's whole line ("poll: <question> — a / b",
         // like youtube's), one switch each
         "stream:poll" | "stream:prediction" => note_line(

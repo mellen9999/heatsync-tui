@@ -2029,6 +2029,53 @@ mod wrap_tests {
         }
     }
 
+    // a shoutout and a hype train's standing are rows of the room: their words, on one line when they fit, the
+    // platform's mark in a merged tab, and no name before them
+    #[test]
+    fn a_shoutout_and_a_hype_standing_are_plain_event_rows() {
+        use heatsync_core::{Note, NoteKind};
+        let set = EmoteSet::new();
+        let merged = Look {
+            tag_platform: true,
+            ..Look::default()
+        };
+        for (kind, what) in [
+            (NoteKind::Shout, "shoutout to Beta"),
+            (NoteKind::Shout, "Gamma shouted us out"),
+            (NoteKind::Hype, "hype train — level 3 · 62%"),
+        ] {
+            let mut m = msg("");
+            m.user = String::new();
+            m.note = Some(Note {
+                kind,
+                what: what.into(),
+            });
+            let rows = flat(&layout_message(
+                &m,
+                &set,
+                EmoteMode::Text,
+                60,
+                &Look::default(),
+            ));
+            assert_eq!(rows.len(), 1, "{what}: {rows:?}");
+            assert!(rows[0].contains(what), "{what}: {rows:?}");
+            let tagged = flat(&layout_message(&m, &set, EmoteMode::Text, 60, &merged));
+            assert!(tagged[0].starts_with("[T] "), "{what}: {tagged:?}");
+            // narrow: it wraps, and every word is still there
+            let narrow = flat(&layout_message(
+                &m,
+                &set,
+                EmoteMode::Text,
+                18,
+                &Look::default(),
+            ))
+            .join(" ");
+            for w in what.split(' ') {
+                assert!(narrow.contains(w), "{what}: {narrow}");
+            }
+        }
+    }
+
     #[test]
     fn chat_and_real_events_in_the_same_merged_tab_still_wear_their_mark() {
         use heatsync_core::{Note, NoteKind};

@@ -956,6 +956,7 @@ proto.gifted_memberships	4fbf6407	ecfe92c0
 proto.gifted_sub	fff25d67	fbf8b388
 proto.gifted_subs	e76b5921	f060de92
 proto.hype_end	42986713	c6e3fe5b
+proto.hype_standing	cc9e74ee	46cb4f0d
 proto.hype_start	302b50b7	f9ef771c
 proto.raided	8e732443	95cca641
 proto.raided_in	bebe75db	0a962f1f
@@ -967,6 +968,8 @@ proto.resub	09f869f4	6f4ffbf1
 proto.resub_months	80378676	c766ad46
 proto.shared	a600fd16	8a557ee0
 proto.shared_from	ebd110ab	ddb890db
+proto.shout_in	9921d2b7	5dbadf74
+proto.shout_out	d822e851	cecaceaa
 proto.spike	47b03129	2b8b5e72
 proto.spike_avg	20d4a468	cf145279
 proto.stream_ended	e0b2137d	15a3bbb2

@@ -30,7 +30,9 @@ pub(crate) fn of(m: &Message, pinged: bool) -> Option<Fill> {
     if let Some(n) = &m.note {
         use NoteKind as K;
         return match n.kind {
-            K::Live | K::Offline | K::Category | K::Hype | K::Emotes => Some(Fill::Olive),
+            K::Live | K::Offline | K::Category | K::Hype | K::Emotes | K::Shout => {
+                Some(Fill::Olive)
+            }
             K::Raid | K::Ritual => Some(Fill::Purple),
             K::Sub | K::Gift | K::Cheer | K::Streak | K::Milestone | K::Charity => Some(Fill::Navy),
             K::ModAnniv => Some(Fill::Green),
@@ -128,6 +130,11 @@ mod tests {
     fn a_new_chatters_ritual_is_purple_and_a_hype_train_is_olive() {
         assert_eq!(of(&note(NoteKind::Ritual), false), Some(Fill::Purple));
         assert_eq!(of(&note(NoteKind::Hype), false), Some(Fill::Olive));
+        assert_eq!(
+            of(&note(NoteKind::Shout), false),
+            Some(Fill::Olive),
+            "a shoutout is a stream event"
+        );
         assert_eq!(
             of(&note(NoteKind::Spike), false),
             None,

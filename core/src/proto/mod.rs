@@ -401,11 +401,19 @@ pub fn parse(raw: &str) -> Event {
         // carries its platform). twitch stream:sub / stream:sub-gift are
         // deliberately NOT parsed — the IRC usernotice already covers every
         // channel, and connected broadcasters would double-post.
-        "stream:online" | "stream:offline" | "stream:update" | "stream:raid" | "stream:raid-in"
-        | "stream:redeem" | "stream:hype-start" | "stream:hype-end" | "stream:poll"
-        | "stream:prediction" | "moment:spike" => {
-            stream_line(&v).map(Event::Chat).unwrap_or(Event::Ignore)
-        }
+        "stream:online"
+        | "stream:offline"
+        | "stream:update"
+        | "stream:raid"
+        | "stream:raid-in"
+        | "stream:redeem"
+        | "stream:hype-start"
+        | "stream:hype-end"
+        | "stream:hype-progress"
+        | "stream:shoutout"
+        | "stream:poll"
+        | "stream:prediction"
+        | "moment:spike" => stream_line(&v).map(Event::Chat).unwrap_or(Event::Ignore),
         "follow:stream:online" | "follow:stream:offline" | "follow:stream:update" => {
             stream_line(&v).map(Event::Chat).unwrap_or(Event::Ignore)
         }

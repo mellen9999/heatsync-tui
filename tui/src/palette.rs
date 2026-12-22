@@ -264,6 +264,7 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Ritual => ("✧", s.fg(Color::Green)),
         K::Mode => ("◈", s.fg(Color::Cyan)),
         K::Emotes => ("◊", s.fg(Color::Yellow)),
+        K::Shout => ("→", s.fg(Color::Cyan)),
     }
 }
 
