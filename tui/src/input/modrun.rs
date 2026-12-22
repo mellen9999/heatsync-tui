@@ -90,12 +90,30 @@ pub(super) fn run_mod_in(
         Platform::Youtube => return run_yt(app, action, target, name, from_composer),
     }
     let Some(client) = app.hs.clone() else {
-        // a kick login made in the terminal holds no mod permission: kick's mod tools run on the heatsync login
-        let key = match platform {
-            Platform::Kick => "input.status_mod_kick_login",
-            _ => "input.status_mod_login",
+        // no heatsync login: the platform login made here (`login twitch|kick`) does it, straight to the platform
+        let Some(src) = crate::devmod::source_for(app, platform) else {
+            app.status = Some(trf("devmod.login_first", &[("platform", platform.id())]));
+            return;
         };
-        app.status = Some(tr(key).into());
+        if from_composer {
+            app.line.accept();
+        }
+        app.status = Some(trf(
+            "input.status_working_in",
+            &[("chan", &name), ("platform", platform.id())],
+        ));
+        let chan = name.clone();
+        crate::devmod::spawn_note(app.hs_tx.clone(), platform, name, move || {
+            crate::devmod::act(
+                &crate::devmod::Live,
+                &src,
+                platform,
+                &chan,
+                &target,
+                &action,
+            )
+            .0
+        });
         return;
     };
     if from_composer {

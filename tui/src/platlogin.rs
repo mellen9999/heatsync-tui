@@ -64,6 +64,26 @@ pub fn target(arg: Option<&str>) -> Result<Option<Platform>, String> {
     }
 }
 
+/// the word after `login twitch|kick`: nothing, or `mod` to also allow ban, timeout and delete. anything else is the
+/// word typed, to be told back.
+pub fn wants_mod(arg: Option<&str>) -> Result<bool, String> {
+    match arg.map(|a| a.trim().to_lowercase()).as_deref() {
+        None => Ok(false),
+        Some("mod") => Ok(true),
+        Some(other) => Err(other.chars().take(40).collect()),
+    }
+}
+
+/// the page to open: a plain login is the page as it is (chat only, what it always asked); `mod` adds the one
+/// flag that makes the page, and the platform's consent screen, name the mod permissions too.
+pub fn page_url(page: &str, mod_too: bool) -> String {
+    if mod_too {
+        format!("{page}?ask=mod")
+    } else {
+        page.to_string()
+    }
+}
+
 /// the sentence for a word `login` / `logout` does not know.
 pub fn what(word: &str) -> String {
     trf("cli.login_what", &[("word", word)])
@@ -71,14 +91,16 @@ pub fn what(word: &str) -> String {
 
 /// `login twitch|kick`: print the code, wait for the approval, keep the token. true = a person is at a
 /// terminal, so the chat opens next with the login ready to send.
-pub fn login(p: Platform) -> std::io::Result<bool> {
-    login_with(p, false)
+/// `mod`: the login also allows mod actions (the page is asked for with `?ask=mod`, which makes the platform's
+/// consent screen name them); a plain login asks for chat only.
+pub fn login(p: Platform, mod_too: bool) -> std::io::Result<bool> {
+    login_with(p, false, mod_too)
 }
 
 /// the same login. `follows` (twitch only) is `import follows`: the page says the terminal also reads who the person
 /// follows, and twitch is asked for that one permission more. a login that is not finished (a "no" at twitch, a code
 /// that ran out, "not you") keeps nothing and leaves the login already held exactly as it was.
-pub fn login_with(p: Platform, follows: bool) -> std::io::Result<bool> {
+pub fn login_with(p: Platform, follows: bool, mod_too: bool) -> std::io::Result<bool> {
     let fail = |e: String| -> ! {
         eprintln!("{e}");
         std::process::exit(1)
@@ -91,7 +113,8 @@ pub fn login_with(p: Platform, follows: bool) -> std::io::Result<bool> {
         "{}\n",
         trf("cli.login_platform_title", &[("platform", plat)])
     );
-    println!("  {}", trf("cli.login_step1", &[("url", &pair.url)]));
+    let url = page_url(&pair.url, mod_too);
+    println!("  {}", trf("cli.login_step1", &[("url", &url)]));
     println!(
         "  {}",
         trf("cli.login_platform_step2", &[("code", &pair.user_code)])
@@ -106,7 +129,10 @@ pub fn login_with(p: Platform, follows: bool) -> std::io::Result<bool> {
         "{}\n",
         trf("cli.login_platform_note", &[("platform", plat)])
     );
-    crate::cli::open_browser(&pair.url);
+    if mod_too {
+        println!("{}\n", tr("cli.login_mod_note"));
+    }
+    crate::cli::open_browser(&url);
     println!("{}", tr("cli.login_waiting"));
     let got = wait(
         pair.interval,

@@ -105,6 +105,7 @@ cli.logged_in_to	92b86c62	5e68017d
 cli.logged_out_local	15f40574	8b45ede5
 cli.logged_out_ok	a396bf7c	b4675478
 cli.login_can	9a1858c3	354698a5
+cli.login_mod_note	ca366342	8810c01e
 cli.login_platform_note	9dce89f9	1febd9f1
 cli.login_platform_step2	3541f898	eaf26586
 cli.login_platform_step3	0534ba07	892afc20
@@ -166,6 +167,12 @@ copy.link	50a077b3	1c88f0cc
 copy.name	8b65e76e	ef274287
 copy.no_link	9b31e9fd	455acef5
 copy.tmux_only	48585c0e	5a110f9e
+devmod.down	bc4fa452	a9cc6d94
+devmod.login_first	8f256bde	8096b862
+devmod.need_mod	1cf2c859	28a72c93
+devmod.no_such	29514d3c	d95f2e1f
+devmod.not_mod	f98840ce	5bdd87e1
+devmod.said	d557a457	ea893f0c
 devsync.away	b1c530df	7c3f242f
 devsync.marked	58d315fe	478889ca
 devsync.marked_dms	12f3b307	fab3a8f1
@@ -526,7 +533,6 @@ input.status_link_idn	7296df5c	132e00cf
 input.status_link_nobrowser	cc6c01b1	51e11230
 input.status_link_none	f9bb4c1d	785edf57
 input.status_link_opening	b837b86b	5b971bfb
-input.status_mod_kick_login	3d1eaed9	47443e93
 input.status_mod_kick_secs	85f0a27f	2ebc9a76
 input.status_mod_login	bf2685cd	f55c2ad2
 input.status_mod_many	a13b3fd6	1c83440f

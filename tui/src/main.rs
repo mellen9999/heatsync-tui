@@ -56,6 +56,9 @@ mod convos;
 mod crowd;
 mod depth;
 mod devfollows;
+mod devmod;
+#[cfg(test)]
+mod devmod_tests;
 mod devsync;
 mod dial;
 mod drafts;
@@ -325,10 +328,17 @@ fn main() -> io::Result<()> {
                     std::process::exit(2);
                 }
             };
+            let mod_too = match platlogin::wants_mod(args.get(2).map(String::as_str)) {
+                Ok(m) => m,
+                Err(word) => {
+                    eprintln!("{}", platlogin::what(&word));
+                    std::process::exit(2);
+                }
+            };
             intr::login_phase();
             // an interactive login drops you into the chat, same as plain `hs`
             let opened = match which {
-                Some(p) => platlogin::login(p)?,
+                Some(p) => platlogin::login(p, mod_too)?,
                 None => cli::login()?,
             };
             intr::plain_phase();
@@ -514,6 +524,8 @@ fn chat(args: &[String]) -> io::Result<()> {
             status: None,
             out: None,
             twitch_tx: None,
+            twitch_src: None,
+            kick_src: None,
             twitch_notes: None,
             kick_tx: None,
             kick_notes: None,
@@ -865,12 +877,14 @@ fn build_live(
     let (kick_note_tx, kick_notes) = std::sync::mpsc::channel();
     let twitch_src = grant::twitch_of(&auth);
     let twitch_login = twitch_src.clone();
+    let mod_twitch = twitch_src.clone();
     let twitch_tx = twitch_src.map(|src| {
         src.speak_to(twitch_note_tx.clone());
         grant::watch_twitch(src.clone(), twitch_note_tx.clone());
         twitch::spawn(src, twitch_note_tx)
     });
     let kick_src = grant::kick_of(&auth);
+    let mod_kick = kick_src.clone();
     // kick's own name, for a login made here: so your lines and the pings that name you read as yours
     let me_kick: Vec<String> = kick_src
         .iter()
@@ -920,6 +934,8 @@ fn build_live(
         status: None,
         out: Some(out),
         twitch_tx,
+        twitch_src: mod_twitch,
+        kick_src: mod_kick,
         twitch_notes,
         kick_tx,
         kick_notes,

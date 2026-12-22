@@ -1026,6 +1026,8 @@ pub(crate) mod tests {
             status: None,
             out: None,
             twitch_tx: None,
+            twitch_src: None,
+            kick_src: None,
             twitch_notes: None,
             kick_tx: None,
             kick_notes: None,

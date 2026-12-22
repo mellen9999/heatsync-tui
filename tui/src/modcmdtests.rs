@@ -194,15 +194,15 @@ fn a_kick_timeout_outside_a_minute_to_seven_days_is_said_and_sends_nothing() {
 }
 
 #[test]
-fn kick_without_the_heatsync_login_says_so_in_its_own_words() {
+fn kick_without_any_login_says_how_to_log_in_in_its_own_words() {
     let mut a = live(Platform::Kick, None);
     run_mod_from(
         &mut a,
         modcmd::Parsed::Run(ModAction::Ban(None), "troll".into()),
         true,
     );
-    assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_kick_login")));
-    assert!(tr("input.status_mod_kick_login").contains("heatsync account login"));
+    let said = a.status.clone().unwrap();
+    assert!(said.contains("login kick mod"), "{said}");
 }
 
 #[test]

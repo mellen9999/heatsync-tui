@@ -53,10 +53,16 @@ pub(super) fn run(app: &mut App, text: &str, term: String, secs: u32) {
         app.status = Some(tr("input.status_demo_mod").into());
         return;
     }
-    let Some(client) = app.hs.clone() else {
-        app.status = Some(tr("input.status_mod_login").into());
+    // the heatsync login, or else the platform logins made here
+    let client = app.hs.clone();
+    let (tw, kk) = (app.twitch_src.clone(), app.kick_src.clone());
+    if client.is_none() && tw.is_none() && kk.is_none() {
+        app.status = Some(trf(
+            "devmod.login_first",
+            &[("platform", Platform::Twitch.id())],
+        ));
         return;
-    };
+    }
     let Some(ch) = app.channels.get(app.focus) else {
         return;
     };
@@ -103,26 +109,55 @@ pub(super) fn run(app: &mut App, text: &str, term: String, secs: u32) {
         "input.status_working_in",
         &[("chan", &room), ("platform", platform.id())],
     ));
-    hsauth::spawn_note(
-        &client.clone(),
-        app.hs_tx.clone(),
-        platform,
-        room,
-        move || go(&client, &all, &term),
-    );
+    // the heatsync login first (its tab note also knows when that login is dead)
+    if let Some(c) = client {
+        let doer = {
+            let c = c.clone();
+            move |p: Platform, room: &str, id: &str| {
+                let o = c.mod_action(p, room, id, &ModAction::Delete);
+                let out = hsauth::is_logged_out(&o.text);
+                (o, out)
+            }
+        };
+        hsauth::spawn_note(&c, app.hs_tx.clone(), platform, room, move || {
+            go(&doer, &all, &term)
+        });
+        return;
+    }
+    let doer = move |p: Platform, room: &str, id: &str| -> (Outcome, bool) {
+        match if p == Platform::Twitch { &tw } else { &kk } {
+            Some(src) => {
+                crate::devmod::act(&crate::devmod::Live, src, p, room, id, &ModAction::Delete)
+            }
+            None => (
+                Outcome {
+                    ok: false,
+                    text: trf("devmod.login_first", &[("platform", p.id())]),
+                },
+                true,
+            ),
+        }
+    };
+    crate::devmod::spawn_note(app.hs_tx.clone(), platform, room, move || {
+        go(&doer, &all, &term)
+    });
 }
 
-/// every delete, paced; a login that is out ends it (the rest would only fail alike).
-fn go(client: &hsauth::Client, all: &[Target], term: &str) -> Outcome {
+/// every delete, paced; a login that is out (or has no mod permission) ends it: the rest would only fail alike.
+pub(super) fn go(
+    doer: &dyn Fn(Platform, &str, &str) -> (Outcome, bool),
+    all: &[Target],
+    term: &str,
+) -> Outcome {
     let (total, mut ok, mut err) = (all.len(), 0usize, None);
     for (i, (p, room, id)) in all.iter().enumerate() {
         if i >= BURST {
             std::thread::sleep(PACE);
         }
-        let o = client.mod_action(*p, room, id, &ModAction::Delete);
+        let (o, stop) = doer(*p, room, id);
         if o.ok {
             ok += 1;
-        } else if hsauth::is_logged_out(&o.text) {
+        } else if stop {
             return o;
         } else {
             err.get_or_insert(o.text);

@@ -688,6 +688,11 @@ impl Source {
         Some((token, check))
     }
 
+    /// twitch's own look at `token` (who it is, the app it belongs to, the permissions it holds).
+    pub fn validate(&self, token: &str) -> Check {
+        self.net.validate(token)
+    }
+
     /// renew when it is time (or the end is near). call before using the token.
     pub fn ensure(&self, now: i64) -> Fate {
         let looks = |h: &Held| {

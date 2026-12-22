@@ -1240,7 +1240,7 @@ fn with_reason(b: &mut Value, reason: &Option<String>) {
 
 /// what a mod action did, said with the room and the platform it was done on: a tab that holds a
 /// twitch and a kick room sends to one of them, and the words must say which.
-fn mod_done(action: &ModAction, target: &str, platform: Platform, chan: &str) -> String {
+pub(crate) fn mod_done(action: &ModAction, target: &str, platform: Platform, chan: &str) -> String {
     let what = match action {
         ModAction::Ban(_) => trf("hsauth.mod_banned", &[("target", target)]),
         ModAction::Unban => trf("hsauth.mod_unbanned", &[("target", target)]),
