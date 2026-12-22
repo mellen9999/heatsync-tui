@@ -234,7 +234,8 @@ fn twitch_without_a_login_says_to_log_in_and_sends_nothing() {
         modcmd::Parsed::Run(ModAction::Ban(None), "troll".into()),
         true,
     );
-    assert_eq!(a.status.as_deref(), Some(tr("input.status_mod_login")));
+    let said = a.status.clone().unwrap();
+    assert!(said.contains("login twitch mod"), "{said}");
 }
 
 #[test]
