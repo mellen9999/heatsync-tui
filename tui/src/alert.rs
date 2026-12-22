@@ -105,8 +105,9 @@ pub enum Kind<'a> {
         channel: &'a str,
         text: &'a str,
     },
-    /// a whisper or dm: only who. its words never leave the app.
-    Whisper { user: &'a str },
+    /// a whisper or dm: the bell and the title count, never a desktop notification (it is a row in the chat on
+    /// screen, and its words never leave the app).
+    Whisper,
     /// a channel went live: which one, and the stream's own title.
     Live { channel: &'a str, title: &'a str },
 }
@@ -287,7 +288,7 @@ impl Alerts {
             self.unseen = self.unseen.saturating_add(1);
             self.out.extend(set_title(self.unseen));
         }
-        if self.notify && due(&mut self.last_note, now, NOTE_GAP) {
+        if self.notify && !matches!(kind, Kind::Whisper) && due(&mut self.last_note, now, NOTE_GAP) {
             let (title, body) = match kind {
                 Kind::Ping {
                     user,
@@ -303,10 +304,7 @@ impl Alerts {
                     ),
                     if self.streamer { "" } else { text },
                 ),
-                Kind::Whisper { user } => (
-                    trf("alert.whispered", &[("who", &field(user, WHO_CAP))]),
-                    "",
-                ),
+                Kind::Whisper => return,
                 Kind::Live { channel, title } => (
                     trf("alert.went_live", &[("who", &field(channel, WHO_CAP))]),
                     if self.streamer { "" } else { title },
@@ -547,13 +545,14 @@ mod tests {
     }
 
     #[test]
-    fn a_whispers_words_never_reach_the_notification() {
-        let mut a = Alerts::from_config(Bell::Off, false, true).plain();
+    fn a_whisper_raises_no_desktop_notification_but_still_rings_and_counts() {
+        let mut a = Alerts::from_config(Bell::Always, true, true).plain();
         a.focus(false);
-        a.ping(Kind::Whisper { user: "bob" }, t(0));
+        a.ping(Kind::Whisper, t(0));
         let s = String::from_utf8(a.take()).unwrap();
-        assert!(s.contains("bob"), "{s:?}");
-        assert_one_osc(s.as_bytes());
+        assert!(s.starts_with('\u{7}'), "the bell rang: {s:?}");
+        assert!(s.contains("\x1b]2;(1) heatsync\x1b\\"), "the title counted: {s:?}");
+        assert!(!s.contains("\x1b]9;") && !s.contains("\x1b]777;") && !s.contains("\x1b]99;"), "no popup: {s:?}");
     }
 
     fn went_live(a: &mut Alerts, at: u64) {

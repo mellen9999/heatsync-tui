@@ -691,7 +691,6 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                     crate::convos::heard(app, &p, &s.line.content, true);
                     talk::learn(app, p);
                 }
-                let who = s.line.user.clone();
                 let msg = special_msg(s);
                 match tab {
                     TabKind::Whispers => crate::inline::dm(app, i, &msg),
@@ -702,7 +701,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 ch.deliver(msg);
                 if tab == TabKind::Whispers {
                     app.alerts
-                        .ping(crate::alert::Kind::Whisper { user: &who }, Instant::now());
+                        .ping(crate::alert::Kind::Whisper, Instant::now());
                 }
                 let ch = &mut app.channels[i];
                 if tab == TabKind::Whispers && app.focus != i {
@@ -840,8 +839,10 @@ fn group_line(app: &mut App, mut s: SpecialLine, mine: bool) {
     if mine {
         s.line.user = tr("social.you").into();
     }
-    let who = s.line.user.clone();
     let msg = special_msg(s);
+    if !mine {
+        crate::inline::dm(app, i, &msg);
+    }
     let ch = &mut app.channels[i];
     if mine {
         ch.deliver_own(msg);
@@ -850,7 +851,7 @@ fn group_line(app: &mut App, mut s: SpecialLine, mine: bool) {
     ch.deliver(msg);
     app.special.group_last = true;
     app.alerts
-        .ping(crate::alert::Kind::Whisper { user: &who }, Instant::now());
+        .ping(crate::alert::Kind::Whisper, Instant::now());
     let ch = &mut app.channels[i];
     if app.focus != i {
         ch.ping();
@@ -2093,7 +2094,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn with_inline_dms_on_a_whisper_also_lands_quietly_in_the_chat_on_screen() {
+    fn a_whisper_always_lands_as_a_row_in_the_chat_on_screen() {
         let w = |text: &str| {
             ev(&format!(
                 r#"{{"type":"whisper:new","from_display_name":"Bob","content":"{text}"}}"#
@@ -2110,12 +2111,14 @@ pub(crate) mod tests {
         let mut a = app();
         open(&mut a, TabKind::Whispers);
         a.focus = 1;
-        event(&mut a, w("off by default"));
-        assert!(in_chat(&a, "off by default").is_empty());
-        a.inline.dm = true;
+        assert!(!a.inline.dm, "the old switch is off and changes nothing");
         event(&mut a, w("hi there"));
         let rows = in_chat(&a, "hi there");
         assert_eq!(rows.len(), 1, "one row in the chat on screen");
+        assert_eq!(
+            rows[0].tags[0].text, "whisper from",
+            "it says which way it came"
+        );
         assert_eq!(
             rows[0].tags[0].kind,
             TagKind::Whisper,
@@ -2144,7 +2147,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_whisper_rings_and_notifies_without_its_words() {
+    fn a_whisper_rings_but_raises_no_desktop_notification() {
         let mut a = app();
         open(&mut a, TabKind::Whispers);
         a.alerts =
@@ -2156,8 +2159,9 @@ pub(crate) mod tests {
         );
         let out = String::from_utf8(a.alerts.take()).unwrap();
         assert!(out.starts_with('\u{7}'), "{out:?}");
-        assert!(out.contains("Bob sent you a whisper"), "{out:?}");
+        assert!(!out.contains("whisper"), "{out:?}");
         assert!(!out.contains("secret"), "{out:?}");
+        assert!(!out.contains("\u{1b}]"), "no popup: {out:?}");
     }
 
     #[test]

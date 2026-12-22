@@ -878,7 +878,7 @@ fn wears_mark(look: &Look, m: &Message) -> bool {
 
 /// a line's leading label → its text and look. the ladder / hues are the
 /// ANSI-0-7 palette: heat numbers wear their tier, `[OP]` of a thread is
-/// magenta, whispers magenta, DMs cyan, mention origins dim.
+/// magenta, whispers and DMs cyan, mention origins dim.
 fn tag_look(t: &Tag, m: &Message) -> (String, Style) {
     match t.kind {
         // an event row (followed-channel go-live) wears its channel's colour.
@@ -900,8 +900,9 @@ fn tag_look(t: &Tag, m: &Message) -> (String, Style) {
             palette::heat(heatsync_core::heat::Tier::of(m.heat)),
         ),
         TagKind::Edited => (t.text.clone(), palette::TEXT),
-        TagKind::Whisper => (t.text.clone(), Style::default().fg(Color::Magenta)),
-        TagKind::Dm | TagKind::Group => (t.text.clone(), Style::default().fg(Color::Cyan)),
+        TagKind::Whisper | TagKind::Dm | TagKind::Group => {
+            (t.text.clone(), Style::default().fg(Color::Cyan))
+        }
     }
 }
 
@@ -1104,6 +1105,14 @@ fn layout_rows(
     // /me: the user's color, italic. a highlighted line is marked by its teal fill alone (fill.rs):
     // reversed on top of the fill it read teal on a white band, not white on teal like every other fill.
     let mut hue = palette::TEXT;
+    // a whisper or dm copied into the chat on screen (inline.rs): its words are cyan too
+    if m.extra.local
+        && m.tags
+            .iter()
+            .any(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm | TagKind::Group))
+    {
+        hue = Style::default().fg(Color::Cyan);
+    }
     if m.extra.action {
         hue = Style::default()
             .fg(user_color)
