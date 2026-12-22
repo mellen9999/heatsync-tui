@@ -70,6 +70,7 @@ pub mod ownname;
 pub mod paint;
 pub mod people;
 pub mod personal;
+pub mod posttickets;
 pub mod pred;
 pub mod proto;
 pub mod rate;

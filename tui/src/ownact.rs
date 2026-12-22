@@ -7,9 +7,11 @@
 use heatsync_core::devsync as d;
 use heatsync_core::feedact::{self as fa, CanEdit};
 use heatsync_core::i18n::{tr, trf};
+use heatsync_core::posttickets::Ticket;
 use heatsync_core::{Message, TabKind, TagKind};
 use serde_json::Value;
 
+use crate::anon::Anon;
 use crate::app::App;
 use crate::hsauth::Client;
 use crate::social::{fail, Msg};
@@ -34,8 +36,36 @@ impl Client {
     }
 }
 
+/// the key this machine holds for a post made with no login, if it holds one.
+fn ticket_of(app: &App, id: &str) -> Option<Ticket> {
+    app.special.post_tickets.get(id).cloned()
+}
+
+/// a post's own ways of reaching the site: the owner routes take a key and no login. None = the words
+/// are on the status line.
+fn owner_door(app: &mut App) -> Option<Anon> {
+    match Anon::new(app.special.public.clone()) {
+        Ok(a) => Some(a),
+        Err(e) => {
+            app.status = Some(e);
+            None
+        }
+    }
+}
+
+/// what a post of this machine's answered, as the message the tab learns from: `ok` when it went, and a
+/// post the site says is gone drops its key.
+fn owner_answer(id: String, r: Result<(), (u16, String)>, ok: Msg) -> Msg {
+    match r {
+        Ok(()) => ok,
+        Err((404 | 410, say)) => Msg::PostGone { id, say },
+        Err((_, say)) => Msg::Say(say),
+    }
+}
+
 /// the feed post under the cursor and its words, when it can be yours: a post this socket's login wrote,
-/// or one whose author this run does not know yet (the server says). anything else says why.
+/// a post whose key this machine holds, or one whose author this run does not know yet (the server says).
+/// anything else says why.
 fn own_post(app: &mut App) -> Option<(String, String)> {
     let on_feed = app
         .channels
@@ -50,6 +80,9 @@ fn own_post(app: &mut App) -> Option<(String, String)> {
         app.status = Some(tr("feedact.only_feed").into());
         return None;
     };
+    if ticket_of(app, &id).is_some() {
+        return Some((id, text));
+    }
     if me.is_some_and(|me| me != author) {
         app.status = Some(tr("feedact.not_yours").into());
         return None;
@@ -59,9 +92,13 @@ fn own_post(app: &mut App) -> Option<(String, String)> {
 
 /// is the line under the cursor your own post, as far as this run knows (the menu's edit and delete rows).
 pub(crate) fn is_mine(app: &App, m: &Message) -> bool {
-    !m.extra.author.is_empty()
-        && m.gone.is_none()
-        && app.special.my_id.as_deref() == Some(m.extra.author.as_str())
+    m.gone.is_none()
+        && (m
+            .id
+            .as_deref()
+            .is_some_and(|id| ticket_of(app, id).is_some())
+            || (!m.extra.author.is_empty()
+                && app.special.my_id.as_deref() == Some(m.extra.author.as_str())))
 }
 
 /// `E`: ask how long the post has left; the answer puts it in the box (see [`edit_open`]).
@@ -69,6 +106,14 @@ pub(crate) fn edit_key(app: &mut App) {
     let Some((id, text)) = own_post(app) else {
         return;
     };
+    // a post made with no login: its ten minutes count from the second it was made, here
+    if let Some(t) = ticket_of(app, &id) {
+        match t.left(crate::clock::now_secs()) {
+            Some(left) => edit_open(app, &id, &text, left),
+            None => app.status = Some(tr("feedact.edit_late").into()),
+        }
+        return;
+    }
     let Some(c) = talk::client(app) else {
         app.status = Some(tr("input.talk_no_login").into());
         return;
@@ -103,6 +148,17 @@ pub(crate) fn edit(app: &mut App, id: String, text: String) -> bool {
             &[("max", &fa::POST_MAX.to_string())],
         ));
         return false;
+    }
+    if let Some(t) = ticket_of(app, &id) {
+        let Some(door) = owner_door(app) else {
+            return false;
+        };
+        let tx = app.special.social_tx.clone();
+        std::thread::spawn(move || {
+            let r = door.edit_post(&t.id, &t.secret, &text);
+            let _ = tx.send(owner_answer(t.id, r, Msg::Say(tr("feedact.edited").into())));
+        });
+        return true;
     }
     let Some(c) = talk::client(app) else {
         app.status = Some(tr("input.talk_no_login").into());
@@ -241,6 +297,21 @@ pub(crate) fn delete_key(app: &mut App) -> bool {
         return true;
     }
     app.special.delete_ask = None;
+    if let Some(t) = ticket_of(app, &id) {
+        let Some(door) = owner_door(app) else {
+            return true;
+        };
+        let tx = app.special.social_tx.clone();
+        std::thread::spawn(move || {
+            let r = door.delete_post(&t.id, &t.secret);
+            let ok = Msg::PostGone {
+                id: t.id.clone(),
+                say: tr("feedact.deleted").into(),
+            };
+            let _ = tx.send(owner_answer(t.id, r, ok));
+        });
+        return true;
+    }
     let Some(c) = talk::client(app) else {
         app.status = Some(tr("input.talk_no_login").into());
         return true;
@@ -391,6 +462,150 @@ mod tests {
         );
         let rows = a.tab_pick.as_ref().expect("the menu").menu_ids();
         assert!(!rows.contains(&"edit") && !rows.contains(&"delete"));
+    }
+
+    fn key(n: u8) -> String {
+        format!("{:A<43}", n)
+    }
+
+    /// the cursor on a post this machine made with no login (its key is on the list, made `ago` seconds back).
+    fn on_a_device_post(f: &Arc<Fake>, ago: u64) -> App {
+        let mut a = on_a_post(f, true);
+        a.hs = None;
+        a.special.public = f.clone();
+        let at = crate::clock::now_secs().saturating_sub(ago);
+        assert!(a.special.post_tickets.keep("k3x9", &key(1), at));
+        a
+    }
+
+    fn headers(f: &Arc<Fake>) -> Vec<Vec<(String, String)>> {
+        f.headers.lock().unwrap().clone()
+    }
+
+    #[test]
+    fn a_post_made_with_no_login_keeps_its_key_and_says_only_this_machine_has_it() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"success": true, "message": {"base36_id": "zz9"}, "owner_ticket": key(7)}),
+        ))]);
+        let mut a = on_a_post(&f, true);
+        a.hs = None;
+        a.special.public = f.clone();
+        assert!(talk::post(&mut a, "gm", None));
+        assert_eq!(said(&mut a), tr("feedact.device_key"));
+        assert_eq!(a.special.post_tickets.get("zz9").unwrap().secret, key(7));
+        // a post that came back with no key (an account's) keeps nothing
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let mut a = on_a_post(&f, true);
+        a.hs = None;
+        a.special.public = f.clone();
+        assert!(talk::post(&mut a, "gm", None));
+        said(&mut a);
+        assert!(a.special.post_tickets.is_empty());
+    }
+
+    #[test]
+    fn capital_e_on_a_post_of_this_machine_fills_the_box_and_asks_nothing() {
+        let f = Fake::new(vec![]);
+        let mut a = on_a_device_post(&f, 60);
+        press(&mut a, 'E');
+        let said = a.status.clone().unwrap_or_default();
+        assert!(said.contains("8:5") || said.contains("9:0"), "{said}");
+        assert_eq!(a.line.text(), "/edit k3x9 a post");
+        assert!(seen(&f).is_empty());
+        // ten minutes on, the site would refuse: it is said here and nothing fills
+        let mut a = on_a_device_post(&f, 700);
+        press(&mut a, 'E');
+        assert_eq!(a.status.as_deref(), Some(tr("feedact.edit_late")));
+        assert_eq!(a.line.text(), "");
+    }
+
+    #[test]
+    fn slash_edit_of_this_machines_post_sends_the_key_and_no_login() {
+        let f = Fake::new(vec![
+            Ok((200, json!({"success": true}))),
+            Ok((
+                403,
+                json!({"error": "that post is not yours to edit from this device"}),
+            )),
+        ]);
+        let mut a = on_a_device_post(&f, 60);
+        assert!(edit(&mut a, "k3x9".into(), "fixed".into()));
+        assert_eq!(said(&mut a), tr("feedact.edited"));
+        assert!(edit(&mut a, "k3x9".into(), "again".into()));
+        assert_eq!(said(&mut a), tr("feedact.device_key"));
+        let s = f.seen.lock().unwrap();
+        assert_eq!(
+            (s[0].0.as_str(), s[0].1.as_str(), &s[0].2, &s[0].3),
+            (
+                "PATCH",
+                "https://heatsync.org/api/anon-posts/k3x9",
+                &None,
+                &Some(json!({"content": "fixed"}))
+            )
+        );
+        drop(s);
+        let h = headers(&f);
+        assert_eq!(h[0], [("X-Owner-Ticket".to_string(), key(1))]);
+        assert!(
+            a.special.post_tickets.get("k3x9").is_some(),
+            "a refusal keeps the key"
+        );
+    }
+
+    #[test]
+    fn d_twice_deletes_this_machines_post_and_the_key_goes_with_it() {
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let mut a = on_a_device_post(&f, 60);
+        press(&mut a, 'd');
+        assert_eq!(a.status.as_deref(), Some(tr("feedact.delete_ask")));
+        assert!(seen(&f).is_empty());
+        press(&mut a, 'd');
+        assert_eq!(said(&mut a), tr("feedact.deleted"));
+        assert_eq!(
+            f.seen.lock().unwrap()[0].1,
+            "https://heatsync.org/api/anon-posts/k3x9"
+        );
+        assert_eq!(headers(&f)[0][0].1, key(1));
+        assert!(a.special.post_tickets.is_empty());
+    }
+
+    #[test]
+    fn a_post_the_site_says_is_gone_drops_its_key() {
+        let f = Fake::new(vec![Ok((410, json!({"error": "message already deleted"})))]);
+        let mut a = on_a_device_post(&f, 60);
+        press(&mut a, 'd');
+        press(&mut a, 'd');
+        assert_eq!(said(&mut a), tr("feedact.post_gone"));
+        assert!(a.special.post_tickets.is_empty());
+    }
+
+    #[test]
+    fn a_post_with_no_key_here_is_not_yours_signed_out_and_nothing_is_sent() {
+        let f = Fake::new(vec![]);
+        let mut a = on_a_device_post(&f, 60);
+        a.special.post_tickets.drop_id("k3x9");
+        a.special.post_tickets.keep("other1", &key(2), 1);
+        press(&mut a, 'd');
+        press(&mut a, 'd');
+        press(&mut a, 'E');
+        assert!(seen(&f).is_empty());
+        assert!(!is_mine(&a, &a.channels[0].messages[0].clone()));
+    }
+
+    #[test]
+    fn the_line_menu_offers_edit_and_delete_on_this_machines_post_signed_out() {
+        let f = Fake::new(vec![]);
+        let mut a = on_a_device_post(&f, 60);
+        crate::input::handle_key(
+            &mut a,
+            crossterm::event::KeyEvent::new(
+                crossterm::event::KeyCode::Enter,
+                crossterm::event::KeyModifiers::NONE,
+            ),
+        );
+        let rows = a.tab_pick.as_ref().expect("the menu").menu_ids();
+        assert_eq!(rows[rows.len() - 2..], ["edit", "delete"]);
     }
 
     /// the cursor on one of your dm lines in the whispers tab: to bob (`group` = in group thread 9).

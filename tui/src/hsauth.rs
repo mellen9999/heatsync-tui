@@ -225,6 +225,23 @@ pub trait Transport: Send + Sync {
         bearer: Option<&str>,
         body: Option<&Value>,
     ) -> Result<(u16, Value), String>;
+
+    /// [`Transport::call`] with extra headers (the owner key of a post made with no account). a
+    /// transport that cannot send them says so, never sends the call without: a key left off would
+    /// read as someone else's post.
+    fn call_with_headers(
+        &self,
+        method: &str,
+        url: &str,
+        bearer: Option<&str>,
+        body: Option<&Value>,
+        headers: &[(&str, &str)],
+    ) -> Result<(u16, Value), String> {
+        if headers.is_empty() {
+            return self.call(method, url, bearer, body);
+        }
+        Err(tr("hsauth.err_offline").into())
+    }
 }
 
 pub struct UreqTransport;
@@ -239,6 +256,17 @@ impl Transport for UreqTransport {
     ) -> Result<(u16, Value), String> {
         Timed(Duration::from_secs(15)).call(method, url, bearer, body)
     }
+
+    fn call_with_headers(
+        &self,
+        method: &str,
+        url: &str,
+        bearer: Option<&str>,
+        body: Option<&Value>,
+        headers: &[(&str, &str)],
+    ) -> Result<(u16, Value), String> {
+        Timed(Duration::from_secs(15)).call_with_headers(method, url, bearer, body, headers)
+    }
 }
 
 /// the same calls with a wait of its own, for the ones that must never hold a send up.
@@ -251,6 +279,17 @@ impl Transport for Timed {
         url: &str,
         bearer: Option<&str>,
         body: Option<&Value>,
+    ) -> Result<(u16, Value), String> {
+        self.call_with_headers(method, url, bearer, body, &[])
+    }
+
+    fn call_with_headers(
+        &self,
+        method: &str,
+        url: &str,
+        bearer: Option<&str>,
+        body: Option<&Value>,
+        headers: &[(&str, &str)],
     ) -> Result<(u16, Value), String> {
         // no redirects: an api answer that bounces elsewhere is wrong, and the
         // token must never follow it to another host.
@@ -268,6 +307,9 @@ impl Transport for Timed {
             .header("Accept", "application/json");
         if let Some(t) = bearer {
             req = req.header("Authorization", &format!("Bearer {t}"));
+        }
+        for (k, v) in headers {
+            req = req.header(*k, *v);
         }
         let res = match body {
             Some(b) => req
@@ -1602,16 +1644,37 @@ pub(crate) mod testkit {
     pub(crate) struct Fake {
         pub(crate) replies: Mutex<Vec<Result<(u16, Value), String>>>,
         pub(crate) seen: Mutex<Vec<Seen>>,
+        /// the extra headers of each request, in step with `seen`.
+        pub(crate) headers: Mutex<Vec<Vec<(String, String)>>>,
     }
     impl Fake {
         pub(crate) fn new(r: Vec<Result<(u16, Value), String>>) -> Arc<Fake> {
             Arc::new(Fake {
                 replies: Mutex::new(r),
                 seen: Mutex::new(vec![]),
+                headers: Mutex::new(vec![]),
             })
         }
     }
     impl Transport for Fake {
+        fn call_with_headers(
+            &self,
+            m: &str,
+            u: &str,
+            b: Option<&str>,
+            body: Option<&Value>,
+            headers: &[(&str, &str)],
+        ) -> Result<(u16, Value), String> {
+            let r = self.call(m, u, b, body);
+            if let Some(last) = self.headers.lock().unwrap().last_mut() {
+                *last = headers
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect();
+            }
+            r
+        }
+
         fn call(
             &self,
             m: &str,
@@ -1625,6 +1688,7 @@ pub(crate) mod testkit {
                 b.map(str::to_string),
                 body.cloned(),
             ));
+            self.headers.lock().unwrap().push(Vec::new());
             self.replies.lock().unwrap().remove(0)
         }
     }

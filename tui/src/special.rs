@@ -92,6 +92,9 @@ pub(crate) struct State {
     pub(crate) follow_ids: std::collections::HashSet<String>,
     /// follows made with no login, kept on this machine until the account can take them.
     pub(crate) local_follows: heatsync_core::localfollows::Follows,
+    /// the keys to feed posts made with no login, kept on this machine (`postticket`): whoever holds one can
+    /// edit or delete that post.
+    pub(crate) post_tickets: heatsync_core::posttickets::Tickets,
     /// channels whose event lines are hidden with no login, kept on this machine (`localhide`).
     pub(crate) local_hidden: crate::localhide::Hidden,
     /// how this run talks to heatsync with no login (the lookup and the anonymous post).
@@ -159,6 +162,7 @@ impl State {
             followed: Vec::new(),
             follow_ids: Default::default(),
             local_follows: Default::default(),
+            post_tickets: Default::default(),
             local_hidden: Default::default(),
             public: std::sync::Arc::new(crate::hsauth::UreqTransport),
             follow_busy: Default::default(),

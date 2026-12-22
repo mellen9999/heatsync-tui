@@ -379,7 +379,8 @@ fn post_anon(app: &mut App, text: &str, reply: Option<String>) -> bool {
     let (text, tx) = (text.to_string(), app.special.social_tx.clone());
     std::thread::spawn(move || {
         let _ = tx.send(match anon.feed_post(&text, reply.as_deref(), refs) {
-            Ok(()) => Msg::Say(String::new()),
+            Ok(Some((id, secret))) => Msg::PostTicket { id, secret },
+            Ok(None) => Msg::Say(String::new()),
             Err(e) => Msg::Missing(e, text),
         });
     });
@@ -461,6 +462,14 @@ pub(crate) fn drain(app: &mut App) {
                 crate::localfollow::forget(app, &id);
                 app.special.followed.retain(|f| f.1 != id);
                 app.special.follow_ids.remove(&id);
+                app.status = Some(say);
+            }
+            Msg::PostTicket { id, secret } => {
+                crate::postticket::keep(app, &id, &secret);
+                app.status = Some(tr("feedact.device_key").into());
+            }
+            Msg::PostGone { id, say } => {
+                crate::postticket::forget(app, &id);
                 app.status = Some(say);
             }
             Msg::LocalFollow { id, name } => {

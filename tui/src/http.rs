@@ -562,6 +562,25 @@ pub fn feed_query(query: &str) -> Vec<heatsync_core::proto::SpecialLine> {
     rows
 }
 
+/// the feed posts with these ids (newest id first in, oldest row first out, as the tab reads); one the site
+/// no longer shows (deleted, held) is skipped, so the list is what is still up.
+pub fn feed_posts(ids: &[String]) -> Vec<heatsync_core::proto::SpecialLine> {
+    let mut rows: Vec<_> = ids
+        .iter()
+        .filter(|id| heatsync_core::posttickets::plain_id(id))
+        .filter_map(|id| {
+            agent()
+                .get(&format!("{BASE}/api/messages/{id}"))
+                .call()
+                .ok()
+                .and_then(|mut r| r.body_mut().read_json::<serde_json::Value>().ok())
+                .and_then(|v| heatsync_core::proto::feed_row(&v))
+        })
+        .collect();
+    rows.reverse();
+    rows
+}
+
 /// `/api/search?q=` — the feed posts that say `q` (the site's search › posts), at most `limit`, the
 /// best match last as the tab reads. a post with no `reply_to` is an op, as the feed's own rows say.
 pub fn post_search(q: &str, limit: usize) -> Option<Vec<heatsync_core::proto::SpecialLine>> {

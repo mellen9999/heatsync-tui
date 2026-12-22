@@ -147,6 +147,7 @@ mod platlogin;
 mod player;
 #[cfg(test)]
 mod postmarks_tests;
+mod postticket;
 mod prednet;
 mod predrow;
 #[cfg(test)]
@@ -696,6 +697,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     }
     if !mock_mode {
         app.special.local_follows = localfollow::load();
+        app.special.post_tickets = postticket::load();
         app.special.local_hidden = localhide::load();
         blocks::pull(&app);
         mutesync::pull(&app);

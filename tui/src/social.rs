@@ -68,6 +68,17 @@ pub(crate) enum Msg {
         id: String,
         name: String,
     },
+    /// a post made with no login: the site's key to it goes on this machine's list, and the person is told
+    /// that only this machine holds it.
+    PostTicket {
+        id: String,
+        secret: String,
+    },
+    /// a post of this machine's is gone (deleted, or the site says so): its key is dropped, then `say`.
+    PostGone {
+        id: String,
+        say: String,
+    },
     /// these local follows are on the account now (or never could be): off the device list.
     LocalMoved(Vec<String>),
     /// these locally hidden channels are hidden on the account now (or never could be): off the device list.

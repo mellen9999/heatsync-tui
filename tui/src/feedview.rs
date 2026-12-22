@@ -1,6 +1,7 @@
 //! the feed tab's views, the site's /feed sub-row: `/feed hot` (the most heat in a day), `/feed new` (every
 //! post as it comes, the default), `/feed following` (the people you follow: your account's list, or this
-//! machine's with no login), `/feed mine` (your own posts, the site's profile page), `/feed #tag` and
+//! machine's with no login), `/feed mine` (your own posts, the site's profile page; with no login, the posts this
+//! machine holds the key to, which it can still edit and delete), `/feed #tag` and
 //! `/feed search <words>` (the posts that say them, the site's search › posts) and `/feed @name` (the posts
 //! that @ that person, their profile's public mentions). a view other than new is a list read once: the live posts of
 //! the whole feed would not belong in it, so they wait until `/feed new`.
@@ -157,14 +158,23 @@ pub(crate) fn run(app: &mut App, word: &str) {
         app.status = Some(tr("feedview.no_follows").into());
         return;
     }
-    if v == View::Mine && account.is_none() {
-        app.status = Some(tr("input.talk_no_login").into());
+    // with no login mine is this machine's: the posts whose key it holds (their edit and delete work here)
+    let mine_here: Vec<String> = app
+        .special
+        .post_tickets
+        .ids()
+        .into_iter()
+        .take(ROWS)
+        .collect();
+    if v == View::Mine && account.is_none() && mine_here.is_empty() {
+        app.status = Some(tr("feedview.mine_none").into());
         return;
     }
     app.channels[i].clear_local();
     app.special.feed_view = v.clone();
     app.status = Some(trf("feedview.showing", &[("view", &name(&v))]));
     let tx = app.special.feed_tx();
+    let signed_in = account.is_some();
     std::thread::spawn(move || {
         let authors = match (&v, account) {
             (View::Mine, Some(c)) => c.me().ok().and_then(|m| my_id(&m)).into_iter().collect(),
@@ -177,6 +187,9 @@ pub(crate) fn run(app: &mut App, word: &str) {
         };
         let rows = match &v {
             View::Search(q) => crate::http::post_search(q, ROWS),
+            View::Mine if !signed_in => {
+                Some(crate::http::feed_posts(&mine_here)).filter(|r| !r.is_empty())
+            }
             _ => query(&v, &authors)
                 .map(|q| crate::http::feed_query(&q))
                 .filter(|r| !r.is_empty()),
@@ -315,6 +328,20 @@ mod tests {
         tx.send((View::Hot, None)).unwrap();
         crate::special::drain_backlog(&mut a);
         assert_eq!(a.status, None);
+    }
+
+    #[test]
+    fn mine_with_no_login_and_no_post_of_this_machine_says_so_and_asks_nothing() {
+        let mut a = crate::special::tests::app();
+        a.feed = Feed::Live {
+            rx: std::sync::mpsc::channel().1,
+            start: std::time::Instant::now(),
+            connected: true,
+        };
+        a.hs = None;
+        run(&mut a, "mine");
+        assert_eq!(a.status.as_deref(), Some(tr("feedview.mine_none")));
+        assert!(live(&a), "the view did not change: nothing was asked");
     }
 
     #[test]
