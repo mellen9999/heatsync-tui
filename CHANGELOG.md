@@ -2,6 +2,25 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.17 - 2026-12-22
+
+### chat
+
+- a post made with no login can be edited and deleted from the machine that made it. its owner key is kept in `~/.config/heatsync/post-tickets` (owner only), `e` and `d` work on it, the line menu offers them with no login, `/feed mine` lists this machine's posts, and the status line says only this machine can
+- a hype train's level and percent re-word its one line in place, and a twitch shoutout is an olive line (a hype switch and a raids switch turn them off)
+- a whisper or dm that comes in is a cyan row in the chat on screen, always, never a desktop notification. the bell and the title count stay. a copy of one has its link white and underlined
+- tab completion puts your pinned emotes first, like the picker and the site
+- a block, a ping rule or a name change from another device reaches the terminal live, not at the next reconnect
+
+### login
+
+- mod tools work with only the device twitch or kick login: the first mod action asks for the mod permission (`login twitch mod` or `login kick mod`), then bans, timeouts, unbans, deletes and `/nuke` go straight to the platform. with no login at all a mod command says how to log in
+- `heatsync-tui import follows` reads who you follow on twitch with the device login. it asks only then, for one extra permission, a no leaves it as it was, and nothing is kept on heatsync
+
+### report
+
+- report a feed post or a person with no login too, every reason, queue only
+
 ## 0.20.16 - 2026-12-21
 
 ### chat
