@@ -1,6 +1,6 @@
 //! the emote law — the one answer to "which emote is this word".
 //!
-//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 8). the contract is
+//! a port of the site's `shared/emote-law.ts` (LAW_VERSION 9). the contract is
 //! `core/tests/emote-law.vectors.json`, vendored byte for byte from the site;
 //! `core/tests/emote_law_vectors.rs` runs every case against this file.
 //!
@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use crate::mark::same_picture;
 use crate::seasons::{is_season_twin, is_seasonal, Season};
 
-pub const LAW_VERSION: u32 = 8;
+pub const LAW_VERSION: u32 = 9;
 
 /// what the law needs to know about one emote. the picture is `provider:id`.
 pub trait Pic {
@@ -53,6 +53,13 @@ pub trait Pic {
     }
     /// the season a 7tv uploader tagged it with; none = untagged (the name rule still applies)
     fn season(&self) -> Option<Season> {
+        None
+    }
+    /// the picture's own name, set only on a device entry that carries a private alias: `name` is
+    /// the alias, this is the name the picture had where it was saved. a word that sends such an
+    /// entry ships as this name (the alias never reaches the line, nor the ticket gate). none on
+    /// room, global and account entries.
+    fn real(&self) -> Option<&str> {
         None
     }
 }
@@ -612,13 +619,77 @@ fn platform_marks<E: Pic>(emote: &E, from: SendFrom, room: Option<&Room<E>>) -> 
 /// show there), this draft's pick, kick's own emote, your 7tv personal emote,
 /// the room's, yours, a global.
 pub fn send_word<'a, E: Pic>(word: &str, ctx: &SendCtx<'a, E>) -> Option<SendHit<'a, E>> {
-    resolve(word, ctx, true)
+    resolve(word, ctx, &Extra::none(), true)
+}
+
+/// what `rewrite` adds to a send ctx for one line: the names it shipped are this line's picks
+/// (they beat the draft's own picks of the same name), the words whose rewrite it refused are text
+struct Extra<'a, E> {
+    picks: HashMap<String, &'a E>,
+    plain: HashSet<String>,
+}
+impl<E> Extra<'_, E> {
+    fn none() -> Self {
+        Extra {
+            picks: HashMap::new(),
+            plain: HashSet::new(),
+        }
+    }
+}
+
+/// the draft's picks and the line's rewritten ones, as one index: the rewritten name wins
+fn pick_x<'a, E>(
+    ctx: &SendCtx<'a, E>,
+    extra: &Extra<'a, E>,
+    word: &str,
+    fold: bool,
+) -> Option<&'a E> {
+    if extra.picks.is_empty() {
+        return pick(ctx.picks, word, fold);
+    }
+    if !fold {
+        return extra
+            .picks
+            .get(word)
+            .copied()
+            .or_else(|| ctx.picks.and_then(|p| p.get(word)));
+    }
+    let l = word.to_lowercase();
+    let mut best: Option<(String, &'a E)> = None;
+    let mut see = |k: &str, e: &'a E| {
+        if k.to_lowercase() == l
+            && best
+                .as_ref()
+                .is_none_or(|(b, _)| cmp_cp(k, b) == Ordering::Less)
+        {
+            best = Some((k.to_string(), e));
+        }
+    };
+    if let Some(p) = ctx.picks {
+        for (k, e) in p {
+            if !extra.picks.contains_key(k) {
+                see(k, e);
+            }
+        }
+    }
+    for (k, e) in &extra.picks {
+        see(k, e);
+    }
+    best.map(|(_, e)| e)
 }
 
 /// a platform's own emote: only the platform can show it, and only to someone it lets use it
 const PLATFORM_PROVIDERS: [&str; 3] = ["twitch", "kick", "youtube"];
 
-fn resolve<'a, E: Pic>(word: &str, ctx: &SendCtx<'a, E>, native: bool) -> Option<SendHit<'a, E>> {
+fn resolve<'a, E: Pic>(
+    word: &str,
+    ctx: &SendCtx<'a, E>,
+    extra: &Extra<'a, E>,
+    native: bool,
+) -> Option<SendHit<'a, E>> {
+    if extra.plain.contains(word) {
+        return None;
+    }
     let room = ctx.room;
     let auto = room.is_some_and(|r| r.platform != Platform::Kick);
     let ((emote, from), stripped, base) = passes(word, ctx.fold, |w, f, stripped| {
@@ -634,7 +705,7 @@ fn resolve<'a, E: Pic>(word: &str, ctx: &SendCtx<'a, E>, native: bool) -> Option
         }
         // a platform's emote you cannot use is no pick, whatever put it in the draft (a click on someone else's
         // twitch emote): the platform sends that word as text, and so does your own line
-        let held = pick(ctx.picks, w, f).filter(|e| {
+        let held = pick_x(ctx, extra, w, f).filter(|e| {
             !PLATFORM_PROVIDERS.contains(&e.provider())
                 || nat.is_some_and(|n| crate::mark::same_picture(*e, n))
         });
@@ -674,8 +745,16 @@ pub struct Shipped<'a, E> {
     /// platform and each is its own room (kick's emote tokens differ by room), so a send to two kick channels
     /// builds two texts; `wire[platform]` is the first of them
     pub leg_wire: BTreeMap<String, String>,
-    /// what the composer shows; equal to what your own row draws
+    /// what the composer shows; equal to what your own row draws. offsets and words are the TYPED text's:
+    /// a chip is the word as the box holds it
     pub chips: Vec<Drawn<'a, E>>,
+    /// the text that ships: the typed text with every device alias rewritten to its picture's own name
+    /// (its overlay `0` kept). equal to the typed text when nothing was rewritten. `refs`, `tokens`, `wire`
+    /// and `leg_wire` describe this text
+    pub sent: String,
+    /// the distinct names the sender TYPED (overlay `0` off), in line order, of every emote the line shipped
+    /// as a ref. usage counts from this, never from `refs`. a platform-marked emote ships no ref
+    pub used: Vec<String>,
 }
 
 /// replace every run of non-space with `f(run)`, keeping the spaces as they were
@@ -703,15 +782,20 @@ fn map_words(text: &str, mut f: impl FnMut(&str) -> String) -> String {
 /// with them goes out as plain words. on a leg that is not the line's own room,
 /// a word the line already answered stays a bare word — its ref carries the one
 /// meaning — and only a word that meant nothing there can be kick's.
-fn kick_wire<E: Pic>(text: &str, leg: &Room<E>, ctx: &SendCtx<E>) -> String {
+fn kick_wire<'a, E: Pic>(
+    text: &str,
+    leg: &Room<E>,
+    ctx: &SendCtx<'a, E>,
+    extra: &Extra<'a, E>,
+) -> String {
     let mut leg_ctx = ctx.clone();
     leg_ctx.room = Some(leg);
     let side = !ctx.room.is_some_and(|r| std::ptr::eq(r, leg));
     let out = map_words(text, |w| {
-        if side && resolve(w, ctx, true).is_some() {
+        if side && resolve(w, ctx, extra, true).is_some() {
             return w.to_string();
         }
-        match resolve(w, &leg_ctx, true) {
+        match resolve(w, &leg_ctx, extra, true) {
             Some(h) if platform_marks(h.emote, h.from, Some(leg)) && !h.overlay => {
                 format!("[emote:{}:{}]", h.emote.id(), h.emote.name())
             }
@@ -742,9 +826,10 @@ fn chips_of<'a, E: Pic>(
     read_line(text, tokens, &rc)
 }
 
-fn wire_of<E: Pic>(
+fn wire_of<'a, E: Pic>(
     text: &str,
-    ctx: &SendCtx<E>,
+    ctx: &SendCtx<'a, E>,
+    extra: &Extra<'a, E>,
 ) -> (BTreeMap<Platform, String>, BTreeMap<String, String>) {
     let mut wire = BTreeMap::new();
     let mut leg_wire = BTreeMap::new();
@@ -755,7 +840,7 @@ fn wire_of<E: Pic>(
     };
     for leg in legs {
         let out = if leg.platform == Platform::Kick {
-            kick_wire(text, leg, ctx)
+            kick_wire(text, leg, ctx, extra)
         } else {
             text.to_string()
         };
@@ -767,18 +852,301 @@ fn wire_of<E: Pic>(
     (wire, leg_wire)
 }
 
-/// one draft in, everything the send needs out. the chip, the shipped ref and your own row are this one answer.
-pub fn send_line<'a, E: Pic>(text: &str, ctx: &SendCtx<'a, E>) -> Shipped<'a, E> {
-    let (wire, leg_wire) = wire_of(text, ctx);
+// ── device aliases ───────────────────────────────────────────────────────────
+// a device entry may carry a private alias: `name` is yours, `real` is the name its picture has where
+// it was saved. the alias is for your hands only. the line ships the picture's own name, so every ref a
+// ticket ever sees is filed under a name the picture really carries and other apps and people read a
+// real name.
+
+/// one word of the typed text and the word that ships in its place (char offsets)
+struct Slot {
+    typed: String,
+    start: usize,
+    end: usize,
+    /// where the shipped word stands in the shipped text
+    sent_start: usize,
+    /// the name the sender typed, overlay `0` off: what usage counts. set for a rewritten word only
+    name: Option<String>,
+}
+
+struct Rewrite<'a, E> {
+    sent: String,
+    extra: Extra<'a, E>,
+    /// one per word, in order; none when no word of the line is a device alias
+    slots: Option<Vec<Slot>>,
+}
+
+/// the name a device entry ships under, when it has an alias: `real`, one word, not its own name
+fn alias_of<E: Pic>(e: &E) -> Option<String> {
+    let r = e.real()?;
+    (!r.is_empty() && r != e.name() && !r.chars().any(is_space)).then(|| r.to_string())
+}
+
+/// the word minus one trailing 0 (the overlay reading), when it has one
+fn strip0(w: &str) -> Option<&str> {
+    (w.chars().count() > 1 && w.ends_with('0')).then(|| &w[..w.len() - 1])
+}
+
+/// refs plus the words that must read as text, filed as taken down
+fn with_text<'a, E>(
+    refs: &HashMap<String, Ref<'a, E>>,
+    plain: &HashSet<String>,
+) -> HashMap<String, Ref<'a, E>> {
+    let mut out = refs.clone();
+    for w in plain {
+        out.entry(w.clone()).or_insert(Ref::Gone);
+    }
+    out
+}
+
+struct Alias<'a, E> {
+    real: String,
+    emote: &'a E,
+    name: String,
+    ship: String,
+}
+
+/// what a word of the line means to the rewrite: the key it is filed under and the picture (none = taken down)
+struct Meant<'a, E> {
+    key: String,
+    emote: Option<&'a E>,
+}
+
+/// the typed text becomes the shipped text. words are taken left to right and one rule decides each alias:
+/// a word that sends an entry with a private `real` ships as `real` (its typed overlay `0` kept), and that
+/// name is this line's pick of that picture. it is refused, and the word ships as typed, as text, with no
+/// ref and no chip, when the line would then read one name two ways: the real name is already a word of
+/// the line that means another picture (or means nothing: a ref under it would turn that text into a
+/// picture), or a later typed word does, or another alias of the line already claimed the name for another
+/// picture. one line carries one ref per name, so refusing is the only safe answer. `held` is an edit's
+/// stored refs: a word of the line they cover means what they say.
+fn rewrite<'a, E: Pic>(
+    text: &str,
+    ctx: &SendCtx<'a, E>,
+    held: Option<&HashMap<String, Ref<'a, E>>>,
+) -> Rewrite<'a, E> {
+    let chars: Vec<char> = text.chars().collect();
+    let spans = word_spans(&chars, 0, chars.len());
+    let words: Vec<(String, usize, usize)> = spans
+        .iter()
+        .map(|&(s, e)| (chars[s..e].iter().collect(), s, e))
+        .collect();
+    let mut distinct: Vec<&str> = Vec::new();
+    for (w, _, _) in &words {
+        if !distinct.contains(&w.as_str()) {
+            distinct.push(w);
+        }
+    }
+    let held_key = |w: &str| -> Option<String> {
+        let h = held?;
+        if h.contains_key(w) {
+            return Some(w.to_string());
+        }
+        strip0(w)
+            .filter(|b| h.contains_key(*b))
+            .map(|b| b.to_string())
+    };
+    let none = Extra::none();
+    let mut cand: HashMap<&str, Alias<'a, E>> = HashMap::new();
+    let mut meant: HashMap<&str, Option<Meant<'a, E>>> = HashMap::new();
+    for &w in &distinct {
+        if let Some(hk) = held_key(w) {
+            let r = held.expect("a held key came from held")[&hk];
+            meant.insert(
+                w,
+                Some(Meant {
+                    key: hk,
+                    emote: match r {
+                        Ref::Pic(e) => Some(e),
+                        Ref::Gone => None,
+                    },
+                }),
+            );
+            continue;
+        }
+        let hit = resolve(w, ctx, &none, true);
+        meant.insert(
+            w,
+            hit.as_ref().map(|h| Meant {
+                key: h.key.clone(),
+                emote: Some(h.emote),
+            }),
+        );
+        if let Some(h) = hit {
+            if let Some(real) = alias_of(h.emote) {
+                let ship = if h.key != w {
+                    format!("{real}0")
+                } else {
+                    real.clone()
+                };
+                cand.insert(
+                    w,
+                    Alias {
+                        real,
+                        emote: h.emote,
+                        name: h.key,
+                        ship,
+                    },
+                );
+            }
+        }
+    }
+    if cand.is_empty() {
+        return Rewrite {
+            sent: text.to_string(),
+            extra: Extra::none(),
+            slots: None,
+        };
+    }
+
+    let norm = |s: &str| {
+        if ctx.fold {
+            s.to_lowercase()
+        } else {
+            s.to_string()
+        }
+    };
+    let mut refused: HashSet<String> = HashSet::new();
+    let mut accepted: Vec<(String, String, &'a E)> = Vec::new(); // (normed real, real, emote), in order
+    'settle: loop {
+        accepted.clear();
+        for &w in &distinct {
+            let Some(c) = cand.get(w) else { continue };
+            if refused.contains(w) {
+                continue;
+            }
+            let k = norm(&c.real);
+            let taken: Option<&'a E> = accepted.iter().find(|a| a.0 == k).map(|a| a.2);
+            let mut clash = taken.is_some_and(|t| !same_picture(t, c.emote));
+            for &o in &distinct {
+                if clash {
+                    break;
+                }
+                // an alias that is taken ships its own name, so it is judged by that name; one that was refused ships as text
+                if o == w || (cand.contains_key(o) && !refused.contains(o)) {
+                    continue;
+                }
+                let m = if refused.contains(o) {
+                    None
+                } else {
+                    meant.get(o).and_then(|m| m.as_ref())
+                };
+                clash = match m {
+                    Some(m) => {
+                        norm(&m.key) == k && !m.emote.is_some_and(|e| same_picture(e, c.emote))
+                    }
+                    None => norm(o) == k || strip0(o).is_some_and(|b| norm(b) == k),
+                };
+            }
+            if !clash {
+                // and the word that ships must read as the picture: a room's own `KEKW0` would not
+                let mut picks: HashMap<String, &'a E> = HashMap::new();
+                for a in &accepted {
+                    picks.insert(a.1.clone(), a.2);
+                }
+                picks.insert(c.real.clone(), taken.unwrap_or(c.emote));
+                let x = Extra {
+                    picks,
+                    plain: refused.clone(),
+                };
+                clash = match resolve(&c.ship, ctx, &x, true) {
+                    None => true,
+                    Some(v) => v.from != SendFrom::Native && !same_picture(v.emote, c.emote),
+                };
+            }
+            if clash {
+                refused.insert(w.to_string());
+                continue 'settle;
+            }
+            if taken.is_none() {
+                accepted.push((k, c.real.clone(), c.emote));
+            }
+        }
+        break;
+    }
+
+    // one name, one picture: of two aliases for one picture the first typed is the pick
+    let picks: HashMap<String, &'a E> = accepted.iter().map(|a| (a.1.clone(), a.2)).collect();
+    let mut slots = Vec::with_capacity(words.len());
+    let mut sent = String::new();
+    let mut sent_len = 0usize;
+    let mut at = 0usize;
+    for (w, start, end) in &words {
+        let gap: String = chars[at..*start].iter().collect();
+        sent.push_str(&gap);
+        sent_len += start - at;
+        let c = cand.get(w.as_str());
+        let on = c.is_some() && !refused.contains(w);
+        slots.push(Slot {
+            typed: w.clone(),
+            start: *start,
+            end: *end,
+            sent_start: sent_len,
+            name: if on { c.map(|c| c.name.clone()) } else { None },
+        });
+        let put = match c {
+            Some(c) if on => c.ship.as_str(),
+            _ => w.as_str(),
+        };
+        sent.push_str(put);
+        sent_len += put.chars().count();
+        at = *end;
+    }
+    let tail: String = chars[at..].iter().collect();
+    sent.push_str(&tail);
+    Rewrite {
+        sent,
+        extra: Extra {
+            picks,
+            plain: refused,
+        },
+        slots: Some(slots),
+    }
+}
+
+/// the chips in the typed text: the word as the box holds it, where it stands there; a refused word is text and has none
+fn typed_chips<'a, E>(drawn: Vec<Drawn<'a, E>>, rw: &Rewrite<'a, E>) -> Vec<Drawn<'a, E>> {
+    let Some(slots) = &rw.slots else { return drawn };
+    let at: HashMap<usize, &Slot> = slots.iter().map(|s| (s.sent_start, s)).collect();
+    let mut out = Vec::with_capacity(drawn.len());
+    for mut d in drawn {
+        if d.emote.is_none() && rw.extra.plain.contains(&d.word) {
+            continue;
+        }
+        if let Some(s) = at.get(&d.start) {
+            d.start = s.start;
+            d.end = s.end;
+            d.word = s.typed.clone();
+        }
+        out.push(d);
+    }
+    out
+}
+
+struct Built<'a, E> {
+    out: Shipped<'a, E>,
+    rw: Rewrite<'a, E>,
+    used_at: Vec<(String, String)>,
+}
+
+fn build<'a, E: Pic>(
+    typed: &str,
+    ctx: &SendCtx<'a, E>,
+    held: Option<&HashMap<String, Ref<'a, E>>>,
+) -> Built<'a, E> {
+    let rw = rewrite(typed, ctx, held);
+    let text = rw.sent.clone();
+    let (wire, leg_wire) = wire_of(&text, ctx, &rw.extra);
     // kick got plain words (nothing of its own in the line, or it would not fit): nothing is marked there, so nothing is kick's to answer
     let marked = !(ctx.room.is_some_and(|r| r.platform == Platform::Kick)
-        && wire.get(&Platform::Kick).is_some_and(|w| w == text));
+        && wire.get(&Platform::Kick).is_some_and(|w| *w == text));
     let mut refs: HashMap<String, Ref<E>> = HashMap::new();
     let mut tokens = Vec::new();
+    let mut used_at: Vec<(String, String)> = Vec::new();
     let chars: Vec<char> = text.chars().collect();
-    for (s, e) in word_spans(&chars, 0, chars.len()) {
+    for (i, (s, e)) in word_spans(&chars, 0, chars.len()).into_iter().enumerate() {
         let w: String = chars[s..e].iter().collect();
-        let Some(hit) = resolve(&w, ctx, marked) else {
+        let Some(hit) = resolve(&w, ctx, &rw.extra, marked) else {
             continue;
         };
         if marked && platform_marks(hit.emote, hit.from, ctx.room) && !hit.overlay {
@@ -788,17 +1156,49 @@ pub fn send_line<'a, E: Pic>(text: &str, ctx: &SendCtx<'a, E>) -> Shipped<'a, E>
                 emote: hit.emote,
             });
         } else {
+            let name = rw
+                .slots
+                .as_ref()
+                .and_then(|sl| sl.get(i))
+                .and_then(|sl| sl.name.clone())
+                .unwrap_or_else(|| hit.key.clone());
             refs.entry(hit.key).or_insert(Ref::Pic(hit.emote));
+            used_at.push((w, name));
         }
     }
-    let chips = chips_of(text, &tokens, &refs, ctx);
-    Shipped {
-        refs,
-        tokens,
-        wire,
-        leg_wire,
-        chips,
+    let chips = typed_chips(
+        chips_of(&text, &tokens, &with_text(&refs, &rw.extra.plain), ctx),
+        &rw,
+    );
+    let used = distinct_names(used_at.iter().map(|u| u.1.as_str()));
+    Built {
+        out: Shipped {
+            refs,
+            tokens,
+            wire,
+            leg_wire,
+            chips,
+            sent: text,
+            used,
+        },
+        rw,
+        used_at,
     }
+}
+
+fn distinct_names<'x>(names: impl Iterator<Item = &'x str>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for n in names {
+        if !out.iter().any(|o| o == n) {
+            out.push(n.to_string());
+        }
+    }
+    out
+}
+
+/// one draft in, everything the send needs out. the chip, the shipped ref and your own row are this one answer.
+pub fn send_line<'a, E: Pic>(text: &str, ctx: &SendCtx<'a, E>) -> Shipped<'a, E> {
+    build(text, ctx, None).out
 }
 
 /// an edit keeps the picture of every word still in the text — stored refs
@@ -809,28 +1209,27 @@ pub fn edit_line<'a, E: Pic>(
     text: &str,
     ctx: &SendCtx<'a, E>,
 ) -> Shipped<'a, E> {
-    let fresh = send_line(text, ctx);
-    let Some(stored) = stored else { return fresh };
+    let b = build(text, ctx, stored);
+    let Some(stored) = stored else { return b.out };
+    let fresh = b.out;
+    // the stored refs are filed under the words that were sent, so the edit reads the shipped text
+    let sent = fresh.sent.clone();
     let mut refs: HashMap<String, Ref<E>> = HashMap::new();
     let mut kept: HashSet<String> = HashSet::new();
-    let chars: Vec<char> = text.chars().collect();
+    let chars: Vec<char> = sent.chars().collect();
+    let has_picks = ctx.picks.is_some_and(|p| !p.is_empty()) || !b.rw.extra.picks.is_empty();
     for (s, e) in word_spans(&chars, 0, chars.len()) {
         let w: String = chars[s..e].iter().collect();
         // a pick made in this edit answers its word however the word reaches it (`name0`, the case setting)
-        if ctx.picks.is_some_and(|p| !p.is_empty())
-            && resolve(&w, ctx, true).is_some_and(|h| h.from == SendFrom::Pick)
+        if has_picks
+            && resolve(&w, ctx, &b.rw.extra, true).is_some_and(|h| h.from == SendFrom::Pick)
         {
             continue;
         }
-        let base = if w.chars().count() > 1 && w.ends_with('0') {
-            Some(&w[..w.len() - 1])
-        } else {
-            None
-        };
         let k = if stored.contains_key(&w) {
             Some(w.as_str())
         } else {
-            base.filter(|b| stored.contains_key(*b))
+            strip0(&w).filter(|b| stored.contains_key(*b))
         };
         if let Some(k) = k {
             refs.insert(k.to_string(), stored[k]);
@@ -846,13 +1245,24 @@ pub fn edit_line<'a, E: Pic>(
         .filter(|t| !kept.contains(&chars[t.start..t.end].iter().collect::<String>()))
         .copied()
         .collect();
-    let chips = chips_of(text, &tokens, &refs, ctx);
+    let chips = typed_chips(
+        chips_of(&sent, &tokens, &with_text(&refs, &b.rw.extra.plain), ctx),
+        &b.rw,
+    );
+    let used = distinct_names(
+        b.used_at
+            .iter()
+            .filter(|u| !kept.contains(&u.0))
+            .map(|u| u.1.as_str()),
+    );
     Shipped {
         refs,
         tokens,
         wire: fresh.wire,
         leg_wire: fresh.leg_wire,
         chips,
+        sent,
+        used,
     }
 }
 

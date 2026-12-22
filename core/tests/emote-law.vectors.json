@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "about": "the emote law as data. every client runs every case against its own code. offsets ('cp') count characters (code points), end exclusive. every list in a world is shuffled by the runner: an answer may never depend on load order. a runner that meets a kind or a field it does not know must fail, never skip.",
   "emotes": {
     "s_pepe": { "p": "7tv", "id": "s1", "name": "Pepe" },
@@ -100,7 +100,15 @@
     "hug_room_wave": { "p": "hs", "id": "hw1", "name": "WaveUp", "hash": "h-hw" },
     "hug_mine_wave": { "p": "hs", "id": "hw2", "name": "WaveUp", "hash": "h-hw" },
     "emoji_smiley_cat": { "p": "emoji", "id": "1f63a", "name": "smiley_cat" },
-    "emoji_cat_caps": { "p": "emoji", "id": "1f431-caps", "name": "Cat" }
+    "emoji_cat_caps": { "p": "emoji", "id": "1f431-caps", "name": "Cat" },
+    "dev_kekw": { "p": "7tv", "id": "dv1", "name": "kek", "real": "KEKW" },
+    "dev_kok": { "p": "7tv", "id": "dv2", "name": "kok", "real": "KEKW" },
+    "dev_kekw_b": { "p": "hs", "id": "dv1b", "name": "kek2", "real": "KEKW", "pic": "7tv:dv1" },
+    "dev_peped": { "p": "7tv", "id": "dv3", "name": "Peped", "real": "Peped" },
+    "dev_halo": { "p": "7tv", "id": "dv5", "name": "halo", "real": "HaloSpin", "zw": true },
+    "dev_tw_kappa": { "p": "twitch", "id": "dv9", "name": "Kappa" },
+    "dev_room_kek": { "p": "7tv", "id": "dr1", "name": "kek" },
+    "dev_room_kekw": { "p": "7tv", "id": "dr2", "name": "KEKW" }
   },
   "worlds": {
     "main": {
@@ -140,6 +148,21 @@
         "huggy": { "inventory": ["hug_mine_hugg", "hug_mine_homie", "hug_mine_wave"] },
         "huggy_other": { "inventory": ["hug_mine_hugg", "hug_mine_other"] },
         "nobody": {}
+      }
+    },
+    "device": {
+      "rooms": {
+        "twitch:d": {},
+        "twitch:rk": { "third": ["dev_room_kek"] },
+        "twitch:rw": { "third": ["dev_room_kekw"] },
+        "kick:d": {}
+      },
+      "globals": [],
+      "people": {
+        "me": { "inventory": ["dev_kekw", "dev_peped", "dev_halo"] },
+        "twokeys": { "inventory": ["dev_kekw", "dev_kok"] },
+        "twoalias": { "inventory": ["dev_kekw", "dev_kekw_b"] },
+        "withkappa": { "inventory": ["dev_kekw"], "native": { "twitch": ["dev_tw_kappa"] } }
       }
     }
   },
@@ -575,6 +598,105 @@
         { "room": "twitch:a", "text": "SCATTER CopyCat",
           "expect": { "from": { "SCATTER": "room", "CopyCat": "room" }, "refs": { "SCATTER": "a_scatter", "CopyCat": "a_copycat" }, "tokens": [], "wire": { "twitch": "SCATTER CopyCat" },
             "chips": [{ "word": "SCATTER", "emote": "a_scatter", "overlay": false }, { "word": "CopyCat", "emote": "a_copycat", "overlay": false }] } }
+      ] },
+    { "kind": "session", "name": "device alias: the line ships the picture's own name, the box keeps the word you typed",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": "twitch:d", "text": "kek hi",
+          "expect": { "from": {"kek": "own"}, "sent": "KEKW hi", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {"twitch": "KEKW hi"}, "chipCp": [[0, 3]], "chips": [{ "word": "kek", "emote": "dev_kekw", "overlay": false }], "used": ["kek"] } }
+      ] },
+    { "kind": "session", "name": "device entry with no alias (its name is its real name): nothing is rewritten",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": "twitch:d", "text": "Peped",
+          "expect": { "sent": "Peped", "refs": {"Peped": "dev_peped"}, "tokens": [], "wire": {"twitch": "Peped"}, "chipCp": [[0, 5]], "chips": [{ "word": "Peped", "emote": "dev_peped", "overlay": false }], "used": ["Peped"] } }
+      ] },
+    { "kind": "session", "name": "device alias: the room's own word of that name still wins (law v2), so nothing is rewritten",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": "twitch:rk", "text": "kek",
+          "expect": { "from": {"kek": "room"}, "sent": "kek", "refs": {"kek": "dev_room_kek"}, "tokens": [], "wire": {"twitch": "kek"}, "chipCp": [[0, 3]], "chips": [{ "word": "kek", "emote": "dev_room_kek", "overlay": false }], "used": ["kek"] } }
+      ] },
+    { "kind": "session", "name": "device alias: a pick of the entry ships the real name too",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": "twitch:d", "picks": { "kek": "dev_kekw" }, "text": "kek",
+          "expect": { "from": {"kek": "pick"}, "sent": "KEKW", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {"twitch": "KEKW"}, "chipCp": [[0, 3]], "chips": [{ "word": "kek", "emote": "dev_kekw", "overlay": false }], "used": ["kek"] } }
+      ] },
+    { "kind": "session", "name": "device alias: an overlay keeps its 0 on the real name; a zero-width entry ships the real name with none added",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": "twitch:d", "text": "Peped kek0",
+          "expect": { "sent": "Peped KEKW0", "refs": {"KEKW": "dev_kekw", "Peped": "dev_peped"}, "tokens": [], "wire": {"twitch": "Peped KEKW0"}, "chipCp": [[0, 5], [6, 10]], "chips": [{ "word": "Peped", "emote": "dev_peped", "overlay": false }, { "word": "kek0", "emote": "dev_kekw", "overlay": true }], "used": ["Peped", "kek"] } },
+        { "room": "twitch:d", "text": "Peped halo",
+          "expect": { "sent": "Peped HaloSpin", "refs": {"HaloSpin": "dev_halo", "Peped": "dev_peped"}, "tokens": [], "wire": {"twitch": "Peped HaloSpin"}, "chipCp": [[0, 5], [6, 10]], "chips": [{ "word": "Peped", "emote": "dev_peped", "overlay": false }, { "word": "halo", "emote": "dev_halo", "overlay": true }], "used": ["Peped", "halo"] } },
+        { "room": "twitch:d", "text": "kek0",
+          "expect": { "sent": "KEKW0", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {"twitch": "KEKW0"}, "chipCp": [[0, 4]], "chips": [{ "word": "kek0", "emote": "dev_kekw", "overlay": false }], "used": ["kek"] } }
+      ] },
+    { "kind": "session", "name": "device alias: with no room (dm, post) the sent text is the answer, there is no wire",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": null, "text": "kek",
+          "expect": { "sent": "KEKW", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {}, "chipCp": [[0, 3]], "chips": [{ "word": "kek", "emote": "dev_kekw", "overlay": false }], "used": ["kek"] } }
+      ] },
+    { "kind": "session", "name": "device alias: the real name is a word the room means another picture by, so the alias is refused and ships as text, whichever word comes first",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": "twitch:rw", "text": "KEKW kek",
+          "expect": { "sent": "KEKW kek", "refs": {"KEKW": "dev_room_kekw"}, "tokens": [], "wire": {"twitch": "KEKW kek"}, "chipCp": [[0, 4]], "chips": [{ "word": "KEKW", "emote": "dev_room_kekw", "overlay": false }], "used": ["KEKW"] } },
+        { "room": "twitch:rw", "text": "kek KEKW",
+          "expect": { "sent": "kek KEKW", "refs": {"KEKW": "dev_room_kekw"}, "tokens": [], "wire": {"twitch": "kek KEKW"}, "chipCp": [[4, 8]], "chips": [{ "word": "KEKW", "emote": "dev_room_kekw", "overlay": false }], "used": ["KEKW"] } }
+      ] },
+    { "kind": "session", "name": "device alias: the real name typed as a plain word that means nothing is a clash too (a ref under it would turn that text into a picture)",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": "twitch:d", "text": "kek KEKW",
+          "expect": { "sent": "kek KEKW", "refs": {}, "tokens": [], "wire": {"twitch": "kek KEKW"}, "chipCp": [], "chips": [], "used": [] } }
+      ] },
+    { "kind": "session", "name": "device alias: two pictures with one real name, the first typed takes it and the other ships as text",
+      "world": "device", "who": "twokeys",
+      "steps": [
+        { "room": "twitch:d", "text": "kek kok",
+          "expect": { "sent": "KEKW kok", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {"twitch": "KEKW kok"}, "chipCp": [[0, 3]], "chips": [{ "word": "kek", "emote": "dev_kekw", "overlay": false }], "used": ["kek"] } },
+        { "room": "twitch:d", "text": "kok kek",
+          "expect": { "sent": "KEKW kek", "refs": {"KEKW": "dev_kok"}, "tokens": [], "wire": {"twitch": "KEKW kek"}, "chipCp": [[0, 3]], "chips": [{ "word": "kok", "emote": "dev_kok", "overlay": false }], "used": ["kok"] } }
+      ] },
+    { "kind": "session", "name": "device alias: two aliases for one picture share the one ref, and each counts as a use",
+      "world": "device", "who": "twoalias",
+      "steps": [
+        { "room": "twitch:d", "text": "kek kek2",
+          "expect": { "sent": "KEKW KEKW", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {"twitch": "KEKW KEKW"}, "chipCp": [[0, 3], [4, 8]], "chips": [{ "word": "kek", "emote": "dev_kekw", "overlay": false }, { "word": "kek2", "emote": "dev_kekw", "overlay": false }], "used": ["kek", "kek2"] } }
+      ] },
+    { "kind": "session", "name": "device alias: an edit starts from the sent text and keeps its stored ref; an alias that would read a stored name another way is refused",
+      "world": "device", "who": "twokeys",
+      "steps": [
+        { "room": "twitch:d", "stored": { "KEKW": "dev_kekw" }, "text": "KEKW again",
+          "expect": { "sent": "KEKW again", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {"twitch": "KEKW again"}, "chipCp": [[0, 4]], "chips": [{ "word": "KEKW", "emote": "dev_kekw", "overlay": false }], "used": [] } },
+        { "room": "twitch:d", "stored": { "KEKW": "dev_kekw" }, "text": "KEKW kok",
+          "expect": { "sent": "KEKW kok", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {"twitch": "KEKW kok"}, "chipCp": [[0, 4]], "chips": [{ "word": "KEKW", "emote": "dev_kekw", "overlay": false }], "used": [] } }
+      ] },
+    { "kind": "session", "name": "device alias: with the case setting on, an alias typed in another case still ships the real name",
+      "world": "device", "who": "me",
+      "steps": [
+        { "room": "twitch:d", "fold": true, "text": "KEK Peped",
+          "expect": { "sent": "KEKW Peped", "refs": {"KEKW": "dev_kekw", "Peped": "dev_peped"}, "tokens": [], "wire": {"twitch": "KEKW Peped"}, "chipCp": [[0, 3], [4, 9]], "chips": [{ "word": "KEK", "emote": "dev_kekw", "overlay": false }, { "word": "Peped", "emote": "dev_peped", "overlay": false }], "used": ["KEK", "Peped"] } }
+      ] },
+    { "kind": "session", "name": "device alias: every leg gets the real name, a platform-marked emote after it keeps its place in the shipped text",
+      "world": "device", "who": "withkappa",
+      "steps": [
+        { "room": "twitch:d", "legs": ["twitch:d", "kick:d"], "text": "kek hi",
+          "expect": { "sent": "KEKW hi", "refs": {"KEKW": "dev_kekw"}, "tokens": [], "wire": {"twitch": "KEKW hi", "kick": "KEKW hi"}, "legWire": {"kick:d": "KEKW hi", "twitch:d": "KEKW hi"}, "chipCp": [[0, 3]], "chips": [{ "word": "kek", "emote": "dev_kekw", "overlay": false }], "used": ["kek"] } },
+        { "room": "twitch:d", "text": "kek Kappa",
+          "expect": { "sent": "KEKW Kappa", "refs": {"KEKW": "dev_kekw"}, "tokens": [{"cp": [5, 10], "emote": "dev_tw_kappa"}], "wire": {"twitch": "KEKW Kappa"}, "chipCp": [[0, 3], [4, 9]], "chips": [{ "word": "kek", "emote": "dev_kekw", "overlay": false }, { "word": "Kappa", "emote": "dev_tw_kappa", "overlay": false }], "used": ["kek"] } }
+      ] },
+    { "kind": "session", "name": "used: the names typed, once each, in line order, of the emotes that shipped a ref (a platform-marked one ships none)",
+      "world": "main", "who": "me",
+      "steps": [
+        { "room": "twitch:a", "text": "Kappa KEKW KEKW Pog0 hi",
+          "expect": { "sent": "Kappa KEKW KEKW Pog0 hi", "refs": { "KEKW": "a_ffz_kekw", "Pog": "me_pog" },
+            "tokens": [{ "cp": [0, 5], "emote": "tw_kappa" }], "wire": { "twitch": "Kappa KEKW KEKW Pog0 hi" },
+            "chips": [{ "word": "Kappa", "emote": "tw_kappa", "overlay": false }, { "word": "KEKW", "emote": "a_ffz_kekw", "overlay": false }, { "word": "KEKW", "emote": "a_ffz_kekw", "overlay": false }, { "word": "Pog0", "emote": "me_pog", "overlay": true }],
+            "used": ["KEKW", "Pog"] } }
       ] }
   ]
 }

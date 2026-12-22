@@ -48,6 +48,7 @@ struct Em {
     pic: Option<String>,
     hash: Option<String>,
     season: Option<Season>,
+    real: Option<String>,
 }
 impl Pic for Em {
     fn provider(&self) -> &str {
@@ -73,6 +74,9 @@ impl Pic for Em {
     }
     fn season(&self) -> Option<Season> {
         self.season
+    }
+    fn real(&self) -> Option<&str> {
+        self.real.as_deref()
     }
 }
 
@@ -137,7 +141,9 @@ fn build_world(file: &Map<String, Value>, raw: &Map<String, Value>, rng: &mut Rn
         let r = obj(r, alias)?;
         known(
             r,
-            &["p", "id", "name", "zw", "pop", "pic", "hash", "season"],
+            &[
+                "p", "id", "name", "zw", "pop", "pic", "hash", "season", "real",
+            ],
             alias,
         )?;
         let text = |k: &str| r.get(k).and_then(Value::as_str).map(String::from);
@@ -150,6 +156,7 @@ fn build_world(file: &Map<String, Value>, raw: &Map<String, Value>, rng: &mut Rn
             pic: text("pic"),
             hash: text("hash"),
             season: season_of(r.get("season"))?,
+            real: text("real"),
         };
         if let Some(other) = alias_of.insert(law::key_of(&e), alias.clone()) {
             return Err(format!("two aliases for one picture: {other} and {alias}"));
@@ -513,7 +520,7 @@ const STEP: [&str; 8] = [
     "textRepeat",
     "expect",
 ];
-const STEP_EXPECT: [&str; 7] = [
+const STEP_EXPECT: [&str; 10] = [
     "from",
     "refs",
     "tokens",
@@ -521,6 +528,9 @@ const STEP_EXPECT: [&str; 7] = [
     "legWire",
     "wireIsText",
     "chips",
+    "chipCp",
+    "sent",
+    "used",
 ];
 
 fn str_of<'a>(c: &'a Map<String, Value>, k: &str) -> Option<&'a str> {
@@ -672,6 +682,25 @@ fn run(file: &Map<String, Value>, c: &Value, seed: u32) -> Res<Value> {
                     got.insert("wireIsText".into(), json!(hit));
                 }
                 got.insert("chips".into(), chips_out(&w, &shipped.chips, false));
+                // where each chip stands in the TYPED text: the box keeps what was typed, whatever ships
+                if expect.contains_key("chipCp") {
+                    got.insert(
+                        "chipCp".into(),
+                        Value::Array(
+                            shipped
+                                .chips
+                                .iter()
+                                .map(|d| json!([d.start, d.end]))
+                                .collect(),
+                        ),
+                    );
+                }
+                if expect.contains_key("sent") {
+                    got.insert("sent".into(), json!(shipped.sent));
+                }
+                if expect.contains_key("used") {
+                    got.insert("used".into(), json!(shipped.used));
+                }
                 out.push(Value::Object(got));
             }
             Ok(Value::Array(out))
@@ -1101,7 +1130,7 @@ fn the_terminals_drawing_path_agrees_with_the_law_on_every_read_case_it_can_say(
     // exact, so a quietly shrinking set fails: 23 read cases agree, 6 of the 29
     // read cases are skipped (4 token spans, 2 case fold), and the other 117
     // cases (session, offer, extend, browse) are not drawing
-    assert_eq!((said, skipped), (23, 123), "the drawing split moved");
+    assert_eq!((said, skipped), (23, 137), "the drawing split moved");
     assert!(
         failed.is_empty(),
         "{} case(s) differ:\n{}",
