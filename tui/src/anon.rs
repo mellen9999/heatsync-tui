@@ -1,5 +1,6 @@
 //! what heatsync takes from someone who is not logged in: the public name lookup (`/follow <name>`
-//! with no account) and the anonymous feed post (`/op`, `/re`, the feed tab's composer). no token is
+//! with no account), the anonymous feed post (`/op`, `/re`, the feed tab's composer) and a report of a
+//! post or a person (every reason; queue only for the moderators, never a hide). no token is
 //! ever attached: the site files a post from a bearer it cannot verify as a refusal, and anonymous means
 //! no identity at all. the site paces these per address and answers 429 with how long to wait.
 
@@ -56,6 +57,15 @@ impl Anon {
         let body = social::post_body(text, reply_to, refs);
         match self.call("POST", "/api/messages", Some(&body))? {
             (200, _) => Ok(()),
+            (st, v) => Err(self.words(st, &v)),
+        }
+    }
+
+    /// a report with no account: the site's no-account door, the body the account door takes. Ok = the
+    /// answer (it says when the same report was already filed).
+    pub(crate) fn report(&self, body: &Value) -> Result<Value, String> {
+        match self.call("POST", "/api/report/anon", Some(body))? {
+            (200, v) => Ok(v),
             (st, v) => Err(self.words(st, &v)),
         }
     }
@@ -124,6 +134,18 @@ mod tests {
             .feed_post("gm", None, Default::default())
             .unwrap_err();
         assert!(!e.is_empty() && !e.contains("3s"), "{e}");
+    }
+
+    #[test]
+    fn a_report_carries_no_token_and_the_body_the_account_door_takes() {
+        let f = Fake::new(vec![Ok((200, json!({"success": true})))]);
+        let body = heatsync_core::feedact::report_body("k3x9", "doxxing", "his address");
+        anon(&f).report(&body).unwrap();
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen[0].0, "POST");
+        assert_eq!(seen[0].1, "https://h.test/api/report/anon");
+        assert_eq!(seen[0].2, None, "no bearer, ever");
+        assert_eq!(seen[0].3, Some(body));
     }
 
     #[test]

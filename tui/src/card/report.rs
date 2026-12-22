@@ -2,7 +2,8 @@
 //! steps in the card itself: pick a reason (a number), an optional note (typed, enter), and one more
 //! look before it goes (`y`). esc stops at any step. nothing is sent until that `y`, and what the
 //! server answers is said in plain words. only a person with a heatsync account can be reported (the
-//! report names their account); no login here says how to get one.
+//! report names their account). it needs no login of yours: signed out it goes to the site's no-account
+//! door and lands in the moderators' queue (crate::feedact).
 
 use super::{Card, Load};
 use crate::app::App;
@@ -33,7 +34,7 @@ fn account(c: &Card) -> Option<String> {
 
 /// `r`: begin a report of the person on the card.
 pub(super) fn start(app: &mut App) {
-    if crate::talk::client(app).is_none() {
+    if !crate::talk::live(app) {
         app.status = Some(tr("input.talk_no_login").into());
         return;
     }

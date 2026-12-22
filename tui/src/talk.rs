@@ -22,6 +22,11 @@ pub(crate) fn client(app: &App) -> Option<Client> {
         .flatten()
 }
 
+/// a live run (not the demo): what a call with no login at all (the public doors) needs.
+pub(crate) fn live(app: &App) -> bool {
+    matches!(app.feed, Feed::Live { .. })
+}
+
 /// run `f` on its own thread; its answer lands in [`drain`]. a dead login
 /// wipes the saved session, as any other call would.
 pub(crate) fn spawn<F>(app: &App, c: Client, f: F)

@@ -378,8 +378,8 @@ pub(crate) fn report_person_with(
     app: &mut App,
     start: impl FnOnce(Platform, String, Option<String>, Option<u64>) -> Receiver<Got>,
 ) {
-    // no login: say so before a card opens just to say it
-    if crate::talk::client(app).is_none() {
+    // the demo calls nothing out: say so before a card opens just to say it (a report needs no login)
+    if !crate::talk::live(app) {
         app.status = Some(tr("input.talk_no_login").into());
         return;
     }

@@ -384,22 +384,62 @@ fn esc_at_any_step_or_any_key_but_y_at_the_last_sends_nothing() {
 }
 
 #[test]
-fn nobody_to_report_without_an_account_and_no_login_says_how_to_get_one() {
+fn nobody_to_report_without_a_heatsync_account_on_the_card() {
     use crate::hsauth::testkit::Fake;
     let f = Fake::new(vec![]);
     let mut a = card_of_bob(&f, None);
     press(&mut a, KeyCode::Char('r'));
     assert_eq!(a.status.as_deref(), Some(tr("card.report_none")));
     assert!(a.card.as_ref().is_some_and(|c| c.report.is_none()));
+    // your own login is not asked for: signed out the report begins the same
     let mut b = card_of_bob(&f, Some("u7"));
     b.hs = None;
     press(&mut b, KeyCode::Char('r'));
-    assert_eq!(b.status.as_deref(), Some(tr("input.talk_no_login")));
-    assert!(b.card.as_ref().is_some_and(|c| c.report.is_none()));
+    assert!(matches!(
+        b.card.as_ref().and_then(|c| c.report.as_ref()),
+        Some(report::Report::Reason)
+    ));
+    // the demo calls nothing out
+    let mut d = on_cursor();
+    report_person_with(&mut d, |_, _, _, _| channel().1);
+    assert_eq!(d.status.as_deref(), Some(tr("input.talk_no_login")));
     // an id that is not an id's shape is never sent into a body
     let mut c = card_of_bob(&f, Some("u7 \n{}"));
     press(&mut c, KeyCode::Char('r'));
     assert_eq!(c.status.as_deref(), Some(tr("card.report_none")));
+}
+
+#[test]
+fn signed_out_a_report_of_a_person_goes_to_the_no_account_door_with_no_token() {
+    use crate::hsauth::testkit::Fake;
+    let f = Fake::new(vec![]);
+    let public = Fake::new(vec![Ok((200, json!({"success": true})))]);
+    let mut a = card_of_bob(&f, Some("u7"));
+    a.hs = None;
+    a.special.public = public.clone();
+    press(&mut a, KeyCode::Char('r'));
+    // 6 = doxxing, a note, y
+    press(&mut a, KeyCode::Char('6'));
+    type_text(&mut a, "posted my address");
+    press(&mut a, KeyCode::Enter);
+    press(&mut a, KeyCode::Char('y'));
+    let m = a
+        .special
+        .social_rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the report answered");
+    a.special.social_tx.send(m).unwrap();
+    crate::talk::drain(&mut a);
+    assert_eq!(a.status.as_deref(), Some(tr("feedact.reported")));
+    let seen = public.seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].1, "https://heatsync.org/api/report/anon");
+    assert_eq!(seen[0].2, None, "no bearer, ever");
+    let body = seen[0].3.as_ref().unwrap();
+    assert_eq!(body["content_id"], "u7");
+    assert_eq!(body["content_type"], "user");
+    assert_eq!(body["reason"], "doxxing");
+    assert_eq!(body["details"], "posted my address");
 }
 
 #[test]
@@ -532,7 +572,7 @@ fn bang_on_a_chat_line_reports_the_person_through_the_cards_own_report() {
 }
 
 #[test]
-fn a_report_from_the_cursor_with_no_login_never_opens_a_card_and_a_stranger_says_so() {
+fn a_report_from_the_cursor_in_the_demo_never_opens_a_card_and_a_stranger_says_so() {
     let mut a = on_cursor();
     a.hs = None;
     report_person_with(&mut a, |_, _, _, _| channel().1);

@@ -9,6 +9,7 @@ use heatsync_core::i18n::{tr, trf};
 use heatsync_core::TabKind;
 use serde_json::Value;
 
+use crate::anon::Anon;
 use crate::app::App;
 use crate::hsauth::Client;
 use crate::social::{fail, Msg};
@@ -232,28 +233,46 @@ pub(crate) fn show_pinned(app: &mut App, rows: Option<Vec<(String, String, Strin
     app.status = None;
 }
 
-/// `/report <post> <reason> [details]`.
-pub(crate) fn report(app: &mut App, id: String, reason: &'static str, details: String) {
-    run(app, move |c| {
-        let body = fa::report_body(&id, reason, &details);
-        match c.act("POST", fa::REPORT_PATH, Some(body), true) {
+/// one report. over the login when there is one; with none, through the site's no-account door (every
+/// reason: they go to the moderators' queue, never toward a hide). a refusal is said in plain words.
+fn file(app: &mut App, body: Value) {
+    let said = |r: Result<Value, String>| -> String {
+        match r {
             Ok(v) if fa::already_reported(&v) => tr("feedact.reported_again").into(),
             Ok(_) => tr("feedact.reported").into(),
             Err(e) => e,
         }
+    };
+    if let Some(c) = talk::client(app) {
+        return talk::spawn(app, c, move |c| {
+            Msg::Say(said(c.act("POST", fa::REPORT_PATH, Some(body), true)))
+        });
+    }
+    if !talk::live(app) {
+        app.status = Some(tr("input.talk_no_login").into());
+        return;
+    }
+    let anon = match Anon::new(app.special.public.clone()) {
+        Ok(a) => a,
+        Err(e) => {
+            app.status = Some(e);
+            return;
+        }
+    };
+    let tx = app.special.social_tx.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(Msg::Say(said(anon.report(&body))));
     });
+}
+
+/// `/report <post> <reason> [details]`.
+pub(crate) fn report(app: &mut App, id: String, reason: &'static str, details: String) {
+    file(app, fa::report_body(&id, reason, &details));
 }
 
 /// `r` on a card: report the person (their heatsync id) for one of the route's reasons.
 pub(crate) fn report_user(app: &mut App, id: String, reason: &'static str, details: String) {
-    run(app, move |c| {
-        let body = fa::report_user_body(&id, reason, &details);
-        match c.act("POST", fa::REPORT_PATH, Some(body), true) {
-            Ok(v) if fa::already_reported(&v) => tr("feedact.reported_again").into(),
-            Ok(_) => tr("feedact.reported").into(),
-            Err(e) => e,
-        }
-    });
+    file(app, fa::report_user_body(&id, reason, &details));
 }
 
 /// `/react <post> <emote>`: react with one of your own emotes; the route says it was already there
@@ -427,6 +446,48 @@ pub(crate) mod tests {
                 "reason": "harassment", "details": "keeps at it"}))
         );
         assert_eq!(s[1].2.as_ref().unwrap().get("details"), None);
+    }
+
+    #[test]
+    fn signed_out_every_reason_goes_to_the_no_account_door_with_no_token() {
+        let reasons = fa::REASONS;
+        let f = Fake::new(
+            reasons
+                .iter()
+                .map(|_| ok(json!({"success": true})))
+                .collect(),
+        );
+        let mut a = on_a_post(&f, true);
+        a.hs = None;
+        a.special.public = f.clone();
+        for r in reasons {
+            report(&mut a, "k3x9".into(), r, String::new());
+            assert_eq!(said(&mut a), tr("feedact.reported"), "{r}");
+        }
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen.len(), reasons.len());
+        for (s, r) in seen.iter().zip(reasons) {
+            assert_eq!(s.1, "https://heatsync.org/api/report/anon");
+            assert_eq!(s.2, None, "no bearer, ever");
+            assert_eq!(s.3.as_ref().unwrap()["reason"], r);
+            assert_eq!(s.3.as_ref().unwrap()["content_id"], "k3x9");
+        }
+    }
+
+    #[test]
+    fn signed_out_a_repeat_and_a_refusal_are_said_in_plain_words() {
+        let f = Fake::new(vec![
+            ok(json!({"success": true, "message": "Already reported"})),
+            Ok((429, json!({"error": "too many reports"}))),
+        ]);
+        let mut a = on_a_post(&f, true);
+        a.hs = None;
+        a.special.public = f.clone();
+        report(&mut a, "k3x9".into(), "spam", String::new());
+        assert_eq!(said(&mut a), tr("feedact.reported_again"));
+        report(&mut a, "k3x9".into(), "spam", String::new());
+        let e = said(&mut a);
+        assert!(!e.is_empty() && e != tr("feedact.reported"), "{e}");
     }
 
     #[test]
