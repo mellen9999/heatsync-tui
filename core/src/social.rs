@@ -1179,7 +1179,7 @@ mod tests {
         assert_eq!(r[0].line.line.color.as_deref(), Some("#ff0000"));
         assert_eq!(r[0].line.tags[0].text, "[whisper]");
         assert_eq!(r[1].line.line.user, "you");
-        assert_eq!(r[1].line.tags[0].text, "[whisper → bob]");
+        assert_eq!(r[1].line.tags[0].text, "[whisper ► bob]");
         assert!(r[0].at < r[1].at);
     }
 
@@ -1198,7 +1198,7 @@ mod tests {
         let r = dm_thread(&v, &other);
         assert_eq!(r[0].line.line.user, "Cat");
         assert_eq!(r[0].line.tags[0].text, "[DM]");
-        assert_eq!(r[1].line.tags[0].text, "[DM → cat]");
+        assert_eq!(r[1].line.tags[0].text, "[DM ► cat]");
     }
 
     #[test]

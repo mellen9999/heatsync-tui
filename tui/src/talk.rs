@@ -429,9 +429,9 @@ pub(crate) fn partner(m: &Message) -> Option<(bool, String)> {
         .tags
         .iter()
         .find(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm))?;
-    // my own line: the tag names who it went to — `[whisper → bob]`. the arrow says so in every language
+    // my own line: the tag names who it went to — `[whisper ► bob]`. the arrow says so in every language
     // (the name on the row is "you" translated)
-    let who = match tag.text.split_once('→') {
+    let who = match tag.text.split_once('►') {
         Some((_, to)) => to.trim().trim_end_matches(']').trim().to_string(),
         None => m.user.clone(),
     };
@@ -667,12 +667,12 @@ mod tests {
         let d = msg("Cat", Tag::new("[DM]", TagKind::Dm));
         assert_eq!(reply_prefill(&d).as_deref(), Some("/dm Cat "));
         // my own line answers the person it went to
-        let mine = msg("you", Tag::new("[whisper → bob]", TagKind::Whisper));
+        let mine = msg("you", Tag::new("[whisper ► bob]", TagKind::Whisper));
         assert_eq!(reply_prefill(&mine).as_deref(), Some("/w bob "));
-        let mine_dm = msg("you", Tag::new("[DM → cat]", TagKind::Dm));
+        let mine_dm = msg("you", Tag::new("[DM ► cat]", TagKind::Dm));
         assert_eq!(reply_prefill(&mine_dm).as_deref(), Some("/dm cat "));
         // in another language "you" is another word: still the person it went to, never "/w du"
-        let mine_de = msg("du", Tag::new("[whisper → bob]", TagKind::Whisper));
+        let mine_de = msg("du", Tag::new("[whisper ► bob]", TagKind::Whisper));
         assert_eq!(reply_prefill(&mine_de).as_deref(), Some("/w bob "));
         // not a whisper row at all
         assert_eq!(

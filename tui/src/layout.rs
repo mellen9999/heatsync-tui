@@ -918,9 +918,13 @@ fn tag_look(t: &Tag, m: &Message) -> (String, Style) {
             palette::heat(heatsync_core::heat::Tier::of(m.heat)),
         ),
         TagKind::Edited => (t.text.clone(), palette::TEXT),
-        TagKind::Whisper | TagKind::Dm | TagKind::Group => {
-            (t.text.clone(), Style::default().fg(Color::Cyan))
-        }
+        // bold: its arrow (`[whisper ► bob]`) is the big solid pointer
+        TagKind::Whisper | TagKind::Dm | TagKind::Group => (
+            t.text.clone(),
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        ),
     }
 }
 

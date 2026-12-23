@@ -1983,7 +1983,7 @@ pub(crate) mod tests {
         let rows = said(&a, "from my phone");
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].user, tr("social.you"));
-        assert_eq!(rows[0].tags[0].text, "[whisper → bob]");
+        assert_eq!(rows[0].tags[0].text, "[whisper ► bob]");
         assert_eq!(rows[0].tags[0].kind, TagKind::Whisper);
         assert_eq!(
             a.channels[0].unread(),
@@ -2010,7 +2010,7 @@ pub(crate) mod tests {
             ev(r#"{"type":"dm:sent","id":"5","to_user_id":"u_7","content":"yo cat"}"#),
         );
         let dm = said(&a, "yo cat");
-        assert_eq!((dm.len(), dm[0].tags[0].text.as_str()), (1, "[DM → cat]"));
+        assert_eq!((dm.len(), dm[0].tags[0].text.as_str()), (1, "[DM ► cat]"));
         assert_eq!(dm[0].tags[0].kind, TagKind::Dm);
         // the same digits on the other wire are someone else
         event(
@@ -2037,7 +2037,7 @@ pub(crate) mod tests {
         let rows = said(&a, "first hello");
         assert_eq!(
             (rows.len(), rows[0].tags[0].text.as_str()),
-            (1, "[whisper → newbie]")
+            (1, "[whisper ► newbie]")
         );
         talk::learn(&mut a, who("77", "newbie", false));
         assert_eq!(

@@ -1307,11 +1307,11 @@ slash.usage_w	0c042418	60ac7f41
 slash.watch_needs_player	f7b891ca	35f46542
 slash.watch_needs_tab	d748d057	2ca478c7
 social.dm_in	0a7a4038	a8fa3fb9
-social.dm_out	018fa3dd	40fc0b80
+social.dm_out	203a5b05	7aa87208
 social.group_in	f4d94281	4370e712
 social.group_unnamed	71f11250	11a58233
 social.whisper_in	a5580393	aedd6f2a
-social.whisper_out	5a518638	3611c813
+social.whisper_out	703670b0	f5909c8b
 social.you	50b8d09c	40b914a1
 special.auth_failed	32d8b059	4bc6fb34
 special.authenticated	d1d254f8	5a6f101f
