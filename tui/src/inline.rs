@@ -8,7 +8,6 @@
 //! in `extra.post`: `r` on it answers that post on the feed, not the room.
 
 use crate::app::App;
-use heatsync_core::i18n::tr;
 use heatsync_core::{Message, TabKind, TagKind};
 
 /// the switches of the account's `inlineNotifs` map the terminal reads, by config key and option name.
@@ -105,18 +104,17 @@ pub(crate) fn put(app: &mut App, m: &Message, scope: Scope) {
 }
 
 /// a dm or whisper that lands while a chat tab is on screen: a cyan copy goes in that chat, always (it is how
-/// one is shown: no popup, no switch). its tag says which way it came (`whisper from`, `dm from`, ahead of the
-/// name) and keeps its kind, so `r` on it answers in private.
+/// one is shown: no popup, no switch). it reads `name ► you: words` (the row draws the arrow after the name, so
+/// its tag has no text of its own) and keeps its kind, so `r` on it answers in private. a group's line keeps
+/// its group tag, which names the group.
 pub(crate) fn dm(app: &mut App, whispers: usize, m: &Message) {
     if app.focus == whispers {
         return;
     }
     let mut row = m.clone();
     for t in &mut row.tags {
-        match t.kind {
-            TagKind::Whisper => t.text = tr("inline.whisper_in").to_string(),
-            TagKind::Dm => t.text = tr("inline.dm_in").to_string(),
-            _ => {}
+        if matches!(t.kind, TagKind::Whisper | TagKind::Dm) {
+            t.text.clear();
         }
     }
     put(app, &row, Scope::Focused);

@@ -984,6 +984,10 @@ fn layout_rows(
     };
     for t in &m.tags {
         let (text, style) = tag_look(t, m);
+        // a whisper or dm copy in a chat says it with an arrow after the name, not a tag before it
+        if text.is_empty() {
+            continue;
+        }
         let w = UnicodeWidthStr::width(text.as_str()) as u16;
         b.prefix(Span::styled(text, style), w);
         b.prefix(Span::raw(" "), 1);
@@ -1103,6 +1107,16 @@ fn layout_rows(
             EmoteMode::Fb(fb) => b.mark_slot(&crate::emote::emojikey::mark(hb.id), glyph, fb),
             _ => b.prefix(glyph, 1),
         }
+    }
+    // a whisper or dm copied into the chat on screen reads `name ► you:` (U+25BA, one solid cell in every
+    // monospace font; the thin → is too small to read at a glance)
+    if is_whisper_copy(m) {
+        let text = format!(" ► {}", heatsync_core::i18n::tr("social.you"));
+        let w = UnicodeWidthStr::width(text.as_str()) as u16;
+        let style = Style::default()
+            .fg(Color::Cyan)
+            .add_modifier(Modifier::BOLD);
+        b.prefix(Span::styled(text, style), w);
     }
     // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first
     // line here this session gets a thin yellow edge instead (the site's session-first mark). the
@@ -1578,7 +1592,7 @@ mod wrap_tests {
         let mut m = msg("psst see https://example.com/a ok");
         m.extra.local = true;
         m.tags.push(Tag {
-            text: "whisper from".into(),
+            text: String::new(),
             kind: TagKind::Whisper,
         });
         let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
@@ -1591,6 +1605,42 @@ mod wrap_tests {
         assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
         let word = sp.iter().find(|s| s.content.contains("psst")).unwrap();
         assert_eq!(word.style.fg, Some(Color::Cyan));
+    }
+
+    #[test]
+    fn a_whisper_copy_reads_name_arrow_you_with_a_bold_cyan_arrow_and_no_tag() {
+        use heatsync_core::{Tag, TagKind};
+        let set = EmoteSet::new();
+        let mut m = msg("psst");
+        m.user = "Bob".into();
+        m.extra.local = true;
+        m.tags.push(Tag {
+            text: String::new(),
+            kind: TagKind::Whisper,
+        });
+        let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
+        let line: String = rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect();
+        assert!(
+            line.trim_start().starts_with("Bob \u{25BA} you"),
+            "{line:?}"
+        );
+        assert!(
+            line.contains(": psst") || line.contains(":psst"),
+            "{line:?}"
+        );
+        let arrow = rows[0]
+            .line
+            .spans
+            .iter()
+            .find(|s| s.content.contains('\u{25BA}'))
+            .unwrap();
+        assert_eq!(arrow.style.fg, Some(Color::Cyan));
+        assert!(arrow.style.add_modifier.contains(Modifier::BOLD));
     }
 
     #[test]

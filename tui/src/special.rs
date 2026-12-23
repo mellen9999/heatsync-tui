@@ -2122,8 +2122,8 @@ pub(crate) mod tests {
         let rows = in_chat(&a, "hi there");
         assert_eq!(rows.len(), 1, "one row in the chat on screen");
         assert_eq!(
-            rows[0].tags[0].text, "whisper from",
-            "it says which way it came"
+            rows[0].tags[0].text, "",
+            "no tag word: the row draws `name ► you` itself"
         );
         assert_eq!(
             rows[0].tags[0].kind,

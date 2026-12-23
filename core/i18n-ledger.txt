@@ -435,8 +435,6 @@ hsauth.yt_quota	f3cebae5	3cfcaddc
 hsauth.yt_rejected	44de5f39	53db0aa6
 hsauth.yt_too_long	93023180	e8613130
 hsauth.yt_upstream	35ca9ece	a44eafcc
-inline.dm_in	fd8a274a	4659a333
-inline.whisper_in	2774112b	e90cc927
 input.anon_slow	b9c72527	4ac07594
 input.ban_ask	7c8d3582	a21e4e36
 input.ban_ask_reasons	722fb826	5099dff8
