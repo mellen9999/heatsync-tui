@@ -384,7 +384,6 @@ fn the_screen_lists_every_key_the_config_file_understands() {
         "channels",
         "special",
         "feed_seeded",
-        "feed_view",
         "block",
         "hidden_paints",
         "ban_reasons",

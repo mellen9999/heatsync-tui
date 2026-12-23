@@ -899,11 +899,11 @@ fn signed_out_whispers_stay_read_only() {
 fn the_feed_hint_says_what_the_feed_is_and_how_to_change_the_view() {
     let h = tr("draw.hint_feed");
     assert!(
-        h.contains("posts on heatsync") && h.contains("type to post"),
+        h.contains("people you follow") && h.contains("type to post"),
         "{h}"
     );
     assert!(!h.contains("everyone"), "the tab opens on follows: {h}");
-    assert!(h.contains("1 2 3"), "the keys of the row: {h}");
+    assert!(h.contains("/feed hot new"), "the views named: {h}");
 }
 
 #[test]

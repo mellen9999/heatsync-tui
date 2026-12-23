@@ -75,10 +75,6 @@ mod fbemoji_tests;
 mod fbvideo_tests;
 mod feed;
 mod feedact;
-mod feedrow;
-#[cfg(test)]
-#[path = "feedrow_tests.rs"]
-mod feedrow_tests;
 mod feedview;
 mod fill;
 #[cfg(test)]
@@ -706,8 +702,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     }
     // the demo opens its own tabs and no others: a saved config must not add a feed or a log to it
     if !mock_mode {
-        // the feed tab opens on the last view picked, and follows reads this machine's list: both first
-        app.special.feed_pick = cfg.feed_view.clone();
+        // the feed tab opens on follows, which reads this machine's list: load it first
         app.special.local_follows = localfollow::load();
         special::restore(&mut app, &cfg.special);
     } else if mock_scene {
@@ -1177,7 +1172,6 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         special,
         // the feed was opened once for this install (config::seed_feed): an `x` on it stays closed
         feed_seeded: true,
-        feed_view: app.special.feed_pick.clone(),
         blocks: heatsync_core::block::list(),
         lang: config::lang_setting(),
         pinned: Vec::new(),

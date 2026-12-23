@@ -1,7 +1,7 @@
 //! the feed tab's views, the site's /feed sub-row: `/feed hot` (the most heat in a day), `/feed new` (every
 //! post as it comes), `/feed following` (the people you follow: your account's list, or this machine's with
-//! no login; the view the tab opens on the first time, then the last of follows, hot and new picked on its row), `/feed mine` (your own posts, the site's profile page; with no login, the posts this
-//! machine holds the key to, which it can still edit and delete), `/feed #tag` and
+//! no login; the view the tab opens on), `/feed mine` (your own posts, the site's profile page; with no login,
+//! the posts this machine holds the key to, which it can still edit and delete), `/feed #tag` and
 //! `/feed search <words>` (the posts that say them, the site's search › posts) and `/feed @name` (the posts
 //! that @ that person, their profile's public mentions). a view takes live posts only when they belong in it: new
 //! takes every one, following the ones by people you follow, the rest are lists read once.
@@ -115,7 +115,7 @@ fn my_id(me: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// what the status line and the row call a view.
+/// what the status line calls a view.
 pub(crate) fn name(v: &View) -> String {
     match v {
         View::New => "new".into(),
@@ -128,31 +128,13 @@ pub(crate) fn name(v: &View) -> String {
     }
 }
 
-/// the three views of the row at the top of the tab, in the order they are drawn and keyed (1 2 3).
-pub(crate) const ROW: [View; 3] = [View::Following, View::Hot, View::New];
-
-/// the word the config keeps for the view last picked on the row; only the row's three have one.
-pub(crate) fn home_word(v: &View) -> Option<&'static str> {
-    match v {
-        View::Following => Some("follows"),
-        View::Hot => Some("hot"),
-        View::New => Some("new"),
-        _ => None,
-    }
-}
-
-/// the view a config word names, when it is one of the row's three.
-pub(crate) fn parse_home(word: &str) -> Option<View> {
-    parse(word).filter(|v| ROW.contains(v))
-}
-
-/// the view a feed tab opens on: the last one picked on the row on this machine, follows the first time. the
-/// demo has no account to follow from, so it shows everything.
+/// the view a feed tab opens on: follows, the people you follow. the demo has no account to follow from, so it
+/// shows everything.
 pub(crate) fn home(app: &App) -> View {
     if matches!(app.feed, Feed::Mock(_)) {
         return View::New;
     }
-    app.special.feed_pick.clone().unwrap_or_default()
+    View::default()
 }
 
 /// is the author (the post's `user_id`, else its name) one of the people you follow: the account's list when signed
@@ -172,6 +154,17 @@ fn author_followed(app: &App, id: &str, name: &str) -> bool {
     } else {
         app.special.local_follows.named(name).is_some()
     }
+}
+
+/// the one plain line a follows view with nobody in it says, when its read is back and no live post of a followed
+/// author has joined. a stranger's post never fills the view: the way out is `/feed hot`, named in the line.
+pub(crate) fn empty(app: &App) -> Option<&'static str> {
+    let ch = app.channels.get(app.focus)?;
+    (ch.kind == TabKind::Feed
+        && app.special.feed_view == View::Following
+        && app.special.feed_settled
+        && ch.messages.iter().all(heatsync_core::filter::hidden))
+    .then(|| tr("feedview.follows_none"))
 }
 
 /// does a live post of the whole feed belong in the tab as it is now: every one in new, only a followed
@@ -208,48 +201,6 @@ pub(crate) fn run(app: &mut App, word: &str) {
     }
     show(app, i, v.clone());
     load(app, v);
-}
-
-/// `1` `2` `3` in the chat: the row's follows, hot and new, on the feed tab only. true = the key was the row's.
-pub(crate) fn key(app: &mut App, c: char) -> bool {
-    let on_feed = app
-        .channels
-        .get(app.focus)
-        .is_some_and(|ch| ch.kind == TabKind::Feed);
-    let Some(v) = c
-        .to_digit(10)
-        .and_then(|d| ROW.get((d as usize).wrapping_sub(1)))
-        .filter(|_| on_feed)
-    else {
-        return false;
-    };
-    pick(app, v.clone());
-    true
-}
-
-/// a name on the row picked (its key or a click): the tab shows that view, and the next tab opens on it too.
-/// the same view again changes nothing.
-pub(crate) fn pick(app: &mut App, v: View) {
-    if let Some(v) = choose(app, v) {
-        load(app, v);
-    }
-}
-
-/// the state half of [`pick`]: the view is remembered and the tab emptied for it. the view to read, or none
-/// when nothing changed (not on the feed tab, the demo, a view the row has not, the one already shown).
-fn choose(app: &mut App, v: View) -> Option<View> {
-    let i = crate::special::find(app, TabKind::Feed).filter(|i| *i == app.focus)?;
-    if matches!(app.feed, Feed::Mock(_)) {
-        app.status = Some(tr("feedview.demo").into());
-        return None;
-    }
-    if home_word(&v).is_none() || app.special.feed_view == v {
-        return None;
-    }
-    app.special.feed_pick = Some(v.clone());
-    crate::save_state(app);
-    show(app, i, v.clone());
-    Some(v)
 }
 
 /// the tab at `i` empties and shows `v`, whose read is still to come.
@@ -513,70 +464,37 @@ mod tests {
     }
 
     #[test]
-    fn the_feed_opens_on_follows_the_first_time_and_on_the_last_pick_after() {
+    fn the_feed_opens_on_follows_and_the_demo_on_new() {
         assert_eq!(View::default(), View::Following);
         let a = live_app(View::New);
-        assert_eq!(a.special.feed_pick, None, "nothing picked yet");
-        assert_eq!(home(&a), View::Following, "the first time: follows");
+        assert_eq!(home(&a), View::Following);
         // the demo shows everything, it has no account to follow from
         assert_eq!(home(&crate::special::tests::app()), View::New);
-        for (word, v) in [
-            ("follows", View::Following),
-            ("hot", View::Hot),
-            ("new", View::New),
-        ] {
-            let mut a = live_app(View::Following);
-            a.special.feed_pick = parse_home(word);
-            assert_eq!(home(&a), v, "{word}");
-            // the pick goes to the config and comes back from it
-            let text = crate::config::render(&crate::persisted(&a));
-            assert!(text.contains(&format!("feed_view={word}\n")), "{text}");
-            let back = crate::config::parse(&text);
-            assert_eq!(back.feed_view, Some(v));
-        }
-        // a first run writes no word, and a tag or a made-up word is never a home
-        assert!(
-            !crate::config::render(&crate::persisted(&live_app(View::Hot))).contains("feed_view")
-        );
-        for bad in ["#linux", "mine", "search x", "", "sideways"] {
-            assert_eq!(parse_home(bad), None, "{bad}");
-        }
-        assert_eq!(crate::config::parse("feed_view=sideways\n").feed_view, None);
+        // a tab opened from nothing starts on follows
+        let mut b = crate::special::tests::app();
+        b.feed = Feed::Live {
+            rx: std::sync::mpsc::channel().1,
+            start: std::time::Instant::now(),
+            connected: true,
+        };
+        crate::special::add(&mut b, TabKind::Feed);
+        assert_eq!(b.special.feed_view, View::Following);
+        assert!(!crate::config::render(&crate::persisted(&b)).contains("feed_view"));
     }
 
     #[test]
-    fn a_pick_on_the_row_is_kept_and_a_feed_command_view_is_not() {
+    fn the_feed_commands_still_show_hot_new_and_following() {
         let mut a = live_app(View::Following);
-        a.focus = crate::special::find(&a, TabKind::Feed).unwrap();
-        assert!(key(&mut a, '2'));
-        assert_eq!(a.special.feed_view, View::Hot);
-        assert_eq!(
-            a.special.feed_pick,
-            Some(View::Hot),
-            "kept for the next tab"
-        );
-        assert!(key(&mut a, '3'));
-        assert_eq!(a.special.feed_pick, Some(View::New));
-        assert!(key(&mut a, '1'));
-        assert_eq!(
-            (a.special.feed_view.clone(), a.special.feed_pick.clone()),
-            (View::Following, Some(View::Following))
-        );
-        // the same view again, a key the row has not, another tab: nothing moves
-        a.status = None;
-        assert!(key(&mut a, '1') && a.status.is_none());
-        assert!(!key(&mut a, '4') && !key(&mut a, '0'));
-        a.focus = 1;
-        assert_eq!(a.channels[1].kind, TabKind::Channel);
-        assert!(!key(&mut a, '2'), "a chat tab's own keys");
-        assert_eq!(a.special.feed_view, View::Following);
-        // `/feed #tag` shows its view and leaves the remembered one alone
-        a.special.feed_pick = Some(View::Hot);
-        run(&mut a, "#linux");
-        assert_eq!(a.special.feed_view, View::Tag("linux".into()));
-        assert_eq!(a.special.feed_pick, Some(View::Hot));
-        run(&mut a, "new");
-        assert_eq!(a.special.feed_pick, Some(View::Hot));
+        a.special.local_follows.add("u7", "ann");
+        for (word, v) in [
+            ("hot", View::Hot),
+            ("new", View::New),
+            ("following", View::Following),
+            ("#linux", View::Tag("linux".into())),
+        ] {
+            run(&mut a, word);
+            assert_eq!(a.special.feed_view, v, "{word}");
+        }
     }
 
     #[test]
@@ -638,20 +556,42 @@ mod tests {
     fn follows_with_nobody_to_show_says_so_and_names_the_way_to_hot() {
         let mut a = live_app(View::Following);
         a.focus = crate::special::find(&a, TabKind::Feed).unwrap();
-        assert_eq!(crate::feedrow::empty(&a), None, "its read is still out");
+        assert_eq!(empty(&a), None, "its read is still out");
         a.special.feed_settled = true;
-        let say = crate::feedrow::empty(&a).expect("the line");
+        let say = empty(&a).expect("the line");
         assert_eq!(say, tr("feedview.follows_none"));
-        assert!(say.contains("hot") && say.contains('2'), "{say}");
+        assert!(say.contains("/feed hot"), "{say}");
         // a followed post joining takes the line away
         arrive(&mut a, "a1", "ann", Some("u7"));
-        assert_eq!(crate::feedrow::empty(&a), None);
+        assert_eq!(empty(&a), None);
         // never in the other views
         for v in [View::Hot, View::New] {
             let mut b = live_app(v);
             b.special.feed_settled = true;
-            assert_eq!(crate::feedrow::empty(&b), None);
+            assert_eq!(empty(&b), None);
         }
+    }
+
+    #[test]
+    fn the_empty_follows_line_is_drawn_once_its_read_is_back_and_names_feed_hot() {
+        let mut a = live_app(View::Following);
+        a.focus = crate::special::find(&a, TabKind::Feed).unwrap();
+        let draw = |a: &App| -> String {
+            let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 10)).unwrap();
+            t.draw(|f| crate::draw::ui(f, a)).unwrap();
+            let b = t.backend().buffer();
+            (0..10)
+                .flat_map(|y| (0..80).map(move |x| (x, y)))
+                .map(|(x, y)| b[(x, y)].symbol())
+                .collect()
+        };
+        let say = tr("feedview.follows_none");
+        assert!(say.contains("/feed hot"), "{say}");
+        assert!(!draw(&a).contains(say), "not while the read is out");
+        a.special.feed_settled = true;
+        assert!(draw(&a).contains(say));
+        a.special.feed_view = View::Hot;
+        assert!(!draw(&a).contains(say), "never in another view");
     }
 
     #[test]

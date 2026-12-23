@@ -246,7 +246,7 @@ draw.h_watch	5fb7b228	9493d4fa
 draw.h_whisper	ee925bed	65d66a88
 draw.h_yank	7436a488	67dd2725
 draw.hint_channel	d53b9f25	80006d99
-draw.hint_feed	a737c2be	17db713f
+draw.hint_feed	fbf656f3	058b91cf
 draw.hint_mentions	9ec141bf	462d1ede
 draw.hint_merged	1a22293d	353ee351
 draw.hint_modlog	b4dcaef8	5ab92d50
@@ -350,7 +350,7 @@ feedact.unsaved	f6f5ea79	1a0387b5
 feedact.unvoted	acd11f81	9d5d995f
 feedact.voted	0d4db82f	31c7ffa9
 feedview.demo	c50dc142	47f3443c
-feedview.follows_none	d255d853	b9dfe933
+feedview.follows_none	ddf10125	36745006
 feedview.mentioned_none	cb184f57	08695f19
 feedview.mine_none	a30f492f	712d43c2
 feedview.no_follows	21430ca7	242ec546
@@ -634,7 +634,7 @@ keys.dmdelete	d3e1f8c8	06101e4a
 keys.edge	c55d9f2f	1f67ce74
 keys.emote_menu	ed320e17	d5caff57
 keys.enter	ab534480	8f31e448
-keys.feed	2d434352	1eff96d5
+keys.feed	f1fb9042	465dd4e5
 keys.feedact	7754bddf	444c79b1
 keys.feedown	86dbc831	37d7cae4
 keys.feedquote	c157d539	513f9d72

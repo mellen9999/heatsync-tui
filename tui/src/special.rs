@@ -55,17 +55,12 @@ pub(crate) struct State {
     /// a feed read and the view it was asked for: one that lands after the view moved on is dropped.
     feed_tx: Sender<(crate::feedview::View, Option<Vec<SpecialLine>>)>,
     feed_rx: Receiver<(crate::feedview::View, Option<Vec<SpecialLine>>)>,
-    /// the feed tab's view (the row's follows, hot and new, or `/feed #tag` and the rest): `new` takes every
+    /// the feed tab's view (follows by default, or what `/feed hot|new|#tag` and the rest show): `new` takes every
     /// live post, `follows` the ones by people you follow, the others none.
     pub(crate) feed_view: crate::feedview::View,
-    /// the view last picked on the feed row, kept on this machine (`feed_view=` in the config): the next feed
-    /// tab opens on it. none until one is picked: the tab opens on follows.
-    pub(crate) feed_pick: Option<crate::feedview::View>,
     /// the read of the view on screen has come back, empty or not: what lets an empty follows say so, not
     /// while its read is still out.
     pub(crate) feed_settled: bool,
-    /// where the feed row's names were drawn this frame, for the clicks: a cell box and the view it picks.
-    pub(crate) feed_row: std::cell::RefCell<Vec<(ratatui::layout::Rect, crate::feedview::View)>>,
     /// the relay socket is signed in with the heatsync login (not HEATSYNC_TOKEN).
     pub(crate) ws_cli: bool,
     /// the "log in again" hint has been shown — it speaks once per run.
@@ -154,9 +149,7 @@ impl State {
             feed_tx,
             feed_rx,
             feed_view: Default::default(),
-            feed_pick: None,
             feed_settled: false,
-            feed_row: Default::default(),
             ws_cli: false,
             hinted: false,
             social_tx,
