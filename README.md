@@ -227,7 +227,7 @@ with no login, pins and your last sends stay in two small files next to the conf
 
 with a heatsync login, /emote import xqc takes a streamer's 7tv, bttv and ffz emotes into yours (add kick for a kick channel, or 7tv, bttv, ffz to pick providers); /emote undo takes the whole import back.
 
-with no login your emotes still work: on a chat line press v, then e, to save one, rename it or remove it. the list is a file called emotes next to the config, up to 5,000, tab-completable and under yours in /emotes. /emote add, rm, mv and import work the same (import takes a room open in a tab).
+with no login your emotes still work: on a chat line press v, then e, to save one, rename it or remove it. the list is a file called emotes next to the config, tab-completable and under yours in /emotes. /emote add, rm, mv and import work the same (import takes a room open in a tab).
 
 a saved word is typed as the emote it is. one you gave another name sends under its real name, so the room sees the picture. a recent or a browse pick never becomes a typed word: only a pick you sent is saved.
 
