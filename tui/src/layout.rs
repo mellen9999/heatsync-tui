@@ -886,12 +886,16 @@ fn wears_mark(look: &Look, m: &Message) -> bool {
     look.tag_platform && look.marks.platform && !m.extra.local
 }
 
+/// a whisper or dm line, in the whispers tab or copied into a chat
+fn is_whisper(m: &Message) -> bool {
+    m.tags
+        .iter()
+        .any(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm | TagKind::Group))
+}
+
 /// a whisper or dm copied into the chat on screen (inline.rs)
 fn is_whisper_copy(m: &Message) -> bool {
-    m.extra.local
-        && m.tags
-            .iter()
-            .any(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm | TagKind::Group))
+    m.extra.local && is_whisper(m)
 }
 
 /// a line's leading label → its text and look. the ladder / hues are the
@@ -979,7 +983,7 @@ fn layout_rows(
     let paint = look.user.and_then(|l| l.paint.as_ref());
     let mut b = Rows::new(maxw);
     b.cut = cut;
-    b.white_links = is_whisper_copy(m);
+    b.white_links = is_whisper(m);
     b.small_emoji = look.emoji_small;
     b.under = if mode.needs_bg() {
         look.under
@@ -1142,8 +1146,8 @@ fn layout_rows(
     // /me: the user's color, italic. a highlighted line is marked by its teal fill alone (fill.rs):
     // reversed on top of the fill it read teal on a white band, not white on teal like every other fill.
     let mut hue = palette::TEXT;
-    // a whisper or dm copied into the chat on screen (inline.rs): its words are cyan too
-    if is_whisper_copy(m) {
+    // a whisper or dm's words are cyan wherever it shows: the whispers tab, or copied into a chat (inline.rs)
+    if is_whisper(m) {
         hue = Style::default().fg(Color::Cyan);
     }
     if m.extra.action {
@@ -1609,6 +1613,40 @@ mod wrap_tests {
         assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
         let word = sp.iter().find(|s| s.content.contains("psst")).unwrap();
         assert_eq!(word.style.fg, Some(Color::Cyan));
+    }
+
+    // 12-23 (mellen): "always cyan on everything" — in the whispers tab too (`[whisper ► bob] you: words`),
+    // yours and theirs, a link in them white and underlined
+    #[test]
+    fn a_whisper_in_the_whispers_tab_has_cyan_words_and_a_white_underlined_link() {
+        use heatsync_core::{Tag, TagKind};
+        let set = EmoteSet::new();
+        for kind in [TagKind::Whisper, TagKind::Dm, TagKind::Group] {
+            let mut m = msg("psst see https://example.com/a ok");
+            m.tags.push(Tag {
+                text: "[whisper \u{25BA} bob]".into(),
+                kind,
+            });
+            let rows = layout_message(&m, &set, EmoteMode::Text, 80, &Look::default());
+            let sp = &rows[0].line.spans;
+            let word = sp.iter().find(|s| s.content.contains("psst")).unwrap();
+            assert_eq!(word.style.fg, Some(Color::Cyan), "{kind:?}");
+            let link = sp
+                .iter()
+                .find(|s| s.content.contains("example.com"))
+                .unwrap();
+            assert_eq!(link.style.fg, Some(Color::White), "{kind:?}");
+            assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
+        }
+        // a plain chat line keeps its plain words
+        let plain = layout_message(&msg("psst"), &set, EmoteMode::Text, 80, &Look::default());
+        let word = plain[0]
+            .line
+            .spans
+            .iter()
+            .find(|s| s.content.contains("psst"))
+            .unwrap();
+        assert_ne!(word.style.fg, Some(Color::Cyan));
     }
 
     #[test]
