@@ -189,6 +189,13 @@ pub(super) const ROWS: &[Row] = &[
         "settings.d_emote_search",
         Some("settings.n_emote_search"),
     ),
+    row(
+        "search_while_typing",
+        0,
+        Kind::Bool,
+        "settings.d_search_while_typing",
+        Some("settings.n_search_while_typing"),
+    ),
     row("confirm_ban", 0, Kind::Bool, "settings.d_confirm_ban", None),
     row(
         "link_previews",
@@ -517,6 +524,7 @@ pub(super) fn current(app: &App, key: &str) -> String {
         "heat_bars" => onoff(app.marks.bar),
         "share_emotes" => onoff(app.share_emotes),
         "emote_search" => onoff(app.found.on),
+        "search_while_typing" => onoff(app.found.typing),
         "confirm_ban" => onoff(app.confirm_ban),
         "link_previews" => onoff(app.previews.on),
         "pronouns" => onoff(app.show.pronouns),
@@ -619,6 +627,7 @@ pub(super) fn apply(app: &mut App, key: &str, word: &str) {
         "heat_bars" => app.marks.bar = on,
         "share_emotes" => app.share_emotes = on,
         "emote_search" => app.found.on = on,
+        "search_while_typing" => app.found.typing = on,
         "confirm_ban" => app.confirm_ban = on,
         "community_mutes" => crate::crowd::set(app, on),
         "community_mute_threshold" => {

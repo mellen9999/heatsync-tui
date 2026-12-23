@@ -1128,6 +1128,7 @@ settings.d_platform_tags	260c8638	82fa0b05
 settings.d_pronouns	9bae4cc5	22cf7c48
 settings.d_quiet_tabs	7b4a724e	061eeb5c
 settings.d_readable	440625e0	26a95d42
+settings.d_search_while_typing	cb2148c2	a112c40e
 settings.d_seventv_paints	810046e4	259938f0
 settings.d_share_emotes	1043d1dc	ee7c38ee
 settings.d_show_drugs	de8473c7	5b1eb8a1
@@ -1152,12 +1153,13 @@ settings.local_note	85398ada	6fcaac08
 settings.n_account_tabs	bbfba65b	4e2ce643
 settings.n_color	3d7e4088	ff87c899
 settings.n_content	a11c0f23	fa63fa20
-settings.n_emote_search	9de63a92	d800434a
+settings.n_emote_search	c22fb134	9c61269a
 settings.n_event_poll	a0f2f746	b98ec487
 settings.n_heat_bars	77530ab3	7d535667
 settings.n_holiday_emotes_first	9d8211e3	d3424550
 settings.n_link_previews	f360eba3	38230080
 settings.n_next	8231b648	93665cb4
+settings.n_search_while_typing	48a09673	e4f56d5f
 settings.n_share_emotes	115da291	15df2ef7
 settings.n_update	6e5f37e9	d2781a93
 settings.not_synced	e905ecaf	3397ae5b

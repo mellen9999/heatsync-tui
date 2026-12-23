@@ -19,7 +19,7 @@ use crate::emote::{self, Emote};
 /// the longest word the server takes.
 pub const MAX_QUERY: usize = 50;
 /// the shortest word worth asking about, and the shortest emote name.
-const MIN_NAME: usize = 2;
+pub const MIN_NAME: usize = 2;
 const MAX_NAME: usize = 64;
 /// rows read from one provider's list.
 const ROWS: usize = 300;
@@ -185,6 +185,36 @@ pub fn parse(answer: &Value, q: &str) -> Vec<Emote> {
         out.truncate(MAX_HITS);
     }
     out
+}
+
+/// whether an answer for `q` is the WHOLE answer: nothing cut off (not `partial`, fewer rows than the route
+/// caps one list at) and every row holding the word. a longer word's answer is then exactly this one cut to
+/// the rows that hold it, so it need not be asked. a row without a name, or a tag hit that does not hold
+/// the word, makes it not whole: the longer word may keep one the shorter lost.
+pub fn whole(answer: &Value, q: &str) -> bool {
+    if answer.get("partial").and_then(Value::as_bool) == Some(true) {
+        return false;
+    }
+    let mut rows = 0;
+    for p in PROVIDERS {
+        let Some(list) = answer
+            .get("results")
+            .and_then(|r| r.get(p))
+            .and_then(Value::as_array)
+        else {
+            continue;
+        };
+        rows += list.len();
+        let holds = |r: &Value| {
+            r.get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|n| n.to_ascii_lowercase().contains(q))
+        };
+        if !list.iter().all(holds) {
+            return false;
+        }
+    }
+    rows < ROWS
 }
 
 /// the pictures picked on purpose in the line being written, by name: one meaning per name in a draft.
@@ -522,6 +552,48 @@ mod tests {
         );
         assert_eq!(p("pog"), "bttv", "another spelling is another name");
         assert_eq!(got.len(), 3);
+    }
+
+    #[test]
+    fn only_a_whole_answer_can_stand_in_for_a_longer_word() {
+        let many: Vec<Value> = (0..ROWS)
+            .map(|i| row(&format!("bbq{i}"), &i.to_string(), json!({})))
+            .collect();
+        let a = |rows: Vec<Value>, extra: Value| {
+            let mut v = answer(rows, vec![], vec![]);
+            v.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            v
+        };
+        assert!(whole(
+            &a(vec![row("bbqSauce", "1", json!({}))], json!({})),
+            "bbq"
+        ));
+        assert!(
+            !whole(
+                &a(
+                    vec![
+                        row("bbqSauce", "1", json!({})),
+                        row("Comfy", "2", json!({}))
+                    ],
+                    json!({})
+                ),
+                "bbq"
+            ),
+            "a tag hit"
+        );
+        assert!(
+            !whole(
+                &a(
+                    vec![row("bbqSauce", "1", json!({}))],
+                    json!({"partial": true})
+                ),
+                "bbq"
+            ),
+            "partial"
+        );
+        assert!(!whole(&a(many, json!({})), "bbq"), "at the cap");
     }
 
     #[test]

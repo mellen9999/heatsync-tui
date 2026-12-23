@@ -1116,6 +1116,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         update_check: app.update.on,
         share_emotes: app.share_emotes,
         emote_search: app.found.on,
+        search_while_typing: app.found.typing,
         confirm_ban: app.confirm_ban,
         pronouns: app.show.pronouns,
         seventv_paints: app.show.seventv,
@@ -1601,6 +1602,7 @@ fn run(
             personal::pump(&mut app);
             ticketread::pump(&mut app);
             found::pump(&mut app);
+            found::warm_tick(&mut app, Instant::now());
             seasonask::pump(&mut app);
             cheers::pump(&mut app);
             crowd::pump(&mut app);

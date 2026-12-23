@@ -68,6 +68,7 @@ pub(crate) fn handle_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let rev = app.line.history_rev();
     let from = crate::pager::tab_id(app);
     let flow = handle_key_inner(app, k);
+    crate::found::note_key(app, std::time::Instant::now());
     crate::pager::left(app, from);
     // the demo keeps no history: its sent lines are not the person's
     if app.line.history_rev() != rev && matches!(app.feed, Feed::Live { .. }) {
@@ -109,6 +110,7 @@ pub(crate) fn paste(app: &mut App, text: &str) {
             crate::found::end_walk(app);
             app.picks.prune(&app.line.text());
             app.status = None;
+            crate::found::note_key(app, std::time::Instant::now());
         }
         InputMode::Search => {
             let mut q = app.search.query.clone();

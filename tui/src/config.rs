@@ -87,9 +87,14 @@ pub struct Config {
     pub share_emotes: bool,
     /// tab asks heatsync's emote search for a word that is not an emote here, so every emote can be
     /// picked from any room: the one word tab was pressed on goes to heatsync.org, with no login and
-    /// no name, and nothing is asked while a line is typed (`emote_search=off` stops it: tab offers the
-    /// room's emotes, yours and the globals; on is the default, so only the off is written).
+    /// no name (`emote_search=off` stops it: tab offers the room's emotes, yours and the
+    /// globals; on is the default, so only the off is written).
     pub emote_search: bool,
+    /// the word you pause on while typing (a quarter second, the caret on it) is asked of heatsync's emote
+    /// search at once, so tab is instant: the same word, to the same place, with no login and no name, and
+    /// never a word you keep typing (`search_while_typing=off` asks only on tab; on is the default, so only
+    /// the off is written).
+    pub search_while_typing: bool,
     /// a ban from a key on a line or a card asks once first (`confirm_ban=off` bans at once; on is the
     /// default, so only the off is written).
     pub confirm_ban: bool,
@@ -931,6 +936,7 @@ pub(crate) fn parse(text: &str) -> Config {
         update_check: true,
         share_emotes: true,
         emote_search: true,
+        search_while_typing: true,
         confirm_ban: true,
         pronouns: true,
         seventv_paints: true,
@@ -1033,6 +1039,9 @@ pub(crate) fn parse(text: &str) -> Config {
                 "update_check" => cfg.update_check = flag(v).unwrap_or(cfg.update_check),
                 "share_emotes" => cfg.share_emotes = flag(v).unwrap_or(cfg.share_emotes),
                 "emote_search" => cfg.emote_search = flag(v).unwrap_or(cfg.emote_search),
+                "search_while_typing" => {
+                    cfg.search_while_typing = flag(v).unwrap_or(cfg.search_while_typing)
+                }
                 "confirm_ban" => cfg.confirm_ban = flag(v).unwrap_or(cfg.confirm_ban),
                 "pronouns" => cfg.pronouns = flag(v).unwrap_or(cfg.pronouns),
                 "seventv_paints" => cfg.seventv_paints = flag(v).unwrap_or(cfg.seventv_paints),
@@ -1480,6 +1489,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     if !cfg.emote_search {
         out.push_str("emote_search=off\n");
     }
+    if !cfg.search_while_typing {
+        out.push_str("search_while_typing=off\n");
+    }
     if !cfg.confirm_ban {
         out.push_str("confirm_ban=off\n");
     }
@@ -1915,6 +1927,10 @@ mod tests {
         );
         assert!(!parse("emote_search=off\n").emote_search);
         assert!(parse("emote_search=on\n").emote_search);
+        assert!(parse("").search_while_typing, "on by default");
+        assert!(!parse("search_while_typing=off\n").search_while_typing);
+        assert!(render(&parse("search_while_typing=off\n")).contains("search_while_typing=off\n"));
+        assert!(!render(&parse("")).contains("search_while_typing"));
         assert!(
             parse("emote_search=maybe\n").emote_search,
             "unknown keeps the default"

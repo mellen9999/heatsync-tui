@@ -3,16 +3,19 @@
 //! finds joins the END of the walk (or the list), so nothing already walked moves. with nothing here by
 //! that name, the first find lands in the box when the answer does.
 //!
-//! what leaves the machine: the one word tab was pressed on, lowercased, with no login and no name. nothing
-//! is asked while a line is typed, in the demo, in a tab that is not a chat room, or with `emote_search=off`.
-//! an answer is kept for the run, so a word is asked once.
+//! what leaves the machine: the one word tab was pressed on, or the word you pause on while typing (a rest
+//! of a quarter second with the caret on it, so tab is instant), lowercased, with no login and no name. a
+//! word you keep typing is never sent (a request not started yet is dropped), and nothing is asked in the
+//! demo, in a tab that is not a chat room, with `emote_search=off`, or while typing with
+//! `search_while_typing=off`. an answer is kept for the run, so a word is asked once, and a longer word is
+//! cut from a shorter word's whole answer instead of asked.
 //!
 //! a find stepped onto is the draft's pick for its name (`app.picks`): the line that leaves with it carries
 //! it (`input::send`), and a step only passed gives the name back as it found it.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use heatsync_core::catalog;
@@ -26,18 +29,29 @@ use crate::app::{App, Feed, InputMode};
 const KEEP: usize = 32;
 /// asks out at once: a held tab key over many words costs a trickle.
 const ASKING: usize = 4;
+/// the rest in typing before the word under the caret is asked.
+const REST: Duration = Duration::from_millis(250);
 /// an ask never answered is forgotten after this, and its word can be asked again.
 const LOST: Duration = Duration::from_secs(20);
 
-/// a word and what the search said: `None` = no answer (the network, a 503), which is not kept.
-type Answer = (String, Option<Vec<Emote>>);
+/// a word and what the search said: `None` = no answer (the network, a 503), which is not kept. the flag is
+/// whether it is the whole answer (`catalog::whole`), which a longer word may be cut from.
+type Answer = (String, Option<(Vec<Emote>, bool)>, bool);
 
+/// a rest in typing that asks the word under the caret
 struct Link {
     ask: Sender<String>,
     answers: Receiver<Answer>,
+    /// words typed past before their ask started: the thread skips them (and answers `None`, flagged).
+    dropped: Arc<Mutex<HashSet<String>>>,
     /// a test's end of the wire: the words asked, and where it puts the answers. no test ever calls out.
     #[cfg(test)]
     wire: (Receiver<String>, Sender<Answer>),
+}
+
+/// the answer a skipped ask gives: no hits, and the flag that says it was never made.
+fn skipped(q: String) -> Answer {
+    (q, None, true)
 }
 
 /// the walk (or list) open now: the word it is for and the finds it offers.
@@ -63,8 +77,14 @@ pub(crate) struct Found {
     link: Option<Link>,
     /// no server to ask (a bad `HEATSYNC_URL`, no thread): tab offers what is here.
     dead: bool,
-    kept: VecDeque<(String, Arc<[Emote]>)>,
+    kept: VecDeque<(String, Arc<[Emote]>, bool)>,
     asked: Vec<(String, Instant)>,
+    /// the `search_while_typing` setting.
+    pub(crate) typing: bool,
+    /// when the rest in typing is over and the word under the caret is asked.
+    warm_due: Option<Instant>,
+    /// words asked by a rest in typing that no tab has joined: dropped if typed past before they start.
+    warmed: Vec<String>,
     walk: Option<Walk>,
     wait: Option<Wait>,
     /// the find the last tab step put in the box, and what its name meant before.
@@ -98,6 +118,7 @@ fn spawn() -> Option<Link> {
     Some(Link {
         ask,
         answers,
+        dropped: Arc::default(),
         wire: (asks, tell),
     })
 }
@@ -107,25 +128,41 @@ fn spawn() -> Option<Link> {
     let base = crate::hsauth::base_url().ok()?;
     let (ask, asks) = mpsc::channel::<String>();
     let (tell, answers) = mpsc::channel();
+    let dropped: Arc<Mutex<HashSet<String>>> = Arc::default();
+    let skip = dropped.clone();
     std::thread::Builder::new()
         .name("emote-search".into())
         .spawn(move || {
             // ends when the app drops its end
             for q in asks {
-                let hits = crate::http::emote_search(&base, &q).map(|v| catalog::parse(&v, &q));
-                if tell.send((q, hits)).is_err() {
+                let gone = skip.lock().is_ok_and(|mut d| d.remove(&q));
+                let said = if gone {
+                    skipped(q)
+                } else {
+                    let v = crate::http::emote_search(&base, &q);
+                    let hits = v
+                        .as_ref()
+                        .map(|v| (catalog::parse(v, &q), catalog::whole(v, &q)));
+                    (q, hits, false)
+                };
+                if tell.send(said).is_err() {
                     break;
                 }
             }
         })
         .ok()?;
-    Some(Link { ask, answers })
+    Some(Link {
+        ask,
+        answers,
+        dropped,
+    })
 }
 
 impl Found {
     pub(crate) fn new(on: bool) -> Found {
         Found {
             on,
+            typing: true,
             ..Found::default()
         }
     }
@@ -136,13 +173,27 @@ impl Found {
         self
     }
 
+    /// what is known of `q`: its own answer, or the cut of the longest shorter word's whole answer.
     fn kept(&self, q: &str) -> Option<Arc<[Emote]>> {
-        self.kept.iter().find(|k| k.0 == q).map(|k| k.1.clone())
+        if let Some(k) = self.kept.iter().find(|k| k.0 == q) {
+            return Some(k.1.clone());
+        }
+        let near = (catalog::MIN_NAME..q.len())
+            .rev()
+            .filter(|n| q.is_char_boundary(*n))
+            .find_map(|n| self.kept.iter().find(|k| k.2 && k.0 == q[..n]))?;
+        let cut: Vec<Emote> = near
+            .1
+            .iter()
+            .filter(|e| e.name.to_ascii_lowercase().contains(q))
+            .cloned()
+            .collect();
+        Some(cut.into())
     }
 
-    fn keep(&mut self, q: String, hits: Vec<Emote>) {
+    fn keep(&mut self, q: String, hits: Vec<Emote>, whole: bool) {
         self.kept.retain(|k| k.0 != q);
-        self.kept.push_back((q, hits.into()));
+        self.kept.push_back((q, hits.into(), whole));
         while self.kept.len() > KEEP {
             self.kept.pop_front();
         }
@@ -175,6 +226,29 @@ impl Found {
         sent
     }
 
+    /// a tab wants `q`: its ask is no longer one a rest made, so typing on never drops it.
+    fn adopt(&mut self, q: &str) {
+        self.warmed.retain(|w| w != q);
+        if let Some(l) = &self.link {
+            if let Ok(mut d) = l.dropped.lock() {
+                d.remove(q);
+            }
+        }
+    }
+
+    /// drop the asks a rest made for words other than `keep` that have not started: typed past.
+    fn drop_stale(&mut self, keep: Option<&str>) {
+        let Some(l) = &self.link else { return };
+        let Ok(mut d) = l.dropped.lock() else { return };
+        for w in &self.warmed {
+            if Some(w.as_str()) != keep && self.asked.iter().any(|a| &a.0 == w) {
+                d.insert(w.clone());
+            }
+        }
+        drop(d);
+        self.warmed.retain(|w| Some(w.as_str()) == keep);
+    }
+
     /// the words asked since the last look (a test's side of the wire).
     #[cfg(test)]
     pub(crate) fn asked_words(&self) -> Vec<String> {
@@ -186,14 +260,42 @@ impl Found {
     /// the server answers `q` (`None`: no answer). it lands on the next `pump`.
     #[cfg(test)]
     pub(crate) fn answer(&mut self, q: &str, hits: Option<Vec<Emote>>) {
+        self.answer_whole(q, hits, false);
+    }
+
+    /// the same, saying whether it is the whole answer for `q`.
+    #[cfg(test)]
+    pub(crate) fn answer_whole(&mut self, q: &str, hits: Option<Vec<Emote>>, whole: bool) {
         if self.link.is_none() {
             self.link = spawn();
         }
         let l = self.link.as_ref().expect("a test link");
         l.wire
             .1
-            .send((q.to_string(), hits))
+            .send((q.to_string(), hits.map(|h| (h, whole)), false))
             .expect("the app holds its end");
+    }
+
+    /// the thread skipped the ask for `q` (typed past before it started).
+    #[cfg(test)]
+    pub(crate) fn answer_skipped(&mut self, q: &str) {
+        if self.link.is_none() {
+            self.link = spawn();
+        }
+        let l = self.link.as_ref().expect("a test link");
+        l.wire
+            .1
+            .send(skipped(q.to_string()))
+            .expect("the app holds its end");
+    }
+
+    /// the words the thread was told to skip (a test's side of the wire).
+    #[cfg(test)]
+    pub(crate) fn skipped_words(&self) -> Vec<String> {
+        self.link
+            .as_ref()
+            .and_then(|l| l.dropped.lock().ok().map(|d| d.iter().cloned().collect()))
+            .unwrap_or_default()
     }
 }
 
@@ -206,6 +308,55 @@ fn may_ask(app: &App) -> bool {
             .channels
             .get(app.focus)
             .is_some_and(|c| !c.kind.is_special())
+}
+
+/// the word a rest in typing asks: the one under the caret, when the box is being typed in, no walk is
+/// open on it, and tab would search it. `None` = nothing is asked.
+fn warm_word(app: &App) -> Option<String> {
+    if !app.found.typing
+        || !may_ask(app)
+        || app.mode != InputMode::Insert
+        || app.line.mode() != edit::Mode::Insert
+        || app.completion.is_some()
+        || app.tab_pick.is_some()
+    {
+        return None;
+    }
+    let (_, word) = word_at(&app.line.text(), app.line.cursor())?;
+    if word.starts_with('@') {
+        return None;
+    }
+    catalog::query(searched(&word))
+}
+
+/// a key went into the box: the rest in typing starts over, and a word a rest asked that the caret has left
+/// is dropped if its ask has not started.
+pub(crate) fn note_key(app: &mut App, now: Instant) {
+    if !app.found.typing {
+        return;
+    }
+    let here = warm_word(app);
+    app.found.drop_stale(here.as_deref());
+    app.found.warm_due = here.map(|_| now + REST);
+}
+
+/// once per tick: the rest is over, so the word under the caret is asked (unless it is known, or out).
+pub(crate) fn warm_tick(app: &mut App, now: Instant) {
+    if app.found.warm_due.is_none_or(|t| t > now) {
+        return;
+    }
+    app.found.warm_due = None;
+    let Some(q) = warm_word(app) else { return };
+    if app.found.kept(&q).is_some() {
+        return;
+    }
+    // out already (a tab's, or an earlier rest's): not this rest's to drop
+    if app.found.asked.iter().any(|a| a.0 == q) {
+        return;
+    }
+    if app.found.ask(&q, now) {
+        app.found.warmed.push(q);
+    }
 }
 
 /// what the search is asked for a word: the word, or for a word that ends in a `0` the name without it. a
@@ -229,7 +380,11 @@ pub(crate) fn begin(app: &mut App) -> Option<Ask> {
     let q = catalog::query(searched(&word)).filter(|_| !word.starts_with('@') && may_ask(app));
     let kept = q.as_deref().and_then(|q| app.found.kept(q));
     let pending = match (&q, &kept) {
-        (Some(q), None) => app.found.ask(q, Instant::now()),
+        (Some(q), None) => {
+            // a tab on a word a rest already asked joins that ask: it is wanted now, so it is never dropped
+            app.found.adopt(q);
+            app.found.ask(q, Instant::now())
+        }
         _ => false,
     };
     Some(Ask {
@@ -345,13 +500,22 @@ pub(crate) fn pump(app: &mut App) {
         Some(l) => l.answers.try_iter().collect(),
         None => return,
     };
-    for (q, hits) in got {
+    for (q, hits, skipped) in got {
         app.found.asked.retain(|a| a.0 != q);
+        app.found.warmed.retain(|w| *w != q);
+        app.found.adopt(&q);
         let waited = app.found.wait.take_if(|w| w.q == q);
-        let Some(hits) = hits else {
+        if skipped {
+            // a tab came for a word whose ask was skipped as typed past: asked again, and the press waits
+            if waited.is_some() && app.found.ask(&q, Instant::now()) {
+                app.found.wait = waited;
+            }
+            continue;
+        }
+        let Some((hits, whole)) = hits else {
             continue;
         };
-        app.found.keep(q.clone(), hits);
+        app.found.keep(q.clone(), hits, whole);
         let open = app.completion.is_some()
             || app
                 .tab_pick
