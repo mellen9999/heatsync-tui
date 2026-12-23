@@ -2,6 +2,17 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.19 - 2026-12-23
+
+### feed
+
+- the feed opens on the people you follow, never every post on the site. an empty list says so and points at `/feed hot` and `/feed new`, and a live post joins it only from someone you follow
+
+### chat
+
+- tab: the word you pause on is looked up while you type, so tab answers at once. `search_while_typing=off` looks it up only on tab
+- an emote someone picked for their line is on it the first time it draws
+
 ## 0.20.18 - 2026-12-23
 
 ### chat
