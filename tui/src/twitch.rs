@@ -364,11 +364,24 @@ fn session(
     }
 }
 
+/// the front of a /me line on the wire.
+const ACTION_OPEN: &str = "\u{1}ACTION ";
+
 /// one PRIVMSG line; a reply carries the parent's id as a client tag. IRC ends a command at CR or LF, so a
 /// line break in what a person typed or pasted (or in a channel name or reply id) would start a second
 /// command on this login's connection: every control character is taken out of the text first.
 fn privmsg(chan: &str, text: &str, reply: Option<&str>) -> String {
-    let text: String = text.chars().filter(|c| !c.is_control()).collect();
+    // a /me goes out in twitch's own wrapper (\x01ACTION words\x01): the one control character allowed, and
+    // only as the line's first and last byte. taken out with the rest, twitch gets the plain word ACTION.
+    let (open, close, body) = match text
+        .strip_prefix(ACTION_OPEN)
+        .and_then(|t| t.strip_suffix('\u{1}'))
+    {
+        Some(inner) => (ACTION_OPEN, "\u{1}", inner),
+        None => ("", "", text),
+    };
+    let body: String = body.chars().filter(|c| !c.is_control()).collect();
+    let text = format!("{open}{body}{close}");
     let chan: String = chan
         .chars()
         .filter(|c| !c.is_control() && !c.is_whitespace())
@@ -579,6 +592,28 @@ mod tests {
         assert_eq!(
             privmsg("c\r\nQUIT", "hi", Some("a\x07b")),
             "PRIVMSG #cQUIT :hi\r\n"
+        );
+    }
+
+    #[test]
+    fn a_me_line_keeps_its_action_wrapper_and_only_its_wrapper() {
+        assert_eq!(
+            privmsg("c", "\u{1}ACTION waves\u{1}", None),
+            "PRIVMSG #c :\u{1}ACTION waves\u{1}\r\n"
+        );
+        // a line break inside a /me still cannot start a second command, nor can a second wrapper byte
+        assert_eq!(
+            privmsg("c", "\u{1}ACTION a\r\nQUIT\u{1}b\u{1}", None),
+            "PRIVMSG #c :\u{1}ACTION aQUITb\u{1}\r\n"
+        );
+        // a wrapper that is not the whole line is just control characters
+        assert_eq!(
+            privmsg("c", "hi\u{1}ACTION x\u{1}", None),
+            "PRIVMSG #c :hiACTION x\r\n"
+        );
+        assert_eq!(
+            privmsg("c", "\u{1}ACTION x", None),
+            "PRIVMSG #c :ACTION x\r\n"
         );
     }
 
