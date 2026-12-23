@@ -2,6 +2,19 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.18 - 2026-12-23
+
+### chat
+
+- signed out, your saved emotes stay on this machine: save, rename, remove and import work with no login. a code (`hsl1`) moves the list to another machine, and the first time you sign in it asks once before bringing the list to your account
+- a whisper or dm row reads `name ► you: words` with the big solid arrow again, and a group line still names its group. in the whispers tab the tags read `[whisper ► bob]` and `[DM ► cat]`
+- a `/me` sent from the terminal keeps its action wrapper in the room, where it had turned into the plain word ACTION
+- tab: the pictures for the next matches load before you press tab, so each tab shows at once
+
+### docs
+
+- the readme no longer mentions a cap on your saved emotes
+
 ## 0.20.17 - 2026-12-22
 
 ### chat
