@@ -44,7 +44,9 @@ fn locale_values_say_no_inventory_slots_or_cap() {
     for f in files {
         let text = fs::read_to_string(&f).unwrap();
         for (i, l) in text.lines().enumerate() {
-            let Some((k, v)) = l.split_once('=') else { continue };
+            let Some((k, v)) = l.split_once('=') else {
+                continue;
+            };
             if !l.starts_with('#') && re.is_match(v) {
                 bad.push(format!(
                     "{}:{}: {k}: {v}",
@@ -54,7 +56,11 @@ fn locale_values_say_no_inventory_slots_or_cap() {
             }
         }
     }
-    assert!(bad.is_empty(), "old emote words in locale values:\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "old emote words in locale values:\n{}",
+        bad.join("\n")
+    );
 }
 
 #[test]
@@ -69,9 +75,17 @@ fn copy_paths_say_no_inventory_slots_or_cap() {
         let text = fs::read_to_string(root().join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
         for (i, l) in text.lines().enumerate() {
             if re.is_match(l) {
-                bad.push(format!("{rel}:{}: {}", i + 1, l.trim().chars().take(100).collect::<String>()));
+                bad.push(format!(
+                    "{rel}:{}: {}",
+                    i + 1,
+                    l.trim().chars().take(100).collect::<String>()
+                ));
             }
         }
     }
-    assert!(bad.is_empty(), "old emote words in copy:\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "old emote words in copy:\n{}",
+        bad.join("\n")
+    );
 }
