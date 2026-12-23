@@ -374,6 +374,31 @@ pub(crate) fn pump(app: &mut App) {
     }
 }
 
+/// candidates ahead of the one in the line whose pictures load before the tab that shows them.
+const AHEAD: usize = 5;
+
+/// the finds the next tabs of the open walk will put in the box, as a set and the words that name them: what
+/// the loader is asked for now, so each tab finds its picture drawn. the room's own emotes are loaded already
+/// (it is the finds only that no one asked the loader for), and nothing is fetched for a list or a text tier.
+pub(crate) fn ahead(app: &App) -> Option<(heatsync_core::emote::EmoteSet, String)> {
+    let walk = app.found.walk.as_ref()?;
+    let c = app.completion.as_ref()?;
+    let from = c.at().map_or(0, |i| i + 1);
+    let next = c.items().get(from..)?.iter().take(AHEAD);
+    let finds: Vec<Emote> = next
+        .filter_map(|n| walk.offered.iter().find(|e| &e.name == n).cloned())
+        .collect();
+    if finds.is_empty() {
+        return None;
+    }
+    let text = finds
+        .iter()
+        .map(|e| e.name.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some((heatsync_core::emote::EmoteSet::from_list(finds), text))
+}
+
 /// the answer for the open walk's word landed: its finds go on the end of the walk or the list.
 fn join(app: &mut App) {
     let Some((q, typed)) = app

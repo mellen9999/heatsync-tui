@@ -509,3 +509,33 @@ fn a_heatsync_upload_found_by_tab_is_sent_as_its_hash() {
     let tag = sent.3.expect("the pick rides with the line");
     assert_eq!(tag.refs["MyDog"], json!({"p": "hs", "id": H}));
 }
+
+#[test]
+fn the_next_five_finds_are_asked_of_the_loader_before_the_tab_that_shows_them() {
+    let (mut a, _trx) = app();
+    keys(&mut a, "hi zzpl");
+    press(&mut a, KeyCode::Tab);
+    assert!(
+        crate::found::ahead(&a).is_none(),
+        "nothing is open before the answer"
+    );
+    let rows: Vec<(String, u64)> = (0..9).map(|i| (format!("zzpls{i}"), 100 - i)).collect();
+    let rows: Vec<(&str, u64)> = rows.iter().map(|(n, p)| (n.as_str(), *p)).collect();
+    answer(&mut a, "zzpl", Some(finds("zzpl", &rows)));
+    let (set, words) = crate::found::ahead(&a).expect("finds ahead");
+    let names: Vec<&str> = words.split(' ').collect();
+    assert_eq!(names.len(), 5, "{names:?}");
+    let shown = a.line.text();
+    assert!(
+        !names.iter().any(|n| shown.contains(n)),
+        "none of them is the one in the box: {shown} / {names:?}"
+    );
+    assert!(names.iter().all(|n| set.get(n).is_some()));
+    // a step moves the window on by one
+    press(&mut a, KeyCode::Tab);
+    let (_, next) = crate::found::ahead(&a).expect("finds ahead");
+    assert_ne!(next, words);
+    // a walk that ended asks the loader for nothing
+    keys(&mut a, "x");
+    assert!(crate::found::ahead(&a).is_none());
+}

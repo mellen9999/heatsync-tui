@@ -234,6 +234,11 @@ impl Completion {
         &self.items
     }
 
+    /// the place in `items` of the match now in the line; `None` before the first step.
+    pub fn at(&self) -> Option<usize> {
+        self.idx
+    }
+
     /// names that came after the walk began (heatsync's emote search answers a moment after the tab) join
     /// its end: what was walked never moves under the fingers, and a name already offered is not offered twice.
     pub fn append(&mut self, names: impl IntoIterator<Item = String>) {

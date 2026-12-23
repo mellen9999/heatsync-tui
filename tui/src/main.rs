@@ -1393,6 +1393,11 @@ fn run(
                 Default::default(),
             );
         }
+        // the finds the next tabs will show load before the press (found::ahead)
+        if let Some((set, words)) = found::ahead(&app) {
+            let App { store, fb, .. } = &mut app;
+            request_stacks(store, fb, &set, &set, &words, false, Default::default());
+        }
         // an animation frame came due and nothing else changed: only the frames that advanced are
         // written (see EmoteStore::animate), no layout and no text. anything new draws in full
         let alone = !dirty
