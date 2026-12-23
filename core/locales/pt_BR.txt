@@ -954,6 +954,7 @@ tabsync.opened={n} aba(s) aberta(s) da sua conta
 tabsync.same=as abas da sua conta já estão abertas
 whispers.all=esses são todos os sussurros e dms
 whispers.loading=carregando sussurros e dms mais antigos…
+whispers.need_login=whispers da twitch só chegam com um login do heatsync — q e depois `heatsync-tui login`
 settings.n_content=desligado: um emote marcado continua sendo uma palavra comum · ligar relê as salas abertas
 settings.title=ajustes
 settings.reset_ask=redefinir todas as configurações? y = sim · abas, login, idioma e regras ficam

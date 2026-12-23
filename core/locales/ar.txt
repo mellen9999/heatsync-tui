@@ -954,6 +954,7 @@ tabsync.opened=تم فتح {n} تبويب من حسابك
 tabsync.same=تبويبات حسابك مفتوحة بالفعل
 whispers.all=هذه كل رسائل الهمس والرسائل الخاصة
 whispers.loading=جارٍ تحميل رسائل الهمس والرسائل الخاصة الأقدم…
+whispers.need_login=لا تصلك whispers من twitch إلا عبر تسجيل دخول heatsync — q ثم `heatsync-tui login`
 settings.n_content=الإيقاف: يبقى الإيموجي المُعلَّم كلمة عادية · التشغيل يعيد قراءة الغرف المفتوحة
 settings.title=الإعدادات
 settings.reset_ask=إعادة كل إعداد إلى الافتراضي؟ y = نعم · تبقى الألسنة وتسجيل الدخول واللغة والقواعد

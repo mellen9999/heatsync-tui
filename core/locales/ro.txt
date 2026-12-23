@@ -954,6 +954,7 @@ tabsync.opened={n} fil(e) deschis(e) din contul tău
 tabsync.same=filele contului tău sunt deja deschise
 whispers.all=astea sunt toate șoaptele și dm-urile
 whispers.loading=se încarcă șoaptele și dm-urile mai vechi…
+whispers.need_login=whisperele de pe twitch vin doar printr-o autentificare heatsync — q apoi `heatsync-tui login`
 settings.n_content=oprit: un emoticon marcat rămâne un cuvânt obișnuit · pornirea citește din nou camerele deschise
 settings.title=setări
 settings.reset_ask=resetezi toate setările la implicit? y = da · filele, autentificarea, limba și regulile rămân

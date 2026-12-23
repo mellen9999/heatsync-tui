@@ -954,6 +954,7 @@ tabsync.opened=открыто вкладок из аккаунта: {n}
 tabsync.same=вкладки твоего аккаунта уже открыты
 whispers.all=это все шёпоты и личные сообщения
 whispers.loading=загружаю старые шёпоты и личку…
+whispers.need_login=whispers из twitch приходят только через вход в heatsync — q, затем `heatsync-tui login`
 settings.n_content=выкл.: помеченный эмоут остаётся обычным словом · включение перечитывает открытые комнаты
 settings.title=настройки
 settings.reset_ask=сбросить все настройки по умолчанию? y = да · вкладки, вход, язык и правила останутся

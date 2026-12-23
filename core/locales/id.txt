@@ -954,6 +954,7 @@ tabsync.opened={n} tab dibuka dari akunmu
 tabsync.same=tab akunmu sudah terbuka
 whispers.all=itu semua bisikan dan dm
 whispers.loading=memuat bisikan dan dm yang lebih lama…
+whispers.need_login=whisper twitch hanya sampai lewat login heatsync — q lalu `heatsync-tui login`
 settings.n_content=mati: emote bertanda tetap jadi kata biasa · menyalakan membaca ulang ruang yang terbuka
 settings.title=pengaturan
 settings.reset_ask=kembalikan semua pengaturan ke bawaan? y = ya · tab, login, bahasa dan aturan tetap

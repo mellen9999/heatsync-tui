@@ -954,6 +954,7 @@ tabsync.opened={n} onglet(s) ouvert(s) depuis ton compte
 tabsync.same=les onglets de ton compte sont déjà ouverts
 whispers.all=ce sont tous les chuchotements et dms
 whispers.loading=chargement des chuchotements et dms plus anciens…
+whispers.need_login=les whispers twitch n'arrivent que par une connexion heatsync — q puis `heatsync-tui login`
 settings.n_content=off : un emote signalé reste un simple mot · en activer un relit les salons ouverts
 settings.title=réglages
 settings.reset_ask=remettre tous les réglages par défaut ? y = oui · onglets, connexion, langue et règles restent

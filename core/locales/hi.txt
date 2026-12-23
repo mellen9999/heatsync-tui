@@ -954,6 +954,7 @@ tabsync.opened=तुम्हारे खाते से {n} टैब खु
 tabsync.same=तुम्हारे खाते के टैब पहले से खुले हैं
 whispers.all=ये सारे व्हिस्पर और डीएम हैं
 whispers.loading=पुराने व्हिस्पर और डीएम लोड हो रहे हैं…
+whispers.need_login=twitch whispers सिर्फ़ heatsync अकाउंट से आते हैं — q फिर `heatsync-tui login`
 settings.n_content=बंद: चिह्नित इमोट सादा शब्द रहता है · चालू करने पर खुले कमरे फिर पढ़े जाते हैं
 settings.title=सेटिंग
 settings.reset_ask=हर सेटिंग डिफ़ॉल्ट पर लौटाएँ? y = हाँ · टैब, लॉगिन, भाषा और नियम बने रहेंगे

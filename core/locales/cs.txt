@@ -954,6 +954,7 @@ tabsync.opened=otevřeno {n} karet z tvého účtu
 tabsync.same=karty tvého účtu jsou už otevřené
 whispers.all=to jsou všechny šepoty a dm
 whispers.loading=načítám starší šepoty a dm…
+whispers.need_login=whispers z twitche dostaneš jen přes přihlášení do heatsync — q a pak `heatsync-tui login`
 settings.n_content=vyp.: označená emotikona zůstane obyčejným slovem · zapnutí znovu načte otevřené místnosti
 settings.title=nastavení
 settings.reset_ask=vrátit všechna nastavení na výchozí? y = ano · karty, přihlášení, jazyk a pravidla zůstanou

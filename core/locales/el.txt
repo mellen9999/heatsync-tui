@@ -954,6 +954,7 @@ tabsync.opened=άνοιξαν {n} καρτέλα(ες) από τον λογαρ�
 tabsync.same=οι καρτέλες του λογαριασμού σου είναι ήδη ανοιχτές
 whispers.all=αυτά είναι όλα τα ψιθυρίσματα και τα dm
 whispers.loading=φορτώνω παλαιότερα ψιθυρίσματα και dm…
+whispers.need_login=τα whispers του twitch έρχονται μόνο μέσω σύνδεσης heatsync — q και μετά `heatsync-tui login`
 settings.n_content=off: ένα σημαδεμένο emote μένει απλή λέξη · το άναμμα ξαναδιαβάζει τα ανοιχτά δωμάτια
 settings.title=ρυθμίσεις
 settings.reset_ask=επαναφορά όλων των ρυθμίσεων; y = ναι · καρτέλες, σύνδεση, γλώσσα και κανόνες μένουν

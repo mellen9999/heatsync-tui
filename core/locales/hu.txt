@@ -954,6 +954,7 @@ tabsync.opened={n} fül megnyitva a fiókodból
 tabsync.same=a fiókod fülei már nyitva vannak
 whispers.all=ez az összes súgás és dm
 whispers.loading=régebbi súgások és dm-ek betöltése…
+whispers.need_login=a twitch whisperek csak heatsync belépéssel érkeznek — q, aztán `heatsync-tui login`
 settings.n_content=ki: a megjelölt emote sima szó marad · bekapcsolva újraolvassa a nyitott szobákat
 settings.title=beállítások
 settings.reset_ask=minden beállítás alapértékre? y = igen · a fülek, a belépés, a nyelv és a szabályok maradnak

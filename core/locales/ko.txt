@@ -954,6 +954,7 @@ tabsync.opened=계정에서 탭 {n}개를 열었어요
 tabsync.same=계정의 탭이 이미 열려 있어요
 whispers.all=귓속말과 dm은 이게 전부예요
 whispers.loading=오래된 귓속말과 dm을 불러오는 중…
+whispers.need_login=twitch whisper는 heatsync 로그인으로만 받을 수 있어요 — q 다음 `heatsync-tui login`
 settings.n_content=끔: 표시된 이모트는 그냥 글자로 남아요 · 켜면 열린 방을 다시 읽어요
 settings.title=설정
 settings.reset_ask=모든 설정을 기본값으로 되돌릴까요? y = 예 · 탭, 로그인, 언어, 규칙은 그대로

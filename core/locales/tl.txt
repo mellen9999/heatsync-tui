@@ -954,6 +954,7 @@ tabsync.opened={n} tab ang nabuksan mula sa account mo
 tabsync.same=bukas na ang mga tab ng account mo
 whispers.all=iyan na lahat ng bulong at dm
 whispers.loading=nilo-load ang mas lumang bulong at dm…
+whispers.need_login=ang twitch whispers ay dumarating lang sa heatsync account — q tapos `heatsync-tui login`
 settings.n_content=patay: nananatiling ordinaryong salita ang naka-flag na emote · ang pag-on ay babasahin muli ang mga bukas na room
 settings.title=mga setting
 settings.reset_ask=i-reset ang lahat ng setting sa default? y = oo · mananatili ang mga tab, login, wika at rule

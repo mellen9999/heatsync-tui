@@ -954,6 +954,7 @@ tabsync.opened=đã mở {n} tab từ tài khoản của bạn
 tabsync.same=các tab của tài khoản bạn đã mở sẵn
 whispers.all=đó là toàn bộ thì thầm và dm
 whispers.loading=đang tải thì thầm và dm cũ hơn…
+whispers.need_login=whisper twitch chỉ đến qua đăng nhập heatsync — q rồi `heatsync-tui login`
 settings.n_content=tắt: emote bị gắn cờ vẫn là chữ thường · bật sẽ đọc lại các phòng đang mở
 settings.title=cài đặt
 settings.reset_ask=đặt lại mọi cài đặt về mặc định? y = có · tab, đăng nhập, ngôn ngữ và quy tắc giữ nguyên

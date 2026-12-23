@@ -954,6 +954,7 @@ tabsync.opened={n} separador(es) aberto(s) da tua conta
 tabsync.same=os separadores da tua conta já estão abertos
 whispers.all=esses são todos os sussurros e dms
 whispers.loading=a carregar sussurros e dms mais antigos…
+whispers.need_login=os whispers da twitch só chegam com um login do heatsync — q e depois `heatsync-tui login`
 settings.n_content=desligado: um emote marcado continua a ser uma palavra normal · ligar volta a ler as salas abertas
 settings.title=definições
 settings.reset_ask=repor todas as definições? y = sim · separadores, sessão, idioma e regras ficam

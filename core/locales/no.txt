@@ -954,6 +954,7 @@ tabsync.opened=åpnet {n} fane(r) fra kontoen din
 tabsync.same=kontoens faner er allerede åpne
 whispers.all=det er alle hviskinger og dm-er
 whispers.loading=henter eldre hvisking og dm-er…
+whispers.need_login=twitch-whispers kommer bare fram via en heatsync-innlogging — q og så `heatsync-tui login`
 settings.n_content=av: en merket emote forblir et vanlig ord · å slå på leser de åpne rommene på nytt
 settings.title=innstillinger
 settings.reset_ask=tilbakestill alle innstillinger? y = ja · faner, innlogging, språk og regler blir

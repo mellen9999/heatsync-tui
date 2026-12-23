@@ -954,6 +954,7 @@ tabsync.opened=เปิด {n} แท็บจากบัญชีของค
 tabsync.same=แท็บของบัญชีคุณเปิดอยู่แล้ว
 whispers.all=นี่คือวิสเปอร์และ dm ทั้งหมดแล้ว
 whispers.loading=กำลังโหลดวิสเปอร์และ dm ที่เก่ากว่า…
+whispers.need_login=whisper ของ twitch จะมาถึงผ่านการล็อกอิน heatsync เท่านั้น — q แล้ว `heatsync-tui login`
 settings.n_content=ปิด: อีโมตที่ถูกติดป้ายยังเป็นคำธรรมดา · เปิดแล้วจะอ่านห้องที่เปิดอยู่ใหม่
 settings.title=ตั้งค่า
 settings.reset_ask=รีเซ็ตทุกการตั้งค่าเป็นค่าเริ่มต้น? y = ใช่ · แท็บ การเข้าสู่ระบบ ภาษา และกฎยังอยู่

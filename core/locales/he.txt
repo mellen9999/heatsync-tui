@@ -954,6 +954,7 @@ tabsync.opened=נפתחו {n} לשוניות מהחשבון שלך
 tabsync.same=הלשוניות של החשבון שלך כבר פתוחות
 whispers.all=אלה כל הלחישות וההודעות הישירות
 whispers.loading=טוען לחישות והודעות ישירות ישנות יותר…
+whispers.need_login=whispers של twitch מגיעים רק דרך כניסה ל-heatsync — q ואז `heatsync-tui login`
 settings.n_content=כבוי: אימוט מסומן נשאר מילה רגילה · הדלקה קוראת מחדש את החדרים הפתוחים
 settings.title=הגדרות
 settings.reset_ask=לאפס את כל ההגדרות לברירת המחדל? y = כן · הלשוניות, ההתחברות, השפה והכללים נשארים

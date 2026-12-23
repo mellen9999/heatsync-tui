@@ -954,6 +954,7 @@ tabsync.opened=已从你的账号打开 {n} 个标签页
 tabsync.same=你账号的标签页已经都打开了
 whispers.all=悄悄话和私信就这些了
 whispers.loading=正在加载更早的悄悄话和私信…
+whispers.need_login=twitch 私信只能通过 heatsync 登录收到 — 按 q 然后 `heatsync-tui login`
 settings.n_content=关: 被标记的表情仍是普通文字 · 打开会重新读取已打开的房间
 settings.title=设置
 settings.reset_ask=把所有设置恢复默认？y = 是 · 标签页、登录、语言和规则保留

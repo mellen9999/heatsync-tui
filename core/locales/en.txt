@@ -954,6 +954,7 @@ tabsync.opened=opened {n} tab(s) from your account
 tabsync.same=your account's tabs are already open
 whispers.all=that is every whisper and dm
 whispers.loading=loading older whispers and dms…
+whispers.need_login=twitch whispers reach you only through a heatsync account — q then `heatsync-tui login`
 settings.n_content=off: a flagged emote stays a plain word · turning one on reads the open rooms again
 settings.title=settings
 settings.reset_ask=reset every setting to its default? y = yes · tabs, login, language and rules stay

@@ -954,6 +954,7 @@ tabsync.opened=avattiin {n} välilehti(ä) tililtäsi
 tabsync.same=tilisi välilehdet ovat jo auki
 whispers.all=nämä ovat kaikki kuiskaukset ja dm:t
 whispers.loading=ladataan vanhempia kuiskauksia ja dm:iä…
+whispers.need_login=twitch-whisperit tulevat vain heatsync-kirjautumisen kautta — q ja sitten `heatsync-tui login`
 settings.n_content=pois: merkitty emote jää tavalliseksi sanaksi · päälle laitto lukee avoimet huoneet uudelleen
 settings.title=asetukset
 settings.reset_ask=palautetaanko kaikki asetukset oletuksiin? y = kyllä · välilehdet, kirjautuminen, kieli ja säännöt säilyvät

@@ -954,6 +954,7 @@ tabsync.opened=アカウントから {n} 個のタブを開きました
 tabsync.same=アカウントのタブはすでに開いています
 whispers.all=ささやきとdmはこれで全部です
 whispers.loading=古いささやきとdmを読み込み中…
+whispers.need_login=twitch の whisper は heatsync ログインでしか届きません — q のあと `heatsync-tui login`
 settings.n_content=オフ: 指摘されたエモートは普通の文字のまま · オンにすると開いている部屋を読み直します
 settings.title=設定
 settings.reset_ask=すべての設定を初期値に戻しますか? y = はい · タブ、ログイン、言語、ルールはそのまま

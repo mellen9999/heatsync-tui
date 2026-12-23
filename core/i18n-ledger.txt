@@ -1400,3 +1400,4 @@ userlog.none	42334503	7675fbef
 userlog.title	4dcd3a1e	6b6f95e0
 whispers.all	5da411a3	9c14123b
 whispers.loading	910ccdc7	527a74c3
+whispers.need_login	ca254ef6	60a54676
