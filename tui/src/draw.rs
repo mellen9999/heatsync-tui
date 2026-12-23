@@ -81,6 +81,7 @@ fn pictured(budget: &mut Budget, lay: impl Fn(Pics) -> Vec<RowPlan>) -> Vec<RowP
 pub(crate) fn ui(f: &mut Frame, app: &App) {
     app.chat_body.set(Rect::default());
     app.hits.borrow_mut().clear();
+    app.special.feed_row.borrow_mut().clear();
     let mode = emote_mode(app);
     // inside tmux one cap counts every picture on screen: what is being typed takes its pictures
     // first (the preview, then the `:` list), the chat the rest
@@ -451,12 +452,17 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     let pred = crate::prednet::login_of(ch)
         .filter(|_| app.events.get(heatsync_core::events::Switch::Pred))
         .and_then(|l| app.preds.row(&l, crate::clock::now_secs() as i64));
-    let [pinrow, predrow, body] = Layout::vertical([
+    let feed = ch.kind == TabKind::Feed;
+    let [viewrow, pinrow, predrow, body] = Layout::vertical([
+        Constraint::Length(u16::from(feed)),
         Constraint::Length(u16::from(pin.is_some())),
         Constraint::Length(u16::from(pred.is_some())),
         Constraint::Min(0),
     ])
     .areas(area);
+    if feed && viewrow.height > 0 {
+        crate::feedrow::draw(f, viewrow, app);
+    }
     if let Some(p) = pin {
         let line = fit(format!("◉ {}: {}", p.user, p.text), pinrow.width);
         f.render_widget(
@@ -752,6 +758,11 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     }
     if app.hints {
         crate::hints::draw(f.buffer_mut(), body, &app.hits.borrow());
+    }
+    // a follows view with nobody in it says so on the first line under the row
+    if let Some(say) = crate::feedrow::empty(app) {
+        let top = Rect::new(body.x, body.y, body.width, 1);
+        f.render_widget(Paragraph::new(fit(say.to_string(), top.width)), top);
     }
 }
 

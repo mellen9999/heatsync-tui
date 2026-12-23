@@ -143,6 +143,18 @@ pub(crate) fn click(app: &mut App, col: u16, row: u16) {
     {
         return;
     }
+    // a name on the feed tab's row
+    let picked = app
+        .special
+        .feed_row
+        .borrow()
+        .iter()
+        .find(|(r, _)| r.y == row && (r.x..r.right()).contains(&col))
+        .map(|(_, v)| v.clone());
+    if let Some(v) = picked {
+        crate::feedview::pick(app, v);
+        return;
+    }
     let hit = app.hits.borrow().iter().find_map(|h| {
         (h.y == row && (h.x0..h.x1).contains(&col)).then(|| match &h.what {
             What::Link(w) => What::Link(w.clone()),

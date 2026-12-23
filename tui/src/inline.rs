@@ -122,7 +122,7 @@ pub(crate) fn dm(app: &mut App, whispers: usize, m: &Message) {
 
 /// is the heatsync account `id` one whose posts you follow: the account's list when signed in, this
 /// machine's with no login (the same lists the feed's `following` view reads).
-fn followed(app: &App, id: &str) -> bool {
+pub(crate) fn followed(app: &App, id: &str) -> bool {
     if id.is_empty() {
         return false;
     }

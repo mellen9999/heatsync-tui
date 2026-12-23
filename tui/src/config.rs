@@ -221,6 +221,9 @@ pub struct Config {
     /// the feed tab was opened for this install once (`feed_seeded=on`): from then on only the person's
     /// own `x` on it, or `/feed`, changes whether it is open.
     pub feed_seeded: bool,
+    /// the view last picked on the feed row (`feed_view=follows|hot|new`; saved state, none until one is picked,
+    /// and the feed opens on follows).
+    pub(crate) feed_view: Option<crate::feedview::View>,
     /// blocked emotes: (key, name the block was filed under).
     pub blocks: Vec<(String, String)>,
     /// ui language: `auto` (os locale) or one of the shipped codes.
@@ -987,6 +990,7 @@ pub(crate) fn parse(text: &str) -> Config {
         channels: Vec::new(),
         special: Vec::new(),
         feed_seeded: false,
+        feed_view: None,
         blocks: Vec::new(),
         lang: "auto".into(),
         pinned: Vec::new(),
@@ -1123,6 +1127,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "channels" => cfg.channels = parse_channels(v),
                 "special" => cfg.special = parse_special(v),
                 "feed_seeded" => cfg.feed_seeded = flag(v).unwrap_or(cfg.feed_seeded),
+                "feed_view" => cfg.feed_view = crate::feedview::parse_home(v).or(cfg.feed_view),
                 "block" => cfg.blocks.extend(parse_block(v)),
                 "lang" => cfg.lang = v.trim().to_string(),
                 k => {
@@ -1548,6 +1553,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.feed_seeded {
         out.push_str("feed_seeded=on\n");
+    }
+    if let Some(w) = cfg.feed_view.as_ref().and_then(crate::feedview::home_word) {
+        out.push_str(&format!("feed_view={w}\n"));
     }
     out.push_str(&block_lines(&cfg.blocks));
     for key in &cfg.pinned {

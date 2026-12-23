@@ -27,8 +27,6 @@ use heatsync_core::social::{Contact, Echo, Row};
 const CAP: usize = 500;
 /// echoes held for a person not yet known.
 const ECHO_HELD: usize = 8;
-/// feed rows fetched when the tab opens.
-const FEED_BACKLOG: usize = 30;
 
 pub(crate) struct State {
     pub(crate) log: mentions::Log,
@@ -57,8 +55,17 @@ pub(crate) struct State {
     /// a feed read and the view it was asked for: one that lands after the view moved on is dropped.
     feed_tx: Sender<(crate::feedview::View, Option<Vec<SpecialLine>>)>,
     feed_rx: Receiver<(crate::feedview::View, Option<Vec<SpecialLine>>)>,
-    /// the feed tab's view (`/feed hot|new|following|#tag`): only `new` takes the live posts.
+    /// the feed tab's view (the row's follows, hot and new, or `/feed #tag` and the rest): `new` takes every
+    /// live post, `follows` the ones by people you follow, the others none.
     pub(crate) feed_view: crate::feedview::View,
+    /// the view last picked on the feed row, kept on this machine (`feed_view=` in the config): the next feed
+    /// tab opens on it. none until one is picked: the tab opens on follows.
+    pub(crate) feed_pick: Option<crate::feedview::View>,
+    /// the read of the view on screen has come back, empty or not: what lets an empty follows say so, not
+    /// while its read is still out.
+    pub(crate) feed_settled: bool,
+    /// where the feed row's names were drawn this frame, for the clicks: a cell box and the view it picks.
+    pub(crate) feed_row: std::cell::RefCell<Vec<(ratatui::layout::Rect, crate::feedview::View)>>,
     /// the relay socket is signed in with the heatsync login (not HEATSYNC_TOKEN).
     pub(crate) ws_cli: bool,
     /// the "log in again" hint has been shown — it speaks once per run.
@@ -147,6 +154,9 @@ impl State {
             feed_tx,
             feed_rx,
             feed_view: Default::default(),
+            feed_pick: None,
+            feed_settled: false,
+            feed_row: Default::default(),
             ws_cli: false,
             hinted: false,
             social_tx,
@@ -390,7 +400,11 @@ pub(crate) fn add(app: &mut App, kind: TabKind) -> usize {
         app.manage_cursor += 1;
     }
     match kind {
-        TabKind::Feed => start_feed(app),
+        TabKind::Feed => {
+            app.special.feed_view = crate::feedview::home(app);
+            app.special.feed_settled = false;
+            start_feed(app)
+        }
         TabKind::Whispers => talk::load_history(app),
         TabKind::Mentions => talk::load_hits(app),
         TabKind::ModLog | TabKind::Channel => {}
@@ -422,13 +436,7 @@ fn start_feed(app: &App) {
     if let Some(out) = &app.out {
         let _ = out.send(Outbound::Feed(true));
     }
-    let tx = app.special.feed_tx.clone();
-    std::thread::spawn(move || {
-        let rows = crate::http::feed_recent(FEED_BACKLOG);
-        if !rows.is_empty() {
-            let _ = tx.send((crate::feedview::View::New, Some(rows)));
-        }
-    });
+    crate::feedview::load(app, app.special.feed_view.clone());
 }
 
 /// startup: the tabs the config says are open, plus their feed / history.
@@ -448,6 +456,7 @@ pub(crate) fn drain_backlog(app: &mut App) {
         if view != app.special.feed_view {
             continue;
         }
+        app.special.feed_settled = true;
         // a search says what it found, or that it could not ask; the other views just fill in
         let mentioned = matches!(view, crate::feedview::View::Mentioned(_));
         let (none, failed) = if mentioned {
@@ -679,8 +688,8 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
             ),
             // the log is built here from the removals themselves, never sent
             TabKind::ModLog => {}
-            // a view read once (hot, following, a tag) is not the whole live feed
-            TabKind::Feed if !crate::feedview::live(app) => {}
+            // only the live posts the view on screen takes (every one in new, a followed author's in follows)
+            TabKind::Feed if !crate::feedview::takes(app, &s.line) => {}
             TabKind::Feed | TabKind::Whispers => {
                 let tab = s.tab;
                 let Some(i) = find(app, tab) else { return };

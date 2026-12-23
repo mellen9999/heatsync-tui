@@ -344,6 +344,8 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             Flow::Continue
         }
         KeyCode::Char(_) if chord => Flow::Continue,
+        // on the feed tab: 1 2 3 are the row's follows, hot and new
+        KeyCode::Char(c @ '1'..='3') if crate::feedview::key(app, c) => Flow::Continue,
         KeyCode::Char('q') => Flow::Quit,
         KeyCode::PageUp => scrollback(app, Step::Page(-1)),
         KeyCode::PageDown => scrollback(app, Step::Page(1)),
