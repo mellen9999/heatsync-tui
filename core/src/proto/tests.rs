@@ -3447,3 +3447,63 @@ fn a_kick_room_mode_frame_is_one_note_per_mode_that_moved() {
         1
     );
 }
+
+// a pick told ahead of its line has no message id: the sender's login and the hash of the exact words name it
+#[test]
+fn a_pick_told_ahead_names_its_line_by_sender_and_text_hash() {
+    // the site's vectors (shared/pending-refs-key.ts)
+    assert_eq!(super::pending_text_key("KEKW gm"), "7.1f225w9");
+    assert_eq!(super::pending_text_key(""), "0.ztntfp");
+    let raw = format!(
+        r#"{{"type":"chat:refs","platform":"twitch","channel":"NL_Kripp","user":"Amy","th":"7.1f225w9","refs":{{"YEPPERS":{{"p":"7tv","id":"{XMAS}"}}}}}}"#
+    );
+    let Event::PendingRefs {
+        platform,
+        channel,
+        user,
+        th,
+        emotes,
+    } = parse(&raw)
+    else {
+        panic!("pending refs")
+    };
+    assert_eq!(
+        (platform, channel.as_str(), user.as_str(), th.as_str()),
+        (Platform::Twitch, "nl_kripp", "amy", "7.1f225w9")
+    );
+    assert_eq!(
+        emotes[0].url,
+        format!("https://cdn.7tv.app/emote/{XMAS}/1x.webp")
+    );
+    // a kick room is told the same way
+    let kick = raw.replace("twitch", "kick");
+    assert!(matches!(
+        parse(&kick),
+        Event::PendingRefs {
+            platform: Platform::Kick,
+            ..
+        }
+    ));
+    // no sender, no hash, a bad hash, no picks: nothing
+    for bad in [
+        raw.replace(r#""user":"Amy","#, ""),
+        raw.replace(r#""th":"7.1f225w9","#, ""),
+        raw.replace("7.1f225w9", "x y"),
+        raw.replace("7.1f225w9", "9999.zzzzzzzzz"),
+        raw.replace(
+            r#""YEPPERS":{"p":"7tv","id":"01FNXTBTSR0001BCZZ99DVHQN2"}"#,
+            "",
+        ),
+    ] {
+        assert_eq!(parse(&bad), Event::Ignore, "{bad}");
+    }
+    // a reply carries "@parent " before the words: the typed body is the second key
+    assert_eq!(
+        super::pending_keys_of("@kripp KEKW gm"),
+        vec![
+            super::pending_text_key("@kripp KEKW gm"),
+            "7.1f225w9".to_string()
+        ]
+    );
+    assert_eq!(super::pending_keys_of("KEKW gm").len(), 1);
+}

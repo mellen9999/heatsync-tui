@@ -808,6 +808,13 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 id,
                 emotes,
             } => crate::livepick::refs(app, platform, &channel, &id, emotes),
+            ChatEvent::PendingRefs {
+                platform,
+                channel,
+                user,
+                th,
+                emotes,
+            } => crate::livepick::pending(app, platform, &channel, &user, &th, emotes),
             ChatEvent::Gifs { channel, id, gifs } => crate::livegif::told(app, &channel, &id, gifs),
             ChatEvent::SenderPick { login, pick } => crate::livepick::sender(app, &login, pick),
             ev @ (ChatEvent::Special(_)

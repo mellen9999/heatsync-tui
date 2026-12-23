@@ -34,6 +34,7 @@ pub use out::{
 };
 pub(crate) use picks::emote_host;
 use picks::{broadcast_event, gif_event, refs_event};
+pub use picks::{pending_keys_of, pending_text_key};
 use serde_json::Value;
 pub(crate) use social::special_chat;
 use social::{
@@ -193,6 +194,14 @@ pub enum Event {
         platform: Platform,
         channel: String,
         id: String,
+        emotes: Vec<Emote>,
+    },
+    /// `chat:refs` told ahead of its line (no message id yet): the picks of the exact words `th` hashes, said by `user`.
+    PendingRefs {
+        platform: Platform,
+        channel: String,
+        user: String,
+        th: String,
         emotes: Vec<Emote>,
     },
     /// `chat:gif`: the pictures of a twitch gif-keyboard line `id` of a room, whose caption came without them.

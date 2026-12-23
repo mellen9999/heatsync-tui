@@ -23,11 +23,40 @@ pub(super) fn refs_event(v: &Value) -> Event {
         .and_then(Value::as_str)
         .filter(|i| !i.is_empty() && i.len() <= 128 && !i.chars().any(char::is_control))
         .map(str::to_string);
-    let (Some(id), false) = (id, channel.is_empty()) else {
+    if channel.is_empty() {
         return Event::Ignore;
+    }
+    let emotes = picks_of(v);
+    if emotes.is_empty() {
+        return Event::Ignore;
+    }
+    let Some(id) = id else {
+        // told ahead of its line: no message id yet, the sender's login and the hash of the exact text name it
+        let user = field(v, "user").to_ascii_lowercase();
+        let th = field(v, "th");
+        return if !user.is_empty() && user.len() <= 64 && pending_key_ok(&th) {
+            Event::PendingRefs {
+                platform,
+                channel: channel.trim_start_matches('#').to_ascii_lowercase(),
+                user,
+                th,
+                emotes,
+            }
+        } else {
+            Event::Ignore
+        };
     };
-    let emotes: Vec<Emote> = v
-        .get("refs")
+    Event::Refs {
+        platform,
+        channel: channel.to_ascii_lowercase(),
+        id,
+        emotes,
+    }
+}
+
+/// the picks of a `chat:refs` frame, each made from its provider and id.
+fn picks_of(v: &Value) -> Vec<Emote> {
+    v.get("refs")
         .and_then(Value::as_object)
         .map(|m| {
             m.iter()
@@ -35,16 +64,55 @@ pub(super) fn refs_event(v: &Value) -> Event {
                 .filter_map(|(name, r)| ref_pick(name, r))
                 .collect()
         })
-        .unwrap_or_default();
-    if emotes.is_empty() {
-        return Event::Ignore;
+        .unwrap_or_default()
+}
+
+/// the key a line's exact text is told under before the line is sent (the site's shared/pending-refs-key.ts, the
+/// same vectors): FNV-1a over the UTF-16 units, joined to their count: `7.1f225w9` for "KEKW gm".
+pub fn pending_text_key(text: &str) -> String {
+    let mut h: u32 = 0x811c_9dc5;
+    let mut n = 0usize;
+    for u in text.encode_utf16() {
+        h ^= u32::from(u);
+        h = h.wrapping_mul(0x0100_0193);
+        n += 1;
     }
-    Event::Refs {
-        platform,
-        channel: channel.to_ascii_lowercase(),
-        id,
-        emotes,
+    let mut digits = Vec::new();
+    let mut x = h;
+    if x == 0 {
+        digits.push(b'0');
     }
+    while x > 0 {
+        digits.push(b"0123456789abcdefghijklmnopqrstuvwxyz"[(x % 36) as usize]);
+        x /= 36;
+    }
+    digits.reverse();
+    format!("{n}.{}", String::from_utf8_lossy(&digits))
+}
+
+/// the keys a line's text may have been told under: as it reads, and as typed (twitch puts "@parent " before a reply).
+pub fn pending_keys_of(text: &str) -> Vec<String> {
+    let mut keys = vec![pending_text_key(text)];
+    if let Some(sp) = text
+        .strip_prefix('@')
+        .and(text.find(' '))
+        .filter(|sp| *sp > 1)
+    {
+        keys.push(pending_text_key(&text[sp + 1..]));
+    }
+    keys
+}
+
+/// a told hash is what `pending_text_key` makes: a count, a dot, base 36.
+fn pending_key_ok(th: &str) -> bool {
+    let Some((n, h)) = th.split_once('.') else {
+        return false;
+    };
+    (1..=3).contains(&n.len())
+        && n.bytes().all(|b| b.is_ascii_digit())
+        && (1..=8).contains(&h.len())
+        && h.bytes()
+            .all(|b| b.is_ascii_digit() || b.is_ascii_lowercase())
 }
 
 /// `chat:gif` {platform: twitch, channel, messageId, gifs: [{text, url}]}: the pictures of a gif-keyboard line,

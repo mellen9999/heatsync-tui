@@ -141,6 +141,14 @@ pub enum ChatEvent {
         id: String,
         emotes: Vec<heatsync_core::emote::Emote>,
     },
+    /// the picks of a line its sender is sending now, told ahead of it (`chat:refs` with no message id).
+    PendingRefs {
+        platform: Platform,
+        channel: String,
+        user: String,
+        th: String,
+        emotes: Vec<heatsync_core::emote::Emote>,
+    },
     /// the pictures of a twitch gif-keyboard line of a room (`chat:gif`).
     Gifs {
         channel: String,
@@ -270,6 +278,21 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
                 platform,
                 channel,
                 id,
+                emotes,
+            })
+            .is_ok(),
+        Event::PendingRefs {
+            platform,
+            channel,
+            user,
+            th,
+            emotes,
+        } => tx
+            .send(ChatEvent::PendingRefs {
+                platform,
+                channel,
+                user,
+                th,
                 emotes,
             })
             .is_ok(),
