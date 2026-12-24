@@ -109,7 +109,7 @@ fn need_scope(with_mod: bool) -> &'static str {
     }
 }
 
-fn moderates(scopes: &[String]) -> bool {
+pub(crate) fn moderates(scopes: &[String]) -> bool {
     scopes.iter().any(|s| s.starts_with("moderator:manage:"))
 }
 

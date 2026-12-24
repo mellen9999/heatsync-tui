@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::grant::{agent, Check, FileStore, Source, Store};
 use crate::hsauth::{self, Transport};
-use crate::platlogin;
+use crate::platlogin::{self, Ask};
 
 const HELIX: &str = "https://api.twitch.tv/helix/channels/followed";
 /// a page is 100 follows; this many pages is far more than a list of 200 can use
@@ -31,9 +31,14 @@ struct Me {
     client_id: String,
 }
 
-/// what the login held on disk is worth for this: None = nothing usable here (none held, ended, or twitch said
-/// nothing); Some(None) = held but without the follows read; Some(Some) = ready.
-fn look(now: i64) -> Option<Option<Me>> {
+/// what the login held on disk is worth for this: its permissions, and Some when it can read follows.
+struct Look {
+    scopes: Vec<String>,
+    me: Option<Me>,
+}
+
+/// None = nothing usable is held (none, ended, or twitch said nothing).
+fn look(now: i64) -> Option<Look> {
     let held = FileStore::standard()?.load(Platform::Twitch)?;
     let (token, check) = Source::standard(Platform::Twitch, held).look(now)?;
     match check {
@@ -43,14 +48,40 @@ fn look(now: i64) -> Option<Option<Me>> {
             scopes,
             ..
         } if !client_id.is_empty() && !user_id.is_empty() => {
-            Some(may_read(&scopes).then_some(Me {
+            let me = may_read(&scopes).then_some(Me {
                 token,
                 user_id,
                 client_id,
-            }))
+            });
+            Some(Look { scopes, me })
         }
         _ => None,
     }
+}
+
+/// what a new login has to ask for again, so it takes the held one's place without losing anything.
+fn held_asks(scopes: &[String]) -> Ask {
+    Ask {
+        mod_too: crate::devwhispers::moderates(scopes),
+        whispers: scopes
+            .iter()
+            .any(|s| s == "user:manage:whispers" || s == "user:read:whispers"),
+    }
+}
+
+/// a login that can read follows: the held one, else one made now (asked for in plain words first).
+fn ready(
+    mut look: impl FnMut() -> Option<Look>,
+    login: impl FnOnce(Ask) -> std::io::Result<()>,
+) -> std::io::Result<Option<Me>> {
+    let asks = match look() {
+        Some(Look { me: Some(me), .. }) => return Ok(Some(me)),
+        Some(Look { scopes, .. }) => held_asks(&scopes),
+        None => Ask::default(),
+    };
+    println!("{}\n", tr("follows.ask"));
+    login(asks)?;
+    Ok(look().and_then(|l| l.me))
 }
 
 /// every page of the follows, newest first, as people (id, login). `page` answers one page (Err = twitch did not
@@ -145,17 +176,12 @@ fn fail(words: String) -> ! {
 /// `heatsync-tui import follows`
 pub fn run() -> std::io::Result<()> {
     let now = crate::clock::now_secs() as i64;
-    let me = match look(now) {
-        Some(Some(me)) => me,
-        // never asked (or no login at all, or one twitch turned down): say so in plain words, then ask once
-        _ => {
-            println!("{}\n", tr("follows.ask"));
-            platlogin::login_with(Platform::Twitch, true, Default::default())?;
-            match look(now) {
-                Some(Some(me)) => me,
-                _ => fail(tr("follows.failed").into()),
-            }
-        }
+    let me = ready(
+        || look(now),
+        |asks| platlogin::login_with(Platform::Twitch, true, asks).map(|_| ()),
+    )?;
+    let Some(me) = me else {
+        fail(tr("follows.failed").into())
     };
     let Ok(people) = read_all(|after| helix(&me, after)) else {
         fail(tr("follows.failed").into())
@@ -186,6 +212,57 @@ mod tests {
             Some(c) => json!({"data": data, "pagination": {"cursor": c}}),
             None => json!({"data": data, "pagination": {}}),
         }
+    }
+
+    // the new login replaces the held one: what that one could do has to be asked for again
+    #[test]
+    fn the_login_made_for_follows_keeps_mod_and_whispers() {
+        for (held, mod_too, whispers) in [
+            (vec!["chat:read"], false, false),
+            (vec!["moderator:manage:banned_users"], true, false),
+            (vec!["user:manage:whispers"], false, true),
+            (
+                vec!["moderator:manage:chat_messages", "user:read:whispers"],
+                true,
+                true,
+            ),
+        ] {
+            let mut asked = None;
+            let me = ready(
+                || {
+                    Some(Look {
+                        scopes: held.iter().map(|s| s.to_string()).collect(),
+                        me: None,
+                    })
+                },
+                |a| {
+                    asked = Some(a);
+                    Ok(())
+                },
+            )
+            .unwrap();
+            assert!(me.is_none());
+            assert_eq!(asked, Some(Ask { mod_too, whispers }), "{held:?}");
+        }
+        // nothing held: a plain login, and one that can already read is not logged in again
+        let mut asked = None;
+        let note = |a| {
+            asked = Some(a);
+            Ok(())
+        };
+        ready(|| None, note).unwrap();
+        assert_eq!(asked, Some(Ask::default()));
+        let can = || {
+            Some(Look {
+                scopes: Vec::new(),
+                me: Some(Me {
+                    token: "T".into(),
+                    user_id: "1".into(),
+                    client_id: "C".into(),
+                }),
+            })
+        };
+        assert!(ready(can, |_| panic!("no new login")).unwrap().is_some());
     }
 
     #[test]
