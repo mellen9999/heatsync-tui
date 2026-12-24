@@ -555,6 +555,107 @@ fn the_clock_row_reaches_the_account_under_its_two_wire_names() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+#[test]
+fn the_folded_children_have_no_row_of_their_own() {
+    for k in ["community_mute_threshold", "search_while_typing"] {
+        assert!(rows::ROWS.iter().all(|r| r.key != k), "{k} has no row now");
+    }
+    // the row's numbers are the words the threshold's own file line takes
+    assert_eq!(
+        rows::words(rows::Kind::Words(&rows::CROWD))[1..],
+        crate::config::CROWD_WORDS
+    );
+    let row = |k: &str| rows::ROWS.iter().find(|r| r.key == k).unwrap();
+    assert_eq!(
+        rows::words(row("community_mutes").kind),
+        ["off", "10", "25", "50", "100", "250"]
+    );
+    assert_eq!(
+        rows::words(row("emote_search").kind),
+        ["off", "tab", "typing"]
+    );
+}
+
+#[test]
+fn community_mutes_is_off_or_a_number_and_off_keeps_the_number() {
+    let (mut a, dir) = saving();
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "community_mutes");
+    assert_eq!(rows::current(&a, "community_mutes"), "off");
+    for n in ["10", "25", "50", "100", "250"] {
+        press(&mut a, KeyCode::Enter);
+        assert_eq!(rows::current(&a, "community_mutes"), n);
+        assert!(a.crowd.on, "{n}: the switch is on");
+        assert_eq!(a.crowd.threshold.to_string(), n);
+        let cfg = crate::config::parse(&file_in(&dir));
+        assert!(cfg.community_mutes, "{n}");
+        assert_eq!(cfg.community_mute_threshold.to_string(), n);
+    }
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(rows::current(&a, "community_mutes"), "off");
+    assert!(!a.crowd.on);
+    assert_eq!(a.crowd.threshold, 250, "off keeps the number");
+    let cfg = crate::config::parse(&file_in(&dir));
+    assert!(!cfg.community_mutes && cfg.community_mute_threshold == 250);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn emote_search_is_off_or_tab_or_typing_and_each_word_sets_both_keys() {
+    let (mut a, dir) = saving();
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "emote_search");
+    assert_eq!(rows::current(&a, "emote_search"), "typing", "the default");
+    for (word, on, typing) in [
+        ("off", false, true),
+        ("tab", true, false),
+        ("typing", true, true),
+    ] {
+        press(&mut a, KeyCode::Enter);
+        assert_eq!(rows::current(&a, "emote_search"), word);
+        assert_eq!((a.found.on, a.found.typing), (on, typing), "{word}");
+        let cfg = crate::config::parse(&file_in(&dir));
+        assert_eq!(
+            (cfg.emote_search, cfg.search_while_typing),
+            (on, typing),
+            "{word}: the file"
+        );
+    }
+    // off leaves the child as the last word set it
+    rows::apply(&mut a, "emote_search", "tab");
+    rows::apply(&mut a, "emote_search", "off");
+    assert_eq!((a.found.on, a.found.typing), (false, false));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn old_configs_with_the_child_keys_load_clean_and_read_as_the_merged_word() {
+    let text = "community_mutes=on\ncommunity_mute_threshold=50\nsearch_while_typing=off\n";
+    assert!(rows::bad_in(text).is_empty());
+    let cfg = crate::config::parse(text);
+    let mut a = app();
+    (a.crowd.on, a.crowd.threshold) = (cfg.community_mutes, cfg.community_mute_threshold);
+    (a.found.on, a.found.typing) = (cfg.emote_search, cfg.search_while_typing);
+    assert_eq!(rows::current(&a, "community_mutes"), "50");
+    assert_eq!(rows::current(&a, "emote_search"), "tab");
+    // a number with its parent off is off, and the number waits
+    let cfg = crate::config::parse("community_mute_threshold=100\nemote_search=off\n");
+    (a.crowd.on, a.crowd.threshold) = (cfg.community_mutes, cfg.community_mute_threshold);
+    (a.found.on, a.found.typing) = (cfg.emote_search, cfg.search_while_typing);
+    assert_eq!(rows::current(&a, "community_mutes"), "off");
+    assert_eq!(a.crowd.threshold, 100);
+    assert_eq!(rows::current(&a, "emote_search"), "off");
+    // a value the reader cannot take is marked on the merged row
+    assert_eq!(
+        rows::bad_in("community_mute_threshold=30\n"),
+        [("community_mutes", "30".to_string())]
+    );
+    assert_eq!(
+        rows::bad_in("search_while_typing=maybe\n"),
+        [("emote_search", "maybe".to_string())]
+    );
+}
+
 const YT: [&str; 5] = [
     "event_yt_superchat",
     "event_yt_supersticker",

@@ -58,6 +58,10 @@ const NEXT: Option<&str> = Some("settings.n_next");
 /// the words of the `clock` row: no stamp, or the 24h or 12h one, with or without seconds.
 const CLOCK: [&str; 5] = ["off", "24h", "24h+seconds", "12h", "12h+seconds"];
 
+/// the words of the `community_mutes` row: off, or on with how many people must have muted a name.
+/// the numbers are `config::CROWD_WORDS`, the words the threshold's own file line takes.
+pub(super) const CROWD: [&str; 6] = ["off", "10", "25", "50", "100", "250"];
+
 /// the five youtube paid-event switches the one `event_yt` row sets (one handler reads them, core's youtube.rs).
 const YT: [&str; 5] = [
     "event_yt_superchat",
@@ -176,16 +180,9 @@ pub(super) const ROWS: &[Row] = &[
     row(
         "emote_search",
         0,
-        Kind::Bool,
+        Kind::Words(&["off", "tab", "typing"]),
         "settings.d_emote_search",
         Some("settings.n_emote_search"),
-    ),
-    row(
-        "search_while_typing",
-        0,
-        Kind::Bool,
-        "settings.d_search_while_typing",
-        Some("settings.n_search_while_typing"),
     ),
     row("confirm_ban", 0, Kind::Bool, "settings.d_confirm_ban", None),
     row(
@@ -209,16 +206,9 @@ pub(super) const ROWS: &[Row] = &[
     row(
         "community_mutes",
         1,
-        Kind::Bool,
+        Kind::Words(&CROWD),
         "settings.d_community_mutes",
-        None,
-    ),
-    row(
-        "community_mute_threshold",
-        1,
-        Kind::Words(&crate::config::CROWD_WORDS),
-        "settings.d_community_mute_threshold",
-        None,
+        Some("settings.n_community_mutes"),
     ),
     row(
         "collapse_timeouts",
@@ -408,6 +398,17 @@ pub(super) fn words(kind: Kind) -> Vec<&'static str> {
 pub(super) fn parts(row: &Row) -> Vec<(&'static str, Kind)> {
     match row.key {
         "event_yt" => YT.iter().map(|k| (*k, Kind::Bool)).collect(),
+        "community_mutes" => vec![
+            ("community_mutes", Kind::Bool),
+            (
+                "community_mute_threshold",
+                Kind::Words(&crate::config::CROWD_WORDS),
+            ),
+        ],
+        "emote_search" => vec![
+            ("emote_search", Kind::Bool),
+            ("search_while_typing", Kind::Bool),
+        ],
         "clock" => vec![
             ("timestamps", Kind::Bool),
             ("timestamp_format", Kind::Words(&["24h", "12h"])),
@@ -445,6 +446,19 @@ pub(super) fn writes<'a>(key: &'a str, word: &'a str) -> Vec<(&'a str, &'a str)>
                 ("timestamp_seconds", "on"),
             ],
             w => vec![("timestamps", w)],
+        },
+        // a number is on, at that many people; the threshold is kept when it is off
+        "community_mutes" if word.parse::<u32>().is_ok() => {
+            vec![
+                ("community_mutes", "on"),
+                ("community_mute_threshold", word),
+            ]
+        }
+        // each word is the parent on with the child's own say; off leaves the child as it was
+        "emote_search" => match word {
+            "tab" => vec![("emote_search", "on"), ("search_while_typing", "off")],
+            "typing" => vec![("emote_search", "on"), ("search_while_typing", "on")],
+            w => vec![("emote_search", w)],
         },
         _ => vec![(key, word)],
     }
@@ -498,6 +512,23 @@ pub(super) fn current(app: &App, key: &str) -> String {
                 0 => "off",
                 n if n == YT.len() => "on",
                 _ => "mixed",
+            };
+            word.into()
+        }
+        // off, or the number of people it takes: the threshold only counts while the switch is on
+        "community_mutes" => {
+            if app.crowd.on {
+                app.crowd.threshold.to_string()
+            } else {
+                "off".into()
+            }
+        }
+        // off, or tab, or tab and the word you pause on
+        "emote_search" => {
+            let word = match (app.found.on, app.found.typing) {
+                (false, _) => "off",
+                (true, false) => "tab",
+                (true, true) => "typing",
             };
             word.into()
         }

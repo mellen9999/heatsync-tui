@@ -1126,7 +1126,6 @@ settings.d_chat_logs	14380e91	353be4cf
 settings.d_clock	6a4ada44	c67d8239
 settings.d_collapse_timeouts	06a51d42	8a3d6c8e
 settings.d_colon_list	d9534435	b5c6f167
-settings.d_community_mute_threshold	4f67f140	ca1298a7
 settings.d_community_mutes	7f55e6df	1fc13451
 settings.d_confirm_ban	fbe79285	74a05023
 settings.d_console_palette	8463b0ca	c6d8082b
@@ -1176,7 +1175,6 @@ settings.d_platform_tags	260c8638	82fa0b05
 settings.d_pronouns	9bae4cc5	22cf7c48
 settings.d_quiet_tabs	7b4a724e	061eeb5c
 settings.d_readable	440625e0	26a95d42
-settings.d_search_while_typing	cb2148c2	a112c40e
 settings.d_seventv_paints	810046e4	259938f0
 settings.d_share_emotes	1043d1dc	ee7c38ee
 settings.d_show_drugs	de8473c7	5b1eb8a1
@@ -1196,13 +1194,13 @@ settings.d_zebra	2b990510	03c66142
 settings.local	d2f8b74d	b6519741
 settings.local_note	85398ada	6fcaac08
 settings.n_account_tabs	bbfba65b	4e2ce643
+settings.n_community_mutes	4f67f140	ca1298a7
 settings.n_content	a11c0f23	fa63fa20
-settings.n_emote_search	c22fb134	9c61269a
+settings.n_emote_search	3f9e62db	1c4b39ba
 settings.n_heat_bars	77530ab3	7d535667
 settings.n_holiday_emotes_first	9d8211e3	d3424550
 settings.n_link_previews	f360eba3	38230080
 settings.n_next	8231b648	93665cb4
-settings.n_search_while_typing	48a09673	e4f56d5f
 settings.n_share_emotes	115da291	15df2ef7
 settings.n_update	6e5f37e9	d2781a93
 settings.not_synced	e905ecaf	3397ae5b
