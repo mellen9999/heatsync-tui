@@ -1,12 +1,12 @@
 name: starved re-run
 
 # a ci or release job github never gave a machine (it happens to the mac job) is run again instead of leaving
-# main red or a tag with no downloads (0.20.19's mac build starved twice). it cannot live inside the run: a run
-# cannot re-run itself, so this waits for it to finish. a job that started and failed is never re-run
-# (scripts/ci-rerun-starved.sh).
+# main red or a tag with no downloads (0.20.19's mac build starved twice). the mac test is its own workflow
+# (ci macos) so linux and windows report without it. it cannot live inside the run: a run cannot re-run itself,
+# so this waits for it to finish. a job that started and failed is never re-run (scripts/ci-rerun-starved.sh).
 on:
   workflow_run:
-    workflows: [ci, release]
+    workflows: [ci, ci macos, release]
     types: [completed]
 
 permissions:

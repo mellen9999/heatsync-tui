@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # a tag also gets the release-profile build below. release.yml builds and publishes the files; this is the same
-    # build on all three systems before anyone looks at that run
+    # build on all three systems (mac in ci-macos.yml) before anyone looks at that run
     tags: ['v*']
   pull_request:
 
@@ -23,11 +23,13 @@ env:
 jobs:
   test:
     strategy:
-      # Never fail-fast: a windows-only or macos-only break is exactly the kind
+      # Never fail-fast: a windows-only or linux-only break is exactly the kind
       # of thing worth seeing in full rather than having its siblings cancelled.
+      # the mac leg is its own workflow (ci-macos.yml): github's mac pool is the scarce one, and a job it never
+      # starts must not hold linux and windows red for 15 minutes
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     # a hung test fails the job in minutes, not after github's six hours (a full run takes ~4)
     timeout-minutes: 20

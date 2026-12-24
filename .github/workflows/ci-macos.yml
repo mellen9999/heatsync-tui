@@ -1,0 +1,57 @@
+name: ci macos
+
+# the mac leg of ci.yml, same steps, its own run and its own check. github's hosted mac pool is the scarce one ("due
+# to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times", then "not acquired by
+# runner of type hosted even after multiple attempts", cancelled at 15.0 min with no step run). as a matrix leg that
+# held ubuntu + windows red with it. alone, they report in ~6 min and only this check waits. starved-rerun.yml runs a
+# starved mac job again (at most twice); a mac job that started and failed stays red. it is still a required leg of
+# every release: release.yml builds, runs and publishes the mac binary and cannot publish without it
+
+on:
+  push:
+    branches: [main]
+    # a tag also gets the release-profile build below, the same one ci.yml runs on linux and windows
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+# a new push to a pull request replaces that pull request's older run: only the newest commit is worth a machine.
+# a push to main is a group of its own (the commit) and is never cancelled: every commit on main gets its answer
+concurrency:
+  group: ci-macos-${{ github.event.pull_request.number || github.sha }}-${{ github.ref_type }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: test (macos-15)
+    # apple silicon, pinned: the label release.yml builds the shipped mac binary on. macos-latest is migrating to
+    # macos-26 (a new, smaller arm64 pool) and would change under this check without a commit
+    runs-on: macos-15
+    # a hung test fails the job in minutes, not after github's six hours (a full run takes ~4). the wait for a
+    # machine is github's own 15 min cap and no setting here moves it: starved-rerun.yml answers it
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --locked -- -D warnings
+
+      - run: cargo test --workspace --locked
+
+      # the release profile (lto, one codegen unit) is the slowest build here, 3 to 4 minutes on each system. a plain
+      # push does not need it: the code it builds is the code clippy and the tests just built. a tag does: the
+      # release it is about to become has to build on all three, and cargo.lock has to follow the version
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: cargo build --release --locked
