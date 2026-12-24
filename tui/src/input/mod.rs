@@ -330,6 +330,9 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     // the plain key, so ctrl-x never closes the tab and ctrl-l never flips the list. ctrl and alt together
     // is how windows reports AltGr, which types characters, so that pair still counts as typing one.
     let chord = ctrl != alt || k.modifiers.contains(KeyModifiers::SUPER);
+    if crate::replay::key(app, k) {
+        return Flow::Continue;
+    }
     match k.code {
         KeyCode::Char('u') if ctrl && !alt => scrollback(app, Step::Half(-1)),
         KeyCode::Char('d') if ctrl && !alt => scrollback(app, Step::Half(1)),

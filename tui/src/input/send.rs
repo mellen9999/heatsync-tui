@@ -348,6 +348,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::feedact::pinned(app);
             return Flow::Continue;
         }
+        slash::Cmd::Vod(arg) => {
+            app.line.accept();
+            crate::replay::command(app, &arg);
+            return Flow::Continue;
+        }
         slash::Cmd::Trending => {
             app.line.accept();
             crate::trending::run(app);

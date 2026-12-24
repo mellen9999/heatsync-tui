@@ -78,6 +78,7 @@ pub mod posttickets;
 pub mod pred;
 pub mod proto;
 pub mod rate;
+pub mod replay;
 pub mod resume;
 pub mod room;
 pub mod rules;
@@ -162,6 +163,8 @@ pub enum TabKind {
     Mentions,
     Whispers,
     ModLog,
+    /// a twitch vod's chat, replayed (`/vod`): never saved, never sends, takes no live line.
+    Replay,
 }
 
 impl TabKind {
@@ -181,6 +184,7 @@ impl TabKind {
             TabKind::Feed => "feed",
             TabKind::Whispers => "whispers",
             TabKind::ModLog => "modlog",
+            TabKind::Replay => "replay",
         }
     }
 
@@ -737,6 +741,8 @@ pub struct Channel {
     /// a youtube tab named by a video or a channel id: the channel's own name once its stream
     /// says it (memory only). the label shows it; the name stays the key.
     pub owner: String,
+    /// a replay tab's vod and clock, once the vod has answered.
+    pub replay: Option<Box<replay::Replay>>,
 }
 
 /// what a tab has waiting, for its color: nothing, chat, a stream event, or a ping.
@@ -780,6 +786,7 @@ impl Channel {
             only: None,
             tally: None,
             owner: String::new(),
+            replay: None,
             fold: Default::default(),
             shown: Shown {
                 cap: cap.saturating_mul(4),
@@ -1203,8 +1210,11 @@ impl Channel {
 
     /// does a line for (platform, channel) belong to this tab?
     pub fn matches(&self, platform: Platform, name: &str) -> bool {
-        self.subs()
-            .any(|(p, n)| p == platform && n.eq_ignore_ascii_case(name))
+        // a replay shows the past: nothing live lands in it
+        self.kind != TabKind::Replay
+            && self
+                .subs()
+                .any(|(p, n)| p == platform && n.eq_ignore_ascii_case(name))
     }
 
     /// the id a rule scoped to a channel names this tab by (the extension's tab id): its twitch name, else

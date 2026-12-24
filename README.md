@@ -185,6 +185,14 @@ through tmux the colours only reach the console when tmux lets them out: add `se
 
 the console picture is a small copy of the stream (360p at most, 15 frames a second) so it stays light on a small machine.
 
+## replaying a vod
+
+`/vod <vod link or id> [time]` opens a twitch vod's chat in a tab of its own, paced in time and marked `▶ replay`.
+
+`space` pauses, `,` `.` seek 5 seconds, `<` `>` a minute, `[` `]` change speed, `t` types a time to jump to, `w` opens the video, `x` closes.
+
+the video is not driven: seek it to the same time yourself.
+
 ## keys
 
 - `j`/`k` — switch channel

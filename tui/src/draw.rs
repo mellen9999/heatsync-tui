@@ -1673,6 +1673,7 @@ pub(crate) fn draw_footer(
                     },
                     TabKind::Mentions => tr("draw.hint_mentions").into(),
                     TabKind::ModLog => tr("draw.hint_modlog").into(),
+                    TabKind::Replay => tr("draw.hint_replay").into(),
                     TabKind::Channel if ch.merged() => tr("draw.hint_merged").into(),
                     TabKind::Channel => tr("draw.hint_channel").into(),
                 };

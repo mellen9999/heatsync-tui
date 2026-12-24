@@ -152,6 +152,10 @@ pub(super) fn part_channel(app: &mut App, which: Option<&str>) {
 
 /// unsubscribe every source a tab merges.
 pub(crate) fn part_subs(out: &Option<net::Tx>, ch: &Channel) {
+    // a replay joined nothing: leaving would take the live tab's room with it
+    if ch.kind == heatsync_core::TabKind::Replay {
+        return;
+    }
     if let Some(out) = out {
         for (p, n) in ch.subs() {
             let _ = out.send(net::Outbound::Part {

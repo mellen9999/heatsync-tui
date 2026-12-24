@@ -252,6 +252,7 @@ draw.hint_feed	fbf656f3	058b91cf
 draw.hint_mentions	9ec141bf	462d1ede
 draw.hint_merged	1a22293d	353ee351
 draw.hint_modlog	b4dcaef8	5ab92d50
+draw.hint_replay	f47382a9	4592ac5c
 draw.hint_whispers	26b0e44f	e8e82500
 draw.manage_empty	717bc3c2	c8cd6b70
 draw.mode_archive	98fe03c5	c418a9ba
@@ -1052,6 +1053,18 @@ registry.asking	f577c43a	cfd78cfc
 registry.demo	36e6b20d	b1d192d0
 registry.failed	b08a5ec9	54cc233a
 registry.none	98798f65	0e307db2
+replay.demo	02ee7b80	a0c75b23
+replay.failed	e9e60884	4f67fd48
+replay.gone	b33ad932	617e8166
+replay.label	d0500bd2	ea96d8c3
+replay.loading	e8f1afd3	18779501
+replay.none	9d17b66c	8566cdcf
+replay.only_stream	559c88f2	6c2a4cb5
+replay.paused	0a1997cb	d5d5e723
+replay.reading	544d2963	9fb9f6f9
+replay.redeem	0cdd3f25	6e516bab
+replay.unread	1d2f78fe	d1441e02
+replay.usage	d7f45364	07592045
 room.emote_only_off	15944ec9	66ed3eae
 room.emote_only_on	1d35246d	f59f575a
 room.followers_dur	e0baf6be	91ab441d
@@ -1281,6 +1294,7 @@ slash.d_unflip	02e846c0	d188e51b
 slash.d_unfollow	f357dece	a3b1a9eb
 slash.d_unpin	4d7ac2af	ca37f466
 slash.d_user	967eff5f	8e2d0015
+slash.d_vod	9fdedff3	fc9ab406
 slash.d_w	49f2cb21	12d1d6eb
 slash.d_watch	9cffa91c	4b989988
 slash.d_whispers	5972553e	b4b78edf

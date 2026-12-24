@@ -1243,6 +1243,31 @@ fn live_top_path(limit: u32, heat: bool) -> String {
     format!("/api/live/top?limit={limit}&sort={sort}")
 }
 
+/// a vod's facts, through heatsync's helix proxy. `Err` = the status that said why (0 = no answer).
+pub fn vod(id: &str) -> Result<heatsync_core::replay::Vod, u16> {
+    let url = format!("{BASE}/api/twitch/vod/{id}");
+    let v: serde_json::Value = match agent().get(&url).call() {
+        Ok(mut r) => r.body_mut().read_json().map_err(|_| 0_u16)?,
+        Err(ureq::Error::StatusCode(s)) => return Err(s),
+        Err(_) => return Err(0),
+    };
+    heatsync_core::replay::parse_vod(&v, id).ok_or(0)
+}
+
+/// five minutes of a replay's chat; `None` = not read, ask again.
+pub fn replay_bucket(
+    channel: &str,
+    bucket: i64,
+    start: i64,
+) -> Option<heatsync_core::replay::Bucket> {
+    let url = format!(
+        "{BASE}{}",
+        heatsync_core::replay::bucket_path(channel, bucket)
+    );
+    let v: serde_json::Value = agent().get(&url).call().ok()?.body_mut().read_json().ok()?;
+    heatsync_core::replay::parse_bucket(&v, channel, start)
+}
+
 /// `/api/live/top` — the busiest live streams across twitch/kick/youtube: the most watched first, or with
 /// `heat` the hottest first.
 pub fn live_top(limit: u32, heat: bool) -> Option<Vec<LiveStream>> {

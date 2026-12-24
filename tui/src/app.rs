@@ -338,6 +338,8 @@ pub(crate) struct App {
     pub(crate) link_told: std::collections::HashSet<(Platform, String)>,
     /// mention log + feed backlog channel for the virtual tabs.
     pub(crate) special: crate::special::State,
+    /// `/vod`: the answers on their way (replay.rs).
+    pub(crate) vods: crate::replay::Io,
 }
 
 impl App {

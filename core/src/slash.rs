@@ -54,6 +54,8 @@ pub enum Cmd {
     Pinned,
     /// `/trending` — the people with the most heat on heatsync, listed in this tab.
     Trending,
+    /// `/vod <id|link> [time]` — a twitch vod's chat in a tab of its own.
+    Vod(String),
     /// `/status` — this tab's twitch channel: live or not, title, game, and the chat modes on.
     Status,
     /// `/watch` — play this tab's live stream in mpv: a window, a tmux pane, or the whole screen.
@@ -578,6 +580,7 @@ pub fn parse(input: &str) -> Cmd {
         "watch" => Cmd::Watch,
         "pinned" => Cmd::Pinned,
         "trending" => Cmd::Trending,
+        "vod" => Cmd::Vod(arg.unwrap_or_default().to_string()),
         "set" => match arg {
             Some(a) => {
                 let (k, v) = a.split_once(char::is_whitespace).unwrap_or((a, ""));

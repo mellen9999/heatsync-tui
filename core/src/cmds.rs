@@ -225,6 +225,7 @@ pub const TABLE: &[Spec] = &[
     c("pinned", &[], "", "slash.d_pinned", Talk, Ours),
     c("trending", &[], "", "slash.d_trending", People, Ours),
     c("sets", &[], "", "slash.d_sets", Talk, Ours),
+    c("vod", &[], "<id|link> [time]", "slash.d_vod", People, Ours),
     c(
         "tags",
         &[],

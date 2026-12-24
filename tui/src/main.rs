@@ -166,6 +166,7 @@ mod quiet;
 mod readme_claims;
 mod refresh;
 mod registry;
+mod replay;
 mod rulecmd;
 mod rulesacked;
 mod rulesync;
@@ -667,6 +668,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             card: None,
             archive: None,
             special: special::State::new(false),
+            vods: Default::default(),
             solo: None,
             unlinked: Default::default(),
             link_told: Default::default(),
@@ -1082,6 +1084,7 @@ fn build_live(
         card: None,
         archive: None,
         special: special::State::new(ws_cli),
+        vods: Default::default(),
         solo: None,
         unlinked: Default::default(),
         link_told: Default::default(),
@@ -1108,7 +1111,8 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         .channels
         .iter()
         .map(|c| c.kind)
-        .filter(|k| k.is_special())
+        // a replay is a look at the past, not a tab to bring back
+        .filter(|k| k.is_special() && *k != heatsync_core::TabKind::Replay)
         .collect();
     let mut cfg = config::Config {
         tab_pos: app.tab_pos,
@@ -1368,6 +1372,7 @@ fn run(
         dirty |= app.preds.tick(asking, now, clock::now_secs() as i64);
         dirty |= app.live_tabs.tick(&app.channels, now);
         dirty |= input::drop_stale_list(&mut app);
+        dirty |= replay::pump(&mut app);
         // console tier: ask whether the console is showing us before anything is
         // drawn or painted. coming back (or a moved pane) starts from a clean screen.
         if let Some(fb) = &app.fb {

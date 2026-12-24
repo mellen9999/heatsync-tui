@@ -413,7 +413,7 @@ pub(crate) fn add(app: &mut App, kind: TabKind) -> usize {
         }
         TabKind::Whispers => talk::load_history(app),
         TabKind::Mentions => talk::load_hits(app),
-        TabKind::ModLog | TabKind::Channel => {}
+        TabKind::ModLog | TabKind::Channel | TabKind::Replay => {}
     }
     at
 }
@@ -693,7 +693,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                 true,
             ),
             // the log is built here from the removals themselves, never sent
-            TabKind::ModLog => {}
+            TabKind::ModLog | TabKind::Replay => {}
             // only the live posts the view on screen takes (every one in new, a followed author's in follows)
             TabKind::Feed if !crate::feedview::takes(app, &s.line) => {}
             TabKind::Feed | TabKind::Whispers => {
@@ -959,6 +959,7 @@ pub(crate) fn send(app: &mut App, kind: TabKind, text: &str, reply: Option<Strin
             Some(c) => return talk::direct(app, c.dm, &c.login, text),
             None => app.status = Some(tr("special.say_who").into()),
         },
+        TabKind::Replay => app.status = Some(tr("replay.reading").into()),
         _ => app.status = Some(trf("special.read_only", &[("tab", kind.name())])),
     }
     false
@@ -1165,6 +1166,7 @@ pub(crate) mod tests {
             pick_rx,
             pick_inflight: false,
             special: State::with_log(mentions::Log::open(None)),
+            vods: Default::default(),
             solo: None,
             unlinked: Default::default(),
             link_told: Default::default(),
