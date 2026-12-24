@@ -123,6 +123,7 @@ mod livetabs;
 mod localfollow;
 mod localhide;
 mod lock;
+mod logoutall;
 mod mentions;
 mod mockart;
 mod mockimg;
@@ -385,7 +386,7 @@ fn main() -> io::Result<()> {
         Some("logout") => {
             return match platlogin::target(args.get(1).map(String::as_str)) {
                 Ok(Some(p)) => platlogin::logout(p),
-                Ok(None) => cli::logout(),
+                Ok(None) => logoutall::run(),
                 Err(word) => {
                     eprintln!("{}", platlogin::what(&word));
                     std::process::exit(2);

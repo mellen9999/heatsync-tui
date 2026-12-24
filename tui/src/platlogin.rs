@@ -287,29 +287,35 @@ pub fn logout(p: Platform) -> std::io::Result<()> {
         );
         return Ok(());
     };
-    let Some(held) = store.load(p) else {
-        println!(
-            "{}",
-            trf("cli.platform_not_logged_in", &[("platform", plat)])
-        );
-        return Ok(());
-    };
-    let Ok(ended) = end_and_forget(&grant::Live, &store, p, &held) else {
+    let Ok(line) = end_login(&grant::Live, &store, p) else {
         eprintln!("{}", tr("cli.delete_failed"));
         std::process::exit(1);
     };
-    if ended {
-        println!("{}", trf("cli.platform_logged_out", &[("platform", plat)]));
-    } else {
-        println!(
-            "{}",
-            trf(
-                "cli.platform_logged_out_local",
-                &[("platform", plat), ("where", where_to_end(p))]
-            )
-        );
-    }
+    println!(
+        "{}",
+        line.unwrap_or_else(|| trf("cli.platform_not_logged_in", &[("platform", plat)]))
+    );
     Ok(())
+}
+
+/// end the login held for `p` and forget it here: the line saying how it went, or None when none was held.
+pub(crate) fn end_login(
+    net: &dyn grant::Net,
+    store: &dyn Store,
+    p: Platform,
+) -> std::io::Result<Option<String>> {
+    let plat = p.id();
+    let Some(held) = store.load(p) else {
+        return Ok(None);
+    };
+    Ok(Some(if end_and_forget(net, store, p, &held)? {
+        trf("cli.platform_logged_out", &[("platform", plat)])
+    } else {
+        trf(
+            "cli.platform_logged_out_local",
+            &[("platform", plat), ("where", where_to_end(p))],
+        )
+    }))
 }
 
 /// end the login at the platform, then forget it here whatever came of that: signing out never waits on an

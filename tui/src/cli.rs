@@ -633,12 +633,10 @@ fn print_kick(me: &serde_json::Value, base: &str) {
     }
 }
 
-/// `heatsync-tui logout` — kill the login on the server, then delete the file.
-pub fn logout() -> std::io::Result<()> {
-    let Some(s) = hsauth::load_session() else {
-        println!("{}", tr("cli.not_logged_in"));
-        return Ok(());
-    };
+/// the heatsync account half of `logout`: kill the login on the server, then delete the file. the line to
+/// print, or None when no account is logged in here.
+pub fn logout_account() -> Option<String> {
+    let s = hsauth::load_session()?;
     let client = hsauth::Client::new(&s, std::sync::Arc::new(hsauth::UreqTransport));
     let revoked = client.revoke();
     let removed = hsauth::delete_session();
@@ -646,14 +644,13 @@ pub fn logout() -> std::io::Result<()> {
     rulesacked::clear();
     crate::liststore::forget_use();
     match (revoked, removed) {
-        (true, true) => println!("{}", tr("cli.logged_out_ok")),
-        (false, true) => println!("{}", tr("cli.logged_out_local")),
+        (true, true) => Some(tr("cli.logged_out_ok").to_string()),
+        (false, true) => Some(tr("cli.logged_out_local").to_string()),
         (_, false) => {
             eprintln!("{}", tr("cli.delete_failed"));
             std::process::exit(1);
         }
     }
-    Ok(())
 }
 
 /// one line per platform login: who is logged in and the command that ends it, never the token. with

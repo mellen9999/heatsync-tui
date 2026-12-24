@@ -502,7 +502,7 @@ input.main_emotes_tier	a9bda3a0	c8f77c83
 input.main_no_tty	2c115c79	f61fba91
 input.main_tier_fb	3e222e50	5b71e93b
 input.main_tier_text	72da3597	dcd779df
-input.main_usage	f3195091	d3fb96d2
+input.main_usage	bc3422b1	b9fa639b
 input.notice_msg_banned	9ba0c735	b8f5eef7
 input.notice_msg_channel_blocked	09b91c71	226892a6
 input.notice_msg_channel_suspended	149991f1	86a81a82
