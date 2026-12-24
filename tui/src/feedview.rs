@@ -158,13 +158,21 @@ fn author_followed(app: &App, id: &str, name: &str) -> bool {
 
 /// the one plain line a follows view with nobody in it says, when its read is back and no live post of a followed
 /// author has joined. a stranger's post never fills the view: the way out is `/feed hot`, named in the line.
+/// with no heatsync login and nobody on this machine's list, what is missing is the follows, not their posts:
+/// the line names the twitch import (a follow list kept in another app is not this one's).
 pub(crate) fn empty(app: &App) -> Option<&'static str> {
     let ch = app.channels.get(app.focus)?;
     (ch.kind == TabKind::Feed
         && app.special.feed_view == View::Following
         && app.special.feed_settled
         && ch.messages.iter().all(heatsync_core::filter::hidden))
-    .then(|| tr("feedview.follows_none"))
+    .then(|| {
+        if app.hs.is_none() && app.special.local_follows.is_empty() {
+            tr("feedview.no_follows")
+        } else {
+            tr("feedview.follows_none")
+        }
+    })
 }
 
 /// does a live post of the whole feed belong in the tab as it is now: every one in new, only a followed
@@ -570,6 +578,20 @@ mod tests {
             b.special.feed_settled = true;
             assert_eq!(empty(&b), None);
         }
+    }
+
+    #[test]
+    fn with_no_login_and_nobody_followed_here_the_line_names_the_twitch_import() {
+        let mut a = live_app(View::Following);
+        a.special.local_follows = heatsync_core::localfollows::Follows::default();
+        a.focus = crate::special::find(&a, TabKind::Feed).unwrap();
+        a.special.feed_settled = true;
+        let say = empty(&a).expect("the line");
+        assert_eq!(say, tr("feedview.no_follows"));
+        assert!(say.contains("heatsync-tui import follows"), "{say}");
+        // one follow on this machine and the line is about their posts again
+        a.special.local_follows.add("u7", "ann");
+        assert_eq!(empty(&a), Some(tr("feedview.follows_none")));
     }
 
     #[test]
