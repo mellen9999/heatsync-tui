@@ -656,6 +656,23 @@ fn old_configs_with_the_child_keys_load_clean_and_read_as_the_merged_word() {
     );
 }
 
+#[test]
+fn the_longest_clock_word_keeps_every_description_in_line() {
+    let mut a = app();
+    rows::apply(&mut a, "clock", "12h+seconds");
+    press(&mut a, KeyCode::Char('s'));
+    let all = screen(&a, 120, 90);
+    let at = |name: &str, desc: &str| {
+        let l = all.iter().find(|l| l.contains(name)).expect(name);
+        l.find(tr(desc)).unwrap_or_else(|| panic!("{name}: {l}"))
+    };
+    assert!(all.iter().any(|l| l.contains("12h+seconds")));
+    assert_eq!(
+        at("clock", "settings.d_clock"),
+        at("zebra", "settings.d_zebra")
+    );
+}
+
 const YT: [&str; 5] = [
     "event_yt_superchat",
     "event_yt_supersticker",

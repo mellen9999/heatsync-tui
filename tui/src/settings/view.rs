@@ -72,9 +72,11 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
     let vis = super::visible(&st.filter);
     let cursor = st.cursor.min(vis.len().saturating_sub(1));
     let name_w = rows::ROWS.iter().map(|r| r.key.width()).max().unwrap_or(0);
-    let value_w = [tr("input.state_on"), tr("input.state_off"), "pictures"]
+    // wide enough for the longest word any row holds (`12h+seconds`), so the descriptions line up
+    let value_w = rows::ROWS
         .iter()
-        .map(|s| s.width())
+        .flat_map(|r| rows::words(r.kind))
+        .map(|w| shown(w).width())
         .max()
         .unwrap_or(0);
     let mark_w = [tr("settings.synced"), tr("settings.local")]
