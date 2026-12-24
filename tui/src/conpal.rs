@@ -401,7 +401,9 @@ fn write_reset(fd: libc::c_int, route: Route, live: &AtomicBool) {
     }
 }
 
-/// tests that touch this process's one palette take this first: they share its three statics.
+/// tests that touch this process's one palette take this first: they share its three statics. the tests that
+/// set or assert the other process-wide switches (`emote::set_fold`, `set_inventory`, which `wire::from_config`
+/// and the settings rows write) take it too: one lock, so none can deadlock another.
 #[cfg(test)]
 pub(crate) static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

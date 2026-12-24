@@ -90,6 +90,11 @@ mod tests {
     /// quiet-the-noise wave must show on the app (a key read only under `--mock` once shipped dead).
     #[test]
     fn every_setting_and_the_people_file_reach_the_app() {
+        // from_config sets the process-wide switches (case folding, inventory, palette) and the assert below
+        // reads one back: a parallel default-config test must not reset it in between
+        let _s = crate::conpal::SERIAL
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let cfg = crate::config::parse(
             "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nflame=off\nfirst_glow=off\nplatform_tags=off\nheat_bars=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\nlink_previews=on\ntimestamp_seconds=on\ncase_insensitive_emotes=on\ncollapse_timeouts=off\ndim_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
         );

@@ -169,6 +169,10 @@ fn animate_emotes_off_holds_every_animation_on_its_first_frame_and_is_written() 
 
 #[test]
 fn every_row_but_the_process_wide_ones_changes_the_app_and_comes_back() {
+    // case_insensitive_emotes and heatsync_emotes are process-wide too: no test may read them mid-walk
+    let _s = crate::conpal::SERIAL
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let (mut a, dir) = saving();
     // the adult rows ask their question first (tested apart): this device already said yes
     crate::adult::confirm().unwrap();
@@ -765,6 +769,10 @@ fn turning_a_category_off_never_asks() {
 
 #[test]
 fn a_content_line_in_the_config_without_the_yes_stays_off_and_says_how_to_confirm() {
+    // from_config sets the process-wide switches (case folding, inventory, palette): one test at a time
+    let _s = crate::conpal::SERIAL
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     use heatsync_core::cw;
     let dir = crate::config::own_test_dir();
     let cfg = crate::config::parse("show_nsfw=on\nshow_hate=on\nshow_drugs=off\n");
@@ -821,6 +829,10 @@ fn every_row_knows_its_default_and_it_is_the_accounts_default_too() {
 
 #[test]
 fn capital_r_asks_and_only_a_y_puts_every_row_back() {
+    // the reset writes the process-wide switches back to their defaults
+    let _s = crate::conpal::SERIAL
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let (mut a, dir) = saving();
     open(&mut a);
     let before = rows::current(&a, "zebra");
