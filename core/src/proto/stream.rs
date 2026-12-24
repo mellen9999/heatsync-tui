@@ -453,12 +453,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
             } else {
                 trf("proto.spike", &[("rate", &format!("{rate:.0}"))])
             };
-            // the moment's own page (the site's ¶ on the row), when the server kept it: a link like any other
-            let page = v
-                .get("id")
-                .and_then(Value::as_u64)
-                .filter(|n| *n > 0)
-                .map_or_else(String::new, |n| format!("https://heatsync.org/moment/{n}"));
+            // no link to the moment's page: the row says it all, as on the site and the ext
             note_line(
                 platform,
                 channel,
@@ -466,7 +461,7 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
                 None,
                 NoteKind::Spike,
                 what,
-                page,
+                String::new(),
             )
             .map(|l| held_by(l, Switch::Spike))
         }

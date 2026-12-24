@@ -1944,9 +1944,10 @@ fn spike_and_raid_frames_read_terse() {
         }
         _ => panic!(),
     }
+    // a kept moment has an id: still no link on the row
     let kept = r##"{"type":"moment:spike","id":812,"platform":"twitch","channel":"c","rate":34}"##;
     match parse(kept) {
-        Event::Chat(l) => assert_eq!(l.content, "https://heatsync.org/moment/812"),
+        Event::Chat(l) => assert_eq!(l.content, ""),
         _ => panic!(),
     }
     let raid = r##"{"type":"stream:raid","platform":"twitch","channel":"c",
