@@ -90,3 +90,121 @@ fn an_adult_row_opens_the_screen_on_its_question_first() {
     assert_eq!(a.status, Some(crate::adult::ask_line()));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// the names a merge or a cut took off the screen still set the key they always set.
+#[test]
+fn a_retired_name_still_sets_its_stored_key_from_a_script_or_habit() {
+    use heatsync_core::events::Switch;
+    let (mut a, dir) = saving();
+    let said = |a: &App, key: &str, state: &str| {
+        trf("input.status_switch", &[("what", key), ("state", state)])
+            == a.status.clone().unwrap_or_default()
+    };
+    send(&mut a, "/set timestamps on");
+    assert!(a.stamps && said(&a, "timestamps", tr("input.state_on")));
+    send(&mut a, "/set timestamps off");
+    assert!(!a.stamps);
+    send(&mut a, "/set timestamp_format 12h");
+    assert!(a.twelve && said(&a, "timestamp_format", "12h"));
+    send(&mut a, "/set timestamp-format 24h");
+    assert!(!a.twelve);
+    send(&mut a, "/set timestamp_seconds on");
+    assert!(a.stamp_seconds);
+    send(&mut a, "/set timestamp_seconds off");
+    assert!(!a.stamp_seconds);
+    send(&mut a, "/set search_while_typing off");
+    assert!(!a.found.typing && a.found.on, "only the child moved");
+    send(&mut a, "/set search_while_typing on");
+    assert!(a.found.typing);
+    send(&mut a, "/set community_mute_threshold 100");
+    assert_eq!(a.crowd.threshold, 100);
+    assert!(!a.crowd.on, "the number alone does not turn the switch on");
+    for (key, sw) in [
+        ("event_yt_superchat", Switch::YtSuperchat),
+        ("event_yt_supersticker", Switch::YtSupersticker),
+        ("event_yt_membership", Switch::YtMembership),
+        ("event_yt_milestone", Switch::YtMilestone),
+        ("event_yt_gifts", Switch::YtGifts),
+    ] {
+        send(&mut a, &format!("/set {key} off"));
+        assert!(!a.events.get(sw), "{key}");
+        let on = heatsync_core::events::ALL
+            .iter()
+            .filter(|s| format!("{s:?}").starts_with("Yt") && a.events.get(**s))
+            .count();
+        assert_eq!(on, 4, "{key}: the other four stay as they were");
+        send(&mut a, &format!("/set {key} on"));
+        assert!(a.events.get(sw), "{key}");
+    }
+    // the file kept each under its own name
+    send(&mut a, "/set timestamp_format 12h");
+    send(&mut a, "/set community_mute_threshold 50");
+    let text = file_in(&dir);
+    for line in ["timestamp_format=12h\n", "community_mute_threshold=50\n"] {
+        assert!(text.contains(line), "{line}: {text}");
+    }
+    // no value says what it is; a wrong one says what it takes
+    send(&mut a, "/set timestamp_format");
+    let is = trf(
+        "slash.set_is",
+        &[
+            ("key", "timestamp_format"),
+            ("value", "12h"),
+            ("words", "24h · 12h"),
+        ],
+    );
+    assert_eq!(a.status.as_deref(), Some(is.as_str()));
+    send(&mut a, "/set timestamp_format 13h");
+    let takes = trf(
+        "slash.set_takes",
+        &[("key", "timestamp_format"), ("words", "24h · 12h")],
+    );
+    assert_eq!(a.status.as_deref(), Some(takes.as_str()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn set_color_is_still_a_known_name_and_takes_the_three_words() {
+    // `auto` is what a run holds already, so this never moves the process-wide setting under other tests
+    let (mut a, dir) = saving();
+    send(&mut a, "/set color auto");
+    let done = trf(
+        "input.status_switch",
+        &[("what", "color"), ("state", "auto")],
+    );
+    assert_eq!(a.status.as_deref(), Some(done.as_str()));
+    send(&mut a, "/set color");
+    let is = trf(
+        "slash.set_is",
+        &[
+            ("key", "color"),
+            ("value", "auto"),
+            ("words", "auto · never · always"),
+        ],
+    );
+    assert_eq!(a.status.as_deref(), Some(is.as_str()));
+    send(&mut a, "/set color sideways");
+    let takes = trf(
+        "slash.set_takes",
+        &[("key", "color"), ("words", "auto · never · always")],
+    );
+    assert_eq!(a.status.as_deref(), Some(takes.as_str()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn on_and_off_still_work_on_the_two_rows_that_took_a_child() {
+    let (mut a, dir) = saving();
+    send(&mut a, "/set emote_search off");
+    assert!(!a.found.on);
+    send(&mut a, "/set emote_search on");
+    assert!(a.found.on && a.found.typing, "on, the child as it was");
+    send(&mut a, "/set community_mute_threshold 10");
+    send(&mut a, "/set community_mutes true");
+    assert!(a.crowd.on && a.crowd.threshold == 10);
+    send(&mut a, "/set community_mutes off");
+    assert!(!a.crowd.on);
+    send(&mut a, "/set emote_search tab");
+    assert!(a.found.on && !a.found.typing);
+    let _ = std::fs::remove_dir_all(dir);
+}

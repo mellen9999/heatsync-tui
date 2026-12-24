@@ -464,6 +464,38 @@ pub(super) fn writes<'a>(key: &'a str, word: &'a str) -> Vec<(&'a str, &'a str)>
     }
 }
 
+/// a name a merge or a cut retired: `/set` still takes it, straight onto the stored key it was. its kind.
+pub(super) fn retired(key: &str) -> Option<Kind> {
+    match key {
+        "timestamps" | "timestamp_seconds" | "search_while_typing" => Some(Kind::Bool),
+        k if YT.contains(&k) => Some(Kind::Bool),
+        "timestamp_format" => Some(Kind::Words(&["24h", "12h"])),
+        "community_mute_threshold" => Some(Kind::Words(&crate::config::CROWD_WORDS)),
+        "color" => Some(Kind::Words(&["auto", "never", "always"])),
+        _ => None,
+    }
+}
+
+/// a retired name's value in the running app, as its config word.
+pub(super) fn retired_current(app: &App, key: &str) -> String {
+    match key {
+        "color" => crate::colour::setting().as_str().into(),
+        k => stored_current(app, k),
+    }
+}
+
+/// put a retired name's word into the running app. the caller saves.
+pub(super) fn retired_apply(app: &mut App, key: &str, word: &str) {
+    match key {
+        "color" => {
+            if let Some(w) = crate::colour::When::parse(word) {
+                crate::colour::set_setting(w);
+            }
+        }
+        k => stored_apply(app, k, word),
+    }
+}
+
 /// the stored key a row's account mark and sync badge are read from, with its word now.
 pub(super) fn lead(app: &App, row: &Row) -> (&'static str, String) {
     let key = parts(row)[0].0;
