@@ -1657,7 +1657,8 @@ pub(crate) mod tests {
                 Some(json!({"platform":"kick","token":"RT","token_type_hint":"refresh_token"}))
             );
         }
-        assert!(!include_str!("grant.rs").contains(concat!("id.kick", ".com/oauth")));
+        // the path is spelled through ../src so the i18n key scan doesn't read `grant.rs` as a key
+        assert!(!include_str!("../src/grant.rs").contains(concat!("id.kick", ".com/oauth")));
     }
 
     #[test]
