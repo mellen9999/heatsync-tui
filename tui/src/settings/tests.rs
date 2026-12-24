@@ -561,10 +561,7 @@ fn the_folded_children_have_no_row_of_their_own() {
         assert!(rows::ROWS.iter().all(|r| r.key != k), "{k} has no row now");
     }
     // the row's numbers are the words the threshold's own file line takes
-    assert_eq!(
-        rows::words(rows::Kind::Words(&rows::CROWD))[1..],
-        crate::config::CROWD_WORDS
-    );
+    assert_eq!(&rows::CROWD[1..], &crate::config::CROWD_WORDS[..]);
     let row = |k: &str| rows::ROWS.iter().find(|r| r.key == k).unwrap();
     assert_eq!(
         rows::words(row("community_mutes").kind),
