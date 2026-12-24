@@ -994,7 +994,6 @@ settings.n_next=gjelder fra neste start
 settings.n_update=bare nedlastede kopier · gjelder fra neste start
 settings.n_share_emotes=slik at andre heatsync-apper tegner dem og merker navnet ditt · bare med twitch- eller kick-innlogging · av: linjen sendes nøyaktig slik den ble skrevet
 settings.n_heat_bars=navnene til twitch-chattere sendes til heatsync.org i grupper for å spørre hvor varme de er · av: ingen sendes
-settings.n_event_poll=avstemninger leses ikke ennå, ingenting å skjule
 settings.n_emote_search=ordet du trykker tab på sendes til heatsync.org · av: bare de emotes som allerede er her
 settings.n_search_while_typing=ordet du tar en pause på, slås opp på heatsync.org slik at tab er umiddelbar · ingen innlogging, ikke noe navn, lagret en time som cache · av: slås bare opp når du trykker tab
 settings.n_holiday_emotes_first=i okt og des sendes emote-navnene tab lister til heatsync.org · ingenting sendes mens du skriver · av: ingenting spørres om

@@ -994,7 +994,6 @@ settings.n_next=gilt ab dem nächsten start
 settings.n_update=nur heruntergeladene kopien · gilt ab dem nächsten start
 settings.n_share_emotes=damit andere heatsync-apps sie zeichnen und deinen namen markieren · nur mit twitch- oder kick-login · aus: die zeile geht genau so raus, wie sie getippt wurde
 settings.n_heat_bars=die namen von twitch-chattern gehen gebündelt an heatsync.org, um ihre hitze zu erfragen · aus: es wird nichts gesendet
-settings.n_event_poll=umfragen werden noch nicht gelesen, nichts zu verbergen
 settings.n_emote_search=das wort, auf dem du tab drückst, geht an heatsync.org · aus: nur die emotes, die schon hier sind
 settings.n_search_while_typing=das wort, bei dem du pausierst, wird auf heatsync.org nachgeschlagen, damit tab sofort geht · kein login, kein name, eine stunde als cache gehalten · aus: nur beim druck auf tab nachschlagen
 settings.n_holiday_emotes_first=im okt und dez gehen die emote-namen, die tab zeigt, an heatsync.org · beim tippen wird nichts gesendet · aus: es wird nichts gefragt

@@ -994,7 +994,6 @@ settings.n_next=tulee voimaan seuraavalla käynnistyksellä
 settings.n_update=vain ladatut kopiot · tulee voimaan seuraavalla käynnistyksellä
 settings.n_share_emotes=jotta muut heatsync-sovellukset piirtävät ne ja merkitsevät nimesi · vain twitch- tai kick-kirjautumisella · pois: rivi lähtee täsmälleen kirjoitettuna
 settings.n_heat_bars=twitchin chattaajien nimet lähetetään heatsync.orgiin erissä lämmön kysymiseksi · pois: mitään ei lähetetä
-settings.n_event_poll=äänestyksiä ei vielä lueta, ei mitään piilotettavaa
 settings.n_emote_search=sana, jonka kohdalla painat tab, lähtee heatsync.orgiin · pois: vain emotet, jotka ovat jo täällä
 settings.n_search_while_typing=sana, johon pysähdyt, haetaan heatsync.orgista, jotta tab on välitön · ei kirjautumista eikä nimeä, säilyy tunnin välimuistissa · pois: haetaan vain tabia painettaessa
 settings.n_holiday_emotes_first=loka- ja joulukuussa tabin listaamat emote-nimet menevät heatsync.orgiin · kirjoittaessa ei lähde mitään · pois: mitään ei kysytä

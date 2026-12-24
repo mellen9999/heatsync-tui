@@ -994,7 +994,6 @@ settings.n_next=다음 시작부터 적용
 settings.n_update=내려받은 사본만 · 다음 시작부터 적용
 settings.n_share_emotes=다른 heatsync 앱이 emote를 그리고 이름에 표시를 달 수 있도록 · twitch 또는 kick 로그인만 해당 · 꺼짐: 줄이 입력한 그대로 나감
 settings.n_heat_bars=트위치 채팅 참여자의 이름을 열기를 물어보려고 묶어서 heatsync.org로 보냅니다 · 끔: 아무것도 보내지 않음
-settings.n_event_poll=투표는 아직 읽지 않아 숨길 것이 없음
 settings.n_emote_search=tab을 누른 단어가 heatsync.org로 전송됨 · 꺼짐: 이미 여기 있는 emote만
 settings.n_search_while_typing=입력하다 멈춘 단어를 heatsync.org에서 찾아 tab을 즉시 동작하게 한다 · 로그인도 이름도 없이, 캐시로 한 시간 보관 · 끄기: tab을 누를 때만 찾는다
 settings.n_holiday_emotes_first=10월과 12월에는 tab이 보여주는 emote 이름이 heatsync.org로 간다 · 입력하는 동안에는 아무것도 보내지 않는다 · 끔: 아무것도 묻지 않는다

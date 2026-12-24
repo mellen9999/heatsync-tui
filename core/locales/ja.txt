@@ -994,7 +994,6 @@ settings.n_next=次回の起動から有効
 settings.n_update=ダウンロード版のみ · 次回の起動から有効
 settings.n_share_emotes=ほかの heatsync アプリが emote を描き、名前に印を付けるため · twitch か kick のログインのみ · オフ: 行は入力したとおりに送られる
 settings.n_heat_bars=twitch のチャット参加者の名前を、熱量を尋ねるためまとめて heatsync.org へ送ります · オフ: 何も送りません
-settings.n_event_poll=投票はまだ読み込まないので、隠すものはありません
 settings.n_emote_search=tab を押した単語が heatsync.org に送られる · オフ: すでにここにある emote のみ
 settings.n_search_while_typing=入力中に止まった単語を heatsync.org で調べて tab を即座にする · ログインも名前もなし、キャッシュとして1時間保持 · オフ: tab を押したときだけ調べる
 settings.n_holiday_emotes_first=10月と12月は、tab が一覧にする emote の名前が heatsync.org に送られる · 入力中は何も送られない · オフ: 何も問い合わせない

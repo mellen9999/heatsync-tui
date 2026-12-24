@@ -994,7 +994,6 @@ settings.n_next=prend effet au prochain démarrage
 settings.n_update=copies téléchargées seulement · prend effet au prochain démarrage
 settings.n_share_emotes=pour que les autres apps heatsync les dessinent et marquent ton nom · connexion twitch ou kick seulement · désactivé : la ligne part exactement comme tapée
 settings.n_heat_bars=les noms des chatteurs twitch partent vers heatsync.org par lots pour demander leur chaleur · désactivé : aucun n'est envoyé
-settings.n_event_poll=les sondages ne sont pas encore lus, rien à masquer
 settings.n_emote_search=le mot sur lequel tu appuies sur tab part vers heatsync.org · désactivé : seulement les emotes déjà là
 settings.n_search_while_typing=le mot sur lequel tu fais une pause est cherché sur heatsync.org pour que tab soit instantané · sans connexion ni nom, gardé une heure en cache · désactivé : cherché seulement quand tu appuies sur tab
 settings.n_holiday_emotes_first=en oct et déc, les noms d'emotes que tab liste partent vers heatsync.org · rien n'est envoyé pendant la frappe · désactivé : rien n'est demandé

@@ -1188,7 +1188,6 @@ settings.n_account_tabs	bbfba65b	4e2ce643
 settings.n_color	3d7e4088	ff87c899
 settings.n_content	a11c0f23	fa63fa20
 settings.n_emote_search	c22fb134	9c61269a
-settings.n_event_poll	a0f2f746	b98ec487
 settings.n_heat_bars	77530ab3	7d535667
 settings.n_holiday_emotes_first	9d8211e3	d3424550
 settings.n_link_previews	f360eba3	38230080

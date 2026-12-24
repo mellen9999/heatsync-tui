@@ -366,13 +366,7 @@ pub(super) const ROWS: &[Row] = &[
         None,
     ),
     row("event_pred", 4, Kind::Bool, "settings.d_event_pred", None),
-    row(
-        "event_poll",
-        4,
-        Kind::Bool,
-        "settings.d_event_poll",
-        Some("settings.n_event_poll"),
-    ),
+    row("event_poll", 4, Kind::Bool, "settings.d_event_poll", None),
     row(
         "event_yt_superchat",
         4,

@@ -994,7 +994,6 @@ settings.n_next=applies next start
 settings.n_update=downloaded copies only · applies next start
 settings.n_share_emotes=so other heatsync apps draw them and mark your name · twitch or kick login only · off: a line leaves exactly as typed
 settings.n_heat_bars=twitch chatters' names go to heatsync.org in batches to ask how hot they are · off: none are sent
-settings.n_event_poll=polls are not read yet, so there is nothing to hide
 settings.n_emote_search=the word you press tab on goes to heatsync.org · off: only the emotes already here
 settings.n_search_while_typing=the word you pause on is looked up on heatsync.org to make tab instant · no login, no name, kept an hour as a cache · off: looked up only when you press tab
 settings.n_holiday_emotes_first=in oct and dec, the emote names tab lists go to heatsync.org · nothing is sent while you type · off: nothing is asked

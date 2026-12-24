@@ -994,7 +994,6 @@ settings.n_next=يسري عند التشغيل التالي
 settings.n_update=النسخ المنزّلة فقط · يسري عند التشغيل التالي
 settings.n_share_emotes=لترسمها تطبيقات heatsync الأخرى وتضع علامة على اسمك · لتسجيل دخول twitch أو kick فقط · إيقاف: يخرج السطر كما كُتب تمامًا
 settings.n_heat_bars=أسماء متابعي تويتش تُرسل إلى heatsync.org على دفعات لمعرفة حرارتهم · إيقاف: لا يُرسل أي اسم
-settings.n_event_poll=لا تُقرأ الاستطلاعات بعد، فلا شيء لإخفائه
 settings.n_emote_search=الكلمة التي تضغط عليها tab تُرسل إلى heatsync.org · إيقاف: فقط الإيموتات الموجودة هنا بالفعل
 settings.n_search_while_typing=الكلمة التي تتوقف عندها يُبحث عنها في heatsync.org ليصبح tab فوريًا · بلا تسجيل دخول ولا اسم، وتُحفظ ساعة كذاكرة مؤقتة · إيقاف: البحث فقط عند الضغط على tab
 settings.n_holiday_emotes_first=في أكتوبر وديسمبر، أسماء emote التي تعرضها tab تُرسل إلى heatsync.org · لا يُرسل شيء أثناء الكتابة · إيقاف: لا يُطلب شيء

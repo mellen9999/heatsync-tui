@@ -994,7 +994,6 @@ settings.n_next=vale a partir do próximo arranque
 settings.n_update=só cópias descarregadas · vale a partir do próximo arranque
 settings.n_share_emotes=para que as outras apps do heatsync os desenhem e marquem o teu nome · só com início de sessão twitch ou kick · desligado: a linha sai exatamente como foi escrita
 settings.n_heat_bars=os nomes de quem fala na twitch vão ao heatsync.org em lotes para perguntar o quão quentes estão · desligado: nenhum é enviado
-settings.n_event_poll=as sondagens ainda não são lidas, nada a ocultar
 settings.n_emote_search=a palavra em que carregas em tab vai para o heatsync.org · desligado: só os emotes que já cá estão
 settings.n_search_while_typing=a palavra em que fazes uma pausa é procurada no heatsync.org para o tab ser instantâneo · sem login nem nome, guardada uma hora em cache · desligado: procura só quando carregas em tab
 settings.n_holiday_emotes_first=em out e dez, os nomes de emotes que o tab lista vão para o heatsync.org · nada é enviado enquanto escreves · desligado: nada é perguntado

@@ -994,7 +994,6 @@ settings.n_next=下次啟動生效
 settings.n_update=僅限下載的副本 · 下次啟動生效
 settings.n_share_emotes=這樣其他 heatsync 應用程式會畫出它們並在你的名字上加標記 · 僅限 twitch 或 kick 登入 · 關：訊息按輸入的原樣送出
 settings.n_heat_bars=twitch 聊天者的名稱會分批傳送到 heatsync.org 以查詢熱度 · 關閉: 不傳送任何名稱
-settings.n_event_poll=暫不讀取投票，沒有可隱藏的內容
 settings.n_emote_search=你按 tab 的那個詞會送到 heatsync.org · 關：只有這裡已有的 emote
 settings.n_search_while_typing=輸入時停頓的單字會在 heatsync.org 查詢,讓 tab 即時生效 · 不需登入、沒有名字,作為快取保留一小時 · 關閉: 僅在按下 tab 時查詢
 settings.n_holiday_emotes_first=10 月和 12 月，tab 列出的 emote 名稱會傳給 heatsync.org · 輸入時不會傳送任何東西 · 關閉：不問任何東西

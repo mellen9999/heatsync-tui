@@ -129,7 +129,7 @@ pub struct Config {
     /// every other message sits on a gray stripe (`zebra=on` turns it on; off by
     /// default, like twitch, 7tv and ffz, so only the on is written).
     pub zebra: bool,
-    /// a dark name colour is lifted until it reads on the zebra stripe (`readable=off` turns it off;
+    /// a dark name colour is lifted until it reads on the app's dark background (`readable=off` turns it off;
     /// on by default, like the desktop app, so only the off is written).
     pub readable: bool,
     /// on the linux console the app sets the console's sixteen colours to heatsync's own, and gives them back

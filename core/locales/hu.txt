@@ -994,7 +994,6 @@ settings.n_next=a következő indításkor él
 settings.n_update=csak letöltött példányoknál · a következő indításkor él
 settings.n_share_emotes=hogy a többi heatsync app kirajzolja őket és megjelölje a neved · csak twitch- vagy kick-belépéssel · ki: a sor pontosan úgy megy ki, ahogy beírtad
 settings.n_heat_bars=a twitch-csevegők nevei csomagokban mennek a heatsync.org-ra, hogy megkérdezzék a hőjüket · ki: semmi nem megy el
-settings.n_event_poll=a szavazásokat még nem olvassa, nincs mit elrejteni
 settings.n_emote_search=a szó, amin megnyomod a tabot, elmegy a heatsync.org-ra · ki: csak azok az emote-ok, amik már itt vannak
 settings.n_search_while_typing=a szó, amelynél megállsz, a heatsync.orgon keresésre kerül, hogy a tab azonnali legyen · bejelentkezés és név nélkül, egy órán át gyorsítótárban · ki: csak a tab megnyomásakor keres
 settings.n_holiday_emotes_first=okt.-ben és dec.-ben a tab által listázott emote-nevek a heatsync.orghoz mennek · gépelés közben semmi sem megy el · ki: semmit sem kérdez

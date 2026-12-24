@@ -994,7 +994,6 @@ settings.n_next=geldt vanaf de volgende start
 settings.n_update=alleen gedownloade kopieën · geldt vanaf de volgende start
 settings.n_share_emotes=zodat andere heatsync-apps ze tekenen en je naam markeren · alleen met twitch- of kick-login · uit: de regel gaat precies zo weg als getypt
 settings.n_heat_bars=namen van twitch-chatters gaan gebundeld naar heatsync.org om hun hitte te vragen · uit: er wordt niets verstuurd
-settings.n_event_poll=polls worden nog niet gelezen, niets te verbergen
 settings.n_emote_search=het woord waarop je tab drukt gaat naar heatsync.org · uit: alleen de emotes die hier al zijn
 settings.n_search_while_typing=het woord waarop je pauzeert wordt opgezocht op heatsync.org zodat tab meteen werkt · geen login, geen naam, een uur als cache bewaard · uit: alleen opzoeken als je tab drukt
 settings.n_holiday_emotes_first=in okt en dec gaan de emote-namen die tab toont naar heatsync.org · tijdens het typen wordt niets verstuurd · uit: er wordt niets gevraagd

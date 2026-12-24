@@ -994,7 +994,6 @@ settings.n_next=platí od příštího spuštění
 settings.n_update=jen stažené kopie · platí od příštího spuštění
 settings.n_share_emotes=aby je ostatní aplikace heatsync vykreslily a označily tvé jméno · jen s přihlášením přes twitch nebo kick · vyp: řádek odejde přesně tak, jak byl napsán
 settings.n_heat_bars=jména chatterů z twitche jdou na heatsync.org po dávkách, aby se zjistilo, jak jsou žhaví · vypnuto: nic se neposílá
-settings.n_event_poll=ankety se zatím nečtou, není co skrýt
 settings.n_emote_search=slovo, na kterém stiskneš tab, jde na heatsync.org · vyp: jen emote, které už tu jsou
 settings.n_search_while_typing=slovo, na kterém se zastavíš, se hledá na heatsync.org, aby byl tab okamžitý · bez přihlášení a jména, hodinu v mezipaměti · vyp: hledá se jen při stisku tab
 settings.n_holiday_emotes_first=v říjnu a prosinci jdou jména emote, která tab vypíše, na heatsync.org · při psaní se nic neposílá · vyp: nic se nezjišťuje
