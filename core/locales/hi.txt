@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=youtube supersticker दिखाएँ
 settings.d_event_yt_membership=youtube के नए members दिखाएँ
 settings.d_event_yt_milestone=youtube members के milestones दिखाएँ
 settings.d_event_yt_gifts=gift की गई youtube memberships दिखाएँ
+settings.d_event_yt=youtube के paid events दिखाएँ: super chat, stickers, नए members, milestones, gifts
 settings.d_streamer=स्ट्रीमर मोड: व्हिस्पर छुपाओ, पिंग म्यूट करो
 settings.d_live_sort=लाइव सूची का क्रम: सबसे ज़्यादा देखे गए या सबसे गर्म पहले
 settings.d_mouse=लिंक और नामों पर क्लिक

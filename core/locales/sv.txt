@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=visa youtube supersticker
 settings.d_event_yt_membership=visa nya youtube-medlemmar
 settings.d_event_yt_milestone=visa youtube-medlemmars milstolpar
 settings.d_event_yt_gifts=visa skänkta youtube-medlemskap
+settings.d_event_yt=visa betalda youtube-händelser: super chats, klistermärken, nya medlemmar, milstolpar, gåvor
 settings.d_streamer=streamerläge: dölj viskningar, tysta omnämnanden
 settings.d_live_sort=ordning i livelistan: mest sedda eller hetast först
 settings.d_mouse=klicka på länkar och namn

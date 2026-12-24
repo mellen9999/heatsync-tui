@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=zobrazit youtube supersticker
 settings.d_event_yt_membership=zobrazit nové členy youtube
 settings.d_event_yt_milestone=zobrazit milníky členů youtube
 settings.d_event_yt_gifts=zobrazit darovaná členství youtube
+settings.d_event_yt=zobrazit placené události youtube: super chaty, samolepky, noví členové, milníky, dárky
 settings.d_streamer=režim streamera: skrýt šepoty, ztlumit zmínky
 settings.d_live_sort=pořadí živého seznamu: nejsledovanější nebo nejžhavější první
 settings.d_mouse=klikání na odkazy a jména

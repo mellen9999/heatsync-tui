@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=показывать youtube supersticker
 settings.d_event_yt_membership=показывать новых участников youtube
 settings.d_event_yt_milestone=показывать юбилеи участников youtube
 settings.d_event_yt_gifts=показывать подаренные членства youtube
+settings.d_event_yt=показывать платные события youtube: суперчаты, стикеры, новые участники, этапы, подарки
 settings.d_streamer=режим стримера: скрыть шёпот, отключить звук упоминаний
 settings.d_live_sort=порядок списка эфиров: сначала самые просматриваемые или самые горячие
 settings.d_mouse=клики по ссылкам и именам

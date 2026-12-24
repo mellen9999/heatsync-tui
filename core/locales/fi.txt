@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=näytä youtube supersticker
 settings.d_event_yt_membership=näytä uudet youtube-jäsenet
 settings.d_event_yt_milestone=näytä youtube-jäsenten merkkipaalut
 settings.d_event_yt_gifts=näytä lahjoitetut youtube-jäsenyydet
+settings.d_event_yt=näytä youtuben maksulliset tapahtumat: super chatit, tarrat, uudet jäsenet, virstanpylväät, lahjat
 settings.d_streamer=streamer-tila: piilota kuiskaukset, mykistä maininnat
 settings.d_live_sort=live-listan järjestys: katsotuimmat tai kuumimmat ensin
 settings.d_mouse=klikkaa linkkejä ja nimiä

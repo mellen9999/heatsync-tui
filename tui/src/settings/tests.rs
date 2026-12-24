@@ -334,15 +334,16 @@ fn a_bad_value_in_the_file_shows_the_default_and_says_so() {
 #[test]
 fn the_file_reader_and_the_table_agree_on_what_a_value_means() {
     for r in rows::ROWS {
-        for w in rows::words(r.kind) {
-            assert!(rows::accepts(r, w), "{} takes {w}", r.key);
+        for (key, kind) in rows::parts(r) {
+            for w in rows::words(kind) {
+                assert!(rows::accepts(kind, w), "{key} takes {w}");
+            }
+            assert!(!rows::accepts(kind, "not-a-word"), "{key}");
         }
-        assert!(!rows::accepts(r, "not-a-word"), "{}", r.key);
     }
     // the bool spellings the reader takes
-    let zebra = rows::ROWS.iter().find(|r| r.key == "zebra").unwrap();
     for v in ["on", "off", "true", "false", "1", "0"] {
-        assert!(rows::accepts(zebra, v));
+        assert!(rows::accepts(rows::Kind::Bool, v));
     }
     assert!(
         rows::bad_in("zebra=on\nzebra=maybe\n").len() == 1,
@@ -399,17 +400,18 @@ fn the_screen_lists_every_key_the_config_file_understands() {
     for k in &keys {
         if !state.contains(k) {
             assert!(
-                rows::ROWS.iter().any(|r| r.key == *k),
+                rows::ROWS
+                    .iter()
+                    .any(|r| rows::parts(r).iter().any(|(pk, _)| pk == k)),
                 "config key {k} has no row"
             );
         }
     }
-    for r in rows::ROWS {
+    for (key, _) in rows::ROWS.iter().flat_map(rows::parts) {
         // the stream-event keys are read by the table (`event_<word>`), not one arm each
         assert!(
-            keys.contains(&r.key) || heatsync_core::events::Switch::of_key(r.key).is_some(),
-            "row {} is no config key",
-            r.key
+            keys.contains(&key) || heatsync_core::events::Switch::of_key(key).is_some(),
+            "row {key} is no config key"
         );
     }
 }
@@ -431,6 +433,104 @@ fn colour_has_no_row_and_a_saved_color_line_still_loads_and_holds() {
             _ => assert!(!kept.contains("color=")),
         }
     }
+}
+
+const YT: [&str; 5] = [
+    "event_yt_superchat",
+    "event_yt_supersticker",
+    "event_yt_membership",
+    "event_yt_milestone",
+    "event_yt_gifts",
+];
+
+fn yt_on(a: &App) -> Vec<bool> {
+    YT.iter()
+        .map(|k| {
+            a.events
+                .get(heatsync_core::events::Switch::of_key(k).unwrap())
+        })
+        .collect()
+}
+
+#[test]
+fn the_five_youtube_rows_are_one_that_sets_all_five_keys() {
+    for k in YT {
+        assert!(rows::ROWS.iter().all(|r| r.key != k), "{k} has no row now");
+    }
+    assert_eq!(rows::ROWS.iter().filter(|r| r.key == "event_yt").count(), 1);
+    let (mut a, dir) = saving();
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "event_yt");
+    assert_eq!(rows::current(&a, "event_yt"), "on");
+    assert_eq!(yt_on(&a), [true; 5]);
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(rows::current(&a, "event_yt"), "off");
+    assert_eq!(yt_on(&a), [false; 5], "every one of the five went off");
+    // the five keep their own names in the file
+    let text = file_in(&dir);
+    for k in YT {
+        assert!(text.contains(&format!("{k}=off\n")), "{k}: {text}");
+    }
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(yt_on(&a), [true; 5], "and every one came back");
+    let cfg = crate::config::parse(&file_in(&dir));
+    assert!(YT.iter().all(|k| cfg
+        .events
+        .get(heatsync_core::events::Switch::of_key(k).unwrap())));
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn an_old_config_with_some_youtube_keys_off_loads_clean_and_the_row_says_mixed() {
+    let (mut a, dir) = saving();
+    let text = "event_yt_superchat=off\nevent_yt_gifts=off\n";
+    assert!(rows::bad_in(text).is_empty());
+    let cfg = crate::config::parse(text);
+    a.events = cfg.events;
+    assert_eq!(
+        yt_on(&a),
+        [false, true, true, true, false],
+        "the file's own mix is kept"
+    );
+    assert_eq!(rows::current(&a, "event_yt"), "mixed");
+    // an unreadable value on one of them is marked on the one row
+    assert_eq!(
+        rows::bad_in("event_yt_milestone=maybe\n"),
+        [("event_yt", "maybe".to_string())]
+    );
+    // the first press from a mix is the first word, off; the next is on, all five
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "event_yt");
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(yt_on(&a), [false; 5]);
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(yt_on(&a), [true; 5]);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn the_youtube_row_reaches_the_account_under_the_five_wire_names() {
+    use crate::hsauth::testkit::{client, Fake};
+    let f = Fake::new(vec![Ok((200, serde_json::json!({"ok": true}))); 5]);
+    let (mut a, dir) = saving();
+    a.hs = Some(client(&f));
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "event_yt");
+    press(&mut a, KeyCode::Enter);
+    wait_calls(&mut a, &f, 5, false);
+    let sent: Vec<_> = f.seen.lock().unwrap().iter().map(|s| s.3.clone()).collect();
+    let want: Vec<_> = [
+        "ytSuperchat",
+        "ytSupersticker",
+        "ytMembership",
+        "ytMilestone",
+        "ytGiftMemberships",
+    ]
+    .iter()
+    .map(|o| Some(serde_json::json!({"patches": {"hermesEvents": {(*o): false}}})))
+    .collect();
+    assert_eq!(sent, want);
+    std::fs::remove_dir_all(dir).ok();
 }
 
 #[test]
@@ -835,16 +935,22 @@ fn the_answer_keys_are_not_a_way_around_the_gate() {
 fn every_row_knows_its_default_and_it_is_the_accounts_default_too() {
     let none: Vec<_> = rows::ROWS
         .iter()
-        .filter(|r| !reset::KEEP.contains(&r.key) && reset::default_word(r).is_none())
-        .map(|r| r.key)
+        .filter(|r| !reset::KEEP.contains(&r.key))
+        .flat_map(rows::parts)
+        .filter(|(key, kind)| reset::default_word(key, *kind).is_none())
+        .map(|(key, _)| key)
         .collect();
     assert_eq!(none, Vec::<&str>::new(), "rows with no default word");
     for (key, _) in crate::acctset::MAP {
-        let Some(row) = rows::ROWS.iter().find(|r| r.key == *key) else {
+        let Some((_, kind)) = rows::ROWS
+            .iter()
+            .flat_map(rows::parts)
+            .find(|(k, _)| k == key)
+        else {
             continue;
         };
         let want = crate::acctset::word_of(key, crate::acctset::default_of(key));
-        assert_eq!(reset::default_word(row), Some(want), "{key}");
+        assert_eq!(reset::default_word(key, kind), Some(want), "{key}");
     }
 }
 

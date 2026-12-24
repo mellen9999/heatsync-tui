@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=vis youtube supersticker
 settings.d_event_yt_membership=vis nye youtube-medlemmer
 settings.d_event_yt_milestone=vis youtube-medlemmers milepæler
 settings.d_event_yt_gifts=vis gitte youtube-medlemskap
+settings.d_event_yt=vis betalte youtube-hendelser: super chats, klistremerker, nye medlemmer, milepæler, gaver
 settings.d_streamer=streamermodus: skjul hvisking, demp varsler
 settings.d_live_sort=rekkefølge i direktelisten: mest sett eller hetest først
 settings.d_mouse=klikk på lenker og navn

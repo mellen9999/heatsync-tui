@@ -1143,6 +1143,7 @@ settings.d_event_raid	d379ad6d	ba678d95
 settings.d_event_redeem	40d797cc	5762de5f
 settings.d_event_spike	b23680bc	e1739508
 settings.d_event_sub	74b38d4e	8fd01faf
+settings.d_event_yt	3d29e9f5	b9a2798c
 settings.d_event_yt_gifts	38dedae9	8d5e053e
 settings.d_event_yt_membership	cc316894	6fad98ac
 settings.d_event_yt_milestone	06a4ac5c	da77ebef

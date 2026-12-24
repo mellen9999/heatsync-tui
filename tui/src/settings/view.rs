@@ -27,11 +27,12 @@ fn shown(word: &str) -> &str {
 }
 
 fn mark_of(app: &App, row: &Row) -> Mark {
-    let word = rows::current(app, row.key);
-    let Some(pick) = crate::acctset::pick_of(row.key, &word) else {
+    // a merged row is marked by its first stored key
+    let (key, word) = rows::lead(app, row);
+    let Some(pick) = crate::acctset::pick_of(key, &word) else {
         return Mark::None;
     };
-    app.special.acct.mark(row.key, pick, app.hs.is_some())
+    app.special.acct.mark(key, pick, app.hs.is_some())
 }
 
 /// the selected row's fine print: a bad value in the file, where the value comes from, how a change lands.

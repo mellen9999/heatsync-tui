@@ -55,6 +55,15 @@ const fn row(
 
 const NEXT: Option<&str> = Some("settings.n_next");
 
+/// the five youtube paid-event switches the one `event_yt` row sets (one handler reads them, core's youtube.rs).
+const YT: [&str; 5] = [
+    "event_yt_superchat",
+    "event_yt_supersticker",
+    "event_yt_membership",
+    "event_yt_milestone",
+    "event_yt_gifts",
+];
+
 /// every setting, grouped. the order inside a group is the order on screen.
 pub(super) const ROWS: &[Row] = &[
     row("timestamps", 0, Kind::Bool, "settings.d_timestamps", None),
@@ -360,41 +369,7 @@ pub(super) const ROWS: &[Row] = &[
     ),
     row("event_pred", 4, Kind::Bool, "settings.d_event_pred", None),
     row("event_poll", 4, Kind::Bool, "settings.d_event_poll", None),
-    row(
-        "event_yt_superchat",
-        4,
-        Kind::Bool,
-        "settings.d_event_yt_superchat",
-        None,
-    ),
-    row(
-        "event_yt_supersticker",
-        4,
-        Kind::Bool,
-        "settings.d_event_yt_supersticker",
-        None,
-    ),
-    row(
-        "event_yt_membership",
-        4,
-        Kind::Bool,
-        "settings.d_event_yt_membership",
-        None,
-    ),
-    row(
-        "event_yt_milestone",
-        4,
-        Kind::Bool,
-        "settings.d_event_yt_milestone",
-        None,
-    ),
-    row(
-        "event_yt_gifts",
-        4,
-        Kind::Bool,
-        "settings.d_event_yt_gifts",
-        None,
-    ),
+    row("event_yt", 4, Kind::Bool, "settings.d_event_yt", None),
     row("event_spike", 4, Kind::Bool, "settings.d_event_spike", None),
     row(
         "tab_event_light",
@@ -439,28 +414,54 @@ pub(super) fn words(kind: Kind) -> Vec<&'static str> {
     }
 }
 
-/// does the config file's value `v` mean something for this row? the same words the file reader takes.
-pub(super) fn accepts(row: &Row, v: &str) -> bool {
+/// the stored config keys behind a row, each with the kind of word its own file line takes. most rows are
+/// their own one key; a merged row sets several (they keep their names in the file and on the wire).
+pub(super) fn parts(row: &Row) -> Vec<(&'static str, Kind)> {
+    match row.key {
+        "event_yt" => YT.iter().map(|k| (*k, Kind::Bool)).collect(),
+        _ => vec![(row.key, row.kind)],
+    }
+}
+
+/// the stored keys one word of the row `key` writes, each with its own word. the saved file, the account
+/// and a reset all go by these, never by the row's name.
+pub(super) fn writes<'a>(key: &'a str, word: &'a str) -> Vec<(&'a str, &'a str)> {
+    match key {
+        "event_yt" => YT.iter().map(|k| (*k, word)).collect(),
+        _ => vec![(key, word)],
+    }
+}
+
+/// the stored key a row's account mark and sync badge are read from, with its word now.
+pub(super) fn lead(app: &App, row: &Row) -> (&'static str, String) {
+    let key = parts(row)[0].0;
+    (key, stored_current(app, key))
+}
+
+/// does the config file's value `v` mean something for a line of this kind? the same words the file reader takes.
+pub(super) fn accepts(kind: Kind, v: &str) -> bool {
     let v = v.trim();
-    match row.kind {
+    match kind {
         Kind::Bool => crate::config::flag(v).is_some(),
         Kind::Words(w) => w.contains(&v),
         Kind::Lang => v == "auto" || LOCALES.contains(&v),
     }
 }
 
-/// the rows whose last line in `text` holds a value this version does not take, with that value. such a
-/// key keeps the default for the run.
+/// the rows with a line in `text` that holds a value this version does not take, with that value (a merged
+/// row looks at each of its keys). such a key keeps the default for the run.
 pub(super) fn bad_in(text: &str) -> Vec<(&'static str, String)> {
     ROWS.iter()
         .filter_map(|r| {
-            let v = text
-                .lines()
-                .filter_map(|l| l.split_once('='))
-                .rfind(|(k, _)| k.trim() == r.key)?
-                .1
-                .trim();
-            (!accepts(r, v)).then(|| (r.key, v.to_string()))
+            parts(r).into_iter().find_map(|(key, kind)| {
+                let v = text
+                    .lines()
+                    .filter_map(|l| l.split_once('='))
+                    .rfind(|(k, _)| k.trim() == key)?
+                    .1
+                    .trim();
+                (!accepts(kind, v)).then(|| (r.key, v.to_string()))
+            })
         })
         .collect()
 }
@@ -469,8 +470,25 @@ fn onoff(on: bool) -> String {
     if on { "on" } else { "off" }.into()
 }
 
-/// the row's value in the running app, as its config word.
+/// the row's value in the running app, as its word.
 pub(super) fn current(app: &App, key: &str) -> String {
+    match key {
+        // one word when all five agree; "mixed" when a config file set some apart
+        "event_yt" => {
+            let on = YT.iter().filter(|k| stored_current(app, k) == "on").count();
+            let word = match on {
+                0 => "off",
+                n if n == YT.len() => "on",
+                _ => "mixed",
+            };
+            word.into()
+        }
+        _ => stored_current(app, key),
+    }
+}
+
+/// a stored key's value in the running app, as its config word.
+pub(super) fn stored_current(app: &App, key: &str) -> String {
     match key {
         "timestamps" => onoff(app.stamps),
         "timestamp_format" => if app.twelve { "12h" } else { "24h" }.into(),
@@ -571,8 +589,15 @@ fn event_switch(key: &str) -> Option<heatsync_core::events::Switch> {
         .and_then(heatsync_core::events::Switch::parse)
 }
 
-/// put `word` into the running app. the caller saves.
+/// put `word` into the running app, on every stored key it writes. the caller saves.
 pub(super) fn apply(app: &mut App, key: &str, word: &str) {
+    for (k, w) in writes(key, word) {
+        stored_apply(app, k, w);
+    }
+}
+
+/// put `word` into the running app on one stored key.
+fn stored_apply(app: &mut App, key: &str, word: &str) {
     let on = word == "on";
     match key {
         "timestamps" => app.stamps = on,

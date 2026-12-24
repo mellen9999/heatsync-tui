@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=tunjuk youtube supersticker
 settings.d_event_yt_membership=tunjuk ahli baharu youtube
 settings.d_event_yt_milestone=tunjuk pencapaian ahli youtube
 settings.d_event_yt_gifts=tunjuk keahlian youtube yang dihadiahkan
+settings.d_event_yt=tunjuk acara berbayar youtube: super chat, pelekat, ahli baharu, pencapaian, hadiah
 settings.d_streamer=mod penstrim: sembunyikan bisikan, senyapkan sebutan
 settings.d_live_sort=susunan senarai langsung: paling ramai ditonton atau paling hangat dahulu
 settings.d_mouse=klik pautan dan nama

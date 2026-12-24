@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=顯示youtube supersticker
 settings.d_event_yt_membership=顯示youtube 新會員
 settings.d_event_yt_milestone=顯示youtube 會員里程碑
 settings.d_event_yt_gifts=顯示youtube 贈送的會員資格
+settings.d_event_yt=顯示youtube 付費事件：超級留言、貼圖、新會員、里程碑、贈送
 settings.d_streamer=實況主模式：隱藏私語，靜音提及
 settings.d_live_sort=直播列表順序：觀看最多或最熱的在前
 settings.d_mouse=點擊連結和名字

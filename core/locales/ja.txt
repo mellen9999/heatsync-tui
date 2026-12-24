@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=youtube superstickerを表示
 settings.d_event_yt_membership=youtubeの新メンバーを表示
 settings.d_event_yt_milestone=youtubeメンバーの節目を表示
 settings.d_event_yt_gifts=youtubeのメンバーシップギフトを表示
+settings.d_event_yt=youtubeの有料イベントを表示: スーパーチャット、ステッカー、新メンバー、節目、ギフト
 settings.d_streamer=配信モード: ささやきを隠し、メンションをミュート
 settings.d_live_sort=ライブ一覧の順番: 視聴者数順またはヒート順
 settings.d_mouse=リンクと名前をクリック

@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=youtube supersticker anzeigen
 settings.d_event_yt_membership=neue youtube-mitglieder anzeigen
 settings.d_event_yt_milestone=youtube-mitglieder-meilensteine anzeigen
 settings.d_event_yt_gifts=verschenkte youtube-mitgliedschaften anzeigen
+settings.d_event_yt=bezahlte youtube-ereignisse anzeigen: super chats, sticker, neue mitglieder, meilensteine, geschenke
 settings.d_streamer=streamer-modus: flüstern ausblenden, pings stumm
 settings.d_live_sort=reihenfolge der live-liste: meistgesehen oder heißeste zuerst
 settings.d_mouse=links und namen anklicken

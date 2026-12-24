@@ -1071,6 +1071,7 @@ settings.d_event_yt_supersticker=youtube supersticker mutatása
 settings.d_event_yt_membership=az új youtube-tagokat mutatása
 settings.d_event_yt_milestone=a youtube-tagok mérföldköveit mutatása
 settings.d_event_yt_gifts=az ajándékozott youtube-tagságokat mutatása
+settings.d_event_yt=a fizetős youtube-események mutatása: super chat, matricák, új tagok, mérföldkövek, ajándékok
 settings.d_streamer=streamer mód: suttogások elrejtése, említések némítása
 settings.d_live_sort=élő lista sorrendje: legnézettebb vagy legforróbb elöl
 settings.d_mouse=linkekre és nevekre kattintás
