@@ -393,6 +393,8 @@ fn the_screen_lists_every_key_the_config_file_understands() {
         "ban_reasons",
         // the site's "here" chip has no row anywhere: the `h` key in the emote list is its only switch
         "picker_here",
+        // no row: `--color` and `NO_COLOR` decide colour; a `color=` line already saved is still read
+        "color",
     ];
     for k in &keys {
         if !state.contains(k) {
@@ -409,6 +411,25 @@ fn the_screen_lists_every_key_the_config_file_understands() {
             "row {} is no config key",
             r.key
         );
+    }
+}
+
+#[test]
+fn colour_has_no_row_and_a_saved_color_line_still_loads_and_holds() {
+    assert!(rows::ROWS.iter().all(|r| r.key != "color"));
+    for v in ["never", "always", "auto", "sideways"] {
+        let text = format!("color={v}\n");
+        // nothing on the screen can call it bad, and the file reader takes it without a word
+        assert!(rows::bad_in(&text).is_empty(), "{v}");
+        let cfg = crate::config::parse(&text);
+        let kept = crate::config::render(&cfg);
+        match crate::colour::When::parse(v) {
+            Some(w) if w != crate::colour::When::Auto => {
+                assert_eq!(cfg.color, w);
+                assert!(kept.contains(&text), "{v} is kept when the file is saved");
+            }
+            _ => assert!(!kept.contains("color=")),
+        }
     }
 }
 

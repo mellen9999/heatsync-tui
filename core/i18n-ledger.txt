@@ -1125,7 +1125,6 @@ settings.d_case_insensitive_emotes	1ca9e83f	7c3196d5
 settings.d_chat_logs	14380e91	353be4cf
 settings.d_collapse_timeouts	06a51d42	8a3d6c8e
 settings.d_colon_list	d9534435	b5c6f167
-settings.d_color	19b8488f	6f1ba1d0
 settings.d_community_mute_threshold	4f67f140	ca1298a7
 settings.d_community_mutes	7f55e6df	1fc13451
 settings.d_confirm_ban	fbe79285	74a05023
@@ -1198,7 +1197,6 @@ settings.d_zebra	2b990510	03c66142
 settings.local	d2f8b74d	b6519741
 settings.local_note	85398ada	6fcaac08
 settings.n_account_tabs	bbfba65b	4e2ce643
-settings.n_color	3d7e4088	ff87c899
 settings.n_content	a11c0f23	fa63fa20
 settings.n_emote_search	c22fb134	9c61269a
 settings.n_heat_bars	77530ab3	7d535667
