@@ -353,11 +353,18 @@ feedact.unreacted	8af6490f	1abae135
 feedact.unsaved	f6f5ea79	1a0387b5
 feedact.unvoted	acd11f81	9d5d995f
 feedact.voted	0d4db82f	31c7ffa9
+feedimport.account	81b7e3da	1551d9b2
+feedimport.ask	a92c2ad2	75843a13
+feedimport.none	4804ea7a	674c3fe8
+feedimport.off	d0d4cde5	61ece819
+feedimport.reading	96d5db69	8996ffa6
+feedimport.start	f3cfa562	1a0e8fae
 feedview.demo	c50dc142	47f3443c
 feedview.follows_none	ddf10125	36745006
+feedview.import_none	4f4dc1b2	022cc265
 feedview.mentioned_none	cb184f57	08695f19
 feedview.mine_none	a30f492f	712d43c2
-feedview.no_follows	2daa5a27	987809ef
+feedview.no_follows	24866884	f9d032d9
 feedview.no_profile	f2184170	181ec89d
 feedview.search_failed	9ad0c064	75faf487
 feedview.search_none	7367109b	6670eb07
@@ -670,6 +677,7 @@ keys.follows_all	b8f1cb99	c4fdbecb
 keys.half	62724f83	cfe9d875
 keys.hide_events	dc646875	95e8d7a3
 keys.hints	2f8d7489	d3901318
+keys.importfollows	64b7f3af	ca9145eb
 keys.into_box	91fa89cb	6132c29f
 keys.jump	01eb9ab0	48414a86
 keys.keys	60dabbfb	8814dc70
@@ -1307,7 +1315,7 @@ slash.usage_dm	523a3eec	84ed381b
 slash.usage_edit	6b2164a8	605c72af
 slash.usage_emote	11c0e673	b5f73eca
 slash.usage_emotes	f2bd80ac	3c93e19e
-slash.usage_feed	61320eef	59da6fa2
+slash.usage_feed	46fbde64	3bd80199
 slash.usage_follow	5c777eb9	796d7b6b
 slash.usage_group	667f169a	444c9e98
 slash.usage_join	03ffc45b	63f09ef9

@@ -38,7 +38,7 @@ pub(crate) fn load() -> Follows {
 
 /// the list, kept. only a live run writes (the demo and the tests never touch the real file); an empty
 /// list removes the file, so a person who followed nobody leaves nothing behind.
-fn save(app: &App) {
+pub(crate) fn save(app: &App) {
     if !matches!(app.feed, Feed::Live { .. }) {
         return;
     }

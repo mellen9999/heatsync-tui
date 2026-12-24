@@ -1,11 +1,12 @@
-//! `heatsync-tui import follows`: your twitch follows, read at twitch itself with the terminal's own twitch
+//! `heatsync-tui import follows` and the feed tab's `I` (`feedimport`): your twitch follows, read at twitch itself with the terminal's own twitch
 //! login (twitch's official api: Get Followed Channels), and the ones who have a heatsync account put on the
 //! follow list kept on this machine (`localfollow`), where the chat reads it and an account takes it at login.
 //! heatsync is asked only which of the names have an account, and keeps nothing.
 //!
 //! the first `login twitch` never asks for the follows read. this command asks first, in plain words, and only
 //! then runs the login again with that one permission more (`platlogin::login_with`). a login that is not finished
-//! leaves the one already held as it was.
+//! leaves the one already held as it was. the read itself (`gather`) is the same for both: the command asks at the
+//! terminal, the app asks in the browser while it runs.
 
 use heatsync_core::followimport::{helix_page, may_read, on_heatsync, Person};
 use heatsync_core::i18n::{tr, trf};
@@ -13,7 +14,8 @@ use heatsync_core::localfollows::{Added, Follows};
 use heatsync_core::Platform;
 use serde_json::Value;
 
-use crate::grant::{agent, Check, FileStore, Source, Store};
+use crate::devtools::{self, Me};
+use crate::grant::{agent, FileStore, Source, Store};
 use crate::hsauth::{self, Transport};
 use crate::platlogin;
 
@@ -24,33 +26,45 @@ const PAGES: usize = 20;
 const BATCH: usize = 50;
 const MAX_BODY: u64 = 2 << 20;
 
-/// a login that can read follows: the token, twitch's number for its owner, and the app it was made for.
-struct Me {
-    token: String,
-    user_id: String,
-    client_id: String,
+/// the login held on disk, as twitch vouches for it when it may read follows: None = none held, ended, or it
+/// was never given the follows read.
+fn held_me() -> Option<Me> {
+    let held = FileStore::standard()?.load(Platform::Twitch)?;
+    let me = devtools::me(&Source::standard(Platform::Twitch, held)).ok()?;
+    (may_read(&me.scopes) && !me.client_id.is_empty() && !me.user_id.is_empty()).then_some(me)
 }
 
-/// what the login held on disk is worth for this: None = nothing usable here (none held, ended, or twitch said
-/// nothing); Some(None) = held but without the follows read; Some(Some) = ready.
-fn look(now: i64) -> Option<Option<Me>> {
-    let held = FileStore::standard()?.load(Platform::Twitch)?;
-    let (token, check) = Source::standard(Platform::Twitch, held).look(now)?;
-    match check {
-        Check::Valid {
-            client_id,
-            user_id,
-            scopes,
-            ..
-        } if !client_id.is_empty() && !user_id.is_empty() => {
-            Some(may_read(&scopes).then_some(Me {
-                token,
-                user_id,
-                client_id,
-            }))
-        }
-        _ => None,
-    }
+/// what a read found: how many follows twitch named, and the ones who have a heatsync account.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Read {
+    pub total: usize,
+    pub found: Vec<Person>,
+}
+
+/// the whole read. `first` = a login that may read follows already (None = it has to be asked for: `ask` makes
+/// one, and says why when it cannot); then every page of follows, then which of them have an account. `say` is told
+/// what is happening in plain words. a failure is the words for it, and changes nothing.
+pub(crate) fn gather(
+    first: Option<Me>,
+    ask: impl FnOnce() -> Result<Me, String>,
+    page: impl FnMut(&Me, Option<&str>) -> Result<Value, ()>,
+    t: &dyn Transport,
+    base: &str,
+    say: &mut dyn FnMut(String),
+) -> Result<Read, String> {
+    let me = match first {
+        Some(me) => me,
+        None => ask()?,
+    };
+    say(tr("feedimport.reading").into());
+    let mut page = page;
+    let people =
+        read_all(|after| page(&me, after)).map_err(|()| tr("follows.failed").to_string())?;
+    let found = among(t, base, &people);
+    Ok(Read {
+        total: people.len(),
+        found,
+    })
 }
 
 /// every page of the follows, newest first, as people (id, login). `page` answers one page (Err = twitch did not
@@ -80,7 +94,7 @@ fn read_all(mut page: impl FnMut(Option<&str>) -> Result<Value, ()>) -> Result<V
     Ok(people)
 }
 
-fn helix(me: &Me, after: Option<&str>) -> Result<Value, ()> {
+pub(crate) fn helix(me: &Me, after: Option<&str>) -> Result<Value, ()> {
     let mut req = agent()
         .get(HELIX)
         .query("user_id", &me.user_id)
@@ -117,7 +131,7 @@ fn among(t: &dyn Transport, base: &str, people: &[Person]) -> Vec<Person> {
 }
 
 /// put the people on the list: (added, the list was full).
-fn keep(list: &mut Follows, found: &[Person]) -> (usize, bool) {
+pub(crate) fn keep(list: &mut Follows, found: &[Person]) -> (usize, bool) {
     let (mut added, mut full) = (0, false);
     for (id, login) in found {
         match list.add(id, login) {
@@ -130,7 +144,7 @@ fn keep(list: &mut Follows, found: &[Person]) -> (usize, bool) {
 }
 
 /// the line that says how it went.
-fn said(total: usize, added: usize) -> String {
+pub(crate) fn said(total: usize, added: usize) -> String {
     trf(
         "follows.done",
         &[("total", &total.to_string()), ("added", &added.to_string())],
@@ -144,28 +158,26 @@ fn fail(words: String) -> ! {
 
 /// `heatsync-tui import follows`
 pub fn run() -> std::io::Result<()> {
-    let now = crate::clock::now_secs() as i64;
-    let me = match look(now) {
-        Some(Some(me)) => me,
+    let ask = || {
         // never asked (or no login at all, or one twitch turned down): say so in plain words, then ask once
-        _ => {
-            println!("{}\n", tr("follows.ask"));
-            platlogin::login_with(Platform::Twitch, true, false)?;
-            match look(now) {
-                Some(Some(me)) => me,
-                _ => fail(tr("follows.failed").into()),
-            }
-        }
-    };
-    let Ok(people) = read_all(|after| helix(&me, after)) else {
-        fail(tr("follows.failed").into())
+        println!("{}\n", tr("follows.ask"));
+        platlogin::login_with(Platform::Twitch, true, false).map_err(|e| e.to_string())?;
+        held_me().ok_or_else(|| tr("follows.failed").to_string())
     };
     let base = hsauth::base_url().unwrap_or_else(|e| fail(e));
-    let found = among(&hsauth::UreqTransport, &base, &people);
+    let got = gather(
+        held_me(),
+        ask,
+        helix,
+        &hsauth::UreqTransport,
+        &base,
+        &mut |_| {},
+    );
+    let read = got.unwrap_or_else(|e| fail(e));
     let mut list = crate::localfollow::load();
-    let (added, full) = keep(&mut list, &found);
+    let (added, full) = keep(&mut list, &read.found);
     crate::localfollow::save_list(&list);
-    println!("{}", said(people.len(), added));
+    println!("{}", said(read.total, added));
     if full {
         println!("{}", tr("input.follow_full"));
     }
@@ -266,5 +278,91 @@ mod tests {
         let mut list = Follows::default();
         let many: Vec<Person> = (0..201).map(|i| (i.to_string(), format!("u{i}"))).collect();
         assert_eq!(keep(&mut list, &many), (200, true));
+    }
+
+    fn me(scopes: &[&str]) -> Me {
+        Me {
+            token: "T".into(),
+            client_id: "C".into(),
+            user_id: "7".into(),
+            scopes: scopes.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    const FOLLOWS: &str = "user:read:follows";
+
+    #[test]
+    fn a_login_that_may_read_follows_is_never_asked_again() {
+        let ids = json!({"ids": {"a": {"uid": "1"}}});
+        let f = crate::hsauth::testkit::Fake::new(vec![Ok((200, ids))]);
+        let mut said = Vec::new();
+        let got = gather(
+            Some(me(&[FOLLOWS])),
+            || panic!("the ask was made though the login may read follows"),
+            |_, _| Ok(page(&[("1", "a"), ("2", "b")], None)),
+            f.as_ref(),
+            "https://h.test",
+            &mut |t| said.push(t),
+        )
+        .unwrap();
+        assert_eq!(
+            got,
+            Read {
+                total: 2,
+                found: vec![("1".to_string(), "a".to_string())]
+            }
+        );
+        assert_eq!(said, [tr("feedimport.reading")]);
+    }
+
+    #[test]
+    fn a_login_without_the_permission_asks_once_and_reads_with_what_it_got() {
+        let f = crate::hsauth::testkit::Fake::new(vec![Ok((200, json!({})))]);
+        let mut asked = 0;
+        let mut token = String::new();
+        let got = gather(
+            None,
+            || {
+                asked += 1;
+                Ok(me(&[FOLLOWS]))
+            },
+            |m, _| {
+                token = m.token.clone();
+                Ok(page(&[("1", "a")], None))
+            },
+            f.as_ref(),
+            "https://h.test",
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!((asked, token.as_str(), got.total), (1, "T", 1));
+    }
+
+    #[test]
+    fn a_refused_ask_reads_nothing_and_says_why() {
+        let f = crate::hsauth::testkit::Fake::new(vec![]);
+        let got = gather(
+            None,
+            || Err("not given".into()),
+            |_, _| panic!("a read was made with no permission"),
+            f.as_ref(),
+            "https://h.test",
+            &mut |_| {},
+        );
+        assert_eq!(got, Err("not given".to_string()));
+        assert!(
+            f.seen.lock().unwrap().is_empty(),
+            "heatsync was never asked"
+        );
+        // twitch not answering the first page is a failed read too
+        let g = gather(
+            Some(me(&[FOLLOWS])),
+            || unreachable!(),
+            |_, _| Err(()),
+            f.as_ref(),
+            "https://h.test",
+            &mut |_| {},
+        );
+        assert_eq!(g, Err(tr("follows.failed").to_string()));
     }
 }

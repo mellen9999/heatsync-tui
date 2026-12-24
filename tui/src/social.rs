@@ -86,6 +86,8 @@ pub(crate) enum Msg {
     BringAsk(String),
     /// what bringing this machine's emotes into the account did.
     Brought(Box<crate::listsync::Brought>),
+    /// the twitch follows read from inside the app (`feedimport`): what it found, or why not.
+    FollowsRead(Result<crate::devfollows::Read, String>),
     /// these local follows are on the account now (or never could be): off the device list.
     LocalMoved(Vec<String>),
     /// these device tags and saved posts are on the account now (or never could be): off the machine's lists.

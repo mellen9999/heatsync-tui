@@ -3,7 +3,8 @@
 //! no login; the view the tab opens on), `/feed mine` (your own posts, the site's profile page; with no login,
 //! the posts this machine holds the key to, which it can still edit and delete), `/feed #tag` and
 //! `/feed search <words>` (the posts that say them, the site's search › posts) and `/feed @name` (the posts
-//! that @ that person, their profile's public mentions). a view takes live posts only when they belong in it: new
+//! that @ that person, their profile's public mentions) and `/feed import` (not a view: it brings your twitch follows
+//! in, `feedimport`). a view takes live posts only when they belong in it: new
 //! takes every one, following the ones by people you follow, the rest are lists read once.
 
 use crate::app::{App, Feed};
@@ -159,18 +160,25 @@ fn author_followed(app: &App, id: &str, name: &str) -> bool {
 /// the one plain line a follows view with nobody in it says, when its read is back and no live post of a followed
 /// author has joined. a stranger's post never fills the view: the way out is `/feed hot`, named in the line.
 /// with no heatsync login and nobody on this machine's list, what is missing is the follows, not their posts:
-/// the line names the twitch import (a follow list kept in another app is not this one's).
+/// the line names the key that imports the twitch follows (a follow list kept in another app is not this one's).
 pub(crate) fn empty(app: &App) -> Option<&'static str> {
     let ch = app.channels.get(app.focus)?;
     (ch.kind == TabKind::Feed
         && app.special.feed_view == View::Following
         && app.special.feed_settled
         && ch.messages.iter().all(heatsync_core::filter::hidden))
-    .then(|| {
-        if app.hs.is_none() && app.special.local_follows.is_empty() {
-            tr("feedview.no_follows")
+    .then(|| nobody(app).unwrap_or_else(|| tr("feedview.follows_none")))
+}
+
+/// the line for a follows view with no heatsync login and nobody on this machine's list: what is missing is the
+/// follows. it names the key that brings them in, until a read of the twitch follows found nobody on heatsync:
+/// then it says so (the import would only find the same people again) and names the way out.
+fn nobody(app: &App) -> Option<&'static str> {
+    (app.hs.is_none() && app.special.local_follows.is_empty()).then(|| {
+        if app.special.import_none {
+            tr("feedview.import_none")
         } else {
-            tr("feedview.follows_none")
+            tr("feedview.no_follows")
         }
     })
 }
@@ -187,19 +195,24 @@ pub(crate) fn takes(app: &App, line: &heatsync_core::proto::ChatLine) -> bool {
 
 /// `/feed <view>`: the feed tab, focused, showing that view.
 pub(crate) fn run(app: &mut App, word: &str) {
-    let Some(v) = parse(word) else {
+    let import = word.trim().eq_ignore_ascii_case("import");
+    let Some(v) = parse(word).or_else(|| import.then(View::default)) else {
         app.status = Some(tr("slash.usage_feed").into());
         return;
     };
     let i = crate::special::add(app, TabKind::Feed);
     app.focus = i;
+    if import {
+        crate::feedimport::start(app);
+        return;
+    }
     if matches!(app.feed, Feed::Mock(_)) {
         app.status = Some(tr("feedview.demo").into());
         return;
     }
     let account = crate::talk::client(app);
-    if v == View::Following && account.is_none() && app.special.local_follows.is_empty() {
-        app.status = Some(tr("feedview.no_follows").into());
+    if let Some(say) = nobody(app).filter(|_| v == View::Following && account.is_none()) {
+        app.status = Some(say.into());
         return;
     }
     // with no login mine is this machine's: the posts whose key it holds
@@ -209,6 +222,15 @@ pub(crate) fn run(app: &mut App, word: &str) {
     }
     show(app, i, v.clone());
     load(app, v);
+}
+
+/// the follows view reads again, as it just did: the list it reads from changed (`feedimport`). nothing happens
+/// while another view is on screen: it is not showing the list.
+pub(crate) fn reload(app: &mut App) {
+    if app.special.feed_view == View::Following {
+        app.special.feed_settled = false;
+        load(app, View::Following);
+    }
 }
 
 /// the tab at `i` empties and shows `v`, whose read is still to come.
@@ -274,7 +296,7 @@ pub(crate) fn load(app: &App, v: View) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -439,7 +461,7 @@ mod tests {
 
     /// an app on a live feed with its feed tab open and `view` showing; the follows are ann (`u7`) on this
     /// machine's list. the tab is opened in the demo, so nothing asks the site.
-    fn live_app(view: View) -> App {
+    pub(crate) fn live_app(view: View) -> App {
         let mut a = crate::special::tests::app();
         crate::special::add(&mut a, TabKind::Feed);
         a.feed = Feed::Live {
@@ -588,7 +610,7 @@ mod tests {
         a.special.feed_settled = true;
         let say = empty(&a).expect("the line");
         assert_eq!(say, tr("feedview.no_follows"));
-        assert!(say.contains("heatsync-tui import follows"), "{say}");
+        assert!(say.starts_with("press I"), "{say}");
         // one follow on this machine and the line is about their posts again
         a.special.local_follows.add("u7", "ann");
         assert_eq!(empty(&a), Some(tr("feedview.follows_none")));

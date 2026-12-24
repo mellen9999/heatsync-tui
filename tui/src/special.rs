@@ -94,6 +94,11 @@ pub(crate) struct State {
     pub(crate) follow_ids: std::collections::HashSet<String>,
     /// follows made with no login, kept on this machine until the account can take them.
     pub(crate) local_follows: heatsync_core::localfollows::Follows,
+    /// a twitch follows read is out (`feedimport`): a second press waits for it.
+    pub(crate) import_busy: bool,
+    /// the last twitch follows read found nobody on heatsync, and the list is still empty: the empty tab says so
+    /// instead of asking for the import again.
+    pub(crate) import_none: bool,
     /// the feed tags followed with no login, kept on this machine (`devlists`).
     pub(crate) local_tags: heatsync_core::devicelists::Tags,
     /// the feed posts saved with no login: their ids, kept on this machine (`devlists`).
@@ -169,6 +174,8 @@ impl State {
             followed: Vec::new(),
             follow_ids: Default::default(),
             local_follows: Default::default(),
+            import_busy: false,
+            import_none: false,
             local_tags: Default::default(),
             local_saved: Default::default(),
             post_tickets: Default::default(),

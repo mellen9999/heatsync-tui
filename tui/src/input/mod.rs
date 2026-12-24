@@ -344,6 +344,11 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             Flow::Continue
         }
         KeyCode::Char(_) if chord => Flow::Continue,
+        // the empty follows tab's way in: your twitch follows, read from here (a no-op on other tabs)
+        KeyCode::Char('I') => {
+            crate::feedimport::key(app);
+            Flow::Continue
+        }
         KeyCode::Char('q') => Flow::Quit,
         KeyCode::PageUp => scrollback(app, Step::Page(-1)),
         KeyCode::PageDown => scrollback(app, Step::Page(1)),

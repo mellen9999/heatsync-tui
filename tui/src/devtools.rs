@@ -150,14 +150,15 @@ pub(crate) fn held(scopes: &[String], add: Option<Tool>) -> Held {
 /// one permission flow at a time: a second tool waits, then looks at what the login holds.
 static ASKING: Mutex<()> = Mutex::new(());
 
-struct Me {
-    token: String,
-    client_id: String,
-    user_id: String,
-    scopes: Vec<String>,
+/// a login as twitch itself vouches for it: the token, the app it was made for, its owner and what it may do.
+pub(crate) struct Me {
+    pub(crate) token: String,
+    pub(crate) client_id: String,
+    pub(crate) user_id: String,
+    pub(crate) scopes: Vec<String>,
 }
 
-fn me(src: &Source) -> Result<Me, String> {
+pub(crate) fn me(src: &Source) -> Result<Me, String> {
     let lapsed = || grant::log_in_again(Platform::Twitch);
     let down = || trf("devmod.down", &[("platform", "twitch")]);
     for _ in 0..2 {
@@ -217,7 +218,7 @@ impl Device {
         if has(&now) {
             return Ok(now);
         }
-        let _one = ASKING.lock().unwrap_or_else(|e| e.into_inner());
+        let _one = one_at_a_time();
         let now = me(&self.src)?;
         if has(&now) {
             return Ok(now);
@@ -233,38 +234,58 @@ impl Device {
     }
 
     fn ask(&self, tool: Tool, scopes: &[String]) -> Result<(), String> {
-        let base = hsauth::base_url()?;
-        let t = UreqTransport;
-        let want = held(scopes, Some(tool));
-        let pair = hsauth::pair_start_tools(&t, &base, want.follows, &want.tools)?;
-        let url = platlogin::page_url(&pair.url, want.mod_too);
-        self.say(trf(
-            "devtools.ask",
-            &[
-                ("what", tool.words()),
-                ("url", &url),
-                ("code", &pair.user_code),
-            ],
-        ));
-        crate::cli::open_browser(&url);
-        let got = platlogin::wait(
-            pair.interval,
-            pair.expires_in,
-            || match grant::poll(&t, &base, &pair.device_code, Platform::Twitch) {
-                grant::Wait::Pending => platlogin::Step::Pending,
-                grant::Wait::SlowDown => platlogin::Step::SlowDown,
-                grant::Wait::Granted(g) => platlogin::Step::Done(g),
-                grant::Wait::Failed(e) => platlogin::Step::Failed(e),
+        ask_more(
+            &self.src,
+            &held(scopes, Some(tool)),
+            |url, code| {
+                trf(
+                    "devtools.ask",
+                    &[("what", tool.words()), ("url", url), ("code", code)],
+                )
             },
-            std::thread::sleep,
-        )?;
-        // whoever types the code first hands over their own login: only this person's is kept
-        if got.held.user != self.src.user().to_lowercase() {
-            grant::revoke_twitch(&grant::Live, &got.held);
-            return Err(String::new());
-        }
-        self.src.adopt(got.held).map_err(|e| e.to_string())
+            |text| self.say(text),
+        )
     }
+}
+
+/// the one permission flow at a time (see [`ASKING`]): whoever asks holds it, then looks again at what the login
+/// holds, since the one before may have been given what this one wants.
+pub(crate) fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    ASKING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// ask twitch for the login `src` holds plus what `want` names: a pairing, the page to open and the code to type on
+/// it (`line` words them, `say` tells the person), then wait for the yes. the new login has to be the same person's:
+/// it is kept only then. an empty error = it was somebody else's and is ended again.
+pub(crate) fn ask_more(
+    src: &Source,
+    want: &Held,
+    line: impl FnOnce(&str, &str) -> String,
+    say: impl FnOnce(String),
+) -> Result<(), String> {
+    let base = hsauth::base_url()?;
+    let t = UreqTransport;
+    let pair = hsauth::pair_start_tools(&t, &base, want.follows, &want.tools)?;
+    let url = platlogin::page_url(&pair.url, want.mod_too);
+    say(line(&url, &pair.user_code));
+    crate::cli::open_browser(&url);
+    let got = platlogin::wait(
+        pair.interval,
+        pair.expires_in,
+        || match grant::poll(&t, &base, &pair.device_code, Platform::Twitch) {
+            grant::Wait::Pending => platlogin::Step::Pending,
+            grant::Wait::SlowDown => platlogin::Step::SlowDown,
+            grant::Wait::Granted(g) => platlogin::Step::Done(g),
+            grant::Wait::Failed(e) => platlogin::Step::Failed(e),
+        },
+        std::thread::sleep,
+    )?;
+    // whoever types the code first hands over their own login: only this person's is kept
+    if got.held.user != src.user().to_lowercase() {
+        grant::revoke_twitch(&grant::Live, &got.held);
+        return Err(String::new());
+    }
+    src.adopt(got.held).map_err(|e| e.to_string())
 }
 
 impl Transport for Device {

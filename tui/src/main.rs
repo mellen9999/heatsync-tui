@@ -78,6 +78,7 @@ mod fbemoji_tests;
 mod fbvideo_tests;
 mod feed;
 mod feedact;
+mod feedimport;
 mod feedview;
 mod fill;
 #[cfg(test)]
