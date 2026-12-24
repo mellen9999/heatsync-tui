@@ -63,13 +63,12 @@ pub(crate) fn finish_calls() {
 
 /// whispers tab opened: load conversations and the newest messages of each.
 pub(crate) fn load_history(app: &mut App) {
-    let Some(c) = client(app) else {
-        // a twitch login alone never hears a whisper (twitch ended irc whispers): the empty tab says why
-        if live(app) {
-            app.status = Some(tr("whispers.need_login").into());
-        }
+    // with no heatsync login twitch is read directly, from now on (`devwhispers`)
+    if live(app) && !crate::devwhispers::account(app) {
+        crate::devwhispers::opened(app);
         return;
-    };
+    }
+    let Some(c) = client(app) else { return };
     spawn(app, c, |c| match c.history() {
         Ok((contacts, rows, pages, inbox)) => Msg::History {
             contacts,
@@ -223,6 +222,11 @@ fn find(app: &App, dm: bool, who: &str) -> Option<Contact> {
 /// remembered); if that finds nobody, or the send fails, the text goes back in the composer.
 /// true = the line was taken (the composer clears).
 pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
+    if !dm && live(app) && !crate::devwhispers::account(app) {
+        let known = find(app, false, to);
+        let to = to.trim().trim_start_matches('@');
+        return crate::devwhispers::send(app, known, to, text);
+    }
     let Some(c) = client(app) else {
         app.status = Some(tr("input.talk_no_login").into());
         return false;
@@ -455,6 +459,7 @@ pub(crate) fn drain(app: &mut App) {
                 }
                 learn(app, c)
             }
+            Msg::Whispered(who, text) => crate::devwhispers::sent(app, who, text),
             Msg::Followed { name, id, say } => {
                 // on the account now: it has no business on the device list too
                 crate::localfollow::forget(app, &id);
@@ -638,22 +643,6 @@ mod tests {
             .social_rx
             .recv_timeout(Duration::from_secs(2))
             .expect("the call answered")
-    }
-
-    // a twitch login with no heatsync one hears no whispers: the tab says so, and how, instead of sitting empty
-    #[test]
-    fn whispers_opened_with_no_heatsync_login_say_how_to_get_them() {
-        let f = Fake::new(vec![]);
-        let mut a = live(&f);
-        a.hs = None;
-        special::add(&mut a, TabKind::Whispers);
-        assert_eq!(a.status.as_deref(), Some(tr("whispers.need_login")));
-        assert!(tr("whispers.need_login").contains("heatsync-tui login"));
-        assert!(f.seen.lock().unwrap().is_empty());
-        // the demo has no logins to speak of
-        let mut d = special::tests::app();
-        special::add(&mut d, TabKind::Whispers);
-        assert_ne!(d.status.as_deref(), Some(tr("whispers.need_login")));
     }
 
     fn chat_line(a: &mut App, user: &str, uid: &str) {

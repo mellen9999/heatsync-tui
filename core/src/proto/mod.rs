@@ -3,6 +3,7 @@
 //! usernames are sanitized HERE, at the trust boundary, before anything else
 //! touches them (terminal-injection defense).
 
+pub mod eventsub;
 mod line;
 mod moderation;
 mod notes;

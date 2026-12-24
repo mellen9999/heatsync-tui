@@ -32,6 +32,8 @@ const FEED_BACKLOG: usize = 30;
 
 pub(crate) struct State {
     pub(crate) log: mentions::Log,
+    /// whispers with no heatsync account, straight from twitch.
+    pub(crate) direct: crate::devwhispers::State,
     /// how far back each whispers / dm conversation is read; `None` until the history has loaded.
     pub(crate) pages: Option<Vec<heatsync_core::social::Page>>,
     /// older whispers are being asked for.
@@ -134,6 +136,7 @@ impl State {
         let (social_tx, social_rx) = channel();
         State {
             log,
+            direct: Default::default(),
             pages: None,
             older_busy: false,
             inbox: None,
@@ -628,6 +631,8 @@ pub(crate) fn account_catch_up(app: &mut App) {
 /// the socket's answer to `authenticate`. a login without the `account`
 /// permission is refused and stays anonymous: say so once, in plain words.
 pub(crate) fn auth(app: &mut App, ok: bool) {
+    app.special.direct.socket = ok;
+    app.special.direct.refused = !ok && app.special.ws_cli;
     if ok {
         app.status = Some(tr("special.authenticated").into());
     } else if !app.special.ws_cli {
@@ -643,6 +648,7 @@ pub(crate) fn auth(app: &mut App, ok: bool) {
 pub(crate) fn login_ended(app: &mut App, why: crate::net::Ended) {
     use crate::net::Ended;
     app.hs = None;
+    app.special.direct.socket = false;
     crate::liststore::account_gone(app);
     let was_cli = std::mem::replace(&mut app.special.ws_cli, false);
     app.status = Some(

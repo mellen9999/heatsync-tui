@@ -60,6 +60,7 @@ mod devmod;
 #[cfg(test)]
 mod devmod_tests;
 mod devsync;
+mod devwhispers;
 mod dial;
 mod drafts;
 mod draw;
@@ -338,8 +339,9 @@ fn main() -> io::Result<()> {
                     std::process::exit(2);
                 }
             };
-            let mod_too = match platlogin::wants_mod(args.get(2).map(String::as_str)) {
-                Ok(m) => m,
+            let words = args.iter().skip(2).map(String::as_str);
+            let ask = match platlogin::wants(which, words) {
+                Ok(a) => a,
                 Err(word) => {
                     eprintln!("{}", platlogin::what(&word));
                     std::process::exit(2);
@@ -348,7 +350,7 @@ fn main() -> io::Result<()> {
             intr::login_phase();
             // an interactive login drops you into the chat, same as plain `hs`
             let opened = match which {
-                Some(p) => platlogin::login(p, mod_too)?,
+                Some(p) => platlogin::login(p, ask)?,
                 None => cli::login()?,
             };
             intr::plain_phase();

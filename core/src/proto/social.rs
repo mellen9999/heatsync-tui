@@ -156,7 +156,7 @@ pub fn dm_row_id(message_id: &str) -> String {
 
 /// a whisper or dm someone sent you, as a row for the whispers tab.
 #[allow(clippy::too_many_arguments)]
-fn incoming(
+pub(super) fn incoming(
     tab: TabKind,
     is_dm: bool,
     id: Option<String>,

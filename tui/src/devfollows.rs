@@ -150,7 +150,7 @@ pub fn run() -> std::io::Result<()> {
         // never asked (or no login at all, or one twitch turned down): say so in plain words, then ask once
         _ => {
             println!("{}\n", tr("follows.ask"));
-            platlogin::login_with(Platform::Twitch, true, false)?;
+            platlogin::login_with(Platform::Twitch, true, Default::default())?;
             match look(now) {
                 Some(Some(me)) => me,
                 _ => fail(tr("follows.failed").into()),

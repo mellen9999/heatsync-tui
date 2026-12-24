@@ -116,6 +116,7 @@ cli.login_step3	fd282794	88d2cb2b
 cli.login_title	89c0e24e	553a0034
 cli.login_waiting	0f8f777f	c86af8d5
 cli.login_what	a74147e9	a558eb6b
+cli.login_whispers_note	14e67c57	de941c1a
 cli.no_account_tools	d0de7871	a1a63b49
 cli.no_logs	c0ea8d1c	6d723e8b
 cli.no_matches	91bc80d6	0e40dbbe
@@ -1399,5 +1400,15 @@ userlog.loading	66612421	674a99b0
 userlog.none	42334503	7675fbef
 userlog.title	4dcd3a1e	6b6f95e0
 whispers.all	5da411a3	9c14123b
+whispers.err_closed	820474e3	14c8e39a
+whispers.err_down	df0bdf6f	bd85b305
+whispers.err_phone	3d69b7f3	52f0d27f
+whispers.err_rate	f5dbafd1	53467ea5
+whispers.err_refused	9bf74c52	d4357b4f
+whispers.from_now	6acc646e	a9fd1338
 whispers.loading	910ccdc7	527a74c3
-whispers.need_login	ca254ef6	60a54676
+whispers.need_scope	6fd35552	eece429e
+whispers.need_scope_mod	f287c976	5553924e
+whispers.need_twitch	2f2a3034	825d27c1
+whispers.retrying	9b585bae	52052c65
+whispers.revoked	bd6b2241	8a8581f5

@@ -108,6 +108,7 @@ heatsync-tui xqc forsen kick:trainwreckstv     # pick channels (youtube: yt:@han
 heatsync-tui xqc+kick:xqc forsen               # + puts rooms in one tab, up to six: xqc's twitch and kick together, forsen beside it
 heatsync-tui top                               # the busiest live channels, by the name that opens each
 heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
+heatsync-tui login twitch whispers             # also read and send twitch whispers, no account needed
 heatsync-tui import follows                    # read who you follow on twitch into your follow list (asks twitch first, keeps nothing on heatsync)
 heatsync-tui emotes export                    # your saved emotes as one line of text (emotes import reads one back)
 heatsync-tui login                             # pair this terminal with your heatsync account
@@ -256,11 +257,12 @@ two logins. have one, both or neither. neither = read-only.
 - your lines go straight from here to the platform
 - heatsync.org only helps you sign in and renews the login. when you send it also gets your emote picks, so other heatsync apps draw them on your line and your name wears the heatsync mark (heatsync keeps your id and name for that, 30 days past your last line)
 - `share_emotes=off` (press `s` in the app, or write it in the config file) stops that: nothing is asked and your line leaves exactly as you typed it
+- twitch whispers: `heatsync-tui login twitch whispers` (`login twitch mod whispers` keeps mod tools). read and sent straight at twitch. twitch keeps no history, so the tab shows what arrives while it is open; nothing is written to disk. sending needs a verified phone on your twitch account
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 - `heatsync-tui import follows` reads who you follow on twitch into your follow list on this machine. the first sign-in never asks for it: this one asks twitch for one more permission (read who you follow), after saying so. a no leaves everything as it was. kick has no way to read who you follow
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
-it adds what needs an account: sending to youtube, mod tools on twitch, kick and youtube, dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.
+it adds what needs an account: sending to youtube, mod tools on twitch, kick and youtube, dms (`/group` for a group one), whisper history across your devices, and your follows, mutes, no-pings and blocks kept in step with the site.
 the follow-events checklist (`f` on the settings screen) lists every channel you follow with a box: space shows or hides its went-live, game and offline lines, a and n show and hide all in view, / searches, tab goes to the games a game switch shows for.
 
 it edits your account's `followEventChannels` and `followEventGames`, the same two the site's chat settings edit, and heatsync's server applies them before a line is sent.

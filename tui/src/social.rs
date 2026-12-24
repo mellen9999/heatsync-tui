@@ -49,6 +49,8 @@ pub(crate) enum Msg {
     Follows(Vec<Contact>),
     /// a whisper / dm went out to them — remembered so the next one skips any lookup.
     Sent(Contact),
+    /// a whisper twitch took with no heatsync login: who, and the words.
+    Whispered(Contact, String),
     /// the name matched nobody: why, and the command to put back in the composer.
     Missing(String, String),
     /// a follow went through (or was already so): remember who, so `/unfollow` undoes exactly this

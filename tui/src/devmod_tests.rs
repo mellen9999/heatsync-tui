@@ -101,17 +101,23 @@ fn user(id: &str) -> (u16, Value) {
 #[test]
 fn a_first_login_still_asks_for_chat_only() {
     // no word after the platform = the page as it always was; `mod` is the one thing that adds the ask
-    assert_eq!(platlogin::wants_mod(None), Ok(false));
-    assert_eq!(
-        platlogin::page_url("https://h.test/cli", false),
-        "https://h.test/cli"
-    );
-    assert_eq!(platlogin::wants_mod(Some("mod")), Ok(true));
-    assert_eq!(
-        platlogin::page_url("https://h.test/cli", true),
-        "https://h.test/cli?ask=mod"
-    );
-    assert_eq!(platlogin::wants_mod(Some("admin")), Err("admin".into()));
+    use platlogin::{page_url, wants, Ask};
+    let ask = |p, words: &[&str]| wants(Some(p), words.iter().copied());
+    let page = "https://h.test/cli";
+    let t = heatsync_core::Platform::Twitch;
+    assert_eq!(ask(t, &[]), Ok(Ask::default()));
+    assert_eq!(page_url(page, Ask::default()), page);
+    let asks = |words: &[&str]| page_url(page, ask(t, words).unwrap());
+    assert_eq!(asks(&["mod"]), "https://h.test/cli?ask=mod");
+    assert_eq!(asks(&["whispers"]), "https://h.test/cli?ask=whispers");
+    for both in [["mod", "whispers"], ["whispers", "MOD"]] {
+        assert_eq!(asks(&both), "https://h.test/cli?ask=mod,whispers");
+    }
+    assert_eq!(ask(t, &["admin"]), Err("admin".into()));
+    // kick has no whispers
+    let k = heatsync_core::Platform::Kick;
+    assert_eq!(ask(k, &["whispers"]), Err("whispers".into()));
+    assert!(ask(k, &["mod"]).is_ok());
 }
 
 #[test]

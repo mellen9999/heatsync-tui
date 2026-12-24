@@ -64,23 +64,36 @@ pub fn target(arg: Option<&str>) -> Result<Option<Platform>, String> {
     }
 }
 
-/// the word after `login twitch|kick`: nothing, or `mod` to also allow ban, timeout and delete. anything else is the
-/// word typed, to be told back.
-pub fn wants_mod(arg: Option<&str>) -> Result<bool, String> {
-    match arg.map(|a| a.trim().to_lowercase()).as_deref() {
-        None => Ok(false),
-        Some("mod") => Ok(true),
-        Some(other) => Err(other.chars().take(40).collect()),
-    }
+/// the permissions asked for beyond chat.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Ask {
+    pub mod_too: bool,
+    /// twitch only.
+    pub whispers: bool,
 }
 
-/// the page to open: a plain login is the page as it is (chat only, what it always asked); `mod` adds the one
-/// flag that makes the page, and the platform's consent screen, name the mod permissions too.
-pub fn page_url(page: &str, mod_too: bool) -> String {
-    if mod_too {
-        format!("{page}?ask=mod")
-    } else {
-        page.to_string()
+/// the words after `login twitch|kick`: none, `mod` (also ban, timeout and delete), `whispers` (twitch), in any
+/// order. anything else is the word typed, to be told back.
+pub fn wants<'a>(p: Option<Platform>, words: impl Iterator<Item = &'a str>) -> Result<Ask, String> {
+    let mut ask = Ask::default();
+    for word in words {
+        match word.trim().to_lowercase().as_str() {
+            "mod" => ask.mod_too = true,
+            "whispers" if p == Some(Platform::Twitch) => ask.whispers = true,
+            other => return Err(other.chars().take(40).collect()),
+        }
+    }
+    Ok(ask)
+}
+
+/// the page to open: a plain login is the page as it is (chat only, what it always asked); `?ask=` adds what
+/// makes the page, and the platform's consent screen, name the further permissions too.
+pub fn page_url(page: &str, ask: Ask) -> String {
+    match (ask.mod_too, ask.whispers) {
+        (false, false) => page.to_string(),
+        (true, false) => format!("{page}?ask=mod"),
+        (false, true) => format!("{page}?ask=whispers"),
+        (true, true) => format!("{page}?ask=mod,whispers"),
     }
 }
 
@@ -91,16 +104,16 @@ pub fn what(word: &str) -> String {
 
 /// `login twitch|kick`: print the code, wait for the approval, keep the token. true = a person is at a
 /// terminal, so the chat opens next with the login ready to send.
-/// `mod`: the login also allows mod actions (the page is asked for with `?ask=mod`, which makes the platform's
-/// consent screen name them); a plain login asks for chat only.
-pub fn login(p: Platform, mod_too: bool) -> std::io::Result<bool> {
-    login_with(p, false, mod_too)
+/// `ask`: further permissions (the page is asked for with `?ask=`, which makes the platform's consent screen
+/// name them); a plain login asks for chat only.
+pub fn login(p: Platform, ask: Ask) -> std::io::Result<bool> {
+    login_with(p, false, ask)
 }
 
 /// the same login. `follows` (twitch only) is `import follows`: the page says the terminal also reads who the person
 /// follows, and twitch is asked for that one permission more. a login that is not finished (a "no" at twitch, a code
 /// that ran out, "not you") keeps nothing and leaves the login already held exactly as it was.
-pub fn login_with(p: Platform, follows: bool, mod_too: bool) -> std::io::Result<bool> {
+pub fn login_with(p: Platform, follows: bool, ask: Ask) -> std::io::Result<bool> {
     let fail = |e: String| -> ! {
         eprintln!("{e}");
         std::process::exit(1)
@@ -113,7 +126,7 @@ pub fn login_with(p: Platform, follows: bool, mod_too: bool) -> std::io::Result<
         "{}\n",
         trf("cli.login_platform_title", &[("platform", plat)])
     );
-    let url = page_url(&pair.url, mod_too);
+    let url = page_url(&pair.url, ask);
     println!("  {}", trf("cli.login_step1", &[("url", &url)]));
     println!(
         "  {}",
@@ -129,8 +142,11 @@ pub fn login_with(p: Platform, follows: bool, mod_too: bool) -> std::io::Result<
         "{}\n",
         trf("cli.login_platform_note", &[("platform", plat)])
     );
-    if mod_too {
+    if ask.mod_too {
         println!("{}\n", tr("cli.login_mod_note"));
+    }
+    if ask.whispers {
+        println!("{}\n", tr("cli.login_whispers_note"));
     }
     crate::cli::open_browser(&url);
     println!("{}", tr("cli.login_waiting"));
