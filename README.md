@@ -257,10 +257,11 @@ two logins. have one, both or neither. neither = read-only.
 - heatsync.org only helps you sign in and renews the login. when you send it also gets your emote picks, so other heatsync apps draw them on your line and your name wears the heatsync mark (heatsync keeps your id and name for that, 30 days past your last line)
 - `share_emotes=off` (press `s` in the app, or write it in the config file) stops that: nothing is asked and your line leaves exactly as you typed it
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
+- `heatsync-tui login twitch mod` (or `kick mod`) adds the mod permission: bans, timeouts, unbans, deletes and `/nuke` then go straight from here to the platform. the first mod action says so when it is missing
 - `heatsync-tui import follows` reads who you follow on twitch into your follow list on this machine. the first sign-in never asks for it: this one asks twitch for one more permission (read who you follow), after saying so. a no leaves everything as it was. kick has no way to read who you follow
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
-it adds what needs an account: sending to youtube, mod tools on twitch, kick and youtube, dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.
+it adds what needs an account: sending to youtube, mod tools on youtube and the rest on twitch and kick (below), dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.
 the follow-events checklist (`f` on the settings screen) lists every channel you follow with a box: space shows or hides its went-live, game and offline lines, a and n show and hide all in view, / searches, tab goes to the games a game switch shows for.
 
 it edits your account's `followEventChannels` and `followEventGames`, the same two the site's chat settings edit, and heatsync's server applies them before a line is sent.
@@ -281,13 +282,13 @@ run it again any time to change the ticks. with an account login, sends go throu
 ## privacy
 
 - reading chat needs no account.
-- no analytics, no telemetry. it talks to heatsync.org, the chat platforms (twitch's api only with a twitch login, for your emotes), the emote providers' image servers and 7tv's live feed.
+- no analytics, no telemetry. it talks to heatsync.org, the chat platforms (twitch's api only with a twitch login: your emotes, and what you ask of it, a follow import or a mod action), the emote providers' image servers and 7tv's live feed.
 - 7tv's live feed: a room's 7tv emotes change the moment its editors change them (a line says who did what), and a chatter's own 7tv emotes draw on their lines. it tells 7tv which rooms are open, never who you are. `personal_emotes=off` (or `E` in the app) stops the second.
 - a line sent with a twitch or kick login files its emote picks with heatsync.org first (a hello, once a day, when it has none) and carries the answer on its end as a few characters that draw as nothing. that is how other heatsync apps draw your emotes. `share_emotes=off` stops both.
 - tab on a word asks heatsync.org which emotes carry it: that one word, with no login attached. `emote_search=off` (or `s` in the app) stops it, and tab then knows only the emotes already here.
 - the word you pause on (a quarter second, the caret on it) is looked up on heatsync.org as you type, to make tab instant: the same word to the same place, no login, no name, never a word you keep typing. `search_while_typing=off` (or its row in the settings screen) looks up only on tab.
 - the server keeps a looked-up word only as an hour-long cache entry, tied to no one.
-- with `holiday_emotes_first` on, in october and december, tab also asks heatsync.org for the season's own picture of the emote names the list shows: the season and those names, no login, never while you type. `holiday_emotes_first=off` (or `O` in the app) stops it.
+- with `holiday_emotes_first` on, in october and december, tab also asks heatsync.org for the season's own picture of the emote names the list shows: the season and those names, no login, never while you type. `holiday_emotes_first=off` (or `/holiday` in the app) stops it.
 - a twitch line that comes with bits (a cheer) asks heatsync.org once for that room's cheer pictures: the room's name, no login. the pictures are twitch's own, fetched from its image host (d3aqoihi2n8ty8.cloudfront.net). nothing is asked in the demo or for a line with no bits.
 - with a twitch login made in the terminal, opening a twitch room asks twitch's own api (api.twitch.tv) once for the emotes you may use there: your subs and the room's follower emotes. the login's token goes to twitch and nowhere else, and the answer is kept for the run.
 - a twitch login made before that needs `heatsync-tui login twitch` again, for the emote permission, and the app says so once. with only a heatsync account, heatsync.org is asked instead, with that room's number. nothing is asked with neither login or in the demo.
