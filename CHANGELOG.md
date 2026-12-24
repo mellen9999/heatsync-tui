@@ -2,6 +2,17 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.20 - 2026-12-24
+
+### follow
+
+- a new heatsync follow also gives the same streamer's kick or twitch page when they linked one, at the end of the line that says you follow them
+
+### chat
+
+- a whisper or dm never draws a channel's emotes, in the whispers tab or copied into a chat tab, so a plain "hey" stays text
+- a whisper or dm's words are cyan in the whispers tab too, and a link in them is white and underlined
+
 ## 0.20.19 - 2026-12-23
 
 ### feed
