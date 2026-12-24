@@ -42,8 +42,9 @@ pub(crate) fn start(app: &mut App) {
         app.status = Some(tr("feedimport.account").into());
         return;
     }
+    // never logged in to twitch on this machine (a login that ended still has its source, and says so on the read)
     let Some(src) = app.twitch_src.clone() else {
-        app.status = Some(crate::grant::log_in_again(heatsync_core::Platform::Twitch));
+        app.status = Some(tr("input.status_no_login_twitch").into());
         return;
     };
     if app.special.import_busy {
@@ -215,7 +216,11 @@ mod tests {
         assert!(!a.special.import_busy);
         assert_eq!(
             a.status.as_deref(),
-            Some(grant::log_in_again(Platform::Twitch).as_str())
+            Some(tr("input.status_no_login_twitch"))
+        );
+        assert!(
+            !a.status.as_deref().unwrap().contains("ended"),
+            "a login never made did not end"
         );
         // a heatsync login follows through the account
         let mut b = nobody();
