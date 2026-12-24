@@ -582,7 +582,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
         let user = crate::paintoff::unpainted(user, hide, !app.show.seventv);
         let mut rows = layout_message(
             m,
-            set.for_row(m),
+            crate::inline::row_set(set, &app.globals, m),
             if pics == Pics::Words {
                 EmoteMode::Text
             } else {

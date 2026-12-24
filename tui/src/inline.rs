@@ -8,6 +8,8 @@
 //! in `extra.post`: `r` on it answers that post on the feed, not the room.
 
 use crate::app::App;
+use heatsync_core::emote::EmoteSet;
+use heatsync_core::tabsets::TabSets;
 use heatsync_core::{Message, TabKind, TagKind};
 
 /// the switches of the account's `inlineNotifs` map the terminal reads, by config key and option name.
@@ -118,6 +120,17 @@ pub(crate) fn dm(app: &mut App, whispers: usize, m: &Message) {
         }
     }
     put(app, &row, Scope::Focused);
+}
+
+/// the set a row's words read against in a tab: a whisper or dm has no room, so its copy told in a chat tab reads
+/// the globals the whispers tab reads, never that channel's set (a plain "hey" drew as the channel's emote, 12-24).
+/// the row's own refs still draw over it, as anywhere.
+pub(crate) fn row_set<'a>(tab: &'a TabSets, globals: &'a EmoteSet, m: &Message) -> &'a EmoteSet {
+    if crate::quiet::private(m) {
+        globals
+    } else {
+        tab.for_row(m)
+    }
 }
 
 /// is the heatsync account `id` one whose posts you follow: the account's list when signed in, this

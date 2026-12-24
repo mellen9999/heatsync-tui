@@ -286,6 +286,7 @@ fn prefetch_focused(app: &mut App) {
         big_lines,
         me,
         zebra,
+        globals,
         ..
     } = app;
     if let Some(ch) = channels.get(*focus) {
@@ -293,7 +294,7 @@ fn prefetch_focused(app: &mut App) {
             request_stacks(
                 store,
                 fb,
-                emotes[*focus].for_row(m),
+                crate::inline::row_set(&emotes[*focus], globals, m),
                 m.refs(),
                 &m.text,
                 *big_lines,
@@ -633,6 +634,40 @@ mod tests {
         a.inv_due = Instant::now() + refresh::PERIOD;
         inventory_changed(&mut a);
         assert!(a.inv_due > Instant::now() + refresh::PERIOD / 2);
+    }
+
+    // 12-24: a whisper told in a chat tab drew a plain word as that channel's emote
+    #[test]
+    fn a_whisper_or_dm_copy_in_a_chat_tab_reads_the_globals_never_the_room() {
+        let mut st = refresh::State::new();
+        st.seed(
+            refresh::key(Platform::Twitch, "xqc"),
+            &room("room-pog"),
+            Instant::now(),
+        );
+        let tab = tab_set(
+            &Channel::new("xqc", Platform::Twitch, 10),
+            &st,
+            &EmoteSet::new(),
+        );
+        let globals = EmoteSet::new();
+        let chat = row(Platform::Twitch, "xqc");
+        assert!(
+            crate::inline::row_set(&tab, &globals, &chat)
+                .get("Pog")
+                .is_some(),
+            "a chat row there draws the room's"
+        );
+        for kind in [heatsync_core::TagKind::Whisper, heatsync_core::TagKind::Dm] {
+            let mut m = chat.clone();
+            m.tags.push(heatsync_core::Tag::new("", kind));
+            assert!(
+                crate::inline::row_set(&tab, &globals, &m)
+                    .get("Pog")
+                    .is_none(),
+                "{kind:?}"
+            );
+        }
     }
 
     #[test]
