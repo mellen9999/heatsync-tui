@@ -162,6 +162,12 @@ fn post_row(b: &Value, who: [&str; 2]) -> Option<(String, String, String)> {
     (!id.is_empty()).then(|| (id, one_line(name, 40), one_line(s("content"), SAVED_WORDS)))
 }
 
+/// one post read from the public message route (`GET /api/messages/<id>`, no login) as a saved-list row: a
+/// signed-out reader's saved list keeps ids only. `None` when the answer is not the post asked for.
+pub fn message_row(v: &Value, id: &str) -> Option<(String, String, String)> {
+    post_row(v, ["username", "display_name"]).filter(|r| r.0 == id)
+}
+
 /// `GET /api/messages/pinned`: the posts heatsync's admins pinned (the top of the feed), as rows the way
 /// saved posts are. a list with no `messages` key is read as the list itself.
 pub fn pinned_rows(v: &Value) -> Vec<(String, String, String)> {

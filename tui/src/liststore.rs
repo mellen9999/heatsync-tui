@@ -14,12 +14,19 @@ use std::path::{Path, PathBuf};
 use crate::app::{App, Feed};
 use crate::usagestore::{read_capped, write_atomic, Read};
 use heatsync_core::emote::Emote;
+use heatsync_core::history::{self, History};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::list::{self, fold, DecodeOpts, ListEntry, ListState, Renamed, Saved};
 use heatsync_core::notice::{self, Id};
 
 const FILE: &str = "emotes";
 const BAD: &str = "emotes-bad";
+/// what undo, redo, removed and the named sets keep (`heatsync_core::history`): a second file, so the list's own
+/// stays a plain code. a trail that will not read is kept whole as `emotes-history-bad` first.
+const TRAIL: &str = "emotes-history";
+const TRAIL_BAD: &str = "emotes-history-bad";
+/// a trail holds up to 20 snapshots and 50 sets of a full list; a file past this is not ours.
+const MAX_TRAIL: u64 = 64 * 1024 * 1024;
 /// a full list (5,000) is ~400 KB; a file past this is not ours.
 const MAX_FILE: u64 = 2 * 1024 * 1024;
 
@@ -37,6 +44,10 @@ pub(crate) struct Device {
     /// the question "bring them into your account?" while it is on the status line: the account it is
     /// asked for, and the line itself (it stands only while that line does).
     pub(crate) ask: Option<(String, String)>,
+    /// the changes the list went through, the pictures that left it and the named sets
+    trail: History,
+    /// the trail file is there and could not be taken: nothing is ever written over it.
+    trail_locked: bool,
 }
 
 fn path(name: &str) -> Option<PathBuf> {
@@ -53,7 +64,32 @@ pub(crate) fn file() -> Option<PathBuf> {
 
 impl Device {
     pub(crate) fn load() -> Device {
-        path(FILE).map_or_else(Device::default, |p| Device::read_at(&p))
+        let mut d = path(FILE).map_or_else(Device::default, |p| Device::read_at(&p));
+        if let Some(p) = path(TRAIL) {
+            d.read_trail_at(&p);
+        }
+        d
+    }
+
+    /// the trail, read. never trusted: what does not read is dropped, and text that is no state at all is kept
+    /// whole beside it, once, before anything can write over it.
+    pub(crate) fn read_trail_at(&mut self, p: &Path) {
+        match read_capped(p, MAX_TRAIL) {
+            Read::Missing => {}
+            Read::Refused => self.trail_locked = true,
+            Read::Text(t) => {
+                let (h, bad) = history::decode_history(t.trim());
+                if bad {
+                    let kept = p.with_file_name(TRAIL_BAD);
+                    self.trail_locked = !(kept.exists() || write_atomic(&kept, &t).is_ok());
+                }
+                self.trail = h;
+            }
+        }
+    }
+
+    pub(crate) fn trail(&self) -> &History {
+        &self.trail
     }
 
     pub(crate) fn read_at(p: &Path) -> Device {
@@ -174,12 +210,56 @@ fn keep(app: &mut App) -> bool {
     }
     let Some(p) = path(FILE) else { return true };
     match app.device.write_at(&p) {
-        Ok(()) => true,
+        Ok(()) => {
+            keep_trail(app);
+            true
+        }
         Err(e) => {
             crate::config::save_failed(FILE, &e);
             false
         }
     }
+}
+
+/// the trail, kept (a live run only). the list is the one that matters: a trail the disk refused is a missed
+/// undo, said once, never a lost picture.
+fn keep_trail(app: &mut App) -> bool {
+    if !matches!(app.feed, Feed::Live { .. }) || app.device.trail_locked {
+        return true;
+    }
+    let Some(p) = path(TRAIL) else { return true };
+    let text = history::encode_history(&app.device.trail);
+    match write_atomic(&p, &text) {
+        Ok(()) => true,
+        Err(e) => {
+            crate::config::save_failed(TRAIL, &e);
+            false
+        }
+    }
+}
+
+/// the trail alone changed (a set made or dropped): false = it could not be kept, and it is as it was.
+pub(crate) fn set_trail(app: &mut App, next: History) -> bool {
+    let before = std::mem::replace(&mut app.device.trail, next);
+    if keep_trail(app) {
+        return true;
+    }
+    app.device.trail = before;
+    false
+}
+
+/// the list and its trail together, the list first (a live run keeps both): what undo, redo, a restore and a set
+/// do. false = the list could not be kept, and nothing changed.
+pub(crate) fn commit(app: &mut App, entries: Vec<ListEntry>, trail: History) -> bool {
+    let before = std::mem::replace(&mut app.device.entries, entries);
+    let was = std::mem::replace(&mut app.device.trail, trail);
+    if !keep(app) {
+        app.device.entries = before;
+        app.device.trail = was;
+        return false;
+    }
+    rebuild(app);
+    true
 }
 
 /// what Tab, the picker and a send read as "yours": the account's list, then what only this machine holds
@@ -240,12 +320,9 @@ fn put(app: &mut App, e: &Emote, take_word: bool) -> Got {
         Saved::Have(have) => Got::Have(have.word().to_string()),
         Saved::Full => Got::Full,
         Saved::Saved(s) => {
-            let before = std::mem::replace(&mut app.device.entries, entries);
-            if !keep(app) {
-                app.device.entries = before;
+            if !changed(app, entries) {
                 return Got::Failed;
             }
-            rebuild(app);
             Got::Saved(s.word().to_string())
         }
     }
@@ -275,12 +352,9 @@ pub(crate) fn rename(app: &mut App, old: &str, new: &str) -> String {
         Renamed::Missing => notice::line(Id::RenameFailed, new),
         Renamed::Same => notice::line(Id::RenameOk, new.trim()),
         Renamed::Ok => {
-            let before = std::mem::replace(&mut app.device.entries, entries);
-            if !keep(app) {
-                app.device.entries = before;
+            if !changed(app, entries) {
                 return notice::line(Id::RenameFailed, new);
             }
-            rebuild(app);
             notice::line(Id::RenameOk, new.trim())
         }
     }
@@ -293,24 +367,33 @@ pub(crate) fn remove(app: &mut App, word: &str) -> String {
     };
     let mut entries = app.device.entries.clone();
     list::remove(&mut entries, &key);
-    let before = std::mem::replace(&mut app.device.entries, entries);
-    if !keep(app) {
-        app.device.entries = before;
+    if !changed(app, entries) {
         return notice::line(Id::RemoveFailed, word);
     }
-    rebuild(app);
     notice::line(Id::RemoveOk, word)
 }
 
 /// replace the list (a sign-in's remainder, a code's result); false = it could not be kept.
 pub(crate) fn replace(app: &mut App, entries: Vec<ListEntry>) -> bool {
-    let before = std::mem::replace(&mut app.device.entries, entries);
-    if !keep(app) {
-        app.device.entries = before;
-        return false;
-    }
-    rebuild(app);
-    true
+    changed(app, entries)
+}
+
+/// entries left for the account (a sign-in's remainder): they are not this device's to bring back, so what the
+/// trail kept of them goes too. the sets stay.
+pub(crate) fn leave(app: &mut App, rest: Vec<ListEntry>) -> bool {
+    let left = rest.len() != app.device.entries.len();
+    let trail = if left {
+        history::forget_trail(&app.device.trail)
+    } else {
+        app.device.trail.clone()
+    };
+    commit(app, rest, trail)
+}
+
+/// a change a person made: the list goes to `entries`, and the list it came from is kept for undo.
+fn changed(app: &mut App, entries: Vec<ListEntry>) -> bool {
+    let trail = history::record(&app.device.trail, &app.device.entries, &entries);
+    commit(app, entries, trail)
 }
 
 /// many pictures at once (a room's set, a code): one plan, one write. what the list holds is kept as it is,

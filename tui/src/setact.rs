@@ -34,6 +34,10 @@ impl Client {
 /// `/sets`: ask for the list; it opens when it lands.
 pub(crate) fn open(app: &mut App) {
     let Some(c) = talk::client(app) else {
+        // no login: the sets kept on this machine (a live run only; the demo keeps nothing)
+        if talk::live(app) {
+            return crate::devhistory::open(app);
+        }
         app.status = Some(tr("input.talk_no_login").into());
         return;
     };
@@ -67,7 +71,20 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
             app.status = Some(trf("sets.ask_delete", &[("name", &name)]));
         }
         Action::Delete(id) => {
+            let name = l.name_of(id).unwrap_or_default().to_string();
             let Some(c) = talk::client(app) else {
+                if talk::live(app) {
+                    let said = crate::devhistory::forget(app, &name);
+                    let rows = crate::devhistory::sets(app);
+                    if rows.is_empty() {
+                        app.special.sets = None;
+                        app.mode = InputMode::Normal;
+                    } else {
+                        app.special.sets = Some(SetList::new(rows));
+                    }
+                    app.status = Some(said);
+                    return;
+                }
                 app.status = Some(tr("input.talk_no_login").into());
                 return;
             };
@@ -81,6 +98,10 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
         }
         Action::Star(id) => {
             let Some(c) = talk::client(app) else {
+                if talk::live(app) {
+                    app.status = Some(tr("hist.set_star").into());
+                    return;
+                }
                 app.status = Some(tr("input.talk_no_login").into());
                 return;
             };
@@ -101,6 +122,10 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
 /// already saved.
 pub(crate) fn save(app: &mut App, name: String) {
     let Some(c) = talk::client(app) else {
+        if talk::live(app) {
+            app.status = Some(crate::devhistory::save(app, &name));
+            return;
+        }
         app.status = Some(tr("input.talk_no_login").into());
         return;
     };
@@ -236,7 +261,11 @@ mod tests {
         assert_ne!(a.mode, InputMode::Sets);
         a.hs = None;
         open(&mut a);
-        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+        assert_eq!(
+            a.status.as_deref(),
+            Some(tr("hist.sets_none")),
+            "no login: the sets kept on this machine, never a login"
+        );
     }
 
     #[test]
@@ -347,7 +376,11 @@ mod tests {
         );
         a.hs = None;
         save(&mut a, "x".into());
-        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+        assert_eq!(
+            a.status.as_deref(),
+            Some(tr("hist.set_bad")),
+            "no login: kept on this machine, and an empty list is no set"
+        );
     }
 
     #[test]

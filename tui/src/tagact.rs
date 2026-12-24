@@ -30,6 +30,10 @@ impl Client {
 /// `/tags ...`
 pub(crate) fn command(app: &mut App, c: TagCmd) {
     let Some(cl) = talk::client(app) else {
+        // no login: the list lives on this machine (a live run only; the demo asks nothing and keeps nothing)
+        if talk::live(app) {
+            return crate::devlists::tags(app, c);
+        }
         app.status = Some(tr("input.talk_no_login").into());
         return;
     };
@@ -198,7 +202,11 @@ mod tests {
         assert_eq!(said(&mut a), tr("input.social_no_read_scope"));
         a.hs = None;
         command(&mut a, TagCmd::List);
-        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+        assert_eq!(
+            a.status.as_deref(),
+            Some(tr("tags.none")),
+            "signed out reads the device's own list, never a login"
+        );
     }
 
     #[test]

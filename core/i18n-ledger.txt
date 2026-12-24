@@ -342,6 +342,8 @@ feedact.reported	d01fd5b8	67f8a612
 feedact.reported_again	a0b016d8	bc80b188
 feedact.saved	e2339f44	1fd13013
 feedact.saved_end	ba1ef33a	f7077979
+feedact.saved_failed	c1143679	6ff3835a
+feedact.saved_full	6b369989	543c2805
 feedact.saved_head	5e5a4ff7	693b60d7
 feedact.saved_more	6d8e85c6	4c4e3274
 feedact.saved_none	24488e81	3688acdc
@@ -393,6 +395,22 @@ group.sending	0283759a	a80aa182
 group.sent	91005e6c	faf7bae8
 group.started	fb4cd760	c9c9b5dc
 hints.prompt	ee6c2074	f062927c
+hist.nothing	f9611188	2fdd8ecf
+hist.redone	8bf749c3	a7de419c
+hist.removed	261f0a28	1b4fabfc
+hist.removed_none	6a59e9f9	ebac5a16
+hist.restore_gone	e9aa5b10	32fcf30d
+hist.restored	af844137	ede759ff
+hist.restored_as	ea26788c	60ed144b
+hist.set_applied	53f12b6b	697bc482
+hist.set_bad	4f312d5f	4fa1bad9
+hist.set_exists	06f15f9a	4619b0b8
+hist.set_full	f6d23bdf	01323f0c
+hist.set_missing	1ad56fb4	b3534f96
+hist.set_saved	525167ed	49b2d8b2
+hist.set_star	7046f477	434f6cb6
+hist.sets_none	f4a8471d	a95ecc7e
+hist.undone	e0d11ad8	67d1193a
 history.failed	a8075267	33ab2b1a
 hsauth.err_bad_addr	3fa0c6e4	796d9a81
 hsauth.err_code_expired	119f2971	72e147fc
@@ -463,6 +481,7 @@ input.hide_events_no_row	8714959b	c9e14bd0
 input.hide_events_not_yet	fda96cb7	cd69dc72
 input.hide_events_undone	600b3a54	47527033
 input.into_box_none	56a640a5	8b8b2cf0
+input.kept_moved	586a73c5	a1c4fd15
 input.kick_down	890b9301	6040f6d8
 input.kick_links_off	45b4280a	80f5031b
 input.kick_maybe_sent	6b5ed0d8	7187439d
@@ -1281,7 +1300,7 @@ slash.usage_block	8611d8be	a61b7a4a
 slash.usage_delnote	067990e7	000c1913
 slash.usage_dm	523a3eec	84ed381b
 slash.usage_edit	6b2164a8	605c72af
-slash.usage_emote	60b0e9b4	3a449855
+slash.usage_emote	11c0e673	b5f73eca
 slash.usage_emotes	f2bd80ac	3c93e19e
 slash.usage_feed	61320eef	59da6fa2
 slash.usage_follow	5c777eb9	796d7b6b
@@ -1301,7 +1320,7 @@ slash.usage_registry	da3ca19f	7204ef93
 slash.usage_report	b381c180	2ff9a5c4
 slash.usage_saved	75d175cd	8d3bae5d
 slash.usage_set	3efdec2a	0b9cb256
-slash.usage_sets	7185df71	606a4fc0
+slash.usage_sets	3f44d961	e1d81f88
 slash.usage_subscribe	b8e53289	ae4119ad
 slash.usage_tags	dec58885	48413160
 slash.usage_unblock	554cc673	42d542a6
@@ -1360,6 +1379,7 @@ tabsync.none	6e8a03e8	f2cbeabe
 tabsync.opened	6b1cfaf9	7deb170f
 tabsync.same	77d7cb8d	741c7318
 tags.followed	4eccb0b9	4e8f0644
+tags.full	5fa2fc2a	aabc2fae
 tags.head	aa71964b	8882902e
 tags.none	d5bd19b7	3017ae41
 tags.none_here	9b0b6605	344f0869

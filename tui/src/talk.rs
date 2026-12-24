@@ -52,6 +52,12 @@ thread_local! {
     static CALLS: std::cell::RefCell<Vec<std::thread::JoinHandle<()>>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// test only: a call started outside `spawn` that `finish_calls` must wait for too.
+#[cfg(test)]
+pub(crate) fn keep_call(h: std::thread::JoinHandle<()>) {
+    CALLS.with(|l| l.borrow_mut().push(h));
+}
+
 /// test only: wait for every call this test thread started to finish, however long its disk takes: a test that
 /// reads the answer back needs the call done, not a clock. A call that panicked fails the test saying so.
 #[cfg(test)]
@@ -490,6 +496,8 @@ pub(crate) fn drain(app: &mut App) {
             Msg::BringAsk(id) => crate::listsync::ask(app, id),
             Msg::Brought(b) => crate::listsync::brought(app, *b),
             Msg::LocalMoved(gone) => crate::localfollow::moved(app, gone),
+            Msg::DeviceMoved { tags, saved } => crate::devlists::moved(app, tags, saved),
+            Msg::SavedGone(ids) => crate::devlists::gone(app, ids),
             Msg::HiddenMoved(gone) => crate::eventhide::moved(app, gone),
             Msg::EventsHidden { platform, channel } => {
                 crate::eventhide::hidden(app, platform, &channel)

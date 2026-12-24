@@ -56,6 +56,8 @@ mod convos;
 mod crowd;
 mod depth;
 mod devfollows;
+mod devhistory;
+mod devlists;
 mod devmod;
 #[cfg(test)]
 mod devmod_tests;
@@ -704,6 +706,8 @@ fn chat(args: &[String]) -> io::Result<()> {
     if !mock_mode {
         // the feed tab opens on follows, which reads this machine's list: load it first
         app.special.local_follows = localfollow::load();
+        app.special.local_tags = devlists::load_tags();
+        app.special.local_saved = devlists::load_saved();
         special::restore(&mut app, &cfg.special);
     } else if mock_scene {
         modtab::seed_mock(&mut app);
@@ -716,6 +720,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         devsync::away(&app);
         named::peek(&app);
         localfollow::merge(&app);
+        devlists::merge(&app);
         // your emotes kept on this machine are yours at once, signed in or not; a signed-in start asks once
         // whether to bring them into the account
         liststore::rebuild(&mut app);

@@ -123,6 +123,11 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             crate::setact::save(app, name);
             return Flow::Continue;
         }
+        slash::Cmd::Trail(t) => {
+            app.line.accept();
+            crate::devhistory::trail(app, t);
+            return Flow::Continue;
+        }
         slash::Cmd::Tags(c) => {
             app.line.accept();
             crate::tagact::command(app, c);

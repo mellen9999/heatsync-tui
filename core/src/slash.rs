@@ -106,6 +106,8 @@ pub enum Cmd {
     Sets,
     /// `/sets save <name>` — keep your current emotes as a set of that name (1 to 100 characters).
     SetSave(String),
+    /// the trail of the list on this device (undo is `/emote undo`).
+    Trail(Trail),
     /// `/tags [follow|unfollow <tag>]` — the tags you follow, or follow / unfollow one.
     Tags(TagCmd),
     /// `/quote <post> <words>` — post to the feed with another post quoted under it.
@@ -215,6 +217,17 @@ fn group_to(word: &str) -> Option<GroupTo> {
     (1..=GROUP_MAX)
         .contains(&names.len())
         .then_some(GroupTo::New(names))
+}
+
+/// what the list kept on this device does beside the account's own commands: `/emote redo|removed|restore <word>`
+/// and `/sets use|rm <name>`. all of it works with no login.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Trail {
+    Redo,
+    Removed,
+    Restore(String),
+    SetUse(String),
+    SetRm(String),
 }
 
 /// `/tags`: the feed tags you follow, or follow / unfollow one (a lowercase name, no `#`).
@@ -645,6 +658,8 @@ pub fn parse(input: &str) -> Cmd {
                 let name: String = name.split_whitespace().collect::<Vec<_>>().join(" ");
                 match crate::emotesets::set_name(&name) {
                     Some(n) if verb.eq_ignore_ascii_case("save") => Cmd::SetSave(n),
+                    Some(n) if verb.eq_ignore_ascii_case("use") => Cmd::Trail(Trail::SetUse(n)),
+                    Some(n) if verb.eq_ignore_ascii_case("rm") => Cmd::Trail(Trail::SetRm(n)),
                     _ => Cmd::Usage(crate::i18n::tr("slash.usage_sets")),
                 }
             }
@@ -793,6 +808,9 @@ fn emote_op(arg: Option<&str>) -> Cmd {
         (Some("rm" | "remove"), [n]) => Cmd::Emote(EmoteOp::Rm((*n).into())),
         (Some("mv" | "rename"), [a, b]) => Cmd::Emote(EmoteOp::Mv((*a).into(), (*b).into())),
         (Some("undo"), []) => Cmd::Emote(EmoteOp::Undo),
+        (Some("redo"), []) => Cmd::Trail(Trail::Redo),
+        (Some("removed"), []) => Cmd::Trail(Trail::Removed),
+        (Some("restore"), [w]) => Cmd::Trail(Trail::Restore((*w).into())),
         (Some("import"), [first, rest @ ..]) => import(first, rest).map_or_else(usage, Cmd::Emote),
         _ => usage(),
     }
@@ -878,6 +896,23 @@ mod tests {
         assert_eq!(parse("/saved"), Cmd::Saved(false));
         assert_eq!(parse("/saved More"), Cmd::Saved(true));
         assert_eq!(parse("/sets"), Cmd::Sets);
+        assert_eq!(
+            parse("/sets use  my  mix"),
+            Cmd::Trail(Trail::SetUse("my mix".into()))
+        );
+        assert_eq!(
+            parse("/sets rm mix"),
+            Cmd::Trail(Trail::SetRm("mix".into()))
+        );
+        assert!(matches!(parse("/sets use"), Cmd::Usage(_)));
+        assert_eq!(parse("/emote redo"), Cmd::Trail(Trail::Redo));
+        assert_eq!(parse("/emote removed"), Cmd::Trail(Trail::Removed));
+        assert_eq!(
+            parse("/emote restore kek"),
+            Cmd::Trail(Trail::Restore("kek".into()))
+        );
+        assert!(matches!(parse("/emote restore"), Cmd::Usage(_)));
+        assert!(matches!(parse("/emote redo now"), Cmd::Usage(_)));
         assert!(matches!(parse("/sets 7"), Cmd::Usage(_)));
         assert_eq!(
             parse("/sets save  my  pogs "),

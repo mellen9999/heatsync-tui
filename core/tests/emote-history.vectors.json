@@ -1,0 +1,1377 @@
+{
+ "version": 1,
+ "about": "your emotes on a device without an account: undo, redo, removed pictures and named sets, and the text a device keeps them in. every client runs every case against its own port; a runner that meets a kind, an op or a field it does not know must fail, never skip. nothing here asks a network, a clock or a server. entries are compared by picture key in code point order (a list has no order of its own: its code is sorted).",
+ "limits": {
+  "undo": 20,
+  "removed": 50,
+  "sets": 50,
+  "budget": 20000,
+  "setName": 100
+ },
+ "cases": [
+  {
+   "kind": "session",
+   "name": "a change keeps the list it came from; undo and redo walk it, and a new change clears redo",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    }
+   ],
+   "steps": [
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      },
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b4",
+       "n": "Pog"
+      }
+     ],
+     "expect": {
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ],
+      "undo": 1,
+      "redo": 0,
+      "removed": []
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      }
+     ],
+     "expect": {
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       }
+      ],
+      "undo": 2,
+      "redo": 0,
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ],
+      "undo": 1,
+      "redo": 1,
+      "removed": []
+     }
+    },
+    {
+     "do": "redo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       }
+      ],
+      "undo": 2,
+      "redo": 0,
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ],
+      "undo": 1,
+      "redo": 1
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      },
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b4",
+       "n": "Pog"
+      },
+      {
+       "p": "ffz",
+       "id": "123456",
+       "n": "monka"
+      }
+     ],
+     "expect": {
+      "undo": 2,
+      "redo": 0,
+      "removed": []
+     }
+    },
+    {
+     "do": "redo",
+     "expect": {
+      "ok": false
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ],
+      "undo": 1,
+      "redo": 1
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       }
+      ],
+      "undo": 0,
+      "redo": 2
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": false,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       }
+      ],
+      "undo": 0,
+      "redo": 2
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "no change records nothing; a rename is a change and removes nothing; order does not matter",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    },
+    {
+     "p": "bttv",
+     "id": "5f1a2b3c4d5e6f708192a3b4",
+     "n": "Pog"
+    }
+   ],
+   "steps": [
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b4",
+       "n": "Pog"
+      },
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      }
+     ],
+     "expect": {
+      "undo": 0,
+      "redo": 0
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW",
+       "a": "kek"
+      },
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b4",
+       "n": "Pog"
+      }
+     ],
+     "expect": {
+      "undo": 1,
+      "removed": []
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ],
+      "undo": 0,
+      "redo": 1,
+      "removed": []
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "removed is newest change first (a change keeps its list order), each picture once; putting one back (any way) takes it off the list",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    },
+    {
+     "p": "bttv",
+     "id": "5f1a2b3c4d5e6f708192a3b4",
+     "n": "Pog"
+    },
+    {
+     "p": "ffz",
+     "id": "123456",
+     "n": "monka"
+    },
+    {
+     "p": "hs",
+     "id": "ab12cd34ef",
+     "n": "mine",
+     "z": true
+    }
+   ],
+   "steps": [
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      },
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b4",
+       "n": "Pog"
+      },
+      {
+       "p": "ffz",
+       "id": "123456",
+       "n": "monka"
+      }
+     ],
+     "expect": {
+      "removed": [
+       "hs:ab12cd34ef"
+      ]
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      }
+     ],
+     "expect": {
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4",
+       "ffz:123456",
+       "hs:ab12cd34ef"
+      ]
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      },
+      {
+       "p": "ffz",
+       "id": "123456",
+       "n": "monka"
+      }
+     ],
+     "expect": {
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4",
+       "hs:ab12cd34ef"
+      ]
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      }
+     ],
+     "expect": {
+      "removed": [
+       "ffz:123456",
+       "bttv:5f1a2b3c4d5e6f708192a3b4",
+       "hs:ab12cd34ef"
+      ]
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       }
+      ],
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4",
+       "hs:ab12cd34ef"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "restore puts a removed picture back, undoable; a word another picture holds is kept by it and the picture comes back as word2",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    },
+    {
+     "p": "bttv",
+     "id": "5f1a2b3c4d5e6f708192a3b4",
+     "n": "Pog"
+    }
+   ],
+   "steps": [
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      }
+     ],
+     "expect": {
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "restore",
+     "key": "bttv:5f1a2b3c4d5e6f708192a3b4",
+     "expect": {
+      "ok": true,
+      "word": "Pog",
+      "wordRenamed": false,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ],
+      "removed": [],
+      "undo": 2
+     }
+    },
+    {
+     "do": "restore",
+     "key": "bttv:5f1a2b3c4d5e6f708192a3b4",
+     "expect": {
+      "ok": false,
+      "why": "gone"
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       }
+      ],
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      },
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b5",
+       "n": "Pog"
+      }
+     ],
+     "expect": {
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "restore",
+     "key": "bttv:5f1a2b3c4d5e6f708192a3b4",
+     "expect": {
+      "ok": true,
+      "word": "Pog2",
+      "wordRenamed": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b5",
+        "n": "Pog"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog",
+        "a": "Pog2"
+       }
+      ],
+      "removed": []
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "restore of a picture the list holds says so, and a full list restores nothing",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    },
+    {
+     "p": "bttv",
+     "id": "5f1a2b3c4d5e6f708192a3b4",
+     "n": "Pog"
+    }
+   ],
+   "steps": [
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      },
+      {
+       "p": "ffz",
+       "id": "123456",
+       "n": "monka"
+      }
+     ],
+     "expect": {
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "restore",
+     "key": "bttv:5f1a2b3c4d5e6f708192a3b4",
+     "max": 2,
+     "expect": {
+      "ok": false,
+      "why": "full",
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       }
+      ],
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "restore",
+     "key": "7tv:60a1b2c3d4e5f60718293a4b",
+     "expect": {
+      "ok": false,
+      "why": "gone"
+     }
+    },
+    {
+     "do": "restore",
+     "key": "bttv:5f1a2b3c4d5e6f708192a3b4",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "a named set keeps the pictures; the same name in any case is the same set; an empty list or a name that is nothing is no set",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    },
+    {
+     "p": "bttv",
+     "id": "5f1a2b3c4d5e6f708192a3b4",
+     "n": "Pog"
+    }
+   ],
+   "steps": [
+    {
+     "do": "saveset",
+     "name": " raid night ",
+     "expect": {
+      "ok": true,
+      "sets": [
+       "raid night"
+      ]
+     }
+    },
+    {
+     "do": "saveset",
+     "name": "RAID NIGHT",
+     "expect": {
+      "ok": false,
+      "why": "exists",
+      "sets": [
+       "raid night"
+      ]
+     }
+    },
+    {
+     "do": "saveset",
+     "name": "   ",
+     "expect": {
+      "ok": false,
+      "why": "name"
+     }
+    },
+    {
+     "do": "saveset",
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "expect": {
+      "ok": false,
+      "why": "name"
+     }
+    },
+    {
+     "do": "saveset",
+     "name": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+     "expect": {
+      "ok": true,
+      "sets": [
+       "raid night",
+       "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      ]
+     }
+    },
+    {
+     "do": "change",
+     "to": [],
+     "expect": {
+      "removed": [
+       "7tv:60a1b2c3d4e5f60718293a4b",
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "saveset",
+     "name": "nothing",
+     "expect": {
+      "ok": false,
+      "why": "empty"
+     }
+    },
+    {
+     "do": "deleteset",
+     "name": "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+     "expect": {
+      "ok": true,
+      "sets": [
+       "raid night"
+      ]
+     }
+    },
+    {
+     "do": "deleteset",
+     "name": "gone",
+     "expect": {
+      "ok": false,
+      "sets": [
+       "raid night"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "applying a set is a union: it adds, never replaces, answers the same twice, and is one undo",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    },
+    {
+     "p": "bttv",
+     "id": "5f1a2b3c4d5e6f708192a3b4",
+     "n": "Pog"
+    }
+   ],
+   "steps": [
+    {
+     "do": "saveset",
+     "name": "raid",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "ffz",
+       "id": "123456",
+       "n": "monka"
+      }
+     ],
+     "expect": {
+      "undo": 1
+     }
+    },
+    {
+     "do": "applyset",
+     "name": "RAID",
+     "expect": {
+      "ok": true,
+      "added": 2,
+      "have": 0,
+      "renamedN": 0,
+      "left": 0,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ],
+      "undo": 2,
+      "removed": []
+     }
+    },
+    {
+     "do": "applyset",
+     "name": "raid",
+     "expect": {
+      "ok": true,
+      "added": 0,
+      "have": 2,
+      "left": 0,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ],
+      "undo": 2
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       }
+      ],
+      "removed": [
+       "7tv:60a1b2c3d4e5f60718293a4b",
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "applyset",
+     "name": "nope",
+     "expect": {
+      "ok": false,
+      "why": "missing"
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "applying a set where another picture holds a word: the list keeps the word, the newcomer takes word2; a full list says how many were left",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    },
+    {
+     "p": "bttv",
+     "id": "5f1a2b3c4d5e6f708192a3b4",
+     "n": "Pog"
+    }
+   ],
+   "steps": [
+    {
+     "do": "saveset",
+     "name": "raid",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b5",
+       "n": "Pog"
+      },
+      {
+       "p": "ffz",
+       "id": "123456",
+       "n": "monka"
+      }
+     ]
+    },
+    {
+     "do": "applyset",
+     "name": "raid",
+     "expect": {
+      "ok": true,
+      "added": 2,
+      "renamedN": 1,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b5",
+        "n": "Pog"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog",
+        "a": "Pog2"
+       },
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       }
+      ]
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "entries": [
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b5",
+        "n": "Pog"
+       },
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       }
+      ]
+     }
+    },
+    {
+     "do": "applyset",
+     "name": "raid",
+     "max": 3,
+     "expect": {
+      "ok": true,
+      "added": 1,
+      "left": 1,
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b5",
+        "n": "Pog"
+       },
+       {
+        "p": "ffz",
+        "id": "123456",
+        "n": "monka"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "twenty undo steps are kept, the oldest go first",
+   "start": [],
+   "steps": [
+    {
+     "do": "churn",
+     "n": 25,
+     "expect": {
+      "undo": 20,
+      "redo": 0
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "undo": 19,
+      "redo": 1
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "removed keeps fifty",
+   "start": [],
+   "steps": [
+    {
+     "do": "churn",
+     "n": 60,
+     "expect": {
+      "undo": 20
+     }
+    },
+    {
+     "do": "change",
+     "to": [],
+     "expect": {
+      "removedCount": 50,
+      "removedFirst": "ffz:1000"
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "big snapshots are held to a budget of 20000 pictures in all: the oldest steps go first",
+   "start": [],
+   "steps": [
+    {
+     "do": "fill",
+     "n": 5000,
+     "expect": {
+      "entries": 5000,
+      "undo": 0
+     }
+    },
+    {
+     "do": "droplast",
+     "times": 5,
+     "expect": {
+      "undo": 4,
+      "entries": 4995
+     }
+    }
+   ]
+  },
+  {
+   "kind": "session",
+   "name": "the trail is forgotten when entries leave for the account: undo, redo and removed go, sets stay",
+   "start": [
+    {
+     "p": "7tv",
+     "id": "60a1b2c3d4e5f60718293a4b",
+     "n": "KEKW"
+    },
+    {
+     "p": "bttv",
+     "id": "5f1a2b3c4d5e6f708192a3b4",
+     "n": "Pog"
+    }
+   ],
+   "steps": [
+    {
+     "do": "saveset",
+     "name": "raid",
+     "expect": {
+      "ok": true
+     }
+    },
+    {
+     "do": "change",
+     "to": [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      }
+     ],
+     "expect": {
+      "undo": 1,
+      "removed": [
+       "bttv:5f1a2b3c4d5e6f708192a3b4"
+      ]
+     }
+    },
+    {
+     "do": "undo",
+     "expect": {
+      "ok": true,
+      "undo": 0,
+      "redo": 1
+     }
+    },
+    {
+     "do": "forget",
+     "expect": {
+      "undo": 0,
+      "redo": 0,
+      "removed": [],
+      "sets": [
+       "raid"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "kind": "store",
+   "name": "nothing stored is an empty trail, and nothing is bad",
+   "text": null,
+   "expect": {
+    "bad": false,
+    "undo": 0,
+    "redo": 0,
+    "removed": [],
+    "sets": []
+   }
+  },
+  {
+   "kind": "store",
+   "name": "text that is not json is an empty trail marked bad, so the caller keeps it instead of writing over it",
+   "text": "hello",
+   "expect": {
+    "bad": true,
+    "undo": 0,
+    "redo": 0,
+    "removed": [],
+    "sets": []
+   }
+  },
+  {
+   "kind": "store",
+   "name": "a version this reader does not know is bad, never guessed",
+   "in": {
+    "v": 2,
+    "undo": []
+   },
+   "expect": {
+    "bad": true,
+    "undo": 0,
+    "redo": 0,
+    "removed": [],
+    "sets": []
+   }
+  },
+  {
+   "kind": "store",
+   "name": "a good state reads as written",
+   "in": {
+    "v": 1,
+    "undo": [
+     "hsl1.7d9cc76c.s=7:60a1b2c3d4e5f60718293a4b:KEKW|f=",
+     "hsl1.dcd4414a.s=7:60a1b2c3d4e5f60718293a4b:KEKW;b:5f1a2b3c4d5e6f708192a3b4:Pog|f="
+    ],
+    "redo": [
+     "hsl1.06b236df.s=b:5f1a2b3c4d5e6f708192a3b4:Pog|f="
+    ],
+    "removed": [
+     "hsl1.06b236df.s=b:5f1a2b3c4d5e6f708192a3b4:Pog|f=",
+     "hsl1.1aa1d35f.s=f:123456:monka|f="
+    ],
+    "sets": [
+     {
+      "name": "raid",
+      "code": "hsl1.dcd4414a.s=7:60a1b2c3d4e5f60718293a4b:KEKW;b:5f1a2b3c4d5e6f708192a3b4:Pog|f="
+     }
+    ]
+   },
+   "expect": {
+    "bad": false,
+    "undo": 2,
+    "redo": 1,
+    "removed": [
+     "bttv:5f1a2b3c4d5e6f708192a3b4",
+     "ffz:123456"
+    ],
+    "sets": [
+     "raid"
+    ]
+   }
+  },
+  {
+   "kind": "store",
+   "name": "what does not read is dropped one piece at a time: a bad code is no step, a repeat removed picture is kept once, a set needs a name and a code and a name once",
+   "in": {
+    "v": 1,
+    "undo": [
+     "nope",
+     "hsl1.7d9cc76c.s=7:60a1b2c3d4e5f60718293a4b:KEKW|f=",
+     7,
+     null
+    ],
+    "redo": [],
+    "removed": [
+     "hsl1.06b236df.s=b:5f1a2b3c4d5e6f708192a3b4:Pog|f=",
+     "hsl1.06b236df.s=b:5f1a2b3c4d5e6f708192a3b4:Pog|f=",
+     "nope",
+     "hsl1.4c355c7a.s=|f="
+    ],
+    "sets": [
+     {
+      "name": "",
+      "code": "hsl1.7d9cc76c.s=7:60a1b2c3d4e5f60718293a4b:KEKW|f="
+     },
+     {
+      "name": "a",
+      "code": "bad"
+     },
+     {
+      "name": "ok",
+      "code": "hsl1.7d9cc76c.s=7:60a1b2c3d4e5f60718293a4b:KEKW|f="
+     },
+     {
+      "name": "OK",
+      "code": "hsl1.06b236df.s=b:5f1a2b3c4d5e6f708192a3b4:Pog|f="
+     },
+     5
+    ]
+   },
+   "expect": {
+    "bad": false,
+    "undo": 1,
+    "redo": 0,
+    "removed": [
+     "bttv:5f1a2b3c4d5e6f708192a3b4"
+    ],
+    "sets": [
+     "ok"
+    ]
+   }
+  },
+  {
+   "kind": "store",
+   "name": "twenty steps are kept, the newest",
+   "in": {
+    "v": 1,
+    "undo": [
+     "hsl1.3398a770.s=f:1000:c0|f=",
+     "hsl1.2d53cba1.s=f:1001:c1|f=",
+     "hsl1.0e0e7ed2.s=f:1002:c2|f=",
+     "hsl1.10c51203.s=f:1003:c3|f=",
+     "hsl1.48b51434.s=f:1004:c4|f=",
+     "hsl1.567e78e5.s=f:1005:c5|f=",
+     "hsl1.7523cd96.s=f:1006:c6|f=",
+     "hsl1.6be8a147.s=f:1007:c7|f=",
+     "hsl1.c5c3c1f8.s=f:1008:c8|f=",
+     "hsl1.db08ad29.s=f:1009:c9|f=",
+     "hsl1.697b3248.s=f:1010:c10|f=",
+     "hsl1.1d6d55b3.s=f:1011:c11|f=",
+     "hsl1.8157fdbe.s=f:1012:c12|f=",
+     "hsl1.f5419a45.s=f:1013:c13|f=",
+     "hsl1.6253abe5.s=f:1014:c14|f=",
+     "hsl1.1645cc1e.s=f:1015:c15|f=",
+     "hsl1.8a7f6413.s=f:1016:c16|f=",
+     "hsl1.fe6903e8.s=f:1017:c17|f=",
+     "hsl1.7f2a0112.s=f:1018:c18|f=",
+     "hsl1.0b3c66e9.s=f:1019:c19|f=",
+     "hsl1.1756745d.s=f:1020:c20|f=",
+     "hsl1.634013a6.s=f:1021:c21|f=",
+     "hsl1.ff7abbab.s=f:1022:c22|f=",
+     "hsl1.8b6cdc50.s=f:1023:c23|f=",
+     "hsl1.1c7eedf0.s=f:1024:c24|f="
+    ],
+    "redo": [],
+    "removed": [],
+    "sets": []
+   },
+   "expect": {
+    "bad": false,
+    "undo": 20,
+    "redo": 0,
+    "removed": [],
+    "sets": [],
+    "lastUndo": [
+     "ffz:1024"
+    ]
+   }
+  },
+  {
+   "kind": "roundtrip",
+   "name": "the state reads back as it was made",
+   "state": {
+    "undo": [
+     [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      }
+     ],
+     [
+      {
+       "p": "7tv",
+       "id": "60a1b2c3d4e5f60718293a4b",
+       "n": "KEKW"
+      },
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b4",
+       "n": "Pog"
+      }
+     ]
+    ],
+    "redo": [
+     [
+      {
+       "p": "bttv",
+       "id": "5f1a2b3c4d5e6f708192a3b4",
+       "n": "Pog"
+      }
+     ]
+    ],
+    "removed": [
+     {
+      "p": "bttv",
+      "id": "5f1a2b3c4d5e6f708192a3b4",
+      "n": "Pog"
+     },
+     {
+      "p": "ffz",
+      "id": "123456",
+      "n": "monka"
+     }
+    ],
+    "sets": [
+     {
+      "name": "raid",
+      "entries": [
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW"
+       },
+       {
+        "p": "bttv",
+        "id": "5f1a2b3c4d5e6f708192a3b4",
+        "n": "Pog"
+       }
+      ]
+     },
+     {
+      "name": "mine",
+      "entries": [
+       {
+        "p": "hs",
+        "id": "ab12cd34ef",
+        "n": "mine",
+        "z": true
+       },
+       {
+        "p": "7tv",
+        "id": "60a1b2c3d4e5f60718293a4b",
+        "n": "KEKW",
+        "a": "kek"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

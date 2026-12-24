@@ -83,6 +83,10 @@ pub(crate) fn vote(app: &mut App) {
 /// `s` / `S`: save the post to your saved list, or take it off.
 pub(crate) fn save(app: &mut App, on: bool) {
     let Some(id) = post(app) else { return };
+    // no login: the post is kept on this machine until an account can take it (a live run only)
+    if talk::client(app).is_none() && talk::live(app) {
+        return crate::devlists::save(app, &id, on);
+    }
     run(app, move |c| {
         let method = if on { "POST" } else { "DELETE" };
         match c.act(method, &fa::bookmark_path(&id), None, false) {
@@ -151,6 +155,9 @@ pub(crate) fn saved(app: &mut App, more: bool) {
         None
     };
     let Some(c) = talk::client(app) else {
+        if talk::live(app) {
+            return crate::devlists::saved(app, more);
+        }
         app.status = Some(tr("input.talk_no_login").into());
         return;
     };
@@ -730,7 +737,11 @@ pub(crate) mod tests {
         assert_eq!(said(&mut a), tr("input.social_no_read_scope"));
         a.hs = None;
         saved(&mut a, false);
-        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+        assert_eq!(
+            a.status.as_deref(),
+            Some(tr("feedact.saved_none")),
+            "signed out reads the device's own list, never a login"
+        );
     }
 
     #[test]

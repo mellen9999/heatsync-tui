@@ -12,6 +12,15 @@ use heatsync_core::{posttickets as pt, social};
 use serde_json::Value;
 use std::sync::Arc;
 
+/// what one public read of a post came to.
+pub(crate) enum Read {
+    Post(Value),
+    /// the site says there is no such post: it leaves a device list.
+    Gone,
+    /// no answer, or one that cannot be used: it stays.
+    Failed,
+}
+
 pub(crate) struct Anon {
     base: String,
     t: Arc<dyn Transport>,
@@ -47,6 +56,18 @@ impl Anon {
                 .map(|(id, name)| (id, name, Linked::of(&v, "twitchUsername", "kickUsername")))),
             (404, _) => Ok(None),
             (st, v) => Err(self.words(st, &v)),
+        }
+    }
+
+    /// one post by its id from the public message route (the saved list of a reader with no account keeps ids).
+    pub(crate) fn message(&self, id: &str) -> Read {
+        if !heatsync_core::posttickets::plain_id(id) {
+            return Read::Gone;
+        }
+        match self.call("GET", &format!("/api/messages/{id}"), None) {
+            Ok((200, v)) => Read::Post(v),
+            Ok((404, _)) => Read::Gone,
+            _ => Read::Failed,
         }
     }
 

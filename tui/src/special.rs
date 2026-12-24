@@ -94,6 +94,10 @@ pub(crate) struct State {
     pub(crate) follow_ids: std::collections::HashSet<String>,
     /// follows made with no login, kept on this machine until the account can take them.
     pub(crate) local_follows: heatsync_core::localfollows::Follows,
+    /// the feed tags followed with no login, kept on this machine (`devlists`).
+    pub(crate) local_tags: heatsync_core::devicelists::Tags,
+    /// the feed posts saved with no login: their ids, kept on this machine (`devlists`).
+    pub(crate) local_saved: heatsync_core::devicelists::Saved,
     /// the keys to feed posts made with no login, kept on this machine (`postticket`): whoever holds one can
     /// edit or delete that post.
     pub(crate) post_tickets: heatsync_core::posttickets::Tickets,
@@ -165,6 +169,8 @@ impl State {
             followed: Vec::new(),
             follow_ids: Default::default(),
             local_follows: Default::default(),
+            local_tags: Default::default(),
+            local_saved: Default::default(),
             post_tickets: Default::default(),
             local_hidden: Default::default(),
             public: std::sync::Arc::new(crate::hsauth::UreqTransport),

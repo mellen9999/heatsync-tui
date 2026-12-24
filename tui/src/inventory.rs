@@ -492,7 +492,8 @@ pub(crate) fn emote_cmd_drawn(app: &mut App, op: EmoteOp, given: Option<Emote>) 
     let here = match &op {
         EmoteOp::Add(_) => account.is_none(),
         EmoteOp::Rm(w) | EmoteOp::Mv(w, _) => !theirs(app, w) && crate::liststore::has_word(app, w),
-        EmoteOp::Undo | EmoteOp::Import { .. } => false,
+        EmoteOp::Undo => account.is_none() && matches!(app.feed, Feed::Live { .. }),
+        EmoteOp::Import { .. } => false,
     };
     if here || (account.is_none() && matches!(op, EmoteOp::Rm(_) | EmoteOp::Mv(..))) {
         app.status = Some(device_op(app, &op, drawn.as_ref()));
@@ -523,7 +524,8 @@ fn device_op(app: &mut App, op: &EmoteOp, drawn: Option<&Emote>) -> String {
         },
         EmoteOp::Rm(w) => crate::liststore::remove(app, w),
         EmoteOp::Mv(old, new) => crate::liststore::rename(app, old, new),
-        EmoteOp::Undo | EmoteOp::Import { .. } => tr("input.talk_no_login").into(),
+        EmoteOp::Undo => crate::devhistory::step(app, false),
+        EmoteOp::Import { .. } => tr("input.talk_no_login").into(),
     }
 }
 

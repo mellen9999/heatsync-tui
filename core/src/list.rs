@@ -116,7 +116,7 @@ pub struct ListState {
 // ── words and ids ────────────────────────────────────────────────────────────
 
 /// javascript's `\s`: what a name may not hold, and what a pasted code loses.
-fn js_space(c: char) -> bool {
+pub(crate) fn js_space(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
@@ -130,7 +130,7 @@ fn js_space(c: char) -> bool {
     )
 }
 
-fn utf16_len(s: &str) -> usize {
+pub(crate) fn utf16_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 

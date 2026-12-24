@@ -296,7 +296,7 @@ pub(crate) fn brought(app: &mut App, b: Brought) {
         .collect();
     let n = before - rest.len();
     let left = rest.len();
-    if n > 0 && !crate::liststore::replace(app, rest) {
+    if n > 0 && !crate::liststore::leave(app, rest) {
         app.status = Some(tr("list.bring_failed").into());
         return;
     }
