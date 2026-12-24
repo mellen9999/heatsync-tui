@@ -210,12 +210,27 @@ fn h_and_l_step_a_choice_without_wrapping_and_set_a_switch_off_and_on() {
     assert_eq!(a.tab_pos.as_str(), "bottom");
     press(&mut a, KeyCode::Left);
     assert_eq!(rows::current(&a, "tab_pos"), "right");
-    go_to(&mut a, "timestamps");
+    go_to(&mut a, "hide_cmds");
     press(&mut a, KeyCode::Char('l'));
     press(&mut a, KeyCode::Char('l'));
-    assert!(a.stamps, "l is on, however often");
+    assert!(a.filters.cmds, "l is on, however often");
     press(&mut a, KeyCode::Char('h'));
-    assert!(!a.stamps, "h is off");
+    assert!(!a.filters.cmds, "h is off");
+    go_to(&mut a, "clock");
+    press(&mut a, KeyCode::Char('l'));
+    assert_eq!(rows::current(&a, "clock"), "24h");
+    press(&mut a, KeyCode::Char('l'));
+    press(&mut a, KeyCode::Char('l'));
+    press(&mut a, KeyCode::Char('l'));
+    press(&mut a, KeyCode::Char('l'));
+    press(&mut a, KeyCode::Char('l'));
+    assert_eq!(
+        rows::current(&a, "clock"),
+        "12h+seconds",
+        "stops at the last"
+    );
+    press(&mut a, KeyCode::Char('h'));
+    assert_eq!(rows::current(&a, "clock"), "12h");
     std::fs::remove_dir_all(dir).ok();
 }
 
@@ -223,7 +238,9 @@ fn h_and_l_step_a_choice_without_wrapping_and_set_a_switch_off_and_on() {
 fn the_single_keys_and_the_screen_reach_the_same_switches() {
     let mut a = app();
     press(&mut a, KeyCode::Char('t'));
-    assert_eq!(rows::current(&a, "timestamps"), "on");
+    assert_eq!(rows::current(&a, "clock"), "24h");
+    press(&mut a, KeyCode::Char('H'));
+    assert_eq!(rows::current(&a, "clock"), "12h");
     press(&mut a, KeyCode::Char('L'));
     assert_eq!(rows::current(&a, "tab_opens_list"), "on");
     press(&mut a, KeyCode::Char('A'));
@@ -433,6 +450,109 @@ fn colour_has_no_row_and_a_saved_color_line_still_loads_and_holds() {
             _ => assert!(!kept.contains("color=")),
         }
     }
+}
+
+/// the clock row's whole state, as the three stored switches hold it.
+fn clock_of(a: &App) -> (bool, bool, bool) {
+    (a.stamps, a.twelve, a.stamp_seconds)
+}
+
+#[test]
+fn the_three_clock_rows_are_one_that_walks_off_24h_12h_with_and_without_seconds() {
+    for k in ["timestamps", "timestamp_format", "timestamp_seconds"] {
+        assert!(rows::ROWS.iter().all(|r| r.key != k), "{k} has no row now");
+    }
+    let (mut a, dir) = saving();
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "clock");
+    assert_eq!(rows::current(&a, "clock"), "off");
+    let walk = [
+        ("24h", (true, false, false)),
+        ("24h+seconds", (true, false, true)),
+        ("12h", (true, true, false)),
+        ("12h+seconds", (true, true, true)),
+    ];
+    for (word, state) in walk {
+        press(&mut a, KeyCode::Enter);
+        assert_eq!(rows::current(&a, "clock"), word);
+        assert_eq!(clock_of(&a), state, "{word}");
+    }
+    // the file keeps the three keys' own names, whole
+    let text = file_in(&dir);
+    for line in [
+        "timestamps=on\n",
+        "timestamp_format=12h\n",
+        "timestamp_seconds=on\n",
+    ] {
+        assert!(text.contains(line), "{line}: {text}");
+    }
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(rows::current(&a, "clock"), "off", "and it wraps to off");
+    assert!(!a.stamps);
+    assert!(
+        !file_in(&dir).contains("timestamps=on"),
+        "{}",
+        file_in(&dir)
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn off_keeps_the_format_and_the_t_and_h_keys_still_flip_the_same_state() {
+    let mut a = app();
+    rows::apply(&mut a, "clock", "12h+seconds");
+    rows::apply(&mut a, "clock", "off");
+    assert_eq!(clock_of(&a), (false, true, true), "off leaves the choice");
+    press(&mut a, KeyCode::Char('t'));
+    assert_eq!(
+        rows::current(&a, "clock"),
+        "12h+seconds",
+        "t brings it back"
+    );
+    press(&mut a, KeyCode::Char('H'));
+    assert_eq!(rows::current(&a, "clock"), "24h+seconds");
+    press(&mut a, KeyCode::Char('t'));
+    assert_eq!(rows::current(&a, "clock"), "off");
+}
+
+#[test]
+fn an_old_config_with_the_three_clock_lines_loads_clean_and_a_bad_one_is_marked_on_the_row() {
+    let text = "timestamps=on\ntimestamp_format=12h\ntimestamp_seconds=on\n";
+    assert!(rows::bad_in(text).is_empty());
+    let cfg = crate::config::parse(text);
+    let mut a = app();
+    (a.stamps, a.twelve, a.stamp_seconds) = (cfg.timestamps, cfg.twelve, cfg.stamp_seconds);
+    assert_eq!(rows::current(&a, "clock"), "12h+seconds");
+    assert_eq!(
+        rows::bad_in("timestamp_format=weird\n"),
+        [("clock", "weird".to_string())]
+    );
+    assert_eq!(
+        rows::bad_in("timestamps=on\ntimestamp_seconds=maybe\n"),
+        [("clock", "maybe".to_string())]
+    );
+}
+
+#[test]
+fn the_clock_row_reaches_the_account_under_its_two_wire_names() {
+    use crate::hsauth::testkit::{client, Fake};
+    let f = Fake::new(vec![Ok((200, serde_json::json!({"ok": true}))); 2]);
+    let (mut a, dir) = saving();
+    a.hs = Some(client(&f));
+    press(&mut a, KeyCode::Char('s'));
+    go_to(&mut a, "clock");
+    // off to 24h: the stamp and the format are the account's; the seconds are only this machine's
+    press(&mut a, KeyCode::Enter);
+    wait_calls(&mut a, &f, 2, false);
+    let sent: Vec<_> = f.seen.lock().unwrap().iter().map(|s| s.3.clone()).collect();
+    assert_eq!(
+        sent,
+        [
+            Some(serde_json::json!({"patches": {"chatTimestamps": true}})),
+            Some(serde_json::json!({"patches": {"timestampFormat": "24h"}})),
+        ]
+    );
+    std::fs::remove_dir_all(dir).ok();
 }
 
 const YT: [&str; 5] = [
@@ -655,7 +775,7 @@ fn it_draws_at_80x24_with_every_row_reachable_and_the_selection_in_view() {
     let top = screen(&a, 80, 24);
     assert_eq!(top.len(), 24);
     assert!(top[0].starts_with(" settings "), "{:?}", top[0]);
-    assert!(top.iter().any(|l| l.contains("timestamps")));
+    assert!(top.iter().any(|l| l.contains("clock")));
     assert!(top[23].contains("esc"), "the footer: {:?}", top[23]);
     for l in &top {
         assert!(unicode_width::UnicodeWidthStr::width(l.as_str()) <= 80);
@@ -964,21 +1084,26 @@ fn capital_r_asks_and_only_a_y_puts_every_row_back() {
     open(&mut a);
     let before = rows::current(&a, "zebra");
     rows::apply(&mut a, "zebra", if before == "on" { "off" } else { "on" });
-    rows::apply(&mut a, "timestamp_format", "12h");
+    rows::apply(&mut a, "clock", "12h+seconds");
+    rows::apply(&mut a, "event_yt", "off");
     press(&mut a, KeyCode::Char('R'));
     assert_eq!(a.status.as_deref(), Some(tr("settings.reset_ask")));
     press(&mut a, KeyCode::Char('n'));
     assert_eq!(a.status.as_deref(), Some(tr("settings.reset_no")));
-    assert_eq!(rows::current(&a, "timestamp_format"), "12h");
+    assert_eq!(rows::current(&a, "clock"), "12h+seconds");
     press(&mut a, KeyCode::Char('R'));
     press(&mut a, KeyCode::Char('y'));
-    assert_eq!(rows::current(&a, "timestamp_format"), "24h");
+    // every stored key of a merged row went back, not only the one the row names
+    assert_eq!(rows::current(&a, "clock"), "off");
+    assert!(!a.twelve && !a.stamp_seconds && !a.stamps);
+    assert_eq!(yt_on(&a), [true; 5]);
     assert_eq!(rows::current(&a, "zebra"), "off");
     assert!(a
         .status
         .as_deref()
         .is_some_and(|s| s.ends_with("settings back to default")));
     assert!(!file_in(&dir).contains("timestamp_format=12h"));
+    assert!(!file_in(&dir).contains("timestamp_seconds=on"));
 }
 
 #[test]
@@ -1046,7 +1171,7 @@ fn a_toggle_on_the_screen_reaches_the_account_for_a_synced_key() {
     go_to(&mut a, "event_raid");
     press(&mut a, KeyCode::Enter);
     // a switch only the terminal has goes nowhere
-    go_to(&mut a, "timestamp_seconds");
+    go_to(&mut a, "mouse");
     press(&mut a, KeyCode::Enter);
     go_to(&mut a, "link_previews");
     press(&mut a, KeyCode::Enter);

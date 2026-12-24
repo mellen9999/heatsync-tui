@@ -44,8 +44,8 @@ fn a_typed_set_changes_the_setting_says_so_and_saves_it() {
     assert!(a.line.text().is_empty(), "the command left the box");
     assert!(file_in(&dir).contains("zebra=on"), "{}", file_in(&dir));
     // the file's own words: true reads as on, a dash as the underscore
-    send(&mut a, "/set timestamp-format 12h");
-    assert!(a.twelve);
+    send(&mut a, "/set clock 12h+seconds");
+    assert!(a.stamps && a.twelve && a.stamp_seconds);
     send(&mut a, "/set zebra false");
     assert!(!a.zebra);
     let _ = std::fs::remove_dir_all(dir);
@@ -54,22 +54,18 @@ fn a_typed_set_changes_the_setting_says_so_and_saves_it() {
 #[test]
 fn no_value_says_what_it_is_and_a_wrong_one_says_what_it_takes() {
     let mut a = app();
+    a.stamps = true;
     a.twelve = false;
-    send(&mut a, "/set timestamp_format");
+    a.stamp_seconds = false;
+    send(&mut a, "/set clock");
+    let words = "off · 24h · 24h+seconds · 12h · 12h+seconds";
     let is = trf(
         "slash.set_is",
-        &[
-            ("key", "timestamp_format"),
-            ("value", "24h"),
-            ("words", "24h · 12h"),
-        ],
+        &[("key", "clock"), ("value", "24h"), ("words", words)],
     );
     assert_eq!(a.status.as_deref(), Some(is.as_str()));
-    send(&mut a, "/set timestamp_format 13h");
-    let takes = trf(
-        "slash.set_takes",
-        &[("key", "timestamp_format"), ("words", "24h · 12h")],
-    );
+    send(&mut a, "/set clock 13h");
+    let takes = trf("slash.set_takes", &[("key", "clock"), ("words", words)]);
     assert_eq!(a.status.as_deref(), Some(takes.as_str()));
     assert!(!a.twelve);
     send(&mut a, "/set lang klingon");

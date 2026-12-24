@@ -55,6 +55,9 @@ const fn row(
 
 const NEXT: Option<&str> = Some("settings.n_next");
 
+/// the words of the `clock` row: no stamp, or the 24h or 12h one, with or without seconds.
+const CLOCK: [&str; 5] = ["off", "24h", "24h+seconds", "12h", "12h+seconds"];
+
 /// the five youtube paid-event switches the one `event_yt` row sets (one handler reads them, core's youtube.rs).
 const YT: [&str; 5] = [
     "event_yt_superchat",
@@ -66,21 +69,7 @@ const YT: [&str; 5] = [
 
 /// every setting, grouped. the order inside a group is the order on screen.
 pub(super) const ROWS: &[Row] = &[
-    row("timestamps", 0, Kind::Bool, "settings.d_timestamps", None),
-    row(
-        "timestamp_format",
-        0,
-        Kind::Words(&["24h", "12h"]),
-        "settings.d_timestamp_format",
-        None,
-    ),
-    row(
-        "timestamp_seconds",
-        0,
-        Kind::Bool,
-        "settings.d_timestamp_seconds",
-        None,
-    ),
+    row("clock", 0, Kind::Words(&CLOCK), "settings.d_clock", None),
     row(
         "big_emote_lines",
         0,
@@ -419,6 +408,11 @@ pub(super) fn words(kind: Kind) -> Vec<&'static str> {
 pub(super) fn parts(row: &Row) -> Vec<(&'static str, Kind)> {
     match row.key {
         "event_yt" => YT.iter().map(|k| (*k, Kind::Bool)).collect(),
+        "clock" => vec![
+            ("timestamps", Kind::Bool),
+            ("timestamp_format", Kind::Words(&["24h", "12h"])),
+            ("timestamp_seconds", Kind::Bool),
+        ],
         _ => vec![(row.key, row.kind)],
     }
 }
@@ -428,6 +422,30 @@ pub(super) fn parts(row: &Row) -> Vec<(&'static str, Kind)> {
 pub(super) fn writes<'a>(key: &'a str, word: &'a str) -> Vec<(&'a str, &'a str)> {
     match key {
         "event_yt" => YT.iter().map(|k| (*k, word)).collect(),
+        // off keeps the format and the seconds you chose, so turning it on again (or `t`) brings them back
+        "clock" => match word {
+            "24h" => vec![
+                ("timestamps", "on"),
+                ("timestamp_format", "24h"),
+                ("timestamp_seconds", "off"),
+            ],
+            "24h+seconds" => vec![
+                ("timestamps", "on"),
+                ("timestamp_format", "24h"),
+                ("timestamp_seconds", "on"),
+            ],
+            "12h" => vec![
+                ("timestamps", "on"),
+                ("timestamp_format", "12h"),
+                ("timestamp_seconds", "off"),
+            ],
+            "12h+seconds" => vec![
+                ("timestamps", "on"),
+                ("timestamp_format", "12h"),
+                ("timestamp_seconds", "on"),
+            ],
+            w => vec![("timestamps", w)],
+        },
         _ => vec![(key, word)],
     }
 }
@@ -480,6 +498,16 @@ pub(super) fn current(app: &App, key: &str) -> String {
                 0 => "off",
                 n if n == YT.len() => "on",
                 _ => "mixed",
+            };
+            word.into()
+        }
+        "clock" => {
+            let word = match (app.stamps, app.twelve, app.stamp_seconds) {
+                (false, ..) => "off",
+                (_, false, false) => "24h",
+                (_, false, true) => "24h+seconds",
+                (_, true, false) => "12h",
+                (_, true, true) => "12h+seconds",
             };
             word.into()
         }
