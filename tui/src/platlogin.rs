@@ -107,7 +107,25 @@ pub fn login_with(p: Platform, follows: bool, mod_too: bool) -> std::io::Result<
     };
     let base = hsauth::base_url().unwrap_or_else(|e| fail(e));
     let t = hsauth::UreqTransport;
-    let pair = hsauth::pair_start(&t, &base, Some(p), follows).unwrap_or_else(|e| fail(e));
+    // what the twitch login held before (mod tools allowed one at a time) is asked for again, so it stays
+    let held = match p {
+        Platform::Twitch => FileStore::standard()
+            .and_then(|s| s.load(p))
+            .map(|h| grant::Source::standard(p, h))
+            .and_then(|s| match s.validate(&s.creds().1) {
+                grant::Check::Valid { scopes, .. } => Some(crate::devtools::held(&scopes, None)),
+                _ => None,
+            }),
+        _ => None,
+    };
+    let mod_too = mod_too || held.as_ref().is_some_and(|h| h.mod_too);
+    let pair = match &held {
+        Some(h) if !h.tools.is_empty() => {
+            hsauth::pair_start_tools(&t, &base, follows || h.follows, &h.tools)
+        }
+        _ => hsauth::pair_start(&t, &base, Some(p), follows),
+    }
+    .unwrap_or_else(|e| fail(e));
     let plat = p.id();
     println!(
         "{}\n",

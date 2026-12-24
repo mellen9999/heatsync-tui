@@ -178,6 +178,8 @@ devsync.marked	58d315fe	478889ca
 devsync.marked_dms	12f3b307	fab3a8f1
 devsync.none	a054ce0d	be5cade5
 devsync.only_whispers	ad000754	d8baee7c
+devtools.ask	1c4ab828	77786f13
+devtools.off	a7b370ec	18b358df
 dm.typing	1a4853d1	94309756
 dm.typing_some	54886946	b331e433
 draw.add_slot	113df8a4	9aa81cf0
@@ -815,6 +817,7 @@ panel.d_modtools	8f8540e5	7743f587
 panel.d_poll	2b503e7a	eca5bac1
 panel.d_prediction	ae7233b2	bc2d2be9
 panel.d_predictions	b319bebd	f4b29f40
+panel.d_raid	c20660e2	bd460681
 panel.d_resolveprediction	f2fa3d8c	d0b2d218
 panel.d_shield	88b9a2b9	e975f682
 panel.d_shoutout	91687076	db959e3d
@@ -888,6 +891,8 @@ panel.q_remove	0b05640a	8f73d2ff
 panel.q_resolve	287e6eb3	02c052b6
 panel.q_shield_off	4bf12439	23fdb931
 panel.q_shield_on	6a00ce2d	6fecfe27
+panel.raid_device	bae897d9	42d59e0e
+panel.raided	815db158	85fb53fc
 panel.resolve_range	c391e162	7d4d0fc5
 panel.scope	845e8a6a	c375692b
 panel.shield_off	85d854fe	d6e336d2

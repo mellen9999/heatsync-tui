@@ -60,6 +60,11 @@ impl State {
         self.read();
     }
 
+    /// whose calls the open list makes.
+    pub(crate) fn who(&self) -> Option<Client> {
+        self.who.clone()
+    }
+
     /// read the open list again. one already out is waited for: a held key would start thirty
     /// threads and thirty requests a second.
     pub(crate) fn refresh(&mut self) {

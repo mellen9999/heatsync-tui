@@ -1675,17 +1675,17 @@ mod send_tests {
     #[test]
     fn a_word_that_is_no_command_is_refused_and_the_text_stays() {
         let (mut a, rx, trx, _ntx) = merged();
-        keys(&mut a, "/raid bob");
+        keys(&mut a, "/unraid bob");
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
-        assert_eq!(a.line.text(), "/raid bob", "the draft stays in the box");
+        assert_eq!(a.line.text(), "/unraid bob", "the draft stays in the box");
         assert_eq!(
             a.status.as_deref(),
-            Some("/raid is not a command — /help lists them, //word says /word")
+            Some("/unraid is not a command — /help lists them, //word says /word")
         );
         assert_eq!((rx.try_iter().count(), trx.try_iter().count()), (0, 0));
         assert!(notes(&a).is_empty());
         // `//` still sends a literal slash line
-        typed(&mut a, "//raid bob");
+        typed(&mut a, "//unraid bob");
         press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
         assert_eq!(trx.try_iter().count(), 1);
     }

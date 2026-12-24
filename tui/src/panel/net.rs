@@ -210,6 +210,13 @@ impl Client {
                     trf("panel.done_in", &[("what", &what), ("chan", chan)])
                 }))
             }
+            Cmd::Raid(user) => {
+                let body = json!({"to_user": user});
+                said(post("/api/cli/mod/raid", body).map(|_| {
+                    let what = trf("panel.raided", &[("user", user)]);
+                    trf("panel.done_in", &[("what", &what), ("chan", chan)])
+                }))
+            }
             Cmd::Role { role, user, add } => {
                 let path = match role {
                     Role::Vip => "/api/cli/mod/vip",

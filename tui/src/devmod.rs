@@ -69,6 +69,18 @@ impl Api for Live {
         let agent = grant::agent();
         let auth = format!("Bearer {token}");
         let sent = match (method, body) {
+            ("PATCH" | "PUT", Some(b)) => {
+                let mut r = if method == "PUT" {
+                    agent.put(url)
+                } else {
+                    agent.patch(url)
+                };
+                r = r.header("Authorization", &auth);
+                if let Some(c) = client_id {
+                    r = r.header("Client-Id", c);
+                }
+                r.send_json(b)
+            }
             ("POST", Some(b)) => {
                 let mut r = agent.post(url).header("Authorization", &auth);
                 if let Some(c) = client_id {

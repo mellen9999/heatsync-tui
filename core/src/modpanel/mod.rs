@@ -24,6 +24,8 @@ pub enum Cmd {
     Announce { color: &'static str, text: String },
     /// a shoutout to another channel (it must be live).
     Shoutout(String),
+    /// send your own channel's viewers to another: a login made on this machine only.
+    Raid(String),
     /// give or take a role in the broadcaster's own channel.
     Role { role: Role, user: String, add: bool },
     /// start a poll.
@@ -98,6 +100,10 @@ pub fn parse(line: &str) -> Option<Result<Cmd, String>> {
             .or_else(|_| usage()),
         "shoutout" => tools::one_login(arg)
             .map(Cmd::Shoutout)
+            .ok_or(())
+            .or_else(|_| usage()),
+        "raid" => tools::one_login(arg)
+            .map(Cmd::Raid)
             .ok_or(())
             .or_else(|_| usage()),
         "vip" | "unvip" | "mod" | "unmod" => tools::one_login(arg)

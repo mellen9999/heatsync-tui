@@ -750,6 +750,16 @@ impl Source {
     /// renew the login `h` was read from, with no lock on the login held across the requests (only the
     /// renewal's own turn is), and put what came of it back. only a renewal changes the login, and the
     /// caller holds the turn, so what is written back is what this renewal made of it.
+    /// a new login for the same person (one more permission): kept on disk, and used from the next call on.
+    pub fn adopt(&self, h: Held) -> io::Result<()> {
+        if let Some(s) = &self.store {
+            s.save(self.platform, &h)?;
+        }
+        *self.held() = h;
+        self.gone.store(false, Ordering::SeqCst);
+        Ok(())
+    }
+
     fn renew_held(&self, mut h: Held) -> Fate {
         let fate = self.renew(&mut h);
         *self.held() = h;

@@ -350,11 +350,29 @@ pub fn pair_start(
     grant: Option<Platform>,
     follows: bool,
 ) -> Result<Pair, String> {
+    start_pair(t, base, &pair_body(&label(), grant, follows))
+}
+
+/// [`pair_start`] for a twitch login that also asks for the mod tools named: each is one permission.
+pub fn pair_start_tools(
+    t: &dyn Transport,
+    base: &str,
+    follows: bool,
+    tools: &[&str],
+) -> Result<Pair, String> {
+    let mut body = pair_body(&label(), Some(Platform::Twitch), follows);
+    if !tools.is_empty() {
+        body["tools"] = json!(tools);
+    }
+    start_pair(t, base, &body)
+}
+
+fn start_pair(t: &dyn Transport, base: &str, body: &Value) -> Result<Pair, String> {
     let (st, v) = t.call(
         "POST",
         &format!("{base}/api/cli/pair/start"),
         None,
-        Some(&pair_body(&label(), grant, follows)),
+        Some(body),
     )?;
     if st != 200 {
         return Err(explain(st, &v, base));
@@ -479,6 +497,8 @@ pub struct Client {
     base: String,
     token: String,
     t: Arc<dyn Transport>,
+    /// no heatsync account: the calls are answered on this machine (devtools.rs).
+    pub(crate) device: bool,
 }
 
 /// the answer to a mod/send call, ready to show: `ok` colors nothing, it just
@@ -569,6 +589,7 @@ impl Client {
             base: s.base.clone(),
             token: s.token.clone(),
             t,
+            device: false,
         }
     }
 

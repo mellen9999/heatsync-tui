@@ -503,6 +503,7 @@ pub const TABLE: &[Spec] = &[
         Mod,
         Route::Panel,
     ),
+    c("raid", &[], "<channel>", "panel.d_raid", Mod, Route::Panel),
     c(
         "shoutout",
         &["so"],
@@ -605,7 +606,7 @@ mod tests {
     fn find_takes_names_and_aliases_in_any_case() {
         assert_eq!(find("J").map(|s| s.name), Some("join"));
         assert_eq!(find("Leave").map(|s| s.name), Some("part"));
-        assert!(find("raid").is_none());
+        assert!(find("unraid").is_none());
     }
 
     #[test]

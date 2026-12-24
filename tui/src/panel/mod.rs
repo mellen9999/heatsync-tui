@@ -53,10 +53,20 @@ pub(crate) fn run(app: &mut App, parsed: Result<Cmd, String>) {
         app.status = Some(tr("panel.twitch_only").into());
         return;
     }
-    let Some(client) = app.hs.clone() else {
+    // no heatsync account: this machine's own twitch login does it, asking per tool
+    let device = || {
+        let src = app.twitch_src.clone()?;
+        Some(crate::devtools::client(src, app.hs_tx.clone(), &name))
+    };
+    let Some(client) = app.hs.clone().or_else(device) else {
         app.status = Some(tr("input.status_mod_login").into());
         return;
     };
+    // heatsync has no raid route yet: only a login made on this machine can
+    if matches!(cmd, Cmd::Raid(_)) && app.hs.is_some() {
+        app.status = Some(tr("panel.raid_device").into());
+        return;
+    }
     // a payout cannot be taken back: the first send names the outcome and the room and waits, the
     // same line sent again within the minute pays out
     if let Cmd::Resolve(n) = cmd {
@@ -115,7 +125,7 @@ pub(crate) fn key(app: &mut App, k: crossterm::event::KeyEvent) {
         Act::Refresh => app.panel.refresh(),
         Act::Fill(cmd) => fill(app, &cmd),
         Act::Open(kind) => {
-            if let Some((chan, client)) = app.panel.open.as_ref().zip(app.hs.clone()) {
+            if let Some((chan, client)) = app.panel.open.as_ref().zip(app.panel.who()) {
                 let chan = chan.chan.clone();
                 app.panel.close();
                 app.panel.start(kind, chan, client);

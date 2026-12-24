@@ -38,7 +38,12 @@ impl Client {
     fn tools_list(&self, q: &str) -> Listing {
         let mut note = None;
         let mut keep = |e: String| note = note.take().or(Some(e));
-        let shield = match self.panel("GET", "/api/cli/mod/shield", q, None) {
+        // on this machine's own login, a look never opens a permission page
+        let looking = match self.device {
+            true => format!("{q}&quiet=1"),
+            false => q.to_string(),
+        };
+        let shield = match self.panel("GET", "/api/cli/mod/shield", &looking, None) {
             Ok(v) => lists::shield_on(&v),
             Err(e) => {
                 keep(e);

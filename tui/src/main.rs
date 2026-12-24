@@ -62,6 +62,7 @@ mod devmod;
 #[cfg(test)]
 mod devmod_tests;
 mod devsync;
+mod devtools;
 mod dial;
 mod drafts;
 mod draw;
