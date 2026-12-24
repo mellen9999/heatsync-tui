@@ -2,6 +2,27 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.21 - 2026-12-24
+
+### feed
+
+- the empty follows tab brings your twitch follows in on `I` (or `/feed import`): twitch asks you first, then the tab fills with no restart. no heatsync account needed
+- with no twitch login on this machine, `I` says so and how to log in. with nobody on this machine's list, the empty tab says that and names the import
+
+### no account
+
+- the mod panel works with no heatsync account: this machine's twitch login runs chat modes, shield, announce, polls, predictions, vip, mod, blocked terms, shoutout and raid, asking for each permission the first time it is used
+- tags, saved posts, undo, redo, removed emotes and named sets work with no login. each is kept on this machine and moves to the account when you log in
+
+### kick
+
+- sign-out goes through heatsync, so the kick login really ends
+
+### fixed
+
+- a chat spike row no longer links to the moment's page, as on the site and the extension
+- the poll switch drops its old 'polls are not read yet' note: polls are read now
+
 ## 0.20.20 - 2026-12-24
 
 ### follow
