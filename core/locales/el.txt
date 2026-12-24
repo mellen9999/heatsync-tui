@@ -335,6 +335,7 @@ input.follow_noid=δεν φαίνεται ποιος είναι
 input.follow_local=ακολουθείς τώρα τον/την {name} · αποθηκεύεται σε αυτή τη συσκευή, περνά στον λογαριασμό σας με τη σύνδεση · αναίρεση: /unfollow {name}
 input.follow_moved={n} ακολουθήσεις μεταφέρθηκαν στον λογαριασμό σας
 input.follow_full=το όριο είναι 200 ακολουθήσεις χωρίς λογαριασμό
+input.follow_also=επίσης στο {site}: {url}
 input.hide_events_done={channel}: τα γεγονότα αποκρύφθηκαν
 input.hide_events_done_here={channel}: οι γραμμές συμβάντων κρύφτηκαν · v h στην καρτέλα συνομιλίας τις επαναφέρει
 input.hide_events_undone={channel}: οι γραμμές συμβάντων επανήλθαν

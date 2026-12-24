@@ -335,6 +335,7 @@ input.follow_noid=無法確定是誰
 input.follow_local=已追蹤 {name} · 儲存在此裝置上，登入後轉入你的帳號 · 復原: /unfollow {name}
 input.follow_moved=已將 {n} 個追蹤轉入你的帳號
 input.follow_full=沒有帳號最多追蹤 200 個
+input.follow_also=也在 {site}：{url}
 input.hide_events_done={channel}：已隱藏事件
 input.hide_events_done_here={channel}：事件列已隱藏 · 在其聊天分頁按 v h 可恢復
 input.hide_events_undone={channel}：事件列已恢復

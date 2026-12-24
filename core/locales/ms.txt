@@ -335,6 +335,7 @@ input.follow_noid=tidak dapat tahu siapa itu
 input.follow_local=mengikut {name} · disimpan pada peranti ini, dipindah ke akaun anda semasa log masuk · buat asal: /unfollow {name}
 input.follow_moved={n} ikutan dipindahkan ke akaun anda
 input.follow_full=had tanpa akaun ialah 200 ikutan
+input.follow_also=juga di {site}: {url}
 input.hide_events_done={channel}: acara disembunyikan
 input.hide_events_done_here={channel}: baris acara disembunyikan · v h dalam tab sembangnya memulihkannya
 input.hide_events_undone={channel}: baris acara kembali

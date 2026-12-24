@@ -335,6 +335,7 @@ input.follow_noid=hindi malaman kung sino iyon
 input.follow_local=pinapanood mo na si {name} · naka-save sa device na ito, lilipat sa account mo kapag nag-log in · bawiin: /unfollow {name}
 input.follow_moved={n} follow ang inilipat sa account mo
 input.follow_full=ang limitasyon nang walang account ay 200 follow
+input.follow_also=nasa {site} din: {url}
 input.hide_events_done={channel}: nakatago ang mga event
 input.hide_events_done_here={channel}: nakatago ang mga linya ng event · ibabalik ng v h sa chat tab nito
 input.hide_events_undone={channel}: bumalik ang mga linya ng event

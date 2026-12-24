@@ -335,6 +335,7 @@ input.follow_noid=nem derül ki, ki ez
 input.follow_local=követed: {name} · ezen az eszközön tárolva, belépéskor átkerül a fiókodba · visszavonás: /unfollow {name}
 input.follow_moved={n} követés átkerült a fiókodba
 input.follow_full=fiók nélkül a határ 200 követés
+input.follow_also={site} oldalon is: {url}
 input.hide_events_done={channel}: események elrejtve
 input.hide_events_done_here={channel}: az eseménysorok el vannak rejtve · a csevegőlapján a v h visszahozza őket
 input.hide_events_undone={channel}: az eseménysorok visszatértek

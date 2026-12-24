@@ -335,6 +335,7 @@ input.follow_noid=ดูไม่ออกว่าเป็นใคร
 input.follow_local=ติดตาม {name} แล้ว · เก็บไว้ในอุปกรณ์นี้ จะย้ายไปยังบัญชีของคุณเมื่อเข้าสู่ระบบ · ยกเลิก: /unfollow {name}
 input.follow_moved=ย้ายการติดตาม {n} รายการไปยังบัญชีของคุณแล้ว
 input.follow_full=ไม่มีบัญชีติดตามได้สูงสุด 200
+input.follow_also=อยู่บน {site} ด้วย: {url}
 input.hide_events_done={channel}: ซ่อนเหตุการณ์แล้ว
 input.hide_events_done_here={channel}: ซ่อนบรรทัดเหตุการณ์แล้ว · กด v h ในแท็บแชตของช่องเพื่อเอากลับมา
 input.hide_events_undone={channel}: บรรทัดเหตุการณ์กลับมาแล้ว

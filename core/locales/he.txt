@@ -335,6 +335,7 @@ input.follow_noid=אי אפשר לדעת מי זה
 input.follow_local=עוקב אחרי {name} · נשמר במכשיר הזה, יועבר לחשבון שלך בהתחברות · ביטול: /unfollow {name}
 input.follow_moved={n} מעקבים הועברו לחשבון שלך
 input.follow_full=המגבלה ללא חשבון היא 200 מעקבים
+input.follow_also=גם ב-{site}: {url}
 input.hide_events_done={channel}: האירועים הוסתרו
 input.hide_events_done_here={channel}: שורות האירועים הוסתרו · v h בלשונית הצ׳אט שלו מחזיר אותן
 input.hide_events_undone={channel}: שורות האירועים חזרו

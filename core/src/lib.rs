@@ -20,6 +20,7 @@ pub mod cheer;
 pub mod clip;
 pub mod cmds;
 pub mod complete;
+pub mod crossfollow;
 pub mod cw;
 pub mod devsync;
 pub mod dupe;

@@ -335,6 +335,7 @@ input.follow_noid=kan ikke se, hvem det er
 input.follow_local=du følger nu {name} · gemt på denne enhed, flyttes til din konto ved login · fortryd: /unfollow {name}
 input.follow_moved={n} følger flyttet til din konto
 input.follow_full=grænsen er 200 følgere uden konto
+input.follow_also=også på {site}: {url}
 input.hide_events_done={channel}: begivenheder skjult
 input.hide_events_done_here={channel}: begivenhedslinjer skjult · v h i dens chatfane henter dem tilbage
 input.hide_events_undone={channel}: begivenhedslinjer er tilbage

@@ -472,8 +472,8 @@ pub(crate) fn drain(app: &mut App) {
                 crate::postticket::forget(app, &id);
                 app.status = Some(say);
             }
-            Msg::LocalFollow { id, name } => {
-                app.status = Some(crate::localfollow::follow(app, &id, &name));
+            Msg::LocalFollow { id, name, also } => {
+                app.status = Some(crate::localfollow::follow(app, &id, &name, also.as_deref()));
             }
             Msg::NoteFrom {
                 platform,

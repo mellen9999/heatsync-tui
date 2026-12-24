@@ -335,6 +335,7 @@ input.follow_noid=पता नहीं चल रहा कि यह कौ�
 input.follow_local=अब {name} को फ़ॉलो कर रहे हैं · इसी डिवाइस पर सहेजा, लॉग इन करने पर आपके खाते में जाएगा · पूर्ववत: /unfollow {name}
 input.follow_moved={n} फ़ॉलो आपके खाते में भेजे गए
 input.follow_full=बिना अकाउंट के सीमा 200 फ़ॉलो है
+input.follow_also={site} पर भी: {url}
 input.hide_events_done={channel}: इवेंट छिपाए गए
 input.hide_events_done_here={channel}: इवेंट लाइनें छिपाई गईं · इसके चैट टैब में v h उन्हें वापस लाता है
 input.hide_events_undone={channel}: इवेंट लाइनें वापस

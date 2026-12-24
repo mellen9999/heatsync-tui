@@ -335,6 +335,7 @@ input.follow_noid=не понять, кто это
 input.follow_local=вы подписались на {name} · сохранено на этом устройстве, перейдёт в аккаунт при входе · отмена: /unfollow {name}
 input.follow_moved={n} подписок перенесено в аккаунт
 input.follow_full=без аккаунта лимит 200 подписок
+input.follow_also=также на {site}: {url}
 input.hide_events_done={channel}: события скрыты
 input.hide_events_done_here={channel}: строки событий скрыты · v h во вкладке его чата вернёт их
 input.hide_events_undone={channel}: строки событий снова видны

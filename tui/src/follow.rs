@@ -6,8 +6,11 @@
 //! the one rule: never follow someone other than who is on screen. a line is followed by its own
 //! platform id (twitch's numbers, `kick_<id>`) and by nothing else: no id, or a platform the site
 //! cannot tie to an account (youtube), sends nothing. a typed name is looked up one way, as a twitch
-//! login, and the status line names the account the server says it followed.
+//! login, and the status line names the account the server says it followed. a new follow also says the
+//! same person's page on the other platform (twitch or kick) when the answer linked one: an address to
+//! open, nothing followed there, nothing looked up for it.
 
+use heatsync_core::crossfollow::Linked;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{Message, Platform};
 
@@ -25,6 +28,22 @@ struct Who {
     id: Option<String>,
     /// kick ids are checked against the name they were seen under.
     kick: Option<String>,
+    /// the platform the follow comes from: its own page is not offered back.
+    from: Platform,
+}
+
+/// the words that offer the other platform's page, when the site's answer linked an account there.
+fn also(l: &Linked, from: Platform) -> Option<String> {
+    let (p, url) = l.offer(from)?;
+    Some(trf("input.follow_also", &[("site", p.id()), ("url", &url)]))
+}
+
+/// a follow's words with the offer after them, when there is one.
+pub(crate) fn with_also(said: String, also: Option<&str>) -> String {
+    match also {
+        Some(a) => format!("{said} · {a}"),
+        None => said,
+    }
 }
 
 /// the id a line's own platform gives its sender: twitch digits, or `kick_<digits>`. anything else
@@ -60,6 +79,7 @@ pub(crate) fn by_name(app: &mut App, name: &str, on: bool) {
             name,
             id,
             kick: None,
+            from: Platform::Twitch,
         },
         on,
     );
@@ -78,6 +98,7 @@ pub(crate) fn line(app: &mut App, m: &Message) {
             name: m.user.clone(),
             id: Some(id),
             kick,
+            from: m.platform,
         },
         true,
     );
@@ -126,7 +147,7 @@ fn signed_out(app: &mut App, who: Who, on: bool) {
         return;
     }
     if let Some(id) = who.id {
-        app.status = Some(localfollow::follow(app, &id, &who.name));
+        app.status = Some(localfollow::follow(app, &id, &who.name, None));
         return;
     }
     let anon = match Anon::new(app.special.public.clone()) {
@@ -144,9 +165,10 @@ fn signed_out(app: &mut App, who: Who, on: bool) {
     let tx = app.special.social_tx.clone();
     std::thread::spawn(move || {
         let m = match anon.lookup(&who.name) {
-            Ok(Some((id, name))) => Msg::LocalFollow {
+            Ok(Some((id, name, linked))) => Msg::LocalFollow {
                 id,
                 name: if name.is_empty() { who.name } else { name },
+                also: also(&linked, who.from),
             },
             Ok(None) => Msg::Say(nobody(&who.name)),
             Err(e) => Msg::Say(e),
@@ -169,10 +191,13 @@ fn answer(c: &crate::hsauth::Client, who: Who, on: bool) -> Msg {
     };
     let said = |key: &str, name: &str| trf(key, &[("name", name)]);
     match c.set_follow(&id, who.kick.as_deref(), on) {
-        Ok(Followed::On(login)) => {
+        Ok(Followed::On(login, linked)) => {
             let name = login.unwrap_or(who.name);
             Msg::Followed {
-                say: said("input.follow_done", &name),
+                say: with_also(
+                    said("input.follow_done", &name),
+                    also(&linked, who.from).as_deref(),
+                ),
                 name,
                 id,
             }
@@ -522,5 +547,80 @@ mod tests {
         line(&mut a, &chat(Platform::Twitch, "Amy", Some("123")));
         said(&mut a);
         assert!(a.special.local_follows.is_empty());
+    }
+
+    #[test]
+    fn a_new_follow_offers_the_other_platforms_page_from_the_names_the_answer_carried() {
+        let target = json!({"success": true, "target": {"twitch_username": "Bob_TV", "kick_username": "bob-k"}});
+        let f = Fake::new(vec![Ok((200, target.clone())), Ok((200, target))]);
+        let mut a = live(&f);
+        // from twitch: kick's page, the exact address
+        line(&mut a, &chat(Platform::Twitch, "Bob", Some("77")));
+        assert_eq!(
+            said(&mut a),
+            "following Bob_TV · undo: /unfollow Bob_TV · also on kick: https://kick.com/bob-k"
+        );
+        // from kick: twitch's page, never kick's own
+        line(&mut a, &chat(Platform::Kick, "bob-k", Some("kick_9")));
+        assert_eq!(
+            said(&mut a),
+            "following Bob_TV · undo: /unfollow Bob_TV · also on twitch: https://www.twitch.tv/bob_tv"
+        );
+    }
+
+    #[test]
+    fn nothing_is_offered_on_an_unfollow_an_already_a_miss_or_a_name_that_is_no_page() {
+        let f = Fake::new(vec![
+            Ok((
+                200,
+                json!({"success": true, "target": {"twitch_username": "bob"}}),
+            )),
+            Ok((409, json!({"error": "already following"}))),
+            Ok((
+                200,
+                json!({"success": true, "target": {"twitch_username": "bob", "kick_username": null}}),
+            )),
+            Ok((
+                200,
+                json!({"success": true, "target": {"twitch_username": "bob", "kick_username": "a/../b?x=1"}}),
+            )),
+        ]);
+        let mut a = live(&f);
+        let from_twitch = chat(Platform::Twitch, "bob", Some("77"));
+        for _ in 0..2 {
+            line(&mut a, &from_twitch);
+            let say = said(&mut a);
+            assert!(!say.contains("also on"), "{say}");
+        }
+        by_name(&mut a, "bob", false);
+        let say = said(&mut a);
+        assert!(!say.contains("also on"), "{say}");
+        line(&mut a, &from_twitch);
+        let say = said(&mut a);
+        assert!(!say.contains("also on"), "{say}");
+    }
+
+    #[test]
+    fn signed_out_a_typed_name_offers_the_page_from_the_public_lookup_and_a_line_offers_nothing() {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"userId": "555", "displayName": "Cat", "kickUsername": "cat-k"}),
+        ))]);
+        let mut a = signed_out(&f);
+        by_name(&mut a, "cat", true);
+        assert_eq!(
+            looked_up(&mut a),
+            format!(
+                "{} · also on kick: https://kick.com/cat-k",
+                trf("input.follow_local", &[("name", "Cat")])
+            )
+        );
+        // a line carries no profile: nothing is looked up for it
+        line(&mut a, &chat(Platform::Kick, "Bob", Some("kick_77")));
+        assert_eq!(
+            a.status.as_deref(),
+            Some(trf("input.follow_local", &[("name", "Bob")]).as_str())
+        );
+        assert_eq!(f.seen.lock().unwrap().len(), 1, "no extra call");
     }
 }

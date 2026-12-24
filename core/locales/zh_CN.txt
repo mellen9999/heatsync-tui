@@ -335,6 +335,7 @@ input.follow_noid=无法确定是谁
 input.follow_local=已关注 {name} · 保存在本设备上，登录后转入你的账号 · 撤销: /unfollow {name}
 input.follow_moved=已将 {n} 个关注转入你的账号
 input.follow_full=没有账号最多关注 200 个
+input.follow_also=也在 {site}：{url}
 input.hide_events_done={channel}：已隐藏事件
 input.hide_events_done_here={channel}：事件行已隐藏 · 在其聊天标签页按 v h 可恢复
 input.hide_events_undone={channel}：事件行已恢复

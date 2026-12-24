@@ -335,6 +335,7 @@ input.follow_noid=누구인지 알 수 없습니다
 input.follow_local={name}을(를) 팔로우했습니다 · 이 기기에 저장, 로그인하면 계정으로 옮겨져요 · 되돌리기: /unfollow {name}
 input.follow_moved=팔로우 {n}개를 계정으로 옮겼어요
 input.follow_full=계정 없이는 최대 200명까지 팔로우할 수 있어요
+input.follow_also={site}에도 있음: {url}
 input.hide_events_done={channel}: 이벤트를 숨겼습니다
 input.hide_events_done_here={channel}: 이벤트 줄을 숨겼어요 · 채팅 탭에서 v h를 누르면 돌아와요
 input.hide_events_undone={channel}: 이벤트 줄이 돌아왔어요

@@ -335,6 +335,7 @@ input.follow_noid=can't tell who that is
 input.follow_local=following {name} · kept on this device, joins your account at login · undo: /unfollow {name}
 input.follow_moved={n} follows moved to your account
 input.follow_full=200 follows is the limit without an account
+input.follow_also=also on {site}: {url}
 input.hide_events_done={channel}: event lines hidden
 input.hide_events_done_here={channel}: event lines hidden · v h in its chat tab brings them back
 input.hide_events_undone={channel}: event lines back

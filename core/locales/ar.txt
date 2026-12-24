@@ -335,6 +335,7 @@ input.follow_noid=لا أعرف من هذا الشخص
 input.follow_local=أتابع {name} الآن · محفوظ على هذا الجهاز وينتقل إلى حسابك عند الدخول · تراجع: /unfollow {name}
 input.follow_moved=تم نقل {n} متابعات إلى حسابك
 input.follow_full=الحد 200 متابعة بدون حساب
+input.follow_also=أيضًا على {site}: {url}
 input.hide_events_done={channel}: تم إخفاء أحداث القناة
 input.hide_events_done_here={channel}: أُخفيت أسطر الأحداث · اضغط v h في تبويب دردشتها لإعادتها
 input.hide_events_undone={channel}: عادت أسطر الأحداث

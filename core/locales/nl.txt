@@ -335,6 +335,7 @@ input.follow_noid=kan niet zien wie dat is
 input.follow_local=je volgt nu {name} · bewaard op dit apparaat, gaat bij het inloggen naar je account · ongedaan: /unfollow {name}
 input.follow_moved={n} follows verplaatst naar je account
 input.follow_full=zonder account is de limiet 200 volgers
+input.follow_also=ook op {site}: {url}
 input.hide_events_done={channel}: gebeurtenissen verborgen
 input.hide_events_done_here={channel}: gebeurtenisregels verborgen · v h in het chattabblad haalt ze terug
 input.hide_events_undone={channel}: gebeurtenisregels terug

@@ -5,6 +5,7 @@
 //! no identity at all. the site paces these per address and answers 429 with how long to wait.
 
 use crate::hsauth::{base_url, explain, Transport};
+use heatsync_core::crossfollow::Linked;
 use heatsync_core::feedact as fa;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{posttickets as pt, social};
@@ -35,14 +36,15 @@ impl Anon {
             .call(method, &format!("{}{path}", self.base), None, body)
     }
 
-    /// who a twitch login is: the id a follow takes and the name to show. Ok(None) = nobody by that
-    /// name.
-    pub(crate) fn lookup(&self, login: &str) -> Result<Option<(String, String)>, String> {
+    /// who a twitch login is: the id a follow takes, the name to show and the accounts the site linked
+    /// to them. Ok(None) = nobody by that name.
+    pub(crate) fn lookup(&self, login: &str) -> Result<Option<(String, String, Linked)>, String> {
         if !plain_login(login) {
             return Ok(None);
         }
         match self.call("GET", &format!("/api/lookup/twitch/{login}"), None)? {
-            (200, v) => Ok(social::public_lookup(&v)),
+            (200, v) => Ok(social::public_lookup(&v)
+                .map(|(id, name)| (id, name, Linked::of(&v, "twitchUsername", "kickUsername")))),
             (404, _) => Ok(None),
             (st, v) => Err(self.words(st, &v)),
         }
@@ -281,7 +283,10 @@ mod tests {
             Ok((404, json!({"error": "User not found"}))),
         ]);
         let a = anon(&f);
-        assert_eq!(a.lookup("amy").unwrap(), Some(("123".into(), "Amy".into())));
+        assert_eq!(
+            a.lookup("amy").unwrap(),
+            Some(("123".into(), "Amy".into(), Linked::default()))
+        );
         assert_eq!(a.lookup("ghost").unwrap(), None);
         // a name that is not a login never reaches a path
         for bad in ["", "a/b", "a b", "amy?x=1", "../x", &"a".repeat(26)] {

@@ -335,6 +335,7 @@ input.follow_noid=kan inte se vem det är
 input.follow_local=du följer nu {name} · sparat på den här enheten, flyttas till ditt konto vid inloggning · ångra: /unfollow {name}
 input.follow_moved={n} följningar flyttade till ditt konto
 input.follow_full=gränsen utan konto är 200 följda
+input.follow_also=också på {site}: {url}
 input.hide_events_done={channel}: händelser dolda
 input.hide_events_done_here={channel}: händelserader dolda · v h i dess chattflik hämtar tillbaka dem
 input.hide_events_undone={channel}: händelserader tillbaka

@@ -63,12 +63,14 @@ pub(crate) fn save_list(f: &Follows) {
     }
 }
 
-/// follow `id` on this machine; the words for the status line.
-pub(crate) fn follow(app: &mut App, id: &str, name: &str) -> String {
+/// follow `id` on this machine; the words for the status line. `also` is the other platform's page,
+/// said after a new follow only.
+pub(crate) fn follow(app: &mut App, id: &str, name: &str, also: Option<&str>) -> String {
     match app.special.local_follows.add(id, name) {
         Added::New => {
             save(app);
-            trf("input.follow_local", &[("name", name)])
+            let said = trf("input.follow_local", &[("name", name)]);
+            crate::follow::with_also(said, also)
         }
         Added::Have => trf("input.follow_already", &[("name", name)]),
         Added::Full => tr("input.follow_full").into(),
@@ -242,13 +244,13 @@ mod tests {
     fn following_here_says_where_it_lives_and_a_repeat_says_so() {
         let f = Fake::new(vec![]);
         let mut a = app_with(&f, &[]);
-        let said = follow(&mut a, "123", "Amy");
+        let said = follow(&mut a, "123", "Amy", None);
         assert_eq!(said, trf("input.follow_local", &[("name", "Amy")]));
         assert_eq!(
-            follow(&mut a, "123", "Amy"),
+            follow(&mut a, "123", "Amy", None),
             trf("input.follow_already", &[("name", "Amy")])
         );
-        assert_eq!(follow(&mut a, "a/b", "x"), tr("input.follow_noid"));
+        assert_eq!(follow(&mut a, "a/b", "x", None), tr("input.follow_noid"));
         assert!(forget(&mut a, "123"));
         assert!(!forget(&mut a, "123"));
     }

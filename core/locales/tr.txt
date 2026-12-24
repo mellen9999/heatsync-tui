@@ -335,6 +335,7 @@ input.follow_noid=kim olduğu anlaşılamıyor
 input.follow_local={name} takip ediliyor · bu cihazda saklandı, giriş yapınca hesabına geçer · geri al: /unfollow {name}
 input.follow_moved={n} takip hesabına taşındı
 input.follow_full=hesapsız sınır 200 takip
+input.follow_also={site} üzerinde de: {url}
 input.hide_events_done={channel}: olaylar gizlendi
 input.hide_events_done_here={channel}: olay satırları gizlendi · sohbet sekmesinde v h onları geri getirir
 input.hide_events_undone={channel}: olay satırları geri geldi

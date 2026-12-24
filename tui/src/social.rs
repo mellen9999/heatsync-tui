@@ -2,6 +2,7 @@
 //! mention hits — over the heatsync login (`/api/cli/*`). everything here is
 //! blocking and runs on its own thread; the answers come back as [`Msg`].
 
+use heatsync_core::crossfollow::Linked;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::slash::AlertCmd;
 use heatsync_core::social::{self, Contact, Hit, Next, Page, Row};
@@ -67,6 +68,8 @@ pub(crate) enum Msg {
     LocalFollow {
         id: String,
         name: String,
+        /// the other platform's page, offered after the follow (see `follow::also`).
+        also: Option<String>,
     },
     /// a post made with no login: the site's key to it goes on this machine's list, and the person is told
     /// that only this machine holds it.
@@ -159,8 +162,9 @@ pub(crate) enum Msg {
 /// what a follow or unfollow came to.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Followed {
-    /// followed; the login the server says it followed (when it says one).
-    On(Option<String>),
+    /// followed; the login the server says it followed (when it says one) and the other accounts it
+    /// linked to them.
+    On(Option<String>, Linked),
     Already,
     Off,
     /// the server knows nobody by that id.
@@ -558,7 +562,12 @@ impl Client {
         let path = follow_path(id, kick_name, on);
         let (st, v) = self.call(if on { "POST" } else { "DELETE" }, &path, None)?;
         match (st, on) {
-            (200, true) => Ok(Followed::On(followed_login(&v))),
+            (200, true) => Ok(Followed::On(
+                followed_login(&v),
+                v.get("target").map_or_else(Linked::default, |t| {
+                    Linked::of(t, "twitch_username", "kick_username")
+                }),
+            )),
             (200, false) => Ok(Followed::Off),
             // the site's own "already following" answer
             (409, true) => Ok(Followed::Already),

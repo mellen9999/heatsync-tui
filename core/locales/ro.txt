@@ -335,6 +335,7 @@ input.follow_noid=nu se poate ști cine e
 input.follow_local=îl/o urmărești pe {name} · salvat pe acest dispozitiv, trece în contul tău la conectare · anulare: /unfollow {name}
 input.follow_moved={n} urmăriri mutate în contul tău
 input.follow_full=fără cont limita este de 200 de urmăriri
+input.follow_also=și pe {site}: {url}
 input.hide_events_done={channel}: evenimente ascunse
 input.hide_events_done_here={channel}: liniile de evenimente ascunse · v h în fila lui de chat le readuce
 input.hide_events_undone={channel}: liniile de evenimente au revenit

@@ -335,6 +335,7 @@ input.follow_noid=không rõ đó là ai
 input.follow_local=đang theo dõi {name} · lưu trên thiết bị này, chuyển sang tài khoản khi bạn đăng nhập · hoàn tác: /unfollow {name}
 input.follow_moved=đã chuyển {n} lượt theo dõi sang tài khoản của bạn
 input.follow_full=không có tài khoản, giới hạn là 200 lượt theo dõi
+input.follow_also=cũng trên {site}: {url}
 input.hide_events_done={channel}: đã ẩn sự kiện
 input.hide_events_done_here={channel}: đã ẩn các dòng sự kiện · nhấn v h trong tab chat của kênh để hiện lại
 input.hide_events_undone={channel}: các dòng sự kiện đã quay lại
