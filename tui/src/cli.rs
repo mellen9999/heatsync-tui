@@ -633,9 +633,9 @@ fn print_kick(me: &serde_json::Value, base: &str) {
     }
 }
 
-/// the heatsync account half of `logout`: kill the login on the server, then delete the file. the line to
-/// print, or None when no account is logged in here.
-pub fn logout_account() -> Option<String> {
+/// the heatsync account half of `logout`: kill the login on the server, then delete the file. None when no account is logged in here. Some(true) = ended at the server too, Some(false) =
+/// forgotten here only.
+pub fn logout_account() -> Option<bool> {
     let s = hsauth::load_session()?;
     let client = hsauth::Client::new(&s, std::sync::Arc::new(hsauth::UreqTransport));
     let revoked = client.revoke();
@@ -644,8 +644,7 @@ pub fn logout_account() -> Option<String> {
     rulesacked::clear();
     crate::liststore::forget_use();
     match (revoked, removed) {
-        (true, true) => Some(tr("cli.logged_out_ok").to_string()),
-        (false, true) => Some(tr("cli.logged_out_local").to_string()),
+        (revoked, true) => Some(revoked),
         (_, false) => {
             eprintln!("{}", tr("cli.delete_failed"));
             std::process::exit(1);

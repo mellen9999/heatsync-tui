@@ -4,7 +4,7 @@
 
 use std::io::Write;
 
-use heatsync_core::i18n::tr;
+use heatsync_core::i18n::{tr, trf};
 use heatsync_core::Platform;
 
 use crate::grant::{self, FileStore, Store};
@@ -30,27 +30,32 @@ pub fn run() -> std::io::Result<()> {
     Ok(())
 }
 
-/// end the account's line (already done by the caller) and every platform login, printing one line each.
-/// false = a login could not be forgotten here (said on `err`); the others were still ended.
+/// the account's line. with a platform line below it the account is named too, in the platform line's
+/// own format, so two bare "logged out" lines are never left to guess at.
+fn account_line(revoked: bool, with_others: bool) -> String {
+    match (revoked, with_others) {
+        (true, true) => trf("cli.platform_logged_out", &[("platform", "heatsync")]),
+        (true, false) => tr("cli.logged_out_ok").to_string(),
+        // this one already says heatsync
+        (false, _) => tr("cli.logged_out_local").to_string(),
+    }
+}
+
+/// say how the account (already ended by the caller: `Some(true)` = at the server too) and every platform
+/// login ended, one line each. false = a login could not be forgotten here (said on `err`); the others
+/// were still ended.
 fn end_all(
     net: &dyn grant::Net,
     store: Option<&dyn Store>,
-    account: Option<String>,
+    account: Option<bool>,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> bool {
-    let (mut any, mut clean) = (false, true);
-    if let Some(line) = account {
-        let _ = writeln!(out, "{line}");
-        any = true;
-    }
+    let (mut lines, mut clean) = (Vec::new(), true);
     for p in LOGINS {
         let Some(store) = store else { break };
         match platlogin::end_login(net, store, p) {
-            Ok(Some(line)) => {
-                let _ = writeln!(out, "{line}");
-                any = true;
-            }
+            Ok(Some(line)) => lines.push(line),
             Ok(None) => {}
             Err(_) => {
                 let _ = writeln!(err, "{}", tr("cli.delete_failed"));
@@ -58,7 +63,13 @@ fn end_all(
             }
         }
     }
-    if !any && clean {
+    if let Some(revoked) = account {
+        let _ = writeln!(out, "{}", account_line(revoked, !lines.is_empty()));
+    }
+    for line in &lines {
+        let _ = writeln!(out, "{line}");
+    }
+    if account.is_none() && lines.is_empty() && clean {
         let _ = writeln!(out, "{}", tr("cli.not_logged_in"));
     }
     clean
@@ -89,16 +100,10 @@ mod tests {
     fn run_all(
         net: &grant::tests::FakeNet,
         st: &FileStore,
-        account: Option<&str>,
+        account: Option<bool>,
     ) -> (bool, String, String) {
         let (mut out, mut err) = (vec![], vec![]);
-        let clean = end_all(
-            net,
-            Some(st),
-            account.map(str::to_string),
-            &mut out,
-            &mut err,
-        );
+        let clean = end_all(net, Some(st), account, &mut out, &mut err);
         (
             clean,
             String::from_utf8(out).unwrap(),
@@ -145,13 +150,26 @@ mod tests {
         let (st, dir) = store("both");
         st.save(Platform::Twitch, &held(None)).unwrap();
         let net = grant::tests::FakeNet::default();
-        let (clean, out, _) = run_all(&net, &st, Some("logged out ✓"));
+        let (clean, out, _) = run_all(&net, &st, Some(true));
         assert!(clean);
         let lines: Vec<&str> = out.lines().collect();
-        assert_eq!(lines.len(), 2, "{out}");
-        assert_eq!(lines[0], "logged out ✓");
-        assert!(lines[1].contains("twitch"), "{out}");
+        assert_eq!(lines, ["logged out ✓ — heatsync", "logged out ✓ — twitch"]);
         assert!(st.load(Platform::Twitch).is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_account_alone_keeps_its_plain_line_and_a_local_only_one_already_names_heatsync() {
+        let (st, dir) = store("acct");
+        let net = grant::tests::FakeNet::default();
+        let (_, out, _) = run_all(&net, &st, Some(true));
+        assert_eq!(out, "logged out ✓\n");
+        let (_, out, _) = run_all(&net, &st, Some(false));
+        assert_eq!(out, format!("{}\n", tr("cli.logged_out_local")));
+        st.save(Platform::Kick, &held(None)).unwrap();
+        let (_, out, _) = run_all(&net, &st, Some(false));
+        assert_eq!(out.lines().next().unwrap(), tr("cli.logged_out_local"));
+        assert_eq!(out.lines().count(), 2, "{out}");
         let _ = std::fs::remove_dir_all(dir);
     }
 
