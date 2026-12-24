@@ -294,11 +294,10 @@ pub fn logout(p: Platform) -> std::io::Result<()> {
         );
         return Ok(());
     };
-    let ended = end_at_platform(&grant::Live, p, &held);
-    if store.forget(p).is_err() {
+    let Ok(ended) = end_and_forget(&grant::Live, &store, p, &held) else {
         eprintln!("{}", tr("cli.delete_failed"));
         std::process::exit(1);
-    }
+    };
     if ended {
         println!("{}", trf("cli.platform_logged_out", &[("platform", plat)]));
     } else {
@@ -311,6 +310,19 @@ pub fn logout(p: Platform) -> std::io::Result<()> {
         );
     }
     Ok(())
+}
+
+/// end the login at the platform, then forget it here whatever came of that: signing out never waits on an
+/// answer. Ok(false) = forgotten here, not known to be ended there.
+fn end_and_forget(
+    net: &dyn grant::Net,
+    store: &dyn Store,
+    p: Platform,
+    held: &grant::Held,
+) -> std::io::Result<bool> {
+    let ended = end_at_platform(net, p, held);
+    store.forget(p)?;
+    Ok(ended)
 }
 
 /// where a person ends a login by hand when the platform could not be reached.
@@ -407,24 +419,21 @@ mod tests {
             assert!(!line.contains('✓'));
         }
         let net = grant::tests::FakeNet::default();
-        net.kick_revokes.lock().unwrap().extend([true, true]);
+        net.kick_revokes.lock().unwrap().push(true);
         assert!(matches!(
             ask(&net, Platform::Kick, "n\n", &mut vec![]),
             Verdict::NotYou(_)
         ));
         assert_eq!(
             *net.calls.lock().unwrap(),
-            vec![
-                "revoke_kick refresh_token R1",
-                "revoke_kick access_token A1"
-            ]
+            vec!["revoke_kick refresh_token R1"]
         );
     }
 
     #[test]
     fn a_no_the_platform_did_not_take_says_where_to_end_it_by_hand() {
         let net = grant::tests::FakeNet::default();
-        net.kick_revokes.lock().unwrap().extend([false, false]);
+        net.kick_revokes.lock().unwrap().push(false);
         let Verdict::NotYou(line) = ask(&net, Platform::Kick, "n\n", &mut vec![]) else {
             panic!("a no")
         };
@@ -496,17 +505,14 @@ mod tests {
     #[test]
     fn logging_out_of_kick_ends_the_login_at_kick_and_says_so_only_when_kick_took_it() {
         let net = grant::tests::FakeNet::default();
-        net.kick_revokes.lock().unwrap().extend([true, true]);
+        net.kick_revokes.lock().unwrap().push(true);
         assert!(end_at_platform(&net, Platform::Kick, &held(Some("R1"), "")));
         assert_eq!(
             *net.calls.lock().unwrap(),
-            vec![
-                "revoke_kick refresh_token R1",
-                "revoke_kick access_token A1"
-            ]
+            vec!["revoke_kick refresh_token R1"]
         );
         // kick could not be reached: not "logged out", the local-only line instead
-        net.kick_revokes.lock().unwrap().extend([false, false]);
+        net.kick_revokes.lock().unwrap().push(false);
         assert!(!end_at_platform(
             &net,
             Platform::Kick,
@@ -521,6 +527,21 @@ mod tests {
         );
         assert!(line.contains("kick") && line.contains("kick.com"), "{line}");
         assert!(!line.contains('✓') && !line.contains('{'), "{line}");
+    }
+
+    #[test]
+    fn a_logout_heatsync_could_not_carry_out_still_forgets_the_login_here() {
+        let dir = std::env::temp_dir().join(format!("hs-kick-out-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = FileStore(dir.join("token"));
+        store.save(Platform::Kick, &held(Some("R1"), "")).unwrap();
+        let net = grant::tests::FakeNet::default();
+        net.kick_revokes.lock().unwrap().push(false);
+        let held = store.load(Platform::Kick).unwrap();
+        let ended = end_and_forget(&net, &store, Platform::Kick, &held).unwrap();
+        assert!(!ended);
+        assert!(store.load(Platform::Kick).is_none());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -29,7 +29,6 @@ const MIN_WAIT: Duration = Duration::from_secs(60);
 
 const TWITCH_VALIDATE: &str = "https://id.twitch.tv/oauth2/validate";
 const TWITCH_REVOKE: &str = "https://id.twitch.tv/oauth2/revoke";
-const KICK_REVOKE: &str = "https://id.kick.com/oauth/revoke";
 
 // ---- what is held ---------------------------------------------------------
 
@@ -387,11 +386,12 @@ pub trait Net: Send + Sync {
     fn refresh(&self, p: Platform, base: &str, refresh_token: &str) -> Refreshed;
     fn validate(&self, token: &str) -> Check;
     fn revoke(&self, client_id: &str, token: &str) -> bool;
-    /// end one kick token at kick (`hint` is `access_token` or `refresh_token`). true = kick took it.
-    fn revoke_kick(&self, token: &str, hint: &str) -> bool;
+    /// end a kick login through `base` (`hint` says which token `token` is: `access_token` or
+    /// `refresh_token`; either one ends both). true = kick took it.
+    fn revoke_kick(&self, base: &str, token: &str, hint: &str) -> bool;
 }
 
-/// the real calls: the renewal goes to heatsync.org, the check and the revoke to twitch.
+/// the real calls: the renewal and kick's revoke go to heatsync.org, the check and the revoke to twitch.
 pub struct Live;
 
 pub(crate) fn agent() -> ureq::Agent {
@@ -466,28 +466,30 @@ impl Net for Live {
             .is_ok_and(|r| r.status().as_u16() == 200)
     }
 
-    /// kick's own revoke takes the token and what kind it is as query params; the same two ride in the
-    /// body too, which is how the standard (and the site's own call) sends them. kick answers 200 for any
-    /// token it is asked to forget, so only a 200 is a success.
-    fn revoke_kick(&self, token: &str, hint: &str) -> bool {
-        agent()
-            .post(KICK_REVOKE)
-            .query("token", token)
-            .query("token_hint_type", hint)
-            .send_form([("token", token), ("token_hint_type", hint)])
-            .is_ok_and(|r| r.status().as_u16() == 200)
+    fn revoke_kick(&self, base: &str, token: &str, hint: &str) -> bool {
+        hsauth::clean_base(base)
+            .is_ok_and(|base| ask_revoke_kick(&hsauth::UreqTransport, &base, token, hint))
     }
 }
 
-/// end a kick login at kick: the refresh token first (it can mint more), then the access token. true only
-/// when kick took every token this login holds.
+/// `POST /api/cli/platform/revoke`: kick only takes a revoke that carries the app's secret, which heatsync holds
+/// and this program does not. one try. anything but a clear yes is a no.
+fn ask_revoke_kick(t: &dyn Transport, base: &str, token: &str, hint: &str) -> bool {
+    let body = json!({ "platform": "kick", "token": token, "token_type_hint": hint });
+    let url = format!("{base}/api/cli/platform/revoke");
+    matches!(
+        t.call("POST", &url, None, Some(&body)),
+        Ok((200, v)) if v.get("revoked").and_then(Value::as_bool) == Some(true)
+    )
+}
+
+/// end a kick login: by its refresh token when it has one, else by the access token. either ends both.
 pub fn revoke_kick(net: &dyn Net, h: &Held) -> bool {
-    let refresh = h
-        .refresh
-        .as_deref()
-        .is_none_or(|r| net.revoke_kick(r, "refresh_token"));
-    let access = net.revoke_kick(&h.access, "access_token");
-    refresh && access
+    let (token, hint) = match h.refresh.as_deref() {
+        Some(r) => (r, "refresh_token"),
+        None => (h.access.as_str(), "access_token"),
+    };
+    net.revoke_kick(h.origin(), token, hint)
 }
 
 /// end a twitch login at twitch. twitch's own page for revoking says only "an access token", and says
@@ -896,7 +898,7 @@ pub(crate) mod tests {
                 .push(format!("revoke {client_id} {token}"));
             self.revokes.lock().unwrap().remove(0)
         }
-        fn revoke_kick(&self, token: &str, hint: &str) -> bool {
+        fn revoke_kick(&self, _: &str, token: &str, hint: &str) -> bool {
             self.calls
                 .lock()
                 .unwrap()
@@ -1612,27 +1614,50 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_kick_login_is_ended_at_kick_both_tokens_refresh_first() {
+    fn a_kick_login_is_ended_by_its_refresh_token_or_the_only_token_it_has() {
         let net = FakeNet::default();
-        net.kick_revokes.lock().unwrap().extend([true, true]);
+        net.kick_revokes.lock().unwrap().extend([true, false, true]);
         assert!(revoke_kick(&net, &held(END)));
+        assert!(!revoke_kick(&net, &held(END)));
+        assert!(revoke_kick(&net, &plain("amy", "A1")));
         assert_eq!(
             *net.calls.lock().unwrap(),
             vec![
                 "revoke_kick refresh_token R1",
+                "revoke_kick refresh_token R1",
                 "revoke_kick access_token A1"
             ]
         );
-        // either one that kick does not take is a failure, and the other is still tried
-        net.kick_revokes.lock().unwrap().extend([false, true]);
-        assert!(!revoke_kick(&net, &held(END)));
-        net.kick_revokes.lock().unwrap().extend([true, false]);
-        assert!(!revoke_kick(&net, &held(END)));
-        assert_eq!(net.calls.lock().unwrap().len(), 6, "both tried every time");
-        // a login with no refresh token has only the one to end
-        net.kick_revokes.lock().unwrap().push(true);
-        assert!(revoke_kick(&net, &plain("amy", "A1")));
-        assert_eq!(net.calls.lock().unwrap().len(), 7);
+    }
+
+    // kick's own revoke wants the app's secret, so the ask goes to heatsync and never to id.kick.com
+    #[test]
+    fn the_kick_revoke_is_asked_of_heatsync_once_and_only_a_clear_yes_counts() {
+        let f = hsauth::testkit::Fake::new(vec![
+            Ok((200, json!({"revoked": true}))),
+            Ok((200, json!({}))),
+            Ok((404, json!({}))),
+            Ok((429, json!({}))),
+            Ok((502, json!({"error_code": "upstream"}))),
+            Err("timed out".into()),
+        ]);
+        let go = || ask_revoke_kick(&*f, "https://h.test", "RT", "refresh_token");
+        assert!(go());
+        for _ in 0..5 {
+            assert!(!go());
+        }
+        let seen = f.seen.lock().unwrap();
+        assert_eq!(seen.len(), 6, "no second try");
+        for ask in seen.iter() {
+            assert_eq!(ask.0, "POST");
+            assert_eq!(ask.1, "https://h.test/api/cli/platform/revoke");
+            assert_eq!(ask.2, None, "no heatsync login rides along");
+            assert_eq!(
+                ask.3,
+                Some(json!({"platform":"kick","token":"RT","token_type_hint":"refresh_token"}))
+            );
+        }
+        assert!(!include_str!("grant.rs").contains(concat!("id.kick", ".com/oauth")));
     }
 
     #[test]
@@ -1715,7 +1740,7 @@ pub(crate) mod tests {
         fn revoke(&self, _: &str, _: &str) -> bool {
             false
         }
-        fn revoke_kick(&self, _: &str, _: &str) -> bool {
+        fn revoke_kick(&self, _: &str, _: &str, _: &str) -> bool {
             false
         }
     }

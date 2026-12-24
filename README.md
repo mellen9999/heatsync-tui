@@ -254,7 +254,7 @@ two logins. have one, both or neither. neither = read-only.
 - it is twitch's or kick's own login, not a heatsync account. the platform names heatsync as the app asking: that is this program
 - the login stays on this machine (`~/.config/heatsync/token`, mode 0600)
 - your lines go straight from here to the platform
-- heatsync.org only helps you sign in and renews the login. when you send it also gets your emote picks, so other heatsync apps draw them on your line and your name wears the heatsync mark (heatsync keeps your id and name for that, 30 days past your last line)
+- heatsync.org only helps you sign in, renews the login and ends a kick one. when you send it also gets your emote picks, so other heatsync apps draw them on your line and your name wears the heatsync mark (heatsync keeps your id and name for that, 30 days past your last line)
 - `share_emotes=off` (press `s` in the app, or write it in the config file) stops that: nothing is asked and your line leaves exactly as you typed it
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 - `heatsync-tui login twitch mod` (or `kick mod`) adds the mod permission: bans, timeouts, unbans, deletes and `/nuke` then go straight from here to the platform. the first mod action says so when it is missing
