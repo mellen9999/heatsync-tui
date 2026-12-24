@@ -305,6 +305,9 @@ impl Transport for Device {
 
 /// a panel url's route and query.
 fn split(url: &str) -> Option<(&str, &str)> {
+    if url.ends_with("/twitch/raid") {
+        return Some(("raid", ""));
+    }
     let at = url.find(PATH)? + PATH.len();
     let rest = &url[at..];
     Some(rest.split_once('?').unwrap_or((rest, "")))
