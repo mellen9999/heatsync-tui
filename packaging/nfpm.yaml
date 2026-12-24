@@ -12,7 +12,7 @@ vendor: heatsync
 homepage: https://heatsync.org
 license: MIT
 description: |-
-  live multichat in the terminal — twitch, kick + youtube (read-only), real emotes, vim keys
+  live multichat in the terminal — twitch, kick + youtube, real emotes, vim keys
   it follows your terminal's colour scheme. there is no package repository: to update, install the newest
   package file from https://github.com/mellen9999/heatsync-tui/releases/latest, or run heatsync-tui update
 
