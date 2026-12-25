@@ -122,6 +122,8 @@ mod livecat;
 mod livegif;
 mod livepick;
 mod livetabs;
+#[cfg(test)]
+mod loadtime_tests;
 mod localfollow;
 mod localhide;
 mod lock;
@@ -1396,7 +1398,7 @@ fn run(
             dirty = true;
         }
         let (loaded, changed) = tabwarm::wake(&mut app);
-        dirty |= changed || tabwarm::draws(&app, loaded);
+        dirty |= tabwarm::redraw(&app, changed, loaded);
         // an animation frame came due and nothing else changed: only the frames that advanced are
         // written (see EmoteStore::animate), no layout and no text. anything new draws in full
         let alone = !dirty

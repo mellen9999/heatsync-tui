@@ -62,6 +62,11 @@ pub(crate) fn draws(app: &App, loaded: bool) -> bool {
     loaded && app.mode == InputMode::Insert
 }
 
+/// does this pass draw: something the box or its walk shows changed, or a picture finished that is drawn at once.
+pub(crate) fn redraw(app: &App, changed: bool, loaded: bool) -> bool {
+    changed || draws(app, loaded)
+}
+
 /// how long the loop may wait for a key: closely while the box is open and a picture, an answer or the rest
 /// in typing is on its way (`sched::HOT`), else as ever.
 pub(crate) fn poll_wait(app: &App) -> Duration {

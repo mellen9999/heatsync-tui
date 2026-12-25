@@ -302,7 +302,12 @@ pub struct EmoteStore {
 }
 
 /// the loader threads, started: jobs go in the one end, built pictures come out of the other.
-fn start_pools(picker: &Picker, ch: u16, wrap: SixelWrap) -> (Sender<Job>, Receiver<Done>) {
+fn start_pools(
+    picker: &Picker,
+    ch: u16,
+    wrap: SixelWrap,
+    loaders: usize,
+) -> (Sender<Job>, Receiver<Done>) {
     let (jobs_tx, jobs_rx) = mpsc::channel::<Job>();
     let (done_tx, done_rx) = mpsc::channel::<Done>();
     // loads run off the render thread in two pools. joining a channel drops ~30 jobs at
@@ -312,13 +317,13 @@ fn start_pools(picker: &Picker, ch: u16, wrap: SixelWrap) -> (Sender<Job>, Recei
     // spins every core on decode, and the big frame buffers live on those few threads only.
     // a fetcher waits while LOADERS downloads already wait for a builder, so bytes never pile up.
     let jobs_rx = Arc::new(Mutex::new(jobs_rx));
-    let (fetched_tx, fetched_rx) = mpsc::sync_channel::<Fetched>(LOADERS);
+    let (fetched_tx, fetched_rx) = mpsc::sync_channel::<Fetched>(loaders);
     let fetched_rx = Arc::new(Mutex::new(fetched_rx));
     let builders = thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(2)
         .clamp(2, 4);
-    for _ in 0..LOADERS {
+    for _ in 0..loaders {
         let (rx, tx) = (Arc::clone(&jobs_rx), fetched_tx.clone());
         thread::spawn(move || fetcher(ch, &rx, &tx));
     }
@@ -403,7 +408,7 @@ impl EmoteStore {
             (true, false) => SixelWrap::Passthrough,
             _ => SixelWrap::Bare,
         };
-        let (jobs_tx, done_rx) = start_pools(&picker, ch, wrap);
+        let (jobs_tx, done_rx) = start_pools(&picker, ch, wrap, LOADERS);
         let outer_ok = Arc::new(AtomicBool::new(true));
         let pane_off = Arc::new(AtomicU32::new(NO_OFFSET));
         let mut watcher = None;
@@ -961,10 +966,15 @@ impl EmoteStore {
     /// a store whose loader threads are real: what it is asked for is fetched (`mockimg::served_late`)
     /// and built, and comes back through `pump`, as in the app.
     pub(crate) fn test_live(cw: u16, ch: u16) -> EmoteStore {
+        EmoteStore::test_live_n(cw, ch, LOADERS)
+    }
+
+    /// the same with `loaders` fetchers, to put the pool's size on the clock.
+    pub(crate) fn test_live_n(cw: u16, ch: u16, loaders: usize) -> EmoteStore {
         let mut s = EmoteStore::test_store(cw, ch);
         #[allow(deprecated)] // the one constructor that never asks stdin
         let p = Picker::from_fontsize((cw, ch));
-        (s.jobs, s.done) = start_pools(&p, ch, SixelWrap::Bare);
+        (s.jobs, s.done) = start_pools(&p, ch, SixelWrap::Bare, loaders);
         s
     }
 
@@ -1995,6 +2005,65 @@ mod tests {
             assert!(matches!(f.proto, Protocol::Halfblocks(_)), "no second copy");
             assert_eq!(frame_bytes(f), k.bytes());
         }
+    }
+
+    /// where a built picture's time goes, off the network: decoding an animated emote (40 frames, 64px), then
+    /// scaling it to the block and encoding every frame as the terminal's own escape (sixel, 10x20 cells),
+    /// and how many bytes that escape is. run: `cargo test --release -p heatsync-tui stage_costs -- --ignored
+    /// --nocapture`
+    #[test]
+    #[ignore]
+    fn stage_costs() {
+        use image::codecs::gif::GifEncoder;
+        use image::{Delay, Frame, Rgba};
+        let mut gif = std::io::Cursor::new(Vec::new());
+        {
+            let mut enc = GifEncoder::new(&mut gif);
+            for i in 0..40u32 {
+                let img = RgbaImage::from_fn(64, 64, |x, y| {
+                    Rgba([
+                        ((x * 4 + i * 6) % 256) as u8,
+                        ((y * 4 + i * 3) % 256) as u8,
+                        ((x * y + i * 11) % 256) as u8,
+                        255,
+                    ])
+                });
+                enc.encode_frame(Frame::from_parts(
+                    img,
+                    0,
+                    0,
+                    Delay::from_numer_denom_ms(40, 1),
+                ))
+                .unwrap();
+            }
+        }
+        let gif = gif.into_inner();
+        #[allow(deprecated)]
+        let mut p = Picker::from_fontsize((10, 20));
+        p.set_protocol_type(ProtocolType::Sixel);
+        let (mut dec, mut enc_ms, mut bytes, mut n) = (Vec::new(), Vec::new(), 0, 0);
+        for _ in 0..9 {
+            let t = Instant::now();
+            let d = crate::emote::decode::decode(&gif).expect("a gif decodes");
+            dec.push(t.elapsed().as_secs_f64() * 1e3);
+            let frames: Vec<(RgbaImage, u32)> =
+                d.frames.into_iter().map(|f| (f.img, f.delay_ms)).collect();
+            let t = Instant::now();
+            let built = encode(&p, frames, EMOTE_H, true, SixelWrap::Bare).expect("it encodes");
+            enc_ms.push(t.elapsed().as_secs_f64() * 1e3);
+            bytes = built.frames.iter().map(frame_bytes).sum::<usize>();
+            n = built.frames.len();
+        }
+        let med = |v: &mut Vec<f64>| {
+            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            v[v.len() / 2]
+        };
+        println!(
+            "an animated emote ({n} frames, {} gif bytes): decode {:.1}ms, scale + sixel-encode {:.1}ms, {bytes} bytes of escape to send to the terminal",
+            gif.len(),
+            med(&mut dec),
+            med(&mut enc_ms)
+        );
     }
 
     #[test]
