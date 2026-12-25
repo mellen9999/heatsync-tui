@@ -20,7 +20,6 @@ use heatsync_core::emote::{stack_ranges, EmoteSet};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::text::Span;
-use unicode_width::UnicodeWidthStr;
 
 /// one cell a picture stands on in the row's text while the row is cut to the screen: private-use, one column.
 const HELD: char = '\u{e000}';
@@ -210,12 +209,6 @@ pub(crate) fn place(
         })
         .collect();
     (spans, places, lit)
-}
-
-/// cells of the row's spans (what `place` counts)
-#[allow(dead_code)]
-pub(crate) fn width(spans: &[Span]) -> usize {
-    spans.iter().map(|s| s.content.width()).sum()
 }
 
 /// the word the cursor is on (the one it is in or just after, as the box edits it): None between words.
