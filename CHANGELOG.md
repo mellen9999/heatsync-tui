@@ -2,6 +2,24 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.22 - 2026-12-25
+
+### chat
+
+- an active heatsync plus member wears heatsync's badge in place of the flame, its colour stepping with how long they have been subbed
+- `/vod` replays a twitch vod's chat in a tab, in time
+- × closes the prediction row: a click on it or `X` hides that prediction
+- an emote's source word names what the picture really is: heatsync only when heatsync hosts it, none when nothing says
+
+### settings
+
+- fewer rows that say more: one clock row (off, 24h, 24h+seconds, 12h, 12h+seconds), one `event_yt` row for the five youtube paid events, `community_mutes` takes its threshold (off, 10 to 250) and `emote_search` takes `search_while_typing` (off, tab, typing)
+- the color row goes: `--color` and `NO_COLOR` cover it. saved settings still load, and `/set` still takes the old names
+
+### fixed
+
+- `logout` with no platform word logs out of everything on this machine, one line per login ended
+
 ## 0.20.21 - 2026-12-24
 
 ### feed
