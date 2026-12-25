@@ -257,7 +257,7 @@ pub(crate) fn source_label(app: &App) -> Option<String> {
         return None;
     }
     let word = cursor_word(app)?;
-    let set = app.set_here();
+    let set = app.line_set();
     let named = |w: &str| {
         set.get(w)
             .cloned()

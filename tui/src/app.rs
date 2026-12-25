@@ -351,6 +351,16 @@ impl App {
         self.emotes.get(self.focus).map_or(&NONE, |s| &**s)
     }
 
+    /// the emotes the box's line is read against: the focused tab's, and for a `/w`, `/dm` or `/r` line (it goes
+    /// to a person, not a room) the pooled globals alone, with yours on top, which is what the sent whisper draws.
+    pub(crate) fn line_set(&self) -> &heatsync_core::emote::EmoteSet {
+        if heatsync_core::slash::is_person_line(&self.line.text()) {
+            &self.globals
+        } else {
+            self.set_here()
+        }
+    }
+
     /// your own heatsync emotes as the typing and tab offers read them: none with `suggest_heatsync_emotes` off.
     pub(crate) fn offered(&self) -> &[heatsync_core::emote::Emote] {
         if self.suggest_mine {

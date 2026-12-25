@@ -221,7 +221,9 @@ pub fn whole(answer: &Value, q: &str) -> bool {
 /// a pick belongs to its draft: it is parked with it, it leaves with the line, and it is over when its
 /// word has left the box (typing the name again is a hand-typed word).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Picks(Vec<Emote>);
+/// the second list holds, for a pick that is the season's own picture of its name, the plain copy it stood beside
+/// in the offer (a search answer): what a send saves in its place. none = nothing is saved for it.
+pub struct Picks(Vec<Emote>, Vec<Emote>);
 
 impl Picks {
     pub fn is_empty(&self) -> bool {
@@ -237,6 +239,7 @@ impl Picks {
     pub fn put(&mut self, e: Emote) -> Option<Emote> {
         let e = e.into_pick();
         let was = self.take(&e.name);
+        self.1.retain(|p| p.name != e.name);
         self.0.push(e);
         if self.0.len() > PICKS_MAX {
             self.0.remove(0);
@@ -244,9 +247,25 @@ impl Picks {
         was
     }
 
+    /// the plain copy the season pick of `name` stood beside (call right after the pick is put); `None` clears it.
+    pub fn set_plain(&mut self, name: &str, plain: Option<Emote>) {
+        self.1.retain(|p| p.name != name);
+        if let Some(p) =
+            plain.filter(|p| p.name == name && p.season.is_none() && self.get(name).is_some())
+        {
+            self.1.push(p);
+        }
+    }
+
+    /// the plain copy the season pick of `name` stood beside.
+    pub fn plain(&self, name: &str) -> Option<&Emote> {
+        self.1.iter().find(|p| p.name == name)
+    }
+
     /// `name` means what it did before a step: `was`, or a hand-typed word again.
     pub fn restore(&mut self, name: &str, was: Option<Emote>) {
         self.take(name);
+        self.1.retain(|p| p.name != name);
         self.0.extend(was);
     }
 
@@ -273,6 +292,7 @@ impl Picks {
                 .filter_map(|w| self.of_word(w).map(|e| e.name.clone()))
                 .collect();
             self.0.retain(|e| kept.contains(&e.name));
+            self.1.retain(|p| kept.contains(&p.name));
         }
     }
 

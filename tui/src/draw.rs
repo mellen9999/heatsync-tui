@@ -105,17 +105,17 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     ])
     .areas(f.area());
     if let Some(p) = &app.tab_pick {
-        let marker = app.set_here().marker(&app.inventory);
+        let marker = app.line_set().marker(&app.inventory);
         draw_pick(
             f,
             list,
             p,
-            app.set_here(),
+            app.line_set(),
             mode,
             &mut budget,
             &Said {
                 mark: &marker,
-                source: &|e| Some(app.set_here().source_of(e, &app.inventory)),
+                source: &|e| Some(app.line_set().source_of(e, &app.inventory)),
             },
         );
     }

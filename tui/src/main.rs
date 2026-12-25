@@ -182,6 +182,8 @@ mod saver;
 mod sched;
 mod scroll;
 mod searchkeys;
+#[cfg(test)]
+mod season_save_tests;
 mod seasonask;
 mod sendchips;
 mod sendfan;

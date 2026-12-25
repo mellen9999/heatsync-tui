@@ -785,3 +785,23 @@ fn the_finds_that_load_are_for_the_word_as_it_is_when_the_answer_lands() {
         .collect();
     assert_eq!(loaded, ["zzplsB", "zzplsC"], "only what holds `zzpls`");
 }
+
+/// stepping onto the season's picture of a name files the plain search answer it stands beside with the pick: what a
+/// send saves in its place. stepping on to another copy (or the plain one itself) leaves none
+#[test]
+fn a_season_pick_carries_the_plain_find_it_stood_beside() {
+    use heatsync_core::seasons::Season;
+    let (mut a, _t) = app();
+    let find = finds("oh", &[("oh", 5)]).remove(0);
+    crate::found::test_walk(&mut a, "oh", vec![find.clone()]);
+    let mut santa = em("oh");
+    santa.season = Some(Season::Christmas);
+    crate::found::stepped(&mut a, "oh", Some(santa));
+    assert_eq!(
+        a.picks.plain("oh").map(|p| p.url.clone()),
+        Some(find.url.clone())
+    );
+    crate::found::stepped(&mut a, "oh", None);
+    assert_eq!(a.picks.get("oh").map(|p| p.url.clone()), Some(find.url));
+    assert!(a.picks.plain("oh").is_none());
+}

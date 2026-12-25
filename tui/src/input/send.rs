@@ -582,7 +582,8 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     }
     if went > 0 {
         // the line left with its picks: with a heatsync login the ones not yours yet join your emotes
-        let picked = std::mem::take(&mut app.picks).sent(&typed);
+        let picks = std::mem::take(&mut app.picks);
+        let picked = crate::found::saves(app, &picks, &typed);
         crate::found::keep_picks(app, &picked);
         crate::found::end_walk(app);
         app.line.accept();

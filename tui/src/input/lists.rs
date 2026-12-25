@@ -235,7 +235,7 @@ pub(super) fn open_tab_list(app: &mut App) -> bool {
     // the pins lead their tier, as on the site (and as the picker lists them)
     let pins = app.shelf.favorites();
     app.tab_pick = crate::tablist::Pick::open(&text, app.line.cursor(), app.focus, |typed, ask| {
-        app.set_here().offer_pinned(
+        app.line_set().offer_pinned(
             typed,
             Some((&app.usage, now)),
             app.offered(),
@@ -359,7 +359,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
                 app.focus,
                 order,
                 |typed, ask| {
-                    app.set_here().offer_pinned(
+                    app.line_set().offer_pinned(
                         typed,
                         Some((&app.usage, now)),
                         app.offered(),
@@ -385,7 +385,7 @@ pub(super) fn follow_cmd_list(app: &mut App, before: String) {
 /// ask the image loader for the pictures a fresh emote list wears (the `:` list and the tab list) (a picture in a row is one badge-sized image).
 pub(super) fn request_list_pics(app: &mut App, p: &crate::tablist::Pick) {
     for (i, name) in p.pic_names().iter().enumerate() {
-        let Some(e) = p.alt_at(i).or_else(|| app.set_here().get(name)) else {
+        let Some(e) = p.alt_at(i).or_else(|| app.line_set().get(name)) else {
             continue;
         };
         let key = crate::emote::render::badge_key(&e.url);
@@ -420,7 +420,7 @@ pub(crate) fn local_walk(app: &App) -> Option<Completion> {
         &text,
         app.line.cursor(),
         |typed, ask| {
-            app.set_here().offer_pinned(
+            app.line_set().offer_pinned(
                 typed,
                 Some((&app.usage, now)),
                 app.offered(),

@@ -524,6 +524,21 @@ pub fn me_body(text: &str) -> Option<&str> {
 
 /// parse one composer line. anything that isn't ours comes back as `Send`, so
 /// platform commands are never swallowed.
+/// a line that goes to a person, not a room: `/w` (and `/whisper`), `/dm` and `/r`. no room's emotes are read
+/// for it: what the sent whisper draws is yours and the globals, so tab offers that. a `//w` is a line of text.
+pub fn is_person_line(input: &str) -> bool {
+    let Some(body) = input.trim_start().strip_prefix('/') else {
+        return false;
+    };
+    let verb = body
+        .split(char::is_whitespace)
+        .next()
+        .unwrap_or_default()
+        .to_lowercase();
+    verb.starts_with(|c: char| c.is_ascii_alphabetic())
+        && crate::cmds::find(&verb).is_some_and(|c| matches!(c.name, "w" | "dm" | "r"))
+}
+
 pub fn parse(input: &str) -> Cmd {
     let line = input.trim();
     // `//x` escapes: sends a literal `/x`, the only way to start a message with
@@ -1494,6 +1509,36 @@ mod tests {
             Cmd::Layout("https://heatsync.org/m/t:a".into())
         );
         assert!(matches!(parse("/layout"), Cmd::Usage(_)));
+    }
+
+    #[test]
+    fn a_line_to_a_person_is_w_dm_and_r_and_nothing_else() {
+        for yes in [
+            "/w bob hi",
+            "/W bob hi",
+            "/whisper bob hi",
+            "/dm bob hi",
+            "/r hi",
+            "  /r hi",
+            "/w",
+            "/w bob ",
+        ] {
+            assert!(is_person_line(yes), "{yes}");
+        }
+        for no in [
+            "hi",
+            "",
+            "/",
+            "/me hi",
+            "/shrug",
+            "//w bob hi",
+            "/r/commandline",
+            "w bob",
+            "/ w bob",
+            "/follow bob",
+        ] {
+            assert!(!is_person_line(no), "{no}");
+        }
     }
 
     #[test]

@@ -62,6 +62,16 @@ struct Walk {
     offered: Vec<Emote>,
 }
 
+/// a test's open walk: the word it is for and the finds it offers
+#[cfg(test)]
+pub(crate) fn test_walk(app: &mut App, word: &str, offered: Vec<Emote>) {
+    app.found.walk = Some(Walk {
+        q: word.into(),
+        typed: word.into(),
+        offered,
+    });
+}
+
 /// a tab that found nothing here and waits for its answer: the line, cursor and tab it was pressed on.
 struct Wait {
     q: String,
@@ -439,9 +449,10 @@ pub(crate) fn begin(app: &mut App) -> Option<Ask> {
 /// the finds the search adds for `typed` in the focused tab, in the law's order: never a name that
 /// already means an emote here, never a blocked picture.
 fn adds(app: &App, typed: &str, hits: &[Emote]) -> Vec<Emote> {
-    let Some(set) = app.emotes.get(app.focus) else {
+    if app.emotes.get(app.focus).is_none() {
         return Vec::new();
-    };
+    }
+    let set = app.line_set();
     set.found(typed, &app.inventory, app.season(), hits)
         .into_iter()
         .filter_map(|n| hits.iter().find(|h| h.name == n).cloned())
@@ -455,11 +466,7 @@ fn pick_base(app: &mut App, ask: &Ask) {
     let Some(base) = ask.typed.strip_suffix('0').filter(|b| b.len() >= 2) else {
         return;
     };
-    if app
-        .emotes
-        .get(app.focus)
-        .is_none_or(|set| set.get(&ask.typed).is_some())
-    {
+    if app.emotes.get(app.focus).is_none() || app.line_set().get(&ask.typed).is_some() {
         return;
     }
     if let Some(e) = adds(app, base, &ask.hits)
@@ -521,7 +528,19 @@ pub(crate) fn stepped(app: &mut App, name: &str, alt: Option<Emote>) {
             .cloned()
     });
     if let Some(e) = hit {
+        // the season's own picture of a name stands beside the plain copy a search answered with: the one a send saves
+        let plain = e
+            .season
+            .and(app.found.walk.as_ref())
+            .and_then(|w| {
+                w.offered
+                    .iter()
+                    .find(|o| o.name == e.name && o.season.is_none())
+            })
+            .cloned();
+        let name_of = e.name.clone();
         app.found.passed = Some((name.to_string(), app.picks.put(e)));
+        app.picks.set_plain(&name_of, plain);
     }
 }
 
@@ -661,6 +680,26 @@ fn join(app: &mut App) {
     if let Some(w) = &mut app.found.walk {
         w.offered.extend(new);
     }
+}
+
+/// what a sent line's picks ask to be saved. the season's own picture of a name (holiday emotes first) is this
+/// line's pick and nothing more: it ships with the line and is never saved, swapped in or added, whatever the
+/// setting says by now. the plain copy it stood beside (a search answer) is saved in its place, as an add only: never
+/// over a name you own or the room answers. a plain catalog pick is saved as it stands. no plain known = nothing.
+pub(crate) fn saves(app: &App, picks: &heatsync_core::catalog::Picks, typed: &str) -> Vec<Emote> {
+    picks
+        .sent(typed)
+        .into_iter()
+        .filter_map(|e| {
+            if e.season.is_none() {
+                return Some(e);
+            }
+            let p = picks.plain(&e.name)?.clone();
+            let held = app.inventory.iter().any(|i| i.name == p.name)
+                || app.set_here().get(&p.name).is_some();
+            (!held).then_some(p)
+        })
+        .collect()
 }
 
 /// a sent line's picks that are not yours yet join your emotes, as the site and the desktop app do. with a
