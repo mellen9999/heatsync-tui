@@ -293,10 +293,41 @@ pub struct EmoteStore {
     frame_mark: Cell<u64>,
     live_frames: usize,
     live_bytes: usize,
+    /// loads asked of the pools and not answered yet: the loop looks closer while a picture is on its way
+    inflight: usize,
     /// sixel placements queued by this draw (see blit.rs).
     blit: RefCell<Blitter>,
     /// kitty uploads this draw needs the terminal to have before the frame's cells arrive.
     uploads: RefCell<Vec<String>>,
+}
+
+/// the loader threads, started: jobs go in the one end, built pictures come out of the other.
+fn start_pools(picker: &Picker, ch: u16, wrap: SixelWrap) -> (Sender<Job>, Receiver<Done>) {
+    let (jobs_tx, jobs_rx) = mpsc::channel::<Job>();
+    let (done_tx, done_rx) = mpsc::channel::<Done>();
+    // loads run off the render thread in two pools. joining a channel drops ~30 jobs at
+    // once, each mostly a wait on a cdn (7tv's is ~180ms a round trip from the us west
+    // coast, a long animation seconds): LOADERS fetchers download side by side. what they
+    // bring is decoded, scaled and encoded by a few builders, so a passive-cooled box never
+    // spins every core on decode, and the big frame buffers live on those few threads only.
+    // a fetcher waits while LOADERS downloads already wait for a builder, so bytes never pile up.
+    let jobs_rx = Arc::new(Mutex::new(jobs_rx));
+    let (fetched_tx, fetched_rx) = mpsc::sync_channel::<Fetched>(LOADERS);
+    let fetched_rx = Arc::new(Mutex::new(fetched_rx));
+    let builders = thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .clamp(2, 4);
+    for _ in 0..LOADERS {
+        let (rx, tx) = (Arc::clone(&jobs_rx), fetched_tx.clone());
+        thread::spawn(move || fetcher(ch, &rx, &tx));
+    }
+    for _ in 0..builders {
+        let (rx, tx) = (Arc::clone(&fetched_rx), done_tx.clone());
+        let p = picker.clone();
+        thread::spawn(move || builder(&p, &rx, &tx, wrap));
+    }
+    (jobs_tx, done_rx)
 }
 
 impl EmoteStore {
@@ -359,21 +390,6 @@ impl EmoteStore {
         let square_w = width_cells(1.0, cw, ch);
         let big_square_w = width_cells_in(1.0, cw, ch, BIG_H);
         let badge_w = width_cells_in(1.0, cw, ch, BADGE_H);
-        let (jobs_tx, jobs_rx) = mpsc::channel::<Job>();
-        let (done_tx, done_rx) = mpsc::channel::<Done>();
-        // loads run off the render thread in two pools. joining a channel drops ~30 jobs at
-        // once, each mostly a wait on a cdn (7tv's is ~180ms a round trip from the us west
-        // coast, a long animation seconds): LOADERS fetchers download side by side. what they
-        // bring is decoded, scaled and encoded by a few builders, so a passive-cooled box never
-        // spins every core on decode, and the big frame buffers live on those few threads only.
-        // a fetcher waits while LOADERS downloads already wait for a builder, so bytes never pile up.
-        let jobs_rx = Arc::new(Mutex::new(jobs_rx));
-        let (fetched_tx, fetched_rx) = mpsc::sync_channel::<Fetched>(LOADERS);
-        let fetched_rx = Arc::new(Mutex::new(fetched_rx));
-        let builders = thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(2)
-            .clamp(2, 4);
         let tmux = std::env::var_os("TMUX").is_some();
         // sixel through tmux needs its passthrough wrapper re-escaped before it
         // is a legal escape sequence at all — see fix_tmux_passthrough.
@@ -387,15 +403,7 @@ impl EmoteStore {
             (true, false) => SixelWrap::Passthrough,
             _ => SixelWrap::Bare,
         };
-        for _ in 0..LOADERS {
-            let (rx, tx) = (Arc::clone(&jobs_rx), fetched_tx.clone());
-            thread::spawn(move || fetcher(ch, &rx, &tx));
-        }
-        for _ in 0..builders {
-            let (rx, tx) = (Arc::clone(&fetched_rx), done_tx.clone());
-            let p = picker.clone();
-            thread::spawn(move || builder(&p, &rx, &tx, wrap));
-        }
+        let (jobs_tx, done_rx) = start_pools(&picker, ch, wrap);
         let outer_ok = Arc::new(AtomicBool::new(true));
         let pane_off = Arc::new(AtomicU32::new(NO_OFFSET));
         let mut watcher = None;
@@ -442,6 +450,7 @@ impl EmoteStore {
             frame_mark: Cell::new(0),
             live_frames: 0,
             live_bytes: 0,
+            inflight: 0,
             blit: RefCell::new(Blitter::default()),
             uploads: RefCell::new(Vec::new()),
         })
@@ -529,7 +538,14 @@ impl EmoteStore {
                 key.to_string(),
                 Entry::Failed(super::retry::Failed::for_good(now)),
             );
+        } else {
+            self.inflight += 1;
         }
+    }
+
+    /// is a picture on its way (asked of the loaders, not answered)?
+    pub fn loading(&self) -> bool {
+        self.inflight > 0
     }
 
     /// drain finished loads into the cache. called on the data tick. returns true
@@ -540,6 +556,7 @@ impl EmoteStore {
         let stamp = self.lru.get();
         let now = Instant::now();
         while let Ok(d) = self.done.try_recv() {
+            self.inflight = self.inflight.saturating_sub(1);
             let fails = match self.cache.get(&d.key) {
                 Some(Entry::Loading { fails }) => *fails,
                 _ => 0,
@@ -935,9 +952,20 @@ impl EmoteStore {
             frame_mark: Cell::new(0),
             live_frames: 0,
             live_bytes: 0,
+            inflight: 0,
             blit: RefCell::new(Blitter::default()),
             uploads: RefCell::new(Vec::new()),
         }
+    }
+
+    /// a store whose loader threads are real: what it is asked for is fetched (`mockimg::served_late`)
+    /// and built, and comes back through `pump`, as in the app.
+    pub(crate) fn test_live(cw: u16, ch: u16) -> EmoteStore {
+        let mut s = EmoteStore::test_store(cw, ch);
+        #[allow(deprecated)] // the one constructor that never asks stdin
+        let p = Picker::from_fontsize((cw, ch));
+        (s.jobs, s.done) = start_pools(&p, ch, SixelWrap::Bare);
+        s
     }
 
     /// the same store, on the sixel tier.

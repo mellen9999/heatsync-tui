@@ -276,6 +276,30 @@ impl Found {
             .expect("the app holds its end");
     }
 
+    /// a slow server, for the clock tests: each word asked is answered `late` after it was asked, by `rows`
+    /// (the finds for it, and whether that is the whole answer). its one thread answers them in turn, as the
+    /// real one does.
+    #[cfg(test)]
+    pub(crate) fn serve_late(&mut self, late: Duration, rows: fn(&str) -> (Vec<Emote>, bool)) {
+        let (ask, asks) = mpsc::channel::<String>();
+        let (tell, answers) = mpsc::channel();
+        std::thread::spawn(move || {
+            for q in asks {
+                std::thread::sleep(late);
+                let (hits, whole) = rows(&q);
+                if tell.send((q, Some((hits, whole)), false)).is_err() {
+                    break;
+                }
+            }
+        });
+        self.link = Some(Link {
+            ask,
+            answers,
+            dropped: Arc::default(),
+            wire: (mpsc::channel().1, mpsc::channel().0),
+        });
+    }
+
     /// the thread skipped the ask for `q` (typed past before it started).
     #[cfg(test)]
     pub(crate) fn answer_skipped(&mut self, q: &str) {

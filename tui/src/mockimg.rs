@@ -38,6 +38,20 @@ fn band(w: u32, h: u32, ink: [u8; 3]) -> RgbaImage {
     })
 }
 
+/// a test's slow cdn: how many ms a fetch is served late. 0 = off, every other url goes to the network as ever.
+#[cfg(test)]
+pub(crate) static LATE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// while `LATE_MS` is set, every picture the loaders fetch is a palette square served that many ms late.
+#[cfg(test)]
+pub(crate) fn served_late(_url: &str) -> Option<Vec<u8>> {
+    let ms = LATE_MS.load(std::sync::atomic::Ordering::Relaxed);
+    (ms > 0).then(|| {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        bytes("mock:sq:2").expect("a palette square")
+    })
+}
+
 /// the bytes behind a `mock:` url; None for any other.
 pub(crate) fn bytes(url: &str) -> Option<Vec<u8>> {
     let what = url.strip_prefix("mock:")?;

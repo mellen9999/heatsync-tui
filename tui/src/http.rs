@@ -438,6 +438,10 @@ pub fn image_bytes(url: &str) -> Option<Vec<u8>> {
     if let Some(b) = crate::mockimg::bytes(url) {
         return Some(b);
     }
+    #[cfg(test)]
+    if let Some(b) = crate::mockimg::served_late(url) {
+        return Some(b);
+    }
     let mut buf = Vec::new();
     // one byte past the limit tells a body that fits from one that was cut: a cut image is no image
     agent()

@@ -203,6 +203,9 @@ mod tablabel;
 mod tablink;
 mod tablist;
 mod tabonly;
+#[cfg(test)]
+mod tabtime_tests;
+mod tabwarm;
 mod tabwin;
 mod tagact;
 #[cfg(test)]
@@ -234,7 +237,7 @@ use emote::fb::FbEmotes;
 use emote::render::EmoteStore;
 use feed::{
     drain_emotes, drain_feed, drain_history, drain_hs, drain_pins, drain_twitch, pump_loads,
-    request_stacks, spawn_emote_fetch, spawn_global_emotes, spawn_history, spawn_pin, tick_advance,
+    spawn_emote_fetch, spawn_global_emotes, spawn_history, spawn_pin, tick_advance,
 };
 use heatsync_core::edit;
 use heatsync_core::emote::EmoteSet;
@@ -1391,30 +1394,8 @@ fn run(
             dirty = true;
         }
         let loaded = pump_loads(&mut app);
-        // composer preview: load images for emotes in the draft as it's typed
-        // (idempotent per key — a cached emote costs a hash lookup).
-        if app.mode == InputMode::Insert && !app.channels.is_empty() {
-            let text = app.line.text();
-            let focus = app.focus;
-            let refs = boxpics::refs(&app, &text);
-            let App {
-                store, fb, emotes, ..
-            } = &mut app;
-            request_stacks(
-                store,
-                fb,
-                &emotes[focus],
-                &refs,
-                &text,
-                false,
-                Default::default(),
-            );
-        }
-        // the finds the next tabs will show load before the press (found::ahead)
-        if let Some((set, words)) = found::ahead(&app) {
-            let App { store, fb, .. } = &mut app;
-            request_stacks(store, fb, &set, &set, &words, false, Default::default());
-        }
+        // the pictures the box will draw: the draft's, and the finds the next tabs will show
+        tabwarm::draft_loads(&mut app);
         // an animation frame came due and nothing else changed: only the frames that advanced are
         // written (see EmoteStore::animate), no layout and no text. anything new draws in full
         let alone = !dirty
