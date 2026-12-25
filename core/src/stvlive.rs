@@ -32,11 +32,6 @@ impl Delta {
     pub fn is_empty(&self) -> bool {
         self.add.is_empty() && self.remove.is_empty() && self.rename.is_empty()
     }
-
-    /// the 7tv ids it puts in.
-    pub fn added_ids(&self) -> Vec<String> {
-        self.add.iter().map(|e| e.id.clone()).collect()
-    }
 }
 
 /// what a room says of one edit.
