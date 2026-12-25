@@ -4,7 +4,10 @@
 //!
 //! `Sim` is the app's loop in miniature: the same calls, in the same order and with the same waits as
 //! `main::run`, for what typing and tab touch (a key, the loads, the answers, the draw). the clock is real: it
-//! sleeps where the loop would block in `event::poll`.
+//! sleeps where the loop would block in `event::poll`. before 12-25 the loop took the search's answers and
+//! drew a finished picture only on its 200ms tick, asked the search after a 250ms rest, and asked for a
+//! room's picture when the tab put it in the box: 302ms (a room emote) and 458ms (a catalog word) from the tab
+//! to the picture here, now 1 to 2ms (and 200ms for a word the search must answer in full, ask then picture).
 //!
 //! the plain test holds one run of each word to a bound that only a warm-before-tab loop can meet. `tab_table`
 //! (ignored) runs each several times and prints the ms: `cargo test --release -p heatsync-tui tab_table --
@@ -111,30 +114,25 @@ impl Sim {
 
     /// one pass of the loop: what it does with no key waiting. true = it drew, and the box shows a picture
     fn pass(&mut self) -> bool {
-        let dirty = self.woke;
+        let mut dirty = self.woke;
         self.woke = false;
-        let mut drew = false;
-        let loaded = crate::feed::pump_loads(&mut self.app);
-        crate::tabwarm::draft_loads(&mut self.app);
-        let _ = loaded;
+        let (loaded, changed) = crate::tabwarm::wake(&mut self.app);
+        dirty |= changed || crate::tabwarm::draws(&self.app, loaded);
         if dirty {
             self.term
                 .draw(|f| crate::draw::ui(f, &self.app))
                 .expect("a test frame");
-            drew = true;
         }
         if self.last_tick.elapsed() >= TICK {
-            crate::found::pump(&mut self.app);
-            crate::found::warm_tick(&mut self.app, Instant::now());
             self.last_tick = Instant::now();
             self.woke = true;
         }
-        drew && self.picture()
+        dirty && self.picture()
     }
 
     /// how long the loop waits for a key before it looks again
     fn wait(&self) -> Duration {
-        crate::sched::POLL
+        crate::tabwarm::poll_wait(&self.app)
     }
 }
 
@@ -188,13 +186,22 @@ fn runs(ask: fn(&str) -> (Vec<Emote>, bool), word: &str, n: usize) -> (f64, f64)
     (v[v.len() / 2], v[v.len() - 1])
 }
 
-// the clock tests share the cdn's delay (a static), so they run one after the other, in one test
+// the clock tests share the cdn's delay (a static), so they run one after the other, in one test. the bound is
+// well under the cdn's own 150ms: a picture that had to be asked for after the tab could not make it
 #[test]
 fn a_tabbed_emote_shows_its_picture_at_once() {
     let room = tab_to_picture(server, "Zork");
     println!("room emote never drawn: {room:.0}ms from tab to the picture");
+    assert!(
+        room < 100.0,
+        "a room emote's picture came {room:.0}ms after the tab"
+    );
     let catalog = tab_to_picture(server, "xyzzy");
     println!("a word only the catalog has: {catalog:.0}ms from tab to the picture");
+    assert!(
+        catalog < 100.0,
+        "a find's picture came {catalog:.0}ms after the tab"
+    );
 }
 
 #[test]

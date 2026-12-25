@@ -17,6 +17,11 @@ pub const TYPING_HOLD: Duration = Duration::from_millis(1500);
 /// latency a line on a quiet channel can wait.
 pub const POLL: Duration = Duration::from_millis(50);
 
+/// how often the loop looks while a picture or an answer the box is waiting on is on its way: what a tab's
+/// picture waits past its own load (a crossterm read cannot be woken from another thread, so the loop
+/// looks; 10ms costs a pass of cheap checks and only while one is out).
+pub const HOT: Duration = Duration::from_millis(10);
+
 /// the fastest the loop repaints for animations (~30fps), whatever the pictures
 /// ask: every animation flips on its own clock, so with dozens on screen the
 /// soonest flip is always about now and the loop would spin at thousands of

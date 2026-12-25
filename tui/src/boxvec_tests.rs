@@ -143,6 +143,8 @@ fn run(c: &Value) -> Result<(), String> {
     a.emotes[0] = EmoteSet::from_list(room).into();
     a.focus = 0;
     a.mode = InputMode::Insert;
+    // the file is about what tab does with the answers it asks for: typed keys ask nothing here
+    a.found.typing = false;
     for (i, s) in c["steps"].as_array().unwrap().iter().enumerate() {
         let at = format!("{id} step {}", i + 1);
         for k in s.as_object().unwrap().keys() {
@@ -287,6 +289,7 @@ fn tab_on_a_name_ending_in_0_asks_the_search_for_the_name_without_it() {
     a.emotes[0] = EmoteSet::from_list([emote("Kappa", false)]).into();
     a.focus = 0;
     a.mode = InputMode::Insert;
+    a.found.typing = false;
     for ch in "Kappa ".chars().chain("Name0".chars()) {
         press(&mut a, KeyCode::Char(ch));
     }

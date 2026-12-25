@@ -548,7 +548,7 @@ impl EmoteStore {
         self.inflight > 0
     }
 
-    /// drain finished loads into the cache. called on the data tick. returns true
+    /// drain finished loads into the cache. called on every pass of the loop. returns true
     /// if ≥1 emote finished loading (the caller forces a full re-emit — see below).
     pub fn pump(&mut self) -> bool {
         let mut loaded = false;
@@ -1995,6 +1995,27 @@ mod tests {
             assert!(matches!(f.proto, Protocol::Halfblocks(_)), "no second copy");
             assert_eq!(frame_bytes(f), k.bytes());
         }
+    }
+
+    #[test]
+    fn a_picture_is_loading_from_its_ask_to_its_answer() {
+        let mut s = EmoteStore::test_store(8, 16);
+        let (jobs, _asked) = mpsc::channel();
+        let (finish, done) = mpsc::channel();
+        s.jobs = jobs;
+        s.done = done;
+        assert!(!s.loading());
+        s.request("u/Blip");
+        s.request("u/Blip");
+        assert!(s.loading());
+        finish
+            .send(Done {
+                key: "u/Blip".into(),
+                built: None,
+            })
+            .unwrap();
+        s.pump();
+        assert!(!s.loading(), "one ask, one answer");
     }
 
     #[test]

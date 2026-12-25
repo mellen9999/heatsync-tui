@@ -1,7 +1,7 @@
 //! heatsync's emote search, read with no trust: what tab asks when a word is not an emote here
-//! (`GET /api/emote-search?q=<word>&p=7tv,bttv,ffz`: public, no login, one page). nothing is asked while a
-//! line is typed: the word leaves the machine when tab is pressed on it, and only a word that could be an
-//! emote's name ([`query`]).
+//! (`GET /api/emote-search?q=<word>&p=7tv,bttv,ffz`: public, no login, one page). the word under the caret
+//! leaves the machine as it is typed (one ask at a time, `search_while_typing` turns it off) or when tab is
+//! pressed on it, and only a word that could be an emote's name ([`query`]).
 //!
 //! every row is checked before it can be offered ([`parse`]): a name that is a legal emote name and holds
 //! what was typed, an id in its provider's own shape, the picture's address made here from that id on the

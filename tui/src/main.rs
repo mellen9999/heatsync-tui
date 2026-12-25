@@ -206,6 +206,8 @@ mod tabonly;
 #[cfg(test)]
 mod tabtime_tests;
 mod tabwarm;
+#[cfg(test)]
+mod tabwarm_tests;
 mod tabwin;
 mod tagact;
 #[cfg(test)]
@@ -236,8 +238,8 @@ use draw::{emote_mode, ui};
 use emote::fb::FbEmotes;
 use emote::render::EmoteStore;
 use feed::{
-    drain_emotes, drain_feed, drain_history, drain_hs, drain_pins, drain_twitch, pump_loads,
-    spawn_emote_fetch, spawn_global_emotes, spawn_history, spawn_pin, tick_advance,
+    drain_emotes, drain_feed, drain_history, drain_hs, drain_pins, drain_twitch, spawn_emote_fetch,
+    spawn_global_emotes, spawn_history, spawn_pin, tick_advance,
 };
 use heatsync_core::edit;
 use heatsync_core::emote::EmoteSet;
@@ -1393,9 +1395,8 @@ fn run(
             app.status = Some(tr("input.watch_failed").into());
             dirty = true;
         }
-        let loaded = pump_loads(&mut app);
-        // the pictures the box will draw: the draft's, and the finds the next tabs will show
-        tabwarm::draft_loads(&mut app);
+        let (loaded, changed) = tabwarm::wake(&mut app);
+        dirty |= changed || tabwarm::draws(&app, loaded);
         // an animation frame came due and nothing else changed: only the frames that advanced are
         // written (see EmoteStore::animate), no layout and no text. anything new draws in full
         let alone = !dirty
@@ -1551,7 +1552,7 @@ fn run(
             woke = true;
             continue;
         }
-        if event::poll(wait.min(sched::POLL))? {
+        if event::poll(wait.min(tabwarm::poll_wait(&app)))? {
             woke = true;
             match event::read()? {
                 Event::Key(k) => {
@@ -1598,8 +1599,6 @@ fn run(
             emotesync::pump(&mut app);
             personal::pump(&mut app);
             ticketread::pump(&mut app);
-            found::pump(&mut app);
-            found::warm_tick(&mut app, Instant::now());
             seasonask::pump(&mut app);
             cheers::pump(&mut app);
             crowd::pump(&mut app);

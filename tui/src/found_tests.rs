@@ -1,5 +1,5 @@
 //! tab reaches every emote heatsync knows: a word that is not an emote here is asked of heatsync's emote
-//! search on tab, or once typing rests on it (a quarter second, `search_while_typing`); the finds go after what the room has; the find stepped
+//! search on tab, or as it is typed (`search_while_typing`); the finds go after what the room has; the find stepped
 //! onto leaves with the line. no test here calls out: under test the search's wire is a pair of queues.
 
 use super::*;
@@ -48,6 +48,15 @@ fn app() -> (App, Receiver<crate::twitch::Ask>) {
     a.me = vec!["me_tw".into()];
     a.focus = 0;
     a.mode = InputMode::Insert;
+    // the tests of the press alone: nothing is asked on a key (`typing_app` is the one that does)
+    a.found.typing = false;
+    (a, trx)
+}
+
+/// the same box with `search_while_typing` on, as it is by default
+fn typing_app() -> (App, Receiver<crate::twitch::Ask>) {
+    let (mut a, trx) = app();
+    a.found.typing = true;
     (a, trx)
 }
 
@@ -540,53 +549,57 @@ fn the_next_five_finds_are_asked_of_the_loader_before_the_tab_that_shows_them() 
     assert!(crate::found::ahead(&a).is_none());
 }
 
-/// the rest is over: a tick a while after the last key.
-fn rest(a: &mut App) {
-    crate::found::warm_tick(a, Instant::now() + Duration::from_millis(600));
-}
-
 #[test]
-fn a_word_typed_and_paused_on_is_asked_before_tab_and_tab_is_instant() {
-    let (mut a, _trx) = app();
-    keys(&mut a, "hi 4shrug");
-    crate::found::warm_tick(&mut a, Instant::now());
+fn a_word_typed_is_asked_on_its_key_and_tab_is_instant() {
+    let (mut a, _trx) = typing_app();
+    keys(&mut a, "a 4");
     assert!(
         a.found.asked_words().is_empty(),
-        "not on the key, not before the rest is over"
+        "one letter is no emote's name"
     );
-    rest(&mut a);
+    keys(&mut a, "s");
+    assert_eq!(
+        a.found.asked_words(),
+        ["4s"],
+        "the word under the caret, on the key that made it one"
+    );
+    // that ask is out: the keys that follow wait for its answer, and the word as it then stands goes
+    keys(&mut a, "hrug");
+    assert!(
+        a.found.asked_words().is_empty(),
+        "nothing more while one is out"
+    );
+    answer(&mut a, "4s", Some(finds("4s", &SHRUGS)));
     assert_eq!(
         a.found.asked_words(),
         ["4shrug"],
-        "the word under the caret, once, after the rest"
+        "when it lands, the word as it is then (never the words between)"
     );
-    rest(&mut a);
-    assert!(a.found.asked_words().is_empty(), "a rest asks once");
     answer(&mut a, "4shrug", Some(finds("4shrug", &SHRUGS)));
     assert_eq!(
         a.line.text(),
-        "hi 4shrug",
+        "a 4shrug",
         "an answer alone puts nothing in the box"
     );
     press(&mut a, KeyCode::Tab);
     assert_eq!(
         a.line.text(),
-        "hi 4Shrug ",
+        "a 4Shrug ",
         "tab completes at once from what is in hand"
     );
     assert!(a.found.asked_words().is_empty(), "and asks nothing");
 }
 
 #[test]
-fn every_key_starts_the_rest_over_and_a_word_still_being_typed_is_not_asked() {
-    let (mut a, _trx) = app();
-    keys(&mut a, "hi 4sh");
-    keys(&mut a, "r");
-    // a tick that would have ended the first key's rest finds a later one running
-    crate::found::warm_tick(&mut a, Instant::now() + Duration::from_millis(100));
+fn keys_typed_while_an_ask_is_out_leave_one_place_in_line_and_read_the_word_again() {
+    let (mut a, _trx) = typing_app();
+    keys(&mut a, "a 4s");
+    assert_eq!(a.found.asked_words(), ["4s"]);
+    keys(&mut a, "hru");
     assert!(a.found.asked_words().is_empty());
-    keys(&mut a, "u ");
-    rest(&mut a);
+    // the caret leaves the word before the answer lands: nothing waits any more
+    keys(&mut a, " ");
+    answer(&mut a, "4s", Some(finds("4s", &SHRUGS)));
     assert!(
         a.found.asked_words().is_empty(),
         "the caret is past the word, in a space"
@@ -594,66 +607,61 @@ fn every_key_starts_the_rest_over_and_a_word_still_being_typed_is_not_asked() {
 }
 
 #[test]
-fn a_tab_on_a_word_a_rest_asked_joins_that_ask_and_completes_when_it_lands() {
-    let (mut a, _trx) = app();
-    keys(&mut a, "hi 4shrug");
-    rest(&mut a);
-    assert_eq!(a.found.asked_words(), ["4shrug"]);
+fn a_tab_on_a_word_a_key_asked_joins_that_ask_and_completes_when_it_lands() {
+    let (mut a, _trx) = typing_app();
+    keys(&mut a, "a 4s");
+    assert_eq!(a.found.asked_words(), ["4s"]);
     press(&mut a, KeyCode::Tab);
     assert!(
         a.found.asked_words().is_empty(),
         "tab joins the ask that is out"
     );
-    keys(&mut a, "");
     assert!(
         a.found.skipped_words().is_empty(),
         "a word tab wants is never dropped"
     );
-    answer(&mut a, "4shrug", Some(finds("4shrug", &SHRUGS)));
+    answer(&mut a, "4s", Some(finds("4s", &SHRUGS)));
     assert_eq!(
         a.line.text(),
-        "hi 4Shrug ",
+        "a 4Shrug ",
         "the press that waited completes with the answer"
     );
 }
 
 #[test]
 fn a_word_typed_past_before_its_ask_starts_is_dropped() {
-    let (mut a, _trx) = app();
-    keys(&mut a, "hi 4shrug");
-    rest(&mut a);
-    assert_eq!(a.found.asked_words(), ["4shrug"]);
+    let (mut a, _trx) = typing_app();
+    keys(&mut a, "a 4s");
+    assert_eq!(a.found.asked_words(), ["4s"]);
     keys(&mut a, "x");
     assert_eq!(
         a.found.skipped_words(),
-        ["4shrug"],
+        ["4s"],
         "the caret left that word: its ask is dropped"
     );
     // a tab that comes anyway still gets its word: the skipped ask is made again
     press(&mut a, KeyCode::Backspace);
     press(&mut a, KeyCode::Tab);
-    a.found.answer_skipped("4shrug");
+    a.found.answer_skipped("4s");
     crate::found::pump(&mut a);
     assert_eq!(
         a.found.asked_words(),
-        ["4shrug"],
+        ["4s"],
         "asked again for the press that waits"
     );
-    answer(&mut a, "4shrug", Some(finds("4shrug", &SHRUGS)));
-    assert_eq!(a.line.text(), "hi 4Shrug ");
+    answer(&mut a, "4s", Some(finds("4s", &SHRUGS)));
+    assert_eq!(a.line.text(), "a 4Shrug ");
 }
 
 #[test]
 fn a_longer_word_is_cut_from_a_shorter_whole_answer_and_asked_of_no_one() {
-    let (mut a, _trx) = app();
-    keys(&mut a, "hi 4shru");
-    rest(&mut a);
-    assert_eq!(a.found.asked_words(), ["4shru"]);
+    let (mut a, _trx) = typing_app();
+    keys(&mut a, "a 4s");
+    assert_eq!(a.found.asked_words(), ["4s"]);
     a.found
-        .answer_whole("4shru", Some(finds("4shru", &SHRUGS[..2])), true);
+        .answer_whole("4s", Some(finds("4s", &SHRUGS[..2])), true);
     crate::found::pump(&mut a);
-    keys(&mut a, "gi");
-    rest(&mut a);
+    keys(&mut a, "hrugi");
     assert!(
         a.found.asked_words().is_empty(),
         "nothing holds `4shrugi`, and it was cut, not asked"
@@ -662,35 +670,32 @@ fn a_longer_word_is_cut_from_a_shorter_whole_answer_and_asked_of_no_one() {
     press(&mut a, KeyCode::Tab);
     assert!(
         a.found.asked_words().is_empty(),
-        "tab on `4shrug` is the cut of `4shru`"
+        "tab on `4shrug` is the cut of `4s`"
     );
-    assert_eq!(a.line.text(), "hi 4Shrug ");
+    assert_eq!(a.line.text(), "a 4Shrug ");
 }
 
 #[test]
 fn an_answer_that_is_not_whole_is_never_cut() {
-    let (mut a, _trx) = app();
-    keys(&mut a, "hi 4shru");
-    rest(&mut a);
+    let (mut a, _trx) = typing_app();
+    keys(&mut a, "a 4s");
     let _ = a.found.asked_words();
     a.found
-        .answer_whole("4shru", Some(finds("4shru", &SHRUGS[..2])), false);
+        .answer_whole("4s", Some(finds("4s", &SHRUGS[..2])), false);
     crate::found::pump(&mut a);
-    keys(&mut a, "g");
-    rest(&mut a);
+    keys(&mut a, "h");
     assert_eq!(
         a.found.asked_words(),
-        ["4shrug"],
+        ["4sh"],
         "asked: the shorter answer was capped or had a tag hit"
     );
 }
 
 #[test]
 fn with_the_switch_off_nothing_is_asked_while_typing_but_tab_still_asks() {
-    let (mut a, _trx) = app();
+    let (mut a, _trx) = typing_app();
     a.found.typing = false;
-    keys(&mut a, "hi 4shrug");
-    rest(&mut a);
+    keys(&mut a, "a 4shrug");
     assert!(
         a.found.asked_words().is_empty(),
         "nothing is asked while a line is typed"
@@ -700,14 +705,62 @@ fn with_the_switch_off_nothing_is_asked_while_typing_but_tab_still_asks() {
 }
 
 #[test]
-fn a_rest_asks_nothing_in_a_chat_row_that_is_not_a_room_with_the_search_off_or_for_a_name() {
-    let (mut a, _trx) = app();
+fn typing_asks_nothing_in_a_chat_row_that_is_not_a_room_with_the_search_off_or_for_a_name() {
+    let (mut a, _trx) = typing_app();
     a.found.on = false;
-    keys(&mut a, "hi 4shrug");
-    rest(&mut a);
+    keys(&mut a, "a 4shrug");
     assert!(a.found.asked_words().is_empty());
-    let (mut b, _t) = app();
-    keys(&mut b, "hi @4shrug");
-    rest(&mut b);
+    let (mut b, _t) = typing_app();
+    keys(&mut b, "a @4shrug");
     assert!(b.found.asked_words().is_empty(), "a name is not an emote");
+}
+
+#[test]
+fn an_answer_that_changes_the_box_says_so_and_one_that_does_not_stays_quiet() {
+    let (mut a, _trx) = typing_app();
+    keys(&mut a, "a 4s");
+    assert!(!crate::found::pump(&mut a), "nothing came");
+    a.found.answer("4s", Some(finds("4s", &SHRUGS)));
+    assert!(
+        !crate::found::pump(&mut a),
+        "a typing ask's answer changes no pixel"
+    );
+    keys(&mut a, "hrug");
+    press(&mut a, KeyCode::Tab);
+    a.found.answer("4shrug", Some(finds("4shrug", &SHRUGS)));
+    assert!(
+        crate::found::pump(&mut a),
+        "the tab that waited was made: the box changed"
+    );
+}
+
+#[test]
+fn the_first_five_finds_load_when_their_answer_lands_before_any_tab() {
+    let (mut a, _trx) = typing_app();
+    a.store = Some(crate::emote::render::EmoteStore::test_store(8, 16));
+    keys(&mut a, "a zzpl");
+    let _ = a.found.asked_words();
+    let rows: Vec<(String, u64)> = (0..9).map(|i| (format!("zzpls{i}"), 100 - i)).collect();
+    let rows: Vec<(&str, u64)> = rows.iter().map(|(n, p)| (n.as_str(), *p)).collect();
+    let hits = finds("zzpl", &rows);
+    let asked = |a: &App, e: &Emote| a.store.as_ref().unwrap().test_asked(&e.url);
+    assert!(
+        !hits.iter().any(|e| asked(&a, e)),
+        "nothing before it lands"
+    );
+    answer(&mut a, "zzpl", Some(hits.clone()));
+    assert_eq!(a.line.text(), "a zzpl", "no tab was pressed");
+    let want: Vec<&Emote> = hits.iter().filter(|e| asked(&a, e)).collect();
+    assert_eq!(
+        want.len(),
+        crate::found::AHEAD,
+        "the first five, no more: {want:?}"
+    );
+    // they are the ones the first tabs reach, in the law's order
+    press(&mut a, KeyCode::Tab);
+    let first = a.line.text();
+    assert!(
+        want.iter().any(|e| first.contains(&e.name)),
+        "tab lands on one of them: {first}"
+    );
 }

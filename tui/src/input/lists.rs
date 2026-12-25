@@ -397,6 +397,43 @@ pub(super) fn request_list_pics(app: &mut App, p: &crate::tablist::Pick) {
     }
 }
 
+/// the walk a tab press on the word under the caret would open over what is here (the room's emotes, yours,
+/// the globals, the people): the one place the order is made, for the press and for the pictures asked ahead of it.
+pub(crate) fn local_walk(app: &App) -> Option<Completion> {
+    let ch = app.channels.get(app.focus)?;
+    // recent chatters, newest first, deduped — the people you'd reply to.
+    let mut users: Vec<&str> = Vec::new();
+    for m in ch.messages.iter().rev() {
+        // actorless event lines (live/offline/raid) have no user to offer.
+        if !m.user.is_empty() && !users.iter().any(|u| u.eq_ignore_ascii_case(&m.user)) {
+            users.push(&m.user);
+        }
+        if users.len() >= 50 {
+            break;
+        }
+    }
+    let text = app.line.text();
+    let now = crate::clock::now_secs();
+    let season = app.season();
+    let pins = app.shelf.favorites();
+    Completion::build(
+        &text,
+        app.line.cursor(),
+        |typed, ask| {
+            app.set_here().offer_pinned(
+                typed,
+                Some((&app.usage, now)),
+                app.offered(),
+                season,
+                ask,
+                Some(&app.found.season.vars),
+                &pins,
+            )
+        },
+        users.into_iter(),
+    )
+}
+
 /// one tab press: start or continue a completion walk over the focused
 /// channel's emote names and recent chatters. `dir` is 1 (tab) or -1 (s-tab).
 pub(super) fn complete_step(app: &mut App, dir: i32) {
@@ -405,40 +442,10 @@ pub(super) fn complete_step(app: &mut App, dir: i32) {
         return;
     }
     if app.completion.is_none() {
-        let Some(ch) = app.channels.get(app.focus) else {
+        if app.channels.get(app.focus).is_none() {
             return;
-        };
-        // recent chatters, newest first, deduped — the people you'd reply to.
-        let mut users: Vec<&str> = Vec::new();
-        for m in ch.messages.iter().rev() {
-            // actorless event lines (live/offline/raid) have no user to offer.
-            if !m.user.is_empty() && !users.iter().any(|u| u.eq_ignore_ascii_case(&m.user)) {
-                users.push(&m.user);
-            }
-            if users.len() >= 50 {
-                break;
-            }
         }
-        let text = app.line.text();
-        let now = crate::clock::now_secs();
-        let season = app.season();
-        let pins = app.shelf.favorites();
-        let mut walk = Completion::build(
-            &text,
-            app.line.cursor(),
-            |typed, ask| {
-                app.set_here().offer_pinned(
-                    typed,
-                    Some((&app.usage, now)),
-                    app.offered(),
-                    season,
-                    ask,
-                    Some(&app.found.season.vars),
-                    &pins,
-                )
-            },
-            users.into_iter(),
-        );
+        let mut walk = local_walk(app);
         let listed = walk.as_ref().map_or(Vec::new(), |c| c.items().to_vec());
         crate::seasonask::ask(app, &listed);
         // every other emote heatsync knows by that name goes after what is here. nothing here and no

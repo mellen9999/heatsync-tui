@@ -90,10 +90,9 @@ pub struct Config {
     /// no name (`emote_search=off` stops it: tab offers the room's emotes, yours and the
     /// globals; on is the default, so only the off is written).
     pub emote_search: bool,
-    /// the word you pause on while typing (a quarter second, the caret on it) is asked of heatsync's emote
-    /// search at once, so tab is instant: the same word, to the same place, with no login and no name, and
-    /// never a word you keep typing (`search_while_typing=off` asks only on tab; on is the default, so only
-    /// the off is written).
+    /// the word under the caret is asked of heatsync's emote search as you type it, so tab is instant: the
+    /// same word, to the same place, with no login and no name, one ask at a time (`search_while_typing=off`
+    /// asks only on tab; on is the default, so only the off is written).
     pub search_while_typing: bool,
     /// a ban from a key on a line or a card asks once first (`confirm_ban=off` bans at once; on is the
     /// default, so only the off is written).
