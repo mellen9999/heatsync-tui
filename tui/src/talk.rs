@@ -730,7 +730,12 @@ mod tests {
         let mut a = live(&f);
         let emote = |n: &str, provider: &str| Emote {
             name: n.into(),
-            url: format!("https://cdn.hs/{n}.webp"),
+            // one of yours is a heatsync upload: it lives on heatsync's own host
+            url: if provider == "hs" {
+                format!("https://cdn.heatsync.org/uploads/{n}.webp")
+            } else {
+                format!("https://cdn.hs/{n}.webp")
+            },
             provider: provider.into(),
             id: n.into(),
             animated: false,
@@ -770,7 +775,7 @@ mod tests {
             body,
             json!({"toUserId": "12", "content": "hi Pog Mine", "emoteRefs": {
                 "Pog": {"url": "https://cdn.hs/Pog.webp", "provider": "7tv"},
-                "Mine": {"url": "https://cdn.hs/Mine.webp", "provider": "heatsync"},
+                "Mine": {"url": "https://cdn.heatsync.org/uploads/Mine.webp", "provider": "heatsync"},
             }})
         );
         assert_eq!(
@@ -1364,7 +1369,12 @@ mod tests {
         let mut a = live(&f);
         let emote = |n: &str, provider: &str| Emote {
             name: n.into(),
-            url: format!("https://cdn.hs/{n}.webp"),
+            // one of yours is a heatsync upload: it lives on heatsync's own host
+            url: if provider == "hs" {
+                format!("https://cdn.heatsync.org/uploads/{n}.webp")
+            } else {
+                format!("https://cdn.hs/{n}.webp")
+            },
             provider: provider.into(),
             id: n.into(),
             animated: false,
@@ -1388,7 +1398,7 @@ mod tests {
             seen[0].3,
             Some(json!({"content": "gm Pog Mine", "emote_refs": {
                 "Pog": {"url": "https://cdn.hs/Pog.webp", "provider": "7tv"},
-                "Mine": {"url": "https://cdn.hs/Mine.webp", "provider": "heatsync"},
+                "Mine": {"url": "https://cdn.heatsync.org/uploads/Mine.webp", "provider": "heatsync"},
             }}))
         );
         assert_eq!(

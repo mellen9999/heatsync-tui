@@ -31,7 +31,7 @@ impl Menu {
         &self.emotes[self.at]
     }
 
-    /// `name (provider)`, for the footer.
+    /// `name (provider)`, for the footer: the provider the emote really is, and no parens when nothing says.
     pub(crate) fn head(&self) -> String {
         let e = self.current();
         let n = self.emotes.len();
@@ -40,7 +40,10 @@ impl Menu {
         } else {
             String::new()
         };
-        format!("{} ({}){which}", e.name, e.provider)
+        match heatsync_core::emote::source::provider_of(e) {
+            Some(p) => format!("{} ({p}){which}", e.name),
+            None => format!("{}{which}", e.name),
+        }
     }
 }
 

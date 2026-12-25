@@ -246,7 +246,10 @@ fn row(r: &Row, pinned: bool, w: usize, selected: bool) -> Line<'static> {
         " ".repeat(pad),
         r.mark.unwrap_or(' ')
     );
-    let provider: String = r.emote.provider.chars().take(16).collect();
+    // the provider the emote really is, never the claim a saved copy or a ticket makes
+    let provider: String = heatsync_core::emote::source::provider_of(&r.emote)
+        .unwrap_or_default()
+        .to_string();
     if selected {
         let line = format!("{head}{provider}");
         let fill = w.saturating_sub(line.width());

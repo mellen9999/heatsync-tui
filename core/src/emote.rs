@@ -921,9 +921,10 @@ impl EmoteSet {
             let Some(Ref::Pic(e)) = shipped.refs.get(key) else {
                 continue;
             };
-            let provider = match e.provider.as_str() {
-                "hs" | "heatsync" | "upload" | "inventory" => "heatsync",
-                p @ ("7tv" | "bttv" | "ffz") => p,
+            // the provider the picture really is (its address says it, not the claim an inventory kind
+            // makes): heatsync's only when heatsync hosts it, an addon's own for a saved copy of its emote
+            let provider = match source::provider_of(e) {
+                Some(p @ ("heatsync" | "7tv" | "bttv" | "ffz")) => p,
                 _ => continue,
             };
             let ok_url = e.url.len() <= 512
@@ -2844,7 +2845,7 @@ mod tests {
         let mine = |n: &str| Emote {
             provider: "hs".into(),
             id: format!("h-{n}"),
-            url: format!("https://hs/{n}.webp"),
+            url: format!("https://cdn.heatsync.org/uploads/{n}.webp"),
             ..e(n)
         };
         let mut set = EmoteSet::from_list([e("RoomOnly")]);
@@ -2863,7 +2864,7 @@ mod tests {
         // one of yours is filed as heatsync's, whatever name the app keeps it under
         assert_eq!(
             got["Mine"],
-            serde_json::json!({"url": "https://hs/Mine.webp", "provider": "heatsync"})
+            serde_json::json!({"url": "https://cdn.heatsync.org/uploads/Mine.webp", "provider": "heatsync"})
         );
         // no word, no refs: the body then has no key at all
         assert!(set.dm_refs("nothing here", &[mine("Mine")]).is_empty());
