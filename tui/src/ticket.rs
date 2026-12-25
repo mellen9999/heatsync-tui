@@ -1,7 +1,7 @@
 //! the emote ticket on a line sent with no heatsync login (shared/emote-ticket.ts). the terminal files the
 //! line's picks with heatsync.org first (`POST /api/emote-tickets`, no login, no origin) and the line goes out with
 //! the number it gets back on its end, invisible: every heatsync app that reads the line looks the picks up and
-//! draws them, and the sender's name carries the heatsync mark. a line with no picks files a hello instead
+//! draws them. a line with no picks files a hello instead
 //! (`hello: true`), the first one each day for each name it is sent as.
 //!
 //! never blocks and never costs a send: the sender thread waits at most `WAIT` for the number, and a refusal, a
