@@ -572,6 +572,7 @@ input.status_mod_yt_no_line	70f7097b	d6efb96a
 input.status_no_login_kick	865b0b1c	e9fbec50
 input.status_no_login_twitch	bc8b3df9	9f7ec4b5
 input.status_no_pin	491650b9	4da4e716
+input.status_no_pred	e024505f	263708a8
 input.status_no_send_path	1d904ffc	904a602e
 input.status_not_open	99d3e4e9	e965cf85
 input.status_notify_off	9b6922ec	65b46e29
@@ -582,6 +583,7 @@ input.status_personal_on	e1f164fe	8b069977
 input.status_pin_hidden	ec8526f0	31bf4ea2
 input.status_play_fallback	f5bfe009	4a4b56df
 input.status_playing	a132b2f1	b3144eba
+input.status_pred_hidden	deacaa20	3c674c61
 input.status_resend_none	b81b0d43	c0983463
 input.status_send_last	c3817afc	e5d0faf9
 input.status_send_reply	3cab7591	8292d9a0
@@ -698,6 +700,7 @@ keys.pick	ea0d4d90	efb91e46
 keys.pick_type	a6b6e098	1d304589
 keys.pin	855522f7	2cda35c7
 keys.pin_line	58f2b3b3	40fa96a2
+keys.pred	02eebf2b	83bb3f9e
 keys.quiet	66fd0759	5cd7f923
 keys.quit	47878736	ee96c01f
 keys.quote_line	f5f98be9	aa8caa9e
