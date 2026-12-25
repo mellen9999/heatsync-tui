@@ -636,7 +636,7 @@ mod tests {
         assert!(a.inv_due > Instant::now() + refresh::PERIOD / 2);
     }
 
-    // 12-24: a whisper told in a chat tab drew a plain word as that channel's emote
+    // a whisper told in a chat tab once drew a plain word as that channel's emote
     #[test]
     fn a_whisper_or_dm_copy_in_a_chat_tab_reads_the_globals_never_the_room() {
         let mut st = refresh::State::new();

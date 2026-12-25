@@ -123,7 +123,7 @@ pub(crate) fn dm(app: &mut App, whispers: usize, m: &Message) {
 }
 
 /// the set a row's words read against in a tab: a whisper or dm has no room, so its copy told in a chat tab reads
-/// the globals the whispers tab reads, never that channel's set (a plain "hey" drew as the channel's emote, 12-24).
+/// the globals the whispers tab reads, never that channel's set (a plain "hey" would draw as the channel's emote).
 /// the row's own refs still draw over it, as anywhere.
 pub(crate) fn row_set<'a>(tab: &'a TabSets, globals: &'a EmoteSet, m: &Message) -> &'a EmoteSet {
     if crate::quiet::private(m) {

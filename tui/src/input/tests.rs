@@ -838,7 +838,7 @@ mod send_tests {
     }
 
     /// one use reads as one. a use fades by the second, so a test that crosses a second between the
-    /// send and the read sees a hair under 1.0 (macos ci, 12-12): near enough is one, never zero or two.
+    /// send and the read sees a hair under 1.0 (seen on macos): near enough is one, never zero or two.
     fn near(score: f64, want: f64) -> bool {
         (score - want).abs() < 1e-3
     }

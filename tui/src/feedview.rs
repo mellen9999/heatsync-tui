@@ -381,7 +381,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_search_answer_reads_as_feed_rows_best_match_last() {
-        // the shape heatsync.org answered with on 12-18 (names made up)
+        // the shape heatsync.org answered with (names made up)
         let v = serde_json::json!({"results": [
             {"base36_id": "a1", "user_id": "u1", "username": "ann", "display_name": "ann",
              "content": "best match", "heat": 4, "reply_to": null, "platform": "twitch",

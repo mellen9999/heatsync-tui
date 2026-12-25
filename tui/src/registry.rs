@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn the_answer_names_each_platform_it_knows() {
-        // the shape heatsync.org answered with on 12-18
+        // the shape heatsync.org answered with
         let v = serde_json::json!({"twitch": "xqc", "kick": "xqc", "youtubeUsername": null,
             "youtubeChannelId": null, "youtubeSource": null, "youtubeConfidence": 0});
         assert_eq!(line(&v).as_deref(), Some("twitch xqc · kick xqc"));

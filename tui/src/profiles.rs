@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn a_search_answer_lists_names_and_who_is_live() {
-        // the fields heatsync.org answered with on 12-18 (names made up)
+        // the fields heatsync.org answered with (names made up)
         let v = serde_json::json!({"results": [
             {"username": "ann", "displayName": "Ann  B", "platform": "kick",
              "live_status": {"twitch": false, "kick": true, "youtube": false},

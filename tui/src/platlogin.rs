@@ -450,7 +450,7 @@ mod tests {
         assert!(!line.contains('{'), "{line}");
     }
 
-    // 12-12: keys that reached the terminal before "is that you?" were read as the answer, and the
+    // keys that reached the terminal before "is that you?" were once read as the answer, and the
     // login just made was ended
     #[cfg(unix)]
     #[test]

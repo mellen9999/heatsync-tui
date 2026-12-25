@@ -333,7 +333,7 @@ fn pct(v: &[f64], q: f64) -> f64 {
     s[((s.len() as f64 * q) as usize).min(s.len() - 1)]
 }
 
-/// the fastest run of each action on the release build, in ms (heatpc, 2026-12-24, idle box). the ceiling a run
+/// the fastest run of each action on the release build, in ms (a desktop pc, idle). the ceiling a run
 /// is held to is 4x this plus 10ms: a drift, never a grade. the fastest of many runs is the only number that
 /// belongs to the code, because load and a neighbour only ever add time
 const FASTEST_MS: &[(&str, f64)] = &[

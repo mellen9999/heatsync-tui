@@ -1582,7 +1582,7 @@ mod wrap_tests {
         assert_eq!(word.style.fg, Some(Color::Cyan));
     }
 
-    // 12-23 (mellen): "always cyan on everything" — in the whispers tab too (`[whisper ► bob] you: words`),
+    // whisper and dm words are always cyan — in the whispers tab too (`[whisper ► bob] you: words`),
     // yours and theirs, a link in them white and underlined
     #[test]
     fn a_whisper_in_the_whispers_tab_has_cyan_words_and_a_white_underlined_link() {
