@@ -10,7 +10,7 @@ use crate::app::App;
 use crate::config::HIDDEN_PAINTS_MAX;
 
 /// a chatter's look as it draws: without its paint when this machine hid it, or when it is a 7tv paint and
-/// 7tv paints are off (which also takes the 7tv badge). what else the look holds (the picked colour, the badge, the flame) stays.
+/// 7tv paints are off (which also takes the 7tv badge). what else the look holds (the picked colour, the badge) stays.
 pub(crate) fn unpainted<'a>(
     look: Option<std::borrow::Cow<'a, crate::paints::UserLook>>,
     hide: bool,

@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=heatsync इमोट दिखाओ
 settings.d_suggest_heatsync_emotes=तुम्हारे heatsync इमोट सुझाओ
 settings.d_holiday_emotes_first=अक्टूबर और दिसंबर में त्योहार वाले emote पहले
 settings.d_case_insensitive_emotes=इमोट नाम किसी भी अक्षर-रूप में मिलाएँ
-settings.d_flame=heatsync उपयोगकर्ता के नाम से पहले लौ
 settings.d_first_glow=हर चैटर के पहले संदेश पर निशान
 settings.d_platform_tags=मर्ज किए टैब की पंक्तियों पर प्लेटफ़ॉर्म पट्टी
 settings.d_heat_bars=twitch नाम से पहले हीट बार

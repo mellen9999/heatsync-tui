@@ -146,7 +146,7 @@ pub(crate) fn look(m: &Message, paints: &Paints, follow: &FollowLog, seen: &Seen
         ),
         badge: None,
         stv_badge: None,
-        known: false,
+        plus: None,
     }
 }
 

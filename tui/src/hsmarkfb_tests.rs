@@ -1,10 +1,11 @@
-//! the heatsync flame and the heatsync badges on the bare console, end to end on a pretend
-//! framebuffer: the real layout, the real draw, the real picture loader (the badges need no font),
+//! the heatsync plus mark and the heatsync badges on the bare console, end to end on a pretend
+//! framebuffer: the real layout, the real draw, the real picture loader (the marks need no font),
 //! the seal and the painter's pixels. what the screen's pixels hold is read back from the device.
 //! `HSMARK_DUMP=<dir>` also writes the frame (pixels + the text cells) for a picture of it.
 
 use std::sync::Arc;
 
+use crate::badgepics::{BadgePics, BadgeView};
 use crate::draw::draw_planned;
 use crate::emote::emojikey;
 use crate::emote::fb::{FbEmotes, Slot};
@@ -14,7 +15,7 @@ use crate::layout::{layout_message, EmoteMode, Look};
 use crate::paints::UserLook;
 use heatsync_core::emote::EmoteSet;
 use heatsync_core::hsbadge::{by_id, BADGES};
-use heatsync_core::{Message, Platform};
+use heatsync_core::{Channel, Message, Platform};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::Terminal;
@@ -63,16 +64,17 @@ fn msg(user: &str) -> Message {
     }
 }
 
-fn known() -> UserLook {
+/// an active plus member who first subscribed `days` ago.
+fn member(days: i64) -> UserLook {
+    let now = i64::try_from(crate::clock::now_secs()).unwrap();
     UserLook {
-        known: true,
+        plus: Some(now - days * 86_400),
         ..Default::default()
     }
 }
 
 fn picked(id: &str) -> UserLook {
     UserLook {
-        known: true,
         badge: by_id(id),
         ..Default::default()
     }
@@ -84,6 +86,9 @@ impl Console {
         self.fb.pump();
         self.fb.tick();
         let fb = &self.fb;
+        // the tab's badge pictures are on, as in the app's default
+        let pics = BadgePics::new(true);
+        let room = Channel::new("room", Platform::Twitch, 10);
         let mut out = Buffer::empty(ratatui::layout::Rect::new(0, 0, COLS, ROWS));
         self.term
             .draw(|f| {
@@ -93,6 +98,11 @@ impl Console {
                 for (name, user) in lines {
                     let look = Look {
                         user: Some(user),
+                        badges: Some(BadgeView {
+                            pics: &pics,
+                            ch: &room,
+                            held: false,
+                        }),
                         ..Look::default()
                     };
                     for row in layout_message(&msg(name), EmoteSet::none(), mode, COLS, &look) {
@@ -136,13 +146,12 @@ fn row_text(b: &Buffer, y: u16) -> String {
     (0..COLS).map(|x| b[(x, y)].symbol()).collect::<String>()
 }
 
-/// let the loader answer for a badge and the flame (the flame needs the system's emoji font).
-fn settle_all(c: &mut Console) -> bool {
-    for b in &BADGES {
-        let key = emojikey::key(&emojikey::mark(b.id), 1);
-        assert_eq!(c.fb.test_settle(&key), Slot::Ready, "{}", b.id);
+/// let the loader answer for every badge.
+fn settle_all(c: &mut Console) {
+    for id in BADGES.iter().map(|b| b.id) {
+        let key = emojikey::key(&emojikey::mark(id), 1);
+        assert_eq!(c.fb.test_settle(&key), Slot::Ready, "{id}");
     }
-    c.fb.test_settle(&emojikey::key("\u{1f525}", 1)) == Slot::Ready
 }
 
 #[test]
@@ -192,45 +201,50 @@ fn every_heatsync_badge_reaches_the_screen_as_pixels_in_its_own_hue_with_no_font
     assert!(c.lit(4, 5).len() + c.lit(5, 5).len() < c.lit(4, 4).len() + c.lit(5, 4).len());
 }
 
-#[test]
-fn a_heatsync_users_flame_reaches_the_screen_and_a_picked_badge_replaces_it() {
-    let mut c = console();
-    let flame_font = settle_all(&mut c);
-    let k = known();
-    let p = picked("ember");
-    c.frame(&[("bob", &k), ("bob", &p)]);
-    if flame_font {
-        assert_eq!(c.lit_cols(0), [0, 1], "the flame, in its two cells");
-        let warm = c
-            .lit(0, 0)
-            .into_iter()
-            .chain(c.lit(1, 0))
-            .any(|p| p[0] > 200);
-        assert!(warm, "a flame is not black");
-    } else {
-        eprintln!(
-            "SKIPPED the flame's pixels: no colour emoji font here (install noto-fonts-emoji)"
-        );
-    }
-    // the picked badge: the flame's cells stay dark, the badge sits after the name
-    assert!(c.lit(0, 1).is_empty() && c.lit(1, 1).is_empty());
-    assert_eq!(c.lit_cols(1), [4, 5]);
+/// the art a member's mark would be: a plain red square, standing in for the downloaded picture.
+fn art() -> image::RgbaImage {
+    image::RgbaImage::from_pixel(16, 16, image::Rgba([255, 0, 0, 255]))
+}
+
+fn art_key(months: u32) -> String {
+    crate::emote::render::badge_key(&crate::plusmark::url(months))
 }
 
 #[test]
-fn with_no_emoji_font_the_flame_is_the_h_and_a_badge_still_draws() {
+fn until_the_art_is_built_a_plus_holds_its_cells_then_the_picture_takes_them_and_replaces_a_picked_badge(
+) {
     let mut c = console();
-    c.fb.test_missing_emoji(&emojikey::key("\u{1f525}", 1));
-    let k = known();
-    let p = picked("plus_24m");
-    let shown = c.frame(&[("bob", &k), ("bob", &p)]);
-    assert_eq!(row_text(&shown, 0).trim_end(), "H  bob: hi");
-    assert!(c.lit_cols(0).is_empty(), "no pixels: the H is text");
-    // a badge needs no font: it is drawn all the same
-    c.fb.test_settle(&emojikey::key(&emojikey::mark("plus_24m"), 1));
-    c.frame(&[("bob", &k), ("bob", &p)]);
-    assert!(c.lit_cols(0).is_empty());
-    assert_eq!(c.lit_cols(1), [4, 5]);
+    let year = member(400);
+    let both = UserLook {
+        badge: by_id("ember"),
+        ..member(400)
+    };
+    let before = c.frame(&[("bob", &year), ("bob", &both)]);
+    assert_eq!(row_text(&before, 0).trim_end(), "bob H : hi");
+    assert_eq!(
+        row_text(&before, 1).trim_end(),
+        "bob H : hi",
+        "one mark per name"
+    );
+    assert!(
+        c.lit_cols(0).is_empty() && c.lit_cols(1).is_empty(),
+        "no pixels: the H is text"
+    );
+    // the art lands (the 12-month step: 400 days is a year and a month)
+    c.fb.test_ready(&c.fmt, &art_key(13), 2, &art());
+    let after = c.frame(&[("bob", &year), ("bob", &both)]);
+    for row in 0..2 {
+        assert_eq!(c.lit_cols(row), [4, 5], "row {row}");
+        assert_eq!(
+            row_text(&after, row as u16)
+                .replace('\u{a0}', " ")
+                .trim_end(),
+            "bob   : hi",
+            "the same width: the picture took the two cells"
+        );
+    }
+    // the picked badge's red triangle never draws beside it
+    assert_eq!(c.lit(4, 0), c.lit(4, 1));
 }
 
 /// `HSMARK_DUMP=<dir> cargo test dump_the_frame` writes `fb.raw` (the screen, xrgb) and `cells.tsv`
@@ -241,15 +255,10 @@ fn dump_the_frame_for_a_picture() {
         return;
     };
     let mut c = console();
-    let flame = settle_all(&mut c);
-    if !flame {
-        eprintln!("no emoji font: the flame row is the H");
-    }
-    let k = known();
+    settle_all(&mut c);
     let users: Vec<UserLook> = BADGES.iter().map(|b| picked(b.id)).collect();
-    let mut lines: Vec<(&str, &UserLook)> = vec![("flame", &k)];
-    lines.extend(users.iter().map(|u| ("bob", u)));
-    // the flame, then the eight badges, on a console with their pictures built
+    let lines: Vec<(&str, &UserLook)> = users.iter().map(|u| ("bob", u)).collect();
+    // the eight badges, on a console with their pictures built
     let buf = c.frame(&lines);
     let mut raw = Vec::new();
     for y in 0..usize::from(ROWS) * CH {

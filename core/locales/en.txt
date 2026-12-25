@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=show heatsync emotes
 settings.d_suggest_heatsync_emotes=suggest your heatsync emotes
 settings.d_holiday_emotes_first=holiday emotes first in oct and dec
 settings.d_case_insensitive_emotes=match emote names in any letter case
-settings.d_flame=flame before a heatsync user's name
 settings.d_first_glow=tag a chatter's first message
 settings.d_platform_tags=platform bar on lines in a merged tab
 settings.d_heat_bars=heat bar before a twitch name

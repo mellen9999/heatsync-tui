@@ -157,8 +157,6 @@ pub struct Config {
     pub tab_list: bool,
     /// the tabs saved on the heatsync account open here when they arrive (`account_tabs=on`; off by default, so only the on is written).
     pub account_tabs: bool,
-    /// the flame on a heatsync user's name (`flame=off`; on by default, so only the off is written).
-    pub flame: bool,
     /// the dim `first message` tag on a chatter's first line (`first_glow=off`; on by default).
     pub first_glow: bool,
     /// the platform bar of a merged tab's lines (`platform_tags=off`; on by default).
@@ -292,7 +290,6 @@ impl Config {
             "suggest_heatsync_emotes" => on(self.suggest_heatsync_emotes),
             "tab_opens_list" => on(self.tab_list),
             "holiday_emotes_first" => on(self.holiday_first),
-            "flame" => on(self.flame),
             "first_glow" => on(self.first_glow),
             "platform_tags" => on(self.platform_tags),
             "heat_bars" => on(self.heat_bars),
@@ -348,7 +345,6 @@ impl Config {
             "suggest_heatsync_emotes" => self.suggest_heatsync_emotes = on,
             "tab_opens_list" => self.tab_list = on,
             "holiday_emotes_first" => self.holiday_first = on,
-            "flame" => self.flame = on,
             "first_glow" => self.first_glow = on,
             "platform_tags" => self.platform_tags = on,
             "heat_bars" => self.heat_bars = on,
@@ -969,7 +965,6 @@ pub(crate) fn parse(text: &str) -> Config {
         collapse_timeouts: true,
         dim_timeouts: true,
         stamp_seconds: false,
-        flame: true,
         first_glow: true,
         platform_tags: true,
         heat_bars: true,
@@ -1101,7 +1096,6 @@ pub(crate) fn parse(text: &str) -> Config {
                     cfg.collapse_timeouts = flag(v).unwrap_or(cfg.collapse_timeouts)
                 }
                 "dim_timeouts" => cfg.dim_timeouts = flag(v).unwrap_or(cfg.dim_timeouts),
-                "flame" => cfg.flame = flag(v).unwrap_or(cfg.flame),
                 "first_glow" => cfg.first_glow = flag(v).unwrap_or(cfg.first_glow),
                 "platform_tags" => cfg.platform_tags = flag(v).unwrap_or(cfg.platform_tags),
                 "heat_bars" => cfg.heat_bars = flag(v).unwrap_or(cfg.heat_bars),
@@ -1455,7 +1449,6 @@ pub(crate) fn render(cfg: &Config) -> String {
         out.push_str(&format!("quiet_tabs={}\n", cfg.quiet_tabs.join(",")));
     }
     for (on, key) in [
-        (cfg.flame, "flame"),
         (cfg.first_glow, "first_glow"),
         (cfg.platform_tags, "platform_tags"),
         (cfg.heat_bars, "heat_bars"),
@@ -2191,21 +2184,21 @@ mod tests {
     #[test]
     fn the_marks_are_on_unless_the_config_says_off_and_only_the_off_is_written() {
         let d = parse("");
-        assert!(
-            d.flame && d.first_glow && d.platform_tags,
-            "on, like every other app"
-        );
-        assert!(!render(&d).contains("flame") && !render(&d).contains("first_glow"));
-        let c = parse("flame=off\nfirst_glow=off\nplatform_tags=off\n");
-        assert!(!c.flame && !c.first_glow && !c.platform_tags);
+        assert!(d.first_glow && d.platform_tags, "on, like every other app");
+        assert!(!render(&d).contains("first_glow"));
+        let c = parse("first_glow=off\nplatform_tags=off\n");
+        assert!(!c.first_glow && !c.platform_tags);
         let out = render(&c);
-        for k in ["flame=off\n", "first_glow=off\n", "platform_tags=off\n"] {
+        for k in ["first_glow=off\n", "platform_tags=off\n"] {
             assert!(out.contains(k), "{k}");
         }
-        assert!(parse("flame=maybe\n").flame, "unknown keeps the default");
+        assert!(
+            parse("first_glow=maybe\n").first_glow,
+            "unknown keeps the default"
+        );
         assert_eq!(
-            edit_in_place("# mine\n", &parse("flame=off\n")),
-            "# mine\nflame=off\n"
+            edit_in_place("# mine\n", &parse("first_glow=off\n")),
+            "# mine\nfirst_glow=off\n"
         );
     }
 

@@ -90,7 +90,6 @@ pub(super) const ROWS: &[Row] = &[
         "settings.d_badges",
         None,
     ),
-    row("flame", 0, Kind::Bool, "settings.d_flame", None),
     row(
         "seventv_paints",
         0,
@@ -613,7 +612,6 @@ pub(super) fn stored_current(app: &App, key: &str) -> String {
         "tab_event_light" => onoff(app.event_light),
         k if app.inline.get(k).is_some() => onoff(app.inline.get(k) == Some(true)),
         "dim_timeouts" => onoff(app.marks.dim),
-        "flame" => onoff(app.marks.flame),
         "first_glow" => onoff(app.marks.first),
         "platform_tags" => onoff(app.marks.platform),
         "heat_bars" => onoff(app.marks.bar),
@@ -718,7 +716,6 @@ fn stored_apply(app: &mut App, key: &str, word: &str) {
         "tab_event_light" => app.event_light = on,
         k if app.inline.set(k, on) => {}
         "dim_timeouts" => app.marks.dim = on,
-        "flame" => app.marks.flame = on,
         "first_glow" => app.marks.first = on,
         "platform_tags" => app.marks.platform = on,
         "heat_bars" => app.marks.bar = on,

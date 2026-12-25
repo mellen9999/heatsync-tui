@@ -134,9 +134,9 @@ impl Rows {
         self.col += ew;
     }
 
-    /// a mark of the row's own prefix (the heatsync flame, a picked heatsync badge) on the console's
-    /// picture tier: the two cells an emoji takes, a picture once it is built. until then, and for
-    /// good where nothing can draw it (no emoji font), `stand` holds the first cell and the second is
+    /// a mark of the row's own prefix (a picked heatsync badge) on the console's
+    /// picture tier: the two cells an emoji takes, a picture once it is built. until then, `stand`
+    /// holds the first cell and the second is
     /// blank: the same width as the picture, so a line never moves either way.
     pub(super) fn mark_slot(&mut self, cluster: &str, stand: Span<'static>, fb: &FbEmotes) {
         let w = emojikey::W;
@@ -250,7 +250,6 @@ mod tests {
 
     const BIG: Look<'static> = Look {
         marks: crate::layout::Marks {
-            flame: true,
             first: true,
             platform: true,
             bar: true,
@@ -475,8 +474,8 @@ mod tests {
             .all(|r| r.places.iter().all(|p| p.col + p.w <= 20)));
     }
 
-    /// the flame's three cells on a one-row line: its picture, or the `H` in the same cells.
-    fn flame_row(fb: &FbEmotes, user: &UserLook, stripe: bool) -> (String, Vec<Place>) {
+    /// a one-row line's mark cells: its picture, or the plain glyph in the same cells.
+    fn mark_row(fb: &FbEmotes, user: &UserLook, stripe: bool) -> (String, Vec<Place>) {
         let look = Look {
             user: Some(user),
             zebra: stripe,
@@ -499,73 +498,21 @@ mod tests {
         )
     }
 
-    fn known() -> UserLook {
-        UserLook {
-            known: true,
-            ..Default::default()
-        }
-    }
-
     #[test]
-    fn on_the_console_a_heatsync_users_flame_is_a_picture_and_never_an_h() {
+    fn a_picked_badge_is_a_picture_on_the_console() {
         let (fb, fmt) = console();
-        let flame = emojikey::key("\u{1f525}", 1);
-        // asked for, still being built: the `H` holds the cells (and the picture is requested)
-        let before = fb.test_cached();
-        let (loading, places) = flame_row(&fb, &known(), false);
-        assert_eq!(loading, "H  u: hi");
-        assert!(places.is_empty());
-        assert_eq!(
-            fb.test_cached(),
-            before + 1,
-            "the flame picture was asked for"
-        );
-        // built: a picture in the two cells, no `H` anywhere, nothing moved
-        fb.test_ready_emoji(&fmt, &flame, red());
-        let (ready, places) = flame_row(&fb, &known(), false);
-        assert_eq!(ready, "   u: hi");
-        assert!(!ready.contains('H'));
-        assert_eq!(ready.len(), loading.len(), "the line does not move");
-        assert_eq!(places.len(), 1);
-        assert_eq!((places[0].col, places[0].w), (0, 2));
-        assert_eq!(places[0].key, flame);
-        // on a stripe it is its own copy, flattened onto the stripe
-        let striped = crate::zebra::picture_key(flame.clone(), crate::zebra::Under::Stripe);
-        fb.test_ready_emoji(&fmt, &striped, red());
-        let (_, on_stripe) = flame_row(&fb, &known(), true);
-        assert_eq!(on_stripe[0].key, striped);
-    }
-
-    #[test]
-    fn with_no_emoji_font_the_flame_stays_the_h() {
-        let (fb, _) = console();
-        fb.test_missing_emoji(&emojikey::key("\u{1f525}", 1));
-        let (row, places) = flame_row(&fb, &known(), false);
-        assert_eq!(row, "H  u: hi");
-        assert!(places.is_empty());
-    }
-
-    #[test]
-    fn a_picked_badge_is_a_picture_that_replaces_the_flame() {
-        let (fb, fmt) = console();
-        let flame = emojikey::key("\u{1f525}", 1);
         let star = emojikey::key(&emojikey::mark("plus_12m"), 1);
-        fb.test_ready_emoji(&fmt, &flame, red());
         fb.test_ready_emoji(&fmt, &star, red());
         let picked = UserLook {
-            known: true,
             badge: heatsync_core::hsbadge::by_id("plus_12m"),
             ..Default::default()
         };
-        let (row, places) = flame_row(&fb, &picked, false);
-        // the badge's picture trails the name; the flame is gone, the `H` and the `★` too
-        assert_eq!(places.len(), 1, "one heatsync mark per name");
+        let (row, places) = mark_row(&fb, &picked, false);
+        // the badge's picture trails the name; the glyph and its ascii stand-in are gone
+        assert_eq!(places.len(), 1);
         assert_eq!(places[0].key, star);
         assert_eq!((places[0].col, places[0].w), (2, 2), "{row:?}");
-        assert!(
-            !row.contains('H') && !row.contains('★') && !row.contains('*'),
-            "{row:?}"
-        );
+        assert!(!row.contains('★') && !row.contains('*'), "{row:?}");
         assert!(row.starts_with("u"), "{row:?}");
     }
 
@@ -576,12 +523,12 @@ mod tests {
             badge: heatsync_core::hsbadge::by_id("ember"),
             ..Default::default()
         };
-        let (waiting, none) = flame_row(&fb, &picked, false);
+        let (waiting, none) = mark_row(&fb, &picked, false);
         assert!(none.is_empty());
         // the glyph (the console turns it into ascii at the frame) holds the first cell
         assert_eq!(waiting, "u \u{25b2} : hi");
         fb.test_ready_emoji(&fmt, &emojikey::key(&emojikey::mark("ember"), 1), red());
-        let (ready, places) = flame_row(&fb, &picked, false);
+        let (ready, places) = mark_row(&fb, &picked, false);
         assert_eq!(
             ready.chars().count(),
             waiting.chars().count(),
@@ -591,21 +538,19 @@ mod tests {
     }
 
     #[test]
-    fn no_other_tier_asks_for_a_picture_of_the_flame_or_a_badge() {
+    fn no_other_tier_asks_for_a_picture_of_a_badge() {
         let store = EmoteStore::test_store(8, 16);
         let picked = UserLook {
             badge: heatsync_core::hsbadge::by_id("ember"),
             ..Default::default()
         };
         for mode in [EmoteMode::Term(&store), EmoteMode::Text] {
-            for user in [known(), picked.clone()] {
-                let look = Look {
-                    user: Some(&user),
-                    ..Look::default()
-                };
-                let rows = layout_message(&msg("hi"), EmoteSet::none(), mode, 40, &look);
-                assert!(rows[0].places.is_empty());
-            }
+            let look = Look {
+                user: Some(&picked),
+                ..Look::default()
+            };
+            let rows = layout_message(&msg("hi"), EmoteSet::none(), mode, 40, &look);
+            assert!(rows[0].places.is_empty());
         }
     }
 }

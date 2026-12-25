@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=zobraziť heatsync emotky
 settings.d_suggest_heatsync_emotes=navrhovať tvoje heatsync emotky
 settings.d_holiday_emotes_first=sviatočné emote prvé v októbri a decembri
 settings.d_case_insensitive_emotes=zhoda mien emotikon bez ohľadu na veľkosť písmen
-settings.d_flame=plameň pred menom používateľa heatsync
 settings.d_first_glow=označiť prvú správu chattera
 settings.d_platform_tags=pruh platformy na riadkoch zlúčenej karty
 settings.d_heat_bars=pruh žiaru pred menom na twitchi

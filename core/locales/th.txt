@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=แสดงอีโมต heatsync
 settings.d_suggest_heatsync_emotes=แนะนำอีโมต heatsync ของคุณ
 settings.d_holiday_emotes_first=emote เทศกาลขึ้นก่อนในเดือนตุลาคมและธันวาคม
 settings.d_case_insensitive_emotes=จับคู่ชื่ออีโมตไม่ว่าจะเป็นตัวพิมพ์ใหญ่หรือเล็ก
-settings.d_flame=เปลวไฟหน้าชื่อผู้ใช้ heatsync
 settings.d_first_glow=ติดป้ายข้อความแรกของผู้แชท
 settings.d_platform_tags=แถบแพลตฟอร์มบนบรรทัดของแท็บรวม
 settings.d_heat_bars=แถบความร้อนหน้าชื่อ twitch

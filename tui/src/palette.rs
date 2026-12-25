@@ -217,16 +217,20 @@ pub fn badge(b: Badge) -> Style {
     }
 }
 
-/// the `[H]` mark on the bare console: black on yellow, the nearest of its 8 colours to the
-/// brand orange (no 24-bit path there).
-pub const HS_MARK_CONSOLE: Style = Style::new()
-    .fg(Color::Black)
-    .bg(Color::Yellow)
-    .add_modifier(Modifier::BOLD);
-
 /// a picked heatsync badge: its glyph in its ansi hue.
 pub fn hs_badge(b: &heatsync_core::hsbadge::HsBadge) -> Style {
     Style::new().fg(color(b.hue))
+}
+
+/// the heatsync plus mark's text form: a `+` in the colour of its step's globe, bold + reverse video for the last.
+pub fn plus_mark(months: u32) -> Style {
+    let ink = heatsync_core::plustenure::ink(months);
+    let s = Style::new().fg(color(ink.hue));
+    if ink.bold && ink.reverse {
+        s.add_modifier(Modifier::BOLD | Modifier::REVERSED)
+    } else {
+        s
+    }
 }
 
 /// glyph + style per event kind (an empty glyph draws no mark). green=live, red=mod/danger, yellow=money+hype,

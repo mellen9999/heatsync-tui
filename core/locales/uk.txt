@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=показувати emotes heatsync
 settings.d_suggest_heatsync_emotes=пропонувати твої emotes heatsync
 settings.d_holiday_emotes_first=святкові емоути першими в жовтні та грудні
 settings.d_case_insensitive_emotes=шукати імена емодзі в будь-якому регістрі
-settings.d_flame=вогник перед іменем користувача heatsync
 settings.d_first_glow=позначати перше повідомлення чатера
 settings.d_platform_tags=смуга платформи на рядках об'єднаної вкладки
 settings.d_heat_bars=смужка жару перед ніком на twitch

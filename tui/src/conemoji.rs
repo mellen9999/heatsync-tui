@@ -4,7 +4,7 @@
 //! colour emoji font, a sequence the font lacks, and every text row: the
 //! composer, the footer, a reply's context) it is a dim `::` filling its two
 //! cells: plain ascii every console font has, the width of the emoji, so a line
-//! never moves whether its picture exists or not (the flame's `[H]` rule), and
+//! never moves whether its picture exists or not (a mark's own stand-in rule), and
 //! not `?`, which is the key that lists the keys. it says "an emoji was here",
 //! not which: there is no table of emoji names, on purpose.
 //!

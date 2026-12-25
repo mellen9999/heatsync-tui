@@ -156,15 +156,19 @@ the app tells you once, when it starts, if `focus-events` is off. a copy that on
 
 ## on the linux console
 
-no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the app knows, even through tmux. it uses all 16 console colours and draws plain ascii marks where a console font has no glyph (`*` `+` `o` `!` for events, `H` for the heatsync flame), so a line never moves.
+no desktop, just the text screen (tty1, tty2…), bare or with tmux on it: the app knows, even through tmux. it uses all 16 console colours and draws plain ascii marks where a console font has no glyph (`*` `+` `o` `!` for events, `H` for a heatsync plus member's mark), so a line never moves.
 
-where the console shows pictures, the flame and the heatsync badge you picked are pictures too (the flame from your colour emoji font); the ascii mark holds their place until they are built.
+where the console shows pictures, the heatsync plus mark and the heatsync badge you picked are pictures too (drawn by the app itself, no font needed); the ascii mark holds their place until they are built.
 
 on that console an emoji in a line is as tall as an emote (two rows, four cells wide) and four rows tall on a line of only emoji; a reply's dim context row and the message box keep it at one row. `emoji_size=1x` (in `s`) brings back the one-row size.
 
 beside a chatter's role badges, on a picture tier with `badges=pictures`: the sub badge they picked on heatsync (`sub_flair=off` hides it), chatterino's badges (`third_party_badges=off`) and their 7tv badge (`seventv_paints=off`). a text-only terminal draws none.
 
 both lists come through heatsync.org, so chatterino and 7tv never see you. betterttv's badges are svg and frankerfacez has no list on heatsync, so neither shows.
+
+an active heatsync plus member wears heatsync's badge after their name from day one, with art for how long they have been subbed (seventeen steps, up to ten years): a picture on a picture tier, an `H` in the step's colour elsewhere. it replaces any heatsync badge they picked.
+
+their user card (`c`) says how long they have been subbed.
 
 while it runs, the console's sixteen colours are heatsync's own: true yellow, the link blue, the gray, every row fill. quit, a crash, `kill` and ctrl-z all give the console its own colours back.
 
@@ -300,7 +304,7 @@ run it again any time to change the ticks. with an account login, sends go throu
 - a twitch line that comes with bits (a cheer) asks heatsync.org once for that room's cheer pictures: the room's name, no login. the pictures are twitch's own, fetched from its image host (d3aqoihi2n8ty8.cloudfront.net). nothing is asked in the demo or for a line with no bits.
 - with a twitch login made in the terminal, opening a twitch room asks twitch's own api (api.twitch.tv) once for the emotes you may use there: your subs and the room's follower emotes. the login's token goes to twitch and nowhere else, and the answer is kept for the run.
 - a twitch login made before that needs `heatsync-tui login twitch` again, for the emote permission, and the app says so once. with only a heatsync account, heatsync.org is asked instead, with that room's number. nothing is asked with neither login or in the demo.
-- the chatters on screen are looked up on heatsync.org in small batches, no login attached: their id (for paints, badges and the flame) and a twitch chatter's login (for the heat bar). `heat_bars=off` stops the logins.
+- the chatters on screen are looked up on heatsync.org in small batches, no login attached: their id (for paints, badges and the plus mark) and a twitch chatter's login (for the heat bar). `heat_bars=off` stops the logins.
 - the names of the twitch and kick channels you have open go to heatsync.org every 90 seconds (and a moment after you open one), no login attached, so a live one gets a ● on its tab. nothing is asked in the demo.
 - `community_mutes=on` (off by default) asks heatsync.org every ten minutes which names many people muted in each twitch and kick channel you have open: the channel's name, no login. those names' lines are hidden there. nothing is asked in the demo.
 - `chat_logs=on` (off by default) saves every live line of every open channel on this machine, one file a day: `logs/<platform>/<channel>/<yyyy-mm-dd>.log` in the settings folder (`~/.config/heatsync`), owner-only. nothing is sent anywhere; read one with `less`.

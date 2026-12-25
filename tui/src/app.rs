@@ -135,7 +135,7 @@ pub(crate) struct App {
     /// which inline rows the chat tabs take: feed posts (`inline_op`, `inline_mop`, `inline_re`) and a dm or
     /// whisper (`inline_dm`), the account's `inlineNotifs` map (persisted; posts on, dms off by default).
     pub(crate) inline: crate::inline::Inline,
-    /// the flame, the first-message tag and the platform bar (`flame`, `first_glow`, `platform_tags`).
+    /// the first-message tag, the platform bar and the heat bar (`first_glow`, `platform_tags`, `heat_bars`).
     pub(crate) marks: crate::layout::Marks,
     /// a line sent with a login made here carries its emote ticket (`share_emotes`, persisted, on by
     /// default). off: no ticket is asked for and the line leaves exactly as typed.

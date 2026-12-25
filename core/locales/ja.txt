@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=heatsync エモートを表示
 settings.d_suggest_heatsync_emotes=heatsync エモートを提案
 settings.d_holiday_emotes_first=10月と12月は季節の emote を先頭に
 settings.d_case_insensitive_emotes=大文字小文字を区別せずエモート名を一致
-settings.d_flame=heatsync ユーザーの名前の前に炎
 settings.d_first_glow=初めての発言に印を付ける
 settings.d_platform_tags=統合タブの行にプラットフォームの帯
 settings.d_heat_bars=twitch の名前の前に熱バー

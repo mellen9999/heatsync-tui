@@ -8,7 +8,7 @@
 use std::sync::mpsc::{channel, Receiver};
 
 use heatsync_core::i18n::{tr, trf};
-use heatsync_core::{iso, Badge, Channel, Platform};
+use heatsync_core::{iso, Badge, Channel, Message, Platform};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use serde_json::{json, Value};
@@ -45,6 +45,8 @@ pub(crate) struct Card {
     pub(crate) platform: Platform,
     pub(crate) user: String,
     pub(crate) badges: Vec<Badge>,
+    /// when their heatsync plus began (unix seconds), while it is active: the card names the mark and how long.
+    pub(crate) plus: Option<i64>,
     /// their last lines in this tab, oldest first.
     pub(crate) recent: Vec<String>,
     /// the log link of the line the card was opened from, when it has one.
@@ -440,6 +442,7 @@ pub(crate) fn open_named_with(
             .map(|(p, n)| (p, n.to_string())),
         platform,
         badges: seen.map(|m| m.badges.clone()).unwrap_or_default(),
+        plus: seen.and_then(|m| plus_of(app, m)),
         recent: recent(ch, platform, &user),
         load: Load::Asking,
         note: Some(app.notes.text(platform, &user).to_string()).filter(|t| !t.is_empty()),
@@ -486,6 +489,7 @@ pub(crate) fn open_with(
         room: crate::input::row_room(ch, m),
         platform,
         badges: m.badges.clone(),
+        plus: plus_of(app, m),
         recent: recent(ch, platform, &user),
         load: Load::Asking,
         note: Some(app.notes.text(platform, &user).to_string()).filter(|t| !t.is_empty()),
@@ -615,6 +619,23 @@ fn label(key: &str) -> &'static str {
     }
 }
 
+/// when this line's sender began their heatsync plus, if the look held for them says it is active.
+fn plus_of(app: &App, m: &Message) -> Option<i64> {
+    app.paints
+        .look_for(m.uid.as_deref(), &m.user, m.color.is_some())?
+        .plus
+}
+
+/// the card's plus line: the mark in its step's colour, the name, and how long they have been subbed.
+fn plus_line(since: i64, now: i64) -> Line<'static> {
+    let months = heatsync_core::plustenure::months(since, now);
+    Line::from(vec![
+        Span::raw(" "),
+        Span::styled("H", palette::plus_mark(months)),
+        Span::styled(format!(" heatsync plus {}", ago(now, since)), palette::TEXT),
+    ])
+}
+
 /// the card as lines, `width` columns wide.
 pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
     let w = usize::from(width).saturating_sub(2).max(8);
@@ -636,6 +657,9 @@ pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
         let mut s = vec![Span::raw(" ")];
         s.extend(c.badges.iter().map(|&b| crate::layout::badge_span(b)));
         out.push(Line::from(s));
+    }
+    if let Some(since) = c.plus {
+        out.push(plus_line(since, crate::clock::now_secs() as i64));
     }
     out.push(Line::raw(""));
     let mut fact = |k: &str, v: String| {

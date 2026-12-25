@@ -22,8 +22,6 @@ use crate::http;
 const CACHE_CAP: usize = 4096;
 /// live name colors kept by username.
 const NAMES_CAP: usize = 1024;
-/// senders vouched for by a line they sent through heatsync, kept.
-const PRESENT_CAP: usize = 2048;
 /// ids waiting for a batch — a raid's worth of new chatters is bounded.
 const PENDING_CAP: usize = 512;
 /// senders whose emote set is held (non-empty ones only), the oldest out first.
@@ -35,7 +33,7 @@ const RETRY: Duration = Duration::from_secs(30);
 /// minimum spacing of batches, so a busy channel is a trickle, not a stream.
 const SPACING: Duration = Duration::from_millis(500);
 
-/// what we know about one chatter. the `Default` (all empty, not known) is a cached "nothing set".
+/// what we know about one chatter. the `Default` (all empty) is a cached "nothing set".
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct UserLook {
     pub(crate) paint: Option<Paint>,
@@ -48,9 +46,18 @@ pub(crate) struct UserLook {
     /// the badge picture 7tv gives them (an address on 7tv's own badge path): drawn beside the room's badges
     /// unless 7tv's are off.
     pub(crate) stv_badge: Option<String>,
-    /// we hold a non-empty heatsync emote set for them: a heatsync user, as far as this
-    /// app can tell. it draws the flame, unless a badge stands in for it.
-    pub(crate) known: bool,
+    /// when they first subscribed to heatsync plus, unix seconds: the server sends it only while the plus
+    /// is active, so `Some` is an active member. it draws the plus mark, in place of any picked badge.
+    pub(crate) plus: Option<i64>,
+}
+
+impl UserLook {
+    /// whole months their plus has run at today's date, if it is active.
+    pub(crate) fn plus_months(&self) -> Option<u32> {
+        let since = self.plus?;
+        let now = i64::try_from(crate::clock::now_secs()).unwrap_or(i64::MAX);
+        Some(heatsync_core::plustenure::months(since, now))
+    }
 }
 
 /// one finished batch: each id's look, and the emote set the same answer carried for it.
@@ -65,10 +72,6 @@ pub(crate) struct Paints {
     /// (kick/youtube frames may omit it). newest wins.
     names: HashMap<String, String>,
     names_order: VecDeque<String>,
-    /// sender ids seen sending through heatsync (a line whose emote ticket the server knew): heatsync
-    /// users, whatever their cached look says. memory only, oldest out first.
-    present: HashSet<String>,
-    present_order: VecDeque<String>,
     /// a sender's heatsync emote set by sender id, from the answer that gave their look: the server's frame
     /// carries a set only when its own cache held it, so a first line is drawn from here when the frame had none.
     sets: HashMap<String, Arc<[Held]>>,
@@ -89,8 +92,6 @@ impl Paints {
             order: VecDeque::new(),
             names: HashMap::new(),
             names_order: VecDeque::new(),
-            present: HashSet::new(),
-            present_order: VecDeque::new(),
             sets: HashMap::new(),
             sets_order: VecDeque::new(),
             pending: Vec::new(),
@@ -131,34 +132,14 @@ impl Paints {
         self.pending.push(id.to_string());
     }
 
-    /// a sender id seen sending through heatsync: it wears the flame from now on.
-    pub(crate) fn vouch(&mut self, id: &str) {
-        if id.is_empty() || self.present.contains(id) {
-            return;
-        }
-        if self.present.len() >= PRESENT_CAP {
-            if let Some(old) = self.present_order.pop_front() {
-                self.present.remove(&old);
-            }
-        }
-        self.present.insert(id.to_string());
-        self.present_order.push_back(id.to_string());
-        // a cached look is marked once here, so drawing it never copies it
-        if let Some(l) = self.known.get_mut(id) {
-            l.known = true;
-        }
-    }
-
     /// what to draw a line's name with: the cached look for its sender id,
     /// else (only when chat sent no color) a live color matched by username.
-    /// a vouched sender is known either way.
     pub(crate) fn look_for(
         &self,
         uid: Option<&str>,
         user: &str,
         has_color: bool,
     ) -> Option<Cow<'_, UserLook>> {
-        let vouched = !self.present.is_empty() && uid.is_some_and(|u| self.present.contains(u));
         if let Some(l) = uid.and_then(|u| self.known.get(u)) {
             return Some(Cow::Borrowed(l));
         }
@@ -167,12 +148,8 @@ impl Paints {
         } else {
             self.names.get(&user.to_lowercase())
         };
-        if color.is_none() && !vouched {
-            return None;
-        }
         Some(Cow::Owned(UserLook {
-            color: color.cloned(),
-            known: vouched,
+            color: Some(color?.clone()),
             ..Default::default()
         }))
     }
@@ -319,8 +296,7 @@ impl Paints {
         fresh
     }
 
-    fn store(&mut self, id: String, mut look: UserLook) {
-        look.known |= self.present.contains(&id);
+    fn store(&mut self, id: String, look: UserLook) {
         if self.known.insert(id.clone(), look).is_none() {
             self.order.push_back(id);
         }
@@ -345,17 +321,14 @@ fn fetch(ids: &[String]) -> Option<Got> {
     } else {
         http::cosmetics(&stv_ids)?
     };
-    // the flame sits on a twitch, kick or youtube name alike: every id the batch route knows is asked about
+    // a sender's emote set is the same on a twitch, kick or youtube name: every id the batch route knows is asked about
     let keys: Vec<String> = ids.iter().filter_map(|i| sender_key(i)).collect();
     let sets = if keys.is_empty() {
         Value::Null
     } else {
         http::sender_sets(&keys)?
     };
-    let mut got = resolve(ids, &hs, &stv);
-    for (id, look) in got.iter_mut() {
-        look.known = is_known(&sets, id);
-    }
+    let got = resolve(ids, &hs, &stv);
     Some((
         got,
         sets_of(&sets, ids, crate::clock::now_ms().max(0) as u64),
@@ -363,7 +336,7 @@ fn fetch(ids: &[String]) -> Option<Got> {
 }
 
 /// the same answer's emote sets by sender id: what a line of theirs can draw (core `senderset`). no new
-/// request: this is the call the flame already makes.
+/// request: this is the call the senders' sets already ride.
 fn sets_of(answer: &Value, ids: &[String], now_ms: u64) -> HashMap<String, Vec<Held>> {
     let Some(sets) = answer.get("sets") else {
         return HashMap::new();
@@ -394,25 +367,6 @@ pub(crate) fn sender_key(id: &str) -> Option<String> {
         && c.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
     shape.then(|| format!("ytc:{c}"))
-}
-
-/// `/api/users/emotes/batch` body → is this sender a heatsync user: it holds an emote set, or the
-/// route knows it sends through heatsync with no account (`present`). the answer is keyed by what
-/// was sent; an id that doesn't resolve comes back `[]`.
-fn is_known(sets: &Value, id: &str) -> bool {
-    let Some(key) = sender_key(id) else {
-        return false;
-    };
-    let held = sets
-        .get("sets")
-        .and_then(|s| s.get(&key))
-        .and_then(Value::as_array)
-        .is_some_and(|rows| !rows.is_empty());
-    held || sets
-        .get("present")
-        .and_then(|p| p.get(&key))
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
 }
 
 fn stv_known(id: &str) -> bool {
@@ -473,6 +427,12 @@ fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook>
                 .and_then(|b| b.get(id))
                 .and_then(Value::as_str)
                 .and_then(heatsync_core::hsbadge::by_id);
+            // `plus` is id → the ISO date their plus began, for active members only; anything else is no plus
+            let plus = hs
+                .get("plus")
+                .and_then(|b| b.get(id))
+                .and_then(Value::as_str)
+                .and_then(heatsync_core::iso::parse);
             let stv_badge = stv
                 .get("cosmetics")
                 .and_then(|c| c.get(id))
@@ -486,7 +446,7 @@ fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook>
                     color,
                     badge,
                     stv_badge,
-                    known: false,
+                    plus,
                 },
             )
         })
@@ -579,7 +539,7 @@ mod tests {
     }
 
     #[test]
-    fn the_flame_batch_answer_also_yields_each_senders_set_by_sender_id() {
+    fn the_batch_answer_also_yields_each_senders_set_by_sender_id() {
         let answer = json!({"sets": {
             "twitch:1": [{"custom_name": "catJAM", "url": "https://cdn.heatsync.org/c.webp", "source": "upload"}],
             "kick:2": [{"custom_name": "Hidden", "cw": "gore"}],
@@ -645,19 +605,10 @@ mod tests {
         assert!(p.pump().is_empty());
     }
 
-    #[test]
-    fn a_held_emote_set_is_what_makes_a_chatter_known() {
-        let sets = json!({"sets": {"twitch:1": [{"name": "catJAM"}], "twitch:2": []}});
-        assert!(is_known(&sets, "1"));
-        assert!(!is_known(&sets, "2"), "an empty set is a stranger");
-        assert!(!is_known(&sets, "3"), "never answered is a stranger");
-        assert!(!is_known(&Value::Null, "1"));
-    }
-
     const UC: &str = "UCabcdefghijklmnopqrstuv";
 
     #[test]
-    fn a_kick_or_youtube_chatter_is_asked_by_their_own_key_and_known_the_same_way() {
+    fn a_kick_or_youtube_chatter_is_asked_by_their_own_key() {
         assert_eq!(sender_key("123").as_deref(), Some("twitch:123"));
         assert_eq!(sender_key("kick_456").as_deref(), Some("kick:456"));
         assert_eq!(
@@ -676,15 +627,6 @@ mod tests {
         ] {
             assert_eq!(sender_key(no), None, "{no}");
         }
-        let sets = json!({
-            "sets": {"kick:456": [{"name": "catJAM"}], format!("ytc:{UC}"): [], "kick:7": []},
-            "present": {format!("ytc:{UC}"): true, "kick:8": false}});
-        assert!(is_known(&sets, "kick_456"), "a held set");
-        assert!(is_known(&sets, &format!("yt_{UC}")), "present, no set");
-        assert!(!is_known(&sets, "kick_7"), "an empty set is a stranger");
-        assert!(!is_known(&sets, "kick_8"), "present false");
-        // a kick id is not the twitch id of the same number
-        assert!(!is_known(&sets, "456"));
     }
 
     #[test]
@@ -701,37 +643,43 @@ mod tests {
     }
 
     #[test]
-    fn a_vouched_sender_is_known_with_or_without_a_cached_look() {
-        let mut p = Paints::new();
-        assert!(p.look_for(Some("9"), "a", true).is_none());
-        p.vouch("9");
-        assert!(p.look_for(Some("9"), "a", true).unwrap().known);
-        assert!(
-            p.look_for(Some("8"), "b", true).is_none(),
-            "only that sender"
+    fn the_plus_map_gives_each_active_member_their_first_subscribed_date_and_nobody_else() {
+        let hs = json!({"paints": {}, "plus": {
+            "1": "2026-01-02T03:04:05.678Z",
+            "2": "not a date",
+            "3": 7,
+            "4": "2026-02-30T00:00:00.000Z",
+        }});
+        let got = resolve(&ids(&["1", "2", "3", "4", "5"]), &hs, &Value::Null);
+        assert_eq!(
+            got["1"].plus,
+            heatsync_core::iso::parse("2026-01-02T03:04:05Z")
         );
-        p.insert_for_test(
-            "9",
-            UserLook {
-                color: Some("#ff0000".into()),
-                ..Default::default()
-            },
-        );
-        let l = p.look_for(Some("9"), "a", true).unwrap();
-        assert!(l.known && l.color.as_deref() == Some("#ff0000"));
-        for i in 0..PRESENT_CAP + 10 {
-            p.vouch(&format!("x{i}"));
+        assert!(got["1"].plus.is_some());
+        for k in ["2", "3", "4", "5"] {
+            assert!(got[k].plus.is_none(), "{k}: not a member, or not a date");
         }
-        assert!(p.present.len() <= PRESENT_CAP && p.present_order.len() <= PRESENT_CAP);
-        // the list keeps its size; a look marked while it was on it keeps the mark
-        assert!(
-            p.look_for(Some("x0"), "c", true).is_none(),
-            "the oldest went first"
-        );
-        assert!(p.look_for(Some("9"), "a", true).unwrap().known);
-        assert!(
-            matches!(p.look_for(Some("9"), "a", true), Some(Cow::Borrowed(_))),
-            "never copied"
+        // a server that predates the map sends none at all
+        let old = resolve(&ids(&["1"]), &json!({"paints": {}}), &Value::Null);
+        assert!(old["1"].plus.is_none());
+    }
+
+    #[test]
+    fn a_looks_months_are_whole_months_since_the_first_day_and_none_without_a_plus() {
+        use heatsync_core::plustenure::MONTH_SECS;
+        let now = i64::try_from(crate::clock::now_secs()).unwrap();
+        let at = |ago: i64| UserLook {
+            plus: Some(now - ago),
+            ..Default::default()
+        };
+        assert_eq!(UserLook::default().plus_months(), None);
+        assert_eq!(at(0).plus_months(), Some(0));
+        assert_eq!(at(3 * MONTH_SECS + 60).plus_months(), Some(3));
+        assert_eq!(at(120 * MONTH_SECS + 60).plus_months(), Some(120));
+        assert_eq!(
+            at(-5 * MONTH_SECS).plus_months(),
+            Some(0),
+            "a future date is no tenure"
         );
     }
 

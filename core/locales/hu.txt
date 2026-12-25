@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=heatsync emote-ok mutatása
 settings.d_suggest_heatsync_emotes=heatsync emote-ok javaslása
 settings.d_holiday_emotes_first=ünnepi emote-ok előre októberben és decemberben
 settings.d_case_insensitive_emotes=emote-nevek egyeztetése kis- és nagybetűtől függetlenül
-settings.d_flame=láng egy heatsync-felhasználó neve előtt
 settings.d_first_glow=a csevegő első üzenetének jelölése
 settings.d_platform_tags=platformsáv az összevont fül soraiban
 settings.d_heat_bars=hősáv egy twitch-név előtt

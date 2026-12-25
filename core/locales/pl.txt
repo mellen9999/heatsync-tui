@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=pokaż emotki heatsync
 settings.d_suggest_heatsync_emotes=podpowiadaj twoje emotki heatsync
 settings.d_holiday_emotes_first=świąteczne emotki najpierw w październiku i grudniu
 settings.d_case_insensitive_emotes=dopasuj nazwy emotek bez względu na wielkość liter
-settings.d_flame=płomień przed nazwą użytkownika heatsync
 settings.d_first_glow=oznacz pierwszą wiadomość czatownika
 settings.d_platform_tags=pasek platformy na wierszach połączonej karty
 settings.d_heat_bars=pasek ciepła przed nazwą na twitchu

@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=عرض إيموتات heatsync
 settings.d_suggest_heatsync_emotes=اقتراح إيموتات heatsync الخاصة بك
 settings.d_holiday_emotes_first=إيموتات المناسبات أولًا في أكتوبر وديسمبر
 settings.d_case_insensitive_emotes=مطابقة أسماء الإيموجي بأي حالة أحرف
-settings.d_flame=لهب قبل اسم مستخدم heatsync
 settings.d_first_glow=وسم أول رسالة لكل متحدث
 settings.d_platform_tags=شريط المنصة على أسطر التبويب المدمج
 settings.d_heat_bars=شريط الحرارة قبل اسم مستخدم تويتش

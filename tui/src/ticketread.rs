@@ -12,7 +12,6 @@ use heatsync_core::emote::{Emote, EmoteSet};
 use heatsync_core::Channel;
 
 use crate::app::{App, Feed};
-use crate::paints::Paints;
 
 /// tickets held at once.
 const CAP: usize = 512;
@@ -108,11 +107,6 @@ impl Tickets {
         self.hold(n, Held::Picks(picks.into()));
     }
 
-    /// the server knew the ticket: its line was sent through heatsync, and its sender is a heatsync user.
-    pub(crate) fn vouches(&self, ticket: Option<u32>) -> bool {
-        ticket.is_some_and(|n| matches!(self.held.get(&n), Some(Held::Picks(_))))
-    }
-
     fn hold(&mut self, n: u32, h: Held) {
         if self.held.insert(n, h).is_none() {
             self.order.push_back(n);
@@ -170,9 +164,8 @@ impl Tickets {
     }
 }
 
-/// the lines already in `channels` that carry one of `fresh`: their picks go on, and their senders are
-/// vouched for.
-fn rescan(channels: &mut [Channel], paints: &mut Paints, fresh: &HashMap<u32, Arc<[Emote]>>) {
+/// the lines already in `channels` that carry one of `fresh`: their picks go on.
+fn rescan(channels: &mut [Channel], fresh: &HashMap<u32, Arc<[Emote]>>) {
     for ch in channels {
         for m in ch.messages.iter_mut() {
             let Some(p) = m.extra.ticket.and_then(|n| fresh.get(&n)) else {
@@ -180,9 +173,6 @@ fn rescan(channels: &mut [Channel], paints: &mut Paints, fresh: &HashMap<u32, Ar
             };
             if !p.is_empty() {
                 m.emotes = with(m.emotes.take(), p);
-            }
-            if let Some(u) = &m.uid {
-                paints.vouch(u);
             }
         }
     }
@@ -197,7 +187,7 @@ pub(crate) fn pump(app: &mut App) {
     }
     let fresh = app.tickets.step(Instant::now());
     if !fresh.is_empty() {
-        rescan(&mut app.channels, &mut app.paints, &fresh);
+        rescan(&mut app.channels, &fresh);
     }
 }
 
@@ -259,7 +249,6 @@ mod tests {
         let fresh = t.step(now);
         assert!(fresh[&2].is_empty(), "a hello is known and holds no picks");
         assert!(!fresh.contains_key(&1));
-        assert!(t.vouches(Some(2)) && !t.vouches(Some(1)) && !t.vouches(None));
         asks.try_iter().count();
         t.attach(Some(1), None, now + Duration::from_secs(5));
         t.attach(Some(2), None, now + MISS);
@@ -351,12 +340,11 @@ mod tests {
         ch.messages.push_back(hello);
         ch.messages[0].uid = Some("33".into());
         let mut chans = vec![ch];
-        let mut paints = Paints::new();
         let fresh = HashMap::from([
             (3u32, Arc::<[Emote]>::from(vec![pick("Pog")])),
             (4u32, Arc::<[Emote]>::from(Vec::new())),
         ]);
-        rescan(&mut chans, &mut paints, &fresh);
+        rescan(&mut chans, &fresh);
         let ms = &chans[0].messages;
         assert!(ms[0].refs().get("Pog").is_some());
         assert!(
@@ -364,9 +352,5 @@ mod tests {
             "a line without the ticket"
         );
         assert!(ms[2].emotes.is_none(), "a hello adds no refs");
-        // both senders sent through heatsync
-        for u in ["33", "44"] {
-            assert!(paints.look_for(Some(u), "x", true).is_some_and(|l| l.known));
-        }
     }
 }

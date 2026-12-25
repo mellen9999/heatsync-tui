@@ -153,6 +153,7 @@ mod pin;
 mod plate;
 mod platlogin;
 mod player;
+mod plusmark;
 #[cfg(test)]
 mod postmarks_tests;
 mod postticket;
@@ -1161,7 +1162,6 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         tab_event_light: app.event_light,
         inline: app.inline,
         dim_timeouts: app.marks.dim,
-        flame: app.marks.flame,
         first_glow: app.marks.first,
         platform_tags: app.marks.platform,
         heat_bars: app.marks.bar,

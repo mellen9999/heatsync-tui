@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=הצג אימוג'ים של heatsync
 settings.d_suggest_heatsync_emotes=הצע את האימוג'ים שלך מ-heatsync
 settings.d_holiday_emotes_first=אימוטי חג קודם באוקטובר ובדצמבר
 settings.d_case_insensitive_emotes=התאמת שמות אימוטים בכל רישיות
-settings.d_flame=להבה לפני שם של משתמש heatsync
 settings.d_first_glow=סמן את ההודעה הראשונה של כל מגיב
 settings.d_platform_tags=פס פלטפורמה בשורות של לשונית ממוזגת
 settings.d_heat_bars=פס חום לפני שם בטוויץ'

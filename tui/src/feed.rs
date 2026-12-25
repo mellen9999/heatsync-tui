@@ -503,10 +503,6 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
     } else {
         refs
     };
-    // and the sender of a line the server knew the ticket of wears the heatsync mark
-    if let Some(u) = l.uid.as_deref().filter(|_| tickets.vouches(l.extra.ticket)) {
-        paints.vouch(u);
-    }
     if i == *focus {
         let r = refs.as_deref().unwrap_or(EmoteSet::none());
         request_stacks(
@@ -1193,6 +1189,12 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
                 .flatten()
                 .and_then(|l| l.stv_badge.clone());
             badges.request(store, fb, ch, m, under, stv.as_deref());
+            if let Some(months) = paints
+                .look_for(m.uid.as_deref(), &m.user, m.color.is_some())
+                .and_then(|l| l.plus_months())
+            {
+                crate::plusmark::request(store, fb, badges.on(), under, months);
+            }
             // a link in what is on screen: ask heatsync what it is (only when the switch is on)
             if previews.active(alerts.streamer) {
                 previews.want(&m.text);
@@ -1623,12 +1625,6 @@ mod tests {
         assert!(m.refs().get("Pog").is_some());
         let uid = m.uid.clone();
         assert!(uid.is_some());
-        assert!(
-            a.paints
-                .look_for(uid.as_deref(), "zed", true)
-                .is_some_and(|l| l.known),
-            "sent through heatsync: the flame"
-        );
         // another ticket, not known yet: the line is plain until its answer comes
         frame(
             &mut a,

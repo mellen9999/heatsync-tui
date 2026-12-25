@@ -11,7 +11,6 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.tab_list = cfg.tab_list;
     app.holiday_first = cfg.holiday_first;
     app.marks = crate::layout::Marks {
-        flame: cfg.flame,
         first: cfg.first_glow,
         platform: cfg.platform_tags,
         bar: cfg.heat_bars,
@@ -96,7 +95,7 @@ mod tests {
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let cfg = crate::config::parse(
-            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nflame=off\nfirst_glow=off\nplatform_tags=off\nheat_bars=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\nlink_previews=on\ntimestamp_seconds=on\ncase_insensitive_emotes=on\ncollapse_timeouts=off\ndim_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
+            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nfirst_glow=off\nplatform_tags=off\nheat_bars=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\nlink_previews=on\ntimestamp_seconds=on\ncase_insensitive_emotes=on\ncollapse_timeouts=off\ndim_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
         );
         let people = People::parse(
             "block twitch:troll\nmute kick:pest -\nrules [{\"id\":\"a\",\"enabled\":true,\"scope\":\"all\",\"action\":\"hide\",\"match\":{\"type\":\"keyword\",\"value\":\"spoiler\"}}]\n",
@@ -129,13 +128,12 @@ mod tests {
         assert_eq!(
             a.marks,
             crate::layout::Marks {
-                flame: false,
                 first: false,
                 platform: false,
                 bar: false,
                 dim: false,
             },
-            "the three marks reached the app"
+            "the marks reached the app"
         );
         assert!(a.filters.bots && a.filters.cmds && a.filters.dupes);
         assert!(a.zebra && a.tab_list && a.twelve);

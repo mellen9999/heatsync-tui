@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=mostra emote heatsync
 settings.d_suggest_heatsync_emotes=suggerisci le tue emote heatsync
 settings.d_holiday_emotes_first=emote delle feste per prime a ottobre e dicembre
 settings.d_case_insensitive_emotes=riconosci i nomi delle emote in qualsiasi maiuscolo o minuscolo
-settings.d_flame=fiamma prima del nome di un utente heatsync
 settings.d_first_glow=segna il primo messaggio di ogni chatter
 settings.d_platform_tags=barra della piattaforma sulle righe di una scheda unita
 settings.d_heat_bars=barra di calore prima di un nome twitch

@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=tampilkan emote heatsync
 settings.d_suggest_heatsync_emotes=sarankan emote heatsync-mu
 settings.d_holiday_emotes_first=emote hari raya di depan pada oktober dan desember
 settings.d_case_insensitive_emotes=cocokkan nama emote dalam huruf besar atau kecil
-settings.d_flame=api sebelum nama pengguna heatsync
 settings.d_first_glow=tandai pesan pertama setiap pengobrol
 settings.d_platform_tags=bilah platform di baris tab gabungan
 settings.d_heat_bars=bilah panas sebelum nama twitch

@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=vis heatsync-emotes
 settings.d_suggest_heatsync_emotes=foreslå dine heatsync-emotes
 settings.d_holiday_emotes_first=juleemotes først i oktober og december
 settings.d_case_insensitive_emotes=match emotenavne uanset store og små bogstaver
-settings.d_flame=flamme foran en heatsync-brugers navn
 settings.d_first_glow=mærk en chatters første besked
 settings.d_platform_tags=platformsstreg på linjerne i en samlet fane
 settings.d_heat_bars=varmestreg foran et twitch-navn

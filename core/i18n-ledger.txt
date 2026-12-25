@@ -1150,7 +1150,6 @@ settings.d_event_yt_milestone	06a4ac5c	da77ebef
 settings.d_event_yt_superchat	bf86b15c	a1103490
 settings.d_event_yt_supersticker	00a3f5ed	79185c21
 settings.d_first_glow	805f0d9e	d92303bf
-settings.d_flame	2c74423d	84789d2b
 settings.d_heat_bars	23ce2374	c6589b2d
 settings.d_heatsync_emotes	cf4166d2	9fc36600
 settings.d_hide_anon_posts	8e83854b	915bb8b0

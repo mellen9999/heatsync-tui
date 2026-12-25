@@ -26,7 +26,6 @@ pub(crate) const MAP: &[(&str, &str)] = &[
     ("suggest_heatsync_emotes", "suggestInventoryEmotes"),
     ("tab_opens_list", "tabOpensEmoteList"),
     ("holiday_emotes_first", "holidayEmotesFirst"),
-    ("flame", "flame"),
     ("first_glow", "firstChatterGlow"),
     ("platform_tags", "platformBadges"),
     ("heat_bars", "heatBars"),
@@ -178,7 +177,6 @@ pub(crate) fn default_of(key: &str) -> Pick {
         "personal_emotes"
             | "heatsync_emotes"
             | "suggest_heatsync_emotes"
-            | "flame"
             | "first_glow"
             | "platform_tags"
             | "heat_bars"
@@ -338,9 +336,6 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
                     app.tab_counter = c;
                 }
             }
-            "flame" => {
-                swap(&mut app.marks.flame, on);
-            }
             "first_glow" => {
                 swap(&mut app.marks.first, on);
             }
@@ -448,7 +443,6 @@ mod tests {
                 ("zebra", 1),
                 ("hide_bots", 0),
                 ("personal_emotes", 0),
-                ("flame", 0),
                 ("first_glow", 1),
                 ("heat_bars", 0),
             ]
@@ -548,7 +542,7 @@ mod tests {
             None,
             "spike is the terminal's own"
         );
-        assert!(reads_site_key("hermesEvents") && reads_site_key("flame"));
+        assert!(reads_site_key("hermesEvents") && reads_site_key("heatBars"));
         assert!(!reads_site_key("unknownThing"));
         assert_eq!(default_of("event_hype"), 1);
         assert_eq!(default_of("event_redeem"), 1);
@@ -646,17 +640,11 @@ mod tests {
         assert_eq!(a.marks, crate::layout::Marks::default());
         apply(
             &mut a,
-            vec![
-                ("flame", 0),
-                ("first_glow", 0),
-                ("platform_tags", 0),
-                ("heat_bars", 0),
-            ],
+            vec![("first_glow", 0), ("platform_tags", 0), ("heat_bars", 0)],
         );
-        assert!(!a.marks.flame && !a.marks.first && !a.marks.platform && !a.marks.bar);
+        assert!(!a.marks.first && !a.marks.platform && !a.marks.bar);
         // back on the account's word: the file never held it, so nothing is written
         let mut c = cfg("");
-        c.flame = false;
         c.first_glow = true;
         c.platform_tags = false;
         c.heat_bars = false;
@@ -668,20 +656,14 @@ mod tests {
         );
         assert!(crate::config::render(&c).contains("first_glow=on\n"));
         // their default is on, so a pinned on is written out as on
-        let mut c = cfg("flame=on\n");
+        let mut c = cfg("first_glow=on\n");
         let st = State {
             pinned: c.pinned.clone(),
             ..Default::default()
         };
         for_disk(&st, &mut c);
-        assert!(crate::config::render(&c).contains("flame=on\n"));
-        assert!(
-            [
-                default_of("flame"),
-                default_of("first_glow"),
-                default_of("platform_tags")
-            ] == [1; 3]
-        );
+        assert!(crate::config::render(&c).contains("first_glow=on\n"));
+        assert!(default_of("first_glow") == 1 && default_of("platform_tags") == 1);
     }
 
     #[test]

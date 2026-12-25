@@ -1021,7 +1021,6 @@ settings.d_heatsync_emotes=покажи heatsync emotes
 settings.d_suggest_heatsync_emotes=предлагай твоите heatsync emotes
 settings.d_holiday_emotes_first=празнични емоути първи през октомври и декември
 settings.d_case_insensitive_emotes=съвпадение на имената на емотиконите при всякаква големина на буквите
-settings.d_flame=пламък пред името на потребител на heatsync
 settings.d_first_glow=позначи първото съобщение на всеки чатър
 settings.d_platform_tags=лента на платформата върху редовете на обединен таб
 settings.d_heat_bars=лента на топлината пред името в twitch

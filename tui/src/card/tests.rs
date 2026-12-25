@@ -654,3 +654,37 @@ fn pronouns_off_on_the_account_asks_for_none_and_shows_none() {
     pump(&mut a);
     assert_eq!(a.card.as_ref().unwrap().pronouns, None);
 }
+
+#[test]
+fn a_plus_members_card_names_the_mark_and_how_long_and_a_stranger_has_no_line() {
+    let line = |l: &Line| {
+        l.spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect::<String>()
+    };
+    let l = plus_line(NOW - 400 * 86_400, NOW);
+    assert_eq!(line(&l), " H heatsync plus 1y 1mo");
+    // the mark wears the colour of its step: 13 months is the 12-month step, white
+    assert_eq!(l.spans[1].style, crate::palette::plus_mark(13));
+    // from the cursor: the sender's look decides
+    let mut a = on_cursor();
+    a.paints.insert_for_test(
+        "42",
+        crate::paints::UserLook {
+            plus: Some(crate::clock::now_secs() as i64 - 90 * 86_400),
+            ..Default::default()
+        },
+    );
+    let (_tx, rx) = channel();
+    open_with(&mut a, |_, _, _, _| rx);
+    assert!(a.card.as_ref().unwrap().plus.is_some());
+    let s = screen(&a).join("\n");
+    assert!(s.contains("H heatsync plus 3mo"), "{s}");
+    // and a name no plus look holds shows none
+    press(&mut a, KeyCode::Esc);
+    let (_tx, rx) = channel();
+    open_named_with(&mut a, Platform::Twitch, "alice", |_, _, _, _| rx);
+    assert_eq!(a.card.as_ref().unwrap().plus, None);
+    assert!(!screen(&a).join("\n").contains("heatsync plus"));
+}
