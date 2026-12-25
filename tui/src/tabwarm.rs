@@ -49,6 +49,7 @@ pub(crate) fn draft_loads(app: &mut App) {
 /// needs next. `(a picture finished, an answer changed the box)`
 pub(crate) fn wake(app: &mut App) -> (bool, bool) {
     let changed = found::pump(app);
+    found::warm_tick(app, std::time::Instant::now());
     let loaded = crate::feed::pump_loads(app);
     draft_loads(app);
     (loaded, changed)
@@ -61,8 +62,8 @@ pub(crate) fn draws(app: &App, loaded: bool) -> bool {
     loaded && app.mode == InputMode::Insert
 }
 
-/// how long the loop may wait for a key: closely while the box is open and a picture or an answer is on
-/// its way (`sched::HOT`), else as ever.
+/// how long the loop may wait for a key: closely while the box is open and a picture, an answer or the rest
+/// in typing is on its way (`sched::HOT`), else as ever.
 pub(crate) fn poll_wait(app: &App) -> Duration {
     let out = app.store.as_ref().is_some_and(|s| s.loading()) || app.found.asking();
     if app.mode == InputMode::Insert && out {

@@ -122,12 +122,22 @@ fn a_finished_picture_is_drawn_at_once_while_the_box_is_open_and_waits_for_the_t
 }
 
 #[test]
-fn the_loop_looks_closely_only_while_the_box_waits_on_an_answer() {
+fn the_loop_looks_closely_while_the_box_waits_on_a_rest_or_an_answer() {
     let mut a = app(&[]);
     assert_eq!(crate::tabwarm::poll_wait(&a), crate::sched::POLL);
     keys(&mut a, "a 4s");
-    assert!(a.found.asking());
+    assert!(a.found.asking(), "the rest in typing is about to ask");
     assert_eq!(crate::tabwarm::poll_wait(&a), crate::sched::HOT);
+    crate::found::warm_tick(
+        &mut a,
+        Instant::now() + std::time::Duration::from_millis(600),
+    );
+    assert_eq!(a.found.asked_words(), ["4s"]);
+    assert_eq!(
+        crate::tabwarm::poll_wait(&a),
+        crate::sched::HOT,
+        "its answer is on its way"
+    );
     a.mode = InputMode::Normal;
     assert_eq!(crate::tabwarm::poll_wait(&a), crate::sched::POLL);
     a.mode = InputMode::Insert;

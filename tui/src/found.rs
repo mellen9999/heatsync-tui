@@ -3,13 +3,13 @@
 //! finds joins the END of the walk (or the list), so nothing already walked moves. with nothing here by
 //! that name, the first find lands in the box when the answer does.
 //!
-//! what leaves the machine: the one word tab was pressed on, or the word under the caret as it is typed,
-//! lowercased, with no login and no name. a key asks at once when no typing ask is out; while one is out
-//! the next waits (one place in line, never more) and goes as the word then stands, so a word typed past is
-//! never sent after the fact (a request not started yet is dropped). nothing is asked in the demo, in a tab
-//! that is not a chat room, with `emote_search=off`, or while typing with `search_while_typing=off`. an
-//! answer is kept for the run, so a word is asked once, and a longer word is cut from a shorter word's whole
-//! answer instead of asked. the first finds of an answer have their pictures loading before tab (`tabwarm`).
+//! what leaves the machine: the one word tab was pressed on, or the word you pause on while typing (a rest
+//! of a quarter second with the caret on it, so tab is instant), lowercased, with no login and no name. a
+//! word you keep typing is never sent (a request not started yet is dropped), and nothing is asked in the
+//! demo, in a tab that is not a chat room, with `emote_search=off`, or while typing with
+//! `search_while_typing=off`. an answer is kept for the run, so a word is asked once, and a longer word is
+//! cut from a shorter word's whole answer instead of asked. the first finds of an answer have their pictures
+//! loading before tab (`tabwarm`).
 //!
 //! a find stepped onto is the draft's pick for its name (`app.picks`): the line that leaves with it carries
 //! it (`input::send`), and a step only passed gives the name back as it found it.
@@ -30,6 +30,8 @@ use crate::app::{App, Feed, InputMode};
 const KEEP: usize = 32;
 /// asks out at once: a held tab key over many words costs a trickle.
 const ASKING: usize = 4;
+/// the rest in typing before the word under the caret is asked.
+const REST: Duration = Duration::from_millis(250);
 /// an ask never answered is forgotten after this, and its word can be asked again.
 const LOST: Duration = Duration::from_secs(20);
 
@@ -80,9 +82,9 @@ pub(crate) struct Found {
     asked: Vec<(String, Instant)>,
     /// the `search_while_typing` setting.
     pub(crate) typing: bool,
-    /// a key found a word to ask while a typing ask was out: it goes, as the word then stands, when that lands.
-    warm_wait: bool,
-    /// words asked while typing that no tab has joined: dropped if typed past before they start.
+    /// when the rest in typing is over and the word under the caret is asked.
+    warm_due: Option<Instant>,
+    /// words asked by a rest in typing that no tab has joined: dropped if typed past before they start.
     warmed: Vec<String>,
     /// the word under the caret (and its tab) the room's pictures were last asked for (`tabwarm`).
     pub(crate) room_word: Option<(usize, String)>,
@@ -203,8 +205,6 @@ impl Found {
     /// ask for `q` unless it is out already. false = it cannot be asked (now, or at all).
     fn ask(&mut self, q: &str, now: Instant) -> bool {
         self.asked.retain(|a| now.duration_since(a.1) < LOST);
-        let out = &self.asked;
-        self.warmed.retain(|w| out.iter().any(|a| &a.0 == w));
         if self.asked.iter().any(|a| a.0 == q) {
             return true;
         }
@@ -239,23 +239,18 @@ impl Found {
         }
     }
 
-    /// is a typing ask out (asked, not answered, not lost)?
-    fn warm_out(&self, now: Instant) -> bool {
-        self.asked
-            .iter()
-            .any(|a| now.duration_since(a.1) < LOST && self.warmed.contains(&a.0))
-    }
-
-    /// is an ask out that is young enough to be on its way (not one the network never answered), for the
-    /// loop to look closer while it comes?
+    /// is something on its way that the loop should look closer for: an ask young enough to be answered (not
+    /// one the network never answered), or a rest in typing about to ask?
     pub(crate) fn asking(&self) -> bool {
         let now = Instant::now();
-        self.asked
-            .iter()
-            .any(|a| now.duration_since(a.1) < Duration::from_secs(3))
+        self.warm_due.is_some()
+            || self
+                .asked
+                .iter()
+                .any(|a| now.duration_since(a.1) < Duration::from_secs(3))
     }
 
-    /// drop the asks a key made for words other than `keep` that have not started: typed past.
+    /// drop the asks a rest made for words other than `keep` that have not started: typed past.
     fn drop_stale(&mut self, keep: Option<&str>) {
         let Some(l) = &self.link else { return };
         let Ok(mut d) = l.dropped.lock() else { return };
@@ -264,6 +259,8 @@ impl Found {
                 d.insert(w.clone());
             }
         }
+        drop(d);
+        self.warmed.retain(|w| Some(w.as_str()) == keep);
     }
 
     /// the words asked since the last look (a test's side of the wire).
@@ -370,8 +367,8 @@ fn warm_word(app: &App) -> Option<String> {
     catalog::query(searched(&word))
 }
 
-/// a key went into the box: the room's pictures for the word are asked (`tabwarm`), a word a key asked that
-/// the caret has left is dropped if its ask has not started, and the word under the caret is asked.
+/// a key went into the box: the room's pictures for the word are asked (`tabwarm`), the rest in typing starts
+/// over, and a word a rest asked that the caret has left is dropped if its ask has not started.
 pub(crate) fn note_key(app: &mut App, now: Instant) {
     crate::tabwarm::on_key(app);
     if !app.found.typing {
@@ -379,25 +376,25 @@ pub(crate) fn note_key(app: &mut App, now: Instant) {
     }
     let here = warm_word(app);
     app.found.drop_stale(here.as_deref());
-    warm(app, now);
+    app.found.warm_due = here.map(|_| now + REST);
 }
 
-/// ask the word under the caret now, unless it is known or out, or a typing ask is out already: then it
-/// waits for that one's answer (one place in line, and the word is read again when it lands).
-fn warm(app: &mut App, now: Instant) {
-    app.found.warm_wait = false;
-    let Some(q) = warm_word(app) else { return };
-    // known, or out already (a tab's, or an earlier key's): nothing to ask
-    if app.found.kept(&q).is_some() || app.found.asked.iter().any(|a| a.0 == q) {
+/// every pass of the loop: when the rest is over, the word under the caret is asked (unless it is known, or out).
+pub(crate) fn warm_tick(app: &mut App, now: Instant) {
+    if app.found.warm_due.is_none_or(|t| t > now) {
         return;
     }
-    if app.found.warm_out(now) {
-        app.found.warm_wait = true;
-    } else if app.found.ask(&q, now) {
+    app.found.warm_due = None;
+    let Some(q) = warm_word(app) else { return };
+    if app.found.kept(&q).is_some() {
+        return;
+    }
+    // out already (a tab's, or an earlier rest's): not this rest's to drop
+    if app.found.asked.iter().any(|a| a.0 == q) {
+        return;
+    }
+    if app.found.ask(&q, now) {
         app.found.warmed.push(q);
-    } else {
-        // the asks are full (tabs held down), not dead: the next answer to land makes room
-        app.found.warm_wait = !app.found.dead;
     }
 }
 
@@ -536,8 +533,8 @@ pub(crate) fn end_walk(app: &mut App) {
 }
 
 /// every pass of the loop: take what was answered. the finds join the walk or list open on that word; a
-/// press that waited for them is made again. a key's word that waited goes, and the first finds for the
-/// word under the caret start loading. true = the box or its walk changed, so the screen is drawn again.
+/// press that waited for them is made again, and the first finds for the word under the caret (as it is
+/// now) start loading. true = the box or its walk changed, so the screen is drawn again.
 pub(crate) fn pump(app: &mut App) -> bool {
     let got: Vec<Answer> = match &app.found.link {
         Some(l) => l.answers.try_iter().collect(),
@@ -584,9 +581,6 @@ pub(crate) fn pump(app: &mut App) -> bool {
                 changed = true;
             }
         }
-    }
-    if app.found.warm_wait {
-        warm(app, Instant::now());
     }
     crate::tabwarm::finds(app);
     changed
