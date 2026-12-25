@@ -110,6 +110,8 @@ mod key;
 mod keyhelp;
 mod kick;
 mod lang;
+#[cfg(test)]
+mod latency_tests;
 mod layout;
 mod linkedlegs;
 mod linkstyle;
