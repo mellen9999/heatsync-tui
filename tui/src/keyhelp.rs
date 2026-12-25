@@ -80,6 +80,7 @@ pub(crate) const NORMAL: &[(&str, &str)] = &[
     ("M", "keys.modtools"),
     ("I", "keys.importfollows"),
     ("P", "keys.pin"),
+    ("X", "keys.pred"),
     ("space", "keys.pause"),
     ("? f1", "keys.keys"),
     ("q", "keys.quit"),

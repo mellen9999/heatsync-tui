@@ -1,5 +1,5 @@
 //! the mouse, only where the terminal reports clicks: a click on a link opens it, a click on a name opens
-//! that person's card. nothing else listens. the terminal is asked for button press and release in the
+//! that person's card, a click on the × of a prediction row closes it. nothing else listens. the terminal is asked for button press and release in the
 //! plain form and nothing more (no motion, no drag). it is opt-in (`mouse=on`) because while it is on a plain
 //! drag stops selecting text: the terminal hands presses to the app, and shift-drag selects instead.
 //! the bare linux console has no mouse and is never asked.
@@ -19,6 +19,8 @@ pub(crate) enum What {
     /// the whole url of the link, however many rows it wraps onto.
     Link(String),
     Name(Platform, String),
+    /// the × on the prediction row: close the prediction with this id.
+    ClosePred(String),
 }
 
 /// a clickable stretch of one screen row: columns `x0..x1` on row `y`.
@@ -147,9 +149,11 @@ pub(crate) fn click(app: &mut App, col: u16, row: u16) {
         (h.y == row && (h.x0..h.x1).contains(&col)).then(|| match &h.what {
             What::Link(w) => What::Link(w.clone()),
             What::Name(p, u) => What::Name(*p, u.clone()),
+            What::ClosePred(id) => What::ClosePred(id.clone()),
         })
     });
     match hit {
+        Some(What::ClosePred(id)) => app.preds.close(&id),
         Some(What::Link(url)) => crate::input::open_link(app, &url),
         Some(What::Name(p, user)) => crate::card::open_named_on(app, p, &user),
         None => {}

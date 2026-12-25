@@ -450,7 +450,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     let pin = ch.visible_pin();
     let pred = crate::prednet::login_of(ch)
         .filter(|_| app.events.get(heatsync_core::events::Switch::Pred))
-        .and_then(|l| app.preds.row(&l, crate::clock::now_secs() as i64));
+        .and_then(|l| app.preds.shown(&l, crate::clock::now_secs() as i64));
     let [pinrow, predrow, body] = Layout::vertical([
         Constraint::Length(u16::from(pin.is_some())),
         Constraint::Length(u16::from(pred.is_some())),
@@ -464,11 +464,20 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
             pinrow,
         );
     }
-    if let Some(r) = pred {
+    if let Some((r, id)) = pred {
         f.render_widget(
             Paragraph::new(crate::predrow::line(&r, predrow.width)),
             predrow,
         );
+        // the × is a click target: this prediction's id, on the row's last two cells
+        if app.mouse && predrow.width > crate::predrow::CLOSE_W {
+            app.hits.borrow_mut().push(crate::mouse::Hit {
+                y: predrow.y,
+                x0: predrow.right() - crate::predrow::CLOSE_W,
+                x1: predrow.right(),
+                what: crate::mouse::What::ClosePred(id.to_string()),
+            });
+        }
     }
     if body.height == 0 || body.width == 0 {
         return;

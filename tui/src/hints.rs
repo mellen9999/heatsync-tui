@@ -16,7 +16,11 @@ const LETTERS: &[u8] = b"asdfghjklqwertyuiopzxcvbnm";
 /// each target on screen once (a link that wraps is one target), the newest line's first, left to right,
 /// with its letter and the cell it is drawn on. past 26 targets the oldest go without one.
 pub(crate) fn labels(hits: &[Hit]) -> Vec<(char, u16, u16, &What)> {
-    let mut order: Vec<&Hit> = hits.iter().collect();
+    // the × of the prediction row has its own key (X); a letter over it would only be one more to learn
+    let mut order: Vec<&Hit> = hits
+        .iter()
+        .filter(|h| !matches!(h.what, What::ClosePred(_)))
+        .collect();
     order.sort_by_key(|h| (std::cmp::Reverse(h.y), h.x0));
     let mut out: Vec<(char, u16, u16, &What)> = Vec::new();
     for h in order {
@@ -48,11 +52,12 @@ pub(crate) fn key(app: &mut App, code: KeyCode) {
         .map(|(_, _, _, w)| match w {
             What::Link(u) => What::Link(u.clone()),
             What::Name(p, n) => What::Name(*p, n.clone()),
+            What::ClosePred(id) => What::ClosePred(id.clone()),
         });
     match picked {
         Some(What::Link(url)) => crate::input::open_link(app, &url),
         Some(What::Name(p, user)) => crate::card::open_named_on(app, p, &user),
-        None => {}
+        Some(What::ClosePred(_)) | None => {}
     }
 }
 

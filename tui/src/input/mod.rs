@@ -454,6 +454,24 @@ fn normal_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
             );
             Flow::Continue
         }
+        KeyCode::Char('X') => {
+            let now = crate::clock::now_secs() as i64;
+            let hid = app
+                .channels
+                .get(app.focus)
+                .and_then(crate::prednet::login_of)
+                .filter(|_| app.events.get(heatsync_core::events::Switch::Pred))
+                .is_some_and(|l| app.preds.close_shown(&l, now));
+            app.status = Some(
+                if hid {
+                    tr("input.status_pred_hidden")
+                } else {
+                    tr("input.status_no_pred")
+                }
+                .into(),
+            );
+            Flow::Continue
+        }
         KeyCode::Char('t') => {
             app.stamps = !app.stamps;
             app.status = Some(trf(

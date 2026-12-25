@@ -16,6 +16,8 @@ const BACKOFF_MAX: Duration = Duration::from_secs(180);
 const LOST: Duration = Duration::from_secs(30);
 /// a session holds a few tabs; past this the oldest answers are not kept
 const MAX_CHANNELS: usize = 64;
+/// closed predictions are remembered this many deep (a prediction lives minutes; the oldest is let go)
+const MAX_CLOSED: usize = 20;
 
 type Answer = (String, Option<Option<Pred>>);
 
@@ -62,6 +64,9 @@ pub(crate) struct Preds {
     sig: Option<Row>,
     /// `--mock`: nothing is asked
     mock: bool,
+    /// the ids of predictions the viewer closed, oldest first. memory only, like a dismissed pin: a
+    /// new prediction has a new id and shows, a restart shows the open one again.
+    closed: Vec<String>,
 }
 
 impl Default for Preds {
@@ -73,6 +78,7 @@ impl Default for Preds {
             rx,
             sig: None,
             mock: false,
+            closed: Vec::new(),
         }
     }
 }
@@ -103,9 +109,47 @@ impl Preds {
         p
     }
 
+    /// what the prediction row says for `login` at `now` (unix seconds), and the id of the
+    /// prediction it is about. `None` when there is none, it is too old, or it was closed.
+    pub(crate) fn shown(&self, login: &str, now: i64) -> Option<(Row, &str)> {
+        let p = self.map.get(login)?.pred.as_ref()?.as_ref()?;
+        if self.closed.contains(&p.id) {
+            return None;
+        }
+        Some((pred::row(p, now)?, p.id.as_str()))
+    }
+
     /// what the prediction row says for `login` at `now` (unix seconds).
     pub(crate) fn row(&self, login: &str, now: i64) -> Option<Row> {
-        pred::row(self.map.get(login)?.pred.as_ref()?.as_ref()?, now)
+        self.shown(login, now).map(|(r, _)| r)
+    }
+
+    /// a test stands twitch's next answer in for `login`, keeping what was closed.
+    #[cfg(test)]
+    pub(crate) fn hold(&mut self, login: &str, pred: Pred) {
+        let e = self.map.entry(login.to_string()).or_default();
+        e.pred = Some(Some(pred));
+    }
+
+    /// close one prediction by id: its row is gone for good, the next one (another id) shows.
+    /// only the row is hidden, nothing is sent to twitch and no bet is touched.
+    pub(crate) fn close(&mut self, id: &str) {
+        if self.closed.iter().any(|c| c == id) {
+            return;
+        }
+        if self.closed.len() >= MAX_CLOSED {
+            self.closed.remove(0);
+        }
+        self.closed.push(id.to_string());
+    }
+
+    /// close the prediction `login`'s row shows right now; false = none is showing.
+    pub(crate) fn close_shown(&mut self, login: &str, now: i64) -> bool {
+        let Some(id) = self.shown(login, now).map(|(_, id)| id.to_string()) else {
+            return false;
+        };
+        self.close(&id);
+        true
     }
 
     /// a prediction may have just changed (a mod action landed): ask twitch again at the next
@@ -249,5 +293,70 @@ mod tests {
         let mut kick_and_twitch = Channel::new("k", Platform::Kick, 8);
         kick_and_twitch.extra.push((Platform::Twitch, "Tw".into()));
         assert_eq!(login_of(&kick_and_twitch).as_deref(), Some("tw"));
+    }
+
+    fn numbered(id: &str) -> Pred {
+        Pred {
+            id: id.into(),
+            ..live()
+        }
+    }
+
+    fn swap(p: &mut Preds, login: &str, pred: Pred) {
+        p.map.insert(
+            login.into(),
+            Entry {
+                pred: Some(Some(pred)),
+                ..Entry::default()
+            },
+        );
+    }
+
+    #[test]
+    fn closing_hides_that_prediction_and_a_new_id_shows_normally() {
+        let mut p = Preds::seeded(vec![("xqc".into(), numbered("a"))]);
+        assert!(p.row("xqc", 1010).is_some());
+        assert_eq!(p.shown("xqc", 1010).map(|(_, id)| id), Some("a"));
+        assert!(p.close_shown("xqc", 1010));
+        assert!(p.row("xqc", 1010).is_none(), "the closed one stays gone");
+        assert!(p.row("xqc", 1011).is_none(), "on every later look too");
+        assert!(!p.close_shown("xqc", 1010), "nothing is showing to close");
+        // twitch sends the next one: a different id shows
+        swap(&mut p, "xqc", numbered("b"));
+        assert!(p.row("xqc", 1010).is_some());
+        // and the same old one coming back is still closed
+        swap(&mut p, "xqc", numbered("a"));
+        assert!(p.row("xqc", 1010).is_none());
+    }
+
+    #[test]
+    fn a_closed_row_repaints_away_on_the_next_tick() {
+        let mut p = Preds::seeded(vec![("xqc".into(), numbered("a"))]);
+        let ch = Channel::new("XQC", Platform::Twitch, 8);
+        assert!(p.tick(Some(&ch), Instant::now(), 1010));
+        p.close("a");
+        assert!(p.tick(Some(&ch), Instant::now(), 1010), "the row left");
+        assert!(!p.tick(Some(&ch), Instant::now(), 1010), "then it is quiet");
+    }
+
+    #[test]
+    fn only_the_last_twenty_closed_are_remembered_and_none_twice() {
+        let mut p = Preds::default();
+        for i in 0..MAX_CLOSED + 5 {
+            p.close(&format!("id{i}"));
+        }
+        p.close("id24");
+        assert_eq!(p.closed.len(), MAX_CLOSED);
+        assert_eq!(p.closed.first().map(String::as_str), Some("id5"));
+        assert_eq!(p.closed.last().map(String::as_str), Some("id24"));
+    }
+
+    #[test]
+    fn a_closed_prediction_is_only_hidden_never_changed() {
+        let mut p = Preds::seeded(vec![("xqc".into(), numbered("a"))]);
+        p.close("a");
+        let kept = p.map["xqc"].pred.clone().flatten().expect("still held");
+        assert_eq!(kept, numbered("a"), "the answer itself is untouched");
+        assert!(p.rx.try_recv().is_err(), "nothing was asked or sent");
     }
 }
