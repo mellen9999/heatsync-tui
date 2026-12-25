@@ -42,6 +42,10 @@ fn band(w: u32, h: u32, ink: [u8; 3]) -> RgbaImage {
 #[cfg(test)]
 pub(crate) static LATE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// the clock tests share `LATE_MS` and the cache folder a test pins: one runs at a time, holding this.
+#[cfg(test)]
+pub(crate) static CLOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// while `LATE_MS` is set, every picture the loaders fetch is a palette square served that many ms late.
 #[cfg(test)]
 pub(crate) fn served_late(_url: &str) -> Option<Vec<u8>> {

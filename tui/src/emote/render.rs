@@ -163,9 +163,11 @@ const MAX_LIVE_FRAMES: usize = 6000;
 /// and their bytes: a frame is ~7KB on an everyday font, but grows with the cell (a big font on a 4k
 /// screen makes it several times that), so the frame count alone would let memory run to 100s of MB.
 const MAX_LIVE_BYTES: usize = 48 << 20;
-/// picture fetchers: downloads at once, about what a browser opens to one host. the cpu half of a
-/// load runs on a few builders apart (see `EmoteStore::new`).
-pub(crate) const LOADERS: usize = 8;
+/// picture fetchers: downloads at once. a fetch is a wait on a cdn's round trip (150 to 200ms to 7tv's from the us
+/// west coast) and no work of ours, so a room of 50 new emotes costs round trips divided by this: 8 was seven
+/// of them, 16 is four. a browser opens as many to one host over h2. the cpu half of a load runs on a few
+/// builders apart (see `EmoteStore::new`).
+pub(crate) const LOADERS: usize = 16;
 /// graphics blits per draw. exceeding it FREEZES animation on the frames already
 /// shown — it never blanks an emote (a blank frame is exactly the flash we're
 /// removing). a raid still can't firehose the pty.

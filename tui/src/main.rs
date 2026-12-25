@@ -100,6 +100,7 @@ mod hsauth;
 #[cfg(all(test, target_os = "linux"))]
 mod hsmarkfb_tests;
 mod http;
+mod imgcache;
 mod inline;
 #[cfg(test)]
 mod inline_tests;
@@ -1398,7 +1399,7 @@ fn run(
             dirty = true;
         }
         let (loaded, changed) = tabwarm::wake(&mut app);
-        dirty |= tabwarm::redraw(&app, changed, loaded);
+        dirty |= tabwarm::redraw(changed, loaded);
         // an animation frame came due and nothing else changed: only the frames that advanced are
         // written (see EmoteStore::animate), no layout and no text. anything new draws in full
         let alone = !dirty

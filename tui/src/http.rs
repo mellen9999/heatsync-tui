@@ -433,11 +433,22 @@ fn owner_fetch(channel: &str, platform: Platform) -> Option<Vec<heatsync_core::e
     Some(heatsync_core::emote::owner_list(&v, BASE))
 }
 
-/// raw image bytes for an emote, capped so a hostile CDN can't balloon memory.
+/// raw image bytes for an emote, capped so a hostile CDN can't balloon memory. a picture fetched before (an
+/// emote id never changes) comes off the disk (`imgcache`), not the network.
 pub fn image_bytes(url: &str) -> Option<Vec<u8>> {
     if let Some(b) = crate::mockimg::bytes(url) {
         return Some(b);
     }
+    if let Some(b) = crate::imgcache::get(url) {
+        return Some(b);
+    }
+    let bytes = fetch_image(url)?;
+    crate::imgcache::put(url, &bytes);
+    Some(bytes)
+}
+
+/// the network half of [`image_bytes`].
+fn fetch_image(url: &str) -> Option<Vec<u8>> {
     #[cfg(test)]
     if let Some(b) = crate::mockimg::served_late(url) {
         return Some(b);

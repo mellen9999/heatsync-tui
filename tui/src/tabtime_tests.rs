@@ -118,7 +118,7 @@ impl Sim {
         let mut dirty = self.woke;
         self.woke = false;
         let (loaded, changed) = crate::tabwarm::wake(&mut self.app);
-        dirty |= changed || crate::tabwarm::draws(&self.app, loaded);
+        dirty |= crate::tabwarm::redraw(changed, loaded);
         if dirty {
             self.term
                 .draw(|f| crate::draw::ui(f, &self.app))
@@ -195,6 +195,9 @@ fn runs(ask: fn(&str) -> (Vec<Emote>, bool), word: &str, n: usize) -> (f64, f64)
 #[test]
 #[ignore]
 fn a_tabbed_emote_shows_its_picture_at_once() {
+    let _clock = crate::mockimg::CLOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let room = tab_to_picture(server, "Zork");
     println!("room emote never drawn: {room:.0}ms from tab to the picture");
     assert!(
@@ -212,6 +215,9 @@ fn a_tabbed_emote_shows_its_picture_at_once() {
 #[test]
 #[ignore]
 fn tab_table() {
+    let _clock = crate::mockimg::CLOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     for (what, ask, word) in [
         (
             "room emote never drawn      ",

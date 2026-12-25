@@ -55,16 +55,11 @@ pub(crate) fn wake(app: &mut App) -> (bool, bool) {
     (loaded, changed)
 }
 
-/// is a picture that finished drawn at once? while the box is being typed in, yes: it is the picture a tab
-/// is waiting on. elsewhere it waits for the tick as ever (a joined channel loads dozens, and each need not
-/// be a frame).
-pub(crate) fn draws(app: &App, loaded: bool) -> bool {
-    loaded && app.mode == InputMode::Insert
-}
-
-/// does this pass draw: something the box or its walk shows changed, or a picture finished that is drawn at once.
-pub(crate) fn redraw(app: &App, changed: bool, loaded: bool) -> bool {
-    changed || draws(app, loaded)
+/// does this pass draw: something the box or its walk shows changed, or a picture finished. a finished picture
+/// is drawn on the pass that took it (the loop looks every 50ms, 10ms while the box waits), not on the next 200ms
+/// tick: a static picture has no animation to wake a draw, so before this it showed as its name until the tick.
+pub(crate) fn redraw(changed: bool, loaded: bool) -> bool {
+    changed || loaded
 }
 
 /// how long the loop may wait for a key: closely while the box is open and a picture, an answer or the rest

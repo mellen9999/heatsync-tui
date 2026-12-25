@@ -103,7 +103,7 @@ fn start(loaders: usize) -> (f64, f64) {
         let mut dirty = woke;
         woke = false;
         let (loaded, changed) = crate::tabwarm::wake(&mut app);
-        dirty |= crate::tabwarm::redraw(&app, changed, loaded);
+        dirty |= crate::tabwarm::redraw(changed, loaded);
         if built.is_none() && all_ready(&app) {
             built = Some(t0.elapsed().as_secs_f64() * 1e3);
         }
@@ -140,11 +140,72 @@ fn median(loaders: usize, n: usize) -> (f64, f64) {
 #[test]
 #[ignore]
 fn load_table() {
-    // the disk cache has no folder under test, so every start fetches everything, as the app did
+    let _clock = crate::mockimg::CLOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    // no folder for the disk cache: every start fetches everything, as the app did before it had one
     for loaders in [8, 16] {
         let (built, drawn) = median(loaders, 5);
         println!(
-            "{PICS} pictures at {FETCH_LATE}ms, {loaders:>2} fetchers: all built {built:>5.0}ms, all drawn {drawn:>5.0}ms"
+            "{PICS} pictures at {FETCH_LATE}ms, {loaders:>2} fetchers, no disk cache: all built {built:>5.0}ms, all drawn {drawn:>5.0}ms"
         );
     }
+    // a folder: the first start fills it, the second finds every picture in it
+    let dir = std::env::temp_dir().join(format!("hs-loadtime-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    *crate::imgcache::TEST_DIR.lock().unwrap() = Some(dir.clone());
+    let (built, drawn) = start(crate::emote::render::LOADERS);
+    println!("   first start, disk cache empty:        all built {built:>5.0}ms, all drawn {drawn:>5.0}ms");
+    let (built, drawn) = median(crate::emote::render::LOADERS, 5);
+    println!("   next start, every picture on disk:    all built {built:>5.0}ms, all drawn {drawn:>5.0}ms");
+    *crate::imgcache::TEST_DIR.lock().unwrap() = None;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// the same on a clock, held to a ceiling: ignored with the table (a wall clock on a shared box is a reading of the
+// box, as `latency_tests` says). what is held without a clock is `a_picture_fetched_once_is_read_from_disk_after`
+#[test]
+#[ignore]
+fn a_room_found_on_disk_is_drawn_in_one_pass_and_a_new_one_as_it_loads() {
+    let _clock = crate::mockimg::CLOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("hs-loadtime-plain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    *crate::imgcache::TEST_DIR.lock().unwrap() = Some(dir.clone());
+    let (_, cold) = start(crate::emote::render::LOADERS);
+    let (_, warm) = start(crate::emote::render::LOADERS);
+    *crate::imgcache::TEST_DIR.lock().unwrap() = None;
+    let _ = std::fs::remove_dir_all(&dir);
+    println!("{PICS} pictures: cold {cold:.0}ms, from disk {warm:.0}ms");
+    // 50 pictures over 16 fetchers is four round trips of 150ms; a tick of 200ms on top is what the old loop added
+    assert!(cold < 800.0, "a cold room took {cold:.0}ms");
+    assert!(warm < 150.0, "a room on disk took {warm:.0}ms");
+}
+
+#[test]
+fn a_picture_fetched_once_is_read_from_disk_after() {
+    let _clock = crate::mockimg::CLOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("hs-loadtime-disk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    *crate::imgcache::TEST_DIR.lock().unwrap() = Some(dir.clone());
+    let u = url(7);
+    // the first time it comes off the (test) network and is kept
+    crate::mockimg::LATE_MS.store(1, Ordering::Relaxed);
+    let first = crate::http::image_bytes(&u).expect("served");
+    // with the network gone it is still there: the second start does not fetch it
+    crate::mockimg::LATE_MS.store(0, Ordering::Relaxed);
+    let second = crate::http::image_bytes(&u);
+    // a picture whose address does not name it by its id is never kept
+    crate::mockimg::LATE_MS.store(1, Ordering::Relaxed);
+    let badge = "https://heatsync.org/badges/kick/mod.png";
+    let _ = crate::http::image_bytes(badge).expect("served");
+    crate::mockimg::LATE_MS.store(0, Ordering::Relaxed);
+    let kept_badge = crate::imgcache::get(badge);
+    *crate::imgcache::TEST_DIR.lock().unwrap() = None;
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(second.as_deref(), Some(&first[..]));
+    assert_eq!(kept_badge, None);
 }

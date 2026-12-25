@@ -113,12 +113,10 @@ fn typing_in_normal_mode_or_in_another_box_warms_nothing() {
 }
 
 #[test]
-fn a_finished_picture_is_drawn_at_once_while_the_box_is_open_and_waits_for_the_tick_elsewhere() {
-    let mut a = app(&[]);
-    assert!(crate::tabwarm::draws(&a, true));
-    assert!(!crate::tabwarm::draws(&a, false), "nothing finished");
-    a.mode = InputMode::Normal;
-    assert!(!crate::tabwarm::draws(&a, true), "chat loads ride the tick");
+fn a_finished_picture_or_a_changed_box_is_drawn_on_the_pass_that_took_it() {
+    assert!(crate::tabwarm::redraw(false, true), "a picture finished");
+    assert!(crate::tabwarm::redraw(true, false), "the box changed");
+    assert!(!crate::tabwarm::redraw(false, false), "nothing came");
 }
 
 #[test]

@@ -117,6 +117,8 @@ heatsync-tui --color never                     # no colour at all, bold and reve
 
 your open channels and settings persist in `~/.config/heatsync/config` (windows: `%APPDATA%\heatsync\config`). it speaks the site's languages. like the site, it shows english until a language has been read over by a person, unless you pick one: `heatsync-tui lang` shows and sets it.
 
+emote pictures it has fetched are kept in `~/.cache/heatsync/pics` (windows: `%LOCALAPPDATA%\heatsync\pics`), trimmed to a fixed size and age, so the next start does not fetch them again. nothing else is cached; delete the folder any time.
+
 ## where emotes draw as pictures
 
 | terminal | emotes |
