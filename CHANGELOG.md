@@ -2,6 +2,15 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.24 - 2026-12-26
+
+### fixed
+
+- inside tmux, a line's badges are one picture, so history keeps its badges instead of falling back to letters; the picture cap follows tmux's own image limit
+- one tmux open in foot and on a linux console: pictures draw for whichever one tmux is showing, whichever the app was started in
+- on the console inside tmux, emotes on a zebra row sit on the row's own gray from the first frame, and coming back to the window sets the colours again
+- the feed tab's login code leads its line, so a narrow window cuts the address and not the code; pressing I again while it waits shows the code again
+
 ## 0.20.23 - 2026-12-26
 
 ### chat
