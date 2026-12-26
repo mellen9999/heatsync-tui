@@ -1485,6 +1485,56 @@ pub(crate) mod tests {
         assert!(find(&b, TabKind::Feed).is_none());
     }
 
+    // the mentions tab is there from the first run, left of whispers and the rooms, and lands a ping from any room
+    #[test]
+    fn a_fresh_start_opens_mentions_and_a_ping_from_any_room_lands_in_it_with_its_room() {
+        let mut a = app();
+        let mut cfg = crate::config::parse("");
+        cfg.seed_feed();
+        cfg.seed_mentions();
+        restore(&mut a, &cfg.special);
+        assert_eq!(
+            kinds(&a),
+            vec![
+                TabKind::Feed,
+                TabKind::Mentions,
+                TabKind::Channel,
+                TabKind::Channel
+            ]
+        );
+        a.focus = find(&a, TabKind::Channel).unwrap_or(2);
+        let mut m = mention_of("ex_p5", "bob");
+        m.platform = Platform::Kick;
+        mention(&mut a, m, true);
+        let i = find(&a, TabKind::Mentions).expect("mentions is open");
+        assert_eq!(a.channels[i].messages.len(), 1);
+        assert_eq!(a.channels[i].unread(), heatsync_core::Unread::Ping);
+        let line = &a.channels[i].messages[0];
+        assert_eq!(line.tags[1], Tag::new("[ex_p5]", TagKind::Origin));
+        assert_eq!(line.platform, Platform::Kick);
+    }
+
+    // `x` on mentions is the person's word: the save says so and the next start does not bring it back
+    #[test]
+    fn a_closed_mentions_tab_stays_closed_through_the_save_and_the_next_start() {
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let mut a = app();
+        let mut cfg = crate::config::parse("");
+        cfg.seed_mentions();
+        restore(&mut a, &cfg.special);
+        a.focus = find(&a, TabKind::Mentions).expect("mentions is open");
+        crate::input::handle_key(
+            &mut a,
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE),
+        );
+        assert!(find(&a, TabKind::Mentions).is_none(), "x closed it");
+        let saved = crate::persisted(&a);
+        assert!(!saved.special.contains(&TabKind::Mentions) && saved.mentions_seeded);
+        let mut next = crate::config::parse(&crate::config::render(&saved));
+        next.seed_mentions();
+        assert!(!next.special.contains(&TabKind::Mentions));
+    }
+
     #[test]
     fn opening_twice_focuses_the_existing_tab() {
         let mut a = app();

@@ -209,6 +209,43 @@ fn bar(a: &App, w: u16) -> String {
 }
 
 #[test]
+fn the_mentions_tab_sits_in_the_bar_left_of_the_rooms_and_lights_on_a_ping() {
+    let mut a = app();
+    crate::special::restore(&mut a, &[heatsync_core::TabKind::Mentions]);
+    a.focus = a.channels.len() - 1;
+    let r = bar(&a, 80);
+    let (m, x) = (r.find("mentions"), r.find("x_7"));
+    assert!(m.is_some() && m < x, "{r:?}");
+    let mut t = Terminal::new(TestBackend::new(80, 1)).unwrap();
+    let red = |a: &App, t: &mut Terminal<TestBackend>| {
+        t.draw(|f| draw_tabs(f, f.area(), a)).unwrap();
+        let b = t.backend().buffer();
+        let at = bar(a, 80).find("mentions").unwrap() as u16;
+        b[(at, 0)].fg
+    };
+    let calm = red(&a, &mut t);
+    let me = heatsync_core::Platform::Twitch;
+    crate::special::mention(
+        &mut a,
+        crate::mentions::Mention {
+            platform: me,
+            channel: "x_7".into(),
+            user: "bob".into(),
+            color: None,
+            text: "hey me".into(),
+            id: None,
+            at: 0,
+        },
+        false,
+    );
+    assert_ne!(
+        red(&a, &mut t),
+        calm,
+        "an unread ping changes the tab's colour"
+    );
+}
+
+#[test]
 fn a_tab_bar_longer_than_the_row_ends_in_a_mark_and_cuts_no_name() {
     let mut a = app();
     for n in ["alpha", "bravo", "charlie", "delta", "echo"] {

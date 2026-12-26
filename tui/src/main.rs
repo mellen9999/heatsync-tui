@@ -514,6 +514,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     // the feed is a tab from the first run, as it is in the site's navbar; the demo keeps its own set
     if !mock_mode {
         cfg.seed_feed();
+        cfg.seed_mentions();
     }
     // the demo reads the saved settings above and then lives in a throwaway folder: nothing it does
     // (history, mutes, logins) can reach the real files
@@ -1207,6 +1208,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         special,
         // the feed was opened once for this install (config::seed_feed): an `x` on it stays closed
         feed_seeded: true,
+        mentions_seeded: true,
         blocks: heatsync_core::block::list(),
         lang: config::lang_setting(),
         pinned: Vec::new(),

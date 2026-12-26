@@ -209,6 +209,7 @@ the video is not driven: seek it to the same time yourself.
 - `p` — watch this tab's live stream (the same as `/watch`, see watching a stream) · `p` again stops a video on the console
 - `s` — settings: every option in one list, changed with enter and saved in the config; `R` there puts them all back to default (asks first); `f` there picks which followed channels and games show their event lines (needs a heatsync login)
 - `/` — search this chat · `ctrl+k` searches the whole archive, and enter on a line opens its room's log there
+- the mentions tab (`/mentions`, open from the first run, `x` on it closes it for good): every line that @s you or says your name, from every open room, each with its room · it lights red on a new one · `enter` on a line jumps to that line in its room
 - `@` — the lines that said your name while you were away (needs a heatsync login): `j` `k` move, enter opens that room's log at the line, and opening the list marks it read on your account
 - `f` — a letter on every link and name on screen: type one to open it (a name opens its card) · a video link (youtube, a twitch clip or vod, a video file) plays in mpv when mpv and yt-dlp are installed, anything else opens in the browser
 - `v` then `e` — the line's emotes: copy the name, open its page, save it to your list, rename, remove, block

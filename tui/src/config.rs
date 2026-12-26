@@ -219,6 +219,8 @@ pub struct Config {
     /// the feed tab was opened for this install once (`feed_seeded=on`): from then on only the person's
     /// own `x` on it, or `/feed`, changes whether it is open.
     pub feed_seeded: bool,
+    /// the mentions tab was opened for this install once (`mentions_seeded=on`), the same way.
+    pub mentions_seeded: bool,
     /// blocked emotes: (key, name the block was filed under).
     pub blocks: Vec<(String, String)>,
     /// ui language: `auto` (os locale) or one of the shipped codes.
@@ -261,6 +263,20 @@ impl Config {
         self.feed_seeded = true;
         if !self.special.contains(&heatsync_core::TabKind::Feed) {
             self.special.push(heatsync_core::TabKind::Feed);
+            self.special.sort();
+        }
+    }
+
+    /// the mentions tab is open from the first run, as it is in the extension and the desktop app (it
+    /// worked here all along, behind `/mentions`): opened once on the first run that has no
+    /// `mentions_seeded` mark, then only the person's own `x` or `/mentions` changes it.
+    pub fn seed_mentions(&mut self) {
+        if self.mentions_seeded {
+            return;
+        }
+        self.mentions_seeded = true;
+        if !self.special.contains(&heatsync_core::TabKind::Mentions) {
+            self.special.push(heatsync_core::TabKind::Mentions);
             self.special.sort();
         }
     }
@@ -982,6 +998,7 @@ pub(crate) fn parse(text: &str) -> Config {
         channels: Vec::new(),
         special: Vec::new(),
         feed_seeded: false,
+        mentions_seeded: false,
         blocks: Vec::new(),
         lang: "auto".into(),
         pinned: Vec::new(),
@@ -1117,6 +1134,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "channels" => cfg.channels = parse_channels(v),
                 "special" => cfg.special = parse_special(v),
                 "feed_seeded" => cfg.feed_seeded = flag(v).unwrap_or(cfg.feed_seeded),
+                "mentions_seeded" => cfg.mentions_seeded = flag(v).unwrap_or(cfg.mentions_seeded),
                 "block" => cfg.blocks.extend(parse_block(v)),
                 "lang" => cfg.lang = v.trim().to_string(),
                 k => {
@@ -1572,6 +1590,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.feed_seeded {
         out.push_str("feed_seeded=on\n");
+    }
+    if cfg.mentions_seeded {
+        out.push_str("mentions_seeded=on\n");
     }
     out.push_str(&block_lines(&cfg.blocks));
     for key in &cfg.pinned {
@@ -2362,6 +2383,39 @@ mod tests {
         let mut back = parse(&render(&c));
         assert!(back.feed_seeded);
         back.seed_feed();
+        assert!(back.special.is_empty());
+    }
+
+    #[test]
+    fn a_fresh_install_gets_the_mentions_tab_once_beside_the_feed() {
+        use heatsync_core::TabKind::*;
+        let mut c = parse("");
+        c.seed_feed();
+        c.seed_mentions();
+        assert_eq!(c.special, vec![Feed, Mentions]);
+        assert!(c.mentions_seeded);
+    }
+
+    #[test]
+    fn an_old_config_gets_mentions_added_beside_its_tabs_and_keeps_them() {
+        use heatsync_core::TabKind::*;
+        let mut c = parse("special=whispers\nfeed_seeded=on\nchannels=x_7\n");
+        c.seed_mentions();
+        assert_eq!(c.special, vec![Mentions, Whispers]);
+        assert_eq!(c.channels.len(), 1);
+    }
+
+    #[test]
+    fn a_mentions_tab_closed_after_the_first_time_stays_closed() {
+        let mut c = parse("mentions_seeded=on\nchannels=x_7\n");
+        c.seed_mentions();
+        assert!(
+            c.special.is_empty(),
+            "the mark says it was already given once"
+        );
+        let mut back = parse(&render(&c));
+        assert!(back.mentions_seeded);
+        back.seed_mentions();
         assert!(back.special.is_empty());
     }
 
