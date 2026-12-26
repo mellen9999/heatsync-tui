@@ -421,7 +421,7 @@ mod tests {
         a.ping(
             Kind::Ping {
                 user: "amy",
-                channel: "xqc",
+                channel: "x_7",
                 text: "hey you",
             },
             t(at),
@@ -565,7 +565,7 @@ mod tests {
     fn went_live(a: &mut Alerts, at: u64) {
         a.ping(
             Kind::Live {
-                channel: "xqc",
+                channel: "x_7",
                 title: "ranked grind",
             },
             t(at),
@@ -583,7 +583,7 @@ mod tests {
             s.contains("\x1b]2;(1) heatsync\x1b\\"),
             "the title counted: {s:?}"
         );
-        assert!(s.contains("xqc went live"), "{s:?}");
+        assert!(s.contains("x_7 went live"), "{s:?}");
         assert!(
             s.contains("ranked grind"),
             "the stream's title rides along: {s:?}"
@@ -610,7 +610,7 @@ mod tests {
         let s = String::from_utf8(a.take()).unwrap();
         assert!(!s.contains('\u{7}'), "no sound: {s:?}");
         assert!(!s.contains("ranked grind"), "no words: {s:?}");
-        assert!(s.contains("xqc went live"), "who still shows: {s:?}");
+        assert!(s.contains("x_7 went live"), "who still shows: {s:?}");
     }
 
     #[test]

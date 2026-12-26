@@ -19,7 +19,7 @@ fn merged() -> (App, Receiver<net::Outbound>, Receiver<crate::twitch::Ask>) {
     a.out = Some(tx);
     let (ttx, trx) = channel();
     a.twitch_tx = Some(ttx);
-    a.channels[0].extra = vec![(Platform::Kick, "xqc".into())];
+    a.channels[0].extra = vec![(Platform::Kick, "x_7".into())];
     // the send is to both feeds (an untouched tab sends to one)
     assert!(a.channels[0].toggle_send("kick", true, &[], &|_, _| false));
     a.focus = 0;
@@ -37,7 +37,7 @@ fn say(a: &mut App, text: &str) {
 /// a feed's own copy of a line, as the relay delivers it.
 fn echo(a: &mut App, p: Platform, id: &str, user: &str, text: &str) {
     let raw = format!(
-        r#"{{"type":"kick-chat-message","data":{{"channel":"xqc","id":"{id}","username":"{user}","content":"{text}"}}}}"#
+        r#"{{"type":"kick-chat-message","data":{{"channel":"x_7","id":"{id}","username":"{user}","content":"{text}"}}}}"#
     );
     let proto::Event::Chat(mut l) = proto::parse(&raw) else {
         panic!("not a chat line")
@@ -54,7 +54,7 @@ fn refuse(a: &mut App, p: Platform, why: &str) {
     a.hs_tx
         .send(crate::hsauth::Note {
             platform: p,
-            channel: "xqc".into(),
+            channel: "x_7".into(),
             text: why.into(),
             sent: false,
             is_send: true,
@@ -226,7 +226,7 @@ fn a_feed_with_no_link_leaves_a_plain_single_row() {
     assert!(crate::sendmark::retire(
         &mut a.channels[0],
         Platform::Kick,
-        "xqc"
+        "x_7"
     ));
     let r = rows(&a);
     assert_eq!(r.len(), 1);

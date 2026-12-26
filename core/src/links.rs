@@ -590,15 +590,15 @@ mod tests {
     #[test]
     fn tweets() {
         is(
-            "GripAshford/status/2107279328723484841",
-            "GripAshford/status/2107279328723484841",
-            "https://x.com/GripAshford/status/2107279328723484841",
+            "G_poSter_01/status/2107279328723484841",
+            "G_poSter_01/status/2107279328723484841",
+            "https://x.com/G_poSter_01/status/2107279328723484841",
         );
         none("my status/12345678 order");
         none("build/status/42");
         assert_eq!(
-            one("lol GripAshford/status/2107279328723484841?s=20").1,
-            "https://x.com/GripAshford/status/2107279328723484841"
+            one("lol G_poSter_01/status/2107279328723484841?s=20").1,
+            "https://x.com/G_poSter_01/status/2107279328723484841"
         );
         is(
             "https://x.com/a/status/2107279328723484841",

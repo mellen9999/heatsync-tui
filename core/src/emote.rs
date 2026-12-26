@@ -3705,7 +3705,7 @@ mod tests {
 
     #[test]
     fn parses_real_api_json() {
-        let json = r#"{"channel":"xqc","emotes":[
+        let json = r#"{"channel":"x_7","emotes":[
             {"name":"GAMBA","url":"https://cdn.7tv.app/emote/x/1x.webp","provider":"7tv","id":"x","animated":true}
         ],"count":1}"#;
         let resp: EmoteSetResponse = serde_json::from_str(json).unwrap();

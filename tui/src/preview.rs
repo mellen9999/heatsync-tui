@@ -238,9 +238,9 @@ mod tests {
         for (twitch, kick) in [
             (
                 "https://clips.twitch.tv/BlueFastSlug-abc",
-                "https://kick.com/xqc/clips/clip_01HZABCDEFGHJK",
+                "https://kick.com/x_7/clips/clip_01HZABCDEFGHJK",
             ),
-            ("https://www.twitch.tv/xqc", "https://kick.com/xqc"),
+            ("https://www.twitch.tv/x_7", "https://kick.com/x_7"),
         ] {
             for link in [twitch, kick] {
                 assert_eq!(
@@ -255,13 +255,13 @@ mod tests {
                 "https://clips.twitch.tv/BlueFastSlug-abc",
                 "clips.twitch.tv",
             ),
-            ("https://kick.com/xqc/clips/clip_01HZABCDEFGHJK", "kick.com"),
+            ("https://kick.com/x_7/clips/clip_01HZABCDEFGHJK", "kick.com"),
         ] {
-            let c = card_of(link, &json!({"title": "a clip", "author": "xqc"})).unwrap();
+            let c = card_of(link, &json!({"title": "a clip", "author": "x_7"})).unwrap();
             assert_eq!((c.title.as_str(), c.host.as_str()), ("a clip", host));
         }
         // a channel link the resolver has no answer for (no title) draws nothing, on either
-        for link in ["https://www.twitch.tv/xqc", "https://kick.com/xqc"] {
+        for link in ["https://www.twitch.tv/x_7", "https://kick.com/x_7"] {
             assert_eq!(card_of(link, &json!({})), None);
         }
     }
@@ -344,8 +344,8 @@ mod tests {
     // and the row says who said what and where. any other link (a heatsync page included) goes to the resolver.
     #[test]
     fn a_log_link_asks_the_archive_and_draws_the_line_and_any_other_asks_the_resolver() {
-        let log = "https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=a1";
-        let line = json!({"message": {"channel": "xqc", "username": "bob", "display_name": "Bob",
+        let log = "https://heatsync.org/search/logs/twitch/x_7/2026-12-20?m=a1";
+        let line = json!({"message": {"channel": "x_7", "username": "bob", "display_name": "Bob",
             "message": "hello there", "timestamp": "2026-12-20T10:00:00.000Z"}});
         let asked = std::cell::RefCell::new(Vec::new());
         let got = lookup(
@@ -358,13 +358,13 @@ mod tests {
         );
         assert_eq!(
             asked.into_inner(),
-            ["/api/archive/message/twitch/xqc?id=a1"]
+            ["/api/archive/message/twitch/x_7?id=a1"]
         );
         let mut p = Previews::new(true);
         p.store(log.to_string(), got.unwrap());
         assert_eq!(
             p.row_for(&format!("look {log}")).as_deref(),
-            Some("↳ Bob: hello there — #xqc · 2026-12-20")
+            Some("↳ Bob: hello there — #x_7 · 2026-12-20")
         );
         // the archive does not hold it (cold, taken down, left out): no row, and not asked again
         let none = lookup(log, |_| Ok(None), |_| panic!("no resolver"));
@@ -372,7 +372,7 @@ mod tests {
         // a busy archive: try again later
         assert_eq!(lookup(log, |_| Err(()), |_| panic!("no resolver")), Err(()));
         // a heatsync page that is not a line goes to the resolver, as every other link does
-        let page = "https://heatsync.org/search/logs/twitch/xqc/2026-12-20";
+        let page = "https://heatsync.org/search/logs/twitch/x_7/2026-12-20";
         let got = lookup(
             page,
             |_| panic!("no archive"),
@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn a_line_with_no_day_or_channel_still_draws_and_never_ends_on_a_dash() {
         let mut p = Previews::new(true);
-        let link = "https://heatsync.org/logs/kick/xqc/2026-12-20?m=7";
+        let link = "https://heatsync.org/logs/kick/x_7/2026-12-20?m=7";
         let line = json!({"message": {"username": "bob", "message": "hi"}});
         p.store(link.to_string(), log_card(&line));
         assert_eq!(p.row_for(link).as_deref(), Some("↳ bob: hi"));
@@ -394,14 +394,14 @@ mod tests {
     #[test]
     fn a_pasted_log_link_reads_as_the_line_it_names() {
         for said in [
-            "look https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=a1 lol",
-            "look https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=a1.",
+            "look https://heatsync.org/search/logs/twitch/x_7/2026-12-20?m=a1 lol",
+            "look https://heatsync.org/search/logs/twitch/x_7/2026-12-20?m=a1.",
         ] {
             let link = first_link(said).unwrap_or_default();
             let got = heatsync_core::logline::parse(&link).map(|r| r.path());
             assert_eq!(
                 got.as_deref(),
-                Some("/api/archive/message/twitch/xqc?id=a1"),
+                Some("/api/archive/message/twitch/x_7?id=a1"),
                 "{said} -> {link}"
             );
         }

@@ -777,7 +777,7 @@ mod tests {
             while let Ok(WsMsg::Text(t)) = ws.read() {
                 sent.push(t.to_string());
             }
-            let line = r#"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","id":"m1","username":"amy","content":"before the drop","timestamp":1700000050000}}"#;
+            let line = r#"{"type":"irc:message","channel":"x_7","message":{"type":"privmsg","id":"m1","username":"amy","content":"before the drop","timestamp":1700000050000}}"#;
             ws.send(WsMsg::Text(line.into())).unwrap();
             thread::sleep(Duration::from_millis(100));
             let _ = ws.close(None);
@@ -797,7 +797,7 @@ mod tests {
                     }
                 }
             }
-            let back = r#"{"type":"irc:backlog","channel":"xqc","messages":[
+            let back = r#"{"type":"irc:backlog","channel":"x_7","messages":[
                 {"type":"privmsg","id":"m1","username":"amy","content":"before the drop","timestamp":1700000050000},
                 {"type":"privmsg","id":"m2","username":"bob","content":"while it was down","timestamp":1700000060000},
                 {"type":"clearmsg","id":"m3","username":"bob","timestamp":1700000061000}]}"#;
@@ -810,8 +810,8 @@ mod tests {
         let (tx, events) = mpsc::channel();
         let (_out_tx, out) = mpsc::channel();
         let mut subs = vec![
-            (Platform::Twitch, "xqc".to_string()),
-            (Platform::Kick, "kripp".to_string()),
+            (Platform::Twitch, "x_7".to_string()),
+            (Platform::Kick, "ex_p5".to_string()),
         ];
         let (mut feed, mut carry) = (false, Carry::default());
         let q = Duration::from_secs(5);
@@ -846,7 +846,7 @@ mod tests {
             1,
             "one ask, for the twitch room only: {second:?}"
         );
-        assert!(asks[0].contains(r#""channel":"xqc""#), "{}", asks[0]);
+        assert!(asks[0].contains(r#""channel":"x_7""#), "{}", asks[0]);
         assert!(
             asks[0].contains(r#""since":1700000040000"#),
             "from 10s before the newest line it heard: {}",
@@ -892,7 +892,7 @@ mod tests {
             }
             for (n, id) in [(4, "k1"), (5, "k2")] {
                 let line = format!(
-                    r#"{{"type":"kick-chat-message","_seq":{n},"_ch":"kick/kripp","data":{{"channel":"kripp","id":"{id}","username":"amy","content":"line {n}"}}}}"#
+                    r#"{{"type":"kick-chat-message","_seq":{n},"_ch":"kick/ex_p5","data":{{"channel":"ex_p5","id":"{id}","username":"amy","content":"line {n}"}}}}"#
                 );
                 ws.send(WsMsg::Text(line.into())).unwrap();
             }
@@ -916,7 +916,7 @@ mod tests {
                     }
                 }
             }
-            let missed = r#"{"type":"kick-chat-message","_seq":6,"_ch":"kick/kripp","data":{"channel":"kripp","id":"k3","username":"cy","content":"while it was down"}}"#;
+            let missed = r#"{"type":"kick-chat-message","_seq":6,"_ch":"kick/ex_p5","data":{"channel":"ex_p5","id":"k3","username":"cy","content":"while it was down"}}"#;
             ws.send(WsMsg::Text(missed.into())).unwrap();
             thread::sleep(Duration::from_millis(300));
             let _ = ws.close(None);
@@ -926,8 +926,8 @@ mod tests {
         let (tx, events) = mpsc::channel();
         let (_out_tx, out) = mpsc::channel();
         let mut subs = vec![
-            (Platform::Twitch, "xqc".to_string()),
-            (Platform::Kick, "kripp".to_string()),
+            (Platform::Twitch, "x_7".to_string()),
+            (Platform::Kick, "ex_p5".to_string()),
         ];
         let (mut feed, mut carry) = (false, Carry::default());
         let q = Duration::from_secs(5);
@@ -964,7 +964,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(asks[0]).unwrap();
         assert_eq!(
             v["channels"],
-            serde_json::json!([{"channel": "kick/kripp", "lastSeq": 5}]),
+            serde_json::json!([{"channel": "kick/ex_p5", "lastSeq": 5}]),
             "the newest count of the room it is in, none for the stray"
         );
         let join = second
@@ -1012,7 +1012,7 @@ mod tests {
             let (tx, _events) = mpsc::channel();
             let (_out_tx, out) = mpsc::channel();
             let token = token.map(String::from);
-            let mut subs = vec![(Platform::Twitch, "xqc".to_string())];
+            let mut subs = vec![(Platform::Twitch, "x_7".to_string())];
             let (mut feed, mut carry) = (false, Carry::default());
             let e = session(
                 &mut subs,

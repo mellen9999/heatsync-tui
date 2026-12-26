@@ -188,7 +188,7 @@ mod tests {
     fn m(i: usize) -> Mention {
         Mention {
             platform: Platform::Kick,
-            channel: "xqc".into(),
+            channel: "x_7".into(),
             user: format!("u{i}"),
             color: Some("#ff0000".into()),
             text: format!("hey {i}"),

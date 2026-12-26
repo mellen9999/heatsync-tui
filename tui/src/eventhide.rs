@@ -197,23 +197,23 @@ mod tests {
     #[test]
     fn h_in_a_hidden_channels_chat_tab_brings_its_event_lines_back() {
         let mut a = live_signed_out();
-        a.special.local_hidden.add(Platform::Twitch, "cyr");
+        a.special.local_hidden.add(Platform::Twitch, "c_7");
         a.special.local_hidden.add(Platform::Twitch, "other");
-        chat_tab(&mut a, Platform::Twitch, "Cyr");
+        chat_tab(&mut a, Platform::Twitch, "C_7");
         run(&mut a);
-        assert!(!a.special.local_hidden.has(Platform::Twitch, "cyr"));
+        assert!(!a.special.local_hidden.has(Platform::Twitch, "c_7"));
         assert!(
             a.special.local_hidden.has(Platform::Twitch, "other"),
             "only this tab's channel"
         );
         assert_eq!(
             a.status.as_deref(),
-            Some(trf("input.hide_events_undone", &[("channel", "Cyr")]).as_str())
+            Some(trf("input.hide_events_undone", &[("channel", "C_7")]).as_str())
         );
         // its new event lines are drawn again
         crate::special::add(&mut a, TabKind::Mentions);
         let tab = crate::special::find(&a, TabKind::Mentions).unwrap();
-        let (ev, _) = follow_ev("cyr", "Halo", 99_000_000);
+        let (ev, _) = follow_ev("c_7", "Halo", 99_000_000);
         crate::special::follow_event(&mut a, &ev);
         assert_eq!(a.channels[tab].messages.len(), 1);
     }
@@ -221,7 +221,7 @@ mod tests {
     #[test]
     fn h_in_a_chat_tab_that_is_not_hidden_keeps_saying_it_is_not_an_event_line() {
         let mut a = live_signed_out();
-        chat_tab(&mut a, Platform::Twitch, "cyr");
+        chat_tab(&mut a, Platform::Twitch, "c_7");
         run(&mut a);
         assert_eq!(a.status.as_deref(), Some(tr("input.hide_events_no_row")));
     }
@@ -229,11 +229,11 @@ mod tests {
     #[test]
     fn hiding_signed_out_says_how_to_take_it_back() {
         let mut a = live_signed_out();
-        signed_out(&mut a, Platform::Twitch, "Cyr");
+        signed_out(&mut a, Platform::Twitch, "C_7");
         let said = a.status.clone().unwrap();
         assert_eq!(
             said,
-            trf("input.hide_events_done_here", &[("channel", "Cyr")])
+            trf("input.hide_events_done_here", &[("channel", "C_7")])
         );
         assert!(said.contains("h"), "{said}");
     }
@@ -347,18 +347,18 @@ mod tests {
         crate::special::add(&mut a, TabKind::Mentions);
         let tab = crate::special::find(&a, TabKind::Mentions).unwrap();
         a.focus = 0;
-        let (cyr, _) = follow_ev("cyr", "Doom", 1);
+        let (c_7, _) = follow_ev("c_7", "Doom", 1);
         let (other, _) = follow_ev("other", "Quake", 2);
-        crate::special::follow_event(&mut a, &cyr);
+        crate::special::follow_event(&mut a, &c_7);
         crate::special::follow_event(&mut a, &other);
         assert_eq!(a.channels[tab].messages.len(), 2);
 
-        signed_out(&mut a, Platform::Twitch, "Cyr");
+        signed_out(&mut a, Platform::Twitch, "C_7");
 
-        assert!(a.special.local_hidden.has(Platform::Twitch, "cyr"));
+        assert!(a.special.local_hidden.has(Platform::Twitch, "c_7"));
         assert_eq!(
             a.status.as_deref(),
-            Some(trf("input.hide_events_done_here", &[("channel", "Cyr")]).as_str()),
+            Some(trf("input.hide_events_done_here", &[("channel", "C_7")]).as_str()),
             "said, not the no-login line"
         );
         assert_eq!(
@@ -367,9 +367,9 @@ mod tests {
             "only the other channel's row is left"
         );
         // a new event of the hidden channel (live, and in the replay) says nothing; another channel's still does
-        let (again, _) = follow_ev("cyr", "Halo", 99_000_000);
+        let (again, _) = follow_ev("c_7", "Halo", 99_000_000);
         crate::special::follow_event(&mut a, &again);
-        crate::special::follow_history(&mut a, vec![follow_ev("cyr", "Halo", 98_000_000)]);
+        crate::special::follow_history(&mut a, vec![follow_ev("c_7", "Halo", 98_000_000)]);
         assert_eq!(a.channels[tab].messages.len(), 1);
         let (third, _) = follow_ev("third", "Halo", 99_000_000);
         crate::special::follow_event(&mut a, &third);
@@ -379,8 +379,8 @@ mod tests {
     #[test]
     fn a_hidden_channels_live_event_is_dropped_before_it_flashes_the_status() {
         let mut a = live_signed_out();
-        a.special.local_hidden.add(Platform::Twitch, "cyr");
-        let (mut l, _) = follow_ev("cyr", "Doom", 1);
+        a.special.local_hidden.add(Platform::Twitch, "c_7");
+        let (mut l, _) = follow_ev("c_7", "Doom", 1);
         l.stream.as_mut().unwrap().follow = true;
         assert!(crate::feed::route(&mut a, l, 1).is_empty());
         assert_eq!(a.status, None, "no flash for a channel hidden here");
@@ -394,11 +394,11 @@ mod tests {
         crate::special::add(&mut a, TabKind::Mentions);
         let tab = crate::special::find(&a, TabKind::Mentions).unwrap();
         a.focus = tab;
-        let (cyr, _) = follow_ev("cyr", "Doom", 1);
-        crate::special::follow_event(&mut a, &cyr);
+        let (c_7, _) = follow_ev("c_7", "Doom", 1);
+        crate::special::follow_event(&mut a, &c_7);
         a.cursor = a.channels[tab].seq;
         run(&mut a);
-        assert!(a.special.local_hidden.has(Platform::Twitch, "cyr"));
+        assert!(a.special.local_hidden.has(Platform::Twitch, "c_7"));
         assert_ne!(a.status.as_deref(), Some(tr("input.talk_no_login")));
     }
 }

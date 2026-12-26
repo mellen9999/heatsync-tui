@@ -157,7 +157,7 @@ mod tests {
     fn a_highlight_made_to_notify_pings_and_off_stops_it() {
         use crate::layout::pings_me;
         let mut a = crate::special::tests::app();
-        a.me = vec!["mellen".into()];
+        a.me = vec!["me_own".into()];
         rule(&mut a, "/rule add highlight gg");
         say(&mut a, "amy", "gg wp");
         assert!(!pings_me(&a.channels[0].messages[0], &a.me), "a light only");
@@ -185,13 +185,13 @@ mod tests {
     #[test]
     fn a_hide_rule_never_hides_your_own_line_and_a_highlight_still_lights_it() {
         let mut a = crate::special::tests::app();
-        a.me = vec!["mellen".into()];
+        a.me = vec!["me_own".into()];
         rule(&mut a, "/rule add highlight cyan secret");
-        say(&mut a, "mellen", "a secret");
+        say(&mut a, "me_own", "a secret");
         assert_eq!(state(&a), [(false, Some(5))]);
         // like the desktop: a hide rule that matches your line keeps the highlight off it, and never hides it
         rule(&mut a, "/rule add hide secret");
-        say(&mut a, "mellen", "a secret");
+        say(&mut a, "me_own", "a secret");
         say(&mut a, "amy", "a secret");
         assert_eq!(state(&a), [(false, None), (false, None), (true, None)]);
     }

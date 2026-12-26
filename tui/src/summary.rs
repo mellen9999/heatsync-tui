@@ -118,16 +118,16 @@ mod tests {
     #[test]
     fn the_rows_read_the_count_and_an_empty_tab_says_so() {
         assert_eq!(
-            rows("xqc", None, 0),
-            vec!["xqc stream summary".to_string(), tr("summary.empty").into()]
+            rows("x_7", None, 0),
+            vec!["x_7 stream summary".to_string(), tr("summary.empty").into()]
         );
         let mut t = Tally::new(0);
         t.count(1_000, "bob", true, ["KEKW"].into_iter());
         t.count(1_200, "bob", false, ["KEKW"].into_iter());
         t.count(2_000, "amy", false, std::iter::empty());
         t.ended = true;
-        let r = rows("xqc", Some(&t), 840_000);
-        assert_eq!(r[0], "xqc stream ended");
+        let r = rows("x_7", Some(&t), 840_000);
+        assert_eq!(r[0], "x_7 stream ended");
         assert_eq!(r[1], "3 msgs · 2 chatters · 1 mentions · 2/s peak");
         assert_eq!(r[2], "counted over 14m");
         assert_eq!(r[3], "top chatters: bob 2 · amy 1");

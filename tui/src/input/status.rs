@@ -126,8 +126,8 @@ mod tests {
             &[("span", "2h 5m"), ("viewers", "12,345")],
         );
         assert_eq!(
-            line("xqc", Some(&s), "slow mode 30s", 1_000 + 2 * 3600 + 5 * 60),
-            format!("#xqc · {live} · \"day one\" · Doom · en · slow mode 30s")
+            line("x_7", Some(&s), "slow mode 30s", 1_000 + 2 * 3600 + 5 * 60),
+            format!("#x_7 · {live} · \"day one\" · Doom · en · slow mode 30s")
         );
         let off = StreamStatus {
             live: None,
@@ -137,12 +137,12 @@ mod tests {
         };
         let none = tr("slash.status_modes_none");
         assert_eq!(
-            line("xqc", Some(&off), none, 0),
-            format!("#xqc · {} · {none}", tr("slash.status_offline"))
+            line("x_7", Some(&off), none, 0),
+            format!("#x_7 · {} · {none}", tr("slash.status_offline"))
         );
         assert_eq!(
-            line("xqc", None, none, 0),
-            format!("#xqc · {} · {none}", tr("slash.status_none"))
+            line("x_7", None, none, 0),
+            format!("#x_7 · {} · {none}", tr("slash.status_none"))
         );
         assert_eq!(
             (grouped(7), grouped(1000), grouped(1_234_567)),
@@ -162,10 +162,10 @@ mod tests {
         let mut a = app();
         a.focus = 0;
         send(&mut a, "/status");
-        let joining = trf("slash.status_joining", &[("chan", "xqc")]);
-        assert_eq!(a.status, Some(line("xqc", None, &joining, 0)));
+        let joining = trf("slash.status_joining", &[("chan", "x_7")]);
+        assert_eq!(a.status, Some(line("x_7", None, &joining, 0)));
         a.rooms.update(
-            "xqc",
+            "x_7",
             RoomState {
                 slow: Some(30),
                 followers: Some(-1),
@@ -176,7 +176,7 @@ mod tests {
         send(&mut a, "/status");
         assert_eq!(
             a.status,
-            Some(line("xqc", None, "slow mode 30s · emote-only on", 0))
+            Some(line("x_7", None, "slow mode 30s · emote-only on", 0))
         );
         a.focus = 1;
         send(&mut a, "/status");

@@ -4,7 +4,7 @@
 //! (`UC` + 22). a tab named by handle or channel id keeps that name for good; the
 //! video it is showing right now is learned from the server (`youtube:status`).
 //!
-//! the one ambiguous shape is a bare 11-character word (`kripparrian` is one). a real
+//! the one ambiguous shape is a bare 11-character word (`examplename` is one). a real
 //! video id is random base64: all but about 1 in 500 carry a capital, a `-` or a `_`. so
 //! a bare 11-character word is a video id when it has one of those, and a handle when it
 //! is plain lowercase letters and digits (the way nearly every handle is written): it gets
@@ -97,7 +97,7 @@ fn from_url(t: &str) -> Option<String> {
 
 /// the tab name for a youtube value the account holds. the account keeps a handle as a bare
 /// name (the site wraps it as `youtube.com/@name/live`), so anything that is not a url or a
-/// `UC` channel id is a handle, even 11 characters of it: `kripparrian` is a channel, not a video.
+/// `UC` channel id is a handle, even 11 characters of it: `examplename` is a channel, not a video.
 pub fn account_name(v: &str) -> String {
     let v = v.trim();
     if v.starts_with('@') || channel_id(v) || v.contains('/') {
@@ -156,8 +156,8 @@ mod tests {
         let uc = "UCabcdefghijklmnopqrstuv";
         for (typed, want) in [
             ("4tDC0sKhTnA", Some("4tDC0sKhTnA")),
-            ("@mellen", Some("@mellen")),
-            ("mellen", Some("@mellen")),
+            ("@me_own", Some("@me_own")),
+            ("me_own", Some("@me_own")),
             ("@Some.One-1", Some("@Some.One-1")),
             (uc, Some(uc)),
             (
@@ -169,8 +169,8 @@ mod tests {
                 "https://www.youtube.com/live/4tDC0sKhTnA",
                 Some("4tDC0sKhTnA"),
             ),
-            ("https://www.youtube.com/@mellen/live", Some("@mellen")),
-            ("https://youtube.com/@mellen", Some("@mellen")),
+            ("https://www.youtube.com/@me_own/live", Some("@me_own")),
+            ("https://youtube.com/@me_own", Some("@me_own")),
             (
                 "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv/live",
                 Some(uc),
@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn a_bare_lowercase_eleven_character_word_is_a_handle_and_a_real_video_id_stays_one() {
         // the shape of a video id, the spelling of a handle
-        for typed in ["kripparrian", "xqcow123456"] {
+        for typed in ["examplename", "abcow123456"] {
             assert_eq!(
                 name(typed).as_deref(),
                 Some(format!("@{typed}").as_str()),
@@ -207,15 +207,15 @@ mod tests {
             assert_eq!(kind(&format!("@{typed}")), Kind::Handle);
         }
         assert_eq!(
-            subscribe("kripparrian"),
+            subscribe("examplename"),
             (
-                "https://www.youtube.com/@kripparrian/live".into(),
-                "@kripparrian".into()
+                "https://www.youtube.com/@examplename/live".into(),
+                "@examplename".into()
             )
         );
         assert_eq!(
-            subscribe("@kripparrian"),
-            subscribe("kripparrian"),
+            subscribe("@examplename"),
+            subscribe("examplename"),
             "bare or with its at, one channel"
         );
         // real ids: a capital, a dash or an underscore says video
@@ -232,7 +232,7 @@ mod tests {
             name("https://youtu.be/dQw4w9WgXcQ").as_deref(),
             Some("dQw4w9WgXcQ")
         );
-        assert_eq!(kind("@kripparrian"), Kind::Handle);
+        assert_eq!(kind("@examplename"), Kind::Handle);
         assert_eq!(kind("UCabcdefghijklmnopqrstuv"), Kind::Channel);
     }
 
@@ -240,9 +240,9 @@ mod tests {
     fn what_the_account_holds_is_a_handle_unless_it_is_a_url_or_a_channel_id() {
         let uc = "UCabcdefghijklmnopqrstuv";
         for (held, want) in [
-            ("kripparrian", "@kripparrian"),
-            ("@kripparrian", "@kripparrian"),
-            ("mellen", "@mellen"),
+            ("examplename", "@examplename"),
+            ("@examplename", "@examplename"),
+            ("me_own", "@me_own"),
             ("dQw4w9WgXcQ", "@dQw4w9WgXcQ"),
             (uc, uc),
             (
@@ -264,10 +264,10 @@ mod tests {
             )
         );
         assert_eq!(
-            subscribe("@Mellen"),
+            subscribe("@Me_own"),
             (
-                "https://www.youtube.com/@Mellen/live".into(),
-                "@mellen".into()
+                "https://www.youtube.com/@Me_own/live".into(),
+                "@me_own".into()
             )
         );
         let uc = "UCabcdefghijklmnopqrstuv";

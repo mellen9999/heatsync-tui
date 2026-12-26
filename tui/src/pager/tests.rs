@@ -9,7 +9,7 @@ use heatsync_core::Platform;
 const O: u64 = heatsync_core::scroll::ORIGIN;
 
 fn line(i: &str) -> heatsync_core::Message {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "u", i, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", i, 1);
     m.extra.send = None;
     m
 }

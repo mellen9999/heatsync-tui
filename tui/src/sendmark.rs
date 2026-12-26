@@ -446,11 +446,11 @@ mod tests {
     }
 
     fn tab() -> Channel {
-        Channel::new("xqc", Platform::Twitch, 100)
+        Channel::new("x_7", Platform::Twitch, 100)
     }
 
     fn sent(ch: &mut Channel, text: &str, at: u64) {
-        ch.system(stand_in(Platform::Twitch, "xqc", "me", text, at));
+        ch.system(stand_in(Platform::Twitch, "x_7", "me", text, at));
     }
 
     fn marks(ch: &Channel) -> Vec<Option<SendMark>> {
@@ -463,15 +463,15 @@ mod tests {
         sent(&mut ch, "first", 0);
         sent(&mut ch, "second", 1);
         assert_eq!(
-            claim(&ch, Platform::Twitch, "XQC", "second"),
+            claim(&ch, Platform::Twitch, "X_7", "second"),
             Some((1, None))
         );
         assert_eq!(
-            claim(&ch, Platform::Twitch, "xqc", "@bob second"),
+            claim(&ch, Platform::Twitch, "x_7", "@bob second"),
             Some((1, None))
         );
         assert_eq!(
-            claim(&ch, Platform::Twitch, "xqc", "/me second"),
+            claim(&ch, Platform::Twitch, "x_7", "/me second"),
             Some((1, None))
         );
     }
@@ -481,10 +481,10 @@ mod tests {
         let mut ch = tab();
         sent(&mut ch, "hi [emote:1:KEKW]", 0);
         assert_eq!(
-            claim(&ch, Platform::Twitch, "xqc", "hi KEKW"),
+            claim(&ch, Platform::Twitch, "x_7", "hi KEKW"),
             Some((0, None))
         );
-        assert_eq!(claim(&ch, Platform::Kick, "xqc", "hi"), None);
+        assert_eq!(claim(&ch, Platform::Kick, "x_7", "hi"), None);
         assert_eq!(claim(&ch, Platform::Twitch, "other", "hi"), None);
     }
 
@@ -493,16 +493,16 @@ mod tests {
         let mut ch = tab();
         sent(&mut ch, "hello", 0);
         assert_eq!(
-            refuse(&mut ch, Platform::Twitch, "xqc", "slow mode: wait 30s").as_deref(),
+            refuse(&mut ch, Platform::Twitch, "x_7", "slow mode: wait 30s").as_deref(),
             Some("hello")
         );
         assert_eq!(
             marks(&ch),
             vec![Some(SendMark::Refused("slow mode: wait 30s".into()))]
         );
-        assert_eq!(claim(&ch, Platform::Twitch, "xqc", "hello"), None);
+        assert_eq!(claim(&ch, Platform::Twitch, "x_7", "hello"), None);
         assert!(
-            refuse(&mut ch, Platform::Twitch, "xqc", "again").is_none(),
+            refuse(&mut ch, Platform::Twitch, "x_7", "again").is_none(),
             "nothing pending is left"
         );
     }
@@ -510,12 +510,12 @@ mod tests {
     #[test]
     fn a_relayed_refusal_finds_the_kick_or_youtube_stand_in_by_its_own_room() {
         let mut ch = tab();
-        ch.system(stand_in(Platform::Twitch, "xqc", "me", "to twitch", 0));
-        ch.system(stand_in(Platform::Kick, "kripp", "me", "to kick", 1));
+        ch.system(stand_in(Platform::Twitch, "x_7", "me", "to twitch", 0));
+        ch.system(stand_in(Platform::Kick, "ex_p5", "me", "to kick", 1));
         let got = refuse_relayed(&mut ch, "slow mode");
         assert_eq!(
             got,
-            Some((Platform::Kick, "kripp".into(), "to kick".into())),
+            Some((Platform::Kick, "ex_p5".into(), "to kick".into())),
             "twitch is not relayed: the kick line is the one"
         );
         assert_eq!(
@@ -532,7 +532,7 @@ mod tests {
     fn redo_takes_the_newest_refused_lines_legs_and_only_those() {
         let none = std::collections::HashSet::new();
         let mut ch = tab();
-        let row = |p, t: &str| stand_in(p, "xqc", "me", t, 0);
+        let row = |p, t: &str| stand_in(p, "x_7", "me", t, 0);
         ch.system(row(Platform::Twitch, "old"));
         ch.system(row(Platform::Kick, "old"));
         ch.system(row(Platform::Twitch, "new"));
@@ -561,7 +561,7 @@ mod tests {
     fn redo_sends_one_leg_per_room_and_leaves_an_older_refusal_of_the_same_words() {
         let mut ch = tab();
         for _ in 0..2 {
-            ch.system(stand_in(Platform::Twitch, "xqc", "me", "hi", 0));
+            ch.system(stand_in(Platform::Twitch, "x_7", "me", "hi", 0));
         }
         for m in ch.messages.iter_mut() {
             m.extra.send = Some(SendMark::Refused("slow mode".into()));
@@ -577,7 +577,7 @@ mod tests {
     #[test]
     fn redo_leaves_a_leg_with_no_linked_account_alone() {
         let mut ch = tab();
-        ch.system(stand_in(Platform::Kick, "xqc", "me", "hi", 0));
+        ch.system(stand_in(Platform::Kick, "x_7", "me", "hi", 0));
         ch.messages[0].extra.send = Some(SendMark::Refused("log in".into()));
         let skip = [Platform::Kick].into_iter().collect();
         assert!(redo(&mut ch, &skip, 0).is_empty());
@@ -593,7 +593,7 @@ mod tests {
         assert_eq!(marks(&ch), vec![Some(SendMark::Unconfirmed)]);
         assert!(!lapse(&mut ch, 999), "told once");
         assert_eq!(
-            claim(&ch, Platform::Twitch, "xqc", "hello"),
+            claim(&ch, Platform::Twitch, "x_7", "hello"),
             Some((0, None))
         );
     }

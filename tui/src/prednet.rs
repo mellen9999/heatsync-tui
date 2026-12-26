@@ -257,9 +257,9 @@ mod tests {
         e.asked = Some(t0);
         assert!(!e.due(t0 + Duration::from_secs(5)), "just asked: waits");
         let mut p = Preds::default();
-        p.map.insert("forsen".into(), e);
-        p.ask_again("forsen");
-        assert!(p.map["forsen"].due(t0 + Duration::from_secs(5)));
+        p.map.insert("f_one1".into(), e);
+        p.ask_again("f_one1");
+        assert!(p.map["f_one1"].due(t0 + Duration::from_secs(5)));
         // one still on its way is not asked a second time
         let busy = Entry {
             asked: Some(t0),
@@ -274,10 +274,10 @@ mod tests {
 
     #[test]
     fn a_seeded_demo_shows_its_row_and_asks_nobody() {
-        let mut p = Preds::seeded(vec![("xqc".into(), live())]);
-        let ch = Channel::new("XQC", Platform::Twitch, 8);
+        let mut p = Preds::seeded(vec![("x_7".into(), live())]);
+        let ch = Channel::new("X_7", Platform::Twitch, 8);
         assert!(p.tick(Some(&ch), Instant::now(), 1010), "the row appeared");
-        assert!(p.row("xqc", 1010).is_some());
+        assert!(p.row("x_7", 1010).is_some());
         assert!(
             !p.tick(Some(&ch), Instant::now(), 1010),
             "same second: no repaint"
@@ -314,25 +314,25 @@ mod tests {
 
     #[test]
     fn closing_hides_that_prediction_and_a_new_id_shows_normally() {
-        let mut p = Preds::seeded(vec![("xqc".into(), numbered("a"))]);
-        assert!(p.row("xqc", 1010).is_some());
-        assert_eq!(p.shown("xqc", 1010).map(|(_, id)| id), Some("a"));
-        assert!(p.close_shown("xqc", 1010));
-        assert!(p.row("xqc", 1010).is_none(), "the closed one stays gone");
-        assert!(p.row("xqc", 1011).is_none(), "on every later look too");
-        assert!(!p.close_shown("xqc", 1010), "nothing is showing to close");
+        let mut p = Preds::seeded(vec![("x_7".into(), numbered("a"))]);
+        assert!(p.row("x_7", 1010).is_some());
+        assert_eq!(p.shown("x_7", 1010).map(|(_, id)| id), Some("a"));
+        assert!(p.close_shown("x_7", 1010));
+        assert!(p.row("x_7", 1010).is_none(), "the closed one stays gone");
+        assert!(p.row("x_7", 1011).is_none(), "on every later look too");
+        assert!(!p.close_shown("x_7", 1010), "nothing is showing to close");
         // twitch sends the next one: a different id shows
-        swap(&mut p, "xqc", numbered("b"));
-        assert!(p.row("xqc", 1010).is_some());
+        swap(&mut p, "x_7", numbered("b"));
+        assert!(p.row("x_7", 1010).is_some());
         // and the same old one coming back is still closed
-        swap(&mut p, "xqc", numbered("a"));
-        assert!(p.row("xqc", 1010).is_none());
+        swap(&mut p, "x_7", numbered("a"));
+        assert!(p.row("x_7", 1010).is_none());
     }
 
     #[test]
     fn a_closed_row_repaints_away_on_the_next_tick() {
-        let mut p = Preds::seeded(vec![("xqc".into(), numbered("a"))]);
-        let ch = Channel::new("XQC", Platform::Twitch, 8);
+        let mut p = Preds::seeded(vec![("x_7".into(), numbered("a"))]);
+        let ch = Channel::new("X_7", Platform::Twitch, 8);
         assert!(p.tick(Some(&ch), Instant::now(), 1010));
         p.close("a");
         assert!(p.tick(Some(&ch), Instant::now(), 1010), "the row left");
@@ -353,9 +353,9 @@ mod tests {
 
     #[test]
     fn a_closed_prediction_is_only_hidden_never_changed() {
-        let mut p = Preds::seeded(vec![("xqc".into(), numbered("a"))]);
+        let mut p = Preds::seeded(vec![("x_7".into(), numbered("a"))]);
         p.close("a");
-        let kept = p.map["xqc"].pred.clone().flatten().expect("still held");
+        let kept = p.map["x_7"].pred.clone().flatten().expect("still held");
         assert_eq!(kept, numbered("a"), "the answer itself is untouched");
         assert!(p.rx.try_recv().is_err(), "nothing was asked or sent");
     }

@@ -7,7 +7,7 @@ use heatsync_core::{Message, Platform, Tag, TagKind};
 use ratatui::style::Modifier;
 
 fn line(text: &str, post: bool) -> Message {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "amy", text, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "amy", text, 1);
     m.extra.send = None;
     if post {
         m.tags = vec![Tag::new("[OP]", TagKind::Op)];

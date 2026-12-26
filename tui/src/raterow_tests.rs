@@ -20,7 +20,7 @@ fn drawn(a: &App, w: u16) -> (String, Vec<Color>) {
 fn busy(a: &mut App, n: usize) {
     let now = crate::clock::now_ms().unsigned_abs();
     for i in 0..n {
-        let m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "someone", &format!("l{i}"), 1);
+        let m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "someone", &format!("l{i}"), 1);
         a.channels[a.focus].record(m, now);
     }
 }
@@ -50,7 +50,7 @@ fn a_quiet_room_shows_nothing() {
 #[test]
 fn a_room_quiet_for_a_minute_shows_nothing() {
     let mut a = app();
-    let m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "someone", "old", 1);
+    let m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "someone", "old", 1);
     a.channels[0].record(m, crate::clock::now_ms().unsigned_abs() - 61_000);
     let (row, _) = drawn(&a, 60);
     assert!(!row.contains("/m"), "{row:?}");
@@ -77,20 +77,20 @@ fn it_is_the_tab_in_front_that_speaks() {
 fn a_row_with_no_room_drops_the_speed_and_never_a_tab_name() {
     let mut a = app();
     busy(&mut a, 237);
-    let tabs: usize = [" xqc·T ", " kripp·K "]
+    let tabs: usize = [" x_7·T ", " ex_p5·K "]
         .iter()
         .map(|t| t.chars().count() + 1)
         .sum();
     // tabs fit exactly, speed does not
     let (row, _) = drawn(&a, tabs as u16);
     assert!(!row.contains("/m"), "{row:?}");
-    assert!(row.contains("xqc") && row.contains("kripp"), "{row:?}");
+    assert!(row.contains("x_7") && row.contains("ex_p5"), "{row:?}");
     // a column short of fitting it: still gone
     let (row, _) = drawn(&a, (tabs + 4) as u16);
     assert!(!row.contains("/m"), "{row:?}");
     // room for the whole of it: shown, names intact
     let (row, _) = drawn(&a, (tabs + 5) as u16);
-    assert!(row.ends_with("237/m") && row.contains("kripp·K"), "{row:?}");
+    assert!(row.ends_with("237/m") && row.contains("ex_p5·K"), "{row:?}");
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn a_cut_tab_bar_has_no_speed() {
 fn system_rows_do_not_count() {
     let mut a = app();
     for _ in 0..30 {
-        let m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "", "a notice", 1);
+        let m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "", "a notice", 1);
         a.channels[0].system(m);
     }
     let (row, _) = drawn(&a, 60);

@@ -383,7 +383,7 @@ mod tests {
         for no in [
             "k",
             "",
-            "@mellen",
+            "@me_own",
             "héllo",
             "two words",
             "a/b",

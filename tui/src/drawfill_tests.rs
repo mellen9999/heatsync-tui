@@ -14,7 +14,7 @@ fn fed(n: usize) -> App {
     a.channels[0].messages.clear();
     for i in 0..n {
         let mut m =
-            crate::sendmark::stand_in(Platform::Twitch, "xqc", "u", &format!("line{i}."), 1);
+            crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", &format!("line{i}."), 1);
         m.extra.send = None;
         a.channels[0].record(m, 1);
     }
@@ -117,14 +117,14 @@ fn the_read_line_shows_under_the_cursor_when_the_pane_fills_downward() {
 #[test]
 fn streamer_mode_holds_back_whisper_words_and_keeps_who_sent_them() {
     let mut a = fed(0);
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "amy", "the secret words", 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "amy", "the secret words", 1);
     m.extra.send = None;
     m.tags.push(heatsync_core::Tag::new(
         "whisper",
         heatsync_core::TagKind::Whisper,
     ));
     a.channels[0].record(m, 1);
-    let mut plain = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", "open chat words", 2);
+    let mut plain = crate::sendmark::stand_in(Platform::Twitch, "x_7", "bob", "open chat words", 2);
     plain.extra.send = None;
     a.channels[0].record(plain, 2);
     let shown = |a: &App| body(a, 4).join("\n");

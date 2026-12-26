@@ -151,8 +151,8 @@ fn fill(c: &mut Channel, who: &str, n: usize) {
 fn rig() -> Rig {
     let mut app = crate::special::tests::app();
     app.channels = vec![
-        Channel::new("xqc", Platform::Twitch, ROWS),
-        Channel::new("kripp", Platform::Kick, ROWS),
+        Channel::new("x_7", Platform::Twitch, ROWS),
+        Channel::new("ex_p5", Platform::Kick, ROWS),
     ];
     fill(&mut app.channels[0], "ann", ROWS);
     fill(&mut app.channels[1], "bob", ROWS);

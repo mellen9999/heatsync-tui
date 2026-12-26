@@ -172,10 +172,10 @@ mod tests {
 
     #[test]
     fn merged_tab_and_round_trip() {
-        let l = "t:xqc,k:xqc,y:lofigirl+t:asmongold+k:trainwreckstv";
+        let l = "t:x_7,k:x_7,y:l_strm_1+t:a_strm_01+k:t_demo_room_1";
         let tabs = parse(l);
         assert_eq!(tabs.len(), 3);
-        assert_eq!(tabs[0], t("xqc", "xqc", "lofigirl"));
+        assert_eq!(tabs[0], t("x_7", "x_7", "l_strm_1"));
         assert_eq!(build(&tabs), l);
     }
 

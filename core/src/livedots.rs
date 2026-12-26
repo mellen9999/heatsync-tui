@@ -74,36 +74,36 @@ mod tests {
     fn an_answer_marks_the_asked_names_it_lists_and_clears_the_rest_it_asked() {
         let mut l = Live::default();
         l.set(Platform::Twitch, "Other", true);
-        let asked = ["xqc".to_string(), "forsen".to_string()];
-        assert!(l.answer(Platform::Twitch, &asked, &["XQC".into()]));
-        assert!(l.has(Platform::Twitch, "xqc") && !l.has(Platform::Twitch, "forsen"));
+        let asked = ["x_7".to_string(), "f_one1".to_string()];
+        assert!(l.answer(Platform::Twitch, &asked, &["X_7".into()]));
+        assert!(l.has(Platform::Twitch, "x_7") && !l.has(Platform::Twitch, "f_one1"));
         assert!(
             l.has(Platform::Twitch, "other"),
             "a name not asked is left alone"
         );
-        assert!(!l.has(Platform::Kick, "xqc"), "a platform is its own");
+        assert!(!l.has(Platform::Kick, "x_7"), "a platform is its own");
         assert!(
-            !l.answer(Platform::Twitch, &asked, &["xqc".into()]),
+            !l.answer(Platform::Twitch, &asked, &["x_7".into()]),
             "same answer, no change"
         );
         assert!(l.answer(Platform::Twitch, &asked, &[]), "gone offline");
-        assert!(!l.has(Platform::Twitch, "xqc"));
+        assert!(!l.has(Platform::Twitch, "x_7"));
     }
 
     #[test]
     fn a_closed_tab_loses_its_mark_and_a_socket_word_moves_it_at_once() {
         let mut l = Live::default();
-        assert!(l.set(Platform::Kick, "trainwreck", true));
-        assert!(!l.set(Platform::Kick, "TRAINWRECK", true));
-        assert_eq!(l.names(Platform::Kick), ["trainwreck"]);
+        assert!(l.set(Platform::Kick, "t_demo_r_1", true));
+        assert!(!l.set(Platform::Kick, "T_DEMO_R_1", true));
+        assert_eq!(l.names(Platform::Kick), ["t_demo_r_1"]);
         assert!(!l.keep(|_, _| true));
         assert!(l.keep(|_, _| false));
-        assert!(!l.has(Platform::Kick, "trainwreck"));
+        assert!(!l.has(Platform::Kick, "t_demo_r_1"));
     }
 
     #[test]
     fn only_names_the_server_reads_are_asked() {
-        assert!(askable(Platform::Twitch, "xqc_2"));
+        assert!(askable(Platform::Twitch, "x_7_2"));
         assert!(!askable(Platform::Twitch, "a-b"), "no dash on twitch");
         assert!(askable(Platform::Kick, "a-b"));
         assert!(!askable(Platform::Twitch, ""));

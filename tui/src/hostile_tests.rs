@@ -23,8 +23,8 @@ impl Rng {
 const PIECES: [&str; 40] = [
     "a",
     "Kappa",
-    "xqc",
-    "mellen",
+    "x_7",
+    "me_own",
     "é",
     "𝕏",
     "👍🏽",
@@ -87,20 +87,20 @@ fn tag(r: &mut Rng, len: usize) -> String {
 fn frame(r: &mut Rng, i: usize) -> String {
     let (who, words) = (text(r), text(r));
     let f = match r.below(6) {
-        0 | 1 => json!({"type": "irc:message", "channel": "xqc", "message": {
+        0 | 1 => json!({"type": "irc:message", "channel": "x_7", "message": {
             "username": who, "displayName": text(r), "content": words, "id": format!("t{i}"),
             "color": text(r), "badges": text(r), "emotes": tag(r, words.chars().count()),
             "replyTo": {"username": text(r), "content": text(r), "messageId": format!("t{}", r.below(i + 1))}}}),
         2 => json!({"type": "kick-chat-message", "data": {
-            "channel": "kripp", "username": who, "content": words, "id": format!("k{i}"),
+            "channel": "ex_p5", "username": who, "content": words, "id": format!("k{i}"),
             "color": text(r)}}),
-        3 => json!({"type": "irc:message", "channel": "xqc", "message": {
+        3 => json!({"type": "irc:message", "channel": "x_7", "message": {
             "type": "usernotice", "subType": (["resub", "subgift", "raid", "announcement"][r.below(4)]),
             "username": who, "systemMessage": words, "content": text(r), "id": format!("n{i}")}}),
         4 => json!({"type": (["stream:raid", "stream:update", "stream:redeem"][r.below(3)]),
-            "platform": "twitch", "channel": "xqc", "from": who, "title": words,
+            "platform": "twitch", "channel": "x_7", "from": who, "title": words,
             "user": text(r), "reward": text(r), "category": text(r)}),
-        _ => json!({"type": "irc:message", "channel": "xqc", "message": {
+        _ => json!({"type": "irc:message", "channel": "x_7", "message": {
             "type": "clearmsg", "targetMsgId": format!("t{}", r.below(i + 1)), "login": who}}),
     };
     f.to_string()
@@ -191,7 +191,7 @@ fn hostile_emoji_draw_on_the_console_tier_without_a_panic_a_hang_or_a_flood() {
     a.fb = Some(FbEmotes::test(dev, fmt, 8, 16));
     let started = Instant::now();
     for (i, text) in lines.iter().enumerate() {
-        let f = json!({"type": "irc:message", "channel": "xqc", "message": {
+        let f = json!({"type": "irc:message", "channel": "x_7", "message": {
             "username": "x", "displayName": "x", "content": text, "id": format!("e{i}")}});
         if let Event::Chat(l) = proto::parse(&f.to_string()) {
             for l in crate::feed::route(&mut a, l, i as u64) {

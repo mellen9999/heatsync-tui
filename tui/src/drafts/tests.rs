@@ -68,7 +68,7 @@ fn a_closed_tab_takes_its_draft_with_it() {
     // the second tab is closed the way a person closes it (`/part`, from another tab) and another opens
     a.mode = InputMode::Normal;
     press(&mut a, KeyCode::Char('i'));
-    for c in "/part kick:kripp".chars() {
+    for c in "/part kick:ex_p5".chars() {
         press(&mut a, KeyCode::Char(c));
     }
     press(&mut a, KeyCode::Enter);

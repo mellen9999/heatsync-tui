@@ -175,10 +175,10 @@ mod tests {
     #[test]
     fn a_hidden_channel_loses_its_rows_and_only_its_own() {
         let mut l = FollowLog::default();
-        for (c, at) in [("Cyr", 1_000), ("cyr", 9_000), ("other", 2_000)] {
+        for (c, at) in [("C_7", 1_000), ("c_7", 9_000), ("other", 2_000)] {
             l.add(row(c, "went live", at));
         }
-        assert!(l.drop_channel(Platform::Twitch, "CYR"));
+        assert!(l.drop_channel(Platform::Twitch, "C_7"));
         assert_eq!(l.rows.len(), 1);
         assert!(
             !l.drop_channel(Platform::Kick, "other"),
@@ -190,13 +190,13 @@ mod tests {
     #[test]
     fn a_replayed_event_is_not_added_twice() {
         let mut l = FollowLog::default();
-        assert!(l.add(row("Cyr", "went live — x", 1_000)));
+        assert!(l.add(row("C_7", "went live — x", 1_000)));
         // the history copy of the same go-live, a few seconds off
-        assert!(!l.add(row("cyr", "went live — x", 1_004)));
+        assert!(!l.add(row("c_7", "went live — x", 1_004)));
         // a later go-live with the same words is a new event
-        assert!(l.add(row("cyr", "went live — x", 5_000)));
+        assert!(l.add(row("c_7", "went live — x", 5_000)));
         // a different channel / wording is its own row
-        assert!(l.add(row("cyr", "went offline", 1_004)));
+        assert!(l.add(row("c_7", "went offline", 1_004)));
         assert!(l.add(row("other", "went live — x", 1_004)));
         assert_eq!(l.rows.len(), 4);
     }
@@ -209,10 +209,10 @@ mod tests {
         }
         assert_eq!(l.rows.len(), CAP);
         assert_eq!(l.rows.front().unwrap().at, 5_000);
-        let r = row("Cyr", "went live", 1);
+        let r = row("C_7", "went live", 1);
         assert_eq!(l.color_of(&r), None);
-        assert!(l.set_colors(vec![("cyr".into(), "#ff0000".into())]));
-        assert!(!l.set_colors(vec![("cyr".into(), "#ff0000".into())]));
+        assert!(l.set_colors(vec![("c_7".into(), "#ff0000".into())]));
+        assert!(!l.set_colors(vec![("c_7".into(), "#ff0000".into())]));
         assert_eq!(l.color_of(&r).as_deref(), Some("#ff0000"));
         let own = FollowRow {
             color: Some("#00ff00".into()),

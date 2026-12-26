@@ -141,11 +141,11 @@ mod tests {
         assert_eq!(Counter::default(), Counter::Off);
         let s = Style::default();
         let n = Counter::default().text(false, 7, 12.0);
-        let mut x = l("xqc");
+        let mut x = l("x_7");
         x.count = &n;
-        assert_eq!(flat(&spans(&x, None, s)), " xqc+1 ");
+        assert_eq!(flat(&spans(&x, None, s)), " x_7+1 ");
         x.plus = "";
-        assert_eq!(flat(&spans(&x, None, s)), " xqc ");
+        assert_eq!(flat(&spans(&x, None, s)), " x_7 ");
     }
 
     #[test]
@@ -179,10 +179,10 @@ mod tests {
     #[test]
     fn a_live_tab_wears_the_mark_after_it_and_still_fits_its_column() {
         let s = Style::default();
-        let mut x = l("xqc");
+        let mut x = l("x_7");
         x.live = true;
         let sp = spans(&x, None, s);
-        assert_eq!(flat(&sp), " xqc+1 12 \u{25cf}");
+        assert_eq!(flat(&sp), " x_7+1 12 \u{25cf}");
         assert_eq!(
             sp[1].style,
             crate::palette::LIVE,

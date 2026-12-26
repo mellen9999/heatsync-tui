@@ -20,25 +20,25 @@ fn fake(src: &Src, _: Option<String>, q: Option<String>) -> Receiver<Answer> {
     ASKED.with(|a| a.borrow_mut().push((src.clone(), q)));
     let rows = match src {
         Src::Around { .. } => vec![
-            found("xqc", "amy", "before it", "2026-12-17T20:13:50.000Z", "m0"),
+            found("x_7", "amy", "before it", "2026-12-17T20:13:50.000Z", "m0"),
             found(
-                "xqc",
+                "x_7",
                 "bob",
                 "the pond line",
                 "2026-12-17T20:14:00.000Z",
                 "m1",
             ),
-            found("xqc", "cat", "after it", "2026-12-17T20:14:09.000Z", "m2"),
+            found("x_7", "cat", "after it", "2026-12-17T20:14:09.000Z", "m2"),
         ],
         _ => vec![
             found(
-                "xqc",
+                "x_7",
                 "bob",
                 "the pond line",
                 "2026-12-17T20:14:00.000Z",
                 "m1",
             ),
-            found("kripp", "dan", "a pond", "2026-12-16T10:00:00.000Z", "k9"),
+            found("ex_p5", "dan", "a pond", "2026-12-16T10:00:00.000Z", "k9"),
         ],
     };
     let (tx, rx) = channel();
@@ -92,16 +92,16 @@ fn ctrl_k_searches_every_room_tab_keeps_it_to_this_one_and_esc_closes() {
     assert_eq!(asked(), [(Src::Archive(None), Some("pond".into()))]);
     let rows = shown(&a);
     assert!(rows[0].contains(tr("archive.title")) && rows[0].contains("/pond"));
-    assert!(rows[1].contains("#xqc") && rows[1].contains("bob: the pond line"));
-    assert!(rows[2].contains("#kripp") && rows[2].contains("dan: a pond"));
+    assert!(rows[1].contains("#x_7") && rows[1].contains("bob: the pond line"));
+    assert!(rows[2].contains("#ex_p5") && rows[2].contains("dan: a pond"));
     // tab: only the room of the tab in front, the same words asked again; tab again: every room
     press(&mut a, KeyCode::Tab);
     pump(&mut a);
     assert_eq!(
         asked()[1],
-        (Src::Archive(Some("xqc".into())), Some("pond".into()))
+        (Src::Archive(Some("x_7".into())), Some("pond".into()))
     );
-    assert!(shown(&a)[0].contains(&trf("archive.in_room", &[("room", "xqc")])));
+    assert!(shown(&a)[0].contains(&trf("archive.in_room", &[("room", "x_7")])));
     press(&mut a, KeyCode::Tab);
     assert_eq!(asked()[2].0, Src::Archive(None));
     press(&mut a, KeyCode::Esc);
@@ -116,7 +116,7 @@ fn enter_opens_the_rooms_log_at_the_line_and_esc_comes_back_to_the_search() {
     typed(&mut a, "pond");
     press(&mut a, KeyCode::Enter);
     pump(&mut a);
-    // enter on the top line (bob's, in xqc): the room's log there, the line marked
+    // enter on the top line (bob's, in x_7): the room's log there, the line marked
     press(&mut a, KeyCode::Enter);
     pump(&mut a);
     let (src, q) = asked().last().cloned().unwrap();
@@ -124,14 +124,14 @@ fn enter_opens_the_rooms_log_at_the_line_and_esc_comes_back_to_the_search() {
         src,
         Src::Around {
             platform: Platform::Twitch,
-            room: "xqc".into(),
+            room: "x_7".into(),
             at: "2026-12-17T20:14:00.000Z".into(),
             id: Some("m1".into()),
         }
     );
     assert_eq!(q, None);
     let rows = shown(&a);
-    assert!(rows[0].contains("#xqc") && rows[0].contains("2026-12-17"));
+    assert!(rows[0].contains("#x_7") && rows[0].contains("2026-12-17"));
     assert_eq!(
         rows[1..4],
         [

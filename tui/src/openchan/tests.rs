@@ -11,21 +11,21 @@ fn press(a: &mut App, c: KeyCode) {
 #[test]
 fn open_adds_a_saved_tab_focuses_it_and_it_reaches_the_save_file() {
     let mut a = app();
-    open(&mut a, "forsen");
+    open(&mut a, "f_one1");
     assert_eq!((a.channels.len(), a.emotes.len(), a.focus), (3, 3, 2));
     let saved = persisted(&a).channels;
     assert_eq!(saved.len(), 3, "the config would hold it");
-    assert!(saved.iter().flatten().any(|(_, n)| n == "forsen"));
+    assert!(saved.iter().flatten().any(|(_, n)| n == "f_one1"));
 }
 
 #[test]
 fn a_second_open_keeps_the_first() {
     let mut a = app();
-    open(&mut a, "forsen");
-    open(&mut a, "kick:trainwreckstv");
+    open(&mut a, "f_one1");
+    open(&mut a, "kick:t_demo_room_1");
     assert_eq!(a.channels.len(), 4);
-    assert_eq!(a.channels[2].name, "forsen");
-    assert_eq!(a.channels[3].name, "trainwreckstv");
+    assert_eq!(a.channels[2].name, "f_one1");
+    assert_eq!(a.channels[3].name, "t_demo_room_1");
     assert_eq!(a.channels[3].platform, Platform::Kick);
     assert_eq!((a.focus, persisted(&a).channels.len()), (3, 4));
 }
@@ -33,12 +33,12 @@ fn a_second_open_keeps_the_first() {
 #[test]
 fn a_covered_channel_only_selects_its_tab() {
     let mut a = app();
-    open(&mut a, "xqc");
+    open(&mut a, "x_7");
     assert_eq!((a.focus, a.channels.len()), (0, 2));
-    open(&mut a, "kick:kripp");
+    open(&mut a, "kick:ex_p5");
     assert_eq!((a.focus, a.channels.len()), (1, 2));
     // same name, other platform, is a different channel
-    open(&mut a, "kripp");
+    open(&mut a, "ex_p5");
     assert_eq!(a.channels.len(), 3);
 }
 
@@ -46,7 +46,7 @@ fn a_covered_channel_only_selects_its_tab() {
 fn a_merged_token_opens_one_tab_with_every_feed_and_a_bad_one_opens_nothing() {
     let mut a = app();
     let tabs = a.channels.len();
-    open(&mut a, "forsen+kick:forsen2+yt:abcdefghijk");
+    open(&mut a, "f_one1+kick:f_one12+yt:abcdefghijk");
     assert_eq!(a.channels.len(), tabs + 1);
     let ch = &a.channels[a.focus];
     assert!(ch.merged());
@@ -67,7 +67,7 @@ fn a_merged_token_opens_one_tab_with_every_feed_and_a_bad_one_opens_nothing() {
 #[test]
 fn s_opens_settings_and_keep_is_no_command_and_x_closes_the_tab() {
     let mut a = app();
-    open(&mut a, "forsen");
+    open(&mut a, "f_one1");
     a.focus = 0;
     a.mode = crate::app::InputMode::Normal;
     press(&mut a, KeyCode::Char('s'));
@@ -87,7 +87,7 @@ fn s_opens_settings_and_keep_is_no_command_and_x_closes_the_tab() {
 
 // ---- a live youtube row lands on the tab you already have for that channel ----
 
-const UC: &str = "UClFe5TPbW1MVrOPpbNHTDoQ";
+const UC: &str = "UCexample000000000000004";
 const OTHER_UC: &str = "UCabcdefghijklmnopqrstuv";
 const VID: &str = "EnqVvJ6PExE";
 
@@ -192,7 +192,7 @@ fn a_handle_that_is_no_handle_names_no_tab() {
 fn a_twitch_row_still_matches_by_its_login_only() {
     let mut a = app();
     let row: crate::http::LiveStream = serde_json::from_value(
-        serde_json::json!({"username": "XQC", "platform": "twitch", "viewerCount": 1}),
+        serde_json::json!({"username": "X_7", "platform": "twitch", "viewerCount": 1}),
     )
     .unwrap();
     let f = crate::picker::Fetched {

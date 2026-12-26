@@ -25,10 +25,10 @@ fn press(a: &mut App, c: char) {
     handle_key(a, KeyEvent::new(KeyCode::Char(c), mods));
 }
 
-/// the demo feed, one line by bob with `text` in tab 0 (twitch xqc), the cursor on it.
+/// the demo feed, one line by bob with `text` in tab 0 (twitch x_7), the cursor on it.
 fn on_line(text: &str) -> App {
     let mut a = app();
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", text, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "bob", text, 1);
     m.extra.send = None;
     m.id = Some("m1".into());
     a.channels[0].record(m, 1);
@@ -201,7 +201,7 @@ fn a_login_adds_the_mod_rows_last_and_the_ban_row_is_the_second_x() {
 #[test]
 fn an_event_row_offers_only_a_copy() {
     let mut a = app();
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "", "xqc went live", 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "", "x_7 went live", 1);
     m.extra.send = None;
     a.channels[0].record(m, 1);
     press(&mut a, 'v');

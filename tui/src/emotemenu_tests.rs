@@ -34,7 +34,7 @@ fn app(text: &str) -> App {
     };
     a.emotes[0] =
         EmoteSet::from_list([em("PogU", "7tv", ULID), em("Kappa", "twitch", "25")]).into();
-    let mut m = crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "xqc", "bob", text, 1);
+    let mut m = crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "x_7", "bob", text, 1);
     m.extra.send = None;
     m.id = Some("m1".into());
     a.channels[0].record(m, 1);
@@ -238,7 +238,7 @@ fn b_blocks_the_one_the_menu_points_at() {
     a.channels[0].messages.clear();
     let mut m = crate::sendmark::stand_in(
         heatsync_core::Platform::Twitch,
-        "xqc",
+        "x_7",
         "bob",
         "PogU MenuBlockMe",
         1,

@@ -21,7 +21,7 @@ impl Rng {
 const PIECES: [&str; 44] = [
     "a",
     "Kappa",
-    "xqc",
+    "x_7",
     "é",
     "𝕏",
     "👍🏽",

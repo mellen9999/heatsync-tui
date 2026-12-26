@@ -1212,7 +1212,7 @@ mod tests {
     use heatsync_core::{proto, Unread};
     use std::sync::mpsc::{channel, Sender};
 
-    /// a live-mode app (xqc twitch, kripp kick, vid1 youtube): frames pushed into
+    /// a live-mode app (x_7 twitch, ex_p5 kick, vid1 youtube): frames pushed into
     /// the sender reach the tabs through the real drain, as net.rs hands them over.
     fn live() -> (App, Sender<ChatEvent>) {
         let mut a = crate::special::tests::app();
@@ -1301,7 +1301,7 @@ mod tests {
 
     #[test]
     fn a_stream_event_lights_its_tab_unless_the_tab_light_is_off() {
-        let switched = r##"{"type":"stream:update","platform":"kick","channel":"kripp",
+        let switched = r##"{"type":"stream:update","platform":"kick","channel":"ex_p5",
             "isLive":true,"game":"Elden Ring","title":"t","prevGame":"Just Chatting","prevTitle":"t"}"##;
         let (mut a, tx) = live();
         a.focus = 0;
@@ -1327,7 +1327,7 @@ mod tests {
 
     fn twitch_line(id: &str, user: &str, text: &str, at_ms: u64) -> String {
         format!(
-            r#"{{"type":"irc:message","channel":"xqc","message":{{"type":"privmsg","id":"{id}","username":"{user}","content":"{text}","timestamp":{at_ms}}}}}"#
+            r#"{{"type":"irc:message","channel":"x_7","message":{{"type":"privmsg","id":"{id}","username":"{user}","content":"{text}","timestamp":{at_ms}}}}}"#
         )
     }
 
@@ -1354,14 +1354,14 @@ mod tests {
         let now = crate::clock::now_ms().unsigned_abs();
         frame(&mut a, &tx, &twitch_line("m1", "amy", "hi YEPPERS", now));
         assert_eq!(picture_of_word(&a, 0, "m1"), None);
-        frame(&mut a, &tx, &refs_frame("XQC", "m1"));
+        frame(&mut a, &tx, &refs_frame("X_7", "m1"));
         assert_eq!(
             picture_of_word(&a, 0, "m1").as_deref(),
             Some(&format!("https://cdn.7tv.app/emote/{XMAS}/1x.webp")[..]),
             "the line already on screen takes the pick"
         );
         // told first: it waits for its line
-        frame(&mut a, &tx, &refs_frame("xqc", "m2"));
+        frame(&mut a, &tx, &refs_frame("x_7", "m2"));
         frame(&mut a, &tx, &twitch_line("m2", "bob", "YEPPERS", now));
         frame(&mut a, &tx, &twitch_line("m3", "bob", "YEPPERS", now));
         assert!(picture_of_word(&a, 0, "m2").is_some());
@@ -1399,7 +1399,7 @@ mod tests {
         let now = crate::clock::now_ms().unsigned_abs();
         frame(&mut a, &tx, &twitch_line("g1", "amy", "[Mood GIF]", now));
         assert_eq!(gif_of_line(&a, "g1").unwrap().1, None, "the caption alone");
-        frame(&mut a, &tx, &gif_frame("XQC", "g1", "[Mood GIF]"));
+        frame(&mut a, &tx, &gif_frame("X_7", "g1", "[Mood GIF]"));
         let (text, url) = gif_of_line(&a, "g1").unwrap();
         assert_eq!(text, "[Mood_GIF]");
         assert_eq!(
@@ -1408,7 +1408,7 @@ mod tests {
             "the line already on screen takes the picture, the query gone"
         );
         // told first: it waits for its line, and the line after it with the same words is its own
-        frame(&mut a, &tx, &gif_frame("xqc", "g2", "[Mood GIF]"));
+        frame(&mut a, &tx, &gif_frame("x_7", "g2", "[Mood GIF]"));
         frame(&mut a, &tx, &twitch_line("g2", "bob", "[Mood GIF]", now));
         frame(&mut a, &tx, &twitch_line("g3", "bob", "[Mood GIF]", now));
         assert_eq!(gif_of_line(&a, "g2").unwrap().0, "[Mood_GIF]");
@@ -1420,7 +1420,7 @@ mod tests {
         frame(
             &mut a,
             &tx,
-            r#"{"type":"chat:gif","platform":"twitch","channel":"xqc","messageId":"g4","gifs":[{"text":"[Mood GIF]","url":"https://evil.example/a.gif"}]}"#,
+            r#"{"type":"chat:gif","platform":"twitch","channel":"x_7","messageId":"g4","gifs":[{"text":"[Mood GIF]","url":"https://evil.example/a.gif"}]}"#,
         );
         assert_eq!(gif_of_line(&a, "g4").unwrap(), ("[Mood GIF]".into(), None));
     }
@@ -1482,7 +1482,7 @@ mod tests {
     fn a_link_on_screen_is_asked_about_only_with_previews_on_and_not_in_streamer_mode() {
         let say = |text: &str| {
             format!(
-                r##"{{"type":"irc:message","channel":"xqc","message":{{"username":"bob","displayName":"bob","content":"{text}"}}}}"##
+                r##"{{"type":"irc:message","channel":"x_7","message":{{"username":"bob","displayName":"bob","content":"{text}"}}}}"##
             )
         };
         let sweep = |a: &mut App| tick_advance(a, &mut Sweep::default());
@@ -1513,7 +1513,7 @@ mod tests {
     fn a_twitch_chatters_heat_is_asked_for_and_only_with_the_bar_on() {
         let say = |user: &str| {
             format!(
-                r##"{{"type":"irc:message","channel":"xqc","message":{{"username":"{user}","displayName":"{user}","content":"hi"}}}}"##
+                r##"{{"type":"irc:message","channel":"x_7","message":{{"username":"{user}","displayName":"{user}","content":"hi"}}}}"##
             )
         };
         let (mut a, tx) = live();
@@ -1535,7 +1535,7 @@ mod tests {
         frame(
             &mut a,
             &tx,
-            r##"{"type":"kick-chat-message","data":{"channel":"kripp","username":"kim","content":"hi"}}"##,
+            r##"{"type":"kick-chat-message","data":{"channel":"ex_p5","username":"kim","content":"hi"}}"##,
         );
         assert!(a.heat.pending_for_test().is_empty());
     }
@@ -1544,7 +1544,7 @@ mod tests {
     fn timeouts_fold_into_one_row_unless_folding_them_is_switched_off() {
         let out = |who: &str| {
             format!(
-                r##"{{"type":"irc:message","channel":"xqc","message":{{"type":"clearchat","targetUsername":"{who}","banDuration":60}}}}"##
+                r##"{{"type":"irc:message","channel":"x_7","message":{{"type":"clearchat","targetUsername":"{who}","banDuration":60}}}}"##
             )
         };
         let (mut a, tx) = live();
@@ -1573,15 +1573,15 @@ mod tests {
     fn a_youtube_line_in_a_twitch_and_youtube_tab_wears_y_not_t() {
         use crate::layout::{layout_message, EmoteMode, Look};
         let (mut a, tx) = live();
-        let mut tab = heatsync_core::Channel::new("nl_kripp", Platform::Twitch, 50);
-        tab.extra = vec![(Platform::Youtube, "@kripparrian".into())];
+        let mut tab = heatsync_core::Channel::new("nl_demo1", Platform::Twitch, 50);
+        tab.extra = vec![(Platform::Youtube, "@examplename".into())];
         a.channels.push(tab);
         a.emotes.push(EmoteSet::new().into());
         let i = a.channels.len() - 1;
         frame(
             &mut a,
             &tx,
-            r#"{"type":"youtube:chat","videoId":"W4c5CM1el64","channelId":"@kripparrian",
+            r#"{"type":"youtube:chat","videoId":"W4c5CM1el64","channelId":"@examplename",
                 "messages":[{"id":"y1","user":"zed","authorChannelId":"UCzed","text":"yo"}]}"#,
         );
         let m = a.channels[i]
@@ -1756,12 +1756,12 @@ mod tests {
         let (mut a, tx) = live();
         a.channels[KICK_TAB].system(crate::sendmark::stand_in(
             Platform::Kick,
-            "kripp",
+            "ex_p5",
             "me",
             "to kick",
             1,
         ));
-        a.focus = 0; // the person moved on to xqc
+        a.focus = 0; // the person moved on to x_7
         tx.send(ChatEvent::SendResult {
             ok: false,
             error: Some("slow mode".into()),
@@ -1785,13 +1785,13 @@ mod tests {
 
     fn kick_live(id: &str, user: &str, text: &str) -> String {
         format!(
-            r#"{{"type":"kick-chat-message","data":{{"channel":"kripp","id":"{id}","username":"{user}","content":"{text}"}}}}"#
+            r#"{{"type":"kick-chat-message","data":{{"channel":"ex_p5","id":"{id}","username":"{user}","content":"{text}"}}}}"#
         )
     }
 
     fn kick_from(id: &str, uid: u32, text: &str) -> String {
         format!(
-            r#"{{"type":"kick-chat-message","data":{{"channel":"kripp","id":"{id}","username":"u{uid}","senderId":{uid},"content":"{text}"}}}}"#
+            r#"{{"type":"kick-chat-message","data":{{"channel":"ex_p5","id":"{id}","username":"u{uid}","senderId":{uid},"content":"{text}"}}}}"#
         )
     }
 
@@ -1834,10 +1834,10 @@ mod tests {
         assert!(!has(&a, 3, "catJAM"));
     }
 
-    const KICK_BACKFILL: &str = r#"{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[
-        {"channel":"kripp","id":"k1","username":"a","content":"one"},
-        {"channel":"kripp","id":"k2","username":"b","content":"two"},
-        {"channel":"kripp","id":"k3","username":"a","content":"one"}]}"#;
+    const KICK_BACKFILL: &str = r#"{"type":"kick-chat-backfill","channel":"ex_p5","replay":true,"messages":[
+        {"channel":"ex_p5","id":"k1","username":"a","content":"one"},
+        {"channel":"ex_p5","id":"k2","username":"b","content":"two"},
+        {"channel":"ex_p5","id":"k3","username":"a","content":"one"}]}"#;
 
     #[test]
     fn a_timed_replay_lands_by_its_time_cold_even_after_live_lines() {
@@ -1852,9 +1852,9 @@ mod tests {
             &mut a,
             &tx,
             &format!(
-                r#"{{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[
-                {{"channel":"kripp","id":"r1","username":"a","content":"old one","timestamp":{old}}},
-                {{"channel":"kripp","id":"r2","username":"b","content":"old two","timestamp":{}}}]}}"#,
+                r#"{{"type":"kick-chat-backfill","channel":"ex_p5","replay":true,"messages":[
+                {{"channel":"ex_p5","id":"r1","username":"a","content":"old one","timestamp":{old}}},
+                {{"channel":"ex_p5","id":"r2","username":"b","content":"old two","timestamp":{}}}]}}"#,
                 old + 1000
             ),
         );
@@ -1879,7 +1879,7 @@ mod tests {
             &mut a,
             &tx,
             &format!(
-                r#"{{"type":"kick-sub-event","channel":"kripp","id":"kn-live","timestamp":{},"eventType":"new","username":"amy","message":"amy subscribed!"}}"#,
+                r#"{{"type":"kick-sub-event","channel":"ex_p5","id":"kn-live","timestamp":{},"eventType":"new","username":"amy","message":"amy subscribed!"}}"#,
                 now - 1000
             ),
         );
@@ -1888,11 +1888,11 @@ mod tests {
             a.channels[KICK_TAB].unread_count(),
         );
         let day = format!(
-            r#"{{"type":"kick-notices-backfill","channel":"kripp","notices":[
-            {{"type":"kick-sub-event","channel":"kripp","id":"kn-old","timestamp":{},"eventType":"renewal","months":3,"username":"bo","message":"bo resubscribed for 3 months!"}},
-            {{"type":"kick-kicks-event","channel":"kripp","id":"kn-kicks","timestamp":{},"username":"cy","amount":100,"giftName":"Kicks","message":"take it"}},
-            {{"type":"kick-sub-event","channel":"kripp","id":"kn-live","timestamp":{},"eventType":"new","username":"amy","message":"amy subscribed!"}},
-            {{"type":"kick-ban","channel":"kripp","id":"kn-x","timestamp":{}}}]}}"#,
+            r#"{{"type":"kick-notices-backfill","channel":"ex_p5","notices":[
+            {{"type":"kick-sub-event","channel":"ex_p5","id":"kn-old","timestamp":{},"eventType":"renewal","months":3,"username":"bo","message":"bo resubscribed for 3 months!"}},
+            {{"type":"kick-kicks-event","channel":"ex_p5","id":"kn-kicks","timestamp":{},"username":"cy","amount":100,"giftName":"Kicks","message":"take it"}},
+            {{"type":"kick-sub-event","channel":"ex_p5","id":"kn-live","timestamp":{},"eventType":"new","username":"amy","message":"amy subscribed!"}},
+            {{"type":"kick-ban","channel":"ex_p5","id":"kn-x","timestamp":{}}}]}}"#,
             now - 600_000,
             now - 300_000,
             now - 1000,
@@ -1936,7 +1936,7 @@ mod tests {
     fn one_send_posted_elsewhere_is_one_row_however_its_copies_and_the_servers_word_arrive() {
         let (mut a, tx) = live();
         a.channels[0].extra = vec![
-            (Platform::Kick, "kripp".into()),
+            (Platform::Kick, "ex_p5".into()),
             (Platform::Youtube, "vid1".into()),
         ];
         let sid = "s-1";
@@ -1956,7 +1956,7 @@ mod tests {
             &mut a,
             &tx,
             &format!(
-                r#"{{"type":"chat:origin","origin":"heatsync","platform":"kick","channel":"kripp","messageId":"k9","sendId":"{sid}"}}"#
+                r#"{{"type":"chat:origin","origin":"heatsync","platform":"kick","channel":"ex_p5","messageId":"k9","sendId":"{sid}"}}"#
             ),
         );
         let rows = &a.channels[0].messages;
@@ -2005,7 +2005,7 @@ mod tests {
         let (mut a, tx) = live();
         a.me.push("me".into());
         let put = |a: &mut App, text: &str| {
-            let row = crate::sendmark::stand_in(Platform::Kick, "kripp", "me", text, 1);
+            let row = crate::sendmark::stand_in(Platform::Kick, "ex_p5", "me", text, 1);
             a.channels[KICK_TAB].system(row);
         };
         put(&mut a, "hello");
@@ -2033,7 +2033,7 @@ mod tests {
         a.hs_tx
             .send(crate::hsauth::Note {
                 platform: Platform::Kick,
-                channel: "kripp".into(),
+                channel: "ex_p5".into(),
                 text: "you are timed out".into(),
                 sent: false,
                 is_send: true,
@@ -2071,13 +2071,13 @@ mod tests {
         (a, tx)
     }
 
-    const SUB_ECHO: &str = r#"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","id":"e1","username":"me","content":"dellorChat hi","emotes":"emotesv2_abc123:0-9"}}"#;
+    const SUB_ECHO: &str = r#"{"type":"irc:message","channel":"x_7","message":{"type":"privmsg","id":"e1","username":"me","content":"dellorChat hi","emotes":"emotesv2_abc123:0-9"}}"#;
 
     // twitch's own positions on the echo draw it, whatever the room's public list holds
     #[test]
     fn a_sub_emote_you_own_draws_on_the_echo_that_replaces_the_stand_in() {
         let (mut a, tx) = with_sub_emote();
-        let row = crate::sendmark::stand_in(Platform::Twitch, "xqc", "me", "dellorChat hi", 1);
+        let row = crate::sendmark::stand_in(Platform::Twitch, "x_7", "me", "dellorChat hi", 1);
         a.channels[0].system(row);
         frame(&mut a, &tx, SUB_ECHO);
         assert_eq!(a.channels[0].messages.len(), 1, "settled in place");
@@ -2088,7 +2088,7 @@ mod tests {
     fn clearchat(who: &str, secs: Option<u32>) -> String {
         let dur = secs.map_or(String::new(), |s| format!(r#","banDuration":{s}"#));
         format!(
-            r#"{{"type":"irc:message","channel":"xqc","message":{{"type":"clearchat","targetUsername":"{who}"{dur}}}}}"#
+            r#"{{"type":"irc:message","channel":"x_7","message":{{"type":"clearchat","targetUsername":"{who}"{dur}}}}}"#
         )
     }
 
@@ -2099,20 +2099,20 @@ mod tests {
         a.me_twitch = vec!["me".into()];
         let now = crate::clock::now_ms();
         frame(&mut a, &tx, &clearchat("other", Some(60)));
-        assert!(a.locks.get(Platform::Twitch, "xqc", now).is_none());
+        assert!(a.locks.get(Platform::Twitch, "x_7", now).is_none());
         frame(&mut a, &tx, &clearchat("ME", Some(600)));
         let l = a
             .locks
-            .get(Platform::Twitch, "xqc", now)
+            .get(Platform::Twitch, "x_7", now)
             .expect("timed out");
         assert!(l.blocks(), "a timeout holds sends");
         let left = l.until.unwrap() - now;
         assert!((599_000..=700_000).contains(&left), "{left}");
         // the same name timed out on kick is not a twitch lock
-        assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
+        assert!(a.locks.get(Platform::Kick, "x_7", now).is_none());
         // a ban replaces it and has no end
         frame(&mut a, &tx, &clearchat("me", None));
-        let l = a.locks.get(Platform::Twitch, "xqc", now).unwrap();
+        let l = a.locks.get(Platform::Twitch, "x_7", now).unwrap();
         assert!(!l.blocks() && l.until.is_none());
     }
 
@@ -2128,19 +2128,19 @@ mod tests {
         let now = crate::clock::now_ms();
         let kick = |who: &str, extra: &str| {
             format!(
-                r#"{{"type":"kick-moderation","channel":"xqc","action":"timeout","username":"{who}"{extra}}}"#
+                r#"{{"type":"kick-moderation","channel":"x_7","action":"timeout","username":"{who}"{extra}}}"#
             )
         };
         // each name on the other platform is a stranger
         frame(&mut a, &tx, &clearchat("kk_me", Some(60)));
         frame(&mut a, &tx, &kick("tw_me", r#","durationSec":60"#));
-        assert!(a.locks.get(Platform::Twitch, "xqc", now).is_none());
-        assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
+        assert!(a.locks.get(Platform::Twitch, "x_7", now).is_none());
+        assert!(a.locks.get(Platform::Kick, "x_7", now).is_none());
         // your own on its own platform: locked at once, with no send to learn it from
         frame(&mut a, &tx, &clearchat("tw_me", Some(600)));
-        assert!(a.locks.get(Platform::Twitch, "xqc", now).unwrap().blocks());
+        assert!(a.locks.get(Platform::Twitch, "x_7", now).unwrap().blocks());
         frame(&mut a, &tx, &kick("KK_me", r#","durationSec":600"#));
-        assert!(a.locks.get(Platform::Kick, "xqc", now).unwrap().blocks());
+        assert!(a.locks.get(Platform::Kick, "x_7", now).unwrap().blocks());
     }
 
     #[test]
@@ -2152,26 +2152,26 @@ mod tests {
         let own = |len: u64, ago_ms: Option<i64>| {
             let at = ago_ms.map_or(String::new(), |g| format!(r#","timestamp":{}"#, now - g));
             format!(
-                r#"{{"type":"kick-moderation","channel":"xqc","action":"timeout","username":"kk_me","durationSec":{len}{at}}}"#
+                r#"{{"type":"kick-moderation","channel":"x_7","action":"timeout","username":"kk_me","durationSec":{len}{at}}}"#
             )
         };
         // given nine minutes ago for ten: a minute left, not ten
         frame(&mut a, &tx, &own(600, Some(9 * 60_000)));
         let l = a
             .locks
-            .get(Platform::Kick, "xqc", now)
+            .get(Platform::Kick, "x_7", now)
             .expect("still locked");
         let left = l.until.unwrap() - now;
         assert!((55_000..=65_000).contains(&left), "{left}ms left");
         // given eleven minutes ago for ten: over before the frame came, so no lock
         a.locks = Default::default();
         frame(&mut a, &tx, &own(600, Some(11 * 60_000)));
-        assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
+        assert!(a.locks.get(Platform::Kick, "x_7", now).is_none());
         // a frame with no time is news: the whole length from now
         frame(&mut a, &tx, &own(600, None));
         let left = a
             .locks
-            .get(Platform::Kick, "xqc", now)
+            .get(Platform::Kick, "x_7", now)
             .unwrap()
             .until
             .unwrap()
@@ -2182,7 +2182,7 @@ mod tests {
         frame(&mut a, &tx, &own(600, Some(-30 * 60_000)));
         let left = a
             .locks
-            .get(Platform::Kick, "xqc", now)
+            .get(Platform::Kick, "x_7", now)
             .unwrap()
             .until
             .unwrap()
@@ -2201,31 +2201,31 @@ mod tests {
         let ban = |ago_ms: Option<i64>| {
             let at = ago_ms.map_or(String::new(), |g| format!(r#","timestamp":{}"#, now - g));
             format!(
-                r#"{{"type":"kick-moderation","channel":"xqc","action":"ban","username":"kk_me"{at}}}"#
+                r#"{{"type":"kick-moderation","channel":"x_7","action":"ban","username":"kk_me"{at}}}"#
             )
         };
         // given just now: said, and gone an hour on
         frame(&mut a, &tx, &ban(None));
         assert!(a
             .locks
-            .get(Platform::Kick, "xqc", now + hour - 5_000)
+            .get(Platform::Kick, "x_7", now + hour - 5_000)
             .is_some());
         assert!(a
             .locks
-            .get(Platform::Kick, "xqc", now + hour + 5_000)
+            .get(Platform::Kick, "x_7", now + hour + 5_000)
             .is_none());
         // replayed from half an hour ago: half an hour left
         a.locks = Default::default();
         frame(&mut a, &tx, &ban(Some(hour / 2)));
-        assert!(a.locks.get(Platform::Kick, "xqc", now).is_some());
+        assert!(a.locks.get(Platform::Kick, "x_7", now).is_some());
         assert!(a
             .locks
-            .get(Platform::Kick, "xqc", now + hour / 2 + 5_000)
+            .get(Platform::Kick, "x_7", now + hour / 2 + 5_000)
             .is_none());
         // replayed from three hours ago: it is over, nothing is said
         a.locks = Default::default();
         frame(&mut a, &tx, &ban(Some(3 * hour)));
-        assert!(a.locks.get(Platform::Kick, "xqc", now).is_none());
+        assert!(a.locks.get(Platform::Kick, "x_7", now).is_none());
     }
 
     #[test]
@@ -2234,7 +2234,7 @@ mod tests {
         let now = crate::clock::now_ms();
         let ban = |who: &str, at: i64| {
             format!(
-                r#"{{"type":"kick-moderation","channel":"kripp","action":"timeout","username":"{who}","durationSec":600,"timestamp":{at}}}"#
+                r#"{{"type":"kick-moderation","channel":"ex_p5","action":"timeout","username":"{who}","durationSec":600,"timestamp":{at}}}"#
             )
         };
         let rows = |a: &App| a.channels[KICK_TAB].messages.len();
@@ -2251,7 +2251,7 @@ mod tests {
         frame(
             &mut a,
             &tx,
-            r#"{"type":"kick-moderation","channel":"kripp","action":"timeout","username":"untimed","durationSec":600}"#,
+            r#"{"type":"kick-moderation","channel":"ex_p5","action":"timeout","username":"untimed","durationSec":600}"#,
         );
         assert_eq!(rows(&a), before + 1);
     }
@@ -2266,11 +2266,11 @@ mod tests {
         let now = crate::clock::now_ms();
         frame(&mut a, &tx, &clearchat("bob", Some(600)));
         assert!(
-            a.locks.get(Platform::Twitch, "xqc", now).is_none(),
+            a.locks.get(Platform::Twitch, "x_7", now).is_none(),
             "a stranger on twitch named bob"
         );
         frame(&mut a, &tx, &clearchat("me_tw", Some(600)));
-        assert!(a.locks.get(Platform::Twitch, "xqc", now).is_some());
+        assert!(a.locks.get(Platform::Twitch, "x_7", now).is_some());
     }
 
     #[test]
@@ -2280,21 +2280,21 @@ mod tests {
         a.me_twitch = vec!["me".into()];
         let now = crate::clock::now_ms();
         let lock = heatsync_core::lock::Lock::timeout(600, now);
-        a.locks.put(Platform::Kick, "kripp", lock, now);
-        let replay = r#"{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[
-            {"channel":"kripp","id":"r1","username":"me","content":"old line"}]}"#;
+        a.locks.put(Platform::Kick, "ex_p5", lock, now);
+        let replay = r#"{"type":"kick-chat-backfill","channel":"ex_p5","replay":true,"messages":[
+            {"channel":"ex_p5","id":"r1","username":"me","content":"old line"}]}"#;
         frame(&mut a, &tx, replay);
         assert!(
-            a.locks.get(Platform::Kick, "kripp", now).is_some(),
+            a.locks.get(Platform::Kick, "ex_p5", now).is_some(),
             "history is not a line landing"
         );
         frame(&mut a, &tx, &kick_live("n1", "someone", "hi"));
         assert!(
-            a.locks.get(Platform::Kick, "kripp", now).is_some(),
+            a.locks.get(Platform::Kick, "ex_p5", now).is_some(),
             "nor is someone else's"
         );
         frame(&mut a, &tx, &kick_live("n2", "me", "i can talk"));
-        assert!(a.locks.get(Platform::Kick, "kripp", now).is_none());
+        assert!(a.locks.get(Platform::Kick, "ex_p5", now).is_none());
     }
 
     fn rung(a: &mut App) -> Vec<u8> {
@@ -2360,10 +2360,10 @@ mod tests {
         a.me = vec!["me".into()];
         a.me_twitch = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
-        let backlog = r#"{"type":"kick-chat-backfill","channel":"kripp","replay":true,"messages":[
-            {"channel":"kripp","id":"b1","username":"amy","content":"hey me"},
-            {"channel":"kripp","id":"b2","username":"bob","content":"me me me"},
-            {"channel":"kripp","id":"b3","username":"cat","content":"@me"}]}"#;
+        let backlog = r#"{"type":"kick-chat-backfill","channel":"ex_p5","replay":true,"messages":[
+            {"channel":"ex_p5","id":"b1","username":"amy","content":"hey me"},
+            {"channel":"ex_p5","id":"b2","username":"bob","content":"me me me"},
+            {"channel":"ex_p5","id":"b3","username":"cat","content":"@me"}]}"#;
         frame(&mut a, &tx, backlog);
         assert_eq!(texts(&a, KICK_TAB).len(), 3, "the backlog still draws");
         assert!(rung(&mut a).is_empty(), "history is not news");
@@ -2380,7 +2380,7 @@ mod tests {
         let now = crate::clock::now_ms().unsigned_abs();
         let kick = |seq: u64, id: &str, said: u64, text: &str| {
             format!(
-                r#"{{"type":"kick-chat-message","_seq":{seq},"data":{{"channel":"kripp","id":"{id}","username":"amy","content":"{text}","timestamp":{said}}}}}"#
+                r#"{{"type":"kick-chat-message","_seq":{seq},"data":{{"channel":"ex_p5","id":"{id}","username":"amy","content":"{text}","timestamp":{said}}}}}"#
             )
         };
         // the socket heard the room up to count 5, dropped, and asked for what came after
@@ -2389,7 +2389,7 @@ mod tests {
         if let proto::Event::Chat(l) = &heard {
             seen.line(l);
         }
-        seen.asked(&[(Platform::Kick, "kripp".to_string())], now);
+        seen.asked(&[(Platform::Kick, "ex_p5".to_string())], now);
         let hear = |a: &mut App, raw: &str| {
             let ev = crate::net::answers(&seen, proto::parse(raw), now + 200);
             assert!(forward(ev, &tx));
@@ -2420,7 +2420,7 @@ mod tests {
         frame(&mut a, &tx, &kick_live("w1", "amy", "hey me"));
         let out = String::from_utf8(rung(&mut a)).unwrap();
         assert!(out.contains("(1) heatsync"), "{out:?}");
-        assert!(out.contains("amy pinged you in #kripp"), "{out:?}");
+        assert!(out.contains("amy pinged you in #ex_p5"), "{out:?}");
         assert!(out.contains("hey me"), "{out:?}");
     }
 
@@ -2481,7 +2481,7 @@ mod tests {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
         a.me_twitch = vec!["me".into()];
-        let ping = r#"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","id":"p1","username":"amy","content":"hey me"}}"#;
+        let ping = r#"{"type":"irc:message","channel":"x_7","message":{"type":"privmsg","id":"p1","username":"amy","content":"hey me"}}"#;
         frame(&mut a, &tx, ping);
         assert_eq!(a.channels[0].unread(), Unread::Ping);
         a.channels[0].mark_seen();
@@ -2495,7 +2495,7 @@ mod tests {
         let (mut a, tx) = live();
         let gift = |id: &str| {
             format!(
-                r##"{{"type":"irc:message","channel":"xqc","message":{{"type":"usernotice","id":"{id}",
+                r##"{{"type":"irc:message","channel":"x_7","message":{{"type":"usernotice","id":"{id}",
                 "subType":"submysterygift","username":"g","displayName":"G","systemMessage":"G is gifting 5 Tier 1 Subs."}}}}"##
             )
         };
@@ -2510,7 +2510,7 @@ mod tests {
     fn a_channel_open_in_two_tabs_draws_each_line_in_one_of_them_not_both() {
         let (mut a, tx) = live();
         let mut second = heatsync_core::Channel::new("vid1", Platform::Youtube, 50);
-        second.extra = vec![(Platform::Kick, "kripp".into())];
+        second.extra = vec![(Platform::Kick, "ex_p5".into())];
         a.channels.push(second);
         a.emotes.push(EmoteSet::new().into());
         frame(&mut a, &tx, &kick_live("t1", "a", "once"));
@@ -2557,7 +2557,7 @@ mod tests {
         a.hist_tx
             .send(Hist {
                 platform: Platform::Kick,
-                name: "kripp".into(),
+                name: "ex_p5".into(),
                 msgs: Vec::new(),
                 live: None,
                 failed: true,
@@ -2567,30 +2567,30 @@ mod tests {
         drain_history(&mut a);
         assert_eq!(texts(&a, KICK_TAB).len(), before);
         let said = a.status.as_deref().unwrap_or_default();
-        assert!(said.contains("kripp"), "{said:?}");
+        assert!(said.contains("ex_p5"), "{said:?}");
     }
 
     #[test]
     fn a_reconnect_asks_each_open_room_once() {
         let (mut a, _tx) = live();
-        a.channels[0].extra = vec![(Platform::Kick, "KRIPP".into())];
+        a.channels[0].extra = vec![(Platform::Kick, "EX_P5".into())];
         let rooms = open_rooms(&a.channels);
         let kick = rooms
             .iter()
-            .filter(|r| **r == (Platform::Kick, "kripp".to_string()))
+            .filter(|r| **r == (Platform::Kick, "ex_p5".to_string()))
             .count();
         assert_eq!(
             kick, 1,
-            "kripp is open in two tabs and asked once: {rooms:?}"
+            "ex_p5 is open in two tabs and asked once: {rooms:?}"
         );
-        assert!(rooms.contains(&(Platform::Twitch, "xqc".into())));
+        assert!(rooms.contains(&(Platform::Twitch, "x_7".into())));
         assert!(rooms.contains(&(Platform::Youtube, "vid1".into())));
     }
 
     #[test]
     fn a_tab_opened_later_folds_its_history_by_what_the_server_filed() {
         let (mut a, _tx) = live();
-        a.channels[0].extra = vec![(Platform::Kick, "kripp".into())];
+        a.channels[0].extra = vec![(Platform::Kick, "ex_p5".into())];
         a.me.push("zed".into());
         let line = |p: Platform, name: &str, id: &str, ts: u64| {
             let mut m = archived(id, "yo");
@@ -2606,8 +2606,8 @@ mod tests {
                 })
                 .unwrap();
         };
-        line(Platform::Twitch, "xqc", "t1", 1_700_000_000);
-        line(Platform::Kick, "kripp", "k1", 1_700_000_001);
+        line(Platform::Twitch, "x_7", "t1", 1_700_000_000);
+        line(Platform::Kick, "ex_p5", "k1", 1_700_000_001);
         drain_history(&mut a);
         let rows = &a.channels[0].messages;
         assert_eq!(rows.len(), 1, "two feeds' history of one send is one row");
@@ -2622,7 +2622,7 @@ mod tests {
         a.hist_tx
             .send(Hist {
                 platform: Platform::Kick,
-                name: "kripp".into(),
+                name: "ex_p5".into(),
                 msgs: vec![archived("h1", "one"), archived("h2", "two")],
                 live: None,
                 failed: false,
@@ -2639,7 +2639,7 @@ mod tests {
     /// the merged tab's word, whichever of its two rooms' sets landed first.
     fn kekw_after(order: [(Platform, &str); 2]) -> String {
         let mut a = crate::special::tests::app();
-        a.channels[0].extra = vec![(Platform::Kick, "kripp".into())];
+        a.channels[0].extra = vec![(Platform::Kick, "ex_p5".into())];
         let set = |prov: &str| {
             EmoteSet::from_list([Emote {
                 name: "KEKW".into(),
@@ -2665,8 +2665,8 @@ mod tests {
 
     #[test]
     fn a_merged_tab_reads_its_rooms_in_tab_order_not_arrival_order() {
-        let first = kekw_after([(Platform::Twitch, "xqc"), (Platform::Kick, "kripp")]);
-        let second = kekw_after([(Platform::Kick, "kripp"), (Platform::Twitch, "xqc")]);
+        let first = kekw_after([(Platform::Twitch, "x_7"), (Platform::Kick, "ex_p5")]);
+        let second = kekw_after([(Platform::Kick, "ex_p5"), (Platform::Twitch, "x_7")]);
         assert_eq!(first, second);
         assert!(first.contains("7tv"), "the tab's first room wins: {first}");
     }
@@ -2693,7 +2693,7 @@ mod tests {
         let (mut a, tx) = live();
         a.me_kick.push("me_k".into());
         a.emote_tx
-            .send((Platform::Kick, "kripp".into(), route_set()))
+            .send((Platform::Kick, "ex_p5".into(), route_set()))
             .unwrap();
         drain_emotes(&mut a);
         frame(
@@ -2708,7 +2708,7 @@ mod tests {
         );
         // and the word is sent as typed
         assert_eq!(
-            crate::input::kick_text(&a, "kripp", "kekHype catJAM Pog"),
+            crate::input::kick_text(&a, "ex_p5", "kekHype catJAM Pog"),
             "kekHype catJAM Pog"
         );
     }
@@ -2718,7 +2718,7 @@ mod tests {
         let (mut a, tx) = live();
         a.me_kick.push("me_k".into());
         a.emote_tx
-            .send((Platform::Kick, "kripp".into(), route_set()))
+            .send((Platform::Kick, "ex_p5".into(), route_set()))
             .unwrap();
         drain_emotes(&mut a);
         frame(
@@ -2746,7 +2746,7 @@ mod tests {
             );
         }
         assert_eq!(
-            crate::input::kick_text(&a, "kripp", "kekHype catJAM"),
+            crate::input::kick_text(&a, "ex_p5", "kekHype catJAM"),
             "[emote:37226:kekHype] catJAM"
         );
     }
@@ -2782,7 +2782,7 @@ mod tests {
         let (mut a, tx) = live();
         a.me_kick.push("Me_K".into());
         a.emote_tx
-            .send((Platform::Kick, "kripp".into(), route_set()))
+            .send((Platform::Kick, "ex_p5".into(), route_set()))
             .unwrap();
         drain_emotes(&mut a);
         // my own line (any case of my login) proves the emote is mine here
@@ -2792,7 +2792,7 @@ mod tests {
             &kick_live("k1", "me_k", "[emote:37226:kekHype] hi"),
         );
         assert_eq!(
-            crate::input::kick_text(&a, "kripp", "kekHype catJAM Pog"),
+            crate::input::kick_text(&a, "ex_p5", "kekHype catJAM Pog"),
             "[emote:37226:kekHype] catJAM Pog"
         );
         let e = a.emotes[KICK_TAB].get("kekHype").expect("mine draws too");
@@ -2807,12 +2807,12 @@ mod tests {
             &kick_live("k2", "viewer", "[emote:99:subOnly] hi"),
         );
         assert_eq!(
-            crate::input::kick_text(&a, "kripp", "subOnly kekHype"),
+            crate::input::kick_text(&a, "ex_p5", "subOnly kekHype"),
             "subOnly [emote:37226:kekHype]"
         );
         // a refresh of the room's set (a server answer with no kick rows) keeps it
         let t = std::time::Instant::now();
-        let k = crate::refresh::key(Platform::Kick, "kripp");
+        let k = crate::refresh::key(Platform::Kick, "ex_p5");
         a.refresh.seed(k.clone(), &route_set(), t);
         let tab = crate::emotesync::tab_set(&a.channels[KICK_TAB], &a.refresh, &a.globals);
         assert!(tab.get("kekHype").is_some() && tab.get("catJAM").is_some());
@@ -2825,7 +2825,7 @@ mod tests {
         a.hs_tx
             .send(crate::hsauth::Note {
                 platform: Platform::Twitch,
-                channel: "xqc".into(),
+                channel: "x_7".into(),
                 text: "added MeN to slot 12".into(),
                 sent: false,
                 is_send: false,
@@ -2849,7 +2849,7 @@ mod tests {
         let (tx, rx) = channel();
         a.twitch_notes = Some(rx);
         tx.send(crate::twitch::Note {
-            channel: Some("xqc".into()),
+            channel: Some("x_7".into()),
             text: "slow mode — please wait a moment".into(),
             held: false,
             lock: None,
@@ -2875,10 +2875,10 @@ mod history_tests {
 
     #[test]
     fn a_youtube_tab_asks_for_history_only_when_it_is_opened_by_channel_id() {
-        assert!(has_history(Platform::Twitch, "xqc"));
-        assert!(has_history(Platform::Kick, "xqc"));
-        assert!(has_history(Platform::Youtube, "UClFe5TPbW1MVrOPpbNHTDoQ"));
+        assert!(has_history(Platform::Twitch, "x_7"));
+        assert!(has_history(Platform::Kick, "x_7"));
+        assert!(has_history(Platform::Youtube, "UCexample000000000000004"));
         assert!(!has_history(Platform::Youtube, "46rF9XLm4N0"));
-        assert!(!has_history(Platform::Youtube, "@pgl"));
+        assert!(!has_history(Platform::Youtube, "@p_7"));
     }
 }

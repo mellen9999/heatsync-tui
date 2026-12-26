@@ -6,7 +6,7 @@ const STV: &str = "https://cdn.7tv.app/badge/01ABC/2x.webp";
 const CHAT: &str = "https://fourtf.com/chatterino/badges/supporter2x.png";
 
 fn line(uid: &str) -> Message {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", "hi", 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "bob", "hi", 1);
     m.uid = Some(uid.into());
     m
 }

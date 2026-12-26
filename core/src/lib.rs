@@ -663,7 +663,7 @@ const MET_CAP: usize = 5000;
 /// one chip of a merged tab's send row: a source, and whether the line goes there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SendChip {
-    /// the send rule's id for the source (`twitch`, or `twitch:forsen` for a second channel of a platform).
+    /// the send rule's id for the source (`twitch`, or `twitch:f_one1` for a second channel of a platform).
     pub leg: String,
     pub platform: Platform,
     pub name: String,
@@ -1580,9 +1580,9 @@ mod channel_tests {
     use super::*;
 
     fn crowd() -> Channel {
-        let mut c = Channel::new("xqc", Platform::Twitch, 8);
+        let mut c = Channel::new("x_7", Platform::Twitch, 8);
         c.extra = vec![
-            (Platform::Kick, "xqc".into()),
+            (Platform::Kick, "x_7".into()),
             (Platform::Twitch, "poke".into()),
         ];
         c
@@ -1591,7 +1591,7 @@ mod channel_tests {
     #[test]
     fn a_platform_with_two_channels_numbers_them_and_a_lone_one_wears_none() {
         let c = crowd();
-        assert_eq!(c.leg_no(Platform::Twitch, "xqc"), Some(1));
+        assert_eq!(c.leg_no(Platform::Twitch, "x_7"), Some(1));
         assert_eq!(c.leg_no(Platform::Twitch, "POKE"), Some(2));
         assert_eq!(
             c.leg_no(Platform::Twitch, ""),
@@ -1599,11 +1599,11 @@ mod channel_tests {
             "no room = the first"
         );
         assert_eq!(c.leg_no(Platform::Twitch, "nope"), None);
-        assert_eq!(c.leg_no(Platform::Kick, "xqc"), None, "one kick channel");
+        assert_eq!(c.leg_no(Platform::Kick, "x_7"), None, "one kick channel");
         assert_eq!(c.leg_tag(Platform::Twitch, "poke"), "T2");
-        assert_eq!(c.leg_tag(Platform::Kick, "xqc"), "K");
+        assert_eq!(c.leg_tag(Platform::Kick, "x_7"), "K");
         assert_eq!(c.leg_name(Platform::Twitch, "poke"), "twitch2");
-        assert_eq!(c.leg_name(Platform::Kick, "xqc"), "kick");
+        assert_eq!(c.leg_name(Platform::Kick, "x_7"), "kick");
     }
 
     #[test]
@@ -1626,8 +1626,8 @@ mod channel_tests {
         let mut c = crowd();
         assert_eq!(c.remove_source(2), Some((Platform::Twitch, "poke".into())));
         assert_eq!(c.remove_source(5), None, "no such place");
-        assert_eq!(c.remove_source(0), Some((Platform::Twitch, "xqc".into())));
-        assert_eq!((c.platform, c.name.as_str()), (Platform::Kick, "xqc"));
+        assert_eq!(c.remove_source(0), Some((Platform::Twitch, "x_7".into())));
+        assert_eq!((c.platform, c.name.as_str()), (Platform::Kick, "x_7"));
         assert_eq!(c.remove_source(0), None, "the last one stays");
         c.extra.push((Platform::Twitch, "a".into()));
         c.rename_source(1, "b");
@@ -2426,18 +2426,18 @@ mod channel_tests {
 
     #[test]
     fn merged_tab_matches_every_sub_case_insensitively() {
-        let mut ch = Channel::new("xqc", Platform::Twitch, 10);
+        let mut ch = Channel::new("x_7", Platform::Twitch, 10);
         ch.extra = vec![
-            (Platform::Kick, "xqc".into()),
+            (Platform::Kick, "x_7".into()),
             (Platform::Youtube, "Vid_123".into()),
         ];
         assert!(ch.merged());
-        assert!(ch.matches(Platform::Twitch, "XQC"));
-        assert!(ch.matches(Platform::Kick, "xqc"));
+        assert!(ch.matches(Platform::Twitch, "X_7"));
+        assert!(ch.matches(Platform::Kick, "x_7"));
         assert!(ch.matches(Platform::Youtube, "vid_123"));
         assert!(!ch.matches(Platform::Kick, "other"));
         assert_eq!(ch.subs().count(), 3);
-        assert!(!Channel::new("xqc", Platform::Twitch, 10).merged());
+        assert!(!Channel::new("x_7", Platform::Twitch, 10).merged());
     }
 
     #[test]
@@ -2467,7 +2467,7 @@ mod channel_tests {
     #[test]
     fn tab_kinds_parse_and_pin_in_order() {
         assert_eq!(TabKind::parse("Feed"), Some(TabKind::Feed));
-        assert_eq!(TabKind::parse("xqc"), None);
+        assert_eq!(TabKind::parse("x_7"), None);
         assert_eq!(TabKind::parse("channel"), None);
         assert!(TabKind::Feed < TabKind::Mentions && TabKind::Mentions < TabKind::Whispers);
         assert!(TabKind::Whispers < TabKind::ModLog);

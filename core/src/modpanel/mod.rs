@@ -191,8 +191,8 @@ mod tests {
                 reason: "be nice".into()
             }
         );
-        assert_eq!(ok("/so Forsen"), Cmd::Shoutout("forsen".into()));
-        assert_eq!(ok("/shoutout forsen"), Cmd::Shoutout("forsen".into()));
+        assert_eq!(ok("/so F_one1"), Cmd::Shoutout("f_one1".into()));
+        assert_eq!(ok("/shoutout f_one1"), Cmd::Shoutout("f_one1".into()));
         assert_eq!(
             ok("/announce orange raid at 8"),
             Cmd::Announce {

@@ -10,7 +10,7 @@ use ratatui::style::Color;
 use crate::layout::{name_color, rgb_color};
 
 fn line(p: Platform, user: &str, color: Option<&str>, text: &str) -> Message {
-    let mut m = crate::sendmark::stand_in(p, "xqc", user, text, 1);
+    let mut m = crate::sendmark::stand_in(p, "x_7", user, text, 1);
     m.extra.send = None;
     m.color = color.map(str::to_string);
     m

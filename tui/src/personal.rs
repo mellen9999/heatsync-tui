@@ -366,7 +366,7 @@ mod tests {
             "Kek"
         ));
         assert!(
-            hub.step(&["xqc".into()], Vec::new(), Instant::now())
+            hub.step(&["x_7".into()], Vec::new(), Instant::now())
                 .0
                 .is_empty(),
             "off never starts a thread"
@@ -422,25 +422,25 @@ mod tests {
     fn rooms_are_looked_up_once_and_forgotten_when_closed() {
         let mut r = Rooms::default();
         let t0 = Instant::now();
-        let a = vec!["xqc".to_string(), "pokimane".to_string()];
+        let a = vec!["x_7".to_string(), "p_strm_1".to_string()];
         assert_eq!(r.wanted(&a, t0), a);
         assert!(r.wanted(&a, t0).is_empty(), "asked once");
-        r.learn("xqc".into(), Some(71092938), t0);
-        r.learn("pokimane".into(), None, t0);
-        assert_eq!(r.ids(), [71092938]);
+        r.learn("x_7".into(), Some(10000001), t0);
+        r.learn("p_strm_1".into(), None, t0);
+        assert_eq!(r.ids(), [10000001]);
         assert!(
             r.wanted(&a, t0 + Duration::from_secs(100)).is_empty(),
             "a miss waits"
         );
         assert_eq!(
             r.wanted(&a, t0 + MISSING + Duration::from_secs(1)),
-            ["pokimane"]
+            ["p_strm_1"]
         );
         // an answer nobody is waiting for is dropped, and a closed room is forgotten
         r.learn("closed".into(), Some(9), t0);
-        assert_eq!(r.ids(), [71092938]);
-        r.wanted(&["xqc".to_string()], t0);
-        assert_eq!(r.ids(), [71092938]);
+        assert_eq!(r.ids(), [10000001]);
+        r.wanted(&["x_7".to_string()], t0);
+        assert_eq!(r.ids(), [10000001]);
         r.wanted(&[], t0);
         assert!(r.ids().is_empty());
         // an ask that never came back is asked again
@@ -454,12 +454,12 @@ mod tests {
 
     #[test]
     fn only_open_twitch_rooms_are_listened_in_once_each() {
-        let mut a = Channel::new("XQC", Platform::Twitch, 50);
-        a.extra.push((Platform::Kick, "xqc".into()));
-        let b = Channel::new("xqc", Platform::Twitch, 50);
+        let mut a = Channel::new("X_7", Platform::Twitch, 50);
+        a.extra.push((Platform::Kick, "x_7".into()));
+        let b = Channel::new("x_7", Platform::Twitch, 50);
         let c = Channel::new("VIDEOID", Platform::Youtube, 50);
-        let d = Channel::new("pokimane", Platform::Twitch, 50);
-        assert_eq!(open_logins(&[a, b, c, d]), ["xqc", "pokimane"]);
+        let d = Channel::new("p_strm_1", Platform::Twitch, 50);
+        assert_eq!(open_logins(&[a, b, c, d]), ["x_7", "p_strm_1"]);
         let many: Vec<Channel> = (0..100)
             .map(|i| Channel::new(&format!("c{i}"), Platform::Twitch, 50))
             .collect();

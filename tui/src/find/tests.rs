@@ -2,7 +2,7 @@ use super::*;
 use heatsync_core::Platform;
 
 fn line(user: &str, text: &str) -> Message {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", user, text, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", user, text, 1);
     m.extra.send = None;
     m
 }
@@ -62,8 +62,8 @@ fn a_mod_log_row_is_found_by_action_and_by_who_or_room() {
             by: String::new(),
         })
     };
-    let ban = row(Kind::Ban, "Troll", "xqc");
-    let timeout = row(Kind::Timeout, "alice", "kripp");
+    let ban = row(Kind::Ban, "Troll", "x_7");
+    let timeout = row(Kind::Timeout, "alice", "ex_p5");
     let with = |q: &str, a| {
         let mut s = Search {
             action: a,
@@ -78,7 +78,7 @@ fn a_mod_log_row_is_found_by_action_and_by_who_or_room() {
     assert!(f.test(&ban) && !f.test(&timeout));
     let f = with("TROLL", None).unwrap();
     assert!(f.test(&ban) && !f.test(&timeout));
-    let f = with("kripp", None).unwrap();
+    let f = with("ex_p5", None).unwrap();
     assert!(f.test(&timeout) && !f.test(&ban), "the room counts");
     let f = with("troll", Some(Kind::Timeout)).unwrap();
     assert!(!f.test(&ban) && !f.test(&timeout), "both have to hold");

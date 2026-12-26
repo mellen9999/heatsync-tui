@@ -66,7 +66,7 @@ pub(crate) mod tests {
 
     pub(crate) fn say(app: &mut App, user: &str, text: &str) {
         let raw = format!(
-            r#"{{"type":"irc:message","channel":"xqc","message":{{"username":"{user}","displayName":"{user}","content":"{text}"}}}}"#
+            r#"{{"type":"irc:message","channel":"x_7","message":{{"username":"{user}","displayName":"{user}","content":"{text}"}}}}"#
         );
         let Event::Chat(l) = heatsync_core::proto::parse(&raw) else {
             panic!("not a chat line")
@@ -116,9 +116,9 @@ pub(crate) mod tests {
     #[test]
     fn a_hidden_line_aimed_at_me_still_pings() {
         let mut a = crate::special::tests::app();
-        a.me = vec!["mellen".into()];
+        a.me = vec!["me_own".into()];
         a.filters.cmds = true;
-        say(&mut a, "bob", "!so @mellen");
+        say(&mut a, "bob", "!so @me_own");
         assert!(filter::hidden(&a.channels[0].messages[0]));
         assert_eq!(a.channels[0].unread(), Unread::Ping);
     }
@@ -126,11 +126,11 @@ pub(crate) mod tests {
     #[test]
     fn my_own_line_is_never_hidden() {
         let mut a = crate::special::tests::app();
-        a.me = vec!["mellen".into()];
+        a.me = vec!["me_own".into()];
         a.filters.cmds = true;
         a.filters.dupes = true;
-        say(&mut a, "mellen", "!so x");
-        say(&mut a, "mellen", "!so x");
+        say(&mut a, "me_own", "!so x");
+        say(&mut a, "me_own", "!so x");
         assert_eq!(shown(&a).len(), 2);
     }
 

@@ -248,8 +248,8 @@ mod tests {
             .to_vec();
         assert_eq!(r, [0, 0, 1, 1, 2, 3, 4, 5]);
         assert_eq!(
-            path("nl_kripp").as_deref(),
-            Some("/api/cheermotes/twitch/nl_kripp")
+            path("nl_demo1").as_deref(),
+            Some("/api/cheermotes/twitch/nl_demo1")
         );
         for bad in ["", "A", "a/b", "a b", "../x", &"a".repeat(26)] {
             assert!(path(bad).is_none(), "{bad}");

@@ -1496,7 +1496,7 @@ mod tests {
 
     #[test]
     fn only_a_plain_channel_goes_into_a_url_path() {
-        assert!(plain_channel("xqc") && plain_channel("a_b-c.d"));
+        assert!(plain_channel("x_7") && plain_channel("a_b-c.d"));
         for bad in ["", "a/b", "a?b", "a b", "a%2fb", "../x", "a#b"] {
             assert!(!plain_channel(bad), "{bad}");
         }
@@ -1587,7 +1587,7 @@ mod tests {
         ] {
             assert_eq!(id(bad), None, "{bad}");
         }
-        assert!(plain_login("nl_kripp") && !plain_login("") && !plain_login("a/b"));
+        assert!(plain_login("nl_demo1") && !plain_login("") && !plain_login("a/b"));
         assert!(!plain_login(&"a".repeat(26)));
     }
 
@@ -1790,14 +1790,14 @@ mod tests {
     #[test]
     fn a_twitch_archive_row_keeps_its_colour_and_draws_the_twitch_emotes_it_carried() {
         let row: ArchiveMsg = serde_json::from_str(
-            r##"{"platform":"twitch","username":"a","message":"kounarHit hi","timestamp":"2026-11-03T10:00:00Z",
-            "color":"#1E90FF","emote_refs":{"twitch":{"kounarHit":
+            r##"{"platform":"twitch","username":"a","message":"kdemoxHit hi","timestamp":"2026-11-03T10:00:00Z",
+            "color":"#1E90FF","emote_refs":{"twitch":{"kdemoxHit":
             "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_68f5/default/dark/2.0"}}}"##,
         )
         .unwrap();
         let m = archived(Platform::Twitch, row);
         assert_eq!(m.color.as_deref(), Some("#1E90FF"));
-        assert!(m.refs().get("kounarHit").is_some());
+        assert!(m.refs().get("kdemoxHit").is_some());
         let bad: ArchiveMsg = serde_json::from_str(
             r#"{"platform":"twitch","username":"a","message":"x","timestamp":"","color":"red;\u001b[0m"}"#,
         )
@@ -1842,8 +1842,8 @@ mod tests {
     ) {
         use super::{newest_url, ARCHIVE_MAX, BASE};
         assert_eq!(
-            newest_url("NL_Kripp", Platform::Twitch, 60),
-            format!("{BASE}/api/archive/search?channel=nl_kripp&platform=twitch&limit=60")
+            newest_url("NL_Demo1", Platform::Twitch, 60),
+            format!("{BASE}/api/archive/search?channel=nl_demo1&platform=twitch&limit=60")
         );
         // the server refuses a bigger ask whole (http 400): 200 used to leave every tab with no history
         for want in [101, 200, 5000, usize::MAX] {
@@ -1905,11 +1905,11 @@ mod tests {
             )
         };
         let wire = [
-            row("Mellen", "null", "newest, kept bare too", 50),
-            row("mellen", BS, "with badges", 40),
-            row("mellen9", "null", "never wore one", 30),
-            row("mellen", "null", "kept bare", 20),
-            row("mellen", "[]", "kept empty", 10),
+            row("Me_own", "null", "newest, kept bare too", 50),
+            row("me_own", BS, "with badges", 40),
+            row("me_own9", "null", "never wore one", 30),
+            row("me_own", "null", "kept bare", 20),
+            row("me_own", "[]", "kept empty", 10),
         ]
         .join(",");
         let page: ArchivePage =
@@ -1977,15 +1977,15 @@ mod tests {
     fn the_profile_route_is_asked_by_name_and_platform_and_read_as_accounts() {
         let (base, req) = serve_json(
             "200 OK",
-            r#"{"profile":{"twitch_username":"zackrawrr","kick_username":"asmongold","youtube_username":null}}"#,
+            r#"{"profile":{"twitch_username":"z_strm_01","kick_username":"a_strm_01","youtube_username":null}}"#,
         );
-        let a = profile_accounts_at(&base, Platform::Twitch, "zackrawrr").unwrap();
+        let a = profile_accounts_at(&base, Platform::Twitch, "z_strm_01").unwrap();
         assert_eq!(
             req.recv().unwrap(),
-            "GET /api/profile/zackrawrr?platform=twitch HTTP/1.1"
+            "GET /api/profile/z_strm_01?platform=twitch HTTP/1.1"
         );
-        assert_eq!(a.kick.as_deref(), Some("asmongold"));
-        assert_eq!(a.twitch.as_deref(), Some("zackrawrr"));
+        assert_eq!(a.kick.as_deref(), Some("a_strm_01"));
+        assert_eq!(a.twitch.as_deref(), Some("z_strm_01"));
         assert_eq!(a.youtube, None);
     }
 
@@ -2032,8 +2032,8 @@ mod tests {
             format!("{BASE}/api/archive/search?limit=20&q=x")
         );
         assert_eq!(
-            room_log_url(Platform::Kick, "XQC", "f", "t", Some("a b")),
-            format!("{BASE}/api/archive/channel/xqc/messages?platform=kick&from=f&to=t&limit=100&cursor=a%20b")
+            room_log_url(Platform::Kick, "X_7", "f", "t", Some("a b")),
+            format!("{BASE}/api/archive/channel/x_7/messages?platform=kick&from=f&to=t&limit=100&cursor=a%20b")
         );
         assert_eq!(
             user_log_url(Platform::Twitch, "A/B", None, None),

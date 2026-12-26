@@ -1660,18 +1660,18 @@ mod wrap_tests {
         m.heat = 120.0;
         m.tags = vec![
             Tag::platform(),
-            Tag::new("[xqc]", TagKind::Origin),
+            Tag::new("[x_7]", TagKind::Origin),
             Tag::new("[OP]", TagKind::ThreadOp),
             Tag::new("", TagKind::Heat),
         ];
         let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
-        assert_eq!(flat(&rows)[0], "[T] [xqc] [OP] 120 u: hello");
+        assert_eq!(flat(&rows)[0], "[T] [x_7] [OP] 120 u: hello");
         // the thread [OP] is magenta, the heat number wears its tier
         let sp = &rows[0].line.spans;
         let of = |t: &str| sp.iter().find(|s| s.content == t).unwrap().style;
         assert_eq!(of("[OP]").fg, Some(Color::Magenta));
         assert_eq!(of("120").fg, Some(Color::Yellow));
-        assert_eq!(of("[xqc]"), palette::DIM);
+        assert_eq!(of("[x_7]"), palette::DIM);
     }
 
     #[test]
@@ -2205,7 +2205,7 @@ mod wrap_tests {
             "wrapped rows hang under the longer mark: {:?}",
             f[1]
         );
-        m.extra.channel = "xqc".into();
+        m.extra.channel = "x_7".into();
         assert!(
             flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[T1] u")
         );
@@ -2281,25 +2281,25 @@ mod wrap_tests {
     #[test]
     fn a_line_aimed_at_you_is_dim_red() {
         let set = EmoteSet::new();
-        let me = vec!["mellen".to_string()];
+        let me = vec!["me_own".to_string()];
         let look = Look {
             me: &me,
             ..Look::default()
         };
-        let rows = layout_message(&msg("hey @mellen"), &set, EmoteMode::Text, 40, &look);
+        let rows = layout_message(&msg("hey @me_own"), &set, EmoteMode::Text, 40, &look);
         assert_eq!(rows[0].line.style.bg, Some(palette::FILL_RED));
     }
 
     #[test]
     fn a_reply_aimed_at_you_keeps_its_dim_context_row_on_black_and_fills_its_own_row() {
         let set = EmoteSet::new();
-        let me = vec!["mellen".to_string()];
+        let me = vec!["me_own".to_string()];
         let look = Look {
             me: &me,
             ..Look::default()
         };
         let mut m = msg("yes");
-        m.reply_to = Some("mellen".into());
+        m.reply_to = Some("me_own".into());
         m.extra.reply_text = "you there?".into();
         let rows = layout_message(&m, &set, EmoteMode::Text, 40, &look);
         assert_eq!(rows.len(), 2);
@@ -2561,34 +2561,34 @@ mod wrap_tests {
             (
                 NoteKind::Live,
                 "went live — Doom",
-                "cyr ◆ went live — Doom",
+                "c_7 ◆ went live — Doom",
                 "◆",
                 Color::Yellow,
             ),
             (
                 NoteKind::Live,
                 "went live",
-                "cyr ◆ went live",
+                "c_7 ◆ went live",
                 "◆",
                 Color::Yellow,
             ),
             (
                 NoteKind::Category,
                 "switched to Doom",
-                "cyr ◆ switched to Doom",
+                "c_7 ◆ switched to Doom",
                 "◆",
                 Color::Yellow,
             ),
             (
                 NoteKind::Offline,
                 "went offline",
-                "cyr ◆ went offline",
+                "c_7 ◆ went offline",
                 "◆",
                 Color::White,
             ),
         ] {
             let mut m = msg("");
-            m.user = "cyr".into();
+            m.user = "c_7".into();
             m.color = Some("#00ff00".into());
             m.text = "a title that stays off the row".into();
             m.note = Some(Note {
@@ -2608,7 +2608,7 @@ mod wrap_tests {
                     .find(|s| s.content.trim() == t)
                     .map(|s| s.style)
             };
-            let name = fg("cyr").unwrap();
+            let name = fg("c_7").unwrap();
             // the exact rgb on truecolor, its nearest 256 index elsewhere (CI has no COLORTERM)
             assert_eq!(name.fg, parse_hex("#00ff00"));
             assert!(name.add_modifier.contains(Modifier::BOLD));
@@ -2650,13 +2650,13 @@ mod wrap_tests {
         });
         let rows = layout_message(&m, &set, EmoteMode::Text, 80, &Look::default());
         assert_eq!(flat(&rows), vec!["● went live — Doom"]);
-        m.user = "cyr".into();
+        m.user = "c_7".into();
         m.note = Some(Note {
             kind: NoteKind::Raid,
             what: "raided x".into(),
         });
         let rows = layout_message(&m, &set, EmoteMode::Text, 80, &Look::default());
-        assert_eq!(flat(&rows), vec!["⚑ cyr raided x"]);
+        assert_eq!(flat(&rows), vec!["⚑ c_7 raided x"]);
     }
 
     #[test]

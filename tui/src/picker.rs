@@ -357,7 +357,7 @@ pub fn demo() -> Fetched {
             "just chatting",
             "a demo stream, nothing here is live",
         ),
-        ls("xqc", "twitch", 9100, "games", "the demo list is fixed"),
+        ls("x_7", "twitch", 9100, "games", "the demo list is fixed"),
         ls("mockkicker", "kick", 3300, "irl", "offline demo"),
     ];
     // two people you follow, live, so `*` has something to open in the demo too
@@ -367,7 +367,7 @@ pub fn demo() -> Fetched {
     ];
     assemble(
         Some(top),
-        Some((vec!["xqc".into()], Vec::new())),
+        Some((vec!["x_7".into()], Vec::new())),
         Some(following),
     )
 }
@@ -1010,7 +1010,7 @@ mod tests {
             e(
                 Section::Mine,
                 Platform::Twitch,
-                "xqc",
+                "x_7",
                 20_000,
                 "just chatting",
             ),
@@ -1021,7 +1021,7 @@ mod tests {
                 124_809,
                 "kings league",
             ),
-            e(Section::Top, Platform::Twitch, "kaicenat", 90_000, "irl"),
+            e(Section::Top, Platform::Twitch, "k_cstrm1", 90_000, "irl"),
             e(Section::Top, Platform::Youtube, "VID123", 5_000, "lofi"),
         ];
         Picker::new(
@@ -1048,10 +1048,10 @@ mod tests {
 
     #[test]
     fn fuzzy_is_a_case_insensitive_subsequence() {
-        assert!(fuzzy("kc", "KaiCenat"));
+        assert!(fuzzy("kc", "K_cStrm1"));
         assert!(fuzzy("", "x"));
-        assert!(!fuzzy("ck", "kaicenat"));
-        assert!(!fuzzy("zz", "xqc"));
+        assert!(!fuzzy("ck", "k_cstrm1"));
+        assert!(!fuzzy("zz", "x_7"));
     }
 
     #[test]
@@ -1206,7 +1206,7 @@ mod tests {
                 .extend(extra.as_object().unwrap().clone());
             entry_of(&serde_json::from_value(v).unwrap()).map(|e| e.name)
         };
-        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let uc = "UCexample000000000000004";
         assert_eq!(
             yt(serde_json::json!({"videoId": "EnqVvJ6PExE", "channelId": uc})).as_deref(),
             Some("EnqVvJ6PExE")
@@ -1222,7 +1222,7 @@ mod tests {
         assert_eq!(yt(serde_json::json!({})), None);
         // a video id that is not one is not joined as one (it would read as a @handle)
         assert_eq!(
-            yt(serde_json::json!({"videoId": "pgl", "channelId": uc})).as_deref(),
+            yt(serde_json::json!({"videoId": "p_7", "channelId": uc})).as_deref(),
             Some(uc)
         );
     }
@@ -1237,7 +1237,7 @@ mod tests {
 
     #[test]
     fn a_youtube_row_carries_the_other_names_its_channel_answers_to() {
-        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let uc = "UCexample000000000000004";
         let also = |extra: serde_json::Value| entry_of(&yt_row(extra)).unwrap().also;
         let vid = "EnqVvJ6PExE";
         // named by its video: the channel id and the handle (with its `@`, case as sent)
@@ -1266,13 +1266,13 @@ mod tests {
         }
         // twitch and kick rows carry nothing
         for platform in ["twitch", "kick"] {
-            assert!(entry_of(&ls("xqc", platform, 1)).unwrap().also.is_empty());
+            assert!(entry_of(&ls("x_7", platform, 1)).unwrap().also.is_empty());
         }
     }
 
     #[test]
     fn a_live_row_parses_with_or_without_a_handle() {
-        let yt = yt_row(serde_json::json!({"channelId": "UClFe5TPbW1MVrOPpbNHTDoQ"}));
+        let yt = yt_row(serde_json::json!({"channelId": "UCexample000000000000004"}));
         assert_eq!(yt.handle, None);
         let yt = yt_row(serde_json::json!({"handle": "streamer"}));
         assert_eq!(yt.handle.as_deref(), Some("streamer"));
@@ -1280,7 +1280,7 @@ mod tests {
 
     #[test]
     fn enter_on_a_youtube_row_hands_over_its_other_names() {
-        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let uc = "UCexample000000000000004";
         let row = yt_row(
             serde_json::json!({"videoId": "EnqVvJ6PExE", "channelId": uc, "handle": "streamer"}),
         );
@@ -1302,7 +1302,7 @@ mod tests {
     #[test]
     fn a_youtube_row_shows_the_channel_name_and_no_row_shows_control_or_bidi_characters() {
         let e = |v: serde_json::Value| entry_of(&serde_json::from_value(v).unwrap()).unwrap();
-        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let uc = "UCexample000000000000004";
         let yt = e(
             serde_json::json!({"username": uc.to_lowercase(), "displayName": "BIGTV24X7",
             "platform": "youtube", "channelId": uc}),
@@ -1314,11 +1314,11 @@ mod tests {
         );
         assert_eq!(bare.display, "u", "no name given: the username stays");
         let tw = e(
-            serde_json::json!({"username": "xqc", "displayName": "xQc", "platform": "twitch",
+            serde_json::json!({"username": "x_7", "displayName": "x_7", "platform": "twitch",
             "category": "just\nchatting", "title": "hi\u{1b}]0;owned\u{7}\u{202e}there"}),
         );
         assert_eq!(
-            tw.display, "xqc",
+            tw.display, "x_7",
             "twitch and kick show the login you would type"
         );
         assert_eq!(tw.info, "just chatting · hi]0;ownedthere");
@@ -1328,12 +1328,12 @@ mod tests {
     fn assemble_orders_following_then_mine_then_top_and_shows_each_once() {
         let top = vec![
             ls("big", "twitch", 9),
-            ls("xqc", "twitch", 5),
+            ls("x_7", "twitch", 5),
             ls("fol", "kick", 4),
         ];
         let f = assemble(
             Some(top),
-            Some((vec!["xqc".into(), "quiet".into()], vec![])),
+            Some((vec!["x_7".into(), "quiet".into()], vec![])),
             Some(vec![ls("fol", "kick", 4)]),
         );
         let got: Vec<(Section, &str)> = f
@@ -1345,7 +1345,7 @@ mod tests {
             got,
             vec![
                 (Section::Following, "fol"),
-                (Section::Mine, "xqc"),
+                (Section::Mine, "x_7"),
                 (Section::Mine, "quiet"),
                 (Section::Top, "big"),
             ]
@@ -1386,7 +1386,7 @@ mod tests {
         p.key(k(KeyCode::Down), 4);
         type_str(&mut p, "kc");
         let names: Vec<_> = p.visible().iter().map(|e| e.name.clone()).collect();
-        assert_eq!(names, vec!["kaicenat"]);
+        assert_eq!(names, vec!["k_cstrm1"]);
         assert_eq!(p.cursor, 0);
     }
 
@@ -1468,12 +1468,12 @@ mod tests {
     #[test]
     fn a_pasted_address_joins_its_channel_even_when_a_title_holds_it() {
         let mut f = demo();
-        f.entries[0].info = "follow me at https://www.twitch.tv/xqc".into();
+        f.entries[0].info = "follow me at https://www.twitch.tv/x_7".into();
         let mut p = Picker::new(Some(f), false);
-        p.paste("https://www.twitch.tv/xqc");
+        p.paste("https://www.twitch.tv/x_7");
         assert_eq!(p.visible().len(), 1, "the title matches");
         match p.key(k(KeyCode::Enter), 4) {
-            Action::Join(s, _) => assert_eq!(s, "https://www.twitch.tv/xqc"),
+            Action::Join(s, _) => assert_eq!(s, "https://www.twitch.tv/x_7"),
             _ => panic!("expected the address joined"),
         }
     }
@@ -1495,8 +1495,8 @@ mod tests {
     #[test]
     fn spec_shapes() {
         for ok in [
-            "xqc",
-            "kick:xqc",
+            "x_7",
+            "kick:x_7",
             "yt:abc-_1",
             "https://youtu.be/abc?t=3",
             "a+kick:a",
@@ -1572,7 +1572,7 @@ mod tests {
                 ch(&mut p, c);
             }
             assert_eq!(p.filter, "kc", "{start}");
-            assert_eq!(names_of(&p), vec!["kaicenat"]);
+            assert_eq!(names_of(&p), vec!["k_cstrm1"]);
             assert_eq!(p.cursor, 0);
         }
     }
@@ -1582,14 +1582,14 @@ mod tests {
         let mut p = picker();
         ch(&mut p, 'i');
         ch(&mut p, 'k');
-        assert_eq!(names_of(&p), vec!["absi", "kaicenat"]);
+        assert_eq!(names_of(&p), vec!["absi", "k_cstrm1"]);
         p.key(k(KeyCode::Down), 4);
         assert_eq!(p.cursor, 1);
         p.key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL), 4);
         assert_eq!(p.cursor, 0);
         p.key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL), 4);
         match p.key(k(KeyCode::Enter), 4) {
-            Action::Join(s, _) => assert!(s.ends_with("kaicenat"), "{s}"),
+            Action::Join(s, _) => assert!(s.ends_with("k_cstrm1"), "{s}"),
             _ => panic!("expected the highlighted row joined"),
         }
         assert_eq!(p.filter, "k", "the letter typed, not moved on");
@@ -1636,7 +1636,7 @@ mod tests {
     fn plus_merges_and_star_opens_follows_in_normal_but_type_in_insert() {
         let mut p = picker();
         match ch(&mut p, '+') {
-            Action::Merge(s) => assert_eq!(s, "xqc"),
+            Action::Merge(s) => assert_eq!(s, "x_7"),
             _ => panic!("expected merge"),
         }
         assert!(matches!(ch(&mut p, '*'), Action::OpenFollows(_)));
@@ -1708,14 +1708,14 @@ mod tests {
     #[test]
     fn dw_x_and_cw_edit_the_filter_like_the_box() {
         // dw: the word under the cursor goes
-        let mut p = filtered("kai cen");
+        let mut p = filtered("foo cen");
         keys(&mut p, "0dw");
         assert_eq!(p.filter, "cen");
         // x: one character
         keys(&mut p, "x");
         assert_eq!(p.filter, "en");
         // cw: the word goes and typing starts
-        let mut p = filtered("kai cen");
+        let mut p = filtered("foo cen");
         keys(&mut p, "0cw");
         assert!(p.typing());
         keys(&mut p, "x");
@@ -1757,7 +1757,7 @@ mod tests {
     #[test]
     fn j_and_k_still_move_the_list_and_do_not_walk_history() {
         let mut p = filtered("x");
-        // the filter has an x: xqc is the only row, so use the empty one
+        // the filter has an x: x_7 is the only row, so use the empty one
         let mut q = picker();
         ch(&mut q, 'j');
         ch(&mut q, 'j');
@@ -1878,7 +1878,7 @@ mod tests {
         assert!(text
             .iter()
             .all(|t| unicode_width::UnicodeWidthStr::width(t.as_str()) <= 60));
-        assert!(text[2].contains("[T]") && text[2].contains("xqc") && text[2].contains("20k"));
+        assert!(text[2].contains("[T]") && text[2].contains("x_7") && text[2].contains("20k"));
     }
 
     #[test]

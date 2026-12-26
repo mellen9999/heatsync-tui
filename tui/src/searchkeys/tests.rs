@@ -4,7 +4,7 @@ use crate::special::tests::app;
 use heatsync_core::Platform;
 
 fn say(a: &mut App, user: &str, text: &str) {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", user, text, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", user, text, 1);
     m.extra.send = None;
     a.channels[0].record(m, 1);
 }
@@ -167,18 +167,18 @@ fn modlogged() -> App {
     };
     let u = |n: &str| Target::User(n.into());
     for d in [
-        del(Platform::Twitch, "xqc", u("troll"), None, "banned"),
+        del(Platform::Twitch, "x_7", u("troll"), None, "banned"),
         del(
             Platform::Twitch,
-            "xqc",
+            "x_7",
             u("alice"),
             Some(600),
             "timed out 10m",
         ),
-        del(Platform::Kick, "kripp", u("bob"), None, "banned"),
+        del(Platform::Kick, "ex_p5", u("bob"), None, "banned"),
         del(
             Platform::Twitch,
-            "xqc",
+            "x_7",
             Target::Msg("m1".into()),
             None,
             "deleted",
@@ -248,7 +248,7 @@ fn the_word_and_the_action_both_have_to_hold_and_an_empty_answer_is_said_in_word
     for _ in 0..8 {
         press(&mut a, KeyCode::Backspace);
     }
-    typed(&mut a, "KRIPP");
+    typed(&mut a, "EX_P5");
     assert!(shown(&a).contains("bob"));
     press(&mut a, KeyCode::Tab); // ban: bob is one
     assert!(shown(&a).contains("bob"));

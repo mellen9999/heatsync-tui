@@ -2322,7 +2322,7 @@ mod over_limit_tests {
         // kick's 2048 bytes: eighty-two families are over, eighty-one are not (500 graphemes, 2025 bytes)
         let kick = |n: usize| {
             let mut k = typing(&"👨‍👩‍👧‍👦".repeat(n), 0);
-            k.channels[0] = Channel::new("xqc", Platform::Kick, 10);
+            k.channels[0] = Channel::new("x_7", Platform::Kick, 10);
             k
         };
         assert!(!red_cells(&kick(82), 700).is_empty());

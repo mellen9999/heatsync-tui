@@ -209,19 +209,19 @@ mod tests {
     #[test]
     fn locks_are_per_room_expire_and_clear_when_a_line_lands() {
         let mut l = Locks::default();
-        l.put(Platform::Twitch, "#XQC", Lock::timeout(60, NOW), NOW);
-        assert!(l.get(Platform::Twitch, "xqc", NOW).is_some());
+        l.put(Platform::Twitch, "#X_7", Lock::timeout(60, NOW), NOW);
+        assert!(l.get(Platform::Twitch, "x_7", NOW).is_some());
         assert!(l.get(Platform::Twitch, "other", NOW).is_none());
         assert!(
-            l.get(Platform::Kick, "xqc", NOW).is_none(),
+            l.get(Platform::Kick, "x_7", NOW).is_none(),
             "the same name on kick is another room"
         );
         assert!(
-            l.get(Platform::Twitch, "xqc", NOW + 60_000).is_none(),
+            l.get(Platform::Twitch, "x_7", NOW + 60_000).is_none(),
             "it ended"
         );
-        assert!(l.clear(Platform::Twitch, "xqc"));
-        assert!(!l.clear(Platform::Twitch, "xqc"));
+        assert!(l.clear(Platform::Twitch, "x_7"));
+        assert!(!l.clear(Platform::Twitch, "x_7"));
     }
 
     #[test]

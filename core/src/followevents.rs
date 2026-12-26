@@ -261,12 +261,12 @@ mod tests {
     fn the_default_shows_every_follow_and_a_hidden_one_is_listed_in_all_mode() {
         let d = Channels::default();
         assert_eq!(d.value(), json!({"mode": "all", "list": []}));
-        assert!(d.shown("xqc"));
-        let h = d.set(&["xqc"], false, false).unwrap();
-        assert_eq!(h.value(), json!({"mode": "all", "list": ["xqc"]}));
-        assert!(!h.shown("xqc") && h.shown("forsen"));
+        assert!(d.shown("x_7"));
+        let h = d.set(&["x_7"], false, false).unwrap();
+        assert_eq!(h.value(), json!({"mode": "all", "list": ["x_7"]}));
+        assert!(!h.shown("x_7") && h.shown("f_one1"));
         assert_eq!(
-            h.set(&["xqc"], true, false).unwrap(),
+            h.set(&["x_7"], true, false).unwrap(),
             d,
             "shown again leaves the list"
         );
@@ -275,10 +275,10 @@ mod tests {
     #[test]
     fn only_mode_lists_what_shows_and_a_new_follow_stays_hidden() {
         let o = ch(true, &[]);
-        assert!(!o.shown("xqc"));
-        let s = o.set(&["xqc"], true, false).unwrap();
-        assert_eq!(s.value(), json!({"mode": "only", "list": ["xqc"]}));
-        assert!(s.shown("xqc") && !s.shown("new"));
+        assert!(!o.shown("x_7"));
+        let s = o.set(&["x_7"], true, false).unwrap();
+        assert_eq!(s.value(), json!({"mode": "only", "list": ["x_7"]}));
+        assert!(s.shown("x_7") && !s.shown("new"));
     }
 
     #[test]
@@ -306,8 +306,8 @@ mod tests {
     #[test]
     fn the_stored_value_is_read_as_the_site_reads_it() {
         assert_eq!(
-            parse_channels(&json!({"mode": "only", "list": [" XQC ", "kick/Trainwreck", "xqc"]})),
-            Some(ch(true, &["xqc", "kick/trainwreck"]))
+            parse_channels(&json!({"mode": "only", "list": [" X_7 ", "kick/T_demo_r_1", "x_7"]})),
+            Some(ch(true, &["x_7", "kick/t_demo_r_1"]))
         );
         for bad in [
             json!(null),
@@ -315,7 +315,7 @@ mod tests {
             json!({"mode": "all"}),
             json!({"mode": "all", "list": ["has space"]}),
             json!({"mode": "all", "list": [], "x": 1}),
-            json!({"mode": "all", "list": ["twitch/xqc"]}),
+            json!({"mode": "all", "list": ["twitch/x_7"]}),
         ] {
             assert!(parse_channels(&bad).is_none(), "{bad}");
         }
@@ -343,16 +343,16 @@ mod tests {
     #[test]
     fn the_follow_list_gives_a_row_per_channel_and_listed_strangers_stay_in_reach() {
         let v = json!({"following": [
-            {"id": "1", "username": "x", "display_name": "XQC", "twitch_username": "xqc", "kick_username": "xqc"},
+            {"id": "1", "username": "x", "display_name": "X_7", "twitch_username": "x_7", "kick_username": "x_7"},
             {"id": "2", "username": "y", "display_name": "Amy", "twitch_username": null, "kick_username": null},
             {"id": "3", "username": "z", "display_name": "Bob", "twitch_username": "bob_"}
         ]});
         let f = follows_of(&v);
         let keys: Vec<&str> = f.iter().map(|r| r.key.as_str()).collect();
-        assert_eq!(keys, ["xqc", "kick/xqc", "bob_"]);
-        let all = rows(&f, &["kick/zed".into(), "xqc".into()]);
+        assert_eq!(keys, ["x_7", "kick/x_7", "bob_"]);
+        let all = rows(&f, &["kick/zed".into(), "x_7".into()]);
         let order: Vec<&str> = all.iter().map(|r| r.key.as_str()).collect();
-        assert_eq!(order, ["bob_", "kick/xqc", "kick/zed", "xqc"]);
+        assert_eq!(order, ["bob_", "kick/x_7", "kick/zed", "x_7"]);
         assert_eq!(filter(&all, "ZE").len(), 1);
         assert_eq!(filter(&all, "").len(), 4);
         assert!(filter(&all, "q nomatch").is_empty());

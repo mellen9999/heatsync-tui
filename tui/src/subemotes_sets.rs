@@ -132,15 +132,15 @@ mod tests {
 
     #[test]
     fn the_sets_come_from_the_login_hello_and_no_other_line() {
-        let gus = "@badge-info=;color=#FF0000;display-name=mellen;emote-sets=0,33,19194;user-id=7;user-type= :tmi.twitch.tv GLOBALUSERSTATE";
+        let gus = "@badge-info=;color=#FF0000;display-name=me_own;emote-sets=0,33,19194;user-id=7;user-type= :tmi.twitch.tv GLOBALUSERSTATE";
         assert_eq!(hello_sets(gus), Some("0,33,19194"));
-        let other = "@emote-sets=0,1;mod=0 :tmi.twitch.tv USERSTATE #xqc";
+        let other = "@emote-sets=0,1;mod=0 :tmi.twitch.tv USERSTATE #x_7";
         assert_eq!(hello_sets(other), None);
         assert_eq!(
-            hello_sets(":tmi.twitch.tv 001 mellen :Welcome, GLHF!"),
+            hello_sets(":tmi.twitch.tv 001 me_own :Welcome, GLHF!"),
             None
         );
-        let spoof = "@emote-sets=666 :amy!amy@amy.tmi.twitch.tv PRIVMSG #xqc :GLOBALUSERSTATE";
+        let spoof = "@emote-sets=666 :amy!amy@amy.tmi.twitch.tv PRIVMSG #x_7 :GLOBALUSERSTATE";
         assert_eq!(
             hello_sets(spoof),
             None,
@@ -155,17 +155,17 @@ mod tests {
         assert_eq!(ids(&many.join(",")).len(), MAX_SETS);
     }
 
-    // nl_kripp's krippBird is yours; twitch's globals stay globals; a row with a bad id is dropped
+    // nl_demo1's strmrBird is yours; twitch's globals stay globals; a row with a bad id is dropped
     #[test]
     fn a_set_answer_is_your_emotes_with_twitchs_own_picture() {
         let v = json!({"data": [
-            {"id": "29174", "name": "krippBird", "emote_type": "subscriptions", "emote_set_id": "19194"},
+            {"id": "29174", "name": "strmrBird", "emote_type": "subscriptions", "emote_set_id": "19194"},
             {"id": "25", "name": "Kappa", "emote_type": "globals", "emote_set_id": "0"},
             {"id": "../x", "name": "Evil", "emote_type": "subscriptions"}
         ]});
         let got = yours(&v);
         let names: Vec<&str> = got.iter().map(|e| e.name.as_str()).collect();
-        assert_eq!(names, ["krippBird"]);
+        assert_eq!(names, ["strmrBird"]);
         assert!(
             got[0].url.contains("/emoticons/v2/29174/"),
             "{}",

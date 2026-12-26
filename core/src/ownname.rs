@@ -141,8 +141,8 @@ mod tests {
     use serde_json::json;
 
     fn line(extra: Value) -> Value {
-        let mut r = json!({"platform": "kick", "channel": "xqc", "username": "bob", "display_name": "Bob",
-            "snippet": "hey mellen", "matched_at": "2026-12-20T10:00:00.000Z", "url": "/logs/kick/xqc?m=1", "row": null});
+        let mut r = json!({"platform": "kick", "channel": "x_7", "username": "bob", "display_name": "Bob",
+            "snippet": "hey me_own", "matched_at": "2026-12-20T10:00:00.000Z", "url": "/logs/kick/x_7?m=1", "row": null});
         r.as_object_mut()
             .unwrap()
             .extend(extra.as_object().unwrap().clone());
@@ -151,18 +151,18 @@ mod tests {
 
     #[test]
     fn a_list_is_read_field_by_field() {
-        let row = json!({"message": "hey mellen, you there", "message_id": "m-1"});
+        let row = json!({"message": "hey me_own, you there", "message_id": "m-1"});
         let v = read(&json!({"state": "done", "on": true, "unread": 2, "seen": 5, "hits": [line(json!({"row": row}))]})).unwrap();
         assert_eq!((v.state, v.unread, v.hits.len()), (State::Done, 2, 1));
         let h = &v.hits[0];
         assert_eq!(
             (h.platform, &*h.room, &*h.who),
-            (Platform::Kick, "xqc", "Bob")
+            (Platform::Kick, "x_7", "Bob")
         );
         assert_eq!(
             (&*h.text, &*h.at, h.id.as_deref()),
             (
-                "hey mellen, you there",
+                "hey me_own, you there",
                 "2026-12-20T10:00:00.000Z",
                 Some("m-1")
             )
@@ -174,7 +174,7 @@ mod tests {
         let v = read(&json!({"state": "done", "hits": [line(json!({}))]})).unwrap();
         assert_eq!(
             (&*v.hits[0].text, v.hits[0].id.as_deref()),
-            ("hey mellen", None)
+            ("hey me_own", None)
         );
     }
 

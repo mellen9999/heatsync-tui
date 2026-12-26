@@ -751,25 +751,25 @@ mod tests {
             rule(
                 "highlight",
                 "gg",
-                json!({"scope": "forsen", "color": "#00ff00"}),
+                json!({"scope": "f_one1", "color": "#00ff00"}),
             ),
             rule("highlight", "gg", json!({"color": "#ff0000"})),
         ]);
         assert_eq!(
-            r.judge(&line("gg"), "forsen").ink,
+            r.judge(&line("gg"), "f_one1").ink,
             Some(0),
             "the global one first"
         );
-        assert_eq!(r.judge(&line("gg"), "xqc").ink, Some(0));
+        assert_eq!(r.judge(&line("gg"), "x_7").ink, Some(0));
         let r = rules(&[
             rule(
                 "highlight",
                 "gg",
-                json!({"scope": "forsen", "color": "#00ff00"}),
+                json!({"scope": "f_one1", "color": "#00ff00"}),
             ),
-            rule("hide", "gg", json!({"scope": "forsen"})),
+            rule("hide", "gg", json!({"scope": "f_one1"})),
         ]);
-        assert_eq!(r.judge(&line("gg"), "forsen").verdict, Verdict::Hide);
+        assert_eq!(r.judge(&line("gg"), "f_one1").verdict, Verdict::Hide);
     }
 
     #[test]

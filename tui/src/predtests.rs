@@ -33,7 +33,7 @@ fn with(p: Pred) -> App {
     a.focus = 0;
     let login = crate::prednet::login_of(&a.channels[0]).expect("a twitch tab");
     a.preds = crate::prednet::Preds::seeded(vec![(login, p)]);
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "chatter", "hello there", 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "chatter", "hello there", 1);
     m.extra.send = None;
     a.channels[0].record(m, 1);
     a

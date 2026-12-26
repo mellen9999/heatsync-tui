@@ -11,11 +11,11 @@ use serde_json::json;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
-/// a line said in #xqc with `id`, landed at unix second `ts`.
+/// a line said in #x_7 with `id`, landed at unix second `ts`.
 fn line(p: Platform, user: &str, text: &str, id: &str, ts: u64) -> Message {
-    let mut m = crate::sendmark::stand_in(p, "xqc", user, text, 1);
+    let mut m = crate::sendmark::stand_in(p, "x_7", user, text, 1);
     m.extra.send = None;
-    m.extra.channel = "xqc".into();
+    m.extra.channel = "x_7".into();
     m.id = Some(id.into());
     m.extra.ts = ts;
     m
@@ -25,7 +25,7 @@ const NOW: u64 = 1_800_000_000;
 
 #[test]
 fn it_takes_the_lines_that_still_stand_said_lately_with_the_word_oldest_first() {
-    let mut ch = Channel::new("xqc", Platform::Twitch, 500);
+    let mut ch = Channel::new("x_7", Platform::Twitch, 500);
     let mut gone = line(Platform::Twitch, "c", "SPAM", "3", NOW - 4);
     gone.gone = Some(String::new());
     let mut local = line(Platform::Twitch, "d", "spam", "4", NOW - 3);
@@ -44,14 +44,14 @@ fn it_takes_the_lines_that_still_stand_said_lately_with_the_word_oldest_first() 
     let (got, yt) = targets(&ch, "spam", 30, NOW);
     let ids: Vec<&str> = got.iter().map(|t| t.2.as_str()).collect();
     assert_eq!(ids, ["2", "6"]);
-    assert!(got.iter().all(|t| t.0 == Platform::Twitch && t.1 == "xqc"));
+    assert!(got.iter().all(|t| t.0 == Platform::Twitch && t.1 == "x_7"));
     assert!(!yt);
     assert_eq!(targets(&ch, "spam", 300, NOW).0.len(), 3, "a wider window");
 }
 
 #[test]
 fn youtube_lines_stay_and_are_named() {
-    let mut ch = Channel::new("xqc", Platform::Youtube, 50);
+    let mut ch = Channel::new("x_7", Platform::Youtube, 50);
     ch.record(line(Platform::Youtube, "a", "spam", "y1", NOW - 1), 1);
     let (got, yt) = targets(&ch, "spam", 30, NOW);
     assert!(got.is_empty());
@@ -96,7 +96,7 @@ fn it_counts_and_asks_then_the_same_line_again_deletes_each_one() {
     send(&mut a, "/nuke spam");
     let ask = trf(
         "input.nuke_ask",
-        &[("n", "2"), ("term", "spam"), ("chan", "xqc")],
+        &[("n", "2"), ("term", "spam"), ("chan", "x_7")],
     );
     assert_eq!(a.status.as_deref(), Some(ask.as_str()));
     assert!(
@@ -169,7 +169,7 @@ fn a_tab_with_nothing_to_take_says_so_and_the_demo_takes_nothing() {
 fn a_wave_past_the_cap_takes_its_oldest_and_says_how_many_of_how_many() {
     let f = Fake::new(vec![]);
     let mut a = live(&f);
-    a.channels[0] = Channel::new("xqc", Platform::Twitch, 500);
+    a.channels[0] = Channel::new("x_7", Platform::Twitch, 500);
     let now = crate::clock::now_secs();
     for i in 0..MAX + 20 {
         a.channels[0].record(
@@ -181,7 +181,7 @@ fn a_wave_past_the_cap_takes_its_oldest_and_says_how_many_of_how_many() {
     let n = format!("{MAX}/{}", MAX + 20);
     let ask = trf(
         "input.nuke_ask",
-        &[("n", &n), ("term", "spam"), ("chan", "xqc")],
+        &[("n", &n), ("term", "spam"), ("chan", "x_7")],
     );
     assert_eq!(a.status.as_deref(), Some(ask.as_str()));
 }

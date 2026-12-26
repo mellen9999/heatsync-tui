@@ -1,6 +1,6 @@
 //! one streamer, one tab: picking or joining a channel opens it at once with the leg you named, asks
 //! heatsync (once per name, off the draw) which other accounts the streamer holds, and the tab gains
-//! them when the answer lands: zackrawrr on twitch + asmongold on kick + their youtube. the answer
+//! them when the answer lands: z_strm_01 on twitch + a_strm_01 on kick + their youtube. the answer
 //! is the profile route the site and the desktop app read (`heatsync_core::accounts`), public, so it
 //! works signed out. a tab that is already open for one of those legs gets the rest instead of a
 //! twin. a leg taken out of a tab stays out of it (`removed`): it does not come back on a later pick.

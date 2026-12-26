@@ -171,7 +171,7 @@ mod tests {
             ("amy_t", "#5fd75f"),
             ("AMY_T", "#5fd75f"),
             ("bobby", "#5fbfd7"),
-            ("xqc", "#ff7a7a"),
+            ("x_7", "#69a8ff"),
             ("mellen9999", "#ffd24d"),
             ("émile", "#ff6e9c"),
             ("😀smile", "#ff9d4d"),

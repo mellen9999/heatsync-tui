@@ -17,7 +17,7 @@ thread_local! {
 fn row(n: usize) -> Row {
     Row {
         stamp: "2026-12-17 20:14".into(),
-        room: "xqc".into(),
+        room: "x_7".into(),
         text: format!("line {n}"),
         ..Row::default()
     }
@@ -81,7 +81,7 @@ fn the_first_page_shows_newest_first_and_the_keys_scroll_it() {
     l.pump();
     let t = text(&l);
     assert!(t.contains("bob"), "{t}");
-    assert!(t.contains("2026-12-17 20:14  #xqc  line 0"), "{t}");
+    assert!(t.contains("2026-12-17 20:14  #x_7  line 0"), "{t}");
     assert!(t.contains("that is all of it"), "{t}");
     assert!(!key(&mut l, KeyCode::Char('j')));
     assert!(!key(&mut l, KeyCode::Char('G')));
@@ -249,7 +249,7 @@ fn h_on_the_card_opens_their_log_and_esc_goes_back_to_the_card_then_the_chat() {
     let mut a = app();
     a.mode = InputMode::Normal;
     a.focus = 0;
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", "hi", 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "bob", "hi", 1);
     m.extra.send = None;
     a.channels[0].record(m, 1);
     handle_key(

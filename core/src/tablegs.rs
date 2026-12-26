@@ -27,7 +27,7 @@ pub struct Entry<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Leg {
     pub platform: Platform,
-    /// what two legs are compared by (`twitch:xqc`).
+    /// what two legs are compared by (`twitch:x_7`).
     pub key: String,
     /// the value as written, trimmed.
     pub value: String,

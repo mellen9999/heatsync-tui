@@ -566,7 +566,7 @@ what changed in each release, newest first. the release workflow copies the sect
 ### new
 
 - a ready-made binary for macs with apple silicon, in each release and for `cargo binstall`
-- a twitch or kick channel address works wherever a channel name does: `heatsync-tui https://www.twitch.tv/xqc`, `kick.com/xqc` or a popout chat page, on the command line, typed or pasted into the `o` box, and to `log`, `search` and `probe`
+- a twitch or kick channel address works wherever a channel name does: `heatsync-tui https://www.twitch.tv/streamer_one`, `kick.com/streamer_one` or a popout chat page, on the command line, typed or pasted into the `o` box, and to `log`, `search` and `probe`
 - `heatsync-tui top [n]` lists the n busiest live channels on twitch, kick and youtube (25 unless given), each with the name that opens it. `top` used to be another name for `hot`, whose number is hours; `hot` stays the hottest heatsync posts
 - emotes someone picked while sending from heatsync signed out (the extension or this app) show as pictures on their line, as they do on the site, and their name wears the heatsync mark
 - youtube: its own emoji and a channel's member emoji show as pictures instead of `:shortcut:` text, and a heatsync user's emotes show on youtube lines as they do on twitch and kick
@@ -586,15 +586,15 @@ what changed in each release, newest first. the release workflow copies the sect
 - `log`, `search` and `hot` print chat text without the control characters a chatter could type into it
 - `log`, `search`, `top` and the other printing commands end quietly when piped into something that stops reading (`| head`), instead of printing a panic about a broken pipe
 - `log <channel>` with no date prints the channel's newest lines
-- a channel name that can be no channel (`xqc!`, another site's address) is refused with "not a channel" instead of opening a tab that never fills; `#xqc`, as irc writes it, is `xqc`
+- a channel name that can be no channel (`streamer_one!`, another site's address) is refused with "not a channel" instead of opening a tab that never fills; `#streamer_one`, as irc writes it, is `streamer_one`
 - youtube: a tab opened by video or channel id is labelled with the channel's name once the stream says it, and "connected" shows once with the name and title (not a bare line and then a second one); a new title on the same stream updates that line. a tab opened by @handle no longer drops the line that names the stream
 - a picture that failed to load (a network blip, a laptop waking) is asked for again after 20 seconds, then 2 and 10 minutes, instead of staying a word for the whole session, and the global emotes are asked for again when the first ask finds none
 - a `kill` or a closed window in the moment the app takes the screen no longer leaves the terminal raw and on the other screen
 - a badge with no picture in that channel shows its letter without an empty gap after it
 - an emote keeps the space before it instead of touching the word it follows
 - signed out on a narrow terminal, the footer keeps `? keys` and the connection dot: the "not logged in" note gets shorter instead, never cutting the login command in half
-- renaming a tab's channel refuses a name that can be no channel (instead of saving a dead tab), takes a pasted address (pasting one replaces the old name), and a `+` inside a pasted address's query no longer adds a second channel; `twitch.tv/team/…`, `/dashboard` and other site pages are no channel, and an embedded chat's address (`twitch.tv/embed/xqc/chat`) is its channel
-- `log`, `search`, `hot` and `top` fail with the reason when the output can't be written (a full disk) instead of stopping quietly as if done; `log twitch.tv/xqc` stays on twitch
+- renaming a tab's channel refuses a name that can be no channel (instead of saving a dead tab), takes a pasted address (pasting one replaces the old name), and a `+` inside a pasted address's query no longer adds a second channel; `twitch.tv/team/…`, `/dashboard` and other site pages are no channel, and an embedded chat's address (`twitch.tv/embed/streamer_one/chat`) is its channel
+- `log`, `search`, `hot` and `top` fail with the reason when the output can't be written (a full disk) instead of stopping quietly as if done; `log twitch.tv/streamer_one` stays on twitch
 - youtube stream titles and channel names in the `o` list and `top` read as written: `q&a`, not `q&amp;a`
 - a name or title cut short in the `o` list or `top` always ends in `…`, also beside a wide character or an accent, and never runs a column past the edge
 - the line left above your prompt after quitting no longer says "connecting to 1 channels" (or 0 on a first run); one hidden channel moved to your account is said as one

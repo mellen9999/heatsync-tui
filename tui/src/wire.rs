@@ -95,7 +95,7 @@ mod tests {
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let cfg = crate::config::parse(
-            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nfirst_glow=off\nplatform_tags=off\nheat_bars=off\nstreamer=on\nquiet_tabs=twitch:xqc\nshare_emotes=off\nemote_search=off\nlink_previews=on\ntimestamp_seconds=on\ncase_insensitive_emotes=on\ncollapse_timeouts=off\ndim_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
+            "hide_bots=on\nhide_cmds=on\nhide_dupes=on\nzebra=on\ntab_opens_list=on\ntimestamp_format=12h\ntab_counter=heat\nmention_bell=always\nmention_title=off\nmention_notify=on\nlive_alert=off\nfirst_glow=off\nplatform_tags=off\nheat_bars=off\nstreamer=on\nquiet_tabs=twitch:x_7\nshare_emotes=off\nemote_search=off\nlink_previews=on\ntimestamp_seconds=on\ncase_insensitive_emotes=on\ncollapse_timeouts=off\ndim_timeouts=off\nconfirm_ban=off\naccount_tabs=on\n",
         );
         let people = People::parse(
             "block twitch:troll\nmute kick:pest -\nrules [{\"id\":\"a\",\"enabled\":true,\"scope\":\"all\",\"action\":\"hide\",\"match\":{\"type\":\"keyword\",\"value\":\"spoiler\"}}]\n",
@@ -117,7 +117,7 @@ mod tests {
         assert!(a.alerts.streamer, "streamer mode reached the app");
         assert!(a.special.tabs.on, "account_tabs reached the app");
         assert!(
-            a.alerts.quiet.contains("twitch:xqc"),
+            a.alerts.quiet.contains("twitch:x_7"),
             "the muted tab reached the app"
         );
         assert!(

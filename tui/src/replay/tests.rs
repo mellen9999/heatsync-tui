@@ -11,7 +11,7 @@ const START: i64 = 1_798_000_200_000;
 fn vod() -> Vod {
     Vod {
         id: "42".into(),
-        channel: "forsen".into(),
+        channel: "f_one1".into(),
         start: START,
         duration: 3_600_000,
         broadcast: true,
@@ -40,17 +40,17 @@ fn a_replay_draws_the_vods_lines_and_takes_no_live_one() {
         },
     );
     let i = a.focus;
-    assert!(!a.channels[i].matches(Platform::Twitch, "forsen"));
+    assert!(!a.channels[i].matches(Platform::Twitch, "f_one1"));
     let v = json!({"v": 1, "saved": {"day": true},
         "lines": [[START + 1000, "bob", "Bob", null, [], "hi", null, null, 0, "a"]]});
-    let got = heatsync_core::replay::parse_bucket(&v, "forsen", START);
+    let got = heatsync_core::replay::parse_bucket(&v, "f_one1", START);
     let r = a.channels[i].replay.as_mut().expect("the vod landed");
     r.landed(bucket_start(START), got, now());
     pump(&mut a);
     let ch = &a.channels[i];
     assert_eq!(ch.messages.len(), 1);
     assert_eq!(ch.messages[0].tags[0].text, "0:01");
-    assert!(ch.owner.starts_with("▶ replay forsen 0:10"), "{}", ch.owner);
+    assert!(ch.owner.starts_with("▶ replay f_one1 0:10"), "{}", ch.owner);
     assert!(press(&mut a, ' '));
     assert!(a.channels[i].owner.ends_with("paused"));
     assert!(press(&mut a, '.'));

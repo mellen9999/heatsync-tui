@@ -1,4 +1,4 @@
-//! a twitch or kick channel address as pasted: `https://www.twitch.tv/xqc`, `kick.com/xqc`, a popout
+//! a twitch or kick channel address as pasted: `https://www.twitch.tv/x_7`, `kick.com/x_7`, a popout
 //! chat page. youtube's addresses are read by `ytname`.
 
 use crate::Platform;
@@ -29,7 +29,7 @@ pub fn channel(tok: &str) -> Option<(Platform, String)> {
     };
     let mut parts = path.split(['/', '?', '#']).filter(|s| !s.is_empty());
     let mut name = parts.next()?;
-    // a popout or embedded chat page names its channel one step in: twitch.tv/popout/xqc/chat
+    // a popout or embedded chat page names its channel one step in: twitch.tv/popout/x_7/chat
     if name.eq_ignore_ascii_case("popout") || name.eq_ignore_ascii_case("embed") {
         name = parts.next()?;
     }
@@ -118,36 +118,36 @@ mod tests {
     fn a_pasted_channel_address_names_its_platform_and_channel() {
         let tw = |n: &str| Some((Platform::Twitch, n.to_string()));
         let kk = |n: &str| Some((Platform::Kick, n.to_string()));
-        assert_eq!(channel("https://www.twitch.tv/xQc"), tw("xqc"));
-        assert_eq!(channel("twitch.tv/xqc?sr=a"), tw("xqc"));
-        assert_eq!(channel("HTTPS://m.twitch.tv/xqc/"), tw("xqc"));
+        assert_eq!(channel("https://www.twitch.tv/x_7"), tw("x_7"));
+        assert_eq!(channel("twitch.tv/x_7?sr=a"), tw("x_7"));
+        assert_eq!(channel("HTTPS://m.twitch.tv/x_7/"), tw("x_7"));
         assert_eq!(
-            channel("https://www.twitch.tv/popout/xqc/chat?popout="),
-            tw("xqc")
+            channel("https://www.twitch.tv/popout/x_7/chat?popout="),
+            tw("x_7")
         );
-        assert_eq!(channel("http://kick.com/train-wreck"), kk("train-wreck"));
-        assert_eq!(channel("https://kick.com/popout/xqc/chat"), kk("xqc"));
+        assert_eq!(channel("http://kick.com/t_demo-room"), kk("t_demo-room"));
+        assert_eq!(channel("https://kick.com/popout/x_7/chat"), kk("x_7"));
         assert_eq!(
-            channel("https://www.twitch.tv/embed/xqc/chat?parent=example.com"),
-            tw("xqc")
+            channel("https://www.twitch.tv/embed/x_7/chat?parent=example.com"),
+            tw("x_7")
         );
-        assert_eq!(channel("www.kick.com/xqc#chat"), kk("xqc"));
+        assert_eq!(channel("www.kick.com/x_7#chat"), kk("x_7"));
     }
 
     #[test]
     fn a_tab_names_the_page_a_player_takes() {
         let uc = "UCabcdefghijklmnopqrstuv";
         for (p, n, want) in [
-            (Platform::Twitch, "xqc", Some("https://www.twitch.tv/xqc")),
+            (Platform::Twitch, "x_7", Some("https://www.twitch.tv/x_7")),
             (
                 Platform::Kick,
-                "train-wreck",
-                Some("https://kick.com/train-wreck"),
+                "t_demo-room",
+                Some("https://kick.com/t_demo-room"),
             ),
             (
                 Platform::Youtube,
-                "@pgl",
-                Some("https://www.youtube.com/@pgl/live"),
+                "@p_7",
+                Some("https://www.youtube.com/@p_7/live"),
             ),
             (
                 Platform::Youtube,
@@ -172,19 +172,19 @@ mod tests {
     #[test]
     fn anything_else_is_not_a_channel_address() {
         for t in [
-            "xqc",
-            "kick:xqc",
+            "x_7",
+            "kick:x_7",
             "https://twitch.tv/",
             "https://twitch.tv",
-            "https://evil.tv/xqc",
-            "https://twitch.tv.evil.com/xqc",
-            "https://www.youtube.com/@pgl",
+            "https://evil.tv/x_7",
+            "https://twitch.tv.evil.com/x_7",
+            "https://www.youtube.com/@p_7",
             "https://twitch.tv/x%20q",
             "https://kick.com/a\u{1b}b",
             "https://www.twitch.tv/directory/game/Chess",
             "twitch.tv/videos/123",
             "https://kick.com/categories/irl",
-            "https://www.twitch.tv/team/pgl",
+            "https://www.twitch.tv/team/p_7",
             "twitch.tv/dashboard",
         ] {
             assert_eq!(channel(t), None, "{t}");

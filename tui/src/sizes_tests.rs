@@ -19,7 +19,7 @@ fn filled() -> App {
     for (i, text) in said.iter().enumerate() {
         let m = crate::sendmark::stand_in(
             Platform::Twitch,
-            "xqc",
+            "x_7",
             &format!("user{i}"),
             text,
             i as u64 + 1,

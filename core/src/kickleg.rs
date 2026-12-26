@@ -43,12 +43,12 @@ mod tests {
 
     #[test]
     fn only_a_leg_that_copies_the_twitch_name_untyped_is_a_guess() {
-        assert!(guessed(&e("xqc", "xqc", false)));
-        assert!(guessed(&e("XQC", "xqc", false)));
-        assert!(!guessed(&e("xqc", "xqc", true)));
-        assert!(!guessed(&e("xqc", "xqcow", false)));
-        assert!(!guessed(&e("xqc", "", false)));
-        assert!(!guessed(&e("", "xqc", false)));
+        assert!(guessed(&e("x_7", "x_7", false)));
+        assert!(guessed(&e("X_7", "x_7", false)));
+        assert!(!guessed(&e("x_7", "x_7", true)));
+        assert!(!guessed(&e("x_7", "x_7cow", false)));
+        assert!(!guessed(&e("x_7", "", false)));
+        assert!(!guessed(&e("", "x_7", false)));
     }
 
     #[test]

@@ -332,7 +332,7 @@ mod tests {
 
     #[test]
     fn an_answer_puts_its_picks_on_the_lines_already_there() {
-        let mut ch = Channel::new("xqc", heatsync_core::Platform::Twitch, 10);
+        let mut ch = Channel::new("x_7", heatsync_core::Platform::Twitch, 10);
         ch.messages.push_back(line("hi Pog", Some(3)));
         ch.messages.push_back(line("Pog plain", None));
         let mut hello = line("hey", Some(4));

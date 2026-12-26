@@ -2278,7 +2278,7 @@ mod tests {
     #[test]
     fn an_old_config_gets_the_feed_added_beside_its_tabs_and_keeps_them() {
         use heatsync_core::TabKind::*;
-        let mut c = parse("special=whispers,mentions\nchannels=xqc\n");
+        let mut c = parse("special=whispers,mentions\nchannels=x_7\n");
         c.seed_feed();
         assert_eq!(c.special, vec![Feed, Mentions, Whispers]);
         assert_eq!(c.channels.len(), 1);
@@ -2286,7 +2286,7 @@ mod tests {
 
     #[test]
     fn a_feed_closed_after_the_first_time_stays_closed() {
-        let mut c = parse("feed_seeded=on\nchannels=xqc\n");
+        let mut c = parse("feed_seeded=on\nchannels=x_7\n");
         c.seed_feed();
         assert!(
             c.special.is_empty(),
@@ -2325,17 +2325,17 @@ mod tests {
     #[test]
     fn space_typed_spec_heals_into_merge() {
         let got =
-            parse_channels("kick:xqc+twitch:xqc,twitch:nl_kripp kick:nl_kripp yt:4tDC0sKhTnA");
+            parse_channels("kick:x_7+twitch:x_7,twitch:nl_demo1 kick:nl_demo1 yt:4tDC0sKhTnA");
         assert_eq!(
             got,
             vec![
                 vec![
-                    (Platform::Kick, "xqc".to_string()),
-                    (Platform::Twitch, "xqc".to_string()),
+                    (Platform::Kick, "x_7".to_string()),
+                    (Platform::Twitch, "x_7".to_string()),
                 ],
                 vec![
-                    (Platform::Twitch, "nl_kripp".to_string()),
-                    (Platform::Kick, "nl_kripp".to_string()),
+                    (Platform::Twitch, "nl_demo1".to_string()),
+                    (Platform::Kick, "nl_demo1".to_string()),
                     (Platform::Youtube, "4tDC0sKhTnA".to_string()),
                 ],
             ]
@@ -2508,22 +2508,22 @@ mod tests {
 
     #[test]
     fn a_saved_youtube_handle_stays_a_handle_and_a_bare_one_gets_its_at() {
-        let got = parse_channels("yt:@mellen,twitch:xqc+yt:mellen2 yt:4tDC0sKhTnA");
+        let got = parse_channels("yt:@me_own,twitch:x_7+yt:me_own2 yt:4tDC0sKhTnA");
         let yt = |n: &str| (Platform::Youtube, n.to_string());
-        assert_eq!(got[0], vec![yt("@mellen")]);
-        assert_eq!(got[1][1], yt("@mellen2"));
+        assert_eq!(got[0], vec![yt("@me_own")]);
+        assert_eq!(got[1][1], yt("@me_own2"));
         assert_eq!(got[1][2], yt("4tDC0sKhTnA"));
     }
 
     #[test]
     fn a_saved_bare_youtube_name_of_video_id_length_is_the_channel() {
-        // `nl_kripp+yt:kripparrian`: 11 characters, a handle, not a video
-        let got = parse_channels("twitch:nl_kripp+yt:kripparrian");
+        // `nl_demo1+yt:examplename`: 11 characters, a handle, not a video
+        let got = parse_channels("twitch:nl_demo1+yt:examplename");
         assert_eq!(
             got[0],
             vec![
-                (Platform::Twitch, "nl_kripp".to_string()),
-                (Platform::Youtube, "@kripparrian".to_string())
+                (Platform::Twitch, "nl_demo1".to_string()),
+                (Platform::Youtube, "@examplename".to_string())
             ]
         );
     }

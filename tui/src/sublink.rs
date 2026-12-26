@@ -63,8 +63,8 @@ mod tests {
     #[test]
     fn each_platform_has_its_page_and_a_video_has_none() {
         assert_eq!(
-            url(Platform::Twitch, "XQC").as_deref(),
-            Some("https://www.twitch.tv/subs/xqc")
+            url(Platform::Twitch, "X_7").as_deref(),
+            Some("https://www.twitch.tv/subs/x_7")
         );
         assert_eq!(
             url(Platform::Kick, "train").as_deref(),

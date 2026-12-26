@@ -35,16 +35,16 @@ fn an_option_that_does_not_exist_is_refused_by_name() {
         );
     }
     // beside a channel too
-    let (code, _, err) = run(&["xqc", "--bogus"]);
+    let (code, _, err) = run(&["x_7", "--bogus"]);
     assert_eq!(code, Some(2), "{err}");
 }
 
 #[test]
 fn help_and_version_answer_beside_a_channel() {
-    let (code, out, _) = run(&["xqc", "--help"]);
+    let (code, out, _) = run(&["x_7", "--help"]);
     assert_eq!(code, Some(0));
     assert!(out.contains("USAGE"), "{out}");
-    let (code, out, _) = run(&["xqc", "-V"]);
+    let (code, out, _) = run(&["x_7", "-V"]);
     assert_eq!(code, Some(0));
     assert!(out.starts_with("heatsync-tui "), "{out}");
 }
@@ -74,7 +74,7 @@ fn help_after_a_command_is_the_usage_and_runs_nothing() {
 fn licenses_prints_the_notices_file_and_is_in_the_usage() {
     let file = include_str!("../THIRD-PARTY-NOTICES.txt");
     // alone, beside a channel, and as a command's flag nobody else owns
-    for args in [&["--licenses"][..], &["xqc", "--licenses"]] {
+    for args in [&["--licenses"][..], &["x_7", "--licenses"]] {
         let (code, out, err) = run(args);
         assert_eq!(code, Some(0), "{args:?}: {err}");
         assert!(out == file, "{args:?}: not the notices file");
@@ -90,7 +90,7 @@ fn licenses_ends_quietly_when_the_reader_stops_early() {
     use std::io::{BufRead, BufReader};
     let home = std::env::temp_dir().join(format!("hs-lic-{}", std::process::id()));
     std::fs::create_dir_all(&home).unwrap();
-    for args in [&["--licenses"][..], &["xqc", "--licenses"]] {
+    for args in [&["--licenses"][..], &["x_7", "--licenses"]] {
         let mut child = Command::new(env!("CARGO_BIN_EXE_heatsync-tui"))
             .args(args)
             .env("HOME", &home)

@@ -112,15 +112,15 @@ mod tests {
     #[test]
     fn a_line_born_after_its_pictures_has_them_and_one_born_without_does_not() {
         let mut g = LiveGifs::default();
-        g.note("HasanAbi", "m1", vec![gif("[Mood GIF]")]);
-        let mut l = line("hasanabi", "m1", "[Mood GIF]");
+        g.note("H_strM_1", "m1", vec![gif("[Mood GIF]")]);
+        let mut l = line("h_strm_1", "m1", "[Mood GIF]");
         g.born(&mut l);
         assert_eq!(l.content, "[Mood_GIF]", "the room's case is not the key");
         assert_eq!(l.emotes.len(), 1);
-        let mut other_line = line("hasanabi", "m2", "[Mood GIF]");
+        let mut other_line = line("h_strm_1", "m2", "[Mood GIF]");
         g.born(&mut other_line);
         assert_eq!(other_line.content, "[Mood GIF]", "another line, same words");
-        let mut other_room = line("xqc", "m1", "[Mood GIF]");
+        let mut other_room = line("x_7", "m1", "[Mood GIF]");
         g.born(&mut other_room);
         assert!(other_room.emotes.is_empty(), "another room");
     }

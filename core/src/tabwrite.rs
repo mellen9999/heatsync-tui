@@ -170,16 +170,16 @@ mod tests {
     #[test]
     fn two_tabs_are_the_same_when_they_hold_the_same_channels() {
         assert!(same(
-            &t(&[(Platform::Twitch, "XQC"), (Platform::Kick, "xqc")]),
-            &t(&[(Platform::Kick, "xqc"), (Platform::Twitch, "xqc")]),
+            &t(&[(Platform::Twitch, "X_7"), (Platform::Kick, "x_7")]),
+            &t(&[(Platform::Kick, "x_7"), (Platform::Twitch, "x_7")]),
         ));
         assert!(same(
             &t(&[(Platform::Youtube, "@Some")]),
             &t(&[(Platform::Youtube, "some")]),
         ));
         assert!(!same(
-            &t(&[(Platform::Twitch, "xqc")]),
-            &t(&[(Platform::Kick, "xqc")]),
+            &t(&[(Platform::Twitch, "x_7")]),
+            &t(&[(Platform::Kick, "x_7")]),
         ));
     }
 
@@ -187,7 +187,7 @@ mod tests {
     fn a_new_tab_is_one_new_entry_and_every_other_entry_goes_back_untouched() {
         let list = vec![
             raw(
-                json!({"id": "xqc", "twitch": "xqc", "kick": "", "youtube": "",
+                json!({"id": "x_7", "twitch": "x_7", "kick": "", "youtube": "",
                 "sendTargets": {"twitch": true}, "theirs": [1, 2]}),
             ),
             raw(json!({"id": "x", "youtube": "{not a channel}"})),
@@ -195,40 +195,40 @@ mod tests {
         let out = with(
             &list,
             &t(&[
-                (Platform::Kick, "kripp"),
-                (Platform::Twitch, "kripp"),
-                (Platform::Twitch, "pokimane"),
+                (Platform::Kick, "ex_p5"),
+                (Platform::Twitch, "ex_p5"),
+                (Platform::Twitch, "p_strm_1"),
             ]),
             9,
         );
         assert_eq!(out.len(), 3);
         assert_eq!(out[..2], list[..], "what was there is as it was");
         let n = &out[2];
-        assert_eq!(n["id"], "kripp");
+        assert_eq!(n["id"], "ex_p5");
         assert_eq!(
             (n["twitch"].as_str(), n["kick"].as_str()),
-            (Some("kripp"), Some("kripp"))
+            (Some("ex_p5"), Some("ex_p5"))
         );
         assert_eq!(n["youtube"], "");
         assert_eq!(n["kickExplicit"], true);
-        assert_eq!(n["more"], json!([{"twitch": "pokimane"}]));
+        assert_eq!(n["more"], json!([{"twitch": "p_strm_1"}]));
         // the entry reads back as the tab
         assert!(same(
             &tab_of(n).unwrap(),
             &t(&[
-                (Platform::Kick, "kripp"),
-                (Platform::Twitch, "kripp"),
-                (Platform::Twitch, "pokimane")
+                (Platform::Kick, "ex_p5"),
+                (Platform::Twitch, "ex_p5"),
+                (Platform::Twitch, "p_strm_1")
             ])
         ));
     }
 
     #[test]
     fn a_tab_the_list_already_has_adds_nothing_and_an_id_is_never_taken_twice() {
-        let list = vec![raw(json!({"id": "xqc", "twitch": "xqc"}))];
-        assert_eq!(with(&list, &t(&[(Platform::Twitch, "XQC")]), 1), list);
-        let out = with(&list, &t(&[(Platform::Kick, "xqc")]), 1);
-        assert_eq!(out[1]["id"], "xqc-1");
+        let list = vec![raw(json!({"id": "x_7", "twitch": "x_7"}))];
+        assert_eq!(with(&list, &t(&[(Platform::Twitch, "X_7")]), 1), list);
+        let out = with(&list, &t(&[(Platform::Kick, "x_7")]), 1);
+        assert_eq!(out[1]["id"], "x_7-1");
         let yt = with(&[], &t(&[(Platform::Youtube, "@Some")]), 77);
         assert_eq!(yt[0]["id"], "yt-77");
         assert_eq!(

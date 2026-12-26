@@ -84,7 +84,7 @@ fn page(rows: &[(&str, &str)], next: Option<&str>) -> Said<Value> {
 
 fn account_rows() -> Said<Value> {
     Said::Ok(json!({"subscriptionEmotes": [
-        {"custom_name": "xqcL", "url": "https://static-cdn.jtvnw.net/emoticons/v2/77/default/dark/2.0",
+        {"custom_name": "xstL", "url": "https://static-cdn.jtvnw.net/emoticons/v2/77/default/dark/2.0",
          "source": "twitch", "source_id": "77"}
     ]}))
 }
@@ -96,13 +96,13 @@ fn a_twitch_login_asks_twitch_page_by_page_for_the_room_and_never_the_account() 
         me: Some(me()),
         pages: Mutex::new(vec![
             page(&[("1", "catJAM"), ("2", "Kappa")], Some("c2")),
-            page(&[("3", "xqcL")], None),
+            page(&[("3", "xstL")], None),
         ]),
         account: Some(account_rows()),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
-    assert_eq!(names(&f), ["catJAM", "Kappa", "xqcL"]);
+    let f = fetch(&w, "x_7", true);
+    assert_eq!(names(&f), ["catJAM", "Kappa", "xstL"]);
     assert_eq!(w.asked(), ["helix 55 -", "helix 55 c2"]);
     assert!(f.hint.is_none() && !f.down && !f.twitch_closed);
 }
@@ -114,8 +114,8 @@ fn the_account_gives_the_sub_emotes_when_there_is_no_twitch_login() {
         account: Some(account_rows()),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
-    assert_eq!(names(&f), ["xqcL"]);
+    let f = fetch(&w, "x_7", true);
+    assert_eq!(names(&f), ["xstL"]);
     assert_eq!(w.asked(), ["account 55"]);
 }
 
@@ -127,7 +127,7 @@ fn a_login_made_before_the_permission_offers_nothing_and_is_told_to_log_in_again
         me: Some(Said::NoScope),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
+    let f = fetch(&w, "x_7", true);
     assert!(f.list.is_none() && !f.down);
     assert_eq!((f.hint, f.twitch_closed), (Some(Hint::Twitch), true));
     assert!(w.asked().is_empty());
@@ -138,7 +138,7 @@ fn a_login_made_before_the_permission_offers_nothing_and_is_told_to_log_in_again
         pages: Mutex::new(vec![Said::NoScope]),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
+    let f = fetch(&w, "x_7", true);
     assert!(f.list.is_none());
     assert_eq!((f.hint, f.twitch_closed), (Some(Hint::Twitch), true));
 }
@@ -151,8 +151,8 @@ fn an_account_that_has_the_emotes_makes_a_missing_twitch_permission_not_worth_sa
         account: Some(account_rows()),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
-    assert_eq!(names(&f), ["xqcL"]);
+    let f = fetch(&w, "x_7", true);
+    assert_eq!(names(&f), ["xstL"]);
     assert!(f.hint.is_none());
     // twitch closed for the run: it is not asked, the account is
     let w = World {
@@ -161,14 +161,14 @@ fn an_account_that_has_the_emotes_makes_a_missing_twitch_permission_not_worth_sa
         account: Some(account_rows()),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", false);
+    let f = fetch(&w, "x_7", false);
     assert_eq!(w.asked(), ["account 55"]);
-    assert_eq!(names(&f), ["xqcL"]);
+    assert_eq!(names(&f), ["xstL"]);
 }
 
-/// nl_kripp's sub emote, as twitch's sets answer names it
+/// nl_demo1's sub emote, as twitch's sets answer names it
 fn bird() -> Vec<Emote> {
-    from_helix(&json!({"data": [{"id": "29174", "name": "krippBird"}]})).0
+    from_helix(&json!({"data": [{"id": "29174", "name": "strmrBird"}]})).0
 }
 
 #[test]
@@ -180,12 +180,12 @@ fn a_chat_only_twitch_login_gets_its_subs_from_the_sets_twitch_names_it() {
         sets: Some(Said::Ok(bird())),
         ..World::default()
     };
-    let f = fetch(&w, "nl_kripp", true);
-    assert_eq!(names(&f), ["krippBird"]);
+    let f = fetch(&w, "nl_demo1", true);
+    assert_eq!(names(&f), ["strmrBird"]);
     assert_eq!((f.hint, f.twitch_closed, f.down), (None, true, false));
     // the next room, twitch's own answer closed: the sets again, never a nag to log in again
-    let f = fetch(&w, "nl_kripp", false);
-    assert_eq!(names(&f), ["krippBird"]);
+    let f = fetch(&w, "nl_demo1", false);
+    assert_eq!(names(&f), ["strmrBird"]);
     assert_eq!(f.hint, None);
     // twitch refusing the call itself is the same
     let w = World {
@@ -195,7 +195,7 @@ fn a_chat_only_twitch_login_gets_its_subs_from_the_sets_twitch_names_it() {
         sets: Some(Said::Ok(bird())),
         ..World::default()
     };
-    assert_eq!(names(&fetch(&w, "nl_kripp", true)), ["krippBird"]);
+    assert_eq!(names(&fetch(&w, "nl_demo1", true)), ["strmrBird"]);
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn the_sets_join_the_accounts_answer_and_a_login_with_the_permission_never_asks_
         account: Some(account_rows()),
         ..World::default()
     };
-    assert_eq!(names(&fetch(&w, "xqc", true)), ["krippBird", "xqcL"]);
+    assert_eq!(names(&fetch(&w, "x_7", true)), ["strmrBird", "xstL"]);
     let w = World {
         room: Some(55),
         me: Some(me()),
@@ -215,7 +215,7 @@ fn the_sets_join_the_accounts_answer_and_a_login_with_the_permission_never_asks_
         sets: Some(Said::Ok(bird())),
         ..World::default()
     };
-    assert_eq!(names(&fetch(&w, "xqc", true)), ["catJAM"]);
+    assert_eq!(names(&fetch(&w, "x_7", true)), ["catJAM"]);
     assert_eq!(w.asked(), ["helix 55 -"]);
     // sets with no answer: the room is asked again later, unless the account answered
     let w = World {
@@ -224,7 +224,7 @@ fn the_sets_join_the_accounts_answer_and_a_login_with_the_permission_never_asks_
         sets: Some(Said::Down),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
+    let f = fetch(&w, "x_7", true);
     assert!(f.down && f.list.is_none());
     let w = World {
         room: Some(55),
@@ -233,8 +233,8 @@ fn the_sets_join_the_accounts_answer_and_a_login_with_the_permission_never_asks_
         account: Some(account_rows()),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
-    assert_eq!(names(&f), ["xqcL"]);
+    let f = fetch(&w, "x_7", true);
+    assert_eq!(names(&f), ["xstL"]);
     assert!(!f.down);
 }
 
@@ -245,20 +245,20 @@ fn the_accounts_missing_permission_and_unlinked_twitch_each_have_their_words() {
         account: Some(Said::NoScope),
         ..World::default()
     };
-    assert_eq!(fetch(&w, "xqc", true).hint, Some(Hint::Account));
+    assert_eq!(fetch(&w, "x_7", true).hint, Some(Hint::Account));
     let w = World {
         room: Some(55),
         account: Some(Said::Relink),
         ..World::default()
     };
-    assert_eq!(fetch(&w, "xqc", true).hint, Some(Hint::Relink));
+    assert_eq!(fetch(&w, "x_7", true).hint, Some(Hint::Relink));
     // an empty list is nothing to add, and nothing to say
     let w = World {
         room: Some(55),
         account: Some(Said::Ok(json!({"subscriptionEmotes": []}))),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
+    let f = fetch(&w, "x_7", true);
     assert_eq!((f.list, f.hint, f.down), (Some(Vec::new()), None, false));
 }
 
@@ -268,17 +268,17 @@ fn no_login_asks_nothing_and_an_unknown_room_or_a_dead_door_is_tried_again_later
         room: Some(55),
         ..World::default()
     };
-    assert_eq!(fetch(&w, "xqc", true), Fetched::default());
+    assert_eq!(fetch(&w, "x_7", true), Fetched::default());
     assert!(w.asked().is_empty());
     let none = World::default();
-    assert!(fetch(&none, "xqc", true).down);
+    assert!(fetch(&none, "x_7", true).down);
     let w = World {
         room: Some(55),
         me: Some(me()),
         pages: Mutex::new(vec![page(&[("1", "A")], Some("c2")), Said::Down]),
         ..World::default()
     };
-    let f = fetch(&w, "xqc", true);
+    let f = fetch(&w, "x_7", true);
     assert!(f.down && f.list.is_none(), "a half answer is no answer");
 }
 
@@ -342,12 +342,12 @@ fn an_open_twitch_room_asks_once_and_its_sub_emote_joins_the_offer() {
     pump(&mut a);
     pump(&mut a);
     // the twitch room only (the kick tab is not twitch's), once
-    assert_eq!(a.found.subs.asked(), [("xqc".to_string(), false)]);
+    assert_eq!(a.found.subs.asked(), [("x_7".to_string(), false)]);
     assert!(offers(&a, "catj").is_empty());
 
     a.found
         .subs
-        .answer("xqc", fetched(&[("emotesv2_1", "catJAM")]));
+        .answer("x_7", fetched(&[("emotesv2_1", "catJAM")]));
     pump(&mut a);
     assert_eq!(offers(&a, "catj"), ["catJAM"]);
     // the kick tab never gets a twitch emote
@@ -361,28 +361,28 @@ fn an_open_twitch_room_asks_once_and_its_sub_emote_joins_the_offer() {
 }
 
 #[test]
-fn krippbird_tabs_to_your_sub_emote_before_the_rooms_longer_krippbirdge() {
+fn strmrbird_tabs_to_your_sub_emote_before_the_rooms_longer_strmrbirdge() {
     let mut a = live();
     with_account(&mut a);
     let bridge = heatsync_core::emote::msg_ref(
-        "krippBirdge",
+        "strmrBirdge",
         "https://cdn.7tv.app/emote/01/2x.webp",
         "7tv",
         false,
     )
     .unwrap();
     a.emotes[0] = EmoteSet::from_list([bridge]).into();
-    assert_eq!(offers(&a, "krippbird"), ["krippBirdge"]);
+    assert_eq!(offers(&a, "strmrbird"), ["strmrBirdge"]);
     pump(&mut a);
     a.found.subs.answer(
-        "xqc",
+        "x_7",
         Fetched {
             list: Some(bird()),
             ..Fetched::default()
         },
     );
     pump(&mut a);
-    assert_eq!(offers(&a, "krippbird"), ["krippBird", "krippBirdge"]);
+    assert_eq!(offers(&a, "strmrbird"), ["strmrBird", "strmrBirdge"]);
 }
 
 #[test]
@@ -390,7 +390,7 @@ fn a_rebuilt_set_takes_the_emotes_back() {
     let mut a = live();
     with_account(&mut a);
     pump(&mut a);
-    a.found.subs.answer("xqc", fetched(&[("1", "catJAM")]));
+    a.found.subs.answer("x_7", fetched(&[("1", "catJAM")]));
     pump(&mut a);
     a.emotes[0] = EmoteSet::new().into();
     assert!(offers(&a, "catj").is_empty());
@@ -421,12 +421,12 @@ fn a_twitch_login_asks_twitch_and_a_closed_one_is_not_asked_again() {
         None,
     );
     let mut s = State::with_twitch(Some(src));
-    assert!(s.want("xqc", 1));
-    s.send("xqc", None);
-    assert_eq!(s.asked(), [("xqc".to_string(), true)]);
+    assert!(s.want("x_7", 1));
+    s.send("x_7", None);
+    assert_eq!(s.asked(), [("x_7".to_string(), true)]);
     // twitch says the login lacks the permission: later rooms ask the account alone
     s.got(
-        "xqc",
+        "x_7",
         Fetched {
             hint: Some(Hint::Twitch),
             twitch_closed: true,
@@ -434,11 +434,11 @@ fn a_twitch_login_asks_twitch_and_a_closed_one_is_not_asked_again() {
         },
         1,
     );
-    assert!(s.want("kripp", 1));
-    s.send("kripp", None);
-    assert_eq!(s.asked(), [("kripp".to_string(), false)]);
+    assert!(s.want("ex_p5", 1));
+    s.send("ex_p5", None);
+    assert_eq!(s.asked(), [("ex_p5".to_string(), false)]);
     // and a room with nothing to offer is settled, not asked in a loop
-    assert!(!s.want("xqc", 99_999));
+    assert!(!s.want("x_7", 99_999));
 }
 
 #[test]
@@ -451,16 +451,16 @@ fn the_missing_permission_is_said_once_in_the_status_line_and_never_again() {
         twitch_closed: true,
         ..Fetched::default()
     };
-    a.found.subs.answer("xqc", none(Hint::Twitch));
+    a.found.subs.answer("x_7", none(Hint::Twitch));
     pump(&mut a);
     assert_eq!(
         a.status.as_deref(),
         Some("log in to twitch again to get your sub emotes: heatsync-tui login twitch")
     );
     a.status = None;
-    a.channels[0] = heatsync_core::Channel::new("kripp2", Platform::Twitch, 50);
+    a.channels[0] = heatsync_core::Channel::new("ex_p52", Platform::Twitch, 50);
     pump(&mut a);
-    a.found.subs.answer("kripp2", none(Hint::Twitch));
+    a.found.subs.answer("ex_p52", none(Hint::Twitch));
     pump(&mut a);
     assert!(a.status.is_none(), "once per run");
     assert!(offers(&a, "catj").is_empty(), "nothing extra is offered");
@@ -469,19 +469,19 @@ fn the_missing_permission_is_said_once_in_the_status_line_and_never_again() {
 #[test]
 fn a_failed_ask_is_tried_again_after_a_minute_and_then_longer() {
     let mut s = State::default();
-    assert!(s.want("xqc", 100));
+    assert!(s.want("x_7", 100));
     s.got(
-        "xqc",
+        "x_7",
         Fetched {
             down: true,
             ..Fetched::default()
         },
         100,
     );
-    assert!(!s.want("xqc", 159), "not within the minute");
-    assert!(s.want("xqc", 160));
+    assert!(!s.want("x_7", 159), "not within the minute");
+    assert!(s.want("x_7", 160));
     s.got(
-        "xqc",
+        "x_7",
         Fetched {
             down: true,
             ..Fetched::default()
@@ -489,7 +489,7 @@ fn a_failed_ask_is_tried_again_after_a_minute_and_then_longer() {
         160,
     );
     assert!(
-        !s.want("xqc", 279) && s.want("xqc", 280),
+        !s.want("x_7", 279) && s.want("x_7", 280),
         "two minutes the second time"
     );
 }

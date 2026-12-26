@@ -939,8 +939,8 @@ mod tests {
             "gg wp would catch that line"
         );
         assert_eq!(
-            alerts(&f, op("Mellen", true, "mellen is here")).unwrap(),
-            "Mellen would not catch that line"
+            alerts(&f, op("Me_own", true, "me_own is here")).unwrap(),
+            "Me_own would not catch that line"
         );
         assert!(alerts(&f, op("/(a+)+$/", false, "aaa"))
             .unwrap_err()

@@ -130,7 +130,7 @@ mod tests {
     }
 
     fn hit(text: &str) -> Value {
-        json!({"platform": "twitch", "channel": "xqc", "username": "bob", "display_name": "Bob", "snippet": text,
+        json!({"platform": "twitch", "channel": "x_7", "username": "bob", "display_name": "Bob", "snippet": text,
             "matched_at": "2026-12-20T10:00:00.000Z", "row": {"message": text, "message_id": "m-9"}})
     }
 
@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn the_list_is_read_with_the_login_and_looking_at_it_marks_it_seen() {
         let f = Fake::new(vec![
-            list("done", 2, json!([hit("hey mellen")])),
+            list("done", 2, json!([hit("hey me_own")])),
             Ok((200, json!({"ok": true}))),
         ]);
         let (rows, next) = page(&client(&f)).unwrap();
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn enter_on_a_line_opens_that_rooms_log_at_the_line() {
-        let f = Fake::new(vec![list("done", 0, json!([hit("hey mellen")]))]);
+        let f = Fake::new(vec![list("done", 0, json!([hit("hey me_own")]))]);
         let (tx, rx) = channel();
         tx.send(page(&client(&f))).unwrap();
         let mut l = Log::named(rx, room_log);
@@ -252,7 +252,7 @@ mod tests {
             .flat_map(|x| x.spans.iter().map(|s| s.content.to_string()))
             .collect();
         assert!(
-            shown.contains("#xqc") && shown.contains("Bob: hey mellen"),
+            shown.contains("#x_7") && shown.contains("Bob: hey me_own"),
             "{shown}"
         );
         assert!(!l.key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)));
@@ -261,7 +261,7 @@ mod tests {
             asked,
             vec![Src::Around {
                 platform: heatsync_core::Platform::Twitch,
-                room: "xqc".into(),
+                room: "x_7".into(),
                 at: "2026-12-20T10:00:00.000Z".into(),
                 id: Some("m-9".into()),
             }]

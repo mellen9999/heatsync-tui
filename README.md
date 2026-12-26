@@ -104,8 +104,8 @@ scoop install heatsync-tui
 
 ```
 heatsync-tui                                   # your saved channels (first run: o picks a live one)
-heatsync-tui xqc forsen kick:trainwreckstv     # pick channels (youtube: yt:@handle, or yt:<video id> for one live video; a plain lowercase 11-character name like yt:kripparrian is a handle)
-heatsync-tui xqc+kick:xqc forsen               # + puts rooms in one tab, up to six: xqc's twitch and kick together, forsen beside it
+heatsync-tui streamer_one streamer_two kick:streamer_three     # pick channels (youtube: yt:@handle, or yt:<video id> for one live video; a plain lowercase 11-character name like yt:examplename is a handle)
+heatsync-tui streamer_one+kick:streamer_one streamer_two               # + puts rooms in one tab, up to six: streamer_one's twitch and kick together, streamer_two beside it
 heatsync-tui top                               # the busiest live channels, by the name that opens each
 heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
 heatsync-tui import follows                    # read who you follow on twitch into your follow list (asks twitch first, keeps nothing on heatsync)
@@ -239,7 +239,7 @@ pins from your heatsync account show too, and with that login a pin you make her
 
 with no login, pins and your last sends stay in two small files next to the config and go nowhere.
 
-with a heatsync login, /emote import xqc takes a streamer's 7tv, bttv and ffz emotes into yours (add kick for a kick channel, or 7tv, bttv, ffz to pick providers); /emote undo takes the whole import back.
+with a heatsync login, /emote import streamer_one takes a streamer's 7tv, bttv and ffz emotes into yours (add kick for a kick channel, or 7tv, bttv, ffz to pick providers); /emote undo takes the whole import back.
 
 with no login your emotes still work: on a chat line press v, then e, to save one, rename it or remove it. the list is a file called emotes next to the config, tab-completable and under yours in /emotes. /emote add, rm, mv and import work the same (import takes a room open in a tab).
 

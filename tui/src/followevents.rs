@@ -412,9 +412,9 @@ mod tests {
 
     fn follows() -> Value {
         json!({"following": [
-            {"id": "1", "username": "x", "display_name": "XQC", "twitch_username": "xqc", "kick_username": null},
+            {"id": "1", "username": "x", "display_name": "X_7", "twitch_username": "x_7", "kick_username": null},
             {"id": "2", "username": "a", "display_name": "Amy", "twitch_username": "amy", "kick_username": null},
-            {"id": "3", "username": "f", "display_name": "Forsen", "twitch_username": "forsen", "kick_username": null}
+            {"id": "3", "username": "f", "display_name": "F_one1", "twitch_username": "f_one1", "kick_username": null}
         ]})
     }
 
@@ -515,7 +515,7 @@ mod tests {
             ]
         );
         assert_eq!(a.fev.view().len(), 3);
-        assert!(!a.fev.channels.shown("amy") && a.fev.channels.shown("xqc"));
+        assert!(!a.fev.channels.shown("amy") && a.fev.channels.shown("x_7"));
         assert_eq!(a.fev.games, ["Just Chatting"]);
         let text: String = lines(&a, 100, 20)
             .iter()
@@ -523,7 +523,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n");
         assert!(
-            text.contains("[ ] Amy") && text.contains("[x] XQC"),
+            text.contains("[ ] Amy") && text.contains("[x] X_7"),
             "{text}"
         );
     }
@@ -533,7 +533,7 @@ mod tests {
     #[test]
     fn space_hides_and_shows_a_channel_by_writing_the_accounts_list() {
         let (mut a, f) = open_with(all(), json!([]), 2, false);
-        // rows by name: amy, forsen, xqc
+        // rows by name: amy, f_one1, x_7
         press(&mut a, KeyCode::Char('j'));
         press(&mut a, KeyCode::Char(' '));
         wait(&mut a, &f, 3);
@@ -541,10 +541,10 @@ mod tests {
             writes(&f),
             [(
                 "followEventChannels".to_string(),
-                json!({"mode": "all", "list": ["forsen"]})
+                json!({"mode": "all", "list": ["f_one1"]})
             )]
         );
-        assert!(!a.fev.channels.shown("forsen"));
+        assert!(!a.fev.channels.shown("f_one1"));
         press(&mut a, KeyCode::Char(' '));
         wait(&mut a, &f, 4);
         assert_eq!(writes(&f)[1].1, all(), "shown again leaves the list");
@@ -564,13 +564,13 @@ mod tests {
         wait(&mut a, &f, 4);
         assert_eq!(writes(&f)[1].1, all(), "show all");
         // a search narrows what n acts on
-        typed(&mut a, "/for");
+        typed(&mut a, "/f_o");
         press(&mut a, KeyCode::Enter);
         press(&mut a, KeyCode::Char('n'));
         wait(&mut a, &f, 5);
         assert_eq!(
             writes(&f)[2].1,
-            json!({"mode": "all", "list": ["forsen"]}),
+            json!({"mode": "all", "list": ["f_one1"]}),
             "only what the search showed"
         );
     }
@@ -578,17 +578,17 @@ mod tests {
     #[test]
     fn in_only_mode_a_shown_channel_is_the_one_that_is_listed() {
         let (mut a, f) = open_with(
-            json!({"mode": "only", "list": ["xqc"]}),
+            json!({"mode": "only", "list": ["x_7"]}),
             json!([]),
             1,
             false,
         );
-        assert!(a.fev.channels.shown("xqc") && !a.fev.channels.shown("amy"));
+        assert!(a.fev.channels.shown("x_7") && !a.fev.channels.shown("amy"));
         press(&mut a, KeyCode::Char(' '));
         wait(&mut a, &f, 3);
         assert_eq!(
             writes(&f)[0].1,
-            json!({"mode": "only", "list": ["xqc", "amy"]})
+            json!({"mode": "only", "list": ["x_7", "amy"]})
         );
     }
 

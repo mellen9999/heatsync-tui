@@ -28,7 +28,7 @@ fn clearsent_forgets_what_up_brings_back_and_itself_too() {
 fn with_lines() -> App {
     let mut a = app();
     for t in ["one", "two"] {
-        let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", t, 1);
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "bob", t, 1);
         m.extra.send = None;
         a.channels[0].record(m, 1);
     }
@@ -39,7 +39,7 @@ fn with_lines() -> App {
 #[test]
 fn lclear_empties_the_tab_on_screen_only_and_says_so() {
     let mut a = with_lines();
-    let mut k = crate::sendmark::stand_in(Platform::Kick, "kripp", "amy", "kept", 1);
+    let mut k = crate::sendmark::stand_in(Platform::Kick, "ex_p5", "amy", "kept", 1);
     k.extra.send = None;
     a.channels[1].record(k, 1);
     run(&mut a, "/lclear");

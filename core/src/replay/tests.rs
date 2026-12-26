@@ -6,7 +6,7 @@ const START: i64 = 1_798_000_200_000;
 fn vod() -> Vod {
     Vod {
         id: "1".into(),
-        channel: "forsen".into(),
+        channel: "f_one1".into(),
         start: START,
         duration: 3_600_000,
         broadcast: true,
@@ -30,7 +30,7 @@ fn wire(t: i64, text: &str) -> Value {
 
 fn bucket(lines: Vec<Value>) -> Option<Bucket> {
     let v = json!({"v": 1, "lines": lines, "events": [], "saved": {"day": true}});
-    parse_bucket(&v, "forsen", START)
+    parse_bucket(&v, "f_one1", START)
 }
 
 fn words(m: &[Message]) -> Vec<&str> {
@@ -48,7 +48,7 @@ fn a_vod_is_named_by_id_or_link() {
         "",
         "abc",
         "https://evil.example/videos/1",
-        "twitch.tv/forsen",
+        "twitch.tv/f_one1",
     ] {
         assert_eq!(vod_ref(bad), None, "{bad}");
     }
@@ -59,9 +59,9 @@ fn a_vod_is_named_by_id_or_link() {
 
 #[test]
 fn the_vod_answer_is_checked() {
-    let v = json!({"channel_login": "Forsen", "created_at": "2026-12-22T10:00:00Z", "duration_seconds": 90});
+    let v = json!({"channel_login": "F_one1", "created_at": "2026-12-22T10:00:00Z", "duration_seconds": 90});
     let got = parse_vod(&v, "5").expect("a vod");
-    assert_eq!((got.channel.as_str(), got.duration), ("forsen", 90_000));
+    assert_eq!((got.channel.as_str(), got.duration), ("f_one1", 90_000));
     let bad = json!({"channel_login": "a/b", "created_at": "2026-12-22T10:00:00Z"});
     assert_eq!(parse_vod(&bad, "5"), None);
 }
@@ -71,7 +71,7 @@ fn lines_and_events_wear_the_vod_time() {
     let v = json!({"v": 1, "saved": {"day": true},
         "lines": [wire(START + 61_000, "\u{1}ACTION waves\u{1}"), json!([1])],
         "events": [[START + 1000, "redeem", "al", "Al", "hydrate", null, 500]]});
-    let b = parse_bucket(&v, "forsen", START).expect("a bucket");
+    let b = parse_bucket(&v, "f_one1", START).expect("a bucket");
     assert_eq!(b.lines.len(), 2);
     let note = b.lines[0].msg.note.as_ref().expect("an event");
     assert_eq!(note.what, "Al redeemed hydrate (500)");
@@ -81,7 +81,7 @@ fn lines_and_events_wear_the_vod_time() {
         ("waves", "1:01")
     );
     assert!(m.extra.action && m.extra.first);
-    assert!(bucket_path("forsen", bucket_start(START)).ends_with('Z'));
+    assert!(bucket_path("f_one1", bucket_start(START)).ends_with('Z'));
 }
 
 #[test]

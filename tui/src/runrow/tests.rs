@@ -10,7 +10,7 @@ use heatsync_core::Platform;
 fn removal(who: &str, secs: Option<u64>) -> heatsync_core::Message {
     let dur = secs.map_or(String::new(), |s| format!(r#","banDuration":{s}"#));
     let raw = format!(
-        r##"{{"type":"irc:message","channel":"xqc","message":{{"type":"clearchat","targetUsername":"{who}"{dur}}}}}"##
+        r##"{{"type":"irc:message","channel":"x_7","message":{{"type":"clearchat","targetUsername":"{who}"{dur}}}}}"##
     );
     let Event::Delete { line: Some(l), .. } = proto::parse(&raw) else {
         panic!("not a removal: {raw}")
@@ -34,7 +34,7 @@ fn removal(who: &str, secs: Option<u64>) -> heatsync_core::Message {
 }
 
 fn chatty(a: &mut App) {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "u", "hello", 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", "hello", 1);
     m.extra.send = None;
     a.channels[0].record(m, 1);
 }
@@ -151,7 +151,7 @@ fn the_footer_names_enter_once_on_a_run_in_the_cursor_and_once_in_manage() {
 
 #[test]
 fn clearing_the_whole_chat_is_never_part_of_a_run() {
-    let raw = r##"{"type":"irc:message","channel":"xqc","message":{"type":"clearchat"}}"##;
+    let raw = r##"{"type":"irc:message","channel":"x_7","message":{"type":"clearchat"}}"##;
     let Event::Delete { line: Some(l), .. } = proto::parse(raw) else {
         panic!("not a clear")
     };

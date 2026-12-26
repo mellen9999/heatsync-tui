@@ -8,7 +8,7 @@ use std::sync::mpsc::channel;
 const NOW: i64 = 1_796_000_000; // 2026-11-30
 
 fn say(a: &mut App, who: &str, text: &str) {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", who, text, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", who, text, 1);
     m.extra.send = None;
     m.uid = Some(if who == "bob" { "42" } else { "7" }.to_string());
     a.channels[0].record(m, 1);
@@ -84,7 +84,7 @@ fn user_opens_a_card_by_name_and_esc_goes_back_to_the_box() {
     open_named_with(&mut a, Platform::Twitch, "@Bob", |p, u, room, uid| {
         assert_eq!(
             (p, u.as_str(), room.as_deref(), uid),
-            (Platform::Twitch, "bob", Some("xqc"), Some(42)),
+            (Platform::Twitch, "bob", Some("x_7"), Some(42)),
             "a name seen in this tab keeps its own spelling and id"
         );
         rx
@@ -111,7 +111,7 @@ fn c_opens_the_card_of_the_line_under_the_cursor_and_esc_goes_back_to_the_cursor
     open_with(&mut a, |p, u, room, uid| {
         assert_eq!(
             (p, u.as_str(), room.as_deref()),
-            (Platform::Twitch, "bob", Some("xqc"))
+            (Platform::Twitch, "bob", Some("x_7"))
         );
         assert_eq!(uid, Some(42), "a twitch line carries its twitch id");
         rx
@@ -202,10 +202,10 @@ fn only_a_twitch_line_asks_for_pronouns() {
     let mut a = app();
     a.mode = InputMode::Normal;
     a.focus = 0;
-    let mut m = crate::sendmark::stand_in(Platform::Kick, "xqc", "kim", "hey", 1);
+    let mut m = crate::sendmark::stand_in(Platform::Kick, "x_7", "kim", "hey", 1);
     m.extra.send = None;
     m.uid = Some("kick_9".to_string());
-    a.channels[0].extra.push((Platform::Kick, "xqc".into()));
+    a.channels[0].extra.push((Platform::Kick, "x_7".into()));
     a.channels[0].record(m, 1);
     press(&mut a, KeyCode::Char('v'));
     let (_tx, rx) = channel();
@@ -623,7 +623,7 @@ fn the_cursor_key_and_the_line_menu_row_both_reach_it_and_a_post_keeps_its_own_r
 #[test]
 fn pronouns_off_on_the_account_asks_for_none_and_shows_none() {
     let open_on = |a: &mut App| {
-        let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "kim", "hey", 1);
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "kim", "hey", 1);
         m.extra.send = None;
         m.uid = Some("42".to_string());
         a.channels[0].record(m, 1);

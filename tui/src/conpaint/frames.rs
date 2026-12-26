@@ -23,7 +23,7 @@ fn type_in(a: &mut App, text: &str) {
 }
 
 fn say(a: &mut App, user: &str, text: &str) {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", user, text, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", user, text, 1);
     m.extra.send = None;
     m.uid = Some("7".into());
     a.channels[0].record(m, 1);
@@ -52,7 +52,7 @@ fn busy() -> App {
         );
     }
     a.channels[1].record(
-        crate::sendmark::stand_in(Platform::Kick, "kripp", "x", "unread in the other tab", 1),
+        crate::sendmark::stand_in(Platform::Kick, "ex_p5", "x", "unread in the other tab", 1),
         1,
     );
     a
@@ -146,7 +146,7 @@ pub(crate) fn cases() -> Vec<(&'static str, App)> {
         let mut a = busy();
         let now = crate::clock::now_secs() as i64;
         let p = mock::predictions(now).remove(i).1;
-        a.preds = crate::prednet::Preds::seeded(vec![("xqc".into(), p)]);
+        a.preds = crate::prednet::Preds::seeded(vec![("x_7".into(), p)]);
         a.channels[0].set_pin(Some(Pin {
             id: "p".into(),
             user: "mod".into(),

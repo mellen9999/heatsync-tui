@@ -378,7 +378,7 @@ mod tests {
 
     fn build(text: &str, cursor: usize) -> Option<Completion> {
         let set = room(&["KEKW", "Kappa", "kekHeim", "GAMBA"]);
-        run(&set, &["kekuser", "Gamba_Andy", "mellen"], text, cursor)
+        run(&set, &["kekuser", "Gamba_Andy", "me_own"], text, cursor)
     }
 
     /// every match in the order tab walks them.
@@ -580,17 +580,17 @@ mod tests {
 
     #[test]
     fn at_means_people_only_and_a_name_is_never_offered_twice() {
-        let set = room(&["mellen"]);
-        let mut c = run(&set, &["mellen", "Mellen"], "me", 2).unwrap();
+        let set = room(&["me_own"]);
+        let mut c = run(&set, &["me_own", "Me_own"], "me", 2).unwrap();
         let all: Vec<String> = (0..3).map(|_| c.advance(1).2.to_string()).collect();
         assert_eq!(
             all,
-            ["mellen", "Mellen", "mellen"],
+            ["me_own", "Me_own", "me_own"],
             "wraps after two distinct"
         );
-        let mut c = run(&set, &["mellen"], "@me", 3).unwrap();
-        assert_eq!(c.advance(1).2, "@mellen");
-        assert_eq!(c.advance(1).2, "@mellen", "one item, wraps");
+        let mut c = run(&set, &["me_own"], "@me", 3).unwrap();
+        assert_eq!(c.advance(1).2, "@me_own");
+        assert_eq!(c.advance(1).2, "@me_own", "one item, wraps");
     }
 
     #[test]

@@ -61,15 +61,15 @@ mod tests {
     #[test]
     fn a_profile_names_its_three_accounts() {
         let a = Accounts::from_profile(&json!({"profile": {
-            "twitch_username": "ZackRawrr", "kick_username": "asmongold",
-            "youtube_username": "Asmongold", "youtube_channel_id": null
+            "twitch_username": "Z_stRm_01", "kick_username": "a_strm_01",
+            "youtube_username": "A_strm_01", "youtube_channel_id": null
         }}));
         assert_eq!(
             a.legs(),
             [
-                (Platform::Twitch, "zackrawrr".to_string()),
-                (Platform::Kick, "asmongold".to_string()),
-                (Platform::Youtube, "@Asmongold".to_string()),
+                (Platform::Twitch, "z_strm_01".to_string()),
+                (Platform::Kick, "a_strm_01".to_string()),
+                (Platform::Youtube, "@A_strm_01".to_string()),
             ]
         );
     }
@@ -77,14 +77,14 @@ mod tests {
     #[test]
     fn a_bare_youtube_name_is_a_handle_even_at_video_id_length() {
         let a = Accounts::from_profile(
-            &json!({"twitch_username": "x", "youtube_username": "kripparrian"}),
+            &json!({"twitch_username": "x", "youtube_username": "examplename"}),
         );
-        assert_eq!(a.youtube.as_deref(), Some("@kripparrian"));
+        assert_eq!(a.youtube.as_deref(), Some("@examplename"));
     }
 
     #[test]
     fn no_handle_falls_back_to_the_channel_id() {
-        let id = "UCeBMccz-PDZf6OB4aV6a3eA";
+        let id = "UCexample-00000000000003";
         let a = Accounts::from_profile(
             &json!({"profile": {"youtube_username": null, "youtube_channel_id": id}}),
         );
@@ -94,9 +94,9 @@ mod tests {
     #[test]
     fn a_platform_the_profile_leaves_out_stays_out_and_junk_opens_nothing() {
         let a = Accounts::from_profile(&json!({"profile": {
-            "twitch_username": "xqc", "kick_username": "bad name!", "youtube_username": "a b"
+            "twitch_username": "x_7", "kick_username": "bad name!", "youtube_username": "a b"
         }}));
-        assert_eq!(a.legs(), [(Platform::Twitch, "xqc".to_string())]);
+        assert_eq!(a.legs(), [(Platform::Twitch, "x_7".to_string())]);
         assert!(Accounts::from_profile(&json!({"error": "nope"}))
             .legs()
             .is_empty());

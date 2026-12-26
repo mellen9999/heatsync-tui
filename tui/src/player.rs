@@ -264,13 +264,13 @@ mod tests {
             "https://m.youtube.com/shorts/dQw4w9WgXcQ",
             "https://clips.twitch.tv/SomeClipSlug",
             "https://www.twitch.tv/videos/123456",
-            "https://twitch.tv/xqc/clip/SomeClipSlug",
+            "https://twitch.tv/x_7/clip/SomeClipSlug",
             "https://cdn.example/a.MP4?x=1",
         ] {
             assert!(playable(u), "{u}");
         }
         for u in [
-            "https://www.twitch.tv/xqc",
+            "https://www.twitch.tv/x_7",
             "https://www.youtube.com/@someone",
             "https://www.youtube.com/watch?v=short",
             "https://example.com/watch?v=dQw4w9WgXcQ",

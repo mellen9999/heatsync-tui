@@ -20,7 +20,7 @@ fn ten() -> App {
     for i in 0..10 {
         let mut m = crate::sendmark::stand_in(
             Platform::Twitch,
-            "xqc",
+            "x_7",
             &format!("u{i}"),
             &format!("l{i}"),
             1,
@@ -164,7 +164,7 @@ fn c_copies_the_whole_thread_around_the_line_oldest_first_and_says_when_there_is
         ("x", "", "zed", "aside"),
         ("b", "a", "bob", "re"),
     ] {
-        let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", user, text, 1);
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", user, text, 1);
         m.extra.send = None;
         m.id = Some(id.into());
         m.extra.parent = parent.into();

@@ -12,7 +12,7 @@
 //! the line opens with the author's @name). a line never goes nowhere.
 //!
 //! a leg is a channel, not a platform: a tab's primaries keep their platform name as their id
-//! (`twitch`), an extra channel is its leg key (`twitch:forsen`). every rule runs on those ids; the
+//! (`twitch`), an extra channel is its leg key (`twitch:f_one1`). every rule runs on those ids; the
 //! order is the tab's own (twitch, kick, youtube, then the extras as written). `skip` names a platform
 //! (every leg of it sits out) or one leg; `live` and `reply` name legs.
 
@@ -79,7 +79,7 @@ pub fn over_at(text: &str, legs: &[Platform]) -> Option<usize> {
 /// one source of a tab as the send rule names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Leg<'a> {
-    /// a primary's platform (`twitch`), an extra's leg key (`twitch:forsen`).
+    /// a primary's platform (`twitch`), an extra's leg key (`twitch:f_one1`).
     pub id: String,
     pub platform: Platform,
     pub name: &'a str,
@@ -111,7 +111,7 @@ pub fn leg_of<'a>(legs: &'a [Leg], from: (Platform, &str)) -> Option<&'a str> {
         .map(|l| l.id.as_str())
 }
 
-/// the platform a leg id belongs to (`twitch:forsen` -> `twitch`).
+/// the platform a leg id belongs to (`twitch:f_one1` -> `twitch`).
 pub fn platform_of(id: &str) -> &str {
     id.split(':').next().unwrap_or(id)
 }

@@ -543,14 +543,14 @@ mod tests {
         let answer = json!({"sets": {
             "twitch:1": [{"custom_name": "catJAM", "url": "https://cdn.heatsync.org/c.webp", "source": "upload"}],
             "kick:2": [{"custom_name": "Hidden", "cw": "gore"}],
-            "ytc:UClFe5TPbW1MVrOPpbNHTDoQ": [],
+            "ytc:UCexample000000000000004": [],
             "twitch:9": [{"custom_name": "Unasked", "url": "https://cdn.heatsync.org/u.webp"}]}});
         let got = sets_of(
             &answer,
             &ids(&[
                 "1",
                 "kick_2",
-                "yt_UClFe5TPbW1MVrOPpbNHTDoQ",
+                "yt_UCexample000000000000004",
                 "kick_3",
                 "junk",
             ]),

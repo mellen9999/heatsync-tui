@@ -310,6 +310,6 @@ mod tests {
     #[test]
     fn every_everyday_word_is_a_stop_word_and_names_are_not() {
         assert!(STOP.split_ascii_whitespace().all(stop));
-        assert!(!stop("xqc") && !stop(""));
+        assert!(!stop("x_7") && !stop(""));
     }
 }

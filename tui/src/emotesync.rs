@@ -454,25 +454,25 @@ mod tests {
     fn a_streamers_emote_change_reads_only_their_rooms_again_within_seconds() {
         let f = crate::hsauth::testkit::Fake::new(vec![]);
         let mut a = live_app_with(&f);
-        // xqc (twitch) and kripp (kick) are open; the account is xqc's
+        // x_7 (twitch) and ex_p5 (kick) are open; the account is x_7's
         wire(
             &mut a,
-            r#"{"type":"emote:added","username":"XQC","senderKeys":["twitch:71092938"]}"#,
+            r#"{"type":"emote:added","username":"X_7","senderKeys":["twitch:10000001"]}"#,
         );
         assert_eq!(
             due_soon(&mut a),
-            [crate::refresh::key(Platform::Twitch, "xqc")]
+            [crate::refresh::key(Platform::Twitch, "x_7")]
         );
-        // kripp's kick token names the other room
+        // ex_p5's kick token names the other room
         let f = crate::hsauth::testkit::Fake::new(vec![]);
         let mut a = live_app_with(&f);
         wire(
             &mut a,
-            r#"{"type":"emote:removed","username":"someone","senderKeys":["kick:kripp"]}"#,
+            r#"{"type":"emote:removed","username":"someone","senderKeys":["kick:ex_p5"]}"#,
         );
         assert_eq!(
             due_soon(&mut a),
-            [crate::refresh::key(Platform::Kick, "kripp")]
+            [crate::refresh::key(Platform::Kick, "ex_p5")]
         );
         // an account that is neither, and a viewer's own change (no name), read nothing
         let f = crate::hsauth::testkit::Fake::new(vec![]);
@@ -483,7 +483,7 @@ mod tests {
         );
         wire(
             &mut a,
-            r#"{"type":"emote:added","senderKeys":["kick:kripp"]}"#,
+            r#"{"type":"emote:added","senderKeys":["kick:ex_p5"]}"#,
         );
         assert!(due_soon(&mut a).is_empty());
     }
@@ -492,9 +492,9 @@ mod tests {
     fn owners_are_matched_by_name_or_by_their_platform_token() {
         let k = |p, n: &str| crate::refresh::key(p, n);
         let keys = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert!(is_owner(&k(Platform::Twitch, "XQC"), &[], "xqc"));
+        assert!(is_owner(&k(Platform::Twitch, "X_7"), &[], "x_7"));
         assert!(!is_owner(
-            &k(Platform::Twitch, "xqc"),
+            &k(Platform::Twitch, "x_7"),
             &keys(&["twitch:1"]),
             "other"
         ));
@@ -641,17 +641,17 @@ mod tests {
     fn a_whisper_or_dm_copy_in_a_chat_tab_reads_the_globals_never_the_room() {
         let mut st = refresh::State::new();
         st.seed(
-            refresh::key(Platform::Twitch, "xqc"),
+            refresh::key(Platform::Twitch, "x_7"),
             &room("room-pog"),
             Instant::now(),
         );
         let tab = tab_set(
-            &Channel::new("xqc", Platform::Twitch, 10),
+            &Channel::new("x_7", Platform::Twitch, 10),
             &st,
             &EmoteSet::new(),
         );
         let globals = EmoteSet::new();
-        let chat = row(Platform::Twitch, "xqc");
+        let chat = row(Platform::Twitch, "x_7");
         assert!(
             crate::inline::row_set(&tab, &globals, &chat)
                 .get("Pog")
@@ -675,33 +675,33 @@ mod tests {
         let mut st = refresh::State::new();
         let t = Instant::now();
         st.seed(
-            refresh::key(Platform::Twitch, "xqc"),
+            refresh::key(Platform::Twitch, "x_7"),
             &room("twitch-pog"),
             t,
         );
-        st.seed(refresh::key(Platform::Kick, "xqc"), &room("kick-pog"), t);
-        let mut ch = Channel::new("xqc", Platform::Twitch, 10);
+        st.seed(refresh::key(Platform::Kick, "x_7"), &room("kick-pog"), t);
+        let mut ch = Channel::new("x_7", Platform::Twitch, 10);
         ch.extra = vec![
-            (Platform::Kick, "xqc".into()),
+            (Platform::Kick, "x_7".into()),
             (Platform::Youtube, "vid".into()),
         ];
         let tab = tab_set(&ch, &st, &EmoteSet::new());
         let url = |m: &Message| tab.for_row(m).get("Pog").map(|e| e.url.clone());
         assert_eq!(
-            url(&row(Platform::Twitch, "xqc")).as_deref(),
+            url(&row(Platform::Twitch, "x_7")).as_deref(),
             Some("twitch-pog")
         );
         assert_eq!(
-            url(&row(Platform::Kick, "xqc")).as_deref(),
+            url(&row(Platform::Kick, "x_7")).as_deref(),
             Some("kick-pog")
         );
         // no channel id yet: globals only (the set here has none)
         assert_eq!(url(&row(Platform::Youtube, "vid")), None);
         // a plain one-source tab has just its set
-        let one = Channel::new("xqc", Platform::Kick, 10);
+        let one = Channel::new("x_7", Platform::Kick, 10);
         let tab = tab_set(&one, &st, &EmoteSet::new());
         assert_eq!(
-            tab.for_row(&row(Platform::Kick, "xqc"))
+            tab.for_row(&row(Platform::Kick, "x_7"))
                 .get("Pog")
                 .map(|e| e.url.as_str()),
             Some("kick-pog")
@@ -726,12 +726,12 @@ mod tests {
         };
         let mut a = crate::special::tests::app();
         a.channels = vec![
-            Channel::new("xqc", Platform::Twitch, 50),
+            Channel::new("x_7", Platform::Twitch, 50),
             Channel::new("other", Platform::Twitch, 50),
         ];
         a.emotes = vec![EmoteSet::new().into(), EmoteSet::new().into()];
         let (k, other) = (
-            refresh::key(Platform::Twitch, "xqc"),
+            refresh::key(Platform::Twitch, "x_7"),
             refresh::key(Platform::Twitch, "other"),
         );
         let mut set = EmoteSet::from_parts(Vec::new(), vec![stv("Old", "01OLD")]);
@@ -816,9 +816,9 @@ mod tests {
     #[test]
     fn a_handle_tab_loads_its_room_once_its_stream_is_known_and_again_for_the_next_one() {
         let mut st = refresh::State::new();
-        let ch = Channel::new("@Mellen", Platform::Youtube, 10);
+        let ch = Channel::new("@Me_own", Platform::Youtube, 10);
         let globals = room("global-pog");
-        let yt = row(Platform::Youtube, "@Mellen");
+        let yt = row(Platform::Youtube, "@Me_own");
         let pog = |st: &refresh::State| {
             tab_set(&ch, st, &globals)
                 .for_row(&yt)
@@ -829,7 +829,7 @@ mod tests {
         assert!(keys_of(&ch, &st).is_empty());
         assert_eq!(pog(&st).as_deref(), Some("global-pog"));
         // the stream is known (the net thread's youtube:status), then its channel id
-        st.yt_video.insert("@mellen".into(), "vidAAAAAAAA".into());
+        st.yt_video.insert("@me_own".into(), "vidAAAAAAAA".into());
         assert!(keys_of(&ch, &st).is_empty(), "the id is not learned yet");
         assert!(st.yt.learn("vidAAAAAAAA", UC));
         let k = keys_of(&ch, &st);
@@ -837,7 +837,7 @@ mod tests {
         st.seed(k[0].clone(), &room("yt-pog"), Instant::now());
         assert_eq!(pog(&st).as_deref(), Some("yt-pog"));
         // the next stream is a new video: looked up again, and the room follows it
-        st.yt_video.insert("@mellen".into(), "vidBBBBBBBB".into());
+        st.yt_video.insert("@me_own".into(), "vidBBBBBBBB".into());
         assert!(keys_of(&ch, &st).is_empty());
         assert!(st.yt.learn("vidBBBBBBBB", UC));
         assert_eq!(keys_of(&ch, &st).len(), 1);
@@ -848,13 +848,13 @@ mod tests {
         let mut a = crate::special::tests::app();
         a.channels.clear();
         a.channels
-            .push(Channel::new("@Mellen", Platform::Youtube, 10));
+            .push(Channel::new("@Me_own", Platform::Youtube, 10));
         a.channels.push(Channel::new("@off", Platform::Youtube, 10));
         a.channels
             .push(Channel::new("vidCCCCCCCC", Platform::Youtube, 10));
         a.refresh
             .yt_video
-            .insert("@mellen".into(), "vidAAAAAAAA".into());
+            .insert("@me_own".into(), "vidAAAAAAAA".into());
         assert_eq!(open_videos(&a), ["vidAAAAAAAA", "vidCCCCCCCC"]);
     }
 
@@ -863,11 +863,11 @@ mod tests {
         let mut st = refresh::State::new();
         let t = Instant::now();
         st.seed(
-            refresh::key(Platform::Twitch, "xqc"),
+            refresh::key(Platform::Twitch, "x_7"),
             &room("twitch-pog"),
             t,
         );
-        let mut ch = Channel::new("xqc", Platform::Twitch, 10);
+        let mut ch = Channel::new("x_7", Platform::Twitch, 10);
         ch.extra = vec![(Platform::Youtube, "vid".into())];
         let globals = room("global-pog");
         let url = |st: &refresh::State, m: &Message| {
@@ -882,7 +882,7 @@ mod tests {
         st.seed((Platform::Youtube, UC.to_string()), &room("yt-pog"), t);
         assert_eq!(url(&st, &yt).as_deref(), Some("yt-pog"));
         assert_eq!(
-            url(&st, &row(Platform::Twitch, "xqc")).as_deref(),
+            url(&st, &row(Platform::Twitch, "x_7")).as_deref(),
             Some("twitch-pog")
         );
     }

@@ -6,7 +6,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use heatsync_core::Platform;
 
 fn say(a: &mut App, id: &str, parent: &str, root: &str, text: &str) {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "u", text, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", text, 1);
     m.extra.send = None;
     m.id = Some(id.to_string());
     m.extra.parent = parent.to_string();
@@ -96,7 +96,7 @@ fn a_line_with_nothing_around_it_says_so_and_a_lone_line_without_an_id_cannot() 
     assert_eq!(a.status.as_deref(), Some("no thread on that line"));
     let mut b = app();
     b.mode = InputMode::Normal;
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "u", "no id", 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", "no id", 1);
     m.extra.send = None;
     m.id = None;
     b.channels[0].record(m, 1);

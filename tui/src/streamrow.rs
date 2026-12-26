@@ -1,4 +1,4 @@
-//! the went-live / switched / went-offline rows: `cyr ◆ went live — Doom`.
+//! the went-live / switched / went-offline rows: `c_7 ◆ went live — Doom`.
 //! this file decides who a row names (colour + paint, resolved at draw time so
 //! a better source restyles it the moment it lands), how it reads, and the
 //! history rows that join the room tabs (the server's last 15 min, and the
@@ -315,33 +315,33 @@ mod tests {
     #[test]
     fn a_followed_channel_going_live_alerts_once_and_going_offline_does_not() {
         let mut app = away();
-        let live = r#"{"type":"follow:stream:online","platform":"twitch","channel":"cyr","game":"Doom","title":"speedruns"}"#;
+        let live = r#"{"type":"follow:stream:online","platform":"twitch","channel":"c_7","game":"Doom","title":"speedruns"}"#;
         crate::feed::route(&mut app, chat_line(live), 0);
         let out = rung(&mut app);
         assert!(out.contains("(1) heatsync"), "the title counted: {out:?}");
-        assert!(out.contains("cyr went live"), "{out:?}");
+        assert!(out.contains("c_7 went live"), "{out:?}");
         assert!(out.contains("speedruns"), "{out:?}");
         // the server's re-broadcast of the same go-live is the guards' to drop
         crate::feed::route(&mut app, chat_line(live), 1);
         assert!(rung(&mut app).is_empty(), "one go-live, one alert");
-        let off = r#"{"type":"follow:stream:offline","platform":"twitch","channel":"cyr"}"#;
+        let off = r#"{"type":"follow:stream:offline","platform":"twitch","channel":"c_7"}"#;
         crate::feed::route(&mut app, chat_line(off), 2);
         assert!(rung(&mut app).is_empty(), "going offline is quiet");
     }
 
     const RAID: &str =
-        r#"{"type":"stream:raid","platform":"twitch","channel":"xqc","target":"b","viewers":5}"#;
-    const REDEEM: &str = r#"{"type":"stream:redeem","platform":"twitch","channel":"xqc","user":"u","title":"hydrate","cost":5}"#;
-    const KICK_SUB: &str = r#"{"type":"kick-sub-event","channel":"kripp","username":"amy","eventType":"new","message":"amy subscribed"}"#;
+        r#"{"type":"stream:raid","platform":"twitch","channel":"x_7","target":"b","viewers":5}"#;
+    const REDEEM: &str = r#"{"type":"stream:redeem","platform":"twitch","channel":"x_7","user":"u","title":"hydrate","cost":5}"#;
+    const KICK_SUB: &str = r#"{"type":"kick-sub-event","channel":"ex_p5","username":"amy","eventType":"new","message":"amy subscribed"}"#;
     const SPIKE: &str =
-        r#"{"type":"moment:spike","platform":"twitch","channel":"xqc","rate":50,"baseline":10}"#;
+        r#"{"type":"moment:spike","platform":"twitch","channel":"x_7","rate":50,"baseline":10}"#;
     const HYPE: &str =
-        r#"{"type":"stream:hype-start","platform":"twitch","channel":"xqc","level":2}"#;
-    const OFFLINE: &str = r#"{"type":"stream:offline","platform":"twitch","channel":"xqc"}"#;
+        r#"{"type":"stream:hype-start","platform":"twitch","channel":"x_7","level":2}"#;
+    const OFFLINE: &str = r#"{"type":"stream:offline","platform":"twitch","channel":"x_7"}"#;
     const ONLINE: &str =
-        r#"{"type":"stream:online","platform":"twitch","channel":"xqc","game":"Doom"}"#;
+        r#"{"type":"stream:online","platform":"twitch","channel":"x_7","game":"Doom"}"#;
     const SWITCHED: &str =
-        r#"{"type":"stream:update","platform":"twitch","channel":"xqc","game":"B","prevGame":"A"}"#;
+        r#"{"type":"stream:update","platform":"twitch","channel":"x_7","game":"B","prevGame":"A"}"#;
 
     fn shown(app: &mut App, raw: &str) -> usize {
         crate::feed::route(app, chat_line(raw), 0).len()
@@ -422,7 +422,7 @@ mod tests {
         let mut app = crate::special::tests::app();
         app.events.set(Switch::Online, false);
         assert_eq!(shown(&mut app, ONLINE), 0, "the go-live row is off");
-        let twin = r#"{"type":"stream:update","platform":"twitch","channel":"xqc","game":"Doom"}"#;
+        let twin = r#"{"type":"stream:update","platform":"twitch","channel":"x_7","game":"Doom"}"#;
         assert_eq!(shown(&mut app, twin), 0, "held for its go-live");
         assert!(
             app.streams.tick(10_000).is_empty(),
@@ -434,7 +434,7 @@ mod tests {
     fn a_switched_off_event_is_left_out_of_history_too() {
         let mut app = crate::special::tests::app();
         let h = hist(&[(
-            r#"{"type":"follow:stream:offline","platform":"twitch","channel":"xqc"}"#,
+            r#"{"type":"follow:stream:offline","platform":"twitch","channel":"x_7"}"#,
             (NOW - 5) * 1000,
         )]);
         replay(&mut app, &h, NOW);
@@ -455,13 +455,13 @@ mod tests {
     fn the_live_alert_switch_and_a_muted_tab_silence_a_go_live() {
         let mut app = away();
         app.alerts.live = false;
-        let live = r#"{"type":"follow:stream:online","platform":"twitch","channel":"cyr"}"#;
+        let live = r#"{"type":"follow:stream:online","platform":"twitch","channel":"c_7"}"#;
         crate::feed::route(&mut app, chat_line(live), 0);
         assert!(rung(&mut app).is_empty(), "switched off");
         app.alerts.live = true;
         // a room with a tab: its own go-live rings, the follow twin does not make it two
-        let own = r#"{"type":"stream:online","platform":"twitch","channel":"xqc"}"#;
-        let twin = r#"{"type":"follow:stream:online","platform":"twitch","channel":"xqc"}"#;
+        let own = r#"{"type":"stream:online","platform":"twitch","channel":"x_7"}"#;
+        let twin = r#"{"type":"follow:stream:online","platform":"twitch","channel":"x_7"}"#;
         crate::feed::route(&mut app, chat_line(twin), 10);
         crate::feed::route(&mut app, chat_line(own), 11);
         let out = rung(&mut app);
@@ -469,10 +469,10 @@ mod tests {
         // the same room muted with Q: quiet
         crate::feed::route(
             &mut app,
-            chat_line(r#"{"type":"stream:offline","platform":"twitch","channel":"xqc"}"#),
+            chat_line(r#"{"type":"stream:offline","platform":"twitch","channel":"x_7"}"#),
             20,
         );
-        app.alerts.quiet.insert("twitch:xqc".into());
+        app.alerts.quiet.insert("twitch:x_7".into());
         rung(&mut app);
         crate::feed::route(&mut app, chat_line(own), 30);
         assert!(rung(&mut app).is_empty(), "a muted tab stays quiet");
@@ -545,27 +545,27 @@ mod tests {
         let paints = Paints::new();
         let mut follow = FollowLog::default();
         let mut seen = Seen::default();
-        let m = row_of(r#"{"type":"stream:offline","platform":"twitch","channel":"cyr"}"#);
+        let m = row_of(r#"{"type":"stream:offline","platform":"twitch","channel":"c_7"}"#);
         assert_eq!(look(&m, &paints, &follow, &seen).color, None);
-        seen.note(Platform::Twitch, "Cyr", Some("#030303"), None);
+        seen.note(Platform::Twitch, "C_7", Some("#030303"), None);
         assert_eq!(
             look(&m, &paints, &follow, &seen).color.as_deref(),
             Some("#030303")
         );
-        follow.set_colors(vec![("cyr".into(), "#020202".into())]);
+        follow.set_colors(vec![("c_7".into(), "#020202".into())]);
         assert_eq!(
             look(&m, &paints, &follow, &seen).color.as_deref(),
             Some("#020202")
         );
         let framed = row_of(
-            r##"{"type":"stream:offline","platform":"twitch","channel":"cyr","color":"#010101"}"##,
+            r##"{"type":"stream:offline","platform":"twitch","channel":"c_7","color":"#010101"}"##,
         );
         assert_eq!(
             look(&framed, &paints, &follow, &seen).color.as_deref(),
             Some("#010101")
         );
         // the follow map is twitch logins: a kick row never borrows it
-        let kick = row_of(r#"{"type":"stream:offline","platform":"kick","channel":"cyr"}"#);
+        let kick = row_of(r#"{"type":"stream:offline","platform":"kick","channel":"c_7"}"#);
         assert_eq!(look(&kick, &paints, &follow, &seen).color, None);
     }
 
@@ -582,35 +582,35 @@ mod tests {
         paints.insert_for_test("kick_9", paint("#00ff00"));
         let (follow, mut seen) = (FollowLog::default(), Seen::default());
         let framed = row_of(
-            r#"{"type":"stream:offline","platform":"twitch","channel":"cyr","userId":"777"}"#,
+            r#"{"type":"stream:offline","platform":"twitch","channel":"c_7","userId":"777"}"#,
         );
         assert_eq!(framed.uid.as_deref(), Some("777"));
         assert!(look(&framed, &paints, &follow, &seen).paint.is_some());
         // no id on the frame: nothing, until chat shows the login's id
-        let bare = row_of(r#"{"type":"stream:offline","platform":"kick","channel":"cyr"}"#);
+        let bare = row_of(r#"{"type":"stream:offline","platform":"kick","channel":"c_7"}"#);
         assert!(look(&bare, &paints, &follow, &seen).paint.is_none());
-        seen.note(Platform::Kick, "cyr", None, Some("kick_9"));
+        seen.note(Platform::Kick, "c_7", None, Some("kick_9"));
         assert!(look(&bare, &paints, &follow, &seen).paint.is_some());
         // the same login on twitch is a different streamer
-        let tw = row_of(r#"{"type":"stream:offline","platform":"twitch","channel":"cyr"}"#);
+        let tw = row_of(r#"{"type":"stream:offline","platform":"twitch","channel":"c_7"}"#);
         assert!(look(&tw, &paints, &follow, &seen).paint.is_none());
     }
 
     fn tabs() -> Vec<Channel> {
         vec![
             Channel::special(TabKind::Mentions, 10),
-            Channel::new("xqc", Platform::Twitch, 50),
-            Channel::new("kripp", Platform::Kick, 50),
+            Channel::new("x_7", Platform::Twitch, 50),
+            Channel::new("ex_p5", Platform::Kick, 50),
         ]
     }
 
     #[test]
     fn a_tabbed_channel_keeps_its_own_row_and_a_stranger_goes_everywhere() {
         let ch = tabs();
-        assert_eq!(targets(&ch, Platform::Twitch, "XQC"), [1]);
-        assert_eq!(targets(&ch, Platform::Twitch, "cyr"), [1, 2]);
+        assert_eq!(targets(&ch, Platform::Twitch, "X_7"), [1]);
+        assert_eq!(targets(&ch, Platform::Twitch, "c_7"), [1, 2]);
         assert_eq!(
-            targets(&ch, Platform::Kick, "xqc"),
+            targets(&ch, Platform::Kick, "x_7"),
             [1, 2],
             "other platform"
         );
@@ -629,7 +629,7 @@ mod tests {
         crate::special::add(&mut app, TabKind::Mentions);
         let ev = |ty: &str, extra: &str| {
             format!(
-                r##"{{"type":"follow:stream:{ty}","platform":"twitch","channel":"cyr","color":"#ff00aa","userId":"55"{extra}}}"##
+                r##"{{"type":"follow:stream:{ty}","platform":"twitch","channel":"c_7","color":"#ff00aa","userId":"55"{extra}}}"##
             )
         };
         let h = hist(&[
@@ -688,7 +688,7 @@ mod tests {
         let mut app = crate::special::tests::app();
         app.events.set(Switch::Offline, true);
         let h = hist(&[(
-            r#"{"type":"follow:stream:offline","platform":"twitch","channel":"xqc"}"#,
+            r#"{"type":"follow:stream:offline","platform":"twitch","channel":"x_7"}"#,
             (NOW - 5) * 1000,
         )]);
         replay(&mut app, &h, NOW);
@@ -702,51 +702,51 @@ mod tests {
         app.events.set(Switch::Offline, true);
         crate::special::add(&mut app, TabKind::Mentions);
         let l = chat_line(
-            r##"{"type":"follow:stream:online","platform":"twitch","channel":"cyr","game":"Doom","color":"#ff00aa","userId":"55"}"##,
+            r##"{"type":"follow:stream:online","platform":"twitch","channel":"c_7","game":"Doom","color":"#ff00aa","userId":"55"}"##,
         );
         let out = crate::feed::route(&mut app, l, 0);
         assert!(out.is_empty());
-        assert_eq!(app.status.as_deref(), Some("cyr went live — Doom"));
+        assert_eq!(app.status.as_deref(), Some("c_7 went live — Doom"));
         for ch in app.channels.iter().filter(|c| c.kind == TabKind::Channel) {
             assert_eq!(ch.messages.len(), 1, "{}", ch.name);
             let m = &ch.messages[0];
-            assert_eq!((m.user.as_str(), m.uid.as_deref()), ("cyr", Some("55")));
+            assert_eq!((m.user.as_str(), m.uid.as_deref()), ("c_7", Some("55")));
             assert_eq!((ch.unread(), ch.heat), (Unread::None, 0.0));
         }
         assert_eq!(app.channels[0].messages.len(), 1, "mentions row kept");
         // a channel with a tab: its follow twin is dropped, the room's own event lands
         let own = chat_line(
-            r#"{"type":"stream:offline","platform":"twitch","channel":"xqc","userId":"9"}"#,
+            r#"{"type":"stream:offline","platform":"twitch","channel":"x_7","userId":"9"}"#,
         );
         let out = crate::feed::route(&mut app, own, 1);
         assert_eq!(out.len(), 1);
         let twin =
-            chat_line(r#"{"type":"follow:stream:offline","platform":"twitch","channel":"xqc"}"#);
+            chat_line(r#"{"type":"follow:stream:offline","platform":"twitch","channel":"x_7"}"#);
         assert!(crate::feed::route(&mut app, twin, 2).is_empty());
-        let xqc = app.channels.iter().position(|c| c.name == "xqc").unwrap();
-        assert_eq!(app.channels[xqc].messages.len(), 1);
+        let x_7 = app.channels.iter().position(|c| c.name == "x_7").unwrap();
+        assert_eq!(app.channels[x_7].messages.len(), 1);
     }
 
     #[test]
     fn chat_teaches_seen_the_colour_and_the_id() {
         let mut app = crate::special::tests::app();
         let chat = chat_line(
-            r##"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","username":"Cyr","content":"hi","color":"#123456","userId":"42"}}"##,
+            r##"{"type":"irc:message","channel":"x_7","message":{"type":"privmsg","username":"C_7","content":"hi","color":"#123456","userId":"42"}}"##,
         );
         crate::feed::deliver(&mut app, chat, 0);
-        assert_eq!(app.seen.color(Platform::Twitch, "cyr"), Some("#123456"));
-        assert_eq!(app.seen.uid(Platform::Twitch, "cyr"), Some("42"));
+        assert_eq!(app.seen.color(Platform::Twitch, "c_7"), Some("#123456"));
+        assert_eq!(app.seen.uid(Platform::Twitch, "c_7"), Some("42"));
         // a stream row never teaches it anything
         let row = chat_line(
-            r##"{"type":"stream:offline","platform":"twitch","channel":"xqc","color":"#ffffff"}"##,
+            r##"{"type":"stream:offline","platform":"twitch","channel":"x_7","color":"#ffffff"}"##,
         );
         crate::feed::deliver(&mut app, row, 1);
-        assert_eq!(app.seen.color(Platform::Twitch, "xqc"), None);
+        assert_eq!(app.seen.color(Platform::Twitch, "x_7"), None);
     }
 
     #[test]
     fn the_start_row_needs_history_that_reaches_it_and_lands_once() {
-        let mut ch = Channel::new("cyr", Platform::Twitch, 50);
+        let mut ch = Channel::new("c_7", Platform::Twitch, 50);
         let mut chat = |t: u64| {
             let mut m = went_live("x", 0, "");
             m.note = None;
@@ -759,43 +759,43 @@ mod tests {
         chat(5_000);
         chat(6_000);
         // history starts after the stream did: not reached
-        assert!(!start_row(&mut ch, "Cyr", 5_000, 4_000, "Doom", NOW));
+        assert!(!start_row(&mut ch, "C_7", 5_000, 4_000, "Doom", NOW));
         // unknown history time / a start in the future: no
-        assert!(!start_row(&mut ch, "Cyr", 0, 4_000, "Doom", NOW));
-        assert!(!start_row(&mut ch, "Cyr", 5_000, NOW + 1, "Doom", NOW));
+        assert!(!start_row(&mut ch, "C_7", 0, 4_000, "Doom", NOW));
+        assert!(!start_row(&mut ch, "C_7", 5_000, NOW + 1, "Doom", NOW));
         assert_eq!(ch.messages.len(), 2);
-        assert!(start_row(&mut ch, "Cyr", 5_000, 5_500, "Doom", NOW));
+        assert!(start_row(&mut ch, "C_7", 5_000, 5_500, "Doom", NOW));
         assert!(
-            !start_row(&mut ch, "Cyr", 5_000, 5_500, "Doom", NOW),
+            !start_row(&mut ch, "C_7", 5_000, 5_500, "Doom", NOW),
             "once"
         );
         let order: Vec<_> = ch.messages.iter().map(|m| m.extra.ts).collect();
         assert_eq!(order, [5_000, 5_500, 6_000]);
         let m = &ch.messages[1];
-        assert_eq!(m.id.as_deref(), Some("went-live:cyr:5500"));
+        assert_eq!(m.id.as_deref(), Some("went-live:c_7:5500"));
         assert_eq!(m.note.as_ref().unwrap().what, "went live — Doom");
         assert_eq!((ch.unread(), ch.heat), (Unread::None, 0.0));
     }
 
     #[test]
     fn a_live_went_live_row_already_there_blocks_the_start_row() {
-        let mut ch = Channel::new("cyr", Platform::Twitch, 50);
-        ch.system(went_live("cyr", 5_100, "Doom"));
-        let mut other_id = went_live("cyr", 5_100, "Doom");
+        let mut ch = Channel::new("c_7", Platform::Twitch, 50);
+        ch.system(went_live("c_7", 5_100, "Doom"));
+        let mut other_id = went_live("c_7", 5_100, "Doom");
         other_id.id = None;
         ch.system(other_id);
-        assert!(!start_row(&mut ch, "cyr", 4_000, 5_000, "Doom", NOW));
+        assert!(!start_row(&mut ch, "c_7", 4_000, 5_000, "Doom", NOW));
     }
 
     #[test]
     fn seen_remembers_and_is_bounded() {
         let mut s = Seen::default();
-        s.note(Platform::Twitch, "Cyr", Some("#111111"), Some("5"));
-        s.note(Platform::Twitch, "cyr", None, None);
-        s.note(Platform::Twitch, "cyr", Some("#222222"), None);
-        assert_eq!(s.color(Platform::Twitch, "CYR"), Some("#222222"));
-        assert_eq!(s.uid(Platform::Twitch, "cyr"), Some("5"));
-        assert_eq!(s.color(Platform::Kick, "cyr"), None);
+        s.note(Platform::Twitch, "C_7", Some("#111111"), Some("5"));
+        s.note(Platform::Twitch, "c_7", None, None);
+        s.note(Platform::Twitch, "c_7", Some("#222222"), None);
+        assert_eq!(s.color(Platform::Twitch, "C_7"), Some("#222222"));
+        assert_eq!(s.uid(Platform::Twitch, "c_7"), Some("5"));
+        assert_eq!(s.color(Platform::Kick, "c_7"), None);
         for i in 0..SEEN_CAP + 10 {
             s.note(Platform::Kick, &format!("u{i}"), Some("#333333"), None);
         }

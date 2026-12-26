@@ -1029,8 +1029,8 @@ pub(crate) mod tests {
         let (pick_tx, pick_rx) = channel();
         App {
             channels: vec![
-                Channel::new("xqc", Platform::Twitch, 50),
-                Channel::new("kripp", Platform::Kick, 50),
+                Channel::new("x_7", Platform::Twitch, 50),
+                Channel::new("ex_p5", Platform::Kick, 50),
             ],
             emotes: vec![EmoteSet::new().into(), EmoteSet::new().into()],
             globals: EmoteSet::new(),
@@ -1395,7 +1395,7 @@ pub(crate) mod tests {
     fn mention_rows_carry_platform_and_origin_tags() {
         let m = mention_msg(&Mention {
             platform: Platform::Kick,
-            channel: "xqc".into(),
+            channel: "x_7".into(),
             user: "bob".into(),
             color: None,
             text: "hey".into(),
@@ -1403,17 +1403,17 @@ pub(crate) mod tests {
             at: 0,
         });
         assert_eq!(m.tags[0].kind, TagKind::Platform);
-        assert_eq!(m.tags[1], Tag::new("[xqc]", TagKind::Origin));
+        assert_eq!(m.tags[1], Tag::new("[x_7]", TagKind::Origin));
         assert_eq!(m.platform, Platform::Kick);
     }
 
     #[test]
     fn tabs_pin_left_in_kind_order_and_focus_follows_the_same_tab() {
         let mut a = app();
-        a.focus = 1; // kripp
+        a.focus = 1; // ex_p5
         open(&mut a, TabKind::Whispers);
         assert_eq!(a.focus, 0, "opening focuses the new tab");
-        a.focus = 1; // xqc, right after whispers
+        a.focus = 1; // x_7, right after whispers
         add(&mut a, TabKind::Mentions);
         assert_eq!(
             kinds(&a),
@@ -1424,13 +1424,13 @@ pub(crate) mod tests {
                 TabKind::Channel
             ]
         );
-        assert_eq!(a.channels[a.focus].name, "xqc", "focus kept its tab");
+        assert_eq!(a.channels[a.focus].name, "x_7", "focus kept its tab");
         add(&mut a, TabKind::Feed);
         assert_eq!(
             kinds(&a)[..3],
             [TabKind::Feed, TabKind::Mentions, TabKind::Whispers]
         );
-        assert_eq!(a.channels[a.focus].name, "xqc");
+        assert_eq!(a.channels[a.focus].name, "x_7");
         assert_eq!(a.emotes.len(), a.channels.len(), "emote sets stay aligned");
     }
 
@@ -1449,7 +1449,7 @@ pub(crate) mod tests {
                 TabKind::Channel
             ]
         );
-        assert_eq!(a.channels[2].name, "xqc");
+        assert_eq!(a.channels[2].name, "x_7");
         // and the saved set restores into the same row
         let mut b = app();
         restore(&mut b, &[TabKind::Feed, TabKind::Whispers]);
@@ -1494,7 +1494,7 @@ pub(crate) mod tests {
     #[test]
     fn mentions_are_logged_even_with_the_tab_closed_and_flag_it_when_open() {
         let mut a = app();
-        mention(&mut a, mention_of("xqc", "bob"), true);
+        mention(&mut a, mention_of("x_7", "bob"), true);
         assert_eq!(a.special.log.rows().count(), 1);
         // opening replays the log without marking it unread
         open(&mut a, TabKind::Mentions);
@@ -1502,7 +1502,7 @@ pub(crate) mod tests {
         assert_eq!(a.channels[0].unread(), heatsync_core::Unread::None);
         // a new one while another tab is focused pings the tab
         a.focus = 1;
-        mention(&mut a, mention_of("kripp", "al"), true);
+        mention(&mut a, mention_of("ex_p5", "al"), true);
         assert_eq!(a.channels[0].messages.len(), 2);
         assert_eq!(a.channels[0].unread(), heatsync_core::Unread::Ping);
         assert_eq!(a.special.log.rows().count(), 2);
@@ -1513,22 +1513,22 @@ pub(crate) mod tests {
         let mut a = app();
         open(&mut a, TabKind::Mentions);
         // live ping (has the id), then the server's match with a cut snippet
-        let mut live = mention_of("xqc", "Bob");
-        live.text = "hey mellen look at this".into();
+        let mut live = mention_of("x_7", "Bob");
+        live.text = "hey me_own look at this".into();
         live.id = Some("m1".into());
         mention(&mut a, live, true);
-        let mut rule = mention_of("xqc", "bob");
-        rule.text = "hey mellen look".into();
+        let mut rule = mention_of("x_7", "bob");
+        rule.text = "hey me_own look".into();
         mention(&mut a, rule.clone(), true);
         assert_eq!(a.channels[0].messages.len(), 1, "snippet dedupe");
         assert_eq!(a.special.log.rows().count(), 1);
         // same id wins even when the text differs
-        let mut other = mention_of("kripp", "al");
+        let mut other = mention_of("ex_p5", "al");
         other.id = Some("m1".into());
         mention(&mut a, other, true);
         assert_eq!(a.channels[0].messages.len(), 1);
         // a different message from the same user is a new row
-        let mut next = mention_of("xqc", "bob");
+        let mut next = mention_of("x_7", "bob");
         next.text = "totally different".into();
         mention(&mut a, next, true);
         assert_eq!(a.channels[0].messages.len(), 2);
@@ -1556,9 +1556,9 @@ pub(crate) mod tests {
     #[test]
     fn follow_history_merges_by_time_dedupes_and_never_persists_or_pings() {
         let mut a = app();
-        let mut early = mention_of("xqc", "al");
+        let mut early = mention_of("x_7", "al");
         early.at = 1_000;
-        let mut late = mention_of("xqc", "bo");
+        let mut late = mention_of("x_7", "bo");
         late.at = 3_000;
         late.text = "yo me".into();
         a.special.log.push(early);
@@ -1569,7 +1569,7 @@ pub(crate) mod tests {
         a.focus = a.channels.len() - 1; // not on the mentions tab
         for _ in 0..2 {
             // a reconnect resends the same history
-            let Event::FollowHistory(h) = history("cyr", "Doom", 2_000_000) else {
+            let Event::FollowHistory(h) = history("c_7", "Doom", 2_000_000) else {
                 unreachable!()
             };
             follow_history(&mut a, h);
@@ -1583,7 +1583,7 @@ pub(crate) mod tests {
             [false, true, false]
         );
         let f = &ch.messages[1];
-        assert_eq!(f.tags[1], Tag::new("[cyr]", TagKind::Origin));
+        assert_eq!(f.tags[1], Tag::new("[c_7]", TagKind::Origin));
         assert_eq!(f.note.as_ref().unwrap().what, "went live — Doom");
         assert_eq!(f.color.as_deref(), Some("#ff0000"));
         assert_eq!(ch.unread(), heatsync_core::Unread::None);
@@ -1595,7 +1595,7 @@ pub(crate) mod tests {
         let mut a = app();
         let mut m = Mention {
             platform: Platform::Twitch,
-            channel: "xqc".into(),
+            channel: "x_7".into(),
             user: "u".into(),
             color: None,
             text: "one @me".into(),
@@ -1624,7 +1624,7 @@ pub(crate) mod tests {
         add(&mut a, TabKind::Mentions);
         let i = find(&a, TabKind::Mentions).unwrap();
         a.focus = i + 1;
-        let (l, _) = follow_ev("cyr", "Doom", 1);
+        let (l, _) = follow_ev("c_7", "Doom", 1);
         follow_event(&mut a, &l);
         follow_event(&mut a, &l); // a repeat adds nothing
         assert_eq!(a.channels[i].messages.len(), 1);
@@ -1647,14 +1647,14 @@ pub(crate) mod tests {
         open(&mut a, TabKind::Mentions);
         enter(&mut a);
         assert_eq!(a.status.as_deref(), Some("no mentions yet"));
-        mention(&mut a, mention_of("kripp", "bob"), true); // twitch/kripp isn't open
+        mention(&mut a, mention_of("ex_p5", "bob"), true); // twitch/ex_p5 isn't open
         a.focus = 0;
         enter(&mut a);
         assert_eq!(a.focus, 0);
-        assert_eq!(a.status.as_deref(), Some("not open: kripp"));
-        mention(&mut a, mention_of("xqc", "al"), true);
+        assert_eq!(a.status.as_deref(), Some("not open: ex_p5"));
+        mention(&mut a, mention_of("x_7", "al"), true);
         enter(&mut a);
-        assert_eq!(a.channels[a.focus].name, "xqc");
+        assert_eq!(a.channels[a.focus].name, "x_7");
         // Enter elsewhere does nothing
         let at = a.focus;
         enter(&mut a);
@@ -1670,7 +1670,7 @@ pub(crate) mod tests {
         a.alerts.bell = crate::alert::Bell::Always;
         for who in ["amy", "troll"] {
             let raw = format!(
-                r##"{{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"xqc",
+                r##"{{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"x_7",
             "platform":"twitch","username":"{who}","snippet":"yo","url":"u"}}"##
             );
             event(&mut a, ev(&raw));
@@ -1681,7 +1681,7 @@ pub(crate) mod tests {
         // a history fill leaves them out too, and keeps everyone else
         backfill_mentions(
             &mut a,
-            vec![mention_of("xqc", "amy"), mention_of("xqc", "bob")],
+            vec![mention_of("x_7", "amy"), mention_of("x_7", "bob")],
         );
         assert_eq!(
             a.special
@@ -1698,8 +1698,8 @@ pub(crate) mod tests {
         let mut a = app();
         open(&mut a, TabKind::Mentions);
         a.alerts.bell = crate::alert::Bell::Always;
-        a.alerts.quiet.insert("twitch:xqc".into());
-        mention(&mut a, mention_of("xqc", "bob"), true);
+        a.alerts.quiet.insert("twitch:x_7".into());
+        mention(&mut a, mention_of("x_7", "bob"), true);
         assert_eq!(a.special.log.rows().count(), 1, "kept");
         assert!(a
             .channels
@@ -1708,7 +1708,7 @@ pub(crate) mod tests {
         assert!(a.alerts.take().is_empty(), "no bell, flash or notification");
         // the tab loud again: the next one rings
         a.alerts.quiet.clear();
-        let mut other = mention_of("xqc", "amy");
+        let mut other = mention_of("x_7", "amy");
         other.text = "something else".into();
         mention(&mut a, other, true);
         assert!(a.alerts.take().contains(&0x07));
@@ -1721,7 +1721,7 @@ pub(crate) mod tests {
         event(
             &mut a,
             ev(
-                r##"{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"xqc",
+                r##"{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"x_7",
             "platform":"twitch","username":"bob","snippet":"yo","url":"u"}"##,
             ),
         );
@@ -2105,7 +2105,7 @@ pub(crate) mod tests {
         let mut a = app();
         a.alerts =
             crate::alert::Alerts::from_config(crate::alert::Bell::Always, false, false).plain();
-        let hit = r##"{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"xqc",
+        let hit = r##"{"type":"mention:rule-match","ruleId":1,"pattern":"p","channel":"x_7",
             "platform":"twitch","username":"bob","snippet":"hey look"}"##;
         event(&mut a, ev(hit));
         assert_eq!(a.alerts.take(), [7]);

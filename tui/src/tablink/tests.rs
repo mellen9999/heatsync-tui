@@ -26,8 +26,8 @@ fn an_older_link_still_opens_and_shares_unchanged() {
     let mut a = app();
     a.channels.clear();
     a.emotes.clear();
-    open(&mut a, "t:xqc,k:xqc+t:forsen");
-    assert_eq!(layout_of(&a), "t:xqc,k:xqc+t:forsen");
+    open(&mut a, "t:x_7,k:x_7+t:f_one1");
+    assert_eq!(layout_of(&a), "t:x_7,k:x_7+t:f_one1");
 }
 
 #[test]

@@ -306,7 +306,7 @@ pub(crate) mod tests {
         assert_eq!(parse("following"), Some(View::Following));
         assert_eq!(parse("follows"), Some(View::Following));
         assert_eq!(parse("mine"), Some(View::Mine));
-        assert_eq!(parse("@XQC"), Some(View::Mentioned("xqc".into())));
+        assert_eq!(parse("@X_7"), Some(View::Mentioned("x_7".into())));
         assert_eq!(parse("@a/b"), None);
         assert_eq!(parse("#Linux"), Some(View::Tag("linux".into())));
         assert_eq!(
@@ -356,7 +356,7 @@ pub(crate) mod tests {
         );
         assert_eq!(query(&View::Mine, &[]), None, "no id, no read");
         assert_eq!(
-            query(&View::Mentioned("xqc".into()), &["71".to_string()]).unwrap(),
+            query(&View::Mentioned("x_7".into()), &["71".to_string()]).unwrap(),
             "sort=time&filter_type=mentioned&user_id=71&limit=30"
         );
         assert_eq!(
@@ -410,7 +410,7 @@ pub(crate) mod tests {
         tx.send((v, None)).unwrap();
         crate::special::drain_backlog(&mut a);
         assert_eq!(a.status.as_deref(), Some(tr("feedview.search_failed")));
-        let m = View::Mentioned("xqc".into());
+        let m = View::Mentioned("x_7".into());
         a.special.feed_view = m.clone();
         tx.send((m.clone(), None)).unwrap();
         crate::special::drain_backlog(&mut a);

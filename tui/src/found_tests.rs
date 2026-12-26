@@ -33,7 +33,7 @@ fn em(n: &str) -> Emote {
     e
 }
 
-/// a live app in the box of twitch tab `xqc`, whose room has PogU; a twitch login made here, its
+/// a live app in the box of twitch tab `x_7`, whose room has PogU; a twitch login made here, its
 /// sender's queue in hand.
 fn app() -> (App, Receiver<crate::twitch::Ask>) {
     let mut a = crate::special::tests::app();
@@ -360,7 +360,7 @@ fn a_line_sent_with_a_login_made_here_files_the_pick_and_its_row_draws_it() {
     );
 
     // the echo takes the stand-in's place and keeps the pick
-    let raw = r#"{"type":"irc:message","channel":"xqc","message":{"username":"me_tw","content":"4Shrug hello PogU","id":"t1"}}"#;
+    let raw = r#"{"type":"irc:message","channel":"x_7","message":{"username":"me_tw","content":"4Shrug hello PogU","id":"t1"}}"#;
     let proto::Event::Chat(l) = proto::parse(raw) else {
         panic!("not a chat line")
     };

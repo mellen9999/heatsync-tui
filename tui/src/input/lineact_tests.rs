@@ -22,10 +22,10 @@ fn press(a: &mut App, c: char) {
     handle_key(a, KeyEvent::new(KeyCode::Char(c), mods));
 }
 
-/// the demo feed, one line by bob on `platform` in tab 0 (twitch xqc), the cursor on it.
+/// the demo feed, one line by bob on `platform` in tab 0 (twitch x_7), the cursor on it.
 fn on_line(platform: Platform) -> App {
     let mut a = app();
-    let mut m = crate::sendmark::stand_in(platform, "xqc", "bob", "hi there", 1);
+    let mut m = crate::sendmark::stand_in(platform, "x_7", "bob", "hi there", 1);
     m.extra.send = None;
     m.id = Some("m1".into());
     a.channels[0].record(m, 1);

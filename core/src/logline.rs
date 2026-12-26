@@ -127,25 +127,25 @@ mod tests {
     #[test]
     fn a_log_link_is_the_line_it_names_and_the_day_only_picks_the_page() {
         assert_eq!(
-            parse("https://heatsync.org/search/logs/twitch/XQC/2026-12-20?m=a1b2-c3"),
-            r("twitch", "xqc", "a1b2-c3")
+            parse("https://heatsync.org/search/logs/twitch/X_7/2026-12-20?m=a1b2-c3"),
+            r("twitch", "x_7", "a1b2-c3")
         );
         // the older shape, a www host, another query word in front, a fragment behind
         assert_eq!(
-            parse("https://www.heatsync.org/logs/kick/trainwreckstv/2026-12-20?x=1&m=77#top"),
-            r("kick", "trainwreckstv", "77")
+            parse("https://www.heatsync.org/logs/kick/t_demo_room_1/2026-12-20?x=1&m=77#top"),
+            r("kick", "t_demo_room_1", "77")
         );
         // pasted in a sentence
         assert_eq!(
-            parse("https://heatsync.org/search/logs/kick/xqc/2026-12-20?m=u-1?!."),
-            r("kick", "xqc", "u-1")
+            parse("https://heatsync.org/search/logs/kick/x_7/2026-12-20?m=u-1?!."),
+            r("kick", "x_7", "u-1")
         );
         assert_eq!(
             parse("https://heatsync.org/search/logs/youtube/@somebody/2026-12-20?m=ChwKGkNN_x-y"),
             r("youtube", "@somebody", "ChwKGkNN_x-y")
         );
         assert_eq!(
-            parse("https://heatsync.org/search/logs/twitch/xqc/2026-12-20/extra?m=9").map(|r| r.id),
+            parse("https://heatsync.org/search/logs/twitch/x_7/2026-12-20/extra?m=9").map(|r| r.id),
             Some("9".into())
         );
     }
@@ -154,27 +154,27 @@ mod tests {
     fn what_is_not_one_line_of_the_archive_is_not_asked_about() {
         for no in [
             // no line named, a day page, a short path
-            "https://heatsync.org/search/logs/twitch/xqc/2026-12-20",
-            "https://heatsync.org/search/logs/twitch/xqc?m=1",
-            "https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=",
+            "https://heatsync.org/search/logs/twitch/x_7/2026-12-20",
+            "https://heatsync.org/search/logs/twitch/x_7?m=1",
+            "https://heatsync.org/search/logs/twitch/x_7/2026-12-20?m=",
             // a platform the archive does not keep
-            "https://heatsync.org/search/logs/trovo/xqc/2026-12-20?m=1",
+            "https://heatsync.org/search/logs/trovo/x_7/2026-12-20?m=1",
             // another page of the site, another site, a lookalike host, a plain-http link
-            "https://heatsync.org/feed/xqc/2026-12-20?m=1",
-            "https://example.org/search/logs/twitch/xqc/2026-12-20?m=1",
-            "https://heatsync.org.evil.example/search/logs/twitch/xqc/2026-12-20?m=1",
-            "https://evil.example\\@heatsync.org/search/logs/twitch/xqc/2026-12-20?m=1",
-            "https://heatsync.org:8443/search/logs/twitch/xqc/2026-12-20?m=1",
-            "http://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=1",
+            "https://heatsync.org/feed/x_7/2026-12-20?m=1",
+            "https://example.org/search/logs/twitch/x_7/2026-12-20?m=1",
+            "https://heatsync.org.evil.example/search/logs/twitch/x_7/2026-12-20?m=1",
+            "https://evil.example\\@heatsync.org/search/logs/twitch/x_7/2026-12-20?m=1",
+            "https://heatsync.org:8443/search/logs/twitch/x_7/2026-12-20?m=1",
+            "http://heatsync.org/search/logs/twitch/x_7/2026-12-20?m=1",
             // an escape, a slash or a space in the id or the channel: never put into a path
-            "https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=a%2Fb",
-            "https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m=a/b",
+            "https://heatsync.org/search/logs/twitch/x_7/2026-12-20?m=a%2Fb",
+            "https://heatsync.org/search/logs/twitch/x_7/2026-12-20?m=a/b",
             "https://heatsync.org/search/logs/twitch/x%71c/2026-12-20?m=1",
         ] {
             assert_eq!(parse(no), None, "{no}");
         }
         let long = format!(
-            "https://heatsync.org/search/logs/twitch/xqc/2026-12-20?m={}",
+            "https://heatsync.org/search/logs/twitch/x_7/2026-12-20?m={}",
             "a".repeat(MAX_ID + 1)
         );
         assert_eq!(parse(&long), None);
@@ -183,17 +183,17 @@ mod tests {
     #[test]
     fn the_route_is_the_archives_own() {
         assert_eq!(
-            parse("https://heatsync.org/search/logs/kick/xqc/2026-12-20?m=u-1")
+            parse("https://heatsync.org/search/logs/kick/x_7/2026-12-20?m=u-1")
                 .unwrap()
                 .path(),
-            "/api/archive/message/kick/xqc?id=u-1"
+            "/api/archive/message/kick/x_7?id=u-1"
         );
     }
 
     #[test]
     fn the_line_is_who_said_what_and_where_cleaned_and_cut() {
         let v = json!({"message": {
-            "platform": "twitch", "channel": "xqc", "username": "bob", "display_name": "Bob",
+            "platform": "twitch", "channel": "x_7", "username": "bob", "display_name": "Bob",
             "message": "  hello\u{1b}[31m   there \n friend ", "timestamp": "2026-12-20T10:00:00.000Z",
             "message_html": "<b>x</b>"
         }});
@@ -201,7 +201,7 @@ mod tests {
             row(&v, 120),
             Some((
                 "Bob: hello[31m there friend".into(),
-                "#xqc · 2026-12-20".into()
+                "#x_7 · 2026-12-20".into()
             ))
         );
         assert_eq!(row(&v, 6).unwrap().0, "Bob: h");

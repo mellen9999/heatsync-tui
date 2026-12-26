@@ -250,9 +250,9 @@ mod tests {
     #[test]
     fn channels_are_independent_and_case_blind() {
         let mut s = StreamEvents::new();
-        assert_eq!(s.push(online("Cyr", "X"), 0).len(), 1);
+        assert_eq!(s.push(online("C_7", "X"), 0).len(), 1);
         assert_eq!(s.push(online("other", "X"), 0).len(), 1);
-        assert!(s.push(online("cyr", "X"), 1).is_empty());
+        assert!(s.push(online("c_7", "X"), 1).is_empty());
     }
 
     #[test]
@@ -289,11 +289,11 @@ mod tests {
     #[test]
     fn snapshot_seeds_already_live_so_rebroadcast_is_silent() {
         let mut s = StreamEvents::new();
-        s.seed_live([(Platform::Twitch, "Cyr".to_string())]);
-        assert!(s.push(online("cyr", "X"), 0).is_empty());
+        s.seed_live([(Platform::Twitch, "C_7".to_string())]);
+        assert!(s.push(online("c_7", "X"), 0).is_empty());
         // but it can go offline and come back for real
-        s.push(offline("cyr"), 1);
-        assert_eq!(s.push(online("cyr", "X"), 2).len(), 1);
+        s.push(offline("c_7"), 1);
+        assert_eq!(s.push(online("c_7", "X"), 2).len(), 1);
     }
 
     #[test]

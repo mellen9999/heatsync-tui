@@ -544,7 +544,7 @@ mod tests {
     #[test]
     fn a_chatter_saying_the_words_is_neither_a_refusal_nor_a_welcome() {
         let said =
-            |t: &str| format!("@badges=;color= :amy!amy@amy.tmi.twitch.tv PRIVMSG #forsen :{t}");
+            |t: &str| format!("@badges=;color= :amy!amy@amy.tmi.twitch.tv PRIVMSG #f_one1 :{t}");
         assert!(!is_auth_failure(&said("Login authentication failed")));
         assert!(!is_auth_failure(&said("Improperly formatted auth lol")));
         assert!(!is_welcome(&said("room 001 is open")));

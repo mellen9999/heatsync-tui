@@ -34,7 +34,7 @@ mod tests {
     const H: u16 = 8;
 
     fn line(user: &str, text: &str) -> heatsync_core::Message {
-        let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", user, text, 1);
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", user, text, 1);
         m.extra.send = None;
         m
     }

@@ -127,7 +127,7 @@ mod alt_tests {
 
     #[test]
     fn o_lists_the_host_first_and_enter_opens_only_what_was_picked() {
-        let mut a = cursor_on("look https://heatsync.org/emotes and also kick.com/xqc ok");
+        let mut a = cursor_on("look https://heatsync.org/emotes and also kick.com/x_7 ok");
         key(&mut a, KeyCode::Char('o'));
         let r = rows(&a);
         assert_eq!(r.len(), 2, "{r:?}");
@@ -135,11 +135,11 @@ mod alt_tests {
             r[0].starts_with(" heatsync.org  https://heatsync.org/emotes"),
             "{r:?}"
         );
-        assert!(r[1].starts_with(" kick.com  https://kick.com/xqc"), "{r:?}");
+        assert!(r[1].starts_with(" kick.com  https://kick.com/x_7"), "{r:?}");
         assert!(crate::openurl::opened().is_empty(), "listing opens nothing");
         key(&mut a, KeyCode::Char('j'));
         key(&mut a, KeyCode::Enter);
-        assert_eq!(crate::openurl::opened(), ["https://kick.com/xqc"]);
+        assert_eq!(crate::openurl::opened(), ["https://kick.com/x_7"]);
         assert_eq!(a.status.as_deref(), Some("opening kick.com"));
         assert!(a.tab_pick.is_none());
         assert!(a.mode == InputMode::Cursor, "the cursor stays where it was");
@@ -385,7 +385,7 @@ mod send_tests {
     use std::time::{Duration, Instant};
     const ROWS_MAX: usize = crate::tablist::ROWS;
 
-    /// a live-mode app: tab 0 twitch xqc, 1 kick kripp, 2 youtube vid1, with the
+    /// a live-mode app: tab 0 twitch x_7, 1 kick ex_p5, 2 youtube vid1, with the
     /// relay's outbound queue in hand to count what leaves.
     fn app() -> (App, Receiver<net::Outbound>) {
         let mut a = crate::special::tests::app();
@@ -447,10 +447,10 @@ mod send_tests {
         let mut a = crate::special::tests::app();
         a.mode = InputMode::Pick;
         a.picker = Some(crate::picker::Picker::new(None, false));
-        paste(&mut a, " https://www.twitch.tv/xqc\n");
+        paste(&mut a, " https://www.twitch.tv/x_7\n");
         assert_eq!(
             a.picker.as_ref().unwrap().filter,
-            "https://www.twitch.tv/xqc"
+            "https://www.twitch.tv/x_7"
         );
     }
 
@@ -458,11 +458,11 @@ mod send_tests {
     fn a_channel_address_pasted_over_a_name_being_renamed_replaces_it() {
         let mut a = crate::special::tests::app();
         a.mode = InputMode::SlotEdit(crate::app::Slot::Of(heatsync_core::Platform::Twitch));
-        a.input = "xqc".into();
-        paste(&mut a, "https://www.twitch.tv/forsen\n");
-        assert_eq!(a.input, "https://www.twitch.tv/forsen");
+        a.input = "x_7".into();
+        paste(&mut a, "https://www.twitch.tv/f_one1\n");
+        assert_eq!(a.input, "https://www.twitch.tv/f_one1");
         paste(&mut a, "x");
-        assert_eq!(a.input, "https://www.twitch.tv/forsenx", "a word adds on");
+        assert_eq!(a.input, "https://www.twitch.tv/f_one1x", "a word adds on");
     }
 
     #[test]
@@ -896,7 +896,7 @@ mod send_tests {
             pop: 0,
             real: None,
         };
-        let k = crate::refresh::key(Platform::Kick, "kripp");
+        let k = crate::refresh::key(Platform::Kick, "ex_p5");
         a.refresh.prove(&k, &e);
     }
 
@@ -910,7 +910,7 @@ mod send_tests {
             chats(&rx),
             vec![(
                 Platform::Kick,
-                "kripp".to_string(),
+                "ex_p5".to_string(),
                 "[emote:37226:KEKW] hi [emote:37226:KEKW]".to_string()
             )]
         );
@@ -1011,7 +1011,7 @@ mod send_tests {
         enter(&mut a, "hello", 3);
         assert_eq!(
             chats(&rx),
-            [(Platform::Kick, "kripp".to_string(), "hello".to_string())]
+            [(Platform::Kick, "ex_p5".to_string(), "hello".to_string())]
         );
         assert!(a.line.is_empty(), "the line went; nothing left to resend");
         a.focus = 2; // youtube
@@ -1173,7 +1173,7 @@ mod send_tests {
         assert_eq!(trx.try_recv().unwrap().3.unwrap().refs.len(), 1);
     }
 
-    /// a merged twitch+kick tab (xqc), twitch via its own sender, kick via the relay.
+    /// a merged twitch+kick tab (x_7), twitch via its own sender, kick via the relay.
     fn merged() -> (
         App,
         Receiver<net::Outbound>,
@@ -1185,7 +1185,7 @@ mod send_tests {
         a.twitch_tx = Some(ttx);
         let (ntx, nrx) = channel();
         a.twitch_notes = Some(nrx);
-        a.channels[0].extra = vec![(Platform::Kick, "xqc".into())];
+        a.channels[0].extra = vec![(Platform::Kick, "x_7".into())];
         // the send is to both feeds (an untouched tab sends to one: see `an_untouched_tab_sends_to_its_one_channel`)
         assert!(a.channels[0].toggle_send("kick", true, &[], &|_, _| false));
         a.focus = 0;
@@ -1847,7 +1847,7 @@ mod send_tests {
     fn a_second_channel_of_a_platform_gets_its_own_chip_and_the_line_goes_to_each() {
         let (mut a, rx, trx, _n) = merged();
         a.channels[0].extra = vec![
-            (Platform::Kick, "xqc".into()),
+            (Platform::Kick, "x_7".into()),
             (Platform::Twitch, "poke".into()),
         ];
         a.channels[0].send = Default::default();
@@ -1858,7 +1858,7 @@ mod send_tests {
         chip(&mut a, 3);
         enter(&mut a, "both twitches", 1);
         let to: Vec<_> = trx.try_iter().map(|t| t.0).collect();
-        assert_eq!(to, ["xqc", "poke"], "each twitch channel gets its copy");
+        assert_eq!(to, ["x_7", "poke"], "each twitch channel gets its copy");
         assert!(chats(&rx).is_empty(), "kick was not asked");
     }
 
@@ -1866,7 +1866,7 @@ mod send_tests {
     fn a_refusal_on_a_second_channel_is_said_for_that_channel_alone() {
         let (mut a, _rx, _trx, ntx) = merged();
         a.channels[0].extra = vec![
-            (Platform::Kick, "xqc".into()),
+            (Platform::Kick, "x_7".into()),
             (Platform::Twitch, "poke".into()),
         ];
         chip(&mut a, 3);
@@ -1893,7 +1893,7 @@ mod send_tests {
             "{said:?}"
         );
         assert!(
-            !said[0].contains("refused on twitch:xqc") && !said[0].contains("refused on kick"),
+            !said[0].contains("refused on twitch:x_7") && !said[0].contains("refused on kick"),
             "{said:?}"
         );
     }
@@ -1906,7 +1906,7 @@ mod send_tests {
         assert_eq!(goes_to(&a), before);
         assert!(a.status.is_none());
         // a reply goes only to the leg of the line it answers: flipping a chip changes nothing
-        let mut m = crate::sendmark::stand_in(Platform::Kick, "xqc", "bob", "yo", 1);
+        let mut m = crate::sendmark::stand_in(Platform::Kick, "x_7", "bob", "yo", 1);
         m.extra.send = None;
         m.id = Some("k-1".into());
         m.platform = Platform::Kick;
@@ -1931,7 +1931,7 @@ mod send_tests {
     fn an_untouched_tab_whose_kick_stream_is_the_live_one_sends_to_kick() {
         let (mut a, _rx, _t, _n) = merged();
         a.channels[0].send = Default::default();
-        a.streams.seed_live([(Platform::Kick, "xqc".to_string())]);
+        a.streams.seed_live([(Platform::Kick, "x_7".to_string())]);
         let live = |p: Platform, n: &str| a.streams.is_live(p, n);
         let ch = &a.channels[0];
         let to: Vec<_> = ch.send_legs(&[], &live, None).iter().map(|l| l.0).collect();
@@ -1961,7 +1961,7 @@ mod send_tests {
     fn a_reply_goes_only_to_the_leg_of_the_line_it_answers() {
         let (mut a, rx, trx, _n) = merged();
         let mut m = a.channels[0].messages.back().cloned().unwrap_or_else(|| {
-            let mut m = crate::sendmark::stand_in(Platform::Kick, "xqc", "bob", "yo", 1);
+            let mut m = crate::sendmark::stand_in(Platform::Kick, "x_7", "bob", "yo", 1);
             m.extra.send = None;
             m
         });
@@ -1979,7 +1979,7 @@ mod send_tests {
 
     fn refuse_twitch(a: &mut App, ntx: &Sender<crate::twitch::Note>, why: &str) {
         ntx.send(crate::twitch::Note {
-            channel: Some("xqc".into()),
+            channel: Some("x_7".into()),
             text: why.into(),
             held: false,
             lock: None,
@@ -2000,7 +2000,7 @@ mod send_tests {
         let again: Vec<_> = trx.try_iter().collect();
         assert_eq!(
             (again.len(), again[0].0.as_str(), again[0].1.as_str()),
-            (1, "xqc", "to both")
+            (1, "x_7", "to both")
         );
         assert!(
             chats(&rx).is_empty(),
@@ -2158,7 +2158,7 @@ mod send_tests {
             start: Instant::now(),
             connected: true,
         };
-        let echo = r#"{"type":"irc:message","channel":"xqc","message":{"type":"privmsg","id":"e1","username":"me","content":"dellorChat hi"}}"#;
+        let echo = r#"{"type":"irc:message","channel":"x_7","message":{"type":"privmsg","id":"e1","username":"me","content":"dellorChat hi"}}"#;
         assert!(net::forward(heatsync_core::proto::parse(echo), &tx));
         crate::feed::drain_feed(&mut a);
         let row = a.channels[0]
@@ -2181,7 +2181,7 @@ mod send_tests {
         a.hs_tx
             .send(crate::hsauth::Note {
                 platform: Platform::Kick,
-                channel: "xqc".into(),
+                channel: "x_7".into(),
                 text: "link your account on kick first".into(),
                 sent: false,
                 is_send: true,
@@ -2224,7 +2224,7 @@ mod send_tests {
         // the account answers: a login or a relink brings the leg back, no restart
         let (ntx, nrx) = channel();
         a.names_rx = nrx;
-        ntx.send(vec![(Platform::Kick, "mellen".into())]).unwrap();
+        ntx.send(vec![(Platform::Kick, "me_own".into())]).unwrap();
         crate::feed::drain_hs(&mut a);
         enter(&mut a, "back", 1);
         assert_eq!(chats(&rx).len(), 1, "kick is sent again");
@@ -2238,7 +2238,7 @@ mod send_tests {
             a.hs_tx
                 .send(crate::hsauth::Note {
                     platform: Platform::Kick,
-                    channel: "xqc".into(),
+                    channel: "x_7".into(),
                     text: "slow mode: wait 30s".into(),
                     sent: false,
                     is_send: true,

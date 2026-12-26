@@ -245,7 +245,7 @@ mod tests {
 
     fn ctx() -> Ctx<'static> {
         Ctx {
-            channel: "xqc",
+            channel: "x_7",
             user: Some("me"),
         }
     }
@@ -295,7 +295,7 @@ mod tests {
         assert_eq!(e("say {1+}", "a  b c"), Ok("say a  b c".into()));
         assert_eq!(e("say {2+}", "a  b c"), Ok("say b c".into()));
         assert_eq!(e("{input}!", "hey you"), Ok("hey you!".into()));
-        assert_eq!(e("hi {user} in {channel}", ""), Ok("hi me in xqc".into()));
+        assert_eq!(e("hi {user} in {channel}", ""), Ok("hi me in x_7".into()));
     }
 
     #[test]

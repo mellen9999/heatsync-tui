@@ -1238,7 +1238,7 @@ mod tests {
     #[test]
     fn hits_keep_the_message_id_and_skip_empty_rows() {
         let v = json!({"hits": [
-            {"id": 1, "rule_id": 3, "platform": "kick", "channel": "xqc", "username": "u", "display_name": "U", "message_id": "m1", "snippet": "hey mellen", "matched_at": "2026-10-04T20:00:00.000Z"},
+            {"id": 1, "rule_id": 3, "platform": "kick", "channel": "x_7", "username": "u", "display_name": "U", "message_id": "m1", "snippet": "hey me_own", "matched_at": "2026-10-04T20:00:00.000Z"},
             {"id": 2, "platform": "twitch", "channel": "c"}
         ], "kept": 200});
         let h = hits(&v);

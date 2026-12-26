@@ -139,7 +139,7 @@ mod tests {
     #[test]
     fn the_accounts_rows_are_read_by_their_own_words() {
         let v = json!({"subscriptionEmotes": [
-            {"custom_name": "xqcL", "url": "https://static-cdn.jtvnw.net/emoticons/v2/77/default/dark/2.0",
+            {"custom_name": "xstL", "url": "https://static-cdn.jtvnw.net/emoticons/v2/77/default/dark/2.0",
              "width": 56, "height": 56, "source": "twitch", "source_id": "77"},
             {"custom_name": "noaddr", "source": "twitch", "source_id": "78"},
             {"custom_name": "http", "url": "http://x/y.png", "source": "twitch", "source_id": "1"},
@@ -147,7 +147,7 @@ mod tests {
         ]});
         let got = from_account(&v);
         let names: Vec<&str> = got.iter().map(|e| e.name.as_str()).collect();
-        assert_eq!(names, ["xqcL", "noaddr"]);
+        assert_eq!(names, ["xstL", "noaddr"]);
         assert!(got[1].url.ends_with("/78/default/dark/2.0"));
         assert!(from_account(&json!({})).is_empty());
         assert!(from_account(&json!({"subscriptionEmotes": "x"})).is_empty());

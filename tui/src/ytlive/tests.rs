@@ -7,13 +7,13 @@ fn t0() -> Instant {
 #[test]
 fn a_status_shows_once_and_again_only_when_it_changes() {
     let (mut y, now) = (YtLive::default(), t0());
-    assert!(y.note("@mellen", "", "not-live", now));
+    assert!(y.note("@me_own", "", "not-live", now));
     assert!(
-        !y.note("@Mellen", "", "not-live", now),
+        !y.note("@Me_own", "", "not-live", now),
         "same status, any case"
     );
-    assert!(y.note("@mellen", "vid12345678", "connected", now));
-    assert!(y.note("@mellen", "", "ended", now));
+    assert!(y.note("@me_own", "vid12345678", "connected", now));
+    assert!(y.note("@me_own", "", "ended", now));
 }
 
 #[test]
@@ -28,12 +28,12 @@ fn a_video_id_tab_is_its_own_video_and_is_never_tracked() {
 #[test]
 fn a_handle_knows_its_video_only_while_connected() {
     let (mut y, now) = (YtLive::default(), t0());
-    assert_eq!(y.video("@mellen"), None);
-    y.note("@mellen", "vid12345678", "connected", now);
-    assert_eq!(y.video("@MELLEN"), Some("vid12345678"));
-    y.note("@mellen", "vid12345678", "ended", now);
+    assert_eq!(y.video("@me_own"), None);
+    y.note("@me_own", "vid12345678", "connected", now);
+    assert_eq!(y.video("@ME_OWN"), Some("vid12345678"));
+    y.note("@me_own", "vid12345678", "ended", now);
     assert_eq!(
-        y.video("@mellen"),
+        y.video("@me_own"),
         None,
         "an ended stream is nobody to send to"
     );
@@ -42,9 +42,9 @@ fn a_handle_knows_its_video_only_while_connected() {
 #[test]
 fn leaving_names_the_video_to_stop_and_forgets_the_tab() {
     let (mut y, now) = (YtLive::default(), t0());
-    y.note("@mellen", "vid12345678", "connected", now);
-    assert_eq!(y.leave("@mellen").as_deref(), Some("vid12345678"));
-    assert_eq!(y.leave("@mellen"), None);
+    y.note("@me_own", "vid12345678", "connected", now);
+    assert_eq!(y.leave("@me_own").as_deref(), Some("vid12345678"));
+    assert_eq!(y.leave("@me_own"), None);
     y.note("@off", "", "not-live", now);
     assert_eq!(y.leave("@off"), None, "nothing was streaming to stop");
 }
@@ -115,12 +115,12 @@ fn a_waiting_room_is_a_chat_the_tab_is_in_and_is_not_asked_again() {
     let (mut y, now) = (YtLive::default(), t0());
     // youtube's scheduled broadcast: chat open, not started. a send names its video, and the tab is
     // not "waiting for a stream": connected comes by itself when the show starts
-    assert!(y.note("@mellen", "vid12345678", "upcoming", now));
-    assert_eq!(y.video("@mellen"), Some("vid12345678"));
-    assert_eq!(y.due(&["@mellen"], now + SLOW * 2), None);
+    assert!(y.note("@me_own", "vid12345678", "upcoming", now));
+    assert_eq!(y.video("@me_own"), Some("vid12345678"));
+    assert_eq!(y.due(&["@me_own"], now + SLOW * 2), None);
     assert!(
-        y.note("@mellen", "vid12345678", "connected", now),
+        y.note("@me_own", "vid12345678", "connected", now),
         "the start is a change"
     );
-    assert_eq!(y.video("@mellen"), Some("vid12345678"));
+    assert_eq!(y.video("@me_own"), Some("vid12345678"));
 }

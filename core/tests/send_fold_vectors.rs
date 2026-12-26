@@ -87,10 +87,10 @@ impl Run<'_> {
     fn login(&self, leg: &str, by: &str) -> String {
         match (by, self.plain, leg) {
             ("stranger", _, _) => "viewer".into(),
-            (_, true, _) => "mellen".into(),
-            (_, _, "twitch") => "mellen".into(),
-            (_, _, "kick") => "mellen2".into(),
-            _ => "mellen3".into(),
+            (_, true, _) => "me_own".into(),
+            (_, _, "twitch") => "me_own".into(),
+            (_, _, "kick") => "me_own2".into(),
+            _ => "me_own3".into(),
         }
     }
 
@@ -333,7 +333,7 @@ impl Run<'_> {
         let u = u.trim_start_matches('@');
         if u == "viewer" {
             "stranger".into()
-        } else if ["mellen", "mellen2", "mellen3"].contains(&u) {
+        } else if ["me_own", "me_own2", "me_own3"].contains(&u) {
             "me".into()
         } else {
             format!("?{u}")

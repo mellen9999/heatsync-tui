@@ -82,7 +82,7 @@ fn part(app: &App, platform: Platform, channel: String) {
 }
 
 /// what typed or pasted text names in a slot of platform `p`: a name, `#name`, `kick:name`, or that
-/// platform's channel address. `None` = no channel of `p` (another platform's address, `xqc!`).
+/// platform's channel address. `None` = no channel of `p` (another platform's address, `x_7!`).
 fn slot_name(p: Platform, raw: &str) -> Option<String> {
     if p == Platform::Youtube {
         return Some(yt_name(raw)).filter(|n| !n.is_empty());

@@ -525,68 +525,68 @@ mod tests {
 
     #[test]
     fn a_failed_refresh_keeps_the_last_good_set_and_says_stale_once() {
-        let (mut st, t0) = seeded("xqc", &set(&[("Old", "1")]));
-        let a = st.apply(k("xqc"), Outcome::Failed, t0).unwrap();
+        let (mut st, t0) = seeded("x_7", &set(&[("Old", "1")]));
+        let a = st.apply(k("x_7"), Outcome::Failed, t0).unwrap();
         assert!(a.failed && a.say_stale && !a.changed);
-        assert!(st.set(&k("xqc")).unwrap().get("Old").is_some());
+        assert!(st.set(&k("x_7")).unwrap().get("Old").is_some());
         // the retry fails too: no second notice
-        let b = st.apply(k("xqc"), Outcome::Failed, t0).unwrap();
+        let b = st.apply(k("x_7"), Outcome::Failed, t0).unwrap();
         assert!(b.failed && !b.say_stale);
-        assert!(st.set(&k("xqc")).unwrap().get("Old").is_some());
+        assert!(st.set(&k("x_7")).unwrap().get("Old").is_some());
         // an empty answer is as bad as none
         let c = st
-            .apply(k("xqc"), Outcome::Changed(EmoteSet::new(), None), t0)
+            .apply(k("x_7"), Outcome::Changed(EmoteSet::new(), None), t0)
             .unwrap();
         assert!(c.failed && !c.changed);
-        assert!(st.set(&k("xqc")).unwrap().get("Old").is_some());
+        assert!(st.set(&k("x_7")).unwrap().get("Old").is_some());
         // a good answer clears the outage; the next failure speaks again
-        st.apply(k("xqc"), Outcome::NotModified, t0).unwrap();
-        assert!(st.apply(k("xqc"), Outcome::Failed, t0).unwrap().say_stale);
+        st.apply(k("x_7"), Outcome::NotModified, t0).unwrap();
+        assert!(st.apply(k("x_7"), Outcome::Failed, t0).unwrap().say_stale);
     }
 
     #[test]
     fn a_partial_answer_is_used_retried_soon_and_says_so_once() {
-        let (mut st, t0) = seeded("xqc", &set(&[("Old", "1")]));
+        let (mut st, t0) = seeded("x_7", &set(&[("Old", "1")]));
         let kept = vec![("7tv".to_string(), "2026-11-22T10:00:00Z".to_string())];
         let a = st
             .apply(
-                k("xqc"),
+                k("x_7"),
                 Outcome::Partial(set(&[("Old", "1"), ("New", "2")]), kept.clone()),
                 t0,
             )
             .unwrap();
         assert!(a.changed && !a.failed && a.say_stale && a.stale == kept);
-        assert!(st.set(&k("xqc")).unwrap().get("New").is_some());
+        assert!(st.set(&k("x_7")).unwrap().get("New").is_some());
         // due again within the retry, not a full period
-        assert_eq!(st.wanted(&[k("xqc")], t0 + RETRY * 2).len(), 1);
+        assert_eq!(st.wanted(&[k("x_7")], t0 + RETRY * 2).len(), 1);
         // the next partial answer does not say it again
         let b = st
-            .apply(k("xqc"), Outcome::Partial(set(&[("Old", "1")]), kept), t0)
+            .apply(k("x_7"), Outcome::Partial(set(&[("Old", "1")]), kept), t0)
             .unwrap();
         assert!(!b.say_stale && b.stale.is_empty());
         // a good answer ends the outage
-        st.apply(k("xqc"), Outcome::NotModified, t0).unwrap();
+        st.apply(k("x_7"), Outcome::NotModified, t0).unwrap();
         let c = st
-            .apply(k("xqc"), Outcome::Partial(set(&[("Old", "1")]), vec![]), t0)
+            .apply(k("x_7"), Outcome::Partial(set(&[("Old", "1")]), vec![]), t0)
             .unwrap();
         assert!(c.say_stale);
     }
 
     #[test]
     fn a_renamed_emote_stops_drawing_under_its_old_name() {
-        let (mut st, t0) = seeded("xqc", &set(&[("OldName", "1"), ("Keep", "2")]));
+        let (mut st, t0) = seeded("x_7", &set(&[("OldName", "1"), ("Keep", "2")]));
         let globals = EmoteSet::new();
-        assert!(rebuild(&[k("xqc")], &st, &globals).get("OldName").is_some());
+        assert!(rebuild(&[k("x_7")], &st, &globals).get("OldName").is_some());
         let fresh = set(&[("NewName", "1"), ("Keep", "2")]);
         let a = st
             .apply(
-                k("xqc"),
+                k("x_7"),
                 Outcome::Changed(fresh, Some("W/\"v2\"".into())),
                 t0,
             )
             .unwrap();
         assert!(a.changed);
-        let after = rebuild(&[k("xqc")], &st, &globals);
+        let after = rebuild(&[k("x_7")], &st, &globals);
         assert!(after.get("OldName").is_none());
         assert_eq!(after.get("NewName").unwrap().id, "1");
         assert!(after.get("Keep").is_some());
@@ -594,79 +594,79 @@ mod tests {
 
     #[test]
     fn the_validator_is_sent_back_and_not_modified_changes_nothing() {
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
-        st.force(&[k("xqc")], t0);
-        let w = st.wanted(&[k("xqc")], t0);
-        assert_eq!(w, vec![(k("xqc"), None)]);
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
+        st.force(&[k("x_7")], t0);
+        let w = st.wanted(&[k("x_7")], t0);
+        assert_eq!(w, vec![(k("x_7"), None)]);
         st.apply(
-            k("xqc"),
+            k("x_7"),
             Outcome::Changed(set(&[("A", "1")]), Some("W/\"x\"".into())),
             t0,
         );
-        st.force(&[k("xqc")], t0);
+        st.force(&[k("x_7")], t0);
         assert_eq!(
-            st.wanted(&[k("xqc")], t0),
-            vec![(k("xqc"), Some("W/\"x\"".into()))]
+            st.wanted(&[k("x_7")], t0),
+            vec![(k("x_7"), Some("W/\"x\"".into()))]
         );
-        let a = st.apply(k("xqc"), Outcome::NotModified, t0).unwrap();
+        let a = st.apply(k("x_7"), Outcome::NotModified, t0).unwrap();
         assert!(!a.changed && !a.failed && !a.say_stale);
-        assert!(st.set(&k("xqc")).unwrap().get("A").is_some());
+        assert!(st.set(&k("x_7")).unwrap().get("A").is_some());
     }
 
     #[test]
     fn nothing_is_fetched_or_kept_while_no_room_is_open() {
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
         st.force_all(t0, false);
         // the tab closed: no request, and the entry is gone
         assert!(st.wanted(&[], t0 + PERIOD * 2).is_empty());
-        assert!(st.set(&k("xqc")).is_none());
+        assert!(st.set(&k("x_7")).is_none());
         // a late answer for a closed room is dropped
         assert!(st
-            .apply(k("xqc"), Outcome::Changed(set(&[("B", "2")]), None), t0)
+            .apply(k("x_7"), Outcome::Changed(set(&[("B", "2")]), None), t0)
             .is_none());
     }
 
     #[test]
     fn a_room_is_not_fetched_before_its_period_and_never_twice_at_once() {
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
         assert!(st
-            .wanted(&[k("xqc")], t0 + Duration::from_secs(10))
+            .wanted(&[k("x_7")], t0 + Duration::from_secs(10))
             .is_empty());
         let later = t0 + PERIOD + JITTER + Duration::from_secs(1);
-        assert_eq!(st.wanted(&[k("xqc")], later).len(), 1);
+        assert_eq!(st.wanted(&[k("x_7")], later).len(), 1);
         // in flight: asking again fetches nothing
-        assert!(st.wanted(&[k("xqc")], later).is_empty());
+        assert!(st.wanted(&[k("x_7")], later).is_empty());
     }
 
     #[test]
     fn soon_pulls_a_room_in_and_never_pushes_one_back() {
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
         let t0 = t0 + Duration::from_secs(20); // past the cooldown
         assert!(st
-            .wanted(&[k("xqc")], t0 + Duration::from_secs(5))
+            .wanted(&[k("x_7")], t0 + Duration::from_secs(5))
             .is_empty());
         assert_eq!(
-            st.soon(&[k("xqc"), k("nowhere")], t0, Duration::from_secs(2)),
+            st.soon(&[k("x_7"), k("nowhere")], t0, Duration::from_secs(2)),
             1
         );
         assert!(
-            st.wanted(&[k("xqc")], t0 + Duration::from_secs(1))
+            st.wanted(&[k("x_7")], t0 + Duration::from_secs(1))
                 .is_empty(),
             "settling"
         );
         // changes that keep coming do not push the read out
         st.soon(
-            &[k("xqc")],
+            &[k("x_7")],
             t0 + Duration::from_secs(1),
             Duration::from_secs(2),
         );
-        assert_eq!(st.wanted(&[k("xqc")], t0 + Duration::from_secs(3)).len(), 1);
+        assert_eq!(st.wanted(&[k("x_7")], t0 + Duration::from_secs(3)).len(), 1);
         // a room already due sooner keeps its time
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
         let t0 = t0 + Duration::from_secs(20); // past the cooldown
-        st.force(&[k("xqc")], t0);
-        st.soon(&[k("xqc")], t0, Duration::from_secs(60));
-        assert_eq!(st.wanted(&[k("xqc")], t0).len(), 1);
+        st.force(&[k("x_7")], t0);
+        st.soon(&[k("x_7")], t0, Duration::from_secs(60));
+        assert_eq!(st.wanted(&[k("x_7")], t0).len(), 1);
     }
 
     #[test]
@@ -674,14 +674,14 @@ mod tests {
         let mut st = State::new();
         let t0 = Instant::now();
         let at = |s: u64| t0 + Duration::from_secs(s);
-        st.register(&[k("xqc")], t0);
+        st.register(&[k("x_7")], t0);
         let mut reads = 0;
         for s in 0..=40u64 {
             // a frame every second for the first 4 seconds
             if s < 5 {
-                st.soon(&[k("xqc")], at(s), Duration::from_secs(2));
+                st.soon(&[k("x_7")], at(s), Duration::from_secs(2));
             }
-            for (key, _) in st.wanted(&[k("xqc")], at(s)) {
+            for (key, _) in st.wanted(&[k("x_7")], at(s)) {
                 reads += 1;
                 st.apply(key, Outcome::Changed(set(&[("A", "1")]), None), at(s));
             }
@@ -704,18 +704,18 @@ mod tests {
 
     #[test]
     fn a_reconnect_refreshes_everything_open_once_spread_out() {
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
         // first connect, and a connect that never followed a drop: nothing
         let t1 = t0 + FLAP_GAP * 2;
         assert!(!st.socket(true, t1));
-        assert!(st.wanted(&[k("xqc")], t1).is_empty());
+        assert!(st.wanted(&[k("x_7")], t1).is_empty());
         st.socket(false, t1);
         assert!(st.socket(true, t1), "back after a drop is a reconnect");
-        assert!(st.wanted(&[k("xqc")], t1 + RECONNECT_SPREAD).len() == 1);
+        assert!(st.wanted(&[k("x_7")], t1 + RECONNECT_SPREAD).len() == 1);
         // a second up without a drop in between does it again? no
-        st.apply(k("xqc"), Outcome::NotModified, t1);
+        st.apply(k("x_7"), Outcome::NotModified, t1);
         assert!(!st.socket(true, t1));
-        assert!(st.wanted(&[k("xqc")], t1 + RECONNECT_SPREAD).is_empty());
+        assert!(st.wanted(&[k("x_7")], t1 + RECONNECT_SPREAD).is_empty());
     }
 
     #[test]
@@ -750,13 +750,13 @@ mod tests {
 
     #[test]
     fn a_socket_that_flaps_does_not_refetch_a_room_read_a_moment_ago() {
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
         for _ in 0..3 {
             st.socket(false, t0);
             st.socket(true, t0 + Duration::from_secs(5));
         }
         assert!(st
-            .wanted(&[k("xqc")], t0 + Duration::from_secs(5) + RECONNECT_SPREAD)
+            .wanted(&[k("x_7")], t0 + Duration::from_secs(5) + RECONNECT_SPREAD)
             .is_empty());
     }
 
@@ -854,9 +854,9 @@ mod tests {
 
     #[test]
     fn a_spawned_fetch_lands_through_drain_with_no_network() {
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
-        st.force(&[k("xqc")], t0);
-        let w = st.wanted(&[k("xqc")], t0);
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
+        st.force(&[k("x_7")], t0);
+        let w = st.wanted(&[k("x_7")], t0);
         let (key, etag) = w.into_iter().next().unwrap();
         st.spawn(key, etag, |_, _| Outcome::Changed(set(&[("B", "2")]), None));
         let mut got = Vec::new();
@@ -869,18 +869,18 @@ mod tests {
         }
         assert_eq!(got.len(), 1);
         assert!(got[0].changed && got[0].manual);
-        assert!(st.set(&k("xqc")).unwrap().get("B").is_some());
+        assert!(st.set(&k("x_7")).unwrap().get("B").is_some());
     }
 
     #[test]
     fn a_fetch_that_panics_is_a_failed_one_and_the_room_is_asked_again() {
-        let (mut st, t0) = seeded("xqc", &set(&[("A", "1")]));
-        st.force(&[k("xqc")], t0);
-        let (key, etag) = st.wanted(&[k("xqc")], t0).into_iter().next().unwrap();
+        let (mut st, t0) = seeded("x_7", &set(&[("A", "1")]));
+        st.force(&[k("x_7")], t0);
+        let (key, etag) = st.wanted(&[k("x_7")], t0).into_iter().next().unwrap();
         st.spawn(key, etag, |_, _| panic!("a fetch blew up"));
         for _ in 0..200 {
             st.drain(t0);
-            if st.wanted(&[k("xqc")], t0 + Duration::from_secs(3600)).len() == 1 {
+            if st.wanted(&[k("x_7")], t0 + Duration::from_secs(3600)).len() == 1 {
                 return;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -899,6 +899,6 @@ mod tests {
 
     #[test]
     fn keys_ignore_case() {
-        assert_eq!(key(Platform::Twitch, "XQC"), key(Platform::Twitch, "xqc"));
+        assert_eq!(key(Platform::Twitch, "X_7"), key(Platform::Twitch, "x_7"));
     }
 }

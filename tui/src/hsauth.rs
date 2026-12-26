@@ -2406,7 +2406,7 @@ mod tests {
         assert!(c
             .send_told(
                 Platform::Youtube,
-                "@mellen",
+                "@me_own",
                 "hi",
                 None,
                 "",
@@ -2432,7 +2432,7 @@ mod tests {
             seen[0].3,
             Some(json!({"text":"hi","videoId":"dQw4w9WgXcQ","send_id":"tui-1"}))
         );
-        assert_eq!(seen[1].3, Some(json!({"text":"hi","channel":"@mellen"})));
+        assert_eq!(seen[1].3, Some(json!({"text":"hi","channel":"@me_own"})));
         // youtube has no reply: the parent is never sent (the server's body is strict)
         assert_eq!(seen[2].3, Some(json!({"text":"hi","channel":uc})));
     }

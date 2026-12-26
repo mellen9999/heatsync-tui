@@ -161,14 +161,14 @@ fn a_youtube_line_carries_its_send_tag_and_time() {
 #[test]
 fn an_archive_rows_twitch_emotes_are_made_again_from_their_ids() {
     let v = json!({"twitch": {
-        "kounarHit": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_68f5/default/dark/2.0",
-        "xqcL": "https://static-cdn.jtvnw.net/emoticons/v2/1035663/default/dark/2.0",
+        "kdemoxHit": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_68f5/default/dark/2.0",
+        "xstL": "https://static-cdn.jtvnw.net/emoticons/v2/1035663/default/dark/2.0",
         "Evil": "https://evil.example/emoticons/v2/1/default/dark/2.0",
         "Sneaky": "https://static-cdn.jtvnw.net/emoticons/v2/1?x=/default/dark/2.0",
         "two words": "https://static-cdn.jtvnw.net/emoticons/v2/2/default/dark/2.0"}});
     let refs = archive_refs(Some(&v));
     let names: Vec<&str> = refs.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["kounarHit", "xqcL"]);
+    assert_eq!(names, ["kdemoxHit", "xstL"]);
     assert_eq!(
         refs[1].url,
         "https://static-cdn.jtvnw.net/emoticons/v2/1035663/default/dark/2.0"
@@ -229,7 +229,7 @@ fn a_youtube_line_carries_its_emoji_pictures_and_its_heatsync_emotes() {
 
 #[test]
 fn parses_twitch_message() {
-    let raw = r##"{"type":"irc:message","channel":"xqc","message":{
+    let raw = r##"{"type":"irc:message","channel":"x_7","message":{
         "username":"chat_user","displayName":"ChatUser","content":"hello GAMBA",
         "color":"#ff8700","id":"abc"}}"##;
     let ev = parse(raw);
@@ -237,7 +237,7 @@ fn parses_twitch_message() {
         ev,
         Event::Chat(ChatLine {
             platform: Platform::Twitch,
-            channel: "xqc".into(),
+            channel: "x_7".into(),
             id: Some("abc".into()),
             user: "ChatUser".into(),
             color: Some("#ff8700".into()),
@@ -483,16 +483,16 @@ fn special(raw: &str) -> SpecialLine {
 #[test]
 fn mention_rule_match_becomes_a_mentions_line() {
     let s = special(
-        r##"{"type":"mention:rule-match","ruleId":7,"pattern":"mellen","channel":"xqc",
-        "platform":"kick","username":"bob","snippet":"hey mellen look","url":"https://heatsync.org/x"}"##,
+        r##"{"type":"mention:rule-match","ruleId":7,"pattern":"me_own","channel":"x_7",
+        "platform":"kick","username":"bob","snippet":"hey me_own look","url":"https://heatsync.org/x"}"##,
     );
     assert_eq!(s.tab, TabKind::Mentions);
     assert_eq!(s.line.platform, Platform::Kick);
     assert_eq!(s.line.user, "bob");
-    assert_eq!(s.line.content, "hey mellen look");
+    assert_eq!(s.line.content, "hey me_own look");
     assert_eq!(
         s.tags,
-        vec![Tag::platform(), Tag::new("[xqc]", TagKind::Origin)]
+        vec![Tag::platform(), Tag::new("[x_7]", TagKind::Origin)]
     );
     assert!(matches!(
         parse(r#"{"type":"mention:rule-match"}"#),
@@ -619,12 +619,12 @@ fn feed_edits_carry_id_text_and_refs() {
 #[test]
 fn a_streamers_emote_change_names_the_account_and_a_nameless_one_is_ignored() {
     let keys: Vec<String> = (0..40).map(|i| format!("kick:k{i}")).collect();
-    let f = json!({"type": "emote:added", "username": "XQC", "senderKeys": keys});
+    let f = json!({"type": "emote:added", "username": "X_7", "senderKeys": keys});
     match parse(&f.to_string()) {
         Event::EmoteChanged { keys, username } => {
             assert_eq!(
                 (keys.len(), keys[0].as_str(), username.as_str()),
-                (30, "kick:k0", "xqc")
+                (30, "kick:k0", "x_7")
             );
         }
         e => panic!("{e:?}"),
@@ -704,7 +704,7 @@ fn your_own_emote_changes_are_told_from_a_streamers_by_having_no_account_name() 
     }
     // a streamer's change carries their name: the room refresh, not ours
     assert!(matches!(
-        parse(r#"{"type":"emote:added","username":"xqc","slot":3,"senderKeys":["twitch:7"]}"#),
+        parse(r#"{"type":"emote:added","username":"x_7","slot":3,"senderKeys":["twitch:7"]}"#),
         Event::EmoteChanged { .. }
     ));
     // nothing that says whose it is, or what: nothing
@@ -914,7 +914,7 @@ fn parses_kick_message_and_sanitizes() {
     // control chars arrive JSON-escaped (backslash-u) — valid JSON, then
     // stripped by sanitize: \u001b => ESC, \u0007 => BEL.
     let raw = "{\"type\":\"kick-chat-message\",\"data\":{\
-        \"channel\":\"trainwreckstv\",\"username\":\"u\",\"displayName\":\"U\",\
+        \"channel\":\"t_demo_room_1\",\"username\":\"u\",\"displayName\":\"U\",\
         \"content\":\"hi\\u001b]0;evil\\u0007\",\"color\":\"#53fc18\"}}";
     let ev = parse(raw);
     match ev {
@@ -1014,17 +1014,17 @@ fn feed_frames_are_correct() {
 #[test]
 fn join_frames_are_correct() {
     assert_eq!(
-        join(Platform::Twitch, "xqc"),
+        join(Platform::Twitch, "x_7"),
         [
-            r#"{"channel":"xqc","platform":"twitch","type":"channel:join"}"#,
-            r#"{"channel":"xqc","type":"irc:join"}"#,
+            r#"{"channel":"x_7","platform":"twitch","type":"channel:join"}"#,
+            r#"{"channel":"x_7","type":"irc:join"}"#,
         ]
     );
     assert_eq!(
-        part(Platform::Twitch, "xqc"),
+        part(Platform::Twitch, "x_7"),
         [
-            r#"{"channel":"xqc","platform":"twitch","type":"channel:leave"}"#,
-            r#"{"channel":"xqc","type":"irc:part"}"#,
+            r#"{"channel":"x_7","platform":"twitch","type":"channel:leave"}"#,
+            r#"{"channel":"x_7","type":"irc:part"}"#,
         ]
     );
     assert_eq!(join(Platform::Kick, "x").len(), 1);
@@ -1089,7 +1089,7 @@ fn youtube_batch_parses_chat_superchat_and_membership() {
 
 #[test]
 fn usernotice_resub_strips_actor_from_headline_and_keeps_message() {
-    let raw = r##"{"type":"irc:message","channel":"xqc","message":{
+    let raw = r##"{"type":"irc:message","channel":"x_7","message":{
         "type":"usernotice","subType":"resub","username":"realck3","displayName":"RealCK3",
         "content":"what the heck",
         "systemMessage":"RealCK3 subscribed at Tier 1. They've subscribed for 44 months!",
@@ -1273,7 +1273,7 @@ fn clearmsg_targets_one_message_by_id() {
 #[test]
 fn kick_removals_read_like_twitchs() {
     let (l, d) = del(
-        r#"{"type":"kick-moderation","platform":"kick","channel":"xqc",
+        r#"{"type":"kick-moderation","platform":"kick","channel":"x_7",
         "action":"timeout","username":"Troll","durationSec":600,"timestamp":1}"#,
     );
     let l = l.unwrap();
@@ -1281,7 +1281,7 @@ fn kick_removals_read_like_twitchs() {
     assert_eq!(l.note.unwrap().what, "timed out 10m");
     // the moderator, when kick names one, is in the row and not in the struck tag
     let (by, bd) = del(
-        r#"{"type":"kick-moderation","channel":"xqc","action":"timeout","username":"Troll",
+        r#"{"type":"kick-moderation","channel":"x_7","action":"timeout","username":"Troll",
         "durationSec":600,"moderator":"Modguy"}"#,
     );
     let by = by.unwrap();
@@ -1290,20 +1290,20 @@ fn kick_removals_read_like_twitchs() {
     let run = by.extra.run.as_deref().unwrap();
     assert_eq!(run.lines(), ["Troll timed out 10m by Modguy".into()]);
     let (ban, _) = del(
-        r#"{"type":"kick-moderation","channel":"xqc","action":"ban","username":"troll",
+        r#"{"type":"kick-moderation","channel":"x_7","action":"ban","username":"troll",
         "moderator":"Modguy"}"#,
     );
     assert_eq!(ban.unwrap().note.unwrap().what, "banned by Modguy");
-    assert_eq!((d.platform, d.channel.as_str()), (Platform::Kick, "xqc"));
+    assert_eq!((d.platform, d.channel.as_str()), (Platform::Kick, "x_7"));
     assert_eq!(d.target, Target::User("Troll".into()));
 
     let (_, d) = del(
-        r#"{"type":"kick-moderation","channel":"xqc","action":"ban","username":"troll","durationSec":0}"#,
+        r#"{"type":"kick-moderation","channel":"x_7","action":"ban","username":"troll","durationSec":0}"#,
     );
     assert_eq!(d.label, "banned");
 
     let (l, d) =
-        del(r#"{"type":"kick-moderation","channel":"xqc","action":"delete","messageId":"k-1"}"#);
+        del(r#"{"type":"kick-moderation","channel":"x_7","action":"delete","messageId":"k-1"}"#);
     assert!(l.is_none(), "a single delete adds no mod-log line");
     assert_eq!(
         (d.platform, d.target),
@@ -1312,9 +1312,9 @@ fn kick_removals_read_like_twitchs() {
 
     // a kick removal names someone or a line: never the whole chat
     for raw in [
-        r#"{"type":"kick-moderation","channel":"xqc","action":"ban"}"#,
-        r#"{"type":"kick-moderation","channel":"xqc","action":"delete"}"#,
-        r#"{"type":"kick-moderation","channel":"xqc","action":"unban"}"#,
+        r#"{"type":"kick-moderation","channel":"x_7","action":"ban"}"#,
+        r#"{"type":"kick-moderation","channel":"x_7","action":"delete"}"#,
+        r#"{"type":"kick-moderation","channel":"x_7","action":"unban"}"#,
     ] {
         assert!(matches!(parse(raw), Event::Ignore), "{raw}");
     }
@@ -1324,7 +1324,7 @@ fn kick_removals_read_like_twitchs() {
 fn a_removal_older_than_two_minutes_is_a_replay_and_one_with_no_time_is_not() {
     let row = |extra: &str| {
         let raw = format!(
-            r#"{{"type":"kick-moderation","channel":"xqc","action":"timeout","username":"Troll","durationSec":600{extra}}}"#
+            r#"{{"type":"kick-moderation","channel":"x_7","action":"timeout","username":"Troll","durationSec":600{extra}}}"#
         );
         del(&raw).0.unwrap()
     };
@@ -1501,12 +1501,12 @@ fn privmsg_bits_become_a_cheer_note() {
 
 #[test]
 fn stream_frames_route_by_platform_and_channel() {
-    let online = r##"{"type":"stream:online","platform":"kick","channel":"xqc",
+    let online = r##"{"type":"stream:online","platform":"kick","channel":"x_7",
         "game":"Just Chatting","title":"BIG DAY"}"##;
     match parse(online) {
         Event::Chat(l) => {
             assert_eq!(l.platform, Platform::Kick);
-            assert_eq!(l.channel, "xqc");
+            assert_eq!(l.channel, "x_7");
             let n = l.note.unwrap();
             assert_eq!(n.kind, NoteKind::Live);
             assert_eq!(n.what, "went live — Just Chatting");
@@ -1622,7 +1622,7 @@ fn online_without_game_and_first_game_update() {
 
 #[test]
 fn follow_events_carry_flag_and_color() {
-    let raw = r##"{"type":"follow:stream:online","platform":"twitch","channel":"cyr",
+    let raw = r##"{"type":"follow:stream:online","platform":"twitch","channel":"c_7",
         "game":"Chess","title":"t","color":"#ff0000"}"##;
     match parse(raw) {
         Event::Chat(l) => {
@@ -1634,7 +1634,7 @@ fn follow_events_carry_flag_and_color() {
         }
         _ => panic!(),
     }
-    match parse(r#"{"type":"follow:stream:offline","platform":"kick","channel":"cyr"}"#) {
+    match parse(r#"{"type":"follow:stream:offline","platform":"kick","channel":"c_7"}"#) {
         Event::Chat(l) => {
             assert_eq!(l.platform, Platform::Kick);
             assert!(l.stream.unwrap().follow);
@@ -1697,11 +1697,11 @@ fn stream_rows_name_the_streamer_with_colour_and_a_safe_id() {
         e => panic!("{e:?}"),
     };
     let l = line(
-        r##"{"type":"stream:online","platform":"twitch","channel":"Cyr","game":"Doom","color":"#ff00aa","userId":"12345"}"##,
+        r##"{"type":"stream:online","platform":"twitch","channel":"C_7","game":"Doom","color":"#ff00aa","userId":"12345"}"##,
     );
     assert_eq!(
         (l.user.as_str(), l.color.as_deref()),
-        ("cyr", Some("#ff00aa"))
+        ("c_7", Some("#ff00aa"))
     );
     assert_eq!(l.uid.as_deref(), Some("12345"));
     let l =
@@ -1738,10 +1738,10 @@ fn stream_rows_name_the_streamer_with_colour_and_a_safe_id() {
 #[test]
 fn follow_colors_keep_only_valid_hex_lowercased() {
     let raw =
-        r##"{"type":"follow:colors","colors":{"Cyr":"#ff00aa","bad":"red","short":"#fff","n":5}}"##;
+        r##"{"type":"follow:colors","colors":{"C_7":"#ff00aa","bad":"red","short":"#fff","n":5}}"##;
     assert_eq!(
         parse(raw),
-        Event::FollowColors(vec![("cyr".into(), "#ff00aa".into())])
+        Event::FollowColors(vec![("c_7".into(), "#ff00aa".into())])
     );
 }
 
@@ -1763,15 +1763,15 @@ fn follow_history_and_colors_garbage_is_ignored() {
 #[test]
 fn follow_snapshot_lists_live_channels() {
     let raw = r#"{"type":"follow:live:snapshot","streams":[
-        {"username":"Cyr","platform":"twitch","viewerCount":5},
-        {"username":"xqc","platform":"KICK"},
+        {"username":"C_7","platform":"twitch","viewerCount":5},
+        {"username":"x_7","platform":"KICK"},
         {"username":"","platform":"twitch"},
         {"username":"y","platform":"mars"}]}"#;
     assert_eq!(
         parse(raw),
         Event::FollowLive(vec![
-            (Platform::Twitch, "cyr".into()),
-            (Platform::Kick, "xqc".into())
+            (Platform::Twitch, "c_7".into()),
+            (Platform::Kick, "x_7".into())
         ])
     );
 }
@@ -1977,7 +1977,7 @@ fn twitch_eventsub_subs_are_dropped_as_usernotice_dupes() {
 #[test]
 fn kick_sub_events_use_system_text_with_fallbacks() {
     // live-captured shape: message is kick's own system sentence.
-    let renewal = r##"{"type":"kick-sub-event","channel":"xqc","eventType":"renewal",
+    let renewal = r##"{"type":"kick-sub-event","channel":"x_7","eventType":"renewal",
         "username":"slowlux","months":39,"message":"slowlux resubscribed for 39 months!"}"##;
     match parse(renewal) {
         Event::Chat(l) => {
@@ -2029,7 +2029,7 @@ fn kick_sub_events_use_system_text_with_fallbacks() {
 #[test]
 fn youtube_status_maps_to_connected_and_ended() {
     let conn = r##"{"type":"youtube:status","videoId":"vid123abc","status":"connected",
-        "channelName":"Northernlion","title":"the best stream"}"##;
+        "channelName":"N_streamer_1","title":"the best stream"}"##;
     match parse(conn) {
         Event::YtStatus {
             line: Some(l),
@@ -2045,13 +2045,13 @@ fn youtube_status_maps_to_connected_and_ended() {
             );
             assert_eq!(
                 (owner.as_str(), title.as_str()),
-                ("Northernlion", "the best stream")
+                ("N_streamer_1", "the best stream")
             );
             assert_eq!(l.platform, Platform::Youtube);
             assert_eq!(l.channel, "vid123abc");
             let n = l.note.unwrap();
             assert_eq!(n.kind, NoteKind::Notice);
-            assert_eq!(n.what, "connected — Northernlion");
+            assert_eq!(n.what, "connected — N_streamer_1");
             assert_eq!(l.content, "the best stream");
         }
         _ => panic!(),
@@ -2070,32 +2070,32 @@ fn youtube_status_maps_to_connected_and_ended() {
 #[test]
 fn a_handles_frames_come_back_under_its_key_not_its_video() {
     // the tab is a handle (any case); the server names back what it was subscribed with
-    let chat = r#"{"type":"youtube:chat","videoId":"vid123abc","channelId":"@mellen","messages":[{"id":"a","user":"u","text":"hi"}]}"#;
+    let chat = r#"{"type":"youtube:chat","videoId":"vid123abc","channelId":"@me_own","messages":[{"id":"a","user":"u","text":"hi"}]}"#;
     match parse(chat) {
         Event::Batch(es) => match &es[0] {
-            Event::Chat(l) => assert_eq!(l.channel, "@mellen"),
+            Event::Chat(l) => assert_eq!(l.channel, "@me_own"),
             e => panic!("{e:?}"),
         },
         e => panic!("{e:?}"),
     }
     let replay = chat.replace(r#""channelId""#, r#""replay":true,"channelId""#);
-    assert!(matches!(parse(&replay), Event::Backfill(l) if l[0].channel == "@mellen"));
-    let del = r#"{"type":"youtube:delete","videoId":"vid123abc","channelId":"@mellen","messageIds":["a"]}"#;
+    assert!(matches!(parse(&replay), Event::Backfill(l) if l[0].channel == "@me_own"));
+    let del = r#"{"type":"youtube:delete","videoId":"vid123abc","channelId":"@me_own","messageIds":["a"]}"#;
     match parse(del) {
         Event::Batch(es) => {
-            assert!(matches!(&es[0], Event::Delete { del, .. } if del.channel == "@mellen"))
+            assert!(matches!(&es[0], Event::Delete { del, .. } if del.channel == "@me_own"))
         }
         e => panic!("{e:?}"),
     }
-    let st = r#"{"type":"youtube:status","videoId":"vid123abc","channelId":"@mellen","status":"connected"}"#;
+    let st = r#"{"type":"youtube:status","videoId":"vid123abc","channelId":"@me_own","status":"connected"}"#;
     assert!(
-        matches!(parse(st), Event::YtStatus { key, video, .. } if key == "@mellen" && video == "vid123abc")
+        matches!(parse(st), Event::YtStatus { key, video, .. } if key == "@me_own" && video == "vid123abc")
     );
 }
 
 #[test]
 fn a_handle_that_is_not_live_says_so_in_its_own_tab() {
-    let off = r#"{"type":"youtube:status","videoId":"","channelId":"@mellen","status":"not-live","error":"not live"}"#;
+    let off = r#"{"type":"youtube:status","videoId":"","channelId":"@me_own","status":"not-live","error":"not live"}"#;
     match parse(off) {
         Event::YtStatus {
             key,
@@ -2106,14 +2106,14 @@ fn a_handle_that_is_not_live_says_so_in_its_own_tab() {
         } => {
             assert_eq!(
                 (key.as_str(), video.as_str(), status.as_str()),
-                ("@mellen", "", "not-live")
+                ("@me_own", "", "not-live")
             );
-            assert_eq!(l.channel, "@mellen");
+            assert_eq!(l.channel, "@me_own");
             assert_eq!(l.note.unwrap().what, tr("proto.yt_not_live"));
         }
         e => panic!("{e:?}"),
     }
-    let wait = r#"{"type":"youtube:status","videoId":"vid123abc","channelId":"@mellen","status":"upcoming"}"#;
+    let wait = r#"{"type":"youtube:status","videoId":"vid123abc","channelId":"@me_own","status":"upcoming"}"#;
     match parse(wait) {
         Event::YtStatus {
             video,
@@ -2126,7 +2126,7 @@ fn a_handle_that_is_not_live_says_so_in_its_own_tab() {
         }
         e => panic!("{e:?}"),
     }
-    let full = r#"{"type":"youtube:status","videoId":"","channelId":"@mellen","status":"no-slot"}"#;
+    let full = r#"{"type":"youtube:status","videoId":"","channelId":"@me_own","status":"no-slot"}"#;
     assert!(
         matches!(parse(full), Event::YtStatus { line: None, .. }),
         "no line, but the retry hears of it"
@@ -2139,14 +2139,14 @@ fn a_handle_that_is_not_live_says_so_in_its_own_tab() {
 
 #[test]
 fn a_handle_subscribes_by_its_live_page_and_leaves_by_the_video_it_resolved_to() {
-    let h = join(Platform::Youtube, "@Mellen");
+    let h = join(Platform::Youtube, "@Me_own");
     assert_eq!(h.len(), 1);
     assert!(
-        h[0].contains(r#""url":"https://www.youtube.com/@Mellen/live""#),
+        h[0].contains(r#""url":"https://www.youtube.com/@Me_own/live""#),
         "{}",
         h[0]
     );
-    assert!(h[0].contains(r#""channelId":"@mellen""#), "{}", h[0]);
+    assert!(h[0].contains(r#""channelId":"@me_own""#), "{}", h[0]);
     let uc = join(Platform::Youtube, "UCabcdefghijklmnopqrstuv");
     assert!(
         uc[0].contains("/channel/UCabcdefghijklmnopqrstuv/live"),
@@ -2414,7 +2414,7 @@ fn a_send_of_yours_is_an_echo_naming_the_person_by_id() {
 #[test]
 fn a_backlog_is_the_rooms_lines_as_replays_and_nothing_else() {
     let ev = parse(
-        r##"{"type":"irc:backlog","channel":"xqc","messages":[
+        r##"{"type":"irc:backlog","channel":"x_7","messages":[
         {"type":"privmsg","id":"a","username":"amy","content":"hi","timestamp":1700000050000},
         {"type":"usernotice","id":"b","subType":"resub","username":"bob","displayName":"Bob","systemMessage":"Bob subscribed at Tier 1.","timestamp":1700000051000},
         {"type":"clearmsg","id":"c","targetMsgId":"a"},
@@ -2430,7 +2430,7 @@ fn a_backlog_is_the_rooms_lines_as_replays_and_nothing_else() {
         .collect();
     assert_eq!(
         said,
-        [(Some("a"), "xqc"), (Some("b"), "xqc"), (Some("d"), "xqc")]
+        [(Some("a"), "x_7"), (Some("b"), "x_7"), (Some("d"), "x_7")]
     );
     assert_eq!(
         lines[0].extra.said_ms, 1_700_000_050_000,
@@ -2438,13 +2438,13 @@ fn a_backlog_is_the_rooms_lines_as_replays_and_nothing_else() {
     );
     // an answer with no messages, or none that are lines, is an empty backfill
     assert_eq!(
-        parse(r#"{"type":"irc:backlog","channel":"xqc"}"#),
+        parse(r#"{"type":"irc:backlog","channel":"x_7"}"#),
         Event::Backfill(vec![])
     );
     // the ask is one frame per room
     assert_eq!(
-        serde_json::from_str::<Value>(&resume("xqc", 5)).unwrap(),
-        json!({"type":"irc:resume","channel":"xqc","since":5})
+        serde_json::from_str::<Value>(&resume("x_7", 5)).unwrap(),
+        json!({"type":"irc:resume","channel":"x_7","since":5})
     );
 }
 
@@ -2462,7 +2462,7 @@ fn refs_of(raw: &str) -> Vec<emote::Emote> {
 #[test]
 fn chat_refs_are_the_lines_picks_with_pictures_made_from_their_ids() {
     let raw = format!(
-        r##"{{"type":"chat:refs","platform":"twitch","channel":"NL_Kripp","messageId":"m-1","refs":{{
+        r##"{{"type":"chat:refs","platform":"twitch","channel":"NL_Demo1","messageId":"m-1","refs":{{
         "YEPPERS":{{"p":"7tv","id":"{XMAS}","z":true,"a":true,"url":"https://evil.example/x.png"}}}}}}"##
     );
     let Event::Refs {
@@ -2476,7 +2476,7 @@ fn chat_refs_are_the_lines_picks_with_pictures_made_from_their_ids() {
     };
     assert_eq!(
         (platform, channel.as_str(), id.as_str()),
-        (Platform::Twitch, "nl_kripp", "m-1")
+        (Platform::Twitch, "nl_demo1", "m-1")
     );
     let e = &emotes[0];
     assert_eq!(e.url, format!("https://cdn.7tv.app/emote/{XMAS}/1x.webp"));
@@ -2572,8 +2572,8 @@ fn a_bare_youtube_value_in_the_accounts_list_is_a_handle() {
     let uc = "UCabcdefghijklmnopqrstuv";
     let e = parse(&format!(
         r#"{{"type":"multichat:config","channels":[
-        {{"id":"a","twitch":"nl_kripp","youtube":"kripparrian"}},
-        {{"id":"b","youtube":"mellen"}},
+        {{"id":"a","twitch":"nl_demo1","youtube":"examplename"}},
+        {{"id":"b","youtube":"me_own"}},
         {{"id":"c","youtube":"{uc}"}},
         {{"id":"d","youtube":"https://www.youtube.com/@x/live"}}]}}"#
     ));
@@ -2588,8 +2588,8 @@ fn a_bare_youtube_value_in_the_accounts_list_is_a_handle() {
             .1
             .clone()
     };
-    assert_eq!(yt(0), "@kripparrian");
-    assert_eq!(yt(1), "@mellen");
+    assert_eq!(yt(0), "@examplename");
+    assert_eq!(yt(1), "@me_own");
     assert_eq!(yt(2), uc);
     assert_eq!(yt(3), "https://www.youtube.com/@x/live");
 }
@@ -2599,8 +2599,8 @@ fn a_bare_youtube_value_in_the_accounts_list_is_a_handle() {
 fn the_accounts_tab_list_is_read_as_channels_through_the_tab_rule() {
     let e = parse(
         r#"{"type":"multichat:config","rev":7,"channels":[
-        {"id":"xqc","twitch":"XQC","kick":"xqc"},
-        {"id":"yt-1","youtube":"@SomeName","more":[{"twitch":"Pokimane"},{"kick":"trainwreckstv"},{"twitch":"xqc"}]},
+        {"id":"x_7","twitch":"X_7","kick":"x_7"},
+        {"id":"yt-1","youtube":"@SomeName","more":[{"twitch":"P_strm_1"},{"kick":"t_demo_room_1"},{"twitch":"x_7"}]},
         {"id":"x","twitch":"has space"},
         {"id":"","twitch":"nope"},
         {"id":"n","twitch":7},
@@ -2615,14 +2615,14 @@ fn the_accounts_tab_list_is_read_as_channels_through_the_tab_rule() {
         tabs,
         vec![
             vec![
-                (Platform::Twitch, "xqc".to_string()),
-                (Platform::Kick, "xqc".to_string())
+                (Platform::Twitch, "x_7".to_string()),
+                (Platform::Kick, "x_7".to_string())
             ],
             vec![
                 (Platform::Youtube, "@SomeName".to_string()),
-                (Platform::Twitch, "pokimane".to_string()),
-                (Platform::Kick, "trainwreckstv".to_string()),
-                (Platform::Twitch, "xqc".to_string()),
+                (Platform::Twitch, "p_strm_1".to_string()),
+                (Platform::Kick, "t_demo_room_1".to_string()),
+                (Platform::Twitch, "x_7".to_string()),
             ],
         ],
         "a bad name, a missing id, a leg that is not text and an empty entry are left out"
@@ -2630,7 +2630,7 @@ fn the_accounts_tab_list_is_read_as_channels_through_the_tab_rule() {
     assert_eq!(parse(r#"{"type":"multichat:none"}"#), Event::TabsNone);
     // not a list: dropped whole
     for bad in [
-        r#"{"type":"multichat:config","channels":"xqc"}"#,
+        r#"{"type":"multichat:config","channels":"x_7"}"#,
         r#"{"type":"multichat:config"}"#,
     ] {
         assert_eq!(parse(bad), Event::Ignore, "{bad}");
@@ -3043,7 +3043,7 @@ fn a_kick_line_carries_the_relays_count_when_the_frame_has_one() {
 
 #[test]
 fn a_kick_notice_carries_the_id_and_time_its_live_frame_does() {
-    let live = r##"{"type":"kick-sub-event","channel":"xqc","id":"kn-1","timestamp":1700000050000,
+    let live = r##"{"type":"kick-sub-event","channel":"x_7","id":"kn-1","timestamp":1700000050000,
         "eventType":"new","username":"amy","message":"amy subscribed!"}"##;
     let Event::Chat(l) = parse(live) else {
         panic!("a chat line")
@@ -3053,7 +3053,7 @@ fn a_kick_notice_carries_the_id_and_time_its_live_frame_does() {
         (l.extra.ts, l.extra.said_ms),
         (1_700_000_050, 1_700_000_050_000)
     );
-    let kicks = r##"{"type":"kick-kicks-event","channel":"xqc","id":"kn-2","timestamp":1700000060000,
+    let kicks = r##"{"type":"kick-kicks-event","channel":"x_7","id":"kn-2","timestamp":1700000060000,
         "username":"cy","amount":5}"##;
     let Event::Chat(k) = parse(kicks) else {
         panic!("a chat line")
@@ -3063,12 +3063,12 @@ fn a_kick_notice_carries_the_id_and_time_its_live_frame_does() {
 
 #[test]
 fn a_kick_rooms_notices_frame_is_a_backfill_of_the_lines_its_live_frames_draw() {
-    let raw = r##"{"type":"kick-notices-backfill","channel":"xqc","notices":[
-        {"type":"kick-sub-event","channel":"xqc","id":"kn-1","timestamp":1700000050000,"eventType":"renewal","months":3,"username":"bo","message":"bo resubscribed for 3 months!"},
+    let raw = r##"{"type":"kick-notices-backfill","channel":"x_7","notices":[
+        {"type":"kick-sub-event","channel":"x_7","id":"kn-1","timestamp":1700000050000,"eventType":"renewal","months":3,"username":"bo","message":"bo resubscribed for 3 months!"},
         {"type":"kick-kicks-event","channel":"other","id":"kn-2","timestamp":1700000060000,"username":"cy","amount":100,"message":"take\u0007 it"},
-        {"type":"kick-ban","channel":"xqc","id":"kn-3"},
+        {"type":"kick-ban","channel":"x_7","id":"kn-3"},
         "junk",
-        {"type":"kick-sub-event","channel":"xqc","id":"kn-4","timestamp":1700000070000,"eventType":"gift","username":"di","message":""}]}"##;
+        {"type":"kick-sub-event","channel":"x_7","id":"kn-4","timestamp":1700000070000,"eventType":"gift","username":"di","message":""}]}"##;
     let Event::Backfill(ls) = parse(raw) else {
         panic!("a backfill")
     };
@@ -3083,14 +3083,14 @@ fn a_kick_rooms_notices_frame_is_a_backfill_of_the_lines_its_live_frames_draw() 
     );
     assert_eq!(ls[0].extra.ts, 1_700_000_050);
     assert_eq!(
-        ls[1].channel, "xqc",
+        ls[1].channel, "x_7",
         "the frame's room, not a notice's own claim"
     );
     assert_eq!(ls[1].content, "take it", "a stranger's text is cleaned");
     assert_eq!(ls[2].note.as_ref().unwrap().what, "gifted a sub");
     // no notices, or none that read: an empty backfill, never a failure
     assert_eq!(
-        parse(r#"{"type":"kick-notices-backfill","channel":"xqc"}"#),
+        parse(r#"{"type":"kick-notices-backfill","channel":"x_7"}"#),
         Event::Backfill(vec![])
     );
 }
@@ -3208,7 +3208,7 @@ const GIF_URL: &str = "https://media4.giphy.com/media/laZIDKBrsr3kc1Po9o/giphy.g
 #[test]
 fn a_twitch_line_with_gifs_draws_its_caption_as_one_picture_word() {
     let raw = format!(
-        r##"{{"type":"irc:message","channel":"hasanabi","message":{{"username":"u","displayName":"U","id":"g1",
+        r##"{{"type":"irc:message","channel":"h_strm_1","message":{{"username":"u","displayName":"U","id":"g1",
         "content":"[Angry Music Video GIF by Korn]",
         "gifs":[{{"text":"[Angry Music Video GIF by Korn]","url":"{GIF_URL}"}}]}}}}"##
     );
@@ -3244,13 +3244,13 @@ fn a_gif_off_the_gif_hosts_or_one_the_line_does_not_name_changes_nothing() {
 #[test]
 fn chat_gif_names_the_pictures_of_a_line_by_its_id() {
     let raw = format!(
-        r##"{{"type":"chat:gif","platform":"twitch","channel":"#HasanAbi","messageId":"g1",
+        r##"{{"type":"chat:gif","platform":"twitch","channel":"#H_strM_1","messageId":"g1",
         "gifs":[{{"text":"[Mood GIF]","url":"{GIF_URL}"}},{{"text":"[x]","url":"http://evil.example/a.gif"}}]}}"##
     );
     let Event::Gifs { channel, id, gifs } = parse(&raw) else {
         panic!("gifs")
     };
-    assert_eq!((channel.as_str(), id.as_str()), ("hasanabi", "g1"));
+    assert_eq!((channel.as_str(), id.as_str()), ("h_strm_1", "g1"));
     assert_eq!(gifs.len(), 1, "the one off the gif hosts is dropped");
     for bad in [
         r#"{"type":"chat:gif","platform":"kick","channel":"c","messageId":"1","gifs":[{"text":"a","url":"https://media.giphy.com/a/b.gif"}]}"#,
@@ -3266,18 +3266,18 @@ fn chat_gif_names_the_pictures_of_a_line_by_its_id() {
 #[test]
 fn kick_names_the_mod_on_the_removal_it_reports_and_twitchs_chat_never_does() {
     let (_, d) = del(
-        r#"{"type":"kick-moderation","channel":"xqc","action":"ban","username":"troll","moderator":"Modguy"}"#,
+        r#"{"type":"kick-moderation","channel":"x_7","action":"ban","username":"troll","moderator":"Modguy"}"#,
     );
     assert_eq!(d.by, "Modguy");
     let (_, d) = del(
-        r#"{"type":"kick-moderation","channel":"xqc","action":"delete","messageId":"k-1","moderator":"Modguy"}"#,
+        r#"{"type":"kick-moderation","channel":"x_7","action":"delete","messageId":"k-1","moderator":"Modguy"}"#,
     );
     assert_eq!(d.by, "Modguy");
     let (_, d) =
-        del(r#"{"type":"kick-moderation","channel":"xqc","action":"ban","username":"troll"}"#);
+        del(r#"{"type":"kick-moderation","channel":"x_7","action":"ban","username":"troll"}"#);
     assert_eq!(d.by, "");
     let (_, d) = del(
-        r#"{"type":"irc:message","channel":"xqc","message":{"type":"clearchat","targetUsername":"troll"}}"#,
+        r#"{"type":"irc:message","channel":"x_7","message":{"type":"clearchat","targetUsername":"troll"}}"#,
     );
     assert_eq!(d.by, "");
 }
@@ -3348,7 +3348,7 @@ fn a_kick_poll_the_server_reads_off_the_room_is_a_poll_note_in_that_room() {
 #[test]
 fn a_kick_unban_names_the_person_and_lifts_their_strike() {
     let (l, d) = del(
-        r#"{"type":"kick-moderation","platform":"kick","channel":"xqc","action":"unban",
+        r#"{"type":"kick-moderation","platform":"kick","channel":"x_7","action":"unban",
         "username":"Troll","moderator":"Modguy","timestamp":1}"#,
     );
     let l = l.unwrap();
@@ -3356,11 +3356,11 @@ fn a_kick_unban_names_the_person_and_lifts_their_strike() {
     assert_eq!(l.note.unwrap().what, "unbanned by Modguy");
     assert_eq!(
         (d.platform, d.channel.as_str(), d.target),
-        (Platform::Kick, "xqc", Target::Unban("Troll".into()))
+        (Platform::Kick, "x_7", Target::Unban("Troll".into()))
     );
     assert_eq!(d.label, "unbanned");
     let (bare, _) =
-        del(r#"{"type":"kick-moderation","channel":"xqc","action":"unban","username":"troll"}"#);
+        del(r#"{"type":"kick-moderation","channel":"x_7","action":"unban","username":"troll"}"#);
     assert_eq!(
         bare.unwrap().note.unwrap().what,
         "unbanned",
@@ -3413,7 +3413,7 @@ fn a_kick_room_mode_frame_is_one_note_per_mode_that_moved() {
     };
     assert_eq!(
         said(
-            r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","slow":30,"followers":10,"emote":true,"subs":false}"#
+            r#"{"type":"stream:room-mode","platform":"kick","channel":"x_7","slow":30,"followers":10,"emote":true,"subs":false}"#
         ),
         [
             "slow mode 30s",
@@ -3424,26 +3424,26 @@ fn a_kick_room_mode_frame_is_one_note_per_mode_that_moved() {
     );
     assert_eq!(
         said(
-            r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","slow":0,"followers":-1}"#
+            r#"{"type":"stream:room-mode","platform":"kick","channel":"x_7","slow":0,"followers":-1}"#
         ),
         ["slow mode off", "followers-only off"]
     );
     assert_eq!(
-        said(r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","followers":0}"#),
+        said(r#"{"type":"stream:room-mode","platform":"kick","channel":"x_7","followers":0}"#),
         ["followers-only on"]
     );
     // nothing named, the wrong type, not kick, no room: nothing
     for junk in [
-        r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc"}"#,
-        r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","slow":"3","emote":1,"subs":null}"#,
-        r#"{"type":"stream:room-mode","platform":"twitch","channel":"xqc","slow":3}"#,
+        r#"{"type":"stream:room-mode","platform":"kick","channel":"x_7"}"#,
+        r#"{"type":"stream:room-mode","platform":"kick","channel":"x_7","slow":"3","emote":1,"subs":null}"#,
+        r#"{"type":"stream:room-mode","platform":"twitch","channel":"x_7","slow":3}"#,
         r#"{"type":"stream:room-mode","platform":"kick","slow":3}"#,
     ] {
         assert!(said(junk).is_empty(), "{junk}");
     }
     // a long wait is bounded
     assert_eq!(
-        said(r#"{"type":"stream:room-mode","platform":"kick","channel":"xqc","slow":9000000000}"#)
+        said(r#"{"type":"stream:room-mode","platform":"kick","channel":"x_7","slow":9000000000}"#)
             .len(),
         1
     );
@@ -3456,7 +3456,7 @@ fn a_pick_told_ahead_names_its_line_by_sender_and_text_hash() {
     assert_eq!(super::pending_text_key("KEKW gm"), "7.1f225w9");
     assert_eq!(super::pending_text_key(""), "0.ztntfp");
     let raw = format!(
-        r#"{{"type":"chat:refs","platform":"twitch","channel":"NL_Kripp","user":"Amy","th":"7.1f225w9","refs":{{"YEPPERS":{{"p":"7tv","id":"{XMAS}"}}}}}}"#
+        r#"{{"type":"chat:refs","platform":"twitch","channel":"NL_Demo1","user":"Amy","th":"7.1f225w9","refs":{{"YEPPERS":{{"p":"7tv","id":"{XMAS}"}}}}}}"#
     );
     let Event::PendingRefs {
         platform,
@@ -3470,7 +3470,7 @@ fn a_pick_told_ahead_names_its_line_by_sender_and_text_hash() {
     };
     assert_eq!(
         (platform, channel.as_str(), user.as_str(), th.as_str()),
-        (Platform::Twitch, "nl_kripp", "amy", "7.1f225w9")
+        (Platform::Twitch, "nl_demo1", "amy", "7.1f225w9")
     );
     assert_eq!(
         emotes[0].url,
@@ -3500,9 +3500,9 @@ fn a_pick_told_ahead_names_its_line_by_sender_and_text_hash() {
     }
     // a reply carries "@parent " before the words: the typed body is the second key
     assert_eq!(
-        super::pending_keys_of("@kripp KEKW gm"),
+        super::pending_keys_of("@ex_p5 KEKW gm"),
         vec![
-            super::pending_text_key("@kripp KEKW gm"),
+            super::pending_text_key("@ex_p5 KEKW gm"),
             "7.1f225w9".to_string()
         ]
     );

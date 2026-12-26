@@ -1,5 +1,5 @@
 //! `/registry [name]`: the streamer's channels on the other platforms, from heatsync's public registry
-//! (the site's search › registry): `xqc · twitch xqc · kick xqc`. no name asks about this tab's channel;
+//! (the site's search › registry): `x_7 · twitch x_7 · kick x_7`. no name asks about this tab's channel;
 //! a name is read as `/join` reads it (`kick:name`, `yt:@handle`, a pasted address). the answer is the
 //! status line. the demo never asks.
 
@@ -85,9 +85,9 @@ mod tests {
     #[test]
     fn the_answer_names_each_platform_it_knows() {
         // the shape heatsync.org answered with
-        let v = serde_json::json!({"twitch": "xqc", "kick": "xqc", "youtubeUsername": null,
+        let v = serde_json::json!({"twitch": "x_7", "kick": "x_7", "youtubeUsername": null,
             "youtubeChannelId": null, "youtubeSource": null, "youtubeConfidence": 0});
-        assert_eq!(line(&v).as_deref(), Some("twitch xqc · kick xqc"));
+        assert_eq!(line(&v).as_deref(), Some("twitch x_7 · kick x_7"));
         let v = serde_json::json!({"twitch": "a", "kick": null, "youtubeUsername": "a_yt"});
         assert_eq!(line(&v).as_deref(), Some("twitch a · youtube @a_yt"));
         // one platform alone is no other channel; nothing to show breaks no line
@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn the_demo_never_asks_and_no_channel_says_how() {
         let mut a = app();
-        run(&mut a, Some("kick:xqc"));
+        run(&mut a, Some("kick:x_7"));
         assert_eq!(a.status.as_deref(), Some(tr("registry.demo")));
         a.channels.clear();
         run(&mut a, None);

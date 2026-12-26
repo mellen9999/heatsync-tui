@@ -330,12 +330,12 @@ mod tests {
     #[test]
     fn a_blocked_person_never_pings_but_a_hidden_one_still_does() {
         let mut a = crate::special::tests::app();
-        a.me = vec!["mellen".into()];
+        a.me = vec!["me_own".into()];
         type_cmd(&mut a, "/block troll");
-        say(&mut a, "troll", "hey @mellen");
+        say(&mut a, "troll", "hey @me_own");
         assert_eq!(a.channels[0].unread(), Unread::None);
         type_cmd(&mut a, "/hide pal");
-        say(&mut a, "pal", "hey @mellen");
+        say(&mut a, "pal", "hey @me_own");
         assert_eq!(a.channels[0].unread(), Unread::Ping);
     }
 
@@ -362,9 +362,9 @@ mod tests {
     #[test]
     fn you_cannot_silence_yourself_and_the_lists_say_who() {
         let mut a = crate::special::tests::app();
-        a.me = vec!["mellen".into()];
-        type_cmd(&mut a, "/block mellen");
-        say(&mut a, "mellen", "hi");
+        a.me = vec!["me_own".into()];
+        type_cmd(&mut a, "/block me_own");
+        say(&mut a, "me_own", "hi");
         assert_eq!(looks(&a), [(false, false)]);
         type_cmd(&mut a, "/mute bob");
         type_cmd(&mut a, "/mutes");
@@ -376,7 +376,7 @@ mod tests {
         assert!(a
             .status
             .as_deref()
-            .is_some_and(|s| s.contains("twitch:mellen")));
+            .is_some_and(|s| s.contains("twitch:me_own")));
     }
 
     #[test]
@@ -419,7 +419,7 @@ mod tests {
     #[test]
     fn a_noping_person_still_shows_but_never_pings_by_any_road() {
         let mut a = crate::special::tests::app();
-        a.me = vec!["mellen".into()];
+        a.me = vec!["me_own".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         type_cmd(&mut a, "/nopings Amy");
         assert!(a
@@ -427,8 +427,8 @@ mod tests {
             .as_deref()
             .is_some_and(|s| s.contains("twitch:amy")));
         // a mention, and a reply to me
-        say(&mut a, "amy", "hey @mellen");
-        let raw = r#"{"type":"irc:message","channel":"xqc","message":{"username":"amy","displayName":"amy","content":"yes","replyTo":{"username":"mellen"}}}"#;
+        say(&mut a, "amy", "hey @me_own");
+        let raw = r#"{"type":"irc:message","channel":"x_7","message":{"username":"amy","displayName":"amy","content":"yes","replyTo":{"username":"me_own"}}}"#;
         let heatsync_core::proto::Event::Chat(l) = heatsync_core::proto::parse(raw) else {
             panic!("not a chat line")
         };
@@ -445,7 +445,7 @@ mod tests {
         assert!(a.alerts.take().is_empty(), "no bell");
         assert_eq!(a.special.log.rows().count(), 0, "never a mentions row");
         // the same words from someone else still ping, and ring
-        say(&mut a, "bob", "hey @mellen");
+        say(&mut a, "bob", "hey @me_own");
         assert_eq!(a.channels[0].unread(), Unread::Ping);
         assert!(pings(&a, 2));
         assert!(!a.alerts.take().is_empty());
@@ -455,8 +455,8 @@ mod tests {
     #[test]
     fn a_noping_reaches_the_lines_already_on_screen_and_pings_undoes_it() {
         let mut a = crate::special::tests::app();
-        a.me = vec!["mellen".into()];
-        say(&mut a, "amy", "hey @mellen");
+        a.me = vec!["me_own".into()];
+        say(&mut a, "amy", "hey @me_own");
         assert!(pings(&a, 0));
         type_cmd(&mut a, "/nopings amy");
         assert!(!pings(&a, 0));

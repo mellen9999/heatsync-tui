@@ -5,7 +5,7 @@ use crate::special::tests::app;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn line(platform: Platform, id: &str, ts: u64) -> Message {
-    let mut m = crate::sendmark::stand_in(platform, "xqc", "bob", "hi there", 1);
+    let mut m = crate::sendmark::stand_in(platform, "x_7", "bob", "hi there", 1);
     m.extra.send = None;
     m.id = (!id.is_empty()).then(|| id.to_string());
     m.extra.ts = ts;
@@ -28,23 +28,23 @@ fn the_day_is_the_lines_own_utc_day() {
 fn a_chat_line_links_to_its_room_day_and_id_and_nothing_else_does() {
     let m = line(Platform::Twitch, "abc-123", DAY);
     assert_eq!(
-        link(&m, "XQC").as_deref(),
-        Some("https://heatsync.org/search/logs/twitch/xqc/2026-11-30?m=abc-123")
+        link(&m, "X_7").as_deref(),
+        Some("https://heatsync.org/search/logs/twitch/x_7/2026-11-30?m=abc-123")
     );
     assert!(link(&line(Platform::Kick, "id", DAY), "some-one")
         .unwrap()
         .contains("/kick/some-one/"));
-    assert!(link(&line(Platform::Youtube, "id", DAY), "@mellen")
+    assert!(link(&line(Platform::Youtube, "id", DAY), "@me_own")
         .unwrap()
-        .contains("/youtube/mellen/"));
+        .contains("/youtube/me_own/"));
     assert_eq!(
         link(&line(Platform::Youtube, "id", DAY), "4tDC0sKhTnA"),
         None,
         "a video room has no archive page"
     );
-    assert_eq!(link(&line(Platform::Twitch, "", DAY), "xqc"), None, "no id");
+    assert_eq!(link(&line(Platform::Twitch, "", DAY), "x_7"), None, "no id");
     assert_eq!(
-        link(&line(Platform::Twitch, "id", 0), "xqc"),
+        link(&line(Platform::Twitch, "id", 0), "x_7"),
         None,
         "no time"
     );
@@ -53,7 +53,7 @@ fn a_chat_line_links_to_its_room_day_and_id_and_nothing_else_does() {
         None,
         "no odd room"
     );
-    assert!(link(&line(Platform::Twitch, "a b/c?d", DAY), "xqc")
+    assert!(link(&line(Platform::Twitch, "a b/c?d", DAY), "x_7")
         .unwrap()
         .ends_with("?m=a%20b%2Fc%3Fd"));
 }
@@ -76,7 +76,7 @@ fn the_cursor_keys_reach_the_copies_and_say_what_they_did() {
     let mut a = at_the_last_line();
     assert_eq!(
         line_link(&a).as_deref(),
-        Some("https://heatsync.org/search/logs/twitch/xqc/2026-11-30?m=m1")
+        Some("https://heatsync.org/search/logs/twitch/x_7/2026-11-30?m=m1")
     );
     // the test build never reaches the clipboard (it always takes the copy): the status says what was copied
     handle_key(

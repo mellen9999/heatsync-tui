@@ -309,22 +309,22 @@ mod tests {
     fn a_line_born_after_its_picks_carries_them_and_one_born_without_does_not() {
         let mut l = LivePicks::default();
         let now = Instant::now();
-        l.note(Platform::Twitch, "XQC", "m1", vec![pick("Pog", "a")]);
+        l.note(Platform::Twitch, "X_7", "m1", vec![pick("Pog", "a")]);
         let with_id = |l: &mut LivePicks, room: &str, id: &str| {
             l.born(Platform::Twitch, room, Some(id), "amy", "hi Pog", None, now)
         };
         assert!(
-            has(&with_id(&mut l, "xqc", "m1"), "Pog"),
+            has(&with_id(&mut l, "x_7", "m1"), "Pog"),
             "the room's case is not the key"
         );
-        assert!(!has(&with_id(&mut l, "xqc", "m2"), "Pog"), "another line");
-        assert!(!has(&with_id(&mut l, "kripp", "m1"), "Pog"), "another room");
+        assert!(!has(&with_id(&mut l, "x_7", "m2"), "Pog"), "another line");
+        assert!(!has(&with_id(&mut l, "ex_p5", "m1"), "Pog"), "another room");
         assert!(!has(
-            &l.born(Platform::Kick, "xqc", Some("m1"), "amy", "Pog", None, now),
+            &l.born(Platform::Kick, "x_7", Some("m1"), "amy", "Pog", None, now),
             "Pog"
         ));
         assert!(!has(
-            &l.born(Platform::Twitch, "xqc", None, "amy", "Pog", None, now),
+            &l.born(Platform::Twitch, "x_7", None, "amy", "Pog", None, now),
             "Pog"
         ));
     }
@@ -335,7 +335,7 @@ mod tests {
         for i in 0..HELD + 5 {
             l.note(
                 Platform::Twitch,
-                "xqc",
+                "x_7",
                 &format!("m{i}"),
                 vec![pick("Pog", "a")],
             );
@@ -343,12 +343,12 @@ mod tests {
         assert_eq!(l.by_line.len(), HELD);
         let now = Instant::now();
         assert!(!has(
-            &l.born(Platform::Twitch, "xqc", Some("m0"), "a", "Pog", None, now),
+            &l.born(Platform::Twitch, "x_7", Some("m0"), "a", "Pog", None, now),
             "Pog"
         ));
         let last = format!("m{}", HELD + 4);
         assert!(has(
-            &l.born(Platform::Twitch, "xqc", Some(&last), "a", "Pog", None, now),
+            &l.born(Platform::Twitch, "x_7", Some(&last), "a", "Pog", None, now),
             "Pog"
         ));
     }
@@ -408,7 +408,7 @@ mod tests {
         let t = Instant::now();
         l.hold("bob", pick("KEKW", "told"), t);
         let own = Arc::new(heatsync_core::emote::ref_set(&[pick("KEKW", "own")]));
-        let got = l.born(Platform::Twitch, "xqc", None, "Bob", "KEKW", Some(own), t);
+        let got = l.born(Platform::Twitch, "x_7", None, "Bob", "KEKW", Some(own), t);
         let e = got.as_deref().unwrap().get("KEKW").unwrap();
         assert!(e.url.contains("own"), "what the line itself carries stays");
     }
@@ -419,7 +419,7 @@ mod tests {
         let t = Instant::now();
         let th = heatsync_core::proto::pending_text_key("hi Pog");
         l.note_ahead(
-            ahead_key(Platform::Twitch, "XQC", "Amy", &th),
+            ahead_key(Platform::Twitch, "X_7", "Amy", &th),
             vec![pick("Pog", "a")],
             t,
         );
@@ -427,27 +427,27 @@ mod tests {
             l.born(Platform::Twitch, room, Some("m9"), user, text, None, at)
         };
         assert!(
-            has(&born(&mut l, "xqc", "AMY", "hi Pog", t), "Pog"),
+            has(&born(&mut l, "x_7", "AMY", "hi Pog", t), "Pog"),
             "the first picture is the pick"
         );
         assert!(
-            has(&born(&mut l, "xqc", "amy", "@kripp hi Pog", t), "Pog"),
+            has(&born(&mut l, "x_7", "amy", "@ex_p5 hi Pog", t), "Pog"),
             "a reply is the typed body"
         );
         assert!(
-            !has(&born(&mut l, "xqc", "bob", "hi Pog", t), "Pog"),
+            !has(&born(&mut l, "x_7", "bob", "hi Pog", t), "Pog"),
             "another sender"
         );
         assert!(
-            !has(&born(&mut l, "xqc", "amy", "hi Pog!", t), "Pog"),
+            !has(&born(&mut l, "x_7", "amy", "hi Pog!", t), "Pog"),
             "other words"
         );
         assert!(
-            !has(&born(&mut l, "kripp", "amy", "hi Pog", t), "Pog"),
+            !has(&born(&mut l, "ex_p5", "amy", "hi Pog", t), "Pog"),
             "another room"
         );
         assert!(
-            !has(&born(&mut l, "xqc", "amy", "hi Pog", t + AHEAD_WAIT), "Pog"),
+            !has(&born(&mut l, "x_7", "amy", "hi Pog", t + AHEAD_WAIT), "Pog"),
             "an old pick"
         );
     }

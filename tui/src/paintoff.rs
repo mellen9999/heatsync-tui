@@ -104,7 +104,7 @@ mod tests {
 
     fn app_with_a_chatter() -> App {
         let mut a = crate::special::tests::app();
-        let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", "hello", 1);
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "bob", "hello", 1);
         m.extra.send = None;
         m.uid = Some("123".into());
         a.channels[0].record(m, 1);

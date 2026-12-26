@@ -1095,25 +1095,25 @@ mod tests {
     fn an_import_sends_the_channel_and_says_what_came_in_and_the_way_back() {
         let f = Fake::new(vec![Ok((
             200,
-            json!({"success": true, "channel": "xqc", "imported": 41, "skipped": 3,
+            json!({"success": true, "channel": "x_7", "imported": 41, "skipped": 3,
                    "providers": {"7tv": 30, "bttv": 8, "ffz": 3}, "canUndo": true, "emotes": []}),
         ))]);
         let o = run_op(
             &client(&f),
-            &import_op("xqc", Some("kick"), &["7tv", "ffz"]),
+            &import_op("x_7", Some("kick"), &["7tv", "ffz"]),
             None,
         );
         assert!(o.ok, "{}", o.text);
         assert_eq!(
             o.text,
-            "imported 41 from xqc · 3 already yours · /emote undo takes it back"
+            "imported 41 from x_7 · 3 already yours · /emote undo takes it back"
         );
         let s = seen(&f);
         assert_eq!(s[0].0, "POST");
         assert_eq!(s[0].1, "/api/cli/emotes/import-channel");
         assert_eq!(
             s[0].2,
-            Some(json!({"channel": "xqc", "platform": "kick", "providers": ["7tv", "ffz"]}))
+            Some(json!({"channel": "x_7", "platform": "kick", "providers": ["7tv", "ffz"]}))
         );
     }
 
@@ -1123,17 +1123,17 @@ mod tests {
             200,
             json!({"success": true, "imported": 0, "skipped": 12, "canUndo": false}),
         ))]);
-        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
-        assert_eq!(seen(&f)[0].2, Some(json!({"channel": "xqc"})));
+        let o = run_op(&client(&f), &import_op("x_7", None, &[]), None);
+        assert_eq!(seen(&f)[0].2, Some(json!({"channel": "x_7"})));
         // nothing came in: no way back is offered for it
         assert!(o.ok && !o.text.contains("undo"), "{}", o.text);
-        assert!(o.text.starts_with("imported 0 from xqc"), "{}", o.text);
+        assert!(o.text.starts_with("imported 0 from x_7"), "{}", o.text);
     }
 
     #[test]
     fn a_provider_being_down_says_nothing_came_in() {
         let f = Fake::new(vec![Ok((503, json!({"error": "7tv is down"})))]);
-        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        let o = run_op(&client(&f), &import_op("x_7", None, &[]), None);
         assert!(!o.ok);
         assert_eq!(
             o.text,
@@ -1148,29 +1148,29 @@ mod tests {
             400,
             json!({"error": "your emote slots are full"}),
         ))]);
-        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        let o = run_op(&client(&f), &import_op("x_7", None, &[]), None);
         assert!(!o.ok && o.text.contains("slots are full"), "{}", o.text);
         // the account box is missing: the fix is a login
         let f = Fake::new(vec![Ok((
             403,
             json!({"error": "x", "error_code": "scope_missing"}),
         ))]);
-        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        let o = run_op(&client(&f), &import_op("x_7", None, &[]), None);
         assert!(!o.ok && o.text.contains("tick account"), "{}", o.text);
         // too fast
         let f = Fake::new(vec![Ok((429, json!({"error": "slow down"})))]);
-        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        let o = run_op(&client(&f), &import_op("x_7", None, &[]), None);
         assert_eq!(o.text, "too fast — wait a moment");
         // a dead login is dropped
         let f = Fake::new(vec![Ok((
             401,
             json!({"error": "x", "error_code": "cli_token_invalid"}),
         ))]);
-        let (o, dead, _) = run(&client(&f), &import_op("xqc", None, &[]), None);
+        let (o, dead, _) = run(&client(&f), &import_op("x_7", None, &[]), None);
         assert!(!o.ok && dead);
         // a server without the route says so
         let f = Fake::new(vec![Ok((404, json!({"error": "not found", "path": "/x"})))]);
-        let o = run_op(&client(&f), &import_op("xqc", None, &[]), None);
+        let o = run_op(&client(&f), &import_op("x_7", None, &[]), None);
         assert_eq!(o.text, "this heatsync server can't manage emotes yet");
     }
 

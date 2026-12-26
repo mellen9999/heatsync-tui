@@ -97,7 +97,7 @@ mod tests {
     fn one_line() -> App {
         let mut a = crate::special::tests::app();
         let mut m =
-            crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", "see https://a.com/x ok", 1);
+            crate::sendmark::stand_in(Platform::Twitch, "x_7", "bob", "see https://a.com/x ok", 1);
         m.extra.send = None;
         a.channels[0].record(m, 1);
         a.focus = 0;

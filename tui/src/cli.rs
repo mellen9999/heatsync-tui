@@ -350,7 +350,7 @@ pub fn top(args: &[String]) -> std::io::Result<()> {
 /// names line up to this width; a longer one is printed whole (cut, it would not open the channel)
 const TOP_NAME_MAX: usize = 30;
 
-/// `[T] xqc   31k  just chatting · title`: the platform, the name that opens it, viewers, what is on.
+/// `[T] x_7   31k  just chatting · title`: the platform, the name that opens it, viewers, what is on.
 /// a youtube row opens by id, so the channel's own name leads its words. cut to `width` on a terminal.
 fn top_row(e: &crate::picker::Entry, name_w: usize, width: Option<usize>) -> String {
     let spec = clean(&e.spec());
@@ -1472,14 +1472,14 @@ mod tests {
             crate::picker::entry_of(&serde_json::from_value(v).unwrap()).unwrap()
         };
         let kick = e(
-            serde_json::json!({"username": "n3on", "platform": "kick", "viewerCount": 53_000,
+            serde_json::json!({"username": "n_07", "platform": "kick", "viewerCount": 53_000,
             "category": "IRL", "title": "hi\u{1b}[2J there"}),
         );
         assert_eq!(
             top_row(&kick, 12, None),
-            "[K] kick:n3on       53k  IRL · hi[2J there"
+            "[K] kick:n_07       53k  IRL · hi[2J there"
         );
-        let uc = "UClFe5TPbW1MVrOPpbNHTDoQ";
+        let uc = "UCexample000000000000004";
         let yt = e(
             serde_json::json!({"username": uc.to_lowercase(), "displayName": "BIGTV",
             "platform": "youtube", "channelId": uc, "viewerCount": 9, "title": "news"}),
@@ -1496,7 +1496,7 @@ mod tests {
     fn a_printed_row_carries_no_escape_sequence_a_chatter_typed() {
         let evil = "hi\u{1b}]52;c;cm0gLXJm\u{7}\u{1b}[2J\u{9b}31m\u{202e}there\nnext";
         let row: serde_json::Value = serde_json::json!({
-            "platform": "twitch", "channel": "xqc\u{1b}[31m", "username": "a\u{1b}[5mb",
+            "platform": "twitch", "channel": "x_7\u{1b}[31m", "username": "a\u{1b}[5mb",
             "message": evil, "timestamp": "2026-12-12T10:20:30Z",
         });
         let m: http::ArchiveMsg = serde_json::from_value(row).unwrap();
@@ -1582,7 +1582,7 @@ mod tests {
     }
 
     fn me(can_send: bool, can_mod: bool) -> Value {
-        json!({"user": {"display_name": "Mellen"}, "scopes": ["chat"],
+        json!({"user": {"display_name": "Me_own"}, "scopes": ["chat"],
                "twitch": {"linked": true, "login": "m", "can_send": can_send, "can_mod": can_mod},
                "kick": {"linked": false}})
     }

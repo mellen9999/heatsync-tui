@@ -12,17 +12,17 @@ fn names(a: &App) -> Vec<String> {
 
 fn list() -> Vec<Vec<(Platform, String)>> {
     vec![
-        tab(&[(Platform::Twitch, "xqc"), (Platform::Kick, "xqc")]),
-        tab(&[(Platform::Twitch, "forsen")]),
-        tab(&[(Platform::Youtube, "@SomeName"), (Platform::Kick, "kripp")]),
+        tab(&[(Platform::Twitch, "x_7"), (Platform::Kick, "x_7")]),
+        tab(&[(Platform::Twitch, "f_one1")]),
+        tab(&[(Platform::Youtube, "@SomeName"), (Platform::Kick, "ex_p5")]),
     ]
 }
 
 #[test]
 fn a_saved_tab_is_its_channels_joined_the_way_open_takes_them() {
     assert_eq!(
-        spec(&tab(&[(Platform::Twitch, "xqc"), (Platform::Kick, "xqc")])),
-        "xqc+kick:xqc"
+        spec(&tab(&[(Platform::Twitch, "x_7"), (Platform::Kick, "x_7")])),
+        "x_7+kick:x_7"
     );
     assert_eq!(
         spec(&tab(&[(Platform::Youtube, "@SomeName")])),
@@ -32,24 +32,24 @@ fn a_saved_tab_is_its_channels_joined_the_way_open_takes_them() {
 
 #[test]
 fn a_bare_youtube_name_in_a_saved_tab_opens_as_a_handle_even_at_video_id_length() {
-    // `kripparrian` is 11 characters, the shape of a video id: the account means the channel
+    // `examplename` is 11 characters, the shape of a video id: the account means the channel
     assert_eq!(
         spec(&tab(&[
-            (Platform::Twitch, "nl_kripp"),
-            (Platform::Youtube, "kripparrian")
+            (Platform::Twitch, "nl_demo1"),
+            (Platform::Youtube, "examplename")
         ])),
-        "nl_kripp+yt:@kripparrian"
+        "nl_demo1+yt:@examplename"
     );
     let mut a = app();
     a.special.tabs.on = true;
     arrived(
         &mut a,
-        vec![tab(&[(Platform::Youtube, "kripparrian")])],
+        vec![tab(&[(Platform::Youtube, "examplename")])],
         Vec::new(),
         Some(3.0),
     );
     assert!(
-        names(&a).contains(&"@kripparrian".to_string()),
+        names(&a).contains(&"@examplename".to_string()),
         "{:?}",
         names(&a)
     );
@@ -77,7 +77,7 @@ fn with_the_setting_on_the_tabs_open_behind_the_one_being_read_and_none_is_close
         &before[..],
         "what was open stays, in place"
     );
-    assert!(now.contains(&"forsen".to_string()), "{now:?}");
+    assert!(now.contains(&"f_one1".to_string()), "{now:?}");
     assert_eq!(a.focus, 1, "the tab being read is still the one in view");
     assert!(a.status.as_deref().unwrap().contains("from your account"));
 }
@@ -88,7 +88,7 @@ fn a_socket_that_comes_back_with_the_same_list_does_not_open_a_tab_closed_since(
     a.special.tabs.on = true;
     arrived(&mut a, list(), Vec::new(), Some(3.0));
     let held = a.channels.len();
-    let i = a.channels.iter().position(|c| c.name == "forsen").unwrap();
+    let i = a.channels.iter().position(|c| c.name == "f_one1").unwrap();
     a.channels.remove(i);
     a.emotes.remove(i);
     arrived(&mut a, list(), Vec::new(), Some(3.0)); // the reconnect's push: the same revision
@@ -111,7 +111,7 @@ fn a_pull_by_hand_reads_the_list_whatever_the_setting_and_says_when_nothing_is_n
     pull(&mut a);
     assert!(matches!(rx.try_recv(), Ok(Outbound::TabPull)));
     arrived(&mut a, list(), Vec::new(), Some(9.0));
-    assert!(a.channels.iter().any(|c| c.name == "forsen"));
+    assert!(a.channels.iter().any(|c| c.name == "f_one1"));
     // asking again for the same list opens nothing new, and says so
     pull(&mut a);
     arrived(&mut a, list(), Vec::new(), Some(9.0));
@@ -140,9 +140,9 @@ mod write {
 
     fn raw() -> Vec<Raw> {
         [
-            json!({"id": "xqc", "twitch": "xqc", "kick": "xqc", "kickExplicit": true,
+            json!({"id": "x_7", "twitch": "x_7", "kick": "x_7", "kickExplicit": true,
                 "sendTargets": {"twitch": true}}),
-            json!({"id": "forsen", "twitch": "forsen", "theirs": [1]}),
+            json!({"id": "f_one1", "twitch": "f_one1", "theirs": [1]}),
             json!({"id": "odd", "youtube": "{not a channel}"}),
         ]
         .iter()
@@ -254,7 +254,7 @@ mod write {
     #[test]
     fn the_tabs_a_list_opens_here_are_not_written_back_and_a_closed_tab_comes_off() {
         let mut left = raw();
-        left.retain(|e| e["id"] != "forsen");
+        left.retain(|e| e["id"] != "f_one1");
         let f = Fake::new(vec![ok(left.clone(), 4)]);
         let mut a = answered(&f);
         sync(&mut a);
@@ -262,7 +262,7 @@ mod write {
             seen(&f).is_empty(),
             "the tabs the list opened are the account's already"
         );
-        let i = a.channels.iter().position(|c| c.name == "forsen").unwrap();
+        let i = a.channels.iter().position(|c| c.name == "f_one1").unwrap();
         a.channels.remove(i);
         a.emotes.remove(i);
         sync(&mut a);
@@ -276,7 +276,7 @@ mod write {
             .collect();
         assert_eq!(
             ids,
-            ["xqc", "odd"],
+            ["x_7", "odd"],
             "its entry is gone, the one this app cannot read stays"
         );
         assert_eq!(body["channels"][0]["sendTargets"], json!({"twitch": true}));
@@ -286,7 +286,7 @@ mod write {
     fn a_refused_write_takes_the_list_the_server_holds_opens_its_tabs_and_tries_again_once() {
         let mut theirs = raw();
         theirs.push(
-            json!({"id": "pokimane", "twitch": "pokimane"})
+            json!({"id": "p_strm_1", "twitch": "p_strm_1"})
                 .as_object()
                 .unwrap()
                 .clone(),
@@ -310,7 +310,7 @@ mod write {
         sync(&mut a);
         put_done_wait(&mut a);
         assert!(
-            a.channels.iter().any(|c| c.name == "pokimane"),
+            a.channels.iter().any(|c| c.name == "p_strm_1"),
             "their tab opened here"
         );
         assert_eq!(a.special.tabs.rev, Some(8.0));

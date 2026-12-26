@@ -4,7 +4,7 @@ use crate::special::tests::app;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn say(a: &mut App, user: &str, text: &str) {
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", user, text, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", user, text, 1);
     m.extra.send = None;
     m.uid = Some("7".into());
     a.channels[0].record(m, 1);

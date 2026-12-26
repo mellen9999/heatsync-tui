@@ -115,34 +115,34 @@ fn a_go_live_from_the_socket_marks_the_tab_at_once_and_a_sign_off_clears_it() {
         e => panic!("{e:?}"),
     };
     let mut app = crate::special::tests::app();
-    let xqc = app.channels[0].clone();
+    let x_7 = app.channels[0].clone();
     crate::feed::route(
         &mut app,
-        line(r#"{"type":"stream:online","platform":"twitch","channel":"xqc","game":"Doom"}"#),
+        line(r#"{"type":"stream:online","platform":"twitch","channel":"x_7","game":"Doom"}"#),
         0,
     );
-    assert!(app.live_tabs.has(&xqc));
+    assert!(app.live_tabs.has(&x_7));
     crate::feed::route(
         &mut app,
-        line(r#"{"type":"stream:offline","platform":"twitch","channel":"xqc"}"#),
+        line(r#"{"type":"stream:offline","platform":"twitch","channel":"x_7"}"#),
         1,
     );
-    assert!(!app.live_tabs.has(&xqc));
+    assert!(!app.live_tabs.has(&x_7));
 }
 
 #[test]
 fn the_tab_bar_draws_the_mark_after_a_live_tab_only() {
     let mut app = crate::special::tests::app();
-    app.live_tabs.mark(Platform::Kick, "kripp", true);
+    app.live_tabs.mark(Platform::Kick, "ex_p5", true);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(60, 1)).unwrap();
     term.draw(|f| crate::draw::draw_tabs(f, f.area(), &app))
         .unwrap();
     let row: String = (0..60)
         .map(|x| term.backend().buffer()[(x, 0)].symbol().to_string())
         .collect();
-    let (xqc, kripp) = (row.find("xqc").unwrap(), row.find("kripp").unwrap());
+    let (x_7, ex_p5) = (row.find("x_7").unwrap(), row.find("ex_p5").unwrap());
     let dot = row.find(crate::tablabel::LIVE).expect("a mark");
-    assert!(dot > kripp && kripp > xqc, "{row}");
+    assert!(dot > ex_p5 && ex_p5 > x_7, "{row}");
     assert_eq!(row.matches(crate::tablabel::LIVE).count(), 1, "{row}");
 }
 

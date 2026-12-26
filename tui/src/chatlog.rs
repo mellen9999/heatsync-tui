@@ -299,7 +299,7 @@ mod tests {
     #[test]
     fn a_channel_folder_cannot_climb_out_or_hide() {
         assert_eq!(chan_dir("../../etc"), "______etc");
-        assert_eq!(chan_dir("XQC"), "xqc");
+        assert_eq!(chan_dir("X_7"), "x_7");
         assert_eq!(chan_dir(""), "_");
         assert_eq!(chan_dir("nul"), "nul~");
         assert_eq!(chan_dir("com1"), "com1~");

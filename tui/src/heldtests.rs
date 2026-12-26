@@ -35,7 +35,7 @@ fn solo() -> (
 }
 
 fn note(a: &mut App, tx: &Sender<crate::twitch::Note>, id: &str) {
-    let line = format!("@msg-id={id} :tmi.twitch.tv NOTICE #xqc :automod says so");
+    let line = format!("@msg-id={id} :tmi.twitch.tv NOTICE #x_7 :automod says so");
     tx.send(crate::twitch::classify_notice(&line).expect("a notice"))
         .unwrap();
     crate::feed::drain_twitch(a);
@@ -43,7 +43,7 @@ fn note(a: &mut App, tx: &Sender<crate::twitch::Note>, id: &str) {
 
 fn echo(a: &mut App) {
     let raw = format!(
-        r#"{{"type":"irc:message","channel":"xqc","message":{{"username":"me_tw","content":"{WORDS}","id":"t1"}}}}"#
+        r#"{{"type":"irc:message","channel":"x_7","message":{{"username":"me_tw","content":"{WORDS}","id":"t1"}}}}"#
     );
     let proto::Event::Chat(l) = proto::parse(&raw) else {
         panic!("not a chat line")
@@ -143,10 +143,10 @@ fn a_hold_with_no_line_of_mine_waiting_is_just_said() {
 #[test]
 fn one_feed_held_among_several_names_that_feed_and_is_not_a_refusal() {
     use heatsync_core::SendLeg;
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "me_tw", WORDS, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "me_tw", WORDS, 1);
     let leg = |p, mark| SendLeg {
         platform: p,
-        channel: "xqc".into(),
+        channel: "x_7".into(),
         user: "me".into(),
         mark,
     };
@@ -165,7 +165,7 @@ fn one_feed_held_among_several_names_that_feed_and_is_not_a_refusal() {
 #[test]
 fn two_feeds_on_one_platform_are_named_by_room_in_the_row_note() {
     use heatsync_core::SendLeg;
-    let mut m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "me_tw", WORDS, 1);
+    let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "me_tw", WORDS, 1);
     let leg = |p, room: &str, mark| SendLeg {
         platform: p,
         channel: room.into(),
@@ -173,12 +173,12 @@ fn two_feeds_on_one_platform_are_named_by_room_in_the_row_note() {
         mark,
     };
     m.extra.send_legs = vec![
-        leg(Platform::Twitch, "xqc", Some(SendMark::Pending)),
+        leg(Platform::Twitch, "x_7", Some(SendMark::Pending)),
         leg(Platform::Twitch, "poke", Some(SendMark::Pending)),
-        leg(Platform::Kick, "xqc", None),
+        leg(Platform::Kick, "x_7", None),
     ];
     crate::sendfan::refresh(&mut m);
-    assert_eq!(m.extra.send_note, "out on twitch:xqc+twitch:poke");
+    assert_eq!(m.extra.send_note, "out on twitch:x_7+twitch:poke");
     m.extra.send_legs[1].mark = Some(SendMark::Refused("slow mode".into()));
     crate::sendfan::refresh(&mut m);
     let Some(SendMark::Refused(why)) = &m.extra.send else {

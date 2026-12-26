@@ -875,10 +875,10 @@ mod tests {
     #[test]
     fn join_takes_a_channel() {
         assert_eq!(parse("/join hot"), Cmd::Join("hot".into()));
-        assert_eq!(parse("/j xqc"), Cmd::Join("xqc".into()));
+        assert_eq!(parse("/j x_7"), Cmd::Join("x_7".into()));
         assert_eq!(
-            parse("/join kick:trainwreckstv"),
-            Cmd::Join("kick:trainwreckstv".into())
+            parse("/join kick:t_demo_room_1"),
+            Cmd::Join("kick:t_demo_room_1".into())
         );
         assert_eq!(parse("  /join   hot  "), Cmd::Join("hot".into()));
     }
@@ -1111,9 +1111,9 @@ mod tests {
             })
         );
         assert_eq!(
-            parse("/alert add -c  Mellen "),
+            parse("/alert add -c  Me_own "),
             a(AlertCmd::Add {
-                pattern: "Mellen".into(),
+                pattern: "Me_own".into(),
                 case: true
             })
         );
@@ -1357,27 +1357,27 @@ mod tests {
                 providers: v.iter().map(|s| s.to_string()).collect(),
             })
         };
-        assert_eq!(parse("/emote import xqc"), imp("xqc", None, &[]));
-        assert_eq!(parse("/emote import #XQC"), imp("xqc", None, &[]));
+        assert_eq!(parse("/emote import x_7"), imp("x_7", None, &[]));
+        assert_eq!(parse("/emote import #X_7"), imp("x_7", None, &[]));
         assert_eq!(
-            parse("/emote import xqc 7tv ffz"),
-            imp("xqc", None, &["7tv", "ffz"])
+            parse("/emote import x_7 7tv ffz"),
+            imp("x_7", None, &["7tv", "ffz"])
         );
         assert_eq!(
-            parse("/emote import trainwreckstv kick bttv"),
-            imp("trainwreckstv", Some("kick"), &["bttv"])
+            parse("/emote import t_demo_room_1 kick bttv"),
+            imp("t_demo_room_1", Some("kick"), &["bttv"])
         );
         assert_eq!(
-            parse("/emote import kick:trainwreckstv"),
-            imp("trainwreckstv", Some("kick"), &[])
+            parse("/emote import kick:t_demo_room_1"),
+            imp("t_demo_room_1", Some("kick"), &[])
         );
         for bad in [
             "/emote import",
             "/emote import xq!c",
-            "/emote import xqc nope",
-            "/emote import xqc 7tv 7tv",
-            "/emote import xqc kick twitch",
-            "/emote import youtube:xqc",
+            "/emote import x_7 nope",
+            "/emote import x_7 7tv 7tv",
+            "/emote import x_7 kick twitch",
+            "/emote import youtube:x_7",
         ] {
             assert!(matches!(parse(bad), Cmd::Usage(_)), "{bad}");
         }
@@ -1442,7 +1442,7 @@ mod tests {
 
     #[test]
     fn open_is_ours_and_keep_is_gone() {
-        assert_eq!(parse("/open xqc"), Cmd::Open("xqc".into()));
+        assert_eq!(parse("/open x_7"), Cmd::Open("x_7".into()));
         assert_eq!(parse("/open kick:abc"), Cmd::Open("kick:abc".into()));
         assert!(matches!(parse("/open"), Cmd::Usage(_)));
         assert!(matches!(parse("/keep"), Cmd::Unknown(_)));
@@ -1458,7 +1458,7 @@ mod tests {
     fn part_and_quit_have_the_usual_aliases() {
         assert_eq!(parse("/part"), Cmd::Part(None));
         assert_eq!(parse("/leave"), Cmd::Part(None));
-        assert_eq!(parse("/part xqc"), Cmd::Part(Some("xqc".into())));
+        assert_eq!(parse("/part x_7"), Cmd::Part(Some("x_7".into())));
         assert_eq!(parse("/quit"), Cmd::Quit);
         assert_eq!(parse("/tour"), Cmd::Tour);
         assert_eq!(parse("/q"), Cmd::Quit);
@@ -1479,8 +1479,8 @@ mod tests {
         assert_eq!(parse("/gif  cat  jam "), Cmd::FindGif("cat  jam".into()));
         assert_eq!(parse("/gifs"), Cmd::FindGif(String::new()));
         assert_eq!(
-            parse("/registry kick:xqc"),
-            Cmd::Registry(Some("kick:xqc".into()))
+            parse("/registry kick:x_7"),
+            Cmd::Registry(Some("kick:x_7".into()))
         );
         assert_eq!(parse("/registry"), Cmd::Registry(None));
         assert_eq!(parse("/stats"), Cmd::Summary);

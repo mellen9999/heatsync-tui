@@ -173,13 +173,13 @@ fn a_tab_with_no_source_is_just_its_name_in_manage() {
     assert_eq!(manage_name(&special), special.name);
     assert!(!manage_name(&special).ends_with('·'));
     let a = app();
-    assert_eq!(manage_name(&a.channels[0]), "xqc·T");
+    assert_eq!(manage_name(&a.channels[0]), "x_7·T");
 }
 
 fn parked(cursor: u64) -> String {
     let mut a = app();
     for i in 0..3 {
-        let m = crate::sendmark::stand_in(Platform::Twitch, "xqc", "bob", &format!("line {i}"), i);
+        let m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "bob", &format!("line {i}"), i);
         a.channels[0].deliver(m);
     }
     a.mode = InputMode::Cursor;
@@ -229,7 +229,7 @@ fn a_tab_bar_longer_than_the_row_ends_in_a_mark_and_cuts_no_name() {
 
 #[test]
 fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at() {
-    const UC: &str = "UC8yh-UI81uUteMDSOwQyx1g";
+    const UC: &str = "UCexample-00000000000002";
     let mut a = app();
     a.channels.clear();
     a.emotes.clear();
@@ -239,9 +239,9 @@ fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at()
         (Platform::Youtube, "@mixyt".into()),
     ];
     for ch in [
-        Channel::new("forsen", Platform::Twitch, 5),
+        Channel::new("f_one1", Platform::Twitch, 5),
         Channel::new("slug", Platform::Kick, 5),
-        Channel::new("@drdisrespect", Platform::Youtube, 5),
+        Channel::new("@d_streamer_1", Platform::Youtube, 5),
         Channel::new(UC, Platform::Youtube, 5),
         merged,
     ] {
@@ -250,9 +250,9 @@ fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at()
     }
     let r = bar(&a, 200);
     for want in [
-        " forsen·T ",
+        " f_one1·T ",
         " slug·K ",
-        " drdisrespect·Y ",
+        " d_streamer_1·Y ",
         &format!(" {UC}·Y "),
         " mix·T+2 ",
     ] {
@@ -263,7 +263,7 @@ fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at()
         "{r:?}"
     );
     // the feed's own key keeps its `@`: it is what subscribes and what is saved
-    assert_eq!(a.channels[2].name, "@drdisrespect");
+    assert_eq!(a.channels[2].name, "@d_streamer_1");
 }
 
 /// the lit state of each `[x]` chip in the box's row, by its words: true = reverse video.
@@ -293,7 +293,7 @@ fn a_merged_tabs_box_draws_a_chip_per_source_lit_where_the_line_goes() {
     let mut a = app();
     a.channels[0].extra = vec![
         (Platform::Twitch, "poke".into()),
-        (Platform::Kick, "xqc".into()),
+        (Platform::Kick, "x_7".into()),
     ];
     a.mode = InputMode::Insert;
     // an untouched tab sends to its one channel; the others are there, dim, so you can see what you could add
@@ -323,11 +323,11 @@ fn a_merged_tabs_box_draws_a_chip_per_source_lit_where_the_line_goes() {
     assert!(b[(k, 0)]
         .modifier
         .contains(ratatui::style::Modifier::CROSSED_OUT));
-    // a tab with one source has no chips: its tag is the old `xqc·T`
+    // a tab with one source has no chips: its tag is the old `x_7·T`
     let mut b = app();
     b.mode = InputMode::Insert;
     assert!(chips_lit(&b, 80).is_empty());
-    assert!(row(&b, 80).contains("xqc·T "), "{}", row(&b, 80));
+    assert!(row(&b, 80).contains("x_7·T "), "{}", row(&b, 80));
 }
 
 /// connected is the green dot and the channel count, no word: the word that stood there, "live", read as

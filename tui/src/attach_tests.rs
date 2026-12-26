@@ -19,7 +19,7 @@ fn striped() -> App {
     a.channels[0].messages.clear();
     for i in 0..6 {
         let mut m =
-            crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "xqc", "u", "hello", 1);
+            crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "x_7", "u", "hello", 1);
         m.extra.send = None;
         m.text = format!("line {i}");
         a.channels[0].record(m, 1);

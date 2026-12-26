@@ -84,35 +84,35 @@ fn the_kick_months_and_the_twitch_set_survive_the_wire() {
 #[test]
 fn letters_ask_for_nothing_and_a_room_is_asked_once_per_ttl() {
     let mut off = BadgePics::new(false);
-    assert!(!off.want(Platform::Twitch, "xqc"));
+    assert!(!off.want(Platform::Twitch, "x_7"));
     assert!(off.rooms.is_empty());
 
     let mut on = BadgePics::new(true);
     assert!(!on.want(Platform::Youtube, "vid"), "youtube has no map");
-    assert!(on.want(Platform::Twitch, "XQC"));
-    assert!(!on.want(Platform::Twitch, "xqc"), "already coming");
+    assert!(on.want(Platform::Twitch, "X_7"));
+    assert!(!on.want(Platform::Twitch, "x_7"), "already coming");
     on.tx
-        .send((Platform::Twitch, "xqc".into(), Some(twitch_map())))
+        .send((Platform::Twitch, "x_7".into(), Some(twitch_map())))
         .unwrap();
     on.pump();
-    assert!(!on.want(Platform::Twitch, "xqc"), "fresh");
+    assert!(!on.want(Platform::Twitch, "x_7"), "fresh");
     let later = Instant::now() + TTL;
     assert!(
-        on.want_at(Platform::Twitch, "xqc", later),
+        on.want_at(Platform::Twitch, "x_7", later),
         "stale after the ttl"
     );
     // a failed ask keeps the last good map and waits before trying again
-    on.tx.send((Platform::Twitch, "xqc".into(), None)).unwrap();
+    on.tx.send((Platform::Twitch, "x_7".into(), None)).unwrap();
     on.pump();
-    let room = &on.rooms[&(Platform::Twitch, "xqc".into())];
+    let room = &on.rooms[&(Platform::Twitch, "x_7".into())];
     assert!(room.map.is_some() && !room.busy);
-    assert!(!on.want(Platform::Twitch, "xqc"));
+    assert!(!on.want(Platform::Twitch, "x_7"));
 }
 
 #[test]
 fn no_graphics_tier_asks_for_nothing() {
     let mut on = BadgePics::new(true);
-    let ch = Channel::new("xqc", Platform::Twitch, 10);
+    let ch = Channel::new("x_7", Platform::Twitch, 10);
     on.sweep(false, &[ch]);
     assert!(on.rooms.is_empty());
 }
@@ -498,7 +498,7 @@ fn only_a_plain_room_name_is_ever_asked_for() {
         assert!(fetch(Platform::Twitch, bad).is_none(), "{bad:?}");
     }
     assert!(on.rooms.is_empty());
-    assert!(on.want(Platform::Kick, "Nl_Kripp-2"));
+    assert!(on.want(Platform::Kick, "Nl_Demo1-2"));
 }
 
 #[test]

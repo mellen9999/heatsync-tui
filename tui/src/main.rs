@@ -492,7 +492,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     // `--mock scene` adds the test tabs (every kind of row the terminal draws) after the demo's
     let mock_scene = mock_mode && args.iter().any(|a| a == "scene");
     let chan_args: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
-    // a name that can be no channel (a typo like `xqc!`, another site's address) is said and nothing
+    // a name that can be no channel (a typo like `x_7!`, another site's address) is said and nothing
     // opens, before the screen is taken; the demo's own words (`scene`) are not channels
     if let Some(bad) = chan_args
         .iter()
@@ -1205,7 +1205,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
 }
 
 /// one tab spec: `+`-joined subs merge into a single interleaved tab
-/// (`nl_kripp+kick:nl_kripp+yt:VIDEOID`). whitespace separates too — channel
+/// (`nl_demo1+kick:nl_demo1+yt:VIDEOID`). whitespace separates too — channel
 /// names never contain spaces, so `a kick:a` typed in the join prompt means
 /// the same merge.
 pub(crate) fn parse_tab(tok: &str) -> Vec<Sub> {
@@ -1262,7 +1262,7 @@ pub(crate) fn bad_part(tok: &str) -> Option<&str> {
 }
 
 /// the channels of a tab spec, split on `+` and spaces; a pasted address stays whole, so a `+` in
-/// its query (`twitch.tv/xqc?x=a+b`) is no second channel.
+/// its query (`twitch.tv/x_7?x=a+b`) is no second channel.
 fn spec_parts(tok: &str) -> impl Iterator<Item = &str> {
     tok.split_whitespace().flat_map(|w| {
         let whole = heatsync_core::chanurl::channel(w).is_some()
@@ -1296,7 +1296,7 @@ pub(crate) fn parse_sub(tok: &str) -> Sub {
     }
 }
 
-/// a twitch name as irc writes it, `#xqc`, is the channel `xqc`.
+/// a twitch name as irc writes it, `#x_7`, is the channel `x_7`.
 fn irc_name(tok: &str) -> String {
     tok.strip_prefix('#').unwrap_or(tok).to_string()
 }
@@ -1636,17 +1636,17 @@ mod spec_tests {
     #[test]
     fn plus_and_whitespace_both_merge() {
         let want = vec![
-            (Platform::Twitch, "nl_kripp".to_string()),
-            (Platform::Kick, "nl_kripp".to_string()),
+            (Platform::Twitch, "nl_demo1".to_string()),
+            (Platform::Kick, "nl_demo1".to_string()),
             (Platform::Youtube, "4tDC0sKhTnA".to_string()),
         ];
-        assert_eq!(parse_tab("nl_kripp+kick:nl_kripp+yt:4tDC0sKhTnA"), want);
+        assert_eq!(parse_tab("nl_demo1+kick:nl_demo1+yt:4tDC0sKhTnA"), want);
         assert_eq!(
-            parse_tab("twitch:nl_kripp kick:nl_kripp yt:4tDC0sKhTnA"),
+            parse_tab("twitch:nl_demo1 kick:nl_demo1 yt:4tDC0sKhTnA"),
             want
         );
         assert_eq!(
-            parse_tab("  nl_kripp  +  kick:nl_kripp "),
+            parse_tab("  nl_demo1  +  kick:nl_demo1 "),
             want[..2].to_vec()
         );
     }
@@ -1689,48 +1689,48 @@ mod spec_tests {
 
     #[test]
     fn a_part_that_names_no_channel_is_found_and_an_irc_name_is_one() {
-        assert_eq!(bad_part("xqc+kick:train-wreck+yt:@pgl"), None);
-        assert_eq!(bad_part("xqc+https://www.twitch.tv/forsen"), None);
-        assert_eq!(bad_part("#xqc"), None);
-        assert_eq!(parse_sub("#xqc"), (Platform::Twitch, "xqc".to_string()));
-        assert_eq!(bad_part("xqc+xqc!"), Some("xqc!"));
+        assert_eq!(bad_part("x_7+kick:t_demo-room+yt:@p_7"), None);
+        assert_eq!(bad_part("x_7+https://www.twitch.tv/f_one1"), None);
+        assert_eq!(bad_part("#x_7"), None);
+        assert_eq!(parse_sub("#x_7"), (Platform::Twitch, "x_7".to_string()));
+        assert_eq!(bad_part("x_7+x_7!"), Some("x_7!"));
         // a `+` in an address's query is no second channel; between addresses it still joins them
         assert_eq!(
-            parse_tab("https://www.twitch.tv/xqc?x=a+b"),
-            vec![(Platform::Twitch, "xqc".to_string())]
+            parse_tab("https://www.twitch.tv/x_7?x=a+b"),
+            vec![(Platform::Twitch, "x_7".to_string())]
         );
-        assert_eq!(bad_part("https://www.twitch.tv/xqc?x=a+b!"), None);
+        assert_eq!(bad_part("https://www.twitch.tv/x_7?x=a+b!"), None);
         assert_eq!(
-            parse_tab("https://twitch.tv/xqc+kick:xqc"),
+            parse_tab("https://twitch.tv/x_7+kick:x_7"),
             vec![
-                (Platform::Twitch, "xqc".to_string()),
-                (Platform::Kick, "xqc".to_string())
+                (Platform::Twitch, "x_7".to_string()),
+                (Platform::Kick, "x_7".to_string())
             ]
         );
         // a twitch address that only mentions youtube is the twitch channel
         assert_eq!(
-            parse_sub("https://www.twitch.tv/xqc?ref=youtube.com"),
-            (Platform::Twitch, "xqc".to_string())
+            parse_sub("https://www.twitch.tv/x_7?ref=youtube.com"),
+            (Platform::Twitch, "x_7".to_string())
         );
         assert_eq!(
-            bad_part("https://example.com/xqc"),
-            Some("https://example.com/xqc")
+            bad_part("https://example.com/x_7"),
+            Some("https://example.com/x_7")
         );
         assert_eq!(bad_part("kick:"), Some("kick:"));
-        assert_eq!(bad_part("xqc yt:!!"), Some("yt:!!"));
+        assert_eq!(bad_part("x_7 yt:!!"), Some("yt:!!"));
     }
 
     #[test]
     fn a_pasted_twitch_or_kick_address_opens_its_channel_and_merges() {
         assert_eq!(
-            parse_sub("https://www.twitch.tv/xQc"),
-            (Platform::Twitch, "xqc".to_string())
+            parse_sub("https://www.twitch.tv/x_7"),
+            (Platform::Twitch, "x_7".to_string())
         );
         assert_eq!(
-            parse_tab("https://www.twitch.tv/xqc+https://kick.com/xqc"),
+            parse_tab("https://www.twitch.tv/x_7+https://kick.com/x_7"),
             vec![
-                (Platform::Twitch, "xqc".to_string()),
-                (Platform::Kick, "xqc".to_string())
+                (Platform::Twitch, "x_7".to_string()),
+                (Platform::Kick, "x_7".to_string())
             ]
         );
     }
@@ -1738,12 +1738,12 @@ mod spec_tests {
     #[test]
     fn a_youtube_handle_is_a_tab_name_in_args_urls_and_merged_tabs() {
         let yt = |n: &str| (Platform::Youtube, n.to_string());
-        assert_eq!(parse_sub("yt:@mellen"), yt("@mellen"));
-        assert_eq!(parse_sub("yt:mellen"), yt("@mellen"));
-        assert_eq!(parse_sub("youtube:@Mellen"), yt("@Mellen"));
+        assert_eq!(parse_sub("yt:@me_own"), yt("@me_own"));
+        assert_eq!(parse_sub("yt:me_own"), yt("@me_own"));
+        assert_eq!(parse_sub("youtube:@Me_own"), yt("@Me_own"));
         assert_eq!(
-            parse_sub("https://www.youtube.com/@mellen/live"),
-            yt("@mellen")
+            parse_sub("https://www.youtube.com/@me_own/live"),
+            yt("@me_own")
         );
         assert_eq!(
             parse_sub("yt:4tDC0sKhTnA"),
@@ -1752,13 +1752,13 @@ mod spec_tests {
         );
         assert_eq!(parse_sub("yt:@4tDC0sKhTnA"), yt("@4tDC0sKhTnA"));
         assert_eq!(
-            parse_sub("yt:kripparrian"),
-            yt("@kripparrian"),
+            parse_sub("yt:examplename"),
+            yt("@examplename"),
             "a plain lowercase 11-character word is a handle"
         );
         assert_eq!(
-            parse_tab("nl_kripp+yt:@nl_kripp"),
-            vec![(Platform::Twitch, "nl_kripp".to_string()), yt("@nl_kripp")]
+            parse_tab("nl_demo1+yt:@nl_demo1"),
+            vec![(Platform::Twitch, "nl_demo1".to_string()), yt("@nl_demo1")]
         );
     }
 }

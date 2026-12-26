@@ -9,7 +9,7 @@ use serde_json::json;
 /// the cells of the screen after one line from `who` saying `words` landed in a room
 fn cells(who: &str, words: &str) -> Vec<String> {
     let mut a = crate::special::tests::app();
-    let f = json!({"type": "irc:message", "channel": "xqc", "message": {
+    let f = json!({"type": "irc:message", "channel": "x_7", "message": {
         "username": who, "displayName": who, "content": words, "id": "p1"}});
     let Event::Chat(l) = proto::parse(&f.to_string()) else {
         panic!("the line did not land");

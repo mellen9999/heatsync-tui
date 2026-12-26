@@ -156,9 +156,9 @@ mod tests {
 
     fn rooms() -> Vec<(Platform, String)> {
         vec![
-            (Platform::Twitch, "xqc".into()),
-            (Platform::Kick, "kripp".into()),
-            (Platform::Twitch, "pokimane".into()),
+            (Platform::Twitch, "x_7".into()),
+            (Platform::Kick, "ex_p5".into()),
+            (Platform::Twitch, "p_strm_1".into()),
         ]
     }
 
@@ -182,8 +182,8 @@ mod tests {
         s.line(&line(Platform::Kick, 900_000, 0));
         let asks = s.asks(&rooms());
         assert_eq!(asks.len(), 2, "kick is not asked");
-        assert!(asks[0].contains(r#""channel":"xqc""#) && asks[0].contains("irc:resume"));
-        assert!(asks[1].contains(r#""channel":"pokimane""#));
+        assert!(asks[0].contains(r#""channel":"x_7""#) && asks[0].contains("irc:resume"));
+        assert!(asks[1].contains(r#""channel":"p_strm_1""#));
         assert_eq!(
             since(&asks[0]),
             490_000,
@@ -232,52 +232,52 @@ mod tests {
     #[test]
     fn a_kick_line_past_the_count_asked_from_and_said_before_the_asking_is_the_answer() {
         let mut s = Seen::default();
-        s.line(&kick_line("kripp", 5));
+        s.line(&kick_line("ex_p5", 5));
         s.asked(&rooms(), 1_000_000);
         // said while the socket was down, arriving just after the asking
-        assert!(s.answer(&said("Kripp", 6, 990_000), 1_000_400));
+        assert!(s.answer(&said("Ex_p5", 6, 990_000), 1_000_400));
         // said now: never before the asking
-        assert!(!s.answer(&said("kripp", 7, 1_000_100), 1_000_400));
-        assert!(!s.answer(&said("kripp", 7, 1_000_000), 1_000_400));
+        assert!(!s.answer(&said("ex_p5", 7, 1_000_100), 1_000_400));
+        assert!(!s.answer(&said("ex_p5", 7, 1_000_000), 1_000_400));
         // not past the count asked from, no count, no time of its own
-        assert!(!s.answer(&said("kripp", 5, 990_000), 1_000_400));
-        assert!(!s.answer(&said("kripp", 0, 990_000), 1_000_400));
-        assert!(!s.answer(&said("kripp", 6, 0), 1_000_400));
+        assert!(!s.answer(&said("ex_p5", 5, 990_000), 1_000_400));
+        assert!(!s.answer(&said("ex_p5", 0, 990_000), 1_000_400));
+        assert!(!s.answer(&said("ex_p5", 6, 0), 1_000_400));
         // another room, another platform
         assert!(!s.answer(&said("other", 6, 990_000), 1_000_400));
-        let mut tw = said("kripp", 6, 990_000);
+        let mut tw = said("ex_p5", 6, 990_000);
         tw.platform = Platform::Twitch;
         assert!(!s.answer(&tw, 1_000_400));
         // an answer is over half a minute on: a line then that says it was said earlier is not one
-        assert!(s.answer(&said("kripp", 6, 990_000), 1_029_999));
-        assert!(!s.answer(&said("kripp", 6, 990_000), 1_030_000));
+        assert!(s.answer(&said("ex_p5", 6, 990_000), 1_029_999));
+        assert!(!s.answer(&said("ex_p5", 6, 990_000), 1_030_000));
     }
 
     #[test]
     fn a_room_never_asked_or_left_since_has_no_answer() {
         let mut s = Seen::default();
-        s.line(&kick_line("kripp", 5));
-        assert!(!s.answer(&said("kripp", 6, 1), 2), "never asked");
+        s.line(&kick_line("ex_p5", 5));
+        assert!(!s.answer(&said("ex_p5", 6, 1), 2), "never asked");
         s.asked(&rooms(), 1_000_000);
-        s.forget_kick("kripp");
-        assert!(!s.answer(&said("kripp", 6, 990_000), 1_000_400), "left");
+        s.forget_kick("ex_p5");
+        assert!(!s.answer(&said("ex_p5", 6, 990_000), 1_000_400), "left");
         // a socket that heard nothing asks nothing, so a first connect hears every line live
         let mut f = Seen::default();
         f.asked(&rooms(), 1_000_000);
-        assert!(!f.answer(&said("kripp", 6, 990_000), 1_000_400));
+        assert!(!f.answer(&said("ex_p5", 6, 990_000), 1_000_400));
     }
 
     #[test]
     fn a_kick_room_is_asked_from_the_last_count_it_was_heard_at() {
         let mut s = Seen::default();
-        s.line(&kick_line("Kripp", 7));
-        s.line(&kick_line("kripp", 9));
-        s.line(&kick_line("kripp", 8));
+        s.line(&kick_line("Ex_p5", 7));
+        s.line(&kick_line("ex_p5", 9));
+        s.line(&kick_line("ex_p5", 8));
         s.line(&kick_line("elsewhere", 3));
         let f = kick_ask(&s);
         assert_eq!(
             f["channels"],
-            serde_json::json!([{"channel": "kick/kripp", "lastSeq": 9}]),
+            serde_json::json!([{"channel": "kick/ex_p5", "lastSeq": 9}]),
             "the newest count, only for a room that is joined"
         );
         // a socket that heard nothing from twitch still asks kick, and asks no twitch room
@@ -288,13 +288,13 @@ mod tests {
     fn a_kick_room_that_was_left_or_never_counted_is_not_asked() {
         let mut s = Seen::default();
         assert!(s.asks(&rooms()).is_empty());
-        s.line(&kick_line("kripp", 0));
+        s.line(&kick_line("ex_p5", 0));
         assert!(
             s.asks(&rooms()).is_empty(),
             "a line with no count says nothing"
         );
-        s.line(&kick_line("kripp", 4));
-        s.forget_kick("KRIPP");
+        s.line(&kick_line("ex_p5", 4));
+        s.forget_kick("EX_P5");
         assert!(s.asks(&rooms()).is_empty());
     }
 
@@ -313,7 +313,7 @@ mod tests {
     fn twitch_and_kick_are_asked_together() {
         let mut s = Seen::default();
         s.heard(1_000_000);
-        s.line(&kick_line("kripp", 2));
+        s.line(&kick_line("ex_p5", 2));
         let asks = s.asks(&rooms());
         assert_eq!(asks.len(), 3, "two twitch rooms and one kick frame");
         assert!(asks[2].contains("ack:channels"));

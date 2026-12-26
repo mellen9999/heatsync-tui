@@ -237,7 +237,7 @@ fn shield_warn_announce_and_shoutout_hit_their_routes_with_the_room() {
         typed(&mut a, "/announce blue raid at 8"),
         "announced in room"
     );
-    assert_eq!(typed(&mut a, "/so Forsen"), "shouted out forsen in room");
+    assert_eq!(typed(&mut a, "/so F_one1"), "shouted out f_one1 in room");
     let s = seen(&f);
     let at = |i: usize| {
         (
@@ -258,7 +258,7 @@ fn shield_warn_announce_and_shoutout_hit_their_routes_with_the_room() {
         Some(json!({"channel":"room","message":"raid at 8","color":"blue"}))
     );
     assert_eq!(at(3), ("POST", "shoutout"));
-    assert_eq!(s[3].2, Some(json!({"channel":"room","to_user":"forsen"})));
+    assert_eq!(s[3].2, Some(json!({"channel":"room","to_user":"f_one1"})));
 }
 
 #[test]

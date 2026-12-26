@@ -1168,10 +1168,10 @@ mod tests {
         let i = special::add(&mut a, TabKind::Mentions);
         let local = Mention {
             platform: Platform::Twitch,
-            channel: "xqc".into(),
+            channel: "x_7".into(),
             user: "bob".into(),
             color: None,
-            text: "hey mellen long message here".into(),
+            text: "hey me_own long message here".into(),
             id: None,
             at: 100,
         };
@@ -1179,7 +1179,7 @@ mod tests {
         let hit = |user: &str, text: &str, id: &str| heatsync_core::social::Hit {
             id: Some(id.into()),
             platform: Platform::Twitch,
-            channel: "xqc".into(),
+            channel: "x_7".into(),
             user: user.into(),
             text: text.into(),
             at: 0,
@@ -1188,8 +1188,8 @@ mod tests {
         a.special
             .social_tx
             .send(Msg::Hits(vec![
-                hit("amy", "mellen?", "m3"),
-                hit("bob", "hey mellen long", "m1"),
+                hit("amy", "me_own?", "m3"),
+                hit("bob", "hey me_own long", "m1"),
             ]))
             .unwrap();
         drain(&mut a);
@@ -1199,7 +1199,7 @@ mod tests {
         // opening again brings the same hits: nothing doubles
         a.special
             .social_tx
-            .send(Msg::Hits(vec![hit("amy", "mellen?", "m3")]))
+            .send(Msg::Hits(vec![hit("amy", "me_own?", "m3")]))
             .unwrap();
         drain(&mut a);
         assert_eq!(a.channels[i].messages.len(), 2);

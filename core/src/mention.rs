@@ -59,17 +59,17 @@ mod tests {
 
     #[test]
     fn a_name_in_a_sentence_pings_in_any_case_with_or_without_an_at() {
-        let me = ["Mellen".to_string()];
+        let me = ["Me_own".to_string()];
         for t in [
-            "hi @Mellen,",
-            "MELLEN!",
-            "(mellen)",
-            "mellen-bot",
-            "hey mellen's",
+            "hi @Me_own,",
+            "ME_OWN!",
+            "(me_own)",
+            "me_own-bot",
+            "hey me_own's",
         ] {
             assert!(names_any(t, &me), "{t}");
         }
-        for t in ["mellens", "bobmellen", "mellen2", "mellen_x", ""] {
+        for t in ["me_owns", "bobme_own", "me_own2", "me_own_x", ""] {
             assert!(!names_any(t, &me), "{t}");
         }
     }

@@ -191,13 +191,13 @@ fn mods_say(n: usize, text: &str) -> App {
     a.badges = crate::badgepics::BadgePics::new(true);
     a.badges.seed(
         Platform::Twitch,
-        "xqc",
+        "x_7",
         crate::badgepics::Map::twitch(&serde_json::json!({"badges": {"moderator/1": MOD_ART}})),
     );
     a.channels[0].messages.clear();
     for i in 0..n {
         let mut m =
-            crate::sendmark::stand_in(Platform::Twitch, "xqc", "u", &format!("{text} {i}"), 1);
+            crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", &format!("{text} {i}"), 1);
         m.extra.send = None;
         m.badges = vec![heatsync_core::Badge::from_name("moderator", 1).unwrap()];
         a.channels[0].record(m, 1);

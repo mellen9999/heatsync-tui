@@ -354,7 +354,7 @@ mod tests {
         use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
         let mut a = crate::special::tests::app();
         let mut m =
-            crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "xqc", "bob", "hi there", 1);
+            crate::sendmark::stand_in(heatsync_core::Platform::Twitch, "x_7", "bob", "hi there", 1);
         m.extra.send = None;
         m.id = Some("m1".into());
         m.extra.ts = 1_796_000_000;

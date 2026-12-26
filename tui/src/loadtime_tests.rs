@@ -47,12 +47,12 @@ fn room(loaders: usize) -> App {
         start: Instant::now(),
         connected: true,
     };
-    app.channels = vec![Channel::new("xqc", Platform::Twitch, 200)];
+    app.channels = vec![Channel::new("x_7", Platform::Twitch, 200)];
     app.emotes = vec![EmoteSet::from_list((0..PICS).map(emote)).into()];
     for i in 0..PICS {
         let mut m = crate::sendmark::stand_in(
             Platform::Twitch,
-            "xqc",
+            "x_7",
             &format!("ann{}", i % 7),
             &format!("Pic{i:02}"),
             i as u64 + 1,
