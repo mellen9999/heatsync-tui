@@ -5,6 +5,9 @@
 //! i composes, o joins, m manages, v walks the messages with a cursor, q quits;
 //! `?` lists them all. chat follows live until a key scrolls it back.
 
+/// the lines a tab keeps, as the desktop app keeps: a merged tab's twitch, kick and youtube catch-up after a
+/// network drop fits whole (a 90s gap in a busy room is ~340 lines).
+pub(crate) const SCROLLBACK: usize = 1000;
 mod accounttabs;
 mod acctset;
 mod acctwrite;
@@ -893,7 +896,7 @@ fn build_live(
     let mut emotes = Vec::new();
     for tab in &tabs {
         let (platform, name) = &tab[0];
-        let mut ch = Channel::new(name, *platform, 200);
+        let mut ch = Channel::new(name, *platform, SCROLLBACK);
         ch.extra = tab[1..].to_vec();
         channels.push(ch);
         emotes.push(EmoteSet::new().into());

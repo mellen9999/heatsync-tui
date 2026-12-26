@@ -55,7 +55,7 @@ pub(crate) fn add_tab(app: &mut App, subs: &[Sub]) {
     let Some((platform, name)) = subs.first() else {
         return;
     };
-    let mut ch = Channel::new(name, *platform, 200);
+    let mut ch = Channel::new(name, *platform, crate::SCROLLBACK);
     ch.extra = subs[1..].to_vec();
     for (p, n) in ch.subs() {
         start_sub(app, p, n);
