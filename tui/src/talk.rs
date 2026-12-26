@@ -849,8 +849,8 @@ mod tests {
         let mut a = live(&f);
         let whispers = whispers_tab(&mut a, &f);
         let chat = |a: &App, name: &str| a.channels.iter().position(|c| c.name == name).unwrap();
-        let (kripp, xqc) = (chat(&a, "kripp"), chat(&a, "xqc"));
-        a.focus = kripp;
+        let (kick_tab, twitch_tab) = (chat(&a, "ex_p5"), chat(&a, "x_7"));
+        a.focus = kick_tab;
         learn(
             &mut a,
             Contact {
@@ -863,25 +863,28 @@ mod tests {
         assert!(direct(&mut a, false, "bob", "hi bob"));
         let m = answer(&a);
         assert!(
-            told_rows(&a, kripp).is_empty(),
+            told_rows(&a, kick_tab).is_empty(),
             "nothing is told before it went"
         );
         a.special.social_tx.send(m).unwrap();
         drain(&mut a);
         assert_eq!(
-            told_rows(&a, kripp),
+            told_rows(&a, kick_tab),
             [("Bob".into(), TagKind::Whisper, "hi bob".into())]
         );
-        let row = a.channels[kripp].messages.back().unwrap();
+        let row = a.channels[kick_tab].messages.back().unwrap();
         assert_eq!(row.user, tr("social.you"));
         assert_eq!(row.id, None, "no room action can reach it");
         assert_eq!(reply_prefill(row).as_deref(), Some("/w Bob "));
-        assert!(told_rows(&a, xqc).is_empty(), "the other chat has none");
+        assert!(
+            told_rows(&a, twitch_tab).is_empty(),
+            "the other chat has none"
+        );
         assert!(
             told_rows(&a, whispers).is_empty(),
             "the whispers tab has the real row, not this one"
         );
-        assert_eq!(a.channels[kripp].unread(), heatsync_core::Unread::None);
+        assert_eq!(a.channels[kick_tab].unread(), heatsync_core::Unread::None);
         // the server tells the same send to every socket: the whispers tab draws it, the chat gets no second
         special::event(
             &mut a,
@@ -894,7 +897,7 @@ mod tests {
                 emotes: Vec::new(),
             }),
         );
-        assert_eq!(told_rows(&a, kripp).len(), 1, "once");
+        assert_eq!(told_rows(&a, kick_tab).len(), 1, "once");
     }
 
     #[test]
@@ -905,8 +908,8 @@ mod tests {
         ]);
         let mut a = live(&f);
         let tab = whispers_tab(&mut a, &f);
-        let xqc = a.channels.iter().position(|c| c.name == "xqc").unwrap();
-        a.focus = xqc;
+        let twitch_tab = a.channels.iter().position(|c| c.name == "x_7").unwrap();
+        a.focus = twitch_tab;
         let bob = Contact {
             name: "Bob".into(),
             login: "bob".into(),
@@ -919,7 +922,10 @@ mod tests {
         assert!(matches!(m, Msg::Missing(..)));
         a.special.social_tx.send(m).unwrap();
         drain(&mut a);
-        assert!(told_rows(&a, xqc).is_empty(), "a failed send shows no echo");
+        assert!(
+            told_rows(&a, twitch_tab).is_empty(),
+            "a failed send shows no echo"
+        );
         // typed in the open conversation of the whispers tab
         a.focus = tab;
         a.search.with = Some(bob);
