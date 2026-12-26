@@ -13,7 +13,7 @@ use heatsync_core::tabsets::TabSets;
 use heatsync_core::{Message, TabKind, TagKind};
 
 /// the switches of the account's `inlineNotifs` map the terminal reads, by config key and option name.
-/// (`moment` is the terminal's own `event_spike`.)
+/// (`moment` is the spike row's `event_spike`: `events.rs`, not here.)
 pub(crate) const KEYS: [(&str, &str); 4] = [
     ("inline_op", "op"),
     ("inline_mop", "mop"),

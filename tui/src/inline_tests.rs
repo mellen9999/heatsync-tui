@@ -184,11 +184,13 @@ fn the_accounts_inline_map_moves_the_four_switches_and_the_old_dm_line_is_the_dm
             ("inline_op", 0),
             ("inline_mop", 0),
             ("inline_re", 1),
-            ("inline_dm", 1)
+            ("inline_dm", 1),
+            ("event_spike", 0)
         ]
     );
     acctset::apply(&mut a, set);
     assert!(!a.inline.op && !a.inline.mop && a.inline.re && a.inline.dm);
+    assert!(!a.events.get(heatsync_core::events::Switch::Spike));
     // an `inline_dms=on` line of an older config is the dm switch, pinned (this machine's word)
     let old = crate::config::parse("inline_dms=on\nzebra=on\n");
     assert!(old.inline.dm && old.inline.op);

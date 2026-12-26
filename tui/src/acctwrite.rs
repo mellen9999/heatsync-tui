@@ -20,7 +20,10 @@ use std::sync::OnceLock;
 pub(crate) fn patch(key: &str, pick: Pick) -> Option<(&'static str, Value)> {
     let on = pick > 0;
     if let Some(sw) = heatsync_core::events::Switch::of_key(key) {
-        return sw.option().map(|o| (acctset::EVENTS, json!({ o: on })));
+        return match sw.inline_option() {
+            Some(o) => Some((acctset::INLINE, json!({ o: on }))),
+            None => sw.option().map(|o| (acctset::EVENTS, json!({ o: on }))),
+        };
     }
     if let Some((_, o)) = crate::inline::KEYS.iter().find(|(k, _)| *k == key) {
         return Some((acctset::INLINE, json!({ *o: on })));
@@ -181,8 +184,11 @@ mod tests {
         );
         // the tab bar's side is the extension's own layout: the account refuses it from a terminal
         assert_eq!(patch("tab_pos", 1), None);
-        // the terminal's own spike switch and a setting the account has no key for
-        assert_eq!(patch("event_spike", 1), None);
+        // the spike row is the inline map's `moment`; a setting the account has no key for is none
+        assert_eq!(
+            patch("event_spike", 0),
+            Some(("inlineNotifs", json!({ "moment": false })))
+        );
         assert_eq!(patch("timestamp_seconds", 1), None);
     }
 

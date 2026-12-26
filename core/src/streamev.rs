@@ -17,6 +17,10 @@ use crate::Platform;
 pub const HOLD_MS: u64 = 2_000;
 /// a "switched to" for the game a channel just went live with, inside this, is the same news.
 pub const ECHO_MS: u64 = 30_000;
+/// one hot-chat callout per channel per this long (the server's own cooldown; the extension keeps it too).
+pub const SPIKE_GAP_MS: u64 = 10 * 60 * 1000;
+/// channels whose last callout is remembered.
+const SPIKE_KEYS: usize = 200;
 /// identical channel+text inside this is a re-broadcast.
 pub const DEDUPE_MS: u64 = 60_000;
 /// a reload only brings back stored events this young (`replayKeeps`).
@@ -38,6 +42,8 @@ pub struct StreamEvents {
     seen: HashSet<Key>,
     /// channel+text → last shown, for the 60s dedupe.
     recent: HashMap<(Key, String), u64>,
+    /// channels' last hot-chat callout: key → at_ms.
+    spiked: HashMap<Key, u64>,
 }
 
 impl StreamEvents {
@@ -51,6 +57,25 @@ impl StreamEvents {
         for (p, c) in live {
             self.seen.insert((p, c.to_lowercase()));
         }
+    }
+
+    /// may this hot-chat callout show: the first for its channel in [`SPIKE_GAP_MS`]. asking is taking the
+    /// slot.
+    pub fn spike_due(&mut self, line: &ChatLine, now_ms: u64) -> bool {
+        let k = key(line);
+        if self
+            .spiked
+            .get(&k)
+            .is_some_and(|at| now_ms.saturating_sub(*at) < SPIKE_GAP_MS)
+        {
+            return false;
+        }
+        if self.spiked.len() >= SPIKE_KEYS {
+            self.spiked
+                .retain(|_, at| now_ms.saturating_sub(*at) < SPIKE_GAP_MS);
+        }
+        self.spiked.insert(k, now_ms);
+        true
     }
 
     /// is this channel live as far as this run knows: it went live (or was live when we connected) and has

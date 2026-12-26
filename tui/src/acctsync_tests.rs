@@ -292,12 +292,21 @@ fn the_inline_rows_are_the_accounts_own_map_with_its_defaults() {
             "{key}: the bridge carries {option} as a site key"
         );
     }
-    // `moment` is the one option the terminal keeps for its own spike switch
-    let read: Vec<&str> = crate::inline::KEYS.iter().map(|k| k.1).collect();
+    // `moment` is the spike row's switch
+    let mut read: Vec<&str> = crate::inline::KEYS.iter().map(|k| k.1).collect();
+    read.extend(
+        heatsync_core::events::ALL
+            .iter()
+            .filter_map(|sw| sw.inline_option()),
+    );
     let unread: Vec<&&str> = options.iter().filter(|o| !read.contains(o)).collect();
+    assert!(
+        unread.is_empty(),
+        "the account has options the terminal does not read: {unread:?}"
+    );
     assert_eq!(
-        unread,
-        [&"moment"],
-        "the account has options the terminal does not read"
+        e["default"]["moment"],
+        heatsync_core::events::Switch::Spike.default_on(),
+        "moment: what a new login starts as"
     );
 }

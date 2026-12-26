@@ -352,17 +352,18 @@ mod tests {
         let mut app = crate::special::tests::app();
         // the shared contract ships offline off, the rest on (hype trains and redeems too)
         assert_eq!(
-            [OFFLINE, HYPE, REDEEM, RAID, KICK_SUB, SPIKE, SWITCHED, ONLINE]
-                .map(|r| shown(&mut app, r)),
-            [0, 1, 1, 1, 1, 1, 1, 1]
+            [OFFLINE, HYPE, REDEEM, RAID, KICK_SUB, SWITCHED, ONLINE].map(|r| shown(&mut app, r)),
+            [0, 1, 1, 1, 1, 1, 1]
         );
+        // the spike lands in the room tabs itself (see the hot-chat test), so it is counted there
+        assert_eq!(shown(&mut app, SPIKE), 0);
+        assert_eq!(app.channels[0].messages.len(), 1);
         for (raw, sw) in [
             (OFFLINE, Switch::Offline),
             (HYPE, Switch::Hype),
             (REDEEM, Switch::Redeem),
             (RAID, Switch::Raid),
             (KICK_SUB, Switch::Sub),
-            (SPIKE, Switch::Spike),
         ] {
             // a fresh app each time: the guards' 60s dedupe would hide a repeat
             let mut app = crate::special::tests::app();
@@ -370,6 +371,10 @@ mod tests {
             app.events.set(sw, !on);
             assert_eq!(shown(&mut app, raw), usize::from(!on), "{sw:?} flipped");
         }
+        let mut quiet = crate::special::tests::app();
+        quiet.events.set(Switch::Spike, false);
+        shown(&mut quiet, SPIKE);
+        assert!(quiet.channels[0].messages.is_empty(), "spike off");
     }
 
     #[test]
@@ -725,6 +730,94 @@ mod tests {
         assert!(crate::feed::route(&mut app, twin, 2).is_empty());
         let x_7 = app.channels.iter().position(|c| c.name == "x_7").unwrap();
         assert_eq!(app.channels[x_7].messages.len(), 1);
+    }
+
+    const GDQ_FIRST_GAME: &str = r#"{"type":"follow:stream:update","platform":"twitch","channel":"gdq_7","game":"Super Metroid","title":"t","prevGame":"","prevTitle":""}"#;
+
+    fn words(ch: &heatsync_core::Channel) -> Vec<String> {
+        ch.messages
+            .iter()
+            .filter_map(|m| m.note.as_ref().map(|n| format!("{} {}", m.user, n.what)))
+            .collect()
+    }
+
+    #[test]
+    fn a_followed_first_game_switch_waits_for_its_twin_then_lands_in_every_room_tab() {
+        let mut app = crate::special::tests::app();
+        // the frame as the server sent it for a channel with no tab: no previous game, so it is held
+        assert!(crate::feed::route(&mut app, chat_line(GDQ_FIRST_GAME), 1_000).is_empty());
+        assert!(app.channels.iter().all(|c| c.messages.is_empty()), "held");
+        assert!(!crate::feed::release_held(&mut app, 1_500), "not yet");
+        assert!(
+            crate::feed::release_held(&mut app, 3_100),
+            "its wait ran out"
+        );
+        for ch in app.channels.iter().filter(|c| c.kind == TabKind::Channel) {
+            assert_eq!(
+                words(ch),
+                ["gdq_7 switched to Super Metroid"],
+                "{}",
+                ch.name
+            );
+            assert_eq!((ch.unread(), ch.heat), (Unread::None, 0.0));
+        }
+        assert_eq!(
+            app.status.as_deref(),
+            Some("gdq_7 switched to Super Metroid")
+        );
+        // with the game-switch row off nothing lands, and nothing is left held
+        let mut off = crate::special::tests::app();
+        off.events.set(Switch::Game, false);
+        crate::feed::route(&mut off, chat_line(GDQ_FIRST_GAME), 1_000);
+        crate::feed::release_held(&mut off, 3_100);
+        assert!(off.channels.iter().all(|c| c.messages.is_empty()));
+        // a tab for the channel opened while it waited: its room speaks for it
+        let mut tabbed = crate::special::tests::app();
+        crate::feed::route(&mut tabbed, chat_line(GDQ_FIRST_GAME), 1_000);
+        tabbed
+            .channels
+            .push(heatsync_core::Channel::new("gdq_7", Platform::Twitch, 50));
+        tabbed
+            .emotes
+            .push(heatsync_core::emote::EmoteSet::new().into());
+        crate::feed::release_held(&mut tabbed, 3_100);
+        assert!(tabbed.channels.iter().all(|c| c.messages.is_empty()));
+    }
+
+    const SPIKE_NEAR: &str =
+        r#"{"type":"moment:spike","platform":"twitch","channel":"x_7","rate":24,"baseline":2.6}"#;
+
+    #[test]
+    fn a_hot_chat_callout_names_its_channel_and_lands_in_every_room_tab_once_per_ten_minutes() {
+        let mut app = crate::special::tests::app();
+        assert!(crate::feed::route(&mut app, chat_line(SPIKE_NEAR), 1_000).is_empty());
+        for ch in app.channels.iter().filter(|c| c.kind == TabKind::Channel) {
+            assert_eq!(
+                words(ch),
+                [" x_7 chat is exploding — 24 msgs/30s (usually ~3)"],
+                "{}",
+                ch.name
+            );
+            assert_eq!((ch.unread(), ch.heat), (Unread::None, 0.0));
+        }
+        // the same channel again inside ten minutes: the server's cooldown, kept
+        crate::feed::route(&mut app, chat_line(SPIKE_NEAR), 599_000);
+        assert_eq!(app.channels[0].messages.len(), 1);
+        crate::feed::route(&mut app, chat_line(SPIKE_NEAR), 601_100);
+        assert_eq!(app.channels[0].messages.len(), 2);
+        // a channel with no tab: nobody's news
+        let mut other = crate::special::tests::app();
+        let stranger = SPIKE_NEAR.replace("x_7", "zz_9");
+        crate::feed::route(&mut other, chat_line(&stranger), 1_000);
+        assert!(other.channels.iter().all(|c| c.messages.is_empty()));
+        // the switch off (the account's inlineNotifs moment): nothing, and the slot is not spent
+        let mut quiet = crate::special::tests::app();
+        quiet.events.set(Switch::Spike, false);
+        crate::feed::route(&mut quiet, chat_line(SPIKE_NEAR), 1_000);
+        assert!(quiet.channels.iter().all(|c| c.messages.is_empty()));
+        quiet.events.set(Switch::Spike, true);
+        crate::feed::route(&mut quiet, chat_line(SPIKE_NEAR), 2_000);
+        assert_eq!(quiet.channels[0].messages.len(), 1);
     }
 
     #[test]

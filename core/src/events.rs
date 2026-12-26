@@ -2,7 +2,7 @@
 //! these options to on or off; the contract is `shared/settings-sync.vectors.json` of the site), with its
 //! defaults: the offline row off, everything else on (hype trains too). a parsed line says which switch holds it
 //! (`Extra::event`); a line no switch holds (chat, a twitch usernotice, a mod action) always shows.
-//! `spike` is the terminal's own (the site's `inlineNotifMoment`): it has no `hermesEvents` option.
+//! `spike` is the account's `inlineNotifs.moment` (the extension's hot-chat callout), not a `hermesEvents` option.
 
 /// the switch an event answers to, in the contract's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +42,7 @@ pub enum Switch {
 pub const COUNT: usize = 15;
 
 /// one switch: its config word (after `event_`), the config key, the `hermesEvents` option it is on the
-/// account (`None`: the terminal's own), and the label's locale key. the one table the config file, the
+/// account (`None`: spike, which is `inlineNotifs.moment`, see [`Switch::inline_option`]), and the label's locale key. the one table the config file, the
 /// settings screen and the account read all go through.
 pub struct Entry {
     pub switch: Switch,
@@ -228,9 +228,15 @@ impl Switch {
         self.entry().key
     }
 
-    /// the name this switch has in the account's `hermesEvents` map; `None` for the terminal's own.
+    /// the name this switch has in the account's `hermesEvents` map; `None` for spike (see [`Switch::inline_option`]).
     pub fn option(self) -> Option<&'static str> {
         self.entry().option
+    }
+
+    /// the name this switch has in the account's `inlineNotifs` map: only the heat spike, the extension's
+    /// hot-chat callout `moment`. every other switch lives in `hermesEvents` ([`Switch::option`]).
+    pub fn inline_option(self) -> Option<&'static str> {
+        (self == Switch::Spike).then_some("moment")
     }
 
     /// the locale key of the settings label.
@@ -317,7 +323,16 @@ mod tests {
             .filter_map(|e| Some((e.option?, e.default_on)))
             .collect();
         assert_eq!(table, CONTRACT);
-        assert_eq!(TABLE[COUNT - 1].option, None, "spike is the terminal's own");
+        assert_eq!(
+            TABLE[COUNT - 1].option,
+            None,
+            "spike is not a hermesEvents option"
+        );
+        assert_eq!(Switch::Spike.inline_option(), Some("moment"));
+        assert!(ALL
+            .iter()
+            .filter(|s| **s != Switch::Spike)
+            .all(|s| s.inline_option().is_none()));
         assert!(TABLE[COUNT - 1].default_on);
     }
 

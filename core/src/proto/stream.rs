@@ -442,17 +442,16 @@ fn stream_line_as(v: &Value, ty: &str, follow: bool) -> Option<ChatLine> {
         "moment:spike" => {
             let rate = v.get("rate").and_then(Value::as_f64)?;
             let base = v.get("baseline").and_then(Value::as_f64).unwrap_or(0.0);
-            let what = if base > 0.0 {
-                trf(
-                    "proto.spike_avg",
-                    &[
-                        ("rate", &format!("{rate:.0}")),
-                        ("avg", &format!("{base:.0}")),
-                    ],
-                )
-            } else {
-                trf("proto.spike", &[("rate", &format!("{rate:.0}"))])
-            };
+            // the extension's words, the channel named in them: the row can land in any tab. usually
+            // is never under 1, as there
+            let what = trf(
+                "proto.spike",
+                &[
+                    ("channel", &channel),
+                    ("rate", &format!("{rate:.0}")),
+                    ("avg", &format!("{:.0}", base.max(1.0))),
+                ],
+            );
             // no link to the moment's page: the row says it all, as on the site and the ext
             note_line(
                 platform,

@@ -97,7 +97,7 @@ pub(crate) fn account_value(key: &str, pick: Pick) -> Value {
 pub(crate) const EVENTS: &str = "hermesEvents";
 
 /// the account's map of inline rows (`inlineNotifs`): the terminal reads its `op`, `mop`, `re` and `dm`
-/// options into `inline_op`, `inline_mop`, `inline_re` and `inline_dm` (`moment` is the terminal's own spike).
+/// options into `inline_op`, `inline_mop`, `inline_re` and `inline_dm`, and its `moment` into `event_spike`.
 pub(crate) const INLINE: &str = "inlineNotifs";
 
 /// the account's name for the filter rules (the site's, the extension's and the desktop app's one list,
@@ -105,14 +105,14 @@ pub(crate) const INLINE: &str = "inlineNotifs";
 pub(crate) const RULES: &str = "chatFilterRules";
 
 /// the config key `k` if the account carries it: a key of [`MAP`] or a stream-event switch the account has
-/// an option for (`spike` is the terminal's own).
+/// an option for (`spike` is the inline map's `moment`).
 pub(crate) fn synced_key(k: &str) -> Option<&'static str> {
     MAP.iter()
         .find(|m| m.0 == k)
         .map(|m| m.0)
         .or_else(|| {
             heatsync_core::events::Switch::of_key(k)
-                .filter(|sw| sw.option().is_some())
+                .filter(|sw| sw.option().or(sw.inline_option()).is_some())
                 .map(|sw| sw.key())
         })
         .or_else(|| {
@@ -239,6 +239,13 @@ pub(crate) fn read(v: &Value) -> Vec<(&'static str, Pick)> {
         .chain(crate::inline::KEYS.into_iter().filter_map(|(key, option)| {
             match s.get(INLINE)?.get(option)? {
                 Value::Bool(b) => Some((key, Pick::from(*b))),
+                _ => None,
+            }
+        }))
+        // the same map's `moment` is the heat-spike row's switch
+        .chain(heatsync_core::events::ALL.into_iter().filter_map(|sw| {
+            match s.get(INLINE)?.get(sw.inline_option()?)? {
+                Value::Bool(b) => Some((sw.key(), Pick::from(*b))),
                 _ => None,
             }
         }))
@@ -376,7 +383,7 @@ pub(crate) fn apply(app: &mut App, set: Vec<(&'static str, Pick)>) {
                 app.inline.set(k, on);
             }
             k => match heatsync_core::events::Switch::of_key(k) {
-                Some(sw) if sw.option().is_some() => app.events.set(sw, on),
+                Some(sw) if sw.option().or(sw.inline_option()).is_some() => app.events.set(sw, on),
                 _ => continue,
             },
         }
@@ -401,7 +408,7 @@ pub(crate) fn moved(st: &State, set: Vec<(&'static str, Pick)>) -> Vec<(&'static
 pub(crate) fn for_disk(st: &State, cfg: &mut Config) {
     let events = heatsync_core::events::ALL
         .into_iter()
-        .filter(|sw| sw.option().is_some())
+        .filter(|sw| sw.option().or(sw.inline_option()).is_some())
         .map(|sw| sw.key());
     for key in MAP
         .iter()
@@ -540,8 +547,8 @@ mod tests {
         assert_eq!(synced_key("event_game"), Some("event_game"));
         assert_eq!(
             synced_key("event_spike"),
-            None,
-            "spike is the terminal's own"
+            Some("event_spike"),
+            "spike is the inline map's moment"
         );
         assert!(reads_site_key("hermesEvents") && reads_site_key("heatBars"));
         assert!(!reads_site_key("unknownThing"));
@@ -564,10 +571,10 @@ mod tests {
                 ("event_spike", 0),
             ],
         );
+        assert!(!a.events.get(Switch::Spike), "the account's moment is off");
         assert!(a.events.get(Switch::Offline), "the account turned it on");
         assert!(a.events.get(Switch::Raid), "the file's own word stands");
         assert!(!a.events.get(Switch::YtSuperchat));
-        assert!(a.events.get(Switch::Spike), "the account has no spike");
         // what the account holds is not written to the file; a toggle made here since is
         let mut c = cfg("");
         c.events = a.events;
@@ -668,9 +675,10 @@ mod tests {
     }
 
     #[test]
-    fn the_accounts_inline_options_reach_the_app_and_moment_says_nothing() {
+    fn the_accounts_inline_options_reach_the_app_and_moment_is_the_spike_row() {
         let set = read(&json!({"settings": {"inlineNotifs": {"dm": true, "moment": false}}}));
-        assert_eq!(set, vec![("inline_dm", 1)]);
+        assert_eq!(set, vec![("inline_dm", 1), ("event_spike", 0)]);
+        assert!(read(&json!({"settings": {"inlineNotifs": {"moment": 1}}})).is_empty());
         assert!(read(&json!({"settings": {"inlineNotifs": {"dm": "yes"}}})).is_empty());
         assert!(reads_site_key("inlineNotifs"));
         assert_eq!(synced_key("inline_dm"), Some("inline_dm"));
@@ -682,8 +690,17 @@ mod tests {
         );
         let mut a = app();
         assert!(!a.inline.dm, "off until the account says otherwise");
+        assert!(
+            a.events.get(heatsync_core::events::Switch::Spike),
+            "on until the account says otherwise"
+        );
         apply(&mut a, set);
         assert!(a.inline.dm);
+        assert!(
+            !a.events.get(heatsync_core::events::Switch::Spike),
+            "the account's moment moved the spike row"
+        );
+        assert_eq!(default_of("event_spike"), 1);
         assert_eq!(default_of("inline_dm"), 0);
         assert_eq!(default_of("inline_op"), 1);
     }

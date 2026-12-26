@@ -1939,7 +1939,10 @@ fn spike_and_raid_frames_read_terse() {
         Event::Chat(l) => {
             let n = l.note.unwrap();
             assert_eq!(n.kind, NoteKind::Spike);
-            assert_eq!(n.what, "chat spike — 34/s (avg 4)");
+            assert_eq!(
+                n.what, "c chat is exploding — 34 msgs/30s (usually ~4)",
+                "the extension's words, the channel in them"
+            );
             assert_eq!(l.content, "", "no id, no page");
         }
         _ => panic!(),
@@ -1947,7 +1950,11 @@ fn spike_and_raid_frames_read_terse() {
     // a kept moment has an id: still no link on the row
     let kept = r##"{"type":"moment:spike","id":812,"platform":"twitch","channel":"c","rate":34}"##;
     match parse(kept) {
-        Event::Chat(l) => assert_eq!(l.content, ""),
+        Event::Chat(l) => {
+            assert_eq!(l.content, "");
+            // no baseline: the extension never says "usually ~0"
+            assert!(l.note.unwrap().what.ends_with("(usually ~1)"));
+        }
         _ => panic!(),
     }
     let raid = r##"{"type":"stream:raid","platform":"twitch","channel":"c",

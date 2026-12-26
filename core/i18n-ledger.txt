@@ -1033,8 +1033,7 @@ proto.shared	a600fd16	8a557ee0
 proto.shared_from	ebd110ab	ddb890db
 proto.shout_in	9921d2b7	5dbadf74
 proto.shout_out	d822e851	cecaceaa
-proto.spike	47b03129	2b8b5e72
-proto.spike_avg	20d4a468	cf145279
+proto.spike	04b37c89	205c85ce
 proto.stream_ended	e0b2137d	15a3bbb2
 proto.subscribed	dd2f2025	d0fc8a7d
 proto.superchat	68a4efd2	d1f14071

@@ -8,6 +8,7 @@ use crate::net::ChatEvent;
 use crate::special;
 use crate::talk;
 use heatsync_core::emote::EmoteSet;
+use heatsync_core::events::Switch;
 use heatsync_core::proto::{ChatLine, StreamKind};
 use heatsync_core::{Extra, Message, Platform};
 use std::sync::mpsc::Sender;
@@ -708,6 +709,18 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
     if follow && crate::eventhide::is_hidden_here(app, l.platform, &l.channel) {
         return Vec::new();
     }
+    // the hot-chat callout (ext handleMomentSpike): for a channel you have a tab for, once per channel
+    // per 10 minutes, and in every room tab — the news is for whichever chat you are reading
+    if l.extra.event == Some(Switch::Spike) {
+        let tabbed = app
+            .channels
+            .iter()
+            .any(|c| c.matches(l.platform, &l.channel));
+        if tabbed && app.events.shows(l.extra.event) && app.streams.spike_due(&l, now) {
+            fan_out(app, &l, now);
+        }
+        return Vec::new();
+    }
     let out = app.streams.push(l, now);
     for l in &out {
         special::went_live(app, l);
@@ -719,16 +732,54 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
         .filter(|l| app.events.shows(l.extra.event))
         .collect();
     if follow {
-        for l in &out {
-            if let Some(n) = &l.note {
-                app.status = Some(format!("{} {}", l.channel, n.what));
-            }
-            special::follow_event(app, l);
-            fan_out(app, l, now);
-        }
+        follow_out(app, &out, now);
         return Vec::new();
     }
     out
+}
+
+/// followed-channel lines that passed the guards: a status flash, the mentions tab's memory, and every
+/// room tab.
+fn follow_out(app: &mut App, lines: &[ChatLine], now: u64) {
+    for l in lines {
+        if let Some(n) = &l.note {
+            app.status = Some(format!("{} {}", l.channel, n.what));
+        }
+        special::follow_event(app, l);
+        fan_out(app, l, now);
+    }
+}
+
+/// the first-game updates whose wait for a go-live ran out, shown. true = one was.
+pub(crate) fn release_held(app: &mut App, now: u64) -> bool {
+    let due = app.streams.tick(now);
+    let any = !due.is_empty();
+    for l in due {
+        release(app, l, now);
+    }
+    any
+}
+
+/// a first-game update whose wait for a go-live ran out. a followed channel's goes where its twin would
+/// have: every room tab (it has none of its own); a room's own goes to the room.
+fn release(app: &mut App, l: ChatLine, now: u64) {
+    if !app.events.shows(l.extra.event) {
+        return;
+    }
+    if !l.stream.as_ref().is_some_and(|s| s.follow) {
+        deliver(app, l, now);
+        return;
+    }
+    // a tab opened or the channel hidden while it waited: the room speaks for it, or nobody does
+    if app
+        .channels
+        .iter()
+        .any(|c| c.matches(l.platform, &l.channel))
+        || crate::eventhide::is_hidden_here(app, l.platform, &l.channel)
+    {
+        return;
+    }
+    follow_out(app, &[l], now);
 }
 
 /// drain the live feed into the channel buffers. runs on every event-loop wake,
@@ -881,12 +932,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
         }
     }
     // first-game updates whose wait for a go-live ran out.
-    for l in app.streams.tick(now) {
-        got = true;
-        if app.events.shows(l.extra.event) {
-            deliver(app, l, now);
-        }
-    }
+    got |= release_held(app, now);
     for ev in specials {
         special::event(app, ev);
     }
