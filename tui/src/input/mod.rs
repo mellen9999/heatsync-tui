@@ -67,12 +67,17 @@ pub(crate) enum Flow {
 pub(crate) fn handle_key(app: &mut App, k: crossterm::event::KeyEvent) -> Flow {
     let rev = app.line.history_rev();
     let from = crate::pager::tab_id(app);
+    let whispers = app
+        .channels
+        .get(app.focus)
+        .is_some_and(|c| c.kind == heatsync_core::TabKind::Whispers);
+    app.line.set_whispering(whispers);
     let flow = handle_key_inner(app, k);
     crate::found::note_key(app, std::time::Instant::now());
     crate::pager::left(app, from);
     // the demo keeps no history: its sent lines are not the person's
     if app.line.history_rev() != rev && matches!(app.feed, Feed::Live { .. }) {
-        crate::config::save_history_later(app.line.history());
+        crate::config::save_history_later(&app.line.saved_history());
     }
     flow
 }

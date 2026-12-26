@@ -100,6 +100,12 @@ pub struct Line {
     /// `.` is playing `last_change`: those keys are not recorded again.
     replaying: bool,
     history: Vec<String>,
+    /// accepted lines that went to a person: recalled while the app runs, never saved.
+    private: Vec<String>,
+    /// those of them typed as plain words: sent again from a room they would be public, so only the
+    /// whispers tab recalls them.
+    whisper_only: Vec<String>,
+    whispering: bool,
     /// bumps whenever a line lands in history, so the face knows when to persist.
     hist_rev: u32,
     /// where we are walking history; None means "on the live draft".
@@ -134,6 +140,9 @@ impl Default for Line {
             last_change: Vec::new(),
             replaying: false,
             history: Vec::new(),
+            private: Vec::new(),
+            whisper_only: Vec::new(),
+            whispering: false,
             hist_rev: 0,
             hist: None,
             stash: Vec::new(),
@@ -187,6 +196,9 @@ impl Line {
     /// mode, the way hitting enter in any chat client does.
     pub fn accept(&mut self) -> String {
         let out: String = self.text.iter().collect();
+        // said in the open now: nothing left to hide
+        self.private.retain(|l| *l != out);
+        self.whisper_only.retain(|l| *l != out);
         if !out.trim().is_empty() && self.history.last().map(String::as_str) != Some(out.as_str()) {
             self.history.push(out.clone());
             if self.history.len() > HISTORY_CAP {
@@ -199,6 +211,40 @@ impl Line {
     }
 
     /// sent lines, oldest first — what the face persists.
+    /// [`accept`](Self::accept) for a whisper or dm command: up-arrow brings it back,
+    /// [`saved_history`](Self::saved_history) leaves it out.
+    pub fn accept_private(&mut self) -> String {
+        let out = self.accept();
+        if !out.trim().is_empty() {
+            self.private.push(out.clone());
+        }
+        out
+    }
+
+    /// [`accept_private`](Self::accept_private) for plain words sent as a whisper: recalled in the whispers
+    /// tab alone (see [`set_whispering`](Self::set_whispering)).
+    pub fn accept_whisper(&mut self) -> String {
+        let out = self.accept_private();
+        if !out.trim().is_empty() {
+            self.whisper_only.push(out.clone());
+        }
+        out
+    }
+
+    /// whether the box is the whispers tab's.
+    pub fn set_whispering(&mut self, on: bool) {
+        self.whispering = on;
+    }
+
+    /// the history that may be written to disk: everything but the private lines.
+    pub fn saved_history(&self) -> Vec<String> {
+        self.history
+            .iter()
+            .filter(|l| !self.private.contains(l))
+            .cloned()
+            .collect()
+    }
+
     pub fn history(&self) -> &[String] {
         &self.history
     }
@@ -1043,15 +1089,17 @@ impl Line {
         if self.history.is_empty() {
             return;
         }
-        let last = self.history.len() - 1;
+        let shown = |i: &usize| self.whispering || !self.whisper_only.contains(&self.history[*i]);
         let next = match (self.hist, dir) {
-            (None, -1) => {
-                self.stash = self.text.clone();
-                Some(last)
-            }
-            (Some(i), -1) => Some(i.saturating_sub(1)),
-            (Some(i), 1) if i >= last => None,
-            (Some(i), 1) => Some(i + 1),
+            (None, -1) => match (0..self.history.len()).rev().find(shown) {
+                Some(i) => {
+                    self.stash = self.text.clone();
+                    Some(i)
+                }
+                None => return,
+            },
+            (Some(i), -1) => Some((0..i).rev().find(shown).unwrap_or(i)),
+            (Some(i), 1) => (i + 1..self.history.len()).find(shown),
             _ => return,
         };
         self.text = match next {
@@ -1450,6 +1498,26 @@ mod tests {
     }
 
     // ---- history ---------------------------------------------------------
+    #[test]
+    fn plain_whisper_words_are_recalled_only_while_whispering() {
+        let mut l = Line::default();
+        for (text, private) in [("room", false), ("secret", true)] {
+            l.replace_range(0, l.text().chars().count(), text);
+            if private {
+                l.accept_whisper();
+            } else {
+                l.accept();
+            }
+        }
+        l.history_step(-1);
+        assert_eq!(l.text(), "room");
+        l.history_step(1);
+        assert_eq!(l.text(), "");
+        l.set_whispering(true);
+        l.history_step(-1);
+        assert_eq!(l.text(), "secret");
+        assert_eq!(l.saved_history(), ["room"]);
+    }
 
     #[test]
     fn accept_records_history_and_clears_the_line() {

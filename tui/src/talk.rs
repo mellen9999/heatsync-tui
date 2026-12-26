@@ -858,6 +858,50 @@ mod tests {
     }
 
     #[test]
+    fn a_whisper_dm_or_group_line_is_recalled_but_never_saved() {
+        let f = Fake::new(vec![Ok((404, json!({}))); 8]);
+        let mut a = live(&f);
+        a.special.last_from = Some(Contact {
+            name: "amy".into(),
+            login: "amy".into(),
+            id: "5".into(),
+            dm: false,
+        });
+        let sent = [
+            "/w amy one",
+            "/W amy two",
+            "/r three",
+            "/dm amy four",
+            "/group amy,cat five",
+        ];
+        for line in sent {
+            a.line.replace_range(0, a.line.text().chars().count(), line);
+            crate::input::send_focused(&mut a);
+        }
+        special::open(&mut a, TabKind::Whispers);
+        a.search.with = a.special.last_from.clone();
+        a.line
+            .replace_range(0, a.line.text().chars().count(), "plain six");
+        crate::input::send_focused(&mut a);
+        for line in sent.iter().chain(&["plain six"]) {
+            assert!(a.line.history().iter().any(|l| l == line), "recall: {line}");
+        }
+        assert_eq!(a.line.saved_history(), Vec::<String>::new());
+        // from a room, up-arrow never offers the plain words
+        a.focus = a
+            .channels
+            .iter()
+            .position(|c| !c.kind.is_special())
+            .unwrap();
+        a.mode = crate::app::InputMode::Insert;
+        a.line.replace_range(0, a.line.text().chars().count(), "");
+        for _ in 0..sent.len() + 1 {
+            crate::input::handle_key(&mut a, crossterm::event::KeyCode::Up.into());
+            assert_ne!(a.line.text(), "plain six");
+        }
+    }
+
+    #[test]
     fn an_unknown_name_gives_the_draft_back() {
         let f = Fake::new(vec![Ok((404, json!({}))), Ok((404, json!({})))]);
         let mut a = live(&f);

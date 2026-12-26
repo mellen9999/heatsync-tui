@@ -73,13 +73,13 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         }
         slash::Cmd::Whisper(to, t) => {
             if talk::direct(app, false, &to, &t) {
-                app.line.accept();
+                app.line.accept_private();
             }
             return Flow::Continue;
         }
         slash::Cmd::Reply(t) => {
             if talk::reply(app, &t) {
-                app.line.accept();
+                app.line.accept_private();
             }
             return Flow::Continue;
         }
@@ -90,7 +90,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         }
         slash::Cmd::Dm(to, t) => {
             if talk::direct(app, true, &to, &t) {
-                app.line.accept();
+                app.line.accept_private();
             }
             return Flow::Continue;
         }
@@ -146,7 +146,7 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         }
         slash::Cmd::Group(to, text) => {
             if crate::groupdm::send(app, to, text) {
-                app.line.accept();
+                app.line.accept_private();
             }
             return Flow::Continue;
         }
@@ -473,7 +473,12 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     let kind = app.channels[app.focus].kind;
     if kind.is_special() {
         if special::send(app, kind, &text, reply) {
-            app.line.accept();
+            // the whispers tab takes plain words for the open conversation
+            if kind == heatsync_core::TabKind::Whispers {
+                app.line.accept_whisper();
+            } else {
+                app.line.accept();
+            }
         }
         return Flow::Continue;
     }
