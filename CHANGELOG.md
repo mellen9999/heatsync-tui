@@ -2,6 +2,20 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.23 - 2026-12-26
+
+### chat
+
+- tab is instant: the globals, your own emotes and the ones you send most load their pictures in the background soon after start, so a first tab on kappa draws the picture at once. nothing is searched or loaded while you type, and a picture that failed to load in the background never stops a line from drawing it
+- fetched emote pictures are kept on disk, sixteen fetch at once, and each is drawn as it lands
+- a whisper you send shows in the chat you sent it from as `you ► name`, in cyan; the whispers tab reads `name ► you` on one that came to you
+
+### fixed
+
+- whisper, dm and group lines are never saved to the up-arrow history, and plain whisper words come back only in the whispers tab. an old history file is emptied once, so your up-arrow history starts empty once after this update
+- a youtube tab says its status once per spell, not again on every reconnect
+- a season copy picked with tab is only that line's pick; the plain emote beside it is what gets saved, and a `/w` `/dm` `/r` line reads no room
+
 ## 0.20.22 - 2026-12-25
 
 ### chat
