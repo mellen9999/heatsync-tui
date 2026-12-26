@@ -25,6 +25,14 @@ fn after(v: &Value) -> Next {
     social::next_cursor(v).map_or(Next::Done, Next::More)
 }
 
+/// a whisper or dm that went out: the words, and the chat tab (platform and name) they were typed in, if one.
+/// the whispers tab shows its own row of it, so a send made there has no chat to be told in.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Told {
+    pub(crate) from: Option<(Platform, String)>,
+    pub(crate) text: String,
+}
+
 /// what a finished call tells the UI.
 pub(crate) enum Msg {
     /// whisper + dm history, merged oldest-first, who it taught us to address, and how far back each
@@ -48,8 +56,9 @@ pub(crate) enum Msg {
     FollowEvents(Result<crate::followevents::Loaded, String>),
     /// the follow list, refetched after `follows:changed`.
     Follows(Vec<Contact>),
-    /// a whisper / dm went out to them — remembered so the next one skips any lookup.
-    Sent(Contact),
+    /// a whisper / dm went out to them — remembered so the next one skips any lookup, and told back in the
+    /// chat it was sent from.
+    Sent(Contact, Told),
     /// the name matched nobody: why, and the command to put back in the composer.
     Missing(String, String),
     /// a follow went through (or was already so): remember who, so `/unfollow` undoes exactly this

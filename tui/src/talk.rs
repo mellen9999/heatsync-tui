@@ -254,6 +254,15 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
         text.to_string(),
     );
     let draft = format!("/{} {to} {text}", if dm { "dm" } else { "w" });
+    // the chat it is typed in (the whispers tab shows the real row, so a send from there has none)
+    let told = crate::social::Told {
+        from: app
+            .channels
+            .get(app.focus)
+            .filter(|c| c.kind == TabKind::Channel)
+            .map(|c| (c.platform, c.name.clone())),
+        text: text.clone(),
+    };
     // a dm ships the emotes its words are (no room: yours, then the globals); a twitch whisper is text
     let refs = if dm {
         app.globals.dm_refs(&text, &app.inventory)
@@ -287,7 +296,7 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
             c.whisper(&who, &text)
         };
         match r {
-            Ok(()) => Msg::Sent(who),
+            Ok(()) => Msg::Sent(who, told),
             Err(e) => Msg::Missing(e, draft),
         }
     });
@@ -435,6 +444,10 @@ pub(crate) fn partner(m: &Message) -> Option<(bool, String)> {
         .tags
         .iter()
         .find(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm))?;
+    // my own line told back in a chat (`you ► name`): it says who it went to
+    if !m.extra.whisper_to.is_empty() {
+        return Some((tag.kind == TagKind::Dm, m.extra.whisper_to.clone()));
+    }
     // my own line: the tag names who it went to — `[whisper ► bob]`. the arrow says so in every language
     // (the name on the row is "you" translated)
     let who = match tag.text.split_once('►') {
@@ -449,10 +462,11 @@ pub(crate) fn drain(app: &mut App) {
     while let Ok(m) = app.special.social_rx.try_recv() {
         match m {
             Msg::Say(t) if t.is_empty() => {}
-            Msg::Sent(c) => {
+            Msg::Sent(c, told) => {
                 if c.dm {
                     app.special.dm_send = None;
                 }
+                crate::inline::told(app, &c, &told);
                 learn(app, c)
             }
             Msg::Followed { name, id, say } => {
@@ -711,7 +725,7 @@ mod tests {
         learn(&mut a, bob.clone()); // what the arriving whisper did
         a.special.last_from = Some(bob);
         assert!(reply(&mut a, "hi bob"));
-        assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "42"));
+        assert!(matches!(answer(&a), Msg::Sent(c, _) if c.id == "42"));
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/twitch/whisper");
         assert_eq!(
@@ -763,9 +777,9 @@ mod tests {
         learn(&mut a, cat);
         learn(&mut a, bob);
         assert!(direct(&mut a, true, "cat", "hi Pog Mine"));
-        assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "12"));
+        assert!(matches!(answer(&a), Msg::Sent(c, _) if c.id == "12"));
         assert!(direct(&mut a, false, "bob", "hi Pog"));
-        assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "42"));
+        assert!(matches!(answer(&a), Msg::Sent(c, _) if c.id == "42"));
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/dm");
         let mut body = seen[0].3.clone().unwrap();
@@ -808,13 +822,114 @@ mod tests {
         let mut a = live(&f);
         chat_line(&mut a, "Bob", "42");
         assert!(direct(&mut a, false, "@bob", "hi"));
-        assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "42"));
+        assert!(matches!(answer(&a), Msg::Sent(c, _) if c.id == "42"));
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].1, "https://h.test/api/cli/twitch/whisper");
         assert_eq!(
             seen[0].3,
             Some(json!({"to_user_id": "42", "message": "hi"}))
         );
+    }
+
+    /// the chat rows of tab `i` that are a whisper or dm you sent, told back: (their name, kind, words).
+    fn told_rows(a: &App, i: usize) -> Vec<(String, TagKind, String)> {
+        a.channels[i]
+            .messages
+            .iter()
+            .filter(|m| !m.extra.whisper_to.is_empty())
+            .map(|m| (m.extra.whisper_to.clone(), m.tags[0].kind, m.text.clone()))
+            .collect()
+    }
+
+    // a whisper sent from a chat tab is told back in that tab once the send went through: `you ► name`, in
+    // that tab and no other, once even when the server's own echo of it comes after, and `r` on it answers them
+    #[test]
+    fn a_whisper_sent_from_a_chat_tab_is_told_back_there_once_it_went() {
+        let f = Fake::new(vec![Ok((200, json!({"ok": true})))]);
+        let mut a = live(&f);
+        let whispers = whispers_tab(&mut a, &f);
+        let chat = |a: &App, name: &str| a.channels.iter().position(|c| c.name == name).unwrap();
+        let (kripp, xqc) = (chat(&a, "kripp"), chat(&a, "xqc"));
+        a.focus = kripp;
+        learn(
+            &mut a,
+            Contact {
+                name: "Bob".into(),
+                login: "bob".into(),
+                id: "42".into(),
+                dm: false,
+            },
+        );
+        assert!(direct(&mut a, false, "bob", "hi bob"));
+        let m = answer(&a);
+        assert!(
+            told_rows(&a, kripp).is_empty(),
+            "nothing is told before it went"
+        );
+        a.special.social_tx.send(m).unwrap();
+        drain(&mut a);
+        assert_eq!(
+            told_rows(&a, kripp),
+            [("Bob".into(), TagKind::Whisper, "hi bob".into())]
+        );
+        let row = a.channels[kripp].messages.back().unwrap();
+        assert_eq!(row.user, tr("social.you"));
+        assert_eq!(row.id, None, "no room action can reach it");
+        assert_eq!(reply_prefill(row).as_deref(), Some("/w Bob "));
+        assert!(told_rows(&a, xqc).is_empty(), "the other chat has none");
+        assert!(
+            told_rows(&a, whispers).is_empty(),
+            "the whispers tab has the real row, not this one"
+        );
+        assert_eq!(a.channels[kripp].unread(), heatsync_core::Unread::None);
+        // the server tells the same send to every socket: the whispers tab draws it, the chat gets no second
+        special::event(
+            &mut a,
+            crate::net::ChatEvent::Echo(social::Echo {
+                dm: false,
+                to: "42".into(),
+                id: "9".into(),
+                at: 0,
+                content: "hi bob".into(),
+                emotes: Vec::new(),
+            }),
+        );
+        assert_eq!(told_rows(&a, kripp).len(), 1, "once");
+    }
+
+    #[test]
+    fn a_whisper_that_failed_or_was_sent_from_the_whispers_tab_is_told_nowhere() {
+        let f = Fake::new(vec![
+            Ok((500, json!({"error": "boom"}))),
+            Ok((200, json!({"ok": true}))),
+        ]);
+        let mut a = live(&f);
+        let tab = whispers_tab(&mut a, &f);
+        let xqc = a.channels.iter().position(|c| c.name == "xqc").unwrap();
+        a.focus = xqc;
+        let bob = Contact {
+            name: "Bob".into(),
+            login: "bob".into(),
+            id: "42".into(),
+            dm: false,
+        };
+        learn(&mut a, bob.clone());
+        assert!(direct(&mut a, false, "bob", "hi"));
+        let m = answer(&a);
+        assert!(matches!(m, Msg::Missing(..)));
+        a.special.social_tx.send(m).unwrap();
+        drain(&mut a);
+        assert!(told_rows(&a, xqc).is_empty(), "a failed send shows no echo");
+        // typed in the open conversation of the whispers tab
+        a.focus = tab;
+        a.search.with = Some(bob);
+        assert!(special::send(&mut a, TabKind::Whispers, "from here", None));
+        let m = answer(&a);
+        a.special.social_tx.send(m).unwrap();
+        drain(&mut a);
+        for i in 0..a.channels.len() {
+            assert!(told_rows(&a, i).is_empty(), "tab {i}");
+        }
     }
 
     #[test]
@@ -826,7 +941,7 @@ mod tests {
         ]);
         let mut a = live(&f);
         assert!(direct(&mut a, false, "ghost", "hi"));
-        assert!(matches!(answer(&a), Msg::Sent(_)));
+        assert!(matches!(answer(&a), Msg::Sent(..)));
         drain(&mut a); // nothing left; Sent was taken by answer(), so learn by hand
         learn(&mut a, find_sent(&f));
         // the second whisper needs no lookup

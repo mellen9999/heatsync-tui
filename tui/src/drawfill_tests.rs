@@ -129,7 +129,8 @@ fn streamer_mode_holds_back_whisper_words_and_keeps_who_sent_them() {
     a.channels[0].record(plain, 2);
     let shown = |a: &App| body(a, 4).join("\n");
     let before = shown(&a);
-    assert!(before.contains("the secret words"), "{before}");
+    // the row reads `whisper amy ► you: the secret words`: the pane is narrow, so the words wrap
+    assert!(before.contains("the secret"), "{before}");
     a.alerts.streamer = true;
     let after = shown(&a);
     assert!(!after.contains("secret"), "{after}");

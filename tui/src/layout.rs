@@ -861,9 +861,26 @@ fn is_whisper(m: &Message) -> bool {
         .any(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm | TagKind::Group))
 }
 
-/// a whisper or dm copied into the chat on screen (inline.rs)
-fn is_whisper_copy(m: &Message) -> bool {
-    m.extra.local && is_whisper(m)
+/// which way a whisper or dm row went.
+enum Way<'a> {
+    /// came to you
+    In,
+    /// you sent it, to this name
+    Out(&'a str),
+}
+
+/// the way a whisper or dm row went, None for any other row (a group's line keeps its group tag, which
+/// names the group). a copy told in a chat (inline.rs) carries no tag text: it says it with the arrow alone.
+/// in the whispers tab a line you sent already reads `[whisper ► bob]`, so only one that came to you needs it.
+fn whisper_way(m: &Message) -> Option<Way<'_>> {
+    let tag = m
+        .tags
+        .iter()
+        .find(|t| matches!(t.kind, TagKind::Whisper | TagKind::Dm))?;
+    if !m.extra.whisper_to.is_empty() {
+        return Some(Way::Out(&m.extra.whisper_to));
+    }
+    (m.extra.local || !tag.text.contains('\u{25BA}')).then_some(Way::In)
 }
 
 /// a line's leading label → its text and look. the ladder / hues are the
@@ -1083,15 +1100,23 @@ fn layout_rows(
             _ => b.prefix(glyph, 1),
         }
     }
-    // a whisper or dm copied into the chat on screen reads `name ► you:` (U+25BA, one solid cell in every
-    // monospace font; the thin → is too small to read at a glance)
-    if is_whisper_copy(m) {
-        let text = format!(" ► {}", heatsync_core::i18n::tr("social.you"));
-        let w = UnicodeWidthStr::width(text.as_str()) as u16;
-        let style = Style::default()
-            .fg(Color::Cyan)
-            .add_modifier(Modifier::BOLD);
-        b.prefix(Span::styled(text, style), w);
+    // a whisper or dm says which way it went with an arrow after the name, in a chat and in the whispers tab
+    // alike: `name ► you:` came to you, `you ► name:` you sent it (U+25BA, one solid cell in every monospace
+    // font; the thin → is too small to read at a glance)
+    let bold = |c| Style::default().fg(c).add_modifier(Modifier::BOLD);
+    match whisper_way(m) {
+        Some(Way::In) => {
+            let text = format!(" ► {}", heatsync_core::i18n::tr("social.you"));
+            let w = UnicodeWidthStr::width(text.as_str()) as u16;
+            b.prefix(Span::styled(text, bold(Color::Cyan)), w);
+        }
+        // the arrow white, the way the site draws one you sent; the name it went to stays cyan
+        Some(Way::Out(to)) => {
+            b.prefix(Span::styled(" ► ", bold(Color::White)), 3);
+            let w = UnicodeWidthStr::width(to) as u16;
+            b.prefix(Span::styled(to.to_string(), bold(Color::Cyan)), w);
+        }
+        None => {}
     }
     // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first
     // line here this session gets a thin yellow edge instead (the site's session-first mark). the
@@ -1650,6 +1675,85 @@ mod wrap_tests {
             .unwrap();
         assert_eq!(arrow.style.fg, Some(Color::Cyan));
         assert!(arrow.style.add_modifier.contains(Modifier::BOLD));
+    }
+
+    fn flat_text(rows: &[RowPlan]) -> String {
+        rows[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect()
+    }
+
+    #[test]
+    fn a_whisper_you_sent_reads_you_arrow_name_with_a_white_arrow_and_cyan_words() {
+        use heatsync_core::{Tag, TagKind};
+        let set = EmoteSet::new();
+        for kind in [TagKind::Whisper, TagKind::Dm] {
+            let mut m = msg("psst see https://example.com/a ok");
+            m.user = "you".into();
+            m.extra.local = true;
+            m.extra.whisper_to = "Bob".into();
+            m.tags.push(Tag {
+                text: String::new(),
+                kind,
+            });
+            let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
+            let line = flat_text(&rows);
+            assert!(
+                line.trim_start().starts_with("you \u{25BA} Bob"),
+                "{line:?}"
+            );
+            assert!(!line.contains("you \u{25BA} you"), "{line:?}");
+            let sp = &rows[0].line.spans;
+            let arrow = sp.iter().find(|s| s.content.contains('\u{25BA}')).unwrap();
+            assert_eq!(arrow.style.fg, Some(Color::White), "{kind:?}");
+            assert!(arrow.style.add_modifier.contains(Modifier::BOLD));
+            let to = sp.iter().find(|s| s.content == "Bob").unwrap();
+            assert_eq!(to.style.fg, Some(Color::Cyan));
+            let word = sp.iter().find(|s| s.content.contains("psst")).unwrap();
+            assert_eq!(word.style.fg, Some(Color::Cyan));
+            let link = sp
+                .iter()
+                .find(|s| s.content.contains("example.com"))
+                .unwrap();
+            assert_eq!(link.style.fg, Some(Color::White));
+            assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
+        }
+    }
+
+    // the whispers tab reads the way both ways: one that came to you `[whisper] Bob \u{25BA} you:`, one you sent
+    // `[whisper \u{25BA} bob] you:` (its tag names who it went to), a group's line keeps its group tag alone
+    #[test]
+    fn the_whispers_tab_reads_the_direction_both_ways() {
+        use heatsync_core::{Tag, TagKind};
+        let set = EmoteSet::new();
+        let line = |user: &str, tag: &str, kind| {
+            let mut m = msg("hi");
+            m.user = user.into();
+            m.tags.push(Tag::new(tag, kind));
+            let rows = layout_message(&m, &set, EmoteMode::Text, 80, &Look::default());
+            (flat_text(&rows), rows)
+        };
+        let (came, rows) = line("Bob", "[whisper]", TagKind::Whisper);
+        assert_eq!(came.trim_start(), "[whisper] Bob \u{25BA} you: hi");
+        let arrow = rows[0]
+            .line
+            .spans
+            .iter()
+            .find(|s| s.content.contains('\u{25BA}'))
+            .unwrap();
+        assert_eq!(arrow.style.fg, Some(Color::Cyan));
+        assert!(arrow.style.add_modifier.contains(Modifier::BOLD));
+        assert_eq!(
+            line("Cat", "[DM]", TagKind::Dm).0.trim_start(),
+            "[DM] Cat \u{25BA} you: hi"
+        );
+        let (sent, _) = line("you", "[whisper \u{25BA} bob]", TagKind::Whisper);
+        assert_eq!(sent.trim_start(), "[whisper \u{25BA} bob] you: hi");
+        let (group, _) = line("Dan", "[group pals]", TagKind::Group);
+        assert_eq!(group.trim_start(), "[group pals] Dan: hi");
     }
 
     #[test]

@@ -261,3 +261,49 @@ fn r_on_an_inline_row_answers_that_post_on_the_feed() {
         "nothing went to the room"
     );
 }
+
+fn me() -> heatsync_core::social::Contact {
+    heatsync_core::social::Contact {
+        name: "Bob".into(),
+        login: "bob".into(),
+        id: "42".into(),
+        dm: false,
+    }
+}
+
+fn sent_in(a: &mut App, tab: usize, dm: bool) {
+    let mut to = me();
+    to.dm = dm;
+    let ch = &a.channels[tab];
+    let told = crate::social::Told {
+        from: Some((ch.platform, ch.name.clone())),
+        text: "hi bob".into(),
+    };
+    crate::inline::told(a, &to, &told);
+}
+
+#[test]
+fn a_whisper_or_dm_you_sent_is_one_private_row_in_the_chat_you_sent_it_from() {
+    let mut a = app();
+    let tabs = chat_tabs(&a);
+    sent_in(&mut a, tabs[1], false);
+    sent_in(&mut a, tabs[1], true);
+    assert!(
+        a.channels[tabs[0]].messages.is_empty(),
+        "the other chat has none"
+    );
+    let got: Vec<_> = a.channels[tabs[1]].messages.iter().collect();
+    assert_eq!(got.len(), 2);
+    for (m, kind) in got.iter().zip([TagKind::Whisper, TagKind::Dm]) {
+        assert_eq!(m.extra.whisper_to, "Bob");
+        assert_eq!(m.user, heatsync_core::i18n::tr("social.you"));
+        assert_eq!((m.tags[0].kind, m.tags[0].text.as_str()), (kind, ""));
+        assert_eq!(m.id, None);
+        assert!(m.extra.local, "it wears no platform mark");
+        assert!(crate::quiet::private(m), "streamer mode holds its words");
+    }
+    assert_eq!(a.channels[tabs[1]].unread(), heatsync_core::Unread::None);
+    // a send with no chat to be told in (typed in the whispers tab) puts nothing anywhere
+    crate::inline::told(&mut a, &me(), &crate::social::Told::default());
+    assert_eq!(a.channels[tabs[1]].messages.len(), 2);
+}

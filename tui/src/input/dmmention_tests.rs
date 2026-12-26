@@ -110,7 +110,7 @@ fn w_shift_on_a_kick_line_dms_the_heatsync_account_of_that_kick_name() {
         press(&mut a, c);
     }
     enter(&mut a);
-    assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "u_9" && c.dm));
+    assert!(matches!(answer(&a), Msg::Sent(c, _) if c.id == "u_9" && c.dm));
     let seen = f.seen.lock().unwrap();
     assert_eq!(
         seen[0].1, "https://h.test/api/cli/users/lookup?login=KickGuy&platform=kick",
@@ -134,7 +134,7 @@ fn w_shift_on_a_twitch_line_looks_up_the_twitch_name_and_the_card_has_it_too() {
         press(&mut a, c);
     }
     enter(&mut a);
-    assert!(matches!(answer(&a), Msg::Sent(c) if c.id == "u_4"));
+    assert!(matches!(answer(&a), Msg::Sent(c, _) if c.id == "u_4"));
     assert_eq!(
         f.seen.lock().unwrap()[0].1,
         "https://h.test/api/cli/users/lookup?login=bob&platform=twitch"

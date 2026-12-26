@@ -557,6 +557,9 @@ pub struct Extra {
     pub post: String,
     /// a group dm line's thread (empty on every other line): where an answer or a delete goes.
     pub dm_thread: String,
+    /// a whisper or dm you sent, told back in the chat you sent it from (`you ► name: words`): the name it
+    /// went to. empty on every other line, and on a copy of one that came to you.
+    pub whisper_to: String,
     /// the chatter's first line in this tab since the app opened (the site's session-first mark);
     /// never on a line that already wears the platform's first-message tag.
     pub session_first: bool,

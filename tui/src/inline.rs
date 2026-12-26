@@ -122,6 +122,42 @@ pub(crate) fn dm(app: &mut App, whispers: usize, m: &Message) {
     put(app, &row, Scope::Focused);
 }
 
+/// a whisper or dm you just sent from a chat tab, told back there: `you ► name: words`, cyan, the way one that
+/// came to you lands (`dm`). it goes in the tab it was typed in and no other (the whispers tab has the real
+/// row, which the server's own echo draws, so this is the only copy a chat gets). called only once the send
+/// went through: one that failed never reaches here. it keeps its kind, so `r` on it answers that person.
+pub(crate) fn told(app: &mut App, to: &heatsync_core::social::Contact, t: &crate::social::Told) {
+    let Some((platform, name)) = &t.from else {
+        return;
+    };
+    let kind = if to.dm { TagKind::Dm } else { TagKind::Whisper };
+    let who = if to.name.is_empty() {
+        &to.login
+    } else {
+        &to.name
+    };
+    let mut row = crate::special::row(
+        *platform,
+        heatsync_core::i18n::tr("social.you"),
+        &None,
+        &t.text,
+        vec![heatsync_core::Tag::new("", kind)],
+        0.0,
+        None,
+        None,
+    );
+    row.extra.local = true;
+    row.extra.ts = crate::clock::now_secs();
+    row.extra.whisper_to = who.clone();
+    if let Some(ch) = app
+        .channels
+        .iter_mut()
+        .find(|c| c.kind == TabKind::Channel && c.platform == *platform && c.name == *name)
+    {
+        ch.system(row);
+    }
+}
+
 /// the set a row's words read against in a tab: a whisper or dm has no room, so its copy told in a chat tab reads
 /// the globals the whispers tab reads, never that channel's set (a plain "hey" would draw as the channel's emote).
 /// the row's own refs still draw over it, as anywhere.
