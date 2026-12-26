@@ -88,7 +88,7 @@ fn a_line_that_did_not_go_through_heatsync_keeps_the_platform_tag_in_a_merged_ta
 }
 
 #[test]
-fn the_h_follows_the_platform_marks_switch_and_never_marks_the_apps_own_words() {
+fn the_h_shows_with_the_platform_marks_off_and_never_marks_the_apps_own_words() {
     let off = Look {
         marks: Marks {
             platform: false,
@@ -96,7 +96,13 @@ fn the_h_follows_the_platform_marks_switch_and_never_marks_the_apps_own_words() 
         },
         ..Look::default()
     };
-    assert_eq!(text(&lay(&sent(msg("hi")), &off, 40)[0]), "bob: hi");
+    assert_eq!(text(&lay(&sent(msg("hi")), &off, 40)[0]), "[H] bob: hi");
+    // the platform letter is what the switch hides
+    let merged_off = Look {
+        tag_platform: true,
+        ..off
+    };
+    assert_eq!(text(&lay(&msg("hi"), &merged_off, 40)[0]), "bob: hi");
     let mut own = sent(msg("hi"));
     own.extra.local = true;
     assert_eq!(text(&lay(&own, &Look::default(), 40)[0]), "bob: hi");

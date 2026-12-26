@@ -87,6 +87,17 @@ fn an_own_fan_out_to_twitch_and_kick_is_h_at_once_signed_in_or_not() {
     assert_eq!(style, Some(palette::HS_MARK));
     // the tab reads one chat: it still says so
     assert!(first_row(&ch.messages[0], false).0.starts_with("[H] "));
+    // and so does a tab whose platform marks are switched off
+    let off = Look {
+        tag_platform: true,
+        marks: crate::layout::Marks {
+            platform: false,
+            ..Default::default()
+        },
+        ..Look::default()
+    };
+    let rows = layout_message(&ch.messages[0], &EmoteSet::new(), EmoteMode::Text, 60, &off);
+    assert!(rows[0].line.spans[0].content.starts_with("[H]"));
 }
 
 #[test]

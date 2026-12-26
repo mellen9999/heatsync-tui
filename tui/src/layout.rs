@@ -915,9 +915,10 @@ fn unreply<'a>(text: &'a str, to: &str) -> &'a str {
 /// (a fan-out of yours, a row folded from its legs, or a send the server says went to several: on any tab),
 /// else (merged tab) the `[T]`/`[K]`/`[Y]` of the chat it is in, numbered when the tab holds two rooms of it.
 /// signed in or not, and sent through heatsync or not, never changes the letter. never on a line this app says
-/// about itself, nor when the platform marks are switched off.
+/// about itself. the `[H]` shows with the platform marks switched off too (as the desktop app does); the
+/// platform letters do not.
 fn origin_tag(look: &Look, m: &Message) -> Option<(String, Style)> {
-    if m.extra.local || !look.marks.platform {
+    if m.extra.local {
         return None;
     }
     if heatsync_core::sendfold::multi(m) {
