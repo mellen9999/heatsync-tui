@@ -35,7 +35,7 @@ use super::detect::{
 use super::kittycells::KittyPic;
 use super::pixels::frame_at;
 use super::wrap::{
-    bg_sgr, pane_offset, passthrough_at, passthrough_in_place, under_colour, Offset, SixelWrap,
+    bg_sgr, in_place_payload, pane_offset, payload_at, under_colour, Around, Offset, SixelWrap,
     NO_OFFSET,
 };
 use heatsync_core::emote::Layer;
@@ -945,8 +945,17 @@ impl EmoteStore {
         // last, behind `AFTER_TMUX`
         let (after, emits): (Vec<_>, Vec<_>) = emits.into_iter().partition(|q| q.after);
         let first_after = emits.len();
+        // every picture that goes around tmux in this frame leaves in one passthrough (see `Around`):
+        // it is sent when something else is written (order stays as queued), and before the pad
+        let mut around = Around::default();
+        let send = |around: &mut Around, out: &mut dyn std::io::Write| -> std::io::Result<()> {
+            around
+                .take()
+                .map_or(Ok(()), |w| out.write_all(w.as_bytes()))
+        };
         for (i, q) in emits.into_iter().chain(after).enumerate() {
             if i == first_after {
+                send(&mut around, out)?;
                 out.write_all(&AFTER_TMUX)?;
             }
             let Some(Entry::Ready(a)) = self.cache.get(&q.key) else {
@@ -969,8 +978,10 @@ impl EmoteStore {
                         o
                     });
                     if let Some(o) = o {
-                        let w = passthrough_at(&i.data, o, (q.rect.x, q.rect.y));
-                        crossterm::queue!(out, crossterm::style::Print(w))?;
+                        around.push(payload_at(&i.data, o, (q.rect.x, q.rect.y)));
+                        if around.full() {
+                            send(&mut around, out)?;
+                        }
                     }
                 } else {
                     // an iterm2 picture is placed at the cursor like a sixel
@@ -997,11 +1008,16 @@ impl EmoteStore {
                     .filter(|_| q.in_place && self.tmux && self.native)
                     .map(|o| {
                         let size = (q.rect.width, q.rect.height);
-                        passthrough_in_place(&s.data, o, (q.rect.x, q.rect.y), size, &on)
+                        in_place_payload(&s.data, o, (q.rect.x, q.rect.y), size, &on)
                     });
-                if let Some(w) = &wrapped {
-                    crossterm::queue!(out, crossterm::style::Print(w))?;
+                if let Some(w) = wrapped {
+                    around.push(w);
+                    if around.full() {
+                        send(&mut around, out)?;
+                    }
                 } else {
+                    // written where tmux draws too: what went round before it goes first
+                    send(&mut around, out)?;
                     crossterm::queue!(
                         out,
                         crossterm::cursor::MoveTo(q.rect.x, q.rect.y),
@@ -1010,6 +1026,7 @@ impl EmoteStore {
                 }
             }
         }
+        send(&mut around, out)?;
         out.flush()
     }
 
@@ -1613,6 +1630,65 @@ mod tests {
         assert_eq!((sixels(&out), around(&out)), (1, 1));
         // nothing scrolled and nothing was written since: tmux draws nothing, so nothing is
         assert!(draw(&s, 3).is_empty());
+    }
+
+    /// tmux ends every passthrough it forwards with tty_invalidate: the cursor is shown and sent to the top
+    /// left, the region reset, on every client (measured, tmux 3.8a). one passthrough per picture was that
+    /// once per picture; the pictures of a frame leave in one.
+    #[test]
+    fn the_pictures_of_a_frame_that_go_around_tmux_leave_in_one_passthrough() {
+        use ratatui::style::Color;
+        let area = Rect::new(0, 0, 40, 10);
+        let mut s = EmoteStore::test_store(8, 16).test_in_tmux();
+        s.pane_off.store(0, Ordering::Relaxed);
+        s.last_area.set(area);
+        for k in ["u/A", "u/B", "u/C"] {
+            s.test_ready_sixel(k, &[1000, 1000]);
+        }
+        s.begin_frame();
+        for (x, k) in [(0, "u/A"), (4, "u/B"), (8, "u/C")] {
+            s.frame(k);
+            s.queue_blit(Rect::new(x, 2, 2, 2), k, false, Color::Reset);
+        }
+        let mut first = Vec::new();
+        s.blit(area, &mut first).unwrap();
+        let Some(earlier) = s.start.checked_sub(Duration::from_millis(1500)) else {
+            return; // a machine up for under two seconds
+        };
+        s.start = earlier;
+        let mut out = Vec::new();
+        s.animate(&mut out).unwrap();
+        let text = String::from_utf8_lossy(&out);
+        assert_eq!(text.matches("q\"").count(), 3, "all three moved");
+        assert_eq!(text.matches("\x1bPtmux;").count(), 1, "one passthrough");
+        assert!(text.starts_with("\x1bPtmux;") && text.ends_with("\x1b\\"));
+        // each keeps its own save, move and restore: ESCs are doubled inside
+        assert_eq!(text.matches("\x1b\x1b7").count(), 3);
+        assert_eq!(text.matches("\x1b\x1b8").count(), 3);
+        for col in [1, 5, 9] {
+            assert!(
+                text.contains(&format!("\x1b\x1b7\x1b\x1b[3;{col}H")),
+                "{col}"
+            );
+        }
+        // no bare ESC \ before the end: that would end tmux's passthrough early and spill the rest
+        let body = &text["\x1bPtmux;".len()..text.len() - 2];
+        assert!(!body.replace("\x1b\x1b", "").contains('\x1b'));
+    }
+
+    #[test]
+    fn a_passthrough_batch_is_cut_long_before_tmux_would_throw_it_away() {
+        let mut a = Around::default();
+        assert_eq!(a.take(), None, "nothing queued, nothing written");
+        a.push("\x1b7".into());
+        assert!(!a.full());
+        assert_eq!(a.take().as_deref(), Some("\x1bPtmux;\x1b\x1b7\x1b\\"));
+        assert_eq!(a.take(), None, "taken is gone");
+        // tmux drops a passthrough past its input buffer (1MB), all of it: cut at a quarter of that
+        a.push("x".repeat(300_000));
+        assert!(a.full());
+        assert!(a.take().is_some_and(|w| w.len() > 300_000));
+        assert!(!a.full());
     }
 
     /// tmux frees every picture on a row that an erase or line edit touches: the blank in front of a

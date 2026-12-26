@@ -169,7 +169,21 @@ pub(super) fn parse_pane_offset(s: &str) -> Option<(u16, u16)> {
 /// the block is blanked each frame: a sixel with see-through pixels leaves what is under them, so
 /// without it the last frame's pixels would stay wherever this frame is clear (a trail). the blank is
 /// by absolute position, not the native erase: that one saves the cursor too, and the save does not nest.
+#[cfg(test)]
 pub(super) fn passthrough_in_place(
+    native: &str,
+    off: (u16, u16),
+    at: (u16, u16),
+    size: (u16, u16),
+    set: &str,
+) -> String {
+    let mut a = Around::default();
+    a.push(in_place_payload(native, off, at, size, set));
+    a.take().unwrap_or_default()
+}
+
+/// what [`passthrough_in_place`] carries, not yet wrapped for tmux.
+pub(super) fn in_place_payload(
     native: &str,
     off: (u16, u16),
     at: (u16, u16),
@@ -185,18 +199,55 @@ pub(super) fn passthrough_in_place(
     body.push_str(&cell(0));
     body.push_str(sixel);
     body.push_str("\x1b[0m");
-    passthrough_at(&body, off, at)
+    payload_at(&body, off, at)
 }
 
-/// any picture escape (`ESC ... `, not wrapped) as tmux passthrough at the absolute outer cell of
-/// pane cell `at`: save the outer cursor, move, paint, restore, every ESC doubled.
-pub(super) fn passthrough_at(sixel: &str, off: (u16, u16), at: (u16, u16)) -> String {
-    let payload = format!(
+/// one picture escape placed at the absolute outer cell of pane cell `at`, not yet wrapped for tmux.
+pub(super) fn payload_at(sixel: &str, off: (u16, u16), at: (u16, u16)) -> String {
+    format!(
         "\x1b7\x1b[{};{}H{sixel}\x1b8",
         off.1 + at.1 + 1,
         off.0 + at.0 + 1
-    );
-    format!("\x1bPtmux;{}\x1b\\", payload.replace('\x1b', "\x1b\x1b"))
+    )
+}
+
+/// the pictures of one frame that go around tmux, carried by ONE passthrough. tmux ends every
+/// passthrough it forwards with tty_invalidate: it forgets the screen, shows the cursor, sends it home
+/// and resets the scroll region (measured at foot: `?25h`, `1;1H`, `1;21r` after each one), and does
+/// not hide the cursor again until it ends its event pass. one passthrough per picture was that once per
+/// picture, to every client attached, the linux console's included. every picture saves and restores
+/// the outer cursor itself and carries its own absolute cell, so in one passthrough they run in turn as
+/// they did apart.
+#[derive(Default)]
+pub(super) struct Around(String);
+
+/// the most one passthrough is let hold, before its ESCs are doubled: a quarter of tmux's default buffer.
+const AROUND_MAX: usize = 256 * 1024;
+
+impl Around {
+    /// add one picture (its payload, ESCs single).
+    pub(super) fn push(&mut self, payload: String) {
+        self.0.push_str(&payload);
+    }
+
+    /// a batch this big leaves before the next picture joins it: tmux throws away a passthrough that runs
+    /// past its input buffer (`input-buffer-size`, 1MB unless set), every picture in it, so one is never
+    /// let get near that.
+    pub(super) fn full(&self) -> bool {
+        self.0.len() >= AROUND_MAX
+    }
+
+    /// the whole batch as one tmux passthrough, ESCs doubled; empties it. None when it held nothing.
+    pub(super) fn take(&mut self) -> Option<String> {
+        if self.0.is_empty() {
+            return None;
+        }
+        let body = std::mem::take(&mut self.0);
+        Some(format!(
+            "\x1bPtmux;{}\x1b\\",
+            body.replace('\x1b', "\x1b\x1b")
+        ))
+    }
 }
 
 /// the escape that sets a background colour (`Reset` = the terminal's own).
