@@ -1,4 +1,5 @@
 use crate::app::{App, Feed, InputMode, Slot};
+use crate::backends;
 use crate::config::TabPos;
 use crate::emote::render::{is_badge_key, PicKind, EMOTE_H};
 use crate::layout::{fit, layout_message, EmoteMode, Look, Place, RowPlan};
@@ -24,15 +25,13 @@ use unicode_width::UnicodeWidthStr;
 const TAB_COL_W: u16 = 16;
 
 pub(crate) fn emote_mode(app: &App) -> EmoteMode<'_> {
-    match (&app.store, &app.fb) {
-        // a tmux session outlives any one client: reattached over mosh or from
-        // termux, the graphics escapes probed at startup would just vanish and
-        // every emote would be a blank hole. usable() re-checks the attached
-        // client on a TTL, so those frames draw emote names instead — and the
-        // images come straight back when a graphics terminal reattaches.
-        (Some(s), _) if s.usable() => EmoteMode::Term(s),
-        // the framebuffer is the console's: tmux attached again from a terminal emulator has none to draw into
-        (None, Some(f)) if !crate::zebra::left_the_console() => EmoteMode::Fb(f),
+    // a tmux session outlives any one client: reattached over mosh or from termux, the graphics escapes
+    // probed at startup would just vanish and every emote would be a blank hole. the client tmux shows now
+    // decides (see backends.rs): a terminal emulator gets the store, a tty gets the framebuffer, and any
+    // other draws emote names, with the images coming straight back when one that can draw is attached.
+    match (backends::pick(&app.store, &app.fb), &app.store, &app.fb) {
+        (backends::Pick::Term, Some(s), _) => EmoteMode::Term(s),
+        (backends::Pick::Fb, _, Some(f)) => EmoteMode::Fb(f),
         _ => EmoteMode::Text,
     }
 }

@@ -1398,6 +1398,18 @@ mod tests {
         assert_eq!(outer_protocol("alacritty", "", ""), None);
     }
 
+    /// the store built when a client attaches is built for that client, not for whoever was attached when
+    /// the app started: an app started on a tty is given sixels when foot attaches.
+    #[test]
+    fn the_protocol_is_the_one_of_the_client_attached_now() {
+        let _tty = crate::tmuxenv::pretend_client("linux", "/dev/tty2");
+        assert_eq!(tmux_outer_protocol(), None, "the console has no sixel");
+        let _foot = crate::tmuxenv::pretend_client("foot", "/dev/pts/4");
+        assert_eq!(tmux_outer_protocol(), Some((ProtocolType::Sixel, false)));
+        let _kitty = crate::tmuxenv::pretend_client("xterm-kitty", "/dev/pts/5");
+        assert_eq!(tmux_outer_protocol(), Some((ProtocolType::Kitty, false)));
+    }
+
     #[test]
     fn a_terminal_that_was_only_asked_is_trusted_for_sixel_alone() {
         assert!(answer_is_trusted(true, ProtocolType::Sixel));

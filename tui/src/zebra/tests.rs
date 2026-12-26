@@ -296,22 +296,18 @@ fn tmux_on_the_console_is_the_console_and_tmux_around_a_terminal_is_not() {
     {
         let _c = pretend_client("linux", "/dev/tty1");
         assert!(console_now());
-        assert!(!left_the_console());
     }
     // a terminal around tmux, and tmux with nobody attached (the screen is gone)
     {
         let _c = pretend_client("xterm-kitty", "/dev/pts/2");
         assert!(!console_now());
-        assert!(left_the_console());
     }
     {
         let _c = crate::tmuxenv::pretend_facts(crate::tmuxenv::parse(""));
         assert!(!console_now());
-        assert!(left_the_console());
     }
-    // no tmux at all: TERM decides (a test's TERM is never the console), and nothing was left
+    // no tmux at all: TERM decides (a test's TERM is never the console)
     assert!(!console_now());
-    assert!(!left_the_console());
 }
 
 #[test]

@@ -31,6 +31,7 @@ mod ytnamed;
 
 #[cfg(test)]
 mod attach_tests;
+mod backends;
 mod blocks;
 mod boxemoji;
 #[cfg(all(test, target_os = "linux"))]
@@ -824,7 +825,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     if let Some(d) = mock_dir {
         let _ = std::fs::remove_dir_all(d);
     }
-    if had_fb {
+    if had_fb || backends::fb_opened_late() {
         // the bare console has no alternate screen to pop back to, so the dead
         // TUI text AND our framebuffer emote pixels would linger behind the
         // shell prompt. a real clear repaints every cell (wiping both).
@@ -1329,9 +1330,10 @@ fn run(
     let mut last = Instant::now();
     // see the frame loop below: synchronized output is a win everywhere EXCEPT
     // inside tmux with passthrough emotes, where it costs us every emote on screen.
-    let console_tier = app.store.is_none() && app.fb.is_some();
     let tmux = std::env::var_os("TMUX").is_some();
-    let sync = sched::sync_wanted(tmux, app.store.as_ref().map(|s| s.sync_ok()), console_tier);
+    // the client that was last given pictures it needed (see backends.rs), and the client move last looked at
+    let mut backends_tried: Option<u32> = None;
+    let mut seen_move = tmuxenv::epoch();
     // smoothed cost of one draw. animations run at their authored rate, but never
     // faster than the terminal can actually paint — if a draw starts costing real
     // time (a slow pty, a screenful of sixels), the cadence stretches to match
@@ -1346,6 +1348,14 @@ fn run(
     // draw nothing, so they cost no bytes on the wire.
     let mut woke = true;
     loop {
+        // the way frames are closed follows the picture backend that draws for the client now (a client
+        // can move between a terminal and the console while the app runs)
+        let (console_tier, store_sync) = match emote_mode(&app) {
+            layout::EmoteMode::Fb(_) => (true, None),
+            layout::EmoteMode::Term(s) => (false, Some(s.sync_ok())),
+            layout::EmoteMode::Text => (false, None),
+        };
+        let sync = sched::sync_wanted(tmux, store_sync, console_tier);
         drain_emotes(&mut app);
         drain_history(&mut app);
         drain_pins(&mut app);
@@ -1545,6 +1555,16 @@ fn run(
         // tmux attached again from another terminal: the colours go where the console is, and the next
         // pass (the redraw asked for) writes every cell and picture for the terminal that is there now
         conpal::follow();
+        // the client moved: the pictures its screen needs are asked for at once, and the backend it needs is
+        // built if the app started without it (started in foot, attached on a tty, or the other way round)
+        let moved = tmuxenv::epoch();
+        if moved != seen_move {
+            seen_move = moved;
+            sweep = feed::Sweep::default();
+        }
+        if backends::follow(&mut app, &mut backends_tried) {
+            intr::ask_redraw();
+        }
         // ctrl-z, or a stop sent from outside: the shell gets its terminal for as long as we are stopped
         let stopped = intr::stop_asked();
         if stopped {

@@ -404,7 +404,9 @@ impl BadgePics {
             return;
         }
         let row = slots(Some((self, ch)), m, stv, true);
-        let join = store.as_ref().is_some_and(|s| s.picture_cap().is_some());
+        // only the store joins runs, and only when it is the backend that draws now
+        let join = crate::backends::pick(store, fb) == crate::backends::Pick::Term
+            && store.as_ref().is_some_and(|s| s.picture_cap().is_some());
         let mut i = 0;
         while i < row.len() {
             let n = pics_from(&row, i);
@@ -418,11 +420,7 @@ impl BadgePics {
             };
             for k in keys {
                 let key = crate::zebra::picture_key(k, under.for_loader(store, fb));
-                if let Some(s) = store {
-                    s.request(&key);
-                } else if let Some(f) = fb {
-                    f.request(&key);
-                }
+                crate::backends::request(store, fb, &key);
             }
             i += n.max(1);
         }

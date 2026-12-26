@@ -21,8 +21,9 @@ pub(super) fn cell_pixels() -> Option<(u16, u16)> {
 /// None → the outer terminal isn't a known graphics-capable one → text tier.
 /// this is how we get inline emotes in tmux without a stdin-stealing query.
 pub(super) fn tmux_outer_protocol() -> Option<(ProtocolType, bool)> {
-    // the answer from the start of the run: the one read the console look and the hints share too
-    let f = crate::tmuxenv::started()?;
+    // who is attached now (the one watched answer the console look and the hints share too), the start's
+    // answer until there is one: an app started on a tty is given pictures when foot attaches, later
+    let f = crate::tmuxenv::live().or_else(|| crate::tmuxenv::started().cloned())?;
     outer_protocol(&f.termname, &f.termtype, &f.features)
 }
 

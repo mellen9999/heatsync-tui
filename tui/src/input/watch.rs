@@ -42,7 +42,12 @@ pub(super) fn run(app: &mut App) {
                 .map(|h| h.trim_start_matches("www.").to_string())
         })
         .unwrap_or_default();
-    let place = crate::player::place(app.fb.is_some(), crate::openurl::session_ok());
+    // the console's own video only where the client shown is the console
+    let on_console = matches!(
+        crate::draw::emote_mode(app),
+        crate::layout::EmoteMode::Fb(_)
+    );
+    let place = crate::player::place(on_console, crate::openurl::session_ok());
     app.status = Some(match place {
         Place::Console => console(app, &url),
         Place::Window => match crate::player::watch(&url, &app.open_tx) {

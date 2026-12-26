@@ -41,11 +41,7 @@ pub(crate) fn request(
         return;
     }
     let key = crate::zebra::picture_key(badge_key(&url(months)), under.for_loader(store, fb));
-    if let Some(s) = store {
-        s.request(&key);
-    } else if let Some(f) = fb {
-        f.request(&key);
-    }
+    crate::backends::request(store, fb, &key);
 }
 
 /// the mark in the row, with its gap before it: an `H`, or on a picture tier a slot of one fixed width

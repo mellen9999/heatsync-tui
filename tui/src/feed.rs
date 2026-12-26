@@ -345,11 +345,9 @@ pub(crate) fn request_stacks(
     // on a stripe or a fill, the tiers that flatten onto a background load their own copy
     let under = under.for_loader(store, fb);
     let key = |k: &str| crate::zebra::picture_key(k.to_string(), under);
-    if let Some(s) = store {
-        each_stack(text, set, refs, big, |k| s.request(&key(k)));
-    } else if let Some(f) = fb {
-        each_stack(text, set, refs, big, |k| f.request(&key(k)));
-    }
+    each_stack(text, set, refs, big, |k| {
+        crate::backends::request(store, fb, &key(k))
+    });
 }
 
 /// land one line in its tab (if it has one): emote prefetch, the repeat-note
@@ -1080,14 +1078,11 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
     crate::card::pump(app);
     crate::archive::pump(app);
     let news = app.update.pump();
-    let pics = if let Some(store) = &mut app.store {
-        store.pump()
-    } else if let Some(fb) = &mut app.fb {
+    // both backends are pumped: a picture the other one was asked for before the client moved still lands
+    let pics = app.store.as_mut().is_some_and(|s| s.pump());
+    if let Some(fb) = &mut app.fb {
         fb.pump();
-        false
-    } else {
-        false
-    };
+    }
     pics || news
 }
 

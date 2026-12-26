@@ -389,11 +389,7 @@ pub(super) fn request_list_pics(app: &mut App, p: &crate::tablist::Pick) {
             continue;
         };
         let key = crate::emote::render::badge_key(&e.url);
-        if let Some(s) = &mut app.store {
-            s.request(&key);
-        } else if let Some(f) = &app.fb {
-            f.request(&key);
-        }
+        crate::backends::request(&mut app.store, &app.fb, &key);
     }
 }
 

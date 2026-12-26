@@ -43,7 +43,7 @@ impl Under {
         store: &Option<crate::emote::render::EmoteStore>,
         fb: &Option<crate::emote::fb::FbEmotes>,
     ) -> Under {
-        if store.is_none() && fb.is_some() {
+        if crate::backends::pick(store, fb) == crate::backends::Pick::Fb {
             self
         } else {
             Under::Black
@@ -136,13 +136,6 @@ fn term_names_console(in_tmux: bool, term: &str) -> bool {
 #[cfg(test)]
 fn term_is_linux() -> bool {
     false
-}
-
-/// the framebuffer tier needs the console to be what is on screen. tmux says it is not (the session was
-/// attached again from a terminal emulator): its pictures would land in /dev/fb0 under another
-/// program's screen, so the tier draws names, and the pictures return with the console.
-pub(crate) fn left_the_console() -> bool {
-    crate::tmuxenv::console_now() == Some(false)
 }
 
 /// the style a striped row wears, for the terminal that is attached now.
