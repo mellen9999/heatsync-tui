@@ -17,8 +17,8 @@ use crate::app::App;
 /// files started per slice, and the pause between slices: a few hundred small files never arrive as one burst.
 const CHUNK: usize = 10;
 const GAP: Duration = Duration::from_millis(150);
-/// after the sets last changed, before the first slice.
-const IDLE: Duration = Duration::from_secs(3);
+/// after the sets last changed, before the first slice: short, so a first tab soon after start finds the globals warm; the first rows ask for their own pictures before it.
+const IDLE: Duration = Duration::from_millis(800);
 /// encoded bytes the held pictures may weigh: an animated emote is hundreds of frames, and the store's own 48MB
 /// is not for pictures nobody has pressed tab on yet.
 const HELD_BYTES: usize = 8 << 20;
@@ -255,6 +255,36 @@ mod tests {
         let drawn = picture(a);
         crate::tabwarm::wake(a);
         (ms, drawn, a.store.as_ref().unwrap().test_len() > before)
+    }
+
+    /// how long after the sets land a first tab on the twitch `Kappa` finds it warm (the clock is not waited: the
+    /// slice it starts in, times the pause, after the idle wait; a few ms of loading come on top)
+    fn warm_at_ms(a: &mut App) -> u64 {
+        run(a);
+        let at = a
+            .emote_warm
+            .held
+            .iter()
+            .position(|k| k == "https://cdn.test/twitch/25.webp")
+            .expect("kappa is warmed");
+        IDLE.as_millis() as u64 + (at / CHUNK) as u64 * GAP.as_millis() as u64
+    }
+
+    #[test]
+    fn a_global_is_warm_about_a_second_after_the_sets_land_and_two_with_80_used_names_ahead_of_it()
+    {
+        let _cdn = Cdn::up();
+        let mut bare = app();
+        let bare_ms = warm_at_ms(&mut bare);
+        let mut used = app();
+        let now = crate::clock::now_secs();
+        for i in 100..180 {
+            used.usage.note(&format!("7tv:{i}"), now);
+        }
+        let used_ms = warm_at_ms(&mut used);
+        println!("kappa warm after the sets land: {bare_ms}ms bare, {used_ms}ms with 80 used names first");
+        assert!(bare_ms <= 1000, "{bare_ms}");
+        assert!(used_ms <= 2200, "{used_ms}");
     }
 
     // before: a cold first tab has its text at once, and the picture is the word until a download and a build land
