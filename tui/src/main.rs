@@ -106,6 +106,8 @@ mod hints;
 mod hsauth;
 #[cfg(all(test, target_os = "linux"))]
 mod hsmarkfb_tests;
+#[cfg(test)]
+mod hstag_tests;
 mod http;
 mod imgcache;
 mod inline;

@@ -63,7 +63,7 @@ pub(crate) struct Hist {
     /// the archive could not be asked: the tab says so instead of opening silently empty.
     pub(crate) failed: bool,
     /// the room's heatsync sends: (platform message id, send id).
-    pub(crate) origins: Vec<(String, String)>,
+    pub(crate) origins: Vec<(String, String, u32)>,
 }
 
 /// the archive holds a room by its twitch or kick name, and a youtube one by its channel id (in any
@@ -226,8 +226,8 @@ pub(crate) fn drain_history(app: &mut App) {
             channels[i].backfill(&name, msgs.collect());
             // then what the server says went out through heatsync folds them
             for c in channels.iter_mut().filter(|c| c.matches(platform, &name)) {
-                for (id, sid) in &origins {
-                    c.filed(platform, id, sid);
+                for (id, sid, legs) in &origins {
+                    c.filed_legs(platform, id, sid, *legs);
                 }
             }
             if let Some((start, game)) = live {
@@ -811,14 +811,19 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                     deliver_replayed(app, l, now);
                 }
             }
-            ChatEvent::Origin { platform, id, sid } => {
+            ChatEvent::Origin {
+                platform,
+                id,
+                sid,
+                legs,
+            } => {
                 // an id names one message anywhere: every tab that reads the platform hears it
                 for c in app
                     .channels
                     .iter_mut()
                     .filter(|c| c.subs().any(|(p, _)| p == platform))
                 {
-                    c.filed(platform, &id, &sid);
+                    c.filed_legs(platform, &id, &sid, legs);
                 }
             }
             ChatEvent::Announce { sid, text, at_ms } => {
@@ -2657,7 +2662,10 @@ mod tests {
                     msgs: vec![m],
                     live: None,
                     failed: false,
-                    origins: vec![("t1".into(), "s-1".into()), ("k1".into(), "s-1".into())],
+                    origins: vec![
+                        ("t1".into(), "s-1".into(), 0),
+                        ("k1".into(), "s-1".into(), 0),
+                    ],
                 })
                 .unwrap();
         };

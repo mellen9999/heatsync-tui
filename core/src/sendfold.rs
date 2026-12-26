@@ -34,25 +34,30 @@ pub struct Sent {
     pub id: String,
     pub legs: Vec<Platform>,
     pub copies: Vec<(Platform, String)>,
-    /// the stand-in went straight to the platform (your own login, the extension's relay), not through
-    /// heatsync: the row is a send for the fold, but it is not a heatsync line.
-    pub direct: bool,
+    /// how many chats the server says the send went to (`legs` on its origin frames; 0 = not told). the
+    /// most it has said, never fewer.
+    pub told: u32,
 }
 
 /// what a tab has been told about sends: the server's origins, the nonces this device minted,
 /// and the words another device announced.
 #[derive(Clone, Debug, Default)]
 pub struct Book {
-    origins: HashMap<(Platform, String), String>,
+    origins: HashMap<(Platform, String), (String, u32)>,
     order: VecDeque<(Platform, String)>,
     nonces: VecDeque<(String, String)>,
     tags: VecDeque<(String, String, u64)>,
 }
 
 impl Book {
-    fn file(&mut self, p: Platform, id: &str, sid: &str) {
+    fn file(&mut self, p: Platform, id: &str, sid: &str, legs: u32) {
         let key = (p, id.to_string());
-        if self.origins.insert(key.clone(), sid.to_string()).is_none() {
+        let legs = legs.max(self.origins.get(&key).map_or(0, |(_, n)| *n));
+        if self
+            .origins
+            .insert(key.clone(), (sid.to_string(), legs))
+            .is_none()
+        {
             self.order.push_back(key);
             if self.order.len() > BOOK_CAP {
                 if let Some(old) = self.order.pop_front() {
@@ -98,6 +103,7 @@ fn absorb(row: &mut Message, copy: &Message) {
     let c = copy.extra.sent.as_ref();
     let own = copy.extra.sent.is_none().then_some(copy.platform);
     let sent = row.extra.sent.get_or_insert_with(Sent::default);
+    sent.told = sent.told.max(c.map_or(0, |c| c.told));
     for p in c
         .map(|c| c.legs.clone())
         .unwrap_or_default()
@@ -136,6 +142,25 @@ fn absorb(row: &mut Message, copy: &Message) {
     }
 }
 
+/// how many chats this row is one send to: the legs a fan-out still waits on, the feeds that have
+/// answered it, the platform messages it stands for (two rooms of one platform count twice), and what the
+/// server says (`legs`). one chat that heatsync merely named, with or without a send id, is one.
+pub fn legs_of(m: &Message) -> usize {
+    let held = m.extra.send_legs.len();
+    let (feeds, copies) = m
+        .extra
+        .sent
+        .as_ref()
+        .map_or((0, 0), |s| (s.legs.len(), s.copies.len()));
+    let told = m.extra.sent.as_ref().map_or(0, |s| s.told as usize);
+    held.max(feeds).max(copies).max(told)
+}
+
+/// the row is one message sent to two or more chats: what wears `[H]`.
+pub fn multi(m: &Message) -> bool {
+    legs_of(m) >= 2
+}
+
 /// a plain row becomes the send `sid`; a send the server had not named yet learns its id.
 fn promote(row: &mut Message, sid: &str) {
     if let Some(sent) = row.extra.sent.as_mut() {
@@ -148,8 +173,15 @@ fn promote(row: &mut Message, sid: &str) {
         id: sid.into(),
         legs: vec![leg],
         copies: copy.into_iter().collect(),
-        direct: false,
+        told: 0,
     });
+}
+
+/// the server's count of the chats a send went to, kept on its row at the most it has said.
+fn tell(row: &mut Message, told: u32) {
+    if let Some(s) = row.extra.sent.as_mut() {
+        s.told = s.told.max(told);
+    }
 }
 
 /// feed `copy`, a platform's echo of the send `row` stands for, into it.
@@ -198,10 +230,27 @@ impl Channel {
     /// the server filed platform message `id` as part of send `sid`. a row already holding
     /// that message becomes (or joins) the send; one not here yet is folded when it lands.
     pub fn filed(&mut self, p: Platform, id: &str, sid: &str) {
-        self.fold.file(p, id, sid);
-        let Some(at) = self.messages.iter().position(|m| holds(m, p, id)) else {
-            return;
-        };
+        self.filed_legs(p, id, sid, 0);
+    }
+
+    /// as [`filed`](Self::filed), with the chats the server says the send went to (`legs`, 0 = it did
+    /// not say). the most it has ever said holds: a later copy's re-announce raises the count of every
+    /// row of the send on screen, and a late lower number never takes it back.
+    pub fn filed_legs(&mut self, p: Platform, id: &str, sid: &str, legs: u32) {
+        self.fold.file(p, id, sid, legs);
+        if let Some(at) = self.messages.iter().position(|m| holds(m, p, id)) {
+            self.file_row(at, sid);
+        }
+        if legs >= 2 {
+            for m in &mut self.messages {
+                if let Some(s) = m.extra.sent.as_mut().filter(|s| s.id == sid) {
+                    s.told = s.told.max(legs);
+                }
+            }
+        }
+    }
+
+    fn file_row(&mut self, at: usize, sid: &str) {
         if self.messages[at]
             .extra
             .sent
@@ -232,20 +281,24 @@ impl Channel {
     pub fn meet(&mut self, mut msg: Message) -> Option<Message> {
         let sid = self.send_id_of(&msg);
         if let Some(sid) = sid {
+            let told = self.told_of(&msg);
             if let Some(row) = self
                 .messages
                 .iter_mut()
                 .find(|m| m.extra.sent.as_ref().is_some_and(|s| s.id == sid))
             {
                 absorb(row, &msg);
+                tell(row, told);
                 return None;
             }
             if let Some(i) = self.twin(&msg) {
                 promote(&mut self.messages[i], &sid);
                 absorb(&mut self.messages[i], &msg);
+                tell(&mut self.messages[i], told);
                 return None;
             }
             promote(&mut msg, &sid);
+            tell(&mut msg, told);
             return Some(msg);
         }
         if msg.extra.mine {
@@ -262,6 +315,13 @@ impl Channel {
             }
         }
         Some(msg)
+    }
+
+    /// the chats the server said this copy's send went to (0 = nothing said).
+    fn told_of(&self, m: &Message) -> u32 {
+        m.id.as_deref()
+            .and_then(|i| self.fold.origins.get(&(m.platform, i.to_string())))
+            .map_or(0, |(_, n)| *n)
     }
 
     /// the send a copy belongs to, as far as anything says: the id it carries, the nonce this
@@ -282,6 +342,7 @@ impl Channel {
         if let Some(sid) =
             m.id.as_deref()
                 .and_then(|i| self.fold.origins.get(&(m.platform, i.to_string())))
+                .map(|(sid, _)| sid)
         {
             return Some(sid.clone());
         }

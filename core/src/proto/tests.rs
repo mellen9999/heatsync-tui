@@ -37,7 +37,8 @@ fn the_servers_word_about_a_send_parses() {
         Event::Origin {
             platform: Platform::Kick,
             id: "m1".into(),
-            sid: "s-1".into()
+            sid: "s-1".into(),
+            legs: 0
         }
     );
     assert_eq!(
@@ -69,7 +70,7 @@ fn the_origins_answer_keeps_heatsync_rows_that_name_a_send() {
         {"message_id":"c","origin":"heatsync"},{"origin":"heatsync","send_id":"s"}]}"#,
     )
     .unwrap();
-    assert_eq!(origins_from(&v), [("a".to_string(), "s".to_string())]);
+    assert_eq!(origins_from(&v), [("a".to_string(), "s".to_string(), 0)]);
     assert!(origins_from(&Value::Null).is_empty());
 }
 
@@ -3514,4 +3515,32 @@ fn a_pick_told_ahead_names_its_line_by_sender_and_text_hash() {
         ]
     );
     assert_eq!(super::pending_keys_of("KEKW gm").len(), 1);
+}
+
+#[test]
+fn the_servers_legs_count_is_read_bounded_and_missing_means_not_said() {
+    let frame = |extra: &str| {
+        parse(&format!(
+            r#"{{"type":"chat:origin","origin":"heatsync","platform":"kick","channel":"c","messageId":"m1","sendId":"s-1"{extra}}}"#
+        ))
+    };
+    let legs = |e: Event| match e {
+        Event::Origin { legs, .. } => legs,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(legs(frame(r#","legs":2"#)), 2);
+    assert_eq!(legs(frame(r#","legs":1"#)), 1);
+    assert_eq!(legs(frame("")), 0);
+    assert_eq!(legs(frame(r#","legs":"two""#)), 0);
+    assert_eq!(legs(frame(r#","legs":-3"#)), 0);
+    assert_eq!(legs(frame(r#","legs":99999999999"#)), 64);
+    let v: Value = serde_json::from_str(
+        r#"{"origins":[{"message_id":"a","origin":"heatsync","send_id":"s","legs":3},
+        {"message_id":"b","origin":"heatsync","send_id":"s"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        origins_from(&v),
+        [("a".into(), "s".into(), 3), ("b".into(), "s".into(), 0)]
+    );
 }

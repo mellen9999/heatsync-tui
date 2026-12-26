@@ -91,6 +91,7 @@ pub enum ChatEvent {
         platform: Platform,
         id: String,
         sid: String,
+        legs: u32,
     },
     /// another device of this account sent these words as a heatsync send.
     Announce {
@@ -318,9 +319,19 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
         Event::FeedEdit { id, text, emotes } => {
             tx.send(ChatEvent::FeedEdit { id, text, emotes }).is_ok()
         }
-        Event::Origin { platform, id, sid } => {
-            tx.send(ChatEvent::Origin { platform, id, sid }).is_ok()
-        }
+        Event::Origin {
+            platform,
+            id,
+            sid,
+            legs,
+        } => tx
+            .send(ChatEvent::Origin {
+                platform,
+                id,
+                sid,
+                legs,
+            })
+            .is_ok(),
         Event::Announce { sid, text, at_ms } => {
             tx.send(ChatEvent::Announce { sid, text, at_ms }).is_ok()
         }

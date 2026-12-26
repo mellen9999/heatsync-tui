@@ -335,6 +335,8 @@ pub enum Event {
         platform: Platform,
         id: String,
         sid: String,
+        /// the chats the send went to, as the server says (0 = it did not).
+        legs: u32,
     },
     /// `chat:origin_broadcast`: another device of this account sent `text` as send `sid`.
     Announce {

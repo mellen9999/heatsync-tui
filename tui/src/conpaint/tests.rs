@@ -976,6 +976,18 @@ fn oranges_are_the_consoles_brown_and_red_in_heatsyncs_palette() {
     assert_eq!(backdrop_of(crate::palette::FILL_RED, VGA_T), 1);
 }
 
+/// the `[H]` mark's orange is the console's brown with its own colours and bright yellow with heatsync's
+/// (no orange there), and never the colour of the black it sits on.
+#[test]
+fn the_heatsync_mark_orange_reads_on_the_console() {
+    let c = crate::palette::HS_ORANGE;
+    assert_eq!(slot_of(c, VGA_T), 3);
+    assert_eq!(slot_of(c, EXACT_T), 11);
+    for t in TIERS {
+        assert!(t.reads(slot_of(c, t), 0), "{t:?}");
+    }
+}
+
 /// the stripe: dim text on it reads with both palettes.
 #[test]
 fn dim_text_on_the_stripe_reads_with_both_palettes() {

@@ -1,5 +1,5 @@
-//! what the terminal copies of the desktop app's look: the orange `[H]` before the name of a line sent
-//! through heatsync, the plus mark among the badges before the name, a yellow cell at the left edge of a
+//! what the terminal copies of the desktop app's look: the orange `[H]` before the name of a message sent
+//! to several chats, the plus mark among the badges before the name, a yellow cell at the left edge of a
 //! chatter's first line, and bold names (the sender's, and a name inside the words).
 
 use crate::layout::{layout_message, EmoteMode, Look, Marks, RowPlan};
@@ -37,8 +37,12 @@ fn text(r: &RowPlan) -> String {
     r.line.spans.iter().map(|s| s.content.as_ref()).collect()
 }
 
+/// one message sent to twitch and kick at once: a row folded from two legs.
 fn sent(mut m: Message) -> Message {
-    m.extra.sent = Some(heatsync_core::sendfold::Sent::default());
+    m.extra.sent = Some(heatsync_core::sendfold::Sent {
+        legs: vec![Platform::Twitch, Platform::Kick],
+        ..Default::default()
+    });
     m
 }
 
@@ -50,7 +54,7 @@ fn member() -> UserLook {
 }
 
 #[test]
-fn a_line_sent_through_heatsync_wears_an_orange_bold_h_on_any_tab() {
+fn a_message_sent_to_two_chats_wears_an_orange_bold_h_on_any_tab() {
     let m = sent(msg("hi"));
     for merged in [false, true] {
         let look = Look {
@@ -279,15 +283,4 @@ fn only_the_name_answered_goes_and_never_a_line_that_would_be_left_empty() {
     assert_eq!(say("@bob hi", None), "bob: @bob hi");
     // only the name: kept, the line is not left empty
     assert!(say("@bob", Some("bob")).ends_with("bob: @bob"));
-}
-
-#[test]
-fn a_line_sent_straight_to_the_platform_wears_no_h() {
-    let mut m = msg("hi");
-    m.extra.sent = Some(heatsync_core::sendfold::Sent {
-        direct: true,
-        ..Default::default()
-    });
-    let rows = lay(&m, &Look::default(), 40);
-    assert!(!text(&rows[0]).starts_with("[H]"), "{}", text(&rows[0]));
 }

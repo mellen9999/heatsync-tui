@@ -6,10 +6,19 @@ use crate::emote::{self, Emote};
 use crate::{Extra, Platform, TabKind, Tag, TagKind};
 use serde_json::{json, Value};
 
+/// the chats a send went to, as the server says it (`legs`): 0 when the field is missing or not a count.
+/// bounded, so a hostile number is no more than a plausible one.
+fn legs_told(v: &Value) -> u32 {
+    v.get("legs")
+        .and_then(Value::as_u64)
+        .map_or(0, |n| n.min(64) as u32)
+}
+
 /// the server's answer to `GET /api/chat/origins`: which platform messages went out through
-/// heatsync, each with the send it belongs to. a row naming no send says nothing a fold can
-/// use and is left out; the list is bounded so a hostile answer cannot flood the book.
-pub fn origins_from(v: &Value) -> Vec<(String, String)> {
+/// heatsync, each with the send it belongs to and the chats that send went to (0 = not said). a row
+/// naming no send says nothing a fold can use and is left out; the list is bounded so a hostile
+/// answer cannot flood the book.
+pub fn origins_from(v: &Value) -> Vec<(String, String, u32)> {
     v.get("origins")
         .and_then(Value::as_array)
         .map(|a| {
@@ -18,7 +27,7 @@ pub fn origins_from(v: &Value) -> Vec<(String, String)> {
                 .filter_map(|o| {
                     let id = field(o, "message_id");
                     let sid = send_id(o, "send_id");
-                    (!id.is_empty() && !sid.is_empty()).then_some((id, sid))
+                    (!id.is_empty() && !sid.is_empty()).then(|| (id, sid, legs_told(o)))
                 })
                 .take(500)
                 .collect()
@@ -39,7 +48,12 @@ pub(super) fn origin_event(v: &Value) -> Event {
     let id = field(v, "messageId");
     let sid = send_id(v, "sendId");
     match platform {
-        Some(platform) if !id.is_empty() && !sid.is_empty() => Event::Origin { platform, id, sid },
+        Some(platform) if !id.is_empty() && !sid.is_empty() => Event::Origin {
+            platform,
+            id,
+            sid,
+            legs: legs_told(v),
+        },
         _ => Event::Ignore,
     }
 }

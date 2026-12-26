@@ -911,14 +911,16 @@ fn unreply<'a>(text: &'a str, to: &str) -> &'a str {
     }
 }
 
-/// the mark a row wears before its name, as text and style: `[H]` when the line went out through heatsync,
-/// else (merged tab) the `[T]`/`[K]`/`[Y]` of the platform it happened on, numbered when the tab holds two
-/// rooms of it. never on a line this app says about itself, nor when the platform marks are switched off.
+/// the mark a row wears before its name, as text and style: `[H]` for one message sent to two or more chats
+/// (a fan-out of yours, a row folded from its legs, or a send the server says went to several: on any tab),
+/// else (merged tab) the `[T]`/`[K]`/`[Y]` of the chat it is in, numbered when the tab holds two rooms of it.
+/// signed in or not, and sent through heatsync or not, never changes the letter. never on a line this app says
+/// about itself, nor when the platform marks are switched off.
 fn origin_tag(look: &Look, m: &Message) -> Option<(String, Style)> {
     if m.extra.local || !look.marks.platform {
         return None;
     }
-    if m.extra.sent.as_ref().is_some_and(|s| !s.direct) {
+    if heatsync_core::sendfold::multi(m) {
         return Some(("[H] ".to_string(), palette::HS_MARK));
     }
     if !wears_mark(look, m) {
@@ -1090,9 +1092,7 @@ fn layout_rows(
         hang = text.len() as u16;
         b.prefix(Span::styled(text, palette::STAMP), hang);
     }
-    // the mark before the name: `[H]` in heatsync orange for a line sent through heatsync (the desktop app
-    // wears it on every tab), else in a merged tab a `[T]`/`[K]`/`[Y]` in the platform's hue marks each
-    // line's origin; wrapped rows hang under the text after it.
+    // the mark before the name (`origin_tag`): wrapped rows hang under the text after it.
     if let Some((tag, style)) = origin_tag(look, m) {
         let w = tag.len() as u16;
         b.prefix(Span::styled(tag, style), w);
