@@ -40,7 +40,10 @@ pub const WARN: Style = Style::new().fg(Color::Yellow);
 pub const WARN_BOLD: Style = Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD);
 /// blue is text-on-black only, never a background: the ping bar.
 pub const PING: Style = Style::new().fg(Color::Blue).add_modifier(Modifier::BOLD);
-pub const LIVE: Style = Style::new().fg(Color::Green);
+/// a tab's live mark: red, the on-air light (its owner's call).
+pub const LIVE: Style = Style::new().fg(Color::Red);
+/// connected, done: green.
+pub const OK: Style = Style::new().fg(Color::Green);
 
 /// a tab with nothing unread: the extension's #808080, the read gray.
 pub const READ: Color = Color::Rgb(128, 128, 128);

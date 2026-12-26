@@ -1760,7 +1760,7 @@ pub(crate) fn draw_footer(
         Feed::Mock(_) => ("\u{25cb} ", palette::DIM, tr("draw.state_mock")),
         Feed::Live {
             connected: true, ..
-        } => ("\u{25cf} ", palette::LIVE, ""),
+        } => ("\u{25cf} ", palette::OK, ""),
         Feed::Live {
             connected: false, ..
         } => ("\u{25cf} ", palette::WARN, tr("draw.state_connecting")),

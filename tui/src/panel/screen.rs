@@ -514,7 +514,7 @@ impl Screen {
         }
         let mut out = vec![Line::from(head)];
         if let Some((ok, text)) = &self.notice {
-            let style = if *ok { palette::LIVE } else { palette::WARN };
+            let style = if *ok { palette::OK } else { palette::WARN };
             out.push(Line::from(Span::styled(format!(" {text}"), style)));
         }
         if n == 0 && !self.loading {

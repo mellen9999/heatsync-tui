@@ -96,8 +96,8 @@ pub(crate) fn spans(l: &Label, width: Option<u16>, tab: Style) -> Vec<Span<'stat
             tab,
         )];
     }
-    // the live mark sits just after the tab, outside its colours: green is live, as on the went-live
-    // rows, and the glyph says it with no colour at all
+    // the live mark sits just after the tab, outside its colours: red is live (the on-air light), and
+    // the glyph says it with no colour at all
     let width = width.map(|w| w.saturating_sub(1));
     vec![
         Span::styled(width.map_or(all.clone(), |w| fit(all, w)), tab),
