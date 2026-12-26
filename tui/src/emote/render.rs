@@ -529,10 +529,25 @@ impl EmoteStore {
     /// keep this picture built and ready, and ask for it if it is not: true when a load was started. a held
     /// picture is passed by the lru; whoever holds them bounds them (`held_bytes`) and lets them go (`unhold`).
     pub fn warm(&mut self, key: &str) -> bool {
-        if !self.held.contains(key) {
-            self.held.insert(key.to_string());
+        match self.cache.get(key) {
+            // built already: held, nothing to load
+            Some(Entry::Ready(_)) => {
+                self.held.insert(key.to_string());
+                false
+            }
+            // a picture a row is loading, or that failed for a row, is that row's: it is left as it is
+            Some(_) => false,
+            None => {
+                self.held.insert(key.to_string());
+                let started = self.request_at(key, Instant::now());
+                // nothing could be sent (the loaders are gone): a warm leaves no failure behind either
+                if !started {
+                    self.cache.remove(key);
+                    self.held.remove(key);
+                }
+                started
+            }
         }
-        self.request_at(key, Instant::now())
     }
 
     /// a held picture goes back to the ordinary rules.
@@ -607,6 +622,13 @@ impl EmoteStore {
         let now = Instant::now();
         while let Ok(d) = self.done.try_recv() {
             self.inflight = self.inflight.saturating_sub(1);
+            // a warm's load that failed is nobody's failure: no count, no wait, no entry. a row that needs the
+            // picture asks as if the warm had never been (and fails or loads on its own, on its own schedule)
+            if d.built.as_ref().is_none_or(|b| b.frames.is_empty()) && self.held.remove(&d.key) {
+                self.cache.remove(&d.key);
+                loaded = true;
+                continue;
+            }
             let fails = match self.cache.get(&d.key) {
                 Some(Entry::Loading { fails }) => *fails,
                 _ => 0,
@@ -2168,6 +2190,77 @@ mod tests {
             s.cache.get("u/Blip"),
             Some(Entry::Loading { fails: 1 })
         ));
+    }
+
+    // a warm's load that fails (a 5xx, a timeout, the network down) is nobody's failure: no entry, no count, no
+    // wait, no hold. a row that needs the picture asks at once, and draws it when the host answers
+    #[test]
+    fn a_warmed_picture_that_fails_leaves_no_failure_for_a_row() {
+        let mut s = EmoteStore::test_store(8, 16);
+        let (jobs, asked) = mpsc::channel();
+        let (finish, done) = mpsc::channel();
+        s.jobs = jobs;
+        s.done = done;
+        assert!(s.warm("u/Blip"));
+        assert_eq!(asked.try_iter().count(), 1);
+        finish
+            .send(Done {
+                key: "u/Blip".into(),
+                built: None,
+            })
+            .unwrap();
+        s.pump();
+        assert!(!s.test_asked("u/Blip"), "no entry is left, failed or other");
+        assert!(!s.is_held("u/Blip"), "and nothing is held");
+        // a row that needs it, now: asked at once, not left to a wait
+        s.request("u/Blip");
+        assert_eq!(asked.try_iter().count(), 1, "asked at once");
+        // the host answers
+        let built = encode(
+            &test_picker(),
+            test_frames(&[100]),
+            EMOTE_H,
+            true,
+            SixelWrap::Bare,
+        )
+        .expect("a flat square encodes");
+        finish
+            .send(Done {
+                key: "u/Blip".into(),
+                built: Some(built),
+            })
+            .unwrap();
+        s.pump();
+        assert!(s.cells("u/Blip").is_some(), "drawn once the host answers");
+    }
+
+    // a picture that failed for a row, or that a row is loading, is the row's: a warm leaves it as it is
+    #[test]
+    fn a_warm_leaves_a_pictures_own_failure_and_load_alone() {
+        let mut s = EmoteStore::test_store(8, 16);
+        let (jobs, asked) = mpsc::channel();
+        let (finish, done) = mpsc::channel();
+        s.jobs = jobs;
+        s.done = done;
+        s.request("u/Row");
+        assert!(!s.warm("u/Row"), "a row is loading it");
+        assert!(!s.is_held("u/Row"));
+        finish
+            .send(Done {
+                key: "u/Row".into(),
+                built: None,
+            })
+            .unwrap();
+        s.pump();
+        assert!(
+            matches!(s.cache.get("u/Row"), Some(Entry::Failed(_))),
+            "its own failure stays"
+        );
+        assert!(
+            !s.warm("u/Row") && !s.is_held("u/Row"),
+            "a warm never retries it"
+        );
+        assert_eq!(asked.try_iter().count(), 1, "only the row's own ask");
     }
 
     // the network was down for the first tries: the moment any other picture loads, the failed ones are
