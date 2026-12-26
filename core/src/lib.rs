@@ -1461,7 +1461,7 @@ impl Channel {
     }
 
     /// the ring becomes `out` (oldest first; the flag = a line that was not held before): over the
-    /// cap the oldest go, the stripes alternate again over the result anchored on the newest line
+    /// cap the oldest go (by the time each line says, not by where it sits), the stripes alternate again over the result anchored on the newest line
     /// that was already held, and the numbering is re-anchored so the oldest held line that is
     /// still here keeps its number — history in front moves nothing, `view` and `read` follow
     /// their lines. `was` = (seq, len) before the held lines were taken out.
@@ -1471,7 +1471,7 @@ impl Channel {
         was: (u64, usize),
         marks: [Option<usize>; 2],
     ) {
-        out.drain(..out.len().saturating_sub(self.cap));
+        trim_oldest(&mut out, self.cap);
         let kept: Vec<usize> = (0..out.len()).filter(|&i| !out[i].1).collect();
         let evicted = was.1 - kept.len();
         let anchor = out
@@ -1562,6 +1562,33 @@ impl Channel {
             }
         }
     }
+}
+
+/// over `cap` the oldest lines go, by the time each says (a line with none takes its neighbour's, as
+/// [`carried`] reads it), and on a tie the one that sits earlier. a ring in time order is the common
+/// case and loses its front; one that is not (a replay that landed in arrival order) still loses its
+/// oldest lines, never whichever platform happened to sit at the front.
+fn trim_oldest(out: &mut Vec<(Message, bool)>, cap: usize) {
+    let excess = out.len().saturating_sub(cap);
+    if excess == 0 {
+        return;
+    }
+    let at = carried(out.iter().map(|(m, _)| m));
+    if at.is_sorted() {
+        out.drain(..excess);
+        return;
+    }
+    let mut order: Vec<usize> = (0..out.len()).collect();
+    order.sort_by_key(|&i| (at[i], i));
+    let mut gone = vec![false; out.len()];
+    for &i in &order[..excess] {
+        gone[i] = true;
+    }
+    let mut i = 0;
+    out.retain(|_| {
+        i += 1;
+        !gone[i - 1]
+    });
 }
 
 /// each line's time for ordering: its own, or the nearest timed line before it (0 before any).
@@ -1859,6 +1886,17 @@ mod channel_tests {
         let mut m = msg("u", text);
         m.extra.ts = ts;
         m
+    }
+
+    #[test]
+    fn over_the_cap_the_oldest_by_time_go_even_when_they_sit_behind_newer_lines() {
+        // a replay that landed in arrival order sits behind the live line it is older than
+        let mut c = Channel::new("x", Platform::Twitch, 4);
+        for (t, text) in [(50, "live"), (5, "y5"), (6, "y6")] {
+            c.record(at_ts(text, t), 1);
+        }
+        c.merge_cold(vec![at_ts("c", 20), at_ts("d", 30)]);
+        assert_eq!(texts(&c), ["c", "d", "live", "y6"]);
     }
 
     #[test]

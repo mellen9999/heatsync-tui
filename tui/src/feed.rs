@@ -521,8 +521,14 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
     let evented = l.stream.is_some();
     let mine = l.note.is_none() && me.iter().any(|n| l.user.eq_ignore_ascii_case(n));
     let chan = l.channel.clone();
-    // a replayed line that says when it was said goes in by that time, cold
-    let said = (!live && l.extra.ts > 0).then_some(l.extra.ts);
+    // a replayed line that says when it was said goes in by that time, cold. youtube says it in ms
+    // only (`said_ms`), twitch and kick in either: whichever came, the line is placed by it
+    let said = (!live)
+        .then_some(match (l.extra.ts, l.extra.said_ms) {
+            (0, ms) => ms / 1000,
+            (ts, _) => ts,
+        })
+        .filter(|t| *t > 0);
     let msg = Message {
         platform: l.platform,
         user: l.user,
@@ -537,11 +543,12 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
             ts: said.unwrap_or_else(crate::clock::now_secs),
             channel: chan.clone(),
             mine,
-            // when the platform did not say, the line was said as it arrived
-            said_ms: if l.extra.said_ms > 0 {
-                l.extra.said_ms
-            } else {
-                crate::clock::now_ms().unsigned_abs()
+            // when the platform did not say, the line was said as it arrived (a replay that only gave
+            // seconds was said at them, not now)
+            said_ms: match (l.extra.said_ms, said) {
+                (0, Some(secs)) => secs * 1000,
+                (0, None) => crate::clock::now_ms().unsigned_abs(),
+                (ms, _) => ms,
             },
             // a timeout or ban joins the run above it unless folding them is switched off
             run: l.extra.run.filter(|_| *collapse_timeouts),

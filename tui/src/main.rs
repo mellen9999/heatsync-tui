@@ -173,6 +173,8 @@ mod profiles;
 mod quiet;
 #[cfg(test)]
 mod readme_claims;
+#[cfg(test)]
+mod reconnect_tests;
 mod refresh;
 mod registry;
 mod replay;
