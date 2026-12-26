@@ -48,15 +48,22 @@ pub(crate) fn start(app: &mut App) {
         return;
     };
     if app.special.import_busy {
-        app.status = Some(tr("input.status_working").into());
+        // a second press says again what the read is waiting on (the page and the code), not just "working"
+        app.status = Some(
+            app.special
+                .import_said
+                .clone()
+                .unwrap_or_else(|| tr("input.status_working").into()),
+        );
         return;
     }
     app.special.import_busy = true;
+    app.special.import_said = None;
     app.status = Some(tr("feedimport.start").into());
     spawn(src, app.special.social_tx.clone());
 }
 
-/// the read, on its own thread: its answer comes back as `Msg::FollowsRead`, and what it is doing as `Msg::Say`.
+/// the read, on its own thread: its answer comes back as `Msg::FollowsRead`, and what it is doing as `Msg::ImportSay`.
 fn spawn(src: Arc<Source>, tx: std::sync::mpsc::Sender<Msg>) {
     // the tests never ask twitch or the site
     if cfg!(test) {
@@ -64,7 +71,7 @@ fn spawn(src: Arc<Source>, tx: std::sync::mpsc::Sender<Msg>) {
     }
     std::thread::spawn(move || {
         let got = read(&src, &|t| {
-            let _ = tx.send(Msg::Say(t));
+            let _ = tx.send(Msg::ImportSay(t));
         });
         let _ = tx.send(Msg::FollowsRead(got));
     });
@@ -111,9 +118,20 @@ fn may_of(src: &Source) -> Result<Option<Me>, String> {
     Ok(may_read(&me.scopes).then_some(me))
 }
 
+/// what the read says it is doing (the page to open and the code to type, then the reading): shown now, and kept so
+/// a second press can show it again.
+pub(crate) fn said(app: &mut App, text: String) {
+    if text.is_empty() {
+        return;
+    }
+    app.special.import_said = Some(text.clone());
+    app.status = Some(text);
+}
+
 /// the read is back: keep the list, say how it went, and read the follows view again so the tab fills.
 pub(crate) fn landed(app: &mut App, got: Result<Read, String>) {
     app.special.import_busy = false;
+    app.special.import_said = None;
     let read = match got {
         Ok(r) => r,
         Err(why) => {
@@ -206,6 +224,70 @@ mod tests {
         assert_eq!(a.status.as_deref(), Some(tr("feedimport.start")));
         press_i(&mut a);
         assert_eq!(a.status.as_deref(), Some(tr("input.status_working")));
+    }
+
+    /// the twitch read's own line, as it comes back from its thread: the page to open and the code to type on it
+    fn ask_line() -> String {
+        trf(
+            "feedimport.ask",
+            &[
+                (
+                    "url",
+                    "https://heatsync.example/link/twitch?pair=ab12cd34ef56",
+                ),
+                ("code", "WXYZ-1234"),
+            ],
+        )
+    }
+
+    /// the footer row of an app, `w` columns wide.
+    fn footer(a: &App, w: u16) -> String {
+        use ratatui::backend::TestBackend;
+        use ratatui::Terminal;
+        let mut t = Terminal::new(TestBackend::new(w, 1)).unwrap();
+        t.draw(|f| crate::draw::draw_footer(f, f.area(), a, 6, &[]))
+            .unwrap();
+        let b = t.backend().buffer();
+        (0..w).map(|x| b[(x, 0)].symbol()).collect()
+    }
+
+    #[test]
+    fn the_login_code_is_whole_in_a_narrow_window() {
+        let mut a = nobody();
+        with_twitch(&mut a);
+        press_i(&mut a);
+        // what the read's thread says, through the same door it uses
+        a.special
+            .social_tx
+            .send(Msg::ImportSay(ask_line()))
+            .unwrap();
+        crate::talk::drain(&mut a);
+        for w in [40u16, 32] {
+            let row = footer(&a, w);
+            assert!(row.contains("WXYZ-1234"), "{w} columns: {row:?}");
+        }
+    }
+
+    #[test]
+    fn a_second_press_while_waiting_shows_the_code_again() {
+        let mut a = nobody();
+        with_twitch(&mut a);
+        press_i(&mut a);
+        a.special
+            .social_tx
+            .send(Msg::ImportSay(ask_line()))
+            .unwrap();
+        crate::talk::drain(&mut a);
+        // something else took the status line
+        a.status = Some("sent".into());
+        press_i(&mut a);
+        assert_eq!(a.status.as_deref(), Some(ask_line().as_str()));
+        assert!(a.status.as_deref().unwrap().contains("WXYZ-1234"));
+        // and once the read is over it is forgotten: the next read starts from its own first words
+        landed(&mut a, Err("no".into()));
+        assert!(a.special.import_said.is_none());
+        press_i(&mut a);
+        assert_eq!(a.status.as_deref(), Some(tr("feedimport.start")));
     }
 
     #[test]

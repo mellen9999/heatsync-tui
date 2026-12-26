@@ -96,6 +96,8 @@ pub(crate) struct State {
     pub(crate) local_follows: heatsync_core::localfollows::Follows,
     /// a twitch follows read is out (`feedimport`): a second press waits for it.
     pub(crate) import_busy: bool,
+    /// the last thing that read said it was doing (the page and the code first): a second press shows it again.
+    pub(crate) import_said: Option<String>,
     /// the last twitch follows read found nobody on heatsync, and the list is still empty: the empty tab says so
     /// instead of asking for the import again.
     pub(crate) import_none: bool,
@@ -175,6 +177,7 @@ impl State {
             follow_ids: Default::default(),
             local_follows: Default::default(),
             import_busy: false,
+            import_said: None,
             import_none: false,
             local_tags: Default::default(),
             local_saved: Default::default(),

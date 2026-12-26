@@ -178,7 +178,7 @@ devsync.marked	58d315fe	478889ca
 devsync.marked_dms	12f3b307	fab3a8f1
 devsync.none	a054ce0d	be5cade5
 devsync.only_whispers	ad000754	d8baee7c
-devtools.ask	1c4ab828	77786f13
+devtools.ask	b62636eb	f7cd9ce8
 devtools.off	a7b370ec	18b358df
 dm.typing	1a4853d1	94309756
 dm.typing_some	54886946	b331e433
@@ -355,7 +355,7 @@ feedact.unsaved	f6f5ea79	1a0387b5
 feedact.unvoted	acd11f81	9d5d995f
 feedact.voted	0d4db82f	31c7ffa9
 feedimport.account	81b7e3da	1551d9b2
-feedimport.ask	a92c2ad2	75843a13
+feedimport.ask	47274aad	68e3c338
 feedimport.none	4804ea7a	674c3fe8
 feedimport.off	d0d4cde5	61ece819
 feedimport.reading	96d5db69	8996ffa6

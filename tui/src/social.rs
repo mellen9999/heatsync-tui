@@ -175,6 +175,8 @@ pub(crate) enum Msg {
     },
     /// a line for the status bar (a send's outcome, or why a load failed).
     Say(String),
+    /// what the twitch follows read is doing (`feedimport`): a line for the status bar that a second press of `I` shows again.
+    ImportSay(String),
 }
 
 /// what a follow or unfollow came to.
