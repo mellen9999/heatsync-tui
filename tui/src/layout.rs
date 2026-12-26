@@ -36,6 +36,24 @@ impl EmoteMode<'_> {
         }
     }
 
+    /// are a line's badges built as one picture per run? only where tmux keeps the sixel itself: its
+    /// pictures are counted (see picbudget.rs), and one picture for a run of badges spends the least.
+    pub(crate) fn joins_badges(&self) -> bool {
+        matches!(self, EmoteMode::Term(s) if s.picture_cap().is_some())
+    }
+
+    /// did this picture fail to load (it stays what it was: a letter, or its own pictures)?
+    pub(crate) fn failed(&self, key: &str) -> bool {
+        matches!(self, EmoteMode::Term(s) if s.failed(key))
+    }
+
+    /// a layout needs this picture and no one asked for it: it is asked for at the next pump.
+    pub(crate) fn want(&self, key: &str) {
+        if let EmoteMode::Term(s) = self {
+            s.want(key);
+        }
+    }
+
     /// the footprint a not-yet-loaded emote is laid out at. `None` in text mode,
     /// where emote names are just words on the line.
     pub(crate) fn square_cells(&self) -> Option<u16> {

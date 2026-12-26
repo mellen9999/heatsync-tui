@@ -234,16 +234,52 @@ fn a_badge_is_a_picture_inside_tmux_that_keeps_the_sixel_itself() {
     assert!(!line.contains('M'), "not the letter: {rows:?}");
 }
 
-/// the cap is tmux's: the newest lines take the pictures. a line whose emote and badges do not all fit
-/// keeps its emote and shows the badges as letters; past that, words.
+const FLAIR: &str = "https://static-cdn.jtvnw.net/badges/v1/flair/2";
+
+/// the key a run of these badge pictures is asked for and drawn by, on a black cell.
+fn run(urls: &[&str]) -> String {
+    crate::emote::render::run_key(urls).expect("a run of two or more")
+}
+
+/// `n` moderator badges on every line of the first tab, every line a chatter with a sub flair (id 5).
+fn mods_with_flair(n: usize, lines: usize) -> App {
+    let mut a = mods_say(lines, "hello");
+    a.badges.extra.seed_flair(5, Some(FLAIR));
+    for m in a.channels[0].messages.iter_mut() {
+        m.uid = Some("5".into());
+        m.badges = vec![heatsync_core::Badge::from_name("moderator", 1).unwrap(); n];
+    }
+    a
+}
+
+/// a store inside tmux with only these run pictures built (never the badges alone).
+fn tmux_store_with_runs(runs: &[&[&str]]) -> EmoteStore {
+    let mut s = EmoteStore::test_store(8, 16).test_in_tmux();
+    s.test_ready_sixel("u/Kappa", &[60]);
+    for r in runs {
+        s.test_ready_sixel(&run(r), &[60]);
+    }
+    s.begin_frame();
+    s
+}
+
+/// the cap is tmux's: the newest lines take the pictures, a line's badges (one picture, however many) before its
+/// emotes. a line whose emotes and badges do not all fit keeps its emotes and shows the badges as letters;
+/// past that, words.
 #[test]
 fn the_newest_lines_keep_badges_then_emotes_then_words_inside_tmux() {
-    let store = tmux_store_with_badge();
-    // each line: an emote and two badges = 3 pictures; the cap is 16, so five lines fit whole, the sixth
-    // has room for its emote alone, the seventh for nothing
+    let store = tmux_store_with_runs(&[&[MOD_ART, MOD_ART]]);
+    // each line wears two badges (one picture). the cap is 16. lines 6, 5, 4: three emotes and the badges =
+    // 4 pictures each (12); line 3: one emote and the badges = 2 (14); line 2 would take 3 and has 2 left: its
+    // two emotes alone; lines 1 and 0: nothing left
     let mut a = mods_say(7, "Kappa");
-    for m in a.channels[0].messages.iter_mut() {
+    for (i, m) in a.channels[0].messages.iter_mut().enumerate() {
         m.badges = vec![heatsync_core::Badge::from_name("moderator", 1).unwrap(); 2];
+        m.text = match i {
+            4..=6 => format!("Kappa Kappa Kappa {i}"),
+            2 => format!("Kappa Kappa {i}"),
+            _ => format!("Kappa {i}"),
+        };
     }
     let rows = chat(&a, EmoteMode::Term(&store), 20);
     let text = |i: usize| {
@@ -252,7 +288,7 @@ fn the_newest_lines_keep_badges_then_emotes_then_words_inside_tmux() {
             .unwrap_or_else(|| panic!("line {i}: {rows:?}"))
             .clone()
     };
-    for i in 2..7 {
+    for i in 3..7 {
         assert!(
             !text(i).contains('M') && text(i).contains('\u{a0}'),
             "{:?}",
@@ -260,13 +296,122 @@ fn the_newest_lines_keep_badges_then_emotes_then_words_inside_tmux() {
         );
     }
     assert!(
-        text(1).contains("M M") && text(1).contains('\u{a0}'),
+        text(2).contains("M M") && text(2).contains('\u{a0}'),
         "{:?}",
-        text(1)
+        text(2)
     );
+    for i in 0..2 {
+        assert!(
+            text(i).contains("Kappa") && !text(i).contains('\u{a0}') && text(i).contains("MM"),
+            "{:?}",
+            text(i)
+        );
+    }
+}
+
+/// one picture per run, not one per badge: twelve lines of four badges (three room badges and a sub flair)
+/// fit under the cap of 16 with a picture each. one picture per badge made it 4 lines.
+#[test]
+fn twelve_lines_of_four_badges_each_keep_their_badges_inside_tmux() {
+    let store = tmux_store_with_runs(&[&[MOD_ART, MOD_ART, MOD_ART, FLAIR]]);
+    let a = mods_with_flair(3, 12);
+    let rows = chat(&a, EmoteMode::Term(&store), 14);
+    let lines: Vec<&String> = rows.iter().filter(|r| r.contains("hello")).collect();
+    assert_eq!(lines.len(), 12, "{rows:?}");
+    for l in lines {
+        assert!(l.contains('\u{a0}') && !l.contains('M'), "{l:?}");
+        // four slots of two cells, the picture's cells, then the name: nothing moved
+        assert!(
+            l.starts_with("\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}"),
+            "{l:?}"
+        );
+    }
+}
+
+/// the run is its letters in the same slots until its picture is ready, and is drawn as the picture
+/// once it lands, whether the picture was late or one more badge (the sub flair) came to the run late.
+#[test]
+fn a_composed_run_is_drawn_when_its_picture_arrives_late() {
+    let mut store = tmux_store_with_runs(&[]);
+    let mut a = mods_say(1, "hello");
+    a.channels[0].messages[0].badges =
+        vec![heatsync_core::Badge::from_name("moderator", 1).unwrap(); 2];
+    let line = |a: &App, s: &EmoteStore| {
+        chat(a, EmoteMode::Term(s), 3)
+            .into_iter()
+            .find(|r| r.contains("hello"))
+            .expect("the line")
+    };
+    let before = line(&a, &store);
     assert!(
-        text(0).contains("Kappa") && !text(0).contains('\u{a0}'),
-        "{:?}",
-        text(0)
+        before.contains("M M") && !before.contains('\u{a0}'),
+        "{before:?}"
     );
+    store.test_ready_sixel(&run(&[MOD_ART, MOD_ART]), &[60]);
+    let after = line(&a, &store);
+    assert!(
+        after.contains('\u{a0}') && !after.contains('M'),
+        "{after:?}"
+    );
+    assert_eq!(
+        after.find("u hello"),
+        before.find("u hello"),
+        "the name did not move when the picture landed"
+    );
+    // the flair lands: the run is three pictures long and is another picture, not the old one
+    a.badges.extra.seed_flair(5, Some(FLAIR));
+    a.channels[0].messages[0].uid = Some("5".into());
+    let wider = line(&a, &store);
+    assert!(
+        wider.contains("M M") && !wider.contains('\u{a0}'),
+        "{wider:?}"
+    );
+    store.test_ready_sixel(&run(&[MOD_ART, MOD_ART, FLAIR]), &[60]);
+    let done = line(&a, &store);
+    assert!(done.contains('\u{a0}') && !done.contains('M'), "{done:?}");
+}
+
+/// a run is asked for as one picture, and its badges one by one only when that picture could not be built.
+#[test]
+fn a_run_is_asked_for_whole_and_each_badge_only_after_it_failed() {
+    let mut a = mods_say(1, "hello");
+    a.channels[0].messages[0].badges =
+        vec![heatsync_core::Badge::from_name("moderator", 1).unwrap(); 2];
+    let (single, whole) = (
+        crate::emote::render::badge_key(MOD_ART),
+        run(&[MOD_ART, MOD_ART]),
+    );
+    // the screen's tick asks for the run alone
+    let mut owned = Some(tmux_store_with_runs(&[]));
+    let ch = &a.channels[0];
+    let m = ch.messages.back().unwrap();
+    a.badges
+        .request(&mut owned, &None, ch, m, Default::default(), None);
+    let store = owned.unwrap();
+    assert!(store.test_asked(&whole) && !store.test_asked(&single));
+    // drawn while it loads: letters, and no single asked for
+    let mut store = tmux_store_with_runs(&[]);
+    store.test_loading(&whole);
+    let rows = chat(&a, EmoteMode::Term(&store), 3);
+    assert!(rows.iter().any(|r| r.contains("M M")), "{rows:?}");
+    store.pump();
+    assert!(
+        !store.test_asked(&single),
+        "a run on its way asks for no single"
+    );
+    // it could not be built: each badge has its own picture, asked for at the next pump
+    store.test_fail(&whole);
+    let rows = chat(&a, EmoteMode::Term(&store), 3);
+    assert!(rows.iter().any(|r| r.contains("M M")), "{rows:?}");
+    store.pump();
+    assert!(store.test_asked(&single));
+    store.test_ready_sixel(&single, &[60]);
+    let rows = chat(&a, EmoteMode::Term(&store), 3);
+    let l = rows.iter().find(|r| r.contains("hello")).expect("the line");
+    assert!(l.contains('\u{a0}') && !l.contains('M'), "{l:?}");
+    // a run no one asked for is asked for by the layout that found it missing
+    let mut store = tmux_store_with_runs(&[]);
+    chat(&a, EmoteMode::Term(&store), 3);
+    store.pump();
+    assert!(store.test_asked(&whole));
 }

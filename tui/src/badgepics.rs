@@ -29,7 +29,7 @@ use ratatui::text::Span;
 use serde_json::Value;
 
 use crate::emote::fb::FbEmotes;
-use crate::emote::render::{badge_key, EmoteStore};
+use crate::emote::render::{badge_key, run_key, EmoteStore};
 use crate::http::{agent, BASE};
 use crate::layout::{badge_span, EmoteMode, Look, Place, Rows};
 
@@ -403,27 +403,28 @@ impl BadgePics {
         if !self.on {
             return;
         }
-        for url in self.extra.urls(m, stv) {
-            let key = crate::zebra::picture_key(badge_key(url), under.for_loader(store, fb));
-            if let Some(s) = store {
-                s.request(&key);
-            } else if let Some(f) = fb {
-                f.request(&key);
-            }
-        }
-        let Some(room) = room_of(ch, m.platform) else {
-            return;
-        };
-        for b in m.badges.iter().take(MAX_BADGES) {
-            let Pic::At(url) = self.pic(m.platform, room, b) else {
-                continue;
+        let row = slots(Some((self, ch)), m, stv, true);
+        let join = store.as_ref().is_some_and(|s| s.picture_cap().is_some());
+        let mut i = 0;
+        while i < row.len() {
+            let n = pics_from(&row, i);
+            let urls: Vec<&str> = row[i..i + n].iter().filter_map(Slot::url).collect();
+            // inside tmux's own sixel a run of badges is one picture, asked for as one; a lone badge, or
+            // any other tier, is asked for one by one
+            let run = join.then(|| run_key(&urls)).flatten();
+            let keys: Vec<String> = match run {
+                Some(k) => vec![k],
+                None => urls.iter().map(|u| badge_key(u)).collect(),
             };
-            let key = crate::zebra::picture_key(badge_key(url), under.for_loader(store, fb));
-            if let Some(s) = store {
-                s.request(&key);
-            } else if let Some(f) = fb {
-                f.request(&key);
+            for k in keys {
+                let key = crate::zebra::picture_key(k, under.for_loader(store, fb));
+                if let Some(s) = store {
+                    s.request(&key);
+                } else if let Some(f) = fb {
+                    f.request(&key);
+                }
             }
+            i += n.max(1);
         }
     }
 }
@@ -441,12 +442,6 @@ pub(crate) struct BadgeView<'a> {
     /// the picture budget has none left for this line (inside tmux): every badge stays its letter,
     /// in the slot its picture would have, so the line does not move.
     pub(crate) held: bool,
-}
-
-impl<'a> BadgeView<'a> {
-    fn pic(self, platform: Platform, b: &Badge) -> Pic<'a> {
-        room_of(self.ch, platform).map_or(Pic::Never, |room| self.pics.pic(platform, room, b))
-    }
 }
 
 /// a room name that may go into a url: `[a-z0-9_-]{1,64}` once lowercased.
@@ -474,56 +469,146 @@ fn fetch(platform: Platform, channel: &str) -> Option<Map> {
     })
 }
 
+/// one place in a name's badge row, in the order they draw.
+enum Slot<'a> {
+    /// a letter alone: a badge that can never have a picture, or pictures are off
+    Letter(Badge),
+    /// a badge's slot, the letter holding it until the picture is ready. `None`: the room's map has not landed
+    Pic(Badge, Option<&'a str>),
+    /// beside the badges: the sub flair, chatterino's or the 7tv badge. blank until its picture is ready
+    Extra(&'a str),
+}
+
+impl Slot<'_> {
+    /// the address of the picture this place shows, when it has one.
+    fn url(&self) -> Option<&str> {
+        match self {
+            Slot::Pic(_, u) => *u,
+            Slot::Extra(u) => Some(u),
+            Slot::Letter(_) => None,
+        }
+    }
+}
+
+/// a line's badge row: what `lay` draws and `request` asks the loader for, from this one list, so what is
+/// asked for is what is drawn. `pictures`: a graphics tier with `badges=pictures`, else every badge is its letter.
+fn slots<'a>(
+    view: Option<(&'a BadgePics, &'a Channel)>,
+    m: &Message,
+    stv: Option<&'a str>,
+    pictures: bool,
+) -> Vec<Slot<'a>> {
+    let mut out = Vec::new();
+    for &bd in m.badges.iter().take(MAX_BADGES) {
+        if !pictures || !can_pic(m.platform, &bd) {
+            out.push(Slot::Letter(bd));
+            continue;
+        }
+        let pic = view.map_or(Pic::Never, |(pics, ch)| {
+            room_of(ch, m.platform).map_or(Pic::Never, |room| pics.pic(m.platform, room, &bd))
+        });
+        out.push(match pic {
+            Pic::At(u) => Slot::Pic(bd, Some(u)),
+            Pic::Coming => Slot::Pic(bd, None),
+            Pic::Never => Slot::Letter(bd),
+        });
+    }
+    if let (true, Some((pics, _))) = (pictures, view) {
+        out.extend(pics.extra.urls(m, stv).into_iter().map(Slot::Extra));
+    }
+    out
+}
+
+/// how many places from `i` on have a picture to show, side by side: the run a tmux frame draws as one picture.
+fn pics_from(row: &[Slot], i: usize) -> usize {
+    row[i..].iter().take_while(|s| s.url().is_some()).count()
+}
+
+/// a badge's letter in the slot of `w` cells its picture will fill: the rest of the slot blank.
+fn letter_in_slot(b: &mut Rows, bd: Badge, w: u16) {
+    b.prefix(badge_span(bd), 1);
+    if w > 1 {
+        b.prefix(Span::raw(" ".repeat(w as usize - 1)), w - 1);
+    }
+}
+
+fn pic_key(url: &str, under: crate::zebra::Under) -> String {
+    crate::zebra::picture_key(badge_key(url), under)
+}
+
 /// a name's badges, in the row: a letter as before, or (pictures on, a graphics
 /// tier) a slot of one fixed width holding the picture once it is ready, else the
 /// letter. a badge whose room has no picture for it is its letter alone. at most [`MAX_BADGES`].
+///
+/// inside tmux's own sixel (the only place pictures are counted) a run of two or more picture slots is
+/// ONE picture, built once from the run's addresses (`run_key`): the same cells the slots reserve, so the
+/// line never moves when it lands, and it is one picture of the frame's budget instead of one per badge.
+/// until it is ready its slots hold their letters; if it can never be built each slot shows its own
+/// picture, asked for then.
 pub(crate) fn lay(b: &mut Rows, m: &Message, look: &Look, mode: EmoteMode) -> bool {
     let slot = look.badges.and(mode.badge_cells());
     let held = look.badges.is_some_and(|v| v.held);
-    for &bd in m.badges.iter().take(MAX_BADGES) {
-        let Some(w) = slot.filter(|_| can_pic(m.platform, &bd)) else {
-            b.prefix(badge_span(bd), 1);
+    let stv = look.user.and_then(|u| u.stv_badge.as_deref());
+    let row = slots(look.badges.map(|v| (v.pics, v.ch)), m, stv, slot.is_some());
+    let join = mode.joins_badges();
+    let mut i = 0;
+    while i < row.len() {
+        let n = pics_from(&row, i);
+        let Some(w) = slot.filter(|_| n > 0) else {
+            match &row[i] {
+                Slot::Letter(bd) => b.prefix(badge_span(*bd), 1),
+                // the room's map has not landed: the letter holds the slot its picture will fill
+                Slot::Pic(bd, _) => letter_in_slot(b, *bd, slot.unwrap_or(1)),
+                Slot::Extra(_) => {}
+            }
+            i += 1;
             continue;
         };
-        let pic = look.badges.map_or(Pic::Never, |v| v.pic(m.platform, &bd));
-        let key = match pic {
-            Pic::At(u) => Some(crate::zebra::picture_key(badge_key(u), b.under)),
-            Pic::Coming => None,
-            Pic::Never => {
-                b.prefix(badge_span(bd), 1);
-                continue;
+        let run = &row[i..i + n];
+        // a lone badge has its own picture; so has each of a run that could not be built. a run still on its
+        // way is its letters (a badge's own picture, held from elsewhere, would spend one picture per badge)
+        let mut own = join;
+        if join && n >= 2 {
+            let urls: Vec<&str> = run.iter().filter_map(Slot::url).collect();
+            if let Some(rk) = run_key(&urls) {
+                let key = crate::zebra::picture_key(rk, b.under);
+                let wide = w.saturating_mul(n as u16);
+                if !held && mode.cells(&key) == Some(wide) {
+                    b.places.push(Place {
+                        col: b.col,
+                        w: wide,
+                        key,
+                    });
+                    b.prefix(Span::raw(" ".repeat(wide as usize)), wide);
+                    i += n;
+                    continue;
+                }
+                if !held {
+                    mode.want(&key);
+                }
+                own = mode.failed(&key);
             }
-        };
-        match key.filter(|k| !held && mode.cells(k) == Some(w)) {
-            Some(key) => {
-                b.places.push(Place { col: b.col, w, key });
-                b.prefix(Span::raw(" ".repeat(w as usize)), w);
-            }
-            None => {
-                b.prefix(badge_span(bd), 1);
-                if w > 1 {
-                    b.prefix(Span::raw(" ".repeat(w as usize - 1)), w - 1);
+        }
+        for s in run {
+            let key = s.url().map(|u| pic_key(u, b.under));
+            let ready = key.filter(|k| !held && (own || !join) && mode.cells(k) == Some(w));
+            if own && !held && ready.is_none() {
+                if let Some(u) = s.url() {
+                    mode.want(&pic_key(u, b.under));
                 }
             }
+            match (s, ready) {
+                (_, Some(key)) => {
+                    b.places.push(Place { col: b.col, w, key });
+                    b.prefix(Span::raw(" ".repeat(w as usize)), w);
+                }
+                (Slot::Pic(bd, _), None) => letter_in_slot(b, *bd, w),
+                _ => b.prefix(Span::raw(" ".repeat(w as usize)), w),
+            }
         }
+        i += n;
     }
-    // beside them, what the chatter picked or earned elsewhere: a picture once it is ready, the same width of
-    // blank until then (a picture landing moves nothing); a chatter with none costs no cell. true when any
-    // holds a slot, so the name keeps its gap
-    let (Some(w), Some(view)) = (slot, look.badges) else {
-        return false;
-    };
-    let stv = look.user.and_then(|u| u.stv_badge.as_deref());
-    let mut drew = false;
-    for url in view.pics.extra.urls(m, stv) {
-        let key = crate::zebra::picture_key(badge_key(url), b.under);
-        if !held && mode.cells(&key) == Some(w) {
-            b.places.push(Place { col: b.col, w, key });
-        }
-        b.prefix(Span::raw(" ".repeat(w as usize)), w);
-        drew = true;
-    }
-    drew
+    row.iter().any(|s| matches!(s, Slot::Extra(_)))
 }
 
 #[cfg(test)]

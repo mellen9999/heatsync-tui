@@ -104,7 +104,34 @@ pub(crate) fn badge_key(url: &str) -> String {
 }
 
 pub(crate) fn is_badge_key(key: &str) -> bool {
-    split_under(key).0.ends_with(BADGE_TAG)
+    let key = split_under(key).0;
+    key.ends_with(BADGE_TAG) || key.ends_with(RUN_TAG)
+}
+
+/// the cache key of a badge RUN: the urls of every picture in a line's badge row, in order, one per line,
+/// plus a tag no url can hold. inside tmux's own sixel one picture is far cheaper than one per badge (see
+/// picbudget.rs): the run is built as ONE image, each badge in its own square slot side by side, so it is
+/// exactly as wide as the slots it replaces and nothing moves.
+const RUN_TAG: &str = "\n\u{1}run";
+
+/// the run key for these badge pictures, or `None` for fewer than two (one badge is its own picture) or a
+/// url that could be read as something else: the key is split on newlines.
+pub(crate) fn run_key(urls: &[&str]) -> Option<String> {
+    let fit = |u: &&str| !u.is_empty() && !u.starts_with('#') && !u.contains(['\n', '\u{1}']);
+    (urls.len() >= 2 && urls.iter().all(fit)).then(|| format!("{}{RUN_TAG}", urls.join("\n")))
+}
+
+/// how many badges a run key joins (1 for any other key).
+#[cfg(test)]
+pub(crate) fn run_len(key: &str) -> u16 {
+    match split_under(key).0.strip_suffix(RUN_TAG) {
+        Some(urls) => urls.split('\n').count().min(usize::from(u16::MAX)) as u16,
+        None => 1,
+    }
+}
+
+pub(crate) fn is_run_key(key: &str) -> bool {
+    split_under(key).0.ends_with(RUN_TAG)
 }
 
 /// the cache key of a picture drawn on a stripe or a fill: its own key plus a tag and the pixel it is
@@ -135,7 +162,7 @@ pub(crate) fn split_under(key: &str) -> (&str, Option<[u8; 3]>) {
 /// a cache key's own stack key and the rows it is drawn at.
 pub(crate) fn split_big(key: &str) -> (&str, u16) {
     let key = split_under(key).0;
-    if let Some(k) = key.strip_suffix(BADGE_TAG) {
+    if let Some(k) = key.strip_suffix(BADGE_TAG).or(key.strip_suffix(RUN_TAG)) {
         return (k, BADGE_H);
     }
     match key.strip_suffix(BIG_TAG) {
@@ -168,6 +195,8 @@ const MAX_LIVE_BYTES: usize = 48 << 20;
 /// of them, 16 is four. a browser opens as many to one host over h2. the cpu half of a load runs on a few
 /// builders apart (see `EmoteStore::new`).
 pub(crate) const LOADERS: usize = 16;
+/// pictures a layout may note as missing between two pumps.
+const MAX_WANTED: usize = 64;
 /// graphics blits per draw. exceeding it FREEZES animation on the frames already
 /// shown — it never blanks an emote (a blank frame is exactly the flash we're
 /// removing). a raid still can't firehose the pty.
@@ -260,6 +289,8 @@ pub struct EmoteStore {
     tmux: bool,
     /// tmux draws sixel itself (raw sixel in, tmux's own grid owns the pixels).
     native: bool,
+    /// pictures one frame may hold while it does (see picbudget.rs), asked of this tmux once at start
+    cap: usize,
     outer_ok: Arc<AtomicBool>,
     /// where this pane's top-left cell sits on the OUTER terminal, packed
     /// (col << 16 | row); `NO_OFFSET` when unknown or the pane isn't visible.
@@ -303,6 +334,9 @@ pub struct EmoteStore {
     blit: RefCell<Blitter>,
     /// kitty uploads this draw needs the terminal to have before the frame's cells arrive.
     uploads: RefCell<Vec<String>>,
+    /// pictures a layout found missing while it drew (it holds the store by `&`): asked for on the next
+    /// `pump`, so a picture no one asked for ahead of time is never left a letter for good.
+    wanted: RefCell<Vec<String>>,
 }
 
 /// the loader threads, started: jobs go in the one end, built pictures come out of the other.
@@ -441,6 +475,11 @@ impl EmoteStore {
             proto,
             tmux,
             native,
+            cap: if native {
+                crate::picbudget::ask_cap()
+            } else {
+                crate::picbudget::TMUX
+            },
             outer_ok,
             pane_off,
             watcher,
@@ -463,6 +502,7 @@ impl EmoteStore {
             held: HashSet::new(),
             blit: RefCell::new(Blitter::default()),
             uploads: RefCell::new(Vec::new()),
+            wanted: RefCell::new(Vec::new()),
         })
     }
 
@@ -503,10 +543,11 @@ impl EmoteStore {
         !self.tmux || self.native
     }
 
-    /// how many pictures the chat may hold at once: capped only where tmux keeps the sixel itself
-    /// (see picbudget.rs). passthrough pictures are the outer terminal's, which has no such cap.
+    /// how many pictures a frame may hold at once: capped only where tmux keeps the sixel itself, at what
+    /// this tmux's own limit allows (see picbudget.rs). passthrough pictures are the outer terminal's, which
+    /// has no such cap.
     pub fn picture_cap(&self) -> Option<usize> {
-        (self.tmux && self.native).then_some(crate::picbudget::TMUX)
+        (self.tmux && self.native).then_some(self.cap)
     }
 
     /// a short label for the detected graphics protocol (startup tier readout).
@@ -608,6 +649,20 @@ impl EmoteStore {
         }
     }
 
+    /// a layout wants this picture and it is not asked for: noted, and asked for on the next `pump`.
+    /// bounded, and nothing for a key the store already holds an entry for.
+    pub fn want(&self, key: &str) {
+        let mut w = self.wanted.borrow_mut();
+        if w.len() < MAX_WANTED && !self.cache.contains_key(key) && !w.iter().any(|k| k == key) {
+            w.push(key.to_string());
+        }
+    }
+
+    /// did this picture's load fail (and is it not being tried again right now)?
+    pub fn failed(&self, key: &str) -> bool {
+        matches!(self.cache.get(key), Some(Entry::Failed(_)))
+    }
+
     /// is a picture on its way (asked of the loaders, not answered)?
     pub fn loading(&self) -> bool {
         self.inflight > 0
@@ -616,6 +671,10 @@ impl EmoteStore {
     /// drain finished loads into the cache. called on every pass of the loop. returns true
     /// if ≥1 emote finished loading (the caller forces a full re-emit — see below).
     pub fn pump(&mut self) -> bool {
+        let wanted = std::mem::take(&mut *self.wanted.borrow_mut());
+        for key in wanted {
+            self.request(&key);
+        }
         let mut loaded = false;
         let mut came = false;
         let stamp = self.lru.get();
@@ -974,7 +1033,7 @@ impl EmoteStore {
 
 /// an 8x16 pixel cell terminal that speaks sixel, no terminal needed.
 #[cfg(test)]
-fn test_picker() -> Picker {
+pub(super) fn test_picker() -> Picker {
     #[allow(deprecated)] // the one constructor that never asks stdin
     let mut p = Picker::from_fontsize((8, 16));
     p.set_protocol_type(ProtocolType::Sixel);
@@ -1013,6 +1072,7 @@ impl EmoteStore {
             proto: ProtocolType::Halfblocks,
             tmux: false,
             native: false,
+            cap: crate::picbudget::TMUX,
             outer_ok: Arc::new(AtomicBool::new(true)),
             pane_off: Arc::new(AtomicU32::new(NO_OFFSET)),
             watcher: None,
@@ -1035,6 +1095,7 @@ impl EmoteStore {
             held: HashSet::new(),
             blit: RefCell::new(Blitter::default()),
             uploads: RefCell::new(Vec::new()),
+            wanted: RefCell::new(Vec::new()),
         }
     }
 
@@ -1077,8 +1138,19 @@ impl EmoteStore {
             true => SixelWrap::Native,
             false => SixelWrap::Bare,
         };
-        let built = encode(&test_picker(), test_frames(delays), rows, true, wrap)
-            .expect("a flat square encodes");
+        // a badge run is as many badge slots wide as it has badges
+        let built = match run_len(key) {
+            1 => encode(&test_picker(), test_frames(delays), rows, true, wrap),
+            n => encode_cells(
+                &test_picker(),
+                test_frames(delays),
+                rows,
+                self.badge_w * n,
+                true,
+                wrap,
+            ),
+        }
+        .expect("a flat square encodes");
         let bytes = built.frames.iter().map(frame_bytes).sum();
         self.live_frames += built.frames.len();
         self.live_bytes += bytes;
@@ -1092,6 +1164,20 @@ impl EmoteStore {
                 used: Cell::new(0),
                 bytes,
             }),
+        );
+    }
+
+    /// `key` is on its way.
+    pub(crate) fn test_loading(&mut self, key: &str) {
+        self.cache
+            .insert(key.to_string(), Entry::Loading { fails: 0 });
+    }
+
+    /// `key` failed to load.
+    pub(crate) fn test_fail(&mut self, key: &str) {
+        self.cache.insert(
+            key.to_string(),
+            Entry::Failed(super::retry::Failed::for_good(Instant::now())),
         );
     }
 
@@ -1125,6 +1211,24 @@ impl EmoteStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_badge_run_key_names_its_pictures_in_order_and_is_one_badge_row_tall() {
+        let k = run_key(&["u/a", "u/b", "u/c"]).expect("a run");
+        assert!(is_run_key(&k) && is_badge_key(&k) && !is_run_key(&badge_key("u/a")));
+        assert_eq!(split_big(&k), ("u/a\nu/b\nu/c", BADGE_H));
+        assert_eq!(run_len(&k), 3);
+        assert_eq!(run_len(&badge_key("u/a")), 1);
+        // on a stripe the tag follows, the run is still one
+        let under = under_key(&k, [1, 2, 3]);
+        assert!(is_run_key(&under) && run_len(&under) == 3);
+        assert_eq!(split_big(&under).1, BADGE_H);
+        assert_ne!(run_key(&["u/a", "u/b"]), run_key(&["u/b", "u/a"]));
+        // one badge is its own picture; an address that could be read as something else makes no run
+        assert!(run_key(&["u/a"]).is_none() && run_key(&[]).is_none());
+        assert!(run_key(&["u/a", "u/b\nu/evil"]).is_none());
+        assert!(run_key(&["u/a", "#fx"]).is_none() && run_key(&["u/a", ""]).is_none());
+    }
+
     #[test]
     fn the_pane_offset_is_asked_of_tmux_once_for_a_whole_batch() {
         let mut asked = 0;

@@ -9,7 +9,8 @@ use super::pixels::{
     alpha_over, cut_out, fit_center_in, sample_frame, stabilize_palette, subsample, width_cells_in,
 };
 use super::render::{
-    aspect_for, split_big, Built, Done, Fetched, FrameProto, Job, MAX_FRAMES, MIN_DELAY_MS,
+    aspect_for, is_run_key, split_big, Built, Done, Fetched, FrameProto, Job, BADGE_H, MAX_FRAMES,
+    MIN_DELAY_MS,
 };
 use super::wrap::{fix_tmux_passthrough, peel_iterm2_clear, unwrap_tmux_passthrough, SixelWrap};
 use crate::http;
@@ -110,9 +111,13 @@ pub(super) fn builder(
     let flatten = picker.protocol_type() == ProtocolType::Sixel;
     while let Some(Fetched { key, layers }) = take(fetched) {
         let (_, rows) = split_big(&key);
-        let built = layers
-            .and_then(composite_fetched)
-            .and_then(|frames| encode(picker, frames, rows, flatten, wrap));
+        let built = if is_run_key(&key) {
+            layers.and_then(|l| compose_run(picker, l, flatten, wrap))
+        } else {
+            layers
+                .and_then(composite_fetched)
+                .and_then(|frames| encode(picker, frames, rows, flatten, wrap))
+        };
         if done.send(Done { key, built }).is_err() {
             return;
         }
@@ -235,6 +240,45 @@ fn centred(img: &RgbaImage, w: u32, tw: u32, th: u32) -> RgbaImage {
     c
 }
 
+/// a badge run (see `run_key`) as ONE picture: every badge decoded, its first frame scaled into its own
+/// square slot exactly as a lone badge is, the slots side by side. the picture is as many badge slots wide
+/// as the run has badges, so it covers the cells the slots reserve. a badge that does not decode fails the
+/// whole run (the layout then falls back to one picture per badge).
+fn compose_run(
+    picker: &Picker,
+    fetched: Vec<(Layer, Vec<u8>)>,
+    cut: bool,
+    wrap: SixelWrap,
+) -> Option<Built> {
+    let (cw, ch) = picker.font_size();
+    let slot = width_cells_in(1.0, cw, ch, BADGE_H);
+    let mut badges = Vec::with_capacity(fetched.len());
+    for (_, bytes) in &fetched {
+        badges.push(decode::decode(bytes).ok()?.frames.into_iter().next()?.img);
+    }
+    let slot_px = (u32::from(slot) * u32::from(cw.max(1)), u32::from(ch.max(1)));
+    let strip = side_by_side(&badges, slot_px, cut);
+    let w_cells = slot.checked_mul(u16::try_from(badges.len()).ok()?)?;
+    encode_cells(
+        picker,
+        vec![(strip, MIN_DELAY_MS)],
+        BADGE_H,
+        w_cells,
+        cut,
+        wrap,
+    )
+}
+
+/// `badges` each fitted and centred in a `slot` (w, h) pixel block, the blocks in a row.
+fn side_by_side(badges: &[RgbaImage], slot: (u32, u32), cut: bool) -> RgbaImage {
+    let mut strip = RgbaImage::new(slot.0 * badges.len().max(1) as u32, slot.1);
+    for (i, b) in badges.iter().enumerate() {
+        let tile = fit_center_in(b, slot.0, slot.1, cut);
+        image::imageops::replace(&mut strip, &tile, i64::from(slot.0) * i as i64, 0);
+    }
+    strip
+}
+
 /// scale every frame to exactly its `rows`-tall cell block, share one palette
 /// across the animation, and encode to the terminal's inline-graphics protocol.
 /// the frames' delays are kept as they are, so a big and a normal build of one
@@ -247,13 +291,26 @@ pub(super) fn encode(
     wrap: SixelWrap,
 ) -> Option<Built> {
     let (cw, ch) = picker.font_size();
-    let block_h = rows as u32 * ch.max(1) as u32;
     let frames = subsample(frames, MAX_FRAMES);
     let (sw, sh) = frames.first()?.0.dimensions();
     if sw == 0 || sh == 0 {
         return None;
     }
     let w_cells = width_cells_in(aspect_for(rows, sw, sh), cw, ch, rows);
+    encode_cells(picker, frames, rows, w_cells, cut, wrap)
+}
+
+/// [`encode`] at a footprint of `w_cells` x `rows` cells.
+pub(super) fn encode_cells(
+    picker: &Picker,
+    frames: Vec<(RgbaImage, u32)>,
+    rows: u16,
+    w_cells: u16,
+    cut: bool,
+    wrap: SixelWrap,
+) -> Option<Built> {
+    let (cw, ch) = picker.font_size();
+    let block_h = rows as u32 * ch.max(1) as u32;
     let (tw, th) = (w_cells as u32 * cw.max(1) as u32, block_h);
 
     let mut canvases: Vec<RgbaImage> = frames
@@ -324,6 +381,65 @@ mod tests {
         let mut out = Cursor::new(Vec::new());
         img.write_to(&mut out, ImageFormat::Png).unwrap();
         out.into_inner()
+    }
+
+    fn run_of(colours: &[[u8; 4]]) -> Vec<(Layer, Vec<u8>)> {
+        colours
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                (
+                    heatsync_core::emote::split_key(&format!("u/b{i}")).remove(0),
+                    png(&RgbaImage::from_pixel(36, 36, Rgba(*c))),
+                )
+            })
+            .collect()
+    }
+
+    /// a badge run is ONE picture, as many badge slots wide as it has badges, one row tall.
+    #[test]
+    fn a_badge_run_is_one_picture_as_wide_as_its_slots() {
+        let picker = super::super::render::test_picker();
+        let built = compose_run(
+            &picker,
+            run_of(&[[255, 0, 0, 255], [0, 0, 255, 255], [0, 255, 0, 255]]),
+            true,
+            SixelWrap::Bare,
+        )
+        .expect("a run of three badges composes");
+        let slot = width_cells_in(1.0, 8, 16, BADGE_H);
+        assert_eq!(built.w_cells, slot * 3);
+        assert_eq!(built.frames.len(), 1, "one picture, not one per badge");
+        assert!(
+            compose_run(&picker, run_of(&[[1, 2, 3, 255]]), true, SixelWrap::Bare).is_some(),
+            "even a lone badge builds"
+        );
+    }
+
+    /// each badge sits in its own slot, in order, scaled as a lone badge is; one that is not a picture
+    /// fails the whole run (the layout then falls back to a picture per badge).
+    #[test]
+    fn a_run_keeps_each_badge_in_its_own_slot_and_a_bad_one_fails_the_run() {
+        let red = RgbaImage::from_pixel(36, 36, Rgba([255, 0, 0, 255]));
+        let blue = RgbaImage::from_pixel(10, 5, Rgba([0, 0, 255, 255]));
+        let strip = side_by_side(&[red, blue], (16, 16), false);
+        assert_eq!(strip.dimensions(), (32, 16));
+        assert_eq!(*strip.get_pixel(8, 8), Rgba([255, 0, 0, 255]), "first slot");
+        assert_eq!(
+            *strip.get_pixel(24, 8),
+            Rgba([0, 0, 255, 255]),
+            "second slot"
+        );
+        assert_eq!(*strip.get_pixel(15, 8), Rgba([255, 0, 0, 255]), "no spill");
+        assert_eq!(
+            *strip.get_pixel(24, 0),
+            Rgba([0, 0, 0, 0]),
+            "a wide badge is centred in its slot, as a lone badge is"
+        );
+        let mut bad = run_of(&[[255, 0, 0, 255], [0, 0, 255, 255]]);
+        bad[1].1 = b"not a picture".to_vec();
+        let picker = super::super::render::test_picker();
+        assert!(compose_run(&picker, bad, true, SixelWrap::Bare).is_none());
     }
 
     /// `Kappa fog0` is ONE picture: the overlay lies on the base, and where the overlay is see-through the
