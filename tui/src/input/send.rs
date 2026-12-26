@@ -549,8 +549,10 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     }
     let used = used_keys(app, &text);
     let mut went = 0;
-    // one send, one id: every feed it goes to carries it
+    // one send, one id and one second: every feed it goes to carries both. stamped per feed, a send
+    // that crossed a second between two feeds drew two rows `fold` would not join
     let sid = crate::sendmark::mint();
+    let at = crate::clock::now_secs();
     // the leg that threads the reply: the answered line's own channel (its platform when the line names no room)
     let threads = |i: usize, platform: Platform, name: &str| match &reply_on {
         Some((p, c)) => *p == platform && (c.is_empty() || c.eq_ignore_ascii_case(name)),
@@ -575,7 +577,15 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         let leg_reply = reply.clone().filter(|_| threads(i, *platform, name));
         // the pictures count once, however many feeds the line went to
         let used = if went == 0 { used.clone() } else { Vec::new() };
-        if send_leg(app, *platform, name, &text, leg_reply, (&typed, &sid), used) {
+        if send_leg(
+            app,
+            *platform,
+            name,
+            &text,
+            leg_reply,
+            (&typed, &sid, at),
+            used,
+        ) {
             went += 1;
         }
     }
@@ -624,7 +634,11 @@ pub(super) fn resend_refused(app: &mut App) {
             &row.extra.channel,
             &row.text,
             None,
-            (&row.text, &crate::sendmark::mint()),
+            (
+                &row.text,
+                &crate::sendmark::mint(),
+                crate::clock::now_secs(),
+            ),
             Vec::new(),
         );
         let fan = !row.extra.send_legs.is_empty();
@@ -767,11 +781,11 @@ fn send_leg(
     name: &str,
     text: &str,
     reply: Option<String>,
-    row: (&str, &str),
+    row: (&str, &str, u64),
     used: Vec<String>,
 ) -> bool {
-    // the words as typed (the stand-in shows them) and the send's id
-    let (typed, sid) = row;
+    // the words as typed (the stand-in shows them), the send's id and the second it was sent
+    let (typed, sid, at) = row;
     let name = name.to_string();
     // `/me words`: twitch's own IRC carries it as an action (the wire form twitch echoes back); every other
     // door (heatsync's twitch send, kick, youtube) has no action to carry, so the words go bare — never the
@@ -803,7 +817,7 @@ fn send_leg(
                     (reply, sid.to_string(), refs),
                     used,
                 );
-                stand_in(app, platform, &name, typed, sid);
+                stand_in(app, platform, &name, (typed, sid, at));
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else {
@@ -812,7 +826,7 @@ fn send_leg(
                         // a dead sender (auth failed for good) must not look like a send.
                         let tag = ticket_tag(app, typed);
                         if tx.send((name.clone(), text, reply, tag)).is_ok() {
-                            stand_in(app, platform, &name, typed, sid);
+                            stand_in(app, platform, &name, (typed, sid, at));
                             record_use(app, &used);
                             app.status = Some(trf("input.status_sent", &[("name", &name)]));
                             true
@@ -841,13 +855,13 @@ fn send_leg(
                     (reply, sid.to_string(), refs),
                     used,
                 );
-                stand_in(app, platform, &name, typed, sid);
+                stand_in(app, platform, &name, (typed, sid, at));
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(ktx) = &app.kick_tx {
                 let tag = ticket_tag(app, typed);
                 let _ = ktx.send((name.clone(), text, reply, tag));
-                stand_in(app, platform, &name, typed, sid);
+                stand_in(app, platform, &name, (typed, sid, at));
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
@@ -858,7 +872,7 @@ fn send_leg(
                     text,
                     send_id: sid.into(),
                 });
-                stand_in(app, platform, &name, typed, sid);
+                stand_in(app, platform, &name, (typed, sid, at));
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
@@ -879,7 +893,7 @@ fn send_leg(
                     (reply, sid.to_string(), Default::default()),
                     used,
                 );
-                stand_in(app, platform, &name, typed, sid);
+                stand_in(app, platform, &name, (typed, sid, at));
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(out) = &app.out {
@@ -889,7 +903,7 @@ fn send_leg(
                     text,
                     send_id: sid.into(),
                 });
-                stand_in(app, platform, &name, typed, sid);
+                stand_in(app, platform, &name, (typed, sid, at));
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
@@ -922,7 +936,7 @@ fn shipped(app: &App, typed: &str) -> heatsync_core::emote::Line {
         .ship(typed, &app.inventory, &app.picks.sent(typed))
 }
 
-fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &str) {
+fn stand_in(app: &mut App, platform: Platform, name: &str, (typed, sid, at): (&str, &str, u64)) {
     let who = if platform == Platform::Kick {
         app.me_kick.first()
     } else {
@@ -932,8 +946,7 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, typed: &str, sid: &st
     .unwrap_or_else(|| "you".into());
     // your own row shows what went out: the text the law shipped, and the pictures its words are
     let line = shipped(app, typed);
-    let mut row =
-        crate::sendmark::stand_in(platform, name, &who, &line.sent, crate::clock::now_secs());
+    let mut row = crate::sendmark::stand_in(platform, name, &who, &line.sent, at);
     if let Some(sent) = row.extra.sent.as_mut() {
         sent.id = sid.into();
     }

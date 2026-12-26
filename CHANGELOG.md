@@ -15,6 +15,7 @@ what changed in each release, newest first. the release workflow copies the sect
 - whisper, dm and group lines are never saved to the up-arrow history, and plain whisper words come back only in the whispers tab. an old history file is emptied once, so your up-arrow history starts empty once after this update
 - a youtube tab says its status once per spell, not again on every reconnect
 - a season copy picked with tab is only that line's pick; the plain emote beside it is what gets saved, and a `/w` `/dm` `/r` line reads no room
+- a line sent to twitch and kick at once is one row, even when the clock ticks over a second between the two sends
 
 ## 0.20.22 - 2026-12-25
 
