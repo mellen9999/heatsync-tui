@@ -96,8 +96,6 @@ pub(crate) struct Found {
     warm_due: Option<Instant>,
     /// words asked by a rest in typing that no tab has joined: dropped if typed past before they start.
     warmed: Vec<String>,
-    /// the word under the caret (and its tab) the room's pictures were last asked for (`tabwarm`).
-    pub(crate) room_word: Option<(usize, String)>,
     walk: Option<Walk>,
     wait: Option<Wait>,
     /// the find the last tab step put in the box, and what its name meant before.
@@ -377,10 +375,9 @@ fn warm_word(app: &App) -> Option<String> {
     catalog::query(searched(&word))
 }
 
-/// a key went into the box: the room's pictures for the word are asked (`tabwarm`), the rest in typing starts
-/// over, and a word a rest asked that the caret has left is dropped if its ask has not started.
+/// a key went into the box: the rest in typing starts over, and a word a rest asked that the caret has
+/// left is dropped if its ask has not started.
 pub(crate) fn note_key(app: &mut App, now: Instant) {
-    crate::tabwarm::on_key(app);
     if !app.found.typing {
         return;
     }

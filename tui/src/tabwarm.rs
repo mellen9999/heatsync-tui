@@ -1,17 +1,15 @@
 //! the pictures a tab press will show, asked of the loaders before the press, so the press finds them built:
 //!  - the draft's own pictures, and the finds the open walk reaches next (`draft_loads`)
-//!  - on every key that changes the word under the caret, the first five of the room's emotes tab would
-//!    offer for it (`room`: the same walk, in the same order, through the same loader the box draws from)
 //!  - when the emote search's answer lands, the first five of its finds for that word (`finds`)
+//!
+//! a key asks for nothing here: tab reads the list when pressed, and a picture not yet loaded holds its place.
 //!
 //! and the loop's side of it: `wake` is what every pass does with loads and answers, `draws` and `poll_wait`
 //! say when the screen is drawn and how long the loop waits.
 
 use std::time::Duration;
 
-use heatsync_core::complete::word_at;
-use heatsync_core::edit;
-use heatsync_core::emote::{Emote, EmoteSet};
+use heatsync_core::emote::EmoteSet;
 
 use crate::app::{App, InputMode};
 use crate::feed::request_stacks;
@@ -70,66 +68,6 @@ pub(crate) fn poll_wait(app: &App) -> Duration {
         crate::sched::HOT
     } else {
         crate::sched::POLL
-    }
-}
-
-/// a key went into the box: when the word under the caret changed, the pictures of the first five emotes tab
-/// would offer for it are asked of the loader, and of the finds the search already holds for it.
-pub(crate) fn on_key(app: &mut App) {
-    let typing = app.mode == InputMode::Insert
-        && app.line.mode() == edit::Mode::Insert
-        && app.completion.is_none()
-        && app.tab_pick.is_none();
-    let word = typing
-        .then(|| word_at(&app.line.text(), app.line.cursor()))
-        .flatten()
-        .map(|(_, w)| (app.focus, w));
-    if app.found.room_word == word {
-        return;
-    }
-    app.found.room_word = word;
-    if app.found.room_word.is_some() {
-        room(app);
-        finds(app);
-    }
-}
-
-/// the first five names tab would step onto among what is here, loading. a name the room holds back (a taken-down
-/// pick, a blocked emote) or that is no emote (a chatter, an emoji) is no picture and is passed.
-fn room(app: &mut App) {
-    let Some(walk) = crate::input::local_walk(app) else {
-        return;
-    };
-    let names: Vec<(String, Option<Emote>)> = walk
-        .items()
-        .iter()
-        .take(found::AHEAD)
-        .enumerate()
-        .map(|(i, n)| (n.clone(), walk.alt_at(i).cloned()))
-        .collect();
-    let App {
-        store,
-        fb,
-        emotes,
-        focus,
-        ..
-    } = app;
-    let Some(set) = emotes.get(*focus) else {
-        return;
-    };
-    let none = EmoteSet::new();
-    for (name, alt) in names {
-        match alt {
-            // the season's picture of the name: it is the pick, so it is the one the box draws
-            Some(e) => {
-                let one = EmoteSet::from_list([e]);
-                request_stacks(store, fb, &one, &one, &name, false, Default::default());
-            }
-            None if set.get(&name).is_some() => {
-                request_stacks(store, fb, set, &none, &name, false, Default::default());
-            }
-            None => {}
-        }
     }
 }
 

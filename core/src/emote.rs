@@ -3966,4 +3966,24 @@ mod tests {
             assert!(refs.is_empty(), "{alt}");
         }
     }
+
+    /// a first tab on a word nothing has offered yet, in a room of thousands: each set is read a fixed number of
+    /// times, not once per candidate. best of several runs (load only adds time)
+    #[test]
+    fn a_first_tab_on_a_big_room_is_fast() {
+        let mut set = EmoteSet::from_list((0..2500).map(|i| e(&format!("Po{i:04}Room"))));
+        set.merge(EmoteSet::from_global_list(
+            (0..1500).map(|i| e(&format!("Gl{i:04}Kappa"))),
+        ));
+        let mut times = Vec::new();
+        for word in ["po", "gl", "kap", "roo", "po0", "gl1"] {
+            let t0 = std::time::Instant::now();
+            let got = set.offer(word);
+            times.push(t0.elapsed().as_secs_f64() * 1e3);
+            assert!(got.first.len() + got.rest.len() > 100, "{word}");
+        }
+        let best = times.iter().copied().fold(f64::MAX, f64::min);
+        println!("first tab, 1.5k globals + 2.5k room: best {best:.1}ms of {times:.1?}");
+        assert!(best < 40.0, "{times:.1?}");
+    }
 }

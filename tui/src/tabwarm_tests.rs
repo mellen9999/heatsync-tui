@@ -1,12 +1,12 @@
-//! the pictures a tab press shows are asked of the loader on the keys before it: the room's first five for the
-//! word under the caret, drawn on the next frame after they finish, and a loop that looks closely while one is on
-//! its way. no test here calls out: the store has no loader behind it, `test_asked` says what it was asked for.
+//! the pictures a tab press shows are asked of the loader when the press makes them (a key asks for nothing),
+//! drawn on the next frame after they finish, and a loop that looks closely while one is on its way. no test here
+//! calls out: the store has no loader behind it, `test_asked` says what it was asked for.
 
 use crate::app::{App, Feed, InputMode};
 use crate::emote::render::EmoteStore;
 use crate::input::handle_key;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use heatsync_core::emote::{Emote, EmoteSet, RefKind};
+use heatsync_core::emote::{Emote, EmoteSet};
 use std::sync::mpsc::channel;
 use std::time::Instant;
 
@@ -46,70 +46,35 @@ fn asked(a: &App, name: &str) -> bool {
 }
 
 #[test]
-fn a_room_emote_no_row_drew_is_asked_of_the_loader_on_the_key_that_names_it() {
-    let mut a = app(&["Zorkle", "PogU"]);
-    keys(&mut a, "hi Z");
-    assert!(!asked(&a, "Zorkle"), "one letter offers nothing");
-    keys(&mut a, "o");
-    assert!(asked(&a, "Zorkle"), "tab would offer it: it is loading");
-    assert!(!asked(&a, "PogU"), "and only what tab would offer");
-}
-
-#[test]
-fn the_first_five_candidates_tab_offers_load_and_no_more() {
-    let names: Vec<String> = (0..8).map(|i| format!("Zq{i}")).collect();
+fn a_burst_of_keys_searches_no_emotes_and_loads_no_picture_and_tab_still_completes_and_draws() {
+    let names: Vec<String> = (0..8).map(|i| format!("Zorkle{i}")).collect();
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut a = app(&refs);
-    keys(&mut a, "hi Zq");
-    let mut walk = crate::input::local_walk(&a).expect("tab offers them");
-    let order: Vec<String> = walk.items().to_vec();
-    assert_eq!(order.len(), 8);
-    let loading: Vec<&String> = order.iter().filter(|n| asked(&a, n)).collect();
-    assert_eq!(loading, order.iter().take(5).collect::<Vec<_>>());
-    // and tab's first step is the first of them
-    let (_, _, first) = walk.advance(1);
-    assert_eq!(first, order[0]);
-}
-
-#[test]
-fn a_word_the_room_holds_back_is_not_asked_for() {
-    let mut a = app(&["Zorkle"]);
-    let mut gone = em("Zonked");
-    gone.kind = RefKind::Gone;
-    a.emotes[0] = EmoteSet::from_list([em("Zorkle"), gone]).into();
-    keys(&mut a, "hi Zo");
-    assert!(asked(&a, "Zorkle"));
+    for typed in ["hi Z", "o", "r", "k"] {
+        keys(&mut a, typed);
+        crate::tabwarm::wake(&mut a);
+    }
     assert!(
-        !asked(&a, "Zonked"),
-        "a hidden pick is a word, not a picture"
+        names.iter().all(|n| !asked(&a, n)),
+        "no picture is asked for by a key"
     );
-}
-
-#[test]
-fn a_key_that_leaves_the_word_as_it_was_asks_nothing_new() {
-    let mut a = app(&["Zorkle"]);
-    keys(&mut a, "hi Zo");
-    assert_eq!(a.found.room_word, Some((0, "Zo".to_string())));
-    handle_key(&mut a, KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
-    handle_key(&mut a, KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
-    assert_eq!(
-        a.found.room_word,
-        Some((0, "Zo".to_string())),
-        "the same word: its pictures are not asked again"
+    assert!(a.completion.is_none(), "no walk is built by a key");
+    assert!(
+        a.found.asked_words().is_empty(),
+        "no search leaves on a key"
     );
-    keys(&mut a, "r");
-    assert_eq!(a.found.room_word, Some((0, "Zor".to_string())));
-    keys(&mut a, " ");
-    assert_eq!(a.found.room_word, None, "no word under the caret");
-}
-
-#[test]
-fn typing_in_normal_mode_or_in_another_box_warms_nothing() {
-    let mut a = app(&["Zorkle"]);
-    a.mode = InputMode::Normal;
-    a.line.replace_range(0, 0, "hi Zo");
-    crate::tabwarm::on_key(&mut a);
-    assert!(!asked(&a, "Zorkle"));
+    handle_key(&mut a, KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+    assert!(a.completion.is_some(), "tab reads the list when pressed");
+    assert!(
+        a.line.text().starts_with("hi Zorkle"),
+        "and completes: {}",
+        a.line.text()
+    );
+    crate::tabwarm::wake(&mut a);
+    assert!(
+        names.iter().any(|n| asked(&a, n)),
+        "the picture it landed on is drawn from"
+    );
 }
 
 #[test]
@@ -142,4 +107,26 @@ fn the_loop_looks_closely_while_the_box_waits_on_a_rest_or_an_answer() {
     a.found.answer("4s", Some(Vec::new()));
     crate::found::pump(&mut a);
     assert_eq!(crate::tabwarm::poll_wait(&a), crate::sched::POLL);
+}
+
+#[test]
+fn a_first_tab_press_in_a_big_room_answers_in_a_few_ms() {
+    let mut a = app(&[]);
+    let mut set = EmoteSet::from_list((0..2500).map(|i| em(&format!("Po{i:04}Room"))));
+    set.merge(EmoteSet::from_global_list(
+        (0..1500).map(|i| em(&format!("Gl{i:04}Kappa"))),
+    ));
+    a.emotes[0] = set.into();
+    let mut times = Vec::new();
+    for word in ["po", "gl", "kap", "roo", "po0", "gl1"] {
+        a.line.replace_range(0, a.line.text().chars().count(), word);
+        a.completion = None;
+        let t0 = Instant::now();
+        handle_key(&mut a, KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        times.push(t0.elapsed().as_secs_f64() * 1e3);
+        assert!(a.completion.is_some(), "{word}: tab built a walk");
+    }
+    let best = times.iter().copied().fold(f64::MAX, f64::min);
+    println!("first tab press, 1.5k globals + 2.5k room: best {best:.1}ms of {times:.1?}");
+    assert!(best < 40.0, "{times:.1?}");
 }

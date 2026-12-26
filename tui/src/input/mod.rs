@@ -41,10 +41,12 @@ use heatsync_core::{edit, scroll};
 pub(crate) use lineact::{
     key as person_key, prefill, reason_key as ban_reason_key, withdraw as withdraw_ban, Who,
 };
+#[cfg(test)]
+pub(crate) use lists::local_walk;
 use lists::{
     complete_step, emotes_key, follow_cmd_list, list_key, open_picker, open_tab_list, pick_key,
 };
-pub(crate) use lists::{drain_picker, drop_stale_list, local_walk, tab_again};
+pub(crate) use lists::{drain_picker, drop_stale_list, tab_again};
 pub(crate) use modrun::{mod_room, row_room};
 #[cfg(test)]
 pub(crate) use send::kick_text;

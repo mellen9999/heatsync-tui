@@ -398,7 +398,7 @@ pub(super) fn request_list_pics(app: &mut App, p: &crate::tablist::Pick) {
 }
 
 /// the walk a tab press on the word under the caret would open over what is here (the room's emotes, yours,
-/// the globals, the people): the one place the order is made, for the press and for the pictures asked ahead of it.
+/// the globals, the people): the one place the order is made.
 pub(crate) fn local_walk(app: &App) -> Option<Completion> {
     let ch = app.channels.get(app.focus)?;
     // recent chatters, newest first, deduped — the people you'd reply to.
