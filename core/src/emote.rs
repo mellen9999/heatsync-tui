@@ -4001,6 +4001,9 @@ mod tests {
         }
         let best = times.iter().copied().fold(f64::MAX, f64::min);
         println!("first tab, 1.5k globals + 2.5k room: best {best:.1}ms of {times:.1?}");
-        assert!(best < 40.0, "{times:.1?}");
+        // a debug build on a loaded box (packaged-test, ci) runs this many times slower; the once-per-candidate walk it
+        // guards against costs a tenth of a second in release and seconds in debug, so either ceiling still catches it
+        let ceiling = if cfg!(debug_assertions) { 400.0 } else { 40.0 };
+        assert!(best < ceiling, "{times:.1?}");
     }
 }

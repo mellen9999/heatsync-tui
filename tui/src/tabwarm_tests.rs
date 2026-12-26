@@ -128,5 +128,8 @@ fn a_first_tab_press_in_a_big_room_answers_in_a_few_ms() {
     }
     let best = times.iter().copied().fold(f64::MAX, f64::min);
     println!("first tab press, 1.5k globals + 2.5k room: best {best:.1}ms of {times:.1?}");
-    assert!(best < 40.0, "{times:.1?}");
+    // a debug build on a loaded box (packaged-test, ci) runs this many times slower; the once-per-candidate walk it
+    // guards against costs a tenth of a second in release and seconds in debug, so either ceiling still catches it
+    let ceiling = if cfg!(debug_assertions) { 400.0 } else { 40.0 };
+    assert!(best < ceiling, "{times:.1?}");
 }
