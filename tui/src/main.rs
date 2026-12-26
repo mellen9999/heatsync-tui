@@ -1590,6 +1590,7 @@ fn run(
                 Event::FocusGained => {
                     app.alerts.focus(true);
                     tmuxenv::nudge();
+                    conpal::refresh();
                     if let Some(fb) = &app.fb {
                         fb.ask();
                     }

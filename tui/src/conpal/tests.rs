@@ -246,8 +246,14 @@ fn clean() -> std::sync::MutexGuard<'static, ()> {
     let g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     pretend_unset();
     *HELD.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    AGAIN.store(0, Ordering::SeqCst);
     set_wanted(true);
     g
+}
+
+/// the moment the wait is over: the palette that was waiting is sent to `out`.
+fn after_the_wait(out: &mut Vec<u8>) -> bool {
+    tick_to(out, u64::MAX / 2)
 }
 
 #[test]
@@ -323,9 +329,10 @@ fn leaving_the_console_for_foot_gives_the_colours_back_on_the_tty_that_had_them(
 #[test]
 fn coming_back_to_a_console_sets_them_again_through_tmux_and_a_move_between_ttys_hands_over() {
     let _s = clean();
+    let _c = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
     let mut out = Vec::new();
     let mut back: Vec<String> = Vec::new();
-    // from foot to tty1: set through the passthrough, tty1 remembered
+    // from foot to tty1: tmux is drawing the client, so nothing is sent yet and nothing is counted as set
     assert!(fit(
         true,
         true,
@@ -333,12 +340,18 @@ fn coming_back_to_a_console_sets_them_again_through_tmux_and_a_move_between_ttys
         &mut out,
         |t| back.push(t.into())
     ));
+    assert!(out.is_empty(), "tmux drops what passes while it draws");
+    assert!(!exact());
+    assert_eq!(route_now(), Some(Route::Tmux));
+    // a moment later: set through the passthrough, tty1 remembered
+    assert!(after_the_wait(&mut out));
     assert_eq!(out, wrap(&set_bytes()));
     assert!(back.is_empty());
     assert!(exact());
-    assert_eq!(route_now(), Some(Route::Tmux));
-    // tty1 to tty2: tty1 gets its own back, tty2 gets ours
+    assert_eq!(HELD.lock().unwrap().as_deref(), Some("/dev/tty1"));
+    // tty1 to tty2: tty1 gets its own back, tty2 gets ours once its screen is drawn
     out.clear();
+    let _c = crate::tmuxenv::pretend_client("linux", "/dev/tty2");
     assert!(fit(
         true,
         true,
@@ -347,6 +360,9 @@ fn coming_back_to_a_console_sets_them_again_through_tmux_and_a_move_between_ttys
         |t| back.push(t.into())
     ));
     assert_eq!(back, ["/dev/tty1"]);
+    assert!(out.is_empty());
+    assert!(!exact());
+    assert!(after_the_wait(&mut out));
     assert_eq!(out, wrap(&set_bytes()));
     // the same client again: nothing to do
     out.clear();
@@ -358,6 +374,7 @@ fn coming_back_to_a_console_sets_them_again_through_tmux_and_a_move_between_ttys
         |_| { panic!("nothing to give back") }
     ));
     assert!(out.is_empty());
+    assert!(!after_the_wait(&mut out), "and nothing waits");
     pretend_unset();
 }
 
@@ -404,6 +421,7 @@ fn a_picture_made_for_one_look_is_never_shown_on_the_other() {
         &mut out,
         |_| {},
     );
+    after_the_wait(&mut out);
     let on_console = picture_key("e".into(), Under::Stripe);
     // away: the kernel's own palette is what a stripe would show (and nothing is flattened onto one)
     fit(
@@ -415,7 +433,7 @@ fn a_picture_made_for_one_look_is_never_shown_on_the_other() {
     );
     let away = picture_key("e".into(), Under::Stripe);
     assert_ne!(on_console, away, "the old copy is not asked for");
-    // back: the same copy as before
+    // back: the same copy as before, once the palette is set again
     fit(
         true,
         true,
@@ -423,6 +441,77 @@ fn a_picture_made_for_one_look_is_never_shown_on_the_other() {
         &mut out,
         |_| {},
     );
+    after_the_wait(&mut out);
     assert_eq!(picture_key("e".into(), Under::Stripe), on_console);
+    pretend_unset();
+}
+
+/// the first draw on the console through tmux: the app has only just taken the screen, and tmux drops
+/// passthrough while it draws the client (measured: sent at once, a client got none of the sixteen
+/// sequences, one sent 20ms later got all). the palette was counted as set the moment it was sent, so the
+/// first frames flattened their pictures onto #444444 while the console still showed the kernel's #555555:
+/// the pictures on a gray stripe wore another gray than the row, until a tab out and back drew it again.
+#[test]
+fn the_first_frames_in_tmux_on_a_console_are_the_kernels_colours_until_the_palette_is_sent() {
+    use crate::zebra::{picture_key, Under};
+    let _s = clean();
+    let _c = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
+    assert_eq!(start(), Start::Set);
+    // nothing is sent into the redraw, and nothing is claimed
+    assert!(!exact());
+    assert!(!live_now());
+    assert_eq!(
+        Under::Stripe.px(),
+        crate::conpaint::VGA[8],
+        "the stripe is the kernel's #555555"
+    );
+    let first = picture_key("e".into(), Under::Stripe);
+    assert!(first.ends_with("555555"), "{first}");
+    // the wait is over: sent once, and the next frames flatten onto what the console now shows
+    let mut out = Vec::new();
+    assert!(after_the_wait(&mut out));
+    assert_eq!(out, wrap(&set_bytes()));
+    assert!(exact());
+    assert_eq!(
+        Under::Stripe.px(),
+        EXACT[8],
+        "the stripe is heatsync's #444444"
+    );
+    let later = picture_key("e".into(), Under::Stripe);
+    assert!(later.ends_with("444444"), "{later}");
+    assert_ne!(
+        first, later,
+        "the picture is built again, not shown on the wrong gray"
+    );
+    pretend_unset();
+}
+
+fn live_now() -> bool {
+    LIVE.load(Ordering::SeqCst)
+}
+
+/// a focus report sends the palette again while it is meant to be set, and only then.
+#[test]
+fn coming_back_to_the_window_sends_the_palette_again_only_while_it_is_set_through_tmux() {
+    let _s = clean();
+    let _c = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
+    let mut out = Vec::new();
+    // not set: nothing to repeat
+    assert!(!refresh_to(&mut out));
+    assert!(out.is_empty());
+    // set: repeated, whole, through tmux
+    store_route(Some(Route::Tmux));
+    LIVE.store(true, Ordering::SeqCst);
+    assert!(refresh_to(&mut out));
+    assert_eq!(out, wrap(&set_bytes()));
+    // the client is foot now: nothing goes to it
+    out.clear();
+    let _f = crate::tmuxenv::pretend_client("foot", "/dev/pts/4");
+    assert!(!refresh_to(&mut out));
+    assert!(out.is_empty());
+    // the bare console has no tmux to drop anything
+    let _c = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
+    store_route(Some(Route::Bare));
+    assert!(!refresh_to(&mut out));
     pretend_unset();
 }

@@ -203,6 +203,13 @@ pub(crate) fn start() -> Start {
         None => Start::Skipped,
         Some(Route::Blocked) if wanted() => Start::Blocked,
         Some(_) if !wanted() => Start::Skipped,
+        // the app has only just taken the alternate screen: tmux is redrawing the client and drops what
+        // passes through meanwhile (measured: sent at once, a client got none of it). the palette is set a
+        // moment later, and until it is the first frames are the kernel's own colours, pictures and cells alike
+        Some(Route::Tmux) => {
+            later();
+            Start::Set
+        }
         Some(_) => {
             engage();
             Start::Set
@@ -213,11 +220,12 @@ pub(crate) fn start() -> Start {
 /// set the palette now (start, the setting turned on, a resume). nothing when it is already set, and
 /// nothing through tmux while the client is not a console: the bytes would go to another terminal.
 pub(crate) fn engage() {
+    engage_into(&mut std::io::stdout());
+}
+
+fn engage_into(out: &mut impl Write) {
     let Some(r) = route_now() else { return };
-    if wanted()
-        && (r == Route::Bare || crate::zebra::console_now())
-        && engage_to(&mut std::io::stdout(), r, &LIVE)
-    {
+    if wanted() && (r == Route::Bare || crate::zebra::console_now()) && engage_to(out, r, &LIVE) {
         let tty = crate::tmuxenv::live().map_or_else(String::new, |f| f.client_tty);
         hold_tty(r, &tty);
     }
@@ -313,10 +321,12 @@ fn fit(
     }
     store_route(route(console, in_tmux, facts));
     if enter && wanted() {
-        if let Some(r) = route_now() {
-            if engage_to(out, r, &LIVE) {
-                hold_tty(r, tty);
-            }
+        match route_now() {
+            // through tmux the client has just come, and tmux is still drawing its screen: bytes sent now are
+            // dropped for it. they go a moment later (`tick`), and until then the palette is not counted as set
+            Some(Route::Tmux) => later(),
+            Some(r) if engage_to(out, r, &LIVE) => hold_tty(r, tty),
+            _ => {}
         }
     }
     leave || enter
@@ -361,10 +371,15 @@ fn now_ms() -> u64 {
         .as_millis() as u64
 }
 
+/// set the palette a moment from now (see `tick`): after tmux has finished drawing a client.
+fn later() {
+    AGAIN.store(now_ms() + RESUME_WAIT_MS + 1, Ordering::SeqCst);
+}
+
 /// after a suspend: set the palette again, a moment later (see `tick`).
 #[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn resume() {
-    AGAIN.store(now_ms() + RESUME_WAIT_MS + 1, Ordering::SeqCst);
+    later();
 }
 
 /// is a palette waiting to be set again at `now`?
@@ -375,11 +390,38 @@ fn again_due(due: u64, now: u64) -> bool {
 /// the main loop calls this every pass: a resume's palette is set once its wait is over, and the
 /// whole screen is drawn again with it.
 pub(crate) fn tick() {
-    let due = AGAIN.load(Ordering::SeqCst);
-    if again_due(due, now_ms()) && AGAIN.swap(0, Ordering::SeqCst) != 0 {
-        engage();
+    if tick_to(&mut std::io::stdout(), now_ms()) {
         crate::intr::ask_redraw();
     }
+}
+
+/// [`tick`] at `now` (milliseconds since start), writing to `out`: says whether a palette was waiting.
+fn tick_to(out: &mut impl Write, now: u64) -> bool {
+    let due = AGAIN.load(Ordering::SeqCst);
+    if !(again_due(due, now) && AGAIN.swap(0, Ordering::SeqCst) != 0) {
+        return false;
+    }
+    engage_into(out);
+    true
+}
+
+/// a focus report says the screen was away (a tmux window, a console): tmux may have dropped the colours
+/// while it drew the client again, or another heatsync gave them back on its way out. they are sent again,
+/// the same sixteen, only through tmux and only while they are meant to be set (nothing changes if they are).
+pub(crate) fn refresh() {
+    refresh_to(&mut std::io::stdout());
+}
+
+fn refresh_to(out: &mut impl Write) -> bool {
+    if !LIVE.load(Ordering::SeqCst)
+        || route_now() != Some(Route::Tmux)
+        || !crate::zebra::console_now()
+    {
+        return false;
+    }
+    out.write_all(&through(Route::Tmux, &set_bytes()))
+        .and_then(|()| out.flush())
+        .is_ok()
 }
 
 /// the guard of this process: held for the whole run.

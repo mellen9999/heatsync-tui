@@ -20,6 +20,8 @@ use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 
 mod slots;
+#[cfg(test)]
+pub(crate) use slots::VGA;
 pub(crate) use slots::{Tier, EXACT};
 
 /// the console's sixteen in its own order (8-15 = the bright twins): the ratatui
