@@ -1137,9 +1137,9 @@ fn layout_rows(
         None => {}
     }
     // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first
-    // line here this session gets a thin yellow edge instead (the site's session-first mark). the
-    // linux console has neither bar: there every name ends in a plain white ": " (its owner's call — a
-    // stand-in after nearly every name read as noise; a line for you still wears its red fill).
+    // line here this session keeps the ": " and says so by its yellow alone (the site's session-first
+    // mark; a thin `▏` there read as a stray `|` after nearly every name). the linux console marks
+    // neither: there every name ends in a plain white ": " (a line for you still wears its red fill).
     let console = crate::zebra::console(mode);
     b.prefix(
         if console {
@@ -1147,7 +1147,7 @@ fn layout_rows(
         } else if pinged {
             Span::styled("▌ ", palette::PING)
         } else if m.extra.session_first && look.marks.first {
-            Span::styled("▏ ", palette::WARN)
+            Span::styled(": ", palette::WARN)
         } else {
             Span::styled(": ", palette::DIM)
         },
@@ -1995,13 +1995,13 @@ mod wrap_tests {
     }
 
     #[test]
-    fn a_session_first_line_wears_a_yellow_edge_and_the_switch_takes_it_away() {
+    fn a_session_first_line_wears_a_yellow_colon_and_the_switch_takes_it_away() {
         let set = EmoteSet::default();
         let mut m = msg("hello");
         m.extra.session_first = true;
         let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
-        assert_eq!(flat(&rows), ["u▏ hello"]);
-        let edge = rows[0].line.spans.iter().find(|s| s.content == "▏ ");
+        assert_eq!(flat(&rows), ["u: hello"]);
+        let edge = rows[0].line.spans.iter().find(|s| s.content == ": ");
         assert_eq!(edge.map(|s| s.style), Some(palette::WARN));
         let off = Look {
             marks: Marks {

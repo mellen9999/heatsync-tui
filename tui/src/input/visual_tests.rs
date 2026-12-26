@@ -150,7 +150,7 @@ fn every_line_of_the_range_wears_the_plate_and_the_newest_stays_on_screen() {
         .collect();
     assert_eq!(
         plated,
-        ["u7▏ l7", "u8▏ l8", "u9▏ l9"],
+        ["u7: l7", "u8: l8", "u9: l9"],
         "the anchor below the cursor stays drawn"
     );
 }

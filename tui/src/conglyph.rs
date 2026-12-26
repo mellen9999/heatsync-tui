@@ -5,8 +5,7 @@
 //! ascii mark of the same width, so a line never moves, and each keeps its own colour. only `░ █ ■ │ · ↑ ↓ → »` are
 //! in every font and are left alone.
 //!
-//! the name marks: after a name `:` is a line, `|` (yellow) is their first line since you opened the app,
-//! `@` (blue) is a line that said your name. a heat bar is `=`, links are not underlined
+//! the name marks: every name ends in a plain `:` on the console (layout draws no bar there). a heat bar is `=`, links are not underlined
 //! (the underline eats the colour on the console, so a link is its blue alone).
 //!
 //! the text underneath is never touched: copy, search and sending read the message, not the screen.
@@ -20,8 +19,7 @@ pub(crate) const LINK_UNDERLINE: bool = false;
 
 /// each glyph the fonts lack and the one ascii character that stands in for it. one cell each.
 const TABLE: &[(char, char)] = &[
-    // the name marks: a first line keeps the plain `:` and says so by its yellow alone (a `|` after
-    // nearly every name once the app opens read as noise); a line that said your name is `@`
+    // thin and half bars, should one reach the console (chat draws neither there)
     ('▏', ':'),
     ('▌', '@'),
     // event marks and badges
@@ -231,7 +229,7 @@ mod tests {
         let mut buf = t.backend().buffer().clone();
         let raw: String = buf.content.iter().map(|c| c.symbol()).collect();
         assert!(
-            raw.contains('▏') && raw.contains('★'),
+            raw.contains('▌') && raw.contains('★'),
             "the frame draws them: {raw}"
         );
         console_frame(&mut buf);

@@ -111,7 +111,7 @@ mod tests {
         assert!(
             before
                 .iter()
-                .any(|r| r.contains("bob▏ see https://a.com/x ok")),
+                .any(|r| r.contains("bob: see https://a.com/x ok")),
             "{before:?}"
         );
         press(&mut a, KeyCode::Char('f'));
@@ -119,13 +119,13 @@ mod tests {
         let up = draw(&a);
         // the name gets the first letter, the link the next, each over its own first cell
         assert!(
-            up.iter().any(|r| r.contains("aob▏ see sttps://a.com/x ok")),
+            up.iter().any(|r| r.contains("aob: see sttps://a.com/x ok")),
             "{up:?}"
         );
         press(&mut a, KeyCode::Char('s'));
         assert_eq!(crate::openurl::opened(), ["https://a.com/x"]);
         assert!(!a.hints, "a pick ends the letters");
-        assert!(draw(&a).iter().any(|r| r.contains("bob▏ see https")));
+        assert!(draw(&a).iter().any(|r| r.contains("bob: see https")));
     }
 
     #[test]

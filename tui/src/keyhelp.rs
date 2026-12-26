@@ -192,8 +192,9 @@ pub(crate) fn max_scroll(width: u16, height: u16) -> usize {
     all_lines(width).len().saturating_sub(height as usize)
 }
 
-/// a legend line, dim, with each name mark in the colour chat draws it in: on the console the first-line
-/// mark is a plain `:`, so its yellow is the whole difference.
+/// a legend line, dim, with each name mark in the colour chat draws it in. the first-line mark is a `:`
+/// whose yellow is the whole difference: the text carries `▏` as its stand-in, so a `:` in a translation
+/// stays dim.
 fn mark_line(text: &str) -> Line<'static> {
     let mut spans = Vec::new();
     let mut run = String::new();
@@ -203,6 +204,7 @@ fn mark_line(text: &str) -> Line<'static> {
             '▌' => Some(palette::PING),
             _ => None,
         };
+        let c = if c == '▏' { ':' } else { c };
         match style {
             Some(s) => {
                 if !run.is_empty() {
@@ -432,7 +434,7 @@ mod tests {
                 .join(" ");
             // a narrow pane wraps the words: read them as one line
             let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            assert!(text.contains("▏ ="), "{w}: the first-line mark: {text}");
+            assert!(text.contains(": ="), "{w}: the first-line mark: {text}");
             assert!(text.contains("▌ ="), "{w}: the pinged mark: {text}");
             assert!(text.contains("since you opened the app"), "{w}: {text}");
             assert!(text.contains("said your name"), "{w}: {text}");
@@ -445,7 +447,7 @@ mod tests {
         let first = l
             .spans
             .iter()
-            .find(|s| s.content == "▏")
+            .find(|s| s.content == ":")
             .expect("first mark");
         let ping = l
             .spans
