@@ -123,6 +123,8 @@ mod inventory;
 mod key;
 mod keyhelp;
 mod kick;
+#[cfg(test)]
+mod kick_cross_tests;
 mod lang;
 #[cfg(test)]
 mod latency_tests;
