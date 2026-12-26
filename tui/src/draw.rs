@@ -104,7 +104,11 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // wysiwyg box: while composing, an emote of the draft is its picture where its word stands, and the
     // box grows to hold it. one row (and zero cost) when the draft holds none.
     let pics = crate::boxpics::pictures(app, mode, &mut budget);
-    let box_h = if pics.is_empty() { 1 } else { EMOTE_H };
+    let box_h = if pics.is_empty() {
+        crate::composer::height(app, f.area().width, f.area().height)
+    } else {
+        EMOTE_H
+    };
     // a sixel picture in the box would end on the screen's last row, and the terminal scrolls the whole
     // screen to put its cursor under the picture: one blank row is kept under the box while it holds one
     let spare = u16::from(
@@ -833,7 +837,7 @@ fn owner(app: &App, m: &heatsync_core::Message) -> Option<(Platform, String, Str
 }
 
 /// `chars[range]` as spans: `base` up to char `over`, red from there on.
-fn runs(
+pub(crate) fn runs(
     chars: &[char],
     range: std::ops::Range<usize>,
     over: usize,
@@ -1590,53 +1594,13 @@ pub(crate) fn draw_footer(
         // a screen too short for the picture block shows the words
         let pics = if area.height >= EMOTE_H { pics } else { &[] };
         let here = app.channels.get(app.focus);
-        // read-only only when there's genuinely no send path — the same order
-        // send_line tries: heatsync login, then the user's own token, then the
-        // ws relay. the mock feed echoes locally, so it always composes.
-        let hs = app.hs.is_some();
-        let readonly = here.is_some_and(|ch| match (&app.feed, ch.kind, ch.platform) {
-            (Feed::Mock(_), ..) => false,
-            // mentions still takes slash commands.
-            (_, TabKind::Mentions | TabKind::ModLog, _) => false,
-            // the site takes a feed post with no account (talk::post_anon): only a whisper needs the login
-            (_, TabKind::Feed, _) => false,
-            (_, TabKind::Whispers, _) => !hs,
-            (_, _, Platform::Twitch) => !hs && app.twitch_tx.is_none(),
-            (_, _, Platform::Kick) => !hs && app.kick_tx.is_none() && app.out.is_none(),
-            (_, _, Platform::Youtube) => !hs && app.out.is_none(),
-        });
-        // the tag names the mode as well as the target, so `esc` never leaves
-        // you guessing whether a keystroke will type or command.
-        let normal = app.line.mode() == edit::Mode::Normal;
-        let mut chips: Vec<Span> = Vec::new();
-        let target = if let Some(ch) = here.filter(|ch| ch.kind.is_special()) {
-            ch.label().to_owned()
-        } else if let Some(ch) = here.filter(|ch| ch.merged()) {
-            // a merged tab shows a chip per feed, lit where the line goes (a reply goes where its line came from)
-            let from = app
-                .reply
-                .as_ref()
-                .and_then(|(id, _)| crate::input::answered_from(ch, id));
-            chips = crate::sendchips::spans(app, ch, from.as_ref().map(|(p, c)| (*p, c.as_str())));
-            ch.label().to_owned()
-        } else if let Some(ch) = here {
-            ch.label().to_owned()
-        } else {
-            "heatsync".to_owned()
-        };
-        let prompt = if normal {
-            format!(" {target} {} ", tr("draw.normal"))
-        } else {
-            format!(" {target} ")
-        };
-        let tag = palette::TAG;
-        let mut spans = vec![Span::styled(prompt, tag)];
-        spans.extend(chips);
-        spans.push(Span::styled(" ❯ ", palette::TEXT));
-        // replying: a dim chip names who, and goes with the message.
-        if let Some((_, user)) = &app.reply {
-            spans.push(Span::styled(format!("↪@{user} "), palette::DIM_TAG));
+        if crate::composer::text_box(app, pics.is_empty(), emote_mode(app)) {
+            crate::composer::draw(f, area, app);
+            return;
         }
+        // the picture box (or the console's emoji row): one row of the draft, as the text box draws it
+        let readonly = crate::composer::readonly(app, here);
+        let mut spans = crate::composer::lead(app, here);
         let body_from = spans.len();
         let mut cursor_at = None;
         let mut tail: Option<(String, Style)> = None;
@@ -1700,31 +1664,10 @@ pub(crate) fn draw_footer(
             }
             // a command's reply (usage, "not open: x") has to be visible from
             // the composer — that is where the command was typed.
-            tail = if let Some(msg) = &app.status {
-                Some((format!("   {msg}"), palette::WARN))
-            } else if let Some(why) = crate::lock::line(app) {
-                // timed out or banned here: the box says so, with the time left, in place of its hint
-                Some((format!("   {why}"), palette::OVER))
-            } else if let Some(ch) = here.filter(|_| app.line.is_empty() && !normal) {
-                let hint = match ch.kind {
-                    TabKind::Feed => tr("draw.hint_feed").into(),
-                    // one conversation open (`w`): what is typed goes to them
-                    TabKind::Whispers => match &app.search.with {
-                        Some(w) => trf("convos.hint_with", &[("name", &w.name)]),
-                        None => tr("draw.hint_whispers").into(),
-                    },
-                    TabKind::Mentions => tr("draw.hint_mentions").into(),
-                    TabKind::ModLog => tr("draw.hint_modlog").into(),
-                    TabKind::Replay => tr("draw.hint_replay").into(),
-                    TabKind::Channel if ch.merged() => tr("draw.hint_merged").into(),
-                    TabKind::Channel => tr("draw.hint_channel").into(),
-                };
-                Some((format!("   {hint}"), palette::DIM))
-            } else if normal {
-                Some((format!("   {}", tr("draw.normal_hint")), palette::DIM))
-            } else {
-                None
-            };
+            tail = crate::composer::tail(app, here).map(|t| {
+                let gap = if t.hint { " " } else { "   " };
+                (format!("{gap}{}", t.text), t.style)
+            });
         }
         // the draft keeps its place: a reply or a hint that appears takes the room the draft leaves, and
         // only when that is less than its first words does the draft move over for it
@@ -1754,6 +1697,14 @@ pub(crate) fn draw_footer(
                 let gap = room - word.width();
                 spans.push(Span::raw(" ".repeat(gap)));
                 spans.push(Span::styled(word, palette::DIM));
+            }
+        }
+        if let Some(c) = crate::composer::counter(app, here) {
+            let used: usize = spans.iter().map(|s| s.content.width()).sum();
+            let room = (area.width as usize).saturating_sub(used);
+            if room > c.content.width() + 1 {
+                spans.push(Span::raw(" ".repeat(room - c.content.width())));
+                spans.push(c);
             }
         }
         // the draft's pictures where their words stand; on the console an emoji is its picture too
@@ -2325,7 +2276,17 @@ mod over_limit_tests {
         t.draw(|f| draw_footer(f, f.area(), a, a.channels.len(), &[]))
             .unwrap();
         let buf = t.backend().buffer();
-        (0..w).filter(|&x| buf[(x, 0)].fg == Color::Red).collect()
+        // the counter at the right end is red too: only the words are counted here
+        (0..w)
+            .filter(|&x| {
+                let c = &buf[(x, 0)];
+                c.fg == Color::Red
+                    && !c
+                        .symbol()
+                        .chars()
+                        .all(|ch| ch.is_ascii_digit() || ch == '/')
+            })
+            .collect()
     }
 
     fn typing(text: &str, focus: usize) -> App {

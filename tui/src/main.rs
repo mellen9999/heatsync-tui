@@ -51,6 +51,9 @@ mod cheers;
 mod cli;
 mod clock;
 mod colour;
+mod composer;
+#[cfg(test)]
+mod composer_tests;
 mod conemoji;
 mod config;
 mod conglyph;
@@ -58,6 +61,7 @@ mod conpaint;
 mod conpal;
 mod convos;
 mod crowd;
+mod cursorbar;
 mod depth;
 #[cfg(test)]
 mod desklook_tests;
@@ -246,6 +250,7 @@ mod wire;
 mod ytid;
 mod zebra;
 
+use std::io::Write as _;
 use std::io::{self, IsTerminal};
 use std::time::{Duration, Instant};
 
@@ -813,6 +818,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         let _ = io::Write::write_all(&mut io::stdout(), mouse::ON.as_bytes());
         let _ = io::Write::flush(&mut io::stdout());
     }
+    cursorbar::on();
     emote::decode::install_hook();
     let sync_gate = sched::SyncGate::default();
     let mut terminal = match Terminal::new(held::HeldBackend::new(sync_gate.out(io::stdout()))) {
@@ -1441,7 +1447,12 @@ fn run(
                 if sync {
                     sync_gate.open();
                 }
-                sched::close_frame(sync_gate, &mut out, sync, tmux, |out| store.animate(out))?;
+                let back = terminal.backend().cursor_restore();
+                sched::close_frame(sync_gate, &mut out, sync, tmux, |out| {
+                    let drawn = store.animate(out);
+                    out.write_all(&back)?;
+                    drawn
+                })?;
                 // a slow pty stretches the cadence for these frames too (see the full draw below)
                 draw_cost = (draw_cost * 3 + drew_at.elapsed()) / 4;
             }
@@ -1525,11 +1536,15 @@ fn run(
             };
             // sixels go out after the text: only the placements that changed (see
             // emote/blit.rs). inside the sync window, or just after it inside tmux.
+            let back = terminal.backend().cursor_restore();
             let blit = sched::close_frame(sync_gate, &mut out, sync, tmux, |out| {
-                match (area, &app.store) {
+                let drawn = match (area, &app.store) {
                     (Some(area), Some(store)) => store.blit(area, out),
                     _ => Ok(()),
-                }
+                };
+                // the pictures leave the cursor where they ended: the box's bar goes back to its place
+                out.write_all(&back)?;
+                drawn
             });
             drew?;
             wrote?;

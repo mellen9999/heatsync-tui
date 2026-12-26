@@ -199,12 +199,16 @@ fn the_emoji_under_the_cursor_stays_text() {
     assert!(row(&shown, BOX).contains("::"), "{:?}", row(&shown, BOX));
 }
 
-/// the draft's first cell: the cell after the prompt's `❯ `, read off the drawn row so a wider or
-/// narrower prompt moves it, not these tests
+/// the draft's first cell: column 0, or after vi's dim `NORMAL ` while the box is in normal mode, read
+/// off the drawn row so a wider or narrower lead moves it, not these tests
 pub(crate) fn draft_col(shown: &ratatui::prelude::Buffer) -> usize {
     let text = row(shown, BOX);
-    let at = text.chars().position(|ch| ch == '❯').expect("a prompt");
-    at + 2
+    let normal = heatsync_core::i18n::tr("draw.normal");
+    if text.starts_with(normal) {
+        normal.chars().count() + 1
+    } else {
+        0
+    }
 }
 
 #[test]

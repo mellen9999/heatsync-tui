@@ -115,9 +115,10 @@ fn the_stack_is_one_picture_and_leaves_the_last_row_to_text() {
             "{name}: the picture ends on row {} of {H}, so the terminal scrolls the screen to put its cursor below it: {rows:#?}",
             row + tall
         );
-        // the text row is the picture's bottom row: the box is still a two-row block
+        // the text row is the picture's bottom row: the box is still a two-row block, and the row
+        // under it is the one blank row that is kept
         assert!(
-            rows[usize::from(row + tall - 1)].contains('❯'),
+            rows[usize::from(row + tall)].trim().is_empty(),
             "{name}: {rows:#?}"
         );
     }
@@ -128,7 +129,7 @@ fn a_box_without_a_picture_is_one_row_on_the_last_row() {
     let store = ready(EmoteStore::test_store(8, 16).test_flattening());
     let (rows, pics) = frame(&app("Kappa", store));
     assert!(pics.is_empty());
-    assert!(rows[usize::from(H - 1)].contains('❯'), "{rows:#?}");
+    assert!(rows[usize::from(H - 1)].contains("Kappa"), "{rows:#?}");
 }
 
 #[test]
@@ -138,5 +139,9 @@ fn tiers_that_draw_in_cells_keep_the_box_on_the_last_row() {
     s.test_ready(STACK, 4, &[60]);
     s.begin_frame();
     let (rows, _) = frame(&app("Kappa fog0", s));
-    assert!(rows[usize::from(H - 1)].contains('❯'), "{rows:#?}");
+    // the box is the last row: the picture's cells (or the words) are on it, not a blank row
+    assert!(
+        rows[usize::from(H - 1)].chars().any(|c| c != ' '),
+        "{rows:#?}"
+    );
 }

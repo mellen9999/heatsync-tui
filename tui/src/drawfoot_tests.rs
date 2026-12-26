@@ -367,11 +367,11 @@ fn a_merged_tabs_box_draws_a_chip_per_source_lit_where_the_line_goes() {
     assert!(b[(k, 0)]
         .modifier
         .contains(ratatui::style::Modifier::CROSSED_OUT));
-    // a tab with one source has no chips: its tag is the name alone
+    // a tab with one source has no chips, and no tag: the desktop app's box says nothing of where it goes
     let mut b = app();
     b.mode = InputMode::Insert;
     assert!(chips_lit(&b, 80).is_empty());
-    assert!(row(&b, 80).contains(" x_7 "), "{}", row(&b, 80));
+    assert!(!row(&b, 80).contains("x_7"), "{}", row(&b, 80));
 }
 
 /// connected is the green dot and the channel count, no word: the word that stood there, "live", read as
@@ -834,7 +834,7 @@ fn the_box_with_no_tab_open_takes_a_command_and_its_lists_without_a_crash() {
     assert!(a.tab_pick.is_some(), "the command list is open");
     let foot = row(&a, 80);
     assert!(
-        foot.contains("heatsync") && foot.contains("/jo"),
+        foot.contains("/jo"),
         "what is typed shows in the box: {foot:?}"
     );
     for _ in 0..3 {

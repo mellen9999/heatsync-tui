@@ -252,6 +252,10 @@ the first time you log in to heatsync with emotes saved on this machine, the bot
 
 the box takes a shell's line keys (ctrl-w, ctrl-u, ctrl-k, ctrl-a, ctrl-e), and up and down bring back the lines you sent.
 
+the box is the desktop app's: no tag, no prompt, "type to chat" while empty, and a thin bar cursor while you type (a block in vi's normal mode and on the linux console). a merged tab shows its chips in the row.
+
+a long line wraps over up to four rows that grow upward, then scrolls. a counter like 480/500 shows at the right once you are within a tenth of what the room takes, red past it.
+
 ctrl-z suspends to the shell and fg brings it back (not on windows); ctrl-l redraws the screen. the mouse is off, so dragging selects and copies text like in any terminal; settings turns on click-a-link and click-a-name, and while it is on, hold shift to select.
 
 made for dark terminals: chat is light text on your terminal's own background. event rows (subs, raids, pings), badges and the heat bar get a fill of their own.

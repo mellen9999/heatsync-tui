@@ -348,7 +348,7 @@ pub fn restore_terminal() {
     let _ = o.flush();
 }
 
-/// the bytes `restore_terminal` writes: focus reporting and bracketed paste off, the mouse off, the title back, the console's colours back.
+/// the bytes `restore_terminal` writes: focus reporting and bracketed paste off, the mouse off, the title back, the cursor's shape back, the console's colours back.
 pub(crate) fn restore_terminal_to(o: &mut impl std::io::Write) {
     let _ = o.write_all(b"\x1b[?1004l");
     let _ = o.write_all(b"\x1b[?2004l");
@@ -356,6 +356,8 @@ pub(crate) fn restore_terminal_to(o: &mut impl std::io::Write) {
     if TITLE_PUSHED.swap(false, Ordering::SeqCst) {
         let _ = o.write_all(b"\x1b[23;2t");
     }
+    // the terminal's own cursor shape back (nothing when the app never asked for the bar)
+    crate::cursorbar::release(o);
     // the linux console gets its own colours back (nothing when the app never set them)
     crate::conpal::release(o);
 }

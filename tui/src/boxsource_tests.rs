@@ -92,11 +92,11 @@ fn a_word_that_is_no_emote_and_a_caret_between_words_say_nothing() {
 
 #[test]
 fn a_box_too_narrow_for_the_text_and_the_label_keeps_the_text() {
-    // the prompt, the draft and the label: 24 cells is the room the draft needs and no more
+    // the draft, its cursor cell and the label: 18 cells is the room the draft needs and no more
     let a = app("SubHype");
     let wide = footer(&a, 60);
     assert!(wide.trim_end().ends_with("twitch sub"));
-    let narrow = footer(&a, 24);
+    let narrow = footer(&a, 18);
     assert!(
         narrow.contains("SubHype") && !narrow.contains("twitch"),
         "{narrow:?}"

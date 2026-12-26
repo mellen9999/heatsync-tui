@@ -42,6 +42,17 @@ impl<W: Write> HeldBackend<W> {
         self.shown = None;
     }
 
+    /// the bytes that put the terminal's cursor back where this backend last placed it: a picture
+    /// (sixel, kitty, the animation of one) leaves it wherever it ended. nothing while the cursor is
+    /// hidden, which is every frame but a text box with the bar cursor in it.
+    pub fn cursor_restore(&self) -> Vec<u8> {
+        if self.shown == Some(true) {
+            format!("\x1b[{};{}H", self.cursor.y + 1, self.cursor.x + 1).into_bytes()
+        } else {
+            Vec::new()
+        }
+    }
+
     /// bytes for the terminal that are not cells (bell, title, notification), written now on
     /// the same writer the frames use. call between draws.
     pub fn write_raw(&mut self, bytes: &[u8]) -> io::Result<()> {
@@ -353,5 +364,18 @@ mod tests {
         assert_eq!(b.get_cursor_position().unwrap(), Position::ORIGIN);
         b.set_cursor_position(Position::new(3, 4)).unwrap();
         assert_eq!(b.get_cursor_position().unwrap(), Position::new(3, 4));
+    }
+
+    /// a picture leaves the cursor where it ended: a shown cursor (the box's bar) is put back, a hidden one
+    /// asks for nothing.
+    #[test]
+    fn a_shown_cursor_is_put_back_after_the_pictures_and_a_hidden_one_is_not() {
+        let mut b = HeldBackend::new(io::sink());
+        b.set_cursor_position(Position::new(3, 4)).unwrap();
+        assert!(b.cursor_restore().is_empty());
+        b.show_cursor().unwrap();
+        assert_eq!(b.cursor_restore(), b"\x1b[5;4H");
+        b.hide_cursor().unwrap();
+        assert!(b.cursor_restore().is_empty());
     }
 }
