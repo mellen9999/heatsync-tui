@@ -1153,6 +1153,37 @@ fn history_path() -> Option<PathBuf> {
     Some(dir()?.join("history"))
 }
 
+/// a history saved by an earlier version can hold whisper words, and nothing in the file tells them from room
+/// lines: it is emptied, once. the mark beside it says that was done.
+pub fn empty_old_history() {
+    if let Some(p) = history_path() {
+        empty_history_once_at(&p);
+    }
+}
+
+fn empty_history_once_at(p: &Path) {
+    let mark = p.with_extension("emptied");
+    if mark.exists() {
+        return;
+    }
+    let found = match read_text(p) {
+        // not readable text: somebody's, left as it is
+        Read::Kept => return keep_note("history"),
+        Read::Text(t) => !t.is_empty(),
+        _ => false,
+    };
+    // the mark goes down first: a disk that cannot take it must not cost the history on every start
+    if let Err(e) = crate::usagestore::write_atomic_keeping_mode(&mark, "") {
+        return save_failed("history", &e);
+    }
+    if found {
+        if let Err(e) = crate::usagestore::write_atomic_keeping_mode(p, "") {
+            let _ = std::fs::remove_file(&mark);
+            save_failed("history", &e);
+        }
+    }
+}
+
 /// whispers and dms are private: they never reach the disk.
 fn private_line(l: &str) -> bool {
     let w = l.split_whitespace().next().unwrap_or("");
@@ -1565,6 +1596,39 @@ mod tests {
 
     /// not utf-8: a stray byte from an editor, a copy that went wrong
     const BAD: &[u8] = b"tab_pos=left\ntimestamps=on\n\xff\xfe\n";
+
+    #[test]
+    fn an_old_history_is_emptied_once_and_a_fresh_install_gets_no_history_file() {
+        let d = scratch("history-once");
+        let h = d.join("history");
+        fs::write(&h, "old line\n").unwrap();
+        empty_history_once_at(&h);
+        assert_eq!(fs::read_to_string(&h).unwrap(), "");
+        fs::write(&h, "new line\n").unwrap();
+        empty_history_once_at(&h);
+        assert_eq!(fs::read_to_string(&h).unwrap(), "new line\n");
+
+        // the history is still on: a room line is saved as ever, a whisper still is not
+        let mut line = heatsync_core::edit::Line::default();
+        for (text, whisper) in [("room line", false), ("psst", true)] {
+            line.replace_range(0, line.text().chars().count(), text);
+            if whisper {
+                line.accept_whisper();
+            } else {
+                line.accept();
+            }
+        }
+        save_history_at(&h, &line.saved_history());
+        assert_eq!(fs::read_to_string(&h).unwrap(), "room line\n");
+
+        let d = scratch("history-fresh");
+        let h = d.join("history");
+        empty_history_once_at(&h);
+        assert!(!h.exists(), "no history file is made");
+        fs::write(&h, "first line\n").unwrap();
+        empty_history_once_at(&h);
+        assert_eq!(fs::read_to_string(&h).unwrap(), "first line\n");
+    }
 
     #[test]
     fn a_settings_file_that_is_not_text_is_never_read_as_empty_or_saved_over() {

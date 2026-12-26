@@ -747,6 +747,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         }
         listsync::start(&app);
         eventhide::merge(&app);
+        config::empty_old_history();
         app.line.set_history(config::load_history());
         app.update = update::Note::start(cfg.update_check);
     }
