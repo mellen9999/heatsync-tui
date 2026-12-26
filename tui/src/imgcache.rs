@@ -123,6 +123,13 @@ fn prune(dir: &std::path::Path, now: SystemTime, max: u64) {
     if BUSY.swap(true, Ordering::Acquire) {
         return;
     }
+    prune_now(dir, now, max);
+    BUSY.store(false, Ordering::Release);
+}
+
+/// the prune itself, with no one-at-a-time guard: the tests call it on their own folders, which a prune another
+/// test started must not turn into a no-op
+fn prune_now(dir: &std::path::Path, now: SystemTime, max: u64) {
     let mut files: Vec<(SystemTime, u64, PathBuf)> = fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -148,7 +155,6 @@ fn prune(dir: &std::path::Path, now: SystemTime, max: u64) {
             }
         }
     }
-    BUSY.store(false, Ordering::Release);
 }
 
 #[cfg(test)]
@@ -248,10 +254,10 @@ mod tests {
         make("b", 100, at(2));
         make("c", 100, at(1));
         // under the cap: only the aged one goes
-        prune(&d.0, now, 1000);
+        prune_now(&d.0, now, 1000);
         assert_eq!(left(), ["a", "b", "c"]);
         // over it (300 > 250): the oldest goes until it is under nine tenths (225)
-        prune(&d.0, now, 250);
+        prune_now(&d.0, now, 250);
         assert_eq!(left(), ["b", "c"]);
     }
 }
