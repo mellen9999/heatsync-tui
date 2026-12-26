@@ -263,6 +263,7 @@ mod tests {
         seconds: false,
         heat: 0,
         preview: None,
+        still: false,
         user: None,
         big_rows: 40,
         badges: None,

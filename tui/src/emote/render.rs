@@ -161,6 +161,9 @@ pub(crate) fn split_under(key: &str) -> (&str, Option<[u8; 3]>) {
 
 /// a cache key's own stack key and the rows it is drawn at.
 pub(crate) fn split_big(key: &str) -> (&str, u16) {
+    if let Some((url, _, rows)) = super::stillkey::split_still(key) {
+        return (url, rows);
+    }
     let key = split_under(key).0;
     if let Some(k) = key.strip_suffix(BADGE_TAG).or(key.strip_suffix(RUN_TAG)) {
         return (k, BADGE_H);
@@ -306,6 +309,8 @@ pub struct EmoteStore {
     big_square_w: u16,
     /// a badge picture's width: square on one row.
     badge_w: u16,
+    /// one cell in pixels (width, height), as the picker measured it.
+    cell: (u16, u16),
     cache: HashMap<String, Entry>,
     jobs: Sender<Job>,
     done: Receiver<Done>,
@@ -487,6 +492,7 @@ impl EmoteStore {
             square_w,
             big_square_w,
             badge_w,
+            cell: (cw.max(1), ch.max(1)),
             cache: HashMap::new(),
             jobs: jobs_tx,
             done: done_rx,
@@ -521,6 +527,11 @@ impl EmoteStore {
     /// the width every badge slot is, picture or letter.
     pub fn badge_cells(&self) -> u16 {
         self.badge_w
+    }
+
+    /// one cell in pixels, the size a video's still is laid out by.
+    pub fn cell_px(&self) -> (u16, u16) {
+        self.cell
     }
 
     /// can the terminal that is on screen RIGHT NOW display our frames?
@@ -1080,6 +1091,7 @@ impl EmoteStore {
             square_w: width_cells(1.0, cw, ch),
             big_square_w: width_cells_in(1.0, cw, ch, BIG_H),
             badge_w: width_cells_in(1.0, cw, ch, BADGE_H),
+            cell: (cw.max(1), ch.max(1)),
             cache: HashMap::new(),
             jobs: mpsc::channel().0,
             done: mpsc::channel().1,
@@ -1138,10 +1150,13 @@ impl EmoteStore {
             true => SixelWrap::Native,
             false => SixelWrap::Bare,
         };
-        // a badge run is as many badge slots wide as it has badges
-        let built = match run_len(key) {
-            1 => encode(&test_picker(), test_frames(delays), rows, true, wrap),
-            n => encode_cells(
+        // a badge run is as many badge slots wide as it has badges; a video's still is the block its key names
+        let built = match (super::stillkey::split_still(key), run_len(key)) {
+            (Some((_, cols, _)), _) => {
+                encode_cells(&test_picker(), test_frames(delays), rows, cols, true, wrap)
+            }
+            (None, 1) => encode(&test_picker(), test_frames(delays), rows, true, wrap),
+            (None, n) => encode_cells(
                 &test_picker(),
                 test_frames(delays),
                 rows,

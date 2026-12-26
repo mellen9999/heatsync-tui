@@ -157,6 +157,26 @@ impl FbEmotes {
         2
     }
 
+    /// one console cell in pixels (width, height), the size a video's still is laid out by.
+    pub fn cell_px(&self) -> (u16, u16) {
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.cell_px()
+        }
+        #[cfg(not(target_os = "linux"))]
+        (8, 16)
+    }
+
+    /// did this picture's load fail (and is it not being tried again right now)?
+    pub fn failed(&self, _key: &str) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            self.inner.failed(_key)
+        }
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
     /// how long until the soonest-flipping emote on screen changes frame — the
     /// event loop sleeps exactly this long so animations run at their authored
     /// fps. None while the console is not showing us: nobody can see the flip.
@@ -639,6 +659,14 @@ mod linux {
 
         pub fn badge_cells(&self) -> u16 {
             self.badge_w
+        }
+
+        pub fn cell_px(&self) -> (u16, u16) {
+            (self.cell_w as u16, self.cell_h as u16)
+        }
+
+        pub fn failed(&self, key: &str) -> bool {
+            matches!(self.cache.borrow().get(key), Some(Entry::Failed(_)))
         }
 
         /// width in cells once built, else None (which is also the "not ready

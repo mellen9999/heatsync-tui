@@ -44,7 +44,31 @@ impl EmoteMode<'_> {
 
     /// did this picture fail to load (it stays what it was: a letter, or its own pictures)?
     pub(crate) fn failed(&self, key: &str) -> bool {
-        matches!(self, EmoteMode::Term(s) if s.failed(key))
+        match self {
+            EmoteMode::Term(s) => s.failed(key),
+            EmoteMode::Fb(f) => f.failed(key),
+            EmoteMode::Text => false,
+        }
+    }
+
+    /// one cell in pixels where pictures can be drawn (a video's still is laid out by it); `None` in text
+    /// mode.
+    pub(crate) fn cell_px(&self) -> Option<(u16, u16)> {
+        match self {
+            EmoteMode::Term(s) => Some(s.cell_px()),
+            EmoteMode::Fb(f) => Some(f.cell_px()),
+            EmoteMode::Text => None,
+        }
+    }
+
+    /// a layout needs this video still and no one asked for it: asked for now (the console) or at the next
+    /// pump (a terminal). the load itself is always on a loader thread.
+    pub(crate) fn want_still(&self, key: &str) {
+        match self {
+            EmoteMode::Term(s) => s.want(key),
+            EmoteMode::Fb(f) => f.request(key),
+            EmoteMode::Text => {}
+        }
     }
 
     /// a layout needs this picture and no one asked for it: it is asked for at the next pump.
@@ -240,6 +264,9 @@ pub(crate) struct Look<'a> {
     /// the dim row under the line that names its first link (`↳ title — host`), once heatsync's resolver
     /// answered (`link_previews`).
     pub(crate) preview: Option<&'a str>,
+    /// a youtube link of the line draws the video's still under it (`link_previews`, and the frame's
+    /// pictures have room for one: see `picbudget`).
+    pub(crate) still: bool,
     /// the sender's heatsync heat, once asked for (0 = none held, or not a twitch row): it draws the heat bar.
     pub(crate) heat: u64,
     /// the sender's heatsync name paint / picked color, once resolved.
@@ -1239,6 +1266,8 @@ fn layout_rows(
         );
     }
     let (was_big, missed) = (b.big, b.big_miss);
+    // a video's still sits under the line's text, as far in as its continuation rows
+    let (still_at, still_w) = (b.indent.min(b.maxw), b.maxw);
     let mut rows = match &m.gone {
         Some(g) => {
             b.word(&format!("[{g}]"), palette::GONE_TAG);
@@ -1298,6 +1327,10 @@ fn layout_rows(
             places: Vec::new(),
             h: 1,
         });
+    }
+    // the still of the video the line links, last of all: rows only when it can be drawn (see still.rs)
+    if let (true, None) = (look.still, &m.gone) {
+        rows.extend(crate::still::row(&m.text, mode, still_w, still_at));
     }
     // a big line the pane cannot hold (too narrow for an emote, too short for
     // the rows) draws at the normal size instead
@@ -2951,6 +2984,7 @@ mod big_tests {
         seconds: false,
         heat: 0,
         preview: None,
+        still: false,
         user: None,
         big_rows: 40,
         badges: None,

@@ -12,6 +12,7 @@ use super::render::{
     aspect_for, is_run_key, split_big, Built, Done, Fetched, FrameProto, Job, BADGE_H, MAX_FRAMES,
     MIN_DELAY_MS,
 };
+use super::stillkey::split_still;
 use super::wrap::{fix_tmux_passthrough, peel_iterm2_clear, unwrap_tmux_passthrough, SixelWrap};
 use crate::http;
 use heatsync_core::emote::Layer;
@@ -113,6 +114,10 @@ pub(super) fn builder(
         let (_, rows) = split_big(&key);
         let built = if is_run_key(&key) {
             layers.and_then(|l| compose_run(picker, l, flatten, wrap))
+        } else if let Some((_, cols, rows)) = split_still(&key) {
+            layers
+                .and_then(composite_fetched)
+                .and_then(|frames| still(picker, frames, (cols, rows), flatten, wrap))
         } else {
             layers
                 .and_then(composite_fetched)
@@ -267,6 +272,25 @@ fn compose_run(
         cut,
         wrap,
     )
+}
+
+/// a video's still (see `stillkey`): its picture fitted into exactly the `cols` x `rows` cells the layout
+/// reserved before it was fetched, the play mark on it. one frame.
+fn still(
+    picker: &Picker,
+    frames: Vec<(RgbaImage, u32)>,
+    (cols, rows): (u16, u16),
+    cut: bool,
+    wrap: SixelWrap,
+) -> Option<Built> {
+    let (cw, ch) = picker.font_size();
+    let (tw, th) = (
+        u32::from(cols) * u32::from(cw.max(1)),
+        u32::from(rows) * u32::from(ch.max(1)),
+    );
+    let first = frames.into_iter().next()?.0;
+    let canvas = super::stillpic::canvas(&first, tw, th, cut);
+    encode_cells(picker, vec![(canvas, MIN_DELAY_MS)], rows, cols, cut, wrap)
 }
 
 /// `badges` each fitted and centred in a `slot` (w, h) pixel block, the blocks in a row.

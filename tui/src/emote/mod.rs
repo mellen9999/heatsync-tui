@@ -42,6 +42,8 @@ pub mod kittycells;
 mod pixels;
 pub mod render;
 pub mod retry;
+pub(crate) mod stillkey;
+mod stillpic;
 pub mod switch;
 pub mod tmuxpass;
 mod wrap;

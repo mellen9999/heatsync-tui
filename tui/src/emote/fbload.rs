@@ -9,6 +9,7 @@ use super::render::{
     aspect_for, composite_frames, fit_center, flatten_onto, frame_in, split_big, split_under,
     subsample, width_cells_in, MAX_FRAMES, MIN_DELAY_MS,
 };
+use super::stillkey::split_still;
 
 pub struct FbFrame {
     pub packed: Arc<PackedFrame>, // at the emote's cell footprint in pixels
@@ -51,6 +52,9 @@ pub fn loader(cw: u16, ch: u16, fmt: Format, jobs: Receiver<Job>, done: Sender<D
 }
 
 fn build(cw: u16, ch: u16, fmt: &Format, key: &str) -> Option<Anim> {
+    if let Some((url, cols, rows)) = split_still(key) {
+        return build_still(cw, ch, fmt, url, (cols, rows));
+    }
     // a big emote's key says so: the same stack, drawn BIG_H rows tall
     // on a stripe or a fill the picture is flattened onto the pixel its key names, as the console shows it
     let under = split_under(key).1;
@@ -91,6 +95,32 @@ fn build(cw: u16, ch: u16, fmt: &Format, key: &str) -> Option<Anim> {
             total_ms,
         })
     }
+}
+
+/// a video's still: its picture fitted into the block of cells the layout reserved, the play mark on it.
+fn build_still(
+    cw: u16,
+    ch: u16,
+    fmt: &Format,
+    url: &str,
+    (cols, rows): (u16, u16),
+) -> Option<Anim> {
+    let (tw, th) = (
+        u32::from(cols) * u32::from(cw.max(1)),
+        u32::from(rows) * u32::from(ch.max(1)),
+    );
+    let first = composite_frames(url, th)?.into_iter().next()?.0;
+    let mut canvas = super::stillpic::canvas(&first, tw, th, false);
+    // the console has no see-through: a sliver of letterbox is black
+    flatten_onto(&mut canvas, [0, 0, 0]);
+    Some(Anim {
+        frames: vec![FbFrame {
+            packed: Arc::new(pack_image(fmt, &canvas)),
+            delay_ms: MIN_DELAY_MS,
+        }],
+        w_cells: cols,
+        total_ms: u64::from(MIN_DELAY_MS),
+    })
 }
 
 /// the frame showing at `now_ms` and how many ms until it flips.

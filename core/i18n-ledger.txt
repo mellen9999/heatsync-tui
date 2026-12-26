@@ -1165,7 +1165,7 @@ settings.d_inline_mop	63e07266	636da8ed
 settings.d_inline_op	ee5df771	f8cdb45a
 settings.d_inline_re	606b0ef9	e59146f4
 settings.d_lang	6fcfae81	03b48b3c
-settings.d_link_previews	56b7e372	f34e8063
+settings.d_link_previews	487c5ebe	a24e9b24
 settings.d_live_alert	a1aea3e3	0aadd6ba
 settings.d_live_sort	d447463e	2a7bb4fb
 settings.d_mention_bell	b416d789	a98b9597

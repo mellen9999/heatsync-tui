@@ -4,6 +4,11 @@
 //! the rest. a line's badges are ONE picture (the whole run side by side), its emotes one each. a line that cannot have every picture keeps its emotes and wears its badges as letters
 //! (they hold the same slot, nothing moves); one that cannot have even those shows its emotes as words,
 //! and so does every older line.
+//!
+//! a video's still (still.rs) is one picture too, and the last in line: it never takes a slot an emote or a
+//! badge could have had, on any line of the frame. the frame is laid out once without stills; what that
+//! leaves over is all the stills may have ([`Stills`]), the newest line's first. a line that is not given
+//! one shows just its link, no rows, nothing moves.
 
 /// pictures one frame may hold inside tmux 3.8 (and any tmux that has no way to say otherwise), the composer
 /// preview and the `:` list first, then the chat: under tmux's 20, with room for a picture in another pane.
@@ -54,6 +59,7 @@ pub(crate) enum Pics {
 }
 
 /// what is left of a pane's pictures as its lines are laid out, newest first. `None` = no cap.
+#[derive(Clone)]
 pub(crate) struct Budget(Option<usize>);
 
 impl Budget {
@@ -64,6 +70,11 @@ impl Budget {
     /// may the next line be laid out with pictures at all.
     pub(crate) fn open(&self) -> bool {
         self.0 != Some(0)
+    }
+
+    /// the pictures left, `None` = no cap.
+    pub(crate) fn left(&self) -> Option<usize> {
+        self.0
     }
 
     /// would `n` pictures fit? nothing is taken and nothing closes.
@@ -99,9 +110,51 @@ impl Budget {
     }
 }
 
+/// the pictures a frame has for video stills, apart from the chat's own: what the frame has left over.
+/// a still is granted while there is one to give, newest line first; one turned away is counted, so the
+/// caller knows whether a second, wider look at the frame is worth its time.
+pub(crate) struct Stills {
+    room: Budget,
+    turned: usize,
+}
+
+impl Stills {
+    /// any number of stills (no cap on the frame's pictures).
+    pub(crate) fn unlimited() -> Self {
+        Stills::of(None)
+    }
+
+    /// none yet: the first look at a capped frame, which only counts the stills it turns away.
+    pub(crate) fn none() -> Self {
+        Stills::of(Some(0))
+    }
+
+    /// `left` pictures (`None` = no cap).
+    pub(crate) fn of(left: Option<usize>) -> Self {
+        Stills {
+            room: Budget::new(left),
+            turned: 0,
+        }
+    }
+
+    /// one more still for the frame: true when there was room (and it is taken).
+    pub(crate) fn grant(&mut self) -> bool {
+        let given = self.room.claim(1);
+        if !given {
+            self.turned += 1;
+        }
+        given
+    }
+
+    /// stills that were wanted and not given.
+    pub(crate) fn turned_away(&self) -> usize {
+        self.turned
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{cap_for, parse_limit, Budget, MOST, TMUX};
+    use super::{cap_for, parse_limit, Budget, Stills, MOST, TMUX};
 
     #[test]
     fn the_cap_follows_the_tmux_limit_with_a_margin() {
@@ -177,5 +230,38 @@ mod tests {
         assert!(b.open() && b.claim(3), "and took nothing");
         assert!(b.take(2) && !b.open(), "the chat gets what is left");
         assert!(Budget::new(None).claim(1000));
+    }
+
+    #[test]
+    fn a_still_gets_only_what_the_chat_left_and_the_newest_asks_first() {
+        let mut chat = Budget::new(Some(16));
+        assert!(chat.take(11), "the chat's emotes and badges");
+        let mut s = Stills::of(chat.left());
+        assert_eq!(chat.left(), Some(5));
+        assert!((0..5).all(|_| s.grant()), "five to spare, five stills");
+        assert!(
+            !s.grant() && !s.grant(),
+            "the sixth and seventh are turned away"
+        );
+        assert_eq!(s.turned_away(), 2);
+    }
+
+    #[test]
+    fn a_full_chat_leaves_no_still_and_an_uncapped_frame_all_of_them() {
+        let mut chat = Budget::new(Some(16));
+        assert!(chat.take(16));
+        let mut s = Stills::of(chat.left());
+        assert!(
+            !s.grant(),
+            "not one picture of an emote or a badge is given up for a still"
+        );
+        assert_eq!(s.turned_away(), 1);
+        let mut none = Stills::none();
+        assert!(
+            !none.grant() && none.turned_away() == 1,
+            "the first look only counts"
+        );
+        let mut all = Stills::unlimited();
+        assert!((0..1000).all(|_| all.grant()) && all.turned_away() == 0);
     }
 }

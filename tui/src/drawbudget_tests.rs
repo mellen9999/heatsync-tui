@@ -415,3 +415,173 @@ fn a_run_is_asked_for_whole_and_each_badge_only_after_it_failed() {
     store.pump();
     assert!(store.test_asked(&whole));
 }
+
+// ---- a video's still: the last picture of the frame, never at an emote's or a badge's cost ----
+
+/// the picture a youtube link of this id is asked for and drawn by, in the 28x8 block a 40-column pane gets.
+fn still(id: &str) -> String {
+    crate::emote::stillkey::still_key(&crate::still::fetch_url(id).unwrap(), 28, 8)
+}
+
+const VIDEO_A: &str = "https://youtu.be/aaaaaaaaaaa";
+const VIDEO_B: &str = "https://youtu.be/bbbbbbbbbbb";
+
+/// the first tab: `emotes` lines of one emote each, then one line per link, the last link the newest.
+fn says(emotes: usize, links: &[&str]) -> App {
+    let mut a = crate::special::tests::app();
+    a.focus = 0;
+    a.emotes[0] = EmoteSet::from_list([kappa()]).into();
+    a.previews.on = true;
+    a.channels[0].messages.clear();
+    let lines = (0..emotes)
+        .map(|i| format!("Kappa {i}"))
+        .chain(links.iter().map(|l| l.to_string()));
+    for text in lines {
+        let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", &text, 1);
+        m.extra.send = None;
+        a.channels[0].record(m, 1);
+    }
+    a
+}
+
+/// a store whose stills of these videos are built.
+fn store_with_stills(tmux: bool, videos: &[&str]) -> EmoteStore {
+    let mut s = EmoteStore::test_store(8, 16);
+    s = if tmux {
+        s.test_in_tmux()
+    } else {
+        s.test_flattening()
+    };
+    s.test_ready_sixel("u/Kappa", &[60]);
+    for v in videos {
+        s.test_ready_sixel(&still(&v[v.len() - 11..]), &[60]);
+    }
+    s.begin_frame();
+    s
+}
+
+/// (rows holding a picture's cells, the row each link's text is on) of the chat drawn 40 wide, 60 tall.
+fn picture_rows(a: &App, s: &EmoteStore) -> (usize, Vec<usize>) {
+    let rows = chat(a, EmoteMode::Term(s), 60);
+    let pics = rows.iter().filter(|r| r.contains('\u{a0}')).count();
+    let at = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.contains("youtu.be"))
+        .map(|(i, _)| i)
+        .collect();
+    (pics, at)
+}
+
+/// the 16 pictures tmux keeps are all emotes: a still has no slot, the link stays a link, and the newest
+/// line, which is the one a still would have been given first, takes no rows and no emote loses its picture.
+#[test]
+fn a_frame_full_of_emotes_gives_a_still_no_slot_and_no_rows() {
+    let store = store_with_stills(true, &[VIDEO_A]);
+    let a = says(TMUX, &[VIDEO_A]);
+    let (pics, links) = picture_rows(&a, &store);
+    assert_eq!(
+        pics,
+        TMUX * 2,
+        "every emote line keeps its picture (two rows each)"
+    );
+    assert_eq!(
+        links,
+        vec![59],
+        "the link is the last row: no rows held under it"
+    );
+}
+
+/// with room to spare the newest line gets its still, and the emotes keep every picture they had.
+#[test]
+fn a_still_takes_what_the_emotes_left() {
+    let store = store_with_stills(true, &[VIDEO_A]);
+    let a = says(10, &[VIDEO_A]);
+    let (pics, links) = picture_rows(&a, &store);
+    assert_eq!(
+        pics,
+        10 * 2 + 8,
+        "ten emote lines and the still's eight rows"
+    );
+    assert_eq!(links, vec![51], "the link, then the picture's eight rows");
+}
+
+/// five to spare, two stills asked, one given to each; with one to spare only the newest line's.
+#[test]
+fn the_newest_line_is_given_the_spare_first() {
+    let store = store_with_stills(true, &[VIDEO_A, VIDEO_B]);
+    let (pics, links) = picture_rows(&says(15, &[VIDEO_A, VIDEO_B]), &store);
+    assert_eq!(pics, 15 * 2 + 8, "one still, not two");
+    assert_eq!(
+        links,
+        vec![50, 51],
+        "the older link has no rows, the newer has its picture below it"
+    );
+    let (pics, links) = picture_rows(&says(10, &[VIDEO_A, VIDEO_B]), &store);
+    assert_eq!(pics, 10 * 2 + 2 * 8, "room for both");
+    assert_eq!(links, vec![42, 51]);
+}
+
+/// where tmux keeps no count (kitty, iterm, plain sixel, the console) every still that can be drawn is.
+#[test]
+fn without_a_cap_every_video_has_its_still() {
+    let store = store_with_stills(false, &[VIDEO_A, VIDEO_B]);
+    let (pics, links) = picture_rows(&says(TMUX, &[VIDEO_A, VIDEO_B]), &store);
+    assert_eq!(pics, TMUX * 2 + 2 * 8);
+    assert_eq!(links.len(), 2);
+}
+
+/// the switch (`link_previews`) off, or a text terminal: just the link.
+#[test]
+fn no_rows_with_the_switch_off_or_in_a_text_terminal() {
+    let store = store_with_stills(false, &[VIDEO_A]);
+    let mut a = says(0, &[VIDEO_A]);
+    a.previews.on = false;
+    let (pics, links) = picture_rows(&a, &store);
+    assert_eq!(
+        (pics, links),
+        (0, vec![59]),
+        "off: nothing is asked, nothing held"
+    );
+    a.previews.on = true;
+    a.alerts.streamer = true;
+    assert_eq!(
+        picture_rows(&a, &store).1,
+        vec![59],
+        "streamer mode holds it back"
+    );
+    a.alerts.streamer = false;
+    let rows = chat(&a, EmoteMode::Text, 60);
+    assert_eq!(
+        rows.iter().position(|r| r.contains("youtu.be")),
+        Some(59),
+        "text tier: the link alone"
+    );
+}
+
+/// a picture still on its way holds its rows empty; one that failed holds none. the line below never moves
+/// when it lands.
+#[test]
+fn rows_are_held_while_it_loads_and_given_back_when_it_failed() {
+    let mut store = store_with_stills(false, &[]);
+    let a = says(0, &[VIDEO_A]);
+    let (pics, links) = picture_rows(&a, &store);
+    assert_eq!(
+        (pics, links),
+        (0, vec![51]),
+        "eight empty rows under the link"
+    );
+    store.test_fail(&still("aaaaaaaaaaa"));
+    assert_eq!(
+        picture_rows(&a, &store).1,
+        vec![59],
+        "failed: the rows are gone"
+    );
+    store.test_ready_sixel(&still("aaaaaaaaaaa"), &[60]);
+    store.begin_frame();
+    assert_eq!(
+        picture_rows(&a, &store).1,
+        vec![51],
+        "and landed where they were held"
+    );
+}

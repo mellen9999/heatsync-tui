@@ -4,7 +4,7 @@ use crate::config::TabPos;
 use crate::emote::render::{is_badge_key, PicKind, EMOTE_H};
 use crate::layout::{fit, layout_message, EmoteMode, Look, Place, RowPlan};
 use crate::palette;
-use crate::picbudget::{Budget, Pics};
+use crate::picbudget::{Budget, Pics, Stills};
 use crate::slots::slot_of;
 use heatsync_core::edit;
 use heatsync_core::emote::EmoteSet;
@@ -57,23 +57,40 @@ pub(crate) fn budget(mode: EmoteMode) -> Budget {
 }
 
 /// a line's rows with every picture when the budget has room for them all; else with its emotes and its
-/// badges as letters when it has room for those; else as words.
-fn pictured(budget: &mut Budget, lay: impl Fn(Pics) -> Vec<RowPlan>) -> Vec<RowPlan> {
+/// badges as letters when it has room for those; else as words. `lay` lays the line out at a size of
+/// pictures, with its video's still (the second argument) or without; `video` = the line links one.
+/// the still comes last: only a line that has all its emotes and badges can have it, and only from the
+/// pictures the frame has to spare (`stills`), so it never takes a slot from any of them.
+fn pictured(
+    budget: &mut Budget,
+    stills: &mut Stills,
+    video: bool,
+    lay: impl Fn(Pics, bool) -> Vec<RowPlan>,
+) -> Vec<RowPlan> {
     let count = |rows: &[RowPlan]| rows.iter().map(|r| r.places.len()).sum::<usize>();
     if !budget.open() {
-        return lay(Pics::Words);
+        return lay(Pics::Words, false);
     }
-    let rows = lay(Pics::Full);
+    let rows = lay(Pics::Full, false);
     let n = count(&rows);
     if budget.fits(n) {
         budget.take(n);
+        if video {
+            // the rows it would take say whether it can be drawn at all (a picture tier, a pane wide
+            // enough, one that did not fail): no rows, nothing to give
+            let with = lay(Pics::Full, true);
+            let tall = |r: &[RowPlan]| r.iter().map(|r| usize::from(r.h)).sum::<usize>();
+            if tall(&with) > tall(&rows) && stills.grant() {
+                return with;
+            }
+        }
         return rows;
     }
-    let held = lay(Pics::Letters);
+    let held = lay(Pics::Letters, false);
     if budget.take(count(&held)) {
         held
     } else {
-        lay(Pics::Words)
+        lay(Pics::Words, false)
     }
 }
 
@@ -443,7 +460,7 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
 /// occupy EMOTE_H rows (text on the bottom row, emote painted across the block),
 /// so emotes render big without colliding with neighbouring lines. bottom-anchored.
 /// `budget`: the pictures the frame has left for it.
-fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut budget: Budget) {
+fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budget: Budget) {
     let ch = &app.channels[app.focus];
     let set = &app.emotes[app.focus];
     let pin = ch.visible_pin();
@@ -489,11 +506,6 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     // rows + emote rows). the view ends at the live tail, the message cursor or
     // the scrollback position. layout stops the moment the pane is full: nothing
     // outside the viewport is ever laid out or drawn.
-    let mut plan: Vec<Vec<RowPlan>> = Vec::new();
-    // who each planned message is from, for the clicks (only kept while the mouse is on)
-    let mut whos: Vec<Option<(Platform, String, String)>> = Vec::new();
-    let mut partial = false;
-    let mut used = 0usize;
     // live: the newest line sits at the bottom. with the message cursor up, the
     // cursor's line does — only the lines from there up are ever laid out.
     app.view_h.set(body.height);
@@ -545,95 +557,97 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
     };
     // one message as its rows; `cursor` = the message cursor sits on it, `pics` = which of its pictures
     // it may have (inside tmux the pictures are counted, see picbudget.rs)
-    let rows_of = |m: &heatsync_core::Message, cursor: bool, pics: Pics| -> Vec<RowPlan> {
-        // a muted sender's line keeps its name and time; the words and pictures go
-        let stripped;
-        let m = if heatsync_core::filter::muted(m) {
-            stripped = heatsync_core::Message {
-                text: String::new(),
-                emotes: None,
-                reply_to: None,
-                ..m.clone()
-            };
-            &stripped
-        } else {
-            m
-        };
-        // streamer mode: a whisper or dm keeps who and when, the words are held back
-        let held;
-        let m = if app.alerts.streamer && crate::quiet::private(m) {
-            held = crate::quiet::held(m);
-            &held
-        } else {
-            m
-        };
-        // a stream row names the streamer: colour + paint resolved here, every
-        // frame, so a source that lands later restyles it.
-        let user = if crate::streamrow::is_row(m) {
-            Some(std::borrow::Cow::Owned(crate::streamrow::look(
-                m,
-                &app.paints,
-                &app.special.follow,
-                &app.seen,
-            )))
-        } else {
-            app.paints
-                .look_for(m.uid.as_deref(), &m.user, m.color.is_some())
-        };
-        let preview = app
-            .previews
-            .active(app.alerts.streamer)
-            .then(|| app.previews.row_for(&m.text))
-            .flatten();
-        // a chatter whose paint is hidden here draws with a plain name (their picked colour stays)
-        let hide = crate::paintoff::is_hidden(app, m.uid.as_deref());
-        let user = crate::paintoff::unpainted(user, hide, !app.show.seventv);
-        let mut rows = layout_message(
-            m,
-            crate::inline::row_set(set, &app.globals, m),
-            if pics == Pics::Words {
-                EmoteMode::Text
+    let rows_of =
+        |m: &heatsync_core::Message, cursor: bool, pics: Pics, still: bool| -> Vec<RowPlan> {
+            // a muted sender's line keeps its name and time; the words and pictures go
+            let stripped;
+            let m = if heatsync_core::filter::muted(m) {
+                stripped = heatsync_core::Message {
+                    text: String::new(),
+                    emotes: None,
+                    reply_to: None,
+                    ..m.clone()
+                };
+                &stripped
             } else {
-                mode
-            },
-            body.width,
-            &Look {
-                marks: app.marks,
-                me: &app.me,
-                tag_platform: ch.merged(),
-                leg: Some(&leg_no),
-                stamps: app.stamps || ch.kind == TabKind::ModLog,
-                twelve: app.twelve,
-                seconds: app.stamp_seconds,
-                preview: preview.as_deref(),
-                heat: if app.marks.bar && m.platform == heatsync_core::Platform::Twitch {
-                    app.heat.score(&m.user)
+                m
+            };
+            // streamer mode: a whisper or dm keeps who and when, the words are held back
+            let held;
+            let m = if app.alerts.streamer && crate::quiet::private(m) {
+                held = crate::quiet::held(m);
+                &held
+            } else {
+                m
+            };
+            // a stream row names the streamer: colour + paint resolved here, every
+            // frame, so a source that lands later restyles it.
+            let user = if crate::streamrow::is_row(m) {
+                Some(std::borrow::Cow::Owned(crate::streamrow::look(
+                    m,
+                    &app.paints,
+                    &app.special.follow,
+                    &app.seen,
+                )))
+            } else {
+                app.paints
+                    .look_for(m.uid.as_deref(), &m.user, m.color.is_some())
+            };
+            let preview = app
+                .previews
+                .active(app.alerts.streamer)
+                .then(|| app.previews.row_for(&m.text))
+                .flatten();
+            // a chatter whose paint is hidden here draws with a plain name (their picked colour stays)
+            let hide = crate::paintoff::is_hidden(app, m.uid.as_deref());
+            let user = crate::paintoff::unpainted(user, hide, !app.show.seventv);
+            let mut rows = layout_message(
+                m,
+                crate::inline::row_set(set, &app.globals, m),
+                if pics == Pics::Words {
+                    EmoteMode::Text
                 } else {
-                    0
+                    mode
                 },
-                user: user.as_deref(),
-                big_rows: if app.big_lines { body.height } else { 0 },
-                zebra: app.zebra,
-                under: Default::default(),
-                badges: app.badges.on().then_some(crate::badgepics::BadgeView {
-                    pics: &app.badges,
-                    ch,
-                    held: pics == Pics::Letters,
-                }),
-                tagged: Some(&tagged),
-                emoji_small: app.emoji_small,
-            },
-        );
-        if let Some(f) = find {
-            for r in rows.iter_mut() {
-                r.line.spans = f.light(std::mem::take(&mut r.line.spans));
+                body.width,
+                &Look {
+                    marks: app.marks,
+                    me: &app.me,
+                    tag_platform: ch.merged(),
+                    leg: Some(&leg_no),
+                    stamps: app.stamps || ch.kind == TabKind::ModLog,
+                    twelve: app.twelve,
+                    seconds: app.stamp_seconds,
+                    preview: preview.as_deref(),
+                    still,
+                    heat: if app.marks.bar && m.platform == heatsync_core::Platform::Twitch {
+                        app.heat.score(&m.user)
+                    } else {
+                        0
+                    },
+                    user: user.as_deref(),
+                    big_rows: if app.big_lines { body.height } else { 0 },
+                    zebra: app.zebra,
+                    under: Default::default(),
+                    badges: app.badges.on().then_some(crate::badgepics::BadgeView {
+                        pics: &app.badges,
+                        ch,
+                        held: pics == Pics::Letters,
+                    }),
+                    tagged: Some(&tagged),
+                    emoji_small: app.emoji_small,
+                },
+            );
+            if let Some(f) = find {
+                for r in rows.iter_mut() {
+                    r.line.spans = f.light(std::mem::take(&mut r.line.spans));
+                }
             }
-        }
-        if cursor {
-            crate::plate::lay(&mut rows);
-        }
-        rows
-    };
+            if cursor {
+                crate::plate::lay(&mut rows);
+            }
+            rows
+        };
     // who a line is from, for the clicks; a muted line's words are gone, so are its links
     let who_of = |m: &heatsync_core::Message| {
         owner(app, m).map(|(p, u, t)| {
@@ -651,87 +665,117 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, mut b
         .then_some(ch.read)
         .flatten()
         .and_then(|a| scroll::index_of(ch.seq, ch.messages.len(), a));
-    let mut rule_open = read_at.is_some();
-    // the newest line planned so far and the one planned last, by their place in the tab
-    let mut newest: Option<usize> = None;
-    let mut last: Option<usize> = None;
-    let mut full = false;
-    for (i, m) in ch
-        .messages
-        .range(..end)
-        .enumerate()
-        .rev()
-        .filter(|(_, m)| shown(m))
-    {
-        // the first line at or before the mark: the rule goes under it when the line planned before
-        // it is newer than the mark
-        if rule_open && read_at.is_some_and(|r| i <= r && last.is_some_and(|n| n > r)) {
-            rule_open = false;
-            if used >= cap {
-                full = true;
-                break;
-            }
-            plan.push(vec![crate::pager::read_rule(body.width)]);
-            whos.push(None);
-            used += 1;
-        }
-        newest.get_or_insert(i);
-        last = Some(i);
-        let picked = range.is_some_and(|(lo, hi)| (lo..=hi).contains(&i));
-        let rows = pictured(&mut budget, |pics| {
-            rows_of(m, cursor_on && (plan.is_empty() || picked), pics)
-        });
-        let h: usize = rows.iter().map(|r| r.h as usize).sum();
-        if used + h > cap {
-            // the message that crosses the top edge keeps its tail: the whole rows that fit, never a cut
-            // picture row. it is not a whole message, so a page step never counts it, and it has no name
-            // or links to click (its head is not on screen).
-            let rows = tail(rows, cap - used);
-            if !rows.is_empty() {
-                used += rows.iter().map(|r| r.h as usize).sum::<usize>();
-                whos.push(None);
-                plan.push(rows);
-                partial = true;
-            }
-            full = true;
-            break;
-        }
-        used += h;
-        whos.push(who_of(m));
-        plan.push(rows);
-    }
-    plan.reverse();
-    whos.reverse();
-    // the cursor, a search hit or a thread near the oldest line: the lines above did not fill the
-    // pane, so the ones under it show too. a pane is never left half empty while lines exist.
-    if !full {
+    // does the line link a video whose still it may show (`link_previews` is on, and not in streamer mode)
+    let stills_on = app.previews.active(app.alerts.streamer) && mode.cell_px().is_some();
+    let video = |m: &heatsync_core::Message| stills_on && crate::still::may_link_youtube(&m.text);
+    // the chat laid out newest-first into the pane, from the pictures `budget` has: one look at the frame
+    let lay_frame = |mut budget: Budget, stills: &mut Stills| {
+        let mut plan: Vec<Vec<RowPlan>> = Vec::new();
+        // who each planned message is from, for the clicks (only kept while the mouse is on)
+        let mut whos: Vec<Option<(Platform, String, String)>> = Vec::new();
+        let mut partial = false;
+        let mut used = 0usize;
+        let mut rule_open = read_at.is_some();
+        // the newest line planned so far and the one planned last, by their place in the tab
+        let mut newest: Option<usize> = None;
+        let mut last: Option<usize> = None;
+        let mut full = false;
         for (i, m) in ch
             .messages
-            .range(end..)
+            .range(..end)
             .enumerate()
-            .map(|(k, m)| (end + k, m))
+            .rev()
             .filter(|(_, m)| shown(m))
         {
-            let rows = pictured(&mut budget, |pics| rows_of(m, false, pics));
-            let h: usize = rows.iter().map(|r| r.h as usize).sum();
-            // the mark is on the line above this one (the cursor's own, or one under it): the rule goes between
-            let rule =
-                rule_open && read_at.is_some_and(|r| i > r && newest.is_some_and(|n| n <= r));
-            if used + h + usize::from(rule) > cap {
-                break;
-            }
-            if rule {
+            // the first line at or before the mark: the rule goes under it when the line planned before
+            // it is newer than the mark
+            if rule_open && read_at.is_some_and(|r| i <= r && last.is_some_and(|n| n > r)) {
                 rule_open = false;
+                if used >= cap {
+                    full = true;
+                    break;
+                }
                 plan.push(vec![crate::pager::read_rule(body.width)]);
                 whos.push(None);
                 used += 1;
             }
+            newest.get_or_insert(i);
+            last = Some(i);
+            let picked = range.is_some_and(|(lo, hi)| (lo..=hi).contains(&i));
+            let rows = pictured(&mut budget, stills, video(m), |pics, still| {
+                rows_of(m, cursor_on && (plan.is_empty() || picked), pics, still)
+            });
+            let h: usize = rows.iter().map(|r| r.h as usize).sum();
+            if used + h > cap {
+                // the message that crosses the top edge keeps its tail: the whole rows that fit, never a cut
+                // picture row. it is not a whole message, so a page step never counts it, and it has no name
+                // or links to click (its head is not on screen).
+                let rows = tail(rows, cap - used);
+                if !rows.is_empty() {
+                    used += rows.iter().map(|r| r.h as usize).sum::<usize>();
+                    whos.push(None);
+                    plan.push(rows);
+                    partial = true;
+                }
+                full = true;
+                break;
+            }
             used += h;
-            newest = Some(i);
             whos.push(who_of(m));
             plan.push(rows);
         }
+        plan.reverse();
+        whos.reverse();
+        // the cursor, a search hit or a thread near the oldest line: the lines above did not fill the
+        // pane, so the ones under it show too. a pane is never left half empty while lines exist.
+        if !full {
+            for (i, m) in ch
+                .messages
+                .range(end..)
+                .enumerate()
+                .map(|(k, m)| (end + k, m))
+                .filter(|(_, m)| shown(m))
+            {
+                let rows = pictured(&mut budget, stills, video(m), |pics, still| {
+                    rows_of(m, false, pics, still)
+                });
+                let h: usize = rows.iter().map(|r| r.h as usize).sum();
+                // the mark is on the line above this one (the cursor's own, or one under it): the rule goes between
+                let rule =
+                    rule_open && read_at.is_some_and(|r| i > r && newest.is_some_and(|n| n <= r));
+                if used + h + usize::from(rule) > cap {
+                    break;
+                }
+                if rule {
+                    rule_open = false;
+                    plan.push(vec![crate::pager::read_rule(body.width)]);
+                    whos.push(None);
+                    used += 1;
+                }
+                used += h;
+                newest = Some(i);
+                whos.push(who_of(m));
+                plan.push(rows);
+            }
+        }
+        (plan, whos, used, partial, budget)
+    };
+    // a video's still takes a picture that no emote or badge may lose: where the frame's pictures are
+    // counted (tmux's own sixel) the chat is laid out once with no stills to see what it leaves, and
+    // again with that for them. every other tier has no cap: one look, every still that can be drawn.
+    let capped = budget.left().is_some();
+    let mut stills = if stills_on && !capped {
+        Stills::unlimited()
+    } else {
+        Stills::none()
+    };
+    let mut laid = lay_frame(budget.clone(), &mut stills);
+    if stills_on && capped && stills.turned_away() > 0 {
+        if let Some(spare) = laid.4.left().filter(|&n| n > 0) {
+            laid = lay_frame(budget, &mut Stills::of(Some(spare)));
+        }
     }
+    let (plan, whos, used, partial, _) = laid;
     // whole messages only: a page step must never skip the hidden head of the partial one
     app.page_fit.set((plan.len() - usize::from(partial)).max(1));
 

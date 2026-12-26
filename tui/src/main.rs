@@ -201,6 +201,7 @@ mod show;
 mod slots;
 mod social;
 mod special;
+mod still;
 mod streamrow;
 mod stv;
 mod sublink;

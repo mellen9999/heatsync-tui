@@ -115,6 +115,7 @@ pub mod vectors {
     pub const SETTINGS_SYNC: &str = include_str!("../tests/settings-sync.vectors.json");
 }
 pub mod ytname;
+pub mod ytstill;
 
 use std::collections::{HashSet, VecDeque};
 
