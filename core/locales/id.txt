@@ -1379,7 +1379,7 @@ group.not_member=kamu tidak ada di grup itu
 group.nobody=tidak ada nama itu di heatsync
 input.status_mod_yt_no_line=tidak ada barisnya di sini · youtube memoderasi seseorang lewat baris yang ia tulis · pakai kursor v pada barisnya
 copy.tmux_only=disalin hanya di dalam tmux · tempel dengan tombol tmux-mu, lalu ]
-keys.marks=tanda setelah nama · {first} = baris pertama mereka sejak kamu membuka aplikasi · {ping} = baris yang menyebut namamu
+keys.marks=tanda pada sebuah baris · {first} = baris pertama mereka sejak kamu membuka aplikasi · {ping} = baris yang menyebut namamu
 tmux.focus_hint=tmux tidak memberi tahu heatsync saat kamu meninggalkan jendela ini, jadi bel saat pergi diam saja · tambahkan `set -g focus-events on` ke ~/.tmux.conf
 tmux.palette_hint=tmux menahan warna persis konsol · tambahkan `set -g allow-passthrough on` ke ~/.tmux.conf (sampai itu, warna bawaan konsol yang tampil)
 keys.feed=tab feed berisi kiriman dari orang yang kamu ikuti, /feed hot dan /feed new menampilkan semua orang · ketik untuk memposting, tanpa login · /feed hot|new|following|mine|#tag mengganti tampilan

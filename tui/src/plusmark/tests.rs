@@ -82,7 +82,7 @@ fn a_text_terminal_shows_a_plus_after_the_name_in_the_colour_of_the_steps_globe(
         (999, Color::White, true),
     ] {
         let r = rows(&member(months), EmoteMode::Text, None);
-        assert_eq!(text(&r), "bob H: hi", "{months}");
+        assert_eq!(text(&r), "H bob: hi", "{months}");
         assert_eq!(
             plus_style(&r),
             Some((Some(ink), ultimate)),
@@ -94,7 +94,7 @@ fn a_text_terminal_shows_a_plus_after_the_name_in_the_colour_of_the_steps_globe(
         plus: Some(now()),
         ..Default::default()
     };
-    assert_eq!(text(&rows(&first, EmoteMode::Text, None)), "bob H: hi");
+    assert_eq!(text(&rows(&first, EmoteMode::Text, None)), "H bob: hi");
     // a date in the future is no invented tenure: the first step
     let ahead = UserLook {
         plus: Some(now() + 10 * MONTH_SECS),
@@ -130,7 +130,7 @@ fn a_plus_mark_replaces_a_picked_badge_and_a_picked_badge_stands_alone_without_o
         EmoteMode::Text,
         None,
     );
-    assert_eq!(text(&both), "bob H: hi", "one heatsync mark per name");
+    assert_eq!(text(&both), "H bob: hi", "one heatsync mark per name");
     let alone = rows(&picked(None), EmoteMode::Text, None);
     assert_eq!(text(&alone), "bob ▲: hi");
 }
@@ -171,7 +171,7 @@ fn a_picture_tier_holds_the_slot_with_the_plus_then_draws_the_art_without_moving
         Some(view(&pics, &ch, false)),
     );
     assert!(w[0].places.is_empty());
-    assert_eq!(text(&w), "bob H : hi", "the H holds the slot's first cell");
+    assert_eq!(text(&w), "H  bob: hi", "the H holds the slot's first cell");
     let mut built = EmoteStore::test_store(8, 16);
     built.test_ready(&key, 2, &[100]);
     let r = rows(
@@ -180,7 +180,7 @@ fn a_picture_tier_holds_the_slot_with_the_plus_then_draws_the_art_without_moving
         Some(view(&pics, &ch, false)),
     );
     assert_eq!(r[0].places.len(), 1);
-    assert_eq!((r[0].places[0].col, r[0].places[0].w), (4, 2));
+    assert_eq!((r[0].places[0].col, r[0].places[0].w), (0, 2));
     assert_eq!(r[0].places[0].key, key);
     assert_eq!(
         r[0].line.width(),
@@ -208,11 +208,11 @@ fn letters_and_a_busy_picture_budget_keep_the_one_cell_plus() {
     // badges=letters: no view, a plain H
     let letters = rows(&user, EmoteMode::Term(&built), None);
     assert!(letters[0].places.is_empty());
-    assert_eq!(text(&letters), "bob H: hi");
+    assert_eq!(text(&letters), "H bob: hi");
     // held (the budget has none left): the H in the picture's width
     let held = rows(&user, EmoteMode::Term(&built), Some(view(&pics, &ch, true)));
     assert!(held[0].places.is_empty());
-    assert_eq!(text(&held), "bob H : hi");
+    assert_eq!(text(&held), "H  bob: hi");
 }
 
 #[test]

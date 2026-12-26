@@ -26,6 +26,7 @@ fn ten() -> App {
             1,
         );
         m.extra.send = None;
+        m.extra.sent = None;
         a.channels[0].record(m, 1);
     }
     a.focus = 0;
@@ -166,6 +167,7 @@ fn c_copies_the_whole_thread_around_the_line_oldest_first_and_says_when_there_is
     ] {
         let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", user, text, 1);
         m.extra.send = None;
+        m.extra.sent = None;
         m.id = Some(id.into());
         m.extra.parent = parent.into();
         m.extra.root = parent.into();

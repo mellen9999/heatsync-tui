@@ -171,9 +171,16 @@ fn the_manage_list_lines_its_columns_up() {
 fn a_tab_with_no_source_is_just_its_name_in_manage() {
     let special = heatsync_core::Channel::special(heatsync_core::TabKind::Whispers, 8);
     assert_eq!(manage_name(&special), special.name);
-    assert!(!manage_name(&special).ends_with('·'));
     let a = app();
-    assert_eq!(manage_name(&a.channels[0]), "x_7·T");
+    // no platform letter, as the tab bar and the desktop app write a tab: its name alone
+    assert_eq!(manage_name(&a.channels[0]), "x_7");
+    // a merged tab reads `name+2` in the list as it does on the bar
+    let mut merged = heatsync_core::Channel::new("mix", Platform::Twitch, 5);
+    merged.extra = vec![
+        (Platform::Kick, "o".into()),
+        (Platform::Youtube, "@y".into()),
+    ];
+    assert_eq!(manage_name(&merged), "mix+2");
 }
 
 fn parked(cursor: u64) -> String {
@@ -265,7 +272,7 @@ fn a_tab_bar_longer_than_the_row_ends_in_a_mark_and_cuts_no_name() {
 }
 
 #[test]
-fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at() {
+fn a_tab_reads_as_its_bare_name_never_a_prefix_an_at_or_a_platform_letter() {
     const UC: &str = "UCexample-00000000000002";
     let mut a = app();
     a.channels.clear();
@@ -287,11 +294,11 @@ fn a_tab_reads_as_its_bare_name_with_the_platform_mark_never_a_prefix_or_an_at()
     }
     let r = bar(&a, 200);
     for want in [
-        " f_one1·T ",
-        " slug·K ",
-        " d_streamer_1·Y ",
-        &format!(" {UC}·Y "),
-        " mix·T+2 ",
+        " f_one1 ",
+        " slug ",
+        " d_streamer_1 ",
+        &format!(" {UC} "),
+        " mix+2 ",
     ] {
         assert!(r.contains(want), "{want:?} in {r:?}");
     }
@@ -360,11 +367,11 @@ fn a_merged_tabs_box_draws_a_chip_per_source_lit_where_the_line_goes() {
     assert!(b[(k, 0)]
         .modifier
         .contains(ratatui::style::Modifier::CROSSED_OUT));
-    // a tab with one source has no chips: its tag is the old `x_7·T`
+    // a tab with one source has no chips: its tag is the name alone
     let mut b = app();
     b.mode = InputMode::Insert;
     assert!(chips_lit(&b, 80).is_empty());
-    assert!(row(&b, 80).contains("x_7·T "), "{}", row(&b, 80));
+    assert!(row(&b, 80).contains(" x_7 "), "{}", row(&b, 80));
 }
 
 /// connected is the green dot and the channel count, no word: the word that stood there, "live", read as
@@ -890,15 +897,15 @@ fn the_key_row_names_v_where_there_is_a_line_to_pick() {
 }
 
 #[test]
-fn a_kick_tab_reads_k_in_the_tab_bar_never_kk() {
+fn a_kick_tab_is_its_name_alone_in_the_tab_bar_like_the_desktop_app() {
     let mut a = app();
     a.channels.clear();
     a.emotes.clear();
     a.channels.push(Channel::new("slug", Platform::Kick, 5));
     a.emotes.push(EmoteSet::new().into());
     let r = bar(&a, 80);
-    assert!(r.contains(" slug·K "), "{r:?}");
-    assert!(!r.contains("kk"), "{r:?}");
+    assert!(r.contains(" slug │"), "{r:?}");
+    assert!(!r.contains('·'), "no platform letter after a name: {r:?}");
 }
 
 fn signed_out_live() -> App {
@@ -982,4 +989,62 @@ fn the_key_row_names_p_watch_only_while_the_tab_is_live() {
     assert!(row(&a, 160).contains(&p), "{:?}", row(&a, 160));
     a.mode = InputMode::Insert;
     assert!(!row(&a, 160).contains(&p), "{:?}", row(&a, 160));
+}
+
+/// the cells of a one-row tab bar as (symbol, style).
+fn bar_cells(a: &App, w: u16) -> Vec<(String, ratatui::style::Style)> {
+    let mut t = Terminal::new(TestBackend::new(w, 1)).unwrap();
+    t.draw(|f| draw_tabs(f, f.area(), a)).unwrap();
+    let b = t.backend().buffer();
+    (0..w)
+        .map(|x| (b[(x, 0)].symbol().to_string(), b[(x, 0)].style()))
+        .collect()
+}
+
+#[test]
+fn every_tab_ends_in_a_white_line_and_a_tab_with_news_is_bold_like_the_desktop_app() {
+    use ratatui::style::{Color, Modifier};
+    let mut a = app();
+    a.channels.clear();
+    a.emotes.clear();
+    for n in ["quiet_one", "busy_one"] {
+        a.channels.push(Channel::new(n, Platform::Twitch, 5));
+        a.emotes.push(EmoteSet::new().into());
+    }
+    a.channels[1].deliver(crate::sendmark::stand_in(
+        Platform::Twitch,
+        "busy_one",
+        "bob",
+        "hi",
+        1,
+    ));
+    a.focus = 0;
+    let cells = bar_cells(&a, 60);
+    let seps: Vec<usize> = (0..cells.len()).filter(|&i| cells[i].0 == "│").collect();
+    assert_eq!(seps.len(), 2, "one line after each tab: {cells:?}");
+    assert!(seps.iter().all(|&i| cells[i].1.fg == Some(Color::White)));
+    // the tab in front is reversed and bold, the one with news bold in white, a read one plain
+    let at = |name: &str| {
+        let line: String = cells.iter().map(|c| c.0.as_str()).collect();
+        line.find(name)
+            .map(|i| cells[line[..i].chars().count()].1)
+            .unwrap()
+    };
+    let front = at("quiet_one");
+    assert!(front
+        .add_modifier
+        .contains(Modifier::REVERSED | Modifier::BOLD));
+    let news = at("busy_one");
+    assert!(news.add_modifier.contains(Modifier::BOLD) && news.fg == Some(Color::White));
+    a.focus = 1;
+    let read = {
+        let cells = bar_cells(&a, 60);
+        let line: String = cells.iter().map(|c| c.0.as_str()).collect();
+        cells[line.find("quiet_one").unwrap()].1
+    };
+    assert!(
+        !read.add_modifier.contains(Modifier::BOLD),
+        "a read tab is plain gray"
+    );
+    assert_eq!(read.fg, Some(crate::palette::READ));
 }

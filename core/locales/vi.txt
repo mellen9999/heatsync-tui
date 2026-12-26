@@ -1379,7 +1379,7 @@ group.not_member=bạn không ở trong nhóm đó
 group.nobody=không tên nào trong số đó có trên heatsync
 input.status_mod_yt_no_line=không có dòng nào của họ ở đây · youtube quản lý một người qua dòng họ đã gửi · dùng con trỏ v trên dòng của họ
 copy.tmux_only=chỉ sao chép trong tmux · dán bằng phím tmux của bạn, rồi ]
-keys.marks=dấu sau một cái tên · {first} = dòng đầu tiên của họ từ khi bạn mở ứng dụng · {ping} = dòng có nhắc tên bạn
+keys.marks=các dấu trên một dòng · {first} = dòng đầu tiên của họ từ khi bạn mở ứng dụng · {ping} = dòng có nhắc tên bạn
 tmux.focus_hint=tmux không báo cho heatsync khi bạn rời cửa sổ này, nên chuông khi vắng mặt im lặng · thêm `set -g focus-events on` vào ~/.tmux.conf
 tmux.palette_hint=tmux đang giữ lại màu chính xác của console · thêm `set -g allow-passthrough on` vào ~/.tmux.conf (đến lúc đó hiện màu gốc của console)
 keys.feed=tab feed là bài đăng của người bạn theo dõi, /feed hot và /feed new hiện của mọi người · gõ để đăng, không cần đăng nhập · /feed hot|new|following|mine|#tag đổi chế độ xem

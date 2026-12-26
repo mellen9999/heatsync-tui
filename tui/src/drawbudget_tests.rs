@@ -199,6 +199,7 @@ fn mods_say(n: usize, text: &str) -> App {
         let mut m =
             crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", &format!("{text} {i}"), 1);
         m.extra.send = None;
+        m.extra.sent = None;
         m.badges = vec![heatsync_core::Badge::from_name("moderator", 1).unwrap()];
         a.channels[0].record(m, 1);
     }
@@ -439,6 +440,7 @@ fn says(emotes: usize, links: &[&str]) -> App {
     for text in lines {
         let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "u", &text, 1);
         m.extra.send = None;
+        m.extra.sent = None;
         a.channels[0].record(m, 1);
     }
     a

@@ -168,7 +168,7 @@ beside a chatter's role badges, on a picture tier with `badges=pictures`: the su
 
 both lists come through heatsync.org, so chatterino and 7tv never see you. betterttv's badges are svg and frankerfacez has no list on heatsync, so neither shows.
 
-an active heatsync plus member wears heatsync's badge after their name from day one, with art for how long they have been subbed (seventeen steps, up to ten years): a picture on a picture tier, an `H` in the step's colour elsewhere. it replaces any heatsync badge they picked.
+an active heatsync plus member wears heatsync's badge among their badges, before their name, from day one, with art for how long they have been subbed (seventeen steps, to ten years): a picture on a picture tier, an `H` in the step's colour elsewhere. it replaces any heatsync badge they picked.
 
 their user card (`c`) says how long they have been subbed.
 
@@ -256,9 +256,13 @@ ctrl-z suspends to the shell and fg brings it back (not on windows); ctrl-l redr
 
 made for dark terminals: chat is light text on your terminal's own background. event rows (subs, raids, pings), badges and the heat bar get a fill of their own.
 
-## the marks after a name
+## the marks on a line
 
-a yellow `:` is their first line since you opened the app. a thick bar `▌` is a line that said your name. on the linux console every name ends in a plain white `:` (a line that said your name still has its red row). `?` in the app explains them too.
+a yellow cell at the left edge of a row is that chatter's first line since you opened the app. a thick bar `▌` after the name is a line that said your name. an orange `[H]` before the name is a line sent through heatsync.
+
+on the linux console every name ends in a plain white `:` and no edge is drawn (a line that said your name still has its red row). `?` in the app explains them too.
+
+names, `@names` inside a line and tabs with something new are bold, like the desktop app. every tab ends in a white `│`. the mentions and feed tabs are open on a fresh install, as in the desktop app; `x` on one closes it for good.
 
 ## login
 

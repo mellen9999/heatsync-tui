@@ -152,10 +152,11 @@ fn all_lines(width: u16) -> Vec<Line<'static>> {
     }
     all.push(Line::raw(""));
     let note_w = (width as usize).saturating_sub(2).max(8);
-    // the two marks after a name, drawn as chat draws them. the console draws neither (layout: a white
-    // ": " after every name there), so there is nothing to explain there
+    // the two marks of a line, drawn as chat draws them: a yellow cell at the row's left edge, a blue bar
+    // after the name. the console draws neither (layout: a white ": " after every name there), so there
+    // is nothing to explain there
     if !crate::zebra::console_now() {
-        let marks = trf("keys.marks", &[("first", "▏"), ("ping", "▌")]);
+        let marks = trf("keys.marks", &[("first", "█"), ("ping", "▌")]);
         for part in marks.split(" · ") {
             for piece in wrap(part, note_w) {
                 all.push(mark_line(&format!("  {piece}")));
@@ -192,19 +193,17 @@ pub(crate) fn max_scroll(width: u16, height: u16) -> usize {
     all_lines(width).len().saturating_sub(height as usize)
 }
 
-/// a legend line, dim, with each name mark in the colour chat draws it in. the first-line mark is a `:`
-/// whose yellow is the whole difference: the text carries `▏` as its stand-in, so a `:` in a translation
-/// stays dim.
+/// a legend line, dim, with each mark in the colour chat draws it in. the first-line mark is a yellow
+/// cell: the text carries `█` as its stand-in.
 fn mark_line(text: &str) -> Line<'static> {
     let mut spans = Vec::new();
     let mut run = String::new();
     for c in text.chars() {
         let style = match c {
-            '▏' => Some(palette::WARN),
+            '█' => Some(palette::WARN),
             '▌' => Some(palette::PING),
             _ => None,
         };
-        let c = if c == '▏' { ':' } else { c };
         match style {
             Some(s) => {
                 if !run.is_empty() {
@@ -423,9 +422,9 @@ mod tests {
         // double-width characters count as two columns
         assert_eq!(wrap("表示切替", 4), ["表示", "切替"]);
     }
-    /// the `?` screen says what the two marks after a name mean, in plain words, in every width.
+    /// the `?` screen says what the two marks of a line mean, in plain words, in every width.
     #[test]
-    fn the_help_says_what_the_marks_after_a_name_mean() {
+    fn the_help_says_what_the_marks_on_a_line_mean() {
         for w in [34u16, 60, 120] {
             let text: String = lines(w, 0, u16::MAX)
                 .iter()
@@ -434,7 +433,7 @@ mod tests {
                 .join(" ");
             // a narrow pane wraps the words: read them as one line
             let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            assert!(text.contains(": ="), "{w}: the first-line mark: {text}");
+            assert!(text.contains("█ ="), "{w}: the first-line mark: {text}");
             assert!(text.contains("▌ ="), "{w}: the pinged mark: {text}");
             assert!(text.contains("since you opened the app"), "{w}: {text}");
             assert!(text.contains("said your name"), "{w}: {text}");
@@ -443,11 +442,11 @@ mod tests {
 
     #[test]
     fn the_legend_draws_each_mark_in_its_chat_colour() {
-        let l = super::mark_line("  ▏ = first · ▌ = ping");
+        let l = super::mark_line("  █ = first · ▌ = ping");
         let first = l
             .spans
             .iter()
-            .find(|s| s.content == ":")
+            .find(|s| s.content == "█")
             .expect("first mark");
         let ping = l
             .spans

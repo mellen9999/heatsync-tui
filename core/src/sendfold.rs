@@ -34,6 +34,9 @@ pub struct Sent {
     pub id: String,
     pub legs: Vec<Platform>,
     pub copies: Vec<(Platform, String)>,
+    /// the stand-in went straight to the platform (your own login, the extension's relay), not through
+    /// heatsync: the row is a send for the fold, but it is not a heatsync line.
+    pub direct: bool,
 }
 
 /// what a tab has been told about sends: the server's origins, the nonces this device minted,
@@ -145,6 +148,7 @@ fn promote(row: &mut Message, sid: &str) {
         id: sid.into(),
         legs: vec![leg],
         copies: copy.into_iter().collect(),
+        direct: false,
     });
 }
 

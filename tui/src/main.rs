@@ -59,6 +59,8 @@ mod conpal;
 mod convos;
 mod crowd;
 mod depth;
+#[cfg(test)]
+mod desklook_tests;
 mod devfollows;
 mod devhistory;
 mod devlists;
@@ -181,6 +183,7 @@ mod reconnect_tests;
 mod refresh;
 mod registry;
 mod replay;
+mod rowedge;
 mod rulecmd;
 mod rulesacked;
 mod rulesync;
@@ -511,7 +514,7 @@ fn chat(args: &[String]) -> io::Result<()> {
         std::process::exit(2);
     }
     let mut cfg = config::load();
-    // the feed is a tab from the first run, as it is in the site's navbar; the demo keeps its own set
+    // the feed and mentions are tabs from the first run, as in the site's navbar and the desktop app; the demo keeps its own set
     if !mock_mode {
         cfg.seed_feed();
         cfg.seed_mentions();

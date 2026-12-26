@@ -3,7 +3,7 @@
 //! truecolor on a truecolor terminal: `depth::settle` lowers every other frame to the
 //! nearest xterm-256 (the console tier has its own fold in `conpaint`).
 //! non-ansi colors allowed, exactly these and no others (a test pins the list):
-//! the twitch marker, the read-tab gray, the zebra stripe, and the brand's six dim row fills (olive, purple, navy, green, teal, dim red) —
+//! the twitch marker, heatsync's orange (the `[H]` mark only), the read-tab gray, the zebra stripe, and the brand's six dim row fills (olive, purple, navy, green, teal, dim red) —
 //! solid backgrounds for notification rows, never text colors.
 
 use crate::zebra::STRIPE_PX;
@@ -74,16 +74,21 @@ pub const STAMP: Style = Style::new().fg(READ);
 pub const GONE: Style = Style::new().fg(READ).add_modifier(Modifier::CROSSED_OUT);
 pub const GONE_TAG: Style = Style::new().fg(READ);
 
-/// a background tab by what it holds: read = gray, unread = white, a stream
-/// event = yellow, a ping = bold red. the focused tab is `TAG` (reversed).
+/// a background tab by what it holds: read = gray, unread = bold white, a stream
+/// event = bold yellow, a ping = bold red (the desktop app's tab bar: something waiting is bold in
+/// its call colour, a read tab is plain gray). the focused tab is `TAG` (reversed, bold).
 pub fn tab(u: Unread) -> Style {
+    let bold = Modifier::BOLD;
     match u {
         Unread::None => Style::new().fg(READ),
-        Unread::Chat => TEXT,
-        Unread::Event => Style::new().fg(Color::Yellow),
-        Unread::Ping => Style::new().fg(Color::Red).add_modifier(Modifier::BOLD),
+        Unread::Chat => TEXT.add_modifier(bold),
+        Unread::Event => Style::new().fg(Color::Yellow).add_modifier(bold),
+        Unread::Ping => Style::new().fg(Color::Red).add_modifier(bold),
     }
 }
+
+/// the 1-cell line after each tab of a horizontal bar: the desktop app ends every tab with a white line.
+pub const TAB_SEP: Style = TEXT;
 
 /// a notification row's solid fill: the dim twin of the row's meaning.
 /// olive = stream events, purple = new people, navy = support, green = mod anniversaries, teal = channel
@@ -152,6 +157,10 @@ pub fn cheer_amount(amount: u32) -> Style {
 }
 
 pub const TWITCH: Color = Color::Rgb(200, 168, 255);
+
+/// heatsync's brand orange, the `[H]` mark's alone (a line sent through heatsync): bold, as the desktop app draws it.
+pub const HS_MARK: Style = Style::new().fg(HS_ORANGE).add_modifier(Modifier::BOLD);
+pub const HS_ORANGE: Color = Color::Rgb(255, 135, 0);
 
 fn color(h: Hue) -> Color {
     match h {
@@ -291,6 +300,7 @@ mod tests {
         let allowed = [
             (128, 128, 128), // read gray
             (200, 168, 255), // twitch
+            (255, 135, 0),   // heatsync orange, the [H] mark
             (128, 128, 0),   // olive
             (128, 0, 128),   // purple
             (0, 0, 128),     // navy
@@ -302,6 +312,7 @@ mod tests {
         for c in [
             READ,
             TWITCH,
+            HS_ORANGE,
             FILL_OLIVE,
             FILL_PURPLE,
             FILL_NAVY,
@@ -338,10 +349,12 @@ mod tests {
     }
 
     #[test]
-    fn tab_states_read_gray_unread_white_ping_bold_red() {
+    fn tab_states_read_gray_plain_unread_bold_in_its_call_colour() {
         assert_eq!(tab(Unread::None).fg, Some(READ));
-        assert_eq!(tab(Unread::Chat), TEXT);
+        assert!(!tab(Unread::None).add_modifier.contains(Modifier::BOLD));
+        assert_eq!(tab(Unread::Chat), TEXT.add_modifier(Modifier::BOLD));
         assert_eq!(tab(Unread::Event).fg, Some(Color::Yellow));
+        assert!(tab(Unread::Event).add_modifier.contains(Modifier::BOLD));
         let p = tab(Unread::Ping);
         assert_eq!(p.fg, Some(Color::Red));
         assert!(p.add_modifier.contains(Modifier::BOLD));

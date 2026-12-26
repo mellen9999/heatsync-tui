@@ -817,7 +817,7 @@ fn send_leg(
                     (reply, sid.to_string(), refs),
                     used,
                 );
-                stand_in(app, platform, &name, (typed, sid, at));
+                stand_in(app, platform, &name, (typed, sid, at), false);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else {
@@ -826,7 +826,7 @@ fn send_leg(
                         // a dead sender (auth failed for good) must not look like a send.
                         let tag = ticket_tag(app, typed);
                         if tx.send((name.clone(), text, reply, tag)).is_ok() {
-                            stand_in(app, platform, &name, (typed, sid, at));
+                            stand_in(app, platform, &name, (typed, sid, at), true);
                             record_use(app, &used);
                             app.status = Some(trf("input.status_sent", &[("name", &name)]));
                             true
@@ -855,13 +855,13 @@ fn send_leg(
                     (reply, sid.to_string(), refs),
                     used,
                 );
-                stand_in(app, platform, &name, (typed, sid, at));
+                stand_in(app, platform, &name, (typed, sid, at), false);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(ktx) = &app.kick_tx {
                 let tag = ticket_tag(app, typed);
                 let _ = ktx.send((name.clone(), text, reply, tag));
-                stand_in(app, platform, &name, (typed, sid, at));
+                stand_in(app, platform, &name, (typed, sid, at), true);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
@@ -872,7 +872,7 @@ fn send_leg(
                     text,
                     send_id: sid.into(),
                 });
-                stand_in(app, platform, &name, (typed, sid, at));
+                stand_in(app, platform, &name, (typed, sid, at), true);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
@@ -893,7 +893,7 @@ fn send_leg(
                     (reply, sid.to_string(), Default::default()),
                     used,
                 );
-                stand_in(app, platform, &name, (typed, sid, at));
+                stand_in(app, platform, &name, (typed, sid, at), false);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(out) = &app.out {
@@ -903,7 +903,7 @@ fn send_leg(
                     text,
                     send_id: sid.into(),
                 });
-                stand_in(app, platform, &name, (typed, sid, at));
+                stand_in(app, platform, &name, (typed, sid, at), true);
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
@@ -936,7 +936,15 @@ fn shipped(app: &App, typed: &str) -> heatsync_core::emote::Line {
         .ship(typed, &app.inventory, &app.picks.sent(typed))
 }
 
-fn stand_in(app: &mut App, platform: Platform, name: &str, (typed, sid, at): (&str, &str, u64)) {
+/// the row standing for a line just sent. `direct`: it went straight to the platform (your own login, or the
+/// extension's relay), not through heatsync, so it does not wear heatsync's `[H]`.
+fn stand_in(
+    app: &mut App,
+    platform: Platform,
+    name: &str,
+    (typed, sid, at): (&str, &str, u64),
+    direct: bool,
+) {
     let who = if platform == Platform::Kick {
         app.me_kick.first()
     } else {
@@ -949,6 +957,7 @@ fn stand_in(app: &mut App, platform: Platform, name: &str, (typed, sid, at): (&s
     let mut row = crate::sendmark::stand_in(platform, name, &who, &line.sent, at);
     if let Some(sent) = row.extra.sent.as_mut() {
         sent.id = sid.into();
+        sent.direct = direct;
     }
     // the emotes picked in the line draw on it at once, and stay on the row when its echo lands
     let mut picked = app.picks.sent(typed);

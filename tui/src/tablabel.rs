@@ -1,4 +1,5 @@
-//! a channel tab's label: its name, the platform tag, the `+2` of a merged tab and the optional counter.
+//! a channel tab's label: its name, the `+2` of a merged tab and the optional counter. no platform
+//! letter: the desktop app's tab is the name alone.
 
 use crate::layout::fit;
 use ratatui::style::Style;
@@ -73,11 +74,19 @@ impl Counter {
     }
 }
 
+/// `+2` on a tab that reads two more channels, empty on any other: the desktop app's tab label, and the one
+/// every list of tabs in this app uses.
+pub(crate) fn plus(ch: &heatsync_core::Channel) -> String {
+    if ch.merged() {
+        format!("+{}", ch.extra.len())
+    } else {
+        String::new()
+    }
+}
+
 /// what a tab is called and how it stands.
 pub(crate) struct Label<'a> {
     pub name: &'a str,
-    /// `·T` (tab bar) or empty (tab column).
-    pub mid: &'a str,
     /// `+2` on a merged tab.
     pub plus: &'a str,
     /// the number after the name (`Counter::text`), empty = none.
@@ -89,7 +98,7 @@ pub(crate) struct Label<'a> {
 /// the label as spans; `width` = the room the tab has (the column), None = as long as it needs.
 pub(crate) fn spans(l: &Label, width: Option<u16>, tab: Style) -> Vec<Span<'static>> {
     let sep = if l.count.is_empty() { "" } else { " " };
-    let all = format!(" {}{}{}{sep}{} ", l.name, l.mid, l.plus, l.count);
+    let all = format!(" {}{}{sep}{} ", l.name, l.plus, l.count);
     if !l.live {
         return vec![Span::styled(
             width.map_or(all.clone(), |w| fit(all, w)),
@@ -129,7 +138,6 @@ mod tests {
     fn l(name: &str) -> Label<'_> {
         Label {
             name,
-            mid: "",
             plus: "+1",
             count: "12",
             live: false,

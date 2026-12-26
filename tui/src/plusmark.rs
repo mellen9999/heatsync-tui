@@ -1,4 +1,4 @@
-//! the heatsync plus mark: one badge after the name of every active member, from their first day, with
+//! the heatsync plus mark: one badge before the name of every active member, after their role badges, from their first day, with
 //! art for how long they have been subbed (core `plustenure`: seventeen steps from the first day to ten
 //! years, one picture each, served by heatsync.org). it replaces any heatsync badge they picked: one
 //! heatsync mark per name.
@@ -44,10 +44,12 @@ pub(crate) fn request(
     crate::backends::request(store, fb, &key);
 }
 
-/// the mark in the row, with its gap before it: an `H`, or on a picture tier a slot of one fixed width
-/// holding the art once it is ready (the `H` until then).
-pub(crate) fn lay(b: &mut Rows, months: u32, look: &Look, mode: EmoteMode) {
-    b.prefix(Span::raw(" "), 1);
+/// the mark in the row, with its gap before it when `gap` (role badges stand before it): an `H`, or on a
+/// picture tier a slot of one fixed width holding the art once it is ready (the `H` until then).
+pub(crate) fn lay(b: &mut Rows, months: u32, look: &Look, mode: EmoteMode, gap: bool) {
+    if gap {
+        b.prefix(Span::raw(" "), 1);
+    }
     let Some(w) = look.badges.and(mode.badge_cells()) else {
         return b.prefix(text(months), 1);
     };

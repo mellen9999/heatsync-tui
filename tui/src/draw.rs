@@ -346,13 +346,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
     };
 
     // merged tabs read `name+2` — the sources are one channel to the eye.
-    let plus = |ch: &Channel| {
-        if ch.merged() {
-            format!("+{}", ch.extra.len())
-        } else {
-            String::new()
-        }
-    };
+    let plus = crate::tablabel::plus;
     if app.tab_pos.is_vertical() {
         let top = crate::tabwin::first(app.channels.len(), app.focus, area.height as usize);
         for (i, ch) in app.channels.iter().enumerate().skip(top) {
@@ -370,7 +364,6 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                 crate::tablabel::spans(
                     &crate::tablabel::Label {
                         name: ch.label(),
-                        mid: "",
                         plus: &plus(ch),
                         count: &app
                             .tab_counter
@@ -400,7 +393,6 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                 spans.extend(crate::tablabel::spans(
                     &crate::tablabel::Label {
                         name: ch.label(),
-                        mid: &format!("·{}", ch.platform.letter()),
                         plus: &plus(ch),
                         count: &app
                             .tab_counter
@@ -411,7 +403,8 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                     style,
                 ));
             }
-            spans.push(Span::raw(" "));
+            // the desktop app ends every tab with a white line
+            spans.push(Span::styled("\u{2502}", palette::TAB_SEP));
             tabs.push(spans);
         }
         // a bar longer than the row shows whole tabs around the focused one, `‹` / `›` at a cut end
@@ -582,6 +575,13 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
             };
             // a stream row names the streamer: colour + paint resolved here, every
             // frame, so a source that lands later restyles it.
+            // a line that came with no sender id (a backfilled one) is the same person as their line that did:
+            // the tab's name book knows the id, so the paint, plus mark and badges follow the name
+            let uid = m.uid.as_deref().or_else(|| {
+                ch.names
+                    .find(m.platform, &m.user, false)
+                    .and_then(|h| h.uid.as_deref())
+            });
             let user = if crate::streamrow::is_row(m) {
                 Some(std::borrow::Cow::Owned(crate::streamrow::look(
                     m,
@@ -590,8 +590,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                     &app.seen,
                 )))
             } else {
-                app.paints
-                    .look_for(m.uid.as_deref(), &m.user, m.color.is_some())
+                app.paints.look_for(uid, &m.user, m.color.is_some())
             };
             let preview = app
                 .previews
@@ -599,7 +598,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                 .then(|| app.previews.row_for(&m.text))
                 .flatten();
             // a chatter whose paint is hidden here draws with a plain name (their picked colour stays)
-            let hide = crate::paintoff::is_hidden(app, m.uid.as_deref());
+            let hide = crate::paintoff::is_hidden(app, uid);
             let user = crate::paintoff::unpainted(user, hide, !app.show.seventv);
             let mut rows = layout_message(
                 m,
@@ -1056,18 +1055,10 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
     }
 }
 
-/// `name·tags` for the manage list; the columns after it line up on the longest.
+/// the tab's name as the tab bar writes it (`name`, `name+2`), for the manage list; the columns after it
+/// line up on the longest.
 fn manage_name(ch: &Channel) -> String {
-    let tags = ch
-        .subs()
-        .map(|(p, _)| p.letter().to_string())
-        .collect::<Vec<_>>()
-        .join("+");
-    // a tab with no source (whispers, mentions, feed) is just its name, no dangling dot
-    if tags.is_empty() {
-        return ch.label().to_owned();
-    }
-    format!("{}·{tags}", ch.label())
+    format!("{}{}", ch.label(), crate::tablabel::plus(ch))
 }
 
 /// "3 found", "1 found" or "no match"; the mod log says which kind of thing there was none of.
@@ -1617,7 +1608,6 @@ pub(crate) fn draw_footer(
         // the tag names the mode as well as the target, so `esc` never leaves
         // you guessing whether a keystroke will type or command.
         let normal = app.line.mode() == edit::Mode::Normal;
-        // a virtual tab has no platform, so it carries no ·T.
         let mut chips: Vec<Span> = Vec::new();
         let target = if let Some(ch) = here.filter(|ch| ch.kind.is_special()) {
             ch.label().to_owned()
@@ -1630,7 +1620,7 @@ pub(crate) fn draw_footer(
             chips = crate::sendchips::spans(app, ch, from.as_ref().map(|(p, c)| (*p, c.as_str())));
             ch.label().to_owned()
         } else if let Some(ch) = here {
-            format!("{}·{}", ch.label(), ch.platform.letter())
+            ch.label().to_owned()
         } else {
             "heatsync".to_owned()
         };

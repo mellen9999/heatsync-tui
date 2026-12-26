@@ -77,7 +77,7 @@ fn it_is_the_tab_in_front_that_speaks() {
 fn a_row_with_no_room_drops_the_speed_and_never_a_tab_name() {
     let mut a = app();
     busy(&mut a, 237);
-    let tabs: usize = [" x_7·T ", " ex_p5·K "]
+    let tabs: usize = [" x_7 ", " ex_p5 "]
         .iter()
         .map(|t| t.chars().count() + 1)
         .sum();
@@ -90,7 +90,7 @@ fn a_row_with_no_room_drops_the_speed_and_never_a_tab_name() {
     assert!(!row.contains("/m"), "{row:?}");
     // room for the whole of it: shown, names intact
     let (row, _) = drawn(&a, (tabs + 5) as u16);
-    assert!(row.ends_with("237/m") && row.contains("ex_p5·K"), "{row:?}");
+    assert!(row.ends_with("237/m") && row.contains("ex_p5"), "{row:?}");
 }
 
 #[test]

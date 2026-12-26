@@ -843,7 +843,8 @@ fn tagged_parts<'a>(
         let Some(c) = tag(p, &text[f.name.clone()], f.at) else {
             continue;
         };
-        let mut style = hue.fg(c);
+        // bold, as the desktop app draws a name inside the words
+        let mut style = hue.fg(c).add_modifier(Modifier::BOLD);
         if cut {
             style = crate::fill::cutout(style);
         }
@@ -890,6 +891,48 @@ fn name(b: &mut Rows, user: &str, color: Color, paint: Option<&Paint>) {
         let fg = Color::Rgb(run_rgb[0], run_rgb[1], run_rgb[2]);
         b.prefix(Span::styled(run, bold.fg(fg)), run_w);
     }
+}
+
+/// `text` without a leading `@to` and the one space after it, when it names who the line answers
+/// (case-insensitive). a line that is only the name keeps it, and any other `@name` stays.
+fn unreply<'a>(text: &'a str, to: &str) -> &'a str {
+    let Some(rest) = text.strip_prefix('@') else {
+        return text;
+    };
+    let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+    if end == 0 || !rest[..end].eq_ignore_ascii_case(to) {
+        return text;
+    }
+    let tail = rest[end..].trim_start_matches(' ');
+    if tail.is_empty() {
+        text
+    } else {
+        tail
+    }
+}
+
+/// the mark a row wears before its name, as text and style: `[H]` when the line went out through heatsync,
+/// else (merged tab) the `[T]`/`[K]`/`[Y]` of the platform it happened on, numbered when the tab holds two
+/// rooms of it. never on a line this app says about itself, nor when the platform marks are switched off.
+fn origin_tag(look: &Look, m: &Message) -> Option<(String, Style)> {
+    if m.extra.local || !look.marks.platform {
+        return None;
+    }
+    if m.extra.sent.as_ref().is_some_and(|s| !s.direct) {
+        return Some(("[H] ".to_string(), palette::HS_MARK));
+    }
+    if !wears_mark(look, m) {
+        return None;
+    }
+    let n = look
+        .leg
+        .and_then(|f| f(m.platform, &m.extra.channel))
+        .map(|n| n.to_string())
+        .unwrap_or_default();
+    Some((
+        format!("[{}{n}] ", m.platform.letter()),
+        palette::platform(m.platform),
+    ))
 }
 
 /// whether this row wears the `[T]`/`[K]`/`[Y]` mark of the platform it happened on: only in a
@@ -993,6 +1036,10 @@ pub(crate) fn layout_message(
     } else if striped {
         crate::zebra::apply(&mut rows, crate::zebra::style(mode), m.reply_to.is_some());
     }
+    // a chatter's first line since you opened the app: a yellow cell at the left edge of each of its rows
+    if m.extra.session_first && look.marks.first && !pinged && !crate::zebra::console(mode) {
+        crate::rowedge::mark(&mut rows, usize::from(m.reply_to.is_some()));
+    }
     rows
 }
 
@@ -1043,17 +1090,12 @@ fn layout_rows(
         hang = text.len() as u16;
         b.prefix(Span::styled(text, palette::STAMP), hang);
     }
-    // merged tab: a `[T]`/`[K]`/`[Y]` tag in the platform's hue marks each
+    // the mark before the name: `[H]` in heatsync orange for a line sent through heatsync (the desktop app
+    // wears it on every tab), else in a merged tab a `[T]`/`[K]`/`[Y]` in the platform's hue marks each
     // line's origin; wrapped rows hang under the text after it.
-    if wears_mark(look, m) {
-        let n = look
-            .leg
-            .and_then(|f| f(m.platform, &m.extra.channel))
-            .map(|n| n.to_string())
-            .unwrap_or_default();
-        let tag = format!("[{}{n}] ", m.platform.letter());
+    if let Some((tag, style)) = origin_tag(look, m) {
         let w = tag.len() as u16;
-        b.prefix(Span::styled(tag, palette::platform(m.platform)), w);
+        b.prefix(Span::styled(tag, style), w);
         hang += w;
     }
     // a copy from the other channel of a shared chat says where it is from (first row only).
@@ -1119,6 +1161,13 @@ fn layout_rows(
     }
     // role badges, capped — a badge wall must not eat the line.
     let extra = crate::badgepics::lay(&mut b, m, look, mode);
+    // the heatsync plus mark of an active member sits among the badges before the name, after the role
+    // badges (the desktop app's order), one heatsync mark per name: a member's replaces any badge they picked
+    let plus = look.user.and_then(|l| l.plus_months());
+    let lead = !m.badges.is_empty() || extra;
+    if let Some(months) = plus {
+        crate::plusmark::lay(&mut b, months, look, mode, lead);
+    }
     // the heat bar of someone warm, right against the badges, one run with them: the one gap is
     // before the name
     let bar = look
@@ -1128,15 +1177,12 @@ fn layout_rows(
         .flatten();
     if let Some((glyph, ink)) = bar {
         bar_slot(&mut b, glyph, ink, crate::zebra::console(mode));
-    } else if !m.badges.is_empty() || extra {
+    } else if lead || plus.is_some() {
         b.prefix(Span::raw(" "), 1);
     }
     name(&mut b, &m.user, user_color, paint);
-    // the heatsync mark, right after the name, one per name: the plus mark of an active member, else the
-    // badge they picked.
-    if let Some(months) = look.user.and_then(|l| l.plus_months()) {
-        crate::plusmark::lay(&mut b, months, look, mode);
-    } else if let Some(hb) = look.user.and_then(|l| l.badge) {
+    // the badge they picked on heatsync, right after the name (a plus member wears the mark above instead)
+    if let Some(hb) = look.user.and_then(|l| l.badge).filter(|_| plus.is_none()) {
         b.prefix(Span::raw(" "), 1);
         let glyph = Span::styled(hb.glyph.to_string(), palette::hs_badge(hb));
         match mode {
@@ -1163,9 +1209,9 @@ fn layout_rows(
         }
         None => {}
     }
-    // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first
-    // line here this session keeps the ": " and says so by its yellow alone (the site's session-first
-    // mark; a thin `▏` there read as a stray `|` after nearly every name). the linux console marks
+    // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first line
+    // here this session is marked at the row's left edge instead (`rowedge`, after the layout), never
+    // after the name: a bar there read as a stray `|` after nearly every name. the linux console marks
     // neither: there every name ends in a plain white ": " (a line for you still wears its red fill).
     let console = crate::zebra::console(mode);
     b.prefix(
@@ -1173,8 +1219,6 @@ fn layout_rows(
             Span::styled(": ", palette::TEXT)
         } else if pinged {
             Span::styled("▌ ", palette::PING)
-        } else if m.extra.session_first && look.marks.first {
-            Span::styled(": ", palette::WARN)
         } else {
             Span::styled(": ", palette::DIM)
         },
@@ -1212,6 +1256,12 @@ fn layout_rows(
     let (text, marks) = match &marked {
         Some((t, k)) => (t.as_str(), k.as_slice()),
         None => (m.text.as_str(), &[][..]),
+    };
+    // a reply's dim row above already names who it answers, so the `@name` the platform put in front of
+    // the words is left off the screen (the extension's rule); copy, search and sending read the full text
+    let text = match (&m.reply_to, marks.is_empty()) {
+        (Some(to), true) => unreply(text, to),
+        _ => text,
     };
     layout_text_in(
         &mut b,
@@ -2028,14 +2078,15 @@ mod wrap_tests {
     }
 
     #[test]
-    fn a_session_first_line_wears_a_yellow_colon_and_the_switch_takes_it_away() {
+    fn a_session_first_line_wears_a_yellow_left_edge_and_the_switch_takes_it_away() {
         let set = EmoteSet::default();
         let mut m = msg("hello");
         m.extra.session_first = true;
         let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
         assert_eq!(flat(&rows), ["u: hello"]);
-        let edge = rows[0].line.spans.iter().find(|s| s.content == ": ");
-        assert_eq!(edge.map(|s| s.style), Some(palette::WARN));
+        assert_eq!(rows[0].line.spans[0].style, crate::rowedge::EDGE);
+        let colon = rows[0].line.spans.iter().find(|s| s.content == ": ");
+        assert_eq!(colon.map(|s| s.style), Some(palette::DIM));
         let off = Look {
             marks: Marks {
                 first: false,

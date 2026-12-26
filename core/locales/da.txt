@@ -1379,7 +1379,7 @@ group.not_member=du er ikke med i den gruppe
 group.nobody=ingen af de navne er på heatsync
 input.status_mod_yt_no_line=ingen linje fra dem her · youtube modererer en person ud fra en linje de skrev · brug markøren v på deres linje
 copy.tmux_only=kun kopieret inde i tmux · sæt det ind med din tmux-tast og så ]
-keys.marks=mærket efter et navn · {first} = deres første linje, siden du åbnede appen · {ping} = en linje der sagde dit navn
+keys.marks=mærkerne på en linje · {first} = deres første linje, siden du åbnede appen · {ping} = en linje der sagde dit navn
 tmux.focus_hint=tmux fortæller ikke heatsync, når du forlader dette vindue, så fraværsklokken er stille · tilføj `set -g focus-events on` til ~/.tmux.conf
 tmux.palette_hint=tmux holder konsollens præcise farver tilbage · tilføj `set -g allow-passthrough on` til ~/.tmux.conf (indtil da vises konsollens egne farver)
 keys.feed=feed-fanen er opslag fra dem du følger, /feed hot og /feed new viser alle · skriv for at poste, ingen login nødvendig · /feed hot|new|following|mine|#tag skifter visning

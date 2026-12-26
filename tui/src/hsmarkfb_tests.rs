@@ -220,10 +220,10 @@ fn until_the_art_is_built_a_plus_holds_its_cells_then_the_picture_takes_them_and
         ..member(400)
     };
     let before = c.frame(&[("bob", &year), ("bob", &both)]);
-    assert_eq!(row_text(&before, 0).trim_end(), "bob H : hi");
+    assert_eq!(row_text(&before, 0).trim_end(), "H  bob: hi");
     assert_eq!(
         row_text(&before, 1).trim_end(),
-        "bob H : hi",
+        "H  bob: hi",
         "one mark per name"
     );
     assert!(
@@ -234,17 +234,17 @@ fn until_the_art_is_built_a_plus_holds_its_cells_then_the_picture_takes_them_and
     c.fb.test_ready(&c.fmt, &art_key(13), 2, &art());
     let after = c.frame(&[("bob", &year), ("bob", &both)]);
     for row in 0..2 {
-        assert_eq!(c.lit_cols(row), [4, 5], "row {row}");
+        assert_eq!(c.lit_cols(row), [0, 1], "row {row}");
         assert_eq!(
             row_text(&after, row as u16)
                 .replace('\u{a0}', " ")
                 .trim_end(),
-            "bob   : hi",
+            "   bob: hi",
             "the same width: the picture took the two cells"
         );
     }
     // the picked badge's red triangle never draws beside it
-    assert_eq!(c.lit(4, 0), c.lit(4, 1));
+    assert_eq!(c.lit(5, 0), c.lit(5, 1));
 }
 
 /// `HSMARK_DUMP=<dir> cargo test dump_the_frame` writes `fb.raw` (the screen, xrgb) and `cells.tsv`

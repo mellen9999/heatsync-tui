@@ -1379,7 +1379,7 @@ group.not_member=wala ka sa grupong iyan
 group.nobody=wala sa heatsync ang alinman sa mga pangalang iyan
 input.status_mod_yt_no_line=walang linya nila rito · minomoderate ng youtube ang tao batay sa linyang sinabi nila · gamitin ang v cursor sa linya nila
 copy.tmux_only=nakopya lang sa loob ng tmux · i-paste gamit ang tmux key mo, tapos ]
-keys.marks=ang marka pagkatapos ng pangalan · {first} = ang una nilang linya mula nang buksan mo ang app · {ping} = linyang bumanggit ng pangalan mo
+keys.marks=ang mga marka ng isang linya · {first} = ang una nilang linya mula nang buksan mo ang app · {ping} = linyang bumanggit ng pangalan mo
 tmux.focus_hint=hindi sinasabi ng tmux sa heatsync kapag umalis ka sa window na ito, kaya tahimik ang away bell · idagdag ang `set -g focus-events on` sa ~/.tmux.conf
 tmux.palette_hint=pinipigilan ng tmux ang eksaktong kulay ng console · idagdag ang `set -g allow-passthrough on` sa ~/.tmux.conf (hanggang doon, kulay ng console mismo ang makikita)
 keys.feed=ang feed tab ay mga post ng mga sinusundan mo, ipinapakita ng /feed hot at /feed new ang sa lahat · mag-type para mag-post, hindi kailangan ng login · /feed hot|new|following|mine|#tag nagpapalit ng view
