@@ -456,7 +456,10 @@ fn the_first_frames_in_tmux_on_a_console_are_the_kernels_colours_until_the_palet
     use crate::zebra::{picture_key, Under};
     let _s = clean();
     let _c = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
-    assert_eq!(start(), Start::Set);
+    assert_eq!(
+        start_for(true, true, Some(&client("linux", "/dev/tty1"))),
+        Start::Set
+    );
     // nothing is sent into the redraw, and nothing is claimed
     assert!(!exact());
     assert!(!live_now());

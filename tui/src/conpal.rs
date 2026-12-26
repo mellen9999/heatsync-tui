@@ -192,11 +192,16 @@ pub(crate) enum Start {
 
 /// at start, on the finished route: learn the way to the console and set the palette if the setting is on.
 pub(crate) fn start() -> Start {
-    let r = route(
+    start_for(
         crate::zebra::console_now(),
         std::env::var_os("TMUX").is_some(),
         crate::tmuxenv::live().as_ref(),
-    );
+    )
+}
+
+/// [`start`] for a console (or not), in tmux (or not), with what tmux said of its client.
+fn start_for(console: bool, in_tmux: bool, facts: Option<&Facts>) -> Start {
+    let r = route(console, in_tmux, facts);
     store_route(r);
     FITTED.store(crate::tmuxenv::epoch(), Ordering::SeqCst);
     match r {
