@@ -65,6 +65,9 @@ pub type Tx = mpsc::Sender<Outbound>;
 struct Carry {
     req: u64,
     seen: heatsync_core::resume::Seen,
+    /// what each youtube tab was told: a new socket is answered the same again.
+    live: crate::ytlive::YtLive,
+    connected: crate::ytnamed::Connected,
 }
 
 /// spawn the live feed. returns the inbound chat receiver and an outbound sender.
@@ -484,8 +487,7 @@ fn session(
     });
     let mut last_hb = Instant::now();
     let mut last_rx = Instant::now();
-    let mut live = crate::ytlive::YtLive::default();
-    let mut connected = crate::ytnamed::Connected::default();
+    carry.live.reconnect();
     loop {
         // wake at the queue's cadence while frames wait, idle cadence otherwise.
         if fast == queue.is_empty() {
@@ -512,10 +514,10 @@ fn session(
                         title,
                         line,
                     } => {
-                        let show = live.note(&key, &video, &status, Instant::now());
+                        let show = carry.live.note(&key, &video, &status, Instant::now());
                         // a `connected` is told once, and told better when the name comes after: it
                         // goes the relabelling way, which also labels the tab with the channel's name
-                        let said = connected.judge(&key, &status, &video, &owner, &title);
+                        let said = carry.connected.judge(&key, &status, &video, &owner, &title);
                         let (named, owner, title) = match said {
                             Said::Line if status == "connected" => (Some(None), owner, title),
                             Said::Named { was, owner, title } => (Some(Some(was)), owner, title),
@@ -616,7 +618,7 @@ fn session(
                     send_id,
                 } => {
                     // a handle sends to the stream it is showing now; none = nobody to hear it
-                    let Some(video) = live.video(&channel) else {
+                    let Some(video) = carry.live.video(&channel) else {
                         let error = Some(heatsync_core::i18n::tr("proto.yt_not_live").to_string());
                         if tx.send(ChatEvent::SendResult { ok: false, error }).is_err() {
                             return SessionEnd::ReceiverGone;
@@ -653,8 +655,10 @@ fn session(
                         carry.seen.forget_kick(&channel);
                     }
                     if platform == Platform::Youtube {
-                        connected.forget(&channel);
-                        live.leave(&channel)
+                        carry.connected.forget(&channel);
+                        carry
+                            .live
+                            .leave(&channel)
                             .map(|v| proto::part_video(&v))
                             .into_iter()
                             .collect()
@@ -681,7 +685,7 @@ fn session(
             .filter(|(p, _)| *p == Platform::Youtube)
             .map(|(_, c)| c.as_str())
             .collect();
-        if let Some(name) = live.due(&open, Instant::now()) {
+        if let Some(name) = carry.live.due(&open, Instant::now()) {
             queue.extend(proto::join(Platform::Youtube, &name));
         }
 
@@ -987,6 +991,54 @@ mod tests {
             heard.contains(&"while it was down".to_string()),
             "what the relay resends is a line: {heard:?}"
         );
+    }
+
+    // what a youtube tab was told outlives the socket: each new one is answered the same again, and the
+    // line is not said again. after the stream was really up, going away is said once more.
+    #[test]
+    fn a_youtube_status_is_said_once_across_reconnects() {
+        let off = r#"{"type":"youtube:status","channelId":"@made_up","status":"not-live"}"#;
+        let on = r#"{"type":"youtube:status","channelId":"@made_up","status":"connected","videoId":"vid12345678","channelName":"made up","title":"show"}"#;
+        let (tx, events) = mpsc::channel();
+        let (_out_tx, out) = mpsc::channel();
+        let mut subs = vec![(Platform::Youtube, "@made_up".to_string())];
+        let (mut feed, mut carry) = (false, Carry::default());
+        let mut said = |frames: Vec<&'static str>| {
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("ws://{}/", l.local_addr().unwrap());
+            let server = thread::spawn(move || {
+                let (s, _) = l.accept().unwrap();
+                let mut ws = tungstenite::accept(s).unwrap();
+                for f in frames {
+                    ws.send(WsMsg::Text(f.into())).unwrap();
+                }
+                let _ = ws.close(None);
+                let _ = ws.flush();
+                thread::sleep(Duration::from_millis(300));
+            });
+            let q = Duration::from_secs(5);
+            let _ = session(
+                &mut subs,
+                &None,
+                &mut feed,
+                &tx,
+                &out,
+                &mut carry,
+                (&url, q),
+            );
+            server.join().unwrap();
+            events
+                .try_iter()
+                .filter(|e| matches!(e, ChatEvent::Line(_) | ChatEvent::YtNamed(_)))
+                .count()
+        };
+        assert_eq!(said(vec![off]), 1, "offline is said");
+        assert_eq!(said(vec![off]), 0, "a new socket says nothing new");
+        assert_eq!(said(vec![off]), 0);
+        assert_eq!(said(vec![on]), 1, "the stream came up");
+        assert_eq!(said(vec![on]), 0, "a new socket onto the same stream");
+        assert_eq!(said(vec![off]), 1, "gone again after being up");
+        assert_eq!(said(vec![off]), 0);
     }
 
     // a server that ends a login says so with a close code; the same token would be turned away

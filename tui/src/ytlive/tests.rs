@@ -124,3 +124,16 @@ fn a_waiting_room_is_a_chat_the_tab_is_in_and_is_not_asked_again() {
     );
     assert_eq!(y.video("@me_own"), Some("vid12345678"));
 }
+
+#[test]
+fn an_offline_spell_says_each_thing_once_whatever_comes_between() {
+    let (mut y, now) = (YtLive::default(), t0());
+    assert!(y.note("@off", "", "not-live", now));
+    assert!(y.note("@off", "", "error", now));
+    assert!(!y.note("@off", "", "not-live", now));
+    y.note("@off", "", "no-slot", now);
+    assert!(!y.note("@off", "", "not-live", now));
+    assert!(y.note("@off", "vid12345678", "upcoming", now));
+    assert!(!y.note("@off", "vid12345678", "upcoming", now));
+    assert!(y.note("@off", "", "not-live", now), "it was up in between");
+}

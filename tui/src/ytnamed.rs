@@ -38,7 +38,7 @@ pub(crate) enum Said {
 /// what one `connected` said: the video, the channel name, the title.
 type Heard = (String, String, String);
 
-/// the last `connected` each youtube tab heard on this connection.
+/// the last `connected` each youtube tab heard.
 #[derive(Default)]
 pub(crate) struct Connected {
     by: HashMap<String, Heard>,

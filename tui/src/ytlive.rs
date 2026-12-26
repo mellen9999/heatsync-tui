@@ -2,7 +2,8 @@
 //! the server answers each subscribe with a `youtube:status`: connected (and which
 //! video the name resolved to), not live, chat off, ended. this keeps the last answer
 //! per tab and does the three things that need it:
-//!   - a status line shows once per change (a handle that is offline says so once);
+//!   - a status line shows once per spell (a handle that is offline says so once, however often the
+//!     socket comes back; after its stream was up it says so again);
 //!   - a tab that is not live is asked again now and then, so it lights up by itself
 //!     when its next stream starts (and after one ends);
 //!   - a send or a leave names the video the handle is showing right now.
@@ -25,9 +26,13 @@ const SLOW: Duration = Duration::from_secs(300);
 const GAP: Duration = Duration::from_secs(20);
 /// tabs tracked at most.
 const MAX: usize = 64;
+/// statuses remembered per tab (the server has fewer).
+const MAX_SAID: usize = 8;
 
 struct Slot {
     status: String,
+    /// the statuses already said since the stream was last up.
+    said: Vec<String>,
     video: Option<String>,
     at: Instant,
     /// asks since it was last live that found nothing.
@@ -52,7 +57,14 @@ fn waiting(status: &str) -> bool {
 }
 
 impl YtLive {
-    /// a status arrived for the tab `name`. true = it changed, so its line is shown.
+    /// the socket is new: no tab has a video until the server answers for it again.
+    pub(crate) fn reconnect(&mut self) {
+        for s in self.by.values_mut() {
+            s.video = None;
+        }
+    }
+
+    /// a status arrived for the tab `name`. true = it is news, so its line is shown.
     /// a status with no line (`no-slot`) is remembered all the same, for the retry.
     pub(crate) fn note(&mut self, name: &str, video: &str, status: &str, now: Instant) -> bool {
         if kind(name) == Kind::Video {
@@ -65,22 +77,38 @@ impl YtLive {
         // an upcoming broadcast's waiting room is a chat the tab is in: a send or a leave names its video
         let video = (!video.is_empty() && matches!(status, "connected" | "upcoming"))
             .then(|| video.to_string());
-        let same = self.by.get(&k).is_some_and(|s| s.status == status);
-        let misses = match self.by.get(&k) {
-            _ if video.is_some() => 0,
-            Some(s) => s.misses,
-            None => 0,
+        let (mut said, misses, was) = match self.by.remove(&k) {
+            Some(s) => (s.said, s.misses, Some(s.status)),
+            None => (Vec::new(), 0, None),
         };
+        let news = if status == "connected" {
+            said.clear();
+            was.as_deref() != Some(status)
+        } else {
+            let new = !said.iter().any(|s| s == status);
+            if new {
+                // a waiting room is a stream that came up: what was said before it may be said again
+                if status == "upcoming" {
+                    said.clear();
+                }
+                if said.len() < MAX_SAID {
+                    said.push(status.to_string());
+                }
+            }
+            new
+        };
+        let misses = if video.is_some() { 0 } else { misses };
         self.by.insert(
             k,
             Slot {
                 status: status.to_string(),
+                said,
                 video,
                 at: now,
                 misses,
             },
         );
-        !same
+        news
     }
 
     /// the video this tab is showing now. a video-id tab is its own.
