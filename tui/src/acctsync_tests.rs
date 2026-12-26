@@ -86,9 +86,8 @@ fn every_key_of_the_map_is_one_the_account_carries_in_the_shape_the_terminal_rea
                     "{at}: plays by default, like a new login"
                 );
             }
-            // two switches where the terminal starts the other way on purpose: a
-            // link's title asks heatsync.org about the link, so it is opt-in here; a ban from a key asks
-            // first. the account's word still moves both once it has one.
+            // a switch where the terminal starts the other way on purpose: a ban from a key asks
+            // first. the account's word still moves it once it has one.
             None if DELIBERATE.contains(key) => {
                 assert_eq!(e["type"], "bool", "{at}");
                 assert_ne!(
@@ -110,7 +109,7 @@ fn every_key_of_the_map_is_one_the_account_carries_in_the_shape_the_terminal_rea
 }
 
 /// the keys whose terminal default is on purpose not the account's.
-const DELIBERATE: [&str; 2] = ["link_previews", "confirm_ban"];
+const DELIBERATE: [&str; 1] = ["confirm_ban"];
 
 /// the extension-side keys a terminal login may change on the account besides the site's own settings
 /// (`CLI_UI_WRITABLE` of the site's `server/lib/cli-settings.ts`): the rest are the extension's layout and

@@ -180,6 +180,7 @@ pub(crate) fn default_of(key: &str) -> Pick {
             | "first_glow"
             | "platform_tags"
             | "heat_bars"
+            | "link_previews"
             | "mention_title"
             | "tab_event_light"
             | "confirm_ban"

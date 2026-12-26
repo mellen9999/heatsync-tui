@@ -106,10 +106,10 @@ fn a_word_in_the_file_stands_against_the_account_for_each() {
 
 #[test]
 fn the_defaults_stay_and_a_local_choice_is_written_in_full() {
-    // link previews start off and a ban asks first, whatever the account's default is
+    // link previews start on (as the account's do) and a ban asks first, whatever the account's default is
     assert_eq!(
         (default_of("link_previews"), default_of("confirm_ban")),
-        (0, 1)
+        (1, 1)
     );
     let mut a = app();
     apply(&mut a, vec![("link_previews", 1), ("confirm_ban", 0)]);
