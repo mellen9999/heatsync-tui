@@ -217,20 +217,29 @@ impl Paints {
         personal: bool,
     ) -> bool {
         let mut any = false;
-        for m in channels.iter_mut().flat_map(|c| c.messages.iter_mut()) {
-            let Some(uid) = m.uid.as_deref().filter(|u| fresh.contains(*u)) else {
-                continue;
-            };
-            let extra: Vec<Emote> = self
-                .sender_refs(Some(uid), &m.text, m.extra.said_ms, personal)
-                .into_iter()
-                .filter(|e| m.refs().get(&e.name).is_none())
-                .collect();
-            if extra.is_empty() {
-                continue;
+        for c in channels.iter_mut() {
+            let names = &c.names;
+            for m in c.messages.iter_mut() {
+                // a line with no id of its own is its sender's, as their other lines in this tab say
+                let uid = m.uid.clone().or_else(|| {
+                    names
+                        .find(m.platform, &m.user, false)
+                        .and_then(|h| h.uid.clone())
+                });
+                let Some(uid) = uid.as_deref().filter(|u| fresh.contains(*u)) else {
+                    continue;
+                };
+                let extra: Vec<Emote> = self
+                    .sender_refs(Some(uid), &m.text, m.extra.said_ms, personal)
+                    .into_iter()
+                    .filter(|e| m.refs().get(&e.name).is_none())
+                    .collect();
+                if extra.is_empty() {
+                    continue;
+                }
+                m.emotes = Some(Arc::new(m.refs().with_refs(extra)));
+                any = true;
             }
-            m.emotes = Some(Arc::new(m.refs().with_refs(extra)));
-            any = true;
         }
         any
     }
@@ -603,6 +612,40 @@ mod tests {
         assert_eq!(fresh, HashSet::from(["kick_1".to_string()]));
         assert!(p.sets.contains_key("kick_1") && !p.sets.contains_key("kick_2"));
         assert!(p.pump().is_empty());
+    }
+
+    #[test]
+    fn a_line_with_no_sender_id_gets_the_senders_emotes_from_the_id_their_other_lines_gave() {
+        use heatsync_core::{Channel, Platform};
+        let mut p = Paints::new();
+        p.hold_set("77".into(), one("catJAM"));
+        let line = |uid: Option<&str>| heatsync_core::Message {
+            platform: Platform::Twitch,
+            user: "amy".into(),
+            text: "hi catJAM".into(),
+            color: None,
+            badges: Vec::new(),
+            id: None,
+            gone: None,
+            reply_to: None,
+            note: None,
+            extra: Default::default(),
+            emotes: None,
+            tags: Vec::new(),
+            heat: 0.0,
+            uid: uid.map(str::to_string),
+        };
+        let mut ch = Channel::new("x_7", Platform::Twitch, 10);
+        // a backfilled line (no id) first, then the live one that says whose the name is
+        for m in [line(None), line(Some("77"))] {
+            ch.names.note(&m);
+            ch.messages.push_back(m);
+        }
+        let fresh = HashSet::from(["77".to_string()]);
+        let mut chans = [ch];
+        assert!(p.rescan(&mut chans, &fresh, true));
+        assert!(chans[0].messages[0].refs().get("catJAM").is_some());
+        assert!(chans[0].messages[1].refs().get("catJAM").is_some());
     }
 
     const UC: &str = "UCabcdefghijklmnopqrstuv";

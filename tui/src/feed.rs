@@ -452,6 +452,13 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
     // channel's emotes burned network + decode for images
     // that might never be looked at; a switched-to channel is
     // filled by the tick sweep within 200ms instead.
+    // a line with no sender id (a backfilled one) takes the id its sender's other lines gave this tab
+    if l.uid.is_none() && l.note.is_none() {
+        l.uid = channels[i]
+            .names
+            .find(l.platform, &l.user, false)
+            .and_then(|h| h.uid.clone());
+    }
     if let Some(u) = &l.uid {
         paints.want(u);
     }

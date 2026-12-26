@@ -159,10 +159,17 @@ impl NameBook {
         if self.len() >= CAP && !known {
             self.shed();
         }
+        // a line that carries no id (a backfilled one) does not make a name forget the id an earlier line gave
+        let uid = m.uid.clone().or_else(|| {
+            self.by
+                .get(&m.platform)
+                .and_then(|b| b.heard.get(key.as_str()))
+                .and_then(|h| h.uid.clone())
+        });
         let heard = Heard {
             user: m.user.clone(),
             color: m.color.clone(),
-            uid: m.uid.clone(),
+            uid,
         };
         let book = self.by.entry(m.platform).or_default();
         if !known {
@@ -240,6 +247,27 @@ mod tests {
             heat: 0.0,
             uid: None,
         }
+    }
+
+    #[test]
+    fn a_line_with_no_id_does_not_make_a_name_forget_the_id_an_earlier_line_gave() {
+        let mut b = NameBook::default();
+        let mut with = said(Platform::Twitch, "amy");
+        with.uid = Some("77".into());
+        b.note(&with);
+        b.note(&said(Platform::Twitch, "amy"));
+        let id = |b: &NameBook| {
+            b.find(Platform::Twitch, "amy", false)
+                .and_then(|h| h.uid.clone())
+        };
+        assert_eq!(id(&b).as_deref(), Some("77"));
+        // a name never heard with an id stays without one
+        b.note(&said(Platform::Twitch, "bob"));
+        assert_eq!(
+            b.find(Platform::Twitch, "bob", false)
+                .and_then(|h| h.uid.clone()),
+            None
+        );
     }
 
     #[test]
