@@ -231,3 +231,63 @@ fn tab_table() {
         println!("{what}  tab to picture: median {mid:>5.0}ms  worst {worst:>5.0}ms");
     }
 }
+
+/// a first tab on a global ("kap" to `Kappa`, among 1.5k globals and a room of 2.5k), on the same clock: the ms for
+/// the text to be in the box, and the ms from the tab to the picture being drawn. `warm`: the idle warm (`emotewarm`)
+/// ran first, as it does a few seconds after the sets load (its own time is not counted: it is never in a key's way)
+fn global_tab(warm: bool) -> (f64, f64) {
+    let mut sim = Sim::new(server);
+    let mut g: Vec<Emote> = (0..1500)
+        .map(|i| room_emote(&format!("Gl{i:04}Kappa")))
+        .collect();
+    g.push(room_emote("Kappa"));
+    sim.app.globals = EmoteSet::from_global_list(g.clone());
+    let mut set = EmoteSet::from_list((0..2500).map(|i| room_emote(&format!("Po{i:04}Room"))));
+    set.merge(EmoteSet::from_global_list(g));
+    sim.app.emotes[0] = set.into();
+    if warm {
+        let t0 = Instant::now();
+        while t0.elapsed() < Duration::from_secs(60) {
+            crate::emotewarm::pass(&mut sim.app, Instant::now());
+            let Some(due) = sim.app.emote_warm.due else {
+                break;
+            };
+            crate::emotewarm::pass(&mut sim.app, due.max(Instant::now()));
+            while sim.app.store.as_ref().unwrap().loading() {
+                sim.app.store.as_mut().unwrap().pump();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+    }
+    for c in "hi kap".chars() {
+        sim.key(KeyCode::Char(c));
+        sim.pass();
+    }
+    let t0 = Instant::now();
+    sim.key(KeyCode::Tab);
+    let text = t0.elapsed().as_secs_f64() * 1e3;
+    assert!(sim.app.line.text().starts_with("hi Kappa"));
+    while !sim.pass() {
+        assert!(
+            t0.elapsed() < Duration::from_secs(10),
+            "the picture never came"
+        );
+        std::thread::sleep(sim.wait());
+    }
+    crate::mockimg::LATE_MS.store(0, Ordering::Relaxed);
+    (text, t0.elapsed().as_secs_f64() * 1e3)
+}
+
+#[test]
+#[ignore]
+fn global_tab_table() {
+    let _clock = crate::mockimg::CLOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    for (what, warm) in [("cold first run", false), ("after the warm  ", true)] {
+        let mut v: Vec<(f64, f64)> = (0..3).map(|_| global_tab(warm)).collect();
+        v.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+        let (text, pic) = v[v.len() / 2];
+        println!("first tab on a global, {what}: text in {text:>5.1}ms, picture drawn {pic:>5.0}ms after the tab");
+    }
+}

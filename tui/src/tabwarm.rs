@@ -47,7 +47,9 @@ pub(crate) fn draft_loads(app: &mut App) {
 /// needs next. `(a picture finished, an answer changed the box)`
 pub(crate) fn wake(app: &mut App) -> (bool, bool) {
     let changed = found::pump(app);
-    found::warm_tick(app, std::time::Instant::now());
+    let now = std::time::Instant::now();
+    found::warm_tick(app, now);
+    crate::emotewarm::pass(app, now);
     let loaded = crate::feed::pump_loads(app);
     draft_loads(app);
     (loaded, changed)

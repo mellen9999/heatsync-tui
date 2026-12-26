@@ -2006,6 +2006,10 @@ mod tests {
 
     #[test]
     fn an_image_over_the_limit_is_none_not_a_cut_one() {
+        // a test's slow cdn (`mockimg::LATE_MS`) answers every picture fetch in place of a server: not while one runs
+        let _clock = crate::mockimg::CLOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         assert_eq!(image_bytes(&serve(1000)).map(|b| b.len()), Some(1000));
         let edge = MAX_IMAGE_BYTES as usize;
         assert_eq!(image_bytes(&serve(edge)).map(|b| b.len()), Some(edge));

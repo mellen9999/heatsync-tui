@@ -122,6 +122,8 @@ pub(crate) struct App {
     pub(crate) chatlog: crate::chatlog::ChatLog,
     /// what heatsync's emote search found for a tabbed word (`emote_search`, persisted, on by default).
     pub(crate) found: crate::found::Found,
+    /// the pictures a first tab lands on, loaded at idle after the sets load (`emotewarm`).
+    pub(crate) emote_warm: crate::emotewarm::EmoteWarm,
     /// the pictures picked on purpose in the line being written: they leave with it.
     pub(crate) picks: heatsync_core::catalog::Picks,
     /// holiday emotes lead the list in october and december (`O`, persisted, off by default).

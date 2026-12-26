@@ -19,7 +19,7 @@
 //!     soonest-flipping emote, so playback runs at the emote's authored rate.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -297,6 +297,8 @@ pub struct EmoteStore {
     live_bytes: usize,
     /// loads asked of the pools and not answered yet: the loop looks closer while a picture is on its way
     inflight: usize,
+    /// pictures kept ready for a first tab (`warm`): the lru passes them by, the one who holds them bounds them
+    held: HashSet<String>,
     /// sixel placements queued by this draw (see blit.rs).
     blit: RefCell<Blitter>,
     /// kitty uploads this draw needs the terminal to have before the frame's cells arrive.
@@ -458,6 +460,7 @@ impl EmoteStore {
             live_frames: 0,
             live_bytes: 0,
             inflight: 0,
+            held: HashSet::new(),
             blit: RefCell::new(Blitter::default()),
             uploads: RefCell::new(Vec::new()),
         })
@@ -523,14 +526,52 @@ impl EmoteStore {
         self.request_at(key, Instant::now());
     }
 
-    fn request_at(&mut self, key: &str, now: Instant) {
+    /// keep this picture built and ready, and ask for it if it is not: true when a load was started. a held
+    /// picture is passed by the lru; whoever holds them bounds them (`held_bytes`) and lets them go (`unhold`).
+    pub fn warm(&mut self, key: &str) -> bool {
+        if !self.held.contains(key) {
+            self.held.insert(key.to_string());
+        }
+        self.request_at(key, Instant::now())
+    }
+
+    /// a held picture goes back to the ordinary rules.
+    pub fn unhold(&mut self, key: &str) {
+        self.held.remove(key);
+    }
+
+    /// is this picture held?
+    #[cfg(test)]
+    pub fn is_held(&self, key: &str) -> bool {
+        self.held.contains(key)
+    }
+
+    /// what the held pictures that are built weigh, encoded.
+    pub fn held_bytes(&self) -> usize {
+        self.held
+            .iter()
+            .filter_map(|k| match self.cache.get(k) {
+                Some(Entry::Ready(a)) => Some(a.bytes),
+                _ => None,
+            })
+            .sum()
+    }
+
+    /// is this picture built (a draw would find it), without touching it for the lru?
+    #[cfg(test)]
+    pub fn is_ready(&self, key: &str) -> bool {
+        matches!(self.cache.get(key), Some(Entry::Ready(_)))
+    }
+
+    /// true when a load was started.
+    fn request_at(&mut self, key: &str, now: Instant) -> bool {
         let fails = match self.cache.get(key) {
             None => 0,
             Some(Entry::Failed(f)) => match f.due(now) {
                 Some(n) => n,
-                None => return,
+                None => return false,
             },
-            Some(_) => return,
+            Some(_) => return false,
         };
         self.cache.insert(key.to_string(), Entry::Loading { fails });
         // if the loader thread died the send fails — mark failed, fall to text.
@@ -545,8 +586,10 @@ impl EmoteStore {
                 key.to_string(),
                 Entry::Failed(super::retry::Failed::for_good(now)),
             );
+            false
         } else {
             self.inflight += 1;
+            true
         }
     }
 
@@ -626,7 +669,9 @@ impl EmoteStore {
             .cache
             .iter()
             .filter_map(|(k, e)| match e {
-                Entry::Ready(a) if a.used.get() < mark => Some((a.used.get(), k.clone())),
+                Entry::Ready(a) if a.used.get() < mark && !self.held.contains(k) => {
+                    Some((a.used.get(), k.clone()))
+                }
                 _ => None,
             })
             .collect();
@@ -936,6 +981,11 @@ impl EmoteStore {
         self.cache.contains_key(key)
     }
 
+    /// how many pictures the store holds an entry for (loading, built or failed).
+    pub(crate) fn test_len(&self) -> usize {
+        self.cache.len()
+    }
+
     pub(crate) fn test_store(cw: u16, ch: u16) -> EmoteStore {
         EmoteStore {
             proto: ProtocolType::Halfblocks,
@@ -960,6 +1010,7 @@ impl EmoteStore {
             live_frames: 0,
             live_bytes: 0,
             inflight: 0,
+            held: HashSet::new(),
             blit: RefCell::new(Blitter::default()),
             uploads: RefCell::new(Vec::new()),
         }

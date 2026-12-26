@@ -105,6 +105,7 @@ pub mod trending;
 pub mod usage;
 pub mod usercmd;
 pub mod variants;
+pub mod warm;
 /// the site's shared vector files, as text, for the app crate's tests (feature `vectors`, off in a build).
 #[cfg(feature = "vectors")]
 pub mod vectors {

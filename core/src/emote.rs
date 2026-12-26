@@ -651,6 +651,23 @@ impl EmoteSet {
             .is_some_and(|e| e.kind == RefKind::Gone)
     }
 
+    /// how many pooled globals this set holds: a size to watch for a change, with no walk.
+    pub fn global_len(&self) -> usize {
+        self.globals.len()
+    }
+
+    /// the pooled globals (never the room's), in no order; a flagged one's placeholder is not here.
+    pub fn globals_shown(&self) -> impl Iterator<Item = &Emote> {
+        self.globals.values().filter(|e| shown(e).is_some())
+    }
+
+    /// every emote this set draws, the room's and the globals': in no order, no copy.
+    pub fn each_shown(&self) -> impl Iterator<Item = &Emote> {
+        let room = self.room.names.values();
+        room.chain(self.globals.values())
+            .filter(|e| shown(e).is_some())
+    }
+
     /// the pooled global of this name (never the room's).
     pub fn global_get(&self, name: &str) -> Option<&Emote> {
         self.globals.get(name).and_then(shown)

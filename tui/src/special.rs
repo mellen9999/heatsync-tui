@@ -1079,6 +1079,7 @@ pub(crate) mod tests {
             note_typed: Default::default(),
             lock_ask: None,
             found: crate::found::Found::new(true),
+            emote_warm: crate::emotewarm::EmoteWarm::default(),
             picks: Default::default(),
             month: crate::clock::month_now,
             alerts: crate::alert::Alerts::default().plain(),

@@ -71,6 +71,7 @@ mod emote;
 mod emotelist;
 mod emotemenu;
 mod emotesync;
+mod emotewarm;
 mod eventhide;
 #[cfg(all(test, target_os = "linux"))]
 mod fbemoji_tests;
@@ -590,6 +591,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             note_typed: Default::default(),
             lock_ask: None,
             found: crate::found::Found::new(cfg.emote_search),
+            emote_warm: crate::emotewarm::EmoteWarm::default(),
             picks: Default::default(),
             month: crate::clock::month_now,
             alerts: Default::default(),
@@ -1012,6 +1014,7 @@ fn build_live(
         note_typed: Default::default(),
         lock_ask: None,
         found: crate::found::Found::new(true).with_twitch(twitch_login),
+        emote_warm: crate::emotewarm::EmoteWarm::default(),
         picks: Default::default(),
         month: crate::clock::month_now,
         alerts: Default::default(),

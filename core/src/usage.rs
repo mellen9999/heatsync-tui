@@ -53,6 +53,19 @@ impl Usage {
         }
     }
 
+    /// the `n` pictures used most as of `now`, strongest first (a tie by key, so the order is the same every
+    /// time). a faded one is not here.
+    pub fn top(&self, n: usize, now: u64) -> Vec<String> {
+        let mut all: Vec<(f64, &String)> = self
+            .map
+            .keys()
+            .map(|k| (self.score(k, now), k))
+            .filter(|(s, _)| *s > 0.0)
+            .collect();
+        all.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(b.1)));
+        all.into_iter().take(n).map(|(_, k)| k.clone()).collect()
+    }
+
     /// forget what has faded under the floor as of `now`.
     pub fn prune(&mut self, now: u64) {
         self.map
