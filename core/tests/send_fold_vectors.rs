@@ -8,7 +8,9 @@
 //! is `history` (`Channel::backfill`), youtube's backlog is `replay` (`meet`, then `place_cold`).
 //! a kind, field, persona or value this runner does not know is a failure, never a skip.
 
-use heatsync_core::{Channel, Extra, Message, Platform};
+use std::collections::{BTreeSet, HashMap};
+
+use heatsync_core::{Channel, Extra, Message, Platform, SendLeg, SendMark};
 use serde_json::{Map, Value};
 
 mod common;
@@ -46,6 +48,11 @@ enum Fault {
     NoYoutubeTag,
 }
 
+/// a line the server named: platform, message id, send id, how many chats the send went to
+type Named = (Platform, String, String, u32);
+/// what the case has done to one send: the legs filed, the legs the server named, the highest count it said
+type SendState = (BTreeSet<&'static str>, Vec<&'static str>, u32);
+
 const LEGS: [&str; 3] = ["twitch", "kick", "youtube"];
 
 fn plat(s: &str) -> Platform {
@@ -78,8 +85,12 @@ struct Run<'a> {
     room: Vec<&'a str>,
     plain: bool,
     ch: Channel,
-    /// message ids the server has filed, with their send ids: what a seed answers with
-    filed: Vec<(Platform, String, String)>,
+    /// message ids the server has filed, with their send ids and how many chats each send went to: what a seed
+    /// answers with
+    filed: Vec<Named>,
+    /// per send (number, by a stranger): the legs the case has filed, the legs the server has named, and the
+    /// highest count it has announced
+    sends: HashMap<(u64, bool), SendState>,
     fault: Fault,
 }
 
@@ -164,10 +175,53 @@ impl Run<'_> {
         }
     }
 
-    fn filed_now(&mut self, p: Platform, id: &str, sid: &str) {
+    fn filed_now(&mut self, p: Platform, id: &str, sid: &str, legs: u32) {
         if self.fault != Fault::NoOrigin && self.fault != Fault::NoFold {
-            self.ch.filed(p, id, sid);
+            self.ch.filed_legs(p, id, sid, legs);
         }
+    }
+
+    /// the server posted these legs of a send: it names each with how many chats the send went to (`legs` when the
+    /// case says, else the legs filed so far in the case). when the count rises, or on a seed (`always`), it names
+    /// the earlier legs again with the new count. the count it has said only rises on this side, so a lower number
+    /// arriving late is delivered as said. returns the lines named, to deliver
+    fn announce(
+        &mut self,
+        s: &Map<String, Value>,
+        legs: &[&'static str],
+        count: Option<u64>,
+        always: bool,
+    ) -> Vec<Named> {
+        let n = s.get("send").and_then(Value::as_u64).unwrap_or(1);
+        let stranger = s.get("by").and_then(Value::as_str) == Some("stranger");
+        let pre = if stranger { "s" } else { "" };
+        let st = self.sends.entry((n, stranger)).or_default();
+        st.0.extend(legs.iter().copied());
+        let count = count.map_or(st.0.len() as u32, |c| c as u32);
+        let earlier: Vec<&'static str> =
+            st.1.iter().filter(|e| !legs.contains(e)).copied().collect();
+        let rose = count > st.2;
+        st.2 = st.2.max(count);
+        for l in legs {
+            if !st.1.contains(l) {
+                st.1.push(l);
+            }
+        }
+        let named: Vec<&'static str> = if rose || always {
+            legs.iter().copied().chain(earlier).collect()
+        } else {
+            legs.to_vec()
+        };
+        let mut out = Vec::new();
+        for l in named {
+            let (p, id, sid) = (plat(l), format!("{pre}{l}-{n}"), format!("sid-{pre}{n}"));
+            match self.filed.iter_mut().find(|f| f.1 == id) {
+                Some(f) => f.3 = count,
+                None => self.filed.push((p, id.clone(), sid.clone(), count)),
+            }
+            out.push((p, id, sid, count));
+        }
+        out
     }
 
     fn step(&mut self, s: &Map<String, Value>) -> Res<()> {
@@ -182,9 +236,9 @@ impl Run<'_> {
         let allowed: &[&str] = match kind {
             "place" => &["at", "in", "send", "words"],
             "echo" => &["at", "in", "leg", "send", "by", "sid", "said", "words"],
-            "origin" => &["at", "in", "leg", "send", "by"],
+            "origin" => &["at", "in", "leg", "send", "by", "legs"],
             "tag" => &["at", "in", "send", "by", "words"],
-            "seed" => &["at", "in", "send", "by", "sees"],
+            "seed" => &["at", "in", "send", "by", "sees", "legs"],
             "history" | "replay" | "look" => &["at", "in", "rows"],
             k => {
                 return Err(format!(
@@ -209,7 +263,18 @@ impl Run<'_> {
                     .copied()
                     .ok_or("empty room")?;
                 let words = s.get("words").and_then(Value::as_str).unwrap_or("hi");
-                let m = self.msg(first, "me", None, words, at);
+                let mut m = self.msg(first, "me", None, words, at);
+                // the sending device knows how many chats its own send went to, from the first frame on
+                m.extra.send_legs = LEGS
+                    .iter()
+                    .filter(|l| self.room.contains(l))
+                    .map(|l| SendLeg {
+                        platform: plat(l),
+                        channel: "room".into(),
+                        user: self.login(l, "me"),
+                        mark: Some(SendMark::Pending),
+                    })
+                    .collect();
                 self.ch
                     .stand(m, &format!("sid-{n}"), &format!("nonce-sid-{n}"));
             }
@@ -240,10 +305,15 @@ impl Run<'_> {
                 self.arrive(m, false);
             }
             "origin" => {
-                let (id, sid, _, _) = self.line(s)?;
-                let p = plat(s["leg"].as_str().unwrap_or(""));
-                self.filed.push((p, id.clone(), sid.clone()));
-                self.filed_now(p, &id, &sid);
+                self.line(s)?;
+                let leg = LEGS[LEGS
+                    .iter()
+                    .position(|l| Some(*l) == s["leg"].as_str())
+                    .unwrap_or(0)];
+                let count = s.get("legs").and_then(Value::as_u64);
+                for (p, id, sid, legs) in self.announce(s, &[leg], count, false) {
+                    self.filed_now(p, &id, &sid, legs);
+                }
             }
             "tag" => {
                 let words = s.get("words").and_then(Value::as_str).unwrap_or("hi");
@@ -255,25 +325,23 @@ impl Run<'_> {
                 );
             }
             "seed" => {
-                let by = s.get("by").and_then(Value::as_str).unwrap_or("me");
-                let pre = if by == "me" { "" } else { "s" };
+                let mut sees = Vec::new();
                 for l in s
                     .get("sees")
                     .and_then(Value::as_array)
                     .ok_or("seed without sees")?
                 {
                     let l = l.as_str().unwrap_or("");
-                    if !LEGS.contains(&l) {
-                        return Err(format!("{}: seed leg \"{l}\"", self.name));
-                    }
-                    let (p, id, sid) = (plat(l), format!("{pre}{l}-{n}"), format!("sid-{pre}{n}"));
-                    if !self.filed.iter().any(|f| f.1 == id) {
-                        self.filed.push((p, id, sid));
+                    match LEGS.iter().find(|x| **x == l) {
+                        Some(x) => sees.push(*x),
+                        None => return Err(format!("{}: seed leg \"{l}\"", self.name)),
                     }
                 }
+                let count = s.get("legs").and_then(Value::as_u64);
+                self.announce(s, &sees, count, true);
                 if self.fault != Fault::NoSeed {
-                    for (p, id, sid) in self.filed.clone() {
-                        self.filed_now(p, &id, &sid);
+                    for (p, id, sid, legs) in self.filed.clone() {
+                        self.filed_now(p, &id, &sid, legs);
                     }
                 }
             }
@@ -364,15 +432,20 @@ impl Run<'_> {
             .messages
             .iter()
             .map(|m| {
-                let (mk, mut legs) = match &m.extra.sent {
-                    Some(s) => (
-                        "H",
-                        s.legs
-                            .iter()
-                            .map(|p| name(*p).to_string())
-                            .collect::<Vec<_>>(),
-                    ),
-                    None => (mark(m.platform), vec![name(m.platform).to_string()]),
+                // the mark is the app's own rule (what the terminal draws): [H] once the row is one message sent
+                // to two or more chats, else the one chat it is in
+                let mk = if heatsync_core::sendfold::multi(m) {
+                    "H"
+                } else {
+                    mark(m.platform)
+                };
+                let mut legs = match &m.extra.sent {
+                    Some(s) => s
+                        .legs
+                        .iter()
+                        .map(|p| name(*p).to_string())
+                        .collect::<Vec<_>>(),
+                    None => vec![name(m.platform).to_string()],
                 };
                 legs.sort();
                 let mut w = format!("{mk} {} {}", legs.join("+"), self.who_of(m));
@@ -430,6 +503,7 @@ fn run_case(c: &Value, fault: Fault) -> Res<()> {
         plain,
         ch: Channel::new("room", Platform::Twitch, CAP),
         filed: Vec::new(),
+        sends: HashMap::new(),
         fault,
     };
     let mut last = 0;
@@ -451,7 +525,7 @@ fn run_case(c: &Value, fault: Fault) -> Res<()> {
 #[test]
 fn the_file_is_a_version_this_runner_knows() {
     let f = file();
-    assert_eq!(f["version"], 1);
+    assert_eq!(f["version"], 2);
     let cases = f["cases"].as_array().unwrap();
     assert!(cases.len() >= 60);
     let mut names: Vec<&str> = cases.iter().filter_map(|c| c["name"].as_str()).collect();

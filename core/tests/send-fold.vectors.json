@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "about": "one send from any client is ONE row on every client, for every viewer, on twitch + kick + youtube (docs/send-fold.md). every client runs every case against its own channel buffer. a case is a room, a viewer and a timeline of normalized inputs; the expected rows are what the viewer sees at the end (and at every `look` step).\n\nroom: the platforms the tab carries (twitch, kick, youtube).\nwho: sender = the device that pressed send (it mints the send id and draws a placeholder); other-device = the same account on another device (no placeholder, never minted the id); viewer = a signed-in stranger; anon = logged out.\naccount: merged (default: a different login on every platform) or plain (the same login everywhere).\nsteps: in time order, `at` = ms after the send was pressed when THIS device hears it.\n  place [send, words]: the sender's local placeholder (sender only).\n  echo [leg, send, by, sid, said, words]: one platform's copy of a line. `said` = the platform's own timestamp (default `at`). `sid`: the copy carries the send id on the wire: a twitch client-nonce (only the minting device can read it) or the poller's tag on a youtube line; kick never carries one. by = me (default) | stranger.\n  origin [leg, send, by]: the chat:origin announcement the server sends once it has posted that leg, naming the send id.\n  tag [send, by, words]: the cross-device origin tag the account's other devices get for the twitch leg.\n  seed [send, by, sees]: this device asks the server which of its rows are heatsync sends and is answered with the legs in `sees` (plus every leg announced by origin before).\n  history [rows]: a backfill of twitch and kick lines (each row: leg, send, by, sid, said, words). replay [rows]: youtube's backlog or a reconnect replay.\n  look [rows]: a checkpoint: the rows right now.\nsend: which send (1 default, 2 = a second send; its ids and send id differ). words: the text (default \"hi\"; two lines with the same words are the point of some cases).\nrows: top to bottom as drawn. mark = H (a heatsync send, drawn once) | T | K | Y (a line that is only one platform's). legs = the platforms the row stands for (an unanswered placeholder stands for none). who = whose name it shows: me = a login of the sending account, stranger = someone else. words only when a case has several texts.\nlaws pinned: one send = one row in every arrival order; a leg that carries the send id folds at any distance while the row is on screen; an untagged own copy folds only inside 30s with exactly one open send, or when an origin names it; a stranger's same words never fold into ours; the same line delivered again (reconnect, replay, history) is never a new row. adapting a client: map each of its own ingestion paths to the input kind that sits where it sits (a twitch irc line = echo twitch, a kick webhook/ws line = echo kick, a youtube poll line = echo youtube, the ws frame chat:origin = origin, a history fetch = history, the youtube backlog = replay), run the cases, compare rows by mark, legs and who. a kind, field, persona or value a runner does not know is a failure, never a skip.",
+  "version": 2,
+  "about": "one send from any client is ONE row on every client, for every viewer, on twitch + kick + youtube (docs/send-fold.md). every client runs every case against its own channel buffer. a case is a room, a viewer and a timeline of normalized inputs; the expected rows are what the viewer sees at the end (and at every `look` step).\n\nroom: the platforms the tab carries (twitch, kick, youtube).\nwho: sender = the device that pressed send (it mints the send id and draws a placeholder); other-device = the same account on another device (no placeholder, never minted the id); viewer = a signed-in stranger; anon = logged out.\naccount: merged (default: a different login on every platform) or plain (the same login everywhere).\nsteps: in time order, `at` = ms after the send was pressed when THIS device hears it.\n  place [send, words]: the sender's local placeholder (sender only). the send goes out to every chat the room carries, and the sending device knows how many.\n  echo [leg, send, by, sid, said, words]: one platform's copy of a line. `said` = the platform's own timestamp (default `at`). `sid`: the copy carries the send id on the wire: a twitch client-nonce (only the minting device can read it) or the poller's tag on a youtube line; kick never carries one. by = me (default) | stranger.\n  origin [leg, send, by, legs]: the chat:origin announcement the server sends once it has posted that leg, naming the send id and how many chats the send went to (legs: by default the send's legs filed so far in this case, this one included; given when a leg in a chat this tab does not carry was filed too). when a frame raises a send's count, the server names its earlier legs again with the new count. a count only rises: a lower one arriving late changes nothing.\n  tag [send, by, words]: the cross-device origin tag the account's other devices get for the twitch leg.\n  seed [send, by, sees, legs]: this device asks the server which of its rows are heatsync sends and is answered with the legs in `sees` (plus every leg announced by origin before), each with its send's count (legs, as for origin).\n  history [rows]: a backfill of twitch and kick lines (each row: leg, send, by, sid, said, words). replay [rows]: youtube's backlog or a reconnect replay.\n  look [rows]: a checkpoint: the rows right now.\nsend: which send (1 default, 2 = a second send; its ids and send id differ). words: the text (default \"hi\"; two lines with the same words are the point of some cases).\nrows: top to bottom as drawn. mark = T | K | Y (the one chat the line is in, whoever sent it, through any app; being signed in never changes it) | H (one message sent to two or more chats at once: the row stands for 2+ legs, the server's count for its send is 2+, or the sending device sent it to 2+; or a line only on heatsync). legs = the platforms the row stands for (an unanswered placeholder stands for none). who = whose name it shows: me = a login of the sending account, stranger = someone else. words only when a case has several texts.\nlaws pinned: one send = one row in every arrival order; a leg that carries the send id folds at any distance while the row is on screen; an untagged own copy folds only inside 30s with exactly one open send, or when an origin names it; a stranger's same words never fold into ours; the same line delivered again (reconnect, replay, history) is never a new row. adapting a client: map each of its own ingestion paths to the input kind that sits where it sits (a twitch irc line = echo twitch, a kick webhook/ws line = echo kick, a youtube poll line = echo youtube, the ws frame chat:origin = origin, a history fetch = history, the youtube backlog = replay), run the cases, compare rows by mark, legs and who. a kind, field, persona or value a runner does not know is a failure, never a skip.",
   "cases": [
     {
       "name": "sender · TK · TK · tagged, origin after each echo",
@@ -2546,7 +2546,7 @@
         {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
         {"at":450,"in":"origin","leg":"twitch"}
       ],
-      "rows": [{"mark":"H","legs":["twitch"],"who":"me"}]
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"}]
     },
     {
       "name": "sender · T alone · cold tab, nothing tags it",
@@ -2556,7 +2556,7 @@
         {"at":0,"in":"place"},
         {"at":400,"in":"echo","leg":"twitch","said":100}
       ],
-      "rows": [{"mark":"H","legs":["twitch"],"who":"me"}]
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"}]
     },
     {
       "name": "sender · T alone · nothing came back yet, the placeholder stands",
@@ -2565,7 +2565,7 @@
       "steps": [
         {"at":0,"in":"place"}
       ],
-      "rows": [{"mark":"H","legs":[],"who":"me"}]
+      "rows": [{"mark":"T","legs":[],"who":"me"}]
     },
     {
       "name": "other-device · T alone · the line is the sender's, announced",
@@ -2575,7 +2575,7 @@
         {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
         {"at":450,"in":"origin","leg":"twitch"}
       ],
-      "rows": [{"mark":"H","legs":["twitch"],"who":"me"}]
+      "rows": [{"mark":"T","legs":["twitch"],"who":"me"}]
     },
     {
       "name": "viewer · T alone · a line nobody announced stays the platform's",
@@ -2595,7 +2595,7 @@
         {"at":400,"in":"echo","leg":"kick","said":200},
         {"at":450,"in":"origin","leg":"kick"}
       ],
-      "rows": [{"mark":"H","legs":["kick"],"who":"me"}]
+      "rows": [{"mark":"K","legs":["kick"],"who":"me"}]
     },
     {
       "name": "sender · K alone · cold tab, nothing tags it",
@@ -2605,7 +2605,7 @@
         {"at":0,"in":"place"},
         {"at":400,"in":"echo","leg":"kick","said":200}
       ],
-      "rows": [{"mark":"H","legs":["kick"],"who":"me"}]
+      "rows": [{"mark":"K","legs":["kick"],"who":"me"}]
     },
     {
       "name": "sender · K alone · nothing came back yet, the placeholder stands",
@@ -2614,7 +2614,7 @@
       "steps": [
         {"at":0,"in":"place"}
       ],
-      "rows": [{"mark":"H","legs":[],"who":"me"}]
+      "rows": [{"mark":"K","legs":[],"who":"me"}]
     },
     {
       "name": "other-device · K alone · the line is the sender's, announced",
@@ -2624,7 +2624,7 @@
         {"at":400,"in":"echo","leg":"kick","said":200},
         {"at":450,"in":"origin","leg":"kick"}
       ],
-      "rows": [{"mark":"H","legs":["kick"],"who":"me"}]
+      "rows": [{"mark":"K","legs":["kick"],"who":"me"}]
     },
     {
       "name": "viewer · K alone · a line nobody announced stays the platform's",
@@ -2644,7 +2644,7 @@
         {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
         {"at":450,"in":"origin","leg":"youtube"}
       ],
-      "rows": [{"mark":"H","legs":["youtube"],"who":"me"}]
+      "rows": [{"mark":"Y","legs":["youtube"],"who":"me"}]
     },
     {
       "name": "sender · Y alone · cold tab, nothing tags it",
@@ -2654,7 +2654,7 @@
         {"at":0,"in":"place"},
         {"at":400,"in":"echo","leg":"youtube","said":300}
       ],
-      "rows": [{"mark":"H","legs":["youtube"],"who":"me"}]
+      "rows": [{"mark":"Y","legs":["youtube"],"who":"me"}]
     },
     {
       "name": "sender · Y alone · nothing came back yet, the placeholder stands",
@@ -2663,7 +2663,7 @@
       "steps": [
         {"at":0,"in":"place"}
       ],
-      "rows": [{"mark":"H","legs":[],"who":"me"}]
+      "rows": [{"mark":"Y","legs":[],"who":"me"}]
     },
     {
       "name": "other-device · Y alone · the line is the sender's, announced",
@@ -2673,7 +2673,7 @@
         {"at":400,"in":"echo","leg":"youtube","said":300,"sid":true},
         {"at":450,"in":"origin","leg":"youtube"}
       ],
-      "rows": [{"mark":"H","legs":["youtube"],"who":"me"}]
+      "rows": [{"mark":"Y","legs":["youtube"],"who":"me"}]
     },
     {
       "name": "viewer · Y alone · a line nobody announced stays the platform's",
@@ -2737,7 +2737,7 @@
       "steps": [
         {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true,"by":"stranger"},
         {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
-        {"at":460,"in":"look","rows":[{"mark":"H","legs":["twitch"],"who":"stranger"}]},
+        {"at":460,"in":"look","rows":[{"mark":"T","legs":["twitch"],"who":"stranger"}]},
         {"at":700,"in":"echo","leg":"kick","said":200,"by":"stranger"},
         {"at":750,"in":"origin","leg":"kick","by":"stranger"},
         {"at":760,"in":"look","rows":[{"mark":"H","legs":["kick","twitch"],"who":"stranger"}]},
@@ -3066,6 +3066,124 @@
         {"at":750,"in":"origin","leg":"kick","by":"stranger"}
       ],
       "rows": [{"mark":"H","legs":["kick","twitch"],"who":"stranger"},{"mark":"K","legs":["kick"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · T alone · a send to one chat is its letter",
+      "room": ["twitch"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"}
+      ],
+      "rows": [{"mark":"T","legs":["twitch"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · T alone · a send to two chats is [H] by the server's count",
+      "room": ["twitch"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger","legs":2}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · T alone · the count comes before the line",
+      "room": ["twitch"],
+      "who": "viewer",
+      "steps": [
+        {"at":350,"in":"origin","leg":"twitch","by":"stranger","legs":2},
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · T alone · the count rises with the row on screen",
+      "room": ["twitch"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":460,"in":"look","rows":[{"mark":"T","legs":["twitch"],"who":"stranger"}]},
+        {"at":5000,"in":"origin","leg":"twitch","by":"stranger","legs":2}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · T alone · a lower count arriving late never takes the [H] back",
+      "room": ["twitch"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger","legs":2},
+        {"at":900,"in":"origin","leg":"twitch","by":"stranger","legs":1}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · K alone · a send to two chats is [H] by the server's count",
+      "room": ["kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"kick","said":100,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"kick","by":"stranger","legs":2}
+      ],
+      "rows": [{"mark":"H","legs":["kick"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · Y alone · a send to two chats is [H] by the server's count",
+      "room": ["youtube"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"youtube","said":100,"sid":true,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"youtube","by":"stranger","legs":2}
+      ],
+      "rows": [{"mark":"H","legs":["youtube"],"who":"stranger"}]
+    },
+    {
+      "name": "viewer · T alone · the origins answer says two chats",
+      "room": ["twitch"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"},
+        {"at":2000,"in":"seed","by":"stranger","sees":["twitch"],"legs":2}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"stranger"}]
+    },
+    {
+      "name": "anon · T alone · signed out reads the same letters",
+      "room": ["twitch"],
+      "who": "anon",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger","legs":2},
+        {"at":900,"in":"echo","leg":"twitch","said":600,"by":"stranger","send":2,"words":"yo"},
+        {"at":950,"in":"origin","leg":"twitch","by":"stranger","send":2}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"stranger","words":"hi"},{"mark":"T","legs":["twitch"],"who":"stranger","words":"yo"}]
+    },
+    {
+      "name": "other-device · T alone · your own send to two chats is [H] here too",
+      "room": ["twitch"],
+      "who": "other-device",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"sid":true},
+        {"at":450,"in":"origin","leg":"twitch","legs":2}
+      ],
+      "rows": [{"mark":"H","legs":["twitch"],"who":"me"}]
+    },
+    {
+      "name": "viewer · TK · one chat's copy alone is its letter, two copies are one [H]",
+      "room": ["twitch","kick"],
+      "who": "viewer",
+      "steps": [
+        {"at":400,"in":"echo","leg":"twitch","said":100,"by":"stranger"},
+        {"at":450,"in":"origin","leg":"twitch","by":"stranger"},
+        {"at":460,"in":"look","rows":[{"mark":"T","legs":["twitch"],"who":"stranger"}]},
+        {"at":700,"in":"echo","leg":"kick","said":200,"by":"stranger"},
+        {"at":750,"in":"origin","leg":"kick","by":"stranger"}
+      ],
+      "rows": [{"mark":"H","legs":["kick","twitch"],"who":"stranger"}]
     }
   ]
 }
