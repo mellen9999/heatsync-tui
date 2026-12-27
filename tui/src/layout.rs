@@ -1033,13 +1033,13 @@ pub(crate) fn layout_message(
     let under = crate::zebra::under_with(m, fill, look.zebra);
     let striped = under == crate::zebra::Under::Stripe;
     let look = &Look { under, ..*look };
-    let (mut rows, retry) = layout_rows(m, set, mode, maxw, look, pinged, fill.is_some());
+    let (mut rows, retry) = layout_rows(m, set, mode, maxw, look, fill.is_some());
     if retry {
         let normal = Look {
             big_rows: 0,
             ..*look
         };
-        rows = layout_rows(m, set, mode, maxw, &normal, pinged, fill.is_some()).0;
+        rows = layout_rows(m, set, mode, maxw, &normal, fill.is_some()).0;
     }
     if let Some(f) = fill {
         // a reply's dim context row stays on black, like it stays off the stripe: dim text on a fill
@@ -1065,7 +1065,6 @@ fn layout_rows(
     mode: EmoteMode,
     maxw: u16,
     look: &Look,
-    pinged: bool,
     cut: bool,
 ) -> (Vec<RowPlan>, bool) {
     // the chat color wins; a heatsync-picked one fills in for a user with none.
@@ -1229,21 +1228,11 @@ fn layout_rows(
         }
         None => {}
     }
-    // a line that pings you swaps its ": " for a blue bar — semantic, not decor. a chatter's first line
-    // here this session is marked at the row's left edge instead (`rowedge`, after the layout), never
-    // after the name: a bar there read as a stray `|` after nearly every name. the linux console marks
-    // neither: there every name ends in a plain white ": " (a line for you still wears its red fill).
-    let console = crate::zebra::console(mode);
-    b.prefix(
-        if console {
-            Span::styled(": ", palette::TEXT)
-        } else if pinged {
-            Span::styled("▌ ", palette::PING)
-        } else {
-            Span::styled(": ", palette::DIM)
-        },
-        2,
-    );
+    // a line that pings you keeps a plain white ": " like the desktop app: its red fill says it is for you
+    // (a blue `▌` there read as a purple rectangle where the colon goes). a chatter's first line here
+    // this session is marked at the row's left edge instead (`rowedge`, after the layout), never after
+    // the name: a bar there read as a stray `|` after nearly every name.
+    b.prefix(Span::styled(": ", palette::TEXT), 2);
     // /me: the user's color, italic. a highlighted line is marked by its teal fill alone (fill.rs):
     // reversed on top of the fill it read teal on a white band, not white on teal like every other fill.
     let mut hue = palette::TEXT;
@@ -2094,7 +2083,7 @@ mod wrap_tests {
             ..Look::default()
         };
         let rows = layout_message(&r, &set, EmoteMode::Text, 60, &look);
-        assert!(flat(&rows)[1].starts_with(" u▌ "));
+        assert!(flat(&rows)[1].starts_with(" u: "));
     }
 
     #[test]

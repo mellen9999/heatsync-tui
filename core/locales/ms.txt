@@ -1377,7 +1377,7 @@ group.not_member=anda tiada dalam kumpulan itu
 group.nobody=tiada satu pun nama itu di heatsync
 input.status_mod_yt_no_line=tiada baris mereka di sini · youtube menyederhana seseorang melalui baris yang mereka tulis · guna kursor v pada baris mereka
 copy.tmux_only=disalin dalam tmux sahaja · tampal dengan kekunci tmux anda, kemudian ]
-keys.marks=tanda pada sebuah baris · {first} = baris pertama mereka sejak anda membuka aplikasi · {ping} = baris yang menyebut nama anda
+keys.marks=tanda pada sebuah baris · {first} = baris pertama mereka sejak anda membuka aplikasi
 tmux.focus_hint=tmux tidak memberitahu heatsync apabila anda meninggalkan tetingkap ini, jadi loceng ketiadaan senyap · tambah `set -g focus-events on` ke ~/.tmux.conf
 tmux.palette_hint=tmux menahan warna tepat konsol · tambah `set -g allow-passthrough on` ke ~/.tmux.conf (sehingga itu, warna asal konsol dipaparkan)
 keys.feed=tab feed ialah siaran orang yang anda ikuti, /feed hot dan /feed new menunjukkan semua orang · taip untuk menyiarkan, tanpa log masuk · /feed hot|new|following|mine|#tag menukar paparan

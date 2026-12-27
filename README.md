@@ -263,7 +263,7 @@ made for dark terminals: chat is light text on your terminal's own background. e
 
 ## the marks on a line
 
-a yellow cell at the left edge of a row is that chatter's first line since you opened the app. a thick bar `▌` after the name is a line that said your name. an orange `[H]` before the name is a line sent through heatsync.
+a yellow cell at the left edge of a row is that chatter's first line since you opened the app. an orange `[H]` before the name is a line sent through heatsync.
 
 on the linux console every name ends in a plain white `:` and no edge is drawn (a line that said your name still has its red row). `?` in the app explains them too.
 

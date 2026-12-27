@@ -1377,7 +1377,7 @@ group.not_member=ви не в цій групі
 group.nobody=жодного з цих імен немає на heatsync
 input.status_mod_yt_no_line=тут немає його рядка · youtube модерує людину за рядком, який вона написала · наведіть курсор v на її рядок
 copy.tmux_only=скопійовано лише всередині tmux · встав клавішею tmux, потім ]
-keys.marks=знаки рядка · {first} = його перший рядок відтоді, як ти відкрив застосунок · {ping} = рядок, де назвали твоє ім'я
+keys.marks=знаки рядка · {first} = його перший рядок відтоді, як ти відкрив застосунок
 tmux.focus_hint=tmux не каже heatsync, що ти пішов із цього вікна, тому дзвінок відсутності мовчить · додай `set -g focus-events on` у ~/.tmux.conf
 tmux.palette_hint=tmux затримує точні кольори консолі · додай `set -g allow-passthrough on` до ~/.tmux.conf (до того видно власні кольори консолі)
 keys.feed=вкладка feed показує дописи тих, на кого ти підписаний, /feed hot і /feed new показують усіх · пиши, щоб опублікувати, вхід не потрібен · /feed hot|new|following|mine|#tag змінює вигляд

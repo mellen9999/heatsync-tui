@@ -1377,7 +1377,7 @@ group.not_member=du är inte med i den gruppen
 group.nobody=inget av de namnen finns på heatsync
 input.status_mod_yt_no_line=ingen rad från dem här · youtube modererar en person utifrån en rad de skrev · använd markören v på deras rad
 copy.tmux_only=bara kopierat inuti tmux · klistra in med din tmux-tangent och sedan ]
-keys.marks=märkena på en rad · {first} = deras första rad sedan du öppnade appen · {ping} = en rad som sa ditt namn
+keys.marks=märkena på en rad · {first} = deras första rad sedan du öppnade appen
 tmux.focus_hint=tmux säger inte till heatsync när du lämnar det här fönstret, så frånvaroklockan är tyst · lägg till `set -g focus-events on` i ~/.tmux.conf
 tmux.palette_hint=tmux håller tillbaka konsolens exakta färger · lägg till `set -g allow-passthrough on` i ~/.tmux.conf (tills dess syns konsolens egna färger)
 keys.feed=feed-fliken är inlägg från dem du följer, /feed hot och /feed new visar alla · skriv för att posta, ingen inloggning behövs · /feed hot|new|following|mine|#tag byter vy

@@ -1377,7 +1377,7 @@ group.not_member=אתה לא בקבוצה הזו
 group.nobody=אף אחד מהשמות האלה לא ב-heatsync
 input.status_mod_yt_no_line=אין כאן שורה שלו · יוטיוב מנהל אדם לפי שורה שכתב · השתמש בסמן v על השורה שלו
 copy.tmux_only=הועתק רק בתוך tmux · הדבק עם מקש ה-tmux שלך ואז ]
-keys.marks=הסימנים על שורה · {first} = השורה הראשונה שלהם מאז שפתחת את האפליקציה · {ping} = שורה שאמרה את השם שלך
+keys.marks=הסימנים על שורה · {first} = השורה הראשונה שלהם מאז שפתחת את האפליקציה
 tmux.focus_hint=tmux לא אומר ל-heatsync מתי עזבת את החלון הזה, אז פעמון ההיעדרות שותק · הוסף `set -g focus-events on` אל ~/.tmux.conf
 tmux.palette_hint=tmux מונע את צבעי הקונסולה המדויקים · הוסף `set -g allow-passthrough on` ל-~/.tmux.conf (עד אז מוצגים צבעי הקונסולה עצמה)
 keys.feed=לשונית feed היא פוסטים של אנשים שאתה עוקב אחריהם, /feed hot ו-/feed new מראים את כולם · כתוב כדי לפרסם, בלי התחברות · /feed hot|new|following|mine|#tag מחליף תצוגה

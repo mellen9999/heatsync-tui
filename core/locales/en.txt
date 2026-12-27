@@ -1377,7 +1377,7 @@ group.not_member=you're not in that group
 group.nobody=none of those names is on heatsync
 input.status_mod_yt_no_line=no line of theirs here · youtube moderates a person by a line they said · use the v cursor on their line
 copy.tmux_only=copied inside tmux only · paste it with your tmux key, then ]
-keys.marks=the marks on a line · {first} = their first line since you opened the app · {ping} = a line that said your name
+keys.marks=the marks on a line · {first} = their first line since you opened the app
 tmux.focus_hint=tmux does not tell heatsync when you leave this window, so the away bell stays quiet · add `set -g focus-events on` to ~/.tmux.conf
 tmux.palette_hint=tmux holds back the console's exact colours · add `set -g allow-passthrough on` to ~/.tmux.conf (until then the console's own colours show)
 keys.feed=the feed tab is posts from the people you follow, /feed hot and /feed new show everyone's · type to post, no login needed · /feed hot|new|following|mine|#tag changes the view

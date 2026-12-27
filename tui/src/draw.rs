@@ -2353,6 +2353,10 @@ mod drawfoot_tests;
 mod drawfill_tests;
 
 #[cfg(test)]
+#[path = "drawmention_tests.rs"]
+mod drawmention_tests;
+
+#[cfg(test)]
 mod scroll_tests {
     use super::*;
     use ratatui::backend::TestBackend;

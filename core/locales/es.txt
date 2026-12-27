@@ -1377,7 +1377,7 @@ group.not_member=no estás en ese grupo
 group.nobody=ninguno de esos nombres está en heatsync
 input.status_mod_yt_no_line=no hay ninguna línea suya aquí · youtube modera a alguien por una línea que dijo · usa el cursor v en su línea
 copy.tmux_only=copiado solo dentro de tmux · pégalo con tu tecla de tmux y luego ]
-keys.marks=las marcas de una línea · {first} = su primera línea desde que abriste la app · {ping} = una línea que dijo tu nombre
+keys.marks=las marcas de una línea · {first} = su primera línea desde que abriste la app
 tmux.focus_hint=tmux no avisa a heatsync cuando sales de esta ventana, así que el timbre de ausencia no suena · añade `set -g focus-events on` a ~/.tmux.conf
 tmux.palette_hint=tmux retiene los colores exactos de la consola · añade `set -g allow-passthrough on` a ~/.tmux.conf (hasta entonces se ven los colores propios de la consola)
 keys.feed=la pestaña feed son las publicaciones de quienes sigues, /feed hot y /feed new muestran las de todos · escribe para publicar, sin iniciar sesión · /feed hot|new|following|mine|#tag cambia la vista

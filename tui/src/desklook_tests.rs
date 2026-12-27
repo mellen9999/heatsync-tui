@@ -205,7 +205,7 @@ fn no_edge_for_a_later_line_the_switch_off_a_ping_or_the_console() {
         ..Look::default()
     };
     assert_eq!(edge_cells(&lay(&m, &off, 40)), [false]);
-    // a line that said my name wears the ping bar and its fill, not the edge
+    // a line that said my name wears its fill and a plain colon, not the edge
     let me = vec!["me".to_string()];
     let ping = Look {
         me: &me,
@@ -215,7 +215,8 @@ fn no_edge_for_a_later_line_the_switch_off_a_ping_or_the_console() {
     p.extra.session_first = true;
     let rows = lay(&p, &ping, 40);
     assert_eq!(edge_cells(&rows), [false]);
-    assert!(text(&rows[0]).contains("▌"), "{:?}", text(&rows[0]));
+    assert!(text(&rows[0]).contains(": "), "{:?}", text(&rows[0]));
+    assert!(!text(&rows[0]).contains("▌"), "{:?}", text(&rows[0]));
     // the console draws no edge: its marks are plain
     let _tty = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
     assert_eq!(edge_cells(&lay(&m, &look, 40)), [false]);

@@ -196,7 +196,7 @@ mod tests {
         assert!(bad.is_empty(), "no console stand-in: {bad:#?}");
     }
     /// a real frame of the app: a first line, a line that pinged, a reply, a sub event, a live dot. the
-    /// console pass leaves none of the glyphs the fonts lack, and the name marks read `|` and `@`.
+    /// console pass leaves none of the glyphs the fonts lack, and every name ends in a plain `:`.
     #[test]
     fn a_drawn_console_frame_writes_none_of_the_missing_glyphs() {
         use heatsync_core::{Note, NoteKind, Platform};
@@ -228,10 +228,7 @@ mod tests {
         t.draw(|f| crate::draw::ui(f, &a)).unwrap();
         let mut buf = t.backend().buffer().clone();
         let raw: String = buf.content.iter().map(|c| c.symbol()).collect();
-        assert!(
-            raw.contains('▌') && raw.contains('★'),
-            "the frame draws them: {raw}"
-        );
+        assert!(raw.contains('★'), "the frame draws them: {raw}");
         console_frame(&mut buf);
         let rows: Vec<String> = (0..12)
             .map(|y| (0..60).map(|x| buf[(x, y)].symbol()).collect())
@@ -244,7 +241,7 @@ mod tests {
             .collect();
         assert!(left.is_empty(), "still drawn: {left:?}\n{text}");
         assert!(text.contains("amy: hello"), "{text}");
-        assert!(text.contains("bob@ hey"), "{text}");
+        assert!(text.contains("bob: hey"), "{text}");
         assert!(text.contains("* dan"), "{text}");
     }
 }

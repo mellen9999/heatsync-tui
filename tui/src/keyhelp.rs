@@ -152,11 +152,10 @@ fn all_lines(width: u16) -> Vec<Line<'static>> {
     }
     all.push(Line::raw(""));
     let note_w = (width as usize).saturating_sub(2).max(8);
-    // the two marks of a line, drawn as chat draws them: a yellow cell at the row's left edge, a blue bar
-    // after the name. the console draws neither (layout: a white ": " after every name there), so there
-    // is nothing to explain there
+    // the mark of a line, drawn as chat draws it: a yellow cell at the row's left edge. the console draws
+    // none (a white ": " after every name there), so there is nothing to explain there
     if !crate::zebra::console_now() {
-        let marks = trf("keys.marks", &[("first", "█"), ("ping", "▌")]);
+        let marks = trf("keys.marks", &[("first", "█")]);
         for part in marks.split(" · ") {
             for piece in wrap(part, note_w) {
                 all.push(mark_line(&format!("  {piece}")));
@@ -201,7 +200,6 @@ fn mark_line(text: &str) -> Line<'static> {
     for c in text.chars() {
         let style = match c {
             '█' => Some(palette::WARN),
-            '▌' => Some(palette::PING),
             _ => None,
         };
         match style {
@@ -422,7 +420,7 @@ mod tests {
         // double-width characters count as two columns
         assert_eq!(wrap("表示切替", 4), ["表示", "切替"]);
     }
-    /// the `?` screen says what the two marks of a line mean, in plain words, in every width.
+    /// the `?` screen says what the mark of a line means, in plain words, in every width.
     #[test]
     fn the_help_says_what_the_marks_on_a_line_mean() {
         for w in [34u16, 60, 120] {
@@ -434,27 +432,23 @@ mod tests {
             // a narrow pane wraps the words: read them as one line
             let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
             assert!(text.contains("█ ="), "{w}: the first-line mark: {text}");
-            assert!(text.contains("▌ ="), "{w}: the pinged mark: {text}");
+            assert!(
+                !text.contains('▌'),
+                "{w}: a line for you has no bar: {text}"
+            );
             assert!(text.contains("since you opened the app"), "{w}: {text}");
-            assert!(text.contains("said your name"), "{w}: {text}");
         }
     }
 
     #[test]
     fn the_legend_draws_each_mark_in_its_chat_colour() {
-        let l = super::mark_line("  █ = first · ▌ = ping");
+        let l = super::mark_line("  █ = first");
         let first = l
             .spans
             .iter()
             .find(|s| s.content == "█")
             .expect("first mark");
-        let ping = l
-            .spans
-            .iter()
-            .find(|s| s.content == "▌")
-            .expect("ping mark");
         assert_eq!(first.style, palette::WARN);
-        assert_eq!(ping.style, palette::PING);
         assert!(l
             .spans
             .iter()
