@@ -1185,6 +1185,8 @@ mod send_tests {
         a.twitch_tx = Some(ttx);
         let (ntx, nrx) = channel();
         a.twitch_notes = Some(nrx);
+        // kick goes out over the relay: a socket that takes chat (a HEATSYNC_TOKEN run)
+        a.special.web_token = true;
         a.channels[0].extra = vec![(Platform::Kick, "x_7".into())];
         // the send is to both feeds (an untouched tab sends to one: see `an_untouched_tab_sends_to_its_one_channel`)
         assert!(a.channels[0].toggle_send("kick", true, &[], &|_, _| false));
@@ -2274,6 +2276,8 @@ mod send_tests {
 mod boxvec_tests;
 #[path = "../cheers_tests.rs"]
 mod cheers_tests;
+#[path = "../defaultleg_tests.rs"]
+mod defaultleg_tests;
 #[path = "../emotemenu_tests.rs"]
 mod emotemenu_tests;
 #[path = "../found_tests.rs"]

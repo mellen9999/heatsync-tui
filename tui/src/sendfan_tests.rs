@@ -19,6 +19,8 @@ fn merged() -> (App, Receiver<net::Outbound>, Receiver<crate::twitch::Ask>) {
     a.out = Some(tx);
     let (ttx, trx) = channel();
     a.twitch_tx = Some(ttx);
+    // kick goes out over the relay: a socket that takes chat (a HEATSYNC_TOKEN run)
+    a.special.web_token = true;
     a.channels[0].extra = vec![(Platform::Kick, "x_7".into())];
     // the send is to both feeds (an untouched tab sends to one)
     assert!(a.channels[0].toggle_send("kick", true, &[], &|_, _| false));

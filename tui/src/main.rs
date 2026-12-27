@@ -703,7 +703,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             thread: None,
             card: None,
             archive: None,
-            special: special::State::new(false),
+            special: special::State::new(false, false),
             vods: Default::default(),
             solo: None,
             unlinked: Default::default(),
@@ -933,6 +933,7 @@ fn build_live(
         .ok()
         .filter(|t| !t.is_empty());
     let ws_cli = env_token.is_none() && hs.as_ref().and_then(|c| c.socket_token()).is_some();
+    let web_token = env_token.is_some();
     let token = env_token.or_else(|| hs.as_ref().and_then(|c| c.socket_token()));
     let subs: Vec<Sub> = tabs.into_iter().flatten().collect();
     let (rx, out) = net::spawn(subs, token, feed_open);
@@ -1122,7 +1123,7 @@ fn build_live(
         thread: None,
         card: None,
         archive: None,
-        special: special::State::new(ws_cli),
+        special: special::State::new(ws_cli, web_token),
         vods: Default::default(),
         solo: None,
         unlinked: Default::default(),

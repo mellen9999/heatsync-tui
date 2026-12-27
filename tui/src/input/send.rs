@@ -663,16 +663,45 @@ pub(crate) fn answered_from(ch: &heatsync_core::Channel, id: &str) -> Option<(Pl
         .map(|m| (m.platform, m.extra.channel.clone()))
 }
 
+/// can a line to `p` leave this machine at all? the same ladder `send_leg` climbs: the heatsync login, then
+/// the platform's own sign-in made here (twitch, kick), then the HEATSYNC_TOKEN relay (kick, youtube; twitch has
+/// no relay path). youtube sends only through an account.
+pub(crate) fn can_send(app: &App, p: Platform) -> bool {
+    let relay = app.out.is_some() && app.special.web_token;
+    app.hs.is_some()
+        || match p {
+            Platform::Twitch => app.twitch_tx.is_some(),
+            Platform::Kick => app.kick_tx.is_some() || relay,
+            Platform::Youtube => relay,
+        }
+}
+
+/// the feeds a send sits out: the ones a send found unlinked, and (once something here can send at all) the
+/// ones with no way to send, so an untouched tab's one default is a feed that can carry the line. a tab with a
+/// kick sign-in only sends to kick, not to a twitch that has nothing behind it. none can send: nothing sits out
+/// beyond what a send found, and the line goes to say how to log in.
+pub(crate) fn sits_out(app: &App) -> Vec<Platform> {
+    let all = [Platform::Twitch, Platform::Kick, Platform::Youtube];
+    let mut skip: Vec<Platform> = app.unlinked.iter().copied().collect();
+    if all.into_iter().any(|p| can_send(app, p)) {
+        let none: Vec<Platform> = all
+            .into_iter()
+            .filter(|p| !can_send(app, *p) && !skip.contains(p))
+            .collect();
+        skip.extend(none);
+    }
+    skip
+}
+
 /// the sources a line typed in `ch` goes to (`heatsync_core::sendto`): the tab's choice or its one default
-/// channel, a source a send found unlinked sitting out while another carries the line (all unlinked: it still
-/// goes, and says the one log-in line). `reply` = where the line being answered came from.
+/// channel, a source with no way to send (or one a send found unlinked) sitting out while another carries the
+/// line (none can: it still goes, and says the one log-in line). `reply` = where the line being answered came from.
 pub(crate) fn legs_here<'a>(
     app: &App,
     ch: &'a heatsync_core::Channel,
     reply: Option<(Platform, &str)>,
 ) -> Vec<(Platform, &'a str)> {
-    let skip: Vec<Platform> = app.unlinked.iter().copied().collect();
-    ch.send_legs(&skip, &|p, n| app.streams.is_live(p, n), reply)
+    ch.send_legs(&sits_out(app), &|p, n| app.streams.is_live(p, n), reply)
 }
 
 /// the chip an alt+shift+digit names: 1..6 are the first six chips of a merged tab, as on the site and the
@@ -691,7 +720,7 @@ fn chip_at(c: char) -> Option<usize> {
 pub(super) fn send_to_key(app: &mut App, k: &crossterm::event::KeyEvent) -> bool {
     let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
     let alt = k.modifiers.contains(KeyModifiers::ALT);
-    let skip: Vec<Platform> = app.unlinked.iter().copied().collect();
+    let skip = sits_out(app);
     let streams = &app.streams;
     let live = |p: Platform, n: &str| streams.is_live(p, n);
     let reply = app

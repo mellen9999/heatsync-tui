@@ -23,7 +23,7 @@ pub(crate) fn spans(
     ch: &Channel,
     from: Option<(heatsync_core::Platform, &str)>,
 ) -> Vec<Span<'static>> {
-    let skip: Vec<_> = app.unlinked.iter().copied().collect();
+    let skip = crate::input::sits_out(app);
     let mut out = Vec::new();
     for c in ch.send_chips(&skip, &|p, n| app.streams.is_live(p, n), from) {
         out.push(Span::raw(" "));

@@ -63,6 +63,9 @@ pub(crate) struct State {
     pub(crate) feed_settled: bool,
     /// the relay socket is signed in with the heatsync login (not HEATSYNC_TOKEN).
     pub(crate) ws_cli: bool,
+    /// the relay socket carries a HEATSYNC_TOKEN (a web login): it takes kick and youtube lines with no heatsync
+    /// login here. a terminal login's socket never does (the server refuses chat frames on it).
+    pub(crate) web_token: bool,
     /// the "log in again" hint has been shown — it speaks once per run.
     pub(crate) hinted: bool,
     /// finished account calls (see `talk`) come back here.
@@ -130,9 +133,10 @@ pub(crate) struct State {
 }
 
 impl State {
-    pub(crate) fn new(ws_cli: bool) -> State {
+    pub(crate) fn new(ws_cli: bool, web_token: bool) -> State {
         State {
             ws_cli,
+            web_token,
             ..State::with_log(mentions::Log::load())
         }
     }
@@ -162,6 +166,7 @@ impl State {
             feed_view: Default::default(),
             feed_settled: false,
             ws_cli: false,
+            web_token: false,
             hinted: false,
             social_tx,
             social_rx,
@@ -663,6 +668,7 @@ pub(crate) fn login_ended(app: &mut App, why: crate::net::Ended) {
     app.hs = None;
     crate::liststore::account_gone(app);
     let was_cli = std::mem::replace(&mut app.special.ws_cli, false);
+    app.special.web_token = false;
     app.status = Some(
         match why {
             Ended::Suspended => tr("special.suspended"),
