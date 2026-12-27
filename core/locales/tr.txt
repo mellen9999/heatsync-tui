@@ -987,6 +987,7 @@ tabsync.opened=hesabından {n} sekme açıldı
 tabsync.same=hesabındaki sekmeler zaten açık
 whispers.all=fısıltıların ve dm'lerin hepsi bu
 whispers.loading=daha eski fısıltılar ve dm'ler yükleniyor…
+whispers.signed_out=fısıltı ve dm okumak ve göndermek için giriş yap — şunu çalıştır: heatsync-tui login
 settings.n_content=kapalı: işaretli emote sade bir kelime kalır · açınca açık odalar yeniden okunur
 settings.title=ayarlar
 settings.reset_ask=tüm ayarlar varsayılana dönsün mü? y = evet · sekmeler, giriş, dil ve kurallar kalır

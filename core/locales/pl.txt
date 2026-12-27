@@ -987,6 +987,7 @@ tabsync.opened=otwarto {n} kart(y) z twojego konta
 tabsync.same=karty z twojego konta są już otwarte
 whispers.all=to wszystkie szepty i dm-y
 whispers.loading=wczytuję starsze szepty i dm-y…
+whispers.signed_out=zaloguj się, by czytać i wysyłać whispery i dm — uruchom: heatsync-tui login
 settings.n_content=wył.: oznaczona emotka zostaje zwykłym słowem · włączenie odczytuje otwarte pokoje na nowo
 settings.title=ustawienia
 settings.reset_ask=przywrócić wszystkie ustawienia domyślne? y = tak · karty, logowanie, język i reguły zostają

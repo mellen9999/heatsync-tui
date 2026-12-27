@@ -987,6 +987,7 @@ tabsync.opened=opened {n} tab(s) from your account
 tabsync.same=your account's tabs are already open
 whispers.all=that is every whisper and dm
 whispers.loading=loading older whispers and dms…
+whispers.signed_out=log in to read and send whispers and dms — run: heatsync-tui login
 settings.n_content=off: a flagged emote stays a plain word · turning one on reads the open rooms again
 settings.title=settings
 settings.reset_ask=reset every setting to its default? y = yes · tabs, login, language and rules stay

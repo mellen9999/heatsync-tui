@@ -221,6 +221,8 @@ pub struct Config {
     pub feed_seeded: bool,
     /// the mentions tab was opened for this install once (`mentions_seeded=on`), the same way.
     pub mentions_seeded: bool,
+    /// the whispers tab was opened for this install once (`whispers_seeded=on`), the same way.
+    pub whispers_seeded: bool,
     /// blocked emotes: (key, name the block was filed under).
     pub blocks: Vec<(String, String)>,
     /// ui language: `auto` (os locale) or one of the shipped codes.
@@ -277,6 +279,20 @@ impl Config {
         self.mentions_seeded = true;
         if !self.special.contains(&heatsync_core::TabKind::Mentions) {
             self.special.push(heatsync_core::TabKind::Mentions);
+            self.special.sort();
+        }
+    }
+
+    /// the whispers tab is open from the first run, as it is in the desktop app and the extension (it worked
+    /// here all along, behind `/whispers`): opened once on the first run that has no `whispers_seeded` mark,
+    /// then only the person's own `x` or `/whispers` changes it. it sits between the feed and mentions.
+    pub fn seed_whispers(&mut self) {
+        if self.whispers_seeded {
+            return;
+        }
+        self.whispers_seeded = true;
+        if !self.special.contains(&heatsync_core::TabKind::Whispers) {
+            self.special.push(heatsync_core::TabKind::Whispers);
             self.special.sort();
         }
     }
@@ -999,6 +1015,7 @@ pub(crate) fn parse(text: &str) -> Config {
         special: Vec::new(),
         feed_seeded: false,
         mentions_seeded: false,
+        whispers_seeded: false,
         blocks: Vec::new(),
         lang: "auto".into(),
         pinned: Vec::new(),
@@ -1135,6 +1152,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "special" => cfg.special = parse_special(v),
                 "feed_seeded" => cfg.feed_seeded = flag(v).unwrap_or(cfg.feed_seeded),
                 "mentions_seeded" => cfg.mentions_seeded = flag(v).unwrap_or(cfg.mentions_seeded),
+                "whispers_seeded" => cfg.whispers_seeded = flag(v).unwrap_or(cfg.whispers_seeded),
                 "block" => cfg.blocks.extend(parse_block(v)),
                 "lang" => cfg.lang = v.trim().to_string(),
                 k => {
@@ -1593,6 +1611,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if cfg.mentions_seeded {
         out.push_str("mentions_seeded=on\n");
+    }
+    if cfg.whispers_seeded {
+        out.push_str("whispers_seeded=on\n");
     }
     out.push_str(&block_lines(&cfg.blocks));
     for key in &cfg.pinned {
@@ -2367,7 +2388,7 @@ mod tests {
         use heatsync_core::TabKind::*;
         let mut c = parse("special=whispers,mentions\nchannels=x_7\n");
         c.seed_feed();
-        assert_eq!(c.special, vec![Feed, Mentions, Whispers]);
+        assert_eq!(c.special, vec![Feed, Whispers, Mentions]);
         assert_eq!(c.channels.len(), 1);
     }
 
@@ -2401,7 +2422,7 @@ mod tests {
         use heatsync_core::TabKind::*;
         let mut c = parse("special=whispers\nfeed_seeded=on\nchannels=x_7\n");
         c.seed_mentions();
-        assert_eq!(c.special, vec![Mentions, Whispers]);
+        assert_eq!(c.special, vec![Whispers, Mentions]);
         assert_eq!(c.channels.len(), 1);
     }
 
@@ -2416,6 +2437,41 @@ mod tests {
         let mut back = parse(&render(&c));
         assert!(back.mentions_seeded);
         back.seed_mentions();
+        assert!(back.special.is_empty());
+    }
+
+    #[test]
+    fn a_fresh_install_gets_the_whispers_tab_once_between_the_feed_and_mentions() {
+        use heatsync_core::TabKind::*;
+        let mut c = parse("");
+        c.seed_feed();
+        c.seed_mentions();
+        c.seed_whispers();
+        assert_eq!(c.special, vec![Feed, Whispers, Mentions]);
+        assert!(c.whispers_seeded);
+    }
+
+    #[test]
+    fn an_old_config_gets_whispers_added_beside_its_tabs_and_keeps_them() {
+        use heatsync_core::TabKind::*;
+        let mut c =
+            parse("special=feed,mentions\nfeed_seeded=on\nmentions_seeded=on\nchannels=x_7\n");
+        c.seed_whispers();
+        assert_eq!(c.special, vec![Feed, Whispers, Mentions]);
+        assert_eq!(c.channels.len(), 1);
+    }
+
+    #[test]
+    fn a_whispers_tab_closed_after_the_first_time_stays_closed() {
+        let mut c = parse("whispers_seeded=on\nchannels=x_7\n");
+        c.seed_whispers();
+        assert!(
+            c.special.is_empty(),
+            "the mark says it was already given once"
+        );
+        let mut back = parse(&render(&c));
+        assert!(back.whispers_seeded);
+        back.seed_whispers();
         assert!(back.special.is_empty());
     }
 
@@ -2436,7 +2492,7 @@ mod tests {
             parse_special("feed, mentions,feed,bogus,"),
             vec![Feed, Mentions]
         );
-        assert_eq!(parse_special("whispers,mentions"), vec![Mentions, Whispers]);
+        assert_eq!(parse_special("whispers,mentions"), vec![Whispers, Mentions]);
         assert_eq!(parse_special("whispers,feed"), vec![Feed, Whispers]);
         assert!(parse_special("").is_empty());
         assert!(parse_special("channel").is_empty());

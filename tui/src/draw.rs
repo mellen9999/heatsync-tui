@@ -808,8 +808,8 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
     if app.hints {
         crate::hints::draw(f.buffer_mut(), body, &app.hits.borrow());
     }
-    // a follows view with nobody in it says so on the first line
-    if let Some(say) = crate::feedview::empty(app) {
+    // a follows view with nobody in it, or a whispers tab with no login, says so on the first line
+    if let Some(say) = crate::feedview::empty(app).or_else(|| crate::convos::signed_out(app)) {
         let top = Rect::new(body.x, body.y, body.width, 1);
         f.render_widget(Paragraph::new(fit(say.to_string(), top.width)), top);
     }

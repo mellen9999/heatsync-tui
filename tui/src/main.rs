@@ -527,6 +527,7 @@ fn chat(args: &[String]) -> io::Result<()> {
     if !mock_mode {
         cfg.seed_feed();
         cfg.seed_mentions();
+        cfg.seed_whispers();
     }
     // the demo reads the saved settings above and then lives in a throwaway folder: nothing it does
     // (history, mutes, logins) can reach the real files
@@ -1223,6 +1224,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
         // the feed was opened once for this install (config::seed_feed): an `x` on it stays closed
         feed_seeded: true,
         mentions_seeded: true,
+        whispers_seeded: true,
         blocks: heatsync_core::block::list(),
         lang: config::lang_setting(),
         pinned: Vec::new(),

@@ -987,6 +987,7 @@ tabsync.opened=se abrieron {n} pestaña(s) de tu cuenta
 tabsync.same=las pestañas de tu cuenta ya están abiertas
 whispers.all=esos son todos los susurros y dms
 whispers.loading=cargando susurros y dms más antiguos…
+whispers.signed_out=inicia sesión para leer y enviar susurros y dms — ejecuta: heatsync-tui login
 settings.n_content=apagado: un emote marcado sigue siendo una palabra normal · encenderlo vuelve a leer las salas abiertas
 settings.title=ajustes
 settings.reset_ask=¿restablecer todos los ajustes? y = sí · pestañas, sesión, idioma y reglas se quedan

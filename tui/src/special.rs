@@ -1428,8 +1428,8 @@ pub(crate) mod tests {
         assert_eq!(
             kinds(&a),
             vec![
-                TabKind::Mentions,
                 TabKind::Whispers,
+                TabKind::Mentions,
                 TabKind::Channel,
                 TabKind::Channel
             ]
@@ -1438,7 +1438,7 @@ pub(crate) mod tests {
         add(&mut a, TabKind::Feed);
         assert_eq!(
             kinds(&a)[..3],
-            [TabKind::Feed, TabKind::Mentions, TabKind::Whispers]
+            [TabKind::Feed, TabKind::Whispers, TabKind::Mentions]
         );
         assert_eq!(a.channels[a.focus].name, "x_7");
         assert_eq!(a.emotes.len(), a.channels.len(), "emote sets stay aligned");
@@ -1539,6 +1539,71 @@ pub(crate) mod tests {
         let mut next = crate::config::parse(&crate::config::render(&saved));
         next.seed_mentions();
         assert!(!next.special.contains(&TabKind::Mentions));
+    }
+
+    // the whispers tab is there from the first run, between the feed and mentions, as in the desktop app
+    #[test]
+    fn a_fresh_start_opens_whispers_between_the_feed_and_mentions() {
+        let mut a = app();
+        let mut cfg = crate::config::parse("");
+        cfg.seed_feed();
+        cfg.seed_mentions();
+        cfg.seed_whispers();
+        restore(&mut a, &cfg.special);
+        assert_eq!(
+            kinds(&a),
+            vec![
+                TabKind::Feed,
+                TabKind::Whispers,
+                TabKind::Mentions,
+                TabKind::Channel,
+                TabKind::Channel
+            ]
+        );
+    }
+
+    // `x` on whispers is the person's word: the save says so and the next start does not bring it back
+    #[test]
+    fn a_closed_whispers_tab_stays_closed_through_the_save_and_the_next_start() {
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let mut a = app();
+        let mut cfg = crate::config::parse("");
+        cfg.seed_whispers();
+        restore(&mut a, &cfg.special);
+        a.focus = find(&a, TabKind::Whispers).expect("whispers is open");
+        crate::input::handle_key(
+            &mut a,
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE),
+        );
+        assert!(find(&a, TabKind::Whispers).is_none(), "x closed it");
+        let saved = crate::persisted(&a);
+        assert!(!saved.special.contains(&TabKind::Whispers) && saved.whispers_seeded);
+        let mut next = crate::config::parse(&crate::config::render(&saved));
+        next.seed_whispers();
+        assert!(!next.special.contains(&TabKind::Whispers));
+    }
+
+    // signed out, the open whispers tab says what fills it and the command that starts it, not a blank
+    #[test]
+    fn an_empty_whispers_tab_with_no_login_says_what_fills_it() {
+        let mut a = app();
+        open(&mut a, TabKind::Whispers);
+        let say = crate::convos::signed_out(&a).expect("the line");
+        assert!(
+            say.contains("whispers") && say.contains("heatsync-tui login"),
+            "{say}"
+        );
+        let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 10)).unwrap();
+        t.draw(|f| crate::draw::ui(f, &a)).unwrap();
+        let b = t.backend().buffer();
+        let all: String = (0..10)
+            .flat_map(|y| (0..100).map(move |x| (x, y)))
+            .map(|(x, y)| b[(x, y)].symbol())
+            .collect();
+        assert!(all.contains(say), "drawn on the tab");
+        // not on another tab
+        a.focus = a.channels.len() - 1;
+        assert_eq!(crate::convos::signed_out(&a), None);
     }
 
     #[test]

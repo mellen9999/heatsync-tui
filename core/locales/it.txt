@@ -987,6 +987,7 @@ tabsync.opened=aperte {n} schede dal tuo account
 tabsync.same=le schede del tuo account sono già aperte
 whispers.all=questi sono tutti i sussurri e i dm
 whispers.loading=carico sussurri e dm più vecchi…
+whispers.signed_out=accedi per leggere e inviare whisper e dm — esegui: heatsync-tui login
 settings.n_content=spento: un'emote segnalata resta una parola normale · accenderlo rilegge le stanze aperte
 settings.title=impostazioni
 settings.reset_ask=ripristinare tutte le impostazioni? y = sì · schede, accesso, lingua e regole restano

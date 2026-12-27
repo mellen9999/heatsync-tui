@@ -987,6 +987,7 @@ tabsync.opened=åbnede {n} fane(r) fra din konto
 tabsync.same=din kontos faner er allerede åbne
 whispers.all=det er alle hviskninger og dm'er
 whispers.loading=henter ældre hvisken og dm'er…
+whispers.signed_out=log ind for at læse og sende whispers og dm'er — kør: heatsync-tui login
 settings.n_content=fra: en markeret emote forbliver et almindeligt ord · tænder du en, læses de åbne rum igen
 settings.title=indstillinger
 settings.reset_ask=sæt alle indstillinger til standard? y = ja · faner, login, sprog og regler bliver

@@ -987,6 +987,7 @@ tabsync.opened={n} tabblad(en) uit je account geopend
 tabsync.same=de tabbladen van je account staan al open
 whispers.all=dat zijn alle whispers en dm's
 whispers.loading=oudere whispers en dm's laden…
+whispers.signed_out=log in om whispers en dms te lezen en te sturen — voer uit: heatsync-tui login
 settings.n_content=uit: een gemarkeerde emote blijft een gewoon woord · aanzetten leest de open kamers opnieuw
 settings.title=instellingen
 settings.reset_ask=alle instellingen terug naar standaard? y = ja · tabs, login, taal en regels blijven

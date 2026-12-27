@@ -163,8 +163,8 @@ impl Platform {
 pub enum TabKind {
     Channel,
     Feed,
-    Mentions,
     Whispers,
+    Mentions,
     ModLog,
     /// a twitch vod's chat, replayed (`/vod`): never saved, never sends, takes no live line.
     Replay,
@@ -174,8 +174,8 @@ impl TabKind {
     /// every virtual tab, in pin order.
     pub const SPECIAL: [TabKind; 4] = [
         TabKind::Feed,
-        TabKind::Mentions,
         TabKind::Whispers,
+        TabKind::Mentions,
         TabKind::ModLog,
     ];
 
@@ -2512,8 +2512,9 @@ mod channel_tests {
         assert_eq!(TabKind::parse("Feed"), Some(TabKind::Feed));
         assert_eq!(TabKind::parse("x_7"), None);
         assert_eq!(TabKind::parse("channel"), None);
-        assert!(TabKind::Feed < TabKind::Mentions && TabKind::Mentions < TabKind::Whispers);
-        assert!(TabKind::Whispers < TabKind::ModLog);
+        // the desktop app's order: feed, whispers, mentions
+        assert!(TabKind::Feed < TabKind::Whispers && TabKind::Whispers < TabKind::Mentions);
+        assert!(TabKind::Mentions < TabKind::ModLog);
         assert_eq!(TabKind::parse("ModLog"), Some(TabKind::ModLog));
         assert!(!TabKind::Channel.is_special());
     }

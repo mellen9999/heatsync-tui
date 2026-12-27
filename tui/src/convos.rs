@@ -20,6 +20,15 @@ fn on_whispers(app: &App) -> bool {
         .is_some_and(|c| c.kind == TabKind::Whispers)
 }
 
+/// the one plain line an empty whispers tab says when there is no heatsync login: what fills it and the one
+/// command that starts it (the desktop app says the same, with its own key). none once signed in (the
+/// composer's hint names `/w` and `/dm` then) or while the tab holds a line.
+pub(crate) fn signed_out(app: &App) -> Option<&'static str> {
+    let ch = app.channels.get(app.focus)?;
+    (ch.kind == TabKind::Whispers && app.hs.is_none() && ch.messages.is_empty())
+        .then(|| tr("whispers.signed_out"))
+}
+
 /// `w`: open the list (on the whispers tab only, once the history has said who).
 pub(crate) fn open(app: &mut App) {
     if !on_whispers(app) {
