@@ -200,7 +200,7 @@ pub(crate) struct Place {
     pub(crate) key: String,
 }
 
-/// does `text` address any of my names (twitch + kick logins): the site's whole-word rule
+/// does `text` address any of my names (twitch, kick + youtube logins): the site's whole-word rule
 /// (`heatsync_core::mention`), so "@Alice," and "(alice)" ping and "alices" does not.
 pub(crate) fn mentions_any(text: &str, me: &[String]) -> bool {
     heatsync_core::mention::names_any(text, me)
@@ -208,7 +208,11 @@ pub(crate) fn mentions_any(text: &str, me: &[String]) -> bool {
 
 /// is `reply_to` (the display name a line answers) one of my names?
 pub(crate) fn replies_to_me(reply_to: Option<&str>, me: &[String]) -> bool {
-    reply_to.is_some_and(|r| me.iter().any(|n| n.eq_ignore_ascii_case(r)))
+    // a youtube reply names `@handle`: the `@` is not part of the name on either side
+    reply_to.is_some_and(|r| {
+        let r = heatsync_core::filter::key(r);
+        !r.is_empty() && me.iter().any(|n| heatsync_core::filter::key(n) == r)
+    })
 }
 
 /// the one gate every ping goes through (the highlight, the bar, the unread mark, the bell and
@@ -3364,5 +3368,23 @@ mod big_tests {
         assert!(rgb_wanted(Some("24bit"), false));
         assert!(!rgb_wanted(Some("256"), false));
         assert!(!rgb_wanted(None, false));
+    }
+}
+
+#[cfg(test)]
+mod reply_tests {
+    use super::*;
+
+    #[test]
+    fn a_reply_to_a_youtube_handle_is_a_reply_to_you_with_or_without_the_at() {
+        let me = ["somehandle".to_string()];
+        for r in ["@SomeHandle", "somehandle", "SOMEHANDLE"] {
+            assert!(replies_to_me(Some(r), &me), "{r}");
+        }
+        for r in ["@", "", "@bob", "somehandlex"] {
+            assert!(!replies_to_me(Some(r), &me), "{r}");
+        }
+        assert!(!replies_to_me(None, &me));
+        assert!(!replies_to_me(Some("@"), &["@".to_string()]));
     }
 }

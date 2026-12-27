@@ -1487,15 +1487,27 @@ pub fn needs_rotation(expires_at: &str, now: i64) -> bool {
 
 // ---- startup --------------------------------------------------------------
 
-/// the platform logins in a `/api/cli/me` answer (twitch, kick) — what chat
-/// calls me, for mention + reply-to-me pings.
+/// the platform logins in a `/api/cli/me` answer (twitch, kick, youtube) — what chat calls me, for
+/// mention + reply-to-me pings. a youtube login arrives as `@handle`: kept bare and lowercase, the
+/// way the desktop keeps it, so `@handle` and `handle` in any case both name me. a missing or null
+/// key (an older server) adds nothing.
 pub fn my_names(me: &Value) -> Vec<(Platform, String)> {
-    [("twitch", Platform::Twitch), ("kick", Platform::Kick)]
-        .iter()
-        .filter_map(|(p, plat)| Some((*plat, me.get(p)?.get("login")?.as_str()?)))
-        .filter(|(_, s)| !s.is_empty())
-        .map(|(plat, s)| (plat, s.to_string()))
-        .collect()
+    [
+        ("twitch", Platform::Twitch),
+        ("kick", Platform::Kick),
+        ("youtube", Platform::Youtube),
+    ]
+    .iter()
+    .filter_map(|(p, plat)| {
+        let login = me.get(p)?.get("login")?.as_str()?;
+        let login = if *plat == Platform::Youtube {
+            login.trim().trim_start_matches('@').to_lowercase()
+        } else {
+            login.to_string()
+        };
+        (!login.is_empty()).then_some((*plat, login))
+    })
+    .collect()
 }
 
 /// how long the start waits on the renewal of a token near its end: past it the current token is kept and
@@ -2102,6 +2114,27 @@ mod tests {
             ]
         );
         assert!(my_names(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn my_names_reads_the_youtube_handle_bare_and_lowercase() {
+        let me = json!({"twitch":{"login":"mel"},"youtube":{"linked":true,"login":"@SomeHandle"}});
+        assert_eq!(
+            my_names(&me),
+            [
+                (Platform::Twitch, "mel".to_string()),
+                (Platform::Youtube, "somehandle".to_string())
+            ]
+        );
+        // an older server (no key), a null login, an unlinked answer, a bare @: nothing changes
+        for none in [
+            json!({"twitch":{"login":"mel"}}),
+            json!({"twitch":{"login":"mel"},"youtube":null}),
+            json!({"twitch":{"login":"mel"},"youtube":{"linked":false,"login":null}}),
+            json!({"twitch":{"login":"mel"},"youtube":{"linked":true,"login":"@"}}),
+        ] {
+            assert_eq!(my_names(&none), [(Platform::Twitch, "mel".to_string())]);
+        }
     }
 
     #[test]

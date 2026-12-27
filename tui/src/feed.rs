@@ -217,7 +217,7 @@ pub(crate) fn drain_history(app: &mut App) {
                 .unwrap_or(0);
             // its own lines are yours; its time is what orders it among the copies of a send
             let msgs = msgs.into_iter().map(|mut m| {
-                m.extra.mine = me.iter().any(|n| m.user.eq_ignore_ascii_case(n));
+                m.extra.mine = is_me(me, &m.user);
                 if m.extra.said_ms == 0 {
                     m.extra.said_ms = m.extra.ts * 1000;
                 }
@@ -527,7 +527,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         );
     }
     let evented = l.stream.is_some();
-    let mine = l.note.is_none() && me.iter().any(|n| l.user.eq_ignore_ascii_case(n));
+    let mine = l.note.is_none() && is_me(me, &l.user);
     let chan = l.channel.clone();
     // a replayed line that says when it was said goes in by that time, cold. youtube says it in ms
     // only (`said_ms`), twitch and kick in either: whichever came, the line is placed by it
@@ -1034,6 +1034,12 @@ fn drain_notes(app: &mut App, platform: Platform) {
         }
         app.status = Some(n.text);
     }
+}
+
+/// is `user` one of my names? case and a leading `@` (a youtube handle) don't matter.
+fn is_me(me: &[String], user: &str) -> bool {
+    let u = heatsync_core::filter::key(user);
+    !u.is_empty() && me.iter().any(|n| heatsync_core::filter::key(n) == u)
 }
 
 /// finished heatsync sends / mod actions → a line in the tab they belong to (so
@@ -2387,6 +2393,33 @@ mod tests {
         assert_eq!(rung(&mut a), [7]);
         frame(&mut a, &tx, live);
         assert!(rung(&mut a).is_empty(), "one id, one ring");
+    }
+
+    #[test]
+    fn a_youtube_handle_pings_with_or_without_the_at_and_your_own_line_never_does() {
+        let (mut a, tx) = live();
+        a.me = crate::hsauth::my_names(&serde_json::json!({"youtube":{"login":"@SomeHandle"}}))
+            .into_iter()
+            .map(|(_, n)| n)
+            .collect();
+        let say = |id: &str, user: &str, text: &str| {
+            format!(
+                r#"{{"type":"youtube:chat","videoId":"vid1","messages":[{{"id":"{id}","user":"{user}","text":"{text}"}}]}}"#
+            )
+        };
+        // the verdict the row, the bar and the bell all go by: the line is not mine and it names me
+        let pings = |a: &mut App, id: &str, user: &str, text: &str| {
+            frame(a, &tx, &say(id, user, text));
+            let m = a.channels[YT_TAB].messages.back().expect("the line landed");
+            assert_eq!(m.text, text);
+            !m.extra.mine && crate::layout::pings_me(m, &a.me)
+        };
+        assert!(pings(&mut a, "a", "amy", "hi @somehandle"));
+        assert!(pings(&mut a, "b", "amy", "hi SOMEHANDLE"));
+        assert!(!pings(&mut a, "c", "amy", "hi somehandlex"));
+        // your own line, under the handle with or without its @, quotes your name and pings nothing
+        assert!(!pings(&mut a, "d", "@SomeHandle", "me @somehandle"));
+        assert!(!pings(&mut a, "e", "somehandle", "me @somehandle"));
     }
 
     #[test]
