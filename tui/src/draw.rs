@@ -1165,10 +1165,10 @@ fn essentials_fit(spans: &[Span], width: u16) -> bool {
 }
 
 /// a footer too narrow for its essentials once every other hint is gone (see `trim_hints`) gives up,
-/// in this order: the note's aside, the state's words (its coloured dot stays), the rest of the note
+/// in this order: the note's aside, the state's words, the rest of the note
 /// part by part, the note. `?` stays to the last. a note's parts end at " · " and " — ", so a command
 /// in it is never cut in two. `note` is the passive line (a newer version, not logged in), `state` the words after the
-/// dot, the last span.
+/// state, the last span.
 fn fit_footer(
     mut spans: Vec<Span<'static>>,
     note: Option<usize>,
@@ -1739,16 +1739,16 @@ pub(crate) fn draw_footer(
         return;
     }
 
-    // the state is the dot's colour. a word goes with it only when the feed is not the real one, connected:
-    // connected needs none, and the word that stood here ("live") read as "this stream is live"
-    let (dot, dot_color, state) = match &app.feed {
-        Feed::Mock(_) => ("\u{25cb} ", palette::DIM, tr("draw.state_mock")),
+    // connected shows no state at all (a green mark there read as "this stream is live"): only a feed
+    // that is not the real one, or not there yet, says so, in words and in the palette's colour
+    let (state_color, state) = match &app.feed {
+        Feed::Mock(_) => (palette::DIM, tr("draw.state_mock")),
         Feed::Live {
             connected: true, ..
-        } => ("\u{25cf} ", palette::OK, ""),
+        } => (palette::DIM, ""),
         Feed::Live {
             connected: false, ..
-        } => ("\u{25cf} ", palette::WARN, tr("draw.state_connecting")),
+        } => (palette::WARN, tr("draw.state_connecting")),
     };
     let mut spans = vec![Span::styled(" heatsync ", palette::TAG)];
     // message cursor: how much arrived while parked, and the keys that work here.
@@ -1967,22 +1967,21 @@ pub(crate) fn draw_footer(
             palette::WARN_BOLD,
         ));
     }
-    spans.push(Span::styled(dot, dot_color));
     let n = n.to_string();
     let words = if state.is_empty() {
         trf("draw.footer_count", &[("n", &n)])
     } else {
         trf("draw.footer_state", &[("state", state), ("n", &n)])
     };
-    spans.push(Span::styled(words, palette::DIM));
+    spans.push(Span::styled(words, state_color));
     let at = spans.len() - 1;
-    // a row too wide for the area gives up the channel count before any key hint: the state's word and
-    // its dot stay, and once short it stays short for this draw. when even the essentials do not fit
+    // a row too wide for the area gives up the channel count before any key hint: the state's word
+    // stays, and once short it stays short for this draw. when even the essentials do not fit
     // (`fit_footer`'s case) the count is no help and the old order of cuts stands.
     if spans.iter().map(|s| s.content.width()).sum::<usize>() > area.width as usize
         && essentials_fit(&spans, area.width)
     {
-        spans[at] = Span::styled(state, palette::DIM);
+        spans[at] = Span::styled(state, state_color);
     }
     let whole = spans.len();
     let mut spans = fit_footer(spans, note, at, area.width);
@@ -1991,7 +1990,7 @@ pub(crate) fn draw_footer(
     if spans.len() == whole
         && spans.iter().map(|s| s.content.width()).sum::<usize>() > area.width as usize
     {
-        spans[at] = Span::styled(state, palette::DIM);
+        spans[at] = Span::styled(state, state_color);
     }
     put(f, area, spans);
 }

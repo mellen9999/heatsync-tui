@@ -374,10 +374,10 @@ fn a_merged_tabs_box_draws_a_chip_per_source_lit_where_the_line_goes() {
     assert!(!row(&b, 80).contains("x_7"), "{}", row(&b, 80));
 }
 
-/// connected is the green dot and the channel count, no word: the word that stood there, "live", read as
-/// "this stream is live" on a tab whose streamer was offline. a feed that is not there yet still says so.
+/// connected shows no mark and no word, only the channel count: a green dot there read as "this stream is
+/// live" on a tab whose streamer was offline. a feed not there yet says so in one yellow word.
 #[test]
-fn a_connected_footer_is_the_dot_and_the_count_and_only_a_feed_not_there_yet_gets_a_word() {
+fn a_connected_footer_has_no_dot_and_only_a_feed_not_there_yet_gets_a_word() {
     let mut a = app();
     let feed = |connected| Feed::Live {
         rx: std::sync::mpsc::channel().1,
@@ -388,19 +388,34 @@ fn a_connected_footer_is_the_dot_and_the_count_and_only_a_feed_not_there_yet_get
     a.feed = feed(true);
     let tail = |r: &str| {
         let t = r.trim_end();
-        t[t.rfind('\u{25cf}').expect("the dot")..].to_string()
+        t[t.rfind("  ").expect("the gap before the count") + 2..].to_string()
     };
     let r = row(&a, 160);
     let count = trf("draw.footer_count", &[("n", "6")]);
-    assert_eq!(tail(&r), format!("\u{25cf} {count}"), "{r:?}");
-    assert!(!r.contains("live"), "{r:?}");
+    assert_eq!(tail(&r), count, "{r:?}");
+    assert!(!r.contains('\u{25cf}') && !r.contains("live"), "{r:?}");
+    assert!(!r.contains(tr("draw.state_connecting")), "{r:?}");
     a.feed = feed(false);
     let r = row(&a, 160);
     let state = trf(
         "draw.footer_state",
         &[("state", tr("draw.state_connecting")), ("n", "6")],
     );
-    assert_eq!(tail(&r), format!("\u{25cf} {state}"), "{r:?}");
+    assert_eq!(tail(&r), state, "{r:?}");
+    assert!(!r.contains('\u{25cf}'), "{r:?}");
+    // the word wears the palette's warn colour, the count with it; connected wears the dim one
+    let colour_of = |a: &App, word: &str| {
+        let mut t = Terminal::new(TestBackend::new(160, 1)).unwrap();
+        t.draw(|f| draw_footer(f, f.area(), a, 6, &[])).unwrap();
+        let b = t.backend().buffer();
+        let row: String = (0..160).map(|x| b[(x, 0)].symbol()).collect();
+        let x = row[..row.find(word).expect("the word")].chars().count() as u16;
+        b[(x, 0)].fg
+    };
+    assert_eq!(
+        colour_of(&a, tr("draw.state_connecting")),
+        ratatui::style::Color::Yellow
+    );
 }
 
 #[test]
@@ -416,10 +431,7 @@ fn a_logged_out_footer_shortens_its_note_before_it_loses_the_keys_screen() {
         let r = row(&a, w);
         let r = r.trim_end();
         assert!(r.contains(&keys), "{w}: {r:?}");
-        assert!(
-            r.ends_with('●') || r.ends_with(" ch"),
-            "{w}: the state's dot: {r:?}"
-        );
+        assert!(!r.contains('●'), "{w}: no dot: {r:?}");
         assert!(r.contains("not logged in"), "{w}: {r:?}");
         assert!(!r.contains('…'), "{w}: never a cut command: {r:?}");
     }
@@ -433,7 +445,7 @@ fn a_logged_out_footer_shortens_its_note_before_it_loses_the_keys_screen() {
     };
     // connected has no word to give: the aside goes, then the command
     assert_eq!(parts(&a, 160), (true, true, false), "room for all of it");
-    assert_eq!(parts(&a, 110), (true, false, false), "the aside goes first");
+    assert_eq!(parts(&a, 100), (true, false, false), "the aside goes first");
     assert_eq!(parts(&a, 60), (false, false, false), "then the command");
     // a feed not there yet says so, and that word goes between the two
     a.feed = Feed::Live {
@@ -469,7 +481,7 @@ fn a_newer_version_is_the_footers_note_and_a_narrow_one_keeps_the_version() {
         assert!(!r.contains('…'), "{w}: never a cut command: {r:?}");
     }
     assert!(
-        !row(&a, 60).contains("heatsync-tui update"),
+        !row(&a, 55).contains("heatsync-tui update"),
         "the command goes first"
     );
     a.status = Some("couldn't send".into());
@@ -511,18 +523,18 @@ fn scenarios() -> Vec<(&'static str, App)> {
 const HINTS: [&str; 6] = ["jk ", "i ", "o ", "m ", "? ", "q "];
 
 /// which of `HINTS` the english row of each footer showed at each width from 40 to 160, as runs
-/// (from this width, these bits): the floor, no later change may show fewer. measured when the connected
-/// state lost its word (the dot and the count are all of it, 7 cells shorter): every row shows a hint
-/// sooner or where it did, but for the two with a note (logged out, update), where the note's next part
-/// now fits 7 cells sooner too and, as it always has, takes the room before a hint does.
+/// (from this width, these bits): the floor, no later change may show fewer. measured when the state's
+/// dot went (2 cells shorter): every row shows a hint sooner or where it did, but for the two with a
+/// note (logged out, update), where the note's next part now fits 2 cells sooner too and, as it always
+/// has, takes the room before a hint does.
 #[rustfmt::skip]
 const BEFORE: [(&str, &[(u16, &str)]); 6] = [
-    ("plain", &[(40, "100010"), (42, "110010"), (50, "111010"), (60, "111110"), (80, "111111")]),
-    ("logged out", &[(40, "000010"), (46, "100010"), (53, "110010"), (61, "111010"), (71, "111110"), (79, "000011"), (88, "100011"), (95, "110011"), (103, "111011"), (112, "000011"), (117, "100011"), (124, "110011"), (132, "111011"), (142, "111111")]),
-    ("connecting", &[(40, "000010"), (46, "100010"), (53, "110010"), (61, "111010"), (71, "111110"), (79, "000011"), (88, "100011"), (95, "110011"), (96, "000011"), (98, "100011"), (105, "110011"), (113, "111011"), (123, "111111"), (125, "000011"), (127, "100011"), (134, "110011"), (142, "111011"), (152, "111111")]),
-    ("update", &[(40, "000010"), (45, "100010"), (52, "110010"), (60, "111010"), (62, "000010"), (67, "100010"), (74, "110010"), (82, "111010"), (92, "111110"), (112, "111111")]),
-    ("status", &[(40, "000010"), (46, "100010"), (48, "000010"), (50, "100010"), (57, "110010"), (65, "111010"), (75, "111110"), (95, "111111")]),
-    ("paused", &[(40, "100010"), (41, "000010"), (43, "100010"), (50, "110010"), (58, "111010"), (68, "111110"), (88, "111111")]),
+    ("plain", &[(40, "110010"), (48, "111010"), (58, "111110"), (78, "111111")]),
+    ("logged out", &[(40, "000010"), (44, "100010"), (51, "110010"), (59, "111010"), (69, "111110"), (77, "000011"), (86, "100011"), (93, "110011"), (101, "111011"), (110, "000011"), (115, "100011"), (122, "110011"), (130, "111011"), (140, "111111")]),
+    ("connecting", &[(40, "000010"), (44, "100010"), (51, "110010"), (59, "111010"), (69, "111110"), (77, "000011"), (86, "100011"), (93, "110011"), (94, "000011"), (96, "100011"), (103, "110011"), (111, "111011"), (121, "111111"), (123, "000011"), (125, "100011"), (132, "110011"), (140, "111011"), (150, "111111")]),
+    ("update", &[(40, "000010"), (43, "100010"), (50, "110010"), (58, "111010"), (60, "000010"), (65, "100010"), (72, "110010"), (80, "111010"), (90, "111110"), (110, "111111")]),
+    ("status", &[(40, "000010"), (44, "100010"), (46, "000010"), (48, "100010"), (55, "110010"), (63, "111010"), (73, "111110"), (93, "111111")]),
+    ("paused", &[(40, "000010"), (41, "100010"), (48, "110010"), (56, "111010"), (66, "111110"), (86, "111111")]),
 ];
 
 fn shown(r: &str) -> String {
@@ -557,8 +569,8 @@ fn the_channel_count_gives_way_before_any_key_hint_and_no_hint_is_lost() {
                 "{name} {w}: {r:?}"
             );
             assert!(
-                r.contains('●') || r.contains('○'),
-                "{name} {w}: the dot: {r:?}"
+                !r.contains('●') && !r.contains('○'),
+                "{name} {w}: a dot: {r:?}"
             );
             assert!(!r.contains('…'), "{name} {w}: {r:?}");
         }
@@ -569,8 +581,8 @@ fn the_channel_count_gives_way_before_any_key_hint_and_no_hint_is_lost() {
         &[("state", tr("draw.state_mock")), ("n", "6")],
     );
     // room for all of it: the count shows; one cell less and it goes, the hints all stay
-    assert!(row(&a, 87).contains(&count), "{:?}", row(&a, 87));
-    let r = row(&a, 86);
+    assert!(row(&a, 85).contains(&count), "{:?}", row(&a, 85));
+    let r = row(&a, 84);
     assert!(
         !r.contains(&count) && r.contains(tr("draw.state_mock")),
         "{r:?}"
@@ -578,10 +590,7 @@ fn the_channel_count_gives_way_before_any_key_hint_and_no_hint_is_lost() {
     assert_eq!(shown(&r), "111111", "{r:?}");
     // when even the essentials do not fit, the old order of cuts stands: the state's words go
     let r = row(&scenarios().remove(1).1, 80);
-    assert!(
-        r.trim_end().ends_with('●') && r.contains("login twitch|kick`"),
-        "{r:?}"
-    );
+    assert!(r.contains("login twitch|kick`"), "{r:?}");
 }
 
 #[test]
@@ -635,14 +644,14 @@ fn the_settings_hint_keeps_quit_on_an_80_column_row_and_goes_just_after_it() {
         "? keys",
         "q quit",
     ];
-    // 87 and up: all of it, the count too, every hint once
-    let r = row(&a, 87);
+    // 85 and up: all of it, the count too, every hint once
+    let r = row(&a, 85);
     assert!(r.contains(&count), "{r:?}");
     for h in hints {
         assert_eq!(r.matches(h).count(), 1, "{h}: {r:?}");
     }
-    // 80 to 86, which holds the 80 column terminal: every hint, the state's word, no count
-    for w in 80..=86 {
+    // 78 to 84, which holds the 80 column terminal: every hint, the state's word, no count
+    for w in 78..=84 {
         let r = row(&a, w);
         assert!(
             !r.contains(&count) && r.contains(tr("draw.state_mock")),
@@ -653,11 +662,11 @@ fn the_settings_hint_keeps_quit_on_an_80_column_row_and_goes_just_after_it() {
         }
     }
     // narrower: quit goes first, then this one, then the rest as before
-    for w in 72..=79 {
+    for w in 70..=77 {
         let r = row(&a, w);
         assert!(r.contains(&hint) && !r.contains(&quit), "{w}: {r:?}");
     }
-    assert!(!row(&a, 71).contains(&hint), "{:?}", row(&a, 71));
+    assert!(!row(&a, 69).contains(&hint), "{:?}", row(&a, 69));
     for w in 50..=160u16 {
         let r = row(&a, w);
         assert!(r.contains(&keys), "{w}: {r:?}");
