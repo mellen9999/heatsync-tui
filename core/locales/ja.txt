@@ -309,7 +309,6 @@ input.status_no_login_kick=未ログイン — 実行: heatsync-tui login kick �
 input.status_no_login_twitch=未ログイン — 実行: heatsync-tui login twitch · heatsync アカウントは不要
 input.status_no_pin=ピンなし
 input.status_no_pred=予測なし
-input.status_no_send_path=送信手段なし — HEATSYNC_TOKEN を設定
 input.status_not_open=未オープン: {name}
 input.status_pin_hidden=ピンを非表示
 input.status_pred_hidden=予測を非表示

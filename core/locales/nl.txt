@@ -309,7 +309,6 @@ input.status_no_login_kick=niet ingelogd — voer uit: heatsync-tui login kick �
 input.status_no_login_twitch=niet ingelogd — voer uit: heatsync-tui login twitch · geen heatsync-account nodig
 input.status_no_pin=hier is niets vastgepind
 input.status_no_pred=hier is geen voorspelling
-input.status_no_send_path=geen verzendroute — stel HEATSYNC_TOKEN in
 input.status_not_open=niet open: {name}
 input.status_pin_hidden=pin verborgen
 input.status_pred_hidden=voorspelling verborgen

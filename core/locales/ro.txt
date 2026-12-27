@@ -309,7 +309,6 @@ input.status_no_login_kick=neautentificat — rulează: heatsync-tui login kick 
 input.status_no_login_twitch=neautentificat — rulează: heatsync-tui login twitch · nu ai nevoie de cont heatsync
 input.status_no_pin=niciun pin aici
 input.status_no_pred=nicio predicție aici
-input.status_no_send_path=nu am cale de trimitere — setează HEATSYNC_TOKEN
 input.status_not_open=nu e deschis: {name}
 input.status_pin_hidden=pin ascuns
 input.status_pred_hidden=predicție ascunsă

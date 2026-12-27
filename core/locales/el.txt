@@ -309,7 +309,6 @@ input.status_no_login_kick=δεν έχεις συνδεθεί — τρέξε: he
 input.status_no_login_twitch=δεν έχεις συνδεθεί — τρέξε: heatsync-tui login twitch · δεν χρειάζεται λογαριασμός heatsync
 input.status_no_pin=δεν υπάρχει pin εδώ
 input.status_no_pred=δεν υπάρχει πρόβλεψη εδώ
-input.status_no_send_path=δεν υπάρχει διαδρομή αποστολής — όρισε HEATSYNC_TOKEN
 input.status_not_open=δεν είναι ανοιχτό: {name}
 input.status_pin_hidden=το pin κρύφτηκε
 input.status_pred_hidden=η πρόβλεψη κρύφτηκε

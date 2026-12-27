@@ -309,7 +309,6 @@ input.status_no_login_kick=ยังไม่ได้เข้าสู่ร�
 input.status_no_login_twitch=ยังไม่ได้เข้าสู่ระบบ — รัน: heatsync-tui login twitch · ไม่ต้องมีบัญชี heatsync
 input.status_no_pin=ไม่มี pin ตรงนี้
 input.status_no_pred=ไม่มีพรีดิกชันตรงนี้
-input.status_no_send_path=ไม่มีช่องทางส่ง — ตั้ง HEATSYNC_TOKEN
 input.status_not_open=ไม่ได้เปิด: {name}
 input.status_pin_hidden=ซ่อน pin แล้ว
 input.status_pred_hidden=ซ่อนพรีดิกชันแล้ว

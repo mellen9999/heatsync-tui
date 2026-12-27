@@ -309,7 +309,6 @@ input.status_no_login_kick=niezalogowany — uruchom: heatsync-tui login kick ·
 input.status_no_login_twitch=niezalogowany — uruchom: heatsync-tui login twitch · konto heatsync nie jest potrzebne
 input.status_no_pin=brak przypiętej wiadomości
 input.status_no_pred=brak predykcji
-input.status_no_send_path=brak drogi wysyłania — ustaw HEATSYNC_TOKEN
 input.status_not_open=nieotwarte: {name}
 input.status_pin_hidden=przypięta wiadomość ukryta
 input.status_pred_hidden=predykcja ukryta

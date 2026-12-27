@@ -309,7 +309,6 @@ input.status_no_login_kick=לא מחובר — הרץ: heatsync-tui login kick �
 input.status_no_login_twitch=לא מחובר — הרץ: heatsync-tui login twitch · אין צורך בחשבון heatsync
 input.status_no_pin=אין הצמדה כאן
 input.status_no_pred=אין תחזית כאן
-input.status_no_send_path=אין דרך שליחה — הגדר HEATSYNC_TOKEN
 input.status_not_open=לא פתוח: {name}
 input.status_pin_hidden=ההצמדה מוסתרת
 input.status_pred_hidden=התחזית מוסתרת

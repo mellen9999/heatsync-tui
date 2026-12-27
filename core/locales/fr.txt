@@ -309,7 +309,6 @@ input.status_no_login_kick=non connecté — lance : heatsync-tui login kick · 
 input.status_no_login_twitch=non connecté — lance : heatsync-tui login twitch · pas besoin de compte heatsync
 input.status_no_pin=pas d'épingle ici
 input.status_no_pred=pas de prédiction ici
-input.status_no_send_path=aucun moyen d'envoi — définis HEATSYNC_TOKEN
 input.status_not_open=pas ouvert : {name}
 input.status_pin_hidden=épingle masquée
 input.status_pred_hidden=prédiction masquée

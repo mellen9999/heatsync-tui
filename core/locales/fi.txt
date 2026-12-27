@@ -309,7 +309,6 @@ input.status_no_login_kick=ei kirjautunut — aja: heatsync-tui login kick · he
 input.status_no_login_twitch=ei kirjautunut — aja: heatsync-tui login twitch · heatsync-tiliä ei tarvita
 input.status_no_pin=ei kiinnitettyä tässä
 input.status_no_pred=ei ennustusta tässä
-input.status_no_send_path=ei lähetysreittiä — aseta HEATSYNC_TOKEN
 input.status_not_open=ei auki: {name}
 input.status_pin_hidden=kiinnitys piilotettu
 input.status_pred_hidden=ennustus piilotettu

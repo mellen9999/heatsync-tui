@@ -309,7 +309,6 @@ input.status_no_login_kick=sem sessão — corre: heatsync-tui login kick · nã
 input.status_no_login_twitch=sem sessão — corre: heatsync-tui login twitch · não precisa de conta heatsync
 input.status_no_pin=sem afixado aqui
 input.status_no_pred=sem previsão aqui
-input.status_no_send_path=sem via de envio — define HEATSYNC_TOKEN
 input.status_not_open=não aberto: {name}
 input.status_pin_hidden=afixado oculto
 input.status_pred_hidden=previsão oculta

@@ -309,7 +309,6 @@ input.status_no_login_kick=giriş yapılmadı — şunu çalıştır: heatsync-t
 input.status_no_login_twitch=giriş yapılmadı — şunu çalıştır: heatsync-tui login twitch · heatsync hesabı gerekmez
 input.status_no_pin=burada sabit yok
 input.status_no_pred=burada tahmin yok
-input.status_no_send_path=gönderme yolu yok — HEATSYNC_TOKEN ayarla
 input.status_not_open=açık değil: {name}
 input.status_pin_hidden=sabit gizlendi
 input.status_pred_hidden=tahmin gizlendi

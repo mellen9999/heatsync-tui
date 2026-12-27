@@ -309,7 +309,6 @@ input.status_no_login_kick=вхід не виконано — запусти: he
 input.status_no_login_twitch=вхід не виконано — запусти: heatsync-tui login twitch · акаунт heatsync не потрібен
 input.status_no_pin=тут немає закріпу
 input.status_no_pred=тут немає передбачення
-input.status_no_send_path=немає шляху надсилання — задай HEATSYNC_TOKEN
 input.status_not_open=не відкрито: {name}
 input.status_pin_hidden=закріп приховано
 input.status_pred_hidden=передбачення приховано

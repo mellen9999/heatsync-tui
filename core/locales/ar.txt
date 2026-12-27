@@ -309,7 +309,6 @@ input.status_no_login_kick=لم يتم تسجيل الدخول — شغّل: hea
 input.status_no_login_twitch=لم يتم تسجيل الدخول — شغّل: heatsync-tui login twitch · لا حاجة لحساب heatsync
 input.status_no_pin=لا تثبيت هنا
 input.status_no_pred=لا توقع هنا
-input.status_no_send_path=لا مسار إرسال — عيّن HEATSYNC_TOKEN
 input.status_not_open=غير مفتوح: {name}
 input.status_pin_hidden=التثبيت مخفي
 input.status_pred_hidden=التوقع مخفي

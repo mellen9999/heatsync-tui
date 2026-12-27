@@ -309,7 +309,6 @@ input.status_no_login_kick=login नहीं है — चलाओ: heatsync-
 input.status_no_login_twitch=login नहीं है — चलाओ: heatsync-tui login twitch · heatsync account की ज़रूरत नहीं
 input.status_no_pin=यहाँ कोई pin नहीं
 input.status_no_pred=यहाँ कोई प्रेडिक्शन नहीं
-input.status_no_send_path=भेजने का रास्ता नहीं — HEATSYNC_TOKEN सेट करो
 input.status_not_open=खुला नहीं: {name}
 input.status_pin_hidden=pin छुपा
 input.status_pred_hidden=प्रेडिक्शन छुपा

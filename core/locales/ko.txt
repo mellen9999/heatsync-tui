@@ -309,7 +309,6 @@ input.status_no_login_kick=로그인 안 됨 — 실행: heatsync-tui login kick
 input.status_no_login_twitch=로그인 안 됨 — 실행: heatsync-tui login twitch · heatsync 계정 필요 없음
 input.status_no_pin=고정 없음
 input.status_no_pred=예측 없음
-input.status_no_send_path=전송 경로 없음 — HEATSYNC_TOKEN 설정
 input.status_not_open=열려 있지 않음: {name}
 input.status_pin_hidden=고정 숨김
 input.status_pred_hidden=예측 숨김

@@ -309,7 +309,6 @@ input.status_no_login_kick=ikke logget ind — kør: heatsync-tui login kick · 
 input.status_no_login_twitch=ikke logget ind — kør: heatsync-tui login twitch · ingen heatsync-konto nødvendig
 input.status_no_pin=ingen pin her
 input.status_no_pred=ingen prediction her
-input.status_no_send_path=ingen send-vej — sæt HEATSYNC_TOKEN
 input.status_not_open=ikke åben: {name}
 input.status_pin_hidden=pin skjult
 input.status_pred_hidden=prediction skjult

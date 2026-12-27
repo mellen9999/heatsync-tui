@@ -309,7 +309,6 @@ input.status_no_login_kick=не си влязъл — пусни: heatsync-tui l
 input.status_no_login_twitch=не си влязъл — пусни: heatsync-tui login twitch · не е нужен акаунт в heatsync
 input.status_no_pin=тук няма закачено
 input.status_no_pred=тук няма предсказание
-input.status_no_send_path=няма път за пращане — задай HEATSYNC_TOKEN
 input.status_not_open=не е отворен: {name}
 input.status_pin_hidden=закаченото е скрито
 input.status_pred_hidden=предсказанието е скрито

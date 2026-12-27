@@ -572,7 +572,6 @@ input.status_no_login_kick	865b0b1c	e9fbec50
 input.status_no_login_twitch	bc8b3df9	9f7ec4b5
 input.status_no_pin	491650b9	4da4e716
 input.status_no_pred	e024505f	263708a8
-input.status_no_send_path	1d904ffc	904a602e
 input.status_not_open	99d3e4e9	e965cf85
 input.status_notify_off	9b6922ec	65b46e29
 input.status_notify_on	31bee11a	d010975f

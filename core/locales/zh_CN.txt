@@ -309,7 +309,6 @@ input.status_no_login_kick=未登录 — 请运行：heatsync-tui login kick · 
 input.status_no_login_twitch=未登录 — 请运行：heatsync-tui login twitch · 无需 heatsync 账号
 input.status_no_pin=这里没有置顶
 input.status_no_pred=这里没有预测
-input.status_no_send_path=没有发送途径 — 请设置 HEATSYNC_TOKEN
 input.status_not_open=未打开：{name}
 input.status_pin_hidden=置顶已隐藏
 input.status_pred_hidden=预测已隐藏

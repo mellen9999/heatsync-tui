@@ -309,7 +309,6 @@ input.status_no_login_kick=neprihlásený — spusti: heatsync-tui login kick ·
 input.status_no_login_twitch=neprihlásený — spusti: heatsync-tui login twitch · účet heatsync nie je potrebný
 input.status_no_pin=tu nie je žiadny pin
 input.status_no_pred=tu nie je žiadna predikcia
-input.status_no_send_path=žiadna cesta na odosielanie — nastav HEATSYNC_TOKEN
 input.status_not_open=neotvorené: {name}
 input.status_pin_hidden=pin skrytý
 input.status_pred_hidden=predikcia skrytá

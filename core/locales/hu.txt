@@ -309,7 +309,6 @@ input.status_no_login_kick=nem vagy bejelentkezve — futtasd: heatsync-tui logi
 input.status_no_login_twitch=nem vagy bejelentkezve — futtasd: heatsync-tui login twitch · nem kell heatsync-fiók
 input.status_no_pin=itt nincs kitűzés
 input.status_no_pred=itt nincs predikció
-input.status_no_send_path=nincs küldési út — állítsd be: HEATSYNC_TOKEN
 input.status_not_open=nincs nyitva: {name}
 input.status_pin_hidden=kitűzés elrejtve
 input.status_pred_hidden=predikció elrejtve
