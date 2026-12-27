@@ -16,6 +16,18 @@ fn down(_: &[String], _: &[String]) -> Option<LiveStatus> {
     None
 }
 
+/// `fake`, held until the test opens the gate: a round stays in flight for as long as the test needs it to.
+static GATE: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+static BELL: std::sync::Condvar = std::sync::Condvar::new();
+fn held(tw: &[String], kk: &[String]) -> Option<LiveStatus> {
+    let mut open = GATE.lock().unwrap();
+    while !*open {
+        open = BELL.wait(open).unwrap();
+    }
+    drop(open);
+    fake(tw, kk)
+}
+
 fn tabs() -> Vec<Channel> {
     let mut merged = Channel::new("quiet2", Platform::Twitch, 5);
     merged.extra.push((Platform::Kick, "onkick".into()));
@@ -90,11 +102,14 @@ fn it_asks_every_ninety_seconds_and_soon_after_a_tab_opens_never_two_at_once() {
     ch.push(Channel::new("onnew", Platform::Twitch, 5));
     t.tick_with(&ch, t0 + Duration::from_secs(1), fake);
     assert!(!t.inflight, "a new tab waits out the short gap");
-    t.tick_with(&ch, t0 + SOON, fake);
+    // the round is held in flight, so the next tick finds it still out however fast its thread is
+    t.tick_with(&ch, t0 + SOON, held);
     assert!(t.inflight, "then it is asked");
     let asked = t.asked.as_ref().map(|a| a.0);
     t.tick_with(&ch, t0 + SOON + EVERY, fake);
     assert_eq!(t.asked.as_ref().map(|a| a.0), asked, "one round at a time");
+    *GATE.lock().unwrap() = true;
+    BELL.notify_all();
     landed(&mut t, &ch, t0 + SOON, fake);
     assert!(t.has(ch.last().unwrap()));
 }
