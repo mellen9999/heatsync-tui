@@ -211,6 +211,9 @@ pub struct Config {
     pub hidden_paints: Vec<String>,
     /// tabs whose pings are muted (`quiet_tabs=twitch:a,kick:b`; a merged tab is every source joined with `+`).
     pub quiet_tabs: Vec<String>,
+    /// chats taken out of a tab on purpose (`legs_off=kick:amy>twitch,...`: a channel the tab still holds, `>`, the
+    /// platform taken out), so no heal puts one back after a restart; `linkedlegs` keeps them.
+    pub legs_off: Vec<String>,
     /// open tabs, in order — restored on next launch (unless CLI args
     /// override). each tab is one or more `+`-merged (platform, channel) subs.
     pub channels: Vec<Vec<(Platform, String)>>,
@@ -501,6 +504,28 @@ fn parse_quiet(v: &str) -> Vec<String> {
                         && !n.is_empty()
                         && !n.chars().any(|c| c.is_control() || c.is_whitespace())
                 })
+            });
+        if ok && !out.contains(&k) && out.len() < 200 {
+            out.push(k);
+        }
+    }
+    out
+}
+
+/// the chats named in `legs_off`: `platform:channel>platform`, nothing a path or a line could carry.
+fn parse_legs_off(v: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for k in v.split(',').map(|k| k.trim().to_lowercase()) {
+        let ok = k.len() <= 200
+            && k.split_once('>').is_some_and(|(leg, taken)| {
+                matches!(taken, "twitch" | "kick" | "youtube")
+                    && leg.split_once(':').is_some_and(|(p, n)| {
+                        matches!(p, "twitch" | "kick" | "youtube")
+                            && !n.is_empty()
+                            && !n
+                                .chars()
+                                .any(|c| c.is_control() || c.is_whitespace() || c == '>')
+                    })
             });
         if ok && !out.contains(&k) && out.len() < 200 {
             out.push(k);
@@ -1011,6 +1036,7 @@ pub(crate) fn parse(text: &str) -> Config {
         streamer: false,
         hidden_paints: Vec::new(),
         quiet_tabs: Vec::new(),
+        legs_off: Vec::new(),
         channels: Vec::new(),
         special: Vec::new(),
         feed_seeded: false,
@@ -1147,6 +1173,7 @@ pub(crate) fn parse(text: &str) -> Config {
                 "live_alert" => cfg.live_alert = flag(v).unwrap_or(cfg.live_alert),
                 "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
                 "quiet_tabs" => cfg.quiet_tabs = parse_quiet(v),
+                "legs_off" => cfg.legs_off = parse_legs_off(v),
                 "hidden_paints" => cfg.hidden_paints = parse_paint_ids(v),
                 "channels" => cfg.channels = parse_channels(v),
                 "special" => cfg.special = parse_special(v),
@@ -1514,6 +1541,9 @@ pub(crate) fn render(cfg: &Config) -> String {
     }
     if !cfg.quiet_tabs.is_empty() {
         out.push_str(&format!("quiet_tabs={}\n", cfg.quiet_tabs.join(",")));
+    }
+    if !cfg.legs_off.is_empty() {
+        out.push_str(&format!("legs_off={}\n", cfg.legs_off.join(",")));
     }
     for (on, key) in [
         (cfg.first_glow, "first_glow"),
@@ -2702,6 +2732,15 @@ mod tests {
                 (Platform::Youtube, "@examplename".to_string())
             ]
         );
+    }
+
+    #[test]
+    fn legs_off_is_read_checked_and_written_back() {
+        assert!(parse("").legs_off.is_empty());
+        assert!(!render(&parse("")).contains("legs_off"));
+        let c = parse("legs_off=Kick:Amy>twitch, nope:x>kick,twitch:a>nope,twitch:a b>kick,kick:amy>twitch,twitch:z>youtube\n");
+        assert_eq!(c.legs_off, ["kick:amy>twitch", "twitch:z>youtube"]);
+        assert!(render(&c).contains("legs_off=kick:amy>twitch,twitch:z>youtube\n"));
     }
 
     #[test]

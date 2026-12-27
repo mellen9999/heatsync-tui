@@ -1218,6 +1218,7 @@ pub(crate) fn persisted(app: &App) -> config::Config {
             q.sort();
             q
         },
+        legs_off: linkedlegs::kept(app),
         personal_emotes: app.personal.on(),
         channels,
         special,

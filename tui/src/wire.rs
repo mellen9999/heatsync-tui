@@ -3,7 +3,7 @@
 
 use crate::app::App;
 use crate::config::Config;
-use crate::{alert, badgepics, colour, palette, rulecmd};
+use crate::{alert, badgepics, colour, linkedlegs, palette, rulecmd};
 use heatsync_core::people::People;
 
 pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
@@ -59,6 +59,7 @@ pub(crate) fn from_config(app: &mut App, cfg: &Config, people: People) {
     app.events = cfg.events;
     app.alerts.streamer = cfg.streamer;
     app.alerts.quiet = cfg.quiet_tabs.iter().cloned().collect();
+    linkedlegs::restore(app, &cfg.legs_off);
     app.filters = cfg.filters();
     app.people = people;
     app.rules = rulecmd::load(&app.people);

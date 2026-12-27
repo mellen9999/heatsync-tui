@@ -300,3 +300,52 @@ fn naming_a_chat_again_clears_it() {
     settle(&mut a);
     assert!(legs(&a.channels[0]).contains(&"kick:a_strm_01".to_string()));
 }
+
+#[test]
+fn a_chat_taken_out_stays_out_after_a_restart_with_no_login_at_all() {
+    let mut a = rig();
+    crate::openchan::open(&mut a, "z_strm_01");
+    settle(&mut a);
+    a.manage_cursor = 0;
+    a.input.clear();
+    crate::slots::apply_for_test(&mut a, Platform::Kick);
+    assert_eq!(legs(&a.channels[0]).len(), 2);
+    // what the config keeps, written and read back
+    let saved = crate::config::parse(&crate::config::render(&crate::persisted(&a)));
+    assert_eq!(saved.legs_off.len(), 2, "{:?}", saved.legs_off);
+    let tab = saved.channels[0]
+        .iter()
+        .map(|(p, n)| {
+            format!(
+                "{}:{n}",
+                if *p == Platform::Youtube {
+                    "yt"
+                } else {
+                    p.id()
+                }
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("+");
+    // a restart without the memory fills kick again on the next pick: that is the gap
+    let mut control = rig();
+    crate::input::open_channel(&mut control, &tab);
+    crate::openchan::open(&mut control, "z_strm_01");
+    settle(&mut control);
+    assert_eq!(legs(&control.channels[0]).len(), 3);
+    // with it, kick stays out
+    let mut b = rig();
+    crate::input::open_channel(&mut b, &tab);
+    restore(&mut b, &saved.legs_off);
+    crate::openchan::open(&mut b, "z_strm_01");
+    settle(&mut b);
+    assert_eq!(
+        legs(&b.channels[0]),
+        ["twitch:z_strm_01", "youtube:@a_strm_01"]
+    );
+    // naming it again is saved too: nothing is kept for it
+    b.manage_cursor = 0;
+    b.input = "a_strm_01".into();
+    crate::slots::apply_for_test(&mut b, Platform::Kick);
+    assert!(crate::persisted(&b).legs_off.is_empty());
+}

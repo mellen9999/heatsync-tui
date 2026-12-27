@@ -404,6 +404,8 @@ fn the_screen_lists_every_key_the_config_file_understands() {
     // command of their own (`/banreason`)
     let state = [
         "channels",
+        // the chats taken out of a tab on purpose, kept so a restart does not fill one back in
+        "legs_off",
         "special",
         "feed_seeded",
         "mentions_seeded",

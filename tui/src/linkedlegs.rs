@@ -130,6 +130,37 @@ pub(crate) fn drain(app: &mut App) {
     }
 }
 
+/// the chats taken out of a tab that is still open, as the config keeps them (`legs_off`): so a restart does not
+/// forget one, signed in or not. sorted, so the file only changes when they do.
+pub(crate) fn kept(app: &App) -> Vec<String> {
+    let mut out: Vec<String> = app
+        .linked
+        .off
+        .iter()
+        .filter(|(p, n, _)| app.channels.iter().any(|c| c.matches(*p, n)))
+        .map(|(p, n, taken)| format!("{}:{n}>{}", p.id(), taken.id()))
+        .collect();
+    out.sort();
+    out
+}
+
+/// what the config kept (`kept`), back in the memory the heal reads.
+pub(crate) fn restore(app: &mut App, kept: &[String]) {
+    for k in kept {
+        let parsed = k.split_once('>').and_then(|(leg, taken)| {
+            let (p, n) = leg.split_once(':')?;
+            Some((
+                Platform::from_id(p)?,
+                n.to_string(),
+                Platform::from_id(taken)?,
+            ))
+        });
+        if let Some(t) = parsed {
+            app.linked.off.insert(t);
+        }
+    }
+}
+
 /// the account's list says which chats were taken out of which tab (`legsOff`): remembered the same way, so a
 /// tab that opens from the list, or a pick of its streamer, does not fill one in. only adds: a chat taken out
 /// here and not written yet is not forgotten by a list that has not heard of it.
