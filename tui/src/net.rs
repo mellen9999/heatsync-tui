@@ -120,6 +120,11 @@ pub enum ChatEvent {
     },
     /// a youtube `connected` that adds the channel's name or the title (see ytnamed.rs).
     YtNamed(crate::ytnamed::Named),
+    /// a youtube feed is up (`connected`) or is not (ended, not live, chat off, a waiting room): the tab's live mark.
+    YtLive {
+        key: String,
+        on: bool,
+    },
     /// a twitch channel's chat modes (roomstate).
     Room(String, proto::RoomState),
     /// a mention hit, whisper, DM or feed row for a virtual tab.
@@ -442,6 +447,16 @@ fn run(
     }
 }
 
+/// what a youtube status says of the live mark: `connected` is on, a stream that is over, not there or only
+/// waiting is off, anything else (an error, a busy server) says nothing either way.
+fn yt_on(status: &str) -> Option<bool> {
+    match status {
+        "connected" => Some(true),
+        "ended" | "not-live" | "chat-off" | "upcoming" => Some(false),
+        _ => None,
+    }
+}
+
 enum SessionEnd {
     ReceiverGone,
     Dropped,
@@ -525,6 +540,17 @@ fn session(
                         title,
                         line,
                     } => {
+                        if let Some(on) = yt_on(&status) {
+                            if tx
+                                .send(ChatEvent::YtLive {
+                                    key: key.clone(),
+                                    on,
+                                })
+                                .is_err()
+                            {
+                                return SessionEnd::ReceiverGone;
+                            }
+                        }
                         let show = carry.live.note(&key, &video, &status, Instant::now());
                         // a `connected` is told once, and told better when the name comes after: it
                         // goes the relabelling way, which also labels the tab with the channel's name
@@ -1050,6 +1076,67 @@ mod tests {
         assert_eq!(said(vec![on]), 0, "a new socket onto the same stream");
         assert_eq!(said(vec![off]), 1, "gone again after being up");
         assert_eq!(said(vec![off]), 0);
+    }
+
+    // the live mark of a youtube tab is the feed's own word: connected is on, a stream that ended, a channel
+    // that is not live and a chat that is off are off, a waiting room is off too, an error says nothing
+    #[test]
+    fn a_youtube_feeds_status_moves_its_tabs_live_mark() {
+        let status = |s: &str| {
+            format!(
+                r#"{{"type":"youtube:status","channelId":"@made_up","status":"{s}","videoId":"vid12345678","channelName":"made up","title":"show"}}"#
+            )
+        };
+        let (tx, events) = mpsc::channel();
+        let (_out_tx, out) = mpsc::channel();
+        let mut subs = vec![(Platform::Youtube, "@made_up".to_string())];
+        let (mut feed, mut carry) = (false, Carry::default());
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/", l.local_addr().unwrap());
+        let frames: Vec<String> = [
+            "connected",
+            "error",
+            "upcoming",
+            "connected",
+            "ended",
+            "not-live",
+        ]
+        .iter()
+        .map(|s| status(s))
+        .collect();
+        let server = thread::spawn(move || {
+            let (s, _) = l.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            for f in frames {
+                ws.send(WsMsg::Text(f.into())).unwrap();
+            }
+            let _ = ws.close(None);
+            let _ = ws.flush();
+            thread::sleep(Duration::from_millis(300));
+        });
+        let _ = session(
+            &mut subs,
+            &None,
+            &mut feed,
+            &tx,
+            &out,
+            &mut carry,
+            (&url, Duration::from_secs(5)),
+        );
+        server.join().unwrap();
+        let marks: Vec<(String, bool)> = events
+            .try_iter()
+            .filter_map(|e| match e {
+                ChatEvent::YtLive { key, on } => Some((key, on)),
+                _ => None,
+            })
+            .collect();
+        let at = |on| ("@made_up".to_string(), on);
+        assert_eq!(
+            marks,
+            [at(true), at(false), at(true), at(false), at(false)],
+            "an error moves nothing"
+        );
     }
 
     // a server that ends a login says so with a close code; the same token would be turned away

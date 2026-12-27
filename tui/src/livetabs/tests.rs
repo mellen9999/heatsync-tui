@@ -163,3 +163,25 @@ fn watch_plays_the_live_leg_of_a_merged_tab_else_the_first() {
     feed.kind = TabKind::Feed;
     assert_eq!(t.watch_leg(&feed), None);
 }
+
+#[test]
+fn a_youtube_tab_is_live_while_its_feed_says_so_and_a_round_never_wipes_it() {
+    let ch = tabs();
+    let mut t = LiveTabs::default();
+    assert!(!t.has(&ch[3]));
+    assert!(
+        t.mark(Platform::Youtube, "@OnYt", true),
+        "the socket's word, any case"
+    );
+    assert!(t.has(&ch[3]));
+    // the ask for twitch and kick comes back and the keep pass runs: the youtube mark stays
+    landed(&mut t, &ch, Instant::now(), fake);
+    assert!(t.has(&ch[3]), "a round of asks is not the feed's word");
+    assert!(t.mark(Platform::Youtube, "@onyt", false));
+    assert!(!t.has(&ch[3]));
+    // a tab that is closed takes its mark with it
+    t.mark(Platform::Youtube, "@onyt", true);
+    let gone = &ch[..3];
+    assert!(t.tick_with(gone, Instant::now(), down));
+    assert!(!t.has(&ch[3]));
+}

@@ -1,7 +1,8 @@
 //! the live mark on a tab (the extension's and the desktop app's live dot): heatsync's public live-status
 //! for the open twitch and kick channels, asked every 90s and a moment after the open set changes, on its
-//! own thread; a go-live or sign-off from the socket moves it at once. a failed answer keeps the marks it
-//! had. the ask names only the channels already open here, to the address the `o` picker already asks;
+//! own thread; a go-live or sign-off from the socket moves it at once. a youtube tab is live while its
+//! feed says `connected` (the socket's word, never a line: a replayed backlog is not a stream), off when it
+//! says ended, not live or chat off. a failed answer keeps the marks it had. the ask names only the channels already open here, to the address the `o` picker already asks;
 //! no login is needed or sent.
 
 use crate::picker::Live as Names;
@@ -67,6 +68,17 @@ fn open(channels: &[Channel]) -> Names {
     out
 }
 
+/// the youtube names open in any channel tab, lowercase: what a feed's `connected` may mark.
+fn open_yt(channels: &[Channel]) -> Vec<String> {
+    channels
+        .iter()
+        .filter(|c| c.kind == TabKind::Channel)
+        .flat_map(Channel::subs)
+        .filter(|(p, _)| *p == Platform::Youtube)
+        .map(|(_, n)| n.to_lowercase())
+        .collect()
+}
+
 impl LiveTabs {
     /// `--mock`: these are live, and nothing is asked.
     pub(crate) fn seeded(live: &[(Platform, String)]) -> LiveTabs {
@@ -85,8 +97,8 @@ impl LiveTabs {
         ch.kind == TabKind::Channel && ch.subs().any(|(p, n)| self.live.has(p, n))
     }
 
-    /// the leg of this tab to play: the first one the dot says is live, else the first leg (youtube legs
-    /// carry no dot, and a stream the dot has not caught yet is still worth trying). a virtual tab has none.
+    /// the leg of this tab to play: the first one the dot says is live, else the first leg (a stream the dot has
+    /// not caught yet is still worth trying). a virtual tab has none.
     pub(crate) fn watch_leg<'a>(&self, ch: &'a Channel) -> Option<(Platform, &'a str)> {
         ch.subs()
             .find(|(p, n)| self.live.has(*p, n))
@@ -118,10 +130,11 @@ impl LiveTabs {
             }
         }
         let now = open(channels);
+        let yt = open_yt(channels);
         changed |= self.live.keep(|p, n| match p {
             Platform::Twitch => now.0.iter().any(|o| o == n),
             Platform::Kick => now.1.iter().any(|o| o == n),
-            Platform::Youtube => false,
+            Platform::Youtube => yt.iter().any(|o| o == n),
         });
         let due = match &self.asked {
             None => true,

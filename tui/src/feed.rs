@@ -843,6 +843,9 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
                 app.refresh.yt_video.insert(key.to_ascii_lowercase(), video);
             }
             ChatEvent::YtNamed(named) => crate::ytnamed::relabel(app, named, now),
+            ChatEvent::YtLive { key, on } => {
+                app.live_tabs.mark(Platform::Youtube, &key, on);
+            }
             ChatEvent::Room(c, r) => {
                 for l in app.rooms.update(&c, r) {
                     deliver(app, l, now);
@@ -1700,6 +1703,27 @@ mod tests {
         let m = a.channels[YT_TAB].messages.back().unwrap();
         assert_eq!(m.extra.ticket, Some(78));
         assert!(m.refs().get("Pog").is_none());
+    }
+
+    // the feed's word reaches the tab bar: a youtube tab wears the live mark while its feed is connected
+    #[test]
+    fn a_youtube_live_word_marks_and_clears_its_tab() {
+        let (mut a, tx) = live();
+        assert!(!a.live_tabs.has(&a.channels[YT_TAB]));
+        tx.send(ChatEvent::YtLive {
+            key: "vid1".into(),
+            on: true,
+        })
+        .unwrap();
+        drain_feed(&mut a);
+        assert!(a.live_tabs.has(&a.channels[YT_TAB]));
+        tx.send(ChatEvent::YtLive {
+            key: "vid1".into(),
+            on: false,
+        })
+        .unwrap();
+        drain_feed(&mut a);
+        assert!(!a.live_tabs.has(&a.channels[YT_TAB]));
     }
 
     #[test]
