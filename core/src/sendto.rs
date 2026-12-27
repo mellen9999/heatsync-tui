@@ -47,6 +47,37 @@ pub fn too_long(p: Platform, text: &str) -> bool {
     cost(p, text) > p.max_chars()
 }
 
+/// youtube has no reply threading, so the youtube copy of an answer opens with the `@name` it answers (the
+/// extension's `ytReplyText`, the desktop app's `yt_reply_text`). `author` is the name as the row shows it, with or
+/// without its `@` (a youtube chatter's name already has one). left alone when the line already opens with the
+/// name, when there is no name, and when the name would push the line past youtube's cap. a `/me` line keeps its
+/// `/me` in front: the name goes into the action.
+pub fn yt_reply_text(text: &str, author: &str) -> String {
+    let author = author.trim().trim_start_matches('@');
+    if author.is_empty() {
+        return text.to_string();
+    }
+    let (lead, body) = match text.strip_prefix("/me ") {
+        Some(rest) => ("/me ", rest),
+        None => ("", text),
+    };
+    let head = format!("@{author}");
+    let t = body.trim_start();
+    let already = t
+        .get(..head.len())
+        .is_some_and(|h| h.eq_ignore_ascii_case(&head))
+        && t[head.len()..]
+            .chars()
+            .next()
+            .is_none_or(char::is_whitespace);
+    let with = format!("{head} {body}");
+    if already || too_long(Platform::Youtube, with.trim()) {
+        text.to_string()
+    } else {
+        format!("{lead}{with}")
+    }
+}
+
 /// where, in characters, a line first goes past what the tightest of `legs` takes: everything from
 /// there on is too long. `None` = it all fits. no feed counts as the common 500.
 pub fn over_at(text: &str, legs: &[Platform]) -> Option<usize> {
@@ -326,6 +357,25 @@ mod tests {
 
     fn ids(v: Vec<String>) -> Vec<String> {
         v
+    }
+
+    #[test]
+    fn a_youtube_answer_opens_with_the_name_it_answers_once_and_only_when_it_fits() {
+        // a youtube chatter's name comes with its @, a twitch login without: one @ either way
+        assert_eq!(yt_reply_text("gg", "@Bob"), "@Bob gg");
+        assert_eq!(yt_reply_text("gg", "bob"), "@bob gg");
+        assert_eq!(yt_reply_text("/me waves", "@Bob"), "/me @Bob waves");
+        // already opening with the name (any case, then a space or nothing) it is left alone
+        assert_eq!(yt_reply_text("@bob gg", "@Bob"), "@bob gg");
+        assert_eq!(yt_reply_text("@Bob", "@Bob"), "@Bob");
+        assert_eq!(yt_reply_text("@bobby gg", "@Bob"), "@Bob @bobby gg");
+        assert_eq!(yt_reply_text("gg", ""), "gg");
+        assert_eq!(yt_reply_text("gg", "@"), "gg");
+        // the name must not push the line past youtube's 200
+        let full = "a".repeat(200);
+        assert_eq!(yt_reply_text(&full, "@Bob"), full);
+        let snug = "a".repeat(195);
+        assert_eq!(yt_reply_text(&snug, "@Bob").chars().count(), 200);
     }
 
     #[test]

@@ -561,9 +561,10 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     // the answered leg could not be sent on and another carries the line: the reply cannot thread there
     // (its id belongs to its own platform), so the line says whom it answers instead
     let named = match (&reply, &reply_on) {
-        (Some(_), Some(_)) if !legs.iter().enumerate().any(|(i, (p, n))| threads(i, *p, n)) => {
-            app.reply.as_ref().map(|(_, user)| format!("@{user} "))
-        }
+        (Some(_), Some(_)) if !legs.iter().enumerate().any(|(i, (p, n))| threads(i, *p, n)) => app
+            .reply
+            .as_ref()
+            .map(|(_, user)| format!("@{} ", user.trim_start_matches('@'))),
         _ => None,
     };
     let text = match &named {
@@ -573,17 +574,29 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     let typed = text.clone();
     // a saved emote under a private alias of yours goes out as its picture's own name (law v9)
     let text = shipped(app, &typed).sent;
+    let answered_name = app.reply.as_ref().map(|(_, user)| user.clone());
+    let mut solo_typed = typed.clone();
     for (i, (platform, name)) in legs.iter().enumerate() {
         let leg_reply = reply.clone().filter(|_| threads(i, *platform, name));
+        // youtube cannot thread: its copy of an answer opens with the name it answers, and its stand-in row
+        // says the same, so the echo that comes back finds it
+        let (leg_text, leg_typed) = match (platform, &leg_reply, &answered_name) {
+            (Platform::Youtube, Some(_), Some(who)) => (
+                heatsync_core::sendto::yt_reply_text(&text, who),
+                heatsync_core::sendto::yt_reply_text(&typed, who),
+            ),
+            _ => (text.clone(), typed.clone()),
+        };
+        solo_typed.clone_from(&leg_typed);
         // the pictures count once, however many feeds the line went to
         let used = if went == 0 { used.clone() } else { Vec::new() };
         if send_leg(
             app,
             *platform,
             name,
-            &text,
+            &leg_text,
             leg_reply,
-            (&typed, &sid, at),
+            (&leg_typed, &sid, at),
             used,
         ) {
             went += 1;
@@ -602,7 +615,8 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         crate::found::keep_picks(app, &picked);
         crate::found::end_walk(app);
         app.line.accept();
-        app.solo = (legs.len() == 1).then(|| (legs[0].0, legs[0].1.clone(), typed));
+        // what a refusal hands back is the words as that one feed was sent them
+        app.solo = (legs.len() == 1).then(|| (legs[0].0, legs[0].1.clone(), solo_typed));
     }
     Flow::Continue
 }

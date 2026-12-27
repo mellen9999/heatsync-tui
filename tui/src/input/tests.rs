@@ -1979,6 +1979,54 @@ mod send_tests {
         assert_eq!(chats(&rx).len(), 1);
     }
 
+    // youtube has no reply threading: the answer opens with the name it answers, once, whatever way the name
+    // reads (a youtube chatter's comes with its @), and the stand-in row reads the same as what went out
+    #[test]
+    fn a_reply_to_a_youtube_line_opens_with_its_at_name_and_the_stand_in_says_the_same() {
+        let (mut a, rx) = app();
+        a.special.web_token = true;
+        a.focus = a.channels.len() - 1;
+        a.mode = InputMode::Insert;
+        let mut m = crate::sendmark::stand_in(Platform::Youtube, "vid1", "@Bob", "yo", 1);
+        m.extra.send = None;
+        m.id = Some("yt-1".into());
+        m.user = "@Bob".into();
+        a.channels[a.focus].messages.push_back(m);
+        a.reply = Some(("yt-1".into(), "@Bob".into()));
+        enter(&mut a, "hi", 1);
+        let sent = chats(&rx);
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert_eq!(
+            (sent[0].0, sent[0].2.as_str()),
+            (Platform::Youtube, "@Bob hi")
+        );
+        let row = a.channels[a.focus].messages.back().unwrap();
+        assert_eq!(row.text, "@Bob hi", "the row you see is the line that went");
+        // a line that already opens with the name is not given it twice
+        a.reply = Some(("yt-1".into(), "@Bob".into()));
+        enter(&mut a, "@bob again", 1);
+        assert_eq!(chats(&rx)[0].2, "@bob again");
+    }
+
+    // the youtube leg of the tab cannot send (no account), twitch can: the answer goes to twitch with the
+    // name it answers, one @, never "@@Bob"
+    #[test]
+    fn an_answer_to_a_youtube_line_that_twitch_carries_names_whom_it_answers_with_one_at() {
+        let (mut a, _rx, trx, _n) = merged();
+        a.special.web_token = false;
+        a.channels[0].extra = vec![(Platform::Youtube, "@lofi".into())];
+        let mut m = crate::sendmark::stand_in(Platform::Youtube, "@lofi", "@Bob", "yo", 1);
+        m.extra.send = None;
+        m.id = Some("yt-1".into());
+        m.user = "@Bob".into();
+        a.channels[0].messages.push_back(m);
+        a.reply = Some(("yt-1".into(), "@Bob".into()));
+        enter(&mut a, "hi", 1);
+        let tw: Vec<_> = trx.try_iter().collect();
+        assert_eq!(tw.len(), 1);
+        assert_eq!(tw[0].1, "@Bob hi");
+    }
+
     fn refuse_twitch(a: &mut App, ntx: &Sender<crate::twitch::Note>, why: &str) {
         ntx.send(crate::twitch::Note {
             channel: Some("x_7".into()),
