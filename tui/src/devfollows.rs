@@ -161,7 +161,8 @@ pub fn run() -> std::io::Result<()> {
     let ask = || {
         // never asked (or no login at all, or one twitch turned down): say so in plain words, then ask once
         println!("{}\n", tr("follows.ask"));
-        platlogin::login_with(Platform::Twitch, true, false).map_err(|e| e.to_string())?;
+        platlogin::login_with(Platform::Twitch, true, Default::default())
+            .map_err(|e| e.to_string())?;
         held_me().ok_or_else(|| tr("follows.failed").to_string())
     };
     let base = hsauth::base_url().unwrap_or_else(|e| fail(e));

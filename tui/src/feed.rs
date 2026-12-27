@@ -946,6 +946,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     }
     special::drain_backlog(app);
     talk::drain(app);
+    crate::devwhispers::tick(app);
     crate::accounttabs::sync(app);
     got
 }

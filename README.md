@@ -108,6 +108,7 @@ heatsync-tui streamer_one streamer_two kick:streamer_three     # pick channels (
 heatsync-tui streamer_one+kick:streamer_one streamer_two               # + puts rooms in one tab, up to six: streamer_one's twitch and kick together, streamer_two beside it
 heatsync-tui top                               # the busiest live channels, by the name that opens each
 heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
+heatsync-tui login twitch whispers             # also read and send twitch whispers, no account needed
 heatsync-tui import follows                    # read who you follow on twitch into your follow list (asks twitch first, keeps nothing on heatsync)
 heatsync-tui emotes export                    # your saved emotes as one line of text (emotes import reads one back)
 heatsync-tui login                             # pair this terminal with your heatsync account
@@ -282,6 +283,8 @@ two logins. have one, both or neither. neither = read-only.
 - `share_emotes=off` (press `s` in the app, or write it in the config file) stops that: nothing is asked and your line leaves exactly as you typed it
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
 - `heatsync-tui login twitch mod` (or `kick mod`) adds the mod permission: bans, timeouts, unbans, deletes and `/nuke` then go straight from here to the platform. the first mod action says so when it is missing
+- twitch whispers: `heatsync-tui login twitch whispers` adds the permission (the login keeps what it already had, mod tools too). the whispers tab then reads and sends them straight at twitch, with no heatsync account
+- twitch keeps no whisper history, so the tab shows what arrives while it is open, and nothing is written to disk. sending needs a verified phone on your twitch account. dms are heatsync's own and need `heatsync-tui login`
 - `heatsync-tui import follows` reads who you follow on twitch into your follow list on this machine. the first sign-in never asks for it: this one asks twitch for one more permission (read who you follow), after saying so. a no leaves everything as it was. kick has no way to read who you follow
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).

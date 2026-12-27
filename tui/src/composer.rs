@@ -38,7 +38,8 @@ pub(crate) fn readonly(app: &App, here: Option<&Channel>) -> bool {
         (_, TabKind::Mentions | TabKind::ModLog, _) => false,
         // the site takes a feed post with no account (talk::post_anon): only a whisper needs the login
         (_, TabKind::Feed, _) => false,
-        (_, TabKind::Whispers, _) => !hs,
+        // a twitch login on this machine sends whispers on its own (a dm still needs the heatsync one)
+        (_, TabKind::Whispers, _) => !hs && !crate::devwhispers::device(app),
         (_, _, Platform::Twitch) => !hs && app.twitch_tx.is_none(),
         (_, _, Platform::Kick) => !hs && app.kick_tx.is_none() && app.out.is_none(),
         (_, _, Platform::Youtube) => !hs && app.out.is_none(),

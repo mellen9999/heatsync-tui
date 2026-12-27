@@ -21,6 +21,9 @@ use crate::{clock, platlogin};
 const HELIX: &str = "https://api.twitch.tv/helix";
 const MOD_SCOPE: &str = "moderator:manage:banned_users";
 const FOLLOWS_SCOPE: &str = "user:read:follows";
+/// what twitch's whispers need (`user:read:whispers` is the older read-only grant, still honoured).
+pub(crate) const WHISPERS_SCOPE: &str = "user:manage:whispers";
+const WHISPERS_READ: &str = "user:read:whispers";
 const PATH: &str = "/api/cli/mod/";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,6 +135,7 @@ pub(crate) struct Held {
     pub tools: Vec<&'static str>,
     pub follows: bool,
     pub mod_too: bool,
+    pub whispers: bool,
 }
 
 pub(crate) fn held(scopes: &[String], add: Option<Tool>) -> Held {
@@ -144,6 +148,7 @@ pub(crate) fn held(scopes: &[String], add: Option<Tool>) -> Held {
             .collect(),
         follows: has(FOLLOWS_SCOPE),
         mod_too: has(MOD_SCOPE),
+        whispers: has(WHISPERS_SCOPE) || has(WHISPERS_READ),
     }
 }
 
@@ -266,7 +271,13 @@ pub(crate) fn ask_more(
     let base = hsauth::base_url()?;
     let t = UreqTransport;
     let pair = hsauth::pair_start_tools(&t, &base, want.follows, &want.tools)?;
-    let url = platlogin::page_url(&pair.url, want.mod_too);
+    let url = platlogin::page_url(
+        &pair.url,
+        platlogin::Ask {
+            mod_too: want.mod_too,
+            whispers: want.whispers,
+        },
+    );
     say(line(&url, &pair.user_code));
     crate::cli::open_browser(&url);
     let got = platlogin::wait(

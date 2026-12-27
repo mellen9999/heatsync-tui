@@ -69,6 +69,11 @@ pub(crate) fn finish_calls() {
 
 /// whispers tab opened: load conversations and the newest messages of each.
 pub(crate) fn load_history(app: &mut App) {
+    // with no heatsync login twitch is read directly, from now on (`devwhispers`)
+    if live(app) && !crate::devwhispers::account(app) {
+        crate::devwhispers::opened(app);
+        return;
+    }
     let Some(c) = client(app) else { return };
     spawn(app, c, |c| match c.history() {
         Ok((contacts, rows, pages, inbox)) => Msg::History {
@@ -219,12 +224,39 @@ fn find(app: &App, dm: bool, who: &str) -> Option<Contact> {
         })
 }
 
+/// the words just sent, and the chat they were typed in (the whispers tab shows the real row, so a send from
+/// there has none).
+pub(crate) fn told_in(app: &App, text: &str) -> crate::social::Told {
+    crate::social::Told {
+        from: app
+            .channels
+            .get(app.focus)
+            .filter(|c| c.kind == TabKind::Channel)
+            .map(|c| (c.platform, c.name.clone())),
+        text: text.to_string(),
+    }
+}
+
 /// `/w` and `/dm`. a name we don't know yet is looked up first (and
 /// remembered); if that finds nobody, or the send fails, the text goes back in the composer.
 /// true = the line was taken (the composer clears).
 pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
+    if !dm && live(app) && !crate::devwhispers::account(app) {
+        let known = find(app, false, to);
+        let to = to.trim().trim_start_matches('@');
+        let told = told_in(app, text);
+        return crate::devwhispers::send(app, known, to, told);
+    }
     let Some(c) = client(app) else {
-        app.status = Some(tr("input.talk_no_login").into());
+        // a twitch login alone sends whispers (above): a dm is the heatsync login's
+        app.status = Some(
+            if crate::devwhispers::dms_need_heatsync(app) {
+                tr("whispers.need_heatsync")
+            } else {
+                tr("input.talk_no_login")
+            }
+            .into(),
+        );
         return false;
     };
     // a dm begun with `W` on a kick line asks about the kick name, never a contact or twitch login
@@ -254,15 +286,7 @@ pub(crate) fn direct(app: &mut App, dm: bool, to: &str, text: &str) -> bool {
         text.to_string(),
     );
     let draft = format!("/{} {to} {text}", if dm { "dm" } else { "w" });
-    // the chat it is typed in (the whispers tab shows the real row, so a send from there has none)
-    let told = crate::social::Told {
-        from: app
-            .channels
-            .get(app.focus)
-            .filter(|c| c.kind == TabKind::Channel)
-            .map(|c| (c.platform, c.name.clone())),
-        text: text.clone(),
-    };
+    let told = told_in(app, &text);
     // a dm ships the emotes its words are (no room: yours, then the globals); a twitch whisper is text
     let refs = if dm {
         app.globals.dm_refs(&text, &app.inventory)
@@ -469,6 +493,7 @@ pub(crate) fn drain(app: &mut App) {
                 crate::inline::told(app, &c, &told);
                 learn(app, c)
             }
+            Msg::Whispered(who, told) => crate::devwhispers::sent(app, who, told),
             Msg::Followed { name, id, say } => {
                 // on the account now: it has no business on the device list too
                 crate::localfollow::forget(app, &id);

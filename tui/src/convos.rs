@@ -20,13 +20,14 @@ fn on_whispers(app: &App) -> bool {
         .is_some_and(|c| c.kind == TabKind::Whispers)
 }
 
-/// the one plain line an empty whispers tab says when there is no heatsync login: what fills it and the one
-/// command that starts it (the desktop app says the same, with its own key). none once signed in (the
-/// composer's hint names `/w` and `/dm` then) or while the tab holds a line.
-pub(crate) fn signed_out(app: &App) -> Option<&'static str> {
+/// the one plain line an empty whispers tab says, whichever login there is (`devwhispers::empty_line`): what
+/// fills it, or what is missing and the one command that gets it. none once the tab holds a line.
+pub(crate) fn signed_out(app: &App) -> Option<&str> {
     let ch = app.channels.get(app.focus)?;
-    (ch.kind == TabKind::Whispers && app.hs.is_none() && ch.messages.is_empty())
-        .then(|| tr("whispers.signed_out"))
+    if ch.kind != TabKind::Whispers || !ch.messages.is_empty() {
+        return None;
+    }
+    crate::devwhispers::empty_line(app)
 }
 
 /// `w`: open the list (on the whispers tab only, once the history has said who).
@@ -36,7 +37,15 @@ pub(crate) fn open(app: &mut App) {
         return;
     }
     if crate::talk::client(app).is_none() {
-        app.status = Some(tr("input.talk_no_login").into());
+        // the list is the heatsync inbox: a twitch login alone has its whispers, and none of this
+        app.status = Some(
+            if crate::devwhispers::dms_need_heatsync(app) {
+                tr("whispers.need_heatsync")
+            } else {
+                tr("input.talk_no_login")
+            }
+            .into(),
+        );
         return;
     }
     if app.special.inbox.is_none() {
