@@ -65,7 +65,6 @@ fn a_chosen_kick_leg_takes_the_line_with_only_a_kick_sign_in() {
 
 /// an untouched tab: kick's own sign-in is the only one on this device, the line should not be sent to twitch
 #[test]
-#[ignore = "gap kx-tui-default-leg: legs_here skips only feeds a heatsync send found unlinked (feed.rs), a device sign-in is never consulted, so the default leg is twitch"]
 fn an_untouched_merged_tab_sends_to_the_one_platform_you_are_signed_in_on() {
     let mut a = merged();
     let rx = kick_only(&mut a);
