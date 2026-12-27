@@ -730,3 +730,35 @@ fn a_signature_made_by_the_release_script_is_one_this_build_takes() {
         "and this list's alone"
     );
 }
+
+/// a file another process still holds open for writing is "text file busy" to exec for a moment (a
+/// child forked by another thread keeps the handle until it execs): the check waits it out instead of
+/// calling the download broken
+#[cfg(target_os = "linux")]
+#[test]
+fn a_download_still_held_open_for_writing_is_run_once_it_lets_go() {
+    let exe = bin("busy");
+    let new = exe.parent().unwrap().join("fresh");
+    std::fs::write(&new, says("9.9.9")).unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let held = std::fs::OpenOptions::new().append(true).open(&new).unwrap();
+    assert!(
+        std::process::Command::new(&new)
+            .output()
+            .is_err_and(|e| text_busy(&e)),
+        "the file is busy while held"
+    );
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(150));
+        drop(held);
+    });
+    assert_eq!(runs_as(&new, "9.9.9"), Ok(()));
+    release.join().unwrap();
+    // a file that is not busy but broken is still refused at once
+    std::fs::write(&new, "not a program").unwrap();
+    assert!(runs_as(&new, "9.9.9").is_err());
+    let _ = std::fs::remove_dir_all(exe.parent().unwrap());
+}

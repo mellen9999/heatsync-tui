@@ -4,7 +4,7 @@
 # 0.20.7 shipped ten that read it: red on the linux console, in kitty, in wezterm and in iterm2, green everywhere
 # they had ever been run, and the arch package (which ran the tests on install until 0.20.7-2) would not build there.
 #   sh scripts/test-any-terminal.sh [cargo test arguments…]   default: --workspace --all-features
-# one line per terminal, then the failing tests of each red one. leaves 1 when any is red. ci runs it on linux.
+# one line per terminal, then the failing tests of each red one and what each said when it failed. leaves 1 when any is red. ci runs it on linux.
 set -u
 cd "$(dirname "$0")/.."
 [ "$#" -gt 0 ] || set -- --workspace --all-features
@@ -21,6 +21,9 @@ while IFS='|' read -r name vars; do
     red=$((red + 1))
     printf 'RED   %s   (%s)\n' "$name" "$vars"
     printf '%s\n' "$out" | grep -E '^test .* \.\.\. FAILED|^error' | sort -u | sed 's/^/        /'
+    # and why: each failed test's own output (its panic message), as cargo prints it before `failures:`.
+    # a flake that goes green on the rerun leaves nothing else to read.
+    printf '%s\n' "$out" | awk '/^---- .* stdout ----$/ { show = 1; n = 0 } /^failures:$/ { show = 0 } show && n++ < 40 { print "          " $0 }'
   fi
 done <<'EOF'
 the linux console|TERM=linux

@@ -764,6 +764,32 @@ fn dir_of(p: &Path) -> String {
         .map_or_else(|| ".".into(), |d| d.display().to_string())
 }
 
+/// `new --version`. a file just written can be "text file busy" for a few milliseconds: any thread
+/// that forks (the player, the browser, tmux) between our create and close hands the child a copy of
+/// the open write handle, and exec refuses the file until that child has exec'd. that is never a
+/// verdict on the file, so it is asked again (briefly, and only for that error).
+fn run_version(new: &Path) -> std::io::Result<std::process::Output> {
+    let mut busy = 0;
+    loop {
+        let r = std::process::Command::new(new)
+            .arg("--version")
+            .stdin(std::process::Stdio::null())
+            .output();
+        match r {
+            Err(e) if text_busy(&e) && busy < 100 => {
+                busy += 1;
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            r => return r,
+        }
+    }
+}
+
+/// ETXTBSY (26 on linux and macos); windows has no such answer
+fn text_busy(e: &std::io::Error) -> bool {
+    cfg!(unix) && e.raw_os_error() == Some(26)
+}
+
 /// the new file runs here and says it is `version`.
 fn runs_as(new: &Path, version: &str) -> Result<(), String> {
     #[cfg(unix)]
@@ -772,11 +798,7 @@ fn runs_as(new: &Path, version: &str) -> Result<(), String> {
         std::fs::set_permissions(new, std::fs::Permissions::from_mode(0o755))
             .map_err(|e| format!("can't make the download runnable: {e}"))?;
     }
-    let out = std::process::Command::new(new)
-        .arg("--version")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .map_err(|e| format!("the download doesn't run here: {e}"))?;
+    let out = run_version(new).map_err(|e| format!("the download doesn't run here: {e}"))?;
     let said = String::from_utf8_lossy(&out.stdout);
     let says = said.split_whitespace().nth(1).unwrap_or("");
     if out.status.success() && says == version {
