@@ -7,6 +7,10 @@
 //! or one entry less, with every other entry sent back as it came. nothing is written before the account has
 //! said what it holds, and a write made on a list that changed since is refused by the server and tried again on
 //! the list it holds now.
+//!
+//! a chat taken out of a tab on purpose is the entry's `legsOff` (`tabwrite`): it goes up with the edit that took
+//! it out, comes back down on every device, and `linkedlegs` never fills it in again. an entry written always
+//! carries the key; one that arrives without it keeps what we held.
 
 use crate::app::App;
 use crate::net::Outbound;
@@ -100,7 +104,10 @@ pub(crate) fn arrived(app: &mut App, tabs: Vec<Tab>, raw: Vec<Raw>, rev: Option<
     if app.special.tabs.on {
         let now = local(app);
         let st = &mut app.special.tabs;
-        st.list = raw;
+        st.list = tw::carry_off(raw, &st.list);
+        let held = st.list.clone();
+        crate::linkedlegs::learn(app, &held);
+        let st = &mut app.special.tabs;
         if st.answered {
             // what this list opened is the account's already: it is not a tab of yours to write back
             let fresh: Vec<Tab> = now
@@ -166,18 +173,31 @@ pub(crate) fn sync(app: &mut App) {
     if closed.is_empty() && opened.is_empty() {
         return;
     }
+    // a tab opened that shares a channel with one closed is an edit of it: it takes what the old entry held
+    let offs: Vec<Vec<String>> = opened
+        .iter()
+        .map(|t| {
+            let from = closed
+                .iter()
+                .find(|c| tw::shares(c, t))
+                .map(|c| c.as_slice());
+            tw::off_after(&st.list, from, t)
+        })
+        .collect();
     let mut next = st.list.clone();
     for t in closed {
         next = tw::without(&next, t);
     }
     let now = crate::clock::now_ms();
-    for t in opened {
-        next = tw::with(&next, t, now);
+    for (t, off) in opened.into_iter().zip(offs) {
+        next = tw::with(&next, t, now, off);
     }
     if next == st.list {
         app.special.tabs.snap = cur;
         return;
     }
+    // every entry goes up with the key, `[]` when none: a save without it reads as "did not look"
+    next.iter_mut().for_each(tw::normalize);
     let Some(c) = crate::talk::client(app) else {
         return;
     };
@@ -210,10 +230,12 @@ pub(crate) fn put_done(app: &mut App, put: Result<Put, String>, cur: Vec<Tab>) {
             if rev.is_some() {
                 st.rev = rev;
             }
-            st.list = list;
+            st.list = tw::carry_off(list, &st.list);
             st.snap = cur;
             st.fails = 0;
             st.hold = None;
+            let held = st.list.clone();
+            crate::linkedlegs::learn(app, &held);
         }
         Ok(Put::Conflict(list, rev)) => {
             // another app saved first: its list is the account's now, its tabs open here too, and the
@@ -222,7 +244,10 @@ pub(crate) fn put_done(app: &mut App, put: Result<Put, String>, cur: Vec<Tab>) {
                 st.rev = rev;
             }
             let theirs = tw::tabs(&list);
-            st.list = list;
+            st.list = tw::carry_off(list, &st.list);
+            let held = st.list.clone();
+            crate::linkedlegs::learn(app, &held);
+            let st = &mut app.special.tabs;
             st.fails += 1;
             let gave_up = st.fails >= 2;
             let had = local(app);

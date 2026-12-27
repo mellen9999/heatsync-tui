@@ -3,7 +3,8 @@
 //! them when the answer lands: z_strm_01 on twitch + a_strm_01 on kick + their youtube. the answer
 //! is the profile route the site and the desktop app read (`heatsync_core::accounts`), public, so it
 //! works signed out. a tab that is already open for one of those legs gets the rest instead of a
-//! twin. a leg taken out of a tab stays out of it (`removed`): it does not come back on a later pick.
+//! twin. a leg taken out of a tab stays out of it (`removed`): it does not come back on a later pick, on this
+//! device or any other (`legsOff` of the account's entry, `learn`), until the person names it again (`added`).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -129,6 +130,32 @@ pub(crate) fn drain(app: &mut App) {
     }
 }
 
+/// the account's list says which chats were taken out of which tab (`legsOff`): remembered the same way, so a
+/// tab that opens from the list, or a pick of its streamer, does not fill one in. only adds: a chat taken out
+/// here and not written yet is not forgotten by a list that has not heard of it.
+pub(crate) fn learn(app: &mut App, list: &[heatsync_core::tabwrite::Raw]) {
+    for e in list {
+        let off = heatsync_core::tabwrite::off_platforms(e);
+        let Some(tab) = heatsync_core::proto::tab_of(e) else {
+            continue;
+        };
+        for (p, n) in &tab {
+            for taken in &off {
+                app.linked.off.insert((*p, n.to_ascii_lowercase(), *taken));
+            }
+        }
+    }
+}
+
+/// a channel of `platform` was put in the tab `held` (typed in, picked): it is no longer taken out.
+pub(crate) fn added(app: &mut App, platform: Platform, held: &[Sub]) {
+    for (p, n) in held {
+        app.linked
+            .off
+            .remove(&(*p, n.to_ascii_lowercase(), platform));
+    }
+}
+
 /// a leg taken out of the tab `left` still holds: remembered, so a later pick of any of them does
 /// not put it back.
 pub(crate) fn removed(app: &mut App, taken: Platform, left: &[Sub]) {
@@ -156,10 +183,10 @@ fn apply(app: &mut App, a: &Anchor, k: &Accounts, fresh: bool) {
         if app.channels[i].subs().any(|(q, _)| q == p) {
             continue;
         }
-        if app
-            .linked
-            .off
-            .contains(&(a.sub.0, a.sub.1.to_ascii_lowercase(), p))
+        // any channel the tab holds can say it: the pick's own, or one the account's entry named
+        if app.channels[i]
+            .subs()
+            .any(|(q, n)| app.linked.off.contains(&(q, n.to_ascii_lowercase(), p)))
         {
             continue;
         }
@@ -199,6 +226,12 @@ fn absorb(app: &mut App, from: usize, into: usize, leg: &(Platform, String)) -> 
     app.emotes.remove(from);
     let into = into - usize::from(into > from);
     app.channels[into].extra.push(leg.clone());
+    // named by the pick: the platform is back in that tab
+    let held: Vec<Sub> = app.channels[into]
+        .subs()
+        .map(|(p, n)| (p, n.to_string()))
+        .collect();
+    added(app, leg.0, &held);
     // the leg stays joined (its tab only changed); its emotes and history are asked again for the new tab
     crate::input::start_sub(app, leg.0, &leg.1);
     app.focus = match app.focus {

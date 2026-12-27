@@ -189,6 +189,12 @@ fn apply(app: &mut App, slot: Slot) {
         }
     }
     input::start_sub(app, p, &new);
+    // named here: it is no longer a chat taken out
+    let held: Vec<_> = app.channels[i]
+        .subs()
+        .map(|(q, n)| (q, n.to_string()))
+        .collect();
+    crate::linkedlegs::added(app, p, &held);
     save_state(app);
 }
 

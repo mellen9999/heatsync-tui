@@ -152,6 +152,10 @@ mod write {
 
     /// a logged-in run with the setting on and the account's list read (revision 3).
     fn answered(f: &Arc<Fake>) -> App {
+        answered_with(f, list(), raw())
+    }
+
+    fn answered_with(f: &Arc<Fake>, tabs: Vec<Tab>, raw: Vec<Raw>) -> App {
         let mut a = app();
         a.feed = Feed::Live {
             rx: mpsc::channel().1,
@@ -160,7 +164,7 @@ mod write {
         };
         a.hs = Some(client(f));
         a.special.tabs.on = true;
-        arrived(&mut a, list(), raw(), Some(3.0));
+        arrived(&mut a, tabs, raw, Some(3.0));
         a
     }
 
@@ -236,10 +240,12 @@ mod write {
         assert_eq!(body["rev"], 3, "the revision it was built on");
         let sent: Vec<Raw> = serde_json::from_value(body["channels"].clone()).unwrap();
         assert_eq!(sent.len(), 4);
+        let mut back = raw();
+        back.iter_mut().for_each(tw::normalize);
         assert_eq!(
             sent[..3],
-            raw()[..],
-            "every entry that was there goes back as it came"
+            back[..],
+            "every entry that was there goes back as it came, with the key an app that knows it always writes"
         );
         assert_eq!(sent[3]["id"], "fresh");
         assert_eq!(a.special.tabs.rev, Some(4.0));
@@ -413,5 +419,139 @@ mod write {
         sync(&mut a);
         assert!(!a.special.tabs.saving);
         assert!(seen(&f).is_empty());
+    }
+
+    // ---- legsOff: a chat taken out of a tab stays out -----------------------------------------------
+
+    fn entry(v: Value) -> Raw {
+        v.as_object().unwrap().clone()
+    }
+
+    fn pos(a: &App, name: &str) -> usize {
+        a.channels.iter().position(|c| c.name == name).unwrap()
+    }
+
+    fn sent_list(f: &Arc<Fake>) -> Vec<Raw> {
+        let body = seen(f).last().unwrap().2.clone().unwrap();
+        serde_json::from_value(body["channels"].clone()).unwrap()
+    }
+
+    #[test]
+    fn a_chat_taken_out_goes_up_marked_with_what_the_entry_held_and_every_entry_carries_the_key() {
+        let f = Fake::new(vec![ok(vec![], 4)]);
+        let mut held = raw();
+        held[0].insert("legsOff".into(), json!(["tiktok", "youtube"]));
+        let mut a = answered_with(&f, list(), held);
+        a.manage_cursor = pos(&a, "x_7");
+        a.input.clear();
+        crate::slots::apply_for_test(&mut a, Platform::Kick);
+        sync(&mut a);
+        put_done_wait(&mut a);
+        let sent = sent_list(&f);
+        let x = sent.iter().find(|e| e["id"] == "x_7").unwrap();
+        assert_eq!(x["kick"], "");
+        assert_eq!(
+            x["legsOff"],
+            json!(["kick", "youtube", "tiktok"]),
+            "kick added; the word this app does not know and the youtube one kept"
+        );
+        assert!(sent.iter().all(|e| e["legsOff"].is_array()), "{sent:?}");
+        let other = sent.iter().find(|e| e["id"] == "f_one1").unwrap();
+        assert_eq!(other["legsOff"], json!([]));
+        assert_eq!(other["theirs"], json!([1]), "what the entry held goes back");
+    }
+
+    #[test]
+    fn naming_the_chat_again_takes_it_out_of_the_list() {
+        let f = Fake::new(vec![ok(vec![], 4)]);
+        let held = vec![entry(
+            json!({"id": "x_7", "twitch": "x_7", "kick": "", "youtube": "", "legsOff": ["kick", "tiktok"]}),
+        )];
+        let mut a = answered_with(&f, vec![tab(&[(Platform::Twitch, "x_7")])], held);
+        a.manage_cursor = pos(&a, "x_7");
+        a.input = "x_7".into();
+        crate::slots::apply_for_test(&mut a, Platform::Kick);
+        sync(&mut a);
+        put_done_wait(&mut a);
+        let sent = sent_list(&f);
+        assert_eq!(sent[0]["kick"], "x_7");
+        assert_eq!(sent[0]["legsOff"], json!(["tiktok"]));
+    }
+
+    #[test]
+    fn a_list_without_the_key_keeps_what_we_hold_and_one_with_it_is_taken_as_written() {
+        let f = Fake::new(vec![]);
+        let held = vec![entry(
+            json!({"id": "x_7", "twitch": "x_7", "legsOff": ["kick"]}),
+        )];
+        let mut a = answered_with(&f, vec![tab(&[(Platform::Twitch, "x_7")])], held);
+        // an older app saved: the same entry, no key
+        arrived(
+            &mut a,
+            vec![],
+            vec![entry(
+                json!({"id": "x_7", "twitch": "x_7", "youtube": "x_7"}),
+            )],
+            Some(4.0),
+        );
+        assert_eq!(a.special.tabs.list[0]["legsOff"], json!(["kick"]));
+        // an app that knows it sent `[]`: nothing is taken out
+        arrived(
+            &mut a,
+            vec![],
+            vec![entry(json!({"id": "x_7", "twitch": "x_7", "legsOff": []}))],
+            Some(5.0),
+        );
+        assert_eq!(a.special.tabs.list[0]["legsOff"], json!([]));
+    }
+
+    #[test]
+    fn a_streamers_other_chats_are_never_filled_in_over_what_the_account_says_was_taken_out() {
+        use heatsync_core::accounts::Accounts;
+        fn stub(_: Platform, _: &str) -> Option<Accounts> {
+            Some(Accounts {
+                twitch: Some("z_strm_01".into()),
+                kick: Some("a_strm_01".into()),
+                youtube: Some("@a_strm_01".into()),
+            })
+        }
+        let f = Fake::new(vec![]);
+        let held = vec![entry(
+            json!({"id": "z_strm_01", "twitch": "z_strm_01", "kick": "", "youtube": "", "legsOff": ["kick"]}),
+        )];
+        let mut a = app();
+        a.feed = Feed::Live {
+            rx: mpsc::channel().1,
+            start: Instant::now(),
+            connected: true,
+        };
+        a.hs = Some(client(&f));
+        a.special.tabs.on = true;
+        a.linked.fetch = Some(stub);
+        // a fresh run: the list arrives and opens the tab, then the streamer is picked
+        arrived(
+            &mut a,
+            vec![tab(&[(Platform::Twitch, "z_strm_01")])],
+            held,
+            Some(3.0),
+        );
+        crate::openchan::open(&mut a, "z_strm_01");
+        let end = Instant::now() + Duration::from_secs(2);
+        let legs = |a: &App| -> Vec<String> {
+            a.channels
+                .iter()
+                .find(|c| c.matches(Platform::Twitch, "z_strm_01"))
+                .map(|c| c.subs().map(|(p, _)| p.id().to_string()).collect())
+                .unwrap_or_default()
+        };
+        while legs(&a).len() < 2 && Instant::now() < end {
+            crate::linkedlegs::drain(&mut a);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            legs(&a),
+            ["twitch", "youtube"],
+            "youtube filled in, kick stays out"
+        );
     }
 }

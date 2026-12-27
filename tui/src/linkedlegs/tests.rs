@@ -243,3 +243,60 @@ fn a_youtube_row_keeps_its_stream_and_gains_the_twitch_and_kick_legs() {
         ["youtube:dQw4w9WgXcQ", "twitch:z_strm_01", "kick:a_strm_01"]
     );
 }
+
+fn entry(v: serde_json::Value) -> heatsync_core::tabwrite::Raw {
+    v.as_object().unwrap().clone()
+}
+
+#[test]
+fn a_chat_the_account_says_was_taken_out_is_never_filled_in() {
+    let mut a = rig();
+    // another device took kick out of this tab; the list says so and opens the tab here
+    let list = vec![entry(
+        serde_json::json!({"id": "z_strm_01", "twitch": "z_strm_01", "kick": "", "youtube": "",
+            "legsOff": ["kick"]}),
+    )];
+    crate::input::open_channel(&mut a, "z_strm_01");
+    learn(&mut a, &list);
+    crate::openchan::open(&mut a, "z_strm_01");
+    settle(&mut a);
+    assert_eq!(
+        legs(&a.channels[0]),
+        ["twitch:z_strm_01", "youtube:@a_strm_01"],
+        "youtube is filled in, kick stays out"
+    );
+    // a pick after a fresh ask: still out
+    a.linked.known.clear();
+    crate::openchan::open(&mut a, "z_strm_01");
+    settle(&mut a);
+    assert_eq!(legs(&a.channels[0]).len(), 2);
+}
+
+#[test]
+fn naming_a_chat_again_clears_it() {
+    let mut a = rig();
+    crate::openchan::open(&mut a, "z_strm_01");
+    settle(&mut a);
+    a.manage_cursor = 0;
+    a.input.clear();
+    crate::slots::apply_for_test(&mut a, Platform::Kick);
+    assert_eq!(legs(&a.channels[0]).len(), 2);
+    // typed back in the kick slot
+    a.manage_cursor = 0;
+    a.input = "a_strm_01".into();
+    crate::slots::apply_for_test(&mut a, Platform::Kick);
+    assert_eq!(legs(&a.channels[0]).len(), 3);
+    assert!(
+        !a.linked
+            .off
+            .iter()
+            .any(|(_, _, taken)| *taken == Platform::Kick),
+        "kick is not a chat taken out any more"
+    );
+    // taken out and the tab picked again after a restart-like clear: the heal may fill it
+    a.channels[0].remove_source(2);
+    a.linked.known.clear();
+    crate::openchan::open(&mut a, "z_strm_01");
+    settle(&mut a);
+    assert!(legs(&a.channels[0]).contains(&"kick:a_strm_01".to_string()));
+}

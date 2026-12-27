@@ -2,6 +2,11 @@
 //! site, the extension and the desktop app keep: every entry of it goes back as it came, so what another app
 //! stored (a send choice, a feed this app cannot open) is never lost; a tab opened here adds one new entry, a tab
 //! closed here takes away the entries that are exactly that tab, and nothing else changes.
+//!
+//! `legsOff` is the chats a person took out of a tab on purpose (twitch, kick, youtube); nothing automatic puts one
+//! back. it is read as the entry holds it (a word this app does not know is kept), carried over an entry that
+//! arrives without the key (an older app's: "did not look", not "none"), changed by the edit that takes a chat out
+//! or names it again, and written on every entry sent, `[]` when none.
 
 use crate::proto::tab_of;
 use crate::Platform;
@@ -13,6 +18,105 @@ pub type Tab = Vec<(Platform, String)>;
 
 /// the server's limit on a list.
 pub const MAX: usize = 50;
+
+const OFF: &str = "legsOff";
+const PLATFORMS: [Platform; 3] = [Platform::Twitch, Platform::Kick, Platform::Youtube];
+
+/// an entry's cleared chats: the three platform words in twitch, kick, youtube order, then any other word it holds
+/// (kept, never read). a missing or malformed key is none.
+pub fn legs_off(e: &Raw) -> Vec<String> {
+    let held: Vec<&str> = e
+        .get(OFF)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    order(held.into_iter().map(str::to_string).collect())
+}
+
+fn order(words: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = PLATFORMS
+        .iter()
+        .map(|p| p.id())
+        .filter(|id| words.iter().any(|w| w == id))
+        .map(str::to_string)
+        .collect();
+    for w in words {
+        if !PLATFORMS.iter().any(|p| p.id() == w) && !out.contains(&w) {
+            out.push(w);
+        }
+    }
+    out
+}
+
+/// the platforms an entry cleared (the words this app knows).
+pub fn off_platforms(e: &Raw) -> Vec<Platform> {
+    legs_off(e)
+        .iter()
+        .filter_map(|w| Platform::from_id(w))
+        .collect()
+}
+
+fn put_off(e: &mut Raw, off: Vec<String>) {
+    e.insert(
+        OFF.into(),
+        Value::Array(off.into_iter().map(Value::String).collect()),
+    );
+}
+
+/// the entry as a writer sends it: the key always there, an array, in order.
+pub fn normalize(e: &mut Raw) {
+    let off = legs_off(e);
+    put_off(e, off);
+}
+
+/// a list that arrived: an entry without the key is an older app's, so it keeps what the entry of the same id in
+/// `old` holds. an entry that has the key (`[]` included) is taken as written.
+pub fn carry_off(mut list: Vec<Raw>, old: &[Raw]) -> Vec<Raw> {
+    for e in list.iter_mut().filter(|e| !e.contains_key(OFF)) {
+        let id = e.get("id").and_then(Value::as_str);
+        if let Some(o) = old
+            .iter()
+            .find(|o| id.is_some() && o.get("id").and_then(Value::as_str) == id)
+        {
+            let off = legs_off(o);
+            if !off.is_empty() {
+                put_off(e, off);
+            }
+        }
+    }
+    list
+}
+
+fn platforms_of(tab: &[(Platform, String)]) -> Vec<Platform> {
+    PLATFORMS
+        .into_iter()
+        .filter(|p| tab.iter().any(|(q, _)| q == p))
+        .collect()
+}
+
+/// the `legsOff` of the entry that is `to` after an edit of `from` (None = `to` is a new tab): what `from`'s
+/// entry held, plus the platforms `from` had and `to` has not (taken out), minus the platforms `to` has (named
+/// again). a platform `to` never had and `from` never had stays as it was.
+pub fn off_after(
+    list: &[Raw],
+    from: Option<&[(Platform, String)]>,
+    to: &[(Platform, String)],
+) -> Vec<String> {
+    let Some(from) = from else { return Vec::new() };
+    let mut off = list
+        .iter()
+        .find(|e| tab_of(e).is_some_and(|t| same(&t, from)))
+        .map(legs_off)
+        .unwrap_or_default();
+    let (before, after) = (platforms_of(from), platforms_of(to));
+    off.retain(|w| !Platform::from_id(w).is_some_and(|p| after.contains(&p)));
+    for p in before.into_iter().filter(|p| !after.contains(p)) {
+        off.push(p.id().to_string());
+    }
+    order(off)
+}
 
 /// a channel as two tabs compare it: youtube handles lose their `@`, everything ignores case.
 fn key(p: Platform, v: &str) -> (Platform, String) {
@@ -28,6 +132,12 @@ pub fn same(a: &[(Platform, String)], b: &[(Platform, String)]) -> bool {
         k
     };
     norm(a) == norm(b)
+}
+
+/// two tabs hold a channel in common (an edit of a tab, not a different tab).
+pub fn shares(a: &[(Platform, String)], b: &[(Platform, String)]) -> bool {
+    a.iter()
+        .any(|(p, v)| b.iter().any(|(q, w)| key(*p, v) == key(*q, w)))
 }
 
 /// the tabs a list makes, in its order (an entry this app cannot open makes none).
@@ -46,7 +156,7 @@ pub fn without(list: &[Raw], tab: &[(Platform, String)]) -> Vec<Raw> {
 /// a new entry for `tab` in the shape the site's add form writes: the first twitch, kick and youtube channel
 /// in their own keys, the rest in `more`, a kick channel marked as asked for. its id is its first channel's
 /// name, made unique among `ids`.
-fn fresh(tab: &[(Platform, String)], ids: &[String], now_ms: i64) -> Raw {
+fn fresh(tab: &[(Platform, String)], ids: &[String], now_ms: i64, off: Vec<String>) -> Raw {
     let first = |p: Platform| tab.iter().find(|(q, _)| *q == p).map(|(_, v)| v.as_str());
     let wire = |p: Platform, v: &str| {
         if p == Platform::Youtube {
@@ -93,11 +203,13 @@ fn fresh(tab: &[(Platform, String)], ids: &[String], now_ms: i64) -> Raw {
     if !more.is_empty() {
         e.insert("more".into(), Value::Array(more));
     }
+    put_off(&mut e, off);
     e
 }
 
-/// the list with `tab` added as a new entry, unless an entry already is that tab or the list is full.
-pub fn with(list: &[Raw], tab: &[(Platform, String)], now_ms: i64) -> Vec<Raw> {
+/// the list with `tab` added as a new entry (its `legsOff` is `off`), unless an entry already is that tab or the
+/// list is full.
+pub fn with(list: &[Raw], tab: &[(Platform, String)], now_ms: i64, off: Vec<String>) -> Vec<Raw> {
     let mut out = list.to_vec();
     if tab.is_empty()
         || out.len() >= MAX
@@ -109,7 +221,7 @@ pub fn with(list: &[Raw], tab: &[(Platform, String)], now_ms: i64) -> Vec<Raw> {
         .iter()
         .filter_map(|e| e.get("id").and_then(Value::as_str).map(str::to_string))
         .collect();
-    out.push(fresh(tab, &ids, now_ms));
+    out.push(fresh(tab, &ids, now_ms, off));
     out
 }
 
@@ -200,6 +312,7 @@ mod tests {
                 (Platform::Twitch, "p_strm_1"),
             ]),
             9,
+            Vec::new(),
         );
         assert_eq!(out.len(), 3);
         assert_eq!(out[..2], list[..], "what was there is as it was");
@@ -224,18 +337,81 @@ mod tests {
     }
 
     #[test]
+    fn legs_off_is_read_in_order_with_unknown_words_kept_and_a_bad_key_is_none() {
+        let e = raw(json!({"id": "a", "legsOff": ["youtube", "tiktok", "kick", 7, "kick"]}));
+        assert_eq!(legs_off(&e), ["kick", "youtube", "tiktok"]);
+        assert_eq!(off_platforms(&e), [Platform::Kick, Platform::Youtube]);
+        assert!(legs_off(&raw(json!({"id": "a", "legsOff": "kick"}))).is_empty());
+        let mut n = raw(json!({"id": "a", "legsOff": "kick"}));
+        normalize(&mut n);
+        assert_eq!(n["legsOff"], json!([]), "always an array");
+    }
+
+    #[test]
+    fn an_entry_that_arrives_without_the_key_keeps_the_one_we_held() {
+        let old = vec![raw(json!({"id": "a", "legsOff": ["kick"]}))];
+        let got = carry_off(
+            vec![
+                raw(json!({"id": "a", "twitch": "a"})),
+                raw(json!({"id": "b", "twitch": "b"})),
+            ],
+            &old,
+        );
+        assert_eq!(got[0]["legsOff"], json!(["kick"]));
+        assert!(got[1].get("legsOff").is_none());
+        let written = carry_off(vec![raw(json!({"id": "a", "legsOff": []}))], &old);
+        assert_eq!(
+            written[0]["legsOff"],
+            json!([]),
+            "`[]` is written, not missing"
+        );
+    }
+
+    #[test]
+    fn an_edit_takes_a_chat_out_or_puts_it_back() {
+        let list = vec![raw(
+            json!({"id": "a", "twitch": "a", "kick": "a", "youtube": "", "legsOff": ["tiktok"]}),
+        )];
+        let both = t(&[(Platform::Twitch, "a"), (Platform::Kick, "a")]);
+        let twitch = t(&[(Platform::Twitch, "a")]);
+        assert_eq!(off_after(&list, Some(&both), &twitch), ["kick", "tiktok"]);
+        assert_eq!(off_after(&list, None, &twitch), Vec::<String>::new());
+        let off = vec![raw(
+            json!({"id": "a", "twitch": "a", "legsOff": ["kick", "youtube"]}),
+        )];
+        assert_eq!(
+            off_after(&off, Some(&twitch), &both),
+            ["youtube"],
+            "kick named again"
+        );
+        assert!(shares(&both, &twitch));
+        assert!(!shares(&both, &t(&[(Platform::Youtube, "a")])));
+    }
+
+    #[test]
+    fn a_new_entry_is_written_with_the_key() {
+        let out = with(&[], &t(&[(Platform::Twitch, "a")]), 1, vec!["kick".into()]);
+        assert_eq!(out[0]["legsOff"], json!(["kick"]));
+        let out = with(&[], &t(&[(Platform::Twitch, "a")]), 1, Vec::new());
+        assert_eq!(out[0]["legsOff"], json!([]));
+    }
+
+    #[test]
     fn a_tab_the_list_already_has_adds_nothing_and_an_id_is_never_taken_twice() {
         let list = vec![raw(json!({"id": "x_7", "twitch": "x_7"}))];
-        assert_eq!(with(&list, &t(&[(Platform::Twitch, "X_7")]), 1), list);
-        let out = with(&list, &t(&[(Platform::Kick, "x_7")]), 1);
+        assert_eq!(
+            with(&list, &t(&[(Platform::Twitch, "X_7")]), 1, Vec::new()),
+            list
+        );
+        let out = with(&list, &t(&[(Platform::Kick, "x_7")]), 1, Vec::new());
         assert_eq!(out[1]["id"], "x_7-1");
-        let yt = with(&[], &t(&[(Platform::Youtube, "@Some")]), 77);
+        let yt = with(&[], &t(&[(Platform::Youtube, "@Some")]), 77, Vec::new());
         assert_eq!(yt[0]["id"], "yt-77");
         assert_eq!(
             yt[0]["youtube"], "Some",
             "the bare handle, as the site stores it"
         );
-        assert_eq!(with(&list, &[], 1), list);
+        assert_eq!(with(&list, &[], 1, Vec::new()), list);
     }
 
     #[test]
@@ -243,7 +419,10 @@ mod tests {
         let list: Vec<Raw> = (0..MAX)
             .map(|i| raw(json!({"id": format!("c{i}"), "twitch": format!("c{i}")})))
             .collect();
-        assert_eq!(with(&list, &t(&[(Platform::Twitch, "new")]), 1).len(), MAX);
+        assert_eq!(
+            with(&list, &t(&[(Platform::Twitch, "new")]), 1, Vec::new()).len(),
+            MAX
+        );
     }
 
     #[test]
