@@ -1660,7 +1660,7 @@ mod tests {
             .iter()
             .map(|s| s.content.as_ref())
             .collect();
-        assert!(row.starts_with("[Y] "), "{row}");
+        assert!(row.starts_with(" [Y] "), "{row}");
     }
 
     #[test]

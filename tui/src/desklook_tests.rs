@@ -62,8 +62,14 @@ fn a_message_sent_to_two_chats_wears_an_orange_bold_h_on_any_tab() {
             ..Look::default()
         };
         let rows = lay(&m, &look, 40);
-        assert_eq!(text(&rows[0]), "[H] bob: hi", "merged={merged}");
-        let tag = &rows[0].line.spans[0];
+        // a merged tab keeps the edge's own blank cell before the tag
+        let lead = if merged { " " } else { "" };
+        assert_eq!(
+            text(&rows[0]),
+            format!("{lead}[H] bob: hi"),
+            "merged={merged}"
+        );
+        let tag = &rows[0].line.spans[usize::from(merged)];
         assert_eq!(tag.content, "[H] ");
         assert_eq!(tag.style.fg, Some(Color::Rgb(255, 135, 0)));
         assert!(tag.style.add_modifier.contains(Modifier::BOLD));
@@ -80,9 +86,9 @@ fn a_line_that_did_not_go_through_heatsync_keeps_the_platform_tag_in_a_merged_ta
         ..Look::default()
     };
     let rows = lay(&m, &merged, 40);
-    assert_eq!(text(&rows[0]), "[T] bob: hi");
+    assert_eq!(text(&rows[0]), " [T] bob: hi");
     assert_eq!(
-        rows[0].line.spans[0].style,
+        rows[0].line.spans[1].style,
         palette::platform(Platform::Twitch)
     );
 }
@@ -289,4 +295,71 @@ fn only_the_name_answered_goes_and_never_a_line_that_would_be_left_empty() {
     assert_eq!(say("@bob hi", None), "bob: @bob hi");
     // only the name: kept, the line is not left empty
     assert!(say("@bob", Some("bob")).ends_with("bob: @bob"));
+}
+
+#[test]
+fn a_merged_tabs_edge_has_its_own_cell_before_the_tag_and_never_covers_it() {
+    let merged = Look {
+        tag_platform: true,
+        ..Look::default()
+    };
+    let mut first = msg("one two three four five six seven eight nine ten");
+    first.extra.session_first = true;
+    let rows = lay(&first, &merged, 24);
+    assert!(rows.len() > 1);
+    // the edge is a blank yellow cell, the whole tag follows it, and every wrapped row has one
+    assert_eq!(edge_cells(&rows), vec![true; rows.len()]);
+    assert_eq!(rows[0].line.spans[0].content, " ");
+    assert_eq!(rows[0].line.spans[1].content, "[T] ");
+    assert_eq!(
+        rows[0].line.spans[1].style,
+        palette::platform(Platform::Twitch)
+    );
+    assert!(
+        text(&rows[0]).starts_with(" [T] bob: one"),
+        "{:?}",
+        text(&rows[0])
+    );
+    // a row that is not a first line keeps the same cell blank, so every row lines up
+    let later = lay(
+        &msg("one two three four five six seven eight nine ten"),
+        &merged,
+        24,
+    );
+    assert_eq!(edge_cells(&later), vec![false; later.len()]);
+    assert!(
+        text(&later[0]).starts_with(" [T] bob: one"),
+        "{:?}",
+        text(&later[0])
+    );
+    for (a, b) in rows.iter().zip(&later) {
+        assert_eq!(text(a), text(b));
+    }
+    // the first-line switch off: no edge and no reserved cell
+    let off = Look {
+        marks: Marks {
+            first: false,
+            ..Marks::default()
+        },
+        ..merged
+    };
+    assert!(text(&lay(&first, &off, 40)[0]).starts_with("[T] bob"));
+    // the platform marks off: nothing to protect, so no cell either (the edge sits on the name as before)
+    let bare = Look {
+        marks: Marks {
+            platform: false,
+            ..Marks::default()
+        },
+        ..merged
+    };
+    assert!(text(&lay(&first, &bare, 40)[0]).starts_with("bob: "));
+    // a single-chat tab is unchanged: the edge stays on the first letter, no cell reserved
+    let rows = lay(&first, &Look::default(), 24);
+    assert!(
+        text(&rows[0]).starts_with("bob: one"),
+        "{:?}",
+        text(&rows[0])
+    );
+    assert_eq!(rows[0].line.spans[0].content, "b");
+    assert_eq!(edge_cells(&rows), vec![true; rows.len()]);
 }

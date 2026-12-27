@@ -938,6 +938,12 @@ fn origin_tag(look: &Look, m: &Message) -> Option<(String, Style)> {
     ))
 }
 
+/// whether rows of this tab reserve the edge's own cell before the `[T]`/`[K]`/`[Y]` mark: only where the
+/// platform marks show and the edge can (the first-line switch on, not the console).
+fn edge_gutter(look: &Look, mode: EmoteMode) -> bool {
+    look.tag_platform && look.marks.platform && look.marks.first && !crate::zebra::console(mode)
+}
+
 /// whether this row wears the `[T]`/`[K]`/`[Y]` mark of the platform it happened on: only in a
 /// merged tab, and never for a line this app says about itself (a confirmation, a refusal) —
 /// that did not happen on a platform. the one place that decides.
@@ -1070,6 +1076,12 @@ fn layout_rows(
     } else {
         Default::default()
     };
+    // a merged tab keeps one blank cell before every row, where a first line's yellow edge sits (the
+    // desktop app's gutter): the `[T]` after it is never covered, and every row stays aligned
+    let gutter = edge_gutter(look, mode);
+    if gutter {
+        b.prefix(Span::raw(" "), 1);
+    }
     for t in &m.tags {
         let (text, style) = tag_look(t, m);
         // a whisper or dm copy in a chat says it with an arrow after the name, not a tag before it
@@ -1081,7 +1093,7 @@ fn layout_rows(
         b.prefix(Span::raw(" "), 1);
     }
     // dim `HH:MM` (or `2:05pm`) first when timestamps are on.
-    let mut hang = 0;
+    let mut hang = u16::from(gutter);
     if look.stamps && m.extra.ts > 0 {
         let (h, mi) = crate::clock::hhmm(m.extra.ts);
         let text = if look.seconds {
@@ -1105,8 +1117,11 @@ fn layout_rows(
         let w = UnicodeWidthStr::width(text.as_str()) as u16;
         b.prefix(Span::styled(text, palette::TEXT), w);
     }
-    if hang > 0 {
+    if hang > u16::from(gutter) {
         b.indent = hang.min(b.maxw - 1);
+    } else if gutter {
+        // nothing but the edge's cell before the words: wrapped rows keep their usual hang, one cell on
+        b.indent = (b.indent + 1).min(b.maxw - 1);
     }
     // went live / switched / went offline: `name ◆ verb game` — the name like
     // chat's (bold, colour, paint), the verb in the event's hue, the game white.
@@ -2278,12 +2293,10 @@ mod wrap_tests {
                 });
                 m.extra.local = true;
                 let rows = layout_message(&m, &set, EmoteMode::Text, 24, &merged);
-                let plain = layout_message(&m, &set, EmoteMode::Text, 24, &Look::default());
-                assert_eq!(
-                    flat(&rows),
-                    flat(&plain),
-                    "{platform:?}: same as an unmerged tab"
-                );
+                // the merged tab's one blank edge cell before every row, one column narrower to wrap in
+                let plain = layout_message(&m, &set, EmoteMode::Text, 23, &Look::default());
+                let spaced: Vec<String> = flat(&plain).iter().map(|r| format!(" {r}")).collect();
+                assert_eq!(flat(&rows), spaced, "{platform:?}: same as an unmerged tab");
                 assert!(
                     !flat(&rows)
                         .iter()
@@ -2326,7 +2339,7 @@ mod wrap_tests {
             assert_eq!(rows.len(), 1, "{what}: {rows:?}");
             assert!(rows[0].contains(what), "{what}: {rows:?}");
             let tagged = flat(&layout_message(&m, &set, EmoteMode::Text, 60, &merged));
-            assert!(tagged[0].starts_with("[T] "), "{what}: {tagged:?}");
+            assert!(tagged[0].starts_with(" [T] "), "{what}: {tagged:?}");
             // narrow: it wraps, and every word is still there
             let narrow = flat(&layout_message(
                 &m,
@@ -2353,7 +2366,8 @@ mod wrap_tests {
         let mut chat = msg("hello");
         chat.platform = Platform::Kick;
         assert!(
-            flat(&layout_message(&chat, &set, EmoteMode::Text, 40, &merged))[0].starts_with("[K] ")
+            flat(&layout_message(&chat, &set, EmoteMode::Text, 40, &merged))[0]
+                .starts_with(" [K] ")
         );
         // a platform's own notice (an announcement, a sub) is the platform talking
         let mut event = msg("");
@@ -2364,7 +2378,7 @@ mod wrap_tests {
         });
         assert!(
             flat(&layout_message(&event, &set, EmoteMode::Text, 40, &merged))[0]
-                .starts_with("[T] ")
+                .starts_with(" [T] ")
         );
     }
 
@@ -2384,8 +2398,9 @@ mod wrap_tests {
             },
         );
         let f = flat(&rows);
-        assert!(f[0].starts_with("[K] u"));
-        assert!(f[1].starts_with("    ") && !f[1].starts_with("     "));
+        // one blank edge cell, then the mark: wrapped rows hang under the text after both
+        assert!(f[0].starts_with(" [K] u"));
+        assert!(f[1].starts_with("     ") && !f[1].starts_with("      "));
         let one = layout_message(&m, &set, EmoteMode::Text, 20, &Look::default());
         assert!(flat(&one)[0].starts_with("u"));
     }
@@ -2406,24 +2421,24 @@ mod wrap_tests {
         m.platform = Platform::Twitch;
         m.extra.channel = "poke".into();
         let f = flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look));
-        assert!(f[0].starts_with("[T2] u"), "{}", f[0]);
+        assert!(f[0].starts_with(" [T2] u"), "{}", f[0]);
         assert!(
-            f[1].starts_with("     ") && !f[1].starts_with("      "),
+            f[1].starts_with("      ") && !f[1].starts_with("       "),
             "wrapped rows hang under the longer mark: {:?}",
             f[1]
         );
         m.extra.channel = "x_7".into();
         assert!(
-            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[T1] u")
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with(" [T1] u")
         );
         // a line that names no room is the platform's first channel
         m.extra.channel.clear();
         assert!(
-            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[T1] u")
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with(" [T1] u")
         );
         m.platform = Platform::Kick;
         assert!(
-            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[K] u")
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with(" [K] u")
         );
     }
 
@@ -2807,7 +2822,7 @@ mod wrap_tests {
                 ..Look::default()
             };
             let rows = layout_message(&m, &set, EmoteMode::Text, 80, &look);
-            assert_eq!(flat(&rows), vec![format!("[T] {text}")]);
+            assert_eq!(flat(&rows), vec![format!(" [T] {text}")]);
             let spans = &rows[0].line.spans;
             let fg = |t: &str| {
                 spans
