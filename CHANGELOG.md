@@ -2,6 +2,36 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.25 - 2026-12-27
+
+### chat
+
+- the chat looks like the desktop app: bold tab labels with a white line after each, no platform letter on tabs or the box, an orange [H] on lines sent through heatsync, the plus mark before the name, bold @names, a yellow left edge on a chatter's first line, and a reply's own @name dropped
+- the message box is the desktop app's: no tag, no prompt, type to chat while it is empty, a bar cursor while typing (block in vi normal and on the console), wrapped over up to four rows growing upward, with n/limit near the cap
+- [h] marks one message sent to two or more chats; [t], [k] and [y] stay the chat a line is in, signed in or not
+- a chatter's first line since you opened the app keeps its : and says so in yellow, in place of the thin ▏ that read as a stray |
+- a first line's yellow edge gets its own cell before the platform tag in a merged tab, so [T] is never covered and every row stays aligned
+- a live tab's mark is red, the on-air light; connected and done stay green
+- a youtube tab wears the live mark while its feed is connected, and loses it when the stream ends, is not live or chat goes off
+- your own youtube handle pings you, with or without the @, in any case
+- link previews are on by default, as in the desktop app and the extension: a youtube link draws its still under the line, last in the picture budget. `link_previews=off` or streamer mode turns them off
+- a followed channel's first-game switch lands in the open tabs, and the hot-chat callout reads as the extension's
+
+### tabs
+
+- the mentions tab and the whispers tab are open from the first run, in this order: feed, whispers, mentions. each opens once per install, and an x on it keeps it closed. with no heatsync login the empty whispers tab says what fills it and the command that starts it
+- a tab keeps 1000 lines, as the desktop app does, not 200: a merged tab's catch-up after a 90 second drop is about 340 lines, and the oldest twitch and kick lines of the gap fell off
+- a chat taken out of a tab stays out after a restart, and on every device when signed in; a streamer's linked chats never fill it back in, and naming it again clears it
+
+### fixed
+
+- a reconnect drops no line it was told of: a youtube replay lands by its time, and the cap trims the oldest by time
+- a line with no sender id gets the id the name was seen with, so backfilled rows keep the sender's paint, plus mark, badges and emote set
+- signed out of heatsync with only a kick or twitch sign-in made here, an untouched tab sends to the feed that can send instead of bouncing off twitch, and youtube never takes the default
+- a youtube send with no heatsync login says to log in, in place of looking sent
+- the youtube copy of a reply opens with the @name it answers, once; an answer another platform carries no longer reads @@name
+- inside tmux, the pictures of a frame leave in one passthrough: foot measured 42% fewer, and the console's too
+
 ## 0.20.24 - 2026-12-26
 
 ### fixed
