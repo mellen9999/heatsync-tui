@@ -939,7 +939,7 @@ fn send_leg(
                 stand_in(app, platform, &name, (typed, sid, at));
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
-            } else if let Some(out) = &app.out {
+            } else if let Some(out) = app.out.as_ref().filter(|_| app.special.web_token) {
                 let _ = out.send(net::Outbound::Chat {
                     platform: Platform::Youtube,
                     channel: name.clone(),
@@ -951,7 +951,8 @@ fn send_leg(
                 app.status = Some(trf("input.status_sent_ext", &[("name", &name)]));
                 true
             } else {
-                app.status = Some(tr("input.status_no_send_path").into());
+                // youtube sends ride a heatsync login or a token; the anonymous socket answers a send with a refusal nobody shows
+                app.status = Some(tr("input.talk_no_login").into());
                 false
             }
         }

@@ -952,6 +952,7 @@ mod send_tests {
     #[test]
     fn only_kick_gets_tokens() {
         let (mut a, rx) = app();
+        a.special.web_token = true;
         // the same set in a youtube room is sent as typed (a twitch tab with no
         // login sends nothing, so the relay is the only path to read)
         kick_room(&mut a, "37226");
@@ -1007,6 +1008,7 @@ mod send_tests {
     #[test]
     fn a_relay_send_goes_out_once_however_many_times_enter_lands() {
         let (mut a, rx) = app();
+        a.special.web_token = true;
         a.focus = 1; // kick
         enter(&mut a, "hello", 3);
         assert_eq!(
@@ -2006,6 +2008,21 @@ mod send_tests {
         a.reply = Some(("yt-1".into(), "@Bob".into()));
         enter(&mut a, "@bob again", 1);
         assert_eq!(chats(&rx)[0].2, "@bob again");
+    }
+
+    // a youtube send with no heatsync login and no token goes nowhere: it says to log in, keeps the words in the
+    // box, files no stand-in row, and puts nothing on the socket (the server would refuse it unseen)
+    #[test]
+    fn a_youtube_send_with_no_heatsync_login_says_so_and_sends_nothing() {
+        let (mut a, rx) = app();
+        a.special.web_token = false;
+        a.hs = None;
+        a.focus = a.channels.len() - 1;
+        let before = a.channels[a.focus].messages.len();
+        enter(&mut a, "hi", 1);
+        assert!(chats(&rx).is_empty());
+        assert_eq!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+        assert_eq!(a.channels[a.focus].messages.len(), before);
     }
 
     // the youtube leg of the tab cannot send (no account), twitch can: the answer goes to twitch with the
