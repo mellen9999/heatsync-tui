@@ -1,0 +1,1105 @@
+{
+  "note": "one recorded chat stream, as the heatsync server sends it. all three apps read these frames with their own parsers and draw them; their normalized rows are diffed (see rows). frames only carry what the server sends: no timestamps, so each app stamps arrival.",
+  "room": {
+    "twitch": "probechan",
+    "kick": "probechan",
+    "youtube": "probeyt",
+    "video": "vidprobe01",
+    "me": "probeuser"
+  },
+  "emotes": [
+    {
+      "name": "OMEGALUL",
+      "provider": "7tv",
+      "id": "7tvOMEGALUL",
+      "zw": false,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "cvMask",
+      "provider": "7tv",
+      "id": "7tvCVMASK",
+      "zw": true,
+      "w": 32,
+      "h": 32
+    },
+    {
+      "name": "peepoWide",
+      "provider": "7tv",
+      "id": "7tvPEEPOWIDE",
+      "zw": false,
+      "w": 96,
+      "h": 32
+    },
+    {
+      "name": "monkaS",
+      "provider": "bttv",
+      "id": "bttvMONKAS",
+      "zw": false,
+      "w": 28,
+      "h": 28
+    },
+    {
+      "name": "ZreknarF",
+      "provider": "ffz",
+      "id": "ffzZREKNARF",
+      "zw": false,
+      "w": 28,
+      "h": 28
+    }
+  ],
+  "frames": [
+    {
+      "id": "t-plain",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t1",
+          "username": "alice",
+          "displayName": "Alice",
+          "userId": "1001",
+          "color": "#1E90FF",
+          "badges": "subscriber/12,premium/1",
+          "content": "hello chat"
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=subscriber/12,premium/1;color=#1E90FF;display-name=Alice;first-msg=0;id=t1;room-id=1;tmi-sent-ts=@T@;user-id=1001 :alice!alice@alice.tmi.twitch.tv PRIVMSG #probechan :hello chat"
+      ]
+    },
+    {
+      "id": "t-plain-mod",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t2",
+          "username": "mara",
+          "displayName": "Mara",
+          "userId": "1002",
+          "color": "#FF4040",
+          "badges": "moderator/1,vip/1",
+          "content": "welcome in"
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=moderator/1,vip/1;color=#FF4040;display-name=Mara;first-msg=0;id=t2;room-id=1;tmi-sent-ts=@T@;user-id=1002 :mara!mara@mara.tmi.twitch.tv PRIVMSG #probechan :welcome in"
+      ]
+    },
+    {
+      "id": "t-action",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t3",
+          "username": "bob",
+          "displayName": "Bob",
+          "userId": "1003",
+          "color": "#40FF40",
+          "badges": "broadcaster/1",
+          "content": "waves at everyone",
+          "isAction": true
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=broadcaster/1;color=#40FF40;display-name=Bob;first-msg=0;id=t3;room-id=1;tmi-sent-ts=@T@;user-id=1003 :bob!bob@bob.tmi.twitch.tv PRIVMSG #probechan :\u0001ACTION waves at everyone\u0001"
+      ]
+    },
+    {
+      "id": "t-reply",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t4",
+          "username": "carol",
+          "displayName": "Carol",
+          "userId": "1004",
+          "color": "#FFD700",
+          "badges": "",
+          "content": "same here",
+          "replyTo": {
+            "username": "Alice",
+            "content": "hello chat",
+            "messageId": "t1",
+            "threadId": "t1"
+          }
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#FFD700;display-name=Carol;first-msg=0;id=t4;reply-parent-display-name=Alice;reply-parent-msg-body=hello\\schat;reply-parent-msg-id=t1;reply-parent-user-login=alice;reply-thread-parent-msg-id=t1;room-id=1;tmi-sent-ts=@T@;user-id=1004 :carol!carol@carol.tmi.twitch.tv PRIVMSG #probechan :same here"
+      ]
+    },
+    {
+      "id": "t-emotes",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t5",
+          "username": "dave",
+          "displayName": "Dave",
+          "userId": "1005",
+          "color": "#FF69B4",
+          "badges": "subscriber/3",
+          "content": "Kappa OMEGALUL cvMask monkaS ZreknarF peepoWide HeatWave end",
+          "emotes": "25:0-4",
+          "hsEmotes": {
+            "HeatWave": {
+              "url": "https://cdn.heatsync.org/emote/hsHEATWAVE.webp",
+              "provider": "heatsync",
+              "zeroWidth": false
+            }
+          }
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=subscriber/3;color=#FF69B4;display-name=Dave;emotes=25:0-4;first-msg=0;id=t5;room-id=1;tmi-sent-ts=@T@;user-id=1005 :dave!dave@dave.tmi.twitch.tv PRIVMSG #probechan :Kappa OMEGALUL cvMask monkaS ZreknarF peepoWide HeatWave end"
+      ]
+    },
+    {
+      "id": "t-first",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t6",
+          "username": "erin",
+          "displayName": "Erin",
+          "userId": "1006",
+          "color": "#00CED1",
+          "badges": "",
+          "content": "first time here",
+          "isFirstMsg": true
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#00CED1;display-name=Erin;first-msg=1;id=t6;room-id=1;tmi-sent-ts=@T@;user-id=1006 :erin!erin@erin.tmi.twitch.tv PRIVMSG #probechan :first time here"
+      ]
+    },
+    {
+      "id": "t-mention",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t7",
+          "username": "frank",
+          "displayName": "Frank",
+          "userId": "1007",
+          "color": "#FFA500",
+          "badges": "",
+          "content": "hey @probeuser look at this"
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#FFA500;display-name=Frank;first-msg=0;id=t7;room-id=1;tmi-sent-ts=@T@;user-id=1007 :frank!frank@frank.tmi.twitch.tv PRIVMSG #probechan :hey @probeuser look at this"
+      ]
+    },
+    {
+      "id": "t-bare-name",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t8",
+          "username": "gina",
+          "displayName": "Gina",
+          "userId": "1008",
+          "color": "#9ACD32",
+          "badges": "",
+          "content": "alice that was great"
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#9ACD32;display-name=Gina;first-msg=0;id=t8;room-id=1;tmi-sent-ts=@T@;user-id=1008 :gina!gina@gina.tmi.twitch.tv PRIVMSG #probechan :alice that was great"
+      ]
+    },
+    {
+      "id": "t-cheer",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t9",
+          "username": "hank",
+          "displayName": "Hank",
+          "userId": "1009",
+          "color": "#1E90FF",
+          "badges": "",
+          "content": "cheer100 nice one",
+          "bits": 100
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#1E90FF;display-name=Hank;first-msg=0;id=t9;bits=100;room-id=1;tmi-sent-ts=@T@;user-id=1009 :hank!hank@hank.tmi.twitch.tv PRIVMSG #probechan :cheer100 nice one"
+      ]
+    },
+    {
+      "id": "t-highlight",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t10",
+          "username": "ivy",
+          "displayName": "Ivy",
+          "userId": "1010",
+          "color": "#FF4040",
+          "badges": "",
+          "content": "this one is pinned loud",
+          "isHighlighted": true
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#FF4040;display-name=Ivy;first-msg=0;id=t10;msg-id=highlighted-message;room-id=1;tmi-sent-ts=@T@;user-id=1010 :ivy!ivy@ivy.tmi.twitch.tv PRIVMSG #probechan :this one is pinned loud"
+      ]
+    },
+    {
+      "id": "t-redeem",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t11",
+          "username": "jade",
+          "displayName": "Jade",
+          "userId": "1011",
+          "color": "#40FF40",
+          "badges": "",
+          "content": "hydrate",
+          "isRedemption": true
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#40FF40;display-name=Jade;first-msg=0;id=t11;custom-reward-id=reward-1;room-id=1;tmi-sent-ts=@T@;user-id=1011 :jade!jade@jade.tmi.twitch.tv PRIVMSG #probechan :hydrate"
+      ]
+    },
+    {
+      "id": "t-troll",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "privmsg",
+          "id": "t12",
+          "username": "troll",
+          "displayName": "Troll",
+          "userId": "1012",
+          "color": "#FFD700",
+          "badges": "",
+          "content": "spam spam spam"
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#FFD700;display-name=Troll;first-msg=0;id=t12;room-id=1;tmi-sent-ts=@T@;user-id=1012 :troll!troll@troll.tmi.twitch.tv PRIVMSG #probechan :spam spam spam"
+      ]
+    },
+    {
+      "id": "t-sub",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "usernotice",
+          "id": "n1",
+          "username": "kim",
+          "displayName": "Kim",
+          "userId": "2000",
+          "color": "#40FF40",
+          "badges": "",
+          "subType": "sub",
+          "systemMessage": "Kim subscribed at Tier 1.",
+          "content": ""
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#40FF40;display-name=Kim;id=n1;login=kim;msg-id=sub;msg-param-sub-plan=1000;room-id=1;system-msg=Kim\\ssubscribed\\sat\\sTier\\s1.;tmi-sent-ts=@T@;user-id=2000 :tmi.twitch.tv USERNOTICE #probechan"
+      ]
+    },
+    {
+      "id": "y-status",
+      "frame": {
+        "type": "youtube:status",
+        "videoId": "vidprobe01",
+        "channelId": "probeyt",
+        "status": "connected",
+        "channelName": "Probe Yt",
+        "title": "probe stream"
+      }
+    },
+    {
+      "id": "y-plain",
+      "frame": {
+        "type": "youtube:chat",
+        "videoId": "vidprobe01",
+        "channelId": "probeyt",
+        "messages": [
+          {
+            "id": "y1",
+            "user": "yara",
+            "text": "hello from youtube",
+            "authorChannelId": "UCyarayarayarayarayarayar"
+          }
+        ]
+      }
+    },
+    {
+      "id": "t-resub",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "usernotice",
+          "id": "n2",
+          "username": "lou",
+          "displayName": "Lou",
+          "userId": "2000",
+          "color": "#40FF40",
+          "badges": "",
+          "subType": "resub",
+          "systemMessage": "Lou subscribed at Tier 1. They've subscribed for 7 months!",
+          "content": "seven months in"
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#40FF40;display-name=Lou;id=n2;login=lou;msg-id=resub;msg-param-sub-plan=1000;msg-param-cumulative-months=7;room-id=1;system-msg=Lou\\ssubscribed\\sat\\sTier\\s1.\\sThey've\\ssubscribed\\sfor\\s7\\smonths!;tmi-sent-ts=@T@;user-id=2000 :tmi.twitch.tv USERNOTICE #probechan :seven months in"
+      ]
+    },
+    {
+      "id": "t-subgift",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "usernotice",
+          "id": "n3",
+          "username": "max",
+          "displayName": "Max",
+          "userId": "2000",
+          "color": "#40FF40",
+          "badges": "",
+          "subType": "subgift",
+          "systemMessage": "Max gifted a Tier 1 sub to Nia!",
+          "content": ""
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#40FF40;display-name=Max;id=n3;login=max;msg-id=subgift;msg-param-recipient-display-name=Nia;msg-param-recipient-user-name=nia;msg-param-sub-plan=1000;room-id=1;system-msg=Max\\sgifted\\sa\\sTier\\s1\\ssub\\sto\\sNia!;tmi-sent-ts=@T@;user-id=2000 :tmi.twitch.tv USERNOTICE #probechan"
+      ]
+    },
+    {
+      "id": "t-raid",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "usernotice",
+          "id": "n4",
+          "username": "otto",
+          "displayName": "Otto",
+          "userId": "2000",
+          "color": "#40FF40",
+          "badges": "",
+          "subType": "raid",
+          "systemMessage": "15 raiders from Otto have joined!",
+          "content": ""
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#40FF40;display-name=Otto;id=n4;login=otto;msg-id=raid;msg-param-displayName=Otto;msg-param-login=otto;msg-param-viewerCount=15;room-id=1;system-msg=15\\sraiders\\sfrom\\sOtto\\shave\\sjoined!;tmi-sent-ts=@T@;user-id=2000 :tmi.twitch.tv USERNOTICE #probechan"
+      ]
+    },
+    {
+      "id": "t-announce",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "usernotice",
+          "id": "n5",
+          "username": "mara",
+          "displayName": "Mara",
+          "userId": "2000",
+          "color": "#40FF40",
+          "badges": "",
+          "subType": "announcement",
+          "systemMessage": "",
+          "content": "drops are live",
+          "announceColor": "PRIMARY"
+        }
+      },
+      "irc": [
+        "@badge-info=;badges=;color=#40FF40;display-name=Mara;id=n5;login=mara;msg-id=announcement;msg-param-color=PRIMARY;room-id=1;system-msg=;tmi-sent-ts=@T@;user-id=2000 :tmi.twitch.tv USERNOTICE #probechan :drops are live"
+      ]
+    },
+    {
+      "id": "t-delete",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "clearmsg",
+          "id": "d1",
+          "targetMsgId": "t3",
+          "login": "bob"
+        }
+      },
+      "irc": [
+        "@login=bob;room-id=1;target-msg-id=t3;tmi-sent-ts=@T@ :tmi.twitch.tv CLEARMSG #probechan :gone"
+      ]
+    },
+    {
+      "id": "t-timeout",
+      "frame": {
+        "type": "irc:message",
+        "channel": "probechan",
+        "message": {
+          "type": "clearchat",
+          "targetUsername": "troll",
+          "banDuration": 600
+        }
+      },
+      "irc": [
+        "@ban-duration=600;room-id=1;target-user-id=1012;tmi-sent-ts=@T@ :tmi.twitch.tv CLEARCHAT #probechan :troll"
+      ]
+    },
+    {
+      "id": "k-plain",
+      "frame": {
+        "type": "kick-chat-message",
+        "data": {
+          "platform": "kick",
+          "channel": "probechan",
+          "id": "k1",
+          "username": "kira",
+          "displayName": "kira",
+          "senderId": 5000,
+          "content": "hello from kick",
+          "color": "#40FF40",
+          "badges": [
+            {
+              "name": "moderator",
+              "version": "1"
+            }
+          ],
+          "isVerified": false
+        }
+      }
+    },
+    {
+      "id": "k-reply",
+      "frame": {
+        "type": "kick-chat-message",
+        "data": {
+          "platform": "kick",
+          "channel": "probechan",
+          "id": "k2",
+          "username": "leo",
+          "displayName": "leo",
+          "senderId": 5001,
+          "content": "agreed",
+          "color": "#FFD700",
+          "badges": [],
+          "replyTo": {
+            "username": "kira",
+            "content": "hello from kick",
+            "id": "k1"
+          }
+        }
+      }
+    },
+    {
+      "id": "k-emote",
+      "frame": {
+        "type": "kick-chat-message",
+        "data": {
+          "platform": "kick",
+          "channel": "probechan",
+          "id": "k3",
+          "username": "mina",
+          "displayName": "mina",
+          "senderId": 5002,
+          "content": "[emote:37226:KEKW] that was good",
+          "color": "#FF69B4",
+          "badges": [
+            {
+              "name": "subscriber",
+              "version": "3"
+            }
+          ],
+          "isVerified": false
+        }
+      }
+    },
+    {
+      "id": "k-sub",
+      "frame": {
+        "type": "kick-sub-event",
+        "channel": "probechan",
+        "eventType": "renewal",
+        "username": "nox",
+        "months": 9,
+        "message": "nox resubscribed for 9 months!"
+      }
+    },
+    {
+      "id": "k-gift",
+      "frame": {
+        "type": "kick-sub-event",
+        "channel": "probechan",
+        "eventType": "gift",
+        "username": "rich",
+        "gifter": "rich",
+        "giftees": [
+          "a",
+          "b",
+          "c"
+        ],
+        "message": "rich gifted 3 subs"
+      }
+    },
+    {
+      "id": "k-kicks",
+      "frame": {
+        "type": "kick-kicks-event",
+        "channel": "probechan",
+        "username": "fan",
+        "amount": 100,
+        "giftName": "Kicks",
+        "message": "take it"
+      }
+    },
+    {
+      "id": "k-delete",
+      "frame": {
+        "type": "kick-moderation",
+        "channel": "probechan",
+        "action": "delete",
+        "messageId": "k2"
+      }
+    },
+    {
+      "id": "k-timeout",
+      "frame": {
+        "type": "kick-moderation",
+        "channel": "probechan",
+        "action": "timeout",
+        "username": "kira",
+        "durationSec": 600
+      }
+    },
+    {
+      "id": "y-super",
+      "frame": {
+        "type": "youtube:chat",
+        "videoId": "vidprobe01",
+        "channelId": "probeyt",
+        "messages": [
+          {
+            "id": "y2",
+            "user": "zed",
+            "text": "keep going",
+            "type": "superchat",
+            "amount": "$5.00",
+            "color": "#1E90FF",
+            "authorChannelId": "UCzedzedzedzedzedzedzedz"
+          }
+        ]
+      }
+    },
+    {
+      "id": "y-member",
+      "frame": {
+        "type": "youtube:chat",
+        "videoId": "vidprobe01",
+        "channelId": "probeyt",
+        "messages": [
+          {
+            "id": "y3",
+            "user": "yara",
+            "text": "",
+            "type": "membership",
+            "systemMsg": "yara became a member",
+            "authorChannelId": "UCyarayarayarayarayarayar"
+          }
+        ]
+      }
+    },
+    {
+      "id": "y-delete",
+      "frame": {
+        "type": "youtube:delete",
+        "videoId": "vidprobe01",
+        "channelId": "probeyt",
+        "messageIds": [
+          "y1"
+        ]
+      }
+    },
+    {
+      "id": "s-live",
+      "frame": {
+        "type": "stream:online",
+        "platform": "twitch",
+        "channel": "probechan",
+        "game": "Just Chatting",
+        "title": "big day",
+        "userId": "77001"
+      }
+    },
+    {
+      "id": "s-switch",
+      "frame": {
+        "type": "stream:update",
+        "platform": "twitch",
+        "channel": "probechan",
+        "isLive": true,
+        "game": "Elden Ring",
+        "title": "big day",
+        "prevGame": "Just Chatting",
+        "prevTitle": "big day",
+        "userId": "77001"
+      }
+    },
+    {
+      "id": "w-whisper",
+      "frame": {
+        "type": "whisper:new",
+        "from_twitch_login": "wendy",
+        "from_display_name": "Wendy",
+        "from_color": "#FF69B4",
+        "to_twitch_login": "probeuser",
+        "content": "psst Kappa",
+        "from_twitch_id": "9001",
+        "to_twitch_id": "7"
+      }
+    }
+  ],
+  "rows": [
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Alice",
+      "color": "#1e90ff",
+      "badges": [
+        "subscriber",
+        "premium"
+      ],
+      "body": "hello chat"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Mara",
+      "color": "#ff5454",
+      "badges": [
+        "moderator",
+        "vip"
+      ],
+      "body": "welcome in"
+    },
+    {
+      "mark": "T",
+      "kind": "action",
+      "name": "Bob",
+      "color": "#40ff40",
+      "badges": [
+        "broadcaster"
+      ],
+      "body": "waves at everyone",
+      "gone": "deleted"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Carol",
+      "color": "#ffd700",
+      "body": "same here",
+      "reply": "Alice"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Dave",
+      "color": "#ff69b4",
+      "badges": [
+        "subscriber"
+      ],
+      "body": "{25} {7tvOMEGALUL+7tvCVMASK} {bttvMONKAS} {ffzZREKNARF} {7tvPEEPOWIDE} {hsHEATWAVE} end"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Erin",
+      "color": "#00ced1",
+      "flags": [
+        "first"
+      ],
+      "body": "first time here",
+      "fill": "purple"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Frank",
+      "color": "#ffa500",
+      "body": "hey @probeuser look at this",
+      "named": [
+        "probeuser"
+      ],
+      "fill": "red"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Gina",
+      "color": "#9acd32",
+      "body": "alice that was great",
+      "named": [
+        "alice"
+      ]
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Hank",
+      "color": "#1e90ff",
+      "flags": [
+        "bits:100"
+      ],
+      "body": "cheer100 nice one"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Ivy",
+      "color": "#ff5454",
+      "flags": [
+        "highlight"
+      ],
+      "body": "this one is pinned loud",
+      "fill": "teal"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Jade",
+      "color": "#40ff40",
+      "flags": [
+        "redeem"
+      ],
+      "body": "hydrate",
+      "fill": "teal"
+    },
+    {
+      "mark": "T",
+      "kind": "chat",
+      "name": "Troll",
+      "color": "#ffd700",
+      "body": "spam spam spam",
+      "gone": "struck"
+    },
+    {
+      "mark": "T",
+      "kind": "notice",
+      "what": "sub",
+      "headline": "Kim subscribed at Tier 1.",
+      "fill": "navy"
+    },
+    {
+      "mark": "Y",
+      "kind": "chat",
+      "name": "yara",
+      "color": "#d76bcb",
+      "body": "hello from youtube",
+      "gone": "deleted"
+    },
+    {
+      "mark": "T",
+      "kind": "notice",
+      "what": "sub",
+      "headline": "Lou subscribed at Tier 1. They've subscribed for 7 months!",
+      "name": "Lou",
+      "color": "#40ff40",
+      "body": "seven months in",
+      "fill": "navy"
+    },
+    {
+      "mark": "T",
+      "kind": "notice",
+      "what": "gift",
+      "headline": "Max gifted a Tier 1 sub to Nia!",
+      "fill": "navy"
+    },
+    {
+      "mark": "T",
+      "kind": "notice",
+      "what": "raid",
+      "headline": "15 raiders from Otto have joined!",
+      "fill": "purple"
+    },
+    {
+      "mark": "T",
+      "kind": "notice",
+      "what": "announce",
+      "name": "Mara",
+      "color": "#40ff40",
+      "body": "drops are live",
+      "fill": "teal"
+    },
+    {
+      "mark": "T",
+      "kind": "notice",
+      "what": "mod",
+      "headline": "troll timed out for 10m"
+    },
+    {
+      "mark": "K",
+      "kind": "chat",
+      "name": "kira",
+      "color": "#40ff40",
+      "badges": [
+        "moderator"
+      ],
+      "body": "hello from kick",
+      "gone": "struck"
+    },
+    {
+      "mark": "K",
+      "kind": "chat",
+      "name": "leo",
+      "color": "#ffd700",
+      "body": "agreed",
+      "reply": "kira",
+      "gone": "deleted"
+    },
+    {
+      "mark": "K",
+      "kind": "chat",
+      "name": "mina",
+      "color": "#ff69b4",
+      "badges": [
+        "subscriber"
+      ],
+      "body": "{37226} that was good"
+    },
+    {
+      "mark": "K",
+      "kind": "notice",
+      "what": "sub",
+      "headline": "nox resubscribed for 9 months!",
+      "fill": "navy"
+    },
+    {
+      "mark": "K",
+      "kind": "notice",
+      "what": "gift",
+      "headline": "rich gifted 3 subs",
+      "fill": "navy"
+    },
+    {
+      "mark": "K",
+      "kind": "notice",
+      "what": "cheer",
+      "headline": "fan gifted 100 kicks (Kicks)!",
+      "name": "fan",
+      "color": "#ffd700",
+      "body": "take it",
+      "fill": "navy"
+    },
+    {
+      "mark": "K",
+      "kind": "notice",
+      "what": "mod",
+      "headline": "kira timed out for 10m"
+    },
+    {
+      "mark": "Y",
+      "kind": "notice",
+      "what": "cheer",
+      "headline": "zed superchat $5.00",
+      "name": "zed",
+      "color": "#1e90ff",
+      "body": "keep going",
+      "fill": "navy"
+    },
+    {
+      "mark": "Y",
+      "kind": "notice",
+      "what": "sub",
+      "headline": "yara became a member",
+      "fill": "navy"
+    },
+    {
+      "mark": "T",
+      "kind": "event",
+      "what": "live",
+      "name": "probechan",
+      "headline": "went live — Just Chatting",
+      "body": "big day",
+      "fill": "olive"
+    },
+    {
+      "mark": "T",
+      "kind": "event",
+      "what": "switch",
+      "name": "probechan",
+      "headline": "switched to Elden Ring",
+      "fill": "olive"
+    }
+  ],
+  "whispers": [
+    {
+      "name": "Wendy",
+      "color": "#ff69b4",
+      "body": "psst Kappa"
+    }
+  ],
+  "settled": [
+    {
+      "app": "ext",
+      "op": "set",
+      "at": 23,
+      "row": {
+        "headline": "rich gifted 3 subs → a, b, c"
+      },
+      "why": "the ext names who got the gifted subs; the site shows only the server's line, and the richer form wins wherever it can be shown"
+    },
+    {
+      "app": "tui",
+      "op": "insert",
+      "at": 13,
+      "row": {
+        "mark": "Y",
+        "kind": "notice",
+        "what": "notice",
+        "headline": "connected — Probe Yt",
+        "body": "probe stream"
+      },
+      "why": "the terminal says which stream and channel a youtube leg joined: its only place for them"
+    },
+    {
+      "app": "tui",
+      "op": "set",
+      "at": 24,
+      "row": {
+        "color": "#ff8fc0"
+      },
+      "why": "the site draws no sender name on a notice, so the colour is each app's own"
+    },
+    {
+      "app": "tui",
+      "op": "set",
+      "at": 26,
+      "row": {
+        "color": "#f0a23a"
+      },
+      "why": "a super chat's frame colour is the card's, not the name's; the terminal hashes the name"
+    },
+    {
+      "app": "tui",
+      "op": "set",
+      "at": 29,
+      "row": {
+        "name": null
+      },
+      "why": "the terminal's switched line is the arrow and the game, no streamer name"
+    },
+    {
+      "app": "desktop",
+      "op": "insert",
+      "at": 0,
+      "row": {
+        "mark": "T",
+        "kind": "notice",
+        "what": "notice",
+        "headline": "logged in as probeuser"
+      },
+      "why": "the desktop says who it is signed in as, as a line at the top of the first chat"
+    },
+    {
+      "app": "desktop",
+      "op": "set",
+      "at": 15,
+      "row": {
+        "what": "sub"
+      },
+      "why": "the desktop has one sub kind for a sub, a resub and a gift; the row, its words and its navy fill are the same"
+    },
+    {
+      "app": "desktop",
+      "op": "set",
+      "at": 23,
+      "row": {
+        "what": "sub"
+      },
+      "why": "the desktop has one sub kind for a sub, a resub and a gift; the row, its words and its navy fill are the same"
+    },
+    {
+      "app": "desktop",
+      "op": "insert",
+      "at": 18,
+      "row": {
+        "mark": "T",
+        "kind": "notice",
+        "what": "notice",
+        "headline": "message from Bob deleted"
+      },
+      "why": "the desktop also says a deleted line in words; the other apps only strike it"
+    },
+    {
+      "app": "desktop",
+      "op": "insert",
+      "at": 25,
+      "row": {
+        "mark": "K",
+        "kind": "notice",
+        "what": "notice",
+        "headline": "message from leo deleted"
+      },
+      "why": "the desktop also says a deleted line in words; the other apps only strike it"
+    },
+    {
+      "app": "desktop",
+      "op": "set",
+      "at": 18,
+      "row": {
+        "what": "notice"
+      },
+      "why": "the desktop has no separate mod-notice kind"
+    },
+    {
+      "app": "desktop",
+      "op": "set",
+      "at": 25,
+      "row": {
+        "what": "notice"
+      },
+      "why": "the desktop has no separate mod-notice kind"
+    },
+    {
+      "app": "desktop",
+      "op": "set",
+      "at": 24,
+      "row": {
+        "color": "#e07325"
+      },
+      "why": "the site draws no sender name on a notice, so the colour is each app's own"
+    }
+  ]
+}

@@ -47,6 +47,8 @@ mod boxstack_tests;
 #[cfg(test)]
 mod boxvi_tests;
 mod chatlog;
+#[cfg(test)]
+mod chatparity_tests;
 mod cheers;
 mod cli;
 mod clock;
