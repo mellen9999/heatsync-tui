@@ -238,6 +238,13 @@ fn row_of(a: &App, m: &heatsync_core::Message) -> Value {
     if !flags.is_empty() {
         r.insert("flags".into(), json!(flags));
     }
+    // the label line over a first message; a highlight and a redeem have none in the terminal (settled)
+    if m.extra.first {
+        r.insert(
+            "label".into(),
+            format!("◇ {}", heatsync_core::i18n::tr("layout.first_message")).into(),
+        );
+    }
     if let Some(f) = fill {
         r.insert("fill".into(), f.into());
     }

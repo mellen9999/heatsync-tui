@@ -725,7 +725,7 @@ keys.whispersread	4a52f7a8	f1ac7887
 lang.current	b980691c	49dfb548
 lang.set	de374ff5	a77ed869
 lang.unknown	81c2cd37	0ee40c74
-layout.first_message	7d8f723a	08415002
+layout.first_message	87a27148	379fcceb
 list.alias_dropped	c1356968	1bcdd5fa
 list.bring_again	7420580f	cc125972
 list.bring_ask	1dc7092d	d8dad478

@@ -750,6 +750,7 @@
       "flags": [
         "first"
       ],
+      "label": "◇ first message in this channel",
       "body": "first time here",
       "fill": "purple"
     },
@@ -792,6 +793,7 @@
       "flags": [
         "highlight"
       ],
+      "label": "highlighted message",
       "body": "this one is pinned loud",
       "fill": "teal"
     },
@@ -803,6 +805,7 @@
       "flags": [
         "redeem"
       ],
+      "label": "◆ channel point redeem",
       "body": "hydrate",
       "fill": "teal"
     },
@@ -1010,6 +1013,24 @@
         "color": "#f0a23a"
       },
       "why": "a super chat's frame colour is the card's, not the name's; the terminal hashes the name"
+    },
+    {
+      "app": "tui",
+      "op": "set",
+      "at": 9,
+      "row": {
+        "label": null
+      },
+      "why": "the terminal marks a highlighted line with its teal fill only; its highlight flag also carries your own highlight rules, so a label would name the wrong thing"
+    },
+    {
+      "app": "tui",
+      "op": "set",
+      "at": 10,
+      "row": {
+        "label": null
+      },
+      "why": "the terminal draws a redeem as one note row (the glyph, who, the reward), not a label line over the message"
     },
     {
       "app": "tui",

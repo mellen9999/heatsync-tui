@@ -2125,7 +2125,7 @@ mod wrap_tests {
         m.extra.action = true;
         m.extra.highlight = true;
         let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
-        assert_eq!(flat(&rows), [" u: hello ◇ first message"]);
+        assert_eq!(flat(&rows), [" u: hello ◇ first message in this channel"]);
         let body = &rows[0].line.spans[3];
         assert!(body.style.add_modifier.contains(Modifier::ITALIC));
         // the fill marks a highlighted line; its words are never reversed on top of it
