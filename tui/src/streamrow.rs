@@ -91,8 +91,8 @@ pub(crate) fn is_row(m: &Message) -> bool {
 }
 
 /// the row's words after the name, and the colour they wear: a go-live is `● went live — Doom` and a game
-/// switch `● switched to Doom`, the dot and the words in green (red does not read on the olive fill), anything
-/// else the plain `◆ went offline`. the stream's title follows a go-live as chat text (layout.rs).
+/// switch `● switched to Doom`, the dot and the words in green for a go-live and cyan for a switch (red does not
+/// read on the olive fill), anything else the plain `◆ went offline`. the stream's title follows a go-live as chat text (layout.rs).
 pub(crate) fn parts(n: &Note) -> (String, Style) {
     let s = Style::new();
     match n.kind {
@@ -107,7 +107,7 @@ pub(crate) fn parts(n: &Note) -> (String, Style) {
                 .unwrap_or("");
             (
                 format!("● {verb} {game}").trim_end().to_string(),
-                s.fg(Color::Green),
+                s.fg(Color::Cyan),
             )
         }
         _ => (format!("◆ {}", n.what), s.fg(Color::White)),
@@ -502,7 +502,7 @@ mod tests {
     }
 
     #[test]
-    fn a_go_live_and_a_switch_are_green_words_and_an_offline_white() {
+    fn a_go_live_is_green_a_switch_cyan_and_an_offline_white() {
         for (raw, words, hue) in [
             (
                 r#"{"type":"stream:online","platform":"twitch","channel":"C","game":"Doom"}"#,
@@ -517,7 +517,7 @@ mod tests {
             (
                 r#"{"type":"stream:update","platform":"twitch","channel":"c","game":"B","prevGame":"A"}"#,
                 "● switched to B",
-                Color::Green,
+                Color::Cyan,
             ),
             (
                 r#"{"type":"stream:offline","platform":"twitch","channel":"c"}"#,
