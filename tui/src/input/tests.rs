@@ -2385,6 +2385,8 @@ mod heldtests;
 mod mockofflinetests;
 #[path = "../modcmdtests.rs"]
 mod modcmdtests;
+#[path = "../resilience_tests.rs"]
+mod resilience_tests;
 #[path = "../seasonask_tests.rs"]
 mod seasonask_tests;
 #[path = "../sendfan_tests.rs"]

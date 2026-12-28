@@ -909,6 +909,9 @@ fn send_leg(
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(out) = &app.out {
+                if !relay_up(app) {
+                    return refuse_offline(app);
+                }
                 let _ = out.send(net::Outbound::Chat {
                     platform: Platform::Kick,
                     channel: name.clone(),
@@ -940,6 +943,9 @@ fn send_leg(
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
             } else if let Some(out) = app.out.as_ref().filter(|_| app.special.web_token) {
+                if !relay_up(app) {
+                    return refuse_offline(app);
+                }
                 let _ = out.send(net::Outbound::Chat {
                     platform: Platform::Youtube,
                     channel: name.clone(),
@@ -957,6 +963,25 @@ fn send_leg(
             }
         }
     }
+}
+
+/// is the relay socket up? a line for the relay is written to its socket's queue and read only once a socket
+/// is open, so one typed while it is down would sit there and go out whenever the line came back, long after
+/// the person was told it did not arrive and typed it again.
+fn relay_up(app: &App) -> bool {
+    !matches!(
+        app.feed,
+        Feed::Live {
+            connected: false,
+            ..
+        }
+    )
+}
+
+/// a send the relay cannot take now: said plainly, nothing queued, the words stay in the box.
+fn refuse_offline(app: &mut App) -> bool {
+    app.status = Some(tr("hsauth.err_offline").into());
+    false
 }
 
 /// a line just went out: put its stand-in row in the focused tab, marked pending.
