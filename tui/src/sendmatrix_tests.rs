@@ -92,8 +92,10 @@ fn rig(p: Platform, login: Login) -> Rig {
         },
         Login::Out => {}
     }
-    a.me = vec!["me_tw".into(), "me_kk".into()];
+    a.me = vec!["me_tw".into(), "me_kk".into(), "me_yt".into()];
+    a.me_twitch = vec!["me_tw".into()];
     a.me_kick = vec!["me_kk".into()];
+    a.me_yt = vec!["me_yt".into()];
     a.focus = tab(p);
     a.mode = InputMode::Insert;
     Rig {
@@ -442,7 +444,6 @@ fn me_on(p: Platform) -> &'static str {
 fn only_a_line_that_names_you_is_a_ping_and_lands_in_the_mentions_list() {
     for p in PLATFORMS {
         let mut r = rig(p, Login::Account);
-        r.a.me.push("me_yt".into());
         let me = me_on(p);
         heard(&mut r, p, "bob", &format!("@{me} are you there"), "m-1");
         heard(&mut r, p, "bob", &format!("hey {me} look"), "m-2");
@@ -452,7 +453,7 @@ fn only_a_line_that_names_you_is_a_ping_and_lands_in_the_mentions_list() {
         let pings: Vec<&str> = r.a.channels[tab(p)]
             .messages
             .iter()
-            .filter(|m| crate::layout::pings_me(m, &r.a.me) && !m.extra.mine)
+            .filter(|m| crate::layout::pings_me(m, r.a.names()) && !m.extra.mine)
             .map(|m| m.text.as_str())
             .collect();
         assert_eq!(pings.len(), 2, "{p:?}: {pings:?}");
@@ -527,4 +528,58 @@ fn a_whisper_goes_out_once_through_an_account_and_never_to_a_room_without_one() 
         assert_eq!(r.a.line.text(), "/w bob hi there", "{p:?}: the words stay");
         assert_eq!(r.own_rows().len(), 0, "{p:?}");
     }
+}
+
+/// your name pings on its own platform's lines only: the twitch name on twitch lines, the kick name on kick
+/// lines, the youtube handle on youtube lines. a tab that merges platforms follows each line's own platform, and a
+/// stranger who happens to share your name on another platform is nobody.
+#[test]
+fn a_name_of_yours_pings_only_on_lines_of_its_own_platform() {
+    let mut a = crate::special::tests::app();
+    // three different names, and a fourth word that is one person's name on two platforms
+    a.me = vec![
+        "tw_me".into(),
+        "kk_me".into(),
+        "yt_me".into(),
+        "both".into(),
+    ];
+    a.me_twitch = vec!["tw_me".into(), "both".into()];
+    a.me_kick = vec!["kk_me".into()];
+    a.me_yt = vec!["yt_me".into()];
+    let line = |p: Platform, text: &str| {
+        let mut m = crate::sendmark::stand_in(p, "room", "amy", text, 1);
+        m.extra.send = None;
+        m.extra.sent = None;
+        m.extra.mine = false;
+        m
+    };
+    let pings = |p: Platform, text: &str| crate::layout::pings_me(&line(p, text), a.names());
+    for (name, own) in [
+        ("tw_me", Platform::Twitch),
+        ("kk_me", Platform::Kick),
+        ("yt_me", Platform::Youtube),
+    ] {
+        for p in PLATFORMS {
+            assert_eq!(
+                pings(p, &format!("hey @{name} look")),
+                p == own,
+                "{name} on a {p:?} line"
+            );
+            assert_eq!(
+                pings(p, &format!("hey {name}")),
+                p == own,
+                "bare {name} on a {p:?} line"
+            );
+        }
+    }
+    // a reply to a name answers it on its own platform only too
+    let mut reply = line(Platform::Kick, "yes");
+    reply.reply_to = Some("tw_me".into());
+    assert!(!crate::layout::pings_me(&reply, a.names()));
+    reply.reply_to = Some("kk_me".into());
+    assert!(crate::layout::pings_me(&reply, a.names()));
+    // the same word held on one platform only is not a ping on the others
+    assert!(pings(Platform::Twitch, "both are here"));
+    assert!(!pings(Platform::Kick, "both are here"));
+    assert!(!pings(Platform::Youtube, "both are here"));
 }

@@ -53,19 +53,35 @@ fn look(on: bool) -> Look<'static> {
 #[test]
 fn only_a_plain_line_whose_turn_it_is_sits_on_a_stripe() {
     let me = ["me".to_string()];
-    assert!(striped(&msg("hi", true), &me, true));
-    assert!(!striped(&msg("hi", false), &me, true), "not its turn");
-    assert!(!striped(&msg("hi", true), &me, false), "zebra=off");
+    assert!(striped(
+        &msg("hi", true),
+        crate::layout::Names::all(&me),
+        true
+    ));
     assert!(
-        !striped(&msg("hi @me", true), &me, true),
+        !striped(&msg("hi", false), crate::layout::Names::all(&me), true),
+        "not its turn"
+    );
+    assert!(
+        !striped(&msg("hi", true), crate::layout::Names::all(&me), false),
+        "zebra=off"
+    );
+    assert!(
+        !striped(&msg("hi @me", true), crate::layout::Names::all(&me), true),
         "a ping has its fill"
     );
     let mut first = msg("hi", true);
     first.extra.first = true;
-    assert!(!striped(&first, &me, true), "a first message has its fill");
+    assert!(
+        !striped(&first, crate::layout::Names::all(&me), true),
+        "a first message has its fill"
+    );
     let mut gone = msg("hi", true);
     gone.gone = Some("deleted".into());
-    assert!(striped(&gone, &me, true), "a removed line keeps its stripe");
+    assert!(
+        striped(&gone, crate::layout::Names::all(&me), true),
+        "a removed line keeps its stripe"
+    );
 }
 
 #[test]
@@ -263,7 +279,7 @@ fn a_red_row_is_never_on_the_stripe_a_green_one_is() {
         what: "timed out for 60s".into(),
     });
     assert!(
-        !striped(&timeout, &me, true),
+        !striped(&timeout, crate::layout::Names::all(&me), true),
         "a single timeout line is red"
     );
     let mut banned = msg("", true);
@@ -274,7 +290,10 @@ fn a_red_row_is_never_on_the_stripe_a_green_one_is() {
         .as_mut()
         .unwrap()
         .add(&Run::new("b", "b banned", true));
-    assert!(!striped(&banned, &me, true), "a run with a ban is red");
+    assert!(
+        !striped(&banned, crate::layout::Names::all(&me), true),
+        "a run with a ban is red"
+    );
     let mut timeouts = msg("", true);
     timeouts.extra.run = Some(Box::new(Run::new("a", "a out", false)));
     timeouts
@@ -284,7 +303,7 @@ fn a_red_row_is_never_on_the_stripe_a_green_one_is() {
         .unwrap()
         .add(&Run::new("b", "b out", false));
     assert!(
-        striped(&timeouts, &me, true),
+        striped(&timeouts, crate::layout::Names::all(&me), true),
         "all timeouts read green: they keep the stripe"
     );
 }

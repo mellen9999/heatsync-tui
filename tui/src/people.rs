@@ -413,7 +413,7 @@ mod tests {
     }
 
     fn pings(a: &App, i: usize) -> bool {
-        crate::layout::pings_me(&a.channels[0].messages[i], &a.me)
+        crate::layout::pings_me(&a.channels[0].messages[i], a.names())
     }
 
     #[test]

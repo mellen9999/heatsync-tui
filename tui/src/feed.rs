@@ -186,10 +186,14 @@ pub(crate) fn drain_history(app: &mut App) {
         focus,
         big_lines,
         me,
+        me_twitch,
+        me_kick,
+        me_yt,
         zebra,
         status,
         ..
     } = app;
+    let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
     while let Ok(Hist {
         platform,
         name,
@@ -251,7 +255,7 @@ pub(crate) fn drain_history(app: &mut App) {
                         m.refs(),
                         &m.text,
                         *big_lines,
-                        crate::zebra::under(m, me, *zebra),
+                        crate::zebra::under(m, names, *zebra),
                     );
                 }
             }
@@ -274,9 +278,13 @@ pub(crate) fn drain_emotes(app: &mut App) {
         refresh,
         big_lines,
         me,
+        me_twitch,
+        me_kick,
+        me_yt,
         zebra,
         ..
     } = app;
+    let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
     let mut dirty = false;
     while let Ok((platform, name, set)) = emote_rx.try_recv() {
         // the empty name is the global set (see spawn_global_emotes): keep it
@@ -314,7 +322,7 @@ pub(crate) fn drain_emotes(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
-                crate::zebra::under(m, me, *zebra),
+                crate::zebra::under(m, names, *zebra),
             );
         }
     }
@@ -425,6 +433,9 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         fb,
         focus,
         me,
+        me_twitch,
+        me_kick,
+        me_yt,
         status,
         paints,
         heat,
@@ -447,6 +458,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         chatlog,
         ..
     } = app;
+    let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
     // one platform message is one row: the server replays a joined room's backlog
     // on every (re)subscribe, and the relay double-broadcasts some event frames
     // (a usernotice arrives twice with the same id). a seen id is dropped here,
@@ -626,7 +638,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
     }
     // aimed at you, and from someone allowed to ping you (blocked and no-pings people are not; one you
     // only hid or muted still pings when aimed at you). the same gate the row is drawn by.
-    let pinged = msg.note.is_none() && !msg.extra.mine && crate::layout::pings_me(&msg, ctx.me);
+    let pinged = msg.note.is_none() && !msg.extra.mine && crate::layout::pings_me(&msg, names);
     if said.is_some() {
         // cold: no heat, no unread, no ping; the mentions list still hears of it
         let mention = pinged.then(|| Mention {
@@ -1090,6 +1102,9 @@ pub(crate) fn drain_hs(app: &mut App) {
             {
                 app.me_twitch.push(n.clone());
             }
+            if plat == Platform::Youtube && !app.me_yt.iter().any(|m| m.eq_ignore_ascii_case(&n)) {
+                app.me_yt.push(n.clone());
+            }
             if !app.me.iter().any(|m| m.eq_ignore_ascii_case(&n)) {
                 app.me.push(n);
             }
@@ -1231,6 +1246,9 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
         big_lines,
         badges,
         me,
+        me_twitch,
+        me_kick,
+        me_yt,
         zebra,
         previews,
         alerts,
@@ -1238,6 +1256,7 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
         show,
         ..
     } = app;
+    let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
     match feed {
         Feed::Mock(driver) => {
             let before: Vec<u64> = channels.iter().map(|c| c.seq).collect();
@@ -1250,7 +1269,7 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
                     .get(i)
                     .map_or(EmoteSet::none(), |e| e.for_line(ch.platform, &ch.name));
                 for m in ch.messages.iter().rev().take(new) {
-                    let pinged = crate::layout::pings_me(m, me);
+                    let pinged = crate::layout::pings_me(m, names);
                     crate::summary::count(&mut ch.tally, m, pinged, set, now);
                 }
             }
@@ -1269,7 +1288,7 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
     let due = sweep.due((*focus, *zebra, *big_lines), Instant::now());
     if let Some(ch) = channels.get(*focus).filter(|_| due) {
         for m in backlog(ch) {
-            let under = crate::zebra::under(m, me, *zebra);
+            let under = crate::zebra::under(m, names, *zebra);
             request_stacks(
                 store,
                 fb,
@@ -2471,7 +2490,7 @@ mod tests {
     fn a_live_ping_rings_once_and_a_flood_of_them_rings_once_a_second() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
-        a.me_twitch = vec!["me".into()];
+        a.me_kick = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         frame(&mut a, &tx, &kick_live("p1", "amy", "hey me"));
         assert_eq!(rung(&mut a), [7]);
@@ -2485,7 +2504,7 @@ mod tests {
     fn a_live_youtube_ping_rings_once_and_the_same_line_again_does_not() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
-        a.me_twitch = vec!["me".into()];
+        a.me_yt = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         let live = r#"{"type":"youtube:chat","videoId":"vid1","messages":[
             {"id":"y9","user":"amy","text":"hey @me"}]}"#;
@@ -2512,7 +2531,7 @@ mod tests {
             frame(a, &tx, &say(id, user, text));
             let m = a.channels[YT_TAB].messages.back().expect("the line landed");
             assert_eq!(m.text, text);
-            !m.extra.mine && crate::layout::pings_me(m, &a.me)
+            !m.extra.mine && crate::layout::pings_me(m, a.names())
         };
         assert!(pings(&mut a, "a", "amy", "hi @somehandle"));
         assert!(pings(&mut a, "b", "amy", "hi SOMEHANDLE"));
@@ -2526,7 +2545,7 @@ mod tests {
     fn a_youtube_subscribe_or_reconnect_batch_full_of_pings_rings_zero() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
-        a.me_twitch = vec!["me".into()];
+        a.me_yt = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         let batch = r#"{"type":"youtube:chat","videoId":"vid1","replay":true,"messages":[
             {"id":"r1","user":"amy","text":"hey @me"},{"id":"r2","user":"bob","text":"me me"}]}"#;
@@ -2551,7 +2570,7 @@ mod tests {
     fn a_replayed_backlog_full_of_pings_never_rings() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
-        a.me_twitch = vec!["me".into()];
+        a.me_kick = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         let backlog = r#"{"type":"kick-chat-backfill","channel":"ex_p5","replay":true,"messages":[
             {"channel":"ex_p5","id":"b1","username":"amy","content":"hey me"},
@@ -2568,7 +2587,7 @@ mod tests {
     fn a_kick_line_the_relay_resent_after_a_drop_is_history_and_never_rings() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
-        a.me_twitch = vec!["me".into()];
+        a.me_kick = vec!["me".into()];
         a.alerts.bell = crate::alert::Bell::Always;
         let now = crate::clock::now_ms().unsigned_abs();
         let kick = |seq: u64, id: &str, said: u64, text: &str| {
@@ -2607,7 +2626,7 @@ mod tests {
     fn a_ping_while_away_flashes_the_title_and_asks_for_a_notification() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
-        a.me_twitch = vec!["me".into()];
+        a.me_kick = vec!["me".into()];
         a.alerts = crate::alert::Alerts::from_config(crate::alert::Bell::Off, true, true).plain();
         a.alerts.focus(false);
         frame(&mut a, &tx, &kick_live("w1", "amy", "hey me"));

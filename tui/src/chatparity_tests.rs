@@ -160,7 +160,7 @@ fn row_of(a: &App, m: &heatsync_core::Message) -> Value {
         }
         .into(),
     );
-    let pinged = crate::layout::pings_me(m, &a.me);
+    let pinged = crate::layout::pings_me(m, a.names());
     let fill = crate::fill::of(m, pinged).map(|f| format!("{f:?}").to_lowercase());
     let mut flags: Vec<String> = Vec::new();
     let said = !words(a, m).is_empty();

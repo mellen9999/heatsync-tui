@@ -1023,6 +1023,7 @@ pub(crate) mod tests {
             me: Vec::new(),
             me_twitch: Vec::new(),
             me_kick: Vec::new(),
+            me_yt: Vec::new(),
             names_rx: channel().1,
             names_tx: channel().0,
             usage: Default::default(),

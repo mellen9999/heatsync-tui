@@ -160,19 +160,22 @@ mod tests {
         a.me = vec!["me_own".into()];
         rule(&mut a, "/rule add highlight gg");
         say(&mut a, "amy", "gg wp");
-        assert!(!pings_me(&a.channels[0].messages[0], &a.me), "a light only");
+        assert!(
+            !pings_me(&a.channels[0].messages[0], a.names()),
+            "a light only"
+        );
         rule(&mut a, "/rule notify 1 on");
         assert_eq!(a.status.as_deref(), Some(tr("rule.pings_on")));
         assert!(
-            pings_me(&a.channels[0].messages[0], &a.me),
+            pings_me(&a.channels[0].messages[0], a.names()),
             "the line on screen pings at once"
         );
         say(&mut a, "amy", "gg again");
-        assert!(pings_me(&a.channels[0].messages[1], &a.me));
+        assert!(pings_me(&a.channels[0].messages[1], a.names()));
         assert!(a.rules.json().contains(r#""notify":true"#));
         rule(&mut a, "/rule notify 1 off");
         assert_eq!(a.status.as_deref(), Some(tr("rule.pings_off")));
-        assert!(!pings_me(&a.channels[0].messages[1], &a.me));
+        assert!(!pings_me(&a.channels[0].messages[1], a.names()));
         // a hide cannot, and a number that is not there says so; neither changes the list
         rule(&mut a, "/rule add hide spoiler");
         rule(&mut a, "/rule notify 2 on");

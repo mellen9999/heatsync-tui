@@ -182,6 +182,8 @@ pub(crate) struct App {
     pub(crate) me_twitch: Vec<String>,
     /// my kick login alone: a kick line from this name is mine (it also sits in `me`).
     pub(crate) me_kick: Vec<String>,
+    /// my youtube handle alone (no `@`, lowercase): a youtube line naming it pings; no other platform's does.
+    pub(crate) me_yt: Vec<String>,
     /// the heatsync login's names arrive here once, from a startup thread.
     pub(crate) names_rx: Receiver<Vec<(Platform, String)>>,
     /// …and again whenever `account:changed` pushes.
@@ -345,6 +347,11 @@ pub(crate) struct App {
 }
 
 impl App {
+    /// my names by platform: what a ping is matched against.
+    pub(crate) fn names(&self) -> crate::layout::Names<'_> {
+        crate::layout::Names::of(&self.me, &self.me_twitch, &self.me_kick, &self.me_yt)
+    }
+
     /// the focused tab's emotes; an empty set while no tab is open (the box still takes `/join`, and its
     /// lists ask the set as they open).
     pub(crate) fn set_here(&self) -> &heatsync_core::emote::EmoteSet {

@@ -63,7 +63,7 @@ impl Under {
 
 /// what this line's pictures sit on: its fill if it wears one (a notification, a ping, a first message),
 /// else the stripe when its turn has come, else black.
-pub(crate) fn under(m: &Message, me: &[String], on: bool) -> Under {
+pub(crate) fn under(m: &Message, me: crate::layout::Names, on: bool) -> Under {
     under_with(m, crate::fill::of(m, pings_me(m, me)), on)
 }
 
@@ -80,7 +80,7 @@ pub(crate) fn under_with(m: &Message, fill: Option<Fill>, on: bool) -> Under {
 /// turn has come, and it wears no solid fill (a notification, a ping, a first
 /// message): a filled row keeps its turn but is not striped.
 #[cfg(test)]
-pub(crate) fn striped(m: &Message, me: &[String], on: bool) -> bool {
+pub(crate) fn striped(m: &Message, me: crate::layout::Names, on: bool) -> bool {
     under(m, me, on) == Under::Stripe
 }
 

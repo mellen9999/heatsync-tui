@@ -628,7 +628,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                 body.width,
                 &Look {
                     marks: app.marks,
-                    me: &app.me,
+                    me: app.names(),
                     tag_platform: ch.merged(),
                     leg: Some(&leg_no),
                     stamps: app.stamps || ch.kind == TabKind::ModLog,

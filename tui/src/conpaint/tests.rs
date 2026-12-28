@@ -113,7 +113,7 @@ fn me() -> Vec<String> {
 fn rows_of(m: &Message) -> Vec<RowPlan> {
     let me = me();
     let look = Look {
-        me: &me,
+        me: crate::layout::Names::all(&me),
         stamps: true,
         tag_platform: true,
         ..Look::default()

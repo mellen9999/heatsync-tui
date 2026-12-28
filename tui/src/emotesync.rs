@@ -285,10 +285,14 @@ fn prefetch_focused(app: &mut App) {
         focus,
         big_lines,
         me,
+        me_twitch,
+        me_kick,
+        me_yt,
         zebra,
         globals,
         ..
     } = app;
+    let names = crate::layout::Names::of(me, me_twitch, me_kick, me_yt);
     if let Some(ch) = channels.get(*focus) {
         for m in crate::feed::backlog(ch) {
             request_stacks(
@@ -298,7 +302,7 @@ fn prefetch_focused(app: &mut App) {
                 m.refs(),
                 &m.text,
                 *big_lines,
-                crate::zebra::under(m, me, *zebra),
+                crate::zebra::under(m, names, *zebra),
             );
         }
     }

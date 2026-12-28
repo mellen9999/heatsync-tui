@@ -200,6 +200,62 @@ pub(crate) struct Place {
     pub(crate) key: String,
 }
 
+/// my names, platform by platform: a name pings only on lines of its own platform (your twitch name on twitch
+/// lines, your kick name on kick lines, your youtube handle on youtube lines), so a stranger on the other
+/// platform who shares it is nobody. a terminal that knows none by platform (a name list set whole) takes the whole
+/// list for every platform.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Names<'a> {
+    twitch: &'a [String],
+    kick: &'a [String],
+    youtube: &'a [String],
+}
+
+impl<'a> Names<'a> {
+    /// nobody's names.
+    #[cfg(test)]
+    pub(crate) const NONE: Names<'static> = Names {
+        twitch: &[],
+        kick: &[],
+        youtube: &[],
+    };
+
+    /// one list for every platform (a name list known only whole).
+    #[cfg(test)]
+    pub(crate) fn all(all: &'a [String]) -> Names<'a> {
+        Names::of(all, &[], &[], &[])
+    }
+
+    pub(crate) fn of(
+        all: &'a [String],
+        twitch: &'a [String],
+        kick: &'a [String],
+        youtube: &'a [String],
+    ) -> Names<'a> {
+        if twitch.is_empty() && kick.is_empty() && youtube.is_empty() {
+            return Names {
+                twitch: all,
+                kick: all,
+                youtube: all,
+            };
+        }
+        Names {
+            twitch,
+            kick,
+            youtube,
+        }
+    }
+
+    /// the names that count on `p`.
+    pub(crate) fn on(&self, p: heatsync_core::Platform) -> &'a [String] {
+        match p {
+            heatsync_core::Platform::Twitch => self.twitch,
+            heatsync_core::Platform::Kick => self.kick,
+            heatsync_core::Platform::Youtube => self.youtube,
+        }
+    }
+}
+
 /// does `text` address any of my names (twitch, kick + youtube logins): the site's whole-word rule
 /// (`heatsync_core::mention`), so "@Alice," and "(alice)" ping and "alices" does not.
 pub(crate) fn mentions_any(text: &str, me: &[String]) -> bool {
@@ -220,7 +276,8 @@ pub(crate) fn replies_to_me(reply_to: Option<&str>, me: &[String]) -> bool {
 /// highlight rule that notifies, and its sender must be allowed to ping at all (not blocked, not on the
 /// no-pings list). the sender's say is the look the filters put on the line, so a list change reaches
 /// the lines already on screen.
-pub(crate) fn pings_me(m: &heatsync_core::Message, me: &[String]) -> bool {
+pub(crate) fn pings_me(m: &heatsync_core::Message, names: Names) -> bool {
+    let me = names.on(m.platform);
     heatsync_core::filter::may_ping(m)
         && (mentions_any(&m.text, me)
             || replies_to_me(m.reply_to.as_deref(), me)
@@ -255,8 +312,8 @@ impl Default for Marks {
 pub(crate) struct Look<'a> {
     /// which of the row's own marks are on.
     pub(crate) marks: Marks,
-    /// my names — a line that mentions or answers one gets the ping bar.
-    pub(crate) me: &'a [String],
+    /// my names — a line that mentions or answers one of its own platform gets the ping bar.
+    pub(crate) me: Names<'a>,
     /// merged tab: a bar in the platform's hue marks each line's origin.
     pub(crate) tag_platform: bool,
     /// dim `HH:MM` before each line.
@@ -2139,7 +2196,7 @@ mod wrap_tests {
         let mut r = msg("no");
         r.reply_to = Some("tar".into());
         let look = Look {
-            me: &me,
+            me: Names::all(&me),
             ..Look::default()
         };
         let rows = layout_message(&r, &set, EmoteMode::Text, 60, &look);
@@ -2535,7 +2592,7 @@ mod wrap_tests {
         let set = EmoteSet::new();
         let me = vec!["me_own".to_string()];
         let look = Look {
-            me: &me,
+            me: Names::all(&me),
             ..Look::default()
         };
         let rows = layout_message(&msg("hey @me_own"), &set, EmoteMode::Text, 40, &look);
@@ -2547,7 +2604,7 @@ mod wrap_tests {
         let set = EmoteSet::new();
         let me = vec!["me_own".to_string()];
         let look = Look {
-            me: &me,
+            me: Names::all(&me),
             ..Look::default()
         };
         let mut m = msg("yes");
@@ -2598,7 +2655,7 @@ mod wrap_tests {
         let set = EmoteSet::new();
         let look = Look {
             user,
-            me,
+            me: Names::all(me),
             ..Look::default()
         };
         let rows = layout_message(m, &set, EmoteMode::Text, 80, &look);
@@ -3300,7 +3357,7 @@ mod big_tests {
             dim: true,
         },
         leg: None,
-        me: &[],
+        me: Names::NONE,
         tag_platform: false,
         stamps: false,
         twelve: false,
@@ -3494,7 +3551,10 @@ mod big_tests {
         let mut ping = msg("Kappa");
         ping.reply_to = Some("me".into());
         let me = vec!["me".to_string()];
-        let pinged = Look { me: &me, ..ON };
+        let pinged = Look {
+            me: Names::all(&me),
+            ..ON
+        };
         for (name, m, look) in [
             ("notice", &note, &ON),
             ("sub", &sub, &ON),

@@ -210,7 +210,10 @@ fn every_name_on_the_console_ends_in_a_white_colon() {
     for ping in [false, true] {
         let m = msg(if ping { "hello me" } else { "hello" });
         let me: Vec<String> = if ping { vec!["me".into()] } else { Vec::new() };
-        let look = crate::layout::Look { me: &me, ..look };
+        let look = crate::layout::Look {
+            me: crate::layout::Names::of(&me, &[], &[], &[]),
+            ..look
+        };
         let rows = crate::layout::layout_message(&m, &set, mode, 60, &look);
         let sep = rows[0]
             .line
