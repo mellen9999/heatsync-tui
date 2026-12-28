@@ -97,6 +97,11 @@ impl LiveTabs {
         ch.kind == TabKind::Channel && ch.subs().any(|(p, n)| self.live.has(p, n))
     }
 
+    /// does the dot say this one channel is live now?
+    pub(crate) fn is_on(&self, p: Platform, name: &str) -> bool {
+        self.live.has(p, name)
+    }
+
     /// the leg of this tab to play: the first one the dot says is live, else the first leg (a stream the dot has
     /// not caught yet is still worth trying). a virtual tab has none.
     pub(crate) fn watch_leg<'a>(&self, ch: &'a Channel) -> Option<(Platform, &'a str)> {

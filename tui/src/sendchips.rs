@@ -7,10 +7,12 @@ use heatsync_core::{Channel, SendChip};
 use ratatui::style::Modifier;
 use ratatui::text::Span;
 
-/// how one chip is drawn.
-fn look(c: &SendChip) -> ratatui::style::Style {
+/// how one chip is drawn. `struck` = the line cannot go there: no way to send on its platform, or a youtube
+/// channel that is not on air (the site's rule, utils/youtube-leg.js `ytLegOff`). a strike is an attribute, so
+/// the chip keeps its width.
+fn look(c: &SendChip, struck: bool) -> ratatui::style::Style {
     let base = if c.on { palette::TAG } else { palette::DIM_TAG };
-    if c.unlinked {
+    if struck {
         base.add_modifier(Modifier::CROSSED_OUT)
     } else {
         base
@@ -26,8 +28,14 @@ pub(crate) fn spans(
     let skip = crate::input::sits_out(app);
     let mut out = Vec::new();
     for c in ch.send_chips(&skip, &|p, n| app.streams.is_live(p, n), from) {
+        // read from what the feeds last said (a poll), never from a key
+        let off_air = c.platform == heatsync_core::Platform::Youtube
+            && !app.live_tabs.is_on(c.platform, &c.name);
         out.push(Span::raw(" "));
-        out.push(Span::styled(format!("[{}]", c.tag), look(&c)));
+        out.push(Span::styled(
+            format!("[{}]", c.tag),
+            look(&c, c.unlinked || off_air),
+        ));
     }
     out
 }

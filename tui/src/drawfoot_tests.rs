@@ -455,6 +455,53 @@ fn a_merged_tabs_box_draws_a_chip_per_source_lit_where_the_line_goes() {
     assert!(!row(&b, 80).contains("x_7"), "{}", row(&b, 80));
 }
 
+/// (struck, width in cells) of the `[x]` chip named `word` in the box's row.
+fn chip_look(a: &App, word: &str) -> (bool, usize) {
+    use ratatui::style::Modifier;
+    let mut t = Terminal::new(TestBackend::new(80, 1)).unwrap();
+    t.draw(|f| draw_footer(f, f.area(), a, 6, &[])).unwrap();
+    let b = t.backend().buffer();
+    let line: Vec<&str> = (0..80u16).map(|x| b[(x, 0)].symbol()).collect();
+    let x = (0..80usize)
+        .find(|&x| line[x] == "[" && line[x + 1..].concat().starts_with(&format!("{word}]")))
+        .unwrap_or_else(|| panic!("no [{word}]"));
+    let end = (x..80).find(|&i| line[i] == "]").unwrap();
+    (
+        b[(x as u16 + 1, 0)]
+            .modifier
+            .contains(Modifier::CROSSED_OUT),
+        end - x + 1,
+    )
+}
+
+/// the site's rule (utils/youtube-leg.js ytLegOff): a chip is struck when this account cannot send on its platform
+/// and a youtube chip also while its channel is not on air; linked and live it is plain; the width never moves.
+#[test]
+fn a_youtube_chip_is_struck_when_unlinked_or_not_live_and_plain_when_both_are_fine() {
+    let mut a = app();
+    a.channels[0].extra = vec![
+        (Platform::Twitch, "poke".into()),
+        (Platform::Youtube, "@lofi".into()),
+    ];
+    a.mode = InputMode::Insert;
+    // linked, not live: struck. twitch is never struck for being offline
+    let off = chip_look(&a, "Y");
+    assert!(off.0, "not live: struck");
+    assert!(!chip_look(&a, "T").0);
+    // live: plain
+    a.live_tabs.mark(Platform::Youtube, "@lofi", true);
+    let on = chip_look(&a, "Y");
+    assert!(!on.0, "linked and live: plain");
+    // unlinked and live: struck
+    a.unlinked.insert(Platform::Youtube);
+    let cut = chip_look(&a, "Y");
+    assert!(cut.0, "unlinked: struck");
+    assert!(
+        off.1 == on.1 && on.1 == cut.1,
+        "the chip is as wide in all three"
+    );
+}
+
 /// connected shows no mark and no word, only the channel count: a green dot there read as "this stream is
 /// live" on a tab whose streamer was offline. a feed not there yet says so in one yellow word.
 #[test]
