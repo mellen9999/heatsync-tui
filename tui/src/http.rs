@@ -1318,7 +1318,7 @@ pub fn live_categories(limit: u32) -> Option<Vec<Category>> {
 /// `/api/platform/live-status`'s answer: who is live, and (newer servers) the names it could not ask about.
 /// a name in `unknown` / `kick_unknown` is neither live nor offline: its state is not known. fields absent
 /// (an older server) read as nothing unknown.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct LiveStatus {
     #[serde(default)]
     pub live: Vec<String>,
