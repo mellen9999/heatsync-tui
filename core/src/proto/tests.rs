@@ -1242,7 +1242,7 @@ fn clearchat_maps_to_timeout_ban_and_clear() {
         "type":"clearchat","targetUsername":"troll","banDuration":600}}"#);
     let l = l.unwrap();
     assert_eq!(l.user, "troll");
-    assert_eq!(l.note.unwrap().what, "timed out 10m");
+    assert_eq!(l.note.unwrap().what, "timed out for 10m");
     assert_eq!(d.target, Target::User("troll".into()));
     assert_eq!(d.label, "timed out 10m");
     assert_eq!(d.channel, "c");
@@ -1279,17 +1279,20 @@ fn kick_removals_read_like_twitchs() {
     );
     let l = l.unwrap();
     assert_eq!((l.platform, l.user.as_str()), (Platform::Kick, "Troll"));
-    assert_eq!(l.note.unwrap().what, "timed out 10m");
+    assert_eq!(l.note.unwrap().what, "timed out for 10m");
     // the moderator, when kick names one, is in the row and not in the struck tag
     let (by, bd) = del(
         r#"{"type":"kick-moderation","channel":"x_7","action":"timeout","username":"Troll",
         "durationSec":600,"moderator":"Modguy"}"#,
     );
     let by = by.unwrap();
-    assert_eq!(by.note.as_ref().unwrap().what, "timed out 10m by Modguy");
+    assert_eq!(
+        by.note.as_ref().unwrap().what,
+        "timed out for 10m by Modguy"
+    );
     assert_eq!(bd.label, "timed out 10m");
     let run = by.extra.run.as_deref().unwrap();
-    assert_eq!(run.lines(), ["Troll timed out 10m by Modguy".into()]);
+    assert_eq!(run.lines(), ["Troll timed out for 10m by Modguy".into()]);
     let (ban, _) = del(
         r#"{"type":"kick-moderation","channel":"x_7","action":"ban","username":"troll",
         "moderator":"Modguy"}"#,
@@ -2027,7 +2030,7 @@ fn kick_sub_events_use_system_text_with_fallbacks() {
         Event::Chat(l) => {
             let n = l.note.unwrap();
             assert_eq!(n.kind, NoteKind::Cheer);
-            assert_eq!(n.what, "gifted 100 kicks");
+            assert_eq!(n.what, "gifted 100 kicks (Kicks)!");
             assert_eq!(l.content, "take it");
         }
         _ => panic!(),

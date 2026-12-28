@@ -182,9 +182,16 @@ fn removal(
     };
     // the mod-log row says who did it when the platform did ("timed out 10m by name"); the struck tag
     // on the person's own lines stays the short word
+    // the notice reads as the site's does ("timed out for 10m"); the struck tag keeps the short label
     let said = match (by.is_empty(), secs) {
+        (true, Some(s)) if !target.is_empty() => {
+            trf("proto.mod_timed_out", &[("dur", &fmt_secs(s))])
+        }
         (true, _) => label.clone(),
-        (false, Some(s)) => trf("proto.timed_out_by", &[("dur", &fmt_secs(s)), ("by", &by)]),
+        (false, Some(s)) => trf(
+            "proto.mod_timed_out_by",
+            &[("dur", &fmt_secs(s)), ("by", &by)],
+        ),
         (false, None) => trf("proto.banned_by", &[("by", &by)]),
     };
     let mut line = note_line(

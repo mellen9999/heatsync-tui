@@ -214,7 +214,13 @@ pub(super) fn kick_kicks_line(v: &Value) -> Option<ChatLine> {
         return None;
     }
     let amount = v.get("amount").and_then(Value::as_u64).unwrap_or(0);
-    let what = if amount > 0 {
+    let gift = field(v, "giftName");
+    let what = if amount > 0 && !gift.is_empty() {
+        trf(
+            "proto.gifted_kicks_named",
+            &[("n", &amount.to_string()), ("gift", &gift)],
+        )
+    } else if amount > 0 {
         trf("proto.gifted_kicks_n", &[("n", &amount.to_string())])
     } else {
         tr("proto.gifted_kicks").to_string()

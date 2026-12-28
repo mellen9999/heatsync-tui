@@ -1013,13 +1013,16 @@ proto.connected_name	56892b5b	11b4f137
 proto.connection_error	949a37c3	ba473140
 proto.deleted	84d1546a	489b8f4c
 proto.gifted_kicks	e52a3765	0deb7099
-proto.gifted_kicks_n	e76bc8d5	d2ea5c6b
+proto.gifted_kicks_n	42ad581c	d2ea5c6b
+proto.gifted_kicks_named	92f75241	f6575498
 proto.gifted_memberships	4fbf6407	ecfe92c0
 proto.gifted_sub	fff25d67	fbf8b388
 proto.gifted_subs	e76b5921	f060de92
 proto.hype_end	42986713	c6e3fe5b
 proto.hype_standing	cc9e74ee	46cb4f0d
 proto.hype_start	302b50b7	f9ef771c
+proto.mod_timed_out	22000094	c2a2bbb9
+proto.mod_timed_out_by	59dfdff0	4b1b804b
 proto.raided	8e732443	95cca641
 proto.raided_in	bebe75db	0a962f1f
 proto.raided_viewers	fe79ece9	fa1e23a4
@@ -1041,7 +1044,6 @@ proto.supersticker	30ca5193	dc13a8c4
 proto.supersticker_amount	c1d835d5	36a03630
 proto.switched_to	c1fb8505	1837beef
 proto.timed_out	38808277	c2a2bbb9
-proto.timed_out_by	f5a80b3b	4b1b804b
 proto.unbanned	1ef98562	abd1a341
 proto.untimedout	90e93a74	678ab5db
 proto.went_live	7559e1eb	56988e94
