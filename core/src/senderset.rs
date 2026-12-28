@@ -11,8 +11,11 @@ use serde_json::Value;
 
 use crate::emote::{msg_ref, Emote};
 
-/// most emotes held for one sender, and drawn on one line.
-pub const MAX_HELD: usize = 64;
+/// most emotes held for one sender. a heavy saver has hundreds (the site and the apps hold the whole set), so
+/// this is a ceiling against a junk answer, not a trim of a real set: the word a sender typed can sit anywhere in it.
+pub const MAX_SET: usize = 2000;
+/// most of a sender's emotes drawn on one line.
+pub const MAX_DRAW: usize = 64;
 /// words of a line looked at.
 const MAX_WORDS: usize = 400;
 /// the server's clock against a platform's: the site's pad on both gates.
@@ -22,6 +25,8 @@ const SKEW_MS: u64 = 120_000;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Held {
     pub emote: Emote,
+    /// the name folded for matching a line's words, made once so a line costs no allocation per held emote.
+    lower: Box<str>,
     /// when they got it (ms): a line said before this does not draw it.
     pub added_ms: u64,
     /// the last time they used the word (ms), for one they no longer own: a line said after this does not.
@@ -65,8 +70,9 @@ fn when(v: Option<&Value>, now_ms: u64) -> u64 {
 /// stays plain text. `now_ms` is only for the future-date check.
 pub fn parse(rows: &Value, now_ms: u64) -> Vec<Held> {
     let mut out: Vec<Held> = Vec::new();
-    for r in rows.as_array().into_iter().flatten().take(MAX_HELD * 4) {
-        if out.len() >= MAX_HELD {
+    let mut names: HashSet<String> = HashSet::new();
+    for r in rows.as_array().into_iter().flatten().take(MAX_SET * 2) {
+        if out.len() >= MAX_SET {
             break;
         }
         let name = ["custom_name", "name"]
@@ -92,10 +98,11 @@ pub fn parse(rows: &Value, now_ms: u64) -> Vec<Held> {
             continue;
         };
         // the live inventory comes first: a name it holds is never shadowed by an older pairing
-        if out.iter().any(|h| h.emote.name == emote.name) {
+        if !names.insert(emote.name.clone()) {
             continue;
         }
         out.push(Held {
+            lower: emote.name.to_lowercase().into(),
             emote,
             added_ms: when(r.get("added_at"), now_ms),
             until_ms: when(r.get("until"), now_ms),
@@ -121,11 +128,11 @@ pub fn used(held: &[Held], text: &str, at_ms: u64, personal: bool) -> Vec<Emote>
         words.insert(l);
     }
     held.iter()
-        .filter(|h| words.contains(&h.emote.name.to_lowercase()))
+        .filter(|h| words.contains(&*h.lower))
         .filter(|h| personal || h.emote.provider != "7tv")
         .filter(|h| at_ms == 0 || h.added_ms == 0 || at_ms.saturating_add(SKEW_MS) >= h.added_ms)
         .filter(|h| at_ms == 0 || h.until_ms == 0 || at_ms <= h.until_ms.saturating_add(SKEW_MS))
-        .take(MAX_HELD)
+        .take(MAX_DRAW)
         .map(|h| h.emote.clone())
         .collect()
 }
@@ -216,8 +223,29 @@ mod tests {
         let held = parse(&rows, NOW);
         assert_eq!(held.len(), 1);
         assert!(held[0].emote.url.ends_with("live.webp"));
-        let many: Vec<Value> = (0..500).map(|i| row(&format!("e{i}"), json!({}))).collect();
-        assert_eq!(parse(&Value::Array(many), NOW).len(), MAX_HELD);
+        let many: Vec<Value> = (0..MAX_SET + 500)
+            .map(|i| row(&format!("e{i}"), json!({})))
+            .collect();
+        assert_eq!(parse(&Value::Array(many), NOW).len(), MAX_SET);
+    }
+
+    #[test]
+    fn a_word_far_down_a_big_set_still_draws() {
+        // a sender with hundreds of saved emotes: the word they typed sits well past the first sixty-four
+        // (a real one had Sus at 78 and sus at 272 of 390, and sus drew as plain text)
+        let mut rows: Vec<Value> = (0..390).map(|i| row(&format!("e{i}"), json!({}))).collect();
+        rows[78] = row("Sus", json!({}));
+        rows[272] = row("sus", json!({}));
+        let h = parse(&Value::Array(rows), NOW);
+        assert_eq!(h.len(), 390, "the whole set is held");
+        let names: Vec<String> = used(&h, "a foe doxxing you? sus", 0, true)
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        assert!(names.contains(&"sus".to_string()), "{names:?}");
+        // a line still draws no more than a line can
+        let line: Vec<String> = (0..200).map(|i| format!("e{i}")).collect();
+        assert_eq!(used(&h, &line.join(" "), 0, true).len(), MAX_DRAW);
     }
 
     #[test]
@@ -225,6 +253,7 @@ mod tests {
         let held = |added: u64, until: u64| {
             vec![Held {
                 emote: msg_ref("A", "https://cdn.heatsync.org/a.webp", "upload", false).unwrap(),
+                lower: "a".into(),
                 added_ms: added,
                 until_ms: until,
             }]

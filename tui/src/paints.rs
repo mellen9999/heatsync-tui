@@ -26,6 +26,9 @@ const NAMES_CAP: usize = 1024;
 const PENDING_CAP: usize = 512;
 /// senders whose emote set is held (non-empty ones only), the oldest out first.
 const SETS_CAP: usize = 512;
+/// emotes held across all those senders (about 200 bytes each, so a few megabytes): one heavy saver has hundreds,
+/// and a busy room should not hold five hundred of them. the oldest sender goes first.
+const SETS_EMOTES_CAP: usize = 30_000;
 /// the server's per-request id limit.
 const BATCH: usize = 50;
 /// a failed batch waits this long before its ids go again.
@@ -76,6 +79,8 @@ pub(crate) struct Paints {
     /// carries a set only when its own cache held it, so a first line is drawn from here when the frame had none.
     sets: HashMap<String, Arc<[Held]>>,
     sets_order: VecDeque<String>,
+    /// emotes across `sets`, against [`SETS_EMOTES_CAP`].
+    sets_emotes: usize,
     pending: Vec<String>,
     queued: HashSet<String>,
     inflight: bool,
@@ -94,6 +99,7 @@ impl Paints {
             names_order: VecDeque::new(),
             sets: HashMap::new(),
             sets_order: VecDeque::new(),
+            sets_emotes: 0,
             pending: Vec::new(),
             queued: HashSet::new(),
             inflight: false,
@@ -248,13 +254,17 @@ impl Paints {
         if set.is_empty() {
             return;
         }
-        if self.sets.insert(id.clone(), set.into()).is_none() {
-            self.sets_order.push_back(id);
+        self.sets_emotes += set.len();
+        match self.sets.insert(id.clone(), set.into()) {
+            None => self.sets_order.push_back(id),
+            Some(old) => self.sets_emotes -= old.len(),
         }
-        while self.sets.len() > SETS_CAP {
+        while self.sets.len() > SETS_CAP || self.sets_emotes > SETS_EMOTES_CAP {
             match self.sets_order.pop_front() {
                 Some(old) => {
-                    self.sets.remove(&old);
+                    if let Some(gone) = self.sets.remove(&old) {
+                        self.sets_emotes -= gone.len();
+                    }
                 }
                 None => break,
             }
@@ -599,6 +609,32 @@ mod tests {
             .sender_refs(Some("kick_0"), "hi catJAM", 0, true)
             .is_empty());
         assert!(p.sender_refs(None, "hi catJAM", 0, true).is_empty());
+    }
+
+    #[test]
+    fn held_emotes_are_bounded_across_senders_and_the_oldest_goes_first() {
+        let mut p = Paints::new();
+        let big = |n: usize| -> Vec<Held> {
+            let rows: Vec<serde_json::Value> = (0..n)
+                .map(|i| json!({"custom_name": format!("e{i}"), "url": format!("https://cdn.heatsync.org/{i}.webp")}))
+                .collect();
+            senderset::parse(&serde_json::Value::Array(rows), 0)
+        };
+        for i in 0..40 {
+            p.hold_set(format!("kick_{i}"), big(1000));
+        }
+        assert!(p.sets_emotes <= SETS_EMOTES_CAP);
+        assert_eq!(
+            p.sets_emotes,
+            p.sets.values().map(|s| s.len()).sum::<usize>()
+        );
+        assert!(!p.sets.contains_key("kick_0") && p.sets.contains_key("kick_39"));
+        // a set read again replaces its old count
+        p.hold_set("kick_39".into(), big(10));
+        assert_eq!(
+            p.sets_emotes,
+            p.sets.values().map(|s| s.len()).sum::<usize>()
+        );
     }
 
     #[test]
