@@ -45,7 +45,7 @@ pub(crate) fn of(m: &Message, pinged: bool, first: bool) -> Option<Fill> {
             K::Sub | K::Gift | K::Cheer | K::Streak | K::Milestone | K::Charity => Some(Fill::Navy),
             K::ModAnniv => Some(Fill::Green),
             K::Redeem | K::Announce(_) => Some(Fill::Teal),
-            K::Notice | K::Spike | K::Mod | K::Mode => None,
+            K::Notice | K::Quiet | K::Spike | K::Mod | K::Mode => None,
         };
     }
     if first && m.extra.first {

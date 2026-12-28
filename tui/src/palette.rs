@@ -282,6 +282,8 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Mode => ("◈", s.fg(Color::Cyan)),
         K::Emotes => ("◊", s.fg(Color::Yellow)),
         K::Shout => ("→", s.fg(Color::Cyan)),
+        // the desktop app's dim system line: read gray, no mark
+        K::Quiet => ("", s.fg(READ)),
     }
 }
 

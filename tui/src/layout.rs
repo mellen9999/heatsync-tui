@@ -2551,6 +2551,42 @@ mod wrap_tests {
         }
     }
 
+    // the desktop app draws a youtube leg's "not live right now" as a dim system line: gray words, no fill,
+    // the platform's mark in a merged tab
+    #[test]
+    fn a_youtube_not_live_row_is_gray_with_no_fill_and_wears_its_mark() {
+        use heatsync_core::{Note, NoteKind};
+        let set = EmoteSet::new();
+        let merged = Look {
+            tag_platform: true,
+            ..Look::default()
+        };
+        let mut m = msg("");
+        m.platform = Platform::Youtube;
+        m.user = String::new();
+        m.note = Some(Note {
+            kind: NoteKind::Quiet,
+            what: heatsync_core::i18n::tr("proto.yt_not_live").to_string(),
+        });
+        let rows = layout_message(&m, &set, EmoteMode::Text, 60, &merged);
+        assert_eq!(flat(&rows), vec!["[Y] youtube: not live right now"]);
+        let words: Vec<_> = rows[0]
+            .line
+            .spans
+            .iter()
+            .filter(|s| !s.content.trim().is_empty() && !s.content.contains("[Y]"))
+            .collect();
+        assert!(!words.is_empty());
+        assert!(
+            words
+                .iter()
+                .all(|s| s.style.fg == Some(palette::READ) && s.style.bg.is_none()),
+            "{words:?}"
+        );
+        assert_eq!(palette::READ, ratatui::style::Color::Rgb(128, 128, 128));
+        assert_eq!(crate::fill::of(&m, false), None, "no fill");
+    }
+
     // a shoutout and a hype train's standing are rows of the room: their words, on one line when they fit, the
     // platform's mark in a merged tab, and no name before them
     #[test]

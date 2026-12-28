@@ -419,6 +419,9 @@ pub enum NoteKind {
     Emotes,
     /// a twitch shoutout the room gave or got.
     Shout,
+    /// what a feed says about itself, not an event of the stream (youtube: not live right now): gray text,
+    /// no mark, no fill.
+    Quiet,
 }
 
 /// where a hype train line stands. the start and the standing frames after it are ONE row (the standing re-words

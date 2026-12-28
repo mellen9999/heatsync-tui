@@ -75,7 +75,7 @@ fn yt_status_line(v: &Value, video: &str, status: &str) -> Option<ChatLine> {
             field(v, "error"),
         ),
         "not-live" => (
-            NoteKind::Offline,
+            NoteKind::Quiet,
             tr("proto.yt_not_live").to_string(),
             String::new(),
         ),

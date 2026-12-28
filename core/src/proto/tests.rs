@@ -2160,7 +2160,13 @@ fn a_handle_that_is_not_live_says_so_in_its_own_tab() {
                 ("@me_own", "", "not-live")
             );
             assert_eq!(l.channel, "@me_own");
-            assert_eq!(l.note.unwrap().what, tr("proto.yt_not_live"));
+            let n = l.note.unwrap();
+            assert_eq!(n.what, tr("proto.yt_not_live"));
+            assert_eq!(
+                n.kind,
+                NoteKind::Quiet,
+                "a feed's own word, not a stream event"
+            );
         }
         e => panic!("{e:?}"),
     }
