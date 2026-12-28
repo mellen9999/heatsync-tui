@@ -1193,7 +1193,7 @@ fn layout_rows(
         b.indent = hang.min(b.maxw - 1);
     }
     // went live / switched / went offline: `name ● went live — game · title` — the name like chat's (bold,
-    // colour, paint), the words in the event's hue (red go-live, cyan switch, white offline), the dim `·`
+    // colour, paint), the words in the event's hue (red go-live and switch, white offline), the dim `·`
     // and the stream's title after a go-live as plain text
     if let Some(n) = m.note.as_ref().filter(|_| crate::streamrow::is_row(m)) {
         let (words, hue) = crate::streamrow::parts(n);
@@ -3101,7 +3101,7 @@ mod wrap_tests {
     fn stream_rows_read_name_words_and_title_in_their_hues() {
         use heatsync_core::{Note, NoteKind};
         let set = EmoteSet::new();
-        // a go-live is red with the game and then the title, a switch cyan, an offline white
+        // a go-live and a switch are the same red dot and words, the title after a go-live; an offline is white
         for (kind, what, title, text, hue) in [
             (
                 NoteKind::Live,
@@ -3121,8 +3121,8 @@ mod wrap_tests {
                 NoteKind::Category,
                 "switched to Doom",
                 "",
-                "c_7 → switched to Doom",
-                Color::Cyan,
+                "c_7 ● switched to Doom",
+                Color::Red,
             ),
             (
                 NoteKind::Offline,

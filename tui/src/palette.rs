@@ -257,7 +257,7 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Live => ("●", s.fg(Color::Red)),
         // no mark: the stream-event fill says it (the desktop draws none either)
         K::Offline => ("", s.fg(Color::White)),
-        K::Category => ("→", s.fg(Color::Cyan)),
+        K::Category => ("●", s.fg(Color::Red)),
         K::Notice => ("»", s.fg(Color::Cyan)),
         K::Spike | K::Hype => ("▲", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
         K::Mod => ("×", s.fg(Color::Red)),
