@@ -27,7 +27,14 @@ pub(crate) fn of(m: &Message, pinged: bool) -> Option<Fill> {
     if streamrow::is_row(m) {
         return Some(Fill::Olive);
     }
-    if let Some(n) = &m.note {
+    // a twitch line that carried bits is a said line with its art, as the site draws it: no fill. kick's kicks and
+    // a youtube super chat are the paid rows of their rooms (no bits on them) and stay navy
+    let cheered = m.extra.bits > 0;
+    if let Some(n) = m
+        .note
+        .as_ref()
+        .filter(|n| !(cheered && n.kind == NoteKind::Cheer))
+    {
         use NoteKind as K;
         return match n.kind {
             K::Live | K::Offline | K::Category | K::Hype | K::Emotes | K::Shout => {
@@ -101,6 +108,21 @@ mod tests {
             what: "x".into(),
         });
         m
+    }
+
+    #[test]
+    fn a_cheered_line_stays_plain_and_a_paid_row_stays_navy() {
+        // twitch bits: the site draws the line with its cheer art and no fill
+        let mut cheer = note(NoteKind::Cheer);
+        cheer.extra.bits = 100;
+        assert_eq!(of(&cheer, false), None);
+        // the paid rows of kick and youtube carry no bits: still navy
+        let mut kicks = note(NoteKind::Cheer);
+        kicks.platform = Platform::Kick;
+        assert_eq!(of(&kicks, false), Some(Fill::Navy));
+        // a first message that cheered keeps its purple
+        cheer.extra.first = true;
+        assert_eq!(of(&cheer, false), Some(Fill::Purple));
     }
 
     #[test]
