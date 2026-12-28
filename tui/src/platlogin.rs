@@ -105,9 +105,27 @@ pub fn what(word: &str) -> String {
 /// `login twitch|kick`: print the code, wait for the approval, keep the token. true = a person is at a
 /// terminal, so the chat opens next with the login ready to send.
 /// `ask`: further permissions (the page is asked for with `?ask=`, which makes the platform's consent screen
-/// name them); a plain login asks for chat only.
+/// name them). a twitch login also asks to read who the person follows, so the live rows for those channels
+/// need no second approval; kick has no such read.
 pub fn login(p: Platform, ask: Ask) -> std::io::Result<bool> {
-    login_with(p, false, ask)
+    login_with(p, p == Platform::Twitch, ask)
+}
+
+/// start the pairing for a login. `held` is what the twitch login already on this machine may do (None: none,
+/// or it could not be checked): every permission it holds is asked for again, so the new login loses nothing.
+/// `follows` and the held follows permission both ask for the follows read.
+fn start(
+    t: &dyn hsauth::Transport,
+    base: &str,
+    p: Platform,
+    follows: bool,
+    held: Option<&crate::devtools::Held>,
+) -> Result<hsauth::Pair, String> {
+    let follows = follows || held.is_some_and(|h| h.follows);
+    match held {
+        Some(h) if !h.tools.is_empty() => hsauth::pair_start_tools(t, base, follows, &h.tools),
+        _ => hsauth::pair_start(t, base, Some(p), follows),
+    }
 }
 
 /// the same login. `follows` (twitch only) is `import follows`: the page says the terminal also reads who the person
@@ -135,13 +153,8 @@ pub fn login_with(p: Platform, follows: bool, ask: Ask) -> std::io::Result<bool>
         mod_too: ask.mod_too || held.as_ref().is_some_and(|h| h.mod_too),
         whispers: ask.whispers || held.as_ref().is_some_and(|h| h.whispers),
     };
-    let pair = match &held {
-        Some(h) if !h.tools.is_empty() => {
-            hsauth::pair_start_tools(&t, &base, follows || h.follows, &h.tools)
-        }
-        _ => hsauth::pair_start(&t, &base, Some(p), follows),
-    }
-    .unwrap_or_else(|e| fail(e));
+    let follows = follows || held.as_ref().is_some_and(|h| h.follows);
+    let pair = start(&t, &base, p, follows, held.as_ref()).unwrap_or_else(|e| fail(e));
     let plat = p.id();
     println!(
         "{}\n",
@@ -168,6 +181,9 @@ pub fn login_with(p: Platform, follows: bool, ask: Ask) -> std::io::Result<bool>
     }
     if ask.whispers {
         println!("{}\n", tr("cli.login_whispers_note"));
+    }
+    if follows && p == Platform::Twitch {
+        println!("{}\n", tr("follows.ask"));
     }
     crate::cli::open_browser(&url);
     println!("{}", tr("cli.login_waiting"));
@@ -376,6 +392,71 @@ fn end_at_platform(net: &dyn grant::Net, p: Platform, held: &grant::Held) -> boo
 mod tests {
     use super::*;
     use std::cell::{Cell, RefCell};
+
+    use crate::hsauth::testkit::Fake;
+    use serde_json::json;
+
+    fn started(p: Platform, follows: bool, scopes: Option<&[&str]>) -> serde_json::Value {
+        let f = Fake::new(vec![Ok((
+            200,
+            json!({"device_code":"d","user_code":"U","interval":3,"expires_in":600}),
+        ))]);
+        let scopes: Option<Vec<String>> = scopes.map(|s| s.iter().map(|x| x.to_string()).collect());
+        let held = scopes.map(|s| crate::devtools::held(&s, None));
+        start(f.as_ref(), "https://h.test", p, follows, held.as_ref()).unwrap();
+        let body = f.seen.lock().unwrap()[0].3.clone().unwrap();
+        body
+    }
+
+    #[test]
+    fn a_fresh_twitch_login_asks_for_follows_and_kick_never_does() {
+        // `login twitch` passes follows for twitch only; the pair start carries it
+        assert_eq!(started(Platform::Twitch, true, None)["follows"], true);
+        assert_eq!(started(Platform::Kick, false, None).get("follows"), None);
+    }
+
+    #[test]
+    fn a_login_made_again_keeps_every_permission_it_held_and_adds_follows() {
+        let body = started(
+            Platform::Twitch,
+            true,
+            Some(&[
+                "chat:read",
+                "user:read:whispers",
+                "channel:manage:polls",
+                "moderator:manage:banned_users",
+            ]),
+        );
+        assert_eq!(body["follows"], true);
+        assert_eq!(body["tools"], json!(["polls"]));
+        // follows already held stays asked for even when the caller did not say it
+        let body = started(
+            Platform::Twitch,
+            false,
+            Some(&["chat:read", "user:read:follows"]),
+        );
+        assert_eq!(body["follows"], true);
+        // none held and none asked: nothing is added
+        assert_eq!(
+            started(Platform::Twitch, false, Some(&["chat:read"])).get("follows"),
+            None
+        );
+    }
+
+    #[test]
+    fn starting_a_login_touches_no_login_already_held() {
+        let dir = std::env::temp_dir().join(format!("hs-login-follows-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = FileStore(dir.join("token"));
+        let mine = held(Some("R1"), "2030-01-01T00:00:00.000Z");
+        store.save(Platform::Twitch, &mine).unwrap();
+        let before = std::fs::read(dir.join("token")).unwrap();
+        started(Platform::Twitch, true, Some(&["chat:read"]));
+        assert_eq!(std::fs::read(dir.join("token")).unwrap(), before);
+        assert!(store.load(Platform::Twitch) == Some(mine));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn held(refresh: Option<&str>, expires: &str) -> grant::Held {
         grant::Held {

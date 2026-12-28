@@ -1453,4 +1453,3 @@ feedimport.off=a twitch-engedély nincs megadva · a követések nincsenek beolv
 feedimport.none={total} követett beolvasva · egyik sincs még a heatsyncen · a /feed hot megmutatja, mi a menő
 feedimport.account=a heatsync-fiókodon át követsz · a /follow <user> embereket ad hozzá
 feedview.import_none=a twitchen követettek közül még senki nem posztol a heatsyncen · a /feed hot megmutatja, mi a menő
-devlive.need_follows=a követettjeid élő soraihoz még egy twitch-engedély kell — a feed fülön nyomd meg az I-t

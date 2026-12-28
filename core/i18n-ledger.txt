@@ -168,7 +168,6 @@ copy.link	50a077b3	1c88f0cc
 copy.name	8b65e76e	ef274287
 copy.no_link	9b31e9fd	455acef5
 copy.tmux_only	48585c0e	5a110f9e
-devlive.need_follows	ef4a8b18	ce616a8a
 devmod.down	bc4fa452	a9cc6d94
 devmod.login_first	8f256bde	8096b862
 devmod.need_mod	1cf2c859	28a72c93

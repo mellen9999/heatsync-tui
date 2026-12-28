@@ -1453,4 +1453,3 @@ feedimport.off=twitch 권한이 허용되지 않음 · 팔로우를 읽지 않�
 feedimport.none=팔로우 {total}개 읽음 · heatsync에 있는 사람은 아직 없음 · /feed hot 으로 뜨거운 글 보기
 feedimport.account=heatsync 계정으로 팔로우 중 · /follow <user> 로 사람 추가
 feedview.import_none=twitch에서 팔로우한 사람 중 아직 heatsync에 글을 올린 사람이 없음 · /feed hot 으로 뜨거운 글 보기
-devlive.need_follows=팔로우한 채널의 라이브 줄에는 twitch 권한이 하나 더 필요해요 — 피드 탭에서 I 누르기

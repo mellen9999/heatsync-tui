@@ -1453,4 +1453,3 @@ feedimport.off=twitch-berechtigung nicht erteilt · follows nicht gelesen
 feedimport.none={total} follows gelesen · keiner davon ist schon auf heatsync · /feed hot zeigt, was gerade heiß ist
 feedimport.account=du folgst über dein heatsync-konto · /follow <user> fügt leute hinzu
 feedview.import_none=keiner deiner twitch-follows postet schon auf heatsync · /feed hot zeigt, was gerade heiß ist
-devlive.need_follows=live-zeilen für deine follows brauchen eine twitch-berechtigung mehr — drück im feed-tab I

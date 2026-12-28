@@ -1453,4 +1453,3 @@ feedimport.off=permesso di twitch non dato · seguiti non letti
 feedimport.none=letti {total} seguiti · nessuno è ancora su heatsync · /feed hot mostra cosa scotta
 feedimport.account=segui tramite il tuo account heatsync · /follow <user> aggiunge persone
 feedview.import_none=nessuno che segui su twitch pubblica ancora su heatsync · /feed hot mostra cosa scotta
-devlive.need_follows=le righe live dei tuoi seguiti richiedono un altro permesso di twitch — nella scheda feed premi I

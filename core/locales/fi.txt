@@ -1453,4 +1453,3 @@ feedimport.off=twitch-lupaa ei annettu · seurattuja ei luettu
 feedimport.none=luettu {total} seurattua · kukaan ei ole vielä heatsyncissä · /feed hot näyttää kuumimmat
 feedimport.account=seuraat heatsync-tililläsi · /follow <user> lisää ihmisiä
 feedview.import_none=kukaan twitchissä seuraamistasi ei vielä julkaise heatsyncissä · /feed hot näyttää kuumimmat
-devlive.need_follows=seuraamiesi live-rivit tarvitsevat vielä yhden twitch-luvan — paina I feed-välilehdellä

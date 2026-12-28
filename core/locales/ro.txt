@@ -1453,4 +1453,3 @@ feedimport.off=permisiunea twitch nu a fost dată · urmăririle nu au fost citi
 feedimport.none={total} urmăriri citite · nimeni dintre ei nu e încă pe heatsync · /feed hot arată ce e fierbinte
 feedimport.account=urmărești prin contul tău heatsync · /follow <user> adaugă oameni
 feedview.import_none=nimeni dintre cei pe care îi urmărești pe twitch nu postează încă pe heatsync · /feed hot arată ce e fierbinte
-devlive.need_follows=rândurile live pentru cei pe care îi urmărești au nevoie de încă o permisiune twitch — în fila feed apasă I

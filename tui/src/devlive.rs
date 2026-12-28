@@ -9,7 +9,8 @@
 //!   read follows                went live, switched to, went offline, for every follow
 //!   follows kept on this        heatsync's public live-status for those names (no login): went live and went
 //!   machine (`localfollow`)     offline, twitch and kick. it names no game, so there is no "switched to" here
-//! a twitch login without the follows permission says so once (how to give it) and falls to the third source.
+//! a twitch login without the follows permission says nothing and falls to the third source: a fresh `login twitch`
+//! asks for the permission from the start, and the feed tab's I import still gives it to an older login.
 //!
 //! about every 90s and once soon after start, one request in flight, on its own thread; the screen only ever
 //! reads a channel. a read that fails (429, 5xx, no answer) is waited out for longer each time and changes
@@ -21,7 +22,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use heatsync_core::events::Switch;
-use heatsync_core::i18n::tr;
 use heatsync_core::livedots::askable;
 use heatsync_core::localfollows::Follows;
 use heatsync_core::streampoll::{self, Live, Tracker};
@@ -101,8 +101,6 @@ struct Answer {
     kind: Kind,
     lives: Result<Vec<Live>, Fail>,
     look: Option<Look>,
-    /// the login is there but may not read follows.
-    need: bool,
 }
 
 struct Job {
@@ -121,8 +119,6 @@ pub(crate) struct State {
     wait: Duration,
     inflight: bool,
     look: Option<Look>,
-    /// the permission line was said this run.
-    told: bool,
     tx: Sender<Answer>,
     rx: Receiver<Answer>,
     pub(crate) ends: Ends,
@@ -138,7 +134,6 @@ impl Default for State {
             wait: EVERY,
             inflight: false,
             look: None,
-            told: false,
             tx,
             rx,
             ends: Ends::default(),
@@ -243,9 +238,6 @@ fn tick_at(app: &mut App, at: Instant) {
 fn land(app: &mut App, ans: Answer, at: Instant) {
     let st = &mut app.special.live_rows;
     st.look = ans.look;
-    if ans.need && !std::mem::replace(&mut st.told, true) {
-        app.status = Some(tr("devlive.need_follows").into());
-    }
     let lives = match ans.lives {
         Ok(l) => l,
         Err(why) => {
@@ -286,7 +278,6 @@ fn round(job: Job) -> Answer {
         before,
         ends,
     } = job;
-    let mut need = false;
     if let Some(src) = src {
         let fresh = look
             .as_ref()
@@ -313,10 +304,10 @@ fn round(job: Job) -> Answer {
                         at: Instant::now(),
                     })
                 }
-                Some((_, Check::Down)) => return failed(Kind::Helix, Fail::Down, None, false),
+                Some((_, Check::Down)) => return failed(Kind::Helix, Fail::Down, None),
                 Some((token, Check::Invalid)) => {
                     src.refused(&token);
-                    return failed(Kind::Helix, Fail::Auth, None, false);
+                    return failed(Kind::Helix, Fail::Auth, None);
                 }
             }
         }
@@ -327,10 +318,8 @@ fn round(job: Job) -> Answer {
                     kind: Kind::Helix,
                     lives,
                     look,
-                    need: false,
                 };
             }
-            need = true;
         }
     }
     let lives = if follows.is_empty() {
@@ -342,16 +331,14 @@ fn round(job: Job) -> Answer {
         kind: Kind::Status,
         lives,
         look,
-        need,
     }
 }
 
-fn failed(kind: Kind, why: Fail, look: Option<Look>, need: bool) -> Answer {
+fn failed(kind: Kind, why: Fail, look: Option<Look>) -> Answer {
     Answer {
         kind,
         lives: Err(why),
         look,
-        need,
     }
 }
 

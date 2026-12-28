@@ -10,6 +10,7 @@ use heatsync_core::sanitize::clean;
 use heatsync_core::Platform;
 
 use crate::config;
+use crate::grant::{self, Net};
 use crate::hsauth;
 use crate::http;
 use crate::net::{self, ChatEvent};
@@ -655,7 +656,7 @@ pub fn logout_account() -> Option<bool> {
 /// one line per platform login: who is logged in and the command that ends it, never the token. with
 /// no heatsync login (`all`) every door is named, the closed ones with the command that opens them: a
 /// person checking "am i logged out of heatsync, and in on twitch only?" reads it off three lines.
-fn platform_lines(auth: &config::Auth, all: bool) -> Vec<String> {
+fn platform_lines(auth: &config::Auth, all: bool, twitch_can: Option<String>) -> Vec<String> {
     // the three names padded to one width, so the states line up
     let door = |name: &str| format!("{name:<8}");
     let out = |name: &str, cmd: &str| {
@@ -684,8 +685,21 @@ fn platform_lines(auth: &config::Auth, all: bool) -> Vec<String> {
     all.then(|| out("heatsync", "login"))
         .into_iter()
         .chain(line("twitch", &auth.twitch_user, &auth.twitch_oauth))
+        .chain(twitch_can.map(|c| format!("          {c}")))
         .chain(line("kick", &auth.kick_user, &auth.kick_token))
         .collect()
+}
+
+/// what the twitch login on this machine may do, as twitch itself says it (follows and whispers among them).
+/// a login twitch will not vouch for right now, or an answer that did not come, adds no line.
+fn twitch_can(check: grant::Check) -> Option<String> {
+    match check {
+        grant::Check::Valid { scopes, .. } if !scopes.is_empty() => {
+            let scopes: Vec<String> = scopes.iter().map(|s| clean(s)).collect();
+            Some(trf("cli.login_can", &[("scopes", &scopes.join(", "))]))
+        }
+        _ => None,
+    }
 }
 
 const ADMIN_EXPIRED: &str =
@@ -701,7 +715,11 @@ pub fn status() -> std::io::Result<()> {
     });
     let auth = config::load_auth();
     let session = hsauth::load_session();
-    let platforms = platform_lines(&auth, session.is_none());
+    let twitch_can = auth
+        .twitch_oauth
+        .as_deref()
+        .and_then(|t| twitch_can(grant::Live.validate(t)));
+    let platforms = platform_lines(&auth, session.is_none(), twitch_can);
     match session {
         None => {}
         Some(s) => {
@@ -1626,7 +1644,7 @@ mod tests {
             .collect(),
             [None, None, None, None],
         );
-        let lines = platform_lines(&auth, false);
+        let lines = platform_lines(&auth, false, None);
         assert_eq!(lines.len(), 2);
         assert!(lines[0].contains("twitch") && lines[0].contains("amy"));
         assert!(
@@ -1639,13 +1657,58 @@ mod tests {
         assert!(lines[1].ends_with("heatsync-tui logout kick"));
         assert!(platform_lines(
             &config::auth_of(&Default::default(), [None, None, None, None]),
-            false
+            false,
+            None
         )
         .is_empty());
     }
 
     /// "am i logged out of heatsync and in on twitch only?" is read off `status`: with no heatsync login
     /// every door has its line, the closed ones with the command that opens them.
+    #[test]
+    fn status_lists_what_the_twitch_login_may_do_follows_and_whispers_included() {
+        let valid = |s: &[&str]| grant::Check::Valid {
+            login: "amy".into(),
+            client_id: "C".into(),
+            user_id: "1".into(),
+            scopes: s.iter().map(|x| x.to_string()).collect(),
+        };
+        let can = twitch_can(valid(&[
+            "chat:read",
+            "user:read:follows",
+            "user:read:whispers",
+        ]))
+        .expect("a line");
+        assert!(
+            can.contains("user:read:follows") && can.contains("user:read:whispers"),
+            "{can}"
+        );
+        // not vouched for, or no answer: no line, and the rest of status is untouched
+        assert_eq!(twitch_can(grant::Check::Invalid), None);
+        assert_eq!(twitch_can(grant::Check::Down), None);
+        assert_eq!(twitch_can(valid(&[])), None);
+        // the line sits under the twitch row, before kick, and holds no token
+        let auth = config::auth_of(
+            &[
+                ("twitch_user", "amy"),
+                ("twitch_oauth", "SECRET1"),
+                ("kick_token", "SECRET2"),
+            ]
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+            [None, None, None, None],
+        );
+        let lines = platform_lines(&auth, false, Some(can));
+        assert_eq!(lines.len(), 3);
+        assert!(
+            lines[0].contains("twitch")
+                && lines[1].contains("user:read:follows")
+                && lines[2].contains("kick")
+        );
+        assert!(!lines.join("").contains("SECRET"));
+    }
+
     #[test]
     fn status_with_no_heatsync_login_names_all_three_doors_and_the_command_for_each() {
         let auth = config::auth_of(
@@ -1657,7 +1720,7 @@ mod tests {
         );
         let out = tr("cli.not_logged_in");
         assert_eq!(
-            platform_lines(&auth, true),
+            platform_lines(&auth, true, None),
             [
                 format!("heatsync   {out}  \u{b7}  heatsync-tui login"),
                 format!(
@@ -1674,6 +1737,7 @@ mod tests {
         let none = platform_lines(
             &config::auth_of(&Default::default(), [None, None, None, None]),
             true,
+            None,
         );
         assert_eq!(none.len(), 3);
         assert!(none.iter().all(|l| l.contains(out)));

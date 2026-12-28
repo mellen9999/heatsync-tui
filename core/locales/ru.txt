@@ -1453,4 +1453,3 @@ feedimport.off=разрешение twitch не дано · подписки н�
 feedimport.none=прочитано подписок: {total} · никого из них пока нет в heatsync · /feed hot покажет, что горячее
 feedimport.account=ты подписан через аккаунт heatsync · /follow <user> добавляет людей
 feedview.import_none=никто из твоих подписок в twitch пока не публикует в heatsync · /feed hot покажет, что горячее
-devlive.need_follows=строкам о стримах тех, на кого ты подписан, нужно ещё одно разрешение twitch — на вкладке ленты нажми I

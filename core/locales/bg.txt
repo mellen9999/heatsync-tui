@@ -1453,4 +1453,3 @@ feedimport.off=разрешението от twitch не е дадено · по
 feedimport.none=прочетени {total} последвани · никой още не е в heatsync · /feed hot за най-горещото
 feedimport.account=следваш през профила си в heatsync · /follow <user> добавя хора
 feedview.import_none=никой от последваните ти в twitch още не публикува в heatsync · /feed hot за най-горещото
-devlive.need_follows=редовете за стрийм на следваните от теб искат още едно разрешение от twitch — в таба на фийда натисни I

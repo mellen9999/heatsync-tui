@@ -1453,4 +1453,3 @@ feedimport.off=hindi ibinigay ang pahintulot ng twitch · hindi nabasa ang mga s
 feedimport.none=nabasa ang {total} na sinusundan · wala pa sa heatsync · /feed hot para makita ang mainit
 feedimport.account=sumusunod ka gamit ang heatsync account mo · idinadagdag ng /follow <user> ang tao
 feedview.import_none=wala pang sinusundan mo sa twitch na nagpo-post sa heatsync · /feed hot para makita ang mainit
-devlive.need_follows=kailangan ng isa pang pahintulot sa twitch ang mga live na linya ng mga sinusundan mo — sa feed tab pindutin ang I

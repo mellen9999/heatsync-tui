@@ -280,18 +280,16 @@ fn with_a_heatsync_login_the_server_sends_the_rows_and_nothing_is_polled() {
 }
 
 #[test]
-fn a_login_without_the_follows_permission_says_so_once_and_asks_twitch_nothing() {
+fn a_login_without_the_follows_permission_says_nothing_and_asks_twitch_nothing() {
     let (base, seen) = helix(|_, _| panic!("helix was asked"));
     let mut a = app(Some(login(&["chat:read"])), &base, no_status());
     let mut t = start(&mut a, Instant::now());
-    assert_eq!(a.status.as_deref(), Some(tr("devlive.need_follows")));
-    assert!(tr("devlive.need_follows").ends_with("press I"));
-    a.status = None;
+    assert_eq!(a.status, None, "nobody is asked for a permission");
     for _ in 0..5 {
         t += every(&a);
         poll(&mut a, t);
     }
-    assert_eq!(a.status, None, "said once, not on every round");
+    assert_eq!(a.status, None, "not on any round");
     assert!(seen.lock().unwrap().is_empty());
 }
 
@@ -405,7 +403,7 @@ fn a_channel_hidden_on_this_machine_says_nothing() {
 }
 
 #[test]
-fn a_login_without_the_permission_still_reads_the_follows_kept_here_and_says_so_once() {
+fn a_login_without_the_permission_still_reads_the_follows_kept_here_with_no_ask() {
     let live: Ask = Arc::new(|t, _| {
         Some(http::LiveStatus {
             live: t.to_vec(),
@@ -415,9 +413,9 @@ fn a_login_without_the_permission_still_reads_the_follows_kept_here_and_says_so_
     let (base, seen) = helix(|_, _| panic!("helix was asked"));
     let mut a = app(Some(login(&["chat:read"])), &base, live);
     a.special.local_follows.add("123", "amy_7");
-    // the first read is the book: nobody is news, and the permission line is said
+    // the first read is the book: nobody is news, and no permission is asked
     let mut t = start(&mut a, Instant::now());
-    assert_eq!(a.status.as_deref(), Some(tr("devlive.need_follows")));
+    assert_eq!(a.status, None);
     assert!(words(&a).is_empty());
     a.special.local_follows.add("124", "bob_7");
     t += every(&a);

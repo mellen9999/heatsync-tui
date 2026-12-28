@@ -1453,4 +1453,3 @@ feedimport.off=لم يُمنح إذن twitch · لم تُقرأ المتابَع
 feedimport.none=تمت قراءة {total} متابَعًا · لا أحد منهم على heatsync بعد · /feed hot لمشاهدة الأكثر رواجًا
 feedimport.account=أنت تتابع عبر حسابك في heatsync · /follow <user> يضيف أشخاصًا
 feedview.import_none=لا أحد ممن تتابعهم على twitch ينشر على heatsync بعد · /feed hot لمشاهدة الأكثر رواجًا
-devlive.need_follows=صفوف البث المباشر لمن تتابعهم تحتاج إلى إذن إضافي من twitch — في تبويب الخلاصة اضغط I

@@ -1453,4 +1453,3 @@ feedimport.off=twitch-toestemming niet gegeven · gevolgden niet gelezen
 feedimport.none={total} gevolgden gelezen · niemand zit al op heatsync · /feed hot toont wat er heet is
 feedimport.account=je volgt via je heatsync-account · /follow <user> voegt mensen toe
 feedview.import_none=niemand die je op twitch volgt post al op heatsync · /feed hot toont wat er heet is
-devlive.need_follows=live-regels voor je volgers hebben nog één twitch-toestemming nodig — druk op I in het feed-tabblad
