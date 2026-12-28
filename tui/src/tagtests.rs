@@ -343,6 +343,29 @@ fn a_name_in_your_own_line_is_bold_in_the_colour_of_a_chatter_seen_only_in_loade
     );
 }
 
+#[test]
+fn a_cheerers_name_is_bold_in_their_colour_in_a_later_line() {
+    let mut a = crate::special::tests::app();
+    a.focus = 0;
+    // bitty only ever cheered, with words: that line is a note, and they spoke in it
+    let mut cheer = line(Platform::Twitch, "bitty", Some("#ff0000"), "take my bits");
+    cheer.note = Some(heatsync_core::Note {
+        kind: heatsync_core::NoteKind::Cheer,
+        what: "cheered 100 bits".into(),
+    });
+    a.channels[0].record(cheer, 1);
+    let own = crate::sendmark::stand_in(Platform::Twitch, "x_7", "mellen", "bitty test", 2);
+    a.channels[0].record(own, 2);
+    let name = cells_of(&a, 40, 6, "bitty test");
+    let name = &name[..5];
+    assert!(name.iter().all(|c| c.2), "bold: {name:?}");
+    assert!(
+        name.iter()
+            .all(|c| c.1.is_some() && c.1 != Some(Color::Rgb(128, 128, 128)) && c.1 != PLAIN),
+        "their colour: {name:?}"
+    );
+}
+
 // ---- a tagged name wears the paint its chatter has -------------------------------------------------
 
 fn gradient() -> heatsync_core::paint::Paint {
