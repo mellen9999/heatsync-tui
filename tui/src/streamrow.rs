@@ -90,13 +90,13 @@ pub(crate) fn is_row(m: &Message) -> bool {
         )
 }
 
-/// the row's words after the name, and the colour they wear: a go-live is `● went live — Doom` in green, a
+/// the row's words after the name, and the colour they wear: a go-live is `● went live — Doom` in red, a
 /// game switch `→ switched to Doom` in cyan (the look these rows had in the mentions tab), anything else the
 /// plain `◆ went offline`. the stream's title follows a go-live as chat text (layout.rs).
 pub(crate) fn parts(n: &Note) -> (String, Style) {
     let s = Style::new();
     match n.kind {
-        NoteKind::Live => (format!("● {}", n.what), s.fg(Color::Green)),
+        NoteKind::Live => (format!("● {}", n.what), s.fg(Color::Red)),
         NoteKind::Category => {
             // the server's own text is english; strip it, or the translated verb.
             let verb = tr("streamrow.switched_to");
@@ -439,6 +439,28 @@ mod tests {
     }
 
     #[test]
+    fn a_followed_channels_real_game_switch_lands_in_every_room_tab_at_once() {
+        let mut app = crate::special::tests::app();
+        let raw = r#"{"type":"follow:stream:update","platform":"twitch","channel":"mrlammasc","game":"Diablo II: Resurrected","prevGame":"Just Chatting"}"#;
+        crate::feed::take_line(&mut app, chat_line(raw), 0);
+        for c in &app.channels {
+            let m = c.messages.back().expect("the row is in every room tab");
+            let n = m.note.as_ref().unwrap();
+            assert_eq!(
+                (m.user.as_str(), n.kind, n.what.as_str()),
+                (
+                    "mrlammasc",
+                    NoteKind::Category,
+                    "switched to Diablo II: Resurrected"
+                )
+            );
+        }
+        // the same switch again inside a minute is one row
+        crate::feed::take_line(&mut app, chat_line(raw), 1);
+        assert!(app.channels.iter().all(|c| c.messages.len() == 1));
+    }
+
+    #[test]
     fn a_switched_off_event_is_left_out_of_history_too() {
         let mut app = crate::special::tests::app();
         let h = hist(&[(
@@ -480,17 +502,17 @@ mod tests {
     }
 
     #[test]
-    fn a_go_live_is_green_a_switch_cyan_and_an_offline_white() {
+    fn a_go_live_is_red_a_switch_cyan_and_an_offline_white() {
         for (raw, words, hue) in [
             (
                 r#"{"type":"stream:online","platform":"twitch","channel":"C","game":"Doom"}"#,
                 "● went live — Doom",
-                Color::Green,
+                Color::Red,
             ),
             (
                 r#"{"type":"stream:online","platform":"twitch","channel":"c"}"#,
                 "● went live",
-                Color::Green,
+                Color::Red,
             ),
             (
                 r#"{"type":"stream:update","platform":"twitch","channel":"c","game":"B","prevGame":"A"}"#,

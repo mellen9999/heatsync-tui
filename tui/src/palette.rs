@@ -243,7 +243,7 @@ pub fn plus_mark(months: u32) -> Style {
     }
 }
 
-/// glyph + style per event kind (an empty glyph draws no mark). green=live, red=mod/danger, yellow=money+hype,
+/// glyph + style per event kind (an empty glyph draws no mark). red=live+mod/danger, yellow=money+hype,
 /// magenta=social, cyan=info, white=gone.
 pub fn note(k: NoteKind) -> (&'static str, Style) {
     use NoteKind as K;
@@ -254,7 +254,7 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Cheer => ("◆", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
         K::Raid => ("⚑", s.fg(Color::Magenta).add_modifier(Modifier::BOLD)),
         K::Redeem => ("◇", s.fg(Color::Cyan)),
-        K::Live => ("●", s.fg(Color::Green)),
+        K::Live => ("●", s.fg(Color::Red)),
         // no mark: the stream-event fill says it (the desktop draws none either)
         K::Offline => ("", s.fg(Color::White)),
         K::Category => ("→", s.fg(Color::Cyan)),
