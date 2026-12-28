@@ -388,6 +388,32 @@ mod tests {
         }
     }
 
+    /// the empty message box, the same words as the desktop app, the extension and the site (their tests pin the
+    /// same lines): a line here that wanders from them is a box that reads differently in each app
+    #[test]
+    fn the_empty_box_says_the_words_every_app_says() {
+        let en: HashMap<&str, &str> = en().into_iter().collect();
+        for (k, words) in [
+            ("draw.hint_channel", "type to chat"),
+            (
+                "draw.hint_feed",
+                "post to heatsync... \u{b7} /feed hot new \u{b7} r replies",
+            ),
+            (
+                "draw.hint_whispers",
+                "/w user msg \u{b7} /dm user msg \u{b7} r on a row replies",
+            ),
+            (
+                "convos.hint_with",
+                "type to {name} \u{b7} esc shows every conversation",
+            ),
+            ("lock.banned", "you are banned from this channel"),
+            ("lock.timed_out", "you are timed out \u{b7} {left} left"),
+        ] {
+            assert_eq!(en[k], words, "{k}");
+        }
+    }
+
     #[test]
     fn placeholder_sets_match_english() {
         let base: HashMap<&str, &str> = en().into_iter().collect();

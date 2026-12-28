@@ -162,7 +162,7 @@ config.kept	ca9a0a78	69746b95
 config.save_failed	16e3033f	aae3683e
 convos.empty	937ced84	43e0ac58
 convos.head	2c30f6de	24a6f8b4
-convos.hint_with	88e7a083	86e4a2d3
+convos.hint_with	bba3433d	7cbfd81e
 convos.only_whispers	682fb5b2	e2f00b0c
 convos.unread	392dcb75	8e838f46
 copy.link	50a077b3	1c88f0cc
@@ -248,11 +248,11 @@ draw.h_watch	5fb7b228	9493d4fa
 draw.h_whisper	ee925bed	65d66a88
 draw.h_yank	7436a488	67dd2725
 draw.hint_channel	1389b458	b7167cd2
-draw.hint_feed	fbf656f3	058b91cf
+draw.hint_feed	d0aef4d1	f973165b
 draw.hint_mentions	9ec141bf	462d1ede
 draw.hint_modlog	b4dcaef8	5ab92d50
 draw.hint_replay	f47382a9	4592ac5c
-draw.hint_whispers	26b0e44f	e8e82500
+draw.hint_whispers	c0d88eb3	6b61f6e6
 draw.manage_empty	717bc3c2	c8cd6b70
 draw.mode_archive	98fe03c5	c418a9ba
 draw.mode_convos	7550b62f	db9c77c3
@@ -759,8 +759,8 @@ livecat.no_match	0606dd92	cb92e389
 livecat.nothing_live	132c249c	3c0648f2
 livecat.streams	885d20fb	a7e55e6f
 lock.ask	643db911	39a92129
-lock.banned	2ce97425	13cf63b2
-lock.timed_out	66c0e4ec	20f81a3c
+lock.banned	9ba0c735	ca5e218e
+lock.timed_out	2fff0788	c73dc2a3
 menu.copy_message	b1f27f6b	116aaf0c
 menu.copy_thread	77bb1914	95603019
 menu.copy_to_input	7c8dedba	49c2d196

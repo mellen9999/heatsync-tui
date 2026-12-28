@@ -143,18 +143,22 @@ mod tests {
             heatsync_core::lock::Lock::timeout(581, now),
             now,
         );
-        assert!(screen(&a).contains("timed out, 9:4"), "{}", screen(&a));
+        assert!(
+            screen(&a).contains("you are timed out · 9:4"),
+            "{}",
+            screen(&a)
+        );
         for c in "hello".chars() {
             press(&mut a, KeyCode::Char(c));
         }
         press(&mut a, KeyCode::Enter);
         let said = a.status.clone().expect("a refusal");
-        assert!(said.starts_with("timed out, 9:"), "{said}");
+        assert!(said.starts_with("you are timed out · 9:"), "{said}");
         assert_eq!(a.line.text(), "hello", "the words stay");
         assert!(f.seen.lock().unwrap().is_empty(), "nothing left");
         // the countdown moves with the clock
         let (l, later) = (here(&a).unwrap(), now + 100_000);
-        assert_eq!(l.text(later), "timed out, 8:01 left");
+        assert_eq!(l.text(later), "you are timed out · 8:01 left");
     }
 
     #[test]
@@ -235,7 +239,7 @@ mod tests {
             heatsync_core::lock::Lock::ban(),
             now,
         );
-        assert!(screen(&a).contains("banned here"));
+        assert!(screen(&a).contains("you are banned from this channel"));
         assert!(
             !refuse(&mut a, &[(Platform::Twitch, "room".into())], "hi"),
             "twitch is the judge of a ban"

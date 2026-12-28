@@ -41,7 +41,7 @@ impl Lock {
         self.until.is_some()
     }
 
-    /// "timed out, 9:41 left" · "banned here".
+    /// "you are timed out · 9:41 left" · "you are banned from this channel" (the desktop app's words).
     pub fn text(&self, now: i64) -> String {
         match self.until {
             Some(u) => trf("lock.timed_out", &[("left", &left(u - now))]),
@@ -169,7 +169,7 @@ mod tests {
         let t = Lock::timeout(600, NOW);
         assert!(t.live(NOW) && t.live(NOW + 599_999) && !t.live(NOW + 600_000));
         assert!(t.blocks());
-        assert_eq!(t.text(NOW + 19_000), "timed out, 9:41 left");
+        assert_eq!(t.text(NOW + 19_000), "you are timed out · 9:41 left");
         let b = Lock::ban();
         assert!(b.live(NOW + 10_000_000_000) && !b.blocks());
         assert_eq!(b.text(NOW), tr("lock.banned"));
