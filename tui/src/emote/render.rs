@@ -315,6 +315,10 @@ pub struct EmoteStore {
     jobs: Sender<Job>,
     done: Receiver<Done>,
     start: Instant,
+    /// tests read this instead of `start`: a clock that only moves when a test moves it, so a stalled
+    /// test thread cannot slide a picture onto another frame
+    #[cfg(test)]
+    pinned_ms: Cell<Option<u64>>,
     /// animation clock snapshotted once per draw, so every emote in a frame is
     /// sampled at the SAME instant (deterministic frame, exact flip scheduling).
     now_ms: Cell<u64>,
@@ -497,6 +501,8 @@ impl EmoteStore {
             jobs: jobs_tx,
             done: done_rx,
             start: Instant::now(),
+            #[cfg(test)]
+            pinned_ms: Cell::new(None),
             now_ms: Cell::new(0),
             next_flip_ms: Cell::new(u64::MAX),
             budget_left: Cell::new(DRAW_BUDGET),
@@ -783,10 +789,22 @@ impl EmoteStore {
     /// emote in this frame is then sampled at the same instant. the LRU watermark
     /// taken here is what marks "touched since last frame" = on screen.
     pub fn begin_frame(&self) {
-        self.now_ms.set(self.start.elapsed().as_millis() as u64);
+        self.now_ms.set(self.clock_ms());
         self.budget_left.set(DRAW_BUDGET);
         self.next_flip_ms.set(u64::MAX);
         self.frame_mark.set(self.lru.get());
+    }
+
+    #[cfg(not(test))]
+    fn clock_ms(&self) -> u64 {
+        self.start.elapsed().as_millis() as u64
+    }
+
+    #[cfg(test)]
+    fn clock_ms(&self) -> u64 {
+        self.pinned_ms
+            .get()
+            .unwrap_or_else(|| self.start.elapsed().as_millis() as u64)
     }
 
     /// how long until the soonest-flipping emote DRAWN LAST FRAME changes frame.
@@ -1095,6 +1113,11 @@ impl EmoteStore {
         self.cache.len()
     }
 
+    /// the animation clock stands at `ms` until the next call: the next draw samples every picture there.
+    pub(crate) fn test_clock(&self, ms: u64) {
+        self.pinned_ms.set(Some(ms));
+    }
+
     pub(crate) fn test_store(cw: u16, ch: u16) -> EmoteStore {
         EmoteStore {
             proto: ProtocolType::Halfblocks,
@@ -1113,6 +1136,7 @@ impl EmoteStore {
             jobs: mpsc::channel().0,
             done: mpsc::channel().1,
             start: Instant::now(),
+            pinned_ms: Cell::new(Some(0)),
             now_ms: Cell::new(0),
             next_flip_ms: Cell::new(u64::MAX),
             budget_left: Cell::new(DRAW_BUDGET),
@@ -1562,10 +1586,7 @@ mod tests {
         assert_eq!(sixels(&full(&s)), 2);
         assert!(s.animates_alone());
         // the clock is half way into the animation's second frame
-        let Some(earlier) = s.start.checked_sub(Duration::from_millis(1500)) else {
-            return; // a machine up for under two seconds
-        };
-        s.start = earlier;
+        s.test_clock(1500);
         let mut out = Vec::new();
         s.animate(&mut out).unwrap();
         assert_eq!(sixels(&out), 1, "the one that moved");
@@ -1606,10 +1627,7 @@ mod tests {
         assert_eq!((sixels(&first), around(&first)), (2, 0));
         assert!(!first.contains(&0));
         // the moving one's second frame comes due: around tmux, in place, nothing in front of it
-        let Some(earlier) = s.start.checked_sub(Duration::from_millis(1500)) else {
-            return; // a machine up for under two seconds
-        };
-        s.start = earlier;
+        s.test_clock(1500);
         let mut out = Vec::new();
         s.animate(&mut out).unwrap();
         assert_eq!((sixels(&out), around(&out)), (1, 1));
@@ -1652,10 +1670,7 @@ mod tests {
         }
         let mut first = Vec::new();
         s.blit(area, &mut first).unwrap();
-        let Some(earlier) = s.start.checked_sub(Duration::from_millis(1500)) else {
-            return; // a machine up for under two seconds
-        };
-        s.start = earlier;
+        s.test_clock(1500);
         let mut out = Vec::new();
         s.animate(&mut out).unwrap();
         let text = String::from_utf8_lossy(&out);
