@@ -53,10 +53,10 @@ pub(crate) fn run(app: &mut App, parsed: Result<Cmd, String>) {
         app.status = Some(tr("panel.twitch_only").into());
         return;
     }
-    // no heatsync account: this machine's own twitch login does it, asking per tool
+    // no heatsync account: this machine's own twitch login does it; a missing permission is said, never asked for
     let device = || {
         let src = app.twitch_src.clone()?;
-        Some(crate::devtools::client(src, app.hs_tx.clone(), &name))
+        Some(crate::devtools::client(src))
     };
     let Some(client) = app.hs.clone().or_else(device) else {
         app.status = Some(tr("input.status_mod_login").into());

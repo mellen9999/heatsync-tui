@@ -536,8 +536,6 @@ pub(crate) fn drain(app: &mut App) {
             Msg::Brought(b) => crate::listsync::brought(app, *b),
             Msg::FollowsRead(got) => crate::feedimport::landed(app, got),
             Msg::ImportSay(t) => crate::feedimport::said(app, t),
-            Msg::Asking(t) => app.status = Some(t),
-            Msg::Allowed(r) => crate::devwhispers::allowed(app, r),
             Msg::LocalMoved(gone) => crate::localfollow::moved(app, gone),
             Msg::DeviceMoved { tags, saved } => crate::devlists::moved(app, tags, saved),
             Msg::SavedGone(ids) => crate::devlists::gone(app, ids),

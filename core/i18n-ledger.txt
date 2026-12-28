@@ -106,7 +106,7 @@ cli.logged_out_local	15f40574	8b45ede5
 cli.logged_out_ok	a396bf7c	b4675478
 cli.login_all_kick	ac86d027	2e6b845a
 cli.login_all_twitch	df63f3ce	e16d6f1d
-cli.login_asks_once	43583479	56919925
+cli.login_asks_once	6baac607	d87df735
 cli.login_can	9a1858c3	354698a5
 cli.login_platform_note	9dce89f9	1febd9f1
 cli.login_platform_step2	3541f898	eaf26586
@@ -179,8 +179,7 @@ devsync.marked	58d315fe	478889ca
 devsync.marked_dms	12f3b307	fab3a8f1
 devsync.none	a054ce0d	be5cade5
 devsync.only_whispers	ad000754	d8baee7c
-devtools.ask	0d836f96	b7ba6969
-devtools.off	af052198	e00d1c10
+devtools.off	380f788a	9cfa4c12
 dm.typing	1a4853d1	94309756
 dm.typing_some	54886946	b331e433
 draw.add_slot	113df8a4	9aa81cf0
@@ -1423,6 +1422,7 @@ tour.title	27e17df3	9f4b5140
 trending.demo	2fa0c9e6	26c007cf
 trending.failed	ddb135f2	48ed272e
 trending.head	e9fdc0ca	da953d31
+union.older	77b5d75c	2587b03c
 usercmd.added	5b790991	90d166f8
 usercmd.bad_name	514a1e2c	be4ca6b1
 usercmd.empty	c494ffdf	6eb263d7
@@ -1452,7 +1452,7 @@ whispers.err_refused	9bf74c52	d4357b4f
 whispers.from_now	6acc646e	a9fd1338
 whispers.loading	910ccdc7	527a74c3
 whispers.need_heatsync	443ef87e	ea26b2b7
-whispers.need_scope	cff0cc75	ddb5e1c0
+whispers.need_scope	941af10e	bd1126d8
 whispers.need_twitch	50d14cc7	f2e8aeea
 whispers.retrying	9b585bae	52052c65
 whispers.revoked	bd6b2241	8a8581f5

@@ -178,10 +178,6 @@ pub(crate) enum Msg {
     Say(String),
     /// what the twitch follows read is doing (`feedimport`): a line for the status bar that a second press of `I` shows again.
     ImportSay(String),
-    /// a permission is being asked for (the page to open and the code to type on it): shown on the status line.
-    Asking(String),
-    /// the whispers permission was asked for by opening the tab: allowed, or why not.
-    Allowed(Result<(), String>),
 }
 
 /// what a follow or unfollow came to.

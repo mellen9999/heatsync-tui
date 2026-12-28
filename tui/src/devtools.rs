@@ -6,18 +6,17 @@
 //! tool that needs one asks once for all of them, a code and the page to type it on, and the thing asked for runs when
 //! twitch says yes. after that no tool asks again. the new login has to be the same person.
 
-use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::Platform;
 use serde_json::{json, Value};
 
+use crate::clock;
 use crate::devmod::{self, Api};
 use crate::grant::{self, Check, Source};
-use crate::hsauth::{self, Client, Note, Session, Transport};
+use crate::hsauth::{self, Client, Session, Transport};
 use crate::http::urlencode;
-use crate::{clock, union};
 
 const HELIX: &str = "https://api.twitch.tv/helix";
 const PATH: &str = "/api/cli/mod/";
@@ -182,65 +181,23 @@ pub(crate) fn me(src: &Source) -> Result<Me, String> {
 
 struct Device {
     src: Arc<Source>,
-    notes: Sender<Note>,
-    chan: String,
 }
 
 impl Device {
-    fn say(&self, text: String) {
-        let _ = self.notes.send(Note {
-            platform: Platform::Twitch,
-            channel: self.chan.clone(),
-            text,
-            sent: false,
-            is_send: false,
-            used: Vec::new(),
-            logged_out: false,
-            undo: None,
-            link: false,
-        });
-    }
-
-    /// this login with the tool's permission: as it is, or after the one ask for every permission it lacks.
+    /// this login with the tool's permission, or the quiet line that names the one command that allows them all.
     fn allowed(&self, tool: Tool, read: bool) -> Result<Me, String> {
-        let has = |m: &Me| {
-            tool.needs(read)
-                .iter()
-                .all(|n| m.scopes.iter().any(|s| s == n))
-        };
         let now = me(&self.src)?;
-        if has(&now) {
+        if tool
+            .needs(read)
+            .iter()
+            .all(|n| now.scopes.iter().any(|s| s == n))
+        {
             return Ok(now);
         }
-        let off = || {
-            trf(
-                "devtools.off",
-                &[("what", tool.words()), ("platform", "twitch")],
-            )
-        };
-        union::ask(
-            &self.src,
-            &|| me(&self.src).is_ok_and(|m| !has(&m)),
-            |url, code| {
-                trf(
-                    "devtools.ask",
-                    &[
-                        ("what", tool.words()),
-                        ("platform", "twitch"),
-                        ("url", url),
-                        ("code", code),
-                    ],
-                )
-            },
-            |text| self.say(text),
-        )
-        .map_err(|e| if e.is_empty() { off() } else { e })?;
-        let after = me(&self.src)?;
-        if has(&after) {
-            Ok(after)
-        } else {
-            Err(off())
-        }
+        Err(trf(
+            "devtools.off",
+            &[("what", tool.words()), ("platform", "twitch")],
+        ))
     }
 }
 
@@ -553,20 +510,13 @@ impl Helix<'_> {
 }
 
 /// the panel's client on this machine's own twitch login.
-pub(crate) fn client(src: Arc<Source>, notes: Sender<Note>, chan: &str) -> Client {
+pub(crate) fn client(src: Arc<Source>) -> Client {
     let none = Session::new(
         String::new(),
         hsauth::DEFAULT_BASE.to_string(),
         String::new(),
     );
-    let mut client = Client::new(
-        &none,
-        Arc::new(Device {
-            src,
-            notes,
-            chan: chan.to_owned(),
-        }),
-    );
+    let mut client = Client::new(&none, Arc::new(Device { src }));
     client.device = true;
     client
 }
@@ -577,7 +527,7 @@ mod tests {
 
     #[test]
     fn every_tool_is_in_the_one_login() {
-        let all = union::twitch();
+        let all = crate::union::twitch();
         for t in Tool::ALL {
             for s in t.scopes() {
                 assert!(all.contains(s), "{s}");

@@ -2,15 +2,15 @@
 //! permission this terminal ever uses, in one consent screen: chat, emotes, follows, whispers, ban and delete, and each
 //! mod tool. nothing is asked one at a time, and the old `mod` and `whispers` words are only aliases of the same login.
 //!
-//! a login made before this holds fewer permissions and keeps working as it is. when a feature needs one it lacks, the
-//! person is asked once, with the full union, and the new login replaces the old one (same person, or it is ended
-//! again). after that nothing is asked: the permissions twitch reports for the token (its validate answer, kick's
-//! introspect) say what is held, and a login that holds what the feature needs never asks.
+//! a login made before this holds fewer permissions and keeps working as it is. nothing here ever opens a page by
+//! itself: a feature that lacks one says so quietly and names `heatsync-tui login twitch` (the person's own act), and a
+//! twitch login that holds less than the union gets one such line a run ([`older_line`]). the one place a page is
+//! opened from inside the app is the person pressing `I` to import their follows ([`ask`]): that press is the act.
+//! the permissions twitch reports for the token (its validate answer, kick's introspect) say what is held.
 //!
 //! the heatsync server turns the flags this sends (`follows`, `tools`, `?ask=mod,whispers`) into the platform's scope
 //! list; a client names tools and packs, never a scope, so it can ask for nothing outside that table.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -95,16 +95,15 @@ pub(crate) fn one_at_a_time() -> MutexGuard<'static, ()> {
     ASKING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// a platform is asked once per run: whatever came of it (yes, no, a code that ran out) a feature that still
-/// lacks the permission says how to allow it, and never opens the page again by itself.
-static ASKED_TWITCH: AtomicBool = AtomicBool::new(false);
-static ASKED_KICK: AtomicBool = AtomicBool::new(false);
+/// does a twitch login's validate answer lack some of the union?
+pub(crate) fn lacks(granted: &[String]) -> bool {
+    !missing(Platform::Twitch, granted).is_empty()
+}
 
-fn asked(p: Platform) -> &'static AtomicBool {
-    match p {
-        Platform::Kick => &ASKED_KICK,
-        _ => &ASKED_TWITCH,
-    }
+/// the one quiet line for a held twitch login that `lacks` some of the union (the caller says it once a run): the one
+/// command that allows them all. nothing opens by itself.
+pub(crate) fn older_text() -> String {
+    heatsync_core::i18n::trf("union.older", &[("platform", Platform::Twitch.id())])
 }
 
 /// the outside world of an ask, so a test runs it with a fake platform and no clock.
@@ -116,12 +115,11 @@ pub(crate) struct Env<'a> {
     pub open: &'a dyn Fn(&str),
 }
 
-/// ask for the full union, once, if `still_missing` says a feature still lacks a permission. Ok = the login is
-/// asked about and replaced, or nothing was lacking; the caller looks again at what it holds. Err = it stays as it
-/// was: empty when it was already asked this run, someone else's login (ended again) or a "no"; else the reason.
+/// the person's own press (`I`, import follows): ask for the full union if `still_missing` says the login lacks one.
+/// Ok = the login is asked about and replaced, or nothing was lacking; the caller looks again at what it holds.
+/// Err = it stays as it was: empty for someone else's login (ended again) or a "no"; else the reason.
 pub(crate) fn ask_with(
     env: &mut Env,
-    guard: &AtomicBool,
     src: &Source,
     still_missing: &dyn Fn() -> bool,
     line: impl FnOnce(&str, &str) -> String,
@@ -133,11 +131,7 @@ pub(crate) fn ask_with(
     if !still_missing() {
         return Ok(());
     }
-    if guard.load(Ordering::SeqCst) {
-        return Err(String::new());
-    }
     let pair = start(env.t, env.base, p)?;
-    guard.store(true, Ordering::SeqCst);
     let url = page_url(&pair.url, p);
     say(line(&url, &pair.user_code));
     (env.open)(&url);
@@ -163,8 +157,7 @@ pub(crate) fn ask_with(
     src.adopt(got.held).map_err(|e| e.to_string())
 }
 
-/// [`ask_with`] against the real heatsync.org, twitch and kick, and this run's one ask. a test never asks: it
-/// answers "no" at once, so what a feature says to a login that lacks a permission is what is tested.
+/// [`ask_with`] against the real heatsync.org, twitch and kick. a test never asks: it answers "no" at once.
 pub(crate) fn ask(
     src: &Source,
     still_missing: &dyn Fn() -> bool,
@@ -183,14 +176,7 @@ pub(crate) fn ask(
         sleep: &mut std::thread::sleep,
         open: &crate::cli::open_browser,
     };
-    ask_with(
-        &mut env,
-        asked(src.platform()),
-        src,
-        still_missing,
-        line,
-        say,
-    )
+    ask_with(&mut env, src, still_missing, line, say)
 }
 
 #[cfg(test)]
@@ -199,6 +185,7 @@ mod tests {
     use crate::grant::tests::FakeNet;
     use crate::hsauth::testkit::Fake;
     use serde_json::json;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
 
     fn granted(s: &[&str]) -> Vec<String> {
@@ -296,7 +283,6 @@ mod tests {
     fn asking(
         f: &Arc<Fake>,
         net: &FakeNet,
-        guard: &AtomicBool,
         src: &Source,
         missing: &dyn Fn() -> bool,
         said: &mut Vec<String>,
@@ -310,7 +296,6 @@ mod tests {
         };
         ask_with(
             &mut env,
-            guard,
             src,
             missing,
             |url, code| format!("{code} {url}"),
@@ -332,11 +317,10 @@ mod tests {
         let net = Arc::new(FakeNet::default());
         let src = twitch_src(&net);
         let f = Fake::new(vec![start_ok(), Ok((200, who("amy")))]);
-        let guard = AtomicBool::new(false);
         let held = AtomicBool::new(false);
         let lacks = || !held.load(Ordering::SeqCst);
         let mut said = vec![];
-        asking(&f, &net, &guard, &src, &lacks, &mut said).unwrap();
+        asking(&f, &net, &src, &lacks, &mut said).unwrap();
         assert_eq!(said, ["WXYZ https://h.test/cli?ask=mod,whispers"]);
         assert_eq!(src.creds(), ("amy".into(), "NEW".into()), "replaced");
         let starts = |f: &Fake| {
@@ -350,34 +334,29 @@ mod tests {
         assert_eq!(starts(&f), 1);
         // the login now holds what was lacking: a later feature asks nothing
         held.store(true, Ordering::SeqCst);
-        asking(&f, &net, &guard, &src, &lacks, &mut said).unwrap();
+        asking(&f, &net, &src, &lacks, &mut said).unwrap();
         assert_eq!(starts(&f), 1);
         assert_eq!(said.len(), 1);
     }
 
+    // a "no" (the code ran out) leaves the login as it was
     #[test]
-    fn a_no_is_not_asked_again_this_run() {
+    fn a_no_leaves_the_login_as_it_was() {
         let net = Arc::new(FakeNet::default());
         let src = twitch_src(&net);
-        // the code runs out: nobody approved it
         let f = Fake::new(vec![start_ok(), Ok((410, json!({})))]);
-        let guard = AtomicBool::new(false);
-        let lacks = || true;
         let mut said = vec![];
-        let first = asking(&f, &net, &guard, &src, &lacks, &mut said);
-        assert!(first.is_err());
-        assert_eq!(src.creds().1, "OLD", "the login it had is untouched");
-        let again = asking(&f, &net, &guard, &src, &lacks, &mut said);
-        assert_eq!(again, Err(String::new()));
-        assert_eq!(said.len(), 1, "the page was shown once");
-        let starts = f
-            .seen
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|s| s.1.ends_with("/pair/start"))
-            .count();
-        assert_eq!(starts, 1);
+        assert!(asking(&f, &net, &src, &|| true, &mut said).is_err());
+        assert_eq!(src.creds().1, "OLD");
+    }
+
+    // what counts as an older login, and the one line that names the command
+    #[test]
+    fn an_older_twitch_login_lacks_and_the_line_names_the_one_command() {
+        assert!(lacks(&granted(&["chat:read", "chat:edit"])));
+        let full: Vec<String> = twitch().iter().map(|s| s.to_string()).collect();
+        assert!(!lacks(&full));
+        assert!(older_text().contains("heatsync-tui login twitch"));
     }
 
     #[test]
@@ -385,11 +364,9 @@ mod tests {
         let net = Arc::new(FakeNet::default());
         let src = twitch_src(&net);
         let f = Fake::new(vec![]);
-        let guard = AtomicBool::new(false);
         let mut said = vec![];
-        asking(&f, &net, &guard, &src, &|| false, &mut said).unwrap();
+        asking(&f, &net, &src, &|| false, &mut said).unwrap();
         assert!(f.seen.lock().unwrap().is_empty());
-        assert!(!guard.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -408,9 +385,8 @@ mod tests {
         });
         let src = twitch_src(&net);
         let f = Fake::new(vec![start_ok(), Ok((200, who("bob")))]);
-        let guard = AtomicBool::new(false);
         let mut said = vec![];
-        let r = asking(&f, &net, &guard, &src, &|| true, &mut said);
+        let r = asking(&f, &net, &src, &|| true, &mut said);
         assert_eq!(r, Err(String::new()));
         assert_eq!(src.creds().1, "OLD");
         assert!(net
@@ -434,9 +410,8 @@ mod tests {
             "platform":"kick","login":"amy","access_token":"NEWK","refresh_token":"NEWK-R",
             "expires_in":3600,"user_id":"7"}});
         let f = Fake::new(vec![start_ok(), Ok((200, kick_who))]);
-        let guard = AtomicBool::new(false);
         let mut said = vec![];
-        asking(&f, &net, &guard, &src, &|| true, &mut said).unwrap();
+        asking(&f, &net, &src, &|| true, &mut said).unwrap();
         assert_eq!(said, ["WXYZ https://h.test/cli?ask=mod"]);
         assert_eq!(src.creds().1, "NEWK");
         let body = f.seen.lock().unwrap()[0].3.clone().unwrap();

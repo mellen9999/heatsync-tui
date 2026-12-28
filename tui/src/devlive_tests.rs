@@ -303,17 +303,36 @@ fn with_a_heatsync_login_the_server_sends_the_rows_and_nothing_is_polled() {
 }
 
 #[test]
-fn a_login_without_the_follows_permission_says_nothing_and_asks_twitch_nothing() {
+fn a_login_without_the_follows_permission_says_one_quiet_line_and_asks_twitch_nothing() {
     let (base, seen) = helix(|_, _| panic!("helix was asked"));
     let mut a = app(Some(login(&["chat:read"])), &base, no_status());
     let mut t = start(&mut a, Instant::now());
-    assert_eq!(a.status, None, "nobody is asked for a permission");
+    assert_eq!(
+        a.status.as_deref(),
+        Some(crate::union::older_text().as_str()),
+        "the one line, naming the command"
+    );
+    // said once a run: cleared, it is not said again on any round
+    a.status = None;
     for _ in 0..5 {
         t += every(&a);
         poll(&mut a, t);
     }
     assert_eq!(a.status, None, "not on any round");
     assert!(seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_login_with_everything_and_a_person_with_no_twitch_login_hear_nothing() {
+    let all: Vec<&str> = crate::union::twitch();
+    let (base, _seen) = helix(|_, _| page(&[], None));
+    let mut a = app(Some(login(&all)), &base, no_status());
+    start(&mut a, Instant::now());
+    assert_eq!(a.status, None, "a full login is never told anything");
+    // kick only, or youtube only: no twitch login, nothing about twitch
+    let mut k = app(None, &base, no_status());
+    start(&mut k, Instant::now());
+    assert_eq!(k.status, None);
 }
 
 #[test]
@@ -590,9 +609,12 @@ fn a_login_without_the_permission_still_reads_the_follows_kept_here_with_no_ask(
     let (base, seen) = helix(|_, _| panic!("helix was asked"));
     let mut a = app(Some(login(&["chat:read"])), &base, live);
     a.special.local_follows.add("123", "amy_7");
-    // the first read is the book: nobody is news, and no permission is asked
+    // the first read is the book: nobody is news, and nothing is asked (only the one quiet line about the older login)
     let mut t = start(&mut a, Instant::now());
-    assert_eq!(a.status, None);
+    assert_eq!(
+        a.status.as_deref(),
+        Some(crate::union::older_text().as_str())
+    );
     assert!(words(&a).is_empty());
     a.special.local_follows.add("124", "bob_7");
     t += every(&a);

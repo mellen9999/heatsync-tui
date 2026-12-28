@@ -268,7 +268,7 @@ fn a_revocation_stops_the_reader_and_says_why() {
 }
 
 #[test]
-fn a_login_without_the_permission_says_the_one_command_and_is_asked_once_on_opening_the_tab() {
+fn a_login_without_the_permission_says_the_one_command_and_opens_nothing_on_the_tab() {
     // mod or not, the same line and the same command: one login covers both
     for scopes in [
         vec!["chat:read"],
@@ -280,27 +280,10 @@ fn a_login_without_the_permission_says_the_one_command_and_is_asked_once_on_open
         );
         until(&mut a, |a| a.status.is_some());
         assert_eq!(a.status.as_deref(), Some(tr("whispers.need_scope")));
-        assert!(a.special.direct.need_scope);
-        // opening the tab asks for the permission (nothing can be asked in a test: a no), and says how to allow it
+        // opening the tab says the same and asks for nothing: no pairing, no page, no thread
         a.status = None;
         crate::talk::load_history(&mut a);
-        assert!(a.special.direct.asking);
-        let began = Instant::now();
-        while a.special.direct.asking {
-            assert!(
-                began.elapsed() < Duration::from_secs(15),
-                "the ask never ended"
-            );
-            std::thread::sleep(Duration::from_millis(10));
-            crate::talk::drain(&mut a);
-        }
-        let off = trf(
-            "devtools.off",
-            &[("what", "whispers"), ("platform", "twitch")],
-        );
-        assert_eq!(a.status.as_deref(), Some(off.as_str()));
-        assert!(!a.special.direct.need_scope, "asked once, not again");
-        assert!(off.contains("heatsync-tui login twitch"), "{off}");
+        assert_eq!(a.status.as_deref(), Some(tr("whispers.need_scope")));
     }
     assert!(tr("whispers.need_scope").contains("login twitch`"));
 }

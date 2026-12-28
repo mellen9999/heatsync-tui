@@ -89,6 +89,8 @@ struct Look {
     client_id: String,
     user_id: String,
     follows: bool,
+    /// twitch says the login holds less than the one login asks for: said once a run (`union::older_line`)
+    older: bool,
     at: Instant,
 }
 
@@ -122,6 +124,8 @@ pub(crate) struct State {
     wait: Duration,
     inflight: bool,
     look: Option<Look>,
+    /// the older-login line was said this run
+    told_older: bool,
     tx: Sender<Answer>,
     rx: Receiver<Answer>,
     pub(crate) ends: Ends,
@@ -137,6 +141,7 @@ impl Default for State {
             wait: EVERY,
             inflight: false,
             look: None,
+            told_older: false,
             tx,
             rx,
             ends: Ends::default(),
@@ -241,6 +246,11 @@ fn tick_at(app: &mut App, at: Instant) {
 fn land(app: &mut App, ans: Answer, at: Instant) {
     let st = &mut app.special.live_rows;
     st.look = ans.look;
+    let older = st.look.as_ref().is_some_and(|l| l.older);
+    if older && !std::mem::replace(&mut st.told_older, true) {
+        app.status = Some(crate::union::older_text());
+    }
+    let st = &mut app.special.live_rows;
     let lives = match ans.lives {
         Ok(l) => l,
         Err(why) => {
@@ -348,6 +358,7 @@ fn round(job: Job) -> Answer {
                         client_id,
                         user_id,
                         follows: heatsync_core::followimport::may_read(&scopes),
+                        older: crate::union::lacks(&scopes),
                         at: Instant::now(),
                     })
                 }

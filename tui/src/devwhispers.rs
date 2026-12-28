@@ -87,10 +87,6 @@ pub(crate) struct State {
     reader: Option<Reader>,
     /// why there is no reader and none will be started this run.
     ended: Option<String>,
-    /// the reader stopped because the login lacks the whispers permission: opening the tab asks for it (once).
-    need_scope: bool,
-    /// the one ask is open in the browser, waiting for its yes.
-    asking: bool,
     told_history: bool,
     /// the heatsync socket is signed in, so whispers come over it.
     pub(crate) socket: bool,
@@ -146,15 +142,7 @@ fn can_read(scopes: &[String]) -> bool {
     scopes.iter().any(|s| s == READ || s == MANAGE)
 }
 
-/// twitch's own word on whether the login still lacks the whispers permission (false when it could not say).
-fn lacks(src: &Source) -> bool {
-    match src.look(crate::clock::now_secs() as i64) {
-        Some((_, Check::Valid { scopes, .. })) => !can_read(&scopes),
-        _ => false,
-    }
-}
-
-/// the one line for a login that was asked and said no (or let the code run out).
+/// the one line for a login that lacks the whispers permission: nothing opens by itself, it names the command.
 fn off() -> String {
     trf(
         "devtools.off",
@@ -162,70 +150,14 @@ fn off() -> String {
     )
 }
 
-/// the ask for every permission the login lacks, worded for whispers: the page and the code go out through `say`.
-fn ask_for(
-    src: &Source,
-    still_lacks: &dyn Fn() -> bool,
-    say: impl FnOnce(String),
-) -> Result<(), String> {
-    crate::union::ask(
-        src,
-        still_lacks,
-        |url, code| {
-            trf(
-                "devtools.ask",
-                &[
-                    ("what", "whispers"),
-                    ("platform", "twitch"),
-                    ("url", url),
-                    ("code", code),
-                ],
-            )
-        },
-        say,
-    )
-}
-
 /// the whispers tab was opened with no heatsync login to fill it: say what stands in the way, if anything.
 pub(crate) fn opened(app: &mut App) {
-    let Some(src) = app.twitch_src.clone().filter(|s| !s.is_gone()) else {
+    if app.twitch_src.as_ref().is_none_or(|s| s.is_gone()) {
         app.status = Some(tr("whispers.need_twitch").into());
         return;
-    };
-    let d = &mut app.special.direct;
-    if d.need_scope && !d.asking {
-        // the login lacks the permission and this is the person using the feature: ask once, for all of them
-        d.asking = true;
-        let tx = app.special.social_tx.clone();
-        std::thread::spawn(move || {
-            let said = tx.clone();
-            let r = ask_for(&src, &|| lacks(&src), |t| {
-                let _ = said.send(Msg::Asking(t));
-            });
-            let _ = tx.send(Msg::Allowed(r));
-        });
     }
     if let Some(why) = &app.special.direct.ended {
         app.status = Some(why.clone());
-    }
-}
-
-/// the ask opened by [`opened`] is over: a yes starts the reader on the next tick, a no says how to allow it.
-pub(crate) fn allowed(app: &mut App, answer: Result<(), String>) {
-    let d = &mut app.special.direct;
-    d.asking = false;
-    match answer {
-        Ok(()) => {
-            d.need_scope = false;
-            d.ended = None;
-            app.status = None;
-        }
-        Err(e) => {
-            d.need_scope = false;
-            let said = if e.is_empty() { off() } else { e };
-            d.ended = Some(said.clone());
-            app.status = Some(said);
-        }
     }
 }
 
@@ -257,7 +189,6 @@ pub(crate) fn tick(app: &mut App) {
             Event::Retrying => app.status = Some(tr("whispers.retrying").into()),
             Event::Whisper(line) => special::event(app, ChatEvent::Special(*line)),
             Event::Ended(why) => {
-                app.special.direct.need_scope = why == Why::NeedScope;
                 let said = words(why);
                 app.status = Some(said.clone());
                 app.special.direct.ended = Some(said);
@@ -430,10 +361,7 @@ pub(crate) fn send(app: &mut App, known: Option<Contact>, to: &str, told: Told) 
     );
     let to = to.to_string();
     std::thread::spawn(move || {
-        let say = |t: String| {
-            let _ = tx.send(Msg::Asking(t));
-        };
-        let _ = tx.send(match deliver(&src, &ends, known, &to, &told.text, &say) {
+        let _ = tx.send(match deliver(&src, &ends, known, &to, &told.text) {
             Ok(who) => Msg::Whispered(who, told),
             Err(why) => Msg::Missing(why, format!("/w {to} {}", told.text)),
         });
@@ -463,7 +391,6 @@ fn deliver(
     known: Option<Contact>,
     to: &str,
     text: &str,
-    say: &dyn Fn(String),
 ) -> Result<Contact, String> {
     let down = || tr("whispers.err_down").to_string();
     let nobody = || trf("input.talk_no_user_twitch", &[("to", to)]);
@@ -483,18 +410,7 @@ fn deliver(
             Check::Down => return Err(down()),
         };
         if !scopes.iter().any(|s| s == MANAGE) {
-            // sending needs more than reading: asked once for every permission, then the same line goes out
-            if first {
-                let lacks_manage = || {
-                    matches!(src.look(crate::clock::now_secs() as i64),
-                        Some((_, Check::Valid { scopes, .. })) if !scopes.iter().any(|s| s == MANAGE))
-                };
-                match ask_for(src, &lacks_manage, say) {
-                    Ok(()) => continue,
-                    Err(e) if e.is_empty() => return Err(off()),
-                    Err(e) => return Err(e),
-                }
-            }
+            // sending needs more than reading: said quietly, never asked for (`heatsync-tui login twitch` is the key)
             return Err(off());
         }
         let bearer = format!("Bearer {token}");
