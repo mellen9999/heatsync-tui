@@ -252,17 +252,10 @@ pub(crate) fn height(app: &App, width: u16, screen_h: u16) -> u16 {
     rows.min((screen_h / 3).max(1))
 }
 
-/// the text box: the rows of `area` that hold the cursor, on its bottom edge (a box as tall as an emote
-/// writes where the picture box writes).
+/// the text box, `area.height` rows of it: the rows that hold the cursor.
 pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let mode = emote_mode(app);
     let p = plan(app, area.width);
-    let used = (p.rows.len().max(1).min(usize::from(area.height))) as u16;
-    let area = Rect {
-        y: area.y + area.height - used,
-        height: used,
-        ..area
-    };
     let normal = app.line.mode() == edit::Mode::Normal;
     let bar = !normal && crate::cursorbar::active(mode);
     let n = p.chars.len();

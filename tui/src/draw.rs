@@ -101,26 +101,20 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     // inside tmux one cap counts every picture on screen: what is being typed takes its pictures
     // first (the preview, then the `:` list), the chat the rest
     let mut budget = budget(mode);
-    // wysiwyg box: while composing, an emote of the draft is its picture where its word stands. where
-    // pictures draw, the box is never shorter than one, so nothing moves when the first emote lands.
+    // wysiwyg box: while composing, an emote of the draft is its picture where its word stands, and the
+    // box grows to hold it. one row (and zero cost) when the draft holds none: the box always sits on
+    // the window's last rows, in every mode, with nothing empty under it.
     let pics = crate::boxpics::pictures(app, mode, &mut budget);
-    let floor = if app.mode == InputMode::Insert
-        && !app.channels.is_empty()
-        && mode.square_cells().is_some()
-    {
-        EMOTE_H.min((f.area().height / 3).max(1))
-    } else {
-        1
-    };
     let box_h = if pics.is_empty() {
-        crate::composer::height(app, f.area().width, f.area().height).max(floor)
+        crate::composer::height(app, f.area().width, f.area().height)
     } else {
         EMOTE_H
     };
-    // a sixel picture in the box would end on the screen's last row, and the terminal scrolls the whole
-    // screen to put its cursor under the picture: one blank row is kept under the box while it holds one
+    // the one exception: a sixel picture in the box would end on the screen's last row, and the terminal
+    // scrolls the whole screen to put its cursor under the picture, so one blank row is kept under the
+    // box while it holds a picture (never otherwise)
     let spare = u16::from(
-        (!pics.is_empty() || floor == EMOTE_H)
+        !pics.is_empty()
             && matches!(mode, EmoteMode::Term(s) if s.leaves_cursor_below())
             && f.area().height > box_h + 2,
     );

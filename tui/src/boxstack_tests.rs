@@ -125,12 +125,11 @@ fn the_stack_is_one_picture_and_leaves_the_last_row_to_text() {
 }
 
 #[test]
-fn a_box_without_a_picture_writes_where_the_picture_box_writes() {
+fn a_box_without_a_picture_is_one_row_on_the_last_row() {
     let store = ready(EmoteStore::test_store(8, 16).test_flattening());
     let (rows, pics) = frame(&app("Kappa", store));
     assert!(pics.is_empty());
-    assert!(rows[usize::from(H - 2)].contains("Kappa"), "{rows:#?}");
-    assert!(rows[usize::from(H - 1)].trim().is_empty(), "{rows:#?}");
+    assert!(rows[usize::from(H - 1)].contains("Kappa"), "{rows:#?}");
 }
 
 #[test]
@@ -147,37 +146,84 @@ fn tiers_that_draw_in_cells_keep_the_box_on_the_last_row() {
     );
 }
 
+/// the text rows of one frame at `w` x `h` (no pictures written).
+fn grid(a: &App, w: u16, h: u16) -> Vec<String> {
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+    t.draw(|f| crate::draw::ui(f, a)).unwrap();
+    (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| t.backend().buffer()[(x, y)].symbol().to_string())
+                .collect()
+        })
+        .collect()
+}
+
 #[test]
-fn the_box_is_as_tall_as_an_emote_before_one_is_typed_so_nothing_moves() {
-    let row_of = |rows: &[String]| {
-        rows.iter()
-            .position(|r| r.contains("zq"))
-            .expect("the draft") as u16
+fn the_box_sits_on_the_last_row_in_every_mode_and_draft() {
+    // halfblocks draw pictures in cells and never move the cursor; sixel is checked below
+    let cells = || {
+        let mut s = EmoteStore::test_store(8, 16);
+        s.test_ready(STACK, 4, &[60]);
+        s.begin_frame();
+        s
     };
-    let (plain, none) = frame(&app(
-        "zq ",
-        ready(EmoteStore::test_store(8, 16).test_flattening()),
-    ));
-    assert!(none.is_empty(), "no picture in a draft of words");
-    let (held, pics) = frame(&app(
-        "zq Kappa fog0 ",
-        ready(EmoteStore::test_store(8, 16).test_flattening()),
-    ));
-    let &(top, tall, _) = pics.first().expect("the stack is drawn");
-    assert_eq!(
-        tall,
-        crate::emote::render::EMOTE_H,
-        "the chat's emote height"
-    );
-    assert_eq!(
-        row_of(&plain),
-        row_of(&held),
-        "the words stay where they were"
-    );
-    assert_eq!(
-        top + tall - 1,
-        row_of(&held),
-        "whole, ending on the words' row"
-    );
-    assert!(top + tall < H, "never on the screen's last row");
+    let cases: [(&str, bool, &str, &str); 5] = [
+        ("normal mode", false, "", ""),
+        ("insert, empty draft", true, "", ""),
+        ("insert, text", true, "hello there", "hello there"),
+        ("insert, an emote", true, "Kappa", ""),
+        (
+            "insert, a two-line draft",
+            true,
+            "aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk",
+            "kkkk",
+        ),
+    ];
+    for (w, h) in [(40u16, 8u16), (80, 24), (120, 60)] {
+        for (name, insert, draft, want) in cases {
+            let mut a = app(draft, cells());
+            if !insert {
+                a.mode = InputMode::Normal;
+            }
+            let rows = grid(&a, w, h);
+            let last = &rows[usize::from(h - 1)];
+            assert!(
+                !last.trim().is_empty(),
+                "{name} at {w}x{h}: the box is not on the last row, the window ends in a gap: {rows:#?}"
+            );
+            if !want.is_empty() {
+                assert!(
+                    last.contains(want),
+                    "{name} at {w}x{h}: the draft's last row is the window's last row: {rows:#?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn pressing_i_and_typing_never_moves_the_bar_or_leaves_a_gap_under_it() {
+    // sixel and tmux leave a blank row only while a picture is in the box, never for a plain draft
+    for store in [
+        EmoteStore::test_store(8, 16).test_flattening(),
+        EmoteStore::test_store(8, 16).test_in_tmux(),
+    ] {
+        let store = ready(store);
+        let mut a = app("", store);
+        a.mode = InputMode::Normal;
+        let (before, _) = frame(&a);
+        a.mode = InputMode::Insert;
+        let (empty, _) = frame(&a);
+        for c in "hi".chars() {
+            a.line.key(KeyEvent::bare(KeyCode::Char(c)));
+        }
+        let (typed, pics) = frame(&a);
+        assert!(pics.is_empty());
+        let last = usize::from(H - 1);
+        for (name, rows) in [("normal", &before), ("empty", &empty), ("typed", &typed)] {
+            assert!(!rows[last].trim().is_empty(), "{name}: {rows:#?}");
+        }
+        assert!(typed[last].contains("hi"), "{typed:#?}");
+    }
 }
