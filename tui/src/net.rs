@@ -494,6 +494,20 @@ enum SessionEnd {
     LoginEnded(Ended),
 }
 
+/// a chat line the socket could not write: it never left, so it is said plainly (the stand-in row says "not sent"
+/// and the words come back to the box) and the session ends to dial again. never kept to go out later.
+fn send_lost(tx: &Sender<ChatEvent>, platform: Platform, channel: &str) -> SessionEnd {
+    let sent = tx.send(ChatEvent::SendResult {
+        ok: false,
+        error: Some(heatsync_core::i18n::tr("hsauth.err_offline").to_string()),
+        room: Some((platform, channel.to_string())),
+    });
+    if sent.is_err() {
+        return SessionEnd::ReceiverGone;
+    }
+    SessionEnd::Dropped
+}
+
 fn session(
     subs: &mut Vec<Sub>,
     token: &Option<String>,
@@ -692,7 +706,7 @@ fn session(
                         ))
                         .is_err()
                     {
-                        return SessionEnd::Dropped;
+                        return send_lost(tx, Platform::Kick, &channel);
                     }
                     continue;
                 }
@@ -726,7 +740,7 @@ fn session(
                         ))
                         .is_err()
                     {
-                        return SessionEnd::Dropped;
+                        return send_lost(tx, Platform::Youtube, &channel);
                     }
                     continue;
                 }
@@ -853,6 +867,33 @@ mod tests {
             let _ = end_tx.send(e);
         });
         (end, events, out_tx)
+    }
+
+    // restart, reconnect, sleep, lost network: a line the socket could not write is told as not sent, naming its
+    // room, so the row says so and the words come back to the box, and the session ends to dial again
+    #[test]
+    fn a_chat_line_the_socket_could_not_write_is_told_as_not_sent() {
+        let (tx, events) = mpsc::channel();
+        assert!(matches!(
+            send_lost(&tx, Platform::Kick, "ex_p5"),
+            SessionEnd::Dropped
+        ));
+        match events.try_recv() {
+            Ok(ChatEvent::SendResult { ok, error, room }) => {
+                assert!(!ok);
+                assert_eq!(
+                    error.as_deref(),
+                    Some(heatsync_core::i18n::tr("hsauth.err_offline"))
+                );
+                assert_eq!(room, Some((Platform::Kick, "ex_p5".to_string())));
+            }
+            _ => panic!("a line lost on the socket must be told"),
+        }
+        drop(events);
+        assert!(matches!(
+            send_lost(&tx, Platform::Youtube, "@h"),
+            SessionEnd::ReceiverGone
+        ));
     }
 
     // a socket that drops comes back, joins its rooms and asks each twitch room for what it said
