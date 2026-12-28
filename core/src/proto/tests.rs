@@ -1073,7 +1073,10 @@ fn youtube_batch_parses_chat_superchat_and_membership() {
             assert_eq!(lines[0].platform, Platform::Youtube);
             assert_eq!(lines[0].channel, "vid123abc");
             assert_eq!(lines[0].user, "alice");
-            assert_eq!(lines[0].color.as_deref(), Some("#ff0000"));
+            assert_eq!(
+                lines[0].color, None,
+                "the site gives a youtube name no colour of its own"
+            );
             assert!(lines[0].note.is_none());
             let sc = lines[1].note.as_ref().expect("superchat note");
             assert_eq!(sc.kind, NoteKind::Cheer);
@@ -3581,4 +3584,19 @@ fn a_youtube_send_answer_names_its_send_and_a_login_need_says_what_to_do() {
             req: None,
         }
     );
+}
+
+#[test]
+fn a_youtube_name_never_wears_the_frames_colour() {
+    // the site draws youtube rows with no colour of their own (a super chat's `color` is its card's), so the
+    // name takes its steady hue; the frame's value must not reach the line
+    let raw = r##"{"type":"youtube:chat","videoId":"vid1","channelId":"@me","messages":[
+        {"id":"a","user":"zed","text":"hi","type":"superchat","amount":"$5.00","color":"#1E90FF"}]}"##;
+    match parse(raw) {
+        Event::Batch(es) => match &es[0] {
+            Event::Chat(l) => assert_eq!(l.color, None),
+            e => panic!("{e:?}"),
+        },
+        e => panic!("{e:?}"),
+    }
 }
