@@ -364,10 +364,10 @@ fn follows_kept_here_with_no_login_say_went_live_for_twitch_and_kick_but_never_s
     a.special.local_follows.add("u-5", "ghost");
     let mut t = start(&mut a, Instant::now());
     assert!(words(&a).is_empty());
-    assert_eq!(
-        asked.lock().unwrap()[0],
-        (vec!["amy_7".to_string()], vec!["kim".to_string()])
-    );
+    // the follows are asked about (with the open tabs, which this app has too), the account's own id is not
+    let first = asked.lock().unwrap()[0].clone();
+    assert!(first.0.contains(&"amy_7".to_string()) && first.1.contains(&"kim".to_string()));
+    assert!(!first.0.iter().chain(&first.1).any(|n| n == "ghost"));
     t += every(&a);
     poll(&mut a, t);
     assert_eq!(words(&a), ["kim went live", "amy_7 went live"]);

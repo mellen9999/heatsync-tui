@@ -788,17 +788,28 @@ mod tests {
         crate::feed::route(&mut off, chat_line(GDQ_FIRST_GAME), 1_000);
         crate::feed::release_held(&mut off, 3_100);
         assert!(off.channels.iter().all(|c| c.messages.is_empty()));
-        // a tab for the channel opened while it waited: its room speaks for it
+        // a tab for the channel opened while it waited, with a heatsync login: its room speaks for it
+        let open_tab = |app: &mut crate::app::App| {
+            crate::feed::route(app, chat_line(GDQ_FIRST_GAME), 1_000);
+            app.channels
+                .push(heatsync_core::Channel::new("gdq_7", Platform::Twitch, 50));
+            app.emotes
+                .push(heatsync_core::emote::EmoteSet::new().into());
+            crate::feed::release_held(app, 3_100);
+        };
         let mut tabbed = crate::special::tests::app();
-        crate::feed::route(&mut tabbed, chat_line(GDQ_FIRST_GAME), 1_000);
-        tabbed
-            .channels
-            .push(heatsync_core::Channel::new("gdq_7", Platform::Twitch, 50));
-        tabbed
-            .emotes
-            .push(heatsync_core::emote::EmoteSet::new().into());
-        crate::feed::release_held(&mut tabbed, 3_100);
+        tabbed.hs = Some(crate::hsauth::testkit::client(
+            &crate::hsauth::testkit::Fake::new(vec![]),
+        ));
+        open_tab(&mut tabbed);
         assert!(tabbed.channels.iter().all(|c| c.messages.is_empty()));
+        // with no login nothing speaks for a tab's channel: the poll's row lands, tab or not
+        let mut bare = crate::special::tests::app();
+        open_tab(&mut bare);
+        assert!(bare
+            .channels
+            .iter()
+            .any(|c| words(c) == ["gdq_7 switched to Super Metroid"]));
     }
 
     const SPIKE_NEAR: &str =
