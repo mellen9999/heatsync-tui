@@ -37,7 +37,7 @@ fn file_in(dir: &std::path::Path) -> String {
 
 /// the row the cursor is on.
 fn on(a: &App) -> &'static str {
-    visible(&a.settings.filter)[a.settings.cursor].key
+    picked(&a.settings).map_or("reset", |r| r.key)
 }
 
 /// go to the row named `key`: filter to it, then clear the filter and walk there, so the cursor is on it
@@ -45,7 +45,8 @@ fn on(a: &App) -> &'static str {
 fn go_to(a: &mut App, key: &str) {
     press(a, KeyCode::Char('g'));
     let at = rows::ROWS.iter().position(|r| r.key == key).unwrap();
-    for _ in 0..at {
+    // one more: the reset item sits above the first row
+    for _ in 0..=at {
         press(a, KeyCode::Char('j'));
     }
     assert_eq!(on(a), key);
@@ -63,6 +64,25 @@ fn screen(a: &App, w: u16, h: u16) -> Vec<String> {
 /// the rows that flip a process-wide switch (the palette, the emote tier, the language): a test must not
 /// flip them under the tests running beside it.
 const GLOBAL: [&str; 4] = ["readable", "console_palette", "emotes", "lang"];
+
+#[test]
+fn reset_is_the_first_item_and_still_asks_first() {
+    let mut a = app();
+    press(&mut a, KeyCode::Char('s'));
+    assert_eq!(on(&a), "reset");
+    let lines = screen(&a, 100, 30);
+    assert!(lines[1].trim_start().starts_with("reset"), "{lines:?}");
+    press(&mut a, KeyCode::Char('j'));
+    assert_eq!(on(&a), rows::ROWS[0].key);
+    press(&mut a, KeyCode::Char('k'));
+    assert_eq!(on(&a), "reset");
+    for k in [KeyCode::Enter, KeyCode::Char(' ')] {
+        press(&mut a, k);
+        assert_eq!(a.status.as_deref(), Some(tr("settings.reset_ask")));
+        press(&mut a, KeyCode::Char('n'));
+        assert_eq!(a.status.as_deref(), Some(tr("settings.reset_no")));
+    }
+}
 
 #[test]
 fn s_opens_the_screen_and_esc_or_q_close_it() {
@@ -96,21 +116,21 @@ fn nothing_else_claims_s_in_normal_mode_and_letters_stay_in_their_own_modes() {
 fn j_k_g_and_the_arrows_move_and_stop_at_the_ends() {
     let mut a = app();
     press(&mut a, KeyCode::Char('s'));
-    assert_eq!(on(&a), rows::ROWS[0].key);
-    type_keys(&mut a, "jj");
+    assert_eq!(on(&a), "reset");
+    type_keys(&mut a, "jjj");
     assert_eq!(on(&a), rows::ROWS[2].key);
     press(&mut a, KeyCode::Char('k'));
     press(&mut a, KeyCode::Up);
     assert_eq!(on(&a), rows::ROWS[0].key);
-    press(&mut a, KeyCode::Char('k'));
-    assert_eq!(on(&a), rows::ROWS[0].key, "no wrap above the top");
+    type_keys(&mut a, "kk");
+    assert_eq!(on(&a), "reset", "no wrap above the top");
     press(&mut a, KeyCode::Char('G'));
     let last = rows::ROWS.last().unwrap().key;
     assert_eq!(on(&a), last);
     press(&mut a, KeyCode::Down);
     assert_eq!(on(&a), last, "no wrap below the end");
     press(&mut a, KeyCode::Char('g'));
-    assert_eq!(on(&a), rows::ROWS[0].key);
+    assert_eq!(on(&a), "reset");
     press(&mut a, KeyCode::End);
     assert_eq!(on(&a), last);
     press(&mut a, KeyCode::Home);

@@ -49,6 +49,19 @@ fn visible(filter: &str) -> Vec<&'static Row> {
         .collect()
 }
 
+/// the reset item's own row, above the first section: 1 while the filter leaves it on screen, else 0. the
+/// cursor counts it, so the rows' own places start after it.
+fn reset_rows(filter: &str) -> usize {
+    let q = filter.trim().to_lowercase();
+    usize::from("reset".contains(&q) || tr("draw.h_reset").to_lowercase().contains(&q))
+}
+
+/// the settings row under the cursor. none on the reset item.
+fn picked(st: &State) -> Option<&'static Row> {
+    let at = st.cursor.checked_sub(reset_rows(&st.filter))?;
+    visible(&st.filter).get(at).copied()
+}
+
 /// `s`: open the screen at the top. the file is read again for values it holds that cannot be read.
 pub(crate) fn open(app: &mut App) {
     app.settings = State {
@@ -93,7 +106,8 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
     if ctrl || alt {
         return;
     }
-    let last = visible(&app.settings.filter).len().saturating_sub(1);
+    let top = reset_rows(&app.settings.filter);
+    let last = (visible(&app.settings.filter).len() + top).saturating_sub(1);
     let st = &mut app.settings;
     match k.code {
         KeyCode::Esc if !st.filter.is_empty() => {
@@ -106,6 +120,7 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
         KeyCode::Char('g') | KeyCode::Home => st.cursor = 0,
         KeyCode::Char('G') | KeyCode::End => st.cursor = last,
         KeyCode::Char('/') => st.typing = true,
+        KeyCode::Enter | KeyCode::Char(' ') if st.cursor < top => reset::ask(app),
         KeyCode::Enter | KeyCode::Char(' ') => change(app, 1, true),
         KeyCode::Char('l') | KeyCode::Right => change(app, 1, false),
         KeyCode::Char('h') | KeyCode::Left => change(app, -1, false),
@@ -117,10 +132,7 @@ pub(crate) fn key(app: &mut App, k: KeyEvent) {
 
 /// move the row under the cursor one word (`wrap`: past the end is the start), say so, save.
 fn change(app: &mut App, dir: isize, wrap: bool) {
-    let Some(row) = visible(&app.settings.filter)
-        .get(app.settings.cursor)
-        .copied()
-    else {
+    let Some(row) = picked(&app.settings) else {
         return;
     };
     let cur = rows::current(app, row.key);

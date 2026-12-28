@@ -70,8 +70,15 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
     let mut out = vec![Line::from(head)];
 
     let vis = super::visible(&st.filter);
-    let cursor = st.cursor.min(vis.len().saturating_sub(1));
-    let name_w = rows::ROWS.iter().map(|r| r.key.width()).max().unwrap_or(0);
+    let reset = super::reset_rows(&st.filter);
+    let cursor = st.cursor.min((vis.len() + reset).saturating_sub(1));
+    let reset_name = tr("draw.h_reset");
+    let name_w = rows::ROWS
+        .iter()
+        .map(|r| r.key.width())
+        .chain([reset_name.width()])
+        .max()
+        .unwrap_or(0);
     // wide enough for the longest word any row holds (`12h+seconds`), so the descriptions line up
     let value_w = rows::ROWS
         .iter()
@@ -91,7 +98,16 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
     let mut cursor_at = 0;
     let mut cursor_head = false;
     let mut section = usize::MAX;
-    for (i, r) in vis.iter().enumerate() {
+    // reset first, above every section: enter (or `R`) asks before it changes anything
+    if reset == 1 {
+        let line = format!(" {} R", pad(reset_name, name_w));
+        body.push(Line::from(if cursor == 0 {
+            Span::styled(pad(&line, w), palette::SEL)
+        } else {
+            Span::styled(line, palette::TEXT)
+        }));
+    }
+    for (i, r) in (reset..).zip(vis.iter()) {
         let first = r.section != section;
         if first {
             section = r.section;
@@ -131,7 +147,7 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
             ]));
         }
     }
-    if vis.is_empty() {
+    if vis.is_empty() && reset == 0 {
         body.push(Line::from(Span::styled(
             format!(" {}", tr("inventory.list_no_match")),
             palette::DIM,
@@ -155,7 +171,8 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
         while out.len() < h - fine {
             out.push(Line::raw(""));
         }
-        let text = vis.get(cursor).map(|r| notes(app, r)).unwrap_or_default();
+        let row = cursor.checked_sub(reset).and_then(|i| vis.get(i));
+        let text = row.map(|r| notes(app, r)).unwrap_or_default();
         let mut shown = crate::keyhelp::wrap(&text, w.saturating_sub(2).max(8));
         shown.truncate(fine);
         for piece in shown {
