@@ -1,4 +1,4 @@
-//! the went-live / switched / went-offline rows: `c_7 ◆ went live — Doom`.
+//! the went-live / switched / went-offline rows: `c_7 ● went live — Doom · the title`.
 //! this file decides who a row names (colour + paint, resolved at draw time so
 //! a better source restyles it the moment it lands), how it reads, and the
 //! history rows that join the room tabs (the server's last 15 min, and the
@@ -90,14 +90,13 @@ pub(crate) fn is_row(m: &Message) -> bool {
         )
 }
 
-/// the row's words: the verb (with ◆ and the dash), its colour, and the game.
-pub(crate) fn parts(n: &Note) -> (String, Style, &str) {
+/// the row's words after the name, and the colour they wear: a go-live is `● went live — Doom` in green, a
+/// game switch `→ switched to Doom` in cyan (the look these rows had in the mentions tab), anything else the
+/// plain `◆ went offline`. the stream's title follows a go-live as chat text (layout.rs).
+pub(crate) fn parts(n: &Note) -> (String, Style) {
     let s = Style::new();
     match n.kind {
-        NoteKind::Live => match n.what.split_once(" — ") {
-            Some((v, game)) => (format!("◆ {v} —"), s.fg(Color::Yellow), game),
-            None => (format!("◆ {}", n.what), s.fg(Color::Yellow), ""),
-        },
+        NoteKind::Live => (format!("● {}", n.what), s.fg(Color::Green)),
         NoteKind::Category => {
             // the server's own text is english; strip it, or the translated verb.
             let verb = tr("streamrow.switched_to");
@@ -106,9 +105,12 @@ pub(crate) fn parts(n: &Note) -> (String, Style, &str) {
                 .strip_prefix("switched to ")
                 .or_else(|| n.what.strip_prefix(verb).map(str::trim_start))
                 .unwrap_or("");
-            (format!("◆ {verb}"), s.fg(Color::Yellow), game)
+            (
+                format!("→ {verb} {game}").trim_end().to_string(),
+                s.fg(Color::Cyan),
+            )
         }
-        _ => (format!("◆ {}", n.what), s.fg(Color::White), ""),
+        _ => (format!("◆ {}", n.what), s.fg(Color::White)),
     }
 }
 
@@ -447,13 +449,6 @@ mod tests {
         app.events.set(Switch::Offline, true);
         replay(&mut app, &h, NOW);
         assert_eq!(app.channels[0].messages.len(), 1, "on");
-        // the mentions tab's own replay obeys the same switches
-        let mut app = crate::special::tests::app();
-        crate::special::follow_history(&mut app, h.clone());
-        assert!(app.special.follow.timeline(std::iter::empty()).is_empty());
-        app.events.set(Switch::Offline, true);
-        crate::special::follow_history(&mut app, h);
-        assert_eq!(app.special.follow.timeline(std::iter::empty()).len(), 1);
     }
 
     #[test]
@@ -484,37 +479,33 @@ mod tests {
     }
 
     #[test]
-    fn the_verb_wears_its_colour_and_the_game_is_white() {
-        for (raw, verb, hue, game) in [
+    fn a_go_live_is_green_a_switch_cyan_and_an_offline_white() {
+        for (raw, words, hue) in [
             (
                 r#"{"type":"stream:online","platform":"twitch","channel":"C","game":"Doom"}"#,
-                "◆ went live —",
-                Color::Yellow,
-                "Doom",
+                "● went live — Doom",
+                Color::Green,
             ),
             (
                 r#"{"type":"stream:online","platform":"twitch","channel":"c"}"#,
-                "◆ went live",
-                Color::Yellow,
-                "",
+                "● went live",
+                Color::Green,
             ),
             (
                 r#"{"type":"stream:update","platform":"twitch","channel":"c","game":"B","prevGame":"A"}"#,
-                "◆ switched to",
-                Color::Yellow,
-                "B",
+                "→ switched to B",
+                Color::Cyan,
             ),
             (
                 r#"{"type":"stream:offline","platform":"twitch","channel":"c"}"#,
                 "◆ went offline",
                 Color::White,
-                "",
             ),
         ] {
             let m = row_of(raw);
             assert!(is_row(&m));
-            let (v, s, g) = parts(m.note.as_ref().unwrap());
-            assert_eq!((v.as_str(), s.fg, g), (verb, Some(hue), game), "{raw}");
+            let (w, s) = parts(m.note.as_ref().unwrap());
+            assert_eq!((w.as_str(), s.fg), (words, Some(hue)), "{raw}");
         }
     }
 
@@ -718,7 +709,10 @@ mod tests {
             assert_eq!((m.user.as_str(), m.uid.as_deref()), ("c_7", Some("55")));
             assert_eq!((ch.unread(), ch.heat), (Unread::None, 0.0));
         }
-        assert_eq!(app.channels[0].messages.len(), 1, "mentions row kept");
+        assert!(
+            app.channels[0].messages.is_empty(),
+            "never in the mentions tab"
+        );
         // a channel with a tab: its follow twin is dropped, the room's own event lands
         let own = chat_line(
             r#"{"type":"stream:offline","platform":"twitch","channel":"x_7","userId":"9"}"#,

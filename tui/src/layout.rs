@@ -942,12 +942,6 @@ fn origin_tag(look: &Look, m: &Message) -> Option<(String, Style)> {
     ))
 }
 
-/// whether rows of this tab reserve the edge's own cell before the `[T]`/`[K]`/`[Y]` mark: only where the
-/// platform marks show and the edge can (the first-line switch on, not the console).
-fn edge_gutter(look: &Look, mode: EmoteMode) -> bool {
-    look.tag_platform && look.marks.platform && look.marks.first && !crate::zebra::console(mode)
-}
-
 /// whether this row wears the `[T]`/`[K]`/`[Y]` mark of the platform it happened on: only in a
 /// merged tab, and never for a line this app says about itself (a confirmation, a refusal) —
 /// that did not happen on a platform. the one place that decides.
@@ -1049,10 +1043,6 @@ pub(crate) fn layout_message(
     } else if striped {
         crate::zebra::apply(&mut rows, crate::zebra::style(mode), m.reply_to.is_some());
     }
-    // a chatter's first line since you opened the app: a yellow cell at the left edge of each of its rows
-    if m.extra.session_first && look.marks.first && !pinged && !crate::zebra::console(mode) {
-        crate::rowedge::mark(&mut rows, usize::from(m.reply_to.is_some()));
-    }
     rows
 }
 
@@ -1079,12 +1069,6 @@ fn layout_rows(
     } else {
         Default::default()
     };
-    // a merged tab keeps one blank cell before every row, where a first line's yellow edge sits (the
-    // desktop app's gutter): the `[T]` after it is never covered, and every row stays aligned
-    let gutter = edge_gutter(look, mode);
-    if gutter {
-        b.prefix(Span::raw(" "), 1);
-    }
     for t in &m.tags {
         let (text, style) = tag_look(t, m);
         // a whisper or dm copy in a chat says it with an arrow after the name, not a tag before it
@@ -1096,7 +1080,7 @@ fn layout_rows(
         b.prefix(Span::raw(" "), 1);
     }
     // dim `HH:MM` (or `2:05pm`) first when timestamps are on.
-    let mut hang = u16::from(gutter);
+    let mut hang = 0;
     if look.stamps && m.extra.ts > 0 {
         let (h, mi) = crate::clock::hhmm(m.extra.ts);
         let text = if look.seconds {
@@ -1120,23 +1104,34 @@ fn layout_rows(
         let w = UnicodeWidthStr::width(text.as_str()) as u16;
         b.prefix(Span::styled(text, palette::TEXT), w);
     }
-    if hang > u16::from(gutter) {
+    if hang > 0 {
         b.indent = hang.min(b.maxw - 1);
-    } else if gutter {
-        // nothing but the edge's cell before the words: wrapped rows keep their usual hang, one cell on
-        b.indent = (b.indent + 1).min(b.maxw - 1);
     }
-    // went live / switched / went offline: `name ◆ verb game` — the name like
-    // chat's (bold, colour, paint), the verb in the event's hue, the game white.
+    // went live / switched / went offline: `name ● went live — game · title` — the name like chat's (bold,
+    // colour, paint), the words in the event's hue (green go-live, cyan switch, white offline), the dim `·`
+    // and the stream's title after a go-live as plain text
     if let Some(n) = m.note.as_ref().filter(|_| crate::streamrow::is_row(m)) {
-        let (verb, hue, game) = crate::streamrow::parts(n);
+        let (words, hue) = crate::streamrow::parts(n);
         name(&mut b, &m.user, user_color, paint);
         b.prefix(Span::raw(" "), 1);
-        for w in verb.split(' ') {
+        for w in words.split(' ').filter(|w| !w.is_empty()) {
             b.word(w, hue);
         }
-        for w in game.split(' ').filter(|w| !w.is_empty()) {
-            b.word(w, palette::TEXT);
+        if !m.text.is_empty() {
+            b.word("·", palette::DIM);
+            layout_text_in(
+                &mut b,
+                &m.text,
+                set,
+                m.refs(),
+                mode,
+                TextLook {
+                    hue: palette::TEXT,
+                    big: false,
+                    tags: look.tagged.map(|t| (m.platform, t)),
+                    marks: &[],
+                },
+            );
         }
         return (b.finish(), false);
     }
@@ -1229,9 +1224,7 @@ fn layout_rows(
         None => {}
     }
     // a line that pings you keeps a plain white ": " like the desktop app: its red fill says it is for you
-    // (a blue `▌` there read as a purple rectangle where the colon goes). a chatter's first line here
-    // this session is marked at the row's left edge instead (`rowedge`, after the layout), never after
-    // the name: a bar there read as a stray `|` after nearly every name.
+    // (a blue `▌` there read as a purple rectangle where the colon goes).
     b.prefix(Span::styled(": ", palette::TEXT), 2);
     // /me: the user's color, italic. a highlighted line is marked by its teal fill alone (fill.rs):
     // reversed on top of the fill it read teal on a white band, not white on teal like every other fill.
@@ -2087,29 +2080,6 @@ mod wrap_tests {
     }
 
     #[test]
-    fn a_session_first_line_wears_a_yellow_left_edge_and_the_switch_takes_it_away() {
-        let set = EmoteSet::default();
-        let mut m = msg("hello");
-        m.extra.session_first = true;
-        let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
-        assert_eq!(flat(&rows), ["u: hello"]);
-        assert_eq!(rows[0].line.spans[0].style, crate::rowedge::EDGE);
-        let colon = rows[0].line.spans.iter().find(|s| s.content == ": ");
-        assert_eq!(colon.map(|s| s.style), Some(palette::DIM));
-        let off = Look {
-            marks: Marks {
-                first: false,
-                ..Marks::default()
-            },
-            ..Look::default()
-        };
-        assert_eq!(
-            flat(&layout_message(&m, &set, EmoteMode::Text, 60, &off)),
-            ["u: hello"]
-        );
-    }
-
-    #[test]
     fn stamps_prefix_only_when_on_and_known() {
         let set = EmoteSet::default();
         let mut m = msg("hi");
@@ -2286,10 +2256,12 @@ mod wrap_tests {
                 });
                 m.extra.local = true;
                 let rows = layout_message(&m, &set, EmoteMode::Text, 24, &merged);
-                // the merged tab's one blank edge cell before every row, one column narrower to wrap in
-                let plain = layout_message(&m, &set, EmoteMode::Text, 23, &Look::default());
-                let spaced: Vec<String> = flat(&plain).iter().map(|r| format!(" {r}")).collect();
-                assert_eq!(flat(&rows), spaced, "{platform:?}: same as an unmerged tab");
+                let plain = layout_message(&m, &set, EmoteMode::Text, 24, &Look::default());
+                assert_eq!(
+                    flat(&rows),
+                    flat(&plain),
+                    "{platform:?}: same as an unmerged tab"
+                );
                 assert!(
                     !flat(&rows)
                         .iter()
@@ -2332,7 +2304,7 @@ mod wrap_tests {
             assert_eq!(rows.len(), 1, "{what}: {rows:?}");
             assert!(rows[0].contains(what), "{what}: {rows:?}");
             let tagged = flat(&layout_message(&m, &set, EmoteMode::Text, 60, &merged));
-            assert!(tagged[0].starts_with(" [T] "), "{what}: {tagged:?}");
+            assert!(tagged[0].starts_with("[T] "), "{what}: {tagged:?}");
             // narrow: it wraps, and every word is still there
             let narrow = flat(&layout_message(
                 &m,
@@ -2359,8 +2331,7 @@ mod wrap_tests {
         let mut chat = msg("hello");
         chat.platform = Platform::Kick;
         assert!(
-            flat(&layout_message(&chat, &set, EmoteMode::Text, 40, &merged))[0]
-                .starts_with(" [K] ")
+            flat(&layout_message(&chat, &set, EmoteMode::Text, 40, &merged))[0].starts_with("[K] ")
         );
         // a platform's own notice (an announcement, a sub) is the platform talking
         let mut event = msg("");
@@ -2371,7 +2342,7 @@ mod wrap_tests {
         });
         assert!(
             flat(&layout_message(&event, &set, EmoteMode::Text, 40, &merged))[0]
-                .starts_with(" [T] ")
+                .starts_with("[T] ")
         );
     }
 
@@ -2391,9 +2362,8 @@ mod wrap_tests {
             },
         );
         let f = flat(&rows);
-        // one blank edge cell, then the mark: wrapped rows hang under the text after both
-        assert!(f[0].starts_with(" [K] u"));
-        assert!(f[1].starts_with("     ") && !f[1].starts_with("      "));
+        assert!(f[0].starts_with("[K] u"));
+        assert!(f[1].starts_with("    ") && !f[1].starts_with("     "));
         let one = layout_message(&m, &set, EmoteMode::Text, 20, &Look::default());
         assert!(flat(&one)[0].starts_with("u"));
     }
@@ -2414,24 +2384,24 @@ mod wrap_tests {
         m.platform = Platform::Twitch;
         m.extra.channel = "poke".into();
         let f = flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look));
-        assert!(f[0].starts_with(" [T2] u"), "{}", f[0]);
+        assert!(f[0].starts_with("[T2] u"), "{}", f[0]);
         assert!(
-            f[1].starts_with("      ") && !f[1].starts_with("       "),
+            f[1].starts_with("     ") && !f[1].starts_with("      "),
             "wrapped rows hang under the longer mark: {:?}",
             f[1]
         );
         m.extra.channel = "x_7".into();
         assert!(
-            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with(" [T1] u")
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[T1] u")
         );
         // a line that names no room is the platform's first channel
         m.extra.channel.clear();
         assert!(
-            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with(" [T1] u")
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[T1] u")
         );
         m.platform = Platform::Kick;
         assert!(
-            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with(" [K] u")
+            flat(&layout_message(&m, &set, EmoteMode::Text, 20, &look))[0].starts_with("[K] u")
         );
     }
 
@@ -2769,43 +2739,44 @@ mod wrap_tests {
     }
 
     #[test]
-    fn stream_rows_read_name_verb_game_in_their_hues() {
+    fn stream_rows_read_name_words_and_title_in_their_hues() {
         use heatsync_core::{Note, NoteKind};
         let set = EmoteSet::new();
-        for (kind, what, text, verb, hue) in [
+        // a go-live is green with the game and then the title, a switch cyan, an offline white
+        for (kind, what, title, text, hue) in [
             (
                 NoteKind::Live,
                 "went live — Doom",
-                "c_7 ◆ went live — Doom",
-                "◆",
-                Color::Yellow,
+                "rip and tear",
+                "c_7 ● went live — Doom · rip and tear",
+                Color::Green,
             ),
             (
                 NoteKind::Live,
                 "went live",
-                "c_7 ◆ went live",
-                "◆",
-                Color::Yellow,
+                "",
+                "c_7 ● went live",
+                Color::Green,
             ),
             (
                 NoteKind::Category,
                 "switched to Doom",
-                "c_7 ◆ switched to Doom",
-                "◆",
-                Color::Yellow,
+                "",
+                "c_7 → switched to Doom",
+                Color::Cyan,
             ),
             (
                 NoteKind::Offline,
                 "went offline",
+                "",
                 "c_7 ◆ went offline",
-                "◆",
                 Color::White,
             ),
         ] {
             let mut m = msg("");
             m.user = "c_7".into();
             m.color = Some("#00ff00".into());
-            m.text = "a title that stays off the row".into();
+            m.text = title.into();
             m.note = Some(Note {
                 kind,
                 what: what.into(),
@@ -2815,7 +2786,7 @@ mod wrap_tests {
                 ..Look::default()
             };
             let rows = layout_message(&m, &set, EmoteMode::Text, 80, &look);
-            assert_eq!(flat(&rows), vec![format!(" [T] {text}")]);
+            assert_eq!(flat(&rows), vec![format!("[T] {text}")]);
             let spans = &rows[0].line.spans;
             let fg = |t: &str| {
                 spans
@@ -2827,29 +2798,19 @@ mod wrap_tests {
             // the exact rgb on truecolor, its nearest 256 index elsewhere (CI has no COLORTERM)
             assert_eq!(name.fg, parse_hex("#00ff00"));
             assert!(name.add_modifier.contains(Modifier::BOLD));
-            let v = fg(verb).unwrap();
-            assert_eq!(v.fg, Some(hue));
-            assert!(!v.add_modifier.contains(Modifier::ITALIC));
-            // every word of the verb (dash included) wears the hue
-            for w in what
-                .split(" — ")
-                .next()
-                .unwrap()
-                .split(' ')
-                .filter(|w| !matches!(*w, "Doom"))
-            {
-                assert_eq!(fg(w).unwrap().fg, Some(hue), "{w}");
+            // the glyph, the verb and the game all wear the hue, none italic or bold
+            let words = text.strip_prefix("c_7 ").unwrap();
+            let words = words.split(" · ").next().unwrap();
+            for w in words.split(' ') {
+                let st = fg(w).unwrap_or_else(|| panic!("{w}"));
+                assert_eq!(st.fg, Some(hue), "{w}");
+                assert!(!st.add_modifier.contains(Modifier::ITALIC), "{w}");
             }
-            if what.contains(" — ") {
-                assert_eq!(fg("—").unwrap().fg, Some(hue));
+            if !title.is_empty() {
+                assert_eq!(fg("·").unwrap().fg, palette::DIM.fg);
+                assert_eq!(fg("rip").unwrap().fg, palette::TEXT.fg);
+                assert_eq!(fg("tear").unwrap().fg, palette::TEXT.fg);
             }
-            if what.ends_with("Doom") {
-                assert_eq!(fg("Doom").unwrap().fg, Some(Color::White));
-            }
-            // the tui draws no left stripe and no old glyphs
-            assert!(
-                !text.contains('●') && !spans.iter().any(|s| s.content.contains(['●', '→', '○']))
-            );
         }
     }
 

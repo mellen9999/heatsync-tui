@@ -746,14 +746,13 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
     out
 }
 
-/// followed-channel lines that passed the guards: a status flash, the mentions tab's memory, and every
-/// room tab.
+/// followed-channel lines that passed the guards: a status flash and every room tab (never the mentions
+/// tab: that holds the lines that ping you, nothing else).
 fn follow_out(app: &mut App, lines: &[ChatLine], now: u64) {
     for l in lines {
         if let Some(n) = &l.note {
             app.status = Some(format!("{} {}", l.channel, n.what));
         }
-        special::follow_event(app, l);
         fan_out(app, l, now);
     }
 }
@@ -1675,7 +1674,7 @@ mod tests {
             .iter()
             .map(|s| s.content.as_ref())
             .collect();
-        assert!(row.starts_with(" [Y] "), "{row}");
+        assert!(row.starts_with("[Y] "), "{row}");
     }
 
     #[test]

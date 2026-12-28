@@ -7,7 +7,7 @@
 //! name. the readme names only a few keys; `readme_claims` checks those exist.
 
 use crate::palette;
-use heatsync_core::i18n::{tr, trf};
+use heatsync_core::i18n::tr;
 use ratatui::text::{Line, Span};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -152,17 +152,6 @@ fn all_lines(width: u16) -> Vec<Line<'static>> {
     }
     all.push(Line::raw(""));
     let note_w = (width as usize).saturating_sub(2).max(8);
-    // the mark of a line, drawn as chat draws it: a yellow cell at the row's left edge. the console draws
-    // none (a white ": " after every name there), so there is nothing to explain there
-    if !crate::zebra::console_now() {
-        let marks = trf("keys.marks", &[("first", "█")]);
-        for part in marks.split(" · ") {
-            for piece in wrap(part, note_w) {
-                all.push(mark_line(&format!("  {piece}")));
-            }
-        }
-        all.push(Line::raw(""));
-    }
     // what the feed tab is, and how to change its view
     for part in tr("keys.feed").split(" · ") {
         for piece in wrap(part, note_w) {
@@ -190,32 +179,6 @@ pub(crate) fn lines(width: u16, scroll: usize, height: u16) -> Vec<Line<'static>
 /// how far the list can scroll in a pane `width` x `height`.
 pub(crate) fn max_scroll(width: u16, height: u16) -> usize {
     all_lines(width).len().saturating_sub(height as usize)
-}
-
-/// a legend line, dim, with each mark in the colour chat draws it in. the first-line mark is a yellow
-/// cell: the text carries `█` as its stand-in.
-fn mark_line(text: &str) -> Line<'static> {
-    let mut spans = Vec::new();
-    let mut run = String::new();
-    for c in text.chars() {
-        let style = match c {
-            '█' => Some(palette::WARN),
-            _ => None,
-        };
-        match style {
-            Some(s) => {
-                if !run.is_empty() {
-                    spans.push(Span::styled(std::mem::take(&mut run), palette::DIM));
-                }
-                spans.push(Span::styled(c.to_string(), s));
-            }
-            None => run.push(c),
-        }
-    }
-    if !run.is_empty() {
-        spans.push(Span::styled(run, palette::DIM));
-    }
-    Line::from(spans)
 }
 
 #[cfg(test)]
@@ -419,39 +382,5 @@ mod tests {
         assert_eq!(wrap("", 4), [""]);
         // double-width characters count as two columns
         assert_eq!(wrap("表示切替", 4), ["表示", "切替"]);
-    }
-    /// the `?` screen says what the mark of a line means, in plain words, in every width.
-    #[test]
-    fn the_help_says_what_the_marks_on_a_line_mean() {
-        for w in [34u16, 60, 120] {
-            let text: String = lines(w, 0, u16::MAX)
-                .iter()
-                .flat_map(|l| l.spans.iter().map(|s| s.content.to_string()))
-                .collect::<Vec<_>>()
-                .join(" ");
-            // a narrow pane wraps the words: read them as one line
-            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            assert!(text.contains("█ ="), "{w}: the first-line mark: {text}");
-            assert!(
-                !text.contains('▌'),
-                "{w}: a line for you has no bar: {text}"
-            );
-            assert!(text.contains("since you opened the app"), "{w}: {text}");
-        }
-    }
-
-    #[test]
-    fn the_legend_draws_each_mark_in_its_chat_colour() {
-        let l = super::mark_line("  █ = first");
-        let first = l
-            .spans
-            .iter()
-            .find(|s| s.content == "█")
-            .expect("first mark");
-        assert_eq!(first.style, palette::WARN);
-        assert!(l
-            .spans
-            .iter()
-            .any(|s| s.content.contains("= first") && s.style == palette::DIM));
     }
 }

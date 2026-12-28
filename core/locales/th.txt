@@ -1391,7 +1391,6 @@ group.not_member=คุณไม่ได้อยู่ในกลุ่มน
 group.nobody=ไม่มีชื่อเหล่านั้นใน heatsync
 input.status_mod_yt_no_line=ไม่มีบรรทัดของเขาที่นี่ · youtube จัดการคนจากบรรทัดที่เขาพิมพ์ · ใช้เคอร์เซอร์ v บนบรรทัดของเขา
 copy.tmux_only=คัดลอกไว้ในเฉพาะ tmux · วางด้วยปุ่ม tmux ของคุณ แล้วกด ]
-keys.marks=เครื่องหมายบนบรรทัด · {first} = บรรทัดแรกของเขาตั้งแต่คุณเปิดแอป
 tmux.focus_hint=tmux ไม่บอก heatsync เมื่อคุณออกจากหน้าต่างนี้ กระดิ่งตอนไม่อยู่จึงเงียบ · เพิ่ม `set -g focus-events on` ใน ~/.tmux.conf
 tmux.palette_hint=tmux กั้นสีที่แม่นยำของคอนโซลไว้ · เพิ่ม `set -g allow-passthrough on` ใน ~/.tmux.conf (ก่อนหน้านั้นจะเห็นสีเดิมของคอนโซล)
 keys.feed=แท็บ feed คือโพสต์ของคนที่คุณติดตาม ส่วน /feed hot และ /feed new แสดงของทุกคน · พิมพ์เพื่อโพสต์ ไม่ต้องล็อกอิน · /feed hot|new|following|mine|#tag สลับมุมมอง

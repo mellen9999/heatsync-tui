@@ -12,10 +12,10 @@ use heatsync_core::emote::{ref_set, EmoteSet};
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::proto::{self, ChatLine, SpecialLine};
 use heatsync_core::scroll;
-use heatsync_core::{Channel, Message, Note, Platform, TabKind, Tag, TagKind};
+use heatsync_core::{Channel, Message, Platform, TabKind, Tag, TagKind};
 
 use crate::app::{App, Feed, InputMode};
-use crate::followlog::{FollowLog, FollowRow, Item};
+use crate::followlog::FollowLog;
 use crate::mentions::{self, Mention};
 use crate::net::{ChatEvent, Outbound};
 use crate::save_state;
@@ -51,7 +51,7 @@ pub(crate) struct State {
     pub(crate) tabs: crate::accounttabs::State,
     /// the mod log tab's actions this run (never persisted).
     pub(crate) modlog: heatsync_core::modlog::Log,
-    /// followed-channel stream events shown among the mentions (never persisted).
+    /// the `follow:colors` map (never persisted).
     pub(crate) follow: FollowLog,
     /// recent mentions + arrival time: a live ping and the server's rule match
     /// for one message must read as one row.
@@ -226,41 +226,10 @@ fn mention_msg(m: &Mention) -> Message {
     row
 }
 
-/// a followed-channel event as a dim `[chan]` row (the channel's colour when known).
-fn follow_msg(f: &FollowLog, r: &FollowRow) -> Message {
-    let mut m = row(
-        r.platform,
-        "",
-        &f.color_of(r),
-        &r.title,
-        vec![
-            Tag::platform(),
-            Tag::new(&format!("[{}]", r.channel), TagKind::Origin),
-        ],
-        0.0,
-        None,
-        None,
-    );
-    // the room it is about, for the row's own actions (`h` hides this channel's events)
-    m.extra.channel = r.channel.clone();
-    m.note = Some(Note {
-        kind: r.kind,
-        what: r.what.clone(),
-    });
-    m.extra.ts = r.at.max(0) as u64;
-    m
-}
-
-/// the mentions tab's rows: the log and the follow events in time order.
+/// the mentions tab's rows: the lines that pinged you, in the order they came. nothing else lands here (a
+/// followed channel's went-live and switched-to rows stay in chat).
 fn mention_rows(s: &State) -> Vec<Message> {
-    s.follow
-        .timeline(s.log.rows())
-        .into_iter()
-        .map(|i| match i {
-            Item::Mention(m) => mention_msg(m),
-            Item::Follow(r) => follow_msg(&s.follow, r),
-        })
-        .collect()
+    s.log.rows().map(mention_msg).collect()
 }
 
 /// refill the open mentions tab from scratch — history, not news.
@@ -284,66 +253,15 @@ fn rebuild(app: &mut App) {
     }
 }
 
-/// a channel's event lines are hidden on the account: the ones held leave the tab too.
-pub(crate) fn drop_follow_events(app: &mut App, platform: Platform, channel: &str) {
-    if app.special.follow.drop_channel(platform, channel) {
-        rebuild(app);
-    }
-}
-
-/// `follow:history`: the server's replay. folded in by time, deduped against
-/// what is already here, never a ping.
+/// `follow:history`: the server's replay of the last day of followed-channel events. they join the chat
+/// tabs (`streamrow::replay`); the mentions tab never holds them.
 pub(crate) fn follow_history(app: &mut App, events: Vec<(ChatLine, u64)>) {
     crate::streamrow::replay(app, &events, crate::clock::now_secs());
-    let mut fresh = false;
-    for (l, ms) in events {
-        if !app.events.shows(l.extra.event) {
-            continue;
-        }
-        if let Some(r) = FollowRow::of(&l, (ms / 1000) as i64) {
-            if crate::eventhide::is_hidden_here(app, r.platform, &r.channel) {
-                continue;
-            }
-            fresh |= app.special.follow.add(r);
-        }
-    }
-    if fresh {
-        rebuild(app);
-    }
 }
 
-/// `follow:colors`: repaint the rows when a channel's colour is new.
+/// `follow:colors`: the colour map a stream row's name falls back on.
 pub(crate) fn follow_colors(app: &mut App, colors: Vec<(String, String)>) {
-    if app.special.follow.set_colors(colors) {
-        rebuild(app);
-    }
-}
-
-/// a live followed-channel event that passed the stream guards: remembered, and
-/// when the tab is open it lands at the bottom; a go-live marks the tab yellow.
-pub(crate) fn follow_event(app: &mut App, l: &ChatLine) {
-    let Some(r) = FollowRow::of(l, crate::clock::now_secs() as i64) else {
-        return;
-    };
-    if crate::eventhide::is_hidden_here(app, r.platform, &r.channel) {
-        return;
-    }
-    let live = r.kind == heatsync_core::NoteKind::Live;
-    if !app.special.follow.add(r.clone()) {
-        return;
-    }
-    if let Some(i) = find(app, TabKind::Mentions) {
-        let m = follow_msg(&app.special.follow, &r);
-        let ch = &mut app.channels[i];
-        ch.system(m);
-        if app.focus != i {
-            if live && app.event_light {
-                ch.flag_event();
-            }
-        } else {
-            ch.mark_seen();
-        }
-    }
+    app.special.follow.set_colors(colors);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1682,46 +1600,52 @@ pub(crate) mod tests {
         }
     }
 
-    fn history(chan: &str, game: &str, at_ms: u64) -> Event {
-        let (l, at) = follow_ev(chan, game, at_ms);
-        Event::FollowHistory(vec![(l, at)])
-    }
-
     #[test]
-    fn follow_history_merges_by_time_dedupes_and_never_persists_or_pings() {
+    fn the_mentions_tab_holds_only_pings_never_a_went_live_row_from_any_source() {
+        use heatsync_core::proto::ChatLine;
         let mut a = app();
-        let mut early = mention_of("x_7", "al");
-        early.at = 1_000;
-        let mut late = mention_of("x_7", "bo");
-        late.at = 3_000;
-        late.text = "yo me".into();
-        a.special.log.push(early);
-        a.special.log.push(late);
-        let before = a.special.log.rows().count();
         add(&mut a, TabKind::Mentions);
-        let i = find(&a, TabKind::Mentions).unwrap();
-        a.focus = a.channels.len() - 1; // not on the mentions tab
-        for _ in 0..2 {
-            // a reconnect resends the same history
-            let Event::FollowHistory(h) = history("c_7", "Doom", 2_000_000) else {
-                unreachable!()
-            };
-            follow_history(&mut a, h);
-        }
-        let ch = &a.channels[i];
-        assert_eq!(
-            ch.messages
+        let m = find(&a, TabKind::Mentions).unwrap();
+        mention(&mut a, mention_of("x_7", "al"), false);
+        assert_eq!(a.channels[m].messages.len(), 1);
+        let room = a
+            .channels
+            .iter()
+            .position(|c| c.kind == TabKind::Channel)
+            .unwrap();
+        let rows = |a: &App, i: usize| {
+            a.channels[i]
+                .messages
                 .iter()
-                .map(|m| m.note.is_some())
-                .collect::<Vec<_>>(),
-            [false, true, false]
+                .filter(|m| crate::streamrow::is_row(m))
+                .count()
+        };
+        let line = |chan: &str, follow: bool| -> ChatLine {
+            let (mut l, _) = follow_ev(chan, "Doom", 1_000);
+            l.stream.as_mut().unwrap().follow = follow;
+            l
+        };
+        a.focus = room;
+        // a followed channel's frame (the server's, or the device poller's: both go through take_line)
+        crate::feed::take_line(&mut a, line("c_7", true), 1);
+        // a joined room's own frame
+        let mut own = line("x_7", false);
+        own.id = Some("own".into());
+        crate::feed::take_line(&mut a, own, 2);
+        // the server's replay of the last day
+        follow_history(&mut a, vec![follow_ev("c_7", "Halo", 98_000_000)]);
+        // the rows are inline in chat, as before
+        assert_eq!(rows(&a, room), 2, "{:?}", a.channels[room].messages.len());
+        // and the mentions tab is still only the ping, also after it is rebuilt from the log
+        assert_eq!(a.channels[m].messages.len(), 1);
+        assert_eq!(
+            a.channels[m].unread(),
+            heatsync_core::Unread::Ping,
+            "lit by the ping only"
         );
-        let f = &ch.messages[1];
-        assert_eq!(f.tags[1], Tag::new("[c_7]", TagKind::Origin));
-        assert_eq!(f.note.as_ref().unwrap().what, "went live — Doom");
-        assert_eq!(f.color.as_deref(), Some("#ff0000"));
-        assert_eq!(ch.unread(), heatsync_core::Unread::None);
-        assert_eq!(a.special.log.rows().count(), before, "not in the log");
+        rebuild(&mut a);
+        assert_eq!(a.channels[m].messages.len(), 1);
+        assert!(a.channels[m].messages.iter().all(|x| x.note.is_none()));
     }
 
     #[test]
@@ -1750,29 +1674,6 @@ pub(crate) mod tests {
         assert_eq!(a.mode, InputMode::Cursor);
         let at = scroll::index_of(ch.seq, ch.messages.len(), a.cursor);
         assert_eq!(at, Some(ch.messages.len() - 1), "on the newest line");
-    }
-
-    #[test]
-    fn live_follow_go_live_lands_in_the_tab_and_marks_it_yellow() {
-        let mut a = app();
-        add(&mut a, TabKind::Mentions);
-        let i = find(&a, TabKind::Mentions).unwrap();
-        a.focus = i + 1;
-        let (l, _) = follow_ev("c_7", "Doom", 1);
-        follow_event(&mut a, &l);
-        follow_event(&mut a, &l); // a repeat adds nothing
-        assert_eq!(a.channels[i].messages.len(), 1);
-        assert_eq!(a.channels[i].unread(), heatsync_core::Unread::Event);
-        assert_eq!(a.special.log.rows().count(), 0);
-        // with the tab light off the row still lands, and the tab is not lit
-        let mut b = app();
-        b.event_light = false;
-        add(&mut b, TabKind::Mentions);
-        let i = find(&b, TabKind::Mentions).unwrap();
-        b.focus = i + 1;
-        follow_event(&mut b, &l);
-        assert_eq!(b.channels[i].messages.len(), 1);
-        assert_ne!(b.channels[i].unread(), heatsync_core::Unread::Event);
     }
 
     #[test]

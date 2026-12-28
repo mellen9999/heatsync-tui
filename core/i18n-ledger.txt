@@ -684,7 +684,6 @@ keys.into_box	91fa89cb	6132c29f
 keys.jump	01eb9ab0	48414a86
 keys.keys	60dabbfb	8814dc70
 keys.manage	137612ef	f0f071de
-keys.marks	f0d17554	a5cd251a
 keys.menu	f10c5d5a	15dd7f47
 keys.mod_person	622e703e	3dd9285e
 keys.modtools	cf3428b7	36dd5d19

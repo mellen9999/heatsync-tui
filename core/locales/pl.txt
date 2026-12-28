@@ -1391,7 +1391,6 @@ group.not_member=nie jesteś w tej grupie
 group.nobody=żadnej z tych nazw nie ma na heatsync
 input.status_mod_yt_no_line=nie ma tu żadnej jego linii · youtube moderuje osobę po linii, którą napisała · użyj kursora v na jej linii
 copy.tmux_only=skopiowano tylko w tmuxie · wklej klawiszem tmuxa, a potem ]
-keys.marks=znaki przy linii · {first} = ich pierwsza linia od otwarcia aplikacji
 tmux.focus_hint=tmux nie mówi heatsyncowi, że opuszczasz to okno, więc dzwonek nieobecności milczy · dodaj `set -g focus-events on` do ~/.tmux.conf
 tmux.palette_hint=tmux wstrzymuje dokładne kolory konsoli · dodaj `set -g allow-passthrough on` do ~/.tmux.conf (do tego czasu widać kolory samej konsoli)
 keys.feed=karta feed to wpisy osób, które obserwujesz, /feed hot i /feed new pokazują wszystkich · pisz, aby opublikować, bez logowania · /feed hot|new|following|mine|#tag zmienia widok

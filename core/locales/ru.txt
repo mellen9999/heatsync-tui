@@ -1391,7 +1391,6 @@ group.not_member=вы не в этой группе
 group.nobody=ни одного из этих имён нет на heatsync
 input.status_mod_yt_no_line=здесь нет его строки · youtube модерирует человека по строке, которую он написал · наведите курсор v на его строку
 copy.tmux_only=скопировано только внутри tmux · вставь клавишей tmux, потом ]
-keys.marks=знаки строки · {first} = его первая строка с тех пор, как ты открыл приложение
 tmux.focus_hint=tmux не сообщает heatsync, что ты ушёл из этого окна, поэтому звонок отсутствия молчит · добавь `set -g focus-events on` в ~/.tmux.conf
 tmux.palette_hint=tmux задерживает точные цвета консоли · добавь `set -g allow-passthrough on` в ~/.tmux.conf (до тех пор видны собственные цвета консоли)
 keys.feed=вкладка feed показывает посты тех, на кого ты подписан, /feed hot и /feed new показывают всех · пиши, чтобы опубликовать, вход не нужен · /feed hot|new|following|mine|#tag меняет вид

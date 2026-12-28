@@ -1391,7 +1391,6 @@ group.not_member=o grupta değilsin
 group.nobody=bu adların hiçbiri heatsync'te yok
 input.status_mod_yt_no_line=burada onun satırı yok · youtube birini yazdığı bir satır üzerinden yönetir · onun satırında v imlecini kullan
 copy.tmux_only=yalnızca tmux içine kopyalandı · tmux tuşuna basıp ardından ] ile yapıştır
-keys.marks=bir satırın işaretleri · {first} = uygulamayı açtığından beri onların ilk satırı
 tmux.focus_hint=tmux, bu pencereden ayrıldığını heatsync'e söylemez, bu yüzden uzakta zili sessiz kalır · ~/.tmux.conf dosyasına `set -g focus-events on` ekle
 tmux.palette_hint=tmux konsolun tam renklerini tutuyor · ~/.tmux.conf dosyasına `set -g allow-passthrough on` ekle (o zamana kadar konsolun kendi renkleri görünür)
 keys.feed=feed sekmesi takip ettiklerinin gönderileridir, /feed hot ve /feed new herkesinkini gösterir · yazarak paylaş, giriş gerekmez · /feed hot|new|following|mine|#tag görünümü değiştirir

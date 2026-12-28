@@ -1391,7 +1391,6 @@ group.not_member=je zit niet in die groep
 group.nobody=geen van die namen staat op heatsync
 input.status_mod_yt_no_line=hier staat geen regel van hen · youtube modereert iemand via een regel die die zei · gebruik de v-cursor op hun regel
 copy.tmux_only=alleen in tmux gekopieerd · plak met je tmux-toets en dan ]
-keys.marks=de tekens van een regel · {first} = hun eerste regel sinds je de app opende
 tmux.focus_hint=tmux vertelt heatsync niet dat je dit venster verlaat, dus de afwezigheidsbel blijft stil · zet `set -g focus-events on` in ~/.tmux.conf
 tmux.palette_hint=tmux houdt de exacte consolekleuren tegen · voeg `set -g allow-passthrough on` toe aan ~/.tmux.conf (tot dan zie je de eigen kleuren van de console)
 keys.feed=het feed-tabblad toont berichten van mensen die je volgt, /feed hot en /feed new tonen iedereen · typ om te posten, geen login nodig · /feed hot|new|following|mine|#tag wisselt de weergave

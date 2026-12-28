@@ -193,7 +193,6 @@ mod reconnect_tests;
 mod refresh;
 mod registry;
 mod replay;
-mod rowedge;
 mod rulecmd;
 mod rulesacked;
 mod rulesync;

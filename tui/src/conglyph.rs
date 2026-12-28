@@ -102,9 +102,8 @@ mod tests {
     }
 
     #[test]
-    fn a_first_line_is_a_plain_colon_on_the_console_and_a_ping_stands_apart() {
+    fn a_name_mark_is_a_plain_colon_on_the_console_and_a_ping_stands_apart() {
         let after = |g| plain(g).unwrap();
-        // the first-line mark is told by its yellow (layout draws it in palette::WARN), not its shape
         assert_eq!([after('▏'), after('▌')], [':', '@']);
     }
 
@@ -209,8 +208,7 @@ mod tests {
             m.extra.send = None;
             m
         };
-        let mut first = line("amy", "hello");
-        first.extra.session_first = true;
+        let first = line("amy", "hello");
         let ping = line("bob", "hey @me");
         let mut reply = line("cat", "yes");
         reply.reply_to = Some("amy".into());

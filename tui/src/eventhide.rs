@@ -1,16 +1,16 @@
 //! `h` in the message cursor, on a followed channel's event line (went live, switched game, went
-//! offline) in the mentions tab: stop that channel's event lines, the site's "hide events from
+//! offline) in a chat tab: stop that channel's event lines, the site's "hide events from
 //! `<channel>`". with a login the account holds the list and the server applies it before a line is sent, so
-//! this only asks (`/api/cli/follow-events/hide`) and takes the rows already drawn out of the tab; an older
+//! this only asks (`/api/cli/follow-events/hide`); an older
 //! server without the route says so once, in the status line, and nothing else happens. with no login the
-//! channel is hidden on this machine (`localhide.rs`), the way a follow is kept there: the same rows leave
-//! the tab and the channel's new event lines never reach it. `h` on any line of that channel's chat tab
-//! takes it back (its old event rows are gone; new ones arrive again), and the next login moves the
+//! channel is hidden on this machine (`localhide.rs`), the way a follow is kept there: the channel's
+//! new event lines never reach any tab. `h` on any line of that channel's chat tab
+//! takes it back (new ones arrive again), and the next login moves the
 //! list to the account, one channel at a time, the way local follows move.
 
 use crate::app::{App, Feed};
 use crate::social::Msg;
-use crate::{special, talk};
+use crate::talk;
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{Platform, TabKind};
 
@@ -19,13 +19,9 @@ pub(crate) fn run(app: &mut App) {
         return;
     }
     let row = crate::input::cursor_line(app)
-        .filter(|m| m.note.is_some() && !m.extra.channel.is_empty())
+        .filter(|m| crate::streamrow::is_row(m) && !m.extra.channel.is_empty())
         .map(|m| (m.platform, m.extra.channel.clone()));
-    let on_events = app
-        .channels
-        .get(app.focus)
-        .is_some_and(|c| c.kind == TabKind::Mentions);
-    let Some((platform, channel)) = row.filter(|_| on_events) else {
+    let Some((platform, channel)) = row else {
         app.status = Some(tr("input.hide_events_no_row").into());
         return;
     };
@@ -41,7 +37,6 @@ fn signed_out(app: &mut App, platform: Platform, channel: &str) {
     if app.special.local_hidden.add(platform, channel) && matches!(app.feed, Feed::Live { .. }) {
         crate::localhide::save(&app.special.local_hidden);
     }
-    special::drop_follow_events(app, platform, channel);
     app.status = Some(trf("input.hide_events_done_here", &[("channel", channel)]));
 }
 
@@ -123,15 +118,14 @@ pub(crate) fn is_hidden_here(app: &App, platform: Platform, channel: &str) -> bo
 
 fn answer(c: &crate::hsauth::Client, platform: Platform, channel: String) -> Msg {
     match c.hide_follow_events(platform, &channel) {
-        Ok(()) => Msg::EventsHidden { platform, channel },
+        Ok(()) => Msg::EventsHidden { channel },
         Err((404, _)) => Msg::Say(tr("input.hide_events_not_yet").into()),
         Err((_, words)) => Msg::Say(words),
     }
 }
 
-/// the server took it: the channel's rows leave the tab, and the status line says so.
-pub(crate) fn hidden(app: &mut App, platform: Platform, channel: &str) {
-    special::drop_follow_events(app, platform, channel);
+/// the server took it: the status line says so.
+pub(crate) fn hidden(app: &mut App, channel: &str) {
     app.status = Some(trf("input.hide_events_done", &[("channel", channel)]));
 }
 
@@ -148,9 +142,7 @@ mod tests {
             json!({"ok": true, "mode": "all", "count": 1}),
         ))]);
         let m = answer(&client(&f), Platform::Kick, "somebody".into());
-        assert!(
-            matches!(m, Msg::EventsHidden { platform: Platform::Kick, ref channel } if channel == "somebody")
-        );
+        assert!(matches!(m, Msg::EventsHidden { ref channel } if channel == "somebody"));
         let seen = f.seen.lock().unwrap();
         assert_eq!(seen[0].0, "POST");
         assert_eq!(seen[0].1, "https://h.test/api/cli/follow-events/hide");
@@ -211,11 +203,7 @@ mod tests {
             Some(trf("input.hide_events_undone", &[("channel", "C_7")]).as_str())
         );
         // its new event lines are drawn again
-        crate::special::add(&mut a, TabKind::Mentions);
-        let tab = crate::special::find(&a, TabKind::Mentions).unwrap();
-        let (ev, _) = follow_ev("c_7", "Halo", 99_000_000);
-        crate::special::follow_event(&mut a, &ev);
-        assert_eq!(a.channels[tab].messages.len(), 1);
+        assert!(!is_hidden_here(&a, Platform::Twitch, "c_7"));
     }
 
     #[test]
@@ -341,17 +329,30 @@ mod tests {
         a
     }
 
+    /// a followed channel's live go-live frame, as the server (or the device poller) tells it.
+    fn follow_line(chan: &str, game: &str) -> heatsync_core::proto::ChatLine {
+        let (mut l, _) = follow_ev(chan, game, 1_000);
+        l.stream.as_mut().unwrap().follow = true;
+        l
+    }
+
+    /// the went-live rows a chat tab holds.
+    fn stream_rows(a: &App, tab: usize) -> usize {
+        a.channels[tab]
+            .messages
+            .iter()
+            .filter(|m| crate::streamrow::is_row(m))
+            .count()
+    }
+
     #[test]
-    fn signed_out_the_channel_is_hidden_here_its_rows_leave_and_its_new_lines_never_arrive() {
+    fn signed_out_the_channel_is_hidden_here_and_its_new_lines_never_arrive() {
         let mut a = live_signed_out();
-        crate::special::add(&mut a, TabKind::Mentions);
-        let tab = crate::special::find(&a, TabKind::Mentions).unwrap();
-        a.focus = 0;
-        let (c_7, _) = follow_ev("c_7", "Doom", 1);
-        let (other, _) = follow_ev("other", "Quake", 2);
-        crate::special::follow_event(&mut a, &c_7);
-        crate::special::follow_event(&mut a, &other);
-        assert_eq!(a.channels[tab].messages.len(), 2);
+        let tab = a.focus;
+        assert_eq!(a.channels[tab].kind, TabKind::Channel);
+        crate::feed::take_line(&mut a, follow_line("c_7", "Doom"), 1);
+        crate::feed::take_line(&mut a, follow_line("other", "Quake"), 2);
+        assert_eq!(stream_rows(&a, tab), 2);
 
         signed_out(&mut a, Platform::Twitch, "C_7");
 
@@ -361,44 +362,45 @@ mod tests {
             Some(trf("input.hide_events_done_here", &[("channel", "C_7")]).as_str()),
             "said, not the no-login line"
         );
-        assert_eq!(
-            a.channels[tab].messages.len(),
-            1,
-            "only the other channel's row is left"
-        );
         // a new event of the hidden channel (live, and in the replay) says nothing; another channel's still does
-        let (again, _) = follow_ev("c_7", "Halo", 99_000_000);
-        crate::special::follow_event(&mut a, &again);
+        let mut again = follow_line("c_7", "Halo");
+        again.id = Some("again".into());
+        crate::feed::take_line(&mut a, again, 99_000);
         crate::special::follow_history(&mut a, vec![follow_ev("c_7", "Halo", 98_000_000)]);
-        assert_eq!(a.channels[tab].messages.len(), 1);
-        let (third, _) = follow_ev("third", "Halo", 99_000_000);
-        crate::special::follow_event(&mut a, &third);
-        assert_eq!(a.channels[tab].messages.len(), 2);
+        assert_eq!(stream_rows(&a, tab), 2);
+        crate::feed::take_line(&mut a, follow_line("third", "Halo"), 99_000);
+        assert_eq!(stream_rows(&a, tab), 3);
     }
 
     #[test]
     fn a_hidden_channels_live_event_is_dropped_before_it_flashes_the_status() {
         let mut a = live_signed_out();
         a.special.local_hidden.add(Platform::Twitch, "c_7");
-        let (mut l, _) = follow_ev("c_7", "Doom", 1);
-        l.stream.as_mut().unwrap().follow = true;
-        assert!(crate::feed::route(&mut a, l, 1).is_empty());
+        assert!(crate::feed::route(&mut a, follow_line("c_7", "Doom"), 1).is_empty());
         assert_eq!(a.status, None, "no flash for a channel hidden here");
-        assert!(a.special.follow.timeline(std::iter::empty()).is_empty());
     }
 
     #[test]
     fn the_key_with_no_login_and_a_followed_channel_row_hides_instead_of_asking_for_a_login() {
         let mut a = live_signed_out();
-        a.hs = None;
-        crate::special::add(&mut a, TabKind::Mentions);
-        let tab = crate::special::find(&a, TabKind::Mentions).unwrap();
-        a.focus = tab;
-        let (c_7, _) = follow_ev("c_7", "Doom", 1);
-        crate::special::follow_event(&mut a, &c_7);
+        let tab = a.focus;
+        crate::feed::take_line(&mut a, follow_line("c_7", "Doom"), 1);
         a.cursor = a.channels[tab].seq;
         run(&mut a);
         assert!(a.special.local_hidden.has(Platform::Twitch, "c_7"));
         assert_ne!(a.status.as_deref(), Some(tr("input.talk_no_login")));
+    }
+
+    #[test]
+    fn the_key_on_the_mentions_tab_hides_nothing_it_holds_no_event_lines() {
+        let mut a = live_signed_out();
+        crate::special::add(&mut a, TabKind::Mentions);
+        let tab = crate::special::find(&a, TabKind::Mentions).unwrap();
+        crate::feed::take_line(&mut a, follow_line("c_7", "Doom"), 1);
+        a.focus = tab;
+        a.cursor = a.channels[tab].seq;
+        run(&mut a);
+        assert!(!a.special.local_hidden.has(Platform::Twitch, "c_7"));
+        assert_eq!(a.status.as_deref(), Some(tr("input.hide_events_no_row")));
     }
 }

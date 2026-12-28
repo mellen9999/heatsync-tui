@@ -13,10 +13,8 @@ fn first_row(m: &Message, merged: bool) -> (String, Option<ratatui::style::Style
     };
     let rows = layout_message(m, &EmoteSet::new(), EmoteMode::Text, 60, &look);
     let spans = &rows[0].line.spans;
-    // a merged tab's first cell is the edge's own blank one, before the tag
-    let text: String = spans.iter().map(|s| s.content.as_ref()).collect();
     (
-        text.strip_prefix(' ').map_or(text.clone(), str::to_string),
+        spans.iter().map(|s| s.content.as_ref()).collect(),
         spans
             .iter()
             .find(|s| s.content.starts_with('['))

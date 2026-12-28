@@ -12,6 +12,9 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### fixed
 
+- the mentions tab holds only the lines that mention you: went-live and switched-to rows stay in chat, from the server, from the follows this machine polls and from a joined room. `h` on one of those rows in a chat tab hides that channel's events
+- a went-live row in chat is green (`● went live — game · title`, with the stream's title), a switch is cyan (`→ switched to game`)
+- the yellow cell at the left of a chatter's first line since you opened the app is gone, and so is the blank cell a merged tab kept for it before `[T]`; the purple first-message row and its tag stay
 - the bottom row drops its green connected dot: connected shows only the count, and while chat is not connected yet it says so in yellow
 - an update check waits out a new file that is briefly busy instead of calling the update broken
 

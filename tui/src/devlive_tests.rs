@@ -217,6 +217,29 @@ fn a_twitch_login_that_may_read_follows_gets_went_live_and_switched_to_rows_in_t
 }
 
 #[test]
+fn polled_rows_stay_in_chat_and_never_land_in_the_mentions_tab() {
+    let (base, _) = helix(|n, _| match n {
+        0 | 1 => page(&[stream("amy_7", "Doom")], None),
+        _ => page(&[stream("amy_7", "Heretic"), stream("new_7", "Myst")], None),
+    });
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    crate::special::add(&mut a, TabKind::Mentions);
+    let tab = crate::special::find(&a, TabKind::Mentions).unwrap();
+    let t = start(&mut a, Instant::now());
+    poll(&mut a, t + EVERY);
+    poll(&mut a, t + EVERY + EVERY);
+    assert_eq!(
+        words(&a),
+        ["amy_7 switched to Heretic", "new_7 went live — Myst"],
+        "the rows are in chat"
+    );
+    assert!(
+        a.channels[tab].messages.is_empty(),
+        "none in the mentions tab"
+    );
+}
+
+#[test]
 fn a_first_game_waits_for_the_go_live_it_rides_with_then_lands() {
     let (base, _) = helix(|n, _| match n {
         0 => page(&[], None),
