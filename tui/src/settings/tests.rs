@@ -134,7 +134,7 @@ fn j_k_g_and_the_arrows_move_and_stop_at_the_ends() {
     press(&mut a, KeyCode::End);
     assert_eq!(on(&a), last);
     press(&mut a, KeyCode::Home);
-    assert_eq!(on(&a), rows::ROWS[0].key);
+    assert_eq!(on(&a), "reset");
 }
 
 #[test]
