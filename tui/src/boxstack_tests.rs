@@ -125,11 +125,12 @@ fn the_stack_is_one_picture_and_leaves_the_last_row_to_text() {
 }
 
 #[test]
-fn a_box_without_a_picture_is_one_row_on_the_last_row() {
+fn a_box_without_a_picture_writes_where_the_picture_box_writes() {
     let store = ready(EmoteStore::test_store(8, 16).test_flattening());
     let (rows, pics) = frame(&app("Kappa", store));
     assert!(pics.is_empty());
-    assert!(rows[usize::from(H - 1)].contains("Kappa"), "{rows:#?}");
+    assert!(rows[usize::from(H - 2)].contains("Kappa"), "{rows:#?}");
+    assert!(rows[usize::from(H - 1)].trim().is_empty(), "{rows:#?}");
 }
 
 #[test]
@@ -144,4 +145,39 @@ fn tiers_that_draw_in_cells_keep_the_box_on_the_last_row() {
         rows[usize::from(H - 1)].chars().any(|c| c != ' '),
         "{rows:#?}"
     );
+}
+
+#[test]
+fn the_box_is_as_tall_as_an_emote_before_one_is_typed_so_nothing_moves() {
+    let row_of = |rows: &[String]| {
+        rows.iter()
+            .position(|r| r.contains("zq"))
+            .expect("the draft") as u16
+    };
+    let (plain, none) = frame(&app(
+        "zq ",
+        ready(EmoteStore::test_store(8, 16).test_flattening()),
+    ));
+    assert!(none.is_empty(), "no picture in a draft of words");
+    let (held, pics) = frame(&app(
+        "zq Kappa fog0 ",
+        ready(EmoteStore::test_store(8, 16).test_flattening()),
+    ));
+    let &(top, tall, _) = pics.first().expect("the stack is drawn");
+    assert_eq!(
+        tall,
+        crate::emote::render::EMOTE_H,
+        "the chat's emote height"
+    );
+    assert_eq!(
+        row_of(&plain),
+        row_of(&held),
+        "the words stay where they were"
+    );
+    assert_eq!(
+        top + tall - 1,
+        row_of(&held),
+        "whole, ending on the words' row"
+    );
+    assert!(top + tall < H, "never on the screen's last row");
 }
