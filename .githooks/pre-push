@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# once per push, however many commits go: clippy and the full test run. the exit code decides, nothing is
+# once per push, however many commits go: fmt, clippy and the full test run. the exit code decides, nothing is
 # filtered. windows and macos are ci's job.
 set -euo pipefail
 zero=0000000000000000000000000000000000000000
@@ -26,5 +26,7 @@ fi
 
 # git hands a hook its own repo in these: a test that runs git must not inherit them
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+# first: it takes under a second, and a commit made without pre-commit reaches here unformatted
+cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -q -- -D warnings
 cargo test --workspace --locked -q
