@@ -411,6 +411,84 @@ fn a_server_that_names_the_game_puts_it_on_the_went_live_row_and_a_change_of_it_
     );
 }
 
+/// a cold lookup lists a channel live with no game, and the game comes on a later read: absent is unknown, never a
+/// switch. the go-live row is filled in only while it is still the latest line; a game that then truly changes is
+/// a switch.
+#[test]
+fn a_game_that_arrives_after_the_go_live_is_filled_in_never_a_switch() {
+    let on = |live: &[&str], kick: &[&str], g: &[(&str, &str)], kg: &[(&str, &str)]| {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect();
+        let m = |a: &[(&str, &str)]| {
+            a.iter()
+                .map(|(l, g)| (l.to_string(), g.to_string()))
+                .collect()
+        };
+        http::LiveStatus {
+            live: v(live),
+            kick_live: v(kick),
+            games: m(g),
+            kick_games: m(kg),
+            ..Default::default()
+        }
+    };
+    let answered: Arc<Mutex<Vec<http::LiveStatus>>> = Arc::new(Mutex::new(vec![
+        on(&[], &[], &[], &[]),
+        // both go live, neither game known yet
+        on(&["amy_7"], &["kim"], &[], &[]),
+        // kim's game arrives, but amy's row is the latest line: kim's stays as it was said
+        on(&["amy_7"], &["kim"], &[], &[("kim", "Just Chatting")]),
+        // amy's arrives and hers is the latest: filled in
+        on(
+            &["amy_7"],
+            &["kim"],
+            &[("amy_7", "Doom")],
+            &[("kim", "Just Chatting")],
+        ),
+        // a read that names no game again changes nothing
+        on(&["amy_7"], &["kim"], &[], &[]),
+        // a game that truly changed
+        on(
+            &["amy_7"],
+            &["kim"],
+            &[("amy_7", "Heretic")],
+            &[("kim", "Just Chatting")],
+        ),
+    ]));
+    let ans = answered.clone();
+    let status: Ask = Arc::new(move |_, _| Some(ans.lock().unwrap().remove(0)));
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    a.special.local_follows.add("123", "Amy_7");
+    a.special.local_follows.add("kick_9", "Kim");
+    let mut t = start(&mut a, Instant::now());
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["kim went live", "amy_7 went live"]);
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a),
+        ["kim went live", "amy_7 went live"],
+        "kim's game is known now, but her row is not the latest: nothing said, no switch"
+    );
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a),
+        ["kim went live", "amy_7 went live — Doom"],
+        "the latest go-live row takes its game; nothing is added"
+    );
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a).len(), 2, "a read with no game says nothing");
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a)[2..],
+        ["amy_7 switched to Heretic"],
+        "a change from one known game to another is a switch"
+    );
+}
+
 #[test]
 fn live_status_games_are_read_by_login_and_a_shape_that_is_not_that_is_no_games() {
     let st: http::LiveStatus = serde_json::from_str(

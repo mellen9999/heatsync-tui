@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 use heatsync_core::events::Switch;
 use heatsync_core::livedots::askable;
 use heatsync_core::localfollows::Follows;
-use heatsync_core::streampoll::{self, Live, Tracker};
+use heatsync_core::streampoll::{self, Change, Live, Tracker};
 use heatsync_core::Platform;
 
 use crate::app::{App, Feed};
@@ -259,8 +259,16 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
         st.tracker = Tracker::default();
         st.kind = Some(ans.kind);
     }
+    // live-status may list a channel before it names its game: absent is unknown, never a switch
+    let mut lives = lives;
+    let learned = if ans.kind == Kind::Status {
+        st.tracker.settle_unknown_games(&mut lives)
+    } else {
+        Vec::new()
+    };
     let fed = st.tracker.feed(lives, clock::now_secs());
     app.streams.seed_live(fed.seen);
+    fill_went_live(app, &learned);
     let Feed::Live { start, .. } = &app.feed else {
         return;
     };
@@ -268,6 +276,42 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
     for c in &fed.changes {
         if let Some(l) = streampoll::line(c) {
             crate::feed::take_line(app, l, now);
+        }
+    }
+}
+
+/// the game of a channel that went live with none known, arrived: its went-live row says it, in place, but only
+/// while that row is still the latest line of the tab (anything said since stays where it was said, and nothing
+/// new is added).
+fn fill_went_live(app: &mut App, learned: &[Live]) {
+    for l in learned {
+        let bare = Live {
+            game: String::new(),
+            ..l.clone()
+        };
+        let (Some(was), Some(now)) = (
+            streampoll::line(&Change::Online(bare)),
+            streampoll::line(&Change::Online(l.clone())),
+        ) else {
+            continue;
+        };
+        let (Some(was), Some(now)) = (was.note.as_ref(), now.note.as_ref()) else {
+            continue;
+        };
+        for ch in app
+            .channels
+            .iter_mut()
+            .filter(|c| c.kind == heatsync_core::TabKind::Channel)
+        {
+            if let Some(m) = ch.messages.back_mut().filter(|m| {
+                m.platform == l.platform
+                    && m.user.eq_ignore_ascii_case(&l.login)
+                    && m.note.as_ref().is_some_and(|n| n.what == was.what)
+            }) {
+                if let Some(n) = m.note.as_mut() {
+                    n.what = now.what.clone();
+                }
+            }
         }
     }
 }

@@ -119,6 +119,30 @@ impl Tracker {
         v
     }
 
+    /// a read from a source that may not know a channel's game yet (heatsync's live-status on a cold lookup lists the
+    /// channel live and names its game a few seconds later): an absent game is unknown, never a change. a game the
+    /// book holds stays when a read names none; a game named for a channel the book holds with none is learned into
+    /// the book quietly (no switch) and handed back, so the row that said it went live can be filled in.
+    /// nothing before the first good read.
+    pub fn settle_unknown_games(&mut self, now: &mut [Live]) -> Vec<Live> {
+        let mut learned = Vec::new();
+        if !self.started {
+            return learned;
+        }
+        for l in now.iter_mut() {
+            let Some(old) = self.live.get_mut(&key(l)) else {
+                continue;
+            };
+            if l.game.is_empty() {
+                l.game = old.game.clone();
+            } else if old.game.is_empty() {
+                old.game = l.game.clone();
+                learned.push(l.clone());
+            }
+        }
+        learned
+    }
+
     /// a good read taken at `at` (unix seconds). the first one only starts the book: whoever is live already
     /// says nothing. a read long after the last one starts it over, and says only who left in the meantime.
     pub fn feed(&mut self, now: Vec<Live>, at: u64) -> Fed {
@@ -224,6 +248,37 @@ mod tests {
             game: game.into(),
             title: "t".into(),
         }
+    }
+
+    #[test]
+    fn a_game_the_source_did_not_know_yet_is_filled_in_and_never_a_change() {
+        let mut t = Tracker::default();
+        let mut now = vec![live("amy", "")];
+        assert!(
+            t.settle_unknown_games(&mut now).is_empty(),
+            "nothing before the first read"
+        );
+        t.feed(now, 1000);
+        // listed live, game unknown: the book has her bare
+        let mut now = vec![live("amy", "")];
+        assert!(t.settle_unknown_games(&mut now).is_empty());
+        assert!(t.feed(now, 1090).changes.is_empty());
+        // the game arrives: learned quietly, handed back for the row, no change
+        let mut now = vec![live("amy", "Doom")];
+        let learned = t.settle_unknown_games(&mut now);
+        assert_eq!(learned.len(), 1);
+        assert_eq!(learned[0].game, "Doom");
+        assert!(t.feed(now, 1180).changes.is_empty());
+        // a read that names none keeps the game the book holds, so it cannot flip back and forth
+        let mut now = vec![live("amy", "")];
+        assert!(t.settle_unknown_games(&mut now).is_empty());
+        assert_eq!(now[0].game, "Doom");
+        assert!(t.feed(now, 1270).changes.is_empty());
+        // a known game that changes is still a switch
+        let mut now = vec![live("amy", "Heretic")];
+        assert!(t.settle_unknown_games(&mut now).is_empty());
+        let fed = t.feed(now, 1360);
+        assert!(matches!(&fed.changes[..], [Change::Game { prev, .. }] if prev == "Doom"));
     }
 
     #[test]
