@@ -10,6 +10,7 @@ const NOW: i64 = 1_796_000_000; // 2026-11-30
 fn say(a: &mut App, who: &str, text: &str) {
     let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", who, text, 1);
     m.extra.send = None;
+    m.extra.mine = false; // received, not a line of yours
     m.uid = Some(if who == "bob" { "42" } else { "7" }.to_string());
     a.channels[0].record(m, 1);
 }
@@ -204,6 +205,7 @@ fn only_a_twitch_line_asks_for_pronouns() {
     a.focus = 0;
     let mut m = crate::sendmark::stand_in(Platform::Kick, "x_7", "kim", "hey", 1);
     m.extra.send = None;
+    m.extra.mine = false; // received, not a line of yours
     m.uid = Some("kick_9".to_string());
     a.channels[0].extra.push((Platform::Kick, "x_7".into()));
     a.channels[0].record(m, 1);
@@ -625,6 +627,7 @@ fn pronouns_off_on_the_account_asks_for_none_and_shows_none() {
     let open_on = |a: &mut App| {
         let mut m = crate::sendmark::stand_in(Platform::Twitch, "x_7", "kim", "hey", 1);
         m.extra.send = None;
+        m.extra.mine = false; // received, not a line of yours
         m.uid = Some("42".to_string());
         a.channels[0].record(m, 1);
         a.mode = InputMode::Normal;

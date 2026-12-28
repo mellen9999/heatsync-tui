@@ -82,6 +82,8 @@ pub(crate) struct State {
     next: Option<Instant>,
     /// this run cannot use the feature.
     off: bool,
+    /// the rooms twitch said this login does not moderate (the line menu leaves its mod rows out).
+    not_mod: std::collections::HashSet<String>,
 }
 
 #[cfg(not(test))]
@@ -126,6 +128,18 @@ fn open_rooms(app: &App) -> Vec<String> {
     rooms
 }
 
+/// did twitch say this login does not moderate this room? a room not asked about yet, or asked with no answer, is
+/// not known either way (false).
+pub(crate) fn known_not_mod(app: &App, room: &str) -> bool {
+    app.modwatch.not_mod.contains(&room.to_ascii_lowercase())
+}
+
+/// a test says twitch refused this room.
+#[cfg(test)]
+pub(crate) fn mark_not_mod(app: &mut App, room: &str) {
+    app.modwatch.not_mod.insert(room.to_string());
+}
+
 /// once a tick.
 pub(crate) fn pump(app: &mut App) {
     let c = crate::talk::client(app);
@@ -147,12 +161,19 @@ fn step(app: &mut App, c: Option<Client>, now: Instant) {
         while let Ok((room, v)) = link.answers.try_recv() {
             app.modwatch.busy = false;
             match v {
-                Verdict::Watching => app.modwatch.due.insert(room, now + RENEW),
-                Verdict::NotMod => app.modwatch.due.insert(room, now + NOT_MOD),
+                Verdict::Watching => {
+                    app.modwatch.not_mod.remove(&room);
+                    app.modwatch.due.insert(room, now + RENEW)
+                }
+                Verdict::NotMod => {
+                    app.modwatch.not_mod.insert(room.clone());
+                    app.modwatch.due.insert(room, now + NOT_MOD)
+                }
                 Verdict::Later => app.modwatch.due.insert(room, now + RETRY),
                 Verdict::Stop => {
                     app.modwatch.off = true;
                     app.modwatch.due.clear();
+                    app.modwatch.not_mod.clear();
                     None
                 }
             };
@@ -164,6 +185,7 @@ fn step(app: &mut App, c: Option<Client>, now: Instant) {
     // a room closed is forgotten, so opening it again asks at once
     let open = open_rooms(app);
     app.modwatch.due.retain(|r, _| open.contains(r));
+    app.modwatch.not_mod.retain(|r| open.contains(r));
     if app.modwatch.busy || app.modwatch.next.is_some_and(|t| now < t) {
         return;
     }

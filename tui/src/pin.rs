@@ -13,7 +13,7 @@ use heatsync_core::Platform;
 use std::time::{Duration, Instant};
 
 /// the room a pin is for: twitch and kick have pins, youtube does not.
-fn pinnable(p: Platform) -> bool {
+pub(crate) fn pinnable(p: Platform) -> bool {
     p != Platform::Youtube
 }
 

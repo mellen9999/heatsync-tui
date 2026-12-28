@@ -4,6 +4,7 @@
 //! too, esc closes. a pick runs that key, so a row and its key can never do two different things.
 
 use super::cursor::cursor_line;
+use super::modrun::row_room;
 use crate::app::App;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use heatsync_core::chain::{self, Found};
@@ -76,6 +77,22 @@ fn line_of(app: &App) -> Option<Line> {
             .is_some_and(|l| l.paint.is_some())
             .then_some(false)
     });
+    let own = m.extra.mine || own_post;
+    let room = row_room(ch, m);
+    let id_here = !id.is_empty();
+    // the room's own streamer: twitch refuses a delete, timeout or ban of them, kick a timeout or ban
+    let streamer = room
+        .as_ref()
+        .is_some_and(|(p, r)| is_streamer(*p, r, &m.user));
+    // a login that can moderate on this platform: heatsync's, or the one made here (`login twitch|kick`); a room
+    // twitch said we do not moderate is out (modwatch), one it has not been asked about is not
+    let moderator = |p: Platform| {
+        app.hs.is_some() || (p != Platform::Youtube && crate::devmod::source_for(app, p).is_some())
+    };
+    let refused = room
+        .as_ref()
+        .is_some_and(|(p, r)| *p == Platform::Twitch && crate::modwatch::known_not_mod(app, r));
+    let in_room = ch.kind == TabKind::Channel && said;
     Some(Line {
         person,
         reply: said
@@ -88,15 +105,41 @@ fn line_of(app: &App) -> Option<Line> {
         log_link: crate::copyto::line_link(app).is_some(),
         links: !heatsync_core::links::find(&m.text).is_empty(),
         emotes,
-        whisper: m.platform == Platform::Twitch,
+        // twitch whispers go through a heatsync login or the one made here, never with neither
+        whisper: m.platform == Platform::Twitch
+            && (crate::devwhispers::account(app) || crate::devwhispers::device(app)),
         dm: crate::talk::client(app).is_some() && m.platform != Platform::Youtube,
         paint: paint.filter(|_| said),
         post: said && ch.kind == TabKind::Feed && heatsync_core::feedact::post_id(&id),
-        moderate: app.hs.is_some() && ch.kind == TabKind::Channel,
-        pinless: m.platform == Platform::Youtube,
+        moderate: in_room && !own && !refused && moderator(m.platform),
+        pin: in_room
+            && crate::talk::client(app).is_some()
+            && room.as_ref().is_some_and(|(p, _)| crate::pin::pinnable(*p))
+            && !refused,
+        own,
+        login: app.hs.is_some(),
+        id: id_here,
+        no_delete: streamer && m.platform == Platform::Twitch,
+        no_hit: streamer,
         edit: own_post,
         delete: own_post || (ch.kind == TabKind::Whispers && crate::ownact::is_my_dm(app, m)),
     })
+}
+
+/// is `user` the streamer of `room`: twitch names the room by the login, kick folds a name into its slug
+/// (lowercase, `_` as `-`). youtube names no streamer by login.
+fn is_streamer(platform: Platform, room: &str, user: &str) -> bool {
+    let fold = |s: &str| {
+        s.trim()
+            .trim_start_matches('@')
+            .to_lowercase()
+            .replace('_', "-")
+    };
+    match platform {
+        Platform::Twitch => user.eq_ignore_ascii_case(room),
+        Platform::Kick => !user.is_empty() && fold(user) == fold(room),
+        Platform::Youtube => false,
+    }
 }
 
 /// enter on a line that is not a folded run: its menu opens over the box.

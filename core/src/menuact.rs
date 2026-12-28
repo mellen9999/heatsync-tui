@@ -99,20 +99,31 @@ pub struct Line {
     pub paint: Option<bool>,
     /// it is a feed post.
     pub post: bool,
-    /// the mod rows: a login that can moderate, a chat room's line.
+    /// the mod rows: a login that can moderate this room (not known to be refused there), someone else's line.
     pub moderate: bool,
     /// your own post: it can be edited (its first ten minutes).
     pub edit: bool,
     /// your own post or dm line: it can be taken back.
     pub delete: bool,
-    /// the room has no pins (youtube): the mod rows go without one.
-    pub pinless: bool,
+    /// the line is yours (your own chat line or post): nobody to mention, mute, block, whisper, follow or moderate.
+    pub own: bool,
+    /// a heatsync login is held: what an account does (a vote, a reaction) shows.
+    pub login: bool,
+    /// the line has a platform id: what a delete or a pin names.
+    pub id: bool,
+    /// the person is the room's own streamer: twitch refuses a delete of their line, and both platforms a
+    /// timeout or ban of them.
+    pub no_delete: bool,
+    pub no_hit: bool,
+    /// the line can be pinned for the room: a heatsync login, a room with pins (not youtube), and not known
+    /// to be refused there.
+    pub pin: bool,
 }
 
-/// the rows of a line's menu, as action ids, in the order they show: who said it and answering first,
-/// then copying, then the person, the post, and a moderator's rows last (a login that is no mod there
-/// meets them least). the same order as the desktop app's line menu, less what a terminal has no key
-/// for. ids the colour map does not have (`emote_menu`, `react`, `tags`) draw in the plain colour.
+/// the rows of a line's menu, as action ids, in the order they show: the one order every heatsync app keeps (the
+/// site's docs/MENUS.md: the room, talk, copies, the person, card and logs), less what a terminal has no key for,
+/// and a post's own rows after. ids the colour map does not have (`emote_menu`, `react`, `tags`) draw in the
+/// plain colour.
 pub fn line_rows(l: &Line) -> Vec<&'static str> {
     let mut rows = Vec::new();
     let mut put = |on: bool, id: &'static str| {
@@ -120,9 +131,11 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
             rows.push(id);
         }
     };
+    // someone else's line: their rows. your own keeps the card and the copies
+    let other = l.person && !l.own;
     put(l.person, "card");
     put(l.reply, "reply");
-    put(l.person, "mention");
+    put(other, "mention");
     put(l.thread, "thread");
     put(l.person, "copy_name");
     put(true, "copy_message");
@@ -131,34 +144,60 @@ pub fn line_rows(l: &Line) -> Vec<&'static str> {
     put(l.thread, "copy_thread");
     put(l.links, "open");
     put(l.emotes, "emote_menu");
-    put(l.person, "mute");
-    put(l.person, "block");
-    put(l.person && !l.post, "report");
-    put(l.person && l.whisper, "whisper");
-    put(l.person && l.dm, "dm");
-    put(l.person, "follow");
+    put(other, "mute");
+    put(other, "block");
+    put(other && !l.post, "report");
+    put(other && l.whisper, "whisper");
+    put(other && l.dm, "dm");
+    put(other, "follow");
     put(l.paint == Some(false), "paint_hide");
     put(l.paint == Some(true), "paint_show");
     put(l.emotes, "block_emote");
-    for id in [
-        "upvote",
-        "bookmark",
-        "remove_bookmark",
-        "react",
-        "quote",
-        "report",
-        "tags",
-    ] {
-        // a chat line with a log link is quoted to the feed too (the site's quote to feed)
-        put(l.post || (id == "quote" && l.person && l.log_link), id);
-    }
+    // a post: a vote and a reaction need a heatsync login (never your own post's vote), a save does not, and
+    // a report is for someone else's
+    put(l.post && !l.own && l.login, "upvote");
+    put(l.post, "bookmark");
+    put(l.post, "remove_bookmark");
+    put(l.post && l.login, "react");
+    // a chat line with a log link is quoted to the feed too (the site's quote to feed)
+    put(l.post || (l.person && l.log_link), "quote");
+    put(l.post && !l.own, "report");
+    put(l.post, "tags");
     // what is yours to change, last before a moderator's rows, delete the very last of it
     put(l.edit, "edit");
     put(l.delete, "delete");
-    for id in ["delete_message", "timeout", "ban", "pin"] {
-        put(l.moderate && l.person && !(id == "pin" && l.pinless), id);
-    }
+    let hit = l.moderate && other;
+    put(hit && l.id && !l.no_delete, "delete_message");
+    put(hit && !l.no_hit, "timeout");
+    put(hit && !l.no_hit, "ban");
+    put(l.person && l.id && l.pin, "pin");
+    // laid out in the one order every heatsync app keeps (the site's docs/MENUS.md); a stable sort, so what
+    // the list has no place for (a terminal's open / emote rows, a post's own rows) follows in build order.
+    // a chat line's report is the list's report / gift sub; a post's report is a feed row
+    rows.sort_by_key(|id| place(id, l.post));
     rows
+}
+
+/// the shared order, groups top to bottom: the room (mod rows, pin), talk, copies, the person, card / logs / filter
+const ORDER: [&str; 5] = [
+    "held_allow held_deny delete_message timeout purge ban unban warn shoutout blocked_terms chat_modes shield mod_tools vip unvip mod unmod pin unpin",
+    "reply mention whisper dm",
+    "copy_name copy_message copy_link copy_thread copy_to_input quote",
+    "follow unfollow block unblock mute unmute no_pings allow_pings hide_in_tab unhide_in_tab paint_hide paint_show",
+    "card profile logs filter viewer_card note",
+];
+
+fn place(id: &str, post: bool) -> usize {
+    let id = if id == "report" && !post {
+        "viewer_card"
+    } else {
+        id
+    };
+    ORDER
+        .iter()
+        .enumerate()
+        .find_map(|(g, row)| row.split(' ').position(|x| x == id).map(|i| g * 100 + i))
+        .unwrap_or(900)
 }
 
 #[cfg(test)]
@@ -178,20 +217,20 @@ mod tests {
         assert_eq!(
             line_rows(&l),
             [
-                "card",
                 "reply",
                 "mention",
-                "copy_name",
-                "copy_message",
-                "copy_to_input",
-                "copy_link",
-                "mute",
-                "block",
-                "report",
                 "whisper",
                 "dm",
+                "copy_name",
+                "copy_message",
+                "copy_link",
+                "copy_to_input",
+                "quote",
                 "follow",
-                "quote"
+                "block",
+                "mute",
+                "card",
+                "report"
             ]
         );
     }
@@ -214,15 +253,22 @@ mod tests {
             paint: Some(true),
             post: true,
             moderate: true,
+            login: true,
+            id: true,
+            pin: true,
             ..Line::default()
         };
         let rows = line_rows(&l);
         assert!(!rows.contains(&"whisper") && !rows.contains(&"reply") && !rows.contains(&"dm"));
         assert!(rows.contains(&"paint_show") && !rows.contains(&"paint_hide"));
         let at = |id| rows.iter().position(|r| *r == id).unwrap();
-        assert!(at("open") < at("emote_menu") && at("emote_menu") < at("mute"));
-        assert!(at("upvote") > at("block_emote") && at("tags") < at("delete_message"));
-        assert_eq!(rows.last(), Some(&"pin"), "a moderator's rows come last");
+        assert!(at("open") < at("emote_menu") && at("upvote") > at("block_emote"));
+        assert!(
+            at("mute") < at("open") && at("tags") > at("card"),
+            "a post's own rows follow the list's"
+        );
+        assert_eq!(rows[0], "delete_message", "a moderator's rows lead");
+        assert!(at("pin") < at("card"));
         assert!(!rows.contains(&"edit") && !rows.contains(&"delete"));
         // every row has a colour of its own or is one of the three plain ones
         for id in rows {
@@ -240,6 +286,8 @@ mod tests {
             post: true,
             edit: true,
             delete: true,
+            own: true,
+            login: true,
             ..Line::default()
         };
         let rows = line_rows(&post);
@@ -261,13 +309,118 @@ mod tests {
         let l = Line {
             person: true,
             moderate: true,
-            pinless: true,
+            id: true,
+            pin: false,
             ..Line::default()
         };
         let rows = line_rows(&l);
         assert!(
-            rows.ends_with(&["delete_message", "timeout", "ban"]),
+            rows.starts_with(&["delete_message", "timeout", "ban"]),
             "{rows:?}"
         );
+    }
+
+    /// every context against what each row needs, written here apart from the code: a row shown where it
+    /// cannot work fails, and so does one hidden where it works.
+    #[test]
+    fn each_row_follows_who_can_use_it_in_every_context() {
+        for bits in 0..64u32 {
+            let b = |i: u32| bits & (1 << i) != 0;
+            let (own, moderate, login, post, no_delete, no_hit) =
+                (b(0), b(1), b(2), b(3), b(4), b(5));
+            let l = Line {
+                person: true,
+                reply: true,
+                whisper: true,
+                dm: true,
+                post,
+                own,
+                moderate,
+                login,
+                id: true,
+                pin: true,
+                no_delete,
+                no_hit,
+                ..Line::default()
+            };
+            let rows = line_rows(&l);
+            let say = format!("{l:?}");
+            let has = |id: &str| rows.contains(&id);
+            // someone else's line only
+            for id in [
+                "mention", "mute", "block", "whisper", "dm", "follow", "report",
+            ] {
+                assert_eq!(has(id), !own, "{id} {say}");
+            }
+            // yours or theirs
+            for id in [
+                "card",
+                "reply",
+                "copy_name",
+                "copy_message",
+                "copy_to_input",
+            ] {
+                assert!(has(id), "{id} {say}");
+            }
+            // a post's rows: the vote and the reaction are an account's, a save is not
+            assert_eq!(has("upvote"), post && !own && login, "upvote {say}");
+            assert_eq!(has("react"), post && login, "react {say}");
+            for id in ["bookmark", "remove_bookmark", "tags", "quote"] {
+                assert_eq!(has(id), post, "{id} {say}");
+            }
+            // moderation: a room you moderate, someone else's line, never the streamer's own
+            let hit = moderate && !own;
+            assert_eq!(has("delete_message"), hit && !no_delete, "delete {say}");
+            for id in ["timeout", "ban"] {
+                assert_eq!(has(id), hit && !no_hit, "{id} {say}");
+            }
+            assert!(
+                has("pin"),
+                "a pin is for any line of a room with pins {say}"
+            );
+        }
+    }
+
+    /// the site's docs/MENUS.md written out again, apart from the code: the one order of a line menu
+    #[test]
+    fn the_rows_keep_the_shared_order() {
+        let list: Vec<Vec<&str>> = [
+            "held_allow held_deny delete_message timeout purge ban unban warn shoutout blocked_terms chat_modes shield mod_tools vip unvip mod unmod pin unpin",
+            "reply mention whisper dm",
+            "copy_name copy_message copy_link copy_thread copy_to_input quote",
+            "follow unfollow block unblock mute unmute no_pings allow_pings hide_in_tab unhide_in_tab paint_hide paint_show",
+            "card profile logs filter viewer_card note",
+        ]
+        .iter()
+        .map(|g| g.split(' ').collect())
+        .collect();
+        let slot = |id: &str| {
+            let id = if id == "report" { "viewer_card" } else { id };
+            list.iter()
+                .enumerate()
+                .find_map(|(g, row)| row.iter().position(|x| *x == id).map(|i| (g, i)))
+        };
+        for bits in 0..256u32 {
+            let b = |i: u32| bits & (1 << i) != 0;
+            let l = Line {
+                person: true,
+                reply: b(0),
+                whisper: b(1),
+                dm: b(2),
+                log_link: b(3),
+                thread: b(4),
+                moderate: b(5),
+                paint: if b(6) { Some(b(7)) } else { None },
+                login: true,
+                id: true,
+                pin: true,
+                ..Line::default()
+            };
+            let rows = line_rows(&l);
+            let placed: Vec<_> = rows.iter().filter_map(|id| slot(id)).collect();
+            let mut sorted = placed.clone();
+            sorted.sort();
+            assert_eq!(placed, sorted, "{rows:?}");
+        }
     }
 }

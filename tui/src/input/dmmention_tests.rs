@@ -43,6 +43,7 @@ fn on_line(p: Platform, who: &str, fake: Option<&Arc<Fake>>) -> App {
     a.focus = a.channels.len() - 1;
     let mut m = crate::sendmark::stand_in(p, "room", who, "hi there", 1);
     m.extra.send = None;
+    m.extra.mine = false; // received, not a line of yours
     m.id = Some("m1".into());
     a.channels[a.focus].record(m, 1);
     press(&mut a, 'v');
