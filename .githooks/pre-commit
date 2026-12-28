@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# a commit that touches rust is turned down when the tree is not formatted: ci fails on the same check.
+# no build, under a second. wire it once per clone: git config core.hooksPath .githooks
+git diff --cached --quiet --diff-filter=ACMR -- '*.rs' && exit 0
+cargo fmt --all --check >/dev/null || {
+  echo "not formatted: run cargo fmt, then stage again" >&2
+  exit 1
+}
