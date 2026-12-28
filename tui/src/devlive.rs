@@ -3,6 +3,11 @@
 //! to the same code the server's frames go through (`feed::take_line`), so the tabs it lands in, the 2s wait
 //! for a first game, the event switches in settings and the drawing are shared, not copied.
 //!
+//! the channels you have a tab open for are read too (twitch and kick), followed or not: a room's own frames only
+//! come when heatsync's server has someone it can ask about that channel, so the tab would sit silent while the
+//! channel went live and switched. they ride the same read (live-status names the game of each), told as the same
+//! frames, and what the room already said is not said twice (`streamev`: the game each channel was last told).
+//!
 //! one source at a time, the best this machine has:
 //!   a heatsync login            the server's frames. this polls nothing
 //!   a twitch login that may     twitch's own list of the live channels it follows (helix, `user:read:follows`):
@@ -112,6 +117,8 @@ struct Job {
     src: Option<Arc<Source>>,
     look: Option<Look>,
     follows: Vec<Dev>,
+    /// the channels open as tabs (twitch and kick), followed or not
+    tabs: Vec<Dev>,
     /// who is live now, per platform (names live-status could not check stay as they were)
     before: picker::Live,
     ends: Ends,
@@ -186,6 +193,43 @@ fn devices(list: &Follows) -> Vec<Dev> {
     out
 }
 
+/// the twitch and kick channels open as tabs, as names live-status takes (no id: a tab knows none).
+fn open_tabs(app: &App) -> Vec<Dev> {
+    let mut out: Vec<Dev> = Vec::new();
+    for c in &app.channels {
+        for (platform, name) in c.subs() {
+            let login = name.to_lowercase();
+            if matches!(platform, Platform::Twitch | Platform::Kick)
+                && askable(platform, &login)
+                && !out
+                    .iter()
+                    .any(|d| d.platform == platform && d.login == login)
+            {
+                out.push(Dev {
+                    platform,
+                    login,
+                    id: String::new(),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// the channels to ask live-status about: the follows kept here, then the open tabs they do not already name.
+fn with_tabs(follows: &[Dev], tabs: &[Dev]) -> Vec<Dev> {
+    let mut all = follows.to_vec();
+    for t in tabs {
+        if !all
+            .iter()
+            .any(|d| d.platform == t.platform && d.login == t.login)
+        {
+            all.push(t.clone());
+        }
+    }
+    all
+}
+
 /// should rows be read at all: a live run with no heatsync login, and at least one row kind that shows.
 fn wanted(app: &App) -> bool {
     app.hs.is_none()
@@ -216,8 +260,9 @@ fn tick_at(app: &mut App, at: Instant) {
     }
     let src = app.twitch_src.clone().filter(|s| !s.is_gone());
     let follows = devices(&app.special.local_follows);
+    let tabs = open_tabs(app);
     let st = &mut app.special.live_rows;
-    if st.inflight || (src.is_none() && follows.is_empty()) {
+    if st.inflight || (src.is_none() && follows.is_empty() && tabs.is_empty()) {
         return;
     }
     let due = *st.next.get_or_insert(at + st.ends.soon);
@@ -229,6 +274,7 @@ fn tick_at(app: &mut App, at: Instant) {
         src,
         look: st.look.clone(),
         follows,
+        tabs,
         before: (
             st.tracker.names(Platform::Twitch),
             st.tracker.names(Platform::Kick),
@@ -332,6 +378,7 @@ fn round(job: Job) -> Answer {
         src,
         mut look,
         follows,
+        tabs,
         before,
         ends,
     } = job;
@@ -371,7 +418,27 @@ fn round(job: Job) -> Answer {
         }
         if let Some(l) = &look {
             if l.follows && !l.client_id.is_empty() && !l.user_id.is_empty() {
-                let lives = followed(l, &ends);
+                let mut lives = followed(l, &ends);
+                // the open tabs the followed-live list does not name: asked on their own
+                if let Ok(live) = &mut lives {
+                    let rest: Vec<Dev> = tabs
+                        .iter()
+                        .filter(|d| {
+                            !(d.platform == Platform::Twitch
+                                && live
+                                    .iter()
+                                    .any(|x| x.platform == d.platform && x.login == d.login))
+                        })
+                        .cloned()
+                        .collect();
+                    if !rest.is_empty() {
+                        match status(&rest, &before, &ends) {
+                            Ok(more) => live.extend(more),
+                            // half a list reads as channels going offline: the whole read fails and changes nothing
+                            Err(why) => return failed(Kind::Helix, why, look),
+                        }
+                    }
+                }
                 return Answer {
                     kind: Kind::Helix,
                     lives,
@@ -380,10 +447,11 @@ fn round(job: Job) -> Answer {
             }
         }
     }
-    let lives = if follows.is_empty() {
+    let asked = with_tabs(&follows, &tabs);
+    let lives = if asked.is_empty() {
         Ok(Vec::new())
     } else {
-        status(&follows, &before, &ends)
+        status(&asked, &before, &ends)
     };
     Answer {
         kind: Kind::Status,

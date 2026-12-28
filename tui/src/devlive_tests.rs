@@ -92,8 +92,10 @@ fn page(rows: &[serde_json::Value], cursor: Option<&str>) -> (u16, String) {
     )
 }
 
+/// live-status as it answers when the open tabs are asked about and nobody is live (the helix tests are about the
+/// followed list; the tabs of the test app are quiet)
 fn no_status() -> Ask {
-    Arc::new(|_, _| panic!("live-status was asked"))
+    Arc::new(|_, _| Some(http::LiveStatus::default()))
 }
 
 /// a live run with no heatsync login and a twitch login, and the rows source pointed at `base`.
@@ -621,4 +623,113 @@ fn a_login_without_the_permission_still_reads_the_follows_kept_here_with_no_ask(
     poll(&mut a, t);
     assert_eq!(words(&a), ["bob_7 went live"]);
     assert!(seen.lock().unwrap().is_empty());
+}
+
+/// live-status as it answers: who is live on each platform and the game each is playing (the shape the server
+/// sends, `{"live":[..],"kickLive":[..],"games":{..},"kickGames":{..}}`)
+fn said(raw: &str) -> http::LiveStatus {
+    serde_json::from_str(raw).unwrap()
+}
+
+/// an Ask that answers each call with the next scripted answer and keeps what it was asked.
+fn script(answers: Vec<http::LiveStatus>) -> (Ask, Calls) {
+    let asked: Calls = Default::default();
+    let (log, left) = (asked.clone(), Arc::new(Mutex::new(answers)));
+    let ask: Ask = Arc::new(move |t, k| {
+        log.lock().unwrap().push((t.to_vec(), k.to_vec()));
+        let mut v = left.lock().unwrap();
+        Some(if v.len() > 1 {
+            v.remove(0)
+        } else {
+            v[0].clone()
+        })
+    });
+    (ask, asked)
+}
+
+fn room_rows(a: &App, tab: usize) -> Vec<String> {
+    a.channels[tab]
+        .messages
+        .iter()
+        .filter_map(|m| m.note.as_ref().map(|n| format!("{} {}", m.user, n.what)))
+        .collect()
+}
+
+/// no heatsync login, no follows kept: the channels open as tabs are still read, their games come with live-status,
+/// and a go-live and a switch land as rows (what a signed-out twitch-only app saw nothing of)
+#[test]
+fn open_tabs_that_nobody_follows_get_went_live_and_switched_to_rows() {
+    let (status, asked) = script(vec![
+        said(r#"{"live":["x_7"],"kickLive":[],"games":{"x_7":"Diablo II"}}"#),
+        said(
+            r#"{"live":["x_7"],"kickLive":["ex_p5"],"games":{"x_7":"Diablo II: Resurrected"},"kickGames":{"ex_p5":"Just Chatting"}}"#,
+        ),
+    ]);
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    let mut t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty(), "the first read only starts the book");
+    assert_eq!(
+        asked.lock().unwrap()[0],
+        (vec!["x_7".to_string()], vec!["ex_p5".to_string()]),
+        "the two tabs, twitch and kick"
+    );
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a),
+        [
+            "ex_p5 went live — Just Chatting",
+            "x_7 switched to Diablo II: Resurrected"
+        ]
+    );
+}
+
+/// the room told the switch first (a frame at once), then the read an hour-ish later sees the same game: one row
+#[test]
+fn a_switch_the_room_already_told_is_not_told_again_by_the_read() {
+    let (status, _) = script(vec![
+        said(r#"{"live":["x_7"],"games":{"x_7":"Doom"}}"#),
+        said(r#"{"live":["x_7"],"games":{"x_7":"Heretic"}}"#),
+    ]);
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    let mut t = start(&mut a, Instant::now());
+    let room = heatsync_core::proto::parse(
+        r#"{"type":"stream:update","platform":"twitch","channel":"x_7","game":"Heretic","prevGame":"Doom"}"#,
+    );
+    let heatsync_core::proto::Event::Chat(l) = room else {
+        panic!("not a line")
+    };
+    crate::feed::take_line(&mut a, l, 1_000);
+    assert_eq!(
+        room_rows(&a, 0),
+        ["x_7 switched to Heretic"],
+        "the room's own row, in its own tab"
+    );
+    t += every(&a);
+    poll(&mut a, t);
+    // 90 seconds on: past the 60s text dedupe, so only the game memory can stop the repeat
+    let held: Vec<_> = (0..a.channels.len()).map(|i| room_rows(&a, i)).collect();
+    assert_eq!(held[0], ["x_7 switched to Heretic"], "{held:?}");
+    assert!(held[1].is_empty(), "{held:?}");
+}
+
+/// a twitch login that reads follows: helix names the followed channels, and a tab it does not name is asked on its
+/// own through live-status (only that tab, not the followed ones)
+#[test]
+fn a_followed_list_from_twitch_also_reads_the_tabs_it_does_not_name() {
+    let (base, _) = helix(|_, _| page(&[stream("amy_7", "Doom")], None));
+    let (status, asked) = script(vec![
+        said(r#"{"live":["x_7"],"games":{"x_7":"Doom"}}"#),
+        said(r#"{"live":["x_7"],"games":{"x_7":"Heretic"}}"#),
+    ]);
+    let mut a = app(Some(login(&[FOLLOWS])), &base, status);
+    let mut t = start(&mut a, Instant::now());
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["x_7 switched to Heretic"]);
+    assert_eq!(
+        asked.lock().unwrap()[0],
+        (vec!["x_7".to_string()], vec!["ex_p5".to_string()]),
+        "the tabs, not amy_7"
+    );
 }

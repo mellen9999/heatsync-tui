@@ -44,7 +44,13 @@ pub struct StreamEvents {
     recent: HashMap<(Key, String), u64>,
     /// channels' last hot-chat callout: key → at_ms.
     spiked: HashMap<Key, u64>,
+    /// the game each channel was last told to be on (a go-live's, a switch's): the same switch told again by
+    /// another source (the room's frame, then a poll of the follows, minutes apart) is the same news. offline clears.
+    game: HashMap<Key, String>,
 }
+
+/// channels whose last game is remembered.
+const GAME_KEYS: usize = 512;
 
 impl StreamEvents {
     pub fn new() -> Self {
@@ -93,6 +99,12 @@ impl StreamEvents {
         match ev.kind {
             StreamKind::Update => {
                 if !ev.prev_game.is_empty() {
+                    // a switch to the game this channel is already told to be on (the room said it, then a poll
+                    // of the follows did, or the other way round) is not a second row
+                    if self.game.get(&k).is_some_and(|g| *g == ev.game) {
+                        return Vec::new();
+                    }
+                    self.note_game(k, ev.game);
                     return self.show(line, now_ms);
                 }
                 if let Some((g, at)) = self.online.get(&k) {
@@ -115,10 +127,12 @@ impl StreamEvents {
                 if !self.seen.insert(k.clone()) {
                     return Vec::new();
                 }
+                self.note_game(k.clone(), ev.game.clone());
                 self.online.insert(k, (ev.game, now_ms));
                 self.show(line, now_ms)
             }
             StreamKind::Offline => {
+                self.game.remove(&k);
                 self.held.remove(&k);
                 self.online.remove(&k);
                 self.seen.remove(&k);
@@ -149,10 +163,20 @@ impl StreamEvents {
         let mut out = Vec::new();
         for k in due {
             if let Some((line, _)) = self.held.remove(&k) {
+                if let Some(g) = line.stream.as_ref().map(|s| s.game.clone()) {
+                    self.note_game(k, g);
+                }
                 out.extend(self.show(line, now_ms));
             }
         }
         out
+    }
+
+    fn note_game(&mut self, k: Key, game: String) {
+        if self.game.len() >= GAME_KEYS && !self.game.contains_key(&k) {
+            self.game.clear();
+        }
+        self.game.insert(k, game);
     }
 
     /// the 60s identical-text dedupe, then emit.
@@ -227,6 +251,33 @@ mod tests {
     }
 
     #[test]
+    fn a_switch_told_twice_by_two_sources_minutes_apart_is_one_row() {
+        let mut s = StreamEvents::new();
+        // the room says it at once; a poll of the follows says it again past the 60s text dedupe
+        assert_eq!(whats(&s.push(update("c", "B", "A"), 0)), ["switched to B"]);
+        assert!(s.push(update("c", "B", "A"), 90_000).is_empty());
+        // another real switch, and switching back, still show
+        assert_eq!(
+            whats(&s.push(update("c", "C", "B"), 91_000)),
+            ["switched to C"]
+        );
+        assert_eq!(
+            whats(&s.push(update("c", "B", "C"), 92_000)),
+            ["switched to B"]
+        );
+        // a go-live names the game too: a poll's switch to it is the same news
+        let mut s = StreamEvents::new();
+        s.push(online("c", "X"), 0);
+        assert!(s.push(update("c", "X", "W"), 120_000).is_empty());
+        // offline forgets it, so the next stream's switch to it shows
+        s.push(offline("c"), 130_000);
+        assert_eq!(
+            whats(&s.push(update("c", "X", "W"), 400_000)),
+            ["switched to X"]
+        );
+    }
+
+    #[test]
     fn first_game_update_waits_then_releases() {
         let mut s = StreamEvents::new();
         assert!(s.push(update("c", "X", ""), 1_000).is_empty());
@@ -285,7 +336,11 @@ mod tests {
         let mut s = StreamEvents::new();
         assert_eq!(s.push(update("c", "B", "A"), 0).len(), 1);
         assert!(s.push(update("c", "B", "A"), 59_999).is_empty());
-        assert_eq!(s.push(update("c", "B", "A"), 60_000).len(), 1);
+        // past the minute it is still the game the channel was told to be on: a second source saying it, not news
+        assert!(s.push(update("c", "B", "A"), 60_000).is_empty());
+        // switched away and back, it is news again
+        assert_eq!(s.push(update("c", "A", "B"), 61_000).len(), 1);
+        assert_eq!(s.push(update("c", "B", "A"), 62_000).len(), 1);
         // a different channel with the same words still shows
         assert_eq!(s.push(update("d", "B", "A"), 1).len(), 1);
     }

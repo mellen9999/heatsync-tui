@@ -719,10 +719,13 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
     if follow {
         // live list changed — the picker's cached rows are now stale.
         app.pick_cache.stale();
-        if app
-            .channels
-            .iter()
-            .any(|c| c.matches(l.platform, &l.channel))
+        // with a heatsync login the room's own frames speak for a channel with a tab (the server sends both and
+        // the room's is the real one); with none, the poll of the tabs and follows (`devlive`) is what tells
+        if app.hs.is_some()
+            && app
+                .channels
+                .iter()
+                .any(|c| c.matches(l.platform, &l.channel))
         {
             return Vec::new();
         }
@@ -791,11 +794,13 @@ fn release(app: &mut App, l: ChatLine, now: u64) {
         deliver(app, l, now);
         return;
     }
-    // a tab opened or the channel hidden while it waited: the room speaks for it, or nobody does
-    if app
-        .channels
-        .iter()
-        .any(|c| c.matches(l.platform, &l.channel))
+    // a tab opened or the channel hidden while it waited: the room speaks for it (with a heatsync login), or
+    // nobody does
+    if (app.hs.is_some()
+        && app
+            .channels
+            .iter()
+            .any(|c| c.matches(l.platform, &l.channel)))
         || crate::eventhide::is_hidden_here(app, l.platform, &l.channel)
     {
         return;
