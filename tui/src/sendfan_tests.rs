@@ -27,6 +27,7 @@ fn merged() -> (App, Receiver<net::Outbound>, Receiver<crate::twitch::Ask>) {
     a.focus = 0;
     a.mode = InputMode::Insert;
     a.me = vec!["me_tw".into(), "me_kk".into()];
+    a.me_twitch = vec!["me_tw".into()];
     a.me_kick = vec!["me_kk".into()];
     (a, rx, trx)
 }

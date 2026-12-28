@@ -221,7 +221,7 @@ pub(crate) fn drain_history(app: &mut App) {
                 .unwrap_or(0);
             // its own lines are yours; its time is what orders it among the copies of a send
             let msgs = msgs.into_iter().map(|mut m| {
-                m.extra.mine = is_me(me, &m.user);
+                m.extra.mine = is_me(names, m.platform, &m.user);
                 if m.extra.said_ms == 0 {
                     m.extra.said_ms = m.extra.ts * 1000;
                 }
@@ -547,7 +547,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         );
     }
     let evented = l.stream.is_some();
-    let mine = l.note.is_none() && is_me(me, &l.user);
+    let mine = l.note.is_none() && is_me(names, l.platform, &l.user);
     let chan = l.channel.clone();
     // a replayed line that says when it was said goes in by that time, cold. youtube says it in ms
     // only (`said_ms`), twitch and kick in either: whichever came, the line is placed by it
@@ -592,7 +592,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
         return;
     }
     // your own line coming back settles the stand-in typed a moment ago
-    let msg = if me.iter().any(|n| msg.user.eq_ignore_ascii_case(n)) {
+    let msg = if is_me(names, msg.platform, &msg.user) {
         // a line of yours landing means whatever kept you out of the room is over (a replay is history)
         if live {
             locks.clear(msg.platform, &chan);
@@ -1076,10 +1076,15 @@ fn drain_notes(app: &mut App, platform: Platform) {
     }
 }
 
-/// is `user` one of my names? case and a leading `@` (a youtube handle) don't matter.
-fn is_me(me: &[String], user: &str) -> bool {
+/// is `user` one of my names on `platform`? case and a leading `@` (a youtube handle) don't matter, and a name
+/// of mine on another platform is a stranger here (the same names the ping check goes by).
+fn is_me(names: crate::layout::Names, platform: Platform, user: &str) -> bool {
     let u = heatsync_core::filter::key(user);
-    !u.is_empty() && me.iter().any(|n| heatsync_core::filter::key(n) == u)
+    !u.is_empty()
+        && names
+            .on(platform)
+            .iter()
+            .any(|n| heatsync_core::filter::key(n) == u)
 }
 
 /// finished heatsync sends / mod actions → a line in the tab they belong to (so
@@ -2458,11 +2463,44 @@ mod tests {
         assert!(a.locks.get(Platform::Twitch, "x_7", now).is_some());
     }
 
+    /// a line is yours only on the platform its name is yours on: the twitch name marks twitch lines, the kick name
+    /// kick lines, the youtube handle youtube lines. a stranger on another platform who shares the name is not you:
+    /// not marked as yours, and their line does not end your lock.
+    #[test]
+    fn a_name_of_yours_marks_only_lines_of_its_own_platform_as_yours() {
+        let (mut a, tx) = live();
+        a.me = vec!["bob".into(), "kimme".into(), "yt_me".into()];
+        a.me_twitch = vec!["bob".into()];
+        a.me_kick = vec!["kimme".into()];
+        a.me_yt = vec!["yt_me".into()];
+        let now = crate::clock::now_ms();
+        let lock = heatsync_core::lock::Lock::timeout(600, now);
+        a.locks.put(Platform::Kick, "ex_p5", lock, now);
+        // someone on kick named like your twitch name: not you, and the lock stays
+        frame(&mut a, &tx, &kick_live("s1", "bob", "i am not you"));
+        assert!(!a.channels[KICK_TAB].messages.back().unwrap().extra.mine);
+        assert!(a.locks.get(Platform::Kick, "ex_p5", now).is_some());
+        // your kick name on a youtube line is a stranger too
+        let yt = |id: &str, user: &str| {
+            format!(
+                r#"{{"type":"youtube:chat","videoId":"vid1","messages":[{{"id":"{id}","user":"{user}","text":"hello"}}]}}"#
+            )
+        };
+        frame(&mut a, &tx, &yt("y1", "kimme"));
+        assert!(!a.channels[YT_TAB].messages.back().unwrap().extra.mine);
+        frame(&mut a, &tx, &yt("y2", "yt_me"));
+        assert!(a.channels[YT_TAB].messages.back().unwrap().extra.mine);
+        // your kick name on kick is you, and ends the lock
+        frame(&mut a, &tx, &kick_live("s2", "kimme", "i can talk"));
+        assert!(a.channels[KICK_TAB].messages.back().unwrap().extra.mine);
+        assert!(a.locks.get(Platform::Kick, "ex_p5", now).is_none());
+    }
+
     #[test]
     fn a_line_of_yours_landing_ends_the_lock_and_a_replay_of_one_does_not() {
         let (mut a, tx) = live();
         a.me = vec!["me".into()];
-        a.me_twitch = vec!["me".into()];
+        a.me_kick = vec!["me".into()];
         let now = crate::clock::now_ms();
         let lock = heatsync_core::lock::Lock::timeout(600, now);
         a.locks.put(Platform::Kick, "ex_p5", lock, now);
