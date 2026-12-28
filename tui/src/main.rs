@@ -144,6 +144,8 @@ mod livepick;
 mod livetabs;
 #[cfg(test)]
 mod loadtime_tests;
+#[cfg(test)]
+mod soak_tests;
 mod localfollow;
 mod localhide;
 mod lock;
