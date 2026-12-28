@@ -2,6 +2,19 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.26 - 2026-12-27
+
+### chat
+
+- a line that pings you ends its name in a plain white `:` on the red row, in place of the blue bar that read as a purple rectangle. the keys screen drops the bar's line
+- twitch whispers read and send with a twitch login alone, no heatsync account. `heatsync-tui login twitch whispers` asks twitch for the one extra permission (add `mod` for the mod permissions too), and the whispers tab says which part needs which login and the command that fixes it. heatsync dms still need a heatsync login
+- twitch keeps no whisper history, so the tab shows whispers from now on, and says so when twitch ends the whisper connection or the first connect has to retry
+
+### fixed
+
+- the bottom row drops its green connected dot: connected shows only the count, and while chat is not connected yet it says so in yellow
+- an update check waits out a new file that is briefly busy instead of calling the update broken
+
 ## 0.20.25 - 2026-12-27
 
 ### chat
