@@ -7,7 +7,8 @@ name: release
 # the tag must match tui/Cargo.toml and CHANGELOG.md has to have a section for it; the release notes are that section.
 #
 # a manual run (workflow_dispatch) builds and smoke-tests the files and stops
-# there, so they can be looked at before anything is published.
+# there, so they can be looked at before anything is published. a tag run first checks the release gate
+# (scripts/release-gate.sh): main's ci and a nightly, both green on the tagged commit.
 #
 # every runner builds its own platform natively, so each binary is run once
 # (`--version`) before it is uploaded. crates.io is not touched: `cargo
@@ -29,12 +30,22 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: read
+      actions: read
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # a tag publishes only a commit that main's ci and a nightly (windows, macos, any-terminal, packaged, audit) both
+      # passed: the push ci is linux alone. nothing is built or published until this passes. red? it says what to run;
+      # then re-run this run's failed jobs. a manual run (workflow_dispatch) builds only and skips it
+      - name: release gate
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/release-gate.sh "$GITHUB_SHA"
       - id: v
         env:
           REF_TYPE: ${{ github.ref_type }}
