@@ -10,7 +10,6 @@ use crate::devmod::{act, Api, Reply};
 use crate::grant::tests::FakeNet;
 use crate::grant::{self, Check, Source};
 use crate::hsauth::ModAction;
-use crate::platlogin;
 
 type Seen = (String, String, String, Option<String>, Option<Value>);
 
@@ -99,29 +98,7 @@ fn user(id: &str) -> (u16, Value) {
 }
 
 #[test]
-fn a_first_login_still_asks_for_chat_only() {
-    // no word after the platform = the page as it always was; `mod` is the one thing that adds the ask
-    use platlogin::{page_url, wants, Ask};
-    let ask = |p, words: &[&str]| wants(Some(p), words.iter().copied());
-    let page = "https://h.test/cli";
-    let t = heatsync_core::Platform::Twitch;
-    assert_eq!(ask(t, &[]), Ok(Ask::default()));
-    assert_eq!(page_url(page, Ask::default()), page);
-    let asks = |words: &[&str]| page_url(page, ask(t, words).unwrap());
-    assert_eq!(asks(&["mod"]), "https://h.test/cli?ask=mod");
-    assert_eq!(asks(&["whispers"]), "https://h.test/cli?ask=whispers");
-    for both in [["mod", "whispers"], ["whispers", "MOD"]] {
-        assert_eq!(asks(&both), "https://h.test/cli?ask=mod,whispers");
-    }
-    assert_eq!(ask(t, &["admin"]), Err("admin".into()));
-    // kick has no whispers
-    let k = heatsync_core::Platform::Kick;
-    assert_eq!(ask(k, &["whispers"]), Err("whispers".into()));
-    assert!(ask(k, &["mod"]).is_ok());
-}
-
-#[test]
-fn the_first_mod_action_with_a_chat_only_login_asks_for_the_mod_scopes_and_touches_nothing() {
+fn the_first_mod_action_with_a_chat_only_login_is_asked_once_and_touches_nothing_before() {
     let (src, _) = twitch_src(&["chat:read", "chat:edit", "user:write:chat"]);
     let api = Platformfake::new(vec![]);
     let (o, stop) = act(
@@ -134,8 +111,9 @@ fn the_first_mod_action_with_a_chat_only_login_asks_for_the_mod_scopes_and_touch
     );
     assert!(!o.ok);
     assert!(stop, "a nuke would fail the same way on every line");
+    // asked once and not given (nothing can be asked in a test): how to allow it, in the one command
     assert!(
-        o.text.contains("heatsync-tui login twitch mod"),
+        o.text.contains("heatsync-tui login twitch") && !o.text.contains("login twitch mod"),
         "{}",
         o.text
     );
@@ -157,7 +135,11 @@ fn a_delete_needs_the_delete_scope_not_the_ban_one() {
         "msg-1",
         &ModAction::Delete,
     );
-    assert!(o.text.contains("login twitch mod"), "{}", o.text);
+    assert!(
+        o.text.contains("heatsync-tui login twitch") && !o.text.contains("login twitch mod"),
+        "{}",
+        o.text
+    );
     assert!(api.urls().is_empty());
 }
 
@@ -293,7 +275,11 @@ fn a_missing_scope_answer_from_twitch_asks_again_rather_than_calling_it_a_dead_l
         "troll",
         &ModAction::Ban(None),
     );
-    assert!(o.text.contains("login twitch mod"), "{}", o.text);
+    assert!(
+        o.text.contains("heatsync-tui login twitch") && !o.text.contains("login twitch mod"),
+        "{}",
+        o.text
+    );
 }
 
 #[test]
@@ -373,7 +359,11 @@ fn kick_refusal_is_told_apart_by_kicks_own_scope_list() {
         "troll",
         &ModAction::Ban(None),
     );
-    assert!(o.text.contains("login kick mod"), "{}", o.text);
+    assert!(
+        o.text.contains("heatsync-tui login kick") && !o.text.contains("login kick mod"),
+        "{}",
+        o.text
+    );
     assert!(stop);
     // it was, and kick still says no: not a mod there
     let mut r = refused();

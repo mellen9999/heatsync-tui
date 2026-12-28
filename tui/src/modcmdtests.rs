@@ -202,7 +202,10 @@ fn kick_without_any_login_says_how_to_log_in_in_its_own_words() {
         true,
     );
     let said = a.status.clone().unwrap();
-    assert!(said.contains("login kick mod"), "{said}");
+    assert!(
+        said.contains("heatsync-tui login kick") && !said.contains("login kick mod"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -235,7 +238,10 @@ fn twitch_without_a_login_says_to_log_in_and_sends_nothing() {
         true,
     );
     let said = a.status.clone().unwrap();
-    assert!(said.contains("login twitch mod"), "{said}");
+    assert!(
+        said.contains("heatsync-tui login twitch") && !said.contains("login twitch mod"),
+        "{said}"
+    );
 }
 
 #[test]

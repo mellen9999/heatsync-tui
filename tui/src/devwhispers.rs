@@ -1,5 +1,7 @@
 //! twitch whispers with no heatsync account: read over twitch's eventsub websocket and sent through helix, both
-//! with the login kept on this machine (`login twitch whispers`). one path at a time: a heatsync login that
+//! with the login kept on this machine (`login twitch`, which asks for whispers with everything else). a login made
+//! before that lacks the permission: opening the whispers tab (or a `/w`) asks once for all of them, and never
+//! again. one path at a time: a heatsync login that
 //! carries whispers ([`account`]) keeps them, and this reader stops. twitch keeps no history, and nothing here
 //! is written to disk. nothing here ever prints or logs a token.
 
@@ -26,7 +28,7 @@ use crate::social::{Msg, Told};
 use crate::special;
 
 const READ: &str = "user:read:whispers";
-const MANAGE: &str = crate::devtools::WHISPERS_SCOPE;
+const MANAGE: &str = crate::union::WHISPERS;
 /// how often a waiting reader looks up to see whether it was stopped.
 const TICK: Duration = Duration::from_millis(200);
 const WELCOME: Duration = Duration::from_secs(10);
@@ -52,11 +54,11 @@ impl Default for Ends {
     }
 }
 
-/// why the reader gave up for good. `with_mod`: the login also moderates, so the fix has to keep that.
+/// why the reader gave up for good.
 #[derive(Debug, PartialEq)]
 enum Why {
-    NeedScope { with_mod: bool },
-    Revoked { with_mod: bool },
+    NeedScope,
+    Revoked,
     LoggedOut,
 }
 
@@ -85,6 +87,10 @@ pub(crate) struct State {
     reader: Option<Reader>,
     /// why there is no reader and none will be started this run.
     ended: Option<String>,
+    /// the reader stopped because the login lacks the whispers permission: opening the tab asks for it (once).
+    need_scope: bool,
+    /// the one ask is open in the browser, waiting for its yes.
+    asking: bool,
     told_history: bool,
     /// the heatsync socket is signed in, so whispers come over it.
     pub(crate) socket: bool,
@@ -127,36 +133,99 @@ pub(crate) fn dms_need_heatsync(app: &App) -> bool {
     !account(app) && device(app)
 }
 
-/// the command that gets the permission, keeping mod for a login that has it.
-fn need_scope(with_mod: bool) -> &'static str {
-    if with_mod {
-        tr("whispers.need_scope_mod")
-    } else {
-        tr("whispers.need_scope")
-    }
-}
-
-/// the login holds the mod permission (the three the device mod login asks for come together).
-fn moderates(scopes: &[String]) -> bool {
-    scopes.iter().any(|s| s == "moderator:manage:banned_users")
-}
-
 fn words(why: Why) -> String {
     match why {
-        Why::NeedScope { with_mod } => need_scope(with_mod).into(),
-        Why::Revoked { with_mod } => {
-            format!("{} · {}", tr("whispers.revoked"), need_scope(with_mod))
-        }
+        Why::NeedScope => tr("whispers.need_scope").into(),
+        Why::Revoked => format!("{} · {}", tr("whispers.revoked"), tr("whispers.need_scope")),
         Why::LoggedOut => grant::log_in_again(Platform::Twitch),
     }
 }
 
+/// does the login hold a permission that reads whispers (`user:manage:whispers`, or the older read-only one)?
+fn can_read(scopes: &[String]) -> bool {
+    scopes.iter().any(|s| s == READ || s == MANAGE)
+}
+
+/// twitch's own word on whether the login still lacks the whispers permission (false when it could not say).
+fn lacks(src: &Source) -> bool {
+    match src.look(crate::clock::now_secs() as i64) {
+        Some((_, Check::Valid { scopes, .. })) => !can_read(&scopes),
+        _ => false,
+    }
+}
+
+/// the one line for a login that was asked and said no (or let the code run out).
+fn off() -> String {
+    trf(
+        "devtools.off",
+        &[("what", "whispers"), ("platform", "twitch")],
+    )
+}
+
+/// the ask for every permission the login lacks, worded for whispers: the page and the code go out through `say`.
+fn ask_for(
+    src: &Source,
+    still_lacks: &dyn Fn() -> bool,
+    say: impl FnOnce(String),
+) -> Result<(), String> {
+    crate::union::ask(
+        src,
+        still_lacks,
+        |url, code| {
+            trf(
+                "devtools.ask",
+                &[
+                    ("what", "whispers"),
+                    ("platform", "twitch"),
+                    ("url", url),
+                    ("code", code),
+                ],
+            )
+        },
+        say,
+    )
+}
+
 /// the whispers tab was opened with no heatsync login to fill it: say what stands in the way, if anything.
 pub(crate) fn opened(app: &mut App) {
-    if app.twitch_src.as_ref().is_none_or(|s| s.is_gone()) {
+    let Some(src) = app.twitch_src.clone().filter(|s| !s.is_gone()) else {
         app.status = Some(tr("whispers.need_twitch").into());
-    } else if let Some(why) = &app.special.direct.ended {
+        return;
+    };
+    let d = &mut app.special.direct;
+    if d.need_scope && !d.asking {
+        // the login lacks the permission and this is the person using the feature: ask once, for all of them
+        d.asking = true;
+        let tx = app.special.social_tx.clone();
+        std::thread::spawn(move || {
+            let said = tx.clone();
+            let r = ask_for(&src, &|| lacks(&src), |t| {
+                let _ = said.send(Msg::Asking(t));
+            });
+            let _ = tx.send(Msg::Allowed(r));
+        });
+    }
+    if let Some(why) = &app.special.direct.ended {
         app.status = Some(why.clone());
+    }
+}
+
+/// the ask opened by [`opened`] is over: a yes starts the reader on the next tick, a no says how to allow it.
+pub(crate) fn allowed(app: &mut App, answer: Result<(), String>) {
+    let d = &mut app.special.direct;
+    d.asking = false;
+    match answer {
+        Ok(()) => {
+            d.need_scope = false;
+            d.ended = None;
+            app.status = None;
+        }
+        Err(e) => {
+            d.need_scope = false;
+            let said = if e.is_empty() { off() } else { e };
+            d.ended = Some(said.clone());
+            app.status = Some(said);
+        }
     }
 }
 
@@ -188,6 +257,7 @@ pub(crate) fn tick(app: &mut App) {
             Event::Retrying => app.status = Some(tr("whispers.retrying").into()),
             Event::Whisper(line) => special::event(app, ChatEvent::Special(*line)),
             Event::Ended(why) => {
+                app.special.direct.need_scope = why == Why::NeedScope;
                 let said = words(why);
                 app.status = Some(said.clone());
                 app.special.direct.ended = Some(said);
@@ -292,9 +362,8 @@ fn session(src: &Source, ends: &Ends, tx: &Sender<Event>, stop: &AtomicBool) -> 
         }
         Check::Down => return None,
     };
-    let with_mod = moderates(&scopes);
-    if !scopes.iter().any(|s| s == READ || s == MANAGE) {
-        return Some(Why::NeedScope { with_mod });
+    if !can_read(&scopes) {
+        return Some(Why::NeedScope);
     }
     let (mut ws, id, mut keepalive) = open(&ends.ws, stop)?;
     let status = agent()
@@ -305,7 +374,7 @@ fn session(src: &Source, ends: &Ends, tx: &Sender<Event>, stop: &AtomicBool) -> 
         .map(|r| r.status().as_u16());
     match status {
         Ok(202) => {}
-        Ok(403) => return Some(Why::Revoked { with_mod }),
+        Ok(403) => return Some(Why::Revoked),
         _ => {
             let _ = tx.send(Event::Retrying);
             return None;
@@ -322,7 +391,7 @@ fn session(src: &Source, ends: &Ends, tx: &Sender<Event>, stop: &AtomicBool) -> 
         match next(&mut ws).ok()? {
             None if heard.elapsed() > keepalive + ends.slack => return None,
             None => {}
-            Some(Frame::Revoked) => return Some(Why::Revoked { with_mod }),
+            Some(Frame::Revoked) => return Some(Why::Revoked),
             Some(Frame::Reconnect(url)) => {
                 if !ours(&url, ends) {
                     return None;
@@ -361,7 +430,10 @@ pub(crate) fn send(app: &mut App, known: Option<Contact>, to: &str, told: Told) 
     );
     let to = to.to_string();
     std::thread::spawn(move || {
-        let _ = tx.send(match deliver(&src, &ends, known, &to, &told.text) {
+        let say = |t: String| {
+            let _ = tx.send(Msg::Asking(t));
+        };
+        let _ = tx.send(match deliver(&src, &ends, known, &to, &told.text, &say) {
             Ok(who) => Msg::Whispered(who, told),
             Err(why) => Msg::Missing(why, format!("/w {to} {}", told.text)),
         });
@@ -391,6 +463,7 @@ fn deliver(
     known: Option<Contact>,
     to: &str,
     text: &str,
+    say: &dyn Fn(String),
 ) -> Result<Contact, String> {
     let down = || tr("whispers.err_down").to_string();
     let nobody = || trf("input.talk_no_user_twitch", &[("to", to)]);
@@ -410,7 +483,19 @@ fn deliver(
             Check::Down => return Err(down()),
         };
         if !scopes.iter().any(|s| s == MANAGE) {
-            return Err(need_scope(moderates(&scopes)).into());
+            // sending needs more than reading: asked once for every permission, then the same line goes out
+            if first {
+                let lacks_manage = || {
+                    matches!(src.look(crate::clock::now_secs() as i64),
+                        Some((_, Check::Valid { scopes, .. })) if !scopes.iter().any(|s| s == MANAGE))
+                };
+                match ask_for(src, &lacks_manage, say) {
+                    Ok(()) => continue,
+                    Err(e) if e.is_empty() => return Err(off()),
+                    Err(e) => return Err(e),
+                }
+            }
+            return Err(off());
         }
         let bearer = format!("Bearer {token}");
         let who = match &known {

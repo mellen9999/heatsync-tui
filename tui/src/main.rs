@@ -258,6 +258,7 @@ mod trending;
 mod twitch;
 #[cfg(all(test, target_os = "linux"))]
 mod underpx_tests;
+mod union;
 mod userheat;
 mod wheel;
 #[cfg(test)]
@@ -392,17 +393,15 @@ fn main() -> io::Result<()> {
                 }
             };
             let words = args.iter().skip(2).map(String::as_str);
-            let ask = match platlogin::wants(which, words) {
-                Ok(a) => a,
-                Err(word) => {
-                    eprintln!("{}", platlogin::what(&word));
-                    std::process::exit(2);
-                }
-            };
+            // `mod` and `whispers` are old words for the same login, which asks for all of it
+            if let Err(word) = platlogin::wants(which, words) {
+                eprintln!("{}", platlogin::what(&word));
+                std::process::exit(2);
+            }
             intr::login_phase();
             // an interactive login drops you into the chat, same as plain `hs`
             let opened = match which {
-                Some(p) => platlogin::login(p, ask)?,
+                Some(p) => platlogin::login(p)?,
                 None => cli::login()?,
             };
             intr::plain_phase();

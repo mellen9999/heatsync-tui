@@ -124,21 +124,27 @@ pub(super) fn run(app: &mut App, text: &str, term: String, secs: u32) {
         });
         return;
     }
-    let doer = move |p: Platform, room: &str, id: &str| -> (Outcome, bool) {
-        match if p == Platform::Twitch { &tw } else { &kk } {
-            Some(src) => {
-                crate::devmod::act(&crate::devmod::Live, src, p, room, id, &ModAction::Delete)
+    crate::devmod::spawn_note(app.hs_tx.clone(), platform, room, move |say| {
+        let doer = |p: Platform, room: &str, id: &str| -> (Outcome, bool) {
+            match if p == Platform::Twitch { &tw } else { &kk } {
+                Some(src) => crate::devmod::act_asking(
+                    &crate::devmod::Live,
+                    src,
+                    p,
+                    room,
+                    id,
+                    &ModAction::Delete,
+                    say,
+                ),
+                None => (
+                    Outcome {
+                        ok: false,
+                        text: trf("devmod.login_first", &[("platform", p.id())]),
+                    },
+                    true,
+                ),
             }
-            None => (
-                Outcome {
-                    ok: false,
-                    text: trf("devmod.login_first", &[("platform", p.id())]),
-                },
-                true,
-            ),
-        }
-    };
-    crate::devmod::spawn_note(app.hs_tx.clone(), platform, room, move || {
+        };
         go(&doer, &all, &term)
     });
 }

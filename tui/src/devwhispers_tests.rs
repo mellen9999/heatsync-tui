@@ -262,33 +262,47 @@ fn a_revocation_stops_the_reader_and_says_why() {
     until(&mut a, |a| a.special.direct.ended.is_some());
     let said = a.status.clone().unwrap();
     assert!(said.starts_with(tr("whispers.revoked")), "{said}");
-    assert!(said.contains("login twitch mod whispers"), "{said}");
+    assert!(said.contains("heatsync-tui login twitch"), "{said}");
     tick(&mut a);
     assert!(a.special.direct.reader.is_none(), "not started again");
 }
 
 #[test]
-fn a_login_without_the_permission_is_told_the_command_that_keeps_mod() {
-    for (scopes, want) in [
-        (vec!["chat:read"], "whispers.need_scope"),
-        (
-            vec!["chat:read", "moderator:manage:banned_users"],
-            "whispers.need_scope_mod",
-        ),
+fn a_login_without_the_permission_says_the_one_command_and_is_asked_once_on_opening_the_tab() {
+    // mod or not, the same line and the same command: one login covers both
+    for scopes in [
+        vec!["chat:read"],
+        vec!["chat:read", "moderator:manage:banned_users"],
     ] {
         let mut a = app(
             login(&scopes),
             ends("http://127.0.0.1:1", "ws://127.0.0.1:1/"),
         );
         until(&mut a, |a| a.status.is_some());
-        assert_eq!(a.status.as_deref(), Some(tr(want)));
-        // opening the tab again says it again
+        assert_eq!(a.status.as_deref(), Some(tr("whispers.need_scope")));
+        assert!(a.special.direct.need_scope);
+        // opening the tab asks for the permission (nothing can be asked in a test: a no), and says how to allow it
         a.status = None;
         crate::talk::load_history(&mut a);
-        assert_eq!(a.status.as_deref(), Some(tr(want)));
+        assert!(a.special.direct.asking);
+        let began = Instant::now();
+        while a.special.direct.asking {
+            assert!(
+                began.elapsed() < Duration::from_secs(15),
+                "the ask never ended"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+            crate::talk::drain(&mut a);
+        }
+        let off = trf(
+            "devtools.off",
+            &[("what", "whispers"), ("platform", "twitch")],
+        );
+        assert_eq!(a.status.as_deref(), Some(off.as_str()));
+        assert!(!a.special.direct.need_scope, "asked once, not again");
+        assert!(off.contains("heatsync-tui login twitch"), "{off}");
     }
-    assert!(tr("whispers.need_scope").contains("login twitch whispers`"));
-    assert!(tr("whispers.need_scope_mod").contains("login twitch mod whispers`"));
+    assert!(tr("whispers.need_scope").contains("login twitch`"));
 }
 
 #[test]
@@ -405,7 +419,11 @@ fn every_refusal_is_said_in_plain_words_and_the_command_comes_back() {
         ends("http://127.0.0.1:1", "ws://127.0.0.1:1/"),
     );
     send_and_drain(&mut a, "bob", "hello");
-    assert_eq!(a.status.as_deref(), Some(tr("whispers.need_scope")));
+    let off = trf(
+        "devtools.off",
+        &[("what", "whispers"), ("platform", "twitch")],
+    );
+    assert_eq!(a.status, Some(off));
 }
 
 #[test]
@@ -468,10 +486,7 @@ fn a_twitch_login_without_the_permission_asks_for_it_by_name_and_a_dm_asks_for_t
     until(&mut a, |a| a.special.direct.ended.is_some());
     let said = line(&mut a).expect("a line");
     assert_eq!(said, tr("whispers.need_scope"));
-    assert!(
-        said.contains("heatsync-tui login twitch whispers"),
-        "{said}"
-    );
+    assert!(said.contains("heatsync-tui login twitch"), "{said}");
     // still a box that sends (the send says the same thing), never read-only
     assert!(!crate::composer::readonly(&a, a.channels.get(a.focus)));
     // a dm, and the list of conversations, are the heatsync login's: say that, name its command, send nothing
@@ -494,7 +509,7 @@ fn no_login_names_both_ways_in_and_a_heatsync_login_alone_says_nothing() {
     assert!(said.ends_with("heatsync-tui login"), "{said}");
     // the way in with twitch alone is on the status line, where the tab opened
     crate::talk::load_history(&mut a);
-    assert!(tr("whispers.need_twitch").contains("heatsync-tui login twitch whispers"));
+    assert!(tr("whispers.need_twitch").contains("heatsync-tui login twitch"));
     assert_eq!(a.status.as_deref(), Some(tr("whispers.need_twitch")));
     assert!(crate::composer::readonly(&a, a.channels.get(a.focus)));
     // a dm with neither says the plain not-logged-in line, and its command
@@ -521,43 +536,33 @@ fn no_login_names_both_ways_in_and_a_heatsync_login_alone_says_nothing() {
 // whoever holds what, every line names a command, and none sends them to one that leaves the tab as it is
 #[test]
 fn every_line_names_a_command_that_moves_the_tab_on() {
-    // neither login -> `login` (everything), and `login twitch whispers` from the status line (twitch only)
+    // neither login -> `login` (everything), and `login twitch` from the status line (twitch only)
     let neither = tr("whispers.signed_out");
-    // twitch without the permission -> `login twitch whispers`, which keeps what the login has
+    // twitch without the permission -> `login twitch`, which asks for all of it at once
     let scope = tr("whispers.need_scope");
     // twitch with it -> `login` for the dms
     let only = tr("whispers.twitch_only");
     for (text, command) in [
         (neither, "heatsync-tui login"),
-        (
-            tr("whispers.need_twitch"),
-            "heatsync-tui login twitch whispers",
-        ),
-        (scope, "heatsync-tui login twitch whispers"),
+        (tr("whispers.need_twitch"), "heatsync-tui login twitch"),
+        (scope, "heatsync-tui login twitch"),
         (only, "heatsync-tui login"),
         (tr("whispers.need_heatsync"), "heatsync-tui login"),
     ] {
         assert!(text.contains(command), "{text}");
     }
-    // the command a twitch login without the permission is given is never the one it just ran
-    assert!(!scope.ends_with("heatsync-tui login twitch`"));
-    // a login made for whispers keeps the mod permission it holds, and the whispers one when mod is asked for
-    use crate::devtools::held;
-    let has = |s: &[&str]| held(&s.iter().map(|x| x.to_string()).collect::<Vec<_>>(), None);
-    let h = has(&["moderator:manage:banned_users", MANAGE]);
-    assert!(h.mod_too && h.whispers);
-    assert!(!has(&["chat:read"]).whispers);
-    let ask = |h: crate::devtools::Held| crate::platlogin::Ask {
-        mod_too: h.mod_too,
-        whispers: h.whispers,
-    };
-    assert_eq!(
-        crate::platlogin::page_url(
-            "https://h.test/cli",
-            ask(has(&["moderator:manage:banned_users", MANAGE]))
-        ),
-        "https://h.test/cli?ask=mod,whispers"
-    );
+    // one login: no line sends anyone to a separate `whispers` or `mod` login
+    for key in [
+        "whispers.need_twitch",
+        "whispers.need_scope",
+        "devtools.off",
+    ] {
+        let text = tr(key);
+        assert!(
+            !text.contains("login twitch whispers") && !text.contains("login twitch mod"),
+            "{text}"
+        );
+    }
 }
 
 #[test]

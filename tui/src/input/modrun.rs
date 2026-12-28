@@ -103,14 +103,15 @@ pub(super) fn run_mod_in(
             &[("chan", &name), ("platform", platform.id())],
         ));
         let chan = name.clone();
-        crate::devmod::spawn_note(app.hs_tx.clone(), platform, name, move || {
-            crate::devmod::act(
+        crate::devmod::spawn_note(app.hs_tx.clone(), platform, name, move |say| {
+            crate::devmod::act_asking(
                 &crate::devmod::Live,
                 &src,
                 platform,
                 &chan,
                 &target,
                 &action,
+                say,
             )
             .0
         });

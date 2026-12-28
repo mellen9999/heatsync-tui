@@ -695,8 +695,16 @@ fn platform_lines(auth: &config::Auth, all: bool, twitch_can: Option<String>) ->
 fn twitch_can(check: grant::Check) -> Option<String> {
     match check {
         grant::Check::Valid { scopes, .. } if !scopes.is_empty() => {
-            let scopes: Vec<String> = scopes.iter().map(|s| clean(s)).collect();
-            Some(trf("cli.login_can", &[("scopes", &scopes.join(", "))]))
+            let held: Vec<String> = scopes.iter().map(|s| clean(s)).collect();
+            let can = trf("cli.login_can", &[("scopes", &held.join(", "))]);
+            // a login made before the one-login ask lacks some: said once here, and asked once when a feature needs one
+            let lacking = crate::union::missing(Platform::Twitch, &scopes).len();
+            Some(if lacking == 0 {
+                can
+            } else {
+                let more = trf("cli.login_asks_once", &[("n", &lacking.to_string())]);
+                format!("{can}\n          {more}")
+            })
         }
         _ => None,
     }
@@ -1683,6 +1691,15 @@ mod tests {
             can.contains("user:read:follows") && can.contains("user:read:whispers"),
             "{can}"
         );
+        // an older login says how many permissions it will ask for once, and how to do it now
+        assert!(
+            can.contains("18 permissions") && can.contains("heatsync-tui login twitch"),
+            "{can}"
+        );
+        let all: Vec<&str> = crate::union::twitch();
+        assert!(!twitch_can(valid(&all))
+            .unwrap()
+            .contains("permissions not allowed"));
         // not vouched for, or no answer: no line, and the rest of status is untouched
         assert_eq!(twitch_can(grant::Check::Invalid), None);
         assert_eq!(twitch_can(grant::Check::Down), None);

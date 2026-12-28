@@ -1144,7 +1144,8 @@ fn youtube_words(status: u16, v: &Value, base: &str) -> String {
         heatsync_core::sanitize::clean(&format!("{base}/api/auth/youtube/login{tail}"))
     };
     match v.get("error_code").and_then(Value::as_str) {
-        Some("not_linked") => trf("hsauth.yt_not_linked", &[("url", &url(""))]),
+        // one google consent for the link and the posting permission together (both are already approved)
+        Some("not_linked") => trf("hsauth.yt_not_linked", &[("url", &url("?scopes=post"))]),
         Some("needs_post_permission") => {
             trf("hsauth.yt_needs_post", &[("url", &url("?scopes=post"))])
         }
@@ -2515,7 +2516,8 @@ mod tests {
         assert_eq!(
             said[0],
             (
-                "link youtube first — open https://h.test/api/auth/youtube/login".into(),
+                "link youtube and allow posting in one step — open https://h.test/api/auth/youtube/login?scopes=post"
+                    .into(),
                 true
             )
         );

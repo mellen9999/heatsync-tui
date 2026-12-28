@@ -2,8 +2,8 @@
 //! it names this key, so a person who only has a twitch login gets to a working follows feed without leaving the app
 //! or knowing the command (`heatsync-tui import follows` is the same read, `devfollows`).
 //!
-//! twitch asks the person before their follows are read: the follows permission is asked by this key only, in the
-//! browser (a code and the page to type it on), and only when the login held does not have it yet. the read runs on
+//! a login made here already holds the follows permission. one made before lacks it: this key then asks once, in the
+//! browser (a code and the page to type it on), for every permission the terminal uses, never one at a time. the read runs on
 //! its own thread; the status line says what it is doing, and when it is back the list is kept on this machine
 //! (`localfollow`), the follows view reads again and the tab fills, with no restart.
 
@@ -15,10 +15,11 @@ use heatsync_core::TabKind;
 
 use crate::app::{App, Feed};
 use crate::devfollows::{self, Read};
-use crate::devtools::{self, Held, Me};
+use crate::devtools::{self, Me};
 use crate::grant::Source;
 use crate::hsauth::{self, UreqTransport};
 use crate::social::Msg;
+use crate::union;
 
 /// `I` on the feed tab. on any other tab the key does nothing.
 pub(crate) fn key(app: &mut App) {
@@ -83,19 +84,10 @@ fn read(src: &Source, say: &dyn Fn(String)) -> Result<Read, String> {
     let may = |m: Me| may_read(&m.scopes).then_some(m);
     let off = || tr("feedimport.off").to_string();
     let ask = || {
-        let _one = devtools::one_at_a_time();
-        // another ask may have been given it while this one waited
-        if let Some(m) = devtools::me(src).ok().and_then(may) {
-            return Ok(m);
-        }
-        let now = devtools::me(src)?;
-        let want = Held {
-            follows: true,
-            ..devtools::held(&now.scopes, None)
-        };
-        devtools::ask_more(
+        // the one ask for every permission this login lacks: another feature may have been given it already
+        union::ask(
             src,
-            &want,
+            &|| devtools::me(src).ok().and_then(may).is_none(),
             |url, code| trf("feedimport.ask", &[("url", url), ("code", code)]),
             say,
         )

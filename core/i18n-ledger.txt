@@ -104,8 +104,10 @@ cli.logged_in_opening	bbd4e1fe	342dba50
 cli.logged_in_to	92b86c62	5e68017d
 cli.logged_out_local	15f40574	8b45ede5
 cli.logged_out_ok	a396bf7c	b4675478
+cli.login_all_kick	ac86d027	2e6b845a
+cli.login_all_twitch	df63f3ce	e16d6f1d
+cli.login_asks_once	43583479	56919925
 cli.login_can	9a1858c3	354698a5
-cli.login_mod_note	ca366342	8810c01e
 cli.login_platform_note	9dce89f9	1febd9f1
 cli.login_platform_step2	3541f898	eaf26586
 cli.login_platform_step3	0534ba07	892afc20
@@ -116,7 +118,6 @@ cli.login_step3	fd282794	88d2cb2b
 cli.login_title	89c0e24e	553a0034
 cli.login_waiting	0f8f777f	c86af8d5
 cli.login_what	a74147e9	a558eb6b
-cli.login_whispers_note	14e67c57	de941c1a
 cli.no_account_tools	d0de7871	a1a63b49
 cli.no_logs	c0ea8d1c	6d723e8b
 cli.no_matches	91bc80d6	0e40dbbe
@@ -169,8 +170,7 @@ copy.name	8b65e76e	ef274287
 copy.no_link	9b31e9fd	455acef5
 copy.tmux_only	48585c0e	5a110f9e
 devmod.down	bc4fa452	a9cc6d94
-devmod.login_first	8f256bde	8096b862
-devmod.need_mod	1cf2c859	28a72c93
+devmod.login_first	e9e680de	79fe4102
 devmod.no_such	29514d3c	d95f2e1f
 devmod.not_mod	f98840ce	5bdd87e1
 devmod.said	d557a457	ea893f0c
@@ -179,8 +179,8 @@ devsync.marked	58d315fe	478889ca
 devsync.marked_dms	12f3b307	fab3a8f1
 devsync.none	a054ce0d	be5cade5
 devsync.only_whispers	ad000754	d8baee7c
-devtools.ask	b62636eb	f7cd9ce8
-devtools.off	a7b370ec	18b358df
+devtools.ask	0d836f96	b7ba6969
+devtools.off	af052198	e00d1c10
 dm.typing	1a4853d1	94309756
 dm.typing_some	54886946	b331e433
 draw.add_slot	113df8a4	9aa81cf0
@@ -386,7 +386,7 @@ followev.new_show	b52fc6b6	53ae71b6
 followev.no_follows	ce9a8532	a87d47b6
 followev.not_saved	182dc2cf	d4d3790a
 followev.title	926fd731	386fe87f
-follows.ask	1ad0fc86	79ba143e
+follows.ask	cee9cf11	777b69a0
 follows.done	3746f0b0	ad7d1677
 follows.failed	d1927d7d	ecc2bc2a
 follows.what	676bb4b6	609fe8bb
@@ -458,7 +458,7 @@ hsauth.warn_perms	1aad4e44	4934c20a
 hsauth.yt_chat_off	a21cc1ce	01de311a
 hsauth.yt_duplicate	b374a464	af44ab08
 hsauth.yt_needs_post	958fbf54	39682095
-hsauth.yt_not_linked	903a3699	40eb59d8
+hsauth.yt_not_linked	942c4a54	19e9f2eb
 hsauth.yt_not_live	0f02f145	2b17472c
 hsauth.yt_quota	f3cebae5	3cfcaddc
 hsauth.yt_rejected	44de5f39	53db0aa6
@@ -502,7 +502,7 @@ input.main_emotes_tier	a9bda3a0	c8f77c83
 input.main_no_tty	2c115c79	f61fba91
 input.main_tier_fb	3e222e50	5b71e93b
 input.main_tier_text	72da3597	dcd779df
-input.main_usage	bc3422b1	b9fa639b
+input.main_usage	7169a116	d58a0f72
 input.notice_msg_banned	9ba0c735	b8f5eef7
 input.notice_msg_channel_blocked	09b91c71	226892a6
 input.notice_msg_channel_suspended	149991f1	86a81a82
@@ -1452,9 +1452,8 @@ whispers.err_refused	9bf74c52	d4357b4f
 whispers.from_now	6acc646e	a9fd1338
 whispers.loading	910ccdc7	527a74c3
 whispers.need_heatsync	443ef87e	ea26b2b7
-whispers.need_scope	6fd35552	eece429e
-whispers.need_scope_mod	f287c976	5553924e
-whispers.need_twitch	2f2a3034	825d27c1
+whispers.need_scope	cff0cc75	ddb5e1c0
+whispers.need_twitch	50d14cc7	f2e8aeea
 whispers.retrying	9b585bae	52052c65
 whispers.revoked	bd6b2241	8a8581f5
 whispers.signed_out	c39e87f4	81a115fb

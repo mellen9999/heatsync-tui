@@ -2,11 +2,12 @@
 //! mods, blocked terms and shoutouts, straight from this machine to twitch's helix with the login
 //! `heatsync-tui login twitch` made. it answers the panel's own routes, so the panel does not care who did the work.
 //!
-//! each tool's permission is asked for the first time it is used: a code and the page to type it on, and the thing
-//! asked for runs when twitch says yes. the new login keeps what the old one held, and has to be the same person.
+//! a login made here already holds every tool's permission (`union.rs`). a login made before that lacks some: the first
+//! tool that needs one asks once for all of them, a code and the page to type it on, and the thing asked for runs when
+//! twitch says yes. after that no tool asks again. the new login has to be the same person.
 
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::Platform;
@@ -14,16 +15,11 @@ use serde_json::{json, Value};
 
 use crate::devmod::{self, Api};
 use crate::grant::{self, Check, Source};
-use crate::hsauth::{self, Client, Note, Session, Transport, UreqTransport};
+use crate::hsauth::{self, Client, Note, Session, Transport};
 use crate::http::urlencode;
-use crate::{clock, platlogin};
+use crate::{clock, union};
 
 const HELIX: &str = "https://api.twitch.tv/helix";
-const MOD_SCOPE: &str = "moderator:manage:banned_users";
-const FOLLOWS_SCOPE: &str = "user:read:follows";
-/// what twitch's whispers need (`user:read:whispers` is the older read-only grant, still honoured).
-pub(crate) const WHISPERS_SCOPE: &str = "user:manage:whispers";
-const WHISPERS_READ: &str = "user:read:whispers";
 const PATH: &str = "/api/cli/mod/";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,30 +126,23 @@ impl Tool {
     }
 }
 
-/// what the next sign-in has to ask for again so nothing already allowed is lost.
-pub(crate) struct Held {
-    pub tools: Vec<&'static str>,
-    pub follows: bool,
-    pub mod_too: bool,
-    pub whispers: bool,
-}
-
-pub(crate) fn held(scopes: &[String], add: Option<Tool>) -> Held {
-    let has = |s: &str| scopes.iter().any(|x| x == s);
-    Held {
-        tools: Tool::ALL
-            .into_iter()
-            .filter(|t| add == Some(*t) || t.scopes().iter().all(|s| has(s)))
-            .map(Tool::id)
-            .collect(),
-        follows: has(FOLLOWS_SCOPE),
-        mod_too: has(MOD_SCOPE),
-        whispers: has(WHISPERS_SCOPE) || has(WHISPERS_READ),
+/// the permissions every tool needs, once each (the tools' part of the union).
+pub(crate) fn tool_scopes() -> Vec<&'static str> {
+    let mut all: Vec<&'static str> = Vec::new();
+    for t in Tool::ALL {
+        for s in t.scopes() {
+            if !all.contains(s) {
+                all.push(s);
+            }
+        }
     }
+    all
 }
 
-/// one permission flow at a time: a second tool waits, then looks at what the login holds.
-static ASKING: Mutex<()> = Mutex::new(());
+/// the names the sign-in asks the tools by (the server's list).
+pub(crate) fn tool_ids() -> Vec<&'static str> {
+    Tool::ALL.into_iter().map(Tool::id).collect()
+}
 
 /// a login as twitch itself vouches for it: the token, the app it was made for, its owner and what it may do.
 pub(crate) struct Me {
@@ -212,7 +201,7 @@ impl Device {
         });
     }
 
-    /// this login with the tool's permission: as it is, or asked for now.
+    /// this login with the tool's permission: as it is, or after the one ask for every permission it lacks.
     fn allowed(&self, tool: Tool, read: bool) -> Result<Me, String> {
         let has = |m: &Me| {
             tool.needs(read)
@@ -223,13 +212,29 @@ impl Device {
         if has(&now) {
             return Ok(now);
         }
-        let _one = one_at_a_time();
-        let now = me(&self.src)?;
-        if has(&now) {
-            return Ok(now);
-        }
-        let off = || trf("devtools.off", &[("what", tool.words())]);
-        self.ask(tool, &now.scopes).map_err(|_| off())?;
+        let off = || {
+            trf(
+                "devtools.off",
+                &[("what", tool.words()), ("platform", "twitch")],
+            )
+        };
+        union::ask(
+            &self.src,
+            &|| me(&self.src).is_ok_and(|m| !has(&m)),
+            |url, code| {
+                trf(
+                    "devtools.ask",
+                    &[
+                        ("what", tool.words()),
+                        ("platform", "twitch"),
+                        ("url", url),
+                        ("code", code),
+                    ],
+                )
+            },
+            |text| self.say(text),
+        )
+        .map_err(|e| if e.is_empty() { off() } else { e })?;
         let after = me(&self.src)?;
         if has(&after) {
             Ok(after)
@@ -237,66 +242,6 @@ impl Device {
             Err(off())
         }
     }
-
-    fn ask(&self, tool: Tool, scopes: &[String]) -> Result<(), String> {
-        ask_more(
-            &self.src,
-            &held(scopes, Some(tool)),
-            |url, code| {
-                trf(
-                    "devtools.ask",
-                    &[("what", tool.words()), ("url", url), ("code", code)],
-                )
-            },
-            |text| self.say(text),
-        )
-    }
-}
-
-/// the one permission flow at a time (see [`ASKING`]): whoever asks holds it, then looks again at what the login
-/// holds, since the one before may have been given what this one wants.
-pub(crate) fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
-    ASKING.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// ask twitch for the login `src` holds plus what `want` names: a pairing, the page to open and the code to type on
-/// it (`line` words them, `say` tells the person), then wait for the yes. the new login has to be the same person's:
-/// it is kept only then. an empty error = it was somebody else's and is ended again.
-pub(crate) fn ask_more(
-    src: &Source,
-    want: &Held,
-    line: impl FnOnce(&str, &str) -> String,
-    say: impl FnOnce(String),
-) -> Result<(), String> {
-    let base = hsauth::base_url()?;
-    let t = UreqTransport;
-    let pair = hsauth::pair_start_tools(&t, &base, want.follows, &want.tools)?;
-    let url = platlogin::page_url(
-        &pair.url,
-        platlogin::Ask {
-            mod_too: want.mod_too,
-            whispers: want.whispers,
-        },
-    );
-    say(line(&url, &pair.user_code));
-    crate::cli::open_browser(&url);
-    let got = platlogin::wait(
-        pair.interval,
-        pair.expires_in,
-        || match grant::poll(&t, &base, &pair.device_code, Platform::Twitch) {
-            grant::Wait::Pending => platlogin::Step::Pending,
-            grant::Wait::SlowDown => platlogin::Step::SlowDown,
-            grant::Wait::Granted(g) => platlogin::Step::Done(g),
-            grant::Wait::Failed(e) => platlogin::Step::Failed(e),
-        },
-        std::thread::sleep,
-    )?;
-    // whoever types the code first hands over their own login: only this person's is kept
-    if got.held.user != src.user().to_lowercase() {
-        grant::revoke_twitch(&grant::Live, &got.held);
-        return Err(String::new());
-    }
-    src.adopt(got.held).map_err(|e| e.to_string())
 }
 
 impl Transport for Device {
@@ -631,17 +576,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_new_sign_in_keeps_what_the_old_one_held_and_adds_one() {
-        let scopes: Vec<String> = [
-            MOD_SCOPE,
-            "channel:manage:polls",
-            "moderator:read:shield_mode",
-        ]
-        .map(String::from)
-        .to_vec();
-        let h = held(&scopes, Some(Tool::Announce));
-        assert_eq!(h.tools, ["announce", "polls"]);
-        assert!(h.mod_too && !h.follows);
+    fn every_tool_is_in_the_one_login() {
+        let all = union::twitch();
+        for t in Tool::ALL {
+            for s in t.scopes() {
+                assert!(all.contains(s), "{s}");
+            }
+        }
+        assert_eq!(tool_ids().len(), Tool::ALL.len());
+        assert_eq!(tool_scopes().len(), 12);
     }
 
     #[test]

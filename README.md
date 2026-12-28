@@ -107,8 +107,7 @@ heatsync-tui                                   # your saved channels (first run:
 heatsync-tui streamer_one streamer_two kick:streamer_three     # pick channels (youtube: yt:@handle, or yt:<video id> for one live video; a plain lowercase 11-character name like yt:examplename is a handle)
 heatsync-tui streamer_one+kick:streamer_one streamer_two               # + puts rooms in one tab, up to six: streamer_one's twitch and kick together, streamer_two beside it
 heatsync-tui top                               # the busiest live channels, by the name that opens each
-heatsync-tui login twitch                      # send chat, no account needed (kick works the same)
-heatsync-tui login twitch whispers             # also read and send twitch whispers, no account needed
+heatsync-tui login twitch                      # one login, no account needed: chat, whispers, follows and every mod tool (kick works the same: chat and mod)
 heatsync-tui import follows                    # read who you follow on twitch into your follow list (asks twitch first, keeps nothing on heatsync)
 heatsync-tui emotes export                    # your saved emotes as one line of text (emotes import reads one back)
 heatsync-tui login                             # pair this terminal with your heatsync account
@@ -282,10 +281,14 @@ two logins. have one, both or neither. neither = read-only.
 - heatsync.org only helps you sign in, renews the login and ends a kick one. when you send it also gets your emote picks, so other heatsync apps draw them on your line (heatsync keeps your id and name as someone who sends through it, until 30 days past your last line)
 - `share_emotes=off` (press `s` in the app, or write it in the config file) stops that: nothing is asked and your line leaves exactly as you typed it
 - `heatsync-tui logout twitch` (or `kick`) forgets it here and ends it at the platform
-- `heatsync-tui login twitch mod` (or `kick mod`) adds the mod permission: bans, timeouts, unbans, deletes and `/nuke` then go straight from here to the platform. the first mod action says so when it is missing
-- twitch whispers: `heatsync-tui login twitch whispers` adds the permission (the login keeps what it already had, mod tools too). the whispers tab then reads and sends them straight at twitch, with no heatsync account
+- one login covers all of it, asked once. twitch's consent screen lists everything this terminal uses: chat, emotes, whispers, who you follow, ban / timeout / delete / `/nuke`, and the mod tools (chat modes, shield, announcements, polls, predictions, vips, mods, blocked terms, shoutouts, raids)
+- kick's screen lists chat and the two moderation permissions (ban, delete). mod tools only work where the platform lets you moderate, and the platform says no itself when it does not
+- `heatsync-tui login twitch mod`, `login twitch whispers` and `login kick mod` still work: they run the same login, so old notes and habits do not break
+- a login made before this keeps working and is never signed out. the first time a feature needs a permission it lacks (a mod action, the whispers tab, the follows import, a mod panel tool) the app asks once, for every missing permission together, in the browser (a code and a page)
+- after a yes nothing is asked again. a no is not asked again that run, and the line says `heatsync-tui login twitch` allows it any time. `heatsync-tui status` says how many permissions a login still lacks
+- twitch whispers read and send straight at twitch, with no heatsync account
 - twitch keeps no whisper history, so the tab shows what arrives while it is open, and nothing is written to disk. sending needs a verified phone on your twitch account. dms are heatsync's own and need `heatsync-tui login`
-- `heatsync-tui import follows` reads who you follow on twitch into your follow list on this machine. the first sign-in never asks for it: this one asks twitch for one more permission (read who you follow), after saying so. a no leaves everything as it was. kick has no way to read who you follow
+- `heatsync-tui import follows` reads who you follow on twitch into your follow list on this machine. a login made now already holds the follows permission; an older one is asked once, with the others, after saying so. a no leaves everything as it was. kick has no way to read who you follow
 - went-live and switched-to rows for your follows need no heatsync account: after `import follows` they come from twitch itself (the game too); with only follows kept here, from heatsync's public live status (went live only, twitch and kick). about every 90s, nothing kept
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
@@ -305,7 +308,8 @@ it needs a heatsync login that ticked moderate and the `modlog` grant from the s
 
 the same frame adds the unbans and lifted timeouts twitch's chat never shows, as rows of their own (`tab` in the filter picks `unban`).
 
-run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one. youtube sends only with this login, and only once you have linked youtube and allowed posting on heatsync.org.
+run it again any time to change the ticks. with an account login, sends go through heatsync.org and it wins over a login made without one.
+youtube sends only with this login, once youtube is linked and posting allowed on heatsync.org: the first send that finds it unlinked opens one google consent for both. an already linked youtube asks google once more for posting (google asks for a new permission on its own screen).
 
 ## privacy
 
@@ -319,7 +323,7 @@ run it again any time to change the ticks. with an account login, sends go throu
 - with `holiday_emotes_first` on, in october and december, tab also asks heatsync.org for the season's own picture of the emote names the list shows: the season and those names, no login, never while you type. `holiday_emotes_first=off` (or `/holiday` in the app) stops it.
 - a twitch line that comes with bits (a cheer) asks heatsync.org once for that room's cheer pictures: the room's name, no login. the pictures are twitch's own, fetched from its image host (d3aqoihi2n8ty8.cloudfront.net). nothing is asked in the demo or for a line with no bits.
 - with a twitch login made in the terminal, opening a twitch room asks twitch's own api (api.twitch.tv) once for the emotes you may use there: your subs and the room's follower emotes. the login's token goes to twitch and nowhere else, and the answer is kept for the run.
-- a twitch login made before that needs `heatsync-tui login twitch` again, for the emote permission, and the app says so once. with only a heatsync account, heatsync.org is asked instead, with that room's number. nothing is asked with neither login or in the demo.
+- a twitch login made long ago needs `heatsync-tui login twitch` again, for the emote permission, and the app says so once. with only a heatsync account, heatsync.org is asked instead, with that room's number. nothing is asked with neither login or in the demo.
 - the chatters on screen are looked up on heatsync.org in small batches, no login attached: their id (for paints, badges and the plus mark) and a twitch chatter's login (for the heat bar). `heat_bars=off` stops the logins.
 - a chatter whose 7tv name paint is a picture has it read once from 7tv's own image server (cdn.7tv.app), never while you type: its colours become the name's gradient. nothing about you is sent, and one picture serves everyone who wears it. `seventv_paints=off` reads none.
 - a name paint draws in 24-bit colour, in the nearest of 256 on a 256-colour terminal, and not at all on the linux console (8 colours), where the name keeps its plain colour.

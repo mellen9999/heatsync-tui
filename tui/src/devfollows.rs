@@ -3,9 +3,9 @@
 //! follow list kept on this machine (`localfollow`), where the chat reads it and an account takes it at login.
 //! heatsync is asked only which of the names have an account, and keeps nothing.
 //!
-//! the first `login twitch` never asks for the follows read. this command asks first, in plain words, and only
-//! then runs the login again with that one permission more (`platlogin::login_with`). a login that is not finished
-//! leaves the one already held as it was. the read itself (`gather`) is the same for both: the command asks at the
+//! a login made here holds the follows read already. one made before lacks it: this command says so in plain words,
+//! then runs the one login again, which asks for every permission at once (`platlogin::login`), never one at a time.
+//! a login that is not finished leaves the one already held as it was. the read itself (`gather`) is the same for both: the command asks at the
 //! terminal, the app asks in the browser while it runs.
 
 use heatsync_core::followimport::{helix_page, may_read, on_heatsync, Person};
@@ -161,8 +161,7 @@ pub fn run() -> std::io::Result<()> {
     let ask = || {
         // never asked (or no login at all, or one twitch turned down): say so in plain words, then ask once
         println!("{}\n", tr("follows.ask"));
-        platlogin::login_with(Platform::Twitch, true, Default::default())
-            .map_err(|e| e.to_string())?;
+        platlogin::login(Platform::Twitch).map_err(|e| e.to_string())?;
         held_me().ok_or_else(|| tr("follows.failed").to_string())
     };
     let base = hsauth::base_url().unwrap_or_else(|e| fail(e));

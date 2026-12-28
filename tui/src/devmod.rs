@@ -2,9 +2,9 @@
 //! twitch's helix and kick's public api with the login `heatsync-tui login twitch|kick` made. nothing goes through
 //! heatsync (no /api/cli/mod, no account); twitch and kick decide who may moderate, this only asks.
 //!
-//! the login holds the mod scopes only after `heatsync-tui login twitch mod` (or `kick mod`). the first mod action
-//! with a chat-only login finds them missing and says so in plain words, with the one command that fixes it,
-//! before any mod call is made. "not a mod" is the platform's own answer, said as it is.
+//! a login made here holds the mod scopes already (`union.rs`). one made before holds chat only: its first mod action
+//! finds them missing, before any mod call is made, and asks once for every permission the terminal uses
+//! ([`act_asking`]); after the yes the action runs. "not a mod" is the platform's own answer, said as it is.
 
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
@@ -17,6 +17,7 @@ use crate::clock;
 use crate::grant::{self, Check, Fate, Source};
 use crate::hsauth::{self, ModAction, Outcome};
 use crate::http::urlencode;
+use crate::union;
 
 const HELIX: &str = "https://api.twitch.tv/helix";
 const KICK: &str = "https://api.kick.com/public/v1";
@@ -138,8 +139,10 @@ impl Api for Live {
 enum Fail {
     /// the login is over (the platform would not renew it): log in again.
     LoggedOut,
-    /// the login lacks the mod scopes: allow them once.
+    /// the login lacks the mod scopes (and was not given them: it was asked once, or says so).
     NeedMod,
+    /// the one ask for them failed in its own words (the page could not be made, the code ran out).
+    Asked(String),
     /// the platform says this person does not moderate there.
     NotMod,
     /// a channel or person the platform has no record of.
@@ -154,7 +157,10 @@ enum Fail {
 impl Fail {
     /// the rest of a /nuke would fail the same way.
     fn ends_a_run(&self) -> bool {
-        matches!(self, Fail::LoggedOut | Fail::NeedMod | Fail::NotMod)
+        matches!(
+            self,
+            Fail::LoggedOut | Fail::NeedMod | Fail::Asked(_) | Fail::NotMod
+        )
     }
 }
 
@@ -162,7 +168,8 @@ fn words(f: Fail, p: Platform, room: &str) -> String {
     let plat = p.id();
     match f {
         Fail::LoggedOut => grant::log_in_again(p),
-        Fail::NeedMod => trf("devmod.need_mod", &[("platform", plat)]),
+        Fail::NeedMod => trf("devtools.off", &[("what", "mod tools"), ("platform", plat)]),
+        Fail::Asked(w) => w,
         Fail::NotMod => trf("devmod.not_mod", &[("platform", plat), ("chan", room)]),
         Fail::NoSuch(n) => trf("devmod.no_such", &[("platform", plat), ("name", &n)]),
         Fail::Said(w) => trf("devmod.said", &[("platform", plat), ("words", &w)]),
@@ -193,9 +200,8 @@ fn failed(status: u16, v: &Value) -> Fail {
 
 // ---- the action --------------------------------------------------------------
 
-/// one mod action on the login held for `p`. `room` is the channel's login / slug, `target` a login (a message id
-/// for a delete). the second value says the rest of a run would fail alike (a login that ended, no mod scopes, not
-/// a mod there): /nuke stops on it.
+/// [`act_asking`] where nothing can be said or asked (the tests).
+#[cfg(test)]
 pub fn act(
     api: &dyn Api,
     src: &Source,
@@ -204,19 +210,92 @@ pub fn act(
     target: &str,
     action: &ModAction,
 ) -> (Outcome, bool) {
-    let r = match p {
+    act_asking(api, src, p, room, target, action, &|_| {})
+}
+
+fn not_youtube() -> (Outcome, bool) {
+    (
+        Outcome {
+            ok: false,
+            text: tr("input.status_mod_twitch_only").into(),
+        },
+        false,
+    )
+}
+
+/// one mod action on the login held for `p`. `room` is the channel's login / slug, `target` a login (a message id
+/// for a delete). the second value says the rest of a run would fail alike (a login that ended, no mod scopes, not
+/// a mod there): /nuke stops on it.
+/// a login that lacks the mod scopes is asked once for every permission the terminal uses (`union.rs`, `say` tells the
+/// person where to type the code), then the action runs. a login that holds them never asks; a "no", or a second
+/// action after one, says how to allow them and asks nothing.
+pub fn act_asking(
+    api: &dyn Api,
+    src: &Source,
+    p: Platform,
+    room: &str,
+    target: &str,
+    action: &ModAction,
+    say: &dyn Fn(String),
+) -> (Outcome, bool) {
+    if p == Platform::Youtube {
+        return not_youtube();
+    }
+    let mut r = run(api, src, p, room, target, action);
+    if matches!(r, Err(Fail::NeedMod)) {
+        let lacks = || match p {
+            Platform::Twitch => {
+                facts(src).is_ok_and(|f| !f.scopes.iter().any(|s| s == needs(action)))
+            }
+            _ => kick_holds_mod(api, &src.creds().1, action) != Some(true),
+        };
+        let asked = union::ask(
+            src,
+            &lacks,
+            |url, code| {
+                trf(
+                    "devtools.ask",
+                    &[
+                        ("what", "mod tools"),
+                        ("platform", p.id()),
+                        ("url", url),
+                        ("code", code),
+                    ],
+                )
+            },
+            say,
+        );
+        r = match asked {
+            Ok(()) => run(api, src, p, room, target, action),
+            Err(e) if e.is_empty() => Err(Fail::NeedMod),
+            Err(e) => Err(Fail::Asked(e)),
+        };
+    }
+    finish(r, p, room, target, action)
+}
+
+fn run(
+    api: &dyn Api,
+    src: &Source,
+    p: Platform,
+    room: &str,
+    target: &str,
+    action: &ModAction,
+) -> Result<(), Fail> {
+    match p {
         Platform::Twitch => twitch(api, src, room, target, action),
         Platform::Kick => kick(api, src, room, target, action),
-        Platform::Youtube => {
-            return (
-                Outcome {
-                    ok: false,
-                    text: tr("input.status_mod_twitch_only").into(),
-                },
-                false,
-            )
-        }
-    };
+        Platform::Youtube => Err(Fail::Said(String::new())),
+    }
+}
+
+fn finish(
+    r: Result<(), Fail>,
+    p: Platform,
+    room: &str,
+    target: &str,
+    action: &ModAction,
+) -> (Outcome, bool) {
     match r {
         Ok(()) => (
             Outcome {
@@ -511,25 +590,29 @@ fn kick(
 
 // ---- the thread ---------------------------------------------------------------
 
-/// run `f` off the UI thread and post its words back as a tab note. a note with no heatsync login behind it:
-/// nothing here can say the saved heatsync login is dead.
+/// run `f` off the UI thread and post its words back as a tab note. `f` is given a way to say something on the
+/// way (the page to open and the code to type, when a permission is asked for), which lands as a note too. a note
+/// with no heatsync login behind it: nothing here can say the saved heatsync login is dead.
 pub fn spawn_note<F>(tx: Sender<hsauth::Note>, platform: Platform, channel: String, f: F)
 where
-    F: FnOnce() -> Outcome + Send + 'static,
+    F: FnOnce(&dyn Fn(String)) -> Outcome + Send + 'static,
 {
     std::thread::spawn(move || {
-        let o = f();
-        let _ = tx.send(hsauth::Note {
+        let note = |text: String| hsauth::Note {
             platform,
-            channel,
-            text: o.text,
+            channel: channel.clone(),
+            text,
             sent: false,
             is_send: false,
             used: Vec::new(),
             logged_out: false,
             undo: None,
             link: false,
+        };
+        let o = f(&|t| {
+            let _ = tx.send(note(t));
         });
+        let _ = tx.send(note(o.text));
     });
 }
 
