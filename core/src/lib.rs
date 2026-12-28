@@ -114,6 +114,8 @@ pub mod vectors {
     pub const BOX: &str = include_str!("../tests/box.vectors.json");
     /// shared/settings-sync.vectors.json: what rides the account
     pub const SETTINGS_SYNC: &str = include_str!("../tests/settings-sync.vectors.json");
+    /// tests/chat-parity.vectors.json: one recorded chat and the rows every app draws from it
+    pub const CHAT_PARITY: &str = include_str!("../tests/chat-parity.vectors.json");
 }
 pub mod ytname;
 pub mod ytstill;

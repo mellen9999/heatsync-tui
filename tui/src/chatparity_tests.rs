@@ -13,7 +13,7 @@ use serde_json::{json, Map, Value};
 use std::sync::mpsc::channel;
 use std::time::Instant;
 
-const FIXTURE: &str = include_str!("../../core/tests/chat-parity.vectors.json");
+const FIXTURE: &str = heatsync_core::vectors::CHAT_PARITY;
 
 /// the id a picture's address carries, the same rule in every client
 pub(crate) fn emote_id(url: &str) -> String {
