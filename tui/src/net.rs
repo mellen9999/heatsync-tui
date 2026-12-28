@@ -70,6 +70,9 @@ struct Carry {
     /// what each youtube tab was told: a new socket is answered the same again.
     live: crate::ytlive::YtLive,
     connected: crate::ytnamed::Connected,
+    /// the joins, leaves and the rest that were queued while no socket was open, kept for the next one in their order
+    /// (the chat lines among them were told as not sent, never kept).
+    held: std::collections::VecDeque<Outbound>,
 }
 
 /// the relayed sends still waiting for their answer: the `reqId` each went out under and the room it was for.
@@ -462,6 +465,9 @@ fn run(
             SessionEnd::ReceiverGone => return,
             SessionEnd::Dropped => {
                 let _ = tx.send(ChatEvent::Disconnected);
+                if !refuse_stale(&out, &mut carry, &tx) {
+                    return;
+                }
                 thread::sleep(backoff.wait(began.elapsed()));
             }
             // the server said the login is over: the same token would be turned away every time,
@@ -472,6 +478,9 @@ fn run(
                     return;
                 }
                 let _ = tx.send(ChatEvent::Disconnected);
+                if !refuse_stale(&out, &mut carry, &tx) {
+                    return;
+                }
                 thread::sleep(backoff.wait(began.elapsed()));
             }
         }
@@ -508,6 +517,30 @@ fn send_lost(tx: &Sender<ChatEvent>, platform: Platform, channel: &str) -> Sessi
     SessionEnd::Dropped
 }
 
+/// what was queued for the relay while no socket was open: a chat line typed in that time is stale (the person was
+/// told the line is down and may have typed it again), so it is never sent late and never twice: each is told as not
+/// sent, naming its room, and the words come back to the box. the rest (joins, leaves, the feed) waits for the next
+/// socket in order. false = the app is gone.
+fn refuse_stale(out: &Receiver<Outbound>, carry: &mut Carry, tx: &Sender<ChatEvent>) -> bool {
+    while let Ok(o) = out.try_recv() {
+        match o {
+            Outbound::Chat {
+                platform: Platform::Twitch,
+                ..
+            } => {}
+            Outbound::Chat {
+                platform, channel, ..
+            } => {
+                if matches!(send_lost(tx, platform, &channel), SessionEnd::ReceiverGone) {
+                    return false;
+                }
+            }
+            other => carry.held.push_back(other),
+        }
+    }
+    true
+}
+
 fn session(
     subs: &mut Vec<Sub>,
     token: &Option<String>,
@@ -517,6 +550,10 @@ fn session(
     carry: &mut Carry,
     (url, quiet): (&str, Duration),
 ) -> SessionEnd {
+    // what was typed while the line was down (and through the wait) is told, not sent
+    if !refuse_stale(out, carry, tx) {
+        return SessionEnd::ReceiverGone;
+    }
     let Ok(mut ws) = dial::dial(url, None, dial::DIAL) else {
         return SessionEnd::Dropped;
     };
@@ -684,7 +721,7 @@ fn session(
         }
 
         // drain queued outbound requests.
-        while let Ok(o) = out.try_recv() {
+        while let Some(o) = carry.held.pop_front().or_else(|| out.try_recv().ok()) {
             // a terminal login's socket may only join, leave and heartbeat —
             // the server refuses chat frames on it, so they never go out.
             if cli && matches!(o, Outbound::Chat { .. }) {
@@ -894,6 +931,82 @@ mod tests {
             send_lost(&tx, Platform::Youtube, "@h"),
             SessionEnd::ReceiverGone
         ));
+    }
+
+    // restart, reconnect, sleep, lost network: a chat line queued for the relay while no socket was open is told as
+    // not sent, in its room, and never goes out on the next socket, late or twice; the joins queued beside it still happen
+    #[test]
+    fn a_relay_line_queued_while_no_socket_was_open_is_told_not_sent_and_never_goes_out_late() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}/", listener.local_addr().unwrap());
+        let server = thread::spawn(move || {
+            let (s, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept(s).unwrap();
+            ws.get_mut()
+                .set_read_timeout(Some(Duration::from_secs(4)))
+                .unwrap();
+            let mut sent = Vec::new();
+            while let Ok(WsMsg::Text(t)) = ws.read() {
+                sent.push(t.to_string());
+            }
+            sent
+        });
+        let (tx, events) = mpsc::channel();
+        let (out_tx, out) = mpsc::channel();
+        let chat = |platform, channel: &str, text: &str| Outbound::Chat {
+            platform,
+            channel: channel.into(),
+            text: text.into(),
+            send_id: "s1".into(),
+        };
+        out_tx
+            .send(chat(Platform::Kick, "ex_p5", "late kick line"))
+            .unwrap();
+        out_tx
+            .send(Outbound::Join {
+                platform: Platform::Kick,
+                channel: "ex_p6".into(),
+            })
+            .unwrap();
+        out_tx
+            .send(chat(Platform::Youtube, "@h", "late yt line"))
+            .unwrap();
+        let (mut subs, mut feed, mut carry) = (Vec::new(), false, Carry::default());
+        let end = session(
+            &mut subs,
+            &None,
+            &mut feed,
+            &tx,
+            &out,
+            &mut carry,
+            (&url, Duration::from_millis(1500)),
+        );
+        assert!(matches!(end, SessionEnd::Dropped));
+        let sent = server.join().unwrap().join(" ");
+        assert!(
+            !sent.contains("late kick line") && !sent.contains("late yt line"),
+            "{sent}"
+        );
+        assert!(
+            subs.contains(&(Platform::Kick, "ex_p6".to_string())),
+            "the join beside them still happens: {subs:?}"
+        );
+        let told: Vec<_> = events
+            .try_iter()
+            .filter_map(|e| match e {
+                ChatEvent::SendResult {
+                    ok: false, room, ..
+                } => room,
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            told,
+            [
+                (Platform::Kick, "ex_p5".to_string()),
+                (Platform::Youtube, "@h".to_string())
+            ]
+        );
     }
 
     // a socket that drops comes back, joins its rooms and asks each twitch room for what it said
