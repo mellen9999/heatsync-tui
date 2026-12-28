@@ -1,0 +1,155 @@
+name: nightly
+
+# the slow, wide checks, once a night, so a push waits for none of them: windows, the mac pool, the same tests in nine
+# fake terminals, the tests as the crates.io tarball runs them, and the advisory audit. a release needs this green on its
+# own commit as well as main's ci (scripts/release-gate.sh, run by hand before `cargo publish` and again by release.yml).
+# rust checked on linux alone misses mac and windows: that is the whole reason this exists
+#
+# a run on demand checks any branch or the commit about to be released:
+#   gh workflow run nightly --ref main            (or --ref <branch>: a change to cfg(windows), terminal-reading tests or Cargo.* should)
+#   gh run watch $(gh run list -w nightly -L 1 --json databaseId --jq '.[0].databaseId') --exit-status
+#
+# when a night goes red the run says why. range: the commits and files since the last green night. then, for each red job,
+# trace: run it again on this commit (green = one-off), then on the last green commit (red there too = the world moved, no
+# fault of ours), and only a red that is real gets a git bisect for its first bad commit. starved-rerun.yml re-runs a
+# mac job github never gave a machine
+
+on:
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  range:
+    name: range
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      last_green: ${{ steps.r.outputs.last_green }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: sh scripts/nightly-range.sh
+
+  # the push gate's own steps (fmt, clippy, test), on windows
+  windows:
+    uses: ./.github/workflows/ci.yml
+    with:
+      os: '["windows-latest"]'
+
+  # the mac leg, with the mac pool's long queue: starved-rerun.yml answers a machine that never came
+  macos:
+    uses: ./.github/workflows/ci-macos.yml
+
+  # the same tests, told they run on the linux console, in kitty, wezterm, iterm2 and the rest: a test must not read the
+  # terminal it is run from (0.20.7's did, and the arch package would not build in those)
+  any-terminal:
+    name: any-terminal
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sh scripts/test-any-terminal.sh --workspace --locked
+
+  # the crate as crates.io serves it has to pass its own tests: a packager runs them from that tarball
+  packaged:
+    name: packaged
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: sh scripts/packaged-test.sh
+
+  # the crates in Cargo.lock against the advisory database. every night: an advisory comes out between commits too
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/audit.sh
+
+  # which jobs ran and failed (a cancelled one never got a machine: not a failure of ours)
+  plan:
+    name: plan
+    needs: [range, windows, macos, any-terminal, packaged, audit]
+    if: ${{ always() && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      fails: ${{ steps.p.outputs.fails }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: sh scripts/nightly-plan.sh
+
+  # one leg per red job, on that job's own kind of machine: rerun here, rerun on the last green, bisect a real one
+  trace:
+    name: trace ${{ matrix.name }}
+    needs: [range, plan]
+    if: ${{ needs.plan.outputs.fails != '' && needs.plan.outputs.fails != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.fails) }}
+    runs-on: ${{ matrix.os }}
+    # a bisect of a day of commits is a handful of builds; this stops one that is stuck
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - env:
+          HEAD_SHA: ${{ github.sha }}
+          LAST_GREEN: ${{ needs.range.outputs.last_green }}
+        run: sh scripts/nightly-trace.sh "${{ matrix.name }}"

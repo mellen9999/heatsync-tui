@@ -5,23 +5,25 @@ name: ci macos
 # runner of type hosted even after multiple attempts", cancelled at 15.0 min with no step run). as a matrix leg that
 # held ubuntu + windows red with it. alone, they report in ~6 min and only this check waits. starved-rerun.yml runs a
 # starved mac job again (at most twice); a mac job that started and failed stays red. it is still a required leg of
-# every release: release.yml builds, runs and publishes the mac binary and cannot publish without it
+# every release: release.yml builds, runs and publishes the mac binary and cannot publish without it.
+# a plain push no longer waits for the mac pool at all: nightly.yml calls this file once a night, and a release
+# needs that night green on its commit (scripts/release-gate.sh). a tag runs it here, with the release build
 
 on:
   push:
-    branches: [main]
-    # a tag also gets the release-profile build below, the same one ci.yml runs on linux and windows
     tags: ['v*']
-  pull_request:
+  # nightly.yml calls this; a run by hand (gh workflow run 'ci macos' --ref <branch>) checks one branch on a mac
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# a new push to a pull request replaces that pull request's older run: only the newest commit is worth a machine.
-# a push to main is a group of its own (the commit) and is never cancelled: every commit on main gets its answer
+# one run per commit; called from the nightly, github.workflow is the nightly's name, so the "ci-macos-" in front keeps
+# this group apart from the windows leg's, which the same run calls
 concurrency:
-  group: ci-macos-${{ github.event.pull_request.number || github.sha }}-${{ github.ref_type }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-macos-${{ github.workflow }}-${{ github.sha }}-${{ github.ref_type }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
