@@ -1442,10 +1442,7 @@ fn colorterm_rgb() -> bool {
     }
     let features = crate::tmuxenv::live().map(|f| f.features);
     let on = rgb_wanted(std::env::var("COLORTERM").ok().as_deref(), false)
-        || rgb_known(
-            std::env::var("TERM").ok().as_deref(),
-            features.as_deref(),
-        );
+        || rgb_known(std::env::var("TERM").ok().as_deref(), features.as_deref());
     KEPT.store(epoch << 1 | u64::from(on), Ordering::Relaxed);
     on
 }
@@ -1479,9 +1476,15 @@ fn rgb_known(term: Option<&str>, tmux_features: Option<&str>) -> bool {
         t.contains("direct")
             || t.contains("truecolor")
             || t.contains("24bit")
-            || ["foot", "xterm-kitty", "xterm-ghostty", "alacritty", "wezterm"]
-                .iter()
-                .any(|n| t.starts_with(n))
+            || [
+                "foot",
+                "xterm-kitty",
+                "xterm-ghostty",
+                "alacritty",
+                "wezterm",
+            ]
+            .iter()
+            .any(|n| t.starts_with(n))
     })
 }
 
@@ -2808,7 +2811,9 @@ mod wrap_tests {
     fn a_7tv_radial_paint_is_mirrored_about_the_middle() {
         pretend_colorterm(true);
         let inks = name_inks(
-            stv(serde_json::json!({"function": "RADIAL_GRADIENT", "shape": "circle", "stops": stv_stops(BW)})),
+            stv(
+                serde_json::json!({"function": "RADIAL_GRADIENT", "shape": "circle", "stops": stv_stops(BW)}),
+            ),
             "abcdefgh",
         );
         let v: Vec<u8> = inks.iter().map(|c| rgb(*c)[0]).collect();
@@ -2822,9 +2827,11 @@ mod wrap_tests {
         let red = 0xff0000ffu32;
         let blue = 0x0000ffffu32;
         let inks = name_inks(
-            stv(serde_json::json!({"function": "LINEAR_GRADIENT", "angle": 90, "repeat": true,
+            stv(
+                serde_json::json!({"function": "LINEAR_GRADIENT", "angle": 90, "repeat": true,
                 "stops": [{"at": 0.0, "color": red as i32}, {"at": 0.5, "color": red as i32},
-                          {"at": 0.5, "color": blue as i32}, {"at": 1.0, "color": blue as i32}]})),
+                          {"at": 0.5, "color": blue as i32}, {"at": 1.0, "color": blue as i32}]}),
+            ),
             "abcdefgh",
         );
         let v: Vec<[u8; 3]> = inks.iter().map(|c| rgb(*c)).collect();
@@ -2849,7 +2856,9 @@ mod wrap_tests {
     fn a_solid_paint_is_one_run() {
         pretend_colorterm(true);
         let look = UserLook {
-            paint: Some(stv(serde_json::json!({"function": "SOLID", "color": 0x336699ffu32 as i32}))),
+            paint: Some(stv(
+                serde_json::json!({"function": "SOLID", "color": 0x336699ffu32 as i32}),
+            )),
             ..Default::default()
         };
         let mut m = msg("hi");
@@ -2868,7 +2877,10 @@ mod wrap_tests {
                 "stops": [{"color": "#ff0000", "pos": 0}, {"color": "#0000ff", "pos": 100}]})),
             "abcdef",
         );
-        assert!(inks.iter().all(|c| matches!(c, Some(Color::Indexed(_)))), "{inks:?}");
+        assert!(
+            inks.iter().all(|c| matches!(c, Some(Color::Indexed(_)))),
+            "{inks:?}"
+        );
         assert!(inks.first() != inks.last(), "{inks:?}");
     }
 
@@ -2885,10 +2897,16 @@ mod wrap_tests {
         m.user = "abcdef".into();
         let spans = first_span(&m, Some(&look));
         assert_eq!(spans[0].content, "abcdef");
-        assert_eq!(spans[0].style.fg, first_span(&m, None).first().and_then(|_| {
-            let plain = UserLook { color: Some("#00ff00".into()), ..Default::default() };
-            first_span(&m, Some(&plain))[0].style.fg
-        }));
+        assert_eq!(
+            spans[0].style.fg,
+            first_span(&m, None).first().and_then(|_| {
+                let plain = UserLook {
+                    color: Some("#00ff00".into()),
+                    ..Default::default()
+                };
+                first_span(&m, Some(&plain))[0].style.fg
+            })
+        );
     }
 
     #[test]
@@ -3539,15 +3557,35 @@ mod big_tests {
     fn a_terminal_that_lost_colorterm_is_still_known_by_tmux_or_by_its_name() {
         // tmux lists RGB for a client that takes it, whatever the pane's COLORTERM says (a server started
         // from a console, ssh dropping the variable)
-        assert!(rgb_known(Some("tmux-256color"), Some("bpaste,focus,rgb,title")));
+        assert!(rgb_known(
+            Some("tmux-256color"),
+            Some("bpaste,focus,rgb,title")
+        ));
         assert!(rgb_known(Some("tmux-256color"), Some("RGB")));
-        assert!(!rgb_known(Some("tmux-256color"), Some("bpaste,focus,title")));
+        assert!(!rgb_known(
+            Some("tmux-256color"),
+            Some("bpaste,focus,title")
+        ));
         assert!(!rgb_known(Some("tmux-256color"), None));
         // outside tmux (ssh from foot sends TERM but not COLORTERM)
-        for t in ["foot", "foot-direct", "xterm-kitty", "alacritty", "xterm-direct", "wezterm"] {
+        for t in [
+            "foot",
+            "foot-direct",
+            "xterm-kitty",
+            "alacritty",
+            "xterm-direct",
+            "wezterm",
+        ] {
             assert!(rgb_known(Some(t), None), "{t}");
         }
-        for t in ["linux", "xterm", "xterm-256color", "screen-256color", "tmux-256color", "vt100"] {
+        for t in [
+            "linux",
+            "xterm",
+            "xterm-256color",
+            "screen-256color",
+            "tmux-256color",
+            "vt100",
+        ] {
             assert!(!rgb_known(Some(t), None), "{t}");
         }
         assert!(!rgb_known(None, None));

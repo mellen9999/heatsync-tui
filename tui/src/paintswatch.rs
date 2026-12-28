@@ -72,7 +72,13 @@ pub(crate) fn strip(bytes: &[u8]) -> Option<Vec<[u8; 3]>> {
     let seen: Vec<Option<[u8; 3]>> = sums
         .iter()
         .map(|s| {
-            (s[3] > 0).then(|| [(s[0] / s[3]) as u8, (s[1] / s[3]) as u8, (s[2] / s[3]) as u8])
+            (s[3] > 0).then(|| {
+                [
+                    (s[0] / s[3]) as u8,
+                    (s[1] / s[3]) as u8,
+                    (s[2] / s[3]) as u8,
+                ]
+            })
         })
         .collect();
     // a column with nothing in it takes its nearest neighbour's colour
@@ -104,7 +110,13 @@ mod tests {
     #[test]
     fn a_picture_reads_left_to_right() {
         // red on the left half, blue on the right
-        let b = png(64, 8, |x, _| if x < 32 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+        let b = png(64, 8, |x, _| {
+            if x < 32 {
+                [255, 0, 0, 255]
+            } else {
+                [0, 0, 255, 255]
+            }
+        });
         let s = strip(&b).unwrap();
         assert_eq!(s.len(), COLS);
         assert_eq!(s[0], [255, 0, 0]);
@@ -115,16 +127,44 @@ mod tests {
     }
 
     #[test]
+    fn real_webp_files_read_lossy_and_lossless_the_way_7tv_serves_them() {
+        // a red to blue ramp as cwebp wrote it, both ways (7tv's paint pictures are webp)
+        for bytes in [
+            &include_bytes!("../tests/fixtures/paint-lossy.webp")[..],
+            &include_bytes!("../tests/fixtures/paint-lossless.webp")[..],
+        ] {
+            let s = strip(bytes).unwrap();
+            assert_eq!(s.len(), COLS);
+            assert!(s[0][0] > 200 && s[0][2] < 60, "{:?}", s[0]);
+            assert!(
+                s[COLS - 1][2] > 200 && s[COLS - 1][0] < 60,
+                "{:?}",
+                s[COLS - 1]
+            );
+        }
+    }
+
+    #[test]
     fn clear_pixels_do_not_dim_the_colour() {
         // half the pixels of every column are see-through: the colour of the rest is what is read
-        let b = png(16, 16, |_, y| if y % 2 == 0 { [10, 200, 30, 255] } else { [0, 0, 0, 0] });
+        let b = png(16, 16, |_, y| {
+            if y % 2 == 0 {
+                [10, 200, 30, 255]
+            } else {
+                [0, 0, 0, 0]
+            }
+        });
         let s = strip(&b).unwrap();
         assert!(s.iter().all(|c| *c == [10, 200, 30]));
     }
 
     #[test]
     fn a_column_with_nothing_in_it_takes_its_neighbours_colour() {
-        let b = png(32, 4, |x, _| if x < 16 { [9, 9, 9, 255] } else { [0, 0, 0, 0] });
+        let b = png(
+            32,
+            4,
+            |x, _| if x < 16 { [9, 9, 9, 255] } else { [0, 0, 0, 0] },
+        );
         let s = strip(&b).unwrap();
         assert!(s.iter().all(|c| *c == [9, 9, 9]));
     }

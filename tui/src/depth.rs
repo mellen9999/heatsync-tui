@@ -128,7 +128,7 @@ mod tests {
     }
 
     /// raw `Color::Rgb(` in non-test code lives only where it is lowered or folded:
-    /// palette (the consts), layout (name and paint colours, already gated), conpaint (the
+    /// palette (the consts), layout (name colours, already gated), paintruns (a painted name, cut for the depth it is asked for), conpaint (the
     /// console fold), kittycells (a picture's id, exact on purpose: `settle` leaves it alone). a new one
     /// anywhere else would bypass the depth gate's claim.
     #[test]
@@ -152,7 +152,13 @@ mod tests {
                 if code.contains("Color::Rgb(")
                     && !matches!(
                         name.trim_end_matches(".rs"),
-                        "palette" | "layout" | "conpaint" | "slots" | "depth" | "kittycells"
+                        "palette"
+                            | "layout"
+                            | "conpaint"
+                            | "slots"
+                            | "depth"
+                            | "kittycells"
+                            | "paintruns"
                     )
                 {
                     seen.push(name);

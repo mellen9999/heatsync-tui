@@ -2,6 +2,10 @@
 //! a terminal cell has one colour, so the cut is per character; it depends only on the paint, the name, and
 //! how many colours the terminal takes, so it is worked out once and kept (the draw asks every frame).
 //! nothing here reads the network or the clock, and nothing runs on a keystroke.
+//!
+//! hook for a name inside a line's words (`layout::tagged_parts`, which draws one colour per name today):
+//! the `Tagger` would also hand back that chatter's paint, and the name's slices would be styled from
+//! `runs(paint, name, truecolor())` (honouring `paint_drawn()`, `paintoff` and the 7tv switch) instead of one colour.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -73,11 +77,7 @@ fn cut(p: &Paint, text: &str, truecolor: bool) -> Rc<[Run]> {
                 last.end = end;
                 last.width += w;
             }
-            _ => out.push(Run {
-                end,
-                fg,
-                width: w,
-            }),
+            _ => out.push(Run { end, fg, width: w }),
         }
     }
     out.into()

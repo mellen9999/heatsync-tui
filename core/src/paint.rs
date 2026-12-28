@@ -196,7 +196,7 @@ impl Paint {
             return None;
         }
         // the top layer is what shows
-        stv_paint_url(live().last()?.get("src")?.as_str()?)
+        stv_paint_url(live().next_back()?.get("src")?.as_str()?)
     }
 
     /// colours sampled left to right across a paint's picture: the picture is stretched over the name
@@ -207,7 +207,11 @@ impl Paint {
             .iter()
             .enumerate()
             .map(|(i, rgb)| Stop {
-                at: if n > 1 { i as f32 / (n - 1) as f32 } else { 0.0 },
+                at: if n > 1 {
+                    i as f32 / (n - 1) as f32
+                } else {
+                    0.0
+                },
                 rgb: *rgb,
             })
             .collect();
@@ -439,10 +443,14 @@ mod tests {
     #[test]
     fn radial_is_a_circle_and_ellipse_reaches_the_far_corner() {
         let stops = json!([{"at": 0.0, "color": 0x000000ffu32 as i32}, {"at": 1.0, "color": 0xffffffffu32 as i32}]);
-        let circle = Paint::from_7tv(&json!({"function": "RADIAL_GRADIENT", "shape": "circle", "stops": stops}))
-            .unwrap();
-        let ellipse = Paint::from_7tv(&json!({"function": "RADIAL_GRADIENT", "shape": "ellipse", "stops": stops}))
-            .unwrap();
+        let circle = Paint::from_7tv(
+            &json!({"function": "RADIAL_GRADIENT", "shape": "circle", "stops": stops}),
+        )
+        .unwrap();
+        let ellipse = Paint::from_7tv(
+            &json!({"function": "RADIAL_GRADIENT", "shape": "ellipse", "stops": stops}),
+        )
+        .unwrap();
         assert_eq!((circle.kind, ellipse.kind), (Kind::Radial, Kind::Ellipse));
         let (c, e) = (circle.colors(20), ellipse.colors(20));
         // dark in the middle, brightest at the ends, mirrored
@@ -455,7 +463,8 @@ mod tests {
     fn a_7tv_image_paint_names_its_still_frame_and_nothing_off_7tvs_path() {
         let url = |u: &str| json!({"function": "URL", "image_url": u, "stops": []});
         assert_eq!(
-            Paint::stv_image(&url("https://cdn.7tv.app/paint/01ABC/layer/01DEF/1x.webp")).as_deref(),
+            Paint::stv_image(&url("https://cdn.7tv.app/paint/01ABC/layer/01DEF/1x.webp"))
+                .as_deref(),
             Some("https://cdn.7tv.app/paint/01ABC/layer/01DEF/1x_static.webp")
         );
         assert_eq!(
