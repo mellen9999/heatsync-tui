@@ -37,6 +37,7 @@ pub mod filter;
 pub mod followevents;
 pub mod followimport;
 pub mod gif;
+pub mod hashtag;
 pub mod heat;
 pub mod history;
 pub mod hsbadge;

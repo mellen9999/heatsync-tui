@@ -860,6 +860,14 @@ fn layout_text_in(
                             continue;
                         }
                     }
+                    // a #tag is plain magenta, as the site draws it: no underline, no fill, no bold
+                    if w.contains('#') {
+                        let found = heatsync_core::hashtag::find(w);
+                        if !found.is_empty() {
+                            tagged_hashtags(b, w, &found, text_hue, tags);
+                            continue;
+                        }
+                    }
                     match tags {
                         Some((p, tag, paint)) => tagged_word(b, w, text_hue, p, tag, paint),
                         None => b.word(w, text_hue),
@@ -884,6 +892,50 @@ fn layout_text_in(
                 }
             }
         }
+    }
+}
+
+/// a word with `#tags` in it: each tag plain magenta over the line's own look (no underline, no fill,
+/// no bold), and what lies between the tags drawn as the word would be without them.
+fn tagged_hashtags(
+    b: &mut Rows,
+    w: &str,
+    found: &[std::ops::Range<usize>],
+    hue: Style,
+    names: Option<(Platform, Tagger, Option<TagPaint>)>,
+) {
+    let (cut, tag_style) = (b.cut, Style::new().fg(Color::Magenta));
+    let mut parts: Vec<(&str, Style)> = Vec::new();
+    let mut at = 0;
+    for r in found {
+        plain_run(&mut parts, &w[at..r.start], hue, names, cut);
+        parts.push((&w[r.clone()], tag_style));
+        at = r.end;
+    }
+    plain_run(&mut parts, &w[at..], hue, names, cut);
+    b.word_parts(&parts);
+}
+
+/// the stretch of a word between its tags: as the word reads without them (a chatter's name in it still
+/// wears their colour).
+fn plain_run<'a>(
+    parts: &mut Vec<(&'a str, Style)>,
+    piece: &'a str,
+    hue: Style,
+    names: Option<(Platform, Tagger, Option<TagPaint>)>,
+    cut: bool,
+) {
+    if piece.is_empty() {
+        return;
+    }
+    let named = match names {
+        Some((p, tag, paint)) => tagged_parts(piece, hue, p, tag, paint, cut),
+        None => Vec::new(),
+    };
+    if named.is_empty() {
+        parts.push((piece, hue));
+    } else {
+        parts.extend(named);
     }
 }
 
@@ -1810,6 +1862,64 @@ mod wrap_tests {
         assert!(!sp[gap].style.add_modifier.contains(Modifier::UNDERLINED));
         let ok = sp.iter().find(|s| s.content.contains("ok")).unwrap();
         assert!(!ok.style.add_modifier.contains(Modifier::UNDERLINED));
+    }
+
+    // the same words and cases as the site's rule (core/src/hashtag.rs)
+    #[test]
+    fn a_hashtag_is_plain_magenta_no_underline_no_fill_no_bold() {
+        let set = EmoteSet::new();
+        let rows = layout_message(
+            &msg("so #Rust_2 (#ab) done#tag ok"),
+            &set,
+            EmoteMode::Text,
+            60,
+            &Look::default(),
+        );
+        let sp = &rows[0].line.spans;
+        let of = |t: &str| sp.iter().find(|s| s.content.trim() == t).unwrap().style;
+        for t in ["#Rust_2", "#ab", "#tag"] {
+            let st = of(t);
+            assert_eq!(st.fg, Some(Color::Magenta), "{t}");
+            assert_eq!(st.bg, None, "{t}");
+            assert!(!st.add_modifier.contains(Modifier::UNDERLINED), "{t}");
+            assert!(!st.add_modifier.contains(Modifier::BOLD), "{t}");
+        }
+        // what lies around a tag in its word keeps the line's own look
+        assert_ne!(of("done").fg, Some(Color::Magenta));
+        assert_ne!(of("ok").fg, Some(Color::Magenta));
+        // too short, or a digit first: no tag
+        let rows = layout_message(
+            &msg("#a #1abc"),
+            &set,
+            EmoteMode::Text,
+            60,
+            &Look::default(),
+        );
+        assert!(rows[0]
+            .line
+            .spans
+            .iter()
+            .all(|s| s.style.fg != Some(Color::Magenta)));
+    }
+
+    #[test]
+    fn a_hashtag_in_a_link_stays_the_link() {
+        let set = EmoteSet::new();
+        let rows = layout_message(
+            &msg("see https://example.com/a#frag ok"),
+            &set,
+            EmoteMode::Text,
+            60,
+            &Look::default(),
+        );
+        let sp = &rows[0].line.spans;
+        let link = sp
+            .iter()
+            .find(|s| s.content.contains("example.com"))
+            .unwrap();
+        assert!(link.content.contains("#frag"));
+        assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
+        assert_ne!(link.style.fg, Some(Color::Magenta));
     }
 
     #[test]
