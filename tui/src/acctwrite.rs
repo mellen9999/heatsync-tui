@@ -26,6 +26,10 @@ pub(crate) fn patch(key: &str, pick: Pick) -> Option<(&'static str, Value)> {
         };
     }
     if let Some((_, o)) = crate::inline::KEYS.iter().find(|(k, _)| *k == key) {
+        // the account's map has no `dm`: that switch is this machine's own
+        if *o == "dm" {
+            return None;
+        }
         return Some((acctset::INLINE, json!({ *o: on })));
     }
     Some((
@@ -167,9 +171,10 @@ mod tests {
             Some(("hermesEvents", json!({"raid": false})))
         );
         assert_eq!(
-            patch("inline_dm", 1),
-            Some(("inlineNotifs", json!({"dm": true})))
+            patch("inline_re", 1),
+            Some(("inlineNotifs", json!({"re": true})))
         );
+        assert_eq!(patch("inline_dm", 1), None);
         assert_eq!(
             patch("animate_emotes", 0),
             Some(("animateEmotes", json!("never")))

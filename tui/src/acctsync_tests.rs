@@ -266,7 +266,9 @@ fn the_inline_rows_are_the_accounts_own_map_with_its_defaults() {
         .map(|o| o.as_str().unwrap())
         .collect();
     let base = crate::inline::Inline::default();
-    for (key, option) in crate::inline::KEYS {
+    // `dm` is this machine's own switch: the account's map has no such option
+    let account = crate::inline::KEYS.into_iter().filter(|k| k.1 != "dm");
+    for (key, option) in account.clone() {
         assert!(
             options.contains(&option),
             "{option}: not an option of the account's map"
@@ -286,7 +288,7 @@ fn the_inline_rows_are_the_accounts_own_map_with_its_defaults() {
         .iter()
         .find(|b| b["ext"] == INLINE)
         .expect("the bridge names the map")["flags"];
-    for (key, option) in crate::inline::KEYS {
+    for (key, option) in account {
         assert!(
             flags[option].is_string(),
             "{key}: the bridge carries {option} as a site key"
