@@ -139,6 +139,7 @@ pub(crate) fn look(m: &Message, paints: &Paints, follow: &FollowLog, seen: &Seen
         .flatten();
     UserLook {
         paint: prof.paint,
+        swatch: None,
         stv: prof.stv,
         color: pick_color(
             m.color.as_deref(),

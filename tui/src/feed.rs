@@ -1146,6 +1146,7 @@ pub(crate) fn drain_hs(app: &mut App) {
 /// finished loading: the next frame must be laid out again.
 pub(crate) fn pump_loads(app: &mut App) -> bool {
     // a sender's emote set arriving redraws their lines already on screen (the tick sweep fetches the pictures)
+    app.paints.set_stv(app.show.seventv);
     let fresh = app.paints.pump();
     if !fresh.is_empty() {
         app.paints
@@ -1162,7 +1163,9 @@ pub(crate) fn pump_loads(app: &mut App) -> bool {
     if let Some(fb) = &mut app.fb {
         fb.pump();
     }
-    pics || news
+    // a picture paint's colours landing restyles the names already on screen
+    let painted = app.paints.take_swatched();
+    pics || news || painted
 }
 
 /// when the focused tab's last lines were last asked for their pictures. a line asks once as it

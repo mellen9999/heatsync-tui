@@ -17,6 +17,7 @@ use heatsync_core::Channel;
 use serde_json::Value;
 
 use crate::http;
+use crate::paintswatch;
 
 /// resolved entries kept; the oldest go first.
 const CACHE_CAP: usize = 4096;
@@ -29,6 +30,12 @@ const SETS_CAP: usize = 512;
 /// emotes held across all those senders (about 200 bytes each, so a few megabytes): one heavy saver has hundreds,
 /// and a busy room should not hold five hundred of them. the oldest sender goes first.
 const SETS_EMOTES_CAP: usize = 30_000;
+/// picture paints' colour strips kept, the oldest out first (a strip is 16 colours).
+const SWATCH_CAP: usize = 512;
+/// pictures waiting to be read: a raid's worth of new chatters is bounded.
+const SWATCH_WAIT_CAP: usize = 128;
+/// minimum spacing of picture reads: a trickle, so a busy room is never a burst against 7tv's cdn.
+const SWATCH_SPACING: Duration = Duration::from_millis(300);
 /// the server's per-request id limit.
 const BATCH: usize = 50;
 /// a failed batch waits this long before its ids go again.
@@ -40,6 +47,9 @@ const SPACING: Duration = Duration::from_millis(500);
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct UserLook {
     pub(crate) paint: Option<Paint>,
+    /// the picture a picture paint is made of (7tv's, an address on its paint path): read off-thread into
+    /// a gradient and put in `paint` when it lands (`Paints::pump`), never fetched by a draw.
+    pub(crate) swatch: Option<String>,
     /// the paint is 7tv's (a heatsync paint beats it): `seventv_paints=off` draws the name plain.
     pub(crate) stv: bool,
     /// the heatsync-picked `#rrggbb` name color.
@@ -87,11 +97,26 @@ pub(crate) struct Paints {
     next_at: Instant,
     tx: Sender<Batch>,
     rx: Receiver<Batch>,
+    /// the colour strip of each picture paint already read; `None` = read and no use, never asked again.
+    swatches: HashMap<String, Option<Paint>>,
+    swatches_order: VecDeque<String>,
+    /// pictures to read, newest chatter last (read first: they are at the bottom of the screen).
+    swatch_wait: Vec<String>,
+    swatch_busy: bool,
+    swatch_next: Instant,
+    /// 7tv paints are on: pictures are only read then (off = nothing is fetched from 7tv's cdn).
+    stv_on: bool,
+    /// a strip landed since the last [`Paints::take_swatched`]: the frame must be drawn again.
+    swatched: bool,
+    swatch_tx: Sender<(String, paintswatch::Read)>,
+    swatch_rx: Receiver<(String, paintswatch::Read)>,
+    loader: fn(&str) -> paintswatch::Read,
 }
 
 impl Paints {
     pub(crate) fn new() -> Paints {
         let (tx, rx) = channel();
+        let (swatch_tx, swatch_rx) = channel();
         Paints {
             known: HashMap::new(),
             order: VecDeque::new(),
@@ -106,7 +131,111 @@ impl Paints {
             next_at: Instant::now(),
             tx,
             rx,
+            swatches: HashMap::new(),
+            swatches_order: VecDeque::new(),
+            swatch_wait: Vec::new(),
+            swatch_busy: false,
+            swatch_next: Instant::now(),
+            stv_on: true,
+            swatched: false,
+            swatch_tx,
+            swatch_rx,
+            loader: paintswatch::read,
         }
+    }
+
+    /// 7tv paints on or off (`seventv_paints`). turning them on reads the pictures of the looks held so far.
+    pub(crate) fn set_stv(&mut self, on: bool) {
+        if on == self.stv_on {
+            return;
+        }
+        self.stv_on = on;
+        if on {
+            let urls: Vec<String> = self
+                .known
+                .values()
+                .filter_map(|l| l.swatch.clone())
+                .collect();
+            for u in urls {
+                self.want_swatch(&u);
+            }
+        }
+    }
+
+    /// did a picture paint's colours land since the last call: the lines on screen wear them next frame.
+    pub(crate) fn take_swatched(&mut self) -> bool {
+        std::mem::take(&mut self.swatched)
+    }
+
+    /// a look's picture paint, from the strip already read, else ask for the picture.
+    fn dress(&mut self, look: &mut UserLook) {
+        let Some(url) = look.swatch.clone() else {
+            return;
+        };
+        match self.swatches.get(&url) {
+            Some(Some(p)) => look.paint = Some(p.clone()),
+            Some(None) => {}
+            None => self.want_swatch(&url),
+        }
+    }
+
+    fn want_swatch(&mut self, url: &str) {
+        if !self.stv_on
+            || self.swatches.contains_key(url)
+            || self.swatch_wait.iter().any(|u| u == url)
+            || self.swatch_wait.len() >= SWATCH_WAIT_CAP
+        {
+            return;
+        }
+        self.swatch_wait.push(url.to_string());
+    }
+
+    /// strips that finished: kept, and worn by every look that waits on that picture. one read at a time.
+    fn pump_swatches(&mut self) {
+        while let Ok((url, got)) = self.swatch_rx.try_recv() {
+            self.swatch_busy = false;
+            let strip = match got {
+                paintswatch::Read::Got(p) => Some(p),
+                paintswatch::Read::Bad => None,
+                paintswatch::Read::Offline => {
+                    self.swatch_next = Instant::now() + RETRY;
+                    self.swatch_wait.insert(0, url);
+                    continue;
+                }
+            };
+            if let Some(p) = &strip {
+                for look in self.known.values_mut() {
+                    if look.swatch.as_deref() == Some(url.as_str()) {
+                        look.paint = Some(p.clone());
+                    }
+                }
+                self.swatched = true;
+            }
+            if self.swatches.insert(url.clone(), strip).is_none() {
+                self.swatches_order.push_back(url);
+            }
+            while self.swatches.len() > SWATCH_CAP {
+                match self.swatches_order.pop_front() {
+                    Some(old) => {
+                        self.swatches.remove(&old);
+                    }
+                    None => break,
+                }
+            }
+        }
+        if self.swatch_busy || !self.stv_on || Instant::now() < self.swatch_next {
+            return;
+        }
+        let Some(url) = self.swatch_wait.pop() else {
+            return;
+        };
+        self.swatch_busy = true;
+        self.swatch_next = Instant::now() + SWATCH_SPACING;
+        let (tx, load) = (self.swatch_tx.clone(), self.loader);
+        std::thread::spawn(move || {
+            let got = load(&url);
+            let _ = tx.send((url, got));
+        });
     }
 
     #[cfg(test)]
@@ -274,6 +403,7 @@ impl Paints {
     /// merge finished batches; start the next one when due. the senders whose emote set just arrived.
     pub(crate) fn pump(&mut self) -> HashSet<String> {
         let mut fresh = HashSet::new();
+        self.pump_swatches();
         while let Ok((ids, got)) = self.rx.try_recv() {
             self.inflight = false;
             match got {
@@ -288,6 +418,7 @@ impl Paints {
                         if let Some(old) = self.known.get(&id) {
                             look.color = old.color.clone().or(look.color);
                         }
+                        self.dress(&mut look);
                         self.queued.remove(&id);
                         self.store(id, look);
                     }
@@ -419,18 +550,23 @@ fn stv_badge_url(b: &Value) -> Option<String> {
 fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook> {
     ids.iter()
         .map(|id| {
-            let own = hs
-                .get("paints")
-                .and_then(|p| p.get(id))
-                .and_then(Paint::from_heatsync);
-            let theirs = || {
-                stv.get("cosmetics")
-                    .and_then(|c| c.get(id))
-                    .and_then(|c| c.get("paint"))
-                    .and_then(Paint::from_7tv)
+            let spec = hs.get("paints").and_then(|p| p.get(id));
+            let own = spec.and_then(Paint::from_heatsync);
+            // a heatsync fill that is a 7tv picture: the picture's colours replace the base once read
+            let own_picture = spec.and_then(Paint::heatsync_image);
+            let theirs = stv
+                .get("cosmetics")
+                .and_then(|c| c.get(id))
+                .and_then(|c| c.get("paint"));
+            let heatsyncs = own.is_some() || own_picture.is_some();
+            let (paint, swatch) = if heatsyncs {
+                (own, own_picture)
+            } else {
+                let drawn = theirs.and_then(Paint::from_7tv);
+                let picture = drawn.is_none().then(|| theirs.and_then(Paint::stv_image));
+                (drawn, picture.flatten())
             };
-            let stv_paint = own.is_none();
-            let paint = own.or_else(theirs);
+            let stv_paint = !heatsyncs && (paint.is_some() || swatch.is_some());
             let color = hs
                 .get("colors")
                 .and_then(|c| c.get(id))
@@ -460,8 +596,9 @@ fn resolve(ids: &[String], hs: &Value, stv: &Value) -> HashMap<String, UserLook>
             (
                 id.clone(),
                 UserLook {
-                    stv: paint.is_some() && stv_paint,
+                    stv: stv_paint,
                     paint,
+                    swatch,
                     color,
                     badge,
                     stv_badge,
@@ -823,6 +960,146 @@ mod tests {
             p.set_color(None, &[format!("n{i}")], "#000000");
         }
         assert_eq!(p.names.len(), NAMES_CAP);
+    }
+
+    const PIC: &str = "https://cdn.7tv.app/paint/01ABC/layer/01DEF/1x.webp";
+    const STILL: &str = "https://cdn.7tv.app/paint/01ABC/layer/01DEF/1x_static.webp";
+
+    fn picture_paint() -> Value {
+        json!({"function": "URL", "color": null, "stops": [], "image_url": PIC,
+            "shadows": [{"x_offset": 1, "y_offset": 1, "radius": 0.1, "color": 5593087}]})
+    }
+
+    fn red_blue() -> paintswatch::Read {
+        paintswatch::Read::Got(Paint::from_strip(&[[255, 0, 0], [0, 0, 255]]).unwrap())
+    }
+
+    /// pump until the picture read lands (the read is one thread, no network).
+    fn pump_until_swatched(p: &mut Paints) {
+        for _ in 0..200 {
+            p.pump();
+            if p.take_swatched() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the picture never landed");
+    }
+
+    #[test]
+    fn a_picture_paint_names_its_still_and_a_heatsync_paint_beats_it() {
+        let stv = json!({"cosmetics": {"1": {"paint": picture_paint()}, "2": {"paint": picture_paint()}}});
+        let hs = json!({"paints": {"2": {"base": {"type": "solid", "stops": [{"color": "#010203", "pos": 0}]}}}});
+        let got = resolve(&ids(&["1", "2"]), &hs, &stv);
+        // 7tv's picture: nothing to draw until its colours are read, but it is 7tv's (the switch cuts it)
+        assert_eq!(got["1"].swatch.as_deref(), Some(STILL));
+        assert!(got["1"].paint.is_none() && got["1"].stv);
+        // someone with both wears heatsync's, as the desktop does
+        assert!(got["2"].swatch.is_none() && !got["2"].stv);
+        assert_eq!(got["2"].paint.as_ref().unwrap().sample(0.0), [1, 2, 3]);
+    }
+
+    #[test]
+    fn a_heatsync_fill_that_is_a_7tv_picture_waits_for_its_colours_and_stays_heatsyncs() {
+        let hs = json!({"paints": {"1": {"fill": {"layers": [{"kind": "image", "src": PIC}]},
+            "base": {"type": "solid", "stops": [{"color": "#010203", "pos": 0}]}}}});
+        let got = resolve(&ids(&["1"]), &hs, &Value::Null);
+        assert_eq!(got["1"].swatch.as_deref(), Some(STILL));
+        assert!(!got["1"].stv);
+        // until the picture is read the base shows
+        assert_eq!(got["1"].paint.as_ref().unwrap().sample(0.0), [1, 2, 3]);
+    }
+
+    #[test]
+    fn a_picture_is_read_once_for_everyone_who_wears_it_and_then_they_wear_it() {
+        static READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let mut p = Paints::new();
+        p.loader = |u| {
+            assert_eq!(u, STILL);
+            READS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            red_blue()
+        };
+        let mut a = UserLook {
+            swatch: Some(STILL.into()),
+            stv: true,
+            ..Default::default()
+        };
+        let mut b = a.clone();
+        p.dress(&mut a);
+        p.dress(&mut b);
+        p.store("1".into(), a);
+        p.store("2".into(), b);
+        assert_eq!(p.swatch_wait.len(), 1, "one picture, asked once");
+        pump_until_swatched(&mut p);
+        assert_eq!(READS.load(std::sync::atomic::Ordering::SeqCst), 1);
+        for id in ["1", "2"] {
+            let paint = p.get(id).unwrap().paint.as_ref().unwrap();
+            assert_eq!(paint.sample(0.0), [255, 0, 0]);
+            assert_eq!(paint.sample(1.0), [0, 0, 255]);
+        }
+        // a look that arrives later is dressed at once, with no second read
+        let mut c = UserLook {
+            swatch: Some(STILL.into()),
+            ..Default::default()
+        };
+        p.dress(&mut c);
+        assert!(c.paint.is_some() && p.swatch_wait.is_empty());
+    }
+
+    #[test]
+    fn nothing_is_fetched_while_7tv_paints_are_off_and_turning_them_on_reads_what_waited() {
+        let mut p = Paints::new();
+        p.loader = |_| red_blue();
+        p.set_stv(false);
+        let mut a = UserLook {
+            swatch: Some(STILL.into()),
+            stv: true,
+            ..Default::default()
+        };
+        p.dress(&mut a);
+        p.store("1".into(), a);
+        p.pump();
+        assert!(p.swatch_wait.is_empty() && !p.swatch_busy);
+        p.set_stv(true);
+        assert_eq!(p.swatch_wait.len(), 1);
+        pump_until_swatched(&mut p);
+        assert!(p.get("1").unwrap().paint.is_some());
+    }
+
+    #[test]
+    fn a_picture_that_is_no_paint_is_not_asked_again_and_one_that_was_offline_is() {
+        let mut p = Paints::new();
+        p.loader = |_| paintswatch::Read::Bad;
+        let mut a = UserLook {
+            swatch: Some(STILL.into()),
+            ..Default::default()
+        };
+        p.dress(&mut a);
+        p.pump();
+        for _ in 0..100 {
+            if !p.swatch_busy {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+            p.pump();
+        }
+        assert_eq!(p.swatches.get(STILL), Some(&None));
+        p.dress(&mut a);
+        assert!(p.swatch_wait.is_empty() && a.paint.is_none());
+        // offline: back in line, after a wait
+        let mut q = Paints::new();
+        q.loader = |_| paintswatch::Read::Offline;
+        q.want_swatch(STILL);
+        q.pump();
+        for _ in 0..100 {
+            if !q.swatch_busy {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+            q.pump();
+        }
+        assert_eq!(q.swatch_wait, vec![STILL.to_string()]);
+        assert!(q.swatch_next > Instant::now() + Duration::from_secs(20));
     }
 
     #[test]

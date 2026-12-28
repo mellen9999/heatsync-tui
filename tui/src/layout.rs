@@ -864,36 +864,32 @@ fn tagged_parts<'a>(
     parts
 }
 
-/// the bold username prefix. a paint colors it per character where the
-/// terminal can show 24-bit color; anywhere else the plain name color stands.
+/// does a paint draw on this screen? a 24-bit terminal takes its exact colours, a 256-colour one its nearest
+/// indexes; the 8-colour console has too few for a gradient, so a name there keeps its plain colour.
+pub(crate) fn paint_drawn() -> bool {
+    !crate::zebra::console_now()
+}
+
+/// the bold username prefix. a paint colors it per character (the cut is cached per name, see `paintruns`);
+/// on the console the plain name color stands.
 fn name(b: &mut Rows, user: &str, color: Color, paint: Option<&Paint>) {
     let mut bold = Style::default().add_modifier(Modifier::BOLD);
     if b.cut {
         b.fill_gap();
         bold = crate::fill::cutout(bold);
     }
-    let Some(p) = paint.filter(|_| truecolor()) else {
+    let Some(p) = paint.filter(|_| paint_drawn()) else {
         let uw = UnicodeWidthStr::width(user) as u16;
         b.prefix(Span::styled(user.to_string(), bold.fg(color)), uw);
         return;
     };
-    let chars: Vec<char> = user.chars().collect();
-    let mut run = String::new();
-    let mut run_w = 0u16;
-    let mut run_rgb = [0u8; 3];
-    for (c, rgb) in chars.iter().zip(p.colors(chars.len())) {
-        if !run.is_empty() && rgb != run_rgb {
-            let fg = Color::Rgb(run_rgb[0], run_rgb[1], run_rgb[2]);
-            b.prefix(Span::styled(std::mem::take(&mut run), bold.fg(fg)), run_w);
-            run_w = 0;
-        }
-        run_rgb = rgb;
-        run.push(*c);
-        run_w += UnicodeWidthChar::width(*c).unwrap_or(0) as u16;
-    }
-    if !run.is_empty() {
-        let fg = Color::Rgb(run_rgb[0], run_rgb[1], run_rgb[2]);
-        b.prefix(Span::styled(run, bold.fg(fg)), run_w);
+    let mut from = 0;
+    for run in crate::paintruns::runs(p, user, truecolor()).iter() {
+        b.prefix(
+            Span::styled(user[from..run.end].to_string(), bold.fg(run.fg)),
+            run.width,
+        );
+        from = run.end;
     }
 }
 
@@ -1423,18 +1419,35 @@ fn strike(rows: &mut [RowPlan], cross: bool) {
     }
 }
 
-/// does this terminal take 24-bit color? `COLORTERM` says (read once), and never on the linux console:
-/// it has 8 colours whatever the variable says (tmux sets `COLORTERM=truecolor` in every pane, even one
-/// attached from a console), and its colours are settled by `conpaint` instead. whether the screen is
-/// the console is the terminal attached now, so this follows a session moved from one to the other.
+/// does this terminal take 24-bit color? `COLORTERM` says, else what the terminal is called, else what tmux
+/// found out about the terminal it is attached to (see [`rgb_known`]). never on the linux console: it has 8
+/// colours whatever the variable says (tmux sets `COLORTERM=truecolor` in every pane, even one attached from
+/// a console), and its colours are settled by `conpaint` instead. whether the screen is the console is the
+/// terminal attached now, so this follows a session moved from one to the other.
 pub(crate) fn truecolor() -> bool {
     colorterm_rgb() && !crate::zebra::console_now()
 }
 
+/// the terminal's own answer, kept until the tmux client moves (another terminal attaches): a draw asks this
+/// for every painted name, so it is two atomic reads, never a fork.
 #[cfg(not(test))]
 fn colorterm_rgb() -> bool {
-    static RGB: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *RGB.get_or_init(|| rgb_wanted(std::env::var("COLORTERM").ok().as_deref(), false))
+    use std::sync::atomic::{AtomicU64, Ordering};
+    // (client epoch + 1) << 1 | answer; 0 = not asked yet
+    static KEPT: AtomicU64 = AtomicU64::new(0);
+    let epoch = u64::from(crate::tmuxenv::epoch()) + 1;
+    let kept = KEPT.load(Ordering::Relaxed);
+    if kept != 0 && kept >> 1 == epoch {
+        return kept & 1 == 1;
+    }
+    let features = crate::tmuxenv::live().map(|f| f.features);
+    let on = rgb_wanted(std::env::var("COLORTERM").ok().as_deref(), false)
+        || rgb_known(
+            std::env::var("TERM").ok().as_deref(),
+            features.as_deref(),
+        );
+    KEPT.store(epoch << 1 | u64::from(on), Ordering::Relaxed);
+    on
 }
 
 // a test's `COLORTERM`: unset (what CI has) unless the test says otherwise, on its own thread.
@@ -1451,6 +1464,25 @@ fn colorterm_rgb() -> bool {
 #[cfg(test)]
 pub(crate) fn pretend_colorterm(on: bool) {
     COLORTERM.with(|c| c.set(on));
+}
+
+/// a terminal that takes 24-bit colour without saying so in `COLORTERM`, which ssh and a tmux server started
+/// elsewhere both lose. tmux lists `RGB` among a client's features when the terminal it is attached to takes
+/// it (from `COLORTERM`, a `Tc` override, or `terminal-features`), so that answer is trusted; outside tmux a
+/// `TERM` that only 24-bit terminals use, or that says so, is.
+fn rgb_known(term: Option<&str>, tmux_features: Option<&str>) -> bool {
+    if tmux_features.is_some_and(|f| f.split(',').any(|x| x.trim().eq_ignore_ascii_case("rgb"))) {
+        return true;
+    }
+    term.is_some_and(|t| {
+        let t = t.to_ascii_lowercase();
+        t.contains("direct")
+            || t.contains("truecolor")
+            || t.contains("24bit")
+            || ["foot", "xterm-kitty", "xterm-ghostty", "alacritty", "wezterm"]
+                .iter()
+                .any(|n| t.starts_with(n))
+    })
 }
 
 /// 24-bit colour is sent when `COLORTERM` says the terminal takes it and the screen is not the console.
@@ -2718,24 +2750,207 @@ mod wrap_tests {
         assert_eq!(hue_of_hello(&m), palette::TEXT.fg);
     }
 
-    #[test]
-    fn a_paint_colors_the_name_per_character_on_truecolor_only() {
-        let paint = Paint::from_heatsync(&serde_json::json!({"base": {"type": "linear",
-            "angle": 90, "stops": [{"color": "#000000", "pos": 0}, {"color": "#ffffff", "pos": 100}]}}));
+    /// the name of `m` as drawn with `paint`: each character's colour, in order (the runs spread out).
+    fn name_inks(paint: Paint, user: &str) -> Vec<Option<Color>> {
         let look = UserLook {
-            paint,
+            paint: Some(paint),
+            ..Default::default()
+        };
+        let mut m = msg("hi");
+        m.user = user.into();
+        let mut inks = Vec::new();
+        for sp in first_span(&m, Some(&look)) {
+            if inks.len() == user.chars().count() {
+                break;
+            }
+            inks.extend(sp.content.chars().map(|_| sp.style.fg));
+        }
+        inks.truncate(user.chars().count());
+        inks
+    }
+
+    fn rgb(c: Option<Color>) -> [u8; 3] {
+        match c {
+            Some(Color::Rgb(r, g, b)) => [r, g, b],
+            other => panic!("not 24-bit: {other:?}"),
+        }
+    }
+
+    fn hs(base: serde_json::Value) -> Paint {
+        Paint::from_heatsync(&serde_json::json!({ "base": base })).unwrap()
+    }
+
+    fn stv(p: serde_json::Value) -> Paint {
+        Paint::from_7tv(&p).unwrap()
+    }
+
+    const BW: [u32; 2] = [0x000000ff, 0xffffffff];
+
+    fn stv_stops(c: [u32; 2]) -> serde_json::Value {
+        serde_json::json!([{"at": 0.0, "color": c[0] as i32}, {"at": 1.0, "color": c[1] as i32}])
+    }
+
+    #[test]
+    fn a_linear_paint_runs_across_the_name_in_24_bit_colour() {
+        pretend_colorterm(true);
+        let inks = name_inks(
+            hs(serde_json::json!({"type": "linear", "angle": 90,
+                "stops": [{"color": "#000000", "pos": 0}, {"color": "#ffffff", "pos": 100}]})),
+            "abcdef",
+        );
+        let v: Vec<u8> = inks.iter().map(|c| rgb(*c)[0]).collect();
+        assert_eq!(v.len(), 6);
+        assert!(v.windows(2).all(|w| w[0] < w[1]), "{v:?}");
+        pretend_colorterm(false);
+    }
+
+    #[test]
+    fn a_7tv_radial_paint_is_mirrored_about_the_middle() {
+        pretend_colorterm(true);
+        let inks = name_inks(
+            stv(serde_json::json!({"function": "RADIAL_GRADIENT", "shape": "circle", "stops": stv_stops(BW)})),
+            "abcdefgh",
+        );
+        let v: Vec<u8> = inks.iter().map(|c| rgb(*c)[0]).collect();
+        assert!(v[0] > v[3] && v[7] > v[4] && v[0] == v[7], "{v:?}");
+        pretend_colorterm(false);
+    }
+
+    #[test]
+    fn a_7tv_repeating_paint_draws_its_stripes() {
+        pretend_colorterm(true);
+        let red = 0xff0000ffu32;
+        let blue = 0x0000ffffu32;
+        let inks = name_inks(
+            stv(serde_json::json!({"function": "LINEAR_GRADIENT", "angle": 90, "repeat": true,
+                "stops": [{"at": 0.0, "color": red as i32}, {"at": 0.5, "color": red as i32},
+                          {"at": 0.5, "color": blue as i32}, {"at": 1.0, "color": blue as i32}]})),
+            "abcdefgh",
+        );
+        let v: Vec<[u8; 3]> = inks.iter().map(|c| rgb(*c)).collect();
+        assert_eq!(v[0], [255, 0, 0]);
+        assert_eq!(v[7], [0, 0, 255]);
+        pretend_colorterm(false);
+    }
+
+    #[test]
+    fn a_picture_paint_draws_the_gradient_made_from_its_picture() {
+        pretend_colorterm(true);
+        // what `paintswatch` reads from the picture, put in the look when it lands
+        let inks = name_inks(
+            Paint::from_strip(&[[255, 0, 0], [0, 255, 0], [0, 0, 255]]).unwrap(),
+            "abcdefgh",
+        );
+        assert!(rgb(inks[0])[0] > 200 && rgb(inks[7])[2] > 200);
+        pretend_colorterm(false);
+    }
+
+    #[test]
+    fn a_solid_paint_is_one_run() {
+        pretend_colorterm(true);
+        let look = UserLook {
+            paint: Some(stv(serde_json::json!({"function": "SOLID", "color": 0x336699ffu32 as i32}))),
             ..Default::default()
         };
         let mut m = msg("hi");
         m.user = "abcdef".into();
         let spans = first_span(&m, Some(&look));
-        let name: String = spans.iter().map(|s| s.content.as_ref()).collect();
-        assert!(name.starts_with("abcdef"), "{name}");
-        if truecolor() {
-            assert!(spans.len() > 3, "gradient splits the name into runs");
-        } else {
-            assert_eq!(spans[0].content, "abcdef");
+        assert_eq!(spans[0].content, "abcdef");
+        assert_eq!(spans[0].style.fg, Some(Color::Rgb(0x33, 0x66, 0x99)));
+        pretend_colorterm(false);
+    }
+
+    #[test]
+    fn a_256_terminal_draws_the_gradient_in_indexed_colours_not_the_plain_name() {
+        pretend_colorterm(false);
+        let inks = name_inks(
+            hs(serde_json::json!({"type": "linear", "angle": 90,
+                "stops": [{"color": "#ff0000", "pos": 0}, {"color": "#0000ff", "pos": 100}]})),
+            "abcdef",
+        );
+        assert!(inks.iter().all(|c| matches!(c, Some(Color::Indexed(_)))), "{inks:?}");
+        assert!(inks.first() != inks.last(), "{inks:?}");
+    }
+
+    #[test]
+    fn the_console_keeps_the_plain_name_colour() {
+        let _tty = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
+        let look = UserLook {
+            paint: Some(hs(serde_json::json!({"type": "linear", "angle": 90,
+                "stops": [{"color": "#ff0000", "pos": 0}, {"color": "#0000ff", "pos": 100}]}))),
+            color: Some("#00ff00".into()),
+            ..Default::default()
+        };
+        let mut m = msg("hi");
+        m.user = "abcdef".into();
+        let spans = first_span(&m, Some(&look));
+        assert_eq!(spans[0].content, "abcdef");
+        assert_eq!(spans[0].style.fg, first_span(&m, None).first().and_then(|_| {
+            let plain = UserLook { color: Some("#00ff00".into()), ..Default::default() };
+            first_span(&m, Some(&plain))[0].style.fg
+        }));
+    }
+
+    #[test]
+    fn a_painted_name_is_cut_once_however_often_it_is_drawn() {
+        pretend_colorterm(true);
+        let paint = hs(serde_json::json!({"type": "linear", "angle": 90,
+            "stops": [{"color": "#112233", "pos": 0}, {"color": "#ccddee", "pos": 100}]}));
+        let before = crate::paintruns::made();
+        for _ in 0..200 {
+            name_inks(paint.clone(), "steadyname");
         }
+        assert_eq!(crate::paintruns::made() - before, 1);
+        pretend_colorterm(false);
+    }
+
+    /// `cargo test --release -p heatsync-tui --bin heatsync-tui bench_painted_names -- --ignored --nocapture`:
+    /// what a busy screen (60 lines, every name painted) costs to lay out, against the same screen plain.
+    #[test]
+    #[ignore]
+    fn bench_painted_names() {
+        pretend_colorterm(true);
+        let set = EmoteSet::new();
+        let paints: Vec<Paint> = (0..24u32)
+            .map(|i| {
+                hs(serde_json::json!({"type": "linear", "angle": 90,
+                    "stops": [{"color": format!("#{:06x}", 0x101010 + i * 0x090503), "pos": 0},
+                              {"color": format!("#{:06x}", 0xf0e0d0 - i * 0x070809), "pos": 100}]}))
+            })
+            .collect();
+        let msgs: Vec<Message> = (0..60)
+            .map(|i| {
+                let mut m = msg("ok that was actually insane, did you see the clutch");
+                m.user = format!("chatter_name{i:02}");
+                m
+            })
+            .collect();
+        let painted: Vec<UserLook> = (0..60)
+            .map(|i| UserLook {
+                paint: Some(paints[i % 24].clone()),
+                ..Default::default()
+            })
+            .collect();
+        let plain: Vec<UserLook> = (0..60).map(|_| UserLook::default()).collect();
+        let run = |looks: &[UserLook]| {
+            let frames = 1000;
+            let t = std::time::Instant::now();
+            for _ in 0..frames {
+                for (i, m) in msgs.iter().enumerate() {
+                    let look = Look {
+                        user: Some(&looks[i]),
+                        ..Look::default()
+                    };
+                    std::hint::black_box(layout_message(m, &set, EmoteMode::Text, 100, &look));
+                }
+            }
+            t.elapsed().as_secs_f64() * 1000.0 / f64::from(frames)
+        };
+        let _ = run(&painted);
+        let with = run(&painted);
+        let without = run(&plain);
+        eprintln!("BENCH 60 painted lines per frame: {with:.3} ms; the same lines plain: {without:.3} ms; paint cost {:.3} ms", with - without);
+        pretend_colorterm(false);
     }
 
     #[test]
@@ -3318,6 +3533,24 @@ mod big_tests {
         assert!(rgb_wanted(Some("24bit"), false));
         assert!(!rgb_wanted(Some("256"), false));
         assert!(!rgb_wanted(None, false));
+    }
+
+    #[test]
+    fn a_terminal_that_lost_colorterm_is_still_known_by_tmux_or_by_its_name() {
+        // tmux lists RGB for a client that takes it, whatever the pane's COLORTERM says (a server started
+        // from a console, ssh dropping the variable)
+        assert!(rgb_known(Some("tmux-256color"), Some("bpaste,focus,rgb,title")));
+        assert!(rgb_known(Some("tmux-256color"), Some("RGB")));
+        assert!(!rgb_known(Some("tmux-256color"), Some("bpaste,focus,title")));
+        assert!(!rgb_known(Some("tmux-256color"), None));
+        // outside tmux (ssh from foot sends TERM but not COLORTERM)
+        for t in ["foot", "foot-direct", "xterm-kitty", "alacritty", "xterm-direct", "wezterm"] {
+            assert!(rgb_known(Some(t), None), "{t}");
+        }
+        for t in ["linux", "xterm", "xterm-256color", "screen-256color", "tmux-256color", "vt100"] {
+            assert!(!rgb_known(Some(t), None), "{t}");
+        }
+        assert!(!rgb_known(None, None));
     }
 }
 

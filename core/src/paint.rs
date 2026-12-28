@@ -3,10 +3,13 @@
 //! rgb out — fetching and caching live in the tui.
 //!
 //! a terminal cell has one color, so only the resting fill survives: motion
-//! effects, glow, shadows and image fills are dropped (an image paint parses
-//! to nothing and the name keeps its plain color).
+//! effects, glow and shadows are dropped. an image paint carries no colour in
+//! its data, so it parses to nothing here; [`Paint::stv_image`] names the
+//! picture and [`Paint::from_strip`] turns the colours sampled across it
+//! (off the draw path, once per picture) into the same gradient model.
 
 use serde_json::Value;
+use std::hash::{Hash, Hasher};
 
 /// cells are about twice as tall as wide — the name's box for gradient math.
 const CELL_ASPECT: f32 = 2.0;
@@ -17,7 +20,10 @@ pub enum Kind {
     /// css angle in degrees (0 = up, 90 = right).
     Linear(f32),
     Conic,
+    /// a circle from the middle of the name out to its far corner.
     Radial,
+    /// an ellipse from the middle of the name out to its far corner.
+    Ellipse,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,21 +41,62 @@ pub struct Paint {
     /// the gradient tiles: one period spans `period` name-widths.
     pub repeat: bool,
     pub period: f32,
+    /// where a repeating gradient starts (css repeats from its first stop).
+    pub origin: f32,
+    /// what this paint looks like, for caches: same look, same key.
+    pub key: u64,
 }
 
 impl Paint {
-    fn new(kind: Kind, mut stops: Vec<Stop>, repeat: bool, period: f32) -> Option<Paint> {
+    fn new(kind: Kind, stops: Vec<Stop>, repeat: bool, period: f32) -> Option<Paint> {
+        Paint::build(kind, stops, repeat, period, 0.0)
+    }
+
+    fn build(
+        kind: Kind,
+        mut stops: Vec<Stop>,
+        repeat: bool,
+        period: f32,
+        origin: f32,
+    ) -> Option<Paint> {
         if stops.is_empty() {
             return None;
         }
         stops.sort_by(|a, b| a.at.total_cmp(&b.at));
         let kind = if stops.len() == 1 { Kind::Solid } else { kind };
+        let period = if period > 0.0 { period } else { 1.0 };
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        std::mem::discriminant(&kind).hash(&mut h);
+        if let Kind::Linear(a) = kind {
+            a.to_bits().hash(&mut h);
+        }
+        (repeat, period.to_bits(), origin.to_bits()).hash(&mut h);
+        for s in &stops {
+            (s.at.to_bits(), s.rgb).hash(&mut h);
+        }
         Some(Paint {
             kind,
             stops,
             repeat,
-            period: if period > 0.0 { period } else { 1.0 },
+            period,
+            origin,
+            key: h.finish(),
         })
+    }
+
+    /// a css repeating gradient: it tiles over the span of its own stops, from the first one.
+    fn css_repeating(kind: Kind, mut stops: Vec<Stop>) -> Option<Paint> {
+        let (first, last) = (stops.iter().map(|s| s.at).reduce(f32::min)?, {
+            stops.iter().map(|s| s.at).reduce(f32::max)?
+        });
+        let len = last - first;
+        if len <= f32::EPSILON {
+            return Paint::new(kind, stops, false, 1.0);
+        }
+        for s in &mut stops {
+            s.at = (s.at - first) / len;
+        }
+        Paint::build(kind, stops, true, len, first)
     }
 
     /// heatsync paint spec: the `fill` block's first drawable layer, else
@@ -103,19 +150,20 @@ impl Paint {
             .to_ascii_lowercase();
         let rgb = |v: &Value| stv_rgb(v.as_i64()?);
         let stops = stops_of(p.get("stops"), 1.0, rgb);
+        let repeat = p.get("repeat") == Some(&Value::Bool(true));
+        let pick = |kind, stops: Vec<Stop>| {
+            if repeat {
+                Paint::css_repeating(kind, stops)
+            } else {
+                Paint::new(kind, stops, false, 1.0)
+            }
+        };
         match func.replace('-', "_").as_str() {
-            "linear_gradient" => Paint::new(
-                Kind::Linear(num(p.get("angle")).unwrap_or(0.0)),
-                stops?,
-                p.get("repeat") == Some(&Value::Bool(true)),
-                1.0,
-            ),
-            "radial_gradient" => Paint::new(
-                Kind::Radial,
-                stops?,
-                p.get("repeat") == Some(&Value::Bool(true)),
-                1.0,
-            ),
+            "linear_gradient" => pick(Kind::Linear(num(p.get("angle")).unwrap_or(0.0)), stops?),
+            "radial_gradient" => {
+                let ellipse = p.get("shape").and_then(Value::as_str) == Some("ellipse");
+                pick(if ellipse { Kind::Ellipse } else { Kind::Radial }, stops?)
+            }
             // a solid `color` paint, or any gradient-less paint that still sets one
             _ => {
                 let rgb = stv_rgb(p.get("color")?.as_i64()?)?;
@@ -124,12 +172,54 @@ impl Paint {
         }
     }
 
+    /// the picture of a 7TV image paint (`function: URL`): the still first frame when 7TV publishes one
+    /// (`1x_static.webp` beside `1x.webp`), so an animated paint is read at rest. only 7TV's own paint
+    /// path is ever named; anything else is none.
+    pub fn stv_image(p: &Value) -> Option<String> {
+        let func = p.get("function")?.as_str()?;
+        if !func.eq_ignore_ascii_case("url") {
+            return None;
+        }
+        stv_paint_url(p.get("image_url")?.as_str()?)
+    }
+
+    /// the picture of a heatsync paint whose fill is an image (a 7TV paint picture by its address), when
+    /// the spec has no gradient layer of its own to draw.
+    pub fn heatsync_image(spec: &Value) -> Option<String> {
+        let layers = spec.get("fill")?.get("layers")?.as_array()?;
+        let live = || {
+            layers
+                .iter()
+                .filter(|l| l.get("legacy") != Some(&Value::Bool(true)))
+        };
+        if live().any(|l| l.get("kind") != Some(&Value::from("image"))) {
+            return None;
+        }
+        // the top layer is what shows
+        stv_paint_url(live().last()?.get("src")?.as_str()?)
+    }
+
+    /// colours sampled left to right across a paint's picture: the picture is stretched over the name
+    /// (7TV draws it `100% 100%`), so it is a linear gradient from the left edge to the right.
+    pub fn from_strip(cols: &[[u8; 3]]) -> Option<Paint> {
+        let n = cols.len();
+        let stops = cols
+            .iter()
+            .enumerate()
+            .map(|(i, rgb)| Stop {
+                at: if n > 1 { i as f32 / (n - 1) as f32 } else { 0.0 },
+                rgb: *rgb,
+            })
+            .collect();
+        Paint::new(Kind::Linear(90.0), stops, false, 1.0)
+    }
+
     /// the color at `t` along the gradient (0..1 across one period when
     /// repeating; clamped otherwise).
     pub fn sample(&self, t: f32) -> [u8; 3] {
         let s = &self.stops;
         let t = if self.repeat {
-            (t / self.period).rem_euclid(1.0)
+            ((t - self.origin) / self.period).rem_euclid(1.0)
         } else {
             t
         };
@@ -169,7 +259,8 @@ impl Paint {
             }
             // the conic sweep is spread along the name
             Kind::Conic => x / w,
-            Kind::Radial => (x - w / 2.0).abs() / (w / 2.0),
+            Kind::Radial => (x - w / 2.0).abs() / (w / 2.0).hypot(CELL_ASPECT / 2.0),
+            Kind::Ellipse => (x - w / 2.0).abs() / ((w / 2.0) * std::f32::consts::SQRT_2),
         }
     }
 }
@@ -197,6 +288,25 @@ fn stops_of(
         })
         .collect();
     (!out.is_empty()).then_some(out)
+}
+
+/// an address on 7TV's paint path, as the site's `STV_PAINT_IMG` allows it, with the still frame swapped in.
+fn stv_paint_url(u: &str) -> Option<String> {
+    const HEAD: &str = "https://cdn.7tv.app/paint/";
+    let rest = u.strip_prefix(HEAD)?;
+    let ok = !rest.is_empty()
+        && u.len() <= 200
+        && !u.contains("..")
+        && rest
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'/' | b'.' | b'-'));
+    if !ok {
+        return None;
+    }
+    Some(match u.strip_suffix("/1x.webp") {
+        Some(dir) => format!("{dir}/1x_static.webp"),
+        None => u.to_string(),
+    })
 }
 
 /// `#rrggbb` or `#rrggbbaa` (alpha dropped).
@@ -305,6 +415,103 @@ mod tests {
         assert!(h.windows(2).all(|w| w[0][0] < w[1][0]));
         let v = Paint::from_heatsync(&stops(0)).unwrap().colors(10);
         assert!(v.iter().all(|c| *c == v[0]));
+    }
+
+    #[test]
+    fn a_7tv_repeat_tiles_over_its_own_stops_like_css() {
+        // repeating-linear-gradient(90deg, red 0%, blue 25%): the tile is a quarter of the name wide
+        let p = Paint::from_7tv(&json!({"function": "LINEAR_GRADIENT", "angle": 90, "repeat": true,
+            "stops": [{"at": 0.0, "color": 0xff0000ffu32 as i32}, {"at": 0.25, "color": 0x0000ffffu32 as i32}]}))
+        .unwrap();
+        assert_eq!(p.sample(0.0), [255, 0, 0]);
+        assert_eq!(p.sample(0.125), [128, 0, 128]);
+        assert_eq!(p.sample(0.25), [255, 0, 0]);
+        assert_eq!(p.sample(0.375), [128, 0, 128]);
+        // a tile that starts late repeats from its first stop
+        let q = Paint::from_7tv(&json!({"function": "LINEAR_GRADIENT", "angle": 90, "repeat": true,
+            "stops": [{"at": 0.5, "color": 0xff0000ffu32 as i32}, {"at": 0.75, "color": 0x0000ffffu32 as i32}]}))
+        .unwrap();
+        assert_eq!(q.sample(0.5), [255, 0, 0]);
+        assert_eq!(q.sample(0.625), [128, 0, 128]);
+        assert_eq!(q.sample(0.375), [128, 0, 128]);
+    }
+
+    #[test]
+    fn radial_is_a_circle_and_ellipse_reaches_the_far_corner() {
+        let stops = json!([{"at": 0.0, "color": 0x000000ffu32 as i32}, {"at": 1.0, "color": 0xffffffffu32 as i32}]);
+        let circle = Paint::from_7tv(&json!({"function": "RADIAL_GRADIENT", "shape": "circle", "stops": stops}))
+            .unwrap();
+        let ellipse = Paint::from_7tv(&json!({"function": "RADIAL_GRADIENT", "shape": "ellipse", "stops": stops}))
+            .unwrap();
+        assert_eq!((circle.kind, ellipse.kind), (Kind::Radial, Kind::Ellipse));
+        let (c, e) = (circle.colors(20), ellipse.colors(20));
+        // dark in the middle, brightest at the ends, mirrored
+        assert!(c[10][0] < c[0][0] && c[0] == c[19] && e[0] == e[19]);
+        // the ellipse stops short of white at the ends, the circle (a tall name's corner is nearer) goes further
+        assert!(e[0][0] < 255);
+    }
+
+    #[test]
+    fn a_7tv_image_paint_names_its_still_frame_and_nothing_off_7tvs_path() {
+        let url = |u: &str| json!({"function": "URL", "image_url": u, "stops": []});
+        assert_eq!(
+            Paint::stv_image(&url("https://cdn.7tv.app/paint/01ABC/layer/01DEF/1x.webp")).as_deref(),
+            Some("https://cdn.7tv.app/paint/01ABC/layer/01DEF/1x_static.webp")
+        );
+        assert_eq!(
+            Paint::stv_image(&url("https://cdn.7tv.app/paint/01ABC/2x.png")).as_deref(),
+            Some("https://cdn.7tv.app/paint/01ABC/2x.png")
+        );
+        for bad in [
+            "http://cdn.7tv.app/paint/x/1x.webp",
+            "https://evil.example/paint/x/1x.webp",
+            "https://cdn.7tv.app/badge/x/1x.webp",
+            "https://cdn.7tv.app/paint/../badge/x",
+            "https://cdn.7tv.app/paint/x?y=1",
+            "https://cdn.7tv.app/paint/",
+        ] {
+            assert!(Paint::stv_image(&url(bad)).is_none(), "{bad}");
+        }
+        // a gradient is not a picture, and a picture paint draws nothing until its colours are sampled
+        assert!(Paint::stv_image(&json!({"function": "LINEAR_GRADIENT"})).is_none());
+        assert!(Paint::from_7tv(&url("https://cdn.7tv.app/paint/x/1x.webp")).is_none());
+    }
+
+    #[test]
+    fn a_picture_strip_is_a_left_to_right_gradient() {
+        let p = Paint::from_strip(&[[255, 0, 0], [0, 255, 0], [0, 0, 255]]).unwrap();
+        assert_eq!(p.kind, Kind::Linear(90.0));
+        assert_eq!(p.sample(0.0), [255, 0, 0]);
+        assert_eq!(p.sample(0.5), [0, 255, 0]);
+        let c = p.colors(30);
+        assert!(c[0][0] > 200 && c[29][2] > 200);
+        assert!(Paint::from_strip(&[]).is_none());
+        assert_eq!(Paint::from_strip(&[[1, 2, 3]]).unwrap().kind, Kind::Solid);
+    }
+
+    #[test]
+    fn a_heatsync_image_fill_names_its_picture_only_without_a_gradient_layer() {
+        let img = json!({"kind": "image", "src": "https://cdn.7tv.app/paint/01A/1x.webp"});
+        let spec = json!({"fill": {"layers": [img]}});
+        assert_eq!(
+            Paint::heatsync_image(&spec).as_deref(),
+            Some("https://cdn.7tv.app/paint/01A/1x_static.webp")
+        );
+        let with_gradient = json!({"fill": {"layers": [img,
+            {"kind": "linear", "stops": [{"color": "#000000", "pos": 0}, {"color": "#ffffff", "pos": 100}]}]}});
+        assert!(Paint::heatsync_image(&with_gradient).is_none());
+        assert!(Paint::heatsync_image(&json!({"base": {"type": "solid"}})).is_none());
+    }
+
+    #[test]
+    fn the_same_look_has_the_same_key_and_another_look_another() {
+        let mk = |c: &str| {
+            Paint::from_heatsync(&json!({"base": {"type": "linear", "angle": 90,
+                "stops": [{"color": c, "pos": 0}, {"color": "#0000ff", "pos": 100}]}}))
+            .unwrap()
+        };
+        assert_eq!(mk("#ff0000").key, mk("#ff0000").key);
+        assert_ne!(mk("#ff0000").key, mk("#ff0001").key);
     }
 
     #[test]
