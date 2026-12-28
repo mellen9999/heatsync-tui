@@ -3555,10 +3555,10 @@ fn the_servers_legs_count_is_read_bounded_and_missing_means_not_said() {
 fn a_youtube_send_answer_names_its_send_and_a_login_need_says_what_to_do() {
     let ask = |t: &str| {
         parse(&format!(
-            r#"{{"type":"{t}","ok":false,"error":"auth_required","reqId":7}}"#
+            r#"{{"type":"{t}","ok":false,"error":"auth_required","reqId":"7"}}"#
         ))
     };
-    // youtube: the words, never the code, and the send it answers
+    // youtube: the words, never the code, and the send it answers (the server echoes reqId as the text it got)
     assert_eq!(
         ask("chat:send_youtube_result"),
         Event::SendResult {
