@@ -908,7 +908,9 @@ fn send_leg(
                 record_use(app, &used);
                 app.status = Some(trf("input.status_sent", &[("name", &name)]));
                 true
-            } else if let Some(out) = &app.out {
+            } else if let Some(out) = app.out.as_ref().filter(|_| app.special.web_token) {
+                // the relay takes a kick line only on a socket signed in with HEATSYNC_TOKEN: any other
+                // socket (the anonymous one, a terminal login's) drops it unseen, so it must not look sent
                 if !relay_up(app) {
                     return refuse_offline(app);
                 }

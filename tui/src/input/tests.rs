@@ -656,6 +656,8 @@ mod send_tests {
         let (tx, saved) = channel();
         a.usage_tx = tx;
         a.mode = InputMode::Insert;
+        // kick goes out over the relay, which takes chat only on a socket signed in with HEATSYNC_TOKEN
+        a.special.web_token = true;
         (a, saved, rx)
     }
 
@@ -903,6 +905,8 @@ mod send_tests {
     #[test]
     fn a_kick_send_carries_its_own_emotes_in_kicks_token_format() {
         let (mut a, rx) = app();
+        // kick goes out over the relay, which takes chat only on a socket signed in with HEATSYNC_TOKEN
+        a.special.web_token = true;
         a.focus = 1; // kick
         kick_room(&mut a, "37226");
         enter(&mut a, "KEKW hi KEKW", 1);
@@ -919,6 +923,8 @@ mod send_tests {
     #[test]
     fn each_typed_line_goes_out_under_its_own_send_id_the_stand_in_wears_too() {
         let (mut a, rx) = app();
+        // kick goes out over the relay, which takes chat only on a socket signed in with HEATSYNC_TOKEN
+        a.special.web_token = true;
         a.focus = 1; // kick
         enter(&mut a, "one", 1);
         enter(&mut a, "two", 1);
@@ -943,6 +949,8 @@ mod send_tests {
     #[test]
     fn a_kick_emote_without_a_numeric_id_goes_out_as_the_plain_word() {
         let (mut a, rx) = app();
+        // kick goes out over the relay, which takes chat only on a socket signed in with HEATSYNC_TOKEN
+        a.special.web_token = true;
         a.focus = 1;
         kick_room(&mut a, "");
         enter(&mut a, "KEKW", 1);
@@ -981,6 +989,7 @@ mod send_tests {
             ("\u{1f600}\u{1f600}\u{1f600}a", false), // 501
         ] {
             let (mut a, rx) = app();
+            a.special.web_token = true;
             a.focus = 1;
             kick_room(&mut a, "37226");
             let line = kick_line(tail);
@@ -997,6 +1006,8 @@ mod send_tests {
     #[test]
     fn a_kick_line_too_long_for_the_tokens_goes_out_as_plain_words() {
         let (mut a, rx) = app();
+        // kick goes out over the relay, which takes chat only on a socket signed in with HEATSYNC_TOKEN
+        a.special.web_token = true;
         a.focus = 1;
         kick_room(&mut a, "37226");
         // 60 words: 4 chars each plain (299 with the spaces) but 18 each as a token
