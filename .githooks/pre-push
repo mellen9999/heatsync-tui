@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# once per push, however many commits go: clippy and the full test run. the exit code decides, nothing is
+# filtered. windows and macos are ci's job.
+set -euo pipefail
+zero=0000000000000000000000000000000000000000
+files=""
+while read -r _ local_sha _ remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # a branch delete: nothing to test
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range="$remote_sha..$local_sha"
+  else
+    range="$local_sha --not --remotes=origin" # a new branch, or a remote tip never fetched: every commit the remote lacks
+  fi
+  # shellcheck disable=SC2086
+  files="$files
+$(git log -m --name-only --pretty=format: $range)"
+done
+files=$(printf '%s\n' "$files" | sed '/^$/d' | sort -u)
+[ -n "$files" ] || exit 0
+
+# only what no test reads: ci config, the license, the changelog
+if ! grep -Evq '^(\.github/|LICENSE$|CHANGELOG\.md$)' <<<"$files"; then
+  echo "pre-push: only ci config, license or changelog changed: no tests"
+  exit 0
+fi
+
+# git hands a hook its own repo in these: a test that runs git must not inherit them
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+cargo clippy --workspace --all-targets --locked -q -- -D warnings
+cargo test --workspace --locked -q

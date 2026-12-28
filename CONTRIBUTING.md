@@ -13,7 +13,7 @@ cargo fmt
 cargo clippy --workspace -- -D warnings
 ```
 
-`git config core.hooksPath .githooks` once, and a commit of unformatted rust is turned down before ci sees it.
+`git config core.hooksPath .githooks` turns on the checks. every commit that touches rust: `cargo fmt --check`. every push: clippy and the full test run, once; a push that changes only `.github/`, `LICENSE` or `CHANGELOG.md` skips them.
 
 run it: `cargo run --release -p heatsync-tui -- streamer_one` · the offline demo: `-- --mock` (`-- --mock scene` adds the test tabs: every kind of row the terminal draws)
 
