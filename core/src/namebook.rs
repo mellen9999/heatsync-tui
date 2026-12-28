@@ -141,7 +141,8 @@ impl NameBook {
     pub fn note(&mut self, m: &Message) {
         let n = m.user.len();
         let spoke = m.note.as_ref().is_some_and(|e| {
-            matches!(e.kind, crate::NoteKind::Cheer | crate::NoteKind::Redeem) && !m.text.trim().is_empty()
+            matches!(e.kind, crate::NoteKind::Cheer | crate::NoteKind::Redeem)
+                && !m.text.trim().is_empty()
         });
         if (m.note.is_some() && !spoke)
             || m.extra.local
@@ -259,16 +260,29 @@ mod tests {
         let mut b = NameBook::default();
         let mut cheer = said(Platform::Twitch, "Bitty");
         cheer.color = Some("#ff0000".into());
-        cheer.note = Some(Note { kind: NoteKind::Cheer, what: "cheered 100 bits".into() });
+        cheer.note = Some(Note {
+            kind: NoteKind::Cheer,
+            what: "cheered 100 bits".into(),
+        });
         b.note(&cheer);
-        assert_eq!(b.find(Platform::Twitch, "bitty", false).map(|h| h.user.as_str()), Some("Bitty"));
+        assert_eq!(
+            b.find(Platform::Twitch, "bitty", false)
+                .map(|h| h.user.as_str()),
+            Some("Bitty")
+        );
         let mut quiet = said(Platform::Twitch, "Silent");
         quiet.text = "  ".into();
-        quiet.note = Some(Note { kind: NoteKind::Redeem, what: "redeemed hydrate".into() });
+        quiet.note = Some(Note {
+            kind: NoteKind::Redeem,
+            what: "redeemed hydrate".into(),
+        });
         b.note(&quiet);
         assert!(b.find(Platform::Twitch, "silent", false).is_none());
         let mut sub = said(Platform::Twitch, "Subby");
-        sub.note = Some(Note { kind: NoteKind::Raid, what: "raiding".into() });
+        sub.note = Some(Note {
+            kind: NoteKind::Raid,
+            what: "raiding".into(),
+        });
         b.note(&sub);
         assert!(b.find(Platform::Twitch, "subby", false).is_none());
     }
