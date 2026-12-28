@@ -1505,6 +1505,11 @@ pub fn ref_set(refs: &[Emote]) -> EmoteSet {
 }
 
 impl EmoteSet {
+    /// the refs this set was built from, as given: a line's own, to keep with it (the mentions log).
+    pub fn refs_list(&self) -> Vec<Emote> {
+        self.owner.iter().chain(&self.channel).cloned().collect()
+    }
+
     /// a line's ref set plus more refs (a sender's 7tv personal emotes, which
     /// arrive after the line did). a name the line already carries keeps its
     /// own ref, so what the sender's app shipped is never replaced.

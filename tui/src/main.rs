@@ -150,6 +150,8 @@ mod localfollow;
 mod localhide;
 mod lock;
 mod logoutall;
+#[cfg(test)]
+mod mentemotes_tests;
 mod mentions;
 mod mockart;
 mod mockimg;

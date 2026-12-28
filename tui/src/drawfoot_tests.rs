@@ -242,6 +242,7 @@ fn the_mentions_tab_sits_in_the_bar_left_of_the_rooms_and_lights_on_a_ping() {
             text: "hey me".into(),
             id: None,
             at: 0,
+            emotes: Vec::new(),
         },
         false,
     );

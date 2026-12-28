@@ -8,6 +8,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use heatsync_core::emote::{self, Emote, RefKind};
 use heatsync_core::{sanitize, Platform};
 use serde_json::{json, Value};
 
@@ -26,6 +27,9 @@ pub struct Mention {
     pub id: Option<String>,
     /// unix seconds it happened; 0 = a line saved before times were kept.
     pub at: i64,
+    /// the line's own emote refs (twitch's tag, kick's tokens, a sender's picks), so the row draws its
+    /// pictures as the room it came from does. kept with the line.
+    pub emotes: Vec<Emote>,
 }
 
 pub struct Log {
@@ -64,7 +68,43 @@ fn to_line(m: &Mention) -> String {
     if m.at > 0 {
         v["a"] = json!(m.at);
     }
+    if !m.emotes.is_empty() {
+        v["e"] = m.emotes.iter().map(ref_json).collect();
+    }
     v.to_string()
+}
+
+/// one emote ref as `[name, url, provider, id, flags, kind]` (flags: 1 animated, 2 zero-width).
+fn ref_json(e: &Emote) -> Value {
+    let kind = match e.kind {
+        RefKind::Sender => 0,
+        RefKind::Pick => 1,
+        RefKind::Gone => 2,
+        RefKind::Personal => 3,
+    };
+    let flags = u8::from(e.animated) | u8::from(e.zero_width) << 1;
+    json!([e.name, e.url, e.provider, e.id, flags, kind])
+}
+
+/// a ref read back. the file is ours but still untrusted: a ref goes through the same gate a relay's
+/// does, and a bad one is dropped, never guessed.
+fn ref_of(v: &Value) -> Option<Emote> {
+    let a = v.as_array()?;
+    let s = |i: usize| a.get(i).and_then(Value::as_str);
+    let n = |i: usize| a.get(i).and_then(Value::as_u64).unwrap_or(0);
+    let name = s(0)?;
+    if n(5) == 2 {
+        return Emote::gone(name);
+    }
+    let mut e = emote::msg_ref(name, s(1)?, s(2).unwrap_or(""), n(4) & 2 != 0)?;
+    e.id = sanitize::clean(s(3).unwrap_or(""));
+    e.animated = n(4) & 1 != 0;
+    e.kind = match n(5) {
+        1 => RefKind::Pick,
+        3 => RefKind::Personal,
+        _ => RefKind::Sender,
+    };
+    Some(e)
 }
 
 /// one jsonl row back into a mention. the file is ours but still untrusted
@@ -86,6 +126,11 @@ fn from_line(line: &str) -> Option<Mention> {
             .and_then(Value::as_i64)
             .filter(|a| *a > 0)
             .unwrap_or(0),
+        emotes: v
+            .get("e")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(ref_of).take(64).collect())
+            .unwrap_or_default(),
     })
 }
 
@@ -194,6 +239,7 @@ mod tests {
             text: format!("hey {i}"),
             id: None,
             at: 1_000 + i as i64,
+            emotes: Vec::new(),
         }
     }
 
@@ -244,6 +290,26 @@ mod tests {
         log.push(m(2));
         let back = Log::open(Some(p.clone()));
         assert_eq!(back.rows().cloned().collect::<Vec<_>>(), vec![m(1), m(2)]);
+        let _ = fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_rows_emote_refs_survive_a_restart_and_a_bad_one_is_dropped() {
+        let p = scratch("refs");
+        let mut log = Log::open(Some(p.clone()));
+        let mut kappa = emote::msg_ref("Kappa", "https://cdn.test/k.png", "twitch", false).unwrap();
+        kappa.kind = RefKind::Pick;
+        kappa.id = "25".into();
+        let mut one = m(1);
+        one.emotes = vec![kappa, Emote::gone("Old").unwrap()];
+        log.push(one.clone());
+        // a hand-edited ref with a non-https url is dropped, the rest of the row stays
+        let mut f = fs::OpenOptions::new().append(true).open(&p).unwrap();
+        writeln!(f, "{{\"p\":\"kick\",\"c\":\"c\",\"u\":\"u\",\"t\":\"hi\",\"e\":[[\"Bad\",\"http://x/y.png\",\"\",\"\",0,0]]}}").unwrap();
+        let back = Log::open(Some(p.clone()));
+        let rows: Vec<_> = back.rows().collect();
+        assert_eq!(rows[0], &one);
+        assert_eq!((rows[1].text.as_str(), rows[1].emotes.len()), ("hi", 0));
         let _ = fs::remove_dir_all(p.parent().unwrap());
     }
 

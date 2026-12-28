@@ -219,9 +219,12 @@ fn mention_msg(m: &Mention) -> Message {
     if !m.channel.is_empty() {
         tags.push(Tag::new(&format!("[{}]", m.channel), TagKind::Origin));
     }
+    let refs = (!m.emotes.is_empty()).then(|| Arc::new(ref_set(&m.emotes)));
     let mut row = row(
-        m.platform, &m.user, &m.color, &m.text, tags, 0.0, None, None,
+        m.platform, &m.user, &m.color, &m.text, tags, 0.0, None, refs,
     );
+    // the room it was said in: the tab reads its emotes against that room's set, as the room's own tab does
+    row.extra.channel = m.channel.clone();
     row.extra.source_id = m.id.clone().unwrap_or_default();
     row
 }
@@ -241,6 +244,7 @@ fn rebuild(app: &mut App) {
         }
         ch.mark_seen();
         app.channels[i] = ch;
+        app.emotes[i] = crate::emotesync::tab_set(&app.channels[i], &app.refresh, &app.globals);
         // the new tab counts its lines from the start again: a message cursor parked on the old one
         // points at nothing, so it goes to the newest line (or the mode ends when there is none)
         if app.focus == i && app.mode == InputMode::Cursor {
@@ -329,8 +333,11 @@ pub(crate) fn add(app: &mut App, kind: TabKind) -> usize {
         }
         ch.mark_seen();
     }
+    app.emotes.insert(
+        at,
+        crate::emotesync::tab_set(&ch, &app.refresh, &app.globals),
+    );
     app.channels.insert(at, ch);
-    app.emotes.insert(at, app.globals.clone().into());
     if app.focus >= at && app.channels.len() > 1 {
         app.focus += 1; // keep the same tab focused
     }
@@ -465,6 +472,8 @@ pub(crate) fn mention(app: &mut App, m: Mention, live: bool) {
         } else {
             ch.mark_seen();
         }
+        // a ping from a room not seen here yet brings that room's emotes with it
+        app.emotes[i] = crate::emotesync::tab_set(&app.channels[i], &app.refresh, &app.globals);
     }
     // a muted tab still lights its row and lands the line in the list: only the noise stays out
     if live && !crate::quiet::tab_quiet(app, m.platform, &m.channel) {
@@ -625,6 +634,7 @@ pub(crate) fn event(app: &mut App, ev: ChatEvent) {
                     text: s.line.content,
                     id: s.line.id,
                     at: crate::clock::now_secs() as i64,
+                    emotes: s.line.emotes,
                 },
                 true,
             ),
@@ -1326,6 +1336,7 @@ pub(crate) mod tests {
             text: "hey me".into(),
             id: None,
             at: 0,
+            emotes: Vec::new(),
         }
     }
 
@@ -1339,6 +1350,7 @@ pub(crate) mod tests {
             text: "hey".into(),
             id: None,
             at: 0,
+            emotes: Vec::new(),
         });
         assert_eq!(m.tags[0].kind, TagKind::Platform);
         assert_eq!(m.tags[1], Tag::new("[x_7]", TagKind::Origin));
@@ -1660,6 +1672,7 @@ pub(crate) mod tests {
             text: "one @me".into(),
             id: None,
             at: 1_000,
+            emotes: Vec::new(),
         };
         a.special.log.push(m.clone());
         m.at = 2_000;

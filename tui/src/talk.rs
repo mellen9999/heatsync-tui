@@ -645,6 +645,7 @@ pub(crate) fn drain(app: &mut App) {
                         text: h.text,
                         id: h.id,
                         at: h.at,
+                        emotes: Vec::new(),
                     })
                     .collect();
                 special::backfill_mentions(app, rows);
@@ -1365,6 +1366,7 @@ mod tests {
             text: "hey me_own long message here".into(),
             id: None,
             at: 100,
+            emotes: Vec::new(),
         };
         special::mention(&mut a, local, true);
         let hit = |user: &str, text: &str, id: &str| heatsync_core::social::Hit {

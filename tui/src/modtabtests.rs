@@ -292,6 +292,7 @@ fn pinged(id: Option<&str>, user: &str, text: &str) -> Mention {
         text: text.into(),
         id: id.map(str::to_string),
         at: 0,
+        emotes: Vec::new(),
     }
 }
 

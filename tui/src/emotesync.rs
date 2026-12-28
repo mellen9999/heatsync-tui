@@ -60,22 +60,59 @@ pub(crate) fn tab_set(
 ) -> TabSets {
     let pooled = refresh::rebuild(&keys_of(ch, st), st, globals);
     // a merged tab also keeps each source room apart (a youtube source with no
-    // channel id yet reads the globals alone), so a row reads its own room's emotes
-    let rooms = if ch.merged() {
-        ch.subs()
-            .map(|(p, n)| {
-                let keys: Vec<Key> = room_key(p, n, st).into_iter().collect();
-                (
-                    p,
-                    n.to_ascii_lowercase(),
-                    refresh::rebuild(&keys, st, globals),
-                )
-            })
-            .collect()
+    // channel id yet reads the globals alone), so a row reads its own room's emotes.
+    // the mentions tab is the same with every room a ping came from
+    let legs: Vec<(Platform, String)> = if ch.merged() {
+        ch.subs().map(|(p, n)| (p, n.to_string())).collect()
     } else {
-        Vec::new()
+        origins(ch)
     };
+    let rooms = legs
+        .into_iter()
+        .map(|(p, n)| {
+            let keys: Vec<Key> = room_key(p, &n, st).into_iter().collect();
+            (
+                p,
+                n.to_ascii_lowercase(),
+                refresh::rebuild(&keys, st, globals),
+            )
+        })
+        .collect();
     TabSets::new(pooled, rooms)
+}
+
+/// the rooms the lines of the mentions tab were said in, once each (none for any other tab).
+fn origins(ch: &Channel) -> Vec<(Platform, String)> {
+    let mut out: Vec<(Platform, String)> = Vec::new();
+    if ch.kind != heatsync_core::TabKind::Mentions {
+        return out;
+    }
+    for m in &ch.messages {
+        let room = &m.extra.channel;
+        if !room.is_empty()
+            && !out
+                .iter()
+                .any(|(p, n)| *p == m.platform && n.eq_ignore_ascii_case(room))
+        {
+            out.push((m.platform, room.clone()));
+        }
+    }
+    out
+}
+
+/// the rooms whose set a tab's rows are drawn by: its own sources, and for the mentions tab every room a
+/// ping came from that a set is already held for (it never starts a fetch of its own, so a room you do
+/// not have open is not read just because it pinged you once).
+pub(crate) fn drawn_keys(ch: &Channel, st: &refresh::State) -> Vec<Key> {
+    let mut keys = keys_of(ch, st);
+    for (p, n) in origins(ch) {
+        if let Some(k) = room_key(p, &n, st).filter(|k| st.set(k).is_some()) {
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+    }
+    keys
 }
 
 /// every room open in any tab, once.
@@ -227,7 +264,7 @@ fn stv_row(
 fn swap_in(app: &mut App, key: &Key) -> bool {
     let mut any = false;
     for i in 0..app.channels.len() {
-        let subs = keys_of(&app.channels[i], &app.refresh);
+        let subs = drawn_keys(&app.channels[i], &app.refresh);
         if subs.contains(key) {
             app.emotes[i] = tab_set(&app.channels[i], &app.refresh, &app.globals);
             any = true;

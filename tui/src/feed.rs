@@ -303,7 +303,7 @@ pub(crate) fn drain_emotes(app: &mut App) {
         // rebuild every tab that draws from this room, whole, from its sources
         // in the tab's own order — arrival order never decides a word.
         for (i, ch) in channels.iter().enumerate() {
-            if crate::emotesync::keys_of(ch, refresh).contains(&key) {
+            if crate::emotesync::drawn_keys(ch, refresh).contains(&key) {
                 emotes[i] = crate::emotesync::tab_set(ch, refresh, globals);
                 // rescan only the channel on screen — a background channel's
                 // backlog is warmed by the tick sweep if and when it's focused.
@@ -649,6 +649,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
             text: msg.text.clone(),
             id: msg.id.clone(),
             at: msg.extra.ts as i64,
+            emotes: msg.refs().refs_list(),
         });
         channels[i].place_cold(msg);
         if let Some(m) = mention {
@@ -685,6 +686,7 @@ fn deliver_at(app: &mut App, i: usize, mut l: ChatLine, now: u64, own: bool, liv
             text: m.text.clone(),
             id: m.id.clone(),
             at: crate::clock::now_secs() as i64,
+            emotes: m.refs().refs_list(),
         });
     if pinged {
         channels[i].ping();
