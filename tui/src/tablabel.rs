@@ -1,4 +1,4 @@
-//! a channel tab's label: its name, the `+2` of a merged tab and the optional counter. no platform
+//! a channel tab's label: its name and the optional counter. a merged tab is its first channel's name alone. no platform
 //! letter: the desktop app's tab is the name alone.
 
 use crate::layout::fit;
@@ -74,21 +74,9 @@ impl Counter {
     }
 }
 
-/// `+2` on a tab that reads two more channels, empty on any other: the desktop app's tab label, and the one
-/// every list of tabs in this app uses.
-pub(crate) fn plus(ch: &heatsync_core::Channel) -> String {
-    if ch.merged() {
-        format!("+{}", ch.extra.len())
-    } else {
-        String::new()
-    }
-}
-
 /// what a tab is called and how it stands.
 pub(crate) struct Label<'a> {
     pub name: &'a str,
-    /// `+2` on a merged tab.
-    pub plus: &'a str,
     /// the number after the name (`Counter::text`), empty = none.
     pub count: &'a str,
     /// one of the tab's channels is live: a `●` just after the tab.
@@ -98,7 +86,7 @@ pub(crate) struct Label<'a> {
 /// the label as spans; `width` = the room the tab has (the column), None = as long as it needs.
 pub(crate) fn spans(l: &Label, width: Option<u16>, tab: Style) -> Vec<Span<'static>> {
     let sep = if l.count.is_empty() { "" } else { " " };
-    let all = format!(" {}{}{sep}{} ", l.name, l.plus, l.count);
+    let all = format!(" {}{sep}{} ", l.name, l.count);
     if !l.live {
         return vec![Span::styled(
             width.map_or(all.clone(), |w| fit(all, w)),
@@ -138,7 +126,6 @@ mod tests {
     fn l(name: &str) -> Label<'_> {
         Label {
             name,
-            plus: "+1",
             count: "12",
             live: false,
         }
@@ -151,8 +138,6 @@ mod tests {
         let n = Counter::default().text(false, 7, 12.0);
         let mut x = l("x_7");
         x.count = &n;
-        assert_eq!(flat(&spans(&x, None, s)), " x_7+1 ");
-        x.plus = "";
         assert_eq!(flat(&spans(&x, None, s)), " x_7 ");
     }
 
@@ -190,7 +175,7 @@ mod tests {
         let mut x = l("x_7");
         x.live = true;
         let sp = spans(&x, None, s);
-        assert_eq!(flat(&sp), " x_7+1 12 \u{25cf}");
+        assert_eq!(flat(&sp), " x_7 12 \u{25cf}");
         assert_eq!(
             sp[1].style,
             crate::palette::LIVE,

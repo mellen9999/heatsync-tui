@@ -170,17 +170,50 @@ fn the_manage_list_lines_its_columns_up() {
 #[test]
 fn a_tab_with_no_source_is_just_its_name_in_manage() {
     let special = heatsync_core::Channel::special(heatsync_core::TabKind::Whispers, 8);
-    assert_eq!(manage_name(&special), special.name);
+    assert_eq!(special.label(), special.name);
     let a = app();
     // no platform letter, as the tab bar and the desktop app write a tab: its name alone
-    assert_eq!(manage_name(&a.channels[0]), "x_7");
-    // a merged tab reads `name+2` in the list as it does on the bar
-    let mut merged = heatsync_core::Channel::new("mix", Platform::Twitch, 5);
-    merged.extra = vec![
-        (Platform::Kick, "o".into()),
-        (Platform::Youtube, "@y".into()),
-    ];
-    assert_eq!(manage_name(&merged), "mix+2");
+    assert_eq!(a.channels[0].label(), "x_7");
+}
+
+/// a tab of several chats is its first chat's name alone, on the bar and in the manage list (12-28: `name+2` was
+/// bloat). the same cases as the extension's tab-legs test and the desktop app's tab test.
+#[test]
+fn a_tab_of_several_chats_is_its_name_alone() {
+    let names = |subs: &[(Platform, &str)]| {
+        let mut a = app();
+        a.channels.clear();
+        a.emotes.clear();
+        let mut ch = heatsync_core::Channel::new(subs[0].1, subs[0].0, 5);
+        ch.extra = subs[1..].iter().map(|(p, n)| (*p, n.to_string())).collect();
+        a.channels.push(ch);
+        a.emotes.push(EmoteSet::new().into());
+        (a.channels[0].label().to_string(), bar(&a, 200))
+    };
+    for subs in [
+        vec![(Platform::Twitch, "nl_kripp")],
+        vec![
+            (Platform::Twitch, "nl_kripp"),
+            (Platform::Youtube, "@kripp"),
+        ],
+        vec![
+            (Platform::Twitch, "nl_kripp"),
+            (Platform::Kick, "kripp"),
+            (Platform::Youtube, "@kripp"),
+        ],
+        vec![
+            (Platform::Twitch, "nl_kripp"),
+            (Platform::Twitch, "other"),
+            (Platform::Youtube, "@kripp"),
+        ],
+    ] {
+        let (label, bar) = names(&subs);
+        assert_eq!(label, "nl_kripp");
+        assert!(
+            bar.contains(" nl_kripp ") && !bar.contains('+'),
+            "{subs:?}: {bar:?}"
+        );
+    }
 }
 
 fn parked(cursor: u64) -> String {
@@ -299,7 +332,7 @@ fn a_tab_reads_as_its_bare_name_never_a_prefix_an_at_or_a_platform_letter() {
         " slug ",
         " d_streamer_1 ",
         &format!(" {UC} "),
-        " mix+2 ",
+        " mix ",
     ] {
         assert!(r.contains(want), "{want:?} in {r:?}");
     }

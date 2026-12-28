@@ -351,8 +351,6 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
         }
     };
 
-    // merged tabs read `name+2` — the sources are one channel to the eye.
-    let plus = crate::tablabel::plus;
     if app.tab_pos.is_vertical() {
         let top = crate::tabwin::first(app.channels.len(), app.focus, area.height as usize);
         for (i, ch) in app.channels.iter().enumerate().skip(top) {
@@ -370,7 +368,6 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                 crate::tablabel::spans(
                     &crate::tablabel::Label {
                         name: ch.label(),
-                        plus: &plus(ch),
                         count: &app
                             .tab_counter
                             .text(i == app.focus, ch.unread_count(), ch.heat),
@@ -399,7 +396,6 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
                 spans.extend(crate::tablabel::spans(
                     &crate::tablabel::Label {
                         name: ch.label(),
-                        plus: &plus(ch),
                         count: &app
                             .tab_counter
                             .text(i == app.focus, ch.unread_count(), ch.heat),
@@ -1021,7 +1017,7 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
         return;
     }
 
-    let names: Vec<String> = app.channels.iter().map(manage_name).collect();
+    let names: Vec<String> = app.channels.iter().map(|c| c.label().to_string()).collect();
     let name_w = names.iter().map(|n| n.width()).max().unwrap_or(0).min(24);
     let top = crate::tabwin::first(app.channels.len(), app.manage_cursor, list.height as usize);
     for (i, ch) in app.channels.iter().enumerate().skip(top) {
@@ -1065,12 +1061,6 @@ fn draw_manage(f: &mut Frame, area: Rect, app: &App) {
             row,
         );
     }
-}
-
-/// the tab's name as the tab bar writes it (`name`, `name+2`), for the manage list; the columns after it
-/// line up on the longest.
-fn manage_name(ch: &Channel) -> String {
-    format!("{}{}", ch.label(), crate::tablabel::plus(ch))
 }
 
 /// "3 found", "1 found" or "no match"; the mod log says which kind of thing there was none of.
