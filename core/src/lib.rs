@@ -95,6 +95,7 @@ pub mod shortcode;
 pub mod slash;
 pub mod social;
 pub mod streamev;
+pub mod streampoll;
 pub mod stvlive;
 pub mod subemotes;
 pub mod tablegs;

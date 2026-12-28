@@ -68,6 +68,7 @@ mod desklook_tests;
 mod devfollows;
 mod devhistory;
 mod devlists;
+mod devlive;
 mod devmod;
 #[cfg(test)]
 mod devmod_tests;

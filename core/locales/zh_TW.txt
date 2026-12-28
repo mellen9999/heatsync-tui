@@ -1453,3 +1453,4 @@ feedimport.off=未授予 twitch 權限 · 未讀取追蹤
 feedimport.none=已讀取 {total} 個追蹤 · 暫時沒有人在 heatsync 上 · /feed hot 看熱門
 feedimport.account=你透過 heatsync 帳號追蹤 · /follow <user> 可加入人
 feedview.import_none=你在 twitch 上追蹤的人還沒有人在 heatsync 發文 · /feed hot 看熱門
+devlive.need_follows=你追蹤的人的直播列還需要一項 twitch 權限 — 在動態分頁按 I

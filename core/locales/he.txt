@@ -1453,3 +1453,4 @@ feedimport.off=הרשאת twitch לא ניתנה · העוקבים לא נקרא
 feedimport.none=נקראו {total} עוקבים · אף אחד מהם עדיין לא ב-heatsync · /feed hot מראה מה חם
 feedimport.account=אתה עוקב דרך חשבון heatsync שלך · /follow <user> מוסיף אנשים
 feedview.import_none=אף אחד ממי שאתה עוקב אחריו ב-twitch עדיין לא מפרסם ב-heatsync · /feed hot מראה מה חם
+devlive.need_follows=שורות השידור החי של מי שאתה עוקב אחריו דורשות עוד הרשאה אחת מ-twitch — בלשונית הפיד לחץ I

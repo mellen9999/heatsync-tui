@@ -357,6 +357,14 @@ pub(crate) fn deliver(app: &mut App, l: ChatLine, now: u64) {
     deliver_as(app, l, now, true)
 }
 
+/// one live line, as the socket's own: routed, guarded and shown the way every line of the feed is. `now` is
+/// milliseconds since the feed started. what is polled for follows (`devlive`) comes in here too.
+pub(crate) fn take_line(app: &mut App, l: ChatLine, now: u64) {
+    for l in route(app, l, now) {
+        deliver(app, l, now);
+    }
+}
+
 /// a replayed line: drawn and flagged like any, but it is history, so it never rings.
 fn deliver_replayed(app: &mut App, l: ChatLine, now: u64) {
     deliver_as(app, l, now, false)
@@ -801,11 +809,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     for ev in evs {
         got = true;
         match ev {
-            ChatEvent::Line(l) => {
-                for l in route(app, l, now) {
-                    deliver(app, l, now);
-                }
-            }
+            ChatEvent::Line(l) => take_line(app, l, now),
             ChatEvent::Replay(l) => {
                 for l in route(app, l, now) {
                     deliver_replayed(app, l, now);
@@ -947,6 +951,7 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     special::drain_backlog(app);
     talk::drain(app);
     crate::devwhispers::tick(app);
+    crate::devlive::tick(app);
     crate::accounttabs::sync(app);
     got
 }

@@ -1,0 +1,427 @@
+//! against a helix of this test's own, on this machine, and a clock the test moves: nothing here reaches twitch or
+//! heatsync, and nothing waits out a real 90 seconds.
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::sync::Mutex;
+
+use super::*;
+use crate::grant::{plain, Net, Refreshed};
+use heatsync_core::TabKind;
+
+struct Login(Vec<String>);
+
+impl Net for Login {
+    fn refresh(&self, _: Platform, _: &str, _: &str) -> Refreshed {
+        Refreshed::Down
+    }
+    fn validate(&self, _: &str) -> Check {
+        Check::Valid {
+            login: "amy".into(),
+            client_id: "CID".into(),
+            user_id: "11".into(),
+            scopes: self.0.clone(),
+        }
+    }
+    fn revoke(&self, _: &str, _: &str) -> bool {
+        false
+    }
+    fn revoke_kick(&self, _: &str, _: &str, _: &str) -> bool {
+        false
+    }
+}
+
+fn login(scopes: &[&str]) -> Arc<Source> {
+    let scopes = scopes.iter().map(|s| s.to_string()).collect();
+    Source::new(
+        Platform::Twitch,
+        plain("amy", "TOK"),
+        Arc::new(Login(scopes)),
+        None,
+    )
+}
+
+const FOLLOWS: &str = "user:read:follows";
+
+type Seen = Arc<Mutex<Vec<String>>>;
+/// what live-status was asked about, or will answer, one entry a call: (twitch names, kick names)
+type Calls = Arc<Mutex<Vec<picker::Live>>>;
+
+/// a helix that answers each request by its number and its request line, and keeps every request head.
+fn helix(answer: impl Fn(usize, &str) -> (u16, String) + Send + 'static) -> (String, Seen) {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", l.local_addr().unwrap());
+    let seen: Seen = Default::default();
+    let log = seen.clone();
+    std::thread::spawn(move || {
+        while let Ok((s, _)) = l.accept() {
+            let mut r = BufReader::new(s);
+            let mut head = String::new();
+            loop {
+                let mut line = String::new();
+                if r.read_line(&mut line).unwrap_or(0) == 0 || line.trim().is_empty() {
+                    break;
+                }
+                head.push_str(&line);
+            }
+            let n = {
+                let mut g = log.lock().unwrap();
+                g.push(head.clone());
+                g.len() - 1
+            };
+            let (status, body) = answer(n, head.lines().next().unwrap_or(""));
+            let _ = write!(
+                r.get_mut(),
+                "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    (base, seen)
+}
+
+fn stream(login: &str, game: &str) -> serde_json::Value {
+    serde_json::json!({"user_id": "77", "user_login": login, "game_name": game, "title": "t", "type": "live"})
+}
+
+fn page(rows: &[serde_json::Value], cursor: Option<&str>) -> (u16, String) {
+    let p = cursor.map_or(serde_json::json!({}), |c| serde_json::json!({"cursor": c}));
+    (
+        200,
+        serde_json::json!({"data": rows, "pagination": p}).to_string(),
+    )
+}
+
+fn no_status() -> Ask {
+    Arc::new(|_, _| panic!("live-status was asked"))
+}
+
+/// a live run with no heatsync login and a twitch login, and the rows source pointed at `base`.
+fn app(src: Option<Arc<Source>>, base: &str, status: Ask) -> App {
+    let mut a = crate::special::tests::app();
+    a.feed = Feed::Live {
+        rx: channel().1,
+        start: Instant::now(),
+        connected: true,
+    };
+    a.twitch_src = src;
+    a.special.live_rows.ends = Ends {
+        helix: base.into(),
+        status,
+        ..Ends::default()
+    };
+    a
+}
+
+/// one poll at the fake time `t`: the first tick of a run only sets its date (soon), the next one asks. waits for
+/// the answer to land.
+fn poll(a: &mut App, t: Instant) {
+    tick_at(a, t);
+    let began = Instant::now();
+    while a.special.live_rows.inflight {
+        assert!(began.elapsed() < Duration::from_secs(15), "no answer");
+        std::thread::sleep(Duration::from_millis(5));
+        tick_at(a, t);
+    }
+}
+
+fn start(a: &mut App, t0: Instant) -> Instant {
+    tick_at(a, t0);
+    let t = t0 + a.special.live_rows.ends.soon;
+    poll(a, t);
+    t
+}
+
+fn words(a: &App) -> Vec<String> {
+    let rooms: Vec<Vec<String>> = a
+        .channels
+        .iter()
+        .filter(|c| c.kind == TabKind::Channel)
+        .map(|c| {
+            c.messages
+                .iter()
+                .filter_map(|m| m.note.as_ref().map(|n| format!("{} {}", m.user, n.what)))
+                .collect()
+        })
+        .collect();
+    assert!(
+        rooms.windows(2).all(|w| w[0] == w[1]),
+        "every room tab: {rooms:?}"
+    );
+    rooms.into_iter().next().unwrap_or_default()
+}
+
+/// the usual wait (the tests keep the real one: the clock they move is a made-up one).
+fn every(_: &App) -> Duration {
+    EVERY
+}
+
+#[test]
+fn a_twitch_login_that_may_read_follows_gets_went_live_and_switched_to_rows_in_the_open_tabs() {
+    let (base, seen) = helix(|n, _| match n {
+        // the first read: two pages
+        0 => page(&[stream("amy_7", "Doom")], Some("abc123")),
+        1 => page(&[stream("old_7", "Quake")], None),
+        2 => page(&[stream("amy_7", "Doom"), stream("old_7", "Quake")], None),
+        // then amy changes game and a new channel goes live
+        _ => page(
+            &[
+                stream("amy_7", "Heretic"),
+                stream("old_7", "Quake"),
+                stream("new_7", "Myst"),
+            ],
+            None,
+        ),
+    });
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    let t0 = Instant::now();
+    let t = start(&mut a, t0);
+    assert!(words(&a).is_empty(), "the first read only starts the book");
+    {
+        let asked = seen.lock().unwrap();
+        assert_eq!(asked.len(), 2, "two pages");
+        for want in [
+            "get /streams/followed?",
+            "user_id=11",
+            "first=100",
+            "bearer tok",
+            "client-id: cid",
+        ] {
+            assert!(
+                asked[0].to_lowercase().contains(want),
+                "{want}: {}",
+                asked[0]
+            );
+        }
+        assert!(asked[1].contains("after=abc123"), "{}", asked[1]);
+    }
+    // not due yet: nothing is asked
+    poll(&mut a, t + EVERY - Duration::from_secs(1));
+    assert_eq!(seen.lock().unwrap().len(), 2);
+    let t = t + every(&a);
+    poll(&mut a, t);
+    assert!(words(&a).is_empty(), "same list, no rows");
+    poll(&mut a, t + EVERY);
+    assert_eq!(
+        words(&a),
+        ["amy_7 switched to Heretic", "new_7 went live — Myst"]
+    );
+    assert_eq!(
+        a.status.as_deref(),
+        Some("new_7 went live — Myst"),
+        "the status line says it too, as the server's row does"
+    );
+    // the streamer's id rides along, for the name's paint
+    let m = &a.channels[0].messages[0];
+    assert_eq!(m.uid.as_deref(), Some("77"));
+}
+
+#[test]
+fn a_first_game_waits_for_the_go_live_it_rides_with_then_lands() {
+    let (base, _) = helix(|n, _| match n {
+        0 => page(&[], None),
+        1 => page(&[stream("new_7", "")], None),
+        _ => page(&[stream("new_7", "Doom")], None),
+    });
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    let mut t = start(&mut a, Instant::now());
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["new_7 went live"]);
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a),
+        ["new_7 went live"],
+        "held, as the server's first game is"
+    );
+    assert!(crate::feed::release_held(&mut a, 3_600_000));
+    assert_eq!(words(&a), ["new_7 went live", "new_7 switched to Doom"]);
+}
+
+#[test]
+fn a_switched_off_row_is_not_drawn_and_nothing_is_polled_when_all_are_off() {
+    let (base, seen) = helix(|n, _| match n {
+        0 => page(&[stream("amy_7", "Doom")], None),
+        _ => page(&[stream("amy_7", "Quake"), stream("new_7", "Doom")], None),
+    });
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    a.events.set(Switch::Online, false);
+    let mut t = start(&mut a, Instant::now());
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["amy_7 switched to Quake"]);
+    a.events.set(Switch::Game, false);
+    a.events.set(Switch::Offline, false);
+    for k in 1..4 {
+        poll(&mut a, t + EVERY * k);
+    }
+    assert_eq!(
+        seen.lock().unwrap().len(),
+        2,
+        "no row kind shows, so nothing is asked"
+    );
+}
+
+#[test]
+fn with_a_heatsync_login_the_server_sends_the_rows_and_nothing_is_polled() {
+    let (base, seen) = helix(|_, _| page(&[], None));
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    a.special.local_follows.add("123", "amy_7");
+    a.hs = Some(crate::hsauth::testkit::client(
+        &crate::hsauth::testkit::Fake::new(Vec::new()),
+    ));
+    let t = Instant::now();
+    for k in 0..4 {
+        tick_at(&mut a, t + EVERY * k);
+    }
+    assert!(!a.special.live_rows.inflight);
+    assert!(seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_login_without_the_follows_permission_says_so_once_and_asks_twitch_nothing() {
+    let (base, seen) = helix(|_, _| panic!("helix was asked"));
+    let mut a = app(Some(login(&["chat:read"])), &base, no_status());
+    let mut t = start(&mut a, Instant::now());
+    assert_eq!(a.status.as_deref(), Some(tr("devlive.need_follows")));
+    assert!(tr("devlive.need_follows").ends_with("press I"));
+    a.status = None;
+    for _ in 0..5 {
+        t += every(&a);
+        poll(&mut a, t);
+    }
+    assert_eq!(a.status, None, "said once, not on every round");
+    assert!(seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn follows_kept_here_with_no_login_say_went_live_for_twitch_and_kick_but_never_switched_to() {
+    let answers: Calls = Default::default();
+    let asked: Calls = Default::default();
+    {
+        let mut v = answers.lock().unwrap();
+        v.push((vec![], vec![]));
+        v.push((vec!["amy_7".into()], vec!["kim".into()]));
+        v.push((vec!["amy_7".into()], vec!["kim".into()]));
+    }
+    let (ans, log) = (answers.clone(), asked.clone());
+    let status: Ask = Arc::new(move |t, k| {
+        log.lock().unwrap().push((t.to_vec(), k.to_vec()));
+        let (live, kick_live) = ans.lock().unwrap().remove(0);
+        Some(http::LiveStatus {
+            live,
+            kick_live,
+            ..Default::default()
+        })
+    });
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    a.special.local_follows.add("123", "Amy_7");
+    a.special.local_follows.add("kick_9", "Kim");
+    // a heatsync account's own id names no platform: not asked about
+    a.special.local_follows.add("u-5", "ghost");
+    let mut t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty());
+    assert_eq!(
+        asked.lock().unwrap()[0],
+        (vec!["amy_7".to_string()], vec!["kim".to_string()])
+    );
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["kim went live", "amy_7 went live"]);
+    assert_eq!(a.channels[0].messages[1].uid.as_deref(), Some("123"));
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a).len(), 2, "no game, so nothing says switched to");
+}
+
+#[test]
+fn a_busy_twitch_waits_longer_each_time_and_a_failed_read_changes_nothing() {
+    let (base, seen) = helix(|n, _| match n {
+        0 => page(&[stream("amy_7", "Doom")], None),
+        // 429, then a good first page followed by a 500 on the second: neither may read as a change
+        1 => (429, "{}".into()),
+        2 => page(&[stream("new_7", "Doom")], Some("c2")),
+        3 => (500, "{}".into()),
+        _ => page(&[stream("amy_7", "Doom"), stream("new_7", "Doom")], None),
+    });
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    let e = every(&a);
+    let mut t = start(&mut a, Instant::now());
+    t += e;
+    poll(&mut a, t);
+    assert_eq!(seen.lock().unwrap().len(), 2, "the 429");
+    // twice as long before the next ask
+    poll(&mut a, t + e);
+    assert_eq!(
+        seen.lock().unwrap().len(),
+        2,
+        "one wait is not enough after a 429"
+    );
+    t += e * 2;
+    poll(&mut a, t);
+    assert_eq!(seen.lock().unwrap().len(), 4, "the half list and its 500");
+    assert!(words(&a).is_empty(), "a half list is no news");
+    // and four times after the second failure
+    poll(&mut a, t + e * 3);
+    assert_eq!(seen.lock().unwrap().len(), 4);
+    t += e * 4;
+    poll(&mut a, t);
+    assert_eq!(seen.lock().unwrap().len(), 5);
+    assert_eq!(
+        words(&a),
+        ["new_7 went live — Doom"],
+        "the good read, against the last good one"
+    );
+    // a good read goes back to the usual wait
+    poll(&mut a, t + e);
+    assert_eq!(seen.lock().unwrap().len(), 6);
+}
+
+#[test]
+fn the_wait_stops_growing_at_its_cap() {
+    let (base, _) = helix(|_, _| (503, "{}".into()));
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    let mut t = start(&mut a, Instant::now());
+    for _ in 0..12 {
+        t += a.special.live_rows.ends.cap;
+        poll(&mut a, t);
+    }
+    assert_eq!(a.special.live_rows.wait, a.special.live_rows.ends.cap);
+}
+
+#[test]
+fn a_channel_hidden_on_this_machine_says_nothing() {
+    let (base, _) = helix(|n, _| match n {
+        0 => page(&[], None),
+        _ => page(&[stream("new_7", "Doom")], None),
+    });
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    a.special.local_hidden.add(Platform::Twitch, "new_7");
+    let mut t = start(&mut a, Instant::now());
+    t += every(&a);
+    poll(&mut a, t);
+    assert!(words(&a).is_empty());
+}
+
+#[test]
+fn a_login_without_the_permission_still_reads_the_follows_kept_here_and_says_so_once() {
+    let live: Ask = Arc::new(|t, _| {
+        Some(http::LiveStatus {
+            live: t.to_vec(),
+            ..Default::default()
+        })
+    });
+    let (base, seen) = helix(|_, _| panic!("helix was asked"));
+    let mut a = app(Some(login(&["chat:read"])), &base, live);
+    a.special.local_follows.add("123", "amy_7");
+    // the first read is the book: nobody is news, and the permission line is said
+    let mut t = start(&mut a, Instant::now());
+    assert_eq!(a.status.as_deref(), Some(tr("devlive.need_follows")));
+    assert!(words(&a).is_empty());
+    a.special.local_follows.add("124", "bob_7");
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["bob_7 went live"]);
+    assert!(seen.lock().unwrap().is_empty());
+}

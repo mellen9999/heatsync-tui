@@ -1453,3 +1453,4 @@ feedimport.off=twitch permission not given · follows not read
 feedimport.none=read {total} follows · none are on heatsync yet · /feed hot to see what's hot
 feedimport.account=you follow through your heatsync account · /follow <user> adds people
 feedview.import_none=none of your twitch follows post on heatsync yet · /feed hot to see what's hot
+devlive.need_follows=live rows for your follows need one more twitch permission — on the feed tab press I

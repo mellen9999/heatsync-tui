@@ -1,0 +1,391 @@
+//! went-live / switched-game / went-offline rows with no heatsync account: a list of the followed channels that are
+//! live (twitch's own Get Followed Streams, or heatsync's public live-status for a device's follows), read again and
+//! again, and what changed between two reads told as
+//! the SAME frames heatsync's server sends (`follow:stream:online|update|offline`), so routing, the first-game
+//! wait, the settings switches and the drawing are the ones the server's frames already go through.
+//! pure: the pages and the clock come in, changes and lines go out. nothing here asks anybody anything.
+
+use std::collections::{HashMap, HashSet};
+
+use serde_json::{json, Value};
+
+use crate::followimport::{cursor_of, digits, twitch_login};
+use crate::proto::{self, ChatLine, Event};
+use crate::Platform;
+
+/// the most characters of a game or a title kept (twitch's own caps are 140 and about 100).
+const TEXT_MAX: usize = 200;
+/// a read this much newer than the last good one is a new start, not a change: the box slept, or twitch was out of
+/// reach for a good while, and what happened in between is not news.
+pub const STALE_SECS: u64 = 600;
+/// reads in a row a channel may be missing from before it is called offline: twitch's list drops a live
+/// channel for a read now and then, and a went-offline + went-live pair for that would be a false alarm.
+const MISSES: u8 = 2;
+
+/// one live channel of the follows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Live {
+    pub platform: Platform,
+    /// the platform's user id (empty: not known)
+    pub id: String,
+    /// lowercase login
+    pub login: String,
+    pub game: String,
+    pub title: String,
+}
+
+fn text(v: &Value, k: &str) -> String {
+    v.get(k)
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .chars()
+        .take(TEXT_MAX)
+        .collect()
+}
+
+/// one page of Get Followed Streams: who is live, and the cursor of the next page. every row is hostile: one that
+/// is not a live stream of a real id and login is dropped, and a cursor that is not twitch's own shape is no
+/// cursor. None = no list in the body.
+pub fn page(v: &Value) -> Option<(Vec<Live>, Option<String>)> {
+    let rows = v.get("data")?.as_array()?;
+    let live = rows
+        .iter()
+        .filter_map(|r| {
+            let id = r.get("user_id")?.as_str()?;
+            let login = r.get("user_login")?.as_str()?.to_ascii_lowercase();
+            // a row with no type is not trusted as live; a rerun or a vodcast is not a go-live
+            let live = r.get("type").and_then(Value::as_str) == Some("live");
+            (live && digits(id) && twitch_login(&login)).then(|| Live {
+                platform: Platform::Twitch,
+                id: id.to_string(),
+                login,
+                game: text(r, "game_name"),
+                title: text(r, "title"),
+            })
+        })
+        .collect();
+    Some((live, cursor_of(v)))
+}
+
+/// what moved between two reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Change {
+    Online(Live),
+    /// switched to `live.game` from `prev` (empty: the first game of a stream, which waits for its go-live)
+    Game {
+        live: Live,
+        prev: String,
+    },
+    Offline(Live),
+}
+
+/// what one read leaves: channels already live that start the book (no row), and the changes (a row each).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Fed {
+    pub seen: Vec<(Platform, String)>,
+    pub changes: Vec<Change>,
+}
+
+/// the follows' live state as of the last good read.
+#[derive(Default)]
+pub struct Tracker {
+    started: bool,
+    at: u64,
+    live: HashMap<Key, Live>,
+    missed: HashMap<Key, u8>,
+}
+
+type Key = (Platform, String);
+
+fn key(l: &Live) -> Key {
+    (l.platform, l.login.clone())
+}
+
+/// a stable order for the rows of one read.
+fn order(k: &Key) -> (&'static str, &str) {
+    (k.0.id(), &k.1)
+}
+
+impl Tracker {
+    /// who the last good read holds live on `p`, lowercase and sorted.
+    pub fn names(&self, p: Platform) -> Vec<String> {
+        let mut v: Vec<String> = self
+            .live
+            .keys()
+            .filter(|k| k.0 == p)
+            .map(|k| k.1.clone())
+            .collect();
+        v.sort();
+        v
+    }
+
+    /// a good read taken at `at` (unix seconds). the first one only starts the book: whoever is live already
+    /// says nothing. a read long after the last one starts it over, and says only who left in the meantime.
+    pub fn feed(&mut self, now: Vec<Live>, at: u64) -> Fed {
+        let mut now: HashMap<Key, Live> = now.into_iter().map(|l| (key(&l), l)).collect();
+        let fresh = self.started && at.saturating_sub(self.at) <= STALE_SECS;
+        let mut fed = Fed::default();
+        if !fresh {
+            let mut gone: Vec<Live> = self
+                .live
+                .values()
+                .filter(|l| !now.contains_key(&key(l)))
+                .cloned()
+                .collect();
+            gone.sort_by(|a, b| order(&key(a)).cmp(&order(&key(b))));
+            fed.changes = gone.into_iter().map(Change::Offline).collect();
+            fed.seen = now.keys().cloned().collect();
+            fed.seen.sort_by(|a, b| order(a).cmp(&order(b)));
+            (self.started, self.at, self.live) = (true, at, now);
+            self.missed.clear();
+            return fed;
+        }
+        let mut keys: Vec<&Key> = now.keys().collect();
+        keys.sort_by(|a, b| order(a).cmp(&order(b)));
+        for k in keys {
+            let l = &now[k];
+            match self.live.get(k) {
+                None => fed.changes.push(Change::Online(l.clone())),
+                Some(old) if old.game != l.game && !l.game.is_empty() => {
+                    fed.changes.push(Change::Game {
+                        live: l.clone(),
+                        prev: old.game.clone(),
+                    })
+                }
+                Some(_) => {}
+            }
+        }
+        // missing: carried for a read, offline on the second
+        let mut left: Vec<Key> = self
+            .live
+            .keys()
+            .filter(|k| !now.contains_key(*k))
+            .cloned()
+            .collect();
+        left.sort_by(|a, b| order(a).cmp(&order(b)));
+        let still: HashSet<&Key> = left.iter().collect();
+        self.missed.retain(|k, _| still.contains(k));
+        for k in left {
+            let n = self.missed.entry(k.clone()).or_insert(0);
+            *n += 1;
+            if *n >= MISSES {
+                self.missed.remove(&k);
+                if let Some(old) = self.live.remove(&k) {
+                    fed.changes.push(Change::Offline(old));
+                }
+            } else if let Some(old) = self.live.get(&k) {
+                now.insert(k, old.clone());
+            }
+        }
+        self.live = now;
+        self.at = at;
+        fed
+    }
+}
+
+fn frame(kind: &str, l: &Live, extra: Value) -> String {
+    let mut v = json!({
+        "type": format!("follow:stream:{kind}"),
+        "platform": l.platform.id(),
+        "channel": l.login,
+        "userId": l.id,
+        "game": l.game,
+        "title": l.title,
+    });
+    if let (Some(o), Some(e)) = (v.as_object_mut(), extra.as_object()) {
+        o.extend(e.clone());
+    }
+    v.to_string()
+}
+
+/// the line the server's frame for this change makes (None: it says nothing, like a switch to no game).
+pub fn line(c: &Change) -> Option<ChatLine> {
+    let raw = match c {
+        Change::Online(l) => frame("online", l, json!({})),
+        Change::Game { live, prev } => frame("update", live, json!({ "prevGame": prev })),
+        Change::Offline(l) => frame("offline", l, json!({})),
+    };
+    match proto::parse(&raw) {
+        Event::Chat(l) => Some(l),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::proto::StreamKind;
+
+    fn live(login: &str, game: &str) -> Live {
+        Live {
+            platform: Platform::Twitch,
+            id: "55".into(),
+            login: login.into(),
+            game: game.into(),
+            title: "t".into(),
+        }
+    }
+
+    #[test]
+    fn a_page_keeps_live_rows_of_real_people_and_a_cursor_of_twitchs_shape() {
+        let v = json!({
+            "data": [
+                {"user_id": "11", "user_login": "Alpha", "game_name": "Doom", "title": "go", "type": "live"},
+                {"user_id": "12", "user_login": "beta", "type": ""},
+                {"user_id": "x3", "user_login": "gamma", "type": "live"},
+                {"user_id": "14", "user_login": "bad name", "type": "live"},
+                {"user_id": "15", "user_login": "delta", "type": "live"},
+                "junk"
+            ],
+            "pagination": {"cursor": "eyJiIjpudWxsfQ"}
+        });
+        let (rows, cursor) = page(&v).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(
+            rows[0],
+            Live {
+                platform: Platform::Twitch,
+                id: "11".into(),
+                login: "alpha".into(),
+                game: "Doom".into(),
+                title: "go".into()
+            }
+        );
+        assert_eq!(
+            (rows[1].login.as_str(), rows[1].game.as_str()),
+            ("delta", "")
+        );
+        assert_eq!(cursor.as_deref(), Some("eyJiIjpudWxsfQ"));
+        let bad = json!({"data": [], "pagination": {"cursor": "a b&c=d"}});
+        assert_eq!(page(&bad), Some((vec![], None)));
+        assert!(page(&json!({"error": "x"})).is_none());
+        let long = "g".repeat(500);
+        let big = json!({"data": [{"user_id": "1", "user_login": "a", "type": "live", "game_name": long}]});
+        assert_eq!(page(&big).unwrap().0[0].game.chars().count(), TEXT_MAX);
+    }
+
+    #[test]
+    fn the_first_read_only_starts_the_book() {
+        let mut t = Tracker::default();
+        let fed = t.feed(vec![live("b", "Doom"), live("a", "")], 1000);
+        assert_eq!(
+            fed.seen,
+            [
+                (Platform::Twitch, "a".into()),
+                (Platform::Twitch, "b".into())
+            ]
+        );
+        assert!(fed.changes.is_empty());
+    }
+
+    #[test]
+    fn a_new_channel_is_a_go_live_and_a_new_game_is_a_switch() {
+        let mut t = Tracker::default();
+        t.feed(vec![live("a", "Doom")], 1000);
+        let fed = t.feed(vec![live("a", "Quake"), live("b", "Doom")], 1090);
+        assert!(fed.seen.is_empty());
+        assert_eq!(
+            fed.changes,
+            [
+                Change::Game {
+                    live: live("a", "Quake"),
+                    prev: "Doom".into()
+                },
+                Change::Online(live("b", "Doom")),
+            ]
+        );
+        // the same read again says nothing, and a cleared game says nothing
+        assert!(t
+            .feed(vec![live("a", "Quake"), live("b", "")], 1180)
+            .changes
+            .is_empty());
+        // its first game is a switch with no previous one
+        let fed = t.feed(vec![live("a", "Quake"), live("b", "Doom")], 1270);
+        assert_eq!(
+            fed.changes,
+            [Change::Game {
+                live: live("b", "Doom"),
+                prev: String::new()
+            }]
+        );
+    }
+
+    #[test]
+    fn the_same_name_on_two_platforms_is_two_channels() {
+        let kick = |g: &str| Live {
+            platform: Platform::Kick,
+            ..live("a", g)
+        };
+        let mut t = Tracker::default();
+        t.feed(vec![live("a", "Doom")], 1000);
+        let fed = t.feed(vec![live("a", "Doom"), kick("")], 1090);
+        assert_eq!(fed.changes, [Change::Online(kick(""))]);
+        let l = line(&fed.changes[0]).unwrap();
+        assert_eq!(l.platform, Platform::Kick);
+        assert_eq!(l.note.unwrap().what, "went live");
+    }
+
+    #[test]
+    fn a_channel_missing_twice_in_a_row_is_offline_once_and_one_miss_is_forgiven() {
+        let mut t = Tracker::default();
+        t.feed(vec![live("a", "Doom"), live("b", "Doom")], 1000);
+        assert!(t.feed(vec![live("a", "Doom")], 1090).changes.is_empty());
+        // b is back: no go-live
+        assert!(t
+            .feed(vec![live("a", "Doom"), live("b", "Doom")], 1180)
+            .changes
+            .is_empty());
+        t.feed(vec![live("a", "Doom")], 1270);
+        let fed = t.feed(vec![live("a", "Doom")], 1360);
+        assert_eq!(fed.changes, [Change::Offline(live("b", "Doom"))]);
+        assert!(t.feed(vec![live("a", "Doom")], 1450).changes.is_empty());
+        // and coming back later is a go-live again
+        let fed = t.feed(vec![live("a", "Doom"), live("b", "Doom")], 1540);
+        assert_eq!(fed.changes, [Change::Online(live("b", "Doom"))]);
+    }
+
+    #[test]
+    fn a_read_long_after_the_last_starts_over_and_only_says_who_left() {
+        let mut t = Tracker::default();
+        t.feed(vec![live("a", "Doom"), live("b", "Doom")], 1000);
+        let fed = t.feed(
+            vec![live("b", "Quake"), live("c", "Doom")],
+            1000 + STALE_SECS + 1,
+        );
+        assert_eq!(fed.changes, [Change::Offline(live("a", "Doom"))]);
+        assert_eq!(fed.seen.len(), 2);
+        // the new book holds: b's game is what it is now
+        assert!(t
+            .feed(
+                vec![live("b", "Quake"), live("c", "Doom")],
+                1000 + STALE_SECS + 91
+            )
+            .changes
+            .is_empty());
+    }
+
+    #[test]
+    fn a_change_is_the_line_the_servers_frame_makes() {
+        let on = line(&Change::Online(live("a_7", "Doom"))).unwrap();
+        assert_eq!(on.note.as_ref().unwrap().what, "went live — Doom");
+        let s = on.stream.as_ref().unwrap();
+        assert!(s.follow && s.kind == StreamKind::Online);
+        assert_eq!(
+            (on.channel.as_str(), on.uid.as_deref()),
+            ("a_7", Some("55"))
+        );
+        let sw = line(&Change::Game {
+            live: live("a_7", "Quake"),
+            prev: "Doom".into(),
+        })
+        .unwrap();
+        assert_eq!(sw.note.as_ref().unwrap().what, "switched to Quake");
+        let s = sw.stream.as_ref().unwrap();
+        assert_eq!((s.game.as_str(), s.prev_game.as_str()), ("Quake", "Doom"));
+        let off = line(&Change::Offline(live("a_7", ""))).unwrap();
+        assert_eq!(off.stream.as_ref().unwrap().kind, StreamKind::Offline);
+        // a game with control bytes arrives clean
+        let dirty = line(&Change::Online(live("a_7", "Do\u{1b}[31mom"))).unwrap();
+        assert!(!dirty.note.unwrap().what.contains('\u{1b}'));
+    }
+}

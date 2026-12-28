@@ -1453,3 +1453,4 @@ feedimport.off=δεν δόθηκε η άδεια του twitch · οι ακολ�
 feedimport.none=διαβάστηκαν {total} ακολουθίες · κανείς τους δεν είναι ακόμα στο heatsync · /feed hot για τα πιο καυτά
 feedimport.account=ακολουθείς μέσω του λογαριασμού σου στο heatsync · το /follow <user> προσθέτει άτομα
 feedview.import_none=κανείς από όσους ακολουθείς στο twitch δεν δημοσιεύει ακόμα στο heatsync · /feed hot για τα πιο καυτά
+devlive.need_follows=οι γραμμές ζωντανής μετάδοσης για όσους ακολουθείς χρειάζονται μία ακόμη άδεια από το twitch — στην καρτέλα feed πάτα I

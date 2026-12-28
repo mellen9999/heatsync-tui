@@ -1453,3 +1453,4 @@ feedimport.off=twitch-tilladelsen er ikke givet · fulgte ikke læst
 feedimport.none=læste {total} fulgte · ingen af dem er på heatsync endnu · /feed hot viser hvad der er varmt
 feedimport.account=du følger via din heatsync-konto · /follow <user> tilføjer folk
 feedview.import_none=ingen af dem, du følger på twitch, poster på heatsync endnu · /feed hot viser hvad der er varmt
+devlive.need_follows=live-rækker for dem du følger kræver én tilladelse mere fra twitch — tryk I på feed-fanen

@@ -1453,3 +1453,4 @@ feedimport.off=ยังไม่ได้อนุญาตสิทธิ์ t
 feedimport.none=อ่านการติดตาม {total} รายการ · ยังไม่มีใครอยู่บน heatsync · /feed hot ดูโพสต์ที่กำลังมาแรง
 feedimport.account=คุณติดตามผ่านบัญชี heatsync · /follow <user> เพิ่มคนได้
 feedview.import_none=ยังไม่มีใครที่คุณติดตามบน twitch โพสต์บน heatsync · /feed hot ดูโพสต์ที่กำลังมาแรง
+devlive.need_follows=แถวสตรีมสดของช่องที่คุณติดตามต้องใช้สิทธิ์ของ twitch อีกหนึ่งรายการ — ในแท็บฟีดกด I

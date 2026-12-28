@@ -1453,3 +1453,4 @@ feedimport.off=twitch izni verilmedi · takipler okunmadı
 feedimport.none={total} takip okundu · hiçbiri henüz heatsync'te değil · /feed hot en sıcak olanı gösterir
 feedimport.account=heatsync hesabınla takip ediyorsun · /follow <user> kişi ekler
 feedview.import_none=twitch'te takip ettiklerinden henüz kimse heatsync'te paylaşım yapmadı · /feed hot en sıcak olanı gösterir
+devlive.need_follows=takip ettiklerinin canlı satırları için bir twitch izni daha gerekiyor — feed sekmesinde I tuşuna bas

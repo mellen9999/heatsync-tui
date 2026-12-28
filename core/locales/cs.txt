@@ -1453,3 +1453,4 @@ feedimport.off=oprávnění twitche nebylo uděleno · sledování nepřečtena
 feedimport.none=přečteno {total} sledovaných · nikdo z nich zatím není na heatsyncu · /feed hot ukáže, co frčí
 feedimport.account=sleduješ přes svůj účet heatsync · /follow <user> přidá lidi
 feedview.import_none=nikdo z tvých sledovaných na twitchi zatím nepřispívá na heatsync · /feed hot ukáže, co frčí
+devlive.need_follows=řádky o živých streamech tvých sledovaných chtějí ještě jedno oprávnění od twitche — na kartě feedu stiskni I

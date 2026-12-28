@@ -40,13 +40,13 @@ pub fn may_read(scopes: &[String]) -> bool {
     scopes.iter().any(|s| s == FOLLOWS_SCOPE)
 }
 
-fn twitch_login(s: &str) -> bool {
+pub(crate) fn twitch_login(s: &str) -> bool {
     (1..=25).contains(&s.len())
         && s.bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-fn digits(s: &str) -> bool {
+pub(crate) fn digits(s: &str) -> bool {
     (1..=20).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
 }
 
@@ -66,8 +66,13 @@ pub fn helix_page(v: &Value) -> Option<(Vec<Person>, Option<String>)> {
             (digits(id) && twitch_login(&login)).then(|| (id.to_string(), login))
         })
         .collect();
-    let cursor = v
-        .get("pagination")
+    let cursor = cursor_of(v);
+    Some((people, cursor))
+}
+
+/// the cursor of the next page, when it is twitch's own shape (it goes back into a url).
+pub(crate) fn cursor_of(v: &Value) -> Option<String> {
+    v.get("pagination")
         .and_then(|p| p.get("cursor"))
         .and_then(Value::as_str)
         .filter(|c| {
@@ -76,8 +81,7 @@ pub fn helix_page(v: &Value) -> Option<(Vec<Person>, Option<String>)> {
                 && c.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"-_=.".contains(&b))
         })
-        .map(str::to_string);
-    Some((people, cursor))
+        .map(str::to_string)
 }
 
 /// which of `people` have a heatsync account: the public id answer (`ids`, login -> {uid, paintUid}) must name

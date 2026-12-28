@@ -286,6 +286,7 @@ two logins. have one, both or neither. neither = read-only.
 - twitch whispers: `heatsync-tui login twitch whispers` adds the permission (the login keeps what it already had, mod tools too). the whispers tab then reads and sends them straight at twitch, with no heatsync account
 - twitch keeps no whisper history, so the tab shows what arrives while it is open, and nothing is written to disk. sending needs a verified phone on your twitch account. dms are heatsync's own and need `heatsync-tui login`
 - `heatsync-tui import follows` reads who you follow on twitch into your follow list on this machine. the first sign-in never asks for it: this one asks twitch for one more permission (read who you follow), after saying so. a no leaves everything as it was. kick has no way to read who you follow
+- went-live and switched-to rows for your follows need no heatsync account: after `import follows` they come from twitch itself (the game too); with only follows kept here, from heatsync's public live status (went live only, twitch and kick). about every 90s, nothing kept
 
 **heatsync account.** `heatsync-tui login` shows a code, you approve it on heatsync.org, and a revocable token lands in `~/.config/heatsync` (mode 0600).
 it adds what needs an account: sending to youtube, mod tools on youtube and the rest on twitch and kick (below), dms (`/group` for a group one) and whispers, and your follows, mutes, no-pings and blocks kept in step with the site.

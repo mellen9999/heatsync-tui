@@ -1453,3 +1453,4 @@ feedimport.off=chưa được cấp quyền twitch · chưa đọc danh sách th
 feedimport.none=đã đọc {total} lượt theo dõi · chưa ai có trên heatsync · /feed hot để xem bài đang nóng
 feedimport.account=bạn theo dõi qua tài khoản heatsync · /follow <user> thêm người
 feedview.import_none=chưa ai bạn theo dõi trên twitch đăng bài trên heatsync · /feed hot để xem bài đang nóng
+devlive.need_follows=các dòng phát trực tiếp của người bạn theo dõi cần thêm một quyền twitch — ở tab feed nhấn I

@@ -1,0 +1,435 @@
+//! went-live and switched-to rows for the channels you follow, with no heatsync account. heatsync's server sends
+//! those rows over the socket to a signed-in account only; here the same news is read where it starts, and told
+//! to the same code the server's frames go through (`feed::take_line`), so the tabs it lands in, the 2s wait
+//! for a first game, the event switches in settings and the drawing are shared, not copied.
+//!
+//! one source at a time, the best this machine has:
+//!   a heatsync login            the server's frames. this polls nothing
+//!   a twitch login that may     twitch's own list of the live channels it follows (helix, `user:read:follows`):
+//!   read follows                went live, switched to, went offline, for every follow
+//!   follows kept on this        heatsync's public live-status for those names (no login): went live and went
+//!   machine (`localfollow`)     offline, twitch and kick. it names no game, so there is no "switched to" here
+//! a twitch login without the follows permission says so once (how to give it) and falls to the third source.
+//!
+//! about every 90s and once soon after start, one request in flight, on its own thread; the screen only ever
+//! reads a channel. a read that fails (429, 5xx, no answer) is waited out for longer each time and changes
+//! nothing; the first good read only starts the book (whoever is live already is not news). nothing is written to
+//! disk and nothing here prints or logs a token.
+
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use heatsync_core::events::Switch;
+use heatsync_core::i18n::tr;
+use heatsync_core::livedots::askable;
+use heatsync_core::localfollows::Follows;
+use heatsync_core::streampoll::{self, Live, Tracker};
+use heatsync_core::Platform;
+
+use crate::app::{App, Feed};
+use crate::grant::{agent, Check, Source};
+use crate::{clock, http, picker};
+
+const EVERY: Duration = Duration::from_secs(90);
+const SOON: Duration = Duration::from_secs(3);
+/// the longest a failing read waits before it tries again.
+const CAP: Duration = Duration::from_secs(15 * 60);
+/// pages of 100 live follows (twitch lets nobody follow more than 2000, so this is every page there can be).
+const PAGES: usize = 25;
+const MAX_BODY: u64 = 1 << 20;
+/// how long twitch's own look at the login (its permissions) is trusted before it is asked again.
+const LOOK_AGE: Duration = Duration::from_secs(30 * 60);
+
+type Ask = Arc<dyn Fn(&[String], &[String]) -> Option<http::LiveStatus> + Send + Sync>;
+
+/// where the answers come from. the tests point it at this machine.
+#[derive(Clone)]
+pub(crate) struct Ends {
+    helix: String,
+    status: Ask,
+    every: Duration,
+    soon: Duration,
+    cap: Duration,
+}
+
+impl Default for Ends {
+    fn default() -> Ends {
+        Ends {
+            helix: "https://api.twitch.tv/helix".into(),
+            status: Arc::new(http::live_status),
+            every: EVERY,
+            soon: SOON,
+            cap: CAP,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Helix,
+    Status,
+}
+
+/// a follow kept on this machine, as the live-status ask names it.
+#[derive(Clone, Debug, PartialEq)]
+struct Dev {
+    platform: Platform,
+    login: String,
+    id: String,
+}
+
+/// twitch's look at the login: kept while the token is the same one and the look is young.
+#[derive(Clone)]
+struct Look {
+    token: String,
+    client_id: String,
+    user_id: String,
+    follows: bool,
+    at: Instant,
+}
+
+#[derive(Debug, PartialEq)]
+enum Fail {
+    /// 429, 5xx, nothing came back: wait longer.
+    Down,
+    /// twitch turned the token down: look at the login again first.
+    Auth,
+}
+
+struct Answer {
+    kind: Kind,
+    lives: Result<Vec<Live>, Fail>,
+    look: Option<Look>,
+    /// the login is there but may not read follows.
+    need: bool,
+}
+
+struct Job {
+    src: Option<Arc<Source>>,
+    look: Option<Look>,
+    follows: Vec<Dev>,
+    /// who is live now, per platform (names live-status could not check stay as they were)
+    before: picker::Live,
+    ends: Ends,
+}
+
+pub(crate) struct State {
+    tracker: Tracker,
+    kind: Option<Kind>,
+    next: Option<Instant>,
+    wait: Duration,
+    inflight: bool,
+    look: Option<Look>,
+    /// the permission line was said this run.
+    told: bool,
+    tx: Sender<Answer>,
+    rx: Receiver<Answer>,
+    pub(crate) ends: Ends,
+}
+
+impl Default for State {
+    fn default() -> State {
+        let (tx, rx) = channel();
+        State {
+            tracker: Tracker::default(),
+            kind: None,
+            next: None,
+            wait: EVERY,
+            inflight: false,
+            look: None,
+            told: false,
+            tx,
+            rx,
+            ends: Ends::default(),
+        }
+    }
+}
+
+impl State {
+    fn reset(&mut self) {
+        self.tracker = Tracker::default();
+        self.kind = None;
+        self.next = None;
+        self.wait = self.ends.every;
+    }
+}
+
+/// the follows kept here, as names live-status takes: twitch ids are digits, kick's are `kick_<digits>`; any other
+/// id (a heatsync account's) names no platform, so it is not asked about.
+fn devices(list: &Follows) -> Vec<Dev> {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let mut out: Vec<Dev> = Vec::new();
+    for e in list.list() {
+        let login = e.name.to_lowercase();
+        let (platform, id) = match e.id.strip_prefix("kick_") {
+            Some(n) if digits(n) => (Platform::Kick, n),
+            Some(_) => continue,
+            None if digits(&e.id) => (Platform::Twitch, e.id.as_str()),
+            None => continue,
+        };
+        if askable(platform, &login)
+            && !out
+                .iter()
+                .any(|d| d.platform == platform && d.login == login)
+        {
+            out.push(Dev {
+                platform,
+                login,
+                id: id.to_string(),
+            });
+        }
+    }
+    out
+}
+
+/// should rows be read at all: a live run with no heatsync login, and at least one row kind that shows.
+fn wanted(app: &App) -> bool {
+    app.hs.is_none()
+        && matches!(app.feed, Feed::Live { .. })
+        && [Switch::Online, Switch::Game, Switch::Offline]
+            .into_iter()
+            .any(|s| app.events.get(s))
+}
+
+/// once per event-loop wake: take in a finished read, and start the next when it is due. cheap by design: nothing
+/// here touches the network on this thread.
+pub(crate) fn tick(app: &mut App) {
+    tick_at(app, Instant::now())
+}
+
+fn tick_at(app: &mut App, at: Instant) {
+    while let Ok(ans) = app.special.live_rows.rx.try_recv() {
+        app.special.live_rows.inflight = false;
+        if wanted(app) {
+            land(app, ans, at);
+        }
+    }
+    if !wanted(app) {
+        if app.special.live_rows.kind.is_some() || app.special.live_rows.next.is_some() {
+            app.special.live_rows.reset();
+        }
+        return;
+    }
+    let src = app.twitch_src.clone().filter(|s| !s.is_gone());
+    let follows = devices(&app.special.local_follows);
+    let st = &mut app.special.live_rows;
+    if st.inflight || (src.is_none() && follows.is_empty()) {
+        return;
+    }
+    let due = *st.next.get_or_insert(at + st.ends.soon);
+    if at < due {
+        return;
+    }
+    st.inflight = true;
+    let job = Job {
+        src,
+        look: st.look.clone(),
+        follows,
+        before: (
+            st.tracker.names(Platform::Twitch),
+            st.tracker.names(Platform::Kick),
+        ),
+        ends: st.ends.clone(),
+    };
+    let tx = st.tx.clone();
+    // the tests never reach past this machine
+    std::thread::spawn(move || {
+        let _ = tx.send(round(job));
+    });
+}
+
+/// a finished read: pace the next, and tell what changed.
+fn land(app: &mut App, ans: Answer, at: Instant) {
+    let st = &mut app.special.live_rows;
+    st.look = ans.look;
+    if ans.need && !std::mem::replace(&mut st.told, true) {
+        app.status = Some(tr("devlive.need_follows").into());
+    }
+    let lives = match ans.lives {
+        Ok(l) => l,
+        Err(why) => {
+            if why == Fail::Auth {
+                st.look = None;
+            }
+            st.wait = (st.wait * 2).min(st.ends.cap);
+            st.next = Some(at + st.wait);
+            return;
+        }
+    };
+    st.wait = st.ends.every;
+    st.next = Some(at + st.wait);
+    // a new source starts a new book: a change of source is not news
+    if st.kind != Some(ans.kind) {
+        st.tracker = Tracker::default();
+        st.kind = Some(ans.kind);
+    }
+    let fed = st.tracker.feed(lives, clock::now_secs());
+    app.streams.seed_live(fed.seen);
+    let Feed::Live { start, .. } = &app.feed else {
+        return;
+    };
+    let now = start.elapsed().as_millis() as u64;
+    for c in &fed.changes {
+        if let Some(l) = streampoll::line(c) {
+            crate::feed::take_line(app, l, now);
+        }
+    }
+}
+
+/// one read, start to finish, on its own thread.
+fn round(job: Job) -> Answer {
+    let Job {
+        src,
+        mut look,
+        follows,
+        before,
+        ends,
+    } = job;
+    let mut need = false;
+    if let Some(src) = src {
+        let fresh = look
+            .as_ref()
+            .is_some_and(|l| l.at.elapsed() < LOOK_AGE && l.token == src.creds().1);
+        if !fresh {
+            look = None;
+            match src.look(clock::now_secs() as i64) {
+                // the login ended: the next ones use what is left
+                None => {}
+                Some((
+                    token,
+                    Check::Valid {
+                        client_id,
+                        user_id,
+                        scopes,
+                        ..
+                    },
+                )) => {
+                    look = Some(Look {
+                        token,
+                        client_id,
+                        user_id,
+                        follows: heatsync_core::followimport::may_read(&scopes),
+                        at: Instant::now(),
+                    })
+                }
+                Some((_, Check::Down)) => return failed(Kind::Helix, Fail::Down, None, false),
+                Some((token, Check::Invalid)) => {
+                    src.refused(&token);
+                    return failed(Kind::Helix, Fail::Auth, None, false);
+                }
+            }
+        }
+        if let Some(l) = &look {
+            if l.follows && !l.client_id.is_empty() && !l.user_id.is_empty() {
+                let lives = followed(l, &ends);
+                return Answer {
+                    kind: Kind::Helix,
+                    lives,
+                    look,
+                    need: false,
+                };
+            }
+            need = true;
+        }
+    }
+    let lives = if follows.is_empty() {
+        Ok(Vec::new())
+    } else {
+        status(&follows, &before, &ends)
+    };
+    Answer {
+        kind: Kind::Status,
+        lives,
+        look,
+        need,
+    }
+}
+
+fn failed(kind: Kind, why: Fail, look: Option<Look>, need: bool) -> Answer {
+    Answer {
+        kind,
+        lives: Err(why),
+        look,
+        need,
+    }
+}
+
+/// every page of the live channels this login follows. one page that fails fails the read: a half list would
+/// read as channels going offline.
+fn followed(l: &Look, ends: &Ends) -> Result<Vec<Live>, Fail> {
+    let mut out = Vec::new();
+    let mut after: Option<String> = None;
+    for _ in 0..PAGES {
+        let mut req = agent()
+            .get(format!("{}/streams/followed", ends.helix))
+            .query("user_id", &l.user_id)
+            .query("first", "100")
+            .header("Authorization", &format!("Bearer {}", l.token))
+            .header("Client-Id", &l.client_id);
+        if let Some(a) = &after {
+            req = req.query("after", a);
+        }
+        let mut r = req.call().map_err(|_| Fail::Down)?;
+        match r.status().as_u16() {
+            200 => {}
+            401 => return Err(Fail::Auth),
+            _ => return Err(Fail::Down),
+        }
+        let v: serde_json::Value = r
+            .body_mut()
+            .with_config()
+            .limit(MAX_BODY)
+            .read_json()
+            .map_err(|_| Fail::Down)?;
+        let (rows, next) = streampoll::page(&v).ok_or(Fail::Down)?;
+        out.extend(rows);
+        match next {
+            Some(c) => after = Some(c),
+            None => return Ok(out),
+        }
+    }
+    Ok(out)
+}
+
+/// which of the follows kept here are live, by heatsync's public live-status (twenty a call, one call at a time;
+/// a name it could not check stays as it was).
+fn status(follows: &[Dev], before: &picker::Live, ends: &Ends) -> Result<Vec<Live>, Fail> {
+    let names = |p: Platform| -> Vec<String> {
+        follows
+            .iter()
+            .filter(|d| d.platform == p)
+            .map(|d| d.login.clone())
+            .collect()
+    };
+    let ask = &ends.status;
+    let (live, _) = picker::live_batched(
+        &names(Platform::Twitch),
+        &names(Platform::Kick),
+        before,
+        |t, k| ask(t, k),
+    );
+    let live = live.ok_or(Fail::Down)?;
+    let mut out = Vec::new();
+    for (platform, named) in [(Platform::Twitch, live.0), (Platform::Kick, live.1)] {
+        for login in named {
+            if let Some(d) = follows
+                .iter()
+                .find(|d| d.platform == platform && d.login == login)
+            {
+                out.push(Live {
+                    platform,
+                    id: d.id.clone(),
+                    login,
+                    game: String::new(),
+                    title: String::new(),
+                });
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+#[path = "devlive_tests.rs"]
+mod tests;

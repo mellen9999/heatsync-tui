@@ -32,6 +32,8 @@ pub(crate) struct State {
     pub(crate) log: mentions::Log,
     /// whispers with no heatsync account, straight from twitch.
     pub(crate) direct: crate::devwhispers::State,
+    /// went-live / switched rows for followed channels with no heatsync account, polled (`devlive`).
+    pub(crate) live_rows: crate::devlive::State,
     /// how far back each whispers / dm conversation is read; `None` until the history has loaded.
     pub(crate) pages: Option<Vec<heatsync_core::social::Page>>,
     /// older whispers are being asked for.
@@ -154,6 +156,7 @@ impl State {
         State {
             log,
             direct: Default::default(),
+            live_rows: Default::default(),
             pages: None,
             older_busy: false,
             inbox: None,

@@ -1453,3 +1453,4 @@ feedimport.off=twitch-tillståndet gavs inte · följda lästes inte
 feedimport.none=läste {total} följda · ingen av dem finns på heatsync än · /feed hot visar vad som är hett
 feedimport.account=du följer via ditt heatsync-konto · /follow <user> lägger till folk
 feedview.import_none=ingen du följer på twitch postar på heatsync än · /feed hot visar vad som är hett
+devlive.need_follows=live-rader för dem du följer kräver ett twitch-tillstånd till — tryck I på feed-fliken

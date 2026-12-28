@@ -1453,3 +1453,4 @@ feedimport.off=дозвіл twitch не дано · підписки не про
 feedimport.none=прочитано підписок: {total} · нікого з них ще немає в heatsync · /feed hot покаже, що гаряче
 feedimport.account=ти підписаний через акаунт heatsync · /follow <user> додає людей
 feedview.import_none=ніхто з твоїх підписок у twitch ще не публікує в heatsync · /feed hot покаже, що гаряче
+devlive.need_follows=рядкам про стріми тих, кого ти відстежуєш, потрібен ще один дозвіл twitch — на вкладці стрічки натисни I

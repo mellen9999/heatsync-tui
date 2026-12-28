@@ -1453,3 +1453,4 @@ feedimport.off=izin twitch tidak diberikan · daftar diikuti tidak dibaca
 feedimport.none={total} diikuti terbaca · belum ada yang ada di heatsync · /feed hot untuk melihat yang sedang panas
 feedimport.account=kamu mengikuti lewat akun heatsync · /follow <user> menambah orang
 feedview.import_none=belum ada yang kamu ikuti di twitch yang memposting di heatsync · /feed hot untuk melihat yang sedang panas
+devlive.need_follows=baris siaran langsung untuk yang kamu ikuti butuh satu izin twitch lagi — di tab feed tekan I

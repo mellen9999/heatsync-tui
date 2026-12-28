@@ -1453,3 +1453,4 @@ feedimport.off=twitch की अनुमति नहीं मिली · फ
 feedimport.none={total} फ़ॉलो पढ़े गए · उनमें से कोई अभी heatsync पर नहीं है · जो गरम है वह देखने के लिए /feed hot
 feedimport.account=आप अपने heatsync खाते से फ़ॉलो करते हैं · /follow <user> लोगों को जोड़ता है
 feedview.import_none=आपके twitch फ़ॉलो में से कोई अभी heatsync पर पोस्ट नहीं करता · जो गरम है वह देखने के लिए /feed hot
+devlive.need_follows=आप जिन्हें फ़ॉलो करते हैं उनकी लाइव पंक्तियों के लिए twitch की एक और अनुमति चाहिए — फ़ीड टैब पर I दबाएँ

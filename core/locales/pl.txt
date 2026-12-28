@@ -1453,3 +1453,4 @@ feedimport.off=zgoda twitcha nie została udzielona · obserwowani nie odczytani
 feedimport.none=odczytano {total} obserwowanych · nikt z nich nie jest jeszcze na heatsync · /feed hot pokaże, co jest gorące
 feedimport.account=obserwujesz przez konto heatsync · /follow <user> dodaje ludzi
 feedview.import_none=nikt z twoich obserwowanych na twitchu nie pisze jeszcze na heatsync · /feed hot pokaże, co jest gorące
+devlive.need_follows=wiersze na żywo dla twoich obserwowanych potrzebują jeszcze jednego uprawnienia twitcha — na karcie feed naciśnij I
