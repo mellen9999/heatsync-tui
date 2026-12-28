@@ -1082,6 +1082,7 @@ mod tests {
             kick_live: v(kick),
             unknown: v(unk),
             kick_unknown: v(kunk),
+            ..Default::default()
         }
     }
 

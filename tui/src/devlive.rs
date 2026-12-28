@@ -8,7 +8,8 @@
 //!   a twitch login that may     twitch's own list of the live channels it follows (helix, `user:read:follows`):
 //!   read follows                went live, switched to, went offline, for every follow
 //!   follows kept on this        heatsync's public live-status for those names (no login): went live and went
-//!   machine (`localfollow`)     offline, twitch and kick. it names no game, so there is no "switched to" here
+//!   machine (`localfollow`)     offline, twitch and kick. a newer server names the game each is playing, and the
+//!                               went-live row shows it (and a change of it is a "switched to"); an older one names none
 //! a twitch login without the follows permission says nothing and falls to the third source: a fresh `login twitch`
 //! asks for the permission from the start, and the feed tab's I import still gives it to an older login.
 //!
@@ -38,6 +39,8 @@ const CAP: Duration = Duration::from_secs(15 * 60);
 /// pages of 100 live follows (twitch lets nobody follow more than 2000, so this is every page there can be).
 const PAGES: usize = 25;
 const MAX_BODY: u64 = 1 << 20;
+/// the most characters of a game kept (the same cap the helix read keeps).
+const GAME_MAX: usize = 200;
 /// how long twitch's own look at the login (its permissions) is trusted before it is asked again.
 const LOOK_AGE: Duration = Duration::from_secs(30 * 60);
 
@@ -390,12 +393,31 @@ fn status(follows: &[Dev], before: &picker::Live, ends: &Ends) -> Result<Vec<Liv
             .collect()
     };
     let ask = &ends.status;
+    // the games a call names, kept as the calls go by (the live check itself only wants who is live)
+    let games = std::cell::RefCell::new(std::collections::HashMap::new());
     let (live, _) = picker::live_batched(
         &names(Platform::Twitch),
         &names(Platform::Kick),
         before,
-        |t, k| ask(t, k),
+        |t, k| {
+            let st = ask(t, k);
+            if let Some(st) = &st {
+                let mut g = games.borrow_mut();
+                g.extend(
+                    st.games
+                        .iter()
+                        .map(|(l, v)| ((Platform::Twitch, l.clone()), v.clone())),
+                );
+                g.extend(
+                    st.kick_games
+                        .iter()
+                        .map(|(l, v)| ((Platform::Kick, l.clone()), v.clone())),
+                );
+            }
+            st
+        },
     );
+    let games = games.into_inner();
     let live = live.ok_or(Fail::Down)?;
     let mut out = Vec::new();
     for (platform, named) in [(Platform::Twitch, live.0), (Platform::Kick, live.1)] {
@@ -404,11 +426,15 @@ fn status(follows: &[Dev], before: &picker::Live, ends: &Ends) -> Result<Vec<Liv
                 .iter()
                 .find(|d| d.platform == platform && d.login == login)
             {
+                let game = games
+                    .get(&(platform, login.clone()))
+                    .map(|g| g.chars().take(GAME_MAX).collect())
+                    .unwrap_or_default();
                 out.push(Live {
                     platform,
                     id: d.id.clone(),
                     login,
-                    game: String::new(),
+                    game,
                     title: String::new(),
                 });
             }

@@ -1328,6 +1328,29 @@ pub struct LiveStatus {
     pub unknown: Vec<String>,
     #[serde(default, rename = "kickUnknown")]
     pub kick_unknown: Vec<String>,
+    /// what each live channel is playing, by login (newer servers; a channel with no game is not in it).
+    /// a field of any other shape reads as no games, never as a failed answer.
+    #[serde(default, deserialize_with = "games_of")]
+    pub games: std::collections::HashMap<String, String>,
+    #[serde(default, rename = "kickGames", deserialize_with = "games_of")]
+    pub kick_games: std::collections::HashMap<String, String>,
+}
+
+/// login -> game from `{"login": "game"}`: logins lowercased, a value that is not text or is empty left out,
+/// anything that is not an object read as none.
+fn games_of<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<std::collections::HashMap<String, String>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    let Some(o) = v.as_object() else {
+        return Ok(Default::default());
+    };
+    Ok(o.iter()
+        .filter_map(|(k, g)| {
+            let g = g.as_str()?.trim();
+            (!g.is_empty()).then(|| (k.to_lowercase(), g.to_string()))
+        })
+        .collect())
 }
 
 /// `/api/platform/live-status` — which of these twitch / kick channels are live

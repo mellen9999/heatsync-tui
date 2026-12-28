@@ -357,6 +357,82 @@ fn follows_kept_here_with_no_login_say_went_live_for_twitch_and_kick_but_never_s
 }
 
 #[test]
+fn a_server_that_names_the_game_puts_it_on_the_went_live_row_and_a_change_of_it_says_switched_to() {
+    let answered: Arc<Mutex<Vec<http::LiveStatus>>> = Default::default();
+    {
+        let on = |live: &[&str], kick: &[&str], g: &[(&str, &str)], kg: &[(&str, &str)]| {
+            let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect();
+            let m = |a: &[(&str, &str)]| {
+                a.iter()
+                    .map(|(l, g)| (l.to_string(), g.to_string()))
+                    .collect()
+            };
+            http::LiveStatus {
+                live: v(live),
+                kick_live: v(kick),
+                games: m(g),
+                kick_games: m(kg),
+                ..Default::default()
+            }
+        };
+        let mut v = answered.lock().unwrap();
+        v.push(on(&[], &[], &[], &[]));
+        v.push(on(
+            &["amy_7"],
+            &["kim"],
+            &[("amy_7", "Doom")],
+            &[("kim", "Just Chatting")],
+        ));
+        v.push(on(
+            &["amy_7"],
+            &["kim"],
+            &[("amy_7", "Heretic")],
+            &[("kim", "Just Chatting")],
+        ));
+    }
+    let ans = answered.clone();
+    let status: Ask = Arc::new(move |_, _| Some(ans.lock().unwrap().remove(0)));
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    a.special.local_follows.add("123", "Amy_7");
+    a.special.local_follows.add("kick_9", "Kim");
+    let mut t = start(&mut a, Instant::now());
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a),
+        ["kim went live — Just Chatting", "amy_7 went live — Doom"]
+    );
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a)[2..],
+        ["amy_7 switched to Heretic"],
+        "a change of game says it; a game that did not change says nothing"
+    );
+}
+
+#[test]
+fn live_status_games_are_read_by_login_and_a_shape_that_is_not_that_is_no_games() {
+    let st: http::LiveStatus = serde_json::from_str(
+        r#"{"live":["a"],"kickLive":["k"],"games":{"A":"Doom","b":"","c":null,"d":7},"kickGames":{"k":" Just Chatting "}}"#,
+    )
+    .unwrap();
+    assert_eq!(st.games.len(), 1);
+    assert_eq!(st.games.get("a").map(String::as_str), Some("Doom"));
+    assert_eq!(
+        st.kick_games.get("k").map(String::as_str),
+        Some("Just Chatting")
+    );
+    // an older server has neither; a newer shape this does not know must not fail the whole answer
+    let old: http::LiveStatus = serde_json::from_str(r#"{"live":["a"]}"#).unwrap();
+    assert!(old.games.is_empty() && old.kick_games.is_empty());
+    let odd: http::LiveStatus =
+        serde_json::from_str(r#"{"live":["a"],"games":["Doom"],"kickGames":"x"}"#).unwrap();
+    assert_eq!(odd.live, ["a"]);
+    assert!(odd.games.is_empty() && odd.kick_games.is_empty());
+}
+
+#[test]
 fn a_busy_twitch_waits_longer_each_time_and_a_failed_read_changes_nothing() {
     let (base, seen) = helix(|n, _| match n {
         0 => page(&[stream("amy_7", "Doom")], None),
