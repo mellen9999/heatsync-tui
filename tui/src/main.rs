@@ -100,6 +100,8 @@ mod fill;
 mod filltests;
 mod filters;
 mod find;
+#[cfg(test)]
+mod firstseen_tests;
 mod follow;
 mod followevents;
 mod followlog;
