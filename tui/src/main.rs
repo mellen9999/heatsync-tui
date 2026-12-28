@@ -209,6 +209,8 @@ mod seasonask;
 mod sendchips;
 mod sendfan;
 mod sendmark;
+#[cfg(test)]
+mod sendmatrix_tests;
 mod setact;
 mod setlist;
 mod settings;
