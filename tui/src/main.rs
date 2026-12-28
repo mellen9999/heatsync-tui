@@ -257,6 +257,9 @@ mod twitch;
 #[cfg(all(test, target_os = "linux"))]
 mod underpx_tests;
 mod userheat;
+mod wheel;
+#[cfg(test)]
+mod wheel_tests;
 mod wire;
 mod ytid;
 mod zebra;
@@ -267,7 +270,7 @@ use std::time::{Duration, Instant};
 
 use app::{App, Feed, InputMode};
 use config::TabPos;
-use crossterm::event::{self, Event, KeyEventKind};
+use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use draw::{emote_mode, ui};
 use emote::fb::FbEmotes;
 use emote::render::EmoteStore;
@@ -1380,6 +1383,7 @@ fn run(
     let mut scroller = scroll::Scroller::default();
     let mut dlog = drawlog::DrawLog::from_env();
     let mut gate = sched::ChatGate::default();
+    let mut notch = wheel::Notch::default();
     // true when something visible may have changed since the last draw: a key,
     // the data tick, or a batch of chat. the 50ms look-for-chat wakes in between
     // draw nothing, so they cost no bytes on the wire.
@@ -1631,9 +1635,14 @@ fn run(
             woke = true;
             match event::read()? {
                 Event::Key(k) => {
-                    gate.note_key(Instant::now());
+                    let now = Instant::now();
+                    gate.note_key(now);
                     dlog.key();
-                    if matches!(k.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+                    // a wheel notch comes as a burst of arrows: the tab keys take its first one only
+                    let tabs = app.mode == InputMode::Normal && app.tab_pick.is_none();
+                    let rest = notch.rest_of_burst(&k, tabs, now);
+                    if !rest
+                        && matches!(k.kind, KeyEventKind::Press | KeyEventKind::Repeat)
                         && handle_key(&mut app, k) == Flow::Quit
                     {
                         return Ok(());
@@ -1644,6 +1653,21 @@ fn run(
                     input::paste(&mut app, &text);
                 }
                 Event::Mouse(m) => {
+                    use crossterm::event::MouseEventKind as Kind;
+                    // the wheel, with the mouse on: one tab a notch, as the arrows of a wheel do without it
+                    if let (Kind::ScrollUp | Kind::ScrollDown, true) =
+                        (m.kind, m.modifiers.is_empty())
+                    {
+                        let up = m.kind == Kind::ScrollUp;
+                        let tabs = app.mode == InputMode::Normal && app.tab_pick.is_none();
+                        if tabs && !notch.rest_of_wheel(up, true, Instant::now()) {
+                            let code = if up { KeyCode::Up } else { KeyCode::Down };
+                            handle_key(
+                                &mut app,
+                                crossterm::event::KeyEvent::new(code, KeyModifiers::NONE),
+                            );
+                        }
+                    }
                     if let crossterm::event::MouseEventKind::Down(
                         crossterm::event::MouseButton::Left,
                     ) = m.kind
