@@ -1050,7 +1050,6 @@ settings.d_community_mutes=ascunde oamenii pe care mulți i-au amuțit în canal
 settings.n_community_mutes=câți oameni trebuie să fi amuțit pe cineva ca să fie ascuns
 settings.d_hide_cmds=ascunde rândurile care încep cu !
 settings.d_hide_dupes=ascunde mesajele repetate
-settings.d_inline_dms=un dm sau o șoaptă apare și ca rând în chatul de pe ecran
 settings.d_inline_op=o postare nouă de la cineva pe care îl urmărești apare și ca rând în fiecare filă de chat
 settings.d_inline_mop=răspunsul autorului în propriul fir (cineva pe care îl urmărești) apare și ca rând în fiecare filă de chat
 settings.d_inline_re=un răspuns de la cineva pe care îl urmărești apare și ca rând în fiecare filă de chat

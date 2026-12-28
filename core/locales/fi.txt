@@ -1050,7 +1050,6 @@ settings.d_community_mutes=piilota ne, jotka moni on mykistänyt kanavalla (kysy
 settings.n_community_mutes=montako ihmistä on mykistänyt jonkun, ennen kuin hänet piilotetaan
 settings.d_hide_cmds=piilota !-alkuiset rivit
 settings.d_hide_dupes=piilota toistuvat viestit
-settings.d_inline_dms=yksityisviesti tai kuiskaus näkyy myös rivinä ruudulla olevassa chatissa
 settings.d_inline_op=uusi julkaisu seuraamaltasi näkyy myös rivinä jokaisessa chat-välilehdessä
 settings.d_inline_mop=aloittajan oma vastaus omassa ketjussaan (seuraamasi henkilö) näkyy myös rivinä jokaisessa chat-välilehdessä
 settings.d_inline_re=vastaus seuraamaltasi näkyy myös rivinä jokaisessa chat-välilehdessä

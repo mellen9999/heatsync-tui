@@ -319,7 +319,6 @@ pub(super) const ROWS: &[Row] = &[
     row("inline_op", 3, Kind::Bool, "settings.d_inline_op", None),
     row("inline_mop", 3, Kind::Bool, "settings.d_inline_mop", None),
     row("inline_re", 3, Kind::Bool, "settings.d_inline_re", None),
-    row("inline_dm", 3, Kind::Bool, "settings.d_inline_dms", None),
     row(
         "event_online",
         4,

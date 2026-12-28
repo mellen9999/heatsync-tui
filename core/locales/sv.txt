@@ -1050,7 +1050,6 @@ settings.d_community_mutes=dölj folk som många tystat i kanalen (frågar heats
 settings.n_community_mutes=hur många som måste ha tystat någon för att den ska döljas
 settings.d_hide_cmds=dölj rader som börjar med !
 settings.d_hide_dupes=dölj upprepade meddelanden
-settings.d_inline_dms=ett dm eller en viskning visas också som en rad i chatten på skärmen
 settings.d_inline_op=ett nytt inlägg från någon du följer visas också som en rad i varje chattflik
 settings.d_inline_mop=trådstartarens eget svar i sin tråd (någon du följer) visas också som en rad i varje chattflik
 settings.d_inline_re=ett svar från någon du följer visas också som en rad i varje chattflik

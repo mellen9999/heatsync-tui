@@ -1050,7 +1050,6 @@ settings.d_community_mutes=そのチャンネルで多くの人がミュート�
 settings.n_community_mutes=何人がミュートしたら隠すか
 settings.d_hide_cmds=! で始まる行を隠す
 settings.d_hide_dupes=繰り返しのメッセージを隠す
-settings.d_inline_dms=dmやささやきを画面のチャットにも1行で出す
 settings.d_inline_op=フォロー中の人の新しい投稿を、すべてのチャットタブにも1行で出す
 settings.d_inline_mop=スレッド主が自分のスレッドにした返信(フォロー中の人)を、すべてのチャットタブにも1行で出す
 settings.d_inline_re=フォロー中の人の返信を、すべてのチャットタブにも1行で出す

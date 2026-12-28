@@ -1050,7 +1050,6 @@ settings.d_community_mutes=esconde quem muitos silenciaram no canal (pergunta ao
 settings.n_community_mutes=quantas pessoas têm de ter silenciado alguém para o esconder
 settings.d_hide_cmds=ocultar linhas que começam por !
 settings.d_hide_dupes=ocultar mensagens repetidas
-settings.d_inline_dms=uma dm ou sussurro também aparece como linha no chat no ecrã
 settings.d_inline_op=uma publicação nova de alguém que segues também aparece como linha em cada separador de chat
 settings.d_inline_mop=a resposta do autor no próprio tópico (alguém que segues) também aparece como linha em cada separador de chat
 settings.d_inline_re=uma resposta de alguém que segues também aparece como linha em cada separador de chat

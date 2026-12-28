@@ -1050,7 +1050,6 @@ settings.d_community_mutes=skjul folk, mange andre har gjort tavse i kanalen (sp
 settings.n_community_mutes=hvor mange der skal have gjort nogen tavs, før fællesskabet skjuler dem
 settings.d_hide_cmds=skjul linjer der starter med !
 settings.d_hide_dupes=skjul gentagne beskeder
-settings.d_inline_dms=en dm eller hvisken vises også som en linje i chatten på skærmen
 settings.d_inline_op=et nyt opslag fra en, du følger, vises også som en række i hver chatfane
 settings.d_inline_mop=forfatterens eget svar i sin tråd (en, du følger) vises også som en række i hver chatfane
 settings.d_inline_re=et svar fra en, du følger, vises også som en række i hver chatfane

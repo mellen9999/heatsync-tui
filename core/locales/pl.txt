@@ -1050,7 +1050,6 @@ settings.d_community_mutes=ukryj osoby wyciszone przez wielu na kanale (pyta hea
 settings.n_community_mutes=ile osób musi kogoś wyciszyć, by został ukryty
 settings.d_hide_cmds=ukryj linie zaczynające się od !
 settings.d_hide_dupes=ukryj powtórzone wiadomości
-settings.d_inline_dms=dm lub szept pojawia się też jako wiersz w czacie na ekranie
 settings.d_inline_op=nowy wpis kogoś, kogo obserwujesz, pojawia się też jako wiersz w każdej karcie czatu
 settings.d_inline_mop=odpowiedź autora w jego własnym wątku (ktoś, kogo obserwujesz) pojawia się też jako wiersz w każdej karcie czatu
 settings.d_inline_re=odpowiedź kogoś, kogo obserwujesz, pojawia się też jako wiersz w każdej karcie czatu

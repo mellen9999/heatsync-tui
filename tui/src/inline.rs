@@ -1,7 +1,7 @@
 //! inline rows: news that is not the room's lands as a row in the chat tabs too, so it is seen where you
 //! are looking. one door (`put`) for every kind, switched by the account's `inlineNotifs` map (the
 //! extension's, the site's retired one): `op` / `mop` / `re` for feed posts (the tags `[OP]` red, the
-//! thread starter's `[OP]` magenta, `[RE]` cyan) and `dm` for a whisper or dm.
+//! thread starter's `[OP]` magenta, `[RE]` cyan). a whisper or dm has no switch (`dm`): it is always a row.
 //!
 //! a row here is a copy that carries no room id (`id` is none), so no action meant for the room's own
 //! lines (delete, pin, copy link, a timeout) can reach the room with it. a feed post's copy names its post
@@ -13,15 +13,15 @@ use heatsync_core::tabsets::TabSets;
 use heatsync_core::{Message, TabKind, TagKind};
 
 /// the switches of the account's `inlineNotifs` map the terminal reads, by config key and option name.
-/// (`moment` is the spike row's `event_spike`: `events.rs`, not here.)
-pub(crate) const KEYS: [(&str, &str); 4] = [
+/// (`moment` is the spike row's `event_spike`: `events.rs`, not here. a dm or whisper has no switch: it is
+/// always a row, and an old `inline_dm` in a config or the account is ignored.)
+pub(crate) const KEYS: [(&str, &str); 3] = [
     ("inline_op", "op"),
     ("inline_mop", "mop"),
     ("inline_re", "re"),
-    ("inline_dm", "dm"),
 ];
 
-/// which kinds of inline row are on. the extension's defaults: posts on, dms off.
+/// which kinds of inline row are on. the extension's defaults: posts on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Inline {
     /// a new top-level post
@@ -30,8 +30,6 @@ pub(crate) struct Inline {
     pub(crate) mop: bool,
     /// a reply from anyone else
     pub(crate) re: bool,
-    /// a dm or whisper
-    pub(crate) dm: bool,
 }
 
 impl Default for Inline {
@@ -40,7 +38,6 @@ impl Default for Inline {
             op: true,
             mop: true,
             re: true,
-            dm: false,
         }
     }
 }
@@ -51,18 +48,16 @@ impl Inline {
             "inline_op" => self.op,
             "inline_mop" => self.mop,
             "inline_re" => self.re,
-            "inline_dm" => self.dm,
             _ => return None,
         })
     }
 
-    /// false = not one of the four keys.
+    /// false = not one of the three keys.
     pub(crate) fn set(&mut self, key: &str, on: bool) -> bool {
         match key {
             "inline_op" => self.op = on,
             "inline_mop" => self.mop = on,
             "inline_re" => self.re = on,
-            "inline_dm" => self.dm = on,
             _ => return false,
         }
         true

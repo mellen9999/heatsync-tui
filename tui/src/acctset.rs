@@ -96,8 +96,8 @@ pub(crate) fn account_value(key: &str, pick: Pick) -> Value {
 /// off (`hermesEvents`), read into the `event_<word>` keys of `heatsync_core::events::TABLE`.
 pub(crate) const EVENTS: &str = "hermesEvents";
 
-/// the account's map of inline rows (`inlineNotifs`): the terminal reads its `op`, `mop`, `re` and `dm`
-/// options into `inline_op`, `inline_mop`, `inline_re` and `inline_dm`, and its `moment` into `event_spike`.
+/// the account's map of inline rows (`inlineNotifs`): the terminal reads its `op`, `mop` and `re`
+/// options into `inline_op`, `inline_mop` and `inline_re`, and its `moment` into `event_spike`. its old `dm` is ignored.
 pub(crate) const INLINE: &str = "inlineNotifs";
 
 /// the account's name for the filter rules (the site's, the extension's and the desktop app's one list,
@@ -678,12 +678,14 @@ mod tests {
 
     #[test]
     fn the_accounts_inline_options_reach_the_app_and_moment_is_the_spike_row() {
-        let set = read(&json!({"settings": {"inlineNotifs": {"dm": true, "moment": false}}}));
-        assert_eq!(set, vec![("inline_dm", 1), ("event_spike", 0)]);
+        let set = read(
+            &json!({"settings": {"inlineNotifs": {"re": false, "dm": true, "moment": false}}}),
+        );
+        assert_eq!(set, vec![("inline_re", 0), ("event_spike", 0)]);
         assert!(read(&json!({"settings": {"inlineNotifs": {"moment": 1}}})).is_empty());
         assert!(read(&json!({"settings": {"inlineNotifs": {"dm": "yes"}}})).is_empty());
         assert!(reads_site_key("inlineNotifs"));
-        assert_eq!(synced_key("inline_dm"), Some("inline_dm"));
+        assert_eq!(synced_key("inline_dm"), None, "the dm switch is retired");
         assert_eq!(synced_key("inline_re"), Some("inline_re"));
         assert_eq!(
             synced_key("inline_dms"),
@@ -691,19 +693,18 @@ mod tests {
             "the old name is read by the file only"
         );
         let mut a = app();
-        assert!(!a.inline.dm, "off until the account says otherwise");
+        assert!(a.inline.re, "on until the account says otherwise");
         assert!(
             a.events.get(heatsync_core::events::Switch::Spike),
             "on until the account says otherwise"
         );
         apply(&mut a, set);
-        assert!(a.inline.dm);
+        assert!(!a.inline.re);
         assert!(
             !a.events.get(heatsync_core::events::Switch::Spike),
             "the account's moment moved the spike row"
         );
         assert_eq!(default_of("event_spike"), 1);
-        assert_eq!(default_of("inline_dm"), 0);
         assert_eq!(default_of("inline_op"), 1);
     }
 

@@ -1050,7 +1050,6 @@ settings.d_community_mutes=nascondi chi è stato silenziato da molti nel canale 
 settings.n_community_mutes=quante persone devono averlo silenziato perché venga nascosto
 settings.d_hide_cmds=nascondi le righe che iniziano con !
 settings.d_hide_dupes=nascondi i messaggi ripetuti
-settings.d_inline_dms=un dm o un sussurro appare anche come riga nella chat a schermo
 settings.d_inline_op=un nuovo post di qualcuno che segui appare anche come riga in ogni scheda della chat
 settings.d_inline_mop=la risposta dell’autore nel suo stesso thread (qualcuno che segui) appare anche come riga in ogni scheda della chat
 settings.d_inline_re=una risposta di qualcuno che segui appare anche come riga in ogni scheda della chat

@@ -137,8 +137,8 @@ pub(crate) struct App {
     pub(crate) collapse_timeouts: bool,
     /// a stream event lights its tab while the tab is not on screen (`tab_event_light`, persisted, on by default).
     pub(crate) event_light: bool,
-    /// which inline rows the chat tabs take: feed posts (`inline_op`, `inline_mop`, `inline_re`) and a dm or
-    /// whisper (`inline_dm`), the account's `inlineNotifs` map (persisted; posts on, dms off by default).
+    /// which inline rows the chat tabs take: feed posts (`inline_op`, `inline_mop`, `inline_re`), the account's
+    /// `inlineNotifs` map (persisted; on by default). a dm or whisper is always a row.
     pub(crate) inline: crate::inline::Inline,
     /// the first-message tag, the platform bar and the heat bar (`first_glow`, `platform_tags`, `heat_bars`).
     pub(crate) marks: crate::layout::Marks,

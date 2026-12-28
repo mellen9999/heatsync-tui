@@ -164,7 +164,7 @@ fn the_same_post_twice_is_one_row_in_each_tab() {
 }
 
 #[test]
-fn the_accounts_inline_map_moves_the_four_switches_and_the_old_dm_line_is_the_dm_switch() {
+fn the_accounts_inline_map_moves_the_three_switches_and_an_old_dm_key_is_ignored() {
     use crate::acctset;
     let mut a = app();
     assert_eq!(
@@ -172,10 +172,10 @@ fn the_accounts_inline_map_moves_the_four_switches_and_the_old_dm_line_is_the_dm
         crate::inline::Inline {
             op: true,
             mop: true,
-            re: true,
-            dm: false
+            re: true
         }
     );
+    // the account's old `dm` option is not read: only what is still a switch moves
     let set = acctset::read(&json!({"settings": {"inlineNotifs":
         {"op": false, "mop": false, "re": true, "dm": true, "moment": false}}}));
     assert_eq!(
@@ -184,35 +184,47 @@ fn the_accounts_inline_map_moves_the_four_switches_and_the_old_dm_line_is_the_dm
             ("inline_op", 0),
             ("inline_mop", 0),
             ("inline_re", 1),
-            ("inline_dm", 1),
             ("event_spike", 0)
         ]
     );
     acctset::apply(&mut a, set);
-    assert!(!a.inline.op && !a.inline.mop && a.inline.re && a.inline.dm);
+    assert!(!a.inline.op && !a.inline.mop && a.inline.re);
     assert!(!a.events.get(heatsync_core::events::Switch::Spike));
-    // an `inline_dms=on` line of an older config is the dm switch, pinned (this machine's word)
-    let old = crate::config::parse("inline_dms=on\nzebra=on\n");
-    assert!(old.inline.dm && old.inline.op);
-    assert!(old.pinned.iter().any(|p| p == "inline_dm"));
-    assert!(crate::config::render(&old).contains("inline_dm=on\n"));
-    assert!(!crate::config::render(&old).contains("inline_dms"));
-    // saving renames the old line where it stands, so it can never be read back over the new one
-    let mut c = old.clone();
-    c.inline.dm = false;
-    let saved = crate::config::edit_in_place("inline_dms=on\nzebra=on\n", &c);
-    assert!(!saved.contains("inline_dms"), "{saved}");
-    assert!(!crate::config::parse(&saved).inline.dm, "{saved}");
+    assert!(a.inline.get("inline_dm").is_none() && !a.inline.set("inline_dm", true));
+    assert_eq!(acctset::synced_key("inline_dm"), None);
     // the switches that are off, and only those, are written
     let mut c = crate::config::parse("");
     c.inline.op = false;
-    c.inline.dm = true;
     let text = crate::config::render(&c);
-    assert!(
-        text.contains("inline_op=off\n") && text.contains("inline_dm=on\n"),
-        "{text}"
-    );
+    assert!(text.contains("inline_op=off\n"), "{text}");
     assert!(!text.contains("inline_re") && !text.contains("inline_mop"));
+    assert!(!text.contains("inline_dm"), "{text}");
+}
+
+// an old config still holding the dm switch (either name) loads clean: nothing read from it, nothing else lost,
+// and a save leaves the line alone (an unknown key stays) without ever reading it back
+#[test]
+fn an_old_config_with_the_dm_key_loads_clean_and_saves_without_it_mattering() {
+    for old in [
+        "inline_dm=on\nzebra=on\n",
+        "inline_dms=off\nzebra=on\n",
+        "inline_dm=junk\nzebra=on\n",
+    ] {
+        let c = crate::config::parse(old);
+        assert!(c.zebra, "{old:?}: the rest of the file is read");
+        assert_eq!(c.inline, crate::inline::Inline::default(), "{old:?}");
+        assert!(
+            !c.pinned.iter().any(|p| p.starts_with("inline_dm")),
+            "{old:?}: nothing pinned from a retired key"
+        );
+        let saved = crate::config::edit_in_place(old, &c);
+        assert_eq!(saved, old, "an unchanged config is saved byte for byte");
+        let mut c2 = c.clone();
+        c2.inline.op = false;
+        let saved = crate::config::edit_in_place(old, &c2);
+        assert!(!crate::config::parse(&saved).inline.op, "{saved}");
+        assert!(crate::config::parse(&saved).zebra, "{saved}");
+    }
 }
 
 #[test]

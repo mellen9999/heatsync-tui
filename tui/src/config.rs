@@ -193,9 +193,9 @@ pub struct Config {
     /// a stream event (raid, went live, a sub…) lights its tab when the tab is not on screen
     /// (`tab_event_light=off`, the site's `streamEventTabHighlight`; on by default).
     pub tab_event_light: bool,
-    /// the inline rows in the chat tabs (`inline_op`, `inline_mop`, `inline_re`, `inline_dm`: the account's
-    /// `inlineNotifs` map; posts on and dms off by default, so only what differs is written). the old
-    /// `inline_dms=` is read as `inline_dm`.
+    /// the inline rows in the chat tabs (`inline_op`, `inline_mop`, `inline_re`: the account's `inlineNotifs`
+    /// map; on by default, so only what differs is written). a dm or whisper is always a row: an old
+    /// `inline_dm=` or `inline_dms=` line is not read and stays in the file as an unknown key.
     pub inline: crate::inline::Inline,
     /// a ping asks the terminal for a desktop notification (`mention_notify=on`; off by default).
     pub mention_notify: bool,
@@ -1048,12 +1048,6 @@ pub(crate) fn parse(text: &str) -> Config {
     };
     for line in text.lines() {
         if let Some((k, v)) = line.split_once('=') {
-            // the old name of `inline_dm` is the same switch
-            let k = if k.trim() == "inline_dms" {
-                "inline_dm"
-            } else {
-                k
-            };
             if let Some(key) = crate::acctset::synced_key(k.trim()) {
                 if crate::acctset::pick_of(key, v).is_some() && !cfg.pinned.iter().any(|p| p == key)
                 {
@@ -1168,7 +1162,6 @@ pub(crate) fn parse(text: &str) -> Config {
                 "inline_op" => cfg.inline.op = flag(v).unwrap_or(cfg.inline.op),
                 "inline_mop" => cfg.inline.mop = flag(v).unwrap_or(cfg.inline.mop),
                 "inline_re" => cfg.inline.re = flag(v).unwrap_or(cfg.inline.re),
-                "inline_dm" => cfg.inline.dm = flag(v).unwrap_or(cfg.inline.dm),
                 "mention_notify" => cfg.mention_notify = flag(v).unwrap_or(cfg.mention_notify),
                 "live_alert" => cfg.live_alert = flag(v).unwrap_or(cfg.live_alert),
                 "streamer" => cfg.streamer = flag(v).unwrap_or(cfg.streamer),
@@ -1352,15 +1345,6 @@ pub(crate) fn edit_in_place(old: &str, cfg: &Config) -> String {
     let eol = if old.contains("\r\n") { "\r\n" } else { "\n" };
     let mut lines: Vec<String> = old.split_inclusive('\n').map(String::from).collect();
     let key_of = |l: &str| l.split_once('=').map(|(k, _)| k.trim().to_string());
-    // the old `inline_dms=` line is the `inline_dm` of today: renamed where it stands, so a later edit of
-    // the one switch can never leave the old name behind to be read again
-    for l in lines.iter_mut() {
-        if key_of(l).as_deref() == Some("inline_dms") {
-            if let Some(at) = l.find("inline_dms") {
-                l.replace_range(at..at + "inline_dms".len(), "inline_dm");
-            }
-        }
-    }
     let value_of = |pairs: &[(String, String)], k: &str| {
         pairs
             .iter()

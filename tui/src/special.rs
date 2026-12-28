@@ -2184,7 +2184,6 @@ pub(crate) mod tests {
         let mut a = app();
         open(&mut a, TabKind::Whispers);
         a.focus = 1;
-        assert!(!a.inline.dm, "the old switch is off and changes nothing");
         event(&mut a, w("hi there"));
         let rows = in_chat(&a, "hi there");
         assert_eq!(rows.len(), 1, "one row in the chat on screen");

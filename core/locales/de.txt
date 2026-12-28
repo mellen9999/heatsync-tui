@@ -1050,7 +1050,6 @@ settings.d_community_mutes=leute ausblenden, die viele im kanal stummgeschaltet 
 settings.n_community_mutes=wie viele jemanden stummgeschaltet haben müssen, damit er ausgeblendet wird
 settings.d_hide_cmds=zeilen mit ! am anfang ausblenden
 settings.d_hide_dupes=wiederholte nachrichten ausblenden
-settings.d_inline_dms=eine dm oder ein flüstern erscheint auch als zeile im chat auf dem schirm
 settings.d_inline_op=ein neuer beitrag von jemandem, dem du folgst, erscheint auch als zeile in jedem chat-tab
 settings.d_inline_mop=die eigene antwort des themenstarters in seinem thread (jemand, dem du folgst) erscheint auch als zeile in jedem chat-tab
 settings.d_inline_re=eine antwort von jemandem, dem du folgst, erscheint auch als zeile in jedem chat-tab

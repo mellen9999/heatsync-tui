@@ -1050,7 +1050,6 @@ settings.d_community_mutes=itago ang mga minute ng marami sa channel (nagtatanon
 settings.n_community_mutes=ilang tao ang dapat nag-mute sa isang tao para maitago siya
 settings.d_hide_cmds=itago ang mga linyang nagsisimula sa !
 settings.d_hide_dupes=itago ang mga paulit-ulit na mensahe
-settings.d_inline_dms=lumalabas din ang dm o whisper bilang linya sa chat na nasa screen
 settings.d_inline_op=ang bagong post ng sinusundan mo ay lumalabas din bilang hilera sa bawat chat tab
 settings.d_inline_mop=ang sagot ng nagsimula ng thread sa sarili niyang thread (sinusundan mo) ay lumalabas din bilang hilera sa bawat chat tab
 settings.d_inline_re=ang sagot ng sinusundan mo ay lumalabas din bilang hilera sa bawat chat tab

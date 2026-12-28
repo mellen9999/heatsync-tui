@@ -1050,7 +1050,6 @@ settings.d_community_mutes=masque les personnes que beaucoup ont rendues muettes
 settings.n_community_mutes=combien de personnes doivent l'avoir rendu muet pour qu'il soit masqué
 settings.d_hide_cmds=masquer les lignes qui commencent par !
 settings.d_hide_dupes=masquer les messages répétés
-settings.d_inline_dms=un mp ou un chuchotement s’affiche aussi en ligne dans le chat à l’écran
 settings.d_inline_op=un nouveau post de quelqu’un que tu suis s’affiche aussi en ligne dans chaque onglet de chat
 settings.d_inline_mop=la réponse de l’auteur dans son propre fil (quelqu’un que tu suis) s’affiche aussi en ligne dans chaque onglet de chat
 settings.d_inline_re=une réponse de quelqu’un que tu suis s’affiche aussi en ligne dans chaque onglet de chat

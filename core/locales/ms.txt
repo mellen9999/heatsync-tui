@@ -1050,7 +1050,6 @@ settings.d_community_mutes=sembunyikan orang yang dibisukan ramai dalam saluran 
 settings.n_community_mutes=berapa ramai perlu membisukan seseorang untuk disembunyikan
 settings.d_hide_cmds=sembunyikan baris yang bermula dengan !
 settings.d_hide_dupes=sembunyikan mesej berulang
-settings.d_inline_dms=dm atau bisikan juga dipapar sebagai baris dalam sembang di skrin
 settings.d_inline_op=hantaran baharu daripada orang yang kamu ikuti turut muncul sebagai baris dalam setiap tab sembang
 settings.d_inline_mop=balasan pemula bebenang dalam bebenangnya sendiri (orang yang kamu ikuti) turut muncul sebagai baris dalam setiap tab sembang
 settings.d_inline_re=balasan daripada orang yang kamu ikuti turut muncul sebagai baris dalam setiap tab sembang
