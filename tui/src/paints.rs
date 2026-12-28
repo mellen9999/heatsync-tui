@@ -267,6 +267,11 @@ impl Paints {
         self.pending.push(id.to_string());
     }
 
+    /// what is held for a sender id: no waiting, no request.
+    pub(crate) fn cached(&self, id: &str) -> Option<&UserLook> {
+        self.known.get(id)
+    }
+
     /// what to draw a line's name with: the cached look for its sender id,
     /// else (only when chat sent no color) a live color matched by username.
     pub(crate) fn look_for(

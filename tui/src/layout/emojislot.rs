@@ -270,6 +270,7 @@ mod tests {
         zebra: false,
         under: crate::zebra::Under::Black,
         tagged: None,
+        tag_paint: None,
         emoji_small: false,
     };
 

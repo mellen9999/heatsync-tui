@@ -3,9 +3,8 @@
 //! how many colours the terminal takes, so it is worked out once and kept (the draw asks every frame).
 //! nothing here reads the network or the clock, and nothing runs on a keystroke.
 //!
-//! hook for a name inside a line's words (`layout::tagged_parts`, which draws one colour per name today):
-//! the `Tagger` would also hand back that chatter's paint, and the name's slices would be styled from
-//! `runs(paint, name, truecolor())` (honouring `paint_drawn()`, `paintoff` and the 7tv switch) instead of one colour.
+//! a name inside a line's words (`layout::tagged_parts`) is cut by the same `runs`, through `Look::tag_paint`:
+//! that chatter's paint when it is shown here (`paintoff::shown_paint`: not hidden, not 7tv's with 7tv off).
 
 use std::cell::RefCell;
 use std::collections::HashMap;

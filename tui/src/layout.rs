@@ -286,6 +286,9 @@ pub(crate) struct Look<'a> {
     pub(crate) badges: Option<crate::badgepics::BadgeView<'a>>,
     /// the colour a tagged name wears: this tab's chatter of that name, or None = plain.
     pub(crate) tagged: Option<Tagger<'a>>,
+    /// the paint a tagged name wears instead of its one colour: that chatter's paint when they have one
+    /// shown here (None = the name keeps its colour). asked with the same arguments as `tagged`.
+    pub(crate) tag_paint: Option<TagPaint<'a>>,
     /// a row's channel (platform, room) → its number among that platform's in the tab, when the tab holds
     /// two or more: the `[T2]` mark. None = no numbers (a lone channel of a platform wears none).
     pub(crate) leg: Option<LegNo<'a>>,
@@ -298,6 +301,12 @@ pub(crate) type LegNo<'a> = &'a dyn Fn(Platform, &str) -> Option<usize>;
 
 /// (platform of the line, the name, whether it had an `@`) → that chatter's name colour.
 pub(crate) type Tagger<'a> = &'a dyn Fn(Platform, &str, bool) -> Option<Color>;
+
+/// (platform of the line, the name, whether it had an `@`, the whole tagged text) → the runs of colour that
+/// chatter's paint cuts that text into, the way their own row's name is (see `paintruns`; the cut is cached,
+/// so this hands back a shared pointer, never a copy). None = no paint shown for them.
+pub(crate) type TagPaint<'a> =
+    &'a dyn Fn(Platform, &str, bool, &str) -> Option<std::rc::Rc<[crate::paintruns::Run]>>;
 
 /// the colour a chatter's name is drawn in, one rule for the row's name and every tag of them:
 /// the picked heatsync colour (not on twitch), else the line's own, else a steady colour made from
@@ -684,7 +693,7 @@ pub(crate) fn layout_text(
 struct TextLook<'a> {
     hue: Style,
     big: bool,
-    tags: Option<(Platform, Tagger<'a>)>,
+    tags: Option<(Platform, Tagger<'a>, Option<TagPaint<'a>>)>,
     /// a feed post's bold and underlined runs, in bytes of the text (see heatsync_core::markup).
     marks: &'a [Mark],
 }
@@ -795,7 +804,7 @@ fn layout_text_in(
                         }
                     }
                     match tags {
-                        Some((p, tag)) => tagged_word(b, w, text_hue, p, tag),
+                        Some((p, tag, paint)) => tagged_word(b, w, text_hue, p, tag, paint),
                         None => b.word(w, text_hue),
                     }
                 }
@@ -823,8 +832,15 @@ fn layout_text_in(
 
 /// a word of chat text: a name in it that this tab has heard wears that chatter's colour, the
 /// rest of the word and every other word stay as they were.
-fn tagged_word(b: &mut Rows, w: &str, hue: Style, p: Platform, tag: Tagger) {
-    let parts = tagged_parts(w, hue, p, tag, b.cut);
+fn tagged_word(
+    b: &mut Rows,
+    w: &str,
+    hue: Style,
+    p: Platform,
+    tag: Tagger,
+    paint: Option<TagPaint>,
+) {
+    let parts = tagged_parts(w, hue, p, tag, paint, b.cut);
     if parts.is_empty() {
         return b.word(w, hue);
     }
@@ -839,6 +855,7 @@ fn tagged_parts<'a>(
     hue: Style,
     p: Platform,
     tag: Tagger,
+    paint: Option<TagPaint>,
     cut: bool,
 ) -> Vec<(&'a str, Style)> {
     let mut at = 0;
@@ -855,7 +872,22 @@ fn tagged_parts<'a>(
         if f.full.start > at {
             parts.push((&text[at..f.full.start], hue));
         }
-        parts.push((&text[f.full.clone()], style));
+        // a chatter with a paint shown here wears it across the name, as their own row does; the cut is
+        // cached per name (`paintruns`), so this is a lookup, not work
+        let whole = &text[f.full.clone()];
+        let painted = paint
+            .filter(|_| paint_drawn())
+            .and_then(|pt| pt(p, &text[f.name.clone()], f.at, whole));
+        match painted {
+            Some(runs) => {
+                let mut from = 0;
+                for run in runs.iter() {
+                    parts.push((&whole[from..run.end], style.fg(run.fg)));
+                    from = run.end;
+                }
+            }
+            None => parts.push((whole, style)),
+        }
         at = f.full.end;
     }
     if !parts.is_empty() && at < text.len() {
@@ -1124,7 +1156,7 @@ fn layout_rows(
                 TextLook {
                     hue: palette::TEXT,
                     big: false,
-                    tags: look.tagged.map(|t| (m.platform, t)),
+                    tags: look.tagged.map(|t| (m.platform, t, look.tag_paint)),
                     marks: &[],
                 },
             );
@@ -1162,7 +1194,7 @@ fn layout_rows(
                 TextLook {
                     hue: palette::TEXT,
                     big: false,
-                    tags: look.tagged.map(|t| (m.platform, t)),
+                    tags: look.tagged.map(|t| (m.platform, t, look.tag_paint)),
                     marks: &[],
                 },
             );
@@ -1270,7 +1302,7 @@ fn layout_rows(
         TextLook {
             hue,
             big,
-            tags: look.tagged.map(|t| (m.platform, t)),
+            tags: look.tagged.map(|t| (m.platform, t, look.tag_paint)),
             marks,
         },
     );
@@ -1391,7 +1423,7 @@ fn layout_rows(
 fn reply_spans(ctx: String, p: Platform, look: &Look) -> Vec<Span<'static>> {
     let parts = look
         .tagged
-        .map(|t| tagged_parts(&ctx, palette::DIM_TAG, p, t, false))
+        .map(|t| tagged_parts(&ctx, palette::DIM_TAG, p, t, None, false))
         .unwrap_or_default();
     if parts.is_empty() {
         return vec![Span::styled(ctx, palette::DIM_TAG)];
@@ -2967,6 +2999,43 @@ mod wrap_tests {
         let _ = run(&painted);
         let with = run(&painted);
         let without = run(&plain);
+        // the same screen, each line also naming two chatters in its words: no tagging, tagged in one
+        // colour (what drew before paints reached the words), tagged and painted
+        let said: Vec<Message> = (0..60)
+            .map(|i| {
+                let mut m = msg("gg @chatter_name03 and chatter_name07 that was clean");
+                m.user = format!("chatter_name{i:02}");
+                m
+            })
+            .collect();
+        let color = |_: Platform, _: &str, _: bool| Some(Color::Red);
+        let paint_of = |_: Platform, n: &str, _: bool, whole: &str| {
+            Some(crate::paintruns::runs(
+                &paints[n.len() % 24],
+                whole,
+                truecolor(),
+            ))
+        };
+        let words = |tagged: bool, painted: bool| {
+            let frames = 1000;
+            let t = std::time::Instant::now();
+            for _ in 0..frames {
+                for (i, m) in said.iter().enumerate() {
+                    let look = Look {
+                        user: Some(&plain[i]),
+                        tagged: tagged.then_some(&color as Tagger),
+                        tag_paint: (tagged && painted).then_some(&paint_of as TagPaint),
+                        ..Look::default()
+                    };
+                    std::hint::black_box(layout_message(m, &set, EmoteMode::Text, 100, &look));
+                }
+            }
+            t.elapsed().as_secs_f64() * 1000.0 / f64::from(frames)
+        };
+        let _ = words(true, true);
+        let (w_plain, w_colour, w_paint) =
+            (words(false, false), words(true, false), words(true, true));
+        eprintln!("BENCH 60 lines naming two chatters: untagged {w_plain:.3} ms; tagged one colour {w_colour:.3} ms; tagged and painted {w_paint:.3} ms; paint cost {:.3} ms", w_paint - w_colour);
         eprintln!("BENCH 60 painted lines per frame: {with:.3} ms; the same lines plain: {without:.3} ms; paint cost {:.3} ms", with - without);
         pretend_colorterm(false);
     }
@@ -3245,6 +3314,7 @@ mod big_tests {
         zebra: false,
         under: crate::zebra::Under::Black,
         tagged: None,
+        tag_paint: None,
         emoji_small: false,
     };
 

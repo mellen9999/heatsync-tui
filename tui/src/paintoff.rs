@@ -36,6 +36,24 @@ pub(crate) fn unpainted<'a>(
     }
 }
 
+/// the paint a name inside a line's words wears: the paint of the chatter this tab heard by that name,
+/// unless it is hidden here or is 7tv's with 7tv paints off (the rule `unpainted` applies to their own row).
+/// borrowed from the cache; a name the tab has not heard, or a chatter with no paint (yet), has none.
+pub(crate) fn shown_paint<'a>(
+    app: &'a App,
+    ch: &heatsync_core::Channel,
+    p: heatsync_core::Platform,
+    name: &str,
+    at: bool,
+) -> Option<&'a heatsync_core::paint::Paint> {
+    let uid = ch.names.find(p, name, at)?.uid.as_deref()?;
+    let look = app.paints.cached(uid)?;
+    if is_hidden(app, Some(uid)) || (!app.show.seventv && look.stv) {
+        return None;
+    }
+    look.paint.as_ref()
+}
+
 /// is the paint of the chatter with this id hidden, here or on the account.
 pub(crate) fn is_hidden(app: &App, uid: Option<&str>) -> bool {
     uid.is_some_and(|u| app.hidden_paints.contains(u) || app.acct_paints.contains(u))

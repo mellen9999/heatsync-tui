@@ -342,3 +342,135 @@ fn a_name_in_your_own_line_is_bold_in_the_colour_of_a_chatter_seen_only_in_loade
         "their colour: {name:?}"
     );
 }
+
+// ---- a tagged name wears the paint its chatter has -------------------------------------------------
+
+fn gradient() -> heatsync_core::paint::Paint {
+    heatsync_core::paint::Paint::from_heatsync(&serde_json::json!({"base": {"type": "linear",
+        "angle": 90, "stops": [{"color": "#ff0000", "pos": 0}, {"color": "#0000ff", "pos": 100}]}}))
+    .unwrap()
+}
+
+/// the rows of a line saying `text`, with a paint for the one name `painted` and the tagger the pane builds.
+fn painted_rows(text: &str, painted: &str, paint: &heatsync_core::paint::Paint) -> Vec<RowPlan> {
+    let b = book();
+    let tag = tagger(&b);
+    let tagger: Tagger = &tag;
+    let pt = |_: Platform, n: &str, _: bool, whole: &str| {
+        (n == painted).then(|| crate::paintruns::runs(paint, whole, crate::layout::truecolor()))
+    };
+    let look = Look {
+        tagged: Some(tagger),
+        tag_paint: Some(&pt),
+        ..Look::default()
+    };
+    layout_message(
+        &line(Platform::Twitch, "zed", None, text),
+        &EmoteSet::new(),
+        crate::layout::EmoteMode::Text,
+        40,
+        &look,
+    )
+}
+
+/// each character of the first run of text `word` as drawn, with its colour and whether it is bold.
+fn word_inks(rows: &[RowPlan], word: &str) -> Vec<(Option<Color>, bool)> {
+    use ratatui::style::Modifier;
+    let flat: Vec<(char, Option<Color>, bool)> = rows
+        .iter()
+        .flat_map(|r| r.line.spans.iter())
+        .flat_map(|s| {
+            s.content
+                .chars()
+                .map(|c| (c, s.style.fg, s.style.add_modifier.contains(Modifier::BOLD)))
+        })
+        .collect();
+    let text: String = flat.iter().map(|c| c.0).collect();
+    let at = text.find(word).expect("the word is on screen");
+    let from = text[..at].chars().count();
+    flat[from..from + word.chars().count()]
+        .iter()
+        .map(|c| (c.1, c.2))
+        .collect()
+}
+
+#[test]
+fn a_tagged_name_with_a_paint_wears_it_across_the_name_in_bold() {
+    crate::layout::pretend_colorterm(true);
+    let paint = gradient();
+    let rows = painted_rows("hey Amy_T and blue", "Amy_T", &paint);
+    let amy = word_inks(&rows, "Amy_T");
+    assert!(amy.iter().all(|c| c.1), "bold: {amy:?}");
+    let reds: Vec<u8> = amy
+        .iter()
+        .map(|c| match c.0 {
+            Some(Color::Rgb(r, _, _)) => r,
+            other => panic!("not 24-bit: {other:?}"),
+        })
+        .collect();
+    assert!(
+        reds.windows(2).all(|w| w[0] > w[1]),
+        "red to blue: {reds:?}"
+    );
+    // another tagged name, with no paint, keeps its one colour; the words and the wrap do not move
+    let blue = word_inks(&rows, "blue");
+    assert!(blue.iter().all(|c| c.0 == blue[0].0));
+    let plain = rows_in(
+        &line(Platform::Twitch, "zed", None, "hey Amy_T and blue"),
+        &book(),
+        true,
+    );
+    assert_eq!(flat(&rows), flat(&plain));
+    crate::layout::pretend_colorterm(false);
+}
+
+#[test]
+fn a_painted_tag_is_indexed_on_256_colours_and_plain_on_the_console() {
+    let paint = gradient();
+    crate::layout::pretend_colorterm(false);
+    let amy = word_inks(&painted_rows("hey Amy_T", "Amy_T", &paint), "Amy_T");
+    assert!(
+        amy.iter().all(|c| matches!(c.0, Some(Color::Indexed(_)))),
+        "{amy:?}"
+    );
+    assert_ne!(amy[0].0, amy[4].0);
+    // the console has too few colours for a gradient: the name keeps the colour it had
+    let _tty = crate::tmuxenv::pretend_client("linux", "/dev/tty1");
+    let amy = word_inks(&painted_rows("hey Amy_T", "Amy_T", &paint), "Amy_T");
+    let want = word_inks(&rows("hey Amy_T", &book(), true), "Amy_T");
+    assert_eq!(amy, want);
+}
+
+#[test]
+fn the_pane_paints_a_tagged_name_unless_that_paint_is_hidden_or_7tvs_with_7tv_off() {
+    use crate::paints::UserLook;
+    crate::layout::pretend_colorterm(true);
+    let mut a = crate::special::tests::app();
+    a.focus = 0;
+    let mut said = line(Platform::Twitch, "ennortix", Some("#ff0000"), "sus");
+    said.uid = Some("77".into());
+    a.channels[0].record(said, 1);
+    a.paints.insert_for_test(
+        "77",
+        UserLook {
+            paint: Some(gradient()),
+            stv: true,
+            ..Default::default()
+        },
+    );
+    let own = crate::sendmark::stand_in(Platform::Twitch, "x_7", "mellen", "ennortix test", 2);
+    a.channels[0].record(own, 2);
+    let colours = |a: &crate::App| {
+        let c = cells_of(a, 40, 6, "ennortix test");
+        let mut v: Vec<Option<Color>> = c[..8].iter().map(|x| x.1).collect();
+        v.dedup();
+        v.len()
+    };
+    assert!(colours(&a) > 3, "painted");
+    a.show.seventv = false;
+    assert_eq!(colours(&a), 1, "7tv paints off");
+    a.show.seventv = true;
+    a.hidden_paints.insert("77".into());
+    assert_eq!(colours(&a), 1, "hidden here");
+    crate::layout::pretend_colorterm(false);
+}

@@ -550,6 +550,11 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
             look.as_deref(),
         ))
     };
+    // a tagged name whose chatter has a paint shown here wears it (hidden paints and the 7tv switch cut it, as on their own row)
+    let tag_paint = |p: Platform, name: &str, at: bool, whole: &str| {
+        crate::paintoff::shown_paint(app, ch, p, name, at)
+            .map(|pa| crate::paintruns::runs(pa, whole, crate::layout::truecolor()))
+    };
     let find = app.search.on.as_ref();
     let thread = crate::thread::ids(app);
     // the lines this view shows at all: not hidden, a match while searching, in the chain in a thread
@@ -646,6 +651,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
                         held: pics == Pics::Letters,
                     }),
                     tagged: Some(&tagged),
+                    tag_paint: Some(&tag_paint),
                     emoji_small: app.emoji_small,
                 },
             );
