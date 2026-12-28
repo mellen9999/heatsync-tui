@@ -90,13 +90,13 @@ pub(crate) fn is_row(m: &Message) -> bool {
         )
 }
 
-/// the row's words after the name, and the colour they wear: a go-live is `● went live — Doom` in red, a
-/// game switch `● switched to Doom` in red too (the same dot, the same hue), anything else the plain
-/// `◆ went offline`. the stream's title follows a go-live as chat text (layout.rs).
+/// the row's words after the name, and the colour they wear: a go-live is `● went live — Doom` and a game
+/// switch `● switched to Doom`, the dot and the words in green (red does not read on the olive fill), anything
+/// else the plain `◆ went offline`. the stream's title follows a go-live as chat text (layout.rs).
 pub(crate) fn parts(n: &Note) -> (String, Style) {
     let s = Style::new();
     match n.kind {
-        NoteKind::Live => (format!("● {}", n.what), s.fg(Color::Red)),
+        NoteKind::Live => (format!("● {}", n.what), s.fg(Color::Green)),
         NoteKind::Category => {
             // the server's own text is english; strip it, or the translated verb.
             let verb = tr("streamrow.switched_to");
@@ -107,7 +107,7 @@ pub(crate) fn parts(n: &Note) -> (String, Style) {
                 .unwrap_or("");
             (
                 format!("● {verb} {game}").trim_end().to_string(),
-                s.fg(Color::Red),
+                s.fg(Color::Green),
             )
         }
         _ => (format!("◆ {}", n.what), s.fg(Color::White)),
@@ -502,22 +502,22 @@ mod tests {
     }
 
     #[test]
-    fn a_go_live_and_a_switch_are_red_dots_and_an_offline_white() {
+    fn a_go_live_and_a_switch_are_green_words_and_an_offline_white() {
         for (raw, words, hue) in [
             (
                 r#"{"type":"stream:online","platform":"twitch","channel":"C","game":"Doom"}"#,
                 "● went live — Doom",
-                Color::Red,
+                Color::Green,
             ),
             (
                 r#"{"type":"stream:online","platform":"twitch","channel":"c"}"#,
                 "● went live",
-                Color::Red,
+                Color::Green,
             ),
             (
                 r#"{"type":"stream:update","platform":"twitch","channel":"c","game":"B","prevGame":"A"}"#,
                 "● switched to B",
-                Color::Red,
+                Color::Green,
             ),
             (
                 r#"{"type":"stream:offline","platform":"twitch","channel":"c"}"#,

@@ -254,10 +254,11 @@ pub fn note(k: NoteKind) -> (&'static str, Style) {
         K::Cheer => ("◆", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
         K::Raid => ("⚑", s.fg(Color::Magenta).add_modifier(Modifier::BOLD)),
         K::Redeem => ("◇", s.fg(Color::Cyan)),
-        K::Live => ("●", s.fg(Color::Red)),
+        // a went-live row's dot is green with its words (red does not read on the olive fill)
+        K::Live => ("●", s.fg(Color::Green)),
         // no mark: the stream-event fill says it (the desktop draws none either)
         K::Offline => ("", s.fg(Color::White)),
-        K::Category => ("●", s.fg(Color::Red)),
+        K::Category => ("●", s.fg(Color::Green)),
         K::Notice => ("»", s.fg(Color::Cyan)),
         K::Spike | K::Hype => ("▲", s.fg(Color::Yellow).add_modifier(Modifier::BOLD)),
         K::Mod => ("×", s.fg(Color::Red)),

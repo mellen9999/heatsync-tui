@@ -149,21 +149,21 @@ mod tests {
     }
 
     #[test]
-    fn a_went_live_row_and_a_switched_row_are_olive_with_the_same_red_words() {
+    fn a_went_live_row_and_a_switched_row_are_olive_with_the_same_green_dot_and_words() {
         for k in [NoteKind::Live, NoteKind::Category] {
             let named = note(k);
             assert!(streamrow::is_row(&named));
             assert_eq!(of(&named, false), Some(Fill::Olive), "{k:?}");
             let (words, style) = streamrow::parts(named.note.as_ref().unwrap());
             assert!(words.starts_with("● "), "{words}");
-            assert_eq!(style.fg, Some(Color::Red), "{k:?}");
-            // a row with no name still wears the fill and the red dot
+            assert_eq!(style.fg, Some(Color::Green), "{k:?}");
+            // a row with no name still wears the fill and the green dot
             let mut nameless = note(k);
             nameless.user = String::new();
             assert_eq!(of(&nameless, false), Some(Fill::Olive), "{k:?} nameless");
             assert_eq!(
                 palette::note(k),
-                ("●", Style::new().fg(Color::Red)),
+                ("●", Style::new().fg(Color::Green)),
                 "{k:?}"
             );
         }
