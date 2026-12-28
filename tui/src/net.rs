@@ -524,6 +524,8 @@ fn send_lost(tx: &Sender<ChatEvent>, platform: Platform, channel: &str) -> Sessi
 fn refuse_stale(out: &Receiver<Outbound>, carry: &mut Carry, tx: &Sender<ChatEvent>) -> bool {
     while let Ok(o) = out.try_recv() {
         match o {
+            // no twitch line is ever queued here: it goes over twitch's own socket (`twitch_tx`), which tells its own loss
+            // (input/send.rs builds an `Outbound::Chat` for kick and youtube only)
             Outbound::Chat {
                 platform: Platform::Twitch,
                 ..
