@@ -546,6 +546,18 @@ mod tests {
         );
     }
 
+    /// an overlay served as the biggest file (a 4x of a 96x32 emote is 384x128) is scaled to the base's height
+    /// like any other: the stack is 96 wide, not 384.
+    #[test]
+    fn an_overlay_from_a_big_file_is_drawn_at_the_bases_height() {
+        let base = RgbaImage::from_pixel(32, 32, Rgba([255, 0, 0, 255]));
+        let over = RgbaImage::from_pixel(384, 128, Rgba([0, 0, 255, 255]));
+        let layers = heatsync_core::emote::split_key("u/dogo\nu/lift0");
+        let frames = composite_fetched(layers.into_iter().zip([png(&base), png(&over)]).collect())
+            .expect("a stack composites");
+        assert_eq!(frames[0].0.dimensions(), (96, 32));
+    }
+
     /// and the other way round: a narrow overlay is centred on a wide base, at its own proportions.
     #[test]
     fn a_narrow_overlay_is_centred_on_a_wide_base() {
