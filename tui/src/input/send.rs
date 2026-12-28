@@ -575,6 +575,21 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
     // a saved emote under a private alias of yours goes out as its picture's own name (law v9)
     let text = shipped(app, &typed).sent;
     let answered_name = app.reply.as_ref().map(|(_, user)| user.clone());
+    // what the line answers, for the context line its row wears from the first frame: who, and what they said
+    let context = app.reply.as_ref().map(|(id, user)| {
+        let said = app
+            .channels
+            .get(app.focus)
+            .and_then(|ch| {
+                ch.messages
+                    .iter()
+                    .rev()
+                    .find(|m| m.id.as_deref() == Some(id.as_str()))
+            })
+            .map(|m| m.text.clone())
+            .unwrap_or_default();
+        (user.clone(), said)
+    });
     let mut solo_typed = typed.clone();
     for (i, (platform, name)) in legs.iter().enumerate() {
         let leg_reply = reply.clone().filter(|_| threads(i, *platform, name));
@@ -590,6 +605,8 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
         solo_typed.clone_from(&leg_typed);
         // the pictures count once, however many feeds the line went to
         let used = if went == 0 { used.clone() } else { Vec::new() };
+        // youtube cannot thread: its echo carries no context line, so its row wears none
+        let threaded = leg_reply.is_some() && *platform != Platform::Youtube;
         if send_leg(
             app,
             *platform,
@@ -600,6 +617,17 @@ fn send_line(app: &mut App, reply: Option<String>) -> Flow {
             used,
         ) {
             went += 1;
+            // a leg that threads the answer shows what it answers, as its echo will
+            if let (true, Some((who, said))) = (threaded, &context) {
+                if let Some(m) = app
+                    .channels
+                    .get_mut(app.focus)
+                    .and_then(|ch| ch.messages.back_mut())
+                {
+                    m.reply_to = Some(who.clone());
+                    m.extra.reply_text.clone_from(said);
+                }
+            }
         }
     }
     if went > 1 {

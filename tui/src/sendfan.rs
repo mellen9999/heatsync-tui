@@ -102,6 +102,7 @@ pub(crate) fn land(row: &mut Message, k: usize, mut msg: Message) {
         let sent = row.extra.ts;
         heatsync_core::sendfold::took(row.extra.sent.take(), &mut msg);
         crate::sendmark::keep_picks(row, &mut msg);
+        crate::sendmark::keep_context(row, &mut msg);
         *row = msg;
         row.extra.send_legs = legs;
         row.extra.ts = sent;

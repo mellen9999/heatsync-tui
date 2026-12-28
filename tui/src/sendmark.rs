@@ -164,12 +164,25 @@ pub(crate) fn settle(ch: &mut Channel, msg: Message) -> Option<Message> {
             let mut msg = msg;
             heatsync_core::sendfold::took(ch.messages[i].extra.sent.take(), &mut msg);
             keep_picks(&ch.messages[i], &mut msg);
+            keep_context(&ch.messages[i], &mut msg);
             ch.messages[i] = msg;
         }
         Some(k) => fan::land(&mut ch.messages[i], k, msg),
     }
     ch.messages[i].extra.stripe = stripe;
     None
+}
+
+/// the line a reply of yours answers stays on its row when the echo takes the stand-in's place: the stand-in drew
+/// it, and an echo that does not carry what was said (twitch names who, not always what) would take a line from the
+/// row as it lands.
+pub(crate) fn keep_context(stand_in: &Message, echo: &mut Message) {
+    if echo.reply_to.is_none() {
+        echo.reply_to.clone_from(&stand_in.reply_to);
+    }
+    if echo.reply_to.is_some() && echo.extra.reply_text.is_empty() {
+        echo.extra.reply_text.clone_from(&stand_in.extra.reply_text);
+    }
 }
 
 /// the emotes picked in a line you sent stay on it when its echo takes the stand-in's place: the

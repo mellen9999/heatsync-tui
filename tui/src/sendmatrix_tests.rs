@@ -281,6 +281,57 @@ fn a_reply_carries_the_parents_id_and_the_row_you_answered_stays() {
     }
 }
 
+/// the row of a reply you just sent already shows who it answers and what they said, and the echo that
+/// replaces it keeps that line: the row neither gains nor loses a line when it lands.
+#[test]
+fn a_reply_row_shows_what_it_answers_from_the_moment_it_is_drawn_and_the_echo_keeps_it() {
+    for p in [Platform::Twitch, Platform::Kick] {
+        for login in [Login::Account, Login::Device] {
+            let mut r = rig(p, login);
+            parent(&mut r, p);
+            r.say("same");
+            let _ = r.wire(login);
+            let cell = format!("{p:?} / {login:?}");
+            let rows = r.own_rows();
+            assert_eq!(rows.len(), 1, "{cell}");
+            assert_eq!(rows[0].reply_to.as_deref(), Some("Bob"), "{cell}");
+            assert_eq!(rows[0].extra.reply_text, "yo", "{cell}: what Bob said");
+            let before = r.a.channels[r.a.focus].messages.len();
+            // the echo: twitch names who it answers and not always what they said
+            let chan = r.a.channels[r.a.focus].name.clone();
+            let raw = format!(
+                r#"{{"type":"kick-chat-message","data":{{"channel":"{chan}","id":"e-1","username":"{}","content":"@Bob same"}}}}"#,
+                me_on(p)
+            );
+            let heatsync_core::proto::Event::Chat(mut l) = heatsync_core::proto::parse(&raw) else {
+                panic!("not a chat line")
+            };
+            l.platform = p;
+            l.reply_to = Some("Bob".into());
+            crate::feed::deliver(&mut r.a, l, 2);
+            let ch = &r.a.channels[r.a.focus];
+            assert_eq!(
+                ch.messages.len(),
+                before,
+                "{cell}: the echo took the row's place"
+            );
+            let row = ch.messages.iter().find(|m| m.extra.mine).expect("your row");
+            assert_eq!(row.id.as_deref(), Some("e-1"), "{cell}: it is the echo now");
+            assert_eq!(row.reply_to.as_deref(), Some("Bob"), "{cell}");
+            assert_eq!(
+                row.extra.reply_text, "yo",
+                "{cell}: the line it answers stays"
+            );
+        }
+    }
+    // youtube cannot thread: its row answers by name in the words, and has no context line to lose
+    let mut r = rig(Platform::Youtube, Login::Account);
+    parent(&mut r, Platform::Youtube);
+    r.say("same");
+    let _ = r.wire(Login::Account);
+    assert_eq!(r.own_rows()[0].reply_to, None);
+}
+
 #[test]
 fn me_is_an_action_only_where_the_door_can_carry_one() {
     for p in PLATFORMS {
