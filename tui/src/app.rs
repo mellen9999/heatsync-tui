@@ -212,7 +212,7 @@ pub(crate) struct App {
     pub(crate) zebra: bool,
     /// the number after a tab's name (`tab_counter=`, persisted, off by default).
     pub(crate) tab_counter: crate::tablabel::Counter,
-    /// what leads the `:` list (`colon_list=emoji|emoji_only`, emotes first by default; the account's `colonListOrder`).
+    /// what leads the `:` list (`colon_list=emotes|emoji_only`, emoji first by default; the account's `colonListOrder`).
     pub(crate) colon_order: heatsync_core::complete::ColonOrder,
     /// a line's emoji on the console stay one row tall (`emoji_size=1x`, persisted; the emotes' height by default).
     pub(crate) emoji_small: bool,

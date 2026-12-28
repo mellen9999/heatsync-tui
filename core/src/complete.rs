@@ -45,19 +45,17 @@ pub enum Ask {
     /// a bare word under Tab
     #[default]
     Word,
-    /// Tab on a `:word`
-    ColonTab,
-    /// the `:` list that follows the box, in the order the account keeps (`colonListOrder`)
+    /// the `:` list that follows the box, and Tab on a `:word`, in the order the account keeps (`colonListOrder`)
     ColonList(ColonOrder),
 }
 
 /// what leads the `:` list: the account's `colonListOrder` (`emotes`, `emoji`, `emojiOnly`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ColonOrder {
-    /// the law's own order: emotes lead, an emoji comes after
-    #[default]
+    /// the law's own order: emotes lead, an emoji comes after (tab keeps this one)
     Emotes,
-    /// every emoji leads, then the emotes
+    /// every emoji leads, then the emotes (the default)
+    #[default]
     Emoji,
     /// the emoji alone
     EmojiOnly,
@@ -130,6 +128,7 @@ impl Completion {
     pub fn build<'a>(
         text: &str,
         cursor: usize,
+        order: ColonOrder,
         emotes: impl FnOnce(&str, Ask) -> Ranked,
         users: impl Iterator<Item = &'a str>,
     ) -> Option<Completion> {
@@ -162,7 +161,9 @@ impl Completion {
         };
         // a `:word` is asked as the `:` list asks, colon left out: the pick replaces both
         let (name, ask) = match prefix.strip_prefix(':') {
-            Some(n) if n.chars().all(|c| c.is_alphanumeric() || c == '_') => (n, Ask::ColonTab),
+            Some(n) if n.chars().all(|c| c.is_alphanumeric() || c == '_') => {
+                (n, Ask::ColonList(order))
+            }
             _ => (prefix, Ask::Word),
         };
         let ranked = if !at && name.chars().count() >= MIN_EMOTE {
@@ -373,7 +374,13 @@ mod tests {
     }
 
     fn run(set: &EmoteSet, users: &[&str], text: &str, cursor: usize) -> Option<Completion> {
-        Completion::build(text, cursor, |t, _| set.offer(t), users.iter().copied())
+        Completion::build(
+            text,
+            cursor,
+            Default::default(),
+            |t, _| set.offer(t),
+            users.iter().copied(),
+        )
     }
 
     fn build(text: &str, cursor: usize) -> Option<Completion> {
@@ -394,6 +401,7 @@ mod tests {
         let mut c = Completion::build(
             "hi :skull",
             9,
+            ColonOrder::Emotes,
             |t, ask| set.offer_ask(t, None, &[], None, ask, None),
             std::iter::empty(),
         )
@@ -401,17 +409,18 @@ mod tests {
         let (lo, hi, s) = c.advance(1);
         assert_eq!(
             (lo, hi, s),
-            (3, 9, "skullWave"),
-            "the colon goes with the word"
+            (3, 9, "\u{1F480}"),
+            "the exact emoji leads, as in the `:` list, and the colon goes with the word"
         );
         let (lo, hi, s) = c.advance(1);
-        assert_eq!((lo, hi, s), (3, 12, "\u{1F480}"));
+        assert_eq!((lo, hi, s), (3, 4, "skullWave"));
         assert_eq!(c.code_of("\u{1F480}"), Some("skull"));
         assert_eq!(c.code_of("skullWave"), None);
         // a bare word names no emoji
         let bare = Completion::build(
             "skull",
             5,
+            ColonOrder::Emotes,
             |t, ask| set.offer_ask(t, None, &[], None, ask, None),
             std::iter::empty(),
         )

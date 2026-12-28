@@ -415,6 +415,7 @@ pub(crate) fn local_walk(app: &App) -> Option<Completion> {
     Completion::build(
         &text,
         app.line.cursor(),
+        app.colon_order,
         |typed, ask| {
             app.line_set().offer_pinned(
                 typed,

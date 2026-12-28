@@ -69,6 +69,11 @@ fn every_key_of_the_map_is_one_the_account_carries_in_the_shape_the_terminal_rea
                     .collect();
                 let mine: Vec<&str> = w.iter().map(|x| account_word(x)).collect();
                 assert_eq!(mine, theirs, "{at}: the words");
+                // emoji first moved here before the site's catalog: see
+                // `the_colon_list_exception_ends_when_the_sites_catalog_moves`
+                if *key == "colon_list" && e["default"] == "emotes" {
+                    continue;
+                }
                 assert_eq!(
                     e["default"],
                     account_word(w[usize::from(default_of(key))]),
@@ -308,5 +313,36 @@ fn the_inline_rows_are_the_accounts_own_map_with_its_defaults() {
         e["default"]["moment"],
         heatsync_core::events::Switch::Spike.default_on(),
         "moment: what a new login starts as"
+    );
+}
+
+/// the one-key exception above is for a site that has not moved yet. red as soon as the vendored
+/// catalog, or the site's main beside this checkout, says emoji: then delete the exception and this.
+#[test]
+fn the_colon_list_exception_ends_when_the_sites_catalog_moves() {
+    let default = |text: &str| {
+        serde_json::from_str::<Value>(text).unwrap()["synced"]["colonListOrder"]["default"].clone()
+    };
+    assert_eq!(
+        default(FILE),
+        "emotes",
+        "delete the colon_list exception and this test"
+    );
+    let Some(home) = std::env::var_os("HOME") else {
+        return;
+    };
+    let site = std::process::Command::new("git")
+        .arg("-C")
+        .arg(std::path::Path::new(&home).join("projects/heatsync"))
+        .args(["show", "origin/main:shared/settings-sync.vectors.json"])
+        .env_remove("GIT_DIR")
+        .output();
+    let Some(out) = site.ok().filter(|o| o.status.success()) else {
+        return;
+    };
+    assert_eq!(
+        default(&String::from_utf8_lossy(&out.stdout)),
+        "emotes",
+        "the site moved: run scripts/sync-emote-vectors.sh, delete the colon_list exception and this test"
     );
 }

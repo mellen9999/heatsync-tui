@@ -423,7 +423,11 @@ pub(crate) fn begin(app: &mut App) -> Option<Ask> {
     let (start, word) = word_at(&app.line.text(), app.line.cursor())?;
     let len = word.chars().count();
     let typed = word.strip_prefix(':').unwrap_or(&word).to_string();
-    let q = catalog::query(searched(&word)).filter(|_| !word.starts_with('@') && may_ask(app));
+    // "emoji only" holds after a colon under tab too: no emote joins from the search
+    let no_emotes =
+        word.starts_with(':') && app.colon_order == heatsync_core::complete::ColonOrder::EmojiOnly;
+    let q = catalog::query(searched(&word))
+        .filter(|_| !no_emotes && !word.starts_with('@') && may_ask(app));
     let kept = q.as_deref().and_then(|q| app.found.kept(q));
     let pending = match (&q, &kept) {
         (Some(q), None) => {

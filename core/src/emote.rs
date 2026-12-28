@@ -2700,16 +2700,23 @@ mod tests {
         // a bare word names no emoji
         let word = set.offer_ask("skull", None, &[], None, Ask::Word, None);
         assert_eq!(all(word), ["skullWave"]);
-        // tab after a colon: the room's, then the emoji that hold the word
-        let tab = set.offer_ask("skull", None, &[], None, Ask::ColonTab, None);
-        assert_eq!(all(tab), ["skullWave", "\u{1F480}", "\u{2620}\u{FE0F}"]);
+        // after a colon under emotes first: the exact emoji, the room's, the rest of the emoji
+        let tab = set.offer_ask(
+            "skull",
+            None,
+            &[],
+            None,
+            Ask::ColonList(ColonOrder::Emotes),
+            None,
+        );
+        assert_eq!(all(tab), ["\u{1F480}", "skullWave", "\u{2620}\u{FE0F}"]);
         // the `:` list: the emoji named exactly what was typed stands first
         let list = set.offer_ask(
             "skull",
             None,
             &[],
             None,
-            Ask::ColonList(Default::default()),
+            Ask::ColonList(ColonOrder::Emotes),
             None,
         );
         assert_eq!(list.first, ["\u{1F480}", "skullWave"]);
@@ -2721,7 +2728,7 @@ mod tests {
         let set = EmoteSet::from_list([e("skullWave"), e("kulaa")]);
         let all = |r: Ranked| [r.first, r.rest].concat();
         let list = |o| all(set.offer_ask("skull", None, &[], None, Ask::ColonList(o), None));
-        // emotes first (the default): the exact emoji lifts, the other waits behind the room's emote
+        // emotes first: the exact emoji lifts, the other waits behind the room's emote
         assert_eq!(
             list(ColonOrder::Emotes),
             ["\u{1F480}", "skullWave", "\u{2620}\u{FE0F}"]
@@ -2736,9 +2743,6 @@ mod tests {
             list(ColonOrder::EmojiOnly),
             ["\u{1F480}", "\u{2620}\u{FE0F}"]
         );
-        // Tab never takes the order
-        let tab = set.offer_ask("skull", None, &[], None, Ask::ColonTab, None);
-        assert_eq!(all(tab), ["skullWave", "\u{1F480}", "\u{2620}\u{FE0F}"]);
     }
 
     #[test]

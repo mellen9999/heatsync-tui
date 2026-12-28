@@ -49,7 +49,7 @@ impl Pick {
         focus: usize,
         emotes: impl FnOnce(&str, Ask) -> Ranked,
     ) -> Option<Pick> {
-        let comp = Completion::build(text, cursor, emotes, std::iter::empty())?;
+        let comp = Completion::build(text, cursor, Default::default(), emotes, std::iter::empty())?;
         Some(Pick {
             src: Src::Emotes(comp),
             sel: 0,

@@ -174,7 +174,9 @@ pub(crate) fn default_of(key: &str) -> Pick {
     }
     Pick::from(matches!(
         key,
-        "personal_emotes"
+        // the second of its three words: emoji first
+        "colon_list"
+            | "personal_emotes"
             | "heatsync_emotes"
             | "suggest_heatsync_emotes"
             | "first_glow"

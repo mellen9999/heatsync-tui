@@ -228,7 +228,7 @@ press `?` (or f1, ctrl+/) in the app for every key and `/help` for every command
 
 while you write, tab completes an emote or a name. it also looks the word up in every emote heatsync knows (7tv, bttv, ffz), so an emote this room does not have still tabs: type 4shr, press tab, get 4Shrug.
 
-type a colon and a name, like :skull, and the emoji of that name join the list after the emotes (an exact name puts it first), and tab or enter puts the emoji in the box. the names are the site's, kept in the app: nothing is asked over the network.
+type a colon and a name, like :skull, and the emoji of that name lead the list, the emotes after them (the settings screen can put the emotes back on top), and tab or enter takes the highlighted row. the names are the site's, kept in the app: nothing is asked over the network.
 
 /emotes opens the list of what you can use here, no login needed: what you pinned, the last 24 you sent, yours, this room's, then the globals of each provider. j and k move, enter puts the emote in the box, f pins or unpins it, / filters.
 

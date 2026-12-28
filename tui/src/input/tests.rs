@@ -1513,6 +1513,7 @@ mod send_tests {
     #[test]
     fn a_colon_word_lists_the_rooms_emotes_and_enter_fills_the_name_over_the_colon() {
         let (mut a, _saved, _rx) = pog_app(0);
+        a.colon_order = heatsync_core::complete::ColonOrder::Emotes;
         keys(&mut a, "hi :p");
         assert!(a.tab_pick.is_none(), "one letter is too few");
         keys(&mut a, "o");
@@ -1551,6 +1552,7 @@ mod send_tests {
     #[test]
     fn tab_picks_the_highlighted_row_of_the_open_colon_list_like_enter() {
         let (mut a, _saved, _rx) = pog_app(0);
+        a.colon_order = heatsync_core::complete::ColonOrder::Emotes;
         keys(&mut a, "gg :skull");
         assert!(a.tab_pick.as_ref().is_some_and(|p| p.is_colon()));
         press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
@@ -1563,6 +1565,36 @@ mod send_tests {
         let want = rows(&a)[1].trim().to_string();
         press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
         assert!(a.line.text().starts_with(&want), "{:?}", a.line.text());
+    }
+
+    #[test]
+    fn the_colon_list_leads_with_the_emoji_unless_told_otherwise() {
+        let (mut a, _saved, _rx) = pog_app(0);
+        a.emotes[0] = heatsync_core::emote::EmoteSet::from_list([em7("nightBot")]).into();
+        keys(&mut a, "gg :night");
+        let r = rows(&a);
+        assert!(r[0].contains("\u{1F303}"), "night with stars: {r:?}");
+        assert!(r[1].contains("\u{1F309}"), "bridge at night: {r:?}");
+        assert!(r[2].contains("nightBot"), "the emotes follow: {r:?}");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "gg \u{1F303} ", "tab takes the top row");
+        // ":3" is a word, never a search: no list opens and tab leaves it
+        typed(&mut a, "");
+        keys(&mut a, ":3");
+        assert!(a.tab_pick.is_none(), "no list for one character");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), ":3");
+        // the list shut: tab takes the same first row, and a bare word has no emoji
+        typed(&mut a, "");
+        keys(&mut a, ":night");
+        press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "\u{1F303} ");
+        typed(&mut a, "");
+        a.mode = InputMode::Insert;
+        keys(&mut a, "night");
+        press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
+        assert_eq!(a.line.text(), "nightBot ");
     }
 
     #[test]

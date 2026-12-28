@@ -139,7 +139,7 @@ pub struct Config {
     pub color: crate::colour::When,
     /// the number after a tab name (`tab_counter=unread|heat`; off by default, so only the others are written).
     pub tab_counter: crate::tablabel::Counter,
-    /// what leads the `:` list (`colon_list=emoji|emoji_only`; emotes first is the default, so only the others are written).
+    /// what leads the `:` list (`colon_list=emotes|emoji_only`; emoji first is the default, so only the others are written).
     pub colon_order: heatsync_core::complete::ColonOrder,
     /// a line's emoji on the linux console stay one row tall (`emoji_size=1x`; the emotes' height, `2x`, is the default, so only `1x` is written).
     pub emoji_small: bool,
@@ -1475,7 +1475,7 @@ pub(crate) fn render(cfg: &Config) -> String {
     if cfg.tab_counter != crate::tablabel::Counter::Off {
         out.push_str(&format!("tab_counter={}\n", cfg.tab_counter.as_str()));
     }
-    if cfg.colon_order != heatsync_core::complete::ColonOrder::Emotes {
+    if cfg.colon_order != Default::default() {
         out.push_str(&format!("colon_list={}\n", cfg.colon_order.word()));
     }
     if cfg.emoji_small {
@@ -1914,13 +1914,17 @@ mod tests {
         assert_eq!(parse("tab_counter=heat\n").tab_counter, Counter::Heat);
         assert_eq!(parse("tab_counter=loud\n").tab_counter, Counter::Off);
         use heatsync_core::complete::ColonOrder;
-        assert_eq!(parse("").colon_order, ColonOrder::Emotes);
+        assert_eq!(parse("").colon_order, ColonOrder::Emoji);
         assert_eq!(parse("colon_list=emoji\n").colon_order, ColonOrder::Emoji);
         assert_eq!(
             parse("colon_list=emoji_only\n").colon_order,
             ColonOrder::EmojiOnly
         );
-        assert_eq!(parse("colon_list=all\n").colon_order, ColonOrder::Emotes);
+        assert_eq!(parse("colon_list=all\n").colon_order, ColonOrder::Emoji);
+        // a chosen "emotes first" is written and kept
+        let chosen = parse("colon_list=emotes\n");
+        assert_eq!(chosen.colon_order, ColonOrder::Emotes);
+        assert!(render(&chosen).contains("colon_list=emotes\n"));
         // only the non-default is written, and it reads back
         assert!(!render(&parse("")).contains("colon_list"));
         let c = parse("colon_list=emoji_only\n");
