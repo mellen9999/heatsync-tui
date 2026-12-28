@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=η ταυτοποίηση twitch απέτυχε — τρέξε: heatsync-tui login twitch
 input.twitch_not_sent=δεν στάλθηκε — η ταυτοποίηση twitch απέτυχε
+input.twitch_not_sent_offline=δεν στάλθηκε — δεν υπάρχει σύνδεση
 input.kick_not_sent=δεν στάλθηκε — το kick δεν το δέχτηκε
 input.kick_maybe_sent=το kick δεν απάντησε — η γραμμή μπορεί να πέρασε
 input.kick_links_off=οι σύνδεσμοι είναι απενεργοποιημένοι σε αυτή τη συνομιλία

@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch hitelesítés sikertelen — futtasd: heatsync-tui login twitch
 input.twitch_not_sent=nem ment el — twitch hitelesítés sikertelen
+input.twitch_not_sent_offline=nem küldtük el — nincs kapcsolat
 input.kick_not_sent=nem ment el — a kick nem fogadta el
 input.kick_maybe_sent=a kick nem válaszolt — a sor lehet, hogy mégis átment
 input.kick_links_off=a linkek ki vannak kapcsolva ebben a chatben

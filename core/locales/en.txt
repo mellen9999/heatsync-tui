@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch auth failed — run: heatsync-tui login twitch
 input.twitch_not_sent=not sent — twitch auth failed
+input.twitch_not_sent_offline=not sent — no connection
 input.kick_not_sent=not sent — kick did not take it
 input.kick_maybe_sent=no answer from kick — the line may still have gone through
 input.kick_links_off=links are off in this chat

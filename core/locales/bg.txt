@@ -357,6 +357,7 @@ input.talk_verb_dm=лично
 input.talk_verb_whisper=шепот
 input.twitch_auth_failed=twitch входът не успя — пусни: heatsync-tui login twitch
 input.twitch_not_sent=не е изпратено — twitch входът не успя
+input.twitch_not_sent_offline=не е изпратено — няма връзка
 input.kick_not_sent=не е изпратено — kick не го прие
 input.kick_maybe_sent=kick не отговори — редът може все пак да е минал
 input.kick_links_off=връзките са изключени в този чат

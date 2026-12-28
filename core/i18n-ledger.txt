@@ -625,6 +625,7 @@ input.talk_verb_whisper	ee925bed	976a0c24
 input.timeout_limit	d16d8147	e4229d71
 input.twitch_auth_failed	16a6e54e	96eeb8a6
 input.twitch_not_sent	88d8b08a	4f8d349b
+input.twitch_not_sent_offline	14e79f2b	c8b2f426
 input.twitch_says	0924c86d	31131d72
 input.usage_ban	9f75eaa1	ab508488
 input.usage_delete	4a5d85b9	b4664711

@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch-auth epäonnistui — aja: heatsync-tui login twitch
 input.twitch_not_sent=ei lähetetty — twitch-auth epäonnistui
+input.twitch_not_sent_offline=ei lähetetty — ei yhteyttä
 input.kick_not_sent=ei lähetetty — kick ei ottanut sitä vastaan
 input.kick_maybe_sent=kick ei vastannut — rivi on voinut silti mennä perille
 input.kick_links_off=linkit ovat pois käytöstä tässä chatissa

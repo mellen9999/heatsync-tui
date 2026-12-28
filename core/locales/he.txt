@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=האימות ב-twitch נכשל — הרץ: heatsync-tui login twitch
 input.twitch_not_sent=לא נשלח — האימות ב-twitch נכשל
+input.twitch_not_sent_offline=לא נשלח — אין חיבור
 input.kick_not_sent=לא נשלח — kick לא קיבלה
 input.kick_maybe_sent=kick לא ענה — ייתכן שהשורה בכל זאת עברה
 input.kick_links_off=קישורים כבויים בצ'אט הזה

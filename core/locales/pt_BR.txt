@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=sussurro
 input.twitch_auth_failed=falha na autenticação da twitch — rode: heatsync-tui login twitch
 input.twitch_not_sent=não enviado — falha na autenticação da twitch
+input.twitch_not_sent_offline=não enviado — sem conexão
 input.kick_not_sent=não enviado — a kick não aceitou
 input.kick_maybe_sent=o kick não respondeu — a linha pode ter chegado mesmo assim
 input.kick_links_off=links estão desativados neste chat

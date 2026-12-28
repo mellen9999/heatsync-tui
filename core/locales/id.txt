@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=auth twitch gagal — jalankan: heatsync-tui login twitch
 input.twitch_not_sent=tidak terkirim — auth twitch gagal
+input.twitch_not_sent_offline=tidak terkirim — tidak ada koneksi
 input.kick_not_sent=tidak terkirim — kick tidak menerimanya
 input.kick_maybe_sent=kick tidak menjawab — barisnya mungkin tetap terkirim
 input.kick_links_off=tautan dimatikan di chat ini

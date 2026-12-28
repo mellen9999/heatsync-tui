@@ -513,8 +513,13 @@ fn session(
     });
     let mut last_hb = Instant::now();
     let mut last_rx = Instant::now();
+    let mut wake = dial::Wake::new();
     carry.live.reconnect();
     loop {
+        // the machine slept: this line was dropped by the server long ago, whatever its quiet timer says
+        if wake.slept() {
+            return SessionEnd::Dropped;
+        }
         // wake at the queue's cadence while frames wait, idle cadence otherwise.
         if fast == queue.is_empty() {
             fast = !queue.is_empty();

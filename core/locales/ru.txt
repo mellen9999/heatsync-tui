@@ -357,6 +357,7 @@ input.talk_verb_dm=личка
 input.talk_verb_whisper=шёпот
 input.twitch_auth_failed=вход в twitch не удался — запусти: heatsync-tui login twitch
 input.twitch_not_sent=не отправлено — вход в twitch не удался
+input.twitch_not_sent_offline=не отправлено — нет соединения
 input.kick_not_sent=не отправлено — kick не принял
 input.kick_maybe_sent=kick не ответил — строка могла всё же дойти
 input.kick_links_off=ссылки отключены в этом чате

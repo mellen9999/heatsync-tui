@@ -89,6 +89,40 @@ impl Backoff {
     }
 }
 
+/// how much longer the wall clock may run than the monotonic one between two looks before it was a sleep.
+const SLEPT: i64 = 15_000;
+
+/// a laptop that slept. the monotonic clock (`Instant`) stops while the machine is suspended (linux, mac), so
+/// every quiet timer here reads the whole night as a few seconds and goes on trusting a line the server
+/// dropped hours ago. the wall clock does not stop: a loop pass that took far longer by it than by the
+/// monotonic one slept in the middle. the caller drops the socket and dials again, which asks the room
+/// for what it said meanwhile.
+pub(crate) struct Wake {
+    mono: Instant,
+    wall: i64,
+}
+
+impl Wake {
+    pub(crate) fn new() -> Wake {
+        Wake {
+            mono: Instant::now(),
+            wall: crate::clock::now_ms(),
+        }
+    }
+
+    /// true when the machine slept since the last look.
+    pub(crate) fn slept(&mut self) -> bool {
+        self.slept_at(Instant::now(), crate::clock::now_ms())
+    }
+
+    fn slept_at(&mut self, mono: Instant, wall: i64) -> bool {
+        let ran = i64::try_from(mono.saturating_duration_since(self.mono).as_millis()).unwrap_or(0);
+        let passed = wall.saturating_sub(self.wall);
+        (self.mono, self.wall) = (mono, wall);
+        passed.saturating_sub(ran) > SLEPT
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,6 +130,26 @@ mod tests {
 
     fn secs(n: u64) -> Duration {
         Duration::from_secs(n)
+    }
+
+    #[test]
+    fn a_night_asleep_is_told_from_a_quiet_one() {
+        let t0 = Instant::now();
+        let mut w = Wake {
+            mono: t0,
+            wall: 1_000_000,
+        };
+        // an ordinary pass, and a stalled one (both clocks ran the same minute): no sleep
+        assert!(!w.slept_at(t0 + secs(1), 1_001_000));
+        assert!(!w.slept_at(t0 + secs(61), 1_061_000));
+        // the lid shut for eight hours: the monotonic clock moved a second, the wall clock a night
+        assert!(w.slept_at(t0 + secs(62), 1_061_000 + 8 * 3_600_000));
+        // and the pass after it is ordinary again
+        assert!(!w.slept_at(t0 + secs(63), 1_061_000 + 8 * 3_600_000 + 1_000));
+        // a nap of 20 seconds is one too; a clock set back or a few seconds of drift is not
+        assert!(w.slept_at(t0 + secs(64), 1_061_000 + 8 * 3_600_000 + 2_000 + 20_000));
+        assert!(!w.slept_at(t0 + secs(65), 0));
+        assert!(!w.slept_at(t0 + secs(70), 5_000 + 9_000));
     }
 
     #[test]

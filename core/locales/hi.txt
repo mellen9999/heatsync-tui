@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch auth नहीं हुआ — चलाओ: heatsync-tui login twitch
 input.twitch_not_sent=नहीं भेजा — twitch auth नहीं हुआ
+input.twitch_not_sent_offline=भेजा नहीं गया — कनेक्शन नहीं है
 input.kick_not_sent=भेजा नहीं गया — kick ने नहीं लिया
 input.kick_maybe_sent=kick ने जवाब नहीं दिया — हो सकता है लाइन फिर भी पहुँच गई हो
 input.kick_links_off=इस चैट में लिंक बंद हैं

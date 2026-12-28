@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch-inloggning misslyckades — kör: heatsync-tui login twitch
 input.twitch_not_sent=inte skickat — twitch-inloggning misslyckades
+input.twitch_not_sent_offline=inte skickat — ingen anslutning
 input.kick_not_sent=inte skickat — kick tog inte emot det
 input.kick_maybe_sent=kick svarade inte — raden kan ändå ha gått igenom
 input.kick_links_off=länkar är avstängda i den här chatten

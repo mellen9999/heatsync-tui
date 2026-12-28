@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=fısıltı
 input.twitch_auth_failed=twitch kimlik doğrulaması başarısız — şunu çalıştır: heatsync-tui login twitch
 input.twitch_not_sent=gönderilmedi — twitch kimlik doğrulaması başarısız
+input.twitch_not_sent_offline=gönderilmedi — bağlantı yok
 input.kick_not_sent=gönderilmedi — kick kabul etmedi
 input.kick_maybe_sent=kick yanıt vermedi — satır yine de gitmiş olabilir
 input.kick_links_off=bu sohbette bağlantılar kapalı

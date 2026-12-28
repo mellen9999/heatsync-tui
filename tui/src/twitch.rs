@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -226,7 +226,9 @@ fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
                         // heatsync could not be reached to renew it: nothing is decided, ask again shortly
                         Fate::Offline => {
                             renewed = false;
-                            thread::sleep(backoff.wait(began.elapsed()));
+                            if !pause(&rx, &notes, backoff.wait(began.elapsed())) {
+                                return;
+                            }
                             continue;
                         }
                         _ => {}
@@ -251,7 +253,9 @@ fn run(src: Arc<Source>, rx: Receiver<Ask>, notes: Sender<Note>) {
             }
             End::Dropped => {
                 renewed = false;
-                thread::sleep(backoff.wait(began.elapsed()));
+                if !pause(&rx, &notes, backoff.wait(began.elapsed())) {
+                    return;
+                }
             }
         }
     }
@@ -295,8 +299,13 @@ fn session(
     // channel once (per connection) the first time we post to it.
     let mut joined: HashSet<String> = HashSet::new();
     let (mut last_rx, mut last_probe) = (Instant::now(), Instant::now());
+    let mut wake = dial::Wake::new();
 
     loop {
+        // the machine slept: twitch let go of this line long ago, whatever its quiet timer says
+        if wake.slept() {
+            return End::Dropped;
+        }
         match ws.read() {
             Ok(WsMsg::Text(t)) => {
                 last_rx = Instant::now();
@@ -402,6 +411,24 @@ fn lost(notes: &Sender<Note>, chan: &str) {
         Some(chan.to_lowercase()),
         tr("input.twitch_not_sent"),
     );
+}
+
+/// wait `d` out, refusing every line asked meanwhile: with no connection there is nobody to post it, and a
+/// line kept would go out whenever the line came back, long after the person was told it never arrived and
+/// typed it again. false = the app let go of the sender.
+fn pause(rx: &Receiver<Ask>, notes: &Sender<Note>, d: Duration) -> bool {
+    let end = Instant::now() + d;
+    loop {
+        match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+            Ok((chan, ..)) => say(
+                notes,
+                Some(chan.to_lowercase()),
+                tr("input.twitch_not_sent_offline"),
+            ),
+            Err(RecvTimeoutError::Timeout) => return true,
+            Err(RecvTimeoutError::Disconnected) => return false,
+        }
+    }
 }
 
 /// put each line on the wire in order. the first one that cannot be written, and every one behind it, never
@@ -759,5 +786,46 @@ mod tests {
             end.recv_timeout(Duration::from_secs(3)),
             Ok(End::Closed)
         ));
+    }
+    // restart, reconnect, sleep, lost network: a line asked while there is no connection is refused where it
+    // was typed, at once. kept, it would post when the line came back (30 minutes on), after the person was
+    // told it did not arrive and typed it again.
+    #[test]
+    fn a_line_asked_while_twitch_is_out_of_reach_is_refused_not_kept_for_later() {
+        let (ask, rx) = mpsc::channel::<Ask>();
+        let (notes_tx, notes) = mpsc::channel();
+        ask.send(("Streamer".into(), "are you there".into(), None, None))
+            .unwrap();
+        ask.send(("other".into(), "again".into(), None, None))
+            .unwrap();
+        assert!(pause(&rx, &notes_tx, Duration::from_millis(60)));
+        let said: Vec<(Option<String>, String)> =
+            notes.try_iter().map(|n| (n.channel, n.text)).collect();
+        assert_eq!(
+            said,
+            vec![
+                (
+                    Some("streamer".into()),
+                    tr("input.twitch_not_sent_offline").into()
+                ),
+                (
+                    Some("other".into()),
+                    tr("input.twitch_not_sent_offline").into()
+                ),
+            ],
+            "each line is told, in the tab it was typed in"
+        );
+        assert!(
+            rx.try_recv().is_err(),
+            "nothing is left to post when the line comes back"
+        );
+    }
+
+    #[test]
+    fn the_wait_ends_when_the_app_lets_go_of_the_sender() {
+        let (ask, rx) = mpsc::channel::<Ask>();
+        let (notes_tx, _notes) = mpsc::channel();
+        drop(ask);
+        assert!(!pause(&rx, &notes_tx, Duration::from_secs(5)));
     }
 }

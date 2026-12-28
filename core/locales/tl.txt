@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=nabigo ang twitch auth — patakbuhin: heatsync-tui login twitch
 input.twitch_not_sent=hindi naipadala — nabigo ang twitch auth
+input.twitch_not_sent_offline=hindi naipadala — walang koneksyon
 input.kick_not_sent=hindi naipadala — hindi tinanggap ng kick
 input.kick_maybe_sent=hindi sumagot ang kick — maaaring nakarating pa rin ang linya
 input.kick_links_off=naka-off ang mga link sa chat na ito

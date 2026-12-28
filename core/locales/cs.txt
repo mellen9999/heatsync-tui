@@ -357,6 +357,7 @@ input.talk_verb_dm=dm
 input.talk_verb_whisper=whisper
 input.twitch_auth_failed=twitch auth selhala — spusť: heatsync-tui login twitch
 input.twitch_not_sent=neodesláno — twitch auth selhala
+input.twitch_not_sent_offline=neodesláno — žádné připojení
 input.kick_not_sent=neodesláno — kick to nepřijal
 input.kick_maybe_sent=kick neodpověděl — řádek mohl přesto projít
 input.kick_links_off=odkazy jsou v tomto chatu vypnuté
