@@ -933,10 +933,13 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
             }
             ChatEvent::Auth(ok) => special::auth(app, ok),
             ChatEvent::LoginEnded(why) => special::login_ended(app, why),
-            ChatEvent::SendResult { ok, error } => {
+            ChatEvent::SendResult { ok, error, room } => {
                 if !ok {
                     let why = error.unwrap_or_default();
-                    refuse_relayed(app, &why);
+                    // an answer that names its send settles that one; one that names none is the oldest waiting
+                    if !room.is_some_and(|(p, chan)| refuse_in(app, p, &chan, &why)) {
+                        refuse_relayed(app, &why);
+                    }
                     app.status = Some(format!("send failed: {why}"));
                 }
             }
@@ -953,6 +956,23 @@ pub(crate) fn drain_feed(app: &mut App) -> bool {
     crate::devlive::tick(app);
     crate::accounttabs::sync(app);
     got
+}
+
+/// the server turned down the relayed send to `chan` on `p`: the oldest stand-in waiting for that room says
+/// why (the tab being looked at first), and its words come back to the box if that tab is where the person
+/// is. false = no tab has one waiting.
+fn refuse_in(app: &mut App, p: Platform, chan: &str, why: &str) -> bool {
+    let n = app.channels.len();
+    for i in (0..n).map(|d| (app.focus + d) % n.max(1)) {
+        let Some(ch) = app.channels.get_mut(i) else {
+            return false;
+        };
+        if let Some(words) = crate::sendmark::refuse(ch, p, chan, why) {
+            crate::input::give_back(app, p, chan, &words);
+            return true;
+        }
+    }
+    false
 }
 
 /// the server said a relayed send (kick, youtube) did not go and named no room: it is the oldest
@@ -1863,6 +1883,7 @@ mod tests {
         tx.send(ChatEvent::SendResult {
             ok: false,
             error: Some("slow mode".into()),
+            room: None,
         })
         .unwrap();
         drain_feed(&mut a);
@@ -1879,6 +1900,53 @@ mod tests {
             .iter()
             .all(|m| m.extra.send.is_none()));
         assert_eq!(a.status.as_deref(), Some("send failed: slow mode"));
+    }
+
+    /// a signed-out youtube send comes back as `chat:send_youtube_result` with its `reqId`: it settles the
+    /// youtube line that went out under that id, in words that say what to do, and leaves the older kick
+    /// line (still waiting) alone. nothing is sent again, and no other platform is told it is signed out.
+    #[test]
+    fn a_youtube_send_that_needs_a_login_says_so_on_its_own_row_only() {
+        use crate::net::Asked;
+        let (mut a, tx) = live();
+        a.channels[KICK_TAB].system(crate::sendmark::stand_in(
+            Platform::Kick,
+            "ex_p5",
+            "me",
+            "to kick",
+            1,
+        ));
+        a.channels[YT_TAB].system(crate::sendmark::stand_in(
+            Platform::Youtube,
+            "vid1",
+            "me",
+            "to youtube",
+            2,
+        ));
+        // the socket's own book: kick went out as send 1, youtube as send 2
+        let mut asked = Asked::default();
+        asked.note(1, Platform::Kick, "ex_p5");
+        asked.note(2, Platform::Youtube, "vid1");
+        let ev = proto::parse(
+            r#"{"type":"chat:send_youtube_result","ok":false,"error":"auth_required","reqId":2}"#,
+        );
+        let proto::Event::SendResult { ok, error, req } = ev else {
+            panic!("a send result")
+        };
+        let room = req.and_then(|r| asked.take(&r));
+        assert_eq!(room, Some((Platform::Youtube, "vid1".to_string())));
+        tx.send(ChatEvent::SendResult { ok, error, room }).unwrap();
+        drain_feed(&mut a);
+        let mark = |tab: usize| {
+            a.channels[tab]
+                .messages
+                .back()
+                .and_then(|m| m.extra.send.clone())
+        };
+        let why = heatsync_core::i18n::tr("input.talk_no_login").to_string();
+        assert_eq!(mark(YT_TAB), Some(heatsync_core::SendMark::Refused(why)));
+        assert_eq!(mark(KICK_TAB), Some(heatsync_core::SendMark::Pending));
+        assert!(asked.take("2").is_none(), "an answer settles its send once");
     }
 
     fn kick_live(id: &str, user: &str, text: &str) -> String {

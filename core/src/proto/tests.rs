@@ -3544,3 +3544,38 @@ fn the_servers_legs_count_is_read_bounded_and_missing_means_not_said() {
         [("a".into(), "s".into(), 3), ("b".into(), "s".into(), 0)]
     );
 }
+
+#[test]
+fn a_youtube_send_answer_names_its_send_and_a_login_need_says_what_to_do() {
+    let ask = |t: &str| {
+        parse(&format!(
+            r#"{{"type":"{t}","ok":false,"error":"auth_required","reqId":7}}"#
+        ))
+    };
+    // youtube: the words, never the code, and the send it answers
+    assert_eq!(
+        ask("chat:send_youtube_result"),
+        Event::SendResult {
+            ok: false,
+            error: Some(tr("input.talk_no_login").to_string()),
+            req: Some("7".into()),
+        }
+    );
+    // kick's answers keep their own error as sent; and an answer with no id (an older server) names none
+    assert_eq!(
+        ask("chat:send_kick_result"),
+        Event::SendResult {
+            ok: false,
+            error: Some("auth_required".into()),
+            req: Some("7".into()),
+        }
+    );
+    assert_eq!(
+        parse(r#"{"type":"chat:send_youtube_result","ok":false,"error":"slow mode"}"#),
+        Event::SendResult {
+            ok: false,
+            error: Some("slow mode".into()),
+            req: None,
+        }
+    );
+}

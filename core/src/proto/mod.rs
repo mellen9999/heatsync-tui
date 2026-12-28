@@ -17,6 +17,7 @@ mod tests;
 mod youtube;
 
 use crate::emote::Emote;
+use crate::i18n::tr;
 use crate::{sanitize, Badge, Extra, Note, Pin, Platform, TabKind, Tag};
 pub use line::{archive_refs, badges_from, hex_color, ticket_refs};
 use line::{color_str, line_from, paint_id};
@@ -239,6 +240,8 @@ pub enum Event {
     SendResult {
         ok: bool,
         error: Option<String>,
+        /// the `reqId` the send went out under: the answer belongs to that one send.
+        req: Option<String>,
     },
     /// followed channels already live at connect (`follow:live:snapshot`) —
     /// catch-up, never lines.
@@ -370,6 +373,21 @@ fn irc_line(m: &Value, channel: Option<&Value>) -> Option<ChatLine> {
         Some("notice") => notice_line(m, channel),
         Some("privmsg") | None => line_from(m, Platform::Twitch, channel),
         _ => None,
+    }
+}
+
+/// the answer to a relayed send (kick or youtube), with the `reqId` it went out under. a signed-out youtube
+/// send comes back as `auth_required`: said as the words that tell what to do, never the code.
+fn send_result(v: &Value, youtube: bool) -> Event {
+    let error = v.get("error").and_then(Value::as_str);
+    let error = match error {
+        Some("auth_required") if youtube => Some(tr("input.talk_no_login").to_string()),
+        e => e.map(str::to_string),
+    };
+    Event::SendResult {
+        ok: v.get("ok").and_then(Value::as_bool).unwrap_or(false),
+        error,
+        req: line::str_or_num(v, &["reqId"]),
     }
 }
 
@@ -511,13 +529,8 @@ pub fn parse(raw: &str) -> Event {
             None => Event::Auth(true),
         },
         "authentication_failed" => Event::Auth(false),
-        "chat:send_kick_result" | "chat:send_youtube_result" => Event::SendResult {
-            ok: v.get("ok").and_then(Value::as_bool).unwrap_or(false),
-            error: v
-                .get("error")
-                .and_then(Value::as_str)
-                .map(|s| s.to_string()),
-        },
+        "chat:send_kick_result" => send_result(&v, false),
+        "chat:send_youtube_result" => send_result(&v, true),
         "pong" => Event::Pong,
         // a user's name color changed on heatsync (paint space id).
         "profile:color" => {

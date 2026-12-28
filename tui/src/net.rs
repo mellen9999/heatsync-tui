@@ -64,10 +64,34 @@ pub type Tx = mpsc::Sender<Outbound>;
 #[derive(Default)]
 struct Carry {
     req: u64,
+    /// the relayed sends (kick, youtube) still waiting for their answer, by `reqId`.
+    asked: Asked,
     seen: heatsync_core::resume::Seen,
     /// what each youtube tab was told: a new socket is answered the same again.
     live: crate::ytlive::YtLive,
     connected: crate::ytnamed::Connected,
+}
+
+/// the relayed sends still waiting for their answer: the `reqId` each went out under and the room it was for.
+/// bounded, and an answer that never comes just ages out.
+#[derive(Default)]
+pub(crate) struct Asked(std::collections::VecDeque<(String, Platform, String)>);
+
+impl Asked {
+    const MAX: usize = 64;
+
+    pub(crate) fn note(&mut self, req: u64, p: Platform, room: &str) {
+        if self.0.len() >= Self::MAX {
+            self.0.pop_front();
+        }
+        self.0.push_back((req.to_string(), p, room.to_string()));
+    }
+
+    /// the room of send `req`, once: an answer is that one send's.
+    pub(crate) fn take(&mut self, req: &str) -> Option<(Platform, String)> {
+        let i = self.0.iter().position(|(r, ..)| r == req)?;
+        self.0.remove(i).map(|(_, p, room)| (p, room))
+    }
 }
 
 /// spawn the live feed. returns the inbound chat receiver and an outbound sender.
@@ -197,6 +221,9 @@ pub enum ChatEvent {
     SendResult {
         ok: bool,
         error: Option<String>,
+        /// the room the answered send went to, when its `reqId` is one this socket sent: the answer is
+        /// that send's, not the oldest one waiting.
+        room: Option<(Platform, String)>,
     },
     /// a heatsync name color changed (paint-space id).
     Color {
@@ -315,8 +342,12 @@ pub(crate) fn forward(ev: Event, tx: &Sender<ChatEvent>) -> bool {
             let _ = tx.send(ChatEvent::Auth(ok));
             true
         }
-        Event::SendResult { ok, error } => {
-            let _ = tx.send(ChatEvent::SendResult { ok, error });
+        Event::SendResult { ok, error, .. } => {
+            let _ = tx.send(ChatEvent::SendResult {
+                ok,
+                error,
+                room: None,
+            });
             true
         }
         Event::Color { id, names, color } => tx.send(ChatEvent::Color { id, names, color }).is_ok(),
@@ -598,6 +629,17 @@ fn session(
                     }
                     other => other,
                 };
+                // an answer to a send goes up with the room its `reqId` names
+                let ev = match ev {
+                    proto::Event::SendResult { ok, error, req } => {
+                        let room = req.and_then(|r| carry.asked.take(&r));
+                        if tx.send(ChatEvent::SendResult { ok, error, room }).is_err() {
+                            return SessionEnd::ReceiverGone;
+                        }
+                        proto::Event::Ignore
+                    }
+                    other => other,
+                };
                 let ev = answers(&carry.seen, ev, crate::clock::now_ms().unsigned_abs());
                 note_lines(&mut carry.seen, &ev);
                 if !forward(ev, tx) {
@@ -643,6 +685,7 @@ fn session(
                     send_id,
                 } => {
                     carry.req += 1;
+                    carry.asked.note(carry.req, Platform::Kick, &channel);
                     if ws
                         .send(WsMsg::Text(
                             proto::send_kick(&channel, &text, carry.req, &send_id).into(),
@@ -662,12 +705,21 @@ fn session(
                     // a handle sends to the stream it is showing now; none = nobody to hear it
                     let Some(video) = carry.live.video(&channel) else {
                         let error = Some(heatsync_core::i18n::tr("proto.yt_not_live").to_string());
-                        if tx.send(ChatEvent::SendResult { ok: false, error }).is_err() {
+                        let room = Some((Platform::Youtube, channel.to_string()));
+                        if tx
+                            .send(ChatEvent::SendResult {
+                                ok: false,
+                                error,
+                                room,
+                            })
+                            .is_err()
+                        {
                             return SessionEnd::ReceiverGone;
                         }
                         continue;
                     };
                     carry.req += 1;
+                    carry.asked.note(carry.req, Platform::Youtube, &channel);
                     if ws
                         .send(WsMsg::Text(
                             proto::send_youtube(video, &text, carry.req, &send_id).into(),
