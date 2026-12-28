@@ -291,3 +291,54 @@ fn no_row_of_a_filled_line_starts_on_a_black_cutout() {
         }
     }
 }
+
+/// the real pane, drawn: the cells of the first row that holds `word`, as (symbol, fg, bold).
+fn cells_of(a: &crate::App, w: u16, h: u16, word: &str) -> Vec<(String, Option<Color>, bool)> {
+    use ratatui::backend::TestBackend;
+    use ratatui::style::Modifier;
+    use ratatui::Terminal;
+    let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+    t.draw(|f| {
+        let mode = crate::draw::emote_mode(a);
+        crate::draw::draw_active(f, f.area(), a, mode)
+    })
+    .unwrap();
+    let b = t.backend().buffer();
+    for y in 0..h {
+        let row: String = (0..w).map(|x| b[(x, y)].symbol()).collect();
+        if let Some(at) = row.find(word) {
+            let start = row[..at].chars().count() as u16;
+            return (start..start + word.chars().count() as u16)
+                .map(|x| {
+                    let c = &b[(x, y)];
+                    (
+                        c.symbol().to_string(),
+                        c.style().fg,
+                        c.style().add_modifier.contains(Modifier::BOLD),
+                    )
+                })
+                .collect();
+        }
+    }
+    panic!("{word} is not on screen");
+}
+
+#[test]
+fn a_name_in_your_own_line_is_bold_in_the_colour_of_a_chatter_seen_only_in_loaded_history() {
+    let mut a = crate::special::tests::app();
+    a.focus = 0;
+    // the tab opened after ennortix spoke: their line came as history
+    let mut said = line(Platform::Twitch, "ennortix", Some("#ff0000"), "sus");
+    said.id = Some("H1".into());
+    a.channels[0].backfill("x_7", vec![said]);
+    let own = crate::sendmark::stand_in(Platform::Twitch, "x_7", "mellen", "ennortix test", 2);
+    a.channels[0].record(own, 2);
+    let name = cells_of(&a, 40, 6, "ennortix test");
+    let name = &name[..8];
+    assert!(name.iter().all(|c| c.2), "bold: {name:?}");
+    assert!(
+        name.iter()
+            .all(|c| c.1.is_some() && c.1 != Some(Color::Rgb(128, 128, 128)) && c.1 != PLAIN),
+        "their colour: {name:?}"
+    );
+}

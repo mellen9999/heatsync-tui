@@ -1424,7 +1424,6 @@ impl Channel {
 
     /// a replayed line that carries its own time: slotted in by it, cold (no heat, no unread, no ping).
     pub fn place_cold(&mut self, msg: Message) {
-        self.names.note(&msg);
         self.merge_cold(vec![msg]);
     }
 
@@ -1435,6 +1434,10 @@ impl Channel {
     fn merge_cold(&mut self, cold: Vec<Message>) {
         if cold.is_empty() {
             return;
+        }
+        // history is heard: a name said in it is a person here, so it wears their colour in a later line
+        for m in &cold {
+            self.names.note(m);
         }
         let marks = self.marks();
         let was = (self.seq, self.messages.len());
@@ -2380,6 +2383,19 @@ mod channel_tests {
         );
         let got: Vec<&str> = ch.messages.iter().map(|m| m.text.as_str()).collect();
         assert_eq!(got, vec!["one", "two", "already here"]);
+    }
+
+    #[test]
+    fn a_chatter_seen_only_in_loaded_history_is_heard() {
+        // a tab opened after the line was said gets it as history: the name typed in a later line still wears
+        // their colour (the desktop app learns a name from history too)
+        let mut ch = Channel::new("c", Platform::Twitch, 10);
+        ch.backfill("c", vec![with_id("ennortix", "a foe doxxing you?", "H1")]);
+        assert!(ch.names.find(Platform::Twitch, "ennortix", false).is_some());
+        // and the same for a replayed line that carries its own time
+        let mut ch = Channel::new("c", Platform::Twitch, 10);
+        ch.place_cold(with_id("ennortix", "sus", "H2"));
+        assert!(ch.names.find(Platform::Twitch, "ennortix", false).is_some());
     }
 
     #[test]
