@@ -328,6 +328,23 @@ pub(crate) fn drain_emotes(app: &mut App) {
     }
 }
 
+/// a line's sender id: the one it came with, else (a history line carries none) the id the tab's name book
+/// heard that name with. the one rule the draw and the picture sweep both read, so what is drawn is what is asked for.
+pub(crate) fn sender_uid<'a>(ch: &'a heatsync_core::Channel, m: &'a Message) -> Option<&'a str> {
+    m.uid.as_deref().or_else(|| {
+        ch.names
+            .find(m.platform, &m.user, false)
+            .and_then(|h| h.uid.as_deref())
+    })
+}
+
+/// the whole months a line's sender has been a heatsync plus member: the step whose art the sweep asks for.
+fn plus_months_of(paints: &crate::paints::Paints, uid: Option<&str>, m: &Message) -> Option<u32> {
+    paints
+        .look_for(uid, &m.user, m.color.is_some())
+        .and_then(|l| l.plus_months())
+}
+
 /// the lines a tab's pictures are asked for in one go: its last 60, newest first, so the ones at the
 /// bottom of the screen are first in line for a loader.
 pub(crate) fn backlog(ch: &heatsync_core::Channel) -> impl Iterator<Item = &Message> {
@@ -1312,16 +1329,14 @@ pub(crate) fn tick_advance(app: &mut App, sweep: &mut Sweep) {
                 under,
             );
             badges.want_extras(m);
+            let uid = sender_uid(ch, m);
             let stv = show
                 .seventv
-                .then(|| paints.look_for(m.uid.as_deref(), &m.user, m.color.is_some()))
+                .then(|| paints.look_for(uid, &m.user, m.color.is_some()))
                 .flatten()
                 .and_then(|l| l.stv_badge.clone());
             badges.request(store, fb, ch, m, under, stv.as_deref());
-            if let Some(months) = paints
-                .look_for(m.uid.as_deref(), &m.user, m.color.is_some())
-                .and_then(|l| l.plus_months())
-            {
+            if let Some(months) = plus_months_of(paints, uid, m) {
                 crate::plusmark::request(store, fb, badges.on(), under, months);
             }
             // a link in what is on screen: ask heatsync what it is (only when the switch is on)
@@ -2806,6 +2821,39 @@ mod tests {
             heat: 0.0,
             uid: None,
         }
+    }
+
+    /// the plus mark's art is asked for by the line's sender id, and a history line has none of its own: it takes the
+    /// id its sender was heard with in the tab, as the draw does (before, only a live line's art was ever asked for,
+    /// so a member's mark on a history line stayed the letter on a picture tier)
+    #[test]
+    fn a_history_line_asks_for_its_senders_plus_art_as_a_live_line_does() {
+        let mut ch = heatsync_core::Channel::new("x_7", Platform::Twitch, 50);
+        let mut live = archived("l1", "live");
+        live.platform = Platform::Twitch;
+        live.user = "bob".into();
+        live.uid = Some("42".into());
+        ch.names.note(&live);
+        let mut hist = archived("h1", "old");
+        hist.platform = Platform::Twitch;
+        hist.user = "bob".into();
+        assert_eq!(hist.uid, None, "the archive carries no sender id");
+        let mut paints = crate::paints::Paints::new();
+        paints.insert_for_test(
+            "42",
+            crate::paints::UserLook {
+                plus: Some(i64::try_from(crate::clock::now_secs()).unwrap() - 400 * 86_400),
+                ..Default::default()
+            },
+        );
+        assert_eq!(sender_uid(&ch, &live), Some("42"));
+        assert_eq!(sender_uid(&ch, &hist), Some("42"));
+        let want = plus_months_of(&paints, sender_uid(&ch, &live), &live);
+        assert_eq!(want, Some(13));
+        assert_eq!(plus_months_of(&paints, sender_uid(&ch, &hist), &hist), want);
+        // someone never heard in the tab has no id to ask by
+        hist.user = "stranger".into();
+        assert_eq!(sender_uid(&ch, &hist), None);
     }
 
     #[test]

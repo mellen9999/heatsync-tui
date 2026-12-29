@@ -584,11 +584,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
             // frame, so a source that lands later restyles it.
             // a line that came with no sender id (a backfilled one) is the same person as their line that did:
             // the tab's name book knows the id, so the paint, plus mark and badges follow the name
-            let uid = m.uid.as_deref().or_else(|| {
-                ch.names
-                    .find(m.platform, &m.user, false)
-                    .and_then(|h| h.uid.as_deref())
-            });
+            let uid = crate::feed::sender_uid(ch, m);
             let user = if crate::streamrow::is_row(m) {
                 Some(std::borrow::Cow::Owned(crate::streamrow::look(
                     m,
