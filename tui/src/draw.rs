@@ -350,7 +350,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, area: Rect, app: &App) {
         if i == app.focus {
             palette::TAG
         } else {
-            palette::tab(ch.unread())
+            palette::tab(ch.kind, ch.unread())
         }
     };
 

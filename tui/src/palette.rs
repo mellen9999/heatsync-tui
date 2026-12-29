@@ -8,7 +8,7 @@
 
 use crate::zebra::STRIPE_PX;
 use heatsync_core::heat::{Hue, Look, Tier};
-use heatsync_core::{Badge, BadgeKind, NoteKind, Platform, Tint, Unread};
+use heatsync_core::{Badge, BadgeKind, NoteKind, Platform, TabKind, Tint, Unread};
 use ratatui::style::{Color, Modifier, Style};
 
 static READABLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
@@ -73,11 +73,15 @@ pub const GONE: Style = Style::new().fg(READ).add_modifier(Modifier::CROSSED_OUT
 pub const GONE_TAG: Style = Style::new().fg(READ);
 
 /// a background tab by what it holds: read = gray, unread = bold white, a stream
-/// event = bold yellow, a ping = bold red (the desktop app's tab bar: something waiting is bold in
-/// its call colour, a read tab is plain gray). the focused tab is `TAG` (reversed, bold).
-pub fn tab(u: Unread) -> Style {
+/// event = bold yellow, a ping = bold red, but a whisper waiting on the whispers tab = bold cyan (the
+/// desktop app's tab bar: something waiting is bold in its call colour, a read tab is plain gray).
+/// the focused tab is `TAG` (reversed, bold).
+pub fn tab(kind: TabKind, u: Unread) -> Style {
     let bold = Modifier::BOLD;
     match u {
+        Unread::Ping if kind == TabKind::Whispers => {
+            Style::new().fg(Color::Cyan).add_modifier(bold)
+        }
         Unread::None => Style::new().fg(READ),
         Unread::Chat => TEXT.add_modifier(bold),
         Unread::Event => Style::new().fg(Color::Yellow).add_modifier(bold),
@@ -351,13 +355,30 @@ mod tests {
 
     #[test]
     fn tab_states_read_gray_plain_unread_bold_in_its_call_colour() {
-        assert_eq!(tab(Unread::None).fg, Some(READ));
-        assert!(!tab(Unread::None).add_modifier.contains(Modifier::BOLD));
-        assert_eq!(tab(Unread::Chat), TEXT.add_modifier(Modifier::BOLD));
-        assert_eq!(tab(Unread::Event).fg, Some(Color::Yellow));
-        assert!(tab(Unread::Event).add_modifier.contains(Modifier::BOLD));
-        let p = tab(Unread::Ping);
+        assert_eq!(tab(TabKind::Channel, Unread::None).fg, Some(READ));
+        assert!(!tab(TabKind::Channel, Unread::None)
+            .add_modifier
+            .contains(Modifier::BOLD));
+        assert_eq!(
+            tab(TabKind::Channel, Unread::Chat),
+            TEXT.add_modifier(Modifier::BOLD)
+        );
+        assert_eq!(tab(TabKind::Channel, Unread::Event).fg, Some(Color::Yellow));
+        assert!(tab(TabKind::Channel, Unread::Event)
+            .add_modifier
+            .contains(Modifier::BOLD));
+        let p = tab(TabKind::Channel, Unread::Ping);
         assert_eq!(p.fg, Some(Color::Red));
         assert!(p.add_modifier.contains(Modifier::BOLD));
+    }
+
+    #[test]
+    fn a_whisper_waiting_on_the_whispers_tab_is_bold_cyan_never_red() {
+        let w = tab(TabKind::Whispers, Unread::Ping);
+        assert_eq!(w.fg, Some(Color::Cyan));
+        assert!(w.add_modifier.contains(Modifier::BOLD));
+        // a mention stays red, a read whispers tab stays gray
+        assert_eq!(tab(TabKind::Mentions, Unread::Ping).fg, Some(Color::Red));
+        assert_eq!(tab(TabKind::Whispers, Unread::None).fg, Some(READ));
     }
 }
