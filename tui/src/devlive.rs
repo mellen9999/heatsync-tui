@@ -23,6 +23,7 @@
 //! nothing; the first good read only starts the book (whoever is live already is not news). nothing is written to
 //! disk and nothing here prints or logs a token.
 
+use std::collections::HashSet;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -136,6 +137,10 @@ pub(crate) struct State {
     tx: Sender<Answer>,
     rx: Receiver<Answer>,
     pub(crate) ends: Ends,
+    /// the channels open as tabs at the last read, and whether a login was held: a closed tab's channel leaves the
+    /// book quietly (it is not "offline"), and a login coming or going starts a new book
+    tabs: HashSet<(Platform, String)>,
+    signed: bool,
 }
 
 impl Default for State {
@@ -152,6 +157,8 @@ impl Default for State {
             tx,
             rx,
             ends: Ends::default(),
+            tabs: HashSet::new(),
+            signed: false,
         }
     }
 }
@@ -230,10 +237,10 @@ fn with_tabs(follows: &[Dev], tabs: &[Dev]) -> Vec<Dev> {
     all
 }
 
-/// should rows be read at all: a live run with no heatsync login, and at least one row kind that shows.
+/// should rows be read at all: a live run, and at least one row kind that shows. with a heatsync login only the open
+/// tabs are read (the follows' rows are the server's frames); with none, the follows are read too.
 fn wanted(app: &App) -> bool {
-    app.hs.is_none()
-        && matches!(app.feed, Feed::Live { .. })
+    matches!(app.feed, Feed::Live { .. })
         && [Switch::Online, Switch::Game, Switch::Offline]
             .into_iter()
             .any(|s| app.events.get(s))
@@ -258,10 +265,21 @@ fn tick_at(app: &mut App, at: Instant) {
         }
         return;
     }
-    let src = app.twitch_src.clone().filter(|s| !s.is_gone());
-    let follows = devices(&app.special.local_follows);
+    let signed = app.hs.is_some();
+    let (src, follows) = if signed {
+        (None, Vec::new())
+    } else {
+        (
+            app.twitch_src.clone().filter(|s| !s.is_gone()),
+            devices(&app.special.local_follows),
+        )
+    };
     let tabs = open_tabs(app);
     let st = &mut app.special.live_rows;
+    if st.signed != signed {
+        st.reset();
+        st.signed = signed;
+    }
     if st.inflight || (src.is_none() && follows.is_empty() && tabs.is_empty()) {
         return;
     }
@@ -322,6 +340,18 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
     } else {
         Vec::new()
     };
+    // a channel whose tab was closed since the last read is not a stream ending: it leaves the book quietly
+    let open: HashSet<(Platform, String)> = open_tabs(app)
+        .into_iter()
+        .map(|d| (d.platform, d.login))
+        .collect();
+    let st = &mut app.special.live_rows;
+    for (p, login) in st.tabs.difference(&open) {
+        if !lives.iter().any(|l| l.platform == *p && l.login == *login) {
+            st.tracker.forget(*p, login);
+        }
+    }
+    st.tabs = open;
     let fed = st.tracker.feed(lives, clock::now_secs());
     app.streams.seed_live(fed.seen);
     fill_went_live(app, &learned);
@@ -330,6 +360,12 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
     };
     let now = start.elapsed().as_millis() as u64;
     for c in &fed.changes {
+        // a sign-off the room already said (this run holds the channel not live) is not told again
+        if let Change::Offline(l) = c {
+            if !app.streams.is_live(l.platform, &l.login) {
+                continue;
+            }
+        }
         if let Some(l) = streampoll::line(c) {
             crate::feed::take_line(app, l, now);
         }

@@ -369,8 +369,24 @@ pub(crate) fn deliver(app: &mut App, l: ChatLine, now: u64) {
 /// milliseconds since the feed started. what is polled for follows (`devlive`) comes in here too.
 pub(crate) fn take_line(app: &mut App, l: ChatLine, now: u64) {
     for l in route(app, l, now) {
-        deliver(app, l, now);
+        deliver_news(app, l, now);
     }
+}
+
+/// a live line to its own tab, and a went-live / switched-to / went-offline row of a room also to every other room
+/// tab: the news is for whichever chat is on screen, as a followed channel's row is. its twin (the follow line for
+/// the same change) is dropped by the stream guards, so the change is one row in each tab. a replay is history and
+/// stays where it was said.
+fn deliver_news(app: &mut App, l: ChatLine, now: u64) {
+    if l.stream.is_some() {
+        for i in 0..app.channels.len() {
+            let c = &app.channels[i];
+            if c.kind == heatsync_core::TabKind::Channel && !c.matches(l.platform, &l.channel) {
+                deliver_at(app, i, l.clone(), now, false, false);
+            }
+        }
+    }
+    deliver(app, l, now);
 }
 
 /// a replayed line: drawn and flagged like any, but it is history, so it never rings.
@@ -719,16 +735,8 @@ pub(crate) fn route(app: &mut App, l: ChatLine, now: u64) -> Vec<ChatLine> {
     if follow {
         // live list changed — the picker's cached rows are now stale.
         app.pick_cache.stale();
-        // with a heatsync login the room's own frames speak for a channel with a tab (the server sends both and
-        // the room's is the real one); with none, the poll of the tabs and follows (`devlive`) is what tells
-        if app.hs.is_some()
-            && app
-                .channels
-                .iter()
-                .any(|c| c.matches(l.platform, &l.channel))
-        {
-            return Vec::new();
-        }
+        // a followed channel's line is for every room tab, the channel's own among them: the room's frame for the same
+        // change (heatsync sends both to every device) is one row, whichever comes first (`streamev`'s guards)
     }
     // a channel hidden on this machine (no login) says nothing: no row, no status flash
     if follow && crate::eventhide::is_hidden_here(app, l.platform, &l.channel) {
@@ -791,18 +799,11 @@ fn release(app: &mut App, l: ChatLine, now: u64) {
         return;
     }
     if !l.stream.as_ref().is_some_and(|s| s.follow) {
-        deliver(app, l, now);
+        deliver_news(app, l, now);
         return;
     }
-    // a tab opened or the channel hidden while it waited: the room speaks for it (with a heatsync login), or
-    // nobody does
-    if (app.hs.is_some()
-        && app
-            .channels
-            .iter()
-            .any(|c| c.matches(l.platform, &l.channel)))
-        || crate::eventhide::is_hidden_here(app, l.platform, &l.channel)
-    {
+    // the channel hidden while it waited
+    if crate::eventhide::is_hidden_here(app, l.platform, &l.channel) {
         return;
     }
     follow_out(app, &[l], now);

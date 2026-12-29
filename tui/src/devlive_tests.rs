@@ -289,19 +289,107 @@ fn a_switched_off_row_is_not_drawn_and_nothing_is_polled_when_all_are_off() {
 }
 
 #[test]
-fn with_a_heatsync_login_the_server_sends_the_rows_and_nothing_is_polled() {
+fn with_a_heatsync_login_the_server_sends_the_follows_rows_and_only_the_open_tabs_are_polled() {
     let (base, seen) = helix(|_, _| page(&[], None));
-    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    let (status, asked) = script(vec![said(r#"{"live":[]}"#)]);
+    let mut a = app(Some(login(&[FOLLOWS])), &base, status);
     a.special.local_follows.add("123", "amy_7");
     a.hs = Some(crate::hsauth::testkit::client(
         &crate::hsauth::testkit::Fake::new(Vec::new()),
     ));
     let t = Instant::now();
     for k in 0..4 {
-        tick_at(&mut a, t + EVERY * k);
+        poll(&mut a, t + EVERY * k);
     }
-    assert!(!a.special.live_rows.inflight);
-    assert!(seen.lock().unwrap().is_empty());
+    assert!(seen.lock().unwrap().is_empty(), "twitch is not asked");
+    let asked = asked.lock().unwrap();
+    assert!(!asked.is_empty());
+    assert!(
+        asked
+            .iter()
+            .all(|c| c.0 == ["x_7".to_string()] && c.1 == ["ex_p5".to_string()]),
+        "the tabs only, not amy_7: {asked:?}"
+    );
+}
+
+/// a heatsync login: the follows' rows are the server's, but a tab's room may never speak, so the open tabs get the
+/// read's rows too, in every room tab; the room's own frame for the same switch, before or after, is the same row
+#[test]
+fn with_a_login_open_tabs_get_rows_from_the_read_and_one_event_is_one_row() {
+    let (status, _) = script(vec![
+        said(r#"{"live":["x_7"],"games":{"x_7":"Doom"}}"#),
+        said(r#"{"live":["x_7"],"games":{"x_7":"Heretic"}}"#),
+        said(r#"{"live":["x_7"],"games":{"x_7":"Quake"}}"#),
+    ]);
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    a.hs = Some(crate::hsauth::testkit::client(
+        &crate::hsauth::testkit::Fake::new(Vec::new()),
+    ));
+    let mut t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty(), "the first read only starts the book");
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a),
+        ["x_7 switched to Heretic"],
+        "the read's row, in every room tab"
+    );
+    // the room says the next switch first; the read minutes later says the same game: not a second row
+    let room = heatsync_core::proto::parse(
+        r#"{"type":"stream:update","platform":"twitch","channel":"x_7","game":"Quake","prevGame":"Heretic"}"#,
+    );
+    let heatsync_core::proto::Event::Chat(l) = room else {
+        panic!("not a line")
+    };
+    crate::feed::take_line(&mut a, l, 400_000);
+    assert_eq!(room_rows(&a, 0).len(), 2);
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(room_rows(&a, 0).len(), 2, "{:?}", room_rows(&a, 0));
+}
+
+/// the room signs a channel off; the read's two misses later say nothing more. and a tab closed while its channel is
+/// live is not "offline"
+#[test]
+fn a_sign_off_the_room_said_and_a_closed_tab_are_no_second_row() {
+    let (status, _) = script(vec![
+        said(r#"{"live":["x_7"],"games":{"x_7":"Doom"}}"#),
+        said(r#"{"live":[]}"#),
+    ]);
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    a.events.set(heatsync_core::events::Switch::Offline, true);
+    let mut t = start(&mut a, Instant::now());
+    let room = heatsync_core::proto::parse(
+        r#"{"type":"stream:offline","platform":"twitch","channel":"x_7"}"#,
+    );
+    let heatsync_core::proto::Event::Chat(l) = room else {
+        panic!("not a line")
+    };
+    crate::feed::take_line(&mut a, l, 1_000);
+    for _ in 0..3 {
+        t += every(&a);
+        poll(&mut a, t);
+    }
+    assert_eq!(room_rows(&a, 0), ["x_7 went offline"]);
+    // a tab closed while its channel is live: the next reads do not call it offline
+    let (status, _) = script(vec![said(
+        r#"{"live":["x_7","ex_p5"],"kickLive":["ex_p5"],"games":{"x_7":"Doom"}}"#,
+    )]);
+    let mut b = app(None, "http://127.0.0.1:1", status);
+    b.events.set(heatsync_core::events::Switch::Offline, true);
+    let mut t = start(&mut b, Instant::now());
+    b.channels.remove(1);
+    b.emotes.remove(1);
+    for _ in 0..4 {
+        t += every(&b);
+        poll(&mut b, t);
+    }
+    assert!(
+        b.channels
+            .iter()
+            .all(|c| c.messages.iter().all(|m| m.note.is_none())),
+        "no row at all"
+    );
 }
 
 #[test]
@@ -703,14 +791,17 @@ fn a_switch_the_room_already_told_is_not_told_again_by_the_read() {
     assert_eq!(
         room_rows(&a, 0),
         ["x_7 switched to Heretic"],
-        "the room's own row, in its own tab"
+        "the room's own row"
     );
     t += every(&a);
     poll(&mut a, t);
     // 90 seconds on: past the 60s text dedupe, so only the game memory can stop the repeat
     let held: Vec<_> = (0..a.channels.len()).map(|i| room_rows(&a, i)).collect();
     assert_eq!(held[0], ["x_7 switched to Heretic"], "{held:?}");
-    assert!(held[1].is_empty(), "{held:?}");
+    assert_eq!(
+        held[1], held[0],
+        "the news is in every room tab, once: {held:?}"
+    );
 }
 
 /// a twitch login that reads follows: helix names the followed channels, and a tab it does not name is asked on its

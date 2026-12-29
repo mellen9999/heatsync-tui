@@ -107,6 +107,13 @@ fn order(k: &Key) -> (&'static str, &str) {
 }
 
 impl Tracker {
+    /// a channel nobody asks about any more (its tab was closed) leaves the book without a sign-off.
+    pub fn forget(&mut self, p: Platform, login: &str) {
+        let k = (p, login.to_string());
+        self.live.remove(&k);
+        self.missed.remove(&k);
+    }
+
     /// who the last good read holds live on `p`, lowercase and sorted.
     pub fn names(&self, p: Platform) -> Vec<String> {
         let mut v: Vec<String> = self

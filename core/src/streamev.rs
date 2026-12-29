@@ -104,6 +104,7 @@ impl StreamEvents {
                     if self.game.get(&k).is_some_and(|g| *g == ev.game) {
                         return Vec::new();
                     }
+                    self.online.remove(&k);
                     self.note_game(k, ev.game);
                     return self.show(line, now_ms);
                 }
@@ -111,6 +112,11 @@ impl StreamEvents {
                     if *g == ev.game && now_ms.saturating_sub(*at) <= ECHO_MS {
                         return Vec::new();
                     }
+                }
+                // a first-game update for the game a switch already told (the follow line said it while the
+                // room's frame, with no previous game, was on its way): nothing to wait for
+                if self.told_by_switch(&k, &ev.game) {
+                    return Vec::new();
                 }
                 // a newer held update for the channel replaces the older one.
                 self.held.insert(k, (line, now_ms + HOLD_MS));
@@ -164,12 +170,23 @@ impl StreamEvents {
         for k in due {
             if let Some((line, _)) = self.held.remove(&k) {
                 if let Some(g) = line.stream.as_ref().map(|s| s.game.clone()) {
+                    // said meanwhile by another source (the follow line): not a second row
+                    if self.told_by_switch(&k, &g) {
+                        continue;
+                    }
+                    self.online.remove(&k);
                     self.note_game(k, g);
                 }
                 out.extend(self.show(line, now_ms));
             }
         }
         out
+    }
+
+    /// the game was told by a switch, not by the go-live's own game.
+    fn told_by_switch(&self, k: &Key, game: &str) -> bool {
+        self.game.get(k).is_some_and(|g| g == game)
+            && self.online.get(k).is_none_or(|(g, _)| g != game)
     }
 
     fn note_game(&mut self, k: Key, game: String) {
@@ -186,6 +203,15 @@ impl StreamEvents {
             .as_ref()
             .map(|n| n.what.clone())
             .unwrap_or_default();
+        // a switch is judged on the game the channel is on (`game`), not on its words: a switch back to the
+        // game it left a moment ago is news
+        if line
+            .stream
+            .as_ref()
+            .is_some_and(|s| s.kind == StreamKind::Update)
+        {
+            return vec![line];
+        }
         let id = (key(&line), text);
         if self
             .recent

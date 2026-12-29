@@ -788,7 +788,8 @@ mod tests {
         crate::feed::route(&mut off, chat_line(GDQ_FIRST_GAME), 1_000);
         crate::feed::release_held(&mut off, 3_100);
         assert!(off.channels.iter().all(|c| c.messages.is_empty()));
-        // a tab for the channel opened while it waited, with a heatsync login: its room speaks for it
+        // a tab for the channel opened while it waited, with a heatsync login: the server sends the line to every
+        // device, the one reading that channel's chat too, and it lands in every room tab
         let open_tab = |app: &mut crate::app::App| {
             crate::feed::route(app, chat_line(GDQ_FIRST_GAME), 1_000);
             app.channels
@@ -802,14 +803,71 @@ mod tests {
             &crate::hsauth::testkit::Fake::new(vec![]),
         ));
         open_tab(&mut tabbed);
-        assert!(tabbed.channels.iter().all(|c| c.messages.is_empty()));
-        // with no login nothing speaks for a tab's channel: the poll's row lands, tab or not
+        for ch in tabbed
+            .channels
+            .iter()
+            .filter(|c| c.kind == TabKind::Channel)
+        {
+            assert_eq!(
+                words(ch),
+                ["gdq_7 switched to Super Metroid"],
+                "{}",
+                ch.name
+            );
+        }
+        // with no login the poll's row lands, tab or not
         let mut bare = crate::special::tests::app();
         open_tab(&mut bare);
         assert!(bare
             .channels
             .iter()
             .any(|c| words(c) == ["gdq_7 switched to Super Metroid"]));
+    }
+
+    // heatsync sends a followed channel's line to every device, the one reading that channel's chat too: the room's
+    // frame and the line are one change, one row in every room tab, whichever comes first; a switch back is news
+    #[test]
+    fn the_rooms_frame_and_the_follow_line_are_one_row_either_way_round_and_a_switch_back_shows() {
+        let room = |g: &str, prev: &str| {
+            format!(
+                r#"{{"type":"stream:update","platform":"twitch","channel":"x_7","game":"{g}","prevGame":"{prev}"}}"#
+            )
+        };
+        let line =
+            |g: &str, prev: &str| room(g, prev).replace("stream:update", "follow:stream:update");
+        let rows = |app: &crate::app::App| -> Vec<Vec<String>> {
+            app.channels
+                .iter()
+                .filter(|c| c.kind == TabKind::Channel)
+                .map(words)
+                .collect()
+        };
+        for login in [false, true] {
+            let mut app = crate::special::tests::app();
+            if login {
+                app.hs = Some(crate::hsauth::testkit::client(
+                    &crate::hsauth::testkit::Fake::new(vec![]),
+                ));
+            }
+            // before the server change: the room's frame alone
+            crate::feed::take_line(&mut app, chat_line(&room("B", "A")), 1_000);
+            // the room's frame first, then the line
+            crate::feed::take_line(&mut app, chat_line(&line("B", "A")), 1_500);
+            let one = vec!["x_7 switched to B".to_string()];
+            assert_eq!(rows(&app), [one.clone(), one.clone()], "login {login}");
+            // the line first, then the room's frame (with no previous game: held, then dropped as said)
+            crate::feed::take_line(&mut app, chat_line(&line("C", "B")), 2_000);
+            crate::feed::take_line(&mut app, chat_line(&room("C", "")), 2_100);
+            crate::feed::release_held(&mut app, 9_000);
+            crate::feed::take_line(&mut app, chat_line(&room("C", "B")), 9_500);
+            let two = vec![one[0].clone(), "x_7 switched to C".to_string()];
+            assert_eq!(rows(&app), [two.clone(), two.clone()], "login {login}");
+            // and back to the game it left, inside the minute: news again
+            crate::feed::take_line(&mut app, chat_line(&room("B", "C")), 10_000);
+            crate::feed::take_line(&mut app, chat_line(&line("B", "C")), 10_100);
+            let three = vec![two[0].clone(), two[1].clone(), one[0].clone()];
+            assert_eq!(rows(&app), [three.clone(), three], "login {login}");
+        }
     }
 
     const SPIKE_NEAR: &str =
