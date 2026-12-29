@@ -124,8 +124,17 @@ impl Console {
     /// the cell the emoji of `m` takes (a fill moves it right: the name sits on a cutout).
     fn at(&self, m: &Message, look: &Look) -> (usize, usize) {
         let rows = layout_message(m, EmoteSet::none(), EmoteMode::Fb(&self.fb), COLS, look);
-        let p = rows[0].places.first().expect("the picture is laid out");
-        (usize::from(p.col), 0)
+        // a first message's label line is a row above the line that holds the picture
+        let (y, row) = rows
+            .iter()
+            .scan(0, |y, r| {
+                let at = *y;
+                *y += usize::from(r.h);
+                Some((at, r))
+            })
+            .find(|(_, r)| !r.places.is_empty())
+            .expect("the picture is laid out");
+        (usize::from(row.places[0].col), y)
     }
 
     /// the pixel (r, g, b) at the middle of cell `at`.

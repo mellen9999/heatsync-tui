@@ -1036,14 +1036,14 @@ pub fn twitch_user_id(login: &str) -> Option<u64> {
     parse_user_id(&v)
 }
 
-/// who spoke in a twitch room lately, as (lowercase name, user id): heatsync's own `/api/recent-messages/<room>`,
-/// the one request the extension and the desktop app make for a room's history, whose lines carry the sender's id
-/// (the archive's do not). `None` when it could not be asked.
-pub fn recent_ids(channel: &str) -> Option<Vec<(String, String)>> {
+/// a twitch room's recent lines: heatsync's own `/api/recent-messages/<room>`, the one request the extension and
+/// the desktop app make for a room's history. its lines carry what the archive's rows do not: the sender's id and
+/// whether it was their first message in the room. `None` when it could not be asked.
+pub fn recent_lines(channel: &str) -> Option<serde_json::Value> {
     if !plain_login(channel) {
         return None;
     }
-    let v: serde_json::Value = agent()
+    agent()
         .get(&format!(
             "{BASE}/api/recent-messages/{}?limit=500",
             channel.to_lowercase()
@@ -1055,13 +1055,12 @@ pub fn recent_ids(channel: &str) -> Option<Vec<(String, String)>> {
         .ok()?
         .body_mut()
         .read_json()
-        .ok()?;
-    Some(ids_in(&v))
+        .ok()
 }
 
 /// the (name, id) of every chat line in a recent-messages answer, a name once. hostile input: lines are cut,
 /// the count is capped, an id is digits or nothing.
-fn ids_in(v: &serde_json::Value) -> Vec<(String, String)> {
+pub(crate) fn ids_in(v: &serde_json::Value) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     let Some(lines) = v.get("messages").and_then(|m| m.as_array()) else {
         return out;

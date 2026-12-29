@@ -90,11 +90,20 @@ pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String)
             let n = name.clone();
             std::thread::spawn(move || http::origins(platform, &n))
         };
+        // the room's recent lines, asked beside the archive: they carry what its rows lack (a sender's id, a first message)
+        let lines = (platform == Platform::Twitch).then(|| {
+            let n = name.clone();
+            std::thread::spawn(move || http::recent_lines(&n))
+        });
         let got = http::recent(&name, platform, 60);
         let origins = sends.join().unwrap_or_default();
         let live = ask.and_then(|h| h.join().ok()).flatten();
+        let lines = lines.and_then(|h| h.join().ok()).flatten();
         let failed = got.is_none();
-        let msgs = got.unwrap_or_default();
+        let mut msgs = got.unwrap_or_default();
+        if let Some(v) = &lines {
+            crate::firstflag::mark(&mut msgs, &crate::firstflag::ids(v));
+        }
         // who spoke, to look the id up for: the archive's lines have none
         let said: Vec<String> = if platform == Platform::Twitch {
             msgs.iter()
@@ -116,11 +125,10 @@ pub(crate) fn spawn_history(tx: &Sender<Hist>, platform: Platform, name: String)
             });
         }
         // the archive's rows carry no sender id, and the paint, plus mark and badges are looked up by id: the lines
-        // are on screen first, then one request for the room's recent lines (as the extension and the desktop app
-        // make for their history) says who is who
-        if !said.is_empty() {
-            let ids: Vec<(String, String)> = http::recent_ids(&name)
-                .unwrap_or_default()
+        // are on screen first, then the room's recent lines (the one request the extension and the desktop app make
+        // for their history) say who is who
+        if let (false, Some(v)) = (said.is_empty(), &lines) {
+            let ids: Vec<(String, String)> = http::ids_in(v)
                 .into_iter()
                 .filter(|(n, _)| said.contains(n))
                 .collect();

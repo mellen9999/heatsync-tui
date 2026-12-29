@@ -1464,12 +1464,6 @@ fn layout_rows(
         }
         None => {}
     }
-    if m.extra.first && look.marks.first {
-        b.word(
-            &format!("◇ {}", tr("layout.first_message")),
-            palette::DIM_TAG,
-        );
-    }
     let (was_big, missed) = (b.big, b.big_miss);
     // a video's still sits under the line's text, as far in as its continuation rows
     let (still_at, still_w) = (b.indent.min(b.maxw), b.maxw);
@@ -1482,6 +1476,22 @@ fn layout_rows(
         }
         None => b.finish(),
     };
+    // a first message says so on a label line of its own above the words, bold white on its purple fill, as the
+    // extension and the desktop app draw it (the reply's context row, when there is one, sits above this)
+    if m.extra.first && look.marks.first && m.gone.is_none() {
+        let label = fit(format!(" ◇ {}", tr("layout.first_message")), maxw);
+        let style = Style::default()
+            .fg(Color::White)
+            .add_modifier(Modifier::BOLD);
+        rows.insert(
+            0,
+            RowPlan {
+                line: Line::from(Span::styled(label, style)),
+                places: Vec::new(),
+                h: 1,
+            },
+        );
+    }
     // a reply shows what it answers on a dim row above, cut to the pane.
     if let Some(r) = &m.reply_to {
         let ctx = if m.extra.reply_text.is_empty() {
@@ -1859,7 +1869,12 @@ mod wrap_tests {
             count: 0,
         }];
         let rows = layout_message(&m, &set, EmoteMode::Text, 40, &Look::default());
-        assert!(!flat(&rows)[0].starts_with(' '), "{:?}", flat(&rows));
+        // (a first message's label line is the row above the line itself)
+        assert!(
+            !flat(&rows).last().unwrap().starts_with(' '),
+            "{:?}",
+            flat(&rows)
+        );
     }
 
     #[test]
@@ -2318,11 +2333,14 @@ mod wrap_tests {
         m.extra.action = true;
         m.extra.highlight = true;
         let rows = layout_message(&m, &set, EmoteMode::Text, 60, &Look::default());
-        assert_eq!(flat(&rows), [" u: hello ◇ first message in this channel"]);
-        let body = &rows[0].line.spans[3];
+        assert_eq!(
+            flat(&rows),
+            [" ◇ first message in this channel", " u: hello"]
+        );
+        let body = &rows[1].line.spans[3];
         assert!(body.style.add_modifier.contains(Modifier::ITALIC));
         // the fill marks a highlighted line; its words are never reversed on top of it
-        assert!(rows[0]
+        assert!(rows[1]
             .line
             .spans
             .iter()
@@ -2702,7 +2720,7 @@ mod wrap_tests {
         for r in &rows {
             assert_eq!(r.line.style.bg, Some(palette::FILL_PURPLE));
         }
-        let name = &rows[0]
+        let name = &rows[1]
             .line
             .spans
             .iter()
@@ -2832,15 +2850,16 @@ mod wrap_tests {
                 ..Look::default()
             };
             let rows = layout_message(&m, &EmoteSet::new(), EmoteMode::Text, 80, &look);
-            let line = &rows[0].line;
+            // the label line of a first message sits above the line itself
+            let line = &rows.last().unwrap().line;
             let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
-            (text, line.spans.len())
+            let label = rows.len() > 1;
+            (text, label as usize + line.spans.len())
         };
         let on = Marks::default();
-        let (all, _) = row(on, true);
-        assert!(all.contains("first message"), "{all}");
-        let (no_first, _) = row(Marks { first: false, ..on }, true);
-        assert!(!no_first.contains("first message"));
+        let (_, with) = row(on, true);
+        let (_, without) = row(Marks { first: false, ..on }, true);
+        assert_eq!(with, without + 1, "the label line is the first mark's");
         // the platform bar is the `[T]` tag of a merged tab: off, the row is a single-platform tab's
         let (with_bar, _) = row(on, true);
         let (no_bar, _) = row(
