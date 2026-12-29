@@ -789,6 +789,27 @@ fn open_tabs_that_nobody_follows_get_went_live_and_switched_to_rows() {
     );
 }
 
+/// a twitch login that reads follows names twitch channels only: a kick channel kept as a follow here is asked about on
+/// its own (live-status), so its go-live is a row too (asmongold on kick, 12-29: heard by the extension alone)
+#[test]
+fn a_kick_follow_kept_here_says_went_live_with_a_twitch_login_that_reads_follows() {
+    let (base, _) = helix(|_, _| page(&[stream("amy_7", "Doom")], None));
+    let (status, asked) = script(vec![
+        said(r#"{"live":[],"kickLive":[]}"#),
+        said(r#"{"live":[],"kickLive":["kim"],"kickGames":{"kim":"Slots"}}"#),
+    ]);
+    let mut a = app(Some(login(&[FOLLOWS])), &base, status);
+    a.special.local_follows.add("kick_9", "Kim");
+    let mut t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty());
+    // the test app's own two tabs are asked too; the followed twitch channel is not (helix names it)
+    let first = asked.lock().unwrap()[0].clone();
+    assert!(first.1.contains(&"kim".to_string()) && !first.0.contains(&"amy_7".to_string()));
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["kim went live — Slots"]);
+}
+
 /// the room told the switch first (a frame at once), then the read an hour-ish later sees the same game: one row
 #[test]
 fn a_switch_the_room_already_told_is_not_told_again_by_the_read() {
@@ -990,8 +1011,8 @@ fn a_category_set_before_going_live_is_a_switched_to_row_read_from_the_channels_
         "{q}"
     );
     *game.lock().unwrap() = "Elden Ring".into();
-    // the stream list is read every 30s, the channel pages once a minute
-    poll(&mut a, t + FAST);
+    // the stream list and the channel pages are both read every 30s, not before
+    poll(&mut a, t + GAMES - Duration::from_secs(1));
     assert!(words(&a).is_empty());
     assert_eq!(calls(&seen, "/channels?"), 1);
     poll(&mut a, t + GAMES);
@@ -1041,6 +1062,65 @@ fn a_switch_both_the_live_list_and_the_channels_page_say_is_one_row() {
     *game.lock().unwrap() = "Elden Ring".into();
     poll(&mut a, t + EVERY);
     assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
+}
+
+/// heller, 12-29: Dune -> Stonewards while not live, live on Stonewards 22s later. both are found on one round: the
+/// switch is told first, then the go-live, as the extension tells them
+#[test]
+fn a_switch_set_before_going_live_is_told_ahead_of_the_go_live_it_led_into() {
+    let game = Arc::new(Mutex::new("Dune".to_string()));
+    let live = Arc::new(Mutex::new(false));
+    let (base, _) = {
+        let (g, l) = (game.clone(), live.clone());
+        helix(move |_, line| {
+            let now = g.lock().unwrap().clone();
+            if line.contains("/streams/followed") {
+                if *l.lock().unwrap() {
+                    page(&[stream("dansgaming", &now)], None)
+                } else {
+                    page(&[], None)
+                }
+            } else if line.contains("/channels/followed") {
+                (
+                    200,
+                    serde_json::json!({"data": [{"broadcaster_id": "31"}], "pagination": {}})
+                        .to_string(),
+                )
+            } else {
+                (
+                    200,
+                    serde_json::json!({"data": [{"broadcaster_id": "31", "broadcaster_login": "dansgaming", "game_name": now}]})
+                        .to_string(),
+                )
+            }
+        })
+    };
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    a.special.live_rows.ends.games = Some(GAMES);
+    a.special.live_rows.ends.fast = FAST;
+    let t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty());
+    *game.lock().unwrap() = "Stonewards".into();
+    *live.lock().unwrap() = true;
+    poll(&mut a, t + FAST);
+    assert_eq!(
+        words(&a),
+        [
+            "dansgaming switched to Stonewards",
+            "dansgaming went live — Stonewards"
+        ]
+    );
+    // and a switch after the go-live is one row after it
+    *game.lock().unwrap() = "WARDOGS".into();
+    poll(&mut a, t + FAST + FAST);
+    assert_eq!(
+        words(&a),
+        [
+            "dansgaming switched to Stonewards",
+            "dansgaming went live — Stonewards",
+            "dansgaming switched to WARDOGS"
+        ]
+    );
 }
 
 /// a go-live is heard within 30s of twitch's list showing it, not 90

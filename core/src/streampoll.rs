@@ -306,6 +306,27 @@ impl Games {
     }
 }
 
+/// the changes of one round in the order they are told: the live list's, and the channels' own pages' ahead of a go-live
+/// they led into. a category set before going live is read on the round that finds the stream, and it came first
+/// (the extension's order: "switched to X", then "went live — X"), so a switch to the game a channel went live with
+/// comes before that go-live; every other change keeps its place.
+pub fn in_order(live: &[Change], pages: Vec<Change>) -> Vec<Change> {
+    let led = |c: &Change| {
+        match c {
+        Change::Game { live: p, .. } => live.iter().any(|o| {
+            matches!(o, Change::Online(l) if l.platform == p.platform && l.login == p.login && l.game == p.game)
+        }),
+        _ => false,
+    }
+    };
+    let (before, after): (Vec<Change>, Vec<Change>) = pages.into_iter().partition(led);
+    before
+        .into_iter()
+        .chain(live.iter().cloned())
+        .chain(after)
+        .collect()
+}
+
 fn frame(kind: &str, l: &Live, extra: Value) -> String {
     let mut v = json!({
         "type": format!("follow:stream:{kind}"),
@@ -449,6 +470,35 @@ mod tests {
         // told as the line the server's frame makes
         let l = line(&fed[0]).unwrap();
         assert_eq!(l.note.unwrap().what, "switched to Elden Ring");
+    }
+
+    #[test]
+    fn a_switch_into_a_go_live_of_the_same_round_is_told_ahead_of_it() {
+        let game = |login: &str, g: &str, p: &str| Change::Game {
+            live: live(login, g),
+            prev: p.into(),
+        };
+        let went = vec![
+            Change::Online(live("heller", "Stonewards")),
+            game("heller", "WARDOGS", "Stonewards"),
+        ];
+        let pages = vec![
+            game("heller", "Stonewards", "Dune"),
+            game("heller", "WARDOGS", "Stonewards"),
+            game("other_1", "Go", "Chess"),
+        ];
+        let told = in_order(&went, pages);
+        assert_eq!(
+            told,
+            vec![
+                game("heller", "Stonewards", "Dune"),
+                Change::Online(live("heller", "Stonewards")),
+                game("heller", "WARDOGS", "Stonewards"),
+                game("heller", "WARDOGS", "Stonewards"),
+                game("other_1", "Go", "Chess"),
+            ],
+            "the list's own switch and the page read after it, as before"
+        );
     }
 
     #[test]

@@ -27,7 +27,7 @@
 //!
 //! twitch's own list holds live streams only, so a category set before going live (a switch heatsync's server tells a
 //! signed-in account the moment the streamer makes it) is read apart, from every followed channel's own page (Get
-//! Followed Channels, then Get Channel Information a hundred at a time), about once a minute.
+//! Followed Channels, then Get Channel Information a hundred at a time), about every 30s.
 
 use std::collections::HashSet;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -48,7 +48,7 @@ const EVERY: Duration = Duration::from_secs(90);
 /// twitch's own list is read this often: a go-live is heard that late at most.
 const FAST: Duration = Duration::from_secs(30);
 /// every followed channel's category is read this often.
-const GAMES: Duration = Duration::from_secs(60);
+const GAMES: Duration = Duration::from_secs(30);
 /// who is followed is read again this often.
 const FOLLOWS_AGE: Duration = Duration::from_secs(600);
 const SOON: Duration = Duration::from_secs(3);
@@ -430,30 +430,26 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
         return;
     };
     let now = start.elapsed().as_millis() as u64;
-    for c in &fed.changes {
-        // a sign-off the room already said (this run holds the channel not live) is not told again
-        if let Change::Offline(l) = c {
-            if !app.streams.is_live(l.platform, &l.login) {
-                continue;
-            }
-        }
-        if let Some(l) = streampoll::line(c) {
-            crate::feed::take_line(app, l, now);
-        }
-    }
     // the categories of every followed channel: a switch twitch's list of live streams could not show. the same switch
     // told by the list a moment before is not a second row (`streamev`: the game each channel was last told)
+    let mut pages = Vec::new();
     if let Some(g) = games {
         let st = &mut app.special.live_rows;
         st.games_at = Some(at);
         if g.ids_read {
             st.follow_ids = Some((at, g.ids));
         }
-        let changes = st.games.feed(g.channels, g.whole);
-        for c in &changes {
-            if let Some(l) = streampoll::line(c) {
-                crate::feed::take_line(app, l, now);
+        pages = st.games.feed(g.channels, g.whole);
+    }
+    for c in streampoll::in_order(&fed.changes, pages) {
+        // a sign-off the room already said (this run holds the channel not live) is not told again
+        if let Change::Offline(l) = &c {
+            if !app.streams.is_live(l.platform, &l.login) {
+                continue;
             }
+        }
+        if let Some(l) = streampoll::line(&c) {
+            crate::feed::take_line(app, l, now);
         }
     }
 }
@@ -560,6 +556,13 @@ fn round(job: Job) -> Answer {
                         })
                         .cloned()
                         .collect();
+                    // twitch's list names no kick channel: the kick follows kept on this machine are asked on their own
+                    let kick: Vec<Dev> = follows
+                        .iter()
+                        .filter(|d| d.platform == Platform::Kick)
+                        .cloned()
+                        .collect();
+                    let rest = with_tabs(&rest, &kick);
                     if !rest.is_empty() {
                         match status(&rest, &before, &ends) {
                             Ok(more) => live.extend(more),
