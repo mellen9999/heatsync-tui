@@ -322,10 +322,10 @@ fn a_key_does_no_paint_work_and_its_redraw_in_the_same_step_makes_no_new_cut() {
     end(a);
 }
 
-/// the whole of what a key costs while paints move: the key, then the frame it asks for. a screenful of
-/// moving names must not make that slower than a screenful of still ones by more than a frame's allowance.
+/// the whole of what a key costs while paints move: the key, then the frame it asks for. the frame reads the
+/// cuts the step already made, so forty moving names cost what forty still ones do.
 #[test]
-fn a_key_while_forty_names_move_is_answered_in_the_same_budget_as_with_forty_still_ones() {
+fn a_key_while_forty_names_move_costs_what_it_does_with_forty_still_ones() {
     fn many(hs: &Value) -> App {
         let mut a = app_with(hs);
         for n in 0..40 {
@@ -346,8 +346,11 @@ fn a_key_while_forty_names_move_is_answered_in_the_same_budget_as_with_forty_sti
         a.mode = InputMode::Insert;
         a
     }
+    /// one key and the frame it asks for. `ms` is the clock: it moves 40ms a key, so over the run the paint
+    /// step would move on if the redraw were let to.
     fn one_key_and_its_frame(a: &mut App, ms: u64) -> Duration {
-        crate::paintclock::begin_frame_at(ms);
+        crate::paintclock::note_key_at(ms);
+        crate::paintclock::begin_at(ms, false);
         let t = Instant::now();
         crate::input::handle_key(
             a,
@@ -364,21 +367,48 @@ fn a_key_while_forty_names_move_is_answered_in_the_same_budget_as_with_forty_sti
     }
     let median = |hs: &Value| {
         let mut a = many(hs);
-        // every sample is a new step: each one cuts all forty names again, the worst a key can land on
-        let mut v: Vec<Duration> = (0..30)
-            .map(|k| one_key_and_its_frame(&mut a, T0 + k * STEP))
+        // the paint's own frame was drawn first, as the loop does: this is the step the keys land in
+        crate::paintclock::begin_frame_at(T0);
+        drop(screen(&a));
+        crate::paintclock::end_frame();
+        let cuts = crate::paintruns::made();
+        let mut v: Vec<Duration> = (0..200)
+            .map(|k| one_key_and_its_frame(&mut a, T0 + 5 + k * 40))
             .collect();
+        // 200 keys over 8 seconds, and not one new cut: the redraws kept the step
+        assert_eq!(crate::paintruns::made(), cuts, "a key's redraw made a cut");
         v.sort();
         v[v.len() / 2]
     };
     let moving = median(&scene_paint());
     let still = median(&still_paint());
-    eprintln!("a key and its frame, forty names: moving {moving:?}, still {still:?}");
-    // a debug build, a loaded box: the bar is the loop's own frame cap (33ms), and the moving screen not
-    // running away from the still one
+    // for the record: the same keys with the redraw let to move the step on (every key a fresh step, so
+    // forty names are cut again each time): what a key cost before it kept the step
+    let fresh = {
+        let mut a = many(&scene_paint());
+        let mut v: Vec<Duration> = (0..200)
+            .map(|k| {
+                let ms = T0 + k * STEP;
+                crate::paintclock::begin_frame_at(ms);
+                let t = Instant::now();
+                drop(screen(&a));
+                let took = t.elapsed();
+                crate::paintclock::end_frame();
+                a.mode = InputMode::Insert;
+                took
+            })
+            .collect();
+        v.sort();
+        v[v.len() / 2]
+    };
+    eprintln!("(a redraw on a fresh step, forty names cut again: {fresh:?})");
+    eprintln!(
+        "a key and its frame, forty names, median of 200: moving {moving:?}, still {still:?}"
+    );
     assert!(moving < Duration::from_millis(33), "moving: {moving:?}");
+    // the same work, within noise (the plate puts a background on each name's cells)
     assert!(
-        moving < still * 4 + Duration::from_millis(5),
+        moving < still + still / 4 + Duration::from_micros(150),
         "moving {moving:?} vs still {still:?}"
     );
     crate::layout::pretend_colorterm(false);
@@ -386,16 +416,21 @@ fn a_key_while_forty_names_move_is_answered_in_the_same_budget_as_with_forty_sti
 }
 
 #[test]
-fn input_waiting_always_goes_before_an_animation_frame() {
-    assert!(crate::sched::paint_frame(true, false));
+fn input_waiting_always_goes_before_an_animation_frame_and_typing_or_a_window_away_hold_all_motion()
+{
+    use crate::sched::{animation_frame, moving_ok};
+    assert!(animation_frame(true, false));
     assert!(
-        !crate::sched::paint_frame(true, true),
+        !animation_frame(true, true),
         "a key waits: it is read first"
     );
     assert!(
-        !crate::sched::paint_frame(false, false),
-        "nothing due, nothing drawn"
+        !animation_frame(false, false),
+        "nothing wanted, nothing drawn"
     );
+    assert!(moving_ok(false, false));
+    assert!(!moving_ok(true, false), "a window nobody looks at");
+    assert!(!moving_ok(false, true), "someone is typing");
 }
 
 /// cpu seconds this process has used, user and system.

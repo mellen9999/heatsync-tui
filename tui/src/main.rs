@@ -1476,10 +1476,24 @@ fn run(
         dirty |= statusrow::settle(&mut app);
         let (loaded, changed) = tabwarm::wake(&mut app);
         dirty |= tabwarm::redraw(changed, loaded);
+        // motion (an emote's flip, a name paint's step) is for a window in front and nobody typing: a key's
+        // echo never queues behind a frame of it, and a window nobody looks at is written nothing
+        let moving_ok = sched::moving_ok(paintclock::away(), gate.typing(Instant::now()));
+        let emote_flip = if moving_ok {
+            emote_mode(&app).next_flip_in()
+        } else {
+            None
+        };
+        let paint_due = moving_ok && paintclock::due();
+        // a frame of motion alone, with a key, paste or click waiting: not drawn, the input is read first
+        let motion = !dirty
+            && (emote_flip.is_some() || paint_due)
+            && sched::animation_frame(true, event::poll(Duration::ZERO)?);
         // an animation frame came due and nothing else changed: only the frames that advanced are
         // written (see EmoteStore::animate), no layout and no text. anything new draws in full
-        let alone = !dirty
+        let alone = motion
             && !loaded
+            && !paint_due
             && matches!(emote_mode(&app), layout::EmoteMode::Term(s)
                 if s.animates_alone() && s.next_flip_in().is_some());
         if alone {
@@ -1489,6 +1503,7 @@ fn run(
                     sync_gate.open();
                 }
                 let back = terminal.backend().cursor_restore();
+                store.hold_clock(false);
                 sched::close_frame(sync_gate, &mut out, sync, tmux, |out| {
                     let drawn = store.animate(out);
                     out.write_all(&back)?;
@@ -1497,13 +1512,11 @@ fn run(
                 // a slow pty stretches the cadence for these frames too (see the full draw below)
                 draw_cost = (draw_cost * 3 + drew_at.elapsed()) / 4;
             }
-        } else if dirty
-            || emote_mode(&app).next_flip_in().is_some()
-            || (paintclock::due() && sched::paint_frame(true, event::poll(Duration::ZERO)?))
-        {
+        } else if dirty || motion {
             // snapshot the animation clock + reset the per-draw blit budget, so every
             // emote in this frame is sampled at the same instant.
             if let Some(store) = &app.store {
+                store.hold_clock(!moving_ok);
                 store.begin_frame();
             }
             let drew_at = Instant::now();
@@ -1521,7 +1534,7 @@ fn run(
                 sync_gate.open();
             }
             // every painted name in the frame is drawn at one instant (see paintclock.rs)
-            paintclock::begin_frame();
+            paintclock::begin_frame(!dirty);
             let drew = terminal.draw(|f| {
                 ui(f, &app);
                 draw::settle_frame(f.buffer_mut(), emote_mode(&app));
@@ -1614,10 +1627,14 @@ fn run(
         let tick_left = tick.saturating_sub(last.elapsed());
         // the soonest the emotes or the paints want a frame: a moving paint is asked for 8 times a second
         // while one is on screen and the window is in front, never otherwise
-        let flip = [emote_mode(&app).next_flip_in(), paintclock::next_in()]
-            .into_iter()
-            .flatten()
-            .min();
+        let ok_now = sched::moving_ok(paintclock::away(), gate.typing(Instant::now()));
+        let flip = [
+            ok_now.then(|| emote_mode(&app).next_flip_in()).flatten(),
+            paintclock::next_in(),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         let wait = sched::wait_for(flip, draw_cost, tick_left);
         // wake often enough to pick up chat, but only to look: no draw unless
         // something arrived (see `dirty`).
@@ -1666,6 +1683,7 @@ fn run(
             woke = true;
             match event::read()? {
                 Event::Key(k) => {
+                    paintclock::note_key();
                     let now = Instant::now();
                     gate.note_key(now);
                     dlog.key();
@@ -1680,6 +1698,7 @@ fn run(
                     }
                 }
                 Event::Paste(text) => {
+                    paintclock::note_key();
                     gate.note_key(Instant::now());
                     input::paste(&mut app, &text);
                 }

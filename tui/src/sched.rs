@@ -38,11 +38,19 @@ pub fn wait_for(flip: Option<Duration>, draw_cost: Duration, tick_left: Duration
     }
 }
 
-/// does a moving name paint get its frame now? only when one is due and no key, paste or click is waiting:
-/// input is always read and answered before an animation frame is drawn, so painting never stands between
-/// a key and the screen.
-pub fn paint_frame(due: bool, input_waiting: bool) -> bool {
-    due && !input_waiting
+/// may anything on the screen move right now? only in a window that is in front (a terminal that sends no
+/// focus reports is taken to be in front) and while nobody is typing: an emote or a name paint is for looking
+/// at, and a key's echo must not queue behind a frame of either. a held emote keeps the frame it shows, a held
+/// paint the step it has.
+pub fn moving_ok(away: bool, typing: bool) -> bool {
+    !away && !typing
+}
+
+/// does an animation frame (an emote's flip or a paint's step, nothing else changed) get drawn now? only when
+/// one is wanted and no key, paste or click is waiting: input is always read and answered first, so a frame of
+/// motion never stands between a key and the screen.
+pub fn animation_frame(wanted: bool, input_waiting: bool) -> bool {
+    wanted && !input_waiting
 }
 
 /// synchronized output (DECSET 2026) holds presentation until a frame is whole,

@@ -17,6 +17,12 @@ use std::time::Duration;
 /// a paint's frame, in milliseconds: 8 a second. the cut of a name is made once per step.
 pub(crate) const STEP_MS: u64 = 125;
 
+/// while the composer is in use (the scheduler's typing hold) a redraw that is not the paints' own keeps the
+/// step it had: it reads the cuts already made and does no paint work, so typing costs the same with moving
+/// names on screen as with still ones. nothing asks for the paints' own frame meanwhile (`sched::moving_ok`),
+/// and the first redraw once the keys have stopped moves the step on.
+pub(crate) const KEY_HOLD_MS: u64 = crate::sched::TYPING_HOLD.as_millis() as u64;
+
 // the person's own switch (`animate_paints=off`). a test holds its own, so one test's switch never stops
 // another's paint.
 #[cfg(not(test))]
@@ -36,10 +42,12 @@ struct Frame {
     moving: bool,
     /// the terminal window is known to be unfocused: nothing moves for nobody.
     away: bool,
+    /// when the last key was pressed (unix milliseconds), 0 = never.
+    key: u64,
 }
 
 thread_local! {
-    static FRAME: Cell<Frame> = const { Cell::new(Frame { at: 0, seen: false, moving: false, away: false }) };
+    static FRAME: Cell<Frame> = const { Cell::new(Frame { at: 0, seen: false, moving: false, away: false, key: 0 }) };
 }
 
 /// the person turned paint motion off (`animate_paints=off`).
@@ -62,18 +70,47 @@ pub(crate) fn still() -> bool {
     off() || crate::emote::switch::still()
 }
 
+/// the terminal window is known to be unfocused.
+pub(crate) fn away() -> bool {
+    FRAME.with(|f| f.get().away)
+}
+
 /// the terminal window gained or lost focus.
 pub(crate) fn set_away(away: bool) {
     FRAME.with(|f| f.set(Frame { away, ..f.get() }));
 }
 
-/// a frame starts: every name in it is drawn at this instant.
-pub(crate) fn begin_frame() {
-    begin_frame_at(crate::clock::now_ms().max(0) as u64);
+/// a key was pressed.
+pub(crate) fn note_key() {
+    note_key_at(crate::clock::now_ms().max(0) as u64);
 }
 
+pub(crate) fn note_key_at(ms: u64) {
+    FRAME.with(|f| f.set(Frame { key: ms, ..f.get() }));
+}
+
+/// a frame starts: every name in it is drawn at this instant. `paint_only` = nothing but the paints' own
+/// step asked for it; any other frame right after a key keeps the step it had (see [`KEY_HOLD_MS`]).
+pub(crate) fn begin_frame(paint_only: bool) {
+    begin_at(crate::clock::now_ms().max(0) as u64, paint_only);
+}
+
+/// a frame that moves the step on.
+#[cfg(test)]
 pub(crate) fn begin_frame_at(ms: u64) {
-    let at = if still() { 0 } else { ms - ms % STEP_MS };
+    begin_at(ms, true);
+}
+
+pub(crate) fn begin_at(ms: u64, paint_only: bool) {
+    let f = FRAME.with(Cell::get);
+    let held = !paint_only && f.at != 0 && ms.saturating_sub(f.key) < KEY_HOLD_MS && f.key != 0;
+    let at = if still() {
+        0
+    } else if held {
+        f.at
+    } else {
+        ms - ms % STEP_MS
+    };
     FRAME.with(|f| {
         f.set(Frame {
             at,
@@ -152,6 +189,21 @@ mod tests {
         begin_frame_at(2_000_125);
         end_frame();
         assert_eq!(next_in(), None);
+    }
+
+    #[test]
+    fn a_redraw_a_key_asked_for_keeps_the_step_and_the_paints_own_frame_moves_it_on() {
+        begin_frame_at(7_000_000);
+        end_frame();
+        note_key_at(7_000_050);
+        begin_at(7_001_000, false);
+        assert_eq!(at(), 7_000_000, "the key's redraw reads what the step made");
+        begin_at(7_001_000, true);
+        assert_eq!(at(), 7_001_000, "the paints' own frame goes on");
+        note_key_at(7_001_100);
+        begin_at(7_003_000, false);
+        assert_eq!(at(), 7_003_000, "the keys stopped: any redraw goes on");
+        note_key_at(0);
     }
 
     #[test]

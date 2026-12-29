@@ -322,6 +322,9 @@ pub struct EmoteStore {
     /// animation clock snapshotted once per draw, so every emote in a frame is
     /// sampled at the SAME instant (deterministic frame, exact flip scheduling).
     now_ms: Cell<u64>,
+    /// the clock is held: a draw keeps every emote on the frame it shows, so a redraw the person asked for
+    /// (a key's echo) or one in a window nobody looks at writes no animation frame (see `sched::moving_ok`).
+    clock_held: Cell<bool>,
     /// soonest ms-to-flip among the animated emotes ACTUALLY DRAWN this frame,
     /// recorded by frame() as a free by-product of picking the frame index. this
     /// is what the event loop sleeps on — off-screen animations never wake it.
@@ -504,6 +507,7 @@ impl EmoteStore {
             #[cfg(test)]
             pinned_ms: Cell::new(None),
             now_ms: Cell::new(0),
+            clock_held: Cell::new(false),
             next_flip_ms: Cell::new(u64::MAX),
             budget_left: Cell::new(DRAW_BUDGET),
             lru: Cell::new(0),
@@ -789,10 +793,18 @@ impl EmoteStore {
     /// emote in this frame is then sampled at the same instant. the LRU watermark
     /// taken here is what marks "touched since last frame" = on screen.
     pub fn begin_frame(&self) {
-        self.now_ms.set(self.clock_ms());
+        if !self.clock_held.get() {
+            self.now_ms.set(self.clock_ms());
+        }
         self.budget_left.set(DRAW_BUDGET);
         self.next_flip_ms.set(u64::MAX);
         self.frame_mark.set(self.lru.get());
+    }
+
+    /// hold the animation clock (or let it run again): while held, a draw samples every picture where the
+    /// last one did, so no emote advances and nothing animated is written.
+    pub fn hold_clock(&self, on: bool) {
+        self.clock_held.set(on);
     }
 
     #[cfg(not(test))]
@@ -1138,6 +1150,7 @@ impl EmoteStore {
             start: Instant::now(),
             pinned_ms: Cell::new(Some(0)),
             now_ms: Cell::new(0),
+            clock_held: Cell::new(false),
             next_flip_ms: Cell::new(u64::MAX),
             budget_left: Cell::new(DRAW_BUDGET),
             lru: Cell::new(0),
@@ -2168,6 +2181,32 @@ mod tests {
         // and it is the clock's frame, not a counter of its own
         s.now_ms.set(70);
         assert_eq!(shown(&s, &big_key("u/Dance")), 1);
+    }
+
+    /// a held clock keeps every emote on the frame it shows: a redraw a key asked for, or one in a window
+    /// nobody looks at, advances nothing and so has no animation frame to write.
+    #[test]
+    fn a_held_clock_keeps_every_emote_on_the_frame_it_shows_until_it_is_let_go() {
+        let mut s = EmoteStore::test_store(8, 16);
+        s.test_ready_sixel("u/Dance", &[60, 80, 100, 40]);
+        let shown = |s: &EmoteStore| {
+            s.begin_frame();
+            s.frame("u/Dance").expect("ready");
+            let Some(Entry::Ready(a)) = s.cache.get("u/Dance") else {
+                unreachable!()
+            };
+            a.shown.get()
+        };
+        s.test_clock(0);
+        let first = shown(&s);
+        s.hold_clock(true);
+        for ms in [70, 150, 250, 10_000] {
+            s.test_clock(ms);
+            assert_eq!(shown(&s), first, "held at {ms}ms");
+        }
+        s.hold_clock(false);
+        s.test_clock(70);
+        assert_eq!(shown(&s), 1, "let go: the clock's own frame");
     }
 
     #[test]
