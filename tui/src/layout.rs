@@ -1253,7 +1253,8 @@ fn layout_rows(
         for w in words.split(' ').filter(|w| !w.is_empty()) {
             b.word(w, hue);
         }
-        if !m.text.is_empty() {
+        // only a go-live carries the stream's title: a switch is the streamer and the game
+        if n.kind == heatsync_core::NoteKind::Live && !m.text.is_empty() {
             b.word("·", palette::DIM);
             layout_text_in(
                 &mut b,
@@ -3260,6 +3261,14 @@ mod wrap_tests {
                 "c_7 ● switched to Doom",
                 Color::Cyan,
             ),
+            // a switch row that somehow holds a title still draws none
+            (
+                NoteKind::Category,
+                "switched to Doom",
+                "rip and tear",
+                "c_7 ● switched to Doom",
+                Color::Cyan,
+            ),
             (
                 NoteKind::Offline,
                 "went offline",
@@ -3301,7 +3310,7 @@ mod wrap_tests {
                 assert_eq!(st.fg, Some(hue), "{w}");
                 assert!(!st.add_modifier.contains(Modifier::ITALIC), "{w}");
             }
-            if !title.is_empty() {
+            if !title.is_empty() && kind == NoteKind::Live {
                 assert_eq!(fg("·").unwrap().fg, palette::DIM.fg);
                 assert_eq!(fg("rip").unwrap().fg, palette::TEXT.fg);
                 assert_eq!(fg("tear").unwrap().fg, palette::TEXT.fg);

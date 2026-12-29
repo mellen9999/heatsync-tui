@@ -1507,6 +1507,30 @@ fn privmsg_bits_become_a_cheer_note() {
 }
 
 #[test]
+fn a_go_live_keeps_the_streams_title_and_a_switch_never_does() {
+    // the room's frame and the followed channel's frame, both carrying a title
+    for ty in ["stream", "follow:stream"] {
+        let on = format!(
+            r#"{{"type":"{ty}:online","platform":"twitch","channel":"c_7","game":"Doom","title":"rip and tear"}}"#
+        );
+        match parse(&on) {
+            Event::Chat(l) => assert_eq!(l.content, "rip and tear", "{ty}"),
+            _ => panic!("{ty}"),
+        }
+        let sw = format!(
+            r#"{{"type":"{ty}:update","platform":"twitch","channel":"c_7","game":"Quake","title":"new title","prevGame":"Doom","prevTitle":"old title"}}"#
+        );
+        match parse(&sw) {
+            Event::Chat(l) => {
+                assert_eq!(l.note.unwrap().what, "switched to Quake", "{ty}");
+                assert_eq!(l.content, "", "{ty}");
+            }
+            _ => panic!("{ty}"),
+        }
+    }
+}
+
+#[test]
 fn stream_frames_route_by_platform_and_channel() {
     let online = r##"{"type":"stream:online","platform":"kick","channel":"x_7",
         "game":"Just Chatting","title":"BIG DAY"}"##;
