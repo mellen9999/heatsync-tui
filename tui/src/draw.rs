@@ -479,7 +479,6 @@ pub(crate) fn draw_active(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode)
 /// `budget`: the pictures the frame has left for it.
 fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budget: Budget) {
     let ch = &app.channels[app.focus];
-    let set = &app.emotes[app.focus];
     let pin = ch.visible_pin();
     let pred = crate::prednet::login_of(ch)
         .filter(|_| app.events.get(heatsync_core::events::Switch::Pred))
@@ -639,7 +638,7 @@ fn draw_active_with(f: &mut Frame, area: Rect, app: &App, mode: EmoteMode, budge
             });
             let mut rows = layout_message(
                 m,
-                crate::inline::row_set(set, &app.globals, m),
+                crate::titleemotes::row_set(app, app.focus, m),
                 if pics == Pics::Words {
                     EmoteMode::Text
                 } else {

@@ -272,6 +272,7 @@ mod talk;
 mod thread;
 mod ticket;
 mod ticketread;
+mod titleemotes;
 mod tmuxenv;
 mod tokens;
 mod tour;
@@ -692,6 +693,7 @@ fn chat(args: &[String]) -> io::Result<()> {
             sync: mutesync::pipe(),
             personal: personal::Hub::new(cfg.personal_emotes),
             tickets: Default::default(),
+            title_sets: Default::default(),
             livepicks: Default::default(),
             livegifs: Default::default(),
             fev: Default::default(),
@@ -1117,6 +1119,7 @@ fn build_live(
         sync: mutesync::pipe(),
         personal: personal::Hub::new(personal),
         tickets: Default::default(),
+        title_sets: Default::default(),
         livepicks: Default::default(),
         livegifs: Default::default(),
         fev: Default::default(),
@@ -1762,6 +1765,7 @@ fn run(
             emotesync::pump(&mut app);
             personal::pump(&mut app);
             ticketread::pump(&mut app);
+            titleemotes::pump(&mut app);
             seasonask::pump(&mut app);
             cheers::pump(&mut app);
             crowd::pump(&mut app);

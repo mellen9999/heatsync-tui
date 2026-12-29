@@ -1067,6 +1067,7 @@ pub(crate) mod tests {
             sync: crate::mutesync::pipe(),
             personal: Default::default(),
             tickets: Default::default(),
+            title_sets: Default::default(),
             livepicks: Default::default(),
             livegifs: Default::default(),
             fev: Default::default(),

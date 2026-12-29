@@ -241,6 +241,8 @@ pub(crate) struct App {
     pub(crate) personal: crate::personal::Hub,
     /// the picks of the emote tickets other people's lines carry, asked for once each (memory only).
     pub(crate) tickets: crate::ticketread::Tickets,
+    /// the streamers' own emote sets a go-live row's title reads (see `titleemotes`), asked for once each.
+    pub(crate) title_sets: crate::titleemotes::TitleSets,
     /// the picks a sender's app told the room for lines on their way (see `livepick`).
     pub(crate) livepicks: crate::livepick::LivePicks,
     /// the pictures of a gif-keyboard line told to the room before the line came (see `livegif`).
