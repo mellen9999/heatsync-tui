@@ -479,10 +479,7 @@ fn chip_look(a: &App, word: &str) -> (bool, usize) {
 #[test]
 fn a_youtube_chip_is_struck_when_unlinked_or_not_live_and_plain_when_both_are_fine() {
     let mut a = app();
-    a.channels[0].extra = vec![
-        (Platform::Twitch, "poke".into()),
-        (Platform::Youtube, "@lofi".into()),
-    ];
+    a.channels[0].extra = vec![(Platform::Youtube, "@lofi".into())];
     a.mode = InputMode::Insert;
     // nothing said by youtube yet: plain (an unknown is not a verdict)
     assert!(!chip_look(&a, "Y").0, "no answer yet: plain");

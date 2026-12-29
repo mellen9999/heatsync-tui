@@ -2584,7 +2584,7 @@ mod wrap_tests {
             "{words:?}"
         );
         assert_eq!(palette::READ, ratatui::style::Color::Rgb(128, 128, 128));
-        assert_eq!(crate::fill::of(&m, false), None, "no fill");
+        assert_eq!(crate::fill::of(&m, false, false), None, "no fill");
     }
 
     // a shoutout and a hype train's standing are rows of the room: their words, on one line when they fit, the

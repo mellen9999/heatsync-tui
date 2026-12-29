@@ -101,11 +101,6 @@ impl LiveTabs {
         ch.kind == TabKind::Channel && ch.subs().any(|(p, n)| self.live.has(p, n))
     }
 
-    /// does the dot say this one channel is live now?
-    pub(crate) fn is_on(&self, p: Platform, name: &str) -> bool {
-        self.live.has(p, name)
-    }
-
     /// did the socket say this youtube feed is off the air (not live, or its stream ended)?
     pub(crate) fn is_off_air(&self, name: &str) -> bool {
         self.off_air.contains(&name.to_lowercase())
