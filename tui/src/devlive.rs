@@ -23,6 +23,10 @@
 //! reads a channel. a read that fails (429, 5xx, no answer) is waited out for longer each time and changes
 //! nothing; the first good read only starts the book (whoever is live already is not news). nothing is written to
 //! disk and nothing here prints or logs a token.
+//!
+//! twitch's own list holds live streams only, so a category set before going live (a switch heatsync's server tells a
+//! signed-in account the moment the streamer makes it) is read apart, from every followed channel's own page (Get
+//! Followed Channels, then Get Channel Information a hundred at a time), about once a minute.
 
 use std::collections::HashSet;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -32,7 +36,7 @@ use std::time::{Duration, Instant};
 use heatsync_core::events::Switch;
 use heatsync_core::livedots::askable;
 use heatsync_core::localfollows::Follows;
-use heatsync_core::streampoll::{self, Change, Live, Tracker};
+use heatsync_core::streampoll::{self, Change, Games, Live, Tracker, MAX_FOLLOWS};
 use heatsync_core::Platform;
 
 use crate::app::{App, Feed};
@@ -40,6 +44,10 @@ use crate::grant::{agent, Check, Source};
 use crate::{clock, http, picker};
 
 const EVERY: Duration = Duration::from_secs(90);
+/// every followed channel's category is read this often.
+const GAMES: Duration = Duration::from_secs(60);
+/// who is followed is read again this often.
+const FOLLOWS_AGE: Duration = Duration::from_secs(600);
 const SOON: Duration = Duration::from_secs(3);
 /// the longest a failing read waits before it tries again.
 const CAP: Duration = Duration::from_secs(15 * 60);
@@ -59,6 +67,8 @@ pub(crate) struct Ends {
     helix: String,
     status: Ask,
     every: Duration,
+    /// every followed channel's category (None: never read)
+    games: Option<Duration>,
     soon: Duration,
     cap: Duration,
 }
@@ -69,6 +79,7 @@ impl Default for Ends {
             helix: "https://api.twitch.tv/helix".into(),
             status: Arc::new(http::live_status),
             every: EVERY,
+            games: Some(GAMES),
             soon: SOON,
             cap: CAP,
         }
@@ -115,6 +126,20 @@ struct Answer {
     kind: Kind,
     lives: Result<Vec<Live>, Fail>,
     look: Option<Look>,
+    games: Option<GamesRead>,
+}
+
+/// who is followed, as it was last read: None = read it again.
+type FollowIds = Option<Vec<String>>;
+
+/// one read of every followed channel's category.
+struct GamesRead {
+    /// who is followed (what the read asked about), and whether the list was read this round (else it is the one held)
+    ids: Vec<String>,
+    ids_read: bool,
+    channels: Vec<Live>,
+    /// every call was answered
+    whole: bool,
 }
 
 struct Job {
@@ -123,6 +148,8 @@ struct Job {
     src: Option<Arc<Source>>,
     look: Option<Look>,
     follows: Vec<Dev>,
+    /// every followed channel's category is due: who is followed, as last read
+    games: Option<FollowIds>,
     /// the channels open as tabs (twitch and kick), followed or not
     tabs: Vec<Dev>,
     /// who is live now, per platform (names live-status could not check stay as they were)
@@ -132,6 +159,10 @@ struct Job {
 
 pub(crate) struct State {
     tracker: Tracker,
+    /// the category every followed channel is on, live or not (twitch's own list only)
+    games: Games,
+    games_at: Option<Instant>,
+    follow_ids: Option<(Instant, Vec<String>)>,
     kind: Option<Kind>,
     next: Option<Instant>,
     wait: Duration,
@@ -153,6 +184,9 @@ impl Default for State {
         let (tx, rx) = channel();
         State {
             tracker: Tracker::default(),
+            games: Games::default(),
+            games_at: None,
+            follow_ids: None,
             kind: None,
             next: None,
             wait: EVERY,
@@ -171,6 +205,9 @@ impl Default for State {
 impl State {
     fn reset(&mut self) {
         self.tracker = Tracker::default();
+        self.games.reset();
+        self.games_at = None;
+        self.follow_ids = None;
         self.kind = None;
         self.next = None;
         self.wait = self.ends.every;
@@ -294,11 +331,25 @@ fn tick_at(app: &mut App, at: Instant) {
         return;
     }
     st.inflight = true;
+    let games = st
+        .ends
+        .games
+        .filter(|gap| {
+            st.games_at
+                .is_none_or(|t| at.saturating_duration_since(t) >= *gap)
+        })
+        .map(|_| {
+            st.follow_ids
+                .as_ref()
+                .filter(|(t, _)| at.saturating_duration_since(*t) < FOLLOWS_AGE)
+                .map(|(_, ids)| ids.clone())
+        });
     let job = Job {
         account,
         src,
         look: st.look.clone(),
         follows,
+        games,
         tabs,
         before: (
             st.tracker.names(Platform::Twitch),
@@ -338,8 +389,11 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
     // a new source starts a new book: a change of source is not news
     if st.kind != Some(ans.kind) {
         st.tracker = Tracker::default();
+        st.games.reset();
+        st.games_at = None;
         st.kind = Some(ans.kind);
     }
+    let games = ans.games;
     // live-status may list a channel before it names its game: absent is unknown, never a switch
     let mut lives = lives;
     let learned = if matches!(ans.kind, Kind::Status | Kind::Account) {
@@ -375,6 +429,21 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
         }
         if let Some(l) = streampoll::line(c) {
             crate::feed::take_line(app, l, now);
+        }
+    }
+    // the categories of every followed channel: a switch twitch's list of live streams could not show. the same switch
+    // told by the list a moment before is not a second row (`streamev`: the game each channel was last told)
+    if let Some(g) = games {
+        let st = &mut app.special.live_rows;
+        st.games_at = Some(at);
+        if g.ids_read {
+            st.follow_ids = Some((at, g.ids));
+        }
+        let changes = st.games.feed(g.channels, g.whole);
+        for c in &changes {
+            if let Some(l) = streampoll::line(c) {
+                crate::feed::take_line(app, l, now);
+            }
         }
     }
 }
@@ -422,6 +491,7 @@ fn round(job: Job) -> Answer {
         src,
         mut look,
         follows,
+        games,
         tabs,
         before,
         ends,
@@ -488,10 +558,16 @@ fn round(job: Job) -> Answer {
                         }
                     }
                 }
+                // twitch's list answered: every followed channel's own category, when it is due
+                let games = match (&lives, games) {
+                    (Ok(_), Some(held)) => Some(read_games(l, &ends, held)),
+                    _ => None,
+                };
                 return Answer {
                     kind: Kind::Helix,
                     lives,
                     look,
+                    games,
                 };
             }
         }
@@ -506,6 +582,7 @@ fn round(job: Job) -> Answer {
         kind: Kind::Status,
         lives,
         look,
+        games: None,
     }
 }
 
@@ -540,6 +617,7 @@ fn account_round(
         kind: Kind::Account,
         lives: Ok(lives),
         look,
+        games: None,
     }
 }
 
@@ -566,6 +644,81 @@ fn failed(kind: Kind, why: Fail, look: Option<Look>) -> Answer {
         kind,
         lives: Err(why),
         look,
+        games: None,
+    }
+}
+
+/// a helix call as this login makes it: one answer, 200 or nothing (twitch being busy only costs this round's read).
+fn helix_get(
+    l: &Look,
+    ends: &Ends,
+    path: &str,
+    query: &[(&str, &str)],
+) -> Option<serde_json::Value> {
+    let mut req = agent()
+        .get(format!("{}/{path}", ends.helix))
+        .header("Authorization", &format!("Bearer {}", l.token))
+        .header("Client-Id", &l.client_id);
+    for (k, v) in query {
+        req = req.query(k, v);
+    }
+    let mut r = req.call().ok()?;
+    if r.status().as_u16() != 200 {
+        return None;
+    }
+    r.body_mut().with_config().limit(MAX_BODY).read_json().ok()
+}
+
+/// every followed channel's own category, live or not: who is followed (`held` is the list as last read, None = read it
+/// now), then each channel's page a hundred at a time. a call that fails stops the read short, and what it reached
+/// still counts (`whole` says it did not reach everyone).
+fn read_games(l: &Look, ends: &Ends, held: FollowIds) -> GamesRead {
+    let ids_read = held.is_none();
+    let mut ids = held.unwrap_or_default();
+    if ids_read {
+        let mut after: Option<String> = None;
+        while ids.len() < MAX_FOLLOWS {
+            let mut q = vec![("user_id", l.user_id.as_str()), ("first", "100")];
+            if let Some(a) = &after {
+                q.push(("after", a));
+            }
+            let Some((page, next)) = helix_get(l, ends, "channels/followed", &q)
+                .as_ref()
+                .and_then(streampoll::follows_page)
+            else {
+                // the list could not be read (or only part of it): what it reached is used, the rest next time
+                break;
+            };
+            ids.extend(page);
+            match next {
+                Some(c) => after = Some(c),
+                None => break,
+            }
+        }
+        ids.truncate(MAX_FOLLOWS);
+    }
+    let (mut channels, mut whole) = (Vec::new(), true);
+    for chunk in ids.chunks(100) {
+        let q: Vec<(&str, &str)> = chunk
+            .iter()
+            .map(|i| ("broadcaster_id", i.as_str()))
+            .collect();
+        match helix_get(l, ends, "channels", &q)
+            .as_ref()
+            .and_then(streampoll::channels)
+        {
+            Some(rows) => channels.extend(rows),
+            None => {
+                whole = false;
+                break;
+            }
+        }
+    }
+    GamesRead {
+        ids_read: ids_read && !ids.is_empty(),
+        ids,
+        channels,
+        whole,
     }
 }
 

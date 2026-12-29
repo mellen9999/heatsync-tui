@@ -107,9 +107,11 @@ fn app(src: Option<Arc<Source>>, base: &str, status: Ask) -> App {
         connected: true,
     };
     a.twitch_src = src;
+    // the older tests keep the old pace and read no channel pages: the new ones below turn them on
     a.special.live_rows.ends = Ends {
         helix: base.into(),
         status,
+        games: None,
         ..Ends::default()
     };
     a
@@ -922,4 +924,121 @@ fn a_login_whose_list_cannot_be_read_falls_to_this_machines_own_follows() {
             .any(|c| c.0.contains(&"amy_7".to_string())),
         "the kept follow was asked about"
     );
+}
+
+/// a helix whose list of live follows is `live`, whose followed channels are `dansgaming` (id 31), and whose channel
+/// pages say the category in `game` right now.
+fn channel_pages(live: Vec<serde_json::Value>, game: Arc<Mutex<String>>) -> (String, Seen) {
+    helix(move |_, line| {
+        if line.contains("/streams/followed") {
+            page(&live, None)
+        } else if line.contains("/channels/followed") {
+            (
+                200,
+                serde_json::json!({"data": [{"broadcaster_id": "31", "broadcaster_login": "dansgaming"}], "pagination": {}})
+                    .to_string(),
+            )
+        } else {
+            let g = game.lock().unwrap().clone();
+            (
+                200,
+                serde_json::json!({"data": [{"broadcaster_id": "31", "broadcaster_login": "dansgaming", "game_name": g, "title": "t"}]})
+                    .to_string(),
+            )
+        }
+    })
+}
+
+fn calls(seen: &Seen, path: &str) -> usize {
+    seen.lock()
+        .unwrap()
+        .iter()
+        .filter(|h| h.to_lowercase().starts_with(&format!("get {path}")))
+        .count()
+}
+
+/// twitch's list of live follows never names a category set before the stream starts: the channel's own page does,
+/// so the switch is a row, in every room tab, though the channel is not live and was never in the list
+#[test]
+fn a_category_set_before_going_live_is_a_switched_to_row_read_from_the_channels_page() {
+    let game = Arc::new(Mutex::new("Just Chatting".to_string()));
+    let (base, seen) = channel_pages(vec![], game.clone());
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    a.special.live_rows.ends.games = Some(GAMES);
+    let t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty(), "the first read only starts the book");
+    assert_eq!(
+        (
+            calls(&seen, "/channels/followed"),
+            calls(&seen, "/channels?")
+        ),
+        (1, 1)
+    );
+    let q = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|h| h.to_lowercase().contains("get /channels?"))
+        .cloned()
+        .unwrap();
+    assert!(
+        q.contains("broadcaster_id=31")
+            && q.to_lowercase().contains("bearer tok")
+            && q.to_lowercase().contains("client-id: cid"),
+        "{q}"
+    );
+    *game.lock().unwrap() = "Elden Ring".into();
+    poll(&mut a, t + GAMES - Duration::from_secs(1));
+    assert!(
+        words(&a).is_empty(),
+        "the channel pages are read once a minute, not before"
+    );
+    assert_eq!(calls(&seen, "/channels?"), 1);
+    poll(&mut a, t + EVERY);
+    assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
+    assert_eq!(
+        (
+            calls(&seen, "/channels/followed"),
+            calls(&seen, "/channels?")
+        ),
+        (1, 2),
+        "who is followed is read once, not every round"
+    );
+    // told once
+    poll(&mut a, t + EVERY * 2);
+    poll(&mut a, t + EVERY * 3);
+    assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
+}
+
+/// the same switch heard from the list of live streams and from the channel's page in one round is one row
+#[test]
+fn a_switch_both_the_live_list_and_the_channels_page_say_is_one_row() {
+    let game = Arc::new(Mutex::new("Just Chatting".to_string()));
+    let (base, _) = {
+        let g = game.clone();
+        helix(move |_, line| {
+            let now = g.lock().unwrap().clone();
+            if line.contains("/streams/followed") {
+                page(&[stream("dansgaming", &now)], None)
+            } else if line.contains("/channels/followed") {
+                (
+                    200,
+                    serde_json::json!({"data": [{"broadcaster_id": "31"}], "pagination": {}})
+                        .to_string(),
+                )
+            } else {
+                (
+                    200,
+                    serde_json::json!({"data": [{"broadcaster_id": "31", "broadcaster_login": "dansgaming", "game_name": now}]})
+                        .to_string(),
+                )
+            }
+        })
+    };
+    let mut a = app(Some(login(&[FOLLOWS])), &base, no_status());
+    a.special.live_rows.ends.games = Some(GAMES);
+    let t = start(&mut a, Instant::now());
+    *game.lock().unwrap() = "Elden Ring".into();
+    poll(&mut a, t + EVERY);
+    assert_eq!(words(&a), ["dansgaming switched to Elden Ring"]);
 }

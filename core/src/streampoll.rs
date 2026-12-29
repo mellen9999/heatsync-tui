@@ -214,6 +214,98 @@ impl Tracker {
     }
 }
 
+/// most follows whose game is read (twitch lets nobody follow more than 2000).
+pub const MAX_FOLLOWS: usize = 2000;
+
+/// one page of Get Followed Channels: the ids of who is followed, and the cursor of the next page. hostile: an id
+/// is plain digits. None = no list in the body.
+pub fn follows_page(v: &Value) -> Option<(Vec<String>, Option<String>)> {
+    let rows = v.get("data")?.as_array()?;
+    let ids = rows
+        .iter()
+        .take(100)
+        .filter_map(|r| r.get("broadcaster_id")?.as_str())
+        .filter(|i| digits(i))
+        .map(str::to_string)
+        .collect();
+    Some((ids, cursor_of(v)))
+}
+
+/// one answer of Get Channel Information: the category each channel is on, live or not. hostile like `page`.
+pub fn channels(v: &Value) -> Option<Vec<Live>> {
+    let rows = v.get("data")?.as_array()?;
+    Some(
+        rows.iter()
+            .take(100)
+            .filter_map(|r| {
+                let id = r.get("broadcaster_id")?.as_str()?;
+                let login = r.get("broadcaster_login")?.as_str()?.to_ascii_lowercase();
+                (digits(id) && twitch_login(&login)).then(|| Live {
+                    platform: Platform::Twitch,
+                    id: id.to_string(),
+                    login,
+                    game: text(r, "game_name"),
+                    title: text(r, "title"),
+                })
+            })
+            .collect(),
+    )
+}
+
+/// the category every followed channel is on, live or not. twitch's list of live follows never shows a game set
+/// before going live, and heatsync's server tells it to a signed-in account the moment the streamer makes it.
+#[derive(Default)]
+pub struct Games {
+    known: Option<HashMap<Key, Live>>,
+}
+
+impl Games {
+    /// a different login, or none: the next read is a baseline again.
+    pub fn reset(&mut self) {
+        self.known = None;
+    }
+
+    /// the read of every followed channel. the first is the baseline and says nothing. after it, a channel on another
+    /// category than the one held is a switch with the one before; a channel with no category named (or none held)
+    /// is learned, never a switch. `whole` = every call was read: only then do unfollowed channels leave the book.
+    pub fn feed(&mut self, now: Vec<Live>, whole: bool) -> Vec<Change> {
+        let now: HashMap<Key, Live> = now
+            .into_iter()
+            .take(MAX_FOLLOWS)
+            .map(|l| (key(&l), l))
+            .collect();
+        let Some(mut known) = self.known.take() else {
+            self.known = Some(now);
+            return Vec::new();
+        };
+        let mut keys: Vec<&Key> = now.keys().collect();
+        keys.sort_by(|a, b| order(a).cmp(&order(b)));
+        let mut out = Vec::new();
+        for k in keys {
+            let l = &now[k];
+            match known.get_mut(k) {
+                Some(was) if !was.game.is_empty() && !l.game.is_empty() && was.game != l.game => {
+                    out.push(Change::Game {
+                        live: l.clone(),
+                        prev: was.game.clone(),
+                    });
+                    *was = l.clone();
+                }
+                Some(was) if !l.game.is_empty() => *was = l.clone(),
+                Some(_) => {}
+                None => {
+                    known.insert(k.clone(), l.clone());
+                }
+            }
+        }
+        if whole {
+            known.retain(|k, _| now.contains_key(k));
+        }
+        self.known = Some(known);
+        out
+    }
+}
+
 fn frame(kind: &str, l: &Live, extra: Value) -> String {
     let mut v = json!({
         "type": format!("follow:stream:{kind}"),
@@ -324,6 +416,90 @@ mod tests {
         let long = "g".repeat(500);
         let big = json!({"data": [{"user_id": "1", "user_login": "a", "type": "live", "game_name": long}]});
         assert_eq!(page(&big).unwrap().0[0].game.chars().count(), TEXT_MAX);
+    }
+
+    fn on_page(rows: &[(&str, &str)]) -> Vec<Live> {
+        rows.iter().map(|(l, g)| live(l, g)).collect()
+    }
+
+    // dansgaming's case: the category is set before the stream starts, so the list of live follows never carries it
+    #[test]
+    fn a_category_set_before_going_live_is_a_switch_read_from_the_channel_not_the_live_list() {
+        let mut g = Games::default();
+        let read = |d: &str| on_page(&[("dansgaming", d), ("other", "Go")]);
+        assert!(
+            g.feed(read("Just Chatting"), true).is_empty(),
+            "the baseline"
+        );
+        assert!(g.feed(read("Just Chatting"), true).is_empty());
+        let fed = g.feed(read("Elden Ring"), true);
+        assert_eq!(
+            fed,
+            [Change::Game {
+                live: live("dansgaming", "Elden Ring"),
+                prev: "Just Chatting".into()
+            }]
+        );
+        assert!(g.feed(read("Elden Ring"), true).is_empty(), "told once");
+        assert_eq!(
+            g.feed(read("Just Chatting"), true).len(),
+            1,
+            "a switch back is news"
+        );
+        // told as the line the server's frame makes
+        let l = line(&fed[0]).unwrap();
+        assert_eq!(l.note.unwrap().what, "switched to Elden Ring");
+    }
+
+    #[test]
+    fn a_channel_with_no_category_named_or_held_is_learned_never_a_switch() {
+        let mut g = Games::default();
+        g.feed(on_page(&[("a_1", ""), ("b_2", "Go")]), true);
+        assert!(g
+            .feed(on_page(&[("a_1", "Doom"), ("b_2", "")]), true)
+            .is_empty());
+        assert_eq!(
+            g.feed(on_page(&[("a_1", "Doom"), ("b_2", "Chess")]), true)
+                .len(),
+            1
+        );
+        assert!(g.feed(on_page(&[("new_3", "Art")]), false).is_empty());
+        // a partial read keeps who it did not reach; a whole one lets the unfollowed go
+        assert!(g.feed(on_page(&[("a_1", "Doom")]), false).is_empty());
+        assert_eq!(
+            g.feed(on_page(&[("b_2", "Go")]), true).len(),
+            1,
+            "b_2 was still held"
+        );
+        g.feed(on_page(&[("a_1", "Doom")]), true);
+        assert!(g.feed(on_page(&[("b_2", "Slots")]), true).is_empty());
+        g.reset();
+        assert!(g.feed(on_page(&[("a_1", "Chess")]), true).is_empty());
+    }
+
+    #[test]
+    fn follows_and_channel_answers_are_checked_before_they_are_believed() {
+        let v = json!({"data": [
+            {"broadcaster_id": "5"}, {"broadcaster_id": "x1"}, {"broadcaster_id": 7}, "junk"
+        ], "pagination": {"cursor": "abc123"}});
+        let (ids, next) = follows_page(&v).unwrap();
+        assert_eq!(
+            (ids, next.as_deref()),
+            (vec!["5".to_string()], Some("abc123"))
+        );
+        assert!(follows_page(&json!({"data": 3})).is_none());
+        let v = json!({"data": [
+            {"broadcaster_id": "5", "broadcaster_login": "Alpha", "game_name": "Chess\nboard", "title": "t"},
+            {"broadcaster_id": "6", "broadcaster_login": "bad name", "game_name": "Go"},
+            {"game_name": "no login"}
+        ]});
+        let rows = channels(&v).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            (rows[0].login.as_str(), rows[0].id.as_str()),
+            ("alpha", "5")
+        );
+        assert!(channels(&Value::Null).is_none());
     }
 
     #[test]
