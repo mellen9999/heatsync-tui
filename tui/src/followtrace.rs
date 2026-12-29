@@ -62,7 +62,13 @@ fn line(raw: &str) -> Option<String> {
 
 /// note a raw frame (call only when [`on`]).
 pub(crate) fn frame(raw: &str) {
-    let Some(what) = line(raw) else { return };
+    if let Some(what) = line(raw) {
+        note(&what);
+    }
+}
+
+/// one line of the trace (call only when [`on`]).
+pub(crate) fn note(what: &str) {
     let Some(p) = crate::config::dir().map(|d| d.join("follow-trace.log")) else {
         return;
     };
@@ -116,5 +122,20 @@ mod tests {
         );
         assert!(line(r#"{"type":"chat:message","text":"hi"}"#).is_none());
         assert!(line("not json").is_none());
+    }
+
+    /// run with HS_TRACE_FOLLOW=1: a sign-in frame lands in the file, in the private config folder
+    #[test]
+    fn with_the_variable_set_a_frame_is_written_to_the_file() {
+        if !on() {
+            return;
+        }
+        frame(r#"{"type":"authenticated","userId":"u"}"#);
+        let p = crate::config::dir().unwrap().join("follow-trace.log");
+        let text = std::fs::read_to_string(p).unwrap();
+        assert!(
+            text.contains("authenticated yes fields=type,userId"),
+            "{text}"
+        );
     }
 }

@@ -153,6 +153,22 @@ fn words(a: &App) -> Vec<String> {
     rooms.into_iter().next().unwrap_or_default()
 }
 
+/// a heatsync login whose live list answers each round with the next of `rounds` (each a list of (login, game)
+/// pairs, twitch), then the last again: a list that is always there, so a round never runs out of answers.
+fn signed_in(rounds: &[&[(&str, &str)]]) -> crate::hsauth::Client {
+    let reply = |r: &[(&str, &str)]| {
+        let streams: Vec<serde_json::Value> = r
+            .iter()
+            .map(|(n, g)| serde_json::json!({"username": n, "platform": "twitch", "category": g, "viewerCount": 5}))
+            .collect();
+        Ok((200, serde_json::json!({"streams": streams})))
+    };
+    let mut replies: Vec<_> = rounds.iter().map(|r| reply(r)).collect();
+    let last = rounds.last().copied().unwrap_or(&[]);
+    replies.extend((0..40).map(|_| reply(last)));
+    crate::hsauth::testkit::client(&crate::hsauth::testkit::Fake::new(replies))
+}
+
 /// the usual wait (the tests keep the real one: the clock they move is a made-up one).
 fn every(_: &App) -> Duration {
     EVERY
@@ -294,9 +310,7 @@ fn with_a_heatsync_login_the_server_sends_the_follows_rows_and_only_the_open_tab
     let (status, asked) = script(vec![said(r#"{"live":[]}"#)]);
     let mut a = app(Some(login(&[FOLLOWS])), &base, status);
     a.special.local_follows.add("123", "amy_7");
-    a.hs = Some(crate::hsauth::testkit::client(
-        &crate::hsauth::testkit::Fake::new(Vec::new()),
-    ));
+    a.hs = Some(signed_in(&[]));
     let t = Instant::now();
     for k in 0..4 {
         poll(&mut a, t + EVERY * k);
@@ -322,9 +336,7 @@ fn with_a_login_open_tabs_get_rows_from_the_read_and_one_event_is_one_row() {
         said(r#"{"live":["x_7"],"games":{"x_7":"Quake"}}"#),
     ]);
     let mut a = app(None, "http://127.0.0.1:1", status);
-    a.hs = Some(crate::hsauth::testkit::client(
-        &crate::hsauth::testkit::Fake::new(Vec::new()),
-    ));
+    a.hs = Some(signed_in(&[]));
     let mut t = start(&mut a, Instant::now());
     assert!(words(&a).is_empty(), "the first read only starts the book");
     t += every(&a);
@@ -822,5 +834,90 @@ fn a_followed_list_from_twitch_also_reads_the_tabs_it_does_not_name() {
         asked.lock().unwrap()[0],
         (vec!["x_7".to_string()], vec!["ex_p5".to_string()]),
         "the tabs, not amy_7"
+    );
+}
+
+/// a channel the account follows with no tab open: its switch and go-live reach the room tabs by the account's live
+/// list alone (the server's frame for it never arrives), and are told once when the frame comes too, in either order;
+/// a switch back is news again
+#[test]
+fn a_followed_channel_with_no_tab_is_heard_by_the_accounts_list_alone_and_once_when_the_frame_comes_too(
+) {
+    let (status, _) = script(vec![said(r#"{"live":[]}"#)]);
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    a.hs = Some(signed_in(&[
+        &[("burke_7", "Doom")],
+        &[("burke_7", "Heretic")],
+        &[("burke_7", "Heretic"), ("new_7", "Myst")],
+        &[("burke_7", "Quake"), ("new_7", "Myst")],
+        &[("burke_7", "Quake"), ("new_7", "Myst")],
+        &[("burke_7", "Heretic"), ("new_7", "Myst")],
+    ]));
+    let mut t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty(), "the first read starts the book");
+    // list only: the switch and the go-live
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["burke_7 switched to Heretic"]);
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(
+        words(&a),
+        ["burke_7 switched to Heretic", "new_7 went live — Myst"]
+    );
+    // the frame first, then the list says the same: still one row
+    let frame = |g: &str, prev: &str| {
+        let raw = format!(
+            r#"{{"type":"follow:stream:update","platform":"twitch","channel":"burke_7","game":"{g}","prevGame":"{prev}"}}"#
+        );
+        match heatsync_core::proto::parse(&raw) {
+            heatsync_core::proto::Event::Chat(l) => l,
+            _ => panic!("not a line"),
+        }
+    };
+    crate::feed::take_line(&mut a, frame("Quake", "Heretic"), 500_000);
+    assert_eq!(words(&a).len(), 3);
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a).len(), 3, "{:?}", words(&a));
+    // the list first, then the frame: one row, and back to the game it left is news again
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a).len(), 3, "the same game again is nothing");
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a).len(), 4, "{:?}", words(&a));
+    crate::feed::take_line(&mut a, frame("Heretic", "Quake"), 900_000);
+    assert_eq!(words(&a).len(), 4, "{:?}", words(&a));
+}
+
+/// a heatsync login whose live list cannot be read (the server turns the token down, or does not answer): the rows still
+/// come, from the follows kept on this machine
+#[test]
+fn a_login_whose_list_cannot_be_read_falls_to_this_machines_own_follows() {
+    let (status, asked) = script(vec![
+        said(r#"{"live":["amy_7"],"games":{"amy_7":"Doom"}}"#),
+        said(r#"{"live":["amy_7"],"games":{"amy_7":"Heretic"}}"#),
+    ]);
+    let mut a = app(None, "http://127.0.0.1:1", status);
+    a.special.local_follows.add("123", "amy_7");
+    let refused: Vec<_> = (0..20)
+        .map(|_| Ok((401, serde_json::json!({"error": "no"}))))
+        .collect();
+    a.hs = Some(crate::hsauth::testkit::client(
+        &crate::hsauth::testkit::Fake::new(refused),
+    ));
+    let mut t = start(&mut a, Instant::now());
+    assert!(words(&a).is_empty(), "the first read starts the book");
+    t += every(&a);
+    poll(&mut a, t);
+    assert_eq!(words(&a), ["amy_7 switched to Heretic"]);
+    assert!(
+        asked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|c| c.0.contains(&"amy_7".to_string())),
+        "the kept follow was asked about"
     );
 }

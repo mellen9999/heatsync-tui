@@ -564,6 +564,9 @@ fn session(
         let _ = sock.set_read_timeout(Some(READ_TIMEOUT));
     }
     let cli = token.as_deref().is_some_and(|t| t.starts_with("hscli_"));
+    if crate::followtrace::on() {
+        crate::followtrace::note(&format!("socket up token_sent={}", token.is_some()));
+    }
     // authenticate first (required before any send is accepted).
     if let Some(t) = token {
         if ws.send(WsMsg::Text(proto::authenticate(t).into())).is_err() {

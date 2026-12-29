@@ -9,7 +9,8 @@
 //! frames, and what the room already said is not said twice (`streamev`: the game each channel was last told).
 //!
 //! one source at a time, the best this machine has:
-//!   a heatsync login            the server's frames. this polls nothing
+//!   a heatsync login            the account's own live list (`/api/cli/live/following`, one call a round): the server's
+//!                               frames are the fast way, the list a second way to hear the same news
 //!   a twitch login that may     twitch's own list of the live channels it follows (helix, `user:read:follows`):
 //!   read follows                went live, switched to, went offline, for every follow
 //!   follows kept on this        heatsync's public live-status for those names (no login): went live and went
@@ -78,6 +79,8 @@ impl Default for Ends {
 enum Kind {
     Helix,
     Status,
+    /// the heatsync account's own live list (`/api/cli/live/following`), and the open tabs the list does not name
+    Account,
 }
 
 /// a follow kept on this machine, as the live-status ask names it.
@@ -115,6 +118,8 @@ struct Answer {
 }
 
 struct Job {
+    /// a heatsync login: the live list of the account, the second way to hear what the server's frames say
+    account: Option<crate::hsauth::Client>,
     src: Option<Arc<Source>>,
     look: Option<Look>,
     follows: Vec<Dev>,
@@ -237,8 +242,9 @@ fn with_tabs(follows: &[Dev], tabs: &[Dev]) -> Vec<Dev> {
     all
 }
 
-/// should rows be read at all: a live run, and at least one row kind that shows. with a heatsync login only the open
-/// tabs are read (the follows' rows are the server's frames); with none, the follows are read too.
+/// should rows be read at all: a live run, and at least one row kind that shows. with a heatsync login the account's
+/// list is read (and the open tabs it does not name); a read of it that fails, or no login, reads this machine's own
+/// follows (and the open tabs) instead.
 fn wanted(app: &App) -> bool {
     matches!(app.feed, Feed::Live { .. })
         && [Switch::Online, Switch::Game, Switch::Offline]
@@ -266,21 +272,21 @@ fn tick_at(app: &mut App, at: Instant) {
         return;
     }
     let signed = app.hs.is_some();
-    let (src, follows) = if signed {
-        (None, Vec::new())
-    } else {
-        (
-            app.twitch_src.clone().filter(|s| !s.is_gone()),
-            devices(&app.special.local_follows),
-        )
-    };
+    // the device's own sources are always at hand: with a heatsync login the account's list is read first, and only a
+    // read that fails (no answer, a login the server turns down) falls to them
+    let (src, follows) = (
+        app.twitch_src.clone().filter(|s| !s.is_gone()),
+        devices(&app.special.local_follows),
+    );
+    let account = app.hs.clone().filter(|c| !c.device);
     let tabs = open_tabs(app);
     let st = &mut app.special.live_rows;
     if st.signed != signed {
         st.reset();
         st.signed = signed;
     }
-    if st.inflight || (src.is_none() && follows.is_empty() && tabs.is_empty()) {
+    if st.inflight || (account.is_none() && src.is_none() && follows.is_empty() && tabs.is_empty())
+    {
         return;
     }
     let due = *st.next.get_or_insert(at + st.ends.soon);
@@ -289,6 +295,7 @@ fn tick_at(app: &mut App, at: Instant) {
     }
     st.inflight = true;
     let job = Job {
+        account,
         src,
         look: st.look.clone(),
         follows,
@@ -335,7 +342,7 @@ fn land(app: &mut App, ans: Answer, at: Instant) {
     }
     // live-status may list a channel before it names its game: absent is unknown, never a switch
     let mut lives = lives;
-    let learned = if ans.kind == Kind::Status {
+    let learned = if matches!(ans.kind, Kind::Status | Kind::Account) {
         st.tracker.settle_unknown_games(&mut lives)
     } else {
         Vec::new()
@@ -411,6 +418,7 @@ fn fill_went_live(app: &mut App, learned: &[Live]) {
 /// one read, start to finish, on its own thread.
 fn round(job: Job) -> Answer {
     let Job {
+        account,
         src,
         mut look,
         follows,
@@ -418,6 +426,11 @@ fn round(job: Job) -> Answer {
         before,
         ends,
     } = job;
+    if let Some(c) = &account {
+        if let Some(streams) = c.following() {
+            return account_round(streams, &tabs, &before, &ends, look);
+        }
+    }
     if let Some(src) = src {
         let fresh = look
             .as_ref()
@@ -494,6 +507,58 @@ fn round(job: Job) -> Answer {
         lives,
         look,
     }
+}
+
+/// the live list of the heatsync account (twitch and kick rows, the game each names), and the open tabs it does not
+/// name asked on their own. the server also sends a frame for each change: one that never arrives is still heard here,
+/// and what the room or the frame already said is not said twice (`streamev`: the game each channel was last told).
+fn account_round(
+    streams: Vec<serde_json::Value>,
+    tabs: &[Dev],
+    before: &picker::Live,
+    ends: &Ends,
+    look: Option<Look>,
+) -> Answer {
+    let mut lives: Vec<Live> = streams.into_iter().filter_map(account_live).collect();
+    let rest: Vec<Dev> = tabs
+        .iter()
+        .filter(|d| {
+            !lives
+                .iter()
+                .any(|x| x.platform == d.platform && x.login == d.login)
+        })
+        .cloned()
+        .collect();
+    if !rest.is_empty() {
+        match status(&rest, before, ends) {
+            Ok(more) => lives.extend(more),
+            // half a list reads as channels going offline: the whole read fails and changes nothing
+            Err(why) => return failed(Kind::Account, why, look),
+        }
+    }
+    Answer {
+        kind: Kind::Account,
+        lives: Ok(lives),
+        look,
+    }
+}
+
+/// one stream of the account's live list, as a row: twitch and kick only, a name live-status could ask about
+fn account_live(v: serde_json::Value) -> Option<Live> {
+    let s: crate::http::LiveStream = serde_json::from_value(v).ok()?;
+    let platform = match s.platform.to_lowercase().as_str() {
+        "twitch" => Platform::Twitch,
+        "kick" => Platform::Kick,
+        _ => return None,
+    };
+    let login = s.username.to_lowercase();
+    askable(platform, &login).then(|| Live {
+        platform,
+        id: String::new(),
+        login,
+        game: s.category.chars().take(GAME_MAX).collect(),
+        title: String::new(),
+    })
 }
 
 fn failed(kind: Kind, why: Fail, look: Option<Look>) -> Answer {
