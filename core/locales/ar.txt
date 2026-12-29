@@ -992,7 +992,6 @@ whispers.all=هذه كل رسائل الهمس والرسائل الخاصة
 whispers.loading=جارٍ تحميل رسائل الهمس والرسائل الخاصة الأقدم…
 whispers.need_twitch=للهمس بدون حساب heatsync: q ثم `heatsync-tui login twitch`
 whispers.need_scope=الهمسات متوقفة — اسمح بأذونات twitch مرة واحدة: q ثم `heatsync-tui login twitch`
-whispers.from_now=لا يحتفظ twitch بسجل للهمسات — تظهر الهمسات من الآن فصاعدًا
 whispers.revoked=أنهى twitch اتصال الهمس
 whispers.retrying=همسات twitch غير متصلة بعد — تتم إعادة المحاولة
 whispers.err_down=لم يردّ twitch — لم تُرسل الهمسة

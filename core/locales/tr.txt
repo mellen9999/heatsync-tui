@@ -992,7 +992,6 @@ whispers.all=fısıltıların ve dm'lerin hepsi bu
 whispers.loading=daha eski fısıltılar ve dm'ler yükleniyor…
 whispers.need_twitch=heatsync hesabı olmadan fısıldamak için: q sonra `heatsync-tui login twitch`
 whispers.need_scope=fısıltılar kapalı — twitch izinlerine bir kez izin ver: q, sonra `heatsync-tui login twitch`
-whispers.from_now=twitch fısıltı geçmişi tutmaz — bundan sonrakiler gösterilir
 whispers.revoked=twitch fısıltı bağlantısını sonlandırdı
 whispers.retrying=twitch fısıltıları henüz bağlanmadı — yeniden deneniyor
 whispers.err_down=twitch yanıt vermedi — fısıltı gönderilmedi

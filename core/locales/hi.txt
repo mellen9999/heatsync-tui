@@ -992,7 +992,6 @@ whispers.all=ये सारे व्हिस्पर और डीएम �
 whispers.loading=पुराने व्हिस्पर और डीएम लोड हो रहे हैं…
 whispers.need_twitch=heatsync खाते के बिना व्हिस्पर करने के लिए: q फिर `heatsync-tui login twitch`
 whispers.need_scope=व्हिस्पर बंद हैं — twitch की अनुमतियाँ एक बार दें: q फिर `heatsync-tui login twitch`
-whispers.from_now=twitch whisper का इतिहास नहीं रखता — अब से आने वाले whisper दिखेंगे
 whispers.revoked=twitch ने whisper कनेक्शन बंद कर दिया
 whispers.retrying=twitch whisper अभी जुड़े नहीं हैं — फिर कोशिश जारी है
 whispers.err_down=twitch ने जवाब नहीं दिया — whisper नहीं भेजा गया

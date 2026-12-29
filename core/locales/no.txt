@@ -992,7 +992,6 @@ whispers.all=det er alle hviskinger og dm-er
 whispers.loading=henter eldre hvisking og dm-er…
 whispers.need_twitch=for å hviske uten heatsync-konto: q og så `heatsync-tui login twitch`
 whispers.need_scope=hviskinger er av — tillat twitch-tillatelsene én gang: q, så `heatsync-tui login twitch`
-whispers.from_now=twitch lagrer ingen hviskehistorikk — viser hvisking fra nå av
 whispers.revoked=twitch avsluttet hviskeforbindelsen
 whispers.retrying=twitch-hvisking er ikke koblet til ennå — prøver igjen
 whispers.err_down=twitch svarte ikke — meldingen ble ikke sendt

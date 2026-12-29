@@ -186,8 +186,9 @@ fn welcome_subscribes_and_a_notification_is_a_row_told_once() {
         std::thread::sleep(Duration::from_secs(20));
     });
     let mut a = app(login(&[READ]), ends(&base, &ws));
-    until(&mut a, |a| a.status.is_some());
-    assert_eq!(a.status.as_deref(), Some(tr("whispers.from_now")));
+    until(&mut a, |a| a.special.direct.told_history);
+    // routine: nothing stands by the box, the empty tab says it
+    assert_eq!(a.status, None);
     until(&mut a, |a| rows(a).len() >= 2);
     assert_eq!(rows(&a), ["Bob hi[31m there", "Bob second"]);
     assert_eq!(a.special.last_from.as_ref().unwrap().id, "22");
@@ -260,11 +261,59 @@ fn a_revocation_stops_the_reader_and_says_why() {
         ends(&base, &ws),
     );
     until(&mut a, |a| a.special.direct.ended.is_some());
-    let said = a.status.clone().unwrap();
+    // an empty tab says it in the pane, nothing by the box
+    assert_eq!(a.status, None);
+    let said = line(&mut a).expect("a line");
     assert!(said.starts_with(tr("whispers.revoked")), "{said}");
     assert!(said.contains("heatsync-tui login twitch"), "{said}");
     tick(&mut a);
     assert!(a.special.direct.reader.is_none(), "not started again");
+}
+
+#[test]
+fn twitch_not_answering_yet_is_said_by_the_empty_tab_and_never_by_the_box() {
+    // the subscribe is refused with a server error: the reader tries again, and the tab says so until it does
+    let (base, _) = helix(vec![(500, "{}"), (500, "{}")]);
+    let ws = eventsub_server(|l, _| {
+        let mut ws = take(&l);
+        welcome(&mut ws, "S1", 30);
+        std::thread::sleep(Duration::from_secs(20));
+    });
+    let mut a = app(login(&[READ]), ends(&base, &ws));
+    until(&mut a, |a| a.special.direct.retrying);
+    assert_eq!(a.status, None);
+    assert_eq!(line(&mut a).as_deref(), Some(tr("whispers.retrying")));
+}
+
+#[test]
+fn a_connection_lost_with_whispers_on_the_tab_is_still_told_by_the_status() {
+    let (base, _) = helix(vec![(202, "{}")]);
+    let ws = eventsub_server(|l, _| {
+        let mut ws = take(&l);
+        welcome(&mut ws, "S1", 30);
+        say(&mut ws, whisper("m1", "w1", "hi"));
+        std::thread::sleep(Duration::from_millis(300));
+        say(&mut ws, json!({"metadata": {"message_type": "revocation"}}));
+        std::thread::sleep(Duration::from_secs(20));
+    });
+    let mut a = app(login(&[READ]), ends(&base, &ws));
+    until(&mut a, |a| a.special.direct.ended.is_some());
+    // the pane has lines, so it has no room for the line: the reader stopping would be silent
+    assert_eq!(rows(&a).len(), 1);
+    let said = a.status.clone().expect("told");
+    assert!(said.starts_with(tr("whispers.revoked")), "{said}");
+}
+
+#[test]
+fn a_heatsync_login_turned_down_for_whispers_with_no_twitch_one_says_the_way_in_on_the_tab() {
+    let f = crate::hsauth::testkit::Fake::new(vec![]);
+    let mut a = app(login(&[]), Ends::default());
+    a.twitch_src = None;
+    a.hs = Some(crate::hsauth::testkit::client(&f));
+    a.special.direct.refused = true;
+    assert_eq!(line(&mut a).as_deref(), Some(tr("whispers.need_twitch")));
+    crate::talk::load_history(&mut a);
+    assert_eq!(a.status, None);
 }
 
 #[test]
@@ -278,12 +327,12 @@ fn a_login_without_the_permission_says_the_one_command_and_opens_nothing_on_the_
             login(&scopes),
             ends("http://127.0.0.1:1", "ws://127.0.0.1:1/"),
         );
-        until(&mut a, |a| a.status.is_some());
-        assert_eq!(a.status.as_deref(), Some(tr("whispers.need_scope")));
-        // opening the tab says the same and asks for nothing: no pairing, no page, no thread
-        a.status = None;
+        until(&mut a, |a| a.special.direct.ended.is_some());
+        assert_eq!(a.status, None);
+        assert_eq!(line(&mut a).as_deref(), Some(tr("whispers.need_scope")));
+        // opening the tab asks for nothing and says nothing by the box: no pairing, no page, no thread
         crate::talk::load_history(&mut a);
-        assert_eq!(a.status.as_deref(), Some(tr("whispers.need_scope")));
+        assert_eq!(a.status, None);
     }
     assert!(tr("whispers.need_scope").contains("login twitch`"));
 }
@@ -293,8 +342,7 @@ fn with_no_twitch_login_the_tab_and_w_say_how_to_get_one() {
     let mut a = app(login(&[]), Ends::default());
     a.twitch_src = None;
     crate::talk::load_history(&mut a);
-    assert_eq!(a.status.as_deref(), Some(tr("whispers.need_twitch")));
-    a.status = None;
+    assert_eq!(a.status, None);
     assert!(!crate::talk::direct(&mut a, false, "bob", "hi"));
     assert_eq!(a.status.as_deref(), Some(tr("whispers.need_twitch")));
     tick(&mut a);
@@ -490,10 +538,10 @@ fn no_login_names_both_ways_in_and_a_heatsync_login_alone_says_nothing() {
     let said = line(&mut a).expect("a line");
     assert_eq!(said, tr("whispers.signed_out"));
     assert!(said.ends_with("heatsync-tui login"), "{said}");
-    // the way in with twitch alone is on the status line, where the tab opened
+    // opening the tab leaves the box alone: the way in is the pane's line, and `/w` says the twitch one
     crate::talk::load_history(&mut a);
+    assert_eq!(a.status, None);
     assert!(tr("whispers.need_twitch").contains("heatsync-tui login twitch"));
-    assert_eq!(a.status.as_deref(), Some(tr("whispers.need_twitch")));
     assert!(crate::composer::readonly(&a, a.channels.get(a.focus)));
     // a dm with neither says the plain not-logged-in line, and its command
     a.status = None;

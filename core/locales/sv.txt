@@ -992,7 +992,6 @@ whispers.all=det är alla viskningar och dm
 whispers.loading=hämtar äldre viskningar och dm…
 whispers.need_twitch=för att viska utan heatsync-konto: q och sedan `heatsync-tui login twitch`
 whispers.need_scope=viskningar är av — tillåt twitchs behörigheter en gång: q, sedan `heatsync-tui login twitch`
-whispers.from_now=twitch sparar ingen viskningshistorik — visar viskningar från och med nu
 whispers.revoked=twitch avslutade viskningsanslutningen
 whispers.retrying=twitch-viskningar inte anslutna än — försöker igen
 whispers.err_down=twitch svarade inte — viskningen skickades inte

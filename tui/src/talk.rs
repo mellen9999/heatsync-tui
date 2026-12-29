@@ -71,7 +71,6 @@ pub(crate) fn finish_calls() {
 pub(crate) fn load_history(app: &mut App) {
     // with no heatsync login twitch is read directly, from now on (`devwhispers`)
     if live(app) && !crate::devwhispers::account(app) {
-        crate::devwhispers::opened(app);
         return;
     }
     let Some(c) = client(app) else { return };

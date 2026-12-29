@@ -992,7 +992,6 @@ whispers.all=ez az összes súgás és dm
 whispers.loading=régebbi súgások és dm-ek betöltése…
 whispers.need_twitch=heatsync-fiók nélküli suttogáshoz: q, majd `heatsync-tui login twitch`
 whispers.need_scope=a suttogás ki van kapcsolva — engedélyezd a twitch engedélyeit egyszer: q, majd `heatsync-tui login twitch`
-whispers.from_now=a twitch nem őrzi a suttogások előzményeit — mostantól jelennek meg
 whispers.revoked=a twitch lezárta a suttogás-kapcsolatot
 whispers.retrying=a twitch-suttogások még nincsenek csatlakoztatva — újrapróbálás
 whispers.err_down=a twitch nem válaszolt — a suttogás nem ment el

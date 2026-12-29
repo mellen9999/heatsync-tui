@@ -992,7 +992,6 @@ whispers.all=ささやきとdmはこれで全部です
 whispers.loading=古いささやきとdmを読み込み中…
 whispers.need_twitch=heatsync アカウントなしで whisper するには: q のあと `heatsync-tui login twitch`
 whispers.need_scope=ささやきはオフです — twitch の権限を一度許可: q のあと `heatsync-tui login twitch`
-whispers.from_now=twitch は whisper の履歴を保存しません — 今から届くものを表示します
 whispers.revoked=twitch が whisper の接続を終了しました
 whispers.retrying=twitch の whisper はまだ接続されていません — 再試行中
 whispers.err_down=twitch から応答がありません — whisper は送信されませんでした

@@ -992,7 +992,6 @@ whispers.all=dat zijn alle whispers en dm's
 whispers.loading=oudere whispers en dm's laden…
 whispers.need_twitch=om te fluisteren zonder heatsync-account: q en dan `heatsync-tui login twitch`
 whispers.need_scope=fluisteren staat uit — sta de twitch-rechten één keer toe: q, dan `heatsync-tui login twitch`
-whispers.from_now=twitch bewaart geen fluistergeschiedenis — vanaf nu worden ze getoond
 whispers.revoked=twitch heeft de fluisterverbinding beëindigd
 whispers.retrying=twitch-fluisterberichten nog niet verbonden — opnieuw proberen
 whispers.err_down=twitch antwoordde niet — het bericht is niet verzonden

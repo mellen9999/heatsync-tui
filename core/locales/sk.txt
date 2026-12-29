@@ -992,7 +992,6 @@ whispers.all=to sú všetky šepoty a dm
 whispers.loading=načítavam staršie šepoty a dm…
 whispers.need_twitch=na šepkanie bez účtu heatsync: q, potom `heatsync-tui login twitch`
 whispers.need_scope=šepoty sú vypnuté — povoľ oprávnenia twitchu raz: q, potom `heatsync-tui login twitch`
-whispers.from_now=twitch neuchováva históriu šepkania — zobrazuje sa od teraz
 whispers.revoked=twitch ukončil spojenie pre šepkanie
 whispers.retrying=šepkanie z twitchu ešte nie je pripojené — skúšam znova
 whispers.err_down=twitch neodpovedal — šepot sa neodoslal

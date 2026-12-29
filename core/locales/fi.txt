@@ -992,7 +992,6 @@ whispers.all=nämä ovat kaikki kuiskaukset ja dm:t
 whispers.loading=ladataan vanhempia kuiskauksia ja dm:iä…
 whispers.need_twitch=kuiskaamiseen ilman heatsync-tiliä: q ja sitten `heatsync-tui login twitch`
 whispers.need_scope=kuiskaukset ovat pois — salli twitchin luvat kerran: q, sitten `heatsync-tui login twitch`
-whispers.from_now=twitch ei säilytä kuiskaushistoriaa — näytetään tästä eteenpäin
 whispers.revoked=twitch katkaisi kuiskausyhteyden
 whispers.retrying=twitch-kuiskauksia ei ole vielä yhdistetty — yritetään uudelleen
 whispers.err_down=twitch ei vastannut — kuiskausta ei lähetetty

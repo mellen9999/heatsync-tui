@@ -992,7 +992,6 @@ whispers.all=ce sont tous les chuchotements et dms
 whispers.loading=chargement des chuchotements et dms plus anciens…
 whispers.need_twitch=pour chuchoter sans compte heatsync : q puis `heatsync-tui login twitch`
 whispers.need_scope=les chuchotements sont désactivés — autorise les permissions twitch une fois : q puis `heatsync-tui login twitch`
-whispers.from_now=twitch ne garde aucun historique des whispers — affichage à partir de maintenant
 whispers.revoked=twitch a fermé la connexion des whispers
 whispers.retrying=whispers twitch pas encore connectés — nouvel essai
 whispers.err_down=twitch n'a pas répondu — le whisper n'est pas parti

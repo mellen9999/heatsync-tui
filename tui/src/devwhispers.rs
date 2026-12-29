@@ -1,7 +1,7 @@
 //! twitch whispers with no heatsync account: read over twitch's eventsub websocket and sent through helix, both
 //! with the login kept on this machine (`login twitch`, which asks for whispers with everything else). a login made
-//! before that lacks the permission: opening the whispers tab (or a `/w`) asks once for all of them, and never
-//! again. one path at a time: a heatsync login that
+//! before that lacks the permission: the empty whispers tab (or a `/w`) names the one command that asks for all of
+//! them. opening the tab never leaves a line by the box. one path at a time: a heatsync login that
 //! carries whispers ([`account`]) keeps them, and this reader stops. twitch keeps no history, and nothing here
 //! is written to disk. nothing here ever prints or logs a token.
 
@@ -88,6 +88,8 @@ pub(crate) struct State {
     /// why there is no reader and none will be started this run.
     ended: Option<String>,
     told_history: bool,
+    /// twitch has not answered yet and the reader is trying again: the empty tab says so.
+    retrying: bool,
     /// the heatsync socket is signed in, so whispers come over it.
     pub(crate) socket: bool,
     /// the heatsync login was turned down for whispers (no account permission).
@@ -115,11 +117,17 @@ pub(crate) fn empty_line(app: &App) -> Option<&str> {
         return None;
     }
     if !device(app) {
-        return app.hs.is_none().then(|| tr("whispers.signed_out"));
+        // a heatsync login that was turned down for whispers is the only one left: twitch's own is the way in
+        return Some(tr(if app.hs.is_none() {
+            "whispers.signed_out"
+        } else {
+            "whispers.need_twitch"
+        }));
     }
     let d = &app.special.direct;
     match &d.ended {
         Some(why) => Some(why),
+        None if d.retrying => Some(tr("whispers.retrying")),
         None => d.told_history.then(|| tr("whispers.twitch_only")),
     }
 }
@@ -150,17 +158,6 @@ fn off() -> String {
     )
 }
 
-/// the whispers tab was opened with no heatsync login to fill it: say what stands in the way, if anything.
-pub(crate) fn opened(app: &mut App) {
-    if app.twitch_src.as_ref().is_none_or(|s| s.is_gone()) {
-        app.status = Some(tr("whispers.need_twitch").into());
-        return;
-    }
-    if let Some(why) = &app.special.direct.ended {
-        app.status = Some(why.clone());
-    }
-}
-
 /// once per tick: start or stop the reader, and take in what it heard.
 pub(crate) fn tick(app: &mut App) {
     let wanted = matches!(app.feed, Feed::Live { .. })
@@ -181,16 +178,21 @@ pub(crate) fn tick(app: &mut App) {
             return;
         };
         match ev {
+            // routine, said by the empty tab (`empty_line`), never by the line the box shares
             Event::Listening => {
-                if !std::mem::replace(&mut app.special.direct.told_history, true) {
-                    app.status = Some(tr("whispers.from_now").into());
-                }
+                app.special.direct.told_history = true;
+                app.special.direct.retrying = false;
             }
-            Event::Retrying => app.status = Some(tr("whispers.retrying").into()),
+            Event::Retrying => app.special.direct.retrying = true,
             Event::Whisper(line) => special::event(app, ChatEvent::Special(*line)),
             Event::Ended(why) => {
                 let said = words(why);
-                app.status = Some(said.clone());
+                // an empty tab says it itself; one with lines in it would stop silently, so that one is told
+                let lines = special::find(app, TabKind::Whispers)
+                    .is_some_and(|i| !app.channels[i].messages.is_empty());
+                if lines {
+                    app.status = Some(said.clone());
+                }
                 app.special.direct.ended = Some(said);
                 app.special.direct.reader = None;
             }

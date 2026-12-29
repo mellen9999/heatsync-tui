@@ -992,7 +992,6 @@ whispers.all=iyan na lahat ng bulong at dm
 whispers.loading=nilo-load ang mas lumang bulong at dm…
 whispers.need_twitch=para mag-whisper nang walang heatsync account: q tapos `heatsync-tui login twitch`
 whispers.need_scope=patay ang whispers — payagan ang mga pahintulot ng twitch nang isang beses: q, saka `heatsync-tui login twitch`
-whispers.from_now=walang iniingatang history ng whisper ang twitch — ipinapakita mula ngayon
 whispers.revoked=tinapos ng twitch ang koneksyon ng whisper
 whispers.retrying=hindi pa nakakonekta ang mga whisper sa twitch — sinusubukan ulit
 whispers.err_down=hindi sumagot ang twitch — hindi naipadala ang whisper

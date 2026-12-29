@@ -992,7 +992,6 @@ whispers.all=אלה כל הלחישות וההודעות הישירות
 whispers.loading=טוען לחישות והודעות ישירות ישנות יותר…
 whispers.need_twitch=כדי ללחוש בלי חשבון heatsync: q ואז `heatsync-tui login twitch`
 whispers.need_scope=לחישות כבויות — אשר את הרשאות twitch פעם אחת: q ואז `heatsync-tui login twitch`
-whispers.from_now=twitch לא שומר היסטוריית לחישות — מוצגות לחישות מעכשיו
 whispers.revoked=twitch סגר את חיבור הלחישות
 whispers.retrying=לחישות twitch עדיין לא מחוברות — מנסה שוב
 whispers.err_down=twitch לא ענה — הלחישה לא נשלחה

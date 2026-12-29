@@ -992,7 +992,6 @@ whispers.all=to wszystkie szepty i dm-y
 whispers.loading=wczytuję starsze szepty i dm-y…
 whispers.need_twitch=aby szeptać bez konta heatsync: q, potem `heatsync-tui login twitch`
 whispers.need_scope=szepty są wyłączone — zezwól na uprawnienia twitcha raz: q, potem `heatsync-tui login twitch`
-whispers.from_now=twitch nie przechowuje historii szeptów — widać szepty od teraz
 whispers.revoked=twitch zakończył połączenie szeptów
 whispers.retrying=szepty twitcha jeszcze niepołączone — ponawiam
 whispers.err_down=twitch nie odpowiedział — szept nie został wysłany

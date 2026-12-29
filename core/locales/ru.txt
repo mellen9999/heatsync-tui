@@ -992,7 +992,6 @@ whispers.all=это все шёпоты и личные сообщения
 whispers.loading=загружаю старые шёпоты и личку…
 whispers.need_twitch=чтобы шептать без аккаунта heatsync: q, затем `heatsync-tui login twitch`
 whispers.need_scope=шёпот выключен — разреши права twitch один раз: q, затем `heatsync-tui login twitch`
-whispers.from_now=twitch не хранит историю шёпота — показываются сообщения с этого момента
 whispers.revoked=twitch закрыл соединение шёпота
 whispers.retrying=шёпот twitch ещё не подключён — повторяем попытку
 whispers.err_down=twitch не ответил — сообщение не отправлено

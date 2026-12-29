@@ -992,7 +992,6 @@ whispers.all=悄悄話和私訊就這些了
 whispers.loading=正在載入更早的悄悄話和私訊…
 whispers.need_twitch=不需要 heatsync 帳號就能發悄悄話: 按 q 然後 `heatsync-tui login twitch`
 whispers.need_scope=私訊已關閉 — 一次允許 twitch 的權限: 按 q，然後 `heatsync-tui login twitch`
-whispers.from_now=twitch 不保存悄悄話紀錄 — 從現在起顯示
 whispers.revoked=twitch 已結束悄悄話連線
 whispers.retrying=twitch 悄悄話尚未連線 — 正在重試
 whispers.err_down=twitch 沒有回應 — 悄悄話未送出

@@ -992,7 +992,6 @@ whispers.all=це всі шепоти й особисті повідомленн
 whispers.loading=завантажую старіші шепоти й особисті…
 whispers.need_twitch=щоб шепотіти без акаунта heatsync: q, потім `heatsync-tui login twitch`
 whispers.need_scope=шепіт вимкнено — дозволь права twitch один раз: q, потім `heatsync-tui login twitch`
-whispers.from_now=twitch не зберігає історію шепоту — показується відтепер
 whispers.revoked=twitch закрив з'єднання шепоту
 whispers.retrying=шепіт twitch ще не під'єднано — пробуємо знову
 whispers.err_down=twitch не відповів — повідомлення не надіслано

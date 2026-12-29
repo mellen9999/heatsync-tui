@@ -992,7 +992,6 @@ whispers.all=đó là toàn bộ thì thầm và dm
 whispers.loading=đang tải thì thầm và dm cũ hơn…
 whispers.need_twitch=để thì thầm không cần tài khoản heatsync: q rồi `heatsync-tui login twitch`
 whispers.need_scope=thì thầm đang tắt — cho phép quyền twitch một lần: q rồi `heatsync-tui login twitch`
-whispers.from_now=twitch không lưu lịch sử tin nhắn riêng — chỉ hiện tin từ bây giờ
 whispers.revoked=twitch đã ngắt kết nối tin nhắn riêng
 whispers.retrying=tin nhắn riêng twitch chưa kết nối — đang thử lại
 whispers.err_down=twitch không phản hồi — tin chưa được gửi

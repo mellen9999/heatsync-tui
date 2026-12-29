@@ -992,7 +992,6 @@ whispers.all=astea sunt toate șoaptele și dm-urile
 whispers.loading=se încarcă șoaptele și dm-urile mai vechi…
 whispers.need_twitch=ca să șoptești fără cont heatsync: q apoi `heatsync-tui login twitch`
 whispers.need_scope=șoaptele sunt oprite — permite permisiunile twitch o dată: q, apoi `heatsync-tui login twitch`
-whispers.from_now=twitch nu păstrează istoricul șoaptelor — se afișează de acum înainte
 whispers.revoked=twitch a închis conexiunea pentru șoapte
 whispers.retrying=șoaptele twitch nu sunt încă conectate — se încearcă din nou
 whispers.err_down=twitch nu a răspuns — șoapta nu a fost trimisă

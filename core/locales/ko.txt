@@ -992,7 +992,6 @@ whispers.all=귓속말과 dm은 이게 전부예요
 whispers.loading=오래된 귓속말과 dm을 불러오는 중…
 whispers.need_twitch=heatsync 계정 없이 귓속말하려면: q 다음 `heatsync-tui login twitch`
 whispers.need_scope=귓속말이 꺼져 있습니다 — twitch 권한을 한 번 허용: q 후 `heatsync-tui login twitch`
-whispers.from_now=twitch는 귓속말 기록을 보관하지 않아요 — 지금부터 오는 것만 보여요
 whispers.revoked=twitch가 귓속말 연결을 종료했어요
 whispers.retrying=twitch 귓속말이 아직 연결되지 않았어요 — 다시 시도 중
 whispers.err_down=twitch가 응답하지 않았어요 — 귓속말이 전송되지 않았어요

@@ -992,7 +992,6 @@ whispers.all=itu semua bisikan dan dm
 whispers.loading=memuatkan bisikan dan dm yang lebih lama…
 whispers.need_twitch=untuk berbisik tanpa akaun heatsync: q kemudian `heatsync-tui login twitch`
 whispers.need_scope=bisikan mati — benarkan kebenaran twitch sekali: q, kemudian `heatsync-tui login twitch`
-whispers.from_now=twitch tidak menyimpan sejarah bisikan — bisikan dipaparkan mulai sekarang
 whispers.revoked=twitch menamatkan sambungan bisikan
 whispers.retrying=bisikan twitch belum disambungkan — mencuba lagi
 whispers.err_down=twitch tidak menjawab — bisikan tidak dihantar

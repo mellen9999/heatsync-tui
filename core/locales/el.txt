@@ -992,7 +992,6 @@ whispers.all=αυτά είναι όλα τα ψιθυρίσματα και τα 
 whispers.loading=φορτώνω παλαιότερα ψιθυρίσματα και dm…
 whispers.need_twitch=για ψιθύρους χωρίς λογαριασμό heatsync: q και μετά `heatsync-tui login twitch`
 whispers.need_scope=οι ψίθυροι είναι κλειστοί — επίτρεψε τις άδειες του twitch μία φορά: q και μετά `heatsync-tui login twitch`
-whispers.from_now=το twitch δεν κρατά ιστορικό ψιθύρων — εμφανίζονται από εδώ και πέρα
 whispers.revoked=το twitch τερμάτισε τη σύνδεση ψιθύρων
 whispers.retrying=οι ψίθυροι του twitch δεν έχουν συνδεθεί ακόμη — νέα προσπάθεια
 whispers.err_down=το twitch δεν απάντησε — ο ψίθυρος δεν στάλθηκε

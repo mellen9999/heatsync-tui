@@ -992,7 +992,6 @@ whispers.all=esos son todos los susurros y dms
 whispers.loading=cargando susurros y dms más antiguos…
 whispers.need_twitch=para susurrar sin cuenta de heatsync: q y luego `heatsync-tui login twitch`
 whispers.need_scope=los susurros están apagados — permite los permisos de twitch una vez: q y luego `heatsync-tui login twitch`
-whispers.from_now=twitch no guarda historial de susurros — se muestran a partir de ahora
 whispers.revoked=twitch cerró la conexión de susurros
 whispers.retrying=los susurros de twitch aún no están conectados — reintentando
 whispers.err_down=twitch no respondió — el susurro no se envió

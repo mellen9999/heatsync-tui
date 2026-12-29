@@ -992,7 +992,6 @@ whispers.all=that is every whisper and dm
 whispers.loading=loading older whispers and dms…
 whispers.need_twitch=to whisper with no heatsync account: q then `heatsync-tui login twitch`
 whispers.need_scope=whispers are off — allow twitch's permissions once: q then `heatsync-tui login twitch`
-whispers.from_now=twitch keeps no whisper history — showing whispers from now on
 whispers.revoked=twitch ended the whisper connection
 whispers.retrying=twitch whispers not connected yet — trying again
 whispers.err_down=twitch did not answer — the whisper was not sent
