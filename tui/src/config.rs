@@ -2116,6 +2116,19 @@ mod tests {
     }
 
     #[test]
+    fn a_file_saved_before_the_time_row_was_renamed_still_shows_its_times() {
+        // the row is `timestamps` on screen now (it read `clock`): the file never held either row's name, only
+        // these keys, and they are the same, so times that were on stay on
+        let old = parse("timestamps=on\ntimestamp_format=12h\ntimestamp_seconds=on\n");
+        assert!(old.timestamps && old.twelve && old.stamp_seconds);
+        assert!(parse("timestamps=on\n").timestamps);
+        let written = render(&old);
+        assert!(written.contains("timestamps=on\n"), "{written}");
+        assert!(!written.contains("clock"), "no line is named for the row");
+        assert!(parse(&written).timestamps);
+    }
+
+    #[test]
     fn hidden_paints_reads_plain_ids_once_each_and_round_trips() {
         assert!(parse("").hidden_paints.is_empty());
         assert!(!render(&parse("")).contains("hidden_paints"));

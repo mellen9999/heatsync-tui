@@ -45,7 +45,7 @@ fn visible(filter: &str) -> Vec<&'static Row> {
     let q = filter.trim().to_lowercase();
     rows::ROWS
         .iter()
-        .filter(|r| q.is_empty() || r.key.contains(&q))
+        .filter(|r| q.is_empty() || r.key.contains(&q) || rows::shown_name(r.key).contains(&q))
         .collect()
 }
 
@@ -171,7 +171,7 @@ fn put(app: &mut App, row: &'static Row, next: &'static str) {
     };
     app.status = Some(trf(
         "input.status_switch",
-        &[("what", row.key), ("state", state)],
+        &[("what", rows::shown_name(row.key)), ("state", state)],
     ));
     if row.key == "mention_notify" && next == "on" && app.alerts.tmux_hint_due() {
         app.status = Some(tr("input.status_notify_tmux").into());

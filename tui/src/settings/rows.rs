@@ -55,8 +55,18 @@ const fn row(
 
 const NEXT: Option<&str> = Some("settings.n_next");
 
+/// the name the screen and the toasts show for a row: its key, bar the one row whose key is not what it is
+/// called. the time row's key stays `clock` inside (the stored keys are `timestamps`, `timestamp_format`
+/// and `timestamp_seconds`, so a row keyed `timestamps` would read as the bool), and `/set clock` stays.
+pub(super) fn shown_name(key: &str) -> &str {
+    match key {
+        "clock" => "timestamps",
+        k => k,
+    }
+}
+
 /// the words of the `clock` row: no stamp, or the 24h or 12h one, with or without seconds.
-const CLOCK: [&str; 5] = ["off", "24h", "24h+seconds", "12h", "12h+seconds"];
+pub(super) const CLOCK: [&str; 5] = ["off", "24h", "24h+seconds", "12h", "12h+seconds"];
 
 /// the words of the `community_mutes` row: off, or on with how many people must have muted a name.
 /// the numbers are `config::CROWD_WORDS`, the words the threshold's own file line takes.

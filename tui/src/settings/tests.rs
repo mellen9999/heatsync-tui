@@ -678,6 +678,20 @@ fn old_configs_with_the_child_keys_load_clean_and_read_as_the_merged_word() {
 }
 
 #[test]
+fn the_time_row_shows_as_timestamps_and_a_search_for_clock_still_finds_it() {
+    let mut a = app();
+    press(&mut a, KeyCode::Char('s'));
+    let all = screen(&a, 120, 90);
+    assert!(all
+        .iter()
+        .any(|l| l.trim_start().starts_with("timestamps ")));
+    assert!(!all.iter().any(|l| l.trim_start().starts_with("clock ")));
+    for q in ["clock", "timestamps"] {
+        assert!(super::visible(q).iter().any(|r| r.key == "clock"), "{q}");
+    }
+}
+
+#[test]
 fn the_longest_clock_word_keeps_every_description_in_line() {
     let mut a = app();
     rows::apply(&mut a, "clock", "12h+seconds");
@@ -689,7 +703,7 @@ fn the_longest_clock_word_keeps_every_description_in_line() {
     };
     assert!(all.iter().any(|l| l.contains("12h+seconds")));
     assert_eq!(
-        at("clock", "settings.d_clock"),
+        at("timestamps", "settings.d_clock"),
         at("zebra", "settings.d_zebra")
     );
 }
@@ -914,7 +928,7 @@ fn it_draws_at_80x24_with_every_row_reachable_and_the_selection_in_view() {
     let top = screen(&a, 80, 24);
     assert_eq!(top.len(), 24);
     assert!(top[0].starts_with(" settings "), "{:?}", top[0]);
-    assert!(top.iter().any(|l| l.contains("clock")));
+    assert!(top.iter().any(|l| l.contains("timestamps")));
     assert!(top[23].contains("esc"), "the footer: {:?}", top[23]);
     for l in &top {
         assert!(unicode_width::UnicodeWidthStr::width(l.as_str()) <= 80);
@@ -923,7 +937,8 @@ fn it_draws_at_80x24_with_every_row_reachable_and_the_selection_in_view() {
     for r in rows::ROWS {
         go_to(&mut a, r.key);
         let s = screen(&a, 80, 24);
-        assert!(s.iter().any(|l| l.contains(r.key)), "{} off screen", r.key);
+        let name = rows::shown_name(r.key);
+        assert!(s.iter().any(|l| l.contains(name)), "{name} off screen");
     }
     assert!(screen(&a, 80, 24)
         .iter()

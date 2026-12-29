@@ -75,7 +75,7 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
     let reset_name = tr("draw.h_reset");
     let name_w = rows::ROWS
         .iter()
-        .map(|r| r.key.width())
+        .map(|r| rows::shown_name(r.key).width())
         .chain([reset_name.width()])
         .max()
         .unwrap_or(0);
@@ -127,7 +127,7 @@ pub(crate) fn lines(app: &App, w: u16, h: u16) -> Vec<Line<'static>> {
             Mark::None if st.bad.iter().any(|(k, _)| *k == r.key) => "!",
             Mark::None => "",
         };
-        let name = pad(r.key, name_w);
+        let name = pad(rows::shown_name(r.key), name_w);
         let value = pad(shown(&word), value_w);
         let desc = crate::picker::clip(tr(r.desc), w.saturating_sub(desc_at));
         if i == cursor {

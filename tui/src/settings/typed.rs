@@ -77,6 +77,15 @@ fn set_retired(app: &mut App, key: &str, kind: Kind, value: &str) {
 
 pub(crate) fn set(app: &mut App, key: &str, value: &str) {
     let key = key.trim().replace('-', "_");
+    // the time row is shown as `timestamps` now: its words (`12h`, `24h+seconds`...) set it, while `on` and `off`
+    // still reach the stored key of that name, as they always did. `clock` is its old name
+    let typed = value.trim().to_lowercase();
+    let key = match key.as_str() {
+        "timestamps" if typed.is_empty() || rows::CLOCK.contains(&typed.as_str()) => {
+            "clock".to_string()
+        }
+        k => k.to_string(),
+    };
     if !rows::ROWS.iter().any(|r| r.key == key) {
         if let Some(kind) = rows::retired(&key) {
             set_retired(app, &key, kind, value);
@@ -92,14 +101,18 @@ pub(crate) fn set(app: &mut App, key: &str, value: &str) {
         let now = rows::current(app, row.key);
         app.status = Some(trf(
             "slash.set_is",
-            &[("key", row.key), ("value", &now), ("words", &takes(row))],
+            &[
+                ("key", rows::shown_name(row.key)),
+                ("value", &now),
+                ("words", &takes(row)),
+            ],
         ));
         return;
     }
     let Some(next) = word_of(row, &value) else {
         app.status = Some(trf(
             "slash.set_takes",
-            &[("key", row.key), ("words", &takes(row))],
+            &[("key", rows::shown_name(row.key)), ("words", &takes(row))],
         ));
         return;
     };
@@ -110,7 +123,11 @@ pub(crate) fn set(app: &mut App, key: &str, value: &str) {
         } else {
             app.status = Some(trf(
                 "slash.set_is",
-                &[("key", row.key), ("value", next), ("words", &takes(row))],
+                &[
+                    ("key", rows::shown_name(row.key)),
+                    ("value", next),
+                    ("words", &takes(row)),
+                ],
             ));
         }
         return;

@@ -52,6 +52,38 @@ fn a_typed_set_changes_the_setting_says_so_and_saves_it() {
 }
 
 #[test]
+fn the_time_row_is_set_as_timestamps_and_its_old_names_still_work() {
+    let (mut a, dir) = saving();
+    send(&mut a, "/set timestamps 12h+seconds");
+    assert!(
+        a.stamps && a.twelve && a.stamp_seconds,
+        "its words set the row"
+    );
+    let words = "off · 24h · 24h+seconds · 12h · 12h+seconds";
+    send(&mut a, "/set timestamps");
+    let is = trf(
+        "slash.set_is",
+        &[
+            ("key", "timestamps"),
+            ("value", "12h+seconds"),
+            ("words", words),
+        ],
+    );
+    assert_eq!(a.status.as_deref(), Some(is.as_str()));
+    // `on` and `off` reach the stored switch as before, the format and the seconds stay
+    send(&mut a, "/set timestamps off");
+    assert!(!a.stamps && a.twelve && a.stamp_seconds);
+    send(&mut a, "/set timestamps on");
+    assert!(a.stamps && a.twelve && a.stamp_seconds);
+    // the old name of the row
+    send(&mut a, "/set clock 24h");
+    assert!(a.stamps && !a.twelve && !a.stamp_seconds);
+    let f = file_in(&dir);
+    assert!(f.contains("timestamps=on") && !f.contains("clock"), "{f}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn no_value_says_what_it_is_and_a_wrong_one_says_what_it_takes() {
     let mut a = app();
     a.stamps = true;
@@ -61,11 +93,14 @@ fn no_value_says_what_it_is_and_a_wrong_one_says_what_it_takes() {
     let words = "off · 24h · 24h+seconds · 12h · 12h+seconds";
     let is = trf(
         "slash.set_is",
-        &[("key", "clock"), ("value", "24h"), ("words", words)],
+        &[("key", "timestamps"), ("value", "24h"), ("words", words)],
     );
     assert_eq!(a.status.as_deref(), Some(is.as_str()));
     send(&mut a, "/set clock 13h");
-    let takes = trf("slash.set_takes", &[("key", "clock"), ("words", words)]);
+    let takes = trf(
+        "slash.set_takes",
+        &[("key", "timestamps"), ("words", words)],
+    );
     assert_eq!(a.status.as_deref(), Some(takes.as_str()));
     assert!(!a.twelve);
     send(&mut a, "/set lang klingon");
