@@ -2,6 +2,44 @@
 
 what changed in each release, newest first. the release workflow copies the section for a tag into the github release notes, so every `## x.y.z` heading needs a matching tag.
 
+## 0.20.27 - 2026-12-29
+
+### login
+
+- one login covers everything. `heatsync-tui login twitch` asks twitch once for chat, whispers, who you follow and every mod tool; `login kick` asks for chat and the two mod permissions. `login twitch mod`, `login twitch whispers` and `login kick mod` still work and run the same login
+- a login made before this keeps working and is never signed out: chat, sending and reconnecting need nothing new. nothing opens a page by itself. when twitch says a login holds less, one line says so once a run and names `heatsync-tui login twitch`, and a feature that needs a missing permission (whispers, mod tools, follows) says so when you use it. `heatsync-tui status` says how many a login still lacks. the only page the app opens is the one you ask for with `I` (import follows)
+- a new twitch login asks to read who you follow from the start, no second approval
+
+### person card
+
+- the card wears the name's colour or paint, as the extension's does, with its meta in dim gray
+- its labels, headings, pronouns, age, followers and seen counts are white; only the follow and type rows keep a tone
+
+### chat
+
+- nothing waits by the message box for esc any more: what the app says is a dim row in the tab on screen, a question stays only while it stands, and a sent line or a followed channel's news no longer says itself twice. opening the whispers tab leaves nothing yellow by the box
+- the empty message box says the desktop app's words: banned and timed out in full, the whisper and feed hints lead with the commands everyone knows
+- history lines look like live ones: a first message wears its label and purple fill, a highlighted message and a `/me` line draw as they do live, and a sender's plus mark, badges and paint show on load. the plus mark sits right against the role badges
+- went-live and switched-to rows come for followed channels with no heatsync account (from twitch itself after `import follows`, else from the follows kept here), name the game, and a switch is cyan and a go-live green. a heatsync login reads its account's live list too
+- your name pings only on lines of its own platform: your twitch name on twitch, kick on kick, youtube on youtube, in merged tabs too
+- name paints that are pictures draw as a gradient from their colours, 7tv repeats and ellipses match css, and a name inside a line's words wears that chatter's paint. 256-colour terminals get indexed gradients, tmux's rgb answer counts as truecolor
+- a `#tag` in a line is plain magenta as the site draws it. a cheered line stays a plain line with its art, a timeout reads `timed out for 10m`, a kick gift `gifted 100 kicks`, and a first message reads `first message in this channel`, as on the site
+- the `:` list leads with emoji and tab takes its first row. a picked "emotes first" is kept
+- a restart reopens up to 50 tabs, a join past the socket's 50 rooms says so in its tab, and a tab label draws its channel name in lowercase
+- one wheel notch is one tab, and the message box sits on the window's last rows in every mode, with no empty row above or under it
+- a youtube chip is struck through while its channel is not on air, and a youtube leg that is not live says so in dim gray
+- reset is the first item on the settings screen. a line's menu hides what cannot work for you: your own line, a key with no login, the streamer's line
+
+### fixed
+
+- a line typed while there is no connection (a socket that is down, a machine that slept, twitch out of reach) is refused where you can see it and its words come back to the box, never sent late and never twice
+- a kick line with no heatsync login and no kick sign-in no longer says `sent (via ext)`; it says how to log in. a youtube send the server turns down asks to log in on that row only
+- a full name book forgets the names heard longest ago, not an arbitrary quarter, so a person whose lines were still on screen no longer turns plain
+- a reply aimed at you draws its context row white on the red fill, and the row of a reply you just sent already shows who it answers
+- a chatter seen only in loaded history is heard, so their name in a later line is bold in their colour. a sender's whole heatsync emote set is held, not its first 64
+- the mentions tab holds only the lines that mention you: went-live and switched-to rows stay in chat, from the server, from the follows this machine polls and from a joined room. `h` on one of those rows in a chat tab hides that channel's events
+- the yellow cell at the left of a chatter's first line since you opened the app is gone, and so is the blank cell a merged tab kept for it before `[T]`; the purple first-message row and its tag stay
+
 ## 0.20.26 - 2026-12-27
 
 ### chat
@@ -12,9 +50,6 @@ what changed in each release, newest first. the release workflow copies the sect
 
 ### fixed
 
-- the mentions tab holds only the lines that mention you: went-live and switched-to rows stay in chat, from the server, from the follows this machine polls and from a joined room. `h` on one of those rows in a chat tab hides that channel's events
-- a went-live row in chat is green (`● went live — game · title`, with the stream's title), a switch is cyan (`→ switched to game`)
-- the yellow cell at the left of a chatter's first line since you opened the app is gone, and so is the blank cell a merged tab kept for it before `[T]`; the purple first-message row and its tag stay
 - the bottom row drops its green connected dot: connected shows only the count, and while chat is not connected yet it says so in yellow
 - an update check waits out a new file that is briefly busy instead of calling the update broken
 
