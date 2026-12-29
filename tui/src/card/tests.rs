@@ -3,6 +3,8 @@ use crate::input::handle_key;
 use crate::special::tests::app;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use heatsync_core::Platform;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
 use std::sync::mpsc::channel;
 
 const NOW: i64 = 1_796_000_000; // 2026-11-30
@@ -690,4 +692,107 @@ fn a_plus_members_card_names_the_mark_and_how_long_and_a_stranger_has_no_line() 
     open_named_with(&mut a, Platform::Twitch, "alice", |_, _, _, _| rx);
     assert_eq!(a.card.as_ref().unwrap().plus, None);
     assert!(!screen(&a).join("\n").contains("heatsync plus"));
+}
+
+// ---- the card's colours ------------------------------------------------------
+
+fn card_of(a: &mut App, who: &str) {
+    let (_tx, rx) = channel();
+    open_named_with(a, Platform::Twitch, who, |_, _, _, _| rx);
+}
+
+fn span_of<'a>(l: &'a Line<'static>, text: &str) -> &'a Span<'static> {
+    l.spans
+        .iter()
+        .find(|s| s.content.contains(text))
+        .unwrap_or_else(|| panic!("no span {text:?} in {l}"))
+}
+
+#[test]
+fn the_name_wears_the_persons_colour_and_a_fact_of_time_is_dim() {
+    crate::layout::pretend_colorterm(true);
+    let mut a = on_cursor();
+    card_of(&mut a, "bob");
+    a.card.as_mut().unwrap().color = Some("#ff00ff".into());
+    a.card.as_mut().unwrap().load = Load::Got(parse(
+        &json!({"profile": {"twitch_created_at": "2022-08-30T00:00:00Z"},
+                "followage": {"followedAt": "2026-09-01T00:00:00Z"}}),
+        NOW,
+    ));
+    let c = a.card.as_ref().unwrap();
+    let ls = lines(c, 60, None);
+    let name = span_of(&ls[0], "bob");
+    assert_eq!(name.style.fg, Some(Color::Rgb(255, 0, 255)), "{ls:?}");
+    assert!(name.style.add_modifier.contains(Modifier::BOLD));
+    // the platform word wears the platform's colour, not plain white
+    assert_eq!(
+        span_of(&ls[0], "twitch").style.fg,
+        palette::platform(Platform::Twitch).fg
+    );
+    // labels and the age / follow facts are the dim gray
+    let age = ls.iter().find(|l| l.to_string().contains("4y")).unwrap();
+    assert_eq!(age.spans[0].style.fg, palette::META.fg);
+    assert_eq!(span_of(age, "4y").style.fg, palette::META.fg);
+    assert_eq!(palette::META.fg, Some(Color::Rgb(128, 128, 128)));
+    let ch = ls.iter().find(|l| l.to_string().contains("3mo")).unwrap();
+    assert_eq!(span_of(ch, "3mo").style.fg, palette::META.fg);
+    crate::layout::pretend_colorterm(false);
+}
+
+#[test]
+fn the_name_wears_their_paint_as_a_chat_row_does_and_meta_stays_dim() {
+    use crate::paints::UserLook;
+    crate::layout::pretend_colorterm(true);
+    let mut a = on_cursor();
+    let look = UserLook {
+        paint: heatsync_core::paint::Paint::from_7tv(
+            &json!({"function": "SOLID", "color": 0x336699ffu32 as i32}),
+        ),
+        stv: true,
+        ..Default::default()
+    };
+    assert!(look.paint.is_some());
+    a.paints.insert_for_test("42", look);
+    card_of(&mut a, "bob");
+    let c = a.card.as_ref().unwrap();
+    let l = name_look(&a, c);
+    let ls = lines(c, 60, l.as_deref());
+    assert_eq!(
+        span_of(&ls[0], "bob").style.fg,
+        Some(Color::Rgb(0x33, 0x66, 0x99)),
+        "{ls:?}"
+    );
+    // 7tv paints switched off draw the plain name colour, as a row does
+    a.show.seventv = false;
+    let c = a.card.as_ref().unwrap();
+    let l = name_look(&a, c);
+    assert!(l.as_deref().is_some_and(|l| l.paint.is_none()));
+    // the real draw carries it: bob's first cell on screen
+    a.show.seventv = true;
+    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
+    t.draw(|f| crate::draw::ui(f, &a)).unwrap();
+    let b = t.backend().buffer();
+    let row0: String = (0..80).map(|x| b[(x, 0)].symbol()).collect();
+    let x = row0.find("bob").expect("the name is on the top row") as u16;
+    assert_eq!(b[(x, 0)].fg, Color::Rgb(0x33, 0x66, 0x99));
+    crate::layout::pretend_colorterm(false);
+}
+
+#[test]
+fn a_failed_ask_is_red_and_following_tones_are_the_extensions() {
+    let mut a = on_cursor();
+    card_of(&mut a, "bob");
+    a.card.as_mut().unwrap().load = Load::Failed;
+    let ls = lines(a.card.as_ref().unwrap(), 60, None);
+    assert_eq!(
+        span_of(
+            ls.iter().find(|l| l.to_string().contains('—')).unwrap(),
+            "—"
+        )
+        .style,
+        palette::OVER
+    );
+    assert_eq!(value_style("you", "x"), Style::new().fg(Color::Cyan));
+    assert_eq!(value_style("they", "x"), Style::new().fg(Color::Magenta));
+    assert_eq!(value_style("rel", "x"), palette::WARN);
 }

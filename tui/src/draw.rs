@@ -187,7 +187,10 @@ pub(crate) fn ui(f: &mut Frame, app: &App) {
     if let (InputMode::Card, Some(c)) = (app.mode, &app.card) {
         let lines = match &c.log {
             Some(l) => l.lines(main.width, main.height),
-            None => crate::card::lines(c, main.width),
+            None => {
+                let look = crate::card::name_look(app, c);
+                crate::card::lines(c, main.width, look.as_deref())
+            }
         };
         f.render_widget(Paragraph::new(lines), main);
         draw_footer(f, footer, app, app.channels.len(), &pics);

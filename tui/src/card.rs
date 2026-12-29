@@ -9,7 +9,7 @@ use std::sync::mpsc::{channel, Receiver};
 
 use heatsync_core::i18n::{tr, trf};
 use heatsync_core::{iso, Badge, Channel, Message, Platform};
-use ratatui::style::Modifier;
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use serde_json::{json, Value};
 
@@ -44,6 +44,9 @@ pub(crate) enum Got {
 pub(crate) struct Card {
     pub(crate) platform: Platform,
     pub(crate) user: String,
+    /// the colour their chat line carried and their heatsync id: what the name is drawn from (`name_look`).
+    pub(crate) color: Option<String>,
+    pub(crate) uid: Option<String>,
     pub(crate) badges: Vec<Badge>,
     /// when their heatsync plus began (unix seconds), while it is active: the card names the mark and how long.
     pub(crate) plus: Option<i64>,
@@ -441,6 +444,8 @@ pub(crate) fn open_named_with(
             .find(|(p, _)| *p == platform)
             .map(|(p, n)| (p, n.to_string())),
         platform,
+        color: seen.and_then(|m| m.color.clone()),
+        uid: seen.and_then(|m| m.uid.clone()),
         badges: seen.map(|m| m.badges.clone()).unwrap_or_default(),
         plus: seen.and_then(|m| plus_of(app, m)),
         recent: recent(ch, platform, &user),
@@ -488,6 +493,8 @@ pub(crate) fn open_with(
         link,
         room: crate::input::row_room(ch, m),
         platform,
+        color: m.color.clone(),
+        uid: m.uid.clone(),
         badges: m.badges.clone(),
         plus: plus_of(app, m),
         recent: recent(ch, platform, &user),
@@ -636,23 +643,66 @@ fn plus_line(since: i64, now: i64) -> Line<'static> {
     ])
 }
 
-/// the card as lines, `width` columns wide.
-pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
+/// their look as a chat row draws it: the paint and picked colour heatsync holds, minus a paint that is
+/// hidden here or 7tv's with 7tv off (the one rule of the rows, `paintoff::unpainted`).
+pub(crate) fn name_look<'a>(
+    app: &'a App,
+    c: &Card,
+) -> Option<std::borrow::Cow<'a, crate::paints::UserLook>> {
+    let look = app
+        .paints
+        .look_for(c.uid.as_deref(), &c.user, c.color.is_some());
+    let hide = crate::paintoff::is_hidden(app, c.uid.as_deref());
+    crate::paintoff::unpainted(look, hide, !app.show.seventv)
+}
+
+/// what a failed ask shows in place of the facts.
+const FAILED: &str = "—";
+
+/// a fact's value: the follow / sub rows and a staff type in their tone (the ext's sheet tones), ages,
+/// dates and counts in the dim gray, a failed ask red.
+fn value_style(k: &str, v: &str) -> Style {
+    match k {
+        "rel" => palette::WARN,
+        "you" => Style::new().fg(Color::Cyan),
+        "they" => Style::new().fg(Color::Magenta),
+        "type" if v == tr("card.type_partner") || v == tr("card.type_admin") => {
+            Style::new().fg(Color::Magenta)
+        }
+        "type" => palette::WARN,
+        "" if v == FAILED => palette::OVER,
+        "age" | "ch_follow" | "seen" | "posts" | "followers" | "following" | "" => palette::META,
+        _ => palette::TEXT,
+    }
+}
+
+/// the card as lines, `width` columns wide; `look` is the person's name look (`name_look`).
+pub(crate) fn lines(
+    c: &Card,
+    width: u16,
+    look: Option<&crate::paints::UserLook>,
+) -> Vec<Line<'static>> {
     let w = usize::from(width).saturating_sub(2).max(8);
-    let mut out = vec![Line::from(vec![
-        Span::raw(" "),
-        Span::styled(
-            c.user.clone(),
-            palette::TEXT.add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
-        ),
-        Span::styled(format!("  {}", word(c.platform)), palette::DIM),
-        Span::styled(
-            c.pronouns
-                .as_deref()
-                .map_or(String::new(), |p| format!("  {p}")),
-            palette::TEXT,
-        ),
-    ])];
+    // the name as a chat row draws it: their colour, or their paint across it (one rule, `layout::name_parts`)
+    let colour = crate::layout::name_color(c.platform, &c.user, c.color.as_deref(), look);
+    let paint = look.and_then(|l| l.paint.as_ref());
+    let mut head = vec![Span::raw(" ")];
+    head.extend(
+        crate::layout::name_parts(&c.user, colour, paint, false)
+            .into_iter()
+            .map(|(mut sp, _)| {
+                sp.style = sp.style.add_modifier(Modifier::UNDERLINED);
+                sp
+            }),
+    );
+    head.push(Span::styled(
+        format!("  {}", word(c.platform)),
+        palette::platform(c.platform).add_modifier(Modifier::BOLD),
+    ));
+    if let Some(p) = c.pronouns.as_deref() {
+        head.push(Span::styled(format!("  {p}"), palette::META));
+    }
+    let mut out = vec![Line::from(head)];
     if !c.badges.is_empty() {
         let mut s = vec![Span::raw(" ")];
         s.extend(c.badges.iter().map(|&b| crate::layout::badge_span(b)));
@@ -664,13 +714,13 @@ pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
     out.push(Line::raw(""));
     let mut fact = |k: &str, v: String| {
         out.push(Line::from(vec![
-            Span::styled(format!(" {:<11}", label(k)), palette::DIM),
-            Span::styled(v, palette::TEXT),
+            Span::styled(format!(" {:<11}", label(k)), palette::META),
+            Span::styled(v.clone(), value_style(k, &v)),
         ]));
     };
     match &c.load {
         Load::Asking => fact("", tr("card.looking_up").into()),
-        Load::Failed => fact("", "—".into()),
+        Load::Failed => fact("", FAILED.into()),
         Load::Got(i) => {
             if !i.registered {
                 fact("", tr("card.not_registered").into());
@@ -688,7 +738,7 @@ pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
             ""
         };
         out.push(Line::from(vec![
-            Span::styled(format!(" {:<11}", label("note")), palette::DIM),
+            Span::styled(format!(" {:<11}", label("note")), palette::META),
             Span::styled(format!("{cut}{more}"), palette::TEXT),
         ]));
     }
@@ -700,7 +750,7 @@ pub(crate) fn lines(c: &Card, width: u16) -> Vec<Line<'static>> {
         out.push(Line::raw(""));
         out.push(Line::styled(
             format!(" {}", tr("card.recent")),
-            palette::DIM,
+            palette::META,
         ));
         for t in &c.recent {
             let t: String = t.chars().take(w).collect();

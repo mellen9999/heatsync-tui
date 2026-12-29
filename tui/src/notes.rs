@@ -301,7 +301,7 @@ mod tests {
         assert_eq!(a.status.as_deref(), Some("note kept on bob"));
         assert_eq!(a.notes.text(Platform::Twitch, "BOB"), "likes cats");
         let text = |a: &App| {
-            card::lines(a.card.as_ref().unwrap(), 60)
+            card::lines(a.card.as_ref().unwrap(), 60, None)
                 .iter()
                 .map(|l| l.to_string())
                 .collect::<Vec<_>>()

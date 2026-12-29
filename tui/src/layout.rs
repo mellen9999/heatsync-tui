@@ -1011,26 +1011,42 @@ pub(crate) fn paint_drawn() -> bool {
     !crate::zebra::console_now()
 }
 
-/// the bold username prefix. a paint colors it per character (the cut is cached per name, see `paintruns`);
-/// on the console the plain name color stands.
-fn name(b: &mut Rows, user: &str, color: Color, paint: Option<&Paint>) {
+/// the bold username as spans (each with its width): a paint colors it per character (the cut is cached
+/// per name, see `paintruns`); on the console the plain name color stands. one rule for a chat row's name
+/// and the person card's.
+pub(crate) fn name_parts(
+    user: &str,
+    color: Color,
+    paint: Option<&Paint>,
+    cutout: bool,
+) -> Vec<(Span<'static>, u16)> {
     let mut bold = Style::default().add_modifier(Modifier::BOLD);
-    if b.cut {
-        b.fill_gap();
+    if cutout {
         bold = crate::fill::cutout(bold);
     }
     let Some(p) = paint.filter(|_| paint_drawn()) else {
         let uw = UnicodeWidthStr::width(user) as u16;
-        b.prefix(Span::styled(user.to_string(), bold.fg(color)), uw);
-        return;
+        return vec![(Span::styled(user.to_string(), bold.fg(color)), uw)];
     };
     let mut from = 0;
+    let mut parts = Vec::new();
     for run in crate::paintruns::runs(p, user, truecolor()).iter() {
-        b.prefix(
+        parts.push((
             Span::styled(user[from..run.end].to_string(), bold.fg(run.fg)),
             run.width,
-        );
+        ));
         from = run.end;
+    }
+    parts
+}
+
+/// the bold username prefix of a row.
+fn name(b: &mut Rows, user: &str, color: Color, paint: Option<&Paint>) {
+    if b.cut {
+        b.fill_gap();
+    }
+    for (span, w) in name_parts(user, color, paint, b.cut) {
+        b.prefix(span, w);
     }
 }
 
