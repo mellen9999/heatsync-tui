@@ -659,8 +659,8 @@ pub(crate) fn name_look<'a>(
 /// what a failed ask shows in place of the facts.
 const FAILED: &str = "—";
 
-/// a fact's value: the follow / sub rows and a staff type in their tone (the ext's sheet tones), ages,
-/// dates and counts in the dim gray, a failed ask red.
+/// a fact's value: the follow / sub rows and a staff type in their tone (the ext's sheet tones), every other
+/// value (ages, dates, counts) white like the ext's card, the pending / not-registered line dim, a failed ask red.
 fn value_style(k: &str, v: &str) -> Style {
     match k {
         "rel" => palette::WARN,
@@ -671,7 +671,7 @@ fn value_style(k: &str, v: &str) -> Style {
         }
         "type" => palette::WARN,
         "" if v == FAILED => palette::OVER,
-        "age" | "ch_follow" | "seen" | "posts" | "followers" | "following" | "" => palette::META,
+        "" => palette::META,
         _ => palette::TEXT,
     }
 }
