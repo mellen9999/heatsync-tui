@@ -729,11 +729,19 @@ fn the_name_wears_the_persons_colour_and_a_fact_of_time_is_dim() {
         span_of(&ls[0], "twitch").style.fg,
         palette::platform(Platform::Twitch).fg
     );
-    // labels are the dim gray, the age / follow facts white like the ext's card
+    // labels and the age / follow facts are white like the ext's card
     let age = ls.iter().find(|l| l.to_string().contains("4y")).unwrap();
-    assert_eq!(age.spans[0].style.fg, palette::META.fg);
+    assert_eq!(age.spans[0].style.fg, palette::TEXT.fg);
     assert_eq!(span_of(age, "4y").style.fg, palette::TEXT.fg);
-    assert_eq!(palette::META.fg, Some(Color::Rgb(128, 128, 128)));
+    assert_eq!(palette::TEXT.fg, Some(Color::White));
+    // no dim gray anywhere on the card: labels, pronouns, notes and headings read white too
+    let gray = Some(palette::READ);
+    assert!(
+        ls.iter()
+            .flat_map(|l| &l.spans)
+            .all(|sp| sp.style.fg != gray),
+        "{ls:?}"
+    );
     let ch = ls.iter().find(|l| l.to_string().contains("3mo")).unwrap();
     assert_eq!(span_of(ch, "3mo").style.fg, palette::TEXT.fg);
     crate::layout::pretend_colorterm(false);
@@ -798,7 +806,7 @@ fn a_failed_ask_is_red_and_following_tones_are_the_extensions() {
 }
 
 #[test]
-fn counts_and_ages_are_white_and_only_the_pending_line_is_dim() {
+fn counts_and_ages_are_white() {
     for k in [
         "age",
         "ch_follow",
@@ -809,6 +817,6 @@ fn counts_and_ages_are_white_and_only_the_pending_line_is_dim() {
     ] {
         assert_eq!(value_style(k, "6y 5mo"), palette::TEXT, "{k}");
     }
-    assert_eq!(value_style("", "looking up"), palette::META);
+    assert_eq!(value_style("", "looking up"), palette::TEXT);
     assert_eq!(value_style("", FAILED), palette::OVER);
 }

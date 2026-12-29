@@ -660,7 +660,7 @@ pub(crate) fn name_look<'a>(
 const FAILED: &str = "—";
 
 /// a fact's value: the follow / sub rows and a staff type in their tone (the ext's sheet tones), every other
-/// value (ages, dates, counts) white like the ext's card, the pending / not-registered line dim, a failed ask red.
+/// value (ages, dates, counts, the pending line) white like the ext's card, a failed ask red.
 fn value_style(k: &str, v: &str) -> Style {
     match k {
         "rel" => palette::WARN,
@@ -671,7 +671,6 @@ fn value_style(k: &str, v: &str) -> Style {
         }
         "type" => palette::WARN,
         "" if v == FAILED => palette::OVER,
-        "" => palette::META,
         _ => palette::TEXT,
     }
 }
@@ -700,7 +699,7 @@ pub(crate) fn lines(
         palette::platform(c.platform).add_modifier(Modifier::BOLD),
     ));
     if let Some(p) = c.pronouns.as_deref() {
-        head.push(Span::styled(format!("  {p}"), palette::META));
+        head.push(Span::styled(format!("  {p}"), palette::TEXT));
     }
     let mut out = vec![Line::from(head)];
     if !c.badges.is_empty() {
@@ -714,7 +713,7 @@ pub(crate) fn lines(
     out.push(Line::raw(""));
     let mut fact = |k: &str, v: String| {
         out.push(Line::from(vec![
-            Span::styled(format!(" {:<11}", label(k)), palette::META),
+            Span::styled(format!(" {:<11}", label(k)), palette::TEXT),
             Span::styled(v.clone(), value_style(k, &v)),
         ]));
     };
@@ -738,7 +737,7 @@ pub(crate) fn lines(
             ""
         };
         out.push(Line::from(vec![
-            Span::styled(format!(" {:<11}", label("note")), palette::META),
+            Span::styled(format!(" {:<11}", label("note")), palette::TEXT),
             Span::styled(format!("{cut}{more}"), palette::TEXT),
         ]));
     }
@@ -750,7 +749,7 @@ pub(crate) fn lines(
         out.push(Line::raw(""));
         out.push(Line::styled(
             format!(" {}", tr("card.recent")),
-            palette::META,
+            palette::TEXT,
         ));
         for t in &c.recent {
             let t: String = t.chars().take(w).collect();

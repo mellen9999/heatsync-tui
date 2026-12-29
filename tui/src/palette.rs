@@ -24,8 +24,6 @@ pub fn set_readable(on: bool) {
 
 /// secondary text.
 pub const DIM: Style = Style::new().fg(Color::White);
-/// a card's meta: ages, dates, counts, times, labels (the read gray, #808080).
-pub const META: Style = Style::new().fg(READ);
 /// body text: chat messages, the input line.
 pub const TEXT: Style = Style::new().fg(Color::White);
 /// headers and key hints: bold.
